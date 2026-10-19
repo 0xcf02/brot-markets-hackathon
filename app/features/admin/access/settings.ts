@@ -4,14 +4,16 @@
  *          characters; on the server a credential file, ADMIN_SESSION_SECRET_FILE); ADMIN_ORIGIN, the site's origin
  *          the signed message names (fixed here, never taken from a request's Host, so a relayed sign-in still names
  *          brot.markets); and the indexer's private route, ADMIN_INDEXER_URL (http on loopback only) with its token
- *          ADMIN_INDEXER_TOKEN (or _FILE). Without a secret or an origin the panel is off: every /admin page sends to
- *          the sign-in page, and the sign-in refuses. A bad value is named in the log once, never quoted.
- * Version: 0.1.0
+ *          ADMIN_INDEXER_TOKEN (or _FILE); and ADMIN_WALLET_ROLES, each team wallet's role (roles.ts). Without a secret
+ *          or an origin the panel is off: every /admin page sends to the sign-in page, and the sign-in refuses. A bad
+ *          value is named in the log once, never quoted.
+ * Version: 0.1.1
  * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19)
  */
 import { readFileSync } from "node:fs";
 
 import { chainOf } from "./message";
+import { parseRoles } from "./roles";
 
 export type AdminSettings = {
   secret: string;
@@ -24,6 +26,8 @@ export type AdminSettings = {
   chain: string;
   /** null: the dashboard says the metrics are not configured. */
   indexer: { url: string; token: string } | null;
+  /** The role the panel shows for a team wallet (never a name); a wallet missing here shows its address alone. */
+  roles: ReadonlyMap<string, string>;
 };
 
 type Env = Record<string, string | undefined>;
@@ -65,6 +69,8 @@ export function parseAdminSettings(
     if (token.length < MIN_SECRET) return { off: `ADMIN_INDEXER_TOKEN must be at least ${MIN_SECRET} characters` };
     indexer = { url: url.origin, token };
   }
+  const roles = parseRoles(env.ADMIN_WALLET_ROLES);
+  if ("bad" in roles) return { off: `ADMIN_WALLET_ROLES entry ${roles.bad} is not "address=Role"` };
   return {
     secret,
     origin: origin.origin,
@@ -72,6 +78,7 @@ export function parseAdminSettings(
     basePath: env.NEXT_PUBLIC_BASE_PATH ?? "",
     chain: chainOf(env.NEXT_PUBLIC_CLUSTER ?? "devnet"),
     indexer,
+    roles,
   };
 }
 

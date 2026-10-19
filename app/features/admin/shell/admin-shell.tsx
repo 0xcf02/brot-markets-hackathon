@@ -1,8 +1,9 @@
 /**
  * Purpose: the admin panel's frame, inside the site's own top bar and footer: the sidebar (sections.ts) on the left
- *          from 900 px and a row of tabs above the page below it, and over the page the signed-in team wallet, until
- *          when its session lasts, and "Sign out". It draws what the guard already checked; it checks nothing itself.
- * Version: 0.1.0
+ *          from 900 px and a row of tabs above the page below it, and over the page the signed-in team wallet with its
+ *          role (never a name), until when its session lasts, and "Sign out". It draws what the guard already checked;
+ *          it checks nothing itself.
+ * Version: 0.1.1
  * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19)
  */
 "use client";
@@ -20,7 +21,9 @@ import { Sidebar } from "./sidebar";
 const clock = (seconds: number) =>
   new Date(seconds * 1_000).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
 
-export function AdminShell({ session, children }: { session: AdminSession; children: ReactNode }) {
+type ShellProps = { session: AdminSession; role: string | null; children: ReactNode };
+
+export function AdminShell({ session, role, children }: ShellProps) {
   const { signOut } = useAdminSignIn();
   return (
     <div className="grid grid-cols-1 gap-5 py-4 min-[900px]:grid-cols-[220px_minmax(0,1fr)] min-[900px]:gap-8">
@@ -34,7 +37,17 @@ export function AdminShell({ session, children }: { session: AdminSession; child
       <div className="min-w-0 space-y-5">
         <div className="flex flex-wrap items-center justify-end gap-3 text-sm text-muted">
           <span>
-            {ADMIN.shell.signedInAs} <code className="text-text">{shortAddress(session.wallet)}</code>{" "}
+            {ADMIN.shell.signedInAs}{" "}
+            {role ? (
+              <>
+                {ADMIN.shell.as}{" "}
+                <strong className="font-semibold text-text" data-testid="admin-role">
+                  {role}
+                </strong>{" "}
+                ·{" "}
+              </>
+            ) : null}
+            <code className="text-text">{shortAddress(session.wallet)}</code>{" "}
             <span suppressHydrationWarning>{ADMIN.shell.until(clock(session.expiresAt))}</span>
           </span>
           <Button variant="secondary" small onClick={signOut}>

@@ -3,8 +3,8 @@
  *          session the request's cookie opens, once per render, and `requireAdminSession`, which every /admin page and
  *          loader calls before it reads anything, sending everyone else to the sign-in page. proxy.ts redirects the
  *          same requests earlier, as an optimistic check; this is the one that counts, since a layout does not run
- *          again on a client navigation and a matcher can drift.
- * Version: 0.1.0
+ *          again on a client navigation and a matcher can drift. And the signed-in wallet's role, for the shell.
+ * Version: 0.1.1
  * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19)
  */
 import "server-only";
@@ -31,3 +31,6 @@ export async function requireAdminSession(): Promise<AdminSession> {
   if (!session) redirect("/admin/sign-in");
   return session;
 }
+
+/** The team wallet's role (ADMIN_WALLET_ROLES), never a name; null when it has none. Only for a signed-in wallet. */
+export const roleOf = (wallet: string): string | null => adminSettings()?.roles.get(wallet) ?? null;

@@ -1,7 +1,7 @@
 /**
  * Purpose: the admin panel's words (English, as the site's per L-01; D-m vocabulary: campaign, entry, baker, creator,
  *          pot): the top bar's button, the sign-in page and its failures, the shell, and the planned sections.
- * Version: 0.1.0
+ * Version: 0.1.1
  * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19)
  */
 export const ADMIN = {
@@ -23,6 +23,7 @@ export const ADMIN = {
   },
   shell: {
     signedInAs: "Signed in",
+    as: "as",
     until: (time: string) => `until ${time}`,
     signOut: "Sign out",
     nav: "Team panel",
