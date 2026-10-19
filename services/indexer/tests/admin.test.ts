@@ -2,16 +2,21 @@
  * Purpose: the team's metrics (the admin panel) on a hand-built file (admin-file.ts), no cluster: the volume and its
  *          last 24 hours and 7 days, the reserve of the campaigns not yet closed (live and settling), Brot's fees split
  *          into pots and openings with what was swept, the creators' shares, the campaigns by kind, status, outcome and
- *          sides, the active wallets and both rankings, every answer valid for `AdminMetricsSchema`.
- * Version: 0.1.0
+ *          sides, the active wallets and both rankings, every answer valid for `AdminMetricsSchema`. And a baker who
+ *          enters one campaign several times, on both sides, counted as one baker and as each of the entries.
+ * Version: 0.1.1
  * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19)
  */
 import { afterAll, describe, expect, test } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { AdminMetricsSchema } from "@brot/sdk/schemas";
 
 import { computeAdminMetrics } from "../src/admin/routes";
-import { adminFile, NOW, sol, W } from "./admin-file";
-import { AT } from "./rows";
+import { openStore } from "../src/db/store";
+import { adminFile, NOW, SOL, sol, W } from "./admin-file";
+import { addCampaign, addEntry, AT } from "./rows";
 
 const { store, close } = adminFile();
 afterAll(close);
@@ -81,5 +86,30 @@ describe("the team's metrics", () => {
       [W(1), sol(1), "yes"],
       [W(3), sol(1), "no"],
     ]);
+  });
+});
+
+describe("bakers are wallets, entries are joins", () => {
+  test("a baker who enters one campaign three times, on both sides, is one baker with three entries", () => {
+    const dir = mkdtempSync(join(tmpdir(), "brot-indexer-admin-"));
+    const store = openStore(join(dir, "index.sqlite"));
+    try {
+      const c = addCampaign(store, { address: AT(6), id: "20" });
+      addEntry(store, c, W(1), "Yes", SOL);
+      addEntry(store, c, W(1), "Yes", 2n * SOL);
+      addEntry(store, c, W(1), "No", SOL);
+      addEntry(store, c, W(2), "No", SOL);
+      const m = computeAdminMetrics(store, NOW);
+      expect(m.campaigns.top_by_volume.map((t) => [t.volume, t.entries, t.bakers])).toEqual([[sol(5), "4", "2"]]);
+      expect([m.volume.entries, m.wallets.bakers]).toEqual(["4", "2"]);
+      expect(m.campaigns.entries_by_side).toEqual({ yes: "2", no: "2" });
+      expect(m.wallets.top_by_volume.map((r) => [r.wallet, r.volume, r.entries, r.campaigns])).toEqual([
+        [W(1), sol(4), "3", "1"],
+        [W(2), sol(1), "1", "1"],
+      ]);
+    } finally {
+      store.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
