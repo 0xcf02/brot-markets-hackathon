@@ -2,11 +2,12 @@
  * Purpose: the site's top bar, in the approved prototype's layout (prototype-lab/campaigns, `.top`): the loaf and the
  *          wordmark (the loaf is brot.markets' own, services/landing's img/brot-loaf.webp, at its size), the three main
  *          links with the current one underlined, the campaign search (on a phone it is in the menu only),
- *          "Open a campaign", the theme switch, the wallet and, under 1180 px, the menu with every route
- *          (phone-menu.tsx). It sticks to the top and draws its edge once the page scrolls. The theme follows the stored
- *          choice after the first paint (the head script already set it, so there is no flash).
- * Version: 0.3.2 (no search button on a phone: the menu carries the search; 0.3.1, brot.markets' loaf)
- * Sprint:  09 (site shell, theme and wallet); 13
+ *          "Open a campaign", "Admin" while a team wallet is connected (features/admin/admin-link.tsx), the theme
+ *          switch, the wallet and, under 1180 px, the menu with every route (phone-menu.tsx). It sticks to the top and
+ *          draws its edge once the page scrolls. The theme follows the stored choice after the first paint (the head
+ *          script already set it, so there is no flash).
+ * Version: 0.4.0 (the team's "Admin"; 0.3.2, no search button on a phone; 0.3.1, brot.markets' loaf)
+ * Sprint:  09 (site shell, theme and wallet); 13; the admin panel
  */
 "use client";
 
@@ -19,6 +20,7 @@ import { HeaderSearch } from "@/components/header-search";
 import { PhoneMenu } from "@/components/phone-menu";
 import { cx } from "@/components/ui/cx";
 import { WalletButton } from "@/components/wallet-button";
+import { AdminLink } from "@/features/admin/admin-link";
 import { asset } from "@/lib/base-path";
 import { applyTheme, type Theme } from "@/lib/theme";
 
@@ -74,6 +76,7 @@ export function SiteHeader() {
             Open a campaign
           </span>
         </Link>
+        <AdminLink variant="top" />
         <button
           className="icon-btn theme"
           type="button"
