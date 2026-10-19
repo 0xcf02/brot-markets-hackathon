@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Brot Markets brot-rpc relay (Sprint 08): the only path from a browser or the app to the paid RPC, for the calls Brot's clients make",
-  "license": "MIT",
+  "license": "UNLICENSED",
   "type": "module",
   "scripts": {
     "start": "bun src/main.ts",

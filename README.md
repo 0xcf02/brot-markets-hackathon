@@ -15,7 +15,7 @@
   <img alt="Network: Solana devnet" src="https://img.shields.io/badge/network-Solana%20devnet-eea546?style=flat-square&labelColor=10151c" />
   <img alt="Audit: not yet" src="https://img.shields.io/badge/audit-not%20yet-eea546?style=flat-square&labelColor=10151c" />
   <img alt="Oracle: the chain" src="https://img.shields.io/badge/oracle-the%20chain-eea546?style=flat-square&labelColor=10151c" />
-  <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-eea546?style=flat-square&labelColor=10151c" />
+  <img alt="License: proprietary" src="https://img.shields.io/badge/license-proprietary-eea546?style=flat-square&labelColor=10151c" />
 </p>
 
 > **gm.** This is devnet. Test SOL only, no real money. The program is **not audited**. Still baking.
@@ -296,7 +296,8 @@ Found a hole in the program? Tell us before you tell the timeline: [@brotmarkets
 
 ## License
 
-MIT. See [`LICENSE`](LICENSE).
+Proprietary, all rights reserved. The repository is public so the hackathon judges can read it; reading the code
+grants no right to use it. See [`LICENSE`](LICENSE).
 
 <p align="center">
   <img src="docs/product/poses/small/e02-cetico.png" alt="Baked, the Brot Markets mascot, looking skeptical" width="120" /><br />

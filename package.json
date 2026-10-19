@@ -4,7 +4,7 @@
   "private": true,
   "description": "Brot Markets: On-Chain Campaigns on Solana, answered by reading on-chain accounts",
   "author": "Ronaldo Pereira",
-  "license": "MIT",
+  "license": "UNLICENSED",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/0xcf07/pred-provable.git"
