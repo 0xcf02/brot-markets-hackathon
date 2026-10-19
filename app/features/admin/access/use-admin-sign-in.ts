@@ -2,14 +2,16 @@
  * Purpose: the team's sign-in in the browser: asks the server for a challenge for the connected wallet, has the wallet
  *          sign the exact message the server wrote (`signMessage`, never a transaction), sends the signature back and,
  *          once the session cookie is set, opens the page that was asked for. Signing out clears the cookie and leaves
- *          the panel. Every step's failure is said in words (copy.ts), never swallowed.
- * Version: 0.1.0
+ *          the panel. Both are full page loads, never the client router: Next prefetches the "Admin" link before the
+ *          sign-in, keeps the redirect the server answered then, and a soft navigation replayed it (found live on
+ *          2026-10-19: the signature went through and the page stayed on the sign-in until a reload). Every step's
+ *          failure is said in words (copy.ts), never swallowed.
+ * Version: 0.2.0 (full page loads after signing in and out)
  * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19)
  */
 "use client";
 
 import { useCallback, useState } from "react";
-import { useRouter } from "next/navigation";
 import { useWallet } from "@solana/wallet-adapter-react";
 
 import { BASE_PATH } from "@/lib/base-path";
@@ -39,9 +41,11 @@ const failureOf = (json: Record<string, unknown>) => {
 
 const base64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
 
+/** A full load that takes the current page's place in the history: the new cookie goes, nothing cached is reused. */
+const load = (path: string) => window.location.replace(`${BASE_PATH}${path}`);
+
 export function useAdminSignIn() {
   const { publicKey, signMessage } = useWallet();
-  const router = useRouter();
   const [step, setStep] = useState<SignInStep>("idle");
 
   const signIn = useCallback(
@@ -64,20 +68,18 @@ export function useAdminSignIn() {
         const session = await post("session", { signature: base64(signature) });
         if (!session.ok) return setStep({ failed: failureOf(session.json) });
         setStep("done");
-        router.replace(panelPath(next));
-        router.refresh();
+        load(panelPath(next));
       } catch {
         setStep({ failed: ADMIN.signIn.failed });
       }
     },
-    [publicKey, signMessage, router],
+    [publicKey, signMessage],
   );
 
   const signOut = useCallback(async () => {
     await fetch(url("session"), { method: "DELETE" }).catch(() => undefined);
-    router.replace("/");
-    router.refresh();
-  }, [router]);
+    load("/");
+  }, []);
 
   return { step, signIn, signOut, canSign: Boolean(signMessage) };
 }
