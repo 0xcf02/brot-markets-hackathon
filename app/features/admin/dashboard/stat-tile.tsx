@@ -15,7 +15,7 @@ export type Tile = { label: string; value: string; note: ReactNode; title?: stri
 
 export function StatTile({ label, value, note, title, accent, testId }: Tile) {
   return (
-    <Card as="article" className="flex min-w-0 flex-col gap-1.5 p-4" data-testid={testId}>
+    <Card as="article" className="flex min-w-0 flex-col justify-center gap-1.5 p-4" data-testid={testId}>
       <h3 className="m-0 text-[13px] font-medium text-muted">{label}</h3>
       <p
         title={title}

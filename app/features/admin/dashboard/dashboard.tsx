@@ -1,11 +1,11 @@
 /**
- * Purpose: the team's dashboard at /admin, drawn on the server from the indexer's metrics (load.ts), laid out after the
- *          founders' reference of 2026-10-19: Brot's revenue as the page's hero; then the chart (volume, revenue or
- *          active wallets per month, week or day), the revenue statement, the revenue on the way and the fee vault
- *          beside ten tiles (volume, wallets, WAU, DAU, revenue of 24 hours and 7 days, TVL, retention, campaigns,
- *          creators); then the campaigns by kind, sides and status, and the three rankings. The header says how fresh the indexer is.
- *          Devnet SOL, test money, until mainnet.
- * Version: 0.2.1
+ * Purpose: the team's dashboard at /admin, drawn on the server from the indexer's metrics (load.ts). The first version's
+ *          sections with the founders' reference merged in (2026-10-19): Brot's revenue as the page's hero; the money
+ *          (volume, the reserve, Brot's fees, the creators' shares); the activity (the chart of volume, revenue or
+ *          active wallets per month, week or day, with DAU, WAU and the 7-day retention beside it); the traction
+ *          (campaigns, entries, wallets, creators); the revenue on the way; the campaigns by kind, sides and status;
+ *          and the three rankings. The header says how fresh the indexer is. Devnet SOL, test money, until mainnet.
+ * Version: 0.3.0
  * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19)
  */
 import type { AdminMetrics } from "@brot/sdk/schemas";
@@ -16,12 +16,11 @@ import { AutoRefresh } from "./auto-refresh";
 import { BarList } from "./bar-list";
 import { ago, count, sol } from "./format";
 import { KindLabel } from "./kind-label";
-import { OverviewTiles, RevenueHero, Section } from "./kpi-rows";
+import { MoneyCards, Section, TractionCards } from "./kpi-rows";
+import { ActivityTiles, RevenueHero } from "./overview";
 import { LargestEntries, TopCampaigns, TopWallets } from "./rankings";
 import { SidesPanel } from "./sides-panel";
 import { PendingCard } from "./pending-card";
-import { RevenueStatement } from "./statement";
-import { VaultCard } from "./vault-card";
 import { VolumeChart } from "./volume-chart";
 
 export function Dashboard({ metrics: m }: { metrics: AdminMetrics }) {
@@ -40,15 +39,27 @@ export function Dashboard({ metrics: m }: { metrics: AdminMetrics }) {
       </header>
 
       <RevenueHero metrics={m} />
-      <div className="grid grid-cols-1 gap-4 min-[1180px]:grid-cols-2">
-        <div className="order-2 min-w-0 space-y-4 min-[1180px]:order-1">
-          <VolumeChart series={m.series} />
-          <RevenueStatement metrics={m} />
-          <PendingCard metrics={m} />
-          <VaultCard />
+
+      <Section id="admin-money" title="Money">
+        <MoneyCards metrics={m} />
+      </Section>
+
+      <Section id="admin-activity" title="Activity">
+        <div className="grid grid-cols-1 gap-4 min-[1180px]:grid-cols-4">
+          <div className="min-w-0 min-[1180px]:col-span-3">
+            <VolumeChart series={m.series} />
+          </div>
+          <ActivityTiles metrics={m} />
         </div>
-        <OverviewTiles metrics={m} className="order-1 min-[1180px]:order-2" />
-      </div>
+      </Section>
+
+      <Section id="admin-traction" title="Traction">
+        <TractionCards metrics={m} />
+      </Section>
+
+      <Section id="admin-revenue" title="Revenue">
+        <PendingCard metrics={m} />
+      </Section>
 
       <Section id="admin-campaigns" title="Campaigns">
         <div className="grid grid-cols-1 gap-4 min-[1180px]:grid-cols-3">
