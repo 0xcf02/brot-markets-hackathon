@@ -20,7 +20,7 @@ import { PRIVACY_LABEL } from "./copy-site";
 
 export const ROUTES = [
   { href: "/", label: "Campaigns" },
-  { href: "/abrir", label: "Open a campaign" },
+  { href: "/open", label: "Open a campaign" },
   { href: "/my-entries", label: "My entries" },
   { href: "/my-campaigns", label: "My campaigns" },
   { href: "/leaderboard", label: "Leaderboard" },
