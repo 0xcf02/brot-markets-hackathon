@@ -1,10 +1,10 @@
 /**
  * Purpose: how the dashboard writes what the indexer counted: SOL from lamport strings, short and exact (the card's
- *          figure rounds, its title keeps every lamport), counts compacted past ten thousand, a part as a share of a
- *          whole (whole percents, or one decimal for a rate), a time as "4h ago" against the indexer's clock, and the
- *          bar width of a value against the largest. Pure; bigint until the last step, so nothing is lost before it
- *          is shown.
- * Version: 0.1.1
+ *          figure rounds, its title keeps every lamport; a range carries the unit once), counts compacted past ten
+ *          thousand, a part as a share of a whole (whole percents, or one decimal for a rate), a time as "4h ago"
+ *          against the indexer's clock, and the bar width of a value against the largest. Pure; bigint until the last
+ *          step, so nothing is lost before it is shown.
+ * Version: 0.1.2
  * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19)
  */
 import { formatSol } from "@/lib/brot";
@@ -25,6 +25,10 @@ export function sol(lamports: string): string {
   if (whole === 0n && part === "") return "< 0.0001 SOL";
   return `${whole.toLocaleString("en-US")}${part ? `.${part}` : ""} SOL`;
 }
+
+/** "0.55–1 SOL" between two amounts, the unit once; one amount when they are the same. */
+export const solRange = (low: string, high: string): string =>
+  low === high ? sol(low) : `${sol(low).replace(/ SOL$/, "")}–${sol(high)}`;
 
 /** Every lamport, for a title attribute: "12.950000000 SOL". */
 export const solExact = (lamports: string): string => `${formatSol(BigInt(lamports))} SOL`;

@@ -1,11 +1,11 @@
 /**
  * Purpose: the team's dashboard at /admin, drawn on the server from the indexer's metrics (load.ts), laid out after the
  *          founders' reference of 2026-10-19: Brot's revenue as the page's hero; then the chart (volume, revenue or
- *          active wallets per month, week or day), the revenue statement and the fee vault beside ten tiles (volume,
- *          wallets, WAU, DAU, revenue of 24 hours and 7 days, TVL, retention, campaigns, creators); then the
- *          campaigns by kind, sides and status, and the three rankings. The header says how fresh the indexer is.
+ *          active wallets per month, week or day), the revenue statement, the revenue on the way and the fee vault
+ *          beside ten tiles (volume, wallets, WAU, DAU, revenue of 24 hours and 7 days, TVL, retention, campaigns,
+ *          creators); then the campaigns by kind, sides and status, and the three rankings. The header says how fresh the indexer is.
  *          Devnet SOL, test money, until mainnet.
- * Version: 0.2.0
+ * Version: 0.2.1
  * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19)
  */
 import type { AdminMetrics } from "@brot/sdk/schemas";
@@ -19,6 +19,7 @@ import { KindLabel } from "./kind-label";
 import { OverviewTiles, RevenueHero, Section } from "./kpi-rows";
 import { LargestEntries, TopCampaigns, TopWallets } from "./rankings";
 import { SidesPanel } from "./sides-panel";
+import { PendingCard } from "./pending-card";
 import { RevenueStatement } from "./statement";
 import { VaultCard } from "./vault-card";
 import { VolumeChart } from "./volume-chart";
@@ -43,6 +44,7 @@ export function Dashboard({ metrics: m }: { metrics: AdminMetrics }) {
         <div className="order-2 min-w-0 space-y-4 min-[1180px]:order-1">
           <VolumeChart series={m.series} />
           <RevenueStatement metrics={m} />
+          <PendingCard metrics={m} />
           <VaultCard />
         </div>
         <OverviewTiles metrics={m} className="order-1 min-[1180px]:order-2" />

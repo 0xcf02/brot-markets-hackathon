@@ -44,7 +44,7 @@ export function HeroCard(props: {
         </p>
         <p className="m-0 mt-2 text-sm text-muted">{props.note}</p>
       </div>
-      <dl className="m-0 grid grid-cols-2 gap-x-8 gap-y-1">
+      <dl className="m-0 flex flex-wrap gap-x-8 gap-y-2">
         {props.side.map((s) => (
           <div key={s.term}>
             <dt className="text-xs text-dim">{s.term}</dt>

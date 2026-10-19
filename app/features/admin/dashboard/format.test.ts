@@ -6,7 +6,7 @@
  */
 import { describe, expect, test } from "bun:test";
 
-import { ago, barWidth, count, perItem, rate, share, sol, solExact } from "./format";
+import { ago, barWidth, count, perItem, rate, share, sol, solExact, solRange } from "./format";
 
 describe("the dashboard's formats", () => {
   test("SOL: two decimals from 1 SOL, four below, compact from 10,000, exact in the title", () => {
@@ -19,6 +19,13 @@ describe("the dashboard's formats", () => {
     expect(sol("1234567000000000")).toBe("1.2M SOL");
     expect(sol("2500000000000")).toBe("2,500 SOL");
     expect(solExact("12950000000")).toBe("12.950000000 SOL");
+  });
+
+  test("a range of SOL, the unit once", () => {
+    expect([solRange("554000000", "1004000000"), solRange("50000000", "50000000")]).toEqual([
+      "0.554–1 SOL",
+      "0.05 SOL",
+    ]);
   });
 
   test("counts, shares, widths and averages", () => {

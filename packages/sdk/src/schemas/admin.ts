@@ -4,11 +4,12 @@
  *          (every entry, both sides, late joins included), the reserve (SOL the program holds for campaigns not yet
  *          closed, from the indexer's books), Brot's fees and the creators' shares as they reached their vault or
  *          wallet, the campaigns by kind, status and outcome, and the wallets: active in the last 24 hours and 7 days,
- *          the totals, the 7-day retention and the two rankings; and the series by UTC day, week and month (volume,
+ *          the totals, the 7-day retention and the two rankings; Brot's revenue on the way (the fees not collected
+ *          yet: recorded results, and a range for open campaigns); and the series by UTC day, week and month (volume,
  *          entries, active wallets, Brot's fees) for the dashboard's chart. The read API's conventions: amounts as
  *          lamport strings, counts and times as decimal strings (Unix seconds, UTC), addresses base58, with
  *          `as_of_slot` and `chain_time`.
- * Version: 0.2.0
+ * Version: 0.3.0
  * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19)
  *
  * The rankings carry wallet addresses, which no public route does (the privacy review, TP §8.2): this answer never
@@ -131,6 +132,31 @@ const Wallets = z.object({
   largest_entries: z.array(LargestEntry).max(ADMIN_RANKING_SIZE),
 });
 
+const PendingCampaign = z.object({
+  address: Address,
+  opening: Opening,
+  id: Count,
+  status: z.string(),
+  /** The result is recorded (in review, contested, paying out): `if_yes` and `if_no` are its one figure. */
+  recorded: z.boolean(),
+  pool_yes: Lamports,
+  pool_no: Lamports,
+  /** Brot's part if the campaign ended now with a YES, and with a NO. */
+  if_yes: Lamports,
+  if_no: Lamports,
+});
+
+/** What `collect_fee` will still move to the fee vault, from campaigns not closed whose fee is not collected yet. */
+const Pending = z.object({
+  recorded: Lamports,
+  recorded_campaigns: Count,
+  /** Open campaigns, if they ended now, without a void: the sum of each one's lesser and greater outcome. */
+  open_low: Lamports,
+  open_high: Lamports,
+  open_campaigns: Count,
+  campaigns: z.array(PendingCampaign).max(ADMIN_RANKING_SIZE),
+});
+
 /** One UTC day, week (from Monday) or month, from `start`; entries and fees without a block time are left out. */
 const Bucket = z.object({ start: Count, volume: Lamports, entries: Count, wallets: Count, revenue: Lamports });
 
@@ -148,6 +174,7 @@ export const AdminMetricsSchema = z.object({
   volume: Volume,
   reserve: Reserve,
   fees: Fees,
+  pending: Pending,
   campaigns: Campaigns,
   wallets: Wallets,
   series: Series,

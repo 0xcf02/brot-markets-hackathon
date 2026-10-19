@@ -1,9 +1,9 @@
 /**
  * Purpose: the dashboard's figures (the founders' reference, 2026-10-19): the hero, Brot's revenue all-time with its
- *          last 24 hours and 7 days; and ten tiles, two across even on a phone: volume (with what went back out), every wallet, WAU,
+ *          last 24 hours and 7 days and what is on the way (pending-card.tsx); and ten tiles, two across even on a phone: volume (with what went back out), every wallet, WAU,
  *          DAU, Brot's revenue of the last 24 hours and 7 days, the reserve (TVL), the 7-day retention, the campaigns
  *          and the creator wallets. And the section heading the page's lower parts share.
- * Version: 0.2.0
+ * Version: 0.2.1
  * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19)
  *
  * Revenue is Brot's fees as collected (`FeeCollected`), not profit: the costs (the keeper's transactions, the servers,
@@ -12,7 +12,7 @@
 import type { ReactNode } from "react";
 import type { AdminMetrics } from "@brot/sdk/schemas";
 
-import { count, rate, sol, solExact } from "./format";
+import { count, rate, sol, solExact, solRange } from "./format";
 import { HeroCard, StatTile, type Tile } from "./stat-tile";
 
 export function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
@@ -27,7 +27,9 @@ export function Section({ id, title, children }: { id: string; title: string; ch
 }
 
 export function RevenueHero({ metrics }: { metrics: AdminMetrics }) {
-  const brot = metrics.fees.brot;
+  const { fees, pending: p } = metrics;
+  const brot = fees.brot;
+  const [low, high] = [BigInt(p.recorded) + BigInt(p.open_low), BigInt(p.recorded) + BigInt(p.open_high)].map(String);
   return (
     <HeroCard
       label="Brot revenue (all-time)"
@@ -37,6 +39,7 @@ export function RevenueHero({ metrics }: { metrics: AdminMetrics }) {
       side={[
         { term: "Last 24 hours", value: sol(brot.last_24h), title: solExact(brot.last_24h) },
         { term: "Last 7 days", value: sol(brot.last_7d), title: solExact(brot.last_7d) },
+        { term: "On the way", value: solRange(low, high), title: `${solExact(low)} to ${solExact(high)}` },
       ]}
     />
   );

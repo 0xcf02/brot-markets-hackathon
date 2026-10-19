@@ -1,11 +1,11 @@
 /**
  * Purpose: the team's private route (the admin panel): `GET /internal/v1/admin/metrics`, every metric of the /admin
- *          dashboard (money.ts, campaigns.ts, wallets.ts, series.ts) in one answer shaped by `AdminMetricsSchema`,
- *          judged at the server's clock. Off (404) unless `INDEXER_ADMIN_TOKEN` is set; then only a request carrying
+ *          dashboard (money.ts, pending.ts, campaigns.ts, wallets.ts, series.ts) in one answer shaped by
+ *          `AdminMetricsSchema`, judged at the server's clock. Off (404) unless `INDEXER_ADMIN_TOKEN` is set; then only a request carrying
  *          `authorization: Bearer <that token>` gets an answer, compared in constant time. Never cached, no CORS
  *          header (no browser reads it: the site's server does, for a signed-in team wallet), errors as
  *          `{ error: { code, message } }` and never a stack trace.
- * Version: 0.2.0
+ * Version: 0.3.0
  * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19)
  *
  * The read API forwards only the five public routes it names (services/api/src/indexer-proxy.ts), and none starts
@@ -18,6 +18,7 @@ import { freshness } from "../api/queries";
 import type { Store } from "../db/store";
 import { campaigns } from "./campaigns";
 import { fees, reserve, volume } from "./money";
+import { pending } from "./pending";
 import { series } from "./series";
 import { wallets } from "./wallets";
 
@@ -39,6 +40,7 @@ export function computeAdminMetrics(store: Store, now: number): AdminMetrics {
     volume: volume(store, now),
     reserve: reserve(store),
     fees: fees(store, now),
+    pending: pending(store),
     campaigns: campaigns(store),
     wallets: wallets(store, now),
     series: series(store, now),
