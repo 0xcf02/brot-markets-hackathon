@@ -1,11 +1,12 @@
 /**
  * Purpose: the team's money metrics (the admin panel), from the indexer's books: the volume (every `EntryAdded`, both
- *          sides, late joins included, and the part of the last 24 hours and 7 days by block time); the reserve, what
+ *          sides, late joins included, and the part of the last 24 hours and 7 days by block time) and what every
+ *          settlement paid back out; the reserve, what
  *          the program holds for every campaign not yet closed (its pots, its prize and its opening fee, less what its
  *          settlements paid and the fee it moved to the fee vault); Brot's fees (`FeeCollected`, split into the pots'
- *          part and the openings' kept 10%, and what `FeesSwept` took out to the fee recipient); and the creators'
- *          shares that reached their wallets (`CreatorShareSettled`).
- * Version: 0.1.0
+ *          part and the openings' kept 10%, the last 24 hours and 7 days by block time, and what `FeesSwept` took out to
+ *          the fee recipient); and the creators' shares that reached their wallets (`CreatorShareSettled`).
+ * Version: 0.2.0
  * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19)
  *
  * The reserve leaves out rent: the vaults are data-less PDAs, and each account's rent goes back to whoever paid it at
@@ -32,7 +33,11 @@ export function volume(store: Store, now: number): AdminMetrics["volume"] {
      FROM entries`,
     { day: now - DAY, week: now - 7 * DAY },
   );
-  return { total: row.total, yes: row.yes, no: row.no, entries: String(row.entries), last_24h: row.d, last_7d: row.w };
+  const paid = one<{ paid: string }>(store, `SELECT ${lamportSum("paid")} AS paid FROM settlements`).paid;
+  return {
+    ...{ total: row.total, yes: row.yes, no: row.no, entries: String(row.entries) },
+    ...{ last_24h: row.d, last_7d: row.w, paid_out: paid },
+  };
 }
 
 export function reserve(store: Store): AdminMetrics["reserve"] {
@@ -64,13 +69,18 @@ export function reserve(store: Store): AdminMetrics["reserve"] {
   };
 }
 
-export function fees(store: Store): AdminMetrics["fees"] {
-  const brot = one<{ total: string; openings: string; campaigns: number }>(
+const FEE = "json_extract(data, '$.amount')";
+
+export function fees(store: Store, now: number): AdminMetrics["fees"] {
+  const brot = one<{ total: string; openings: string; campaigns: number; d: string; w: string }>(
     store,
-    `SELECT ${lamportSum("json_extract(data, '$.amount')")} AS total,
+    `SELECT ${lamportSum(FEE)} AS total,
        ${lamportSum("json_extract(data, '$.openingFeeKept')")} AS openings,
-       COUNT(DISTINCT campaign || '#' || opening) AS campaigns
+       COUNT(DISTINCT campaign || '#' || opening) AS campaigns,
+       ${lamportSum(`CASE WHEN block_time >= $day THEN ${FEE} ELSE 0 END`)} AS d,
+       ${lamportSum(`CASE WHEN block_time >= $week THEN ${FEE} ELSE 0 END`)} AS w
      FROM events WHERE name = 'FeeCollected'`,
+    { day: now - DAY, week: now - 7 * DAY },
   );
   const swept = one<{ swept: string }>(
     store,
@@ -89,6 +99,8 @@ export function fees(store: Store): AdminMetrics["fees"] {
       from_openings: brot.openings,
       swept,
       campaigns: String(brot.campaigns),
+      last_24h: brot.d,
+      last_7d: brot.w,
     },
     creators: { total: creators.total, payouts: String(creators.payouts), wallets: String(creators.wallets) },
   };

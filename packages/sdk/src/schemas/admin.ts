@@ -4,9 +4,11 @@
  *          (every entry, both sides, late joins included), the reserve (SOL the program holds for campaigns not yet
  *          closed, from the indexer's books), Brot's fees and the creators' shares as they reached their vault or
  *          wallet, the campaigns by kind, status and outcome, and the wallets: active in the last 24 hours and 7 days,
- *          the totals, and the two rankings. The read API's conventions: amounts as lamport strings, counts and times
- *          as decimal strings (Unix seconds, UTC), addresses base58, with `as_of_slot` and `chain_time`.
- * Version: 0.1.0
+ *          the totals, the 7-day retention and the two rankings; and the series by UTC day, week and month (volume,
+ *          entries, active wallets, Brot's fees) for the dashboard's chart. The read API's conventions: amounts as
+ *          lamport strings, counts and times as decimal strings (Unix seconds, UTC), addresses base58, with
+ *          `as_of_slot` and `chain_time`.
+ * Version: 0.2.0
  * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19)
  *
  * The rankings carry wallet addresses, which no public route does (the privacy review, TP §8.2): this answer never
@@ -22,6 +24,8 @@ const Opening = z.number().int().min(1);
 
 /** The most rows each ranking carries. */
 export const ADMIN_RANKING_SIZE = 10;
+/** The buckets of each series, the current (still running) one last: 30 days, 12 weeks from Monday, 12 months. */
+export const ADMIN_SERIES_SIZE = { day: 30, week: 12, month: 12 } as const;
 
 const Volume = z.object({
   total: Lamports,
@@ -31,6 +35,8 @@ const Volume = z.object({
   /** Entries whose block time falls in the last 24 hours or 7 days of `judged_at`. */
   last_24h: Lamports,
   last_7d: Lamports,
+  /** Every settlement payout (bakers, creators, openers' refunds): what went back out to wallets. */
+  paid_out: Lamports,
 });
 
 const Reserve = z.object({
@@ -54,6 +60,9 @@ const Fees = z.object({
     /** Every `FeesSwept`: what left the fee vault for the fee recipient. */
     swept: Lamports,
     campaigns: Count,
+    /** `FeeCollected` whose block time falls in the last 24 hours or 7 days of `judged_at`. */
+    last_24h: Lamports,
+    last_7d: Lamports,
   }),
   creators: z.object({
     /** Every `CreatorShareSettled` that reached a creator's wallet; a reserved share paid at close is not counted. */
@@ -116,8 +125,19 @@ const Wallets = z.object({
   /** Wallets that entered or opened in the last 24 hours (DAU) and 7 days (WAU) of `judged_at`. */
   active_24h: Count,
   active_7d: Count,
+  /** Of the wallets active 14 to 7 days before `judged_at`, those active again in the last 7 days. */
+  retention_7d: z.object({ base: Count, returned: Count }),
   top_by_volume: z.array(WalletRow).max(ADMIN_RANKING_SIZE),
   largest_entries: z.array(LargestEntry).max(ADMIN_RANKING_SIZE),
+});
+
+/** One UTC day, week (from Monday) or month, from `start`; entries and fees without a block time are left out. */
+const Bucket = z.object({ start: Count, volume: Lamports, entries: Count, wallets: Count, revenue: Lamports });
+
+const Series = z.object({
+  day: z.array(Bucket).length(ADMIN_SERIES_SIZE.day),
+  week: z.array(Bucket).length(ADMIN_SERIES_SIZE.week),
+  month: z.array(Bucket).length(ADMIN_SERIES_SIZE.month),
 });
 
 export const AdminMetricsSchema = z.object({
@@ -130,6 +150,9 @@ export const AdminMetricsSchema = z.object({
   fees: Fees,
   campaigns: Campaigns,
   wallets: Wallets,
+  series: Series,
 });
 
 export type AdminMetrics = z.infer<typeof AdminMetricsSchema>;
+export type AdminBucket = z.infer<typeof Bucket>;
+export type AdminPeriod = keyof typeof ADMIN_SERIES_SIZE;

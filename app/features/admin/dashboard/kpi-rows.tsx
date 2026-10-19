@@ -1,20 +1,19 @@
 /**
- * Purpose: the dashboard's two rows of financial cards (metric-card.tsx), four across on a wide screen, two on a
- *          tablet, one on a phone. Money: total volume (the page's lead figure, with its last 24 hours and 7 days and
- *          the average per campaign), the reserve the program holds (TVL: live, paying out), Brot's fees (pots,
- *          openings, swept) and the creators' shares. Traction: campaigns created (team, others), active wallets by
- *          day and week, every wallet with its bakers, and the creators outside the team. And the section heading.
- * Version: 0.1.0
+ * Purpose: the dashboard's figures (the founders' reference, 2026-10-19): the hero, Brot's revenue all-time with its
+ *          last 24 hours and 7 days; and ten tiles, two across even on a phone: volume (with what went back out), every wallet, WAU,
+ *          DAU, Brot's revenue of the last 24 hours and 7 days, the reserve (TVL), the 7-day retention, the campaigns
+ *          and the creator wallets. And the section heading the page's lower parts share.
+ * Version: 0.2.0
  * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19)
+ *
+ * Revenue is Brot's fees as collected (`FeeCollected`), not profit: the costs (the keeper's transactions, the servers,
+ * the RPC) are not on the chain the indexer reads, and the hero says so.
  */
 import type { ReactNode } from "react";
 import type { AdminMetrics } from "@brot/sdk/schemas";
-import { Activity, Coins, Landmark, Megaphone, PiggyBank, Rocket, Users, UserRoundPen } from "lucide-react";
 
-import { count, perItem, share, sol, solExact } from "./format";
-import { MetricCard } from "./metric-card";
-
-const GRID = "grid grid-cols-1 gap-4 min-[620px]:grid-cols-2 min-[1180px]:grid-cols-4";
+import { count, rate, sol, solExact } from "./format";
+import { HeroCard, StatTile, type Tile } from "./stat-tile";
 
 export function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
@@ -27,114 +26,76 @@ export function Section({ id, title, children }: { id: string; title: string; ch
   );
 }
 
-export function MoneyCards({ metrics }: { metrics: AdminMetrics }) {
-  const { volume, reserve, fees, campaigns: c } = metrics;
+export function RevenueHero({ metrics }: { metrics: AdminMetrics }) {
+  const brot = metrics.fees.brot;
   return (
-    <div className={GRID}>
-      <MetricCard
-        lead
-        testId="metric-volume"
-        label="Total volume"
-        icon={<Coins />}
-        value={sol(volume.total)}
-        title={solExact(volume.total)}
-        details={[
-          { term: "Last 24 hours", value: sol(volume.last_24h), title: solExact(volume.last_24h) },
-          { term: "Last 7 days", value: sol(volume.last_7d), title: solExact(volume.last_7d) },
-          { term: "Per campaign, average", value: sol(perItem(volume.total, c.total)) },
-        ]}
-      />
-      <MetricCard
-        testId="metric-reserve"
-        label="Reserve (TVL)"
-        icon={<Landmark />}
-        value={sol(reserve.total)}
-        title={solExact(reserve.total)}
-        details={[
-          { term: "Open, in review, contested", value: sol(reserve.live), title: solExact(reserve.live) },
-          { term: "Paying out", value: sol(reserve.settling), title: solExact(reserve.settling) },
-          { term: "Campaigns not closed", value: count(reserve.campaigns) },
-        ]}
-      />
-      <MetricCard
-        testId="metric-brot-fees"
-        label="Fees collected: Brot"
-        icon={<PiggyBank />}
-        value={sol(fees.brot.total)}
-        title={solExact(fees.brot.total)}
-        details={[
-          { term: "From pots", value: sol(fees.brot.from_pots), title: solExact(fees.brot.from_pots) },
-          {
-            term: "From openings (10%)",
-            value: sol(fees.brot.from_openings),
-            title: solExact(fees.brot.from_openings),
-          },
-          { term: "Swept to the fee recipient", value: sol(fees.brot.swept), title: solExact(fees.brot.swept) },
-        ]}
-      />
-      <MetricCard
-        testId="metric-creator-fees"
-        label="Fees collected: creators"
-        icon={<Megaphone />}
-        value={sol(fees.creators.total)}
-        title={solExact(fees.creators.total)}
-        details={[
-          { term: "Payouts", value: count(fees.creators.payouts) },
-          { term: "Creators paid", value: count(fees.creators.wallets) },
-          {
-            term: "Share of Brot + creators",
-            value: share(fees.creators.total, (BigInt(fees.creators.total) + BigInt(fees.brot.total)).toString()),
-          },
-        ]}
-      />
-    </div>
+    <HeroCard
+      label="Brot revenue (all-time)"
+      value={sol(brot.total)}
+      title={solExact(brot.total)}
+      note={`Brot's fees collected from ${count(brot.campaigns)} campaigns. Costs are not counted yet.`}
+      side={[
+        { term: "Last 24 hours", value: sol(brot.last_24h), title: solExact(brot.last_24h) },
+        { term: "Last 7 days", value: sol(brot.last_7d), title: solExact(brot.last_7d) },
+      ]}
+    />
   );
 }
 
-export function TractionCards({ metrics }: { metrics: AdminMetrics }) {
-  const { volume, campaigns: c, wallets: w } = metrics;
+function tiles({ volume, reserve, fees, campaigns: c, wallets: w }: AdminMetrics): Tile[] {
+  const { base, returned } = w.retention_7d;
+  return [
+    {
+      ...{ testId: "metric-volume", label: "Volume", value: sol(volume.total), title: solExact(volume.total) },
+      note: `${sol(volume.paid_out)} paid back · ${sol(volume.last_24h)} in 24 h`,
+    },
+    {
+      ...{ testId: "metric-wallets", label: "Wallets", value: count(w.total) },
+      note: `${count(w.bakers)} bakers · ${count(w.creators)} creators, all-time`,
+    },
+    { testId: "metric-wau", label: "WAU", value: count(w.active_7d), note: "active in the last 7 days" },
+    { testId: "metric-dau", label: "DAU", value: count(w.active_24h), note: "active in the last 24 hours" },
+    {
+      ...{ testId: "metric-revenue-24h", label: "Revenue, 24 hours", value: sol(fees.brot.last_24h), accent: true },
+      ...{ title: solExact(fees.brot.last_24h), note: "Brot's fees collected in the last 24 hours" },
+    },
+    {
+      ...{ testId: "metric-revenue-7d", label: "Revenue, 7 days", value: sol(fees.brot.last_7d), accent: true },
+      ...{ title: solExact(fees.brot.last_7d), note: "Brot's fees collected in the last 7 days" },
+    },
+    {
+      ...{
+        testId: "metric-reserve",
+        label: "TVL (reserve)",
+        value: sol(reserve.total),
+        title: solExact(reserve.total),
+      },
+      note: `${sol(reserve.live)} live · ${sol(reserve.settling)} paying out`,
+    },
+    {
+      ...{ testId: "metric-retention", label: "7-day retention", value: rate(returned, base) },
+      note:
+        base === "0"
+          ? "no wallet was active 14 to 7 days ago"
+          : `${count(returned)} of ${count(base)} wallets came back`,
+    },
+    {
+      ...{ testId: "metric-campaigns", label: "Campaigns", value: count(c.total) },
+      note: `${count(c.by_team)} by the team · ${count(c.by_others)} by other wallets`,
+    },
+    {
+      ...{ testId: "metric-creators", label: "Creator wallets", value: count(w.creators) },
+      note: `${count(w.creators_outside_team)} outside the team · earned ${sol(fees.creators.total)}`,
+    },
+  ];
+}
+
+export function OverviewTiles({ metrics, className }: { metrics: AdminMetrics; className?: string }) {
   return (
-    <div className={GRID}>
-      <MetricCard
-        testId="metric-campaigns"
-        label="Campaigns created"
-        icon={<Rocket />}
-        value={count(c.total)}
-        details={[
-          { term: "By the team", value: count(c.by_team) },
-          { term: "By other wallets", value: count(c.by_others) },
-        ]}
-      />
-      <MetricCard
-        testId="metric-active"
-        label="Active wallets, 24 hours"
-        icon={<Activity />}
-        value={count(w.active_24h)}
-        details={[
-          { term: "Last 7 days (WAU)", value: count(w.active_7d) },
-          { term: "Counted", value: "entries and openings" },
-        ]}
-      />
-      <MetricCard
-        testId="metric-wallets"
-        label="Total wallets"
-        icon={<Users />}
-        value={count(w.total)}
-        details={[
-          { term: "Bakers", value: count(w.bakers) },
-          {
-            term: "Entries per baker",
-            value: w.bakers === "0" ? "–" : (Number(volume.entries) / Number(w.bakers)).toFixed(1),
-          },
-        ]}
-      />
-      <MetricCard
-        testId="metric-creators"
-        label="Creator wallets"
-        icon={<UserRoundPen />}
-        value={count(w.creators)}
-        details={[{ term: "Outside the team", value: count(w.creators_outside_team) }]}
-      />
+    <div className={`grid content-start grid-cols-2 gap-3 min-[620px]:gap-4 ${className ?? ""}`}>
+      {tiles(metrics).map((tile) => (
+        <StatTile key={tile.testId} {...tile} />
+      ))}
     </div>
   );
 }

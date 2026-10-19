@@ -1,9 +1,10 @@
 /**
  * Purpose: how the dashboard writes what the indexer counted: SOL from lamport strings, short and exact (the card's
  *          figure rounds, its title keeps every lamport), counts compacted past ten thousand, a part as a share of a
- *          whole, a time as "4h ago" against the indexer's clock, and the bar width of a value against the largest.
- *          Pure; bigint until the last step, so nothing is lost before it is shown.
- * Version: 0.1.0
+ *          whole (whole percents, or one decimal for a rate), a time as "4h ago" against the indexer's clock, and the
+ *          bar width of a value against the largest. Pure; bigint until the last step, so nothing is lost before it
+ *          is shown.
+ * Version: 0.1.1
  * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19)
  */
 import { formatSol } from "@/lib/brot";
@@ -40,6 +41,14 @@ export function share(part: string, whole: string): string {
   if (w === 0n) return "–";
   const pct = (p * 100n) / w;
   return pct === 0n && p > 0n ? "< 1%" : `${pct}%`;
+}
+
+/** `part` over `whole` to one decimal, "50.8%"; "–" for an empty whole. */
+export function rate(part: string, whole: string): string {
+  const [p, w] = [BigInt(part), BigInt(whole)];
+  if (w === 0n) return "–";
+  const tenths = (p * 1_000n + w / 2n) / w;
+  return `${tenths / 10n}.${tenths % 10n}%`;
 }
 
 /** `value` against `max` as a CSS width; a non-zero value never draws narrower than 2%. */

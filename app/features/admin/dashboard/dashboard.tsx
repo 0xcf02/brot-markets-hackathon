@@ -1,11 +1,11 @@
 /**
- * Purpose: the team's dashboard at /admin, drawn on the server from the indexer's metrics (load.ts): the money first
- *          (total volume as the page's lead figure, the reserve the program holds, Brot's fees, the creators'
- *          shares), then traction (campaigns, active wallets by day and week, every wallet, the creators), then the
- *          campaigns by kind and status and their YES and NO, and the three rankings. Each card says where its number
- *          comes from in its details (kpi-rows.tsx); the header says how fresh the indexer is. Devnet SOL, test money,
- *          until mainnet.
- * Version: 0.1.0
+ * Purpose: the team's dashboard at /admin, drawn on the server from the indexer's metrics (load.ts), laid out after the
+ *          founders' reference of 2026-10-19: Brot's revenue as the page's hero; then the chart (volume, revenue or
+ *          active wallets per month, week or day), the revenue statement and the fee vault beside ten tiles (volume,
+ *          wallets, WAU, DAU, revenue of 24 hours and 7 days, TVL, retention, campaigns, creators); then the
+ *          campaigns by kind, sides and status, and the three rankings. The header says how fresh the indexer is.
+ *          Devnet SOL, test money, until mainnet.
+ * Version: 0.2.0
  * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19)
  */
 import type { AdminMetrics } from "@brot/sdk/schemas";
@@ -16,9 +16,12 @@ import { AutoRefresh } from "./auto-refresh";
 import { BarList } from "./bar-list";
 import { ago, count, sol } from "./format";
 import { KindLabel } from "./kind-label";
-import { MoneyCards, Section, TractionCards } from "./kpi-rows";
+import { OverviewTiles, RevenueHero, Section } from "./kpi-rows";
 import { LargestEntries, TopCampaigns, TopWallets } from "./rankings";
 import { SidesPanel } from "./sides-panel";
+import { RevenueStatement } from "./statement";
+import { VaultCard } from "./vault-card";
+import { VolumeChart } from "./volume-chart";
 
 export function Dashboard({ metrics: m }: { metrics: AdminMetrics }) {
   const { campaigns: c, wallets: w } = m;
@@ -35,13 +38,15 @@ export function Dashboard({ metrics: m }: { metrics: AdminMetrics }) {
         <AutoRefresh />
       </header>
 
-      <Section id="admin-money" title="Money">
-        <MoneyCards metrics={m} />
-      </Section>
-
-      <Section id="admin-traction" title="Traction">
-        <TractionCards metrics={m} />
-      </Section>
+      <RevenueHero metrics={m} />
+      <div className="grid grid-cols-1 gap-4 min-[1180px]:grid-cols-2">
+        <div className="order-2 min-w-0 space-y-4 min-[1180px]:order-1">
+          <VolumeChart series={m.series} />
+          <RevenueStatement metrics={m} />
+          <VaultCard />
+        </div>
+        <OverviewTiles metrics={m} className="order-1 min-[1180px]:order-2" />
+      </div>
 
       <Section id="admin-campaigns" title="Campaigns">
         <div className="grid grid-cols-1 gap-4 min-[1180px]:grid-cols-3">

@@ -5,7 +5,7 @@
  *          Schema, and the read API's answers (Sprint 08); the team's metrics of the admin panel (admin.ts). A separate
  *          entry point from `read` and `tx`, which stay free of zod so they bundle with React Native's default Babel
  *          preset.
- * Version: 0.1.6 (admin.ts)
+ * Version: 0.1.7 (admin.ts)
  * Sprint:  05 (SDK); 12 (void-log.ts); 08 (account-names.ts, indexer.ts, partners.ts, content.ts, read-api.ts); the
  *          admin panel (admin.ts)
  */

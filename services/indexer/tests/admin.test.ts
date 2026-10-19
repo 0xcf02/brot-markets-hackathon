@@ -28,10 +28,10 @@ describe("the team's metrics", () => {
     expect(metrics.judged_at).toBe(String(NOW));
   });
 
-  test("volume, by side and in the last 24 hours and 7 days", () => {
+  test("volume, by side, in the last 24 hours and 7 days, and what the settlements paid back out", () => {
     expect(metrics.volume).toEqual({
       ...{ total: sol(12), yes: sol(9), no: sol(3), entries: "5" },
-      ...{ last_24h: sol(3), last_7d: sol(9) },
+      ...{ last_24h: sol(3), last_7d: sol(9), paid_out: sol(6.78) },
     });
   });
 
@@ -39,9 +39,12 @@ describe("the team's metrics", () => {
     expect(metrics.reserve).toEqual({ total: sol(13.95), live: sol(9), settling: sol(4.95), campaigns: "3" });
   });
 
-  test("Brot's fees split into pots and openings, what was swept, and the creators' shares", () => {
+  test("Brot's fees split into pots and openings, recent, what was swept, and the creators' shares", () => {
     expect(metrics.fees).toEqual({
-      brot: { total: sol(1.27), from_pots: sol(0.77), from_openings: sol(0.5), swept: sol(0.2), campaigns: "2" },
+      brot: {
+        ...{ total: sol(1.27), from_pots: sol(0.77), from_openings: sol(0.5), swept: sol(0.2), campaigns: "2" },
+        ...{ last_24h: sol(1.27), last_7d: sol(1.27) },
+      },
       creators: { total: sol(0.08), payouts: "2", wallets: "2" },
     });
   });
@@ -73,6 +76,7 @@ describe("the team's metrics", () => {
     const w = metrics.wallets;
     expect([w.total, w.bakers, w.creators, w.creators_outside_team]).toEqual(["7", "4", "3", "2"]);
     expect([w.active_24h, w.active_7d]).toEqual(["2", "6"]);
+    expect(w.retention_7d).toEqual({ base: "0", returned: "0" });
     expect(w.top_by_volume.map((r) => [r.wallet, r.volume, r.entries, r.campaigns])).toEqual([
       [W(4), sol(5), "1", "1"],
       [W(1), sol(4), "2", "2"],

@@ -6,7 +6,7 @@
  */
 import { describe, expect, test } from "bun:test";
 
-import { ago, barWidth, count, perItem, share, sol, solExact } from "./format";
+import { ago, barWidth, count, perItem, rate, share, sol, solExact } from "./format";
 
 describe("the dashboard's formats", () => {
   test("SOL: two decimals from 1 SOL, four below, compact from 10,000, exact in the title", () => {
@@ -24,6 +24,9 @@ describe("the dashboard's formats", () => {
   test("counts, shares, widths and averages", () => {
     expect([count("1284"), count("12900")]).toEqual(["1,284", "12.9K"]);
     expect([share("1", "4"), share("1", "1000"), share("0", "0")]).toEqual(["25%", "< 1%", "–"]);
+    expect(["135/266", "1/3", "2/3", "1/1", "0/0"].map((r) => rate(...(r.split("/") as [string, string])))).toEqual([
+      ...["50.8%", "33.3%", "66.7%", "100.0%", "–"],
+    ]);
     expect([barWidth("5", "10"), barWidth("1", "1000"), barWidth("0", "10"), barWidth("3", "0")]).toEqual([
       "50%",
       "2%",
