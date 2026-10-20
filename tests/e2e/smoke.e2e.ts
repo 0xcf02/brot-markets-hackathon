@@ -4,13 +4,24 @@
  *          estimate on screen equal to the SDK's, the review sheet with the summary and the lock notice, and the
  *          receipt; then, once at desktop width, each failure the smoke can provoke with its own message, and the retry
  *          guard across a reload. The client's RPC methods stay on the relay's allowlist and no WebSocket opens.
- * Version: 0.1.2 (the UI overhaul: the top bar's balance follows the entries; the sheet's details folded)
+ * Version: 0.1.3 (the sign button says the total; 0.1.2, the UI overhaul: the top bar's balance, the folded details)
  * Sprint:  11 (site: campaign page and entry)
  */
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 
-import { chipSol, choose, connect, control, LOCK_NOTICE, openCampaign, panel, perOne, sheet } from "./helpers";
+import {
+  chipSol,
+  choose,
+  connect,
+  control,
+  LOCK_NOTICE,
+  openCampaign,
+  panel,
+  perOne,
+  sheet,
+  SIGN_ENTRY,
+} from "./helpers";
 
 const SOL = 1_000_000_000n;
 type Campaign = { id: string; address: string; closes: string };
@@ -23,8 +34,7 @@ async function twoSided(): Promise<Campaign> {
 }
 
 const review = (page: Parameters<typeof panel>[0]) => panel(page).getByRole("button", { name: "Review entry" }).click();
-const signIt = (page: Parameters<typeof panel>[0]) =>
-  sheet(page).getByRole("button", { name: "Sign in wallet" }).click();
+const signIt = (page: Parameters<typeof panel>[0]) => sheet(page).getByRole("button", { name: SIGN_ENTRY }).click();
 const heading = (page: Parameters<typeof panel>[0], name: string) => sheet(page).getByRole("heading", { name });
 
 test("an entry on each side lands once, and the estimate on screen is the SDK's", async ({ page }) => {
