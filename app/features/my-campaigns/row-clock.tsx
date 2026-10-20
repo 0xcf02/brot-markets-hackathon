@@ -16,7 +16,7 @@ export function RowClock({ clock }: { clock: Clock }) {
   const left = useCountdown(clock.left);
   if (left === 0n) return null;
   return (
-    <span className="mc-clock num" role="timer" data-testid="row-clock">
+    <span className="mc-clock" role="timer" data-testid="row-clock">
       {MC.clock[clock.kind](countdownText(left))}
     </span>
   );
