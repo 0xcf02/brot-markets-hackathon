@@ -5,8 +5,8 @@
  * Version: 0.1.0
  * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19)
  *
- * Revenue is Brot's fees as collected (`FeeCollected`), not profit: the costs (the keeper's transactions, the servers,
- * the RPC) are not on the chain the indexer reads, and the hero says so.
+ * Revenue is Brot's fees as collected (`FeeCollected`), not what is left after costs: the costs (the keeper's
+ * transactions, the servers, the RPC) are not on the chain the indexer reads, and the hero says so.
  */
 import type { AdminMetrics } from "@brot/sdk/schemas";
 
