@@ -1,0 +1,96 @@
+/**
+ * Purpose: the admin panel's server settings and cookies: off without a secret of 32 characters or a fixed https origin
+ *          (http only on localhost), secrets from credential files, the indexer only on loopback with its token; the
+ *          cookies HttpOnly, Secure over https and scoped to the panel, the session Lax and the challenge Strict; a
+ *          state change only from the site's own origin. And each wallet's role: "address=Role" pairs, a bad one turning
+ *          the panel off with its position named, never its text.
+ * Version: 0.1.1
+ * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19)
+ */
+import { describe, expect, test } from "bun:test";
+
+import { cookieNames, cookieOptions, fromOwnOrigin } from "./session";
+import { parseRoles, ROLE_MAX } from "./roles";
+import { parseAdminSettings, type AdminSettings } from "./settings";
+
+const SECRET = "s".repeat(48);
+const S: AdminSettings = {
+  secret: SECRET,
+  origin: "https://brot.markets",
+  secure: true,
+  basePath: "/dev0x",
+  chain: "devnet",
+  indexer: null,
+  roles: new Map(),
+};
+
+describe("the settings and the cookies", () => {
+  const env = { ADMIN_SESSION_SECRET: SECRET, ADMIN_ORIGIN: "https://brot.markets", NEXT_PUBLIC_BASE_PATH: "/dev0x" };
+  test("off without a secret or a fixed https origin; the indexer only on loopback with a token", () => {
+    expect(parseAdminSettings(env)).toMatchObject({ origin: "https://brot.markets", secure: true, indexer: null });
+    expect(parseAdminSettings({ ...env, ADMIN_SESSION_SECRET: "short" })).toEqual({
+      off: expect.stringContaining("32"),
+    });
+    expect(parseAdminSettings({ ...env, ADMIN_ORIGIN: "http://brot.markets" })).toHaveProperty("off");
+    expect(parseAdminSettings({ ...env, ADMIN_ORIGIN: "http://localhost:3000" })).toMatchObject({ secure: false });
+    const indexed = { ...env, ADMIN_INDEXER_URL: "http://127.0.0.1:4201/", ADMIN_INDEXER_TOKEN_FILE: "/cred/t" };
+    expect(parseAdminSettings(indexed, () => `${"t".repeat(40)}\n`)).toMatchObject({
+      indexer: { url: "http://127.0.0.1:4201", token: "t".repeat(40) },
+    });
+    expect(parseAdminSettings({ ...indexed, ADMIN_INDEXER_URL: "http://10.0.0.2:4201" }, () => "t".repeat(40))).toEqual(
+      {
+        off: "ADMIN_INDEXER_URL must be an http URL on loopback",
+      },
+    );
+    const secretFile = parseAdminSettings(
+      { ...env, ADMIN_SESSION_SECRET: "", ADMIN_SESSION_SECRET_FILE: "/f" },
+      () => SECRET,
+    );
+    expect(secretFile).toMatchObject({ secret: SECRET });
+  });
+
+  test("cookies are HttpOnly, Secure over https, scoped to the panel; state changes only from the site's origin", () => {
+    expect(cookieNames(S).session).toBe("__Secure-brot-admin");
+    expect(cookieNames({ secure: false }).session).toBe("brot-admin");
+    expect(cookieOptions(S, "session", 60)).toEqual({
+      ...{ httpOnly: true, secure: true, sameSite: "lax", path: "/dev0x/admin", maxAge: 60 },
+    });
+    expect(cookieOptions(S, "challenge", 60).sameSite).toBe("strict");
+    const from = (origin?: string) =>
+      new Request("https://brot.markets/dev0x/admin/auth/session", {
+        method: "POST",
+        headers: origin ? { origin } : {},
+      });
+    expect([fromOwnOrigin(from("https://brot.markets"), S), fromOwnOrigin(from("https://evil.example"), S)]).toEqual([
+      true,
+      false,
+    ]);
+    expect(fromOwnOrigin(from(), S)).toBe(false);
+  });
+
+  test("each wallet's role, read by the server: address=Role pairs, a bad one named by its position only", () => {
+    const LUCAS = "ET2uprWxTomQ6E5NMMcYjn7uzSNT1UvZzK6H8LMoErkN";
+    const TEAM = "3EgrFsDDBks8zG31rquNvtP1BR91BVArypwtiBg6XwMz";
+    expect(parseRoles(undefined)).toEqual(new Map());
+    expect(parseRoles(` ${LUCAS}=COO & CLO , ${TEAM} = Head Baker · CEO `)).toEqual(
+      new Map([
+        [LUCAS, "COO & CLO"],
+        [TEAM, "Head Baker · CEO"],
+      ]),
+    );
+    for (const bad of [
+      `${LUCAS}`,
+      `${LUCAS}=`,
+      "notAnAddress=COO",
+      `${LUCAS}=<b>`,
+      `${LUCAS}=${"x".repeat(ROLE_MAX + 1)}`,
+    ])
+      expect(parseRoles(`${TEAM}=CTO,${bad}`)).toEqual({ bad: 2 });
+    expect(parseRoles(`${LUCAS}=COO,${LUCAS}=CTO`)).toEqual({ bad: 2 });
+    expect(parseAdminSettings({ ...env, ADMIN_WALLET_ROLES: `${LUCAS}=COO` })).toMatchObject({
+      roles: new Map([[LUCAS, "COO"]]),
+    });
+    const off = parseAdminSettings({ ...env, ADMIN_WALLET_ROLES: `${LUCAS}=COO,secret-looking-text` });
+    expect(off).toEqual({ off: 'ADMIN_WALLET_ROLES entry 2 is not "address=Role"' });
+  });
+});

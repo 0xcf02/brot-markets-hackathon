@@ -4,13 +4,17 @@
  *          read API (NEXT_PUBLIC_API_URL) and the Mobile Wallet Adapter's socket on the phone itself; nothing else. No
  *          third-party script and no framing by another origin. And A-8: the program deploy a build is for, baked into
  *          the bundle as NEXT_PUBLIC_PROGRAM_DEPLOY_SLOT. And the path the site is served under (NEXT_PUBLIC_BASE_PATH,
- *          `/dev0x` on brot.markets; none locally), with the noindex the unlisted preview at that path always had.
- * Version: 0.6.0 (the MWA socket; 0.5.0, the /dev0x deploy: the base path; 0.4.0, Sprint 11: A-8's deploy slot)
- * Sprint:  09 (site shell, theme and wallet)
+ *          `/dev0x` on brot.markets; none locally). Search engines may index it since 2026-10-19 (the founder's word).
+ *          And the team's wallets of the admin panel (NEXT_PUBLIC_ADMIN_WALLETS): anything in the list that is not an
+ *          address stops the build, without quoting it.
+ * Version: 0.8.0 (the team's wallets; 0.7.0, indexable; 0.6.0, the MWA socket; 0.5.0, the base path; 0.4.0, A-8's slot)
+ * Sprint:  09 (site shell, theme and wallet); the admin panel
  */
 import type { NextConfig } from "next";
 import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_BUILD } from "next/constants";
 import { deploySlotFrom, readProgramDeploy, rpcFor } from "@brot/sdk/read";
+
+import { parseAllowlist } from "./features/admin/access/allowlist";
 
 // A-5: no client holds a paid key. NEXT_PUBLIC_* values ship in the bundle (and the re-check panel prints the RPC URL),
 // so a URL carrying a key in its query or its credentials stops the build. A key hidden in a path cannot be told apart.
@@ -27,6 +31,15 @@ import { deploySlotFrom, readProgramDeploy, rpcFor } from "@brot/sdk/read";
     throw new Error(
       "NEXT_PUBLIC_RPC_URL must not carry a key (query string or credentials): it ships to every browser",
     );
+  }
+})();
+
+// The admin panel's list ships to every browser, so it holds public addresses only. An entry that is not one is a typo
+// (or, worse, a pasted key): the build stops and names how many, never what they are.
+(() => {
+  const { invalid } = parseAllowlist(process.env.NEXT_PUBLIC_ADMIN_WALLETS);
+  if (invalid.length > 0) {
+    throw new Error(`NEXT_PUBLIC_ADMIN_WALLETS holds ${invalid.length} entry(ies) that are not Solana addresses`);
   }
 })();
 
@@ -87,9 +100,6 @@ const nextConfig: NextConfig = {
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
-          // Under a base path the site is the unlisted demo that took /dev0x's place: out of search engines, as the
-          // preview there always was, until the founder decides otherwise.
-          ...(basePath ? [{ key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" }] : []),
         ],
       },
     ];

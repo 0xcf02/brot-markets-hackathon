@@ -4,13 +4,25 @@
  *          estimate on screen equal to the SDK's, the review sheet with the summary and the lock notice, and the
  *          receipt; then, once at desktop width, each failure the smoke can provoke with its own message, and the retry
  *          guard across a reload. The client's RPC methods stay on the relay's allowlist and no WebSocket opens.
- * Version: 0.1.2 (the UI overhaul: the top bar's balance follows the entries; the sheet's details folded)
+ * Version: 0.1.3 (the sheet of 6b0dbe3: the total in the sign button, two folds, L-03 in two lines; 0.1.2, the UI
+ *          overhaul: the top bar's balance, the folded details)
  * Sprint:  11 (site: campaign page and entry)
  */
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 
-import { chipSol, choose, connect, control, LOCK_NOTICE, openCampaign, panel, perOne, sheet } from "./helpers";
+import {
+  chipSol,
+  choose,
+  connect,
+  control,
+  LOCK_NOTICE,
+  openCampaign,
+  panel,
+  perOne,
+  sheet,
+  SIGN_ENTRY,
+} from "./helpers";
 
 const SOL = 1_000_000_000n;
 type Campaign = { id: string; address: string; closes: string };
@@ -23,8 +35,7 @@ async function twoSided(): Promise<Campaign> {
 }
 
 const review = (page: Parameters<typeof panel>[0]) => panel(page).getByRole("button", { name: "Review entry" }).click();
-const signIt = (page: Parameters<typeof panel>[0]) =>
-  sheet(page).getByRole("button", { name: "Sign in wallet" }).click();
+const signIt = (page: Parameters<typeof panel>[0]) => sheet(page).getByRole("button", { name: SIGN_ENTRY }).click();
 const heading = (page: Parameters<typeof panel>[0], name: string) => sheet(page).getByRole("heading", { name });
 
 test("an entry on each side lands once, and the estimate on screen is the SDK's", async ({ page }) => {
@@ -45,8 +56,11 @@ test("an entry on each side lands once, and the estimate on screen is the SDK's"
   await expect(panel(page).getByText(`est. ${perOne(BigInt(bps))} per 1.`)).toBeVisible();
   await review(page);
   await expect(heading(page, "Check before you sign")).toBeVisible();
-  await sheet(page).getByText("Transaction details", { exact: true }).click(); // the guards and the bytes, folded
-  for (const text of [/min_return_bps \d/, /Join campaign .* on YES with 0\.500000000 SOL/, LOCK_NOTICE])
+  // Since the redesign (6b0dbe3) the guards are folded, the signed bytes in a fold inside, and L-03 is two lines.
+  await sheet(page).locator("summary", { hasText: "Transaction details" }).click();
+  await sheet(page).locator("summary", { hasText: "What you sign" }).click();
+  const lock = LOCK_NOTICE.split(/(?<=before then\.) /);
+  for (const text of [/min_return_bps \d/, /Join campaign .* on YES with 0\.500000000 SOL/, ...lock])
     await expect(sheet(page).getByText(text)).toBeVisible();
   await signIt(page);
   await expect(heading(page, "You're in")).toBeVisible();

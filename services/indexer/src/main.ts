@@ -45,7 +45,11 @@ const health = {
 serveApi(
   store,
   { hostname: config.apiHost, port: config.apiPort },
-  { corsOrigin: config.corsOrigin, health: () => ({ ...health, partners_error: partners.lastError() }) },
+  {
+    corsOrigin: config.corsOrigin,
+    health: () => ({ ...health, partners_error: partners.lastError() }),
+    adminToken: config.adminToken,
+  },
 );
 log({
   event: "start",

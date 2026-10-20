@@ -5,12 +5,12 @@
  *          review and the wallet stops the signature. The failure counts down and reloads, each reload in the tab
  *          waiting longer; once the deploy is the site's again (here it is put back, as a rebuilt site would match the
  *          new one), an entry goes in. Once, at desktop width.
- * Version: 0.1.0
+ * Version: 0.1.1 (the sign button says the total, since 6b0dbe3)
  * Sprint:  11 (site: campaign page and entry; A-8)
  */
 import { expect, test, type Page } from "@playwright/test";
 
-import { choose, connect, control, openCampaign, panel, sheet } from "./helpers";
+import { choose, connect, control, openCampaign, panel, sheet, SIGN_ENTRY } from "./helpers";
 
 const SOL = 1_000_000_000n;
 const UPGRADED = "Brot's program was just updated";
@@ -54,7 +54,7 @@ test.describe("signing pauses during an upgrade (A-8)", () => {
     await review(page);
     await expect(heading(page, "Check before you sign")).toBeVisible();
     expect(await reloads(page)).toBeNull(); // a check that passed starts the back-off over
-    await sheet(page).getByRole("button", { name: "Sign in wallet" }).click();
+    await sheet(page).getByRole("button", { name: SIGN_ENTRY }).click();
     await expect(heading(page, "You're in")).toBeVisible();
     expect(await control("/entry", { campaign: c.address, baker: wallet })).toEqual({
       yes: String(SOL / 10n),
@@ -72,7 +72,7 @@ test.describe("signing pauses during an upgrade (A-8)", () => {
     await review(page);
     await expect(heading(page, "Check before you sign")).toBeVisible();
     await control("/deploy", { slot: "8" });
-    await sheet(page).getByRole("button", { name: "Sign in wallet" }).click();
+    await sheet(page).getByRole("button", { name: SIGN_ENTRY }).click();
     await expect(heading(page, UPGRADED)).toBeVisible();
     // The wallet answers every request in this test: an empty entry shows it was never asked.
     expect(await control("/entry", { campaign: c.address, baker: wallet })).toEqual({ yes: "0", no: "0" });
