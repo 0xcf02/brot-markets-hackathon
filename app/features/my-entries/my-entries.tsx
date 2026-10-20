@@ -5,7 +5,7 @@
  *          Everything is read from the chain in the browser; the read API only lists which campaigns exist now. A
  *          graduation campaign's row names its curve by its token's ticker (curve-names.tsx). Under the intro, the way
  *          to "My campaigns", which shares this page's reads and its named rows (`useNamedRows`).
- * Version: 0.1.2 (the way to My campaigns; 0.1.1, the curves named)
+ * Version: 0.1.3 (the fast first read, with its note; 0.1.2, the way to My campaigns; 0.1.1, the curves named)
  * Sprint:  12 (site: my entries and campaign states); the sixth kind's site
  */
 "use client";
@@ -120,19 +120,21 @@ export function MyEntries() {
         data-perch-size="0.8"
         data-perch-say="Counted to the lamport."
       >
-        <Total
-          label={MINE.received}
-          lamports={summary.received}
-          testId="received-total"
-          note={MINE.receivedNote}
-        />
+        <Total label={MINE.received} lamports={summary.received} testId="received-total" note={MINE.receivedNote} />
         <Total label={MINE.waiting} lamports={summary.waiting} testId="waiting-total" note={MINE.waitingNote} />
       </div>
       {state.apiDown ? <p className="m-0 text-xs text-warn">{MINE.apiDown}</p> : null}
       {history.unread.length > 0 ? (
         <p className="m-0 text-xs text-warn">{MINE.unreadable(history.unread.length)}</p>
       ) : null}
-      {rows.length === 0 ? (
+      {!state.historyRead && !state.failed ? (
+        <p className="m-0 text-xs text-muted" aria-live="polite">
+          {MINE.readingHistory}
+        </p>
+      ) : null}
+      {rows.length === 0 && !state.historyRead ? (
+        <p className="m-0 text-sm text-muted">{MINE.loading}</p>
+      ) : rows.length === 0 ? (
         <EmptyState title={MINE.empty}>
           <Link href="/" className="text-accent-soft hover:underline">
             {MINE.browse}
@@ -146,8 +148,8 @@ export function MyEntries() {
         </ul>
       )}
       <div className="flex flex-wrap items-center gap-3 text-xs text-muted">
-        <span>{history.before ? MINE.coverage(read) : MINE.complete(read)}</span>
-        {history.before ? (
+        {state.historyRead ? <span>{history.before ? MINE.coverage(read) : MINE.complete(read)}</span> : null}
+        {state.historyRead && history.before ? (
           <Button variant="secondary" small disabled={readingOlder} onClick={readOlder}>
             {readingOlder ? MINE.readingOlder : MINE.older}
           </Button>

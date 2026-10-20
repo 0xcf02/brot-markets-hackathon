@@ -7,7 +7,7 @@
  *          offers to try again, never the invitation; when only the read API's list fails, the page says so above
  *          what the wallet's history found. For the dashboard it also puts together the creator's moves (ledger.ts),
  *          the entries by time from the indexer (use-entries-by-time.ts), the all-time figures and the live estimate.
- * Version: 0.2.0 (the periods and the estimate; 0.1.0, the page)
+ * Version: 0.3.0 (the note while the history is read, the indexer's moves; 0.2.0, the periods; 0.1.0, the page)
  * Sprint:  the creator's page (after Sprint 19's creation box)
  */
 "use client";
@@ -38,11 +38,12 @@ export function MyCampaigns() {
   const ready = state.status === "ready" ? state : null;
   const rows = useNamedRows(ready ? ready.summary.rows : NO_ROWS);
   const view = useMemo(() => creatorView({ rows }), [rows]);
-  const timed = useEntriesByTime(rows);
+  const timed = useEntriesByTime(rows, wallet);
   const extra = useMemo((): Extra | null => {
     if (!ready || !wallet) return null;
-    const moves = movesOf(wallet, rows, ready.history.events, ready.paidAtClose);
-    const { figures, uncounted } = allTimeOf(view, moves, timed.status === "ready" ? timed.byCampaign : null);
+    const indexed = timed.status === "ready" ? timed : null;
+    const moves = movesOf(wallet, rows, ready.history.events, ready.paidAtClose, indexed);
+    const { figures, uncounted } = allTimeOf(view, moves, indexed?.byCampaign ?? null);
     const entries = timed.status === "ready" ? timed.entries : [];
     const partial = Boolean(ready.history.before);
     const periods = { inputs: { entries, moves }, now: ready.summary.now, all: figures, timed, partial };
@@ -99,14 +100,21 @@ export function MyCampaigns() {
       {head}
       {state.failed ? <p className="m-0 text-xs text-warn">{MC.staleRead}</p> : null}
       {state.apiDown ? <p className="m-0 text-xs text-warn">{MC.apiDown}</p> : null}
+      {!state.historyRead && !state.failed ? (
+        <p className="m-0 text-xs text-muted" aria-live="polite">
+          {MC.readingHistory}
+        </p>
+      ) : null}
       {openedCount(view) === 0 ? (
-        <CreatorEmpty older={partial ? { read, reading: readingOlder, onRead: readOlder } : null} />
+        <CreatorEmpty
+          older={state.historyRead && partial ? { read, reading: readingOlder, onRead: readOlder } : null}
+        />
       ) : (
         <>
           {extra ? <CreatorDashboard view={view} extra={extra} onChange={reload} /> : null}
           <div className="flex flex-wrap items-center gap-3 text-xs text-muted">
-            <span>{partial ? MINE.coverage(read) : MINE.complete(read)}</span>
-            {partial ? (
+            {state.historyRead ? <span>{partial ? MINE.coverage(read) : MINE.complete(read)}</span> : null}
+            {state.historyRead && partial ? (
               <Button variant="secondary" small disabled={readingOlder} onClick={readOlder}>
                 {readingOlder ? MINE.readingOlder : MINE.older}
               </Button>

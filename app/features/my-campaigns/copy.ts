@@ -21,6 +21,7 @@ export const MC = {
   staleRead: "Can't reach Solana right now. What you see is from the last successful read.",
   retry: "Try again",
   apiDown: "The campaign list is unavailable now, so only campaigns found in this wallet's history are shown.",
+  readingHistory: "Looking through this wallet's history for campaigns it opened that are already closed…",
   open: "Open a campaign",
   openAnother: "Open another campaign",
   howPaid: "How the 1% is paid",

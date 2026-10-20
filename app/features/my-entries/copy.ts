@@ -28,6 +28,7 @@ export const MINE = {
     "Waiting counts what the program will send this wallet once someone sends it: entries, the creator's 1% and returned prizes.",
   receivedNote:
     "Received counts only what the program's settlement events show was sent to this wallet: payouts, refunds, the creator's 1%, and returned prizes and opening fees. The account deposit an entry opens, which comes back with it, is not counted.",
+  readingHistory: "Reading this wallet's history: settled entries and what it received are still being added.",
   coverage: (n: number) => `History read from this wallet's last ${n} transactions on-chain.`,
   complete: (n: number) =>
     `History read from ${n === 1 ? "this wallet's only transaction" : `all ${n} of this wallet's transactions`} on-chain.`,
