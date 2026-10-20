@@ -4,7 +4,8 @@
  *          estimate on screen equal to the SDK's, the review sheet with the summary and the lock notice, and the
  *          receipt; then, once at desktop width, each failure the smoke can provoke with its own message, and the retry
  *          guard across a reload. The client's RPC methods stay on the relay's allowlist and no WebSocket opens.
- * Version: 0.1.3 (the sign button says the total; 0.1.2, the UI overhaul: the top bar's balance, the folded details)
+ * Version: 0.1.3 (the sheet of 6b0dbe3: the total in the sign button, two folds, L-03 in two lines; 0.1.2, the UI
+ *          overhaul: the top bar's balance, the folded details)
  * Sprint:  11 (site: campaign page and entry)
  */
 import { readFileSync } from "node:fs";
@@ -55,8 +56,11 @@ test("an entry on each side lands once, and the estimate on screen is the SDK's"
   await expect(panel(page).getByText(`est. ${perOne(BigInt(bps))} per 1.`)).toBeVisible();
   await review(page);
   await expect(heading(page, "Check before you sign")).toBeVisible();
-  await sheet(page).getByText("Transaction details", { exact: true }).click(); // the guards and the bytes, folded
-  for (const text of [/min_return_bps \d/, /Join campaign .* on YES with 0\.500000000 SOL/, LOCK_NOTICE])
+  // Since the redesign (6b0dbe3) the guards are folded, the signed bytes in a fold inside, and L-03 is two lines.
+  await sheet(page).locator("summary", { hasText: "Transaction details" }).click();
+  await sheet(page).locator("summary", { hasText: "What you sign" }).click();
+  const lock = LOCK_NOTICE.split(/(?<=before then\.) /);
+  for (const text of [/min_return_bps \d/, /Join campaign .* on YES with 0\.500000000 SOL/, ...lock])
     await expect(sheet(page).getByText(text)).toBeVisible();
   await signIt(page);
   await expect(heading(page, "You're in")).toBeVisible();
