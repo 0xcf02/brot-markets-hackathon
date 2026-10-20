@@ -3,18 +3,21 @@
  *          from the chain (its events, one page at a time), then the campaigns and the wallet's entries from the chain
  *          (load.ts), turned into rows (model.ts). Read when the wallet connects, again after "Read older
  *          transactions" or a claim, and every 60 seconds while the tab is visible. The list is optional: without the
- *          API, the campaigns the history names are still read.
- * Version: 0.1.0
+ *          API, the campaigns the history names are still read. Each read has its own client (patient-rpc.ts): a 429
+ *          waits and tries again, the history is kept as soon as it is read so trying again continues from it, the
+ *          60-second refresh never cuts a read short, and a read no longer wanted (another wallet, the page left) stops.
+ * Version: 0.2.0 (the reads wait out the RPC's rate limit; 0.1.0, Sprint 12)
  * Sprint:  12 (site: my entries and campaign states)
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api } from "@/lib/api-client";
-import { rpc } from "@/lib/rpc";
+import { RPC_URL } from "@/lib/config";
 import { EMPTY_HISTORY, readWalletHistory, type History } from "./history";
 import { sharesPaidAtClose } from "./close-share";
 import { loadMyEntries } from "./load";
 import { myEntries, type Summary } from "./model";
+import { patientRpc } from "./patient-rpc";
 
 export type MineState =
   | { status: "idle" }
@@ -48,44 +51,56 @@ export function useMyEntries(wallet: string | null) {
   const [older, setOlder] = useState(false);
   const reload = useCallback(() => setRound((n) => n + 1), []);
   const readOlder = useCallback(() => setOlder(true), []);
+  // Whether a read is under way: the timed refresh waits for it instead of starting over.
+  const reading = useRef(false);
 
   useEffect(() => {
     if (!wallet) return;
     let live = true;
+    const stop = new AbortController();
+    const rpc = patientRpc(RPC_URL, stop.signal);
     const prior = history.current.wallet === wallet ? history.current.value : EMPTY_HISTORY;
+    reading.current = true;
     (async () => {
       // The newest page again (new settlements; only unread signatures are fetched), then one older page on request.
       const fresh = await readWalletHistory(rpc, wallet, prior, { newest: true });
       const read = older && fresh.before ? await readWalletHistory(rpc, wallet, fresh) : fresh;
+      // Kept at once: when a later read fails, trying again starts from this history, not from nothing.
+      if (live) history.current = { wallet, value: read };
       const campaigns = await listed();
       const named = read.events.map((e) => (e.data as { campaign?: string }).campaign).filter(Boolean) as string[];
       const data = await loadMyEntries(rpc, wallet, [...(campaigns ?? []), ...named]);
       const paidAtClose = await sharesPaidAtClose(rpc, wallet, read.events);
       if (!live) return;
-      history.current = { wallet, value: read };
       setOlder(false);
       const summary = myEntries(wallet, data, read.events, paidAtClose);
       setResult({
         wallet,
         value: { status: "ready", summary, history: read, apiDown: campaigns === null, failed: false },
       });
-    })().catch(() => {
-      if (!live) return;
-      setOlder(false);
-      setResult((last) =>
-        last?.wallet === wallet && last.value.status === "ready"
-          ? { wallet, value: { ...last.value, failed: true } }
-          : { wallet, value: { status: "error" } },
-      );
-    });
+    })()
+      .catch(() => {
+        if (!live) return;
+        setOlder(false);
+        setResult((last) =>
+          last?.wallet === wallet && last.value.status === "ready"
+            ? { wallet, value: { ...last.value, failed: true } }
+            : { wallet, value: { status: "error" } },
+        );
+      })
+      .finally(() => {
+        if (live) reading.current = false;
+      });
     return () => {
       live = false;
+      reading.current = false;
+      stop.abort();
     };
   }, [wallet, round, older]);
 
   useEffect(() => {
     const timer = setInterval(() => {
-      if (document.visibilityState === "visible") reload();
+      if (document.visibilityState === "visible" && !reading.current) reload();
     }, REFRESH_MS);
     return () => clearInterval(timer);
   }, [reload]);
