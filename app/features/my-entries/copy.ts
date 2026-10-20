@@ -2,8 +2,9 @@
  * Purpose: the words of "My entries" (Sprint 12; D-m vocabulary; English per L-01, route `/my-entries` confirmed by
  *          the founder): the wallet prompt, the totals received and waiting, each row's state, sides and payout, how
  *          far back the history was read, and what to do when a read fails. On devnet nothing pays out by itself yet,
- *          so a final amount not yet sent says "Waiting for payout" and promises no time (founder, 2026-10-10).
- * Version: 0.1.0
+ *          so a final amount not yet sent says "Waiting for payout" and promises no time (founder, 2026-10-10). Under the
+ *          intro, the way to "My campaigns".
+ * Version: 0.1.1 (the way to My campaigns)
  * Sprint:  12 (site: my entries and campaign states)
  */
 export const MINE = {
@@ -11,6 +12,9 @@ export const MINE = {
   kicker: "Your wallet · devnet",
   title: "My entries",
   intro: "Your entries, results and payouts, read from the chain.",
+  /** The way to "My campaigns", under the intro. */
+  campaignsLead: "Open a campaign and keep 1% of its entries when the pot splits:",
+  campaignsLink: "My campaigns",
   connect: "Connect a wallet to see its entries, results and payouts.",
   loading: "Reading your entries from the chain…",
   failed: "Can't reach Solana right now. Your entries could not be read; try again in a moment.",
