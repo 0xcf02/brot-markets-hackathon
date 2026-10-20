@@ -5,8 +5,9 @@
  *          (creator-empty.tsx); one or more, the creator's figures and lists (creator-dashboard.tsx). Without a wallet
  *          it asks for one and still shows the invitation, which needs none. A first read that fails says so and
  *          offers to try again, never the invitation; when only the read API's list fails, the page says so above
- *          what the wallet's history found.
- * Version: 0.1.0
+ *          what the wallet's history found. For the dashboard it also puts together the creator's moves (ledger.ts),
+ *          the entries by time from the indexer (use-entries-by-time.ts), the all-time figures and the live estimate.
+ * Version: 0.2.0 (the periods and the estimate; 0.1.0, the page)
  * Sprint:  the creator's page (after Sprint 19's creation box)
  */
 "use client";
@@ -22,9 +23,11 @@ import type { Row } from "@/features/my-entries/model";
 import { useNamedRows } from "@/features/my-entries/my-entries";
 import { useMyEntries } from "@/features/my-entries/use-my-entries";
 import { MC } from "./copy";
-import { CreatorDashboard } from "./creator-dashboard";
+import { CreatorDashboard, type Extra } from "./creator-dashboard";
 import { CreatorEmpty } from "./creator-empty";
-import { creatorView, openedCount } from "./model";
+import { movesOf } from "./ledger";
+import { allTimeOf, creatorView, estimateOf, openedCount } from "./model";
+import { useEntriesByTime } from "./use-entries-by-time";
 
 const NO_ROWS: Row[] = [];
 
@@ -32,8 +35,19 @@ export function MyCampaigns() {
   const { publicKey } = useWallet();
   const wallet = publicKey?.toBase58() ?? null;
   const { state, reload, readOlder, readingOlder } = useMyEntries(wallet);
-  const rows = useNamedRows(state.status === "ready" ? state.summary.rows : NO_ROWS);
+  const ready = state.status === "ready" ? state : null;
+  const rows = useNamedRows(ready ? ready.summary.rows : NO_ROWS);
   const view = useMemo(() => creatorView({ rows }), [rows]);
+  const timed = useEntriesByTime(rows);
+  const extra = useMemo((): Extra | null => {
+    if (!ready || !wallet) return null;
+    const moves = movesOf(wallet, rows, ready.history.events, ready.paidAtClose);
+    const { figures, uncounted } = allTimeOf(view, moves, timed.status === "ready" ? timed.byCampaign : null);
+    const entries = timed.status === "ready" ? timed.entries : [];
+    const partial = Boolean(ready.history.before);
+    const periods = { inputs: { entries, moves }, now: ready.summary.now, all: figures, timed, partial };
+    return { periods, uncounted, estimate: estimateOf(view) };
+  }, [ready, wallet, rows, view, timed]);
 
   const head = (
     <header>
@@ -89,7 +103,7 @@ export function MyCampaigns() {
         <CreatorEmpty older={partial ? { read, reading: readingOlder, onRead: readOlder } : null} />
       ) : (
         <>
-          <CreatorDashboard view={view} onChange={reload} />
+          {extra ? <CreatorDashboard view={view} extra={extra} onChange={reload} /> : null}
           <div className="flex flex-wrap items-center gap-3 text-xs text-muted">
             <span>{partial ? MINE.coverage(read) : MINE.complete(read)}</span>
             {partial ? (

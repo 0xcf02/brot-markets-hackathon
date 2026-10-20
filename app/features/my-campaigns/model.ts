@@ -3,12 +3,16 @@
  *          the campaigns this wallet opened, live first; the entries in their pots (YES and NO, as each account holds
  *          them; a closed account is counted apart, since its pot is gone with it); the creator share received (the
  *          stored amount once the account says it was sent, else the wallet's settlement events, never both) and still
- *          waiting (due, or reserved in the vault); and the estimate of a live campaign's 1%. The page shows the
- *          invitation while `rows` is empty and the figures otherwise.
- * Version: 0.1.0
+ *          waiting (due, or reserved in the vault); the estimate of a live campaign's 1%, and of all of them; and the
+ *          all-time figures of the periods: the entries (a live pot from the chain, a closed campaign's from the
+ *          indexer when it answered), the 1% received, what opening cost and what came back (ledger.ts). The page shows
+ *          the invitation while `rows` is empty and the figures otherwise.
+ * Version: 0.2.0 (the estimate of all live pots and the all-time figures; 0.1.0, the page)
  * Sprint:  the creator's page (after Sprint 19's creation box)
  */
 import type { Row } from "../my-entries/model";
+import { sumOf, type Move } from "./ledger";
+import type { Figures } from "./periods";
 
 /** The creator share the program holds today (GlobalConfig, 100 bps per BP v0.0.4), for the invitation's example. */
 export const ONE_PERCENT_BPS = 100;
@@ -77,3 +81,25 @@ export function creatorView(summary: { rows: readonly Row[] }): CreatorView {
 
 /** How many campaigns this wallet opened: the one number the page's wrapper decides by. */
 export const openedCount = (view: CreatorView): number => view.live.length + view.answered.length;
+
+/** The 1% every live pot would pay its creator if it split now: an estimate. */
+export const estimateOf = (view: CreatorView): bigint =>
+  view.live.reduce((sum, row) => sum + (liveShare(row) ?? 0n), 0n);
+
+/**
+ * The creator's all-time figures: the entries (each pot still on-chain, else the indexer's sum for a closed campaign;
+ * one that neither counts is `uncounted`), the 1% received (the rows'), what opening cost and what came back (the 1%
+ * and any returned prize and opening fee).
+ */
+export function allTimeOf(view: CreatorView, moves: readonly Move[], indexed: ReadonlyMap<string, bigint> | null) {
+  let entries = 0n;
+  let uncounted = 0;
+  for (const row of [...view.live, ...view.answered]) {
+    if (row.pot) entries += row.pot.yes + row.pot.no;
+    else if (indexed?.has(row.campaign)) entries += indexed.get(row.campaign)!;
+    else uncounted += 1;
+  }
+  const back = view.shareReceived + sumOf(moves, "prize");
+  const figures: Figures = { entries, share: view.shareReceived, paid: sumOf(moves, "opening"), back };
+  return { figures, uncounted };
+}

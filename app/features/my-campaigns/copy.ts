@@ -2,8 +2,11 @@
  * Purpose: the words of "My campaigns" (D-m vocabulary; English per L-01): the wallet prompt, the invitation a wallet
  *          that never opened a campaign reads (what opening costs, what the creator gets and when it gets nothing, as
  *          BP v0.0.4 and the fee page say it: 1% of all the entries when the pot splits, in SOL), the creator's three
- *          figures, and each campaign's entries, prize and 1%. An example is called an example; nothing is promised.
- * Version: 0.1.0
+ *          figures, its periods (UTC) and their chart, each campaign's entries, prize and 1%, and a live campaign's
+ *          countdown. An example is called an example; nothing is promised. The periods' last line is "Net", what came
+ *          back minus what opening cost: P1 §4.6's copy rule keeps the words of gain off the site, and it is often
+ *          below zero.
+ * Version: 0.2.0 (the periods, the chart, the estimate beside the entries and the countdown; 0.1.0, the page)
  * Sprint:  the creator's page (after Sprint 19's creation box)
  */
 export const MC = {
@@ -56,15 +59,44 @@ export const MC = {
   },
 
   stats: {
-    opened: "Campaigns opened",
-    openedNote: (live: number, answered: number) => `${live} live · ${answered} answered`,
+    opened: "Campaigns opened, all time",
+    openedNote: (live: number, answered: number) => `${live} live now · ${answered} answered`,
     entries: "Entries in your campaigns",
-    entriesNote: "YES and NO together; the prize is not counted.",
+    entriesNote: "All time, YES and NO together; the prize is not counted.",
+    estimate: (sol: string) => `≈ ${sol} SOL your 1%`,
+    estimateNote: " ≈ is your 1% if every live pot split now: an estimate.",
     uncounted: (n: number) =>
       ` ${n} closed ${n === 1 ? "campaign is" : "campaigns are"} not counted: the account is gone once every payout went out.`,
-    share: "Your 1%, received",
+    share: "Your 1%, received, all time",
     shareWaiting: (sol: string) => `${sol} SOL more waiting for payout.`,
     shareNone: "Paid when a pot splits.",
+  },
+
+  periods: {
+    title: "By period",
+    hint: "UTC; weeks start on Monday",
+    blocks: { day: "Today", week: "This week", month: "This month", all: "All time" },
+    rows: { entries: "Entries in your campaigns", share: "Your 1%, received", paid: "Paid to open", net: "Net" },
+    net: "Net is what came back to your wallet (your 1%, and a returned prize and opening fee) minus what opening cost. Account deposits are left out: they come back when a campaign closes.",
+    entriesLoading: "Reading the entries by period…",
+    entriesDown: "Entries by period come from the indexer, which is not answering right now.",
+    unknown: (n: number) => `${n} of your campaigns ${n === 1 ? "is" : "are"} not in the indexer yet.`,
+    partial: "Only the history read so far is counted: Read older transactions, below, adds the rest.",
+  },
+  chart: {
+    metrics: "What to show",
+    grains: "By",
+    metric: { entries: "Entries", share: "Your 1%", net: "Net" },
+    grain: { day: "Days", week: "Weeks", month: "Months" },
+    label: (metric: string, grain: string) => `${metric}, last ${grain.toLowerCase()}`,
+    bar: (when: string, sol: string) => `${when}: ${sol}`,
+    top: (sol: string) => `Largest bar: ${sol}`,
+    empty: "Nothing in these periods yet.",
+  },
+  clock: {
+    entries: (left: string) => `Entries close in ${left}`,
+    deadline: (left: string) => `Deadline in ${left}`,
+    review: (left: string) => `Review ends in ${left}`,
   },
 
   live: "Live",

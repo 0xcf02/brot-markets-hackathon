@@ -1,9 +1,10 @@
 /**
  * Purpose: "My campaigns" for a wallet that opened at least one: three figures in the cards of "My entries" (the
- *          campaigns opened, live and answered; the entries in their pots, with the closed ones it could not count;
- *          the creator's 1% received, with what is still waiting), "Open another campaign", then the campaigns in two
- *          lists, live and answered (opened-row.tsx). Every figure is SOL read from the chain, exact to the lamport.
- * Version: 0.1.0
+ *          campaigns opened, all time, live and answered; the entries in their campaigns, with beside them the 1%
+ *          every live pot would pay if it split now; the creator's 1% received, with what is still waiting), "Open
+ *          another campaign", the figures by period with their chart (period-section.tsx), then the campaigns in two
+ *          lists, live with their countdowns and answered (opened-row.tsx). Every amount is SOL exact to the lamport.
+ * Version: 0.2.0 (the estimate beside the entries, the periods and the countdowns; 0.1.0, the page)
  * Sprint:  the creator's page (after Sprint 19's creation box)
  */
 "use client";
@@ -16,18 +17,29 @@ import type { Row } from "@/features/my-entries/model";
 import { MC } from "./copy";
 import type { CreatorView } from "./model";
 import { OpenedRow } from "./opened-row";
+import { PeriodSection, type PeriodsInput } from "./period-section";
 
-function Figure(props: { label: string; value: string; note: string; testId: string }) {
+function Figure(props: { label: string; value: string; aside?: string; note: string; testId: string }) {
   return (
     <div className="pg-stat">
       <small>{props.label}</small>
-      <b className="num" data-testid={props.testId}>
-        {props.value}
-      </b>
+      <div className="mc-figure">
+        <b className="num" data-testid={props.testId}>
+          {props.value}
+        </b>
+        {props.aside ? (
+          <em className="mc-aside num" data-testid={`${props.testId}-aside`}>
+            {props.aside}
+          </em>
+        ) : null}
+      </div>
       <span>{props.note}</span>
     </div>
   );
 }
+
+/** The dashboard's inputs beyond the rows: the periods, the all-time entries it could not count, the live estimate. */
+export type Extra = { periods: PeriodsInput; uncounted: number; estimate: bigint };
 
 function List(props: { id: string; title: string; hint: string; none: string; rows: Row[]; onChange: () => void }) {
   return (
@@ -53,9 +65,14 @@ function List(props: { id: string; title: string; hint: string; none: string; ro
   );
 }
 
-export function CreatorDashboard({ view, onChange }: { view: CreatorView; onChange: () => void }) {
+export function CreatorDashboard(props: { view: CreatorView; extra: Extra; onChange: () => void }) {
+  const { view, onChange } = props;
+  const { periods, uncounted, estimate } = props.extra;
   const opened = view.live.length + view.answered.length;
-  const entriesNote = MC.stats.entriesNote + (view.uncounted > 0 ? MC.stats.uncounted(view.uncounted) : "");
+  const entriesNote =
+    MC.stats.entriesNote +
+    (estimate > 0n ? MC.stats.estimateNote : "") +
+    (uncounted > 0 ? MC.stats.uncounted(uncounted) : "");
   const shareNote = view.shareWaiting > 0n ? MC.stats.shareWaiting(exactSol(view.shareWaiting)) : MC.stats.shareNone;
   return (
     <div className="pg" data-testid="creator-dashboard">
@@ -74,7 +91,8 @@ export function CreatorDashboard({ view, onChange }: { view: CreatorView; onChan
         />
         <Figure
           label={MC.stats.entries}
-          value={`${exactSol(view.entries)} SOL`}
+          value={`${exactSol(periods.all.entries)} SOL`}
+          aside={estimate > 0n ? MC.stats.estimate(exactSol(estimate)) : undefined}
           note={entriesNote}
           testId="entries-total"
         />
@@ -96,6 +114,7 @@ export function CreatorDashboard({ view, onChange }: { view: CreatorView; onChan
           {MC.howPaid}
         </Link>
       </div>
+      <PeriodSection {...periods} />
       <List id="mc-live" title={MC.live} hint={MC.liveHint} none={MC.noLive} rows={view.live} onChange={onChange} />
       <List
         id="mc-answered"
