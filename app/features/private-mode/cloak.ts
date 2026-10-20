@@ -11,7 +11,11 @@ import type { LegacyWalletAdapter, Utxo } from "@cloak.dev/sdk";
 
 import { campaignWalletSeed, noteSpendKey } from "./keys";
 
-export const CLOAK_RPC_URL = process.env.NEXT_PUBLIC_CLOAK_RPC_URL ?? "https://api.mainnet-beta.solana.com";
+/**
+ * PublicNode's free mainnet RPC, chosen by Ronaldo on 2026-10-20: Solana's own public RPC answers 403 to any request
+ * carrying an Origin header, which is every browser's.
+ */
+export const CLOAK_RPC_URL = process.env.NEXT_PUBLIC_CLOAK_RPC_URL ?? "https://solana-rpc.publicnode.com";
 /** What a campaign wallet keeps back when it leaves through Cloak: the deposit's network fee and its accounts. */
 export const EXIT_RESERVE_LAMPORTS = 3_000_000n;
 

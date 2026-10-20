@@ -91,9 +91,9 @@ const csp = [
 // other page keeps the policy above, so the pages that sign entries never allow any of it.
 const cloakRpcOrigin = (() => {
   try {
-    return new URL(process.env.NEXT_PUBLIC_CLOAK_RPC_URL ?? "https://api.mainnet-beta.solana.com").origin;
+    return new URL(process.env.NEXT_PUBLIC_CLOAK_RPC_URL ?? "https://solana-rpc.publicnode.com").origin;
   } catch {
-    return "https://api.mainnet-beta.solana.com";
+    return "https://solana-rpc.publicnode.com";
   }
 })();
 const cloakCsp = [
