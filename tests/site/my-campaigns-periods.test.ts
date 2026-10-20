@@ -3,22 +3,19 @@
  *          with the entries, the 1% received, what opening cost and the net in each; the creator's moves from its
  *          history (an opening, its 1%, a returned prize, a reserved 1% the close paid); the all-time figures (a pot
  *          from the chain, a closed campaign from the indexer, else not counted) and the estimate of every live pot;
- *          the indexer's entries page after page, an unknown campaign apart and any other failure thrown; and the
- *          countdown of a live campaign by state. Filter: `bun test tests/ -t "my campaigns periods"`.
+ *          and the chart's buckets on the team panel's spans. The indexer's reads and the countdown are in
+ *          my-campaigns-reads.test.ts. Filter: `bun test tests/ -t "my campaigns periods"`.
  * Version: 0.1.0
  * Sprint:  the creator's page (after Sprint 19's creation box)
  */
 import { describe, expect, test } from "bun:test";
 import type { DecodedEvent } from "@brot/sdk/read";
 
-import { clockOf } from "../../app/features/my-entries/clock";
 import type { Row } from "../../app/features/my-entries/model";
 import { NOTHING } from "../../app/features/my-entries/received";
 import { movesOf } from "../../app/features/my-campaigns/ledger";
 import { allTimeOf, creatorView, estimateOf } from "../../app/features/my-campaigns/model";
-import { currentOf, netOf, seriesOf, signedSol, startOf } from "../../app/features/my-campaigns/periods";
-import { entriesByTime } from "../../app/features/my-campaigns/use-entries-by-time";
-import { ApiError, type ActivityPage } from "../../app/lib/api-client";
+import { bucketsOf, currentOf, netOf, seriesOf, signedSol, startOf } from "../../app/features/my-campaigns/periods";
 
 const SOL = 1_000_000_000n;
 const at = (iso: string) => BigInt(Date.parse(iso) / 1000);
@@ -79,15 +76,41 @@ describe("my campaigns periods", () => {
       ],
     };
     const days = seriesOf(inputs, "day", now);
-    expect(days).toHaveLength(14);
-    expect(days[13].start).toBe(Number(at("2026-10-20T00:00:00Z")));
-    expect(days[13].figures).toEqual({ entries: 2n * SOL, share: SOL / 100n, paid: 0n, back: SOL / 2n + SOL / 100n });
-    expect(days[12].figures).toEqual({ entries: SOL, share: 0n, paid: 4n * SOL, back: 0n });
+    expect(days).toHaveLength(30); // the team panel's span
+    expect(days[29].start).toBe(Number(at("2026-10-20T00:00:00Z")));
+    expect(days[29].figures).toEqual({ entries: 2n * SOL, share: SOL / 100n, paid: 0n, back: SOL / 2n + SOL / 100n });
+    expect(days[28].figures).toEqual({ entries: SOL, share: 0n, paid: 4n * SOL, back: 0n });
     const current = currentOf(inputs, now);
     expect(current.week.entries).toBe(3n * SOL); // Monday the 19th and Tuesday the 20th
     expect(netOf(current.month)).toBe(SOL / 2n + SOL / 100n - 4n * SOL);
     expect(signedSol(netOf(current.month))).toBe("−3.49 SOL");
     expect(seriesOf(inputs, "month", now, 3).map((p) => p.figures.entries)).toEqual([0n, 0n, 3n * SOL]);
+  });
+
+  test("the chart's buckets: the panel's spans, leading empty ones dropped to its floor, entries and bakers", () => {
+    const now = at("2026-10-20T12:00:00Z");
+    const inputs = {
+      entries: [
+        { at: at("2026-10-20T01:00:00Z"), lamports: 2n * SOL, baker: "ana" },
+        { at: at("2026-10-20T02:00:00Z"), lamports: SOL, baker: "ana" },
+        { at: at("2026-10-19T08:00:00Z"), lamports: SOL, baker: "bruno" },
+        { at: at("2026-08-03T08:00:00Z"), lamports: SOL / 2n, baker: "carla" },
+      ],
+      moves: [{ at: at("2026-10-20T03:00:00Z"), kind: "share" as const, lamports: SOL / 100n }],
+    };
+    const months = bucketsOf(inputs, "month", now);
+    expect(months.map((b) => b.start)).toEqual(
+      ["2026-05-01", "2026-06-01", "2026-07-01", "2026-08-01", "2026-09-01", "2026-10-01"].map((d) =>
+        Number(at(`${d}T00:00:00Z`)),
+      ),
+    );
+    expect(months[5]).toMatchObject({ volume: 4n * SOL, entries: 3, bakers: 2, share: SOL / 100n });
+    expect(months[3]).toMatchObject({ volume: SOL / 2n, entries: 1, bakers: 1 });
+    // August's entry is older than the 30 days: the day chart keeps its floor of 14, the 20th last.
+    const days = bucketsOf(inputs, "day", now);
+    expect(days).toHaveLength(14);
+    expect(days[13]).toMatchObject({ entries: 2, bakers: 1 });
+    expect(bucketsOf({ entries: [], moves: [] }, "week", now)).toHaveLength(8);
   });
 
   test("the creator's moves: openings from the rows, its 1%, a returned prize and a 1% the close paid", () => {
@@ -130,50 +153,4 @@ describe("my campaigns periods", () => {
     expect(allTimeOf(view, moves, null).uncounted).toBe(2);
     expect(estimateOf(view)).toBe(SOL / 20n); // 1% of the live pot; the team campaign pays no 1%
   });
-
-  test("the indexer's entries page after page; an unknown campaign apart; any other failure thrown", async () => {
-    const pages: Record<string, ActivityPage[]> = {
-      a: [
-        page([entry("2", "300"), { type: "event", block_time: "5", name: "CampaignResolved" }], "2"),
-        page([entry("1", "200")], null),
-      ],
-    };
-    const asked: (string | undefined)[] = [];
-    const client = {
-      async getCampaignActivity(address: string, query: { before?: string }) {
-        asked.push(query.before);
-        if (address === "unknown") throw new ApiError("not_found", 404, "no such campaign");
-        if (address === "down") throw new ApiError("unreachable", 0, "no answer");
-        return pages[address].shift()!;
-      },
-    };
-    const read = await entriesByTime(["a", "unknown"], client);
-    expect(read.entries).toEqual([
-      { at: 2n, lamports: 300n },
-      { at: 1n, lamports: 200n },
-    ]);
-    expect(read.byCampaign).toEqual(new Map([["a", 500n]]));
-    expect(read.unknown).toBe(1);
-    expect(asked).toEqual([undefined, "2", undefined]);
-    await expect(entriesByTime(["down"], client)).rejects.toThrow("no answer");
-  });
-
-  test("a live campaign's countdown: entries closing, then the deadline, then the review's end", () => {
-    const c = { entriesCloseAt: 100n, deadlineAt: 200n, reviewEndsAt: 300n };
-    expect(clockOf(c, "open", 40n)).toEqual({ kind: "entries", left: 60n });
-    expect(clockOf(c, "open", 150n)).toEqual({ kind: "deadline", left: 50n });
-    expect(clockOf(c, "closed", 150n)).toEqual({ kind: "deadline", left: 50n });
-    expect(clockOf(c, "closed", 250n)).toBeNull();
-    expect(clockOf(c, "in_review", 250n)).toEqual({ kind: "review", left: 50n });
-    expect(clockOf(c, "contested", 250n)).toBeNull();
-    expect(clockOf(c, "final", 50n)).toBeNull();
-  });
 });
-
-function entry(time: string, amount: string) {
-  return { type: "entry" as const, block_time: time, seq: time, baker: "B", side: "yes" as const, amount };
-}
-
-function page(items: ActivityPage["items"], next: string | null): ActivityPage {
-  return { as_of_slot: "1", chain_time: "1", campaign: "a", opening: 1, items, next_before: next };
-}

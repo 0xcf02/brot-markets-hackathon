@@ -1,16 +1,17 @@
 /**
  * Purpose: "By period" in "My campaigns": the creator's figures today, this week, this month and all time
- *          (period-blocks.tsx), the chart by day, week or month (period-chart.tsx), and what the figures leave out: the
+ *          (period-blocks.tsx), the team panel's chart by month, week or day (creator-chart.tsx), and what the figures
+ *          leave out: the
  *          net's definition always; the indexer reading, not answering, or not knowing a campaign yet; and a history
  *          read only in part.
- * Version: 0.1.0
+ * Version: 0.1.1 (the team panel's chart; 0.1.0, the section)
  * Sprint:  the creator's page (after Sprint 19's creation box)
  */
 "use client";
 
 import { MC } from "./copy";
+import { CreatorChart } from "./creator-chart";
 import { PeriodBlocks } from "./period-blocks";
-import { PeriodChart } from "./period-chart";
 import { currentOf, type Figures, type Inputs } from "./periods";
 import type { EntriesByTime } from "./use-entries-by-time";
 
@@ -32,7 +33,7 @@ export function PeriodSection({ inputs, now, all, timed, partial }: PeriodsInput
         <span className="text-xs font-semibold text-muted">{MC.periods.hint}</span>
       </div>
       <PeriodBlocks current={currentOf(inputs, now)} all={all} entriesKnown={entriesKnown} />
-      <PeriodChart inputs={inputs} now={now} entriesKnown={entriesKnown} waiting={waiting} />
+      <CreatorChart inputs={inputs} now={now} entriesKnown={entriesKnown} waiting={waiting} />
       {notes.map((note) => (
         <p key={note} className="pg-note">
           {note}

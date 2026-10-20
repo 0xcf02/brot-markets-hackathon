@@ -1,11 +1,11 @@
 /**
- * Purpose: the entries into the campaigns a wallet opened, each with its block time, for the periods of "My campaigns":
+ * Purpose: the entries into the campaigns a wallet opened, each with its block time and baker, for "My campaigns":
  *          from the indexer's activity of each campaign (`/api/v1/campaigns/:address/activity`, through the read API),
  *          page after page from the newest (500 items a page, at most 20 pages a campaign). It sends no wallet, only
  *          the campaigns' addresses, as anyone browsing those campaigns does. A campaign the indexer does not know yet
  *          (404) adds nothing and is counted apart; any other failure leaves the periods without entries
  *          ("unavailable") and the rest of the page as it is. Read again only when a campaign or a pot changes.
- * Version: 0.1.0
+ * Version: 0.1.1 (each entry's baker, for the chart's bakers; 0.1.0, the periods)
  * Sprint:  the creator's page (after Sprint 19's creation box)
  */
 "use client";
@@ -42,7 +42,8 @@ export async function entriesOf(campaign: string, client: ActivityReader = api):
     }
     for (const item of page.items) {
       if (item.type !== "entry") continue;
-      entries.push({ at: item.block_time === null ? null : BigInt(item.block_time), lamports: BigInt(item.amount) });
+      const at = item.block_time === null ? null : BigInt(item.block_time);
+      entries.push({ at, lamports: BigInt(item.amount), baker: item.baker });
     }
     if (!page.next_before) break;
     before = page.next_before;

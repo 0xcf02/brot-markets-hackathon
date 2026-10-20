@@ -6,7 +6,7 @@
  *          countdown. An example is called an example; nothing is promised. The periods' last line is "Net", what came
  *          back minus what opening cost: P1 §4.6's copy rule keeps the words of gain off the site, and it is often
  *          below zero.
- * Version: 0.2.0 (the periods, the chart, the estimate beside the entries and the countdown; 0.1.0, the page)
+ * Version: 0.2.1 (the team panel's chart and tabs; 0.2.0, the periods, the estimate and the countdown)
  * Sprint:  the creator's page (after Sprint 19's creation box)
  */
 export const MC = {
@@ -84,14 +84,18 @@ export const MC = {
     partial: "Only the history read so far is counted: Read older transactions, below, adds the rest.",
   },
   chart: {
-    metrics: "What to show",
-    grains: "By",
-    metric: { entries: "Entries", share: "Your 1%", net: "Net" },
-    grain: { day: "Days", week: "Weeks", month: "Months" },
-    label: (metric: string, grain: string) => `${metric}, last ${grain.toLowerCase()}`,
-    bar: (when: string, sol: string) => `${when}: ${sol}`,
-    top: (sol: string) => `Largest bar: ${sol}`,
-    empty: "Nothing in these periods yet.",
+    measures: [
+      { id: "volume", label: "Volume", title: "Volume", unit: "SOL entered into your campaigns, both sides" },
+      { id: "share", label: "Your 1%", title: "Your 1%", unit: "SOL of your 1% received" },
+      { id: "bakers", label: "Bakers", title: "Bakers", unit: "wallets that entered your campaigns" },
+    ],
+    periods: [
+      { id: "month", label: "Month", per: "per month", running: "this month so far" },
+      { id: "week", label: "Week", per: "per week", running: "this week so far" },
+      { id: "day", label: "Day", per: "per day", running: "today so far" },
+    ],
+    shareMore: "your 1% received",
+    caption: (running: string) => `UTC · the hatched bar is ${running}, still running.`,
   },
   clock: {
     entries: (left: string) => `Entries close in ${left}`,

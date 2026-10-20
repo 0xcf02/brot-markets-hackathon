@@ -1,8 +1,8 @@
 /* Purpose: "My campaigns" on top of the prototype's page styles (pages.css): the 1% estimate beside the entries, the
-   four period blocks, the chart (bars from the baseline; a net below zero hangs under a middle line, paler), the
-   countdown under a live campaign's state, and the opened row's three facts side by side. Phone widths stack the
-   blocks and the facts, and nothing overflows 412 px.
-   Version: 0.1.0
+   four period blocks, the countdown under a live campaign's state, and the opened row's three facts side by side.
+   The chart is the team panel's, in its own utility classes. Phone widths stack the blocks and the facts, and nothing
+   overflows 412 px.
+   Version: 0.1.1 (the chart's styles gone with the old chart; 0.1.0, the page)
    Sprint: the creator's page (after Sprint 19's creation box) */
 .mc-figure { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 .mc-aside { color: var(--accent-soft); font-size: 13px; font-style: normal; font-weight: 600; }
@@ -16,15 +16,6 @@
 .mc-period dd { margin: 0; font-size: 13px; text-align: right; overflow-wrap: anywhere; }
 .mc-period .net { padding-top: 6px; border-top: var(--bw) solid var(--line); font-weight: 600; }
 
-.mc-chart { display: grid; gap: 10px; padding: 16px 18px; border: var(--bw) solid var(--line); border-radius: var(--r); background: var(--panel); box-shadow: var(--shadow); }
-.mc-chart-choices { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
-.mc-bars { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 4px; height: 140px; margin: 0; padding: 0; list-style: none; }
-.mc-bars li { position: relative; display: flex; flex-direction: column; justify-content: flex-end; border-bottom: var(--bw) solid var(--line); }
-.mc-bars .up { display: block; border-radius: 3px 3px 0 0; background: var(--accent); }
-.mc-bars.two li { display: grid; grid-template-rows: 1fr 1fr; border-bottom: 0; background: linear-gradient(var(--line), var(--line)) center / 100% 1px no-repeat; }
-.mc-bars.two .up { align-self: end; }
-.mc-bars.two .down { display: block; align-self: start; border-radius: 0 0 3px 3px; background: color-mix(in srgb, var(--accent) 40%, transparent); }
-.mc-axis { display: flex; justify-content: space-between; color: var(--dim); font-size: 11.5px; }
 
 .mc-clock { color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }
 .pg-entry.opened .pg-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -33,5 +24,4 @@
 @media (max-width: 700px) { .pg-entry.opened .pg-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 412px) {
   .mc-periods, .pg-entry.opened .pg-facts { grid-template-columns: minmax(0, 1fr); }
-  .mc-bars { gap: 2px; }
 }
