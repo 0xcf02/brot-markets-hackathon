@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/0x4cb-caramelo/Bakedtruth/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/0x4cb-caramelo/Bakedtruth/actions/workflows/ci.yml/badge.svg" /></a>
+  <a href="https://github.com/lglucas/Bakedtruth/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/lglucas/Bakedtruth/actions/workflows/ci.yml/badge.svg" /></a>
   <img alt="Network: Solana devnet" src="https://img.shields.io/badge/network-Solana%20devnet-eea546?style=flat-square&labelColor=10151c" />
   <img alt="Audit: not yet" src="https://img.shields.io/badge/audit-not%20yet-eea546?style=flat-square&labelColor=10151c" />
   <img alt="Oracle: the chain" src="https://img.shields.io/badge/oracle-the%20chain-eea546?style=flat-square&labelColor=10151c" />
@@ -148,7 +148,7 @@ As of 16 October 2026.
 | Keeper, `services/keeper` | **Baked, on devnet.** Runs on our server. It resolved a real campaign unattended on 11 October, and since 13 October it also settles and pays. The standby and the watchdog are written, with no second machine running them |
 | Indexer and API | **Baked, on devnet.** The read API answers at `brot.markets/api/v1` since 11 October, and the indexer behind it since 14 October |
 | Site, `app/` (Next.js) | **Baked, on devnet.** [`brot.markets/dev0x`](https://brot.markets/dev0x): open campaigns, YES/NO entries signed in your wallet, opening a campaign, your entries, the record and the leaderboard. The root `brot.markets` is still the coming-soon page with the waitlist |
-| Android app, [`android/`](android/) | **In the oven.** A Solana Mobile web shell around the site that connects through the Mobile Wallet Adapter. The devnet APK is in the [releases](https://github.com/0x4cb-caramelo/Bakedtruth/releases/tag/android-devnet-v0.1.0). Not on the Solana dApp Store yet |
+| Android app, [`android/`](android/) | **In the oven.** A Solana Mobile web shell around the site that connects through the Mobile Wallet Adapter. The devnet APK is in the [releases](https://github.com/lglucas/Bakedtruth/releases/tag/android-devnet-v0.1.0). Not on the Solana dApp Store yet |
 | Audits | None yet. Two are planned before mainnet |
 | Mainnet | Not before the audits and their fixes |
 
