@@ -18,21 +18,19 @@ import { parseAllowlist } from "./features/admin/access/allowlist";
 
 // A-5: no client holds a paid key. NEXT_PUBLIC_* values ship in the bundle (and the re-check panel prints the RPC URL),
 // so a URL carrying a key in its query or its credentials stops the build. A key hidden in a path cannot be told apart.
-(() => {
-  const raw = process.env.NEXT_PUBLIC_RPC_URL;
-  if (!raw) return;
+for (const name of ["NEXT_PUBLIC_RPC_URL", "NEXT_PUBLIC_CLOAK_RPC_URL"]) {
+  const raw = process.env[name];
+  if (!raw) continue;
   let url: URL;
   try {
     url = new URL(raw);
   } catch {
-    return;
+    continue;
   }
   if (url.search || url.username || url.password) {
-    throw new Error(
-      "NEXT_PUBLIC_RPC_URL must not carry a key (query string or credentials): it ships to every browser",
-    );
+    throw new Error(`${name} must not carry a key (query string or credentials): it ships to every browser`);
   }
-})();
+}
 
 // The admin panel's list ships to every browser, so it holds public addresses only. An entry that is not one is a typo
 // (or, worse, a pasted key): the build stops and names how many, never what they are.
@@ -88,6 +86,26 @@ const csp = [
   "frame-ancestors 'none'",
 ].join("; ");
 
+// The anonymous mode (/private) alone runs Cloak (features/private-mode/cloak.ts): its prover is WebAssembly with
+// workers, its circuits come from Google Cloud Storage, its relay is api.cloak.ag and its RPC is a mainnet one. Every
+// other page keeps the policy above, so the pages that sign entries never allow any of it.
+const cloakRpcOrigin = (() => {
+  try {
+    return new URL(process.env.NEXT_PUBLIC_CLOAK_RPC_URL ?? "https://api.mainnet-beta.solana.com").origin;
+  } catch {
+    return "https://api.mainnet-beta.solana.com";
+  }
+})();
+const cloakCsp = [
+  csp
+    .replace("script-src 'self' 'unsafe-inline'", "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'")
+    .replace(
+      /connect-src ([^;]*)/,
+      `connect-src $1 https://api.cloak.ag https://storage.googleapis.com ${cloakRpcOrigin}`,
+    ),
+  "worker-src 'self' blob:",
+].join("; ");
+
 const nextConfig: NextConfig = {
   ...(basePath ? { basePath } : {}),
   async headers() {
@@ -102,6 +120,8 @@ const nextConfig: NextConfig = {
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
         ],
       },
+      // Later rules win for the same header: /private gets Cloak's policy.
+      { source: "/private", headers: [{ key: "Content-Security-Policy", value: cloakCsp }] },
     ];
   },
 };
