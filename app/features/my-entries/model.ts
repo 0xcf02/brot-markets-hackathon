@@ -4,8 +4,9 @@
  *          estimate while it can move, the exact amount once final), what it received (from the wallet's settlement
  *          events only), and, for the campaign's creator, the 1% and any prize or opening fee returned. The same
  *          rules as the campaign page (campaign-page/states.ts), so both screens say the same thing. Each row keeps its
- *          sentence's fields, so the screen names a graduation curve by its ticker once read (curve-names.tsx).
- * Version: 0.1.1 (the sentence's fields)
+ *          sentence's fields, so the screen names a graduation curve by its ticker once read (curve-names.tsx), and
+ *          the campaign's pot as its account holds it, for "My campaigns" (features/my-campaigns).
+ * Version: 0.2.0 (the pot and the team flag; 0.1.1, the sentence's fields)
  * Sprint:  12 (site: my entries and campaign states); the sixth kind's site
  */
 import { bytesToHex, Direction, ReaderKind, type DecodedEvent } from "@brot/sdk/read";
@@ -31,9 +32,15 @@ export type Row = {
   /** The creator's 1% and the opener's returns; `null` unless this wallet opened the campaign and it is final. */
   opener: OpenerView | null;
   isCreator: boolean;
+  /** Each side's entries, the prize and the creator share's rate, as the account holds them; `null` once closed. */
+  pot: Pot | null;
+  /** Opened by a team key: free, with no prize and no creator share. */
+  team: boolean;
   /** Something is still owed to this wallet here (a payout waiting, a reserve to receive). */
   pending: boolean;
 };
+
+export type Pot = { yes: bigint; no: bigint; prize: bigint; shareBps: number };
 
 export type Summary = { rows: Row[]; received: bigint; waiting: bigint };
 
@@ -85,6 +92,8 @@ function rowOf(
       state: "closedAccount",
       payout,
       opener: null,
+      pot: null,
+      team: false,
       pending: false,
     };
   }
@@ -108,6 +117,8 @@ function rowOf(
     state: stateChip(read.view),
     payout,
     opener,
+    pot: { yes: c.poolYes, no: c.poolNo, prize: c.prizeLamports, shareBps: c.creatorShareBps },
+    team: c.creatorIsTeam,
     pending: payout.kind === "owed" || ownerOwed,
   };
 }

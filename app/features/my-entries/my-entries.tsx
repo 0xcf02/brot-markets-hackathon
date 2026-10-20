@@ -3,8 +3,9 @@
  *          received (from its settlement events only) and waiting for payout (final amounts not yet sent), its rows,
  *          how far back its history was read, with "Read older transactions", and what is missing when a read fails.
  *          Everything is read from the chain in the browser; the read API only lists which campaigns exist now. A
- *          graduation campaign's row names its curve by its token's ticker (curve-names.tsx).
- * Version: 0.1.1 (the curves named)
+ *          graduation campaign's row names its curve by its token's ticker (curve-names.tsx). Under the intro, the way
+ *          to "My campaigns", which shares this page's reads and its named rows (`useNamedRows`).
+ * Version: 0.1.2 (the way to My campaigns; 0.1.1, the curves named)
  * Sprint:  12 (site: my entries and campaign states); the sixth kind's site
  */
 "use client";
@@ -28,8 +29,8 @@ const NO_ROWS: Row[] = [];
 const curvePool = (row: Row): string | null =>
   row.sentence?.kind === "DbcGraduated" ? (row.sentence.metricAccount ?? null) : null;
 
-/** The rows with each graduation campaign's sentence naming its curve (curve-names.tsx). */
-function useNamedRows(rows: readonly Row[]): readonly Row[] {
+/** The rows with each graduation campaign's sentence naming its curve (curve-names.tsx); "My campaigns" uses it too. */
+export function useNamedRows(rows: readonly Row[]): readonly Row[] {
   const nameOf = useCurveNames(rows.flatMap((row) => curvePool(row) ?? []));
   return useMemo(
     () =>
@@ -66,6 +67,12 @@ export function MyEntries() {
       <p className="t-kicker">{MINE.kicker}</p>
       <h1 className="t-title">{MINE.title}</h1>
       <p className="pg-lead">{MINE.intro}</p>
+      <p className="m-0 mt-2 text-sm text-muted">
+        {MINE.campaignsLead}{" "}
+        <Link href="/my-campaigns" className="text-accent-soft hover:underline">
+          {MINE.campaignsLink}
+        </Link>
+      </p>
     </header>
   );
   if (!wallet || state.status === "idle")
