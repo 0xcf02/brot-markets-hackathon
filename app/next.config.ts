@@ -87,8 +87,9 @@ const csp = [
 ].join("; ");
 
 // The anonymous mode (/private) alone runs Cloak (features/private-mode/cloak.ts): its prover is WebAssembly with
-// workers, its circuits come from Google Cloud Storage, its relay is api.cloak.ag and its RPC is a mainnet one. Every
-// other page keeps the policy above, so the pages that sign entries never allow any of it.
+// workers, its circuits come from Google Cloud Storage, its relay is api.cloak.ag and its RPC is a mainnet one; its
+// Zcash exit asks NEAR Intents' 1Click (features/private-mode/one-click.ts). Every other page keeps the policy above,
+// so the pages that sign entries never allow any of it.
 const cloakRpcOrigin = (() => {
   try {
     return new URL(process.env.NEXT_PUBLIC_CLOAK_RPC_URL ?? "https://solana-rpc.publicnode.com").origin;
@@ -101,7 +102,7 @@ const cloakCsp = [
     .replace("script-src 'self' 'unsafe-inline'", "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'")
     .replace(
       /connect-src ([^;]*)/,
-      `connect-src $1 https://api.cloak.ag https://storage.googleapis.com ${cloakRpcOrigin}`,
+      `connect-src $1 https://api.cloak.ag https://storage.googleapis.com ${cloakRpcOrigin} https://1click.chaindefuser.com`,
     ),
   "worker-src 'self' blob:",
 ].join("; ");

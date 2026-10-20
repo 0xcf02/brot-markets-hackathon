@@ -147,5 +147,6 @@ export function usePrivateMode() {
     find,
     payOut,
     exit,
+    refreshBalance,
   };
 }

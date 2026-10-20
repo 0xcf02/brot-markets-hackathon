@@ -1,7 +1,8 @@
 /**
  * Purpose: the anonymous mode's words (English per L-01; D-m vocabulary: campaign, entry, baker, creator, pot): the
- *          four steps of /private, what stays hidden and from whom, and the limits said plainly.
- * Version: 0.1.0
+ *          five steps of /private (the fifth, the Zcash exit), what stays hidden and from whom, and the limits said
+ *          plainly.
+ * Version: 0.2.0
  * Sprint:  Privacy Week (Superteam Brasil), outside the roadmap
  */
 export const PRIVATE = {
@@ -62,6 +63,37 @@ export const PRIVATE = {
     leave: "Leave through Cloak",
     leaving: "Proving and paying out…",
     left: "Done. The destination received it through Cloak.",
+  },
+  zcash: {
+    title: "5. Or leave as shielded ZEC",
+    body:
+      "The campaign wallet sends its whole mainnet balance to NEAR Intents' 1Click, which swaps it and pays ZEC to " +
+      "your shielded Zcash address. On Zcash, the amount and the recipient are encrypted.",
+    hidden: [
+      "Hidden on Zcash: the amount and your address. On Solana, the transfer leaves from the campaign wallet, not your main one.",
+      "Not hidden from 1Click (NEAR Intents), which sees the campaign wallet, the amount and your Zcash address.",
+    ],
+    address: "Your Zcash unified address (u1…)",
+    addressHelp: "From a shielded wallet such as Zashi. A transparent t-address is refused.",
+    quote: "Get a quote",
+    quoting: "Asking 1Click…",
+    quoted: (sol: string, solUsd: string, zec: string, zecUsd: string, seconds: number) =>
+      `You send ${sol} SOL (US$ ${solUsd}) and receive about ${zec} ZEC (US$ ${zecUsd}), in about ` +
+      `${Math.ceil(seconds / 60)} min after the transfer lands.`,
+    send: (sol: string) => `Send ${sol} SOL to 1Click`,
+    sending: "Sending and confirming…",
+    sent: "Sent. You may close this tab: the ZEC arrives anyway.",
+    states: {
+      PENDING_DEPOSIT: "Waiting for 1Click to see the transfer…",
+      KNOWN_DEPOSIT_TX: "1Click saw the transfer…",
+      INCOMPLETE_DEPOSIT: "1Click received less than quoted; it will refund the campaign wallet.",
+      PROCESSING: "Swapping into ZEC…",
+      SUCCESS: "Done. The ZEC was sent to your shielded address.",
+      REFUNDED: "1Click refunded the SOL to the campaign wallet.",
+      FAILED: "The swap failed; 1Click refunds the campaign wallet.",
+    },
+    deposit: "Transfer to 1Click on Solscan",
+    zcashTx: "Zcash transaction",
   },
   tx: (label: string) => `${label} on Solscan`,
   invalidAddress: "Not a Solana address",

@@ -1,13 +1,14 @@
 /**
  * Purpose: /private, the anonymous mode (Privacy Week, 2026-10-20): open the campaign wallet with one signature of
- *          the main wallet, fund it through Cloak, use it on Brot like any wallet, and leave through Cloak. What
- *          stays hidden, from whom, and the limits are said before any step. The only page that loads Cloak.
- * Version: 0.1.0
+ *          the main wallet, fund it through Cloak, use it on Brot like any wallet, and leave through Cloak or as
+ *          shielded ZEC (zcash-step.tsx). What stays hidden, from whom, and the limits are said before any step. The
+ *          only page that loads Cloak.
+ * Version: 0.2.0
  * Sprint:  Privacy Week (Superteam Brasil), outside the roadmap
  */
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { EyeOff } from "lucide-react";
 
@@ -19,18 +20,11 @@ import { parseSol, solText } from "@/features/entry/amount";
 import { useWalletPicker } from "@/features/wallet/wallet-picker";
 import { PRIVATE } from "./copy";
 import { MAX_SHIELD_LAMPORTS, MIN_SHIELD_LAMPORTS, estimateExitFee } from "./keys";
+import { Step, Text } from "./step";
 import { usePrivateMode } from "./use-private-mode";
+import { ZcashStep } from "./zcash-step";
 
 const BASE58 = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
-
-const Step = ({ title, children }: { title: string; children: ReactNode }) => (
-  <Card as="section" className="space-y-3 p-4">
-    <h2 className="panel-head">{title}</h2>
-    {children}
-  </Card>
-);
-
-const Text = ({ children }: { children: ReactNode }) => <p className="m-0 text-sm">{children}</p>;
 
 export function PrivatePage() {
   const mode = usePrivateMode();
@@ -175,6 +169,14 @@ export function PrivatePage() {
               {mode.busy === "exit" ? PRIVATE.exit.leaving : PRIVATE.exit.leave}
             </Button>
           </Step>
+
+          <ZcashStep
+            key={mode.campaign ?? "none"}
+            session={mode.session}
+            campaign={mode.campaign}
+            disabled={mode.busy !== null}
+            onMoved={mode.refreshBalance}
+          />
         </>
       ) : null}
 
