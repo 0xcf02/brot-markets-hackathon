@@ -1,9 +1,9 @@
 /**
- * Purpose: a read-only client for the read API (`services/api`, /api/v1): health, the campaign list, one campaign and,
- *          since Sprint 13, the devnet leaderboard. Typed from the API's JSON; it imports no server code. Each call
- *          returns the body or throws an ApiError with the API's own code. The base URL comes from NEXT_PUBLIC_API_URL;
- *          nothing secret is sent or kept.
- * Version: 0.2.0 (Sprint 13: the leaderboard)
+ * Purpose: a read-only client for the read API (`services/api`, /api/v1): health, the campaign list, one campaign,
+ *          since Sprint 13 the devnet leaderboard, and a campaign's activity, which the API forwards to the indexer.
+ *          Typed from the API's JSON; it imports no server code. Each call returns the body or throws an ApiError with
+ *          the API's own code. The base URL comes from NEXT_PUBLIC_API_URL; nothing secret is sent or kept.
+ * Version: 0.3.0 (a campaign's activity, for "My campaigns"; 0.2.0, Sprint 13: the leaderboard)
  * Sprint:  09 (site shell, theme and wallet); 13
  */
 
@@ -74,6 +74,28 @@ export type Leaderboard = {
   rows: PointsLine[];
 };
 
+/** One item of a campaign's activity on the indexer (Sprint 08): an entry, a settlement, or another event by name. */
+export type ActivityItem =
+  | { type: "entry"; block_time: string | null; seq: string; baker: string; side: "yes" | "no"; amount: string }
+  | {
+      type: "settlement";
+      block_time: string | null;
+      recipient: string;
+      role: "baker" | "creator" | "opener";
+      paid: string;
+    }
+  | { type: "event"; block_time: string | null; name: string };
+
+/** A page of a campaign's activity, oldest first; `next_before` asks for the page before it, null on the first. */
+export type ActivityPage = {
+  as_of_slot: string;
+  chain_time: string | null;
+  campaign: string;
+  opening: number;
+  items: ActivityItem[];
+  next_before: string | null;
+};
+
 export class ApiError extends Error {
   constructor(
     readonly code: string,
@@ -128,6 +150,16 @@ export function createApiClient(options: { base: string; fetch?: FetchLike }) {
     async getCampaign(address: string): Promise<Campaign> {
       const { status, body } = await read<{ campaign: Campaign }>(`/api/v1/campaigns/${encodeURIComponent(address)}`);
       if (status === 200) return (body as { campaign: Campaign }).campaign;
+      return fail(status, body);
+    },
+    /** A campaign's activity on the indexer, the newest page first. It names the campaign, never a wallet. */
+    async getCampaignActivity(address: string, query: { limit?: number; before?: string } = {}): Promise<ActivityPage> {
+      const params = new URLSearchParams();
+      if (query.limit !== undefined) params.set("limit", String(query.limit));
+      if (query.before !== undefined) params.set("before", query.before);
+      const path = `/api/v1/campaigns/${encodeURIComponent(address)}/activity`;
+      const { status, body } = await read<ActivityPage>(path, params);
+      if (status === 200) return body;
       return fail(status, body);
     },
     /** The ranked wallets, a page at a time. It sends no wallet: the page finds its own line in the list. */

@@ -1,9 +1,10 @@
 /**
  * Purpose: one campaign the wallet opened, in "My campaigns" (the approved prototype's `.pg-entry.opened` row,
- *          me-creator.js): the kind and the sentence (a link to its page), its state, and three facts: the entries on
- *          each side, where the prize stands, and the creator's 1% (an estimate while the pot can move, the exact
- *          amount once final, with "Receive" for a share kept in the vault). Amounts are exact to the lamport.
- * Version: 0.1.0
+ *          me-creator.js): the kind and the sentence (a link to its page), its state with, while live, the countdown
+ *          to the next moment it waits for (row-clock.tsx), and three facts: the entries on each side, where the prize
+ *          stands, and the creator's 1% (an estimate while the pot can move, the exact amount once final, with
+ *          "Receive" for a share kept in the vault). Amounts are exact to the lamport.
+ * Version: 0.2.0 (the countdown; 0.1.0, the row)
  * Sprint:  the creator's page (after Sprint 19's creation box)
  */
 "use client";
@@ -19,6 +20,7 @@ import { ClaimButton } from "@/features/claim/claim-button";
 import type { Row } from "@/features/my-entries/model";
 import { MC } from "./copy";
 import { liveShare, shareReceivedIn } from "./model";
+import { RowClock } from "./row-clock";
 
 function entriesText(row: Row): string {
   if (!row.pot) return MC.closedAccount;
@@ -75,6 +77,7 @@ export function OpenedRow({ row, onChange }: { row: Row; onChange: () => void })
         ) : (
           <StateChip state={row.state} />
         )}
+        {row.clock ? <RowClock clock={row.clock} /> : null}
       </div>
       <dl className="pg-facts">
         <Fact term={MC.facts.entries}>{entriesText(row)}</Fact>

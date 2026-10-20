@@ -50,6 +50,8 @@ function row(campaign: string, change: Partial<Row> = {}): Row {
     isCreator: true,
     pot: pot(0n, 0n),
     team: false,
+    opening: null,
+    clock: null,
     pending: false,
     ...change,
   };
@@ -146,6 +148,10 @@ describe("my campaigns through a cycle", () => {
     expect(settling.entries).toBe((8n * SOL) / 10n);
     expect(settling.shareWaiting).toBe(c.creatorShare);
     expect(settling.shareReceived).toBe(0n);
+    // What opening cost, from the account, at the opening's block time; no countdown once the result is final.
+    expect(settling.answered[0].opening).toMatchObject({ paid: c.openingPaidLamports });
+    expect(settling.answered[0].opening?.paid).toBeGreaterThan(0n);
+    expect(settling.answered[0].clock).toBeNull();
 
     // The runner funds three bakers; only the two that joined have an entry to settle.
     const joined = run.placed.map((b) => b.who.address);

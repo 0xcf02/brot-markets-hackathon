@@ -6,7 +6,8 @@
  *          API, the campaigns the history names are still read. Each read has its own client (patient-rpc.ts): a 429
  *          waits and tries again, the history is kept as soon as it is read so trying again continues from it, the
  *          60-second refresh never cuts a read short, and a read no longer wanted (another wallet, the page left) stops.
- * Version: 0.2.0 (the reads wait out the RPC's rate limit; 0.1.0, Sprint 12)
+ * Version: 0.2.1 (the shares paid at close in the result, for "My campaigns"; 0.2.0, the reads wait out the RPC's
+ *          rate limit; 0.1.0, Sprint 12)
  * Sprint:  12 (site: my entries and campaign states)
  */
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -23,7 +24,15 @@ export type MineState =
   | { status: "idle" }
   | { status: "loading" }
   | { status: "error" }
-  | { status: "ready"; summary: Summary; history: History; apiDown: boolean; failed: boolean };
+  | {
+      status: "ready";
+      summary: Summary;
+      history: History;
+      /** The reserved 1% each closed campaign paid its creator with the close (close-share.ts), by campaign. */
+      paidAtClose: ReadonlyMap<string, bigint>;
+      apiDown: boolean;
+      failed: boolean;
+    };
 
 const REFRESH_MS = 60_000;
 const PAGE = 100;
@@ -76,7 +85,7 @@ export function useMyEntries(wallet: string | null) {
       const summary = myEntries(wallet, data, read.events, paidAtClose);
       setResult({
         wallet,
-        value: { status: "ready", summary, history: read, apiDown: campaigns === null, failed: false },
+        value: { status: "ready", summary, history: read, paidAtClose, apiDown: campaigns === null, failed: false },
       });
     })()
       .catch(() => {
