@@ -5,12 +5,16 @@
  *          third-party script and no framing by another origin. And A-8: the program deploy a build is for, baked into
  *          the bundle as NEXT_PUBLIC_PROGRAM_DEPLOY_SLOT. And the path the site is served under (NEXT_PUBLIC_BASE_PATH,
  *          `/dev0x` on brot.markets; none locally), with the noindex the unlisted preview at that path always had.
- * Version: 0.6.0 (the MWA socket; 0.5.0, the /dev0x deploy: the base path; 0.4.0, Sprint 11: A-8's deploy slot)
+ *          With NEXT_PUBLIC_UMAMI_HOST and NEXT_PUBLIC_UMAMI_WEBSITE_ID (lib/umami.ts), our own Umami may load its script
+ *          and send to its origin; without them nothing changes.
+ * Version: 0.7.0 (our Umami's origin, captação Sprint 4; 0.6.0, the MWA socket; 0.5.0, the /dev0x deploy: the base
+ *          path; 0.4.0, Sprint 11: A-8's deploy slot)
  * Sprint:  09 (site shell, theme and wallet)
  */
 import type { NextConfig } from "next";
 import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_BUILD } from "next/constants";
 import { deploySlotFrom, readProgramDeploy, rpcFor } from "@brot/sdk/read";
+import { umamiFrom } from "./lib/umami";
 
 // A-5: no client holds a paid key. NEXT_PUBLIC_* values ship in the bundle (and the re-check panel prints the RPC URL),
 // so a URL carrying a key in its query or its credentials stops the build. A key hidden in a path cannot be told apart.
@@ -62,13 +66,16 @@ const basePath = (() => {
   return raw;
 })();
 
+// Our Umami (decision of 20/10/2026: measure the closed beta on /dev0x), only when both values are set at build time.
+const umamiOrigin = umamiFrom(process.env)?.origin;
+
 const csp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
+  ["script-src 'self' 'unsafe-inline'", umamiOrigin].filter(Boolean).join(" "),
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
-  `connect-src 'self' ${rpcOrigin} ${wsOrigin} ${apiOrigin} ${mwaSocket}`,
+  [`connect-src 'self' ${rpcOrigin} ${wsOrigin} ${apiOrigin} ${mwaSocket}`, umamiOrigin].filter(Boolean).join(" "),
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
