@@ -3,8 +3,9 @@
  *          (http only on localhost), secrets from credential files, the indexer only on loopback with its token; the
  *          cookies HttpOnly, Secure over https and scoped to the panel, the session Lax and the challenge Strict; a
  *          state change only from the site's own origin. And each wallet's role: "address=Role" pairs, a bad one turning
- *          the panel off with its position named, never its text.
- * Version: 0.1.1
+ *          the panel off with its position named, never its text. The Discord bot's private API under the indexer's
+ *          rule.
+ * Version: 0.1.2
  * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19)
  */
 import { describe, expect, test } from "bun:test";
@@ -21,6 +22,7 @@ const S: AdminSettings = {
   basePath: "/dev0x",
   chain: "devnet",
   indexer: null,
+  bot: null,
   roles: new Map(),
 };
 
@@ -47,6 +49,33 @@ describe("the settings and the cookies", () => {
       () => SECRET,
     );
     expect(secretFile).toMatchObject({ secret: SECRET });
+  });
+
+  test("the bot's private API as the indexer's: http on loopback, a token of 32 characters, read from a file", () => {
+    const TOKEN = "b".repeat(40);
+    expect(parseAdminSettings(env)).toMatchObject({ bot: null });
+    const bot = { ...env, ADMIN_BOT_URL: "http://127.0.0.1:4250/", ADMIN_BOT_TOKEN_FILE: "/cred/bot" };
+    let asked = "";
+    const read = (path: string) => ((asked = path), `${TOKEN}\n`);
+    expect(parseAdminSettings(bot, read)).toMatchObject({ bot: { url: "http://127.0.0.1:4250", token: TOKEN } });
+    expect(asked).toBe("/cred/bot");
+    expect(
+      parseAdminSettings({ ...env, ADMIN_BOT_URL: "http://localhost:4250", ADMIN_BOT_TOKEN: TOKEN }),
+    ).toMatchObject({ bot: { url: "http://localhost:4250", token: TOKEN } });
+    for (const [url, why] of [
+      ["https://127.0.0.1:4250", "ADMIN_BOT_URL must be an http URL on loopback"],
+      ["http://10.0.0.2:4250", "ADMIN_BOT_URL must be an http URL on loopback"],
+      ["not a url", "ADMIN_BOT_URL is not a URL"],
+    ])
+      expect(parseAdminSettings({ ...env, ADMIN_BOT_URL: url, ADMIN_BOT_TOKEN: TOKEN })).toEqual({ off: why });
+    expect(parseAdminSettings({ ...env, ADMIN_BOT_URL: "http://127.0.0.1:4250", ADMIN_BOT_TOKEN: "short" })).toEqual({
+      off: "ADMIN_BOT_TOKEN must be at least 32 characters",
+    });
+    const both = { ...bot, ADMIN_INDEXER_URL: "http://127.0.0.1:4201", ADMIN_INDEXER_TOKEN: "i".repeat(40) };
+    expect(parseAdminSettings(both, read)).toMatchObject({
+      indexer: { url: "http://127.0.0.1:4201", token: "i".repeat(40) },
+      bot: { url: "http://127.0.0.1:4250", token: TOKEN },
+    });
   });
 
   test("cookies are HttpOnly, Secure over https, scoped to the panel; state changes only from the site's origin", () => {
