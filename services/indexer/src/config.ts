@@ -5,9 +5,11 @@
  *          unexpected), how often it polls (15 s by default; proposal §2.7 says 15 to 30) and reads the sponsored feeds,
  *          each RPC call's timeout, where its read routes listen (loopback only, port 4201 by default, TP §3.5) and the
  *          CORS origin they answer with, and content/partners.json. The WebSocket URL, for the `logsSubscribe` wake-up,
- *          is the RPC URL with ws(s) unless set; `off` turns the wake-up off (the timer still polls).
- * Version: 0.3.0 (slice 3: credential files, the WebSocket URL, partners, the feed poll, a loopback-only bind)
- * Sprint:  08 (indexer, API, relay and points)
+ *          is the RPC URL with ws(s) unless set; `off` turns the wake-up off (the timer still polls). Since the admin
+ *          panel, the team's token for `/internal/v1/admin/metrics` (a secret, `INDEXER_ADMIN_TOKEN_FILE` on the
+ *          server; unset, the route is off; at least 32 characters).
+ * Version: 0.4.0 (the admin token; 0.3.0, slice 3: credential files, the WebSocket URL, partners, a loopback-only bind)
+ * Sprint:  08 (indexer, API, relay and points); the admin panel
  */
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -24,10 +26,14 @@ export type IndexerConfig = {
   apiPort: number;
   corsOrigin: string;
   partnersFile: string;
+  /** null: the team's private route is off. */
+  adminToken: string | null;
 };
 
 type Env = Record<string, string | undefined>;
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "::1"]);
+/** The shortest team token accepted: 32 characters (`openssl rand -hex 32` gives 64). */
+export const ADMIN_TOKEN_MIN = 32;
 export const DEFAULT_PARTNERS_FILE = fileURLToPath(new URL("../../../content/partners.json", import.meta.url));
 
 function whole(raw: string | undefined, fallback: number, min: number, name: string): number {
@@ -72,6 +78,9 @@ export function loadIndexerConfig(
   if (!dbPath) throw new Error("INDEXER_DB_PATH is not set");
   const apiHost = env.INDEXER_API_HOST?.trim() || "127.0.0.1";
   if (!LOOPBACK.has(apiHost)) throw new Error("INDEXER_API_HOST must be a loopback address");
+  const adminToken = secret(env, "INDEXER_ADMIN_TOKEN", read) || null;
+  if (adminToken !== null && (adminToken.length < ADMIN_TOKEN_MIN || /\s/.test(adminToken)))
+    throw new Error(`INDEXER_ADMIN_TOKEN must be at least ${ADMIN_TOKEN_MIN} characters, without spaces`);
   return {
     rpcUrl,
     wsUrl,
@@ -83,5 +92,6 @@ export function loadIndexerConfig(
     apiPort: whole(env.INDEXER_API_PORT, 4201, 1, "INDEXER_API_PORT"),
     corsOrigin: env.INDEXER_CORS_ORIGIN?.trim() || "*",
     partnersFile: env.INDEXER_PARTNERS_FILE?.trim() || DEFAULT_PARTNERS_FILE,
+    adminToken,
   };
 }

@@ -4,8 +4,10 @@
  *          estimate while it can move, the exact amount once final), what it received (from the wallet's settlement
  *          events only), and, for the campaign's creator, the 1% and any prize or opening fee returned. The same
  *          rules as the campaign page (campaign-page/states.ts), so both screens say the same thing. Each row keeps its
- *          sentence's fields, so the screen names a graduation curve by its ticker once read (curve-names.tsx).
- * Version: 0.1.1 (the sentence's fields)
+ *          sentence's fields, so the screen names a graduation curve by its ticker once read (curve-names.tsx), and
+ *          the campaign's pot as its account holds it, and for its creator what opening cost and the next moment a
+ *          live campaign waits for (clock.ts), for "My campaigns" (features/my-campaigns).
+ * Version: 0.3.0 (the opening's cost and the countdown; 0.2.0, the pot and the team flag; 0.1.1, the sentence's fields)
  * Sprint:  12 (site: my entries and campaign states); the sixth kind's site
  */
 import { bytesToHex, Direction, ReaderKind, type DecodedEvent } from "@brot/sdk/read";
@@ -13,6 +15,7 @@ import { bytesToHex, Direction, ReaderKind, type DecodedEvent } from "@brot/sdk/
 import { sentenceOf, type SentenceInput } from "../campaigns/sentence";
 import { stateChip, type ChipState } from "../campaign-page/format";
 import { openerViewOf, pageStateOf, yourPayoutOf, type OpenerView, type YourPayout } from "../campaign-page/states";
+import { clockOf, type Clock } from "./clock";
 import type { CampaignRead, MyEntriesData } from "./load";
 import { NOTHING, putBy, receivedBy, type Put, type Received } from "./received";
 
@@ -31,11 +34,22 @@ export type Row = {
   /** The creator's 1% and the opener's returns; `null` unless this wallet opened the campaign and it is final. */
   opener: OpenerView | null;
   isCreator: boolean;
+  /** Each side's entries, the prize and the creator share's rate, as the account holds them; `null` once closed. */
+  pot: Pot | null;
+  /** Opened by a team key: free, with no prize and no creator share. */
+  team: boolean;
+  /** What opening cost this wallet and when (the opening's block time, else the account's `opensAt`); creator only. */
+  opening: { paid: bigint; at: bigint | null } | null;
+  /** The next moment a live campaign waits for, by chain time; `null` when none is ahead. */
+  clock: Clock | null;
   /** Something is still owed to this wallet here (a payout waiting, a reserve to receive). */
   pending: boolean;
 };
 
-export type Summary = { rows: Row[]; received: bigint; waiting: bigint };
+export type Pot = { yes: bigint; no: bigint; prize: bigint; shareBps: number };
+
+/** `now` is the chain's Unix time at the read (A-7), for countdowns and the periods of "My campaigns". */
+export type Summary = { rows: Row[]; received: bigint; waiting: bigint; now: bigint };
 
 type Opened = Extract<DecodedEvent, { name: "CampaignOpened" }>;
 
@@ -85,10 +99,15 @@ function rowOf(
       state: "closedAccount",
       payout,
       opener: null,
+      pot: null,
+      team: false,
+      opening: isCreator && opened ? { paid: opened.data.openingPaidLamports, at: opened.blockTime } : null,
+      clock: null,
       pending: false,
     };
   }
   const state = pageStateOf(c, read.view, chainTime);
+  const chip = stateChip(read.view);
   const payout = yourPayoutOf({
     campaign: c,
     state,
@@ -105,9 +124,13 @@ function rowOf(
   return {
     ...base,
     id: c.id.toString(),
-    state: stateChip(read.view),
+    state: chip,
     payout,
     opener,
+    pot: { yes: c.poolYes, no: c.poolNo, prize: c.prizeLamports, shareBps: c.creatorShareBps },
+    team: c.creatorIsTeam,
+    opening: isCreator ? { paid: c.openingPaidLamports, at: opened?.blockTime ?? c.opensAt } : null,
+    clock: clockOf(c, chip, chainTime.unixTimestamp),
     pending: payout.kind === "owed" || ownerOwed,
   };
 }
@@ -140,5 +163,5 @@ export function myEntries(
         : 2;
   rows.sort((a, b) => order(a) - order(b));
   const waiting = rows.reduce((sum, r) => sum + waitingIn(r), 0n);
-  return { rows, received: receivedBy(wallet, events, paidAtClose).total, waiting };
+  return { rows, received: receivedBy(wallet, events, paidAtClose).total, waiting, now: data.chain.unixTimestamp };
 }
