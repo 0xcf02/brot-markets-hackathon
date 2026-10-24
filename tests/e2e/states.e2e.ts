@@ -89,7 +89,7 @@ test.describe("campaign states", () => {
     await page.goto("/my-campaigns");
     const invite = page.getByTestId("creator-empty");
     await expect(invite.getByRole("heading", { name: MC.empty.title })).toBeVisible();
-    await expect(invite.getByRole("link", { name: MC.open })).toHaveAttribute("href", /\/abrir$/);
+    await expect(invite.getByRole("link", { name: MC.open })).toHaveAttribute("href", /\/open$/);
 
     const creator = await control<Made & { reserved: string }>("/cycle-creator");
     const reserved = exactSol(BigInt(creator.reserved));
