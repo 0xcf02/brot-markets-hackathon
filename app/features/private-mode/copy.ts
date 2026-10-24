@@ -12,7 +12,7 @@ export const PRIVATE = {
     "through Cloak, a shielded pool on Solana, so nothing on-chain links the two. The campaign, the pot and the " +
     "proof stay public; who is behind the entry does not.",
   hidden: [
-    "Hidden from other bakers, copy-traders and chain analytics: which main wallet funded the campaign wallet.",
+    "Hidden from other bakers, anyone copying them and chain analytics: which main wallet funded the campaign wallet.",
     "Not hidden from Cloak's operator, who sees both ends and may refuse an operation.",
     "Brot holds no key: every key is derived in this tab from one signature of your main wallet.",
   ],

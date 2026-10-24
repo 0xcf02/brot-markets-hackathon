@@ -94,6 +94,15 @@ regexes = [
   '''(?i)^(?:x{3,}|\*{3,})$''',
 ]
 
+# The anonymous mode's sessionStorage entry is named in `const KEY = "brot.anonymous.v1"`, which the generic rule
+# reads as an API key. Exempt that one name, in that one file, for that one rule (2026-10-24).
+[[allowlists]]
+description = "The anonymous mode's sessionStorage entry name, not a key"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^app/features/private-mode/session\.ts$''']
+regexes = ['''^brot\.anonymous\.v1$''']
+
 # The commit hook's own test file holds one fake sample per pattern; scripts/ci-secret-scan.js exempts it the
 # same way. Nothing else is exempt.
 [[allowlists]]
