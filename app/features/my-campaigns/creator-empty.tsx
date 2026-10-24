@@ -39,7 +39,7 @@ export function CreatorEmpty({ older }: { older: Older | null }) {
           <h2 id="mc-invite">{MC.empty.title}</h2>
           <p className="muted m-0">{MC.empty.text}</p>
           <div className="cluster">
-            <Link className="cta" href="/abrir">
+            <Link className="cta" href="/open">
               <span>
                 <Plus className="size-4" aria-hidden="true" />
                 {MC.open}

@@ -104,7 +104,7 @@ export function CreatorDashboard(props: { view: CreatorView; extra: Extra; onCha
         />
       </div>
       <div className="cluster">
-        <Link className="cta" href="/abrir">
+        <Link className="cta" href="/open">
           <span>
             <Plus className="size-4" aria-hidden="true" />
             {MC.openAnother}
