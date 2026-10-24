@@ -103,6 +103,11 @@ test('key stores, compiled binaries, archives and unexpected binary files are re
   assert.deepEqual(binaryPaths('-\t-\tnotes.txt\n3\t1\ta.ts\n'), ['notes.txt']);
 });
 
+test('a video passes only from the landing public folder', () => {
+  const binaries = ['services/landing/public/welcome/films/bd.mp4', 'app/public/demo.mp4', 'notes.mp4'];
+  assert.deepEqual(forbiddenFiles(binaries, binaries).map((f) => f.file).sort(), ['app/public/demo.mp4', 'notes.mp4']);
+});
+
 test('a missing gitleaks fails only where it is required', () => {
   const saved = process.env.GITLEAKS_BIN;
   process.env.GITLEAKS_BIN = path.join(os.tmpdir(), 'no-such-gitleaks-binary');
