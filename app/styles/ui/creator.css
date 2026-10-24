@@ -1,0 +1,27 @@
+/* Purpose: "My campaigns" on top of the prototype's page styles (pages.css): the 1% estimate beside the entries, the
+   four period blocks, the countdown under a live campaign's state, and the opened row's three facts side by side.
+   The chart is the team panel's, in its own utility classes. Phone widths stack the blocks and the facts, and nothing
+   overflows 412 px.
+   Version: 0.1.1 (the chart's styles gone with the old chart; 0.1.0, the page)
+   Sprint: the creator's page (after Sprint 19's creation box) */
+.mc-figure { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.mc-aside { color: var(--accent-soft); font-size: 13px; font-style: normal; font-weight: 600; }
+
+.mc-periods { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.mc-period { padding: 14px 16px; border: var(--bw) solid var(--line); border-radius: var(--r); background: var(--panel); box-shadow: var(--shadow); }
+.mc-period h3 { margin: 0 0 9px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.mc-period dl { display: grid; gap: 6px; margin: 0; }
+.mc-period dl div { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.mc-period dt { color: var(--dim); font-size: 12px; }
+.mc-period dd { margin: 0; font-size: 13px; text-align: right; overflow-wrap: anywhere; }
+.mc-period .net { padding-top: 6px; border-top: var(--bw) solid var(--line); font-weight: 600; }
+
+
+.mc-clock { color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.pg-entry.opened .pg-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+@media (max-width: 1100px) { .mc-periods { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 700px) { .pg-entry.opened .pg-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 412px) {
+  .mc-periods, .pg-entry.opened .pg-facts { grid-template-columns: minmax(0, 1fr); }
+}

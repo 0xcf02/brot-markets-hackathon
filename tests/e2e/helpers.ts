@@ -2,14 +2,19 @@
  * Purpose: what the web smoke's tests share on the runner's side: calls to the chain's control endpoint, the page
  *          opened with the injected wallet and the runner's answer for it (sign and send, refuse, send and never
  *          answer, never answer), the entry panel and the sheet as locators, the per-1 figure written as the panel
- *          writes it, to compare the screen with the SDK's estimate, and the top bar's balance as its chip says it.
- * Version: 0.2.1 (the UI overhaul: the top bar's balance; 0.2.0, Sprint 19: any page with the wallet)
+ *          writes it, to compare the screen with the SDK's estimate, the top bar's balance as its chip says it, and the
+ *          entry sheet's sign button, whose name carries the total.
+ * Version: 0.2.2 (the sign button's name; 0.2.1, the UI overhaul: the top bar's balance; 0.2.0, Sprint 19)
  * Sprint:  11 (site: campaign page and entry); 19
  */
 import { expect, type Page } from "@playwright/test";
 import { getBase58Encoder } from "@solana/kit";
 
+import { SHEET } from "../../app/features/entry/copy";
 import { injectWallet } from "./wallet";
+
+/** The entry sheet's sign button by name: since 6b0dbe3 it says the total ("Sign 0.1033 SOL in wallet"). */
+export const SIGN_ENTRY = new RegExp(`^${SHEET.sign("[\\d.,]+")}$`);
 
 const CONTROL = "http://127.0.0.1:4243";
 
@@ -33,7 +38,7 @@ export type Opened = { wallet: string; mode: { current: WalletMode } };
 export const openCampaign = (page: Page, id: string, query = ""): Promise<Opened> =>
   openWithWallet(page, `/c/${id}${query}`);
 
-/** Opens `path` with the test wallet installed (Sprint 19: the creation box at /abrir too). */
+/** Opens `path` with the test wallet installed (Sprint 19: the creation box at /open too). */
 export async function openWithWallet(page: Page, path: string): Promise<Opened> {
   const { address } = await control<{ address: string }>("/wallet");
   const mode = { current: "answer" as WalletMode };

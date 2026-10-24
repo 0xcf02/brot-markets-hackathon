@@ -11,6 +11,7 @@ import "@solana/wallet-adapter-react-ui/styles.css";
 import { ToastProvider } from "@/components/toast";
 import { CLUSTER, RPC_URL } from "@/lib/config";
 import { CurveNamesProvider } from "@/features/campaigns/curve-names";
+import { CampaignWalletAdapter } from "@/features/private-mode/campaign-wallet-adapter";
 import { registerMwaOnce } from "@/features/wallet/register-mwa";
 import { SolBalanceProvider } from "@/features/wallet/sol-balance-provider";
 import { WalletPickerProvider } from "@/features/wallet/wallet-picker";
@@ -19,12 +20,17 @@ import { isWebShell, solflareNetworkOf } from "@/features/wallet/web-shell";
 /** `curveNames`: the reviewed names of graduation curves, read by the root layout on the server. */
 export function Providers({ children, curveNames }: { children: ReactNode; curveNames: readonly AccountName[] }) {
   // Phantom and Solflare are listed (with an install link when missing), Solflare on the site's network; any other
-  // Wallet Standard wallet (Backpack, ...) is discovered automatically. Inside the Android app only MWA connects.
+  // Wallet Standard wallet (Backpack, ...) is discovered automatically. Inside the Android app only MWA connects. The
+  // anonymous mode's campaign wallet is listed everywhere once /private opens it (features/private-mode).
   const wallets = useMemo(
     () =>
       typeof navigator !== "undefined" && isWebShell(navigator.userAgent)
-        ? []
-        : [new PhantomWalletAdapter(), new SolflareWalletAdapter({ network: solflareNetworkOf(CLUSTER) })],
+        ? [new CampaignWalletAdapter()]
+        : [
+            new PhantomWalletAdapter(),
+            new SolflareWalletAdapter({ network: solflareNetworkOf(CLUSTER) }),
+            new CampaignWalletAdapter(),
+          ],
     [],
   );
   // The MWA wallet registers once, for the site's cluster. A cluster without an MWA chain is logged, not thrown.

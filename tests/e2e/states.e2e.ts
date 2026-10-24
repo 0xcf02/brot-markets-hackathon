@@ -3,14 +3,17 @@
  *          site in Chromium against the program in LiteSVM. Every public state shows on its campaign page with the
  *          report link (L-13); "My entries" shows, for the test wallet, a received total equal to its settlement events
  *          after a whole cycle; and "Receive" pays the wallet's reserved creator share through the injected wallet,
- *          after which the total grows by exactly that share. No page opens a WebSocket.
- * Version: 0.1.0
+ *          after which the total grows by exactly that share. "My campaigns" invites a visitor with no wallet to open
+ *          one, and shows the test wallet's campaign as its creator, with its reserved 1% and "Receive". No page opens a
+ *          WebSocket.
+ * Version: 0.1.1 (My campaigns)
  * Sprint:  12 (site: my entries and campaign states)
  */
 import { expect, test, type Page } from "@playwright/test";
 
 import { exactSol, OPENER } from "../../app/features/campaign-page/copy-states";
-import { control, openCampaign, pickWallet } from "./helpers";
+import { MC } from "../../app/features/my-campaigns/copy";
+import { control, openCampaign, openWithWallet, pickWallet } from "./helpers";
 
 type Made = { id: string; address: string };
 
@@ -78,5 +81,24 @@ test.describe("campaign states", () => {
     await connectFromHeader(page);
     await expect(page.getByTestId("received-total")).toHaveText(`${exactSol(BigInt(received))} SOL`);
     await expect(page.locator(`li[data-campaign='${baker.address}']`)).toContainText(/Received: \d/);
+  });
+
+  test("my campaigns invites a visitor to open one, then shows the creator's campaign and its reserved 1%", async ({
+    page,
+  }) => {
+    await page.goto("/my-campaigns");
+    const invite = page.getByTestId("creator-empty");
+    await expect(invite.getByRole("heading", { name: MC.empty.title })).toBeVisible();
+    await expect(invite.getByRole("link", { name: MC.open })).toHaveAttribute("href", /\/open$/);
+
+    const creator = await control<Made & { reserved: string }>("/cycle-creator");
+    const reserved = exactSol(BigInt(creator.reserved));
+    await openWithWallet(page, "/my-campaigns");
+    await connectFromHeader(page);
+    await expect(page.getByTestId("creator-dashboard")).toBeVisible();
+    const row = page.locator(`li[data-campaign='${creator.address}']`);
+    await expect(row).toContainText(MC.share.reserved(reserved));
+    await expect(row.getByRole("button", { name: `Receive ${reserved} SOL` })).toBeVisible();
+    await expect(page.getByTestId("opened-count")).not.toHaveText("0");
   });
 });

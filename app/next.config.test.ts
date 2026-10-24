@@ -19,6 +19,11 @@ describe("the Content-Security-Policy", () => {
     expect(connect?.split(" ")).toContain("ws://localhost:*");
   });
 
+  test("without our Umami configured, no other script origin", async () => {
+    const script = (await policy()).split("; ").find((d) => d.startsWith("script-src "));
+    expect(script).toBe("script-src 'self' 'unsafe-inline'");
+  });
+
   test("keeps the rest closed", async () => {
     const csp = await policy();
     expect(csp).toContain("default-src 'self'");
