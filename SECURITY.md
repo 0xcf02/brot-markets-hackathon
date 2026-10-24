@@ -117,4 +117,4 @@ Before using this repo for a real SaaS project:
 
 Security reports will be reviewed as soon as practical.
 
-This project is maintained as an open-source/public utility. Response times may vary, but serious issues involving secrets, unsafe scripts, or private data exposure should be prioritized.
+This repository is public for review only; the code is proprietary (see `LICENSE`). Response times may vary, but serious issues involving secrets, unsafe scripts, or private data exposure should be prioritized.

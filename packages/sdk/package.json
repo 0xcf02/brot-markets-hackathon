@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Framework-free client library for the Brot Markets program: a read half (PDAs, codecs, money math, public state, event decoding, creation checks, recheck, errors) and a transaction half (builders, simulation, deterministic summary)",
-  "license": "MIT",
+  "license": "UNLICENSED",
   "type": "module",
   "sideEffects": false,
   "exports": {

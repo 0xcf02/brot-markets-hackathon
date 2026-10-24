@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Brot Markets read API (Sprint 08, hackathon MVP): campaign list and detail, read-only, from a chain snapshot",
-  "license": "MIT",
+  "license": "UNLICENSED",
   "type": "module",
   "scripts": {
     "start": "bun src/main.ts",
