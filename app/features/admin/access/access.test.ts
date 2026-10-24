@@ -35,6 +35,7 @@ const S: AdminSettings = {
   basePath: "/dev0x",
   chain: "devnet",
   indexer: null,
+  bot: null,
   roles: new Map(),
 };
 const NOW = 1_800_000_000;

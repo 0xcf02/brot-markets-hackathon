@@ -23,6 +23,7 @@ const LINKS = [
   { href: "/fees", label: "Fees" },
   { href: "/record", label: "Who can do what" },
   { href: "/how-it-works", label: "How it works" },
+  { href: "/private", label: "Anonymous mode" },
 ];
 
 export function SiteFooter() {

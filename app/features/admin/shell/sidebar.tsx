@@ -1,18 +1,20 @@
 /**
  * Purpose: the admin panel's sidebar (a row of tabs under 900 px): every section of sections.ts, the current one
  *          marked with aria-current and the accent; a planned section is not a link (aria-disabled, with its sprint as a
- *          badge), so nothing routes to a screen that does not exist yet.
- * Version: 0.1.0
- * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19)
+ *          badge), so nothing routes to a screen that does not exist yet. After them, the links of ADMIN_LINKS (the
+ *          webmail), plain anchors that open in a new tab, marked as such for the eye and for screen readers.
+ * Version: 0.1.1 (the outside links; 0.1.0, the sections)
+ * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19); the team webmail (2026-10-23)
  */
 "use client";
 
+import { ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { cx } from "@/components/ui/cx";
 import { ADMIN } from "../copy";
-import { ADMIN_SECTIONS, sectionOf } from "../sections";
+import { ADMIN_LINKS, ADMIN_SECTIONS, sectionOf } from "../sections";
 
 const ITEM =
   "flex min-h-11 shrink-0 items-center gap-2.5 rounded-sm px-3 text-sm font-medium whitespace-nowrap " +
@@ -53,6 +55,25 @@ export function Sidebar() {
                 <Icon className={cx("size-4", here && "text-accent")} aria-hidden="true" />
                 {section.label}
               </Link>
+            </li>
+          );
+        })}
+        {ADMIN_LINKS.map((link) => {
+          const Icon = link.icon;
+          return (
+            <li key={link.id}>
+              {/* A plain anchor: the tool lives at the domain's root, outside the site's base path. */}
+              <a
+                href={link.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={cx(ITEM, "text-muted hover:bg-row-hover")}
+              >
+                <Icon className="size-4" aria-hidden="true" />
+                {link.label}
+                <ExternalLink className="ml-auto size-3.5 text-dim" aria-hidden="true" />
+                <span className="sr-only">{ADMIN.shell.newTab}</span>
+              </a>
             </li>
           );
         })}
