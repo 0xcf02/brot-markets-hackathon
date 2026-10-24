@@ -27,6 +27,7 @@ export const ADMIN = {
     until: (time: string) => `until ${time}`,
     signOut: "Sign out",
     nav: "Team panel",
+    newTab: "(opens in a new tab)",
   },
   planned: {
     badge: "Sprint 23",

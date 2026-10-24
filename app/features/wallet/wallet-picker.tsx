@@ -17,6 +17,7 @@ import { useWallet } from "@solana/wallet-adapter-react";
 import { AlertTriangle, ShieldCheck } from "lucide-react";
 
 import { Dialog } from "@/components/ui/dialog";
+import { CampaignWalletName } from "@/features/private-mode/campaign-wallet-adapter";
 import { useIsClient } from "@/lib/use-is-client";
 import { PICKER } from "./copy";
 
@@ -65,6 +66,8 @@ export function WalletPickerProvider({ children }: { children: ReactNode }) {
   const rows = client
     ? [...wallets]
         .filter((w) => w.readyState !== WalletReadyState.Unsupported)
+        // The anonymous wallet is a row only while /private has a session open; there is nothing to install.
+        .filter((w) => w.adapter.name !== CampaignWalletName || w.readyState === WalletReadyState.Loadable)
         .sort((a, b) => RANK[a.readyState] - RANK[b.readyState])
     : [];
   return (

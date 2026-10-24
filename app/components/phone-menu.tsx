@@ -27,6 +27,7 @@ export const ROUTES = [
   { href: "/record", label: "Who can do what" },
   { href: "/how-it-works", label: "How it works" },
   { href: "/fees", label: "Fees" },
+  { href: "/private", label: "Anonymous mode" },
 ] as const;
 
 export function PhoneMenu(props: { open: boolean; onClose: () => void; theme: Theme; onTheme: () => void }) {
