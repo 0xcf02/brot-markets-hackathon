@@ -36,6 +36,22 @@ the program to read results, as any wallet can.
 | Move Brot's fees                                     | Any wallet            | Only to the fee recipient.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | Move or take a baker's entry                         | Nobody                | No instruction does it, and there is no emergency withdrawal. The upgrade authority could still replace the program (first row).                                                                                                                                                                                                                                                                                                                                                                                     |
 
+## The next version of the program, not deployed
+
+The next version of the program is built but not deployed: `6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt`. Until it is,
+the table above is the program that runs, and this page changes when the next one does. Its code splits the creation
+parameters into sections, each changed by the admin alone, for new campaigns only, within these limits:
+
+| Section            | Limit in the next program's code                                                                                                                                                                                                        |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Fees and entries   | Brot's fee at most 10% of the losing side, the one-sided fee at most 1%, a minimum entry of 0.001 to 1 SOL, at most 10,000 open campaigns; a sealed entry's floor of US$1 to US$5,000, with 90% to 100% of what it pays in the pot.     |
+| Opening tiers      | One to three tiers, each priced US$1 to US$50,000, with 70% to 100% of the price as the prize and a creator share of at most 2%. Until a later step, a paid opening pays the first tier's price, at least, as today.                    |
+| Schedule           | The shortest campaign from 15 minutes to a year; entries close before the deadline by a share of the duration that is never zero and at most half; a review window from an hour to 30 days; each contest stage from an hour to 30 days. |
+| Limits             | Sponsor and seeder amounts at most US$1,000,000 each, 1 to 10 sponsors a campaign, a Turbo surcharge of at most 20% and a Turbo fee of at most 50%, vouchers valid a day to a year, a house share of at most 2%.                        |
+| Roles and switches | Three roles, each a key or none; the kinds switched on are among the six kinds; per-kind parameters with no limit in the code yet.                                                                                                      |
+
+The schedule, the limits, the roles, the switches and the per-kind parameters are stored and read by nothing yet.
+
 ## The plan for mainnet
 
 The plan, if this ever runs with real money, is that the upgrade authority, the admin and the fee recipient move to a
