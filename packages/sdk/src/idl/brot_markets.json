@@ -6695,6 +6695,15 @@
             ]
           },
           {
+            "name": "tier",
+            "type": {
+              "defined": "Tier"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
             "name": "kind",
             "type": {
               "defined": "ReaderKind"
@@ -6731,13 +6740,6 @@
           {
             "name": "deadlineAt",
             "type": "i64",
-            "attrs": [
-              "idl-type"
-            ]
-          },
-          {
-            "name": "openingUsd",
-            "type": "u64",
             "attrs": [
               "idl-type"
             ]

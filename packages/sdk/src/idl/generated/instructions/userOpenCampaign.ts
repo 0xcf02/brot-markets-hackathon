@@ -55,10 +55,14 @@ import {
   getDirectionEncoder,
   getReaderKindDecoder,
   getReaderKindEncoder,
+  getTierDecoder,
+  getTierEncoder,
   type Direction,
   type DirectionArgs,
   type ReaderKind,
   type ReaderKindArgs,
+  type Tier,
+  type TierArgs,
 } from "../types";
 
 export const USER_OPEN_CAMPAIGN_DISCRIMINATOR = 8;
@@ -103,12 +107,12 @@ export type UserOpenCampaignInstruction<
 export type UserOpenCampaignInstructionData = {
   discriminator: number;
   id: bigint;
+  tier: Tier;
   kind: ReaderKind;
   direction: Direction;
   feedId: ReadonlyUint8Array;
   target: bigint;
   deadlineAt: bigint;
-  openingUsd: bigint;
   maxLamports: bigint;
   epoch: bigint;
   expectedParamsVersion: number;
@@ -116,12 +120,12 @@ export type UserOpenCampaignInstructionData = {
 
 export type UserOpenCampaignInstructionDataArgs = {
   id: number | bigint;
+  tier: TierArgs;
   kind: ReaderKindArgs;
   direction: DirectionArgs;
   feedId: ReadonlyUint8Array;
   target: number | bigint;
   deadlineAt: number | bigint;
-  openingUsd: number | bigint;
   maxLamports: number | bigint;
   epoch: number | bigint;
   expectedParamsVersion: number;
@@ -132,12 +136,12 @@ export function getUserOpenCampaignInstructionDataEncoder(): FixedSizeEncoder<Us
     getStructEncoder([
       ["discriminator", getU8Encoder()],
       ["id", getU64Encoder()],
+      ["tier", getTierEncoder()],
       ["kind", getReaderKindEncoder()],
       ["direction", getDirectionEncoder()],
       ["feedId", fixEncoderSize(getBytesEncoder(), 32)],
       ["target", getI128Encoder()],
       ["deadlineAt", getI64Encoder()],
-      ["openingUsd", getU64Encoder()],
       ["maxLamports", getU64Encoder()],
       ["epoch", getU64Encoder()],
       ["expectedParamsVersion", getU32Encoder()],
@@ -150,12 +154,12 @@ export function getUserOpenCampaignInstructionDataDecoder(): FixedSizeDecoder<Us
   return getStructDecoder([
     ["discriminator", getU8Decoder()],
     ["id", getU64Decoder()],
+    ["tier", getTierDecoder()],
     ["kind", getReaderKindDecoder()],
     ["direction", getDirectionDecoder()],
     ["feedId", fixDecoderSize(getBytesDecoder(), 32)],
     ["target", getI128Decoder()],
     ["deadlineAt", getI64Decoder()],
-    ["openingUsd", getU64Decoder()],
     ["maxLamports", getU64Decoder()],
     ["epoch", getU64Decoder()],
     ["expectedParamsVersion", getU32Decoder()],
@@ -202,12 +206,12 @@ export type UserOpenCampaignInput<
   /** This program */
   program?: TAccountProgram;
   id: UserOpenCampaignInstructionDataArgs["id"];
+  tier: UserOpenCampaignInstructionDataArgs["tier"];
   kind: UserOpenCampaignInstructionDataArgs["kind"];
   direction: UserOpenCampaignInstructionDataArgs["direction"];
   feedId: UserOpenCampaignInstructionDataArgs["feedId"];
   target: UserOpenCampaignInstructionDataArgs["target"];
   deadlineAt: UserOpenCampaignInstructionDataArgs["deadlineAt"];
-  openingUsd: UserOpenCampaignInstructionDataArgs["openingUsd"];
   maxLamports: UserOpenCampaignInstructionDataArgs["maxLamports"];
   epoch: UserOpenCampaignInstructionDataArgs["epoch"];
   expectedParamsVersion: UserOpenCampaignInstructionDataArgs["expectedParamsVersion"];
