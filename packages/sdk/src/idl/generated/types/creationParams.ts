@@ -27,62 +27,66 @@ import {
 } from "@solana/kit";
 
 export type CreationParams = {
-  openingFeeUsd: bigint;
-  openingPrizeBps: number;
   feeBps: number;
   oneSidedFeeBps: number;
-  creatorShareBps: number;
   maxOpenCampaigns: number;
   minEntryLamports: bigint;
   solUsdFeedId: ReadonlyUint8Array;
   maxPriceAge: number;
   maxPriceConfBps: number;
   campaignMaxAge: number;
+  entryPriceMaxAge: number;
+  minEntryUsd: bigint;
+  sealedFloorUsd: bigint;
+  sealedPrizeBps: number;
 };
 
 export type CreationParamsArgs = {
-  openingFeeUsd: number | bigint;
-  openingPrizeBps: number;
   feeBps: number;
   oneSidedFeeBps: number;
-  creatorShareBps: number;
   maxOpenCampaigns: number;
   minEntryLamports: number | bigint;
   solUsdFeedId: ReadonlyUint8Array;
   maxPriceAge: number;
   maxPriceConfBps: number;
   campaignMaxAge: number;
+  entryPriceMaxAge: number;
+  minEntryUsd: number | bigint;
+  sealedFloorUsd: number | bigint;
+  sealedPrizeBps: number;
 };
 
 export function getCreationParamsEncoder(): FixedSizeEncoder<CreationParamsArgs> {
   return getStructEncoder([
-    ["openingFeeUsd", getU64Encoder()],
-    ["openingPrizeBps", getU16Encoder()],
     ["feeBps", getU16Encoder()],
     ["oneSidedFeeBps", getU16Encoder()],
-    ["creatorShareBps", getU16Encoder()],
     ["maxOpenCampaigns", getU32Encoder()],
     ["minEntryLamports", getU64Encoder()],
     ["solUsdFeedId", fixEncoderSize(getBytesEncoder(), 32)],
     ["maxPriceAge", getU32Encoder()],
     ["maxPriceConfBps", getU16Encoder()],
     ["campaignMaxAge", getU32Encoder()],
+    ["entryPriceMaxAge", getU32Encoder()],
+    ["minEntryUsd", getU64Encoder()],
+    ["sealedFloorUsd", getU64Encoder()],
+    ["sealedPrizeBps", getU16Encoder()],
   ]);
 }
 
 export function getCreationParamsDecoder(): FixedSizeDecoder<CreationParams> {
   return getStructDecoder([
-    ["openingFeeUsd", getU64Decoder()],
-    ["openingPrizeBps", getU16Decoder()],
     ["feeBps", getU16Decoder()],
     ["oneSidedFeeBps", getU16Decoder()],
-    ["creatorShareBps", getU16Decoder()],
     ["maxOpenCampaigns", getU32Decoder()],
     ["minEntryLamports", getU64Decoder()],
     ["solUsdFeedId", fixDecoderSize(getBytesDecoder(), 32)],
     ["maxPriceAge", getU32Decoder()],
     ["maxPriceConfBps", getU16Decoder()],
     ["campaignMaxAge", getU32Decoder()],
+    ["entryPriceMaxAge", getU32Decoder()],
+    ["minEntryUsd", getU64Decoder()],
+    ["sealedFloorUsd", getU64Decoder()],
+    ["sealedPrizeBps", getU16Decoder()],
   ]);
 }
 

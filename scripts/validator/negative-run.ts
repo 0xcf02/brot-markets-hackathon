@@ -13,7 +13,14 @@
  */
 import { type Instruction } from "@solana/kit";
 
-import { SOL_USD_ACCOUNT, chargeOpening, decodeCampaign, decodeGlobalConfig, configAddress } from "@brot/sdk/read";
+import {
+  SOL_USD_ACCOUNT,
+  chargeOpening,
+  decodeCampaign,
+  decodeGlobalConfig,
+  configAddress,
+  openingParams,
+} from "@brot/sdk/read";
 import { SLOT_MATRIX } from "../../tests/brot/slot-matrix.gen";
 import { mutate } from "../../tests/brot/slot-matrix-mutate";
 
@@ -78,7 +85,7 @@ async function paidOpening(env: Env) {
   const solUsd = (await account(env.rpc, SOL_USD_ACCOUNT))!;
   const clk = await clock(env.rpc);
   const expected = chargeOpening({
-    params: config.params,
+    params: openingParams(config),
     isTeam: false,
     openingUsd: 500n,
     maxLamports: 10n ** 10n,

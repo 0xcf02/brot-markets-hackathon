@@ -19,7 +19,16 @@
  * tallies) is not held up. Finalize waits for the window's end in every case.
  */
 import type { Address } from "@solana/kit";
-import { Outcome, PRICE_RULES, ReaderKind, SettleMode, Status, publicState, type Campaign } from "@brot/sdk/read";
+import {
+  openedByTeam,
+  Outcome,
+  PRICE_RULES,
+  ReaderKind,
+  SettleMode,
+  Status,
+  publicState,
+  type Campaign,
+} from "@brot/sdk/read";
 
 import type { EntryAt, OpenCampaign, SealedFeeAt } from "./campaigns";
 
@@ -38,7 +47,7 @@ export type Step =
 export const JOINS_PER_TALLY = 20;
 
 /** A creator share is owed (`settle_creator_share` refuses `CreatorShareNotDue` otherwise). */
-export const shareDue = (c: Campaign) => !c.creatorIsTeam && c.settleMode === SettleMode.Split && c.creatorShare > 0n;
+export const shareDue = (c: Campaign) => !openedByTeam(c) && c.settleMode === SettleMode.Split && c.creatorShare > 0n;
 
 const finalized = (c: Campaign) => c.status === Status.Settling || c.status === Status.Settled;
 

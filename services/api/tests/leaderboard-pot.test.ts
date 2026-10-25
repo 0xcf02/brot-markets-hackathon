@@ -8,7 +8,7 @@
  * Sprint:  13 (site: ranking, notices and copy)
  */
 import { describe, expect, test } from "bun:test";
-import { Outcome, ReaderKind, SettleMode, Side } from "@brot/sdk/read";
+import { Origin, Outcome, ReaderKind, SettleMode, Side } from "@brot/sdk/read";
 
 import { nowOf } from "../src/leaderboard";
 import { ADDR, call, ended, entry, EVENTS, history, POT, row, SNAP, SOL, view, WALLET } from "./board-kit";
@@ -24,7 +24,7 @@ describe("leaderboard route, the founder's answer 3a", () => {
     // 0.001 SOL on the losing side cannot pay Brot's 10% and the creator's 1% of the pot: every entry comes back.
     expect(pot({ poolYes: SOL / 1000n })).toMatchObject({ final: true, oneSided: true });
     // A team campaign takes no creator share, so the same pot with 0.002 SOL losing splits.
-    expect(pot({ poolYes: SOL / 500n, creatorIsTeam: true })).toMatchObject({ final: true, oneSided: false });
+    expect(pot({ poolYes: SOL / 500n, origin: Origin.House })).toMatchObject({ final: true, oneSided: false });
     expect(pot({ poolYes: SOL / 500n })).toMatchObject({ final: true, oneSided: true });
     // Totals finalize would refuse are not final: nothing scores until they read.
     expect(pot({ feeBps: 20_000 })).toMatchObject({ final: false, oneSided: false });

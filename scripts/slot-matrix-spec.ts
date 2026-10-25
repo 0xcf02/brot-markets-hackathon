@@ -2,7 +2,7 @@
  * Purpose: the expectations of the slot matrix: what each account slot of each instruction is, and
  *          which BrotError a refused mutation gets, from the checks order of checks.rs (arguments,
  *          signer and writable flags, distinct, system and event slots, account loads, roles, rules).
- * Version: 0.0.2
+ * Version: 0.0.3 (Sprint 23: the six section setters; the v2 sizes)
  * Sprint:  04 (lane F: slot matrix). Expectations are predictions from the contract and are checked
  *          by tests/brot/slot-matrix.test.ts at integration. The scaffold of Sprints 14–15 (2026-10-13) adds the
  *          five new instructions, disabled until their lanes, and the slot kinds of `ReferralLink` and `SealedFee`.
@@ -147,6 +147,13 @@ export const SPEC: Record<string, Record<string, Slot>> = {
     sponsor: { kind: "stored", stored: "WrongSponsor" },
     feeVault: FEE,
   },
+  // Sprint 23: the v2 config's section setters, each the admin and the config like `admin_set_creation_params`.
+  AdminSetTiers: CONFIG_ADMIN,
+  AdminSetSchedule: CONFIG_ADMIN,
+  AdminSetLimits: CONFIG_ADMIN,
+  AdminSetRoles: CONFIG_ADMIN,
+  AdminSetSwitches: CONFIG_ADMIN,
+  AdminSetKindParams: CONFIG_ADMIN,
 };
 
 /**
@@ -215,7 +222,7 @@ export const OVERRIDES: Record<string, { expect: string; why: string }> = {
     why: "length is checked before the PDA (owner, length, tag, PDA)",
   },
   "UserJoinCampaign|type|entry|Campaign": { expect: "WrongLength", why: "length is checked before the PDA" },
-  "UserJoinCampaign|type|entry|Join": { expect: "WrongLength", why: "a Join is 96 bytes, not an Entry's 116" },
+  "UserJoinCampaign|type|entry|Join": { expect: "WrongLength", why: "a Join is 160 bytes, not an Entry's 192" },
   "TeamConfirmResult|alias|campaign|with1": {
     expect: "DuplicateAccount",
     why: "distinct from the config runs before the load",
@@ -307,7 +314,7 @@ export const OVERRIDES: Record<string, { expect: string; why: string }> = {
   // with the SealedFee's stored one before it is loaded.
   "SponsorJoinCampaign|type|entry|Config": { expect: "WrongLength", why: "length is checked before the PDA" },
   "SponsorJoinCampaign|type|entry|Campaign": { expect: "WrongLength", why: "length is checked before the PDA" },
-  "SponsorJoinCampaign|type|entry|Join": { expect: "WrongLength", why: "a Join is 96 bytes, not an Entry's 116" },
+  "SponsorJoinCampaign|type|entry|Join": { expect: "WrongLength", why: "a Join is 160 bytes, not an Entry's 192" },
   "SponsorJoinCampaign|type|sealedFee|Config": { expect: "WrongLength", why: "an owned SealedFee is loaded first" },
   "SponsorJoinCampaign|type|sealedFee|Campaign": { expect: "WrongLength", why: "an owned SealedFee is loaded first" },
   "SponsorJoinCampaign|type|sealedFee|Entry": { expect: "WrongLength", why: "an owned SealedFee is loaded first" },

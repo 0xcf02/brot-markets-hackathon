@@ -106,7 +106,7 @@ describe("resolve refuses", () => {
     const changed = (index: number, value: number) => bytes.map((byte, i) => (i === index ? value : byte));
     rewrite(w, c, { data: changed(0, P.AccountTag.Entry) });
     await expectRefused(w, c, resolveIx(c), "WrongTag");
-    rewrite(w, c, { data: changed(1, 2) });
+    rewrite(w, c, { data: changed(1, 1) }); // the v1 layout's version (Sprint 23: the campaign is v2)
     await expectRefused(w, c, resolveIx(c), "WrongLayoutVersion");
     rewrite(w, c, { data: bytes.slice(0, bytes.length - 1) });
     await expectRefused(w, c, resolveIx(c), "WrongLength");

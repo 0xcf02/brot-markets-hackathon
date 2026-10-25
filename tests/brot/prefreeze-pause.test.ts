@@ -100,8 +100,21 @@ describe("paused campaign refuses new money, never payouts", () => {
     await run("AdminSetCreationParams", await B.buildSetCreationParams({ admin, params }));
     await run("TeamPauseEntries", await B.buildPauseEntries({ teamMember: team[1] }));
     const authority = w.upgradeAuthority;
-    const again = { authority, admin: admin.address, feeRecipient: feeRecipient.address, params };
+    const again = { authority, admin: admin.address, feeRecipient: feeRecipient.address, params, ...F.sdkSections() };
     await run("AdminInitializeConfig", await B.buildInitializeConfig(again));
+    // Sprint 23: the six v2 section setters move no money, so the pause never stops them.
+    const sections = F.sdkSections();
+    await run("AdminSetTiers", await B.buildSetTiers({ admin, tiers: sections.tiers }));
+    await run("AdminSetSchedule", await B.buildSetSchedule({ admin, schedule: sections.schedule }));
+    await run("AdminSetLimits", await B.buildSetLimits({ admin, limits: sections.limits }));
+    const roles = {
+      creditsAuthority: referee.address,
+      houseOpener: referee.address,
+      voucherAuthority: referee.address,
+    };
+    await run("AdminSetRoles", await B.buildSetRoles({ admin, roles }));
+    await run("AdminSetSwitches", await B.buildSetSwitches({ admin, switches: sections.switches }));
+    await run("AdminSetKindParams", await B.buildSetKindParams({ admin, kindParams: { slots: Array(8).fill(0n) } }));
 
     // Resolution after the deadline: `b` reads a feed gone stale before it (an automatic void), the rest a NO.
     const deadline = F.readCampaign(w, a).deadline_at as bigint;
@@ -160,7 +173,7 @@ describe("paused campaign refuses new money, never payouts", () => {
     await run("AdminResumeEntries", await B.buildResumeEntries({ admin: newAdmin }));
 
     const names = BROT_MARKETS_IDL.instructions.map((ix) => ix.name);
-    expect(names.length).toBe(27);
+    expect(names.length).toBe(33);
     const want = Object.fromEntries(names.map((n) => [n, NEW_MONEY[n] ?? OWN_REASON[n] ?? "ok"]));
     const got = Object.fromEntries(names.map((n) => [n, ran.has(n) ? outcome(ran.get(n)!) : "not run"]));
     expect(got).toEqual(want);

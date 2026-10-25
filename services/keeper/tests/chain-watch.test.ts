@@ -11,7 +11,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { Outcome, PYTH_RECEIVER_ID, SOL_USD_ACCOUNT, Status, type ChainTime } from "@brot/sdk/read";
+import { Origin, Outcome, PYTH_RECEIVER_ID, SOL_USD_ACCOUNT, Status, type ChainTime } from "@brot/sdk/read";
 
 import type { AlertDetail, AlertKind, Alerter } from "../src/alert";
 import type { ChainView } from "../src/chain";
@@ -89,8 +89,8 @@ describe("the chain watch", () => {
 
   test("an opening by a team key fires once; an old one does not; too many openings in an hour fires", () => {
     const s = spy();
-    const team = at(1, { creatorIsTeam: true, opensAt: NOW - 30n, creator: KEY(9) });
-    const old = at(2, { creatorIsTeam: true, opensAt: NOW - 7_200n });
+    const team = at(1, { origin: Origin.House, opensAt: NOW - 30n, creator: KEY(9) });
+    const old = at(2, { origin: Origin.House, opensAt: NOW - 7_200n });
     s.watch.observe(view({ campaigns: [team, old] }), [], false);
     s.watch.observe(view({ campaigns: [team, old] }), [], false);
     expect(s.fired).toEqual([

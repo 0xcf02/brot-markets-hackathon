@@ -14,9 +14,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { getBase64Decoder } from "@solana/kit";
 import {
+  Origin,
+  ACCOUNT_LEN,
   BPF_LOADER_UPGRADEABLE_ID,
   CLOCK_SYSVAR_ID,
   configAddress,
+  LAYOUT_VERSION,
   Outcome,
   programDataAddress,
   PROGRAM_ID,
@@ -47,7 +50,7 @@ const CHAIN = { slot: 500n, epoch: 7n, unixTimestamp: 1_800_000_000n };
 const campaign = (n: number): Campaign =>
   ({
     ...{ id: BigInt(n), kind: ReaderKind.PriceTouch, status: Status.Open, outcome: Outcome.Unresolved, direction: 0 },
-    ...{ creator: AT("C"), creatorIsTeam: false, poolYes: 1_000_000n, poolNo: 0n, prizeLamports: 4_500_000_000n },
+    ...{ creator: AT("C"), origin: Origin.Paid, poolYes: 1_000_000n, poolNo: 0n, prizeLamports: 4_500_000_000n },
     ...{
       entriesCloseAt: 1_800_000_100n,
       deadlineAt: 1_800_500_000n,
@@ -92,8 +95,8 @@ describe("health: entries_allowed and the deploy slot", () => {
   test("the snapshot reads the operating level and the deploy slot; either failing is unknown, never fatal", async () => {
     const [config, programData] = [String(await configAddress()), String(await programDataAddress())];
     const configBytes = (level: number) => {
-      const data = new Uint8Array(400);
-      [data[0], data[1], data[4]] = [1, 1, level]; // tag, layout version, operating level
+      const data = new Uint8Array(ACCOUNT_LEN.globalConfig);
+      [data[0], data[1], data[4]] = [1, LAYOUT_VERSION.globalConfig, level]; // tag, layout version, operating level
       return data;
     };
     const deployBytes = new Uint8Array(45);

@@ -33,6 +33,7 @@ import {
   VoidReason,
   type RpcTransaction,
 } from "@brot/sdk/read";
+import { openedByTeam } from "@brot/sdk/read";
 import * as B from "@brot/sdk/tx";
 
 import { act, type TeamContext } from "../team/common";
@@ -158,7 +159,7 @@ export async function runStep(ctx: TeamContext, campaign: Address, step: Step) {
     }
     case "share": {
       if (!finalized) return due("not finalized");
-      if (c.creatorIsTeam || c.settleMode !== SettleMode.Split || c.creatorShare === 0n) return due("no creator share");
+      if (openedByTeam(c) || c.settleMode !== SettleMode.Split || c.creatorShare === 0n) return due("no creator share");
       if (c.creatorShareSettled && c.creatorShareReserved === 0n) return due("the share is paid");
       const done = await act(ctx, "settle_creator_share", [
         await B.buildSettleCreatorShare({ campaign, creator: c.creator }),

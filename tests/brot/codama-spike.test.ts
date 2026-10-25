@@ -12,7 +12,15 @@ import { address, generateKeyPairSigner, type Instruction, type ReadonlyUint8Arr
 
 import * as C from "../../packages/sdk/src/idl/generated";
 import { EVENTS } from "./events";
-import { DEFAULT_PARAMS, initConfig } from "./flows";
+import {
+  DEFAULT_LIMITS,
+  DEFAULT_PARAMS,
+  DEFAULT_SCHEDULE,
+  DEFAULT_SWITCHES,
+  DEFAULT_TIERS,
+  initConfig,
+  sdkSections,
+} from "./flows";
 import { camel, IDL, normalized, sampleBytes } from "./idl";
 import * as I from "./instructions";
 import * as IL from "./instructions-14-15";
@@ -67,6 +75,7 @@ describe("codama client matches the test kit", () => {
       expectedParamsVersion: 5,
     };
     const sealedFee = await P.sealedFeePda(campaign, who.address);
+    const sections = sdkSections();
     const pairs: [Instruction, Instruction][] = [
       [
         C.getAdminInitializeConfigInstruction({
@@ -77,6 +86,7 @@ describe("codama client matches the test kit", () => {
           admin: who.address,
           feeRecipient: who.address,
           params,
+          ...sdkSections(),
         }),
         await I.initializeConfigIx({
           authority: who,
@@ -213,6 +223,43 @@ describe("codama client matches the test kit", () => {
       [
         C.getSettleSealedFeeInstruction({ sealedFee, campaign, sponsor: who.address, feeVault }),
         IL.settleSealedFeeIx(sealedFee, campaign, who.address, feeVault),
+      ],
+      // Sprint 23: the six v2 section setters.
+      [
+        C.getAdminSetTiersInstruction({ admin: who, config, tierTable: sections.tiers }),
+        await I.setTiersIx(who, DEFAULT_TIERS),
+      ],
+      [
+        C.getAdminSetScheduleInstruction({ admin: who, config, scheduleParams: sections.schedule }),
+        await I.setScheduleIx(who, DEFAULT_SCHEDULE),
+      ],
+      [
+        C.getAdminSetLimitsInstruction({ admin: who, config, limitParams: sections.limits }),
+        await I.setLimitsIx(who, DEFAULT_LIMITS),
+      ],
+      [
+        C.getAdminSetRolesInstruction({
+          admin: who,
+          config,
+          roleKeys: { creditsAuthority: who.address, houseOpener: who.address, voucherAuthority: who.address },
+        }),
+        await I.setRolesIx(who, {
+          credits_authority: who.address,
+          house_opener: who.address,
+          voucher_authority: who.address,
+        }),
+      ],
+      [
+        C.getAdminSetSwitchesInstruction({ admin: who, config, switches: sections.switches }),
+        await I.setSwitchesIx(who, DEFAULT_SWITCHES),
+      ],
+      [
+        C.getAdminSetKindParamsInstruction({
+          admin: who,
+          config,
+          kindParams: { slots: [9n, 0n, 0n, 0n, 0n, 0n, 0n, 1n] },
+        }),
+        await I.setKindParamsIx(who, { slots: [9n, 0n, 0n, 0n, 0n, 0n, 0n, 1n] }),
       ],
     ];
     expect(pairs.length).toBe(IDL.instructions.length);

@@ -58,7 +58,13 @@ import {
   getAdminResumeEntriesInstruction,
   getAdminSetCreationParamsInstruction,
   getAdminSetFeeRecipientInstruction,
+  getAdminSetKindParamsInstruction,
+  getAdminSetLimitsInstruction,
+  getAdminSetRolesInstruction,
+  getAdminSetScheduleInstruction,
+  getAdminSetSwitchesInstruction,
   getAdminSetTeamInstruction,
+  getAdminSetTiersInstruction,
   getAdminTransferAdminInstruction,
   getCloseCampaignInstruction,
   getCollectFeeInstruction,
@@ -85,7 +91,13 @@ import {
   parseAdminResumeEntriesInstruction,
   parseAdminSetCreationParamsInstruction,
   parseAdminSetFeeRecipientInstruction,
+  parseAdminSetKindParamsInstruction,
+  parseAdminSetLimitsInstruction,
+  parseAdminSetRolesInstruction,
+  parseAdminSetScheduleInstruction,
+  parseAdminSetSwitchesInstruction,
   parseAdminSetTeamInstruction,
+  parseAdminSetTiersInstruction,
   parseAdminTransferAdminInstruction,
   parseCloseCampaignInstruction,
   parseCollectFeeInstruction,
@@ -112,7 +124,13 @@ import {
   type AdminResumeEntriesInput,
   type AdminSetCreationParamsInput,
   type AdminSetFeeRecipientInput,
+  type AdminSetKindParamsInput,
+  type AdminSetLimitsInput,
+  type AdminSetRolesInput,
+  type AdminSetScheduleInput,
+  type AdminSetSwitchesInput,
   type AdminSetTeamInput,
+  type AdminSetTiersInput,
   type AdminTransferAdminInput,
   type CloseCampaignInput,
   type CollectFeeInput,
@@ -123,7 +141,13 @@ import {
   type ParsedAdminResumeEntriesInstruction,
   type ParsedAdminSetCreationParamsInstruction,
   type ParsedAdminSetFeeRecipientInstruction,
+  type ParsedAdminSetKindParamsInstruction,
+  type ParsedAdminSetLimitsInstruction,
+  type ParsedAdminSetRolesInstruction,
+  type ParsedAdminSetScheduleInstruction,
+  type ParsedAdminSetSwitchesInstruction,
   type ParsedAdminSetTeamInstruction,
+  type ParsedAdminSetTiersInstruction,
   type ParsedAdminTransferAdminInstruction,
   type ParsedCloseCampaignInstruction,
   type ParsedCollectFeeInstruction,
@@ -163,7 +187,7 @@ import {
 } from "../instructions";
 
 export const BROT_MARKETS_PROGRAM_ADDRESS =
-  "5Rx8o5c5frxqF17mZwvTFg36ZcW5xU12ePojqDbj9n8o" as Address<"5Rx8o5c5frxqF17mZwvTFg36ZcW5xU12ePojqDbj9n8o">;
+  "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt" as Address<"6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt">;
 
 export enum BrotMarketsAccount {
   Campaign,
@@ -202,6 +226,12 @@ export enum BrotMarketsInstruction {
   AdminDecideContest,
   SponsorJoinCampaign,
   SettleSealedFee,
+  AdminSetTiers,
+  AdminSetSchedule,
+  AdminSetLimits,
+  AdminSetRoles,
+  AdminSetSwitches,
+  AdminSetKindParams,
 }
 
 export function identifyBrotMarketsInstruction(
@@ -289,13 +319,31 @@ export function identifyBrotMarketsInstruction(
   if (containsBytes(data, getU8Encoder().encode(26), 0)) {
     return BrotMarketsInstruction.SettleSealedFee;
   }
+  if (containsBytes(data, getU8Encoder().encode(27), 0)) {
+    return BrotMarketsInstruction.AdminSetTiers;
+  }
+  if (containsBytes(data, getU8Encoder().encode(28), 0)) {
+    return BrotMarketsInstruction.AdminSetSchedule;
+  }
+  if (containsBytes(data, getU8Encoder().encode(29), 0)) {
+    return BrotMarketsInstruction.AdminSetLimits;
+  }
+  if (containsBytes(data, getU8Encoder().encode(30), 0)) {
+    return BrotMarketsInstruction.AdminSetRoles;
+  }
+  if (containsBytes(data, getU8Encoder().encode(31), 0)) {
+    return BrotMarketsInstruction.AdminSetSwitches;
+  }
+  if (containsBytes(data, getU8Encoder().encode(32), 0)) {
+    return BrotMarketsInstruction.AdminSetKindParams;
+  }
   throw new SolanaError(SOLANA_ERROR__PROGRAM_CLIENTS__FAILED_TO_IDENTIFY_INSTRUCTION, {
     instructionData: data,
     programName: "brotMarkets",
   });
 }
 
-export type ParsedBrotMarketsInstruction<TProgram extends string = "5Rx8o5c5frxqF17mZwvTFg36ZcW5xU12ePojqDbj9n8o"> =
+export type ParsedBrotMarketsInstruction<TProgram extends string = "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt"> =
   | ({
       instructionType: BrotMarketsInstruction.AdminInitializeConfig;
     } & ParsedAdminInitializeConfigInstruction<TProgram>)
@@ -326,7 +374,13 @@ export type ParsedBrotMarketsInstruction<TProgram extends string = "5Rx8o5c5frxq
   | ({ instructionType: BrotMarketsInstruction.RereadCampaign } & ParsedRereadCampaignInstruction<TProgram>)
   | ({ instructionType: BrotMarketsInstruction.AdminDecideContest } & ParsedAdminDecideContestInstruction<TProgram>)
   | ({ instructionType: BrotMarketsInstruction.SponsorJoinCampaign } & ParsedSponsorJoinCampaignInstruction<TProgram>)
-  | ({ instructionType: BrotMarketsInstruction.SettleSealedFee } & ParsedSettleSealedFeeInstruction<TProgram>);
+  | ({ instructionType: BrotMarketsInstruction.SettleSealedFee } & ParsedSettleSealedFeeInstruction<TProgram>)
+  | ({ instructionType: BrotMarketsInstruction.AdminSetTiers } & ParsedAdminSetTiersInstruction<TProgram>)
+  | ({ instructionType: BrotMarketsInstruction.AdminSetSchedule } & ParsedAdminSetScheduleInstruction<TProgram>)
+  | ({ instructionType: BrotMarketsInstruction.AdminSetLimits } & ParsedAdminSetLimitsInstruction<TProgram>)
+  | ({ instructionType: BrotMarketsInstruction.AdminSetRoles } & ParsedAdminSetRolesInstruction<TProgram>)
+  | ({ instructionType: BrotMarketsInstruction.AdminSetSwitches } & ParsedAdminSetSwitchesInstruction<TProgram>)
+  | ({ instructionType: BrotMarketsInstruction.AdminSetKindParams } & ParsedAdminSetKindParamsInstruction<TProgram>);
 
 export function parseBrotMarketsInstruction<TProgram extends string>(
   instruction: Instruction<TProgram> & InstructionWithData<ReadonlyUint8Array>,
@@ -498,6 +552,39 @@ export function parseBrotMarketsInstruction<TProgram extends string>(
         ...parseSettleSealedFeeInstruction(instruction),
       };
     }
+    case BrotMarketsInstruction.AdminSetTiers: {
+      assertIsInstructionWithAccounts(instruction);
+      return { instructionType: BrotMarketsInstruction.AdminSetTiers, ...parseAdminSetTiersInstruction(instruction) };
+    }
+    case BrotMarketsInstruction.AdminSetSchedule: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: BrotMarketsInstruction.AdminSetSchedule,
+        ...parseAdminSetScheduleInstruction(instruction),
+      };
+    }
+    case BrotMarketsInstruction.AdminSetLimits: {
+      assertIsInstructionWithAccounts(instruction);
+      return { instructionType: BrotMarketsInstruction.AdminSetLimits, ...parseAdminSetLimitsInstruction(instruction) };
+    }
+    case BrotMarketsInstruction.AdminSetRoles: {
+      assertIsInstructionWithAccounts(instruction);
+      return { instructionType: BrotMarketsInstruction.AdminSetRoles, ...parseAdminSetRolesInstruction(instruction) };
+    }
+    case BrotMarketsInstruction.AdminSetSwitches: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: BrotMarketsInstruction.AdminSetSwitches,
+        ...parseAdminSetSwitchesInstruction(instruction),
+      };
+    }
+    case BrotMarketsInstruction.AdminSetKindParams: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: BrotMarketsInstruction.AdminSetKindParams,
+        ...parseAdminSetKindParamsInstruction(instruction),
+      };
+    }
     default:
       throw new SolanaError(SOLANA_ERROR__PROGRAM_CLIENTS__UNRECOGNIZED_INSTRUCTION_TYPE, {
         instructionType: instructionType as string,
@@ -594,6 +681,24 @@ export type BrotMarketsPluginInstructions = {
   settleSealedFee: (
     input: SettleSealedFeeInput,
   ) => ReturnType<typeof getSettleSealedFeeInstruction> & SelfPlanAndSendFunctions;
+  adminSetTiers: (
+    input: AdminSetTiersInput,
+  ) => ReturnType<typeof getAdminSetTiersInstruction> & SelfPlanAndSendFunctions;
+  adminSetSchedule: (
+    input: AdminSetScheduleInput,
+  ) => ReturnType<typeof getAdminSetScheduleInstruction> & SelfPlanAndSendFunctions;
+  adminSetLimits: (
+    input: AdminSetLimitsInput,
+  ) => ReturnType<typeof getAdminSetLimitsInstruction> & SelfPlanAndSendFunctions;
+  adminSetRoles: (
+    input: AdminSetRolesInput,
+  ) => ReturnType<typeof getAdminSetRolesInstruction> & SelfPlanAndSendFunctions;
+  adminSetSwitches: (
+    input: AdminSetSwitchesInput,
+  ) => ReturnType<typeof getAdminSetSwitchesInstruction> & SelfPlanAndSendFunctions;
+  adminSetKindParams: (
+    input: AdminSetKindParamsInput,
+  ) => ReturnType<typeof getAdminSetKindParamsInstruction> & SelfPlanAndSendFunctions;
 };
 
 export type BrotMarketsPluginRequirements = ClientWithRpc<GetAccountInfoApi & GetMultipleAccountsApi> &
@@ -645,6 +750,12 @@ export function brotMarketsProgram() {
           adminDecideContest: (input) => addSelfPlanAndSendFunctions(client, getAdminDecideContestInstruction(input)),
           sponsorJoinCampaign: (input) => addSelfPlanAndSendFunctions(client, getSponsorJoinCampaignInstruction(input)),
           settleSealedFee: (input) => addSelfPlanAndSendFunctions(client, getSettleSealedFeeInstruction(input)),
+          adminSetTiers: (input) => addSelfPlanAndSendFunctions(client, getAdminSetTiersInstruction(input)),
+          adminSetSchedule: (input) => addSelfPlanAndSendFunctions(client, getAdminSetScheduleInstruction(input)),
+          adminSetLimits: (input) => addSelfPlanAndSendFunctions(client, getAdminSetLimitsInstruction(input)),
+          adminSetRoles: (input) => addSelfPlanAndSendFunctions(client, getAdminSetRolesInstruction(input)),
+          adminSetSwitches: (input) => addSelfPlanAndSendFunctions(client, getAdminSetSwitchesInstruction(input)),
+          adminSetKindParams: (input) => addSelfPlanAndSendFunctions(client, getAdminSetKindParamsInstruction(input)),
         },
         identifyInstruction: identifyBrotMarketsInstruction,
         parseInstruction: parseBrotMarketsInstruction,

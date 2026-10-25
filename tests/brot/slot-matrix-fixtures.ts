@@ -2,7 +2,7 @@
  * Purpose: one valid instruction per Brot Markets instruction, in a world of its own, the baseline
  *          each slot case mutates. Every baseline must succeed before its cases mean anything; the test
  *          checks that first. Built from the kit's injectors, so no instruction's own path is needed.
- * Version: 0.0.2
+ * Version: 0.0.3 (Sprint 23: the six section setters' baselines, slot-matrix-fixtures-23.ts)
  * Sprint:  04 (lane F). Lanes C and D's bodies decide whether the settlement baselines succeed; the
  *          integration run is where they are checked. The scaffold of Sprints 14–15 (2026-10-13) spreads in
  *          its five baselines (slot-matrix-fixtures-14-15.ts).
@@ -25,6 +25,7 @@ import { encode, layoutSize } from "./layouts";
 import { settleSplit } from "./money-model";
 import { JOIN } from "./structs";
 import { BASELINES_14_15 } from "./slot-matrix-fixtures-14-15";
+import { BASELINES_23 } from "./slot-matrix-fixtures-23";
 import { openArgs, openingWorld } from "./opening";
 import * as P from "./program";
 import { resolveIx, resolveWorld, supplyCampaign } from "./resolve-support";
@@ -91,7 +92,7 @@ export const BASELINES: Record<string, () => Promise<Baseline>> = {
       now(w.client) + P.HOUR * 6n,
     );
     const entry = await injectEntry(w.client, { campaign, baker: baker.address, amountYes: SOL, joinCount: 1 });
-    // The baker's one Join, written at its PDA (tag 5, layout 1) as the join instruction creates it.
+    // The baker's one Join, written at its PDA (tag 5, layout 2) as the join instruction creates it.
     const join = await P.joinPda(campaign, baker.address, 0);
     const [, bump] = await getProgramDerivedAddress({
       programAddress: P.PROGRAM_ID,
@@ -104,7 +105,7 @@ export const BASELINES: Record<string, () => Promise<Baseline>> = {
     });
     const data = encode(JOIN, {
       tag: 5, // AccountTag::Join (the kit's AccountTag predates the tag)
-      version: 1,
+      version: P.LAYOUT_VERSION.Join,
       bump,
       side: 0,
       campaign,
@@ -112,7 +113,6 @@ export const BASELINES: Record<string, () => Promise<Baseline>> = {
       index: 0,
       joined_at: now(w.client) - 120n,
       amount: SOL,
-      _reserved: new Uint8Array(8),
     });
     w.client.svm.setAccount({
       address: join,
@@ -268,4 +268,5 @@ export const BASELINES: Record<string, () => Promise<Baseline>> = {
     return { w, ix: S.sweepFeesIx(await P.configPda(), feeVault, feeRecipient.address) };
   },
   ...BASELINES_14_15,
+  ...BASELINES_23,
 };

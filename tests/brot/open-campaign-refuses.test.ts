@@ -11,7 +11,16 @@
 import { describe, expect, test } from "bun:test";
 import { address, type Instruction } from "@solana/kit";
 
-import { BTC_PRICE, DEFAULT_PARAMS, openedCampaign, readCampaign, readConfig, SOL_PRICE } from "./flows";
+import {
+  BTC_PRICE,
+  DEFAULT_PARAMS,
+  loafOnly,
+  openedCampaign,
+  readCampaign,
+  readConfig,
+  SOL_PRICE,
+  tier,
+} from "./flows";
 import * as I from "./instructions";
 import { BTC_CONF, FRESH, openingWorld, STALE, tryOpen } from "./opening";
 import * as P from "./program";
@@ -106,9 +115,11 @@ describe("open campaign refuses", () => {
   test("row 6: fees and share are copied from the config, never passed; later changes leave them", async () => {
     const w = await openingWorld();
     const first = await openedCampaign(w, w.creator);
-    const changed = { ...DEFAULT_PARAMS, fee_bps: 500, one_sided_fee_bps: 50, creator_share_bps: 40 };
+    const changed = { ...DEFAULT_PARAMS, fee_bps: 500, one_sided_fee_bps: 50 };
     expectOk(await send(w, [await I.setCreationParamsIx(w.admin, changed)]));
-    const second = await openedCampaign(w, w.creator, { expectedParamsVersion: 1 });
+    // The share is the Loaf tier's since Sprint 23: its own setter, a second version.
+    expectOk(await send(w, [await I.setTiersIx(w.admin, loafOnly(tier(500n, 9_000, 40)))]));
+    const second = await openedCampaign(w, w.creator, { expectedParamsVersion: 2 });
     const copies = (c: Record<string, unknown>) => [c.fee_bps, c.one_sided_fee_bps, c.creator_share_bps];
     expect(copies(readCampaign(w, first.campaign))).toEqual([1_000, 100, 100]);
     expect(copies(readCampaign(w, second.campaign))).toEqual([500, 50, 40]);
@@ -116,8 +127,8 @@ describe("open campaign refuses", () => {
 
   test("the terms the creator saw: parameters changed since the preview, after row 8 and before row 5", async () => {
     const w = await openingWorld();
-    const changed = { ...DEFAULT_PARAMS, creator_share_bps: 40 };
-    expectOk(await send(w, [await I.setCreationParamsIx(w.admin, changed)]));
+    // The share is the Loaf tier's since Sprint 23; its setter raises the version as the parameters' did.
+    expectOk(await send(w, [await I.setTiersIx(w.admin, loafOnly(tier(500n, 9_000, 40)))]));
     expect((await readConfig(w)).params_version).toBe(1);
     // An older or a newer version, and a team key's free opening, signed against version 0.
     for (const expectedParamsVersion of [0, 2]) {

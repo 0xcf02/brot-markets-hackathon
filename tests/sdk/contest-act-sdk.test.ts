@@ -16,6 +16,7 @@ import {
   campaignAddress,
   ContestStage,
   getCampaignDecoder,
+  ACCOUNT_LEN,
   LAYOUT_VERSION,
   Status,
   type Campaign,
@@ -33,8 +34,8 @@ const item = (ix: Parameters<typeof T.summarizeInstructions>[0][number]) => T.su
 
 /** A campaign as the program stores one, every field zero but the tag, then `over`. */
 function stored(over: Partial<Campaign>): Campaign {
-  const data = new Uint8Array(512);
-  data.set([ACCOUNT_TAG.campaign, LAYOUT_VERSION]);
+  const data = new Uint8Array(ACCOUNT_LEN.campaign);
+  data.set([ACCOUNT_TAG.campaign, LAYOUT_VERSION.campaign]);
   return { ...getCampaignDecoder().decode(data), ...over };
 }
 

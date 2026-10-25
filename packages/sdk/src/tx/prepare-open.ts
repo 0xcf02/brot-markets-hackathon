@@ -14,7 +14,7 @@
 import { compileTransaction, type Address, type Transaction, type TransactionSigner } from "@solana/kit";
 
 import { ACCOUNT_LEN, Direction, ReaderKind, SOL_USD_ACCOUNT } from "../read/constants";
-import { decodeGlobalConfig, isTeamKey } from "../read/accounts";
+import { decodeGlobalConfig, isTeamKey, openingParams, signedTerms } from "../read/accounts";
 import { hexToBytes } from "../read/bytes";
 import { curveConfigOf } from "../read/chain/dbc";
 import { isRefusal } from "../read/errors";
@@ -117,7 +117,7 @@ export async function prepareOpenCampaign(a: {
   let quoteRefused = false;
   if (choice.openingUsd > 0n && solUsd.account) {
     try {
-      const params = decoded.params;
+      const params = openingParams(decoded);
       quote = openingQuote({
         params,
         openingUsd: choice.openingUsd,
@@ -166,10 +166,9 @@ export async function prepareOpenCampaign(a: {
   const ix = await buildOpenCampaign(built);
   const message = await messageFor(rpc, a.creator, ix);
   const transaction = compileTransaction(message);
-  const p = decoded.params;
   const context = {
     priceExponent: choice.kind === ReaderKind.PriceTouch ? check.priceExponent : undefined,
-    terms: { version: decoded.paramsVersion, ...p, minEntryLamports: BigInt(p.minEntryLamports) },
+    terms: signedTerms(decoded),
   };
   const summary = summarizeMessage(transaction.messageBytes, { signer: a.creator.address, context });
   if (!summary.trusted)

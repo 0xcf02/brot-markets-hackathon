@@ -7,7 +7,7 @@
  * Version: 0.2.2 (the curve's name; 0.2.1, a curve's target is its threshold; 0.2.0, the Sprint 19 reviews)
  * Sprint:  19 (site: open a campaign); the sixth kind's site
  */
-import { Direction, entriesCloseAt, formatUtc, ReaderKind } from "@brot/sdk/read";
+import { Direction, entriesCloseAt, formatUtc, loafTier, ReaderKind } from "@brot/sdk/read";
 
 import { sentenceOf, sentenceParts, type SentenceInput } from "../campaigns/sentence";
 import type { Card } from "../campaigns/model";
@@ -130,7 +130,7 @@ export function previewFacts(a: Inputs): PreviewFacts {
     : null;
   const config = world?.config;
   const q = check?.quote ?? null;
-  const split = q && config ? usdSplit(q.openingUsd, config.params.openingPrizeBps) : null;
+  const split = q && config ? usdSplit(q.openingUsd, loafTier(config).prizeBps) : null;
   const team = check?.isTeam ?? false;
   // Free only for a team key; a paid opening shows its quote, or "not priced yet" (the reviews, M1).
   const opening = team
@@ -141,7 +141,7 @@ export function previewFacts(a: Inputs): PreviewFacts {
   const money = [
     opening,
     ...(q && !team ? [PREVIEW.most(exactSol(q.maxLamports))] : []),
-    MONEY.onEntries(pct(config?.params.feeBps ?? 1_000), team ? null : pct(config?.params.creatorShareBps ?? 100)),
+    MONEY.onEntries(pct(config?.params.feeBps ?? 1_000), team ? null : pct(config ? loafTier(config).creatorShareBps : 100)),
   ];
   const args = check?.args ?? null;
   const card: Card | null = args

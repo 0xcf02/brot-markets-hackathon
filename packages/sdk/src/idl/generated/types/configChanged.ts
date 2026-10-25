@@ -26,10 +26,34 @@ import {
   getConfigChangeEncoder,
   getCreationParamsDecoder,
   getCreationParamsEncoder,
+  getKindParamsDecoder,
+  getKindParamsEncoder,
+  getLimitParamsDecoder,
+  getLimitParamsEncoder,
+  getRoleKeysDecoder,
+  getRoleKeysEncoder,
+  getScheduleParamsDecoder,
+  getScheduleParamsEncoder,
+  getSwitchesDecoder,
+  getSwitchesEncoder,
+  getTierTableDecoder,
+  getTierTableEncoder,
   type ConfigChange,
   type ConfigChangeArgs,
   type CreationParams,
   type CreationParamsArgs,
+  type KindParams,
+  type KindParamsArgs,
+  type LimitParams,
+  type LimitParamsArgs,
+  type RoleKeys,
+  type RoleKeysArgs,
+  type ScheduleParams,
+  type ScheduleParamsArgs,
+  type Switches,
+  type SwitchesArgs,
+  type TierTable,
+  type TierTableArgs,
 } from ".";
 
 export type ConfigChanged = {
@@ -41,6 +65,12 @@ export type ConfigChanged = {
   teamLen: number;
   team: Array<Address>;
   params: CreationParams;
+  tiers: TierTable;
+  schedule: ScheduleParams;
+  limits: LimitParams;
+  roles: RoleKeys;
+  switches: Switches;
+  kindParams: KindParams;
 };
 
 export type ConfigChangedArgs = {
@@ -52,6 +82,12 @@ export type ConfigChangedArgs = {
   teamLen: number;
   team: Array<Address>;
   params: CreationParamsArgs;
+  tiers: TierTableArgs;
+  schedule: ScheduleParamsArgs;
+  limits: LimitParamsArgs;
+  roles: RoleKeysArgs;
+  switches: SwitchesArgs;
+  kindParams: KindParamsArgs;
 };
 
 export function getConfigChangedEncoder(): FixedSizeEncoder<ConfigChangedArgs> {
@@ -64,6 +100,12 @@ export function getConfigChangedEncoder(): FixedSizeEncoder<ConfigChangedArgs> {
     ["teamLen", getU8Encoder()],
     ["team", getArrayEncoder(getAddressEncoder(), { size: 5 })],
     ["params", getCreationParamsEncoder()],
+    ["tiers", getTierTableEncoder()],
+    ["schedule", getScheduleParamsEncoder()],
+    ["limits", getLimitParamsEncoder()],
+    ["roles", getRoleKeysEncoder()],
+    ["switches", getSwitchesEncoder()],
+    ["kindParams", getKindParamsEncoder()],
   ]);
 }
 
@@ -77,6 +119,12 @@ export function getConfigChangedDecoder(): FixedSizeDecoder<ConfigChanged> {
     ["teamLen", getU8Decoder()],
     ["team", getArrayDecoder(getAddressDecoder(), { size: 5 })],
     ["params", getCreationParamsDecoder()],
+    ["tiers", getTierTableDecoder()],
+    ["schedule", getScheduleParamsDecoder()],
+    ["limits", getLimitParamsDecoder()],
+    ["roles", getRoleKeysDecoder()],
+    ["switches", getSwitchesDecoder()],
+    ["kindParams", getKindParamsDecoder()],
   ]);
 }
 

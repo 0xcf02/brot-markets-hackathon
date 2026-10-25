@@ -11,6 +11,7 @@
  */
 "use client";
 
+import { openedByTeam } from "@brot/sdk/read";
 import { SettleMode } from "@/lib/brot";
 import { explorerAddress } from "@/lib/config";
 import { PANEL } from "@/features/entry/copy";
@@ -119,7 +120,7 @@ function Body({ data, proof, state, note }: { data: PageData; proof: Proof; stat
               {paidOpening ? <Line>{STATES.feeKeptOneSided}</Line> : null}
             </>
           ) : (
-            <Line>{STATES.split(state.result, !c.creatorIsTeam && c.creatorShareBps > 0)}</Line>
+            <Line>{STATES.split(state.result, !openedByTeam(c) && c.creatorShareBps > 0)}</Line>
           )}
           {state.empty ? null : <Line>{state.allPaid ? STATES.allPaid : STATES.waiting}</Line>}
         </>

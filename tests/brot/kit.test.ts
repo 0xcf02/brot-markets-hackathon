@@ -1,9 +1,9 @@
 /**
  * Purpose: checks the test kit itself, without the program binary: addresses, layout sizes against
  *          the Rust structs, the codec, and the instruction shapes of the frozen contract.
- * Version: 0.0.5 (the sizes of the scaffold of Sprints 14–15, 2026-10-13)
+ * Version: 0.1.0 (Sprint 23: the v2 sizes, the v5 program id's addresses, the six section setters)
  * Sprint:  02 (pot core on Pinocchio); the Sprint 03 sizes and `resolve_campaign`; Sprint 04's three events of a
- *          team-finalized campaign; the two accounts, three argument layouts and five events of Sprints 14–15
+ *          team-finalized campaign; the two accounts, three argument layouts and five events of Sprints 14–15; 23
  */
 import { describe, expect, test } from "bun:test";
 import { AccountRole, generateKeyPairSigner } from "@solana/kit";
@@ -14,6 +14,7 @@ import { decode, encode, layoutSize, offsetOf } from "./layouts";
 import * as P from "./program";
 import { EVENTS } from "./events";
 import * as S from "./structs";
+import * as SC from "./structs-config";
 import * as SL from "./structs-14-15";
 
 describe("test kit", () => {
@@ -21,16 +22,19 @@ describe("test kit", () => {
     expect(await P.eventAuthorityPda()).toBe(P.EVENT_AUTHORITY);
     expect(await P.sponsoredPriceAccount(P.SOL_USD_FEED_ID)).toBe(P.SOL_USD_ACCOUNT);
     expect(await P.sponsoredPriceAccount(P.BTC_USD_FEED_ID)).toBe(P.BTC_USD_ACCOUNT);
-    expect(String(await P.programDataPda())).toBe("8Vy9jyzijx41ntzQHniZFUBA4jFvuwueFtNXUtGvUYGK");
-    expect(String(await P.configPda())).toBe("GKM8TyXJXMcHqceY3F3AZnoUQAq15LLftkMzGLqH13bn");
+    expect(String(await P.programDataPda())).toBe("GsqsJVPQFNF6WrTZ2aKnbWXqYDxxGMrUjL1Jhf7t3rZC");
+    expect(String(await P.configPda())).toBe("BAirtmhwg3uqKiLR5bAN6JJAj7Lh1v5JPQgTAedtFWxN");
   });
 
   test("layouts have the sizes of the Rust structs (programs/brot-markets/tests/layout.rs)", () => {
-    expect(layoutSize(S.GLOBAL_CONFIG)).toBe(400);
-    expect(layoutSize(S.CAMPAIGN)).toBe(512);
-    expect(layoutSize(S.ENTRY)).toBe(116);
-    expect(layoutSize(S.CREATION_PARAMS)).toBe(70);
-    expect(layoutSize(S.INITIALIZE_CONFIG_ARGS)).toBe(134);
+    expect(layoutSize(S.GLOBAL_CONFIG)).toBe(1_024);
+    expect(layoutSize(S.CAMPAIGN)).toBe(1_024);
+    expect(layoutSize(S.ENTRY)).toBe(192);
+    expect(layoutSize(S.JOIN)).toBe(160);
+    expect(layoutSize(S.CREATION_PARAMS)).toBe(80);
+    expect(layoutSize(S.INITIALIZE_CONFIG_ARGS)).toBe(292);
+    const sections = [SC.TIER_TABLE, SC.SCHEDULE_PARAMS, SC.LIMIT_PARAMS, SC.ROLE_KEYS, SC.SWITCHES, SC.KIND_PARAMS];
+    expect(sections.map(layoutSize)).toEqual([49, 42, 49, 96, 8, 64]);
     expect(layoutSize(S.SET_TEAM_ARGS)).toBe(161);
     expect(layoutSize(S.OPEN_CAMPAIGN_ARGS)).toBe(94);
     expect(layoutSize(S.JOIN_CAMPAIGN_ARGS)).toBe(21);
@@ -41,8 +45,8 @@ describe("test kit", () => {
     expect(layoutSize(SL.SPONSOR_JOIN_ARGS)).toBe(33); // 29 + expected_params_version (lane L15, red team L2)
     const events = Object.fromEntries(Object.entries(EVENTS).map(([n, e]) => [n, layoutSize(e.layout)]));
     expect(events).toEqual({
-      ConfigInitialized: 166,
-      ConfigChanged: 360,
+      ConfigInitialized: 324,
+      ConfigChanged: 678,
       EntriesPaused: 32,
       EntriesResumed: 32,
       CampaignOpened: 263,
@@ -84,7 +88,9 @@ describe("test kit", () => {
       feeRecipient: who.address,
       params: DEFAULT_PARAMS,
     });
-    expect([init.accounts?.length, init.data?.length]).toEqual([7, 135]);
+    expect([init.accounts?.length, init.data?.length]).toEqual([7, 293]);
+    const tiers = await I.setTiersIx(who, { count: 1 });
+    expect([tiers.accounts?.length, tiers.data?.length, tiers.data?.[0]]).toEqual([4, 50, P.IX.ADMIN_SET_TIERS]);
     const team = await I.setTeamIx(who, [who.address]);
     expect([team.accounts?.length, team.data?.length]).toEqual([4, 162]);
     const pause = await I.pauseEntriesIx(who);

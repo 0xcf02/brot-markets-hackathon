@@ -4,8 +4,10 @@
  *          and `join_count` of the Entry (4 of 16, the reserve now 12). Both accounts keep their size and their
  *          first bytes, so a version 1 account reads the same, with the new fields zero. The pure checks run
  *          now; the program check needs the binary (integration).
- * Version: 0.0.2 (the Campaign's last 4 reserved bytes are `sealed_fees_open`)
- * Sprint:  04 (contract freeze, lane E); the scaffold of Sprints 14–15 (2026-10-13) takes the rest of the reserve
+ * Version: 0.1.0 (Sprint 23: the v2 layouts keep every v1 field at its v1 offset and add a reserve; the v2 binary
+ *          refuses a v1 account by its length, and a v2-sized one at version 1 by its version: no migration, the v5
+ *          program has a new id)
+ * Sprint:  04 (contract freeze, lane E); the scaffold of Sprints 14–15 (2026-10-13) takes the rest of the reserve; 23
  */
 import { describe, expect, test } from "bun:test";
 import { getAddressEncoder, getProgramDerivedAddress, lamports, type Address } from "@solana/kit";
@@ -86,11 +88,13 @@ function v1Values(): Record<string, unknown> {
 }
 
 describe("layout version 1 (Sprint 02 accounts)", () => {
-  test("the reserve growth keeps the size of the campaign and of the entry", () => {
+  test("v2 grows the reserve of the campaign and of the entry and keeps every v1 field where it was", () => {
     expect(layoutSize(CAMPAIGN_V1)).toBe(512);
-    expect(layoutSize(CAMPAIGN)).toBe(512);
+    expect(layoutSize(CAMPAIGN)).toBe(1_024);
+    expect(offsetOf(CAMPAIGN, "_reserved")).toBe(512);
     expect(layoutSize(ENTRY_V1)).toBe(100);
-    expect(layoutSize(ENTRY)).toBe(116);
+    expect(layoutSize(ENTRY)).toBe(192);
+    expect(offsetOf(ENTRY, "_reserved")).toBe(108);
   });
 
   test("the reserve growth keeps the first bytes: everything before the new fields is where it was", () => {
@@ -141,7 +145,7 @@ describe("layout version 1 (Sprint 02 accounts)", () => {
       late_no: 0n,
       amount_no: 0n,
       is_first: false,
-      _reserved: new Uint8Array(8),
+      _reserved: new Uint8Array(84),
     });
     expect(offsetOf(ENTRY, "join_count")).toBe(offsetOf(ENTRY_V1, "_reserved"));
     const at = offsetOf(ENTRY, "join_count");
@@ -158,7 +162,7 @@ describe("layout version 1 (Sprint 02 accounts)", () => {
     expect(decode(CAMPAIGN, encode(CAMPAIGN_V1, v1Values())).min_entry_lamports).toBe(0n);
   });
 
-  test("the new binary loads a Sprint 02 campaign; a Sprint 02 entry (100 bytes) is refused with WrongLength", async () => {
+  test("the v2 binary refuses a v1 campaign and a v1 entry by their length, a v2-sized one at version 1 by its version", async () => {
     const w = await createWorld();
     await initConfig(w);
     const creator = await fundedWallet(w);
@@ -203,11 +207,19 @@ describe("layout version 1 (Sprint 02 accounts)", () => {
     setAccount(w, entry, entryData, rentFor(w, entryData.length), P.PROGRAM_ID);
     setBtc(w, BTC_PRICE, now(w.client) - 5n);
 
-    // A newcomer's join reads the version 1 campaign (512 bytes, the new fields zero) and creates its entry.
-    expectOk(await join(w, newcomer, campaign, { side: P.Side.No, amount: SOL / 10n }));
-    expect(balance(w, vault)).toBeGreaterThan(SOL);
-    // The baker's version 1 entry is 100 bytes; the Entry is 116 now, so it is refused. No version 1 account is
-    // deployed anywhere (Sprint 05 deploys), so this is the rule, not a migration (see the session log).
+    // Sprint 23: the v5 program runs at a new id with v2 accounts only, so no v1 account is ever read: a v1
+    // campaign (512 bytes) is refused before its tag, and nothing moves.
+    const before = balance(w, vault);
+    expectError(await join(w, newcomer, campaign, { side: P.Side.No, amount: SOL / 10n }), "WrongLength");
+    expect(balance(w, vault)).toBe(before);
+    // The same campaign at the v2 size but still at version 1 is refused by its version.
+    const v2Sized = new Uint8Array(layoutSize(CAMPAIGN));
+    v2Sized.set(data);
+    setAccount(w, campaign, v2Sized, rentFor(w, v2Sized.length), P.PROGRAM_ID);
+    expectError(await join(w, newcomer, campaign, { side: P.Side.No, amount: SOL / 10n }), "WrongLayoutVersion");
+    // At version 2 it loads; the baker's v1 entry (100 bytes, the Entry is 192 now) is then refused by its length.
+    v2Sized[1] = P.LAYOUT_VERSION.Campaign;
+    setAccount(w, campaign, v2Sized, rentFor(w, v2Sized.length), P.PROGRAM_ID);
     const ix = await I.joinCampaignIx(baker, campaign, P.BTC_USD_ACCOUNT, {
       side: P.Side.Yes,
       amount: SOL / 10n,

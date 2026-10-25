@@ -1,9 +1,9 @@
 /**
  * Purpose: the program's own accounts decoded from their bytes (Codama's codecs, from the Shank IDL),
  *          after the checks the program makes before it reads a field: the owner, the exact size, the
- *          type tag and the layout version.
- * Version: 0.1.0
- * Sprint:  05 (SDK); T9: the Codama client is the SDK's codec layer
+ *          type tag and the layout version; and the config's terms an opening reads.
+ * Version: 0.2.0 (Sprint 23: a layout version per type; the Loaf tier as v1's opening terms; `origin`)
+ * Sprint:  05 (SDK); T9: the Codama client is the SDK's codec layer; 23 (v2 layouts)
  *
  * The program refuses an account under another owner, of another size, tag or version, and the SDK
  * refuses the same, so a client never shows a value the program would not read.
@@ -20,6 +20,7 @@ import {
   type GlobalConfig,
   type Join,
 } from "../idl/generated/accounts";
+import { Origin, type TierParams } from "../idl/generated/types";
 import { ACCOUNT_LEN, ACCOUNT_TAG, LAYOUT_VERSION, PROGRAM_ID } from "./constants";
 
 export type { Campaign, Entry, GlobalConfig, Join } from "../idl/generated/accounts";
@@ -47,7 +48,7 @@ function checked(account: RawAccount, kind: keyof typeof ACCOUNT_TAG): Uint8Arra
   if (account.owner !== PROGRAM_ID) throw new AccountRefused("WrongOwner", kind);
   if (account.data.length !== ACCOUNT_LEN[kind]) throw new AccountRefused("WrongLength", kind);
   if (account.data[0] !== ACCOUNT_TAG[kind]) throw new AccountRefused("WrongTag", kind);
-  if (account.data[1] !== LAYOUT_VERSION) throw new AccountRefused("WrongLayoutVersion", kind);
+  if (account.data[1] !== LAYOUT_VERSION[kind]) throw new AccountRefused("WrongLayoutVersion", kind);
   return account.data;
 }
 
@@ -67,3 +68,33 @@ export const isTeamKey = (config: GlobalConfig, key: Address | string): boolean 
 
 /** A baker's whole entry, both sides: what the next join signs as `expected_entry_total` (T10, A-9). */
 export const entryTotal = (entry: Entry | null): bigint => (entry ? entry.amountYes + entry.amountNo : 0n);
+
+/**
+ * The Loaf tier (`GlobalConfig::loaf`): until Sprint 24 the one price an opening pays, its prize split and its
+ * creator share, and the sealed entry's floor and split, as v1's `opening_fee_usd`, `opening_prize_bps` and
+ * `creator_share_bps` were.
+ */
+export const loafTier = (config: GlobalConfig): TierParams => config.tiers.tiers[0];
+
+/** What a paid opening and a sealed entry are charged with (`payment::charge`): the Loaf tier and the price rules. */
+export const openingParams = (config: GlobalConfig) => {
+  const loaf = loafTier(config);
+  const { maxPriceAge, maxPriceConfBps } = config.params;
+  return { openingFeeUsd: BigInt(loaf.priceUsd), openingPrizeBps: loaf.prizeBps, maxPriceAge, maxPriceConfBps };
+};
+
+/** The terms an opening and a sealed entry sign through `params_version`, as the signed-bytes summary names them. */
+export const signedTerms = (config: GlobalConfig) => {
+  const loaf = loafTier(config);
+  return {
+    version: config.paramsVersion,
+    feeBps: config.params.feeBps,
+    oneSidedFeeBps: config.params.oneSidedFeeBps,
+    creatorShareBps: loaf.creatorShareBps,
+    openingPrizeBps: loaf.prizeBps,
+    minEntryLamports: BigInt(config.params.minEntryLamports),
+  };
+};
+
+/** A team key opened it (`origin` `House` until Sprint 25): no creator share (P-3, I12), v1's `creator_is_team`. */
+export const openedByTeam = (campaign: Pick<Campaign, "origin">): boolean => campaign.origin === Origin.House;

@@ -30,6 +30,7 @@ import {
   ReaderKind,
   SOL_USD_ACCOUNT,
 } from "@brot/sdk/read";
+import { loafTier, openingParams } from "@brot/sdk/read";
 import { buildOpenCampaign, randomCampaignId } from "@brot/sdk/tx";
 
 import { act, runCli, type TeamContext } from "../team/common";
@@ -51,15 +52,16 @@ export async function openPaid(ctx: TeamContext, spec: PaidCampaign, cluster: "m
     );
   }
   const openingUsd = BigInt(spec.usd ?? "500");
-  if (openingUsd < config.params.openingFeeUsd)
-    throw new Error(`the opening is at least US$${config.params.openingFeeUsd}`);
+  // Until Sprint 24 the one price is the Loaf tier's (Sprint 23).
+  if (openingUsd < loafTier(config).priceUsd)
+    throw new Error(`the opening is at least US$${loafTier(config).priceUsd}`);
   const kind = ReaderKind[spec.kind];
   if (kind === undefined) throw new Error(`unknown kind ${spec.kind}`);
   const isPrice = kind === ReaderKind.PriceTouch;
   const now = await chainClock(ctx.rpc);
   const solUsd = await account(ctx.rpc, SOL_USD_ACCOUNT);
   if (!solUsd) throw new Error("the SOL/USD price account is missing");
-  const quote = openingQuote({ params: config.params, openingUsd, solUsd, clock: now });
+  const quote = openingQuote({ params: openingParams(config), openingUsd, solUsd, clock: now });
   const debit = openingDebit({
     payment: quote.paid,
     maxPayment: quote.maxLamports,

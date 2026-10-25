@@ -22,6 +22,7 @@ import {
   snapshot,
   vaultAddress,
 } from "@brot/sdk/read";
+import { openedByTeam } from "@brot/sdk/read";
 import {
   buildCloseCampaign,
   buildCollectFee,
@@ -95,7 +96,7 @@ export async function settleAndCheck(s: Session, campaign: Address, creator: Key
     feeBps: c.feeBps,
     oneSidedFeeBps: c.oneSidedFeeBps,
     creatorShareBps: c.creatorShareBps,
-    creatorIsTeam: c.creatorIsTeam,
+    creatorIsTeam: openedByTeam(c),
   });
   check(
     c.settleMode === snap.mode && c.distributable === snap.distributable,

@@ -74,15 +74,15 @@ export const BROT_MARKETS_ERROR__TEAM_TOO_LARGE = 0x178b; // 6027
 export const BROT_MARKETS_ERROR__TEAM_SLOT_NOT_EMPTY = 0x178c; // 6028
 /** DuplicateTeamKey: The same team key appears twice */
 export const BROT_MARKETS_ERROR__DUPLICATE_TEAM_KEY = 0x178d; // 6029
-/** OpeningFeeUsdOutOfRange: `opening_fee_usd` is outside its floor and ceiling */
+/** OpeningFeeUsdOutOfRange: `opening_fee_usd` is outside its floor and ceiling (v1 only: since Sprint 23 the tier price, 6184) */
 export const BROT_MARKETS_ERROR__OPENING_FEE_USD_OUT_OF_RANGE = 0x178e; // 6030
-/** OpeningPrizeBpsOutOfRange: `opening_prize_bps` is outside its floor and ceiling */
+/** OpeningPrizeBpsOutOfRange: `opening_prize_bps` is outside its floor and ceiling (v1 only: since Sprint 23 the tier prize, 6185) */
 export const BROT_MARKETS_ERROR__OPENING_PRIZE_BPS_OUT_OF_RANGE = 0x178f; // 6031
 /** FeeBpsAboveCeiling: `fee_bps` is above `MAX_FEE_BPS` */
 export const BROT_MARKETS_ERROR__FEE_BPS_ABOVE_CEILING = 0x1790; // 6032
 /** OneSidedFeeBpsAboveCeiling: `one_sided_fee_bps` is above its ceiling */
 export const BROT_MARKETS_ERROR__ONE_SIDED_FEE_BPS_ABOVE_CEILING = 0x1791; // 6033
-/** CreatorShareBpsAboveCeiling: `creator_share_bps` is above `MAX_CREATOR_SHARE_BPS` */
+/** CreatorShareBpsAboveCeiling: `creator_share_bps` is above `MAX_CREATOR_SHARE_BPS` (v1 only: since Sprint 23 the tier share, 6186) */
 export const BROT_MARKETS_ERROR__CREATOR_SHARE_BPS_ABOVE_CEILING = 0x1792; // 6034
 /** MaxOpenCampaignsOutOfRange: `max_open_campaigns` is outside its floor and ceiling */
 export const BROT_MARKETS_ERROR__MAX_OPEN_CAMPAIGNS_OUT_OF_RANGE = 0x1793; // 6035
@@ -120,7 +120,7 @@ export const BROT_MARKETS_ERROR__INVALID_DIRECTION = 0x17a2; // 6050
 export const BROT_MARKETS_ERROR__DURATION_TOO_SHORT = 0x17a3; // 6051
 /** DurationTooLong: Row 5: the deadline is more than ninety days away */
 export const BROT_MARKETS_ERROR__DURATION_TOO_LONG = 0x17a4; // 6052
-/** OpeningUsdBelowFee: Row 7: the opening pays less than `opening_fee_usd` (a non-team signer always pays) */
+/** OpeningUsdBelowFee: Row 7: the opening pays less than the Loaf tier's price (v1: `opening_fee_usd`; a non-team signer always pays) */
 export const BROT_MARKETS_ERROR__OPENING_USD_BELOW_FEE = 0x17a5; // 6053
 /** OpeningAboveMaxLamports: Row 7: the opening would cost more lamports than the signed `max_lamports` */
 export const BROT_MARKETS_ERROR__OPENING_ABOVE_MAX_LAMPORTS = 0x17a6; // 6054
@@ -298,7 +298,7 @@ export const BROT_MARKETS_ERROR__CONTEST_NOT_LAPSED = 0x1813; // 6163
 export const BROT_MARKETS_ERROR__INVALID_CONTEST_DECISION = 0x1814; // 6164
 /** RereadNotTopLevel: reread_campaign must run at the transaction's top level, never by CPI */
 export const BROT_MARKETS_ERROR__REREAD_NOT_TOP_LEVEL = 0x1815; // 6165
-/** SealedEntryBelowFloor: The sealed entry is below the US$ floor (the config's opening_fee_usd) */
+/** SealedEntryBelowFloor: The sealed entry is below the US$ floor (the Loaf tier's price until Sprint 24; v1: opening_fee_usd) */
 export const BROT_MARKETS_ERROR__SEALED_ENTRY_BELOW_FLOOR = 0x181a; // 6170
 /** SealedEntryAboveMaxLamports: The sealed entry would cost more lamports than max_lamports */
 export const BROT_MARKETS_ERROR__SEALED_ENTRY_ABOVE_MAX_LAMPORTS = 0x181b; // 6171
@@ -324,6 +324,18 @@ export const BROT_MARKETS_ERROR__ENTRY_PAYOUT_ABOVE_SHARE = 0x1824; // 6180
 export const BROT_MARKETS_ERROR__REFUND_PAYOUT_ABOVE_ENTRY = 0x1825; // 6181
 /** OneSidedPayoutNotExact: A OneSided entry's payout plus its fee is not its YES plus NO, or the fee is not the one-sided rate on its early part (none for the first baker) */
 export const BROT_MARKETS_ERROR__ONE_SIDED_PAYOUT_NOT_EXACT = 0x1826; // 6182
+/** TierUnknown: The tier table offers no tier, more tiers than the program knows, or a non-zero slot past its count */
+export const BROT_MARKETS_ERROR__TIER_UNKNOWN = 0x1827; // 6183
+/** TierPriceOutOfRange: A tier's price is outside 1 to 50,000 US$ */
+export const BROT_MARKETS_ERROR__TIER_PRICE_OUT_OF_RANGE = 0x1828; // 6184
+/** TierPrizeOutOfRange: A tier's prize share is outside 7,000 to 10,000 bps */
+export const BROT_MARKETS_ERROR__TIER_PRIZE_OUT_OF_RANGE = 0x1829; // 6185
+/** TierShareAboveCeiling: A tier's creator share is above 200 bps */
+export const BROT_MARKETS_ERROR__TIER_SHARE_ABOVE_CEILING = 0x182a; // 6186
+/** ScheduleOutOfRange: A schedule value is outside its code bounds, or the section is not coherent */
+export const BROT_MARKETS_ERROR__SCHEDULE_OUT_OF_RANGE = 0x182b; // 6187
+/** LimitOutOfRange: A limit is outside its code bounds, or a minimum is above its maximum */
+export const BROT_MARKETS_ERROR__LIMIT_OUT_OF_RANGE = 0x182c; // 6188
 
 export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__ACCOUNT_NOT_EMPTY
@@ -382,6 +394,7 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__JOIN_BUFFER_REFUSED
   | typeof BROT_MARKETS_ERROR__JOIN_PRICE_STALE
   | typeof BROT_MARKETS_ERROR__JOIN_WHILE_PAUSED
+  | typeof BROT_MARKETS_ERROR__LIMIT_OUT_OF_RANGE
   | typeof BROT_MARKETS_ERROR__MATH_OVERFLOW
   | typeof BROT_MARKETS_ERROR__MAX_OPEN_CAMPAIGNS_OUT_OF_RANGE
   | typeof BROT_MARKETS_ERROR__MAX_PRICE_AGE_OUT_OF_RANGE
@@ -438,6 +451,7 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__RESOLVE_NOT_TOP_LEVEL
   | typeof BROT_MARKETS_ERROR__RETURN_BELOW_MINIMUM
   | typeof BROT_MARKETS_ERROR__REVIEW_NOT_ENDED
+  | typeof BROT_MARKETS_ERROR__SCHEDULE_OUT_OF_RANGE
   | typeof BROT_MARKETS_ERROR__SEALED_ENTRY_ABOVE_MAX_LAMPORTS
   | typeof BROT_MARKETS_ERROR__SEALED_ENTRY_BELOW_FLOOR
   | typeof BROT_MARKETS_ERROR__SEALED_FEE_MISMATCH
@@ -462,6 +476,10 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__TEAM_SLOT_NOT_EMPTY
   | typeof BROT_MARKETS_ERROR__TEAM_TOO_LARGE
   | typeof BROT_MARKETS_ERROR__TEAM_VOID_NOT_AUTOMATIC
+  | typeof BROT_MARKETS_ERROR__TIER_PRICE_OUT_OF_RANGE
+  | typeof BROT_MARKETS_ERROR__TIER_PRIZE_OUT_OF_RANGE
+  | typeof BROT_MARKETS_ERROR__TIER_SHARE_ABOVE_CEILING
+  | typeof BROT_MARKETS_ERROR__TIER_UNKNOWN
   | typeof BROT_MARKETS_ERROR__TOO_MANY_OPEN_CAMPAIGNS
   | typeof BROT_MARKETS_ERROR__UNKNOWN_INSTRUCTION
   | typeof BROT_MARKETS_ERROR__UNKNOWN_READER_KIND
@@ -505,7 +523,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__CONTEST_NOT_LAPSED]: `The contest has not lapsed yet: stage 2 lapses at its deadline, an unread stage 1 48 hours after its own`,
     [BROT_MARKETS_ERROR__CONTEST_OUTSIDE_REVIEW]: `A contest opens only inside the review window`,
     [BROT_MARKETS_ERROR__CREATION_PARAMS_CHANGED]: `The creation parameters changed since the client read them (\`expected_params_version\`)`,
-    [BROT_MARKETS_ERROR__CREATOR_SHARE_BPS_ABOVE_CEILING]: `\`creator_share_bps\` is above \`MAX_CREATOR_SHARE_BPS\``,
+    [BROT_MARKETS_ERROR__CREATOR_SHARE_BPS_ABOVE_CEILING]: `\`creator_share_bps\` is above \`MAX_CREATOR_SHARE_BPS\` (v1 only: since Sprint 23 the tier share, 6186)`,
     [BROT_MARKETS_ERROR__CREATOR_SHARE_NOT_DUE]: `No creator share is due: team, one-sided, void or refund`,
     [BROT_MARKETS_ERROR__CURVE_CONFIG_MISMATCH]: `Row 2: the config account passed after the nine slots is not the DBC pool's own`,
     [BROT_MARKETS_ERROR__CURVE_HAS_TRANSFER_HOOK]: `Row 2: the DBC pool is a transfer-hook pool, which this kind does not accept`,
@@ -541,6 +559,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__JOIN_BUFFER_REFUSED]: `The sponsored price is within the join margin of the target`,
     [BROT_MARKETS_ERROR__JOIN_PRICE_STALE]: `Join: the sponsored price is older than \`max_age\`, too far ahead, or too many slots old`,
     [BROT_MARKETS_ERROR__JOIN_WHILE_PAUSED]: `Entries are paused`,
+    [BROT_MARKETS_ERROR__LIMIT_OUT_OF_RANGE]: `A limit is outside its code bounds, or a minimum is above its maximum`,
     [BROT_MARKETS_ERROR__MATH_OVERFLOW]: `Arithmetic overflow`,
     [BROT_MARKETS_ERROR__MAX_OPEN_CAMPAIGNS_OUT_OF_RANGE]: `\`max_open_campaigns\` is outside its floor and ceiling`,
     [BROT_MARKETS_ERROR__MAX_PRICE_AGE_OUT_OF_RANGE]: `\`max_price_age\` is outside its floor and ceiling`,
@@ -565,9 +584,9 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__ONE_SIDED_FEES_NOT_RECORDED]: `The running total of one-sided fees is not recorded, so the fee cannot be collected yet`,
     [BROT_MARKETS_ERROR__ONE_SIDED_PAYOUT_NOT_EXACT]: `A OneSided entry's payout plus its fee is not its YES plus NO, or the fee is not the one-sided rate on its early part (none for the first baker)`,
     [BROT_MARKETS_ERROR__OPENING_ABOVE_MAX_LAMPORTS]: `Row 7: the opening would cost more lamports than the signed \`max_lamports\``,
-    [BROT_MARKETS_ERROR__OPENING_FEE_USD_OUT_OF_RANGE]: `\`opening_fee_usd\` is outside its floor and ceiling`,
-    [BROT_MARKETS_ERROR__OPENING_PRIZE_BPS_OUT_OF_RANGE]: `\`opening_prize_bps\` is outside its floor and ceiling`,
-    [BROT_MARKETS_ERROR__OPENING_USD_BELOW_FEE]: `Row 7: the opening pays less than \`opening_fee_usd\` (a non-team signer always pays)`,
+    [BROT_MARKETS_ERROR__OPENING_FEE_USD_OUT_OF_RANGE]: `\`opening_fee_usd\` is outside its floor and ceiling (v1 only: since Sprint 23 the tier price, 6184)`,
+    [BROT_MARKETS_ERROR__OPENING_PRIZE_BPS_OUT_OF_RANGE]: `\`opening_prize_bps\` is outside its floor and ceiling (v1 only: since Sprint 23 the tier prize, 6185)`,
+    [BROT_MARKETS_ERROR__OPENING_USD_BELOW_FEE]: `Row 7: the opening pays less than the Loaf tier's price (v1: \`opening_fee_usd\`; a non-team signer always pays)`,
     [BROT_MARKETS_ERROR__OPEN_WHILE_PAUSED]: `Row 8: entries are paused, which also stops openings`,
     [BROT_MARKETS_ERROR__OUTCOME_KNOWABLE]: `Entries are locked: the outcome is already knowable (met, touched, or epoch started)`,
     [BROT_MARKETS_ERROR__OUTSIDE_REVIEW_WINDOW]: `The review window is closed, or the act is outside it`,
@@ -597,8 +616,9 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__RESOLVE_NOT_TOP_LEVEL]: `\`resolve_campaign\` must be a top-level instruction, never called through a CPI`,
     [BROT_MARKETS_ERROR__RETURN_BELOW_MINIMUM]: `The estimated return is below the signed \`min_return_bps\``,
     [BROT_MARKETS_ERROR__REVIEW_NOT_ENDED]: `The review window has not ended yet`,
+    [BROT_MARKETS_ERROR__SCHEDULE_OUT_OF_RANGE]: `A schedule value is outside its code bounds, or the section is not coherent`,
     [BROT_MARKETS_ERROR__SEALED_ENTRY_ABOVE_MAX_LAMPORTS]: `The sealed entry would cost more lamports than max_lamports`,
-    [BROT_MARKETS_ERROR__SEALED_ENTRY_BELOW_FLOOR]: `The sealed entry is below the US$ floor (the config's opening_fee_usd)`,
+    [BROT_MARKETS_ERROR__SEALED_ENTRY_BELOW_FLOOR]: `The sealed entry is below the US$ floor (the Loaf tier's price until Sprint 24; v1: opening_fee_usd)`,
     [BROT_MARKETS_ERROR__SEALED_FEE_MISMATCH]: `The SealedFee account does not belong to this campaign and sponsor`,
     [BROT_MARKETS_ERROR__SEALED_FEES_OPEN]: `A sponsor's held fee on this campaign is not settled yet`,
     [BROT_MARKETS_ERROR__SNAPSHOT_INCONSISTENT]: `The snapshot's totals disagree with each other`,
@@ -621,6 +641,10 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__TEAM_SLOT_NOT_EMPTY]: `A team slot past \`team_len\` is not zero`,
     [BROT_MARKETS_ERROR__TEAM_TOO_LARGE]: `More than five team keys`,
     [BROT_MARKETS_ERROR__TEAM_VOID_NOT_AUTOMATIC]: `A team key voids only an automatic void; it never voids a YES or NO result`,
+    [BROT_MARKETS_ERROR__TIER_PRICE_OUT_OF_RANGE]: `A tier's price is outside 1 to 50,000 US$`,
+    [BROT_MARKETS_ERROR__TIER_PRIZE_OUT_OF_RANGE]: `A tier's prize share is outside 7,000 to 10,000 bps`,
+    [BROT_MARKETS_ERROR__TIER_SHARE_ABOVE_CEILING]: `A tier's creator share is above 200 bps`,
+    [BROT_MARKETS_ERROR__TIER_UNKNOWN]: `The tier table offers no tier, more tiers than the program knows, or a non-zero slot past its count`,
     [BROT_MARKETS_ERROR__TOO_MANY_OPEN_CAMPAIGNS]: `Row 8: \`open_campaigns\` has reached \`max_open_campaigns\``,
     [BROT_MARKETS_ERROR__UNKNOWN_INSTRUCTION]: `The first byte of the instruction data names no instruction`,
     [BROT_MARKETS_ERROR__UNKNOWN_READER_KIND]: `Row 1: the kind byte names no reader`,

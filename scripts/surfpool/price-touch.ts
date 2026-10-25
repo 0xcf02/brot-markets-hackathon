@@ -80,7 +80,8 @@ async function run(s: Surfnet) {
   C.expectEqual("campaign.metric_account", campaign.metric_account, SOL_USD);
   C.expectEqual("campaign.target", campaign.target, target);
   C.expectEqual("campaign.price_exponent", campaign.price_exponent, forked.exponent);
-  C.expectEqual("campaign.creator_is_team", campaign.creator_is_team, true);
+  // A team key's opening is recorded as origin House since Sprint 23 (v1: creator_is_team).
+  C.expectEqual("campaign.origin", campaign.origin, P.Origin.House);
   const openedEvent = opened.sent.events.find((e) => e.name === "CampaignOpened");
   C.expectThat(openedEvent?.data.seq === 0n, "user_open_campaign emitted no CampaignOpened with seq 0");
   say("open", `team campaign ${opened.campaign}: SOL/USD above ${target} (price ${p0}), free; CampaignOpened`);

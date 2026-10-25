@@ -17,6 +17,7 @@ import { useEffect, useState } from "react";
 import { ArrowLeft, ArrowUpRight, ChevronDown, TriangleAlert } from "lucide-react";
 
 import { StateChip } from "@/components/ui/state-chip";
+import { openedByTeam } from "@brot/sdk/read";
 import { formatSol, shortAddress } from "@/lib/brot";
 import { solscanTx } from "@/lib/config";
 import { rpc } from "@/lib/rpc";
@@ -64,7 +65,7 @@ export function CampaignHeader({
     };
   }, [data.address, c.opensAt]);
   const opened = `${
-    c.creatorIsTeam ? PAGE.openedByTeam : PAGE.openedBy(shortAddress(c.creator), formatSol(c.prizeLamports))
+    openedByTeam(c) ? PAGE.openedByTeam : PAGE.openedBy(shortAddress(c.creator), formatSol(c.prizeLamports))
   } · ${utc(c.opensAt)}`;
   const creator = data.creatorEntry;
   const creatorSides = creator
@@ -89,7 +90,7 @@ export function CampaignHeader({
         <span className="cp-name">{name}</span>
         <span className="cp-state">
           <StateChip state={stateChip(data.view)} />
-          {c.creatorIsTeam ? <span className="chip">{PAGE.team}</span> : null}
+          {openedByTeam(c) ? <span className="chip">{PAGE.team}</span> : null}
         </span>
       </div>
       <h1 className="cp-title">{sentence}</h1>

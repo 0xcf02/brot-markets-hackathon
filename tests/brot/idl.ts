@@ -2,11 +2,11 @@
  * Purpose: the Shank IDL (packages/sdk/src/idl/brot_markets.json) in the test kit's terms: struct
  *          fields as layouts.ts types, enums as one byte, names as Shank writes them (camelCase).
  *          Shared by the drift check (idl.test.ts) and the Codama spike (codama-spike.test.ts).
- * Version: 0.0.1
- * Sprint:  02 (pot core on Pinocchio), lane F
+ * Version: 0.0.2 (Sprint 23: arrays of scalars and of structs)
+ * Sprint:  02 (pot core on Pinocchio), lane F; 23
  */
 import { BROT_MARKETS_IDL } from "@brot/sdk/read";
-import { sizeOf, type FieldType, type Layout } from "./layouts";
+import { sizeOf, type FieldType, type ItemType, type Layout } from "./layouts";
 
 type IdlType = string | { array: [IdlType, number] } | { defined: string };
 type IdlField = { name: string; type: IdlType };
@@ -68,6 +68,8 @@ function fieldType(type: IdlType): FieldType {
     const [item, size] = type.array;
     if (item === "u8") return { bytes: size };
     if (item === "publicKey") return { pubkeys: size };
+    const inner = fieldType(item);
+    if (typeof inner === "string" || "struct" in inner) return { array: inner as ItemType, len: size };
     throw new Error(`unexpected array of ${JSON.stringify(item)}`);
   }
   const { type: defined } = definition(type.defined);
@@ -81,9 +83,14 @@ export function idlLayout(name: string): Layout {
 
 /** A hand-written layout with Shank's names, nested structs included. */
 export function camelLayout(layout: Layout): Layout {
+  const item = (type: ItemType): ItemType => (typeof type === "object" ? { struct: camelLayout(type.struct) } : type);
   return layout.map(([name, type]) => {
     const renamed: FieldType =
-      typeof type === "object" && "struct" in type ? { struct: camelLayout(type.struct) } : type;
+      typeof type === "object" && "struct" in type
+        ? { struct: camelLayout(type.struct) }
+        : typeof type === "object" && "array" in type
+          ? { array: item(type.array), len: type.len }
+          : type;
     return [camel(name), renamed] as const;
   });
 }
@@ -110,6 +117,17 @@ function patch(data: Uint8Array, name: string, start: number) {
       const { type: defined } = definition(type.defined);
       if (defined.kind === "enum") data[at] %= defined.variants.length;
       else patch(data, type.defined, at);
+    }
+    // An array of structs: each item patched as its struct.
+    if (
+      typeof type === "object" &&
+      "array" in type &&
+      typeof type.array[0] === "object" &&
+      "defined" in type.array[0]
+    ) {
+      const name = type.array[0].defined;
+      const size = sizeOf(fieldType(type.array[0]));
+      for (let i = 0; i < type.array[1]; i++) patch(data, name, at + size * i);
     }
     at += sizeOf(fieldType(type));
   }

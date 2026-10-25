@@ -2,8 +2,8 @@
  * Purpose: the admin and team-configuration instructions, built by the Codama client from the Shank
  *          IDL with every program address derived here: initialisation, the team keys, the creation
  *          parameters, the fee recipient, the two-step admin change, the pause and its end.
- * Version: 0.1.0
- * Sprint:  05 (SDK); T9: the Codama client is the SDK's builder layer
+ * Version: 0.2.0 (Sprint 23: the initialization carries the v2 sections; the section setters are in ./sections.ts)
+ * Sprint:  05 (SDK); T9: the Codama client is the SDK's builder layer; 23
  *
  * Who may sign each one is the program's rule (TP 3.4.3, 3.4.9); a builder only fills the slots in
  * the order of programs/brot-markets/src/instructions/interface.rs.
@@ -20,7 +20,13 @@ import {
   getAdminTransferAdminInstruction,
   getTeamPauseEntriesInstruction,
 } from "../../idl/generated/instructions";
-import type { CreationParamsArgs } from "../../idl/generated/types";
+import type {
+  CreationParamsArgs,
+  LimitParamsArgs,
+  ScheduleParamsArgs,
+  SwitchesArgs,
+  TierTableArgs,
+} from "../../idl/generated/types";
 import { configAddress, feeVaultAddress, programDataAddress } from "../../read/pdas";
 
 export type { CreationParamsArgs } from "../../idl/generated/types";
@@ -30,12 +36,19 @@ export const ZERO_ADDRESS = address("11111111111111111111111111111111");
 /** Most team keys the config holds, one per person (Q12). */
 export const MAX_TEAM = 5;
 
-/** `admin_initialize_config`: signed by the program's upgrade authority, in the deploy's session. */
+/**
+ * `admin_initialize_config`: signed by the program's upgrade authority, in the deploy's session, with every v2
+ * section that has a default of its own (Sprint 23); the roles and the kind parameters start at zero.
+ */
 export async function buildInitializeConfig(a: {
   authority: TransactionSigner;
   admin: Address;
   feeRecipient: Address;
   params: CreationParamsArgs;
+  tiers: TierTableArgs;
+  schedule: ScheduleParamsArgs;
+  limits: LimitParamsArgs;
+  switches: SwitchesArgs;
 }): Promise<Instruction> {
   return getAdminInitializeConfigInstruction({
     authority: a.authority,
@@ -45,6 +58,10 @@ export async function buildInitializeConfig(a: {
     admin: a.admin,
     feeRecipient: a.feeRecipient,
     params: a.params,
+    tiers: a.tiers,
+    schedule: a.schedule,
+    limits: a.limits,
+    switches: a.switches,
   });
 }
 

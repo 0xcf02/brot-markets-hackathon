@@ -19,7 +19,6 @@ function paidOpening(creator: string, usd: bigint, team = false) {
   const { paid, prize, fee } = split(openingLamports(usd, SOL_CHARGED));
   return {
     creator,
-    creator_is_team: team,
     kind: P.ReaderKind.PriceTouch,
     direction: P.Direction.Above,
     feed_id: P.BTC_USD_FEED_ID,
@@ -64,13 +63,14 @@ describe("opening charges 500 dollars at the pyth price", () => {
     expect(balance(w, campaign)).toBe(rent.campaign);
 
     const stored = readCampaign(w, campaign);
-    expect(stored).toMatchObject({ ...expected, tag: 2, version: 1, id: args.id, rent_payer: w.creator.address });
+    const head = { tag: 2, version: P.LAYOUT_VERSION.Campaign, id: args.id, rent_payer: w.creator.address };
+    expect(stored).toMatchObject({ ...expected, ...head, origin: P.Origin.Paid });
     expect(stored).toMatchObject({ status: P.Status.Open, outcome: 0, pool_yes: 0n, pool_no: 0n, event_seq: 1n });
     expect((await readConfig(w)).open_campaigns).toBe(1);
 
     const events = opened(ok.events);
     expect(events).toHaveLength(1);
-    expect(events[0].data).toMatchObject({ ...expected, campaign, seq: 0n, id: args.id });
+    expect(events[0].data).toMatchObject({ ...expected, creator_is_team: false, campaign, seq: 0n, id: args.id });
 
     const cu = ok.computeUnits;
     console.log(`T19: Campaign ${CAMPAIGN_LEN} bytes, rent ${rent.campaign} lamports (LiteSVM)`);
@@ -123,7 +123,8 @@ describe("team opening with a prize", () => {
     const rent = rents(w);
     expect(before - balance(w, w.team.address)).toBe(expected.opening_paid_lamports + rent.campaign + rent.vault);
     expect(balance(w, vault)).toBe(rent.vault + expected.opening_paid_lamports);
-    expect(readCampaign(w, campaign)).toMatchObject({ ...expected, rent_payer: w.team.address });
+    const stored = { ...expected, rent_payer: w.team.address, origin: P.Origin.House };
+    expect(readCampaign(w, campaign)).toMatchObject(stored);
     expect(opened(ok.events)[0].data).toMatchObject({ ...expected, creator_share_bps: 0, creator_is_team: true });
   });
 

@@ -6,7 +6,7 @@
  *
  * Assumption: these field names are a first draft for Lucas's screens; the D6 names (TP §6) are not fixed yet.
  */
-import { Direction, Outcome, ReaderKind, Status } from "@brot/sdk/read";
+import { Direction, openedByTeam, Outcome, ReaderKind, Status } from "@brot/sdk/read";
 import type { PublicState } from "@brot/sdk/read";
 import type { Row } from "./snapshot";
 
@@ -35,7 +35,7 @@ export function toCampaign(row: Row) {
     status: Status[c.status] ?? "unknown",
     outcome: Outcome[c.outcome] ?? "unknown",
     creator: c.creator.toString(),
-    creator_is_team: c.creatorIsTeam,
+    creator_is_team: openedByTeam(c),
     pool_yes: big(c.poolYes),
     pool_no: big(c.poolNo),
     prize_lamports: big(c.prizeLamports),

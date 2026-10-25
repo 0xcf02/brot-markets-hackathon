@@ -42,12 +42,36 @@ import {
 import {
   getCreationParamsDecoder,
   getCreationParamsEncoder,
+  getKindParamsDecoder,
+  getKindParamsEncoder,
+  getLimitParamsDecoder,
+  getLimitParamsEncoder,
   getOperatingLevelDecoder,
   getOperatingLevelEncoder,
+  getRoleKeysDecoder,
+  getRoleKeysEncoder,
+  getScheduleParamsDecoder,
+  getScheduleParamsEncoder,
+  getSwitchesDecoder,
+  getSwitchesEncoder,
+  getTierTableDecoder,
+  getTierTableEncoder,
   type CreationParams,
   type CreationParamsArgs,
+  type KindParams,
+  type KindParamsArgs,
+  type LimitParams,
+  type LimitParamsArgs,
   type OperatingLevel,
   type OperatingLevelArgs,
+  type RoleKeys,
+  type RoleKeysArgs,
+  type ScheduleParams,
+  type ScheduleParamsArgs,
+  type Switches,
+  type SwitchesArgs,
+  type TierTable,
+  type TierTableArgs,
 } from "../types";
 
 export type GlobalConfig = {
@@ -64,6 +88,14 @@ export type GlobalConfig = {
   params: CreationParams;
   openCampaigns: number;
   paramsVersion: number;
+  tiers: TierTable;
+  schedule: ScheduleParams;
+  limits: LimitParams;
+  roles: RoleKeys;
+  switches: Switches;
+  kindParams: KindParams;
+  usdcMint: Address;
+  feeVaultTokenBump: number;
   reserved: ReadonlyUint8Array;
 };
 
@@ -81,6 +113,14 @@ export type GlobalConfigArgs = {
   params: CreationParamsArgs;
   openCampaigns: number;
   paramsVersion: number;
+  tiers: TierTableArgs;
+  schedule: ScheduleParamsArgs;
+  limits: LimitParamsArgs;
+  roles: RoleKeysArgs;
+  switches: SwitchesArgs;
+  kindParams: KindParamsArgs;
+  usdcMint: Address;
+  feeVaultTokenBump: number;
   reserved: ReadonlyUint8Array;
 };
 
@@ -100,7 +140,15 @@ export function getGlobalConfigEncoder(): FixedSizeEncoder<GlobalConfigArgs> {
     ["params", getCreationParamsEncoder()],
     ["openCampaigns", getU32Encoder()],
     ["paramsVersion", getU32Encoder()],
-    ["reserved", fixEncoderSize(getBytesEncoder(), 60)],
+    ["tiers", getTierTableEncoder()],
+    ["schedule", getScheduleParamsEncoder()],
+    ["limits", getLimitParamsEncoder()],
+    ["roles", getRoleKeysEncoder()],
+    ["switches", getSwitchesEncoder()],
+    ["kindParams", getKindParamsEncoder()],
+    ["usdcMint", getAddressEncoder()],
+    ["feeVaultTokenBump", getU8Encoder()],
+    ["reserved", fixEncoderSize(getBytesEncoder(), 333)],
   ]);
 }
 
@@ -120,7 +168,15 @@ export function getGlobalConfigDecoder(): FixedSizeDecoder<GlobalConfig> {
     ["params", getCreationParamsDecoder()],
     ["openCampaigns", getU32Decoder()],
     ["paramsVersion", getU32Decoder()],
-    ["reserved", fixDecoderSize(getBytesDecoder(), 60)],
+    ["tiers", getTierTableDecoder()],
+    ["schedule", getScheduleParamsDecoder()],
+    ["limits", getLimitParamsDecoder()],
+    ["roles", getRoleKeysDecoder()],
+    ["switches", getSwitchesDecoder()],
+    ["kindParams", getKindParamsDecoder()],
+    ["usdcMint", getAddressDecoder()],
+    ["feeVaultTokenBump", getU8Decoder()],
+    ["reserved", fixDecoderSize(getBytesDecoder(), 333)],
   ]);
 }
 
@@ -180,5 +236,5 @@ export async function fetchAllMaybeGlobalConfig(
 }
 
 export function getGlobalConfigSize(): number {
-  return 400;
+  return 1024;
 }

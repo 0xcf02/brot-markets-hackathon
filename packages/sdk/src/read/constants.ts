@@ -2,9 +2,9 @@
  * Purpose: the program's address and the constants compiled into it that a client needs: seeds, other
  *          programs, code ceilings, price and reader bounds, account sizes, and the enums. Mirrors
  *          programs/brot-markets/src/constants.rs; tests/sdk/contract-source.test.ts compares the two.
- * Version: 0.1.4 (the seeds of `ReferralLink` and `SealedFee`; the sealed entry's discriminator, the SealedFee's size
- *          and tag, lane L15)
- * Sprint:  05 (SDK); the sixth kind (`DbcGraduated`); the scaffold of Sprints 14–15 (2026-10-13)
+ * Version: 0.2.0 (Sprint 23: the v2 sizes and a layout version per type, the v5 program's event authority, the
+ *          bounds of the v2 config sections)
+ * Sprint:  05 (SDK); the sixth kind (`DbcGraduated`); the scaffold of Sprints 14–15 (2026-10-13); 23 (v5)
  *
  * The program address is read from the IDL, which shank-cli writes from `declare_id!` (Sprint 00's
  * carried item: "the SDK takes the program address from the IDL"). The time constants that differ in
@@ -20,6 +20,7 @@ export {
   ContestStage,
   Direction,
   OperatingLevel,
+  Origin,
   Outcome,
   ReaderKind,
   SettleMode,
@@ -46,7 +47,7 @@ export const SEEDS = {
 } as const;
 
 /** The PDA that signs the program's self-CPI events, and its bump (constants.rs, checked by a test). */
-export const EVENT_AUTHORITY = address("CmNehEdy55jRh7waxt2u5vbwLwe3jmRuZXv3AHi1qGwx");
+export const EVENT_AUTHORITY = address("DVvE7sdkHdojbdTMPTDyiDcWKM68njuYRnNMkf7gA7B3");
 export const EVENT_AUTHORITY_BUMP = 254;
 /** The first byte of an event's inner instruction data; no instruction uses it. */
 export const EVENT_IX_TAG = 0xff;
@@ -82,7 +83,10 @@ export const SOL_USD_ACCOUNT = address("7AviUf9nL62mcxNbQGKm4nKDQnPjswo6c5MX4D57
 
 export const LAMPORTS_PER_SOL = 1_000_000_000n;
 
-/** Code ceilings and floors of the creation parameters (constants.rs, "Money"). */
+/**
+ * Code ceilings and floors of the creation parameters (constants.rs, "Money"). `maxCreatorShareBps` and the
+ * opening's two stay the math vectors' ranges until Sprint 24, and the opening's two the sealed entry's own bounds.
+ */
 export const LIMITS = {
   maxFeeBps: 1_000,
   maxCreatorShareBps: 100,
@@ -97,6 +101,33 @@ export const LIMITS = {
   maxPriceConfBpsCeiling: 100,
   campaignMaxAgeFloor: 30,
   campaignMaxAgeCeiling: 300,
+} as const;
+
+/** The code bounds of the v2 config sections (constants/sections.rs; V5-PROGRAM-SPEC section 3.2). */
+export const SECTION_LIMITS = {
+  tiersKnown: 3,
+  tierPriceUsd: { min: 1n, max: 50_000n },
+  tierPrizeBps: { min: 7_000, max: 10_000 },
+  tierCreatorShareBpsMax: 200,
+  entryPriceMaxAge: { min: 1, max: 600 },
+  minEntryUsd: { min: 1n, max: 100n },
+  schedule: {
+    minDuration: { min: 60, max: 31_536_000 },
+    closeBpsMax: 5_000,
+    closeCap: { min: 1, max: 31_536_000 },
+    reviewMultiplier: { min: 1, max: 100 },
+    reviewSecs: { min: 60, max: 2_592_000 },
+    contestSecs: { min: 60, max: 2_592_000 },
+    gridSecs: { min: 1, max: 86_400 },
+  },
+  limitUsdMax: 1_000_000n,
+  sponsorMinUsdFloor: 1n,
+  maxSponsors: { min: 1, max: 10 },
+  seederWindowBps: { min: 1, max: 10_000 },
+  turboSurchargeBpsMax: 2_000,
+  turboFeeBpsMax: 5_000,
+  voucherValidity: { min: 86_400, max: 31_536_000 },
+  houseShareBpsMax: 200,
 } as const;
 
 /** The sentence template a campaign is rendered with (D-j); the program sets it. */
@@ -136,16 +167,28 @@ export const EPOCH_START_SLOW_SLOT_MS = 500n;
 /** The smallest curve threshold a graduation campaign may name, in lamports: 85 SOL; 1 SOL in a `drill` build. */
 export const DBC_MIN_GRADUATION_LAMPORTS = { real: 85_000_000_000n, drill: 1_000_000_000n } as const;
 
-/** Account sizes and type tags (state/*.rs; pinned by programs/brot-markets/tests/layout.rs). */
+/**
+ * Account sizes and type tags (state/*.rs; pinned by programs/brot-markets/tests/layout.rs). Sprint 23: the v2
+ * sizes of V5-PROGRAM-SPEC section 3.1. `GlobalConfig` and `Campaign` share 1,024 bytes, so a listing filtered by
+ * size alone also returns the config: the decoders' tag check (`decodeCampaign`) is what tells them apart.
+ */
 export const ACCOUNT_LEN = {
-  globalConfig: 400,
-  campaign: 512,
-  entry: 116,
-  join: 96,
+  globalConfig: 1_024,
+  campaign: 1_024,
+  entry: 192,
+  join: 160,
   vault: 0,
   feeVault: 0,
   referralLink: 96,
   sealedFee: 112,
 } as const;
 export const ACCOUNT_TAG = { globalConfig: 1, campaign: 2, entry: 3, join: 5, referralLink: 4, sealedFee: 6 } as const;
-export const LAYOUT_VERSION = 1;
+/** The layout version of each type (`state::layout_version`): the four reworked in Sprint 23 at 2, the others at 1. */
+export const LAYOUT_VERSION = {
+  globalConfig: 2,
+  campaign: 2,
+  entry: 2,
+  join: 2,
+  referralLink: 1,
+  sealedFee: 1,
+} as const satisfies Record<keyof typeof ACCOUNT_TAG, number>;

@@ -2,14 +2,15 @@
  * Purpose: the program's addresses for the LiteSVM tests: ids, seeds, discriminators, PDAs and
  *          the known outside accounts (Pyth, the loader). Mirrors programs/brot-markets/src
  *          (constants.rs, instructions/mod.rs).
- * Version: 0.0.5 (the scaffold of Sprints 14–15: five discriminators, `ContestDecision`, two PDAs)
+ * Version: 0.1.0 (Sprint 23: the v5 devnet program id and its event authority, the six setters, `Origin`, the
+ *          six new `ConfigChange` sections, a layout version per type)
  * Sprint:  02 (pot core on Pinocchio); Sprint 03 adds `resolve_campaign`, the outcome enums, the
  *          readers' programs and constants, frozen at its opening; the sixth kind its own; the scaffold of
- *          Sprints 14–15 (2026-10-13) its own
+ *          Sprints 14–15 (2026-10-13) its own; 23 (v5 foundations)
  */
 import { address, getAddressEncoder, getProgramDerivedAddress, type Address } from "@solana/kit";
 
-export const PROGRAM_ID = address("5Rx8o5c5frxqF17mZwvTFg36ZcW5xU12ePojqDbj9n8o");
+export const PROGRAM_ID = address("6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt");
 export const PROGRAM_SO = "target/deploy/brot_markets.so";
 export const SYSTEM_PROGRAM_ID = address("11111111111111111111111111111111");
 export const LOADER_V3_ID = address("BPFLoaderUpgradeab1e11111111111111111111111");
@@ -28,7 +29,7 @@ export const EPOCH_SCHEDULE_SYSVAR_ID = address("SysvarEpochSchedu1e111111111111
 /** The test-only CPI proxy (tests/programs/cpi-proxy), loaded at any address a test picks. */
 export const CPI_PROXY_SO = "target/deploy/cpi_proxy.so";
 /** PDA `["__event_authority"]` of the program (bump 254), checked in tests/brot/kit.test.ts. */
-export const EVENT_AUTHORITY = address("CmNehEdy55jRh7waxt2u5vbwLwe3jmRuZXv3AHi1qGwx");
+export const EVENT_AUTHORITY = address("DVvE7sdkHdojbdTMPTDyiDcWKM68njuYRnNMkf7gA7B3");
 
 export const hex = (h: string) => Uint8Array.from(h.match(/../g)!.map((b) => parseInt(b, 16)));
 export const SOL_USD_FEED_ID = hex("ef0d8b6fda2ceba41da15d4095d1da392a0d2f8ed0c6c7bc0f4cfac8c280b56d");
@@ -88,6 +89,13 @@ export const IX = {
   ADMIN_DECIDE_CONTEST: 24,
   SPONSOR_JOIN_CAMPAIGN: 25,
   SETTLE_SEALED_FEE: 26,
+  // Sprint 23: the v2 config's section setters.
+  ADMIN_SET_TIERS: 27,
+  ADMIN_SET_SCHEDULE: 28,
+  ADMIN_SET_LIMITS: 29,
+  ADMIN_SET_ROLES: 30,
+  ADMIN_SET_SWITCHES: 31,
+  ADMIN_SET_KIND_PARAMS: 32,
   EMIT_EVENT: 0xff,
 } as const;
 
@@ -112,9 +120,32 @@ export const VoidReason = {
 export const Side = { Yes: 0, No: 1 } as const;
 export const Direction = { Above: 0, Below: 1 } as const;
 export const OperatingLevel = { Normal: 0, EntriesHalted: 1 } as const;
-export const ConfigChange = { Team: 0, CreationParams: 1, FeeRecipient: 2, PendingAdmin: 3, Admin: 4 } as const;
+export const ConfigChange = {
+  Team: 0,
+  CreationParams: 1,
+  FeeRecipient: 2,
+  PendingAdmin: 3,
+  Admin: 4,
+  Tiers: 5,
+  Schedule: 6,
+  Limits: 7,
+  Roles: 8,
+  Switches: 9,
+  KindParams: 10,
+} as const;
+/** How a campaign was opened (Sprint 23): a team key's opening is `House` until Sprint 25. */
+export const Origin = { Paid: 0, Credit: 1, House: 2 } as const;
 export const ContestDecision = { Confirm: 0, Void: 1 } as const;
 export const AccountTag = { GlobalConfig: 1, Campaign: 2, Entry: 3 } as const;
+/** The layout version of each type (Sprint 23): the four v2 types at 2, the others at 1. */
+export const LAYOUT_VERSION = {
+  GlobalConfig: 2,
+  Campaign: 2,
+  Entry: 2,
+  Join: 2,
+  ReferralLink: 1,
+  SealedFee: 1,
+} as const;
 
 const text = (s: string) => new TextEncoder().encode(s);
 const key = (a: Address) => getAddressEncoder().encode(a);

@@ -3,8 +3,8 @@
  *          path a baker's or creator's transaction takes before the wallet signs it: built from
  *          validated inputs, the accounts it depends on re-read, simulated, and summarised by
  *          deterministic code.
- * Version: 0.1.0
- * Sprint:  05 (SDK)
+ * Version: 0.1.1 (Sprint 23: the six section setters)
+ * Sprint:  05 (SDK); 23
  *
  * The read half never imports this one (a dependency-cruiser rule): the indexer and the relay import
  * only `@brot/sdk/read`, so the read path cannot build a transaction. Framework-free, like `read`.
@@ -12,6 +12,7 @@
 export * from "./builders/admin";
 export * from "./builders/campaign";
 export * from "./builders/review";
+export * from "./builders/sections";
 export * from "./builders/settlement";
 export * from "./simulate";
 export * from "./summary";

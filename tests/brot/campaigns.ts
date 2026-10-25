@@ -51,7 +51,7 @@ export async function injectCampaign(client: Pick<Client, "svm">, c: InjectedCam
   });
   const data = encode(CAMPAIGN, {
     tag: P.AccountTag.Campaign,
-    version: 1,
+    version: P.LAYOUT_VERSION.Campaign,
     bump,
     vault_bump: vaultBump,
     kind: c.kind,
@@ -163,7 +163,7 @@ export async function injectEntry(
   });
   const data = encode(ENTRY, {
     tag: P.AccountTag.Entry,
-    version: 1,
+    version: P.LAYOUT_VERSION.Entry,
     bump,
     is_first: e.isFirst ?? false,
     campaign: e.campaign,
@@ -174,7 +174,6 @@ export async function injectEntry(
     joins_tallied: e.joinsTallied ?? 0,
     late_yes: e.lateYes ?? 0n,
     late_no: e.lateNo ?? 0n,
-    _reserved: new Uint8Array(8),
   });
   client.svm.setAccount({
     address: entry,

@@ -2,15 +2,17 @@
  * Purpose: builders for every instruction of the program, with the accounts in the frozen order of
  *          programs/brot-markets/src/instructions/mod.rs, and helpers that tamper with one slot or
  *          the data for the negative tests.
- * Version: 0.0.2
+ * Version: 0.0.3 (Sprint 23: the initialization's v2 sections and the six section setters)
  * Sprint:  02 (pot core on Pinocchio); Sprint 03 adds `resolve_campaign` and the opening's new
- *          arguments, frozen at its opening
+ *          arguments, frozen at its opening; 23
  */
 import { AccountRole, type Address, type Instruction, type TransactionSigner } from "@solana/kit";
 
+import { DEFAULT_LIMITS, DEFAULT_SCHEDULE, DEFAULT_SWITCHES, DEFAULT_TIERS } from "./config-defaults";
 import { encode } from "./layouts";
 import * as P from "./program";
 import * as S from "./structs";
+import * as SC from "./structs-config";
 
 type Meta = { address: Address; role: AccountRole; signer?: TransactionSigner };
 export const ro = (address: Address): Meta => ({ address, role: AccountRole.READONLY });
@@ -32,13 +34,26 @@ export const ix = (accounts: Meta[], bytes: Uint8Array): Instruction => ({
 /** The creation parameters of a fresh config, as the founder decided them (D-b, P-5, ...). */
 export type CreationParams = Record<string, unknown>;
 
+/** `admin_initialize_config`; each v2 section the call leaves out is Sprint 23's default (./config-defaults.ts). */
 export async function initializeConfigIx(a: {
   authority: TransactionSigner;
   admin: Address;
   feeRecipient: Address;
   params: CreationParams;
+  tiers?: CreationParams;
+  schedule?: CreationParams;
+  limits?: CreationParams;
+  switches?: CreationParams;
 }) {
-  const args = encode(S.INITIALIZE_CONFIG_ARGS, { admin: a.admin, fee_recipient: a.feeRecipient, params: a.params });
+  const args = encode(S.INITIALIZE_CONFIG_ARGS, {
+    admin: a.admin,
+    fee_recipient: a.feeRecipient,
+    params: a.params,
+    tiers: a.tiers ?? DEFAULT_TIERS,
+    schedule: a.schedule ?? DEFAULT_SCHEDULE,
+    limits: a.limits ?? DEFAULT_LIMITS,
+    switches: a.switches ?? DEFAULT_SWITCHES,
+  });
   const accounts = [signer(a.authority, true), rw(await P.configPda()), rw(await P.feeVaultPda())];
   accounts.push(ro(await P.programDataPda()), ro(P.SYSTEM_PROGRAM_ID), ...eventSlots());
   return ix(accounts, data(P.IX.ADMIN_INITIALIZE_CONFIG, args));
@@ -60,6 +75,19 @@ export const transferAdminIx = (admin: TransactionSigner, newAdmin: Address) =>
 export const acceptAdminIx = (newAdmin: TransactionSigner) => configIx(newAdmin, P.IX.ADMIN_ACCEPT_ADMIN);
 export const pauseEntriesIx = (teamMember: TransactionSigner) => configIx(teamMember, P.IX.TEAM_PAUSE_ENTRIES);
 export const resumeEntriesIx = (admin: TransactionSigner) => configIx(admin, P.IX.ADMIN_RESUME_ENTRIES);
+// Sprint 23: the six v2 section setters, each over its whole section.
+export const setTiersIx = (admin: TransactionSigner, tiers: CreationParams) =>
+  configIx(admin, P.IX.ADMIN_SET_TIERS, encode(SC.TIER_TABLE, tiers));
+export const setScheduleIx = (admin: TransactionSigner, schedule: CreationParams) =>
+  configIx(admin, P.IX.ADMIN_SET_SCHEDULE, encode(SC.SCHEDULE_PARAMS, schedule));
+export const setLimitsIx = (admin: TransactionSigner, limits: CreationParams) =>
+  configIx(admin, P.IX.ADMIN_SET_LIMITS, encode(SC.LIMIT_PARAMS, limits));
+export const setRolesIx = (admin: TransactionSigner, roles: CreationParams) =>
+  configIx(admin, P.IX.ADMIN_SET_ROLES, encode(SC.ROLE_KEYS, roles));
+export const setSwitchesIx = (admin: TransactionSigner, switches: CreationParams) =>
+  configIx(admin, P.IX.ADMIN_SET_SWITCHES, encode(SC.SWITCHES, switches));
+export const setKindParamsIx = (admin: TransactionSigner, kindParams: CreationParams) =>
+  configIx(admin, P.IX.ADMIN_SET_KIND_PARAMS, encode(SC.KIND_PARAMS, kindParams));
 
 export type OpenArgs = {
   id: bigint;

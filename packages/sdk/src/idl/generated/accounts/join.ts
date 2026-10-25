@@ -81,7 +81,7 @@ export function getJoinEncoder(): FixedSizeEncoder<JoinArgs> {
     ["index", getU32Encoder()],
     ["joinedAt", getI64Encoder()],
     ["amount", getU64Encoder()],
-    ["reserved", fixEncoderSize(getBytesEncoder(), 8)],
+    ["reserved", fixEncoderSize(getBytesEncoder(), 72)],
   ]);
 }
 
@@ -97,7 +97,7 @@ export function getJoinDecoder(): FixedSizeDecoder<Join> {
     ["index", getU32Decoder()],
     ["joinedAt", getI64Decoder()],
     ["amount", getU64Decoder()],
-    ["reserved", fixDecoderSize(getBytesDecoder(), 8)],
+    ["reserved", fixDecoderSize(getBytesDecoder(), 72)],
   ]);
 }
 
@@ -157,5 +157,5 @@ export async function fetchAllMaybeJoin(
 }
 
 export function getJoinSize(): number {
-  return 96;
+  return 160;
 }

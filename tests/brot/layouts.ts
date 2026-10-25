@@ -2,13 +2,16 @@
  * Purpose: the byte layouts of the program's accounts, instruction arguments and events, field by
  *          field in the order of the Rust structs, with one encoder and one decoder for all of them.
  *          tests/brot/idl.test.ts (lane F) compares them with the Shank IDL.
- * Version: 0.0.1
- * Sprint:  02 (pot core on Pinocchio); frozen at the sprint's opening with the program's contract
+ * Version: 0.0.2 (Sprint 23: arrays of scalars and of structs, for the v2 config's tier table and kind slots)
+ * Sprint:  02 (pot core on Pinocchio); frozen at the sprint's opening with the program's contract; 23
  */
 import { getAddressDecoder, getAddressEncoder, type Address } from "@solana/kit";
 
 type Scalar = "u8" | "bool" | "u16" | "u32" | "u64" | "i32" | "i64" | "i128" | "pubkey";
-export type FieldType = Scalar | { bytes: number } | { pubkeys: number } | { struct: Layout };
+/** An array's item: a scalar or a struct (byte and key arrays keep their own forms). */
+export type ItemType = Scalar | { struct: Layout };
+export type FieldType =
+  Scalar | { bytes: number } | { pubkeys: number } | { struct: Layout } | { array: ItemType; len: number };
 export type Layout = readonly (readonly [string, FieldType])[];
 
 const SCALAR_SIZE: Record<Scalar, number> = {
@@ -27,6 +30,7 @@ export function sizeOf(field: FieldType): number {
   if (typeof field === "string") return SCALAR_SIZE[field];
   if ("bytes" in field) return field.bytes;
   if ("pubkeys" in field) return 32 * field.pubkeys;
+  if ("array" in field) return field.len * sizeOf(field.array);
   return layoutSize(field.struct);
 }
 export const layoutSize = (layout: Layout) => layout.reduce((n, [, f]) => n + sizeOf(f), 0);
@@ -55,6 +59,14 @@ export function decode(layout: Layout, data: Uint8Array, start = 0): Record<stri
       out[name] = data.slice(at, at + type.bytes);
     } else if ("pubkeys" in type) {
       out[name] = Array.from({ length: type.pubkeys }, (_, i) => readScalar(view, data, at + 32 * i, "pubkey"));
+    } else if ("array" in type) {
+      const item = type.array;
+      const size = sizeOf(item);
+      out[name] = Array.from({ length: type.len }, (_, i) =>
+        typeof item === "string"
+          ? readScalar(view, data, at + size * i, item)
+          : decode(item.struct, data, at + size * i),
+      );
     } else {
       out[name] = decode(type.struct, data, at);
     }
@@ -98,7 +110,14 @@ export function encode(layout: Layout, values: Record<string, any>): Uint8Array 
       else if ("bytes" in type) data.set(v as Uint8Array, at);
       else if ("pubkeys" in type)
         (v as Address[]).forEach((a, i) => data.set(getAddressEncoder().encode(a), at + 32 * i));
-      else data.set(encode(type.struct, v), at);
+      else if ("array" in type) {
+        const item = type.array;
+        const size = sizeOf(item);
+        (v as unknown[]).forEach((x, i) => {
+          if (typeof item === "string") writeScalar(view, data, at + size * i, item, x);
+          else data.set(encode(item.struct, x as Record<string, any>), at + size * i);
+        });
+      } else data.set(encode(type.struct, v), at);
     }
     at += sizeOf(type);
   }

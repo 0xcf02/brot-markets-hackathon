@@ -11,14 +11,15 @@ import { describe, expect, test } from "bun:test";
 
 import { chargeSealedEntry, isRefusal, SOL_USD_ACCOUNT, sealedEntryQuote, type OpeningParams } from "@brot/sdk/read";
 
-import { DEFAULT_PARAMS, openingLamports, SOL_CHARGED } from "../brot/flows";
+import { DEFAULT_PARAMS, DEFAULT_TIERS, openingLamports, SOL_CHARGED } from "../brot/flows";
 import * as P from "../brot/program";
 import { fixtureBytes } from "../brot/readers";
 import { PRICE_OFFSETS, START_TIME } from "../brot/setup";
 
 const PARAMS: OpeningParams = {
-  openingFeeUsd: DEFAULT_PARAMS.opening_fee_usd,
-  openingPrizeBps: DEFAULT_PARAMS.opening_prize_bps,
+  // Until Sprint 24 a sealed entry is floored and split by the Loaf tier (Sprint 23).
+  openingFeeUsd: DEFAULT_TIERS.tiers[0].price_usd,
+  openingPrizeBps: DEFAULT_TIERS.tiers[0].prize_bps,
   maxPriceAge: DEFAULT_PARAMS.max_price_age,
   maxPriceConfBps: DEFAULT_PARAMS.max_price_conf_bps,
 };

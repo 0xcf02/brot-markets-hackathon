@@ -17,6 +17,6 @@ export function decodeSealedFee(account: RawAccount): SealedFee {
   if (account.owner !== PROGRAM_ID) throw new AccountRefused("WrongOwner", "sealedFee");
   if (account.data.length !== ACCOUNT_LEN.sealedFee) throw new AccountRefused("WrongLength", "sealedFee");
   if (account.data[0] !== ACCOUNT_TAG.sealedFee) throw new AccountRefused("WrongTag", "sealedFee");
-  if (account.data[1] !== LAYOUT_VERSION) throw new AccountRefused("WrongLayoutVersion", "sealedFee");
+  if (account.data[1] !== LAYOUT_VERSION.sealedFee) throw new AccountRefused("WrongLayoutVersion", "sealedFee");
   return getSealedFeeDecoder().decode(account.data);
 }

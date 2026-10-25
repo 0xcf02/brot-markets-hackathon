@@ -30,7 +30,7 @@ describe("join adds an entry", () => {
     expect([created.owner, created.lamports, created.data.length]).toEqual([P.PROGRAM_ID, rent, ENTRY_LEN]);
     expect(await readEntry(w, campaign, baker.address)).toMatchObject({
       tag: P.AccountTag.Entry,
-      version: 1,
+      version: P.LAYOUT_VERSION.Entry,
       bump: await entryBump(campaign, baker.address),
       is_first: true,
       campaign,

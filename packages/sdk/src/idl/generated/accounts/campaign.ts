@@ -54,6 +54,8 @@ import {
   getContestStageEncoder,
   getDirectionDecoder,
   getDirectionEncoder,
+  getOriginDecoder,
+  getOriginEncoder,
   getOutcomeDecoder,
   getOutcomeEncoder,
   getReaderKindDecoder,
@@ -68,6 +70,8 @@ import {
   type ContestStageArgs,
   type Direction,
   type DirectionArgs,
+  type Origin,
+  type OriginArgs,
   type Outcome,
   type OutcomeArgs,
   type ReaderKind,
@@ -92,7 +96,7 @@ export type Campaign = {
   settleMode: SettleMode;
   voidReason: VoidReason;
   contestStage: ContestStage;
-  creatorIsTeam: boolean;
+  origin: Origin;
   metLate: boolean;
   creatorShareSettled: boolean;
   feeCollected: boolean;
@@ -145,6 +149,7 @@ export type Campaign = {
   oneSidedFees: bigint;
   creatorShareReserved: bigint;
   sealedFeesOpen: number;
+  reserved: ReadonlyUint8Array;
 };
 
 export type CampaignArgs = {
@@ -159,7 +164,7 @@ export type CampaignArgs = {
   settleMode: SettleModeArgs;
   voidReason: VoidReasonArgs;
   contestStage: ContestStageArgs;
-  creatorIsTeam: boolean;
+  origin: OriginArgs;
   metLate: boolean;
   creatorShareSettled: boolean;
   feeCollected: boolean;
@@ -212,6 +217,7 @@ export type CampaignArgs = {
   oneSidedFees: number | bigint;
   creatorShareReserved: number | bigint;
   sealedFeesOpen: number;
+  reserved: ReadonlyUint8Array;
 };
 
 /** Gets the encoder for {@link CampaignArgs} account data. */
@@ -228,7 +234,7 @@ export function getCampaignEncoder(): FixedSizeEncoder<CampaignArgs> {
     ["settleMode", getSettleModeEncoder()],
     ["voidReason", getVoidReasonEncoder()],
     ["contestStage", getContestStageEncoder()],
-    ["creatorIsTeam", getBooleanEncoder()],
+    ["origin", getOriginEncoder()],
     ["metLate", getBooleanEncoder()],
     ["creatorShareSettled", getBooleanEncoder()],
     ["feeCollected", getBooleanEncoder()],
@@ -281,6 +287,7 @@ export function getCampaignEncoder(): FixedSizeEncoder<CampaignArgs> {
     ["oneSidedFees", getU64Encoder()],
     ["creatorShareReserved", getU64Encoder()],
     ["sealedFeesOpen", getU32Encoder()],
+    ["reserved", fixEncoderSize(getBytesEncoder(), 512)],
   ]);
 }
 
@@ -298,7 +305,7 @@ export function getCampaignDecoder(): FixedSizeDecoder<Campaign> {
     ["settleMode", getSettleModeDecoder()],
     ["voidReason", getVoidReasonDecoder()],
     ["contestStage", getContestStageDecoder()],
-    ["creatorIsTeam", getBooleanDecoder()],
+    ["origin", getOriginDecoder()],
     ["metLate", getBooleanDecoder()],
     ["creatorShareSettled", getBooleanDecoder()],
     ["feeCollected", getBooleanDecoder()],
@@ -351,6 +358,7 @@ export function getCampaignDecoder(): FixedSizeDecoder<Campaign> {
     ["oneSidedFees", getU64Decoder()],
     ["creatorShareReserved", getU64Decoder()],
     ["sealedFeesOpen", getU32Decoder()],
+    ["reserved", fixDecoderSize(getBytesDecoder(), 512)],
   ]);
 }
 
@@ -410,5 +418,5 @@ export async function fetchAllMaybeCampaign(
 }
 
 export function getCampaignSize(): number {
-  return 512;
+  return 1024;
 }

@@ -114,7 +114,7 @@ describe("settle_sealed_fee", () => {
     const before = (await sealedState(w, sponsor.address, campaign)).sponsor;
     expectOk(await sealedEntry(w, sponsor, campaign, { side: P.Side.Yes }));
     const rents = before - balance(w, sponsor.address) - sealedCharge(500n).paid;
-    expect(rents).toBe(rentFor(w, 116) + rentFor(w, 96));
+    expect(rents).toBe(rentFor(w, 192) + rentFor(w, 160)); // the v2 Entry and Join (Sprint 23)
     expect(balance(w, sealedFee)).toBe(rent + SOL + fee);
     expectOk(await join(w, bruno, campaign, { side: P.Side.No, amount: SOL }));
     await resolve(w, campaign, "yes");

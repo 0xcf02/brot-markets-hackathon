@@ -10,7 +10,7 @@
  * Version: 0.3.0 (the opening's cost and the countdown; 0.2.0, the pot and the team flag; 0.1.1, the sentence's fields)
  * Sprint:  12 (site: my entries and campaign states); the sixth kind's site
  */
-import { bytesToHex, Direction, ReaderKind, type DecodedEvent } from "@brot/sdk/read";
+import { bytesToHex, Direction, openedByTeam, ReaderKind, type DecodedEvent } from "@brot/sdk/read";
 
 import { sentenceOf, type SentenceInput } from "../campaigns/sentence";
 import { stateChip, type ChipState } from "../campaign-page/format";
@@ -128,7 +128,7 @@ function rowOf(
     payout,
     opener,
     pot: { yes: c.poolYes, no: c.poolNo, prize: c.prizeLamports, shareBps: c.creatorShareBps },
-    team: c.creatorIsTeam,
+    team: openedByTeam(c),
     opening: isCreator ? { paid: c.openingPaidLamports, at: opened?.blockTime ?? c.opensAt } : null,
     clock: clockOf(c, chip, chainTime.unixTimestamp),
     pending: payout.kind === "owed" || ownerOwed,

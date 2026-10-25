@@ -13,6 +13,7 @@
  */
 import {
   ContestStage,
+  openedByTeam,
   Outcome,
   SOL_USD_FEED_HEX,
   Status,
@@ -75,7 +76,7 @@ export function exposureHigh(total: bigint, campaigns: number, t: WatchThreshold
 
 export function teamOpenings(campaigns: readonly OpenCampaign[], now: bigint, t: WatchThresholds): Finding[] {
   return campaigns
-    .filter(({ campaign: c }) => c.creatorIsTeam && now - c.opensAt <= t.teamOpeningLookbackSeconds)
+    .filter(({ campaign: c }) => openedByTeam(c) && now - c.opensAt <= t.teamOpeningLookbackSeconds)
     .map(({ address, campaign: c }) => ({
       kind: "team_key_opening" as const,
       key: address,

@@ -89,7 +89,7 @@ export function getEntryEncoder(): FixedSizeEncoder<EntryArgs> {
     ["joinsTallied", getU32Encoder()],
     ["lateYes", getU64Encoder()],
     ["lateNo", getU64Encoder()],
-    ["reserved", fixEncoderSize(getBytesEncoder(), 8)],
+    ["reserved", fixEncoderSize(getBytesEncoder(), 84)],
   ]);
 }
 
@@ -108,7 +108,7 @@ export function getEntryDecoder(): FixedSizeDecoder<Entry> {
     ["joinsTallied", getU32Decoder()],
     ["lateYes", getU64Decoder()],
     ["lateNo", getU64Decoder()],
-    ["reserved", fixDecoderSize(getBytesDecoder(), 8)],
+    ["reserved", fixDecoderSize(getBytesDecoder(), 84)],
   ]);
 }
 
@@ -168,5 +168,5 @@ export async function fetchAllMaybeEntry(
 }
 
 export function getEntrySize(): number {
-  return 116;
+  return 192;
 }

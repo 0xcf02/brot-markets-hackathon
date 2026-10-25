@@ -16,7 +16,7 @@ import { createSolanaRpc, signTransactionMessageWithSigners, type Instruction } 
 import { ACCOUNT_LEN, Side } from "@brot/sdk/read";
 import { prepareSealedEntry, type PreparedSealedEntry } from "@brot/sdk/tx";
 
-import { DEFAULT_PARAMS, readCampaign, SOL_CHARGED, SOL_PRICE } from "../brot/flows";
+import { loafOnly, readCampaign, SOL_CHARGED, SOL_PRICE, tier } from "../brot/flows";
 import * as I from "../brot/instructions";
 import * as P from "../brot/program";
 import { readSealedFee, sealedCharge, sealedWorld } from "../brot/sealed-support";
@@ -123,7 +123,7 @@ describe("a sealed entry is prepared, then signed", () => {
   test("the creation rules change between the preparation and the landing: the signed entry is refused", async () => {
     const { w, admin, sponsor, campaign, prepare } = await preparing();
     const prepared = ready(await prepare());
-    expectOk(await send(w, [await I.setCreationParamsIx(admin, { ...DEFAULT_PARAMS, opening_prize_bps: 9_500 })]));
+    expectOk(await send(w, [await I.setTiersIx(admin, loafOnly(tier(500n, 9_500, 100)))]));
     // The prepared instruction, with the arguments it was signed with (the kit's `send` renews the blockhash).
     const signedIx = prepared.message.instructions[0] as Instruction;
     expectError(await send(w, [signedIx]), "CreationParamsChanged");
@@ -138,7 +138,7 @@ describe("a sealed entry is prepared, then signed", () => {
     const { w, admin, prepare } = await preparing();
     // Approved at version 0 (a 10% fee); the answer never comes; the admin moves the split to 95/5 (version 1).
     const first = ready(await prepare());
-    expectOk(await send(w, [await I.setCreationParamsIx(admin, { ...DEFAULT_PARAMS, opening_prize_bps: 9_500 })]));
+    expectOk(await send(w, [await I.setTiersIx(admin, loafOnly(tier(500n, 9_500, 100)))]));
     const saved = {
       expectedEntryTotal: first.expectedEntryTotal,
       expectedParamsVersion: first.expectedParamsVersion,
