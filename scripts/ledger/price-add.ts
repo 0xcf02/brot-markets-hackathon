@@ -1,0 +1,39 @@
+/**
+ * Purpose: a person's SOL/USD price for a gap of the price ledger (Sprint 31; services/ledger/src/prices/recorder.ts):
+ *          the chain cannot give back an account's past bytes, so when neither the recorder nor Hermes holds a price near
+ *          a join with PRICE_MISSING or a statement's cut-off, a person adds one from a named source with a note, and
+ *          every valuation that uses it says so (`rule: manual`). Refused over a recorded price at the same publish time,
+ *          a price that is not positive, or a missing source, note or name. Writes the price ledger only.
+ * Version: 0.0.1
+ * Sprint:  31 (the price ledger)
+ *
+ * Run (as the ledger's user): bun scripts/ledger/price-add.ts --ledger <prices.sqlite> --publish-time <unix seconds> \
+ *   --price <integer> --exponent <e.g. -8> --source "<where it was read>" --note "<why>" --by <who>
+ */
+import { PRICES } from "../../services/ledger/src/domains";
+import { addManualPrice } from "../../services/ledger/src/prices/recorder";
+import { openDomain } from "../../services/ledger/src/store";
+import { existing, need, parseFlags, runCommand, UsageError } from "../payouts/common";
+
+export async function priceAddCommand(
+  argv: readonly string[],
+  now = () => Math.floor(Date.now() / 1_000),
+): Promise<string> {
+  const flags = parseFlags(argv, ["ledger", "publish-time", "price", "exponent", "source", "note", "by"], []);
+  const [time, price, exponent] = [need(flags, "publish-time"), need(flags, "price"), need(flags, "exponent")];
+  if (!/^\d{1,12}$/.test(time)) throw new UsageError("--publish-time must be Unix seconds");
+  if (!/^\d{1,20}$/.test(price)) throw new UsageError("--price must be a whole number (the price's mantissa)");
+  if (!/^-?\d{1,2}$/.test(exponent)) throw new UsageError("--exponent must be a small integer, such as -8");
+  const ledger = openDomain(existing(flags, "ledger"), PRICES);
+  try {
+    addManualPrice(ledger, {
+      ...{ publishTime: Number(time), price: BigInt(price), exponent: Number(exponent) },
+      ...{ source: need(flags, "source"), note: need(flags, "note"), addedBy: need(flags, "by"), addedAt: now() },
+    });
+    return `Added a manual price at ${time}: ${price} × 10^${exponent} USD per SOL.\n`;
+  } finally {
+    ledger.close();
+  }
+}
+
+if (import.meta.main) await runCommand(() => priceAddCommand(process.argv.slice(2)));
