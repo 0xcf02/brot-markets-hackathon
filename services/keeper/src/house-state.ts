@@ -6,11 +6,14 @@
  *          the old one, so a crash never leaves half a file; a file that does not parse stops the house opener rather
  *          than draw new ids over the ones it holds, since a retry with the same id is what makes a second send harmless
  *          (the program refuses a campaign id twice, and a question twice). It holds no key and no money; every opening
- *          it made is on-chain, so it is not a K-05 exception. The newest 500 records are kept.
- * Version: 0.0.1
+ *          it made is on-chain, so it is not a K-05 exception. The newest 500 records are kept. Since the fix round each
+ *          save is flushed to the disk (fsync of the file, then of its directory) before it returns, so the id is
+ *          durable before the send, not only written.
+ * Version: 0.0.2 (the fix round: fsync)
  * Sprint:  31 (keeper v5, the house opener)
  */
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, fsyncSync, openSync, readFileSync, renameSync, writeSync } from "node:fs";
+import { dirname } from "node:path";
 
 export type HouseRecord = {
   name: string;
@@ -45,10 +48,28 @@ export function loadState(path: string): HouseState {
   return state;
 }
 
+/** Writes `text` to `path` and flushes it to the disk before returning. */
+function writeDurably(path: string, text: string): void {
+  const fd = openSync(path, "w", 0o600);
+  try {
+    writeSync(fd, text);
+    fsyncSync(fd);
+  } finally {
+    closeSync(fd);
+  }
+}
+
+/** The state on the disk, flushed (the file, then its directory's rename) before the caller sends anything. */
 export function saveState(path: string, state: HouseState): void {
   const kept = { version: 1 as const, openings: state.openings.slice(-KEEP) };
-  writeFileSync(`${path}.tmp`, `${JSON.stringify(kept, null, 1)}\n`, { mode: 0o600 });
+  writeDurably(`${path}.tmp`, `${JSON.stringify(kept, null, 1)}\n`);
   renameSync(`${path}.tmp`, path);
+  const dir = openSync(dirname(path), "r");
+  try {
+    fsyncSync(dir);
+  } finally {
+    closeSync(dir);
+  }
 }
 
 /** The record of an item's period, if any. */

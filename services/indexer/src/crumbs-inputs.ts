@@ -4,11 +4,13 @@
  *          the Crumbs rule counts: the on-time losing lamports the baker paid itself and their USD value as the program
  *          recorded it at entry (`usd_micros`, locked [FD 2026-10-25]). Left out, and summed apart: late joins
  *          (refunded whole), seeder joins and voucher-funded joins (they earn none [FD 2026-10-25]); a refund, a
- *          one-sided pot or a void gives no row at all. A join whose price was missing (PRICE_MISSING: `usd_micros` 0)
- *          is counted apart, with its lamports, for the price ledger to value (services/ledger, valuation.ts). A baker
- *          is held, with the reason, when a losing join's lateness is not known (no block time) or when the late
- *          lamports the indexer reads from block times differ from the program's own `LateTallied` totals. Pure.
- * Version: 0.0.1
+ *          one-sided pot or a void gives no row at all. The rule reads each join's own SEEDER flag, never the wallet: a
+ *          seeder wallet's regular directional entry, made as a standard user, earns Crumbs normally (decision B,
+ *          Ronaldo 2026-10-25). A join whose price was missing (PRICE_MISSING: `usd_micros` 0) is counted apart, with
+ *          its lamports, for the price ledger to value (services/ledger, valuation.ts). A baker is held, with the
+ *          reason, when a losing join's lateness is not known (no block time) or when the late lamports the indexer
+ *          reads from block times differ from the program's own `LateTallied` totals. Pure.
+ * Version: 0.0.2 (the fix round: decision B written down)
  * Sprint:  31 (indexer v3)
  *
  * The balance itself (1 Crumb per US$1), the redemptions and the fund are Sprint 32's, in the ledger service, and a

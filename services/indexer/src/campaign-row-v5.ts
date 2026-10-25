@@ -5,10 +5,10 @@
  *          order as the program moves its account: each join's Turbo, seeder and voucher amounts by side (a
  *          `VoucherUsed` is a join), the late totals of `LateTallied`, the added prizes (`SponsorPrizeAdded`: the pot
  *          part and Brot's part, the third-party count) and what `SponsorPrizeSettled` returned, finalize's Turbo
- *          snapshot, the Turbo and voucher principal of each `EntrySettled`, `FeeCollected`'s parts, a creator's cancel
+ *          snapshot (and, since the fix round, its sponsor prize), the Turbo and voucher principal of each `EntrySettled`, `FeeCollected`'s parts, a creator's cancel
  *          (`CampaignCancelled`: Void for `CreatorCancelled`, refunded, the credit burned or not) and the YES proof's
  *          publish time of the last `CampaignResolved` (the late rule's cut-off). Pure.
- * Version: 0.0.1
+ * Version: 0.0.2 (the fix round: the finalized sponsor prize)
  * Sprint:  31 (indexer v3)
  */
 import {
@@ -67,6 +67,8 @@ export type CampaignRowV5 = {
   turbo_fee_collected: string | null;
   cancelled: number;
   credit_burned: number;
+  /** `CampaignFinalized`'s sponsor prize, as the program snapshot it (the fix round); null until finalized. */
+  finalized_sponsor_prize_lamports: string | null;
 };
 
 /** The columns' own defaults (schema.ts): a Paid SOL opening with no v5 term, every total at zero. */
@@ -79,6 +81,7 @@ export const V5_DEFAULTS: CampaignRowV5 = {
   ...{ late_yes: "0", late_no: "0", turbo_winning: null, turbo_losing: null, turbo_fee: null },
   ...{ turbo_distributable: null, turbo_paid_out: "0", voucher_to_fee: "0", fee_collected: null },
   ...{ opening_fee_kept: null, house_share: null, turbo_fee_collected: null, cancelled: 0, credit_burned: 0 },
+  finalized_sponsor_prize_lamports: null,
 };
 
 /** The opening's v5 terms and every total at zero, from its `CampaignOpened`. */
@@ -149,6 +152,7 @@ export function applyV5(row: CampaignRowV5, event: DecodedEvent): boolean {
       row.turbo_losing = event.data.turboLosing.toString();
       row.turbo_fee = event.data.turboFee.toString();
       row.turbo_distributable = event.data.turboDistributable.toString();
+      row.finalized_sponsor_prize_lamports = event.data.sponsorPrizeLamports.toString();
       return false;
     case "EntrySettled":
       add(row, "turbo_paid_out", event.data.turboAmount);

@@ -9,7 +9,7 @@
  *          Since slice 3, the home page's order (`/api/v1/ranking`); a campaign's activity and chance and a wallet's
  *          entries come in pages, each answer with `next_before` (the `?before=` of the page before it, or null on the
  *          last page): a campaign's lists by `seq`, a wallet's rows by its first entry's place in the chain.
- *          Since v5 (Sprint 31), each entry's flags (sponsor, seeder, voucher, Turbo, house) and the settlement roles
+ *          Since v5 (Sprint 31), each entry's flags (sponsor, sealed, seeder, voucher, Turbo, house) and the settlement roles
  *          of a co-creator and a sponsor, added; the openings' labels for the read API are in indexer-openings.ts.
  * Version: 0.4.0 (Sprint 31: the v5 flags and roles, added; 0.3.0, the pages' `next_before`; 0.2.0, the ranking)
  * Sprint:  08 (indexer, API, relay and points), slices 2 and 3; 31 (indexer v3)
@@ -41,8 +41,10 @@ export const EntryItemSchema = z.object({
   is_creator: z.boolean(),
   pool_yes_after: Lamports,
   pool_no_after: Lamports,
-  /** Since v5 (Sprint 31): a sponsor of this campaign entered (a prize's, the creator's own aside, or a sealed entry's). */
+  /** Since v5 (Sprint 31): a sponsor of this campaign entered (a third-party prize's; the creator's own aside). */
   is_sponsor: z.boolean(),
+  /** A sealed entry's maker entered (its own flag, never `is_sponsor`). */
+  is_sealed: z.boolean(),
   /** A seeder's join (the program's SEEDER flag). */
   is_seeder: z.boolean(),
   /** A voucher's join: the whole amount came from a voucher. */

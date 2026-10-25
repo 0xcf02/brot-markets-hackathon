@@ -8,8 +8,10 @@
  *          change only by adding), each shaped as its schema in @brot/sdk/schemas (read-api.ts). The indexer's read
  *          routes (activity, chance, recent activity, a wallet's entries, the ranking) go to it through
  *          indexer-proxy.ts, matched before the 404 (the founder's routing answer (a), 2026-10-13). Since Sprint 31 a
- *          campaign carries its v5 fields and the team label the indexer decided at its opening (team-labels.ts).
- *          No route takes a wallet as a parameter.
+ *          campaign carries its v5 fields and the team label the indexer decided at its opening (team-labels.ts; while
+ *          it lags, the config's team now). The only wallet route is Sprint 08's `/api/v1/wallets/:address/entries`,
+ *          forwarded to the indexer: public chain data, unchanged; no v5 field (no Crumbs, no `usd_micros` sum) is
+ *          added to it, and a Crumbs balance is served by no route of this API.
  * Version: 0.6.0 (Sprint 31: the v5 fields, the indexer's label; 0.5.1, Sprint 23's review: the snapshot's team;
  *          0.5.0, the indexer's routes forwarded; 0.4.0, health.ts; 0.3.2, 2b; 0.3.1, names and price)
  * Sprint:  08 (indexer and API, hackathon MVP; the third part); 13; 23; 31
@@ -53,6 +55,7 @@ const campaignOf = (snap: Snapshot, row: Row, labels: TeamLabels | undefined) =>
   toCampaign(row, {
     teamLabel: labels?.labelOf(row.address.toString(), row.campaign.id, row.campaign.opensAt) ?? null,
     sponsors: snap.sponsors?.get(row.address.toString()) ?? [],
+    team: snap.team?.map(String) ?? null,
   });
 
 const json = (body: unknown, status: number, cors: string) =>

@@ -5,8 +5,9 @@
  *          way, by campaign, for the sponsors of the campaign's JSON; since Sprint 08's third part, whether the program
  *          halted entries (`GlobalConfig.operating_level`) and the slot of its last deploy (ProgramData), each read on
  *          its own: a failure leaves it unknown (null) and never fails the snapshot. Keeps no state; the store holds the
- *          last snapshot. The team label is the indexer's (team-labels.ts), never the config's current team.
- * Version: 0.3.0 (Sprint 31: the prize sponsors; the config's team no longer read for the label; 0.2.2, Sprint 23's
+ *          last snapshot. The team label is the indexer's (team-labels.ts); the config's current team is read only for
+ *          its fallback while the indexer has no label for an opening (the fix round).
+ * Version: 0.3.0 (Sprint 31: the prize sponsors; the config's team only as the label's fallback; 0.2.2, Sprint 23's
  *          review: the config's team; 0.2.1, the tag byte in the filter; 0.2.0, the operating level and the deploy slot)
  * Sprint:  08 (indexer and API, hackathon MVP; the third part); 23; 31 (the API DTOs)
  *
@@ -25,6 +26,7 @@ import {
   publicState,
   readChainTime,
   readProgramDeploy,
+  teamOf,
   type Campaign,
   type GlobalConfig,
   type PrizeSponsor,
@@ -44,6 +46,11 @@ export type Snapshot = {
   sponsors?: ReadonlyMap<string, readonly PrizeSponsor[]>;
   /** The program halted entries (operating level not Normal); null or absent when its config was not read. */
   entriesHalted?: boolean | null;
+  /**
+   * The config's team keys in use now: only the fallback of a campaign's team label while the indexer has no label
+   * for its opening (the fix round); null or absent when the config was not read.
+   */
+  team?: readonly Address[] | null;
   /** The slot of the program's last deploy (ProgramData); null or absent when it was not read. */
   deploySlot?: bigint | null;
 };
@@ -97,5 +104,15 @@ export async function takeSnapshot(rpc: SolanaRpc): Promise<Snapshot> {
     (sponsors.get(value.campaign) ?? sponsors.set(value.campaign, []).get(value.campaign)!).push(value);
   const [config, deploySlot] = await Promise.all([readConfig(rpc), readDeploySlot(rpc)]);
   const entriesHalted = config ? config.operatingLevel !== OperatingLevel.Normal : null;
-  return { takenAt: new Date().toISOString(), asOfSlot: chain.slot, chain, rows, sponsors, entriesHalted, deploySlot };
+  const team = config ? teamOf(config) : null;
+  return {
+    takenAt: new Date().toISOString(),
+    asOfSlot: chain.slot,
+    chain,
+    rows,
+    sponsors,
+    entriesHalted,
+    team,
+    deploySlot,
+  };
 }

@@ -1,11 +1,12 @@
 /**
  * Purpose: the read API's `creator_is_team` (Sprint 23's scaffold review; Sprint 31, carried from its review), no
  *          cluster: a campaign's label is the indexer's, decided against the team in use at its `CampaignOpened`, read
- *          from the indexer's openings route and matched by address, id and opening time; the config's current team is
- *          never read, so a key added to the team later relabels nothing. While the indexer has no word on an opening
- *          (not read yet, a reused address, the indexer off or failing), only a house opening is the team's, and
- *          `creator_is_team_from` says `origin`. Through the list and the one-campaign routes, and health's error name.
- * Version: 0.1.0 (Sprint 31: the indexer's label; 0.0.1, Sprint 23: the config's team)
+ *          from the indexer's openings route and matched by address, id and opening time, so a key added to the team
+ *          later relabels nothing the indexer labelled. While the indexer has no word on an opening (not read yet, a
+ *          reused address, the indexer off or failing), a house opening or a creator in the config's team now is the
+ *          team's (`current_team`, the fix round), and with no config read only a house opening (`origin`). Through the
+ *          list and the one-campaign routes, and health's error name.
+ * Version: 0.2.0 (the fix round: the current team while the indexer lags; Sprint 31: the indexer's label)
  * Sprint:  23 (the scaffold's review round); 31 (the API DTOs)
  */
 import { describe, expect, test } from "bun:test";
@@ -73,6 +74,29 @@ describe("the read API's team label", () => {
     expect(rows.map((r) => toCampaign(r).creator_is_team)).toEqual([false, true, false]);
     expect(rows.map((r) => toCampaign(r).creator_is_team_from)).toEqual(["origin", "origin", "origin"]);
     expect(rows.map((r) => toCampaign(r, { teamLabel: true }).creator_is_team)).toEqual([true, true, true]);
+  });
+
+  test("while the indexer lags, the config's team now: a team key's paid opening is the team's at once", async () => {
+    const lagging = rows.map((r) => toCampaign(r, { team: [TEAM] }));
+    expect(lagging.map((c) => [c.creator_is_team, c.creator_is_team_from])).toEqual([
+      [true, "current_team"],
+      [true, "current_team"],
+      [false, "current_team"],
+    ]);
+    const { labels } = await served(indexer([[AT(4), 3, false]]));
+    const handle = createHandler(storeOf({ ...snap, team: [TEAM, OUTSIDE] } as unknown as Snapshot), {
+      corsOrigin: "*",
+      cluster: "devnet",
+      labels,
+    });
+    const list = (await (await handle(new Request("http://api.test/api/v1/campaigns"))).json()) as {
+      campaigns: { creator_is_team: boolean; creator_is_team_from: string }[];
+    };
+    expect(list.campaigns.map((c) => [c.creator_is_team, c.creator_is_team_from])).toEqual([
+      [true, "current_team"],
+      [true, "current_team"],
+      [false, "indexer"], // the indexer's word stands: OUTSIDE joined the team after it opened
+    ]);
   });
 
   test("the list and one campaign take the indexer's label at the opening; the current team is never read", async () => {

@@ -144,11 +144,15 @@ describe("the indexer's read routes", () => {
     expect(RecentActivitySchema.parse(await body("/api/v1/activity")).items).toHaveLength(2);
   });
 
-  test("a wallet's sides, its count and what reached it", async () => {
-    const w = WalletEntriesSchema.parse(await body(`/api/v1/wallets/${BAKER}/entries`));
+  test("a wallet's sides, its count and what reached it: Sprint 08's public chain data, no v5 field", async () => {
+    const raw = (await body(`/api/v1/wallets/${BAKER}/entries`)) as { items: Record<string, unknown>[] };
+    const w = WalletEntriesSchema.parse(raw);
     expect(w.items).toEqual([
       expect.objectContaining({ id: "42", yes: "3000000000", no: "0", entries: 1, received: "3891000000" }),
     ]);
+    // The only wallet route, unchanged since Sprint 08: no Crumbs, no USD value or sum, no v5 flag.
+    const sprint08 = ["campaign", "opening", "id", "kind", "status", "outcome", "yes", "no", "entries", "received"];
+    expect(Object.keys(raw.items[0]!).sort()).toEqual([...sprint08, "first_slot", "last_slot"].sort());
     expect(WalletEntriesSchema.parse(await body(`/api/v1/wallets/${NOBODY}/entries`)).items).toEqual([]);
   });
 

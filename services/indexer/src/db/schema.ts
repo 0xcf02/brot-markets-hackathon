@@ -65,7 +65,7 @@ export const SCHEMA: readonly string[] = [
     seeder_yes ${Z}, seeder_no ${Z}, turbo_yes ${Z}, turbo_no ${Z}, voucher_yes ${Z}, voucher_no ${Z},
     late_yes ${Z}, late_no ${Z}, turbo_winning TEXT, turbo_losing TEXT, turbo_fee TEXT, turbo_distributable TEXT,
     turbo_paid_out ${Z}, voucher_to_fee ${Z}, fee_collected TEXT, opening_fee_kept TEXT, house_share TEXT,
-    turbo_fee_collected TEXT, cancelled ${N0}, credit_burned ${N0},
+    turbo_fee_collected TEXT, cancelled ${N0}, credit_burned ${N0}, finalized_sponsor_prize_lamports TEXT,
     PRIMARY KEY (address, opening))`,
   `CREATE INDEX campaigns_id ON campaigns (id)`,
   `CREATE TABLE entries (
@@ -75,7 +75,7 @@ export const SCHEMA: readonly string[] = [
     pool_yes_after TEXT NOT NULL, pool_no_after TEXT NOT NULL, slot INTEGER NOT NULL, block_time INTEGER,
     flags ${N0}, turbo_amount ${Z}, usd_micros ${Z}, price_publish_time ${N0},
     is_turbo ${N0}, is_seeder ${N0}, is_voucher ${N0}, price_missing ${N0},
-    is_sponsor ${N0}, is_house ${N0}, voucher TEXT, late INTEGER,
+    is_sponsor ${N0}, is_sealed ${N0}, is_house ${N0}, voucher TEXT, late INTEGER,
     PRIMARY KEY (signature, ix_index, inner_index))`,
   `CREATE INDEX entries_baker ON entries (baker)`,
   `CREATE INDEX entries_campaign ON entries (campaign, opening, seq)`,

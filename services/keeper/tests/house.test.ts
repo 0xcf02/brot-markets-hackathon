@@ -5,8 +5,9 @@
  *          kinds, the minimum duration); and the cycle with a fake chain and landing: off while the builder is absent;
  *          the id persisted before the send, then the opening simulated and sent with the house opener as opener and the
  *          config's version; a second cycle in the same period does nothing; a lost answer retried with the same id and
- *          found on-chain; a refusal recorded and alerted, never retried; a dry run persists nothing.
- * Version: 0.0.1
+ *          found on-chain; a refusal read again (a lost send that landed is recorded so), else recorded and alerted, never
+ *          retried; a dry run persists nothing.
+ * Version: 0.0.2 (the fix round)
  * Sprint:  31 (keeper v5, the house opener)
  */
 import { afterAll, describe, expect, test } from "bun:test";
@@ -15,7 +16,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { generateKeyPairSigner, getBase64Decoder, type Instruction } from "@solana/kit";
 import {
-  ACCOUNT_LEN,
   ACCOUNT_TAG,
   campaignAddress,
   CLOCK_SYSVAR_ID,
@@ -111,13 +111,8 @@ async function context(statePath: string, outcome: ItemResult["outcome"], cfg = 
     alerter: { alert: (kind, key, detail) => (alerts.push({ kind, key, detail }), true) } as Alerter,
     land: async (_, items) => {
       expect(existsSync(statePath) || dryRun).toBe(true); // the id is on disk before the send
-      return items.map((i) => ({
-        key: i.key,
-        kind: i.kind,
-        outcome,
-        detail: outcome === "refused" ? "DuplicateQuestion" : null,
-        signature: "sig",
-      }));
+      const detail = outcome === "refused" ? "DuplicateQuestion" : null;
+      return items.map((i) => ({ key: i.key, kind: i.kind, outcome, detail, signature: "sig" }));
     },
   };
   return { ctx, built, alerts, payer, openOnChain };
@@ -170,7 +165,7 @@ describe("the house-opener module", () => {
     expect(built).toHaveLength(1);
   });
 
-  test("a lost answer is retried with the same id and found on-chain; a refusal is recorded and alerted", async () => {
+  test("a lost answer is retried with the same id and found on-chain; a refusal read again, then recorded and alerted", async () => {
     const statePath = join(dir, "state-b.json");
     const lost = await context(statePath, "failed");
     expect(await houseCycle(lost.ctx)).toMatchObject({ failed: 1 });
@@ -185,12 +180,19 @@ describe("the house-opener module", () => {
       { kind: "house_open_failed", key: "sol-daily:1", detail: expect.objectContaining({ outcome: "refused" }) },
     ]);
     expect(await houseCycle(refused.ctx)).toMatchObject({ due: 0 });
+    // A refusal of an id a lost earlier send opened: read again, it landed, and nothing is alerted.
+    const late = await context(join(dir, "state-e.json"), "refused");
+    const send = late.ctx.land!;
+    late.ctx.land = async (c, items) => (await late.openOnChain(late.built[0]!.id, c.payer.address), send(c, items));
+    expect(await houseCycle(late.ctx)).toMatchObject({ opened: 1, refused: 0 });
+    expect(late.alerts).toEqual([]);
   });
 
   test("a dry run persists nothing", async () => {
     const statePath = join(dir, "state-d.json");
-    const { ctx } = await context(statePath, "wouldSend", config(), true);
-    expect(await houseCycle(ctx)).toMatchObject({ wouldOpen: 1 });
+    expect(await houseCycle((await context(statePath, "wouldSend", config(), true)).ctx)).toMatchObject({
+      wouldOpen: 1,
+    });
     expect(existsSync(statePath)).toBe(false);
   });
 });

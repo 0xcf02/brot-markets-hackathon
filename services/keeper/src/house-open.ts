@@ -8,8 +8,10 @@
  *          `house_open_campaign` with its injected builder, **simulates, then sends** (landing.ts), and records what
  *          landed. A refusal or a failure raises `house_open_failed`; a retry in the same period reuses the id, so the
  *          program refuses a second opening. Off, with a log line, while `house_open_campaign`'s builder is absent (a
- *          stub until Sprint 25). A dry run simulates and persists nothing. It never sets a price or moves money.
- * Version: 0.0.1
+ *          stub until Sprint 25). A dry run simulates and persists nothing. It never sets a price or moves money. Since the
+ *          fix round a refusal is final only after the campaign is read again at its id: found, with the house as its
+ *          creator, the opening landed (a lost earlier send), and is recorded so.
+ * Version: 0.0.2 (the fix round: the re-read before `refused`)
  * Sprint:  31 (keeper v5, the house opener)
  */
 import {
@@ -99,8 +101,11 @@ export async function houseCycle(ctx: HouseContext): Promise<HouseReport> {
       save(); // the id is on disk before anything is sent
     }
     const id = BigInt(rec.id);
-    const existing = await fetchRaw(rpc, await campaignAddress(id));
-    if (existing && decodeCampaign(existing).creator === ctx.landing.payer.address) {
+    const onChain = async () => {
+      const raw = await fetchRaw(rpc, await campaignAddress(id));
+      return raw !== null && decodeCampaign(raw).creator === ctx.landing.payer.address;
+    };
+    if (await onChain()) {
       Object.assign(rec, { status: "landed", updated_at: wall() });
       save();
       continue;
@@ -114,13 +119,15 @@ export async function houseCycle(ctx: HouseContext): Promise<HouseReport> {
     const [result] = await land(ctx.landing, [{ key: `houseOpen:${name}:${due.period}`, kind: "houseOpen", ix }]);
     rec.tries += 1;
     rec.updated_at = wall();
-    if (result?.outcome === "landed") Object.assign(rec, { status: "landed", signature: result.signature ?? null });
-    if (result?.outcome === "refused") rec.status = "refused";
-    if (result?.outcome === "landed") report.opened += 1;
-    else if (result?.outcome === "wouldSend") report.wouldOpen += 1;
+    // A refusal can be the program refusing the id a lost earlier send already opened: re-read before it is final.
+    const outcome = result?.outcome === "refused" && (await onChain()) ? "landed" : result?.outcome;
+    if (outcome === "landed") Object.assign(rec, { status: "landed", signature: result?.signature ?? null });
+    if (outcome === "refused") rec.status = "refused";
+    if (outcome === "landed") report.opened += 1;
+    else if (outcome === "wouldSend") report.wouldOpen += 1;
     else {
-      report[result?.outcome === "refused" ? "refused" : "failed"] += 1;
-      const detail = { name, period: due.period, outcome: result?.outcome ?? "failed", detail: result?.detail ?? null };
+      report[outcome === "refused" ? "refused" : "failed"] += 1;
+      const detail = { name, period: due.period, outcome: outcome ?? "failed", detail: result?.detail ?? null };
       ctx.alerter.alert("house_open_failed", `${name}:${due.period}`, detail);
     }
     save();

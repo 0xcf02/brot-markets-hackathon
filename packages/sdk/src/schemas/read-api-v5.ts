@@ -71,8 +71,11 @@ export const CampaignV5Fields = {
   tier: z.enum(["None", "Loaf", "Batch", "Bakery", "unknown"]),
   currency: z.enum(["Sol", "Usdc", "unknown"]),
   credit_used: z.boolean(),
-  /** Where `creator_is_team` comes from: the indexer's team at the opening, or only the origin while it has none. */
-  creator_is_team_from: z.enum(["indexer", "origin"]),
+  /**
+   * Where `creator_is_team` comes from: the indexer's team at the opening; while it has none, the origin or the config's
+   * team now (`current_team`, added in the fix round); with no config read, the origin alone.
+   */
+  creator_is_team_from: z.enum(["indexer", "origin", "current_team"]),
   min_entry_lamports: Count,
   schedule: CampaignScheduleSchema,
   sponsors: CampaignSponsorsSchema,

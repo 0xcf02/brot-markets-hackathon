@@ -21,7 +21,15 @@ import * as V from "./fake-chain-v5";
 /** A valid 32-byte address for one base58 character. */
 const AT = (c: string) => `${"1".repeat(31)}${c}`;
 const [C1, C2, SPONSOR, SEEDER, BAKER, BAKER2] = [ADDR(2), ADDR(4), ADDR(5), ADDR(6), ADDR(7), AT("A")];
-const [TEAM, OPENER, VOUCHER, VOUCHER2, KOL] = [AT("B"), AT("C"), AT("D"), AT("E"), AT("F")];
+const [TEAM, OPENER, VOUCHER, VOUCHER2, KOL, C3, SEALER] = [
+  AT("B"),
+  AT("C"),
+  AT("D"),
+  AT("E"),
+  AT("F"),
+  AT("G"),
+  AT("H"),
+];
 const T0 = 1_800_000_000n;
 const F = V.JOIN_FLAGS;
 
@@ -42,22 +50,30 @@ const chain = (): Script => ({
     txOf("k", 20, [V.resolvedYes(C1, 9n, T0 + 19n)]),
     txOf("l", 21, [lateTallied(C1, 10n, BAKER, 0n, 300_000_000n)]),
     txOf("m", 22, [
-      V.finalizedV5(C1, 11n, SettleMode.Split, { winning: 0n, losing: SOL / 20n, fee: SOL / 100n, distributable: 0n }),
+      V.finalizedV5(
+        ...[C1, 11n, SettleMode.Split, { winning: 0n, losing: SOL / 20n, fee: SOL / 100n, distributable: 0n }],
+        4_250_000_000n,
+      ),
     ]),
-    txOf("n", 23, [V.entrySettled(C1, 12n, SPONSOR, 2n * SOL, SettleMode.Split)]),
-    txOf("o", 24, [V.feeCollected(C1, 13n, 380_000_000n, 0n, SOL / 100n)]),
-    txOf("p", 25, [V.prizeSettled(C1, 14n, SPONSOR, 0n)]),
+    txOf("n", 23, [
+      V.entrySettled(C1, 12n, SPONSOR, 2n * SOL, SettleMode.Split),
+      V.entrySettled(C1, 13n, BAKER2, 0n, SettleMode.Split, 0n, SOL / 5n), // a losing voucher join: its principal
+    ]),
+    txOf("o", 24, [V.feeCollected(C1, 14n, 380_000_000n, 50_000_000n, SOL / 100n)]),
+    txOf("p", 25, [V.prizeSettled(C1, 15n, SPONSOR, 0n)]),
     txOf("q", 26, [V.openedV5(C2, { id: 8n, origin: 1, creditUsed: true, creator: KOL })]),
     txOf("r", 27, [V.cancelledBy(C2, 1n, KOL, true)]),
     txOf("s", 28, [V.creditsSet(KOL, TEAM, 5, 1), V.voucherLoaded(VOUCHER2, BAKER, TEAM, SOL)]),
     txOf("t", 29, [V.creditsClosed(KOL, TEAM), V.voucherReclaimed(VOUCHER2, BAKER, TEAM, SOL)]),
+    txOf("u", 30, [V.openedV5(C3, { id: 9n })]),
+    txOf("v", 31, [V.sealedHeld(C3, 1n, SEALER), V.join(C3, 2n, SEALER, 0, SOL, [SOL, 0n], { usd: 150_000_000n })]),
   ],
 });
 
 async function ingested() {
   const store = openStore(":memory:");
   const ingest = createIngest(scripted(chain()).rpc, store, { readLive: noLive, pageSize: 1_000 });
-  expect(await ingest.refresh()).toMatchObject({ processed: 20, gaps: [] });
+  expect(await ingest.refresh()).toMatchObject({ processed: 22, gaps: [] });
   return store;
 }
 
@@ -80,7 +96,8 @@ describe("indexer v3 on the v5 events", () => {
         fee_collected: "380000000",
         turbo_fee_collected: "10000000",
       },
-      ...{ entries_open: 4, status: "Settling", cancelled: 0 },
+      ...{ house_share: "50000000", voucher_to_fee: "200000000", finalized_sponsor_prize_lamports: "4250000000" },
+      ...{ entries_open: 3, status: "Settling", cancelled: 0 },
     });
   });
 
@@ -105,6 +122,10 @@ describe("indexer v3 on the v5 events", () => {
     ]);
     expect(got[4]).toMatchObject({ voucher: VOUCHER, baker: BAKER2 });
     expect(got[2]).toMatchObject({ turbo_amount: "50000000", usd_micros: "100000000" });
+    // A third-party prize's sponsor is a sponsor; a sealed entry's maker is sealed, never a sponsor (the fix round).
+    const flags = "SELECT baker, is_sponsor, is_sealed FROM entries WHERE campaign = ? ORDER BY seq LIMIT 1";
+    expect(rows(store, flags, C1)).toEqual([{ baker: SPONSOR, is_sponsor: 1, is_sealed: 0 }]);
+    expect(rows(store, flags, C3)).toEqual([{ baker: SEALER, is_sponsor: 0, is_sealed: 1 }]);
   });
 
   test("the Crumbs inputs of the losing side: own on-time lamports, their USD, the missing prices apart", async () => {
@@ -124,6 +145,7 @@ describe("indexer v3 on the v5 events", () => {
     const store = await ingested();
     expect(rows(store, "SELECT recipient, role, paid FROM settlements WHERE campaign = ? ORDER BY seq", C1)).toEqual([
       { recipient: SPONSOR, role: "baker", paid: "2000000000" },
+      { recipient: BAKER2, role: "baker", paid: "0" },
       { recipient: SPONSOR, role: "sponsor", paid: "0" },
     ]);
     expect(rows(store, "SELECT sponsor, is_creator, settled, prize_lamports FROM sponsor_prizes")).toEqual([
