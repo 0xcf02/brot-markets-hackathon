@@ -71,7 +71,7 @@ describe("admin instructions", () => {
       // Zero at the initialization, their default: no role, no kind parameter; the reserve (V1's USDC included).
       roles: { credits_authority: ZERO, house_opener: ZERO, voucher_authority: ZERO },
       kind_params: { slots: Array(8).fill(0n) },
-      _reserved: new Uint8Array(366),
+      _reserved: new Uint8Array(358),
     });
 
     // Both accounts belong to the program, at their exact sizes and rent-exempt minimums (T19).

@@ -100,7 +100,14 @@ describe("powers table", () => {
     };
     // A stub that refuses every call until its lane, which maps it above and names its power in content/powers.md (a
     // new row needs the founders).
-    const PENDING: string[] = [];
+    // Sprint 23's scaffold: the stubs of these folders, refused until their sprints (V5-PROGRAM-SPEC section 4.2); the
+    // v5 powers table (section 10) names them when the site moves to v5.
+    const PENDING: string[] = [
+      "admin/set_usdc",
+      "campaigns/open_with_credit",
+      "campaigns/house_open_campaign",
+      "campaigns/creator_cancel_campaign",
+    ];
     const dir = `${import.meta.dir}/../../programs/brot-markets/src/instructions`;
     const files = ["admin", "campaigns", "resolution", "settlement"].flatMap((folder) =>
       [...new Bun.Glob("*.rs").scanSync({ cwd: `${dir}/${folder}` })]

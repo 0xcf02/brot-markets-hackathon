@@ -6,6 +6,7 @@
  * @see https://github.com/codama-idl/codama
  */
 
+export * from "./campaignCancelled";
 export * from "./campaignClosed";
 export * from "./campaignFinalized";
 export * from "./campaignOpened";
@@ -21,6 +22,9 @@ export * from "./contestOpened";
 export * from "./contestStage";
 export * from "./creationParams";
 export * from "./creatorShareSettled";
+export * from "./creditsClosed";
+export * from "./creditsSet";
+export * from "./currency";
 export * from "./direction";
 export * from "./entriesPaused";
 export * from "./entriesResumed";
@@ -44,8 +48,14 @@ export * from "./sealedFeeHeld";
 export * from "./sealedFeeSettled";
 export * from "./settleMode";
 export * from "./side";
+export * from "./sponsorPrizeAdded";
+export * from "./sponsorPrizeSettled";
 export * from "./status";
 export * from "./switches";
+export * from "./tier";
 export * from "./tierParams";
 export * from "./tierTable";
 export * from "./voidReason";
+export * from "./voucherLoaded";
+export * from "./voucherReclaimed";
+export * from "./voucherUsed";

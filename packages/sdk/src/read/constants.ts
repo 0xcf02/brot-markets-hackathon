@@ -2,17 +2,18 @@
  * Purpose: the program's address and the constants compiled into it that a client needs: seeds, other
  *          programs, code ceilings, price and reader bounds, account sizes, and the enums. Mirrors
  *          programs/brot-markets/src/constants.rs; tests/sdk/contract-source.test.ts compares the two.
- * Version: 0.2.0 (Sprint 23: the v2 sizes and a layout version per type, the v5 program's event authority, the
- *          bounds of the v2 config sections)
+ * Version: 0.3.0 (Sprint 23: the v2 sizes, a layout version per type, the v5 event authority, the sections' bounds;
+ *          the scaffold's accounts, seeds and features, ./constants-v5.ts)
  * Sprint:  05 (SDK); the sixth kind (`DbcGraduated`); the scaffold of Sprints 14–15 (2026-10-13); 23 (v5)
  *
- * The program address is read from the IDL, which shank-cli writes from `declare_id!` (Sprint 00's
- * carried item: "the SDK takes the program address from the IDL"). The time constants that differ in
- * a `drill` build are in ./math/schedule.ts.
+ * The program address is read from the IDL, which shank-cli writes from `declare_id!` (Sprint 00's carried item:
+ * "the SDK takes the program address from the IDL"). The `drill` time constants are in ./math/schedule.ts.
  */
 import { address, type Address } from "@solana/kit";
 
 import idl from "../idl/brot_markets.json";
+import { ACCOUNT_LEN_V5, ACCOUNT_TAG_V5, LAYOUT_VERSION_V5, SECTION_LIMITS_V5, SEEDS_V5 } from "./constants-v5";
+export * from "./constants-v5";
 
 export {
   ConfigChange,
@@ -44,6 +45,7 @@ export const SEEDS = {
   referral: "referral",
   sealedFee: "sealed",
   eventAuthority: "__event_authority",
+  ...SEEDS_V5,
 } as const;
 
 /** The PDA that signs the program's self-CPI events, and its bump (constants.rs, checked by a test). */
@@ -111,6 +113,7 @@ export const SECTION_LIMITS = {
   tierCreatorShareBpsMax: 200,
   entryPriceMaxAge: { min: 1, max: 600 },
   minEntryUsd: { min: 1n, max: 100n },
+  ...SECTION_LIMITS_V5,
   schedule: {
     minDuration: { min: 900, max: 31_536_000 },
     closeBps: { min: 1, max: 5_000 },
@@ -184,14 +187,12 @@ export const ACCOUNT_LEN = {
   feeVault: 0,
   referralLink: 96,
   sealedFee: 112,
+  ...ACCOUNT_LEN_V5,
 } as const;
-export const ACCOUNT_TAG = { globalConfig: 1, campaign: 2, entry: 3, join: 5, referralLink: 4, sealedFee: 6 } as const;
+const ACCOUNT_TAG_V2 = { globalConfig: 1, campaign: 2, entry: 3, join: 5, referralLink: 4, sealedFee: 6 } as const;
+export const ACCOUNT_TAG = { ...ACCOUNT_TAG_V2, ...ACCOUNT_TAG_V5 } as const;
 /** The layout version of each type (`state::layout_version`): the four reworked in Sprint 23 at 2, the others at 1. */
 export const LAYOUT_VERSION = {
-  globalConfig: 2,
-  campaign: 2,
-  entry: 2,
-  join: 2,
-  referralLink: 1,
-  sealedFee: 1,
+  ...{ globalConfig: 2, campaign: 2, entry: 2, join: 2, referralLink: 1, sealedFee: 1 },
+  ...LAYOUT_VERSION_V5,
 } as const satisfies Record<keyof typeof ACCOUNT_TAG, number>;

@@ -34,22 +34,40 @@ import {
 import {
   getCampaignCodec,
   getEntryCodec,
+  getFornadaCodec,
   getGlobalConfigCodec,
   getJoinCodec,
+  getOpeningCreditsCodec,
+  getPrizeSponsorCodec,
+  getQuestionMarkerCodec,
   getReferralLinkCodec,
   getSealedFeeCodec,
+  getTicketCodec,
+  getVoucherCodec,
   type Campaign,
   type CampaignArgs,
   type Entry,
   type EntryArgs,
+  type Fornada,
+  type FornadaArgs,
   type GlobalConfig,
   type GlobalConfigArgs,
   type Join,
   type JoinArgs,
+  type OpeningCredits,
+  type OpeningCreditsArgs,
+  type PrizeSponsor,
+  type PrizeSponsorArgs,
+  type QuestionMarker,
+  type QuestionMarkerArgs,
   type ReferralLink,
   type ReferralLinkArgs,
   type SealedFee,
   type SealedFeeArgs,
+  type Ticket,
+  type TicketArgs,
+  type Voucher,
+  type VoucherArgs,
 } from "../accounts";
 import {
   getAdminAcceptAdminInstruction,
@@ -65,16 +83,29 @@ import {
   getAdminSetSwitchesInstruction,
   getAdminSetTeamInstruction,
   getAdminSetTiersInstruction,
+  getAdminSetUsdcInstruction,
   getAdminTransferAdminInstruction,
   getCloseCampaignInstruction,
   getCollectFeeInstruction,
+  getCreatorCancelCampaignInstruction,
+  getCreditsCloseInstruction,
+  getCreditsSetInstruction,
   getFinalizeCampaignInstruction,
+  getFornadaBuyTicketInstruction,
+  getFornadaCloseInstruction,
+  getFornadaCreateInstruction,
+  getFornadaSettleInstruction,
+  getFornadaSettleTicketInstruction,
+  getHouseOpenCampaignInstruction,
   getRereadCampaignInstruction,
   getResolveCampaignInstruction,
+  getSeederJoinCampaignInstruction,
   getSettleCreatorShareInstruction,
   getSettleEntryInstruction,
   getSettlePrizeInstruction,
   getSettleSealedFeeInstruction,
+  getSettleSponsorPrizeInstruction,
+  getSponsorAddPrizeInstruction,
   getSponsorJoinCampaignInstruction,
   getSweepFeesInstruction,
   getTallyLateJoinsInstruction,
@@ -83,8 +114,12 @@ import {
   getTeamPauseEntriesInstruction,
   getTeamVoidCampaignInstruction,
   getUserJoinCampaignInstruction,
+  getUserJoinWithVoucherInstruction,
   getUserLinkReferrerInstruction,
   getUserOpenCampaignInstruction,
+  getUserOpenWithCreditInstruction,
+  getVoucherLoadInstruction,
+  getVoucherReclaimInstruction,
   parseAdminAcceptAdminInstruction,
   parseAdminDecideContestInstruction,
   parseAdminInitializeConfigInstruction,
@@ -98,16 +133,29 @@ import {
   parseAdminSetSwitchesInstruction,
   parseAdminSetTeamInstruction,
   parseAdminSetTiersInstruction,
+  parseAdminSetUsdcInstruction,
   parseAdminTransferAdminInstruction,
   parseCloseCampaignInstruction,
   parseCollectFeeInstruction,
+  parseCreatorCancelCampaignInstruction,
+  parseCreditsCloseInstruction,
+  parseCreditsSetInstruction,
   parseFinalizeCampaignInstruction,
+  parseFornadaBuyTicketInstruction,
+  parseFornadaCloseInstruction,
+  parseFornadaCreateInstruction,
+  parseFornadaSettleInstruction,
+  parseFornadaSettleTicketInstruction,
+  parseHouseOpenCampaignInstruction,
   parseRereadCampaignInstruction,
   parseResolveCampaignInstruction,
+  parseSeederJoinCampaignInstruction,
   parseSettleCreatorShareInstruction,
   parseSettleEntryInstruction,
   parseSettlePrizeInstruction,
   parseSettleSealedFeeInstruction,
+  parseSettleSponsorPrizeInstruction,
+  parseSponsorAddPrizeInstruction,
   parseSponsorJoinCampaignInstruction,
   parseSweepFeesInstruction,
   parseTallyLateJoinsInstruction,
@@ -116,8 +164,12 @@ import {
   parseTeamPauseEntriesInstruction,
   parseTeamVoidCampaignInstruction,
   parseUserJoinCampaignInstruction,
+  parseUserJoinWithVoucherInstruction,
   parseUserLinkReferrerInstruction,
   parseUserOpenCampaignInstruction,
+  parseUserOpenWithCreditInstruction,
+  parseVoucherLoadInstruction,
+  parseVoucherReclaimInstruction,
   type AdminAcceptAdminInput,
   type AdminDecideContestInput,
   type AdminInitializeConfigInput,
@@ -131,10 +183,20 @@ import {
   type AdminSetSwitchesInput,
   type AdminSetTeamInput,
   type AdminSetTiersInput,
+  type AdminSetUsdcInput,
   type AdminTransferAdminInput,
   type CloseCampaignInput,
   type CollectFeeInput,
+  type CreatorCancelCampaignInput,
+  type CreditsCloseInput,
+  type CreditsSetInput,
   type FinalizeCampaignInput,
+  type FornadaBuyTicketInput,
+  type FornadaCloseInput,
+  type FornadaCreateInput,
+  type FornadaSettleInput,
+  type FornadaSettleTicketInput,
+  type HouseOpenCampaignInput,
   type ParsedAdminAcceptAdminInstruction,
   type ParsedAdminDecideContestInstruction,
   type ParsedAdminInitializeConfigInstruction,
@@ -148,16 +210,29 @@ import {
   type ParsedAdminSetSwitchesInstruction,
   type ParsedAdminSetTeamInstruction,
   type ParsedAdminSetTiersInstruction,
+  type ParsedAdminSetUsdcInstruction,
   type ParsedAdminTransferAdminInstruction,
   type ParsedCloseCampaignInstruction,
   type ParsedCollectFeeInstruction,
+  type ParsedCreatorCancelCampaignInstruction,
+  type ParsedCreditsCloseInstruction,
+  type ParsedCreditsSetInstruction,
   type ParsedFinalizeCampaignInstruction,
+  type ParsedFornadaBuyTicketInstruction,
+  type ParsedFornadaCloseInstruction,
+  type ParsedFornadaCreateInstruction,
+  type ParsedFornadaSettleInstruction,
+  type ParsedFornadaSettleTicketInstruction,
+  type ParsedHouseOpenCampaignInstruction,
   type ParsedRereadCampaignInstruction,
   type ParsedResolveCampaignInstruction,
+  type ParsedSeederJoinCampaignInstruction,
   type ParsedSettleCreatorShareInstruction,
   type ParsedSettleEntryInstruction,
   type ParsedSettlePrizeInstruction,
   type ParsedSettleSealedFeeInstruction,
+  type ParsedSettleSponsorPrizeInstruction,
+  type ParsedSponsorAddPrizeInstruction,
   type ParsedSponsorJoinCampaignInstruction,
   type ParsedSweepFeesInstruction,
   type ParsedTallyLateJoinsInstruction,
@@ -166,14 +241,21 @@ import {
   type ParsedTeamPauseEntriesInstruction,
   type ParsedTeamVoidCampaignInstruction,
   type ParsedUserJoinCampaignInstruction,
+  type ParsedUserJoinWithVoucherInstruction,
   type ParsedUserLinkReferrerInstruction,
   type ParsedUserOpenCampaignInstruction,
+  type ParsedUserOpenWithCreditInstruction,
+  type ParsedVoucherLoadInstruction,
+  type ParsedVoucherReclaimInstruction,
   type RereadCampaignInput,
   type ResolveCampaignInput,
+  type SeederJoinCampaignInput,
   type SettleCreatorShareInput,
   type SettleEntryInput,
   type SettlePrizeInput,
   type SettleSealedFeeInput,
+  type SettleSponsorPrizeInput,
+  type SponsorAddPrizeInput,
   type SponsorJoinCampaignInput,
   type SweepFeesInput,
   type TallyLateJoinsInput,
@@ -182,8 +264,12 @@ import {
   type TeamPauseEntriesInput,
   type TeamVoidCampaignInput,
   type UserJoinCampaignInput,
+  type UserJoinWithVoucherInput,
   type UserLinkReferrerInput,
   type UserOpenCampaignInput,
+  type UserOpenWithCreditInput,
+  type VoucherLoadInput,
+  type VoucherReclaimInput,
 } from "../instructions";
 
 export const BROT_MARKETS_PROGRAM_ADDRESS =
@@ -192,10 +278,16 @@ export const BROT_MARKETS_PROGRAM_ADDRESS =
 export enum BrotMarketsAccount {
   Campaign,
   GlobalConfig,
+  OpeningCredits,
   Entry,
+  Fornada,
+  Ticket,
   Join,
+  PrizeSponsor,
+  QuestionMarker,
   ReferralLink,
   SealedFee,
+  Voucher,
 }
 
 export enum BrotMarketsInstruction {
@@ -232,6 +324,23 @@ export enum BrotMarketsInstruction {
   AdminSetRoles,
   AdminSetSwitches,
   AdminSetKindParams,
+  CreditsSet,
+  CreditsClose,
+  UserOpenWithCredit,
+  HouseOpenCampaign,
+  CreatorCancelCampaign,
+  SponsorAddPrize,
+  SettleSponsorPrize,
+  SeederJoinCampaign,
+  VoucherLoad,
+  UserJoinWithVoucher,
+  VoucherReclaim,
+  AdminSetUsdc,
+  FornadaCreate,
+  FornadaBuyTicket,
+  FornadaSettle,
+  FornadaSettleTicket,
+  FornadaClose,
 }
 
 export function identifyBrotMarketsInstruction(
@@ -337,6 +446,57 @@ export function identifyBrotMarketsInstruction(
   if (containsBytes(data, getU8Encoder().encode(32), 0)) {
     return BrotMarketsInstruction.AdminSetKindParams;
   }
+  if (containsBytes(data, getU8Encoder().encode(33), 0)) {
+    return BrotMarketsInstruction.CreditsSet;
+  }
+  if (containsBytes(data, getU8Encoder().encode(34), 0)) {
+    return BrotMarketsInstruction.CreditsClose;
+  }
+  if (containsBytes(data, getU8Encoder().encode(35), 0)) {
+    return BrotMarketsInstruction.UserOpenWithCredit;
+  }
+  if (containsBytes(data, getU8Encoder().encode(36), 0)) {
+    return BrotMarketsInstruction.HouseOpenCampaign;
+  }
+  if (containsBytes(data, getU8Encoder().encode(37), 0)) {
+    return BrotMarketsInstruction.CreatorCancelCampaign;
+  }
+  if (containsBytes(data, getU8Encoder().encode(38), 0)) {
+    return BrotMarketsInstruction.SponsorAddPrize;
+  }
+  if (containsBytes(data, getU8Encoder().encode(39), 0)) {
+    return BrotMarketsInstruction.SettleSponsorPrize;
+  }
+  if (containsBytes(data, getU8Encoder().encode(40), 0)) {
+    return BrotMarketsInstruction.SeederJoinCampaign;
+  }
+  if (containsBytes(data, getU8Encoder().encode(41), 0)) {
+    return BrotMarketsInstruction.VoucherLoad;
+  }
+  if (containsBytes(data, getU8Encoder().encode(42), 0)) {
+    return BrotMarketsInstruction.UserJoinWithVoucher;
+  }
+  if (containsBytes(data, getU8Encoder().encode(43), 0)) {
+    return BrotMarketsInstruction.VoucherReclaim;
+  }
+  if (containsBytes(data, getU8Encoder().encode(44), 0)) {
+    return BrotMarketsInstruction.AdminSetUsdc;
+  }
+  if (containsBytes(data, getU8Encoder().encode(45), 0)) {
+    return BrotMarketsInstruction.FornadaCreate;
+  }
+  if (containsBytes(data, getU8Encoder().encode(46), 0)) {
+    return BrotMarketsInstruction.FornadaBuyTicket;
+  }
+  if (containsBytes(data, getU8Encoder().encode(47), 0)) {
+    return BrotMarketsInstruction.FornadaSettle;
+  }
+  if (containsBytes(data, getU8Encoder().encode(48), 0)) {
+    return BrotMarketsInstruction.FornadaSettleTicket;
+  }
+  if (containsBytes(data, getU8Encoder().encode(49), 0)) {
+    return BrotMarketsInstruction.FornadaClose;
+  }
   throw new SolanaError(SOLANA_ERROR__PROGRAM_CLIENTS__FAILED_TO_IDENTIFY_INSTRUCTION, {
     instructionData: data,
     programName: "brotMarkets",
@@ -380,7 +540,26 @@ export type ParsedBrotMarketsInstruction<TProgram extends string = "6RQ6BrByCa3Y
   | ({ instructionType: BrotMarketsInstruction.AdminSetLimits } & ParsedAdminSetLimitsInstruction<TProgram>)
   | ({ instructionType: BrotMarketsInstruction.AdminSetRoles } & ParsedAdminSetRolesInstruction<TProgram>)
   | ({ instructionType: BrotMarketsInstruction.AdminSetSwitches } & ParsedAdminSetSwitchesInstruction<TProgram>)
-  | ({ instructionType: BrotMarketsInstruction.AdminSetKindParams } & ParsedAdminSetKindParamsInstruction<TProgram>);
+  | ({ instructionType: BrotMarketsInstruction.AdminSetKindParams } & ParsedAdminSetKindParamsInstruction<TProgram>)
+  | ({ instructionType: BrotMarketsInstruction.CreditsSet } & ParsedCreditsSetInstruction<TProgram>)
+  | ({ instructionType: BrotMarketsInstruction.CreditsClose } & ParsedCreditsCloseInstruction<TProgram>)
+  | ({ instructionType: BrotMarketsInstruction.UserOpenWithCredit } & ParsedUserOpenWithCreditInstruction<TProgram>)
+  | ({ instructionType: BrotMarketsInstruction.HouseOpenCampaign } & ParsedHouseOpenCampaignInstruction<TProgram>)
+  | ({
+      instructionType: BrotMarketsInstruction.CreatorCancelCampaign;
+    } & ParsedCreatorCancelCampaignInstruction<TProgram>)
+  | ({ instructionType: BrotMarketsInstruction.SponsorAddPrize } & ParsedSponsorAddPrizeInstruction<TProgram>)
+  | ({ instructionType: BrotMarketsInstruction.SettleSponsorPrize } & ParsedSettleSponsorPrizeInstruction<TProgram>)
+  | ({ instructionType: BrotMarketsInstruction.SeederJoinCampaign } & ParsedSeederJoinCampaignInstruction<TProgram>)
+  | ({ instructionType: BrotMarketsInstruction.VoucherLoad } & ParsedVoucherLoadInstruction<TProgram>)
+  | ({ instructionType: BrotMarketsInstruction.UserJoinWithVoucher } & ParsedUserJoinWithVoucherInstruction<TProgram>)
+  | ({ instructionType: BrotMarketsInstruction.VoucherReclaim } & ParsedVoucherReclaimInstruction<TProgram>)
+  | ({ instructionType: BrotMarketsInstruction.AdminSetUsdc } & ParsedAdminSetUsdcInstruction<TProgram>)
+  | ({ instructionType: BrotMarketsInstruction.FornadaCreate } & ParsedFornadaCreateInstruction<TProgram>)
+  | ({ instructionType: BrotMarketsInstruction.FornadaBuyTicket } & ParsedFornadaBuyTicketInstruction<TProgram>)
+  | ({ instructionType: BrotMarketsInstruction.FornadaSettle } & ParsedFornadaSettleInstruction<TProgram>)
+  | ({ instructionType: BrotMarketsInstruction.FornadaSettleTicket } & ParsedFornadaSettleTicketInstruction<TProgram>)
+  | ({ instructionType: BrotMarketsInstruction.FornadaClose } & ParsedFornadaCloseInstruction<TProgram>);
 
 export function parseBrotMarketsInstruction<TProgram extends string>(
   instruction: Instruction<TProgram> & InstructionWithData<ReadonlyUint8Array>,
@@ -585,6 +764,101 @@ export function parseBrotMarketsInstruction<TProgram extends string>(
         ...parseAdminSetKindParamsInstruction(instruction),
       };
     }
+    case BrotMarketsInstruction.CreditsSet: {
+      assertIsInstructionWithAccounts(instruction);
+      return { instructionType: BrotMarketsInstruction.CreditsSet, ...parseCreditsSetInstruction(instruction) };
+    }
+    case BrotMarketsInstruction.CreditsClose: {
+      assertIsInstructionWithAccounts(instruction);
+      return { instructionType: BrotMarketsInstruction.CreditsClose, ...parseCreditsCloseInstruction(instruction) };
+    }
+    case BrotMarketsInstruction.UserOpenWithCredit: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: BrotMarketsInstruction.UserOpenWithCredit,
+        ...parseUserOpenWithCreditInstruction(instruction),
+      };
+    }
+    case BrotMarketsInstruction.HouseOpenCampaign: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: BrotMarketsInstruction.HouseOpenCampaign,
+        ...parseHouseOpenCampaignInstruction(instruction),
+      };
+    }
+    case BrotMarketsInstruction.CreatorCancelCampaign: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: BrotMarketsInstruction.CreatorCancelCampaign,
+        ...parseCreatorCancelCampaignInstruction(instruction),
+      };
+    }
+    case BrotMarketsInstruction.SponsorAddPrize: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: BrotMarketsInstruction.SponsorAddPrize,
+        ...parseSponsorAddPrizeInstruction(instruction),
+      };
+    }
+    case BrotMarketsInstruction.SettleSponsorPrize: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: BrotMarketsInstruction.SettleSponsorPrize,
+        ...parseSettleSponsorPrizeInstruction(instruction),
+      };
+    }
+    case BrotMarketsInstruction.SeederJoinCampaign: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: BrotMarketsInstruction.SeederJoinCampaign,
+        ...parseSeederJoinCampaignInstruction(instruction),
+      };
+    }
+    case BrotMarketsInstruction.VoucherLoad: {
+      assertIsInstructionWithAccounts(instruction);
+      return { instructionType: BrotMarketsInstruction.VoucherLoad, ...parseVoucherLoadInstruction(instruction) };
+    }
+    case BrotMarketsInstruction.UserJoinWithVoucher: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: BrotMarketsInstruction.UserJoinWithVoucher,
+        ...parseUserJoinWithVoucherInstruction(instruction),
+      };
+    }
+    case BrotMarketsInstruction.VoucherReclaim: {
+      assertIsInstructionWithAccounts(instruction);
+      return { instructionType: BrotMarketsInstruction.VoucherReclaim, ...parseVoucherReclaimInstruction(instruction) };
+    }
+    case BrotMarketsInstruction.AdminSetUsdc: {
+      assertIsInstructionWithAccounts(instruction);
+      return { instructionType: BrotMarketsInstruction.AdminSetUsdc, ...parseAdminSetUsdcInstruction(instruction) };
+    }
+    case BrotMarketsInstruction.FornadaCreate: {
+      assertIsInstructionWithAccounts(instruction);
+      return { instructionType: BrotMarketsInstruction.FornadaCreate, ...parseFornadaCreateInstruction(instruction) };
+    }
+    case BrotMarketsInstruction.FornadaBuyTicket: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: BrotMarketsInstruction.FornadaBuyTicket,
+        ...parseFornadaBuyTicketInstruction(instruction),
+      };
+    }
+    case BrotMarketsInstruction.FornadaSettle: {
+      assertIsInstructionWithAccounts(instruction);
+      return { instructionType: BrotMarketsInstruction.FornadaSettle, ...parseFornadaSettleInstruction(instruction) };
+    }
+    case BrotMarketsInstruction.FornadaSettleTicket: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: BrotMarketsInstruction.FornadaSettleTicket,
+        ...parseFornadaSettleTicketInstruction(instruction),
+      };
+    }
+    case BrotMarketsInstruction.FornadaClose: {
+      assertIsInstructionWithAccounts(instruction);
+      return { instructionType: BrotMarketsInstruction.FornadaClose, ...parseFornadaCloseInstruction(instruction) };
+    }
     default:
       throw new SolanaError(SOLANA_ERROR__PROGRAM_CLIENTS__UNRECOGNIZED_INSTRUCTION_TYPE, {
         instructionType: instructionType as string,
@@ -603,10 +877,16 @@ export type BrotMarketsPlugin = {
 export type BrotMarketsPluginAccounts = {
   campaign: ReturnType<typeof getCampaignCodec> & SelfFetchFunctions<CampaignArgs, Campaign>;
   globalConfig: ReturnType<typeof getGlobalConfigCodec> & SelfFetchFunctions<GlobalConfigArgs, GlobalConfig>;
+  openingCredits: ReturnType<typeof getOpeningCreditsCodec> & SelfFetchFunctions<OpeningCreditsArgs, OpeningCredits>;
   entry: ReturnType<typeof getEntryCodec> & SelfFetchFunctions<EntryArgs, Entry>;
+  fornada: ReturnType<typeof getFornadaCodec> & SelfFetchFunctions<FornadaArgs, Fornada>;
+  ticket: ReturnType<typeof getTicketCodec> & SelfFetchFunctions<TicketArgs, Ticket>;
   join: ReturnType<typeof getJoinCodec> & SelfFetchFunctions<JoinArgs, Join>;
+  prizeSponsor: ReturnType<typeof getPrizeSponsorCodec> & SelfFetchFunctions<PrizeSponsorArgs, PrizeSponsor>;
+  questionMarker: ReturnType<typeof getQuestionMarkerCodec> & SelfFetchFunctions<QuestionMarkerArgs, QuestionMarker>;
   referralLink: ReturnType<typeof getReferralLinkCodec> & SelfFetchFunctions<ReferralLinkArgs, ReferralLink>;
   sealedFee: ReturnType<typeof getSealedFeeCodec> & SelfFetchFunctions<SealedFeeArgs, SealedFee>;
+  voucher: ReturnType<typeof getVoucherCodec> & SelfFetchFunctions<VoucherArgs, Voucher>;
 };
 
 export type BrotMarketsPluginInstructions = {
@@ -699,6 +979,47 @@ export type BrotMarketsPluginInstructions = {
   adminSetKindParams: (
     input: AdminSetKindParamsInput,
   ) => ReturnType<typeof getAdminSetKindParamsInstruction> & SelfPlanAndSendFunctions;
+  creditsSet: (input: CreditsSetInput) => ReturnType<typeof getCreditsSetInstruction> & SelfPlanAndSendFunctions;
+  creditsClose: (input: CreditsCloseInput) => ReturnType<typeof getCreditsCloseInstruction> & SelfPlanAndSendFunctions;
+  userOpenWithCredit: (
+    input: UserOpenWithCreditInput,
+  ) => ReturnType<typeof getUserOpenWithCreditInstruction> & SelfPlanAndSendFunctions;
+  houseOpenCampaign: (
+    input: HouseOpenCampaignInput,
+  ) => ReturnType<typeof getHouseOpenCampaignInstruction> & SelfPlanAndSendFunctions;
+  creatorCancelCampaign: (
+    input: CreatorCancelCampaignInput,
+  ) => ReturnType<typeof getCreatorCancelCampaignInstruction> & SelfPlanAndSendFunctions;
+  sponsorAddPrize: (
+    input: SponsorAddPrizeInput,
+  ) => ReturnType<typeof getSponsorAddPrizeInstruction> & SelfPlanAndSendFunctions;
+  settleSponsorPrize: (
+    input: SettleSponsorPrizeInput,
+  ) => ReturnType<typeof getSettleSponsorPrizeInstruction> & SelfPlanAndSendFunctions;
+  seederJoinCampaign: (
+    input: SeederJoinCampaignInput,
+  ) => ReturnType<typeof getSeederJoinCampaignInstruction> & SelfPlanAndSendFunctions;
+  voucherLoad: (input: VoucherLoadInput) => ReturnType<typeof getVoucherLoadInstruction> & SelfPlanAndSendFunctions;
+  userJoinWithVoucher: (
+    input: UserJoinWithVoucherInput,
+  ) => ReturnType<typeof getUserJoinWithVoucherInstruction> & SelfPlanAndSendFunctions;
+  voucherReclaim: (
+    input: VoucherReclaimInput,
+  ) => ReturnType<typeof getVoucherReclaimInstruction> & SelfPlanAndSendFunctions;
+  adminSetUsdc: (input: AdminSetUsdcInput) => ReturnType<typeof getAdminSetUsdcInstruction> & SelfPlanAndSendFunctions;
+  fornadaCreate: (
+    input: FornadaCreateInput,
+  ) => ReturnType<typeof getFornadaCreateInstruction> & SelfPlanAndSendFunctions;
+  fornadaBuyTicket: (
+    input: FornadaBuyTicketInput,
+  ) => ReturnType<typeof getFornadaBuyTicketInstruction> & SelfPlanAndSendFunctions;
+  fornadaSettle: (
+    input: FornadaSettleInput,
+  ) => ReturnType<typeof getFornadaSettleInstruction> & SelfPlanAndSendFunctions;
+  fornadaSettleTicket: (
+    input: FornadaSettleTicketInput,
+  ) => ReturnType<typeof getFornadaSettleTicketInstruction> & SelfPlanAndSendFunctions;
+  fornadaClose: (input: FornadaCloseInput) => ReturnType<typeof getFornadaCloseInstruction> & SelfPlanAndSendFunctions;
 };
 
 export type BrotMarketsPluginRequirements = ClientWithRpc<GetAccountInfoApi & GetMultipleAccountsApi> &
@@ -714,10 +1035,16 @@ export function brotMarketsProgram() {
         accounts: {
           campaign: addSelfFetchFunctions(client, getCampaignCodec()),
           globalConfig: addSelfFetchFunctions(client, getGlobalConfigCodec()),
+          openingCredits: addSelfFetchFunctions(client, getOpeningCreditsCodec()),
           entry: addSelfFetchFunctions(client, getEntryCodec()),
+          fornada: addSelfFetchFunctions(client, getFornadaCodec()),
+          ticket: addSelfFetchFunctions(client, getTicketCodec()),
           join: addSelfFetchFunctions(client, getJoinCodec()),
+          prizeSponsor: addSelfFetchFunctions(client, getPrizeSponsorCodec()),
+          questionMarker: addSelfFetchFunctions(client, getQuestionMarkerCodec()),
           referralLink: addSelfFetchFunctions(client, getReferralLinkCodec()),
           sealedFee: addSelfFetchFunctions(client, getSealedFeeCodec()),
+          voucher: addSelfFetchFunctions(client, getVoucherCodec()),
         },
         instructions: {
           adminInitializeConfig: (input) =>
@@ -756,6 +1083,24 @@ export function brotMarketsProgram() {
           adminSetRoles: (input) => addSelfPlanAndSendFunctions(client, getAdminSetRolesInstruction(input)),
           adminSetSwitches: (input) => addSelfPlanAndSendFunctions(client, getAdminSetSwitchesInstruction(input)),
           adminSetKindParams: (input) => addSelfPlanAndSendFunctions(client, getAdminSetKindParamsInstruction(input)),
+          creditsSet: (input) => addSelfPlanAndSendFunctions(client, getCreditsSetInstruction(input)),
+          creditsClose: (input) => addSelfPlanAndSendFunctions(client, getCreditsCloseInstruction(input)),
+          userOpenWithCredit: (input) => addSelfPlanAndSendFunctions(client, getUserOpenWithCreditInstruction(input)),
+          houseOpenCampaign: (input) => addSelfPlanAndSendFunctions(client, getHouseOpenCampaignInstruction(input)),
+          creatorCancelCampaign: (input) =>
+            addSelfPlanAndSendFunctions(client, getCreatorCancelCampaignInstruction(input)),
+          sponsorAddPrize: (input) => addSelfPlanAndSendFunctions(client, getSponsorAddPrizeInstruction(input)),
+          settleSponsorPrize: (input) => addSelfPlanAndSendFunctions(client, getSettleSponsorPrizeInstruction(input)),
+          seederJoinCampaign: (input) => addSelfPlanAndSendFunctions(client, getSeederJoinCampaignInstruction(input)),
+          voucherLoad: (input) => addSelfPlanAndSendFunctions(client, getVoucherLoadInstruction(input)),
+          userJoinWithVoucher: (input) => addSelfPlanAndSendFunctions(client, getUserJoinWithVoucherInstruction(input)),
+          voucherReclaim: (input) => addSelfPlanAndSendFunctions(client, getVoucherReclaimInstruction(input)),
+          adminSetUsdc: (input) => addSelfPlanAndSendFunctions(client, getAdminSetUsdcInstruction(input)),
+          fornadaCreate: (input) => addSelfPlanAndSendFunctions(client, getFornadaCreateInstruction(input)),
+          fornadaBuyTicket: (input) => addSelfPlanAndSendFunctions(client, getFornadaBuyTicketInstruction(input)),
+          fornadaSettle: (input) => addSelfPlanAndSendFunctions(client, getFornadaSettleInstruction(input)),
+          fornadaSettleTicket: (input) => addSelfPlanAndSendFunctions(client, getFornadaSettleTicketInstruction(input)),
+          fornadaClose: (input) => addSelfPlanAndSendFunctions(client, getFornadaCloseInstruction(input)),
         },
         identifyInstruction: identifyBrotMarketsInstruction,
         parseInstruction: parseBrotMarketsInstruction,

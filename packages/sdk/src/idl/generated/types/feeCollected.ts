@@ -20,13 +20,22 @@ import {
   type FixedSizeEncoder,
 } from "@solana/kit";
 
-export type FeeCollected = { campaign: Address; seq: bigint; amount: bigint; openingFeeKept: bigint };
+export type FeeCollected = {
+  campaign: Address;
+  seq: bigint;
+  amount: bigint;
+  openingFeeKept: bigint;
+  houseShare: bigint;
+  turboFee: bigint;
+};
 
 export type FeeCollectedArgs = {
   campaign: Address;
   seq: number | bigint;
   amount: number | bigint;
   openingFeeKept: number | bigint;
+  houseShare: number | bigint;
+  turboFee: number | bigint;
 };
 
 export function getFeeCollectedEncoder(): FixedSizeEncoder<FeeCollectedArgs> {
@@ -35,6 +44,8 @@ export function getFeeCollectedEncoder(): FixedSizeEncoder<FeeCollectedArgs> {
     ["seq", getU64Encoder()],
     ["amount", getU64Encoder()],
     ["openingFeeKept", getU64Encoder()],
+    ["houseShare", getU64Encoder()],
+    ["turboFee", getU64Encoder()],
   ]);
 }
 
@@ -44,6 +55,8 @@ export function getFeeCollectedDecoder(): FixedSizeDecoder<FeeCollected> {
     ["seq", getU64Decoder()],
     ["amount", getU64Decoder()],
     ["openingFeeKept", getU64Decoder()],
+    ["houseShare", getU64Decoder()],
+    ["turboFee", getU64Decoder()],
   ]);
 }
 

@@ -26,6 +26,7 @@ import { settleSplit } from "./money-model";
 import { JOIN } from "./structs";
 import { BASELINES_14_15 } from "./slot-matrix-fixtures-14-15";
 import { BASELINES_23 } from "./slot-matrix-fixtures-23";
+import { BASELINES_V5 } from "./slot-matrix-fixtures-v5";
 import { openArgs, openingWorld } from "./opening";
 import * as P from "./program";
 import { resolveIx, resolveWorld, supplyCampaign } from "./resolve-support";
@@ -269,4 +270,5 @@ export const BASELINES: Record<string, () => Promise<Baseline>> = {
   },
   ...BASELINES_14_15,
   ...BASELINES_23,
+  ...BASELINES_V5,
 };

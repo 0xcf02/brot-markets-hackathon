@@ -15,17 +15,30 @@ import { getBase58Decoder, type Address, type Base58EncodedBytes } from "@solana
 import {
   getCampaignDecoder,
   getEntryDecoder,
+  getFornadaDecoder,
   getGlobalConfigDecoder,
   getJoinDecoder,
+  getOpeningCreditsDecoder,
+  getPrizeSponsorDecoder,
+  getQuestionMarkerDecoder,
+  getTicketDecoder,
+  getVoucherDecoder,
   type Campaign,
   type Entry,
+  type Fornada,
   type GlobalConfig,
   type Join,
+  type OpeningCredits,
+  type PrizeSponsor,
+  type QuestionMarker,
+  type Ticket,
+  type Voucher,
 } from "../idl/generated/accounts";
 import { Origin, type TierParams } from "../idl/generated/types";
 import { ACCOUNT_LEN, ACCOUNT_TAG, LAYOUT_VERSION, PROGRAM_ID } from "./constants";
 
 export type { Campaign, Entry, GlobalConfig, Join } from "../idl/generated/accounts";
+export type { Fornada, OpeningCredits, PrizeSponsor, QuestionMarker, Ticket, Voucher } from "../idl/generated/accounts";
 /** The raw Codama decoders, without the loader's checks, for callers that already made them. */
 export { getCampaignDecoder, getEntryDecoder, getGlobalConfigDecoder, getJoinDecoder } from "../idl/generated/accounts";
 
@@ -60,6 +73,16 @@ export const decodeCampaign = (account: RawAccount): Campaign =>
   getCampaignDecoder().decode(checked(account, "campaign"));
 export const decodeEntry = (account: RawAccount): Entry => getEntryDecoder().decode(checked(account, "entry"));
 export const decodeJoin = (account: RawAccount): Join => getJoinDecoder().decode(checked(account, "join"));
+/** The scaffold's six types (V5-PROGRAM-SPEC section 3.5), with the same checks. */
+export const decodeOpeningCredits = (account: RawAccount): OpeningCredits =>
+  getOpeningCreditsDecoder().decode(checked(account, "openingCredits"));
+export const decodeQuestionMarker = (account: RawAccount): QuestionMarker =>
+  getQuestionMarkerDecoder().decode(checked(account, "questionMarker"));
+export const decodePrizeSponsor = (account: RawAccount): PrizeSponsor =>
+  getPrizeSponsorDecoder().decode(checked(account, "prizeSponsor"));
+export const decodeVoucher = (account: RawAccount): Voucher => getVoucherDecoder().decode(checked(account, "voucher"));
+export const decodeFornada = (account: RawAccount): Fornada => getFornadaDecoder().decode(checked(account, "fornada"));
+export const decodeTicket = (account: RawAccount): Ticket => getTicketDecoder().decode(checked(account, "ticket"));
 
 /**
  * The `getProgramAccounts` filters that list one kind of the program's accounts: its size and its tag byte, since a

@@ -2,7 +2,7 @@
  * Purpose: what the summary says for the config's sections (Sprint 23, V5-PROGRAM-SPEC section 3.2): every value an
  *          admin signs in `admin_initialize_config`, `admin_set_creation_params` and the six section setters, in words,
  *          so the admin sees the whole section the call replaces.
- * Version: 0.0.2 (Sprint 23 review: a tier table the program refuses is said so; the sealed entry's terms act)
+ * Version: 0.0.3 (Sprint 23's scaffold: the credits ceiling, and the features by name, an unknown bit said so)
  * Sprint:  23 (v5 foundations; `paramsText` moved here from ./summary-other.ts)
  *
  * Until Sprint 24 an opening reads the tier table's Loaf slot only, and the schedule, the limits, the roles, the
@@ -10,7 +10,7 @@
  * already acts.
  */
 import { bytesToHex, type Bytes } from "../read/bytes";
-import { SECTION_LIMITS } from "../read/constants";
+import { FEATURES, SECTION_LIMITS } from "../read/constants";
 import { formatBps, formatSol } from "../read/format";
 
 type Params = {
@@ -56,6 +56,7 @@ type Limits = {
   voucherValiditySecs: number;
   houseShareBps: number;
   houseKinds: number;
+  creditsMax: readonly number[];
 };
 type Roles = { creditsAuthority: string; houseOpener: string; voucherAuthority: string };
 type Switches = { kindsEnabled: number; featuresEnabled: number };
@@ -134,6 +135,7 @@ export function limitsText(l: Limits): string {
     `Turbo ${formatBps(l.turboSurchargeBps)} on top, Brot's part ${formatBps(l.turboFeeBps)} of the losing side's Turbo`,
     `vouchers valid ${l.voucherValiditySecs} s`,
     `house campaigns' share ${formatBps(l.houseShareBps)}, in ${kindsText(l.houseKinds)}`,
+    `at most ${l.creditsMax.map((max, i) => `${max} ${TIER_NAMES[i]}`).join(", ")} credits a record`,
     "stored, read by nothing until Sprints 25 to 28",
   ].join("; ");
 }
@@ -149,9 +151,20 @@ export function rolesText(r: Roles): string {
   ].join("; ");
 }
 
+/** The features of a bitmask by name (section 6.1), and any bit it does not name by number, which the program refuses. */
+function featuresText(mask: number): string {
+  const named = Object.entries(FEATURES)
+    .filter(([, bit]) => (mask & bit) !== 0)
+    .map(([name]) => name);
+  const known = Object.values(FEATURES).reduce((all, bit) => all | bit, 0);
+  const unknown = mask & ~known;
+  const extra = unknown === 0 ? [] : [`bits ${unknown >>> 0} (no such feature: the program refuses it)`];
+  return [...named, ...extra].join(", ") || "none";
+}
+
 /** The switches, read by nothing until Sprint 24. */
 export function switchesText(s: Switches): string {
-  return `kinds that may open: ${kindsText(s.kindsEnabled)}; feature bits ${s.featuresEnabled}; read by nothing until Sprint 24`;
+  return `kinds that may open: ${kindsText(s.kindsEnabled)}; features on: ${featuresText(s.featuresEnabled)}; read by nothing until Sprint 24`;
 }
 
 /** The eight kind parameters, 0 off; no reader reads them yet. */

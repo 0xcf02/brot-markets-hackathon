@@ -61,6 +61,7 @@ export const LIMIT_PARAMS: Layout = [
   ["voucher_validity_secs", "u32"],
   ["house_share_bps", "u16"],
   ["house_kinds", "u32"],
+  ["credits_max", { array: "u16", len: 4 }],
 ];
 
 export const ROLE_KEYS: Layout = [
@@ -96,7 +97,7 @@ export const GLOBAL_CONFIG: Layout = [
   ["roles", { struct: ROLE_KEYS }],
   ["switches", { struct: SWITCHES }],
   ["kind_params", { struct: KIND_PARAMS }],
-  ["_reserved", { bytes: 366 }],
+  ["_reserved", { bytes: 358 }],
 ];
 
 export const INITIALIZE_CONFIG_ARGS: Layout = [

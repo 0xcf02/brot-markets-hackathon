@@ -19,6 +19,7 @@ import * as I from "./instructions";
 import * as P from "./program";
 import { balance, createWorld, expectError, expectOk, fundedWallet, now, rentFor, send, type World } from "./setup";
 import { CAMPAIGN, ENTRY } from "./structs";
+import { CAMPAIGN_V5, ENTRY_V5 } from "./structs-v5";
 
 /**
  * The fields this sprint and Sprint 03 took out of the Campaign's 64 reserved bytes (the amendment included), and
@@ -38,14 +39,16 @@ const CAMPAIGN_ADDED = [
 /** The fields the Entry took out of its 16 reserved bytes (the amendment included). */
 const ENTRY_ADDED = ["join_count", "joins_tallied", "late_yes", "late_no"];
 
+/** The fields the scaffold names after the v1 ones (Sprint 23), which a v1 account never had. */
+const V5_FIELDS = new Set([...CAMPAIGN_V5, ...ENTRY_V5].map(([name]) => name));
 /** Sprint 02's Campaign: this layout with the added fields back in the 64-byte reserve. */
 export const CAMPAIGN_V1: Layout = [
-  ...CAMPAIGN.filter(([name]) => !CAMPAIGN_ADDED.includes(name) && name !== "_reserved"),
+  ...CAMPAIGN.filter(([name]) => !CAMPAIGN_ADDED.includes(name) && !V5_FIELDS.has(name) && name !== "_reserved"),
   ["_reserved", { bytes: 64 }],
 ];
 /** Sprint 02's Entry: the added fields back in its 16 reserved bytes. */
 export const ENTRY_V1: Layout = [
-  ...ENTRY.filter(([name]) => !ENTRY_ADDED.includes(name) && name !== "_reserved"),
+  ...ENTRY.filter(([name]) => !ENTRY_ADDED.includes(name) && !V5_FIELDS.has(name) && name !== "_reserved"),
   ["_reserved", { bytes: 16 }],
 ];
 
@@ -91,10 +94,11 @@ describe("layout version 1 (Sprint 02 accounts)", () => {
   test("v2 grows the reserve of the campaign and of the entry and keeps every v1 field where it was", () => {
     expect(layoutSize(CAMPAIGN_V1)).toBe(512);
     expect(layoutSize(CAMPAIGN)).toBe(1_024);
-    expect(offsetOf(CAMPAIGN, "_reserved")).toBe(512);
+    // The scaffold's v5 fields start where v1's fields end (programs/brot-markets/tests/layout_v5.rs).
+    expect(offsetOf(CAMPAIGN, "tier")).toBe(512);
     expect(layoutSize(ENTRY_V1)).toBe(100);
     expect(layoutSize(ENTRY)).toBe(192);
-    expect(offsetOf(ENTRY, "_reserved")).toBe(108);
+    expect(offsetOf(ENTRY, "flags")).toBe(108);
   });
 
   test("the reserve growth keeps the first bytes: everything before the new fields is where it was", () => {
@@ -115,8 +119,8 @@ describe("layout version 1 (Sprint 02 accounts)", () => {
       sealed_fees_open: 0,
     });
     expect(Buffer.from(grown.subarray(0, epochAt)).equals(Buffer.from(old.subarray(0, epochAt)))).toBe(true);
-    // A version 1 account reads back under the new layout with the new fields at zero.
-    const read = decode(CAMPAIGN, old);
+    // A version 1 account reads back under the new layout with the new fields at zero (padded: v2 is larger).
+    const read = decode(CAMPAIGN, padded(old, CAMPAIGN));
     const filled = BigInt(`0x${"ab".repeat(8)}`);
     expect(read.epoch).toBe(filled);
     expect(read.min_entry_lamports).toBe(filled);
@@ -145,7 +149,6 @@ describe("layout version 1 (Sprint 02 accounts)", () => {
       late_no: 0n,
       amount_no: 0n,
       is_first: false,
-      _reserved: new Uint8Array(84),
     });
     expect(offsetOf(ENTRY, "join_count")).toBe(offsetOf(ENTRY_V1, "_reserved"));
     const at = offsetOf(ENTRY, "join_count");
@@ -159,7 +162,7 @@ describe("layout version 1 (Sprint 02 accounts)", () => {
   });
 
   test("a version 1 campaign reads its minimum entry as zero (the program must not treat that as a minimum)", () => {
-    expect(decode(CAMPAIGN, encode(CAMPAIGN_V1, v1Values())).min_entry_lamports).toBe(0n);
+    expect(decode(CAMPAIGN, padded(encode(CAMPAIGN_V1, v1Values()), CAMPAIGN)).min_entry_lamports).toBe(0n);
   });
 
   test("the v2 binary refuses a v1 campaign and a v1 entry by their length, a v2-sized one at version 1 by its version", async () => {
@@ -210,13 +213,16 @@ describe("layout version 1 (Sprint 02 accounts)", () => {
     // Sprint 23: the v5 program runs at a new id with v2 accounts only, so no v1 account is ever read: a v1
     // campaign (512 bytes) is refused before its tag, and nothing moves.
     const before = balance(w, vault);
-    expectError(await join(w, newcomer, campaign, { side: P.Side.No, amount: SOL / 10n }), "WrongLength");
+    // The kit's own join reads the campaign's metric account, which a v1 layout does not hold where v2 reads it.
+    const newcomerJoin = async () =>
+      send(w, [await I.joinCampaignIx(newcomer, campaign, P.BTC_USD_ACCOUNT, { side: P.Side.No, amount: SOL / 10n })]);
+    expectError(await newcomerJoin(), "WrongLength");
     expect(balance(w, vault)).toBe(before);
     // The same campaign at the v2 size but still at version 1 is refused by its version.
     const v2Sized = new Uint8Array(layoutSize(CAMPAIGN));
     v2Sized.set(data);
     setAccount(w, campaign, v2Sized, rentFor(w, v2Sized.length), P.PROGRAM_ID);
-    expectError(await join(w, newcomer, campaign, { side: P.Side.No, amount: SOL / 10n }), "WrongLayoutVersion");
+    expectError(await newcomerJoin(), "WrongLayoutVersion");
     // At version 2 it loads; the baker's v1 entry (100 bytes, the Entry is 192 now) is then refused by its length.
     v2Sized[1] = P.LAYOUT_VERSION.Campaign;
     setAccount(w, campaign, v2Sized, rentFor(w, v2Sized.length), P.PROGRAM_ID);
@@ -228,6 +234,13 @@ describe("layout version 1 (Sprint 02 accounts)", () => {
     expectError(await send(w, [ix]), "WrongLength");
   });
 });
+
+/** `data` zero-padded to `layout`'s size: a v1 account read under a larger v2 layout. */
+function padded(data: Uint8Array, layout: Layout): Uint8Array {
+  const out = new Uint8Array(layoutSize(layout));
+  out.set(data);
+  return out;
+}
 
 /** The PDAs of a version 1 campaign with its bumps (the bumps are stored; the program checks them). */
 async function v1Accounts(id: bigint) {

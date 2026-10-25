@@ -74,7 +74,9 @@ export const DEFAULT_LIMITS = {
   voucher_validity_secs: 5_184_000,
   house_share_bps: 100,
   house_kinds: 0b11_1111,
+  // Level 3's package (section 3.2, [G0]): Loaf 15, Batch 10, Bakery 5, the fourth slot 0.
+  credits_max: [15, 10, 5, 0],
 };
 
-/** The six kinds but `StakeAtLeast` (bit 4), and no feature: the scaffold numbers them after gate G0. */
-export const DEFAULT_SWITCHES = { kinds_enabled: 0b10_1111, features_enabled: 0 };
+/** The six kinds but `StakeAtLeast` (bit 4); the six MVP features on, the three V1 ones off (63, section 6.1). */
+export const DEFAULT_SWITCHES = { kinds_enabled: 0b10_1111, features_enabled: 63 };

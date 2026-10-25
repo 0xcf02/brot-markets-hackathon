@@ -15,6 +15,7 @@
 import {
   ContestDecision,
   Direction,
+  Origin,
   Outcome,
   ReaderKind,
   SettleMode,
@@ -82,7 +83,8 @@ export function campaignRow(address: string, opening: number, events: readonly D
     target: o.target.toString(),
     epoch: o.epoch.toString(),
     creator: o.creator,
-    creator_is_team: o.creatorIsTeam ? 1 : 0,
+    // Sprint 23: the event carries the origin; a team key's free opening is House (V5-PROGRAM-SPEC section 5.1).
+    creator_is_team: o.origin === Origin.House ? 1 : 0,
     creator_share_bps: o.creatorShareBps,
     template_version: o.templateVersion,
     fee_bps: o.feeBps,

@@ -8,6 +8,8 @@
 
 import {
   combineCodec,
+  getArrayDecoder,
+  getArrayEncoder,
   getStructDecoder,
   getStructEncoder,
   getU16Decoder,
@@ -35,6 +37,7 @@ export type LimitParams = {
   voucherValiditySecs: number;
   houseShareBps: number;
   houseKinds: number;
+  creditsMax: Array<number>;
 };
 
 export type LimitParamsArgs = {
@@ -49,6 +52,7 @@ export type LimitParamsArgs = {
   voucherValiditySecs: number;
   houseShareBps: number;
   houseKinds: number;
+  creditsMax: Array<number>;
 };
 
 export function getLimitParamsEncoder(): FixedSizeEncoder<LimitParamsArgs> {
@@ -64,6 +68,7 @@ export function getLimitParamsEncoder(): FixedSizeEncoder<LimitParamsArgs> {
     ["voucherValiditySecs", getU32Encoder()],
     ["houseShareBps", getU16Encoder()],
     ["houseKinds", getU32Encoder()],
+    ["creditsMax", getArrayEncoder(getU16Encoder(), { size: 4 })],
   ]);
 }
 
@@ -80,6 +85,7 @@ export function getLimitParamsDecoder(): FixedSizeDecoder<LimitParams> {
     ["voucherValiditySecs", getU32Decoder()],
     ["houseShareBps", getU16Decoder()],
     ["houseKinds", getU32Decoder()],
+    ["creditsMax", getArrayDecoder(getU16Decoder(), { size: 4 })],
   ]);
 }
 

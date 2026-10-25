@@ -32,9 +32,9 @@ describe("test kit", () => {
     expect(layoutSize(S.ENTRY)).toBe(192);
     expect(layoutSize(S.JOIN)).toBe(160);
     expect(layoutSize(S.CREATION_PARAMS)).toBe(80);
-    expect(layoutSize(S.INITIALIZE_CONFIG_ARGS)).toBe(292);
+    expect(layoutSize(S.INITIALIZE_CONFIG_ARGS)).toBe(300);
     const sections = [SC.TIER_TABLE, SC.SCHEDULE_PARAMS, SC.LIMIT_PARAMS, SC.ROLE_KEYS, SC.SWITCHES, SC.KIND_PARAMS];
-    expect(sections.map(layoutSize)).toEqual([49, 42, 49, 96, 8, 64]);
+    expect(sections.map(layoutSize)).toEqual([49, 42, 57, 96, 8, 64]);
     expect(layoutSize(S.SET_TEAM_ARGS)).toBe(161);
     expect(layoutSize(S.OPEN_CAMPAIGN_ARGS)).toBe(94);
     expect(layoutSize(S.JOIN_CAMPAIGN_ARGS)).toBe(21);
@@ -45,21 +45,30 @@ describe("test kit", () => {
     expect(layoutSize(SL.SPONSOR_JOIN_ARGS)).toBe(33); // 29 + expected_params_version (lane L15, red team L2)
     const events = Object.fromEntries(Object.entries(EVENTS).map(([n, e]) => [n, layoutSize(e.layout)]));
     expect(events).toEqual({
-      ConfigInitialized: 324,
-      ConfigChanged: 678,
+      ConfigInitialized: 332,
+      ConfigChanged: 686,
       EntriesPaused: 32,
       EntriesResumed: 32,
-      CampaignOpened: 263,
-      EntryAdded: 114,
+      CampaignOpened: 301,
+      EntryAdded: 139,
       CampaignResolved: 140,
       ResultConfirmed: 73,
       CampaignVoided: 105,
-      CampaignFinalized: 97,
+      CampaignFinalized: 137,
       ReferralLinked: 80,
       CampaignReread: 77,
       ContestClosed: 106,
       SealedFeeHeld: 132,
       SealedFeeSettled: 81,
+      // Sprint 23's scaffold (programs/brot-markets/tests/layout_v5_interface.rs).
+      CreditsSet: 115,
+      CreditsClosed: 104,
+      CampaignCancelled: 75,
+      SponsorPrizeAdded: 134,
+      SponsorPrizeSettled: 88,
+      VoucherLoaded: 120,
+      VoucherUsed: 179,
+      VoucherReclaimed: 120,
     });
     expect(offsetOf(S.CAMPAIGN, "id")).toBe(16);
   });
@@ -88,7 +97,7 @@ describe("test kit", () => {
       feeRecipient: who.address,
       params: DEFAULT_PARAMS,
     });
-    expect([init.accounts?.length, init.data?.length]).toEqual([7, 293]);
+    expect([init.accounts?.length, init.data?.length]).toEqual([7, 301]);
     const tiers = await I.setTiersIx(who, { count: 1 });
     expect([tiers.accounts?.length, tiers.data?.length, tiers.data?.[0]]).toEqual([4, 50, P.IX.ADMIN_SET_TIERS]);
     const team = await I.setTeamIx(who, [who.address]);

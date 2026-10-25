@@ -55,6 +55,15 @@ export type Entry = {
   joinsTallied: number;
   lateYes: bigint;
   lateNo: bigint;
+  flags: number;
+  turboYes: bigint;
+  turboNo: bigint;
+  lateTurboYes: bigint;
+  lateTurboNo: bigint;
+  voucherYes: bigint;
+  voucherNo: bigint;
+  lateVoucherYes: bigint;
+  lateVoucherNo: bigint;
   reserved: ReadonlyUint8Array;
 };
 
@@ -71,6 +80,15 @@ export type EntryArgs = {
   joinsTallied: number;
   lateYes: number | bigint;
   lateNo: number | bigint;
+  flags: number;
+  turboYes: number | bigint;
+  turboNo: number | bigint;
+  lateTurboYes: number | bigint;
+  lateTurboNo: number | bigint;
+  voucherYes: number | bigint;
+  voucherNo: number | bigint;
+  lateVoucherYes: number | bigint;
+  lateVoucherNo: number | bigint;
   reserved: ReadonlyUint8Array;
 };
 
@@ -89,7 +107,16 @@ export function getEntryEncoder(): FixedSizeEncoder<EntryArgs> {
     ["joinsTallied", getU32Encoder()],
     ["lateYes", getU64Encoder()],
     ["lateNo", getU64Encoder()],
-    ["reserved", fixEncoderSize(getBytesEncoder(), 84)],
+    ["flags", getU8Encoder()],
+    ["turboYes", getU64Encoder()],
+    ["turboNo", getU64Encoder()],
+    ["lateTurboYes", getU64Encoder()],
+    ["lateTurboNo", getU64Encoder()],
+    ["voucherYes", getU64Encoder()],
+    ["voucherNo", getU64Encoder()],
+    ["lateVoucherYes", getU64Encoder()],
+    ["lateVoucherNo", getU64Encoder()],
+    ["reserved", fixEncoderSize(getBytesEncoder(), 19)],
   ]);
 }
 
@@ -108,7 +135,16 @@ export function getEntryDecoder(): FixedSizeDecoder<Entry> {
     ["joinsTallied", getU32Decoder()],
     ["lateYes", getU64Decoder()],
     ["lateNo", getU64Decoder()],
-    ["reserved", fixDecoderSize(getBytesDecoder(), 84)],
+    ["flags", getU8Decoder()],
+    ["turboYes", getU64Decoder()],
+    ["turboNo", getU64Decoder()],
+    ["lateTurboYes", getU64Decoder()],
+    ["lateTurboNo", getU64Decoder()],
+    ["voucherYes", getU64Decoder()],
+    ["voucherNo", getU64Decoder()],
+    ["lateVoucherYes", getU64Decoder()],
+    ["lateVoucherNo", getU64Decoder()],
+    ["reserved", fixDecoderSize(getBytesDecoder(), 19)],
   ]);
 }
 

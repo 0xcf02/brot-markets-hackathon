@@ -1,11 +1,13 @@
 /**
  * Purpose: the program's events as layouts: an inner instruction to the program whose data is
  *          [0xFF, discriminator, payload], signed by the event authority (T4). Mirrors events.rs.
- * Version: 0.0.5 (Sprint 23: the config events carry the v2 sections)
+ * Version: 0.0.6 (Sprint 23: the config events carry the v2 sections; the scaffold's changed events and 23 to 30,
+ *          ./events-v5.ts)
  * Sprint:  02 (pot core on Pinocchio); Sprint 03 adds `CampaignResolved` and the opening's `epoch`; Sprint 04 adds
  *          the team's `ResultConfirmed` and `CampaignVoided` and the snapshot's `CampaignFinalized`; the scaffold of
  *          Sprints 14–15 (2026-10-13) the five events of the referral, the contest and the sealed entry; 23
  */
+import { ENTRY_ADDED, EVENTS_V5 } from "./events-v5";
 import type { Layout } from "./layouts";
 import { CONFIG_CHANGED, CONFIG_INITIALIZED } from "./structs-config";
 
@@ -21,7 +23,7 @@ export const EVENTS: Record<string, { discriminator: number; layout: Layout }> =
       ["seq", "u64"],
       ["id", "u64"],
       ["creator", "pubkey"],
-      ["creator_is_team", "bool"],
+      ["origin", "u8"],
       ["kind", "u8"],
       ["direction", "u8"],
       ["feed_id", { bytes: 32 }],
@@ -44,23 +46,13 @@ export const EVENTS: Record<string, { discriminator: number; layout: Layout }> =
       ["prize_lamports", "u64"],
       ["opening_fee_lamports", "u64"],
       ["epoch", "u64"],
+      ["tier", "u8"],
+      ["currency", "u8"],
+      ["review_window_secs", "u32"],
+      ["question", "pubkey"],
     ],
   },
-  EntryAdded: {
-    discriminator: 5,
-    layout: [
-      ["campaign", "pubkey"],
-      ["seq", "u64"],
-      ["baker", "pubkey"],
-      ["side", "u8"],
-      ["is_first", "bool"],
-      ["amount", "u64"],
-      ["pool_yes", "u64"],
-      ["pool_no", "u64"],
-      ["entry_yes", "u64"],
-      ["entry_no", "u64"],
-    ],
-  },
+  EntryAdded: { discriminator: 5, layout: ENTRY_ADDED },
   CampaignResolved: {
     discriminator: 6,
     layout: [
@@ -112,6 +104,11 @@ export const EVENTS: Record<string, { discriminator: number; layout: Layout }> =
       ["from_pot", "u64"],
       ["from_fee", "u64"],
       ["distributable", "u64"],
+      ["turbo_winning", "u64"],
+      ["turbo_losing", "u64"],
+      ["turbo_fee", "u64"],
+      ["turbo_distributable", "u64"],
+      ["sponsor_prize_lamports", "u64"],
     ],
   },
   ReferralLinked: {
@@ -175,4 +172,5 @@ export const EVENTS: Record<string, { discriminator: number; layout: Layout }> =
       ["refunded", "bool"],
     ],
   },
+  ...EVENTS_V5,
 };

@@ -5,10 +5,8 @@
  *          a signer's wallet: a join names its campaign, side, amount, guards and rents; an opening names its
  *          target in the feed's units, its deadline, its creator, what it pays, the SOL price below which the
  *          payment is refused, and the terms it binds (review, M3 and L7).
- * Version: 0.1.5 (Sprint 14 review fixes: the context reaches the other instructions; a link's rent is counted; an
- *          instruction the summary does not describe yet is refused by name; the sealed entry, said by
- *          ./summary-sealed.ts, lane L15)
- * Sprint:  05 (SDK); the scaffold of Sprints 14–15 (2026-10-13); 14 (lane L14B); 15 (lane L15)
+ * Version: 0.1.6 (Sprint 23's scaffold: a stub, `NOT_BUILT`, is never trusted: the program refuses it)
+ * Sprint:  05 (SDK); the scaffold of Sprints 14–15 (2026-10-13); 14 (lane L14B); 15 (lane L15); 23
  *
  * The context (the campaign a join points at; an opening's price exponent and terms) is what the screen read
  * through its RPC. Without it the summary still says everything the bytes hold, in raw units.
@@ -23,7 +21,7 @@ import {
 } from "../idl/generated/programs";
 import type { Campaign } from "../read/accounts";
 import { bytesToHex, type Bytes } from "../read/bytes";
-import { Direction, ReaderKind, Side, VoidReason } from "../read/constants";
+import { Direction, NOT_BUILT, ReaderKind, Side, VoidReason } from "../read/constants";
 import { feedSymbol } from "../read/feeds";
 import { formatBps, formatScaled, formatSol, formatUsdCents, formatUtc } from "../read/format";
 import { DATA_SIZE, describeOther, otherLamports } from "./summary-other";
@@ -80,6 +78,7 @@ function extraProblem(type: B, kind: unknown, extra: readonly { role: AccountRol
 /** Why `ix` is not shaped as the IDL says, or `null`. The fee payer may fill any slot as a writable signer. */
 function structureProblem(ix: Instruction, parsed: Parsed, feePayer: Address | undefined): string | null {
   const type = parsed.instructionType;
+  if (NOT_BUILT.includes(B[type])) return `the program refuses ${B[type]} until it is built (InstructionNotBuilt)`;
   const size = DATA_SIZE[type];
   if (size === undefined) return "the summary does not describe this instruction yet";
   if (ix.data?.length !== size) return "the data is not the instruction's size";

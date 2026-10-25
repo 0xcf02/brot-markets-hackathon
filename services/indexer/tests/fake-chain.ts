@@ -19,6 +19,7 @@ import { EVENT_AUTHORITY, EVENT_IX_TAG, EVENTS, PROGRAM_ID, type RpcTransaction,
 
 import * as T from "../../../packages/sdk/src/idl/generated/types";
 import type { Live } from "../src/live";
+import { withV5 } from "./v5-fields";
 
 /** Valid 32-byte addresses: 31 leading zero bytes, then `n` (2 to 9). */
 export const ADDR = (n: number) => `${"1".repeat(31)}${n}`;
@@ -98,7 +99,7 @@ export function txOf(name: string, slot: number, events: FakeEvent[], failed = f
   const campaigns = [...new Set(events.map((e) => e.data.campaign as string))];
   const data = (e: FakeEvent) => {
     const { discriminator } = EVENTS.find((x) => x.name === e.name)!;
-    const payload = ENCODERS[e.name].encode({ entryYes: 0n, entryNo: 0n, ...e.data } as never);
+    const payload = ENCODERS[e.name].encode(withV5(e.name, { entryYes: 0n, entryNo: 0n, ...e.data }) as never);
     return getBase58Decoder().decode(new Uint8Array([EVENT_IX_TAG, discriminator, ...payload]));
   };
   return {

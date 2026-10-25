@@ -42,11 +42,11 @@ describe("team opening pays nothing", () => {
     const team = { creator: w.team.address, creator_share_bps: 0 };
     // The fees are still copied: a free campaign charges bakers like any other (row 6).
     const fees = { fee_bps: 1_000, one_sided_fee_bps: 100 };
-    // The account records a team key's opening as `House` (Sprint 23 [PROP]); the event keeps v1's flag.
+    // The account and the event record a team key's free opening as `House` (V5-PROGRAM-SPEC section 5.1).
     const house = { origin: P.Origin.House, rent_payer: w.team.address };
     expect(readCampaign(w, campaign)).toMatchObject({ ...team, ...fees, ...NOTHING_PAID, ...house });
     const event = ok.events.find((e) => e.name === "CampaignOpened");
-    expect(event?.data).toMatchObject({ ...team, creator_is_team: true, ...fees, ...NOTHING_PAID, campaign, seq: 0n });
+    expect(event?.data).toMatchObject({ ...team, origin: P.Origin.House, ...fees, ...NOTHING_PAID, campaign, seq: 0n });
     // A free team opening is outside the valve (founder answer 4): it does not count.
     expect((await readConfig(w)).open_campaigns).toBe(0);
     console.log(`T19: a free team opening (BTC/USD campaign) used ${ok.computeUnits} compute units`);

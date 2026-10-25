@@ -9,6 +9,7 @@
  *          structs-14-15.ts); 23 (v2)
  */
 import type { Layout } from "./layouts";
+import { CAMPAIGN_V5, ENTRY_V5, JOIN_V5 } from "./structs-v5";
 
 export { CREATION_PARAMS, GLOBAL_CONFIG, INITIALIZE_CONFIG_ARGS } from "./structs-config";
 
@@ -77,7 +78,7 @@ export const CAMPAIGN: Layout = [
   ["one_sided_fees", "u64"],
   ["creator_share_reserved", "u64"],
   ["sealed_fees_open", "u32"],
-  ["_reserved", { bytes: 512 }],
+  ...CAMPAIGN_V5,
 ];
 
 export const ENTRY: Layout = [
@@ -93,7 +94,7 @@ export const ENTRY: Layout = [
   ["joins_tallied", "u32"],
   ["late_yes", "u64"],
   ["late_no", "u64"],
-  ["_reserved", { bytes: 84 }],
+  ...ENTRY_V5,
 ];
 
 export const JOIN: Layout = [
@@ -106,7 +107,7 @@ export const JOIN: Layout = [
   ["index", "u32"],
   ["joined_at", "i64"],
   ["amount", "u64"],
-  ["_reserved", { bytes: 72 }],
+  ...JOIN_V5,
 ];
 
 // --- Instruction arguments (after the one-byte discriminator) ---------------------------------

@@ -142,7 +142,7 @@ export function getGlobalConfigEncoder(): FixedSizeEncoder<GlobalConfigArgs> {
     ["roles", getRoleKeysEncoder()],
     ["switches", getSwitchesEncoder()],
     ["kindParams", getKindParamsEncoder()],
-    ["reserved", fixEncoderSize(getBytesEncoder(), 366)],
+    ["reserved", fixEncoderSize(getBytesEncoder(), 358)],
   ]);
 }
 
@@ -168,7 +168,7 @@ export function getGlobalConfigDecoder(): FixedSizeDecoder<GlobalConfig> {
     ["roles", getRoleKeysDecoder()],
     ["switches", getSwitchesDecoder()],
     ["kindParams", getKindParamsDecoder()],
-    ["reserved", fixDecoderSize(getBytesDecoder(), 366)],
+    ["reserved", fixDecoderSize(getBytesDecoder(), 358)],
   ]);
 }
 

@@ -27,6 +27,7 @@ export enum ConfigChange {
   Roles,
   Switches,
   KindParams,
+  Usdc,
 }
 
 export type ConfigChangeArgs = ConfigChange;

@@ -96,6 +96,11 @@ describe("the chain watch", () => {
     expect(s.fired).toEqual([
       { kind: "team_key_opening", key: KEY(1), detail: { creator: KEY(9), openingUsd: 0, opensAt: Number(NOW - 30n) } },
     ]);
+    // Sprint 23's scaffold: a team key's paid opening is `Paid`; the team list still names it.
+    const paid = at(30, { origin: Origin.Paid, opensAt: NOW - 30n, creator: KEY(8), openingUsd: 500n });
+    const teamConfig = configWith({ teamLen: 1, team: [KEY(8), KEY(0), KEY(0), KEY(0), KEY(0)] });
+    s.watch.observe(view({ campaigns: [paid], config: teamConfig }), [], false);
+    expect(s.fired.at(-1)).toMatchObject({ kind: "team_key_opening", key: KEY(30), detail: { creator: KEY(8) } });
     const burst = Array.from({ length: 21 }, (_, i) => at(3 + (i % 25), { opensAt: NOW - 60n }));
     s.watch.observe(view({ campaigns: burst }), [], false);
     expect(s.fired.at(-1)).toMatchObject({ kind: "openings_per_hour_high", detail: { openings: 21, max: 20 } });

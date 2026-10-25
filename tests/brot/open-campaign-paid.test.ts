@@ -70,7 +70,7 @@ describe("opening charges 500 dollars at the pyth price", () => {
 
     const events = opened(ok.events);
     expect(events).toHaveLength(1);
-    expect(events[0].data).toMatchObject({ ...expected, creator_is_team: false, campaign, seq: 0n, id: args.id });
+    expect(events[0].data).toMatchObject({ ...expected, origin: P.Origin.Paid, campaign, seq: 0n, id: args.id });
 
     const cu = ok.computeUnits;
     console.log(`T19: Campaign ${CAMPAIGN_LEN} bytes, rent ${rent.campaign} lamports (LiteSVM)`);
@@ -123,9 +123,10 @@ describe("team opening with a prize", () => {
     const rent = rents(w);
     expect(before - balance(w, w.team.address)).toBe(expected.opening_paid_lamports + rent.campaign + rent.vault);
     expect(balance(w, vault)).toBe(rent.vault + expected.opening_paid_lamports);
-    const stored = { ...expected, rent_payer: w.team.address, origin: P.Origin.House };
+    // A team key's paid opening is `Paid`, inside the valve, with no creator share (V5-PROGRAM-SPEC section 5.1).
+    const stored = { ...expected, rent_payer: w.team.address, origin: P.Origin.Paid };
     expect(readCampaign(w, campaign)).toMatchObject(stored);
-    expect(opened(ok.events)[0].data).toMatchObject({ ...expected, creator_share_bps: 0, creator_is_team: true });
+    expect(opened(ok.events)[0].data).toMatchObject({ ...expected, creator_share_bps: 0, origin: P.Origin.Paid });
   });
 
   test("a team key that adds a prize meets the same floor and the same price checks", async () => {

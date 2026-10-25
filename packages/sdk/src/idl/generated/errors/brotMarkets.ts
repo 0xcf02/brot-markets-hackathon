@@ -334,8 +334,80 @@ export const BROT_MARKETS_ERROR__TIER_PRIZE_OUT_OF_RANGE = 0x1829; // 6185
 export const BROT_MARKETS_ERROR__TIER_SHARE_ABOVE_CEILING = 0x182a; // 6186
 /** ScheduleOutOfRange: A schedule value is outside its code bounds, or the section is not coherent */
 export const BROT_MARKETS_ERROR__SCHEDULE_OUT_OF_RANGE = 0x182b; // 6187
-/** LimitOutOfRange: A limit is outside its code bounds, or a minimum is above its maximum */
+/** LimitOutOfRange: A limit, a kind bit or a feature bit is outside its code bounds, or a minimum is above its maximum */
 export const BROT_MARKETS_ERROR__LIMIT_OUT_OF_RANGE = 0x182c; // 6188
+/** InstructionNotBuilt: This instruction is not built yet: it refuses every call until its sprint */
+export const BROT_MARKETS_ERROR__INSTRUCTION_NOT_BUILT = 0x182d; // 6189
+/** FeatureDisabled: This feature is switched off in the config (features_enabled) */
+export const BROT_MARKETS_ERROR__FEATURE_DISABLED = 0x182e; // 6190
+/** DuplicateQuestion: A campaign with this question is already open */
+export const BROT_MARKETS_ERROR__DUPLICATE_QUESTION = 0x182f; // 6191
+/** NotCreditsAuthority: The signer is neither the admin nor the credits authority */
+export const BROT_MARKETS_ERROR__NOT_CREDITS_AUTHORITY = 0x1830; // 6192
+/** NotHouseOpener: The signer is neither the house opener nor a team key */
+export const BROT_MARKETS_ERROR__NOT_HOUSE_OPENER = 0x1831; // 6193
+/** HouseKindNotAllowed: House campaigns do not open in this kind (house_kinds) */
+export const BROT_MARKETS_ERROR__HOUSE_KIND_NOT_ALLOWED = 0x1832; // 6194
+/** NotVoucherAuthority: The signer is neither the voucher authority nor the admin */
+export const BROT_MARKETS_ERROR__NOT_VOUCHER_AUTHORITY = 0x1833; // 6195
+/** TeamKeyOpensHouse: A team key opens only house campaigns */
+export const BROT_MARKETS_ERROR__TEAM_KEY_OPENS_HOUSE = 0x1834; // 6196
+/** NoCredit: The creator has no credit of this tier */
+export const BROT_MARKETS_ERROR__NO_CREDIT = 0x1835; // 6197
+/** CreditsExpired: The creator's credits have expired */
+export const BROT_MARKETS_ERROR__CREDITS_EXPIRED = 0x1836; // 6198
+/** CreditsRevisionMismatch: The credits record is not at the revision the grant was prepared on */
+export const BROT_MARKETS_ERROR__CREDITS_REVISION_MISMATCH = 0x1837; // 6199
+/** CreditsAboveCeiling: A tier's credits would be above its ceiling (credits_max) */
+export const BROT_MARKETS_ERROR__CREDITS_ABOVE_CEILING = 0x1838; // 6200
+/** CreditsNotClosable: The credits record still holds unexpired credits */
+export const BROT_MARKETS_ERROR__CREDITS_NOT_CLOSABLE = 0x1839; // 6201
+/** NotCreator: The signer is not the campaign's creator */
+export const BROT_MARKETS_ERROR__NOT_CREATOR = 0x183a; // 6202
+/** CancelAfterEntry: The campaign cannot be cancelled: it has an entry or a sealed fee, or it is not open */
+export const BROT_MARKETS_ERROR__CANCEL_AFTER_ENTRY = 0x183b; // 6203
+/** SponsorAmountOutOfRange: The added prize is outside the sponsorship range (sponsor_min_usd to sponsor_max_usd) */
+export const BROT_MARKETS_ERROR__SPONSOR_AMOUNT_OUT_OF_RANGE = 0x183c; // 6204
+/** TooManySponsors: The campaign already has its most third-party prizes (max_sponsors) */
+export const BROT_MARKETS_ERROR__TOO_MANY_SPONSORS = 0x183d; // 6205
+/** SponsorAlreadyAdded: This wallet has already added a prize to this campaign */
+export const BROT_MARKETS_ERROR__SPONSOR_ALREADY_ADDED = 0x183e; // 6206
+/** SponsorAboveMaxLamports: The added prize would cost more lamports than max_lamports */
+export const BROT_MARKETS_ERROR__SPONSOR_ABOVE_MAX_LAMPORTS = 0x183f; // 6207
+/** PrizeSponsorMismatch: The PrizeSponsor account does not belong to this campaign and sponsor */
+export const BROT_MARKETS_ERROR__PRIZE_SPONSOR_MISMATCH = 0x1840; // 6208
+/** SponsorPrizesOpen: A prize added to this campaign is not settled yet */
+export const BROT_MARKETS_ERROR__SPONSOR_PRIZES_OPEN = 0x1841; // 6209
+/** SeederAmountOutOfRange: The seeder entry is outside the seeder range (seeder_min_usd to seeder_max_usd) */
+export const BROT_MARKETS_ERROR__SEEDER_AMOUNT_OUT_OF_RANGE = 0x1842; // 6210
+/** SeederWindowClosed: The seeder window of this campaign has closed */
+export const BROT_MARKETS_ERROR__SEEDER_WINDOW_CLOSED = 0x1843; // 6211
+/** SeederAboveMaxLamports: The seeder entry would cost more lamports than max_lamports */
+export const BROT_MARKETS_ERROR__SEEDER_ABOVE_MAX_LAMPORTS = 0x1844; // 6212
+/** TurboTooSmall: The Turbo surcharge of this join would be zero */
+export const BROT_MARKETS_ERROR__TURBO_TOO_SMALL = 0x1845; // 6213
+/** TurboAboveMaxLamports: The Turbo surcharge would be above max_turbo_lamports */
+export const BROT_MARKETS_ERROR__TURBO_ABOVE_MAX_LAMPORTS = 0x1846; // 6214
+/** VoucherExpired: The voucher has expired */
+export const BROT_MARKETS_ERROR__VOUCHER_EXPIRED = 0x1847; // 6215
+/** VoucherNotExpired: The voucher has not expired yet */
+export const BROT_MARKETS_ERROR__VOUCHER_NOT_EXPIRED = 0x1848; // 6216
+/** VoucherBelowMinEntry: The voucher is below the campaign's minimum entry */
+export const BROT_MARKETS_ERROR__VOUCHER_BELOW_MIN_ENTRY = 0x1849; // 6217
+/** VoucherMismatch: The voucher does not belong to this baker, or its accounts do not match it */
+export const BROT_MARKETS_ERROR__VOUCHER_MISMATCH = 0x184a; // 6218
+/** UsdcAlreadySet: The USDC mint is already set */
+export const BROT_MARKETS_ERROR__USDC_ALREADY_SET = 0x184b; // 6219
+/** UsdcNotSet: The USDC mint is not set */
+export const BROT_MARKETS_ERROR__USDC_NOT_SET = 0x184c; // 6220
+/** TokenTailMissing: A USDC campaign's money move lacks its token accounts */
+export const BROT_MARKETS_ERROR__TOKEN_TAIL_MISSING = 0x184d; // 6221
+/** TokenAccountMismatch: A token account is not the one this USDC move needs */
+export const BROT_MARKETS_ERROR__TOKEN_ACCOUNT_MISMATCH = 0x184e; // 6222
+/** CoCreatorSplitOutOfRange: The co-creator's split of the creator share is outside its bounds */
+export const BROT_MARKETS_ERROR__CO_CREATOR_SPLIT_OUT_OF_RANGE = 0x184f; // 6223
+/** CoCreatorNotSigner: The co-creator did not sign the opening */
+export const BROT_MARKETS_ERROR__CO_CREATOR_NOT_SIGNER = 0x1850; // 6224
 
 export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__ACCOUNT_NOT_EMPTY
@@ -351,6 +423,9 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__CAMPAIGN_NOT_IN_REVIEW
   | typeof BROT_MARKETS_ERROR__CAMPAIGN_NOT_OPEN
   | typeof BROT_MARKETS_ERROR__CAMPAIGN_NOT_SETTLED
+  | typeof BROT_MARKETS_ERROR__CANCEL_AFTER_ENTRY
+  | typeof BROT_MARKETS_ERROR__CO_CREATOR_NOT_SIGNER
+  | typeof BROT_MARKETS_ERROR__CO_CREATOR_SPLIT_OUT_OF_RANGE
   | typeof BROT_MARKETS_ERROR__CONFIRM_WITH_VOID_REASON
   | typeof BROT_MARKETS_ERROR__CONTEST_ALREADY_OPEN
   | typeof BROT_MARKETS_ERROR__CONTEST_DEADLINE_PASSED
@@ -360,6 +435,10 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__CREATION_PARAMS_CHANGED
   | typeof BROT_MARKETS_ERROR__CREATOR_SHARE_BPS_ABOVE_CEILING
   | typeof BROT_MARKETS_ERROR__CREATOR_SHARE_NOT_DUE
+  | typeof BROT_MARKETS_ERROR__CREDITS_ABOVE_CEILING
+  | typeof BROT_MARKETS_ERROR__CREDITS_EXPIRED
+  | typeof BROT_MARKETS_ERROR__CREDITS_NOT_CLOSABLE
+  | typeof BROT_MARKETS_ERROR__CREDITS_REVISION_MISMATCH
   | typeof BROT_MARKETS_ERROR__CURVE_CONFIG_MISMATCH
   | typeof BROT_MARKETS_ERROR__CURVE_HAS_TRANSFER_HOOK
   | typeof BROT_MARKETS_ERROR__CURVE_NOT_IN_SOL
@@ -367,6 +446,7 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__CUTOFF_NOT_FINAL
   | typeof BROT_MARKETS_ERROR__CUTOFF_NOT_MOVABLE
   | typeof BROT_MARKETS_ERROR__DUPLICATE_ACCOUNT
+  | typeof BROT_MARKETS_ERROR__DUPLICATE_QUESTION
   | typeof BROT_MARKETS_ERROR__DUPLICATE_TEAM_KEY
   | typeof BROT_MARKETS_ERROR__DURATION_TOO_LONG
   | typeof BROT_MARKETS_ERROR__DURATION_TOO_SHORT
@@ -379,12 +459,15 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__ENTRY_TOTAL_MISMATCH
   | typeof BROT_MARKETS_ERROR__EPOCH_AFTER_DEADLINE
   | typeof BROT_MARKETS_ERROR__EPOCH_ALREADY_STARTED
+  | typeof BROT_MARKETS_ERROR__FEATURE_DISABLED
   | typeof BROT_MARKETS_ERROR__FEE_ALREADY_COLLECTED
   | typeof BROT_MARKETS_ERROR__FEE_BPS_ABOVE_CEILING
   | typeof BROT_MARKETS_ERROR__FEED_NOT_ON_LIST
   | typeof BROT_MARKETS_ERROR__FEE_RECIPIENT_IS_FEE_VAULT
   | typeof BROT_MARKETS_ERROR__FEE_RECIPIENT_MISMATCH
+  | typeof BROT_MARKETS_ERROR__HOUSE_KIND_NOT_ALLOWED
   | typeof BROT_MARKETS_ERROR__ILLEGAL_TRANSITION
+  | typeof BROT_MARKETS_ERROR__INSTRUCTION_NOT_BUILT
   | typeof BROT_MARKETS_ERROR__INVALID_CONTEST_DECISION
   | typeof BROT_MARKETS_ERROR__INVALID_DIRECTION
   | typeof BROT_MARKETS_ERROR__INVALID_REFERRER
@@ -403,17 +486,22 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__MIN_ENTRY_OUT_OF_RANGE
   | typeof BROT_MARKETS_ERROR__MINT_AUTHORITY_LIVE
   | typeof BROT_MARKETS_ERROR__MISSING_SIGNATURE
+  | typeof BROT_MARKETS_ERROR__NO_CREDIT
   | typeof BROT_MARKETS_ERROR__NO_PENDING_ADMIN
   | typeof BROT_MARKETS_ERROR__NO_PROOF_TIME
   | typeof BROT_MARKETS_ERROR__NOT_ADMIN
   | typeof BROT_MARKETS_ERROR__NOT_CONTESTED
+  | typeof BROT_MARKETS_ERROR__NOT_CREATOR
+  | typeof BROT_MARKETS_ERROR__NOT_CREDITS_AUTHORITY
   | typeof BROT_MARKETS_ERROR__NOT_FINALIZED
   | typeof BROT_MARKETS_ERROR__NOTHING_TO_SWEEP
+  | typeof BROT_MARKETS_ERROR__NOT_HOUSE_OPENER
   | typeof BROT_MARKETS_ERROR__NOT_PAUSED
   | typeof BROT_MARKETS_ERROR__NOT_PENDING_ADMIN
   | typeof BROT_MARKETS_ERROR__NOT_RESOLVABLE_YET
   | typeof BROT_MARKETS_ERROR__NOT_TALLIED
   | typeof BROT_MARKETS_ERROR__NOT_TEAM_MEMBER
+  | typeof BROT_MARKETS_ERROR__NOT_VOUCHER_AUTHORITY
   | typeof BROT_MARKETS_ERROR__NOT_WRITABLE
   | typeof BROT_MARKETS_ERROR__ONE_SIDED_FEE_BPS_ABOVE_CEILING
   | typeof BROT_MARKETS_ERROR__ONE_SIDED_FEES_NOT_RECORDED
@@ -436,6 +524,7 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__PRICE_STALE
   | typeof BROT_MARKETS_ERROR__PRICE_WRONG_FEED
   | typeof BROT_MARKETS_ERROR__PRIZE_ALREADY_SETTLED
+  | typeof BROT_MARKETS_ERROR__PRIZE_SPONSOR_MISMATCH
   | typeof BROT_MARKETS_ERROR__PROOF_DOES_NOT_TOUCH
   | typeof BROT_MARKETS_ERROR__PROOF_OUTSIDE_WINDOW
   | typeof BROT_MARKETS_ERROR__PROOF_STALE
@@ -456,6 +545,9 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__SEALED_ENTRY_BELOW_FLOOR
   | typeof BROT_MARKETS_ERROR__SEALED_FEE_MISMATCH
   | typeof BROT_MARKETS_ERROR__SEALED_FEES_OPEN
+  | typeof BROT_MARKETS_ERROR__SEEDER_ABOVE_MAX_LAMPORTS
+  | typeof BROT_MARKETS_ERROR__SEEDER_AMOUNT_OUT_OF_RANGE
+  | typeof BROT_MARKETS_ERROR__SEEDER_WINDOW_CLOSED
   | typeof BROT_MARKETS_ERROR__SNAPSHOT_INCONSISTENT
   | typeof BROT_MARKETS_ERROR__SOL_USD_ACCOUNT_MISMATCH
   | typeof BROT_MARKETS_ERROR__SOL_USD_BAD_LAYOUT
@@ -466,12 +558,17 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__SOL_USD_STALE
   | typeof BROT_MARKETS_ERROR__SOL_USD_WRONG_FEED
   | typeof BROT_MARKETS_ERROR__SOL_USD_WRONG_OWNER
+  | typeof BROT_MARKETS_ERROR__SPONSOR_ABOVE_MAX_LAMPORTS
+  | typeof BROT_MARKETS_ERROR__SPONSOR_ALREADY_ADDED
+  | typeof BROT_MARKETS_ERROR__SPONSOR_AMOUNT_OUT_OF_RANGE
+  | typeof BROT_MARKETS_ERROR__SPONSOR_PRIZES_OPEN
   | typeof BROT_MARKETS_ERROR__STAKE_POOL_NOT_UPDATING
   | typeof BROT_MARKETS_ERROR__TALLY_NOT_READY
   | typeof BROT_MARKETS_ERROR__TARGET_ALREADY_TOUCHED
   | typeof BROT_MARKETS_ERROR__TARGET_NOT_THRESHOLD
   | typeof BROT_MARKETS_ERROR__TARGET_TOO_CLOSE
   | typeof BROT_MARKETS_ERROR__TARGET_UNREACHABLE
+  | typeof BROT_MARKETS_ERROR__TEAM_KEY_OPENS_HOUSE
   | typeof BROT_MARKETS_ERROR__TEAM_KEY_OUTSIDE_REVIEW
   | typeof BROT_MARKETS_ERROR__TEAM_SLOT_NOT_EMPTY
   | typeof BROT_MARKETS_ERROR__TEAM_TOO_LARGE
@@ -480,12 +577,23 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__TIER_PRIZE_OUT_OF_RANGE
   | typeof BROT_MARKETS_ERROR__TIER_SHARE_ABOVE_CEILING
   | typeof BROT_MARKETS_ERROR__TIER_UNKNOWN
+  | typeof BROT_MARKETS_ERROR__TOKEN_ACCOUNT_MISMATCH
+  | typeof BROT_MARKETS_ERROR__TOKEN_TAIL_MISSING
   | typeof BROT_MARKETS_ERROR__TOO_MANY_OPEN_CAMPAIGNS
+  | typeof BROT_MARKETS_ERROR__TOO_MANY_SPONSORS
+  | typeof BROT_MARKETS_ERROR__TURBO_ABOVE_MAX_LAMPORTS
+  | typeof BROT_MARKETS_ERROR__TURBO_TOO_SMALL
   | typeof BROT_MARKETS_ERROR__UNKNOWN_INSTRUCTION
   | typeof BROT_MARKETS_ERROR__UNKNOWN_READER_KIND
   | typeof BROT_MARKETS_ERROR__UNUSED_ARGUMENT_NOT_ZERO
   | typeof BROT_MARKETS_ERROR__UPGRADE_AUTHORITY_MISMATCH
+  | typeof BROT_MARKETS_ERROR__USDC_ALREADY_SET
+  | typeof BROT_MARKETS_ERROR__USDC_NOT_SET
   | typeof BROT_MARKETS_ERROR__VOID_REASON_NOT_FOR_TEAM
+  | typeof BROT_MARKETS_ERROR__VOUCHER_BELOW_MIN_ENTRY
+  | typeof BROT_MARKETS_ERROR__VOUCHER_EXPIRED
+  | typeof BROT_MARKETS_ERROR__VOUCHER_MISMATCH
+  | typeof BROT_MARKETS_ERROR__VOUCHER_NOT_EXPIRED
   | typeof BROT_MARKETS_ERROR__WRONG_BAKER
   | typeof BROT_MARKETS_ERROR__WRONG_CONTEST_STAGE
   | typeof BROT_MARKETS_ERROR__WRONG_CREATOR
@@ -516,6 +624,9 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__CAMPAIGN_NOT_IN_REVIEW]: `The campaign is not InReview, so it cannot be finalized`,
     [BROT_MARKETS_ERROR__CAMPAIGN_NOT_OPEN]: `The campaign is not \`Open\``,
     [BROT_MARKETS_ERROR__CAMPAIGN_NOT_SETTLED]: `The campaign's fee, prize and creator share are not all settled`,
+    [BROT_MARKETS_ERROR__CANCEL_AFTER_ENTRY]: `The campaign cannot be cancelled: it has an entry or a sealed fee, or it is not open`,
+    [BROT_MARKETS_ERROR__CO_CREATOR_NOT_SIGNER]: `The co-creator did not sign the opening`,
+    [BROT_MARKETS_ERROR__CO_CREATOR_SPLIT_OUT_OF_RANGE]: `The co-creator's split of the creator share is outside its bounds`,
     [BROT_MARKETS_ERROR__CONFIRM_WITH_VOID_REASON]: `A Confirm decision carries no void reason: its void_reason must be None`,
     [BROT_MARKETS_ERROR__CONTEST_ALREADY_OPEN]: `The campaign is already Contested: an opening (stage 1) never escalates it; stage 2 is its own byte`,
     [BROT_MARKETS_ERROR__CONTEST_DEADLINE_PASSED]: `The contest stage's deadline has passed`,
@@ -525,6 +636,10 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__CREATION_PARAMS_CHANGED]: `The creation parameters changed since the client read them (\`expected_params_version\`)`,
     [BROT_MARKETS_ERROR__CREATOR_SHARE_BPS_ABOVE_CEILING]: `\`creator_share_bps\` is above \`MAX_CREATOR_SHARE_BPS\` (v1 only: since Sprint 23 the tier share, 6186)`,
     [BROT_MARKETS_ERROR__CREATOR_SHARE_NOT_DUE]: `No creator share is due: team, one-sided, void or refund`,
+    [BROT_MARKETS_ERROR__CREDITS_ABOVE_CEILING]: `A tier's credits would be above its ceiling (credits_max)`,
+    [BROT_MARKETS_ERROR__CREDITS_EXPIRED]: `The creator's credits have expired`,
+    [BROT_MARKETS_ERROR__CREDITS_NOT_CLOSABLE]: `The credits record still holds unexpired credits`,
+    [BROT_MARKETS_ERROR__CREDITS_REVISION_MISMATCH]: `The credits record is not at the revision the grant was prepared on`,
     [BROT_MARKETS_ERROR__CURVE_CONFIG_MISMATCH]: `Row 2: the config account passed after the nine slots is not the DBC pool's own`,
     [BROT_MARKETS_ERROR__CURVE_HAS_TRANSFER_HOOK]: `Row 2: the DBC pool is a transfer-hook pool, which this kind does not accept`,
     [BROT_MARKETS_ERROR__CURVE_NOT_IN_SOL]: `Row 2: the curve is not priced in SOL: its config's quote mint is not wSOL`,
@@ -532,6 +647,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__CUTOFF_NOT_FINAL]: `A YES price result is tallied only once its proof is over 60 s old: an earlier proof could still move the cut-off`,
     [BROT_MARKETS_ERROR__CUTOFF_NOT_MOVABLE]: `The proof does not move the cut-off back: not earlier, not a YES price result, or a tally has started`,
     [BROT_MARKETS_ERROR__DUPLICATE_ACCOUNT]: `The same account was passed in two slots that must differ`,
+    [BROT_MARKETS_ERROR__DUPLICATE_QUESTION]: `A campaign with this question is already open`,
     [BROT_MARKETS_ERROR__DUPLICATE_TEAM_KEY]: `The same team key appears twice`,
     [BROT_MARKETS_ERROR__DURATION_TOO_LONG]: `Row 5: the deadline is more than ninety days away`,
     [BROT_MARKETS_ERROR__DURATION_TOO_SHORT]: `Row 5: the deadline is less than three days away`,
@@ -544,12 +660,15 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__ENTRY_TOTAL_MISMATCH]: `The baker's entry total is not the \`expected_entry_total\` the client signed`,
     [BROT_MARKETS_ERROR__EPOCH_AFTER_DEADLINE]: `Row 5: the measured epoch may start after the deadline`,
     [BROT_MARKETS_ERROR__EPOCH_ALREADY_STARTED]: `Row 5: the measured epoch has already started`,
+    [BROT_MARKETS_ERROR__FEATURE_DISABLED]: `This feature is switched off in the config (features_enabled)`,
     [BROT_MARKETS_ERROR__FEE_ALREADY_COLLECTED]: `The opening fee and the held 10% were already collected`,
     [BROT_MARKETS_ERROR__FEE_BPS_ABOVE_CEILING]: `\`fee_bps\` is above \`MAX_FEE_BPS\``,
     [BROT_MARKETS_ERROR__FEED_NOT_ON_LIST]: `The price feed is not on the compiled feed list`,
     [BROT_MARKETS_ERROR__FEE_RECIPIENT_IS_FEE_VAULT]: `The fee recipient is the fee vault itself`,
     [BROT_MARKETS_ERROR__FEE_RECIPIENT_MISMATCH]: `The fee recipient is not the one GlobalConfig stores`,
+    [BROT_MARKETS_ERROR__HOUSE_KIND_NOT_ALLOWED]: `House campaigns do not open in this kind (house_kinds)`,
     [BROT_MARKETS_ERROR__ILLEGAL_TRANSITION]: `The transition is not in the table of TP 3.4.2`,
+    [BROT_MARKETS_ERROR__INSTRUCTION_NOT_BUILT]: `This instruction is not built yet: it refuses every call until its sprint`,
     [BROT_MARKETS_ERROR__INVALID_CONTEST_DECISION]: `The contest decision is neither Confirm nor Void`,
     [BROT_MARKETS_ERROR__INVALID_DIRECTION]: `Row 4: the direction byte is neither \`Above\` nor \`Below\``,
     [BROT_MARKETS_ERROR__INVALID_REFERRER]: `The referrer is the zero address or the referee itself`,
@@ -559,7 +678,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__JOIN_BUFFER_REFUSED]: `The sponsored price is within the join margin of the target`,
     [BROT_MARKETS_ERROR__JOIN_PRICE_STALE]: `Join: the sponsored price is older than \`max_age\`, too far ahead, or too many slots old`,
     [BROT_MARKETS_ERROR__JOIN_WHILE_PAUSED]: `Entries are paused`,
-    [BROT_MARKETS_ERROR__LIMIT_OUT_OF_RANGE]: `A limit is outside its code bounds, or a minimum is above its maximum`,
+    [BROT_MARKETS_ERROR__LIMIT_OUT_OF_RANGE]: `A limit, a kind bit or a feature bit is outside its code bounds, or a minimum is above its maximum`,
     [BROT_MARKETS_ERROR__MATH_OVERFLOW]: `Arithmetic overflow`,
     [BROT_MARKETS_ERROR__MAX_OPEN_CAMPAIGNS_OUT_OF_RANGE]: `\`max_open_campaigns\` is outside its floor and ceiling`,
     [BROT_MARKETS_ERROR__MAX_PRICE_AGE_OUT_OF_RANGE]: `\`max_price_age\` is outside its floor and ceiling`,
@@ -568,17 +687,22 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__MIN_ENTRY_OUT_OF_RANGE]: `\`min_entry_lamports\` is outside its floor and ceiling`,
     [BROT_MARKETS_ERROR__MINT_AUTHORITY_LIVE]: `Row 2: the mint's authority can still mint, so its supply can grow`,
     [BROT_MARKETS_ERROR__MISSING_SIGNATURE]: `A slot that must sign did not`,
+    [BROT_MARKETS_ERROR__NO_CREDIT]: `The creator has no credit of this tier`,
     [BROT_MARKETS_ERROR__NO_PENDING_ADMIN]: `No admin transfer is pending`,
     [BROT_MARKETS_ERROR__NO_PROOF_TIME]: `The campaign has no YES proof publish time, so its late entries cannot be told apart`,
     [BROT_MARKETS_ERROR__NOT_ADMIN]: `The signer is not the config's admin`,
     [BROT_MARKETS_ERROR__NOT_CONTESTED]: `The campaign is not Contested`,
+    [BROT_MARKETS_ERROR__NOT_CREATOR]: `The signer is not the campaign's creator`,
+    [BROT_MARKETS_ERROR__NOT_CREDITS_AUTHORITY]: `The signer is neither the admin nor the credits authority`,
     [BROT_MARKETS_ERROR__NOT_FINALIZED]: `The campaign is not finalized yet`,
     [BROT_MARKETS_ERROR__NOTHING_TO_SWEEP]: `The fee vault holds nothing above its rent-exempt minimum`,
+    [BROT_MARKETS_ERROR__NOT_HOUSE_OPENER]: `The signer is neither the house opener nor a team key`,
     [BROT_MARKETS_ERROR__NOT_PAUSED]: `Entries are not paused`,
     [BROT_MARKETS_ERROR__NOT_PENDING_ADMIN]: `The signer is not the admin named by the pending transfer`,
     [BROT_MARKETS_ERROR__NOT_RESOLVABLE_YET]: `Nothing can be recorded yet: no YES is proven and the deadline's window is open`,
     [BROT_MARKETS_ERROR__NOT_TALLIED]: `The entry's joins are not all tallied yet: the late totals are not known`,
     [BROT_MARKETS_ERROR__NOT_TEAM_MEMBER]: `The signer is not one of the config's team keys`,
+    [BROT_MARKETS_ERROR__NOT_VOUCHER_AUTHORITY]: `The signer is neither the voucher authority nor the admin`,
     [BROT_MARKETS_ERROR__NOT_WRITABLE]: `A slot that must be writable was passed read-only`,
     [BROT_MARKETS_ERROR__ONE_SIDED_FEE_BPS_ABOVE_CEILING]: `\`one_sided_fee_bps\` is above its ceiling`,
     [BROT_MARKETS_ERROR__ONE_SIDED_FEES_NOT_RECORDED]: `The running total of one-sided fees is not recorded, so the fee cannot be collected yet`,
@@ -601,6 +725,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__PRICE_STALE]: `Row 4: the price is older than the campaign's maximum age`,
     [BROT_MARKETS_ERROR__PRICE_WRONG_FEED]: `Price update is for another feed than the one expected`,
     [BROT_MARKETS_ERROR__PRIZE_ALREADY_SETTLED]: `The prize was already returned to the opener`,
+    [BROT_MARKETS_ERROR__PRIZE_SPONSOR_MISMATCH]: `The PrizeSponsor account does not belong to this campaign and sponsor`,
     [BROT_MARKETS_ERROR__PROOF_DOES_NOT_TOUCH]: `Proof: price minus confidence does not cross the target in the campaign's direction`,
     [BROT_MARKETS_ERROR__PROOF_OUTSIDE_WINDOW]: `Proof: the publish time is outside the campaign's window`,
     [BROT_MARKETS_ERROR__PROOF_STALE]: `Proof: more than 60 s old, too far ahead of the clock, or too many slots old`,
@@ -621,6 +746,9 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__SEALED_ENTRY_BELOW_FLOOR]: `The sealed entry is below the US$ floor (sealed_floor_usd; v1: opening_fee_usd)`,
     [BROT_MARKETS_ERROR__SEALED_FEE_MISMATCH]: `The SealedFee account does not belong to this campaign and sponsor`,
     [BROT_MARKETS_ERROR__SEALED_FEES_OPEN]: `A sponsor's held fee on this campaign is not settled yet`,
+    [BROT_MARKETS_ERROR__SEEDER_ABOVE_MAX_LAMPORTS]: `The seeder entry would cost more lamports than max_lamports`,
+    [BROT_MARKETS_ERROR__SEEDER_AMOUNT_OUT_OF_RANGE]: `The seeder entry is outside the seeder range (seeder_min_usd to seeder_max_usd)`,
+    [BROT_MARKETS_ERROR__SEEDER_WINDOW_CLOSED]: `The seeder window of this campaign has closed`,
     [BROT_MARKETS_ERROR__SNAPSHOT_INCONSISTENT]: `The snapshot's totals disagree with each other`,
     [BROT_MARKETS_ERROR__SOL_USD_ACCOUNT_MISMATCH]: `Row 7: the SOL/USD slot is not the sponsored account of \`sol_usd_feed_id\``,
     [BROT_MARKETS_ERROR__SOL_USD_BAD_LAYOUT]: `Row 7: the SOL/USD account does not have the \`PriceUpdateV2\` layout`,
@@ -631,12 +759,17 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__SOL_USD_STALE]: `Row 7: the SOL/USD price is older than \`max_price_age\``,
     [BROT_MARKETS_ERROR__SOL_USD_WRONG_FEED]: `Row 7: the SOL/USD account holds another feed`,
     [BROT_MARKETS_ERROR__SOL_USD_WRONG_OWNER]: `Row 7: the SOL/USD account is not owned by the Pyth receiver`,
+    [BROT_MARKETS_ERROR__SPONSOR_ABOVE_MAX_LAMPORTS]: `The added prize would cost more lamports than max_lamports`,
+    [BROT_MARKETS_ERROR__SPONSOR_ALREADY_ADDED]: `This wallet has already added a prize to this campaign`,
+    [BROT_MARKETS_ERROR__SPONSOR_AMOUNT_OUT_OF_RANGE]: `The added prize is outside the sponsorship range (sponsor_min_usd to sponsor_max_usd)`,
+    [BROT_MARKETS_ERROR__SPONSOR_PRIZES_OPEN]: `A prize added to this campaign is not settled yet`,
     [BROT_MARKETS_ERROR__STAKE_POOL_NOT_UPDATING]: `Row 2: the stake pool stopped updating and cannot write the epoch's snapshot`,
     [BROT_MARKETS_ERROR__TALLY_NOT_READY]: `The campaign is not InReview with its publish time recorded, so its joins cannot be tallied`,
     [BROT_MARKETS_ERROR__TARGET_ALREADY_TOUCHED]: `Row 3: the target is already touched or met; the campaign would be decided at birth`,
     [BROT_MARKETS_ERROR__TARGET_NOT_THRESHOLD]: `Row 3: the target is not the curve's graduation threshold (\`migration_quote_threshold\`)`,
     [BROT_MARKETS_ERROR__TARGET_TOO_CLOSE]: `Row 3: the target is within the minimum distance of the current value`,
     [BROT_MARKETS_ERROR__TARGET_UNREACHABLE]: `Row 3: the target is out of reach (a price at or below zero, or past the far bound)`,
+    [BROT_MARKETS_ERROR__TEAM_KEY_OPENS_HOUSE]: `A team key opens only house campaigns`,
     [BROT_MARKETS_ERROR__TEAM_KEY_OUTSIDE_REVIEW]: `The team key acts only while the campaign is InReview`,
     [BROT_MARKETS_ERROR__TEAM_SLOT_NOT_EMPTY]: `A team slot past \`team_len\` is not zero`,
     [BROT_MARKETS_ERROR__TEAM_TOO_LARGE]: `More than five team keys`,
@@ -645,12 +778,23 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__TIER_PRIZE_OUT_OF_RANGE]: `A tier's prize share is outside 7,000 to 10,000 bps`,
     [BROT_MARKETS_ERROR__TIER_SHARE_ABOVE_CEILING]: `A tier's creator share is above 200 bps`,
     [BROT_MARKETS_ERROR__TIER_UNKNOWN]: `The tier table offers no tier, more tiers than the program knows, or a non-zero slot past its count`,
+    [BROT_MARKETS_ERROR__TOKEN_ACCOUNT_MISMATCH]: `A token account is not the one this USDC move needs`,
+    [BROT_MARKETS_ERROR__TOKEN_TAIL_MISSING]: `A USDC campaign's money move lacks its token accounts`,
     [BROT_MARKETS_ERROR__TOO_MANY_OPEN_CAMPAIGNS]: `Row 8: \`open_campaigns\` has reached \`max_open_campaigns\``,
+    [BROT_MARKETS_ERROR__TOO_MANY_SPONSORS]: `The campaign already has its most third-party prizes (max_sponsors)`,
+    [BROT_MARKETS_ERROR__TURBO_ABOVE_MAX_LAMPORTS]: `The Turbo surcharge would be above max_turbo_lamports`,
+    [BROT_MARKETS_ERROR__TURBO_TOO_SMALL]: `The Turbo surcharge of this join would be zero`,
     [BROT_MARKETS_ERROR__UNKNOWN_INSTRUCTION]: `The first byte of the instruction data names no instruction`,
     [BROT_MARKETS_ERROR__UNKNOWN_READER_KIND]: `Row 1: the kind byte names no reader`,
     [BROT_MARKETS_ERROR__UNUSED_ARGUMENT_NOT_ZERO]: `An argument this kind does not use is not zero (feed, direction or epoch)`,
     [BROT_MARKETS_ERROR__UPGRADE_AUTHORITY_MISMATCH]: `The signer is not the program's upgrade authority`,
+    [BROT_MARKETS_ERROR__USDC_ALREADY_SET]: `The USDC mint is already set`,
+    [BROT_MARKETS_ERROR__USDC_NOT_SET]: `The USDC mint is not set`,
     [BROT_MARKETS_ERROR__VOID_REASON_NOT_FOR_TEAM]: `A team key cannot void with this reason`,
+    [BROT_MARKETS_ERROR__VOUCHER_BELOW_MIN_ENTRY]: `The voucher is below the campaign's minimum entry`,
+    [BROT_MARKETS_ERROR__VOUCHER_EXPIRED]: `The voucher has expired`,
+    [BROT_MARKETS_ERROR__VOUCHER_MISMATCH]: `The voucher does not belong to this baker, or its accounts do not match it`,
+    [BROT_MARKETS_ERROR__VOUCHER_NOT_EXPIRED]: `The voucher has not expired yet`,
     [BROT_MARKETS_ERROR__WRONG_BAKER]: `The entry's stored baker is not the recipient`,
     [BROT_MARKETS_ERROR__WRONG_CONTEST_STAGE]: `The contest is not at the stage this instruction acts on`,
     [BROT_MARKETS_ERROR__WRONG_CREATOR]: `The recipient is not the stored creator`,
