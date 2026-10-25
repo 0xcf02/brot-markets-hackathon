@@ -3,13 +3,15 @@
  *          the campaign list and one campaign, the leaderboard, the names and the display price, as services/api serves
  *          them today; shared by the API's contract tests, the site and the app. The conventions are the indexer's
  *          (indexer.ts): lamports, slots and times as decimal strings, addresses base58, enums by name, errors as
- *          `ApiErrorSchema`. They describe what is served, so a change is only by adding fields (TP §6).
- * Version: 0.1.0
- * Sprint:  08 (indexer, API, relay and points)
+ *          `ApiErrorSchema`. They describe what is served, so a change is only by adding fields (TP §6). Since Sprint 31
+ *          a campaign carries the v5 fields of read-api-v5.ts.
+ * Version: 0.2.0 (Sprint 31: the v5 fields, added)
+ * Sprint:  08 (indexer, API, relay and points); 31 (the API DTOs)
  */
 import { z } from "zod";
 
 import { Direction, Outcome, ReaderKind, Status } from "../read/constants";
+import { CampaignV5Fields } from "./read-api-v5";
 
 const Count = z.string().regex(/^\d+$/, "a whole number as a decimal string");
 const Signed = z.string().regex(/^-?\d+$/, "an integer as a decimal string");
@@ -37,6 +39,8 @@ export const ReadApiHealthSchema = z.object({
   program_last_deploy_slot: Count.nullable(),
   /** Entries may be offered (K-11): the API is fresh, the program's entries are not halted, the operator's switch is on. */
   entries_allowed: z.boolean(),
+  /** Since Sprint 31: the last read of the indexer's team labels, by error name; null when it read. */
+  team_labels_error: z.string().nullable(),
 });
 
 /** One campaign as the list and the detail serve it, from its account and the SDK's public state. */
@@ -66,6 +70,7 @@ export const PublicCampaignSchema = z.object({
   fee_bps: Bps,
   one_sided_fee_bps: Bps,
   creator_share_bps: Bps,
+  ...CampaignV5Fields,
 });
 
 const Fresh = { as_of_slot: Count, chain_time: Count };

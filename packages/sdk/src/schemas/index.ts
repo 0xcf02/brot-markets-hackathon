@@ -1,19 +1,21 @@
 /**
  * Purpose: `@brot/sdk/schemas`, the zod 4 schemas the site, the app and the services share: the opening's
  *          input; the public format of a void-log record (Sprint 12); the reviewed account names (Sprint 08); the
- *          indexer's read routes (Sprint 08, slice 2); the partners file, the check of a content file against its JSON
- *          Schema, and the read API's answers (Sprint 08); the team's metrics of the admin panel (admin.ts). A separate
- *          entry point from `read` and `tx`, which stay free of zod so they bundle with React Native's default Babel
- *          preset.
- * Version: 0.1.7 (admin.ts)
+ *          indexer's read routes (Sprint 08, slice 2) and its openings' labels (Sprint 31); the partners file, the
+ *          check of a content file against its JSON Schema, and the read API's answers (Sprint 08; the v5 fields,
+ *          Sprint 31); the team's metrics of the admin panel (admin.ts). A separate entry point from `read` and `tx`,
+ *          which stay free of zod so they bundle with React Native's default Babel preset.
+ * Version: 0.1.8 (indexer-openings.ts and read-api-v5.ts)
  * Sprint:  05 (SDK); 12 (void-log.ts); 08 (account-names.ts, indexer.ts, partners.ts, content.ts, read-api.ts); the
- *          admin panel (admin.ts)
+ *          admin panel (admin.ts); 31 (indexer-openings.ts, read-api-v5.ts)
  */
 export * from "./account-names";
 export * from "./admin";
 export * from "./content";
 export * from "./indexer";
+export * from "./indexer-openings";
 export * from "./open-campaign";
 export * from "./partners";
 export * from "./read-api";
+export * from "./read-api-v5";
 export * from "./void-log";
