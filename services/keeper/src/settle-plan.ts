@@ -32,8 +32,10 @@ import {
 } from "@brot/sdk/read";
 
 import type { EntryAt, OpenCampaign, SealedFeeAt } from "./campaigns";
+import type { V5Step } from "./settle-plan-v5";
 
 export type Step =
+  | V5Step
   | { kind: "tally"; campaign: Address; baker: Address; from: number; to: number }
   | { kind: "finalize"; campaign: Address }
   | { kind: "settleEntry"; campaign: Address; baker: Address }
@@ -50,14 +52,15 @@ export const JOINS_PER_TALLY = 20;
 /** A creator share is owed (`settle_creator_share` refuses `CreatorShareNotDue` otherwise). */
 export const shareDue = (c: Campaign) => !houseOpening(c) && c.settleMode === SettleMode.Split && c.creatorShare > 0n;
 
-const finalized = (c: Campaign) => c.status === Status.Settling || c.status === Status.Settled;
+export const finalized = (c: Campaign) => c.status === Status.Settling || c.status === Status.Settled;
 
-/** `close_campaign`'s own test: Settled, no entry or sealed fee open, the three flags, no reserve unless the creator
- *  pays rent. */
+/** `close_campaign`'s own test: Settled, no entry, sealed fee or added prize open (v5: `sponsors_open`), the three
+ *  flags, no reserve unless the creator pays rent. */
 export const closable = (c: Campaign) =>
   c.status === Status.Settled &&
   c.entriesOpen === 0 &&
   c.sealedFeesOpen === 0 &&
+  c.sponsorsOpen === 0 &&
   c.feeCollected &&
   c.prizeSettled &&
   c.creatorShareSettled &&
@@ -156,7 +159,10 @@ export function stepKey(step: Step): string {
     case "settleEntry":
       return `settleEntry:${step.campaign}:${step.baker}`;
     case "sealedFee":
-      return `sealedFee:${step.campaign}:${step.sponsor}`;
+    case "sponsorPrize":
+      return `${step.kind}:${step.campaign}:${step.sponsor}`;
+    case "voucherReclaim":
+      return `voucherReclaim:${step.voucher}`;
     case "sweep":
       return "sweep";
     default:
@@ -164,34 +170,4 @@ export function stepKey(step: Step): string {
   }
 }
 
-/** What the campaigns owe, from their accounts alone (for /healthz): counts, not addresses. */
-export function pendingOf(campaigns: readonly OpenCampaign[], now: bigint) {
-  const pending = {
-    tally: 0,
-    finalize: 0,
-    entries: 0,
-    sealedFees: 0,
-    creatorShare: 0,
-    fee: 0,
-    prize: 0,
-    close: 0,
-    reserved: 0,
-    contested: 0,
-  };
-  for (const { campaign: c } of campaigns) {
-    if (tallyOpen(c, now)) pending.tally += c.entriesUntallied;
-    if ((c.status === Status.InReview && now >= c.reviewEndsAt) || contestLapsed(c, now)) pending.finalize++;
-    if (c.status === Status.Contested) pending.contested++;
-    if (!finalized(c)) continue;
-    if (c.status === Status.Settling) pending.entries += c.entriesOpen;
-    pending.sealedFees += c.sealedFeesOpen;
-    if (!c.creatorShareSettled && shareDue(c)) pending.creatorShare++;
-    if (c.creatorShareReserved > 0n) pending.reserved++;
-    if (!c.prizeSettled) pending.prize++;
-    if (!c.feeCollected) pending.fee++;
-    if (c.status === Status.Settled) pending.close++;
-  }
-  return pending;
-}
-
-export type Pending = ReturnType<typeof pendingOf>;
+export { pendingOf, type Pending } from "./settle-pending";

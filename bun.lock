@@ -92,6 +92,7 @@
       "dependencies": {
         "@brot/sdk": "workspace:*",
         "@solana/kit": "~8.4.0",
+        "zod": "4.6.5",
       },
     },
     "services/ledger": {

@@ -155,7 +155,7 @@ describe("destinations", () => {
     const slot = { settleEntry: 3, creatorShare: 2, settlePrize: 2, close: 2, sweep: 2 } as const;
     const want = { settleEntry: BAKER, creatorShare: CREATOR, settlePrize: CREATOR, close: RENT_PAYER, sweep: OTHER };
     for (const step of steps) {
-      const { ix, kind } = await buildStep(step);
+      const { ix, kind } = (await buildStep(step))!;
       const metas = ix.accounts ?? [];
       expect(metas[slot[kind as keyof typeof slot]]?.address).toBe(want[kind as keyof typeof want]);
       // No signer among the accounts: the keeper signs only as the fee payer.
@@ -188,6 +188,7 @@ describe("planSweep and pendingOf", () => {
       finalize: 1,
       entries: 3,
       sealedFees: 0,
+      sponsorPrizes: 0,
       creatorShare: 1,
       fee: 1,
       prize: 1,

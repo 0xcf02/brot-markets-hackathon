@@ -1,0 +1,129 @@
+/**
+ * Purpose: the house-opener module (Sprint 31; Sprint 25's program side; spec 1.0 §5.3, §10; flows §3.12), the keeper
+ *          in `KEEPER_MODE=house` under its own identity and the house opener's own key, a role that can do nothing but
+ *          open and cancel house campaigns. Each cycle, for each period of the team's schedule that is due
+ *          (house-schedule.ts): it checks the program lets the house open that kind now (the HOUSE feature, the kind's
+ *          switch and the house kinds, from the config), draws the period's campaign id and **persists it before
+ *          sending** (house-state.ts), looks for the campaign on-chain first (a retry after a lost answer), then builds
+ *          `house_open_campaign` with its injected builder, **simulates, then sends** (landing.ts), and records what
+ *          landed. A refusal or a failure raises `house_open_failed`; a retry in the same period reuses the id, so the
+ *          program refuses a second opening. Off, with a log line, while `house_open_campaign`'s builder is absent (a
+ *          stub until Sprint 25). A dry run simulates and persists nothing. It never sets a price or moves money.
+ * Version: 0.0.1
+ * Sprint:  31 (keeper v5, the house opener)
+ */
+import {
+  campaignAddress,
+  configAddress,
+  decodeCampaign,
+  decodeGlobalConfig,
+  FEATURES,
+  fetchRaw,
+  readChainTime,
+  type GlobalConfig,
+} from "@brot/sdk/read";
+
+import type { Alerter } from "./alert";
+import { dueOf, loadSchedule, type Due } from "./house-schedule";
+import { drawId, loadState, recordOf, saveState, type HouseRecord } from "./house-state";
+import { landItems, type LandingContext } from "./landing";
+import type { V5Builders } from "./v5-builders";
+
+export type HouseContext = {
+  landing: LandingContext;
+  schedulePath: string;
+  statePath: string;
+  builders: V5Builders;
+  alerter: Alerter;
+  now?: () => number;
+  /** How items land: landing.ts's simulated batches; a test injects its own. */
+  land?: typeof landItems;
+};
+
+export type HouseReport = {
+  off: boolean;
+  due: number;
+  opened: number;
+  wouldOpen: number;
+  refused: number;
+  failed: number;
+  skipped: { name: string; reason: string }[];
+};
+
+/** Why the house may not open `due` now, by the config; null when it may. */
+export function houseClosedFor(config: GlobalConfig, due: Due, now: bigint): string | null {
+  const bit = 1 << due.kind;
+  if ((config.switches.featuresEnabled & FEATURES.house) === 0) return "the HOUSE feature is off";
+  if ((config.switches.kindsEnabled & bit) === 0) return `the ${due.item.kind} kind is switched off`;
+  if ((config.limits.houseKinds & bit) === 0) return `the ${due.item.kind} kind is not a house kind`;
+  if (due.deadlineAt - now < BigInt(config.schedule.minDurationSecs))
+    return "too late in its period for the minimum duration";
+  return null;
+}
+
+export async function houseCycle(ctx: HouseContext): Promise<HouseReport> {
+  const report: HouseReport = { off: false, due: 0, opened: 0, wouldOpen: 0, refused: 0, failed: 0, skipped: [] };
+  const build = ctx.builders.houseOpenCampaign;
+  if (!build) return { ...report, off: true };
+  const rpc = ctx.landing.rpc;
+  const schedule = loadSchedule(ctx.schedulePath);
+  const state = loadState(ctx.statePath);
+  const chain = await readChainTime(rpc);
+  const raw = await fetchRaw(rpc, await configAddress());
+  if (!raw) throw new Error("the program's config is not on this cluster");
+  const config = decodeGlobalConfig(raw);
+  const wall = () => (ctx.now ?? Date.now)();
+  const save = () => (ctx.landing.dryRun ? undefined : saveState(ctx.statePath, state));
+  for (const due of dueOf(schedule, chain.unixTimestamp)) {
+    const { name } = due.item;
+    let rec: HouseRecord | null = recordOf(state, name, due.period);
+    if (rec && rec.status !== "pending") continue;
+    report.due += 1;
+    const closed = houseClosedFor(config, due, chain.unixTimestamp);
+    if (closed !== null && rec === null) {
+      report.skipped.push({ name, reason: closed });
+      continue;
+    }
+    if (rec === null) {
+      rec = {
+        name,
+        period: due.period,
+        id: `${drawId()}`,
+        deadline_at: `${due.deadlineAt}`,
+        status: "pending",
+        signature: null,
+        tries: 0,
+        updated_at: wall(),
+      };
+      state.openings.push(rec);
+      save(); // the id is on disk before anything is sent
+    }
+    const id = BigInt(rec.id);
+    const existing = await fetchRaw(rpc, await campaignAddress(id));
+    if (existing && decodeCampaign(existing).creator === ctx.landing.payer.address) {
+      Object.assign(rec, { status: "landed", updated_at: wall() });
+      save();
+      continue;
+    }
+    const ix = await build({
+      ...{ opener: ctx.landing.payer.address, id, kind: due.kind, direction: due.direction, feedId: due.feedId },
+      ...{ metricAccount: due.metricAccount, target: due.target, deadlineAt: due.deadlineAt, epoch: due.epoch },
+      expectedParamsVersion: config.paramsVersion,
+    });
+    const land = ctx.land ?? landItems;
+    const [result] = await land(ctx.landing, [{ key: `houseOpen:${name}:${due.period}`, kind: "houseOpen", ix }]);
+    rec.tries += 1;
+    rec.updated_at = wall();
+    if (result?.outcome === "landed") Object.assign(rec, { status: "landed", signature: result.signature ?? null });
+    if (result?.outcome === "refused") rec.status = "refused";
+    if (result?.outcome === "landed") report.opened += 1;
+    else if (result?.outcome === "wouldSend") report.wouldOpen += 1;
+    else {
+      report[result?.outcome === "refused" ? "refused" : "failed"] += 1;
+      const detail = { name, period: due.period, outcome: result?.outcome ?? "failed", detail: result?.detail ?? null };
+      ctx.alerter.alert("house_open_failed", `${name}:${due.period}`, detail);
+    }
+    save();
+  }
+  return report;
+}
