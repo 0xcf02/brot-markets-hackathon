@@ -18,7 +18,7 @@
 import { compileTransaction, type Address, type Transaction, type TransactionSigner } from "@solana/kit";
 
 import { ACCOUNT_LEN, SOL_USD_ACCOUNT, SYSTEM_PROGRAM_ID, type Side } from "../read/constants";
-import { decodeCampaign, decodeEntry, decodeGlobalConfig, openingParams, signedTerms } from "../read/accounts";
+import { decodeCampaign, decodeEntry, decodeGlobalConfig, sealedParams, signedTerms } from "../read/accounts";
 import { isRefusal } from "../read/errors";
 import { U32_MAX, U64_MAX } from "../read/math/integers";
 import { configAddress, entryAddress, sealedFeeAddress } from "../read/pdas";
@@ -121,7 +121,7 @@ export async function prepareSealedEntry(a: {
   if (!metric) throw new Error(`the metric account ${campaign.metricAccount} does not exist`);
   const solUsd = solUsdRaw ?? { address: SOL_USD_ACCOUNT, owner: SYSTEM_PROGRAM_ID, data: new Uint8Array() };
   const chain = await readChainTime(a.rpc);
-  const params = openingParams(config);
+  const params = sealedParams(config);
   const quote = quoteOrNull(() =>
     sealedEntryQuote({ params, entryUsd: a.entryUsd, solUsd, clock: chain, marginBps: a.marginBps }),
   );

@@ -94,8 +94,6 @@ export type GlobalConfig = {
   roles: RoleKeys;
   switches: Switches;
   kindParams: KindParams;
-  usdcMint: Address;
-  feeVaultTokenBump: number;
   reserved: ReadonlyUint8Array;
 };
 
@@ -119,8 +117,6 @@ export type GlobalConfigArgs = {
   roles: RoleKeysArgs;
   switches: SwitchesArgs;
   kindParams: KindParamsArgs;
-  usdcMint: Address;
-  feeVaultTokenBump: number;
   reserved: ReadonlyUint8Array;
 };
 
@@ -146,9 +142,7 @@ export function getGlobalConfigEncoder(): FixedSizeEncoder<GlobalConfigArgs> {
     ["roles", getRoleKeysEncoder()],
     ["switches", getSwitchesEncoder()],
     ["kindParams", getKindParamsEncoder()],
-    ["usdcMint", getAddressEncoder()],
-    ["feeVaultTokenBump", getU8Encoder()],
-    ["reserved", fixEncoderSize(getBytesEncoder(), 333)],
+    ["reserved", fixEncoderSize(getBytesEncoder(), 366)],
   ]);
 }
 
@@ -174,9 +168,7 @@ export function getGlobalConfigDecoder(): FixedSizeDecoder<GlobalConfig> {
     ["roles", getRoleKeysDecoder()],
     ["switches", getSwitchesDecoder()],
     ["kindParams", getKindParamsDecoder()],
-    ["usdcMint", getAddressDecoder()],
-    ["feeVaultTokenBump", getU8Decoder()],
-    ["reserved", fixDecoderSize(getBytesDecoder(), 333)],
+    ["reserved", fixDecoderSize(getBytesDecoder(), 366)],
   ]);
 }
 

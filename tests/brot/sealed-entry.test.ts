@@ -10,7 +10,7 @@
  */
 import { describe, expect, test } from "bun:test";
 
-import { join, loafOnly, readCampaign, readEntry, SOL_CHARGED, tier } from "./flows";
+import { DEFAULT_PARAMS, join, readCampaign, readEntry, SOL_CHARGED } from "./flows";
 import * as I from "./instructions";
 import { ENTRY_LEN, JOIN_LEN } from "./join-campaign-support";
 import * as P from "./program";
@@ -176,7 +176,7 @@ describe("sealed entry", () => {
     const { w, admin, campaign, sponsor } = await sealedWorld();
     const kept = await sealedState(w, sponsor.address, campaign);
     // The sponsor previewed version 0 (a 10% fee); the admin moves the split to 95/5 (version 1) before it lands.
-    expectOk(await send(w, [await I.setTiersIx(admin, loafOnly(tier(500n, 9_500, 100)))]));
+    expectOk(await send(w, [await I.setCreationParamsIx(admin, { ...DEFAULT_PARAMS, sealed_prize_bps: 9_500 })]));
     const signedAt = (version: number) =>
       sealedEntry(w, sponsor, campaign, { side: P.Side.Yes, expectedParamsVersion: version });
     expectError(await signedAt(0), "CreationParamsChanged");

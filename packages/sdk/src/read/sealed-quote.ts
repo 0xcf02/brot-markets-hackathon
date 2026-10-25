@@ -2,10 +2,11 @@
  * Purpose: what a sealed entry costs (Sprint 15, founder answer of 2026-10-13). Mirrors
  *          programs/brot-markets/src/instructions/entries/sealed_charge.rs: row 7's charge (`chargeOpening`,
  *          ./quote.ts) for a wallet that is not a team key, so a US$ of zero is refused too, at least the config's
- *          `opening_fee_usd` and at most the signed `maxLamports`, split by `opening_prize_bps`: the entry part joins
- *          the pot, the fee part is held in the sponsor's `SealedFee`.
- * Version: 0.1.0
- * Sprint:  15 (lane L15)
+ *          `sealed_floor_usd` and at most the signed `maxLamports`, split by `sealed_prize_bps` (v1's
+ *          `opening_fee_usd` and `opening_prize_bps`; `sealedParams` in ./accounts.ts): the entry part joins the pot,
+ *          the fee part is held in the sponsor's `SealedFee`.
+ * Version: 0.1.1 (Sprint 23: the sealed entry's own floor and split, never a tier's)
+ * Sprint:  15 (lane L15); 23
  *
  * The opening's two refusals get the sealed entry's codes (`OpeningUsdBelowFee` → `SealedEntryBelowFloor`,
  * `OpeningAboveMaxLamports` → `SealedEntryAboveMaxLamports`); a refusal of the SOL/USD account keeps its row 7 code.

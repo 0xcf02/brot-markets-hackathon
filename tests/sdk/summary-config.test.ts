@@ -1,8 +1,9 @@
 /**
  * Purpose: the summary of the v2 config's section setters (Sprint 23): every section an admin signs, in words, from
  *          the bytes the wallet signs, each saying what still reads it (nothing until Sprint 24, but the Loaf tier).
+ *          A section the program refuses (a fourth tier, a byte past the count, a seventh kind) is said so.
  *          Needs no binary.
- * Version: 0.0.1
+ * Version: 0.0.2 (Sprint 23 review: the refused sections)
  * Sprint:  23 (v5 foundations)
  */
 import { describe, expect, test } from "bun:test";
@@ -12,10 +13,11 @@ import * as T from "@brot/sdk/tx";
 
 import { sdkSections } from "../brot/flows";
 
+const words = async (ix: Promise<Instruction>) => T.summarizeInstructions([await ix]).lines[0];
+
 describe("the summary of the config's sections", () => {
   test("every value a section setter signs is in its words", async () => {
     const [admin, other] = await Promise.all([generateKeyPairSigner(), generateKeyPairSigner()]);
-    const words = async (ix: Promise<Instruction>) => T.summarizeInstructions([await ix]).lines[0];
     // Sprint 23: the opening's price, split and share are the tier table's, said with every section it sets.
     const sections = sdkSections();
     const tiers = await words(T.buildSetTiers({ admin, tiers: sections.tiers }));
@@ -30,5 +32,21 @@ describe("the summary of the config's sections", () => {
     const slots = [0n, 0n, 0n, 7n, 0n, 0n, 0n, 0n];
     expect(await words(T.buildSetKindParams({ admin, kindParams: { slots } }))).toContain("slot 3 7");
     expect(tiers).toContain("until Sprint 24 a paid opening pays the Loaf's price");
+  });
+
+  test("a section the program refuses is said so: a fourth tier, a byte past the count, a seventh kind", async () => {
+    const admin = await generateKeyPairSigner();
+    const loaf = sdkSections().tiers.tiers[0];
+    const zero = { priceUsd: 0n, prizeBps: 0, creatorShareBps: 0 };
+    const four = await words(T.buildSetTiers({ admin, tiers: { count: 4, tiers: [loaf, loaf, loaf, loaf] } }));
+    expect(four).toContain("(4 tiers, more than the 3 the program knows: the program refuses it)");
+    const hidden = { count: 1, tiers: [loaf, { ...zero, creatorShareBps: 1 }, zero, zero] };
+    expect(await words(T.buildSetTiers({ admin, tiers: hidden }))).toContain(
+      "(a slot past the count is not zero: the program refuses it)",
+    );
+    const kinds = { kindsEnabled: (1 << 6) | 1, featuresEnabled: 0 };
+    expect(await words(T.buildSetSwitches({ admin, switches: kinds }))).toContain(
+      "kinds that may open: PriceTouch, kind 6 (no such kind: the program refuses it)",
+    );
   });
 });

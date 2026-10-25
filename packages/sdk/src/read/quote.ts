@@ -22,7 +22,7 @@ import { readPriceUpdate, SOL_USD_READ_ERRORS, type PriceReading } from "./chain
 export type FetchedAccount = { readonly address: string; readonly owner: string; readonly data: Uint8Array };
 /** The cluster's clock: Unix time and slot, from the Clock sysvar, never the device (A-7). */
 export type ChainClock = { readonly unixTimestamp: bigint; readonly slot: bigint; readonly epoch?: bigint };
-/** The creation parameters an opening reads (`GlobalConfig.params`). */
+/** What row 7 charges with: `openingParams` (the Loaf tier) for an opening, `sealedParams` for a sealed entry. */
 export type OpeningParams = {
   readonly openingFeeUsd: bigint;
   readonly openingPrizeBps: number;
@@ -74,9 +74,9 @@ export function readSolUsd(account: FetchedAccount, clock: ChainClock, params: O
 }
 
 /**
- * Row 7 (`payment::charge`): nothing for a team key passing 0; otherwise at least `opening_fee_usd`
- * (`OpeningUsdBelowFee`), priced at the sponsored SOL/USD account, at most `maxLamports`
- * (`OpeningAboveMaxLamports`), split 90/10.
+ * Row 7 (`payment::charge`): nothing for a team key passing 0; otherwise at least `openingFeeUsd` (an opening's
+ * Loaf tier price, a sealed entry's `sealed_floor_usd`; v1's `opening_fee_usd`) (`OpeningUsdBelowFee`), priced at
+ * the sponsored SOL/USD account, at most `maxLamports` (`OpeningAboveMaxLamports`), split by `openingPrizeBps`.
  */
 export function chargeOpening(a: {
   params: OpeningParams;

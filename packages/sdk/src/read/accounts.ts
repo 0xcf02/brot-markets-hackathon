@@ -1,14 +1,16 @@
 /**
  * Purpose: the program's own accounts decoded from their bytes (Codama's codecs, from the Shank IDL),
  *          after the checks the program makes before it reads a field: the owner, the exact size, the
- *          type tag and the layout version; and the config's terms an opening reads.
- * Version: 0.2.0 (Sprint 23: a layout version per type; the Loaf tier as v1's opening terms; `origin`)
+ *          type tag and the layout version; the filters that list one kind of them; and the config's terms an
+ *          opening and a sealed entry read.
+ * Version: 0.2.0 (Sprint 23: a layout version per type; the Loaf tier as v1's opening terms; the sealed entry's own
+ *          floor and split; `origin`; the listing filters, size and tag)
  * Sprint:  05 (SDK); T9: the Codama client is the SDK's codec layer; 23 (v2 layouts)
  *
  * The program refuses an account under another owner, of another size, tag or version, and the SDK
  * refuses the same, so a client never shows a value the program would not read.
  */
-import { type Address } from "@solana/kit";
+import { getBase58Decoder, type Address, type Base58EncodedBytes } from "@solana/kit";
 
 import {
   getCampaignDecoder,
@@ -59,6 +61,23 @@ export const decodeCampaign = (account: RawAccount): Campaign =>
 export const decodeEntry = (account: RawAccount): Entry => getEntryDecoder().decode(checked(account, "entry"));
 export const decodeJoin = (account: RawAccount): Join => getJoinDecoder().decode(checked(account, "join"));
 
+/**
+ * The `getProgramAccounts` filters that list one kind of the program's accounts: its size and its tag byte, since a
+ * size alone no longer names a kind (the v2 config and a campaign are both 1,024 bytes). The loader still checks
+ * every account listed; the filters only keep the RPC from sending the others.
+ */
+export const accountFilters = (kind: keyof typeof ACCOUNT_TAG) =>
+  [
+    { dataSize: BigInt(ACCOUNT_LEN[kind]) },
+    {
+      memcmp: {
+        offset: 0n,
+        bytes: getBase58Decoder().decode(Uint8Array.of(ACCOUNT_TAG[kind])) as Base58EncodedBytes,
+        encoding: "base58" as const,
+      },
+    },
+  ] as const;
+
 /** The team keys in use (`GlobalConfig::team`). */
 export const teamOf = (config: GlobalConfig): readonly Address[] => config.team.slice(0, config.teamLen);
 
@@ -71,16 +90,24 @@ export const entryTotal = (entry: Entry | null): bigint => (entry ? entry.amount
 
 /**
  * The Loaf tier (`GlobalConfig::loaf`): until Sprint 24 the one price an opening pays, its prize split and its
- * creator share, and the sealed entry's floor and split, as v1's `opening_fee_usd`, `opening_prize_bps` and
- * `creator_share_bps` were.
+ * creator share, as v1's `opening_fee_usd`, `opening_prize_bps` and `creator_share_bps` were.
  */
 export const loafTier = (config: GlobalConfig): TierParams => config.tiers.tiers[0];
 
-/** What a paid opening and a sealed entry are charged with (`payment::charge`): the Loaf tier and the price rules. */
+/** What a paid opening is charged with (`payment::charge`): the Loaf tier and the price rules. */
 export const openingParams = (config: GlobalConfig) => {
   const loaf = loafTier(config);
   const { maxPriceAge, maxPriceConfBps } = config.params;
   return { openingFeeUsd: BigInt(loaf.priceUsd), openingPrizeBps: loaf.prizeBps, maxPriceAge, maxPriceConfBps };
+};
+
+/**
+ * What a sealed entry is charged with (`sealed_charge::sealed_terms`): its own floor and split, never a tier's, in
+ * the shape the opening's quote reads, and the same price rules.
+ */
+export const sealedParams = (config: GlobalConfig) => {
+  const { maxPriceAge, maxPriceConfBps, sealedFloorUsd, sealedPrizeBps } = config.params;
+  return { openingFeeUsd: BigInt(sealedFloorUsd), openingPrizeBps: sealedPrizeBps, maxPriceAge, maxPriceConfBps };
 };
 
 /** The terms an opening and a sealed entry sign through `params_version`, as the signed-bytes summary names them. */
@@ -92,6 +119,7 @@ export const signedTerms = (config: GlobalConfig) => {
     oneSidedFeeBps: config.params.oneSidedFeeBps,
     creatorShareBps: loaf.creatorShareBps,
     openingPrizeBps: loaf.prizeBps,
+    sealedPrizeBps: config.params.sealedPrizeBps,
     minEntryLamports: BigInt(config.params.minEntryLamports),
   };
 };

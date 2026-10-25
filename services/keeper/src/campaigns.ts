@@ -1,15 +1,16 @@
 /**
  * Purpose: the keeper's view of the program's own accounts: every campaign (one `getProgramAccounts` filtered by the
- *          campaign's size), by status when asked, and a campaign's entries (filtered by the entry's size and by the
- *          campaign's address at the entry's offset 4). Each account is decoded by the SDK's loader, which refuses a
- *          wrong owner, size, tag or version: those are skipped, never trusted. An entry whose stored campaign is not
- *          the one asked for is skipped too. Since Sprint 15, a campaign's sponsors' `SealedFee`s the same way (the
- *          campaign at the account's offset 3), so a close never waits on a fee nobody listed.
- * Version: 0.4.0 (Sprint 14/15 keeper lane: the sealed fees of a campaign)
- * Sprint:  07 (standby keeper and watchdog); 15
+ *          campaign's size and tag byte, `accountFilters`: since v2 the config is 1,024 bytes too), by status when
+ *          asked, and a campaign's entries (filtered by the entry's size and tag and by the campaign's address at the
+ *          entry's offset 4). Each account is decoded by the SDK's loader, which refuses a wrong owner, size, tag or
+ *          version: those are skipped, never trusted. An entry whose stored campaign is not the one asked for is
+ *          skipped too. Since Sprint 15, a campaign's sponsors' `SealedFee`s the same way (the campaign at the
+ *          account's offset 3), so a close never waits on a fee nobody listed.
+ * Version: 0.4.1 (Sprint 23 review: the tag byte in every filter)
+ * Sprint:  07 (standby keeper and watchdog); 15; 23
  */
 import {
-  ACCOUNT_LEN,
+  accountFilters,
   PROGRAM_ID,
   Status,
   decodeCampaign,
@@ -39,7 +40,7 @@ export async function listAllCampaigns(rpc: SolanaRpc): Promise<OpenCampaign[]> 
   const accounts = await rpc
     .getProgramAccounts(PROGRAM_ID, {
       encoding: "base64",
-      filters: [{ dataSize: BigInt(ACCOUNT_LEN.campaign) }],
+      filters: [...accountFilters("campaign")],
     })
     .send();
   const found: OpenCampaign[] = [];
@@ -63,10 +64,10 @@ export const listOpenCampaigns = (rpc: SolanaRpc) => listCampaignsWithStatus(rpc
 
 type Raw = { pubkey: Address; account: { owner: Address; data: readonly [string, string] | string; lamports: bigint } };
 
-/** The program's accounts of `size` bytes whose 32 bytes at `offset` are `campaign`'s address. */
-async function byCampaign(rpc: SolanaRpc, campaign: Address, size: number, offset: bigint): Promise<Raw[]> {
+/** The program's accounts of `kind` (size and tag) whose 32 bytes at `offset` are `campaign`'s address. */
+async function byCampaign(rpc: SolanaRpc, campaign: Address, kind: "entry" | "sealedFee", offset: bigint) {
   const bytes = campaign as unknown as Base58EncodedBytes;
-  const filters = [{ dataSize: BigInt(size) }, { memcmp: { offset, bytes, encoding: "base58" as const } }];
+  const filters = [...accountFilters(kind), { memcmp: { offset, bytes, encoding: "base58" as const } }];
   return (await rpc.getProgramAccounts(PROGRAM_ID, { encoding: "base64", filters }).send()) as unknown as Raw[];
 }
 
@@ -82,7 +83,7 @@ function decoded<T>(raw: Raw, decode: (account: { owner: Address; data: Uint8Arr
 /** The entries of `campaign` that still exist (a settled entry is closed), in no particular order. */
 export async function listEntries(rpc: SolanaRpc, campaign: Address): Promise<EntryAt[]> {
   const found: EntryAt[] = [];
-  for (const raw of await byCampaign(rpc, campaign, ACCOUNT_LEN.entry, ENTRY_CAMPAIGN_OFFSET)) {
+  for (const raw of await byCampaign(rpc, campaign, "entry", ENTRY_CAMPAIGN_OFFSET)) {
     const entry = decoded(raw, decodeEntry);
     // The filter is the RPC's word; the stored field is the program's.
     if (entry && entry.campaign === campaign) {
@@ -95,7 +96,7 @@ export async function listEntries(rpc: SolanaRpc, campaign: Address): Promise<En
 /** The sponsors' `SealedFee`s of `campaign` still open (`settle_sealed_fee` closes each), in no particular order. */
 export async function listSealedFees(rpc: SolanaRpc, campaign: Address): Promise<SealedFeeAt[]> {
   const found: SealedFeeAt[] = [];
-  for (const raw of await byCampaign(rpc, campaign, ACCOUNT_LEN.sealedFee, SEALED_FEE_CAMPAIGN_OFFSET)) {
+  for (const raw of await byCampaign(rpc, campaign, "sealedFee", SEALED_FEE_CAMPAIGN_OFFSET)) {
     const fee = decoded(raw, decodeSealedFee);
     if (fee && fee.campaign === campaign) found.push({ address: raw.pubkey, fee });
   }

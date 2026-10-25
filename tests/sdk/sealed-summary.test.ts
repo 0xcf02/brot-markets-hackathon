@@ -6,8 +6,8 @@
  *          guards (the estimate in bps of the entry part) and its rents; the fee's settlement says where the fee can
  *          go and takes nothing from a signer. Needs no binary.
  *          Filter: `bun test tests/ -t "the summary says what a sealed entry signs"`.
- * Version: 0.1.1 (red team L2 and L3)
- * Sprint:  15 (lane L15)
+ * Version: 0.1.2 (Sprint 23: the split read is the sealed entry's own, never the opening's)
+ * Sprint:  15 (lane L15); 23
  */
 import { describe, expect, test } from "bun:test";
 import { AccountRole, generateKeyPairSigner, type Instruction } from "@solana/kit";
@@ -48,8 +48,8 @@ describe("the summary says what a sealed entry signs", () => {
       "at most 9.000000000 SOL in all",
       // US$750 for at most 9 SOL: a SOL/USD price under US$83.33 would cost more than the bound.
       "refused if Pyth's SOL/USD price less its confidence is below US$83.33 when it lands",
-      // Without the config read, the fee's ceiling: the Loaf tier's split never leaves the entry under 70% (Sprint 23).
-      "; at most 30.00% of it is Brot's fee, held in the sponsor's SealedFee until the outcome",
+      // Without the config read, the fee's ceiling: the sealed entry's split never leaves the entry under 90%.
+      "; at most 10.00% of it is Brot's fee, held in the sponsor's SealedFee until the outcome",
       "back to the sponsor only on a void the house caused; the rest is the entry, which joins the pot",
       "refused if the return estimate, in bps of the entry part (not of what is paid), is below 95.00%",
       "or if the entry total is not 0.000000000 SOL",
@@ -62,20 +62,22 @@ describe("the summary says what a sealed entry signs", () => {
 
   test("with the config of the version it binds, the fee's share is said exactly; another version's is not used", async () => {
     const { sealed } = await built();
-    const terms = (version: number, openingPrizeBps: number) => ({
+    // Sprint 23: the split is the sealed entry's own; the opening's (the Loaf tier's) is never used for it.
+    const terms = (version: number, sealedPrizeBps: number) => ({
       version,
-      openingPrizeBps,
+      openingPrizeBps: 7_000,
+      sealedPrizeBps,
       feeBps: 1_000,
       oneSidedFeeBps: 100,
       creatorShareBps: 100,
       minEntryLamports: 10_000_000n,
     });
-    const read = (version: number, openingPrizeBps: number) =>
-      T.summarizeInstructions([sealed], { context: { terms: terms(version, openingPrizeBps) } }).items[0].text;
+    const read = (version: number, sealedPrizeBps: number) =>
+      T.summarizeInstructions([sealed], { context: { terms: terms(version, sealedPrizeBps) } }).items[0].text;
     expect(read(3, 9_500)).toContain("; 5.00% of it is Brot's fee, held in the sponsor's SealedFee");
     expect(read(3, 9_000)).toContain("; 10.00% of it is Brot's fee, held in the sponsor's SealedFee");
     // The screen read another version than the one signed: its numbers are not the ones the program will apply.
-    expect(read(2, 9_500)).toContain("; at most 30.00% of it is Brot's fee");
+    expect(read(2, 9_500)).toContain("; at most 10.00% of it is Brot's fee");
   });
 
   test("the fee's settlement is trusted, says where the fee can go, and takes nothing from a signer", async () => {

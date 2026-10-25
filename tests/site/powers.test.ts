@@ -88,9 +88,9 @@ describe("powers table", () => {
       "resolution/contest_decision": null,
       "resolution/contest_reread": null,
       "resolution/contest_rules": null,
-      // Sprint 23: the v2 config's section setters, the admin's alone, for new campaigns only. content/powers.md still
-      // states the v1 program's ceilings, which the site serves until the cutover; the v5 table (V5-PROGRAM-SPEC
-      // section 10) replaces it then (session log 2026-10-25, Sprint 23).
+      // Sprint 23: the v2 config's section setters, the admin's alone, for new campaigns only. content/powers.md keeps
+      // the v1 program's rows, which the site serves until the cutover, and states these setters' limits in its own
+      // section; the v5 table (V5-PROGRAM-SPEC section 10) replaces both then (session log 2026-10-25, Sprint 23).
       "admin/set_tiers": "Change the creation parameters",
       "admin/set_schedule": "Change the creation parameters",
       "admin/set_limits": "Change the creation parameters",

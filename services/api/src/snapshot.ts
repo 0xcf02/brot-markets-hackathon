@@ -1,17 +1,18 @@
 /**
- * Purpose: one read of the chain: every campaign account of the program, decoded by the SDK (a wrong owner, tag or
- *          version is skipped), with its public state computed from the chain's own clock; since Sprint 08's third
+ * Purpose: one read of the chain: every campaign account of the program, listed by its size and tag byte (Sprint 23:
+ *          the v2 config is 1,024 bytes too) and decoded by the SDK (a wrong owner, tag or version is skipped), with
+ *          its public state computed from the chain's own clock; since Sprint 08's third
  *          part, whether the program halted entries (`GlobalConfig.operating_level`) and the slot of its last deploy
  *          (ProgramData), each read on its own: a failure leaves it unknown (null) and never fails the snapshot.
  *          Keeps no state; the store holds the last snapshot.
- * Version: 0.2.0 (the operating level and the deploy slot, for /api/v1/health)
- * Sprint:  08 (indexer and API, hackathon MVP; the third part)
+ * Version: 0.2.1 (Sprint 23 review: the tag byte in the filter; 0.2.0, the operating level and the deploy slot)
+ * Sprint:  08 (indexer and API, hackathon MVP; the third part); 23
  *
  * Not in this slice: the "Closed because the outcome is knowable" state, which needs the metric account for each
  * campaign. Campaigns show Open until their entries close by time or epoch.
  */
 import {
-  ACCOUNT_LEN,
+  accountFilters,
   configAddress,
   decodeCampaign,
   decodeGlobalConfig,
@@ -62,7 +63,7 @@ export async function readDeploySlot(rpc: SolanaRpc): Promise<bigint | null> {
 export async function takeSnapshot(rpc: SolanaRpc): Promise<Snapshot> {
   const chain = await readChainTime(rpc);
   const accounts = await rpc
-    .getProgramAccounts(PROGRAM_ID, { encoding: "base64", filters: [{ dataSize: BigInt(ACCOUNT_LEN.campaign) }] })
+    .getProgramAccounts(PROGRAM_ID, { encoding: "base64", filters: [...accountFilters("campaign")] })
     .send();
   const rows: Row[] = [];
   for (const { pubkey, account } of accounts) {

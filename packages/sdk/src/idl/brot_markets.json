@@ -2420,19 +2420,11 @@
             }
           },
           {
-            "name": "usdcMint",
-            "type": "publicKey"
-          },
-          {
-            "name": "feeVaultTokenBump",
-            "type": "u8"
-          },
-          {
             "name": "reserved",
             "type": {
               "array": [
                 "u8",
-                333
+                366
               ]
             },
             "attrs": [
@@ -5677,7 +5669,7 @@
     {
       "code": 6170,
       "name": "SealedEntryBelowFloor",
-      "msg": "The sealed entry is below the US$ floor (the Loaf tier's price until Sprint 24; v1: opening_fee_usd)"
+      "msg": "The sealed entry is below the US$ floor (sealed_floor_usd; v1: opening_fee_usd)"
     },
     {
       "code": 6171,

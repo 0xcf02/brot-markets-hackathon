@@ -24,7 +24,7 @@ export async function buildSponsorJoinCampaign(a: {
   /** The campaign's stored `metric_account`. */
   metricAccount: Address;
   side: Side;
-  /** Whole US$: at least the config's `opening_fee_usd`. */
+  /** Whole US$: at least the config's `sealed_floor_usd` (v1: `opening_fee_usd`). */
   entryUsd: bigint;
   /** The most lamports the entry and its fee may cost together at the SOL/USD price (rents apart). */
   maxLamports: bigint;

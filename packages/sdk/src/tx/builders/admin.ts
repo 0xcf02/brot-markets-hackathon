@@ -72,7 +72,11 @@ export async function buildSetTeam(a: { admin: TransactionSigner; team: readonly
   return getAdminSetTeamInstruction({ admin: a.admin, config: await configAddress(), teamLen: a.team.length, team });
 }
 
-/** `admin_set_creation_params`: future campaigns only; raises `params_version` by one. */
+/**
+ * `admin_set_creation_params`: future campaigns only; raises `params_version` by one, unless `entryPriceMaxAge`
+ * is the only field that changes, which no opening signs (V5-PROGRAM-SPEC section 3.2). A call that changes
+ * nothing still raises it, as in v1.
+ */
 export async function buildSetCreationParams(a: {
   admin: TransactionSigner;
   params: CreationParamsArgs;

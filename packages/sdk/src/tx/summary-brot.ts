@@ -46,6 +46,8 @@ export type SummaryContext = {
     oneSidedFeeBps: number;
     creatorShareBps: number;
     openingPrizeBps: number;
+    /** A sealed entry's split (`sealed_prize_bps`); without it its fee is said as the ceiling. */
+    sealedPrizeBps?: number;
     minEntryLamports: bigint;
   };
 };

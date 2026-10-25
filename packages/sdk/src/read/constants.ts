@@ -112,12 +112,13 @@ export const SECTION_LIMITS = {
   entryPriceMaxAge: { min: 1, max: 600 },
   minEntryUsd: { min: 1n, max: 100n },
   schedule: {
-    minDuration: { min: 60, max: 31_536_000 },
-    closeBpsMax: 5_000,
-    closeCap: { min: 1, max: 31_536_000 },
+    minDuration: { min: 900, max: 31_536_000 },
+    closeBps: { min: 1, max: 5_000 },
+    closeFloorMin: 1,
+    closeCapMax: 31_536_000,
     reviewMultiplier: { min: 1, max: 100 },
-    reviewSecs: { min: 60, max: 2_592_000 },
-    contestSecs: { min: 60, max: 2_592_000 },
+    reviewSecs: { min: 3_600, max: 2_592_000 },
+    contestSecs: { min: 3_600, max: 2_592_000 },
     gridSecs: { min: 1, max: 86_400 },
   },
   limitUsdMax: 1_000_000n,
@@ -128,6 +129,8 @@ export const SECTION_LIMITS = {
   turboFeeBpsMax: 5_000,
   voucherValidity: { min: 86_400, max: 31_536_000 },
   houseShareBpsMax: 200,
+  /** The bits `house_kinds` and `kinds_enabled` may set: one per `ReaderKind`, the six kinds. */
+  knownKindBits: 0b11_1111,
 } as const;
 
 /** The sentence template a campaign is rendered with (D-j); the program sets it. */

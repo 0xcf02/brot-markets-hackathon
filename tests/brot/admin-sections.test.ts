@@ -2,8 +2,9 @@
  * Purpose: the six v2 section setters through the program in LiteSVM (Sprint 23): each, built by the SDK, stores its
  *          section and only that section and emits one ConfigChanged naming it; the tiers and the schedule raise
  *          `params_version`, the others leave it; each bounded section refuses a value past its bounds with its own
- *          error and writes nothing; and the opening pays the Loaf tier as v1 paid `opening_fee_usd`.
- * Version: 0.0.1
+ *          error and writes nothing (a switch naming a seventh kind included); and the opening pays the Loaf tier as
+ *          v1 paid `opening_fee_usd`.
+ * Version: 0.0.2 (Sprint 23 review: the schedule's floors and the switches' kind bits)
  * Sprint:  23 (v5 foundations)
  */
 import { describe, expect, test } from "bun:test";
@@ -16,6 +17,7 @@ import { expectRefused, expectSnapshot, TIER_OUT_OF_RANGE } from "./admin-helper
 import {
   DEFAULT_LIMITS,
   DEFAULT_SCHEDULE,
+  DEFAULT_SWITCHES,
   initConfig,
   loafOnly,
   openPriceCampaign,
@@ -129,6 +131,15 @@ describe("the v2 section setters", () => {
     await expectRefused(w, "a byte past the count", await I.setTiersIx(admin, hidden), "TierUnknown");
     const grid = { ...DEFAULT_SCHEDULE, question_deadline_grid_secs: 0 };
     await expectRefused(w, "a zero grid", await I.setScheduleIx(admin, grid), "ScheduleOutOfRange");
+    const short = { ...DEFAULT_SCHEDULE, min_duration_secs: 899 };
+    await expectRefused(
+      w,
+      "a shortest campaign under 15 min",
+      await I.setScheduleIx(admin, short),
+      "ScheduleOutOfRange",
+    );
+    const open = { ...DEFAULT_SCHEDULE, entry_close_bps: 0 };
+    await expectRefused(w, "entries open to the deadline", await I.setScheduleIx(admin, open), "ScheduleOutOfRange");
     const order = { ...DEFAULT_SCHEDULE, review_min_secs: 21_601 };
     await expectRefused(
       w,
@@ -140,6 +151,10 @@ describe("the v2 section setters", () => {
     await expectRefused(w, "eleven sponsors", await I.setLimitsIx(admin, sponsors), "LimitOutOfRange");
     const turbo = { ...DEFAULT_LIMITS, turbo_fee_bps: 5_001 };
     await expectRefused(w, "a Turbo fee above 50%", await I.setLimitsIx(admin, turbo), "LimitOutOfRange");
+    const house = { ...DEFAULT_LIMITS, house_kinds: 1 << 6 };
+    await expectRefused(w, "a seventh house kind", await I.setLimitsIx(admin, house), "LimitOutOfRange");
+    const kinds = { ...DEFAULT_SWITCHES, kinds_enabled: 1 << 6 };
+    await expectRefused(w, "a seventh kind switched on", await I.setSwitchesIx(admin, kinds), "LimitOutOfRange");
     expect((await readConfig(w)).params_version).toBe(0);
   });
 

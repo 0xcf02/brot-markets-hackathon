@@ -2,7 +2,8 @@
  * Purpose: the byte layouts of the program's accounts, instruction arguments and events, field by
  *          field in the order of the Rust structs, with one encoder and one decoder for all of them.
  *          tests/brot/idl.test.ts (lane F) compares them with the Shank IDL.
- * Version: 0.0.2 (Sprint 23: arrays of scalars and of structs, for the v2 config's tier table and kind slots)
+ * Version: 0.0.3 (Sprint 23: arrays of scalars and of structs, for the v2 config's tier table and kind slots; an
+ *          unknown key refused)
  * Sprint:  02 (pot core on Pinocchio); frozen at the sprint's opening with the program's contract; 23
  */
 import { getAddressDecoder, getAddressEncoder, type Address } from "@solana/kit";
@@ -98,8 +99,13 @@ function readScalar(view: DataView, data: Uint8Array, at: number, type: Scalar) 
   }
 }
 
-/** Encodes `values` (missing fields are zero) into exactly `layoutSize(layout)` bytes. */
+/**
+ * Encodes `values` (missing fields are zero) into exactly `layoutSize(layout)` bytes. A key the layout does not have
+ * is refused: a test that sets a field the program no longer has must fail, not send zeros (Sprint 23 review).
+ */
 export function encode(layout: Layout, values: Record<string, any>): Uint8Array {
+  const unknown = Object.keys(values).filter((key) => !layout.some(([name]) => name === key));
+  if (unknown.length > 0) throw new Error(`encode: no field ${unknown.join(", ")} in this layout`);
   const data = new Uint8Array(layoutSize(layout));
   const view = new DataView(data.buffer);
   let at = 0;

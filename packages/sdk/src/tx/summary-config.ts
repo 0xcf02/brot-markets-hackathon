@@ -2,7 +2,7 @@
  * Purpose: what the summary says for the config's sections (Sprint 23, V5-PROGRAM-SPEC section 3.2): every value an
  *          admin signs in `admin_initialize_config`, `admin_set_creation_params` and the six section setters, in words,
  *          so the admin sees the whole section the call replaces.
- * Version: 0.0.1
+ * Version: 0.0.2 (Sprint 23 review: a tier table the program refuses is said so; the sealed entry's terms act)
  * Sprint:  23 (v5 foundations; `paramsText` moved here from ./summary-other.ts)
  *
  * Until Sprint 24 an opening reads the tier table's Loaf slot only, and the schedule, the limits, the roles, the
@@ -10,6 +10,7 @@
  * already acts.
  */
 import { bytesToHex, type Bytes } from "../read/bytes";
+import { SECTION_LIMITS } from "../read/constants";
 import { formatBps, formatSol } from "../read/format";
 
 type Params = {
@@ -71,11 +72,11 @@ const KINDS = [
   "DbcGraduated",
 ];
 
-/** The kinds of a bitmask, one bit per `ReaderKind`, and any bit past them by number. */
+/** The kinds of a bitmask, one bit per `ReaderKind`, and any bit past them by number, which the program refuses. */
 function kindsText(mask: number): string {
   const names: string[] = [];
   for (let bit = 0; bit < 32; bit++) {
-    if ((mask >>> bit) & 1) names.push(KINDS[bit] ?? `kind ${bit}`);
+    if ((mask >>> bit) & 1) names.push(KINDS[bit] ?? `kind ${bit} (no such kind: the program refuses it)`);
   }
   return names.length === 0 ? "none" : names.join(", ");
 }
@@ -90,7 +91,8 @@ export function paramsText(p: Params): string {
     `SOL/USD feed ${bytesToHex(p.solUsdFeedId).slice(0, 8)}…`,
     `prices at most ${p.maxPriceAge} s old, confidence within ${formatBps(p.maxPriceConfBps)}`,
     `campaign readings at most ${p.campaignMaxAge} s old`,
-    `stored for later sprints: join prices at most ${p.entryPriceMaxAge} s old, a minimum entry of US$${p.minEntryUsd}, sealed entries from US$${p.sealedFloorUsd} with ${formatBps(p.sealedPrizeBps)} in the pot`,
+    `sealed entries from US$${p.sealedFloorUsd} with ${formatBps(p.sealedPrizeBps)} in the pot`,
+    `stored for later sprints: join prices at most ${p.entryPriceMaxAge} s old, a minimum entry of US$${p.minEntryUsd}`,
   ].join("; ");
 }
 
@@ -102,8 +104,13 @@ export function tiersText(t: Tiers): string {
       (tier, i) =>
         `${TIER_NAMES[i] ?? `tier ${i + 1}`} US$${tier.priceUsd}, ${formatBps(tier.prizeBps)} of the price as prize, the creator's share ${formatBps(tier.creatorShareBps)} of the entries`,
     );
-  const count = t.count > t.tiers.length ? ` (${t.count} tiers, more than its slots: the program refuses it)` : "";
-  return `${offered.join("; ") || "no tier (the program refuses it)"}${count}; until Sprint 24 a paid opening pays the Loaf's price`;
+  const known = SECTION_LIMITS.tiersKnown;
+  const count =
+    t.count > known ? ` (${t.count} tiers, more than the ${known} the program knows: the program refuses it)` : "";
+  const hidden = t.tiers.slice(t.count).some((x) => x.priceUsd !== 0n || x.prizeBps !== 0 || x.creatorShareBps !== 0)
+    ? " (a slot past the count is not zero: the program refuses it)"
+    : "";
+  return `${offered.join("; ") || "no tier (the program refuses it)"}${count}${hidden}; until Sprint 24 a paid opening pays the Loaf's price`;
 }
 
 /** The schedule section, stored and read by nothing until Sprint 24. */

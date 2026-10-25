@@ -18,7 +18,7 @@ import type { Address } from "@solana/kit";
 import {
   AccountRefused,
   entryTotal,
-  openingParams,
+  sealedParams,
   type Campaign,
   type Entry,
   type GlobalConfig,
@@ -98,7 +98,7 @@ function check(input: SealedEntryCheckInput): Extract<SealedEntryCheck, { ok: tr
   const version = input.config.paramsVersion;
   if ((input.expectedParamsVersion ?? version) !== version) refuse("CreationParamsChanged");
   const charge = chargeSealedEntry({
-    params: openingParams(input.config),
+    params: sealedParams(input.config),
     entryUsd: input.entryUsd,
     maxLamports: input.maxLamports,
     solUsd: input.solUsd,

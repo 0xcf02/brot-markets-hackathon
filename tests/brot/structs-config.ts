@@ -96,9 +96,7 @@ export const GLOBAL_CONFIG: Layout = [
   ["roles", { struct: ROLE_KEYS }],
   ["switches", { struct: SWITCHES }],
   ["kind_params", { struct: KIND_PARAMS }],
-  ["usdc_mint", "pubkey"],
-  ["fee_vault_token_bump", "u8"],
-  ["_reserved", { bytes: 333 }],
+  ["_reserved", { bytes: 366 }],
 ];
 
 export const INITIALIZE_CONFIG_ARGS: Layout = [

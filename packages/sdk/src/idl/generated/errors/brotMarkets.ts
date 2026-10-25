@@ -298,7 +298,7 @@ export const BROT_MARKETS_ERROR__CONTEST_NOT_LAPSED = 0x1813; // 6163
 export const BROT_MARKETS_ERROR__INVALID_CONTEST_DECISION = 0x1814; // 6164
 /** RereadNotTopLevel: reread_campaign must run at the transaction's top level, never by CPI */
 export const BROT_MARKETS_ERROR__REREAD_NOT_TOP_LEVEL = 0x1815; // 6165
-/** SealedEntryBelowFloor: The sealed entry is below the US$ floor (the Loaf tier's price until Sprint 24; v1: opening_fee_usd) */
+/** SealedEntryBelowFloor: The sealed entry is below the US$ floor (sealed_floor_usd; v1: opening_fee_usd) */
 export const BROT_MARKETS_ERROR__SEALED_ENTRY_BELOW_FLOOR = 0x181a; // 6170
 /** SealedEntryAboveMaxLamports: The sealed entry would cost more lamports than max_lamports */
 export const BROT_MARKETS_ERROR__SEALED_ENTRY_ABOVE_MAX_LAMPORTS = 0x181b; // 6171
@@ -618,7 +618,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__REVIEW_NOT_ENDED]: `The review window has not ended yet`,
     [BROT_MARKETS_ERROR__SCHEDULE_OUT_OF_RANGE]: `A schedule value is outside its code bounds, or the section is not coherent`,
     [BROT_MARKETS_ERROR__SEALED_ENTRY_ABOVE_MAX_LAMPORTS]: `The sealed entry would cost more lamports than max_lamports`,
-    [BROT_MARKETS_ERROR__SEALED_ENTRY_BELOW_FLOOR]: `The sealed entry is below the US$ floor (the Loaf tier's price until Sprint 24; v1: opening_fee_usd)`,
+    [BROT_MARKETS_ERROR__SEALED_ENTRY_BELOW_FLOOR]: `The sealed entry is below the US$ floor (sealed_floor_usd; v1: opening_fee_usd)`,
     [BROT_MARKETS_ERROR__SEALED_FEE_MISMATCH]: `The SealedFee account does not belong to this campaign and sponsor`,
     [BROT_MARKETS_ERROR__SEALED_FEES_OPEN]: `A sponsor's held fee on this campaign is not settled yet`,
     [BROT_MARKETS_ERROR__SNAPSHOT_INCONSISTENT]: `The snapshot's totals disagree with each other`,
