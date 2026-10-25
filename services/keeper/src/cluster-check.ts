@@ -3,8 +3,9 @@
  *          mainnet-capable configuration): the RPC's genesis hash must be devnet's or mainnet's for those clusters, and a
  *          `local` cluster must be neither, so a keeper set for devnet never sends on mainnet through a mistyped URL,
  *          nor the other way round, and a local test never reaches a real cluster. The hashes are the clusters' own
- *          (scripts/validator/clusters.ts holds the same). Throws by name; never quotes the URL.
- * Version: 0.0.1
+ *          (scripts/validator/clusters.ts holds the same). Throws by name; never quotes the URL. The ledger service's
+ *          chain price source runs the same check against LEDGER_CLUSTER (the fix round), naming its own variable.
+ * Version: 0.0.2 (the fix round: the variable named)
  * Sprint:  31 (keeper v5)
  */
 import type { SolanaRpc } from "@brot/sdk/read";
@@ -21,16 +22,21 @@ export class ClusterMismatch extends Error {
   override name = "ClusterMismatch";
 }
 
-export async function checkCluster(rpc: SolanaRpc, cluster: KeeperCluster, timeoutMs = 20_000): Promise<string> {
+export async function checkCluster(
+  rpc: SolanaRpc,
+  cluster: KeeperCluster,
+  timeoutMs = 20_000,
+  variable = "KEEPER_CLUSTER",
+): Promise<string> {
   const genesis = await rpc.getGenesisHash().send({ abortSignal: AbortSignal.timeout(timeoutMs) });
   if (cluster === "local") {
     if (genesis === GENESIS.devnet || genesis === GENESIS.mainnet)
       throw new ClusterMismatch(
-        `KEEPER_CLUSTER is local but the RPC is ${genesis === GENESIS.devnet ? "devnet" : "mainnet"}`,
+        `${variable} is local but the RPC is ${genesis === GENESIS.devnet ? "devnet" : "mainnet"}`,
       );
     return genesis;
   }
   if (genesis !== GENESIS[cluster])
-    throw new ClusterMismatch(`KEEPER_CLUSTER is ${cluster} but the RPC is another cluster`);
+    throw new ClusterMismatch(`${variable} is ${cluster} but the RPC is another cluster`);
   return genesis;
 }

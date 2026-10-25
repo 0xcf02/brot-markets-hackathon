@@ -2,12 +2,13 @@
  * Purpose: the programs the weekly payout pipeline pays (V5-PROGRAM-SPEC 1.0 §9.3, §9.4; flows §3.13, §3.14; Sprint 31),
  *          generalized from the referral routine (TP §3.4.11): each with its own memo prefix and its own ledger file, so
  *          the chain itself says, per program, what was paid (`<prefix>:<batch>:<index>` on every line) and one program's
- *          lost ledger never touches another's. Three are SOL transfers a person sends from the operations wallet: the
- *          BD (Miller) commissions with their referral and fixed pay, the sponsor's BD, the seeders' rebate. The fourth,
+ *          lost ledger never touches another's. Three are transfers a person sends from the operations wallet: the
+ *          BD (Miller) commissions with their referral in SOL and the fixed pay in USDC (decision D, Ronaldo
+ *          2026-10-25: "paid directly in USDC, never converted to SOL"), the sponsor's BD, the seeders' rebate. The fourth,
  *          the voucher batches, is `voucher_load`s the voucher authority signs. The weekly funding of each payer by the
  *          multisig carries `brot-funding:<program>:<batch>`. No program adds another's amounts up or holds a line back
  *          for a cap: the 40% cap on what leaves Brot's fee is a documented rule only (§9.4, Ronaldo, 2026-10-25).
- * Version: 0.0.1
+ * Version: 0.1.0 (the fix round: the fee per line; the fixed pay in USDC)
  * Sprint:  31 (the payout pipeline)
  *
  * The memo prefixes follow the referral's `brot-referral` and are this sprint's choice, listed in its open questions.
@@ -28,7 +29,7 @@ export type PayoutProgram = {
 export const PROGRAMS: Readonly<Record<ProgramName, PayoutProgram>> = {
   bd: {
     ...{ name: "bd", memoPrefix: "brot-bd", kind: "transfer", payer: "operations wallet" },
-    pays: "BD (Miller) commissions, their one-degree referral and the fixed US$1,000 (§9.4)",
+    pays: "BD (Miller) commissions and their one-degree referral, in SOL, and the fixed US$1,000 in USDC (§9.4)",
   },
   "sponsor-bd": {
     ...{ name: "sponsor-bd", memoPrefix: "brot-sponsor-bd", kind: "transfer", payer: "operations wallet" },
@@ -45,6 +46,9 @@ export const PROGRAMS: Readonly<Record<ProgramName, PayoutProgram>> = {
 };
 
 export const FUNDING_PREFIX = "brot-funding";
+
+/** The network fee of one line: one signature, no priority fee. */
+export const FEE_PER_LINE = 5_000n;
 
 export const programOf = (name: string): PayoutProgram => {
   const found = (PROGRAMS as Record<string, PayoutProgram | undefined>)[name];

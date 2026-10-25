@@ -1,30 +1,38 @@
 /**
  * Purpose: the team-signed record log a domain's file starts with (Sprint 31; Sprint 33's rule: "off-chain records
  *          (BD links, the sponsor registry) are written only with a team-signed message, kept with the signer in the
- *          ledger"): one append-only row per record, the exact message its signer signed (the record's canonical JSON:
- *          domain, kind, subject, body, time, sorted keys, no whitespace), the signer's address and its Ed25519
- *          signature, chained by a SHA-256 hash over the previous row's hash, so a row edited or removed in place
- *          shows. `appendRecord` refuses a message that is not canonical, names another domain, or whose signature
- *          does not verify, and a signer the caller's `authorized` does not accept (who may sign is Sprint 33's: the
- *          team keys, read from the config). `verifyChain` recomputes every hash. Holds no key; signs nothing.
- * Version: 0.0.1
+ *          ledger"): one append-only row per record, the exact text its signer signed, the signer's address and its
+ *          Ed25519 signature, chained by a SHA-256 hash over the previous row's hash, so a row edited or removed in place
+ *          shows. Since the fix round: the signed text opens with a domain line (`brot-ledger-record/1 <domain>`), so a
+ *          signature for one domain, or for any other message, is never a record here; then the record's canonical JSON
+ *          (domain, kind, subject, body, time; sorted keys, no whitespace). A signature is used once (UNIQUE), the
+ *          record's time must be within the last 10 minutes and at most a minute ahead, `verifyChain` re-checks every
+ *          signature with every hash, and the chain's head (`chainHead`) is published with each backup, so a chain
+ *          re-hashed whole is caught (`checkHead`). Who may sign is the caller's `authorized` (Sprint 33). Holds no key.
+ * Version: 0.1.0 (the fix round)
  * Sprint:  31 (the ledger service)
  */
 import { createHash } from "node:crypto";
-import { getBase58Encoder, getPublicKeyFromAddress, verifySignature, type SignatureBytes } from "@solana/kit";
-import { address } from "@solana/kit";
+import { address, getBase58Encoder, getPublicKeyFromAddress, verifySignature, type SignatureBytes } from "@solana/kit";
 
 import type { Store } from "./store";
 
 export const RECORDS_SCHEMA: readonly string[] = [
   `CREATE TABLE records (
     seq INTEGER PRIMARY KEY, kind TEXT NOT NULL, subject TEXT NOT NULL, message TEXT NOT NULL, signer TEXT NOT NULL,
-    signature TEXT NOT NULL, recorded_at INTEGER NOT NULL, prev_hash TEXT NOT NULL, hash TEXT NOT NULL UNIQUE)`,
+    signature TEXT NOT NULL UNIQUE, recorded_at INTEGER NOT NULL, prev_hash TEXT NOT NULL, hash TEXT NOT NULL UNIQUE)`,
   `CREATE INDEX records_subject ON records (kind, subject, seq)`,
 ];
 
 export type RecordBody = { domain: string; kind: string; subject: string; body: unknown; at: number };
 export type SignedRecord = { message: string; signer: string; signature: string };
+export type ChainHead = { seq: number; hash: string };
+
+/** The signed text's first line names the format and the domain. */
+export const RECORD_PREFIX = "brot-ledger-record/1";
+/** A record's time may be this old at most, and this far ahead (a signer's clock), in seconds. */
+export const RECORD_MAX_AGE = 600;
+export const RECORD_MAX_AHEAD = 60;
 
 /** A record that is not written, with the reason. */
 export class RecordRefused extends Error {
@@ -42,6 +50,9 @@ export function canonical(value: unknown): string {
   return JSON.stringify(value);
 }
 
+/** The exact text a signer signs for `record`. */
+export const recordText = (record: RecordBody) => `${RECORD_PREFIX} ${record.domain}\n${canonical(record)}`;
+
 const ZERO_HASH = "0".repeat(64);
 const hashOf = (prev: string, r: SignedRecord) =>
   createHash("sha256").update(`${prev}\n${r.message}\n${r.signer}\n${r.signature}`).digest("hex");
@@ -57,6 +68,25 @@ async function signedBy(r: SignedRecord): Promise<boolean> {
   }
 }
 
+/** The record a signed text carries for `domain`, or the reason it does not. */
+function bodyOf(message: string, domain: string): RecordBody {
+  const newline = message.indexOf("\n");
+  if (newline < 0 || message.slice(0, newline) !== `${RECORD_PREFIX} ${domain}`)
+    throw new RecordRefused(`the message does not open with ${RECORD_PREFIX} ${domain}`);
+  let parsed: RecordBody;
+  try {
+    parsed = JSON.parse(message.slice(newline + 1)) as RecordBody;
+  } catch {
+    throw new RecordRefused("the message's record is not JSON");
+  }
+  if (parsed === null || typeof parsed !== "object") throw new RecordRefused("the message's record is not an object");
+  if (parsed.domain !== domain) throw new RecordRefused(`the message names the ${parsed.domain} domain, not ${domain}`);
+  if (recordText(parsed) !== message) throw new RecordRefused("the message is not in its canonical form");
+  if (typeof parsed.kind !== "string" || typeof parsed.subject !== "string" || !Number.isInteger(parsed.at))
+    throw new RecordRefused("the message lacks its kind, subject or time");
+  return parsed;
+}
+
 /** Appends `r` to the domain's log after every check; returns its sequence number. */
 export async function appendRecord(
   store: Store,
@@ -64,19 +94,14 @@ export async function appendRecord(
   r: SignedRecord,
   options: { authorized: (signer: string) => boolean; now: number },
 ): Promise<number> {
-  let parsed: RecordBody;
-  try {
-    parsed = JSON.parse(r.message) as RecordBody;
-  } catch {
-    throw new RecordRefused("the message is not JSON");
-  }
-  if (canonical(parsed) !== r.message) throw new RecordRefused("the message is not in its canonical form");
-  if (parsed.domain !== domain) throw new RecordRefused(`the message names the ${parsed.domain} domain, not ${domain}`);
-  if (typeof parsed.kind !== "string" || typeof parsed.subject !== "string" || !Number.isInteger(parsed.at))
-    throw new RecordRefused("the message lacks its kind, subject or time");
+  const parsed = bodyOf(r.message, domain);
+  if (parsed.at < options.now - RECORD_MAX_AGE || parsed.at > options.now + RECORD_MAX_AHEAD)
+    throw new RecordRefused("the record's time is outside its window: sign it again now");
   if (!options.authorized(r.signer)) throw new RecordRefused("the signer may not write this record");
   if (!(await signedBy(r))) throw new RecordRefused("the signature does not verify");
   return store.tx(() => {
+    if (store.db.query("SELECT 1 FROM records WHERE signature = ?").get(r.signature))
+      throw new RecordRefused("this signature is already recorded");
     const last = store.db.query("SELECT hash FROM records ORDER BY seq DESC LIMIT 1").get() as { hash: string } | null;
     const prev = last?.hash ?? ZERO_HASH;
     const result = store.db.run(
@@ -88,8 +113,8 @@ export async function appendRecord(
   });
 }
 
-/** The first row whose hash or link does not match, or null when the whole chain holds. */
-export function verifyChain(store: Store): number | null {
+/** The first row whose hash, link, text or signature does not hold, or null when the whole chain holds. */
+export async function verifyChain(store: Store, domain: string): Promise<number | null> {
   const rows = store.db.query("SELECT * FROM records ORDER BY seq").all() as (SignedRecord & {
     seq: number;
     prev_hash: string;
@@ -98,7 +123,22 @@ export function verifyChain(store: Store): number | null {
   let prev = ZERO_HASH;
   for (const row of rows) {
     if (row.prev_hash !== prev || row.hash !== hashOf(prev, row)) return row.seq;
+    try {
+      bodyOf(row.message, domain);
+    } catch {
+      return row.seq;
+    }
+    if (!(await signedBy(row))) return row.seq;
     prev = row.hash;
   }
   return null;
 }
+
+/** The chain's last row, published with each backup; null for an empty log. */
+export const chainHead = (store: Store): ChainHead | null =>
+  store.db.query("SELECT seq, hash FROM records ORDER BY seq DESC LIMIT 1").get() as ChainHead | null;
+
+/** Whether the chain still holds a published head: the row at its `seq`, with its hash. */
+export const checkHead = (store: Store, head: ChainHead): boolean =>
+  (store.db.query("SELECT hash FROM records WHERE seq = ?").get(head.seq) as { hash: string } | null)?.hash ===
+  head.hash;

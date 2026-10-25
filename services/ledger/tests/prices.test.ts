@@ -3,9 +3,11 @@
  *          SOL/USD account read from the captured mainnet and devnet fixtures (tests/fixtures) through a fake RPC, the
  *          pre-upgrade receiver's account and a BTC/USD account refused by name; Hermes through a fake fetch, the key in
  *          the Authorization header, the feed and a parsed price checked, a 401 or a wrong feed refused, the key never in
- *          an error; the recorder keeping one row per publish time with its source, naming a failure and storing nothing;
- *          a person's price for a gap, refused over a recorded one; the settings refusing a missing secret by name.
- * Version: 0.0.1
+ *          an error; the recorder keeping one row per publish time with its source, naming a failure and storing nothing,
+ *          and stale past 120 s without a new row; a person's price for a gap (the fix round): the feed's exponent, an
+ *          operator id, within 15% of the recorded prices nearby, never over a recorded or added one, never in the
+ *          future; the settings refusing a missing secret by name, an `http://` URL and an unknown cluster.
+ * Version: 0.1.0 (the fix round)
  * Sprint:  31 (the price ledger)
  */
 import { describe, expect, test } from "bun:test";
@@ -13,7 +15,8 @@ import { readPriceUpdate, SOL_USD_FEED_HEX } from "@brot/sdk/read";
 
 import { loadLedgerConfig } from "../src/config";
 import { PRICES } from "../src/domains";
-import { addManualPrice, createPriceRecorder } from "../src/prices/recorder";
+import { addManualPrice } from "../src/prices/manual";
+import { createPriceRecorder, storePrice } from "../src/prices/recorder";
 import { chainSource, hermesSource } from "../src/prices/sources";
 import { openDomain } from "../src/store";
 import { fixture, PayerChain } from "./kit";
@@ -82,28 +85,56 @@ describe("the price ledger's sources", () => {
     expect(await hermes(404, {}).at!(1_800_000_000n)).toBeNull();
   });
 
-  test("the recorder: one row per publish time with its source; a failure named, nothing stored; a manual price", async () => {
+  test("the recorder: one row per publish time with its source; a failure named, nothing stored; stale at 120 s", async () => {
     const prices = openDomain(":memory:", PRICES);
-    const recorder = createPriceRecorder(prices, chainOn("pyth-sol-usd-mainnet"), () => 5);
-    expect(await recorder.record()).toEqual({ written: true, error: null });
-    expect(await recorder.record()).toEqual({ written: false, error: null });
-    expect(recorder.state()).toMatchObject({ source: "chain", lastReadAt: 5, written: 1, lastError: null });
+    let now = 5;
+    const recorder = createPriceRecorder(prices, chainOn("pyth-sol-usd-mainnet"), () => now);
+    expect(await recorder.record()).toEqual({ written: true, error: null, stale: false });
+    now += 120;
+    expect(await recorder.record()).toEqual({ written: false, error: null, stale: false });
+    now += 1;
+    expect(await recorder.record()).toEqual({ written: false, error: null, stale: true });
+    expect(recorder.state()).toMatchObject({
+      source: "chain",
+      lastWrittenAt: 5,
+      written: 1,
+      lastError: null,
+      stale: true,
+    });
     const failing = createPriceRecorder(prices, chainOn("pyth-btc-usd-mainnet"));
     expect((await failing.record()).error).toBe("PriceWrongFeed");
     expect((prices.db.query("SELECT count(*) AS n FROM sol_usd").get() as { n: number }).n).toBe(1);
-    const recorded = (prices.db.query("SELECT publish_time FROM sol_usd").get() as { publish_time: number })
-      .publish_time;
+  });
+
+  test("a person's price for a gap: bounded, by an operator id, never over a recorded one or in the future", () => {
+    const prices = openDomain(":memory:", PRICES);
+    const T = 1_800_000_000;
+    const row = { price: 15_000_000_000n, conf: 1n, exponent: -8, postedSlot: 1n, source: "chain" as const };
+    storePrice(prices, { ...row, publishTime: BigInt(T) }, 0);
     const manual = {
-      price: 15_000_000_000n,
+      price: 15_500_000_000n,
       exponent: -8,
       source: "an exchange's close",
       note: "gap",
-      addedBy: "cto",
-      addedAt: 1,
+      addedBy: "role:cto",
     };
-    expect(() => addManualPrice(prices, { ...manual, publishTime: recorded })).toThrow("the recorder holds a price");
-    addManualPrice(prices, { ...manual, publishTime: recorded + 500 });
-    expect(() => addManualPrice(prices, { ...manual, publishTime: 9, note: " " })).toThrow("needs its source");
+    const add = (o: Partial<typeof manual & { publishTime: number; addedAt: number }>) =>
+      addManualPrice(prices, { ...manual, publishTime: T + 600, addedAt: T + 7_200, ...o });
+    add({});
+    const refusals: [Partial<typeof manual & { publishTime: number; addedAt: number }>, string][] = [
+      [{}, "already added"],
+      [{ publishTime: T }, "the recorder holds a price"],
+      [{ publishTime: T + 60, exponent: -6 }, "exponent is -8"],
+      [{ publishTime: T + 60, addedBy: "Ronaldo" }, "operator id"],
+      [{ publishTime: T + 60, addedBy: "key:0OIl" }, "operator id"],
+      [{ publishTime: T + 60, price: 17_500_000_000n }, "more than 15%"],
+      [{ publishTime: T + 60, price: 12_000_000_000n }, "more than 15%"],
+      [{ publishTime: T + 30_000, addedAt: T + 40_000 }, "no recorded price within 6 h"],
+      [{ publishTime: T + 9_000 }, "in the past"],
+      [{ publishTime: T + 60, note: " " }, "needs its source"],
+    ];
+    for (const [o, reason] of refusals) expect(() => add(o)).toThrow(reason);
+    add({ publishTime: T + 60, addedBy: "key:7kTaUu" });
   });
 
   test("the settings: a missing secret refused by its name, never its value; loopback only", () => {
@@ -128,5 +159,11 @@ describe("the price ledger's sources", () => {
       }
     })();
     expect(bad).toBe("LEDGER_PRICE_RPC_URL is not a URL");
+    expect(() => loadLedgerConfig({ LEDGER_DATA_DIR: "/d", LEDGER_PRICE_RPC_URL: "http://rpc.test/" })).toThrow(
+      "LEDGER_PRICE_RPC_URL must use https",
+    );
+    expect(() =>
+      loadLedgerConfig({ LEDGER_DATA_DIR: "/d", LEDGER_CLUSTER: "testnet", LEDGER_PRICE_SOURCE: "off" }),
+    ).toThrow("LEDGER_CLUSTER must be devnet, mainnet or local");
   });
 });

@@ -3,14 +3,30 @@
  *          never writes somewhere unexpected), where it listens (loopback only, 127.0.0.1:4203 by default), the price
  *          ledger's source (`chain`, the sponsored account through LEDGER_PRICE_RPC_URL; `hermes`, through
  *          LEDGER_HERMES_API_KEY; or `off`) and cadence, each call's timeout, the team's token of its private price route,
- *          and the nightly backup's directory and how many days it keeps. Every secret (the RPC URL, which carries its
+ *          and the nightly backup's directory. Every secret (the RPC URL, which carries its
  *          provider's key; the Hermes key; the token) comes from the credential file its `*_FILE` variable names (the
  *          unit's LoadCredential=, T13), or from the variable itself on a development machine; the file wins. A wrong
- *          value is refused by its name, never echoed.
- * Version: 0.0.1
+ *          value is refused by its name, never echoed. Since the fix round: `https://` URLs only, and LEDGER_CLUSTER, the
+ *          cluster the chain source's RPC must answer for (its genesis hash checked at start); the backup's days
+ *          one number, `BACKUP_KEEP_DAYS` (14 day folders, today's included), which no variable changes.
+ * Version: 0.1.0 (the fix round)
  * Sprint:  31 (the ledger service)
  */
 import { readFileSync } from "node:fs";
+
+/** The day folders of nightly backups kept on the server, today's included: one number (the fix round), 14, not set. */
+export const BACKUP_KEEP_DAYS = 14;
+
+/**
+ * The USDC mint of each cluster, for the BD's fixed pay (decision D, Ronaldo 2026-10-25): Circle's own mints, as its
+ * developer documentation lists them (mainnet and devnet; not re-read on-chain in Sprint 31, the dry run checks each
+ * mint's owner and decimals). A plan names its mint and the signer refuses any other than this table's for the
+ * cluster; a local cluster's comes from PAYOUTS_USDC_MINT (payouts/usdc.ts).
+ */
+export const USDC_MINTS = {
+  mainnet: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+  devnet: "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
+} as const;
 
 export type PriceSourceName = "chain" | "hermes" | "off";
 
@@ -19,7 +35,9 @@ export type LedgerConfig = {
   host: string;
   port: number;
   priceSource: PriceSourceName;
-  /** The RPC of the price ledger's chain source; null unless that is the source. */
+  /** The cluster the chain source must be: its RPC's genesis hash is checked at start (the fix round). */
+  cluster: "devnet" | "mainnet" | "local";
+  /** The RPC of the price ledger's chain source (https only); null unless that is the source. */
   priceRpcUrl: string | null;
   hermesUrl: string;
   /** Hermes's API key; null unless that is the source. */
@@ -29,7 +47,6 @@ export type LedgerConfig = {
   /** The token of `/internal/v1/prices`; null: the route is off. */
   adminToken: string | null;
   backupDir: string | null;
-  backupKeepDays: number;
 };
 
 type Env = Record<string, string | undefined>;
@@ -51,15 +68,23 @@ function secret(env: Env, name: string, read: (path: string) => string): string 
   return (file ? read(file).trim() : env[name]?.trim()) || null;
 }
 
-function httpUrl(text: string, name: string): string {
+/** An `https://` URL only (the fix round); a named error that never quotes it. */
+function httpsUrl(text: string, name: string): string {
   let parsed: URL;
   try {
     parsed = new URL(text);
   } catch {
     throw new Error(`${name} is not a URL`);
   }
-  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") throw new Error(`${name} must use http or https`);
+  if (parsed.protocol !== "https:") throw new Error(`${name} must use https`);
   return text;
+}
+
+/** Hermes's URL and key alone, for the backfill command (scripts/ledger/price-backfill.ts); the key is required. */
+export function hermesSettings(env: Env, read = (path: string) => readFileSync(path, "utf8")) {
+  const apiKey = secret(env, "LEDGER_HERMES_API_KEY", read);
+  if (apiKey === null) throw new Error("LEDGER_HERMES_API_KEY is not set");
+  return { url: httpsUrl(env.LEDGER_HERMES_URL?.trim() || DEFAULT_HERMES_URL, "LEDGER_HERMES_URL"), apiKey };
 }
 
 export function loadLedgerConfig(
@@ -70,6 +95,9 @@ export function loadLedgerConfig(
   if (!dataDir) throw new Error("LEDGER_DATA_DIR is not set");
   const host = env.LEDGER_HOST?.trim() || "127.0.0.1";
   if (!LOOPBACK.has(host)) throw new Error("LEDGER_HOST must be a loopback address");
+  const cluster = (env.LEDGER_CLUSTER?.trim() || "devnet") as LedgerConfig["cluster"];
+  if (!["devnet", "mainnet", "local"].includes(cluster))
+    throw new Error("LEDGER_CLUSTER must be devnet, mainnet or local");
   const priceSource = (env.LEDGER_PRICE_SOURCE?.trim() || "chain") as PriceSourceName;
   if (!["chain", "hermes", "off"].includes(priceSource))
     throw new Error("LEDGER_PRICE_SOURCE must be chain, hermes or off");
@@ -83,13 +111,13 @@ export function loadLedgerConfig(
     throw new Error(`LEDGER_ADMIN_TOKEN must be at least ${ADMIN_TOKEN_MIN} characters, without spaces`);
   return {
     ...{ dataDir, host, port: whole(env.LEDGER_PORT, 4203, 1, "LEDGER_PORT"), priceSource },
-    priceRpcUrl: rpc === null ? null : httpUrl(rpc, "LEDGER_PRICE_RPC_URL"),
-    hermesUrl: httpUrl(env.LEDGER_HERMES_URL?.trim() || DEFAULT_HERMES_URL, "LEDGER_HERMES_URL"),
+    cluster,
+    priceRpcUrl: rpc === null ? null : httpsUrl(rpc, "LEDGER_PRICE_RPC_URL"),
+    hermesUrl: httpsUrl(env.LEDGER_HERMES_URL?.trim() || DEFAULT_HERMES_URL, "LEDGER_HERMES_URL"),
     hermesApiKey,
     pricePollMs: whole(env.LEDGER_PRICE_POLL_MS, 15_000, 1_000, "LEDGER_PRICE_POLL_MS"),
     timeoutMs: whole(env.LEDGER_TIMEOUT_MS, 20_000, 1_000, "LEDGER_TIMEOUT_MS"),
     adminToken,
     backupDir: env.LEDGER_BACKUP_DIR?.trim() || null,
-    backupKeepDays: whole(env.LEDGER_BACKUP_KEEP_DAYS, 14, 1, "LEDGER_BACKUP_KEEP_DAYS"),
   };
 }

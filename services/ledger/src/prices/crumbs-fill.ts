@@ -7,13 +7,14 @@
  *          the filled part. A row the indexer held, or with a join the price ledger cannot value, is held with the
  *          reason: never valued at zero. Reads the indexer's file (read-only, the caller opens it) and the price ledger;
  *          writes nothing. The Crumbs themselves (1 per US$1) and their balance are Sprint 32's, shown to the owner only.
- * Version: 0.0.1
+ *          The price limits are the config's (`params`, valuation.ts's `paramsFromConfig`).
+ * Version: 0.0.2 (the fix round: the config's price limits)
  * Sprint:  31 (the price ledger)
  */
 import type { Database } from "bun:sqlite";
 
 import type { Store } from "../store";
-import { valueJoins } from "./valuation";
+import { valueJoins, type ValuationParams } from "./valuation";
 
 export type FilledInput = {
   campaign: string;
@@ -39,7 +40,7 @@ type InputRow = {
 };
 
 /** Every Crumbs input of the indexer's file, with its missing prices filled where the price ledger can. */
-export function fillCrumbsInputs(indexer: { db: Database }, prices: Store): FilledInput[] {
+export function fillCrumbsInputs(indexer: { db: Database }, prices: Store, params: ValuationParams): FilledInput[] {
   const rows = indexer.db.query("SELECT * FROM crumbs_inputs ORDER BY campaign, opening, baker").all() as InputRow[];
   const missing = indexer.db.prepare(
     `SELECT amount, block_time FROM entries WHERE campaign = ? AND opening = ? AND baker = ? AND side = ?
@@ -68,7 +69,7 @@ export function fillCrumbsInputs(indexer: { db: Database }, prices: Store): Fill
         filled: 0,
         held: `the indexer counted ${r.missing_joins} missing price(s), ${joins.length} found`,
       };
-    const valued = valueJoins(joins, prices);
+    const valued = valueJoins(joins, prices, params);
     if (valued.held.length > 0) return { ...base, usdMicros: null, filled: 0, held: valued.held[0]!.reason };
     return { ...base, usdMicros: BigInt(r.usd_micros) + valued.usdMicros, filled: valued.filled, held: null };
   });

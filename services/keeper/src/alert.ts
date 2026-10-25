@@ -5,7 +5,8 @@
  *          the caller's to choose; a detail key that names a secret, a token or a URL is refused by name, never echoed.
  *          The line's own fields (ts, event, kind, key, transports) always win: a detail key with one of those names
  *          is written as `detail_<name>` instead, so a caller can never relabel an alert, and nothing is lost.
- * Version: 0.3.2 (Sprint 31: `house_open_failed`, a house opening refused or failed; 0.3.1, Sprint 16:
+ * Version: 0.3.3 (Sprint 31: `house_open_failed`, a house opening refused or failed, and `ledger_price_stale`, the
+ *          ledger service's price recorder without a new row, which the ledger raises through this alerter; 0.3.1, Sprint 16:
  *          `settle_invariant`, a settlement refused for a money invariant)
  * Sprint:  07 (standby keeper and watchdog); 16 (lane L16P); 31 (keeper v5)
  */
@@ -32,6 +33,7 @@ export const ALERT_KINDS = [
   "sealed_fee_open",
   "settle_invariant",
   "house_open_failed",
+  "ledger_price_stale",
   "restart_requested",
   "restart_failed",
 ] as const;
