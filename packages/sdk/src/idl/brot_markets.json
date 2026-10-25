@@ -3856,11 +3856,19 @@
             }
           },
           {
+            "name": "usdcMint",
+            "type": "publicKey"
+          },
+          {
+            "name": "feeVaultTokenBump",
+            "type": "u8"
+          },
+          {
             "name": "reserved",
             "type": {
               "array": [
                 "u8",
-                358
+                325
               ]
             },
             "attrs": [
@@ -4707,6 +4715,14 @@
             "type": {
               "defined": "KindParams"
             }
+          },
+          {
+            "name": "usdcMint",
+            "type": "publicKey"
+          },
+          {
+            "name": "feeVaultTokenBump",
+            "type": "u8"
           }
         ]
       }
@@ -4956,6 +4972,82 @@
           {
             "name": "question",
             "type": "publicKey"
+          },
+          {
+            "name": "questionKey",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "contestStage1Secs",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "contestStage2Secs",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "turboSurchargeBps",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "turboFeeBps",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "sponsorPrizeBps",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "seederUntil",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "creditUsed",
+            "type": "bool",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "coCreator",
+            "type": "publicKey"
+          },
+          {
+            "name": "coCreatorShareBps",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "coCreatorShareReserved",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
           }
         ]
       }
@@ -5579,6 +5671,17 @@
           },
           {
             "name": "fromFee",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "coCreator",
+            "type": "publicKey"
+          },
+          {
+            "name": "coCreatorAmount",
             "type": "u64",
             "attrs": [
               "idl-type"
@@ -6719,6 +6822,17 @@
           {
             "name": "expectedParamsVersion",
             "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "coCreator",
+            "type": "publicKey"
+          },
+          {
+            "name": "coCreatorShareBps",
+            "type": "u16",
             "attrs": [
               "idl-type"
             ]

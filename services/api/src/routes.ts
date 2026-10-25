@@ -8,8 +8,9 @@
  *          change only by adding), each shaped as its schema in @brot/sdk/schemas (read-api.ts). The indexer's read
  *          routes (activity, chance, recent activity, a wallet's entries, the ranking) go to it through
  *          indexer-proxy.ts, matched before the 404 (the founder's routing answer (a), 2026-10-13).
- * Version: 0.5.0 (the indexer's routes forwarded; 0.4.0, health.ts; 0.3.2, 2b; 0.3.1, names and price)
- * Sprint:  08 (indexer and API, hackathon MVP; the third part); 13
+ * Version: 0.5.1 (Sprint 23's scaffold review: each campaign labelled against the snapshot's team; 0.5.0, the
+ *          indexer's routes forwarded; 0.4.0, health.ts; 0.3.2, 2b; 0.3.1, names and price)
+ * Sprint:  08 (indexer and API, hackathon MVP; the third part); 13; 23
  */
 import { healthBody } from "./health";
 import type { Hidden } from "./hidden";
@@ -81,8 +82,9 @@ function route(store: Store, options: RouteOptions, board: ReturnType<typeof cre
         if (error instanceof BadQuery) return fail(400, "bad_query", error.message, cors);
         throw error;
       }
-      const matching = snap.rows.filter((row) => !query.states || query.states.has(toCampaign(row).state));
-      const page = matching.slice(query.offset, query.offset + query.limit).map(toCampaign);
+      const team = snap.team ?? [];
+      const matching = snap.rows.filter((row) => !query.states || query.states.has(toCampaign(row, team).state));
+      const page = matching.slice(query.offset, query.offset + query.limit).map((row) => toCampaign(row, team));
       return json(
         {
           as_of_slot: snap.asOfSlot,
@@ -128,7 +130,7 @@ function route(store: Store, options: RouteOptions, board: ReturnType<typeof cre
       const row = snap.rows.find((r) => r.address.toString() === detail[1]);
       if (!row) return fail(404, "not_found", "no campaign at that address", cors);
       return json(
-        { as_of_slot: snap.asOfSlot, chain_time: snap.chain.unixTimestamp, campaign: toCampaign(row) },
+        { as_of_slot: snap.asOfSlot, chain_time: snap.chain.unixTimestamp, campaign: toCampaign(row, snap.team ?? []) },
         200,
         cors,
       );

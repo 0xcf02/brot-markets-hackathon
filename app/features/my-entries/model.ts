@@ -7,8 +7,9 @@
  *          sentence's fields, so the screen names a graduation curve by its ticker once read (curve-names.tsx), and
  *          the campaign's pot as its account holds it, and for its creator what opening cost and the next moment a
  *          live campaign waits for (clock.ts), for "My campaigns" (features/my-campaigns).
- * Version: 0.3.0 (the opening's cost and the countdown; 0.2.0, the pot and the team flag; 0.1.1, the sentence's fields)
- * Sprint:  12 (site: my entries and campaign states); the sixth kind's site
+ * Version: 0.3.1 (Sprint 23's scaffold review: the team flag against the config's team; 0.3.0, the opening's cost and
+ *          the countdown; 0.2.0, the pot and the team flag; 0.1.1, the sentence's fields)
+ * Sprint:  12 (site: my entries and campaign states); the sixth kind's site; 23
  */
 import { bytesToHex, Direction, openedByTeam, ReaderKind, type DecodedEvent } from "@brot/sdk/read";
 
@@ -36,7 +37,10 @@ export type Row = {
   isCreator: boolean;
   /** Each side's entries, the prize and the creator share's rate, as the account holds them; `null` once closed. */
   pot: Pot | null;
-  /** Opened by a team key: free, with no prize and no creator share. */
+  /**
+   * Opened by the team: a house opening, or a creator on the config's team (a team key's paid opening included, with
+   * no creator share).
+   */
   team: boolean;
   /** What opening cost this wallet and when (the opening's block time, else the account's `opensAt`); creator only. */
   opening: { paid: bigint; at: bigint | null } | null;
@@ -77,6 +81,7 @@ function rowOf(
   events: DecodedEvent[],
   chainTime: MyEntriesData["chain"],
   paidAtClose: ReadonlyMap<string, bigint>,
+  team: readonly string[] = [],
 ): Row {
   const received = receivedBy(wallet, events, paidAtClose).byCampaign.get(read.address) ?? NOTHING;
   const put = putBy(wallet, events).get(read.address);
@@ -128,7 +133,7 @@ function rowOf(
     payout,
     opener,
     pot: { yes: c.poolYes, no: c.poolNo, prize: c.prizeLamports, shareBps: c.creatorShareBps },
-    team: openedByTeam(c),
+    team: openedByTeam(c, team),
     opening: isCreator ? { paid: c.openingPaidLamports, at: opened?.blockTime ?? c.opensAt } : null,
     clock: clockOf(c, chip, chainTime.unixTimestamp),
     pending: payout.kind === "owed" || ownerOwed,
@@ -154,7 +159,7 @@ export function myEntries(
   const involved = new Set(events.map((e) => (e.data as { campaign?: string }).campaign).filter(Boolean) as string[]);
   const rows = data.campaigns
     .filter((r) => r.entry || involved.has(r.address) || r.campaign?.creator === wallet)
-    .map((r) => rowOf(r, wallet, events, data.chain, paidAtClose));
+    .map((r) => rowOf(r, wallet, events, data.chain, paidAtClose, data.team));
   const order = (r: Row) =>
     r.pending
       ? 0

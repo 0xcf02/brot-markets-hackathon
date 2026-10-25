@@ -1,15 +1,15 @@
 /**
  * Purpose: a `Campaign` of any kind and its vault written straight into the world, so the tests of
  *          resolution and of the join lock do not depend on the opening's rules for that kind.
- * Version: 0.0.4
- * Sprint:  03 (readers and resolution); 04 adds `injectEntry` and the reviewed and settling helpers
+ * Version: 0.0.5 (Sprint 23's scaffold review: a new campaign holds its valve slot by origin, I7′)
+ * Sprint:  03 (readers and resolution); 04 adds `injectEntry` and the reviewed and settling helpers; 23
  */
 import { getAddressEncoder, getProgramDerivedAddress, lamports, type Address } from "@solana/kit";
 
-import { encode, layoutSize } from "./layouts";
+import { decode, encode, layoutSize } from "./layouts";
 import * as P from "./program";
 import type { Client } from "./setup";
-import { CAMPAIGN, ENTRY } from "./structs";
+import { CAMPAIGN, ENTRY, GLOBAL_CONFIG } from "./structs";
 
 const text = (s: string) => new TextEncoder().encode(s);
 
@@ -94,10 +94,26 @@ export async function injectCampaign(client: Pick<Client, "svm">, c: InjectedCam
       programAddress: P.PROGRAM_ID,
       space: BigInt(bytes.length),
     });
+  const fresh = !client.svm.getAccount(campaign).exists;
   write(campaign, data);
   write(vault, new Uint8Array(0), (c.poolYes ?? 0n) + (c.poolNo ?? 0n));
+  if (fresh && (c.extra?.origin ?? P.Origin.Paid) !== P.Origin.House) await holdSlot(client);
   if (data.length !== layoutSize(CAMPAIGN)) throw new Error("campaign layout size");
   return { campaign, vault };
+}
+
+/**
+ * The valve slot a new injected campaign holds (I7′, Sprint 23's scaffold review): one more `open_campaigns` in the
+ * config, when there is one, for any origin but `House`, as its opening would have counted, so that finalize
+ * releases what was counted. A campaign written again at its address keeps the slot it took.
+ */
+async function holdSlot(client: Pick<Client, "svm">) {
+  const at = await P.configPda();
+  const account = client.svm.getAccount(at);
+  if (!account.exists) return;
+  const config = decode(GLOBAL_CONFIG, account.data);
+  const data = encode(GLOBAL_CONFIG, { ...config, open_campaigns: config.open_campaigns + 1 });
+  client.svm.setAccount({ ...account, address: at, data });
 }
 
 /** A campaign in `InReview` with its outcome, as `resolve_campaign` leaves it (the window still open). */

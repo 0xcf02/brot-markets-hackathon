@@ -23,6 +23,7 @@ import {
   tiersText,
 } from "./summary-config";
 import { contestOpenText, decisionText, rereadText } from "./summary-contest";
+export { signedReasonProblem } from "./summary-contest";
 
 export { paramsText } from "./summary-config";
 

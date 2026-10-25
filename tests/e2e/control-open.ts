@@ -9,7 +9,7 @@
  */
 import type { KeyPairSigner } from "@solana/kit";
 
-import { campaignAddress, decodeCampaign, openedByTeam, openingPaidLamports, splitOpening } from "@brot/sdk/read";
+import { campaignAddress, decodeCampaign, houseOpening, openingPaidLamports, splitOpening } from "@brot/sdk/read";
 import { buildSetTeam } from "@brot/sdk/tx";
 
 import type { OpeningWorld } from "../brot/opening";
@@ -39,7 +39,7 @@ export function openRoutes(a: { w: OpeningWorld; wallet: KeyPairSigner }) {
       const split = splitOpening(c.openingPaidLamports, 9_000);
       return {
         creator: c.creator,
-        creatorIsTeam: openedByTeam(c),
+        creatorIsTeam: houseOpening(c),
         paid: c.openingPaidLamports.toString(),
         prize: c.prizeLamports.toString(),
         fee: c.openingFeeLamports.toString(),

@@ -3,8 +3,9 @@
  *          after the checks the program makes before it reads a field: the owner, the exact size, the
  *          type tag and the layout version; the filters that list one kind of them; and the config's terms an
  *          opening and a sealed entry read.
- * Version: 0.2.0 (Sprint 23: a layout version per type; the Loaf tier as v1's opening terms; the sealed entry's own
- *          floor and split; `origin`; the listing filters, size and tag)
+ * Version: 0.2.1 (Sprint 23: a layout version per type; the Loaf tier as v1's opening terms; the sealed entry's own
+ *          floor and split; `origin`; the listing filters, size and tag; its scaffold review: `openedByTeam` against
+ *          the team at the time of opening, and `houseOpening`)
  * Sprint:  05 (SDK); T9: the Codama client is the SDK's codec layer; 23 (v2 layouts)
  *
  * The program refuses an account under another owner, of another size, tag or version, and the SDK
@@ -147,5 +148,20 @@ export const signedTerms = (config: GlobalConfig) => {
   };
 };
 
-/** A team key opened it (`origin` `House` until Sprint 25): no creator share (P-3, I12), v1's `creator_is_team`. */
-export const openedByTeam = (campaign: Pick<Campaign, "origin">): boolean => campaign.origin === Origin.House;
+/**
+ * A house opening (`origin` `House`): until Sprint 25 a team key's free one. The program's own rule for "no creator
+ * share is due" (P-3, I12; `settle_creator_share` refuses `CreatorShareNotDue`), read from the account alone.
+ */
+export const houseOpening = (campaign: Pick<Campaign, "origin">): boolean => campaign.origin === Origin.House;
+
+/**
+ * The team opened it, v1's `creator_is_team` (Sprint 23's scaffold review): a house opening, or one whose creator was
+ * a team key when it opened, a paid one included (spec 1.0 §3.3 and §5.1 record a team key's paid opening as `Paid`,
+ * with no share). Decided off-chain, as the keeper does: `team` is the team at the time of opening, which only the
+ * caller knows; the indexer records it at the `CampaignOpened` event, and a reader of the chain alone passes the
+ * config's current team (`teamOf`), which names a key added later too.
+ */
+export const openedByTeam = (
+  campaign: Pick<Campaign, "origin" | "creator">,
+  team: readonly (Address | string)[],
+): boolean => houseOpening(campaign) || team.includes(campaign.creator);

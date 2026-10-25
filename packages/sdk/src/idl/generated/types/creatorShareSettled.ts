@@ -27,6 +27,8 @@ export type CreatorShareSettled = {
   amount: bigint;
   fromPot: bigint;
   fromFee: bigint;
+  coCreator: Address;
+  coCreatorAmount: bigint;
 };
 
 export type CreatorShareSettledArgs = {
@@ -36,6 +38,8 @@ export type CreatorShareSettledArgs = {
   amount: number | bigint;
   fromPot: number | bigint;
   fromFee: number | bigint;
+  coCreator: Address;
+  coCreatorAmount: number | bigint;
 };
 
 export function getCreatorShareSettledEncoder(): FixedSizeEncoder<CreatorShareSettledArgs> {
@@ -46,6 +50,8 @@ export function getCreatorShareSettledEncoder(): FixedSizeEncoder<CreatorShareSe
     ["amount", getU64Encoder()],
     ["fromPot", getU64Encoder()],
     ["fromFee", getU64Encoder()],
+    ["coCreator", getAddressEncoder()],
+    ["coCreatorAmount", getU64Encoder()],
   ]);
 }
 
@@ -57,6 +63,8 @@ export function getCreatorShareSettledDecoder(): FixedSizeDecoder<CreatorShareSe
     ["amount", getU64Decoder()],
     ["fromPot", getU64Decoder()],
     ["fromFee", getU64Decoder()],
+    ["coCreator", getAddressDecoder()],
+    ["coCreatorAmount", getU64Decoder()],
   ]);
 }
 

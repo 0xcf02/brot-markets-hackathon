@@ -9,13 +9,14 @@
  *          when no entry was ever made; the last `EntrySettled` makes it `Settled`; `CampaignClosed` marks the account
  *          gone. `LateTallied` changes no pool: the late totals are kept apart (tally_late_joins), and the prize never
  *          changes after the opening. No row without its `CampaignOpened`: a gap is refetched first (ingest.ts).
- * Version: 0.1.1 (the admin's Void through ContestClosed)
- * Sprint:  08 (indexer, API, relay and points); 14 (the admin's decision, lane L14R)
+ * Version: 0.1.2 (Sprint 23's scaffold review: `creator_is_team` from the creator against the team at the opening;
+ *          0.1.1, the admin's Void through ContestClosed)
+ * Sprint:  08 (indexer, API, relay and points); 14 (the admin's decision, lane L14R); 23
  */
 import {
   ContestDecision,
   Direction,
-  Origin,
+  openedByTeam,
   Outcome,
   ReaderKind,
   SettleMode,
@@ -67,8 +68,16 @@ export type CampaignRow = {
 
 const hex = (bytes: Uint8Array) => Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 
-/** The row of one opening, from its events sorted by `seq`; `null` while its `CampaignOpened` is missing. */
-export function campaignRow(address: string, opening: number, events: readonly DecodedEvent[]): CampaignRow | null {
+/**
+ * The row of one opening, from its events sorted by `seq`; `null` while its `CampaignOpened` is missing. `team` is
+ * the team the indexer knows at that event (team-at.ts).
+ */
+export function campaignRow(
+  address: string,
+  opening: number,
+  events: readonly DecodedEvent[],
+  team: readonly string[] = [],
+): CampaignRow | null {
   const first = events[0];
   if (!first || first.name !== "CampaignOpened") return null;
   const o = first.data;
@@ -83,8 +92,8 @@ export function campaignRow(address: string, opening: number, events: readonly D
     target: o.target.toString(),
     epoch: o.epoch.toString(),
     creator: o.creator,
-    // Sprint 23: the event carries the origin; a team key's free opening is House (V5-PROGRAM-SPEC section 5.1).
-    creator_is_team: o.origin === Origin.House ? 1 : 0,
+    // Sprint 23's scaffold review: a house opening, or a creator on the team at the opening, a paid one included.
+    creator_is_team: openedByTeam(o, team) ? 1 : 0,
     creator_share_bps: o.creatorShareBps,
     template_version: o.templateVersion,
     fee_bps: o.feeBps,

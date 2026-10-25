@@ -5,7 +5,7 @@
  *          a signer's wallet: a join names its campaign, side, amount, guards and rents; an opening names its
  *          target in the feed's units, its deadline, its creator, what it pays, the SOL price below which the
  *          payment is refused, and the terms it binds (review, M3 and L7).
- * Version: 0.1.6 (Sprint 23's scaffold: a stub, `NOT_BUILT`, is never trusted: the program refuses it)
+ * Version: 0.1.7 (Sprint 23's scaffold: a stub, `NOT_BUILT`, is never trusted; its review: nor `CreatorCancelled` signed)
  * Sprint:  05 (SDK); the scaffold of Sprints 14–15 (2026-10-13); 14 (lane L14B); 15 (lane L15); 23
  *
  * The context (the campaign a join points at; an opening's price exponent and terms) is what the screen read
@@ -24,7 +24,7 @@ import { bytesToHex, type Bytes } from "../read/bytes";
 import { Direction, NOT_BUILT, ReaderKind, Side, VoidReason } from "../read/constants";
 import { feedSymbol } from "../read/feeds";
 import { formatBps, formatScaled, formatSol, formatUsdCents, formatUtc } from "../read/format";
-import { DATA_SIZE, describeOther, otherLamports } from "./summary-other";
+import { DATA_SIZE, describeOther, otherLamports, signedReasonProblem } from "./summary-other";
 import { describeSealedEntry } from "./summary-sealed";
 
 /** What the screen read, so the summary can name it in words. */
@@ -79,6 +79,8 @@ function extraProblem(type: B, kind: unknown, extra: readonly { role: AccountRol
 function structureProblem(ix: Instruction, parsed: Parsed, feePayer: Address | undefined): string | null {
   const type = parsed.instructionType;
   if (NOT_BUILT.includes(B[type])) return `the program refuses ${B[type]} until it is built (InstructionNotBuilt)`;
+  const signed = signedReasonProblem(type, parsed.data as { reason?: unknown; voidReason?: unknown });
+  if (signed) return signed;
   const size = DATA_SIZE[type];
   if (size === undefined) return "the summary does not describe this instruction yet";
   if (ix.data?.length !== size) return "the data is not the instruction's size";

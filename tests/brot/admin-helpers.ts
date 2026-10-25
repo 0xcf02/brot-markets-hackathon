@@ -44,6 +44,8 @@ export async function expectSnapshot(w: World, sent: Ok, change: number, signer:
     roles: c.roles,
     switches: c.switches,
     kind_params: c.kind_params,
+    usdc_mint: c.usdc_mint,
+    fee_vault_token_bump: c.fee_vault_token_bump,
   };
   expect(event).toEqual({ change, signer, ...stored });
   return event;

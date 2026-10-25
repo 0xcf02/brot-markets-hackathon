@@ -46,10 +46,10 @@ describe("test kit", () => {
     const events = Object.fromEntries(Object.entries(EVENTS).map(([n, e]) => [n, layoutSize(e.layout)]));
     expect(events).toEqual({
       ConfigInitialized: 332,
-      ConfigChanged: 686,
+      ConfigChanged: 719,
       EntriesPaused: 32,
       EntriesResumed: 32,
-      CampaignOpened: 301,
+      CampaignOpened: 398,
       EntryAdded: 139,
       CampaignResolved: 140,
       ResultConfirmed: 73,

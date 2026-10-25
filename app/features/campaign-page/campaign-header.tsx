@@ -6,9 +6,10 @@
  *          Solscan, once found), and the creator
  *          notice on burn, lock and stake campaigns (BR-26) with the creator's own entry when the creator's wallet has
  *          one. A graduation curve is named by its ticker, never by its address alone (the address is in the proof).
- * Version: 0.3.3 (the deadline as a countdown; 0.3.2, the curve's name; 0.3.1, Ronaldo, 2026-10-11: the rule in one
- *          line, the rest folded, the opening linked on Solscan; 0.2.0, the approved prototype's `.cp-head`)
- * Sprint:  11 (site: campaign page and entry)
+ * Version: 0.3.4 (Sprint 23's scaffold review: the team chip by the creator against the config's team; 0.3.3, the
+ *          deadline as a countdown; 0.3.2, the curve's name; 0.3.1, Ronaldo, 2026-10-11: the rule in one line, the
+ *          rest folded, the opening linked on Solscan; 0.2.0, the approved prototype's `.cp-head`)
+ * Sprint:  11 (site: campaign page and entry); 23
  */
 "use client";
 
@@ -17,7 +18,7 @@ import { useEffect, useState } from "react";
 import { ArrowLeft, ArrowUpRight, ChevronDown, TriangleAlert } from "lucide-react";
 
 import { StateChip } from "@/components/ui/state-chip";
-import { openedByTeam } from "@brot/sdk/read";
+import { openedByTeam, teamOf } from "@brot/sdk/read";
 import { formatSol, shortAddress } from "@/lib/brot";
 import { solscanTx } from "@/lib/config";
 import { rpc } from "@/lib/rpc";
@@ -64,8 +65,10 @@ export function CampaignHeader({
       live = false;
     };
   }, [data.address, c.opensAt]);
+  // A house opening, or a creator on the config's team, a paid opening included (Sprint 23's scaffold review).
+  const byTeam = openedByTeam(c, teamOf(data.config));
   const opened = `${
-    openedByTeam(c) ? PAGE.openedByTeam : PAGE.openedBy(shortAddress(c.creator), formatSol(c.prizeLamports))
+    byTeam ? PAGE.openedByTeam : PAGE.openedBy(shortAddress(c.creator), formatSol(c.prizeLamports))
   } · ${utc(c.opensAt)}`;
   const creator = data.creatorEntry;
   const creatorSides = creator
@@ -90,7 +93,7 @@ export function CampaignHeader({
         <span className="cp-name">{name}</span>
         <span className="cp-state">
           <StateChip state={stateChip(data.view)} />
-          {openedByTeam(c) ? <span className="chip">{PAGE.team}</span> : null}
+          {byTeam ? <span className="chip">{PAGE.team}</span> : null}
         </span>
       </div>
       <h1 className="cp-title">{sentence}</h1>

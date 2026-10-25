@@ -12,6 +12,8 @@ import {
   fixEncoderSize,
   getAddressDecoder,
   getAddressEncoder,
+  getBooleanDecoder,
+  getBooleanEncoder,
   getBytesDecoder,
   getBytesEncoder,
   getI128Decoder,
@@ -89,6 +91,17 @@ export type CampaignOpened = {
   currency: Currency;
   reviewWindowSecs: number;
   question: Address;
+  questionKey: ReadonlyUint8Array;
+  contestStage1Secs: number;
+  contestStage2Secs: number;
+  turboSurchargeBps: number;
+  turboFeeBps: number;
+  sponsorPrizeBps: number;
+  seederUntil: bigint;
+  creditUsed: boolean;
+  coCreator: Address;
+  coCreatorShareBps: number;
+  coCreatorShareReserved: bigint;
 };
 
 export type CampaignOpenedArgs = {
@@ -123,6 +136,17 @@ export type CampaignOpenedArgs = {
   currency: CurrencyArgs;
   reviewWindowSecs: number;
   question: Address;
+  questionKey: ReadonlyUint8Array;
+  contestStage1Secs: number;
+  contestStage2Secs: number;
+  turboSurchargeBps: number;
+  turboFeeBps: number;
+  sponsorPrizeBps: number;
+  seederUntil: number | bigint;
+  creditUsed: boolean;
+  coCreator: Address;
+  coCreatorShareBps: number;
+  coCreatorShareReserved: number | bigint;
 };
 
 export function getCampaignOpenedEncoder(): FixedSizeEncoder<CampaignOpenedArgs> {
@@ -158,6 +182,17 @@ export function getCampaignOpenedEncoder(): FixedSizeEncoder<CampaignOpenedArgs>
     ["currency", getCurrencyEncoder()],
     ["reviewWindowSecs", getU32Encoder()],
     ["question", getAddressEncoder()],
+    ["questionKey", fixEncoderSize(getBytesEncoder(), 32)],
+    ["contestStage1Secs", getU32Encoder()],
+    ["contestStage2Secs", getU32Encoder()],
+    ["turboSurchargeBps", getU16Encoder()],
+    ["turboFeeBps", getU16Encoder()],
+    ["sponsorPrizeBps", getU16Encoder()],
+    ["seederUntil", getI64Encoder()],
+    ["creditUsed", getBooleanEncoder()],
+    ["coCreator", getAddressEncoder()],
+    ["coCreatorShareBps", getU16Encoder()],
+    ["coCreatorShareReserved", getU64Encoder()],
   ]);
 }
 
@@ -194,6 +229,17 @@ export function getCampaignOpenedDecoder(): FixedSizeDecoder<CampaignOpened> {
     ["currency", getCurrencyDecoder()],
     ["reviewWindowSecs", getU32Decoder()],
     ["question", getAddressDecoder()],
+    ["questionKey", fixDecoderSize(getBytesDecoder(), 32)],
+    ["contestStage1Secs", getU32Decoder()],
+    ["contestStage2Secs", getU32Decoder()],
+    ["turboSurchargeBps", getU16Decoder()],
+    ["turboFeeBps", getU16Decoder()],
+    ["sponsorPrizeBps", getU16Decoder()],
+    ["seederUntil", getI64Decoder()],
+    ["creditUsed", getBooleanDecoder()],
+    ["coCreator", getAddressDecoder()],
+    ["coCreatorShareBps", getU16Decoder()],
+    ["coCreatorShareReserved", getU64Decoder()],
   ]);
 }
 

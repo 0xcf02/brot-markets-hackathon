@@ -66,7 +66,8 @@ export const FEATURES = {
 export const SECTION_LIMITS_V5 = {
   creditsMaxCeiling: 1_000,
   features: FEATURES,
-  knownFeatureBits: 1_855,
+  /** The union of `FEATURES` (1,855), as constants/sections.rs derives it. */
+  knownFeatureBits: Object.values(FEATURES).reduce((all, bit) => all | bit, 0),
   featuresDefault: 63,
 } as const;
 

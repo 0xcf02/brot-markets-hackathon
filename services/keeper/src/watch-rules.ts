@@ -8,17 +8,18 @@
  *          Sprint 14, a contest opened (at stage 1, and again at stage 2) and a stage 2 with less than six hours left
  *          before it lapses with no decision. Each finding names its alert kind; `once` findings fire once per
  *          campaign (per stage) per process.
- * Version: 0.2.1 (Sprint 23's scaffold: a team key's paid opening, now origin `Paid`, still raises the alert)
+ * Version: 0.2.2 (Sprint 23's scaffold: a team key's paid opening, now origin `Paid`, still raises the alert; its
+ *          review: through the SDK's `openedByTeam` and the config's team)
  * Sprint:  07 carry-over (alerts declared, not emitted, in Sprint 07); 14 (lane L14K); 23
  */
 import {
   ContestStage,
-  isTeamKey,
   openedByTeam,
   Outcome,
   SOL_USD_FEED_HEX,
   Status,
   readPriceUpdate,
+  teamOf,
   type FetchedAccount,
   type GlobalConfig,
 } from "@brot/sdk/read";
@@ -85,7 +86,8 @@ export function teamOpenings(
   t: WatchThresholds,
   config: GlobalConfig | null = null,
 ): Finding[] {
-  const byTeam = (c: OpenCampaign["campaign"]) => openedByTeam(c) || (config !== null && isTeamKey(config, c.creator));
+  const team = config === null ? [] : teamOf(config);
+  const byTeam = (c: OpenCampaign["campaign"]) => openedByTeam(c, team);
   return campaigns
     .filter(({ campaign: c }) => byTeam(c) && now - c.opensAt <= t.teamOpeningLookbackSeconds)
     .map(({ address, campaign: c }) => ({

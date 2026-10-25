@@ -4,7 +4,7 @@
  *          `:s` signer; the two event slots follow) and argument layout, and a builder that fills every slot and
  *          argument for a test. The program refuses each with `InstructionNotBuilt` until its sprint. Generated
  *          with the Rust stubs from one table.
- * Version: 0.0.1
+ * Version: 0.0.2 (the scaffold's review: V1's co-creator and its split in the credit opening's arguments)
  * Sprint:  23 (the scaffold after gate G0)
  */
 import type { Address, Instruction, TransactionSigner } from "@solana/kit";
@@ -29,7 +29,7 @@ const TABLE: readonly (readonly [string, number, string, string])[] = [
     "UserOpenWithCredit",
     35,
     "creator:ws config:w credits:w campaign:w vault:w question:w metricAccount solUsdPrice systemProgram",
-    "id:u64 tier:u8 kind:u8 direction:u8 feed_id:bytes32 target:i128 deadline_at:i64 epoch:u64 expected_params_version:u32",
+    "id:u64 tier:u8 kind:u8 direction:u8 feed_id:bytes32 target:i128 deadline_at:i64 epoch:u64 expected_params_version:u32 co_creator:pubkey co_creator_share_bps:u16",
   ],
   [
     "HouseOpenCampaign",

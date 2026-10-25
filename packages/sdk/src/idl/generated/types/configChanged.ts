@@ -71,6 +71,8 @@ export type ConfigChanged = {
   roles: RoleKeys;
   switches: Switches;
   kindParams: KindParams;
+  usdcMint: Address;
+  feeVaultTokenBump: number;
 };
 
 export type ConfigChangedArgs = {
@@ -88,6 +90,8 @@ export type ConfigChangedArgs = {
   roles: RoleKeysArgs;
   switches: SwitchesArgs;
   kindParams: KindParamsArgs;
+  usdcMint: Address;
+  feeVaultTokenBump: number;
 };
 
 export function getConfigChangedEncoder(): FixedSizeEncoder<ConfigChangedArgs> {
@@ -106,6 +110,8 @@ export function getConfigChangedEncoder(): FixedSizeEncoder<ConfigChangedArgs> {
     ["roles", getRoleKeysEncoder()],
     ["switches", getSwitchesEncoder()],
     ["kindParams", getKindParamsEncoder()],
+    ["usdcMint", getAddressEncoder()],
+    ["feeVaultTokenBump", getU8Encoder()],
   ]);
 }
 
@@ -125,6 +131,8 @@ export function getConfigChangedDecoder(): FixedSizeDecoder<ConfigChanged> {
     ["roles", getRoleKeysDecoder()],
     ["switches", getSwitchesDecoder()],
     ["kindParams", getKindParamsDecoder()],
+    ["usdcMint", getAddressDecoder()],
+    ["feeVaultTokenBump", getU8Decoder()],
   ]);
 }
 

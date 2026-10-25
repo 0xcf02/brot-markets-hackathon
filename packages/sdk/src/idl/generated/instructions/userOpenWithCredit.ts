@@ -10,6 +10,8 @@ import {
   combineCodec,
   fixDecoderSize,
   fixEncoderSize,
+  getAddressDecoder,
+  getAddressEncoder,
   getBytesDecoder,
   getBytesEncoder,
   getI128Decoder,
@@ -18,6 +20,8 @@ import {
   getI64Encoder,
   getStructDecoder,
   getStructEncoder,
+  getU16Decoder,
+  getU16Encoder,
   getU32Decoder,
   getU32Encoder,
   getU64Decoder,
@@ -117,6 +121,8 @@ export type UserOpenWithCreditInstructionData = {
   deadlineAt: bigint;
   epoch: bigint;
   expectedParamsVersion: number;
+  coCreator: Address;
+  coCreatorShareBps: number;
 };
 
 export type UserOpenWithCreditInstructionDataArgs = {
@@ -129,6 +135,8 @@ export type UserOpenWithCreditInstructionDataArgs = {
   deadlineAt: number | bigint;
   epoch: number | bigint;
   expectedParamsVersion: number;
+  coCreator: Address;
+  coCreatorShareBps: number;
 };
 
 export function getUserOpenWithCreditInstructionDataEncoder(): FixedSizeEncoder<UserOpenWithCreditInstructionDataArgs> {
@@ -144,6 +152,8 @@ export function getUserOpenWithCreditInstructionDataEncoder(): FixedSizeEncoder<
       ["deadlineAt", getI64Encoder()],
       ["epoch", getU64Encoder()],
       ["expectedParamsVersion", getU32Encoder()],
+      ["coCreator", getAddressEncoder()],
+      ["coCreatorShareBps", getU16Encoder()],
     ]),
     (value) => ({ ...value, discriminator: USER_OPEN_WITH_CREDIT_DISCRIMINATOR }),
   );
@@ -161,6 +171,8 @@ export function getUserOpenWithCreditInstructionDataDecoder(): FixedSizeDecoder<
     ["deadlineAt", getI64Decoder()],
     ["epoch", getU64Decoder()],
     ["expectedParamsVersion", getU32Decoder()],
+    ["coCreator", getAddressDecoder()],
+    ["coCreatorShareBps", getU16Decoder()],
   ]);
 }
 
@@ -215,6 +227,8 @@ export type UserOpenWithCreditInput<
   deadlineAt: UserOpenWithCreditInstructionDataArgs["deadlineAt"];
   epoch: UserOpenWithCreditInstructionDataArgs["epoch"];
   expectedParamsVersion: UserOpenWithCreditInstructionDataArgs["expectedParamsVersion"];
+  coCreator: UserOpenWithCreditInstructionDataArgs["coCreator"];
+  coCreatorShareBps: UserOpenWithCreditInstructionDataArgs["coCreatorShareBps"];
 };
 
 export function getUserOpenWithCreditInstruction<

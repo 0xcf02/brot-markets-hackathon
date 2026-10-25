@@ -3,7 +3,7 @@
  *          sections, the 1,024-byte `GlobalConfig` and the initialization's arguments, each in the field order of its
  *          Rust struct (state/config.rs and state/config/*.rs). The independent oracle tests/brot/idl.test.ts holds
  *          to the IDL.
- * Version: 0.0.1
+ * Version: 0.0.2 (the scaffold's review: V1's `usdc_mint` and `fee_vault_token_bump`, in the config and its event)
  * Sprint:  23 (v5 foundations; the creation parameters and the config moved here from ./structs.ts)
  */
 import type { Layout } from "./layouts";
@@ -97,7 +97,9 @@ export const GLOBAL_CONFIG: Layout = [
   ["roles", { struct: ROLE_KEYS }],
   ["switches", { struct: SWITCHES }],
   ["kind_params", { struct: KIND_PARAMS }],
-  ["_reserved", { bytes: 358 }],
+  ["usdc_mint", "pubkey"],
+  ["fee_vault_token_bump", "u8"],
+  ["_reserved", { bytes: 325 }],
 ];
 
 export const INITIALIZE_CONFIG_ARGS: Layout = [
@@ -138,4 +140,6 @@ export const CONFIG_CHANGED: Layout = [
   ["roles", { struct: ROLE_KEYS }],
   ["switches", { struct: SWITCHES }],
   ["kind_params", { struct: KIND_PARAMS }],
+  ["usdc_mint", "pubkey"],
+  ["fee_vault_token_bump", "u8"],
 ];
