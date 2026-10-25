@@ -41,9 +41,9 @@ const config85 = (w: OpeningWorld, threshold?: bigint) =>
     mutate: (_, view) => threshold !== undefined && view.setBigUint64(AT.threshold, threshold, true),
   }).address;
 
-/** One graduation opening of `metric` with `curveConfig` after the nine slots; free for the team key, else US$500. */
+/** One graduation opening of `metric` with `curveConfig` after the ten slots; free for the team key, else the Loaf. */
 async function open(w: OpeningWorld, who: KeyPairSigner, metric: Address, curveConfig: Address, target: bigint) {
-  const paid = who !== w.team ? { openingUsd: 500n, maxLamports: 10n * SOL } : FREE;
+  const paid = who !== w.team ? { tier: P.Tier.Loaf, maxLamports: 10n * SOL } : FREE;
   const deadlineAt = now(w.client) + 7n * P.DAY;
   const args = { id: newId(), feedId: new Uint8Array(32), deadlineAt, ...otherKind(5, target), ...paid };
   const sent = await send(w, [await I.openCampaignIx(who, args as I.OpenArgs, { metric, curveConfig })]);

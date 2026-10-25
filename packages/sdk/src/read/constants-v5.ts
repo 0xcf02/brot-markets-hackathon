@@ -73,14 +73,14 @@ export const SECTION_LIMITS_V5 = {
 
 /**
  * The scaffold's stubs, by IDL name: in the IDL at their numbers, refused by the program with `InstructionNotBuilt`
- * (6189) until their sprints. The signed-bytes summary never trusts one, so no preparation is `ok` for it.
+ * (6189) until their sprints. The signed-bytes summary never trusts one, so no preparation is `ok` for it. Built since:
+ * `CreatorCancelCampaign` (Sprint 24).
  */
 export const NOT_BUILT: readonly string[] = [
   "CreditsSet",
   "CreditsClose",
   "UserOpenWithCredit",
   "HouseOpenCampaign",
-  "CreatorCancelCampaign",
   "SponsorAddPrize",
   "SettleSponsorPrize",
   "SeederJoinCampaign",

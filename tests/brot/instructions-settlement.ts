@@ -69,8 +69,16 @@ export function settlePrizeIx(campaign: Address, vault: Address, recipient: Addr
 }
 
 /** Lane D: the campaign closed; dust and surplus to the fee vault, the rent to the rent payer. */
-export function closeCampaignIx(campaign: Address, vault: Address, rentPayer: Address, feeVault: Address): Instruction {
-  return ix([rw(campaign), rw(vault), rw(rentPayer), rw(feeVault), ...eventSlots()], data(P.IX.CLOSE_CAMPAIGN));
+/** `close_campaign`: `question` is the campaign's stored marker (Sprint 24); unread when the campaign stores none. */
+export function closeCampaignIx(
+  campaign: Address,
+  vault: Address,
+  rentPayer: Address,
+  feeVault: Address,
+  question: Address = campaign,
+): Instruction {
+  const accounts = [rw(campaign), rw(vault), rw(question), rw(rentPayer), rw(feeVault), ...eventSlots()];
+  return ix(accounts, data(P.IX.CLOSE_CAMPAIGN));
 }
 
 /** Lane D: the fee vault's surplus to the fee recipient; the config is read only. */

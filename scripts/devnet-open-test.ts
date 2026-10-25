@@ -12,6 +12,7 @@ import { buildOpenCampaign, randomCampaignId } from "@brot/sdk/tx";
 
 import { check, openSession, step } from "./devnet";
 import { account, clock, expectOk, send } from "./validator/rpc";
+import { Tier } from "@brot/sdk/read";
 
 const DAY = 86_400n;
 
@@ -31,7 +32,7 @@ async function main() {
       target,
       deadlineAt: now + 4n * DAY,
       id: randomCampaignId(),
-      openingUsd: 0n,
+      tier: Tier.None,
       maxLamports: 0n,
       expectedParamsVersion: (await s.config()).paramsVersion,
     };

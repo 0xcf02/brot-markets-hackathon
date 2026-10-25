@@ -44,7 +44,7 @@ function curve(w: OpeningWorld, completedAt?: bigint): { pool: Address; config: 
 /** A team key's free graduation opening, prepared through the RPC. */
 function prepareGraduation(w: OpeningWorld, pool: Address, target = T85) {
   const deadlineAt = now(w.client) + 7n * P.DAY;
-  const choice = { kind: ReaderKind.DbcGraduated, target, deadlineAt, metricAccount: pool, openingUsd: 0n };
+  const choice = { kind: ReaderKind.DbcGraduated, target, deadlineAt, metricAccount: pool, tier: P.Tier.None };
   return prepareOpenCampaign({ rpc: createSolanaRpc(rpc!.url), creator: w.team, choice });
 }
 
@@ -122,14 +122,14 @@ describe("the sdk on the graduation kind", () => {
     const w = await openingWorld();
     const { pool, config } = curve(w);
     const args = { id: 7n, kind: ReaderKind.DbcGraduated, target: T85, deadlineAt: 1_900_000_000n };
-    const open = { ...args, openingUsd: 0n, maxLamports: 0n, expectedParamsVersion: 0 };
+    const open = { ...args, tier: P.Tier.None, maxLamports: 0n, expectedParamsVersion: 0 };
     const ix = await buildOpenCampaign({ creator: w.team, args: open, metricAccount: pool, curveConfig: config });
-    expect(ix.accounts?.slice(9)).toEqual([{ address: config, role: AccountRole.READONLY }]);
+    expect(ix.accounts?.slice(10)).toEqual([{ address: config, role: AccountRole.READONLY }]);
     expect(summarizeInstructions([ix]).trusted).toBe(true);
     const shapes = [
       { ...ix, accounts: [...ix.accounts!.slice(0, 9), { address: config, role: AccountRole.WRITABLE }] },
       { ...ix, accounts: [...ix.accounts!, { address: pool, role: AccountRole.READONLY }] },
-      { ...ix, accounts: ix.accounts!.slice(0, 9) },
+      { ...ix, accounts: ix.accounts!.slice(0, 10) },
     ];
     // Writable, followed by a second account, or missing (the program refuses that one too): do not sign.
     for (const shape of shapes) {

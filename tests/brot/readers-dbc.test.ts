@@ -35,11 +35,14 @@ function writePool(w: OpeningWorld, curve: Curve = {}): Address {
   return setFixture(w.client, "dbc-pool-stage0", { mutate }).address;
 }
 
-/** A team key's free graduation opening of the stage-0 pool, seven days long, its config after the nine slots. */
-async function openGraduation(w: OpeningWorld, withConfig = true) {
+/**
+ * A team key's free graduation opening of the stage-0 pool, seven days long (moved by `shift` seconds: one question per
+ * campaign, V5-PROGRAM-SPEC section 5.9, and its target is always the threshold), its config after the ten slots.
+ */
+async function openGraduation(w: OpeningWorld, withConfig = true, shift = 0n) {
   const pool = writePool(w);
   const config = setFixture(w.client, "dbc-config-85sol").address;
-  const deadlineAt = now(w.client) + 7n * P.DAY;
+  const deadlineAt = now(w.client) + 7n * P.DAY + shift;
   const args = { id: newId(), feedId: new Uint8Array(32), deadlineAt, ...otherKind(5, THRESHOLD), ...FREE };
   const slots = { metric: pool, curveConfig: withConfig ? config : undefined };
   const sent = await send(w, [await I.openCampaignIx(w.team, args as I.OpenArgs, slots)]);
@@ -102,7 +105,9 @@ describe("the graduation kind on the captured Meteora DBC pool", () => {
 
   test("after the deadline: YES by an in-time stamp, NO flagged met_late by a later one, NO on an open curve", async () => {
     const w = await openingWorld();
-    const [open, inTime, late] = [await openGraduation(w), await openGraduation(w), await openGraduation(w)];
+    // Three questions on one curve: the in-time one five minutes later, the late one five minutes earlier.
+    const open = await openGraduation(w);
+    const [inTime, late] = [await openGraduation(w, true, 300n), await openGraduation(w, true, -300n)];
     const { pool, deadlineAt } = expectOpened(open);
     [inTime, late].forEach(expectOpened);
     setTime(w.client, deadlineAt + P.DAY);

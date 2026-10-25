@@ -32,7 +32,7 @@ async function everyBuilt() {
     feedId: P.BTC_USD_FEED_ID,
     target: 1n,
     deadlineAt: 2_000_000_000n,
-    openingUsd: 500n,
+    tier: P.Tier.Loaf,
     maxLamports: P.SOL,
     epoch: 0n,
     expectedParamsVersion: 0,

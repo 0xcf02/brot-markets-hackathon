@@ -15,6 +15,7 @@
 import type { ReactNode } from "react";
 import { CircleAlert } from "lucide-react";
 import { bytesToHex, CAMPAIGN_TEMPLATE_VERSION, Direction, formatUtc, PROGRAM_ID, ReaderKind } from "@brot/sdk/read";
+import { Tier } from "@brot/sdk/read";
 import type { OpeningChoice } from "@brot/sdk/tx";
 
 import { Button } from "@/components/ui/button";
@@ -79,7 +80,7 @@ export function OpenReview(p: {
   const kind = kindOf(choice.kind as ReaderKind);
   const t = templateOf(kind);
   const pay = ready.check.payment;
-  const free = ready.check.isTeam && choice.openingUsd === 0n;
+  const free = ready.check.isTeam && choice.tier === Tier.None;
   const close = ready.check.entriesCloseAt;
   const feedHex = typeof choice.feedId === "string" ? choice.feedId : bytesToHex(choice.feedId ?? new Uint8Array(32));
   return (
@@ -132,7 +133,7 @@ export function OpenReview(p: {
         ) : (
           <>
             <Row
-              label={SHEET.opening(`US$${choice.openingUsd.toString()}`)}
+              label={SHEET.opening(`the ${Tier[choice.tier]} tier`)}
               note={SHEET.openingNote(
                 usdText(pay.price, pay.exponent),
                 formatUtc(pay.publishTime),

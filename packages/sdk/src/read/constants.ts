@@ -87,7 +87,8 @@ export const LAMPORTS_PER_SOL = 1_000_000_000n;
 
 /**
  * Code ceilings and floors of the creation parameters (constants.rs, "Money"). `maxCreatorShareBps` and the
- * opening's two stay the math vectors' ranges until Sprint 24, and the opening's two the sealed entry's own bounds.
+ * opening's two are the original math vectors' ranges (`math-vectors.csv`; the tiers' wider ones are `SECTION_LIMITS`,
+ * since Sprint 24 the ones an opening pays by), and the opening's two the sealed entry's own bounds.
  */
 export const LIMITS = {
   maxFeeBps: 1_000,

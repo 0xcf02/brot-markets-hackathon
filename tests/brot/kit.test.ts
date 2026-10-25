@@ -36,7 +36,7 @@ describe("test kit", () => {
     const sections = [SC.TIER_TABLE, SC.SCHEDULE_PARAMS, SC.LIMIT_PARAMS, SC.ROLE_KEYS, SC.SWITCHES, SC.KIND_PARAMS];
     expect(sections.map(layoutSize)).toEqual([49, 42, 57, 96, 8, 64]);
     expect(layoutSize(S.SET_TEAM_ARGS)).toBe(161);
-    expect(layoutSize(S.OPEN_CAMPAIGN_ARGS)).toBe(94);
+    expect(layoutSize(S.OPEN_CAMPAIGN_ARGS)).toBe(87);
     expect(layoutSize(S.JOIN_CAMPAIGN_ARGS)).toBe(21);
     expect(layoutSize(SL.REFERRAL_LINK)).toBe(96);
     expect(layoutSize(SL.SEALED_FEE)).toBe(112);
@@ -109,11 +109,12 @@ describe("test kit", () => {
       feedId: P.BTC_USD_FEED_ID,
       target: 1n,
       deadlineAt: 1n,
-      openingUsd: 500n,
+      tier: P.Tier.Loaf,
       maxLamports: 1n,
     });
-    expect([open.accounts?.length, open.data?.length, open.data?.[0]]).toEqual([9, 95, P.IX.USER_OPEN_CAMPAIGN]);
-    expect(open.accounts?.[4].address).toBe(P.BTC_USD_ACCOUNT);
+    // Sprint 24: the question marker at slot 4, and `tier` (1 byte) in place of `opening_usd` (8).
+    expect([open.accounts?.length, open.data?.length, open.data?.[0]]).toEqual([10, 88, P.IX.USER_OPEN_CAMPAIGN]);
+    expect(open.accounts?.[5].address).toBe(P.BTC_USD_ACCOUNT);
     const joinIx = await I.joinCampaignIx(who, P.SOL_USD_ACCOUNT, P.BTC_USD_ACCOUNT, { side: 0, amount: 1n });
     expect([joinIx.accounts?.length, joinIx.data?.length]).toEqual([10, 22]);
     expect(joinIx.accounts?.[6].role).toBe(AccountRole.WRITABLE);

@@ -26,6 +26,7 @@ import * as I from "../brot/instructions";
 import * as IL from "../brot/instructions-14-15";
 import * as IS from "../brot/instructions-settlement";
 import * as P from "../brot/program";
+import { cancelCampaignIx } from "../brot/question";
 
 const shape = (ix: Instruction) => ({
   program: ix.programAddress,
@@ -56,7 +57,7 @@ describe("sdk builders match the test kit", () => {
       feedId: P.BTC_USD_FEED_ID,
       target: 7_000_000_000_000n,
       deadlineAt: 1_800_000_000n,
-      openingUsd: 750n,
+      tier: P.Tier.Batch,
       maxLamports: 9n * P.SOL,
       epoch: 0n,
       expectedParamsVersion: 3,
@@ -172,6 +173,8 @@ describe("sdk builders match the test kit", () => {
         T.buildSetKindParams({ admin: who, kindParams: { slots: [1n, 2n, 3n, 4n, 5n, 6n, 7n, 8n] } }),
         I.setKindParamsIx(who, { slots: [1n, 2n, 3n, 4n, 5n, 6n, 7n, 8n] }),
       ],
+      // Sprint 24: the creator's cancel.
+      [T.buildCreatorCancelCampaign({ canceller: who, campaign }), cancelCampaignIx(who, campaign)],
     ];
     expect(NO_BUILDER_YET.filter((name) => !IDL.instructions.some((ix) => ix.name === name))).toEqual([]);
     expect(pairs.length).toBe(IDL.instructions.length - NO_BUILDER_YET.length);
@@ -180,7 +183,7 @@ describe("sdk builders match the test kit", () => {
 
   test("an opening of another kind names its metric account; the team gets five slots; ids are random u64", async () => {
     const who = await generateKeyPairSigner();
-    const args = { id: 1n, kind: P.ReaderKind.SupplyAtMost, target: 1n, deadlineAt: 1n, openingUsd: 0n };
+    const args = { id: 1n, kind: P.ReaderKind.SupplyAtMost, target: 1n, deadlineAt: 1n, tier: P.Tier.None };
     await expect(
       T.buildOpenCampaign({ creator: who, args: { ...args, maxLamports: 0n, expectedParamsVersion: 0 } }),
     ).rejects.toThrow("metric account");

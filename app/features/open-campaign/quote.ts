@@ -15,6 +15,7 @@ import {
   openingDebit,
   openingParams,
   openingQuote,
+  Tier,
   type BrotErrorName,
   type ChainTime,
   type FetchedAccount,
@@ -33,15 +34,15 @@ export type QuoteResult = { ok: true; quote: OpeningQuote } | { ok: false; refus
 /** The quote at the SOL/USD account as read, or the program's refusal of it (row 7: a stale or wide price, say). */
 export function quoteNow(a: {
   config: GlobalConfig;
-  openingUsd: bigint;
+  /** The paid tier quoted (Sprint 24: its exact price). */
+  tier: Tier;
   solUsd: FetchedAccount | null;
   clock: ChainTime;
 }): QuoteResult {
   if (!a.solUsd) return { ok: false, refusal: "SolUsdAccountMismatch" };
   try {
     const quote = openingQuote({
-      params: openingParams(a.config),
-      openingUsd: a.openingUsd,
+      params: openingParams(a.config, a.tier),
       solUsd: a.solUsd,
       clock: a.clock,
       marginBps: MARGIN_BPS,
@@ -68,12 +69,16 @@ export function usdText(price: bigint, exponent: number): string {
 }
 
 /** What leaves the wallet now and at most: the payment (zero for a team key), the rents and the network fee. */
-export function debitOf(a: { quote: OpeningQuote | null; rents: { campaign: bigint; vault: bigint } }): OpeningDebit {
+export function debitOf(a: {
+  quote: OpeningQuote | null;
+  rents: { campaign: bigint; vault: bigint; question: bigint };
+}): OpeningDebit {
   return openingDebit({
     payment: a.quote?.paid ?? 0n,
     maxPayment: a.quote?.maxLamports ?? 0n,
     campaignRent: a.rents.campaign,
     vaultRent: a.rents.vault,
+    questionRent: a.rents.question,
     networkFee: NETWORK_FEE,
   });
 }

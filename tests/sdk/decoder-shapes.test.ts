@@ -47,7 +47,7 @@ async function landedOpening(): Promise<RpcTransaction> {
     feedId: P.BTC_USD_FEED_ID,
     target: 9_400_000_000_000n,
     deadlineAt: w.client.svm.getClock().unixTimestamp + 7n * P.DAY,
-    openingUsd: 500n,
+    tier: P.Tier.Loaf,
     maxLamports: 10n * P.SOL,
   });
   const sent = await sendAsRpc(w, [ix]);
@@ -80,13 +80,13 @@ describe("decoder reads both shapes", () => {
   test("the same events, keys included, from the compiled shape and the node's", async () => {
     const tx = await landedOpening();
     const compiled = decodeTransactionEvents(tx);
-    expect(compiled.map((e) => [e.name, e.key.innerIndex])).toEqual([["CampaignOpened", 3]]);
+    expect(compiled.map((e) => [e.name, e.key.innerIndex])).toEqual([["CampaignOpened", 4]]);
     expect(decodeTransactionEvents(asNode(tx))).toEqual(compiled);
   });
 
   test("rule 2 by address: another program, another account, a second account, a cut payload", async () => {
     const node = asNode(await landedOpening());
-    const event = node.meta!.innerInstructions![0].instructions[3] as RpcPartiallyDecodedInstruction;
+    const event = node.meta!.innerInstructions![0].instructions[4] as RpcPartiallyDecodedInstruction;
     const cut = getBase58Decoder().decode(getBase58Encoder().encode(event.data).slice(0, -1));
     const forgeries = [
       { ...event, programId: P.SYSTEM_PROGRAM_ID },
@@ -100,7 +100,7 @@ describe("decoder reads both shapes", () => {
 
   test("malformed entries are skipped, not thrown, and the inner index still counts them", async () => {
     const node = asNode(await landedOpening());
-    const event = node.meta!.innerInstructions![0].instructions[3];
+    const event = node.meta!.innerInstructions![0].instructions[4];
     const junk = [null, 7, {}, { programId: PROGRAM_ID }, { programId: PROGRAM_ID, accounts: "x", data: "y" }];
     const decoded = decodeTransactionEvents(
       withGroup(node, [...junk, { programIdIndex: 99, accounts: 1, data: 2 }, event]),

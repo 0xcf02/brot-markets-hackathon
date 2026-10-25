@@ -76,6 +76,9 @@ export type ModelCampaign = {
   ledger: Ledger[];
   counted: boolean;
   closed: boolean;
+  /** Its `QuestionMarker` and the key (hex) it holds (Sprint 24, section 5.9). */
+  question?: string;
+  questionKey?: string;
 };
 
 export const DAY = 86_400n;
@@ -127,11 +130,16 @@ export function newCampaign(p: CampaignSetup): ModelCampaign {
   };
 }
 
-/** `entries_close_at = deadline − clamp(5% × duration, 24 h, 7 d)` (TP section 3.4.10). */
+/**
+ * `entries_close_at = deadline − max(1, clamp(5% × d, min(24 h, 25% × d), 7 d))`, the schedule section's defaults
+ * (V5-PROGRAM-SPEC section 5.4, Sprint 24).
+ */
 export function entriesCloseFor(opensAt: bigint, deadline: bigint): bigint {
-  const fivePercent = ((deadline - opensAt) * 5n) / 100n;
-  const clamped = fivePercent < DAY ? DAY : fivePercent > 7n * DAY ? 7n * DAY : fivePercent;
-  return deadline - clamped;
+  const d = deadline - opensAt;
+  const floor = (d * 2_500n) / 10_000n < DAY ? (d * 2_500n) / 10_000n : DAY;
+  const share = (d * 500n) / 10_000n;
+  const lead = share < floor ? floor : share > 7n * DAY ? 7n * DAY : share;
+  return deadline - (lead < 1n ? 1n : lead);
 }
 
 /** The proof window is open up to and including `deadline + 60 s`: only a YES proof decides inside it (Q4). */

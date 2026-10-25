@@ -15,6 +15,7 @@ import {
   isTeamKey,
   readPriceUpdate,
   SYSTEM_PROGRAM_ID,
+  Tier,
   U64_MAX,
   validateOpenCampaign,
   type OpenArgs,
@@ -28,8 +29,7 @@ import { curveThresholdOf } from "./account-check";
 import { earlyIssues, feedIssue, issue, missingIssue, refusalIssue, walletIssues, type Issue } from "./check-issues";
 import { KIND_WORDS } from "./copy";
 import { ISSUES } from "./copy-money";
-import { choiceOf, DAY_SECONDS, LAND_MARGIN_SECONDS, type Draft } from "./draft";
-import { DBC_GRADUATED_OPENS, STAKE_AT_LEAST_OPENS } from "./kinds";
+import { choiceOf, DAY_SECONDS, LAND_MARGIN_SECONDS, tierOfUsd, type Draft } from "./draft";
 import { debitOf, quoteNow } from "./quote";
 import { FEED_CLUSTER, type BoxWorld, type DraftAccounts } from "./reads";
 
@@ -101,9 +101,10 @@ export async function checkBox(a: BoxInputs): Promise<BoxCheck> {
   const issues: Issue[] = [];
   if (a.siteAllows === false) issues.push(issue("box", "block", ISSUES.site));
   // A paid opening is priced from its amount alone (the copy and adversarial reviews, M1): never "free" by default.
-  const usd = isTeam ? 0n : /^\d{1,9}$/.test(draft.usd.trim()) ? BigInt(draft.usd.trim()) : null;
+  const tierPrices = config.tiers.tiers.slice(0, config.tiers.count).map((t) => t.priceUsd);
+  const tier = isTeam ? Tier.None : tierOfUsd(draft.usd, tierPrices);
   const quoted =
-    usd !== null && usd > 0n ? quoteNow({ config, openingUsd: usd, solUsd: world.solUsd, clock: world.clock }) : null;
+    tier !== null && tier !== Tier.None ? quoteNow({ config, tier, solUsd: world.solUsd, clock: world.clock }) : null;
   const quote = quoted?.ok ? quoted.quote : null;
   const debit = debitOf({ quote, rents: world.rents });
   const priced = isTeam || quote !== null;
@@ -122,7 +123,7 @@ export async function checkBox(a: BoxInputs): Promise<BoxCheck> {
   if (feedRefused) issues.push(feedIssue(feed, world, ctx));
   const curve = draft.kind === "curve" ? (a.accounts?.curveConfig ?? null) : null;
   const curveThreshold = curveThresholdOf(curve?.account ?? null);
-  const made = choiceOf(draft, { priceExponent, chainNow: world.clock.unixTimestamp, isTeam, curveThreshold });
+  const made = choiceOf(draft, { priceExponent, chainNow: world.clock.unixTimestamp, isTeam, curveThreshold, tierPrices });
   if (!made.ok) {
     issues.push(...earlyIssues({ config, isTeam, quoted, ctx }));
     for (const slot of made.missing)
@@ -141,7 +142,7 @@ export async function checkBox(a: BoxInputs): Promise<BoxCheck> {
     feedId: made.choice.feedId as Uint8Array,
     target: made.choice.target,
     deadlineAt: made.choice.deadlineAt,
-    openingUsd: made.choice.openingUsd,
+    tier: made.choice.tier,
     maxLamports: quote?.maxLamports ?? (quoted && !quoted.ok ? U64_MAX : 0n),
     epoch: made.choice.epoch ?? 0n,
     expectedParamsVersion: config.paramsVersion,
@@ -156,7 +157,9 @@ export async function checkBox(a: BoxInputs): Promise<BoxCheck> {
     solUsd: world.solUsd,
     campaignAccount: a.accounts?.campaign ?? null,
     vaultAccount: a.accounts?.vault ?? null,
-    build: { feeds: FEED_CLUSTER, stakeAtLeastOpens: STAKE_AT_LEAST_OPENS, dbcGraduatedOpens: DBC_GRADUATED_OPENS },
+    // The box does not read the question marker: the preparation reads it before anything is signed (Sprint 24).
+    questionAccount: null,
+    build: { feeds: FEED_CLUSTER },
     epochSchedule: world.epochSchedule,
     voteStake: null,
     ...(curve ? { curveConfigAddress: curve.address, curveConfig: curve.account } : {}),

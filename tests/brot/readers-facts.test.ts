@@ -64,7 +64,7 @@ const FACTS = [SUPPLY, DAMM];
 /** A fact campaign opened by the world's team key (free, so SOL/USD is not read), seven days long. */
 async function openFact(w: OpeningWorld, kind: number, metric: Address, target: bigint) {
   const [id, deadlineAt, feedId] = [newId(), now(w.client) + 7n * P.DAY, new Uint8Array(32)];
-  const args = { id, kind, direction: 0, feedId, target, deadlineAt, openingUsd: 0n, maxLamports: 0n, epoch: 0n };
+  const args = { id, kind, direction: 0, feedId, target, deadlineAt, tier: P.Tier.None, maxLamports: 0n, epoch: 0n };
   const sent = await send(w, [await I.openCampaignIx(w.team, args, { metric })]);
   return { sent, at: { campaign: await P.campaignPda(id), metric, target, deadlineAt } };
 }

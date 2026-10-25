@@ -2,19 +2,19 @@
  * Purpose: the guards of the A-3 preparation (Sprint 05 review): a retried join that already landed is
  *          refused instead of doubled (A-9, M2); the slippage is bounded (L3); a transaction the cluster
  *          refuses in simulation is not ready (L8); an opening returns the program's first refusal in its
- *          order even when the price is stale (L2); a drill schedule reaches the checks, and the program's
- *          build still decides (L4).
+ *          order even when the price is stale (L2); the config's schedule section reaches the checks (L4, since
+ *          Sprint 24 read from the config instead of a compiled drill schedule).
  *          Filter: `bun test tests/ -t "the preparation's guards"`.
- * Version: 0.1.0
+ * Version: 0.1.1 (Sprint 24: the tier; the schedule from the config)
  * Sprint:  05 (SDK)
  */
 import { afterEach, describe, expect, test } from "bun:test";
 import { createSolanaRpc, signTransactionMessageWithSigners } from "@solana/kit";
 
-import { DRILL_SCHEDULE, ReaderKind, Side } from "@brot/sdk/read";
+import { ReaderKind, Side } from "@brot/sdk/read";
 import { prepareJoin, prepareOpenCampaign, type OpeningChoice } from "@brot/sdk/tx";
 
-import { BTC_PRICE, openedCampaign } from "../brot/flows";
+import { BTC_PRICE, DEFAULT_SCHEDULE, openedCampaign } from "../brot/flows";
 import * as I from "../brot/instructions";
 import { openingWorld, STALE, type OpeningWorld } from "../brot/opening";
 import * as P from "../brot/program";
@@ -30,7 +30,7 @@ const btcAbove = (w: OpeningWorld, days: bigint): OpeningChoice => ({
   feedId: P.BTC_USD_FEED_ID,
   target: (BTC_PRICE * 11n) / 10n,
   deadlineAt: now(w.client) + days * P.DAY,
-  openingUsd: 500n,
+  tier: P.Tier.Loaf,
 });
 
 describe("the preparation's guards", () => {
@@ -90,19 +90,23 @@ describe("the preparation's guards", () => {
     expect(paused.ok || paused.stage !== "check" ? null : paused.check.refusal.errorName).toBe("OpenWhilePaused");
   });
 
-  test("a drill schedule reaches the checks; the program's own build still decides", async () => {
+  test("the config's schedule reaches the checks: the shortest campaign moves with the section", async () => {
     const w = await openingWorld();
     rpc = startFakeRpc(w);
-    const hour = { ...btcAbove(w, 0n), deadlineAt: now(w.client) + 3_600n };
-    const real = await prepareOpenCampaign({ rpc: createSolanaRpc(rpc.url), creator: w.creator, choice: hour });
-    expect(real.ok || real.stage !== "check" ? null : real.check.refusal.errorName).toBe("DurationTooShort");
-    const drill = await prepareOpenCampaign({
-      rpc: createSolanaRpc(rpc.url),
-      creator: w.creator,
-      choice: hour,
-      build: { schedule: DRILL_SCHEDULE },
-    });
-    // The SDK accepts a one-hour campaign under the drill schedule; the program in this world is a real build.
-    expect(drill.ok || drill.stage !== "simulation" ? null : drill.simulation.errorName).toBe("DurationTooShort");
+    const prepare = (seconds: bigint) =>
+      prepareOpenCampaign({
+        rpc: createSolanaRpc(rpc!.url),
+        creator: w.creator,
+        choice: { ...btcAbove(w, 0n), deadlineAt: now(w.client) + seconds },
+      });
+    const refusal = (p: Awaited<ReturnType<typeof prepare>>) =>
+      p.ok ? "ready" : p.stage === "check" ? p.check.refusal.errorName : p.stage;
+    // Section 3.2's 15 minutes: one second less is refused before any simulation, an hour is ready.
+    expect(refusal(await prepare(899n))).toBe("DurationTooShort");
+    expect(refusal(await prepare(3_600n))).toBe("ready");
+    // Two hours at least once the admin sets it: the SDK reads the section the opening will read.
+    const longer = { ...DEFAULT_SCHEDULE, min_duration_secs: 7_200 };
+    expectOk(await send(w, [await I.setScheduleIx(w.admin, longer)]));
+    expect(refusal(await prepare(3_600n))).toBe("DurationTooShort");
   });
 });

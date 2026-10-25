@@ -71,6 +71,8 @@ export type Harness = {
   sink: Address;
   camps: ModelCampaign[];
   addrs: { campaign: Address; vault: Address }[];
+  /** The question keys (hex) whose marker lives, by campaign index (I19, Sprint 24). */
+  questions: Map<string, number>;
   /** Each referee's link once made, and the SOL sent by hand to a link address not yet made. */
   links: Map<string, ModelLink>;
   linkFunds: Map<string, bigint>;
@@ -78,9 +80,9 @@ export type Harness = {
   max: number;
   feeVault: Address;
   feeVaultModel: bigint;
-  /** Rent of the 512-byte campaign, of the data-less vault, of an Entry, of a data-less wallet (the reserve), of a
-   *  Join, of a ReferralLink and of a sponsor's SealedFee (Sprint 15). */
-  rent: { campaign: bigint; vault: bigint; entry: bigint; wallet: bigint; join: bigint; link: bigint; sealed: bigint };
+  /** Rent of the campaign, of the data-less vault, of an Entry, of a data-less wallet (the reserve), of a Join, of a
+   *  ReferralLink, of a sponsor's SealedFee (Sprint 15) and of a QuestionMarker (Sprint 24). */
+  rent: Record<"campaign" | "vault" | "entry" | "wallet" | "join" | "link" | "sealed" | "question", bigint>;
   drained: Set<string>;
   nextId: bigint;
   trace: string[];
@@ -113,6 +115,7 @@ export async function makeHarness(): Promise<Harness> {
     wallet: rentFor(w, 0),
     link: rentFor(w, layoutSize(REFERRAL_LINK)),
     sealed: rentFor(w, layoutSize(SEALED_FEE)),
+    question: rentFor(w, 80),
   };
   const feeVaultModel = balance(w, feeVault);
   refreshBase(w);
@@ -128,6 +131,7 @@ export async function makeHarness(): Promise<Harness> {
     sink,
     camps: [],
     addrs: [],
+    questions: new Map(),
     links: new Map(),
     linkFunds: new Map(),
     paused: false,

@@ -29,7 +29,7 @@ describe("pause stops only joins and openings", () => {
     const second = { side: P.Side.No, amount: STAKE, expectedEntryTotal: STAKE };
     expectError(await join(w, baker, campaign, second), "JoinWhilePaused");
     expectError((await openPriceCampaign(w, creator)).sent, "OpenWhilePaused");
-    expectError((await openPriceCampaign(w, other, { openingUsd: 0n })).sent, "OpenWhilePaused");
+    expectError((await openPriceCampaign(w, other, { tier: P.Tier.None })).sent, "OpenWhilePaused");
     expect(accountData(w, campaign)).toEqual(frozen);
 
     // Every other instruction of this sprint runs, and none of them lifts the pause.
@@ -46,6 +46,6 @@ describe("pause stops only joins and openings", () => {
     expectOk(await join(w, baker, campaign, second));
     // The paused admin changed the parameters once: they are at version 1 (Sprint 03).
     expectOk((await openPriceCampaign(w, creator, { expectedParamsVersion: 1 })).sent);
-    expectOk((await openPriceCampaign(w, other, { openingUsd: 0n, expectedParamsVersion: 1 })).sent);
+    expectOk((await openPriceCampaign(w, other, { tier: P.Tier.None, expectedParamsVersion: 1 })).sent);
   });
 });

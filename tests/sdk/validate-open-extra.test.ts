@@ -37,12 +37,12 @@ describe("sdk refuses at least what the program refuses: the cases added at clos
     await expectParity(w, w.creator, "CreationParamsChanged", short);
   });
 
-  test("a team key's free opening reads no SOL/USD; its own SOL/USD campaign still checks the price", async () => {
+  test("a team key's free opening reads SOL/USD too (the minimum entry); its own SOL/USD campaign checks it", async () => {
     const w = await openingWorld();
     setPriceAccount(w.client, P.SOL_USD_ACCOUNT, "pyth-sol-usd-devnet", { publishTime: STALE });
-    await expectParity(w, w.team, "accepted", FREE);
+    await expectParity(w, w.team, "SolUsdStale", FREE);
     await expectParity(w, w.creator, "SolUsdStale");
-    await expectParity(w, w.team, "accepted", FREE, { solUsd: P.SYSTEM_PROGRAM_ID });
+    await expectParity(w, w.team, "SolUsdAccountMismatch", FREE, { solUsd: P.SYSTEM_PROGRAM_ID });
     const fresh = await openingWorld();
     const below = { ...FREE, feedId: P.SOL_USD_FEED_ID, direction: P.Direction.Below, target: (SOL_PRICE * 9n) / 10n };
     await expectParity(fresh, fresh.team, "accepted", below);

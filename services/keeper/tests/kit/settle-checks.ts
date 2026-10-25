@@ -9,7 +9,7 @@
  */
 import { expect } from "bun:test";
 import type { Address } from "@solana/kit";
-import { ACCOUNT_LEN, feeVaultAddress, vaultAddress } from "@brot/sdk/read";
+import { ACCOUNT_LEN, ACCOUNT_LEN_V5, feeVaultAddress, vaultAddress } from "@brot/sdk/read";
 
 import { balance, rentFor } from "../../../../tests/brot/setup";
 import { owed, type Captured, type KeeperWorld } from "./settle-world";
@@ -18,6 +18,9 @@ import { owed, type Captured, type KeeperWorld } from "./settle-world";
 const BASE_FEE = 5_000n;
 
 /** A sponsor's `SealedFee` as captured: its lamports, its bookkept fee, and whether the fee goes back (a house void). */
+/** A campaign's `question` when it stores no marker. */
+const NO_QUESTION = "11111111111111111111111111111111";
+
 export type SealedHeld = { sponsor: Address; lamports: bigint; fee: bigint; toSponsor: boolean };
 
 export async function expectPaidAsOwed(
@@ -50,7 +53,9 @@ export async function expectPaidAsOwed(
 
   const campaignRent = rentFor(kw, ACCOUNT_LEN.campaign);
   const vaultRent = rentFor(kw, 0);
-  const rents = c.rentPayer === kw.creator.address ? campaignRent + vaultRent : 0n;
+  // Sprint 24: the question marker's rent comes back at the close too (none for a campaign that stores no marker).
+  const questionRent = c.question === NO_QUESTION ? 0n : rentFor(kw, ACCOUNT_LEN_V5.questionMarker);
+  const rents = c.rentPayer === kw.creator.address ? campaignRent + vaultRent + questionRent : 0n;
   expect(gain(kw.creator.address)).toBe(o.share + o.prize + rents);
 
   // What the vault held beyond its rent and what it owed: the rounding remainder, swept to the fee vault at close.
@@ -67,6 +72,7 @@ export async function expectPaidAsOwed(
   const held =
     before(at) +
     before(vault) +
+    questionRent +
     o.bakers.reduce((sum, b) => sum + b.rent, 0n) +
     sealed.reduce((sum, s) => sum + s.lamports, 0n);
   const out = o.bakers.reduce((sum, b) => sum + gain(b.baker), 0n) + gain(kw.creator.address) + gain(kw.feeRecipient);

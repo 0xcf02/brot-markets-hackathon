@@ -1,17 +1,18 @@
 /**
  * Purpose: row 10 of TP section 3.4.10 (T17; X0.5, opening half): a retried opening with the same
  *          id fails on the existing account and charges nothing twice, while an address funded in
- *          advance does not block an opening; and when entries close for the six durations of P1
- *          section 3.6 (`math/schedule.rs` through the program).
- * Version: 0.0.1
- * Sprint:  02 (pot core on Pinocchio), lane D. Runs after the SBF build (Wave 2).
+ *          advance does not block an opening (the question marker's included); and when entries close and how
+ *          long the review lasts, from the schedule section (V5-PROGRAM-SPEC section 5.4, through the program).
+ * Version: 0.1.0 (Sprint 24: the schedule section's tables; the marker funded in advance)
+ * Sprint:  02 (pot core on Pinocchio), lane D; 24. Runs after the SBF build (Wave 2).
  */
 import { describe, expect, test } from "bun:test";
 import { lamports } from "@solana/kit";
 
 import { newId, openingLamports, readCampaign, readConfig, SOL_CHARGED } from "./flows";
-import { openingWorld, rents, split, tryOpen } from "./opening";
+import { openArgs, openingWorld, rents, split, tryOpen } from "./opening";
 import * as P from "./program";
+import { questionMarkerOf } from "./question";
 import { balance, expectError, expectOk, now } from "./setup";
 
 describe("retried opening fails on its id", () => {
@@ -24,7 +25,7 @@ describe("retried opening fails on its id", () => {
     // A rebuilt transaction reuses the saved id (T17), whoever signs it.
     const retry = await tryOpen(w, w.creator, { id: first.args.id, deadlineAt: first.args.deadlineAt });
     expectError(retry.sent, "AlreadyInitialized");
-    const byTeam = await tryOpen(w, w.team, { id: first.args.id, openingUsd: 0n });
+    const byTeam = await tryOpen(w, w.team, { id: first.args.id, tier: P.Tier.None });
     expectError(byTeam.sent, "AlreadyInitialized");
 
     expect(balance(w, w.creator.address)).toBe(afterFirst.creator);
@@ -44,7 +45,7 @@ describe("retried opening fails on its id", () => {
     const rent = rents(w);
     const paid = openingLamports(500n, SOL_CHARGED);
     expect(balance(w, campaign)).toBe(rent.campaign);
-    expect(before - balance(w, w.creator.address)).toBe(rent.campaign - prefunded + rent.vault + paid);
+    expect(before - balance(w, w.creator.address)).toBe(rent.campaign - prefunded + rent.vault + rent.question + paid);
     expect(balance(w, vault)).toBe(rent.vault + paid);
     expect(readCampaign(w, campaign)).toMatchObject({ tag: 2, id, creator: w.creator.address });
   });
@@ -59,33 +60,51 @@ describe("retried opening fails on its id", () => {
     expectOk(sent);
     const rent = rents(w);
     const { paid, prize, fee } = split(openingLamports(500n, SOL_CHARGED));
-    // Already above its rent, the vault needs no top-up: the creator pays the campaign's rent only.
-    expect(before - balance(w, w.creator.address)).toBe(rent.campaign + paid);
+    // Already above its rent, the vault needs no top-up: the creator pays the campaign's and the marker's rents.
+    expect(before - balance(w, w.creator.address)).toBe(rent.campaign + rent.question + paid);
     expect(balance(w, vault)).toBe(prefunded + paid);
     const stored = readCampaign(w, campaign);
     expect(stored).toMatchObject({ opening_paid_lamports: paid, prize_lamports: prize, opening_fee_lamports: fee });
     expect(stored).toMatchObject({ pool_yes: 0n, pool_no: 0n });
   });
+
+  test("a question marker's address funded in advance still opens, topped up to its rent", async () => {
+    const w = await openingWorld();
+    const args = openArgs(w);
+    const marker = await questionMarkerOf({ ...args, kind: 0, direction: 0, metric: P.BTC_USD_ACCOUNT, epoch: 0n });
+    w.client.svm.airdrop(marker, lamports(1_000n));
+    const { sent, campaign } = await tryOpen(w, w.creator, args);
+    expectOk(sent);
+    expect(balance(w, marker)).toBe(rents(w).question);
+    expect(readCampaign(w, campaign).question).toBe(marker);
+  });
 });
 
-describe("entries close at five percent of the duration", () => {
-  test("3, 7, 14, 30, 60 and 90 days close at day 2.0, 6.0, 13.0, 28.5, 57.0 and 85.5", async () => {
+describe("the schedule: when entries close and how long the review lasts", () => {
+  test("V5-PROGRAM-SPEC section 5.4's tables, from 15 minutes to 200 days", async () => {
     const w = await openingWorld();
-    const rows: [days: bigint, closeHours: bigint][] = [
-      [3n, 48n],
-      [7n, 144n],
-      [14n, 312n],
-      [30n, 684n],
-      [60n, 1_368n],
-      [90n, 2_052n],
+    const MIN = 60n;
+    // (duration, entries close this long before the deadline, the review window copied)
+    const rows: [bigint, bigint, number][] = [
+      [15n * MIN, 225n, 5_400],
+      [30n * MIN, 450n, 10_800],
+      [P.HOUR, 15n * MIN, 21_600],
+      [P.DAY, 6n * P.HOUR, 21_600],
+      [3n * P.DAY, 18n * P.HOUR, 21_600],
+      [7n * P.DAY, P.DAY, 21_600],
+      [30n * P.DAY, 36n * P.HOUR, 21_600],
+      [90n * P.DAY, 108n * P.HOUR, 21_600],
+      [200n * P.DAY, 7n * P.DAY, 21_600],
     ];
-    for (const [days, closeHours] of rows) {
+    for (const [duration, lead, review] of rows) {
       const opensAt = now(w.client);
-      const { sent, campaign } = await tryOpen(w, w.team, { openingUsd: 0n, deadlineAt: opensAt + days * P.DAY });
+      const deadlineAt = opensAt + duration;
+      const { sent, campaign } = await tryOpen(w, w.team, { tier: P.Tier.None, deadlineAt });
       expectOk(sent);
       const stored = readCampaign(w, campaign);
-      expect([stored.opens_at, stored.entries_close_at - stored.opens_at]).toEqual([opensAt, closeHours * P.HOUR]);
-      expect(stored.deadline_at).toBe(opensAt + days * P.DAY);
+      expect([stored.opens_at, stored.deadline_at - stored.entries_close_at]).toEqual([opensAt, lead]);
+      expect([stored.deadline_at, stored.review_window_secs]).toEqual([deadlineAt, review]);
+      expect([stored.contest_stage1_secs, stored.contest_stage2_secs]).toEqual([86_400, 172_800]);
     }
   });
 });

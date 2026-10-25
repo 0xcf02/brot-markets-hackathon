@@ -5,9 +5,9 @@
  *          the program's actual errors. Row 6 has no refusal: the fees and the share are read from the program, never
  *          typed. tests/site/open-refusals.test.ts checks every error with a row has its message here, and sends each
  *          refused case straight to the program.
- * Version: 0.4.0 (the sixth kind in the box: a curve's target refusals and its opening, in its own words; 0.3.0, its
- *          refusals; Sprint 19's copy review before them)
- * Sprint:  19 (site: open a campaign); the sixth kind (`DbcGraduated`)
+ * Version: 0.5.0 (Sprint 24: the tier, the duplicate question, the schedule's bounds, SOL/USD read by every opening;
+ *          0.4.0, the sixth kind in the box)
+ * Sprint:  19 (site: open a campaign); the sixth kind (`DbcGraduated`); 24
  */
 import type { BrotErrorName } from "@brot/sdk/read";
 
@@ -28,6 +28,8 @@ const SOL_USD_SHAKY = "Pyth's SOL/USD price is too uncertain right now. Try agai
 const CURVE = "DBC pool";
 
 export const REFUSALS: Partial<Record<BrotErrorName, RefusalCopy>> = {
+  // Section 5.9: one campaign per question (Sprint 24).
+  DuplicateQuestion: fixed("box", "Already asked", "A campaign already asks this. Change the target or the deadline."),
   // Row 1: the kind.
   UnknownReaderKind: fixed("kind", "Unknown kind", `That kind doesn't exist. ${RELOAD}`),
   ReaderKindNotOpen: {
@@ -124,8 +126,9 @@ export const REFUSALS: Partial<Record<BrotErrorName, RefusalCopy>> = {
   PriceNonPositive: fixed("feed", "No valid price", "This feed reports no valid price right now."),
   InvalidDirection: fixed("feed", "Pick a direction", "Pick a direction: reaches or goes above, or falls to or below."),
   // Row 5: the duration and the epoch.
-  DurationTooShort: fixed("deadline", "Deadline too soon", "The deadline must be at least 3 days away."),
-  DurationTooLong: fixed("deadline", "Deadline too far", "The deadline must be at most 90 days away."),
+  DurationTooShort: fixed("deadline", "Deadline too soon", "The deadline is sooner than the shortest campaign allowed."),
+  DurationTooLong: fixed("deadline", "Deadline too far", "The deadline is past the longest campaign allowed."),
+  ScheduleOutOfRange: fixed("deadline", "Deadline too soon", "Entries would close before the campaign opens. Pick a later deadline."),
   EpochAlreadyStarted: fixed("epoch", "Epoch started", "That epoch has already started. Pick a later one."),
   EpochAfterDeadline: fixed(
     "epoch",
@@ -134,6 +137,7 @@ export const REFUSALS: Partial<Record<BrotErrorName, RefusalCopy>> = {
   ),
   // Row 7: the payment.
   OpeningUsdBelowFee: fixed("usd", "At least US$500", "Opening costs at least US$500 in SOL."),
+  TierUnknown: fixed("usd", "Not a tier", "Pick one of the tiers: an opening pays its tier's exact price."),
   OpeningAboveMaxLamports: fixed(
     "after",
     "Price moved",
@@ -143,7 +147,7 @@ export const REFUSALS: Partial<Record<BrotErrorName, RefusalCopy>> = {
   SolUsdStale: fixed(
     "box",
     "Price on hold",
-    "Pyth's SOL/USD price is older than the program accepts, so paid openings wait for its next update (about once a minute on devnet). A team key can still open.",
+    "Pyth's SOL/USD price is older than the program accepts, so openings wait for its next update (about once a minute on devnet).",
   ),
   SolUsdConfidenceTooWide: fixed("box", "Price uncertain", SOL_USD_SHAKY),
   SolUsdPriceNonPositive: fixed(

@@ -6,7 +6,7 @@
  *          part (90%) comes back to the sponsor whole, as any late entry; the 10% follows the settle mode, to the fee
  *          vault; and every lamport of the campaign's accounts is accounted for, to close.
  *          Filter: `bun test tests/ -t "a late sealed entry gets its 90% back whole"`.
- * Version: 0.1.0
+ * Version: 0.1.1 (Sprint 24: the question marker among the campaign's accounts)
  * Sprint:  15 (lane L15). Needs the SBF build.
  */
 import { describe, expect, test } from "bun:test";
@@ -17,6 +17,7 @@ import * as S from "./instructions-settlement";
 import { refreshSol, setBtc } from "./invariant-harness";
 import { BTC_CONF } from "./opening";
 import { proofAccount, resolveWith } from "./price-support";
+import { storedQuestion } from "./question";
 import * as P from "./program";
 import {
   closeCampaign,
@@ -40,11 +41,13 @@ describe("a late sealed entry, today's rule", () => {
     const [ana, bruno] = [await fundedWallet(w), await fundedWallet(w)];
     const feeVault = await P.feeVaultPda();
     const sealedFee = await P.sealedFeePda(campaign, sponsor.address);
+    const question = storedQuestion(w, campaign);
     const people = [creator.address, sponsor.address, ana.address, bruno.address];
     const accounts = async (): Promise<Address[]> => [
       ...people,
       campaign,
       vault,
+      question,
       feeVault,
       sealedFee,
       ...(await Promise.all(people.slice(1).map((b) => P.entryPda(campaign, b)))),
@@ -92,7 +95,7 @@ describe("a late sealed entry, today's rule", () => {
 
     // Every lamport accounted for: the campaign's accounts are closed, and what they held is with the people and the
     // fee vault. The sponsor's whole cost of its late sealed entry is the 10% fee: the entry and every rent came back.
-    for (const a of [campaign, vault, sealedFee]) expect(balance(w, a)).toBe(0n);
+    for (const a of [campaign, vault, question, sealedFee]) expect(balance(w, a)).toBe(0n);
     expect(await held()).toBe(before);
     expect(sponsorBefore - balance(w, sponsor.address)).toBe(fee);
   });

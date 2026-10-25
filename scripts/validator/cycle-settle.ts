@@ -162,9 +162,9 @@ export async function settleAndCheck(s: Session, campaign: Address, creator: Key
     await rentFor(s.rpc, 0),
   ];
   const feeBefore = await balance(s.rpc, feeVault);
-  const back = await gain(s, creator.address, async () =>
-    expectOk(await send(s.rpc, s.payer, [await buildCloseCampaign({ campaign, rentPayer: creator.address })]), "close"),
-  );
+  const { question } = await readCampaign(s, campaign);
+  const close = await buildCloseCampaign({ campaign, rentPayer: creator.address, question });
+  const back = await gain(s, creator.address, async () => expectOk(await send(s.rpc, s.payer, [close]), "close"));
   const dust = (await balance(s.rpc, feeVault)) - feeBefore;
   check(back === campaignLamports + vaultRent, `close returns both rents ${sol(back)} to the creator`);
   check(dust === vaultLamports - vaultRent, `the vault's last ${dust} lamports (dust) go to the fee vault (I6)`);

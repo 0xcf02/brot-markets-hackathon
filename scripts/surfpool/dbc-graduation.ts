@@ -84,7 +84,7 @@ async function run(s: Surfnet) {
   const deadlineAt = (await clock(rpc)).unixTimestamp + 7n * P.DAY;
   const expectedParamsVersion = Number((await C.readConfig(rpc)).params_version);
   const args = { id: C.randomId(), kind: ReaderKind.DbcGraduated, target: curve.threshold, deadlineAt };
-  const open = { ...args, openingUsd: 0n, maxLamports: 0n, expectedParamsVersion };
+  const open = { ...args, tier: P.Tier.None, maxLamports: 0n, expectedParamsVersion };
   const opening = await buildOpenCampaign({
     creator: teamKey,
     args: open,

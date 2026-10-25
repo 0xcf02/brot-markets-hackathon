@@ -153,7 +153,11 @@ describe("readers match fixtures: a StakePoolTvlAtLeast opening on the JitoSOL b
     if (o.bytes) setRawAccount(w.client, pool, o.bytes, P.STAKE_POOL_PROGRAM_ID);
     const args = { id: newId(), kind: P.ReaderKind.StakePoolTvlAtLeast, feedId: new Uint8Array(32) };
     const terms = { target: o.target ?? GOAL, epoch: o.epoch ?? E, deadlineAt: now(w.client) + 7n * P.DAY };
-    const ix = await I.openCampaignIx(team!, { ...args, ...terms, openingUsd: 0n, maxLamports: 0n }, { metric: pool });
+    const ix = await I.openCampaignIx(
+      team!,
+      { ...args, ...terms, tier: P.Tier.None, maxLamports: 0n },
+      { metric: pool },
+    );
     return { w, sent: await send(w, [ix]), campaign: await P.campaignPda(args.id) };
   }
   test("opens one minimum distance (1%, rounded up) above the higher total, and refuses nearer", async () => {

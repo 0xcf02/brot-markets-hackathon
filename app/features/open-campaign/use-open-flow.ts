@@ -12,7 +12,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
-import { assertDeploy, sponsoredPriceAddress } from "@brot/sdk/read";
+import { assertDeploy, sponsoredPriceAddress, Tier } from "@brot/sdk/read";
 import type { OpeningChoice } from "@brot/sdk/tx";
 
 import { BUILT_FOR } from "@/lib/deploy";
@@ -139,7 +139,7 @@ export function useOpenFlow(a: {
       if (saved?.state === "handed") return resume(saved); // never a new attempt while one may still land
       const g = next();
       setFlow({ step: "preparing" });
-      if (!skipRecent && choice.openingUsd > 0n) {
+      if (!skipRecent && choice.tier !== Tier.None) {
         const check = await recentOpening(rpc, wallet, chainNow);
         if (!mine(g)) return;
         if (check.status !== "none") return setFlow({ step: "recent", choice, check, chainNow });

@@ -127,7 +127,7 @@ describe("the client's rpc trace", () => {
       feedId: P.BTC_USD_FEED_ID,
       target: (BTC_PRICE * 11n) / 10n,
       deadlineAt: now(w.client) + 7n * P.DAY,
-      openingUsd: 500n,
+      tier: P.Tier.Loaf,
     };
     const prepared = ready(await prepareOpening({ rpc, creator, choice, id, deploySlot: 0n })); // A-8 first
     const outcome = await handOpening({

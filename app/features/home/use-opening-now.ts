@@ -8,7 +8,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { OperatingLevel, type OpeningQuote } from "@brot/sdk/read";
+import { OperatingLevel, Tier, type OpeningQuote } from "@brot/sdk/read";
 
 import { rpc } from "@/lib/rpc";
 import { quoteNow } from "@/features/open-campaign/quote";
@@ -30,7 +30,7 @@ export function useOpeningNow(): OpeningNow {
       const world = await readWorld(rpc);
       if (!live || !world.config) return;
       if (world.config.operatingLevel === OperatingLevel.EntriesHalted) return setNow({ status: "paused" });
-      const q = quoteNow({ config: world.config, openingUsd: 500n, solUsd: world.solUsd, clock: world.clock });
+      const q = quoteNow({ config: world.config, tier: Tier.Loaf, solUsd: world.solUsd, clock: world.clock });
       setNow(q.ok ? { status: "ready", quote: q.quote } : { status: "stale" });
     };
     void load().catch(() => undefined); // the line keeps what it last said

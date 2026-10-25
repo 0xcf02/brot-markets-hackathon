@@ -3,18 +3,20 @@
  *          and an opening that passes, fed to both the program in LiteSVM and `validateOpenCampaign`, with the same
  *          verdict, on the Meteora DBC pools and configs captured from mainnet. A missing config is refused by the
  *          program with `NotEnoughAccountKeys`, which has no code, and by the SDK as the caller's error; a build that
- *          does not open the kind (mainnet's) is refused at row 1.
- * Version: 0.1.0
+ *          config that switches the kind off (`kinds_enabled`, Sprint 24) is refused at row 1.
+ * Version: 0.1.1 (Sprint 24: the kind switch read from the config)
  * Sprint:  the sixth kind, after 05 (docs/technical/meteora-readers-plan.md)
  */
 import { describe, expect, test } from "bun:test";
 import { generateKeyPairSigner, type Address } from "@solana/kit";
 
 import type { BrotErrorName } from "../brot/errors";
-import type * as I from "../brot/instructions";
+import { DEFAULT_SWITCHES } from "../brot/flows";
+import * as I from "../brot/instructions";
 import { FREE, openArgs, openingWorld, otherKind, type OpeningWorld } from "../brot/opening";
 import * as P from "../brot/program";
 import { fixtureBytes, setFixture, setRawAccount } from "../brot/readers";
+import { expectOk, now, send } from "../brot/setup";
 import { expectParity, sdkVerdict } from "./open-parity";
 
 const DBC = P.ReaderKind.DbcGraduated;
@@ -90,7 +92,7 @@ describe("sdk refuses at least what the program refuses: the graduation kind", (
     fixture(w, "dbc-pool-stage0", (view) => view.setBigUint64(RAISED_AT, MOST_RAISED, true));
     await parity(w, "accepted", pool, config, T85);
     fixture(w, "dbc-pool-stage0");
-    await parity(w, "accepted", pool, config, T85);
+    await parity(w, "accepted", pool, config, T85, { deadlineAt: now(w.client) + 8n * P.DAY });
   });
 
   test("the canonical arguments: no feed, no Below, no epoch", async () => {
@@ -101,14 +103,17 @@ describe("sdk refuses at least what the program refuses: the graduation kind", (
     }
   });
 
-  test("a missing config is the caller's error in the SDK; a mainnet build does not open the kind", async () => {
+  test("a missing config is the caller's error in the SDK; a config that switches the kind off refuses it", async () => {
     const w = await openingWorld();
     const [pool, curveConfig] = [fixture(w, "dbc-pool-stage0"), fixture(w, "dbc-config-85sol")];
     const args = openArgs(w, { ...otherKind(DBC, T85), ...FREE });
     const missing = sdkVerdict(w, w.team, args, { metric: pool });
     await expect(missing).rejects.toThrow("DbcGraduated needs the pool's config account");
-    const mainnet = await sdkVerdict(w, w.team, args, { metric: pool, curveConfig }, { dbcGraduatedOpens: false });
-    expect(mainnet.ok ? "accepted" : mainnet.refusal.errorName).toBe("ReaderKindNotOpen");
+    const off = { ...DEFAULT_SWITCHES, kinds_enabled: DEFAULT_SWITCHES.kinds_enabled & ~(1 << DBC) };
+    expectOk(await send(w, [await I.setSwitchesIx(w.admin, off)]));
+    const switchedOff = await sdkVerdict(w, w.team, args, { metric: pool, curveConfig });
+    expect(switchedOff.ok ? "accepted" : switchedOff.refusal.errorName).toBe("ReaderKindNotOpen");
+    expectOk(await send(w, [await I.setSwitchesIx(w.admin, DEFAULT_SWITCHES)]));
     const opens = await sdkVerdict(w, w.team, args, { metric: pool, curveConfig });
     expect(opens.ok).toBe(true);
   });

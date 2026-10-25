@@ -113,9 +113,9 @@ export function previewFacts(a: Inputs): PreviewFacts {
   const shownTarget = targetText === null ? null : withUnit(draft.kind, targetText);
   const deadlineAt = resolveDeadline(draft.deadline, world?.clock.unixTimestamp ?? null);
   let entriesClose: bigint | null = check?.verdict?.ok ? check.verdict.entriesCloseAt : null;
-  if (entriesClose === null && deadlineAt !== null && world) {
+  if (entriesClose === null && deadlineAt !== null && world?.config) {
     try {
-      entriesClose = entriesCloseAt(world.clock.unixTimestamp, deadlineAt);
+      entriesClose = entriesCloseAt(world.clock.unixTimestamp, deadlineAt, world.config.schedule);
     } catch {
       entriesClose = null;
     }

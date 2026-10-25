@@ -29,6 +29,7 @@ import { BASELINES_23 } from "./slot-matrix-fixtures-23";
 import { BASELINES_V5 } from "./slot-matrix-fixtures-v5";
 import { openArgs, openingWorld } from "./opening";
 import * as P from "./program";
+import { injectMarker } from "./question";
 import { resolveIx, resolveWorld, supplyCampaign } from "./resolve-support";
 import { createWorld, expectOk, fundedWallet, now, send, type World } from "./setup";
 
@@ -254,13 +255,20 @@ export const BASELINES: Record<string, () => Promise<Baseline>> = {
   CloseCampaign: async () => {
     const { w } = await configWorld();
     const c = await base(w, { poolYes: 0n, poolNo: 0n });
+    // Sprint 24: the campaign stores its question marker, so the close reads and closes that slot too.
+    const key = new Uint8Array(32).fill(0x51);
+    const question = await P.questionPda(key);
     const { campaign, vault } = await injectCampaign(w.client, {
       ...c,
       status: P.Status.Settled,
       // A finalized campaign has a mode: close reads its books against the vault (G-2). No entry: Refund (3).
-      extra: { rent_payer: c.creator, settle_mode: 3, fee_collected: 1, prize_settled: 1, creator_share_settled: 1 },
+      extra: {
+        ...{ rent_payer: c.creator, settle_mode: 3, fee_collected: 1, prize_settled: 1, creator_share_settled: 1 },
+        question,
+      },
     });
-    return { w, ix: S.closeCampaignIx(campaign, vault, c.creator as Address, await P.feeVaultPda()) };
+    await injectMarker(w, campaign, key);
+    return { w, ix: S.closeCampaignIx(campaign, vault, c.creator as Address, await P.feeVaultPda(), question) };
   },
   SweepFees: async () => {
     const { w, feeRecipient } = await configWorld();

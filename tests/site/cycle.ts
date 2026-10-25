@@ -73,14 +73,16 @@ export async function landVia(chain: FakeChain, payer: KeyPairSigner, ixs: Instr
 
 /** A paid opening (US$500) of BTC/USD above 110% of its captured price, seven days out, by `creator`. */
 export async function openVia(w: World, chain: FakeChain, creator: KeyPairSigner) {
+  // One question per opening (Sprint 24): the target moves by the id.
+  const id = newId();
   const args = {
-    id: newId(),
+    id,
     kind: P.ReaderKind.PriceTouch,
     direction: P.Direction.Above,
     feedId: P.BTC_USD_FEED_ID,
-    target: (BTC_PRICE * 11n) / 10n,
+    target: (BTC_PRICE * 11n) / 10n + id,
     deadlineAt: w.client.svm.getClock().unixTimestamp + 7n * P.DAY,
-    openingUsd: 500n,
+    tier: P.Tier.Loaf,
     maxLamports: 10n * P.SOL,
     epoch: 0n,
     expectedParamsVersion: 0,
@@ -171,7 +173,10 @@ export async function settleVia(
   const shared = await sendVia(chain, keeper, [await buildSettleCreatorShare({ campaign, creator: c.creator })]);
   await landVia(chain, keeper, [await buildSettlePrize({ campaign, recipient: c.creator })]);
   await landVia(chain, keeper, [await buildCollectFee({ campaign })]);
-  return { creatorShare: shared, close: () => buildCloseCampaign({ campaign, rentPayer: c.rentPayer }) };
+  return {
+    creatorShare: shared,
+    close: () => buildCloseCampaign({ campaign, rentPayer: c.rentPayer, question: c.question }),
+  };
 }
 
 /** A plain System Program transfer of `lamports` from `from` to `to`: a stranger's transaction that names `to`. */
