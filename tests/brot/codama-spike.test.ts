@@ -4,15 +4,24 @@
  *          instruction encodes to the kit's bytes and slots, every account and event decodes as the
  *          kit decodes it. With the program (Wave 2): admin_set_team built by Codama runs in LiteSVM
  *          and Codama's generated fetch decodes GlobalConfig as tests/brot/structs.ts does.
- * Version: 0.0.2
- * Sprint:  02 (pot core on Pinocchio), lane F; the five instructions of the scaffold of Sprints 14–15 (2026-10-13)
+ * Version: 0.0.3 (Sprint 23's scaffold: the seventeen stubs, ./codama-stubs.ts)
+ * Sprint:  02 (pot core on Pinocchio), lane F; the five instructions of the scaffold of Sprints 14–15 (2026-10-13); 23
  */
 import { describe, expect, test } from "bun:test";
 import { address, generateKeyPairSigner, type Instruction, type ReadonlyUint8Array } from "@solana/kit";
 
 import * as C from "../../packages/sdk/src/idl/generated";
 import { EVENTS } from "./events";
-import { DEFAULT_PARAMS, initConfig } from "./flows";
+import {
+  DEFAULT_LIMITS,
+  DEFAULT_PARAMS,
+  DEFAULT_SCHEDULE,
+  DEFAULT_SWITCHES,
+  DEFAULT_TIERS,
+  initConfig,
+  sdkSections,
+} from "./flows";
+import { codamaStubPairs } from "./codama-stubs";
 import { camel, IDL, normalized, sampleBytes } from "./idl";
 import * as I from "./instructions";
 import * as IL from "./instructions-14-15";
@@ -67,6 +76,7 @@ describe("codama client matches the test kit", () => {
       expectedParamsVersion: 5,
     };
     const sealedFee = await P.sealedFeePda(campaign, who.address);
+    const sections = sdkSections();
     const pairs: [Instruction, Instruction][] = [
       [
         C.getAdminInitializeConfigInstruction({
@@ -77,6 +87,7 @@ describe("codama client matches the test kit", () => {
           admin: who.address,
           feeRecipient: who.address,
           params,
+          ...sdkSections(),
         }),
         await I.initializeConfigIx({
           authority: who,
@@ -214,6 +225,45 @@ describe("codama client matches the test kit", () => {
         C.getSettleSealedFeeInstruction({ sealedFee, campaign, sponsor: who.address, feeVault }),
         IL.settleSealedFeeIx(sealedFee, campaign, who.address, feeVault),
       ],
+      // Sprint 23: the six v2 section setters.
+      [
+        C.getAdminSetTiersInstruction({ admin: who, config, tierTable: sections.tiers }),
+        await I.setTiersIx(who, DEFAULT_TIERS),
+      ],
+      [
+        C.getAdminSetScheduleInstruction({ admin: who, config, scheduleParams: sections.schedule }),
+        await I.setScheduleIx(who, DEFAULT_SCHEDULE),
+      ],
+      [
+        C.getAdminSetLimitsInstruction({ admin: who, config, limitParams: sections.limits }),
+        await I.setLimitsIx(who, DEFAULT_LIMITS),
+      ],
+      [
+        C.getAdminSetRolesInstruction({
+          admin: who,
+          config,
+          roleKeys: { creditsAuthority: who.address, houseOpener: who.address, voucherAuthority: who.address },
+        }),
+        await I.setRolesIx(who, {
+          credits_authority: who.address,
+          house_opener: who.address,
+          voucher_authority: who.address,
+        }),
+      ],
+      [
+        C.getAdminSetSwitchesInstruction({ admin: who, config, switches: sections.switches }),
+        await I.setSwitchesIx(who, DEFAULT_SWITCHES),
+      ],
+      [
+        C.getAdminSetKindParamsInstruction({
+          admin: who,
+          config,
+          kindParams: { slots: [9n, 0n, 0n, 0n, 0n, 0n, 0n, 1n] },
+        }),
+        await I.setKindParamsIx(who, { slots: [9n, 0n, 0n, 0n, 0n, 0n, 0n, 1n] }),
+      ],
+      // Sprint 23's scaffold: the seventeen stubs.
+      ...(await codamaStubPairs(who)),
     ];
     expect(pairs.length).toBe(IDL.instructions.length);
     for (const [codama, kit] of pairs) {

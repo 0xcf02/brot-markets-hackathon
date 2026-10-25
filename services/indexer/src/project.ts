@@ -7,14 +7,16 @@
  *          the creator's own wallet flagged) and its `settlements` (`EntrySettled` to a baker, `CreatorShareSettled`
  *          to the creator, `PrizeSettled` to whoever opened it). `gapIn` says whether an opening's `seq` is not
  *          contiguous from 0, which makes the ingest refetch the address's signatures.
- * Version: 0.1.1 (an opening's rank and listing kept across a re-projection)
- * Sprint:  08 (indexer, API, relay and points)
+ * Version: 0.1.2 (Sprint 23's scaffold review: each opening's row knows the team at its `CampaignOpened`; 0.1.1,
+ *          an opening's rank and listing kept across a re-projection)
+ * Sprint:  08 (indexer, API, relay and points); 23
  */
 import { SettleMode, Side, type DecodedEvent } from "@brot/sdk/read";
 
 import { campaignRow } from "./campaign-row";
 import { revive, STORED_EVENT, type StoredEvent } from "./codec";
 import type { Store } from "./db/store";
+import { teamAt } from "./team-at";
 
 type Value = string | number | null;
 type Row = Record<string, Value>;
@@ -73,7 +75,8 @@ export function projectAddress(store: Store, address: string): void {
   store.db.run("DELETE FROM settlements WHERE campaign = ?", [address]);
   const [campaign, entry, settlement] = ["campaigns", "entries", "settlements"].map((t) => inserter(store, t));
   for (const [opening, events] of openings) {
-    const row = campaignRow(address, opening, events);
+    const opened = events[0]?.name === "CampaignOpened" ? events[0] : null;
+    const row = campaignRow(address, opening, events, opened ? teamAt(store, opened.key) : []);
     if (row) campaign({ ...row, rank: ranked.get(opening)?.rank ?? null, listed: ranked.get(opening)?.listed ?? null });
     for (const event of events) {
       const base: Row = {

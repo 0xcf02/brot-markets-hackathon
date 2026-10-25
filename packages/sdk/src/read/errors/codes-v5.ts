@@ -1,0 +1,45 @@
+/**
+ * Purpose: the scaffold's error codes, 6189 to 6224 (V5-PROGRAM-SPEC section 7), in error.rs's order. ./codes.ts
+ *          appends them to `BROT_ERROR_CODES`; tests/sdk/contract-source.test.ts and tests/brot/idl.test.ts compare the
+ *          whole map with error.rs and the IDL. 6225 to 6249 are kept for the Fornada (V1); the next code is 6250.
+ * Version: 0.0.1
+ * Sprint:  23 (the scaffold after gate G0)
+ */
+export const CODES_V5 = {
+  InstructionNotBuilt: 6189,
+  FeatureDisabled: 6190,
+  DuplicateQuestion: 6191,
+  NotCreditsAuthority: 6192,
+  NotHouseOpener: 6193,
+  HouseKindNotAllowed: 6194,
+  NotVoucherAuthority: 6195,
+  TeamKeyOpensHouse: 6196,
+  NoCredit: 6197,
+  CreditsExpired: 6198,
+  CreditsRevisionMismatch: 6199,
+  CreditsAboveCeiling: 6200,
+  CreditsNotClosable: 6201,
+  NotCreator: 6202,
+  CancelAfterEntry: 6203,
+  SponsorAmountOutOfRange: 6204,
+  TooManySponsors: 6205,
+  SponsorAlreadyAdded: 6206,
+  SponsorAboveMaxLamports: 6207,
+  PrizeSponsorMismatch: 6208,
+  SponsorPrizesOpen: 6209,
+  SeederAmountOutOfRange: 6210,
+  SeederWindowClosed: 6211,
+  SeederAboveMaxLamports: 6212,
+  TurboTooSmall: 6213,
+  TurboAboveMaxLamports: 6214,
+  VoucherExpired: 6215,
+  VoucherNotExpired: 6216,
+  VoucherBelowMinEntry: 6217,
+  VoucherMismatch: 6218,
+  UsdcAlreadySet: 6219,
+  UsdcNotSet: 6220,
+  TokenTailMissing: 6221,
+  TokenAccountMismatch: 6222,
+  CoCreatorSplitOutOfRange: 6223,
+  CoCreatorNotSigner: 6224,
+} as const;

@@ -5,18 +5,22 @@
  *          (exact when the screen read the config of that version, its ceiling otherwise) and where each part goes,
  *          the guards it signs (the return estimate, in bps of the entry part; the entry total) and the rents. Kept
  *          apart from summary-brot.ts, which it would push past 200 lines.
- * Version: 0.1.1 (red team L2 and L3: the version, the fee's share, what the estimate measures)
- * Sprint:  15 (lane L15)
+ * Version: 0.1.2 (Sprint 23: the split is the sealed entry's own `sealed_prize_bps`, never a tier's)
+ * Sprint:  15 (lane L15); 23
  */
 import { LIMITS, Side } from "../read/constants";
 import { formatBps, formatSol, formatUsdCents } from "../read/format";
 
-/** The config's terms as the screen read them (`SummaryContext.terms`): their version and the opening's split. */
-export type SealedTerms = { version: number; openingPrizeBps: number };
+/** The config's terms as the screen read them (`SummaryContext.terms`): their version and the sealed entry's split. */
+export type SealedTerms = { version: number; sealedPrizeBps?: number };
 
-/** Brot's share of what a sealed entry pays: exact for the version read, else the most the config can set. */
+/**
+ * Brot's share of what a sealed entry pays: exact for the version read, else the most the config can set. The split
+ * is `sealed_prize_bps`, under v1's opening bounds (9,000 to 10,000), so the fee is at most 10%.
+ */
 function feeShare(version: number, terms: SealedTerms | undefined): string {
-  if (terms && terms.version === version) return `${formatBps(10_000 - terms.openingPrizeBps)} of it is Brot's fee`;
+  if (terms?.sealedPrizeBps !== undefined && terms.version === version)
+    return `${formatBps(10_000 - terms.sealedPrizeBps)} of it is Brot's fee`;
   return `at most ${formatBps(10_000 - LIMITS.minOpeningPrizeBps)} of it is Brot's fee`;
 }
 

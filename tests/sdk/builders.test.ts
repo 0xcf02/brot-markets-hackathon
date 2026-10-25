@@ -1,7 +1,7 @@
 /**
  * Purpose: every builder of `@brot/sdk/tx` against the test kit's hand-written builder of the same
  *          instruction (which tests/brot/idl.test.ts checks against the IDL and every LiteSVM test sends):
- *          the same data bytes and the same slots with the same roles, for all 22 instructions. Needs
+ *          the same data bytes and the same slots with the same roles, for all 33 instructions. Needs
  *          no binary.
  * Version: 0.1.1
  * Sprint:  05 (SDK); the scaffold of Sprints 14–15 (2026-10-13) names its five stubs, which have no builder yet;
@@ -10,10 +10,17 @@
 import { describe, expect, test } from "bun:test";
 import { generateKeyPairSigner, type Instruction } from "@solana/kit";
 
-import { ContestStage } from "@brot/sdk/read";
+import { ContestStage, NOT_BUILT } from "@brot/sdk/read";
 import * as T from "@brot/sdk/tx";
 import { IDL } from "../brot/idl";
-import { DEFAULT_PARAMS } from "../brot/flows";
+import {
+  DEFAULT_LIMITS,
+  DEFAULT_PARAMS,
+  DEFAULT_SCHEDULE,
+  DEFAULT_SWITCHES,
+  DEFAULT_TIERS,
+  sdkSections,
+} from "../brot/flows";
 import { camel } from "../brot/idl";
 import * as I from "../brot/instructions";
 import * as IL from "../brot/instructions-14-15";
@@ -26,16 +33,17 @@ const shape = (ix: Instruction) => ({
   accounts: (ix.accounts ?? []).map((a) => [a.address, a.role]),
 });
 /**
- * The scaffold's stubs of Sprints 14–15 (2026-10-13): in the IDL, refused by the program, with no SDK builder until
- * their lanes. Each lane deletes its own name when it adds the builder and its pair below.
+ * The scaffold's stubs (Sprint 23, after gate G0; before it, Sprints 14–15's): in the IDL, refused by the program with
+ * `InstructionNotBuilt`, with no SDK builder until their sprints (`NOT_BUILT`). Each sprint deletes its own name when it
+ * adds the builder and its pair below.
  */
-const NO_BUILDER_YET: string[] = [];
+const NO_BUILDER_YET: readonly string[] = NOT_BUILT;
 const params = Object.fromEntries(
   Object.entries(DEFAULT_PARAMS).map(([k, v]) => [camel(k), v]),
 ) as unknown as T.CreationParamsArgs;
 
 describe("sdk builders match the test kit", () => {
-  test("all 22 instructions: data and slots", async () => {
+  test("all 50 instructions: data and slots, or no builder yet for a stub", async () => {
     const who = await generateKeyPairSigner();
     const other = (await generateKeyPairSigner()).address;
     const id = 77n;
@@ -64,7 +72,7 @@ describe("sdk builders match the test kit", () => {
     };
     const pairs: [Promise<Instruction> | Instruction, Promise<Instruction> | Instruction][] = [
       [
-        T.buildInitializeConfig({ authority: who, admin: other, feeRecipient: other, params }),
+        T.buildInitializeConfig({ authority: who, admin: other, feeRecipient: other, params, ...sdkSections() }),
         I.initializeConfigIx({ authority: who, admin: other, feeRecipient: other, params: DEFAULT_PARAMS }),
       ],
       [T.buildSetTeam({ admin: who, team: [other, who.address] }), I.setTeamIx(who, [other, who.address])],
@@ -143,6 +151,26 @@ describe("sdk builders match the test kit", () => {
       [
         T.buildSettleSealedFee({ campaign, sponsor: other }),
         IL.settleSealedFeeIx(await P.sealedFeePda(campaign, other), campaign, other, feeVault),
+      ],
+      // Sprint 23: the six v2 section setters.
+      [T.buildSetTiers({ admin: who, tiers: sdkSections().tiers }), I.setTiersIx(who, DEFAULT_TIERS)],
+      [T.buildSetSchedule({ admin: who, schedule: sdkSections().schedule }), I.setScheduleIx(who, DEFAULT_SCHEDULE)],
+      [T.buildSetLimits({ admin: who, limits: sdkSections().limits }), I.setLimitsIx(who, DEFAULT_LIMITS)],
+      [
+        T.buildSetRoles({
+          admin: who,
+          roles: { creditsAuthority: who.address, houseOpener: who.address, voucherAuthority: who.address },
+        }),
+        I.setRolesIx(who, {
+          credits_authority: who.address,
+          house_opener: who.address,
+          voucher_authority: who.address,
+        }),
+      ],
+      [T.buildSetSwitches({ admin: who, switches: sdkSections().switches }), I.setSwitchesIx(who, DEFAULT_SWITCHES)],
+      [
+        T.buildSetKindParams({ admin: who, kindParams: { slots: [1n, 2n, 3n, 4n, 5n, 6n, 7n, 8n] } }),
+        I.setKindParamsIx(who, { slots: [1n, 2n, 3n, 4n, 5n, 6n, 7n, 8n] }),
       ],
     ];
     expect(NO_BUILDER_YET.filter((name) => !IDL.instructions.some((ix) => ix.name === name))).toEqual([]);

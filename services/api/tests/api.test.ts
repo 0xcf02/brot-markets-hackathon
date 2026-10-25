@@ -7,7 +7,7 @@
  * Sprint:  08 (indexer and API, hackathon MVP)
  */
 import { describe, expect, test } from "bun:test";
-import { Outcome, ReaderKind, Status, type Campaign, type PublicState } from "@brot/sdk/read";
+import { Origin, Outcome, ReaderKind, Status, type Campaign, type PublicState } from "@brot/sdk/read";
 
 import { createHandler } from "../src/routes";
 import { createStore, type Store } from "../src/store";
@@ -24,7 +24,7 @@ function row(n: number, state: PublicState, status: Status, outcome: Outcome): R
     outcome,
     direction: 0,
     creator: "creator1111111111111111111111111111",
-    creatorIsTeam: true,
+    origin: Origin.House,
     poolYes: 1_000_000n,
     poolNo: 2_000_000n,
     prizeLamports: 3_000n,

@@ -10,7 +10,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { AccountRole } from "@solana/kit";
-import { Outcome, ReaderKind, SettleMode, Status } from "@brot/sdk/read";
+import { Origin, Outcome, ReaderKind, SettleMode, Status } from "@brot/sdk/read";
 
 import { DailyClock } from "../src/backoff";
 import { buildStep } from "../src/settle";
@@ -110,7 +110,7 @@ describe("planCampaign", () => {
     const team = at(13, {
       status: Status.Settled,
       settleMode: SettleMode.Split,
-      creatorIsTeam: true,
+      origin: Origin.House,
       creatorShare: 5n,
     });
     expect(kinds(planCampaign(team, null, NOW, false))).not.toContain("creatorShare");

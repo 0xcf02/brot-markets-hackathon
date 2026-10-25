@@ -46,10 +46,18 @@ async function injectJoin(env: Env, campaign: Address, baker: Address, joinedAt:
   const key = getAddressEncoder();
   const seeds = [new TextEncoder().encode("join"), key.encode(campaign), key.encode(baker), new Uint8Array(4)];
   const [join, bump] = await getProgramDerivedAddress({ programAddress: P.PROGRAM_ID, seeds });
-  const fields = { tag: 5, version: 1, bump, side: 0, campaign, baker, index: 0, joined_at: joinedAt, amount: SOL };
-  const data = encode(JOIN, { ...fields, _reserved: new Uint8Array(8) });
+  const version = P.LAYOUT_VERSION.Join;
+  const fields = { tag: 5, version, bump, side: 0, campaign, baker, index: 0, joined_at: joinedAt, amount: SOL };
+  const data = encode(JOIN, fields);
   const lamports = env.sw.w.client.svm.minimumBalanceForRentExemption(BigInt(layoutSize(JOIN)));
-  const account = { address: join, data, executable: false, lamports, programAddress: P.PROGRAM_ID, space: 96n };
+  const account = {
+    address: join,
+    data,
+    executable: false,
+    lamports,
+    programAddress: P.PROGRAM_ID,
+    space: BigInt(layoutSize(JOIN)),
+  };
   env.sw.w.client.svm.setAccount(account as never);
   await env.sw.flush();
   return join;

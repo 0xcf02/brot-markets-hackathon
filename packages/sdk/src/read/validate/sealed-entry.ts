@@ -15,7 +15,15 @@
  */
 import type { Address } from "@solana/kit";
 
-import { AccountRefused, entryTotal, type Campaign, type Entry, type GlobalConfig, type RawAccount } from "../accounts";
+import {
+  AccountRefused,
+  entryTotal,
+  sealedParams,
+  type Campaign,
+  type Entry,
+  type GlobalConfig,
+  type RawAccount,
+} from "../accounts";
 import { OperatingLevel, PROGRAM_ID, ReaderKind, Side, Status } from "../constants";
 import { BrotRefusal, isRefusal, refuse } from "../errors";
 import { joinBufferRefuses, joinPriceReading, outcomeKnowable } from "../knowable";
@@ -90,7 +98,7 @@ function check(input: SealedEntryCheckInput): Extract<SealedEntryCheck, { ok: tr
   const version = input.config.paramsVersion;
   if ((input.expectedParamsVersion ?? version) !== version) refuse("CreationParamsChanged");
   const charge = chargeSealedEntry({
-    params: input.config.params,
+    params: sealedParams(input.config),
     entryUsd: input.entryUsd,
     maxLamports: input.maxLamports,
     solUsd: input.solUsd,

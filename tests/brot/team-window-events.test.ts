@@ -54,6 +54,12 @@ function finalizedFrom(w: World, campaign: Address, seq: bigint) {
     from_pot: stored.creator_share - stored.creator_share_from_fee,
     from_fee: stored.creator_share_from_fee,
     distributable: stored.distributable,
+    // V5 (Sprints 26 and 28): the Turbo snapshot and the added prizes, zero until then.
+    turbo_winning: 0n,
+    turbo_losing: 0n,
+    turbo_fee: stored.turbo_fee,
+    turbo_distributable: stored.turbo_distributable,
+    sponsor_prize_lamports: stored.sponsor_prize_lamports,
   };
 }
 

@@ -93,7 +93,7 @@ const TEAM_REASONS = new Set([1, 3, 4, 5]);
 export type CampaignSetup = Pick<
   ModelCampaign,
   "label" | "team" | "creator" | "prize" | "openingFee" | "deadline" | "opensAt" | "entriesCloseAt"
->;
+> & { counted?: boolean };
 
 export function newCampaign(p: CampaignSetup): ModelCampaign {
   return {
@@ -122,7 +122,7 @@ export function newCampaign(p: CampaignSetup): ModelCampaign {
     handSentCampaign: 0n,
     paidOut: 0n,
     ledger: [],
-    counted: !p.team,
+    counted: p.counted ?? !p.team,
     closed: false,
   };
 }

@@ -1,28 +1,45 @@
 /**
  * Purpose: the program's own accounts decoded from their bytes (Codama's codecs, from the Shank IDL),
  *          after the checks the program makes before it reads a field: the owner, the exact size, the
- *          type tag and the layout version.
- * Version: 0.1.0
- * Sprint:  05 (SDK); T9: the Codama client is the SDK's codec layer
+ *          type tag and the layout version; the filters that list one kind of them; and the config's terms an
+ *          opening and a sealed entry read.
+ * Version: 0.2.1 (Sprint 23: a layout version per type; the Loaf tier as v1's opening terms; the sealed entry's own
+ *          floor and split; `origin`; the listing filters, size and tag; its scaffold review: `openedByTeam` against
+ *          the team at the time of opening, and `houseOpening`)
+ * Sprint:  05 (SDK); T9: the Codama client is the SDK's codec layer; 23 (v2 layouts)
  *
  * The program refuses an account under another owner, of another size, tag or version, and the SDK
  * refuses the same, so a client never shows a value the program would not read.
  */
-import { type Address } from "@solana/kit";
+import { getBase58Decoder, type Address, type Base58EncodedBytes } from "@solana/kit";
 
 import {
   getCampaignDecoder,
   getEntryDecoder,
+  getFornadaDecoder,
   getGlobalConfigDecoder,
   getJoinDecoder,
+  getOpeningCreditsDecoder,
+  getPrizeSponsorDecoder,
+  getQuestionMarkerDecoder,
+  getTicketDecoder,
+  getVoucherDecoder,
   type Campaign,
   type Entry,
+  type Fornada,
   type GlobalConfig,
   type Join,
+  type OpeningCredits,
+  type PrizeSponsor,
+  type QuestionMarker,
+  type Ticket,
+  type Voucher,
 } from "../idl/generated/accounts";
+import { Origin, type TierParams } from "../idl/generated/types";
 import { ACCOUNT_LEN, ACCOUNT_TAG, LAYOUT_VERSION, PROGRAM_ID } from "./constants";
 
 export type { Campaign, Entry, GlobalConfig, Join } from "../idl/generated/accounts";
+export type { Fornada, OpeningCredits, PrizeSponsor, QuestionMarker, Ticket, Voucher } from "../idl/generated/accounts";
 /** The raw Codama decoders, without the loader's checks, for callers that already made them. */
 export { getCampaignDecoder, getEntryDecoder, getGlobalConfigDecoder, getJoinDecoder } from "../idl/generated/accounts";
 
@@ -47,7 +64,7 @@ function checked(account: RawAccount, kind: keyof typeof ACCOUNT_TAG): Uint8Arra
   if (account.owner !== PROGRAM_ID) throw new AccountRefused("WrongOwner", kind);
   if (account.data.length !== ACCOUNT_LEN[kind]) throw new AccountRefused("WrongLength", kind);
   if (account.data[0] !== ACCOUNT_TAG[kind]) throw new AccountRefused("WrongTag", kind);
-  if (account.data[1] !== LAYOUT_VERSION) throw new AccountRefused("WrongLayoutVersion", kind);
+  if (account.data[1] !== LAYOUT_VERSION[kind]) throw new AccountRefused("WrongLayoutVersion", kind);
   return account.data;
 }
 
@@ -57,6 +74,33 @@ export const decodeCampaign = (account: RawAccount): Campaign =>
   getCampaignDecoder().decode(checked(account, "campaign"));
 export const decodeEntry = (account: RawAccount): Entry => getEntryDecoder().decode(checked(account, "entry"));
 export const decodeJoin = (account: RawAccount): Join => getJoinDecoder().decode(checked(account, "join"));
+/** The scaffold's six types (V5-PROGRAM-SPEC section 3.5), with the same checks. */
+export const decodeOpeningCredits = (account: RawAccount): OpeningCredits =>
+  getOpeningCreditsDecoder().decode(checked(account, "openingCredits"));
+export const decodeQuestionMarker = (account: RawAccount): QuestionMarker =>
+  getQuestionMarkerDecoder().decode(checked(account, "questionMarker"));
+export const decodePrizeSponsor = (account: RawAccount): PrizeSponsor =>
+  getPrizeSponsorDecoder().decode(checked(account, "prizeSponsor"));
+export const decodeVoucher = (account: RawAccount): Voucher => getVoucherDecoder().decode(checked(account, "voucher"));
+export const decodeFornada = (account: RawAccount): Fornada => getFornadaDecoder().decode(checked(account, "fornada"));
+export const decodeTicket = (account: RawAccount): Ticket => getTicketDecoder().decode(checked(account, "ticket"));
+
+/**
+ * The `getProgramAccounts` filters that list one kind of the program's accounts: its size and its tag byte, since a
+ * size alone no longer names a kind (the v2 config and a campaign are both 1,024 bytes). The loader still checks
+ * every account listed; the filters only keep the RPC from sending the others.
+ */
+export const accountFilters = (kind: keyof typeof ACCOUNT_TAG) =>
+  [
+    { dataSize: BigInt(ACCOUNT_LEN[kind]) },
+    {
+      memcmp: {
+        offset: 0n,
+        bytes: getBase58Decoder().decode(Uint8Array.of(ACCOUNT_TAG[kind])) as Base58EncodedBytes,
+        encoding: "base58" as const,
+      },
+    },
+  ] as const;
 
 /** The team keys in use (`GlobalConfig::team`). */
 export const teamOf = (config: GlobalConfig): readonly Address[] => config.team.slice(0, config.teamLen);
@@ -67,3 +111,57 @@ export const isTeamKey = (config: GlobalConfig, key: Address | string): boolean 
 
 /** A baker's whole entry, both sides: what the next join signs as `expected_entry_total` (T10, A-9). */
 export const entryTotal = (entry: Entry | null): bigint => (entry ? entry.amountYes + entry.amountNo : 0n);
+
+/**
+ * The Loaf tier (`GlobalConfig::loaf`): until Sprint 24 the one price an opening pays, its prize split and its
+ * creator share, as v1's `opening_fee_usd`, `opening_prize_bps` and `creator_share_bps` were.
+ */
+export const loafTier = (config: GlobalConfig): TierParams => config.tiers.tiers[0];
+
+/** What a paid opening is charged with (`payment::charge`): the Loaf tier and the price rules. */
+export const openingParams = (config: GlobalConfig) => {
+  const loaf = loafTier(config);
+  const { maxPriceAge, maxPriceConfBps } = config.params;
+  return { openingFeeUsd: BigInt(loaf.priceUsd), openingPrizeBps: loaf.prizeBps, maxPriceAge, maxPriceConfBps };
+};
+
+/**
+ * What a sealed entry is charged with (`sealed_charge::sealed_terms`): its own floor and split, never a tier's, in
+ * the shape the opening's quote reads, and the same price rules.
+ */
+export const sealedParams = (config: GlobalConfig) => {
+  const { maxPriceAge, maxPriceConfBps, sealedFloorUsd, sealedPrizeBps } = config.params;
+  return { openingFeeUsd: BigInt(sealedFloorUsd), openingPrizeBps: sealedPrizeBps, maxPriceAge, maxPriceConfBps };
+};
+
+/** The terms an opening and a sealed entry sign through `params_version`, as the signed-bytes summary names them. */
+export const signedTerms = (config: GlobalConfig) => {
+  const loaf = loafTier(config);
+  return {
+    version: config.paramsVersion,
+    feeBps: config.params.feeBps,
+    oneSidedFeeBps: config.params.oneSidedFeeBps,
+    creatorShareBps: loaf.creatorShareBps,
+    openingPrizeBps: loaf.prizeBps,
+    sealedPrizeBps: config.params.sealedPrizeBps,
+    minEntryLamports: BigInt(config.params.minEntryLamports),
+  };
+};
+
+/**
+ * A house opening (`origin` `House`): until Sprint 25 a team key's free one. The program's own rule for "no creator
+ * share is due" (P-3, I12; `settle_creator_share` refuses `CreatorShareNotDue`), read from the account alone.
+ */
+export const houseOpening = (campaign: Pick<Campaign, "origin">): boolean => campaign.origin === Origin.House;
+
+/**
+ * The team opened it, v1's `creator_is_team` (Sprint 23's scaffold review): a house opening, or one whose creator was
+ * a team key when it opened, a paid one included (spec 1.0 §3.3 and §5.1 record a team key's paid opening as `Paid`,
+ * with no share). Decided off-chain, as the keeper does: `team` is the team at the time of opening, which only the
+ * caller knows; the indexer records it at the `CampaignOpened` event, and a reader of the chain alone passes the
+ * config's current team (`teamOf`), which names a key added later too.
+ */
+export const openedByTeam = (
+  campaign: Pick<Campaign, "origin" | "creator">,
+  team: readonly (Address | string)[],
+): boolean => houseOpening(campaign) || team.includes(campaign.creator);

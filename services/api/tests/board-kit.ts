@@ -5,7 +5,7 @@
  * Version: 0.1.0 (moved out of leaderboard.test.ts with the founder's answer 3a)
  * Sprint:  13 (site: ranking, notices and copy)
  */
-import { Outcome, ReaderKind, SettleMode, Side, Status, type DecodedEvent } from "@brot/sdk/read";
+import { Origin, Outcome, ReaderKind, SettleMode, Side, Status, type DecodedEvent } from "@brot/sdk/read";
 
 import type { Hidden } from "../src/hidden";
 import type { History } from "../src/history";
@@ -31,7 +31,7 @@ export const SOL = 1_000_000_000n;
 export const POT = {
   settleMode: SettleMode.Unset,
   creator: WALLET(9),
-  creatorIsTeam: false,
+  origin: Origin.Paid,
   poolYes: SOL,
   poolNo: SOL,
   lateYes: 0n,

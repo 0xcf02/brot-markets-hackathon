@@ -32,6 +32,11 @@ export type CampaignFinalized = {
   fromPot: bigint;
   fromFee: bigint;
   distributable: bigint;
+  turboWinning: bigint;
+  turboLosing: bigint;
+  turboFee: bigint;
+  turboDistributable: bigint;
+  sponsorPrizeLamports: bigint;
 };
 
 export type CampaignFinalizedArgs = {
@@ -45,6 +50,11 @@ export type CampaignFinalizedArgs = {
   fromPot: number | bigint;
   fromFee: number | bigint;
   distributable: number | bigint;
+  turboWinning: number | bigint;
+  turboLosing: number | bigint;
+  turboFee: number | bigint;
+  turboDistributable: number | bigint;
+  sponsorPrizeLamports: number | bigint;
 };
 
 export function getCampaignFinalizedEncoder(): FixedSizeEncoder<CampaignFinalizedArgs> {
@@ -59,6 +69,11 @@ export function getCampaignFinalizedEncoder(): FixedSizeEncoder<CampaignFinalize
     ["fromPot", getU64Encoder()],
     ["fromFee", getU64Encoder()],
     ["distributable", getU64Encoder()],
+    ["turboWinning", getU64Encoder()],
+    ["turboLosing", getU64Encoder()],
+    ["turboFee", getU64Encoder()],
+    ["turboDistributable", getU64Encoder()],
+    ["sponsorPrizeLamports", getU64Encoder()],
   ]);
 }
 
@@ -74,6 +89,11 @@ export function getCampaignFinalizedDecoder(): FixedSizeDecoder<CampaignFinalize
     ["fromPot", getU64Decoder()],
     ["fromFee", getU64Decoder()],
     ["distributable", getU64Decoder()],
+    ["turboWinning", getU64Decoder()],
+    ["turboLosing", getU64Decoder()],
+    ["turboFee", getU64Decoder()],
+    ["turboDistributable", getU64Decoder()],
+    ["sponsorPrizeLamports", getU64Decoder()],
   ]);
 }
 

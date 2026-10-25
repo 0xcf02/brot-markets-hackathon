@@ -1,0 +1,76 @@
+/**
+ * Purpose: the six v2 config section setters (instructions 27 to 32), built by the Codama client from the Shank
+ *          IDL: the tiers, the schedule, the limits, the roles, the switches and the kind parameters, each signed
+ *          by the admin over the whole section.
+ * Version: 0.0.1
+ * Sprint:  23 (v5 foundations)
+ *
+ * Each replaces its section; the program checks the section's code bounds (V5-PROGRAM-SPEC section 3.2) and raises
+ * `params_version` for the tiers and the schedule only. A builder only fills the slots in the order of
+ * programs/brot-markets/src/instructions/interface.rs.
+ */
+import type { Instruction, TransactionSigner } from "@solana/kit";
+
+import {
+  getAdminSetKindParamsInstruction,
+  getAdminSetLimitsInstruction,
+  getAdminSetRolesInstruction,
+  getAdminSetScheduleInstruction,
+  getAdminSetSwitchesInstruction,
+  getAdminSetTiersInstruction,
+} from "../../idl/generated/instructions";
+import type {
+  KindParamsArgs,
+  LimitParamsArgs,
+  RoleKeysArgs,
+  ScheduleParamsArgs,
+  SwitchesArgs,
+  TierTableArgs,
+} from "../../idl/generated/types";
+import { configAddress } from "../../read/pdas";
+
+export type {
+  KindParamsArgs,
+  LimitParamsArgs,
+  RoleKeysArgs,
+  ScheduleParamsArgs,
+  SwitchesArgs,
+  TierParamsArgs,
+  TierTableArgs,
+} from "../../idl/generated/types";
+
+/** `admin_set_tiers`: the whole tier table; raises `params_version`. */
+export async function buildSetTiers(a: { admin: TransactionSigner; tiers: TierTableArgs }): Promise<Instruction> {
+  return getAdminSetTiersInstruction({ admin: a.admin, config: await configAddress(), tierTable: a.tiers });
+}
+
+/** `admin_set_schedule`: the whole schedule section; raises `params_version`. */
+export async function buildSetSchedule(a: {
+  admin: TransactionSigner;
+  schedule: ScheduleParamsArgs;
+}): Promise<Instruction> {
+  return getAdminSetScheduleInstruction({ admin: a.admin, config: await configAddress(), scheduleParams: a.schedule });
+}
+
+/** `admin_set_limits`: sponsorship, seeders, the Turbo, vouchers and house campaigns. */
+export async function buildSetLimits(a: { admin: TransactionSigner; limits: LimitParamsArgs }): Promise<Instruction> {
+  return getAdminSetLimitsInstruction({ admin: a.admin, config: await configAddress(), limitParams: a.limits });
+}
+
+/** `admin_set_roles`: the credits authority, the house opener and the voucher authority; zero for none. */
+export async function buildSetRoles(a: { admin: TransactionSigner; roles: RoleKeysArgs }): Promise<Instruction> {
+  return getAdminSetRolesInstruction({ admin: a.admin, config: await configAddress(), roleKeys: a.roles });
+}
+
+/** `admin_set_switches`: the kinds (one bit per `ReaderKind`) and the features switched on. */
+export async function buildSetSwitches(a: { admin: TransactionSigner; switches: SwitchesArgs }): Promise<Instruction> {
+  return getAdminSetSwitchesInstruction({ admin: a.admin, config: await configAddress(), switches: a.switches });
+}
+
+/** `admin_set_kind_params`: the eight per-kind slots, 0 off. */
+export async function buildSetKindParams(a: {
+  admin: TransactionSigner;
+  kindParams: KindParamsArgs;
+}): Promise<Instruction> {
+  return getAdminSetKindParamsInstruction({ admin: a.admin, config: await configAddress(), kindParams: a.kindParams });
+}

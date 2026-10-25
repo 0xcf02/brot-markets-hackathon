@@ -1,16 +1,33 @@
 /**
  * Purpose: the common paths every test file starts from: a config initialised with the founder's
  *          values, a team, a paid or free price campaign opened on BTC/USD, an entry.
- * Version: 0.0.2
+ * Version: 0.1.0 (Sprint 23: the v2 config, every section at its Sprint 23 default; `setLoaf`)
  * Sprint:  02 (pot core on Pinocchio); frozen at the sprint's opening with the program's contract.
  *          Sprint 05: the instructions are built by `@brot/sdk/tx`, so every test on these paths runs the
- *          SDK's builders against the program (tests/sdk/builders.test.ts checks them byte for byte).
+ *          SDK's builders against the program (tests/sdk/builders.test.ts checks them byte for byte). Sprint 23:
+ *          the defaults live in ./config-defaults.ts.
  */
+
 import { type Address, type KeyPairSigner } from "@solana/kit";
 
-import { buildInitializeConfig, buildJoinCampaign, buildOpenCampaign, buildSetTeam } from "@brot/sdk/tx";
-import type { CreationParamsArgs } from "@brot/sdk/tx";
+import { buildInitializeConfig, buildJoinCampaign, buildOpenCampaign, buildSetTeam, buildSetTiers } from "@brot/sdk/tx";
+import type {
+  CreationParamsArgs,
+  LimitParamsArgs,
+  ScheduleParamsArgs,
+  SwitchesArgs,
+  TierTableArgs,
+} from "@brot/sdk/tx";
 
+import {
+  DEFAULT_LIMITS,
+  DEFAULT_PARAMS,
+  DEFAULT_SCHEDULE,
+  DEFAULT_SWITCHES,
+  DEFAULT_TIERS,
+  loafOnly,
+  tier,
+} from "./config-defaults";
 import { camel } from "./idl";
 import type * as I from "./instructions";
 import { decode } from "./layouts";
@@ -18,26 +35,29 @@ import * as P from "./program";
 import { accountData, expectOk, fundedWallet, now, send, type World } from "./setup";
 import { CAMPAIGN, ENTRY, GLOBAL_CONFIG } from "./structs";
 
-/** The creation parameters of the founder's decisions, with the [AC] devnet values of Sprint 02. */
-export const DEFAULT_PARAMS = {
-  opening_fee_usd: 500n, // D-b
-  opening_prize_bps: 9_000, // D-b
-  fee_bps: 1_000, // P1 section 3.3
-  one_sided_fee_bps: 100, // P1 section 3.5
-  creator_share_bps: 100, // D-g
-  max_open_campaigns: 1_000, // [AC] the keeper's design load (X1.8)
-  min_entry_lamports: 10_000_000n, // P-5
-  sol_usd_feed_id: P.SOL_USD_FEED_ID, // D-f
-  max_price_age: 120, // [AC] devnet: at least 90 s (TP section 3.4.1)
-  max_price_conf_bps: 50, // [INF] 0.5%, as for price campaigns
-  campaign_max_age: 120, // [AC] devnet: at least 90 s; never below 30 s
+export { DEFAULT_LIMITS, DEFAULT_PARAMS, DEFAULT_SCHEDULE, DEFAULT_SWITCHES, DEFAULT_TIERS } from "./config-defaults";
+export { loafOnly, tier } from "./config-defaults";
+
+/** The kit's snake_case values (a section, nested structs and arrays included) as the SDK's builders take them. */
+export const sdkValue = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(sdkValue);
+  if (value !== null && typeof value === "object" && !(value instanceof Uint8Array))
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [camel(k), sdkValue(v)]));
+  return value;
 };
 
 /** The kit's snake_case creation parameters as the SDK's builders take them. */
-export const sdkParams = (params: Record<string, unknown>) =>
-  Object.fromEntries(Object.entries(params).map(([k, v]) => [camel(k), v])) as unknown as CreationParamsArgs;
+export const sdkParams = (params: Record<string, unknown>) => sdkValue(params) as CreationParamsArgs;
 
-/** Initialises the config with `DEFAULT_PARAMS` (or `params`), signed by the upgrade authority. */
+/** The v2 sections the initialization takes, from the kit's snake_case (Sprint 23's defaults where left out). */
+export const sdkSections = (over: Partial<Record<"tiers" | "schedule" | "limits" | "switches", object>> = {}) => ({
+  tiers: sdkValue(over.tiers ?? DEFAULT_TIERS) as TierTableArgs,
+  schedule: sdkValue(over.schedule ?? DEFAULT_SCHEDULE) as ScheduleParamsArgs,
+  limits: sdkValue(over.limits ?? DEFAULT_LIMITS) as LimitParamsArgs,
+  switches: sdkValue(over.switches ?? DEFAULT_SWITCHES) as SwitchesArgs,
+});
+
+/** Initialises the config with `DEFAULT_PARAMS` (or `params`) and Sprint 23's sections, signed by the upgrade authority. */
 export async function initConfig(w: World, params: Record<string, unknown> = DEFAULT_PARAMS) {
   const admin = await fundedWallet(w);
   const feeRecipient = await fundedWallet(w, 1n);
@@ -46,9 +66,16 @@ export async function initConfig(w: World, params: Record<string, unknown> = DEF
     admin: admin.address,
     feeRecipient: feeRecipient.address,
     params: sdkParams(params),
+    ...sdkSections(),
   });
   expectOk(await send(w, [ix]));
   return { admin, feeRecipient };
+}
+
+/** Sets the tier table to the Loaf alone at `price_usd`, `prize_bps` and `creator_share_bps` (Sprint 23's one price). */
+export async function setLoaf(w: World, admin: KeyPairSigner, price_usd: bigint, prize_bps: number, share_bps: number) {
+  const tiers = sdkValue(loafOnly(tier(price_usd, prize_bps, share_bps))) as TierTableArgs;
+  expectOk(await send(w, [await buildSetTiers({ admin, tiers })]));
 }
 
 /** Sets `count` fresh team keys and returns them. */

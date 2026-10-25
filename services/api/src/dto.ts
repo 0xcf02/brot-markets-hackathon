@@ -1,12 +1,12 @@
 /**
  * Purpose: the JSON shape of a campaign for the site. Amounts are lamport strings, addresses base58, times Unix seconds
  *          (strings for the big integers). The state is the SDK's public state, in snake case for the URL.
- * Version: 0.1.0
- * Sprint:  08 (indexer and API, hackathon MVP)
+ * Version: 0.1.1 (Sprint 23's scaffold review: `creator_is_team` from the creator against the team)
+ * Sprint:  08 (indexer and API, hackathon MVP); 23
  *
  * Assumption: these field names are a first draft for Lucas's screens; the D6 names (TP §6) are not fixed yet.
  */
-import { Direction, Outcome, ReaderKind, Status } from "@brot/sdk/read";
+import { Direction, openedByTeam, Outcome, ReaderKind, Status } from "@brot/sdk/read";
 import type { PublicState } from "@brot/sdk/read";
 import type { Row } from "./snapshot";
 
@@ -25,7 +25,11 @@ const hex = (bytes: ArrayLike<number>): string => Array.from(bytes, (b) => b.toS
 const big = (value: bigint | null | undefined): string | null =>
   value === null || value === undefined ? null : value.toString();
 
-export function toCampaign(row: Row) {
+/**
+ * `team`: the config's team keys (the snapshot's), against which the creator is labelled the team's, a team key's
+ * paid opening included (Sprint 23's scaffold review); without it only a house opening is.
+ */
+export function toCampaign(row: Row, team: readonly string[] = []) {
   const c = row.campaign;
   return {
     address: row.address.toString(),
@@ -35,7 +39,7 @@ export function toCampaign(row: Row) {
     status: Status[c.status] ?? "unknown",
     outcome: Outcome[c.outcome] ?? "unknown",
     creator: c.creator.toString(),
-    creator_is_team: c.creatorIsTeam,
+    creator_is_team: openedByTeam(c, team),
     pool_yes: big(c.poolYes),
     pool_no: big(c.poolNo),
     prize_lamports: big(c.prizeLamports),

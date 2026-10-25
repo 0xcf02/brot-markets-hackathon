@@ -21,7 +21,7 @@ export const FRESH = START_TIME - 5n;
 /** One second past the devnet `campaign_max_age` and `max_price_age` (120 s). */
 export const STALE = START_TIME - 121n;
 /** Account sizes (programs/brot-markets/tests/layout.rs): the campaign and its data-less vault. */
-export const CAMPAIGN_LEN = 512;
+export const CAMPAIGN_LEN = 1_024;
 export const VAULT_LEN = 0;
 
 export type OpeningWorld = World & { admin: KeyPairSigner; team: KeyPairSigner; creator: KeyPairSigner };

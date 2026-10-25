@@ -28,7 +28,7 @@ import {
 import { campaignAddress, Direction, ReaderKind, Side, type Campaign } from "@brot/sdk/read";
 import * as T from "@brot/sdk/tx";
 
-import { DEFAULT_PARAMS, sdkParams } from "../brot/flows";
+import { DEFAULT_PARAMS, sdkParams, sdkSections } from "../brot/flows";
 import * as P from "../brot/program";
 
 const LIFETIME = { blockhash: blockhash("11111111111111111111111111111111"), lastValidBlockHeight: 0n };
@@ -128,11 +128,10 @@ describe("the summary reads the signed bytes", () => {
     expect(await words(T.buildSetTeam({ admin, team: [] }))).toContain("none (then nobody can pause entries)");
     const setParams = await words(T.buildSetCreationParams({ admin, params }));
     for (const part of [
-      "paid openings US$500, 90.00% of the payment as prize",
       "Brot's fee 10.00% of the losing side",
-      "the creator's share 1.00% of the entries",
       "entries from 0.010000000 SOL",
       "prices at most 120 s old, confidence within 0.50%",
+      "sealed entries from US$500 with 90.00% in the pot",
     ]) {
       expect(setParams).toContain(part);
     }
@@ -141,6 +140,7 @@ describe("the summary reads the signed bytes", () => {
       admin: admin.address,
       feeRecipient: other.address,
       params,
+      ...sdkSections(),
     });
     expect(await words(init)).toContain(`admin ${admin.address}, fee recipient ${other.address}`);
   });

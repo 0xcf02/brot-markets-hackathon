@@ -26,7 +26,7 @@ export function decodeReferralLink(account: RawAccount): ReferralLink {
   if (account.owner !== PROGRAM_ID) throw new AccountRefused("WrongOwner", "referralLink");
   if (account.data.length !== ACCOUNT_LEN.referralLink) throw new AccountRefused("WrongLength", "referralLink");
   if (account.data[0] !== ACCOUNT_TAG.referralLink) throw new AccountRefused("WrongTag", "referralLink");
-  if (account.data[1] !== LAYOUT_VERSION) throw new AccountRefused("WrongLayoutVersion", "referralLink");
+  if (account.data[1] !== LAYOUT_VERSION.referralLink) throw new AccountRefused("WrongLayoutVersion", "referralLink");
   return getReferralLinkDecoder().decode(account.data);
 }
 

@@ -12,6 +12,7 @@ import {
   ACCOUNT_TAG,
   ContestStage,
   getCampaignDecoder,
+  ACCOUNT_LEN,
   LAYOUT_VERSION,
   Outcome,
   publicState,
@@ -21,8 +22,8 @@ import {
 
 /** A campaign as the program stores one, every field zero but the tag, then `over`. */
 function campaign(over: Partial<Campaign>): Campaign {
-  const data = new Uint8Array(512);
-  data.set([ACCOUNT_TAG.campaign, LAYOUT_VERSION]);
+  const data = new Uint8Array(ACCOUNT_LEN.campaign);
+  data.set([ACCOUNT_TAG.campaign, LAYOUT_VERSION.campaign]);
   return { ...getCampaignDecoder().decode(data), ...over };
 }
 

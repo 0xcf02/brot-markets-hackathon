@@ -12,7 +12,7 @@
  * stored fields, and tests/sdk/stored.test.ts checks each against the program's own payouts in LiteSVM.
  */
 import type { Campaign, Entry } from "../../idl/generated/accounts";
-import { Outcome, SettleMode, Side, VoidReason } from "../../idl/generated/types";
+import { Origin, Outcome, SettleMode, Side, VoidReason } from "../../idl/generated/types";
 import { refuse } from "../errors";
 import { toU64 } from "./integers";
 import { entryPayout, type EntryAmounts, type EntryPayout, type PotRule } from "./settle";
@@ -71,7 +71,8 @@ export type CreatorShareStatus =
   | { status: "paid"; amount: bigint };
 
 export function creatorShareStatus(c: Campaign): CreatorShareStatus {
-  if (c.creatorIsTeam || c.settleMode !== SettleMode.Split || c.creatorShare === 0n) return { status: "none" };
+  const team = c.origin === Origin.House; // a team key's opening (Sprint 23: `House`), v1's `creator_is_team`
+  if (team || c.settleMode !== SettleMode.Split || c.creatorShare === 0n) return { status: "none" };
   if (!c.creatorShareSettled) return { status: "due", amount: c.creatorShare };
   if (c.creatorShareReserved > 0n) return { status: "reserved", amount: c.creatorShareReserved };
   return { status: "paid", amount: c.creatorShare };
@@ -106,7 +107,7 @@ export function snapshotOf(c: Campaign, verdict: Verdict): Snapshot {
     feeBps: c.feeBps,
     oneSidedFeeBps: c.oneSidedFeeBps,
     creatorShareBps: c.creatorShareBps,
-    creatorIsTeam: c.creatorIsTeam,
+    creatorIsTeam: c.origin === Origin.House,
   });
 }
 

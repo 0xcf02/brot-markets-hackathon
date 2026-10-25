@@ -18,7 +18,7 @@
 import { compileTransaction, type Address, type Transaction, type TransactionSigner } from "@solana/kit";
 
 import { ACCOUNT_LEN, SOL_USD_ACCOUNT, SYSTEM_PROGRAM_ID, type Side } from "../read/constants";
-import { decodeCampaign, decodeEntry, decodeGlobalConfig } from "../read/accounts";
+import { decodeCampaign, decodeEntry, decodeGlobalConfig, sealedParams, signedTerms } from "../read/accounts";
 import { isRefusal } from "../read/errors";
 import { U32_MAX, U64_MAX } from "../read/math/integers";
 import { configAddress, entryAddress, sealedFeeAddress } from "../read/pdas";
@@ -121,7 +121,7 @@ export async function prepareSealedEntry(a: {
   if (!metric) throw new Error(`the metric account ${campaign.metricAccount} does not exist`);
   const solUsd = solUsdRaw ?? { address: SOL_USD_ACCOUNT, owner: SYSTEM_PROGRAM_ID, data: new Uint8Array() };
   const chain = await readChainTime(a.rpc);
-  const params = config.params;
+  const params = sealedParams(config);
   const quote = quoteOrNull(() =>
     sealedEntryQuote({ params, entryUsd: a.entryUsd, solUsd, clock: chain, marginBps: a.marginBps }),
   );
@@ -161,7 +161,7 @@ export async function prepareSealedEntry(a: {
   });
   const message = await messageFor(a.rpc, a.sponsor, ix);
   const transaction = compileTransaction(message);
-  const terms = { version: config.paramsVersion, ...params, minEntryLamports: BigInt(params.minEntryLamports) };
+  const terms = signedTerms(config);
   const context = { campaigns: new Map([[a.campaign as string, campaign]]), terms };
   const summary = summarizeMessage(transaction.messageBytes, { signer: a.sponsor.address, context });
   if (!summary.trusted)

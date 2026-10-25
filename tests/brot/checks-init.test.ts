@@ -14,6 +14,9 @@ import { anyAddress, nonCanonicalPda, place, programDataOf, rewrite, text, unini
 import { DEFAULT_PARAMS, initConfig } from "./flows";
 import * as I from "./instructions";
 import * as P from "./program";
+
+/** The v2 config's size (Sprint 23). */
+const CONFIG_LEN = 1_024;
 import { balance, expectError, expectOk, fundedWallet, rentFor, send, setUpgradeAuthority } from "./setup";
 
 describe("checks refuse", () => {
@@ -78,7 +81,7 @@ describe("checks refuse", () => {
     // that stops anyone from naming the upgrade authority's address and choosing the admin.
     const { w, init } = await uninitialised();
     const [config, feeVault] = [await P.configPda(), await P.feeVaultPda()];
-    place(w, config, { owner: P.SYSTEM_PROGRAM_ID, lamports: rentFor(w, 400) });
+    place(w, config, { owner: P.SYSTEM_PROGRAM_ID, lamports: rentFor(w, CONFIG_LEN) });
     place(w, feeVault, { owner: P.SYSTEM_PROGRAM_ID, lamports: rentFor(w, 0) });
     expectError(await send(w, [I.withSlot(init, 0, { role: AccountRole.WRITABLE })]), "MissingSignature");
     for (const address of [config, feeVault]) {
@@ -109,12 +112,12 @@ describe("checks accept", () => {
     if (!created.exists || !vault.exists) throw new Error("an account was not created");
     expect([created.programAddress, created.data.length, BigInt(created.lamports)]).toEqual([
       P.PROGRAM_ID,
-      400,
-      rentFor(w, 400),
+      CONFIG_LEN,
+      rentFor(w, CONFIG_LEN),
     ]);
-    expect([created.data[0], created.data[1]]).toEqual([P.AccountTag.GlobalConfig, 1]);
+    expect([created.data[0], created.data[1]]).toEqual([P.AccountTag.GlobalConfig, P.LAYOUT_VERSION.GlobalConfig]);
     expect([vault.programAddress, vault.data.length, BigInt(vault.lamports)]).toEqual([P.PROGRAM_ID, 0, vaultFunds]);
     // The upgrade authority paid only the config's top-up.
-    expect(before - balance(w, w.upgradeAuthority.address)).toBe(rentFor(w, 400) - 1n);
+    expect(before - balance(w, w.upgradeAuthority.address)).toBe(rentFor(w, CONFIG_LEN) - 1n);
   });
 });

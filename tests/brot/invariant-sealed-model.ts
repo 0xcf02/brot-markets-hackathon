@@ -53,12 +53,13 @@ export type SealedSettleOp = { k: "sealedSettle"; c: number; sponsor: number; th
 
 /**
  * The config's terms a sealed entry is priced and checked by, as the chain holds them when it is planned: the floor
- * (`opening_fee_usd`), the entry's part (`opening_prize_bps`), the SOL/USD bounds and the version the sponsor signs.
+ * and the entry's part (its own `sealed_floor_usd` and `sealed_prize_bps`, never a tier's; v1's `opening_fee_usd` and
+ * `opening_prize_bps`), the SOL/USD bounds and the version the sponsor signs.
  */
 export type SealedTerms = { floor: bigint; prizeBps: bigint; maxAge: bigint; confBps: bigint; version: number };
 export const sealedTerms = (config: Record<string, any>): SealedTerms => ({
-  floor: config.params.opening_fee_usd,
-  prizeBps: BigInt(config.params.opening_prize_bps),
+  floor: config.params.sealed_floor_usd,
+  prizeBps: BigInt(config.params.sealed_prize_bps),
   maxAge: BigInt(config.params.max_price_age),
   confBps: BigInt(config.params.max_price_conf_bps),
   version: Number(config.params_version),

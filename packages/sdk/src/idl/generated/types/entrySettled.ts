@@ -21,7 +21,15 @@ import {
 } from "@solana/kit";
 import { getSettleModeDecoder, getSettleModeEncoder, type SettleMode, type SettleModeArgs } from ".";
 
-export type EntrySettled = { campaign: Address; seq: bigint; baker: Address; amount: bigint; settleMode: SettleMode };
+export type EntrySettled = {
+  campaign: Address;
+  seq: bigint;
+  baker: Address;
+  amount: bigint;
+  settleMode: SettleMode;
+  turboAmount: bigint;
+  voucherToFee: bigint;
+};
 
 export type EntrySettledArgs = {
   campaign: Address;
@@ -29,6 +37,8 @@ export type EntrySettledArgs = {
   baker: Address;
   amount: number | bigint;
   settleMode: SettleModeArgs;
+  turboAmount: number | bigint;
+  voucherToFee: number | bigint;
 };
 
 export function getEntrySettledEncoder(): FixedSizeEncoder<EntrySettledArgs> {
@@ -38,6 +48,8 @@ export function getEntrySettledEncoder(): FixedSizeEncoder<EntrySettledArgs> {
     ["baker", getAddressEncoder()],
     ["amount", getU64Encoder()],
     ["settleMode", getSettleModeEncoder()],
+    ["turboAmount", getU64Encoder()],
+    ["voucherToFee", getU64Encoder()],
   ]);
 }
 
@@ -48,6 +60,8 @@ export function getEntrySettledDecoder(): FixedSizeDecoder<EntrySettled> {
     ["baker", getAddressDecoder()],
     ["amount", getU64Decoder()],
     ["settleMode", getSettleModeDecoder()],
+    ["turboAmount", getU64Decoder()],
+    ["voucherToFee", getU64Decoder()],
   ]);
 }
 

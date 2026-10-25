@@ -30,7 +30,7 @@ describe("join adds an entry", () => {
     expect([created.owner, created.lamports, created.data.length]).toEqual([P.PROGRAM_ID, rent, ENTRY_LEN]);
     expect(await readEntry(w, campaign, baker.address)).toMatchObject({
       tag: P.AccountTag.Entry,
-      version: 1,
+      version: P.LAYOUT_VERSION.Entry,
       bump: await entryBump(campaign, baker.address),
       is_first: true,
       campaign,
@@ -61,6 +61,11 @@ describe("join adds an entry", () => {
           pool_no: 0n,
           entry_yes: 2n * SOL,
           entry_no: 0n,
+          // V5 (Sprints 27 and 28): no flag, no Turbo, no USD value yet.
+          flags: 0,
+          turbo_amount: 0n,
+          usd_micros: 0n,
+          price_publish_time: 0n,
         },
       },
     ]);

@@ -17,7 +17,7 @@
  * never changes, so each answer read in full is kept for the page's life and a refresh does not read it again.
  */
 import { address } from "@solana/kit";
-import { type DecodedEvent, type SolanaRpc } from "@brot/sdk/read";
+import { Origin, type DecodedEvent, type SolanaRpc } from "@brot/sdk/read";
 
 import { eventsIn } from "./events-in";
 
@@ -28,11 +28,14 @@ const KEEP = 500;
 
 type Closed = Extract<DecodedEvent, { name: "CampaignClosed" }>;
 
-/** The campaigns where no creator share can exist: a team opening, or a prize or opening fee returned to `wallet`. */
+/**
+ * The campaigns where no creator share can exist: a team key's free opening (origin House), any opening with a share
+ * of 0 (a team key's paid one, Sprint 23), or a prize or opening fee returned to `wallet`.
+ */
 function noShare(wallet: string, events: readonly DecodedEvent[]): Set<string> {
   return new Set(
     events.flatMap((e) =>
-      (e.name === "CampaignOpened" && e.data.creatorIsTeam) ||
+      (e.name === "CampaignOpened" && (e.data.origin === Origin.House || e.data.creatorShareBps === 0)) ||
       (e.name === "PrizeSettled" &&
         e.data.recipient === wallet &&
         e.data.prizeReturned + e.data.openingFeeReturned > 0n)

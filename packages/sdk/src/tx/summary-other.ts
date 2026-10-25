@@ -4,18 +4,28 @@
  *          recipient, the team keys, every creation parameter, the admin's decision on a contest. Also the exact
  *          data size of every instruction, so a summary never describes bytes the program would refuse as
  *          `BadInstructionData`.
- * Version: 0.1.7 (Sprint 14 review fixes: the link's rent is counted and named, F7; the contest's texts moved to
- *          ./summary-contest.ts with the campaign the screen read, F6 and F9; the contest's act from its byte, S1;
- *          the sealed entry's two instructions sized, lane L15)
- * Sprint:  05 (SDK); the scaffold of Sprints 14–15 (2026-10-13); 14 (lane L14B); 15 (lane L15)
+ * Version: 0.2.0 (Sprint 23: the v2 config's sections, said by ./summary-config.ts, and the six section setters;
+ *          0.1.7: the link's rent, F7; the contest's texts in ./summary-contest.ts, F6, F9, S1; lane L15's sizes)
+ * Sprint:  05 (SDK); the scaffold of Sprints 14–15 (2026-10-13); 14 (lane L14B); 15 (lane L15); 23
  */
 import * as G from "../idl/generated/instructions";
 import { BrotMarketsInstruction as B } from "../idl/generated/programs";
-import { bytesToHex, type Bytes } from "../read/bytes";
 import { ACCOUNT_LEN } from "../read/constants";
-import { formatBps, formatSol } from "../read/format";
+import { formatSol } from "../read/format";
 import type { Campaign } from "../read/accounts";
+import {
+  kindParamsText,
+  limitsText,
+  paramsText,
+  rolesText,
+  scheduleText,
+  switchesText,
+  tiersText,
+} from "./summary-config";
 import { contestOpenText, decisionText, rereadText } from "./summary-contest";
+export { signedReasonProblem } from "./summary-contest";
+
+export { paramsText } from "./summary-config";
 
 /** The part of the summary's context these instructions read (`SummaryContext`, ./summary-brot.ts). */
 type OtherContext = {
@@ -58,6 +68,13 @@ export const DATA_SIZE: Partial<Record<B, number>> = {
   // Lane L15 (Sprint 15): the sealed entry (said by ./summary-sealed.ts) and its fee's settlement.
   [B.SponsorJoinCampaign]: G.getSponsorJoinCampaignInstructionDataDecoder().fixedSize,
   [B.SettleSealedFee]: G.getSettleSealedFeeInstructionDataDecoder().fixedSize,
+  // Sprint 23: the six v2 section setters.
+  [B.AdminSetTiers]: G.getAdminSetTiersInstructionDataDecoder().fixedSize,
+  [B.AdminSetSchedule]: G.getAdminSetScheduleInstructionDataDecoder().fixedSize,
+  [B.AdminSetLimits]: G.getAdminSetLimitsInstructionDataDecoder().fixedSize,
+  [B.AdminSetRoles]: G.getAdminSetRolesInstructionDataDecoder().fixedSize,
+  [B.AdminSetSwitches]: G.getAdminSetSwitchesInstructionDataDecoder().fixedSize,
+  [B.AdminSetKindParams]: G.getAdminSetKindParamsInstructionDataDecoder().fixedSize,
 };
 
 /**
@@ -74,34 +91,6 @@ export function otherLamports(type: B, ctx: OtherContext = {}): bigint {
 }
 
 type Slots = Record<string, { address: string }>;
-type Params = {
-  openingFeeUsd: bigint;
-  openingPrizeBps: number;
-  feeBps: number;
-  oneSidedFeeBps: number;
-  creatorShareBps: number;
-  maxOpenCampaigns: number;
-  minEntryLamports: bigint;
-  solUsdFeedId: Bytes;
-  maxPriceAge: number;
-  maxPriceConfBps: number;
-  campaignMaxAge: number;
-};
-
-/** Every creation parameter, in words. */
-export function paramsText(p: Params): string {
-  return [
-    `paid openings US$${p.openingFeeUsd}, ${formatBps(p.openingPrizeBps)} of the payment as prize`,
-    `Brot's fee ${formatBps(p.feeBps)} of the losing side`,
-    `a one-sided pot's fee ${formatBps(p.oneSidedFeeBps)}`,
-    `the creator's share ${formatBps(p.creatorShareBps)} of the entries`,
-    `at most ${p.maxOpenCampaigns} open campaigns`,
-    `entries from ${formatSol(p.minEntryLamports)} SOL`,
-    `SOL/USD feed ${bytesToHex(p.solUsdFeedId).slice(0, 8)}…`,
-    `prices at most ${p.maxPriceAge} s old, confidence within ${formatBps(p.maxPriceConfBps)}`,
-    `campaign readings at most ${p.campaignMaxAge} s old`,
-  ].join("; ");
-}
 
 function teamText(teamLen: number, team: readonly string[]): string {
   if (teamLen > team.length) return `${teamLen} keys, more than its ${team.length} slots (the program refuses it)`;
@@ -115,11 +104,23 @@ export function describeOther(type: B, a: Slots, d: Record<string, any>, ctx: Ot
   const stored = campaign === undefined ? undefined : ctx.campaigns?.get(campaign);
   switch (type) {
     case B.AdminInitializeConfig:
-      return `Initialise the program's config and fee vault: admin ${d.admin}, fee recipient ${d.feeRecipient}; ${paramsText(d.params)} (the upgrade authority pays both rents)`;
+      return `Initialise the program's config and fee vault: admin ${d.admin}, fee recipient ${d.feeRecipient}; ${paramsText(d.params)}; tiers: ${tiersText(d.tiers)}; schedule: ${scheduleText(d.schedule)}; limits: ${limitsText(d.limits)}; switches: ${switchesText(d.switches)}; no role and no kind parameter (the upgrade authority pays both rents)`;
     case B.AdminSetTeam:
       return `Set the team keys to ${teamText(d.teamLen, d.team)}`;
     case B.AdminSetCreationParams:
       return `Change the creation parameters for future campaigns to: ${paramsText(d.creationParams)}`;
+    case B.AdminSetTiers:
+      return `Replace the opening tiers for future campaigns with: ${tiersText(d.tierTable)}`;
+    case B.AdminSetSchedule:
+      return `Replace the schedule for future campaigns with: ${scheduleText(d.scheduleParams)}`;
+    case B.AdminSetLimits:
+      return `Replace the limits with: ${limitsText(d.limitParams)}`;
+    case B.AdminSetRoles:
+      return `Replace the roles with: ${rolesText(d.roleKeys)}`;
+    case B.AdminSetSwitches:
+      return `Replace the switches with: ${switchesText(d.switches)}`;
+    case B.AdminSetKindParams:
+      return `Replace the kind parameters with: ${kindParamsText(d.kindParams)}`;
     case B.AdminSetFeeRecipient:
       return `Change where the fee vault is swept to ${d.feeRecipient}`;
     case B.AdminTransferAdmin:

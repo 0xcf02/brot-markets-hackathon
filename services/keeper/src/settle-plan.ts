@@ -4,8 +4,9 @@
  *          conditions for it hold, as read in programs/brot-markets/src/instructions/settlement/*.rs, and every
  *          destination is a stored field (the entry's baker, the fee's sponsor, the campaign's creator and rent payer,
  *          the config's fee recipient), never one the keeper chooses. Pure; settle.ts builds and sends what it returns.
- * Version: 0.2.1 (Sprint 16, the review's F6: a YES price result is tallied once its cut-off is final)
- * Sprint:  07 carry-over (Sprint 06 DoD); 14 and 15 (lane L14K); 16 (lane L16P)
+ * Version: 0.2.2 (Sprint 23's scaffold review: the share due by the program's own rule, ; 0.2.1,
+ *          Sprint 16, the review's F6: a YES price result is tallied once its cut-off is final)
+ * Sprint:  07 carry-over (Sprint 06 DoD); 14 and 15 (lane L14K); 16 (lane L16P); 23
  *
  * Every open `SealedFee` is settled (`settle_sealed_fee`) once the campaign is finalized, and the close is planned
  * only when the campaign counts none open (`SealedFeesOpen` otherwise): the plan reads the fees, it never retries a
@@ -19,7 +20,16 @@
  * tallies) is not held up. Finalize waits for the window's end in every case.
  */
 import type { Address } from "@solana/kit";
-import { Outcome, PRICE_RULES, ReaderKind, SettleMode, Status, publicState, type Campaign } from "@brot/sdk/read";
+import {
+  houseOpening,
+  Outcome,
+  PRICE_RULES,
+  ReaderKind,
+  SettleMode,
+  Status,
+  publicState,
+  type Campaign,
+} from "@brot/sdk/read";
 
 import type { EntryAt, OpenCampaign, SealedFeeAt } from "./campaigns";
 
@@ -38,7 +48,7 @@ export type Step =
 export const JOINS_PER_TALLY = 20;
 
 /** A creator share is owed (`settle_creator_share` refuses `CreatorShareNotDue` otherwise). */
-export const shareDue = (c: Campaign) => !c.creatorIsTeam && c.settleMode === SettleMode.Split && c.creatorShare > 0n;
+export const shareDue = (c: Campaign) => !houseOpening(c) && c.settleMode === SettleMode.Split && c.creatorShare > 0n;
 
 const finalized = (c: Campaign) => c.status === Status.Settling || c.status === Status.Settled;
 
