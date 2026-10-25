@@ -99,7 +99,10 @@ export function landingsOf(tx: RpcTransaction, payer: string, program: PayoutPro
             nonce: null,
             irregular: null,
           }));
-  if (lines.length === 0) return { payouts: [], fundings };
+  // Every memo under the program's prefix counts, a malformed one too (as the referral's scan): what left the payer
+  // under it is recorded as paid, with a note, so a hand-typed memo can never make the pipeline pay twice.
+  const prefixed = memos.filter((m) => m === program.memoPrefix || m.startsWith(`${program.memoPrefix}:`));
+  if (prefixed.length === 0) return { payouts: [], fundings };
   const sent =
     program.kind === "transfer"
       ? transfers
@@ -112,10 +115,9 @@ export function landingsOf(tx: RpcTransaction, payer: string, program: PayoutPro
             const at = (Number(e.key.ixIndex) + 1) * 1_000 + Number(e.key.innerIndex);
             return { at, wallet: d.baker as string, lamports: d.lamports, nonce: d.nonce as bigint | null };
           });
-  const regular =
-    memos.filter((m) => m.startsWith(`${program.memoPrefix}:`)).length === 1 && lines.length === 1 && sent.length === 1;
-  const irregular = regular ? null : `irregular: ${lines.length} line memo(s), ${sent.length} payout(s)`;
-  const named = lines[0]!;
+  const regular = prefixed.length === 1 && lines.length === 1 && sent.length === 1;
+  const irregular = regular ? null : `irregular: ${prefixed.length} line memo(s), ${sent.length} payout(s)`;
+  const named = lines[0] ?? { batch: 0, idx: 0 };
   const payouts = sent.map((s): Landing => ({
     signature,
     ix: s.at,

@@ -90,6 +90,27 @@ describe("the payout pipeline", () => {
     expect([again.plan.send.length, again.plan.funding.requested]).toEqual([0, 0n]);
   });
 
+  test("a payout sent by hand under a malformed memo of the program still counts as paid, with a note", async () => {
+    const chain = new PayerChain();
+    chain.balances.set(OPS, { lamports: 10n * SOL });
+    const ledger = openDomain(":memory:", payoutDomain("bd"));
+    chain.transfer(OPS, BD1, SOL, "brot-bd:one");
+    const rec = await recordPayouts({ rpc: chain.rpc(), ledger, program: PROGRAMS.bd, payer: OPS });
+    const notes = rec.scan.recorded.map((r) => [r.landing.batch, r.note]);
+    expect(notes).toEqual([[0, "irregular: 1 line memo(s), 1 payout(s)"]]);
+    const earned = statement("bd", [[BD1, SOL + SOL / 4n]]);
+    const p = await prepareBatch({
+      rpc: chain.rpc(),
+      ledger,
+      program: PROGRAMS.bd,
+      earned,
+      payer: OPS,
+      dryRun: true,
+      now: 1,
+    });
+    expect(p.plan.send.map((l) => l.amount)).toEqual([SOL / 4n]);
+  });
+
   test("no cap: a line is paid in full, and a statement of another program is refused", async () => {
     const chain = new PayerChain();
     const huge = 10_000n * SOL;

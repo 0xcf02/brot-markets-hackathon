@@ -1,6 +1,6 @@
 /**
  * Purpose: the ledger service's entry point (V5-PROGRAM-SPEC 1.0 §9.1, §9.2; Sprint 31): opens (creating on the first
- *          start) its domain files in LEDGER_DATA_DIR, each refused if it is not that domain's; serves `/healthz` and
+ *          start) its domain files in LEDGER_DATA_DIR, each refused if it is not that domain's; serves /healthz and
  *          the team's private price routes on its loopback port (server.ts); and records SOL/USD every
  *          LEDGER_PRICE_POLL_MS from its source (prices/), unless the source is `off`. The payout ledgers are the
  *          commands' (scripts/payouts/), which a person runs; the service never prepares, signs or sends a payout and

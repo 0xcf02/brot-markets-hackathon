@@ -3,7 +3,7 @@
  *          the service's loop), one read of SOL/USD from its source (sources.ts), kept once per publish time
  *          (`INSERT OR IGNORE`: a price the account has not rewritten since is not stored twice) with its source, posted
  *          slot and the time it was read; and a person's price for a gap (`addManualPrice`: a named source and a note,
- *          never a guess the code makes). A failed or refused read stores nothing and is named for `/healthz`. The
+ *          never a guess the code makes). A failed or refused read stores nothing and is named for /healthz. The
  *          chain cannot give back an account's past bytes, so a gap the recorder missed stays a gap unless Hermes, with
  *          its key, gives that publish time, or a person adds it; valuation.ts holds what it cannot price.
  * Version: 0.0.1

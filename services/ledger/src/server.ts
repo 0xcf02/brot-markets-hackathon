@@ -1,5 +1,5 @@
 /**
- * Purpose: the ledger service's routes on its loopback port (Sprint 31; 127.0.0.1:4203), GET only: `/healthz`, the
+ * Purpose: the ledger service's routes on its loopback port (Sprint 31; 127.0.0.1:4203), GET only: /healthz, the
  *          server's own check (each domain file it keeps open, by its name and version, never a path; the price
  *          recorder's source, its last read and publish time and its last error by name), and the team's private price
  *          routes behind a token (`Authorization: Bearer`, compared in constant time; off when no token is set): the
