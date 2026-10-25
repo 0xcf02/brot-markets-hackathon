@@ -12,7 +12,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { createSolanaRpc, type KeyPairSigner } from "@solana/kit";
 
-import { bytesToHex, decodeCampaign, openingPaidLamports, splitOpening } from "@brot/sdk/read";
+import { bytesToHex, decodeCampaign, loafTier, openingPaidLamports, splitOpening } from "@brot/sdk/read";
 
 import { checkBox } from "../../app/features/open-campaign/check";
 import { EMPTY_DRAFT, type Draft } from "../../app/features/open-campaign/draft";
@@ -117,7 +117,7 @@ describe("opening quote matches the program charge", () => {
     if (!config) throw new Error("no config");
     // The plan's display example: p = 10,927,000,000 at e = −8, no band.
     const paid = openingPaidLamports(500n, 10_927_000_000n, -8);
-    const { prize, fee } = splitOpening(paid, config.params.openingPrizeBps);
+    const { prize, fee } = splitOpening(paid, loafTier(config).prizeBps);
     expect([paid, prize, fee]).toEqual([4_575_821_360n, 4_118_239_224n, 457_582_136n]);
     expect([exactSol(paid), exactSol(prize), exactSol(fee)]).toEqual(["4.57582136", "4.118239224", "0.457582136"]);
     // And the box's quote on the captured account is the same formula at its own price.

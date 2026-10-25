@@ -1547,6 +1547,1509 @@
         "type": "u8",
         "value": 26
       }
+    },
+    {
+      "name": "AdminSetTiers",
+      "accounts": [
+        {
+          "name": "admin",
+          "isMut": false,
+          "isSigner": true,
+          "docs": [
+            "GlobalConfig.admin"
+          ]
+        },
+        {
+          "name": "config",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "GlobalConfig"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [
+        {
+          "name": "tierTable",
+          "type": {
+            "defined": "TierTable"
+          }
+        }
+      ],
+      "discriminant": {
+        "type": "u8",
+        "value": 27
+      }
+    },
+    {
+      "name": "AdminSetSchedule",
+      "accounts": [
+        {
+          "name": "admin",
+          "isMut": false,
+          "isSigner": true,
+          "docs": [
+            "GlobalConfig.admin"
+          ]
+        },
+        {
+          "name": "config",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "GlobalConfig"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [
+        {
+          "name": "scheduleParams",
+          "type": {
+            "defined": "ScheduleParams"
+          }
+        }
+      ],
+      "discriminant": {
+        "type": "u8",
+        "value": 28
+      }
+    },
+    {
+      "name": "AdminSetLimits",
+      "accounts": [
+        {
+          "name": "admin",
+          "isMut": false,
+          "isSigner": true,
+          "docs": [
+            "GlobalConfig.admin"
+          ]
+        },
+        {
+          "name": "config",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "GlobalConfig"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [
+        {
+          "name": "limitParams",
+          "type": {
+            "defined": "LimitParams"
+          }
+        }
+      ],
+      "discriminant": {
+        "type": "u8",
+        "value": 29
+      }
+    },
+    {
+      "name": "AdminSetRoles",
+      "accounts": [
+        {
+          "name": "admin",
+          "isMut": false,
+          "isSigner": true,
+          "docs": [
+            "GlobalConfig.admin"
+          ]
+        },
+        {
+          "name": "config",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "GlobalConfig"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [
+        {
+          "name": "roleKeys",
+          "type": {
+            "defined": "RoleKeys"
+          }
+        }
+      ],
+      "discriminant": {
+        "type": "u8",
+        "value": 30
+      }
+    },
+    {
+      "name": "AdminSetSwitches",
+      "accounts": [
+        {
+          "name": "admin",
+          "isMut": false,
+          "isSigner": true,
+          "docs": [
+            "GlobalConfig.admin"
+          ]
+        },
+        {
+          "name": "config",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "GlobalConfig"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [
+        {
+          "name": "switches",
+          "type": {
+            "defined": "Switches"
+          }
+        }
+      ],
+      "discriminant": {
+        "type": "u8",
+        "value": 31
+      }
+    },
+    {
+      "name": "AdminSetKindParams",
+      "accounts": [
+        {
+          "name": "admin",
+          "isMut": false,
+          "isSigner": true,
+          "docs": [
+            "GlobalConfig.admin"
+          ]
+        },
+        {
+          "name": "config",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "GlobalConfig"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [
+        {
+          "name": "kindParams",
+          "type": {
+            "defined": "KindParams"
+          }
+        }
+      ],
+      "discriminant": {
+        "type": "u8",
+        "value": 32
+      }
+    },
+    {
+      "name": "CreditsSet",
+      "accounts": [
+        {
+          "name": "authority",
+          "isMut": true,
+          "isSigner": true,
+          "docs": [
+            "The admin or GlobalConfig.credits_authority; pays the rent of a new record"
+          ]
+        },
+        {
+          "name": "config",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "GlobalConfig: the roles, the credits ceiling and the switch"
+          ]
+        },
+        {
+          "name": "credits",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "OpeningCredits, PDA [\"credits\", creator], created on the first grant"
+          ]
+        },
+        {
+          "name": "systemProgram",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "System Program"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [
+        {
+          "name": "creditsSetArgs",
+          "type": {
+            "defined": "CreditsSetArgs"
+          }
+        }
+      ],
+      "discriminant": {
+        "type": "u8",
+        "value": 33
+      }
+    },
+    {
+      "name": "CreditsClose",
+      "accounts": [
+        {
+          "name": "authority",
+          "isMut": false,
+          "isSigner": true,
+          "docs": [
+            "The admin or GlobalConfig.credits_authority"
+          ]
+        },
+        {
+          "name": "config",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "GlobalConfig: the roles"
+          ]
+        },
+        {
+          "name": "credits",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "OpeningCredits, closed: every balance zero or expires_at passed"
+          ]
+        },
+        {
+          "name": "rentPayer",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "OpeningCredits.rent_payer: receives the rent"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [],
+      "discriminant": {
+        "type": "u8",
+        "value": 34
+      }
+    },
+    {
+      "name": "UserOpenWithCredit",
+      "accounts": [
+        {
+          "name": "creator",
+          "isMut": true,
+          "isSigner": true,
+          "docs": [
+            "A creator with credits, never a team key; pays the rents"
+          ]
+        },
+        {
+          "name": "config",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "GlobalConfig: the valve, the tier table and the switch"
+          ]
+        },
+        {
+          "name": "credits",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "The creator's OpeningCredits: one credit of the tier consumed"
+          ]
+        },
+        {
+          "name": "campaign",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Campaign, PDA [\"campaign\", id], created"
+          ]
+        },
+        {
+          "name": "vault",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Vault, PDA [\"vault\", campaign], created with no data"
+          ]
+        },
+        {
+          "name": "question",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "QuestionMarker, PDA [\"question\", key], created"
+          ]
+        },
+        {
+          "name": "metricAccount",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "The account the reader reads"
+          ]
+        },
+        {
+          "name": "solUsdPrice",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "The sponsored SOL/USD account: the minimum entry in USD"
+          ]
+        },
+        {
+          "name": "systemProgram",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "System Program"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [
+        {
+          "name": "openWithCreditArgs",
+          "type": {
+            "defined": "OpenWithCreditArgs"
+          }
+        }
+      ],
+      "discriminant": {
+        "type": "u8",
+        "value": 35
+      }
+    },
+    {
+      "name": "HouseOpenCampaign",
+      "accounts": [
+        {
+          "name": "opener",
+          "isMut": true,
+          "isSigner": true,
+          "docs": [
+            "GlobalConfig.house_opener or a team key; pays the rents"
+          ]
+        },
+        {
+          "name": "config",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "GlobalConfig: the roles, the house section and the switch"
+          ]
+        },
+        {
+          "name": "campaign",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Campaign, PDA [\"campaign\", id], created"
+          ]
+        },
+        {
+          "name": "vault",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Vault, PDA [\"vault\", campaign], created with no data"
+          ]
+        },
+        {
+          "name": "question",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "QuestionMarker, PDA [\"question\", key], created"
+          ]
+        },
+        {
+          "name": "metricAccount",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "The account the reader reads"
+          ]
+        },
+        {
+          "name": "solUsdPrice",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "The sponsored SOL/USD account: the minimum entry in USD"
+          ]
+        },
+        {
+          "name": "systemProgram",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "System Program"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [
+        {
+          "name": "houseOpenArgs",
+          "type": {
+            "defined": "HouseOpenArgs"
+          }
+        }
+      ],
+      "discriminant": {
+        "type": "u8",
+        "value": 36
+      }
+    },
+    {
+      "name": "CreatorCancelCampaign",
+      "accounts": [
+        {
+          "name": "canceller",
+          "isMut": false,
+          "isSigner": true,
+          "docs": [
+            "The stored creator; for a house campaign, the house opener or a team key"
+          ]
+        },
+        {
+          "name": "config",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "GlobalConfig: the valve, released for a paid or credit opening"
+          ]
+        },
+        {
+          "name": "campaign",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Campaign, Open, with no entry and no sealed fee open"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [],
+      "discriminant": {
+        "type": "u8",
+        "value": 37
+      }
+    },
+    {
+      "name": "SponsorAddPrize",
+      "accounts": [
+        {
+          "name": "sponsor",
+          "isMut": true,
+          "isSigner": true,
+          "docs": [
+            "Any wallet, the creator included; pays the prize and the rent"
+          ]
+        },
+        {
+          "name": "config",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "GlobalConfig: the pause, the sponsorship limits, the price rules and the switch"
+          ]
+        },
+        {
+          "name": "campaign",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Campaign, Open, entries not closed"
+          ]
+        },
+        {
+          "name": "vault",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "The campaign's vault: the pot part"
+          ]
+        },
+        {
+          "name": "prizeSponsor",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "PrizeSponsor, PDA [\"prize\", campaign, sponsor], created"
+          ]
+        },
+        {
+          "name": "feeVault",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "The fee vault: Brot's part"
+          ]
+        },
+        {
+          "name": "solUsdPrice",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "The sponsored SOL/USD account of SOL_USD_FEED_ID"
+          ]
+        },
+        {
+          "name": "systemProgram",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "System Program"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [
+        {
+          "name": "sponsorAddPrizeArgs",
+          "type": {
+            "defined": "SponsorAddPrizeArgs"
+          }
+        }
+      ],
+      "discriminant": {
+        "type": "u8",
+        "value": 38
+      }
+    },
+    {
+      "name": "SettleSponsorPrize",
+      "accounts": [
+        {
+          "name": "prizeSponsor",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "PrizeSponsor, closed"
+          ]
+        },
+        {
+          "name": "campaign",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Campaign, finalized: sponsors_open decremented"
+          ]
+        },
+        {
+          "name": "vault",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "The campaign's vault"
+          ]
+        },
+        {
+          "name": "sponsor",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "PrizeSponsor.sponsor: the pot part when it returns, and the rent"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [],
+      "discriminant": {
+        "type": "u8",
+        "value": 39
+      }
+    },
+    {
+      "name": "SeederJoinCampaign",
+      "accounts": [
+        {
+          "name": "seeder",
+          "isMut": true,
+          "isSigner": true,
+          "docs": [
+            "The joining wallet; pays the entry and the rents"
+          ]
+        },
+        {
+          "name": "config",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "GlobalConfig: the pause, the seeder limits, the price rules and the switch"
+          ]
+        },
+        {
+          "name": "campaign",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Campaign"
+          ]
+        },
+        {
+          "name": "vault",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "The campaign's vault"
+          ]
+        },
+        {
+          "name": "entry",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Entry, PDA [\"entry\", campaign, seeder], created on the first join"
+          ]
+        },
+        {
+          "name": "metricAccount",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "Campaign.metric_account, read by the join lock"
+          ]
+        },
+        {
+          "name": "join",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Join, PDA [\"join\", campaign, seeder, index], created: one per join"
+          ]
+        },
+        {
+          "name": "solUsdPrice",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "The sponsored SOL/USD account of SOL_USD_FEED_ID"
+          ]
+        },
+        {
+          "name": "systemProgram",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "System Program"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [
+        {
+          "name": "seederJoinArgs",
+          "type": {
+            "defined": "SeederJoinArgs"
+          }
+        }
+      ],
+      "discriminant": {
+        "type": "u8",
+        "value": 40
+      }
+    },
+    {
+      "name": "VoucherLoad",
+      "accounts": [
+        {
+          "name": "loader",
+          "isMut": true,
+          "isSigner": true,
+          "docs": [
+            "GlobalConfig.voucher_authority or the admin; funds the voucher and pays its rent"
+          ]
+        },
+        {
+          "name": "config",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "GlobalConfig: the roles, the voucher validity and the switch"
+          ]
+        },
+        {
+          "name": "voucher",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Voucher, PDA [\"voucher\", baker, nonce], created"
+          ]
+        },
+        {
+          "name": "systemProgram",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "System Program"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [
+        {
+          "name": "voucherLoadArgs",
+          "type": {
+            "defined": "VoucherLoadArgs"
+          }
+        }
+      ],
+      "discriminant": {
+        "type": "u8",
+        "value": 41
+      }
+    },
+    {
+      "name": "UserJoinWithVoucher",
+      "accounts": [
+        {
+          "name": "baker",
+          "isMut": true,
+          "isSigner": true,
+          "docs": [
+            "The voucher's baker; pays any Turbo and the rents"
+          ]
+        },
+        {
+          "name": "config",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "GlobalConfig: the pause, the price rules and the switch"
+          ]
+        },
+        {
+          "name": "campaign",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Campaign"
+          ]
+        },
+        {
+          "name": "vault",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "The campaign's vault"
+          ]
+        },
+        {
+          "name": "entry",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Entry, PDA [\"entry\", campaign, baker], created on the first join"
+          ]
+        },
+        {
+          "name": "metricAccount",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "Campaign.metric_account, read by the join lock"
+          ]
+        },
+        {
+          "name": "join",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Join, PDA [\"join\", campaign, baker, index], created: one per join"
+          ]
+        },
+        {
+          "name": "solUsdPrice",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "The sponsored SOL/USD account: the join's USD value"
+          ]
+        },
+        {
+          "name": "voucher",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "The baker's Voucher, closed: its lamports into the vault"
+          ]
+        },
+        {
+          "name": "loader",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Voucher.loaded_by: receives the voucher's rent"
+          ]
+        },
+        {
+          "name": "systemProgram",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "System Program"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [
+        {
+          "name": "joinWithVoucherArgs",
+          "type": {
+            "defined": "JoinWithVoucherArgs"
+          }
+        }
+      ],
+      "discriminant": {
+        "type": "u8",
+        "value": 42
+      }
+    },
+    {
+      "name": "VoucherReclaim",
+      "accounts": [
+        {
+          "name": "voucher",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Voucher, expired, closed"
+          ]
+        },
+        {
+          "name": "loader",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Voucher.loaded_by: receives the lamports and the rent"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [],
+      "discriminant": {
+        "type": "u8",
+        "value": 43
+      }
+    },
+    {
+      "name": "AdminSetUsdc",
+      "accounts": [
+        {
+          "name": "admin",
+          "isMut": true,
+          "isSigner": true,
+          "docs": [
+            "GlobalConfig.admin; pays the token account's rent"
+          ]
+        },
+        {
+          "name": "config",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "GlobalConfig"
+          ]
+        },
+        {
+          "name": "usdcMint",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "The USDC mint"
+          ]
+        },
+        {
+          "name": "feeVault",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "The fee vault, the token account's owner"
+          ]
+        },
+        {
+          "name": "feeVaultToken",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "The fee vault's USDC token account, created"
+          ]
+        },
+        {
+          "name": "tokenProgram",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "The SPL Token program"
+          ]
+        },
+        {
+          "name": "systemProgram",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "System Program"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [],
+      "discriminant": {
+        "type": "u8",
+        "value": 44
+      }
+    },
+    {
+      "name": "FornadaCreate",
+      "accounts": [
+        {
+          "name": "opener",
+          "isMut": true,
+          "isSigner": true,
+          "docs": [
+            "GlobalConfig.house_opener or a team key; pays the rent"
+          ]
+        },
+        {
+          "name": "config",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "GlobalConfig: the roles and the switch"
+          ]
+        },
+        {
+          "name": "fornada",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Fornada, PDA [\"fornada\", id], created"
+          ]
+        },
+        {
+          "name": "systemProgram",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "System Program"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [
+        {
+          "name": "fornadaCreateArgs",
+          "type": {
+            "defined": "FornadaCreateArgs"
+          }
+        }
+      ],
+      "discriminant": {
+        "type": "u8",
+        "value": 45
+      }
+    },
+    {
+      "name": "FornadaBuyTicket",
+      "accounts": [
+        {
+          "name": "baker",
+          "isMut": true,
+          "isSigner": true,
+          "docs": [
+            "The buying wallet; pays the stake and the rent"
+          ]
+        },
+        {
+          "name": "config",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "GlobalConfig: the pause and the switch"
+          ]
+        },
+        {
+          "name": "fornada",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Fornada"
+          ]
+        },
+        {
+          "name": "ticket",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Ticket, PDA [\"ticket\", fornada, baker, index], created"
+          ]
+        },
+        {
+          "name": "systemProgram",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "System Program"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [
+        {
+          "name": "fornadaBuyTicketArgs",
+          "type": {
+            "defined": "FornadaBuyTicketArgs"
+          }
+        }
+      ],
+      "discriminant": {
+        "type": "u8",
+        "value": 46
+      }
+    },
+    {
+      "name": "FornadaSettle",
+      "accounts": [
+        {
+          "name": "fornada",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Fornada, its legs final"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [],
+      "discriminant": {
+        "type": "u8",
+        "value": 47
+      }
+    },
+    {
+      "name": "FornadaSettleTicket",
+      "accounts": [
+        {
+          "name": "ticket",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Ticket, closed"
+          ]
+        },
+        {
+          "name": "fornada",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Fornada, settled"
+          ]
+        },
+        {
+          "name": "baker",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "The ticket's baker: the payout and the rent"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [],
+      "discriminant": {
+        "type": "u8",
+        "value": 48
+      }
+    },
+    {
+      "name": "FornadaClose",
+      "accounts": [
+        {
+          "name": "fornada",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Fornada, settled, closed"
+          ]
+        },
+        {
+          "name": "rentPayer",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Who paid the Fornada's rent"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [],
+      "discriminant": {
+        "type": "u8",
+        "value": 49
+      }
     }
   ],
   "accounts": [
@@ -1635,8 +3138,10 @@
             ]
           },
           {
-            "name": "creatorIsTeam",
-            "type": "bool",
+            "name": "origin",
+            "type": {
+              "defined": "Origin"
+            },
             "attrs": [
               "idl-type"
             ]
@@ -1996,6 +3501,245 @@
             "attrs": [
               "idl-type"
             ]
+          },
+          {
+            "name": "tier",
+            "type": {
+              "defined": "Tier"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "currency",
+            "type": {
+              "defined": "Currency"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "reviewWindowSecs",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "contestStage1Secs",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "contestStage2Secs",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "turboSurchargeBps",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "turboFeeBps",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "sponsorPrizeBps",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "question",
+            "type": "publicKey"
+          },
+          {
+            "name": "sponsorPrizeLamports",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "sponsorPrizeReturned",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "sponsorsCount",
+            "type": "u8"
+          },
+          {
+            "name": "sponsorsOpen",
+            "type": "u8"
+          },
+          {
+            "name": "seederYes",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "seederNo",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "seederUntil",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "turboYes",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "turboNo",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "lateTurboYes",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "lateTurboNo",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "turboFee",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "turboDistributable",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "turboPaidOut",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "voucherYes",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "voucherNo",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "lateVoucherYes",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "lateVoucherNo",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "voucherToFee",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "creditUsed",
+            "type": "bool",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "coCreator",
+            "type": "publicKey"
+          },
+          {
+            "name": "coCreatorShareBps",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "coCreatorShareReserved",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "coCreatorShareSettled",
+            "type": "bool",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "vaultTokenBump",
+            "type": "u8"
+          },
+          {
+            "name": "reserved",
+            "type": {
+              "array": [
+                "u8",
+                277
+              ]
+            },
+            "attrs": [
+              "padding"
+            ]
           }
         ]
       }
@@ -2076,11 +3820,145 @@
             ]
           },
           {
+            "name": "tiers",
+            "type": {
+              "defined": "TierTable"
+            }
+          },
+          {
+            "name": "schedule",
+            "type": {
+              "defined": "ScheduleParams"
+            }
+          },
+          {
+            "name": "limits",
+            "type": {
+              "defined": "LimitParams"
+            }
+          },
+          {
+            "name": "roles",
+            "type": {
+              "defined": "RoleKeys"
+            }
+          },
+          {
+            "name": "switches",
+            "type": {
+              "defined": "Switches"
+            }
+          },
+          {
+            "name": "kindParams",
+            "type": {
+              "defined": "KindParams"
+            }
+          },
+          {
+            "name": "usdcMint",
+            "type": "publicKey"
+          },
+          {
+            "name": "feeVaultTokenBump",
+            "type": "u8"
+          },
+          {
             "name": "reserved",
             "type": {
               "array": [
                 "u8",
-                60
+                325
+              ]
+            },
+            "attrs": [
+              "padding"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "OpeningCredits",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "tag",
+            "type": "u8"
+          },
+          {
+            "name": "version",
+            "type": "u8"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "creator",
+            "type": "publicKey"
+          },
+          {
+            "name": "loaf",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "batch",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "bakery",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "level",
+            "type": "u8"
+          },
+          {
+            "name": "expiresAt",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "revision",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "setBy",
+            "type": "publicKey"
+          },
+          {
+            "name": "updatedAt",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "rentPayer",
+            "type": "publicKey"
+          },
+          {
+            "name": "reserved",
+            "type": {
+              "array": [
+                "u8",
+                2
               ]
             },
             "attrs": [
@@ -2165,11 +4043,135 @@
             ]
           },
           {
+            "name": "flags",
+            "type": "u8"
+          },
+          {
+            "name": "turboYes",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "turboNo",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "lateTurboYes",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "lateTurboNo",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "voucherYes",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "voucherNo",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "lateVoucherYes",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "lateVoucherNo",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
             "name": "reserved",
             "type": {
               "array": [
                 "u8",
-                8
+                19
+              ]
+            },
+            "attrs": [
+              "padding"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "Fornada",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "tag",
+            "type": "u8"
+          },
+          {
+            "name": "version",
+            "type": "u8"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "reserved",
+            "type": {
+              "array": [
+                "u8",
+                509
+              ]
+            },
+            "attrs": [
+              "padding"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "Ticket",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "tag",
+            "type": "u8"
+          },
+          {
+            "name": "version",
+            "type": "u8"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "reserved",
+            "type": {
+              "array": [
+                "u8",
+                125
               ]
             },
             "attrs": [
@@ -2235,11 +4237,156 @@
             ]
           },
           {
+            "name": "flags",
+            "type": "u8"
+          },
+          {
+            "name": "turboAmount",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "usdMicros",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "pricePublishTime",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
             "name": "reserved",
             "type": {
               "array": [
                 "u8",
-                8
+                47
+              ]
+            },
+            "attrs": [
+              "padding"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "PrizeSponsor",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "tag",
+            "type": "u8"
+          },
+          {
+            "name": "version",
+            "type": "u8"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "campaign",
+            "type": "publicKey"
+          },
+          {
+            "name": "sponsor",
+            "type": "publicKey"
+          },
+          {
+            "name": "usd",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "prizeLamports",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "brotLamports",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "addedAt",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "settled",
+            "type": "bool",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "reserved",
+            "type": {
+              "array": [
+                "u8",
+                28
+              ]
+            },
+            "attrs": [
+              "padding"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "QuestionMarker",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "tag",
+            "type": "u8"
+          },
+          {
+            "name": "version",
+            "type": "u8"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "campaign",
+            "type": "publicKey"
+          },
+          {
+            "name": "keyHash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "reserved",
+            "type": {
+              "array": [
+                "u8",
+                13
               ]
             },
             "attrs": [
@@ -2370,6 +4517,67 @@
           }
         ]
       }
+    },
+    {
+      "name": "Voucher",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "tag",
+            "type": "u8"
+          },
+          {
+            "name": "version",
+            "type": "u8"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "baker",
+            "type": "publicKey"
+          },
+          {
+            "name": "lamports",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "expiresAt",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "loadedBy",
+            "type": "publicKey"
+          },
+          {
+            "name": "nonce",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "reserved",
+            "type": {
+              "array": [
+                "u8",
+                5
+              ]
+            },
+            "attrs": [
+              "padding"
+            ]
+          }
+        ]
+      }
     }
   ],
   "types": [
@@ -2394,6 +4602,30 @@
             "name": "params",
             "type": {
               "defined": "CreationParams"
+            }
+          },
+          {
+            "name": "tiers",
+            "type": {
+              "defined": "TierTable"
+            }
+          },
+          {
+            "name": "schedule",
+            "type": {
+              "defined": "ScheduleParams"
+            }
+          },
+          {
+            "name": "limits",
+            "type": {
+              "defined": "LimitParams"
+            }
+          },
+          {
+            "name": "switches",
+            "type": {
+              "defined": "Switches"
             }
           }
         ]
@@ -2447,6 +4679,50 @@
             "type": {
               "defined": "CreationParams"
             }
+          },
+          {
+            "name": "tiers",
+            "type": {
+              "defined": "TierTable"
+            }
+          },
+          {
+            "name": "schedule",
+            "type": {
+              "defined": "ScheduleParams"
+            }
+          },
+          {
+            "name": "limits",
+            "type": {
+              "defined": "LimitParams"
+            }
+          },
+          {
+            "name": "roles",
+            "type": {
+              "defined": "RoleKeys"
+            }
+          },
+          {
+            "name": "switches",
+            "type": {
+              "defined": "Switches"
+            }
+          },
+          {
+            "name": "kindParams",
+            "type": {
+              "defined": "KindParams"
+            }
+          },
+          {
+            "name": "usdcMint",
+            "type": "publicKey"
+          },
+          {
+            "name": "feeVaultTokenBump",
+            "type": "u8"
           }
         ]
       }
@@ -2503,8 +4779,10 @@
             "type": "publicKey"
           },
           {
-            "name": "creatorIsTeam",
-            "type": "bool",
+            "name": "origin",
+            "type": {
+              "defined": "Origin"
+            },
             "attrs": [
               "idl-type"
             ]
@@ -2665,6 +4943,111 @@
             "attrs": [
               "idl-type"
             ]
+          },
+          {
+            "name": "tier",
+            "type": {
+              "defined": "Tier"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "currency",
+            "type": {
+              "defined": "Currency"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "reviewWindowSecs",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "question",
+            "type": "publicKey"
+          },
+          {
+            "name": "questionKey",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "contestStage1Secs",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "contestStage2Secs",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "turboSurchargeBps",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "turboFeeBps",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "sponsorPrizeBps",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "seederUntil",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "creditUsed",
+            "type": "bool",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "coCreator",
+            "type": "publicKey"
+          },
+          {
+            "name": "coCreatorShareBps",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "coCreatorShareReserved",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
           }
         ]
       }
@@ -2736,6 +5119,31 @@
           {
             "name": "entryNo",
             "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "flags",
+            "type": "u8"
+          },
+          {
+            "name": "turboAmount",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "usdMicros",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "pricePublishTime",
+            "type": "i64",
             "attrs": [
               "idl-type"
             ]
@@ -2850,6 +5258,138 @@
       }
     },
     {
+      "name": "CreditsSet",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "signer",
+            "type": "publicKey"
+          },
+          {
+            "name": "creator",
+            "type": "publicKey"
+          },
+          {
+            "name": "loaf",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "batch",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "bakery",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "level",
+            "type": "u8"
+          },
+          {
+            "name": "expiresAt",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "revision",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "rentPayer",
+            "type": "publicKey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "CreditsClosed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "signer",
+            "type": "publicKey"
+          },
+          {
+            "name": "creator",
+            "type": "publicKey"
+          },
+          {
+            "name": "rentPayer",
+            "type": "publicKey"
+          },
+          {
+            "name": "rentReturned",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "CampaignCancelled",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "campaign",
+            "type": "publicKey"
+          },
+          {
+            "name": "seq",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "signer",
+            "type": "publicKey"
+          },
+          {
+            "name": "origin",
+            "type": {
+              "defined": "Origin"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "creditBurned",
+            "type": "bool",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "valveReleased",
+            "type": "bool",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
       "name": "CampaignFinalized",
       "type": {
         "kind": "struct",
@@ -2918,6 +5458,41 @@
           },
           {
             "name": "distributable",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "turboWinning",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "turboLosing",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "turboFee",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "turboDistributable",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "sponsorPrizeLamports",
             "type": "u64",
             "attrs": [
               "idl-type"
@@ -3042,6 +5617,20 @@
             "attrs": [
               "idl-type"
             ]
+          },
+          {
+            "name": "turboAmount",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "voucherToFee",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
           }
         ]
       }
@@ -3086,6 +5675,17 @@
             "attrs": [
               "idl-type"
             ]
+          },
+          {
+            "name": "coCreator",
+            "type": "publicKey"
+          },
+          {
+            "name": "coCreatorAmount",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
           }
         ]
       }
@@ -3115,6 +5715,20 @@
           },
           {
             "name": "openingFeeKept",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "houseShare",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "turboFee",
             "type": "u64",
             "attrs": [
               "idl-type"
@@ -3573,6 +6187,325 @@
       }
     },
     {
+      "name": "SponsorPrizeAdded",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "campaign",
+            "type": "publicKey"
+          },
+          {
+            "name": "seq",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "sponsor",
+            "type": "publicKey"
+          },
+          {
+            "name": "isCreator",
+            "type": "bool",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "usd",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "paid",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "prizeLamports",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "brotLamports",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "price",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "exponent",
+            "type": "i32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "publishTime",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "sponsorPrizeLamports",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "sponsorsCount",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "SponsorPrizeSettled",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "campaign",
+            "type": "publicKey"
+          },
+          {
+            "name": "seq",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "sponsor",
+            "type": "publicKey"
+          },
+          {
+            "name": "prizeReturned",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "rentReturned",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "VoucherLoaded",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "loadedBy",
+            "type": "publicKey"
+          },
+          {
+            "name": "baker",
+            "type": "publicKey"
+          },
+          {
+            "name": "voucher",
+            "type": "publicKey"
+          },
+          {
+            "name": "lamports",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "nonce",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "expiresAt",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "VoucherUsed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "campaign",
+            "type": "publicKey"
+          },
+          {
+            "name": "seq",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "baker",
+            "type": "publicKey"
+          },
+          {
+            "name": "side",
+            "type": {
+              "defined": "Side"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "isFirst",
+            "type": "bool",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "amount",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "poolYes",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "poolNo",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "entryYes",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "entryNo",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "flags",
+            "type": "u8"
+          },
+          {
+            "name": "turboAmount",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "usdMicros",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "pricePublishTime",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "voucher",
+            "type": "publicKey"
+          },
+          {
+            "name": "nonce",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "VoucherReclaimed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "voucher",
+            "type": "publicKey"
+          },
+          {
+            "name": "baker",
+            "type": "publicKey"
+          },
+          {
+            "name": "loadedBy",
+            "type": "publicKey"
+          },
+          {
+            "name": "lamports",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "nonce",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "rentReturned",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
       "name": "InitializeConfigArgs",
       "type": {
         "kind": "struct",
@@ -3589,6 +6522,30 @@
             "name": "params",
             "type": {
               "defined": "CreationParams"
+            }
+          },
+          {
+            "name": "tiers",
+            "type": {
+              "defined": "TierTable"
+            }
+          },
+          {
+            "name": "schedule",
+            "type": {
+              "defined": "ScheduleParams"
+            }
+          },
+          {
+            "name": "limits",
+            "type": {
+              "defined": "LimitParams"
+            }
+          },
+          {
+            "name": "switches",
+            "type": {
+              "defined": "Switches"
             }
           }
         ]
@@ -3635,6 +6592,76 @@
           {
             "name": "newAdmin",
             "type": "publicKey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "HouseOpenArgs",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "id",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "kind",
+            "type": {
+              "defined": "ReaderKind"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "direction",
+            "type": {
+              "defined": "Direction"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "feedId",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "target",
+            "type": "i128",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "deadlineAt",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "epoch",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "expectedParamsVersion",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
           }
         ]
       }
@@ -3724,6 +6751,147 @@
       }
     },
     {
+      "name": "OpenWithCreditArgs",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "id",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "tier",
+            "type": {
+              "defined": "Tier"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "kind",
+            "type": {
+              "defined": "ReaderKind"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "direction",
+            "type": {
+              "defined": "Direction"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "feedId",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "target",
+            "type": "i128",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "deadlineAt",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "epoch",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "expectedParamsVersion",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "coCreator",
+            "type": "publicKey"
+          },
+          {
+            "name": "coCreatorShareBps",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "CreditsSetArgs",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "creator",
+            "type": "publicKey"
+          },
+          {
+            "name": "loaf",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "batch",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "bakery",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "level",
+            "type": "u8"
+          },
+          {
+            "name": "expiresAt",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "expectedRevision",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
       "name": "JoinCampaignArgs",
       "type": {
         "kind": "struct",
@@ -3754,6 +6922,96 @@
           {
             "name": "expectedEntryTotal",
             "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "JoinWithVoucherArgs",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "side",
+            "type": {
+              "defined": "Side"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "minReturnBps",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "expectedEntryTotal",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "maxTurboLamports",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "SeederJoinArgs",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "side",
+            "type": {
+              "defined": "Side"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "usd",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "maxLamports",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "minReturnBps",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "expectedEntryTotal",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "expectedParamsVersion",
+            "type": "u32",
             "attrs": [
               "idl-type"
             ]
@@ -3798,6 +7056,74 @@
           },
           {
             "name": "expectedEntryTotal",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "expectedParamsVersion",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "FornadaBuyTicketArgs",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "picks",
+            "type": {
+              "array": [
+                "u8",
+                5
+              ]
+            }
+          },
+          {
+            "name": "stake",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "FornadaCreateArgs",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "id",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "SponsorAddPrizeArgs",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "usd",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "maxLamports",
             "type": "u64",
             "attrs": [
               "idl-type"
@@ -3899,24 +7225,130 @@
       }
     },
     {
-      "name": "CreationParams",
+      "name": "VoucherLoadArgs",
       "type": {
         "kind": "struct",
         "fields": [
           {
-            "name": "openingFeeUsd",
+            "name": "baker",
+            "type": "publicKey"
+          },
+          {
+            "name": "lamports",
             "type": "u64",
             "attrs": [
               "idl-type"
             ]
           },
           {
-            "name": "openingPrizeBps",
+            "name": "nonce",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "LimitParams",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "sponsorMinUsd",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "sponsorMaxUsd",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "maxSponsors",
+            "type": "u8"
+          },
+          {
+            "name": "seederMinUsd",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "seederMaxUsd",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "seederWindowBps",
             "type": "u16",
             "attrs": [
               "idl-type"
             ]
           },
+          {
+            "name": "turboSurchargeBps",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "turboFeeBps",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "voucherValiditySecs",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "houseShareBps",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "houseKinds",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "creditsMax",
+            "type": {
+              "array": [
+                "u16",
+                4
+              ]
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "CreationParams",
+      "type": {
+        "kind": "struct",
+        "fields": [
           {
             "name": "feeBps",
             "type": "u16",
@@ -3926,13 +7358,6 @@
           },
           {
             "name": "oneSidedFeeBps",
-            "type": "u16",
-            "attrs": [
-              "idl-type"
-            ]
-          },
-          {
-            "name": "creatorShareBps",
             "type": "u16",
             "attrs": [
               "idl-type"
@@ -3981,6 +7406,240 @@
             "attrs": [
               "idl-type"
             ]
+          },
+          {
+            "name": "entryPriceMaxAge",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "minEntryUsd",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "sealedFloorUsd",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "sealedPrizeBps",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ScheduleParams",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "minDurationSecs",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "maxDurationSecs",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "entryCloseBps",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "entryCloseFloorSecs",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "entryCloseShortBps",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "entryCloseCapSecs",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "reviewMultiplier",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "reviewMinSecs",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "reviewMaxSecs",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "contestStage1Secs",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "contestStage2Secs",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "questionDeadlineGridSecs",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "RoleKeys",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "creditsAuthority",
+            "type": "publicKey"
+          },
+          {
+            "name": "houseOpener",
+            "type": "publicKey"
+          },
+          {
+            "name": "voucherAuthority",
+            "type": "publicKey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Switches",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "kindsEnabled",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "featuresEnabled",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "KindParams",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "slots",
+            "type": {
+              "array": [
+                "u64",
+                8
+              ]
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "TierParams",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "priceUsd",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "prizeBps",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "creatorShareBps",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "TierTable",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "count",
+            "type": "u8"
+          },
+          {
+            "name": "tiers",
+            "type": {
+              "array": [
+                {
+                  "defined": "TierParams"
+                },
+                4
+              ]
+            }
           }
         ]
       }
@@ -4096,6 +7755,9 @@
           },
           {
             "name": "TeamOutsideCause"
+          },
+          {
+            "name": "CreatorCancelled"
           }
         ]
       }
@@ -4178,6 +7840,27 @@
           },
           {
             "name": "Admin"
+          },
+          {
+            "name": "Tiers"
+          },
+          {
+            "name": "Schedule"
+          },
+          {
+            "name": "Limits"
+          },
+          {
+            "name": "Roles"
+          },
+          {
+            "name": "Switches"
+          },
+          {
+            "name": "KindParams"
+          },
+          {
+            "name": "Usdc"
           }
         ]
       }
@@ -4192,6 +7875,57 @@
           },
           {
             "name": "Void"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Origin",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Paid"
+          },
+          {
+            "name": "Credit"
+          },
+          {
+            "name": "House"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Tier",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "None"
+          },
+          {
+            "name": "Loaf"
+          },
+          {
+            "name": "Batch"
+          },
+          {
+            "name": "Bakery"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Currency",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Sol"
+          },
+          {
+            "name": "Usdc"
           }
         ]
       }
@@ -4351,12 +8085,12 @@
     {
       "code": 6030,
       "name": "OpeningFeeUsdOutOfRange",
-      "msg": "`opening_fee_usd` is outside its floor and ceiling"
+      "msg": "`opening_fee_usd` is outside its floor and ceiling (v1 only: since Sprint 23 the tier price, 6184)"
     },
     {
       "code": 6031,
       "name": "OpeningPrizeBpsOutOfRange",
-      "msg": "`opening_prize_bps` is outside its floor and ceiling"
+      "msg": "`opening_prize_bps` is outside its floor and ceiling (v1 only: since Sprint 23 the tier prize, 6185)"
     },
     {
       "code": 6032,
@@ -4371,7 +8105,7 @@
     {
       "code": 6034,
       "name": "CreatorShareBpsAboveCeiling",
-      "msg": "`creator_share_bps` is above `MAX_CREATOR_SHARE_BPS`"
+      "msg": "`creator_share_bps` is above `MAX_CREATOR_SHARE_BPS` (v1 only: since Sprint 23 the tier share, 6186)"
     },
     {
       "code": 6035,
@@ -4466,7 +8200,7 @@
     {
       "code": 6053,
       "name": "OpeningUsdBelowFee",
-      "msg": "Row 7: the opening pays less than `opening_fee_usd` (a non-team signer always pays)"
+      "msg": "Row 7: the opening pays less than the Loaf tier's price (v1: `opening_fee_usd`; a non-team signer always pays)"
     },
     {
       "code": 6054,
@@ -4911,7 +8645,7 @@
     {
       "code": 6170,
       "name": "SealedEntryBelowFloor",
-      "msg": "The sealed entry is below the US$ floor (the config's opening_fee_usd)"
+      "msg": "The sealed entry is below the US$ floor (sealed_floor_usd; v1: opening_fee_usd)"
     },
     {
       "code": 6171,
@@ -4972,10 +8706,220 @@
       "code": 6182,
       "name": "OneSidedPayoutNotExact",
       "msg": "A OneSided entry's payout plus its fee is not its YES plus NO, or the fee is not the one-sided rate on its early part (none for the first baker)"
+    },
+    {
+      "code": 6183,
+      "name": "TierUnknown",
+      "msg": "The tier table offers no tier, more tiers than the program knows, or a non-zero slot past its count"
+    },
+    {
+      "code": 6184,
+      "name": "TierPriceOutOfRange",
+      "msg": "A tier's price is outside 1 to 50,000 US$"
+    },
+    {
+      "code": 6185,
+      "name": "TierPrizeOutOfRange",
+      "msg": "A tier's prize share is outside 7,000 to 10,000 bps"
+    },
+    {
+      "code": 6186,
+      "name": "TierShareAboveCeiling",
+      "msg": "A tier's creator share is above 200 bps"
+    },
+    {
+      "code": 6187,
+      "name": "ScheduleOutOfRange",
+      "msg": "A schedule value is outside its code bounds, or the section is not coherent"
+    },
+    {
+      "code": 6188,
+      "name": "LimitOutOfRange",
+      "msg": "A limit, a kind bit or a feature bit is outside its code bounds, or a minimum is above its maximum"
+    },
+    {
+      "code": 6189,
+      "name": "InstructionNotBuilt",
+      "msg": "This instruction is not built yet: it refuses every call until its sprint"
+    },
+    {
+      "code": 6190,
+      "name": "FeatureDisabled",
+      "msg": "This feature is switched off in the config (features_enabled)"
+    },
+    {
+      "code": 6191,
+      "name": "DuplicateQuestion",
+      "msg": "A campaign with this question is already open"
+    },
+    {
+      "code": 6192,
+      "name": "NotCreditsAuthority",
+      "msg": "The signer is neither the admin nor the credits authority"
+    },
+    {
+      "code": 6193,
+      "name": "NotHouseOpener",
+      "msg": "The signer is neither the house opener nor a team key"
+    },
+    {
+      "code": 6194,
+      "name": "HouseKindNotAllowed",
+      "msg": "House campaigns do not open in this kind (house_kinds)"
+    },
+    {
+      "code": 6195,
+      "name": "NotVoucherAuthority",
+      "msg": "The signer is neither the voucher authority nor the admin"
+    },
+    {
+      "code": 6196,
+      "name": "TeamKeyOpensHouse",
+      "msg": "A team key opens only house campaigns"
+    },
+    {
+      "code": 6197,
+      "name": "NoCredit",
+      "msg": "The creator has no credit of this tier"
+    },
+    {
+      "code": 6198,
+      "name": "CreditsExpired",
+      "msg": "The creator's credits have expired"
+    },
+    {
+      "code": 6199,
+      "name": "CreditsRevisionMismatch",
+      "msg": "The credits record is not at the revision the grant was prepared on"
+    },
+    {
+      "code": 6200,
+      "name": "CreditsAboveCeiling",
+      "msg": "A tier's credits would be above its ceiling (credits_max)"
+    },
+    {
+      "code": 6201,
+      "name": "CreditsNotClosable",
+      "msg": "The credits record still holds unexpired credits"
+    },
+    {
+      "code": 6202,
+      "name": "NotCreator",
+      "msg": "The signer is not the campaign's creator"
+    },
+    {
+      "code": 6203,
+      "name": "CancelAfterEntry",
+      "msg": "The campaign cannot be cancelled: it has an entry or a sealed fee, or it is not open"
+    },
+    {
+      "code": 6204,
+      "name": "SponsorAmountOutOfRange",
+      "msg": "The added prize is outside the sponsorship range (sponsor_min_usd to sponsor_max_usd)"
+    },
+    {
+      "code": 6205,
+      "name": "TooManySponsors",
+      "msg": "The campaign already has its most third-party prizes (max_sponsors)"
+    },
+    {
+      "code": 6206,
+      "name": "SponsorAlreadyAdded",
+      "msg": "This wallet has already added a prize to this campaign"
+    },
+    {
+      "code": 6207,
+      "name": "SponsorAboveMaxLamports",
+      "msg": "The added prize would cost more lamports than max_lamports"
+    },
+    {
+      "code": 6208,
+      "name": "PrizeSponsorMismatch",
+      "msg": "The PrizeSponsor account does not belong to this campaign and sponsor"
+    },
+    {
+      "code": 6209,
+      "name": "SponsorPrizesOpen",
+      "msg": "A prize added to this campaign is not settled yet"
+    },
+    {
+      "code": 6210,
+      "name": "SeederAmountOutOfRange",
+      "msg": "The seeder entry is outside the seeder range (seeder_min_usd to seeder_max_usd)"
+    },
+    {
+      "code": 6211,
+      "name": "SeederWindowClosed",
+      "msg": "The seeder window of this campaign has closed"
+    },
+    {
+      "code": 6212,
+      "name": "SeederAboveMaxLamports",
+      "msg": "The seeder entry would cost more lamports than max_lamports"
+    },
+    {
+      "code": 6213,
+      "name": "TurboTooSmall",
+      "msg": "The Turbo surcharge of this join would be zero"
+    },
+    {
+      "code": 6214,
+      "name": "TurboAboveMaxLamports",
+      "msg": "The Turbo surcharge would be above max_turbo_lamports"
+    },
+    {
+      "code": 6215,
+      "name": "VoucherExpired",
+      "msg": "The voucher has expired"
+    },
+    {
+      "code": 6216,
+      "name": "VoucherNotExpired",
+      "msg": "The voucher has not expired yet"
+    },
+    {
+      "code": 6217,
+      "name": "VoucherBelowMinEntry",
+      "msg": "The voucher is below the campaign's minimum entry"
+    },
+    {
+      "code": 6218,
+      "name": "VoucherMismatch",
+      "msg": "The voucher does not belong to this baker, or its accounts do not match it"
+    },
+    {
+      "code": 6219,
+      "name": "UsdcAlreadySet",
+      "msg": "The USDC mint is already set"
+    },
+    {
+      "code": 6220,
+      "name": "UsdcNotSet",
+      "msg": "The USDC mint is not set"
+    },
+    {
+      "code": 6221,
+      "name": "TokenTailMissing",
+      "msg": "A USDC campaign's money move lacks its token accounts"
+    },
+    {
+      "code": 6222,
+      "name": "TokenAccountMismatch",
+      "msg": "A token account is not the one this USDC move needs"
+    },
+    {
+      "code": 6223,
+      "name": "CoCreatorSplitOutOfRange",
+      "msg": "The co-creator's split of the creator share is outside its bounds"
+    },
+    {
+      "code": 6224,
+      "name": "CoCreatorNotSigner",
+      "msg": "The co-creator did not sign the opening"
     }
   ],
   "metadata": {
     "origin": "shank",
-    "address": "5Rx8o5c5frxqF17mZwvTFg36ZcW5xU12ePojqDbj9n8o"
+    "address": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt"
   }
 }

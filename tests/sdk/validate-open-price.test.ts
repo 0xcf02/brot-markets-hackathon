@@ -9,7 +9,7 @@
 import { describe, test } from "bun:test";
 import { address } from "@solana/kit";
 
-import { BTC_PRICE, DEFAULT_PARAMS, SOL_PRICE } from "../brot/flows";
+import { BTC_PRICE, loafOnly, SOL_PRICE, tier } from "../brot/flows";
 import * as I from "../brot/instructions";
 import { BTC_CONF, FRESH, openingWorld, STALE } from "../brot/opening";
 import * as P from "../brot/program";
@@ -93,7 +93,7 @@ describe("sdk refuses at least what the program refuses", () => {
 
   test("the terms the creator saw, then the pause before them, for a wallet and a team key", async () => {
     const w = await openingWorld();
-    expectOk(await send(w, [await I.setCreationParamsIx(w.admin, { ...DEFAULT_PARAMS, creator_share_bps: 40 })]));
+    expectOk(await send(w, [await I.setTiersIx(w.admin, loafOnly(tier(500n, 9_000, 40)))]));
     for (const expectedParamsVersion of [0, 2]) {
       await expectParity(w, w.creator, "CreationParamsChanged", { expectedParamsVersion });
     }

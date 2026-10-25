@@ -7,7 +7,8 @@
  *          feed voided by the team, a NO confirmed, a NO contested to the admin), or refuses for a reason of its own
  *          (the config exists; the pause is on already), never the pause's. The payouts move their lamports. The list
  *          is the IDL's: an instruction added later fails this test until it is walked here.
- * Version: 0.0.2 (the review's F7: a team key's free opening; the static check is prefreeze-pause-static.test.ts)
+ * Version: 0.0.3 (Sprint 23's scaffold: the seventeen stubs, refused with InstructionNotBuilt whatever the pause; the
+ *          review's F7: a team key's free opening; the static check is prefreeze-pause-static.test.ts)
  * Sprint:  16 (lane L16P, the pre-freeze hardening and its review). Needs target/deploy/brot_markets.so.
  */
 import { describe, expect, test } from "bun:test";
@@ -22,6 +23,7 @@ import * as F from "./flows";
 import { refreshBase, refreshSol, setBtc } from "./invariant-harness";
 import * as P from "./program";
 import { sealedEntry } from "./sealed-support";
+import { STUBS, stubIx } from "./stubs-v5";
 import { balance, createWorld, expectOk, fundedWallet, send, setTime, type Sent } from "./setup";
 
 /** The pause refuses exactly these, each with its own error. */
@@ -100,8 +102,23 @@ describe("paused campaign refuses new money, never payouts", () => {
     await run("AdminSetCreationParams", await B.buildSetCreationParams({ admin, params }));
     await run("TeamPauseEntries", await B.buildPauseEntries({ teamMember: team[1] }));
     const authority = w.upgradeAuthority;
-    const again = { authority, admin: admin.address, feeRecipient: feeRecipient.address, params };
+    const again = { authority, admin: admin.address, feeRecipient: feeRecipient.address, params, ...F.sdkSections() };
     await run("AdminInitializeConfig", await B.buildInitializeConfig(again));
+    // Sprint 23: the six v2 section setters move no money, so the pause never stops them.
+    const sections = F.sdkSections();
+    await run("AdminSetTiers", await B.buildSetTiers({ admin, tiers: sections.tiers }));
+    await run("AdminSetSchedule", await B.buildSetSchedule({ admin, schedule: sections.schedule }));
+    await run("AdminSetLimits", await B.buildSetLimits({ admin, limits: sections.limits }));
+    const roles = {
+      creditsAuthority: referee.address,
+      houseOpener: referee.address,
+      voucherAuthority: referee.address,
+    };
+    await run("AdminSetRoles", await B.buildSetRoles({ admin, roles }));
+    await run("AdminSetSwitches", await B.buildSetSwitches({ admin, switches: sections.switches }));
+    await run("AdminSetKindParams", await B.buildSetKindParams({ admin, kindParams: { slots: Array(8).fill(0n) } }));
+    // Sprint 23's scaffold: each stub refuses every call, under the pause too, with its own error until its sprint.
+    for (const s of STUBS) await run(s.name, await stubIx(s, referee));
 
     // Resolution after the deadline: `b` reads a feed gone stale before it (an automatic void), the rest a NO.
     const deadline = F.readCampaign(w, a).deadline_at as bigint;
@@ -160,8 +177,9 @@ describe("paused campaign refuses new money, never payouts", () => {
     await run("AdminResumeEntries", await B.buildResumeEntries({ admin: newAdmin }));
 
     const names = BROT_MARKETS_IDL.instructions.map((ix) => ix.name);
-    expect(names.length).toBe(27);
-    const want = Object.fromEntries(names.map((n) => [n, NEW_MONEY[n] ?? OWN_REASON[n] ?? "ok"]));
+    expect(names.length).toBe(50);
+    const stubs = Object.fromEntries(STUBS.map((s) => [s.name, "InstructionNotBuilt"]));
+    const want = Object.fromEntries(names.map((n) => [n, NEW_MONEY[n] ?? OWN_REASON[n] ?? stubs[n] ?? "ok"]));
     const got = Object.fromEntries(names.map((n) => [n, ran.has(n) ? outcome(ran.get(n)!) : "not run"]));
     expect(got).toEqual(want);
   });

@@ -17,15 +17,49 @@ import {
   type FixedSizeDecoder,
   type FixedSizeEncoder,
 } from "@solana/kit";
-import { getCreationParamsDecoder, getCreationParamsEncoder, type CreationParams, type CreationParamsArgs } from ".";
+import {
+  getCreationParamsDecoder,
+  getCreationParamsEncoder,
+  getLimitParamsDecoder,
+  getLimitParamsEncoder,
+  getScheduleParamsDecoder,
+  getScheduleParamsEncoder,
+  getSwitchesDecoder,
+  getSwitchesEncoder,
+  getTierTableDecoder,
+  getTierTableEncoder,
+  type CreationParams,
+  type CreationParamsArgs,
+  type LimitParams,
+  type LimitParamsArgs,
+  type ScheduleParams,
+  type ScheduleParamsArgs,
+  type Switches,
+  type SwitchesArgs,
+  type TierTable,
+  type TierTableArgs,
+} from ".";
 
-export type ConfigInitialized = { signer: Address; admin: Address; feeRecipient: Address; params: CreationParams };
+export type ConfigInitialized = {
+  signer: Address;
+  admin: Address;
+  feeRecipient: Address;
+  params: CreationParams;
+  tiers: TierTable;
+  schedule: ScheduleParams;
+  limits: LimitParams;
+  switches: Switches;
+};
 
 export type ConfigInitializedArgs = {
   signer: Address;
   admin: Address;
   feeRecipient: Address;
   params: CreationParamsArgs;
+  tiers: TierTableArgs;
+  schedule: ScheduleParamsArgs;
+  limits: LimitParamsArgs;
+  switches: SwitchesArgs;
 };
 
 export function getConfigInitializedEncoder(): FixedSizeEncoder<ConfigInitializedArgs> {
@@ -34,6 +68,10 @@ export function getConfigInitializedEncoder(): FixedSizeEncoder<ConfigInitialize
     ["admin", getAddressEncoder()],
     ["feeRecipient", getAddressEncoder()],
     ["params", getCreationParamsEncoder()],
+    ["tiers", getTierTableEncoder()],
+    ["schedule", getScheduleParamsEncoder()],
+    ["limits", getLimitParamsEncoder()],
+    ["switches", getSwitchesEncoder()],
   ]);
 }
 
@@ -43,6 +81,10 @@ export function getConfigInitializedDecoder(): FixedSizeDecoder<ConfigInitialize
     ["admin", getAddressDecoder()],
     ["feeRecipient", getAddressDecoder()],
     ["params", getCreationParamsDecoder()],
+    ["tiers", getTierTableDecoder()],
+    ["schedule", getScheduleParamsDecoder()],
+    ["limits", getLimitParamsDecoder()],
+    ["switches", getSwitchesDecoder()],
   ]);
 }
 

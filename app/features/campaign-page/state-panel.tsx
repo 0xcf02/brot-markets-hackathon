@@ -5,12 +5,13 @@
  *          one-sided refund rule or the empty pot; voided with the public reason, the team's note when the void log has
  *          one, and what returns to whoever opened. Every state after the result says where to report a wrong one
  *          (L-13). The words are copy-states.ts; the values are states.ts, from the chain's time (A-7).
- * Version: 0.2.2 (the countdown hook in use-countdown.ts; 0.2.1, Sprint 19: burn and lock numbers with their unit;
- *          0.2.0, Sprint 12: every public state)
- * Sprint:  12 (site: my entries and campaign states)
+ * Version: 0.2.3 (Sprint 23's scaffold review: the team read against the config's team; 0.2.2, the countdown hook
+ *          in use-countdown.ts; 0.2.1, Sprint 19: burn and lock numbers with their unit; 0.2.0, Sprint 12: every state)
+ * Sprint:  12 (site: my entries and campaign states); 23
  */
 "use client";
 
+import { openedByTeam, teamOf } from "@brot/sdk/read";
 import { SettleMode } from "@/lib/brot";
 import { explorerAddress } from "@/lib/config";
 import { PANEL } from "@/features/entry/copy";
@@ -119,7 +120,7 @@ function Body({ data, proof, state, note }: { data: PageData; proof: Proof; stat
               {paidOpening ? <Line>{STATES.feeKeptOneSided}</Line> : null}
             </>
           ) : (
-            <Line>{STATES.split(state.result, !c.creatorIsTeam && c.creatorShareBps > 0)}</Line>
+            <Line>{STATES.split(state.result, !openedByTeam(c, teamOf(data.config)) && c.creatorShareBps > 0)}</Line>
           )}
           {state.empty ? null : <Line>{state.allPaid ? STATES.allPaid : STATES.waiting}</Line>}
         </>

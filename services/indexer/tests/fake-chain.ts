@@ -7,8 +7,9 @@
  *          a failed one. Since slice 3, a resolution, a finalization and a late tally too, for the points rule.
  *          Since Sprint 16 (the review's F1), a transaction of a newer version than the reader asks for (-32015), and
  *          the version each read asked for.
- * Version: 0.3.0 (Sprint 16: -32015 and the version asked; 0.2.0, slice 3's events)
- * Sprint:  08 (indexer, API, relay and points)
+ * Version: 0.3.1 (Sprint 23's scaffold review: a `ConfigChanged` naming the team; 0.3.0, Sprint 16: -32015 and the
+ *          version asked; 0.2.0, slice 3's events)
+ * Sprint:  08 (indexer, API, relay and points); 23
  */
 import {
   getBase58Decoder,
@@ -19,6 +20,7 @@ import { EVENT_AUTHORITY, EVENT_IX_TAG, EVENTS, PROGRAM_ID, type RpcTransaction,
 
 import * as T from "../../../packages/sdk/src/idl/generated/types";
 import type { Live } from "../src/live";
+import { withV5 } from "./v5-fields";
 
 /** Valid 32-byte addresses: 31 leading zero bytes, then `n` (2 to 9). */
 export const ADDR = (n: number) => `${"1".repeat(31)}${n}`;
@@ -34,6 +36,7 @@ const ENCODERS: Record<string, { encode(value: never): Iterable<number> }> = {
   CampaignResolved: T.getCampaignResolvedEncoder(),
   CampaignFinalized: T.getCampaignFinalizedEncoder(),
   LateTallied: T.getLateTalliedEncoder(),
+  ConfigChanged: T.getConfigChangedEncoder(),
 };
 export type FakeEvent = { name: keyof typeof ENCODERS; data: Record<string, unknown> };
 
@@ -88,6 +91,16 @@ export const lateTallied = (campaign: string, seq: bigint, baker: string, yes: b
   data: { campaign, seq, baker, joinsClosed: 1, lateYesAdded: yes, lateNoAdded: no },
 });
 
+/**
+ * An admin's `ConfigChanged` setting the team to `team` (Sprint 23's scaffold review): every other field zero, as
+ * the decoder reads zero bytes; it names no campaign.
+ */
+export const teamSet = (team: readonly string[]): FakeEvent => {
+  const zero = T.getConfigChangedDecoder().decode(new Uint8Array(1_024));
+  const keys = [...team, ...Array(5 - team.length).fill("11111111111111111111111111111111")];
+  return { name: "ConfigChanged", data: { ...zero, change: T.ConfigChange.Team, teamLen: team.length, team: keys } };
+};
+
 export const closed = (campaign: string, seq: bigint): FakeEvent => ({
   name: "CampaignClosed",
   data: { campaign, seq, rentPayer: CREATOR, rentReturned: 1n, surplusSwept: 0n },
@@ -95,10 +108,12 @@ export const closed = (campaign: string, seq: bigint): FakeEvent => ({
 
 /** A landed transaction carrying `events`, as `getTransaction` (JSON) writes it. */
 export function txOf(name: string, slot: number, events: FakeEvent[], failed = false): RpcTransaction {
-  const campaigns = [...new Set(events.map((e) => e.data.campaign as string))];
+  const campaigns = [...new Set(events.map((e) => e.data.campaign as string | undefined))].filter(
+    (at): at is string => at !== undefined,
+  );
   const data = (e: FakeEvent) => {
     const { discriminator } = EVENTS.find((x) => x.name === e.name)!;
-    const payload = ENCODERS[e.name].encode({ entryYes: 0n, entryNo: 0n, ...e.data } as never);
+    const payload = ENCODERS[e.name].encode(withV5(e.name, { entryYes: 0n, entryNo: 0n, ...e.data }) as never);
     return getBase58Decoder().decode(new Uint8Array([EVENT_IX_TAG, discriminator, ...payload]));
   };
   return {

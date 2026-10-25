@@ -1,10 +1,12 @@
 /**
  * Purpose: the randomized test's opening and joining operations: a paid opening (the 10% fee and the prize), a
- *          team opening (free), a join on either side, the pause, each with its expected refusal and changes.
- * Version: 0.1.0 (Sprint 14: each join keeps its Join account; the events each emits, for X0.4)
- * Sprint:  04 (contract freeze, lane E); 14 (lane INV14)
+ *          team opening (free, or paid by the last team key with no share), a join on either side, the pause, each
+ *          with its expected refusal and changes.
+ * Version: 0.1.1 (Sprint 23's scaffold review: a team key's paid opening; 0.1.0, Sprint 14: each join keeps its
+ *          Join account; the events each emits, for X0.4)
+ * Sprint:  04 (contract freeze, lane E); 14 (lane INV14); 23
  */
-import { type Address } from "@solana/kit";
+import type { Address, KeyPairSigner } from "@solana/kit";
 
 import { BTC_PRICE, openingLamports } from "./flows";
 import { FREE, split } from "./opening";
@@ -23,8 +25,14 @@ export const TARGET = (BTC_PRICE * 11n) / 10n;
 /** Campaigns the valve counts: paid, opened and not yet snapshotted (I7). */
 export const countOpen = (h: Harness) => h.camps.filter((c) => c.counted && !c.snapshot && !c.closed).length;
 
-export async function planOpenPaid(h: Harness, creatorIndex: number, days: number): Promise<Plan> {
-  const creator = h.creators[creatorIndex];
+export const planOpenPaid = (h: Harness, creatorIndex: number, days: number) =>
+  planPaid(h, h.creators[creatorIndex], days, false);
+
+/**
+ * A paid opening by `creator`, recorded `Paid` and counted by the valve (I7′), at one price and split: a creator's,
+ * with its share, or since Sprint 23's scaffold review a team key's (`team`), with none (spec 1.0 §3.3, §5.1).
+ */
+async function planPaid(h: Harness, creator: KeyPairSigner, days: number, team: boolean): Promise<Plan> {
   const id = h.nextId;
   const t = clock(h);
   const deadline = t + BigInt(days) * DAY;
@@ -33,7 +41,8 @@ export async function planOpenPaid(h: Harness, creatorIndex: number, days: numbe
   // run keeps going without a refusal the model does not name.
   const needed = paid + h.rent.campaign + h.rent.vault + 10_000_000n;
   if (balance(h.w, creator.address) < needed) {
-    return { ixs: [], deltas: new Map(), label: "openPaid-unfunded", apply: () => undefined };
+    const label = `${team ? "openTeamPaid" : "openPaid"}-unfunded`;
+    return { ixs: [], deltas: new Map(), label, apply: () => undefined };
   }
   refreshBase(h.w);
   refreshSol(h.w);
@@ -61,10 +70,12 @@ export async function planOpenPaid(h: Harness, creatorIndex: number, days: numbe
       [vault, h.rent.vault + paid],
     ]),
     events: ["CampaignOpened"],
+    label: team ? "openTeamPaid" : undefined,
     apply: () => {
       const c = newCampaign({
-        label: `c${id}`,
-        team: false,
+        label: `${team ? "tp" : "c"}${id}`,
+        team,
+        counted: true,
         creator: creator.address,
         prize,
         openingFee: fee,
@@ -77,9 +88,15 @@ export async function planOpenPaid(h: Harness, creatorIndex: number, days: numbe
   };
 }
 
-/** Team openings are free and outside the valve (TP section 3.4.10). */
+/**
+ * Team openings (TP section 3.4.10): free and outside the valve (`House`); since Sprint 23's scaffold review the
+ * last team key pays on every third campaign id, a paid opening without a share, so the fixed seed takes both kinds
+ * to a snapshot and still reaches every case `MUST_REACH` names.
+ */
 export async function planOpenTeam(h: Harness, memberIndex: number): Promise<Plan> {
   const member = h.team[memberIndex];
+  if (h.team.length > 1 && memberIndex === h.team.length - 1 && h.nextId % 3n === 1n)
+    return planPaid(h, member, 7, true);
   const id = h.nextId;
   const t = clock(h);
   const deadline = t + 7n * DAY;

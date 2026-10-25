@@ -55,7 +55,7 @@ describe("checks refuse", () => {
 
   test("tag_version: another layout version", async () => {
     const { w, config, setTeam } = await configured();
-    rewrite(w, config, { data: withByte(accountData(w, config), 1, 2) });
+    rewrite(w, config, { data: withByte(accountData(w, config), 1, 1) }); // the v1 layout (Sprint 23: v2)
     expectError(await send(w, [setTeam]), "WrongLayoutVersion");
   });
 

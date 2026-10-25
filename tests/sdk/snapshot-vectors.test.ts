@@ -2,9 +2,10 @@
  * Purpose: X0.3, the TypeScript half, second file: every vector of tests/vectors/snapshot-vectors.csv
  *          (programs/brot-markets/tests/math_vectors_snapshot.rs: the finalize snapshot with the viability
  *          rule at its threshold, what one entry is paid, the join's estimate, the schedule) is replayed
- *          through the SDK, refusals included, with no mismatch.
- * Version: 0.1.0
- * Sprint:  05 (SDK)
+ *          through the SDK, refusals included, with no mismatch; and so is tests/vectors/snapshot-vectors-tiers.csv,
+ *          the snapshot and the estimate with a creator share up to the tier table's 200 bps (Sprint 23).
+ * Version: 0.1.1 (Sprint 23: the tier-range file)
+ * Sprint:  05 (SDK); 23
  */
 import { describe, test } from "bun:test";
 
@@ -109,5 +110,8 @@ function replay(kind: string, inputs: string[]): string {
 describe("sdk math matches rust vectors", () => {
   test("tests/vectors/snapshot-vectors.csv: snapshot, entry payout, estimate, schedule", () => {
     replayFile("tests/vectors/snapshot-vectors.csv", replay);
+  });
+  test("tests/vectors/snapshot-vectors-tiers.csv: snapshot and estimate, the share up to 200 bps", () => {
+    replayFile("tests/vectors/snapshot-vectors-tiers.csv", replay);
   });
 });

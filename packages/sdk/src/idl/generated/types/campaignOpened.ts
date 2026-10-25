@@ -37,14 +37,26 @@ import {
   type ReadonlyUint8Array,
 } from "@solana/kit";
 import {
+  getCurrencyDecoder,
+  getCurrencyEncoder,
   getDirectionDecoder,
   getDirectionEncoder,
+  getOriginDecoder,
+  getOriginEncoder,
   getReaderKindDecoder,
   getReaderKindEncoder,
+  getTierDecoder,
+  getTierEncoder,
+  type Currency,
+  type CurrencyArgs,
   type Direction,
   type DirectionArgs,
+  type Origin,
+  type OriginArgs,
   type ReaderKind,
   type ReaderKindArgs,
+  type Tier,
+  type TierArgs,
 } from ".";
 
 export type CampaignOpened = {
@@ -52,7 +64,7 @@ export type CampaignOpened = {
   seq: bigint;
   id: bigint;
   creator: Address;
-  creatorIsTeam: boolean;
+  origin: Origin;
   kind: ReaderKind;
   direction: Direction;
   feedId: ReadonlyUint8Array;
@@ -75,6 +87,21 @@ export type CampaignOpened = {
   prizeLamports: bigint;
   openingFeeLamports: bigint;
   epoch: bigint;
+  tier: Tier;
+  currency: Currency;
+  reviewWindowSecs: number;
+  question: Address;
+  questionKey: ReadonlyUint8Array;
+  contestStage1Secs: number;
+  contestStage2Secs: number;
+  turboSurchargeBps: number;
+  turboFeeBps: number;
+  sponsorPrizeBps: number;
+  seederUntil: bigint;
+  creditUsed: boolean;
+  coCreator: Address;
+  coCreatorShareBps: number;
+  coCreatorShareReserved: bigint;
 };
 
 export type CampaignOpenedArgs = {
@@ -82,7 +109,7 @@ export type CampaignOpenedArgs = {
   seq: number | bigint;
   id: number | bigint;
   creator: Address;
-  creatorIsTeam: boolean;
+  origin: OriginArgs;
   kind: ReaderKindArgs;
   direction: DirectionArgs;
   feedId: ReadonlyUint8Array;
@@ -105,6 +132,21 @@ export type CampaignOpenedArgs = {
   prizeLamports: number | bigint;
   openingFeeLamports: number | bigint;
   epoch: number | bigint;
+  tier: TierArgs;
+  currency: CurrencyArgs;
+  reviewWindowSecs: number;
+  question: Address;
+  questionKey: ReadonlyUint8Array;
+  contestStage1Secs: number;
+  contestStage2Secs: number;
+  turboSurchargeBps: number;
+  turboFeeBps: number;
+  sponsorPrizeBps: number;
+  seederUntil: number | bigint;
+  creditUsed: boolean;
+  coCreator: Address;
+  coCreatorShareBps: number;
+  coCreatorShareReserved: number | bigint;
 };
 
 export function getCampaignOpenedEncoder(): FixedSizeEncoder<CampaignOpenedArgs> {
@@ -113,7 +155,7 @@ export function getCampaignOpenedEncoder(): FixedSizeEncoder<CampaignOpenedArgs>
     ["seq", getU64Encoder()],
     ["id", getU64Encoder()],
     ["creator", getAddressEncoder()],
-    ["creatorIsTeam", getBooleanEncoder()],
+    ["origin", getOriginEncoder()],
     ["kind", getReaderKindEncoder()],
     ["direction", getDirectionEncoder()],
     ["feedId", fixEncoderSize(getBytesEncoder(), 32)],
@@ -136,6 +178,21 @@ export function getCampaignOpenedEncoder(): FixedSizeEncoder<CampaignOpenedArgs>
     ["prizeLamports", getU64Encoder()],
     ["openingFeeLamports", getU64Encoder()],
     ["epoch", getU64Encoder()],
+    ["tier", getTierEncoder()],
+    ["currency", getCurrencyEncoder()],
+    ["reviewWindowSecs", getU32Encoder()],
+    ["question", getAddressEncoder()],
+    ["questionKey", fixEncoderSize(getBytesEncoder(), 32)],
+    ["contestStage1Secs", getU32Encoder()],
+    ["contestStage2Secs", getU32Encoder()],
+    ["turboSurchargeBps", getU16Encoder()],
+    ["turboFeeBps", getU16Encoder()],
+    ["sponsorPrizeBps", getU16Encoder()],
+    ["seederUntil", getI64Encoder()],
+    ["creditUsed", getBooleanEncoder()],
+    ["coCreator", getAddressEncoder()],
+    ["coCreatorShareBps", getU16Encoder()],
+    ["coCreatorShareReserved", getU64Encoder()],
   ]);
 }
 
@@ -145,7 +202,7 @@ export function getCampaignOpenedDecoder(): FixedSizeDecoder<CampaignOpened> {
     ["seq", getU64Decoder()],
     ["id", getU64Decoder()],
     ["creator", getAddressDecoder()],
-    ["creatorIsTeam", getBooleanDecoder()],
+    ["origin", getOriginDecoder()],
     ["kind", getReaderKindDecoder()],
     ["direction", getDirectionDecoder()],
     ["feedId", fixDecoderSize(getBytesDecoder(), 32)],
@@ -168,6 +225,21 @@ export function getCampaignOpenedDecoder(): FixedSizeDecoder<CampaignOpened> {
     ["prizeLamports", getU64Decoder()],
     ["openingFeeLamports", getU64Decoder()],
     ["epoch", getU64Decoder()],
+    ["tier", getTierDecoder()],
+    ["currency", getCurrencyDecoder()],
+    ["reviewWindowSecs", getU32Decoder()],
+    ["question", getAddressDecoder()],
+    ["questionKey", fixDecoderSize(getBytesDecoder(), 32)],
+    ["contestStage1Secs", getU32Decoder()],
+    ["contestStage2Secs", getU32Decoder()],
+    ["turboSurchargeBps", getU16Decoder()],
+    ["turboFeeBps", getU16Decoder()],
+    ["sponsorPrizeBps", getU16Decoder()],
+    ["seederUntil", getI64Decoder()],
+    ["creditUsed", getBooleanDecoder()],
+    ["coCreator", getAddressDecoder()],
+    ["coCreatorShareBps", getU16Decoder()],
+    ["coCreatorShareReserved", getU64Decoder()],
   ]);
 }
 

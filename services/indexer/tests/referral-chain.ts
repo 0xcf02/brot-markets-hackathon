@@ -25,6 +25,7 @@ import { createIngest } from "../src/ingest";
 import { noLive, scripted } from "./fake-chain";
 
 import * as T from "../../../packages/sdk/src/idl/generated/types";
+import { withV5 } from "./v5-fields";
 
 export const T0 = 1_800_000_000;
 export const DAY = 86_400;
@@ -43,7 +44,9 @@ const encoderOf = (name: string) => (T as unknown as Record<string, () => Encode
 const base58 = getBase58Decoder();
 const eventData = (e: Ev) => {
   const { discriminator } = EVENTS.find((x) => x.name === e.name)!;
-  return base58.decode(new Uint8Array([EVENT_IX_TAG, discriminator, ...encoderOf(e.name).encode(e.data)]));
+  return base58.decode(
+    new Uint8Array([EVENT_IX_TAG, discriminator, ...encoderOf(e.name).encode(withV5(e.name, e.data))]),
+  );
 };
 let signatures = 0;
 

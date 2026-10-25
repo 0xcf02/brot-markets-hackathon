@@ -25,6 +25,8 @@ export function voidClassOf(reason: VoidReason): VoidClass | null {
     case VoidReason.UnreadableAccount:
     case VoidReason.StaleFeed:
     case VoidReason.TeamOutsideCause:
+    // A creator's cancel keeps the opening fee for Brot (V5-PROGRAM-SPEC section 5.10, Sprint 25).
+    case VoidReason.CreatorCancelled:
       return "OutsideCause";
     default:
       throw new RangeError(`no VoidReason ${reason as number}`);

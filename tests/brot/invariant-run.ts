@@ -71,12 +71,14 @@ async function exitBefore(h: Harness, plan: Plan): Promise<Exit | null> {
  */
 async function checkExit(h: Harness, label: string, exit: Exit) {
   const c = h.camps[exit.index];
-  // A paid opening counts until its one snapshot; a free (team) one never counts.
-  if (exit.counted === c.team) throw new Error(`I7: ${c.label} (${c.team ? "free" : "paid"}) counted ${exit.counted}`);
+  // A paid opening (a team key's too, I7′) counts until its one snapshot; a free (house) one never counts.
+  const paid = c.prize + c.openingFee > 0n;
+  const kind = paid ? (c.team ? "paid-team" : "paid") : "free";
+  if (exit.counted !== paid) throw new Error(`I7: ${c.label} (${kind}) counted ${exit.counted}`);
   const open = Number((await readConfig(h.w)).open_campaigns);
   const want = exit.open - (exit.counted ? 1 : 0);
   if (open !== want) throw new Error(`I7: ${label} of ${c.label} left open_campaigns at ${open}, wanted ${want}`);
-  const key = `${label} ${c.team ? "free" : "paid"} ${bakersOf(c).length > 0 ? "entries" : "no-entry"}`;
+  const key = `${label} ${kind} ${bakersOf(c).length > 0 ? "entries" : "no-entry"}`;
   h.exits.set(key, (h.exits.get(key) ?? 0) + 1);
 }
 

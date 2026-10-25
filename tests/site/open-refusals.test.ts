@@ -15,7 +15,7 @@ import { BROT_ERROR_CODES, rowOf, type BrotErrorName, type OpenArgs } from "@bro
 
 import { checkBox } from "../../app/features/open-campaign/check";
 import { REFUSALS, refusalCopy } from "../../app/features/open-campaign/copy-refusals";
-import { DEFAULT_PARAMS, openedCampaign, SOL_PRICE } from "../brot/flows";
+import { loafOnly, openedCampaign, SOL_PRICE, tier } from "../brot/flows";
 import * as I from "../brot/instructions";
 import { openingWorld, STALE } from "../brot/opening";
 import * as P from "../brot/program";
@@ -86,7 +86,7 @@ describe("validateOpenCampaign refuses what the program refuses", () => {
     const terms = await boxThenProgram(w, w.creator, PRICE_DRAFT);
     const args = terms.check.args as OpenArgs;
     expect(terms.check.verdict?.ok).toBe(true);
-    expectOk(await send(w, [await I.setCreationParamsIx(w.admin, { ...DEFAULT_PARAMS, creator_share_bps: 40 })]));
+    expectOk(await send(w, [await I.setTiersIx(w.admin, loafOnly(tier(500n, 9_000, 40)))]));
     expectError(await terms.program(), "CreationParamsChanged");
     const changed = await sdkNow(terms.rpc, w.creator, args);
     expect(changed.ok ? null : changed.refusal.errorName).toBe("CreationParamsChanged");

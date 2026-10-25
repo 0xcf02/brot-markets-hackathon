@@ -17,8 +17,9 @@ import { fixtureBytes } from "../brot/readers";
 import { PRICE_OFFSETS, START_TIME } from "../brot/setup";
 
 const PARAMS: OpeningParams = {
-  openingFeeUsd: DEFAULT_PARAMS.opening_fee_usd,
-  openingPrizeBps: DEFAULT_PARAMS.opening_prize_bps,
+  // A sealed entry is floored and split by its own terms, never a tier's (Sprint 23).
+  openingFeeUsd: DEFAULT_PARAMS.sealed_floor_usd,
+  openingPrizeBps: DEFAULT_PARAMS.sealed_prize_bps,
   maxPriceAge: DEFAULT_PARAMS.max_price_age,
   maxPriceConfBps: DEFAULT_PARAMS.max_price_conf_bps,
 };

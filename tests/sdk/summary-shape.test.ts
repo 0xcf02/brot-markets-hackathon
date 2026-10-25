@@ -13,7 +13,7 @@ import { AccountRole, generateKeyPairSigner, type Instruction } from "@solana/ki
 import { campaignAddress, ContestStage, Direction, ReaderKind, Side, VoidReason } from "@brot/sdk/read";
 import * as T from "@brot/sdk/tx";
 
-import { DEFAULT_PARAMS, sdkParams } from "../brot/flows";
+import { DEFAULT_PARAMS, sdkParams, sdkSections } from "../brot/flows";
 import * as P from "../brot/program";
 
 const withRole = (ix: Instruction, index: number, role: AccountRole): Instruction => ({
@@ -42,7 +42,13 @@ async function everyBuilt() {
     baker,
     campaign,
     built: await Promise.all([
-      T.buildInitializeConfig({ authority: admin, admin: admin.address, feeRecipient: other.address, params }),
+      T.buildInitializeConfig({
+        authority: admin,
+        admin: admin.address,
+        feeRecipient: other.address,
+        params,
+        ...sdkSections(),
+      }),
       T.buildSetTeam({ admin, team: [team.address] }),
       T.buildSetCreationParams({ admin, params }),
       T.buildSetFeeRecipient({ admin, feeRecipient: other.address }),

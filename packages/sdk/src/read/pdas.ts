@@ -3,9 +3,9 @@
  *          its vault, an entry, a join, a referral link, a sealed fee, the event authority, the program's
  *          ProgramData, and a Pyth feed's sponsored account. Seeds as programs/brot-markets/src/constants.rs
  *          writes them.
- * Version: 0.1.1
+ * Version: 0.2.0 (Sprint 23's scaffold: the six new accounts' PDAs)
  * Sprint:  05 (SDK); the seeds are Sprint 02's, the join's Sprint 04's; the referral link's and the sealed
- *          fee's from the scaffold of Sprints 14–15 (2026-10-13)
+ *          fee's from the scaffold of Sprints 14–15 (2026-10-13); 23
  *
  * The IDL carries no seeds (Shank), so they are written here once; tests/sdk/contract-source.test.ts checks
  * them against constants.rs, and tests/sdk/builders.test.ts compares every derived slot with the test kit's.
@@ -50,6 +50,16 @@ export const findReferralLinkPda = (referee: Address): Promise<ProgramDerivedAdd
 /** `["sealed", campaign, sponsor]`: the fee a sponsor's sealed entries hold in a campaign (Sprint 15). */
 export const findSealedFeePda = (campaign: Address, sponsor: Address): Promise<ProgramDerivedAddress> =>
   derive([SEEDS.sealedFee, key(campaign), key(sponsor)]);
+/** The scaffold's accounts (V5-PROGRAM-SPEC section 3.5): credits, a question, a prize, a voucher, a Fornada, a ticket. */
+export const findCreditsPda = (creator: Address) => derive([SEEDS.credits, key(creator)]);
+export const findQuestionPda = (keyHash: Uint8Array) => derive([SEEDS.question, keyHash]);
+export const findPrizeSponsorPda = (campaign: Address, sponsor: Address) =>
+  derive([SEEDS.prize, key(campaign), key(sponsor)]);
+export const findVoucherPda = (baker: Address, nonce: bigint) =>
+  derive([SEEDS.voucher, key(baker), getU64Encoder().encode(nonce)]);
+export const findFornadaPda = (id: bigint) => derive([SEEDS.fornada, getU64Encoder().encode(id)]);
+export const findTicketPda = (fornada: Address, baker: Address, index: number) =>
+  derive([SEEDS.ticket, key(fornada), key(baker), getU32Encoder().encode(index)]);
 /** `["__event_authority"]`, also the constant `EVENT_AUTHORITY` (bump 254). */
 export const findEventAuthorityPda = (): Promise<ProgramDerivedAddress> => derive([SEEDS.eventAuthority]);
 /** The program's ProgramData account under the upgradeable loader, which `admin_initialize_config` reads. */
@@ -74,5 +84,13 @@ export const referralLinkAddress = async (referee: Address) => (await findReferr
 export const sealedFeeAddress = async (campaign: Address, sponsor: Address) =>
   (await findSealedFeePda(campaign, sponsor))[0];
 export const programDataAddress = async () => (await findProgramDataPda())[0];
+export const creditsAddress = async (creator: Address) => (await findCreditsPda(creator))[0];
+export const questionAddress = async (keyHash: Uint8Array) => (await findQuestionPda(keyHash))[0];
+export const prizeSponsorAddress = async (campaign: Address, sponsor: Address) =>
+  (await findPrizeSponsorPda(campaign, sponsor))[0];
+export const voucherAddress = async (baker: Address, nonce: bigint) => (await findVoucherPda(baker, nonce))[0];
+export const fornadaAddress = async (id: bigint) => (await findFornadaPda(id))[0];
+export const ticketAddress = async (fornada: Address, baker: Address, index: number) =>
+  (await findTicketPda(fornada, baker, index))[0];
 export const sponsoredPriceAddress = async (feedId: Uint8Array | string) =>
   (await findSponsoredPriceAccount(feedId))[0];

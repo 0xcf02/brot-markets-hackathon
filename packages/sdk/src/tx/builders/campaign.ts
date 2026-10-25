@@ -36,7 +36,7 @@ export type OpenCampaignArgs = {
   feedId?: Uint8Array | string;
   target: bigint;
   deadlineAt: bigint;
-  /** Whole US$: at least `opening_fee_usd` for any wallet; 0 for a team key that adds no prize. */
+  /** Whole US$: at least the Loaf tier's price (v1: `opening_fee_usd`) for any wallet; 0 for a team key that adds no prize. */
   openingUsd: bigint;
   /** The most lamports the creator accepts to pay (T25); only what moves into the vault, rents apart. */
   maxLamports: bigint;

@@ -1,44 +1,17 @@
 /**
- * Purpose: the program's structs as layouts: accounts (GlobalConfig, Campaign, Entry), instruction
- *          arguments and events, each in the field order of its Rust struct.
- * Version: 0.0.3
+ * Purpose: the program's structs as layouts: accounts (Campaign, Entry, Join), instruction arguments and events,
+ *          each in the field order of its Rust struct; the config's in ./structs-config.ts.
+ * Version: 0.1.0 (Sprint 23: the v2 layouts, 1,024, 192 and 160 bytes, every v1 field at its v1 offset; the
+ *          campaign's `creator_is_team` becomes `origin`)
  * Sprint:  02 (pot core on Pinocchio); Sprint 03 adds `epoch`, `params_version` and the opening's
  *          `epoch` and `expected_params_version`, frozen at its opening; the scaffold of Sprints 14–15
  *          (2026-10-13) turns the Campaign's last reserve into `sealed_fees_open` (its new layouts are in
- *          structs-14-15.ts)
+ *          structs-14-15.ts); 23 (v2)
  */
 import type { Layout } from "./layouts";
+import { CAMPAIGN_V5, ENTRY_V5, JOIN_V5 } from "./structs-v5";
 
-export const CREATION_PARAMS: Layout = [
-  ["opening_fee_usd", "u64"],
-  ["opening_prize_bps", "u16"],
-  ["fee_bps", "u16"],
-  ["one_sided_fee_bps", "u16"],
-  ["creator_share_bps", "u16"],
-  ["max_open_campaigns", "u32"],
-  ["min_entry_lamports", "u64"],
-  ["sol_usd_feed_id", { bytes: 32 }],
-  ["max_price_age", "u32"],
-  ["max_price_conf_bps", "u16"],
-  ["campaign_max_age", "u32"],
-];
-
-export const GLOBAL_CONFIG: Layout = [
-  ["tag", "u8"],
-  ["version", "u8"],
-  ["bump", "u8"],
-  ["fee_vault_bump", "u8"],
-  ["operating_level", "u8"],
-  ["team_len", "u8"],
-  ["admin", "pubkey"],
-  ["pending_admin", "pubkey"],
-  ["team", { pubkeys: 5 }],
-  ["fee_recipient", "pubkey"],
-  ["params", { struct: CREATION_PARAMS }],
-  ["open_campaigns", "u32"],
-  ["params_version", "u32"],
-  ["_reserved", { bytes: 60 }],
-];
+export { CREATION_PARAMS, GLOBAL_CONFIG, INITIALIZE_CONFIG_ARGS } from "./structs-config";
 
 export const CAMPAIGN: Layout = [
   ["tag", "u8"],
@@ -52,7 +25,7 @@ export const CAMPAIGN: Layout = [
   ["settle_mode", "u8"],
   ["void_reason", "u8"],
   ["contest_stage", "u8"],
-  ["creator_is_team", "bool"],
+  ["origin", "u8"],
   ["met_late", "bool"],
   ["creator_share_settled", "bool"],
   ["fee_collected", "bool"],
@@ -105,6 +78,7 @@ export const CAMPAIGN: Layout = [
   ["one_sided_fees", "u64"],
   ["creator_share_reserved", "u64"],
   ["sealed_fees_open", "u32"],
+  ...CAMPAIGN_V5,
 ];
 
 export const ENTRY: Layout = [
@@ -120,7 +94,7 @@ export const ENTRY: Layout = [
   ["joins_tallied", "u32"],
   ["late_yes", "u64"],
   ["late_no", "u64"],
-  ["_reserved", { bytes: 8 }],
+  ...ENTRY_V5,
 ];
 
 export const JOIN: Layout = [
@@ -133,16 +107,11 @@ export const JOIN: Layout = [
   ["index", "u32"],
   ["joined_at", "i64"],
   ["amount", "u64"],
-  ["_reserved", { bytes: 8 }],
+  ...JOIN_V5,
 ];
 
 // --- Instruction arguments (after the one-byte discriminator) ---------------------------------
 
-export const INITIALIZE_CONFIG_ARGS: Layout = [
-  ["admin", "pubkey"],
-  ["fee_recipient", "pubkey"],
-  ["params", { struct: CREATION_PARAMS }],
-];
 export const SET_TEAM_ARGS: Layout = [
   ["team_len", "u8"],
   ["team", { pubkeys: 5 }],

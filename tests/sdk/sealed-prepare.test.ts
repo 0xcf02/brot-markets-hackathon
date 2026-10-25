@@ -123,7 +123,7 @@ describe("a sealed entry is prepared, then signed", () => {
   test("the creation rules change between the preparation and the landing: the signed entry is refused", async () => {
     const { w, admin, sponsor, campaign, prepare } = await preparing();
     const prepared = ready(await prepare());
-    expectOk(await send(w, [await I.setCreationParamsIx(admin, { ...DEFAULT_PARAMS, opening_prize_bps: 9_500 })]));
+    expectOk(await send(w, [await I.setCreationParamsIx(admin, { ...DEFAULT_PARAMS, sealed_prize_bps: 9_500 })]));
     // The prepared instruction, with the arguments it was signed with (the kit's `send` renews the blockhash).
     const signedIx = prepared.message.instructions[0] as Instruction;
     expectError(await send(w, [signedIx]), "CreationParamsChanged");
@@ -138,7 +138,7 @@ describe("a sealed entry is prepared, then signed", () => {
     const { w, admin, prepare } = await preparing();
     // Approved at version 0 (a 10% fee); the answer never comes; the admin moves the split to 95/5 (version 1).
     const first = ready(await prepare());
-    expectOk(await send(w, [await I.setCreationParamsIx(admin, { ...DEFAULT_PARAMS, opening_prize_bps: 9_500 })]));
+    expectOk(await send(w, [await I.setCreationParamsIx(admin, { ...DEFAULT_PARAMS, sealed_prize_bps: 9_500 })]));
     const saved = {
       expectedEntryTotal: first.expectedEntryTotal,
       expectedParamsVersion: first.expectedParamsVersion,

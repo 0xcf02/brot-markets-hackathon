@@ -52,8 +52,12 @@ import {
 import {
   getContestStageDecoder,
   getContestStageEncoder,
+  getCurrencyDecoder,
+  getCurrencyEncoder,
   getDirectionDecoder,
   getDirectionEncoder,
+  getOriginDecoder,
+  getOriginEncoder,
   getOutcomeDecoder,
   getOutcomeEncoder,
   getReaderKindDecoder,
@@ -62,12 +66,18 @@ import {
   getSettleModeEncoder,
   getStatusDecoder,
   getStatusEncoder,
+  getTierDecoder,
+  getTierEncoder,
   getVoidReasonDecoder,
   getVoidReasonEncoder,
   type ContestStage,
   type ContestStageArgs,
+  type Currency,
+  type CurrencyArgs,
   type Direction,
   type DirectionArgs,
+  type Origin,
+  type OriginArgs,
   type Outcome,
   type OutcomeArgs,
   type ReaderKind,
@@ -76,6 +86,8 @@ import {
   type SettleModeArgs,
   type Status,
   type StatusArgs,
+  type Tier,
+  type TierArgs,
   type VoidReason,
   type VoidReasonArgs,
 } from "../types";
@@ -92,7 +104,7 @@ export type Campaign = {
   settleMode: SettleMode;
   voidReason: VoidReason;
   contestStage: ContestStage;
-  creatorIsTeam: boolean;
+  origin: Origin;
   metLate: boolean;
   creatorShareSettled: boolean;
   feeCollected: boolean;
@@ -145,6 +157,41 @@ export type Campaign = {
   oneSidedFees: bigint;
   creatorShareReserved: bigint;
   sealedFeesOpen: number;
+  tier: Tier;
+  currency: Currency;
+  reviewWindowSecs: number;
+  contestStage1Secs: number;
+  contestStage2Secs: number;
+  turboSurchargeBps: number;
+  turboFeeBps: number;
+  sponsorPrizeBps: number;
+  question: Address;
+  sponsorPrizeLamports: bigint;
+  sponsorPrizeReturned: bigint;
+  sponsorsCount: number;
+  sponsorsOpen: number;
+  seederYes: bigint;
+  seederNo: bigint;
+  seederUntil: bigint;
+  turboYes: bigint;
+  turboNo: bigint;
+  lateTurboYes: bigint;
+  lateTurboNo: bigint;
+  turboFee: bigint;
+  turboDistributable: bigint;
+  turboPaidOut: bigint;
+  voucherYes: bigint;
+  voucherNo: bigint;
+  lateVoucherYes: bigint;
+  lateVoucherNo: bigint;
+  voucherToFee: bigint;
+  creditUsed: boolean;
+  coCreator: Address;
+  coCreatorShareBps: number;
+  coCreatorShareReserved: bigint;
+  coCreatorShareSettled: boolean;
+  vaultTokenBump: number;
+  reserved: ReadonlyUint8Array;
 };
 
 export type CampaignArgs = {
@@ -159,7 +206,7 @@ export type CampaignArgs = {
   settleMode: SettleModeArgs;
   voidReason: VoidReasonArgs;
   contestStage: ContestStageArgs;
-  creatorIsTeam: boolean;
+  origin: OriginArgs;
   metLate: boolean;
   creatorShareSettled: boolean;
   feeCollected: boolean;
@@ -212,6 +259,41 @@ export type CampaignArgs = {
   oneSidedFees: number | bigint;
   creatorShareReserved: number | bigint;
   sealedFeesOpen: number;
+  tier: TierArgs;
+  currency: CurrencyArgs;
+  reviewWindowSecs: number;
+  contestStage1Secs: number;
+  contestStage2Secs: number;
+  turboSurchargeBps: number;
+  turboFeeBps: number;
+  sponsorPrizeBps: number;
+  question: Address;
+  sponsorPrizeLamports: number | bigint;
+  sponsorPrizeReturned: number | bigint;
+  sponsorsCount: number;
+  sponsorsOpen: number;
+  seederYes: number | bigint;
+  seederNo: number | bigint;
+  seederUntil: number | bigint;
+  turboYes: number | bigint;
+  turboNo: number | bigint;
+  lateTurboYes: number | bigint;
+  lateTurboNo: number | bigint;
+  turboFee: number | bigint;
+  turboDistributable: number | bigint;
+  turboPaidOut: number | bigint;
+  voucherYes: number | bigint;
+  voucherNo: number | bigint;
+  lateVoucherYes: number | bigint;
+  lateVoucherNo: number | bigint;
+  voucherToFee: number | bigint;
+  creditUsed: boolean;
+  coCreator: Address;
+  coCreatorShareBps: number;
+  coCreatorShareReserved: number | bigint;
+  coCreatorShareSettled: boolean;
+  vaultTokenBump: number;
+  reserved: ReadonlyUint8Array;
 };
 
 /** Gets the encoder for {@link CampaignArgs} account data. */
@@ -228,7 +310,7 @@ export function getCampaignEncoder(): FixedSizeEncoder<CampaignArgs> {
     ["settleMode", getSettleModeEncoder()],
     ["voidReason", getVoidReasonEncoder()],
     ["contestStage", getContestStageEncoder()],
-    ["creatorIsTeam", getBooleanEncoder()],
+    ["origin", getOriginEncoder()],
     ["metLate", getBooleanEncoder()],
     ["creatorShareSettled", getBooleanEncoder()],
     ["feeCollected", getBooleanEncoder()],
@@ -281,6 +363,41 @@ export function getCampaignEncoder(): FixedSizeEncoder<CampaignArgs> {
     ["oneSidedFees", getU64Encoder()],
     ["creatorShareReserved", getU64Encoder()],
     ["sealedFeesOpen", getU32Encoder()],
+    ["tier", getTierEncoder()],
+    ["currency", getCurrencyEncoder()],
+    ["reviewWindowSecs", getU32Encoder()],
+    ["contestStage1Secs", getU32Encoder()],
+    ["contestStage2Secs", getU32Encoder()],
+    ["turboSurchargeBps", getU16Encoder()],
+    ["turboFeeBps", getU16Encoder()],
+    ["sponsorPrizeBps", getU16Encoder()],
+    ["question", getAddressEncoder()],
+    ["sponsorPrizeLamports", getU64Encoder()],
+    ["sponsorPrizeReturned", getU64Encoder()],
+    ["sponsorsCount", getU8Encoder()],
+    ["sponsorsOpen", getU8Encoder()],
+    ["seederYes", getU64Encoder()],
+    ["seederNo", getU64Encoder()],
+    ["seederUntil", getI64Encoder()],
+    ["turboYes", getU64Encoder()],
+    ["turboNo", getU64Encoder()],
+    ["lateTurboYes", getU64Encoder()],
+    ["lateTurboNo", getU64Encoder()],
+    ["turboFee", getU64Encoder()],
+    ["turboDistributable", getU64Encoder()],
+    ["turboPaidOut", getU64Encoder()],
+    ["voucherYes", getU64Encoder()],
+    ["voucherNo", getU64Encoder()],
+    ["lateVoucherYes", getU64Encoder()],
+    ["lateVoucherNo", getU64Encoder()],
+    ["voucherToFee", getU64Encoder()],
+    ["creditUsed", getBooleanEncoder()],
+    ["coCreator", getAddressEncoder()],
+    ["coCreatorShareBps", getU16Encoder()],
+    ["coCreatorShareReserved", getU64Encoder()],
+    ["coCreatorShareSettled", getBooleanEncoder()],
+    ["vaultTokenBump", getU8Encoder()],
+    ["reserved", fixEncoderSize(getBytesEncoder(), 277)],
   ]);
 }
 
@@ -298,7 +415,7 @@ export function getCampaignDecoder(): FixedSizeDecoder<Campaign> {
     ["settleMode", getSettleModeDecoder()],
     ["voidReason", getVoidReasonDecoder()],
     ["contestStage", getContestStageDecoder()],
-    ["creatorIsTeam", getBooleanDecoder()],
+    ["origin", getOriginDecoder()],
     ["metLate", getBooleanDecoder()],
     ["creatorShareSettled", getBooleanDecoder()],
     ["feeCollected", getBooleanDecoder()],
@@ -351,6 +468,41 @@ export function getCampaignDecoder(): FixedSizeDecoder<Campaign> {
     ["oneSidedFees", getU64Decoder()],
     ["creatorShareReserved", getU64Decoder()],
     ["sealedFeesOpen", getU32Decoder()],
+    ["tier", getTierDecoder()],
+    ["currency", getCurrencyDecoder()],
+    ["reviewWindowSecs", getU32Decoder()],
+    ["contestStage1Secs", getU32Decoder()],
+    ["contestStage2Secs", getU32Decoder()],
+    ["turboSurchargeBps", getU16Decoder()],
+    ["turboFeeBps", getU16Decoder()],
+    ["sponsorPrizeBps", getU16Decoder()],
+    ["question", getAddressDecoder()],
+    ["sponsorPrizeLamports", getU64Decoder()],
+    ["sponsorPrizeReturned", getU64Decoder()],
+    ["sponsorsCount", getU8Decoder()],
+    ["sponsorsOpen", getU8Decoder()],
+    ["seederYes", getU64Decoder()],
+    ["seederNo", getU64Decoder()],
+    ["seederUntil", getI64Decoder()],
+    ["turboYes", getU64Decoder()],
+    ["turboNo", getU64Decoder()],
+    ["lateTurboYes", getU64Decoder()],
+    ["lateTurboNo", getU64Decoder()],
+    ["turboFee", getU64Decoder()],
+    ["turboDistributable", getU64Decoder()],
+    ["turboPaidOut", getU64Decoder()],
+    ["voucherYes", getU64Decoder()],
+    ["voucherNo", getU64Decoder()],
+    ["lateVoucherYes", getU64Decoder()],
+    ["lateVoucherNo", getU64Decoder()],
+    ["voucherToFee", getU64Decoder()],
+    ["creditUsed", getBooleanDecoder()],
+    ["coCreator", getAddressDecoder()],
+    ["coCreatorShareBps", getU16Decoder()],
+    ["coCreatorShareReserved", getU64Decoder()],
+    ["coCreatorShareSettled", getBooleanDecoder()],
+    ["vaultTokenBump", getU8Decoder()],
+    ["reserved", fixDecoderSize(getBytesDecoder(), 277)],
   ]);
 }
 
@@ -410,5 +562,5 @@ export async function fetchAllMaybeCampaign(
 }
 
 export function getCampaignSize(): number {
-  return 512;
+  return 1024;
 }

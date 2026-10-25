@@ -2,15 +2,24 @@
  * Purpose: every refusal of the admin and team instructions with its exact error (X0.7): a signer
  *          without the role, the team rules, the zero keys, each creation parameter past its
  *          bound, and a bad slot or bad data in every config instruction.
- * Version: 0.0.1
- * Sprint:  02 (pot core on Pinocchio); lane B
+ * Version: 0.1.0 (Sprint 23: the six section setters in the admin-only and the slot checks; the v2 parameters)
+ * Sprint:  02 (pot core on Pinocchio); lane B; 23
  */
 import { describe, expect, test } from "bun:test";
 import { AccountRole, generateKeyPairSigner, type Instruction } from "@solana/kit";
 
 import { ALL_CEILINGS, ALL_FLOORS, expectRefused, lookAlikeConfig, OUT_OF_RANGE, ZERO } from "./admin-helpers";
 import type { BrotErrorName } from "./errors";
-import { DEFAULT_PARAMS, initConfig, readConfig, setTeam } from "./flows";
+import {
+  DEFAULT_LIMITS,
+  DEFAULT_PARAMS,
+  DEFAULT_SCHEDULE,
+  DEFAULT_SWITCHES,
+  DEFAULT_TIERS,
+  initConfig,
+  readConfig,
+  setTeam,
+} from "./flows";
 import * as I from "./instructions";
 import * as P from "./program";
 import { createWorld, expectOk, fundedWallet, send } from "./setup";
@@ -26,6 +35,12 @@ describe("admin instructions", () => {
       const instructions: [string, Instruction][] = [
         ["set_team", await I.setTeamIx(who, [who.address])],
         ["set_creation_params", await I.setCreationParamsIx(who, ALL_CEILINGS)],
+        ["set_tiers", await I.setTiersIx(who, DEFAULT_TIERS)],
+        ["set_schedule", await I.setScheduleIx(who, DEFAULT_SCHEDULE)],
+        ["set_limits", await I.setLimitsIx(who, DEFAULT_LIMITS)],
+        ["set_roles", await I.setRolesIx(who, { credits_authority: who.address })],
+        ["set_switches", await I.setSwitchesIx(who, DEFAULT_SWITCHES)],
+        ["set_kind_params", await I.setKindParamsIx(who, { slots: [1n, 0n, 0n, 0n, 0n, 0n, 0n, 0n] })],
         ["set_fee_recipient", await I.setFeeRecipientIx(who, who.address)],
         ["transfer_admin", await I.transferAdminIx(who, who.address)],
         ["resume_entries", await I.resumeEntriesIx(who)],
@@ -117,6 +132,12 @@ describe("admin instructions", () => {
     const instructions: [string, Instruction][] = [
       ["set_team", await I.setTeamIx(admin, [member.address])],
       ["set_creation_params", await I.setCreationParamsIx(admin, DEFAULT_PARAMS)],
+      ["set_tiers", await I.setTiersIx(admin, DEFAULT_TIERS)],
+      ["set_schedule", await I.setScheduleIx(admin, DEFAULT_SCHEDULE)],
+      ["set_limits", await I.setLimitsIx(admin, DEFAULT_LIMITS)],
+      ["set_roles", await I.setRolesIx(admin, { house_opener: member.address })],
+      ["set_switches", await I.setSwitchesIx(admin, DEFAULT_SWITCHES)],
+      ["set_kind_params", await I.setKindParamsIx(admin, { slots: [0n, 0n, 0n, 0n, 0n, 0n, 0n, 9n] })],
       ["set_fee_recipient", await I.setFeeRecipientIx(admin, wallet)],
       ["transfer_admin", await I.transferAdminIx(admin, member.address)],
       ["accept_admin", await I.acceptAdminIx(member)],

@@ -47,7 +47,13 @@ export const EXTRA_RULES: RuleCase[] = [
       const seeds = [new TextEncoder().encode("entry"), key.encode(campaign), key.encode(baker.address)];
       const [entry, bump] = await getProgramDerivedAddress({ programAddress: P.PROGRAM_ID, seeds });
       const other = (await generateKeyPairSigner()).address;
-      const fields = { tag: P.AccountTag.Entry, version: 1, bump, campaign: other, baker: baker.address };
+      const fields = {
+        tag: P.AccountTag.Entry,
+        version: P.LAYOUT_VERSION.Entry,
+        bump,
+        campaign: other,
+        baker: baker.address,
+      };
       await setAccount(env.rpc, entry, { lamports: SOL, data: encode(ENTRY, fields), owner: P.PROGRAM_ID });
       const ix = await I.joinCampaignIx(baker, campaign, P.BTC_USD_ACCOUNT, { side: P.Side.Yes, amount: SOL / 10n });
       return send(env.rpc, env.payer, [ix]);

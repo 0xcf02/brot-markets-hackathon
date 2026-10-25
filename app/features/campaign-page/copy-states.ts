@@ -26,6 +26,8 @@ export const VOID_REASON: Record<VoidReason, string> = {
     "The price feed stopped updating before the deadline, so the result can't be proven either way. Every entry is refunded rather than the campaign resolving NO.",
   [VoidReason.TeamHouseFailure]: "The team recorded this void in review: the cause was Brot's.",
   [VoidReason.TeamOutsideCause]: "The team recorded this void in review: the cause was outside Brot.",
+  // V5 (Sprint 25): recorded only by the creator's cancel, which no campaign can reach yet.
+  [VoidReason.CreatorCancelled]: "The creator cancelled this campaign before its first entry.",
 };
 
 export const WAITING = "Waiting for payout";

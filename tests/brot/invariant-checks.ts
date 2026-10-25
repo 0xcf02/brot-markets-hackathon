@@ -141,11 +141,12 @@ const i13: Check = (c, v) => {
   return null;
 };
 
-/** I14: a paid opening moves prize + fee into the vault; a team opening moves nothing but its rent. */
+/** I14: a paid opening (a team key's too) moves prize + fee into the vault; a free one nothing but its rent. */
 const i14: Check = (c, v) => {
   if (!v.campaign) return null;
   const paid = v.campaign.opening_paid_lamports;
-  if (c.team) return paid === 0n && v.campaign.prize_lamports === 0n ? null : `team opening paid ${paid}`;
+  if (c.prize + c.openingFee === 0n)
+    return paid === 0n && v.campaign.prize_lamports === 0n ? null : `free opening paid ${paid}`;
   return paid === v.campaign.prize_lamports + v.campaign.opening_fee_lamports && paid === c.prize + c.openingFee
     ? null
     : `opening paid ${paid}, prize and fee ${c.prize + c.openingFee}`;

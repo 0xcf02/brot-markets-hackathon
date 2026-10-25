@@ -4,8 +4,8 @@
  *          entry (read at every join), the open-campaign valve and the SOL/USD read act from the
  *          next call on; every change raises `params_version` by one, and an opening signs the
  *          version it previewed.
- * Version: 0.0.2
- * Sprint:  02 (pot core on Pinocchio); lane B. 03 (`params_version`), lane F
+ * Version: 0.1.0 (Sprint 23: the opening's price, split and creator share are the Loaf tier's, `admin_set_tiers`)
+ * Sprint:  02 (pot core on Pinocchio); lane B. 03 (`params_version`), lane F; 23
  */
 import { describe, expect, test } from "bun:test";
 import type { Address } from "@solana/kit";
@@ -14,12 +14,14 @@ import {
   DEFAULT_PARAMS,
   initConfig,
   join,
+  loafOnly,
   openedCampaign,
   openingLamports,
   openPriceCampaign,
   readCampaign,
   readConfig,
   SOL_CHARGED,
+  tier,
 } from "./flows";
 import * as I from "./instructions";
 import * as P from "./program";
@@ -59,19 +61,26 @@ async function withOpenCampaign() {
     version += 1;
     expect((await readConfig(w)).params_version).toBe(version);
   };
+  // Since Sprint 23 the opening's price, split and creator share are the Loaf tier's: their setter raises it too.
+  const setLoaf = async (price: bigint, prizeBps: number, shareBps: number) => {
+    expectOk(await send(w, [await I.setTiersIx(admin, loafOnly(tier(price, prizeBps, shareBps)))]));
+    version += 1;
+    expect((await readConfig(w)).params_version).toBe(version);
+  };
   const signed = (over: Partial<I.OpenArgs>) => ({ expectedParamsVersion: version, ...over });
   const open = (over: Partial<I.OpenArgs> = {}) => openPriceCampaign(w, creator, signed(over));
   const opened = (over: Partial<I.OpenArgs> = {}) => openedCampaign(w, creator, signed(over));
-  return { w, admin, creator, old, setParams, open, opened };
+  return { w, admin, creator, old, setParams, setLoaf, open, opened };
 }
 
 describe("creation params apply to future campaigns only", () => {
   test("an open campaign keeps the fees, the share and the price age it copied; a new one takes the new", async () => {
-    const { w, old, setParams, opened } = await withOpenCampaign();
+    const { w, old, setParams, setLoaf, opened } = await withOpenCampaign();
     const before = accountData(w, old.campaign);
     expect(copied(w, old.campaign)).toEqual(FOUNDERS);
 
-    await setParams({ fee_bps: 500, one_sided_fee_bps: 50, creator_share_bps: 40, campaign_max_age: 60 });
+    await setParams({ fee_bps: 500, one_sided_fee_bps: 50, campaign_max_age: 60 });
+    await setLoaf(500n, 9_000, 40);
     expect(accountData(w, old.campaign)).toEqual(before); // not one byte of it moved
     expect((await readConfig(w)).open_campaigns).toBe(1); // a counter, not a parameter
 
@@ -82,9 +91,9 @@ describe("creation params apply to future campaigns only", () => {
   });
 
   test("the opening fee in US$ and the prize share apply from the next opening on", async () => {
-    const { w, old, setParams, open, opened } = await withOpenCampaign();
+    const { w, old, setLoaf, open, opened } = await withOpenCampaign();
     const before = accountData(w, old.campaign);
-    await setParams({ opening_fee_usd: 600n, opening_prize_bps: 9_500 });
+    await setLoaf(600n, 9_500, 100);
     expectError((await open()).sent, "OpeningUsdBelowFee");
 
     const fresh = await opened({ openingUsd: 600n });

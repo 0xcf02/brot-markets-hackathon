@@ -5,12 +5,14 @@
  *          10% opening fee goes. A house-failure void refunds the fee only once an entry landed (with no entry,
  *          founder answer 8 keeps it): the summary states the branch the program will take when it knows the campaign,
  *          and the rule when it does not (review fix F6). A re-read names a proof only when one is offered (F9).
- * Version: 0.3.0 (the act from the signed byte, the second review's S1; D2: stage 1's 24 hours and the escalation)
- * Sprint:  14 (lane L14B, review fixes F6 and F9; D2; the second review's S1)
+ * Version: 0.3.1 (Sprint 23's scaffold review: `CreatorCancelled` refused as a signed reason; 0.3.0, the act from the
+ *          signed byte, the second review's S1; D2: stage 1's 24 hours and the escalation)
+ * Sprint:  14 (lane L14B, review fixes F6 and F9; D2; the second review's S1); 23
  */
 import type { Instruction } from "@solana/kit";
 
 import { TEAM_OPEN_CONTEST_DISCRIMINATOR } from "../idl/generated/instructions";
+import { BrotMarketsInstruction as B } from "../idl/generated/programs";
 import type { Campaign } from "../read/accounts";
 import { bytesToHex } from "../read/bytes";
 import { ContestDecision, ContestStage, PROGRAM_ID, Status, SYSTEM_PROGRAM_ID, VoidReason } from "../read/constants";
@@ -18,6 +20,17 @@ import { formatUtc } from "../read/format";
 import { TEAM_VOID_REASONS } from "./decide-contest";
 
 type Slots = Record<string, { address: string }>;
+
+/**
+ * Why a team void or an admin decision is refused for its signed reason: `CreatorCancelled` (byte 6) is the creator's
+ * cancel's alone, and the program refuses it from a team key or the admin (`BadInstructionData`,
+ * `void_reason::signed_reason`; Sprint 23's scaffold review). `null` for any other instruction or reason.
+ */
+export function signedReasonProblem(type: B, data: { reason?: unknown; voidReason?: unknown }): string | null {
+  const reason = type === B.TeamVoidCampaign ? data.reason : type === B.AdminDecideContest ? data.voidReason : null;
+  if (reason !== VoidReason.CreatorCancelled) return null;
+  return "the program refuses CreatorCancelled as a team's or the admin's void reason (BadInstructionData)";
+}
 
 /** A void reason's class decides the 10% opening fee (the program's `void_reason.rs`). */
 const HOUSE_FAILURES: readonly VoidReason[] = [VoidReason.MissedWindow, VoidReason.TeamHouseFailure];

@@ -127,7 +127,7 @@ export function createChainWatch(
         exposureHigh(exposureOf(view.vaults), view.campaigns.length, thresholds),
         openingsPerHour(view.campaigns, now, thresholds),
         solUsdStale(view.solUsd, view.config, now),
-        ...teamOpenings(view.campaigns, now, thresholds),
+        ...teamOpenings(view.campaigns, now, thresholds, view.config),
         ...metLateNo(view.campaigns),
         ...reservedCreditsOld(view.campaigns, now, thresholds),
         ...contestsOpened(view.campaigns),

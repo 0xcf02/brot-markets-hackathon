@@ -14,7 +14,7 @@ import { address, generateKeyPairSigner, type KeyPairSigner } from "@solana/kit"
 
 import { configAddress, decodeGlobalConfig, isTeamKey, type GlobalConfig } from "@brot/sdk/read";
 
-import { initializeConfig, readInitParams, setTeam } from "./deploy/initialize";
+import { initializeConfig, readInitParams, readInitSections, setTeam } from "./deploy/initialize";
 import { clusterArgs, openCluster, type ClusterName } from "./validator/clusters";
 import { isolateOrExit } from "./validator/isolate";
 import { derivedSigner, keypairFromEnv } from "./validator/keys";
@@ -59,7 +59,14 @@ async function localSession(): Promise<Session> {
   ]);
   for (const s of [payer, team, admin]) await airdrop(rpc, s.address, 1_000n * SOL);
   const params = readInitParams("deploy/devnet/init-params.json");
-  const plan = { authority: world.upgradeAuthority, admin: admin.address, feeRecipient: admin.address, params };
+  const sections = readInitSections("deploy/devnet/init-params.json");
+  const plan = {
+    authority: world.upgradeAuthority,
+    admin: admin.address,
+    feeRecipient: admin.address,
+    params,
+    sections,
+  };
   await initializeConfig(rpc, world.upgradeAuthority, plan);
   await setTeam(rpc, admin, admin, [team.address]);
   return {

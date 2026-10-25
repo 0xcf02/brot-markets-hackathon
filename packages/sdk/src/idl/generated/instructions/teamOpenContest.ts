@@ -50,8 +50,8 @@ export type TeamOpenContestInstruction<
   TAccountTeamMember extends string | AccountMeta<string> = string,
   TAccountConfig extends string | AccountMeta<string> = string,
   TAccountCampaign extends string | AccountMeta<string> = string,
-  TAccountEventAuthority extends string | AccountMeta<string> = "CmNehEdy55jRh7waxt2u5vbwLwe3jmRuZXv3AHi1qGwx",
-  TAccountProgram extends string | AccountMeta<string> = "5Rx8o5c5frxqF17mZwvTFg36ZcW5xU12ePojqDbj9n8o",
+  TAccountEventAuthority extends string | AccountMeta<string> = "DVvE7sdkHdojbdTMPTDyiDcWKM68njuYRnNMkf7gA7B3",
+  TAccountProgram extends string | AccountMeta<string> = "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
   TRemainingAccounts extends readonly AccountMeta<string>[] = [],
 > = Instruction<TProgram> &
   InstructionWithData<ReadonlyUint8Array> &
@@ -162,7 +162,7 @@ export function getTeamOpenContestInstruction<
   // Resolve default values.
   if (!accounts.eventAuthority.value) {
     accounts.eventAuthority.value =
-      "CmNehEdy55jRh7waxt2u5vbwLwe3jmRuZXv3AHi1qGwx" as Address<"CmNehEdy55jRh7waxt2u5vbwLwe3jmRuZXv3AHi1qGwx">;
+      "DVvE7sdkHdojbdTMPTDyiDcWKM68njuYRnNMkf7gA7B3" as Address<"DVvE7sdkHdojbdTMPTDyiDcWKM68njuYRnNMkf7gA7B3">;
   }
   if (!accounts.program.value) {
     accounts.program.value = programAddress;

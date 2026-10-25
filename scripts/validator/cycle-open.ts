@@ -24,6 +24,7 @@ import {
   openingQuote,
   vaultAddress,
 } from "@brot/sdk/read";
+import { openingParams } from "@brot/sdk/read";
 import { buildJoinCampaign, buildOpenCampaign, randomCampaignId } from "@brot/sdk/tx";
 
 import { check, sol, type Session } from "../devnet";
@@ -57,7 +58,7 @@ export async function previewOpening(s: Session, openingUsd: bigint) {
   await s.freshPrices();
   const config = await s.config();
   const solUsd = (await account(s.rpc, SOL_USD_ACCOUNT))!;
-  const quote = openingQuote({ params: config.params, openingUsd, solUsd, clock: await clock(s.rpc) });
+  const quote = openingQuote({ params: openingParams(config), openingUsd, solUsd, clock: await clock(s.rpc) });
   const [campaignRent, vaultRent] = [await rentFor(s.rpc, ACCOUNT_LEN.campaign), await rentFor(s.rpc, 0)];
   const debit = openingDebit({
     payment: quote.paid,

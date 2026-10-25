@@ -8,15 +8,18 @@
  *          Sprint 14, a contest opened (at stage 1, and again at stage 2) and a stage 2 with less than six hours left
  *          before it lapses with no decision. Each finding names its alert kind; `once` findings fire once per
  *          campaign (per stage) per process.
- * Version: 0.2.0 (Sprint 14: the contest's alerts)
- * Sprint:  07 carry-over (alerts declared, not emitted, in Sprint 07); 14 (lane L14K)
+ * Version: 0.2.2 (Sprint 23's scaffold: a team key's paid opening, now origin `Paid`, still raises the alert; its
+ *          review: through the SDK's `openedByTeam` and the config's team)
+ * Sprint:  07 carry-over (alerts declared, not emitted, in Sprint 07); 14 (lane L14K); 23
  */
 import {
   ContestStage,
+  openedByTeam,
   Outcome,
   SOL_USD_FEED_HEX,
   Status,
   readPriceUpdate,
+  teamOf,
   type FetchedAccount,
   type GlobalConfig,
 } from "@brot/sdk/read";
@@ -73,9 +76,20 @@ export function exposureHigh(total: bigint, campaigns: number, t: WatchThreshold
   return { kind: "exposure_high", key: "vaults", detail };
 }
 
-export function teamOpenings(campaigns: readonly OpenCampaign[], now: bigint, t: WatchThresholds): Finding[] {
+/**
+ * Each recent opening by a team key: a free one (origin `House`), or a paid one by a key in the config's team (origin
+ * `Paid` since Sprint 23, V5-PROGRAM-SPEC section 5.1).
+ */
+export function teamOpenings(
+  campaigns: readonly OpenCampaign[],
+  now: bigint,
+  t: WatchThresholds,
+  config: GlobalConfig | null = null,
+): Finding[] {
+  const team = config === null ? [] : teamOf(config);
+  const byTeam = (c: OpenCampaign["campaign"]) => openedByTeam(c, team);
   return campaigns
-    .filter(({ campaign: c }) => c.creatorIsTeam && now - c.opensAt <= t.teamOpeningLookbackSeconds)
+    .filter(({ campaign: c }) => byTeam(c) && now - c.opensAt <= t.teamOpeningLookbackSeconds)
     .map(({ address, campaign: c }) => ({
       kind: "team_key_opening" as const,
       key: address,
