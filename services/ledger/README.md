@@ -4,80 +4,115 @@ What the chain cannot give back, kept off-chain (V5-PROGRAM-SPEC 1.0 §9.1, §9.
 file per domain (`bun:sqlite`, WAL), each a registered K-05 exception (`K-05-REGISTER.md`), on loopback
 (127.0.0.1:4203), under its own identity (`brot-ledger`), with a nightly backup. It holds no key that can move money and
 never prepares, signs or sends a payout itself: the payouts are commands a person runs (`scripts/payouts/`), and each
-signing file is run, or signed, by a person with the payer's own wallet (A-1).
+plan is signed by a person with the payer's own wallet, through one fixed, committed signer (A-1).
 
 ## Domains
 
 | File | Holds | Built in |
 |---|---|---|
 | `prices.sqlite` | SOL/USD at a fixed cadence, each row with its source; a person's prices for gaps | Sprint 31 |
-| `payouts-bd.sqlite`, `payouts-sponsor-bd.sqlite`, `payouts-seeder-rebate.sqlite`, `payouts-vouchers.sqlite` | One payout ledger per program: batches, lines, fundings, the scan's place | Sprint 31 |
+| `payouts-bd.sqlite`, `payouts-sponsor-bd.sqlite`, `payouts-seeder-rebate.sqlite`, `payouts-vouchers.sqlite` | One payout ledger per program: batches, lines (SOL, or USDC for the BD's fixed pay), fundings, the scan's place | Sprint 31 |
 | `bd.sqlite`, `sponsors.sqlite`, `crumbs.sqlite`, `levain.sqlite` | A log of team-signed records (`src/records.ts`), which Sprint 32's engines and Sprint 33's pages fill | The log, Sprint 31 |
 
 Each file carries its own `application_id` and version and a `ledger_meta` naming its domain (and a payout ledger's
 program and memo prefix), so none opens as another's, the indexer's file and the referral ledger included.
 
+**The record log.** A record is the text a team key signed: a first line `brot-ledger-record/1 <domain>`, then the
+record's canonical JSON (domain, kind, subject, body, time). A signature is used once, the record's time must be within
+the last 10 minutes (a minute ahead at most), and each row is chained to the one before by SHA-256. `verifyChain`
+re-checks every hash and every signature; each nightly backup publishes each log's head and checks the previous one still
+holds, so a log re-hashed whole after a backup is caught.
+
 ## The price ledger
 
 `LEDGER_PRICE_SOURCE=chain` reads the sponsored SOL/USD account (`7Avi…HmyE`, the account every join reads) at
-`finalized` through `LEDGER_PRICE_RPC_URL` (a credential), decoded by the SDK (owner, layout, full verification, feed);
-`hermes` reads Pyth's price service through `LEDGER_HERMES_API_KEY` (a credential); one read every
-`LEDGER_PRICE_POLL_MS` (15 s by default, a working value to confirm), kept once per publish time. **Hermes was not
-checked live with a key**: the source is built to Pyth's documentation (the key in the `Authorization` header,
-`/v2/updates/price/latest` and `/v2/updates/price/<publish_time>`) and tested on a fake. A gap neither source fills is a
-person's to add, from a named source (`bun scripts/ledger/price-add.ts`).
+`finalized` through `LEDGER_PRICE_RPC_URL` (a credential, `https://` only), after checking the RPC's genesis hash against
+`LEDGER_CLUSTER` (as the keeper does); `hermes` reads Pyth's price service through `LEDGER_HERMES_API_KEY` (a
+credential); one read every `LEDGER_PRICE_POLL_MS` (15 s by default, a working value to confirm), kept once per publish
+time. With no new row for 120 s, `/healthz` answers 503 `stale` and the service writes a `ledger_price_stale` alert line
+(runbook `deploy/vps/runbooks/ledger-price-stale.md`).
+
+**Gaps.** The chain cannot give back an account's past bytes. `scripts/ledger/price-backfill.ts` asks Hermes for each
+time of a range that no recorded price covers (the key from the environment only); **Hermes was not checked live with a
+key**: the source is built to Pyth's documentation (the key in the `Authorization` header, `/v2/updates/price/latest`
+and `/v2/updates/price/<publish_time>`) and tested on a fake. A short gap may be a person's price
+(`scripts/ledger/price-add.ts`): from a named source with a note, at the feed's exponent (−8), within 15% of the recorded
+prices within 6 h (both working values, to confirm), never in the future, and `--by` an operator id (`role:cto`,
+`role:ops`, `role:admin`, `role:team` or `key:<short fingerprint>`), never a person's name.
 
 **The valuation rule of each use** (`src/prices/valuation.ts`):
 
 - a join is worth the `usd_micros` the program recorded at entry, locked; only a PRICE_MISSING join takes the ledger's
-  price nearest its block time within 120 s (the config's `entry_price_max_age`), the latest at or before it first, then
-  the earliest after, then a person's; otherwise it is held, never valued at zero (`src/prices/crumbs-fill.ts` fills the
-  indexer's Crumbs inputs this way);
-- the BD bands and the US$1M of the fixed pay count the month's joins of the BD's creators, each valued as a join;
-- the fixed US$1,000 is paid in SOL at the price nearest the statement's cut-off;
+  price nearest its block time within the config's `entry_price_max_age`, the latest at or before it first, then the
+  earliest after, then a person's; a recorded price wider than the config's `max_price_conf_bps` is never used;
+  otherwise it is held, never valued at zero (`src/prices/crumbs-fill.ts` fills the indexer's Crumbs inputs this way);
+- the BD bands and the US$1M test of the fixed pay count the month's joins of the BD's creators, each valued as a join;
+- the fixed US$1,000 takes no price: it is paid directly in USDC, never converted to SOL (Ronaldo, 2026-10-25);
 - the Levain goals count the creator's joins, each valued as a join.
 
 ## The weekly payout pipeline
 
 Generalized from the referral routine: per program a memo prefix (`brot-bd`, `brot-sponsor-bd`, `brot-seeder-rebate`,
-`brot-voucher`) and a ledger. Each week, for each program:
+`brot-voucher`) and a ledger, named `payouts-<program>.sqlite`. Each week, for each program:
 
 1. **Approve.** `prepare --dry-run` reads the program's statement (a JSON file its engine writes, Sprint 32: each wallet
-   with what it has earned so far), syncs the ledger with the payer's history, and prints the batch and its **funding**:
-   the batch's total plus a small reserve (a network fee per line, a voucher's rent per voucher, the payer's own minimum),
-   and what the multisig must send the payer, only what it lacks, under `brot-funding:<program>:<batch>` (Ronaldo,
-   2026-10-25). The operations wallet receives only that; the voucher authority only the week's Crumbs fund.
-2. **Fund.** The multisig sends it (a Squads proposal the team prepares; Sprint 33's panel).
-3. **Prepare.** `prepare` again, once the payer holds what the batch needs (refused before): the ledger's rows and, in
-   `--out`, the summary and the signing file. For a transfer program, a Bash file a person runs once where the operations
-   wallet signs (it refuses another cluster, another signer and a wallet not funded yet); for the voucher batches, a JSON
-   file the voucher authority signs in the panel (`voucher_load` is a stub until Sprint 27, so it cannot be signed yet).
-4. **Record.** `record` reads the payer's history and books each line by its memo, and each funding by its own.
-5. **Report.** `report` writes the public report: wallets and amounts, the batch's total, the funding asked and received.
+   with what it has earned so far, and for a BD its fixed pay in USDC as `earned_usdc`), syncs the ledger with the
+   payer's history, and prints the batch, the **digest of its lines** and its own **funding**: what this batch needs (its
+   SOL lines, a network fee per line, a voucher's rent per voucher, a USDC account's rent per fixed pay that creates one)
+   and, for the fixed pays, its USDC, less what the multisig vault already sent under `brot-funding:<program>:<batch>`,
+   plus what keeps the payer at its own minimum beside its other programs' open batches (Ronaldo, 2026-10-25). The
+   operations wallet receives only that; the voucher authority only the week's Crumbs fund, the vouchers' rent (back
+   when a voucher is spent or reclaimed) and the fees.
+2. **Fund.** The multisig vault sends it, SOL and USDC, under that memo (a Squads proposal; Sprint 33's panel). Only the
+   vault named by `--multisig` counts; anyone else's transfer is kept as evidence and never counted.
+3. **Prepare.** `prepare --approved <digest> --out <dir>` once this batch's own funding is there (refused before, and
+   with any other digest). It writes the summary and the **plan** (JSON, never a script) new, each with mode 0600, in a
+   0700 directory, then records the batch with the plan's SHA-256 and its NOT_AFTER time (24 h by default,
+   `--valid-hours` 1 to 168); a failed record removes the files.
+4. **Sign.** Where the operations wallet signs, once: `scripts/payouts/sign.ts --plan <file> --sha256 <hex>`. It checks
+   every field of the plan, the cluster and the signer through the CLI, NOT_AFTER against the chain's clock, the payer's
+   history back to the prepare slot (a memo of this batch or a later one refuses it: a replay), the vault's funding read
+   back on-chain, the payer's balance, and for a fixed pay the mint (the cluster's, `src/config.ts`), its 6 decimals, the
+   source (the payer's own USDC account) and each receiving account's derivation. Then one `solana transfer` per SOL line
+   and one `spl-token transfer` per USDC line, each value its own argument. The voucher batches are signed in the panel.
+5. **Record.** `record --multisig <vault>` reads the payer's history (and its USDC account's) and books each line by its
+   memo, and each funding by its own.
+6. **Report.** `report` writes the public report: wallets and amounts in SOL and the fixed pay in USDC (the voucher
+   batches in totals only), the batch's totals, the funding asked and received.
 
-No program adds another's amounts up and no command holds a line back for a cap: the 40% cap on what leaves Brot's fee is
-a documented rule only (§9.4, Ronaldo, 2026-10-25).
+No program adds another's amounts up and no command holds a line back for a cap: the 40% cap on what leaves Brot's fee
+(the fixed pay counted at its USD value) is a documented rule only (§9.4, Ronaldo, 2026-10-25).
 
 ```bash
 # As the ledger's user; the RPC URL from a credential file, never on the command line.
 PAYOUTS_RPC_URL_FILE=<file> bun scripts/payouts/prepare.ts --program bd --ledger <dir>/payouts-bd.sqlite \
-  --payer <operations wallet> --statement <bd-statement.json> --dry-run [--new-ledger]
+  --payer <operations wallet> --multisig <vault> --statement <bd-statement.json> --dry-run [--new-ledger]
 PAYOUTS_RPC_URL_FILE=<file> bun scripts/payouts/prepare.ts --program bd --ledger <dir>/payouts-bd.sqlite \
-  --payer <operations wallet> --statement <bd-statement.json> --out <dir> [--new-ledger]
-SIGNER=usb://ledger RPC_URL_FILE=<file> bash bd-batch-<n>.sh           # where the operations wallet signs, ONCE
-PAYOUTS_RPC_URL_FILE=<file> bun scripts/payouts/record.ts --program bd --ledger <file> --payer <wallet> [--cancel <n>]
-bun scripts/payouts/report.ts --program bd --ledger <file> --batch <n> --out <public file>
+  --payer <operations wallet> --multisig <vault> --statement <bd-statement.json> --approved <digest> --out <dir>
+SIGNER=usb://ledger PAYOUTS_RPC_URL_FILE=<file> bun scripts/payouts/sign.ts --plan bd-batch-<n>.json --sha256 <hex>
+PAYOUTS_RPC_URL_FILE=<file> bun scripts/payouts/record.ts --program bd --ledger <file> --payer <wallet> \
+  --multisig <vault> [--cancel <n>]
+bun scripts/payouts/report.ts --program bd --ledger <file> --batch <n> --out <new file, mode 0600>
 ```
+
+On a local cluster `PAYOUTS_USDC_MINT` names the USDC mint; devnet's and mainnet's come from `src/config.ts`. The
+signer's `spl-token` flags and its creation of a missing account follow the CLI's documentation and are confirmed on
+devnet at gate G-devnet, before any mainnet batch.
 
 ## Run, back up, test
 
 ```bash
 cp services/ledger/.env.example /path/outside/repo/ledger.env   # fill it there, never in the repository
-LEDGER_DATA_DIR=/path/outside/repo LEDGER_PRICE_RPC_URL=... bun services/ledger/src/main.ts
+LEDGER_DATA_DIR=/path/outside/repo LEDGER_PRICE_RPC_URL=https://... bun services/ledger/src/main.ts
 curl -s http://127.0.0.1:4203/healthz
 LEDGER_DATA_DIR=... LEDGER_BACKUP_DIR=... bun services/ledger/src/backup.ts   # the nightly hook
 bun test services/ledger
 ```
+
+**Backups.** Each night every domain file is copied by `VACUUM INTO` under a temporary name, checked by
+`PRAGMA integrity_check` and renamed (mode 0600), with the record logs' heads in `record-heads.json`. The last 14 day
+folders are kept, today's included (`BACKUP_KEEP_DAYS`, one number, no variable); the server's own 30-day backups apply on
+top. No ledger row is ever deleted: only the dated copies are pruned.
 
 The units are `deploy/vps/brot-ledger.service` and `brot-ledger-backup.{service,timer}`, written, not installed (gate
 G-server; their headers list the steps). The privacy review of what these files tie to wallets is in the sprint's
