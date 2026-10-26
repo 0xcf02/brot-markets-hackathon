@@ -1,4 +1,26 @@
-# Keeper (Sprints 06 and 07)
+# Keeper (Sprints 06 and 07; keeper v5, Sprint 31)
+
+## Keeper v5 (Sprint 31)
+
+- **Mainnet-capable.** `KEEPER_CLUSTER` is `devnet`, `local` or `mainnet`; the start reads the RPC's genesis hash and
+  refuses another cluster (`cluster-check.ts`), so a mistyped URL never sends on the wrong one. The program id is the
+  SDK's. On mainnet, price campaigns still need the keeper's own proofs through Hermes (the paid plan, the founders'
+  decision): not built here.
+- **The new settlement steps** (`settle-plan-v5.ts`, `settle-v5.ts`): each finalized campaign's open `PrizeSponsor`s get
+  `settle_sponsor_prize` (the close waits for `sponsors_open` = 0); each voucher past its expiry gets `voucher_reclaim`,
+  back to its stored loader; the Turbo is paid or refunded inside `settle_entry`, which takes its new fee-vault account
+  through an injected builder once one exists. Each step's builder is **injected** (`v5-builders.ts`): while the
+  instruction is a stub (`settle_sponsor_prize` until Sprint 26, `voucher_reclaim` and the fee vault until 27,
+  `house_open_campaign` until 25) its step is off, never planned into a transaction, and the start's `v5-steps` line names
+  it. The rule: the P sprint that lands an instruction lands its builder in `@brot/sdk/tx`, and the O lane's sprint then
+  active (31, 32 or 33) wires it into `SDK_V5_BUILDERS`.
+- **The house opener** (`KEEPER_MODE=house`, `house-*.ts`): its own process, unit (`deploy/vps/brot-house-opener.service`,
+  identity `brot-house`, health on 127.0.0.1:4211) and key (the config's `house_opener`, a role that can do nothing but
+  open and cancel house campaigns). Each cycle it opens the due periods of the team's schedule (`KEEPER_HOUSE_SCHEDULE`;
+  `house-schedule.example.json`, placeholder values), in the kinds the config opens to the house: it persists the
+  period's id first (`KEEPER_HOUSE_STATE`), looks for the campaign on-chain, then simulates and sends, so a retry never
+  opens twice; `house_open_failed` (its runbook in `deploy/vps/runbooks/`) names a refusal or a failure. The
+  `team_key_opening` alert says whether the house opener opened a campaign (`houseOpener`).
 
 Watches the devnet program, resolves an open campaign when the program's reader says it can, and, when settlement is
 switched on, carries every campaign through to its close. It keeps no state of its own beyond retry timers and alert

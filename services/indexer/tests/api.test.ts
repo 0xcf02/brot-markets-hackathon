@@ -98,7 +98,11 @@ run(
   BAKER,
 );
 run(
-  `INSERT INTO campaigns VALUES (?, 1, '42', 'PriceTouch', 'Above', '00', ?, '150', '0', ?, 0, 100, 1, 1000, 100, '500',
+  `INSERT INTO campaigns (address, opening, id, kind, direction, feed_id, metric_account, target, epoch, creator,
+   creator_is_team, creator_share_bps, template_version, fee_bps, one_sided_fee_bps, opening_usd, opening_paid_lamports,
+   opening_price, opening_price_exponent, prize_lamports, opening_fee_lamports, status, outcome, void_reason,
+   settle_mode, pool_yes, pool_no, entries_open, opens_at, entries_close_at, deadline_at, review_ends_at, closed,
+   last_seq, updated_slot, listed, rank) VALUES (?, 1, '42', 'PriceTouch', 'Above', '00', ?, '150', '0', ?, 0, 100, 1, 1000, 100, '500',
    '4000000000', '11000000000', -8, '3600000000', '400000000', 'Paid', 'Yes', NULL, 'Split', '3000000000', '1000000000',
    2, 1800000100, 1800000500, 1800000600, NULL, 0, 4, 130, 1, NULL)`,
   CAMPAIGN,
@@ -140,11 +144,15 @@ describe("the indexer's read routes", () => {
     expect(RecentActivitySchema.parse(await body("/api/v1/activity")).items).toHaveLength(2);
   });
 
-  test("a wallet's sides, its count and what reached it", async () => {
-    const w = WalletEntriesSchema.parse(await body(`/api/v1/wallets/${BAKER}/entries`));
+  test("a wallet's sides, its count and what reached it: Sprint 08's public chain data, no v5 field", async () => {
+    const raw = (await body(`/api/v1/wallets/${BAKER}/entries`)) as { items: Record<string, unknown>[] };
+    const w = WalletEntriesSchema.parse(raw);
     expect(w.items).toEqual([
       expect.objectContaining({ id: "42", yes: "3000000000", no: "0", entries: 1, received: "3891000000" }),
     ]);
+    // The only wallet route, unchanged since Sprint 08: no Crumbs, no USD value or sum, no v5 flag.
+    const sprint08 = ["campaign", "opening", "id", "kind", "status", "outcome", "yes", "no", "entries", "received"];
+    expect(Object.keys(raw.items[0]!).sort()).toEqual([...sprint08, "first_slot", "last_slot"].sort());
     expect(WalletEntriesSchema.parse(await body(`/api/v1/wallets/${NOBODY}/entries`)).items).toEqual([]);
   });
 

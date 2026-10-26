@@ -3,9 +3,12 @@
  *          on the primary, when its secret is set), and runs one cycle every KEEPER_CYCLE_MS (60 s by default): the
  *          resolve task, the settlement task when KEEPER_SETTLE=on, the Pyth watch and the chain watch's alerts. A
  *          cycle that throws is logged and the loop goes on. In standby mode (KEEPER_MODE=standby) the send gate
- *          stays closed until the watchdog has taken over and the primary does not answer.
- * Version: 0.4.1 (Sprint 16: the settlement's `settle_invariant` alert; Sprints 14 and 15: the stage-1 re-read with RPC B)
- * Sprint:  07 (standby keeper and watchdog)
+ *          stays closed until the watchdog has taken over and the primary does not answer. Since keeper v5 (Sprint 31):
+ *          the start refuses an RPC of another cluster (cluster-check.ts, mainnet included), the settlement gets the
+ *          v5 builders (v5-builders.ts) and names the steps still off, and KEEPER_MODE=house runs the house opener
+ *          alone (house-main.ts).
+ * Version: 0.5.0 (Sprint 31: keeper v5; 0.4.1, Sprint 16: `settle_invariant`; Sprints 14 and 15: the stage-1 re-read)
+ * Sprint:  07 (standby keeper and watchdog); 31 (keeper v5)
  *
  * Run: KEEPER_RPC_URL=... KEEPER_KEYPAIR=/path/outside/repo.json bun services/keeper/src/main.ts
  *      KEEPER_DRY_RUN=1 simulates and never sends. KEEPER_SETTLE=on also finalizes, settles and pays.
@@ -26,6 +29,9 @@ import { setSendGate } from "./send";
 import { loadKeeperSigner } from "./signer";
 import { loadRestartSecret } from "./secret";
 import { startStandby } from "./standby-loop";
+import { checkCluster } from "./cluster-check";
+import { runHouse } from "./house-main";
+import { SDK_V5_BUILDERS, stepsOff } from "./v5-builders";
 
 const config = loadConfig();
 const ops = loadOpsConfig();
@@ -33,6 +39,9 @@ const payer = await loadKeeperSigner(config.keypairPath);
 const rpc = rpcFor(config.rpcUrl);
 const rpcB = config.rpcUrlB ? rpcFor(config.rpcUrlB) : null;
 const alerter = createAlerter();
+await checkCluster(rpc, config.cluster);
+log("v5-steps", { off: stepsOff(SDK_V5_BUILDERS) });
+if (config.mode === "house") await runHouse({ config, ops, payer, rpc, alerter, builders: SDK_V5_BUILDERS });
 const secret = config.restartSecretFile ? await loadRestartSecret(config.restartSecretFile) : null;
 const state: KeeperState = {
   cluster: config.cluster,
@@ -52,6 +61,7 @@ const cycle: CycleContext = {
     claims: new DailyClock(),
     sweepMinLamports: ops.sweepMinLamports,
     invariants: { alerter, raised: new Set() },
+    v5: SDK_V5_BUILDERS,
   },
   watch: createChainWatch(alerter, ops.thresholds, ops.idle),
   pyth: createPythWatch(config.cluster, alerter),

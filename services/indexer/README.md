@@ -1,9 +1,45 @@
-# services/indexer — the indexer (Sprint 08, slices 1 to 3)
+# services/indexer — the indexer (Sprint 08, slices 1 to 3; schema 3 for v5, Sprint 31)
 
 A copy of what the program did, in one SQLite file the indexer can rebuild from the chain (TP §4, Appendix B; proposal
 §2.7), plus one evidence table that it cannot rebuild (`feed_history`). It reads only the chain and stores nothing about
-a visitor. It serves five read routes over the file, ranks the home page, computes the points and the KPIs, writes the
-partner report, and raises one alert. Nothing it stores decides money (K-05).
+a visitor. It serves five read routes over the file (and one for the read API alone), ranks the home page, computes the
+points and the KPIs, writes the partner report, and raises one alert. Nothing it stores decides money (K-05).
+
+## Schema 3: the v5 program (Sprint 31)
+
+The v5 program has a new id (`6RQ6…oEqt`, from the SDK), so its indexer starts a **fresh file**: a file carries its
+schema version (`PRAGMA user_version` 3) and, in `meta`, the program id it was built from; a schema-2 file or one built
+from another program is refused ("rebuild the file", "start a new file"), never migrated. What schema 3 adds
+(V5-PROGRAM-SPEC 1.0 §3, §6, §9.5), every row rebuildable from the chain:
+
+- **Every v5 event** (discriminators 23 to 30) is stored and revived through the SDK's table. An event that belongs to a
+  record rather than a campaign names it in `events.subject`: a `CreditsSet` or `CreditsClosed` its creator, a voucher's
+  three events the voucher.
+- **`campaigns`** gains the opening's terms (origin, tier, currency, the review window and contest stages, the Turbo and
+  sponsor rates, the seeder window, the credit, the question) and the totals its events carry (the sponsor prizes' pot and
+  Brot's parts and what was returned, seeders, Turbo and voucher principal by side, the late totals, finalize's Turbo
+  snapshot, the Turbo paid out, the voucher principal sent to the fee vault, `FeeCollected`'s parts, a creator's cancel).
+  A `CampaignCancelled` makes the row Settled, Void for `CreatorCancelled`, refunded.
+- **`entries`**, one per join (`EntryAdded` and `VoucherUsed`), with the program's flags (TURBO, SEEDER, VOUCHER,
+  PRICE_MISSING), the Turbo, the USD value and its price time, and who joined: the creator's own wallet (`is_creator`), a
+  sponsor of this campaign (`is_sponsor`: a wallet that added a prize to it, the creator's own prize aside, or made a
+  sealed entry in it; spec §5.5 [FD 2026-10-24]), a house key (`is_house`: a team key or the house opener at that join,
+  from the last `ConfigChanged` before it; an interpretation, listed in the sprint's open questions), and whether the
+  join was late (only on a YES price result, at or after the proof's publish time, read from the block time).
+- **`settlements`** gains the sponsor's returned prize and a co-creator's part (V1), keyed by role, and each baker's
+  Turbo and voucher principal.
+- **`sponsor_prizes`** (one per added prize), **`credits`** (each creator's credits after its last grant or close),
+  **`vouchers`** (one generation per load: loaded, spent or reclaimed).
+- **`crumbs_inputs`**, the Crumbs inputs (spec §5.8, §9.3): per baker and opening finalized as a Split, the on-time losing
+  lamports it paid itself and their `usd_micros` as the program recorded them; late, seeder and voucher-funded joins
+  summed apart; the joins with PRICE_MISSING counted apart, for the ledger service's price ledger to value
+  (`services/ledger`). A baker whose late joins, read from block times, differ from the program's `LateTallied` totals
+  is held with the reason. No route serves these rows, and no Crumbs balance lives here: a balance is shown to its owner
+  only (Sprint 32, in the ledger service).
+
+The public routes add each entry's v5 flags and the new settlement roles, never a USD value. `GET
+/api/v1/openings?closed=&limit=&offset=` (1 to 1,000, 500 by default) lists each opening with the team label decided at
+its `CampaignOpened` (team-at.ts); the read API reads it to label its campaigns and does not forward it.
 
 ## What it does
 

@@ -5,9 +5,10 @@
  *          `entries_allowed` (K-11): true only while the snapshot is fresh, the program has not halted entries (its
  *          GlobalConfig, read in the snapshot) and the operator's switch (`API_ENTRIES_ALLOWED`) is on. It fails
  *          closed: a config not read, a stale or starting snapshot, or the switch off, is false. Same for every
- *          visitor: the country gate stays in the relay and the site (C9).
- * Version: 0.1.0
- * Sprint:  08 (indexer, API, relay and points)
+ *          visitor: the country gate stays in the relay and the site (C9). Since Sprint 31, `team_labels_error`: the last
+ *          read of the indexer's team labels, by error name (null when it read, `IndexerOff` when there is none).
+ * Version: 0.2.0 (Sprint 31: the team labels' error)
+ * Sprint:  08 (indexer, API, relay and points); 31
  */
 import type { RouteOptions } from "./routes";
 import type { Store } from "./store";
@@ -30,5 +31,6 @@ export function healthBody(store: Store, options: RouteOptions) {
     price_error: options.price ? options.price.lastError() : null,
     program_last_deploy_slot: snap?.deploySlot ?? null,
     entries_allowed: status === "ok" && snap?.entriesHalted === false && options.entriesSwitch !== false,
+    team_labels_error: options.labels ? options.labels.lastError() : null,
   };
 }

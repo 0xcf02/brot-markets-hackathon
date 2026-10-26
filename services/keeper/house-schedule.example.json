@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "name": "sol-usd-daily",
+      "kind": "PriceTouch",
+      "direction": "Above",
+      "feed_id": "ef0d8b6fda2ceba41da15d4095d1da392a0d2f8ed0c6c7bc0f4cfac8c280b56d",
+      "metric_account": "7AviUf9nL62mcxNbQGKm4nKDQnPjswo6c5MX4D57HmyE",
+      "target": "20000000000",
+      "start_at": 1830297600,
+      "every_secs": 86400,
+      "duration_secs": 86400
+    }
+  ]
+}

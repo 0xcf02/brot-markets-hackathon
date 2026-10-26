@@ -92,6 +92,16 @@
       "dependencies": {
         "@brot/sdk": "workspace:*",
         "@solana/kit": "~8.4.0",
+        "zod": "4.6.5",
+      },
+    },
+    "services/ledger": {
+      "name": "@brot/ledger",
+      "version": "0.1.0",
+      "dependencies": {
+        "@brot/sdk": "workspace:*",
+        "@solana/kit": "~8.4.0",
+        "zod": "4.6.5",
       },
     },
     "services/rpc": {
@@ -155,6 +165,8 @@
     "@brot/indexer": ["@brot/indexer@workspace:services/indexer"],
 
     "@brot/keeper": ["@brot/keeper@workspace:services/keeper"],
+
+    "@brot/ledger": ["@brot/ledger@workspace:services/ledger"],
 
     "@brot/rpc": ["@brot/rpc@workspace:services/rpc"],
 

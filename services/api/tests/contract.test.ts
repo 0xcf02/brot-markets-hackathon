@@ -44,11 +44,13 @@ import { createHandler, type RouteOptions } from "../src/routes";
 import { takeSnapshot, type Snapshot } from "../src/snapshot";
 import type { Store } from "../src/store";
 import { call, EVENTS, history } from "./board-kit";
+import { ZERO_CAMPAIGN } from "./campaign-kit";
 
 const AT = (c: string | number) => `${"1".repeat(31)}${c}`;
 const CHAIN = { slot: 500n, epoch: 7n, unixTimestamp: 1_800_000_000n };
 const campaign = (n: number): Campaign =>
   ({
+    ...ZERO_CAMPAIGN,
     ...{ id: BigInt(n), kind: ReaderKind.PriceTouch, status: Status.Open, outcome: Outcome.Unresolved, direction: 0 },
     ...{ creator: AT("C"), origin: Origin.Paid, poolYes: 1_000_000n, poolNo: 0n, prizeLamports: 4_500_000_000n },
     ...{

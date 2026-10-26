@@ -13,27 +13,21 @@
  *          signatures listed and read again, once per refresh until the gap closes (a skipped one gets one more read
  *          each time, and never holds the others again). Last, the points and the home page's order, from one live
  *          read (derived.ts). Nothing about a visitor is ever stored. Since Sprint 14, the referral tables are
- *          rewritten after each refresh (referral/project.ts); a failure there is named and stops nothing else.
- * Version: 0.4.0 (Sprint 16: every transaction version the cluster serves; an unreadable one is skipped and counted)
- * Sprint:  08 (indexer, API, relay and points); 14 (referral, lane L14R); 16 (the review's F1)
+ *          rewritten after each refresh (referral/project.ts); a failure there is named and stops nothing else. Since
+ *          Sprint 31, one signature's write is ingest-write.ts's, which also projects the v5 records.
+ * Version: 0.5.0 (Sprint 31: the v5 records; 0.4.0, Sprint 16: every transaction version; an unreadable one skipped)
+ * Sprint:  08 (indexer, API, relay and points); 14 (referral, lane L14R); 16 (the review's F1); 31 (indexer v3)
  */
-import {
-  decodeTransactionEvents,
-  eventCampaign,
-  eventSeq,
-  PROGRAM_ID,
-  type RpcTransaction,
-  type SolanaRpc,
-} from "@brot/sdk/read";
+import { PROGRAM_ID, type SolanaRpc } from "@brot/sdk/read";
 
 import type { Partner } from "@brot/sdk/schemas";
 
-import { jsonOf, rawOf } from "./codec";
 import type { Store } from "./db/store";
+import { signatureWriter, type Pending } from "./ingest-write";
 import { checkpointOf, keepListed, listNewer, type ListOptions } from "./listing";
 import { liveReader, type ReadLive } from "./live";
 import { refreshDerived } from "./derived";
-import { gapIn, projectAddress } from "./project";
+import { gapIn } from "./project";
 import { isFailed, isUnreadable, readTransaction } from "./read-tx";
 import { refreshReferrals } from "./referral/project";
 
@@ -62,7 +56,6 @@ export type IngestReport = {
   referralError: string | null;
 };
 
-type Pending = { signature: string; slot: number; ord: number; tries: number };
 const nameOf = (caught: unknown) => (caught instanceof Error ? caught.name : "Error");
 
 export function createIngest(rpc: SolanaRpc, store: Store, options: IngestOptions = {}) {
@@ -71,33 +64,9 @@ export function createIngest(rpc: SolanaRpc, store: Store, options: IngestOption
   const atOnce = options.atOnce ?? 4;
   const readLive = options.readLive ?? liveReader(rpc, list.timeoutMs);
   const partners = options.partners ?? (() => []);
-  const insertEvent = store.db.prepare(
-    `INSERT OR IGNORE INTO events (signature, ix_index, inner_index, slot, ord, block_time, name, campaign, seq, data,
-       raw) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  );
-
+  /** One signature's events, projections and state, together (ingest-write.ts). Returns the campaigns it touched. */
+  const write = signatureWriter(store);
   const read = (sig: string) => readTransaction(rpc, sig, list.timeoutMs);
-
-  /** One signature's events, projections and state, together. Returns the campaigns it touched. */
-  function write(p: Pending, tx: RpcTransaction): Set<string> {
-    const events = decodeTransactionEvents(tx);
-    const touched = new Set<string>();
-    store.tx(() => {
-      for (const e of events) {
-        const campaign = eventCampaign(e);
-        const seq = eventSeq(e);
-        const [ix, inner] = [Number(e.key.ixIndex), Number(e.key.innerIndex)];
-        const time = e.blockTime === null ? null : Number(e.blockTime);
-        const raw = rawOf(tx, ix, inner);
-        const n = seq === null ? null : Number(seq);
-        insertEvent.run(p.signature, ix, inner, Number(e.slot), p.ord, time, e.name, campaign, n, jsonOf(e.data), raw);
-        if (campaign !== null) touched.add(campaign);
-      }
-      store.db.run("UPDATE signatures SET state = 'done', tries = ? WHERE signature = ?", [p.tries, p.signature]);
-      for (const at of touched) projectAddress(store, at);
-    });
-    return touched;
-  }
 
   /** Reads and writes the pending signatures in chain order, `atOnce` reads in flight. */
   async function processPending(report: IngestReport, touched: Set<string>): Promise<void> {

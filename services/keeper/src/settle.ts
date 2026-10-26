@@ -6,24 +6,25 @@
  *          It re-reads the campaign and plans again, up to six rounds a cycle (tally, finalize, the entries with the
  *          creator share, the prize and the sealed fees, the fee, the close), then sweeps the fee vault to the config's
  *          fee recipient. Every step is the program's to accept: a second keeper, or a retry, gets the program's
- *          refusal and nothing moves twice.
- * Version: 0.2.1 (Sprint 16: a refusal for a money invariant raises `settle_invariant`, settle-alert.ts)
- * Sprint:  07 carry-over (Sprint 06 DoD); 14 and 15 (lane L14K); 16 (lane L16P)
+ *          refusal and nothing moves twice. Since keeper v5 (Sprint 31), each finalized campaign's open sponsor prizes
+ *          and, after the campaigns, the expired vouchers (settle-v5.ts), each step off while its builder is absent.
+ * Version: 0.3.0 (Sprint 31: the v5 steps; 0.2.1, Sprint 16: a refusal for a money invariant raises `settle_invariant`)
+ * Sprint:  07 carry-over (Sprint 06 DoD); 14 and 15 (lane L14K); 16 (lane L16P); 31 (keeper v5)
  */
-import { address, type Address } from "@solana/kit";
-import { decodeCampaign, feeVaultAddress, fetchRaw, rentExemptMinimum, type SolanaRpc } from "@brot/sdk/read";
+import type { Address } from "@solana/kit";
+import { decodeCampaign, fetchRaw, type SolanaRpc } from "@brot/sdk/read";
 import {
   buildCloseCampaign,
   buildCollectFee,
   buildFinalizeCampaign,
   buildSettleCreatorShare,
-  buildSettleEntry,
   buildSettlePrize,
   buildSettleSealedFee,
   buildSweepFees,
   buildTallyLateJoins,
 } from "@brot/sdk/tx";
 
+import { listPrizeSponsors } from "./accounts-v5";
 import type { Backoff, DailyClock } from "./backoff";
 import { withRetry } from "./backoff";
 import { listEntries, listSealedFees, type OpenCampaign } from "./campaigns";
@@ -37,11 +38,14 @@ import {
   needsSealed,
   pendingOf,
   planCampaign,
-  planSweep,
   stepKey,
   type Pending,
   type Step,
 } from "./settle-plan";
+import { needsSponsors, sponsorPrizeSteps } from "./settle-plan-v5";
+import { reclaim, sweep } from "./settle-tail";
+import { buildSettleEntryV5, buildV5Step } from "./settle-v5";
+import type { V5Builders } from "./v5-builders";
 
 export type SettleContext = {
   landing: LandingContext;
@@ -55,6 +59,8 @@ export type SettleContext = {
   log?: (event: string, fields: Record<string, unknown>) => void;
   /** `settle_invariant` once per campaign (settle-alert.ts); absent: refusals are only logged. */
   invariants?: InvariantAlerts;
+  /** Keeper v5's injected builders (v5-builders.ts); a step without one is off. */
+  v5?: V5Builders;
 };
 
 export type SettleReport = {
@@ -68,16 +74,19 @@ export type SettleReport = {
 
 const MAX_ROUNDS = 6;
 
-/** The SDK's instruction for `step`, with the destinations the plan read from the chain. */
-export async function buildStep(step: Step): Promise<Item> {
+/** The SDK's instruction for `step`, with the destinations the plan read from the chain; null for a step that is off. */
+export async function buildStep(step: Step, v5: V5Builders = {}): Promise<Item | null> {
   const key = stepKey(step);
   switch (step.kind) {
+    case "sponsorPrize":
+    case "voucherReclaim":
+      return buildV5Step(step, v5);
     case "tally":
       return { key, kind: step.kind, ix: await buildTallyLateJoins(step) };
     case "finalize":
       return { key, kind: step.kind, ix: await buildFinalizeCampaign(step) };
     case "settleEntry":
-      return { key, kind: step.kind, ix: await buildSettleEntry(step) };
+      return buildSettleEntryV5(step, v5);
     case "creatorShare":
       return { key, kind: step.kind, ix: await buildSettleCreatorShare(step) };
     case "collectFee":
@@ -99,7 +108,7 @@ async function reread(rpc: SolanaRpc, at: Address): Promise<OpenCampaign | null>
   return raw ? { address: at, campaign: decodeCampaign(raw) } : null;
 }
 
-function record(ctx: SettleContext, report: SettleReport, results: readonly ItemResult[]): void {
+export function record(ctx: SettleContext, report: SettleReport, results: readonly ItemResult[]): void {
   const now = (ctx.now ?? Date.now)();
   for (const result of results) {
     report[result.outcome]++;
@@ -123,14 +132,25 @@ async function settleOne(ctx: SettleContext, first: OpenCampaign, chainNow: bigi
       ? await withRetry(() => listEntries(rpc, current.address))
       : null;
     const sealed = needsSealed(current.campaign) ? await withRetry(() => listSealedFees(rpc, current.address)) : null;
+    const prizes =
+      needsSponsors(current.campaign) && ctx.v5?.settleSponsorPrize
+        ? await withRetry(() => listPrizeSponsors(rpc, current.address))
+        : null;
     const claimKey = `claim:${current.address}`;
     // The daily clock starts only once a reserve is seen (its first sighting waits a day, backoff.ts).
     const claimDue = current.campaign.creatorShareReserved > 0n && ctx.claims.due(claimKey, wall());
-    const steps = planCampaign(current, entries, chainNow, claimDue, sealed);
+    const steps = [
+      ...planCampaign(current, entries, chainNow, claimDue, sealed),
+      ...sponsorPrizeSteps(current, prizes),
+    ];
     const eligible = steps.filter((step) => ctx.backoff.ready(stepKey(step), wall()));
     if (eligible.length === 0) return;
     if (eligible.some((step) => step.kind === "creatorShare" && step.claim)) ctx.claims.mark(claimKey, wall());
-    const results = await landItems(ctx.landing, await Promise.all(eligible.map(buildStep)));
+    const built = await Promise.all(eligible.map((step) => buildStep(step, ctx.v5)));
+    const results = await landItems(
+      ctx.landing,
+      built.filter((item): item is Item => item !== null),
+    );
     record(ctx, report, results);
     alertInvariants(ctx.invariants, current.address, results);
     if (!results.some((result) => result.outcome === "landed")) return;
@@ -159,19 +179,7 @@ export async function settleTask(ctx: SettleContext, view: ChainView): Promise<S
       (ctx.log ?? journal)("settle-error", { campaign: at.address, detail });
     }
   }
+  await reclaim(ctx, now, report);
   if (view.config) await sweep(ctx, view.config.feeRecipient, report);
   return report;
-}
-
-async function sweep(ctx: SettleContext, feeRecipient: Address, report: SettleReport): Promise<void> {
-  const rpc = ctx.landing.rpc;
-  try {
-    const vault = await feeVaultAddress();
-    const { value } = await withRetry(() => rpc.getBalance(address(vault)).send());
-    const step = planSweep(BigInt(value), await rentExemptMinimum(rpc, 0), ctx.sweepMinLamports, feeRecipient);
-    if (!step || !ctx.backoff.ready(stepKey(step), (ctx.now ?? Date.now)())) return;
-    record(ctx, report, await landItems(ctx.landing, [await buildStep(step)]));
-  } catch (error) {
-    (ctx.log ?? journal)("settle-error", { step: "sweep", detail: error instanceof Error ? error.message : error });
-  }
 }

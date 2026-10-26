@@ -3,8 +3,10 @@
  *          bytes as hex, enums as their numbers) and its own bytes (`raw`: the inner instruction's base58 data,
  *          exactly what the SDK decoded), from which `revive` gives back the SDK's `DecodedEvent`, bigints included,
  *          for the projections and the points rule. A stored event that no longer decodes is an error, never a guess.
- * Version: 0.1.0
- * Sprint:  08 (indexer, API, relay and points)
+ *          Schema 3's codec (Sprint 31): every v5 event, discriminators 23 to 30 and the v5 fields of the changed ones,
+ *          through the SDK's hand-written table (Sprint 23), unchanged here.
+ * Version: 0.1.1 (Sprint 31: the v5 events, through the SDK's table)
+ * Sprint:  08 (indexer, API, relay and points); 31 (indexer v3)
  */
 import { getBase58Encoder } from "@solana/kit";
 import { decodeEventData, type DecodedEvent, type RpcTransaction } from "@brot/sdk/read";
