@@ -3,13 +3,16 @@
  *          next one. Openings and joins are in invariant-open.ts, the money moved by hand and by the wallets in
  *          invariant-wallets.ts, the lifecycle in invariant-settle.ts and the files it dispatches to, the referral links
  *          in invariant-referral.ts, the sealed entry and its held fee in invariant-sealed*.ts; invariant-run.ts runs one.
- * Version: 0.1.2 (Sprint 24: the creator's cancel, invariant-question.ts; the pause moved here; 0.1.1, Sprints 14
- *          and 15: the referral links, the sealed entry, SOL sent by hand to a SealedFee, a held fee settled)
- * Sprint:  04 (contract freeze, lane E); 14 (lane INV14); 15 (lane INV15, with Sprint 14 in one branch); 24
+ * Version: 0.1.3 (Sprint 25: the house and credit openings, a team key's refused paid one, the Levain credits'
+ *          grants and closes, invariant-free.ts and invariant-credits.ts; 0.1.2, Sprint 24: the creator's cancel,
+ *          invariant-question.ts; the pause moved here; 0.1.1, Sprints 14 and 15: the referral links, the sealed entry)
+ * Sprint:  04 (contract freeze, lane E); 14 (lane INV14); 15 (lane INV15, with Sprint 14 in one branch); 24; 25
  */
+import { drawCreditsOp, planCreditsClose, planCreditsSet, type CreditsOp } from "./invariant-credits";
+import { planOpenCredit, planOpenHouse, planOpenTeamPaid, type FreeOp } from "./invariant-free";
 import { type Harness, type Plan, type Rng, clock } from "./invariant-harness";
 import * as I from "./instructions";
-import { planJoin, planOpenPaid, planOpenTeam, type JoinOp } from "./invariant-open";
+import { planJoin, planOpenPaid, type JoinOp } from "./invariant-open";
 import { drawCancel, planCancel, type CancelOp } from "./invariant-question";
 import { drawPhaseOp, drawSettleOp } from "./invariant-phase";
 import { drawLinkOp, planLink, type LinkOp } from "./invariant-referral";
@@ -23,7 +26,8 @@ import { balance, setTime } from "./setup";
 
 export type BaseOp =
   | { k: "openPaid"; creator: number; days: number }
-  | { k: "openTeam"; member: number }
+  | FreeOp
+  | CreditsOp
   | JoinOp
   | SealedOp
   | { k: "pause" }
@@ -44,8 +48,16 @@ export async function planOp(h: Harness, op: Op): Promise<Plan> {
   switch (op.k) {
     case "openPaid":
       return planOpenPaid(h, op.creator, op.days);
-    case "openTeam":
-      return planOpenTeam(h, op.member);
+    case "openHouse":
+      return planOpenHouse(h, op.who);
+    case "openCredit":
+      return planOpenCredit(h, op.kol, op.tier);
+    case "openTeamPaid":
+      return planOpenTeamPaid(h, op.member);
+    case "creditsSet":
+      return planCreditsSet(h, op);
+    case "creditsClose":
+      return planCreditsClose(h, op);
     case "join":
       return planJoin(h, op);
     case "sealed":
@@ -84,9 +96,15 @@ export function drawOp(h: Harness, r: Rng): Op {
   const live = h.creators.map((_, i) => i).filter((i) => !h.drained.has(h.creators[i].address));
   const payers = h.creators.map((_, i) => i).filter((i) => balance(h.w, h.creators[i].address) >= 5n * P.SOL);
   const anyCreator = r.int(0, h.creators.length - 1);
-  if (roll < 0.16 && payers.length === 0) return { k: "fund", creator: anyCreator };
-  if (roll < 0.16) return { k: "openPaid", creator: r.pick(payers), days: r.int(3, 10) };
-  if (roll < 0.2) return { k: "openTeam", member: r.int(0, h.team.length - 1) };
+  if (roll < 0.15 && payers.length === 0) return { k: "fund", creator: anyCreator };
+  if (roll < 0.15) return { k: "openPaid", creator: r.pick(payers), days: r.int(3, 10) };
+  // Sprint 25: the house opens by its opener or a team key (a stranger tries in the band's last eighth: the roll
+  // itself splits rare cases, since the generator's next draw follows it too closely); a team key's paid opening is
+  // refused; a KOL spends a credit, mostly a Loaf; the credits authority grants and closes records.
+  if (roll < 0.18) return { k: "openHouse", who: roll < 0.17625 ? r.int(0, h.team.length) : h.team.length + 1 };
+  if (roll < 0.19) return { k: "openTeamPaid", member: r.int(0, h.team.length - 1) };
+  if (roll < 0.22) return { k: "openCredit", kol: r.int(0, h.kols.length - 1), tier: r.pick([1, 1, 1, 2, 3] as const) };
+  if (roll < 0.25) return drawCreditsOp(h, r, (roll - 0.22) / 0.03);
   // Most joins go to campaigns still taking entries; the rest name any open campaign, so refusals still run.
   const taking = open.filter((i) => h.camps[i].phase === "Open");
   const joinPool = taking.length > 0 && r.next() < 0.8 ? taking : open;
@@ -116,7 +134,7 @@ export function drawOp(h: Harness, r: Rng): Op {
   const holding = open.filter((i) => liveSealed(h.camps[i]).length > 0);
   if (roll < 0.68 && holding.length > 0) return drawSealedSettle(h, r, r.pick(holding));
   // Sprint 24: the creator's cancel, of a campaign still taking entries most of the time (I7′, I19).
-  const cancel = roll >= 0.68 && roll < 0.7 ? drawCancel(h, r, open) : null;
+  const cancel = roll >= 0.68 && roll < 0.7 ? drawCancel(h, r, open, (roll - 0.68) / 0.02) : null;
   if (cancel) return cancel;
   if (open.length === 0) {
     return payers.length > 0 ? { k: "openPaid", creator: r.pick(payers), days: 3 } : { k: "fund", creator: 0 };

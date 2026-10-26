@@ -3,8 +3,9 @@
  *          program to hold (TP sections 3.4.7, 3.4.13, 3.4.16): the money, the result resolution stored, the
  *          contest's stage, the tallies and the event count. It sits on money-model.ts, written in
  *          whole-number steps, and never reads the program's Rust or its layouts.
- * Version: 0.1.0 (Sprint 14: the contest, the stored result, the tallies, seq; the no-entry refund)
- * Sprint:  04 (contract freeze, lane E); 14 (the second read and the referral, lane INV14)
+ * Version: 0.2.0 (Sprint 25: the origin, Paid, Credit or House, and the share's rate copied at opening; 0.1.0, Sprint
+ *          14: the contest, the stored result, the tallies, seq; the no-entry refund)
+ * Sprint:  04 (contract freeze, lane E); 14 (the second read and the referral, lane INV14); 25
  *
  * Reading (decided here, and the test fails when the program reads it otherwise): a join at or after
  * the YES proof's `publish_time` is late; late amounts leave V and P, come back whole to their baker, and
@@ -16,6 +17,8 @@ import { oneSidedFee, settleSplit, splitIsViable } from "./money-model";
 export type Phase = "Open" | "InReview" | "Contested" | "Settling" | "Settled" | "Closed";
 export type Outcome = "Unresolved" | "Yes" | "No" | "Void";
 export type Mode = "Split" | "OneSided" | "Refund";
+/** How a campaign was opened (V5-PROGRAM-SPEC sections 5.1 to 5.3): the valve counts Paid and Credit (I7′). */
+export type Origin = "Paid" | "Credit" | "House";
 /** One join; `address` is its `Join` account (kept for the tally); `sealed`, a sealed entry's part (Sprint 15). */
 export type Join = { baker: string; side: 0 | 1; amount: bigint; at: bigint; address?: string; sealed?: true };
 
@@ -37,7 +40,9 @@ export type Ledger = { to: string; amount: bigint; kind: "entry" | "share" | "pr
 
 export type ModelCampaign = {
   label: string;
-  team: boolean;
+  origin: Origin;
+  /** The share's rate copied at opening: its tier's, or `house_share_bps` for a house campaign, whose share is Brot's. */
+  shareBps: bigint;
   creator: string;
   prize: bigint;
   openingFee: bigint;
@@ -95,8 +100,8 @@ const TEAM_REASONS = new Set([1, 3, 4, 5]);
 
 export type CampaignSetup = Pick<
   ModelCampaign,
-  "label" | "team" | "creator" | "prize" | "openingFee" | "deadline" | "opensAt" | "entriesCloseAt"
-> & { counted?: boolean };
+  "label" | "origin" | "shareBps" | "creator" | "prize" | "openingFee" | "deadline" | "opensAt" | "entriesCloseAt"
+>;
 
 export function newCampaign(p: CampaignSetup): ModelCampaign {
   return {
@@ -125,7 +130,7 @@ export function newCampaign(p: CampaignSetup): ModelCampaign {
     handSentCampaign: 0n,
     paidOut: 0n,
     ledger: [],
-    counted: p.counted ?? !p.team,
+    counted: p.origin !== "House",
     closed: false,
   };
 }
@@ -172,7 +177,8 @@ export function snapshotOf(c: ModelCampaign): Snapshot {
   const side = winningSide(c);
   const winning = side === 0 ? yes : no;
   const losing = side === 0 ? no : yes;
-  const split = { winning, losing, prize: c.prize, feeBps: FEE_BPS, creatorBps: c.team ? 0n : CREATOR_BPS };
+  // Sprint 25: every share at the rate copied at opening, a house campaign's too (it goes to Brot at collect_fee).
+  const split = { winning, losing, prize: c.prize, feeBps: FEE_BPS, creatorBps: c.shareBps };
   // One side empty, or a losing side too small to pay its fees (the Economic Viability Rule): one-sided.
   if (yes === 0n || no === 0n || !splitIsViable(split)) {
     // Each entry pays its fee once, on its whole early amount (settlement/rules.rs `entry_payout`), not per join.

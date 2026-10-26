@@ -1,15 +1,17 @@
 /**
  * Purpose: `user_open_campaign` refuses rows 7 and 8 of TP section 3.4.10, each with its own error
- *          (X0.7): the tier (V5-PROGRAM-SPEC section 5.1: `Tier.None` for a team key only, a tier the table
- *          offers), the signed `max_lamports`, the SOL/USD account derived from the compiled feed, read under
- *          row 7's own codes, fresh by time and by slot, and tight; the pause and `max_open_campaigns`.
- * Version: 0.1.0 (Sprint 24: the tier's refusals in place of the US$ floor)
- * Sprint:  02 (pot core on Pinocchio), lane D; 03 (row 7's codes and the slot bound), lane F; 24. Runs
+ *          (X0.7): the tier (V5-PROGRAM-SPEC section 5.1: never `Tier.None`, a tier the table offers), the signed
+ *          `max_lamports`, the SOL/USD account derived from the compiled feed, read under row 7's own codes, fresh
+ *          by time and by slot, and tight; the pause, which stops the credit and house openings too, and
+ *          `max_open_campaigns`, which counts a credit opening and never a house one (Sprint 25).
+ * Version: 0.2.0 (Sprint 25: the free openings under the pause and the valve; 0.1.0, Sprint 24: the tier's refusals)
+ * Sprint:  02 (pot core on Pinocchio), lane D; 03 (row 7's codes and the slot bound), lane F; 24; 25. Runs
  *          after the SBF build.
  */
 import { describe, expect, test } from "bun:test";
 
 import { DEFAULT_PARAMS, openingLamports, readConfig, setLoaf, SOL_CHARGED, SOL_PRICE } from "./flows";
+import { grant, readCredits, rolesWorld, tryCreditOpen, tryHouseOpen } from "./free-openings";
 import * as I from "./instructions";
 import { openingWorld, STALE, tryOpen, type OpeningWorld } from "./opening";
 import * as P from "./program";
@@ -21,7 +23,7 @@ const solUsd = (w: OpeningWorld, change: Parameters<typeof setPriceAccount>[3]) 
   setPriceAccount(w.client, P.SOL_USD_ACCOUNT, "pyth-sol-usd-devnet", change);
 
 describe("open campaign refuses", () => {
-  test("the tier: a signer outside the team that opens free (Tier.None) is refused with TierUnknown", async () => {
+  test("the tier: a wallet that names no tier (Tier.None) is refused with TierUnknown, never opens free", async () => {
     const w = await openingWorld();
     const free = await tryOpen(w, w.creator, { tier: P.Tier.None, maxLamports: 0n });
     expectError(free.sent, "TierUnknown");
@@ -109,28 +111,34 @@ describe("open campaign refuses", () => {
     expectError((await tryOpen(w, w.creator)).sent, "PriceExponentOutOfRange");
   });
 
-  test("row 8: the pause stops every opening, a team key's included", async () => {
-    const w = await openingWorld();
+  test("row 8: the pause stops every opening: a paid, a credit and a house one (I10′)", async () => {
+    const w = await rolesWorld();
+    expectOk(await grant(w, w.authority, w.kol.address));
     expectOk(await send(w, [await I.pauseEntriesIx(w.team)]));
     expectError((await tryOpen(w, w.creator)).sent, "OpenWhilePaused");
-    expectError((await tryOpen(w, w.team, { tier: P.Tier.None })).sent, "OpenWhilePaused");
+    expectError((await tryCreditOpen(w, w.kol)).sent, "OpenWhilePaused");
+    for (const opener of [w.opener, w.team]) expectError((await tryHouseOpen(w, opener)).sent, "OpenWhilePaused");
     expectOk(await send(w, [await I.resumeEntriesIx(w.admin)]));
     expectOk((await tryOpen(w, w.creator)).sent);
+    expectOk((await tryCreditOpen(w, w.kol)).sent);
+    expectOk((await tryHouseOpen(w, w.opener)).sent);
   });
 
   test("row 8: max_open_campaigns reached", async () => {
-    const w = await openingWorld();
+    const w = await rolesWorld();
+    expectOk(await grant(w, w.authority, w.kol.address));
     expectOk(await send(w, [await I.setCreationParamsIx(w.admin, { ...DEFAULT_PARAMS, max_open_campaigns: 1 })]));
     // The admin change raised the parameters version: every opening below states the version it read.
     const { params_version: version } = await readConfig(w);
     expectOk((await tryOpen(w, w.creator, { expectedParamsVersion: version })).sent);
     expect((await readConfig(w)).open_campaigns).toBe(1);
     expectError((await tryOpen(w, w.creator, { expectedParamsVersion: version })).sent, "TooManyOpenCampaigns");
-    // A team key that pays a tier is a paid opening, so the limit refuses it too.
-    expectError((await tryOpen(w, w.team, { expectedParamsVersion: version })).sent, "TooManyOpenCampaigns");
+    // A credit opening counts toward the limit (I7′ [G0]), so the limit refuses it too, and spends no credit.
+    expectError((await tryCreditOpen(w, w.kol, { expectedParamsVersion: version })).sent, "TooManyOpenCampaigns");
+    expect((await readCredits(w, w.kol.address))?.loaf).toBe(5);
     expect((await readConfig(w)).open_campaigns).toBe(1);
-    // A team key's free opening is outside the limit (founder answer 4): it opens and does not count.
-    expectOk((await tryOpen(w, w.team, { tier: P.Tier.None, expectedParamsVersion: version })).sent);
+    // A house opening is outside the limit (founder answer 4, section 5.3): it opens and does not count.
+    expectOk((await tryHouseOpen(w, w.team, { expectedParamsVersion: version })).sent);
     expect((await readConfig(w)).open_campaigns).toBe(1);
   });
 });

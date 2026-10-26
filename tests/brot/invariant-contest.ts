@@ -6,9 +6,11 @@
  *          one opens stage 2 for 48 hours from the re-read or from stage 1's deadline if that passed, a proof the reader
  *          refuses refuses the re-read, and no re-read writes a result), and the admin confirms or voids before stage
  *          2's deadline, never inverting. Each with the program's order of refusals; none moves a lamport (I1, I15).
- *          The lapse of either stage is finalize's (invariant-window.ts).
- * Version: 0.3.0 (the act in its byte, the second review's S1; the founder's answer to D2; review fixes F3, F4)
- * Sprint:  14 (lane INV14)
+ *          The lapse of either stage is finalize's (invariant-window.ts). No team key contests a campaign it opened
+ *          (`TeamActOnOwnCampaign`, Sprint 25).
+ * Version: 0.3.1 (Sprint 25: the signer's own campaign; 0.3.0, the act in its byte, the second review's S1; the
+ *          founder's answer to D2; review fixes F3, F4)
+ * Sprint:  14 (lane INV14); 25
  */
 import { planDecide, type DecideOp } from "./invariant-decide";
 import { inProofWindow, type Outcome } from "./invariant-model";
@@ -62,23 +64,25 @@ export async function planContest(h: Harness, op: ContestOp): Promise<Plan> {
           ? "BadInstructionData"
           : op.member < 0
             ? "NotTeamMember"
-            : escalate !== (c.phase === "Contested")
-              ? escalate
-                ? "NotContested"
-                : "ContestAlreadyOpen"
-              : escalate
-                ? c.stage !== 1
-                  ? "WrongContestStage"
-                  : t >= c.contestEndsAt
-                    ? "ContestDeadlinePassed"
-                    : undefined
-                : c.phase !== "InReview"
-                  ? "TeamKeyOutsideReview"
-                  : t >= c.reviewEndsAt
-                    ? "ContestOutsideReview"
-                    : first.left > 0
-                      ? "NotTallied"
-                      : undefined);
+            : signer.address === c.creator
+              ? "TeamActOnOwnCampaign"
+              : escalate !== (c.phase === "Contested")
+                ? escalate
+                  ? "NotContested"
+                  : "ContestAlreadyOpen"
+                : escalate
+                  ? c.stage !== 1
+                    ? "WrongContestStage"
+                    : t >= c.contestEndsAt
+                      ? "ContestDeadlinePassed"
+                      : undefined
+                  : c.phase !== "InReview"
+                    ? "TeamKeyOutsideReview"
+                    : t >= c.reviewEndsAt
+                      ? "ContestOutsideReview"
+                      : first.left > 0
+                        ? "NotTallied"
+                        : undefined);
       const stage = escalate ? 2 : 1;
       const ends = t + (escalate ? STAGE2_SECONDS : STAGE1_SECONDS);
       return {

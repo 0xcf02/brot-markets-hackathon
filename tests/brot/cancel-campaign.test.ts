@@ -3,19 +3,22 @@
  *          cancels its open campaign before the first entry; it goes to `Settled` through the Refund snapshot as a
  *          `CreatorCancelled` void, `CampaignCancelled` names the origin and the valve slot released; then
  *          `settle_prize` returns the prize, `collect_fee` keeps the opening fee for Brot, `close_campaign` closes the
- *          question marker, and the same question opens again. Its refusals: `NotCreator` (a stranger, a team key),
+ *          question marker, and the same question opens again. A house campaign is cancelled by the house opener or a
+ *          team key and held no valve slot; a credit campaign burns its credit and releases its slot (Sprint 25). Its
+ *          refusals: `NotCreator` (a stranger, a team key), `NotHouseOpener` (anyone else on a house campaign),
  *          `CancelAfterEntry` (after a join, after resolution, a second time), an unsigned creator; the pause never
  *          stops it. The host tests are programs/brot-markets/tests/cancel_rules.rs. Runs after the SBF build.
- * Version: 0.0.1
- * Sprint:  24 (core rules)
+ * Version: 0.0.2 (Sprint 25: the house cancel, the credit burned)
+ * Sprint:  24 (core rules); 25
  */
 import { describe, expect, test } from "bun:test";
 import { AccountRole, type Address } from "@solana/kit";
 
 import { join, readCampaign, readConfig } from "./flows";
+import { creditOpened, grant, houseOpened, readCredits, rolesWorld } from "./free-openings";
 import * as I from "./instructions";
 import * as S from "./instructions-settlement";
-import { FREE, openingWorld, rents, tryOpen, type OpeningWorld } from "./opening";
+import { openingWorld, rents, tryOpen, type OpeningWorld } from "./opening";
 import * as P from "./program";
 import { cancelCampaignIx, storedQuestion } from "./question";
 import { balance, expectError, expectOk, fundedWallet, send, setPriceAccount, setTime } from "./setup";
@@ -76,13 +79,33 @@ describe("the creator cancels before the first entry", () => {
     expect(storedQuestion(w, again.campaign)).toBe(question);
   });
 
-  test("a team key's free campaign (House) held no valve slot and releases none", async () => {
-    const w = await openingWorld();
-    const { campaign } = await opened(w, w.team, FREE);
-    const ok = expectOk(await send(w, [await cancelCampaignIx(w.team, campaign)]));
-    expect(cancelled(ok.events)).toMatchObject({ origin: P.Origin.House, valve_released: false });
+  test("a house campaign: the house opener or a team key cancels it, whoever opened it; no valve slot", async () => {
+    const w = await rolesWorld();
+    // Sprint 25 (section 5.10, [G0]): the house's campaign is the house's, so either role cancels the other's opening.
+    for (const [opener, canceller] of [
+      [w.opener, w.team],
+      [w.team, w.opener],
+    ] as const) {
+      const { campaign } = await houseOpened(w, opener);
+      const ok = expectOk(await send(w, [await cancelCampaignIx(canceller, campaign)]));
+      const event = { origin: P.Origin.House, valve_released: false, credit_burned: false };
+      expect(cancelled(ok.events)).toMatchObject({ ...event, signer: canceller.address });
+      expect(readCampaign(w, campaign)).toMatchObject({ status: P.Status.Settled, settle_mode: REFUND });
+    }
     expect((await readConfig(w)).open_campaigns).toBe(0);
-    expect(readCampaign(w, campaign)).toMatchObject({ status: P.Status.Settled, settle_mode: REFUND });
+  });
+
+  test("a credit campaign: its credit is burned, nothing restored, and its valve slot released (I7′)", async () => {
+    const w = await rolesWorld();
+    expectOk(await grant(w, w.authority, w.kol.address, { loaf: 2, batch: 0 }));
+    const { campaign } = await creditOpened(w, w.kol);
+    expect((await readConfig(w)).open_campaigns).toBe(1);
+    const ok = expectOk(await send(w, [await cancelCampaignIx(w.kol, campaign)]));
+    const event = { origin: P.Origin.Credit, valve_released: true, credit_burned: true };
+    expect(cancelled(ok.events)).toMatchObject(event);
+    expect((await readConfig(w)).open_campaigns).toBe(0);
+    // Section 5.2: a cancel burns the credit; the record keeps the one left.
+    expect((await readCredits(w, w.kol.address))?.loaf).toBe(1);
   });
 
   test("the pause stops no cancel: it takes no money in", async () => {
@@ -100,6 +123,16 @@ describe("the cancel refuses", () => {
     const stranger = await fundedWallet(w);
     for (const who of [stranger, w.team, w.admin]) {
       expectError(await send(w, [await cancelCampaignIx(who, campaign)]), "NotCreator");
+    }
+    expect(readCampaign(w, campaign).status).toBe(P.Status.Open);
+  });
+
+  test("a house campaign's cancel by anyone but the house opener or a team key (NotHouseOpener)", async () => {
+    const w = await rolesWorld();
+    const { campaign } = await houseOpened(w, w.opener);
+    const stranger = await fundedWallet(w);
+    for (const who of [stranger, w.admin, w.creator, w.authority]) {
+      expectError(await send(w, [await cancelCampaignIx(who, campaign)]), "NotHouseOpener");
     }
     expect(readCampaign(w, campaign).status).toBe(P.Status.Open);
   });

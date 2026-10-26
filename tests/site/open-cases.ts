@@ -2,9 +2,10 @@
  * Purpose: the cases of tests/site/open-refusals.test.ts (A-10, X0.7; Sprint 19): a paid BTC/USD draft as the creation
  *          box builds it, the box's verdict on a draft read through the site's RPC with its arguments then sent straight
  *          to the program, the SDK's verdict on arguments built earlier against the chain as it is now, and one refused
- *          case per row the box can be led into, each with the world it needs.
- * Version: 0.1.1 (the sixth kind: a graduation draft reads its pool's config and sends it after the nine slots)
- * Sprint:  19 (site: open a campaign); the sixth kind's site
+ *          case per row the box can be led into, each with the world it needs, and a team key's (Sprint 25).
+ * Version: 0.1.2 (Sprint 25: a team key refused before the pause; 0.1.1, the sixth kind: a graduation draft reads its
+ *          pool's config and sends it after the nine slots)
+ * Sprint:  19 (site: open a campaign); the sixth kind's site; 25
  */
 import { expect } from "bun:test";
 import { createSolanaRpc, type KeyPairSigner } from "@solana/kit";
@@ -146,16 +147,15 @@ export const CASES: Case[] = [
     draft: {},
     setup: (w) => setPriceAccount(w.client, P.SOL_USD_ACCOUNT, "pyth-sol-usd-devnet", { publishTime: STALE }),
   },
-  {
-    name: "row 8: the pause stops a team key too",
-    error: "OpenWhilePaused",
-    team: true,
-    draft: {},
-    setup: async (w) => expectOk(await send(w, [await I.pauseEntriesIx(w.team)])),
-  },
+  { name: "row 8: the pause stops a wallet", error: "OpenWhilePaused", draft: {}, setup: pause },
+  // Sprint 25: a team key opens only house campaigns, refused before the pause.
+  { name: "a team key, paused or not", error: "TeamKeyOpensHouse", team: true, draft: {}, setup: pause },
   { name: "row 8: the valve is full", error: "TooManyOpenCampaigns", draft: {}, setup: fullValve },
 ];
 
+async function pause(w: OpeningWorld) {
+  expectOk(await send(w, [await I.pauseEntriesIx(w.team)]));
+}
 function staleBtc(w: OpeningWorld) {
   setPriceAccount(w.client, P.BTC_USD_ACCOUNT, "pyth-btc-usd-devnet", { publishTime: STALE });
 }

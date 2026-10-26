@@ -2,13 +2,15 @@
  * Purpose: the randomized test's review window and its exits: the late-join tally, the team's confirm and void, and
  *          finalize, after the window or once a contest has lapsed (TP sections 3.4.3, 3.4.7, 3.4.16); the
  *          snapshot every exit takes. Split out of invariant-review.ts, which resolves and dispatches here.
- * Version: 0.1.2 (Sprint 16, O-3: a YES result's tally waits until its proof is over 60 s old, CutoffNotFinal)
- * Sprint:  04 (contract freeze, lane E); 14 (lane INV14: the tally, NotTallied, the lapse; lane L14B: F3); 16 (L16P)
+ * Version: 0.1.3 (Sprint 25: no team key confirms or voids a campaign it opened, `TeamActOnOwnCampaign`; a house
+ *          share settled at collect_fee; 0.1.2, Sprint 16, O-3: a YES result's tally waits for its proof, CutoffNotFinal)
+ * Sprint:  04 (contract freeze, lane E); 14 (lane INV14: the tally, NotTallied, the lapse; lane L14B: F3); 16 (L16P);
+ *          25
  */
 import { type Address } from "@solana/kit";
 
 import { bakersOf, isTeamReason, PROOF_DELAY, snapshotOf, untallied, type ModelCampaign } from "./invariant-model";
-import { shareDue } from "./invariant-payouts";
+import { shareOf } from "./invariant-payouts";
 import {
   finalizeCampaignIx,
   tallyLateJoinsIx,
@@ -25,8 +27,9 @@ const TEAM_NOTE = 7;
 /** The snapshot of a reviewed or contested campaign, by any of its exits (confirm, void, finalize, re-read, decide). */
 export function takeSnapshot(c: ModelCampaign) {
   c.snapshot = snapshotOf(c);
-  // Finalize marks the creator share settled when none is due (closure fix): close never waits for it.
-  c.shareSettled = shareDue(c) === 0n;
+  // Finalize marks the share settled when none was computed (closure fix): close never waits for it. A house
+  // campaign's share is marked at collect_fee, which takes it for Brot (Sprint 25).
+  c.shareSettled = shareOf(c) === 0n;
   // A campaign with no entry has nothing to settle: it goes straight to Settled (decision of 2026-10-09).
   c.phase = bakersOf(c).length === 0 ? "Settled" : "Settling";
   c.counted = false;
@@ -124,16 +127,19 @@ export async function planWindow(
       const first = await tallyFirst(h, op.c, op.tally ?? false, deltas);
       return {
         ixs: [...first.ixs, teamConfirmResultIx(h.team[op.member], config, campaign)],
-        // The tallies first, then the window's rules, then the snapshot's: every entry tallied.
+        // The tallies first, then the signer's own campaign (Sprint 25), the window's rules, then the snapshot's:
+        // every entry tallied.
         error:
           first.refused ??
-          (c.phase !== "InReview"
-            ? "TeamKeyOutsideReview"
-            : !inWindow(c, t)
-              ? "OutsideReviewWindow"
-              : first.left > 0
-                ? "NotTallied"
-                : undefined),
+          (h.team[op.member].address === c.creator
+            ? "TeamActOnOwnCampaign"
+            : c.phase !== "InReview"
+              ? "TeamKeyOutsideReview"
+              : !inWindow(c, t)
+                ? "OutsideReviewWindow"
+                : first.left > 0
+                  ? "NotTallied"
+                  : undefined),
         deltas,
         exit: op.c,
         events: [...first.events, "ResultConfirmed", "CampaignFinalized"],
@@ -150,22 +156,24 @@ export async function planWindow(
       const noteHash = new Uint8Array(32).fill(TEAM_NOTE);
       return {
         ixs: [...first.ixs, teamVoidCampaignIx(h.team[op.member], config, campaign, { reason: op.reason, noteHash })],
-        // The tallies first; then the program's order: the reason, the team key, the window, then the outcome
-        // (decision of 2026-10-09: a team key voids only an automatic void, so a YES or NO is refused), then the
-        // snapshot's tally rule.
+        // The tallies first; then the program's order: the reason, the team key, its own campaign (Sprint 25), the
+        // window, then the outcome (decision of 2026-10-09: a team key voids only an automatic void, so a YES or NO is
+        // refused), then the snapshot's tally rule.
         error:
           first.refused ??
           (!isTeamReason(op.reason)
             ? "VoidReasonNotForTeam"
-            : c.phase !== "InReview"
-              ? "TeamKeyOutsideReview"
-              : !inWindow(c, t)
-                ? "OutsideReviewWindow"
-                : c.outcome !== "Void"
-                  ? "TeamVoidNotAutomatic"
-                  : first.left > 0
-                    ? "NotTallied"
-                    : undefined),
+            : h.team[op.member].address === c.creator
+              ? "TeamActOnOwnCampaign"
+              : c.phase !== "InReview"
+                ? "TeamKeyOutsideReview"
+                : !inWindow(c, t)
+                  ? "OutsideReviewWindow"
+                  : c.outcome !== "Void"
+                    ? "TeamVoidNotAutomatic"
+                    : first.left > 0
+                      ? "NotTallied"
+                      : undefined),
         deltas,
         exit: op.c,
         events: [...first.events, "CampaignVoided", "CampaignFinalized"],

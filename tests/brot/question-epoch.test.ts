@@ -11,8 +11,9 @@
 import { describe, expect, test } from "bun:test";
 import type { Address } from "@solana/kit";
 
+import { tryHouseOpen } from "./free-openings";
 import type * as I from "./instructions";
-import { FREE, openingWorld, otherKind, tryOpen, type OpeningWorld } from "./opening";
+import { openingWorld, otherKind, tryOpen, type OpeningWorld } from "./opening";
 import * as P from "./program";
 import { questionKeyOf } from "./question";
 import { fixtureBytes, setClock, setFixture, setMainnetEpochSchedule, STAKE_POOL_OFFSETS } from "./readers";
@@ -35,16 +36,10 @@ async function poolWorld() {
   return { w, pool: setFixture(w.client, "stakepool-jitosol").address };
 }
 
-/** A team key's free stake-pool opening of `pool` with `over` on the canonical arguments. */
+/** A team key's free stake-pool opening (a house opening, Sprint 25) of `pool` with `over` on the canonical arguments. */
 const open = async (w: OpeningWorld, pool: Address, over: Partial<I.OpenArgs>) =>
-  (
-    await tryOpen(
-      w,
-      w.team,
-      { ...otherKind(POOL, TARGET, { epoch: EPOCH + 1n, ...over }), ...FREE },
-      { slots: { metric: pool } },
-    )
-  ).sent;
+  (await tryHouseOpen(w, w.team, otherKind(POOL, TARGET, { epoch: EPOCH + 1n, ...over }), { slots: { metric: pool } }))
+    .sent;
 
 describe("the epoch kinds' question leaves the deadline out", () => {
   test("the same pool, target and epoch is one question at D, D + 300 and D + 600", async () => {

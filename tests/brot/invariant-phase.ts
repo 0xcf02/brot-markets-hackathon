@@ -3,11 +3,13 @@
  *          an operation the campaign's phase refuses, so the run would never reach settlement or close; the
  *          phase-directed draw names the operation that moves a campaign on, most of the time: the resolution, the
  *          tally, the window's acts or a contest, the contest's stages and the lapse, the payouts and the close.
- * Version: 0.1.3 (Sprint 14: the tally, the contest, the re-read, the admin's decision and the lapse; review fix F3,
- *          the lapse of an unread stage 1 and the clock run to its edge; D2: the escalation, stage 1's edge; S1: the
- *          contest's byte, the wrong one for the campaign too; Sprint 15: a held sponsor fee settled while settling and
- *          before the close, which waits for it)
- * Sprint:  04 (closure review); 14 (lane INV14; the uniform draw moved here from invariant-settle.ts); 15 (lane INV15)
+ * Version: 0.1.4 (Sprint 25: the step that moves a campaign on is signed by a team key that did not open it; 0.1.3,
+ *          Sprint 14: the tally, the contest, the re-read, the admin's decision and the lapse; review fix F3, the lapse
+ *          of an unread stage 1 and the clock run to its edge; D2: the escalation, stage 1's edge; S1: the contest's
+ *          byte, the wrong one for the campaign too; Sprint 15: a held sponsor fee settled while settling and before the
+ *          close, which waits for it)
+ * Sprint:  04 (closure review); 14 (lane INV14; the uniform draw moved here from invariant-settle.ts); 15 (lane INV15);
+ *          25
  */
 import { type Harness, type Rng, clock } from "./invariant-harness";
 import { bakersOf, PROOF_DELAY, untallied } from "./invariant-model";
@@ -35,7 +37,10 @@ const voidReason = (h: Harness, r: Rng, c: Harness["camps"][number]) =>
 export function drawPhaseOp(h: Harness, r: Rng, index: number): SettleOp | AdvanceOp | null {
   const c = h.camps[index];
   const t = clock(h);
-  const member = r.int(0, h.team.length - 1);
+  // Sprint 25: a team key that opened the campaign is refused its acts on it (`TeamActOnOwnCampaign`), so the step that
+  // moves it on is signed by the other key; the uniform draws below still try the refused one.
+  const drawn = r.int(0, h.team.length - 1);
+  const member = h.team[drawn].address === c.creator ? (drawn + 1) % h.team.length : drawn;
   const unsettled = bakersOf(c).filter((b) => !c.settled.has(b));
   // An honest settlement of a live held fee (the random draws put a thief in the sponsor's slot).
   const sealedSettle = (): SealedSettleOp => ({ ...drawSealedSettle(h, r, index), thief: null });

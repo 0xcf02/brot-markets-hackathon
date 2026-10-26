@@ -6,8 +6,9 @@
  *          does not name is refused (`CurveConfigMismatch`), and so is one under another owner. Born-ready campaigns:
  *          the real migrated pool and a completed copy (`TargetAlreadyTouched`), a curve 99% or 90% and one lamport
  *          full (`TargetTooClose`). Each refusal leaves no campaign and no vault, and charges a paying opener nothing.
- * Version: 0.1.0
- * Sprint:  the sixth kind, after 05. Needs the SBF build.
+ *          The team key's openings are house openings since Sprint 25, which run the same reader.
+ * Version: 0.1.1 (Sprint 25: the team key's openings through `house_open_campaign`)
+ * Sprint:  the sixth kind, after 05; 25. Needs the SBF build.
  */
 import { describe, expect, test } from "bun:test";
 import { type Address, type KeyPairSigner } from "@solana/kit";
@@ -15,7 +16,8 @@ import { type Address, type KeyPairSigner } from "@solana/kit";
 import type { BrotErrorName } from "./errors";
 import { newId } from "./flows";
 import * as I from "./instructions";
-import { FREE, openingWorld, otherKind, type OpeningWorld } from "./opening";
+import * as I25 from "./instructions-25";
+import { openingWorld, otherKind, type OpeningWorld } from "./opening";
 import * as P from "./program";
 import { setFixture } from "./readers";
 import { balance, expectError, expectOk, now, send } from "./setup";
@@ -41,13 +43,17 @@ const config85 = (w: OpeningWorld, threshold?: bigint) =>
     mutate: (_, view) => threshold !== undefined && view.setBigUint64(AT.threshold, threshold, true),
   }).address;
 
-/** One graduation opening of `metric` with `curveConfig` after the ten slots; free for the team key, else the Loaf. */
+/**
+ * One graduation opening of `metric` with `curveConfig` after the listed slots: the team key's is a house opening
+ * (Sprint 25), free; any other wallet's pays the Loaf.
+ */
 async function open(w: OpeningWorld, who: KeyPairSigner, metric: Address, curveConfig: Address, target: bigint) {
-  const paid = who !== w.team ? { tier: P.Tier.Loaf, maxLamports: 10n * SOL } : FREE;
   const deadlineAt = now(w.client) + 7n * P.DAY;
-  const args = { id: newId(), feedId: new Uint8Array(32), deadlineAt, ...otherKind(5, target), ...paid };
-  const sent = await send(w, [await I.openCampaignIx(who, args as I.OpenArgs, { metric, curveConfig })]);
-  return { sent, campaign: await P.campaignPda(args.id) };
+  const args = { id: newId(), feedId: new Uint8Array(32), deadlineAt, tier: P.Tier.Loaf, maxLamports: 10n * SOL };
+  const opening = { ...args, ...otherKind(5, target) } as I.OpenArgs;
+  const slots = { metric, curveConfig };
+  const ix = who === w.team ? I25.houseOpenIx(who, opening, slots) : I.openCampaignIx(who, opening, slots);
+  return { sent: await send(w, [await ix]), campaign: await P.campaignPda(args.id) };
 }
 
 /** The opening is refused with `error`, and nothing of it exists: no campaign, no vault. */

@@ -1,9 +1,11 @@
 /**
  * Purpose: the money rules checked on the reference model alone, with no program: the one-sided pot's rows,
  *          the winners' floor (I11), the late-entry refund as a property over random pots, and I9 as a
- *          property of the payout rule. Runs with `bun test tests/brot/invariant-rules.test.ts`.
- * Version: 0.1.0 (Sprint 14: a pot with no entry is a refund, as math/snapshot.rs takes it; the fee by the cause)
- * Sprint:  04 (contract freeze, lane E); 14 (lane INV14)
+ *          property of the payout rule, and a house campaign's share, Brot's (Sprint 25). Runs with
+ *          `bun test tests/brot/invariant-rules.test.ts`.
+ * Version: 0.1.1 (Sprint 25: the house share; 0.1.0, Sprint 14: a pot with no entry is a refund, as
+ *          math/snapshot.rs takes it; the fee by the cause)
+ * Sprint:  04 (contract freeze, lane E); 14 (lane INV14); 25
  */
 import { describe, expect, test } from "bun:test";
 
@@ -16,7 +18,14 @@ import {
   newCampaign,
   snapshotOf,
 } from "./invariant-model";
-import { checkSplitNeverPaysMore, collectDue, entryPayout, prizeDue } from "./invariant-payouts";
+import {
+  checkSplitNeverPaysMore,
+  collectDue,
+  entryPayout,
+  houseShareOf,
+  prizeDue,
+  shareDue,
+} from "./invariant-payouts";
 import { feeCeil, payoutOf, settleSplit } from "./money-model";
 import { seededRandom } from "./invariant-harness";
 
@@ -24,7 +33,8 @@ const SOL = 1_000_000_000n;
 const pot = (joins: Join[], over: Partial<ModelCampaign> = {}): ModelCampaign => {
   const c = newCampaign({
     label: "pot",
-    team: false,
+    origin: "Paid",
+    shareBps: CREATOR_BPS,
     creator: "creator",
     prize: 0n,
     openingFee: 0n,
@@ -179,5 +189,16 @@ describe("late entries come back whole", () => {
     expect(c.snapshot?.mode).toBe("OneSided");
     expect(entryPayout(c, "bruno")).toBe(2n * SOL);
     expect(entryPayout(c, "ana")).toBe(SOL);
+  });
+});
+
+describe("a house campaign's share is Brot's (I12′, Sprint 25)", () => {
+  test("computed at the rate it copied, collected with the fee, never due to its creator", () => {
+    const joins = [join("ana", 0, 4n * SOL), join("carla", 1, 4n * SOL)];
+    const [paid, house] = [pot(joins), pot(joins, { origin: "House", shareBps: 130n })];
+    // 1% and 1.3% of the 8 SOL pot, out of the losing side after the 0.4 SOL fee.
+    expect([shareDue(paid), houseShareOf(paid)]).toEqual([80_000_000n, 0n]);
+    expect([shareDue(house), houseShareOf(house)]).toEqual([0n, 104_000_000n]);
+    expect([collectDue(paid), collectDue(house)]).toEqual([400_000_000n, 504_000_000n]);
   });
 });

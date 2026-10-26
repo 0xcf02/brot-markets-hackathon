@@ -3,9 +3,10 @@
  *          spread into slot-matrix-fixtures.ts's table: each stub with every slot and argument filled (./stubs-v5.ts),
  *          in a world of its own with Sprint 23's config. The program refuses each, the baseline and every case alike,
  *          with `InstructionNotBuilt` (`DISABLED` in scripts/slot-matrix-spec.ts). And the built ones' real baselines:
- *          `creator_cancel_campaign` (Sprint 24), an open campaign with no entry, cancelled by its creator.
- * Version: 0.0.2 (Sprint 24: the cancel's baseline)
- * Sprint:  23 (the scaffold after gate G0); 24
+ *          `creator_cancel_campaign` (Sprint 24), an open campaign with no entry, cancelled by its creator; Sprint 25's
+ *          four in ./slot-matrix-fixtures-25.ts.
+ * Version: 0.0.3 (Sprint 25: the four built; 0.0.2, Sprint 24: the cancel's baseline)
+ * Sprint:  23 (the scaffold after gate G0); 24; 25
  */
 import type { Instruction } from "@solana/kit";
 
@@ -13,6 +14,7 @@ import { initConfig } from "./flows";
 import { openingWorld, tryOpen } from "./opening";
 import { cancelCampaignIx } from "./question";
 import { createWorld, fundedWallet, type World } from "./setup";
+import { BASELINES_25 } from "./slot-matrix-fixtures-25";
 import { STUBS, stubIx } from "./stubs-v5";
 
 type Baseline = { w: World; ix: Instruction };
@@ -35,4 +37,5 @@ export const BASELINES_V5: Record<string, () => Promise<Baseline>> = {
     const { campaign } = await tryOpen(w, w.creator);
     return { w, ix: await cancelCampaignIx(w.creator, campaign) };
   },
+  ...BASELINES_25,
 };
