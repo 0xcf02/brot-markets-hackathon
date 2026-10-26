@@ -76,7 +76,16 @@ const pool = FIXTURES["stakepool-jitosol"][0] as Address;
 
 export const OPEN_RULES: RuleCase[] = [
   { name: "UnknownReaderKind", run: (env) => open(env, { kind: 9 }) },
-  { name: "ReaderKindNotOpen", run: (env) => open(env, { kind: P.ReaderKind.StakeAtLeast, epoch: 1n }) },
+  // Since Sprint 24 the arguments are read before the switch: the epoch kind's own, no feed (open-campaign-kinds).
+  {
+    name: "ReaderKindNotOpen",
+    run: (env) =>
+      open(
+        env,
+        { kind: P.ReaderKind.StakeAtLeast, feedId: new Uint8Array(32), target: SOL, epoch: 2n },
+        { metric: pool },
+      ),
+  },
   { name: "InvalidDirection", run: (env) => open(env, { direction: 2 }) },
   { name: "UnusedArgumentNotZero", run: (env) => open(env, { kind: P.ReaderKind.SupplyAtMost, target: 1n }) },
   { name: "FeedNotOnList", run: (env) => open(env, { feedId: new Uint8Array(32).fill(7) }) },

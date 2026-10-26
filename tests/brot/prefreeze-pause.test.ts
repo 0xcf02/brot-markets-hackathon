@@ -8,7 +8,8 @@
  *          feed voided by the team, a NO confirmed, a NO contested to the admin), or refuses for a reason of its own
  *          (the config exists; the pause is on already), never the pause's. The payouts move their lamports. The list
  *          is the IDL's: an instruction added later fails this test until it is walked here.
- * Version: 0.0.4 (Sprint 24: the creator's cancel, under the pause; 0.0.3, Sprint 23's scaffold: the stubs, refused
+ * Version: 0.0.5 (Sprint 27: the seeder's and the voucher's joins refused, the voucher's load and reclaim run; 0.0.4,
+ *          Sprint 24: the creator's cancel, under the pause; 0.0.3, Sprint 23's scaffold: the stubs, refused
  *          with InstructionNotBuilt whatever the pause; F7: a team key's free opening; the static check is
  *          prefreeze-pause-static.test.ts)
  * Sprint:  16 (lane L16P, the pre-freeze hardening and its review). Needs target/deploy/brot_markets.so.
@@ -28,6 +29,7 @@ import * as P from "./program";
 import { storedQuestion } from "./question";
 import { sealedEntry } from "./sealed-support";
 import { STUBS, stubIx } from "./stubs-v5";
+import { reclaimIx, seed, spend } from "./vouchers";
 import { balance, createWorld, expectOk, fundedWallet, send, setTime, type Sent } from "./setup";
 
 /** The pause refuses exactly these, each with its own error (Sprint 25: the credit and the house openings too, I10′). */
@@ -37,6 +39,9 @@ const NEW_MONEY: Record<string, string> = {
   SponsorJoinCampaign: "JoinWhilePaused",
   UserOpenWithCredit: "OpenWhilePaused",
   HouseOpenCampaign: "OpenWhilePaused",
+  // Sprint 27: a seeder's entry and a voucher's spend are joins.
+  SeederJoinCampaign: "JoinWhilePaused",
+  UserJoinWithVoucher: "JoinWhilePaused",
 };
 /** Refused under the pause for a reason of their own: the config exists already; the pause is on already. */
 const OWN_REASON: Record<string, string> = {
@@ -107,6 +112,16 @@ describe("paused campaign refuses new money, never payouts", () => {
     await run("CreditsClose", await closeCreditsIx(admin, referee.address, admin.address));
     keep("UserJoinCampaign", await F.join(w, ana, a, { side: P.Side.Yes, amount: P.SOL, expectedEntryTotal: P.SOL }));
     keep("SponsorJoinCampaign", await sealedEntry(w, sponsor, a, { side: P.Side.Yes }));
+    // Sprint 27: a voucher's load takes no money into a campaign, so the pause never stops it (valid a day, so it has
+    // expired, and is reclaimed, after the settlement below); its spend and a seeder's entry are refused as joins.
+    const day = { ...F.sdkSections().limits, voucherValiditySecs: 86_400 };
+    await run("AdminSetLimits", await B.buildSetLimits({ admin, limits: day }));
+    await run(
+      "VoucherLoad",
+      await B.buildVoucherLoad({ loader: admin, baker: ana.address, lamports: P.SOL, nonce: 0n }),
+    );
+    keep("UserJoinWithVoucher", await spend(w, ana, a));
+    keep("SeederJoinCampaign", await seed(w, bia, a, 500n));
     // Nothing else: a referral link, the team and the creation rules, a second pause, a second config.
     await run("UserLinkReferrer", await B.buildUserLinkReferrer({ referee, referrer: ana.address }));
     await run("AdminSetTeam", await B.buildSetTeam({ admin, team: team.map((t) => t.address) }));
@@ -179,6 +194,7 @@ describe("paused campaign refuses new money, never payouts", () => {
     const question = storedQuestion(w, a);
     await run("CloseCampaign", await B.buildCloseCampaign({ campaign: a, rentPayer: creator.address, question }));
     await run("SweepFees", await B.buildSweepFees({ feeRecipient: feeRecipient.address }));
+    await run("VoucherReclaim", await reclaimIx(ana.address, admin.address));
     // Bia's NO won the split: more than her 1 SOL back; the creator's share and the rents, Brot's fees, all paid.
     expect(balance(w, bia.address) - biaBefore).toBeGreaterThan(P.SOL);
     expect(balance(w, creator.address)).toBeGreaterThan(creatorBefore);

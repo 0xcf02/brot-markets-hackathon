@@ -1,9 +1,9 @@
 /**
  * Purpose: checks the test kit itself, without the program binary: addresses, layout sizes against
  *          the Rust structs, the codec, and the instruction shapes of the frozen contract.
- * Version: 0.1.0 (Sprint 23: the v2 sizes, the v5 program id's addresses, the six section setters)
+ * Version: 0.1.1 (Sprint 27: the join's SOL/USD slot, the fee vault's address; 0.1.0, Sprint 23: the v2 sizes)
  * Sprint:  02 (pot core on Pinocchio); the Sprint 03 sizes and `resolve_campaign`; Sprint 04's three events of a
- *          team-finalized campaign; the two accounts, three argument layouts and five events of Sprints 14–15; 23
+ *          team-finalized campaign; the two accounts, three argument layouts and five events of Sprints 14–15; 23; 27
  */
 import { describe, expect, test } from "bun:test";
 import { AccountRole, generateKeyPairSigner } from "@solana/kit";
@@ -20,6 +20,7 @@ import * as SL from "./structs-14-15";
 describe("test kit", () => {
   test("derives the program's and Pyth's addresses", async () => {
     expect(await P.eventAuthorityPda()).toBe(P.EVENT_AUTHORITY);
+    expect(await P.feeVaultPda()).toBe(P.FEE_VAULT);
     expect(await P.sponsoredPriceAccount(P.SOL_USD_FEED_ID)).toBe(P.SOL_USD_ACCOUNT);
     expect(await P.sponsoredPriceAccount(P.BTC_USD_FEED_ID)).toBe(P.BTC_USD_ACCOUNT);
     expect(String(await P.programDataPda())).toBe("GsqsJVPQFNF6WrTZ2aKnbWXqYDxxGMrUjL1Jhf7t3rZC");
@@ -116,10 +117,12 @@ describe("test kit", () => {
     expect([open.accounts?.length, open.data?.length, open.data?.[0]]).toEqual([10, 88, P.IX.USER_OPEN_CAMPAIGN]);
     expect(open.accounts?.[5].address).toBe(P.BTC_USD_ACCOUNT);
     const joinIx = await I.joinCampaignIx(who, P.SOL_USD_ACCOUNT, P.BTC_USD_ACCOUNT, { side: 0, amount: 1n });
-    expect([joinIx.accounts?.length, joinIx.data?.length]).toEqual([10, 22]);
+    // Sprint 27: the SOL/USD account at slot 7, read only.
+    expect([joinIx.accounts?.length, joinIx.data?.length]).toEqual([11, 22]);
     expect(joinIx.accounts?.[6].role).toBe(AccountRole.WRITABLE);
-    expect(joinIx.accounts?.[8].address).toBe(P.EVENT_AUTHORITY);
-    expect(joinIx.accounts?.[9].address).toBe(P.PROGRAM_ID);
+    expect(joinIx.accounts?.[7]).toEqual({ address: P.SOL_USD_ACCOUNT, role: AccountRole.READONLY });
+    expect(joinIx.accounts?.[9].address).toBe(P.EVENT_AUTHORITY);
+    expect(joinIx.accounts?.[10].address).toBe(P.PROGRAM_ID);
     const resolveIx = I.resolveCampaignIx(P.SOL_USD_ACCOUNT, P.BTC_USD_ACCOUNT);
     expect([resolveIx.accounts?.length, resolveIx.data?.length, resolveIx.data?.[0]]).toEqual([5, 1, 10]);
     expect(resolveIx.accounts?.[2].address).toBe(P.BTC_USD_ACCOUNT);

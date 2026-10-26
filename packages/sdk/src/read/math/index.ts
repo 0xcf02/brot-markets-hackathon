@@ -37,6 +37,7 @@ export {
   DEFAULT_SCHEDULE,
   entriesCloseAt,
   reviewWindowSecs,
+  seederUntil,
   type Schedule,
 } from "./schedule";
 export { deadlineOnGrid, questionKey, type Question } from "./question";

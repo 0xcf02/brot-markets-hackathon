@@ -47,7 +47,7 @@ export const LAYOUT_VERSION_V5 = {
   Fornada: 1,
   Ticket: 1,
 } as const;
-export const JOIN_FLAG = { Turbo: 1, Seeder: 2, Voucher: 4, PriceMissing: 8 } as const;
+export const JOIN_FLAG = { Turbo: 1, Seeder: 2, Voucher: 4, PriceMissing: 8, PriceFallback: 16 } as const;
 export const ENTRY_FLAG = { Seeder: 1, Voucher: 2 } as const;
 /** `features_enabled`: the six MVP features (63, the default) and the three V1 ones. */
 export const FEATURE = {

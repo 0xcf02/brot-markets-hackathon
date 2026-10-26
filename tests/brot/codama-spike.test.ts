@@ -24,6 +24,7 @@ import {
   sdkSections,
 } from "./flows";
 import { codamaPairs25 } from "./codama-25";
+import { codamaPairs27 } from "./codama-27";
 import { codamaStubPairs } from "./codama-stubs";
 import { camel, IDL, normalized, sampleBytes } from "./idl";
 import * as I from "./instructions";
@@ -138,6 +139,7 @@ describe("codama client matches the test kit", () => {
           ...accounts,
           entry,
           join: await P.joinPda(campaign, who.address, 0),
+          solUsdPrice: P.SOL_USD_ACCOUNT,
           side: C.Side.No,
           ...join,
         }),
@@ -171,8 +173,8 @@ describe("codama client matches the test kit", () => {
         IS.tallyLateJoinsIx(who.address, campaign, entry, []),
       ],
       [
-        C.getSettleEntryInstruction({ entry, campaign, vault, baker: who.address }),
-        IS.settleEntryIx(entry, campaign, vault, who.address),
+        C.getSettleEntryInstruction({ entry, campaign, vault, baker: who.address, feeVault }),
+        IS.settleEntryIx(entry, campaign, vault, who.address, feeVault),
       ],
       [
         C.getSettleCreatorShareInstruction({ campaign, vault, creator: who.address }),
@@ -274,6 +276,7 @@ describe("codama client matches the test kit", () => {
       // Sprint 23's scaffold: the stubs not built yet; Sprint 25's four, built.
       ...(await codamaStubPairs(who)),
       ...(await codamaPairs25(who)),
+      ...(await codamaPairs27(who)),
     ];
     expect(pairs.length).toBe(IDL.instructions.length);
     for (const [codama, kit] of pairs) {

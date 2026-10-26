@@ -4,9 +4,10 @@
  *          stranger, under or above the ceiling, on the revision it read or a stale one; `credits_close`, its rent to
  *          the payer the record stores or to another wallet; and I18 with I14′ for the records after every operation:
  *          each record is the model's (balances, level, expiry, revision, granter, rent payer), holds exactly its rent,
- *          and a closed one is gone. A credit opening consumes its credit in invariant-free.ts.
- * Version: 0.1.0
- * Sprint:  25 (house campaigns and Levain credits)
+ *          and a closed one is gone. A credit opening consumes its credit in invariant-free.ts. Since Sprint 27 the
+ *          roles name the bank the voucher authority too, with a three days' validity (invariant-vouchers.ts).
+ * Version: 0.1.1 (Sprint 27: the voucher authority and its validity)
+ * Sprint:  25 (house campaigns and Levain credits); 27
  */
 import { type Address, type KeyPairSigner } from "@solana/kit";
 
@@ -53,16 +54,20 @@ export type CreditsOp =
   | { k: "creditsClose"; who: Who; kol: number; stored: boolean };
 
 /** The roles the admin names (`admin_set_roles`), three KOLs with no record, and the house's own share. */
-export async function harnessRoles(w: World, admin: KeyPairSigner) {
+/** The voucher validity the harness sets: three days, so a run spends some vouchers and reclaims others. */
+export const HARNESS_VOUCHER_VALIDITY = 3n * 86_400n;
+
+export async function harnessRoles(w: World, admin: KeyPairSigner, voucherAuthority: Address) {
   const [opener, authority] = [await fundedWallet(w, 1_000n), await fundedWallet(w, 10n)];
   const kols = await Promise.all([1, 2, 3].map(() => fundedWallet(w, 1_000n)));
   const roles = {
     credits_authority: authority.address,
     house_opener: opener.address,
-    voucher_authority: P.SYSTEM_PROGRAM_ID,
+    voucher_authority: voucherAuthority,
   };
   expectOk(await send(w, [await I.setRolesIx(admin, roles)]));
-  const limits = { ...DEFAULT_LIMITS, house_share_bps: Number(HOUSE_SHARE_BPS) };
+  const voucher_validity_secs = Number(HARNESS_VOUCHER_VALIDITY);
+  const limits = { ...DEFAULT_LIMITS, house_share_bps: Number(HOUSE_SHARE_BPS), voucher_validity_secs };
   expectOk(await send(w, [await I.setLimitsIx(admin, limits)]));
   const creditsAt = new Map<string, Address>();
   for (const kol of kols) creditsAt.set(kol.address, await P.creditsPda(kol.address));

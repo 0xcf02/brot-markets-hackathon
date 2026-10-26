@@ -48,6 +48,7 @@ export type SettleEntryInstruction<
   TAccountCampaign extends string | AccountMeta<string> = string,
   TAccountVault extends string | AccountMeta<string> = string,
   TAccountBaker extends string | AccountMeta<string> = string,
+  TAccountFeeVault extends string | AccountMeta<string> = string,
   TAccountEventAuthority extends string | AccountMeta<string> = "DVvE7sdkHdojbdTMPTDyiDcWKM68njuYRnNMkf7gA7B3",
   TAccountProgram extends string | AccountMeta<string> = "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
   TRemainingAccounts extends readonly AccountMeta<string>[] = [],
@@ -59,6 +60,7 @@ export type SettleEntryInstruction<
       TAccountCampaign extends string ? WritableAccount<TAccountCampaign> : TAccountCampaign,
       TAccountVault extends string ? WritableAccount<TAccountVault> : TAccountVault,
       TAccountBaker extends string ? WritableAccount<TAccountBaker> : TAccountBaker,
+      TAccountFeeVault extends string ? WritableAccount<TAccountFeeVault> : TAccountFeeVault,
       TAccountEventAuthority extends string ? ReadonlyAccount<TAccountEventAuthority> : TAccountEventAuthority,
       TAccountProgram extends string ? ReadonlyAccount<TAccountProgram> : TAccountProgram,
       ...TRemainingAccounts,
@@ -92,6 +94,7 @@ export type SettleEntryInput<
   TAccountCampaign extends InstructionAccountInput = InstructionAccountInput,
   TAccountVault extends InstructionAccountInput = InstructionAccountInput,
   TAccountBaker extends InstructionAccountInput = InstructionAccountInput,
+  TAccountFeeVault extends InstructionAccountInput = InstructionAccountInput,
   TAccountEventAuthority extends InstructionAccountInput = InstructionAccountInput,
   TAccountProgram extends InstructionAccountInput = InstructionAccountInput,
 > = {
@@ -103,6 +106,8 @@ export type SettleEntryInput<
   vault: TAccountVault;
   /** The Entry's stored baker */
   baker: TAccountBaker;
+  /** The fee vault, PDA ["fee_vault"]: a refunded part's voucher principal (Sprint 27) */
+  feeVault: TAccountFeeVault;
   /** PDA ["__event_authority"] */
   eventAuthority?: TAccountEventAuthority;
   /** This program */
@@ -114,6 +119,7 @@ export function getSettleEntryInstruction<
   TAccountCampaign extends InstructionAccountInput,
   TAccountVault extends InstructionAccountInput,
   TAccountBaker extends InstructionAccountInput,
+  TAccountFeeVault extends InstructionAccountInput,
   TAccountEventAuthority extends InstructionAccountInput,
   TAccountProgram extends InstructionAccountInput,
   TProgramAddress extends Address = typeof BROT_MARKETS_PROGRAM_ADDRESS,
@@ -123,6 +129,7 @@ export function getSettleEntryInstruction<
     TAccountCampaign,
     TAccountVault,
     TAccountBaker,
+    TAccountFeeVault,
     TAccountEventAuthority,
     TAccountProgram
   >,
@@ -133,6 +140,7 @@ export function getSettleEntryInstruction<
   ResolvedInstructionAccountMeta<TAccountCampaign, InstructionAccountInputAddress<TAccountCampaign>>,
   ResolvedInstructionAccountMeta<TAccountVault, InstructionAccountInputAddress<TAccountVault>>,
   ResolvedInstructionAccountMeta<TAccountBaker, InstructionAccountInputAddress<TAccountBaker>>,
+  ResolvedInstructionAccountMeta<TAccountFeeVault, InstructionAccountInputAddress<TAccountFeeVault>>,
   ResolvedInstructionAccountMeta<TAccountEventAuthority, InstructionAccountInputAddress<TAccountEventAuthority>>,
   ResolvedInstructionAccountMeta<TAccountProgram, InstructionAccountInputAddress<TAccountProgram>>
 > {
@@ -148,6 +156,7 @@ export function getSettleEntryInstruction<
     campaign: { value: input.campaign ?? null, isSigner: false, isWritable: true },
     vault: { value: input.vault ?? null, isSigner: false, isWritable: true },
     baker: { value: input.baker ?? null, isSigner: false, isWritable: true },
+    feeVault: { value: input.feeVault ?? null, isSigner: false, isWritable: true },
     eventAuthority: { value: input.eventAuthority ?? null, isSigner: false, isWritable: false },
     program: { value: input.program ?? null, isSigner: false, isWritable: false },
   };
@@ -169,6 +178,7 @@ export function getSettleEntryInstruction<
       getAccountMeta("campaign", accounts.campaign),
       getAccountMeta("vault", accounts.vault),
       getAccountMeta("baker", accounts.baker),
+      getAccountMeta("feeVault", accounts.feeVault),
       getAccountMeta("eventAuthority", accounts.eventAuthority),
       getAccountMeta("program", accounts.program),
     ],
@@ -180,6 +190,7 @@ export function getSettleEntryInstruction<
     ResolvedInstructionAccountMeta<TAccountCampaign, InstructionAccountInputAddress<TAccountCampaign>>,
     ResolvedInstructionAccountMeta<TAccountVault, InstructionAccountInputAddress<TAccountVault>>,
     ResolvedInstructionAccountMeta<TAccountBaker, InstructionAccountInputAddress<TAccountBaker>>,
+    ResolvedInstructionAccountMeta<TAccountFeeVault, InstructionAccountInputAddress<TAccountFeeVault>>,
     ResolvedInstructionAccountMeta<TAccountEventAuthority, InstructionAccountInputAddress<TAccountEventAuthority>>,
     ResolvedInstructionAccountMeta<TAccountProgram, InstructionAccountInputAddress<TAccountProgram>>
   >);
@@ -199,10 +210,12 @@ export type ParsedSettleEntryInstruction<
     vault: TAccountMetas[2];
     /** The Entry's stored baker */
     baker: TAccountMetas[3];
+    /** The fee vault, PDA ["fee_vault"]: a refunded part's voucher principal (Sprint 27) */
+    feeVault: TAccountMetas[4];
     /** PDA ["__event_authority"] */
-    eventAuthority: TAccountMetas[4];
+    eventAuthority: TAccountMetas[5];
     /** This program */
-    program: TAccountMetas[5];
+    program: TAccountMetas[6];
   };
   data: SettleEntryInstructionData;
 };
@@ -210,10 +223,10 @@ export type ParsedSettleEntryInstruction<
 export function parseSettleEntryInstruction<TProgram extends string, TAccountMetas extends readonly AccountMeta[]>(
   instruction: Instruction<TProgram> & InstructionWithAccounts<TAccountMetas> & InstructionWithData<ReadonlyUint8Array>,
 ): ParsedSettleEntryInstruction<TProgram, TAccountMetas> {
-  if (instruction.accounts.length < 6) {
+  if (instruction.accounts.length < 7) {
     throw new SolanaError(SOLANA_ERROR__PROGRAM_CLIENTS__INSUFFICIENT_ACCOUNT_METAS, {
       actualAccountMetas: instruction.accounts.length,
-      expectedAccountMetas: 6,
+      expectedAccountMetas: 7,
     });
   }
   let accountIndex = 0;
@@ -229,6 +242,7 @@ export function parseSettleEntryInstruction<TProgram extends string, TAccountMet
       campaign: getNextAccount(),
       vault: getNextAccount(),
       baker: getNextAccount(),
+      feeVault: getNextAccount(),
       eventAuthority: getNextAccount(),
       program: getNextAccount(),
     },

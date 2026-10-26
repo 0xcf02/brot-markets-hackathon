@@ -2,8 +2,8 @@
  * Purpose: the slot matrix's baselines of the review window and of settlement on the surfnet: the team's confirm,
  *          void and contest, finalize, the late-join tally, each payout, close and the sweep, each in the state the
  *          kit's injectors write (tests/brot/slot-matrix-fixtures.ts), replayed with `surfnet_setAccount`.
- * Version: 0.1.0
- * Sprint:  05 (SDK and the devnet cycle), lane OPS
+ * Version: 0.1.1 (Sprint 27: the close's campaign stores its question marker, as the LiteSVM baseline since Sprint 24)
+ * Sprint:  05 (SDK and the devnet cycle), lane OPS; 27
  */
 import { getAddressEncoder, getProgramDerivedAddress, type Address } from "@solana/kit";
 
@@ -11,6 +11,7 @@ import { injectCampaign, injectEntry, injectReviewed, injectSettling } from "../
 import * as S from "../../tests/brot/instructions-settlement";
 import { encode, layoutSize } from "../../tests/brot/layouts";
 import * as P from "../../tests/brot/program";
+import { injectMarker } from "../../tests/brot/question";
 import { JOIN } from "../../tests/brot/structs";
 
 import { funded, type Build, type Env } from "./negative-baselines";
@@ -152,6 +153,10 @@ export const SETTLE_BASELINES: [string, Build][] = [
     "CloseCampaign",
     async (env) => {
       const c = await base(env.rpc, { poolYes: 0n, poolNo: 0n });
+      // As tests/brot/slot-matrix-fixtures.ts since Sprint 24: the campaign stores its question marker, so the close
+      // reads and closes that slot, which is never the campaign itself (a read-only campaign stays read-only).
+      const key = new Uint8Array(32).fill(0x51);
+      const question = await P.questionPda(key);
       // A finalized campaign has a mode: close reads its books against the vault (Sprint 16's G-2). No entry: Refund.
       const extra = {
         rent_payer: c.creator,
@@ -159,10 +164,12 @@ export const SETTLE_BASELINES: [string, Build][] = [
         fee_collected: 1,
         prize_settled: 1,
         creator_share_settled: 1,
+        question,
       };
       const { campaign, vault } = await injectCampaign(env.sw.w.client, { ...c, status: P.Status.Settled, extra });
+      await injectMarker(env.sw.w, campaign, key);
       await env.sw.flush();
-      return { ix: S.closeCampaignIx(campaign, vault, c.creator as Address, await P.feeVaultPda()) };
+      return { ix: S.closeCampaignIx(campaign, vault, c.creator as Address, await P.feeVaultPda(), question) };
     },
   ],
   [

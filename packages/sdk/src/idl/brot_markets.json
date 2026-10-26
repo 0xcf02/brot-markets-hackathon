@@ -510,7 +510,7 @@
           "isMut": false,
           "isSigner": false,
           "docs": [
-            "GlobalConfig: the pause and the minimum"
+            "GlobalConfig: the pause, the minimum and the price rules"
           ]
         },
         {
@@ -551,6 +551,14 @@
           "isSigner": false,
           "docs": [
             "Join, PDA [\"join\", campaign, baker, index], created: one per join"
+          ]
+        },
+        {
+          "name": "solUsdPrice",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "The sponsored SOL/USD account of SOL_USD_FEED_ID: the join's USD value (Sprint 27)"
           ]
         },
         {
@@ -880,6 +888,14 @@
           "isSigner": false,
           "docs": [
             "The Entry's stored baker"
+          ]
+        },
+        {
+          "name": "feeVault",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "The fee vault, PDA [\"fee_vault\"]: a refunded part's voucher principal (Sprint 27)"
           ]
         },
         {
@@ -8228,22 +8244,22 @@
     {
       "code": 6055,
       "name": "SolUsdAccountMismatch",
-      "msg": "Row 7: the SOL/USD slot is not the sponsored account of `sol_usd_feed_id`"
+      "msg": "Row 7 and every join: the SOL/USD slot is not the sponsored account of `sol_usd_feed_id`"
     },
     {
       "code": 6056,
       "name": "SolUsdStale",
-      "msg": "Row 7: the SOL/USD price is older than `max_price_age`"
+      "msg": "Row 7, a seeder or a sealed entry: the SOL/USD price is older than `max_price_age`"
     },
     {
       "code": 6057,
       "name": "SolUsdConfidenceTooWide",
-      "msg": "Row 7: the SOL/USD confidence is wider than `max_price_conf_bps`"
+      "msg": "Row 7, a seeder or a sealed entry: the SOL/USD confidence is wider than `max_price_conf_bps`"
     },
     {
       "code": 6058,
       "name": "SolUsdPriceNonPositive",
-      "msg": "Row 7: the SOL/USD price is zero or negative"
+      "msg": "Row 7, a seeder or a sealed entry: the SOL/USD price is zero or negative"
     },
     {
       "code": 6059,
@@ -8338,7 +8354,7 @@
     {
       "code": 6077,
       "name": "UnusedArgumentNotZero",
-      "msg": "An argument this kind does not use is not zero (feed, direction or epoch), or a credit opening names a co-creator before V1"
+      "msg": "An argument this kind does not use is not zero (feed, direction or epoch), a credit opening names a co-creator before V1, or a voucher join asks for Turbo before Sprint 28"
     },
     {
       "code": 6078,
@@ -8383,22 +8399,22 @@
     {
       "code": 6086,
       "name": "SolUsdWrongOwner",
-      "msg": "Row 7: the SOL/USD account is not owned by the Pyth receiver"
+      "msg": "Row 7 and every join: the SOL/USD account is not owned by the Pyth receiver"
     },
     {
       "code": 6087,
       "name": "SolUsdBadLayout",
-      "msg": "Row 7: the SOL/USD account does not have the `PriceUpdateV2` layout"
+      "msg": "Row 7 and every join: the SOL/USD account does not have the `PriceUpdateV2` layout"
     },
     {
       "code": 6088,
       "name": "SolUsdNotFullyVerified",
-      "msg": "Row 7: the SOL/USD price was not fully verified"
+      "msg": "Row 7 and every join: the SOL/USD price was not fully verified"
     },
     {
       "code": 6089,
       "name": "SolUsdWrongFeed",
-      "msg": "Row 7: the SOL/USD account holds another feed"
+      "msg": "Row 7 and every join: the SOL/USD account holds another feed"
     },
     {
       "code": 6090,
@@ -8868,7 +8884,7 @@
     {
       "code": 6211,
       "name": "SeederWindowClosed",
-      "msg": "The seeder window of this campaign has closed"
+      "msg": "The seeder window of this campaign has closed (seeder_until)"
     },
     {
       "code": 6212,
@@ -8888,22 +8904,22 @@
     {
       "code": 6215,
       "name": "VoucherExpired",
-      "msg": "The voucher has expired"
+      "msg": "The voucher has expired: it is no longer spent, only reclaimed for its loader"
     },
     {
       "code": 6216,
       "name": "VoucherNotExpired",
-      "msg": "The voucher has not expired yet"
+      "msg": "The voucher has not expired yet: until expires_at only its baker spends it"
     },
     {
       "code": 6217,
       "name": "VoucherBelowMinEntry",
-      "msg": "The voucher is below the campaign's minimum entry"
+      "msg": "The voucher holds nothing, or less than the campaign's minimum entry"
     },
     {
       "code": 6218,
       "name": "VoucherMismatch",
-      "msg": "The voucher does not belong to this baker, or its accounts do not match it"
+      "msg": "The voucher does not belong to this baker, or the loader slot is not its stored loader"
     },
     {
       "code": 6219,
@@ -8949,6 +8965,16 @@
       "code": 6252,
       "name": "RoleOverlap",
       "msg": "One key cannot hold two powers: a role key, a team key and the admin are each a key of their own"
+    },
+    {
+      "code": 6253,
+      "name": "VoucherToFeeNotExact",
+      "msg": "A settlement does not send the fee vault exactly the voucher principal its refunded parts hold"
+    },
+    {
+      "code": 6254,
+      "name": "VoucherForItsLoader",
+      "msg": "A voucher cannot be loaded for the key that loads it"
     }
   ],
   "metadata": {

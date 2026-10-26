@@ -3,9 +3,9 @@
  *          address derived here: opening (`user_open_campaign`), joining (`user_join_campaign`) and
  *          resolving (`resolve_campaign`); and the random campaign id the retry guard needs (T17). The two free
  *          openings are in ./free-openings.ts, and the accounts all three share in ./opening-accounts.ts.
- * Version: 0.3.0 (Sprint 25: a paid tier only, the opening's accounts shared; 0.2.0, Sprint 24: the tier argument
- *          and the question marker; 0.1.1, the sixth kind's curve config)
- * Sprint:  05 (SDK); 24; 25
+ * Version: 0.3.1 (Sprint 27: the join's SOL/USD account; 0.3.0, Sprint 25: a paid tier only, the opening's accounts
+ *          shared; 0.2.0, Sprint 24: the tier argument and the question marker; 0.1.1, the sixth kind's curve config)
+ * Sprint:  05 (SDK); 24; 25; 27
  *
  * A builder checks nothing a program rule decides: ../../read/validate/open-campaign.ts mirrors the
  * opening's rules for the preview, and the program decides (A-10).
@@ -75,7 +75,11 @@ export async function buildOpenCampaign(a: {
   return withCurveConfig(ix, a.curveConfig);
 }
 
-/** `user_join_campaign`. `joinIndex` is the baker's `join_count` before this join (0 for the first). */
+/**
+ * `user_join_campaign`. `joinIndex` is the baker's `join_count` before this join (0 for the first). Since Sprint 27 the
+ * join reads the sponsored SOL/USD account for its USD value (V5-PROGRAM-SPEC 1.0.4 section 5.8): never refused on the
+ * price's value, only on a wrong account, which a builder never passes.
+ */
 export async function buildJoinCampaign(a: {
   baker: TransactionSigner;
   campaign: Address;
@@ -97,6 +101,7 @@ export async function buildJoinCampaign(a: {
     entry: await entryAddress(a.campaign, a.baker.address),
     metricAccount: a.metricAccount,
     join: await joinAddress(a.campaign, a.baker.address, a.joinIndex),
+    solUsdPrice: SOL_USD_ACCOUNT,
     side: a.side,
     amount: a.amount,
     minReturnBps: a.minReturnBps,

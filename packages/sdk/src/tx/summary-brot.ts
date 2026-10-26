@@ -5,10 +5,10 @@
  *          a signer's wallet: a join names its campaign, side, amount, guards and rents; an opening names its
  *          target in the feed's units, its deadline, its creator, what it pays, the SOL price below which the
  *          payment is refused, and the terms it binds (review, M3 and L7).
- * Version: 0.1.9 (Sprint 25: the credit and house openings, ./summary-free.ts, with their curve config; 0.1.8, Sprint
- *          24: the opening's line in ./summary-open.ts; 0.1.7, Sprint 23's scaffold: a stub, `NOT_BUILT`, is never
- *          trusted, nor `CreatorCancelled` signed)
- * Sprint:  05 (SDK); the scaffold of Sprints 14–15 (2026-10-13); 14 (lane L14B); 15 (lane L15); 23; 24; 25
+ * Version: 0.2.0 (Sprint 27: the seeder's entry and the vouchers, ./summary-vouchers.ts; a join's USD value; 0.1.9,
+ *          Sprint 25: the credit and house openings, ./summary-free.ts; 0.1.8, Sprint 24: ./summary-open.ts; 0.1.7,
+ *          Sprint 23's scaffold: a stub, `NOT_BUILT`, is never trusted, nor `CreatorCancelled` signed)
+ * Sprint:  05 (SDK); the scaffold of Sprints 14–15 (2026-10-13); 14 (lane L14B); 15 (lane L15); 23; 24; 25; 27
  *
  * The context (the campaign a join points at; an opening's price exponent and terms) is what the screen read
  * through its RPC. Without it the summary still says everything the bytes hold, in raw units.
@@ -30,6 +30,7 @@ import { describeCreditOpening, describeHouseOpening } from "./summary-free";
 import { describeOpening, type OpeningTerms } from "./summary-open";
 import { DATA_SIZE, describeOther, otherLamports, signedReasonProblem } from "./summary-other";
 import { describeSealedEntry } from "./summary-sealed";
+import * as V from "./summary-vouchers";
 
 /** What the screen read, so the summary can name it in words. */
 export type SummaryContext = {
@@ -148,12 +149,20 @@ function describe(parsed: Parsed, ctx: SummaryContext, ix: Instruction): { text:
           ? "the rents of the entry and of the join's record"
           : "the rent of the join's record";
       return {
-        text: `Join campaign ${a.campaign.address}${about(ctx, a.campaign.address)} on ${Side[d.side].toUpperCase()} with ${formatSol(d.amount)} SOL from ${a.baker.address}; refused if the return estimate is below ${formatBps(d.minReturnBps)} or the entry total is not ${formatSol(d.expectedEntryTotal)} SOL; plus ${rents} (returned to the baker when the campaign settles)`,
+        text: `Join campaign ${a.campaign.address}${about(ctx, a.campaign.address)} on ${Side[d.side].toUpperCase()} with ${formatSol(d.amount)} SOL from ${a.baker.address}, its USD value recorded at Pyth's SOL/USD price; refused if the return estimate is below ${formatBps(d.minReturnBps)} or the entry total is not ${formatSol(d.expectedEntryTotal)} SOL; plus ${rents} (returned to the baker when the campaign settles)`,
         lamports: d.amount,
       };
     }
     case B.SponsorJoinCampaign:
       return describeSealedEntry(d, a, about(ctx, a.campaign.address), ctx.terms);
+    case B.SeederJoinCampaign:
+      return V.describeSeederJoin(d, a, about(ctx, a.campaign.address));
+    case B.UserJoinWithVoucher:
+      return V.describeVoucherJoin(d, a, about(ctx, a.campaign.address));
+    case B.VoucherLoad:
+      return V.describeVoucherLoad(d, a);
+    case B.VoucherReclaim:
+      return V.describeVoucherReclaim(a);
     case B.TeamVoidCampaign:
       return {
         text: `Void campaign ${a.campaign.address} (${VoidReason[d.reason]}), note hash ${bytesToHex(d.noteHash)}`,

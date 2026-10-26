@@ -59,6 +59,7 @@ export type UserJoinCampaignInstruction<
   TAccountEntry extends string | AccountMeta<string> = string,
   TAccountMetricAccount extends string | AccountMeta<string> = string,
   TAccountJoin extends string | AccountMeta<string> = string,
+  TAccountSolUsdPrice extends string | AccountMeta<string> = string,
   TAccountSystemProgram extends string | AccountMeta<string> = "11111111111111111111111111111111",
   TAccountEventAuthority extends string | AccountMeta<string> = "DVvE7sdkHdojbdTMPTDyiDcWKM68njuYRnNMkf7gA7B3",
   TAccountProgram extends string | AccountMeta<string> = "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
@@ -76,6 +77,7 @@ export type UserJoinCampaignInstruction<
       TAccountEntry extends string ? WritableAccount<TAccountEntry> : TAccountEntry,
       TAccountMetricAccount extends string ? ReadonlyAccount<TAccountMetricAccount> : TAccountMetricAccount,
       TAccountJoin extends string ? WritableAccount<TAccountJoin> : TAccountJoin,
+      TAccountSolUsdPrice extends string ? ReadonlyAccount<TAccountSolUsdPrice> : TAccountSolUsdPrice,
       TAccountSystemProgram extends string ? ReadonlyAccount<TAccountSystemProgram> : TAccountSystemProgram,
       TAccountEventAuthority extends string ? ReadonlyAccount<TAccountEventAuthority> : TAccountEventAuthority,
       TAccountProgram extends string ? ReadonlyAccount<TAccountProgram> : TAccountProgram,
@@ -136,13 +138,14 @@ export type UserJoinCampaignInput<
   TAccountEntry extends InstructionAccountInput = InstructionAccountInput,
   TAccountMetricAccount extends InstructionAccountInput = InstructionAccountInput,
   TAccountJoin extends InstructionAccountInput = InstructionAccountInput,
+  TAccountSolUsdPrice extends InstructionAccountInput = InstructionAccountInput,
   TAccountSystemProgram extends InstructionAccountInput = InstructionAccountInput,
   TAccountEventAuthority extends InstructionAccountInput = InstructionAccountInput,
   TAccountProgram extends InstructionAccountInput = InstructionAccountInput,
 > = {
   /** The joining wallet; pays the entry and the Entry rent */
   baker: TAccountBaker;
-  /** GlobalConfig: the pause and the minimum */
+  /** GlobalConfig: the pause, the minimum and the price rules */
   config: TAccountConfig;
   /** Campaign */
   campaign: TAccountCampaign;
@@ -154,6 +157,8 @@ export type UserJoinCampaignInput<
   metricAccount: TAccountMetricAccount;
   /** Join, PDA ["join", campaign, baker, index], created: one per join */
   join: TAccountJoin;
+  /** The sponsored SOL/USD account of SOL_USD_FEED_ID: the join's USD value (Sprint 27) */
+  solUsdPrice: TAccountSolUsdPrice;
   /** System Program */
   systemProgram?: TAccountSystemProgram;
   /** PDA ["__event_authority"] */
@@ -174,6 +179,7 @@ export function getUserJoinCampaignInstruction<
   TAccountEntry extends InstructionAccountInput,
   TAccountMetricAccount extends InstructionAccountInput,
   TAccountJoin extends InstructionAccountInput,
+  TAccountSolUsdPrice extends InstructionAccountInput,
   TAccountSystemProgram extends InstructionAccountInput,
   TAccountEventAuthority extends InstructionAccountInput,
   TAccountProgram extends InstructionAccountInput,
@@ -187,6 +193,7 @@ export function getUserJoinCampaignInstruction<
     TAccountEntry,
     TAccountMetricAccount,
     TAccountJoin,
+    TAccountSolUsdPrice,
     TAccountSystemProgram,
     TAccountEventAuthority,
     TAccountProgram
@@ -201,6 +208,7 @@ export function getUserJoinCampaignInstruction<
   ResolvedInstructionAccountMeta<TAccountEntry, InstructionAccountInputAddress<TAccountEntry>>,
   ResolvedInstructionAccountMeta<TAccountMetricAccount, InstructionAccountInputAddress<TAccountMetricAccount>>,
   ResolvedInstructionAccountMeta<TAccountJoin, InstructionAccountInputAddress<TAccountJoin>>,
+  ResolvedInstructionAccountMeta<TAccountSolUsdPrice, InstructionAccountInputAddress<TAccountSolUsdPrice>>,
   ResolvedInstructionAccountMeta<TAccountSystemProgram, InstructionAccountInputAddress<TAccountSystemProgram>>,
   ResolvedInstructionAccountMeta<TAccountEventAuthority, InstructionAccountInputAddress<TAccountEventAuthority>>,
   ResolvedInstructionAccountMeta<TAccountProgram, InstructionAccountInputAddress<TAccountProgram>>
@@ -220,6 +228,7 @@ export function getUserJoinCampaignInstruction<
     entry: { value: input.entry ?? null, isSigner: false, isWritable: true },
     metricAccount: { value: input.metricAccount ?? null, isSigner: false, isWritable: false },
     join: { value: input.join ?? null, isSigner: false, isWritable: true },
+    solUsdPrice: { value: input.solUsdPrice ?? null, isSigner: false, isWritable: false },
     systemProgram: { value: input.systemProgram ?? null, isSigner: false, isWritable: false },
     eventAuthority: { value: input.eventAuthority ?? null, isSigner: false, isWritable: false },
     program: { value: input.program ?? null, isSigner: false, isWritable: false },
@@ -251,6 +260,7 @@ export function getUserJoinCampaignInstruction<
       getAccountMeta("entry", accounts.entry),
       getAccountMeta("metricAccount", accounts.metricAccount),
       getAccountMeta("join", accounts.join),
+      getAccountMeta("solUsdPrice", accounts.solUsdPrice),
       getAccountMeta("systemProgram", accounts.systemProgram),
       getAccountMeta("eventAuthority", accounts.eventAuthority),
       getAccountMeta("program", accounts.program),
@@ -266,6 +276,7 @@ export function getUserJoinCampaignInstruction<
     ResolvedInstructionAccountMeta<TAccountEntry, InstructionAccountInputAddress<TAccountEntry>>,
     ResolvedInstructionAccountMeta<TAccountMetricAccount, InstructionAccountInputAddress<TAccountMetricAccount>>,
     ResolvedInstructionAccountMeta<TAccountJoin, InstructionAccountInputAddress<TAccountJoin>>,
+    ResolvedInstructionAccountMeta<TAccountSolUsdPrice, InstructionAccountInputAddress<TAccountSolUsdPrice>>,
     ResolvedInstructionAccountMeta<TAccountSystemProgram, InstructionAccountInputAddress<TAccountSystemProgram>>,
     ResolvedInstructionAccountMeta<TAccountEventAuthority, InstructionAccountInputAddress<TAccountEventAuthority>>,
     ResolvedInstructionAccountMeta<TAccountProgram, InstructionAccountInputAddress<TAccountProgram>>
@@ -280,7 +291,7 @@ export type ParsedUserJoinCampaignInstruction<
   accounts: {
     /** The joining wallet; pays the entry and the Entry rent */
     baker: TAccountMetas[0];
-    /** GlobalConfig: the pause and the minimum */
+    /** GlobalConfig: the pause, the minimum and the price rules */
     config: TAccountMetas[1];
     /** Campaign */
     campaign: TAccountMetas[2];
@@ -292,12 +303,14 @@ export type ParsedUserJoinCampaignInstruction<
     metricAccount: TAccountMetas[5];
     /** Join, PDA ["join", campaign, baker, index], created: one per join */
     join: TAccountMetas[6];
+    /** The sponsored SOL/USD account of SOL_USD_FEED_ID: the join's USD value (Sprint 27) */
+    solUsdPrice: TAccountMetas[7];
     /** System Program */
-    systemProgram: TAccountMetas[7];
+    systemProgram: TAccountMetas[8];
     /** PDA ["__event_authority"] */
-    eventAuthority: TAccountMetas[8];
+    eventAuthority: TAccountMetas[9];
     /** This program */
-    program: TAccountMetas[9];
+    program: TAccountMetas[10];
   };
   data: UserJoinCampaignInstructionData;
 };
@@ -305,10 +318,10 @@ export type ParsedUserJoinCampaignInstruction<
 export function parseUserJoinCampaignInstruction<TProgram extends string, TAccountMetas extends readonly AccountMeta[]>(
   instruction: Instruction<TProgram> & InstructionWithAccounts<TAccountMetas> & InstructionWithData<ReadonlyUint8Array>,
 ): ParsedUserJoinCampaignInstruction<TProgram, TAccountMetas> {
-  if (instruction.accounts.length < 10) {
+  if (instruction.accounts.length < 11) {
     throw new SolanaError(SOLANA_ERROR__PROGRAM_CLIENTS__INSUFFICIENT_ACCOUNT_METAS, {
       actualAccountMetas: instruction.accounts.length,
-      expectedAccountMetas: 10,
+      expectedAccountMetas: 11,
     });
   }
   let accountIndex = 0;
@@ -327,6 +340,7 @@ export function parseUserJoinCampaignInstruction<TProgram extends string, TAccou
       entry: getNextAccount(),
       metricAccount: getNextAccount(),
       join: getNextAccount(),
+      solUsdPrice: getNextAccount(),
       systemProgram: getNextAccount(),
       eventAuthority: getNextAccount(),
       program: getNextAccount(),

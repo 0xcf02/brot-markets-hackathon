@@ -2,12 +2,14 @@
  * Purpose: what a join writes: the Entry created on the first join with the baker's rent, the
  *          first baker, later joins of the same wallet on either side (Q3), the bookkept pools
  *          (I2), the vault growing by exactly each entry, EntryAdded with a contiguous seq, and an
- *          Entry address funded in advance. Logs the Entry's size and rent and the CU (T19).
- * Version: 0.0.1
- * Sprint:  02 (pot core on Pinocchio), lane E. Needs the SBF build: runs from the integration on.
+ *          Entry address funded in advance. Logs the Entry's size and rent and the CU (T19). Since Sprint 27 the event
+ *          carries the join's USD value, checked against the SDK's mirror.
+ * Version: 0.0.2 (Sprint 27: `usd_micros` and `price_publish_time` in `EntryAdded`)
+ * Sprint:  02 (pot core on Pinocchio), lane E; 27. Needs the SBF build: runs from the integration on.
  */
 import { describe, expect, test } from "bun:test";
 
+import { fallbackValue } from "./entry-price";
 import { join, readCampaign, readEntry } from "./flows";
 import * as P from "./program";
 import { balance, expectOk, fundedWallet, rentFor, send } from "./setup";
@@ -21,6 +23,7 @@ describe("join adds an entry", () => {
     const baker = await fundedWallet(w);
     const rent = rentFor(w, ENTRY_LEN);
     const [bakerBefore, vaultBefore] = [balance(w, baker.address), balance(w, vault)];
+    const valued = fallbackValue(w, 2n * SOL);
     const sent = expectOk(await join(w, baker, campaign, { side: P.Side.Yes, amount: 2n * SOL }));
 
     // The baker also pays the rent of its Join account (one account per join).
@@ -61,14 +64,16 @@ describe("join adds an entry", () => {
           pool_no: 0n,
           entry_yes: 2n * SOL,
           entry_no: 0n,
-          // V5 (Sprints 27 and 28): no flag, no Turbo, no USD value yet.
+          // Sprint 27: the USD value at the SOL/USD mid, a fresh price here (no flag); the Turbo is Sprint 28's.
           flags: 0,
           turbo_amount: 0n,
-          usd_micros: 0n,
-          price_publish_time: 0n,
+          usd_micros: valued.usdMicros,
+          price_publish_time: valued.pricePublishTime,
         },
       },
     ]);
+    expect(valued.priceFlags).toBe(0);
+    expect(valued.usdMicros).toBeGreaterThan(0n);
   });
 
   test("later joins add to the same Entry, on either side, and the books follow (I2)", async () => {
