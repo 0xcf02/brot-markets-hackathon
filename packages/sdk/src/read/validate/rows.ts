@@ -52,7 +52,6 @@ const ROWS: Partial<Record<BrotErrorName, number>> = {
   SolUsdNotFullyVerified: 7,
   SolUsdWrongFeed: 7,
   OpenWhilePaused: 8,
-  TooManyOpenCampaigns: 8,
   CreationParamsChanged: 8,
   AlreadyInitialized: 10,
 };

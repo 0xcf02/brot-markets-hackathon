@@ -2,13 +2,16 @@
  * Purpose: what the summary says for the config's sections (Sprint 23, V5-PROGRAM-SPEC section 3.2): every value an
  *          admin signs in `admin_initialize_config`, `admin_set_creation_params` and the six section setters, in words,
  *          so the admin sees the whole section the call replaces.
- * Version: 0.0.4 (Sprint 24: the tiers, the schedule, the switches and the minimum entry in US$ are read by every
+ * Version: 0.0.5 (2026-10-26: what Sprint 25 made act, and `max_open_campaigns` an alert threshold, no limit;
+ *          0.0.4, Sprint 24: the tiers, the schedule, the switches and the minimum entry in US$ are read by every
  *          opening; 0.0.3, Sprint 23's scaffold: the credits ceiling, and the features by name)
  * Sprint:  23 (v5 foundations; `paramsText` moved here from ./summary-other.ts); 24
  *
- * Since Sprint 24 every opening reads the tier it names, the schedule, the switches and the minimum entry in US$; the
- * limits, the roles and the kind parameters are still stored and read by nothing, as is `min_entry_lamports`: the
- * texts say so, so no admin believes a value already acts.
+ * Since Sprint 24 every opening reads the tier it names, the schedule, the switches and the minimum entry in US$;
+ * since Sprint 25 the house share and kinds, the credits ceiling, the CREDITS and HOUSE features and two roles act.
+ * The rest of the limits, the voucher authority, the kind parameters, `min_entry_lamports` and, since 2026-10-26,
+ * `max_open_campaigns` (the keeper's alert threshold) are read by no rule: the texts say so, so no admin believes a
+ * value acts that does not, or that one does not act that does.
  */
 import { bytesToHex, type Bytes } from "../read/bytes";
 import { FEATURES, SECTION_LIMITS } from "../read/constants";
@@ -88,7 +91,7 @@ export function paramsText(p: Params): string {
   return [
     `Brot's fee ${formatBps(p.feeBps)} of the losing side`,
     `a one-sided pot's fee ${formatBps(p.oneSidedFeeBps)}`,
-    `at most ${p.maxOpenCampaigns} open campaigns`,
+    `the keeper's alert at ${p.maxOpenCampaigns} open campaigns, no limit on-chain`,
     `SOL/USD feed ${bytesToHex(p.solUsdFeedId).slice(0, 8)}…`,
     `prices at most ${p.maxPriceAge} s old, confidence within ${formatBps(p.maxPriceConfBps)}`,
     `campaign readings at most ${p.campaignMaxAge} s old`,
@@ -128,7 +131,7 @@ export function scheduleText(s: Schedule): string {
   ].join("; ");
 }
 
-/** The limits section, stored and read by nothing until Sprints 25 to 28. */
+/** The limits section: the house share and kinds and the credits ceiling act since Sprint 25; the rest from 26 to 28. */
 export function limitsText(l: Limits): string {
   return [
     `sponsor prizes US$${l.sponsorMinUsd} to US$${l.sponsorMaxUsd}, at most ${l.maxSponsors} a campaign`,
@@ -137,7 +140,8 @@ export function limitsText(l: Limits): string {
     `vouchers valid ${l.voucherValiditySecs} s`,
     `house campaigns' share ${formatBps(l.houseShareBps)}, in ${kindsText(l.houseKinds)}`,
     `at most ${l.creditsMax.map((max, i) => `${max} ${TIER_NAMES[i]}`).join(", ")} credits a record`,
-    "stored, read by nothing until Sprints 25 to 28",
+    "the house share, the house kinds and the credits ceiling act; the sponsor, seeder, Turbo and voucher limits are" +
+      " read by nothing until Sprints 26 to 28",
   ].join("; ");
 }
 
@@ -148,7 +152,8 @@ export function rolesText(r: Roles): string {
     `credits authority ${role(r.creditsAuthority, "none (the admin only)")}`,
     `house opener ${role(r.houseOpener, "none")}`,
     `voucher authority ${role(r.voucherAuthority, "none (the admin only)")}`,
-    "no instruction acts on a role until Sprints 25 and 27",
+    "the credits authority and the house opener act, the voucher authority from Sprint 27; each role in use is no" +
+      " other role, no team key and not the admin (RoleOverlap)",
   ].join("; ");
 }
 
@@ -163,9 +168,9 @@ function featuresText(mask: number): string {
   return [...named, ...extra].join(", ") || "none";
 }
 
-/** The switches: the kinds read by every opening after it; the features by nothing yet. */
+/** The switches: the kinds read by every opening after it; CREDITS and HOUSE by their instructions since Sprint 25. */
 export function switchesText(s: Switches): string {
-  return `kinds that may open: ${kindsText(s.kindsEnabled)}, read by every opening after it; features on: ${featuresText(s.featuresEnabled)}, read by nothing yet`;
+  return `kinds that may open: ${kindsText(s.kindsEnabled)}, read by every opening after it; features on: ${featuresText(s.featuresEnabled)}; CREDITS and HOUSE act, the others with their instructions`;
 }
 
 /** The eight kind parameters, 0 off; no reader reads them yet. */

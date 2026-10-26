@@ -60,8 +60,8 @@ export function missingIssue(slot: Slot, draft: Draft, priceExponent: number | n
 }
 
 /**
- * Before the draft is whole, the stops that do not depend on it (L7): the pause; for a paid opening the full valve and
- * a SOL/USD price the program would refuse. The mirror names the same ones, in order, once every field is filled in.
+ * Before the draft is whole, the stops that do not depend on it (L7): the pause; for a paid opening a SOL/USD price
+ * the program would refuse (no limit on open campaigns since 2026-10-26). The mirror names the same ones, in order, once every field is filled in.
  */
 export function earlyIssues(a: {
   config: GlobalConfig;
@@ -72,8 +72,6 @@ export function earlyIssues(a: {
   const out: Issue[] = [];
   if (a.config.operatingLevel === OperatingLevel.EntriesHalted)
     out.push(refusalIssue("OpenWhilePaused", a.ctx, "block"));
-  if (!a.isTeam && a.config.openCampaigns >= a.config.params.maxOpenCampaigns)
-    out.push(refusalIssue("TooManyOpenCampaigns", a.ctx, "block"));
   if (!a.isTeam && a.quoted && !a.quoted.ok && refusalCopy(a.quoted.refusal).place === "box")
     out.push(refusalIssue(a.quoted.refusal, a.ctx, "block"));
   return out;
