@@ -2,8 +2,9 @@
  * Purpose: A-10 / X0.7, SDK half, for rows 7, 8 and 10: each case tests/brot/open-campaign-refuses-payment.test.ts
  *          and open-campaign-retry.test.ts feed to the program is fed to `validateOpenCampaign` too: who
  *          pays and how much, the signed `max_lamports`, the SOL/USD account under row 7's own codes,
- *          fresh by time and slot and tight, the valve, and a retried id. Same error, or both accept. Since Sprint 25 a
- *          team key is refused before the pause and the valve (`TeamKeyOpensHouse`): it opens only house campaigns.
+ *          fresh by time and slot and tight, and a retried id. Same error, or both accept. Since Sprint 25 a
+ *          team key is refused before the pause (`TeamKeyOpensHouse`): it opens only house campaigns; since
+ *          2026-10-26 the admin next (`AdminOpensNoCampaign`), and no limit on open campaigns.
  * Version: 0.1.2 (Sprint 25: a team key refused; 0.1.1, Sprint 24: the tier in place of the US$)
  * Sprint:  05 (SDK); 25
  */
@@ -83,15 +84,16 @@ describe("sdk refuses at least what the program refuses", () => {
     await expectParity(w, w.creator, "PriceExponentOutOfRange");
   });
 
-  test("row 8: max_open_campaigns reached for a wallet; a team key is refused before the valve", async () => {
+  test("past max_open_campaigns a wallet still opens; a team key and the admin are refused first", async () => {
     const w = await openingWorld();
     expectOk(await send(w, [await I.setCreationParamsIx(w.admin, { ...DEFAULT_PARAMS, max_open_campaigns: 1 })]));
     const expectedParamsVersion = (await readConfig(w)).params_version as number;
     await expectParity(w, w.creator, "accepted", { expectedParamsVersion });
-    await expectParity(w, w.creator, "TooManyOpenCampaigns", { expectedParamsVersion });
-    // A house opening stays outside the valve (tests/brot/open-campaign-refuses-payment.test.ts); the SDK mirrors
-    // only `user_open_campaign`, which refuses a team key first.
+    // No limit on open campaigns since 2026-10-26: `max_open_campaigns` is the keeper's alert threshold only.
+    await expectParity(w, w.creator, "accepted", { expectedParamsVersion });
+    // The SDK mirrors only `user_open_campaign`, which refuses a team key, then the admin, before the pause.
     await expectParity(w, w.team, "TeamKeyOpensHouse", { expectedParamsVersion });
+    await expectParity(w, w.admin, "AdminOpensNoCampaign", { expectedParamsVersion });
   });
 
   test("row 10: a retried id is refused; an address funded in advance still opens", async () => {

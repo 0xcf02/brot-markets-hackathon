@@ -3,10 +3,10 @@
  *          `OpeningCredits`, its rent paid by its signer and stored as the record's payer (I14′); a later grant sets the
  *          package, never adds to it (unused credits do not carry over, Ronaldo, 2026-10-25), on the revision it read;
  *          only the admin or the named credits authority grants (a plain team key or a stranger is refused, and a zero
- *          role names nobody); no balance above its tier's ceiling (15, 10, 5); the CREDITS switch; and `CreditsSet`
- *          names every stored value. Runs after the SBF build.
- * Version: 0.1.0
- * Sprint:  25 (house campaigns and Levain credits)
+ *          role names nobody); no balance above its tier's ceiling (15, 10, 5); the CREDITS switch, which a grant of
+ *          zeros passes (2026-10-26); and `CreditsSet` names every stored value. Runs after the SBF build.
+ * Version: 0.1.1 (2026-10-26: a grant of zeros past the CREDITS switch)
+ * Sprint:  25 (house campaigns and Levain credits), and the founders' rules after it
  */
 import { describe, expect, test } from "bun:test";
 
@@ -82,5 +82,21 @@ describe("credits_set", () => {
     expectError(await grant(w, w.authority, w.kol.address), "FeatureDisabled");
     expectOk(await send(w, [await I.setSwitchesIx(w.admin, DEFAULT_SWITCHES)]));
     expectOk(await grant(w, w.authority, w.kol.address));
+  });
+
+  test("the CREDITS switch off: a grant of zeros still removes a KOL's credits, any other grant waits", async () => {
+    const w = await rolesWorld();
+    expectOk(await grant(w, w.authority, w.kol.address, { loaf: 3, batch: 1 }));
+    const off = { ...DEFAULT_SWITCHES, features_enabled: DEFAULT_SWITCHES.features_enabled & ~16 };
+    expectOk(await send(w, [await I.setSwitchesIx(w.admin, off)]));
+    // Spec 1.0.3 section 6.1 (Ronaldo, 2026-10-26): the team can always take credits back.
+    const zeros = { loaf: 0, batch: 0, bakery: 0, expectedRevision: 1 };
+    expectError(await grant(w, w.authority, w.kol.address, { ...zeros, loaf: 1 }), "FeatureDisabled");
+    expectOk(await grant(w, w.authority, w.kol.address, zeros));
+    expect(await readCredits(w, w.kol.address)).toMatchObject({ loaf: 0, batch: 0, bakery: 0, revision: 2 });
+    // A first grant of zeros would create a record: it waits for the switch like any other.
+    const stranger = await fundedWallet(w);
+    expectError(await grant(w, w.authority, stranger.address, { ...zeros, expectedRevision: 0 }), "FeatureDisabled");
+    expect(await readCredits(w, stranger.address)).toBeNull();
   });
 });

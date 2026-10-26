@@ -187,7 +187,9 @@ describe("powers table", () => {
     const keys = await readKeys(createSolanaRpc(chain.url));
     expect(keys["Upgrade authority"]).toEqual([w.upgradeAuthority.address]);
     expect(keys.Admin).toEqual([w.admin.address]);
-    expect(keys["Team key"]).toEqual([w.team.address]);
+    // The opening world names two team keys, so a team key's house opening has a judge left (2026-10-26).
+    expect(keys["Team key"]).toHaveLength(2);
+    expect(keys["Team key"]).toContain(w.team.address);
     expect(keys["Fee recipient"]).toHaveLength(1);
   });
 });

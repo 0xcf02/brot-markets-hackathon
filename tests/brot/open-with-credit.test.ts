@@ -1,9 +1,9 @@
 /**
  * Purpose: `user_open_with_credit` on the binary (V5-PROGRAM-SPEC section 5.2; Sprint 25; I7′, I14′, I18): a KOL's
- *          credit opening moves only the three rents, counts toward the valve and consumes one credit of its tier,
+ *          credit opening moves only the three rents, counts as open and consumes one credit of its tier,
  *          once, never below zero; a wallet with no record is refused (`NoCredit`, the whitelist's gate on-chain), as is
  *          a tier with no credit left, a record past `expires_at` (`CreditsExpired`, at the second's edge), a team key
- *          (`TeamKeyOpensHouse`), the CREDITS switch off, the pause, a full valve, `Tier.None` and a co-creator before
+ *          (`TeamKeyOpensHouse`), the CREDITS switch off, the pause, `Tier.None` and a co-creator before
  *          V1; and one wallet cannot spend another's credits (two users). The cancel's burn is in
  *          cancel-campaign.test.ts, the fields the opening copies in open-campaign-v5-fields.test.ts. Runs after the
  *          SBF build.
@@ -20,7 +20,7 @@ import * as P from "./program";
 import { balance, expectError, expectOk, fundedWallet, now, send, setTime } from "./setup";
 
 describe("a credit opening", () => {
-  test("moves only the rents, counts toward the valve and consumes one credit of its tier (I7′, I14′, I18)", async () => {
+  test("moves only the rents, counts as open and consumes one credit of its tier (I7′, I14′, I18)", async () => {
     const w = await rolesWorld();
     expectOk(await grant(w, w.authority, w.kol.address, { loaf: 2, batch: 1, bakery: 1 }));
     const before = balance(w, w.kol.address);
@@ -80,7 +80,7 @@ describe("a credit opening", () => {
     expect(await readCredits(w, w.team.address)).toMatchObject({ loaf: 1 });
   });
 
-  test("the CREDITS switch, the pause and a full valve refuse it; the record is untouched", async () => {
+  test("the CREDITS switch and the pause refuse it, the old limit does not; a refused one leaves the record", async () => {
     const w = await rolesWorld();
     expectOk(await grant(w, w.authority, w.kol.address, { loaf: 3 }));
     const off = { ...DEFAULT_SWITCHES, features_enabled: DEFAULT_SWITCHES.features_enabled & ~16 };
@@ -92,8 +92,10 @@ describe("a credit opening", () => {
     expectOk(await send(w, [await I.resumeEntriesIx(w.admin)]));
     expectOk(await send(w, [await I.setCreationParamsIx(w.admin, { ...DEFAULT_PARAMS, max_open_campaigns: 1 })]));
     expectOk((await tryOpen(w, w.creator, { expectedParamsVersion: 1 })).sent);
-    expectError((await tryCreditOpen(w, w.kol, { expectedParamsVersion: 1 })).sent, "TooManyOpenCampaigns");
     expect(await readCredits(w, w.kol.address)).toMatchObject({ loaf: 3 });
+    // Past `max_open_campaigns` it still opens (no limit since 2026-10-26), and spends its credit.
+    expectOk((await tryCreditOpen(w, w.kol, { expectedParamsVersion: 1 })).sent);
+    expect(await readCredits(w, w.kol.address)).toMatchObject({ loaf: 2 });
   });
 
   test("Tier.None is no credit (TierUnknown); a co-creator or its split before V1 (UnusedArgumentNotZero)", async () => {

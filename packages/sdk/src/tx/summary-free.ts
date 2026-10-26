@@ -27,7 +27,7 @@ export function describeCreditOpening(
   const named = d.coCreatorShareBps !== 0 || String(d.coCreator) !== NOBODY;
   const co = named ? `; it names a co-creator, which the program refuses before V1` : "";
   return {
-    text: `Open campaign #${d.id} on ${what}${curve}, deadline ${formatUtc(d.deadlineAt)}; created by ${a.creator.address} with one ${tierName(d.tier)} Levain credit from its record ${a.credits.address}, which this spends for good (a cancel does not give it back): nothing is paid, the prize is 0 unless the creator adds its own, and the creator keeps the ${tierName(d.tier)} tier's share; ${rents(a.question.address)}; refused for a team key, without a record, after the credits expire or with no ${tierName(d.tier)} credit left; under creation rules version ${d.expectedParamsVersion}${co}`,
+    text: `Open campaign #${d.id} on ${what}${curve}, deadline ${formatUtc(d.deadlineAt)}; created by ${a.creator.address} with one ${tierName(d.tier)} Levain credit from its record ${a.credits.address}, which this spends for good (a cancel does not give it back): nothing is paid, the prize is 0 unless the creator adds its own, and the creator keeps the ${tierName(d.tier)} tier's share; ${rents(a.question.address)}; refused for a team key, for the admin, without a record, after the credits expire or with no ${tierName(d.tier)} credit left; under creation rules version ${d.expectedParamsVersion}${co}`,
     lamports: 0n,
   };
 }
@@ -40,7 +40,7 @@ export function describeHouseOpening(
   curve: string,
 ): { text: string; lamports: bigint } {
   return {
-    text: `Open house campaign #${d.id} on ${what}${curve}, deadline ${formatUtc(d.deadlineAt)}; opened by ${a.opener.address} (the house opener or a team key), free and outside the limit on open campaigns: no prize, and its creator share goes to Brot's fee vault with the fee; ${rents(a.question.address)}; a team key that opens it cannot confirm, void or contest it; under creation rules version ${d.expectedParamsVersion}`,
+    text: `Open house campaign #${d.id} on ${what}${curve}, deadline ${formatUtc(d.deadlineAt)}; opened by ${a.opener.address} (the house opener or a team key, never the admin), free and never counted as open: no prize, and its creator share goes to Brot's fee vault with the fee; ${rents(a.question.address)}; a team key that opens it cannot confirm, void or contest it, and the only team key cannot open it; under creation rules version ${d.expectedParamsVersion}`,
     lamports: 0n,
   };
 }

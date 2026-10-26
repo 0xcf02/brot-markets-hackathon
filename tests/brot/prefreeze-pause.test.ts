@@ -121,10 +121,11 @@ describe("paused campaign refuses new money, never payouts", () => {
     await run("AdminSetTiers", await B.buildSetTiers({ admin, tiers: sections.tiers }));
     await run("AdminSetSchedule", await B.buildSetSchedule({ admin, schedule: sections.schedule }));
     await run("AdminSetLimits", await B.buildSetLimits({ admin, limits: sections.limits }));
+    // Three keys apart: a key in two roles is refused (RoleOverlap, 2026-10-26).
     const roles = {
       creditsAuthority: referee.address,
-      houseOpener: referee.address,
-      voucherAuthority: referee.address,
+      houseOpener: (await fundedWallet(w, 1n)).address,
+      voucherAuthority: (await fundedWallet(w, 1n)).address,
     };
     await run("AdminSetRoles", await B.buildSetRoles({ admin, roles }));
     await run("AdminSetSwitches", await B.buildSetSwitches({ admin, switches: sections.switches }));

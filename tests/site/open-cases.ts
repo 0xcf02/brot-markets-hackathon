@@ -150,7 +150,6 @@ export const CASES: Case[] = [
   { name: "row 8: the pause stops a wallet", error: "OpenWhilePaused", draft: {}, setup: pause },
   // Sprint 25: a team key opens only house campaigns, refused before the pause.
   { name: "a team key, paused or not", error: "TeamKeyOpensHouse", team: true, draft: {}, setup: pause },
-  { name: "row 8: the valve is full", error: "TooManyOpenCampaigns", draft: {}, setup: fullValve },
 ];
 
 async function pause(w: OpeningWorld) {
@@ -158,9 +157,4 @@ async function pause(w: OpeningWorld) {
 }
 function staleBtc(w: OpeningWorld) {
   setPriceAccount(w.client, P.BTC_USD_ACCOUNT, "pyth-btc-usd-devnet", { publishTime: STALE });
-}
-async function fullValve(w: OpeningWorld) {
-  const params = { ...DEFAULT_PARAMS, max_open_campaigns: 1 };
-  expectOk(await send(w, [await I.setCreationParamsIx(w.admin, params)]));
-  await openedCampaign(w, w.creator, { expectedParamsVersion: 1 });
 }

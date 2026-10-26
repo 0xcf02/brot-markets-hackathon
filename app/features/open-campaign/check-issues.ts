@@ -1,6 +1,6 @@
 /**
  * Purpose: what the creation box says before the program's mirror has the whole draft (the Sprint 19 reviews): the
- *          stops the box can name early (the pause, a full valve, a stale SOL/USD price for a paid opening, each with
+ *          stops the box can name early (the pause, a stale SOL/USD price for a paid opening, each with
  *          the program's own message), the message of a field still missing or not readable (by the kind's unit), a
  *          listed feed the price reader refuses before its exponent is known, and the wallet's (not connected, or
  *          holding less than the most the opening can take).
@@ -60,8 +60,8 @@ export function missingIssue(slot: Slot, draft: Draft, priceExponent: number | n
 }
 
 /**
- * Before the draft is whole, the stops that do not depend on it (L7): the pause; for a paid opening the full valve and
- * a SOL/USD price the program would refuse. The mirror names the same ones, in order, once every field is filled in.
+ * Before the draft is whole, the stops that do not depend on it (L7): the pause; for a paid opening a SOL/USD price
+ * the program would refuse (no limit on open campaigns since 2026-10-26). The mirror names the same ones, in order, once every field is filled in.
  */
 export function earlyIssues(a: {
   config: GlobalConfig;
@@ -72,8 +72,6 @@ export function earlyIssues(a: {
   const out: Issue[] = [];
   if (a.config.operatingLevel === OperatingLevel.EntriesHalted)
     out.push(refusalIssue("OpenWhilePaused", a.ctx, "block"));
-  if (!a.isTeam && a.config.openCampaigns >= a.config.params.maxOpenCampaigns)
-    out.push(refusalIssue("TooManyOpenCampaigns", a.ctx, "block"));
   if (!a.isTeam && a.quoted && !a.quoted.ok && refusalCopy(a.quoted.refusal).place === "box")
     out.push(refusalIssue(a.quoted.refusal, a.ctx, "block"));
   return out;

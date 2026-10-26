@@ -135,7 +135,7 @@ async function main() {
     console.log("rule refusals:");
     await runRules(env, "user_open_campaign", OPEN_RULES);
     await runRules(env, "user_join_campaign", JOIN_RULES);
-    await runRules(env, "valve, entry and stake pool (last: moves the clock)", EXTRA_RULES);
+    await runRules(env, "entry and stake pool (last: moves the clock)", EXTRA_RULES);
     console.log(
       `\ncases run ${counts.cases}, refused as expected ${counts.passed}, failed ${counts.failed}, not run ${counts.skipped}`,
     );

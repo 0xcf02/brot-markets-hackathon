@@ -105,7 +105,10 @@ export type Harness = {
 
 export const MAX_OPEN = 6;
 
-/** A world with the founder's config (a small valve, so the refusal is reachable), 2 team keys, 3 creators, 6 bakers. */
+/**
+ * A world with the founder's config, 2 team keys, 3 creators, 6 bakers; `max_open_campaigns` set small, so the run
+ * shows openings go on past it (no limit since 2026-10-26).
+ */
 export async function makeHarness(): Promise<Harness> {
   const w = await createWorld();
   const { admin } = await initConfig(w, { ...DEFAULT_PARAMS, max_open_campaigns: MAX_OPEN });

@@ -1,10 +1,10 @@
 /**
  * Purpose: the scaffold's error codes, 6189 to 6224 (V5-PROGRAM-SPEC section 7), in error.rs's order, and 6250 since
- *          Sprint 25. ./codes.ts appends them to `BROT_ERROR_CODES`; tests/sdk/contract-source.test.ts and
+ *          Sprint 25, 6251 and 6252 since the founders' rules of 2026-10-26. ./codes.ts appends them to `BROT_ERROR_CODES`; tests/sdk/contract-source.test.ts and
  *          tests/brot/idl.test.ts compare the whole map with error.rs and the IDL. 6225 to 6249 are kept for the Fornada
- *          (V1); the next code is 6251.
- * Version: 0.0.2 (Sprint 25: 6250 `TeamActOnOwnCampaign`)
- * Sprint:  23 (the scaffold after gate G0); 25
+ *          (V1); the next code is 6253.
+ * Version: 0.0.3 (2026-10-26: 6251 `AdminOpensNoCampaign`, 6252 `RoleOverlap`; 0.0.2, Sprint 25: 6250)
+ * Sprint:  23 (the scaffold after gate G0); 25; the founders' rules after it
  */
 export const CODES_V5 = {
   InstructionNotBuilt: 6189,
@@ -45,4 +45,7 @@ export const CODES_V5 = {
   CoCreatorNotSigner: 6224,
   // Sprint 25 (spec 1.0.1 section 5.1), after the Fornada's 6225 to 6249: a team act on the signer's own campaign.
   TeamActOnOwnCampaign: 6250,
+  // The founders' rules after Sprint 25 (spec 1.0.3 sections 5.1 and 10).
+  AdminOpensNoCampaign: 6251,
+  RoleOverlap: 6252,
 } as const;

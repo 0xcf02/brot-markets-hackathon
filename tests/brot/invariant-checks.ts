@@ -197,7 +197,7 @@ export function checkCampaign(c: ModelCampaign, v: ChainView, h: Harness, label:
 }
 
 /**
- * I6, I7′, I10′ and I18, about the whole world: the fee vault's books, the valve's count of the open paid and credit
+ * I6, I7′, I10′ and I18, about the whole world: the fee vault's books, the count of the open paid and credit
  * campaigns, the pause, and every KOL's credits record.
  */
 export function checkWorld(h: Harness, config: Record<string, any>, feeVault: bigint) {
@@ -209,7 +209,6 @@ export function checkWorld(h: Harness, config: Record<string, any>, feeVault: bi
   if (Number(config.open_campaigns) !== open) {
     throw new Error(`I7: open_campaigns is ${config.open_campaigns}, the model has ${open} open`);
   }
-  if (open > h.max) throw new Error(`I7: ${open} open campaigns above the valve ${h.max}`);
   if (config.operating_level !== (h.paused ? 1 : 0)) {
     throw new Error(`I10′: operating level ${config.operating_level}, the model paused ${h.paused}`);
   }

@@ -102,7 +102,7 @@ export type CreatorCancelCampaignInput<
 > = {
   /** The stored creator; for a house campaign, the house opener or a team key */
   canceller: TAccountCanceller;
-  /** GlobalConfig: the valve, released for a paid or credit opening */
+  /** GlobalConfig: the open count, released for a paid or credit opening */
   config: TAccountConfig;
   /** Campaign, Open, with no entry and no sealed fee open */
   campaign: TAccountCampaign;
@@ -190,7 +190,7 @@ export type ParsedCreatorCancelCampaignInstruction<
   accounts: {
     /** The stored creator; for a house campaign, the house opener or a team key */
     canceller: TAccountMetas[0];
-    /** GlobalConfig: the valve, released for a paid or credit opening */
+    /** GlobalConfig: the open count, released for a paid or credit opening */
     config: TAccountMetas[1];
     /** Campaign, Open, with no entry and no sealed fee open */
     campaign: TAccountMetas[2];

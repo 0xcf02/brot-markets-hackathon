@@ -3,15 +3,16 @@
  *          sections 5.1, 5.4, 5.9, 5.11 and 5.12) for the preview: from the arguments, the config, the chain's clock
  *          and the accounts the opening reads, the first refusal the program would return, in its order, with its
  *          error and row; or what the opening will store and charge. The program decides (A-10).
- * Version: 0.3.0 (Sprint 25: a team key refused, `TeamKeyOpensHouse`, and `Tier.None` with it; 0.2.0, Sprint 24: the
+ * Version: 0.3.1 (2026-10-26: the admin refused, `AdminOpensNoCampaign`, and no limit on open campaigns; 0.3.0,
+ *          Sprint 25: a team key refused, `TeamKeyOpensHouse`, and `Tier.None` with it; 0.2.0, Sprint 24: the
  *          tier and its exact price, the kind switched at run time, the schedule section, the minimum entry in US$ and
  *          the question marker)
  * Sprint:  05 (SDK); 24; 25
  *
  * Order, as programs/brot-markets/src/instructions/campaigns/open_campaign.rs runs it: the argument sizes (row 9);
  * row 1's byte; the canonical arguments and the feed list; the tier byte; the config: no team key (a team key opens
- * only house campaigns), row 8's pause, the kind's switch; a paid tier the table offers; the valve; the terms the
- * creator saw; row 5 from the schedule,
+ * only house campaigns), not the admin, row 8's pause, the kind's switch; a paid tier the table offers; the terms
+ * the creator saw; row 5 from the schedule,
  * entries closing after now; rows 2 to 4 in the kind's reader; row 7, the SOL/USD price, the payment and the minimum
  * entry; row 10, the new campaign and vault; the question marker. tests/sdk/validate-open-*.test.ts feed the program's
  * own refused cases to both, the slot and data-format ones aside (the SDK's builders cannot produce them).
@@ -128,11 +129,11 @@ async function check(input: OpenCampaignCheckInput): Promise<Extract<OpenCampaig
   if (config === null) return refuse("WrongOwner");
   // A team key opens only house campaigns (Sprint 25, P-3): `house_open_campaign`, never this opening.
   if (isTeamKey(config, input.signer)) refuse("TeamKeyOpensHouse");
+  // The admin opens no campaign (2026-10-26): the key that decides a contest never created what it decides.
+  if (input.signer === config.admin) refuse("AdminOpensNoCampaign");
   if (config.operatingLevel === OperatingLevel.EntriesHalted) refuse("OpenWhilePaused");
   requireKindEnabled(kind, config.switches.kindsEnabled);
   requireTierOffered(tier, config.tiers.count);
-  // A paid opening counts toward the valve (I7′).
-  if (config.openCampaigns >= config.params.maxOpenCampaigns) refuse("TooManyOpenCampaigns");
   if (args.expectedParamsVersion !== config.paramsVersion) refuse("CreationParamsChanged");
   const now = clock.unixTimestamp;
   checkDuration(now, args.deadlineAt, config.schedule);

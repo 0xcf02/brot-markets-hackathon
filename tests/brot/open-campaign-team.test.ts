@@ -54,7 +54,7 @@ describe("a house opening pays nothing", () => {
       expect(event?.data).toMatchObject({ ...house, ...NOTHING_PAID, campaign, seq: 0n });
       console.log(`T19: a house opening (BTC/USD campaign) used ${ok.computeUnits} compute units`);
     }
-    // A house opening is outside the valve (founder answer 4, I7′): it does not count.
+    // A house opening is never counted as open (founder answer 4, I7′).
     expect((await readConfig(w)).open_campaigns).toBe(0);
   });
 

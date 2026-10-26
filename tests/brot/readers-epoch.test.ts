@@ -147,7 +147,8 @@ describe("readers match fixtures: a StakePoolTvlAtLeast opening on the JitoSOL b
   /** A free team opening (a house opening, Sprint 25) measuring `epoch`, with the clock at `clock` and the pool as `state`. */
   async function open(o: { target?: bigint; epoch?: bigint; clock?: bigint; state?: PoolState; bytes?: Uint8Array }) {
     const w = await createWorld();
-    const [team] = await setTeam(w, (await initConfig(w)).admin, 1);
+    // Two team keys: a team key's house opening needs another left to judge it (2026-10-26).
+    const [team] = await setTeam(w, (await initConfig(w)).admin, 2);
     mainnetSchedule(w.client);
     clockAt(w, o.clock ?? UPDATED);
     writePool(w, o.state);
