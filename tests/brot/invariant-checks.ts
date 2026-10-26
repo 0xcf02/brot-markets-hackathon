@@ -1,10 +1,9 @@
 /**
- * Purpose: the money invariants I1 to I15 (TP section 3.4.13) as small functions of the model state and
- *          the chain state. The randomized test runs them after every operation; a violation names the
- *          invariant and the values that broke it.
- * Version: 0.1.1 (Sprint 14: the creator share's reserve in I6 and I13; the campaign's record, invariant-state.ts;
- *          Sprint 15: the sealed entry's checks, invariant-sealed-checks.ts)
- * Sprint:  04 (contract freeze, lane E); 14 (lane INV14); 15 (lane INV15)
+ * Purpose: the money invariants I1 to I15 (TP section 3.4.13) as small functions of the model state and the chain
+ *          state, and I19 (one campaign per question, invariant-question.ts, Sprint 24). The randomized test runs them
+ *          after every operation; a violation names the invariant and the values that broke it.
+ * Version: 0.1.2 (Sprint 24: I19; 0.1.1, Sprints 14 and 15: the share's reserve, the record, the sealed entry)
+ * Sprint:  04 (contract freeze, lane E); 14 (lane INV14); 15 (lane INV15); 24
  */
 import { booked, earlyJoins, joinedTotal, type ModelCampaign, sideTotal, sumOf } from "./invariant-model";
 import { shareDue, winnersOf } from "./invariant-payouts";
@@ -12,6 +11,7 @@ import { payoutOf } from "./money-model";
 import type { Harness } from "./invariant-harness";
 import type { ChainView } from "./invariant-view";
 import { countOpen } from "./invariant-open";
+import { checkQuestions } from "./invariant-question";
 import { SEALED_CHECKS } from "./invariant-sealed-checks";
 import { stateCheck } from "./invariant-state";
 
@@ -187,6 +187,7 @@ export function checkCampaign(c: ModelCampaign, v: ChainView, h: Harness, label:
 
 /** I6, I7 and I10′, about the whole world: the fee vault's books, the valve's count of the open paid campaigns, the pause. */
 export function checkWorld(h: Harness, config: Record<string, any>, feeVault: bigint) {
+  checkQuestions(h);
   // The fee vault holds exactly what the model moved into it (collect, close) and out of it (sweep).
   if (feeVault !== h.feeVaultModel) throw new Error(`I6: fee vault ${feeVault}, the model ${h.feeVaultModel}`);
   const open = countOpen(h);

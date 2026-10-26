@@ -55,10 +55,14 @@ import {
   getDirectionEncoder,
   getReaderKindDecoder,
   getReaderKindEncoder,
+  getTierDecoder,
+  getTierEncoder,
   type Direction,
   type DirectionArgs,
   type ReaderKind,
   type ReaderKindArgs,
+  type Tier,
+  type TierArgs,
 } from "../types";
 
 export const USER_OPEN_CAMPAIGN_DISCRIMINATOR = 8;
@@ -73,6 +77,7 @@ export type UserOpenCampaignInstruction<
   TAccountConfig extends string | AccountMeta<string> = string,
   TAccountCampaign extends string | AccountMeta<string> = string,
   TAccountVault extends string | AccountMeta<string> = string,
+  TAccountQuestion extends string | AccountMeta<string> = string,
   TAccountMetricAccount extends string | AccountMeta<string> = string,
   TAccountSolUsdPrice extends string | AccountMeta<string> = string,
   TAccountSystemProgram extends string | AccountMeta<string> = "11111111111111111111111111111111",
@@ -89,6 +94,7 @@ export type UserOpenCampaignInstruction<
       TAccountConfig extends string ? WritableAccount<TAccountConfig> : TAccountConfig,
       TAccountCampaign extends string ? WritableAccount<TAccountCampaign> : TAccountCampaign,
       TAccountVault extends string ? WritableAccount<TAccountVault> : TAccountVault,
+      TAccountQuestion extends string ? WritableAccount<TAccountQuestion> : TAccountQuestion,
       TAccountMetricAccount extends string ? ReadonlyAccount<TAccountMetricAccount> : TAccountMetricAccount,
       TAccountSolUsdPrice extends string ? ReadonlyAccount<TAccountSolUsdPrice> : TAccountSolUsdPrice,
       TAccountSystemProgram extends string ? ReadonlyAccount<TAccountSystemProgram> : TAccountSystemProgram,
@@ -101,12 +107,12 @@ export type UserOpenCampaignInstruction<
 export type UserOpenCampaignInstructionData = {
   discriminator: number;
   id: bigint;
+  tier: Tier;
   kind: ReaderKind;
   direction: Direction;
   feedId: ReadonlyUint8Array;
   target: bigint;
   deadlineAt: bigint;
-  openingUsd: bigint;
   maxLamports: bigint;
   epoch: bigint;
   expectedParamsVersion: number;
@@ -114,12 +120,12 @@ export type UserOpenCampaignInstructionData = {
 
 export type UserOpenCampaignInstructionDataArgs = {
   id: number | bigint;
+  tier: TierArgs;
   kind: ReaderKindArgs;
   direction: DirectionArgs;
   feedId: ReadonlyUint8Array;
   target: number | bigint;
   deadlineAt: number | bigint;
-  openingUsd: number | bigint;
   maxLamports: number | bigint;
   epoch: number | bigint;
   expectedParamsVersion: number;
@@ -130,12 +136,12 @@ export function getUserOpenCampaignInstructionDataEncoder(): FixedSizeEncoder<Us
     getStructEncoder([
       ["discriminator", getU8Encoder()],
       ["id", getU64Encoder()],
+      ["tier", getTierEncoder()],
       ["kind", getReaderKindEncoder()],
       ["direction", getDirectionEncoder()],
       ["feedId", fixEncoderSize(getBytesEncoder(), 32)],
       ["target", getI128Encoder()],
       ["deadlineAt", getI64Encoder()],
-      ["openingUsd", getU64Encoder()],
       ["maxLamports", getU64Encoder()],
       ["epoch", getU64Encoder()],
       ["expectedParamsVersion", getU32Encoder()],
@@ -148,12 +154,12 @@ export function getUserOpenCampaignInstructionDataDecoder(): FixedSizeDecoder<Us
   return getStructDecoder([
     ["discriminator", getU8Decoder()],
     ["id", getU64Decoder()],
+    ["tier", getTierDecoder()],
     ["kind", getReaderKindDecoder()],
     ["direction", getDirectionDecoder()],
     ["feedId", fixDecoderSize(getBytesDecoder(), 32)],
     ["target", getI128Decoder()],
     ["deadlineAt", getI64Decoder()],
-    ["openingUsd", getU64Decoder()],
     ["maxLamports", getU64Decoder()],
     ["epoch", getU64Decoder()],
     ["expectedParamsVersion", getU32Decoder()],
@@ -172,13 +178,14 @@ export type UserOpenCampaignInput<
   TAccountConfig extends InstructionAccountInput = InstructionAccountInput,
   TAccountCampaign extends InstructionAccountInput = InstructionAccountInput,
   TAccountVault extends InstructionAccountInput = InstructionAccountInput,
+  TAccountQuestion extends InstructionAccountInput = InstructionAccountInput,
   TAccountMetricAccount extends InstructionAccountInput = InstructionAccountInput,
   TAccountSolUsdPrice extends InstructionAccountInput = InstructionAccountInput,
   TAccountSystemProgram extends InstructionAccountInput = InstructionAccountInput,
   TAccountEventAuthority extends InstructionAccountInput = InstructionAccountInput,
   TAccountProgram extends InstructionAccountInput = InstructionAccountInput,
 > = {
-  /** Any wallet, or a team key; pays the opening and both rents */
+  /** Any wallet, or a team key; pays the opening and the three rents */
   creator: TAccountCreator;
   /** GlobalConfig */
   config: TAccountConfig;
@@ -186,9 +193,11 @@ export type UserOpenCampaignInput<
   campaign: TAccountCampaign;
   /** Vault, PDA ["vault", campaign], created with no data */
   vault: TAccountVault;
+  /** QuestionMarker, PDA ["question", key], created; the program computes the key from the arguments (V5-PROGRAM-SPEC section 5.9) */
+  question: TAccountQuestion;
   /** The account the reader reads (price: the sponsored account of feed_id) */
   metricAccount: TAccountMetricAccount;
-  /** The sponsored SOL/USD account; read only when the opening pays */
+  /** The sponsored SOL/USD account: the tier's price and the minimum entry in USD, read at every opening */
   solUsdPrice: TAccountSolUsdPrice;
   /** System Program */
   systemProgram?: TAccountSystemProgram;
@@ -197,12 +206,12 @@ export type UserOpenCampaignInput<
   /** This program */
   program?: TAccountProgram;
   id: UserOpenCampaignInstructionDataArgs["id"];
+  tier: UserOpenCampaignInstructionDataArgs["tier"];
   kind: UserOpenCampaignInstructionDataArgs["kind"];
   direction: UserOpenCampaignInstructionDataArgs["direction"];
   feedId: UserOpenCampaignInstructionDataArgs["feedId"];
   target: UserOpenCampaignInstructionDataArgs["target"];
   deadlineAt: UserOpenCampaignInstructionDataArgs["deadlineAt"];
-  openingUsd: UserOpenCampaignInstructionDataArgs["openingUsd"];
   maxLamports: UserOpenCampaignInstructionDataArgs["maxLamports"];
   epoch: UserOpenCampaignInstructionDataArgs["epoch"];
   expectedParamsVersion: UserOpenCampaignInstructionDataArgs["expectedParamsVersion"];
@@ -213,6 +222,7 @@ export function getUserOpenCampaignInstruction<
   TAccountConfig extends InstructionAccountInput,
   TAccountCampaign extends InstructionAccountInput,
   TAccountVault extends InstructionAccountInput,
+  TAccountQuestion extends InstructionAccountInput,
   TAccountMetricAccount extends InstructionAccountInput,
   TAccountSolUsdPrice extends InstructionAccountInput,
   TAccountSystemProgram extends InstructionAccountInput,
@@ -225,6 +235,7 @@ export function getUserOpenCampaignInstruction<
     TAccountConfig,
     TAccountCampaign,
     TAccountVault,
+    TAccountQuestion,
     TAccountMetricAccount,
     TAccountSolUsdPrice,
     TAccountSystemProgram,
@@ -238,6 +249,7 @@ export function getUserOpenCampaignInstruction<
   ResolvedInstructionAccountMeta<TAccountConfig, InstructionAccountInputAddress<TAccountConfig>>,
   ResolvedInstructionAccountMeta<TAccountCampaign, InstructionAccountInputAddress<TAccountCampaign>>,
   ResolvedInstructionAccountMeta<TAccountVault, InstructionAccountInputAddress<TAccountVault>>,
+  ResolvedInstructionAccountMeta<TAccountQuestion, InstructionAccountInputAddress<TAccountQuestion>>,
   ResolvedInstructionAccountMeta<TAccountMetricAccount, InstructionAccountInputAddress<TAccountMetricAccount>>,
   ResolvedInstructionAccountMeta<TAccountSolUsdPrice, InstructionAccountInputAddress<TAccountSolUsdPrice>>,
   ResolvedInstructionAccountMeta<TAccountSystemProgram, InstructionAccountInputAddress<TAccountSystemProgram>>,
@@ -256,6 +268,7 @@ export function getUserOpenCampaignInstruction<
     config: { value: input.config ?? null, isSigner: false, isWritable: true },
     campaign: { value: input.campaign ?? null, isSigner: false, isWritable: true },
     vault: { value: input.vault ?? null, isSigner: false, isWritable: true },
+    question: { value: input.question ?? null, isSigner: false, isWritable: true },
     metricAccount: { value: input.metricAccount ?? null, isSigner: false, isWritable: false },
     solUsdPrice: { value: input.solUsdPrice ?? null, isSigner: false, isWritable: false },
     systemProgram: { value: input.systemProgram ?? null, isSigner: false, isWritable: false },
@@ -286,6 +299,7 @@ export function getUserOpenCampaignInstruction<
       getAccountMeta("config", accounts.config),
       getAccountMeta("campaign", accounts.campaign),
       getAccountMeta("vault", accounts.vault),
+      getAccountMeta("question", accounts.question),
       getAccountMeta("metricAccount", accounts.metricAccount),
       getAccountMeta("solUsdPrice", accounts.solUsdPrice),
       getAccountMeta("systemProgram", accounts.systemProgram),
@@ -300,6 +314,7 @@ export function getUserOpenCampaignInstruction<
     ResolvedInstructionAccountMeta<TAccountConfig, InstructionAccountInputAddress<TAccountConfig>>,
     ResolvedInstructionAccountMeta<TAccountCampaign, InstructionAccountInputAddress<TAccountCampaign>>,
     ResolvedInstructionAccountMeta<TAccountVault, InstructionAccountInputAddress<TAccountVault>>,
+    ResolvedInstructionAccountMeta<TAccountQuestion, InstructionAccountInputAddress<TAccountQuestion>>,
     ResolvedInstructionAccountMeta<TAccountMetricAccount, InstructionAccountInputAddress<TAccountMetricAccount>>,
     ResolvedInstructionAccountMeta<TAccountSolUsdPrice, InstructionAccountInputAddress<TAccountSolUsdPrice>>,
     ResolvedInstructionAccountMeta<TAccountSystemProgram, InstructionAccountInputAddress<TAccountSystemProgram>>,
@@ -314,7 +329,7 @@ export type ParsedUserOpenCampaignInstruction<
 > = {
   programAddress: Address<TProgram>;
   accounts: {
-    /** Any wallet, or a team key; pays the opening and both rents */
+    /** Any wallet, or a team key; pays the opening and the three rents */
     creator: TAccountMetas[0];
     /** GlobalConfig */
     config: TAccountMetas[1];
@@ -322,16 +337,18 @@ export type ParsedUserOpenCampaignInstruction<
     campaign: TAccountMetas[2];
     /** Vault, PDA ["vault", campaign], created with no data */
     vault: TAccountMetas[3];
+    /** QuestionMarker, PDA ["question", key], created; the program computes the key from the arguments (V5-PROGRAM-SPEC section 5.9) */
+    question: TAccountMetas[4];
     /** The account the reader reads (price: the sponsored account of feed_id) */
-    metricAccount: TAccountMetas[4];
-    /** The sponsored SOL/USD account; read only when the opening pays */
-    solUsdPrice: TAccountMetas[5];
+    metricAccount: TAccountMetas[5];
+    /** The sponsored SOL/USD account: the tier's price and the minimum entry in USD, read at every opening */
+    solUsdPrice: TAccountMetas[6];
     /** System Program */
-    systemProgram: TAccountMetas[6];
+    systemProgram: TAccountMetas[7];
     /** PDA ["__event_authority"] */
-    eventAuthority: TAccountMetas[7];
+    eventAuthority: TAccountMetas[8];
     /** This program */
-    program: TAccountMetas[8];
+    program: TAccountMetas[9];
   };
   data: UserOpenCampaignInstructionData;
 };
@@ -339,10 +356,10 @@ export type ParsedUserOpenCampaignInstruction<
 export function parseUserOpenCampaignInstruction<TProgram extends string, TAccountMetas extends readonly AccountMeta[]>(
   instruction: Instruction<TProgram> & InstructionWithAccounts<TAccountMetas> & InstructionWithData<ReadonlyUint8Array>,
 ): ParsedUserOpenCampaignInstruction<TProgram, TAccountMetas> {
-  if (instruction.accounts.length < 9) {
+  if (instruction.accounts.length < 10) {
     throw new SolanaError(SOLANA_ERROR__PROGRAM_CLIENTS__INSUFFICIENT_ACCOUNT_METAS, {
       actualAccountMetas: instruction.accounts.length,
-      expectedAccountMetas: 9,
+      expectedAccountMetas: 10,
     });
   }
   let accountIndex = 0;
@@ -358,6 +375,7 @@ export function parseUserOpenCampaignInstruction<TProgram extends string, TAccou
       config: getNextAccount(),
       campaign: getNextAccount(),
       vault: getNextAccount(),
+      question: getNextAccount(),
       metricAccount: getNextAccount(),
       solUsdPrice: getNextAccount(),
       systemProgram: getNextAccount(),

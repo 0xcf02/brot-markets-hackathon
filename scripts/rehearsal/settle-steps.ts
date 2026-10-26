@@ -186,7 +186,9 @@ export async function runStep(ctx: TeamContext, campaign: Address, step: Step) {
           `warning: the close pays the reserved creator share (${formatSol(c.creatorShareReserved)} SOL) with the rents`,
         );
       }
-      return act(ctx, "close_campaign", [await B.buildCloseCampaign({ campaign, rentPayer: c.rentPayer })]);
+      return act(ctx, "close_campaign", [
+        await B.buildCloseCampaign({ campaign, rentPayer: c.rentPayer, question: c.question }),
+      ]);
     case "sweep": {
       const config = decodeGlobalConfig((await account(ctx.rpc, await configAddress()))!);
       return act(ctx, "sweep_fees", [await B.buildSweepFees({ feeRecipient: config.feeRecipient })]);

@@ -45,8 +45,14 @@ const ZERO = address("11111111111111111111111111111111");
 export async function btcOpening(env: Env, creator: KeyPairSigner, id: bigint) {
   await refreshPrices(env.rpc);
   const now = (await clock(env.rpc)).unixTimestamp;
-  const args = { id, feedId: P.BTC_USD_FEED_ID, direction: P.Direction.Above, target: (BTC_PRICE * 11n) / 10n };
-  return I.openCampaignIx(creator, { ...args, deadlineAt: now + 7n * P.DAY, openingUsd: 500n, maxLamports: 10n * SOL });
+  // One question per opening (Sprint 24): the target moves by the id.
+  const args = { id, feedId: P.BTC_USD_FEED_ID, direction: P.Direction.Above, target: (BTC_PRICE * 11n) / 10n + id };
+  return I.openCampaignIx(creator, {
+    ...args,
+    deadlineAt: now + 7n * P.DAY,
+    tier: P.Tier.Loaf,
+    maxLamports: 10n * SOL,
+  });
 }
 
 let nextOpenId = 9_000_000n;

@@ -38,7 +38,7 @@ async function setup() {
     feedId: bytesToHex(P.BTC_USD_FEED_ID),
     target: (BTC_PRICE * 11n) / 10n,
     deadlineAt: now(w.client) + 7n * P.DAY,
-    openingUsd: 500n,
+    tier: P.Tier.Loaf,
   };
   return { w, rpc, choice, store: memoryStore(), creator: w.creator.address as string };
 }

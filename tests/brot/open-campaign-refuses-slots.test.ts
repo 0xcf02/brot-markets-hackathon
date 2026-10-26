@@ -1,10 +1,11 @@
 /**
- * Purpose: `user_open_campaign` refuses a wrong account in any of its nine slots, each with the
+ * Purpose: `user_open_campaign` refuses a wrong account in any of its ten slots, each with the
  *          error of the check that catches it (TP section 3.4.17): the creator's signature and
  *          write flag, the writable slots, the campaign and vault in one account, the System
- *          Program, the event slots, a config that is not the program's and look-alike PDAs.
- * Version: 0.0.1
- * Sprint:  02 (pot core on Pinocchio), lane D. Runs after the SBF build (Wave 2).
+ *          Program, the event slots, a config that is not the program's, look-alike PDAs, and a question
+ *          marker at another address than its key's (Sprint 24).
+ * Version: 0.1.0 (Sprint 24: the question slot at 4; the System Program and the event slots move by one)
+ * Sprint:  02 (pot core on Pinocchio), lane D; 24. Runs after the SBF build (Wave 2).
  */
 import { describe, test } from "bun:test";
 import { AccountRole, generateKeyPairSigner } from "@solana/kit";
@@ -15,8 +16,17 @@ import * as P from "./program";
 import { expectError, fundedWallet } from "./setup";
 import type { BrotErrorName } from "./errors";
 
-/** Slot indexes of `user_open_campaign` (programs/brot-markets/src/instructions/mod.rs). */
-const SLOT = { creator: 0, config: 1, campaign: 2, vault: 3, systemProgram: 6, eventAuthority: 7, program: 8 };
+/** Slot indexes of `user_open_campaign` (programs/brot-markets/src/instructions/interface.rs). */
+const SLOT = {
+  creator: 0,
+  config: 1,
+  campaign: 2,
+  vault: 3,
+  question: 4,
+  systemProgram: 7,
+  eventAuthority: 8,
+  program: 9,
+};
 
 const refused = async (w: OpeningWorld, name: BrotErrorName, tamper: Tamper) =>
   expectError((await tryOpen(w, w.creator, {}, { tamper })).sent, name);
@@ -29,9 +39,9 @@ describe("open campaign refuses", () => {
     await refused(w, "NotWritable", (ix) => I.withSlot(ix, SLOT.creator, { role: AccountRole.READONLY_SIGNER }));
   });
 
-  test("a read-only config, campaign or vault", async () => {
+  test("a read-only config, campaign, vault or question marker", async () => {
     const w = await openingWorld();
-    for (const slot of [SLOT.config, SLOT.campaign, SLOT.vault]) {
+    for (const slot of [SLOT.config, SLOT.campaign, SLOT.vault, SLOT.question]) {
       await refused(w, "NotWritable", (ix) => I.withSlot(ix, slot, { role: AccountRole.READONLY }));
     }
   });
@@ -65,5 +75,15 @@ describe("open campaign refuses", () => {
     await refused(w, "PdaMismatch", async (ix, args) =>
       I.withSlot(ix, SLOT.vault, { address: await P.vaultPda(await P.campaignPda(args.id + 1_000_000n)) }),
     );
+  });
+
+  test("a question marker that is not the PDA of the key the program computes (section 5.9)", async () => {
+    const w = await openingWorld();
+    // Another key's marker, a wallet, and the marker this question would have on a 60 s grid.
+    const otherKey = await P.questionPda(new Uint8Array(32).fill(7));
+    await refused(w, "PdaMismatch", (ix) => I.withSlot(ix, SLOT.question, { address: otherKey }));
+    const wallet = await fundedWallet(w, 1n);
+    await refused(w, "PdaMismatch", (ix) => I.withSlot(ix, SLOT.question, { address: wallet.address }));
+    await refused(w, "PdaMismatch", async (_, args) => I.openCampaignIx(w.creator, args, { grid: 60 }));
   });
 });

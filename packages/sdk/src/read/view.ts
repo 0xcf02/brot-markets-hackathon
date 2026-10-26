@@ -2,8 +2,8 @@
  * Purpose: a campaign's public state (BR-05; TP 3.4.2): Open, Closed, In review, Paid or Void, computed
  *          by one function from what the program recorded and the CHAIN's time (the Clock sysvar, read
  *          with `readChainTime`), never the device's clock (A-7). Site, app and API all call it.
- * Version: 0.1.3 (Sprint 14 lane L14B: a contest's stage, its deadline, its lapse; D2's wait and the escalation)
- * Sprint:  05 (SDK); 14 (lane L14B)
+ * Version: 0.1.4 (Sprint 24: an unread stage 1 lapses the campaign's own `contest_stage2_secs` after its deadline)
+ * Sprint:  05 (SDK); 14 (lane L14B); 24
  *
  * | Public state | In the program |
  * |---|---|
@@ -20,7 +20,7 @@
  * stage 1 nobody re-reads lapses 48 hours after it), at stage 2 the admin confirms or voids before the deadline, and
  * from the lapse on the stored result stands and finalize may run: at most 78 hours after the resolution.
  */
-import { CONTEST_SECONDS, ContestStage, Outcome, ReaderKind, Status } from "./constants";
+import { ContestStage, Outcome, ReaderKind, Status } from "./constants";
 import type { Campaign } from "./accounts";
 import type { ChainTime } from "./rpc";
 
@@ -68,7 +68,7 @@ function contestOf(campaign: Campaign, chain: ChainTime) {
     contestStage === ContestStage.Stage2
       ? contestEndsAt
       : contestStage === ContestStage.Stage1
-        ? contestEndsAt + CONTEST_SECONDS.stage2
+        ? contestEndsAt + BigInt(campaign.contestStage2Secs)
         : null;
   const contestLapsed = contestLapsesAt !== null && chain.unixTimestamp >= contestLapsesAt;
   const stage1 = contestStage === ContestStage.Stage1;

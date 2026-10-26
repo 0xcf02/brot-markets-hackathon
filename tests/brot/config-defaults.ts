@@ -2,13 +2,13 @@
  * Purpose: the config the LiteSVM tests start from, in the kit's snake_case: the creation parameters and the v2
  *          sections as the deployment initializes them in Sprint 23 (tests/config_support/mod.rs mirrors them for the
  *          host and Mollusk tests), and the one-tier tables the opening tests set.
- * Version: 0.0.1
- * Sprint:  23 (v5 foundations; `DEFAULT_PARAMS` moved here from ./flows.ts)
+ * Version: 0.0.2 (Sprint 24: section 3.2's three tiers)
+ * Sprint:  23 (v5 foundations; `DEFAULT_PARAMS` moved here from ./flows.ts); 24
  *
- * The tier table holds the Loaf alone at today's price, US$500 with 9,000 and 100 bps [PROP]: until Sprint 24 an
- * opening and a sealed entry read that slot as v1 read `opening_fee_usd`, `opening_prize_bps` and
- * `creator_share_bps`. The schedule, the limits and the switches are V5-PROGRAM-SPEC section 3.2's defaults, stored and
- * read by nothing until their sprints.
+ * The tier table holds section 3.2's three tiers (Loaf US$500, 85%, 1%; Batch US$2,500, 80%, 1.2%; Bakery US$10,000,
+ * 75%, 1.5%), which an opening pays exactly from Sprint 24; the sealed entry keeps its own floor and split. The
+ * schedule, the limits and the switches are V5-PROGRAM-SPEC section 3.2's defaults; every opening reads the schedule
+ * and `kinds_enabled`.
  */
 import * as P from "./program";
 
@@ -23,9 +23,9 @@ export const DEFAULT_PARAMS = {
   max_price_conf_bps: 50, // [INF] 0.5%, as for price campaigns
   campaign_max_age: 120, // [AC] devnet: at least 90 s; never below 30 s
   entry_price_max_age: 120, // V5-PROGRAM-SPEC 3.2, unused until Sprint 27
-  min_entry_usd: 1n, // V5-PROGRAM-SPEC 3.2, unused until Sprint 24
-  sealed_floor_usd: 500n, // V5-PROGRAM-SPEC 3.2 ("as today"), unused until Sprint 24
-  sealed_prize_bps: 9_000, // V5-PROGRAM-SPEC 3.2 ("as today"), unused until Sprint 24
+  min_entry_usd: 1n, // V5-PROGRAM-SPEC 3.2 and 5.11: US$1, converted at every opening
+  sealed_floor_usd: 500n, // V5-PROGRAM-SPEC 3.2 ("as today"): the sealed entry's own floor
+  sealed_prize_bps: 9_000, // V5-PROGRAM-SPEC 3.2 ("as today"): the sealed entry's own split
 };
 
 /** One tier, in the kit's terms. */
@@ -42,8 +42,11 @@ export const loafOnly = (loaf: ReturnType<typeof tier>) => ({
   tiers: [loaf, EMPTY_TIER, EMPTY_TIER, EMPTY_TIER],
 });
 
-/** Sprint 23's table: the Loaf at today's price (D-b: US$500, 90% prize; D-g: the creator's 1%) [PROP]. */
-export const DEFAULT_TIERS = loafOnly(tier(500n, 9_000, 100));
+/** The three tiers of V5-PROGRAM-SPEC section 3.2, as both initialization files set them from Sprint 24. */
+export const LOAF = tier(500n, 8_500, 100);
+export const BATCH = tier(2_500n, 8_000, 120);
+export const BAKERY = tier(10_000n, 7_500, 150);
+export const DEFAULT_TIERS = { count: 3, tiers: [LOAF, BATCH, BAKERY, EMPTY_TIER] };
 
 /** V5-PROGRAM-SPEC section 3.2's schedule. */
 export const DEFAULT_SCHEDULE = {

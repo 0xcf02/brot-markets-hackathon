@@ -2,15 +2,16 @@
  * Purpose: builders for every instruction of the program, with the accounts in the frozen order of
  *          programs/brot-markets/src/instructions/mod.rs, and helpers that tamper with one slot or
  *          the data for the negative tests.
- * Version: 0.0.3 (Sprint 23: the initialization's v2 sections and the six section setters)
+ * Version: 0.0.4 (Sprint 24: the opening's tier and question marker; 0.0.3, Sprint 23's sections and setters)
  * Sprint:  02 (pot core on Pinocchio); Sprint 03 adds `resolve_campaign` and the opening's new
- *          arguments, frozen at its opening; 23
+ *          arguments, frozen at its opening; 23; 24
  */
 import { AccountRole, type Address, type Instruction, type TransactionSigner } from "@solana/kit";
 
 import { DEFAULT_LIMITS, DEFAULT_SCHEDULE, DEFAULT_SWITCHES, DEFAULT_TIERS } from "./config-defaults";
 import { encode } from "./layouts";
 import * as P from "./program";
+import { questionKeyOf } from "./question";
 import * as S from "./structs";
 import * as SC from "./structs-config";
 
@@ -91,12 +92,13 @@ export const setKindParamsIx = (admin: TransactionSigner, kindParams: CreationPa
 
 export type OpenArgs = {
   id: bigint;
+  /** The tier byte (Sprint 24): 0 `None`, a team key's free opening; 1 Loaf (the default), 2 Batch, 3 Bakery. */
+  tier?: number;
   kind?: number;
   direction?: number;
   feedId: Uint8Array;
   target: bigint;
   deadlineAt: bigint;
-  openingUsd: bigint;
   maxLamports: bigint;
   /** Epoch kinds: the measured epoch; 0 for the others. */
   epoch?: bigint;
@@ -105,29 +107,36 @@ export type OpenArgs = {
 };
 
 /**
- * `user_open_campaign`. The metric and SOL/USD slots default to the sponsored accounts; `curveConfig`, when given,
- * follows the nine slots read-only, as the graduation kind passes its pool's config.
+ * `user_open_campaign`. The metric and SOL/USD slots default to the sponsored accounts, the question slot to the
+ * marker of the kit's own question key (`questionKeyOf`, ./question.ts, at the default 300 s grid); `curveConfig`,
+ * when given,
+ * follows the ten slots read-only, as the graduation kind passes its pool's config.
  */
 export async function openCampaignIx(
   creator: TransactionSigner,
   a: OpenArgs,
-  slots: { metric?: Address; solUsd?: Address; curveConfig?: Address } = {},
+  slots: { metric?: Address; solUsd?: Address; curveConfig?: Address; question?: Address; grid?: number } = {},
 ) {
   const campaign = await P.campaignPda(a.id);
+  const kind = a.kind ?? P.ReaderKind.PriceTouch;
+  const direction = a.direction ?? P.Direction.Above;
   const args = encode(S.OPEN_CAMPAIGN_ARGS, {
     id: a.id,
-    kind: a.kind ?? P.ReaderKind.PriceTouch,
-    direction: a.direction ?? P.Direction.Above,
+    tier: a.tier ?? 1,
+    kind,
+    direction,
     feed_id: a.feedId,
     target: a.target,
     deadline_at: a.deadlineAt,
-    opening_usd: a.openingUsd,
     max_lamports: a.maxLamports,
     epoch: a.epoch ?? 0n,
     expected_params_version: a.expectedParamsVersion ?? 0,
   });
+  const metric = slots.metric ?? (await P.sponsoredPriceAccount(a.feedId));
+  const key = questionKeyOf({ ...a, kind, direction, metric, epoch: a.epoch ?? 0n }, slots.grid ?? 300);
+  const question = slots.question ?? (await P.questionPda(key));
   const accounts = [signer(creator, true), rw(await P.configPda()), rw(campaign), rw(await P.vaultPda(campaign))];
-  accounts.push(ro(slots.metric ?? (await P.sponsoredPriceAccount(a.feedId))), ro(slots.solUsd ?? P.SOL_USD_ACCOUNT));
+  accounts.push(rw(question), ro(metric), ro(slots.solUsd ?? P.SOL_USD_ACCOUNT));
   accounts.push(ro(P.SYSTEM_PROGRAM_ID), ...eventSlots());
   if (slots.curveConfig) accounts.push(ro(slots.curveConfig));
   return ix(accounts, data(P.IX.USER_OPEN_CAMPAIGN, args));

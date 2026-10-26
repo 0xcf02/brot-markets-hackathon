@@ -1,11 +1,11 @@
 /**
- * Purpose: the scaffold's seventeen stubs for the kit (V5-PROGRAM-SPEC sections 4.2 and 4.3): each one's name,
+ * Purpose: the scaffold's stubs for the kit (sixteen since Sprint 24 built `creator_cancel_campaign`) (V5-PROGRAM-SPEC sections 4.2 and 4.3): each one's name,
  *          discriminator, slots in the order of programs/brot-markets/src/instructions/interface.rs (`:w` writable,
  *          `:s` signer; the two event slots follow) and argument layout, and a builder that fills every slot and
  *          argument for a test. The program refuses each with `InstructionNotBuilt` until its sprint. Generated
  *          with the Rust stubs from one table.
- * Version: 0.0.2 (the scaffold's review: V1's co-creator and its split in the credit opening's arguments)
- * Sprint:  23 (the scaffold after gate G0)
+ * Version: 0.0.3 (Sprint 24: the cancel built, out of the table; 0.0.2, V1's co-creator in the credit opening)
+ * Sprint:  23 (the scaffold after gate G0); 24
  */
 import type { Address, Instruction, TransactionSigner } from "@solana/kit";
 
@@ -37,7 +37,6 @@ const TABLE: readonly (readonly [string, number, string, string])[] = [
     "opener:ws config campaign:w vault:w question:w metricAccount solUsdPrice systemProgram",
     "id:u64 kind:u8 direction:u8 feed_id:bytes32 target:i128 deadline_at:i64 epoch:u64 expected_params_version:u32",
   ],
-  ["CreatorCancelCampaign", 37, "canceller:s config:w campaign:w", ""],
   [
     "SponsorAddPrize",
     38,

@@ -29,7 +29,7 @@ afterEach(() => chain?.close());
 
 describe("the creation box keeps its promises", () => {
   test("the review sheet's facts come from the prepared choice alone, in the kind's unit", () => {
-    const base = { deadlineAt: 0n, openingUsd: 500n };
+    const base = { deadlineAt: 0n, tier: P.Tier.Loaf };
     const price = reviewFacts({
       choice: {
         ...base,

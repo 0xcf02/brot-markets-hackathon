@@ -23,7 +23,7 @@ const DAY_ONE = START_TIME + P.DAY;
 describe("a cut-off move records the earlier proof's price with its time", () => {
   test("after a move, the account the event names holds the value the campaign stores", async () => {
     const w = await openingWorld();
-    const { campaign } = await openedCampaign(w, w.creator);
+    const { campaign } = await openedCampaign(w, w.creator, { target: TARGET });
     setClock(w.client, { unixTimestamp: DAY_ONE });
     // The first YES: a touch at TARGET + conf, published 10 s ago.
     const first = await proofAccount(w, { price: TARGET + BTC_CONF, publishTime: DAY_ONE - 10n });

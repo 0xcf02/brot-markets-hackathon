@@ -39,7 +39,7 @@ async function opened() {
     feedId: P.BTC_USD_FEED_ID,
     target: 9_400_000_000_000n,
     deadlineAt: w.client.svm.getClock().unixTimestamp + 7n * P.DAY,
-    openingUsd: 500n,
+    tier: P.Tier.Loaf,
     maxLamports: 10n * P.SOL,
   });
   const sent = await sendAsRpc(w, [ix]);
@@ -55,8 +55,8 @@ describe("decoder rejects foreign, failed and duplicate events", () => {
   test("an opening and two joins in one transaction decode, keyed by signature, top-level and inner index", async () => {
     const { w, campaign, tx } = await opened();
     const [event] = decodeTransactionEvents(tx);
-    // After the System Program's creation of the campaign and the vault, and the payment's transfer.
-    expect([event.name, event.key.ixIndex, event.key.innerIndex]).toEqual(["CampaignOpened", 0, 3]);
+    // After the System Program's creation of the campaign, the vault and the question marker, and the payment's transfer.
+    expect([event.name, event.key.ixIndex, event.key.innerIndex]).toEqual(["CampaignOpened", 0, 4]);
     expect(event.key.signature).toBe(tx.transaction.signatures[0]);
     expect((event.data as { campaign: string }).campaign).toBe(campaign);
     const joins = await sendAsRpc(w, [await joinIx(w, campaign, 0, P.SOL / 10n), await joinIx(w, campaign, 1, P.SOL)]);

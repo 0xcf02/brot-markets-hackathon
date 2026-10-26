@@ -3,7 +3,7 @@
  *          and open-campaign-retry.test.ts feed to the program is fed to `validateOpenCampaign` too: who
  *          pays and how much, the signed `max_lamports`, the SOL/USD account under row 7's own codes,
  *          fresh by time and slot and tight, the valve, and a retried id. Same error, or both accept.
- * Version: 0.1.0
+ * Version: 0.1.1 (Sprint 24: the tier in place of the US$)
  * Sprint:  05 (SDK)
  */
 import { describe, test } from "bun:test";
@@ -21,16 +21,19 @@ const solUsd = (w: OpeningWorld, change: Parameters<typeof setPriceAccount>[3]) 
   setPriceAccount(w.client, P.SOL_USD_ACCOUNT, "pyth-sol-usd-devnet", change);
 
 describe("sdk refuses at least what the program refuses", () => {
-  test("row 7: no payment from a wallet, below the fee from a wallet or a team key, above max_lamports", async () => {
+  test("the tier: free outside the team, a tier the table does not offer; row 7: above max_lamports", async () => {
     const w = await openingWorld();
-    await expectParity(w, w.creator, "OpeningUsdBelowFee", { openingUsd: 0n });
-    await expectParity(w, w.creator, "OpeningUsdBelowFee", { openingUsd: 499n });
-    await expectParity(w, w.team, "OpeningUsdBelowFee", { openingUsd: 1n });
+    await expectParity(w, w.creator, "TierUnknown", { tier: P.Tier.None, maxLamports: 0n });
+    for (const tier of [4, 255]) {
+      await expectParity(w, w.creator, "TierUnknown", { tier });
+      await expectParity(w, w.team, "TierUnknown", { tier });
+    }
     const price = openingLamports(500n, SOL_CHARGED);
     await expectParity(w, w.creator, "OpeningAboveMaxLamports", { maxLamports: price - 1n });
     await expectParity(w, w.creator, "OpeningAboveMaxLamports", { maxLamports: 0n });
     await expectParity(w, w.creator, "accepted", { maxLamports: price });
-    await expectParity(w, w.team, "accepted", { openingUsd: 750n, maxLamports: 2n * price });
+    // A team key that pays: the Loaf at its exact price, with no creator share.
+    await expectParity(w, w.team, "accepted", { maxLamports: 2n * price });
   });
 
   test("row 7: a SOL/USD slot that is not the sponsored account, and the old receiver's account", async () => {
@@ -84,7 +87,7 @@ describe("sdk refuses at least what the program refuses", () => {
     await expectParity(w, w.creator, "accepted", { expectedParamsVersion });
     await expectParity(w, w.creator, "TooManyOpenCampaigns", { expectedParamsVersion });
     await expectParity(w, w.team, "TooManyOpenCampaigns", { expectedParamsVersion });
-    await expectParity(w, w.team, "accepted", { openingUsd: 0n, maxLamports: 0n, expectedParamsVersion });
+    await expectParity(w, w.team, "accepted", { tier: P.Tier.None, maxLamports: 0n, expectedParamsVersion });
   });
 
   test("row 10: a retried id is refused; an address funded in advance still opens", async () => {

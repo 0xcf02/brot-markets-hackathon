@@ -85,18 +85,18 @@ describe("opening quote matches the program charge", () => {
     expect(quote.maxLamports).toBe(quote.paid + (quote.paid * BigInt(MARGIN_BPS) + 9_999n) / 10_000n);
     expect(prepared.check.payment.paid).toBe(quote.paid);
     expect(prepared.maxLamports).toBe(quote.maxLamports);
-    // What the program stored: the payment, split 90/10, at the price the box read.
+    // What the program stored: the payment, split 85/15 (the Loaf), at the price the box read.
     expect(campaign.openingPaidLamports).toBe(quote.paid);
     expect(campaign.prizeLamports + campaign.openingFeeLamports).toBe(quote.paid);
-    expect(campaign.prizeLamports).toBe(splitOpening(quote.paid, 9_000).prize);
+    expect(campaign.prizeLamports).toBe(splitOpening(quote.paid, 8_500).prize);
     expect(campaign.openingPrice).toBe(SOL_CHARGED);
     expect(openingPaidLamports(campaign.openingUsd, campaign.openingPrice, campaign.openingPriceExponent)).toBe(
       campaign.openingPaidLamports,
     );
-    // What left the wallet: the payment, the two rents and the network fee the summary bounded.
+    // What left the wallet: the payment, the three rents and the network fee the summary bounded.
     const r = rents(w);
-    expect(spent).toBe(quote.paid + r.campaign + r.vault + 5_000n);
-    expect(check.total).toBe(quote.paid + r.campaign + r.vault + 5_000n);
+    expect(spent).toBe(quote.paid + r.campaign + r.vault + r.question + 5_000n);
+    expect(check.total).toBe(quote.paid + r.campaign + r.vault + r.question + 5_000n);
   });
 
   test("a team key's opening is free: no payment, no prize, no creator share", async () => {
@@ -106,7 +106,7 @@ describe("opening quote matches the program charge", () => {
     expect(check.quote).toBeNull();
     expect([campaign.openingPaidLamports, campaign.prizeLamports, campaign.creatorShareBps]).toEqual([0n, 0n, 0]);
     const r = rents(w);
-    expect(spent).toBe(r.campaign + r.vault + 5_000n);
+    expect(spent).toBe(r.campaign + r.vault + r.question + 5_000n);
   });
 
   test("the reference example at US$109.27, as the box writes it", async () => {
@@ -118,10 +118,10 @@ describe("opening quote matches the program charge", () => {
     // The plan's display example: p = 10,927,000,000 at e = −8, no band.
     const paid = openingPaidLamports(500n, 10_927_000_000n, -8);
     const { prize, fee } = splitOpening(paid, loafTier(config).prizeBps);
-    expect([paid, prize, fee]).toEqual([4_575_821_360n, 4_118_239_224n, 457_582_136n]);
-    expect([exactSol(paid), exactSol(prize), exactSol(fee)]).toEqual(["4.57582136", "4.118239224", "0.457582136"]);
+    expect([paid, prize, fee]).toEqual([4_575_821_360n, 3_889_448_156n, 686_373_204n]);
+    expect([exactSol(paid), exactSol(prize), exactSol(fee)]).toEqual(["4.57582136", "3.889448156", "0.686373204"]);
     // And the box's quote on the captured account is the same formula at its own price.
-    const now = quoteNow({ config, openingUsd: 500n, solUsd: world.solUsd, clock: world.clock });
+    const now = quoteNow({ config, tier: P.Tier.Loaf, solUsd: world.solUsd, clock: world.clock });
     expect(now.ok && now.quote.paid).toBe(openingPaidLamports(500n, SOL_CHARGED, -8));
   });
 });

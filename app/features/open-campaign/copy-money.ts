@@ -4,7 +4,7 @@
  *          notices said before paying and before signing (the devnet line, where the prize goes, what devnet does not
  *          send by itself, the no-entry rule, no taking it back), the box's button, and what the box stops on its own
  *          before the program would. Split from copy.ts in the Sprint 19 reviews.
- * Version: 0.1.0
+ * Version: 0.1.1 (Sprint 24's review: the tier's split in the labels, the marker's rent)
  * Sprint:  19 (site: open a campaign)
  */
 import type { TargetUnit } from "./kinds";
@@ -15,17 +15,18 @@ export const MONEY = {
   opening: "Opening",
   notPriced: "Not priced yet",
   notPricedNote: "Priced from Pyth's SOL/USD once the amount is set and the price is fresh",
-  prize: "Prize in the pot (90%)",
+  prize: (pct: string) => `Prize in the pot (${pct})`,
   prizeNote:
     "On no side. When the pot splits, it goes to the side that was right. It comes back to you only if nobody enters, the pot is refunded (one side only, or a losing side too small to pay the fees) or the campaign is voided",
-  fee: "Opening fee (10%)",
+  fee: (pct: string) => `Opening fee (${pct})`,
   feeNote:
     "Held until the campaign settles. It comes back only when a void is Brot's fault (a reading Brot's service missed, or a cause the team records), and never on a campaign with no entry",
   most: "Most you'll pay",
   mostNote:
     "The quote plus 1% for price moves. Past it the program refuses the opening and takes no opening payment; a transaction that was sent still pays its network fee",
   rent: "Account rent",
-  rentNote: "For the campaign and its vault; returned to you when the campaign is closed after its payouts",
+  rentNote:
+    "For the campaign, its vault and its question marker; returned to you when the campaign is closed after its payouts",
   network: "Network fee",
   total: "Total now",
   atMost: (sol: string) => `At most ${sol} SOL`,

@@ -8,7 +8,7 @@
  *          lane L15 adds the sealed entry's two
  */
 import { describe, expect, test } from "bun:test";
-import { generateKeyPairSigner, type Instruction } from "@solana/kit";
+import { address, generateKeyPairSigner, type Instruction } from "@solana/kit";
 
 import { ContestStage, NOT_BUILT } from "@brot/sdk/read";
 import * as T from "@brot/sdk/tx";
@@ -26,6 +26,7 @@ import * as I from "../brot/instructions";
 import * as IL from "../brot/instructions-14-15";
 import * as IS from "../brot/instructions-settlement";
 import * as P from "../brot/program";
+import { cancelCampaignIx } from "../brot/question";
 
 const shape = (ix: Instruction) => ({
   program: ix.programAddress,
@@ -38,6 +39,8 @@ const shape = (ix: Instruction) => ({
  * adds the builder and its pair below.
  */
 const NO_BUILDER_YET: readonly string[] = NOT_BUILT;
+/** A campaign's `question` when it stores no marker. */
+const NO_QUESTION = address("11111111111111111111111111111111");
 const params = Object.fromEntries(
   Object.entries(DEFAULT_PARAMS).map(([k, v]) => [camel(k), v]),
 ) as unknown as T.CreationParamsArgs;
@@ -56,7 +59,7 @@ describe("sdk builders match the test kit", () => {
       feedId: P.BTC_USD_FEED_ID,
       target: 7_000_000_000_000n,
       deadlineAt: 1_800_000_000n,
-      openingUsd: 750n,
+      tier: P.Tier.Batch,
       maxLamports: 9n * P.SOL,
       epoch: 0n,
       expectedParamsVersion: 3,
@@ -115,7 +118,10 @@ describe("sdk builders match the test kit", () => {
       [T.buildSettleCreatorShare({ campaign, creator: other }), IS.settleCreatorShareIx(campaign, vault, other)],
       [T.buildCollectFee({ campaign }), IS.collectFeeIx(campaign, vault, feeVault)],
       [T.buildSettlePrize({ campaign, recipient: other }), IS.settlePrizeIx(campaign, vault, other)],
-      [T.buildCloseCampaign({ campaign, rentPayer: other }), IS.closeCampaignIx(campaign, vault, other, feeVault)],
+      [
+        T.buildCloseCampaign({ campaign, rentPayer: other, question: other }),
+        IS.closeCampaignIx(campaign, vault, other, feeVault, other),
+      ],
       [T.buildSweepFees({ feeRecipient: other }), IS.sweepFeesIx(config, feeVault, other)],
       [T.buildUserLinkReferrer({ referee: who, referrer: other }), IL.userLinkReferrerIx(who, other)],
       // Sprint 14, lane L14B: the contest's re-read and the admin's decision.
@@ -172,15 +178,20 @@ describe("sdk builders match the test kit", () => {
         T.buildSetKindParams({ admin: who, kindParams: { slots: [1n, 2n, 3n, 4n, 5n, 6n, 7n, 8n] } }),
         I.setKindParamsIx(who, { slots: [1n, 2n, 3n, 4n, 5n, 6n, 7n, 8n] }),
       ],
+      // Sprint 24: the creator's cancel.
+      [T.buildCreatorCancelCampaign({ canceller: who, campaign }), cancelCampaignIx(who, campaign)],
     ];
     expect(NO_BUILDER_YET.filter((name) => !IDL.instructions.some((ix) => ix.name === name))).toEqual([]);
     expect(pairs.length).toBe(IDL.instructions.length - NO_BUILDER_YET.length);
+    // A campaign that stores no marker (the zero address): the builder puts the campaign's own address in its slot.
+    const none = await T.buildCloseCampaign({ campaign, rentPayer: other, question: NO_QUESTION });
+    expect(none.accounts?.[2]?.address).toBe(campaign);
     for (const [sdk, kit] of pairs) expect(shape(await sdk)).toEqual(shape(await kit));
   });
 
   test("an opening of another kind names its metric account; the team gets five slots; ids are random u64", async () => {
     const who = await generateKeyPairSigner();
-    const args = { id: 1n, kind: P.ReaderKind.SupplyAtMost, target: 1n, deadlineAt: 1n, openingUsd: 0n };
+    const args = { id: 1n, kind: P.ReaderKind.SupplyAtMost, target: 1n, deadlineAt: 1n, tier: P.Tier.None };
     await expect(
       T.buildOpenCampaign({ creator: who, args: { ...args, maxLamports: 0n, expectedParamsVersion: 0 } }),
     ).rejects.toThrow("metric account");

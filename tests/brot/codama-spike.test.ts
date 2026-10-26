@@ -4,7 +4,7 @@
  *          instruction encodes to the kit's bytes and slots, every account and event decodes as the
  *          kit decodes it. With the program (Wave 2): admin_set_team built by Codama runs in LiteSVM
  *          and Codama's generated fetch decodes GlobalConfig as tests/brot/structs.ts does.
- * Version: 0.0.3 (Sprint 23's scaffold: the seventeen stubs, ./codama-stubs.ts)
+ * Version: 0.0.4 (Sprint 24: the creator's cancel; 0.0.3, Sprint 23's scaffold: the seventeen stubs, ./codama-stubs.ts)
  * Sprint:  02 (pot core on Pinocchio), lane F; the five instructions of the scaffold of Sprints 14–15 (2026-10-13); 23
  */
 import { describe, expect, test } from "bun:test";
@@ -28,6 +28,7 @@ import * as IL from "./instructions-14-15";
 import * as IS from "./instructions-settlement";
 import { decode, type Layout } from "./layouts";
 import * as P from "./program";
+import { cancelCampaignIx, questionMarkerOf } from "./question";
 import { accountData, createWorld, expectOk, fundedWallet, send } from "./setup";
 import * as S from "./structs";
 
@@ -60,7 +61,7 @@ describe("codama client matches the test kit", () => {
       feedId: P.BTC_USD_FEED_ID,
       target: -5n,
       deadlineAt: 1_800_000_000n,
-      openingUsd: 750n,
+      tier: P.Tier.Batch,
       epoch: 3n,
       expectedParamsVersion: 2,
     };
@@ -119,6 +120,7 @@ describe("codama client matches the test kit", () => {
         C.getUserOpenCampaignInstruction({
           creator: who,
           ...accounts,
+          question: await questionMarkerOf({ ...open, kind: 0, direction: 1, metric: metricAccount }),
           solUsdPrice: P.SOL_USD_ACCOUNT,
           ...open,
           kind: C.ReaderKind.PriceTouch,
@@ -179,8 +181,12 @@ describe("codama client matches the test kit", () => {
         IS.settlePrizeIx(campaign, vault, who.address),
       ],
       [
-        C.getCloseCampaignInstruction({ campaign, vault, rentPayer: who.address, feeVault }),
+        C.getCloseCampaignInstruction({ campaign, vault, question: campaign, rentPayer: who.address, feeVault }),
         IS.closeCampaignIx(campaign, vault, who.address, feeVault),
+      ],
+      [
+        C.getCreatorCancelCampaignInstruction({ canceller: who, config, campaign }),
+        await cancelCampaignIx(who, campaign),
       ],
       [
         C.getSweepFeesInstruction({ config, feeVault, feeRecipient: who.address }),

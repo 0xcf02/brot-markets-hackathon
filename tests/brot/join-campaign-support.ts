@@ -2,8 +2,8 @@
  * Purpose: what the join tests share: a world with a paid price campaign, its sponsored price kept
  *          fresh across clock moves, a refused join that moves nothing, SOL sent by hand, an account
  *          rewritten in place, and the return estimate of TP section 3.4.16 (`min_return_bps`).
- * Version: 0.0.2
- * Sprint:  02 (pot core on Pinocchio), lane E; 03 (the join lock reads the sponsored price), lane E
+ * Version: 0.0.3 (Sprint 24: the minimum entry is US$1 at the opening's price)
+ * Sprint:  02 (pot core on Pinocchio), lane E; 03 (the join lock reads the sponsored price), lane E; 24
  */
 import { expect } from "bun:test";
 import {
@@ -18,7 +18,15 @@ import {
 } from "@solana/kit";
 
 import type { BrotErrorName } from "./errors";
-import { DEFAULT_PARAMS, initConfig, openedCampaign, readCampaign, setTeam } from "./flows";
+import {
+  DEFAULT_PARAMS,
+  initConfig,
+  openedCampaign,
+  openingLamports,
+  readCampaign,
+  setTeam,
+  SOL_CHARGED,
+} from "./flows";
 import * as I from "./instructions";
 import { layoutSize } from "./layouts";
 import * as P from "./program";
@@ -29,8 +37,11 @@ import { ENTRY, JOIN } from "./structs";
 /** The rent of one `Join` account, paid by the baker of each join (amendment 2026-10-09). */
 export const JOIN_LEN = layoutSize(JOIN);
 
-/** P-5: 0.01 SOL, the config's `min_entry_lamports`. */
-export const MIN_ENTRY = DEFAULT_PARAMS.min_entry_lamports;
+/**
+ * The minimum entry a campaign opened at the captured SOL/USD price stores (V5-PROGRAM-SPEC section 5.11, Sprint 24):
+ * the config's US$1 at `price − conf`, rounded up; the config's `min_entry_lamports` (P-5's 0.01 SOL) is a fallback.
+ */
+export const MIN_ENTRY = openingLamports(BigInt(DEFAULT_PARAMS.min_entry_usd), SOL_CHARGED);
 /** `Entry::LEN` (T19). */
 export const ENTRY_LEN = layoutSize(ENTRY);
 

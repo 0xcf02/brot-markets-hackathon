@@ -2,7 +2,7 @@
  * Purpose: the refusals of `user_open_campaign` on a local validator, one case per error, as the LiteSVM suites
  *          test them (tests/brot/open-campaign-refuses*.test.ts, open-campaign-kinds.test.ts): rows 1 to 10 of TP
  *          §3.4.10, from the kind byte to the retry, each sent and required to fail with its own error.
- * Version: 0.1.0
+ * Version: 0.1.1 (Sprint 24: the tier, one question per opening, row 5 from the schedule)
  * Sprint:  05 (SDK and the devnet cycle), lane OPS
  */
 import { generateKeyPairSigner, type Address, type KeyPairSigner } from "@solana/kit";
@@ -44,9 +44,10 @@ export async function open(
     id: nextId++,
     feedId: P.BTC_USD_FEED_ID,
     direction: P.Direction.Above,
-    target: (BTC_PRICE * 11n) / 10n,
+    // One question per opening (Sprint 24): the target moves by the id.
+    target: (BTC_PRICE * 11n) / 10n + nextId,
     deadlineAt: now + 7n * P.DAY,
-    openingUsd: 500n,
+    tier: P.Tier.Loaf,
     maxLamports: 10n * SOL,
     expectedParamsVersion: await paramsVersion(env.rpc),
     ...over,
@@ -87,9 +88,9 @@ export const OPEN_RULES: RuleCase[] = [
   { name: "TargetAlreadyTouched", run: (env) => open(env, { target: BTC.price }) },
   { name: "TargetTooClose", run: (env) => open(env, { target: BTC.price + BTC.conf + 1n }) },
   { name: "TargetUnreachable", run: (env) => open(env, { target: BTC.price * 11n }) },
-  { name: "DurationTooShort", run: async (env) => open(env, { deadlineAt: (await now(env)) + 3n * P.DAY - 60n }) },
-  { name: "DurationTooLong", run: async (env) => open(env, { deadlineAt: (await now(env)) + 90n * P.DAY + 60n }) },
-  { name: "OpeningUsdBelowFee", run: (env) => open(env, { openingUsd: 499n }) },
+  // Row 5 from the schedule section (Sprint 24): 15 minutes at least, and no maximum unless the admin sets one.
+  { name: "DurationTooShort", run: async (env) => open(env, { deadlineAt: (await now(env)) + 15n * 60n - 60n }) },
+  { name: "TierUnknown", run: (env) => open(env, { tier: 4 }) },
   { name: "OpeningAboveMaxLamports", run: (env) => open(env, { maxLamports: 1n }) },
   { name: "SolUsdAccountMismatch", run: (env) => open(env, {}, { solUsd: P.BTC_USD_ACCOUNT }) },
   price("SolUsdStale", "sol", { age: 1_000n }),
@@ -160,7 +161,7 @@ export const OPEN_RULES: RuleCase[] = [
         feedId: P.BTC_USD_FEED_ID,
         target: 1n,
         deadlineAt: 1n,
-        openingUsd: 500n,
+        tier: P.Tier.Loaf,
         maxLamports: 1n,
       });
       return send(env.rpc, env.payer, [I.withData(ix, Uint8Array.of(...ix.data!, 0))]);

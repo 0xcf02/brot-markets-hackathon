@@ -11,6 +11,7 @@
 import type { Address } from "@solana/kit";
 import {
   ACCOUNT_LEN,
+  ACCOUNT_LEN_V5,
   bytesToHex,
   campaignAddress,
   configAddress,
@@ -47,7 +48,7 @@ export type BoxWorld = {
   epochSchedule: EpochSchedule;
   solUsd: FetchedAccount | null;
   feeds: FeedRead[];
-  rents: { campaign: bigint; vault: bigint };
+  rents: { campaign: bigint; vault: bigint; question: bigint };
 };
 
 let feedAddresses: Promise<{ hex: string; symbol: string; address: Address }[]> | null = null;
@@ -74,8 +75,12 @@ export async function readWorld(rpc: SolanaRpc): Promise<BoxWorld> {
     readChainTime(rpc),
     readEpochSchedule(rpc),
   ]);
-  rents ??= Promise.all([rentExemptMinimum(rpc, ACCOUNT_LEN.campaign), rentExemptMinimum(rpc, ACCOUNT_LEN.vault)])
-    .then(([campaign, vault]) => ({ campaign, vault }))
+  rents ??= Promise.all([
+    rentExemptMinimum(rpc, ACCOUNT_LEN.campaign),
+    rentExemptMinimum(rpc, ACCOUNT_LEN.vault),
+    rentExemptMinimum(rpc, ACCOUNT_LEN_V5.questionMarker),
+  ])
+    .then(([campaign, vault, question]) => ({ campaign, vault, question }))
     .catch((error) => {
       rents = null; // asked again on the next refresh, never remembered as failed
       throw error;
@@ -115,7 +120,9 @@ export async function readDraftAccounts(rpc: SolanaRpc, id: bigint, metric: Addr
   ]);
   const read = metric ? (metricAccount ?? null) : null;
   const configAt = kind === "curve" ? curveConfigOf(read) : null;
-  const curveConfig: CurveConfigRead | null = configAt ? { address: configAt, account: await fetchRaw(rpc, configAt) } : null;
+  const curveConfig: CurveConfigRead | null = configAt
+    ? { address: configAt, account: await fetchRaw(rpc, configAt) }
+    : null;
   return { campaign: shape(campaignAccount), vault: shape(vaultAccount), metric: read, curveConfig };
 }
 export type DraftAccounts = Awaited<ReturnType<typeof readDraftAccounts>>;

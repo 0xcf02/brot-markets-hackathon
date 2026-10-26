@@ -9,7 +9,7 @@
  * Sprint:  07 carry-over (Sprint 06 DoD: the keeper's settlement); 16 (lane L16P, F6)
  */
 import { describe, expect, test } from "bun:test";
-import { AccountRole } from "@solana/kit";
+import { AccountRole, address } from "@solana/kit";
 import { Origin, Outcome, ReaderKind, SettleMode, Status } from "@brot/sdk/read";
 
 import { DailyClock } from "../src/backoff";
@@ -18,6 +18,8 @@ import { JOINS_PER_TALLY, pendingOf, planCampaign, planSweep, type Step } from "
 import { at, entryAt, KEY } from "./kit/accounts";
 
 const NOW = 1_800_000_000n;
+/** A campaign decoded from zeroed bytes stores no question marker: the zero address (Sprint 24). */
+const NO_QUESTION = address("11111111111111111111111111111111");
 const CREATOR = KEY(1);
 const RENT_PAYER = KEY(2);
 const BAKER = KEY(3);
@@ -102,7 +104,7 @@ describe("planCampaign", () => {
       "collectFee",
     ]);
     expect(planCampaign(settled(flags), null, NOW, false)).toEqual([
-      { kind: "close", campaign: KEY(12), rentPayer: RENT_PAYER },
+      { kind: "close", campaign: KEY(12), rentPayer: RENT_PAYER, question: NO_QUESTION },
     ]);
     // A reserve held for a creator who is not the rent payer blocks the close (`ReserveNotClaimable`).
     expect(planCampaign(settled({ ...flags, creatorShareReserved: 9n }), null, NOW, false)).toEqual([]);
@@ -149,10 +151,11 @@ describe("destinations", () => {
       { kind: "settleEntry", campaign, baker: BAKER },
       { kind: "creatorShare", campaign, creator: CREATOR, claim: false },
       { kind: "settlePrize", campaign, recipient: CREATOR },
-      { kind: "close", campaign, rentPayer: RENT_PAYER },
+      { kind: "close", campaign, rentPayer: RENT_PAYER, question: KEY(21) },
       { kind: "sweep", feeRecipient: OTHER },
     ];
-    const slot = { settleEntry: 3, creatorShare: 2, settlePrize: 2, close: 2, sweep: 2 } as const;
+    // Sprint 24: the close's question marker is its slot 2, the rent payer its slot 3.
+    const slot = { settleEntry: 3, creatorShare: 2, settlePrize: 2, close: 3, sweep: 2 } as const;
     const want = { settleEntry: BAKER, creatorShare: CREATOR, settlePrize: CREATOR, close: RENT_PAYER, sweep: OTHER };
     for (const step of steps) {
       const { ix, kind } = await buildStep(step);

@@ -405,7 +405,7 @@
           "isMut": true,
           "isSigner": true,
           "docs": [
-            "Any wallet, or a team key; pays the opening and both rents"
+            "Any wallet, or a team key; pays the opening and the three rents"
           ]
         },
         {
@@ -433,6 +433,14 @@
           ]
         },
         {
+          "name": "question",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "QuestionMarker, PDA [\"question\", key], created; the program computes the key from the arguments (V5-PROGRAM-SPEC section 5.9)"
+          ]
+        },
+        {
           "name": "metricAccount",
           "isMut": false,
           "isSigner": false,
@@ -445,7 +453,7 @@
           "isMut": false,
           "isSigner": false,
           "docs": [
-            "The sponsored SOL/USD account; read only when the opening pays"
+            "The sponsored SOL/USD account: the tier's price and the minimum entry in USD, read at every opening"
           ]
         },
         {
@@ -1064,6 +1072,14 @@
           "isSigner": false,
           "docs": [
             "The campaign's vault"
+          ]
+        },
+        {
+          "name": "question",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Campaign.question, the QuestionMarker, closed with its rent to rent_payer; not read when the campaign has none (opened before Sprint 24)"
           ]
         },
         {
@@ -2175,7 +2191,7 @@
           "isMut": false,
           "isSigner": true,
           "docs": [
-            "The stored creator; for a house campaign, the house opener or a team key"
+            "The stored creator (from Sprint 25, for a house campaign, the house opener or a team key)"
           ]
         },
         {
@@ -6679,6 +6695,15 @@
             ]
           },
           {
+            "name": "tier",
+            "type": {
+              "defined": "Tier"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
             "name": "kind",
             "type": {
               "defined": "ReaderKind"
@@ -6715,13 +6740,6 @@
           {
             "name": "deadlineAt",
             "type": "i64",
-            "attrs": [
-              "idl-type"
-            ]
-          },
-          {
-            "name": "openingUsd",
-            "type": "u64",
             "attrs": [
               "idl-type"
             ]
@@ -8155,7 +8173,7 @@
     {
       "code": 6044,
       "name": "ReaderKindNotOpen",
-      "msg": "Row 1: this kind does not open in this build (`StakeAtLeast` until a devnet YES is recorded; `DbcGraduated` not on mainnet)"
+      "msg": "Row 1: this kind is switched off in the config (kinds_enabled)"
     },
     {
       "code": 6045,
@@ -8190,17 +8208,17 @@
     {
       "code": 6051,
       "name": "DurationTooShort",
-      "msg": "Row 5: the deadline is less than three days away"
+      "msg": "Row 5: the campaign is shorter than the schedule's min_duration_secs"
     },
     {
       "code": 6052,
       "name": "DurationTooLong",
-      "msg": "Row 5: the deadline is more than ninety days away"
+      "msg": "Row 5: the campaign is longer than the schedule's max_duration_secs, which is set"
     },
     {
       "code": 6053,
       "name": "OpeningUsdBelowFee",
-      "msg": "Row 7: the opening pays less than the Loaf tier's price (v1: `opening_fee_usd`; a non-team signer always pays)"
+      "msg": "Retired in Sprint 24, when an opening began to pay its tier's exact price: never returned, never reused"
     },
     {
       "code": 6054,
@@ -8710,7 +8728,7 @@
     {
       "code": 6183,
       "name": "TierUnknown",
-      "msg": "The tier table offers no tier, more tiers than the program knows, or a non-zero slot past its count"
+      "msg": "The tier table offers no tier, more tiers than the program knows, or a non-zero slot past its count; or an opening names a tier the table does not offer"
     },
     {
       "code": 6184,
@@ -8730,7 +8748,7 @@
     {
       "code": 6187,
       "name": "ScheduleOutOfRange",
-      "msg": "A schedule value is outside its code bounds, or the section is not coherent"
+      "msg": "A schedule value is outside its code bounds, or the section is not coherent; or an opening's entries would close at or before its opening"
     },
     {
       "code": 6188,

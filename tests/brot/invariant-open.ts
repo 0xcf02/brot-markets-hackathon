@@ -1,10 +1,11 @@
 /**
- * Purpose: the randomized test's opening and joining operations: a paid opening (the 10% fee and the prize), a
- *          team opening (free, or paid by the last team key with no share), a join on either side, the pause, each
- *          with its expected refusal and changes.
- * Version: 0.1.1 (Sprint 23's scaffold review: a team key's paid opening; 0.1.0, Sprint 14: each join keeps its
- *          Join account; the events each emits, for X0.4)
- * Sprint:  04 (contract freeze, lane E); 14 (lane INV14); 23
+ * Purpose: the randomized test's opening and joining operations: a paid opening (the Loaf's 15% fee and the prize), a
+ *          team opening (free, or paid by the last team key with no share), each with its question marker and the
+ *          `DuplicateQuestion` the model predicts while a marker lives (I19), and a join on either side, each with its
+ *          expected refusal and changes. The pause moved to invariant-ops.ts.
+ * Version: 0.2.0 (Sprint 24: the Loaf tier, the question marker and its rent, the duplicate question; 0.1.1, Sprint
+ *          23's scaffold review: a team key's paid opening)
+ * Sprint:  04 (contract freeze, lane E); 14 (lane INV14); 23; 24
  */
 import type { Address, KeyPairSigner } from "@solana/kit";
 
@@ -14,6 +15,7 @@ import { DAY, entriesCloseFor, newCampaign, sumOf, type Join, type ModelCampaign
 import * as I from "./instructions";
 import { clock, type Harness, type Plan, refreshBase, refreshSol, OPENING_PRICE } from "./invariant-harness";
 import type { BrotErrorName } from "./errors";
+import { questionOf } from "./invariant-question";
 
 export type JoinOp = { k: "join"; c: number; baker: number; side: 0 | 1; amount: bigint };
 import * as P from "./program";
@@ -48,26 +50,31 @@ async function planPaid(h: Harness, creator: KeyPairSigner, days: number, team: 
   refreshSol(h.w);
   const campaign = await P.campaignPda(id);
   const vault = await P.vaultPda(campaign);
+  const q = await questionOf(TARGET, deadline);
   const ix = await I.openCampaignIx(creator, {
     id,
     feedId: P.BTC_USD_FEED_ID,
     target: TARGET,
     deadlineAt: deadline,
-    openingUsd: OPEN_USD,
+    tier: P.Tier.Loaf,
     maxLamports: 10n * P.SOL,
   });
+  // The program's order: the pause, the valve, then the question's marker (section 5.9, after the campaign's creation).
   const error: BrotErrorName | undefined = h.paused
     ? "OpenWhilePaused"
     : countOpen(h) >= h.max
       ? "TooManyOpenCampaigns"
-      : undefined;
+      : h.questions.has(q.key)
+        ? "DuplicateQuestion"
+        : undefined;
   return {
     ixs: [ix],
     error,
     deltas: new Map<string, bigint>([
-      [creator.address, -(paid + h.rent.campaign + h.rent.vault)],
+      [creator.address, -(paid + h.rent.campaign + h.rent.vault + h.rent.question)],
       [campaign, h.rent.campaign],
       [vault, h.rent.vault + paid],
+      [q.marker, h.rent.question],
     ]),
     events: ["CampaignOpened"],
     label: team ? "openTeamPaid" : undefined,
@@ -83,7 +90,7 @@ async function planPaid(h: Harness, creator: KeyPairSigner, days: number, team: 
         opensAt: t,
         entriesCloseAt: entriesCloseFor(t, deadline),
       });
-      record(h, c, campaign, vault);
+      record(h, c, campaign, vault, q);
     },
   };
 }
@@ -103,20 +110,24 @@ export async function planOpenTeam(h: Harness, memberIndex: number): Promise<Pla
   refreshBase(h.w);
   const campaign = await P.campaignPda(id);
   const vault = await P.vaultPda(campaign);
+  const q = await questionOf(TARGET + 1n, deadline);
   const ix = await I.openCampaignIx(member, {
     id,
     feedId: P.BTC_USD_FEED_ID,
-    target: TARGET,
+    target: TARGET + 1n,
     deadlineAt: deadline,
     ...FREE,
   });
+  // A free opening reads SOL/USD too (section 5.11), which the harness keeps fresh.
+  refreshSol(h.w);
   return {
     ixs: [ix],
-    error: h.paused ? "OpenWhilePaused" : undefined,
+    error: h.paused ? "OpenWhilePaused" : h.questions.has(q.key) ? "DuplicateQuestion" : undefined,
     deltas: new Map<string, bigint>([
-      [member.address, -(h.rent.campaign + h.rent.vault)],
+      [member.address, -(h.rent.campaign + h.rent.vault + h.rent.question)],
       [campaign, h.rent.campaign],
       [vault, h.rent.vault],
+      [q.marker, h.rent.question],
     ]),
     events: ["CampaignOpened"],
     apply: () => {
@@ -130,13 +141,15 @@ export async function planOpenTeam(h: Harness, memberIndex: number): Promise<Pla
         opensAt: t,
         entriesCloseAt: entriesCloseFor(t, deadline),
       });
-      record(h, c, campaign, vault);
+      record(h, c, campaign, vault, q);
     },
   };
 }
 
-/** Adds an opened campaign to the model and its addresses to the harness; the id moves on. */
-function record(h: Harness, c: ModelCampaign, campaign: Address, vault: Address) {
+/** Adds an opened campaign, its marker and its live question to the model; the id moves on. */
+function record(h: Harness, c: ModelCampaign, campaign: Address, vault: Address, q: { key: string; marker: Address }) {
+  [c.question, c.questionKey] = [q.marker, q.key];
+  h.questions.set(q.key, h.camps.length);
   h.camps.push(c);
   h.addrs.push({ campaign, vault });
   h.nextId++;
@@ -180,20 +193,6 @@ export async function planJoin(h: Harness, op: JoinOp): Promise<Plan> {
       const join: Join = { baker: baker.address, side: op.side, amount: op.amount, at: t, address };
       c.joins.push(join);
       c.seq += 1n;
-    },
-  };
-}
-
-export async function planPause(h: Harness, pause: boolean): Promise<Plan> {
-  const ix = pause ? await I.pauseEntriesIx(h.team[0]) : await I.resumeEntriesIx(h.admin);
-  const error = pause ? (h.paused ? "AlreadyPaused" : undefined) : h.paused ? undefined : "NotPaused";
-  return {
-    ixs: [ix],
-    error,
-    deltas: new Map(),
-    events: [pause ? "EntriesPaused" : "EntriesResumed"],
-    apply: () => {
-      h.paused = pause;
     },
   };
 }

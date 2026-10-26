@@ -22,7 +22,7 @@ import { checkBox, type BoxCheck } from "../../app/features/open-campaign/check"
 import { REFUSALS } from "../../app/features/open-campaign/copy-refusals";
 import { accountOf, EMPTY_DRAFT, type Draft } from "../../app/features/open-campaign/draft";
 import { readDraftAccounts, readWorld } from "../../app/features/open-campaign/reads";
-import { BTC_PRICE, DEFAULT_PARAMS, newId, openedCampaign } from "../brot/flows";
+import { BTC_PRICE, DEFAULT_PARAMS, DEFAULT_SCHEDULE, newId, openedCampaign } from "../brot/flows";
 import * as I from "../brot/instructions";
 import { BTC_CONF, STALE, type OpeningWorld } from "../brot/opening";
 import * as P from "../brot/program";
@@ -84,6 +84,8 @@ export async function sdkNow(rpc: SolanaRpc, signer: KeyPairSigner, args: OpenAr
     solUsd: world.solUsd,
     campaignAccount: accounts.campaign,
     vaultAccount: accounts.vault,
+    // As the box: the preparation reads the marker; the box's check leaves it to it (Sprint 24).
+    questionAccount: null,
     build: { feeds: "devnet" },
     epochSchedule: world.epochSchedule,
   });
@@ -127,9 +129,17 @@ export const CASES: Case[] = [
     error: "TargetTooClose",
     draft: { target: usd(((BTC_PRICE + BTC_CONF) * 1_005n) / 1_000n) },
   },
-  { name: "row 5: a deadline 2 days away", error: "DurationTooShort", draft: { deadline: { days: 2 } } },
-  { name: "row 5: a deadline 91 days away", error: "DurationTooLong", draft: { deadline: { days: 91 } } },
-  { name: "row 7: US$499", error: "OpeningUsdBelowFee", draft: { usd: "499" } },
+  // Row 5 from the schedule section (Sprint 24): 15 minutes at least, no maximum unless the admin sets one.
+  { name: "row 5: a deadline in the past", error: "DurationTooShort", draft: { deadline: { at: 1n } } },
+  {
+    name: "row 5: a deadline 91 days away, the admin having set 90 days at most",
+    error: "DurationTooLong",
+    draft: { deadline: { days: 91 } },
+    setup: async (w) => {
+      const schedule = { ...DEFAULT_SCHEDULE, max_duration_secs: 90 * 86_400 };
+      expectOk(await send(w, [await I.setScheduleIx(w.admin, schedule)]));
+    },
+  },
   {
     name: "row 7: a stale SOL/USD price blocks a paid opening",
     error: "SolUsdStale",

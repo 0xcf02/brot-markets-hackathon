@@ -24,8 +24,10 @@ describe("the summary of the scaffold's stubs", () => {
     }
   });
 
-  test("NOT_BUILT names exactly the stubs, at instructions 33 to 49", () => {
-    const stubs = BROT_MARKETS_IDL.instructions.filter((ix) => ix.discriminant.value >= 33).map((ix) => ix.name);
+  test("NOT_BUILT names exactly the stubs, at instructions 33 to 49 but the cancel (37, Sprint 24)", () => {
+    const stubs = BROT_MARKETS_IDL.instructions
+      .filter((ix) => ix.discriminant.value >= 33 && ix.name !== "CreatorCancelCampaign")
+      .map((ix) => ix.name);
     expect([...NOT_BUILT]).toEqual(stubs);
     expect(STUBS.map((s) => s.name)).toEqual(stubs);
   });

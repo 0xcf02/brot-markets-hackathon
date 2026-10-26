@@ -4,9 +4,9 @@
  *          and its target, the duration, arguments that could carry a fee, a share or text, and
  *          parameters changed since the creator's preview. Payment, pause, slots and the other four
  *          kinds are in the sibling files with the same describe name.
- * Version: 0.0.2
+ * Version: 0.0.3 (Sprint 24: row 5 from the schedule section, 15 minutes and no maximum by default)
  * Sprint:  02 (pot core on Pinocchio), lane D; 03 (row 3's minimum distance, the terms the creator
- *          saw), lane F. Runs after the SBF build.
+ *          saw), lane F; 24. Runs after the SBF build.
  */
 import { describe, expect, test } from "bun:test";
 import { address, type Instruction } from "@solana/kit";
@@ -14,6 +14,7 @@ import { address, type Instruction } from "@solana/kit";
 import {
   BTC_PRICE,
   DEFAULT_PARAMS,
+  DEFAULT_SCHEDULE,
   loafOnly,
   openedCampaign,
   readCampaign,
@@ -104,12 +105,20 @@ describe("open campaign refuses", () => {
     expectOk(await open(Below, BTC_PRICE - BTC_CONF - BTC_PRICE / 50n));
   });
 
-  test("row 5: 3 days − 1 s, 90 days + 1 s and a deadline in the past", async () => {
+  test("row 5 from the schedule: 15 minutes − 1 s and a past deadline; no maximum unless one is set", async () => {
     const w = await openingWorld();
-    const at = (seconds: bigint) => ({ deadlineAt: now(w.client) + seconds });
-    expectError((await tryOpen(w, w.creator, at(3n * P.DAY - 1n))).sent, "DurationTooShort");
-    expectError((await tryOpen(w, w.creator, at(90n * P.DAY + 1n))).sent, "DurationTooLong");
+    const at = (seconds: bigint, over = {}) => ({ deadlineAt: now(w.client) + seconds, ...over });
+    expectError((await tryOpen(w, w.creator, at(15n * 60n - 1n))).sent, "DurationTooShort");
     expectError((await tryOpen(w, w.creator, at(-P.DAY))).sent, "DurationTooShort");
+    // V5-PROGRAM-SPEC section 5.4: 15 minutes opens, and with no maximum so does a year.
+    expectOk((await tryOpen(w, w.creator, at(15n * 60n))).sent);
+    expectOk((await tryOpen(w, w.creator, at(365n * P.DAY))).sent);
+    // A maximum set by `admin_set_schedule` is refused one second past it (6052), and raises the version.
+    const schedule = { ...DEFAULT_SCHEDULE, max_duration_secs: 90 * 86_400 };
+    expectOk(await send(w, [await I.setScheduleIx(w.admin, schedule)]));
+    const version = { expectedParamsVersion: 1 };
+    expectError((await tryOpen(w, w.creator, at(90n * P.DAY + 1n, version))).sent, "DurationTooLong");
+    expectOk((await tryOpen(w, w.creator, at(90n * P.DAY, version))).sent);
   });
 
   test("row 6: fees and share are copied from the config, never passed; later changes leave them", async () => {
@@ -134,9 +143,9 @@ describe("open campaign refuses", () => {
     for (const expectedParamsVersion of [0, 2]) {
       expectError((await tryOpen(w, w.creator, { expectedParamsVersion })).sent, "CreationParamsChanged");
     }
-    expectError((await tryOpen(w, w.team, { openingUsd: 0n })).sent, "CreationParamsChanged");
-    // Before row 5: a deadline one day away, under the old version, is refused for the version.
-    const short = { expectedParamsVersion: 0, deadlineAt: now(w.client) + P.DAY };
+    expectError((await tryOpen(w, w.team, { tier: P.Tier.None })).sent, "CreationParamsChanged");
+    // Before row 5: a deadline ten minutes away, under the old version, is refused for the version.
+    const short = { expectedParamsVersion: 0, deadlineAt: now(w.client) + 600n };
     expectError((await tryOpen(w, w.creator, short)).sent, "CreationParamsChanged");
     // After row 8: the pause is named first.
     expectOk(await send(w, [await I.pauseEntriesIx(w.team)]));

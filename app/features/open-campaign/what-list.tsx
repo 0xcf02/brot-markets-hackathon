@@ -50,6 +50,7 @@ export function WhatList(props: {
   active: number;
   onPick: (s: Suggestion) => void;
   onActive: (i: number) => void;
+  kindsEnabled: number | null;
 }) {
   const { id, result, active } = props;
   // search.ts returns the suggestions grouped by kind, so the numbering below is the order the arrows walk.
@@ -72,7 +73,7 @@ export function WhatList(props: {
             <ul role="group" aria-labelledby={`${id}-g-${k}`}>
               <li role="presentation" className="op-grp-h" id={`${id}-g-${k}`}>
                 {KIND_NAME[k]}
-                <em>{opensText(templateOf(k))}</em>
+                <em>{opensText(templateOf(k), props.kindsEnabled)}</em>
               </li>
               {result.items
                 .filter((s) => s.kind === k)

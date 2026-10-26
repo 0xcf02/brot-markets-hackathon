@@ -5,8 +5,9 @@
  *          a signer's wallet: a join names its campaign, side, amount, guards and rents; an opening names its
  *          target in the feed's units, its deadline, its creator, what it pays, the SOL price below which the
  *          payment is refused, and the terms it binds (review, M3 and L7).
- * Version: 0.1.7 (Sprint 23's scaffold: a stub, `NOT_BUILT`, is never trusted; its review: nor `CreatorCancelled` signed)
- * Sprint:  05 (SDK); the scaffold of Sprints 14–15 (2026-10-13); 14 (lane L14B); 15 (lane L15); 23
+ * Version: 0.1.8 (Sprint 24: the opening's line in ./summary-open.ts, its tier and its question marker; 0.1.7, Sprint
+ *          23's scaffold: a stub, `NOT_BUILT`, is never trusted, nor `CreatorCancelled` signed)
+ * Sprint:  05 (SDK); the scaffold of Sprints 14–15 (2026-10-13); 14 (lane L14B); 15 (lane L15); 23; 24
  *
  * The context (the campaign a join points at; an opening's price exponent and terms) is what the screen read
  * through its RPC. Without it the summary still says everything the bytes hold, in raw units.
@@ -23,7 +24,8 @@ import type { Campaign } from "../read/accounts";
 import { bytesToHex, type Bytes } from "../read/bytes";
 import { Direction, NOT_BUILT, ReaderKind, Side, VoidReason } from "../read/constants";
 import { feedSymbol } from "../read/feeds";
-import { formatBps, formatScaled, formatSol, formatUsdCents, formatUtc } from "../read/format";
+import { formatBps, formatScaled, formatSol, formatUtc } from "../read/format";
+import { describeOpening, type OpeningTerms } from "./summary-open";
 import { DATA_SIZE, describeOther, otherLamports, signedReasonProblem } from "./summary-other";
 import { describeSealedEntry } from "./summary-sealed";
 
@@ -37,17 +39,8 @@ export type SummaryContext = {
   linkRent?: bigint;
   /** An opening on the price kind: the price account's exponent (`validateOpenCampaign`'s `priceExponent`). */
   priceExponent?: number;
-  /** An opening: the config's terms, shown when their version is the one the opening binds. */
-  terms?: {
-    version: number;
-    feeBps: number;
-    oneSidedFeeBps: number;
-    creatorShareBps: number;
-    openingPrizeBps: number;
-    /** A sealed entry's split (`sealed_prize_bps`); without it its fee is said as the ceiling. */
-    sealedPrizeBps?: number;
-    minEntryLamports: bigint;
-  };
+  /** An opening or a sealed entry: the config's terms, shown when their version is the one the bytes bind. */
+  terms?: OpeningTerms;
 };
 
 export type BrotItem = { name: string; text: string; trusted: boolean; lamportsAtMost: bigint };
@@ -118,19 +111,6 @@ function what(t: Target, metric: string, exponent: number | undefined): string {
   return `the price of ${feedSymbol(hex) ?? "an unlisted feed"} [feed ${hex.slice(0, 8)}…] ${side} ${value}`;
 }
 
-function payment(usd: bigint, maxLamports: bigint): string {
-  if (usd === 0n) return "nothing (free openings are a team key's; any other signer is refused)";
-  const most = `US$${usd}, at most ${formatSol(maxLamports)} SOL into its vault`;
-  if (maxLamports === 0n) return most;
-  return `${most} (refused if Pyth's SOL/USD price less its confidence is below ${formatUsdCents((usd * 100_000_000_000n) / maxLamports)} when it lands)`;
-}
-
-function terms(version: number, paid: boolean, t: SummaryContext["terms"]): string {
-  if (!t || t.version !== version) return `under creation rules version ${version}`;
-  const prize = paid ? `; ${formatBps(t.openingPrizeBps)} of the payment becomes the prize` : "";
-  return `under creation rules version ${version}: Brot's fee ${formatBps(t.feeBps)} of the losing side; the creator's share ${formatBps(t.creatorShareBps)} of the entries (none for a team key); a one-sided pot's fee ${formatBps(t.oneSidedFeeBps)}; entries from ${formatSol(t.minEntryLamports)} SOL${prize}`;
-}
-
 /** The campaign a join or a sealed entry points at, in words, when the screen read it; nothing otherwise. */
 function about(ctx: SummaryContext, campaign: string): string {
   const c = ctx.campaigns?.get(campaign);
@@ -147,12 +127,9 @@ function describe(parsed: Parsed, ctx: SummaryContext, ix: Instruction): { text:
   switch (parsed.instructionType) {
     case B.UserOpenCampaign: {
       const exponent = d.kind === ReaderKind.PriceTouch ? ctx.priceExponent : undefined;
-      const paid = d.openingUsd !== 0n;
-      const curve = d.kind === ReaderKind.DbcGraduated ? ` with its curve config ${ix.accounts?.[9]?.address}` : "";
-      return {
-        text: `Open campaign #${d.id} on ${what(d as Target, a.metricAccount.address, exponent)}${curve}, deadline ${formatUtc(d.deadlineAt)}; created by ${a.creator.address}, who pays ${payment(d.openingUsd, d.maxLamports)}, plus the rents of the campaign and its vault (returned at close); ${terms(d.expectedParamsVersion, paid, ctx.terms)}`,
-        lamports: paid ? d.maxLamports : 0n,
-      };
+      const curve = d.kind === ReaderKind.DbcGraduated ? ` with its curve config ${ix.accounts?.[10]?.address}` : "";
+      const on = what(d as Target, a.metricAccount.address, exponent);
+      return describeOpening(d, a.creator.address, a.question.address, on, curve, ctx.terms);
     }
     case B.UserJoinCampaign: {
       const rents =

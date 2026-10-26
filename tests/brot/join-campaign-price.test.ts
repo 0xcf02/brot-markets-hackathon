@@ -91,7 +91,9 @@ describe("price join accepts only the sponsored account", () => {
     expectOk(await send(w, [await I.setCreationParamsIx(admin, params)]));
     sponsored(w);
     const expectedParamsVersion = (await readConfig(w)).params_version as number;
-    const later = (await openedCampaign(w, creator, { ...SOL_CAMPAIGN, expectedParamsVersion })).campaign;
+    // Another question (one campaign per question, section 5.9): the target a unit higher.
+    const other = { ...SOL_CAMPAIGN, target: SOL_CAMPAIGN.target + 1n, expectedParamsVersion };
+    const later = (await openedCampaign(w, creator, other)).campaign;
     expect([readCampaign(w, campaign).max_age, readCampaign(w, later).max_age]).toEqual([120, 60]);
     // 100 s old: within the first campaign's 120 s, past the later one's 60 s.
     sponsored(w, { publishTime: now(w.client) - 100n });

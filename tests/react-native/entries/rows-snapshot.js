@@ -3,7 +3,7 @@
  *          math_vectors_snapshot.rs and vectors_support/): the finalize `snapshot`, one `entry`'s
  *          payout, the join's `estimate` and the `schedule`, passed to `@brot/sdk/read` and printed as
  *          the Rust wrote them. The same calls as the Bun replay (tests/sdk/snapshot-vectors.test.ts).
- * Version: 0.0.1
+ * Version: 0.0.2 (Sprint 24: the schedule rows carry the config's section and the review window)
  * Sprint:  05 (SDK and the devnet cycle): the React Native check (proposal section 3.2)
  */
 import {
@@ -11,6 +11,7 @@ import {
   entriesCloseAt,
   entryPayout,
   estimateReturnBps,
+  reviewWindowSecs,
   SettleMode,
   Side,
   snapshot,
@@ -85,12 +86,28 @@ function estimateRow(inputs) {
   return shown(attempt(() => estimateReturnBps(pot)));
 }
 
-function scheduleRow([opensAt, deadlineAt]) {
+/** The schedule section's nine fields the math reads, in layout order (vectors_support/schedule_rows.rs, Sprint 24). */
+const SCHEDULE_FIELDS = [
+  "minDurationSecs",
+  "maxDurationSecs",
+  "entryCloseBps",
+  "entryCloseFloorSecs",
+  "entryCloseShortBps",
+  "entryCloseCapSecs",
+  "reviewMultiplier",
+  "reviewMinSecs",
+  "reviewMaxSecs",
+];
+
+function scheduleRow(inputs) {
+  const [opensAt, deadlineAt] = [BigInt(inputs[0]), BigInt(inputs[1])];
+  const schedule = Object.fromEntries(SCHEDULE_FIELDS.map((name, i) => [name, Number(inputs[2 + i])]));
   const check = shown(
-    attempt(() => checkDuration(BigInt(opensAt), BigInt(deadlineAt))),
+    attempt(() => checkDuration(opensAt, deadlineAt, schedule)),
     () => "Ok",
   );
-  return `${check};${shown(attempt(() => entriesCloseAt(BigInt(opensAt), BigInt(deadlineAt))))}`;
+  const close = shown(attempt(() => entriesCloseAt(opensAt, deadlineAt, schedule)));
+  return `${check};${close};${shown(attempt(() => reviewWindowSecs(opensAt, deadlineAt, schedule)))}`;
 }
 
 export const SNAPSHOT_ROWS = { snapshot: snapshotRow, entry: entryRow, estimate: estimateRow, schedule: scheduleRow };

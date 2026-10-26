@@ -21,7 +21,11 @@ describe("the summary of the config's sections", () => {
     // Sprint 23: the opening's price, split and share are the tier table's, said with every section it sets.
     const sections = sdkSections();
     const tiers = await words(T.buildSetTiers({ admin, tiers: sections.tiers }));
-    for (const part of ["Loaf US$500, 90.00% of the price as prize", "the creator's share 1.00% of the entries"]) {
+    for (const part of [
+      "Loaf US$500, 85.00% of the price as prize, the creator's share 1.00% of the entries",
+      "Batch US$2500, 80.00% of the price as prize, the creator's share 1.20% of the entries",
+      "Bakery US$10000, 75.00% of the price as prize, the creator's share 1.50% of the entries",
+    ]) {
       expect(tiers).toContain(part);
     }
     expect(await words(T.buildSetSchedule({ admin, schedule: sections.schedule }))).toContain("campaigns from 900 s");
@@ -31,7 +35,12 @@ describe("the summary of the config's sections", () => {
     expect(await words(T.buildSetSwitches({ admin, switches: sections.switches }))).toContain("DbcGraduated");
     const slots = [0n, 0n, 0n, 7n, 0n, 0n, 0n, 0n];
     expect(await words(T.buildSetKindParams({ admin, kindParams: { slots } }))).toContain("slot 3 7");
-    expect(tiers).toContain("until Sprint 24 a paid opening pays the Loaf's price");
+    // Sprint 24: an opening reads the tier it names, the schedule and the kind switch.
+    expect(tiers).toContain("a paid opening names its tier and pays its exact price");
+    const schedule = await words(T.buildSetSchedule({ admin, schedule: sections.schedule }));
+    expect(schedule).toContain("read by every opening after it; a campaign keeps the windows it opened with");
+    const switches = await words(T.buildSetSwitches({ admin, switches: sections.switches }));
+    expect(switches).toContain("read by every opening after it; features on:");
   });
 
   test("a section the program refuses is said so: a fourth tier, a byte past the count, a seventh kind", async () => {

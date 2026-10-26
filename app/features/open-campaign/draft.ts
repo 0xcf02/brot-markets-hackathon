@@ -10,7 +10,7 @@
  * Sprint:  19 (site: open a campaign); the sixth kind's site
  */
 import { isAddress, type Address } from "@solana/kit";
-import { Direction, hexToBytes } from "@brot/sdk/read";
+import { Direction, hexToBytes, Tier } from "@brot/sdk/read";
 import type { OpeningChoice } from "@brot/sdk/tx";
 
 import type { KindName } from "../campaign-page/proof";
@@ -122,9 +122,29 @@ export type ChoiceResult = { ok: true; choice: OpeningChoice } | { ok: false; mi
  * graduation campaign's target, from its pool's config; 0 while unknown, which the program never takes, since it
  * refuses a pool or a config it cannot read before it reads the target.
  */
+/** V5-PROGRAM-SPEC section 3.2's tier prices, whole US$, in slot order: the Loaf, the Batch, the Bakery. */
+export const DEFAULT_TIER_PRICES: readonly bigint[] = [500n, 2_500n, 10_000n];
+
+/**
+ * The tier whose exact price the amount typed is (Sprint 24: an opening pays its tier's price, never another amount);
+ * `null` for any other amount. `prices` are the config's offered tiers, in slot order.
+ */
+export function tierOfUsd(text: string, prices: readonly bigint[]): Tier | null {
+  if (!/^\d{1,9}$/.test(text.trim())) return null;
+  const slot = prices.indexOf(BigInt(text.trim()));
+  return slot < 0 ? null : ((slot + 1) as Tier);
+}
+
 export function choiceOf(
   draft: Draft,
-  ctx: { priceExponent: number | null; chainNow: bigint | null; isTeam: boolean; curveThreshold?: bigint | null },
+  ctx: {
+    priceExponent: number | null;
+    chainNow: bigint | null;
+    isTeam: boolean;
+    curveThreshold?: bigint | null;
+    /** The config's offered tier prices, in slot order (`DEFAULT_TIER_PRICES` until it is read). */
+    tierPrices?: readonly bigint[];
+  },
 ): ChoiceResult {
   const template = templateOf(draft.kind);
   const missing: Slot[] = [];
@@ -142,9 +162,9 @@ export function choiceOf(
   if (epoch === null) missing.push("epoch");
   const deadlineAt = resolveDeadline(draft.deadline, ctx.chainNow);
   if (deadlineAt === null) missing.push("deadline");
-  const usd = ctx.isTeam ? 0n : /^\d{1,9}$/.test(draft.usd.trim()) ? BigInt(draft.usd.trim()) : null;
-  if (usd === null) missing.push("usd");
-  if (missing.length > 0 || target === null || epoch === null || deadlineAt === null || usd === null) {
+  const tier = ctx.isTeam ? Tier.None : tierOfUsd(draft.usd, ctx.tierPrices ?? DEFAULT_TIER_PRICES);
+  if (tier === null) missing.push("usd");
+  if (missing.length > 0 || target === null || epoch === null || deadlineAt === null || tier === null) {
     return { ok: false, missing };
   }
   return {
@@ -157,7 +177,7 @@ export function choiceOf(
       deadlineAt,
       epoch,
       metricAccount: metric ?? undefined,
-      openingUsd: usd,
+      tier,
     },
   };
 }

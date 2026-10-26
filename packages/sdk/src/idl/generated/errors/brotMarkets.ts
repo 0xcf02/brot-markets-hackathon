@@ -102,7 +102,7 @@ export const BROT_MARKETS_ERROR__ALREADY_PAUSED = 0x1799; // 6041
 export const BROT_MARKETS_ERROR__NOT_PAUSED = 0x179a; // 6042
 /** UnknownReaderKind: Row 1: the kind byte names no reader */
 export const BROT_MARKETS_ERROR__UNKNOWN_READER_KIND = 0x179b; // 6043
-/** ReaderKindNotOpen: Row 1: this kind does not open in this build (`StakeAtLeast` until a devnet YES is recorded; `DbcGraduated` not on mainnet) */
+/** ReaderKindNotOpen: Row 1: this kind is switched off in the config (kinds_enabled) */
 export const BROT_MARKETS_ERROR__READER_KIND_NOT_OPEN = 0x179c; // 6044
 /** MetricAccountMismatch: Row 2: the metric account is not the one the campaign's parameters name */
 export const BROT_MARKETS_ERROR__METRIC_ACCOUNT_MISMATCH = 0x179d; // 6045
@@ -116,11 +116,11 @@ export const BROT_MARKETS_ERROR__PRICE_CONFIDENCE_TOO_WIDE = 0x17a0; // 6048
 export const BROT_MARKETS_ERROR__PRICE_NON_POSITIVE = 0x17a1; // 6049
 /** InvalidDirection: Row 4: the direction byte is neither `Above` nor `Below` */
 export const BROT_MARKETS_ERROR__INVALID_DIRECTION = 0x17a2; // 6050
-/** DurationTooShort: Row 5: the deadline is less than three days away */
+/** DurationTooShort: Row 5: the campaign is shorter than the schedule's min_duration_secs */
 export const BROT_MARKETS_ERROR__DURATION_TOO_SHORT = 0x17a3; // 6051
-/** DurationTooLong: Row 5: the deadline is more than ninety days away */
+/** DurationTooLong: Row 5: the campaign is longer than the schedule's max_duration_secs, which is set */
 export const BROT_MARKETS_ERROR__DURATION_TOO_LONG = 0x17a4; // 6052
-/** OpeningUsdBelowFee: Row 7: the opening pays less than the Loaf tier's price (v1: `opening_fee_usd`; a non-team signer always pays) */
+/** OpeningUsdBelowFee: Retired in Sprint 24, when an opening began to pay its tier's exact price: never returned, never reused */
 export const BROT_MARKETS_ERROR__OPENING_USD_BELOW_FEE = 0x17a5; // 6053
 /** OpeningAboveMaxLamports: Row 7: the opening would cost more lamports than the signed `max_lamports` */
 export const BROT_MARKETS_ERROR__OPENING_ABOVE_MAX_LAMPORTS = 0x17a6; // 6054
@@ -324,7 +324,7 @@ export const BROT_MARKETS_ERROR__ENTRY_PAYOUT_ABOVE_SHARE = 0x1824; // 6180
 export const BROT_MARKETS_ERROR__REFUND_PAYOUT_ABOVE_ENTRY = 0x1825; // 6181
 /** OneSidedPayoutNotExact: A OneSided entry's payout plus its fee is not its YES plus NO, or the fee is not the one-sided rate on its early part (none for the first baker) */
 export const BROT_MARKETS_ERROR__ONE_SIDED_PAYOUT_NOT_EXACT = 0x1826; // 6182
-/** TierUnknown: The tier table offers no tier, more tiers than the program knows, or a non-zero slot past its count */
+/** TierUnknown: The tier table offers no tier, more tiers than the program knows, or a non-zero slot past its count; or an opening names a tier the table does not offer */
 export const BROT_MARKETS_ERROR__TIER_UNKNOWN = 0x1827; // 6183
 /** TierPriceOutOfRange: A tier's price is outside 1 to 50,000 US$ */
 export const BROT_MARKETS_ERROR__TIER_PRICE_OUT_OF_RANGE = 0x1828; // 6184
@@ -332,7 +332,7 @@ export const BROT_MARKETS_ERROR__TIER_PRICE_OUT_OF_RANGE = 0x1828; // 6184
 export const BROT_MARKETS_ERROR__TIER_PRIZE_OUT_OF_RANGE = 0x1829; // 6185
 /** TierShareAboveCeiling: A tier's creator share is above 200 bps */
 export const BROT_MARKETS_ERROR__TIER_SHARE_ABOVE_CEILING = 0x182a; // 6186
-/** ScheduleOutOfRange: A schedule value is outside its code bounds, or the section is not coherent */
+/** ScheduleOutOfRange: A schedule value is outside its code bounds, or the section is not coherent; or an opening's entries would close at or before its opening */
 export const BROT_MARKETS_ERROR__SCHEDULE_OUT_OF_RANGE = 0x182b; // 6187
 /** LimitOutOfRange: A limit, a kind bit or a feature bit is outside its code bounds, or a minimum is above its maximum */
 export const BROT_MARKETS_ERROR__LIMIT_OUT_OF_RANGE = 0x182c; // 6188
@@ -649,8 +649,8 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__DUPLICATE_ACCOUNT]: `The same account was passed in two slots that must differ`,
     [BROT_MARKETS_ERROR__DUPLICATE_QUESTION]: `A campaign with this question is already open`,
     [BROT_MARKETS_ERROR__DUPLICATE_TEAM_KEY]: `The same team key appears twice`,
-    [BROT_MARKETS_ERROR__DURATION_TOO_LONG]: `Row 5: the deadline is more than ninety days away`,
-    [BROT_MARKETS_ERROR__DURATION_TOO_SHORT]: `Row 5: the deadline is less than three days away`,
+    [BROT_MARKETS_ERROR__DURATION_TOO_LONG]: `Row 5: the campaign is longer than the schedule's max_duration_secs, which is set`,
+    [BROT_MARKETS_ERROR__DURATION_TOO_SHORT]: `Row 5: the campaign is shorter than the schedule's min_duration_secs`,
     [BROT_MARKETS_ERROR__ENTRIES_CLOSED]: `Entries closed at \`entries_close_at\``,
     [BROT_MARKETS_ERROR__ENTRY_ALREADY_TALLIED]: `Every join of this entry is already tallied`,
     [BROT_MARKETS_ERROR__ENTRY_BELOW_MINIMUM]: `The entry is below \`min_entry_lamports\``,
@@ -710,7 +710,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__OPENING_ABOVE_MAX_LAMPORTS]: `Row 7: the opening would cost more lamports than the signed \`max_lamports\``,
     [BROT_MARKETS_ERROR__OPENING_FEE_USD_OUT_OF_RANGE]: `\`opening_fee_usd\` is outside its floor and ceiling (v1 only: since Sprint 23 the tier price, 6184)`,
     [BROT_MARKETS_ERROR__OPENING_PRIZE_BPS_OUT_OF_RANGE]: `\`opening_prize_bps\` is outside its floor and ceiling (v1 only: since Sprint 23 the tier prize, 6185)`,
-    [BROT_MARKETS_ERROR__OPENING_USD_BELOW_FEE]: `Row 7: the opening pays less than the Loaf tier's price (v1: \`opening_fee_usd\`; a non-team signer always pays)`,
+    [BROT_MARKETS_ERROR__OPENING_USD_BELOW_FEE]: `Retired in Sprint 24, when an opening began to pay its tier's exact price: never returned, never reused`,
     [BROT_MARKETS_ERROR__OPEN_WHILE_PAUSED]: `Row 8: entries are paused, which also stops openings`,
     [BROT_MARKETS_ERROR__OUTCOME_KNOWABLE]: `Entries are locked: the outcome is already knowable (met, touched, or epoch started)`,
     [BROT_MARKETS_ERROR__OUTSIDE_REVIEW_WINDOW]: `The review window is closed, or the act is outside it`,
@@ -730,7 +730,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__PROOF_OUTSIDE_WINDOW]: `Proof: the publish time is outside the campaign's window`,
     [BROT_MARKETS_ERROR__PROOF_STALE]: `Proof: more than 60 s old, too far ahead of the clock, or too many slots old`,
     [BROT_MARKETS_ERROR__READER_BAD_LAYOUT]: `Account data does not match the layout this reader expects`,
-    [BROT_MARKETS_ERROR__READER_KIND_NOT_OPEN]: `Row 1: this kind does not open in this build (\`StakeAtLeast\` until a devnet YES is recorded; \`DbcGraduated\` not on mainnet)`,
+    [BROT_MARKETS_ERROR__READER_KIND_NOT_OPEN]: `Row 1: this kind is switched off in the config (kinds_enabled)`,
     [BROT_MARKETS_ERROR__READER_NOT_READY]: `Unused since Sprint 03: the reader methods returned it before they were ported`,
     [BROT_MARKETS_ERROR__READER_WRONG_OWNER]: `Account is not owned by the program this reader trusts`,
     [BROT_MARKETS_ERROR__REFUND_PAYOUT_ABOVE_ENTRY]: `A Refund entry's payout would exceed its own YES plus NO, or take a one-sided fee`,
@@ -741,7 +741,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__RESOLVE_NOT_TOP_LEVEL]: `\`resolve_campaign\` must be a top-level instruction, never called through a CPI`,
     [BROT_MARKETS_ERROR__RETURN_BELOW_MINIMUM]: `The estimated return is below the signed \`min_return_bps\``,
     [BROT_MARKETS_ERROR__REVIEW_NOT_ENDED]: `The review window has not ended yet`,
-    [BROT_MARKETS_ERROR__SCHEDULE_OUT_OF_RANGE]: `A schedule value is outside its code bounds, or the section is not coherent`,
+    [BROT_MARKETS_ERROR__SCHEDULE_OUT_OF_RANGE]: `A schedule value is outside its code bounds, or the section is not coherent; or an opening's entries would close at or before its opening`,
     [BROT_MARKETS_ERROR__SEALED_ENTRY_ABOVE_MAX_LAMPORTS]: `The sealed entry would cost more lamports than max_lamports`,
     [BROT_MARKETS_ERROR__SEALED_ENTRY_BELOW_FLOOR]: `The sealed entry is below the US$ floor (sealed_floor_usd; v1: opening_fee_usd)`,
     [BROT_MARKETS_ERROR__SEALED_FEE_MISMATCH]: `The SealedFee account does not belong to this campaign and sponsor`,
@@ -777,7 +777,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__TIER_PRICE_OUT_OF_RANGE]: `A tier's price is outside 1 to 50,000 US$`,
     [BROT_MARKETS_ERROR__TIER_PRIZE_OUT_OF_RANGE]: `A tier's prize share is outside 7,000 to 10,000 bps`,
     [BROT_MARKETS_ERROR__TIER_SHARE_ABOVE_CEILING]: `A tier's creator share is above 200 bps`,
-    [BROT_MARKETS_ERROR__TIER_UNKNOWN]: `The tier table offers no tier, more tiers than the program knows, or a non-zero slot past its count`,
+    [BROT_MARKETS_ERROR__TIER_UNKNOWN]: `The tier table offers no tier, more tiers than the program knows, or a non-zero slot past its count; or an opening names a tier the table does not offer`,
     [BROT_MARKETS_ERROR__TOKEN_ACCOUNT_MISMATCH]: `A token account is not the one this USDC move needs`,
     [BROT_MARKETS_ERROR__TOKEN_TAIL_MISSING]: `A USDC campaign's money move lacks its token accounts`,
     [BROT_MARKETS_ERROR__TOO_MANY_OPEN_CAMPAIGNS]: `Row 8: \`open_campaigns\` has reached \`max_open_campaigns\``,

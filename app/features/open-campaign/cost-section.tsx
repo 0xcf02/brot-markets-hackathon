@@ -2,11 +2,11 @@
  * Purpose: section 4 of the creation box, "Cost" (spec 3.12; TP §3.4.10, §3.4.16; P-3): the opening amount (US$500 or
  *          more, split 90/10 as a whole; amount-picker.tsx), the charge at Pyth's SOL/USD price minus its confidence
  *          band with its publish time, the money table in exact lamports (the prize, the opening fee, `max_lamports`,
- *          the rent of the two new accounts returned at close, the network fee, the total now and at most), what a
+ *          the rent of the three new accounts returned at close, the network fee, the total now and at most), what a
  *          campaign with no entry keeps, and the wallet's balance against the most the opening can take. Priced from
  *          the amount alone, "not priced yet" until the SOL/USD price allows it; only a team key sees "free", with no
  *          prize and no creator share. The box's own stops and the fees on entries are said once, elsewhere.
- * Version: 0.2.0 (the Sprint 19 copy and adversarial reviews: never "free" by default, the team variant, at most)
+ * Version: 0.2.1 (Sprint 24's review: the chosen tier's split, the marker's rent; 0.2.0, the Sprint 19 reviews)
  * Sprint:  19 (site: open a campaign)
  */
 "use client";
@@ -16,7 +16,6 @@ import { useId, type ReactNode } from "react";
 import { Card } from "@/components/ui/card";
 import { cx } from "@/components/ui/cx";
 import { formatUtc } from "@/lib/brot";
-import { loafTier } from "@brot/sdk/read";
 import { CLUSTER } from "@/lib/config";
 import { FAUCET_URL } from "@/features/wallet/wallet-state";
 import { sol4 } from "../entry/amount";
@@ -33,7 +32,8 @@ import {
 } from "./copy-money";
 import type { Draft } from "./draft";
 import { AmountPicker } from "./amount-picker";
-import { exactSol, NETWORK_FEE, usdSplit, usdText } from "./quote";
+import { pct } from "./preview-parts";
+import { exactSol, NETWORK_FEE, shownTerms, usdSplit, usdText } from "./quote";
 import type { BoxWorld } from "./reads";
 
 const Row = ({
@@ -80,8 +80,10 @@ export function CostSection({
   const team = check?.isTeam ?? false;
   const q = check?.quote ?? null;
   const config = world?.config ?? null;
-  const split = q && config ? usdSplit(q.openingUsd, loafTier(config).prizeBps) : null;
-  const rent = world ? world.rents.campaign + world.rents.vault : null;
+  const terms = config ? shownTerms(config, check?.args?.tier) : null;
+  const split = q && terms ? usdSplit(q.openingUsd, terms.prizeBps) : null;
+  const prizeBps = terms?.prizeBps ?? 8_500;
+  const rent = world ? world.rents.campaign + world.rents.vault + world.rents.question : null;
   return (
     <Card as="section" aria-labelledby={`${id}-h`} className="space-y-3 p-4 [grid-area:cost]">
       <h2 id={`${id}-h`} className="op-h">
@@ -114,10 +116,10 @@ export function CostSection({
           </Row>
         ) : (
           <>
-            <Row label={MONEY.prize} note={MONEY.prizeNote}>
+            <Row label={MONEY.prize(pct(prizeBps))} note={MONEY.prizeNote}>
               {exactSol(q.prize)} SOL
             </Row>
-            <Row label={MONEY.fee} note={MONEY.feeNote}>
+            <Row label={MONEY.fee(pct(10_000 - prizeBps))} note={MONEY.feeNote}>
               {exactSol(q.fee)} SOL
             </Row>
             <Row label={MONEY.most} note={MONEY.mostNote}>

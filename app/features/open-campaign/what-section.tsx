@@ -22,7 +22,7 @@ import type { KindName } from "../campaign-page/proof";
 import type { Issue } from "./check";
 import { BOX, WHAT } from "./copy";
 import { IssueList } from "./issue-list";
-import { opensText, TEMPLATES } from "./kinds";
+import { opensIn, opensText, TEMPLATES } from "./kinds";
 import { search, type SearchSources, type Suggestion } from "./search";
 import { WhatList } from "./what-list";
 
@@ -32,9 +32,12 @@ export function WhatSection({
   issues,
   onPick,
   onKind,
+  kindsEnabled,
 }: {
   kind: KindName;
   sources: SearchSources;
+  /** The config's `kinds_enabled`, `null` until read: which kinds open (Sprint 24). */
+  kindsEnabled: number | null;
   issues: readonly Issue[];
   onPick: (s: Suggestion) => void;
   onKind: (kind: KindName) => void;
@@ -96,7 +99,16 @@ export function WhatSection({
               setActive((i) => (i + step + items.length) % items.length);
             }}
           />
-          {expanded ? <WhatList id={id} result={result} active={active} onPick={pick} onActive={setActive} /> : null}
+          {expanded ? (
+            <WhatList
+              id={id}
+              result={result}
+              active={active}
+              onPick={pick}
+              onActive={setActive}
+              kindsEnabled={kindsEnabled}
+            />
+          ) : null}
         </div>
         <p id={`${id}-help`} className="help mt-1.5">
           {WHAT.searchHelp}
@@ -128,8 +140,13 @@ export function WhatSection({
               <span className="min-w-0 text-sm">
                 <b className="block">{KIND_NAME[t.kind]}</b>
                 <small className="block text-xs text-muted">{WHAT.kindLong[t.kind]}</small>
-                <em className={cx("block text-xs not-italic", t.opens === "now" ? "text-dim" : "text-st-review-fg")}>
-                  {opensText(t)}
+                <em
+                  className={cx(
+                    "block text-xs not-italic",
+                    opensIn(t, kindsEnabled) === "now" ? "text-dim" : "text-st-review-fg",
+                  )}
+                >
+                  {opensText(t, kindsEnabled)}
                 </em>
               </span>
             </label>
