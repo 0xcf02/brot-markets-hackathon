@@ -1,0 +1,140 @@
+/**
+ * Purpose: the statement, Crumbs and Levain commands on files (Sprint 32; scripts/statements/, scripts/crumbs/,
+ *          scripts/levain/), no cluster: a BD statement written as the payout pipeline's input (read back by Sprint 31's
+ *          own `parseEarned`) with its detail, both new files with mode 0600, never over an earlier run's; an
+ *          incomplete indexer file and a data directory without its files refused by name; a week closed, its summary
+ *          naming no wallet; the snapshot written privately; and the Levain packages written with the transaction step
+ *          named as off until `credits_set`'s SDK builder lands, and built when one is injected.
+ * Version: 0.0.1
+ * Sprint:  32 (BD commissions, Levain goals and Crumbs)
+ */
+import { afterAll, describe, expect, test } from "bun:test";
+import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { snapshotCommand } from "../../../scripts/crumbs/snapshot";
+import { weekCommand } from "../../../scripts/crumbs/week";
+import { goalsCommand, PACKAGE_STEP_OFF } from "../../../scripts/levain/goals";
+import { writeCommand } from "../../../scripts/statements/write";
+import { appendBdRecord } from "../src/bd/registry";
+import { BD, CRUMBS, fileOf, LEVAIN, PRICES, SPONSORS } from "../src/domains";
+import { parseEarned } from "../src/payouts/earned";
+import { storePrice } from "../src/prices/recorder";
+import { openDomain } from "../src/store";
+import { creditsSet } from "../../indexer/tests/fake-chain-v5";
+import { addr, Chain, configWith, DAY, FEB, SOL, teamKey, USD } from "./statement-kit";
+
+const root = mkdtempSync(join(tmpdir(), "brot-statements-"));
+afterAll(() => rmSync(root, { recursive: true, force: true }));
+const [CREATOR, BD_WALLET, KOL] = [addr(1), addr(2), addr(3)];
+
+async function dataDir(name: string) {
+  const dir = join(root, name);
+  const indexerPath = join(dir, "indexer.sqlite");
+  const { mkdirSync } = await import("node:fs");
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const chain = new Chain();
+  chain.add(FEB, [configWith(), creditsSet(KOL, addr(4), 5, 1)]);
+  chain.campaign({
+    ...{ address: addr(10), creator: CREATOR, openedAt: FEB + DAY, outcome: 2 },
+    joins: [
+      { baker: addr(20), side: 0, amount: 40n * SOL, t: FEB + DAY + 10, usd: 6_000n * USD },
+      { baker: addr(21), side: 1, amount: 60n * SOL, t: FEB + DAY + 20, usd: 9_000n * USD },
+    ],
+    ...{ finalizedAt: FEB + 3 * DAY, collectedAt: FEB + 3 * DAY + 60 },
+  });
+  chain.add(FEB + 9 * DAY, [configWith()]);
+  (await chain.indexer(indexerPath)).close();
+  const prices = openDomain(fileOf(dir, "prices.sqlite"), PRICES);
+  storePrice(
+    prices,
+    {
+      publishTime: BigInt(FEB + 7 * DAY - 5),
+      price: 15_000_000_000n,
+      conf: 1n,
+      exponent: -8,
+      postedSlot: 1n,
+      source: "chain",
+    },
+    0,
+  );
+  prices.close();
+  const team = await teamKey();
+  const bd = openDomain(fileOf(dir, "bd.sqlite"), BD);
+  for (const [kind, body, at] of [
+    ["bd.register", { payout_wallet: BD_WALLET, referred_by: null }, FEB + 100],
+    ["bd.link", { creator: CREATOR }, FEB + 200],
+  ] as const)
+    await appendBdRecord(bd, await team.sign(bd, "bd", kind, "bd-1", body, at), team.options(at));
+  bd.close();
+  for (const [file, spec] of [
+    ["sponsors.sqlite", SPONSORS],
+    ["crumbs.sqlite", CRUMBS],
+    ["levain.sqlite", LEVAIN],
+  ] as const)
+    openDomain(fileOf(dir, file), spec).close();
+  return { dir, indexerPath };
+}
+
+const mode = (path: string) => statSync(path).mode & 0o777;
+
+describe("the statement commands", () => {
+  test("a BD statement the pipeline reads, its detail, both 0600, never over an earlier run's", async () => {
+    const { dir, indexerPath } = await dataDir("bd");
+    const out = join(root, "bd-out");
+    const argv = ["--program", "bd", "--indexer", indexerPath, "--data-dir", dir, "--out", out];
+    const summary = await writeCommand(argv);
+    expect(summary).toContain("Wallets: 1; earned so far: 0.400000000 SOL");
+    const [statement, detail] = summary.split("Written (mode 0600): ")[1]!.trim().split(", ");
+    const earned = parseEarned(readFileSync(statement!, "utf8"), "bd");
+    expect(earned.lines as unknown[]).toEqual([
+      { wallet: BD_WALLET, earned: "400000000", components: { commission: "400000000" } },
+    ]);
+    expect(JSON.parse(readFileSync(detail!, "utf8")).campaigns[0]).toMatchObject({
+      band: "10%",
+      fee_base: "4000000000",
+    });
+    expect([mode(statement!), mode(detail!), mode(out)]).toEqual([0o600, 0o600, 0o700]);
+    await expect(writeCommand(argv)).rejects.toThrow("already holds");
+    await expect(
+      writeCommand(["--program", "bd", "--indexer", indexerPath, "--data-dir", root, "--out", out]),
+    ).rejects.toThrow("holds no prices.sqlite");
+    await expect(
+      writeCommand(["--program", "nope", "--indexer", indexerPath, "--data-dir", dir, "--out", out]),
+    ).rejects.toThrow("no payout program");
+  });
+
+  test("a week closed with totals only; the snapshot private; the Levain packages, the step off or built", async () => {
+    const { dir, indexerPath } = await dataDir("crumbs");
+    const week = await weekCommand(
+      ["--week", "2027-W05", "--indexer", indexerPath, "--data-dir", dir],
+      () => FEB + 9 * DAY,
+    );
+    expect(week).toContain("Fee base 4.000000000 SOL; the fund's cap (10%) 0.400000000 SOL");
+    expect(week).not.toContain(addr(20));
+    const snap = await snapshotCommand([
+      "--indexer",
+      indexerPath,
+      "--data-dir",
+      dir,
+      "--out",
+      join(root, "snap"),
+      "--at",
+      "2027-02-09T00:00:00Z",
+    ]);
+    const snapPath = snap.split("Written (mode 0600): ")[1]!.trim();
+    expect([mode(snapPath), JSON.parse(readFileSync(snapPath, "utf8")).wallets]).toEqual([
+      0o600,
+      [{ wallet: addr(20), earned: "6000", redeemed: "0", balance: "6000", pending: 0 }],
+    ]);
+    const off = await goalsCommand(["--indexer", indexerPath, "--data-dir", dir, "--out", join(root, "goals")]);
+    expect(off).toContain(PACKAGE_STEP_OFF);
+    const built = await goalsCommand(
+      ["--indexer", indexerPath, "--data-dir", dir, "--out", join(root, "goals-built")],
+      async () => "AQID",
+    );
+    const file = JSON.parse(readFileSync(built.split("Written (mode 0600): ")[1]!.trim(), "utf8"));
+    expect([file.transaction, file.progress[0].creator]).toEqual(["built", KOL]);
+  });
+});
