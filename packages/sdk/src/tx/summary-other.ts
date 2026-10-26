@@ -4,13 +4,14 @@
  *          recipient, the team keys, every creation parameter, the admin's decision on a contest. Also the exact
  *          data size of every instruction, so a summary never describes bytes the program would refuse as
  *          `BadInstructionData`.
- * Version: 0.2.1 (Sprint 24: the creator's cancel, and the close's question marker; 0.2.0, Sprint 23's six setters)
- * Sprint:  05 (SDK); the scaffold of Sprints 14–15 (2026-10-13); 14 (lane L14B); 15 (lane L15); 23; 24
+ * Version: 0.2.2 (Sprint 25: the Levain credits' grant and close, the two free openings' sizes, a house campaign's
+ *          cancel; 0.2.1, Sprint 24: the creator's cancel, and the close's question marker)
+ * Sprint:  05 (SDK); the scaffold of Sprints 14–15 (2026-10-13); 14 (lane L14B); 15 (lane L15); 23; 24; 25
  */
 import * as G from "../idl/generated/instructions";
 import { BrotMarketsInstruction as B } from "../idl/generated/programs";
-import { ACCOUNT_LEN } from "../read/constants";
-import { formatSol } from "../read/format";
+import { ACCOUNT_LEN, Origin } from "../read/constants";
+import { formatSol, formatUtc } from "../read/format";
 import type { Campaign } from "../read/accounts";
 import {
   kindParamsText,
@@ -76,6 +77,11 @@ export const DATA_SIZE: Partial<Record<B, number>> = {
   [B.AdminSetKindParams]: G.getAdminSetKindParamsInstructionDataDecoder().fixedSize,
   // Sprint 24: the creator's cancel.
   [B.CreatorCancelCampaign]: G.getCreatorCancelCampaignInstructionDataDecoder().fixedSize,
+  // Sprint 25: the Levain credits and the two free openings.
+  [B.CreditsSet]: G.getCreditsSetInstructionDataDecoder().fixedSize,
+  [B.CreditsClose]: G.getCreditsCloseInstructionDataDecoder().fixedSize,
+  [B.UserOpenWithCredit]: G.getUserOpenWithCreditInstructionDataDecoder().fixedSize,
+  [B.HouseOpenCampaign]: G.getHouseOpenCampaignInstructionDataDecoder().fixedSize,
 };
 
 /**
@@ -158,8 +164,16 @@ export function describeOther(type: B, a: Slots, d: Record<string, any>, ctx: Ot
         a.question.address === campaign ? "no question marker" : `its question marker ${a.question.address}`;
       return `Close campaign ${campaign} and ${marker}; the rent goes back to ${a.rentPayer.address}`;
     }
-    case B.CreatorCancelCampaign:
-      return `Cancel campaign ${campaign} as its creator ${a.canceller.address}, before its first entry: it settles as a refund (the prize back to the creator; Brot keeps the opening fee), and the question can be opened again once it closes`;
+    case B.CreatorCancelCampaign: {
+      // Sprint 25: a house campaign is cancelled by the house opener or a team key, not as its creator.
+      const as = stored?.origin === Origin.House ? "for the house" : "as its creator";
+      const burned = stored?.creditUsed ? "; its Levain credit stays spent" : "";
+      return `Cancel campaign ${campaign} ${as} ${a.canceller.address}, before its first entry: it settles as a refund (the prize back to the creator; Brot keeps the opening fee)${burned}, and the question can be opened again once it closes`;
+    }
+    case B.CreditsSet:
+      return `Set ${d.creator}'s Levain credits to ${d.loaf} Loaf, ${d.batch} Batch and ${d.bakery} Bakery (level ${d.level}), valid until ${formatUtc(d.expiresAt)}, replacing what it holds; refused unless its record is at revision ${d.expectedRevision}; ${a.authority.address} pays the rent of a record created now, returned to it when the record closes`;
+    case B.CreditsClose:
+      return `Close the Levain credits record ${a.credits.address} (every balance zero, or expired), its rent back to ${a.rentPayer.address}, who paid it`;
     case B.SweepFees:
       return `Sweep the fee vault to ${a.feeRecipient.address}`;
     case B.TallyLateJoins:

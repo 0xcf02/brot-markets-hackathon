@@ -5,8 +5,9 @@
  *          the late entries) and, for a one-sided pot, each baker's one-sided fee. A campaign whose result is recorded
  *          (in review, contested, paying out) has one figure; an open one has two, if YES won now and if NO won now,
  *          and the totals add up the lesser and the greater of them. The ten with the most at stake, for the panel's list.
- * Version: 0.1.0
- * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19)
+ *          A house campaign's creator share is Brot's, moved with the fee (Sprint 25, I12′).
+ * Version: 0.1.1 (Sprint 25: a house campaign's share)
+ * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19); 25
  *
  * "If it ended now": an open campaign can still take entries, and a void is left out of its range (it keeps the
  * opening fee on an outside cause and nothing on a house failure). The opening fee is Brot's at collection in every
@@ -69,14 +70,17 @@ function oneSidedFees(store: Store, c: Row): bigint {
 /** What Brot keeps from `c` on `verdict`: `collect_fee`'s amount (collect_fee/amount.rs). */
 function brotPart(store: Store, c: Row, verdict: Verdict, late: boolean): bigint {
   const [lateYes, lateNo] = late ? [BigInt(c.late_yes), BigInt(c.late_no)] : [0n, 0n];
+  // Since Sprint 25 every share is computed at the rate copied at opening (settlement/snapshot.rs).
   const snap = snapshot({
     verdict,
     ...{ yesTotal: BigInt(c.pool_yes) - lateYes, noTotal: BigInt(c.pool_no) - lateNo, lateYes, lateNo },
     ...{ prize: BigInt(c.prize_lamports), openingFee: BigInt(c.opening_fee_lamports) },
     ...{ feeBps: c.fee_bps, oneSidedFeeBps: c.one_sided_fee_bps, creatorShareBps: c.creator_share_bps },
-    creatorIsTeam: c.creator_is_team === 1,
+    creatorIsTeam: false,
   });
-  return snap.mode === SettleMode.OneSided ? snap.brotKeeps + oneSidedFees(store, c) : snap.brotKeeps;
+  // A house campaign's share goes to the fee vault with the fee; a team key's paid opening stored a share of 0.
+  const house = c.creator_is_team === 1 ? snap.creatorShare : 0n;
+  return (snap.mode === SettleMode.OneSided ? snap.brotKeeps + oneSidedFees(store, c) : snap.brotKeeps) + house;
 }
 
 /** The recorded result as the snapshot's verdict; null for an open campaign, or a void with no class. */

@@ -7,8 +7,11 @@
  *          creator notice highlighted on every kind but price, with who else can move the number; the devnet line,
  *          where the prize goes, no taking it back, the no-entry rule, what devnet does not send by itself, that an
  *          opening is public, the age line. A team key's free opening drops what it does not have: a prize, a share.
- * Version: 0.2.0 (the Sprint 19 copy and legal reviews: the team variant, the notes on the prize and the fee)
- * Sprint:  19 (site: open a campaign)
+ *          Since Sprint 25 the SDK refuses that opening before this sheet (a team key opens only house campaigns), so
+ *          the free variant waits for the site's own house flow.
+ * Version: 0.2.1 (Sprint 25: free only by the tier, no longer by the SDK's team flag; 0.2.0, the Sprint 19 copy and
+ *          legal reviews: the team variant, the notes on the prize and the fee)
+ * Sprint:  19 (site: open a campaign); 25
  */
 "use client";
 
@@ -80,7 +83,7 @@ export function OpenReview(p: {
   const kind = kindOf(choice.kind as ReaderKind);
   const t = templateOf(kind);
   const pay = ready.check.payment;
-  const free = ready.check.isTeam && choice.tier === Tier.None;
+  const free = choice.tier === Tier.None;
   const close = ready.check.entriesCloseAt;
   const feedHex = typeof choice.feedId === "string" ? choice.feedId : bytesToHex(choice.feedId ?? new Uint8Array(32));
   return (
