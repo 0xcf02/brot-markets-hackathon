@@ -5,14 +5,15 @@
  *          service (WAL), into a new folder of the backup directory named for the UTC day, each under a temporary name,
  *          opened as its domain, checked by `PRAGMA integrity_check`, then renamed (mode 0600). Each record log
  *          (records.ts) is verified whole first, every place, link, time, hash and signature (the second fix round), and
- *          the previous good backup's heads must still hold in it; each log's head is published in the day's
+ *          the previous good backup's heads must still hold in it (its heads file gone is alerted, never thrown); each log's head is published in the day's
  *          `record-heads.json` and, one JSON line per log, on the system journal, which the ledger's user cannot rewrite
  *          (its copy off the server is G-server's step). The backup is marked good (`backup-ok.json`) only when no file
  *          was refused, no head broken and every log verified; otherwise a broken log is alerted and the run fails. Only
  *          after a good backup are the day folders older than the last `BACKUP_KEEP_DAYS` (14, today's included) removed:
  *          the backups only, never a ledger row, which is never deleted. The server's own 30-day backups apply on top.
  *          Run by `brot-ledger-backup.service` from its timer (deploy/vps/); the copy off the server (VM 2) is not built.
- * Version: 0.2.0 (the second fix round: the logs verified, the heads on the journal, the good mark)
+ * Version: 0.2.1 (the third fix round: a missing heads file alerted; 0.2.0: the logs verified, the heads on the
+ *          journal, the good mark)
  * Sprint:  31 (the ledger service)
  *
  * Run (as the ledger's user): LEDGER_DATA_DIR=... LEDGER_BACKUP_DIR=... bun services/ledger/src/backup.ts
@@ -33,6 +34,8 @@ export type BackupReport = {
   refused: { file: string; error: string }[];
   heads: Record<string, ChainHead | null>;
   headsBroken: string[];
+  /** The last good backup's day when its heads file is gone or unreadable. */
+  headsMissing: string | null;
   chainsBroken: { domain: string; seq: number }[];
   good: boolean;
   removed: string[];
@@ -69,13 +72,23 @@ function checkedCopy(source: string, final: string, spec: DomainSpec): void {
   }
 }
 
-/** The heads the most recent earlier good backup published, or none. */
-function previousHeads(backupDir: string, day: string): Record<string, ChainHead | null> {
+/**
+ * The heads the most recent earlier good backup published, or none; `missing` names that day when its heads file is
+ * gone or unreadable (the third round: an alert, never a throw before one).
+ */
+function previousHeads(backupDir: string, day: string) {
   const days = fs
     .readdirSync(backupDir)
     .filter((n) => DAY.test(n) && n < day && fs.existsSync(join(backupDir, n, GOOD_FILE)));
   const last = days.sort().at(-1);
-  return last ? (JSON.parse(fs.readFileSync(join(backupDir, last, HEADS_FILE), "utf8")).heads ?? {}) : {};
+  if (last === undefined) return { heads: {} as Record<string, ChainHead | null>, missing: null };
+  try {
+    const heads = (JSON.parse(fs.readFileSync(join(backupDir, last, HEADS_FILE), "utf8")) as { heads?: unknown }).heads;
+    if (heads === null || typeof heads !== "object") throw new Error("no heads");
+    return { heads: heads as Record<string, ChainHead | null>, missing: null };
+  } catch {
+    return { heads: {} as Record<string, ChainHead | null>, missing: last };
+  }
 }
 
 export async function backupAll(
@@ -88,10 +101,12 @@ export async function backupAll(
   const target = join(backupDir, day);
   fs.mkdirSync(target, { recursive: true, mode: 0o700 });
   const report: BackupReport = {
-    ...{ day, copied: [], kept: [], refused: [], heads: {}, headsBroken: [], chainsBroken: [] },
+    ...{ day, copied: [], kept: [], refused: [], heads: {}, headsBroken: [], headsMissing: null, chainsBroken: [] },
     ...{ good: false, removed: [] },
   };
-  const before = previousHeads(backupDir, day);
+  const previous = previousHeads(backupDir, day);
+  const before = previous.heads;
+  report.headsMissing = previous.missing;
   for (const { file, spec } of DOMAIN_FILES) {
     const source = join(dataDir, file);
     if (!fs.existsSync(source)) continue;
@@ -120,7 +135,11 @@ export async function backupAll(
     journal(
       JSON.stringify({ event: "ledger-record-head", day, domain, seq: head?.seq ?? 0, hash: head?.hash ?? null }),
     );
-  report.good = report.refused.length === 0 && report.headsBroken.length === 0 && report.chainsBroken.length === 0;
+  report.good =
+    report.refused.length === 0 &&
+    report.headsBroken.length === 0 &&
+    report.headsMissing === null &&
+    report.chainsBroken.length === 0;
   fs.rmSync(join(target, GOOD_FILE), { force: true });
   if (!report.good) return report;
   writeFresh(join(target, GOOD_FILE), `${JSON.stringify({ day, files: [...report.copied, ...report.kept].sort() })}\n`);
@@ -142,6 +161,8 @@ if (import.meta.main) {
   const alerter = createAlerter();
   for (const b of report.chainsBroken) alerter.alert("ledger_records_broken", b.domain, { seq: b.seq, check: "chain" });
   for (const d of report.headsBroken) alerter.alert("ledger_records_broken", d, { check: "published head" });
+  if (report.headsMissing !== null)
+    alerter.alert("ledger_records_broken", "record-heads", { check: "heads file", day: report.headsMissing });
   console.log(JSON.stringify({ event: "ledger-backup", keepDays: BACKUP_KEEP_DAYS, ...report }));
   if (!report.good) process.exit(1);
 }

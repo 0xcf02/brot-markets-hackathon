@@ -29,6 +29,7 @@ export const [OPS, MULTISIG, SQUADS, AUTHORITY, MINT] = [AT("P"), AT("M"), AT("Q
 export const GENESIS = "7kTaUuJSoBS8CSSiHDZ3ETFig7ZNxVGoBEHGasbA3tRr";
 const [SYSTEM, MEMO] = ["11111111111111111111111111111111", "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"];
 const CLOCK = "SysvarC1ock11111111111111111111111111111111";
+const SIGNED_BY_FIRST = { numRequiredSignatures: 1, numReadonlySignedAccounts: 0, numReadonlyUnsignedAccounts: 0 };
 const b58 = getBase58Decoder();
 
 type Known = { lamports: bigint; size?: number; executable?: boolean; owner?: string; data?: Uint8Array };
@@ -47,6 +48,7 @@ export class PayerChain {
   readonly balances = new Map<string, Known>();
   priceAccount: { owner: string; data: Uint8Array } | null = null;
 
+  /** The first key signs, as the node's JSON header says (the fee payer: the payer, a multisig member, a stranger). */
   private land(keys: string[], instructions: unknown[], inner: unknown[] = [], tokens: Balance[] = []): string {
     this.slot += 1;
     sent += 1;
@@ -55,7 +57,7 @@ export class PayerChain {
     );
     this.txs.push({
       ...{ slot: BigInt(this.slot), blockTime: BigInt(1_800_000_000 + this.slot) },
-      transaction: { signatures: [signature], message: { accountKeys: keys, instructions } },
+      transaction: { signatures: [signature], message: { accountKeys: keys, instructions, header: SIGNED_BY_FIRST } },
       meta: {
         ...{ err: null, preTokenBalances: tokens, postTokenBalances: tokens },
         innerInstructions: inner.length === 0 ? [] : [{ index: 0, instructions: inner }],

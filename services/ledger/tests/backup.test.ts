@@ -4,8 +4,8 @@
  *          0600, no temporary left); each record log verified whole and its head written to the day's file and to the
  *          journal, one line per log; a good backup marked (`backup-ok.json`) and only then the folders past the last 14
  *          days removed; a foreign file, a record row edited in place, or a log cut below the last good head: named,
- *          the backup not marked good and nothing removed.
- * Version: 0.1.0 (the second fix round; moved from store.test.ts)
+ *          the backup not marked good and nothing removed; the last good backup's heads file gone: named, never thrown.
+ * Version: 0.1.1 (the third fix round: the missing heads file; 0.1.0, moved from store.test.ts)
  * Sprint:  31 (the ledger service)
  */
 import { afterAll, describe, expect, test } from "bun:test";
@@ -95,5 +95,18 @@ describe("the nightly backup", () => {
     const lost = await backupAll(data, backups, day("2027-02-04"), quiet);
     expect([lost.good, lost.chainsBroken, lost.headsBroken, lost.heads]).toEqual([false, [], ["bd"], { bd: null }]);
     expect(existsSync(join(backups, "2027-01-20"))).toBe(true); // nothing pruned after a bad backup
+  });
+
+  test("the last good backup's heads file gone: named for the alert, the backup not good, nothing thrown", async () => {
+    const { data, backups } = await dataDir("headless");
+    const quiet = { journal: () => {} };
+    expect((await backupAll(data, backups, day("2027-02-01"), quiet)).good).toBe(true);
+    rmSync(join(backups, "2027-02-01", "record-heads.json"));
+    const next = await backupAll(data, backups, day("2027-02-02"), quiet);
+    expect([next.good, next.headsMissing, existsSync(join(backups, "2027-02-02", GOOD_FILE))]).toEqual([
+      false,
+      "2027-02-01",
+      false,
+    ]);
   });
 });

@@ -73,14 +73,17 @@ Generalized from the referral routine: per program a memo prefix (`brot-bd`, `br
    `--valid-hours` 1 to 168); a failed record removes the files.
 4. **Sign.** Where the operations wallet signs, once: `scripts/payouts/sign.ts --plan <file> --sha256 <hex>
    --approved <digest>`, the digest copied from the multisig's approval record. It checks every field of the plan, the
-   digest, the plan's lock on this machine (`~/.brot-payouts/locks/<sha256>.lock`: a plan started once never runs again
-   here), the cluster and the signer through the CLI, NOT_AFTER against the chain's clock, the payer's history at
-   `confirmed` back to the prepare slot (any line memo of the program refuses it: a replay, or a cancelled batch signed
-   late; so does a later batch's funding: the plan is superseded), the vault's funding read back, the payer's balance at
+   digest, the batch's lock on this machine (`~/.brot-payouts/locks/<key>.lock`, keyed by the cluster, payer, program and
+   batch: a batch started once never runs again here, whatever file carries it), the cluster and the signer through the
+   CLI, NOT_AFTER against the chain's clock, the payer's history at `confirmed` back to the prepare slot (a line memo of
+   the program in a transaction the payer signed refuses it: a replay, or a cancelled batch signed late; so does the
+   vault's funding of a later batch: the plan is superseded; a stranger's memo counts for nothing), the vault's funding
+   read back, the payer's balance at
    `confirmed`, and for a fixed pay the mint (the cluster's, `src/config.ts`), its 6 decimals, the source (the payer's own
    USDC account) and each receiving account's derivation. It prints every line and the batch's totals and waits for the
-   person to type `send <program> <batch>`; then it takes the lock and sends one `solana transfer` per SOL line and one
-   `spl-token transfer` per USDC line, each value its own argument, each confirmed at `confirmed` before the next. The
+   person to type `send <program> <batch>`; then it takes the lock, runs the chain's checks again, and sends one `solana
+   transfer` per SOL line and one `spl-token transfer` per USDC line, each value its own argument, each confirmed at
+   `confirmed` before the next; a send not confirmed stops the run. The
    CLI's output is captured and a failure told with its URLs redacted. The voucher batches are signed in the panel.
 5. **Record.** `record --multisig <vault>` reads the payer's history (and its USDC account's) and books each line by its
    memo, and each funding by its own.

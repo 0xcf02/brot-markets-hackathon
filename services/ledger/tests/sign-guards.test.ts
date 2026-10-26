@@ -5,17 +5,20 @@
  *          replay guard, which reads at `confirmed` and sees the line sent seconds ago; a superseded plan is refused
  *          (a later batch's funding, or an older, cancelled batch's line, since it was prepared), a top-up of its own
  *          batch is not; `--approved` must be the plan's digest; nothing is sent until the person types the
- *          confirmation, after the review of every line; and a CLI error that quotes a keyed URL is told redacted.
- * Version: 0.1.0 (the second fix round)
+ *          confirmation, after the review of every line; and a CLI error that quotes a keyed URL is told redacted. The
+ *          third round: a stranger's memo in a transaction touching the payer blocks nothing; a second file of the same
+ *          batch finds the batch's lock; a confirmation typed after another machine ran the batch is refused by the
+ *          checks run again under the lock; a send not confirmed stops the run.
+ * Version: 0.2.0 (the third fix round)
  * Sprint:  31 (the payout pipeline)
  */
 import { describe, expect, test } from "bun:test";
 import type { SolanaRpc } from "@brot/sdk/read";
 
-import { planDigest } from "../src/payouts/plan-file";
+import { planDigest, sha256Of } from "../src/payouts/plan-file";
 import { PROGRAMS } from "../src/payouts/programs";
 import { recordPayouts } from "../src/payouts/routine";
-import { MULTISIG, OPS, PayerChain, SOL } from "./kit";
+import { AT, MULTISIG, OPS, PayerChain, SOL } from "./kit";
 import { preparer, statement } from "./payout-kit";
 import { BD1, BD2, fakeCli, newLockDir, NOW, sign, writtenBatch } from "./sign-kit";
 
@@ -90,7 +93,7 @@ describe("the signer's guards", () => {
   test("a superseded plan: a later batch's funding, or an older batch's line, since it was prepared, refuses it", async () => {
     const { chain, plan1, plan2 } = await superseded();
     const one = sign(chain, plan1);
-    await expect(one.result).rejects.toThrow("the funding of the later batch 2: this plan is superseded");
+    await expect(one.result).rejects.toThrow("the multisig's funding of the later batch 2: this plan is superseded");
     chain.transfer(OPS, BD1, SOL, "brot-bd:1:1"); // plan 1 signed anyway, somewhere: its line is owed again in batch 2
     const two = sign(chain, plan2);
     await expect(two.result).rejects.toThrow("a line memo of the older batch 1");
@@ -131,5 +134,43 @@ describe("the signer's guards", () => {
     });
     const refusal = String(await down.result.catch((e: unknown) => e));
     expect([refusal.includes("<url redacted>"), refusal.includes("SECRET123")]).toEqual([true, false]);
+  });
+
+  test("a stranger's memo touching the payer blocks nothing; the payer's and the vault's own still refuse", async () => {
+    const { chain, text } = await writtenBatch();
+    for (const memo of ["brot-funding:bd:999999", "brot-bd:x", "brot-bd:7:1"]) chain.transfer(AT("z"), OPS, 0n, memo);
+    chain.multisigTransfer(OPS, 1n, "brot-funding:bd:9", AT("z")); // a later batch's funding, not from the vault
+    expect(await sign(chain, text).result).toEqual({ sent: 2, failed: [] });
+    // The payer's own line memo (the sends above) now refuses another machine's run of the same plan.
+    await expect(sign(chain, text).result).rejects.toThrow("carries a line memo of batch 1");
+  });
+
+  test("the lock holds the batch, whatever file carries it, and the checks run again once it is held", async () => {
+    const { chain, text } = await writtenBatch();
+    const lockDir = newLockDir();
+    expect(await sign(chain, text, { lockDir }).result).toEqual({ sent: 2, failed: [] });
+    const refiled = JSON.stringify(JSON.parse(text)); // the same batch, another file: another SHA-256
+    expect(sha256Of(refiled)).not.toBe(sha256Of(text));
+    const again = sign(chain, refiled, { lockDir });
+    await expect(again.result).rejects.toThrow(LOCKED);
+    // Machine A waits at the prompt while machine B runs the batch to the end; A's confirmation then sends nothing.
+    const { chain: c, text: t } = await writtenBatch();
+    const b = fakeCli(c);
+    const confirm = async () => (await sign(c, t, { cli: b }).result, "send bd 1");
+    const a = sign(c, t, { confirm });
+    await expect(a.result).rejects.toThrow("carries a line memo of batch 1");
+    expect([a.calls, b.calls.length]).toEqual([[], 2]);
+  });
+
+  test("a send not confirmed stops the run: the lines after it are not sent", async () => {
+    const { chain, text } = await writtenBatch();
+    const cli = fakeCli(null); // its signatures never reach the chain
+    const r = await sign(chain, text, { cli }).result;
+    expect(r.sent).toBe(0);
+    expect(r.failed).toEqual([
+      expect.stringMatching(/^1 .* \(.* is not confirmed yet\)$/),
+      expect.stringContaining("(not sent: the run stopped at line 1)"),
+    ]);
+    expect(cli.calls).toHaveLength(1);
   });
 });

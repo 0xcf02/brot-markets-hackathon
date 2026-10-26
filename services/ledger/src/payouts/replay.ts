@@ -3,41 +3,63 @@
  *          payer's own signatures at `confirmed` (the second round: a send that landed seconds ago is seen before it is
  *          finalized), newest first, page by page, back to the slot the plan was prepared at, and for a plan with the
  *          BD's fixed pay its USDC account's own (a USDC funding never names the payer); each successful transaction
- *          read, and every memo of this program in it looked at. The plan is refused when, since its prepare slot, one
- *          carries a line memo of the program, whatever its batch (this one or a later one: it has run; an older one:
- *          a cancelled batch was signed late, so its lines, owed again here, would be paid twice; a malformed one: its
- *          batch cannot be told), or a funding memo of a later batch (`brot-funding:<program>:<later>`: a newer batch
- *          supersedes this plan). A transaction the node does not return, or cannot return in a version this client
+ *          read. The plan is refused when, since its prepare slot, a transaction the payer signed carries a line memo
+ *          of the program, whatever its batch (this one or a later one: it has run; an older one: a cancelled batch was
+ *          signed late, so its lines, owed again here, would be paid twice; a malformed one: its batch cannot be told),
+ *          or a transaction moves the multisig vault's funding of a later batch to the payer
+ *          (`brot-funding:<program>:<later>`: a newer batch supersedes this plan). Since the third round only the
+ *          payer's and the vault's own acts count: a stranger's memo in a transaction touching the payer never blocks
+ *          a plan. A transaction the node does not return, or cannot return in a version this client
  *          reads, refuses the plan too: what cannot be read cannot be ruled out. The three transfer programs share one
  *          operations wallet, so each prefix is told apart exactly (`brot-bd:` is never `brot-sponsor-bd:`). And the
  *          funding guard: the batch's own funding transfers, read back at `confirmed`, from the multisig vault, covering
  *          what the batch needs in SOL and, for the BD's fixed pay, in USDC of the plan's mint (decision D); each
  *          signature counted once. Reads only.
- * Version: 0.2.0 (the second fix round: `confirmed`, superseded plans, the USDC account's history)
+ * Version: 0.3.0 (the third fix round: only the payer's and the vault's acts count; 0.2.0: `confirmed`, superseded
+ *          plans, the USDC account's history)
  * Sprint:  31 (the payout pipeline)
  */
 import { address, signature as toSignature, type Signature } from "@solana/kit";
-import type { RpcTransaction, SolanaRpc } from "@brot/sdk/read";
+import { accountKeysOf, type RpcTransaction, type SolanaRpc } from "@brot/sdk/read";
 
 import { isFailed, isUnreadable, readTransaction } from "../../../indexer/src/read-tx";
 import { landingsOf, memosOf, underPrefix } from "./landed";
 import { PlanRefused, type CheckedPlan } from "./plan-check";
-import { parseFundingMemo, parseMemo, PROGRAMS, type PayoutProgram } from "./programs";
+import { parseMemo, PROGRAMS, type PayoutProgram } from "./programs";
 
 const COMMITMENT = "confirmed" as const;
 
-/** Why a memo seen since the plan was prepared refuses it, or null when it does not. */
-function refusalOf(program: PayoutProgram, plan: CheckedPlan, memo: string): string | null {
-  if (underPrefix(program, memo)) {
-    const named = parseMemo(program, memo);
-    if (named === null) return "a line memo of an unknown batch";
-    if (named.batch >= plan.batch) return `a line memo of batch ${named.batch}: this plan or a newer one has run`;
-    return `a line memo of the older batch ${named.batch}, sent after this plan was prepared: its lines are owed again here`;
+/** Why a line memo of the program, in a transaction the payer signed, refuses the plan. */
+function lineRefusal(program: PayoutProgram, plan: CheckedPlan, memo: string): string {
+  const named = parseMemo(program, memo);
+  if (named === null) return "a line memo of an unknown batch";
+  if (named.batch >= plan.batch) return `a line memo of batch ${named.batch}: this plan or a newer one has run`;
+  return `a line memo of the older batch ${named.batch}, sent after this plan was prepared: its lines are owed again here`;
+}
+
+/** The addresses that signed `tx`: the first `numRequiredSignatures` keys; null when the node did not say. */
+function signersOf(tx: RpcTransaction): string[] | null {
+  const header = (tx.transaction.message as { header?: { numRequiredSignatures?: number | bigint } }).header;
+  if (header?.numRequiredSignatures === undefined) return null;
+  return accountKeysOf(tx).slice(0, Number(header.numRequiredSignatures));
+}
+
+/**
+ * Why `tx` refuses the plan, or null. Only what the payer or the multisig did counts (the third round): a line memo in
+ * a transaction the payer signed, and a later batch's funding memo with a transfer from the multisig vault to the
+ * payer in the same transaction. A stranger's transaction touching the payer, whatever its memo, is ignored.
+ */
+function refusalOf(program: PayoutProgram, plan: CheckedPlan, tx: RpcTransaction): string | null {
+  const signers = signersOf(tx);
+  if (signers === null) return "a transaction whose signers the node did not give";
+  if (signers.includes(plan.payer)) {
+    const line = memosOf(tx).find((m) => underPrefix(program, m));
+    if (line !== undefined) return lineRefusal(program, plan, line);
   }
-  const funded = parseFundingMemo(program, memo);
-  return funded !== null && funded > plan.batch
-    ? `the funding of the later batch ${funded}: this plan is superseded`
-    : null;
+  const later = landingsOf(tx, plan.payer, program, plan.usdc?.mint ?? null).fundings.find(
+    (f) => f.wallet === plan.multisig && f.batch > plan.batch,
+  );
+  return later ? `the multisig's funding of the later batch ${later.batch}: this plan is superseded` : null;
 }
 
 /** One address's signatures back to the plan's prepare slot, each transaction's memos checked. */
@@ -64,11 +86,9 @@ async function guard(rpc: SolanaRpc, plan: CheckedPlan, at: string, o: { timeout
           `the payer's transaction ${s.signature} could not be read, so a replay cannot be ruled out: nothing sent`,
         );
       read += 1;
-      for (const memo of memosOf(tx as RpcTransaction)) {
-        const why = refusalOf(program, plan, memo);
-        if (why !== null)
-          throw new PlanRefused(`${s.signature} carries ${why}; record it, never sign this plan again: nothing sent`);
-      }
+      const why = refusalOf(program, plan, tx as RpcTransaction);
+      if (why !== null)
+        throw new PlanRefused(`${s.signature} carries ${why}; record it, never sign this plan again: nothing sent`);
     }
     before = toSignature(page[page.length - 1]!.signature);
   }
