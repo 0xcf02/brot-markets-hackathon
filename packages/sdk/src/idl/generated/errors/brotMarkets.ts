@@ -136,7 +136,7 @@ export const BROT_MARKETS_ERROR__SOL_USD_PRICE_NON_POSITIVE = 0x17aa; // 6058
 export const BROT_MARKETS_ERROR__PRICE_EXPONENT_OUT_OF_RANGE = 0x17ab; // 6059
 /** OpenWhilePaused: Row 8: entries are paused, which also stops openings */
 export const BROT_MARKETS_ERROR__OPEN_WHILE_PAUSED = 0x17ac; // 6060
-/** TooManyOpenCampaigns: Row 8: `open_campaigns` has reached `max_open_campaigns` */
+/** TooManyOpenCampaigns: Retired on 2026-10-26, when the founders removed the limit on open campaigns: never returned, never reused */
 export const BROT_MARKETS_ERROR__TOO_MANY_OPEN_CAMPAIGNS = 0x17ad; // 6061
 /** CampaignNotOpen: The campaign is not `Open` */
 export const BROT_MARKETS_ERROR__CAMPAIGN_NOT_OPEN = 0x17ae; // 6062
@@ -408,11 +408,16 @@ export const BROT_MARKETS_ERROR__TOKEN_ACCOUNT_MISMATCH = 0x184e; // 6222
 export const BROT_MARKETS_ERROR__CO_CREATOR_SPLIT_OUT_OF_RANGE = 0x184f; // 6223
 /** CoCreatorNotSigner: The co-creator did not sign the opening */
 export const BROT_MARKETS_ERROR__CO_CREATOR_NOT_SIGNER = 0x1850; // 6224
-/** TeamActOnOwnCampaign: A team key cannot confirm, void or contest a campaign it created */
+/** TeamActOnOwnCampaign: A key cannot judge a campaign it created: a team key's confirm, void or contest, the admin's decision */
 export const BROT_MARKETS_ERROR__TEAM_ACT_ON_OWN_CAMPAIGN = 0x186a; // 6250
+/** AdminOpensNoCampaign: The admin opens no campaign: a paid, credit or house opening signed by the admin */
+export const BROT_MARKETS_ERROR__ADMIN_OPENS_NO_CAMPAIGN = 0x186b; // 6251
+/** RoleOverlap: A role key cannot be another role, a team key or the admin */
+export const BROT_MARKETS_ERROR__ROLE_OVERLAP = 0x186c; // 6252
 
 export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__ACCOUNT_NOT_EMPTY
+  | typeof BROT_MARKETS_ERROR__ADMIN_OPENS_NO_CAMPAIGN
   | typeof BROT_MARKETS_ERROR__ALREADY_CLOSED
   | typeof BROT_MARKETS_ERROR__ALREADY_INITIALIZED
   | typeof BROT_MARKETS_ERROR__ALREADY_PAUSED
@@ -542,6 +547,7 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__RESOLVE_NOT_TOP_LEVEL
   | typeof BROT_MARKETS_ERROR__RETURN_BELOW_MINIMUM
   | typeof BROT_MARKETS_ERROR__REVIEW_NOT_ENDED
+  | typeof BROT_MARKETS_ERROR__ROLE_OVERLAP
   | typeof BROT_MARKETS_ERROR__SCHEDULE_OUT_OF_RANGE
   | typeof BROT_MARKETS_ERROR__SEALED_ENTRY_ABOVE_MAX_LAMPORTS
   | typeof BROT_MARKETS_ERROR__SEALED_ENTRY_BELOW_FLOOR
@@ -615,6 +621,7 @@ let brotMarketsErrorMessages: Record<BrotMarketsError, string> | undefined;
 if (process.env["NODE_ENV"] !== "production") {
   brotMarketsErrorMessages = {
     [BROT_MARKETS_ERROR__ACCOUNT_NOT_EMPTY]: `The account still holds lamports, so it cannot be closed`,
+    [BROT_MARKETS_ERROR__ADMIN_OPENS_NO_CAMPAIGN]: `The admin opens no campaign: a paid, credit or house opening signed by the admin`,
     [BROT_MARKETS_ERROR__ALREADY_CLOSED]: `The campaign is already closed`,
     [BROT_MARKETS_ERROR__ALREADY_INITIALIZED]: `The account already exists; the program never re-initialises one`,
     [BROT_MARKETS_ERROR__ALREADY_PAUSED]: `Entries are already paused`,
@@ -744,6 +751,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__RESOLVE_NOT_TOP_LEVEL]: `\`resolve_campaign\` must be a top-level instruction, never called through a CPI`,
     [BROT_MARKETS_ERROR__RETURN_BELOW_MINIMUM]: `The estimated return is below the signed \`min_return_bps\``,
     [BROT_MARKETS_ERROR__REVIEW_NOT_ENDED]: `The review window has not ended yet`,
+    [BROT_MARKETS_ERROR__ROLE_OVERLAP]: `A role key cannot be another role, a team key or the admin`,
     [BROT_MARKETS_ERROR__SCHEDULE_OUT_OF_RANGE]: `A schedule value is outside its code bounds, or the section is not coherent; or an opening's entries would close at or before its opening`,
     [BROT_MARKETS_ERROR__SEALED_ENTRY_ABOVE_MAX_LAMPORTS]: `The sealed entry would cost more lamports than max_lamports`,
     [BROT_MARKETS_ERROR__SEALED_ENTRY_BELOW_FLOOR]: `The sealed entry is below the US$ floor (sealed_floor_usd; v1: opening_fee_usd)`,
@@ -772,7 +780,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__TARGET_NOT_THRESHOLD]: `Row 3: the target is not the curve's graduation threshold (\`migration_quote_threshold\`)`,
     [BROT_MARKETS_ERROR__TARGET_TOO_CLOSE]: `Row 3: the target is within the minimum distance of the current value`,
     [BROT_MARKETS_ERROR__TARGET_UNREACHABLE]: `Row 3: the target is out of reach (a price at or below zero, or past the far bound)`,
-    [BROT_MARKETS_ERROR__TEAM_ACT_ON_OWN_CAMPAIGN]: `A team key cannot confirm, void or contest a campaign it created`,
+    [BROT_MARKETS_ERROR__TEAM_ACT_ON_OWN_CAMPAIGN]: `A key cannot judge a campaign it created: a team key's confirm, void or contest, the admin's decision`,
     [BROT_MARKETS_ERROR__TEAM_KEY_OPENS_HOUSE]: `A team key opens only house campaigns (house_open_campaign)`,
     [BROT_MARKETS_ERROR__TEAM_KEY_OUTSIDE_REVIEW]: `The team key acts only while the campaign is InReview`,
     [BROT_MARKETS_ERROR__TEAM_SLOT_NOT_EMPTY]: `A team slot past \`team_len\` is not zero`,
@@ -784,7 +792,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__TIER_UNKNOWN]: `The tier table offers no tier, more tiers than the program knows, or a non-zero slot past its count; or an opening names a tier the table does not offer`,
     [BROT_MARKETS_ERROR__TOKEN_ACCOUNT_MISMATCH]: `A token account is not the one this USDC move needs`,
     [BROT_MARKETS_ERROR__TOKEN_TAIL_MISSING]: `A USDC campaign's money move lacks its token accounts`,
-    [BROT_MARKETS_ERROR__TOO_MANY_OPEN_CAMPAIGNS]: `Row 8: \`open_campaigns\` has reached \`max_open_campaigns\``,
+    [BROT_MARKETS_ERROR__TOO_MANY_OPEN_CAMPAIGNS]: `Retired on 2026-10-26, when the founders removed the limit on open campaigns: never returned, never reused`,
     [BROT_MARKETS_ERROR__TOO_MANY_SPONSORS]: `The campaign already has its most third-party prizes (max_sponsors)`,
     [BROT_MARKETS_ERROR__TURBO_ABOVE_MAX_LAMPORTS]: `The Turbo surcharge would be above max_turbo_lamports`,
     [BROT_MARKETS_ERROR__TURBO_TOO_SMALL]: `The Turbo surcharge of this join would be zero`,

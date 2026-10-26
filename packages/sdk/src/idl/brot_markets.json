@@ -1989,7 +1989,7 @@
           "isMut": true,
           "isSigner": true,
           "docs": [
-            "A creator with credits, never a team key (TeamKeyOpensHouse); pays the rents"
+            "A creator with credits, never a team key nor the admin; pays the rents"
           ]
         },
         {
@@ -1997,7 +1997,7 @@
           "isMut": true,
           "isSigner": false,
           "docs": [
-            "GlobalConfig: the valve, the tier table and the switch"
+            "GlobalConfig: the open count, the tier table and the switch"
           ]
         },
         {
@@ -2199,7 +2199,7 @@
           "isMut": true,
           "isSigner": false,
           "docs": [
-            "GlobalConfig: the valve, released for a paid or credit opening"
+            "GlobalConfig: the open count, released for a paid or credit opening"
           ]
         },
         {
@@ -8258,7 +8258,7 @@
     {
       "code": 6061,
       "name": "TooManyOpenCampaigns",
-      "msg": "Row 8: `open_campaigns` has reached `max_open_campaigns`"
+      "msg": "Retired on 2026-10-26, when the founders removed the limit on open campaigns: never returned, never reused"
     },
     {
       "code": 6062,
@@ -8938,7 +8938,17 @@
     {
       "code": 6250,
       "name": "TeamActOnOwnCampaign",
-      "msg": "A team key cannot confirm, void or contest a campaign it created"
+      "msg": "A key cannot judge a campaign it created: a team key's confirm, void or contest, the admin's decision"
+    },
+    {
+      "code": 6251,
+      "name": "AdminOpensNoCampaign",
+      "msg": "The admin opens no campaign: a paid, credit or house opening signed by the admin"
+    },
+    {
+      "code": 6252,
+      "name": "RoleOverlap",
+      "msg": "A role key cannot be another role, a team key or the admin"
     }
   ],
   "metadata": {
