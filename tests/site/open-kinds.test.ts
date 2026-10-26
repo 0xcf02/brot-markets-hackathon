@@ -5,10 +5,10 @@
  *          target already met, a resized DAMM v2 account, a price band too wide, a target out of reach, and a feed
  *          Pyth no longer fully verifies. Each is built through the box (a draft read through the site's RPC, checked
  *          by `checkBox`), and the very arguments it would sign go straight to the program in LiteSVM, past the site,
- *          which gives the same verdict. A team key opens, so the SOL/USD price is not read (TP §3.4.10 row 7).
- *          Filter: `bun test tests/ -t "the box's other kinds agree with the program"`.
- * Version: 0.1.0
- * Sprint:  19 (site: open a campaign)
+ *          which gives the same verdict. A wallet opens at the Loaf's price as the box quotes it (a team key opens only
+ *          house campaigns since Sprint 25). Filter: `bun test tests/ -t "the box's other kinds agree with the program"`.
+ * Version: 0.1.1 (Sprint 25: a paying wallet, no longer a team key)
+ * Sprint:  19 (site: open a campaign); 25
  */
 import { afterEach, describe, expect, test } from "bun:test";
 import { generateKeyPairSigner } from "@solana/kit";
@@ -71,7 +71,11 @@ describe("the box's other kinds agree with the program", () => {
   test("a stake pool on its measured epoch: accepted; the epoch started, too late, or a target already met", async () => {
     const { w, pool } = await poolWorld();
     const next = POOL_EPOCH + 1n;
-    const accepted = await boxThenProgram(w, w.team, poolDraft(pool, next, solText((POOL_HIGH * 105n) / 100n, true)));
+    const accepted = await boxThenProgram(
+      w,
+      w.creator,
+      poolDraft(pool, next, solText((POOL_HIGH * 105n) / 100n, true)),
+    );
     expect(accepted.check.verdict?.ok).toBe(true);
     expect(accepted.check.issues.filter((i) => i.place !== "wallet")).toEqual([]);
     expectOk(await accepted.program());
@@ -81,7 +85,7 @@ describe("the box's other kinds agree with the program", () => {
       ["TargetAlreadyTouched", poolDraft(pool, next, solText(POOL_TOTAL < POOL_LAST ? POOL_TOTAL : POOL_LAST, false))],
     ] as const;
     for (const [error, draft] of refused) {
-      const { check, program } = await boxThenProgram(w, w.team, draft);
+      const { check, program } = await boxThenProgram(w, w.creator, draft);
       expectBoxRefusal(check, error);
       expectError(await program(), error);
     }
@@ -90,7 +94,7 @@ describe("the box's other kinds agree with the program", () => {
   test("a stake pool that stopped updating is refused by the box and by the program", async () => {
     const { w, pool } = await poolWorld(POOL_EPOCH - 5n);
     const draft = poolDraft(pool, POOL_EPOCH + 1n, solText((POOL_HIGH * 105n) / 100n, true));
-    const { check, program } = await boxThenProgram(w, w.team, draft);
+    const { check, program } = await boxThenProgram(w, w.creator, draft);
     expectBoxRefusal(check, "StakePoolNotUpdating");
     expectError(await program(), "StakePoolNotUpdating");
   });
@@ -104,15 +108,15 @@ describe("the box's other kinds agree with the program", () => {
       account,
       target: `${target}`,
     });
-    const accepted = await boxThenProgram(w, w.team, lock(pool, (LOCKED * 102n) / 100n));
+    const accepted = await boxThenProgram(w, w.creator, lock(pool, (LOCKED * 102n) / 100n));
     expect(accepted.check.verdict?.ok).toBe(true);
     expectOk(await accepted.program());
-    const met = await boxThenProgram(w, w.team, lock(pool, LOCKED));
+    const met = await boxThenProgram(w, w.creator, lock(pool, LOCKED));
     expectBoxRefusal(met.check, "TargetAlreadyTouched");
     expectError(await met.program(), "TargetAlreadyTouched");
     const resized = (await generateKeyPairSigner()).address;
     setRawAccount(w.client, resized, fixtureBytes("damm-sol-usdc").slice(0, -1), P.DAMM_V2_PROGRAM_ID);
-    const bad = await boxThenProgram(w, w.team, lock(resized, (LOCKED * 102n) / 100n));
+    const bad = await boxThenProgram(w, w.creator, lock(resized, (LOCKED * 102n) / 100n));
     expectBoxRefusal(bad.check, "ReaderBadLayout");
     expectError(await bad.program(), "ReaderBadLayout");
   });
@@ -121,7 +125,7 @@ describe("the box's other kinds agree with the program", () => {
     const w = await openingWorld();
     const mint = (await generateKeyPairSigner()).address;
     setRawAccount(w.client, mint, mintBytes({ supply: 1_000_000n, mintAuthority: null }), P.SPL_TOKEN_PROGRAM_ID);
-    const burn = await boxThenProgram(w, w.team, { ...PRICE_DRAFT, kind: "burn", account: mint, target: "900,000" });
+    const burn = await boxThenProgram(w, w.creator, { ...PRICE_DRAFT, kind: "burn", account: mint, target: "900,000" });
     expect(burn.check.verdict?.ok).toBe(true);
     expect(burn.check.args?.target).toBe(900_000n);
     expectOk(await burn.program());
@@ -129,11 +133,11 @@ describe("the box's other kinds agree with the program", () => {
 
   test("a price band too wide, and a target out of reach, are refused by the box and by the program", async () => {
     const w = await openingWorld();
-    const far = await boxThenProgram(w, w.team, { ...PRICE_DRAFT, target: usd(BTC_PRICE * 11n) });
+    const far = await boxThenProgram(w, w.creator, { ...PRICE_DRAFT, target: usd(BTC_PRICE * 11n) });
     expectBoxRefusal(far.check, "TargetUnreachable");
     expectError(await far.program(), "TargetUnreachable");
     setPriceAccount(w.client, P.BTC_USD_ACCOUNT, "pyth-btc-usd-devnet", { conf: BTC_PRICE / 200n + 1n });
-    const wide = await boxThenProgram(w, w.team, PRICE_DRAFT);
+    const wide = await boxThenProgram(w, w.creator, PRICE_DRAFT);
     expectBoxRefusal(wide.check, "PriceConfidenceTooWide");
     expectError(await wide.program(), "PriceConfidenceTooWide");
     expect(BTC_CONF).toBeLessThan(BTC_PRICE / 200n);
@@ -141,7 +145,7 @@ describe("the box's other kinds agree with the program", () => {
 
   test("a feed Pyth no longer fully verifies: the program refuses, and the box names it by the asset", async () => {
     const w = await openingWorld();
-    const before = await boxThenProgram(w, w.team, PRICE_DRAFT);
+    const before = await boxThenProgram(w, w.creator, PRICE_DRAFT);
     expect(before.check.verdict?.ok).toBe(true);
     setPriceAccount(w.client, P.BTC_USD_ACCOUNT, "pyth-btc-usd-devnet", { verification: 0 });
     expectError(await before.program(), "PriceNotFullyVerified");
@@ -154,7 +158,7 @@ describe("the box's other kinds agree with the program", () => {
       accounts,
       readFailed: false,
       id,
-      wallet: w.team.address,
+      wallet: w.creator.address,
       balance: null,
       siteAllows: true,
     });

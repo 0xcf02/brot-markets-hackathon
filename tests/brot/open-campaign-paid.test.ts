@@ -3,9 +3,9 @@
  *          the captured Pyth SOL/USD price, all of it into the vault, split by the tier (Loaf 85/15, Batch 80/20,
  *          Bakery 75/25), with the tier's creator share (1, 1.2 or 1.5%); the creator charged exactly that plus the
  *          three rents; the minimum entry of US$1 at the same price (section 5.11); a campaign on SOL/USD itself; and a
- *          team key that pays a tier pays like any wallet, with no share [AC].
- * Version: 0.1.0 (Sprint 24: the three tiers at their exact prices; the marker's rent; the minimum entry from US$)
- * Sprint:  02 (pot core on Pinocchio), lane D; 24. Runs after the SBF build (Wave 2).
+ *          team key, which since Sprint 25 does not pay to open: it opens only house campaigns (`TeamKeyOpensHouse`).
+ * Version: 0.2.0 (Sprint 25: a team key's paid opening refused; 0.1.0, Sprint 24: the three tiers at their exact prices)
+ * Sprint:  02 (pot core on Pinocchio), lane D; 24; 25. Runs after the SBF build (Wave 2).
  */
 import { describe, expect, test } from "bun:test";
 
@@ -22,7 +22,7 @@ const TIERS = [
 ] as const;
 
 /** What a paid opening at `t` by `creator` of the default campaign stores and announces. */
-function paidOpening(creator: string, target: bigint, t: (typeof TIERS)[number] = TIERS[0], team = false) {
+function paidOpening(creator: string, target: bigint, t: (typeof TIERS)[number] = TIERS[0]) {
   const { paid, prize, fee } = split(openingLamports(t.usd, SOL_CHARGED), t.prizeBps);
   return {
     creator,
@@ -39,7 +39,7 @@ function paidOpening(creator: string, target: bigint, t: (typeof TIERS)[number] 
     deadline_at: START_TIME + 7n * P.DAY,
     fee_bps: 1_000,
     one_sided_fee_bps: 100,
-    creator_share_bps: team ? 0 : t.shareBps,
+    creator_share_bps: t.shareBps,
     opening_usd: t.usd,
     opening_paid_lamports: paid,
     opening_price: SOL_CHARGED,
@@ -131,25 +131,18 @@ describe("opening charges the tier's exact price at the pyth price", () => {
   });
 });
 
-describe("team opening with a prize", () => {
-  test("a team key paying a tier pays like any wallet, 85/15, with a zero creator share [AC]", async () => {
+describe("a team key does not pay to open", () => {
+  // Sprint 25 (section 5.1, P-3): a team key opens only house campaigns, so it is refused before any rule of the paid
+  // opening, its tier, its bound and its price; it pays nothing. open-campaign-team.test.ts walks its house openings.
+  test("a team key paying a tier is refused before its bound or the table is read (TeamKeyOpensHouse)", async () => {
     const w = await openingWorld();
     const before = balance(w, w.team.address);
-    const { sent, args, campaign, vault } = await tryOpen(w, w.team);
-    const ok = expectOk(sent);
-    const expected = paidOpening(w.team.address, args.target, TIERS[0], true);
-    expect(before - balance(w, w.team.address)).toBe(expected.opening_paid_lamports + threeRents(w));
-    expect(balance(w, vault)).toBe(rents(w).vault + expected.opening_paid_lamports);
-    // A team key's paid opening is `Paid`, inside the valve, with no creator share (V5-PROGRAM-SPEC section 5.1).
-    const stored = { ...expected, rent_payer: w.team.address, origin: P.Origin.Paid };
-    expect(readCampaign(w, campaign)).toMatchObject(stored);
-    expect(opened(ok.events)[0].data).toMatchObject({ ...expected, creator_share_bps: 0, origin: P.Origin.Paid });
-  });
-
-  test("a team key that pays meets the same bound and the same tier table", async () => {
-    const w = await openingWorld();
     const price = openingLamports(500n, SOL_CHARGED);
-    expectError((await tryOpen(w, w.team, { maxLamports: price - 1n })).sent, "OpeningAboveMaxLamports");
+    for (const over of [{}, { maxLamports: price - 1n }, { tier: P.Tier.Bakery }]) {
+      expectError((await tryOpen(w, w.team, over)).sent, "TeamKeyOpensHouse");
+    }
+    // A tier byte past the Bakery fails on the argument bytes first, before any account is read (D-j).
     expectError((await tryOpen(w, w.team, { tier: 4 })).sent, "TierUnknown");
+    expect(balance(w, w.team.address)).toBe(before);
   });
 });

@@ -2,8 +2,9 @@
  * Purpose: the expectations of the slot matrix: what each account slot of each instruction is, and
  *          which BrotError a refused mutation gets, from the checks order of checks.rs (arguments,
  *          signer and writable flags, distinct, system and event slots, account loads, roles, rules).
- * Version: 0.0.5 (Sprint 24: the opening's and the close's question slots, the creator's cancel built; 0.0.4, Sprint
- *          23: the six section setters, the v2 sizes, the scaffold's stubs disabled with InstructionNotBuilt)
+ * Version: 0.0.6 (Sprint 25: the credits' grant and close, the credit's and the house's openings built; 0.0.5,
+ *          Sprint 24: the opening's and the close's question slots, the creator's cancel built; 0.0.4, Sprint 23: the six
+ *          section setters, the v2 sizes, the scaffold's stubs disabled with InstructionNotBuilt)
  * Sprint:  04 (lane F: slot matrix). Expectations are predictions from the contract and are checked
  *          by tests/brot/slot-matrix.test.ts at integration. The scaffold of Sprints 14–15 (2026-10-13) adds the
  *          five new instructions, disabled until their lanes, and the slot kinds of `ReferralLink` and `SealedFee`.
@@ -164,6 +165,32 @@ export const SPEC: Record<string, Record<string, Slot>> = {
   AdminSetKindParams: CONFIG_ADMIN,
   // Sprint 24: the creator's cancel; the canceller signs and is compared with the stored creator (`NotCreator`).
   CreatorCancelCampaign: { canceller: { kind: "stored", stored: "NotCreator" }, config: C, campaign: CAMP },
+  // Sprint 25: the Levain credits' grant and close, and the two free openings. A first grant creates the record at the
+  // PDA of the creator its arguments name (`canonical_pda`); the close loads the record by the creator it stores.
+  CreditsSet: {
+    authority: { kind: "payer", stranger: "NotCreditsAuthority" },
+    credits: { kind: "scaffold", create: true },
+  },
+  CreditsClose: {
+    authority: { kind: "payer" },
+    credits: { kind: "scaffold" },
+    rentPayer: { kind: "stored", stored: "RentPayerNotStored" },
+  },
+  UserOpenWithCredit: {
+    // A stranger signs with the KOL's record in its slot: the record's PDA is not the stranger's.
+    creator: { kind: "payer", stranger: "PdaMismatch" },
+    config: C,
+    credits: { kind: "scaffold" },
+    campaign: { ...CAMP, create: true },
+    vault: { ...VAULT, create: true },
+    question: { kind: "scaffold", create: true },
+  },
+  HouseOpenCampaign: {
+    opener: { kind: "payer", stranger: "NotHouseOpener" },
+    campaign: { ...CAMP, create: true },
+    vault: { ...VAULT, create: true },
+    question: { kind: "scaffold", create: true },
+  },
   // Sprint 23's scaffold: each stub's signers pay, its program accounts are their kinds, any other slot is the
   // scaffold's own (the new accounts and the destinations); every case is refused before any check (`DISABLED`).
   ...Object.fromEntries(STUBS.map((s) => [s.name, stubSlots(s.slots)])),
@@ -210,6 +237,14 @@ export const DISTINCT: Record<string, [string, string][]> = {
   SweepFees: [["feeRecipient", "feeVault"]],
   // Sprint 24: the cancel checks its two writable slots differ before either is loaded.
   CreatorCancelCampaign: [["campaign", "config"]],
+  // Sprint 25: the free openings keep the campaign and its vault apart, as the paid one; the close keeps the record
+  // apart from its rent payer.
+  UserOpenWithCredit: [
+    ["campaign", "vault"],
+    ["config", "credits"],
+  ],
+  HouseOpenCampaign: [["campaign", "vault"]],
+  CreditsClose: [["credits", "rentPayer"]],
   // Sprint 16 (G-16): each Join slot apart from the three named writable slots, before any load.
   TallyLateJoins: [
     ["join", "campaign"],
@@ -365,6 +400,11 @@ export const OVERRIDES: Record<string, { expect: string; why: string }> = {
   },
   "SettleSealedFee|type|campaign|Entry": { expect: "SealedFeeMismatch", why: "as above" },
   "SettleSealedFee|type|campaign|Join": { expect: "SealedFeeMismatch", why: "as above" },
+  // Sprint 25: an account the program does not own in the credit opening's record slot is no record (`NoCredit`, the
+  // whitelist's gate, `checks::credit_record_exists`), before any byte of it is read.
+  "UserOpenWithCredit|stranger|credits": { expect: "NoCredit", why: "a system-owned empty account is no record" },
+  "UserOpenWithCredit|type|credits|Token": { expect: "NoCredit", why: "a token account is not the program's" },
+  "UserOpenWithCredit|alias|credits|with0": { expect: "NoCredit", why: "the creator's wallet is not the program's" },
 };
 
 export const overrideOf = (key: string, generic: string) => OVERRIDES[key]?.expect ?? generic;

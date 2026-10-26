@@ -1,17 +1,25 @@
 /**
- * Purpose: the randomized test's opening and joining operations: a paid opening (the Loaf's 15% fee and the prize), a
- *          team opening (free, or paid by the last team key with no share), each with its question marker and the
+ * Purpose: the randomized test's paid opening (the Loaf's 15% fee and the prize) with its question marker and the
  *          `DuplicateQuestion` the model predicts while a marker lives (I19), and a join on either side, each with its
- *          expected refusal and changes. The pause moved to invariant-ops.ts.
- * Version: 0.2.0 (Sprint 24: the Loaf tier, the question marker and its rent, the duplicate question; 0.1.1, Sprint
- *          23's scaffold review: a team key's paid opening)
- * Sprint:  04 (contract freeze, lane E); 14 (lane INV14); 23; 24
+ *          expected refusal and changes. The free openings (a house's, a credit's) and a team key's refused paid one are
+ *          in invariant-free.ts since Sprint 25; the pause in invariant-ops.ts.
+ * Version: 0.3.0 (Sprint 25: a team key no longer opens here, the free openings moved out; 0.2.0, Sprint 24: the Loaf
+ *          tier, the question marker and its rent, the duplicate question)
+ * Sprint:  04 (contract freeze, lane E); 14 (lane INV14); 23; 24; 25
  */
 import type { Address, KeyPairSigner } from "@solana/kit";
 
 import { BTC_PRICE, openingLamports } from "./flows";
-import { FREE, split } from "./opening";
-import { DAY, entriesCloseFor, newCampaign, sumOf, type Join, type ModelCampaign } from "./invariant-model";
+import { split } from "./opening";
+import {
+  CREATOR_BPS,
+  DAY,
+  entriesCloseFor,
+  newCampaign,
+  sumOf,
+  type Join,
+  type ModelCampaign,
+} from "./invariant-model";
 import * as I from "./instructions";
 import { clock, type Harness, type Plan, refreshBase, refreshSol, OPENING_PRICE } from "./invariant-harness";
 import type { BrotErrorName } from "./errors";
@@ -24,17 +32,14 @@ import { balance } from "./setup";
 export const OPEN_USD = 500n;
 export const TARGET = (BTC_PRICE * 11n) / 10n;
 
-/** Campaigns the valve counts: paid, opened and not yet snapshotted (I7). */
+/** Campaigns the valve counts: paid or credit, opened and not yet snapshotted (I7′). */
 export const countOpen = (h: Harness) => h.camps.filter((c) => c.counted && !c.snapshot && !c.closed).length;
 
 export const planOpenPaid = (h: Harness, creatorIndex: number, days: number) =>
-  planPaid(h, h.creators[creatorIndex], days, false);
+  planPaid(h, h.creators[creatorIndex], days);
 
-/**
- * A paid opening by `creator`, recorded `Paid` and counted by the valve (I7′), at one price and split: a creator's,
- * with its share, or since Sprint 23's scaffold review a team key's (`team`), with none (spec 1.0 §3.3, §5.1).
- */
-async function planPaid(h: Harness, creator: KeyPairSigner, days: number, team: boolean): Promise<Plan> {
+/** A paid opening by `creator`, recorded `Paid` and counted by the valve (I7′), at the Loaf's price, split and share. */
+async function planPaid(h: Harness, creator: KeyPairSigner, days: number): Promise<Plan> {
   const id = h.nextId;
   const t = clock(h);
   const deadline = t + BigInt(days) * DAY;
@@ -43,8 +48,7 @@ async function planPaid(h: Harness, creator: KeyPairSigner, days: number, team: 
   // run keeps going without a refusal the model does not name.
   const needed = paid + h.rent.campaign + h.rent.vault + 10_000_000n;
   if (balance(h.w, creator.address) < needed) {
-    const label = `${team ? "openTeamPaid" : "openPaid"}-unfunded`;
-    return { ixs: [], deltas: new Map(), label, apply: () => undefined };
+    return { ixs: [], deltas: new Map(), label: "openPaid-unfunded", apply: () => undefined };
   }
   refreshBase(h.w);
   refreshSol(h.w);
@@ -77,12 +81,11 @@ async function planPaid(h: Harness, creator: KeyPairSigner, days: number, team: 
       [q.marker, h.rent.question],
     ]),
     events: ["CampaignOpened"],
-    label: team ? "openTeamPaid" : undefined,
     apply: () => {
       const c = newCampaign({
-        label: `${team ? "tp" : "c"}${id}`,
-        team,
-        counted: true,
+        label: `c${id}`,
+        origin: "Paid",
+        shareBps: CREATOR_BPS,
         creator: creator.address,
         prize,
         openingFee: fee,
@@ -95,59 +98,14 @@ async function planPaid(h: Harness, creator: KeyPairSigner, days: number, team: 
   };
 }
 
-/**
- * Team openings (TP section 3.4.10): free and outside the valve (`House`); since Sprint 23's scaffold review the
- * last team key pays on every third campaign id, a paid opening without a share, so the fixed seed takes both kinds
- * to a snapshot and still reaches every case `MUST_REACH` names.
- */
-export async function planOpenTeam(h: Harness, memberIndex: number): Promise<Plan> {
-  const member = h.team[memberIndex];
-  if (h.team.length > 1 && memberIndex === h.team.length - 1 && h.nextId % 3n === 1n)
-    return planPaid(h, member, 7, true);
-  const id = h.nextId;
-  const t = clock(h);
-  const deadline = t + 7n * DAY;
-  refreshBase(h.w);
-  const campaign = await P.campaignPda(id);
-  const vault = await P.vaultPda(campaign);
-  const q = await questionOf(TARGET + 1n, deadline);
-  const ix = await I.openCampaignIx(member, {
-    id,
-    feedId: P.BTC_USD_FEED_ID,
-    target: TARGET + 1n,
-    deadlineAt: deadline,
-    ...FREE,
-  });
-  // A free opening reads SOL/USD too (section 5.11), which the harness keeps fresh.
-  refreshSol(h.w);
-  return {
-    ixs: [ix],
-    error: h.paused ? "OpenWhilePaused" : h.questions.has(q.key) ? "DuplicateQuestion" : undefined,
-    deltas: new Map<string, bigint>([
-      [member.address, -(h.rent.campaign + h.rent.vault + h.rent.question)],
-      [campaign, h.rent.campaign],
-      [vault, h.rent.vault],
-      [q.marker, h.rent.question],
-    ]),
-    events: ["CampaignOpened"],
-    apply: () => {
-      const c = newCampaign({
-        label: `t${id}`,
-        team: true,
-        creator: member.address,
-        prize: 0n,
-        openingFee: 0n,
-        deadline,
-        opensAt: t,
-        entriesCloseAt: entriesCloseFor(t, deadline),
-      });
-      record(h, c, campaign, vault, q);
-    },
-  };
-}
-
 /** Adds an opened campaign, its marker and its live question to the model; the id moves on. */
-function record(h: Harness, c: ModelCampaign, campaign: Address, vault: Address, q: { key: string; marker: Address }) {
+export function record(
+  h: Harness,
+  c: ModelCampaign,
+  campaign: Address,
+  vault: Address,
+  q: { key: string; marker: Address },
+) {
   [c.question, c.questionKey] = [q.marker, q.key];
   h.questions.set(q.key, h.camps.length);
   h.camps.push(c);

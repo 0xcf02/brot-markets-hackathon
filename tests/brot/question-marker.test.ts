@@ -13,6 +13,7 @@ import { describe, expect, test } from "bun:test";
 import { type Address } from "@solana/kit";
 
 import { readCampaign } from "./flows";
+import { tryHouseOpen } from "./free-openings";
 import * as S from "./instructions-settlement";
 import { decode } from "./layouts";
 import { openingWorld, tryOpen, type OpeningWorld } from "./opening";
@@ -57,7 +58,8 @@ describe("the question marker", () => {
     const same = { target: first.args.target, deadlineAt: first.args.deadlineAt };
     expectError((await tryOpen(w, w.creator, same)).sent, "DuplicateQuestion");
     expectError((await tryOpen(w, await fundedWallet(w), same)).sent, "DuplicateQuestion");
-    expectError((await tryOpen(w, w.team, { ...same, tier: P.Tier.None, maxLamports: 0n })).sent, "DuplicateQuestion");
+    // Every opening creates the marker (section 5.9): a house opening by a team key asks the same question too.
+    expectError((await tryHouseOpen(w, w.team, same)).sent, "DuplicateQuestion");
   });
 
   test("a deadline in the same grid step asks the same question; the next step or another target do not", async () => {

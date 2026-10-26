@@ -3,8 +3,9 @@
  *          Token, authority revoked), the opening preview with the whole debit, a paid opening by a wallet
  *          outside the team checked lamport by lamport, the retried opening refused on its id, and joins whose
  *          `min_return_bps` is exactly the SDK's estimate, so the program refuses the join if the SDK is off.
- * Version: 0.1.0
- * Sprint:  05 (SDK and the devnet cycle), lane OPS
+ * Version: 0.1.1 (Sprint 25's rehearsals: the question marker's rent in the whole debit, as in the preview since
+ *          Sprint 24)
+ * Sprint:  05 (SDK and the devnet cycle), lane OPS; 25
  */
 import { generateKeyPairSigner, type Address, type KeyPairSigner } from "@solana/kit";
 
@@ -105,8 +106,8 @@ export async function openPaidBurnCampaign(s: Session, creator: KeyPairSigner, m
   check(stored.openingPaidLamports === quote.paid, `charged ${sol(stored.openingPaidLamports)} = the SDK's quote`);
   check(stored.prizeLamports === quote.prize && stored.openingFeeLamports === quote.fee, "90/10 split = the SDK's");
   const spent = before - (await balance(s.rpc, creator.address));
-  const expected = quote.paid + debit.campaignRent + debit.vaultRent + sent.fee;
-  check(spent === expected, `the creator's whole debit ${sol(spent)} = payment + two rents + fee`);
+  const expected = quote.paid + debit.campaignRent + debit.vaultRent + debit.questionRent + sent.fee;
+  check(spent === expected, `the creator's whole debit ${sol(spent)} = payment + three rents + fee`);
   check(
     (await balance(s.rpc, await vaultAddress(campaign))) === debit.vaultRent + quote.paid,
     "the vault holds rent + payment",

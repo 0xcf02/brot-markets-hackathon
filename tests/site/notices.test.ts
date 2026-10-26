@@ -7,11 +7,11 @@
  *          the leaderboard; since Sprint 19, the creation box's preview (the creator notice on a burn campaign and not on
  *          a price one, with who else can move the number, the no-entry rule, no taking it back) and its review sheet of
  *          prepared openings (every notice before signing; the creator's on a burn and not on a price; a team key's free
- *          opening without the prize's). No notice
- *          promises an automatic payout or a time. The web smoke checks the same on the built site.
+ *          opening is no longer prepared since Sprint 25, which refuses it). No notice promises an automatic payout or a
+ *          time. The web smoke checks the same on the built site.
  *          Filter: `bun test tests/ -t "every mandatory notice is on its screen"`.
- * Version: 0.3.0 (Sprint 19: the creation box and its review sheet)
- * Sprint:  13 (site: ranking, notices and copy); 19
+ * Version: 0.3.1 (Sprint 25: no team key's sheet; 0.3.0, Sprint 19: the creation box and its review sheet)
+ * Sprint:  13 (site: ranking, notices and copy); 19; 25
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -22,7 +22,6 @@ import { MANDATORY_NOTICES } from "../../app/features/notices/registry";
 import { loadCampaignPage, type PageData } from "../../app/features/campaign-page/load";
 import { proofOf } from "../../app/features/campaign-page/proof";
 import { PREVIEW } from "../../app/features/open-campaign/copy";
-import { OPEN_DEVNET_TEAM, RETURNS_DEVNET_TEAM } from "../../app/features/open-campaign/copy-money";
 import { EMPTY_DRAFT } from "../../app/features/open-campaign/draft";
 import { previewFacts } from "../../app/features/open-campaign/preview";
 import { prepareOpening } from "../../app/features/open-campaign/submit";
@@ -158,7 +157,7 @@ describe("every mandatory notice is on its screen", () => {
     for (const id of ["no-entry", "no-take-back"]) expect(`${id}: ${burn.includes(notice(id))}`).toBe(`${id}: true`);
   });
 
-  test("the review sheet: every notice before signing, the creator's on a burn; a team key's drops the prize's", async () => {
+  test("the review sheet: every notice before signing, the creator's on a burn", async () => {
     const rpc = createSolanaRpc(chain.url);
     const mint = await anyAddress();
     R.setRawAccount(w.client, mint, R.mintBytes({ supply: 1_000_000n, mintAuthority: null }), P.SPL_TOKEN_PROGRAM_ID);
@@ -180,13 +179,6 @@ describe("every mandatory notice is on its screen", () => {
     const burn = await sheet(w.creator.address, P.Tier.Loaf, true);
     expect(burn).toContain(notice("creator-opening"));
     expect(burn).toContain(PREVIEW.othersCanPush.burn);
-    const free = await sheet(w.team.address, P.Tier.None);
-    for (const id of ["prize-fate", "no-take-back", "no-entry", "returns-devnet"])
-      expect(`${id}: ${free.includes(notice(id))}`).toBe(`${id}: false`);
-    for (const id of ["devnet-opening", "public-opening"])
-      expect(`${id}: ${free.includes(notice(id))}`).toBe(`${id}: ${id === "public-opening"}`);
-    expect(free).toContain(RETURNS_DEVNET_TEAM);
-    expect(free).toContain(OPEN_DEVNET_TEAM);
   });
 
   test("How it works says BP-5's line; the leaderboard says what points are worth (L-09)", () => {

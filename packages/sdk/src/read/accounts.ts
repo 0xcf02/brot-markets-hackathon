@@ -166,17 +166,18 @@ export const signedTerms = (config: GlobalConfig, tier: Tier = Tier.Loaf) => {
 };
 
 /**
- * A house opening (`origin` `House`): until Sprint 25 a team key's free one. The program's own rule for "no creator
- * share is due" (P-3, I12; `settle_creator_share` refuses `CreatorShareNotDue`), read from the account alone.
+ * A house opening (`origin` `House`): since Sprint 25 the house opener's or a team key's `house_open_campaign`. Its
+ * share is Brot's, which `collect_fee` takes, so the program's rule for "no creator share is due" holds for it (I12′;
+ * `settle_creator_share` refuses `CreatorShareNotDue`), read from the account alone.
  */
 export const houseOpening = (campaign: Pick<Campaign, "origin">): boolean => campaign.origin === Origin.House;
 
 /**
  * The team opened it, v1's `creator_is_team` (Sprint 23's scaffold review): a house opening, or one whose creator was
- * a team key when it opened, a paid one included (spec 1.0 §3.3 and §5.1 record a team key's paid opening as `Paid`,
- * with no share). Decided off-chain, as the keeper does: `team` is the team at the time of opening, which only the
- * caller knows; the indexer records it at the `CampaignOpened` event, and a reader of the chain alone passes the
- * config's current team (`teamOf`), which names a key added later too.
+ * a team key when it opened (before Sprint 25 a team key could still open a paid campaign, recorded `Paid` with no
+ * share; since then it opens only house campaigns). Decided off-chain, as the keeper does: `team` is the team at the
+ * time of opening, which only the caller knows; the indexer records it at the `CampaignOpened` event, and a reader of
+ * the chain alone passes the config's current team (`teamOf`), which names a key added later too.
  */
 export const openedByTeam = (
   campaign: Pick<Campaign, "origin" | "creator">,

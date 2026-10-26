@@ -10,6 +10,7 @@ import { describe, expect, test } from "bun:test";
 import { lamports } from "@solana/kit";
 
 import { newId, openingLamports, readCampaign, readConfig, SOL_CHARGED } from "./flows";
+import { tryHouseOpen } from "./free-openings";
 import { openArgs, openingWorld, rents, split, tryOpen } from "./opening";
 import * as P from "./program";
 import { questionMarkerOf } from "./question";
@@ -25,7 +26,8 @@ describe("retried opening fails on its id", () => {
     // A rebuilt transaction reuses the saved id (T17), whoever signs it.
     const retry = await tryOpen(w, w.creator, { id: first.args.id, deadlineAt: first.args.deadlineAt });
     expectError(retry.sent, "AlreadyInitialized");
-    const byTeam = await tryOpen(w, w.team, { id: first.args.id, tier: P.Tier.None });
+    // A team key's house opening with the same id meets the same account (Sprint 25: its free opening).
+    const byTeam = await tryHouseOpen(w, w.team, { id: first.args.id });
     expectError(byTeam.sent, "AlreadyInitialized");
 
     expect(balance(w, w.creator.address)).toBe(afterFirst.creator);
@@ -99,7 +101,7 @@ describe("the schedule: when entries close and how long the review lasts", () =>
     for (const [duration, lead, review] of rows) {
       const opensAt = now(w.client);
       const deadlineAt = opensAt + duration;
-      const { sent, campaign } = await tryOpen(w, w.team, { tier: P.Tier.None, deadlineAt });
+      const { sent, campaign } = await tryHouseOpen(w, w.team, { deadlineAt });
       expectOk(sent);
       const stored = readCampaign(w, campaign);
       expect([stored.opens_at, stored.deadline_at - stored.entries_close_at]).toEqual([opensAt, lead]);

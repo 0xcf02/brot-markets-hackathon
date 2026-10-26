@@ -4,10 +4,11 @@
  *          draft, read through the site's RPC, checked by `checkBox` and the SDK's `validateOpenCampaign`), and the very
  *          arguments it would sign are sent straight to the program in LiteSVM, past the site, which refuses them with
  *          the same error. Two cases the box cannot stop by itself (the terms changed, the price moved past
- *          `max_lamports`) are refused by the program and then by the SDK on its re-read.
+ *          `max_lamports`) are refused by the program and then by the SDK on its re-read. A team key is refused first
+ *          (`TeamKeyOpensHouse`, Sprint 25): it opens only house campaigns.
  *          Filter: `bun test tests/ -t "validateOpenCampaign refuses what the program refuses"`.
- * Version: 0.1.0
- * Sprint:  19 (site: open a campaign)
+ * Version: 0.1.1 (Sprint 25: a team key refused)
+ * Sprint:  19 (site: open a campaign); 25
  */
 import { afterEach, describe, expect, test } from "bun:test";
 
@@ -58,18 +59,18 @@ describe("validateOpenCampaign refuses what the program refuses", () => {
       account: usdc(w),
       target: String(supplyOf("mint-usdc") / 2n),
     };
-    const { check, program } = await boxThenProgram(w, w.team, draft);
+    const { check, program } = await boxThenProgram(w, w.creator, draft);
     expectBoxRefusal(check, "MintAuthorityLive");
     expectError(await program(), "MintAuthorityLive");
   });
 
-  test("a stale SOL/USD price holds every opening, a team key's free one too (its minimum entry, Sprint 24)", async () => {
+  test("a team key is refused before the SOL/USD price is read: it opens only house campaigns (Sprint 25)", async () => {
     const w = await openingWorld();
     setPriceAccount(w.client, P.SOL_USD_ACCOUNT, "pyth-sol-usd-devnet", { publishTime: STALE });
     const { check, program } = await boxThenProgram(w, w.team, PRICE_DRAFT);
-    expect(check.isTeam).toBe(true);
-    expectBoxRefusal(check, "SolUsdStale");
-    expectError(await program(), "SolUsdStale");
+    expect([check.isTeam, check.quote]).toEqual([true, null]);
+    expectBoxRefusal(check, "TeamKeyOpensHouse");
+    expectError(await program(), "TeamKeyOpensHouse");
   });
 
   test("row 10: an id already open is refused; the box's guard reuses ids, the program refuses a repeat", async () => {

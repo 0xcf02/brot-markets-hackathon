@@ -24,6 +24,7 @@ import {
 import { camel } from "../brot/idl";
 import * as I from "../brot/instructions";
 import * as IL from "../brot/instructions-14-15";
+import * as I25 from "../brot/instructions-25";
 import * as IS from "../brot/instructions-settlement";
 import * as P from "../brot/program";
 import { cancelCampaignIx } from "../brot/question";
@@ -63,6 +64,17 @@ describe("sdk builders match the test kit", () => {
       maxLamports: 9n * P.SOL,
       epoch: 0n,
       expectedParamsVersion: 3,
+    };
+    // Sprint 25: a free opening's arguments (no tier, nothing to pay) and a grant of credits.
+    const { tier: _tier, maxLamports: _bound, ...free } = open;
+    const grant = {
+      creator: other,
+      loaf: 15,
+      batch: 10,
+      bakery: 5,
+      level: 3,
+      expiresAt: 1_805_155_200n,
+      expectedRevision: 4,
     };
     const join = { side: P.Side.No, amount: 25_000_000n, minReturnBps: 12_345, expectedEntryTotal: 10_000_000n };
     const sealed = {
@@ -180,6 +192,17 @@ describe("sdk builders match the test kit", () => {
       ],
       // Sprint 24: the creator's cancel.
       [T.buildCreatorCancelCampaign({ canceller: who, campaign }), cancelCampaignIx(who, campaign)],
+      // Sprint 25: the Levain credits and the two free openings.
+      [T.buildCreditsSet({ authority: who, grant }), I25.creditsSetIx(who, grant)],
+      [
+        T.buildCreditsClose({ authority: who, creator: other, rentPayer: who.address }),
+        I25.creditsCloseIx(who, other, who.address),
+      ],
+      [
+        T.buildOpenWithCredit({ creator: who, args: { ...free, tier: P.Tier.Batch } }),
+        I25.openWithCreditIx(who, { ...open, tier: P.Tier.Batch }),
+      ],
+      [T.buildHouseOpenCampaign({ opener: who, args: free }), I25.houseOpenIx(who, open)],
     ];
     expect(NO_BUILDER_YET.filter((name) => !IDL.instructions.some((ix) => ix.name === name))).toEqual([]);
     expect(pairs.length).toBe(IDL.instructions.length - NO_BUILDER_YET.length);

@@ -4,8 +4,8 @@
  *          campaign as many as the model's event count moved, numbered on from the campaign's last `seq` (X0.4). An
  *          operation that must touch nothing else (a referral link) also finds every other account of the world as it
  *          was: config, fee vault, campaigns, vaults, entries, joins and the sponsors' SealedFees (Sprint 15).
- * Version: 0.1.1
- * Sprint:  14 (lane INV14; runOp moved here from invariant-ops.ts); 15 (lane INV15: the SealedFees in the world)
+ * Version: 0.1.2 (Sprint 25: each exit by origin, I7′)
+ * Sprint:  14 (lane INV14; runOp moved here from invariant-ops.ts); 15 (lane INV15: the SealedFees in the world); 25
  */
 import { type Address } from "@solana/kit";
 
@@ -66,15 +66,15 @@ async function exitBefore(h: Harness, plan: Plan): Promise<Exit | null> {
 }
 
 /**
- * I7 at each exit (red-team review F2): the snapshot lowers `open_campaigns` by exactly one for a paid campaign and
- * leaves it for a free (team) one, whichever exit took it; recorded by exit, paid or free, with entries or none.
+ * I7′ at each exit (red-team review F2): the snapshot lowers `open_campaigns` by exactly one for a paid or credit
+ * campaign and leaves it for a house one, whichever exit took it; recorded by exit, origin, with entries or none.
  */
 async function checkExit(h: Harness, label: string, exit: Exit) {
   const c = h.camps[exit.index];
-  // A paid opening (a team key's too, I7′) counts until its one snapshot; a free (house) one never counts.
-  const paid = c.prize + c.openingFee > 0n;
-  const kind = paid ? (c.team ? "paid-team" : "paid") : "free";
-  if (exit.counted !== paid) throw new Error(`I7: ${c.label} (${kind}) counted ${exit.counted}`);
+  // A paid or credit opening counts until its one snapshot; a house one never counts (Sprint 25).
+  const counts = c.origin !== "House";
+  const kind = c.origin.toLowerCase();
+  if (exit.counted !== counts) throw new Error(`I7′: ${c.label} (${kind}) counted ${exit.counted}`);
   const open = Number((await readConfig(h.w)).open_campaigns);
   const want = exit.open - (exit.counted ? 1 : 0);
   if (open !== want) throw new Error(`I7: ${label} of ${c.label} left open_campaigns at ${open}, wanted ${want}`);

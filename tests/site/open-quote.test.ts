@@ -3,11 +3,11 @@
  *          Pyth's SOL/USD account through the site's RPC and quotes `ceil(opening_usd × 10^(9 − e) ÷ (price − conf))`
  *          with the 90/10 split and `max_lamports` 1% above; the opening prepared and signed through the box's own path
  *          (prepareOpening, handToWallet) stores exactly that payment, split as prize plus opening fee, and moves
- *          exactly the payment and the two rents out of the creator's wallet. A team key's opening moves only the rents.
- *          Then the plan's reference example at US$109.27, as the box writes it.
- *          Filter: `bun test tests/ -t "opening quote matches the program charge"`.
- * Version: 0.1.0
- * Sprint:  19 (site: open a campaign)
+ *          exactly the payment and the two rents out of the creator's wallet. A team key's opening stops at the box, with
+ *          nothing quoted (Sprint 25: it opens only house campaigns). Then the plan's reference example at US$109.27, as
+ *          the box writes it. Filter: `bun test tests/ -t "opening quote matches the program charge"`.
+ * Version: 0.1.1 (Sprint 25: a team key's opening refused)
+ * Sprint:  19 (site: open a campaign); 25
  */
 import { afterEach, describe, expect, test } from "bun:test";
 import { createSolanaRpc, type KeyPairSigner } from "@solana/kit";
@@ -99,14 +99,16 @@ describe("opening quote matches the program charge", () => {
     expect(check.total).toBe(quote.paid + r.campaign + r.vault + r.question + 5_000n);
   });
 
-  test("a team key's opening is free: no payment, no prize, no creator share", async () => {
+  test("a team key's opening stops at the box: nothing quoted, TeamKeyOpensHouse (Sprint 25)", async () => {
     const w = await openingWorld();
-    const { check, campaign, spent } = await openThroughBox(w, w.team, { ...DRAFT, usd: "" });
-    expect(check.isTeam).toBe(true);
-    expect(check.quote).toBeNull();
-    expect([campaign.openingPaidLamports, campaign.prizeLamports, campaign.creatorShareBps]).toEqual([0n, 0n, 0]);
-    const r = rents(w);
-    expect(spent).toBe(r.campaign + r.vault + r.question + 5_000n);
+    chain = startFakeChain(w);
+    const rpc = createSolanaRpc(chain.url);
+    const id = newId();
+    const [world, accounts] = await Promise.all([readWorld(rpc), readDraftAccounts(rpc, id, null)]);
+    const inputs = { world, accounts, readFailed: false, id, balance: null, siteAllows: true };
+    const check = await checkBox({ ...inputs, draft: { ...DRAFT, usd: "" }, wallet: w.team.address });
+    expect([check.isTeam, check.quote]).toEqual([true, null]);
+    expect(check.verdict?.ok === false && check.verdict.refusal.errorName).toBe("TeamKeyOpensHouse");
   });
 
   test("the reference example at US$109.27, as the box writes it", async () => {

@@ -4,11 +4,11 @@
  *          distinct wallets and the level they reach, and for each creator above its record's level the `credits_set`
  *          package (the level's balances, the record's expiry, its revision as `expected_revision`), written to one
  *          new file, mode 0600. Nothing is signed or sent: the credits authority applies a package in the panel (Sprint
- *          33) with its own wallet. The unsigned transaction waits for `credits_set`'s SDK builder (Sprint 25): when it
- *          lands, the step takes it injected (`buildPackage`) and the file carries each package's instruction; until
- *          then the step is off and the file says so. Read from one transaction of the indexer's file. Reads no RPC,
- *          holds no key.
- * Version: 0.1.0 (the review: one snapshot of the indexer's file)
+ *          33) with its own wallet. Sprint 25 merged `credits_set`'s SDK builder (`buildCreditsSet`, which takes the
+ *          credits authority as its signer); turning a package into its instruction is the panel's, where that signer
+ *          is, so the step here stays off and the file says so, and a test can still inject one (`buildPackage`). Read
+ *          from one transaction of the indexer's file. Reads no RPC, holds no key.
+ * Version: 0.1.1 (Sprint 25's builder merged, the step left to the panel; 0.1.0, one snapshot of the indexer's file)
  * Sprint:  32 (BD commissions, Levain goals and Crumbs)
  *
  * Run: bun scripts/levain/goals.ts --cluster <devnet|mainnet|local> --indexer <indexer.sqlite> \
@@ -18,13 +18,13 @@ import { bdRegistryOf } from "../../services/ledger/src/bd/registry";
 import { levainGoals, type Package } from "../../services/ledger/src/levain/goals";
 import * as C from "../statements/common";
 
-/** Builds a package's unsigned `credits_set`, as base64 transaction bytes; injected once Sprint 25 lands it. */
+/** Builds a package's unsigned `credits_set`, as base64 bytes; injected by a caller that holds the signer's address. */
 export type BuildPackage = (p: Package) => Promise<string>;
 
-/** No `credits_set` builder in `@brot/sdk/tx` yet: the instruction is a stub (`InstructionNotBuilt`) until Sprint 25. */
+/** Off here: the panel (Sprint 33) builds each grant with `buildCreditsSet` (Sprint 25), its signer the authority. */
 export const SDK_BUILD_PACKAGE: BuildPackage | null = null;
 export const PACKAGE_STEP_OFF =
-  "off: credits_set's SDK builder has not landed (Sprint 25); apply each package in the panel";
+  "off: the panel builds each package's credits_set (buildCreditsSet, Sprint 25) with the credits authority's wallet";
 
 export async function goalsCommand(argv: readonly string[], build: BuildPackage | null = SDK_BUILD_PACKAGE) {
   const flags = C.parseFlags(argv, [...C.INPUT_FLAGS, "out"], []);

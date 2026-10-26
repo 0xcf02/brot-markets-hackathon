@@ -405,7 +405,7 @@
           "isMut": true,
           "isSigner": true,
           "docs": [
-            "Any wallet, or a team key; pays the opening and the three rents"
+            "Any wallet but a team key (TeamKeyOpensHouse); pays the opening and the three rents"
           ]
         },
         {
@@ -649,7 +649,7 @@
           "isMut": false,
           "isSigner": true,
           "docs": [
-            "A key in GlobalConfig.team"
+            "A key in GlobalConfig.team, not the campaign's creator (TeamActOnOwnCampaign)"
           ]
         },
         {
@@ -699,7 +699,7 @@
           "isMut": false,
           "isSigner": true,
           "docs": [
-            "A key in GlobalConfig.team"
+            "A key in GlobalConfig.team, not the campaign's creator (TeamActOnOwnCampaign)"
           ]
         },
         {
@@ -756,7 +756,7 @@
           "isMut": false,
           "isSigner": true,
           "docs": [
-            "A key in GlobalConfig.team"
+            "A key in GlobalConfig.team, not the campaign's creator (TeamActOnOwnCampaign)"
           ]
         },
         {
@@ -1989,7 +1989,7 @@
           "isMut": true,
           "isSigner": true,
           "docs": [
-            "A creator with credits, never a team key; pays the rents"
+            "A creator with credits, never a team key (TeamKeyOpensHouse); pays the rents"
           ]
         },
         {
@@ -2005,7 +2005,7 @@
           "isMut": true,
           "isSigner": false,
           "docs": [
-            "The creator's OpeningCredits: one credit of the tier consumed"
+            "The creator's OpeningCredits, PDA [\"credits\", creator]: one credit of the tier consumed"
           ]
         },
         {
@@ -2191,7 +2191,7 @@
           "isMut": false,
           "isSigner": true,
           "docs": [
-            "The stored creator (from Sprint 25, for a house campaign, the house opener or a team key)"
+            "The stored creator; for a house campaign, the house opener or a team key"
           ]
         },
         {
@@ -8338,7 +8338,7 @@
     {
       "code": 6077,
       "name": "UnusedArgumentNotZero",
-      "msg": "An argument this kind does not use is not zero (feed, direction or epoch)"
+      "msg": "An argument this kind does not use is not zero (feed, direction or epoch), or a credit opening names a co-creator before V1"
     },
     {
       "code": 6078,
@@ -8468,7 +8468,7 @@
     {
       "code": 6109,
       "name": "CreatorShareNotDue",
-      "msg": "No creator share is due: team, one-sided, void or refund"
+      "msg": "No creator share is due: a house campaign (collect_fee takes its share for Brot), a one-sided pot, a void, a refund or a zero share"
     },
     {
       "code": 6110,
@@ -8548,7 +8548,7 @@
     {
       "code": 6128,
       "name": "RentPayerNotStored",
-      "msg": "The rent payer is not the one stored at opening"
+      "msg": "The rent payer is not the one stored: the campaign's opener, or the first granter of a credits record"
     },
     {
       "code": 6129,
@@ -8793,12 +8793,12 @@
     {
       "code": 6196,
       "name": "TeamKeyOpensHouse",
-      "msg": "A team key opens only house campaigns"
+      "msg": "A team key opens only house campaigns (house_open_campaign)"
     },
     {
       "code": 6197,
       "name": "NoCredit",
-      "msg": "The creator has no credit of this tier"
+      "msg": "The creator has no credits record, or no credit of this tier left"
     },
     {
       "code": 6198,
@@ -8934,6 +8934,11 @@
       "code": 6224,
       "name": "CoCreatorNotSigner",
       "msg": "The co-creator did not sign the opening"
+    },
+    {
+      "code": 6250,
+      "name": "TeamActOnOwnCampaign",
+      "msg": "A team key cannot confirm, void or contest a campaign it created"
     }
   ],
   "metadata": {

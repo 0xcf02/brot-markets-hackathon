@@ -1,11 +1,11 @@
 /**
  * Purpose: the Surfpool run of the graduation kind (`DbcGraduated`) on a real Meteora DBC curve: on a mainnet fork, a
- *          team campaign opens on a stage-0 pool priced in SOL with its config after the nine slots; two bakers join
- *          YES and NO; resolving is refused while the curve is open; a wallet completes the curve with DBC's own
- *          swap, which stamps the second it completed; a third join is refused; `resolve_campaign` records YES; the
- *          joins are tallied, the team confirms, and the YES baker is paid the pot.
- * Version: 0.0.1
- * Sprint:  the sixth kind, after 05 (docs/technical/meteora-readers-plan.md section 4.6)
+ *          house campaign (the house opener's, since Sprint 25) opens on a stage-0 pool priced in SOL with its config
+ *          after the listed slots; two bakers join YES and NO; resolving is refused while the curve is open; a wallet
+ *          completes the curve with DBC's own swap, which stamps the second it completed; a third join is refused;
+ *          `resolve_campaign` records YES; the joins are tallied, a team key confirms, and the YES baker is paid the pot.
+ * Version: 0.0.2 (Sprint 25: `house_open_campaign` by the house opener, so the team key judges it)
+ * Sprint:  the sixth kind, after 05 (docs/technical/meteora-readers-plan.md section 4.6); 25
  *
  * Run `bun run scripts/surfpool/dbc-graduation.ts` after `bun run build:program`, with `surfpool` on PATH (or
  * SURFPOOL_BIN). DBC_POOL names another stage-0 pool; the default is the captured fixture's
@@ -16,8 +16,8 @@ import { address, type Address, type KeyPairSigner } from "@solana/kit";
 
 import { decodeEntry, entryAddress, ReaderKind, Side } from "@brot/sdk/read";
 import {
+  buildHouseOpenCampaign,
   buildJoinCampaign,
-  buildOpenCampaign,
   buildResolveCampaign,
   buildSettleEntry,
   buildTallyLateJoins,
@@ -65,7 +65,7 @@ async function run(s: Surfnet) {
   const authority = await C.fundedSigner(rpc, 10n);
   const installed = await installProgram(rpc, authority.address);
   say("program", `${P.PROGRAM_ID} installed: ${installed.bytes} bytes, sha256 ${installed.sha256}`);
-  const { teamKey } = await C.configureProgram(rpc, authority);
+  const { teamKey, opener } = await C.configureProgram(rpc, authority);
 
   // The curve as mainnet holds it now: open, priced in SOL, at least 85 SOL, at least 10% of it still missing.
   const curve = await readCurve(rpc, POOL);
@@ -80,18 +80,17 @@ async function run(s: Surfnet) {
   C.expectThat(curve.threshold >= P.DBC_MIN_GRADUATION_LAMPORTS, `the curve's threshold is below 85 SOL`);
   C.expectThat(curve.threshold - curve.raised >= curve.threshold / 10n, "less than 10% of the curve is still missing");
 
-  // A team key's free opening, the pool's config after the nine slots.
+  // The house opener's free opening, the pool's config after the listed slots.
   const deadlineAt = (await clock(rpc)).unixTimestamp + 7n * P.DAY;
   const expectedParamsVersion = Number((await C.readConfig(rpc)).params_version);
   const args = { id: C.randomId(), kind: ReaderKind.DbcGraduated, target: curve.threshold, deadlineAt };
-  const open = { ...args, tier: P.Tier.None, maxLamports: 0n, expectedParamsVersion };
-  const opening = await buildOpenCampaign({
-    creator: teamKey,
-    args: open,
+  const opening = await buildHouseOpenCampaign({
+    opener,
+    args: { ...args, expectedParamsVersion },
     metricAccount: POOL,
     curveConfig: curve.config,
   });
-  const opened = C.expectOk(await send(rpc, authority, [opening]), "user_open_campaign");
+  const opened = C.expectOk(await send(rpc, authority, [opening]), "house_open_campaign");
   const campaign = await P.campaignPda(args.id);
   const stored = await C.readCampaign(rpc, campaign);
   C.expectEqual("campaign.kind", stored.kind, ReaderKind.DbcGraduated);
@@ -164,7 +163,9 @@ async function run(s: Surfnet) {
   const lost = await settled(rpc, authority, campaign, no.address);
   C.expectEqual("YES baker's payout", won.gain - won.rent, final.distributable);
   C.expectEqual("NO baker's payout", lost.gain - lost.rent, 0n);
-  say("paid", `YES baker paid ${sol(won.gain - won.rent)} (both entries less Brot's fee); NO baker paid nothing`);
+  // Both entries less Brot's fee and the house share, which collect_fee takes for Brot (Sprint 25).
+  const kept = `less Brot's fee ${sol(final.fee_total as bigint)} and the house share ${sol(final.creator_share as bigint)}`;
+  say("paid", `YES baker paid ${sol(won.gain - won.rent)} (both entries ${kept}); NO baker paid nothing`);
 }
 
 const surfnet = await startSurfnet().catch((error: Error) => {

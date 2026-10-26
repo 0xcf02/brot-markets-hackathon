@@ -2,9 +2,9 @@
  * Purpose: the randomized test's last two settlements of a campaign: the creator share (paid, or held in the vault
  *          for a wallet that could not take it, then claimed: TP 3.4.5) and `close_campaign` (after every held sponsor
  *          fee is settled, Sprint 15), each with its expected refusal, balance changes and events.
- * Version: 0.1.0
+ * Version: 0.1.1 (Sprint 25: a house campaign's share refused, Brot's at collect_fee; the close reads the flag)
  * Sprint:  14 (lane INV14: the share's reserve and claim, the events); 15 (moved out of invariant-settle.ts with
- *          `SealedFeesOpen`; lane INV15, with Sprint 14 in one branch)
+ *          `SealedFeesOpen`; lane INV15, with Sprint 14 in one branch); 25
  */
 import { type Address } from "@solana/kit";
 
@@ -22,8 +22,8 @@ export function credit(h: Harness, address: string, amount: bigint) {
 }
 
 /**
- * `settle_creator_share`, in the program's order: finalized; a share due (none for a team, a mode other than Split
- * or a zero share: `CreatorShareNotDue`); once settled, only a reserved share can be claimed (`AlreadySettled`
+ * `settle_creator_share`, in the program's order: finalized; a share due (none for a house campaign, whose share is
+ * Brot's, a mode other than Split or a zero share: `CreatorShareNotDue`); once settled, only a reserved share can be claimed (`AlreadySettled`
  * otherwise), when the wallet can take it (`ReserveNotClaimable`). A first credit that would leave the wallet below its
  * rent-exempt minimum is held in the vault (`creator_share_reserved`), with no event; close pays it to the rent payer.
  */
@@ -77,7 +77,8 @@ export function planShare(
 export function planClose(h: Harness, c: ModelCampaign, campaign: Address, vault: Address): Plan {
   const reserved = c.reserved;
   const dust = booked(c) - reserved;
-  const waiting = shareDue(c) > 0n && !c.shareSettled;
+  // The program's own flag (close_campaign.rs): a creator's share once paid, a house one once collected (Sprint 25).
+  const waiting = !c.shareSettled;
   const payer = c.creator;
   const error: BrotErrorName | undefined =
     c.phase !== "Settled" || !c.feeMoved || !c.prizeSettled || waiting

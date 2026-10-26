@@ -22,6 +22,7 @@ import {
   SOL_PRICE,
   tier,
 } from "./flows";
+import { tryHouseOpen } from "./free-openings";
 import * as I from "./instructions";
 import { BTC_CONF, FRESH, openingWorld, STALE, tryOpen } from "./opening";
 import * as P from "./program";
@@ -139,11 +140,11 @@ describe("open campaign refuses", () => {
     // The share is the Loaf tier's since Sprint 23; its setter raises the version as the parameters' did.
     expectOk(await send(w, [await I.setTiersIx(w.admin, loafOnly(tier(500n, 9_000, 40)))]));
     expect((await readConfig(w)).params_version).toBe(1);
-    // An older or a newer version, and a team key's free opening, signed against version 0.
+    // An older or a newer version, and a team key's free opening (a house opening), signed against version 0.
     for (const expectedParamsVersion of [0, 2]) {
       expectError((await tryOpen(w, w.creator, { expectedParamsVersion })).sent, "CreationParamsChanged");
     }
-    expectError((await tryOpen(w, w.team, { tier: P.Tier.None })).sent, "CreationParamsChanged");
+    expectError((await tryHouseOpen(w, w.team)).sent, "CreationParamsChanged");
     // Before row 5: a deadline ten minutes away, under the old version, is refused for the version.
     const short = { expectedParamsVersion: 0, deadlineAt: now(w.client) + 600n };
     expectError((await tryOpen(w, w.creator, short)).sent, "CreationParamsChanged");

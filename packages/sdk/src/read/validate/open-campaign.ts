@@ -3,13 +3,15 @@
  *          sections 5.1, 5.4, 5.9, 5.11 and 5.12) for the preview: from the arguments, the config, the chain's clock
  *          and the accounts the opening reads, the first refusal the program would return, in its order, with its
  *          error and row; or what the opening will store and charge. The program decides (A-10).
- * Version: 0.2.0 (Sprint 24: the tier and its exact price, the kind switched at run time, the schedule section, the
- *          minimum entry in US$ and the question marker)
- * Sprint:  05 (SDK); 24
+ * Version: 0.3.0 (Sprint 25: a team key refused, `TeamKeyOpensHouse`, and `Tier.None` with it; 0.2.0, Sprint 24: the
+ *          tier and its exact price, the kind switched at run time, the schedule section, the minimum entry in US$ and
+ *          the question marker)
+ * Sprint:  05 (SDK); 24; 25
  *
  * Order, as programs/brot-markets/src/instructions/campaigns/open_campaign.rs runs it: the argument sizes (row 9);
- * row 1's byte; the canonical arguments and the feed list; the tier byte; the config (row 8: the pause); the kind's
- * switch; the tier offered, `None` for a team key only; the valve; the terms the creator saw; row 5 from the schedule,
+ * row 1's byte; the canonical arguments and the feed list; the tier byte; the config: no team key (a team key opens
+ * only house campaigns), row 8's pause, the kind's switch; a paid tier the table offers; the valve; the terms the
+ * creator saw; row 5 from the schedule,
  * entries closing after now; rows 2 to 4 in the kind's reader; row 7, the SOL/USD price, the payment and the minimum
  * entry; row 10, the new campaign and vault; the question marker. tests/sdk/validate-open-*.test.ts feed the program's
  * own refused cases to both, the slot and data-format ones aside (the SDK's builders cannot produce them).
@@ -57,7 +59,7 @@ export type { OpenArgs } from "./open-rules";
 export type AccountShape = { owner: string; dataLength: number } | null;
 
 export type OpenCampaignCheckInput = {
-  /** The signing wallet: a team key may open free (`Tier.None`) with no creator share. */
+  /** The signing wallet: a team key is refused (`TeamKeyOpensHouse`); it opens only house campaigns (Sprint 25). */
   signer: string;
   args: OpenArgs;
   /** The decoded `GlobalConfig`, or `null` if it does not exist. */
@@ -88,7 +90,6 @@ export type OpenCampaignCheckInput = {
 export type OpenCampaignCheck =
   | {
       ok: true;
-      isTeam: boolean;
       tier: Tier;
       entriesCloseAt: bigint;
       reviewWindowSecs: number;
@@ -125,12 +126,13 @@ async function check(input: OpenCampaignCheckInput): Promise<Extract<OpenCampaig
   const direction = canonicalArguments(kind, args, build.feeds ?? "devnet");
   const tier = openingTier(args.tier);
   if (config === null) return refuse("WrongOwner");
+  // A team key opens only house campaigns (Sprint 25, P-3): `house_open_campaign`, never this opening.
+  if (isTeamKey(config, input.signer)) refuse("TeamKeyOpensHouse");
   if (config.operatingLevel === OperatingLevel.EntriesHalted) refuse("OpenWhilePaused");
   requireKindEnabled(kind, config.switches.kindsEnabled);
-  const isTeam = isTeamKey(config, input.signer);
-  requireTierOffered(tier, isTeam, config.tiers.count);
-  const counts = !(isTeam && tier === Tier.None);
-  if (counts && config.openCampaigns >= config.params.maxOpenCampaigns) refuse("TooManyOpenCampaigns");
+  requireTierOffered(tier, config.tiers.count);
+  // A paid opening counts toward the valve (I7′).
+  if (config.openCampaigns >= config.params.maxOpenCampaigns) refuse("TooManyOpenCampaigns");
   if (args.expectedParamsVersion !== config.paramsVersion) refuse("CreationParamsChanged");
   const now = clock.unixTimestamp;
   checkDuration(now, args.deadlineAt, config.schedule);
@@ -155,9 +157,10 @@ async function check(input: OpenCampaignCheckInput): Promise<Extract<OpenCampaig
     dbcMinGraduationLamports: build.dbcMinGraduationLamports ?? DBC_MIN_GRADUATION_LAMPORTS.real,
   });
   const price = readSolUsdPrice(input.solUsd ?? absent(SOL_USD_ACCOUNT), clock, config.params);
+  // The charge fails closed (`checks::paid_tier_has_terms`): a paid tier without terms is never free.
   const terms = tierTerms(config, tier);
-  const charged = terms === null ? null : { usd: BigInt(terms.priceUsd), prizeBps: terms.prizeBps };
-  const payment = chargeAt(charged, price, args.maxLamports);
+  if (terms === null) return refuse("TierUnknown");
+  const payment = chargeAt({ usd: BigInt(terms.priceUsd), prizeBps: terms.prizeBps }, price, args.maxLamports);
   const minEntry = minEntryLamports(BigInt(config.params.minEntryUsd), price);
   requireCreatable(input.campaignAccount);
   requireCreatable(input.vaultAccount);
@@ -168,7 +171,6 @@ async function check(input: OpenCampaignCheckInput): Promise<Extract<OpenCampaig
   requireNewQuestion(input.questionAccount);
   return {
     ok: true,
-    isTeam,
     tier,
     entriesCloseAt: closeAt,
     reviewWindowSecs: review,

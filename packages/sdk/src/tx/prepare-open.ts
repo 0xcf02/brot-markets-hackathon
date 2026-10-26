@@ -4,8 +4,9 @@
  *          `max_lamports`; check every rule of the opening with `validateOpenCampaign`, in the program's order; then
  *          build, summarise the very bytes the wallet signs, simulate, and show the whole debit (the payment, the
  *          three rents, the network fee) before the wallet. `ok` only when all of it passed.
- * Version: 0.4.0 (Sprint 24: the tier at its exact price, the question marker, the schedule from the config)
- * Sprint:  05 (SDK); 24
+ * Version: 0.4.1 (Sprint 25: `Tier.None` and a team key refused at the check; 0.4.0, Sprint 24: the tier at its exact
+ *          price, the question marker, the schedule from the config)
+ * Sprint:  05 (SDK); 24; 25
  *
  * The opening's id is drawn here when not given and returned: the client saves it before signing and reuses
  * it on a retry (T17, A-9). A quote the price refuses (a stale SOL/USD account, say) does not stop the checks:
@@ -44,7 +45,11 @@ export type OpeningChoice = {
   epoch?: bigint;
   /** The account the kind reads; derived for the price kind. */
   metricAccount?: Address;
-  /** The tier paid at its exact price; `Tier.None` for a team key that opens free (until Sprint 25). */
+  /**
+   * The tier paid at its exact price. Since Sprint 25 `Tier.None` stops at the check (`TierUnknown`), and a team key
+   * before it (`TeamKeyOpensHouse`): the free openings have their own builders (`buildHouseOpenCampaign`,
+   * `buildOpenWithCredit`).
+   */
   tier: Tier;
 };
 

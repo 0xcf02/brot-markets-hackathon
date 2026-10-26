@@ -13,6 +13,7 @@ import { injectCampaign } from "./campaigns";
 import type { BrotErrorName } from "./errors";
 import { DEFAULT_PARAMS, initConfig, join, newId, readCampaign, setTeam } from "./flows";
 import * as I from "./instructions";
+import * as I25 from "./instructions-25";
 import * as P from "./program";
 import { FIXTURES, STAKE_POOL_OFFSETS as AT, fixtureBytes, setClock, setFixture } from "./readers";
 import { setMainnetEpochSchedule as mainnetSchedule, setRawAccount } from "./readers";
@@ -143,7 +144,7 @@ describe("readers match fixtures: StakeAtLeast reads the captured vote account",
 });
 
 describe("readers match fixtures: a StakePoolTvlAtLeast opening on the JitoSOL bytes", () => {
-  /** A free team opening measuring `epoch`, with the clock at `clock` and the pool as `state`. */
+  /** A free team opening (a house opening, Sprint 25) measuring `epoch`, with the clock at `clock` and the pool as `state`. */
   async function open(o: { target?: bigint; epoch?: bigint; clock?: bigint; state?: PoolState; bytes?: Uint8Array }) {
     const w = await createWorld();
     const [team] = await setTeam(w, (await initConfig(w)).admin, 1);
@@ -153,11 +154,7 @@ describe("readers match fixtures: a StakePoolTvlAtLeast opening on the JitoSOL b
     if (o.bytes) setRawAccount(w.client, pool, o.bytes, P.STAKE_POOL_PROGRAM_ID);
     const args = { id: newId(), kind: P.ReaderKind.StakePoolTvlAtLeast, feedId: new Uint8Array(32) };
     const terms = { target: o.target ?? GOAL, epoch: o.epoch ?? E, deadlineAt: now(w.client) + 7n * P.DAY };
-    const ix = await I.openCampaignIx(
-      team!,
-      { ...args, ...terms, tier: P.Tier.None, maxLamports: 0n },
-      { metric: pool },
-    );
+    const ix = await I25.houseOpenIx(team!, { ...args, ...terms, maxLamports: 0n }, { metric: pool });
     return { w, sent: await send(w, [ix]), campaign: await P.campaignPda(args.id) };
   }
   test("opens one minimum distance (1%, rounded up) above the higher total, and refuses nearer", async () => {
