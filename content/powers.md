@@ -44,11 +44,11 @@ parameters into sections, each changed by the admin alone, for new campaigns onl
 
 | Section            | Limit in the next program's code                                                                                                                                                                                                        |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Fees and entries   | Brot's fee at most 10% of the losing side, the one-sided fee at most 1%, a minimum entry of US$1 to US$100 converted to SOL at each opening's price, at most 10,000 open campaigns; a sealed entry's floor of US$1 to US$5,000, with 90% to 100% of what it pays in the pot. |
+| Fees and entries   | Brot's fee at most 10% of the losing side, the one-sided fee at most 1%, a minimum entry of US$1 to US$100 converted to SOL at each opening's price, an alert when more than a set number of campaigns are open (no limit on how many); a sealed entry's floor of US$1 to US$5,000, with 90% to 100% of what it pays in the pot. |
 | Opening tiers      | One to three tiers, each priced US$1 to US$50,000, with 70% to 100% of the price as the prize and a creator share of at most 2%. A paid opening pays its tier's exact price.                                                            |
 | Schedule           | The shortest campaign from 15 minutes to a year; entries close before the deadline by a share of the duration that is never zero and at most half; a review window from an hour to 30 days; each contest stage from an hour to 30 days. |
 | Limits             | Sponsor and seeder amounts at most US$1,000,000 each, 1 to 10 sponsors a campaign, a Turbo surcharge of at most 20% and a Turbo fee of at most 50%, vouchers valid a day to a year, a house share of at most 2% in kinds among the six, at most 1,000 opening credits of each tier. |
-| Roles and switches | Three roles, each a key or none; the kinds switched on are among the six kinds; per-kind parameters with no limit in the code yet.                                                                                                      |
+| Roles and switches | Three roles, each a key or none, and never one key for two of them, a team key or the admin; the kinds switched on are among the six kinds; per-kind parameters with no limit in the code yet. |
 
 The next program reads the schedule and the kinds switched on, the house opener, the credits authority, the feature
 switches, the house's share and kinds, and the credits' ceilings. The voucher authority, the sponsor, seeder, Turbo
@@ -65,8 +65,10 @@ In the next program a team key opens only house campaigns, free and with no priz
 cancels any house campaign before its first entry, as the house opener does; the creator share of a house campaign goes
 to Brot's fee vault with the fee. No team key confirms, voids or contests a campaign it opened: another team key does,
 or the review window ends. A partner with credits opens a campaign free, one
-credit each, counted toward the cap on open campaigns, until its credits expire (2027-03-16 for the first round); a
-cancel spends the credit. The admin can do what the credits authority does.
+credit each, until its credits expire (2027-03-16 for the first round); a cancel spends the credit. The admin can do
+what the credits authority does, and on mainnet only the admin's multisig grants credits. There is no limit on how
+many campaigns are open at once. The admin opens no campaign of any kind and decides no contest on a campaign it
+opened. Taking a partner's credits back always works, even with credits switched off.
 
 ## The plan for mainnet
 
