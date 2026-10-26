@@ -10,13 +10,15 @@
  *          (`brot-funding:<program>:<later>`: a newer batch supersedes this plan). Since the third round only the
  *          payer's and the vault's own acts count: a stranger's memo in a transaction touching the payer never blocks
  *          a plan. A transaction the node does not return, or cannot return in a version this client
- *          reads, refuses the plan too: what cannot be read cannot be ruled out. The three transfer programs share one
+ *          reads, refuses the plan too: what cannot be read cannot be ruled out. Since the fourth round a failed read
+ *          (a 429, a timeout, no record yet) is retried with a doubling wait, a few times and 3.5 s at most, before it
+ *          refuses, naming the signature, so a flood of dust delays a signer, never stops it for long or skips a read. The three transfer programs share one
  *          operations wallet, so each prefix is told apart exactly (`brot-bd:` is never `brot-sponsor-bd:`). And the
  *          funding guard: the batch's own funding transfers, read back at `confirmed`, from the multisig vault, covering
  *          what the batch needs in SOL and, for the BD's fixed pay, in USDC of the plan's mint (decision D); each
  *          signature counted once. Reads only.
- * Version: 0.3.0 (the third fix round: only the payer's and the vault's acts count; 0.2.0: `confirmed`, superseded
- *          plans, the USDC account's history)
+ * Version: 0.3.1 (the fourth round: bounded retries; 0.3.0, only the payer's and the vault's acts count; 0.2.0:
+ *          `confirmed`, superseded plans, the USDC account's history)
  * Sprint:  31 (the payout pipeline)
  */
 import { address, signature as toSignature, type Signature } from "@solana/kit";
@@ -62,8 +64,40 @@ function refusalOf(program: PayoutProgram, plan: CheckedPlan, tx: RpcTransaction
   return later ? `the multisig's funding of the later batch ${later.batch}: this plan is superseded` : null;
 }
 
+/** How a failed read is retried: a few attempts, a doubling wait, a capped total (the fourth round). */
+export type Retry = { attempts: number; firstWaitMs: number; wait: (ms: number) => Promise<void> };
+export const RETRY: Retry = { attempts: 4, firstWaitMs: 500, wait: (ms) => Bun.sleep(ms) };
+
+/**
+ * One transaction read, retried while the node fails (a 429, a timeout) or has no record yet, at most
+ * `attempts` times, waiting 0.5, 1 then 2 s (3.5 s in all by default). Fail closed: a transaction that cannot be read
+ * after the retries, or that the node cannot return in a version this client reads, refuses the plan, by its signature.
+ */
+async function readOrRefuse(rpc: SolanaRpc, signature: string, timeoutMs: number, retry: Retry) {
+  let why = "the node has no record of it";
+  for (let attempt = 1; attempt <= retry.attempts; attempt += 1) {
+    const tx = await readTransaction(rpc, signature, timeoutMs, COMMITMENT);
+    if (tx !== null && isUnreadable(tx)) {
+      why = "the node cannot return it in a version this client reads";
+      break;
+    }
+    if (tx !== null && !isFailed(tx)) return tx as RpcTransaction;
+    why = tx === null ? "the node has no record of it" : `the read failed (${tx.failed})`;
+    if (attempt < retry.attempts) await retry.wait(retry.firstWaitMs * 2 ** (attempt - 1));
+  }
+  throw new PlanRefused(
+    `the payer's transaction ${signature} could not be read (${why}, ${retry.attempts} attempts), so a replay ` +
+      "cannot be ruled out: nothing sent; run it again later",
+  );
+}
+
 /** One address's signatures back to the plan's prepare slot, each transaction's memos checked. */
-async function guard(rpc: SolanaRpc, plan: CheckedPlan, at: string, o: { timeoutMs: number; pageSize: number }) {
+async function guard(
+  rpc: SolanaRpc,
+  plan: CheckedPlan,
+  at: string,
+  o: { timeoutMs: number; pageSize: number; retry: Retry },
+) {
   const program = PROGRAMS[plan.program];
   const floor = BigInt(plan.prepare_slot);
   let before: Signature | undefined;
@@ -80,13 +114,9 @@ async function guard(rpc: SolanaRpc, plan: CheckedPlan, at: string, o: { timeout
     for (const s of page) {
       if (BigInt(s.slot) < floor) return read;
       if (s.err !== null) continue;
-      const tx = await readTransaction(rpc, s.signature, o.timeoutMs, COMMITMENT);
-      if (tx === null || isUnreadable(tx) || isFailed(tx))
-        throw new PlanRefused(
-          `the payer's transaction ${s.signature} could not be read, so a replay cannot be ruled out: nothing sent`,
-        );
+      const tx = await readOrRefuse(rpc, s.signature, o.timeoutMs, o.retry);
       read += 1;
-      const why = refusalOf(program, plan, tx as RpcTransaction);
+      const why = refusalOf(program, plan, tx);
       if (why !== null)
         throw new PlanRefused(`${s.signature} carries ${why}; record it, never sign this plan again: nothing sent`);
     }
@@ -98,9 +128,9 @@ async function guard(rpc: SolanaRpc, plan: CheckedPlan, at: string, o: { timeout
 export async function replayCheck(
   rpc: SolanaRpc,
   plan: CheckedPlan,
-  options: { timeoutMs?: number; pageSize?: number } = {},
+  options: { timeoutMs?: number; pageSize?: number; retry?: Retry } = {},
 ): Promise<{ read: number }> {
-  const o = { timeoutMs: options.timeoutMs ?? 20_000, pageSize: options.pageSize ?? 1_000 };
+  const o = { timeoutMs: options.timeoutMs ?? 20_000, pageSize: options.pageSize ?? 1_000, retry: options.retry ?? RETRY };
   let read = await guard(rpc, plan, plan.payer, o);
   if (plan.usdc !== undefined) read += await guard(rpc, plan, plan.usdc.source, o);
   return { read };
