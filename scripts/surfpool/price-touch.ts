@@ -1,10 +1,10 @@
 /**
  * Purpose: the Surfpool run of the price reader, the criterion Sprint 01 carried to Sprint 03: on a
- *          mainnet fork, a team campaign is opened on SOL/USD's sponsored account; resolving it is
+ *          mainnet fork, a house campaign is opened on SOL/USD's sponsored account; resolving it is
  *          refused while the price has not crossed the target; a scenario then moves the price across
  *          it and `resolve_campaign` records YES with its `CampaignResolved` event.
- * Version: 0.0.1
- * Sprint:  03 (readers and resolution)
+ * Version: 0.0.2 (Sprint 25: the house opener opens it, `house_open_campaign`)
+ * Sprint:  03 (readers and resolution); 25
  *
  * Run `bun run scripts/surfpool/price-touch.ts` after `bun run build:program`, with `surfpool` on
  * PATH (or SURFPOOL_BIN). CI installs 1.6.0 pinned by SHA-256 and sets SURFPOOL_EXPECTED_VERSION.
@@ -46,7 +46,7 @@ async function run(s: Surfnet) {
   const authority = await C.fundedSigner(rpc, 10n);
   const installed = await installProgram(rpc, authority.address);
   say("program", `${P.PROGRAM_ID} installed keylessly: ${installed.bytes} bytes, sha256 ${installed.sha256}`);
-  const { admin, teamKey } = await C.configureProgram(rpc, authority);
+  const { admin, teamKey, opener } = await C.configureProgram(rpc, authority);
   const config = await C.readConfig(rpc);
   C.expectEqual("config.admin", config.admin, admin.address);
   C.expectEqual("config.team[0]", config.team[0], teamKey.address);
@@ -73,18 +73,19 @@ async function run(s: Surfnet) {
   const target = (p0 * TARGET_PERCENT) / 100n;
   const deadlineAt = (await clock(rpc)).unixTimestamp + 7n * P.DAY;
   const terms = { feedId: P.SOL_USD_FEED_ID, direction: P.Direction.Above, target, deadlineAt };
-  const opened = await C.openTeamPriceCampaign(rpc, authority, teamKey, terms);
-  C.expectOk(opened.sent, "user_open_campaign");
+  const opened = await C.openHousePriceCampaign(rpc, authority, opener, terms);
+  C.expectOk(opened.sent, "house_open_campaign");
   const campaign = await C.readCampaign(rpc, opened.campaign);
   C.expectEqual("campaign.status", campaign.status, P.Status.Open);
   C.expectEqual("campaign.metric_account", campaign.metric_account, SOL_USD);
   C.expectEqual("campaign.target", campaign.target, target);
   C.expectEqual("campaign.price_exponent", campaign.price_exponent, forked.exponent);
-  // A team key's opening is recorded as origin House since Sprint 23 (v1: creator_is_team).
+  // The house's opening is origin House, its creator the house opener (Sprint 25).
   C.expectEqual("campaign.origin", campaign.origin, P.Origin.House);
+  C.expectEqual("campaign.creator", campaign.creator, opener.address);
   const openedEvent = opened.sent.events.find((e) => e.name === "CampaignOpened");
-  C.expectThat(openedEvent?.data.seq === 0n, "user_open_campaign emitted no CampaignOpened with seq 0");
-  say("open", `team campaign ${opened.campaign}: SOL/USD above ${target} (price ${p0}), free; CampaignOpened`);
+  C.expectThat(openedEvent?.data.seq === 0n, "house_open_campaign emitted no CampaignOpened with seq 0");
+  say("open", `house campaign ${opened.campaign}: SOL/USD above ${target} (price ${p0}), free; CampaignOpened`);
 
   // Before the move: a proof valid in all but the touch, published inside the campaign's window.
   await clockPast(rpc, campaign.opens_at as bigint);
@@ -128,7 +129,7 @@ const surfnet = await startSurfnet().catch((error: Error) => {
 });
 try {
   await run(surfnet);
-  say("pass", "the price reader ran inside user_open_campaign and resolve_campaign on Surfpool's model");
+  say("pass", "the price reader ran inside house_open_campaign and resolve_campaign on Surfpool's model");
   surfnet.stop();
   process.exit(0);
 } catch (error) {
