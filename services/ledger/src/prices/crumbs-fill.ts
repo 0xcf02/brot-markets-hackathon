@@ -7,9 +7,10 @@
  *          the filled part. A row the indexer held, or with a join the price ledger cannot value, is held with the
  *          reason: never valued at zero. Reads the indexer's file (read-only, the caller opens it) and the price ledger;
  *          writes nothing. The Crumbs themselves (1 per US$1) and their balance are Sprint 32's, shown to the owner only.
- *          The price limits are the config's (`params`, valuation.ts's `paramsFromConfig`).
- * Version: 0.0.2 (the fix round: the config's price limits)
- * Sprint:  31 (the price ledger)
+ *          The price limits are the config's (`params`, valuation.ts's `paramsFromConfig`). Since Sprint 32, one baker's
+ *          rows alone, for the owner's own balance (crumbs/accrual.ts).
+ * Version: 0.0.3 (Sprint 32: one baker's rows; 0.0.2, the config's price limits)
+ * Sprint:  31 (the price ledger); 32
  */
 import type { Database } from "bun:sqlite";
 
@@ -39,9 +40,18 @@ type InputRow = {
   reason: string | null;
 };
 
-/** Every Crumbs input of the indexer's file, with its missing prices filled where the price ledger can. */
-export function fillCrumbsInputs(indexer: { db: Database }, prices: Store, params: ValuationParams): FilledInput[] {
-  const rows = indexer.db.query("SELECT * FROM crumbs_inputs ORDER BY campaign, opening, baker").all() as InputRow[];
+/** Every Crumbs input of the indexer's file (or `baker`'s only), with its missing prices filled where the ledger can. */
+export function fillCrumbsInputs(
+  indexer: { db: Database },
+  prices: Store,
+  params: ValuationParams,
+  baker?: string,
+): FilledInput[] {
+  const rows = (
+    baker === undefined
+      ? indexer.db.query("SELECT * FROM crumbs_inputs ORDER BY campaign, opening, baker").all()
+      : indexer.db.query("SELECT * FROM crumbs_inputs WHERE baker = ? ORDER BY campaign, opening").all(baker)
+  ) as InputRow[];
   const missing = indexer.db.prepare(
     `SELECT amount, block_time FROM entries WHERE campaign = ? AND opening = ? AND baker = ? AND side = ?
        AND price_missing = 1 AND late = 0 AND is_seeder = 0 AND is_voucher = 0 ORDER BY seq`,

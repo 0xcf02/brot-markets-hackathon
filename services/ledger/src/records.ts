@@ -10,9 +10,10 @@
  *          predecessor's. `verifyChain` re-checks every row's place, link, time, hash and signature, and runs inside
  *          every nightly backup; the chain's head (`chainHead`) is published with each backup and on the system journal
  *          (`checkHead`). `nextLink` is what a signer reads before it signs (Sprint 33's panel). Who may sign is the
- *          caller's `authorized`. Holds no key.
- * Version: 0.2.0 (the second fix round: the place and the predecessor signed, the time increasing)
- * Sprint:  31 (the ledger service)
+ *          caller's `authorized`. Holds no key. Since Sprint 32, `readRecords` gives each row with its record's body,
+ *          for the registries that project their state from the log (bd/registry.ts, bd/sponsors.ts).
+ * Version: 0.3.0 (Sprint 32: the rows read back with their bodies; 0.2.0, the place and the predecessor signed)
+ * Sprint:  31 (the ledger service); 32
  */
 import { createHash } from "node:crypto";
 import { address, getBase58Encoder, getPublicKeyFromAddress, verifySignature, type SignatureBytes } from "@solana/kit";
@@ -75,7 +76,7 @@ export function nextLink(store: Store): Link {
 }
 
 /** Whether `signature` (base58) is `signer`'s Ed25519 signature of `message`'s UTF-8 bytes. */
-async function signedBy(r: SignedRecord): Promise<boolean> {
+export async function signedBy(r: SignedRecord): Promise<boolean> {
   try {
     const key = await getPublicKeyFromAddress(address(r.signer));
     const bytes = getBase58Encoder().encode(r.signature) as unknown as SignatureBytes;
@@ -160,6 +161,32 @@ export async function verifyChain(store: Store, domain: string): Promise<number 
     link = { seq: row.seq + 1, prevHash: row.hash, lastAt: row.at };
   }
   return null;
+}
+
+/** A recorded row with the record its signed text carries (Sprint 32: the registries read their log through it). */
+export type RecordRow = { seq: number; kind: string; subject: string; at: number; body: unknown; signer: string };
+
+/** The record a signed text carries, before its checks (`appendRecord` makes them): its lines after the first. */
+export function recordOfText(message: string): RecordBody | null {
+  try {
+    const parsed = JSON.parse(message.slice(message.indexOf("\n") + 1)) as RecordBody;
+    return parsed !== null && typeof parsed === "object" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Every row of the log, in order, with its record's body (rows only `appendRecord` wrote, so each parses). */
+export function readRecords(store: Store): RecordRow[] {
+  const rows = store.db.query("SELECT seq, kind, subject, at, message, signer FROM records ORDER BY seq").all() as {
+    seq: number;
+    kind: string;
+    subject: string;
+    at: number;
+    message: string;
+    signer: string;
+  }[];
+  return rows.map((r) => ({ ...r, body: recordOfText(r.message)?.body ?? null }));
 }
 
 /** The chain's last row, published with each backup; null for an empty log. */

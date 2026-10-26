@@ -9,9 +9,10 @@
  *          deploy/vps/runbooks/ledger-price-stale.md). The payout ledgers are the commands' (scripts/payouts/), which a
  *          person runs; the service never prepares, signs or sends a payout and holds no key that can move money (A-1).
  *          Logs one JSON line per price read that wrote or failed, with names and counts only, never a URL, a key or a
- *          wallet.
- * Version: 0.1.0 (the fix round: the genesis check, the stale alert)
- * Sprint:  31 (the ledger service)
+ *          wallet. Since Sprint 32, with LEDGER_INDEXER_PATH (the indexer's file, opened read-only; how the server
+ *          shares it is G-server's), the Crumbs routes (crumbs/routes.ts), which log nothing.
+ * Version: 0.2.0 (Sprint 32: the Crumbs routes; 0.1.0, the genesis check and the stale alert)
+ * Sprint:  31 (the ledger service); 32
  *
  * Run: LEDGER_DATA_DIR=/path/outside/repo LEDGER_PRICE_RPC_URL_FILE=... bun services/ledger/src/main.ts
  */
@@ -21,10 +22,12 @@ import { rpcFor } from "@brot/sdk/read";
 import { createAlerter } from "../../keeper/src/alert";
 import { checkCluster } from "../../keeper/src/cluster-check";
 import { loadLedgerConfig } from "./config";
+import { createCrumbsRoutes } from "./crumbs/routes";
 import { BD, CRUMBS, fileOf, LEVAIN, PRICES, SPONSORS } from "./domains";
 import { createPriceRecorder, PRICE_STALE_SECONDS } from "./prices/recorder";
 import { chainSource, hermesSource, type PriceSource } from "./prices/sources";
 import { createLedgerHandler, serveLedger } from "./server";
+import { openIndexer } from "./statements/facts";
 import { openDomain } from "./store";
 
 const config = loadLedgerConfig();
@@ -58,6 +61,13 @@ const kept = [
 const prices = kept[0]!.store;
 const recorder = source ? createPriceRecorder(prices, source) : null;
 const alerter = createAlerter();
+const crumbs =
+  config.indexerPath === null
+    ? null
+    : createCrumbsRoutes({
+        ...{ indexer: openIndexer(config.indexerPath), prices, crumbs: kept[3]!.store, cluster: config.cluster },
+        now: () => Math.floor(Date.now() / 1_000),
+      });
 
 serveLedger(
   createLedgerHandler({
@@ -67,6 +77,7 @@ serveLedger(
     adminToken: config.adminToken,
   }),
   { hostname: config.host, port: config.port },
+  crumbs,
 );
 log({
   event: "start",
@@ -74,6 +85,7 @@ log({
   priceSource: config.priceSource,
   cluster: config.cluster,
   pollMs: config.pricePollMs,
+  crumbs: crumbs !== null,
 });
 
 if (recorder)
