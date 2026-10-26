@@ -50,10 +50,11 @@ export function openInputs(flags: Flags, o: { writeCrumbs?: boolean } = {}) {
   const keep = <T extends { close(): void }>(store: T): T => (opened.push(store), store);
   try {
     const indexer = keep(F.openIndexer(existing(flags, "indexer"), cluster));
-    const prices = keep(openDomain(at("prices.sqlite"), PRICES));
-    const bd = keep(openDomain(at("bd.sqlite"), BD, { readonly: true }));
-    const sponsors = keep(openDomain(at("sponsors.sqlite"), SPONSORS, { readonly: true }));
-    const crumbs = keep(openDomain(at("crumbs.sqlite"), CRUMBS, { readonly: o.writeCrumbs !== true }));
+    // Each ledger file bound to the same cluster (the third review): a devnet run never writes a mainnet data dir.
+    const prices = keep(openDomain(at("prices.sqlite"), PRICES, { cluster }));
+    const bd = keep(openDomain(at("bd.sqlite"), BD, { readonly: true, cluster }));
+    const sponsors = keep(openDomain(at("sponsors.sqlite"), SPONSORS, { readonly: true, cluster }));
+    const crumbs = keep(openDomain(at("crumbs.sqlite"), CRUMBS, { readonly: o.writeCrumbs !== true, cluster }));
     /**
      * Runs `work` in one read transaction of the indexer's file, its place and price limits read inside it; a
      * PRICE_MISSING join is valued and frozen only once older than the settle window (prices/frozen.ts).

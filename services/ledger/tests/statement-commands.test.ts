@@ -1,13 +1,14 @@
 /**
  * Purpose: the statement, Crumbs and Levain commands on files (Sprint 32; scripts/statements/, scripts/crumbs/,
- *          scripts/levain/), no cluster: a BD statement written as the payout pipeline's input (read back by Sprint 31's
- *          own `parseEarned`) with its detail, both new files with mode 0600, never over an earlier run's, carrying the
- *          cluster's genesis hash; an indexer file named as another cluster's, a data directory without its files and
- *          an unknown BD refused by name; one BD's own detail written alone with `--bd` (the privacy review), refused
- *          with another program; a week closed, its summary naming no wallet; the snapshot written privately, a cutoff
- *          other than 2027-03-16 marked a rehearsal by its name and inside; and the Levain packages written with the
- *          transaction step named as off until `credits_set`'s SDK builder lands, and built when one is injected.
- * Version: 0.2.0 (the second review: `--cluster`; 0.1.0, `--bd`, the rehearsal marked)
+ *          scripts/levain/), no cluster: a BD statement written as the payout pipeline's input (read back by Sprint
+ *          31's own `parseEarned`) with its detail, both new files with mode 0600, never over an earlier run's,
+ *          carrying the cluster's genesis hash; an indexer file named as another cluster's (a mainnet fork's as
+ *          mainnet's too), a data directory bound to another cluster or without its files, and an unknown BD refused by
+ *          name; one BD's own detail written alone with `--bd` (the privacy review), refused with another program; a
+ *          week closed, its summary naming no wallet; the snapshot written privately, a cutoff other than 2027-03-16
+ *          marked a rehearsal by its name and inside; and the Levain packages written with the transaction step named
+ *          as off until `credits_set`'s SDK builder lands, and built when one is injected.
+ * Version: 0.3.0 (the third review: the data directory's cluster, a fork; 0.2.0, `--cluster`)
  * Sprint:  32 (BD commissions, Levain goals and Crumbs)
  */
 import { afterAll, describe, expect, test } from "bun:test";
@@ -24,15 +25,20 @@ import { BD, CRUMBS, fileOf, LEVAIN, PRICES, SPONSORS } from "../src/domains";
 import { parseEarned } from "../src/payouts/earned";
 import { storePrice } from "../src/prices/recorder";
 import { openDomain } from "../src/store";
+import { FORK } from "../../indexer/src/cluster";
 import { creditsSet } from "../../indexer/tests/fake-chain-v5";
+import { GENESIS } from "../../keeper/src/cluster-check";
 import { addr, Chain, configWith, DAY, FEB, LOCAL_GENESIS, SOL, teamKey, USD } from "./statement-kit";
 
 const root = mkdtempSync(join(tmpdir(), "brot-statements-"));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 const [CREATOR, BD_WALLET, KOL] = [addr(1), addr(2), addr(3)];
 
-async function dataDir(name: string) {
+/** A data directory bound to the local cluster, its indexer file stamped `stamp` (a local cluster's by default). */
+async function dataDir(name: string, stamp = LOCAL_GENESIS) {
   const dir = join(root, name);
+  const open = (file: string, spec: Parameters<typeof openDomain>[1]) =>
+    openDomain(fileOf(dir, file), spec, { cluster: "local" });
   const indexerPath = join(dir, "indexer.sqlite");
   const { mkdirSync } = await import("node:fs");
   mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -47,8 +53,8 @@ async function dataDir(name: string) {
     ...{ finalizedAt: FEB + 3 * DAY, collectedAt: FEB + 3 * DAY + 60 },
   });
   chain.add(FEB + 9 * DAY, [configWith()]);
-  (await chain.indexer(indexerPath)).close();
-  const prices = openDomain(fileOf(dir, "prices.sqlite"), PRICES);
+  (await chain.indexer(indexerPath, stamp)).close();
+  const prices = open("prices.sqlite", PRICES);
   storePrice(
     prices,
     {
@@ -63,7 +69,7 @@ async function dataDir(name: string) {
   );
   prices.close();
   const team = await teamKey();
-  const bd = openDomain(fileOf(dir, "bd.sqlite"), BD);
+  const bd = open("bd.sqlite", BD);
   for (const [kind, body, at] of [
     ["bd.register", { payout_wallet: BD_WALLET, referred_by: null }, FEB + 100],
     ["bd.link", { creator: CREATOR }, FEB + 200],
@@ -75,7 +81,7 @@ async function dataDir(name: string) {
     ["crumbs.sqlite", CRUMBS],
     ["levain.sqlite", LEVAIN],
   ] as const)
-    openDomain(fileOf(dir, file), spec).close();
+    open(file, spec).close();
   return { dir, indexerPath };
 }
 
@@ -115,6 +121,16 @@ describe("the statement commands", () => {
     await expect(
       writeCommand(["--program", "bd", ...IN(indexerPath, dir, "devnet"), "--out", join(root, "x")]),
     ).rejects.toThrow("another cluster than devnet");
+    // A devnet indexer file with a data directory bound to the local cluster, and a mainnet fork's file named as
+    // mainnet's: both refused (the third review).
+    const devnet = await dataDir("devnet-index", GENESIS.devnet);
+    await expect(
+      writeCommand(["--program", "bd", ...IN(devnet.indexerPath, devnet.dir, "devnet"), "--out", join(root, "y")]),
+    ).rejects.toThrow("cluster is local, not devnet");
+    const fork = await dataDir("fork-index", `${FORK}${GENESIS.mainnet}`);
+    await expect(
+      writeCommand(["--program", "bd", ...IN(fork.indexerPath, fork.dir, "mainnet"), "--out", join(root, "z")]),
+    ).rejects.toThrow("another cluster than mainnet");
     // One BD's own detail, to send to that BD alone: no statement file, no other BD's lines.
     const own = await writeCommand([...argv, "--bd", "bd-1"].map((a) => (a === out ? join(root, "bd-1-out") : a)));
     const ownPath = own.split("Written (mode 0600): ")[1]!.trim();

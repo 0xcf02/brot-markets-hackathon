@@ -9,9 +9,10 @@
  *          deploy/vps/runbooks/ledger-price-stale.md). The payout ledgers are the commands' (scripts/payouts/), which a
  *          person runs; the service never prepares, signs or sends a payout and holds no key that can move money (A-1).
  *          Logs one JSON line per price read that wrote or failed, with names and counts only, never a URL, a key or a
- *          wallet. Since Sprint 32, with LEDGER_INDEXER_PATH (the indexer's file, opened read-only; how the server
- *          shares it is G-server's), the Crumbs routes (crumbs/routes.ts), which log nothing.
- * Version: 0.2.0 (Sprint 32: the Crumbs routes; 0.1.0, the genesis check and the stale alert)
+ *          wallet. Since Sprint 32, with LEDGER_INDEXER_PATH (the indexer's file, opened read-only and refused unless
+ *          built from LEDGER_CLUSTER; how the server shares it is G-server's), the Crumbs routes (crumbs/routes.ts),
+ *          which log nothing; and each domain file bound to LEDGER_CLUSTER (store.ts), another cluster's refused.
+ * Version: 0.2.0 (Sprint 32: the Crumbs routes, the cluster binding; 0.1.0, the genesis check and the stale alert)
  * Sprint:  31 (the ledger service); 32
  *
  * Run: LEDGER_DATA_DIR=/path/outside/repo LEDGER_PRICE_RPC_URL_FILE=... bun services/ledger/src/main.ts
@@ -57,7 +58,10 @@ const kept = [
   { file: "sponsors.sqlite", spec: SPONSORS },
   { file: "crumbs.sqlite", spec: CRUMBS },
   { file: "levain.sqlite", spec: LEVAIN },
-].map(({ file, spec }) => ({ file, spec, store: openDomain(fileOf(config.dataDir, file), spec) }));
+].map(({ file, spec }) => ({
+  ...{ file, spec },
+  store: openDomain(fileOf(config.dataDir, file), spec, { cluster: config.cluster }), // bound to LEDGER_CLUSTER
+}));
 const prices = kept[0]!.store;
 const recorder = source ? createPriceRecorder(prices, source) : null;
 const alerter = createAlerter();

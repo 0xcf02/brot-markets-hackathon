@@ -1,19 +1,21 @@
 /**
  * Purpose: whether a linked creator delivered in a month (V5-PROGRAM-SPEC 1.0 §9.4; D19; Sprint 32): it opened a new
- *          campaign in it, or one of its long campaigns (opened before the month's window) had, in it, at least US$2,000
- *          of entries and at least 20 new wallets [FD; the founders' "and": the entries need not all be the new
- *          wallets']. Read so that a later fact never reverses a decided month, since a month decides whether a link
- *          lives on and a later campaign's commission rests on that [PROP]: any opening counts, even one cancelled later
- *          (a cancel costs Brot's opening fee or burns a credit); a join counts by its block time whatever its later
- *          lateness; a wallet is new when it never joined the creator's campaigns before the month. The long-campaign
- *          test counts the joins the volume counts (no seeder, voucher, creator, house or team key, nor the BD's wallets
- *          from their time), each at its `usd_micros` or the price ledger's frozen price; a month that only an unpriced
- *          join could make a delivery is held with the reason, never guessed. An opening or a join without a block time
- *          is placed by the known times around it (facts.ts's `timeBounds`): after the month it does not touch it,
- *          before it it counts as before, and only one that may fall in the month holds it (the second review: a later
- *          event without a time used to hold every month of the link, a decided one too). Only openings by the creator
- *          outside the team count (P-3). Pure but for freezing values.
- * Version: 0.2.0 (the second review: events without a block time placed by their bounds)
+ *          campaign in it, or one of its long campaigns (opened before the month's window) had, in it, at least
+ *          US$2,000 of entries and at least 20 new wallets [FD; the founders' "and": the entries need not all be the
+ *          new wallets']. Read so that a later fact never reverses a decided month, since a month decides whether a
+ *          link lives on and a later campaign's commission rests on that [PROP]: any opening counts, even one cancelled
+ *          later (a cancel costs Brot's opening fee or burns a credit); a join counts by its block time whatever its
+ *          later lateness; a wallet is new when it never joined the creator's campaigns before the month. The
+ *          long-campaign test counts the joins the volume counts (no seeder, voucher, creator, house or team key, nor
+ *          the BD's wallets from their time), each at its `usd_micros` or the price ledger's frozen price; a month that
+ *          only an unpriced join could make a delivery is held with the reason, never guessed. An opening or a join
+ *          without a block time is placed by the known times around it (facts.ts's `timeBounds`): after the month it
+ *          does not touch it, before it it counts as before, and only one that may fall in the month holds it (the
+ *          second review: a later event without a time used to hold every month of the link, a decided one too); a
+ *          wallet is new only when its first join cannot fall before the month, and a month that only such an uncertain
+ *          wallet could make a delivery is held (the third review). Only openings by the creator outside the team count
+ *          (P-3). Pure but for freezing values.
+ * Version: 0.3.0 (the third review: a wallet's newness by its bounds; 0.2.0, events placed by their bounds)
  * Sprint:  32 (BD commissions, Levain goals and Crumbs)
  */
 import type { ValuationParams } from "../prices/valuation";
@@ -30,8 +32,8 @@ export type Delivery = { state: "delivered" | "missed" } | { state: "held"; reas
 export type CreatorView = {
   campaigns: Campaign[];
   joins: Map<string, Join[]>;
-  /** Each wallet's first join: its block time, or for a join without one the latest it can be (its bounds' ceiling). */
-  firstSeen: Map<string, number>;
+  /** The earliest and the latest each wallet's first join can be (a join without a block time counts by its bounds). */
+  firstSeen: Map<string, { lo: number; hi: number }>;
   /** The joins without a block time, by their bounds. */
   untimed: Untimed[];
 };
@@ -49,13 +51,15 @@ const placeOf = (u: Untimed | null, w: Window) =>
 export function creatorView(creator: string, all: readonly Campaign[], joins: Map<string, Join[]>): CreatorView {
   const campaigns = all.filter((c) => c.creator === creator && !c.team && c.origin !== "House");
   const own = new Map(campaigns.map((c) => [keyOf(c), joins.get(keyOf(c)) ?? []]));
-  const firstSeen = new Map<string, number>();
+  const firstSeen = new Map<string, { lo: number; hi: number }>();
   const untimed: Untimed[] = [];
   for (const list of own.values())
     for (const j of list) {
-      const at = j.blockTime ?? j.within?.ceil ?? null;
       if (j.blockTime === null) untimed.push(j.within ?? { floor: null, ceil: null });
-      if (at !== null && at < (firstSeen.get(j.baker) ?? Infinity)) firstSeen.set(j.baker, at);
+      const lo = j.blockTime ?? j.within?.floor ?? -Infinity;
+      const hi = j.blockTime ?? j.within?.ceil ?? Infinity;
+      const seen = firstSeen.get(j.baker) ?? { lo: Infinity, hi: Infinity };
+      firstSeen.set(j.baker, { lo: Math.min(seen.lo, lo), hi: Math.min(seen.hi, hi) });
     }
   return { campaigns, joins: own, firstSeen, untimed };
 }
@@ -63,7 +67,8 @@ export function creatorView(creator: string, all: readonly Campaign[], joins: Ma
 /** The long-campaign test of one campaign in the window: delivered, missed, or held. */
 function longTest(view: CreatorView, c: Campaign, w: Window, excluded: Excluded, prices: Store, p: ValuationParams) {
   let [priced, unpriced] = [0n, 0];
-  const fresh = new Set<string>();
+  const [fresh, maybe] = [new Set<string>(), new Set<string>()];
+  const start = monthStart(w.month);
   for (const j of view.joins.get(keyOf(c)) ?? []) {
     if (j.voucher || j.seeder || j.creator || j.house || leftOut(excluded, j.baker, j.blockTime)) continue;
     if (j.blockTime === null) {
@@ -71,19 +76,22 @@ function longTest(view: CreatorView, c: Campaign, w: Window, excluded: Excluded,
       return { state: "held", reason: `a join of ${c.address} has no block time and may fall in ${w.month}` } as const;
     }
     if (j.blockTime < w.from || j.blockTime >= w.to) continue;
-    if ((view.firstSeen.get(j.baker) ?? j.blockTime) >= monthStart(w.month)) fresh.add(j.baker);
+    // New only when its first join cannot be before the month; unknown when a join without a time may be (the third
+    // review: the ceiling alone guessed toward a delivery).
+    const seen = view.firstSeen.get(j.baker) ?? { lo: j.blockTime, hi: j.blockTime };
+    if (seen.lo >= start) fresh.add(j.baker);
+    else if (seen.hi >= start) maybe.add(j.baker);
     const v = valueOf(j, prices, p);
     if ("held" in v) unpriced += 1;
     else priced += v.usdMicros;
   }
-  if (fresh.size < DELIVERY_MIN_NEW_WALLETS) return { state: "missed" } as const;
+  const held = (reason: string) => ({ state: "held", reason }) as const;
+  if (fresh.size + maybe.size < DELIVERY_MIN_NEW_WALLETS) return { state: "missed" } as const;
+  if (priced < DELIVERY_MIN_USD_MICROS && unpriced === 0) return { state: "missed" } as const;
+  if (fresh.size < DELIVERY_MIN_NEW_WALLETS)
+    return held(`a wallet's first join on the creator's campaigns has no block time: it may be new in ${w.month}`);
   if (priced >= DELIVERY_MIN_USD_MICROS) return { state: "delivered" } as const;
-  return unpriced > 0
-    ? ({
-        state: "held",
-        reason: `${unpriced} unpriced join(s) on ${c.address} could make ${w.month} a delivery`,
-      } as const)
-    : ({ state: "missed" } as const);
+  return held(`${unpriced} unpriced join(s) on ${c.address} could make ${w.month} a delivery`);
 }
 
 /** Whether the creator delivered in `month`, counting from `since` (a link's start inside its first month). */

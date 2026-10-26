@@ -9,8 +9,10 @@
  *          exception (K-05-REGISTER.md). Version 2 of the price, BD, sponsor and Crumbs files (Sprint 32, before any
  *          install, so no file is migrated): the frozen values of PRICE_MISSING joins (prices/frozen.ts), the
  *          registries' personal fields beside the log, outside the signed text (bd/private.ts), and the Crumbs
- *          redemptions, their placements and the closed weeks (crumbs/schema.ts).
- * Version: 0.1.0 (Sprint 32: the price, BD, sponsor and Crumbs files at version 2)
+ *          redemptions, their placements and the closed weeks (crumbs/schema.ts). Version 3 of the price and Crumbs
+ *          files (the third review: a file the earlier version 2 created, with another frozen-value table or no
+ *          placement trigger, is refused rather than written silently wrong).
+ * Version: 0.2.0 (Sprint 32: the price and Crumbs files at version 3; 0.1.0, the four files at version 2)
  * Sprint:  31 (the ledger service); 32
  */
 import { PRIVATE_SCHEMA } from "./bd/private";
@@ -27,7 +29,7 @@ const tag = (letters: string) => [...letters].reduce((id, c) => id * 256 + c.cha
 export const PRICES: DomainSpec = {
   name: "prices",
   applicationId: tag("BRPX"),
-  version: 2,
+  version: 3,
   schema: [
     `CREATE TABLE sol_usd (
       publish_time INTEGER PRIMARY KEY, price TEXT NOT NULL, conf TEXT NOT NULL, exponent INTEGER NOT NULL,
@@ -49,7 +51,7 @@ const recordsDomain = (name: string, letters: string, version = 1, beside: reado
 
 export const BD = recordsDomain("bd", "BRML", 2, PRIVATE_SCHEMA);
 export const SPONSORS = recordsDomain("sponsors", "BRSP", 2, PRIVATE_SCHEMA);
-export const CRUMBS = recordsDomain("crumbs", "BRCR", 2, CRUMBS_SCHEMA);
+export const CRUMBS = recordsDomain("crumbs", "BRCR", 3, CRUMBS_SCHEMA);
 export const LEVAIN = recordsDomain("levain", "BRLV");
 
 /** The application id every payout ledger carries; its `ledger_meta` names the program. */

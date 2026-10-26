@@ -2,16 +2,17 @@
  * Purpose: how a wallet's owner proves it before its Crumbs are shown or redeemed (V5-PROGRAM-SPEC 1.0 §9.3, "visible
  *          to its owner only"; flows §3.10, "after a signed message"; Sprint 32): the ledger issues the exact text the
  *          wallet signs, in the Sign-In With Solana format (the domain first, so a wallet can tell a page that is not
- *          brot.markets; since the review), naming the wallet, the purpose (a read, or a redemption with its Crumbs), the
- *          cluster as the chain id, a random nonce, the issue and expiry times (5 minutes) and, as its request id, the
- *          ledger's own HMAC of all of it. Nothing is stored per wallet (the review: a stored challenge could be pushed
- *          out by someone asking for that wallet), so no one can lock a wallet out; the answer must be that very text,
- *          its tag the ledger's, unexpired, for the route's purpose and cluster, its nonce never used before (kept until
- *          it expires), and signed by that wallet (Ed25519 over its UTF-8 bytes). A nonce is spent on its first answer,
- *          kept or failed. The secret is random per process: a restart voids every challenge. And a rate limiter over
- *          sliding windows (crumbs/rules.ts), each key forgotten once its own window has passed, with a cap on the
- *          keys it keeps apart. Holds no key that moves money and keeps nothing on disk.
- * Version: 0.2.0 (the second review: the limiter's windows per key, swept by time, capped; 0.1.0, Sign-In With Solana)
+ *          brot.markets; since the review), naming the wallet, the purpose (a read, or a redemption with its Crumbs),
+ *          the cluster as the chain id, a random nonce, the issue and expiry times (5 minutes) and, as its request id,
+ *          the ledger's own HMAC of all of it. Nothing is stored per wallet (the review: a stored challenge could be
+ *          pushed out by someone asking for that wallet), so no one can lock a wallet out; the answer must be that very
+ *          text, its tag the ledger's, unexpired, for the route's purpose and cluster, its nonce never used before
+ *          (kept until it expires), and signed by that wallet (Ed25519 over its UTF-8 bytes). A nonce is spent on its
+ *          first answer, kept or failed. The secret is random per process: a restart voids every challenge. And a rate
+ *          limiter over sliding windows (crumbs/rules.ts), each key forgotten once its own window has passed, with a
+ *          cap on the keys it keeps apart and a check that counts nothing. Holds no key that moves money and keeps
+ *          nothing on disk.
+ * Version: 0.3.0 (the third review: `room`, the overflow named per key; 0.2.0, the limiter's windows per key)
  * Sprint:  32 (BD commissions, Levain goals and Crumbs)
  */
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
@@ -105,14 +106,20 @@ export function createChallenges(o: { cluster: string; now: () => number; secret
 }
 
 /**
- * A rate limiter over sliding windows: `take` answers whether one more fits under `limit` for `key`, and counts it.
- * Each key keeps its own window and leaves memory once that window has passed, swept at most once a minute so no
- * request pays for a scan (the second review); past `maxKeys` live keys, a new key counts in the `overflow` bucket, one
- * for all of them, so a flood of new names neither grows the map nor slows a request.
+ * A rate limiter over sliding windows: `take` answers whether one more fits under `limit` for `key`, and counts it;
+ * `room` answers the same without counting, so a caller can check two limits before it counts either. Each key keeps
+ * its own window and leaves memory once that window has passed, swept at most once a minute so no request pays for a
+ * scan (the second review); past `maxKeys` live keys, a new key counts in the bucket `overflow` names for it (the
+ * routes hash a client name into one of many, the third review), so a flood of new names neither grows the map
+ * without bound nor slows a request.
  */
-export function createLimiter(now: () => number, o: { maxKeys?: number; overflow?: string } = {}) {
+export function createLimiter(now: () => number, o: { maxKeys?: number; overflow?: (key: string) => string } = {}) {
   const hits = new Map<string, { seconds: number; times: number[] }>();
   let sweptAt = now();
+  const keyOf = (key: string) =>
+    hits.has(key) || hits.size < (o.maxKeys ?? Infinity) || o.overflow === undefined ? key : o.overflow(key);
+  const recent = (key: string, limit: Limit, t: number) =>
+    (hits.get(key)?.times ?? []).filter((x) => x > t - limit.seconds);
   return {
     take(key: string, limit: Limit): boolean {
       const t = now();
@@ -120,13 +127,14 @@ export function createLimiter(now: () => number, o: { maxKeys?: number; overflow
         for (const [k, e] of hits) if ((e.times.at(-1) ?? 0) <= t - e.seconds) hits.delete(k);
         sweptAt = t;
       }
-      const k = hits.has(key) || hits.size < (o.maxKeys ?? Infinity) ? key : (o.overflow ?? key);
-      const times = (hits.get(k)?.times ?? []).filter((x) => x > t - limit.seconds);
+      const k = keyOf(key);
+      const times = recent(k, limit, t);
       const fits = times.length < limit.count;
       if (fits) times.push(t);
       hits.set(k, { seconds: limit.seconds, times });
       return fits;
     },
+    room: (key: string, limit: Limit): boolean => recent(keyOf(key), limit, now()).length < limit.count,
     /** The keys kept now (a test's view). */
     get size() {
       return hits.size;

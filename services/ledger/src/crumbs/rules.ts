@@ -1,12 +1,12 @@
 /**
  * Purpose: the Crumbs rules, in one place, each with its label (V5-PROGRAM-SPEC 1.0 §5.8, §9.3; flows §3.10; D18;
  *          Sprint 32): 1 Crumb per US$1 of on-time losing entries, from the `usd_micros` the program locked at entry,
- *          none for seeder joins, voucher-funded amounts or refunds, a seeder wallet's plain entries earning as anyone's
- *          [FD, decision B]; counted per campaign and wallet, rounded down to the whole Crumb [PROP: W0-B's formula,
- *          so each campaign's Crumbs can be checked on their own]; with no expiry [PROP: v5 names none; the 90 days of
- *          the v2 plan were for points]; redeemed weekly, 1,000 Crumbs for a US$2 entry voucher valid 60 days (the
- *          program's `voucher_validity_secs`) [FD], from a fund of at most 10% of the week's fees [FD], the week's fee
- *          being the fee base of the Split campaigns collected in it (statements/campaigns.ts) [PROP, W0-B §7.3]; a
+ *          none for seeder joins, voucher-funded amounts or refunds, a seeder wallet's plain entries earning as
+ *          anyone's [FD, decision B]; counted per campaign and wallet, rounded down to the whole Crumb [PROP: W0-B's
+ *          formula, so each campaign's Crumbs can be checked on their own]; with no expiry [PROP: v5 names none; the 90
+ *          days of the v2 plan were for points]; redeemed weekly, 1,000 Crumbs for a US$2 entry voucher valid 60 days
+ *          (the program's `voucher_validity_secs`) [FD], from a fund of at most 10% of the week's fees [FD], the week's
+ *          fee being the fee base of the Split campaigns collected in it (statements/campaigns.ts) [PROP, W0-B §7.3]; a
  *          wallet's placements of one week become one voucher, the pipeline paying one line per wallet [PROP]; the
  *          queue is first come, first served, placed by 1,000-Crumb units so a large redemption spreads over weeks
  *          [PROP]. The signed messages' validity and the routes' rate limits are working values [PROP]. The snapshot of
@@ -41,8 +41,9 @@ export type Limit = { count: number; seconds: number };
 /**
  * Rate limits [PROP]: per client first (the read API names its client in `x-brot-client`, an opaque key it derives,
  * never an address; a loopback caller without it is one client), counted before anything is read; then, only for an
- * answer that verified (the second review: garbage or a bad signature never spends them), each route's shared budget
- * and the wallet's own. Issuing a challenge keeps no state, so it has no shared budget.
+ * answer that verified (the second review: garbage or a bad signature never spends them), the wallet's own and, only
+ * for a wallet with Crumbs inputs, each route's shared budget (the third review: a throwaway key verifies too), neither
+ * counted unless both have room. Issuing a challenge keeps no state, so it has no shared budget.
  */
 export const LIMITS: Readonly<
   Record<"challenge" | "balance" | "redeem", { perClient: Limit; total?: Limit; perWallet?: Limit }>
@@ -58,7 +59,9 @@ export const LIMITS: Readonly<
   },
 };
 
-/** The clients the limiter keeps apart [PROP]; past it, each new client shares one bucket (a flood of names). */
+/** The clients the limiter keeps apart [PROP]; past it, a new client counts in one of the hashed buckets. */
 export const MAX_CLIENTS = 10_000;
+/** The buckets new clients share past `MAX_CLIENTS` [PROP], each picked by a salted hash of the client's name. */
+export const OVERFLOW_BUCKETS = 1_024;
 
 export const CRUMBS_RULES = "crumbs-rules/1";

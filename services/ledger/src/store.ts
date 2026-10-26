@@ -1,18 +1,19 @@
 /**
  * Purpose: one ledger file of the ledger service (V5-PROGRAM-SPEC 1.0 §9.1; Sprint 31): a SQLite file per domain, each
  *          an evidence file the chain cannot rebuild (a registered K-05 exception, K-05-REGISTER.md), opened through
- *          bun:sqlite in WAL mode with a busy timeout. A new empty file gets its domain's schema, its marks
- *          (`PRAGMA application_id`, `PRAGMA user_version`) and its `ledger_meta` (the domain, and what the domain
- *          names, such as a payout ledger's program and memo prefix), in one transaction. Any other file is refused and
- *          left as it was: another application's id (the indexer's file, the referral ledger, another domain's), another
- *          version, tables without marks, or a `ledger_meta` that names another domain or program. Never migrated in
- *          place: once installed, a change of version is a reviewed migration. Also a throwaway in-memory copy, for a
- *          dry run, and the `VACUUM INTO` snapshot the nightly backup takes. Since Sprint 32 (its privacy review), a
- *          writable file runs with `secure_delete` on, so a deleted row's bytes (an erased name) are overwritten, not
- *          left in a free page for the server's own backups to copy; `checkpoint` moves the WAL into the file and
- *          truncates it after an erasure, and says whether it could (a reader holding an older snapshot stops it: the
- *          second review). A store says whether it was opened for writing (`writable`).
- * Version: 0.2.0 (the second review: `writable`, the checkpoint's result; 0.1.0, `secure_delete`, `checkpoint`)
+ *          bun:sqlite in WAL mode with a busy timeout. A new empty file gets its domain's schema, its marks (`PRAGMA
+ *          application_id`, `PRAGMA user_version`) and its `ledger_meta` (the domain, and what the domain names, such
+ *          as a payout ledger's program and memo prefix), in one transaction. Any other file is refused and left as it
+ *          was: another application's id (the indexer's file, the referral ledger, another domain's), another version,
+ *          tables without marks, or a `ledger_meta` that names another domain or program. Never migrated in place: once
+ *          installed, a change of version is a reviewed migration. Also a throwaway in-memory copy, for a dry run, and
+ *          the `VACUUM INTO` snapshot the nightly backup takes. Since Sprint 32 (its privacy review), a writable file
+ *          runs with `secure_delete` on, so a deleted row's bytes (an erased name) are overwritten, not left in a free
+ *          page for the server's own backups to copy; `checkpoint` moves the WAL into the file and truncates it after
+ *          an erasure, and says whether it could (a reader holding an older snapshot stops it: the second review). A
+ *          store says whether it was opened for writing (`writable`). A file opened with a cluster is bound to it
+ *          (`ledger_meta`'s `cluster`), so a devnet run never writes into a mainnet data directory (the third review).
+ * Version: 0.3.0 (the third review: the cluster binding; 0.2.0, `writable`, the checkpoint's result)
  * Sprint:  31 (the ledger service); 32
  */
 import { Database } from "bun:sqlite";
@@ -41,12 +42,17 @@ function metaOf(db: Database): Map<string, string> {
   return new Map(rows.map((r) => [r.key, r.value]));
 }
 
-/** Checks a file's marks against `spec`, or gives a new empty file its schema; throws for anything else. */
-function prepare(db: Database, spec: DomainSpec, readonly: boolean): void {
+/** Checks a file's marks against `spec` (and `bound`), or gives a new empty file its schema; throws otherwise. */
+function prepare(
+  db: Database,
+  spec: DomainSpec,
+  readonly: boolean,
+  bound: Readonly<Record<string, string>> = {},
+): void {
   const app = one<{ application_id: number }>(db, "PRAGMA application_id").application_id;
   const version = one<{ user_version: number }>(db, "PRAGMA user_version").user_version;
   const tables = one<{ n: number }>(db, "SELECT count(*) AS n FROM sqlite_master").n;
-  const meta = { domain: spec.name, ...spec.meta };
+  const meta = { domain: spec.name, ...spec.meta, ...bound };
   if (app === 0 && version === 0 && tables === 0 && !readonly) {
     db.transaction(() => {
       db.exec("CREATE TABLE ledger_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
@@ -84,8 +90,15 @@ export function checkpoint(store: Store): boolean {
   return r.busy === 0 && r.log === r.checkpointed;
 }
 
-/** Opens (or, unless read-only, creates) the domain's file at `path`; `:memory:` gives an empty one. */
-export function openDomain(path: string, spec: DomainSpec, options: { readonly?: boolean } = {}): Store {
+/**
+ * Opens (or, unless read-only, creates) the domain's file at `path`; `:memory:` gives an empty one. With `cluster`, the
+ * file is bound to it: a new file records it in `ledger_meta`, and a file of another cluster, or of none, is refused.
+ */
+export function openDomain(
+  path: string,
+  spec: DomainSpec,
+  options: { readonly?: boolean; cluster?: string } = {},
+): Store {
   const readonly = options.readonly === true;
   if (readonly && path !== ":memory:" && !existsSync(path))
     throw new LedgerRefused(`no ${spec.name} ledger at ${path}`);
@@ -94,7 +107,7 @@ export function openDomain(path: string, spec: DomainSpec, options: { readonly?:
     db.exec("PRAGMA busy_timeout = 5000");
     if (!readonly && path !== ":memory:") db.exec("PRAGMA journal_mode = WAL");
     if (!readonly) db.exec("PRAGMA secure_delete = ON");
-    prepare(db, spec, readonly);
+    prepare(db, spec, readonly, options.cluster === undefined ? {} : { cluster: options.cluster });
   } catch (error) {
     db.close();
     throw error;

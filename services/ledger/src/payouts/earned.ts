@@ -1,6 +1,6 @@
 /**
- * Purpose: what a payout batch pays from (Sprint 31): a program's statement as of a slot, each wallet with everything it
- *          has earned in that program so far (lamports, and what that is made of), as Sprint 32's statement engines
+ * Purpose: what a payout batch pays from (Sprint 31): a program's statement as of a slot, each wallet with everything
+ *          it has earned in that program so far (lamports, and what that is made of), as Sprint 32's statement engines
  *          write it (the BD bands and the referral; the sponsor's BD; the seeders' rebate; the Crumbs redeemed, as
  *          voucher lamports), and, for the BD program only, the fixed pay earned so far in USDC base units
  *          (`earned_usdc`, whole thousands of USDC: decision D, Ronaldo 2026-10-25, "paid directly in USDC, never
@@ -35,8 +35,10 @@ export const EarnedFileSchema = z
     program: z.enum(Object.keys(PROGRAMS) as [ProgramName, ...ProgramName[]]),
     /** The statement this comes from, as its engine names it (Sprint 32): one id per run, a short token. */
     statement: z.string().regex(TOKEN, "a short token: letters, digits, '.', '_', ':' or '-', up to 64"),
-    /** The genesis hash of the cluster the statement's indexer was built from (Sprint 32). */
-    genesis: z.string().refine((g) => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(g) && isAddress(g), "a genesis hash"),
+    /** The cluster stamp of its indexer: the RPC genesis hash, `fork:` before it for a fork (Sprint 32). */
+    genesis: z
+      .string()
+      .refine((g) => /^(fork:)?[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(g) && isAddress(g.replace(/^fork:/, "")), "a stamp"),
     as_of_slot: z.string().regex(/^\d{1,20}$/),
     lines: z.array(
       z

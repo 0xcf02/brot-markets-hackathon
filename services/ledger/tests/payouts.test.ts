@@ -3,11 +3,11 @@
  *          statement, approved by a dry run that names the funding and the lines' digest, refused until the multisig
  *          vault's funding lands under `brot-funding:bd:<batch>` (seen inside the multisig's own instruction) and with
  *          any other digest, then written with its plan (JSON, checked as the signer checks it, its SHA-256 kept); the
- *          lines paid, recorded by memo, reported in public with the funding; nothing owed twice; another program's memo
- *          never read as this one's. Since the fix round: the funding gate per batch, two programs on one operations
- *          wallet, both dry runs before either funding, one batch never spending the other's funding; a funding from
- *          anyone but the vault kept and never counted; a line paid in full whatever its size (no cap, §9.4); and a
- *          voucher batch, one voucher per baker at a fresh nonce, landed from the `VoucherLoaded` event.
+ *          lines paid, recorded by memo, reported in public with the funding; nothing owed twice; another program's
+ *          memo never read as this one's. Since the fix round: the funding gate per batch, two programs on one
+ *          operations wallet, both dry runs before either funding, one batch never spending the other's funding; a
+ *          funding from anyone but the vault kept and never counted; a line paid in full whatever its size (no cap,
+ *          §9.4); and a voucher batch, one voucher per baker at a fresh nonce, landed from the `VoucherLoaded` event.
  * Version: 0.1.0 (the fix round)
  * Sprint:  31 (the payout pipeline)
  */
@@ -165,6 +165,8 @@ describe("the payout pipeline", () => {
     const devnet = { ...earned, genesis: "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG" };
     const refused = preparer(chain, ledger, PROGRAMS["seeder-rebate"], devnet)(true);
     await expect(refused).rejects.toThrow("another cluster's");
+    const fork = { ...earned, genesis: `fork:${earned.genesis}` }; // a fork's statement, on an RPC that is no fork
+    await expect(preparer(chain, ledger, PROGRAMS["seeder-rebate"], fork)(true)).rejects.toThrow("another cluster's");
   });
 
   test("a voucher batch: one voucher per baker at a fresh nonce, its plan, landed from VoucherLoaded", async () => {

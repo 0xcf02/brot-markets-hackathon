@@ -12,11 +12,11 @@ redemptions, and answers a wallet's Crumbs to that wallet alone.
 
 | File | Holds | Built in |
 |---|---|---|
-| `prices.sqlite` (version 2) | SOL/USD at a fixed cadence, each row with its source; a person's prices for gaps; each PRICE_MISSING join's value, frozen at its first use (`join_values`, `src/prices/frozen.ts`, Sprint 32) | Sprint 31 |
+| `prices.sqlite` (version 3) | SOL/USD at a fixed cadence, each row with its source; a person's prices for gaps; each PRICE_MISSING join's value, frozen at its first use (`join_values`, `src/prices/frozen.ts`, Sprint 32) | Sprint 31 |
 | `payouts-bd.sqlite`, `payouts-sponsor-bd.sqlite`, `payouts-seeder-rebate.sqlite`, `payouts-vouchers.sqlite` | One payout ledger per program: batches, lines (SOL, or USDC for the BD's fixed pay), fundings, the scan's place | Sprint 31 |
 | `bd.sqlite` (version 2) | The BD registry in its team-signed log (`src/bd/registry.ts`); the BDs' names, contacts and contract references beside it, outside the signed text (`private_fields`, `src/bd/private.ts`) | Sprint 32 |
 | `sponsors.sqlite` (version 2) | The sponsor registry in its log (`src/bd/sponsors.ts`); names and logos in `private_fields` | Sprint 32 |
-| `crumbs.sqlite` (version 2) | The redemptions each wallet's owner signed, their placements by 1,000-Crumb units and the closed weeks of the fund (`src/crumbs/schema.ts`), beside its log | Sprint 32 |
+| `crumbs.sqlite` (version 3) | The redemptions each wallet's owner signed, their placements by 1,000-Crumb units and the closed weeks of the fund (`src/crumbs/schema.ts`), beside its log | Sprint 32 |
 | `levain.sqlite` | Its team-signed log, for Sprint 33's page; the goals are computed, not stored (`src/levain/goals.ts`) | The log, Sprint 31 |
 
 Each file carries its own `application_id` and version and a `ledger_meta` naming its domain (and a payout ledger's
@@ -119,10 +119,11 @@ devnet at gate G-devnet, before any mainnet batch.
 
 Each program's statement is computed from the indexer's file (read-only, in one read transaction, refused while the
 indexer holds a signature it has not ingested or a campaign has a gap in its events, and refused unless it was built
-from the cluster `--cluster` names: the genesis hash the indexer records at its start), the price ledger and the
-registries, and is written by `scripts/statements/write.ts` as the pipeline's input above, with a detail file naming
-every campaign, month, prize, rebate or voucher behind each lamport and what is held and why. The statement carries that
-genesis hash, and `prepare` refuses one computed on another cluster than its RPC's. Every rule and rounding is in one
+from the cluster `--cluster` names: the cluster stamp the indexer records at its start, its RPC's genesis hash or, for
+a Surfpool fork, `fork:<hash>`, which only `local` accepts), the price ledger and the registries, each ledger file
+bound to the same cluster when it was created, and is written by `scripts/statements/write.ts` as the pipeline's input
+above, with a detail file naming every campaign, month, prize, rebate or voucher behind each lamport and what is held
+and why. The statement carries that stamp, and `prepare` refuses one whose stamp is not its RPC's. Every rule and rounding is in one
 file, labelled ([FD] the founders', [PROP] a default to confirm): `src/bd/rules.ts` and `src/crumbs/rules.ts`. Every
 amount is cumulative and rounded down to the lamport once per campaign, so a statement only grows and the pipeline never
 pays a lamport twice: a PRICE_MISSING join is valued once, 24 hours after it at the earliest so a backfill or a person's
@@ -152,8 +153,9 @@ event the chain gave no block time is placed by the known times around it, so it
   the site carry them at Sprint 34). The text is Sign-In With Solana's (`brot.markets wants you to sign in…`), valid 5
   minutes, its nonce used once and its request id the ledger's own HMAC, so nothing is stored per wallet and no one can
   push an owner's challenge out. Each route is limited per client first (`x-brot-client`, which the read API sets; past
-  10,000 clients, new names share one bucket), before any body is read; only an answer that verified then spends the
-  route's shared budget and its wallet's, so garbage never locks owners out; a body is 4 KB at most (413). Each week
+  10,000 clients, new names count in 1,024 salted hashed buckets), before any body is read; an answer that verified
+  then counts against its wallet's limit and, only for a wallet with Crumbs inputs, the route's shared budget, neither
+  counted unless both have room, so neither garbage nor throwaway keys lock owners out; a body is 4 KB at most (413). Each week
   `scripts/crumbs/week.ts` closes the fund (10% of the week's fee base, a fee that cannot be counted left out and named)
   and places the queued redemptions, oldest first, by 1,000-Crumb units at US$2 each, in one transaction, so a
   redemption larger than a week's cap is placed over several and never stalls the queue, and never beyond its Crumbs; the

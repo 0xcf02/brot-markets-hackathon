@@ -170,12 +170,12 @@ export class Chain {
     return fee;
   }
 
-  /** The indexer's file of this chain (in memory, or at `path`), the transactions sorted by slot; a local cluster's. */
-  async indexer(path = ":memory:") {
+  /** The indexer's file of this chain (in memory, or at `path`), the transactions sorted by slot; stamped `stamp`. */
+  async indexer(path = ":memory:", stamp = LOCAL_GENESIS) {
     this.txs.sort((a, b) => Number(a.slot) - Number(b.slot));
     const store = openStore(path);
+    stampGenesis(store, stamp); // before the ingest, as the indexer's start does
     await createIngest(scripted({ txs: this.txs }).rpc, store, { readLive: noLive, pageSize: 1_000 }).refresh();
-    stampGenesis(store, LOCAL_GENESIS);
     return store;
   }
 }

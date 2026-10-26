@@ -20,6 +20,7 @@
 import type { Database } from "bun:sqlite";
 
 import { freshness } from "../../../indexer/src/api/queries";
+import { FORK } from "../../../indexer/src/cluster";
 import { revive, STORED_EVENT, type StoredEvent } from "../../../indexer/src/codec";
 import { genesisOf, openStore, type Store as IndexerStore } from "../../../indexer/src/db/store";
 import { gapIn } from "../../../indexer/src/project";
@@ -42,16 +43,21 @@ export class ClusterRefused extends Error {
   override name = "ClusterRefused";
 }
 
+/** Whether a cluster stamp (indexer/src/cluster.ts) is `cluster`'s: devnet's or mainnet's genesis hash exactly, or for
+ *  `local` a fork's (`fork:` before any hash: a Surfpool fork answers the hash of the cluster it copies) or another. */
+export const stampIs = (stamp: string, cluster: Cluster): boolean =>
+  cluster === "local"
+    ? stamp.startsWith(FORK) || (stamp !== GENESIS.devnet && stamp !== GENESIS.mainnet)
+    : stamp === GENESIS[cluster];
+
 /**
  * The indexer's file at `path`, read-only; refused when it is not the indexer's file of this program, or was not built
- * from `cluster` (its recorded genesis hash: devnet's or mainnet's, or for `local` neither of them).
+ * from `cluster` (its recorded cluster stamp, `stampIs`).
  */
 export function openIndexer(path: string, cluster: Cluster): IndexerFile {
   const store = openStore(path, { readonly: true });
   const genesis = genesisOf(store);
-  const ok =
-    genesis !== null &&
-    (cluster === "local" ? genesis !== GENESIS.devnet && genesis !== GENESIS.mainnet : genesis === GENESIS[cluster]);
+  const ok = genesis !== null && stampIs(genesis, cluster);
   if (!ok) {
     store.close();
     throw new ClusterRefused(

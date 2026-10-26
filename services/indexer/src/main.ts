@@ -5,9 +5,9 @@
  *          refresh, the creator's own entry alert (alerts.ts); before each, content/partners.json again. On a loop of
  *          its own, the evidence of the sponsored feeds (feeds.ts). Logs one JSON line per refresh with counts and
  *          named errors only, never the RPC or WebSocket URL; `/healthz` carries the same state. Since Sprint 32 it
- *          first records the RPC's genesis hash in the file (db/store.ts's `stampGenesis`), and refuses to start on a
- *          file another cluster built.
- * Version: 0.4.0 (Sprint 32: the genesis hash; 0.3.0, the wake-up, the feeds, the alert, the partners, the health)
+ *          first records its RPC's cluster stamp in the file (cluster.ts: the genesis hash, `fork:` before it for a
+ *          Surfpool fork; db/store.ts's `stampGenesis`), and refuses to start on a file another cluster built.
+ * Version: 0.4.0 (Sprint 32: the cluster stamp; 0.3.0, the wake-up, the feeds, the alert, the partners, the health)
  * Sprint:  08 (indexer, API, relay and points); 32
  *
  * Run: INDEXER_RPC_URL=... INDEXER_DB_PATH=/path/outside/repo/indexer.sqlite bun services/indexer/src/main.ts
@@ -16,6 +16,7 @@ import { rpcFor } from "@brot/sdk/read";
 
 import { createAlerter, creatorEntryWatch } from "./alerts";
 import { serveApi } from "./api/server";
+import { clusterStampOf } from "./cluster";
 import { loadIndexerConfig } from "./config";
 import { openStore, stampGenesis } from "./db/store";
 import { createFeedRecorder } from "./feeds";
@@ -29,7 +30,7 @@ const MIN_GAP_MS = 2_000;
 const config = loadIndexerConfig();
 const store = openStore(config.dbPath);
 const rpc = rpcFor(config.rpcUrl);
-stampGenesis(store, await rpc.getGenesisHash().send({ abortSignal: AbortSignal.timeout(config.timeoutMs) }));
+stampGenesis(store, await clusterStampOf(rpc, config.timeoutMs));
 const partners = createPartners(config.partnersFile);
 const ingest = createIngest(rpc, store, { timeoutMs: config.timeoutMs, partners: () => partners.current() });
 const feeds = createFeedRecorder(rpc, store, config.timeoutMs);

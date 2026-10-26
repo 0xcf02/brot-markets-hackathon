@@ -6,10 +6,11 @@
  *          application's id, as the ledgers carry), refused, never migrated in place (rebuild it instead). One writer,
  *          the ingest; readers open it read-only. `tx` runs one SQLite transaction (a nested call is a savepoint);
  *          `dump` lists the rebuildable rows in a fixed order, for the rebuild check. Since Sprint 32, the cluster too:
- *          `stampGenesis` records the genesis hash of the RPC the file is built from, at the indexer's start and at a
- *          rebuild, and refuses a file built from another cluster (the program has one id on every cluster, so only
- *          this tells a devnet file from a mainnet one; the ledger's statements carry it to the payout pipeline).
- * Version: 0.3.0 (Sprint 32: the cluster's genesis hash; 0.2.0, schema 3 and the program id in `meta`)
+ *          `stampGenesis` records the cluster stamp of the RPC the file is built from (its genesis hash, `fork:` before
+ *          it for a Surfpool fork: cluster.ts), at the indexer's start and at a rebuild, on an empty file only, and
+ *          refuses a file built from another cluster (the program has one id on every cluster, so only this tells a
+ *          devnet file from a mainnet one; the ledger's statements carry it to the payout pipeline).
+ * Version: 0.3.0 (Sprint 32: the cluster stamp; 0.2.0, schema 3 and the program id in `meta`)
  * Sprint:  08 (indexer, API, relay and points); 14 (lane L14R); 31 (indexer v3); 32 (the genesis hash)
  */
 import { Database } from "bun:sqlite";
@@ -69,15 +70,23 @@ export function openStore(path: string, options: { readonly?: boolean; programId
   return { db, tx: (work) => db.transaction(work)(), close: () => db.close() };
 }
 
-/** Records `genesis` as the cluster the file is built from, once; refuses a file another cluster's RPC built. */
-export function stampGenesis(store: Store, genesis: string): void {
+/**
+ * Records `stamp` (cluster.ts) as the cluster the file is built from, on an empty file only; refuses a file another
+ * cluster's RPC built, and one that already holds rows with no stamp (which RPC built them cannot be told).
+ */
+export function stampGenesis(store: Store, stamp: string): void {
   const row = store.db.query("SELECT value FROM meta WHERE key = 'genesis_hash'").get() as { value: string } | null;
-  if (row === null) store.db.run("INSERT INTO meta (key, value) VALUES ('genesis_hash', ?)", [genesis]);
-  else if (row.value !== genesis)
-    throw new StoreRefused(`built from the cluster ${row.value} (genesis), not ${genesis}: start a new file`);
+  if (row !== null) {
+    if (row.value !== stamp)
+      throw new StoreRefused(`built from the cluster ${row.value}, not ${stamp}: start a new file`);
+    return;
+  }
+  if ((store.db.query("SELECT count(*) AS n FROM signatures").get() as { n: number }).n > 0)
+    throw new StoreRefused("a file that holds rows but names no cluster: rebuild it from its cluster's RPC");
+  store.db.run("INSERT INTO meta (key, value) VALUES ('genesis_hash', ?)", [stamp]);
 }
 
-/** The genesis hash of the cluster the file is built from, or null before the indexer first started. */
+/** The file's cluster stamp (its RPC's genesis hash, `fork:` before it for a fork); null before its first start. */
 export const genesisOf = (store: Store): string | null =>
   (store.db.query("SELECT value FROM meta WHERE key = 'genesis_hash'").get() as { value: string } | null)?.value ??
   null;

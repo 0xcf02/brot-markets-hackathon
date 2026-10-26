@@ -4,18 +4,21 @@
  *          before): `/v1/crumbs/challenge` issues the text a wallet signs (crumbs/challenges.ts); `/v1/crumbs/balance`
  *          answers a wallet's Crumbs only to that wallet, once its signed answer verifies; `/v1/crumbs/redeem` queues a
  *          redemption its owner signed, when the balance holds it (crumbs/redeem.ts). Each request is limited per
- *          client first (the read API names it in `x-brot-client`; past `MAX_CLIENTS`, new names share one bucket),
- *          before its body is read or checked; only an answer that verified then spends the route's shared budget and
- *          its wallet's (crumbs/rules.ts; the second review: garbage can no longer lock owners out). A body over 4 KB
- *          is refused by its declared length and by what arrives (the server caps every body at 8 KB, server.ts), and
- *          a field too many or a malformed one is refused. A failed proof is told only as `not_verified`, never why,
- *          and no answer, log or error carries another wallet's balance or any balance before its owner proved
- *          itself; nothing here logs. A read checks only the wallet's own campaigns for a gap (statements/facts.ts's
- *          `walletAsOf`), all of it in one read transaction of the indexer's file, and the config's price limits are
- *          looked up at most once a minute.
- * Version: 0.2.0 (the second review: the shared budgets spent by verified answers only; 0.1.0, limits per client)
+ *          client first (the read API names it in `x-brot-client`; past `MAX_CLIENTS`, new names share salted hashed
+ *          buckets), before its body is read or checked; an answer that verified then counts against its wallet's limit
+ *          and, only for a wallet with Crumbs inputs, the route's shared budget, neither counted unless both have room
+ *          (crumbs/rules.ts; the second and third reviews: neither garbage nor throwaway keys lock owners out). A body
+ *          over 4 KB is refused by its declared length and by what arrives (the server caps every body at 8 KB,
+ *          server.ts), and a field too many or a malformed one is refused. A failed proof is told only as
+ *          `not_verified`, never why, and no answer, log or error carries another wallet's balance or any balance
+ *          before its owner proved itself; nothing here logs. A read checks only the wallet's own campaigns for a gap
+ *          (statements/facts.ts's `walletAsOf`), all of it in one read transaction of the indexer's file, and the
+ *          config's price limits are looked up at most once a minute.
+ * Version: 0.3.0 (the third review: the shared budget for wallets with Crumbs, both limits checked first, hashed
+ *          buckets; 0.2.0, verified answers only)
  * Sprint:  32 (BD commissions, Levain goals and Crumbs)
  */
+import { createHmac, randomBytes } from "node:crypto";
 import { CrumbsChallengeRequestSchema, CrumbsSignedSchema } from "@brot/sdk/schemas";
 import type { z } from "zod";
 
@@ -26,7 +29,7 @@ import { priceLimitsOf, walletAsOf, type IndexerFile } from "../statements/facts
 import { accrualOf, balanceOf, redeemedOf } from "./accrual";
 import { createChallenges, createLimiter, NotVerified, type Purpose } from "./challenges";
 import { recordRedemption } from "./redeem";
-import { LIMITS, MAX_CLIENTS } from "./rules";
+import { LIMITS, MAX_CLIENTS, OVERFLOW_BUCKETS } from "./rules";
 
 export type CrumbsDeps = { indexer: IndexerFile; prices: Store; crumbs: Store; cluster: string; now: () => number };
 
@@ -58,20 +61,30 @@ async function bodyOf<T>(request: Request, schema: z.ZodType<T>): Promise<T | nu
 
 export function createCrumbsRoutes(d: CrumbsDeps) {
   const challenges = createChallenges({ cluster: d.cluster, now: d.now });
-  const clients = createLimiter(d.now, { maxKeys: MAX_CLIENTS, overflow: "overflow" });
+  // Past MAX_CLIENTS, a new client name counts in one of OVERFLOW_BUCKETS buckets, picked by a salted hash (the third
+  // review: one shared bucket let a flood of names throttle every new client at once).
+  const salt = randomBytes(16);
+  const bucketOf = (key: string) =>
+    `overflow:${createHmac("sha256", salt).update(key).digest().readUInt32BE(0) % OVERFLOW_BUCKETS}`;
+  const clients = createLimiter(d.now, { maxKeys: MAX_CLIENTS, overflow: bucketOf });
   const limiter = createLimiter(d.now);
+  const hasCrumbs = (wallet: string) =>
+    d.indexer.db.query("SELECT 1 FROM crumbs_inputs WHERE baker = ? LIMIT 1").get(wallet) !== null;
 
-  /** The challenge a signed answer meets, then the route's and the wallet's limits; a Response when it does not. */
+  /** The challenge a signed answer meets, then the wallet's and the route's limits; a Response when it does not. */
   async function verified(request: Request, purpose: Purpose) {
     const signed = await bodyOf(request, CrumbsSignedSchema);
     if (signed === "large") return TOO_LARGE();
     if (signed === null) return fail(400, "bad_request", "{ message, signature }, nothing else");
     try {
       const c = await challenges.answer(signed.message, signed.signature, purpose);
-      // Only a verified answer spends the shared budget and the wallet's (the second review): garbage, a forged or
-      // replayed text and a bad signature are refused before either, so no one can spend the owners' budget.
-      if (!limiter.take(`${purpose}:all`, LIMITS[purpose].total!)) return BUSY();
-      if (!limiter.take(`${purpose}:${c.wallet}`, LIMITS[purpose].perWallet!)) return BUSY();
+      // Only a verified answer counts (the second review), and only a wallet with Crumbs inputs spends the route's
+      // shared budget (the third review: any key can verify, so a throwaway one must not spend the owners' budget);
+      // every wallet is held to its own limit, and neither is counted unless both have room.
+      const counts = [{ key: `${purpose}:${c.wallet}`, limit: LIMITS[purpose].perWallet! }];
+      if (hasCrumbs(c.wallet)) counts.push({ key: `${purpose}:all`, limit: LIMITS[purpose].total! });
+      if (!counts.every((k) => limiter.room(k.key, k.limit))) return BUSY();
+      for (const k of counts) limiter.take(k.key, k.limit);
       return { c, signature: signed.signature };
     } catch (caught) {
       if (caught instanceof NotVerified) return NOT_VERIFIED();
