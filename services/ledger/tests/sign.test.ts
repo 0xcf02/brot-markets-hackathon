@@ -4,10 +4,11 @@
  *          (the argv checked whole). Refused before anything is sent: a hostile value in every field of the plan
  *          (newlines, quotes, `$()`, backticks, `;`, NUL, overlong text) and an extra field; a SHA-256 other than the
  *          one given; a payer or amount changed after the digest; another cluster's genesis hash; a signer that is not
- *          the payer; a plan past its NOT_AFTER; a memo of this batch or a later one already in the payer's history (a
- *          replay); a funding that is not the vault's; an RPC URL that is not plain `https://` or a SIGNER that is not a
- *          Ledger URL or a plain absolute path.
- * Version: 0.1.0 (the fix round)
+ *          the payer; a plan past its NOT_AFTER; a line memo of the program already in the payer's history since the
+ *          plan was prepared (a replay); a funding that is not the vault's; an RPC URL that is not plain `https://` or a
+ *          SIGNER that is not a Ledger URL or a plain absolute path. The lock, the approval digest, the typed
+ *          confirmation, the superseded plans and the redacted CLI errors are sign-guards.test.ts's.
+ * Version: 0.2.0 (the second fix round)
  * Sprint:  31 (the payout pipeline)
  */
 import { describe, expect, test } from "bun:test";
@@ -67,9 +68,11 @@ describe("the signer", () => {
     const { chain, text } = await writtenBatch();
     for (const [field, set] of FIELDS)
       for (const value of HOSTILE) {
+        const approved = (JSON.parse(text) as { lines_digest: string }).lines_digest;
         const { result, calls } = sign(
           chain,
           edit(text, (j) => set(j, value)),
+          { approved },
         );
         await expect(result, `${field} = ${JSON.stringify(value).slice(0, 20)}`).rejects.toThrow(
           /the plan's .*: nothing sent/,
@@ -99,8 +102,8 @@ describe("the signer", () => {
       ),
       "the plan's",
     );
-    await refused(sign(chain, text, { cli: fakeCli(AT("g")) }), "not the cluster this plan was prepared on");
-    await refused(sign(chain, text, { cli: fakeCli(undefined, AT("q")) }), "SIGNER is not the plan's payer");
+    await refused(sign(chain, text, { cli: fakeCli(chain, { genesis: AT("g") }) }), "not the cluster this plan");
+    await refused(sign(chain, text, { cli: fakeCli(chain, { payer: AT("q") }) }), "SIGNER is not the plan's payer");
     const stranger = chain.transfer(AT("z"), OPS, 9n * SOL, "brot-funding:bd:1");
     await refused(
       sign(
@@ -116,7 +119,7 @@ describe("the signer", () => {
     for (const memo of ["brot-bd:1:2", "brot-bd:7:1", "brot-bd:x"]) {
       const { chain: c, text: t } = await writtenBatch();
       c.transfer(OPS, BD1, 1n, memo);
-      await refused(sign(c, t), "already carries a memo");
+      await refused(sign(c, t), "carries a line memo");
     }
   });
 

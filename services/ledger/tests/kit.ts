@@ -6,9 +6,10 @@
  *          transaction runs it; a `voucher_load` with its memo and the program's `VoucherLoaded` event), each landed as
  *          a node writes it in JSON; and the RPC the pipeline reads them through (the indexer kit's scripted listing and
  *          reads), with each account's lamports, owner and bytes (a wallet, a USDC mint, a token account), the
- *          rent-exempt minimum at `(128 + size) × 6,960`, the genesis hash, the finalized slot, the Clock, a balance, a
- *          simulation that passes, and the sponsored SOL/USD account from a captured fixture.
- * Version: 0.1.0 (the fix round: USDC, the slot, the Clock, the balance)
+ *          rent-exempt minimum at `(128 + size) × 6,960`, the genesis hash, the finalized slot, the Clock, a balance, each
+ *          landed signature's status at `confirmed`, a simulation that passes, and the sponsored SOL/USD account from a
+ *          captured fixture.
+ * Version: 0.1.1 (the second fix round: the signature statuses; 0.1.0: USDC, the slot, the Clock, the balance)
  * Sprint:  31 (the ledger service)
  */
 import { address, getBase58Decoder, getBase64Decoder } from "@solana/kit";
@@ -155,9 +156,12 @@ export class PayerChain {
       data: [getBase64Decoder().decode(price.data), "base64"],
     };
     const ok = <T>(value: T) => ({ send: async () => value });
+    const landed = { err: null, confirmationStatus: "confirmed", slot: 1n, confirmations: 1n };
     return Object.assign(rpc, {
       getMultipleAccounts: (addresses: string[]) => ok({ value: addresses.map(account) }),
       getGenesisHash: () => ok(GENESIS),
+      getSignatureStatuses: (sigs: string[]) =>
+        ok({ value: sigs.map((s) => (this.txs.some((t) => t.transaction.signatures[0] === s) ? landed : null)) }),
       getSlot: () => ok(BigInt(this.slot)),
       getBalance: (at: string) => ok({ context: { slot: 1n }, value: this.balances.get(at)?.lamports ?? 0n }),
       getLatestBlockhash: () => ok({ context: { slot: 0n }, value: { blockhash: SYSTEM, lastValidBlockHeight: 0n } }),

@@ -36,7 +36,8 @@ function signing(plan: Plan, digest: string | null, file: { name: string; sha256
     return [`Plan ${file.name}, SHA-256 ${file.sha256}, valid until ${until}: sign it in the team panel, then record.`];
   return [
     `Plan ${file.name}, SHA-256 ${file.sha256}, valid until ${until}. Where the operations wallet signs, ONCE:`,
-    `  SIGNER=usb://ledger PAYOUTS_RPC_URL_FILE=<file> bun scripts/payouts/sign.ts --plan ${file.name} --sha256 ${file.sha256}`,
+    `  SIGNER=usb://ledger PAYOUTS_RPC_URL_FILE=<file> bun scripts/payouts/sign.ts --plan ${file.name} --sha256 ${file.sha256} \\`,
+    "    --approved <the lines' digest, copied from the multisig's approval record, not from this summary>",
     `After any stop or failure, ${afterAStop(plan)}.`,
   ];
 }
