@@ -168,7 +168,7 @@ export const BROT_MARKETS_ERROR__MINT_AUTHORITY_LIVE = 0x17ba; // 6074
 export const BROT_MARKETS_ERROR__TARGET_TOO_CLOSE = 0x17bb; // 6075
 /** TargetUnreachable: Row 3: the target is out of reach (a price at or below zero, or past the far bound) */
 export const BROT_MARKETS_ERROR__TARGET_UNREACHABLE = 0x17bc; // 6076
-/** UnusedArgumentNotZero: An argument this kind does not use is not zero (feed, direction or epoch) */
+/** UnusedArgumentNotZero: An argument this kind does not use is not zero (feed, direction or epoch), or a credit opening names a co-creator before V1 */
 export const BROT_MARKETS_ERROR__UNUSED_ARGUMENT_NOT_ZERO = 0x17bd; // 6077
 /** EpochAlreadyStarted: Row 5: the measured epoch has already started */
 export const BROT_MARKETS_ERROR__EPOCH_ALREADY_STARTED = 0x17be; // 6078
@@ -220,7 +220,7 @@ export const BROT_MARKETS_ERROR__NOT_FINALIZED = 0x17da; // 6106
 export const BROT_MARKETS_ERROR__ALREADY_SETTLED = 0x17db; // 6107
 /** WrongBaker: The entry's stored baker is not the recipient */
 export const BROT_MARKETS_ERROR__WRONG_BAKER = 0x17dc; // 6108
-/** CreatorShareNotDue: No creator share is due: team, one-sided, void or refund */
+/** CreatorShareNotDue: No creator share is due: a house campaign (collect_fee takes its share for Brot), a one-sided pot, a void, a refund or a zero share */
 export const BROT_MARKETS_ERROR__CREATOR_SHARE_NOT_DUE = 0x17dd; // 6109
 /** WrongCreator: The recipient is not the stored creator */
 export const BROT_MARKETS_ERROR__WRONG_CREATOR = 0x17de; // 6110
@@ -252,7 +252,7 @@ export const BROT_MARKETS_ERROR__FEE_ALREADY_COLLECTED = 0x17ed; // 6125
 export const BROT_MARKETS_ERROR__PRIZE_ALREADY_SETTLED = 0x17ee; // 6126
 /** AccountNotEmpty: The account still holds lamports, so it cannot be closed */
 export const BROT_MARKETS_ERROR__ACCOUNT_NOT_EMPTY = 0x17ef; // 6127
-/** RentPayerNotStored: The rent payer is not the one stored at opening */
+/** RentPayerNotStored: The rent payer is not the one stored: the campaign's opener, or the first granter of a credits record */
 export const BROT_MARKETS_ERROR__RENT_PAYER_NOT_STORED = 0x17f0; // 6128
 /** FeeRecipientMismatch: The fee recipient is not the one GlobalConfig stores */
 export const BROT_MARKETS_ERROR__FEE_RECIPIENT_MISMATCH = 0x17f1; // 6129
@@ -350,9 +350,9 @@ export const BROT_MARKETS_ERROR__NOT_HOUSE_OPENER = 0x1831; // 6193
 export const BROT_MARKETS_ERROR__HOUSE_KIND_NOT_ALLOWED = 0x1832; // 6194
 /** NotVoucherAuthority: The signer is neither the voucher authority nor the admin */
 export const BROT_MARKETS_ERROR__NOT_VOUCHER_AUTHORITY = 0x1833; // 6195
-/** TeamKeyOpensHouse: A team key opens only house campaigns */
+/** TeamKeyOpensHouse: A team key opens only house campaigns (house_open_campaign) */
 export const BROT_MARKETS_ERROR__TEAM_KEY_OPENS_HOUSE = 0x1834; // 6196
-/** NoCredit: The creator has no credit of this tier */
+/** NoCredit: The creator has no credits record, or no credit of this tier left */
 export const BROT_MARKETS_ERROR__NO_CREDIT = 0x1835; // 6197
 /** CreditsExpired: The creator's credits have expired */
 export const BROT_MARKETS_ERROR__CREDITS_EXPIRED = 0x1836; // 6198
@@ -408,6 +408,8 @@ export const BROT_MARKETS_ERROR__TOKEN_ACCOUNT_MISMATCH = 0x184e; // 6222
 export const BROT_MARKETS_ERROR__CO_CREATOR_SPLIT_OUT_OF_RANGE = 0x184f; // 6223
 /** CoCreatorNotSigner: The co-creator did not sign the opening */
 export const BROT_MARKETS_ERROR__CO_CREATOR_NOT_SIGNER = 0x1850; // 6224
+/** TeamActOnOwnCampaign: A team key cannot confirm, void or contest a campaign it created */
+export const BROT_MARKETS_ERROR__TEAM_ACT_ON_OWN_CAMPAIGN = 0x186a; // 6250
 
 export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__ACCOUNT_NOT_EMPTY
@@ -568,6 +570,7 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__TARGET_NOT_THRESHOLD
   | typeof BROT_MARKETS_ERROR__TARGET_TOO_CLOSE
   | typeof BROT_MARKETS_ERROR__TARGET_UNREACHABLE
+  | typeof BROT_MARKETS_ERROR__TEAM_ACT_ON_OWN_CAMPAIGN
   | typeof BROT_MARKETS_ERROR__TEAM_KEY_OPENS_HOUSE
   | typeof BROT_MARKETS_ERROR__TEAM_KEY_OUTSIDE_REVIEW
   | typeof BROT_MARKETS_ERROR__TEAM_SLOT_NOT_EMPTY
@@ -635,7 +638,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__CONTEST_OUTSIDE_REVIEW]: `A contest opens only inside the review window`,
     [BROT_MARKETS_ERROR__CREATION_PARAMS_CHANGED]: `The creation parameters changed since the client read them (\`expected_params_version\`)`,
     [BROT_MARKETS_ERROR__CREATOR_SHARE_BPS_ABOVE_CEILING]: `\`creator_share_bps\` is above \`MAX_CREATOR_SHARE_BPS\` (v1 only: since Sprint 23 the tier share, 6186)`,
-    [BROT_MARKETS_ERROR__CREATOR_SHARE_NOT_DUE]: `No creator share is due: team, one-sided, void or refund`,
+    [BROT_MARKETS_ERROR__CREATOR_SHARE_NOT_DUE]: `No creator share is due: a house campaign (collect_fee takes its share for Brot), a one-sided pot, a void, a refund or a zero share`,
     [BROT_MARKETS_ERROR__CREDITS_ABOVE_CEILING]: `A tier's credits would be above its ceiling (credits_max)`,
     [BROT_MARKETS_ERROR__CREDITS_EXPIRED]: `The creator's credits have expired`,
     [BROT_MARKETS_ERROR__CREDITS_NOT_CLOSABLE]: `The credits record still holds unexpired credits`,
@@ -687,7 +690,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__MIN_ENTRY_OUT_OF_RANGE]: `\`min_entry_lamports\` is outside its floor and ceiling`,
     [BROT_MARKETS_ERROR__MINT_AUTHORITY_LIVE]: `Row 2: the mint's authority can still mint, so its supply can grow`,
     [BROT_MARKETS_ERROR__MISSING_SIGNATURE]: `A slot that must sign did not`,
-    [BROT_MARKETS_ERROR__NO_CREDIT]: `The creator has no credit of this tier`,
+    [BROT_MARKETS_ERROR__NO_CREDIT]: `The creator has no credits record, or no credit of this tier left`,
     [BROT_MARKETS_ERROR__NO_PENDING_ADMIN]: `No admin transfer is pending`,
     [BROT_MARKETS_ERROR__NO_PROOF_TIME]: `The campaign has no YES proof publish time, so its late entries cannot be told apart`,
     [BROT_MARKETS_ERROR__NOT_ADMIN]: `The signer is not the config's admin`,
@@ -734,7 +737,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__READER_NOT_READY]: `Unused since Sprint 03: the reader methods returned it before they were ported`,
     [BROT_MARKETS_ERROR__READER_WRONG_OWNER]: `Account is not owned by the program this reader trusts`,
     [BROT_MARKETS_ERROR__REFUND_PAYOUT_ABOVE_ENTRY]: `A Refund entry's payout would exceed its own YES plus NO, or take a one-sided fee`,
-    [BROT_MARKETS_ERROR__RENT_PAYER_NOT_STORED]: `The rent payer is not the one stored at opening`,
+    [BROT_MARKETS_ERROR__RENT_PAYER_NOT_STORED]: `The rent payer is not the one stored: the campaign's opener, or the first granter of a credits record`,
     [BROT_MARKETS_ERROR__REREAD_BEFORE_TIMELOCK]: `A matching re-read pays only after stage 1's 24-hour wait`,
     [BROT_MARKETS_ERROR__REREAD_NOT_TOP_LEVEL]: `reread_campaign must run at the transaction's top level, never by CPI`,
     [BROT_MARKETS_ERROR__RESERVE_NOT_CLAIMABLE]: `The wallet is still below its rent-exempt minimum; the reserved credit cannot be claimed yet`,
@@ -769,7 +772,8 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__TARGET_NOT_THRESHOLD]: `Row 3: the target is not the curve's graduation threshold (\`migration_quote_threshold\`)`,
     [BROT_MARKETS_ERROR__TARGET_TOO_CLOSE]: `Row 3: the target is within the minimum distance of the current value`,
     [BROT_MARKETS_ERROR__TARGET_UNREACHABLE]: `Row 3: the target is out of reach (a price at or below zero, or past the far bound)`,
-    [BROT_MARKETS_ERROR__TEAM_KEY_OPENS_HOUSE]: `A team key opens only house campaigns`,
+    [BROT_MARKETS_ERROR__TEAM_ACT_ON_OWN_CAMPAIGN]: `A team key cannot confirm, void or contest a campaign it created`,
+    [BROT_MARKETS_ERROR__TEAM_KEY_OPENS_HOUSE]: `A team key opens only house campaigns (house_open_campaign)`,
     [BROT_MARKETS_ERROR__TEAM_KEY_OUTSIDE_REVIEW]: `The team key acts only while the campaign is InReview`,
     [BROT_MARKETS_ERROR__TEAM_SLOT_NOT_EMPTY]: `A team slot past \`team_len\` is not zero`,
     [BROT_MARKETS_ERROR__TEAM_TOO_LARGE]: `More than five team keys`,
@@ -786,7 +790,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__TURBO_TOO_SMALL]: `The Turbo surcharge of this join would be zero`,
     [BROT_MARKETS_ERROR__UNKNOWN_INSTRUCTION]: `The first byte of the instruction data names no instruction`,
     [BROT_MARKETS_ERROR__UNKNOWN_READER_KIND]: `Row 1: the kind byte names no reader`,
-    [BROT_MARKETS_ERROR__UNUSED_ARGUMENT_NOT_ZERO]: `An argument this kind does not use is not zero (feed, direction or epoch)`,
+    [BROT_MARKETS_ERROR__UNUSED_ARGUMENT_NOT_ZERO]: `An argument this kind does not use is not zero (feed, direction or epoch), or a credit opening names a co-creator before V1`,
     [BROT_MARKETS_ERROR__UPGRADE_AUTHORITY_MISMATCH]: `The signer is not the program's upgrade authority`,
     [BROT_MARKETS_ERROR__USDC_ALREADY_SET]: `The USDC mint is already set`,
     [BROT_MARKETS_ERROR__USDC_NOT_SET]: `The USDC mint is not set`,

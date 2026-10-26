@@ -185,7 +185,7 @@ export type UserOpenCampaignInput<
   TAccountEventAuthority extends InstructionAccountInput = InstructionAccountInput,
   TAccountProgram extends InstructionAccountInput = InstructionAccountInput,
 > = {
-  /** Any wallet, or a team key; pays the opening and the three rents */
+  /** Any wallet but a team key (TeamKeyOpensHouse); pays the opening and the three rents */
   creator: TAccountCreator;
   /** GlobalConfig */
   config: TAccountConfig;
@@ -329,7 +329,7 @@ export type ParsedUserOpenCampaignInstruction<
 > = {
   programAddress: Address<TProgram>;
   accounts: {
-    /** Any wallet, or a team key; pays the opening and the three rents */
+    /** Any wallet but a team key (TeamKeyOpensHouse); pays the opening and the three rents */
     creator: TAccountMetas[0];
     /** GlobalConfig */
     config: TAccountMetas[1];
