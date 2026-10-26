@@ -3,9 +3,10 @@
  *          API_REFRESH_MS, reads the program's new history and the hide list for the leaderboard on a loop of their own
  *          (Sprint 13), the names file with it and the display price on a loop of its own (Sprint 08), and serves
  *          /api/v1 on the loopback address, the indexer's read routes forwarded to API_INDEXER_URL (the founder's
- *          routing answer (a)). Logs one JSON line per refresh, never the RPC URL, a key or a wallet.
- * Version: 0.5.0 (the indexer's routes forwarded; 0.4.3, the entries switch reaches health)
- * Sprint:  08 (indexer and API, hackathon MVP); 13
+ *          routing answer (a)). Logs one JSON line per refresh, never the RPC URL, a key or a wallet. Since Sprint 31,
+ *          after each snapshot, the indexer's team labels of the live openings (team-labels.ts).
+ * Version: 0.6.0 (Sprint 31: the team labels; 0.5.0, the indexer's routes forwarded; 0.4.3, the entries switch)
+ * Sprint:  08 (indexer and API, hackathon MVP); 13; 31
  *
  * Run: API_RPC_URL=... bun services/api/src/main.ts
  */
@@ -20,10 +21,12 @@ import { createPrice } from "./price";
 import { pythSource } from "./price-source";
 import { createHandler } from "./routes";
 import { createStore } from "./store";
+import { createTeamLabels } from "./team-labels";
 
 const config = loadApiConfig();
 const rpc = rpcFor(config.rpcUrl);
 const store = createStore(rpc);
+const labels = createTeamLabels(config.indexerUrl);
 // The history can read through its own RPC (API_HISTORY_RPC_URL), so its bursts never spend the snapshot's rate limit.
 const history = createHistory(config.historyRpcUrl ? rpcFor(config.historyRpcUrl) : rpc, {
   perRefresh: config.historyPerRefresh,
@@ -42,6 +45,7 @@ const handle = createHandler(store, {
   now: unixNow,
   entriesSwitch: config.entriesSwitch,
   indexer: createIndexerProxy(config.indexerUrl),
+  labels,
 });
 
 // development: false whatever NODE_ENV says, so no error page can ever show a stack trace (the security review, M1/M2).
@@ -56,12 +60,14 @@ const pause = () => new Promise((done) => setTimeout(done, config.refreshMs));
 async function snapshotLoop() {
   for (;;) {
     await store.refresh();
+    await labels.refresh();
     const snap = store.current();
     log({
       event: store.lastError() ? "refresh-error" : "refresh",
       error: store.lastError(),
       campaigns: snap?.rows.length ?? null,
       asOfSlot: snap ? snap.asOfSlot.toString() : null,
+      labelsError: labels.lastError(),
     });
     await pause();
   }

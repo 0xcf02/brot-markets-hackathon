@@ -29,16 +29,10 @@ export const SIG = (name: string) => getBase58Decoder().decode(new Uint8Array(64
 export const SOL = 1_000_000_000n;
 export const CREATOR = ADDR(3);
 
-const ENCODERS: Record<string, { encode(value: never): Iterable<number> }> = {
-  CampaignOpened: T.getCampaignOpenedEncoder(),
-  EntryAdded: T.getEntryAddedEncoder(),
-  CampaignClosed: T.getCampaignClosedEncoder(),
-  CampaignResolved: T.getCampaignResolvedEncoder(),
-  CampaignFinalized: T.getCampaignFinalizedEncoder(),
-  LateTallied: T.getLateTalliedEncoder(),
-  ConfigChanged: T.getConfigChangedEncoder(),
-};
-export type FakeEvent = { name: keyof typeof ENCODERS; data: Record<string, unknown> };
+/** Every event's encoder from the generated client, by the event's name (Sprint 31: the v5 events too). */
+const encoderOf = (name: string) =>
+  (T as unknown as Record<string, () => { encode(value: never): Iterable<number> }>)[`get${name}Encoder`]();
+export type FakeEvent = { name: string; data: Record<string, unknown> };
 
 /** A `CampaignOpened` at seq 0 for a paid price campaign at `campaign`, unless `over` says otherwise. */
 export const opened = (campaign: string, over: Record<string, unknown> = {}): FakeEvent => ({
@@ -113,7 +107,7 @@ export function txOf(name: string, slot: number, events: FakeEvent[], failed = f
   );
   const data = (e: FakeEvent) => {
     const { discriminator } = EVENTS.find((x) => x.name === e.name)!;
-    const payload = ENCODERS[e.name].encode(withV5(e.name, { entryYes: 0n, entryNo: 0n, ...e.data }) as never);
+    const payload = encoderOf(e.name).encode(withV5(e.name, { entryYes: 0n, entryNo: 0n, ...e.data }) as never);
     return getBase58Decoder().decode(new Uint8Array([EVENT_IX_TAG, discriminator, ...payload]));
   };
   return {

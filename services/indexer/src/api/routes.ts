@@ -8,13 +8,16 @@
  *          of campaign-pages.ts and wallet-pages.ts. Every answer carries `as_of_slot` and `chain_time`; an unknown
  *          query parameter, a bad address, number or cursor is a 400, an unknown campaign or opening a 404, any throw
  *          a JSON 500; errors are `{ error: { code, message } }`, never a stack trace. Cached a few seconds at the edge.
- * Version: 0.3.0 (paged activity, chance and wallet entries; 0.2.0, the ranking)
- * Sprint:  08 (indexer, API, relay and points), slices 2 and 3
+ *          Since Sprint 31, the openings' labels for the read API (`/api/v1/openings?closed=&limit=&offset=`,
+ *          openings.ts), which the read API does not forward.
+ * Version: 0.4.0 (Sprint 31: the openings; 0.3.0, paged activity, chance and wallet entries; 0.2.0, the ranking)
+ * Sprint:  08 (indexer, API, relay and points), slices 2 and 3; 31
  */
 import { isAddress } from "@solana/kit";
 
 import type { Store } from "../db/store";
 import { campaignActivityPage, campaignChancePage } from "./campaign-pages";
+import { OPENINGS_DEFAULT, OPENINGS_MAX, openingsPage } from "./openings";
 import { freshness, latestOpening, recentEntries } from "./queries";
 import { rankingPage } from "./ranking";
 import { parseCursor, walletEntriesPage } from "./wallet-pages";
@@ -113,6 +116,16 @@ function route(store: Store, url: URL): unknown {
     const limit = whole(q.get("limit"), "limit", 1, RECENT_MAX) ?? RANKING_DEFAULT;
     const offset = whole(q.get("offset"), "offset", 0, 100_000_000) ?? 0;
     const page = rankingPage(store, { listed: flag === undefined ? null : flag === "true", limit, offset });
+    return { ...freshness(store), total: page.total, offset, limit, items: page.items };
+  }
+  if (head === "openings" && parts.length === 3) {
+    const q = params(url, ["closed", "limit", "offset"]);
+    const flag = q.get("closed");
+    if (flag !== undefined && flag !== "true" && flag !== "false")
+      throw new Refusal(400, "bad_parameter", "closed must be true or false");
+    const limit = whole(q.get("limit"), "limit", 1, OPENINGS_MAX) ?? OPENINGS_DEFAULT;
+    const offset = whole(q.get("offset"), "offset", 0, 100_000_000) ?? 0;
+    const page = openingsPage(store, { closed: flag === undefined ? null : flag === "true", limit, offset });
     return { ...freshness(store), total: page.total, offset, limit, items: page.items };
   }
   if (head === "wallets" && id && tail === "entries" && parts.length === 5) {

@@ -28,15 +28,20 @@ describe("the indexer's SQLite file", () => {
     expect(tables.map((t) => (t as { name: string }).name)).toEqual([
       "campaigns",
       "checkpoints",
+      "credits",
+      "crumbs_inputs",
       "entries",
       "events",
       "feed_history",
+      "meta",
       "points",
       "referral_entries",
       "referrals",
       "settlements",
       "signatures",
+      "sponsor_prizes",
       "tx_positions",
+      "vouchers",
     ]);
     store.db.run("INSERT INTO checkpoints VALUES ('program', 'sig', 7)");
     store.close();
@@ -53,8 +58,25 @@ describe("the indexer's SQLite file", () => {
       "referrals",
       "referral_entries",
       "tx_positions",
+      "sponsor_prizes",
+      "credits",
+      "vouchers",
+      "crumbs_inputs",
+      "meta",
     ]);
     again.close();
+  });
+
+  test("schema 3 is built from one program: a file of another program id is refused, and a v2 file too", () => {
+    openStore(file("v5.sqlite")).close();
+    expect(() => openStore(file("v5.sqlite"), { programId: "5Rx8o5c5frxqF17mZwvTFg36ZcW5xU12ePojqDbj9n8o" })).toThrow(
+      "start a new file",
+    );
+    const v2 = new Database(file("v2.sqlite"));
+    v2.exec("CREATE TABLE events (x TEXT)");
+    v2.exec("PRAGMA user_version = 2");
+    v2.close();
+    expect(() => openStore(file("v2.sqlite"))).toThrow("schema version 2, not 3: rebuild the file");
   });
 
   test("another schema version, or a file that is not the indexer's, is refused and left as it was", () => {

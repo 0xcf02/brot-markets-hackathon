@@ -3,12 +3,13 @@
  *          test overrides by name (a price campaign opened by a paid creator at `T0`), its entries, its settlements and
  *          its events, written straight into a file, so the ranking, the KPIs and the partner report are tested on
  *          exact inputs. Addresses are real base58 (31 bytes of zero, then one), signatures 64 bytes.
- * Version: 0.1.0
- * Sprint:  08 (indexer, API, relay and points)
+ * Version: 0.2.0 (Sprint 31: the v5 columns at their defaults)
+ * Sprint:  08 (indexer, API, relay and points); 31
  */
 import { getBase58Decoder } from "@solana/kit";
 
 import type { CampaignRow } from "../src/campaign-row";
+import { V5_DEFAULTS } from "../src/campaign-row-v5";
 import type { Store } from "../src/db/store";
 
 /** A valid address for a small number (2 to 9, then letters). */
@@ -30,6 +31,7 @@ const insert = (store: Store, table: string, row: Record<string, string | number
 /** One opening; `pool_yes`/`pool_no` follow the entries added with `addEntry` unless set. */
 export function addCampaign(store: Store, over: Partial<CampaignRow> & { address: string }): CampaignRow {
   const row: CampaignRow = {
+    ...V5_DEFAULTS,
     opening: 1,
     id: "1",
     kind: "PriceTouch",

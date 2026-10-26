@@ -1,12 +1,12 @@
 /**
  * Purpose: the settlement planner's rules, pure (Sprint 06 DoD: finalize, settle in batches, the daily retry of a
  *          reserved credit, and "never send to a destination the program did not fix"): what each status plans, the
- *          YES price cut-off that holds the tally until its proof is over 60 s old (the program's `CutoffNotFinal`,
- *          the review's F6), the joins chunked per tally, the steps the
- *          program would refuse never planned, every destination a stored field (and the built instruction's account
- *          slot the same one), the sweep's minimum and the daily clock. No cluster.
- * Version: 0.1.1
- * Sprint:  07 carry-over (Sprint 06 DoD: the keeper's settlement); 16 (lane L16P, F6)
+ *          YES price cut-off that holds the tally until its proof is over 60 s old (the program's `CutoffNotFinal`, the
+ *          review's F6), the joins chunked per tally, the steps the program would refuse never planned, every destination
+ *          a stored field (and the built instruction's account slot the same one), the sweep's minimum and the daily
+ *          clock. No cluster. Since Sprint 31, the pending counts name the open sponsor prizes.
+ * Version: 0.1.2 (Sprint 31: the open sponsor prizes in the pending counts)
+ * Sprint:  07 carry-over (Sprint 06 DoD: the keeper's settlement); 16 (lane L16P, F6); 31
  */
 import { describe, expect, test } from "bun:test";
 import { AccountRole, address } from "@solana/kit";
@@ -158,13 +158,12 @@ describe("destinations", () => {
     const slot = { settleEntry: 3, creatorShare: 2, settlePrize: 2, close: 3, sweep: 2 } as const;
     const want = { settleEntry: BAKER, creatorShare: CREATOR, settlePrize: CREATOR, close: RENT_PAYER, sweep: OTHER };
     for (const step of steps) {
-      const { ix, kind } = await buildStep(step);
+      const { ix, kind } = (await buildStep(step))!;
       const metas = ix.accounts ?? [];
       expect(metas[slot[kind as keyof typeof slot]]?.address).toBe(want[kind as keyof typeof want]);
       // No signer among the accounts: the keeper signs only as the fee payer.
-      expect(metas.some((m) => m.role === AccountRole.WRITABLE_SIGNER || m.role === AccountRole.READONLY_SIGNER)).toBe(
-        false,
-      );
+      const signs = metas.some((m) => m.role === AccountRole.WRITABLE_SIGNER || m.role === AccountRole.READONLY_SIGNER);
+      expect(signs).toBe(false);
     }
   });
 });
@@ -191,6 +190,7 @@ describe("planSweep and pendingOf", () => {
       finalize: 1,
       entries: 3,
       sealedFees: 0,
+      sponsorPrizes: 0,
       creatorShare: 1,
       fee: 1,
       prize: 1,

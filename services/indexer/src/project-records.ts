@@ -1,0 +1,102 @@
+/**
+ * Purpose: the projections of the v5 records that are not a campaign's (V5-PROGRAM-SPEC 1.0 §3.5, §5.2, §5.8, §6;
+ *          Sprint 31), each rebuilt whole from its own events, as a campaign is: a creator's Levain credits (`credits`,
+ *          from its `CreditsSet` and `CreditsClosed`: the last grant's balances, level, expiry and revision, how many
+ *          grants, whether the record is closed and the rent it returned), and a voucher's life (`vouchers`, one
+ *          generation per `VoucherLoaded`, since a closed voucher's address can be loaded again: loaded, then spent in
+ *          a campaign by `VoucherUsed` or reclaimed after expiry by `VoucherReclaimed`). `subjectOf` names the record an
+ *          event belongs to, stored in `events.subject`. A spend or reclaim with no load before it (a gap) writes no
+ *          row. Runs inside the ingest's transaction, after the campaigns, so a `VoucherUsed` knows its opening.
+ * Version: 0.0.1
+ * Sprint:  31 (indexer v3)
+ */
+import type { BrotEvent } from "@brot/sdk/read";
+
+import { revive, STORED_EVENT, type StoredEvent } from "./codec";
+import type { Store } from "./db/store";
+import { inserter } from "./project";
+import type { Row } from "./project-entries";
+
+export type Subject = { kind: "credits" | "voucher"; key: string };
+
+/** The record a campaign-less event, or a `VoucherUsed`, belongs to; null for any other. */
+export function subjectOf(event: BrotEvent): Subject | null {
+  switch (event.name) {
+    case "CreditsSet":
+    case "CreditsClosed":
+      return { kind: "credits", key: event.data.creator };
+    case "VoucherLoaded":
+    case "VoucherUsed":
+    case "VoucherReclaimed":
+      return { kind: "voucher", key: event.data.voucher };
+    default:
+      return null;
+  }
+}
+
+type Stored = StoredEvent & { opening: number | null };
+
+function eventsOf(store: Store, subject: string): Stored[] {
+  return store.db
+    .query(`SELECT ${STORED_EVENT}, opening FROM events WHERE subject = ? ORDER BY slot, ord, ix_index, inner_index`)
+    .all(subject) as Stored[];
+}
+
+function projectCredits(store: Store, creator: string): void {
+  store.db.run("DELETE FROM credits WHERE creator = ?", [creator]);
+  let row: Row | null = null;
+  let grants = 0;
+  for (const stored of eventsOf(store, creator)) {
+    const event = revive(stored);
+    if (event.name === "CreditsSet") {
+      grants += 1;
+      const d = event.data;
+      row = {
+        ...{ creator, loaf: d.loaf, batch: d.batch, bakery: d.bakery, level: d.level },
+        ...{ expires_at: Number(d.expiresAt), revision: d.revision, set_by: d.signer, rent_payer: d.rentPayer },
+        ...{ grants, updated_slot: stored.slot, closed: 0, rent_returned: "0" },
+      };
+    } else if (event.name === "CreditsClosed" && row !== null) {
+      Object.assign(row, { closed: 1, updated_slot: stored.slot, rent_returned: event.data.rentReturned.toString() });
+    }
+  }
+  if (row !== null) inserter(store, "credits")(row);
+}
+
+function projectVoucher(store: Store, voucher: string): void {
+  store.db.run("DELETE FROM vouchers WHERE voucher = ?", [voucher]);
+  const rows: Row[] = [];
+  for (const stored of eventsOf(store, voucher)) {
+    const event = revive(stored);
+    const current = rows[rows.length - 1];
+    if (event.name === "VoucherLoaded") {
+      const d = event.data;
+      rows.push({
+        ...{ voucher, generation: rows.length + 1, baker: d.baker, loaded_by: d.loadedBy },
+        ...{ lamports: d.lamports.toString(), nonce: d.nonce.toString(), expires_at: Number(d.expiresAt) },
+        ...{ loaded_slot: stored.slot, loaded_time: stored.block_time, state: "loaded" },
+        ...{ campaign: null, opening: null, spent_slot: null, reclaimed_slot: null, rent_returned: "0" },
+      });
+    } else if (event.name === "VoucherUsed" && current?.state === "loaded") {
+      Object.assign(current, {
+        state: "spent",
+        campaign: event.data.campaign,
+        opening: stored.opening,
+        spent_slot: stored.slot,
+      });
+    } else if (event.name === "VoucherReclaimed" && current?.state === "loaded") {
+      Object.assign(current, {
+        ...{ state: "reclaimed", reclaimed_slot: stored.slot },
+        rent_returned: event.data.rentReturned.toString(),
+      });
+    }
+  }
+  const insert = inserter(store, "vouchers");
+  for (const row of rows) insert(row);
+}
+
+/** Rewrites the record's row(s). */
+export function projectSubject(store: Store, subject: Subject): void {
+  if (subject.kind === "credits") projectCredits(store, subject.key);
+  else projectVoucher(store, subject.key);
+}

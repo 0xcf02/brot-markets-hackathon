@@ -4,9 +4,11 @@
  *          the rent-exempt minimum is whatever the RPC answers, never a constant, and a transfer that would leave a
  *          wallet below it is carried, shown as pending, and sent the week its wallet can take it; a dry run writes
  *          nothing; record finds the landed transfer by its signature and closes the batch; the public report lists
- *          wallets and amounts only. Filter: `bun test services/indexer -t referral`.
- * Version: 0.1.0
- * Sprint:  14 (referral, lane L14R)
+ *          wallets and amounts only; a hostile genesis hash from the RPC refused at prepare, and any value of a plan
+ *          that is not its shape refused before a signing file is written (Sprint 31's fix round). Filter:
+ *          `bun test services/indexer -t referral`.
+ * Version: 0.1.1 (Sprint 31's fix round: hostile values)
+ * Sprint:  14 (referral, lane L14R); 31
  */
 import { describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -16,6 +18,7 @@ import { join } from "node:path";
 import { ledgerCopy, openLedger } from "../src/referral/ledger";
 import { publicReport } from "../src/referral/report";
 import { prepareBatch, recordPayouts } from "../src/referral/routine";
+import { signingScript } from "../src/referral/script";
 import { SOL, wallet } from "./referral-chain";
 import { earnings, GENESIS, OPS, OpsWallet, routineRpc } from "./referral-ops";
 
@@ -61,6 +64,28 @@ describe("referral routine", () => {
       [F, 0n, 890_880n],
       [F2, 190_880n, 890_880n],
     ]);
+  });
+
+  test("a hostile value never reaches the signing file: the genesis hash refused at prepare, every value checked", async () => {
+    const { indexer } = await earnings();
+    const ledger = openLedger(":memory:");
+    const hostileGenesis = ["x$(touch /tmp/p)", "a\nrm -rf ~", "`id`", `${GENESIS}'`, `${GENESIS};`, "1".repeat(31)];
+    for (const genesis of [...hostileGenesis, `${GENESIS}\0`, "A".repeat(400)]) {
+      const rpc = { ...routineRpc(new OpsWallet()), getGenesisHash: () => ({ send: async () => genesis }) };
+      await expect(
+        prepareBatch({ rpc: rpc as never, indexer, ledger, ops: OPS, dryRun: false, now: 1_800_000_000 }),
+      ).rejects.toThrow("genesis hash is not base58 of 32 bytes");
+    }
+    expect(ledger.db.query("SELECT count(*) AS n FROM batches").get()).toEqual({ n: 0 });
+    const { plan } = await run(indexer, new OpsWallet());
+    const hostile = [
+      { ...plan, genesis: `${GENESIS}\necho owned` },
+      { ...plan, ops: "$(id)" },
+      { ...plan, batch: 1.5 },
+      { ...plan, send: [{ ...plan.send[0]!, wallet: `${F}; id` }] },
+      { ...plan, send: [{ ...plan.send[0]!, amount: -1n }] },
+    ];
+    for (const bad of hostile) expect(() => signingScript(bad)).toThrow("nothing written");
   });
 
   test("a dry run writes nothing: the summary only, from a throwaway copy of the ledger", async () => {

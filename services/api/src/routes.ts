@@ -7,10 +7,14 @@
  *          third part it adds `program_last_deploy_slot` and `entries_allowed`; every answer keeps its fields (TP §6:
  *          change only by adding), each shaped as its schema in @brot/sdk/schemas (read-api.ts). The indexer's read
  *          routes (activity, chance, recent activity, a wallet's entries, the ranking) go to it through
- *          indexer-proxy.ts, matched before the 404 (the founder's routing answer (a), 2026-10-13).
- * Version: 0.5.1 (Sprint 23's scaffold review: each campaign labelled against the snapshot's team; 0.5.0, the
- *          indexer's routes forwarded; 0.4.0, health.ts; 0.3.2, 2b; 0.3.1, names and price)
- * Sprint:  08 (indexer and API, hackathon MVP; the third part); 13; 23
+ *          indexer-proxy.ts, matched before the 404 (the founder's routing answer (a), 2026-10-13). Since Sprint 31 a
+ *          campaign carries its v5 fields and the team label the indexer decided at its opening (team-labels.ts; while
+ *          it lags, the config's team now). The only wallet route is Sprint 08's `/api/v1/wallets/:address/entries`,
+ *          forwarded to the indexer: public chain data, unchanged; no v5 field (no Crumbs, no `usd_micros` sum) is
+ *          added to it, and a Crumbs balance is served by no route of this API.
+ * Version: 0.6.0 (Sprint 31: the v5 fields, the indexer's label; 0.5.1, Sprint 23's review: the snapshot's team;
+ *          0.5.0, the indexer's routes forwarded; 0.4.0, health.ts; 0.3.2, 2b; 0.3.1, names and price)
+ * Sprint:  08 (indexer and API, hackathon MVP; the third part); 13; 23; 31
  */
 import { healthBody } from "./health";
 import type { Hidden } from "./hidden";
@@ -21,7 +25,9 @@ import type { Names } from "./names";
 import { MAX_SERVED_SECONDS, priceBody, type Price } from "./price";
 import { BadQuery, parseListQuery } from "./query";
 import { toCampaign } from "./dto";
+import type { Row, Snapshot } from "./snapshot";
 import type { Store } from "./store";
+import type { TeamLabels } from "./team-labels";
 
 /**
  * `history` is the program's own history for the leaderboard (without it the route answers 503); `hidden`, the wallets
@@ -40,7 +46,17 @@ export type RouteOptions = {
   entriesSwitch?: boolean;
   /** The forwarding to the indexer (indexer-proxy.ts); without it, the indexer's routes answer 503. */
   indexer?: IndexerProxy;
+  /** Sprint 31: the indexer's team label of each opening; without it, a campaign is labelled from its origin alone. */
+  labels?: TeamLabels;
 };
+
+/** A campaign's JSON: its account, the indexer's label of its opening and its open prizes. */
+const campaignOf = (snap: Snapshot, row: Row, labels: TeamLabels | undefined) =>
+  toCampaign(row, {
+    teamLabel: labels?.labelOf(row.address.toString(), row.campaign.id, row.campaign.opensAt) ?? null,
+    sponsors: snap.sponsors?.get(row.address.toString()) ?? [],
+    team: snap.team?.map(String) ?? null,
+  });
 
 const json = (body: unknown, status: number, cors: string) =>
   new Response(
@@ -82,9 +98,10 @@ function route(store: Store, options: RouteOptions, board: ReturnType<typeof cre
         if (error instanceof BadQuery) return fail(400, "bad_query", error.message, cors);
         throw error;
       }
-      const team = snap.team ?? [];
-      const matching = snap.rows.filter((row) => !query.states || query.states.has(toCampaign(row, team).state));
-      const page = matching.slice(query.offset, query.offset + query.limit).map((row) => toCampaign(row, team));
+      const matching = snap.rows.filter((row) => !query.states || query.states.has(toCampaign(row).state));
+      const page = matching
+        .slice(query.offset, query.offset + query.limit)
+        .map((row) => campaignOf(snap, row, options.labels));
       return json(
         {
           as_of_slot: snap.asOfSlot,
@@ -130,7 +147,11 @@ function route(store: Store, options: RouteOptions, board: ReturnType<typeof cre
       const row = snap.rows.find((r) => r.address.toString() === detail[1]);
       if (!row) return fail(404, "not_found", "no campaign at that address", cors);
       return json(
-        { as_of_slot: snap.asOfSlot, chain_time: snap.chain.unixTimestamp, campaign: toCampaign(row, snap.team ?? []) },
+        {
+          as_of_slot: snap.asOfSlot,
+          chain_time: snap.chain.unixTimestamp,
+          campaign: campaignOf(snap, row, options.labels),
+        },
         200,
         cors,
       );

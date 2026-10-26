@@ -1,8 +1,25 @@
-# Read API (Sprint 08, hackathon MVP; the leaderboard, Sprint 13; names and price, Sprint 08)
+# Read API (Sprint 08, hackathon MVP; the leaderboard, Sprint 13; names and price, Sprint 08; v5 DTOs, Sprint 31)
 
 A read-only service for the site: the campaign list and each campaign, from a chain snapshot kept in memory, and the
 devnet leaderboard, from the program's own history. The site never calls the RPC for lists; this service does, once
 every 15 s by default.
+
+## The v5 campaign (Sprint 31)
+
+Each campaign also carries, from its account and its `PrizeSponsor` accounts in the snapshot (shaped as
+`read-api-v5.ts` in `@brot/sdk/schemas`, fields only added): `origin`, `tier`, `currency`, `credit_used`,
+`min_entry_lamports`; `schedule` (the opening, entry close and deadline, the review window and contest stages copied at
+opening, the seeder window); `sponsors` (the third-party count, the open `PrizeSponsor` count, the pot split, the pot
+parts and what was returned, and each prize still on-chain, the creator's own marked); `seeders`; `turbo` (the rates,
+both sides, the late parts, the fee, the distributable and what was paid out); `vouchers`.
+
+**The team label** (carried from Sprint 23's review): `creator_is_team` is the indexer's word, decided against the team
+in use at the campaign's `CampaignOpened`, read after each snapshot from the indexer's loopback route
+`/api/v1/openings?closed=false` and matched by address, id and opening time. The config's current team is never read
+for it, so a key added to the team later relabels nothing. While the indexer has no row for an opening (not read yet,
+off, failing), only a house opening is the team's, and `creator_is_team_from` says `origin` instead of `indexer`;
+health's `team_labels_error` names the last failure. **No route takes a wallet:** `?wallet=` is an unknown parameter
+(400), and no Crumbs balance is served here (V5-PROGRAM-SPEC 1.0 §9.3: its owner only).
 
 ## Endpoints (`/api/v1`, GET only)
 
