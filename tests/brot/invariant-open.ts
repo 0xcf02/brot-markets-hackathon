@@ -32,13 +32,13 @@ import { balance } from "./setup";
 export const OPEN_USD = 500n;
 export const TARGET = (BTC_PRICE * 11n) / 10n;
 
-/** Campaigns the valve counts: paid or credit, opened and not yet snapshotted (I7′). */
+/** Campaigns counted as open: paid or credit, opened and not yet snapshotted (I7′). */
 export const countOpen = (h: Harness) => h.camps.filter((c) => c.counted && !c.snapshot && !c.closed).length;
 
 export const planOpenPaid = (h: Harness, creatorIndex: number, days: number) =>
   planPaid(h, h.creators[creatorIndex], days);
 
-/** A paid opening by `creator`, recorded `Paid` and counted by the valve (I7′), at the Loaf's price, split and share. */
+/** A paid opening by `creator`, recorded `Paid` and counted as open (I7′), at the Loaf's price, split and share. */
 async function planPaid(h: Harness, creator: KeyPairSigner, days: number): Promise<Plan> {
   const id = h.nextId;
   const t = clock(h);
@@ -63,14 +63,12 @@ async function planPaid(h: Harness, creator: KeyPairSigner, days: number): Promi
     tier: P.Tier.Loaf,
     maxLamports: 10n * P.SOL,
   });
-  // The program's order: the pause, the valve, then the question's marker (section 5.9, after the campaign's creation).
+  // The program's order: the pause, then the question's marker (section 5.9, after the campaign's creation).
   const error: BrotErrorName | undefined = h.paused
     ? "OpenWhilePaused"
-    : countOpen(h) >= h.max
-      ? "TooManyOpenCampaigns"
-      : h.questions.has(q.key)
-        ? "DuplicateQuestion"
-        : undefined;
+    : h.questions.has(q.key)
+      ? "DuplicateQuestion"
+      : undefined;
   return {
     ixs: [ix],
     error,

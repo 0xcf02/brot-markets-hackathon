@@ -40,7 +40,7 @@ const configWorld = async () => {
 describe("the v2 section setters", () => {
   test("each setter stores its section, emits ConfigChanged naming it, and moves the version for the tiers and the schedule only", async () => {
     const { w, admin } = await configWorld();
-    const [a, b] = [await generateKeyPairSigner(), await generateKeyPairSigner()];
+    const [a, b, c] = [await generateKeyPairSigner(), await generateKeyPairSigner(), await generateKeyPairSigner()];
     const v5Tiers = {
       count: 3,
       tiers: [tier(500n, 8_500, 100), tier(2_500n, 8_000, 120), tier(10_000n, 7_500, 150), tier(0n, 0, 0)],
@@ -80,10 +80,10 @@ describe("the v2 section setters", () => {
         () =>
           T.buildSetRoles({
             admin,
-            roles: { creditsAuthority: a.address, houseOpener: b.address, voucherAuthority: a.address },
+            roles: { creditsAuthority: a.address, houseOpener: b.address, voucherAuthority: c.address },
           }),
         "roles",
-        { credits_authority: a.address, house_opener: b.address, voucher_authority: a.address },
+        { credits_authority: a.address, house_opener: b.address, voucher_authority: c.address },
         2,
       ],
       [

@@ -4,7 +4,7 @@
  *          `max_lamports`, the SOL/USD account derived from the compiled feed, read under row 7's own codes, fresh
  *          by time and by slot, and tight; the pause, which stops the credit and house openings too, and
  *          `max_open_campaigns`, which counts a credit opening and never a house one (Sprint 25).
- * Version: 0.2.0 (Sprint 25: the free openings under the pause and the valve; 0.1.0, Sprint 24: the tier's refusals)
+ * Version: 0.2.1 (2026-10-26: no limit on open campaigns; 0.2.0, Sprint 25: the free openings under the pause; 0.1.0, Sprint 24: the tier's refusals)
  * Sprint:  02 (pot core on Pinocchio), lane D; 03 (row 7's codes and the slot bound), lane F; 24; 25. Runs
  *          after the SBF build.
  */
@@ -124,7 +124,7 @@ describe("open campaign refuses", () => {
     expectOk((await tryHouseOpen(w, w.opener)).sent);
   });
 
-  test("row 8: max_open_campaigns reached", async () => {
+  test("no limit on open campaigns: past max_open_campaigns every opening opens and the count goes on", async () => {
     const w = await rolesWorld();
     expectOk(await grant(w, w.authority, w.kol.address));
     expectOk(await send(w, [await I.setCreationParamsIx(w.admin, { ...DEFAULT_PARAMS, max_open_campaigns: 1 })]));
@@ -132,13 +132,15 @@ describe("open campaign refuses", () => {
     const { params_version: version } = await readConfig(w);
     expectOk((await tryOpen(w, w.creator, { expectedParamsVersion: version })).sent);
     expect((await readConfig(w)).open_campaigns).toBe(1);
-    expectError((await tryOpen(w, w.creator, { expectedParamsVersion: version })).sent, "TooManyOpenCampaigns");
-    // A credit opening counts toward the limit (I7′ [G0]), so the limit refuses it too, and spends no credit.
-    expectError((await tryCreditOpen(w, w.kol, { expectedParamsVersion: version })).sent, "TooManyOpenCampaigns");
-    expect((await readCredits(w, w.kol.address))?.loaf).toBe(5);
-    expect((await readConfig(w)).open_campaigns).toBe(1);
-    // A house opening is outside the limit (founder answer 4, section 5.3): it opens and does not count.
+    // The founders removed the limit (2026-10-26): `max_open_campaigns` is the keeper's alert threshold only.
+    expectOk((await tryOpen(w, w.creator, { expectedParamsVersion: version })).sent);
+    expect((await readConfig(w)).open_campaigns).toBe(2);
+    // A credit opening counts as open (I7′ [G0]) and spends its credit.
+    expectOk((await tryCreditOpen(w, w.kol, { expectedParamsVersion: version })).sent);
+    expect((await readCredits(w, w.kol.address))?.loaf).toBe(4);
+    expect((await readConfig(w)).open_campaigns).toBe(3);
+    // A house opening is never counted (founder answer 4, section 5.3).
     expectOk((await tryHouseOpen(w, w.team, { expectedParamsVersion: version })).sent);
-    expect((await readConfig(w)).open_campaigns).toBe(1);
+    expect((await readConfig(w)).open_campaigns).toBe(3);
   });
 });

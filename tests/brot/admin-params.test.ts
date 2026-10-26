@@ -1,7 +1,7 @@
 /**
  * Purpose: creation parameters change future campaigns only (TP section 3.4.1): an open campaign
  *          keeps every byte it copied at opening and a new one takes the new values; the minimum
- *          entry (read at every join), the open-campaign valve and the SOL/USD read act from the
+ *          entry (read at every join), the open-campaign count and the SOL/USD read act from the
  *          next call on; every change raises `params_version` by one, and an opening signs the
  *          version it previewed.
  * Version: 0.1.0 (Sprint 23: the opening's price, split and creator share are the Loaf tier's, `admin_set_tiers`)
@@ -126,13 +126,13 @@ describe("creation params apply to future campaigns only", () => {
     expect(readCampaign(w, fresh.campaign).min_entry_lamports).toBe(openingLamports(5n, SOL_CHARGED));
   });
 
-  test("a lower max_open_campaigns stops new openings only", async () => {
+  test("a lower max_open_campaigns stops nothing: it is the keeper's alert threshold (2026-10-26)", async () => {
     const { w, old, setParams, open } = await withOpenCampaign();
     await setParams({ max_open_campaigns: 1 });
-    expectError((await open()).sent, "TooManyOpenCampaigns");
+    expectOk((await open()).sent);
     const baker = await fundedWallet(w);
     expectOk(await join(w, baker, old.campaign, { side: P.Side.No, amount: P.SOL / 10n }));
-    expect((await readConfig(w)).open_campaigns).toBe(1);
+    expect((await readConfig(w)).open_campaigns).toBe(2);
   });
 
   test("the SOL/USD feed and its age bound apply from the next paid opening on", async () => {

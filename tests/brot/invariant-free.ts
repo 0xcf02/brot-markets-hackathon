@@ -1,7 +1,7 @@
 /**
  * Purpose: the randomized test's free openings (V5-PROGRAM-SPEC sections 5.2 and 5.3; Sprint 25): a house opening by
- *          the house opener or a team key (a stranger refused, `NotHouseOpener`), outside the valve, its share at
- *          `house_share_bps`; a KOL's credit opening of a tier, counted by the valve, its credit consumed once (I18);
+ *          the house opener or a team key (a stranger refused, `NotHouseOpener`), never counted as open, its share at
+ *          `house_share_bps`; a KOL's credit opening of a tier, counted as open, its credit consumed once (I18);
  *          and a team key's paid opening, which `user_open_campaign` refuses since Sprint 25 (`TeamKeyOpensHouse`). Each
  *          moves only the three rents, from its opener (I14′), and each meets the pause (I10′).
  * Version: 0.1.0
@@ -84,7 +84,7 @@ export async function planOpenHouse(h: Harness, who: number): Promise<Plan> {
 
 /**
  * `user_open_with_credit`, in the program's order: the pause, the record (`NoCredit`), its expiry (`CreditsExpired`),
- * a credit of the tier left (`NoCredit`), the valve, then the question. One credit consumed (I18).
+ * a credit of the tier left (`NoCredit`), then the question. One credit consumed (I18).
  */
 export async function planOpenCredit(h: Harness, kolIndex: number, tier: 1 | 2 | 3): Promise<Plan> {
   const kol = h.kols[kolIndex];
@@ -99,11 +99,9 @@ export async function planOpenCredit(h: Harness, kolIndex: number, tier: 1 | 2 |
         ? "CreditsExpired"
         : held[name] === 0
           ? "NoCredit"
-          : countOpen(h) >= h.max
-            ? "TooManyOpenCampaigns"
-            : h.questions.has(a.q.key)
-              ? "DuplicateQuestion"
-              : undefined;
+          : h.questions.has(a.q.key)
+            ? "DuplicateQuestion"
+            : undefined;
   return {
     ixs: [await I25.openWithCreditIx(kol, { ...a.args, tier })],
     error,
@@ -116,7 +114,7 @@ export async function planOpenCredit(h: Harness, kolIndex: number, tier: 1 | 2 |
   };
 }
 
-/** A team key's paid opening: refused before the pause and the valve, since a team key opens only house campaigns. */
+/** A team key's paid opening: refused before the pause, since a team key opens only house campaigns. */
 export async function planOpenTeamPaid(h: Harness, member: number): Promise<Plan> {
   const signer = h.team[member];
   const a = await asked(h, TARGET + 3n);
