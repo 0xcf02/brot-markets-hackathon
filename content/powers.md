@@ -50,16 +50,17 @@ parameters into sections, each changed by the admin alone, for new campaigns onl
 | Limits             | Sponsor and seeder amounts at most US$1,000,000 each, 1 to 10 sponsors a campaign, a Turbo surcharge of at most 20% and a Turbo fee of at most 50%, vouchers valid a day to a year, a house share of at most 2% in kinds among the six, at most 1,000 opening credits of each tier. |
 | Roles and switches | Three roles, each a key or none, and never one key for two of them, a team key or the admin; the kinds switched on are among the six kinds; per-kind parameters with no limit in the code yet. |
 
-The next program reads the schedule and the kinds switched on, the house opener, the credits authority, the feature
-switches, the house's share and kinds, and the credits' ceilings. The voucher authority, the sponsor, seeder, Turbo
-and voucher limits and the per-kind parameters are not used yet.
+The next program reads the schedule and the kinds switched on, the house opener, the credits authority, the voucher
+authority, the feature switches, the house's share and kinds, the credits' ceilings, the seeder limits and the
+vouchers' validity. The sponsor and Turbo limits and the per-kind parameters are not used yet.
 
-Two of its roles act on their own, each a key the admin names, or none; neither is named yet:
+Three of its roles act on their own, each a key the admin names, or none; none is named yet:
 
 | Role              | Can                                                                                                                   | Cannot                                                          |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
 | House opener      | Open the house's own campaigns, free, in the kinds the admin allows for them, and cancel one before its first entry. | Pause, confirm, void or contest, grant credits, load vouchers. |
 | Credits authority | Grant a partner's opening credits, up to each tier's ceiling (15, 10 and 5 to start), and close an empty or expired record, its rent back to whoever paid it. | Anything else.                                                  |
+| Voucher authority | Load an entry voucher for one wallet with its own SOL, paying its rent. That wallet alone spends it, as one entry, before it expires (60 days to start); its rent comes back to the loader then, and once it expires anyone can send its SOL and rent back to the loader. | Spend a voucher, move a campaign's money, or anything else. |
 
 In the next program a team key opens only house campaigns, free and with no prize, and no longer a paid one, and it
 cancels any house campaign before its first entry, as the house opener does; the creator share of a house campaign goes
@@ -72,6 +73,14 @@ opened. Taking a partner's credits back always works, even with credits switched
 powers: the house opener, the credits authority and the voucher authority are three different keys, none of them a
 team key or the admin, and the admin is never a team key. A team key opens a house campaign only while another team
 key exists to judge it.
+
+The admin can also do what the voucher authority does. A voucher's SOL becomes an entry like any other: it wins as
+any entry wins, and when an entry is refunded (a void, a one-sided pot or a late entry), the part of it a voucher paid
+goes to Brot's fee vault, never to the wallet, so a voucher cannot be turned into cash. Any wallet may also enter as a
+seeder, US$500 to US$5,000 at the Pyth SOL/USD price and at most the SOL it signs for, only in the first half of a
+campaign's entry window, with no Turbo; its entry is marked as a seeder's. Every entry records its value in US$ at the
+SOL/USD price when it lands: the last price the price account holds when that price is old or uncertain, and none,
+for the records to fill, when the price is more than an hour old.
 
 ## The plan for mainnet
 
