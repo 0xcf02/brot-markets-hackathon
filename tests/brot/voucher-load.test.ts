@@ -2,7 +2,8 @@
  * Purpose: `voucher_load` on the binary (V5-PROGRAM-SPEC sections 5.8 and 10; Sprint 27): the voucher authority or the
  *          admin loads a voucher for one baker with its own SOL, paying its rent, `voucher_validity_secs` (60 days)
  *          from when it lands; every other key is refused (`NotVoucherAuthority`): a team key, the house opener, the
- *          credits authority, the baker; a voucher of nothing (`VoucherBelowMinEntry`), the VOUCHER switch off
+ *          credits authority, the baker; nor for itself (`VoucherForItsLoader`); a voucher of nothing
+ *          (`VoucherBelowMinEntry`), the VOUCHER switch off
  *          (`FeatureDisabled`) and a second load at the same nonce (`AlreadyInitialized`, A-9) are refused with nothing
  *          moved; the pause does not stop it (I10′ names the joins). Runs after the SBF build.
  */
@@ -49,6 +50,15 @@ describe("voucher_load", () => {
           },
         },
       ]);
+    }
+  });
+
+  test("neither the voucher authority nor the admin loads a voucher for itself: only its baker spends one", async () => {
+    const w = await voucherWorld();
+    for (const loader of [w.voucherAuthority, w.admin]) {
+      const before = balance(w, loader.address);
+      expectError(await load(w, loader, loader.address, SOL), "VoucherForItsLoader");
+      expect([balance(w, loader.address), await readVoucher(w, loader.address)]).toEqual([before, null]);
     }
   });
 

@@ -1,5 +1,6 @@
 /**
- * Purpose: Sprint 27's invariants in the randomized test (V5-PROGRAM-SPEC 1.0.4 section 8): I20 (a voucher is spent
+ * Purpose: Sprint 27's invariants in the randomized test (V5-PROGRAM-SPEC 1.0.4 section 8): I2′'s seeder and voucher
+ *          totals, in the campaign and each Entry with its flags; I20 (a voucher is spent
  *          once or reclaimed once, and a refund never pays voucher principal to the baker) and I21 (`usd_micros`, with
  *          the price's flags and publish time, written once per join and never changed); and what an entry got back,
  *          the baker's part and its voucher principal sent to the fee vault together, for I3′, I4′ and I5′
@@ -10,13 +11,14 @@
  */
 import type { Address } from "@solana/kit";
 
-import { isLate, sideTotal, sumOf, winningSide, type ModelCampaign } from "./invariant-model";
+import { isLate, sideTotal, sumOf, winningSide, type Join, type ModelCampaign } from "./invariant-model";
 import { voucherIn } from "./invariant-payouts";
 import type { Harness } from "./invariant-harness";
 import type { ChainView } from "./invariant-view";
 import { vouchersOf } from "./invariant-vouchers";
 import { decode } from "./layouts";
 import { payoutOf } from "./money-model";
+import * as P from "./program";
 import { JOIN } from "./structs";
 
 type Check = (c: ModelCampaign, v: ChainView, h: Harness) => string | null;
@@ -69,7 +71,54 @@ const i21: Check = (c, _v, h) => {
 };
 const show = (u: { flags: number; usd: bigint; publish: bigint }) => `flags ${u.flags}, ${u.usd} µUS$ at ${u.publish}`;
 
+/** The YES and NO totals of some joins, by the field names the program gives them. */
+const sides = (joins: Join[], name: string) => ({
+  [`${name}_yes`]: sideTotal(joins, 0),
+  [`${name}_no`]: sideTotal(joins, 1),
+});
+
+/** A field of the chain's record that differs from the model's, or null. */
+const differs = (where: string, chain: Record<string, any>, want: Record<string, bigint | number>) => {
+  for (const [field, value] of Object.entries(want))
+    if (chain[field] !== value) return `${where} ${field} is ${chain[field]}, the joins give ${value}`;
+  return null;
+};
+
+/**
+ * I2′ (spec 1.0.4 section 8): the campaign's seeder and voucher totals are its seeder and voucher joins, the late
+ * voucher part counted once a baker is tallied; each live Entry holds its own, with SEEDER and VOUCHER in its flags.
+ */
+const i2v: Check = (c, v) => {
+  if (!v.campaign) return null;
+  const tallied = c.joins.filter((j) => j.voucher && c.tallied.has(j.baker) && isLate(c, j.at));
+  const seeders = c.joins.filter((j) => j.seeder);
+  const vouchers = c.joins.filter((j) => j.voucher);
+  const campaign = { ...sides(seeders, "seeder"), ...sides(vouchers, "voucher"), ...sides(tallied, "late_voucher") };
+  const found = differs("the campaign's", v.campaign, campaign);
+  if (found) return found;
+  for (const [baker, entry] of v.entries) {
+    const mine = c.joins.filter((j) => j.baker === baker);
+    const own = (pick: (j: Join) => boolean | undefined) => mine.filter((j) => pick(j));
+    const flags =
+      (own((j) => j.seeder).length > 0 ? P.ENTRY_FLAG.Seeder : 0) |
+      (own((j) => j.voucher).length > 0 ? P.ENTRY_FLAG.Voucher : 0);
+    const late = own((j) => j.voucher && c.tallied.has(baker) && isLate(c, j.at));
+    const want = {
+      flags,
+      ...sides(
+        own((j) => j.voucher),
+        "voucher",
+      ),
+      ...sides(late, "late_voucher"),
+    };
+    const wrong = differs(`${baker}'s Entry`, { ...entry, flags: Number(entry.flags) }, want);
+    if (wrong) return wrong;
+  }
+  return null;
+};
+
 export const VOUCHER_CHECKS: [number, Check][] = [
+  [2, i2v],
   [20, i20],
   [21, i21],
 ];

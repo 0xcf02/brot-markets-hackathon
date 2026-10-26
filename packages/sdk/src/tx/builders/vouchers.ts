@@ -66,8 +66,9 @@ export async function buildSeederJoinCampaign(a: {
 
 /**
  * `voucher_load`: the voucher authority or the admin (`loader`) funds `lamports` for `baker`'s voucher `nonce` and pays
- * its rent; both come back to it when the voucher is spent (the rent) or reclaimed (both). A retried load finds the
- * voucher created and fails, so the nonce is drawn once and saved (A-9).
+ * its rent; both come back to it when the voucher is spent (the rent) or reclaimed (both). Never for the loader itself
+ * (`VoucherForItsLoader`). A retried load finds the voucher created and fails while it lives (A-9); once it is spent or
+ * reclaimed the same nonce loads a new one, so the nonce is drawn once and saved.
  */
 export async function buildVoucherLoad(a: {
   loader: TransactionSigner;

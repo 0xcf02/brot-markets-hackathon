@@ -82,7 +82,7 @@ describe("seeder_join_campaign", () => {
     expectOk(await seed(w, seeder, campaign, USD));
     refreshed(until);
     expectError(await seed(w, seeder, campaign, USD), "SeederWindowClosed");
-    // A plain join still lands after the seeder window: only the seeders' half closed.
+    // Only the seeders' half closed: the campaign's entries are still open after it.
     expect(readCampaign(w, campaign).entries_close_at > now(w.client)).toBe(true);
   });
 

@@ -60,7 +60,7 @@ Three of its roles act on their own, each a key the admin names, or none; none i
 | ----------------- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
 | House opener      | Open the house's own campaigns, free, in the kinds the admin allows for them, and cancel one before its first entry. | Pause, confirm, void or contest, grant credits, load vouchers. |
 | Credits authority | Grant a partner's opening credits, up to each tier's ceiling (15, 10 and 5 to start), and close an empty or expired record, its rent back to whoever paid it. | Anything else.                                                  |
-| Voucher authority | Load an entry voucher for one wallet with its own SOL, paying its rent. That wallet alone spends it, as one entry, before it expires (60 days to start); its rent comes back to the loader then, and once it expires anyone can send its SOL and rent back to the loader. | Spend a voucher, move a campaign's money, or anything else. |
+| Voucher authority | Load an entry voucher for one other wallet with its own SOL, paying its rent. That wallet alone spends it, as one entry, before it expires (60 days to start); its rent comes back to the loader then, and once it expires anyone can send its SOL and rent back to the loader. | Spend a voucher, move a campaign's money, or anything else. |
 
 In the next program a team key opens only house campaigns, free and with no prize, and no longer a paid one, and it
 cancels any house campaign before its first entry, as the house opener does; the creator share of a house campaign goes
@@ -79,8 +79,9 @@ any entry wins, and when an entry is refunded (a void, a one-sided pot or a late
 goes to Brot's fee vault, never to the wallet, so a voucher cannot be turned into cash. Any wallet may also enter as a
 seeder, US$500 to US$5,000 at the Pyth SOL/USD price and at most the SOL it signs for, only in the first half of a
 campaign's entry window, with no Turbo; its entry is marked as a seeder's. Every entry records its value in US$ at the
-SOL/USD price when it lands: the last price the price account holds when that price is old or uncertain, and none,
-for the records to fill, when the price is more than an hour old.
+SOL/USD price when it lands. A seeder or a sponsor pays in US$ and is refused when that price is old or uncertain; a
+wallet's own entry and a voucher's take the last price the price account holds then, and none, for the records to fill,
+when the price is more than an hour old. No key loads a voucher for itself.
 
 ## The plan for mainnet
 

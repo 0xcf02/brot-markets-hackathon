@@ -7,6 +7,7 @@
  *          (`classifyEntryPrice`, `valuedJoin`), written in the `Join` and in `EntryAdded`. Runs after the SBF build.
  */
 import { describe, expect, test } from "bun:test";
+import { lamports } from "@solana/kit";
 
 import { ENTRY_PRICE_FALLBACK_MAX_AGE } from "@brot/sdk/read";
 
@@ -57,7 +58,7 @@ describe("USD at entry (spec 1.0.4 section 5.8)", () => {
     }
   });
 
-  test("a wrong SOL/USD account always refuses: another feed's, another owner's, a partly verified one", async () => {
+  test("a wrong SOL/USD account always refuses: another feed's, another owner's, a partly verified one, a short one", async () => {
     const { w, campaign } = await world();
     const baker = await fundedWallet(w);
     const ix = await I.joinCampaignIx(baker, campaign, P.BTC_USD_ACCOUNT, { side: P.Side.Yes, amount: SOL });
@@ -71,5 +72,9 @@ describe("USD at entry (spec 1.0.4 section 5.8)", () => {
       setPriceAccount(w.client, P.SOL_USD_ACCOUNT, FIXTURE, change);
       expectError(await send(w, [ix]), error);
     }
+    // The receiver's own account at the right address, but not a whole PriceUpdateV2 (6087).
+    const short = { executable: false, lamports: lamports(SOL), programAddress: P.PYTH_RECEIVER_ID };
+    w.client.svm.setAccount({ address: P.SOL_USD_ACCOUNT, data: new Uint8Array(100), space: 100n, ...short });
+    expectError(await send(w, [ix]), "SolUsdBadLayout");
   });
 });

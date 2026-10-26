@@ -41,7 +41,7 @@ export function describeSeederJoin(d: Record<string, any>, a: Slots, about: stri
 /** `voucher_load`: the loader funds the voucher and pays its rent, both its own SOL. */
 export function describeVoucherLoad(d: Record<string, any>, a: Slots): Said {
   return {
-    text: `Load a voucher of ${formatSol(d.lamports)} SOL for ${d.baker} (nonce ${d.nonce}) at ${a.voucher.address}, signed by ${a.loader.address} as the voucher authority or the admin (any other key is refused); ${a.loader.address} pays the voucher and its rent, at most ${formatSol(DEFAULT_VOUCHER_RENT)} SOL: the rent comes back to it when the voucher is spent, the voucher too when it is reclaimed after it expires (the config's voucher validity from when it lands)`,
+    text: `Load a voucher of ${formatSol(d.lamports)} SOL for ${d.baker} (nonce ${d.nonce}) at ${a.voucher.address}, signed by ${a.loader.address} as the voucher authority or the admin (any other key is refused, and so is a voucher for the loader itself); ${a.loader.address} pays the voucher and its rent, at most ${formatSol(DEFAULT_VOUCHER_RENT)} SOL: the rent comes back to it when the voucher is spent, the voucher too when it is reclaimed after it expires (the config's voucher validity from when it lands)`,
     lamports: d.lamports + DEFAULT_VOUCHER_RENT,
   };
 }
