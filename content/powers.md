@@ -47,10 +47,25 @@ parameters into sections, each changed by the admin alone, for new campaigns onl
 | Fees and entries   | Brot's fee at most 10% of the losing side, the one-sided fee at most 1%, a minimum entry of 0.001 to 1 SOL, at most 10,000 open campaigns; a sealed entry's floor of US$1 to US$5,000, with 90% to 100% of what it pays in the pot.     |
 | Opening tiers      | One to three tiers, each priced US$1 to US$50,000, with 70% to 100% of the price as the prize and a creator share of at most 2%. Until a later step, a paid opening pays the first tier's price, at least, as today.                    |
 | Schedule           | The shortest campaign from 15 minutes to a year; entries close before the deadline by a share of the duration that is never zero and at most half; a review window from an hour to 30 days; each contest stage from an hour to 30 days. |
-| Limits             | Sponsor and seeder amounts at most US$1,000,000 each, 1 to 10 sponsors a campaign, a Turbo surcharge of at most 20% and a Turbo fee of at most 50%, vouchers valid a day to a year, a house share of at most 2%.                        |
+| Limits             | Sponsor and seeder amounts at most US$1,000,000 each, 1 to 10 sponsors a campaign, a Turbo surcharge of at most 20% and a Turbo fee of at most 50%, vouchers valid a day to a year, a house share of at most 2% in kinds among the six, at most 1,000 opening credits of each tier. |
 | Roles and switches | Three roles, each a key or none; the kinds switched on are among the six kinds; per-kind parameters with no limit in the code yet.                                                                                                      |
 
-The schedule, the limits, the roles, the switches and the per-kind parameters are stored and read by nothing yet.
+The next program reads the schedule and the kinds switched on, the house opener, the credits authority, the feature
+switches, the house's share and kinds, and the credits' ceilings. The voucher authority, the sponsor, seeder, Turbo
+and voucher limits and the per-kind parameters are not used yet.
+
+Two of its roles act on their own, each a key the admin names, or none; neither is named yet:
+
+| Role              | Can                                                                                                                   | Cannot                                                          |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| House opener      | Open the house's own campaigns, free, in the kinds the admin allows for them, and cancel one before its first entry. | Pause, confirm, void or contest, grant credits, load vouchers. |
+| Credits authority | Grant a partner's opening credits, up to each tier's ceiling (15, 10 and 5 to start), and close an empty or expired record, its rent back to whoever paid it. | Anything else.                                                  |
+
+In the next program a team key opens only house campaigns, free and with no prize, and no longer a paid one; the
+creator share of a house campaign goes to Brot's fee vault with the fee. No team key confirms, voids or contests a
+campaign it opened: another team key does, or the review window ends. A partner with credits opens a campaign free, one
+credit each, counted toward the cap on open campaigns, until its credits expire (2027-03-16 for the first round); a
+cancel spends the credit. The admin can do what the credits authority does.
 
 ## The plan for mainnet
 
