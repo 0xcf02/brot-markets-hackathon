@@ -148,7 +148,8 @@ describe("a house campaign's share is Brot's (I12′)", () => {
     expectError((await tryHouseOpen(w, w.opener)).sent, "FeatureDisabled");
     expectOk(await send(w, [await buildCreatorCancelCampaign({ canceller: w.opener, campaign: fresh.campaign })]));
     await resolveNoAndFinalize(w, campaign, [yes, no]);
-    for (const baker of [yes, no]) expectOk(await send(w, [await buildSettleEntry({ campaign, baker: baker.address })]));
+    for (const baker of [yes, no])
+      expectOk(await send(w, [await buildSettleEntry({ campaign, baker: baker.address })]));
     expectOk(await send(w, [await buildSettlePrize({ campaign, recipient: w.team.address })]));
     expectOk(await send(w, [await buildCollectFee({ campaign })]));
     const question = readCampaign(w, campaign).question as Address;

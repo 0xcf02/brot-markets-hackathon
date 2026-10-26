@@ -9,8 +9,7 @@
  *          opening is public, the age line. A team key's free opening drops what it does not have: a prize, a share.
  *          Since Sprint 25 the SDK refuses that opening before this sheet (a team key opens only house campaigns), so
  *          the free variant waits for the site's own house flow.
- * Version: 0.2.1 (Sprint 25: free only by the tier, no longer by the SDK's team flag; 0.2.0, the Sprint 19 copy and
- *          legal reviews: the team variant, the notes on the prize and the fee)
+ * Version: 0.2.1 (Sprint 25: free only by the tier; 0.2.0, Sprint 19's copy and legal reviews: the team variant)
  * Sprint:  19 (site: open a campaign); 25
  */
 "use client";

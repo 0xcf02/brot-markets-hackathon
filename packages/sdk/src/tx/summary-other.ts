@@ -4,9 +4,8 @@
  *          recipient, the team keys, every creation parameter, the admin's decision on a contest. Also the exact
  *          data size of every instruction, so a summary never describes bytes the program would refuse as
  *          `BadInstructionData`.
- * Version: 0.2.3 (Sprint 25's review round: a cancel named for both readings when the campaign was not read; 0.2.2,
- *          Sprint 25: the Levain credits' grant and close, the two free openings' sizes, a house campaign's cancel;
- *          0.2.1, Sprint 24: the creator's cancel, and the close's question marker)
+ * Version: 0.2.3 (Sprint 25: the credits' grant and close, the free openings' sizes, a house cancel, both readings
+ *          of a cancel when the campaign was not read; 0.2.1, Sprint 24: the creator's cancel, the close's marker)
  * Sprint:  05 (SDK); the scaffold of Sprints 14–15 (2026-10-13); 14 (lane L14B); 15 (lane L15); 23; 24; 25
  */
 import * as G from "../idl/generated/instructions";
