@@ -3,9 +3,10 @@
  *          program to hold (TP sections 3.4.7, 3.4.13, 3.4.16): the money, the result resolution stored, the
  *          contest's stage, the tallies and the event count. It sits on money-model.ts, written in
  *          whole-number steps, and never reads the program's Rust or its layouts.
- * Version: 0.2.0 (Sprint 25: the origin, Paid, Credit or House, and the share's rate copied at opening; 0.1.0, Sprint
- *          14: the contest, the stored result, the tallies, seq; the no-entry refund)
- * Sprint:  04 (contract freeze, lane E); 14 (the second read and the referral, lane INV14); 25
+ * Version: 0.2.1 (Sprint 27: a voucher's and a seeder's join, the USD a Join records, a voucher's principal in the
+ *          ledger; 0.2.0, Sprint 25: the origin, Paid, Credit or House, and the share's rate copied at opening; 0.1.0,
+ *          Sprint 14: the contest, the stored result, the tallies, seq; the no-entry refund)
+ * Sprint:  04 (contract freeze, lane E); 14 (the second read and the referral, lane INV14); 25; 27
  *
  * Reading (decided here, and the test fails when the program reads it otherwise): a join at or after
  * the YES proof's `publish_time` is late; late amounts leave V and P, come back whole to their baker, and
@@ -19,8 +20,14 @@ export type Outcome = "Unresolved" | "Yes" | "No" | "Void";
 export type Mode = "Split" | "OneSided" | "Refund";
 /** How a campaign was opened (V5-PROGRAM-SPEC sections 5.1 to 5.3): the open count takes Paid and Credit (I7′). */
 export type Origin = "Paid" | "Credit" | "House";
-/** One join; `address` is its `Join` account (kept for the tally); `sealed`, a sealed entry's part (Sprint 15). */
-export type Join = { baker: string; side: 0 | 1; amount: bigint; at: bigint; address?: string; sealed?: true };
+/** What a join's `Join` records of its price (Sprint 27, section 5.8): its flags, `usd_micros`, the publish time. */
+export type StoredUsd = { flags: number; usd: bigint; publish: bigint };
+/**
+ * One join; `address` is its `Join` account (kept for the tally); `sealed`, a sealed entry's part (Sprint 15);
+ * `voucher` and `seeder`, a voucher's or a seeder's join, and `usd` what its `Join` holds until the tally (Sprint 27).
+ */
+type JoinBase = { baker: string; side: 0 | 1; amount: bigint; at: bigint; address?: string; sealed?: true };
+export type Join = JoinBase & { voucher?: true; seeder?: true; usd?: StoredUsd };
 
 export type Snapshot = {
   mode: Mode;
@@ -36,7 +43,9 @@ export type Snapshot = {
   winners: number;
 };
 
-export type Ledger = { to: string; amount: bigint; kind: "entry" | "share" | "prize" | "fee" | "close" | "sweep" };
+/** A payment; `voucher` is an entry's voucher principal sent to the fee vault, `of` that entry's baker (Sprint 27). */
+type LedgerKind = "entry" | "voucher" | "share" | "prize" | "fee" | "close" | "sweep";
+export type Ledger = { to: string; amount: bigint; kind: LedgerKind; of?: string };
 
 export type ModelCampaign = {
   label: string;

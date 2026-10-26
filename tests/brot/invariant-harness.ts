@@ -118,7 +118,7 @@ export async function makeHarness(): Promise<Harness> {
   const bakers = await Promise.all([1, 2, 3, 4, 5, 6].map(() => fundedWallet(w, 500n)));
   const sink = (await fundedWallet(w, 1n)).address;
   const others = await Promise.all([1, 2, 3, 4].map(() => fundedWallet(w, 10n)));
-  const roles = await harnessRoles(w, admin);
+  const roles = await harnessRoles(w, admin, bank.address);
   const feeVault = await P.feeVaultPda();
   const rent = {
     campaign: rentFor(w, layoutSize(CAMPAIGN)),

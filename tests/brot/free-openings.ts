@@ -6,8 +6,8 @@
  *          with a slot or the bytes changed for the negative tests. An enum byte out of range, which the SDK cannot
  *          encode, goes through the kit's raw builders (./instructions-25.ts) for the program's own refusal. And a
  *          default campaign resolved NO, into its review window.
- * Version: 0.1.0
- * Sprint:  25 (house campaigns and Levain credits)
+ * Version: 0.1.1 (Sprint 27: `setRoles` names the voucher authority too)
+ * Sprint:  25 (house campaigns and Levain credits); 27
  */
 import { type Address, type Instruction, type KeyPairSigner } from "@solana/kit";
 
@@ -36,12 +36,16 @@ export const CEILING = { loaf: 15, batch: 10, bakery: 5 } as const;
 
 export type RolesWorld = OpeningWorld & { opener: KeyPairSigner; authority: KeyPairSigner; kol: KeyPairSigner };
 
-/** The roles the admin names (`admin_set_roles`); the voucher authority is left zero (none). */
-export async function setRoles(w: World, admin: KeyPairSigner, roles: { opener?: Address; authority?: Address }) {
+/** The roles the admin names (`admin_set_roles`); a role left out is zero (none). */
+export async function setRoles(
+  w: World,
+  admin: KeyPairSigner,
+  roles: { opener?: Address; authority?: Address; voucher?: Address },
+) {
   const roleKeys = {
     creditsAuthority: roles.authority ?? P.SYSTEM_PROGRAM_ID,
     houseOpener: roles.opener ?? P.SYSTEM_PROGRAM_ID,
-    voucherAuthority: P.SYSTEM_PROGRAM_ID,
+    voucherAuthority: roles.voucher ?? P.SYSTEM_PROGRAM_ID,
   };
   expectOk(await send(w, [await buildSetRoles({ admin, roles: roleKeys })]));
 }

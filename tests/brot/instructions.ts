@@ -2,9 +2,9 @@
  * Purpose: builders for every instruction of the program, with the accounts in the frozen order of
  *          programs/brot-markets/src/instructions/mod.rs, and helpers that tamper with one slot or
  *          the data for the negative tests.
- * Version: 0.0.4 (Sprint 24: the opening's tier and question marker; 0.0.3, Sprint 23's sections and setters)
+ * Version: 0.0.5 (Sprint 27: the join's SOL/USD slot; 0.0.4, Sprint 24: the opening's tier and question marker)
  * Sprint:  02 (pot core on Pinocchio); Sprint 03 adds `resolve_campaign` and the opening's new
- *          arguments, frozen at its opening; 23; 24
+ *          arguments, frozen at its opening; 23; 24; 27
  */
 import { AccountRole, type Address, type Instruction, type TransactionSigner } from "@solana/kit";
 
@@ -149,9 +149,11 @@ export type JoinArgs = {
   expectedEntryTotal?: bigint;
   /** The Join account's index: the baker's `join_count` before this join (0 for the first). */
   joinIndex?: number;
+  /** The SOL/USD slot (Sprint 27): the sponsored account unless a test passes another. */
+  solUsd?: Address;
 };
 
-/** `user_join_campaign`. `metric` is the campaign's `metric_account`. */
+/** `user_join_campaign`. `metric` is the campaign's `metric_account`; the SOL/USD account at slot 7 since Sprint 27. */
 export async function joinCampaignIx(baker: TransactionSigner, campaign: Address, metric: Address, a: JoinArgs) {
   const args = encode(S.JOIN_CAMPAIGN_ARGS, {
     side: a.side,
@@ -164,6 +166,7 @@ export async function joinCampaignIx(baker: TransactionSigner, campaign: Address
     rw(await P.entryPda(campaign, baker.address)),
     ro(metric),
     rw(await P.joinPda(campaign, baker.address, a.joinIndex ?? 0)),
+    ro(a.solUsd ?? P.SOL_USD_ACCOUNT),
     ro(P.SYSTEM_PROGRAM_ID),
     ...eventSlots(),
   );

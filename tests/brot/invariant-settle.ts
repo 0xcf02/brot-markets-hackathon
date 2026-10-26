@@ -3,15 +3,16 @@
  *          each with its expected refusal, balance changes and events; and the dispatch of every lifecycle operation
  *          to its planner (review, window, contest, payout). The creator share and the close are in invariant-close.ts,
  *          a sponsor's held fee (Sprint 15) in invariant-sealed-settle.ts.
- * Version: 0.1.2 (Sprint 25: a house campaign's share collected with the fee, I12′; 0.1.1, Sprint 14: the contest
+ * Version: 0.1.3 (Sprint 27: a voucher's principal to the fee vault, I20; 0.1.2, Sprint 25: a house campaign's share
+ *          collected with the fee, I12′; 0.1.1, Sprint 14: the contest
  *          dispatched, the share's reserve and claim, the events of each payout; Sprint 15: the held fee's settlement,
  *          the share and the close moved to invariant-close.ts)
- * Sprint:  04 (contract freeze, lane E); 14 (lane INV14); 15 (lane INV15, with Sprint 14 in one branch); 25
+ * Sprint:  04 (contract freeze, lane E); 14 (lane INV14); 15 (lane INV15, with Sprint 14 in one branch); 25; 27
  */
 import { type Address } from "@solana/kit";
 
 import type { ModelCampaign } from "./invariant-model";
-import { collectDue, entryPayout, houseShareOf, prizeDue } from "./invariant-payouts";
+import { collectDue, entryParts, houseShareOf, prizeDue } from "./invariant-payouts";
 import { collectFeeIx, settleEntryIx, settlePrizeIx } from "./instructions-settlement";
 import type { BrotErrorName } from "./errors";
 import { credit, planClose, planShare } from "./invariant-close";
@@ -49,21 +50,27 @@ async function planPayout(h: Harness, op: PayoutOp, c: ModelCampaign, campaign: 
   switch (op.k) {
     case "settle": {
       const baker = h.bakers[op.baker].address;
-      const payout = c.snapshot ? entryPayout(c, baker) : 0n;
+      const { baker: payout, toFee } = c.snapshot ? entryParts(c, baker) : { baker: 0n, toFee: 0n };
       // The Entry returns its own rent and the rent of every Join the tally closed into it.
       const rents = h.rent.entry + BigInt(c.joins.filter((j) => j.baker === baker).length) * h.rent.join;
       return {
         ixs: [settleEntryIx(await entryOf(h, campaign, baker), campaign, vault, baker as Address)],
         error: notFinal ?? (c.settled.has(baker) ? "AlreadySettled" : undefined),
+        // Sprint 27: the refunded voucher principal goes to the fee vault, never to the baker (I20).
+        label: toFee > 0n ? `settle-voucher-${c.snapshot?.mode}` : undefined,
         deltas: new Map<string, bigint>([
-          [vault, -payout],
+          [vault, -(payout + toFee)],
           [baker, payout + rents],
+          [feeVault, toFee],
         ]),
         events: ["EntrySettled"],
+        verify: (events) => expectFields(events[0], { amount: [payout], voucher_to_fee: [toFee, "voucherToFee"] }),
         apply: () => {
           c.seq += 1n;
           c.ledger.push({ to: baker, amount: payout, kind: "entry" });
-          c.paidOut += payout;
+          if (toFee > 0n) c.ledger.push({ to: "fee", amount: toFee, kind: "voucher", of: baker });
+          c.paidOut += payout + toFee;
+          h.feeVaultModel += toFee;
           c.settled.add(baker);
           if (c.settled.size === new Set(c.joins.map((j) => j.baker)).size) c.phase = "Settled";
         },

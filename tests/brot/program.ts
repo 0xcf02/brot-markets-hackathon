@@ -33,6 +33,8 @@ export const EPOCH_SCHEDULE_SYSVAR_ID = address("SysvarEpochSchedu1e111111111111
 export const CPI_PROXY_SO = "target/deploy/cpi_proxy.so";
 /** PDA `["__event_authority"]` of the program (bump 254), checked in tests/brot/kit.test.ts. */
 export const EVENT_AUTHORITY = address("DVvE7sdkHdojbdTMPTDyiDcWKM68njuYRnNMkf7gA7B3");
+/** PDA `["fee_vault"]` of the program, for the builders that cannot await it (Sprint 27), checked in kit.test.ts. */
+export const FEE_VAULT = address("BkC58ESPu52gCqAawYhvYmwzFnk3RNt7d2TphWGvnMTU");
 
 export const hex = (h: string) => Uint8Array.from(h.match(/../g)!.map((b) => parseInt(b, 16)));
 export const SOL_USD_FEED_ID = hex("ef0d8b6fda2ceba41da15d4095d1da392a0d2f8ed0c6c7bc0f4cfac8c280b56d");

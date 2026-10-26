@@ -3,9 +3,9 @@
  *          `DuplicateQuestion` the model predicts while a marker lives (I19), and a join on either side, each with its
  *          expected refusal and changes. The free openings (a house's, a credit's) and a team key's refused paid one are
  *          in invariant-free.ts since Sprint 25; the pause in invariant-ops.ts.
- * Version: 0.3.0 (Sprint 25: a team key no longer opens here, the free openings moved out; 0.2.0, Sprint 24: the Loaf
- *          tier, the question marker and its rent, the duplicate question)
- * Sprint:  04 (contract freeze, lane E); 14 (lane INV14); 23; 24; 25
+ * Version: 0.3.1 (Sprint 27: a join's USD value; 0.3.0, Sprint 25: a team key no longer opens here, the free openings
+ *          moved out; 0.2.0, Sprint 24: the Loaf tier, the question marker and its rent, the duplicate question)
+ * Sprint:  04 (contract freeze, lane E); 14 (lane INV14); 23; 24; 25; 27
  */
 import type { Address, KeyPairSigner } from "@solana/kit";
 
@@ -24,6 +24,7 @@ import * as I from "./instructions";
 import { clock, type Harness, type Plan, refreshBase, refreshSol, OPENING_PRICE } from "./invariant-harness";
 import type { BrotErrorName } from "./errors";
 import { questionOf } from "./invariant-question";
+import { usdOf } from "./invariant-seeders";
 
 export type JoinOp = { k: "join"; c: number; baker: number; side: 0 | 1; amount: bigint };
 import * as P from "./program";
@@ -137,16 +138,20 @@ export async function planJoin(h: Harness, op: JoinOp): Promise<Plan> {
     joinIndex,
   });
   const address = await P.joinPda(campaign, baker.address, joinIndex);
+  // Sprint 27: its USD value at the SOL/USD account it reads, the last price when stale (I21).
+  const usd = usdOf(h, op.amount, 0);
   return {
     ixs: [ix],
     error,
+    label: usd.price ? `join-${usd.price}` : undefined,
     deltas: new Map<string, bigint>([
       [vault, op.amount],
       [baker.address, -(op.amount + (first ? h.rent.entry : 0n) + h.rent.join)],
     ]),
     events: ["EntryAdded"],
+    verify: ([added]) => usd.verify(added),
     apply: () => {
-      const join: Join = { baker: baker.address, side: op.side, amount: op.amount, at: t, address };
+      const join: Join = { baker: baker.address, side: op.side, amount: op.amount, at: t, address, usd: usd.stored };
       c.joins.push(join);
       c.seq += 1n;
     },

@@ -3,9 +3,9 @@
  *          state, I18 (the Levain credits, invariant-credits.ts, Sprint 25) and I19 (one campaign per question,
  *          invariant-question.ts, Sprint 24). The randomized test runs them after every operation; a violation names
  *          the invariant and the values that broke it.
- * Version: 0.1.3 (Sprint 25: I7′, I12′, I14′ for credit and house openings, and I18; 0.1.2, Sprint 24: I19; 0.1.1,
- *          Sprints 14 and 15: the share's reserve, the record, the sealed entry)
- * Sprint:  04 (contract freeze, lane E); 14 (lane INV14); 15 (lane INV15); 24; 25
+ * Version: 0.1.4 (Sprint 27: a voucher's principal counted in I3′ to I5′, and I20, I21; 0.1.3, Sprint 25: I7′, I12′,
+ *          I14′ for credit and house openings, and I18; 0.1.2, Sprint 24: I19; 0.1.1, Sprints 14 and 15)
+ * Sprint:  04 (contract freeze, lane E); 14 (lane INV14); 15 (lane INV15); 24; 25; 27
  */
 import { booked, earlyJoins, joinedTotal, type ModelCampaign, sideTotal, sumOf } from "./invariant-model";
 import { shareDue, shareOf, winnersOf } from "./invariant-payouts";
@@ -17,6 +17,7 @@ import { countOpen } from "./invariant-open";
 import { checkQuestions } from "./invariant-question";
 import { SEALED_CHECKS } from "./invariant-sealed-checks";
 import { stateCheck } from "./invariant-state";
+import { backOf, checkVouchers, VOUCHER_CHECKS } from "./invariant-voucher-checks";
 
 type Check = (c: ModelCampaign, v: ChainView, h: Harness) => string | null;
 const ledgerTo = (c: ModelCampaign, kind: string) => c.ledger.filter((l) => l.kind === kind);
@@ -58,8 +59,9 @@ const i3: Check = (c, v) => {
   if (v.campaign && (v.campaign.distributable !== s.distributable || v.campaign.fee_total !== s.fee)) {
     return `chain snapshot ${v.campaign.distributable}/${v.campaign.fee_total}, model ${s.distributable}/${s.fee}`;
   }
-  // The entry payments include each late join's refund, which is not in the distributable (it came out of V and P).
-  const paid = ledgerTo(c, "entry").reduce((n, l) => n + l.amount, 0n) - s.late;
+  // The entry payments include each late join's refund, which is not in the distributable (it came out of V and P);
+  // a late voucher join's goes to the fee vault (Sprint 27), so `backOf` counts both.
+  const paid = backOf(c) - s.late;
   return paid <= s.distributable ? null : `winners paid ${paid} above the distributable ${s.distributable}`;
 };
 
@@ -67,12 +69,13 @@ const i3: Check = (c, v) => {
 const i4: Check = (c) => {
   const s = c.snapshot;
   if (!s || s.mode !== "OneSided" || c.settled.size !== new Set(c.joins.map((j) => j.baker)).size) return null;
-  const paid = ledgerTo(c, "entry").reduce((n, l) => n + l.amount, 0n);
+  const paid = backOf(c);
   if (paid + s.oneSidedFees !== joinedTotal(c))
     return `OneSided pays ${paid} and keeps ${s.oneSidedFees}, entries ${joinedTotal(c)}`;
-  const first = ledgerTo(c, "entry").find((l) => l.to === s.firstBaker);
+  if (!s.firstBaker) return null;
+  const first = backOf(c, s.firstBaker);
   const whole = sumOf(c.joins.filter((j) => j.baker === s.firstBaker));
-  return !first || first.amount === whole ? null : `first baker got ${first.amount}, its entry was ${whole}`;
+  return first === whole ? null : `first baker got ${first}, its entry was ${whole}`;
 };
 
 /** I5: Refund gives each entry back exactly; the prize and the opening fee follow the cause (checked in the ledger). */
@@ -80,7 +83,7 @@ const i5: Check = (c) => {
   const s = c.snapshot;
   if (!s || s.mode !== "Refund" || c.settled.size !== new Set(c.joins.map((j) => j.baker)).size) return null;
   for (const baker of c.settled) {
-    const paid = ledgerTo(c, "entry").find((l) => l.to === baker)?.amount ?? 0n;
+    const paid = backOf(c, baker);
     const whole = sumOf(c.joins.filter((j) => j.baker === baker));
     if (paid !== whole) return `${baker} got ${paid} back, its entries were ${whole}`;
   }
@@ -187,7 +190,7 @@ const CHECKS: [number, Check][] = [
 
 /** Runs the per-campaign invariants, the sealed entry's too (Sprint 15); throws naming the first one that fails. */
 export function checkCampaign(c: ModelCampaign, v: ChainView, h: Harness, label: string) {
-  for (const [n, check] of [...CHECKS, ...SEALED_CHECKS]) {
+  for (const [n, check] of [...CHECKS, ...SEALED_CHECKS, ...VOUCHER_CHECKS]) {
     const failure = check(c, v, h);
     if (failure) throw new Error(`I${n} (${label}): ${failure}`);
   }
@@ -203,6 +206,7 @@ export function checkCampaign(c: ModelCampaign, v: ChainView, h: Harness, label:
 export function checkWorld(h: Harness, config: Record<string, any>, feeVault: bigint) {
   checkQuestions(h);
   checkCredits(h);
+  checkVouchers(h);
   // The fee vault holds exactly what the model moved into it (collect, close) and out of it (sweep).
   if (feeVault !== h.feeVaultModel) throw new Error(`I6: fee vault ${feeVault}, the model ${h.feeVaultModel}`);
   const open = countOpen(h);

@@ -3,9 +3,9 @@
  *          instruction (which tests/brot/idl.test.ts checks against the IDL and every LiteSVM test sends):
  *          the same data bytes and the same slots with the same roles, for all 33 instructions. Needs
  *          no binary.
- * Version: 0.1.1
+ * Version: 0.1.2 (Sprint 27: the seeder's entry and the vouchers)
  * Sprint:  05 (SDK); the scaffold of Sprints 14–15 (2026-10-13) names its five stubs, which have no builder yet;
- *          lane L15 adds the sealed entry's two
+ *          lane L15 adds the sealed entry's two; 27
  */
 import { describe, expect, test } from "bun:test";
 import { address, generateKeyPairSigner, type Instruction } from "@solana/kit";
@@ -25,6 +25,7 @@ import { camel } from "../brot/idl";
 import * as I from "../brot/instructions";
 import * as IL from "../brot/instructions-14-15";
 import * as I25 from "../brot/instructions-25";
+import * as I27 from "../brot/instructions-27";
 import * as IS from "../brot/instructions-settlement";
 import * as P from "../brot/program";
 import { cancelCampaignIx } from "../brot/question";
@@ -77,6 +78,23 @@ describe("sdk builders match the test kit", () => {
       expectedRevision: 4,
     };
     const join = { side: P.Side.No, amount: 25_000_000n, minReturnBps: 12_345, expectedEntryTotal: 10_000_000n };
+    // Sprint 27: a seeder's entry and a voucher's spend, every argument away from zero.
+    const seed = {
+      side: P.Side.No,
+      usd: 750n,
+      maxLamports: 9n * P.SOL,
+      minReturnBps: 11,
+      expectedEntryTotal: 3n,
+      expectedParamsVersion: 4,
+    };
+    const spend = {
+      side: P.Side.Yes,
+      minReturnBps: 12,
+      expectedEntryTotal: 4n,
+      maxTurboLamports: 6n,
+      nonce: 7n,
+      loader: other,
+    };
     const sealed = {
       side: P.Side.Yes,
       entryUsd: 750n,
@@ -203,6 +221,23 @@ describe("sdk builders match the test kit", () => {
         I25.openWithCreditIx(who, { ...open, tier: P.Tier.Batch }),
       ],
       [T.buildHouseOpenCampaign({ opener: who, args: free }), I25.houseOpenIx(who, open)],
+      // Sprint 27: the seeder's entry and the vouchers.
+      [
+        T.buildSeederJoinCampaign({ seeder: who, campaign, metricAccount: P.BTC_USD_ACCOUNT, ...seed, joinIndex: 2 }),
+        I27.seederJoinIx(who, campaign, P.BTC_USD_ACCOUNT, { ...seed, joinIndex: 2 }),
+      ],
+      [
+        T.buildVoucherLoad({ loader: who, baker: other, lamports: 5n, nonce: 7n }),
+        I27.voucherLoadIx(who, other, 5n, 7n),
+      ],
+      [
+        T.buildJoinWithVoucher({ baker: who, campaign, metricAccount: P.BTC_USD_ACCOUNT, ...spend, joinIndex: 3 }),
+        I27.joinWithVoucherIx(who, campaign, P.BTC_USD_ACCOUNT, { ...spend, joinIndex: 3 }),
+      ],
+      [
+        T.buildVoucherReclaim({ voucher: await P.voucherPda(other, 7n), loader: who.address }),
+        I27.voucherReclaimIx(await P.voucherPda(other, 7n), who.address),
+      ],
     ];
     expect(NO_BUILDER_YET.filter((name) => !IDL.instructions.some((ix) => ix.name === name))).toEqual([]);
     expect(pairs.length).toBe(IDL.instructions.length - NO_BUILDER_YET.length);

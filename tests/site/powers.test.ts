@@ -4,7 +4,8 @@
  *          and the page's live check reads the same roles from the program (ProgramData's upgrade authority, the
  *          config's admin, fee recipient and team keys) through an RPC, here the program in LiteSVM.
  *          Filter: `bun test tests/ -t "powers table"`.
- * Version: 0.2.3 (Sprint 23's scaffold review: every instruction folder walked, the scaffold's stubs pending; 0.2.2,
+ * Version: 0.2.4 (Sprint 27: the joins' price and effects and the voucher split mapped as helpers; 0.2.3, Sprint 23's
+ *          scaffold review: every instruction folder walked, the scaffold's stubs pending; 0.2.2,
  *          Sprint 14, lane L14B: the stage-2 decision mapped to its own row; the scaffold of 2026-10-13 mapped two)
  * Sprint:  13 (site: ranking, notices and copy); 23
  */
@@ -84,6 +85,8 @@ describe("powers table", () => {
       "settlement/entry_books": null,
       "settlement/rules": null,
       "settlement/snapshot": null,
+      // Sprint 27: where a refunded voucher's principal goes, a helper of settle_entry (no power of its own).
+      "settlement/voucher_split": null,
       // The scaffold of Sprints 14–15 (2026-10-13): any wallet, and the program chooses every result and destination.
       "resolution/reread_campaign": "Resolve, settle and pay",
       "settlement/settle_sealed_fee": "Resolve, settle and pay",
@@ -110,6 +113,8 @@ describe("powers table", () => {
       ...Object.fromEntries(
         ["entry_account", "join_core", "join_lock", "join_record", "join_rules", "join_slots", "join_tally"]
           .concat(["sealed_charge", "sealed_fee_account"])
+          // Sprint 27: a join's price and its effects, helpers of the joins.
+          .concat(["join_price", "join_effects"])
           .map((f) => [`entries/${f}`, null]),
       ),
       "referral/rules": null,

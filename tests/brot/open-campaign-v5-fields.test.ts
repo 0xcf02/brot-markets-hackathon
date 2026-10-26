@@ -7,11 +7,13 @@
  *          names (the kit's own SHA-256, ./question.ts); a later change of the schedule or the limits reaches only the
  *          campaigns opened after it. The host test is programs/brot-markets/tests/open_v5_fields.rs. Runs after the
  *          SBF build.
- * Version: 0.2.0 (Sprint 25: the credit and house openings; 0.1.0, Sprint 24: the tier named, the schedule's windows,
- *          the question marker and its key)
- * Sprint:  23 (the scaffold's review round); 24; 25
+ * Version: 0.3.0 (Sprint 27: the seeder window, `seeder_until`; 0.2.0, Sprint 25: the credit and house openings;
+ *          0.1.0, Sprint 24: the tier named, the schedule's windows, the question marker and its key)
+ * Sprint:  23 (the scaffold's review round); 24; 25; 27
  */
 import { describe, expect, test } from "bun:test";
+
+import { seederUntil } from "@brot/sdk/read";
 
 import { DEFAULT_LIMITS, DEFAULT_SCHEDULE, readCampaign } from "./flows";
 import { grant, rolesWorld, tryCreditOpen, tryHouseOpen } from "./free-openings";
@@ -32,7 +34,15 @@ const COPIED = {
   turbo_fee_bps: DEFAULT_LIMITS.turbo_fee_bps,
 };
 /** The v5 fields an opening leaves zero until their sprints. */
-const LATER = { currency: P.Currency.Sol, seeder_until: 0n, credit_used: false, co_creator_share_bps: 0 };
+const LATER = { currency: P.Currency.Sol, credit_used: false, co_creator_share_bps: 0 };
+
+/** Sprint 27: the seeder window, the first `seeder_window_bps` of the entry window, as the SDK computes it. */
+function expectSeederWindow(c: Record<string, any>, event: Record<string, any> | undefined, bps: number) {
+  const until = seederUntil(c.opens_at, c.entries_close_at, bps);
+  expect(c.seeder_until).toBe(until);
+  if (event) expect(event.seeder_until).toBe(until);
+  expect(c.opens_at < until && until < c.entries_close_at).toBe(true);
+}
 
 /** The question the default price campaign of `args` asks. */
 const questionOf = (args: { target: bigint; deadlineAt: bigint }) => ({
@@ -61,6 +71,7 @@ describe("the fields an opening copies", () => {
       expect(readCampaign(w, campaign)).toMatchObject({ ...want, ...LATER, question });
       const key = questionKeyOf(questionOf(args));
       expect(event).toMatchObject({ ...want, ...LATER, question, question_key: key });
+      expectSeederWindow(readCampaign(w, campaign), event, DEFAULT_LIMITS.seeder_window_bps);
       // The marker names the campaign and holds the key (V5-PROGRAM-SPEC section 3.5).
       const marker = decode(QUESTION_MARKER, accountData(w, question));
       expect(marker).toMatchObject({ tag: 8, version: 1, campaign, key_hash: key });
@@ -76,6 +87,7 @@ describe("the fields an opening copies", () => {
     expect(readCampaign(w, first.campaign)).toMatchObject({ ...want, ...LATER, creator_share_bps: 100 });
     const event = expectOk(first.sent).events.find((e) => e.name === "CampaignOpened")?.data;
     expect(event).toMatchObject({ ...want, ...LATER, creator_share_bps: 100 });
+    expectSeederWindow(readCampaign(w, first.campaign), event, DEFAULT_LIMITS.seeder_window_bps);
     expectOk(await send(w, [await I.setLimitsIx(w.admin, { ...DEFAULT_LIMITS, house_share_bps: 150 })]));
     const second = await tryHouseOpen(w, w.team);
     expectOk(second.sent);
@@ -106,11 +118,14 @@ describe("the fields an opening copies", () => {
     expectOk(first.sent);
     const schedule = { ...DEFAULT_SCHEDULE, review_max_secs: 2 * HOUR, contest_stage1_secs: 2 * HOUR };
     expectOk(await send(w, [await I.setScheduleIx(w.admin, schedule)]));
-    expectOk(await send(w, [await I.setLimitsIx(w.admin, { ...DEFAULT_LIMITS, turbo_fee_bps: 1_000 })]));
+    const limits = { ...DEFAULT_LIMITS, turbo_fee_bps: 1_000, seeder_window_bps: 2_500 };
+    expectOk(await send(w, [await I.setLimitsIx(w.admin, limits)]));
     const second = await tryOpen(w, w.creator, { expectedParamsVersion: 1 });
     expectOk(second.sent);
     expect(readCampaign(w, first.campaign)).toMatchObject(COPIED);
+    expectSeederWindow(readCampaign(w, first.campaign), undefined, DEFAULT_LIMITS.seeder_window_bps);
     const changed = { review_window_secs: 2 * HOUR, contest_stage1_secs: 2 * HOUR, turbo_fee_bps: 1_000 };
     expect(readCampaign(w, second.campaign)).toMatchObject(changed);
+    expectSeederWindow(readCampaign(w, second.campaign), undefined, 2_500);
   });
 });

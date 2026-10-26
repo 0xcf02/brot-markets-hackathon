@@ -4,9 +4,9 @@
  *          Entry (the first-baker rule applies) whose 10% is held in the sponsor's SealedFee, never in the vault. The
  *          refusals follow the program's order: sponsor_join_campaign.rs, join_core.rs, then sealed_charge.rs. The
  *          floor, the split, the SOL/USD bounds and the signed version are the config's at planning time.
- * Version: 0.1.0 (with Sprint 14 in one branch: the events and their seq through invariant-run.ts, the Join's
- *          address kept for the tally, labels in the trace)
- * Sprint:  15 (the lead's harness, lane INV15; the creation rules' version signed, red team L2 of lane L15)
+ * Version: 0.1.1 (Sprint 27: the entry's USD value; 0.1.0, with Sprint 14 in one branch: the events and their seq
+ *          through invariant-run.ts, the Join's address kept for the tally, labels in the trace)
+ * Sprint:  15 (the lead's harness, lane INV15; the creation rules' version signed, red team L2 of lane L15); 27
  */
 import { readConfig } from "./flows";
 import { sponsorJoinCampaignIx } from "./instructions-14-15";
@@ -32,6 +32,7 @@ import {
   type SealedOp,
   type SealedQuirk,
 } from "./invariant-sealed-model";
+import { usdOf } from "./invariant-seeders";
 import { systemTransferIx } from "./join-campaign-support";
 import * as P from "./program";
 import { balance, setPriceAccount } from "./setup";
@@ -75,6 +76,8 @@ export async function planSealed(h: Harness, op: SealedOp): Promise<Plan> {
     joinIndex: mine.length,
   });
   const join = await P.joinPda(campaign, sponsor.address, mine.length);
+  // Sprint 27: the entry part valued at the checked mid, no flag (I21).
+  const usd = usdOf(h, entry, 0, true);
   const first = (c.joins[0]?.baker ?? sponsor.address) === sponsor.address;
   // Worked out now: invariant-run.ts applies the plan to the model before it verifies the events.
   const feeTotal = (before?.fee ?? 0n) + fee;
@@ -93,6 +96,7 @@ export async function planSealed(h: Harness, op: SealedOp): Promise<Plan> {
     events: ["EntryAdded", "SealedFeeHeld"],
     verify: ([added, held]) => {
       expectFields(added, { baker: [sponsor.address], amount: [entry], side: [op.side], is_first: [first ? 1 : 0] });
+      usd.verify(added);
       expectFields(held, {
         campaign: [campaign],
         sponsor: [sponsor.address],
@@ -108,7 +112,15 @@ export async function planSealed(h: Harness, op: SealedOp): Promise<Plan> {
     },
     apply: () => {
       c.seq += 2n;
-      c.joins.push({ baker: sponsor.address, side: op.side, amount: entry, at: t, address: join, sealed: true });
+      c.joins.push({
+        baker: sponsor.address,
+        side: op.side,
+        amount: entry,
+        at: t,
+        address: join,
+        sealed: true,
+        usd: usd.stored,
+      });
       const s = before ?? blankSealed(address, campaign, sponsor.address);
       s.lamports += (create ? rentPaid : 0n) + fee;
       s.state = "live";

@@ -3,10 +3,11 @@
  *          next one. Openings and joins are in invariant-open.ts, the money moved by hand and by the wallets in
  *          invariant-wallets.ts, the lifecycle in invariant-settle.ts and the files it dispatches to, the referral links
  *          in invariant-referral.ts, the sealed entry and its held fee in invariant-sealed*.ts; invariant-run.ts runs one.
- * Version: 0.1.3 (Sprint 25: the house and credit openings, a team key's refused paid one, the Levain credits'
+ * Version: 0.1.4 (Sprint 27: a voucher's load, spend and reclaim, and a seeder's entry, in the join band; 0.1.3,
+ *          Sprint 25: the house and credit openings, a team key's refused paid one, the Levain credits'
  *          grants and closes, invariant-free.ts and invariant-credits.ts; 0.1.2, Sprint 24: the creator's cancel,
  *          invariant-question.ts; the pause moved here; 0.1.1, Sprints 14 and 15: the referral links, the sealed entry)
- * Sprint:  04 (contract freeze, lane E); 14 (lane INV14); 15 (lane INV15, with Sprint 14 in one branch); 24; 25
+ * Sprint:  04 (contract freeze, lane E); 14 (lane INV14); 15 (lane INV15, with Sprint 14 in one branch); 24; 25; 27
  */
 import { drawCreditsOp, planCreditsClose, planCreditsSet, type CreditsOp } from "./invariant-credits";
 import { planOpenCredit, planOpenHouse, planOpenTeamPaid, type FreeOp } from "./invariant-free";
@@ -19,7 +20,10 @@ import { drawLinkOp, planLink, type LinkOp } from "./invariant-referral";
 import { drawHandSealed, drawSealed, planHandSealed, planSealed } from "./invariant-sealed";
 import { liveSealed, type HandSealedOp, type SealedOp } from "./invariant-sealed-model";
 import { drawSealedSettle } from "./invariant-sealed-settle";
+import { drawSeederJoin, planSeederJoin, type SeederOp } from "./invariant-seeders";
 import { planSettle, type SettleOp } from "./invariant-settle";
+import { drawVoucherOp } from "./invariant-voucher-draw";
+import { planVoucher, VOUCHER_KINDS, type VoucherOp } from "./invariant-vouchers";
 import { planDrain, planFund, planHand, planSweep } from "./invariant-wallets";
 import * as P from "./program";
 import { balance, setTime } from "./setup";
@@ -38,14 +42,17 @@ export type BaseOp =
   | { k: "drain"; creator: number }
   | { k: "fund"; creator: number }
   | { k: "sweep" };
-export type Op = BaseOp | LinkOp | SettleOp | CancelOp;
+export type Op = BaseOp | LinkOp | SettleOp | CancelOp | VoucherOp | SeederOp;
 
 const LINK_KINDS = new Set(["link", "linkOther", "fundLink"]);
 
 /** Plans one operation against the model: the transaction, the expected refusal and balance changes. */
 export async function planOp(h: Harness, op: Op): Promise<Plan> {
   if (LINK_KINDS.has(op.k)) return planLink(h, op as LinkOp);
+  if (VOUCHER_KINDS.has(op.k)) return planVoucher(h, op as VoucherOp);
   switch (op.k) {
+    case "seederJoin":
+      return planSeederJoin(h, op);
     case "openPaid":
       return planOpenPaid(h, op.creator, op.days);
     case "openHouse":
@@ -108,6 +115,9 @@ export function drawOp(h: Harness, r: Rng): Op {
   // Most joins go to campaigns still taking entries; the rest name any open campaign, so refusals still run.
   const taking = open.filter((i) => h.camps[i].phase === "Open");
   const joinPool = taking.length > 0 && r.next() < 0.8 ? taking : open;
+  // Sprint 27: the band's last 5% a voucher's operation, the 2.5% before them a seeder's entry.
+  if (roll >= 0.35 && roll < 0.4 && joinPool.length > 0) return drawVoucherOp(h, r, joinPool, baker);
+  if (roll >= 0.325 && roll < 0.35 && joinPool.length > 0) return drawSeederJoin(h, r, joinPool, baker);
   if (roll < 0.4 && joinPool.length > 0)
     return {
       k: "join",

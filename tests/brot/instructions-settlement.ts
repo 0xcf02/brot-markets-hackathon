@@ -2,8 +2,8 @@
  * Purpose: builders for the ten instructions of Sprint 04, with the accounts in the frozen order of
  *          programs/brot-markets/src/instructions/interface.rs. The bodies are lanes A, C and D's; the
  *          builders exist now so the freeze can be checked against the IDL.
- * Version: 0.0.2 (`team_open_contest`'s byte, the second review's S1)
- * Sprint:  04 (contract freeze); 14 (lane L14B)
+ * Version: 0.0.3 (Sprint 27: `settle_entry`'s fee vault; 0.0.2, `team_open_contest`'s byte, the second review's S1)
+ * Sprint:  04 (contract freeze); 14 (lane L14B); 27
  */
 import type { Address, Instruction, TransactionSigner } from "@solana/kit";
 
@@ -48,9 +48,19 @@ export function finalizeCampaignIx(campaign: Address, config: Address): Instruct
   return ix([rw(campaign), rw(config), ...eventSlots()], data(P.IX.FINALIZE_CAMPAIGN));
 }
 
-/** Lane C: one entry paid to its stored baker, the Entry closed with its rent back to the baker. */
-export function settleEntryIx(entry: Address, campaign: Address, vault: Address, baker: Address): Instruction {
-  return ix([rw(entry), rw(campaign), rw(vault), rw(baker), ...eventSlots()], data(P.IX.SETTLE_ENTRY));
+/**
+ * Lane C: one entry paid to its stored baker, the Entry closed with its rent back to the baker; since Sprint 27 the fee
+ * vault at slot 4 takes the voucher principal of a refunded part.
+ */
+export function settleEntryIx(
+  entry: Address,
+  campaign: Address,
+  vault: Address,
+  baker: Address,
+  feeVault: Address = P.FEE_VAULT,
+): Instruction {
+  const accounts = [rw(entry), rw(campaign), rw(vault), rw(baker), rw(feeVault), ...eventSlots()];
+  return ix(accounts, data(P.IX.SETTLE_ENTRY));
 }
 
 /** Lane C: the creator's share, once, to the stored creator. */

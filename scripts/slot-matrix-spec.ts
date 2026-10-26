@@ -2,7 +2,8 @@
  * Purpose: the expectations of the slot matrix: what each account slot of each instruction is, and
  *          which BrotError a refused mutation gets, from the checks order of checks.rs (arguments,
  *          signer and writable flags, distinct, system and event slots, account loads, roles, rules).
- * Version: 0.0.6 (Sprint 25: the credits' grant and close, the credit's and the house's openings built; 0.0.5,
+ * Version: 0.0.7 (Sprint 27: the seeder's entry and the vouchers built, `settle_entry`'s fee vault; 0.0.6, Sprint 25:
+ *          the credits' grant and close, the credit's and the house's openings built; 0.0.5,
  *          Sprint 24: the opening's and the close's question slots, the creator's cancel built; 0.0.4, Sprint 23: the six
  *          section setters, the v2 sizes, the scaffold's stubs disabled with InstructionNotBuilt)
  * Sprint:  04 (lane F: slot matrix). Expectations are predictions from the contract and are checked
@@ -115,6 +116,8 @@ export const SPEC: Record<string, Record<string, Slot>> = {
     campaign: CAMP,
     vault: VAULT,
     baker: { kind: "stored", stored: "WrongBaker" },
+    // Sprint 27: the fee vault takes a refunded part's voucher principal.
+    feeVault: FEE,
   },
   SettleCreatorShare: { campaign: CAMP, vault: VAULT, creator: { kind: "stored", stored: "WrongCreator" } },
   CollectFee: { campaign: CAMP, vault: VAULT, feeVault: FEE },
@@ -191,6 +194,32 @@ export const SPEC: Record<string, Record<string, Slot>> = {
     vault: { ...VAULT, create: true },
     question: { kind: "scaffold", create: true },
   },
+  // Sprint 27: the seeder's entry, a join; the voucher's load, at the PDA of the baker and nonce its arguments name; its
+  // spend, a join that loads the voucher by the baker and nonce it stores; its reclaim, to the loader it stores.
+  SeederJoinCampaign: {
+    seeder: { kind: "payer", stranger: "PdaMismatch" },
+    campaign: CAMP,
+    vault: VAULT,
+    entry: { kind: "entry", create: true },
+    join: { kind: "join", create: true },
+  },
+  VoucherLoad: {
+    loader: { kind: "payer", stranger: "NotVoucherAuthority" },
+    voucher: { kind: "scaffold", create: true },
+  },
+  UserJoinWithVoucher: {
+    baker: { kind: "payer", stranger: "PdaMismatch" },
+    campaign: CAMP,
+    vault: VAULT,
+    entry: { kind: "entry", create: true },
+    join: { kind: "join", create: true },
+    voucher: { kind: "scaffold" },
+    loader: { kind: "stored", stored: "VoucherMismatch" },
+  },
+  VoucherReclaim: {
+    voucher: { kind: "scaffold" },
+    loader: { kind: "stored", stored: "VoucherMismatch" },
+  },
   // Sprint 23's scaffold: each stub's signers pay, its program accounts are their kinds, any other slot is the
   // scaffold's own (the new accounts and the destinations); every case is refused before any check (`DISABLED`).
   ...Object.fromEntries(STUBS.map((s) => [s.name, stubSlots(s.slots)])),
@@ -226,7 +255,14 @@ export const DISTINCT: Record<string, [string, string][]> = {
     ["entry", "vault"],
     ["entry", "campaign"],
   ],
-  SettleEntry: [["baker", "vault"]],
+  SettleEntry: [
+    ["baker", "vault"],
+    // Sprint 27: the fee vault apart from every other writable slot.
+    ["feeVault", "entry"],
+    ["feeVault", "campaign"],
+    ["feeVault", "vault"],
+    ["feeVault", "baker"],
+  ],
   SettleCreatorShare: [["creator", "vault"]],
   CollectFee: [["feeVault", "vault"]],
   SettlePrize: [["recipient", "vault"]],
@@ -245,6 +281,30 @@ export const DISTINCT: Record<string, [string, string][]> = {
   ],
   HouseOpenCampaign: [["campaign", "vault"]],
   CreditsClose: [["credits", "rentPayer"]],
+  // Sprint 27: the seeder's entry as a join; the voucher's spend as a join, its voucher and loader apart from the join's
+  // slots and from each other (the loader may be the baker); the load and the reclaim keep their two slots apart.
+  SeederJoinCampaign: [
+    ["campaign", "vault"],
+    ["entry", "vault"],
+    ["entry", "campaign"],
+  ],
+  UserJoinWithVoucher: [
+    ["campaign", "vault"],
+    ["entry", "vault"],
+    ["entry", "campaign"],
+    ["voucher", "campaign"],
+    ["voucher", "vault"],
+    ["voucher", "entry"],
+    ["voucher", "join"],
+    ["voucher", "baker"],
+    ["voucher", "loader"],
+    ["loader", "campaign"],
+    ["loader", "vault"],
+    ["loader", "entry"],
+    ["loader", "join"],
+  ],
+  VoucherLoad: [["loader", "voucher"]],
+  VoucherReclaim: [["voucher", "loader"]],
   // Sprint 16 (G-16): each Join slot apart from the three named writable slots, before any load.
   TallyLateJoins: [
     ["join", "campaign"],
@@ -405,6 +465,27 @@ export const OVERRIDES: Record<string, { expect: string; why: string }> = {
   "UserOpenWithCredit|stranger|credits": { expect: "NoCredit", why: "a system-owned empty account is no record" },
   "UserOpenWithCredit|type|credits|Token": { expect: "NoCredit", why: "a token account is not the program's" },
   "UserOpenWithCredit|alias|credits|with0": { expect: "NoCredit", why: "the creator's wallet is not the program's" },
+  // Sprint 27: SeederJoinCampaign loads its Entry and checks its Join slot as the user's join does.
+  "SeederJoinCampaign|type|entry|Config": { expect: "WrongLength", why: "length is checked before the PDA" },
+  "SeederJoinCampaign|type|entry|Campaign": { expect: "WrongLength", why: "length is checked before the PDA" },
+  "SeederJoinCampaign|type|entry|Join": { expect: "WrongLength", why: "length is checked before the PDA" },
+  "SeederJoinCampaign|alias|join|with0": { expect: "DuplicateAccount", why: "check_join_slot before any load" },
+  "SeederJoinCampaign|alias|join|with2": { expect: "DuplicateAccount", why: "check_join_slot before any load" },
+  "SeederJoinCampaign|alias|join|with3": { expect: "DuplicateAccount", why: "check_join_slot before any load" },
+  "SeederJoinCampaign|alias|join|with4": { expect: "DuplicateAccount", why: "check_join_slot before any load" },
+  // Sprint 27: UserJoinWithVoucher loads its Entry and checks its Join slot as the user's join does.
+  "UserJoinWithVoucher|type|entry|Config": { expect: "WrongLength", why: "length is checked before the PDA" },
+  "UserJoinWithVoucher|type|entry|Campaign": { expect: "WrongLength", why: "length is checked before the PDA" },
+  "UserJoinWithVoucher|type|entry|Join": { expect: "WrongLength", why: "length is checked before the PDA" },
+  "UserJoinWithVoucher|alias|join|with0": { expect: "DuplicateAccount", why: "check_join_slot before any load" },
+  "UserJoinWithVoucher|alias|join|with2": { expect: "DuplicateAccount", why: "check_join_slot before any load" },
+  "UserJoinWithVoucher|alias|join|with3": { expect: "DuplicateAccount", why: "check_join_slot before any load" },
+  "UserJoinWithVoucher|alias|join|with4": { expect: "DuplicateAccount", why: "check_join_slot before any load" },
+  // The voucher is loaded by the baker it stores, before the baker's Entry: a stranger signing is not that baker.
+  "UserJoinWithVoucher|stranger|baker": {
+    expect: "VoucherMismatch",
+    why: "the voucher's stored baker, before the Entry",
+  },
 };
 
 export const overrideOf = (key: string, generic: string) => OVERRIDES[key]?.expect ?? generic;

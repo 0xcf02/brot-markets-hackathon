@@ -1,12 +1,14 @@
 /**
- * Purpose: the scaffold's stubs for the kit (twelve since Sprint 25 built the credits and the two free openings,
- *          after Sprint 24's `creator_cancel_campaign`) (V5-PROGRAM-SPEC sections 4.2 and 4.3): each one's name,
+ * Purpose: the scaffold's stubs for the kit (eight since Sprint 27 built the seeder and the vouchers, after Sprint 25's
+ *          credits and free openings and Sprint 24's `creator_cancel_campaign`) (V5-PROGRAM-SPEC sections 4.2 and 4.3):
+ *          each one's name,
  *          discriminator, slots in the order of programs/brot-markets/src/instructions/interface.rs (`:w` writable,
  *          `:s` signer; the two event slots follow) and argument layout, and a builder that fills every slot and
  *          argument for a test. The program refuses each with `InstructionNotBuilt` until its sprint. Generated
  *          with the Rust stubs from one table.
- * Version: 0.0.4 (Sprint 25: instructions 33 to 36 built, out of the table; 0.0.3, Sprint 24: the cancel)
- * Sprint:  23 (the scaffold after gate G0); 24; 25
+ * Version: 0.0.5 (Sprint 27: instructions 40 to 43 built, out of the table, ./instructions-27.ts; 0.0.4, Sprint 25:
+ *          33 to 36; 0.0.3, Sprint 24: the cancel)
+ * Sprint:  23 (the scaffold after gate G0); 24; 25; 27
  */
 import type { Address, Instruction, TransactionSigner } from "@solana/kit";
 
@@ -26,20 +28,6 @@ const TABLE: readonly (readonly [string, number, string, string])[] = [
     "usd:u64 max_lamports:u64 expected_params_version:u32",
   ],
   ["SettleSponsorPrize", 39, "prizeSponsor:w campaign:w vault:w sponsor:w", ""],
-  [
-    "SeederJoinCampaign",
-    40,
-    "seeder:ws config campaign:w vault:w entry:w metricAccount join:w solUsdPrice systemProgram",
-    "side:u8 usd:u64 max_lamports:u64 min_return_bps:u32 expected_entry_total:u64 expected_params_version:u32",
-  ],
-  ["VoucherLoad", 41, "loader:ws config voucher:w systemProgram", "baker:pubkey lamports:u64 nonce:u64"],
-  [
-    "UserJoinWithVoucher",
-    42,
-    "baker:ws config campaign:w vault:w entry:w metricAccount join:w solUsdPrice voucher:w loader:w systemProgram",
-    "side:u8 min_return_bps:u32 expected_entry_total:u64 max_turbo_lamports:u64",
-  ],
-  ["VoucherReclaim", 43, "voucher:w loader:w", ""],
   ["AdminSetUsdc", 44, "admin:ws config:w usdcMint feeVault feeVaultToken:w tokenProgram systemProgram", ""],
   ["FornadaCreate", 45, "opener:ws config fornada:w systemProgram", "id:u64"],
   ["FornadaBuyTicket", 46, "baker:ws config fornada:w ticket:w systemProgram", "picks:bytes5 stake:u64"],
