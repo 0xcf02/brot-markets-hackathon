@@ -1,10 +1,12 @@
-# services/ledger — the ledger service (Sprint 31)
+# services/ledger — the ledger service (Sprints 31 and 32)
 
-What the chain cannot give back, kept off-chain (V5-PROGRAM-SPEC 1.0 §9.1, §9.2, §9.4; flows §3.13, §3.14): one SQLite
-file per domain (`bun:sqlite`, WAL), each a registered K-05 exception (`K-05-REGISTER.md`), on loopback
+What the chain cannot give back, kept off-chain (V5-PROGRAM-SPEC 1.0 §9.1 to §9.4; flows §3.10, §3.11, §3.13, §3.14):
+one SQLite file per domain (`bun:sqlite`, WAL), each a registered K-05 exception (`K-05-REGISTER.md`), on loopback
 (127.0.0.1:4203), under its own identity (`brot-ledger`), with a nightly backup. It holds no key that can move money and
 never prepares, signs or sends a payout itself: the payouts are commands a person runs (`scripts/payouts/`), and each
-plan is signed by a person with the payer's own wallet, through one fixed, committed signer (A-1).
+plan is signed by a person with the payer's own wallet, through one fixed, committed signer (A-1). Since Sprint 32 it
+also computes what each program pays (the statements below), keeps the BD and sponsor registries and the Crumbs
+redemptions, and answers a wallet's Crumbs to that wallet alone.
 
 ## Domains
 
@@ -12,7 +14,10 @@ plan is signed by a person with the payer's own wallet, through one fixed, commi
 |---|---|---|
 | `prices.sqlite` | SOL/USD at a fixed cadence, each row with its source; a person's prices for gaps | Sprint 31 |
 | `payouts-bd.sqlite`, `payouts-sponsor-bd.sqlite`, `payouts-seeder-rebate.sqlite`, `payouts-vouchers.sqlite` | One payout ledger per program: batches, lines (SOL, or USDC for the BD's fixed pay), fundings, the scan's place | Sprint 31 |
-| `bd.sqlite`, `sponsors.sqlite`, `crumbs.sqlite`, `levain.sqlite` | A log of team-signed records (`src/records.ts`), which Sprint 32's engines and Sprint 33's pages fill | The log, Sprint 31 |
+| `bd.sqlite` (version 2) | The BD registry in its team-signed log (`src/bd/registry.ts`); the BDs' names, contacts and contract references beside it, outside the signed text (`private_fields`, `src/bd/private.ts`) | Sprint 32 |
+| `sponsors.sqlite` (version 2) | The sponsor registry in its log (`src/bd/sponsors.ts`); names and logos in `private_fields` | Sprint 32 |
+| `crumbs.sqlite` (version 2) | The redemptions each wallet's owner signed and the closed weeks of the fund (`src/crumbs/schema.ts`), beside its log | Sprint 32 |
+| `levain.sqlite` | Its team-signed log, for Sprint 33's page; the goals are computed, not stored (`src/levain/goals.ts`) | The log, Sprint 31 |
 
 Each file carries its own `application_id` and version and a `ledger_meta` naming its domain (and a payout ledger's
 program and memo prefix), so none opens as another's, the indexer's file and the referral ledger included.
@@ -109,6 +114,44 @@ bun scripts/payouts/report.ts --program bd --ledger <file> --batch <n> --out <ne
 On a local cluster `PAYOUTS_USDC_MINT` names the USDC mint; devnet's and mainnet's come from `src/config.ts`. The
 signer's `spl-token` flags and its creation of a missing account follow the CLI's documentation and are confirmed on
 devnet at gate G-devnet, before any mainnet batch.
+
+## The statements, the registries and the Crumbs (Sprint 32)
+
+Each program's statement is computed from the indexer's file (read-only, refused when a transaction is pending or a
+campaign has a gap), the price ledger and the registries, and is written by `scripts/statements/write.ts` as the
+pipeline's input above, with a detail file naming every campaign, month, prize, rebate or voucher behind each lamport
+and what is held and why. Every rule and rounding is in one file, labelled ([FD] the founders', [PROP] a default to
+confirm): `src/bd/rules.ts` and `src/crumbs/rules.ts`. Every amount is cumulative and rounded down to the lamport once per
+campaign, so a statement only grows and the pipeline never pays a lamport twice.
+
+- **BDs** (`src/bd/`). The registry's records (`bd.register`, `bd.wallet`, `bd.link`, `bd.unlink`, `bd.end`), each signed
+  by a team key; a BD is `bd-<n>`, never a name. A campaign belongs to the BD its creator was linked to when it opened;
+  a link lives month to month, one month without a delivery being the grace and two ending it (`links.ts`,
+  `delivery.ts`). Per BD and finalization month the counted volume picks the band (10%, 13.33%, 16.67%, 20% of the
+  fee, read as 3/30 to 6/30), the referring BD gets 5% for 90 days, both within 25% of each campaign's fee, and a month
+  whose volume reached US$1M pays 1,000 USDC once it is over (`statement.ts`). The sponsor's BD gets 10% of Brot's part
+  of each third-party prize (`sponsor-bd.ts`). Each amount goes to the payout wallet in force when it was earned.
+- **Seeders** (`src/seeders/rebate.ts`): 0.05% of each seeder join of a finalized pot, refunds and late joins left out.
+- **Levain goals** (`src/levain/goals.ts`, `scripts/levain/goals.ts`): level 2 at US$60,000 and 100 wallets, level 3 at
+  US$250,000 and 350, each reached level's `credits_set` package written for the credits authority; nothing signed.
+- **Crumbs** (`src/crumbs/`): 1 per US$1 of on-time losing entries, per campaign; a balance computed each time, never
+  stored, and **answered only to its owner**: `POST /v1/crumbs/challenge`, then `/v1/crumbs/balance` or
+  `/v1/crumbs/redeem` with the issued text signed by the wallet (single use, 5 minutes, rate-limited), on with
+  `LEDGER_INDEXER_PATH` only (the read API and the site carry them at Sprint 34). Each week `scripts/crumbs/week.ts`
+  closes the fund (10% of the week's fee base) and places the queued redemptions, oldest first, at US$2 per 1,000
+  Crumbs; the voucher statement pays them and re-issues a refunded voucher still valid at its refund.
+  `scripts/crumbs/snapshot.ts` writes the 2027-03-16 snapshot, a draft and not a promise, for the team only.
+
+No statement adds another's amounts or holds a line back for the 40% cap on what leaves the fee (§9.4, documents only).
+
+```bash
+# As the ledger's user, each week, before scripts/payouts/prepare.ts:
+bun scripts/statements/write.ts --program <bd|sponsor-bd|seeder-rebate|vouchers> --indexer <indexer.sqlite> \
+  --data-dir <LEDGER_DATA_DIR> --out <dir>
+bun scripts/crumbs/week.ts --week <YYYY-Www> --indexer <indexer.sqlite> --data-dir <LEDGER_DATA_DIR>
+bun scripts/levain/goals.ts --indexer <indexer.sqlite> --data-dir <LEDGER_DATA_DIR> --out <dir>
+bun scripts/crumbs/snapshot.ts --indexer <indexer.sqlite> --data-dir <LEDGER_DATA_DIR> --out <dir> [--at <ISO time>]
+```
 
 ## Run, back up, test
 
