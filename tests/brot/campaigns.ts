@@ -108,7 +108,7 @@ export async function injectCampaign(client: Pick<Client, "svm">, c: InjectedCam
 }
 
 /**
- * The valve slot a new injected campaign holds (I7′, Sprint 23's scaffold review): one more `open_campaigns` in the
+ * The open count a new injected campaign holds (I7′, Sprint 23's scaffold review): one more `open_campaigns` in the
  * config, when there is one, for any origin but `House`, as its opening would have counted, so that finalize
  * releases what was counted. A campaign written again at its address keeps the slot it took.
  */

@@ -143,7 +143,8 @@ describe("decoder rejects foreign, failed and duplicate events", () => {
     const { w, admin } = await opened();
     const proxy = (await generateKeyPairSigner()).address;
     w.client.svm.addProgramFromFile(proxy, P.CPI_PROXY_SO);
-    const pause = await I.setTeamIx(admin, [admin.address]);
+    // A team key of its own: the admin is never one (RoleOverlap, 2026-10-26).
+    const pause = await I.setTeamIx(admin, [(await generateKeyPairSigner()).address]);
     const wrapped: Instruction = {
       programAddress: proxy,
       accounts: [{ address: P.PROGRAM_ID, role: AccountRole.READONLY }, ...(pause.accounts ?? [])],
@@ -157,7 +158,8 @@ describe("decoder rejects foreign, failed and duplicate events", () => {
     const table = (await generateKeyPairSigner()).address;
     const listed = [P.EVENT_AUTHORITY, await P.configPda()];
     setLookupTable(w, table, listed);
-    const viaTable = await sendAsRpc(w, [await I.setTeamIx(admin, [admin.address])], { [table]: listed });
+    const member = (await generateKeyPairSigner()).address;
+    const viaTable = await sendAsRpc(w, [await I.setTeamIx(admin, [member])], { [table]: listed });
     expect(viaTable.ok).toBe(true);
     expect(viaTable.tx.transaction.message.accountKeys).not.toContain(P.EVENT_AUTHORITY);
     expect(decodeTransactionEvents(viaTable.tx).map((e) => e.name)).toEqual(["ConfigChanged"]);

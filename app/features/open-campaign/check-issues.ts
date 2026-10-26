@@ -1,6 +1,6 @@
 /**
  * Purpose: what the creation box says before the program's mirror has the whole draft (the Sprint 19 reviews): the
- *          stops the box can name early (the pause, a full valve, a stale SOL/USD price for a paid opening, each with
+ *          stops the box can name early (the pause, a stale SOL/USD price for a paid opening, each with
  *          the program's own message), the message of a field still missing or not readable (by the kind's unit), a
  *          listed feed the price reader refuses before its exponent is known, and the wallet's (not connected, or
  *          holding less than the most the opening can take).

@@ -4,13 +4,16 @@
  *          (targets placed from the live sponsored price, past row 3's distance), a burn campaign on a fresh mint, and,
  *          when a real account is given (or captured, on the local surfnet), locked liquidity and a stake pool.
  *          `StakeAtLeast` stays closed in this build.
- * Version: 0.2.1 (Sprint 25: house openings)
+ * Version: 0.2.2 (2026-10-26: the house opener opens when named, since the only team key cannot; 0.2.1, Sprint 25:
+ *          house openings)
  * Sprint:  05 (SDK and the devnet cycle), lane OPS; replaces the USDC seed of the frozen program; 25
  *
  *   bun run seed:devnet                                        # the local offline surfnet (default)
  *   bun run seed:devnet -- --cluster devnet [--damm-pool <address>] [--stake-pool <address>]
  *
- * On devnet the program must be deployed and initialized; TEAM_KEYPAIR is your team key, DEVNET_WALLET pays.
+ * On devnet the program must be deployed and initialized; TEAM_KEYPAIR is your team key, DEVNET_WALLET pays, and
+ * HOUSE_KEYPAIR, when given, is the house opener that opens the campaigns. Without it a team key opens them, which the
+ * program allows only while another team key exists to judge them (spec 1.0.3 section 5.3).
  */
 import { parseArgs } from "node:util";
 
@@ -40,13 +43,14 @@ const { values: o } = parseArgs({
 
 type Spec = Omit<FreeOpeningArgs, "id" | "expectedParamsVersion">;
 
-/** Opens one free house campaign by the team key and prints where it lives. */
+/** Opens one free house campaign by the house opener (or the team key) and prints where it lives. */
 async function open(s: Session, label: string, spec: Spec, metricAccount?: Address) {
   const config = await s.config();
   const args = { ...spec, id: randomCampaignId(), expectedParamsVersion: config.paramsVersion };
   const questionGridSecs = config.schedule.questionDeadlineGridSecs;
-  const ix = await buildHouseOpenCampaign({ opener: s.team, args, metricAccount, questionGridSecs });
-  const sent = expectOk(await send(s.rpc, s.team, [ix]), label);
+  const opener = s.opener ?? s.team;
+  const ix = await buildHouseOpenCampaign({ opener, args, metricAccount, questionGridSecs });
+  const sent = expectOk(await send(s.rpc, opener, [ix]), label);
   check(
     sent.events[0]?.name === "CampaignOpened",
     `${label}: campaign ${args.id} at ${await campaignAddress(args.id)}`,

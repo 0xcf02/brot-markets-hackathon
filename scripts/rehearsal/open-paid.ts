@@ -52,6 +52,8 @@ export async function openPaid(ctx: TeamContext, spec: PaidCampaign, cluster: "m
       `${ctx.signer.address} is a team key: its opening is free and has no creator share; use another wallet`,
     );
   }
+  // The admin opens no campaign (spec 1.0.3 section 5.1): the program refuses it (AdminOpensNoCampaign).
+  if (ctx.signer.address === config.admin) throw new Error(`${ctx.signer.address} is the admin: it opens no campaign`);
   // Sprint 24: an opening pays its tier's exact price; the amount given names the tier.
   const openingUsd = BigInt(spec.usd ?? String(loafTier(config).priceUsd));
   const offered = config.tiers.tiers.slice(0, config.tiers.count);

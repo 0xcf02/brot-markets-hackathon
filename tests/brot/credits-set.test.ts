@@ -94,5 +94,9 @@ describe("credits_set", () => {
     expectError(await grant(w, w.authority, w.kol.address, { ...zeros, loaf: 1 }), "FeatureDisabled");
     expectOk(await grant(w, w.authority, w.kol.address, zeros));
     expect(await readCredits(w, w.kol.address)).toMatchObject({ loaf: 0, batch: 0, bakery: 0, revision: 2 });
+    // A first grant of zeros would create a record: it waits for the switch like any other.
+    const stranger = await fundedWallet(w);
+    expectError(await grant(w, w.authority, stranger.address, { ...zeros, expectedRevision: 0 }), "FeatureDisabled");
+    expect(await readCredits(w, stranger.address)).toBeNull();
   });
 });

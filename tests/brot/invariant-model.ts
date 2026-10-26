@@ -17,7 +17,7 @@ import { oneSidedFee, settleSplit, splitIsViable } from "./money-model";
 export type Phase = "Open" | "InReview" | "Contested" | "Settling" | "Settled" | "Closed";
 export type Outcome = "Unresolved" | "Yes" | "No" | "Void";
 export type Mode = "Split" | "OneSided" | "Refund";
-/** How a campaign was opened (V5-PROGRAM-SPEC sections 5.1 to 5.3): the valve counts Paid and Credit (I7′). */
+/** How a campaign was opened (V5-PROGRAM-SPEC sections 5.1 to 5.3): the open count takes Paid and Credit (I7′). */
 export type Origin = "Paid" | "Credit" | "House";
 /** One join; `address` is its `Join` account (kept for the tally); `sealed`, a sealed entry's part (Sprint 15). */
 export type Join = { baker: string; side: 0 | 1; amount: bigint; at: bigint; address?: string; sealed?: true };

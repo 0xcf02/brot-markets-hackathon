@@ -58,7 +58,7 @@ export async function runOp(h: Harness, op: Op): Promise<void> {
 
 type Exit = { index: number; counted: boolean; open: number };
 
-/** Before an exit: whether the campaign counts toward the valve (paid, not yet snapshotted), and the open count. */
+/** Before an exit: whether the campaign is counted as open (paid, not yet snapshotted), and the open count. */
 async function exitBefore(h: Harness, plan: Plan): Promise<Exit | null> {
   if (plan.exit === undefined) return null;
   const c = h.camps[plan.exit];

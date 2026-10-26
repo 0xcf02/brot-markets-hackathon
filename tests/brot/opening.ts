@@ -31,7 +31,8 @@ export type OpeningWorld = World & { admin: KeyPairSigner; team: KeyPairSigner; 
 export async function openingWorld(): Promise<OpeningWorld> {
   const w = await createWorld();
   const { admin } = await initConfig(w);
-  const [team] = await setTeam(w, admin, 1);
+  // Two team keys: a team key opens a house campaign only while another is left to judge it (2026-10-26).
+  const [team] = await setTeam(w, admin, 2);
   return { ...w, admin, team, creator: await fundedWallet(w) };
 }
 

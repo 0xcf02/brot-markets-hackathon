@@ -6,7 +6,7 @@
  *          `collect_fee` moves the house fee and the whole share to the fee vault (`from_fee` never leaves the fee,
  *          `from_pot` joins it), names it in `FeeCollected.house_share` and marks the share settled, so the campaign
  *          closes, its rents back to the opener; `sweep_fees` takes it on to the fee recipient with the rest. In a
- *          one-sided pot no share exists (P-1). A house campaign never held a valve slot (I7′). And a credit campaign's
+ *          one-sided pot no share exists (P-1). A house campaign is never counted as open (I7′). And a credit campaign's
  *          share, at its tier's rate, is its KOL's, paid by `settle_creator_share`. The HOUSE switch stops new house
  *          openings only (spec 6.1): one opened before still cancels, and one with entries still settles and closes.
  *          Runs after the SBF build.

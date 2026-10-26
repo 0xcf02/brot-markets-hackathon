@@ -34,8 +34,9 @@ describe("pause stops only joins and openings", () => {
     expect(accountData(w, campaign)).toEqual(frozen);
 
     // Every other instruction of this sprint runs, and none of them lifts the pause.
-    const [next, recipient] = [await fundedWallet(w), await fundedWallet(w, 1n)];
-    expectOk(await send(w, [await I.setTeamIx(admin, [member.address, other.address, next.address])]));
+    const [joiner, next, recipient] = [await fundedWallet(w), await fundedWallet(w), await fundedWallet(w, 1n)];
+    // The new admin is no team key (RoleOverlap, 2026-10-26): the team gains another key.
+    expectOk(await send(w, [await I.setTeamIx(admin, [member.address, other.address, joiner.address])]));
     expectOk(await send(w, [await I.setCreationParamsIx(admin, { ...DEFAULT_PARAMS, fee_bps: 900 })]));
     expectOk(await send(w, [await I.setFeeRecipientIx(admin, recipient.address)]));
     expectOk(await send(w, [await I.transferAdminIx(admin, next.address)]));

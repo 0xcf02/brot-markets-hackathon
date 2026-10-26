@@ -1,9 +1,11 @@
 /**
  * Purpose: the founders' rules after Sprint 25 on the binary (spec 1.0.3 sections 5.1 and 10; Ronaldo, 2026-10-26):
  *          each role key in use is no other role, no team key and not the admin (`RoleOverlap`), whichever of
- *          `admin_set_roles`, `admin_set_team` and `admin_accept_admin` would store the overlap, and a refused change
- *          leaves the config as it was; the admin opens no campaign, paid, credit or house (`AdminOpensNoCampaign`);
- *          and it decides no contest on a campaign it created (`TeamActOnOwnCampaign`). Runs after the SBF build.
+ *          `admin_set_roles`, `admin_set_team`, `admin_transfer_admin` and `admin_accept_admin` would store the
+ *          overlap, and a refused change
+ *          leaves the config as it was, the admin no team key either; the admin opens no campaign, paid, credit or
+ *          house (`AdminOpensNoCampaign`), and decides no contest on a campaign it created (`TeamActOnOwnCampaign`);
+ *          and the only team key opens no house campaign, which nobody could judge. Runs after the SBF build.
  * Version: 0.1.0
  * Sprint:  the founders' rules after Sprint 25 (2026-10-26)
  */
@@ -46,19 +48,24 @@ describe("role keys apart", () => {
     expectOk(await send(w, [await setRolesIx(w, authority, opener, vouchers)]));
   });
 
-  test("admin_set_team refuses a role key in the team, and admin_accept_admin a role key as the admin", async () => {
+  test("the team holds no role key nor the admin; a new admin is no role key nor a team key", async () => {
     const w = await rolesWorld();
-    for (const role of [w.opener.address, w.authority.address]) {
-      const team = [w.team.address, role];
+    for (const intruder of [w.opener.address, w.authority.address, w.admin.address]) {
+      const team = [w.team.address, intruder];
       expectError(await send(w, [await buildSetTeam({ admin: w.admin, team })]), "RoleOverlap");
     }
     expectOk(await send(w, [await buildSetTeam({ admin: w.admin, team: [w.team.address] })]));
-    // The transfer only names the key; the overlap is refused when it would become the admin.
-    expectOk(await send(w, [await buildTransferAdmin({ admin: w.admin, newAdmin: w.authority.address })]));
-    expectError(await send(w, [await buildAcceptAdmin({ newAdmin: w.authority })]), "RoleOverlap");
-    expect((await readConfig(w)).admin).toBe(w.admin.address);
+    // The transfer refuses a role key or a team key at once.
+    for (const intruder of [w.authority.address, w.team.address]) {
+      expectError(await send(w, [await buildTransferAdmin({ admin: w.admin, newAdmin: intruder })]), "RoleOverlap");
+    }
+    // A key named while apart, then made a role: the accept refuses it against the config it would write.
     const next = await fundedWallet(w);
     expectOk(await send(w, [await buildTransferAdmin({ admin: w.admin, newAdmin: next.address })]));
+    expectOk(await send(w, [await setRolesIx(w, w.authority.address, next.address, NONE)]));
+    expectError(await send(w, [await buildAcceptAdmin({ newAdmin: next })]), "RoleOverlap");
+    expect((await readConfig(w)).admin).toBe(w.admin.address);
+    expectOk(await send(w, [await setRolesIx(w, w.authority.address, w.opener.address, NONE)]));
     expectOk(await send(w, [await buildAcceptAdmin({ newAdmin: next })]));
     expect((await readConfig(w)).admin).toBe(next.address);
   });
@@ -71,9 +78,8 @@ describe("the admin opens no campaign and judges none it created", () => {
     // A record in the admin's own name opens nothing either.
     expectOk(await grant(w, w.authority, w.admin.address));
     expectError((await tryCreditOpen(w, w.admin)).sent, "AdminOpensNoCampaign");
-    // An admin key also named to the team is still the admin: no house campaign.
-    expectOk(await send(w, [await buildSetTeam({ admin: w.admin, team: [w.team.address, w.admin.address] })]));
-    expectError((await tryHouseOpen(w, w.admin)).sent, "AdminOpensNoCampaign");
+    // The admin is no house opener and no team key, so a house opening is refused before its own check.
+    expectError((await tryHouseOpen(w, w.admin)).sent, "NotHouseOpener");
     expectOk((await tryOpen(w, w.creator)).sent);
     expectOk((await tryHouseOpen(w, w.opener)).sent);
   });
@@ -83,5 +89,18 @@ describe("the admin opens no campaign and judges none it created", () => {
     const own = await C.contested(cw, 2, C.NOW + C.HOUR, { creator: cw.admin.address });
     expectError(await C.decide(cw, own, P.ContestDecision.Confirm), "TeamActOnOwnCampaign");
     expectError(await C.decide(cw, own, P.ContestDecision.Void, P.VoidReason.TeamOutsideCause), "TeamActOnOwnCampaign");
+  });
+});
+
+describe("a house campaign always has a judge", () => {
+  test("the only team key cannot open a house campaign (NotHouseOpener); with a second team key it can", async () => {
+    const w = await rolesWorld();
+    expectOk(await send(w, [await buildSetTeam({ admin: w.admin, team: [w.team.address] })]));
+    expectError((await tryHouseOpen(w, w.team)).sent, "NotHouseOpener");
+    // The house opener judges nothing, so it needs no second key; a team key needs one left to judge.
+    expectOk((await tryHouseOpen(w, w.opener)).sent);
+    const second = await fundedWallet(w);
+    expectOk(await send(w, [await buildSetTeam({ admin: w.admin, team: [w.team.address, second.address] })]));
+    expectOk((await tryHouseOpen(w, w.team)).sent);
   });
 });
