@@ -4,7 +4,7 @@
  *          `questionKeyOf` (tests/brot/question.ts, node's SHA-256) on random questions and grids, with the key the
  *          Rust test pins (programs/brot-markets/tests/open_v5_rules.rs) as the third; the grid rounds down as the
  *          program's `rem_euclid` does, a zero grid included.
- * Version: 0.0.1
+ * Version: 0.0.2 (Sprint 24's review: the epoch kinds' key without the deadline, F-2)
  * Sprint:  24 (core rules)
  */
 import { describe, expect, test } from "bun:test";
@@ -57,6 +57,28 @@ describe("the question key", () => {
     // The same five minutes ask the same question; the next step does not.
     expect(bytesToHex(questionKey({ ...question, deadlineAt: 1_791_219_901n }, 300))).toBe(pinned);
     expect(bytesToHex(questionKey({ ...question, deadlineAt: 1_791_220_200n }, 300))).not.toBe(pinned);
+  });
+
+  test("an epoch kind's key leaves out the deadline: the Rust test's pin, at any deadline (F-2, 2026-10-25)", () => {
+    const metricAccount = getAddressDecoder().decode(new Uint8Array(32).fill(3));
+    const pool = { kind: 3, direction: 0, metricAccount, target: 25_000_000_000n, epoch: 900n, currency: 0 };
+    const pinned = "1a57958acc275ba3d66992e8c312e65813ee4481e163fac648fbbea465e070d1";
+    for (const deadlineAt of [1_791_220_000n, 1_791_220_300n, 1_791_220_600n, 1_800_000_000n]) {
+      expect(bytesToHex(questionKey({ ...pool, deadlineAt }, 300))).toBe(pinned);
+      expect(bytesToHex(questionKeyOf({ ...pool, metric: metricAccount, deadlineAt }, 300))).toBe(pinned);
+    }
+    // The 59 bytes: kind, direction, metric, target, epoch, currency; node's SHA-256 of them is the pin.
+    const target = new Uint8Array(16);
+    new DataView(target.buffer).setBigUint64(0, 25_000_000_000n, true);
+    const epoch = new Uint8Array(8);
+    new DataView(epoch.buffer).setBigUint64(0, 900n, true);
+    const bytes = Uint8Array.of(3, 0, ...new Uint8Array(32).fill(3), ...target, ...epoch, 0);
+    expect([bytes.length, bytesToHex(node(bytes))]).toEqual([59, pinned]);
+    // StakeAtLeast too; another epoch or target is another question.
+    const stake = { ...pool, kind: 4, deadlineAt: 1n };
+    expect(bytesToHex(questionKey(stake, 300))).toBe(bytesToHex(questionKey({ ...stake, deadlineAt: 601n }, 300)));
+    expect(bytesToHex(questionKey({ ...pool, epoch: 901n, deadlineAt: 1n }, 300))).not.toBe(pinned);
+    expect(bytesToHex(questionKey({ ...pool, target: 25_000_000_001n, deadlineAt: 1n }, 300))).not.toBe(pinned);
   });
 
   test("the SDK's key is the kit's on 2,000 random questions and grids", () => {

@@ -6,7 +6,7 @@
  *          price, so the direction byte is the host test's); `close_campaign` refuses any marker
  *          but the stored one (`PdaMismatch`). The cancel's close and the reopening are in cancel-campaign.test.ts,
  *          the key's bytes against the program's in programs/brot-markets/tests/open_v5_rules.rs.
- * Version: 0.0.1
+ * Version: 0.0.2 (Sprint 24's review: a marker at the stored address naming another campaign)
  * Sprint:  24 (core rules)
  */
 import { describe, expect, test } from "bun:test";
@@ -17,8 +17,8 @@ import * as S from "./instructions-settlement";
 import { decode } from "./layouts";
 import { openingWorld, tryOpen, type OpeningWorld } from "./opening";
 import * as P from "./program";
-import { cancelCampaignIx, onGrid, questionKeyOf, questionMarkerOf, storedQuestion } from "./question";
-import { accountData, expectError, expectOk, fundedWallet, now, send } from "./setup";
+import { cancelCampaignIx, injectMarker, onGrid, questionKeyOf, questionMarkerOf, storedQuestion } from "./question";
+import { accountData, balance, expectError, expectOk, fundedWallet, now, send } from "./setup";
 import { QUESTION_MARKER } from "./structs-v5";
 
 const GRID = 300n;
@@ -96,5 +96,17 @@ describe("close_campaign and the marker", () => {
     // The other campaign's marker is untouched.
     expect(readCampaign(w, other.campaign).question).toBe(storedQuestion(w, other.campaign));
     expect(accountData(w, storedQuestion(w, other.campaign)).length).toBe(80);
+  });
+
+  test("refuses a marker at the stored address that names another campaign (PdaMismatch)", async () => {
+    const w = await openingWorld();
+    const { campaign, vault, feeVault } = await closable(w);
+    const stored = storedQuestion(w, campaign);
+    const key = decode(QUESTION_MARKER, accountData(w, stored)).key_hash as Uint8Array;
+    // The same key and address, rewritten to name another campaign (Sprint 24's review).
+    expect(await injectMarker(w, (await tryOpen(w, w.creator)).campaign, key)).toBe(stored);
+    const close = S.closeCampaignIx(campaign, vault, w.creator.address, feeVault, stored);
+    expectError(await send(w, [close]), "PdaMismatch");
+    expect(balance(w, campaign)).toBeGreaterThan(0n);
   });
 });

@@ -152,8 +152,12 @@ export function describeOther(type: B, a: Slots, d: Record<string, any>, ctx: Ot
       return `Collect Brot's fee of campaign ${campaign}`;
     case B.SettlePrize:
       return `Return the prize of campaign ${campaign} to ${a.recipient.address}`;
-    case B.CloseCampaign:
-      return `Close campaign ${campaign} and its question marker ${a.question.address}; their rent goes back to ${a.rentPayer.address}`;
+    case B.CloseCampaign: {
+      // A campaign that stores no marker gets its own address in the slot (`buildCloseCampaign`), never read.
+      const marker =
+        a.question.address === campaign ? "no question marker" : `its question marker ${a.question.address}`;
+      return `Close campaign ${campaign} and ${marker}; the rent goes back to ${a.rentPayer.address}`;
+    }
     case B.CreatorCancelCampaign:
       return `Cancel campaign ${campaign} as its creator ${a.canceller.address}, before its first entry: it settles as a refund (the prize back to the creator; Brot keeps the opening fee), and the question can be opened again once it closes`;
     case B.SweepFees:

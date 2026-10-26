@@ -46,6 +46,7 @@ export const WHAT = {
   opensNow: "Open now",
   opensLater: "Opens after a test YES on devnet",
   opensAfterAudits: "Opens on mainnet after the audits",
+  opensOff: "Not open on this network now",
   kindLong: {
     price: "A Pyth price reaches a target",
     burn: "A token's supply falls to a target",

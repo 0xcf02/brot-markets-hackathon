@@ -16,6 +16,8 @@ import {
   openingParams,
   openingQuote,
   Tier,
+  loafTier,
+  tierTerms,
   type BrotErrorName,
   type ChainTime,
   type FetchedAccount,
@@ -54,7 +56,11 @@ export function quoteNow(a: {
   }
 }
 
-/** The opening's US$ terms, split 90/10 in cents (display: the program converts at the Pyth price, in lamports). */
+/** The terms the box shows for the tier chosen (`check.args.tier`): that tier's when the table offers it, else the Loaf's. */
+export const shownTerms = (config: GlobalConfig, tier: number | null | undefined): ReturnType<typeof loafTier> =>
+  (tier === null || tier === undefined ? null : tierTerms(config, tier as Tier)) ?? loafTier(config);
+
+/** The opening's US$ terms, split by the tier's prize share in cents (display: the program converts at the Pyth price, in lamports). */
 export function usdSplit(openingUsd: bigint, prizeBps: number) {
   const cents = openingUsd * 100n;
   const prize = (cents * BigInt(prizeBps)) / 10_000n;

@@ -4,10 +4,10 @@
  *          the transaction, never from what was typed into the search: the value now and "if resolved now", the rule in
  *          the campaign page's words, the money, the creator notice and the list card (preview-parts.ts) as it will
  *          look with no entry yet. A curve is named by its token's ticker, as every page names it.
- * Version: 0.2.2 (the curve's name; 0.2.1, a curve's target is its threshold; 0.2.0, the Sprint 19 reviews)
+ * Version: 0.2.3 (Sprint 24's review: the chosen tier's split and share; 0.2.2, the curve's name)
  * Sprint:  19 (site: open a campaign); the sixth kind's site
  */
-import { Direction, entriesCloseAt, formatUtc, loafTier, ReaderKind } from "@brot/sdk/read";
+import { Direction, entriesCloseAt, formatUtc, ReaderKind } from "@brot/sdk/read";
 
 import { sentenceOf, sentenceParts, type SentenceInput } from "../campaigns/sentence";
 import type { Card } from "../campaigns/model";
@@ -22,7 +22,7 @@ import { creatorCanPush, templateOf } from "./kinds";
 import type { KnownName } from "./names";
 import { accountShown, cardOf, pct, priceReading, usd, withUnit } from "./preview-parts";
 import type { PriceReading, SlotRead } from "./preview-parts";
-import { exactSol, usdSplit } from "./quote";
+import { exactSol, shownTerms, usdSplit } from "./quote";
 import type { BoxWorld } from "./reads";
 
 export type { FeedOption, SlotRead } from "./preview-parts";
@@ -130,7 +130,9 @@ export function previewFacts(a: Inputs): PreviewFacts {
     : null;
   const config = world?.config;
   const q = check?.quote ?? null;
-  const split = q && config ? usdSplit(q.openingUsd, loafTier(config).prizeBps) : null;
+  // The tier chosen (Sprint 24): a Batch shows 80/20 and 1.2%, a Bakery 75/25 and 1.5%.
+  const terms = config ? shownTerms(config, check?.args?.tier) : null;
+  const split = q && terms ? usdSplit(q.openingUsd, terms.prizeBps) : null;
   const team = check?.isTeam ?? false;
   // Free only for a team key; a paid opening shows its quote, or "not priced yet" (the reviews, M1).
   const opening = team
@@ -141,7 +143,7 @@ export function previewFacts(a: Inputs): PreviewFacts {
   const money = [
     opening,
     ...(q && !team ? [PREVIEW.most(exactSol(q.maxLamports))] : []),
-    MONEY.onEntries(pct(config?.params.feeBps ?? 1_000), team ? null : pct(config ? loafTier(config).creatorShareBps : 100)),
+    MONEY.onEntries(pct(config?.params.feeBps ?? 1_000), team ? null : pct(terms?.creatorShareBps ?? 100)),
   ];
   const args = check?.args ?? null;
   const card: Card | null = args

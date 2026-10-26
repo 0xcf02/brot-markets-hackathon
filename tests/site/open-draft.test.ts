@@ -23,7 +23,7 @@ import {
   parseTarget,
   resolveDeadline,
 } from "../../app/features/open-campaign/draft";
-import { TEMPLATES, templateById } from "../../app/features/open-campaign/kinds";
+import { opensIn, TEMPLATES, templateById } from "../../app/features/open-campaign/kinds";
 import { loadNames, parseNames } from "../../app/features/open-campaign/names";
 import { prefillOf } from "../../app/features/open-campaign/prefill";
 import { usdSplit, usdText } from "../../app/features/open-campaign/quote";
@@ -66,9 +66,15 @@ describe("open campaign box: templates and slots", () => {
     // until its token's ticker is read, "Token" and the pool's last four characters (curve-name.ts).
     expect(at("DbcGraduated", "85000000000")).toBe("Meteora launch curve Token (…1112) raises its full 85 SOL");
     expect(TEMPLATES.map((t) => t.readerKind)).toEqual([0, 1, 2, 3, 4, 5]);
-    expect(templateById("validator-stake")?.opens).toBe("after-devnet-yes");
-    // Every build but mainnet's opens it; the tests run as devnet's site.
-    expect(templateById("dbc-graduation")?.opens).toBe("now");
+    // Sprint 24: the config's `kinds_enabled` decides; devnet's file opens 47, mainnet's 15 (kinds 0 to 3).
+    const [stake, curve] = [templateById("validator-stake")!, templateById("dbc-graduation")!];
+    expect([opensIn(stake, null), opensIn(stake, 47), opensIn(stake, 63)]).toEqual([
+      "after-devnet-yes",
+      "after-devnet-yes",
+      "now",
+    ]);
+    expect([opensIn(curve, null), opensIn(curve, 47), opensIn(curve, 15)]).toEqual(["now", "now", "after-audits"]);
+    expect(opensIn(templateById("supply-burn")!, 47 & ~2)).toBe("off");
   });
 
   test("numbers are parsed as text, exactly, in the kind's unit", () => {

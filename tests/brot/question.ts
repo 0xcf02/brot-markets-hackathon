@@ -7,8 +7,8 @@
  * Sprint:  24 (one campaign per question)
  *
  * The bytes hashed, in order: the kind and the direction bytes, the metric account's 32 bytes, the target as i128
- * little-endian, the deadline rounded down to the grid as i64 little-endian, the epoch as u64 little-endian, and the
- * currency byte (0, `Sol`).
+ * little-endian, the deadline rounded down to the grid as i64 little-endian (left out for the two epoch kinds), the
+ * epoch as u64 little-endian, and the currency byte (0, `Sol`).
  */
 import { createHash } from "node:crypto";
 
@@ -55,15 +55,18 @@ export const onGrid = (deadlineAt: bigint, grid: number) => {
   return deadlineAt - (((deadlineAt % g) + g) % g);
 };
 
-/** The question key: SHA-256 of the question's bytes at `grid` (300 s, the schedule's default). */
+/**
+ * The question key: SHA-256 of the question's bytes at `grid` (300 s, the schedule's default); the two epoch kinds
+ * (StakePoolTvlAtLeast, StakeAtLeast) leave the deadline out (Ronaldo, 2026-10-25, the audit's F-2).
+ */
 export function questionKeyOf(q: QuestionOf, grid = 300): Uint8Array {
+  const byEpoch = q.kind === P.ReaderKind.StakePoolTvlAtLeast || q.kind === P.ReaderKind.StakeAtLeast;
   const hash = createHash("sha256")
     .update(Uint8Array.of(q.kind, q.direction))
     .update(getAddressEncoder().encode(q.metric) as Uint8Array)
-    .update(littleEndian(q.target, 16))
-    .update(littleEndian(onGrid(q.deadlineAt, grid), 8))
-    .update(littleEndian(q.epoch, 8))
-    .update(Uint8Array.of(q.currency ?? 0));
+    .update(littleEndian(q.target, 16));
+  if (!byEpoch) hash.update(littleEndian(onGrid(q.deadlineAt, grid), 8));
+  hash.update(littleEndian(q.epoch, 8)).update(Uint8Array.of(q.currency ?? 0));
   return new Uint8Array(hash.digest());
 }
 

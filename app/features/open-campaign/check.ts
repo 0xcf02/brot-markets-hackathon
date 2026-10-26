@@ -123,7 +123,13 @@ export async function checkBox(a: BoxInputs): Promise<BoxCheck> {
   if (feedRefused) issues.push(feedIssue(feed, world, ctx));
   const curve = draft.kind === "curve" ? (a.accounts?.curveConfig ?? null) : null;
   const curveThreshold = curveThresholdOf(curve?.account ?? null);
-  const made = choiceOf(draft, { priceExponent, chainNow: world.clock.unixTimestamp, isTeam, curveThreshold, tierPrices });
+  const made = choiceOf(draft, {
+    priceExponent,
+    chainNow: world.clock.unixTimestamp,
+    isTeam,
+    curveThreshold,
+    tierPrices,
+  });
   if (!made.ok) {
     issues.push(...earlyIssues({ config, isTeam, quoted, ctx }));
     for (const slot of made.missing)

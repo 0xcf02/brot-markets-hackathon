@@ -126,9 +126,17 @@ export const REFUSALS: Partial<Record<BrotErrorName, RefusalCopy>> = {
   PriceNonPositive: fixed("feed", "No valid price", "This feed reports no valid price right now."),
   InvalidDirection: fixed("feed", "Pick a direction", "Pick a direction: reaches or goes above, or falls to or below."),
   // Row 5: the duration and the epoch.
-  DurationTooShort: fixed("deadline", "Deadline too soon", "The deadline is sooner than the shortest campaign allowed."),
+  DurationTooShort: fixed(
+    "deadline",
+    "Deadline too soon",
+    "The deadline is sooner than the shortest campaign allowed.",
+  ),
   DurationTooLong: fixed("deadline", "Deadline too far", "The deadline is past the longest campaign allowed."),
-  ScheduleOutOfRange: fixed("deadline", "Deadline too soon", "Entries would close before the campaign opens. Pick a later deadline."),
+  ScheduleOutOfRange: fixed(
+    "deadline",
+    "Deadline too soon",
+    "Entries would close before the campaign opens. Pick a later deadline.",
+  ),
   EpochAlreadyStarted: fixed("epoch", "Epoch started", "That epoch has already started. Pick a later one."),
   EpochAfterDeadline: fixed(
     "epoch",

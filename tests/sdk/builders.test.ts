@@ -8,7 +8,7 @@
  *          lane L15 adds the sealed entry's two
  */
 import { describe, expect, test } from "bun:test";
-import { generateKeyPairSigner, type Instruction } from "@solana/kit";
+import { address, generateKeyPairSigner, type Instruction } from "@solana/kit";
 
 import { ContestStage, NOT_BUILT } from "@brot/sdk/read";
 import * as T from "@brot/sdk/tx";
@@ -39,6 +39,8 @@ const shape = (ix: Instruction) => ({
  * adds the builder and its pair below.
  */
 const NO_BUILDER_YET: readonly string[] = NOT_BUILT;
+/** A campaign's `question` when it stores no marker. */
+const NO_QUESTION = address("11111111111111111111111111111111");
 const params = Object.fromEntries(
   Object.entries(DEFAULT_PARAMS).map(([k, v]) => [camel(k), v]),
 ) as unknown as T.CreationParamsArgs;
@@ -116,7 +118,10 @@ describe("sdk builders match the test kit", () => {
       [T.buildSettleCreatorShare({ campaign, creator: other }), IS.settleCreatorShareIx(campaign, vault, other)],
       [T.buildCollectFee({ campaign }), IS.collectFeeIx(campaign, vault, feeVault)],
       [T.buildSettlePrize({ campaign, recipient: other }), IS.settlePrizeIx(campaign, vault, other)],
-      [T.buildCloseCampaign({ campaign, rentPayer: other }), IS.closeCampaignIx(campaign, vault, other, feeVault)],
+      [
+        T.buildCloseCampaign({ campaign, rentPayer: other, question: other }),
+        IS.closeCampaignIx(campaign, vault, other, feeVault, other),
+      ],
       [T.buildSweepFees({ feeRecipient: other }), IS.sweepFeesIx(config, feeVault, other)],
       [T.buildUserLinkReferrer({ referee: who, referrer: other }), IL.userLinkReferrerIx(who, other)],
       // Sprint 14, lane L14B: the contest's re-read and the admin's decision.
@@ -178,6 +183,9 @@ describe("sdk builders match the test kit", () => {
     ];
     expect(NO_BUILDER_YET.filter((name) => !IDL.instructions.some((ix) => ix.name === name))).toEqual([]);
     expect(pairs.length).toBe(IDL.instructions.length - NO_BUILDER_YET.length);
+    // A campaign that stores no marker (the zero address): the builder puts the campaign's own address in its slot.
+    const none = await T.buildCloseCampaign({ campaign, rentPayer: other, question: NO_QUESTION });
+    expect(none.accounts?.[2]?.address).toBe(campaign);
     for (const [sdk, kit] of pairs) expect(shape(await sdk)).toEqual(shape(await kit));
   });
 

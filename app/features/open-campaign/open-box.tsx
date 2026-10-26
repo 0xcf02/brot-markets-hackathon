@@ -103,6 +103,7 @@ export function OpenBox({ prefill, names }: { prefill: Prefilled; names: KnownNa
           issues={check ? issuesAt(check, "kind") : []}
           onPick={onPick}
           onKind={(kind) => setDraft((d) => ({ ...d, kind, account: "", target: "", epoch: "" }))}
+          kindsEnabled={world?.config?.switches.kindsEnabled ?? null}
         />
         <DetailsSection
           draft={draft}

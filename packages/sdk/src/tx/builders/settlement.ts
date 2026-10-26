@@ -88,20 +88,19 @@ export async function buildSettlePrize(a: { campaign: Address; recipient: Addres
 
 /**
  * `close_campaign`: the rent of the campaign, its vault and its question marker back to the stored rent payer, dust and
- * surplus to the fee vault (Sprint 24). `question` is the campaign's stored `question`, passed as decoded; a campaign
- * opened before Sprint 24 stores none (zero) and the program does not read the slot, so a zero or an absent `question`
- * becomes the campaign's own address, which the program refuses (`PdaMismatch`, nothing moved) for a campaign that
- * does store a marker.
+ * surplus to the fee vault (Sprint 24). `question` is the campaign's stored `question`, as decoded, always passed so
+ * no caller fills the slot by accident: a campaign opened before Sprint 24 stores none (the zero address) and the
+ * program does not read the slot, so a zero `question` puts the campaign's own address there.
  */
 export async function buildCloseCampaign(a: {
   campaign: Address;
   rentPayer: Address;
-  question?: Address;
+  question: Address;
 }): Promise<Instruction> {
   return getCloseCampaignInstruction({
     campaign: a.campaign,
     vault: await vaultAddress(a.campaign),
-    question: a.question === undefined || a.question === NO_QUESTION ? a.campaign : a.question,
+    question: a.question === NO_QUESTION ? a.campaign : a.question,
     rentPayer: a.rentPayer,
     feeVault: await feeVaultAddress(),
   });

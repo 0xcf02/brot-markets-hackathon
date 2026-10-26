@@ -155,7 +155,7 @@ export function OpenReview(p: {
           </>
         )}
         <Row label={SHEET.rent} note={SHEET.rentNote}>
-          {exactSol(ready.debit.campaignRent + ready.debit.vaultRent)} SOL
+          {exactSol(ready.debit.campaignRent + ready.debit.vaultRent + ready.debit.questionRent)} SOL
         </Row>
         <Row label={SHEET.networkFee}>≈ {exactSol(ready.debit.networkFee)} SOL</Row>
         <Row label={SHEET.total} note={free ? undefined : MONEY.atMost(exactSol(ready.debit.maxTotal))}>

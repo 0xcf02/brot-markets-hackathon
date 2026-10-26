@@ -72,7 +72,7 @@ async function everyBuilt() {
       T.buildSettleCreatorShare({ campaign, creator: baker.address }),
       T.buildCollectFee({ campaign }),
       T.buildSettlePrize({ campaign, recipient: baker.address }),
-      T.buildCloseCampaign({ campaign, rentPayer: baker.address }),
+      T.buildCloseCampaign({ campaign, rentPayer: baker.address, question: baker.address }),
       T.buildSweepFees({ feeRecipient: other.address }),
       T.buildTallyLateJoins({ campaign, baker: baker.address, from: 0, to: 2 }),
     ]),

@@ -120,7 +120,9 @@ export async function readDraftAccounts(rpc: SolanaRpc, id: bigint, metric: Addr
   ]);
   const read = metric ? (metricAccount ?? null) : null;
   const configAt = kind === "curve" ? curveConfigOf(read) : null;
-  const curveConfig: CurveConfigRead | null = configAt ? { address: configAt, account: await fetchRaw(rpc, configAt) } : null;
+  const curveConfig: CurveConfigRead | null = configAt
+    ? { address: configAt, account: await fetchRaw(rpc, configAt) }
+    : null;
   return { campaign: shape(campaignAccount), vault: shape(vaultAccount), metric: read, curveConfig };
 }
 export type DraftAccounts = Awaited<ReturnType<typeof readDraftAccounts>>;
