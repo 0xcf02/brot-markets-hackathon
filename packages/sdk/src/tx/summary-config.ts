@@ -2,12 +2,13 @@
  * Purpose: what the summary says for the config's sections (Sprint 23, V5-PROGRAM-SPEC section 3.2): every value an
  *          admin signs in `admin_initialize_config`, `admin_set_creation_params` and the six section setters, in words,
  *          so the admin sees the whole section the call replaces.
- * Version: 0.0.3 (Sprint 23's scaffold: the credits ceiling, and the features by name, an unknown bit said so)
- * Sprint:  23 (v5 foundations; `paramsText` moved here from ./summary-other.ts)
+ * Version: 0.0.4 (Sprint 24: the tiers, the schedule, the switches and the minimum entry in US$ are read by every
+ *          opening; 0.0.3, Sprint 23's scaffold: the credits ceiling, and the features by name)
+ * Sprint:  23 (v5 foundations; `paramsText` moved here from ./summary-other.ts); 24
  *
- * Until Sprint 24 an opening reads the tier table's Loaf slot only, and the schedule, the limits, the roles, the
- * switches and the kind parameters are stored and read by nothing: the texts say so, so no admin believes a value
- * already acts.
+ * Since Sprint 24 every opening reads the tier it names, the schedule, the switches and the minimum entry in US$; the
+ * limits, the roles and the kind parameters are still stored and read by nothing, as is `min_entry_lamports`: the
+ * texts say so, so no admin believes a value already acts.
  */
 import { bytesToHex, type Bytes } from "../read/bytes";
 import { FEATURES, SECTION_LIMITS } from "../read/constants";
@@ -88,16 +89,16 @@ export function paramsText(p: Params): string {
     `Brot's fee ${formatBps(p.feeBps)} of the losing side`,
     `a one-sided pot's fee ${formatBps(p.oneSidedFeeBps)}`,
     `at most ${p.maxOpenCampaigns} open campaigns`,
-    `entries from ${formatSol(p.minEntryLamports)} SOL`,
     `SOL/USD feed ${bytesToHex(p.solUsdFeedId).slice(0, 8)}…`,
     `prices at most ${p.maxPriceAge} s old, confidence within ${formatBps(p.maxPriceConfBps)}`,
     `campaign readings at most ${p.campaignMaxAge} s old`,
     `sealed entries from US$${p.sealedFloorUsd} with ${formatBps(p.sealedPrizeBps)} in the pot`,
-    `stored for later sprints: join prices at most ${p.entryPriceMaxAge} s old, a minimum entry of US$${p.minEntryUsd}`,
+    `entries from US$${p.minEntryUsd} in SOL at each opening's price`,
+    `stored for later sprints: join prices at most ${p.entryPriceMaxAge} s old; read by nothing since Sprint 24: entries from ${formatSol(p.minEntryLamports)} SOL`,
   ].join("; ");
 }
 
-/** The tiers offered, in slot order; until Sprint 24 an opening pays the Loaf's price only. */
+/** The tiers offered, in slot order; an opening names one and pays its exact price (Sprint 24). */
 export function tiersText(t: Tiers): string {
   const offered = t.tiers
     .slice(0, t.count)
@@ -111,10 +112,10 @@ export function tiersText(t: Tiers): string {
   const hidden = t.tiers.slice(t.count).some((x) => x.priceUsd !== 0n || x.prizeBps !== 0 || x.creatorShareBps !== 0)
     ? " (a slot past the count is not zero: the program refuses it)"
     : "";
-  return `${offered.join("; ") || "no tier (the program refuses it)"}${count}${hidden}; until Sprint 24 a paid opening pays the Loaf's price`;
+  return `${offered.join("; ") || "no tier (the program refuses it)"}${count}${hidden}; a paid opening names its tier and pays its exact price`;
 }
 
-/** The schedule section, stored and read by nothing until Sprint 24. */
+/** The schedule section, read by every opening after it; a campaign keeps the windows it opened with. */
 export function scheduleText(s: Schedule): string {
   const max = s.maxDurationSecs === 0 ? "no maximum" : `at most ${s.maxDurationSecs} s`;
   return [
@@ -123,7 +124,7 @@ export function scheduleText(s: Schedule): string {
     `review window ${s.reviewMultiplier}× the duration, from ${s.reviewMinSecs} s to ${s.reviewMaxSecs} s`,
     `contest stages ${s.contestStage1Secs} s and ${s.contestStage2Secs} s`,
     `question deadlines on a ${s.questionDeadlineGridSecs} s grid`,
-    "stored, read by nothing until Sprint 24",
+    "read by every opening after it; a campaign keeps the windows it opened with",
   ].join("; ");
 }
 
@@ -162,9 +163,9 @@ function featuresText(mask: number): string {
   return [...named, ...extra].join(", ") || "none";
 }
 
-/** The switches, read by nothing until Sprint 24. */
+/** The switches: the kinds read by every opening after it; the features by nothing yet. */
 export function switchesText(s: Switches): string {
-  return `kinds that may open: ${kindsText(s.kindsEnabled)}; features on: ${featuresText(s.featuresEnabled)}; read by nothing until Sprint 24`;
+  return `kinds that may open: ${kindsText(s.kindsEnabled)}, read by every opening after it; features on: ${featuresText(s.featuresEnabled)}, read by nothing yet`;
 }
 
 /** The eight kind parameters, 0 off; no reader reads them yet. */

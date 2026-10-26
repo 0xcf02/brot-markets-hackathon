@@ -34,11 +34,11 @@ export const SHEET = {
   openingFree: "Opening",
   free: "Free (team key)",
   freeNote: "No prize, no creator share",
-  prize: "Prize in the pot (90%)",
-  fee: "Opening fee (10%)",
+  prize: "Prize in the pot",
+  fee: "Opening fee",
   most: "Most you'll pay (max_lamports)",
   mostNote: "The quote plus 1%: above it the program refuses",
-  rent: "Rent of the two new accounts",
+  rent: "Rent of the three new accounts",
   rentNote: "Returned to you when the campaign is closed after its payouts",
   networkFee: "Network fee",
   total: "Total now",
@@ -136,7 +136,7 @@ export const FAIL: Partial<Record<FailureKey, { title: string; text: string }>> 
   },
   notEnoughSol: {
     title: "Not enough SOL",
-    text: "Your wallet does not hold enough SOL for the opening, the rent of the two new accounts and the network fee.",
+    text: "Your wallet does not hold enough SOL for the opening, the rent of the three new accounts and the network fee.",
   },
 };
 

@@ -100,7 +100,7 @@ export type CreatorCancelCampaignInput<
   TAccountEventAuthority extends InstructionAccountInput = InstructionAccountInput,
   TAccountProgram extends InstructionAccountInput = InstructionAccountInput,
 > = {
-  /** The stored creator; for a house campaign, the house opener or a team key */
+  /** The stored creator (from Sprint 25, for a house campaign, the house opener or a team key) */
   canceller: TAccountCanceller;
   /** GlobalConfig: the valve, released for a paid or credit opening */
   config: TAccountConfig;
@@ -188,7 +188,7 @@ export type ParsedCreatorCancelCampaignInstruction<
 > = {
   programAddress: Address<TProgram>;
   accounts: {
-    /** The stored creator; for a house campaign, the house opener or a team key */
+    /** The stored creator (from Sprint 25, for a house campaign, the house opener or a team key) */
     canceller: TAccountMetas[0];
     /** GlobalConfig: the valve, released for a paid or credit opening */
     config: TAccountMetas[1];

@@ -30,6 +30,7 @@ import { buildJoinCampaign, buildOpenCampaign, randomCampaignId } from "@brot/sd
 import { check, sol, type Session } from "../devnet";
 import { account, balance, clock, expectOk, expectRefusal, rentFor, send } from "./rpc";
 import * as T from "./spl-token";
+import { ACCOUNT_LEN_V5, Tier } from "@brot/sdk/read";
 
 const DAY = 86_400n;
 
@@ -54,25 +55,29 @@ export async function burnMint(s: Session, owner: KeyPairSigner, supply: bigint)
 }
 
 /** The opening preview: the quote at the current SOL/USD account and the whole debit, rents and fee on top. */
-export async function previewOpening(s: Session, openingUsd: bigint) {
+export async function previewOpening(s: Session, tier: Tier) {
   await s.freshPrices();
   const config = await s.config();
   const solUsd = (await account(s.rpc, SOL_USD_ACCOUNT))!;
-  const quote = openingQuote({ params: openingParams(config), openingUsd, solUsd, clock: await clock(s.rpc) });
+  const quote = openingQuote({ params: openingParams(config, tier), solUsd, clock: await clock(s.rpc) });
   const [campaignRent, vaultRent] = [await rentFor(s.rpc, ACCOUNT_LEN.campaign), await rentFor(s.rpc, 0)];
+  const questionRent = await rentFor(s.rpc, ACCOUNT_LEN_V5.questionMarker);
   const debit = openingDebit({
     payment: quote.paid,
     maxPayment: quote.maxLamports,
     campaignRent,
     vaultRent,
+    questionRent,
     networkFee: 5_000n,
   });
-  console.log(`  preview: US$${openingUsd} at ${quote.price}e${quote.exponent} = ${sol(quote.paid)} into the vault`);
+  console.log(
+    `  preview: US$${quote.openingUsd} at ${quote.price}e${quote.exponent} = ${sol(quote.paid)} into the vault`,
+  );
   console.log(
     `    prize ${sol(quote.prize)}, opening fee ${sol(quote.fee)}; max_lamports signed ${sol(quote.maxLamports)}`,
   );
   console.log(
-    `    rents on top: campaign ${sol(campaignRent)} + vault ${sol(vaultRent)}; network fee ${sol(debit.networkFee)}`,
+    `    rents on top: campaign ${sol(campaignRent)} + vault ${sol(vaultRent)} + question ${sol(questionRent)}; network fee ${sol(debit.networkFee)}`,
   );
   console.log(`    whole debit now ${sol(debit.total)}, at most ${sol(debit.maxTotal)}`);
   return { config, quote, debit };
@@ -80,14 +85,14 @@ export async function previewOpening(s: Session, openingUsd: bigint) {
 
 /** A paid `SupplyAtMost` opening by `creator`, checked against the preview; then its retry, refused. */
 export async function openPaidBurnCampaign(s: Session, creator: KeyPairSigner, mint: Address, target: bigint) {
-  const { config, quote, debit } = await previewOpening(s, 500n);
+  const { config, quote, debit } = await previewOpening(s, Tier.Loaf);
   const now = (await clock(s.rpc)).unixTimestamp;
   const args = {
     id: randomCampaignId(),
     kind: ReaderKind.SupplyAtMost,
     target,
     deadlineAt: now + 3n * DAY + 3_600n,
-    openingUsd: 500n,
+    tier: Tier.Loaf,
     maxLamports: quote.maxLamports,
     expectedParamsVersion: config.paramsVersion,
   };

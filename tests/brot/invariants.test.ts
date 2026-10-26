@@ -5,7 +5,8 @@
  *          `INVARIANT_SEED` and `INVARIANT_OPERATIONS` replay another seed or length without editing the file. Since
  *          Sprints 14 and 15 share a branch, the run carries both; the default seed must draw every kind of operation
  *          and reach each case of the sealed entry (`MUST_REACH`).
- * Version: 0.2.1 (Sprint 23's scaffold review: a team key's paid opening and its exit; 0.2.0, Sprint 14: the contest,
+ * Version: 0.2.2 (Sprint 24: I19, the duplicate question and the creator's cancel; 0.2.1, Sprint 23's scaffold
+ *          review: a team key's paid opening and its exit; 0.2.0, Sprint 14: the contest,
  *          the re-read, the admin's decision, the lapse, the tally, the links; D2; Sprint 15: the sealed entry, its
  *          held fee, SOL sent by hand to a SealedFee, the close that waits for it)
  * Sprint:  04 (contract freeze, lane E); 14 (lane INV14); 15 (lane INV15, with Sprint 14 in one branch)
@@ -37,6 +38,8 @@ export const KINDS = [
   ...["link", "linkOther", "fundLink", "resolveYes", "resolveNo", "resolveStale", "tally", "confirm", "void"],
   ...["finalize", "contest", "reread", "decide", "settle", "collect", "share", "prize", "close"],
   ...["sealed", "handSealed", "sealedSettle"],
+  // Sprint 24: the creator's cancel.
+  "cancel",
 ];
 /**
  * What the default seed's run must reach at least once (Sprint 15): a sealed entry and each of its refusals, a held fee
@@ -51,6 +54,8 @@ export const MUST_REACH = [
   ...[/^close SealedFeesOpen$/, /^handSealed-funded ok$/, /^handSealed-live ok$/],
   // Sprint 23's scaffold review: a team key's paid opening, its valve slot taken and released (I7′).
   ...[/^openTeamPaid ok$/],
+  // Sprint 24: a question asked twice while its marker lives (I19), and the cancel, its two refusals and its exit (I7′).
+  ...[/^open(Paid|Team) DuplicateQuestion$/, /^cancel ok$/, /^cancel NotCreator$/, /^cancel CancelAfterEntry$/],
 ];
 
 /**

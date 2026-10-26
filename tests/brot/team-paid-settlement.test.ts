@@ -77,10 +77,13 @@ describe("a team key's paid campaign through a Split", () => {
     const kept = readCampaign(w, campaign).opening_fee_lamports as bigint;
     expect(fee.events.find((e) => e.name === "FeeCollected")?.data).toMatchObject({ openingFeeKept: kept });
     expect(balance(w, w.team.address)).toBe(creatorBefore);
-    expectOk(await send(w, [await buildCloseCampaign({ campaign, rentPayer: w.team.address as Address })]));
+    const question = readCampaign(w, campaign).question as Address;
+    const close = await buildCloseCampaign({ campaign, rentPayer: w.team.address as Address, question });
+    expectOk(await send(w, [close]));
     const rent = rents(w);
-    expect(balance(w, w.team.address) - creatorBefore).toBe(rent.campaign + rent.vault);
-    expect([balance(w, campaign), balance(w, vault)]).toEqual([0n, 0n]);
+    // The three rents (Sprint 24: the question marker's too), and the three accounts empty (I6′).
+    expect(balance(w, w.team.address) - creatorBefore).toBe(rent.campaign + rent.vault + rent.question);
+    expect([balance(w, campaign), balance(w, vault), balance(w, question)]).toEqual([0n, 0n, 0n]);
     expect((await readConfig(w)).open_campaigns).toBe(0);
   });
 });

@@ -163,16 +163,16 @@ describe("the v2 section setters", () => {
     expect((await readConfig(w)).params_version).toBe(0);
   });
 
-  test("until Sprint 24 an opening pays the Loaf tier's price, split and share, read at opening (behaviour of v1)", async () => {
+  test("an opening pays its tier's exact price, split and share, read at opening (V5-PROGRAM-SPEC section 5.1)", async () => {
     const { w, admin } = await configWorld();
     const creator = await fundedWallet(w);
     await setLoaf(w, admin, 600n, 9_500, 40);
-    // Below the Loaf's price: refused as v1 refused below `opening_fee_usd`.
+    // A tier the table no longer offers is refused (the table holds the Loaf alone now).
     expectError(
-      (await openPriceCampaign(w, creator, { openingUsd: 599n, expectedParamsVersion: 1 })).sent,
-      "OpeningUsdBelowFee",
+      (await openPriceCampaign(w, creator, { tier: P.Tier.Batch, expectedParamsVersion: 1 })).sent,
+      "TierUnknown",
     );
-    const opened = await openPriceCampaign(w, creator, { openingUsd: 600n, expectedParamsVersion: 1 });
+    const opened = await openPriceCampaign(w, creator, { tier: P.Tier.Loaf, expectedParamsVersion: 1 });
     expectOk(opened.sent);
     const c = readCampaign(w, opened.campaign);
     expect([c.opening_usd, c.creator_share_bps, c.origin]).toEqual([600n, 40, P.Origin.Paid]);

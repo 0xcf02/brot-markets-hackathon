@@ -63,14 +63,13 @@ describe("validateOpenCampaign refuses what the program refuses", () => {
     expectError(await program(), "MintAuthorityLive");
   });
 
-  test("a stale SOL/USD price holds paid openings only: a team key's free opening still goes through", async () => {
+  test("a stale SOL/USD price holds every opening, a team key's free one too (its minimum entry, Sprint 24)", async () => {
     const w = await openingWorld();
     setPriceAccount(w.client, P.SOL_USD_ACCOUNT, "pyth-sol-usd-devnet", { publishTime: STALE });
     const { check, program } = await boxThenProgram(w, w.team, PRICE_DRAFT);
     expect(check.isTeam).toBe(true);
-    expect(check.verdict?.ok).toBe(true);
-    expect(check.issues.filter((i) => i.place !== "wallet")).toEqual([]);
-    expectOk(await program());
+    expectBoxRefusal(check, "SolUsdStale");
+    expectError(await program(), "SolUsdStale");
   });
 
   test("row 10: an id already open is refused; the box's guard reuses ids, the program refuses a repeat", async () => {

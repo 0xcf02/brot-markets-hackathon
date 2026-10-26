@@ -2,8 +2,8 @@
  * Purpose: the expectations of the slot matrix: what each account slot of each instruction is, and
  *          which BrotError a refused mutation gets, from the checks order of checks.rs (arguments,
  *          signer and writable flags, distinct, system and event slots, account loads, roles, rules).
- * Version: 0.0.4 (Sprint 23: the six section setters; the v2 sizes; the scaffold's seventeen stubs, disabled with
- *          InstructionNotBuilt, their slots read from tests/brot/stubs-v5.ts)
+ * Version: 0.0.5 (Sprint 24: the opening's and the close's question slots, the creator's cancel built; 0.0.4, Sprint
+ *          23: the six section setters, the v2 sizes, the scaffold's stubs disabled with InstructionNotBuilt)
  * Sprint:  04 (lane F: slot matrix). Expectations are predictions from the contract and are checked
  *          by tests/brot/slot-matrix.test.ts at integration. The scaffold of Sprints 14–15 (2026-10-13) adds the
  *          five new instructions, disabled until their lanes, and the slot kinds of `ReferralLink` and `SealedFee`.
@@ -94,6 +94,8 @@ export const SPEC: Record<string, Record<string, Slot>> = {
     config: C,
     campaign: { ...CAMP, create: true },
     vault: { ...VAULT, create: true },
+    // Sprint 24: the question marker, created at the PDA of the key the program computes (section 5.9).
+    question: { kind: "scaffold", create: true },
   },
   UserJoinCampaign: {
     baker: { kind: "payer", stranger: "PdaMismatch" },
@@ -119,6 +121,8 @@ export const SPEC: Record<string, Record<string, Slot>> = {
   CloseCampaign: {
     campaign: CAMP,
     vault: VAULT,
+    // Sprint 24: the marker the campaign stored, compared by address first (`checks::question_of`).
+    question: { kind: "stored", stored: "PdaMismatch" },
     rentPayer: { kind: "stored", stored: "RentPayerNotStored" },
     feeVault: FEE,
   },
@@ -158,6 +162,8 @@ export const SPEC: Record<string, Record<string, Slot>> = {
   AdminSetRoles: CONFIG_ADMIN,
   AdminSetSwitches: CONFIG_ADMIN,
   AdminSetKindParams: CONFIG_ADMIN,
+  // Sprint 24: the creator's cancel; the canceller signs and is compared with the stored creator (`NotCreator`).
+  CreatorCancelCampaign: { canceller: { kind: "stored", stored: "NotCreator" }, config: C, campaign: CAMP },
   // Sprint 23's scaffold: each stub's signers pay, its program accounts are their kinds, any other slot is the
   // scaffold's own (the new accounts and the destinations); every case is refused before any check (`DISABLED`).
   ...Object.fromEntries(STUBS.map((s) => [s.name, stubSlots(s.slots)])),
@@ -202,6 +208,8 @@ export const DISTINCT: Record<string, [string, string][]> = {
     ["feeVault", "vault"],
   ],
   SweepFees: [["feeRecipient", "feeVault"]],
+  // Sprint 24: the cancel checks its two writable slots differ before either is loaded.
+  CreatorCancelCampaign: [["campaign", "config"]],
   // Sprint 16 (G-16): each Join slot apart from the three named writable slots, before any load.
   TallyLateJoins: [
     ["join", "campaign"],
@@ -328,6 +336,10 @@ export const OVERRIDES: Record<string, { expect: string; why: string }> = {
   "CloseCampaign|alias|feeVault|with1": {
     expect: "PdaMismatch",
     why: "the fee vault's address is checked before distinct",
+  },
+  "CloseCampaign|alias|feeVault|with2": {
+    expect: "PdaMismatch",
+    why: "the marker is the program's, so the fee vault's owner passes and its address does not (Sprint 24)",
   },
   "SweepFees|alias|feeRecipient|with1": {
     expect: "FeeRecipientMismatch",

@@ -15,6 +15,9 @@ import {
   openingDebit,
   openingParams,
   openingQuote,
+  Tier,
+  loafTier,
+  tierTerms,
   type BrotErrorName,
   type ChainTime,
   type FetchedAccount,
@@ -33,15 +36,15 @@ export type QuoteResult = { ok: true; quote: OpeningQuote } | { ok: false; refus
 /** The quote at the SOL/USD account as read, or the program's refusal of it (row 7: a stale or wide price, say). */
 export function quoteNow(a: {
   config: GlobalConfig;
-  openingUsd: bigint;
+  /** The paid tier quoted (Sprint 24: its exact price). */
+  tier: Tier;
   solUsd: FetchedAccount | null;
   clock: ChainTime;
 }): QuoteResult {
   if (!a.solUsd) return { ok: false, refusal: "SolUsdAccountMismatch" };
   try {
     const quote = openingQuote({
-      params: openingParams(a.config),
-      openingUsd: a.openingUsd,
+      params: openingParams(a.config, a.tier),
       solUsd: a.solUsd,
       clock: a.clock,
       marginBps: MARGIN_BPS,
@@ -53,7 +56,11 @@ export function quoteNow(a: {
   }
 }
 
-/** The opening's US$ terms, split 90/10 in cents (display: the program converts at the Pyth price, in lamports). */
+/** The terms the box shows for the tier chosen (`check.args.tier`): that tier's when the table offers it, else the Loaf's. */
+export const shownTerms = (config: GlobalConfig, tier: number | null | undefined): ReturnType<typeof loafTier> =>
+  (tier === null || tier === undefined ? null : tierTerms(config, tier as Tier)) ?? loafTier(config);
+
+/** The opening's US$ terms, split by the tier's prize share in cents (display: the program converts at the Pyth price, in lamports). */
 export function usdSplit(openingUsd: bigint, prizeBps: number) {
   const cents = openingUsd * 100n;
   const prize = (cents * BigInt(prizeBps)) / 10_000n;
@@ -68,12 +75,16 @@ export function usdText(price: bigint, exponent: number): string {
 }
 
 /** What leaves the wallet now and at most: the payment (zero for a team key), the rents and the network fee. */
-export function debitOf(a: { quote: OpeningQuote | null; rents: { campaign: bigint; vault: bigint } }): OpeningDebit {
+export function debitOf(a: {
+  quote: OpeningQuote | null;
+  rents: { campaign: bigint; vault: bigint; question: bigint };
+}): OpeningDebit {
   return openingDebit({
     payment: a.quote?.paid ?? 0n,
     maxPayment: a.quote?.maxLamports ?? 0n,
     campaignRent: a.rents.campaign,
     vaultRent: a.rents.vault,
+    questionRent: a.rents.question,
     networkFee: NETWORK_FEE,
   });
 }

@@ -39,6 +39,7 @@ import { clusterArgs, openCluster } from "../validator/clusters";
 import { keypairFromEnv } from "../validator/keys";
 import { account, balance, rentFor } from "../validator/rpc";
 import { chainClock } from "./settle-steps";
+import { ACCOUNT_LEN_V5, Tier } from "@brot/sdk/read";
 
 export type PaidCampaign = TeamCampaign & { usd?: string };
 
@@ -51,22 +52,26 @@ export async function openPaid(ctx: TeamContext, spec: PaidCampaign, cluster: "m
       `${ctx.signer.address} is a team key: its opening is free and has no creator share; use another wallet`,
     );
   }
-  const openingUsd = BigInt(spec.usd ?? "500");
-  // Until Sprint 24 the one price is the Loaf tier's (Sprint 23).
-  if (openingUsd < loafTier(config).priceUsd)
-    throw new Error(`the opening is at least US$${loafTier(config).priceUsd}`);
+  // Sprint 24: an opening pays its tier's exact price; the amount given names the tier.
+  const openingUsd = BigInt(spec.usd ?? String(loafTier(config).priceUsd));
+  const offered = config.tiers.tiers.slice(0, config.tiers.count);
+  const slot = offered.findIndex((t) => t.priceUsd === openingUsd);
+  if (slot < 0)
+    throw new Error(`US$${openingUsd} is no tier's price: ${offered.map((t) => `US$${t.priceUsd}`).join(", ")}`);
+  const tier = (slot + 1) as Tier;
   const kind = ReaderKind[spec.kind];
   if (kind === undefined) throw new Error(`unknown kind ${spec.kind}`);
   const isPrice = kind === ReaderKind.PriceTouch;
   const now = await chainClock(ctx.rpc);
   const solUsd = await account(ctx.rpc, SOL_USD_ACCOUNT);
   if (!solUsd) throw new Error("the SOL/USD price account is missing");
-  const quote = openingQuote({ params: openingParams(config), openingUsd, solUsd, clock: now });
+  const quote = openingQuote({ params: openingParams(config, tier), solUsd, clock: now });
   const debit = openingDebit({
     payment: quote.paid,
     maxPayment: quote.maxLamports,
     campaignRent: await rentFor(ctx.rpc, ACCOUNT_LEN.campaign),
     vaultRent: await rentFor(ctx.rpc, 0),
+    questionRent: await rentFor(ctx.rpc, ACCOUNT_LEN_V5.questionMarker),
     networkFee: 5_000n,
   });
   console.log(
@@ -75,7 +80,9 @@ export async function openPaid(ctx: TeamContext, spec: PaidCampaign, cluster: "m
   console.log(
     `  prize ${formatSol(quote.prize)}, opening fee ${formatSol(quote.fee)}; max ${formatSol(quote.maxLamports)}`,
   );
-  console.log(`  with both rents and the fee: ${formatSol(debit.total)} SOL now, at most ${formatSol(debit.maxTotal)}`);
+  console.log(
+    `  with the three rents and the fee: ${formatSol(debit.total)} SOL now, at most ${formatSol(debit.maxTotal)}`,
+  );
   const held = await balance(ctx.rpc, ctx.signer.address);
   if (held < debit.maxTotal)
     throw new Error(`the wallet holds ${formatSol(held)} SOL, less than ${formatSol(debit.maxTotal)}`);
@@ -89,7 +96,7 @@ export async function openPaid(ctx: TeamContext, spec: PaidCampaign, cluster: "m
     feedId: isPrice ? feedHex(spec.feed ?? "", cluster) : undefined,
     target: BigInt(spec.target),
     deadlineAt: deadlineOf(spec.deadline, now.unixTimestamp),
-    openingUsd,
+    tier,
     maxLamports: quote.maxLamports,
     epoch: spec.epoch ? BigInt(spec.epoch) : 0n,
     expectedParamsVersion: config.paramsVersion,

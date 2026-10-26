@@ -61,12 +61,15 @@ const OPEN = {
   feedId: P.BTC_USD_FEED_ID,
   target: 12_000_000_000_000n,
   deadlineAt: 1_800_086_400n,
-  openingUsd: 500n,
+  tier: P.Tier.Loaf,
   maxLamports: 4_236_154_621n,
   epoch: 0n,
   expectedParamsVersion: 1,
 };
-const TERMS = { version: 1, feeBps: 1_000, oneSidedFeeBps: 100, creatorShareBps: 100, openingPrizeBps: 9_000 };
+const TERMS = {
+  ...{ version: 1, tier: P.Tier.Loaf, priceUsd: 500n },
+  ...{ feeBps: 1_000, oneSidedFeeBps: 100, creatorShareBps: 100, openingPrizeBps: 8_500 },
+};
 
 describe("the summary reads the signed bytes", () => {
   test("an instruction added after the preparation shows up, with its fee", async () => {
@@ -172,7 +175,7 @@ describe("the summary reads the signed bytes", () => {
     const opening = T.summarizeInstructions([open], { context: { priceExponent: -8, terms } }).lines[0];
     for (const part of [
       "Open campaign #9 on the price of Crypto.BTC/USD [feed e62df6c8…] at or above 120000.00000000",
-      `created by ${baker.address}, who pays US$500, at most 4.236154621 SOL into its vault`,
+      `created by ${baker.address}, who pays the Loaf tier, US$500, at most 4.236154621 SOL into its vault`,
       "(refused if Pyth's SOL/USD price less its confidence is below US$118.03 when it lands)",
       "under creation rules version 1: Brot's fee 10.00% of the losing side; the creator's share 1.00% of the entries",
     ]) {

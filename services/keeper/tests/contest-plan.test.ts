@@ -9,7 +9,7 @@
  * Sprint:  14 and 15 (lane L14K)
  */
 import { describe, expect, test } from "bun:test";
-import type { Address } from "@solana/kit";
+import { address, type Address } from "@solana/kit";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ContestStage, SettleMode, Status, type ChainTime, type SealedFee } from "@brot/sdk/read";
@@ -23,6 +23,8 @@ import { DEFAULT_THRESHOLDS } from "../src/watch-rules";
 import { at, configWith, KEY } from "./kit/accounts";
 
 const NOW = 1_800_000_000n;
+/** A campaign decoded from zeroed bytes stores no question marker: the zero address (Sprint 24). */
+const NO_QUESTION = address("11111111111111111111111111111111");
 const HOUR = 3_600n;
 const SPONSOR = KEY(5);
 const OTHER = KEY(6);
@@ -54,14 +56,15 @@ describe("sealed fees in the plan", () => {
     // Counted open but not listed (an RPC behind): no fee step, and still no close.
     expect(planCampaign(settled({ sealedFeesOpen: 1 }), null, NOW, false, null)).toEqual([]);
     expect(planCampaign(settled(), null, NOW, false, null)).toEqual([
-      { kind: "close", campaign: KEY(10), rentPayer: KEY(2) },
+      { kind: "close", campaign: KEY(10), rentPayer: KEY(2), question: NO_QUESTION },
     ]);
   });
 });
 
 describe("a contest in the plan", () => {
   const contested = (stage: ContestStage, endsAt: bigint) =>
-    at(11, { status: Status.Contested, contestStage: stage, contestEndsAt: endsAt });
+    // The schedule's default stages, copied at opening (Sprint 24).
+    at(11, { status: Status.Contested, contestStage: stage, contestEndsAt: endsAt, contestStage2Secs: 172_800 });
 
   test("finalized only once lapsed: stage 2 at its deadline, an unread stage 1 48 hours after its own", () => {
     expect(planCampaign(contested(ContestStage.Stage2, NOW + 1n), null, NOW, false)).toEqual([]);

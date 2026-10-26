@@ -3,12 +3,14 @@
  *          next one. Openings and joins are in invariant-open.ts, the money moved by hand and by the wallets in
  *          invariant-wallets.ts, the lifecycle in invariant-settle.ts and the files it dispatches to, the referral links
  *          in invariant-referral.ts, the sealed entry and its held fee in invariant-sealed*.ts; invariant-run.ts runs one.
- * Version: 0.1.1 (Sprint 14: the referral links; the run moved to invariant-run.ts, the lifecycle draw to -phase.ts;
- *          Sprint 15: the sealed entry, SOL sent by hand to a SealedFee, a held fee settled at any phase)
- * Sprint:  04 (contract freeze, lane E); 14 (lane INV14); 15 (lane INV15, with Sprint 14 in one branch)
+ * Version: 0.1.2 (Sprint 24: the creator's cancel, invariant-question.ts; the pause moved here; 0.1.1, Sprints 14
+ *          and 15: the referral links, the sealed entry, SOL sent by hand to a SealedFee, a held fee settled)
+ * Sprint:  04 (contract freeze, lane E); 14 (lane INV14); 15 (lane INV15, with Sprint 14 in one branch); 24
  */
 import { type Harness, type Plan, type Rng, clock } from "./invariant-harness";
-import { planJoin, planOpenPaid, planOpenTeam, planPause, type JoinOp } from "./invariant-open";
+import * as I from "./instructions";
+import { planJoin, planOpenPaid, planOpenTeam, type JoinOp } from "./invariant-open";
+import { drawCancel, planCancel, type CancelOp } from "./invariant-question";
 import { drawPhaseOp, drawSettleOp } from "./invariant-phase";
 import { drawLinkOp, planLink, type LinkOp } from "./invariant-referral";
 import { drawHandSealed, drawSealed, planHandSealed, planSealed } from "./invariant-sealed";
@@ -32,7 +34,7 @@ export type BaseOp =
   | { k: "drain"; creator: number }
   | { k: "fund"; creator: number }
   | { k: "sweep" };
-export type Op = BaseOp | LinkOp | SettleOp;
+export type Op = BaseOp | LinkOp | SettleOp | CancelOp;
 
 const LINK_KINDS = new Set(["link", "linkOther", "fundLink"]);
 
@@ -64,6 +66,8 @@ export async function planOp(h: Harness, op: Op): Promise<Plan> {
       return planFund(h, op.creator);
     case "sweep":
       return planSweep(h);
+    case "cancel":
+      return planCancel(h, op);
     default:
       return planSettle(h, op as SettleOp);
   }
@@ -111,6 +115,9 @@ export function drawOp(h: Harness, r: Rng): Op {
   // Sprint 15: a held fee settled at any phase (refused before the snapshot), sometimes by a thief in the sponsor's slot.
   const holding = open.filter((i) => liveSealed(h.camps[i]).length > 0);
   if (roll < 0.68 && holding.length > 0) return drawSealedSettle(h, r, r.pick(holding));
+  // Sprint 24: the creator's cancel, of a campaign still taking entries most of the time (I7′, I19).
+  const cancel = roll >= 0.68 && roll < 0.7 ? drawCancel(h, r, open) : null;
+  if (cancel) return cancel;
   if (open.length === 0) {
     return payers.length > 0 ? { k: "openPaid", creator: r.pick(payers), days: 3 } : { k: "fund", creator: 0 };
   }
@@ -123,4 +130,19 @@ export function drawOp(h: Harness, r: Rng): Op {
     if (phased) return phased;
   }
   return drawSettleOp(h, r, target);
+}
+
+/** The pause and the resume (I10′). */
+export async function planPause(h: Harness, pause: boolean): Promise<Plan> {
+  const ix = pause ? await I.pauseEntriesIx(h.team[0]) : await I.resumeEntriesIx(h.admin);
+  const error = pause ? (h.paused ? "AlreadyPaused" : undefined) : h.paused ? undefined : "NotPaused";
+  return {
+    ixs: [ix],
+    error,
+    deltas: new Map(),
+    events: [pause ? "EntriesPaused" : "EntriesResumed"],
+    apply: () => {
+      h.paused = pause;
+    },
+  };
 }

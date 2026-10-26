@@ -3,7 +3,7 @@
  *          (from the world's accounts and clock, read before anything is sent) and the program in
  *          LiteSVM, and the two verdicts compared: the same refusal, or both accepting with the same
  *          charge and entry close.
- * Version: 0.1.1 (the graduation kind's curve config, after the nine slots, fed to both)
+ * Version: 0.1.2 (Sprint 24: the tier, the question marker; 0.1.1, the graduation kind's curve config)
  * Sprint:  05 (SDK)
  */
 import { expect } from "bun:test";
@@ -24,9 +24,10 @@ import { readCampaign } from "../brot/flows";
 import * as I from "../brot/instructions";
 import { openArgs } from "../brot/opening";
 import * as P from "../brot/program";
+import { questionMarkerOf } from "../brot/question";
 import { send, type World } from "../brot/setup";
 
-type Slots = { metric?: Address; solUsd?: Address; curveConfig?: Address };
+type Slots = { metric?: Address; solUsd?: Address; curveConfig?: Address; question?: Address };
 
 /** An account as the SDK reads it; one that does not exist reads as the System Program's, empty. */
 function fetched(w: World, address: Address): FetchedAccount {
@@ -62,7 +63,7 @@ export async function sdkVerdict(
       feedId: args.feedId,
       target: args.target,
       deadlineAt: args.deadlineAt,
-      openingUsd: args.openingUsd,
+      tier: args.tier ?? P.Tier.Loaf,
       maxLamports: args.maxLamports,
       epoch: args.epoch ?? 0n,
       expectedParamsVersion: args.expectedParamsVersion ?? 0,
@@ -74,7 +75,8 @@ export async function sdkVerdict(
     solUsd: fetched(w, slots.solUsd ?? P.SOL_USD_ACCOUNT),
     campaignAccount: shape(w, campaign),
     vaultAccount: shape(w, await P.vaultPda(campaign)),
-    build: { feeds: "devnet", stakeAtLeastOpens: false, ...build },
+    questionAccount: shape(w, slots.question ?? (await markerOf(args, metricAddress))),
+    build: { feeds: "devnet", ...build },
     epochSchedule: {
       slotsPerEpoch: schedule.slotsPerEpoch,
       leaderScheduleSlotOffset: schedule.leaderScheduleSlotOffset,
@@ -86,6 +88,16 @@ export async function sdkVerdict(
     curveConfig: slots.curveConfig ? fetched(w, slots.curveConfig) : null,
   });
 }
+
+/** The marker the kit's opening names for `args` (tests/brot/instructions.ts `openCampaignIx`). */
+const markerOf = (args: I.OpenArgs, metric: Address) =>
+  questionMarkerOf({
+    ...args,
+    kind: args.kind ?? P.ReaderKind.PriceTouch,
+    direction: args.direction ?? P.Direction.Above,
+    metric,
+    epoch: args.epoch ?? 0n,
+  });
 
 const verdictName = (check: OpenCampaignCheck) => (check.ok ? "accepted" : check.refusal.errorName);
 

@@ -3,8 +3,8 @@
  *          address derived here: finalize, the late-join tally, an entry's payout, the creator share, the
  *          fee, the prize, the close and the sweep (TP 3.4.3, 3.4.5). Any wallet may send each one; the
  *          program chooses every amount and destination.
- * Version: 0.1.0
- * Sprint:  05 (SDK)
+ * Version: 0.1.1 (Sprint 24: the close takes the campaign's question marker)
+ * Sprint:  05 (SDK); 24
  */
 import { AccountRole, type Address, type Instruction } from "@solana/kit";
 
@@ -19,6 +19,9 @@ import {
   getTallyLateJoinsInstruction,
 } from "../../idl/generated/instructions";
 import { configAddress, entryAddress, feeVaultAddress, joinAddress, vaultAddress } from "../../read/pdas";
+
+/** A campaign's `question` when it stores none: the zero address. */
+const NO_QUESTION = "11111111111111111111111111111111";
 
 /** `finalize_campaign`: the snapshot, once the review window has ended. */
 export async function buildFinalizeCampaign(a: { campaign: Address }): Promise<Instruction> {
@@ -83,11 +86,21 @@ export async function buildSettlePrize(a: { campaign: Address; recipient: Addres
   });
 }
 
-/** `close_campaign`: the rent back to the stored rent payer, dust and surplus to the fee vault. */
-export async function buildCloseCampaign(a: { campaign: Address; rentPayer: Address }): Promise<Instruction> {
+/**
+ * `close_campaign`: the rent of the campaign, its vault and its question marker back to the stored rent payer, dust and
+ * surplus to the fee vault (Sprint 24). `question` is the campaign's stored `question`, as decoded, always passed so
+ * no caller fills the slot by accident: a campaign opened before Sprint 24 stores none (the zero address) and the
+ * program does not read the slot, so a zero `question` puts the campaign's own address there.
+ */
+export async function buildCloseCampaign(a: {
+  campaign: Address;
+  rentPayer: Address;
+  question: Address;
+}): Promise<Instruction> {
   return getCloseCampaignInstruction({
     campaign: a.campaign,
     vault: await vaultAddress(a.campaign),
+    question: a.question === NO_QUESTION ? a.campaign : a.question,
     rentPayer: a.rentPayer,
     feeVault: await feeVaultAddress(),
   });

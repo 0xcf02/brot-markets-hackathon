@@ -124,12 +124,12 @@ export const SET_FEE_RECIPIENT_ARGS: Layout = [["fee_recipient", "pubkey"]];
 export const TRANSFER_ADMIN_ARGS: Layout = [["new_admin", "pubkey"]];
 export const OPEN_CAMPAIGN_ARGS: Layout = [
   ["id", "u64"],
+  ["tier", "u8"],
   ["kind", "u8"],
   ["direction", "u8"],
   ["feed_id", { bytes: 32 }],
   ["target", "i128"],
   ["deadline_at", "i64"],
-  ["opening_usd", "u64"],
   ["max_lamports", "u64"],
   ["epoch", "u64"],
   ["expected_params_version", "u32"],

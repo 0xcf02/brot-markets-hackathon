@@ -163,24 +163,24 @@ describe("every mandatory notice is on its screen", () => {
     const mint = await anyAddress();
     R.setRawAccount(w.client, mint, R.mintBytes({ supply: 1_000_000n, mintAuthority: null }), P.SPL_TOKEN_PROGRAM_ID);
     const btc = { feedId: bytesToHex(P.BTC_USD_FEED_ID), target: (BTC_PRICE * 11n) / 10n };
-    const sheet = async (creator: string, openingUsd: bigint, burn = false) => {
+    const sheet = async (creator: string, tier: number, burn = false) => {
       const deadlineAt = now(w.client) + 7n * P.DAY;
       const choice = burn
-        ? { kind: P.ReaderKind.SupplyAtMost, metricAccount: mint, target: 900_000n, deadlineAt, openingUsd }
-        : { kind: P.ReaderKind.PriceTouch, ...btc, deadlineAt, openingUsd };
+        ? { kind: P.ReaderKind.SupplyAtMost, metricAccount: mint, target: 900_000n, deadlineAt, tier }
+        : { kind: P.ReaderKind.PriceTouch, ...btc, deadlineAt, tier };
       const prepared = ready(await prepareOpening({ rpc, creator, choice, id: newId() }));
       const metric = burn ? mint : P.BTC_USD_ACCOUNT;
       const props = { ready: prepared, choice, metric, names: [], persists: true, refreshed: false };
       return render(C.OpenReview, { ...props, onBack: () => undefined, onSign: () => undefined });
     };
-    const paid = await sheet(w.creator.address, 500n);
+    const paid = await sheet(w.creator.address, P.Tier.Loaf);
     const ids = ["devnet-opening", "prize-fate", "no-take-back", "no-entry", "returns-devnet", "public-opening"];
     for (const id of ids) expect(`${id}: ${paid.includes(notice(id))}`).toBe(`${id}: true`);
     expect(paid).not.toContain(notice("creator"));
-    const burn = await sheet(w.creator.address, 500n, true);
+    const burn = await sheet(w.creator.address, P.Tier.Loaf, true);
     expect(burn).toContain(notice("creator-opening"));
     expect(burn).toContain(PREVIEW.othersCanPush.burn);
-    const free = await sheet(w.team.address, 0n);
+    const free = await sheet(w.team.address, P.Tier.None);
     for (const id of ["prize-fate", "no-take-back", "no-entry", "returns-devnet"])
       expect(`${id}: ${free.includes(notice(id))}`).toBe(`${id}: false`);
     for (const id of ["devnet-opening", "public-opening"])

@@ -39,6 +39,7 @@ import { burnMint, joinAtEstimate } from "./validator/cycle-open";
 import { resolveAndConfirm } from "./validator/cycle-settle";
 import { account, balance, clock, expectOk, send } from "./validator/rpc";
 import { burnIx } from "./validator/spl-token";
+import { Tier } from "@brot/sdk/read";
 
 const BAKERS = 12;
 /** The minimum entry (P-5), the cheapest stake that still makes a real pot. */
@@ -57,7 +58,7 @@ async function openTeamBurnCampaign(s: Session, mint: Address): Promise<Address>
     kind: ReaderKind.SupplyAtMost,
     target: TARGET,
     deadlineAt: now + 3n * DAY + 3_600n,
-    openingUsd: 0n,
+    tier: Tier.None,
     maxLamports: 0n,
     expectedParamsVersion: config.paramsVersion,
   };
@@ -133,7 +134,8 @@ async function main() {
     step("the fee, the prize flag, the close and the sweep");
     expectOk(await send(s.rpc, s.payer, [await buildCollectFee({ campaign })]), "collect_fee");
     expectOk(await send(s.rpc, s.payer, [await buildSettlePrize({ campaign, recipient: s.team.address })]), "prize");
-    const close = await buildCloseCampaign({ campaign, rentPayer: s.team.address });
+    const { question } = decodeCampaign((await account(s.rpc, campaign))!);
+    const close = await buildCloseCampaign({ campaign, rentPayer: s.team.address, question });
     expectOk(await send(s.rpc, s.payer, [close]), "close");
     check(!(await account(s.rpc, campaign)), "the campaign is closed, its rents back to the team key");
     const recipient = (await s.config()).feeRecipient;

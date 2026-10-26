@@ -1,27 +1,38 @@
 /**
- * Purpose: the slot matrix's baselines for the scaffold's seventeen stubs (Sprint 23, after gate G0; instructions 33 to
- *          49), spread into slot-matrix-fixtures.ts's table: each stub with every slot and argument filled
- *          (./stubs-v5.ts), in a world of its own with Sprint 23's config. The program refuses each, the baseline and
- *          every case alike, with `InstructionNotBuilt` (`DISABLED` in scripts/slot-matrix-spec.ts).
- * Version: 0.0.1
- * Sprint:  23 (the scaffold after gate G0)
+ * Purpose: the slot matrix's baselines for the scaffold's stubs (Sprint 23, after gate G0; instructions 33 to 49),
+ *          spread into slot-matrix-fixtures.ts's table: each stub with every slot and argument filled (./stubs-v5.ts),
+ *          in a world of its own with Sprint 23's config. The program refuses each, the baseline and every case alike,
+ *          with `InstructionNotBuilt` (`DISABLED` in scripts/slot-matrix-spec.ts). And the built ones' real baselines:
+ *          `creator_cancel_campaign` (Sprint 24), an open campaign with no entry, cancelled by its creator.
+ * Version: 0.0.2 (Sprint 24: the cancel's baseline)
+ * Sprint:  23 (the scaffold after gate G0); 24
  */
 import type { Instruction } from "@solana/kit";
 
 import { initConfig } from "./flows";
+import { openingWorld, tryOpen } from "./opening";
+import { cancelCampaignIx } from "./question";
 import { createWorld, fundedWallet, type World } from "./setup";
 import { STUBS, stubIx } from "./stubs-v5";
 
 type Baseline = { w: World; ix: Instruction };
 
-export const BASELINES_V5: Record<string, () => Promise<Baseline>> = Object.fromEntries(
-  STUBS.map((s): [string, () => Promise<Baseline>] => [
-    s.name,
-    async () => {
-      const w = await createWorld();
-      await initConfig(w);
-      const who = await fundedWallet(w, 10n);
-      return { w, ix: await stubIx(s, who) };
-    },
-  ]),
-);
+export const BASELINES_V5: Record<string, () => Promise<Baseline>> = {
+  ...Object.fromEntries(
+    STUBS.map((s): [string, () => Promise<Baseline>] => [
+      s.name,
+      async () => {
+        const w = await createWorld();
+        await initConfig(w);
+        const who = await fundedWallet(w, 10n);
+        return { w, ix: await stubIx(s, who) };
+      },
+    ]),
+  ),
+  // Sprint 24: the creator's cancel of its own open campaign with no entry, which the program accepts.
+  CreatorCancelCampaign: async () => {
+    const w = await openingWorld();
+    const { campaign } = await tryOpen(w, w.creator);
+    return { w, ix: await cancelCampaignIx(w.creator, campaign) };
+  },
+};

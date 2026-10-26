@@ -43,7 +43,7 @@ export type Step =
   | { kind: "collectFee"; campaign: Address }
   | { kind: "settlePrize"; campaign: Address; recipient: Address }
   | { kind: "sealedFee"; campaign: Address; sponsor: Address }
-  | { kind: "close"; campaign: Address; rentPayer: Address }
+  | { kind: "close"; campaign: Address; rentPayer: Address; question: Address }
   | { kind: "sweep"; feeRecipient: Address };
 
 /** Join accounts closed by one `tally_late_joins`: 20 addresses keep the instruction well inside a transaction. */
@@ -139,7 +139,8 @@ export function planCampaign(
   if (!c.prizeSettled) steps.push({ kind: "settlePrize", campaign, recipient: c.creator });
   if (!c.feeCollected && c.entriesOpen === 0) steps.push({ kind: "collectFee", campaign });
   for (const { fee } of sealed ?? []) steps.push({ kind: "sealedFee", campaign, sponsor: fee.sponsor });
-  if (closable(c)) steps.push({ kind: "close", campaign, rentPayer: c.rentPayer });
+  // Sprint 24: the close takes the campaign's question marker, as stored (zero for a campaign that has none).
+  if (closable(c)) steps.push({ kind: "close", campaign, rentPayer: c.rentPayer, question: c.question });
   return steps;
 }
 

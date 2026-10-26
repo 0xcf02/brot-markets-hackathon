@@ -80,7 +80,7 @@ export function randomId(): bigint {
 }
 
 /**
- * `user_open_campaign` by a team key with `opening_usd` 0: free, so the SOL/USD slot is not read.
+ * `user_open_campaign` by a team key, free (`Tier.None`): the SOL/USD slot is still read, for the minimum entry.
  * The metric slot is the sponsored account of `feedId`, derived by the kit as the program does.
  */
 export async function openTeamPriceCampaign(
@@ -97,7 +97,7 @@ export async function openTeamPriceCampaign(
     feedId: a.feedId,
     target: a.target,
     deadlineAt: a.deadlineAt,
-    openingUsd: 0n,
+    tier: P.Tier.None,
     maxLamports: 0n,
     expectedParamsVersion: Number(config.params_version),
   };

@@ -76,6 +76,8 @@ describe("powers table", () => {
       "settlement/close_campaign": "Resolve, settle and pay",
       "settlement/sweep_fees": "Move Brot's fees",
       "settlement/bookkeeping": null,
+      // Sprint 24: the question marker's close, a helper of close_campaign (no power of its own).
+      "settlement/close_question": null,
       // Sprint 16, the pre-freeze review's F4: the payout cap every paying instruction asserts (a helper, no power).
       "settlement/payout_cap": null,
       // Sprint 16, the third review's S-8: the one-sided and refund payout rules settle_entry asserts (a helper).

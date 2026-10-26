@@ -7,8 +7,9 @@
  *          feed voided by the team, a NO confirmed, a NO contested to the admin), or refuses for a reason of its own
  *          (the config exists; the pause is on already), never the pause's. The payouts move their lamports. The list
  *          is the IDL's: an instruction added later fails this test until it is walked here.
- * Version: 0.0.3 (Sprint 23's scaffold: the seventeen stubs, refused with InstructionNotBuilt whatever the pause; the
- *          review's F7: a team key's free opening; the static check is prefreeze-pause-static.test.ts)
+ * Version: 0.0.4 (Sprint 24: the creator's cancel, under the pause; 0.0.3, Sprint 23's scaffold: the stubs, refused
+ *          with InstructionNotBuilt whatever the pause; F7: a team key's free opening; the static check is
+ *          prefreeze-pause-static.test.ts)
  * Sprint:  16 (lane L16P, the pre-freeze hardening and its review). Needs target/deploy/brot_markets.so.
  */
 import { describe, expect, test } from "bun:test";
@@ -22,6 +23,7 @@ import { BrotError } from "./errors";
 import * as F from "./flows";
 import { refreshBase, refreshSol, setBtc } from "./invariant-harness";
 import * as P from "./program";
+import { storedQuestion } from "./question";
 import { sealedEntry } from "./sealed-support";
 import { STUBS, stubIx } from "./stubs-v5";
 import { balance, createWorld, expectOk, fundedWallet, send, setTime, type Sent } from "./setup";
@@ -57,9 +59,10 @@ describe("paused campaign refuses new money, never payouts", () => {
     ];
     refreshBase(w);
     refreshSol(w);
-    // Four paid price campaigns with the same deadline: `a` splits a NO to its close, `b` goes stale and the team
-    // records the cause, `c` is contested up to the admin, `d` is confirmed.
-    const [a, b, c, d] = [
+    // Five paid price campaigns with the same deadline: `a` splits a NO to its close, `b` goes stale and the team
+    // records the cause, `c` is contested up to the admin, `d` is confirmed, `e` is cancelled by its creator.
+    const [a, b, c, d, e] = [
+      (await F.openedCampaign(w, creator)).campaign,
       (await F.openedCampaign(w, creator)).campaign,
       (await F.openedCampaign(w, creator)).campaign,
       (await F.openedCampaign(w, creator)).campaign,
@@ -91,7 +94,7 @@ describe("paused campaign refuses new money, never payouts", () => {
     // New money stops: an opening, a join, a sealed entry.
     keep("UserOpenCampaign", (await F.openPriceCampaign(w, creator)).sent);
     // A team key's free opening is refused the same way: the pause stops openings whoever pays (F7).
-    const free = await F.openPriceCampaign(w, team[0], { openingUsd: 0n, maxLamports: 0n });
+    const free = await F.openPriceCampaign(w, team[0], { tier: P.Tier.None, maxLamports: 0n });
     expect(outcome(keep("UserOpenCampaign", free.sent))).toBe("OpenWhilePaused");
     keep("UserJoinCampaign", await F.join(w, ana, a, { side: P.Side.Yes, amount: P.SOL, expectedEntryTotal: P.SOL }));
     keep("SponsorJoinCampaign", await sealedEntry(w, sponsor, a, { side: P.Side.Yes }));
@@ -117,6 +120,8 @@ describe("paused campaign refuses new money, never payouts", () => {
     await run("AdminSetRoles", await B.buildSetRoles({ admin, roles }));
     await run("AdminSetSwitches", await B.buildSetSwitches({ admin, switches: sections.switches }));
     await run("AdminSetKindParams", await B.buildSetKindParams({ admin, kindParams: { slots: Array(8).fill(0n) } }));
+    // Sprint 24: the creator's cancel takes no money in, so the pause never stops it.
+    await run("CreatorCancelCampaign", await B.buildCreatorCancelCampaign({ canceller: creator, campaign: e }));
     // Sprint 23's scaffold: each stub refuses every call, under the pause too, with its own error until its sprint.
     for (const s of STUBS) await run(s.name, await stubIx(s, referee));
 
@@ -161,7 +166,8 @@ describe("paused campaign refuses new money, never payouts", () => {
     await run("SettleCreatorShare", await B.buildSettleCreatorShare({ campaign: a, creator: creator.address }));
     await run("CollectFee", await B.buildCollectFee({ campaign: a }));
     await run("SettlePrize", await B.buildSettlePrize({ campaign: a, recipient: creator.address }));
-    await run("CloseCampaign", await B.buildCloseCampaign({ campaign: a, rentPayer: creator.address }));
+    const question = storedQuestion(w, a);
+    await run("CloseCampaign", await B.buildCloseCampaign({ campaign: a, rentPayer: creator.address, question }));
     await run("SweepFees", await B.buildSweepFees({ feeRecipient: feeRecipient.address }));
     // Bia's NO won the split: more than her 1 SOL back; the creator's share and the rents, Brot's fees, all paid.
     expect(balance(w, bia.address) - biaBefore).toBeGreaterThan(P.SOL);

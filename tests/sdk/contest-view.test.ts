@@ -38,6 +38,9 @@ const contested = (stage: ContestStage, contestEndsAt: bigint) =>
     reviewEndsAt: REVIEW_ENDS,
     contestStage: stage,
     contestEndsAt,
+    // The schedule's default stages, copied at opening (Sprint 24).
+    contestStage1Secs: 86_400,
+    contestStage2Secs: 172_800,
   });
 
 describe("contest view", () => {

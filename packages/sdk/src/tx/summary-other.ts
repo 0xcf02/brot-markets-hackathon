@@ -4,9 +4,8 @@
  *          recipient, the team keys, every creation parameter, the admin's decision on a contest. Also the exact
  *          data size of every instruction, so a summary never describes bytes the program would refuse as
  *          `BadInstructionData`.
- * Version: 0.2.0 (Sprint 23: the v2 config's sections, said by ./summary-config.ts, and the six section setters;
- *          0.1.7: the link's rent, F7; the contest's texts in ./summary-contest.ts, F6, F9, S1; lane L15's sizes)
- * Sprint:  05 (SDK); the scaffold of Sprints 14–15 (2026-10-13); 14 (lane L14B); 15 (lane L15); 23
+ * Version: 0.2.1 (Sprint 24: the creator's cancel, and the close's question marker; 0.2.0, Sprint 23's six setters)
+ * Sprint:  05 (SDK); the scaffold of Sprints 14–15 (2026-10-13); 14 (lane L14B); 15 (lane L15); 23; 24
  */
 import * as G from "../idl/generated/instructions";
 import { BrotMarketsInstruction as B } from "../idl/generated/programs";
@@ -75,6 +74,8 @@ export const DATA_SIZE: Partial<Record<B, number>> = {
   [B.AdminSetRoles]: G.getAdminSetRolesInstructionDataDecoder().fixedSize,
   [B.AdminSetSwitches]: G.getAdminSetSwitchesInstructionDataDecoder().fixedSize,
   [B.AdminSetKindParams]: G.getAdminSetKindParamsInstructionDataDecoder().fixedSize,
+  // Sprint 24: the creator's cancel.
+  [B.CreatorCancelCampaign]: G.getCreatorCancelCampaignInstructionDataDecoder().fixedSize,
 };
 
 /**
@@ -151,8 +152,14 @@ export function describeOther(type: B, a: Slots, d: Record<string, any>, ctx: Ot
       return `Collect Brot's fee of campaign ${campaign}`;
     case B.SettlePrize:
       return `Return the prize of campaign ${campaign} to ${a.recipient.address}`;
-    case B.CloseCampaign:
-      return `Close campaign ${campaign}; its rent goes back to ${a.rentPayer.address}`;
+    case B.CloseCampaign: {
+      // A campaign that stores no marker gets its own address in the slot (`buildCloseCampaign`), never read.
+      const marker =
+        a.question.address === campaign ? "no question marker" : `its question marker ${a.question.address}`;
+      return `Close campaign ${campaign} and ${marker}; the rent goes back to ${a.rentPayer.address}`;
+    }
+    case B.CreatorCancelCampaign:
+      return `Cancel campaign ${campaign} as its creator ${a.canceller.address}, before its first entry: it settles as a refund (the prize back to the creator; Brot keeps the opening fee), and the question can be opened again once it closes`;
     case B.SweepFees:
       return `Sweep the fee vault to ${a.feeRecipient.address}`;
     case B.TallyLateJoins:

@@ -1,32 +1,52 @@
 /**
- * Purpose: `validateOpenCampaign`, the SDK's mirror of `user_open_campaign`'s rules (TP 3.4.10) for the
- *          preview: from the arguments, the config, the chain's clock and the accounts the opening
- *          reads, the first refusal the program would return, in its order, with its error and row; or
- *          what the opening will store and charge. The program decides (A-10).
- * Version: 0.1.1 (the sixth kind: the curve config after the nine slots, its build switch and floor)
- * Sprint:  05 (SDK)
+ * Purpose: `validateOpenCampaign`, the SDK's mirror of `user_open_campaign`'s rules (TP 3.4.10, V5-PROGRAM-SPEC
+ *          sections 5.1, 5.4, 5.9, 5.11 and 5.12) for the preview: from the arguments, the config, the chain's clock
+ *          and the accounts the opening reads, the first refusal the program would return, in its order, with its
+ *          error and row; or what the opening will store and charge. The program decides (A-10).
+ * Version: 0.2.0 (Sprint 24: the tier and its exact price, the kind switched at run time, the schedule section, the
+ *          minimum entry in US$ and the question marker)
+ * Sprint:  05 (SDK); 24
  *
- * Order, as programs/brot-markets/src/instructions/campaigns/open_campaign.rs runs it: the argument
- * sizes (row 9); row 1; the canonical arguments and the feed list; the config (row 8: the pause and
- * the valve); the terms the creator saw; row 5; rows 2 to 4 in the kind's reader; row 7, the payment;
- * row 10, the new accounts. tests/sdk/validate-open-*.test.ts feed the program's own refused cases to both,
- * the slot and data-format ones aside (the SDK's builders cannot produce them).
+ * Order, as programs/brot-markets/src/instructions/campaigns/open_campaign.rs runs it: the argument sizes (row 9);
+ * row 1's byte; the canonical arguments and the feed list; the tier byte; the config (row 8: the pause); the kind's
+ * switch; the tier offered, `None` for a team key only; the valve; the terms the creator saw; row 5 from the schedule,
+ * entries closing after now; rows 2 to 4 in the kind's reader; row 7, the SOL/USD price, the payment and the minimum
+ * entry; row 10, the new campaign and vault; the question marker. tests/sdk/validate-open-*.test.ts feed the program's
+ * own refused cases to both, the slot and data-format ones aside (the SDK's builders cannot produce them).
  */
 import { BrotRefusal, isRefusal, refuse } from "../errors";
 import {
+  Currency,
   DBC_MIN_GRADUATION_LAMPORTS,
   OperatingLevel,
   PROGRAM_ID,
   ReaderKind,
   SOL_USD_ACCOUNT,
   SYSTEM_PROGRAM_ID,
+  Tier,
 } from "../constants";
-import { isTeamKey, openingParams, type GlobalConfig } from "../accounts";
-import { sponsoredPriceAddress } from "../pdas";
+import { isTeamKey, tierTerms, type GlobalConfig } from "../accounts";
+import { questionAddress, sponsoredPriceAddress } from "../pdas";
 import { MAINNET_EPOCH_SCHEDULE, type EpochSchedule } from "../chain/epoch";
-import { checkDuration, entriesCloseAt, REAL_SCHEDULE, type ScheduleConstants } from "../math/schedule";
-import { chargeOpening, type ChainClock, type FetchedAccount, type Payment } from "../quote";
-import { canonicalArguments, checkArgumentSizes, openingKind, type OpenArgs } from "./open-rules";
+import { questionKey } from "../math/question";
+import { checkDuration, entriesCloseAt, reviewWindowSecs } from "../math/schedule";
+import {
+  chargeAt,
+  minEntryLamports,
+  readSolUsdPrice,
+  type ChainClock,
+  type FetchedAccount,
+  type Payment,
+} from "../quote";
+import {
+  canonicalArguments,
+  checkArgumentSizes,
+  openingKind,
+  openingTier,
+  requireKindEnabled,
+  requireTierOffered,
+  type OpenArgs,
+} from "./open-rules";
 import { validateKind } from "./kinds";
 import { rowOf } from "./rows";
 import type { FeedCluster } from "../feeds";
@@ -37,7 +57,7 @@ export type { OpenArgs } from "./open-rules";
 export type AccountShape = { owner: string; dataLength: number } | null;
 
 export type OpenCampaignCheckInput = {
-  /** The signing wallet: a team key opens free with no creator share. */
+  /** The signing wallet: a team key may open free (`Tier.None`) with no creator share. */
   signer: string;
   args: OpenArgs;
   /** The decoded `GlobalConfig`, or `null` if it does not exist. */
@@ -47,34 +67,38 @@ export type OpenCampaignCheckInput = {
   /** The account placed in the metric slot, as fetched (`null`: it does not exist). */
   metricAddress: string;
   metric: FetchedAccount | null;
-  /** The sponsored SOL/USD account as fetched (`null`: it does not exist). Read only for a paid opening. */
+  /** The sponsored SOL/USD account as fetched (`null`: it does not exist). Read at every opening. */
   solUsd: FetchedAccount | null;
   /** The campaign PDA and its vault as they stand now (row 10). */
   campaignAccount: AccountShape;
   vaultAccount: AccountShape;
-  /**
-   * The build of the target cluster: its feed list, whether `StakeAtLeast` opens, whether `DbcGraduated` opens (every
-   * build but mainnet's, the default here), its floor on a curve's threshold (85 SOL; 1 SOL in a drill build), its
-   * schedule.
-   */
-  build?: {
-    feeds?: FeedCluster;
-    stakeAtLeastOpens?: boolean;
-    dbcGraduatedOpens?: boolean;
-    dbcMinGraduationLamports?: bigint;
-    schedule?: ScheduleConstants;
-  };
+  /** The question marker's PDA as it stands now (section 5.9): an existing marker is a duplicate question. */
+  questionAccount: AccountShape;
+  /** The build of the target cluster: its feed list and its floor on a curve's threshold (85 SOL; 1 SOL in a drill). */
+  build?: { feeds?: FeedCluster; dbcMinGraduationLamports?: bigint };
   epochSchedule?: EpochSchedule;
   /** `StakeAtLeast` only: the vote account's stake in the current epoch. */
   voteStake?: bigint | null;
-  /** `DbcGraduated` only: the account placed after the nine slots (the pool's config), as fetched (`null`: absent). */
+  /** `DbcGraduated` only: the account placed after the ten slots (the pool's config), as fetched (`null`: absent). */
   curveConfigAddress?: string;
   curveConfig?: FetchedAccount | null;
 };
 
 /** What the opening will store and charge, or the first refusal with its row of TP 3.4.10. */
 export type OpenCampaignCheck =
-  | { ok: true; isTeam: boolean; entriesCloseAt: bigint; priceExponent: number; payment: Payment }
+  | {
+      ok: true;
+      isTeam: boolean;
+      tier: Tier;
+      entriesCloseAt: bigint;
+      reviewWindowSecs: number;
+      minEntryLamports: bigint;
+      priceExponent: number;
+      payment: Payment;
+      /** The question's key and its marker's address (section 5.9). */
+      questionKey: Uint8Array;
+      question: string;
+    }
   | { ok: false; refusal: BrotRefusal; row: number | null };
 
 const absent = (address: string): FetchedAccount => ({ address, owner: SYSTEM_PROGRAM_ID, data: new Uint8Array() });
@@ -87,19 +111,32 @@ function requireCreatable(account: AccountShape): void {
   if (account.dataLength !== 0) refuse("AlreadyInitialized");
 }
 
+/** Section 5.9 (`question::create_marker`): a marker the program owns is a duplicate, then row 10's rules. */
+function requireNewQuestion(account: AccountShape): void {
+  if (account !== null && account.owner === PROGRAM_ID) refuse("DuplicateQuestion");
+  requireCreatable(account);
+}
+
 async function check(input: OpenCampaignCheckInput): Promise<Extract<OpenCampaignCheck, { ok: true }>> {
   const { args, config, clock } = input;
   const build = input.build ?? {};
   checkArgumentSizes(args);
-  const kind = openingKind(args.kind, build.stakeAtLeastOpens ?? false, build.dbcGraduatedOpens ?? true);
+  const kind = openingKind(args.kind);
   const direction = canonicalArguments(kind, args, build.feeds ?? "devnet");
+  const tier = openingTier(args.tier);
   if (config === null) return refuse("WrongOwner");
   if (config.operatingLevel === OperatingLevel.EntriesHalted) refuse("OpenWhilePaused");
-  if (args.openingUsd > 0n && config.openCampaigns >= config.params.maxOpenCampaigns) refuse("TooManyOpenCampaigns");
+  requireKindEnabled(kind, config.switches.kindsEnabled);
+  const isTeam = isTeamKey(config, input.signer);
+  requireTierOffered(tier, isTeam, config.tiers.count);
+  const counts = !(isTeam && tier === Tier.None);
+  if (counts && config.openCampaigns >= config.params.maxOpenCampaigns) refuse("TooManyOpenCampaigns");
   if (args.expectedParamsVersion !== config.paramsVersion) refuse("CreationParamsChanged");
-  const schedule = build.schedule ?? REAL_SCHEDULE;
-  checkDuration(clock.unixTimestamp, args.deadlineAt, schedule);
-  const closeAt = entriesCloseAt(clock.unixTimestamp, args.deadlineAt, schedule);
+  const now = clock.unixTimestamp;
+  checkDuration(now, args.deadlineAt, config.schedule);
+  const closeAt = entriesCloseAt(now, args.deadlineAt, config.schedule);
+  if (closeAt <= now) refuse("ScheduleOutOfRange");
+  const review = reviewWindowSecs(now, args.deadlineAt, config.schedule);
   const priceExponent = validateKind({
     kind,
     metric: input.metric ?? absent(input.metricAddress),
@@ -117,18 +154,30 @@ async function check(input: OpenCampaignCheckInput): Promise<Extract<OpenCampaig
       input.curveConfigAddress === undefined ? null : (input.curveConfig ?? absent(input.curveConfigAddress)),
     dbcMinGraduationLamports: build.dbcMinGraduationLamports ?? DBC_MIN_GRADUATION_LAMPORTS.real,
   });
-  const isTeam = isTeamKey(config, input.signer);
-  const payment = chargeOpening({
-    params: openingParams(config),
-    isTeam,
-    openingUsd: args.openingUsd,
-    maxLamports: args.maxLamports,
-    solUsd: input.solUsd ?? absent(SOL_USD_ACCOUNT),
-    clock,
-  });
+  const price = readSolUsdPrice(input.solUsd ?? absent(SOL_USD_ACCOUNT), clock, config.params);
+  const terms = tierTerms(config, tier);
+  const charged = terms === null ? null : { usd: BigInt(terms.priceUsd), prizeBps: terms.prizeBps };
+  const payment = chargeAt(charged, price, args.maxLamports);
+  const minEntry = minEntryLamports(BigInt(config.params.minEntryUsd), price);
   requireCreatable(input.campaignAccount);
   requireCreatable(input.vaultAccount);
-  return { ok: true, isTeam, entriesCloseAt: closeAt, priceExponent, payment };
+  const key = questionKey(
+    { ...args, kind, direction, metricAccount: input.metricAddress, currency: Currency.Sol },
+    config.schedule.questionDeadlineGridSecs,
+  );
+  requireNewQuestion(input.questionAccount);
+  return {
+    ok: true,
+    isTeam,
+    tier,
+    entriesCloseAt: closeAt,
+    reviewWindowSecs: review,
+    minEntryLamports: minEntry,
+    priceExponent,
+    payment,
+    questionKey: key,
+    question: await questionAddress(key),
+  };
 }
 
 /**

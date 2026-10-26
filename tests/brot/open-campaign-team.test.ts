@@ -1,17 +1,18 @@
 /**
- * Purpose: a team key opens free (P-3, I12, I14): no lamports move but the two rents, the campaign
- *          stores a zero creator share and no opening price, the SOL/USD slot is neither checked
- *          nor read (so a stale feed does not stop the team), there is no `partner` argument, and
- *          the team key must sign even when someone funded both accounts in advance.
- * Version: 0.0.3
- * Sprint:  02 (pot core on Pinocchio), lane D; 03 (a reachable target, row 3's far side), lane F.
+ * Purpose: a team key opens free (`Tier.None`, P-3, I12, I14; V5-PROGRAM-SPEC section 5.1 until Sprint 25): no
+ *          lamports move but the three rents, the campaign stores a zero creator share and no opening price; the
+ *          SOL/USD price is read at every opening for the minimum entry, so a stale feed refuses a free opening as
+ *          it refuses a paid one (section 5.11, [G0]); there is no `partner` argument, and the team key must sign
+ *          even when someone funded the accounts in advance.
+ * Version: 0.1.0 (Sprint 24: the SOL/USD price read by a free opening too; the marker's rent)
+ * Sprint:  02 (pot core on Pinocchio), lane D; 03 (a reachable target, row 3's far side), lane F; 24.
  *          Runs after the SBF build.
  */
 import { describe, expect, test } from "bun:test";
 import { AccountRole, getAddressEncoder, type Instruction } from "@solana/kit";
 
 import { place } from "./checks-support";
-import { readCampaign, readConfig, SOL_PRICE } from "./flows";
+import { openingLamports, readCampaign, readConfig, SOL_CHARGED, SOL_PRICE } from "./flows";
 import * as I from "./instructions";
 import { openingWorld, rents, tryOpen } from "./opening";
 import * as P from "./program";
@@ -32,12 +33,14 @@ describe("team opening pays nothing", () => {
   test("moves no lamports besides rent and stores a zero creator share", async () => {
     const w = await openingWorld();
     const before = balance(w, w.team.address);
-    const { sent, campaign, vault } = await tryOpen(w, w.team, { openingUsd: 0n, maxLamports: 0n });
+    const { sent, campaign, vault } = await tryOpen(w, w.team, { tier: P.Tier.None, maxLamports: 0n });
     const ok = expectOk(sent);
     const rent = rents(w);
-    expect(before - balance(w, w.team.address)).toBe(rent.campaign + rent.vault);
+    expect(before - balance(w, w.team.address)).toBe(rent.campaign + rent.vault + rent.question);
     expect(balance(w, vault)).toBe(rent.vault);
     expect(balance(w, campaign)).toBe(rent.campaign);
+    // Section 5.11: the free opening read SOL/USD and stores US$1 in lamports, as a paid one does.
+    expect(readCampaign(w, campaign).min_entry_lamports).toBe(openingLamports(1n, SOL_CHARGED));
 
     const team = { creator: w.team.address, creator_share_bps: 0 };
     // The fees are still copied: a free campaign charges bakers like any other (row 6).
@@ -52,20 +55,21 @@ describe("team opening pays nothing", () => {
     console.log(`T19: a free team opening (BTC/USD campaign) used ${ok.computeUnits} compute units`);
   });
 
-  test("still opens when SOL/USD is stale, while a paid opening is refused", async () => {
+  test("a stale SOL/USD refuses a free opening, as it refuses a paid one (section 5.11, [G0])", async () => {
     const w = await openingWorld();
     setPriceAccount(w.client, P.SOL_USD_ACCOUNT, "pyth-sol-usd-devnet", { publishTime: START_TIME - 3_600n });
-    expectOk((await tryOpen(w, w.team, { openingUsd: 0n })).sent);
+    expectError((await tryOpen(w, w.team, { tier: P.Tier.None })).sent, "SolUsdStale");
     expectError((await tryOpen(w, w.creator)).sent, "SolUsdStale");
   });
 
-  test("the SOL/USD slot is not read: any account will do", async () => {
+  test("the SOL/USD slot is read at every opening: any other account is refused", async () => {
     const w = await openingWorld();
     const slots = { solUsd: P.SYSTEM_PROGRAM_ID };
-    expectOk((await tryOpen(w, w.team, { openingUsd: 0n }, { slots })).sent);
+    expectError((await tryOpen(w, w.team, { tier: P.Tier.None }, { slots })).sent, "SolUsdAccountMismatch");
+    expectOk((await tryOpen(w, w.team, { tier: P.Tier.None })).sent);
     // The campaign's own price is still checked when the campaign is on SOL/USD itself.
     const below = (SOL_PRICE * 9n) / 10n;
-    const onSol = { openingUsd: 0n, feedId: P.SOL_USD_FEED_ID, direction: P.Direction.Below, target: below };
+    const onSol = { tier: P.Tier.None, feedId: P.SOL_USD_FEED_ID, direction: P.Direction.Below, target: below };
     expectOk((await tryOpen(w, w.team, onSol)).sent);
     setPriceAccount(w.client, P.SOL_USD_ACCOUNT, "pyth-sol-usd-devnet", { publishTime: START_TIME - 121n });
     expectError((await tryOpen(w, w.team, onSol)).sent, "PriceStale");
@@ -81,7 +85,7 @@ describe("team opening pays nothing", () => {
       place(w, await P.vaultPda(campaign), { owner: P.SYSTEM_PROGRAM_ID, lamports: rents(w).vault });
       return I.withSlot(ix, 0, { role: AccountRole.WRITABLE });
     };
-    const { sent, campaign } = await tryOpen(w, w.team, { openingUsd: 0n, maxLamports: 0n }, { tamper });
+    const { sent, campaign } = await tryOpen(w, w.team, { tier: P.Tier.None, maxLamports: 0n }, { tamper });
     expectError(sent, "MissingSignature");
     const account = w.client.svm.getAccount(campaign);
     expect(account.exists && [account.programAddress, account.data.length]).toEqual([P.SYSTEM_PROGRAM_ID, 0]);
@@ -92,7 +96,7 @@ describe("team opening pays nothing", () => {
     const w = await openingWorld();
     const partner = getAddressEncoder().encode(w.creator.address);
     const withPartner = (ix: Instruction) => I.withData(ix, Uint8Array.of(...(ix.data ?? []), ...partner));
-    const sent = await tryOpen(w, w.team, { openingUsd: 0n }, { tamper: withPartner });
+    const sent = await tryOpen(w, w.team, { tier: P.Tier.None }, { tamper: withPartner });
     expectError(sent.sent, "BadInstructionData");
   });
 });

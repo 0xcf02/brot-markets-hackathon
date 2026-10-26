@@ -9,7 +9,7 @@
 import { describe, test } from "bun:test";
 import { address } from "@solana/kit";
 
-import { BTC_PRICE, loafOnly, SOL_PRICE, tier } from "../brot/flows";
+import { BTC_PRICE, DEFAULT_SCHEDULE, loafOnly, SOL_PRICE, tier } from "../brot/flows";
 import * as I from "../brot/instructions";
 import { BTC_CONF, FRESH, openingWorld, STALE } from "../brot/opening";
 import * as P from "../brot/program";
@@ -81,14 +81,17 @@ describe("sdk refuses at least what the program refuses", () => {
     await expectParity(w, w.creator, "accepted", at(Above, BTC_PRICE * 10n));
   });
 
-  test("row 5: 3 days − 1 s, 90 days + 1 s, a deadline in the past; both bounds open", async () => {
+  test("row 5 from the schedule: 15 minutes − 1 s, a past deadline, a maximum once set; both bounds open", async () => {
     const w = await openingWorld();
-    const at = (seconds: bigint) => ({ deadlineAt: now(w.client) + seconds });
-    await expectParity(w, w.creator, "DurationTooShort", at(3n * P.DAY - 1n));
-    await expectParity(w, w.creator, "DurationTooLong", at(90n * P.DAY + 1n));
+    const at = (seconds: bigint, over = {}) => ({ deadlineAt: now(w.client) + seconds, ...over });
+    await expectParity(w, w.creator, "DurationTooShort", at(15n * 60n - 1n));
     await expectParity(w, w.creator, "DurationTooShort", at(-P.DAY));
-    await expectParity(w, w.creator, "accepted", at(3n * P.DAY));
-    await expectParity(w, w.creator, "accepted", at(90n * P.DAY));
+    await expectParity(w, w.creator, "accepted", at(15n * 60n));
+    await expectParity(w, w.creator, "accepted", at(365n * P.DAY));
+    const schedule = { ...DEFAULT_SCHEDULE, max_duration_secs: 90 * 86_400 };
+    expectOk(await send(w, [await I.setScheduleIx(w.admin, schedule)]));
+    await expectParity(w, w.creator, "DurationTooLong", at(90n * P.DAY + 1n, { expectedParamsVersion: 1 }));
+    await expectParity(w, w.creator, "accepted", at(90n * P.DAY, { expectedParamsVersion: 1 }));
   });
 
   test("the terms the creator saw, then the pause before them, for a wallet and a team key", async () => {
@@ -97,12 +100,12 @@ describe("sdk refuses at least what the program refuses", () => {
     for (const expectedParamsVersion of [0, 2]) {
       await expectParity(w, w.creator, "CreationParamsChanged", { expectedParamsVersion });
     }
-    await expectParity(w, w.team, "CreationParamsChanged", { openingUsd: 0n });
+    await expectParity(w, w.team, "CreationParamsChanged", { tier: P.Tier.None, maxLamports: 0n });
     expectOk(await send(w, [await I.pauseEntriesIx(w.team)]));
     await expectParity(w, w.creator, "OpenWhilePaused", { expectedParamsVersion: 1 });
-    await expectParity(w, w.team, "OpenWhilePaused", { openingUsd: 0n, expectedParamsVersion: 1 });
+    await expectParity(w, w.team, "OpenWhilePaused", { tier: P.Tier.None, maxLamports: 0n, expectedParamsVersion: 1 });
     expectOk(await send(w, [await I.resumeEntriesIx(w.admin)]));
     await expectParity(w, w.creator, "accepted", { expectedParamsVersion: 1 });
-    await expectParity(w, w.team, "accepted", { openingUsd: 0n, maxLamports: 0n, expectedParamsVersion: 1 });
+    await expectParity(w, w.team, "accepted", { tier: P.Tier.None, maxLamports: 0n, expectedParamsVersion: 1 });
   });
 });

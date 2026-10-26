@@ -86,12 +86,14 @@ export function planClose(h: Harness, c: ModelCampaign, campaign: Address, vault
         ? "SealedFeesOpen"
         : undefined;
   return {
-    ixs: [closeCampaignIx(campaign, vault, payer as Address, h.feeVault)],
+    ixs: [closeCampaignIx(campaign, vault, payer as Address, h.feeVault, c.question as Address)],
     error,
     deltas: new Map<string, bigint>([
       [vault, -(h.rent.vault + dust + reserved + c.handSent)],
       [campaign, -(h.rent.campaign + c.handSentCampaign)],
-      [payer, h.rent.campaign + h.rent.vault + reserved],
+      // Sprint 24: the question marker closes with the campaign, its rent to the rent payer (I6′).
+      [c.question as string, -h.rent.question],
+      [payer, h.rent.campaign + h.rent.vault + h.rent.question + reserved],
       [h.feeVault, dust + c.handSent + c.handSentCampaign],
     ]),
     events: ["CampaignClosed"],
@@ -105,6 +107,7 @@ export function planClose(h: Harness, c: ModelCampaign, campaign: Address, vault
       c.reserved = 0n;
       c.closed = true;
       c.phase = "Closed";
+      h.questions.delete(c.questionKey as string);
       credit(h, payer, h.rent.campaign + reserved);
     },
   };

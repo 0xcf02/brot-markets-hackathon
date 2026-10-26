@@ -13,6 +13,7 @@ import { setBtc } from "./invariant-harness";
 import * as S from "./instructions-settlement";
 import { resolveWith } from "./price-support";
 import * as P from "./program";
+import { storedQuestion } from "./question";
 import { settleSealedFee } from "./sealed-support";
 import { balance, expectOk, now, send, setTime, type Sent, type World } from "./setup";
 
@@ -79,5 +80,13 @@ export const collectFee = async (w: World, campaign: Address) =>
 export const settlePrize = async (w: World, campaign: Address, creator: Address) =>
   send(w, [S.settlePrizeIx(campaign, await P.vaultPda(campaign), creator)]);
 export const closeCampaign = async (w: World, campaign: Address, rentPayer: Address) =>
-  send(w, [S.closeCampaignIx(campaign, await P.vaultPda(campaign), rentPayer, await P.feeVaultPda())]);
+  send(w, [
+    S.closeCampaignIx(
+      campaign,
+      await P.vaultPda(campaign),
+      rentPayer,
+      await P.feeVaultPda(),
+      storedQuestion(w, campaign),
+    ),
+  ]);
 export { settleSealedFee };

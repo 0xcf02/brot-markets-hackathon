@@ -30,6 +30,7 @@ import { check, openSession, SOL, step, type Session } from "./devnet";
 import { burnMint } from "./validator/cycle-open";
 import { account, clock, expectOk, send } from "./validator/rpc";
 import { FIXTURES } from "./validator/world";
+import { Tier } from "@brot/sdk/read";
 
 const DAY = 86_400n;
 const { values: o } = parseArgs({
@@ -37,7 +38,7 @@ const { values: o } = parseArgs({
   options: { "damm-pool": { type: "string" }, "stake-pool": { type: "string" } },
 });
 
-type Spec = Omit<OpenCampaignArgs, "id" | "openingUsd" | "maxLamports" | "expectedParamsVersion">;
+type Spec = Omit<OpenCampaignArgs, "id" | "tier" | "maxLamports" | "expectedParamsVersion">;
 
 /** Opens one free team campaign and prints where it lives. */
 async function open(s: Session, label: string, spec: Spec, metricAccount?: Address) {
@@ -45,7 +46,7 @@ async function open(s: Session, label: string, spec: Spec, metricAccount?: Addre
   const args = {
     ...spec,
     id: randomCampaignId(),
-    openingUsd: 0n,
+    tier: Tier.None,
     maxLamports: 0n,
     expectedParamsVersion: config.paramsVersion,
   };

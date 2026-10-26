@@ -46,7 +46,7 @@ async function setup() {
     feedId: bytesToHex(P.BTC_USD_FEED_ID),
     target: (BTC_PRICE * 11n) / 10n,
     deadlineAt: now(w.client) + 7n * P.DAY,
-    openingUsd: 500n,
+    tier: P.Tier.Loaf,
   };
   return { w, rpc, choice, store: memoryStore(), creator: w.creator.address as string, chain };
 }
@@ -141,13 +141,13 @@ describe("a retried opening reuses its id", () => {
     const repeat = await prepareOpening({ rpc, creator, choice, id });
     if (repeat.ok || repeat.stage !== "check") throw new Error("expected the check to refuse the repeat");
     expect(repeat.check.refusal.errorName).toBe("AlreadyInitialized");
-    // A page that skipped its checks sends the same id again (US$600 this time, so the bytes differ): the program
+    // A page that skipped its checks sends the same id again (the Batch this time, so the bytes differ): the program
     // refuses it on the existing campaign, the watch reads that as the first attempt having landed, and no second
     // payment leaves the wallet.
     const payer = createNoopSigner(address(creator));
     const ix = await buildOpenCampaign({
       creator: payer,
-      args: { ...choice, id, openingUsd: 600n, maxLamports: 2n * second.maxLamports, expectedParamsVersion: 0 },
+      args: { ...choice, id, tier: P.Tier.Batch, maxLamports: 2n * second.maxLamports, expectedParamsVersion: 0 },
     });
     const message = await messageFor(rpc, payer, ix);
     const careless = { message, transaction: compileTransaction(message) } as unknown as ReadyOpening;

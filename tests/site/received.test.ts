@@ -161,9 +161,10 @@ describe("received on screen matches settlement events", () => {
       { how: "no", stopAt: "closed", emptyCreator: true },
     );
     const rpc = createSolanaRpc(run.chain.url);
-    const reserved = decodeCampaign(rawOf(w, run.campaign)).creatorShareReserved;
-    expect(reserved).toBeGreaterThan(0n);
-    const close = await buildCloseCampaign({ campaign: run.campaign, rentPayer: w.creator.address });
+    const stored = decodeCampaign(rawOf(w, run.campaign));
+    expect(stored.creatorShareReserved).toBeGreaterThan(0n);
+    const [question, reserved] = [stored.question, stored.creatorShareReserved];
+    const close = await buildCloseCampaign({ campaign: run.campaign, rentPayer: w.creator.address, question });
     const sig = await landVia(run.chain, run.keeper, [close]);
     const tx = await rpc
       .getTransaction(sig as never, { encoding: "json", maxSupportedTransactionVersion: MAX_TRANSACTION_VERSION })

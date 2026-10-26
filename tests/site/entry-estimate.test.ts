@@ -133,7 +133,8 @@ describe("entry panel estimate matches sdk", () => {
     expect(alone).toMatchObject({ ok: true, mode: "onesided", isFirst: true, bps: 10_000n });
     const second = estimateEntry(withPot(inputs, SOL, 0n, 100), "yes", SOL);
     expect(second).toMatchObject({ ok: true, mode: "onesided", isFirst: false, bps: 9_900n });
-    expect(estimateEntry(inputs, "yes", 9_999_999n)).toEqual({ ok: false, refusal: "BelowCampaignMinEntry" });
+    const below = inputs.campaign.minEntryLamports - 1n;
+    expect(estimateEntry(inputs, "yes", below)).toEqual({ ok: false, refusal: "BelowCampaignMinEntry" });
     const paused = { ...inputs, config: { ...inputs.config, operatingLevel: OperatingLevel.EntriesHalted } };
     expect(estimateEntry(paused, "yes", SOL)).toEqual({ ok: false, refusal: "JoinWhilePaused" });
     expect(chance(0n, 0n)).toBeNull();

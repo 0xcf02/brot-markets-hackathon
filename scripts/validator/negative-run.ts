@@ -36,6 +36,7 @@ import { refreshPrices, startLocalWorld } from "./world";
 import { OPEN_RULES, type RuleCase } from "./negative-open";
 import { JOIN_RULES } from "./negative-join";
 import { EXTRA_RULES } from "./negative-extra";
+import { Tier } from "@brot/sdk/read";
 
 isolateOrExit(import.meta.path);
 
@@ -85,9 +86,8 @@ async function paidOpening(env: Env) {
   const solUsd = (await account(env.rpc, SOL_USD_ACCOUNT))!;
   const clk = await clock(env.rpc);
   const expected = chargeOpening({
-    params: openingParams(config),
-    isTeam: false,
-    openingUsd: 500n,
+    params: openingParams(config, Tier.Loaf),
+    free: false,
     maxLamports: 10n ** 10n,
     solUsd,
     clock: clk,
