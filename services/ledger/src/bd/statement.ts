@@ -150,12 +150,15 @@ export function bdStatement(i: BdInputs): BdStatement {
   return { file: earnedFileOf("bd", i.asOf, sums, BD_RULES), months: monthLines, campaigns: lines, held, waiting };
 }
 
-/** The part of a statement's detail one BD may see: its months, its campaigns and holds, and only its own referrals'
- *  share of the BDs it referred (never their wallet or commission). */
+/** The part of a statement's detail one BD may see: its months, its own campaigns' lines without its referrer's share
+ *  or wallet (the second review), its holds, and only its own referrals' share of the BDs it referred (the campaign,
+ *  its month and fee base, never their wallet or commission). */
 export function forBd(s: BdStatement, id: string) {
   return {
     months: s.months.filter((m) => m.bd === id),
-    campaigns: s.campaigns.filter((c) => c.bd === id),
+    campaigns: s.campaigns
+      .filter((c) => c.bd === id)
+      .map(({ referral: _r, referrer: _by, referrer_wallet: _w, ...own }) => own),
     referrals: s.campaigns
       .filter((c) => c.referrer === id)
       .map((c) => ({

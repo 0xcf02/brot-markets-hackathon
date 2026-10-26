@@ -161,6 +161,10 @@ describe("the payout pipeline", () => {
     expect(() =>
       parseEarned(JSON.stringify({ ...earned, lines: [...earned.lines, ...earned.lines] }), "seeder-rebate"),
     ).toThrow("each wallet once");
+    // Sprint 32: a statement computed from another cluster's indexer (devnet's genesis hash here) plans nothing.
+    const devnet = { ...earned, genesis: "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG" };
+    const refused = preparer(chain, ledger, PROGRAMS["seeder-rebate"], devnet)(true);
+    await expect(refused).rejects.toThrow("another cluster's");
   });
 
   test("a voucher batch: one voucher per baker at a fresh nonce, its plan, landed from VoucherLoaded", async () => {

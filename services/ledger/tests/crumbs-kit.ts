@@ -17,8 +17,11 @@ export const PARAMS = paramsFromConfig({ entryPriceMaxAge: 120, maxPriceConfBps:
 export const [CREATOR, A, B, SEEDER] = [addr(1), addr(2), addr(3), addr(4)];
 export const W05 = FEB; // 2027-W05 runs from Monday 1 February 2027
 
-/** Two campaigns where A and the seeder lose, the fees collected in week 5; `badFee` adds one whose fee disagrees. */
-export async function lost(o: { badFee?: boolean } = {}) {
+/**
+ * Two campaigns where A and the seeder lose, the fees collected in week 5; `badFee` adds one whose fee disagrees;
+ * `week6` adds one whose 1 SOL fee is collected in week 6, and moves the chain time past week 6.
+ */
+export async function lost(o: { badFee?: boolean; week6?: boolean } = {}) {
   const chain = new Chain();
   chain.add(FEB, [configWith()]);
   chain.campaign({
@@ -48,15 +51,26 @@ export async function lost(o: { badFee?: boolean } = {}) {
       ],
       ...{ finalizedAt: FEB + 3 * DAY, collectedAt: FEB + 3 * DAY + 10, feeOffset: 1n },
     });
-  chain.add(FEB + 8 * DAY, [configWith()]); // the chain time past week 5
+  if (o.week6 === true)
+    chain.campaign({
+      ...{ address: addr(14), creator: CREATOR, openedAt: FEB + 7 * DAY + 100, id: 5n, outcome: 2 },
+      joins: [
+        { baker: B, side: 0, amount: 10n * SOL, t: FEB + 7 * DAY + 200, usd: 1_500n * USD },
+        { baker: A, side: 1, amount: SOL, t: FEB + 7 * DAY + 201, usd: 150n * USD },
+      ],
+      ...{ finalizedAt: FEB + 8 * DAY, collectedAt: FEB + 8 * DAY + 10 },
+    });
+  chain.add(FEB + (o.week6 === true ? 15 : 8) * DAY, [configWith()]); // the chain time past the last week
   return chain.indexer();
 }
 
-/** The price ledger with one SOL/USD row at US$150, 30 s before week 5 ends. */
-export function prices() {
+/** The price ledger with a SOL/USD row at US$150, 30 s before the end of week 5 and of each later week asked. */
+export function prices(weeks = 1) {
   const p = openDomain(":memory:", PRICES);
-  const row = { publishTime: BigInt(W05 + 7 * DAY - 30), price: 15_000_000_000n, conf: 1n, exponent: -8 };
-  storePrice(p, { ...row, postedSlot: 1n, source: "chain" }, 0);
+  for (let w = 1; w <= weeks; w += 1) {
+    const row = { publishTime: BigInt(W05 + 7 * w * DAY - 30), price: 15_000_000_000n, conf: 1n, exponent: -8 };
+    storePrice(p, { ...row, postedSlot: 1n, source: "chain" }, 0);
+  }
   return p;
 }
 

@@ -7,9 +7,10 @@
  *          of the fund: the fee base of the week, its cap (10% of it), what its placements used, the SOL/USD price the
  *          vouchers were valued at, the indexer's slot the close was computed from and the fees left out of its base,
  *          each with its reason (`left_out`, JSON: campaigns, never a wallet). Append-only by trigger: no
- *          placement or closed week ever changes, no row is ever deleted, and a redemption's own fields never change. No
- *          balance is stored: a wallet's Crumbs are computed from the chain each time (crumbs/accrual.ts).
- * Version: 0.1.0 (the review: placements by unit)
+ *          placement or closed week ever changes, no row is ever deleted, and a redemption's own fields never change; a
+ *          redemption's placements never add up past its Crumbs (the second review). No balance is stored: a wallet's
+ *          Crumbs are computed from the chain each time (crumbs/accrual.ts).
+ * Version: 0.2.0 (the second review: placements within their redemption; 0.1.0, placements by unit)
  * Sprint:  32 (BD commissions, Levain goals and Crumbs)
  */
 
@@ -37,6 +38,10 @@ export const CRUMBS_SCHEMA: readonly string[] = [
      BEGIN SELECT RAISE(ABORT, 'a placement never changes'); END`,
   `CREATE TRIGGER placements_kept BEFORE DELETE ON placements
      BEGIN SELECT RAISE(ABORT, 'a placement is never deleted'); END`,
+  `CREATE TRIGGER placements_within_redemption BEFORE INSERT ON placements
+     WHEN coalesce((SELECT sum(crumbs) FROM placements WHERE redemption = NEW.redemption), 0) + NEW.crumbs
+       > (SELECT crumbs FROM redemptions WHERE id = NEW.redemption)
+     BEGIN SELECT RAISE(ABORT, 'a redemption is never placed beyond its Crumbs'); END`,
   `CREATE TRIGGER fund_weeks_closed BEFORE UPDATE ON fund_weeks
      BEGIN SELECT RAISE(ABORT, 'a closed week never changes'); END`,
   `CREATE TRIGGER fund_weeks_kept BEFORE DELETE ON fund_weeks

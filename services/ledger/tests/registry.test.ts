@@ -1,16 +1,18 @@
 /**
- * Purpose: the BD and sponsor registries (Sprint 32; bd/registry.ts, bd/sponsors.ts, bd/private.ts), no cluster: an
- *          admin's team-signed records project each BD's payout wallets with who entered each, its links and its end,
- *          each change in force `REGISTRY_DELAY` after the ledger recorded it (the review); a record the registry
+ * Purpose: the BD registry and the personal fields (Sprint 32; bd/registry.ts, bd/private.ts), no cluster: an admin's
+ *          team-signed records project each BD's payout wallets with who entered each, its links and its end, each
+ *          change in force `REGISTRY_DELAY` after the ledger recorded it (the review); a record the registry
  *          contradicts is refused and writes nothing (an id twice, a BD unknown or ended, a creator already linked, a
- *          pair linked before, a BD's own wallet either way, a record its own wallet signed, a referrer unknown or
- *          itself, a body with a field too many: a name never enters the signed text); a sponsor's wallets are one
- *          sponsor's at a time and its BD must be live; the personal fields live beside the log, bounded, and erasing
- *          them appends a signed record and deletes the row in one transaction, leaving no byte of the name in the
- *          file or its WAL and the chain whole; an export gives the subject's fields and records.
- * Version: 0.1.0 (the review: effective times, a BD's own signature, rule 5 both ways, the erased bytes)
+ *          pair linked before, a BD's own wallet either way, a record a wallet of a BD it names signed, a referrer
+ *          unknown or itself, a body with a field too many: a name never enters the signed text); the personal fields
+ *          live beside the log, bounded, and erasing them appends a signed record and deletes the row in one
+ *          transaction (or after it, when a caller drops `alongside`), leaving no byte of the name in the file or its
+ *          WAL, the chain whole, and never reported as done while a reader keeps the old page; a subject's export. The
+ *          sponsor registry and the wider exports are in sponsors.test.ts.
+ * Version: 0.2.0 (the second review: a BD naming record, the reader's snapshot; 0.1.0, effective times)
  * Sprint:  32 (BD commissions, Levain goals and Crumbs)
  */
+import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -18,8 +20,7 @@ import { join } from "node:path";
 
 import { erasePrivate, exportSubject, privateOf, setPrivate } from "../src/bd/private";
 import { appendBdRecord, bdRegistryOf, walletAt } from "../src/bd/registry";
-import { appendSponsorRecord, sponsorOfWallet, sponsorRegistryOf } from "../src/bd/sponsors";
-import { BD, SPONSORS } from "../src/domains";
+import { BD } from "../src/domains";
 import { REGISTRY_DELAY as D } from "../src/record-rows";
 import { verifyChain } from "../src/records";
 import { checkpoint, openDomain } from "../src/store";
@@ -84,6 +85,12 @@ describe("the BD registry", () => {
       ["bd-1", T + 3 + D, "inactive"],
       ["bd-2", T + 7 + D, "bd-end"],
     ]);
+    // A BD's wallet signs no record that names that BD, as a referrer either (the second review).
+    const other = await teamKey();
+    await put("bd.register", "bd-4", { payout_wallet: other.signer.address, referred_by: null });
+    const naming = { payout_wallet: addr(5), referred_by: "bd-4" };
+    const signed = await other.sign(store, "bd", "bd.register", "bd-5", naming, T + 101);
+    await expect(appendBdRecord(store, signed, other.options(T + 101))).rejects.toThrow("a record that names it");
   });
 
   test("personal fields beside the log: bounded, erased by a signed record, the chain whole; an export", async () => {
@@ -130,38 +137,22 @@ describe("the BD registry", () => {
         appendBdRecord(store, early, { authorized: () => false, now: T + 40, alongside });
       await expect(erasePrivate(store, "bd-1", early, refused)).rejects.toThrow("may not write");
       expect(privateOf(store, "bd-1")?.displayName).toBe(NAME); // no record, no delete: one transaction
+      // A reader of an older snapshot keeps the old page: recorded and deleted, but not reported as flushed.
+      const reader = new Database(path, { readonly: true });
+      reader.exec("BEGIN");
+      reader.query("SELECT count(*) AS n FROM private_fields").get();
+      store.db.exec("PRAGMA busy_timeout = 20");
       const erasure = await team.sign(store, "bd", "private.erased", "bd-1", {}, T + 50);
-      const append = (alongside: () => void) => appendBdRecord(store, erasure, { ...team.options(T + 50), alongside });
-      await erasePrivate(store, "bd-1", erasure, append);
+      const dropped = () => appendBdRecord(store, erasure, team.options(T + 50)); // a caller that dropped `alongside`
+      await expect(erasePrivate(store, "bd-1", erasure, dropped)).rejects.toThrow("a reader holds an older snapshot");
+      expect(privateOf(store, "bd-1")).toBeNull(); // the row is deleted all the same
+      reader.exec("COMMIT");
+      reader.close();
+      expect(checkpoint(store)).toBe(true);
+      expect([bytes().includes(NAME), bytes().includes("zq@example.invalid")]).toEqual([false, false]); // still open
       store.close();
-      expect([bytes().includes(NAME), bytes().includes("zq@example.invalid")]).toEqual([false, false]);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  });
-});
-
-describe("the sponsor registry", () => {
-  test("a sponsor's wallets and its BD over time; a wallet held twice or a BD unknown is refused", async () => {
-    const { store: bds, put } = await bdLog();
-    await put("bd.register", "bd-1", { payout_wallet: addr(1), referred_by: null });
-    const team = await teamKey();
-    const store = openDomain(":memory:", SPONSORS);
-    const reg = () => bdRegistryOf(bds);
-    const add = async (kind: string, subject: string, body: unknown, at: number) =>
-      appendSponsorRecord(store, reg(), await team.sign(store, "sponsors", kind, subject, body, at), team.options(at));
-    await add("sponsor.register", "sponsor-1", { wallets: [addr(40)], bd: "bd-1" }, T + 10);
-    await expect(add("sponsor.register", "sponsor-2", { wallets: [addr(40)], bd: null }, T + 20)).rejects.toThrow(
-      "sponsor-1's wallet",
-    );
-    await expect(add("sponsor.register", "sponsor-2", { wallets: [addr(41)], bd: "bd-7" }, T + 20)).rejects.toThrow(
-      "unknown or ended",
-    );
-    await add("sponsor.update", "sponsor-1", { wallets: [addr(40), addr(41)], bd: null }, T + 30);
-    const sponsors = sponsorRegistryOf(store);
-    expect(sponsorOfWallet(sponsors, addr(40), T + 15)).toBeNull(); // recorded, not yet in force
-    expect(sponsorOfWallet(sponsors, addr(40), T + 15 + D)?.version.bd).toBe("bd-1");
-    expect(sponsorOfWallet(sponsors, addr(41), T + 15 + D)).toBeNull();
-    expect(sponsorOfWallet(sponsors, addr(41), T + 31 + D)?.version.bd).toBeNull();
   });
 });

@@ -8,9 +8,10 @@
  *          2026-10-25). The weekly funding (funding.ts), **per batch** since the fix round, in SOL and in USDC. No batch
  *          while another of the program is open. It plans; it never signs, and it holds back no line for a cap (§9.4).
  *          The RPC's genesis hash is taken only as a base58 key of 32 bytes, and a plan carries its finalized slot and a
- *          NOT_AFTER time.
- * Version: 0.1.0 (the fix round)
- * Sprint:  31 (the payout pipeline)
+ *          NOT_AFTER time. Since Sprint 32, a statement computed from another cluster's indexer (its `genesis`) is
+ *          refused before anything is planned.
+ * Version: 0.2.0 (Sprint 32: the statement's cluster; 0.1.0, the fix round)
+ * Sprint:  31 (the payout pipeline); 32
  */
 import { address, isAddress } from "@solana/kit";
 import { ACCOUNT_LEN, rentExemptMinimum, voucherAddress, type SolanaRpc } from "@brot/sdk/read";
@@ -124,6 +125,10 @@ export async function planBatch(
   // The RPC's word goes into the plan the signer reads: only a base58 key of 32 bytes is taken.
   if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(genesis) || !isAddress(genesis))
     throw new BatchRefused("the RPC answered a genesis hash that is not 32 bytes in base58");
+  if (genesis !== earned.genesis)
+    throw new BatchRefused(
+      "the statement was computed from another cluster's indexer than this RPC's: nothing planned",
+    );
   const prepareSlot = BigInt(await rpc.getSlot({ commitment: "finalized" }).send({ abortSignal: signal() }));
   const rents = new Map<number, bigint>();
   const rentFor = async (size: number) =>

@@ -118,13 +118,17 @@ devnet at gate G-devnet, before any mainnet batch.
 ## The statements, the registries and the Crumbs (Sprint 32)
 
 Each program's statement is computed from the indexer's file (read-only, in one read transaction, refused while the
-indexer holds a signature it has not ingested or a campaign has a gap in its events), the price ledger and the
+indexer holds a signature it has not ingested or a campaign has a gap in its events, and refused unless it was built
+from the cluster `--cluster` names: the genesis hash the indexer records at its start), the price ledger and the
 registries, and is written by `scripts/statements/write.ts` as the pipeline's input above, with a detail file naming
-every campaign, month, prize, rebate or voucher behind each lamport and what is held and why. Every rule and rounding is
-in one file, labelled ([FD] the founders', [PROP] a default to confirm): `src/bd/rules.ts` and `src/crumbs/rules.ts`.
-Every amount is cumulative and rounded down to the lamport once per campaign, so a statement only grows and the pipeline
-never pays a lamport twice: a PRICE_MISSING join is valued once and frozen in the price ledger (`src/prices/frozen.ts`),
-and a registry change counts from 600 seconds after the ledger recorded it, never from the time its record carries.
+every campaign, month, prize, rebate or voucher behind each lamport and what is held and why. The statement carries that
+genesis hash, and `prepare` refuses one computed on another cluster than its RPC's. Every rule and rounding is in one
+file, labelled ([FD] the founders', [PROP] a default to confirm): `src/bd/rules.ts` and `src/crumbs/rules.ts`. Every
+amount is cumulative and rounded down to the lamport once per campaign, so a statement only grows and the pipeline never
+pays a lamport twice: a PRICE_MISSING join is valued once, 24 hours after it at the earliest so a backfill or a person's
+price comes first [PROP], and frozen in the price ledger (`src/prices/frozen.ts`, which keeps no time of the valuation);
+a registry change counts from 600 seconds after the ledger recorded it, never from the time its record carries; and an
+event the chain gave no block time is placed by the known times around it, so it holds only a month it may fall in.
 
 - **BDs** (`src/bd/`). The registry's records (`bd.register`, `bd.wallet`, `bd.link`, `bd.unlink`, `bd.end`), each signed
   by a team key, never by the BD's own wallet; a BD is `bd-<n>`, never a name, and a record carries its five fields and
@@ -135,22 +139,27 @@ and a registry change counts from 600 seconds after the ledger recorded it, neve
   price is in. The referring BD gets 5% for 90 days, both within 25% of each campaign's fee, and a month whose volume reached
   US$1M pays 1,000 USDC once it is over (`statement.ts`). The sponsor's BD gets 10% of Brot's part of each third-party
   prize (`sponsor-bd.ts`). Each amount goes to the payout wallet in force when it was earned. `--bd <bd-n>` writes one
-  BD's own months, campaigns, referrals and holds alone, the file to send that BD.
+  BD's own months, campaigns (without its referrer's share or wallet), referrals and holds alone, the file to send that
+  BD. A BD's wallet never signs a record that names that BD, as a referrer or a sponsor's BD either.
 - **Seeders** (`src/seeders/rebate.ts`): 0.05% of each seeder join of a finalized pot, refunds and late joins left out.
 - **Levain goals** (`src/levain/goals.ts`, `scripts/levain/goals.ts`): level 2 at US$60,000 and 100 wallets, level 3 at
-  US$250,000 and 350, each reached level's `credits_set` package written for the credits authority; nothing signed.
+  US$250,000 and 350, each reached level's `credits_set` package written for the credits authority, with the cluster's
+  genesis hash; nothing signed. A BD's wallets leave its creators' counts from the later of the wallet's and the link's
+  time, so a later link never shrinks a count.
 - **Crumbs** (`src/crumbs/`): 1 per US$1 of on-time losing entries, per campaign; a balance computed each time, never
   stored, and **answered only to its owner**: `POST /v1/crumbs/challenge`, then `/v1/crumbs/balance` or
   `/v1/crumbs/redeem` with the issued text signed by the wallet, on with `LEDGER_INDEXER_PATH` only (the read API and
   the site carry them at Sprint 34). The text is Sign-In With Solana's (`brot.markets wants you to sign in…`), valid 5
   minutes, its nonce used once and its request id the ledger's own HMAC, so nothing is stored per wallet and no one can
-  push an owner's challenge out. Each route is limited per client first (`x-brot-client`, which the read API sets), then
-  in total, then per wallet once verified; a body is 4 KB at most (413). Each week `scripts/crumbs/week.ts` closes the
-  fund (10% of the week's fee base, a fee that cannot be counted left out and named) and places the queued redemptions,
-  oldest first, by 1,000-Crumb units at US$2 each, so a redemption larger than a week's cap is placed over several and
-  never stalls the queue; the voucher statement pays the placements and re-issues a refunded voucher still valid at its
-  refund. `scripts/crumbs/snapshot.ts` writes the 2027-03-16 snapshot, a draft and not a promise, for the team only;
-  another `--at` writes a file named and marked as a rehearsal.
+  push an owner's challenge out. Each route is limited per client first (`x-brot-client`, which the read API sets; past
+  10,000 clients, new names share one bucket), before any body is read; only an answer that verified then spends the
+  route's shared budget and its wallet's, so garbage never locks owners out; a body is 4 KB at most (413). Each week
+  `scripts/crumbs/week.ts` closes the fund (10% of the week's fee base, a fee that cannot be counted left out and named)
+  and places the queued redemptions, oldest first, by 1,000-Crumb units at US$2 each, in one transaction, so a
+  redemption larger than a week's cap is placed over several and never stalls the queue, and never beyond its Crumbs; the
+  voucher statement pays the placements and re-issues a refunded voucher still valid at its refund.
+  `scripts/crumbs/snapshot.ts` writes the 2027-03-16 snapshot, a draft and not a promise, for the team only; another
+  `--at` writes a file named and marked as a rehearsal.
 
 No statement adds another's amounts or holds a line back for the 40% cap on what leaves the fee (§9.4, documents only).
 
@@ -162,11 +171,11 @@ lines), a BD's own detail once sent, a Levain package file once applied in the p
 
 ```bash
 # As the ledger's user, each week, before scripts/payouts/prepare.ts:
-bun scripts/statements/write.ts --program <bd|sponsor-bd|seeder-rebate|vouchers> --indexer <indexer.sqlite> \
-  --data-dir <LEDGER_DATA_DIR> --out <dir> [--bd <bd-n>]
-bun scripts/crumbs/week.ts --week <YYYY-Www> --indexer <indexer.sqlite> --data-dir <LEDGER_DATA_DIR>
-bun scripts/levain/goals.ts --indexer <indexer.sqlite> --data-dir <LEDGER_DATA_DIR> --out <dir>
-bun scripts/crumbs/snapshot.ts --indexer <indexer.sqlite> --data-dir <LEDGER_DATA_DIR> --out <dir> [--at <ISO time>]
+IN="--cluster <devnet|mainnet|local> --indexer <indexer.sqlite> --data-dir <LEDGER_DATA_DIR>"
+bun scripts/statements/write.ts --program <bd|sponsor-bd|seeder-rebate|vouchers> $IN --out <dir> [--bd <bd-n>]
+bun scripts/crumbs/week.ts --week <YYYY-Www> $IN
+bun scripts/levain/goals.ts $IN --out <dir>
+bun scripts/crumbs/snapshot.ts $IN --out <dir> [--at <ISO time>]
 ```
 
 ## Run, back up, test
@@ -183,7 +192,8 @@ bun test services/ledger
 `PRAGMA integrity_check` and renamed (mode 0600); the record logs verified and their heads in `record-heads.json` and
 on the journal; `backup-ok.json` only when all of it holds (a broken log alerts `ledger_records_broken`). After a good
 backup, the last 14 day folders are kept, today's included (`BACKUP_KEEP_DAYS`, one number, no variable); the server's
-own 30-day backups apply on top. No ledger row is ever deleted: only the dated copies are pruned.
+own 30-day backups apply on top. No ledger row is ever deleted but a registry's private fields, erased on a person's
+request after a team-signed record (Sprint 32, `src/bd/private.ts`); otherwise only the dated copies are pruned.
 
 The units are `deploy/vps/brot-ledger.service` and `brot-ledger-backup.{service,timer}`, written, not installed (gate
 G-server; their headers list the steps). The privacy review of what these files tie to wallets is in the sprint's

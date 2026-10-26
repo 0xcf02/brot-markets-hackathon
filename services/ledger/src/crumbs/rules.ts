@@ -40,13 +40,14 @@ export type Limit = { count: number; seconds: number };
 
 /**
  * Rate limits [PROP]: per client first (the read API names its client in `x-brot-client`, an opaque key it derives,
- * never an address; a loopback caller without it is one client), then each route as a whole, and one wallet's
- * successful reads or redemptions.
+ * never an address; a loopback caller without it is one client), counted before anything is read; then, only for an
+ * answer that verified (the second review: garbage or a bad signature never spends them), each route's shared budget
+ * and the wallet's own. Issuing a challenge keeps no state, so it has no shared budget.
  */
 export const LIMITS: Readonly<
-  Record<"challenge" | "balance" | "redeem", { perClient: Limit; total: Limit; perWallet?: Limit }>
+  Record<"challenge" | "balance" | "redeem", { perClient: Limit; total?: Limit; perWallet?: Limit }>
 > = {
-  challenge: { perClient: { count: 30, seconds: 60 }, total: { count: 6_000, seconds: 60 } },
+  challenge: { perClient: { count: 30, seconds: 60 } },
   balance: {
     ...{ perClient: { count: 30, seconds: 60 }, total: { count: 1_200, seconds: 60 } },
     perWallet: { count: 20, seconds: 3_600 },
@@ -56,5 +57,8 @@ export const LIMITS: Readonly<
     perWallet: { count: 10, seconds: 3_600 },
   },
 };
+
+/** The clients the limiter keeps apart [PROP]; past it, each new client shares one bucket (a flood of names). */
+export const MAX_CLIENTS = 10_000;
 
 export const CRUMBS_RULES = "crumbs-rules/1";

@@ -9,14 +9,15 @@
  *          fee-share rule built; a one-sided pot's 1%, the opening fee, the Turbo fee and a void give no base], checked
  *          against the `FeeCollected` that moved it (`amount − opening_fee_kept − house_share − turbo_fee`, the parts
  *          spec 1.0 §6 puts inside `amount`). A fee not collected yet is waiting; a fee that does not match is held with
- *          the reason, never paid on. Reads the indexer's file only.
- * Version: 0.0.1
+ *          the reason, never paid on. An opening without a block time carries the known times around it (the second
+ *          review). Reads the indexer's file only.
+ * Version: 0.1.0 (the second review: `openedWithin`)
  * Sprint:  32 (BD commissions, Levain goals and Crumbs)
  */
 import { SettleMode, type DecodedEvent } from "@brot/sdk/read";
 
 import { revive, STORED_EVENT, type StoredEvent } from "../../../indexer/src/codec";
-import type { IndexerFile } from "./facts";
+import { timeBounds, type IndexerFile, type Untimed } from "./facts";
 
 export type Snapshot = {
   mode: string;
@@ -38,6 +39,8 @@ export type Campaign = {
   team: boolean;
   kind: string;
   openedAt: number | null;
+  /** When the opening has no block time: the known times around it (facts.ts's `timeBounds`); null otherwise. */
+  openedWithin: Untimed | null;
   finalized: { at: number | null; slot: number; snapshot: Snapshot } | null;
   /** A Split's fee base once `FeeCollected` landed; null before it, and for any other mode. */
   fee: FeeFact | null;
@@ -100,6 +103,7 @@ export function campaignsOf(indexer: IndexerFile): Campaign[] {
       return {
         ...{ address: r.address, opening: r.opening, creator: r.creator, origin: r.origin },
         ...{ team: r.creator_is_team === 1, kind: r.kind, openedAt: time(opened?.blockTime) },
+        openedWithin: opened && opened.blockTime === null ? timeBounds(indexer, Number(opened.slot)) : null,
         finalized: snapshot && fin ? { at: time(fin.blockTime), slot: Number(fin.slot), snapshot } : null,
         fee: snapshot?.mode === "Split" && collected?.name === "FeeCollected" ? feeOf(snapshot, collected) : null,
         cancelled: r.cancelled === 1,

@@ -5,15 +5,16 @@
  *          signer: an admin enters the wallet the BD sent, never the BD itself, Ronaldo 2026-10-25), the BD that
  *          referred it, and the end of its contract; and each link from a BD to a creator's wallet, until an unlink or
  *          the BD's end (the statements end it too after two months without a delivery, bd/links.ts). Every change
- *          takes effect `REGISTRY_DELAY` after the ledger recorded it (record-rows.ts: a record's signed time may be ten
- *          minutes back, so no change can reach back to an amount a statement already counted). Names, contacts and the
- *          contract reference live outside the chain (bd/private.ts). Kinds: `bd.register`, `bd.wallet`, `bd.link`,
+ *          takes effect `REGISTRY_DELAY` after the ledger recorded it (record-rows.ts: a record's signed time may be
+ *          ten minutes back, so no change can reach back to an amount a statement already counted). Names, contacts and
+ *          the contract reference live outside the chain (bd/private.ts). Kinds: `bd.register`, `bd.wallet`, `bd.link`,
  *          `bd.unlink`, `bd.end` and `private.erased`, each body checked whole. `appendBdRecord` refuses a record the
- *          registry contradicts: an id used twice; a wallet, link or end for a BD unknown or ended; a record a BD's own
- *          wallet signed; a creator with a live link [PROP: one BD per creator at a time]; a BD and creator linked
- *          before [PROP: an ended link does not come back, the v2 plan §5.2]; a BD's wallet that is one of its linked
- *          creators, either way (the v2 plan's rule 5); a referrer unknown, ended or itself.
- * Version: 0.1.0 (the review: effective times, a BD's own signature refused, rule 5 both ways)
+ *          registry contradicts: an id used twice; a wallet, link or end for a BD unknown or ended; a record a wallet
+ *          of a BD it names signed (its subject or its referrer); a creator with a live link [PROP: one BD per creator
+ *          at a time]; a BD and creator linked before [PROP: an ended link does not come back, the v2 plan §5.2]; a
+ *          BD's wallet that is one of its linked creators, either way (the v2 plan's rule 5); a referrer unknown, ended
+ *          or itself.
+ * Version: 0.2.0 (the second review: no BD a record names signs it; 0.1.0, effective times, rule 5 both ways)
  * Sprint:  32 (BD commissions, Levain goals and Crumbs)
  */
 import { isAddress } from "@solana/kit";
@@ -93,11 +94,14 @@ export function walletAt(bd: Bd, t: number): string | null {
 /** Why `kind` with `body`, signed by `signer`, contradicts the registry, or null. */
 function contradiction(reg: BdRegistry, kind: BdKind, id: string, body: Record<string, string | null>, signer: string) {
   const bd = reg.bds.get(id);
+  // Every wallet of every BD the record names (its subject, and a referrer), and the wallet it enters (the second
+  // review: a BD can neither sign its own records nor one that names it as a referrer).
+  const named = [id, ...(body.referred_by ? [body.referred_by] : [])];
   const own = new Set([
-    ...(bd?.wallets.map((w) => w.wallet) ?? []),
+    ...named.flatMap((n) => reg.bds.get(n)?.wallets.map((w) => w.wallet) ?? []),
     ...(body.payout_wallet ? [body.payout_wallet] : []),
   ]);
-  if (own.has(signer)) return "a BD's own wallet cannot sign its records: an admin enters them";
+  if (own.has(signer)) return "a BD's own wallet cannot sign a record that names it: an admin enters them";
   if (kind === "bd.register") {
     if (bd) return `${id} is already registered`;
     const by = body.referred_by;

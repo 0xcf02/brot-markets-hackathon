@@ -12,7 +12,7 @@ import { prepareBatch } from "../src/payouts/routine";
 import { ataOf, TOKEN_PROGRAM } from "../src/payouts/usdc";
 import type { Store } from "../src/store";
 import { simulationCheck } from "../../../scripts/referral/simulate";
-import { MINT, mintBytes, MULTISIG, OPS, PayerChain, SOL, tokenAccountBytes } from "./kit";
+import { GENESIS, MINT, mintBytes, MULTISIG, OPS, PayerChain, SOL, tokenAccountBytes } from "./kit";
 
 export const RENT = 128n * 6_960n;
 export const TOKEN_RENT = (128n + 165n) * 6_960n;
@@ -22,6 +22,7 @@ export const statement = (program: EarnedFile["program"], lines: [string, bigint
     JSON.stringify({
       program,
       statement: "2027-W03",
+      genesis: GENESIS,
       as_of_slot: "900",
       lines: lines.map(([wallet, e, usdc]) => ({
         ...{ wallet, earned: `${e}`, components: { band: `${e}` } },

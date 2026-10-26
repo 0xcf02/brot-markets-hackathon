@@ -11,11 +11,12 @@
  *          send to that BD alone (the privacy review: no BD reads another's). Its summary names the statement, its slot
  *          and its totals; a voucher statement's never names a baker (their lines would tell their Crumbs). Reads no
  *          RPC, holds no key and signs nothing; writes only those files.
- * Version: 0.1.0 (the review: one snapshot of the indexer's file; `--bd`; the vouchers' placements)
+ * Version: 0.2.0 (the second review: `--cluster`, the statement's genesis hash; 0.1.0, one snapshot, `--bd`)
  * Sprint:  32 (BD commissions, Levain goals and Crumbs)
  *
  * Run: bun scripts/statements/write.ts --program <bd|sponsor-bd|seeder-rebate|vouchers> \
- *        --indexer <indexer.sqlite> --data-dir <the ledger's data directory> --out <dir> [--bd <bd-n>]
+ *        --cluster <devnet|mainnet|local> --indexer <indexer.sqlite> --data-dir <the ledger's data directory> \
+ *        --out <dir> [--bd <bd-n>]
  */
 import { BD_ID, bdRegistryOf } from "../../services/ledger/src/bd/registry";
 import { sponsorBdStatement } from "../../services/ledger/src/bd/sponsor-bd";
@@ -37,7 +38,9 @@ type Computed = { file: EarnedFile; detail: { held: readonly unknown[]; [part: s
 function compute(program: string, i: Inputs, s: { asOf: AsOf; params: ValuationParams }, bd: string | null): Computed {
   const base = { indexer: i.indexer, asOf: s.asOf };
   if (program === "bd") {
-    const b = bdStatement({ ...base, prices: i.prices, params: s.params, registry: bdRegistryOf(i.bd) });
+    const registry = bdRegistryOf(i.bd);
+    if (bd !== null && !registry.bds.has(bd)) throw new C.UsageError(`--bd ${bd} is not in the BD registry`);
+    const b = bdStatement({ ...base, prices: i.prices, params: s.params, registry });
     if (bd !== null) return { file: b.file, detail: { bd, ...forBd(b, bd) } };
     return { file: b.file, detail: { months: b.months, campaigns: b.campaigns, held: b.held, waiting: b.waiting } };
   }
@@ -54,7 +57,7 @@ function compute(program: string, i: Inputs, s: { asOf: AsOf; params: ValuationP
 }
 
 export async function writeCommand(argv: readonly string[]): Promise<string> {
-  const flags = C.parseFlags(argv, ["program", "indexer", "data-dir", "out", "bd"], []);
+  const flags = C.parseFlags(argv, ["program", ...C.INPUT_FLAGS, "out", "bd"], []);
   const program = programOf(C.need(flags, "program")).name;
   const bd = typeof flags.bd === "string" ? flags.bd : null;
   if (bd !== null && (program !== "bd" || !BD_ID.test(bd)))

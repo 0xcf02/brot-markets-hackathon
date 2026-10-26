@@ -16,7 +16,7 @@ import { describe, expect, test } from "bun:test";
 
 import { appendBdRecord, bdRegistryOf } from "../src/bd/registry";
 import { campaignShares, partOf } from "../src/bd/rules";
-import { bdStatement } from "../src/bd/statement";
+import { bdStatement, forBd } from "../src/bd/statement";
 import { BD, PRICES } from "../src/domains";
 import { FIXED_PAY_UNITS } from "../src/payouts/usdc";
 import { storePrice } from "../src/prices/recorder";
@@ -121,6 +121,9 @@ describe("the BD statement", () => {
       expect([edge.bd, edge.commission]).toEqual(["bd-2", partOf(4n * SOL, { num: 1n, den: 10n }).toString()]);
       expect([edge.referrer, edge.referral]).toEqual(paid ? ["bd-1", "200000000"] : [null, "0"]);
       expect(earned(s, BD_WALLET)?.components?.referral).toBe(String(200_000_000 * (paid ? 4 : 3)));
+      // Each BD's own file: bd-2's never names bd-1's wallet or share; bd-1's lists its referrals' campaigns.
+      expect(JSON.stringify(forBd(s, "bd-2")).includes(BD_WALLET)).toBe(false);
+      expect(forBd(s, "bd-1").referrals.length).toBe(paid ? 4 : 3);
     }
   });
 

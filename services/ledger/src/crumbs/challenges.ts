@@ -9,8 +9,9 @@
  *          its tag the ledger's, unexpired, for the route's purpose and cluster, its nonce never used before (kept until
  *          it expires), and signed by that wallet (Ed25519 over its UTF-8 bytes). A nonce is spent on its first answer,
  *          kept or failed. The secret is random per process: a restart voids every challenge. And a rate limiter over
- *          sliding windows (crumbs/rules.ts). Holds no key that moves money and keeps nothing on disk.
- * Version: 0.1.0 (the review: Sign-In With Solana's format, stateless challenges, no eviction)
+ *          sliding windows (crumbs/rules.ts), each key forgotten once its own window has passed, with a cap on the
+ *          keys it keeps apart. Holds no key that moves money and keeps nothing on disk.
+ * Version: 0.2.0 (the second review: the limiter's windows per key, swept by time, capped; 0.1.0, Sign-In With Solana)
  * Sprint:  32 (BD commissions, Levain goals and Crumbs)
  */
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
@@ -46,6 +47,7 @@ export function createChallenges(o: { cluster: string; now: () => number; secret
   const secret = o.secret ?? randomBytes(32);
   const chainId = CHAIN_IDS[o.cluster] ?? o.cluster;
   const used = new Map<string, number>(); // nonce -> its expiry
+  let sweptAt = o.now();
   const body = (c: Challenge, issuedAt: number) =>
     [
       ...[`${MESSAGE_DOMAIN} wants you to sign in with your Solana account:`, c.wallet, "", statementOf(c), ""],
@@ -88,7 +90,11 @@ export function createChallenges(o: { cluster: string; now: () => number; secret
       if (body(c, issuedAt) !== text) throw new NotVerified("not the canonical text");
       if (chain !== chainId || c.purpose !== purpose) throw new NotVerified("another cluster or purpose");
       const now = o.now();
-      for (const [k, until] of used) if (until <= now) used.delete(k);
+      if (now - sweptAt >= 10) {
+        // Expired nonces leave at most every 10 s, not on each answer; an expired text is refused before this anyway.
+        for (const [k, until] of used) if (until <= now) used.delete(k);
+        sweptAt = now;
+      }
       if (c.expiresAt <= now) throw new NotVerified("the challenge expired");
       if (used.has(c.nonce)) throw new NotVerified("the nonce was used");
       used.set(c.nonce, c.expiresAt); // tried once, whatever comes next
@@ -98,21 +104,32 @@ export function createChallenges(o: { cluster: string; now: () => number; secret
   };
 }
 
-/** A rate limiter over sliding windows: `take` answers whether one more fits under `limit` for `key`, and counts it. */
-export function createLimiter(now: () => number) {
-  const hits = new Map<string, number[]>();
+/**
+ * A rate limiter over sliding windows: `take` answers whether one more fits under `limit` for `key`, and counts it.
+ * Each key keeps its own window and leaves memory once that window has passed, swept at most once a minute so no
+ * request pays for a scan (the second review); past `maxKeys` live keys, a new key counts in the `overflow` bucket, one
+ * for all of them, so a flood of new names neither grows the map nor slows a request.
+ */
+export function createLimiter(now: () => number, o: { maxKeys?: number; overflow?: string } = {}) {
+  const hits = new Map<string, { seconds: number; times: number[] }>();
+  let sweptAt = now();
   return {
     take(key: string, limit: Limit): boolean {
-      const since = now() - limit.seconds;
-      if (hits.size > 50_000) for (const [k, list] of hits) if ((list.at(-1) ?? 0) <= since) hits.delete(k);
-      const kept = (hits.get(key) ?? []).filter((t) => t > since);
-      if (kept.length >= limit.count) {
-        hits.set(key, kept);
-        return false;
+      const t = now();
+      if (t - sweptAt >= 60) {
+        for (const [k, e] of hits) if ((e.times.at(-1) ?? 0) <= t - e.seconds) hits.delete(k);
+        sweptAt = t;
       }
-      kept.push(now());
-      hits.set(key, kept);
-      return true;
+      const k = hits.has(key) || hits.size < (o.maxKeys ?? Infinity) ? key : (o.overflow ?? key);
+      const times = (hits.get(k)?.times ?? []).filter((x) => x > t - limit.seconds);
+      const fits = times.length < limit.count;
+      if (fits) times.push(t);
+      hits.set(k, { seconds: limit.seconds, times });
+      return fits;
+    },
+    /** The keys kept now (a test's view). */
+    get size() {
+      return hits.size;
     },
   };
 }

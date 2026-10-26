@@ -9,7 +9,8 @@
  * Version: 0.1.0 (the review: a rehearsal is marked; one snapshot of the indexer's file)
  * Sprint:  32 (BD commissions, Levain goals and Crumbs)
  *
- * Run: bun scripts/crumbs/snapshot.ts --indexer <indexer.sqlite> --data-dir <dir> --out <dir> [--at <ISO time>]
+ * Run: bun scripts/crumbs/snapshot.ts --cluster <devnet|mainnet|local> --indexer <indexer.sqlite> --data-dir <dir> \
+ *        --out <dir> [--at <ISO time>]
  */
 import { SNAPSHOT_AT } from "../../services/ledger/src/crumbs/rules";
 import { crumbsSnapshot } from "../../services/ledger/src/crumbs/snapshot";
@@ -19,7 +20,7 @@ import * as C from "../statements/common";
 export const REHEARSAL = "a rehearsal at another cutoff: not the snapshot of 2027-03-16";
 
 export async function snapshotCommand(argv: readonly string[]): Promise<string> {
-  const flags = C.parseFlags(argv, ["indexer", "data-dir", "out", "at"], []);
+  const flags = C.parseFlags(argv, [...C.INPUT_FLAGS, "out", "at"], []);
   const at = timeOfIso(typeof flags.at === "string" ? flags.at : SNAPSHOT_AT);
   const rehearsal = at !== timeOfIso(SNAPSHOT_AT);
   const out = C.need(flags, "out");

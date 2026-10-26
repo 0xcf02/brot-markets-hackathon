@@ -1,13 +1,13 @@
 /**
  * Purpose: the statement, Crumbs and Levain commands on files (Sprint 32; scripts/statements/, scripts/crumbs/,
  *          scripts/levain/), no cluster: a BD statement written as the payout pipeline's input (read back by Sprint 31's
- *          own `parseEarned`) with its detail, both new files with mode 0600, never over an earlier run's; an
- *          incomplete indexer file and a data directory without its files refused by name; one BD's own detail written
- *          alone with `--bd` (the privacy review), refused with another program; a week closed, its summary naming no
- *          wallet; the snapshot written privately, a cutoff other than 2027-03-16 marked a rehearsal by its name and
- *          inside; and the Levain packages written with the transaction step named as off until `credits_set`'s SDK
- *          builder lands, and built when one is injected.
- * Version: 0.1.0 (the review: `--bd`; the rehearsal marked)
+ *          own `parseEarned`) with its detail, both new files with mode 0600, never over an earlier run's, carrying the
+ *          cluster's genesis hash; an indexer file named as another cluster's, a data directory without its files and
+ *          an unknown BD refused by name; one BD's own detail written alone with `--bd` (the privacy review), refused
+ *          with another program; a week closed, its summary naming no wallet; the snapshot written privately, a cutoff
+ *          other than 2027-03-16 marked a rehearsal by its name and inside; and the Levain packages written with the
+ *          transaction step named as off until `credits_set`'s SDK builder lands, and built when one is injected.
+ * Version: 0.2.0 (the second review: `--cluster`; 0.1.0, `--bd`, the rehearsal marked)
  * Sprint:  32 (BD commissions, Levain goals and Crumbs)
  */
 import { afterAll, describe, expect, test } from "bun:test";
@@ -25,7 +25,7 @@ import { parseEarned } from "../src/payouts/earned";
 import { storePrice } from "../src/prices/recorder";
 import { openDomain } from "../src/store";
 import { creditsSet } from "../../indexer/tests/fake-chain-v5";
-import { addr, Chain, configWith, DAY, FEB, SOL, teamKey, USD } from "./statement-kit";
+import { addr, Chain, configWith, DAY, FEB, LOCAL_GENESIS, SOL, teamKey, USD } from "./statement-kit";
 
 const root = mkdtempSync(join(tmpdir(), "brot-statements-"));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -81,17 +81,23 @@ async function dataDir(name: string) {
 
 const mode = (path: string) => statSync(path).mode & 0o777;
 
+/** The inputs' flags for a data directory: the kit's indexer files record a local cluster. */
+const IN = (indexerPath: string, dir: string, cluster = "local") => [
+  ...["--cluster", cluster, "--indexer", indexerPath, "--data-dir", dir],
+];
+
 describe("the statement commands", () => {
   test("a BD statement the pipeline reads, its detail, both 0600, never over an earlier run's", async () => {
     const { dir, indexerPath } = await dataDir("bd");
     const out = join(root, "bd-out");
-    const argv = ["--program", "bd", "--indexer", indexerPath, "--data-dir", dir, "--out", out];
+    const argv = ["--program", "bd", ...IN(indexerPath, dir), "--out", out];
     const summary = await writeCommand(argv);
     expect(summary).toContain("Wallets: 1; earned so far: 0.400000000 SOL");
     const [statement, detail] = summary.split("Written (mode 0600): ")[1]!.trim().split(", ");
     const earned = parseEarned(readFileSync(statement!, "utf8"), "bd");
-    expect(earned.lines as unknown[]).toEqual([
-      { wallet: BD_WALLET, earned: "400000000", components: { commission: "400000000" } },
+    expect([earned.genesis, earned.lines as unknown[]]).toEqual([
+      LOCAL_GENESIS,
+      [{ wallet: BD_WALLET, earned: "400000000", components: { commission: "400000000" } }],
     ]);
     expect(JSON.parse(readFileSync(detail!, "utf8")).campaigns[0]).toMatchObject({
       band: "10%",
@@ -99,17 +105,22 @@ describe("the statement commands", () => {
     });
     expect([mode(statement!), mode(detail!), mode(out)]).toEqual([0o600, 0o600, 0o700]);
     await expect(writeCommand(argv)).rejects.toThrow("already holds");
+    await expect(writeCommand(["--program", "bd", ...IN(indexerPath, root), "--out", out])).rejects.toThrow(
+      "holds no prices.sqlite",
+    );
+    await expect(writeCommand(["--program", "nope", ...IN(indexerPath, dir), "--out", out])).rejects.toThrow(
+      "no payout program",
+    );
+    // The indexer's file was built from a local cluster: named as devnet's, it is refused (the second review).
     await expect(
-      writeCommand(["--program", "bd", "--indexer", indexerPath, "--data-dir", root, "--out", out]),
-    ).rejects.toThrow("holds no prices.sqlite");
-    await expect(
-      writeCommand(["--program", "nope", "--indexer", indexerPath, "--data-dir", dir, "--out", out]),
-    ).rejects.toThrow("no payout program");
+      writeCommand(["--program", "bd", ...IN(indexerPath, dir, "devnet"), "--out", join(root, "x")]),
+    ).rejects.toThrow("another cluster than devnet");
     // One BD's own detail, to send to that BD alone: no statement file, no other BD's lines.
-    const own = await writeCommand([...argv.slice(0, -1), join(root, "bd-1-out"), "--bd", "bd-1"]);
+    const own = await writeCommand([...argv, "--bd", "bd-1"].map((a) => (a === out ? join(root, "bd-1-out") : a)));
     const ownPath = own.split("Written (mode 0600): ")[1]!.trim();
     expect([ownPath.endsWith(`bd-detail-bd-1-${statement!.split("-").at(-1)}`), mode(ownPath)]).toEqual([true, 0o600]);
     expect(JSON.parse(readFileSync(ownPath, "utf8"))).toMatchObject({ bd: "bd-1", referrals: [], held: [] });
+    await expect(writeCommand([...argv, "--bd", "bd-9"])).rejects.toThrow("not in the BD registry");
     await expect(writeCommand([...argv.slice(0, 1), "vouchers", ...argv.slice(2), "--bd", "bd-1"])).rejects.toThrow(
       "--program bd only",
     );
@@ -117,21 +128,12 @@ describe("the statement commands", () => {
 
   test("a week closed with totals only; the snapshot private; the Levain packages, the step off or built", async () => {
     const { dir, indexerPath } = await dataDir("crumbs");
-    const week = await weekCommand(
-      ["--week", "2027-W05", "--indexer", indexerPath, "--data-dir", dir],
-      () => FEB + 9 * DAY,
-    );
+    const week = await weekCommand(["--week", "2027-W05", ...IN(indexerPath, dir)], () => FEB + 9 * DAY);
     expect(week).toContain("Fee base 4.000000000 SOL; the fund's cap (10%) 0.400000000 SOL");
     expect(week).not.toContain(addr(20));
     const snap = await snapshotCommand([
-      "--indexer",
-      indexerPath,
-      "--data-dir",
-      dir,
-      "--out",
-      join(root, "snap"),
-      "--at",
-      "2027-02-09T00:00:00Z",
+      ...[...IN(indexerPath, dir), "--out", join(root, "snap")],
+      ...["--at", "2027-02-09T00:00:00Z"],
     ]);
     const snapPath = snap.split("Written (mode 0600): ")[1]!.trim();
     const snapFile = JSON.parse(readFileSync(snapPath, "utf8"));
@@ -145,13 +147,10 @@ describe("the statement commands", () => {
       REHEARSAL,
       expect.stringContaining(REHEARSAL),
     ]);
-    const off = await goalsCommand(["--indexer", indexerPath, "--data-dir", dir, "--out", join(root, "goals")]);
+    const off = await goalsCommand([...IN(indexerPath, dir), "--out", join(root, "goals")]);
     expect(off).toContain(PACKAGE_STEP_OFF);
-    const built = await goalsCommand(
-      ["--indexer", indexerPath, "--data-dir", dir, "--out", join(root, "goals-built")],
-      async () => "AQID",
-    );
+    const built = await goalsCommand([...IN(indexerPath, dir), "--out", join(root, "goals-built")], async () => "AQID");
     const file = JSON.parse(readFileSync(built.split("Written (mode 0600): ")[1]!.trim(), "utf8"));
-    expect([file.transaction, file.progress[0].creator]).toEqual(["built", KOL]);
+    expect([file.transaction, file.progress[0].creator, file.genesis]).toEqual(["built", KOL, LOCAL_GENESIS]);
   });
 });

@@ -65,7 +65,8 @@ const crumbs =
   config.indexerPath === null
     ? null
     : createCrumbsRoutes({
-        ...{ indexer: openIndexer(config.indexerPath), prices, crumbs: kept[3]!.store, cluster: config.cluster },
+        ...{ indexer: openIndexer(config.indexerPath, config.cluster), prices, crumbs: kept[3]!.store },
+        cluster: config.cluster,
         now: () => Math.floor(Date.now() / 1_000),
       });
 

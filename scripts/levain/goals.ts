@@ -11,7 +11,8 @@
  * Version: 0.1.0 (the review: one snapshot of the indexer's file)
  * Sprint:  32 (BD commissions, Levain goals and Crumbs)
  *
- * Run: bun scripts/levain/goals.ts --indexer <indexer.sqlite> --data-dir <the ledger's data directory> --out <dir>
+ * Run: bun scripts/levain/goals.ts --cluster <devnet|mainnet|local> --indexer <indexer.sqlite> \
+ *        --data-dir <the ledger's data directory> --out <dir>
  */
 import { bdRegistryOf } from "../../services/ledger/src/bd/registry";
 import { levainGoals, type Package } from "../../services/ledger/src/levain/goals";
@@ -26,7 +27,7 @@ export const PACKAGE_STEP_OFF =
   "off: credits_set's SDK builder has not landed (Sprint 25); apply each package in the panel";
 
 export async function goalsCommand(argv: readonly string[], build: BuildPackage | null = SDK_BUILD_PACKAGE) {
-  const flags = C.parseFlags(argv, ["indexer", "data-dir", "out"], []);
+  const flags = C.parseFlags(argv, [...C.INPUT_FLAGS, "out"], []);
   const out = C.need(flags, "out");
   const i = C.openInputs(flags);
   try {

@@ -9,14 +9,16 @@
  *          place: once installed, a change of version is a reviewed migration. Also a throwaway in-memory copy, for a
  *          dry run, and the `VACUUM INTO` snapshot the nightly backup takes. Since Sprint 32 (its privacy review), a
  *          writable file runs with `secure_delete` on, so a deleted row's bytes (an erased name) are overwritten, not
- *          left in a free page for the server's own backups to copy; `checkpoint` truncates the WAL after an erasure.
- * Version: 0.1.0 (Sprint 32: `secure_delete`, `checkpoint`)
+ *          left in a free page for the server's own backups to copy; `checkpoint` moves the WAL into the file and
+ *          truncates it after an erasure, and says whether it could (a reader holding an older snapshot stops it: the
+ *          second review). A store says whether it was opened for writing (`writable`).
+ * Version: 0.2.0 (the second review: `writable`, the checkpoint's result; 0.1.0, `secure_delete`, `checkpoint`)
  * Sprint:  31 (the ledger service); 32
  */
 import { Database } from "bun:sqlite";
 import { existsSync } from "node:fs";
 
-export type Store = { readonly db: Database; tx<T>(work: () => T): T; close(): void };
+export type Store = { readonly db: Database; readonly writable: boolean; tx<T>(work: () => T): T; close(): void };
 
 /** A domain's file: its name, its marks, its schema and what its `ledger_meta` must say. */
 export type DomainSpec = {
@@ -64,10 +66,23 @@ function prepare(db: Database, spec: DomainSpec, readonly: boolean): void {
       throw new LedgerRefused(`this ledger's ${key} is ${found.get(key) ?? "(none)"}, not ${value}: refused`);
 }
 
-const storeOf = (db: Database): Store => ({ db, tx: (work) => db.transaction(work)(), close: () => db.close() });
+const storeOf = (db: Database, writable: boolean): Store => ({
+  ...{ db, writable },
+  ...{ tx: <T>(work: () => T): T => db.transaction(work)(), close: () => db.close() },
+});
 
-/** Moves the WAL into the file and truncates it, so no older page (an erased row's) is left in the WAL file. */
-export const checkpoint = (store: Store): void => void store.db.exec("PRAGMA wal_checkpoint(TRUNCATE)");
+/**
+ * Moves the WAL into the file and truncates it, so no older page (an erased row's) is left in either; true when all of
+ * it moved, false when a reader of an older snapshot stopped it (after the busy timeout).
+ */
+export function checkpoint(store: Store): boolean {
+  const r = store.db.query("PRAGMA wal_checkpoint(TRUNCATE)").get() as {
+    busy: number;
+    log: number;
+    checkpointed: number;
+  };
+  return r.busy === 0 && r.log === r.checkpointed;
+}
 
 /** Opens (or, unless read-only, creates) the domain's file at `path`; `:memory:` gives an empty one. */
 export function openDomain(path: string, spec: DomainSpec, options: { readonly?: boolean } = {}): Store {
@@ -84,7 +99,7 @@ export function openDomain(path: string, spec: DomainSpec, options: { readonly?:
     db.close();
     throw error;
   }
-  return storeOf(db);
+  return storeOf(db, !readonly);
 }
 
 /** A throwaway in-memory copy of the file at `path` (or an empty one without it), for a dry run. */
@@ -98,7 +113,7 @@ export function domainCopy(path: string | null, spec: DomainSpec): Store {
   bytes[19] = 1;
   const db = Database.deserialize(bytes, { strict: true });
   prepare(db, spec, false);
-  return storeOf(db);
+  return storeOf(db, true);
 }
 
 /** Copies the file at `source` whole into the new file `target`, consistent at one moment; returns nothing. */

@@ -13,15 +13,16 @@
  *          v2 plan's rule 6; since the review, a wallet added later never changes what was counted before it); each
  *          valued at its `usd_micros`, or for PRICE_MISSING at the price ledger's price frozen at its first use
  *          (prices/frozen.ts). A join that cannot be valued makes the count a lower bound, named in `held`. Distinct
- *          counted wallets come with it. Reads the indexer only.
- * Version: 0.1.0 (the review: the BD's wallets from their time, frozen values, the lower bound)
+ *          counted wallets come with it. A join without a block time carries the known times around it (the second
+ *          review). Reads the indexer only.
+ * Version: 0.2.0 (the second review: `within`; 0.1.0, the BD's wallets from their time, frozen values, the lower bound)
  * Sprint:  32 (BD commissions, Levain goals and Crumbs)
  */
 import type { Store } from "../store";
 import { valueJoinFrozen } from "../prices/frozen";
 import type { ValuationParams } from "../prices/valuation";
 import type { Campaign } from "./campaigns";
-import type { IndexerFile } from "./facts";
+import { timeBounds, type IndexerFile, type Untimed } from "./facts";
 
 export type Join = {
   signature: string;
@@ -39,6 +40,8 @@ export type Join = {
   house: boolean;
   late: number | null;
   blockTime: number | null;
+  /** When the join has no block time: the known times around it (facts.ts's `timeBounds`); null otherwise. */
+  within: Untimed | null;
 };
 
 /** Wallets left out of a count from the time each was known (a BD's wallets, by their effective time). */
@@ -59,6 +62,7 @@ type Row = {
   is_creator: number;
   is_house: number;
   late: number | null;
+  slot: number;
   block_time: number | null;
 };
 
@@ -67,7 +71,8 @@ export function joinsByOpening(indexer: IndexerFile): Map<string, Join[]> {
   const rows = indexer.db
     .query(
       `SELECT campaign, opening, signature, ix_index, inner_index, seq, baker, side, amount, usd_micros, price_missing,
-              is_seeder, is_voucher, is_creator, is_house, late, block_time FROM entries ORDER BY campaign, opening, seq`,
+              is_seeder, is_voucher, is_creator, is_house, late, slot, block_time
+         FROM entries ORDER BY campaign, opening, seq`,
     )
     .all() as (Row & { campaign: string; opening: number })[];
   const out = new Map<string, Join[]>();
@@ -88,6 +93,7 @@ export function joinsByOpening(indexer: IndexerFile): Map<string, Join[]> {
         house: r.is_house === 1,
       },
       ...{ late: r.late, blockTime: r.block_time },
+      within: r.block_time === null ? timeBounds(indexer, r.slot) : null,
     });
   }
   return out;

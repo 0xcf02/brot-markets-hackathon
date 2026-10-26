@@ -1,16 +1,19 @@
 /**
  * Purpose: the Crumbs routes under abuse (Sprint 32's review; crumbs/routes.ts, crumbs/challenges.ts, server.ts), no
  *          cluster, served on 127.0.0.1:4243 (the lane's test port): one client past its limit is refused while another
- *          is still answered, so no single client spends a route for everyone; challenges asked for a wallet by others
- *          never push its owner's out (nothing is stored per wallet); a forged request id refused without spending the
- *          real text's nonce; a body over 4 KB refused with 413 by its declared length and by what arrives (a chunked
- *          body declares none), and one over the server's 8 KB cap refused too; and no such answer carries a balance.
- * Version: 0.1.0
+ *          is still answered, so no single client spends a route for everyone; garbage from many clients never spends
+ *          the owners' shared budget, which only verified answers spend (the second review); the limiter forgets each
+ *          key after its own window and shares one bucket past its cap; challenges asked for a wallet by others never
+ *          push its owner's out (nothing is stored per wallet); a forged request id refused without spending the real
+ *          text's nonce; a body over 4 KB refused with 413 by its declared length and by what arrives (a chunked body
+ *          declares none), and one over the server's 8 KB cap refused too; and no such answer carries a balance.
+ * Version: 0.2.0 (the second review: the shared budget, the limiter's windows and cap)
  * Sprint:  32 (BD commissions, Levain goals and Crumbs)
  */
 import { afterAll, describe, expect, test } from "bun:test";
 import { generateKeyPairSigner, getBase58Decoder, signBytes, type KeyPairSigner } from "@solana/kit";
 
+import { createLimiter } from "../src/crumbs/challenges";
 import { createCrumbsRoutes, MAX_BODY } from "../src/crumbs/routes";
 import { LIMITS } from "../src/crumbs/rules";
 import { CRUMBS, PRICES } from "../src/domains";
@@ -66,11 +69,51 @@ describe("the Crumbs routes under abuse", () => {
     expect((await ask(owner.address, "client-other")).status).toBe(200);
   });
 
+  test("garbage from many clients never spends the owners' shared budget", async () => {
+    // 31 clients, 10 answers each (their own limit): 310 > the 300 redemptions a minute the route shares.
+    const garbage = JSON.stringify({ message: "not a text the ledger issued", signature: "1".repeat(64) });
+    for (let c = 0; c < 31; c += 1)
+      for (let i = 0; i < LIMITS.redeem.perClient.count; i += 1)
+        expect((await post("/v1/crumbs/redeem", garbage, `garbage-${String(c).padStart(4, "0")}`)).status).toBe(401);
+    const text = JSON.parse(
+      (
+        await post(
+          "/v1/crumbs/challenge",
+          JSON.stringify({ purpose: "redeem", wallet: owner.address, crumbs: 1_000 }),
+          "client-late",
+        )
+      ).text,
+    ).message as string;
+    const queued = await post(
+      "/v1/crumbs/redeem",
+      JSON.stringify({ message: text, signature: await sign(owner, text) }),
+      "client-late",
+    );
+    expect([queued.status, JSON.parse(queued.text).state]).toEqual([200, "queued"]);
+  });
+
+  test("the limiter forgets each key after its own window, and new keys past its cap share one bucket", () => {
+    let t = 1_000;
+    const limiter = createLimiter(() => t, { maxKeys: 2, overflow: "overflow" });
+    const [minute, hour] = [
+      { count: 1, seconds: 60 },
+      { count: 1, seconds: 3_600 },
+    ];
+    expect([
+      limiter.take("a", minute),
+      limiter.take("w", hour),
+      limiter.take("b", minute),
+      limiter.take("c", minute),
+    ]).toEqual([true, true, true, false]); // "b" and "c" share the overflow bucket
+    t += 61; // a minute later: "a" and the overflow are swept, the hour-long "w" stays
+    expect([limiter.take("b", minute), limiter.take("w", hour), limiter.size]).toEqual([true, false, 2]);
+  });
+
   test("challenges others ask for a wallet never push its owner's out", async () => {
     const mine = await textOf("client-owner");
     for (let i = 0; i < 40; i += 1) await ask(owner.address, `stranger-${String(i).padStart(4, "0")}`);
     const answer = await read(mine, "client-owner");
-    expect([answer.status, JSON.parse(answer.text).crumbs]).toEqual([200, "2500"]);
+    expect([answer.status, JSON.parse(answer.text).earned]).toEqual([200, "2500"]); // its own balance, answered
   });
 
   test("a forged request id is refused without spending the real text's nonce", async () => {

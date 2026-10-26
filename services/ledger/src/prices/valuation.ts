@@ -11,13 +11,15 @@
  *            constant here. A join with no block time is held too. This is W0-B's per-entry rule (offchain-spec §3.4,
  *            option a), which the survey kept and the lock at entry implies;
  *          - **the BD bands** and **the US$1M test of the fixed pay** count the month's joins of the BD's creators,
- *            each valued as a join from its `usd_micros`, any held join holding the statement line;
+ *            each valued as a join from its `usd_micros`; a held join holds the month's band, which is paid meanwhile
+ *            at the lower bound the valued joins reach (Sprint 32, bd/statement.ts);
  *          - **the fixed US$1,000** itself takes no price: it is paid directly in USDC, never converted to SOL
  *            (decision D, Ronaldo 2026-10-25; payouts/usdc.ts);
  *          - **the Levain goals** count the creator's joins, each valued as a join.
  *          Pure over the price ledger: reads only. Since Sprint 32 a valued join names its price's publish time, and the
- *          statements value a PRICE_MISSING join once and freeze it (prices/frozen.ts).
- * Version: 0.2.0 (Sprint 32: the price's time, the frozen source; 0.1.0, the config's limits and the confidence bound)
+ *          statements value a PRICE_MISSING join once and freeze it (prices/frozen.ts), once it is older than the settle
+ *          window a caller names (`settledBefore`, the second review: a backfill or a person's price comes first).
+ * Version: 0.2.1 (Sprint 32: the settle window's bound; 0.2.0, the price's time, the frozen source)
  * Sprint:  31 (the price ledger); 32
  *
  * The program's own `usd_micros` uses the mid price (§5.8); its rounding is Sprint 27's code, assumed down here [AC].
@@ -26,8 +28,11 @@
  */
 import type { Store } from "../store";
 
-/** The config's price limits a valuation uses (V5-PROGRAM-SPEC 1.0 §3.2). */
-export type ValuationParams = { maxAgeSeconds: bigint; maxConfBps: bigint };
+/**
+ * The config's price limits a valuation uses (V5-PROGRAM-SPEC 1.0 §3.2); and, for a statement, the time before which a
+ * PRICE_MISSING join may be valued and frozen (prices/frozen.ts's settle window; none: no such bound).
+ */
+export type ValuationParams = { maxAgeSeconds: bigint; maxConfBps: bigint; settledBefore?: bigint };
 
 /** The limits from the config's creation params, as the SDK decodes them. */
 export const paramsFromConfig = (p: { entryPriceMaxAge: number; maxPriceConfBps: number }): ValuationParams => {

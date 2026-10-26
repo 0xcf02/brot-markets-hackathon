@@ -5,8 +5,10 @@
  *          sorted by wallet; and the statement's id, a short token naming the program, the indexer's slot and a digest
  *          of the lines and the rules (`<program>-s<slot>-<12 hex>`), so the same inputs always give the same id and
  *          any change gives another. Every amount is an exact integer; nothing is capped or netted across programs (the
- *          40% cap is a documented rule only). Checked against the pipeline's own schema before it is returned.
- * Version: 0.0.1
+ *          40% cap is a documented rule only). It carries the genesis hash of the indexer's cluster (the second review:
+ *          `prepare` refuses another cluster's statement). Checked against the pipeline's own schema before it is
+ *          returned.
+ * Version: 0.1.0 (the second review: the cluster's genesis hash)
  * Sprint:  32 (BD commissions, Levain goals and Crumbs)
  */
 import { createHash } from "node:crypto";
@@ -62,12 +64,13 @@ export class Sums {
 export function earnedFileOf(program: ProgramName, asOf: AsOf, sums: Sums, rules: string): EarnedFile {
   const lines = sums.lines();
   const digest = createHash("sha256")
-    .update(canonical({ program, as_of_slot: asOf.slot.toString(), lines, rules }))
+    .update(canonical({ program, genesis: asOf.genesis, as_of_slot: asOf.slot.toString(), lines, rules }))
     .digest("hex")
     .slice(0, 12);
   return EarnedFileSchema.parse({
     program,
     statement: `${program}-s${asOf.slot}-${digest}`,
+    genesis: asOf.genesis,
     as_of_slot: asOf.slot.toString(),
     lines,
   });

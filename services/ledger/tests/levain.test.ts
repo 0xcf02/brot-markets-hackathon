@@ -3,26 +3,28 @@
  *          US$60,000 from exactly 100 wallets reaches level 2 and prepares its package (10 Loaf, 5 Batch, 1 Bakery, the
  *          record's expiry, its revision as `expected_revision`); a micro-dollar or a wallet less does not; US$250,000
  *          from 350 wallets reaches level 3 at once (15, 10, 5: levels are not cumulative); a campaign opened before the
- *          first grant does not count; and a level only an unpriced join could reach is held, nothing prepared.
- * Version: 0.0.1
+ *          first grant does not count; a level only an unpriced join could reach is held, nothing prepared; and a BD
+ *          linked to the KOL later leaves its wallet's earlier joins counted (the second review).
+ * Version: 0.1.0 (the second review: a later link)
  * Sprint:  32 (BD commissions, Levain goals and Crumbs)
  */
 import { describe, expect, test } from "bun:test";
 
-import { bdRegistryOf } from "../src/bd/registry";
+import { appendBdRecord, bdRegistryOf, type BdRegistry } from "../src/bd/registry";
 import { BD, PRICES } from "../src/domains";
 import { levainGoals } from "../src/levain/goals";
 import { paramsFromConfig } from "../src/prices/valuation";
 import { asOfIndexer } from "../src/statements/facts";
 import { openDomain } from "../src/store";
 import { creditsSet } from "../../indexer/tests/fake-chain-v5";
-import { addr, Chain, configWith, DAY, FEB, MAR, SOL, USD, type JoinSpec } from "./statement-kit";
+import { addr, Chain, configWith, DAY, FEB, MAR, SOL, teamKey, USD, type JoinSpec } from "./statement-kit";
 
 const PARAMS = paramsFromConfig({ entryPriceMaxAge: 120, maxPriceConfBps: 50 });
 const [KOL, AUTHORITY] = [addr(1), addr(2)];
 
+type Opts = { openedAt?: number; unpriced?: boolean; bds?: BdRegistry };
 /** A KOL granted at FEB + DAY; one campaign of `wallets` wallets worth `usd`, opened at `openedAt`. */
-async function goalsOf(wallets: number, usd: bigint, o: { openedAt?: number; unpriced?: boolean } = {}) {
+async function goalsOf(wallets: number, usd: bigint, o: Opts = {}) {
   const chain = new Chain();
   chain.add(FEB, [configWith()]);
   chain.add(FEB + DAY, [creditsSet(KOL, AUTHORITY, 5, 1)]);
@@ -40,7 +42,7 @@ async function goalsOf(wallets: number, usd: bigint, o: { openedAt?: number; unp
   const indexer = await chain.indexer();
   return levainGoals({
     ...{ indexer, prices: openDomain(":memory:", PRICES), params: PARAMS, asOf: asOfIndexer(indexer) },
-    bds: bdRegistryOf(openDomain(":memory:", BD)),
+    bds: o.bds ?? bdRegistryOf(openDomain(":memory:", BD)),
   });
 }
 
@@ -67,5 +69,15 @@ describe("the Levain goals", () => {
   test("a level only an unpriced join could reach is held, nothing prepared", async () => {
     const g = await goalsOf(100, 60_000n * USD, { unpriced: true });
     expect([g.packages, g.progress[0]?.held]).toEqual([[], expect.stringContaining("no usable SOL/USD price")]);
+  });
+
+  test("a BD linked to the KOL later never shrinks what its wallet's earlier joins counted", async () => {
+    const [team, store] = [await teamKey(), openDomain(":memory:", BD)];
+    const put = async (kind: string, body: unknown, at: number) =>
+      appendBdRecord(store, await team.sign(store, "bd", kind, "bd-1", body, at), team.options(at));
+    await put("bd.register", { payout_wallet: addr(1_000), referred_by: null }, FEB); // a wallet that joins below
+    await put("bd.link", { creator: KOL }, MAR + 10 * DAY); // linked after the campaign
+    const g = await goalsOf(100, 60_000n * USD, { bds: bdRegistryOf(store) });
+    expect(g.packages.map((p) => [p.level, p.wallets])).toEqual([[2, 100]]);
   });
 });

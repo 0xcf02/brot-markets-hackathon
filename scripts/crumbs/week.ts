@@ -11,14 +11,15 @@
  * Version: 0.1.0 (the review: one snapshot; placements by unit; the fees left out)
  * Sprint:  32 (BD commissions, Levain goals and Crumbs)
  *
- * Run: bun scripts/crumbs/week.ts --week <YYYY-Www> --indexer <indexer.sqlite> --data-dir <the ledger's data directory>
+ * Run: bun scripts/crumbs/week.ts --week <YYYY-Www> --cluster <devnet|mainnet|local> --indexer <indexer.sqlite> \
+ *        --data-dir <the ledger's data directory>
  */
 import { closeWeek } from "../../services/ledger/src/crumbs/week";
 import { solOf } from "../../services/ledger/src/payouts/programs";
 import * as C from "../statements/common";
 
 export async function weekCommand(argv: readonly string[], now = () => Math.floor(Date.now() / 1_000)) {
-  const flags = C.parseFlags(argv, ["week", "indexer", "data-dir"], []);
+  const flags = C.parseFlags(argv, ["week", ...C.INPUT_FLAGS], []);
   const week = C.need(flags, "week");
   const i = C.openInputs(flags, { writeCrumbs: true });
   try {

@@ -9,28 +9,59 @@
  *          (`entry_price_max_age`, `max_price_conf_bps`): the last `ConfigChanged` the indexer holds, which carries the
  *          whole config after each change (spec 1.0 §6), so no RPC is read. For one wallet's own Crumbs read, only that
  *          wallet's campaigns are checked for a gap (`walletAsOf`): what is still pending is newer than what it counts.
+ *          Since the second review: the cluster the file was built from (the genesis hash the indexer records), checked
+ *          against the one the caller names and carried by every statement to the payout pipeline, which refuses
+ *          another cluster's (the program has one id on every cluster); and where an event without a block time lies
+ *          between the known ones (`timeBounds`: a later event without one never holds an earlier, decided month).
  *          Reads only.
- * Version: 0.0.1
+ * Version: 0.1.0 (the second review: the cluster, `timeBounds`)
  * Sprint:  32 (BD commissions, Levain goals and Crumbs)
  */
 import type { Database } from "bun:sqlite";
 
 import { freshness } from "../../../indexer/src/api/queries";
 import { revive, STORED_EVENT, type StoredEvent } from "../../../indexer/src/codec";
-import { openStore, type Store as IndexerStore } from "../../../indexer/src/db/store";
+import { genesisOf, openStore, type Store as IndexerStore } from "../../../indexer/src/db/store";
 import { gapIn } from "../../../indexer/src/project";
+import { GENESIS } from "../../../keeper/src/cluster-check";
 import { paramsFromConfig, type ValuationParams } from "../prices/valuation";
 
 export type IndexerFile = IndexerStore;
-export type AsOf = { slot: bigint; chainTime: number };
+export type AsOf = { slot: bigint; chainTime: number; genesis: string };
+/** Where an event the chain gave no block time lies: the known block times just before and just after it. */
+export type Untimed = { floor: number | null; ceil: number | null };
+export type Cluster = "devnet" | "mainnet" | "local";
 
 /** The indexer's file is not complete enough to compute a statement from. */
 export class NotComplete extends Error {
   override name = "NotComplete";
 }
 
-/** The indexer's file at `path`, read-only; refused when it is not the indexer's file of this program. */
-export const openIndexer = (path: string): IndexerFile => openStore(path, { readonly: true });
+/** The indexer's file was built from another cluster than the one named. */
+export class ClusterRefused extends Error {
+  override name = "ClusterRefused";
+}
+
+/**
+ * The indexer's file at `path`, read-only; refused when it is not the indexer's file of this program, or was not built
+ * from `cluster` (its recorded genesis hash: devnet's or mainnet's, or for `local` neither of them).
+ */
+export function openIndexer(path: string, cluster: Cluster): IndexerFile {
+  const store = openStore(path, { readonly: true });
+  const genesis = genesisOf(store);
+  const ok =
+    genesis !== null &&
+    (cluster === "local" ? genesis !== GENESIS.devnet && genesis !== GENESIS.mainnet : genesis === GENESIS[cluster]);
+  if (!ok) {
+    store.close();
+    throw new ClusterRefused(
+      genesis === null
+        ? "the indexer's file names no cluster: start the indexer once, which records its RPC's genesis hash"
+        : `the indexer's file was built from another cluster than ${cluster}`,
+    );
+  }
+  return store;
+}
 
 const count = (db: Database, sql: string) => (db.query(sql).get() as { n: number }).n;
 
@@ -49,7 +80,9 @@ export function asOfIndexer(indexer: IndexerFile): AsOf {
 function freshOf(indexer: IndexerFile): AsOf {
   const f = freshness(indexer);
   if (f.chain_time === null) throw new NotComplete("the indexer holds no event yet");
-  return { slot: BigInt(f.as_of_slot), chainTime: Number(f.chain_time) };
+  const genesis = genesisOf(indexer);
+  if (genesis === null) throw new NotComplete("the indexer's file names no cluster yet: its first start records it");
+  return { slot: BigInt(f.as_of_slot), chainTime: Number(f.chain_time), genesis };
 }
 
 /**
@@ -63,6 +96,20 @@ export function walletAsOf(indexer: IndexerFile, wallet: string): AsOf {
   }[];
   if (mine.some((c) => gapIn(indexer, c.campaign))) throw new NotComplete("a campaign of this wallet has a gap");
   return freshOf(indexer);
+}
+
+/**
+ * The bounds of an event at `slot` that has no block time: the block time of the nearest known event at or before its
+ * slot, and of the nearest at or after it (a block's time never goes back as slots go on); null where none is known.
+ */
+export function timeBounds(indexer: IndexerFile, slot: number): Untimed {
+  const t = (sql: string) => (indexer.db.query(sql).get(slot) as { t: number } | null)?.t ?? null;
+  return {
+    floor: t(
+      "SELECT block_time AS t FROM events WHERE slot <= ? AND block_time IS NOT NULL ORDER BY slot DESC LIMIT 1",
+    ),
+    ceil: t("SELECT block_time AS t FROM events WHERE slot >= ? AND block_time IS NOT NULL ORDER BY slot LIMIT 1"),
+  };
 }
 
 /** The config's price limits, from the last `ConfigChanged` at or before the statement's slot. */

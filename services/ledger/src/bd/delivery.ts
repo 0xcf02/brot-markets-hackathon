@@ -8,14 +8,18 @@
  *          lateness; a wallet is new when it never joined the creator's campaigns before the month. The long-campaign
  *          test counts the joins the volume counts (no seeder, voucher, creator, house or team key, nor the BD's wallets
  *          from their time), each at its `usd_micros` or the price ledger's frozen price; a month that only an unpriced
- *          join could make a delivery, or with a join or opening whose block time is unknown, is held with the reason,
- *          never guessed. Only openings by the creator outside the team count (P-3). Pure but for freezing values.
- * Version: 0.1.0 (the review: the BD's wallets from their time, frozen values)
+ *          join could make a delivery is held with the reason, never guessed. An opening or a join without a block time
+ *          is placed by the known times around it (facts.ts's `timeBounds`): after the month it does not touch it,
+ *          before it it counts as before, and only one that may fall in the month holds it (the second review: a later
+ *          event without a time used to hold every month of the link, a decided one too). Only openings by the creator
+ *          outside the team count (P-3). Pure but for freezing values.
+ * Version: 0.2.0 (the second review: events without a block time placed by their bounds)
  * Sprint:  32 (BD commissions, Levain goals and Crumbs)
  */
 import type { ValuationParams } from "../prices/valuation";
 import type { Store } from "../store";
 import type { Campaign } from "../statements/campaigns";
+import type { Untimed } from "../statements/facts";
 import { leftOut, valueOf, type Excluded, type Join } from "../statements/joins";
 import { monthEnd, monthStart } from "../statements/time";
 import { DELIVERY_MIN_NEW_WALLETS, DELIVERY_MIN_USD_MICROS } from "./rules";
@@ -26,50 +30,60 @@ export type Delivery = { state: "delivered" | "missed" } | { state: "held"; reas
 export type CreatorView = {
   campaigns: Campaign[];
   joins: Map<string, Join[]>;
-  /** null when a join on the creator's campaigns has no block time: no wallet's first join can be told. */
-  firstSeen: Map<string, number> | null;
+  /** Each wallet's first join: its block time, or for a join without one the latest it can be (its bounds' ceiling). */
+  firstSeen: Map<string, number>;
+  /** The joins without a block time, by their bounds. */
+  untimed: Untimed[];
 };
 
+type Window = { month: string; from: number; to: number };
 const keyOf = (c: Campaign) => `${c.address}:${c.opening}`;
+/** Where an event without a block time lies against `[from, to)`: after it, before it, or unknown. */
+const placeOf = (u: Untimed | null, w: Window) =>
+  u !== null && u.floor !== null && u.floor >= w.to
+    ? "after"
+    : u !== null && u.ceil !== null && u.ceil < w.from
+      ? "before"
+      : "unknown";
 
 export function creatorView(creator: string, all: readonly Campaign[], joins: Map<string, Join[]>): CreatorView {
   const campaigns = all.filter((c) => c.creator === creator && !c.team && c.origin !== "House");
   const own = new Map(campaigns.map((c) => [keyOf(c), joins.get(keyOf(c)) ?? []]));
-  let firstSeen: Map<string, number> | null = new Map();
+  const firstSeen = new Map<string, number>();
+  const untimed: Untimed[] = [];
   for (const list of own.values())
     for (const j of list) {
-      if (j.blockTime === null) firstSeen = null;
-      else if (firstSeen !== null && j.blockTime < (firstSeen.get(j.baker) ?? Infinity))
-        firstSeen.set(j.baker, j.blockTime);
+      const at = j.blockTime ?? j.within?.ceil ?? null;
+      if (j.blockTime === null) untimed.push(j.within ?? { floor: null, ceil: null });
+      if (at !== null && at < (firstSeen.get(j.baker) ?? Infinity)) firstSeen.set(j.baker, at);
     }
-  return { campaigns, joins: own, firstSeen };
+  return { campaigns, joins: own, firstSeen, untimed };
 }
 
-/** The long-campaign test of one campaign in `[from, to)`: delivered, missed, or held. */
-function longTest(
-  view: CreatorView,
-  c: Campaign,
-  window: { month: string; from: number; to: number },
-  excluded: Excluded,
-  prices: Store,
-  params: ValuationParams,
-): Delivery {
+/** The long-campaign test of one campaign in the window: delivered, missed, or held. */
+function longTest(view: CreatorView, c: Campaign, w: Window, excluded: Excluded, prices: Store, p: ValuationParams) {
   let [priced, unpriced] = [0n, 0];
   const fresh = new Set<string>();
   for (const j of view.joins.get(keyOf(c)) ?? []) {
     if (j.voucher || j.seeder || j.creator || j.house || leftOut(excluded, j.baker, j.blockTime)) continue;
-    if (j.blockTime === null) return { state: "held", reason: `a join of ${c.address} has no block time` };
-    if (j.blockTime < window.from || j.blockTime >= window.to) continue;
-    if (view.firstSeen!.get(j.baker)! >= monthStart(window.month)) fresh.add(j.baker);
-    const v = valueOf(j, prices, params);
+    if (j.blockTime === null) {
+      if (placeOf(j.within, w) !== "unknown") continue;
+      return { state: "held", reason: `a join of ${c.address} has no block time and may fall in ${w.month}` } as const;
+    }
+    if (j.blockTime < w.from || j.blockTime >= w.to) continue;
+    if ((view.firstSeen.get(j.baker) ?? j.blockTime) >= monthStart(w.month)) fresh.add(j.baker);
+    const v = valueOf(j, prices, p);
     if ("held" in v) unpriced += 1;
     else priced += v.usdMicros;
   }
-  if (fresh.size < DELIVERY_MIN_NEW_WALLETS) return { state: "missed" };
-  if (priced >= DELIVERY_MIN_USD_MICROS) return { state: "delivered" };
+  if (fresh.size < DELIVERY_MIN_NEW_WALLETS) return { state: "missed" } as const;
+  if (priced >= DELIVERY_MIN_USD_MICROS) return { state: "delivered" } as const;
   return unpriced > 0
-    ? { state: "held", reason: `${unpriced} unpriced join(s) on ${c.address} could make ${window.month} a delivery` }
-    : { state: "missed" };
+    ? ({
+        state: "held",
+        reason: `${unpriced} unpriced join(s) on ${c.address} could make ${w.month} a delivery`,
+      } as const)
+    : ({ state: "missed" } as const);
 }
 
 /** Whether the creator delivered in `month`, counting from `since` (a link's start inside its first month). */
@@ -81,14 +95,20 @@ export function deliveryOf(
   prices: Store,
   params: ValuationParams,
 ): Delivery {
-  const window = { month, from: Math.max(since, monthStart(month)), to: monthEnd(month) };
-  if (view.campaigns.some((c) => c.openedAt === null))
-    return { state: "held", reason: "an opening of the creator has no block time" };
-  if (view.campaigns.some((c) => c.openedAt! >= window.from && c.openedAt! < window.to)) return { state: "delivered" };
-  if (view.firstSeen === null) return { state: "held", reason: "a join on the creator's campaigns has no block time" };
+  const w: Window = { month, from: Math.max(since, monthStart(month)), to: monthEnd(month) };
+  if (view.campaigns.some((c) => c.openedAt !== null && c.openedAt >= w.from && c.openedAt < w.to))
+    return { state: "delivered" };
+  const longs: Campaign[] = [];
+  for (const c of view.campaigns) {
+    const place = c.openedAt === null ? placeOf(c.openedWithin, w) : c.openedAt < w.from ? "before" : "after";
+    if (place === "unknown") return { state: "held", reason: `an opening of the creator has no block time` };
+    if (place === "before") longs.push(c);
+  }
+  if (view.untimed.some((u) => placeOf(u, w) === "unknown"))
+    return { state: "held", reason: "a join on the creator's campaigns has no block time and may fall in the month" };
   let held: Delivery | null = null;
-  for (const c of view.campaigns.filter((c) => c.openedAt! < window.from)) {
-    const d = longTest(view, c, window, excluded, prices, params);
+  for (const c of longs) {
+    const d = longTest(view, c, w, excluded, prices, params);
     if (d.state === "delivered") return d;
     if (d.state === "held") held ??= d;
   }

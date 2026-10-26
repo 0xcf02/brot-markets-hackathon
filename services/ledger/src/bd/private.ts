@@ -1,17 +1,18 @@
 /**
  * Purpose: the personal fields of the BD and sponsor registries, kept outside the signed, chained text (Sprint 32;
- *          `.claude/rules/privacy-audit.md`; TP §8.6's first condition: "personal fields kept outside the signed, chained
- *          text before the first real write"), so a deletion request never breaks a chain: one row per BD or sponsor id
- *          in a plain table of the same file (`private_fields`), with its display name, a contact, an opaque contract
- *          reference and, for a sponsor, its logo's address; who last set it is an operator id (`role:<name>` or
- *          `key:<fingerprint>`, never a person's name, as the price ledger's manual prices). Each field is bounded and
- *          plain text (no control character); a logo is an `https://` address. Erasing a subject's fields appends a
+ *          `.claude/rules/privacy-audit.md`; TP §8.6's first condition: "personal fields kept outside the signed,
+ *          chained text before the first real write"), so a deletion request never breaks a chain: one row per BD or
+ *          sponsor id in a plain table of the same file (`private_fields`), with its display name, a contact, an opaque
+ *          contract reference and, for a sponsor, its logo's address; who last set it is an operator id (`role:<name>`
+ *          or `key:<fingerprint>`, never a person's name, as the price ledger's manual prices). Each field is bounded
+ *          and plain text (no control character); a logo is an `https://` address. Erasing a subject's fields appends a
  *          team-signed `private.erased` record (who and when, nothing erased in it) and deletes the row in the same
- *          transaction, then truncates the WAL; the file runs with `secure_delete` (store.ts), so the bytes are
- *          overwritten, and the nightly copies forget the row as they age out (14 day folders, then the server's own 30
- *          days). An export is a BD's fields, the records that name it in either registry, and its wallets' payout rows.
- *          Nothing here is served by a route.
- * Version: 0.1.0 (the review: the erasure in one transaction with the WAL truncated; the export across files)
+ *          transaction, then moves the WAL into the file and truncates it, refusing to report success while a reader
+ *          keeps the old page; the file runs with `secure_delete` (store.ts), so the bytes are overwritten, and the
+ *          nightly copies (`VACUUM INTO`, which copies no deleted row) forget it as they age out. An export is a BD's
+ *          fields, the records that name it in either registry (the BDs it referred included), and its wallets' payout
+ *          rows; or one wallet's records and payouts (a creator's, a sponsor's). Nothing here is served by a route.
+ * Version: 0.2.0 (the second review: the checkpoint's result, the delete ensured, the exports widened)
  * Sprint:  32 (BD commissions, Levain goals and Crumbs)
  */
 import { readRecords, recordOfText, type RecordRow } from "../record-rows";
@@ -79,9 +80,19 @@ export function privateOf(store: Store, subject: string): PrivateRow | null {
   };
 }
 
+/** An erasure recorded and its row deleted, whose old page a reader still keeps in the file: checkpoint again. */
+export class ErasureNotFlushed extends Error {
+  override name = "ErasureNotFlushed";
+  constructor(readonly seq: number) {
+    super(`erased and recorded (record ${seq}), but a reader holds an older snapshot: run the checkpoint again`);
+  }
+}
+
 /**
  * Erases a subject's private fields: `append` writes the signed `private.erased` record through the registry's own
- * append (which checks it) and runs the delete it is handed in the same transaction; then the WAL is truncated.
+ * append (which checks it) and runs the delete it is handed in the same transaction; a row still there after it (a
+ * caller that dropped `alongside`) is deleted then. The WAL is then moved into the file and truncated, retried three
+ * times; while a reader of an older snapshot stops it, `ErasureNotFlushed` says so (the second review).
  */
 export async function erasePrivate(
   store: Store,
@@ -92,9 +103,11 @@ export async function erasePrivate(
   const record = recordOfText(r.message);
   if (record?.kind !== "private.erased" || record.subject !== subject)
     throw new RecordRefused("the erasure is a private.erased record of this subject");
-  const seq = await append(() => void store.db.run("DELETE FROM private_fields WHERE subject = ?", [subject]));
-  checkpoint(store); // a no-op for a file outside WAL mode
-  return seq;
+  const erase = () => void store.db.run("DELETE FROM private_fields WHERE subject = ?", [subject]);
+  const seq = await append(erase);
+  if (privateOf(store, subject) !== null) erase();
+  for (let i = 0; i < 3; i += 1) if (checkpoint(store)) return seq;
+  throw new ErasureNotFlushed(seq);
 }
 
 /** What one registry file holds about a subject: its private fields and every record that names it. */
@@ -103,19 +116,37 @@ export const exportSubject = (store: Store, subject: string): { fields: PrivateR
   records: readRecords(store).filter((r) => r.subject === subject),
 });
 
-/** Everything the ledger holds about a BD: its fields and records, the sponsors naming it, its wallets' payouts. */
+const body = (r: RecordRow) => (r.body ?? {}) as { payout_wallet?: string; creator?: string; wallets?: string[] };
+const paysOf = (payouts: readonly Store[], wallets: readonly string[]) =>
+  payouts.flatMap((p) =>
+    wallets.flatMap((w) => p.db.query("SELECT * FROM payouts WHERE wallet = ? ORDER BY batch, idx").all(w)),
+  );
+
+/**
+ * Everything the ledger holds about a BD: its fields and records, the BDs it referred (their registrations name it),
+ * the sponsors naming it, and its wallets' payouts.
+ */
 export function exportBd(files: { bd: Store; sponsors: Store; payouts: readonly Store[] }, id: string) {
   const own = exportSubject(files.bd, id);
   const wallets = [
-    ...new Set(
-      own.records
-        .map((r) => (r.body as { payout_wallet?: string } | null)?.payout_wallet)
-        .filter((w): w is string => w !== undefined),
-    ),
+    ...new Set(own.records.map((r) => body(r).payout_wallet).filter((w): w is string => w !== undefined)),
   ];
+  const referred = readRecords(files.bd).filter((r) => (r.body as { referred_by?: string } | null)?.referred_by === id);
   const sponsors = readRecords(files.sponsors).filter((r) => (r.body as { bd?: string } | null)?.bd === id);
-  const payouts = files.payouts.flatMap((p) =>
-    wallets.flatMap((w) => p.db.query("SELECT * FROM payouts WHERE wallet = ? ORDER BY batch, idx").all(w)),
-  );
-  return { ...own, sponsors, payouts };
+  return { ...own, referred, sponsors, payouts: paysOf(files.payouts, wallets) };
+}
+
+/**
+ * Everything the ledger holds about one wallet (a creator's, a sponsor's or a payee's): the BD records naming it as a
+ * payout wallet or a linked creator, the sponsor records listing it, and its payouts.
+ */
+export function exportWallet(files: { bd: Store; sponsors: Store; payouts: readonly Store[] }, wallet: string) {
+  const names = (r: RecordRow) => {
+    const b = body(r);
+    return b.payout_wallet === wallet || b.creator === wallet || (b.wallets ?? []).includes(wallet);
+  };
+  return {
+    ...{ wallet, bd: readRecords(files.bd).filter(names), sponsors: readRecords(files.sponsors).filter(names) },
+    payouts: paysOf(files.payouts, [wallet]),
+  };
 }

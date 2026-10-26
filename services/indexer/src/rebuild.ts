@@ -2,16 +2,17 @@
  * Purpose: the rebuild (proposal §2.7; Sprint 08 DoD, X1.3): the program's whole history replayed into a new file, from
  *          its first signature, through the same ingest; the result must equal the live file (`dump`, the evidence
  *          tables aside). It never touches the live file: it refuses a path that already exists and leaves the swap to
- *          the operator. It refreshes until nothing is pending, or gives up after `maxRefreshes` and says so.
- * Version: 0.1.0
- * Sprint:  08 (indexer, API, relay and points)
+ *          the operator. It refreshes until nothing is pending, or gives up after `maxRefreshes` and says so. The
+ *          command records the RPC's genesis hash in the new file (Sprint 32: db/store.ts's `stampGenesis`).
+ * Version: 0.2.0 (Sprint 32: the genesis hash)
+ * Sprint:  08 (indexer, API, relay and points); 32
  *
  * Run: INDEXER_RPC_URL=... bun services/indexer/src/rebuild.ts <new file>
  */
 import { existsSync } from "node:fs";
 import { rpcFor, type SolanaRpc } from "@brot/sdk/read";
 
-import { openStore, type Store } from "./db/store";
+import { openStore, stampGenesis, type Store } from "./db/store";
 import { createIngest, type IngestOptions, type IngestReport } from "./ingest";
 
 export type Rebuilt = { store: Store; refreshes: number; complete: boolean; last: IngestReport };
@@ -41,7 +42,10 @@ if (import.meta.main) {
   const rpcUrl = process.env.INDEXER_RPC_URL?.trim();
   const path = process.argv[2];
   if (!rpcUrl || !path) throw new Error("usage: INDEXER_RPC_URL=... bun services/indexer/src/rebuild.ts <new file>");
-  const { store, refreshes, complete, last } = await rebuild(rpcFor(rpcUrl), path);
+  const rpc = rpcFor(rpcUrl);
+  const genesis = await rpc.getGenesisHash().send({ abortSignal: AbortSignal.timeout(20_000) });
+  const { store, refreshes, complete, last } = await rebuild(rpc, path);
+  stampGenesis(store, genesis);
   console.log(JSON.stringify({ event: "rebuilt", refreshes, complete, skipped: last.skipped, gaps: last.gaps.length }));
   store.close();
 }

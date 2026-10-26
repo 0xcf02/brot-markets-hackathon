@@ -4,26 +4,29 @@
  *          before): `/v1/crumbs/challenge` issues the text a wallet signs (crumbs/challenges.ts); `/v1/crumbs/balance`
  *          answers a wallet's Crumbs only to that wallet, once its signed answer verifies; `/v1/crumbs/redeem` queues a
  *          redemption its owner signed, when the balance holds it (crumbs/redeem.ts). Each request is limited per
- *          client first (the read API names it in `x-brot-client`), before its body is read or checked, then per route
- *          and per wallet once verified (crumbs/rules.ts); a body over 4 KB is refused by its declared length and by
- *          what arrives (the server caps every body at 8 KB, server.ts), and a field too many or a malformed one is
- *          refused. A failed proof is told only as `not_verified`, never why, and no answer, log or error carries
- *          another wallet's balance or any balance before its owner proved itself; nothing here logs. A read checks only
- *          the wallet's own campaigns for a gap (statements/facts.ts's `walletAsOf`), all of it in one read transaction
- *          of the indexer's file, and the config's price limits are looked up at most once a minute.
- * Version: 0.1.0 (the review: limits per client before anything else, the body capped, one read transaction)
+ *          client first (the read API names it in `x-brot-client`; past `MAX_CLIENTS`, new names share one bucket),
+ *          before its body is read or checked; only an answer that verified then spends the route's shared budget and
+ *          its wallet's (crumbs/rules.ts; the second review: garbage can no longer lock owners out). A body over 4 KB
+ *          is refused by its declared length and by what arrives (the server caps every body at 8 KB, server.ts), and
+ *          a field too many or a malformed one is refused. A failed proof is told only as `not_verified`, never why,
+ *          and no answer, log or error carries another wallet's balance or any balance before its owner proved
+ *          itself; nothing here logs. A read checks only the wallet's own campaigns for a gap (statements/facts.ts's
+ *          `walletAsOf`), all of it in one read transaction of the indexer's file, and the config's price limits are
+ *          looked up at most once a minute.
+ * Version: 0.2.0 (the second review: the shared budgets spent by verified answers only; 0.1.0, limits per client)
  * Sprint:  32 (BD commissions, Levain goals and Crumbs)
  */
 import { CrumbsChallengeRequestSchema, CrumbsSignedSchema } from "@brot/sdk/schemas";
 import type { z } from "zod";
 
+import { settledAt } from "../prices/frozen";
 import type { ValuationParams } from "../prices/valuation";
 import type { Store } from "../store";
 import { priceLimitsOf, walletAsOf, type IndexerFile } from "../statements/facts";
 import { accrualOf, balanceOf, redeemedOf } from "./accrual";
 import { createChallenges, createLimiter, NotVerified, type Purpose } from "./challenges";
 import { recordRedemption } from "./redeem";
-import { LIMITS } from "./rules";
+import { LIMITS, MAX_CLIENTS } from "./rules";
 
 export type CrumbsDeps = { indexer: IndexerFile; prices: Store; crumbs: Store; cluster: string; now: () => number };
 
@@ -55,16 +58,19 @@ async function bodyOf<T>(request: Request, schema: z.ZodType<T>): Promise<T | nu
 
 export function createCrumbsRoutes(d: CrumbsDeps) {
   const challenges = createChallenges({ cluster: d.cluster, now: d.now });
+  const clients = createLimiter(d.now, { maxKeys: MAX_CLIENTS, overflow: "overflow" });
   const limiter = createLimiter(d.now);
 
-  /** The challenge a signed answer meets, past the route's and the wallet's limits; a Response when it does not. */
+  /** The challenge a signed answer meets, then the route's and the wallet's limits; a Response when it does not. */
   async function verified(request: Request, purpose: Purpose) {
     const signed = await bodyOf(request, CrumbsSignedSchema);
     if (signed === "large") return TOO_LARGE();
     if (signed === null) return fail(400, "bad_request", "{ message, signature }, nothing else");
-    if (!limiter.take(`${purpose}:all`, LIMITS[purpose].total)) return BUSY();
     try {
       const c = await challenges.answer(signed.message, signed.signature, purpose);
+      // Only a verified answer spends the shared budget and the wallet's (the second review): garbage, a forged or
+      // replayed text and a bad signature are refused before either, so no one can spend the owners' budget.
+      if (!limiter.take(`${purpose}:all`, LIMITS[purpose].total!)) return BUSY();
       if (!limiter.take(`${purpose}:${c.wallet}`, LIMITS[purpose].perWallet!)) return BUSY();
       return { c, signature: signed.signature };
     } catch (caught) {
@@ -80,7 +86,7 @@ export function createCrumbsRoutes(d: CrumbsDeps) {
     d.indexer.db.transaction(() => {
       const asOf = walletAsOf(d.indexer, wallet);
       if (limits === null || d.now() - limits.at >= LIMITS_SECONDS)
-        limits = { at: d.now(), params: priceLimitsOf(d.indexer, asOf) };
+        limits = { at: d.now(), params: settledAt(priceLimitsOf(d.indexer, asOf), asOf.chainTime) };
       return { asOf, rows: accrualOf(d.indexer, d.prices, limits.params, wallet) };
     })();
 
@@ -92,12 +98,11 @@ export function createCrumbsRoutes(d: CrumbsDeps) {
       const route = url.pathname.slice("/v1/crumbs/".length);
       if (route !== "challenge" && route !== "balance" && route !== "redeem")
         return fail(404, "not_found", "No such route");
-      if (!limiter.take(`${route}:client:${client}`, LIMITS[route].perClient)) return BUSY();
+      if (!clients.take(`${route}:${client}`, LIMITS[route].perClient)) return BUSY();
       if (route === "challenge") {
         const ask = await bodyOf(request, CrumbsChallengeRequestSchema);
         if (ask === "large") return TOO_LARGE();
         if (ask === null) return fail(400, "bad_request", "{ purpose, wallet[, crumbs] }, nothing else");
-        if (!limiter.take("challenge:all", LIMITS.challenge.total)) return BUSY();
         try {
           const c = challenges.issue(ask.wallet, ask.purpose, ask.purpose === "redeem" ? ask.crumbs : null);
           return json({ message: c.message, expires_at: String(c.expiresAt) });

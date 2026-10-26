@@ -3,10 +3,12 @@
  *          indexer files the real ingest built: a week closed once it is over, its cap 10% of its fee base, its
  *          redemptions placed oldest first by 1,000-Crumb units at US$2 each while they fit, a redemption larger than
  *          what is left placed in part and the rest waiting with the queue behind it (the review: the queue never
- *          stalls); refused before its end, twice, or without a price; a fee that disagrees with its snapshot left out of
- *          the base and named, never blocking the week; the voucher statement paying what the weeks placed, and
- *          re-issuing a refunded voucher principal only when the voucher was still valid at the refund.
- * Version: 0.1.0 (the review: placement by unit; a left-out fee)
+ *          stalls), the next week placing what waited first; refused before its end, twice, or without a price; no
+ *          redemption placed beyond its Crumbs (the second review's trigger); a fee that disagrees with its snapshot
+ *          left out of the base and named, never blocking the week; the voucher statement paying what the weeks placed,
+ *          and re-issuing a refunded voucher principal only when the voucher was still valid at the refund, the valid
+ *          one's share when several funded the entries.
+ * Version: 0.2.0 (the second review: the next week, the trigger, two vouchers; 0.1.0, placement by unit)
  * Sprint:  32 (BD commissions, Levain goals and Crumbs)
  */
 import { describe, expect, test } from "bun:test";
@@ -62,40 +64,71 @@ describe("the Crumbs fund's weeks", () => {
     );
   });
 
+  test("the next week places what waited first, and no redemption is ever placed beyond its Crumbs", async () => {
+    const indexer = await lost({ week6: true });
+    const crumbs = openDomain(":memory:", CRUMBS);
+    for (const [wallet, n, sig] of [
+      [A, 1_000, "a1"],
+      [SEEDER, 1_000, "b1"],
+      [A, 31_000, "a2"],
+      [SEEDER, 1_000, "b2"],
+    ] as const)
+      recordRedemption(crumbs, answered(wallet, n), sig, 50_000n, W05 + 1_000);
+    const asOf = asOfIndexer(indexer);
+    const week = (name: string) =>
+      closeWeek({ indexer, prices: prices(2), crumbs, params: PARAMS, asOf, week: name, now: W05 + 15 * DAY });
+    expect(week("2027-W05").placed.map((p) => p.crumbs)).toEqual([1_000, 1_000, 29_000]);
+    const w6 = week("2027-W06"); // a 1 SOL fee: a 0.1 SOL cap, room for 7 units
+    expect([w6.cap, w6.placed.map((p) => [p.wallet, p.crumbs]), w6.waiting]).toEqual([
+      100_000_000n,
+      [
+        [A, 2_000],
+        [SEEDER, 1_000],
+      ],
+      0,
+    ]);
+    const a2 = (crumbs.db.query("SELECT id FROM redemptions WHERE signature = 'a2'").get() as { id: number }).id;
+    expect(() =>
+      crumbs.db.run("INSERT INTO placements (redemption, week, crumbs, lamports) VALUES (?, '2027-W07', 1000, '1')", [
+        a2,
+      ]),
+    ).toThrow("never placed beyond its Crumbs");
+  });
+
   test("a refunded voucher principal is re-issued only when the voucher was still valid at the refund", async () => {
-    const VOUCHER = addr(50);
     for (const [settledAt, reissued] of [
       [MAR, "1000000000"],
       [MAR + 20 * DAY, "0"],
     ] as const) {
-      const chain = new Chain();
-      chain.add(FEB, [configWith(), voucherLoaded(VOUCHER, A, addr(9), SOL)]); // expires 2027-03-16T08:00:00Z
-      const C = addr(12);
-      chain.add(FEB + 100, [opened(C, { creator: CREATOR, id: 3n, origin: 0, tier: 1 })]);
-      chain.add(FEB + 200, [voucherUsed(C, 1n, A, 0, SOL, [SOL, 0n], VOUCHER)]);
-      chain.add(FEB + 300, [resolved(C, 2n, 3)]);
-      chain.add(FEB + 400, [
-        {
-          name: "CampaignFinalized",
-          data: {
-            campaign: C,
-            seq: 3n,
-            settleMode: 3,
-            winningTotal: 0n,
-            losingTotal: 0n,
-            refundedLate: 0n,
-            feeTotal: 0n,
-            fromPot: 0n,
-            fromFee: 0n,
-            distributable: 0n,
-          },
-        },
-      ]);
-      chain.add(settledAt, [entrySettled(C, 4n, A, 0n, 3, 0n, SOL)]);
-      const indexer = await chain.indexer();
-      const s = voucherStatement({ indexer, crumbs: openDomain(":memory:", CRUMBS), asOf: asOfIndexer(indexer) });
+      const s = await refunded([EARLY], settledAt);
       expect(s.reissues.map((r) => r.reissued)).toEqual([reissued]);
       expect(s.file.lines.length).toBe(reissued === "0" ? 0 : 1);
     }
+    // Two vouchers funded the entries, one expired at the refund: the share of the one still valid (the review).
+    expect((await refunded([EARLY, LATE], MAR + 20 * DAY)).reissues.map((r) => r.reissued)).toEqual(["1000000000"]);
   });
 });
+
+const EARLY = { id: addr(50), expiresAt: 1_805_184_000n }; // 2027-03-16T08:00:00Z
+const LATE = { id: addr(51), expiresAt: 1_808_000_000n }; // in April 2027
+
+/** A voided campaign whose entries A funded with `vouchers` (1 SOL each), its refund settled at `settledAt`. */
+async function refunded(vouchers: readonly { id: string; expiresAt: bigint }[], settledAt: number) {
+  const [chain, C, n] = [new Chain(), addr(12), BigInt(vouchers.length)];
+  const loaded = vouchers.map((v) => {
+    const e = voucherLoaded(v.id, A, addr(9), SOL);
+    return { ...e, data: { ...e.data, expiresAt: v.expiresAt } };
+  });
+  chain.add(FEB, [configWith(), ...loaded]);
+  chain.add(FEB + 100, [opened(C, { creator: CREATOR, id: 3n, origin: 0, tier: 1 })]);
+  vouchers.forEach((v, i) =>
+    chain.add(FEB + 200 + i, [voucherUsed(C, BigInt(i + 1), A, 0, SOL, [SOL * BigInt(i + 1), 0n], v.id)]),
+  );
+  chain.add(FEB + 300, [resolved(C, n + 1n, 3)]);
+  const totals = { winningTotal: 0n, losingTotal: 0n, refundedLate: 0n, feeTotal: 0n, fromPot: 0n, fromFee: 0n };
+  const finalized = { campaign: C, seq: n + 2n, settleMode: 3, ...totals, distributable: 0n };
+  chain.add(FEB + 400, [{ name: "CampaignFinalized", data: finalized }]);
+  chain.add(settledAt, [entrySettled(C, n + 3n, A, 0n, 3, 0n, SOL * n)]);
+  const indexer = await chain.indexer();
+  return voucherStatement({ indexer, crumbs: openDomain(":memory:", CRUMBS), asOf: asOfIndexer(indexer) });
+}

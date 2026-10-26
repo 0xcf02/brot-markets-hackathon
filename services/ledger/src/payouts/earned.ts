@@ -9,9 +9,10 @@
  *          earned, less what the chain shows reached it, less what is still in a signing file; never below zero. No
  *          other program's amounts are read, and nothing caps a line (§9.4: the 40% cap, which counts the fixed pay at
  *          its USD value, is a documented rule only). Since the fix round, the statement id is a short token, as every
- *          text the signer reads.
- * Version: 0.1.0 (the fix round)
- * Sprint:  31 (the payout pipeline)
+ *          text the signer reads. Since Sprint 32's second review, the genesis hash of the cluster whose indexer the
+ *          statement was computed from (`genesis`): `prepare` refuses a statement of another cluster than its RPC's.
+ * Version: 0.2.0 (Sprint 32: the cluster's genesis hash; 0.1.0, the fix round)
+ * Sprint:  31 (the payout pipeline); 32
  */
 import { isAddress } from "@solana/kit";
 import { z } from "zod";
@@ -34,6 +35,8 @@ export const EarnedFileSchema = z
     program: z.enum(Object.keys(PROGRAMS) as [ProgramName, ...ProgramName[]]),
     /** The statement this comes from, as its engine names it (Sprint 32): one id per run, a short token. */
     statement: z.string().regex(TOKEN, "a short token: letters, digits, '.', '_', ':' or '-', up to 64"),
+    /** The genesis hash of the cluster the statement's indexer was built from (Sprint 32). */
+    genesis: z.string().refine((g) => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(g) && isAddress(g), "a genesis hash"),
     as_of_slot: z.string().regex(/^\d{1,20}$/),
     lines: z.array(
       z

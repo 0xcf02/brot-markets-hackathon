@@ -5,15 +5,16 @@
  *          and weeks, ingested by the real indexer into an in-memory file; a campaign's whole life with consistent
  *          numbers (its opening, its joins, the result, a finalize snapshot whose totals are its joins', the fee
  *          collected); a config change carrying the price limits; unique addresses; and the registries' records,
- *          signed by a generated team key at their own time. Never hand-written bytes.
- * Version: 0.0.1
+ *          signed by a generated team key at their own time. Never hand-written bytes. Each indexer file records a
+ *          local cluster's genesis hash, as the indexer's start does (the second review).
+ * Version: 0.1.0 (the second review: the genesis hash)
  * Sprint:  32 (BD commissions, Levain goals and Crumbs)
  */
 import { generateKeyPairSigner, getBase58Decoder, signBytes, type KeyPairSigner } from "@solana/kit";
 import { EVENT_AUTHORITY, EVENT_IX_TAG, EVENTS, PROGRAM_ID, type RpcTransaction } from "@brot/sdk/read";
 
 import * as T from "../../../packages/sdk/src/idl/generated/types";
-import { openStore } from "../../indexer/src/db/store";
+import { openStore, stampGenesis } from "../../indexer/src/db/store";
 import { createIngest } from "../../indexer/src/ingest";
 import { noLive, opened, resolved, scripted, type FakeEvent } from "../../indexer/tests/fake-chain";
 import { withV5 } from "../../indexer/tests/v5-fields";
@@ -21,6 +22,8 @@ import { nextLink, recordText, type SignedRecord } from "../src/records";
 import type { Store } from "../src/store";
 
 export const T0 = 1_800_000_000; // the fake chain's origin: 2027-01-15T08:00:00Z
+/** The genesis hash the kit's indexer files record: a local cluster's, neither devnet's nor mainnet's. */
+export const LOCAL_GENESIS = "7kTaUuJSoBS8CSSiHDZ3ETFig7ZNxVGoBEHGasbA3tRr";
 export const SOL = 1_000_000_000n;
 export const USD = 1_000_000n;
 export const FEB = 1_801_440_000; // 2027-02-01T00:00:00Z
@@ -82,7 +85,8 @@ export class Chain {
   readonly txs: RpcTransaction[] = [];
   private n = 0;
 
-  add(blockTime: number, events: FakeEvent[]): void {
+  /** A transaction at the slot of `blockTime`; `untimed`: the node gave it no block time (the second review's case). */
+  add(blockTime: number, events: FakeEvent[], o: { untimed?: boolean } = {}): void {
     this.n += 1;
     const sig = b58.decode(
       new Uint8Array([...new Array(60).fill(9), (this.n >> 16) & 255, (this.n >> 8) & 255, this.n & 255, 1]),
@@ -97,7 +101,7 @@ export class Chain {
     };
     this.txs.push({
       slot: BigInt(blockTime - T0),
-      blockTime: BigInt(blockTime),
+      blockTime: o.untimed === true ? null : BigInt(blockTime),
       transaction: {
         signatures: [sig],
         message: { accountKeys: [addr(1), PROGRAM_ID, EVENT_AUTHORITY, ...campaigns] },
@@ -166,11 +170,12 @@ export class Chain {
     return fee;
   }
 
-  /** The indexer's file of this chain (in memory, or at `path`), the transactions sorted by slot. */
+  /** The indexer's file of this chain (in memory, or at `path`), the transactions sorted by slot; a local cluster's. */
   async indexer(path = ":memory:") {
     this.txs.sort((a, b) => Number(a.slot) - Number(b.slot));
     const store = openStore(path);
     await createIngest(scripted({ txs: this.txs }).rpc, store, { readLive: noLive, pageSize: 1_000 }).refresh();
+    stampGenesis(store, LOCAL_GENESIS);
     return store;
   }
 }

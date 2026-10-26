@@ -2,13 +2,14 @@
  * Purpose: the sponsor registry (V5-PROGRAM-SPEC 1.0 §9.1: "the sponsor registry (names, logos, BD)"; §9.4: the
  *          sponsor's BD; Sprint 32), kept in `sponsors.sqlite`'s team-signed record log and projected from it: each
  *          sponsor by an opaque id (`sponsor-<n>`, never a name), the wallets it adds prizes from (one to five, each
- *          wallet one sponsor's at a time) and the BD that brought it, each version in force from its effective time (the
- *          ledger's own time of the record plus `REGISTRY_DELAY`, record-rows.ts) until the next. Kinds:
- *          `sponsor.register`, `sponsor.update` (wallets and BD replaced from then; a BD of null ends the BD's part) and
- *          `private.erased`. The name and the logo live outside the chain (bd/private.ts). `appendSponsorRecord`
- *          refuses an id used twice, an update of an unknown sponsor, a wallet another sponsor holds, and a BD the BD
- *          registry does not hold or that ended.
- * Version: 0.1.0 (the review: effective times)
+ *          wallet one sponsor's at a time) and the BD that brought it, each version in force from its effective time
+ *          (the ledger's own time of the record plus `REGISTRY_DELAY`, record-rows.ts) until the next. Kinds:
+ *          `sponsor.register`, `sponsor.update` (wallets and BD replaced from then; a BD of null ends the BD's part)
+ *          and `private.erased`. The name and the logo live outside the chain (bd/private.ts). `appendSponsorRecord`
+ *          refuses an id used twice, an update of an unknown sponsor, a wallet another sponsor holds, a BD the BD
+ *          registry does not hold or that ended, and a record signed by a wallet of the BD it names (the second
+ *          review).
+ * Version: 0.2.0 (the second review: a BD never signs a record naming it; 0.1.0, effective times)
  * Sprint:  32 (BD commissions, Levain goals and Crumbs)
  */
 import { isAddress } from "@solana/kit";
@@ -90,6 +91,8 @@ export async function appendSponsorRecord(
     }
     const bd = body.bd === null ? null : bds.bds.get(body.bd);
     if (body.bd !== null && (!bd || bd.endedAt !== null)) throw new RecordRefused(`${body.bd} is unknown or ended`);
+    if (bd?.wallets.some((w) => w.wallet === r.signer))
+      throw new RecordRefused("a BD's own wallet cannot sign a record that names it: an admin enters it");
   }
   return appendRecord(store, "sponsors", r, options);
 }
