@@ -124,13 +124,13 @@ export const BROT_MARKETS_ERROR__DURATION_TOO_LONG = 0x17a4; // 6052
 export const BROT_MARKETS_ERROR__OPENING_USD_BELOW_FEE = 0x17a5; // 6053
 /** OpeningAboveMaxLamports: Row 7: the opening would cost more lamports than the signed `max_lamports` */
 export const BROT_MARKETS_ERROR__OPENING_ABOVE_MAX_LAMPORTS = 0x17a6; // 6054
-/** SolUsdAccountMismatch: Row 7: the SOL/USD slot is not the sponsored account of `sol_usd_feed_id` */
+/** SolUsdAccountMismatch: Row 7 and every join: the SOL/USD slot is not the sponsored account of `sol_usd_feed_id` */
 export const BROT_MARKETS_ERROR__SOL_USD_ACCOUNT_MISMATCH = 0x17a7; // 6055
-/** SolUsdStale: Row 7: the SOL/USD price is older than `max_price_age` */
+/** SolUsdStale: Row 7, a seeder or a sealed entry: the SOL/USD price is older than `max_price_age` */
 export const BROT_MARKETS_ERROR__SOL_USD_STALE = 0x17a8; // 6056
-/** SolUsdConfidenceTooWide: Row 7: the SOL/USD confidence is wider than `max_price_conf_bps` */
+/** SolUsdConfidenceTooWide: Row 7, a seeder or a sealed entry: the SOL/USD confidence is wider than `max_price_conf_bps` */
 export const BROT_MARKETS_ERROR__SOL_USD_CONFIDENCE_TOO_WIDE = 0x17a9; // 6057
-/** SolUsdPriceNonPositive: Row 7: the SOL/USD price is zero or negative */
+/** SolUsdPriceNonPositive: Row 7, a seeder or a sealed entry: the SOL/USD price is zero or negative */
 export const BROT_MARKETS_ERROR__SOL_USD_PRICE_NON_POSITIVE = 0x17aa; // 6058
 /** PriceExponentOutOfRange: Row 7: the SOL/USD exponent is outside the range the conversion supports */
 export const BROT_MARKETS_ERROR__PRICE_EXPONENT_OUT_OF_RANGE = 0x17ab; // 6059
@@ -168,7 +168,7 @@ export const BROT_MARKETS_ERROR__MINT_AUTHORITY_LIVE = 0x17ba; // 6074
 export const BROT_MARKETS_ERROR__TARGET_TOO_CLOSE = 0x17bb; // 6075
 /** TargetUnreachable: Row 3: the target is out of reach (a price at or below zero, or past the far bound) */
 export const BROT_MARKETS_ERROR__TARGET_UNREACHABLE = 0x17bc; // 6076
-/** UnusedArgumentNotZero: An argument this kind does not use is not zero (feed, direction or epoch), or a credit opening names a co-creator before V1 */
+/** UnusedArgumentNotZero: An argument this kind does not use is not zero (feed, direction or epoch), a credit opening names a co-creator before V1, or a voucher join asks for Turbo before Sprint 28 */
 export const BROT_MARKETS_ERROR__UNUSED_ARGUMENT_NOT_ZERO = 0x17bd; // 6077
 /** EpochAlreadyStarted: Row 5: the measured epoch has already started */
 export const BROT_MARKETS_ERROR__EPOCH_ALREADY_STARTED = 0x17be; // 6078
@@ -186,13 +186,13 @@ export const BROT_MARKETS_ERROR__PROOF_OUTSIDE_WINDOW = 0x17c3; // 6083
 export const BROT_MARKETS_ERROR__PROOF_STALE = 0x17c4; // 6084
 /** ProofDoesNotTouch: Proof: price minus confidence does not cross the target in the campaign's direction */
 export const BROT_MARKETS_ERROR__PROOF_DOES_NOT_TOUCH = 0x17c5; // 6085
-/** SolUsdWrongOwner: Row 7: the SOL/USD account is not owned by the Pyth receiver */
+/** SolUsdWrongOwner: Row 7 and every join: the SOL/USD account is not owned by the Pyth receiver */
 export const BROT_MARKETS_ERROR__SOL_USD_WRONG_OWNER = 0x17c6; // 6086
-/** SolUsdBadLayout: Row 7: the SOL/USD account does not have the `PriceUpdateV2` layout */
+/** SolUsdBadLayout: Row 7 and every join: the SOL/USD account does not have the `PriceUpdateV2` layout */
 export const BROT_MARKETS_ERROR__SOL_USD_BAD_LAYOUT = 0x17c7; // 6087
-/** SolUsdNotFullyVerified: Row 7: the SOL/USD price was not fully verified */
+/** SolUsdNotFullyVerified: Row 7 and every join: the SOL/USD price was not fully verified */
 export const BROT_MARKETS_ERROR__SOL_USD_NOT_FULLY_VERIFIED = 0x17c8; // 6088
-/** SolUsdWrongFeed: Row 7: the SOL/USD account holds another feed */
+/** SolUsdWrongFeed: Row 7 and every join: the SOL/USD account holds another feed */
 export const BROT_MARKETS_ERROR__SOL_USD_WRONG_FEED = 0x17c9; // 6089
 /** CreationParamsChanged: The creation parameters changed since the client read them (`expected_params_version`) */
 export const BROT_MARKETS_ERROR__CREATION_PARAMS_CHANGED = 0x17ca; // 6090
@@ -380,7 +380,7 @@ export const BROT_MARKETS_ERROR__PRIZE_SPONSOR_MISMATCH = 0x1840; // 6208
 export const BROT_MARKETS_ERROR__SPONSOR_PRIZES_OPEN = 0x1841; // 6209
 /** SeederAmountOutOfRange: The seeder entry is outside the seeder range (seeder_min_usd to seeder_max_usd) */
 export const BROT_MARKETS_ERROR__SEEDER_AMOUNT_OUT_OF_RANGE = 0x1842; // 6210
-/** SeederWindowClosed: The seeder window of this campaign has closed */
+/** SeederWindowClosed: The seeder window of this campaign has closed (seeder_until) */
 export const BROT_MARKETS_ERROR__SEEDER_WINDOW_CLOSED = 0x1843; // 6211
 /** SeederAboveMaxLamports: The seeder entry would cost more lamports than max_lamports */
 export const BROT_MARKETS_ERROR__SEEDER_ABOVE_MAX_LAMPORTS = 0x1844; // 6212
@@ -388,13 +388,13 @@ export const BROT_MARKETS_ERROR__SEEDER_ABOVE_MAX_LAMPORTS = 0x1844; // 6212
 export const BROT_MARKETS_ERROR__TURBO_TOO_SMALL = 0x1845; // 6213
 /** TurboAboveMaxLamports: The Turbo surcharge would be above max_turbo_lamports */
 export const BROT_MARKETS_ERROR__TURBO_ABOVE_MAX_LAMPORTS = 0x1846; // 6214
-/** VoucherExpired: The voucher has expired */
+/** VoucherExpired: The voucher has expired: it is no longer spent, only reclaimed for its loader */
 export const BROT_MARKETS_ERROR__VOUCHER_EXPIRED = 0x1847; // 6215
-/** VoucherNotExpired: The voucher has not expired yet */
+/** VoucherNotExpired: The voucher has not expired yet: until expires_at only its baker spends it */
 export const BROT_MARKETS_ERROR__VOUCHER_NOT_EXPIRED = 0x1848; // 6216
-/** VoucherBelowMinEntry: The voucher is below the campaign's minimum entry */
+/** VoucherBelowMinEntry: The voucher holds nothing, or less than the campaign's minimum entry */
 export const BROT_MARKETS_ERROR__VOUCHER_BELOW_MIN_ENTRY = 0x1849; // 6217
-/** VoucherMismatch: The voucher does not belong to this baker, or its accounts do not match it */
+/** VoucherMismatch: The voucher does not belong to this baker, or the loader slot is not its stored loader */
 export const BROT_MARKETS_ERROR__VOUCHER_MISMATCH = 0x184a; // 6218
 /** UsdcAlreadySet: The USDC mint is already set */
 export const BROT_MARKETS_ERROR__USDC_ALREADY_SET = 0x184b; // 6219
@@ -414,6 +414,10 @@ export const BROT_MARKETS_ERROR__TEAM_ACT_ON_OWN_CAMPAIGN = 0x186a; // 6250
 export const BROT_MARKETS_ERROR__ADMIN_OPENS_NO_CAMPAIGN = 0x186b; // 6251
 /** RoleOverlap: One key cannot hold two powers: a role key, a team key and the admin are each a key of their own */
 export const BROT_MARKETS_ERROR__ROLE_OVERLAP = 0x186c; // 6252
+/** VoucherToFeeNotExact: A settlement does not send the fee vault exactly the voucher principal its refunded parts hold */
+export const BROT_MARKETS_ERROR__VOUCHER_TO_FEE_NOT_EXACT = 0x186d; // 6253
+/** VoucherForItsLoader: A voucher cannot be loaded for the key that loads it */
+export const BROT_MARKETS_ERROR__VOUCHER_FOR_ITS_LOADER = 0x186e; // 6254
 
 export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__ACCOUNT_NOT_EMPTY
@@ -601,8 +605,10 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__VOID_REASON_NOT_FOR_TEAM
   | typeof BROT_MARKETS_ERROR__VOUCHER_BELOW_MIN_ENTRY
   | typeof BROT_MARKETS_ERROR__VOUCHER_EXPIRED
+  | typeof BROT_MARKETS_ERROR__VOUCHER_FOR_ITS_LOADER
   | typeof BROT_MARKETS_ERROR__VOUCHER_MISMATCH
   | typeof BROT_MARKETS_ERROR__VOUCHER_NOT_EXPIRED
+  | typeof BROT_MARKETS_ERROR__VOUCHER_TO_FEE_NOT_EXACT
   | typeof BROT_MARKETS_ERROR__WRONG_BAKER
   | typeof BROT_MARKETS_ERROR__WRONG_CONTEST_STAGE
   | typeof BROT_MARKETS_ERROR__WRONG_CREATOR
@@ -759,17 +765,17 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__SEALED_FEES_OPEN]: `A sponsor's held fee on this campaign is not settled yet`,
     [BROT_MARKETS_ERROR__SEEDER_ABOVE_MAX_LAMPORTS]: `The seeder entry would cost more lamports than max_lamports`,
     [BROT_MARKETS_ERROR__SEEDER_AMOUNT_OUT_OF_RANGE]: `The seeder entry is outside the seeder range (seeder_min_usd to seeder_max_usd)`,
-    [BROT_MARKETS_ERROR__SEEDER_WINDOW_CLOSED]: `The seeder window of this campaign has closed`,
+    [BROT_MARKETS_ERROR__SEEDER_WINDOW_CLOSED]: `The seeder window of this campaign has closed (seeder_until)`,
     [BROT_MARKETS_ERROR__SNAPSHOT_INCONSISTENT]: `The snapshot's totals disagree with each other`,
-    [BROT_MARKETS_ERROR__SOL_USD_ACCOUNT_MISMATCH]: `Row 7: the SOL/USD slot is not the sponsored account of \`sol_usd_feed_id\``,
-    [BROT_MARKETS_ERROR__SOL_USD_BAD_LAYOUT]: `Row 7: the SOL/USD account does not have the \`PriceUpdateV2\` layout`,
-    [BROT_MARKETS_ERROR__SOL_USD_CONFIDENCE_TOO_WIDE]: `Row 7: the SOL/USD confidence is wider than \`max_price_conf_bps\``,
+    [BROT_MARKETS_ERROR__SOL_USD_ACCOUNT_MISMATCH]: `Row 7 and every join: the SOL/USD slot is not the sponsored account of \`sol_usd_feed_id\``,
+    [BROT_MARKETS_ERROR__SOL_USD_BAD_LAYOUT]: `Row 7 and every join: the SOL/USD account does not have the \`PriceUpdateV2\` layout`,
+    [BROT_MARKETS_ERROR__SOL_USD_CONFIDENCE_TOO_WIDE]: `Row 7, a seeder or a sealed entry: the SOL/USD confidence is wider than \`max_price_conf_bps\``,
     [BROT_MARKETS_ERROR__SOL_USD_FEED_ID_ZERO]: `\`sol_usd_feed_id\` is all zeros`,
-    [BROT_MARKETS_ERROR__SOL_USD_NOT_FULLY_VERIFIED]: `Row 7: the SOL/USD price was not fully verified`,
-    [BROT_MARKETS_ERROR__SOL_USD_PRICE_NON_POSITIVE]: `Row 7: the SOL/USD price is zero or negative`,
-    [BROT_MARKETS_ERROR__SOL_USD_STALE]: `Row 7: the SOL/USD price is older than \`max_price_age\``,
-    [BROT_MARKETS_ERROR__SOL_USD_WRONG_FEED]: `Row 7: the SOL/USD account holds another feed`,
-    [BROT_MARKETS_ERROR__SOL_USD_WRONG_OWNER]: `Row 7: the SOL/USD account is not owned by the Pyth receiver`,
+    [BROT_MARKETS_ERROR__SOL_USD_NOT_FULLY_VERIFIED]: `Row 7 and every join: the SOL/USD price was not fully verified`,
+    [BROT_MARKETS_ERROR__SOL_USD_PRICE_NON_POSITIVE]: `Row 7, a seeder or a sealed entry: the SOL/USD price is zero or negative`,
+    [BROT_MARKETS_ERROR__SOL_USD_STALE]: `Row 7, a seeder or a sealed entry: the SOL/USD price is older than \`max_price_age\``,
+    [BROT_MARKETS_ERROR__SOL_USD_WRONG_FEED]: `Row 7 and every join: the SOL/USD account holds another feed`,
+    [BROT_MARKETS_ERROR__SOL_USD_WRONG_OWNER]: `Row 7 and every join: the SOL/USD account is not owned by the Pyth receiver`,
     [BROT_MARKETS_ERROR__SPONSOR_ABOVE_MAX_LAMPORTS]: `The added prize would cost more lamports than max_lamports`,
     [BROT_MARKETS_ERROR__SPONSOR_ALREADY_ADDED]: `This wallet has already added a prize to this campaign`,
     [BROT_MARKETS_ERROR__SPONSOR_AMOUNT_OUT_OF_RANGE]: `The added prize is outside the sponsorship range (sponsor_min_usd to sponsor_max_usd)`,
@@ -798,15 +804,17 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__TURBO_TOO_SMALL]: `The Turbo surcharge of this join would be zero`,
     [BROT_MARKETS_ERROR__UNKNOWN_INSTRUCTION]: `The first byte of the instruction data names no instruction`,
     [BROT_MARKETS_ERROR__UNKNOWN_READER_KIND]: `Row 1: the kind byte names no reader`,
-    [BROT_MARKETS_ERROR__UNUSED_ARGUMENT_NOT_ZERO]: `An argument this kind does not use is not zero (feed, direction or epoch), or a credit opening names a co-creator before V1`,
+    [BROT_MARKETS_ERROR__UNUSED_ARGUMENT_NOT_ZERO]: `An argument this kind does not use is not zero (feed, direction or epoch), a credit opening names a co-creator before V1, or a voucher join asks for Turbo before Sprint 28`,
     [BROT_MARKETS_ERROR__UPGRADE_AUTHORITY_MISMATCH]: `The signer is not the program's upgrade authority`,
     [BROT_MARKETS_ERROR__USDC_ALREADY_SET]: `The USDC mint is already set`,
     [BROT_MARKETS_ERROR__USDC_NOT_SET]: `The USDC mint is not set`,
     [BROT_MARKETS_ERROR__VOID_REASON_NOT_FOR_TEAM]: `A team key cannot void with this reason`,
-    [BROT_MARKETS_ERROR__VOUCHER_BELOW_MIN_ENTRY]: `The voucher is below the campaign's minimum entry`,
-    [BROT_MARKETS_ERROR__VOUCHER_EXPIRED]: `The voucher has expired`,
-    [BROT_MARKETS_ERROR__VOUCHER_MISMATCH]: `The voucher does not belong to this baker, or its accounts do not match it`,
-    [BROT_MARKETS_ERROR__VOUCHER_NOT_EXPIRED]: `The voucher has not expired yet`,
+    [BROT_MARKETS_ERROR__VOUCHER_BELOW_MIN_ENTRY]: `The voucher holds nothing, or less than the campaign's minimum entry`,
+    [BROT_MARKETS_ERROR__VOUCHER_EXPIRED]: `The voucher has expired: it is no longer spent, only reclaimed for its loader`,
+    [BROT_MARKETS_ERROR__VOUCHER_FOR_ITS_LOADER]: `A voucher cannot be loaded for the key that loads it`,
+    [BROT_MARKETS_ERROR__VOUCHER_MISMATCH]: `The voucher does not belong to this baker, or the loader slot is not its stored loader`,
+    [BROT_MARKETS_ERROR__VOUCHER_NOT_EXPIRED]: `The voucher has not expired yet: until expires_at only its baker spends it`,
+    [BROT_MARKETS_ERROR__VOUCHER_TO_FEE_NOT_EXACT]: `A settlement does not send the fee vault exactly the voucher principal its refunded parts hold`,
     [BROT_MARKETS_ERROR__WRONG_BAKER]: `The entry's stored baker is not the recipient`,
     [BROT_MARKETS_ERROR__WRONG_CONTEST_STAGE]: `The contest is not at the stage this instruction acts on`,
     [BROT_MARKETS_ERROR__WRONG_CREATOR]: `The recipient is not the stored creator`,

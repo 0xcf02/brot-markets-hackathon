@@ -3,8 +3,8 @@
  *          address derived here: finalize, the late-join tally, an entry's payout, the creator share, the
  *          fee, the prize, the close and the sweep (TP 3.4.3, 3.4.5). Any wallet may send each one; the
  *          program chooses every amount and destination.
- * Version: 0.1.1 (Sprint 24: the close takes the campaign's question marker)
- * Sprint:  05 (SDK); 24
+ * Version: 0.1.2 (Sprint 27: `settle_entry`'s fee vault; 0.1.1, Sprint 24: the close takes the question marker)
+ * Sprint:  05 (SDK); 24; 27
  */
 import { AccountRole, type Address, type Instruction } from "@solana/kit";
 
@@ -49,13 +49,18 @@ export async function buildTallyLateJoins(a: {
   return { ...ix, accounts: [...ix.accounts, ...joins.map((join) => ({ address: join, role: AccountRole.WRITABLE }))] };
 }
 
-/** `settle_entry`: pays one entry to its stored baker and closes it, rent back to the baker. */
+/**
+ * `settle_entry`: pays one entry to its stored baker and closes it, rent back to the baker. Since Sprint 27 it carries
+ * the fee vault, which takes the voucher principal of a refunded part (V5-PROGRAM-SPEC section 5.8, I20); every entry
+ * passes it, voucher-funded or not.
+ */
 export async function buildSettleEntry(a: { campaign: Address; baker: Address }): Promise<Instruction> {
   return getSettleEntryInstruction({
     entry: await entryAddress(a.campaign, a.baker),
     campaign: a.campaign,
     vault: await vaultAddress(a.campaign),
     baker: a.baker,
+    feeVault: await feeVaultAddress(),
   });
 }
 
