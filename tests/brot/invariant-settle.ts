@@ -3,19 +3,20 @@
  *          each with its expected refusal, balance changes and events; and the dispatch of every lifecycle operation
  *          to its planner (review, window, contest, payout). The creator share and the close are in invariant-close.ts,
  *          a sponsor's held fee (Sprint 15) in invariant-sealed-settle.ts.
- * Version: 0.1.1 (Sprint 14: the contest dispatched, the share's reserve and claim, the events of each payout;
- *          Sprint 15: the held fee's settlement, the share and the close moved to invariant-close.ts)
- * Sprint:  04 (contract freeze, lane E); 14 (lane INV14); 15 (lane INV15, with Sprint 14 in one branch)
+ * Version: 0.1.2 (Sprint 25: a house campaign's share collected with the fee, I12′; 0.1.1, Sprint 14: the contest
+ *          dispatched, the share's reserve and claim, the events of each payout; Sprint 15: the held fee's settlement,
+ *          the share and the close moved to invariant-close.ts)
+ * Sprint:  04 (contract freeze, lane E); 14 (lane INV14); 15 (lane INV15, with Sprint 14 in one branch); 25
  */
 import { type Address } from "@solana/kit";
 
 import type { ModelCampaign } from "./invariant-model";
-import { collectDue, entryPayout, prizeDue } from "./invariant-payouts";
+import { collectDue, entryPayout, houseShareOf, prizeDue } from "./invariant-payouts";
 import { collectFeeIx, settleEntryIx, settlePrizeIx } from "./instructions-settlement";
 import type { BrotErrorName } from "./errors";
 import { credit, planClose, planShare } from "./invariant-close";
 import { CONTEST_KINDS, planContest, type ContestOp } from "./invariant-contest";
-import { entryOf, type Harness, type Plan } from "./invariant-harness";
+import { entryOf, expectFields, type Harness, type Plan } from "./invariant-harness";
 import { planReview, REVIEW_KINDS, type ReviewOp } from "./invariant-review";
 import type { SealedSettleOp } from "./invariant-sealed-model";
 import { planSealedSettle } from "./invariant-sealed-settle";
@@ -70,6 +71,7 @@ async function planPayout(h: Harness, op: PayoutOp, c: ModelCampaign, campaign: 
     }
     case "collect": {
       const amount = collectDue(c);
+      const house = houseShareOf(c);
       return {
         ixs: [collectFeeIx(campaign, vault, feeVault)],
         // Before every entry is settled the fee is not yet known: `CampaignNotSettled` (lane D).
@@ -79,13 +81,17 @@ async function planPayout(h: Harness, op: PayoutOp, c: ModelCampaign, campaign: 
           [vault, -amount],
           [feeVault, amount],
         ]),
+        label: house > 0n ? "collect-house" : undefined,
         events: ["FeeCollected"],
+        verify: (events) => expectFields(events[0], { house_share: [house, "houseShare"] }),
         apply: () => {
           c.seq += 1n;
           c.feeMoved = true;
           c.ledger.push({ to: "fee", amount, kind: "fee" });
           c.paidOut += amount;
           h.feeVaultModel += amount;
+          // Sprint 25 (I12′): a house campaign's share leaves with the fee, so collect_fee marks it settled.
+          if (c.origin === "House") c.shareSettled = true;
         },
       } satisfies Plan;
     }

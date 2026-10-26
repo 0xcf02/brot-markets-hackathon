@@ -2,10 +2,11 @@
  * Purpose: Brot's revenue on the way (the admin panel), no cluster: an open two-sided campaign gives its YES and NO
  *          figures (the house fee on the losing side, the creator's share from the pot, the opening fee); a recorded
  *          NO, a one-sided pot (each baker's one-sided fee, none for the first baker), a void by an outside cause (the
- *          opening fee) and by a house failure (nothing), and a late entry left out of the losing side; and a
- *          campaign whose fee was collected, or that is closed, is not counted.
- * Version: 0.1.0
- * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19)
+ *          opening fee) and by a house failure (nothing), a late entry left out of the losing side, and a house
+ *          campaign's share counted with the fee (Sprint 25); and a campaign whose fee was collected, or that is
+ *          closed, is not counted.
+ * Version: 0.1.1 (Sprint 25: a house campaign's share, Brot's)
+ * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19); 25
  */
 import { afterAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -73,7 +74,8 @@ describe("Brot's revenue on the way", () => {
       const v = addCampaign(store, { address: at, id, status: "InReview", outcome: "Void", void_reason: reason });
       addEntry(store, v, W(5), "Yes", SOL);
     }
-    // R5, a free team campaign, YES won: NO holds 2 SOL, 1 of them late, so the fee is on 1 SOL only.
+    // R5, a house campaign, YES won: NO holds 2 SOL, 1 of them late, so the fee is on 1 SOL only, 0.1 SOL, and the
+    // house's 1% share of the 2 SOL pot, 0.02 SOL, goes to Brot with it (Sprint 25).
     const free = { creator_is_team: 1, opening_fee_lamports: "0", prize_lamports: "0", opening_paid_lamports: "0" };
     const r5 = addCampaign(store, { address: AT(6), id: "45", status: "InReview", outcome: "Yes", ...free });
     addEntry(store, r5, W(6), "Yes", SOL);
@@ -99,8 +101,8 @@ describe("Brot's revenue on the way", () => {
       ["41", sol(0.7)],
       ["42", sol(0.52)],
       ["43", sol(0.5)],
-      ["45", sol(0.1)],
+      ["45", sol(0.12)],
     ]);
-    expect([p.recorded, p.recorded_campaigns, p.open_low, p.open_campaigns]).toEqual([sol(1.82), "4", "0", "0"]);
+    expect([p.recorded, p.recorded_campaigns, p.open_low, p.open_campaigns]).toEqual([sol(1.84), "4", "0", "0"]);
   });
 });

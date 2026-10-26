@@ -8,6 +8,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { DEFAULT_PARAMS, initConfig, join, openedCampaign, openPriceCampaign, readConfig, setTeam } from "./flows";
+import { tryHouseOpen } from "./free-openings";
 import * as I from "./instructions";
 import * as P from "./program";
 import { accountData, createWorld, expectError, expectOk, fundedWallet, send } from "./setup";
@@ -25,11 +26,11 @@ describe("pause stops only joins and openings", () => {
     expectOk(await send(w, [await I.pauseEntriesIx(member)]));
     const frozen = accountData(w, campaign);
 
-    // Joins and openings stop: any wallet's, and a team key's free opening too.
+    // Joins and openings stop: any wallet's, and a team key's free opening (a house opening since Sprint 25) too.
     const second = { side: P.Side.No, amount: STAKE, expectedEntryTotal: STAKE };
     expectError(await join(w, baker, campaign, second), "JoinWhilePaused");
     expectError((await openPriceCampaign(w, creator)).sent, "OpenWhilePaused");
-    expectError((await openPriceCampaign(w, other, { tier: P.Tier.None })).sent, "OpenWhilePaused");
+    expectError((await tryHouseOpen(w, other)).sent, "OpenWhilePaused");
     expect(accountData(w, campaign)).toEqual(frozen);
 
     // Every other instruction of this sprint runs, and none of them lifts the pause.
@@ -46,6 +47,6 @@ describe("pause stops only joins and openings", () => {
     expectOk(await join(w, baker, campaign, second));
     // The paused admin changed the parameters once: they are at version 1 (Sprint 03).
     expectOk((await openPriceCampaign(w, creator, { expectedParamsVersion: 1 })).sent);
-    expectOk((await openPriceCampaign(w, other, { tier: P.Tier.None, expectedParamsVersion: 1 })).sent);
+    expectOk((await tryHouseOpen(w, other, { expectedParamsVersion: 1 })).sent);
   });
 });

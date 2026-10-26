@@ -1,10 +1,11 @@
 /**
- * Purpose: seed a cluster with example campaigns opened free by a team key (Sprint 05 DoD), one per kind that can
- *          open there: a price campaign above and one below (targets placed from the live sponsored price, past
- *          row 3's distance), a burn campaign on a fresh mint, and, when a real account is given (or captured, on
- *          the local surfnet), locked liquidity and a stake pool. `StakeAtLeast` stays closed in this build.
- * Version: 0.2.0
- * Sprint:  05 (SDK and the devnet cycle), lane OPS; replaces the USDC seed of the frozen program
+ * Purpose: seed a cluster with example campaigns opened free by a team key (Sprint 05 DoD), house campaigns since
+ *          Sprint 25 (`house_open_campaign`), one per kind that can open there: a price campaign above and one below
+ *          (targets placed from the live sponsored price, past row 3's distance), a burn campaign on a fresh mint, and,
+ *          when a real account is given (or captured, on the local surfnet), locked liquidity and a stake pool.
+ *          `StakeAtLeast` stays closed in this build.
+ * Version: 0.2.1 (Sprint 25: house openings)
+ * Sprint:  05 (SDK and the devnet cycle), lane OPS; replaces the USDC seed of the frozen program; 25
  *
  *   bun run seed:devnet                                        # the local offline surfnet (default)
  *   bun run seed:devnet -- --cluster devnet [--damm-pool <address>] [--stake-pool <address>]
@@ -24,13 +25,12 @@ import {
   readStakePool,
   sponsoredPriceAddress,
 } from "@brot/sdk/read";
-import { buildOpenCampaign, randomCampaignId, type OpenCampaignArgs } from "@brot/sdk/tx";
+import { buildHouseOpenCampaign, randomCampaignId, type FreeOpeningArgs } from "@brot/sdk/tx";
 
 import { check, openSession, SOL, step, type Session } from "./devnet";
 import { burnMint } from "./validator/cycle-open";
 import { account, clock, expectOk, send } from "./validator/rpc";
 import { FIXTURES } from "./validator/world";
-import { Tier } from "@brot/sdk/read";
 
 const DAY = 86_400n;
 const { values: o } = parseArgs({
@@ -38,19 +38,14 @@ const { values: o } = parseArgs({
   options: { "damm-pool": { type: "string" }, "stake-pool": { type: "string" } },
 });
 
-type Spec = Omit<OpenCampaignArgs, "id" | "tier" | "maxLamports" | "expectedParamsVersion">;
+type Spec = Omit<FreeOpeningArgs, "id" | "expectedParamsVersion">;
 
-/** Opens one free team campaign and prints where it lives. */
+/** Opens one free house campaign by the team key and prints where it lives. */
 async function open(s: Session, label: string, spec: Spec, metricAccount?: Address) {
   const config = await s.config();
-  const args = {
-    ...spec,
-    id: randomCampaignId(),
-    tier: Tier.None,
-    maxLamports: 0n,
-    expectedParamsVersion: config.paramsVersion,
-  };
-  const ix = await buildOpenCampaign({ creator: s.team, args, metricAccount });
+  const args = { ...spec, id: randomCampaignId(), expectedParamsVersion: config.paramsVersion };
+  const questionGridSecs = config.schedule.questionDeadlineGridSecs;
+  const ix = await buildHouseOpenCampaign({ opener: s.team, args, metricAccount, questionGridSecs });
   const sent = expectOk(await send(s.rpc, s.team, [ix]), label);
   check(
     sent.events[0]?.name === "CampaignOpened",

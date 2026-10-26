@@ -13,7 +13,8 @@ import { type Address } from "@solana/kit";
 
 import { join, newId, readCampaign } from "./flows";
 import * as I from "./instructions";
-import { FREE, openingWorld, otherKind, type OpeningWorld } from "./opening";
+import * as I25 from "./instructions-25";
+import { openingWorld, otherKind, type OpeningWorld } from "./opening";
 import * as P from "./program";
 import { fixtureBytes, setFixture, setRawAccount } from "./readers";
 import { expectError, expectOk, fundedWallet, now, send, setTime, type Sent } from "./setup";
@@ -43,9 +44,10 @@ async function openGraduation(w: OpeningWorld, withConfig = true, shift = 0n) {
   const pool = writePool(w);
   const config = setFixture(w.client, "dbc-config-85sol").address;
   const deadlineAt = now(w.client) + 7n * P.DAY + shift;
-  const args = { id: newId(), feedId: new Uint8Array(32), deadlineAt, ...otherKind(5, THRESHOLD), ...FREE };
+  const args = { id: newId(), feedId: new Uint8Array(32), deadlineAt, maxLamports: 0n, ...otherKind(5, THRESHOLD) };
   const slots = { metric: pool, curveConfig: withConfig ? config : undefined };
-  const sent = await send(w, [await I.openCampaignIx(w.team, args as I.OpenArgs, slots)]);
+  // Sprint 25: a team key's free opening is a house opening, the same rows of the reader.
+  const sent = await send(w, [await I25.houseOpenIx(w.team, args as I.OpenArgs, slots)]);
   return { sent, pool, deadlineAt, campaign: await P.campaignPda(args.id) };
 }
 

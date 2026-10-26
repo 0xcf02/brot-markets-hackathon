@@ -1,13 +1,15 @@
 /**
- * Purpose: Sprint 24's 15-minute PriceTouch market on Surfpool's mainnet fork (V5-PROGRAM-SPEC section 5.4): a team
- *          campaign on SOL/USD's sponsored account with its deadline 15 minutes out stores the entry close and the 6:1
+ * Purpose: Sprint 24's 15-minute PriceTouch market on Surfpool's mainnet fork (V5-PROGRAM-SPEC section 5.4), and since
+ *          Sprint 25 the house opening's run (spec 1.0 section 11): the house opener opens a campaign on SOL/USD's
+ *          sponsored account with its deadline 15 minutes out, nothing paid, which stores the entry close and the 6:1
  *          review window the schedule computes; a baker joins each side; a join after the entry close is refused; once
- *          the 60 s proof delay has passed a fresh price below the target records NO; the joins are tallied, the team
- *          confirms, the NO baker is paid the pot, and the campaign closes with its question marker. Meanwhile the
- *          account is read every 10 s on mainnet (read only, `getAccountInfo`; nothing is sent to any cluster) to
- *          measure Pyth's cadence against the 60 s proof delay and the 600 s `StaleFeed` floor.
- * Version: 0.0.1
- * Sprint:  24 (core rules). Run `bun run scripts/surfpool/hyper-short.ts` after `bun run build:program`, with
+ *          the 60 s proof delay has passed a fresh price below the target records NO; the joins are tallied, a team key
+ *          (not the opener) confirms, the NO baker is paid the pot, `collect_fee` moves Brot's fee and the house share to
+ *          the fee vault (I12′), and the campaign closes with its question marker, its rents back to the opener
+ *          (I14′). Meanwhile the account is read every 10 s on mainnet (read only, `getAccountInfo`; nothing is sent to
+ *          any cluster) to measure Pyth's cadence against the 60 s proof delay and the 600 s `StaleFeed` floor.
+ * Version: 0.0.2 (Sprint 25: the house opener's campaign, its share collected for Brot)
+ * Sprint:  24 (core rules); 25. Run `bun run scripts/surfpool/hyper-short.ts` after `bun run build:program`, with
  *          `surfpool` on PATH (or SURFPOOL_BIN); it takes about 17 minutes. Any failed check exits 1.
  */
 import { type Address, type KeyPairSigner } from "@solana/kit";
@@ -73,7 +75,7 @@ async function run(s: Surfnet) {
   const authority = await C.fundedSigner(rpc, 10n);
   const installed = await installProgram(rpc, authority.address);
   say("program", `${P.PROGRAM_ID} installed: ${installed.bytes} bytes, sha256 ${installed.sha256}`);
-  const { teamKey } = await C.configureProgram(rpc, authority);
+  const { teamKey, opener } = await C.configureProgram(rpc, authority);
   await M.adoptModelForUpgradedReceiver(rpc);
 
   // A fresh SOL/USD price for the opening (it reads SOL/USD for the minimum entry too), 0.05% wide.
@@ -82,12 +84,12 @@ async function run(s: Surfnet) {
   const conf = p0 / 2_000n > 0n ? p0 / 2_000n : 1n;
   await M.stampPrice(rpc, { label: "fresh for the opening", address: SOL_USD, price: p0, conf, fetchBeforeUse: true });
 
-  // The 15-minute market: SOL/USD 5% above the price, by a team key, free.
+  // The 15-minute market: SOL/USD 5% above the price, by the house opener, free (`house_open_campaign`).
   const target = (p0 * 105n) / 100n;
   const deadlineAt = (await clock(rpc)).unixTimestamp + DURATION + LANDING;
   const terms = { feedId: P.SOL_USD_FEED_ID, direction: P.Direction.Above, target, deadlineAt };
-  const opened = await C.openTeamPriceCampaign(rpc, authority, teamKey, terms);
-  C.expectOk(opened.sent, "user_open_campaign");
+  const opened = await C.openHousePriceCampaign(rpc, authority, opener, terms);
+  C.expectOk(opened.sent, "house_open_campaign");
   const { campaign } = opened;
   const stored = await C.readCampaign(rpc, campaign);
   const [opensAt, closeAt] = [stored.opens_at as bigint, stored.entries_close_at as bigint];
@@ -141,14 +143,29 @@ async function run(s: Surfnet) {
   C.expectEqual("NO baker's payout", await paid(rpc, authority, campaign, no.address), final.distributable);
   C.expectEqual("YES baker's payout", await paid(rpc, authority, campaign, yes.address), 0n);
   say("paid", `the NO baker was paid ${sol(final.distributable as bigint)}; the YES baker nothing`);
-  // A team key's free campaign (House) has no creator share: finalize settled it. Brot's fee, the prize, the close.
+  // A house campaign's share is Brot's (I12′): `collect_fee` moves it to the fee vault with the fee and marks it
+  // settled. Then the prize (none) and the close, its rents back to the house opener (I14′).
   const [creator, rentPayer] = [final.creator as Address, final.rent_payer as Address];
+  C.expectEqual("creator", creator, opener.address);
+  C.expectEqual("rent_payer", rentPayer, opener.address);
+  const share = final.creator_share as bigint;
+  C.expectThat(share > 0n, "a split house campaign computes its share at house_share_bps");
+  const feeVault = await P.feeVaultPda();
+  const vaultBefore = (await account(rpc, feeVault))!.lamports;
+  C.expectOk(await send(rpc, authority, [await B.buildCollectFee({ campaign })]), "collect_fee");
+  const kept = (final.fee_total as bigint) - (final.creator_share_from_fee as bigint);
+  C.expectEqual("fee vault growth", (await account(rpc, feeVault))!.lamports - vaultBefore, kept + share);
+  say("collect", `Brot's fee ${sol(kept)} and the house share ${sol(share)} to the fee vault`);
+  const openerBefore = (await account(rpc, opener.address))!.lamports;
   for (const ix of [
-    await B.buildCollectFee({ campaign }),
     await B.buildSettlePrize({ campaign, recipient: creator }),
     await B.buildCloseCampaign({ campaign, rentPayer, question: final.question as Address }),
   ])
     C.expectOk(await send(rpc, authority, [ix]), "settlement");
+  C.expectThat(
+    (await account(rpc, opener.address))!.lamports > openerBefore,
+    "the rents did not go back to the opener",
+  );
   const gone = [campaign, final.question as Address].map(async (a) => (await account(rpc, a)) === null);
   C.expectThat((await Promise.all(gone)).every(Boolean), "the campaign or its question marker is still open");
   say("closed", `the campaign and its question marker ${final.question} are closed`);

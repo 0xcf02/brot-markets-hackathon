@@ -5,9 +5,9 @@
  *          the program's actual errors. Row 6 has no refusal: the fees and the share are read from the program, never
  *          typed. tests/site/open-refusals.test.ts checks every error with a row has its message here, and sends each
  *          refused case straight to the program.
- * Version: 0.5.0 (Sprint 24: the tier, the duplicate question, the schedule's bounds, SOL/USD read by every opening;
- *          0.4.0, the sixth kind in the box)
- * Sprint:  19 (site: open a campaign); the sixth kind (`DbcGraduated`); 24
+ * Version: 0.5.1 (Sprint 25: a team key refused; 0.5.0, Sprint 24: the tier, the duplicate question, the schedule's
+ *          bounds, SOL/USD read by every opening; 0.4.0, the sixth kind in the box)
+ * Sprint:  19 (site: open a campaign); the sixth kind (`DbcGraduated`); 24; 25
  */
 import type { BrotErrorName } from "@brot/sdk/read";
 
@@ -173,6 +173,12 @@ export const REFUSALS: Partial<Record<BrotErrorName, RefusalCopy>> = {
     "box",
     "Paused",
     "The team paused entries and new campaigns. Payouts and refunds continue. Try again when they resume.",
+  ),
+  // Sprint 25: a team key opens only house campaigns (`house_open_campaign`), refused before the pause.
+  TeamKeyOpensHouse: fixed(
+    "box",
+    "Team key",
+    "A team key opens only house campaigns, never from this box. Connect another wallet to open one here.",
   ),
   TooManyOpenCampaigns: fixed(
     "box",

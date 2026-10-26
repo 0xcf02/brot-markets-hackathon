@@ -196,11 +196,11 @@ export type UserOpenWithCreditInput<
   TAccountEventAuthority extends InstructionAccountInput = InstructionAccountInput,
   TAccountProgram extends InstructionAccountInput = InstructionAccountInput,
 > = {
-  /** A creator with credits, never a team key; pays the rents */
+  /** A creator with credits, never a team key (TeamKeyOpensHouse); pays the rents */
   creator: TAccountCreator;
   /** GlobalConfig: the valve, the tier table and the switch */
   config: TAccountConfig;
-  /** The creator's OpeningCredits: one credit of the tier consumed */
+  /** The creator's OpeningCredits, PDA ["credits", creator]: one credit of the tier consumed */
   credits: TAccountCredits;
   /** Campaign, PDA ["campaign", id], created */
   campaign: TAccountCampaign;
@@ -349,11 +349,11 @@ export type ParsedUserOpenWithCreditInstruction<
 > = {
   programAddress: Address<TProgram>;
   accounts: {
-    /** A creator with credits, never a team key; pays the rents */
+    /** A creator with credits, never a team key (TeamKeyOpensHouse); pays the rents */
     creator: TAccountMetas[0];
     /** GlobalConfig: the valve, the tier table and the switch */
     config: TAccountMetas[1];
-    /** The creator's OpeningCredits: one credit of the tier consumed */
+    /** The creator's OpeningCredits, PDA ["credits", creator]: one credit of the tier consumed */
     credits: TAccountMetas[2];
     /** Campaign, PDA ["campaign", id], created */
     campaign: TAccountMetas[3];

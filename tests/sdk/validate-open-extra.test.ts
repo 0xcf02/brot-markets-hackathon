@@ -1,19 +1,21 @@
 /**
  * Purpose: A-10 / X0.7, SDK half: the cases of the program's own tests the first parity files left out
  *          (Sprint 05 closure review), each fed to `validateOpenCampaign` and to the program with the same
- *          verdict: the terms named before the duration; a team key's free opening, which reads no SOL/USD
- *          (stale, or any account in the slot) while its own SOL/USD campaign still checks its price; the
- *          stake pool under another owner, as a validator list or truncated; a DAMM v2 pool with another
- *          discriminator. Slot and data-format refusals stay out: the SDK's builders cannot produce them.
- * Version: 0.1.0
- * Sprint:  05 (SDK)
+ *          verdict: the terms named before the duration; the SOL/USD slot (stale, or any other account in it),
+ *          and a SOL/USD campaign, which checks the same account as its metric first; the stake pool under another
+ *          owner, as a validator list or truncated; a DAMM v2 pool with another discriminator. Slot and data-format
+ *          refusals stay out: the SDK's builders cannot produce them. Since Sprint 25 a team key opens only house
+ *          campaigns (tests/brot/open-campaign-team.test.ts reads their SOL/USD), so every case is a wallet's paid
+ *          opening.
+ * Version: 0.1.1 (Sprint 25: a wallet's paid opening, no longer a team key's free one)
+ * Sprint:  05 (SDK); 25
  */
 import { describe, test } from "bun:test";
 import { generateKeyPairSigner, type Address } from "@solana/kit";
 
 import { loafOnly, SOL_PRICE, tier } from "../brot/flows";
 import * as I from "../brot/instructions";
-import { FREE, openingWorld, otherKind, STALE } from "../brot/opening";
+import { openingWorld, otherKind, STALE } from "../brot/opening";
 import * as P from "../brot/program";
 import {
   DAMM_OFFSETS,
@@ -37,17 +39,16 @@ describe("sdk refuses at least what the program refuses: the cases added at clos
     await expectParity(w, w.creator, "CreationParamsChanged", short);
   });
 
-  test("a team key's free opening reads SOL/USD too (the minimum entry); its own SOL/USD campaign checks it", async () => {
+  test("the SOL/USD slot: stale, or another account; a SOL/USD campaign checks it as its metric first", async () => {
     const w = await openingWorld();
     setPriceAccount(w.client, P.SOL_USD_ACCOUNT, "pyth-sol-usd-devnet", { publishTime: STALE });
-    await expectParity(w, w.team, "SolUsdStale", FREE);
     await expectParity(w, w.creator, "SolUsdStale");
-    await expectParity(w, w.team, "SolUsdAccountMismatch", FREE, { solUsd: P.SYSTEM_PROGRAM_ID });
     const fresh = await openingWorld();
-    const below = { ...FREE, feedId: P.SOL_USD_FEED_ID, direction: P.Direction.Below, target: (SOL_PRICE * 9n) / 10n };
-    await expectParity(fresh, fresh.team, "accepted", below);
+    await expectParity(fresh, fresh.creator, "SolUsdAccountMismatch", {}, { solUsd: P.SYSTEM_PROGRAM_ID });
+    const below = { feedId: P.SOL_USD_FEED_ID, direction: P.Direction.Below, target: (SOL_PRICE * 9n) / 10n };
+    await expectParity(fresh, fresh.creator, "accepted", below);
     setPriceAccount(fresh.client, P.SOL_USD_ACCOUNT, "pyth-sol-usd-devnet", { publishTime: STALE });
-    await expectParity(fresh, fresh.team, "PriceStale", below);
+    await expectParity(fresh, fresh.creator, "PriceStale", below);
   });
 
   test("the stake pool under another owner, as a validator list, or truncated", async () => {
@@ -56,9 +57,9 @@ describe("sdk refuses at least what the program refuses: the cases added at clos
     setMainnetEpochSchedule(w.client);
     setClock(w.client, { epoch, slot: epoch * 432_000n + 1_000n });
     const target = u64At("stakepool-jitosol", STAKE_POOL_OFFSETS.totalLamports) * 2n;
-    const args = { ...otherKind(P.ReaderKind.StakePoolTvlAtLeast, target, { epoch: epoch + 1n }), ...FREE };
+    const args = otherKind(P.ReaderKind.StakePoolTvlAtLeast, target, { epoch: epoch + 1n });
     const open = (expected: "ReaderWrongOwner" | "ReaderBadLayout", metric: Address) =>
-      expectParity(w, w.team, expected, args, { metric });
+      expectParity(w, w.creator, expected, args, { metric });
     await open(
       "ReaderWrongOwner",
       setFixture(w.client, "stakepool-jitosol", { owner: P.SPL_TOKEN_PROGRAM_ID }).address,
@@ -84,7 +85,7 @@ describe("sdk refuses at least what the program refuses: the cases added at clos
       Uint8Array.from(bytes, (b, i) => (i === 0 ? b ^ 1 : b)),
       P.DAMM_V2_PROGRAM_ID,
     );
-    const args = { ...otherKind(P.ReaderKind.DammV2LockedAtLeast, lock * 2n), ...FREE };
-    await expectParity(w, w.team, "ReaderBadLayout", args, { metric: flipped });
+    const args = otherKind(P.ReaderKind.DammV2LockedAtLeast, lock * 2n);
+    await expectParity(w, w.creator, "ReaderBadLayout", args, { metric: flipped });
   });
 });

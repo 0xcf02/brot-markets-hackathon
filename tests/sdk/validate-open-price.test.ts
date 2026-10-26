@@ -3,8 +3,8 @@
  *          tests/brot/open-campaign-refuses.test.ts feeds to the program is fed to `validateOpenCampaign`
  *          too, and both must refuse with the same error (rows 1 to 5, the terms the creator saw, the
  *          pause), or both accept with the same charge. Filter: "sdk refuses at least what the program refuses".
- * Version: 0.1.0
- * Sprint:  05 (SDK)
+ * Version: 0.1.1 (Sprint 25: a team key refused before the terms and the pause)
+ * Sprint:  05 (SDK); 25
  */
 import { describe, test } from "bun:test";
 import { address } from "@solana/kit";
@@ -94,18 +94,18 @@ describe("sdk refuses at least what the program refuses", () => {
     await expectParity(w, w.creator, "accepted", at(90n * P.DAY, { expectedParamsVersion: 1 }));
   });
 
-  test("the terms the creator saw, then the pause before them, for a wallet and a team key", async () => {
+  test("the terms the creator saw, then the pause before them; a team key refused before both", async () => {
     const w = await openingWorld();
     expectOk(await send(w, [await I.setTiersIx(w.admin, loafOnly(tier(500n, 9_000, 40)))]));
     for (const expectedParamsVersion of [0, 2]) {
       await expectParity(w, w.creator, "CreationParamsChanged", { expectedParamsVersion });
     }
-    await expectParity(w, w.team, "CreationParamsChanged", { tier: P.Tier.None, maxLamports: 0n });
+    // Sprint 25: a team key opens only house campaigns, refused before the terms and the pause.
+    await expectParity(w, w.team, "TeamKeyOpensHouse", { tier: P.Tier.None, maxLamports: 0n });
     expectOk(await send(w, [await I.pauseEntriesIx(w.team)]));
     await expectParity(w, w.creator, "OpenWhilePaused", { expectedParamsVersion: 1 });
-    await expectParity(w, w.team, "OpenWhilePaused", { tier: P.Tier.None, maxLamports: 0n, expectedParamsVersion: 1 });
+    await expectParity(w, w.team, "TeamKeyOpensHouse", { expectedParamsVersion: 1 });
     expectOk(await send(w, [await I.resumeEntriesIx(w.admin)]));
     await expectParity(w, w.creator, "accepted", { expectedParamsVersion: 1 });
-    await expectParity(w, w.team, "accepted", { tier: P.Tier.None, maxLamports: 0n, expectedParamsVersion: 1 });
   });
 });

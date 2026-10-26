@@ -1,10 +1,10 @@
 /**
  * Purpose: what each payout of the reference model pays once the snapshot is taken (TP sections 3.4.7, 3.4.16):
  *          an entry (its early share by mode, plus its late refund), the fee Brot collects, the prize back to the
- *          opener and the creator's share; and I9 as a property of the payout rule. Split out of invariant-model.ts
- *          and invariant-checks.ts.
- * Version: 0.1.0
- * Sprint:  04 (contract freeze, lane E); 14 (lane INV14: the no-entry refund keeps the 10%, founder answer 8)
+ *          opener and the creator's share, a house campaign's going to Brot with the fee (I12′, Sprint 25); and I9 as a
+ *          property of the payout rule. Split out of invariant-model.ts and invariant-checks.ts.
+ * Version: 0.1.1 (Sprint 25: the house share; 0.1.0, Sprint 14: the no-entry refund keeps the 10%)
+ * Sprint:  04 (contract freeze, lane E); 14 (lane INV14: the no-entry refund keeps the 10%, founder answer 8); 25
  */
 import {
   HOUSE_REASONS,
@@ -36,11 +36,11 @@ export function entryPayout(c: ModelCampaign, baker: string): bigint {
 /** A refund returns the 10% only for a house failure with someone in the pot (P-4; founder answer 8). */
 const refundsFee = (c: ModelCampaign) => HOUSE_REASONS.has(c.voidReason) && c.joins.length > 0;
 
-/** What `collect_fee` moves to the fee vault. */
+/** What `collect_fee` moves to the fee vault: a house campaign's share with the fee (Sprint 25). */
 export function collectDue(c: ModelCampaign): bigint {
   const s = c.snapshot;
   if (!s) return 0n;
-  if (s.mode === "Split") return s.fee - s.fromFee + c.openingFee;
+  if (s.mode === "Split") return s.fee - s.fromFee + c.openingFee + houseShareOf(c);
   if (s.mode === "OneSided") return s.oneSidedFees + c.openingFee;
   return refundsFee(c) ? 0n : c.openingFee;
 }
@@ -53,9 +53,15 @@ export function prizeDue(c: ModelCampaign): bigint {
   return c.prize + (refundsFee(c) ? c.openingFee : 0n);
 }
 
-/** The creator's share (P-1: none on a void, a one-sided pot or a team opening). */
-export const shareDue = (c: ModelCampaign) =>
+/** The share the snapshot computed (P-1: none on a void or a one-sided pot), whoever it goes to. */
+export const shareOf = (c: ModelCampaign) =>
   c.snapshot?.mode === "Split" ? c.snapshot.fromPot + c.snapshot.fromFee : 0n;
+
+/** The creator's share, `settle_creator_share`'s: none for a house campaign, whose share is Brot's (I12′). */
+export const shareDue = (c: ModelCampaign) => (c.origin === "House" ? 0n : shareOf(c));
+
+/** A house campaign's share, which `collect_fee` moves to the fee vault with the fee (I12′). */
+export const houseShareOf = (c: ModelCampaign) => (c.origin === "House" ? shareOf(c) : 0n);
 
 export const winnersOf = (c: ModelCampaign) => c.snapshot?.winners ?? 0;
 

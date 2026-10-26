@@ -2,10 +2,11 @@
  * Purpose: A-10 / X0.7 for the sixth kind (`DbcGraduated`): every refusal of its rows 2 and 3, the canonical arguments
  *          and an opening that passes, fed to both the program in LiteSVM and `validateOpenCampaign`, with the same
  *          verdict, on the Meteora DBC pools and configs captured from mainnet. A missing config is refused by the
- *          program with `NotEnoughAccountKeys`, which has no code, and by the SDK as the caller's error; a build that
- *          config that switches the kind off (`kinds_enabled`, Sprint 24) is refused at row 1.
- * Version: 0.1.1 (Sprint 24: the kind switch read from the config)
- * Sprint:  the sixth kind, after 05 (docs/technical/meteora-readers-plan.md)
+ *          program with `NotEnoughAccountKeys`, which has no code, and by the SDK as the caller's error; a config that
+ *          switches the kind off (`kinds_enabled`, Sprint 24) is refused at row 1. Every case is a wallet's paid
+ *          opening since Sprint 25 (a team key opens only house campaigns).
+ * Version: 0.1.2 (Sprint 25: a wallet's paid opening; 0.1.1, Sprint 24: the kind switch read from the config)
+ * Sprint:  the sixth kind, after 05 (docs/technical/meteora-readers-plan.md); 25
  */
 import { describe, expect, test } from "bun:test";
 import { generateKeyPairSigner, type Address } from "@solana/kit";
@@ -13,7 +14,7 @@ import { generateKeyPairSigner, type Address } from "@solana/kit";
 import type { BrotErrorName } from "../brot/errors";
 import { DEFAULT_SWITCHES } from "../brot/flows";
 import * as I from "../brot/instructions";
-import { FREE, openArgs, openingWorld, otherKind, type OpeningWorld } from "../brot/opening";
+import { openArgs, openingWorld, otherKind, type OpeningWorld } from "../brot/opening";
 import * as P from "../brot/program";
 import { fixtureBytes, setFixture, setRawAccount } from "../brot/readers";
 import { expectOk, now, send } from "../brot/setup";
@@ -26,7 +27,7 @@ const MOST_RAISED = T85 - T85 / 10n;
 const RAISED_AT = 240;
 const STAGE_AT = 308;
 
-/** A team key's free graduation opening of `pool` with `config` after the nine slots, through both. */
+/** A wallet's paid graduation opening of `pool` with `config` after the listed slots, through both. */
 const parity = (
   w: OpeningWorld,
   expected: BrotErrorName | "accepted",
@@ -34,14 +35,7 @@ const parity = (
   config: Address,
   target: bigint,
   over: Partial<I.OpenArgs> = {},
-) =>
-  expectParity(
-    w,
-    w.team,
-    expected,
-    { ...otherKind(DBC, target, over), ...FREE },
-    { metric: pool, curveConfig: config },
-  );
+) => expectParity(w, w.creator, expected, otherKind(DBC, target, over), { metric: pool, curveConfig: config });
 
 /** The captured fixture `name`, at its own address, with `edit` applied to its bytes. */
 const fixture = (w: OpeningWorld, name: string, edit?: (view: DataView) => void) =>
@@ -106,15 +100,15 @@ describe("sdk refuses at least what the program refuses: the graduation kind", (
   test("a missing config is the caller's error in the SDK; a config that switches the kind off refuses it", async () => {
     const w = await openingWorld();
     const [pool, curveConfig] = [fixture(w, "dbc-pool-stage0"), fixture(w, "dbc-config-85sol")];
-    const args = openArgs(w, { ...otherKind(DBC, T85), ...FREE });
-    const missing = sdkVerdict(w, w.team, args, { metric: pool });
+    const args = openArgs(w, otherKind(DBC, T85));
+    const missing = sdkVerdict(w, w.creator, args, { metric: pool });
     await expect(missing).rejects.toThrow("DbcGraduated needs the pool's config account");
     const off = { ...DEFAULT_SWITCHES, kinds_enabled: DEFAULT_SWITCHES.kinds_enabled & ~(1 << DBC) };
     expectOk(await send(w, [await I.setSwitchesIx(w.admin, off)]));
-    const switchedOff = await sdkVerdict(w, w.team, args, { metric: pool, curveConfig });
+    const switchedOff = await sdkVerdict(w, w.creator, args, { metric: pool, curveConfig });
     expect(switchedOff.ok ? "accepted" : switchedOff.refusal.errorName).toBe("ReaderKindNotOpen");
     expectOk(await send(w, [await I.setSwitchesIx(w.admin, DEFAULT_SWITCHES)]));
-    const opens = await sdkVerdict(w, w.team, args, { metric: pool, curveConfig });
+    const opens = await sdkVerdict(w, w.creator, args, { metric: pool, curveConfig });
     expect(opens.ok).toBe(true);
   });
 });

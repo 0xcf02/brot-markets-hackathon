@@ -4,12 +4,13 @@
  *          after each one against the reference model. Needs the program binary (target/deploy/brot_markets.so).
  *          `INVARIANT_SEED` and `INVARIANT_OPERATIONS` replay another seed or length without editing the file. Since
  *          Sprints 14 and 15 share a branch, the run carries both; the default seed must draw every kind of operation
- *          and reach each case of the sealed entry (`MUST_REACH`).
- * Version: 0.2.2 (Sprint 24: I19, the duplicate question and the creator's cancel; 0.2.1, Sprint 23's scaffold
- *          review: a team key's paid opening and its exit; 0.2.0, Sprint 14: the contest,
- *          the re-read, the admin's decision, the lapse, the tally, the links; D2; Sprint 15: the sealed entry, its
- *          held fee, SOL sent by hand to a SealedFee, the close that waits for it)
- * Sprint:  04 (contract freeze, lane E); 14 (lane INV14); 15 (lane INV15, with Sprint 14 in one branch)
+ *          and reach each case of the sealed entry, and since Sprint 25 of the house and credit openings, the Levain
+ *          credits and a team act on its own campaign (`MUST_REACH`: I7′, I10′, I12′, I14′, I18).
+ * Version: 0.2.3 (Sprint 25: house campaigns and Levain credits; 0.2.2, Sprint 24: I19, the duplicate question and the
+ *          creator's cancel; 0.2.1, Sprint 23's scaffold review; 0.2.0, Sprint 14: the contest, the re-read, the
+ *          admin's decision, the lapse, the tally, the links; D2; Sprint 15: the sealed entry, its held fee, SOL sent
+ *          by hand to a SealedFee, the close that waits for it)
+ * Sprint:  04 (contract freeze, lane E); 14 (lane INV14); 15 (lane INV15, with Sprint 14 in one branch); 24; 25
  */
 import { describe, expect, test } from "bun:test";
 
@@ -34,12 +35,14 @@ export const OPERATIONS = Number(process.env.INVARIANT_OPERATIONS ?? 2_000);
 
 /** Every kind of operation of both sprints' runs: the default seed draws each at least once. */
 export const KINDS = [
-  ...["openPaid", "openTeam", "join", "pause", "resume", "hand", "advance", "drain", "fund", "sweep"],
+  ...["openPaid", "join", "pause", "resume", "hand", "advance", "drain", "fund", "sweep"],
   ...["link", "linkOther", "fundLink", "resolveYes", "resolveNo", "resolveStale", "tally", "confirm", "void"],
   ...["finalize", "contest", "reread", "decide", "settle", "collect", "share", "prize", "close"],
   ...["sealed", "handSealed", "sealedSettle"],
   // Sprint 24: the creator's cancel.
   "cancel",
+  // Sprint 25: the house's and a credit's openings, a team key's refused paid one, the credits' grants and closes.
+  ...["openHouse", "openCredit", "openTeamPaid", "creditsSet", "creditsClose"],
 ];
 /**
  * What the default seed's run must reach at least once (Sprint 15): a sealed entry and each of its refusals, a held fee
@@ -52,10 +55,18 @@ export const MUST_REACH = [
   ...[/^sealed EntryTotalMismatch$/, /^sealedSettle-refunded ok$/, /^sealedSettle-kept ok$/],
   ...[/^sealedSettle NotFinalized$/, /^sealedSettle WrongSponsor$/, /^sealedSettle AlreadySettled$/],
   ...[/^close SealedFeesOpen$/, /^handSealed-funded ok$/, /^handSealed-live ok$/],
-  // Sprint 23's scaffold review: a team key's paid opening, its valve slot taken and released (I7′).
-  ...[/^openTeamPaid ok$/],
   // Sprint 24: a question asked twice while its marker lives (I19), and the cancel, its two refusals and its exit (I7′).
-  ...[/^open(Paid|Team) DuplicateQuestion$/, /^cancel ok$/, /^cancel NotCreator$/, /^cancel CancelAfterEntry$/],
+  ...[/^open(Paid|House|Credit) DuplicateQuestion$/, /^cancel ok$/, /^cancel NotCreator$/, /^cancel CancelAfterEntry$/],
+  // Sprint 25: a team key opens only house campaigns, and judges none it opened; the house opens and cancels (I7′,
+  // I10′); a house share leaves with the fee (I12′); a KOL's credit is spent, refused without one or once expired, and
+  // burned on a cancel (I18); the record's grants and closes with each refusal (I14′).
+  ...[/^openTeamPaid TeamKeyOpensHouse$/, /^(confirm|void|contest) TeamActOnOwnCampaign$/],
+  ...[/^openHouse ok$/, /^openHouse NotHouseOpener$/, /^openHouse OpenWhilePaused$/, /^collect-house ok$/],
+  ...[/^cancel-house ok$/, /^cancel NotHouseOpener$/, /^cancel-credit ok$/],
+  ...[/^openCredit ok$/, /^openCredit NoCredit$/, /^openCredit CreditsExpired$/, /^openCredit OpenWhilePaused$/],
+  ...[/^creditsSet-new ok$/, /^creditsSet ok$/, /^creditsSet NotCreditsAuthority$/, /^creditsSet CreditsAboveCeiling$/],
+  ...[/^creditsSet CreditsRevisionMismatch$/, /^creditsClose ok$/, /^creditsClose-expired ok$/],
+  ...[/^creditsClose CreditsNotClosable$/, /^creditsClose RentPayerNotStored$/, /^creditsClose NotCreditsAuthority$/],
 ];
 
 /**
@@ -135,10 +146,13 @@ describe("money invariants", () => {
     if (SEED === 0x0b_ad_c0de && OPERATIONS === 2_000) {
       const missed = MUST_REACH.filter((want) => !h.trace.some((line) => want.test(line))).map(String);
       const pausedSettle = [...h.pausedOk.keys()].some((label) => label.startsWith("sealedSettle-"));
-      // Sprint 23's scaffold review: a team key's paid campaign with entries reaches a snapshot exit (I7′, P-3).
-      const paidTeamExit = [...h.exits.keys()].some((key) => key.includes(" paid-team entries"));
-      expect({ undrawn, missed, pausedSettle, paidTeamExit }).toEqual({
-        ...{ undrawn: [], missed: [], pausedSettle: true, paidTeamExit: true },
+      // Sprint 25: a credit and a house campaign with entries each reach a snapshot exit (I7′), and a grant runs while
+      // paused, no new money (I10′).
+      const exits = [...h.exits.keys()];
+      const freeExits = ["credit", "house"].filter((o) => exits.some((key) => key.includes(` ${o} entries`)));
+      const pausedGrant = [...h.pausedOk.keys()].some((label) => label.startsWith("creditsSet"));
+      expect({ undrawn, missed, pausedSettle, freeExits, pausedGrant }).toEqual({
+        ...{ undrawn: [], missed: [], pausedSettle: true, freeExits: ["credit", "house"], pausedGrant: true },
       });
     }
   }, 600_000);

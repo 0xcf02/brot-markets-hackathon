@@ -4,8 +4,10 @@
  *          instruction encodes to the kit's bytes and slots, every account and event decodes as the
  *          kit decodes it. With the program (Wave 2): admin_set_team built by Codama runs in LiteSVM
  *          and Codama's generated fetch decodes GlobalConfig as tests/brot/structs.ts does.
- * Version: 0.0.4 (Sprint 24: the creator's cancel; 0.0.3, Sprint 23's scaffold: the seventeen stubs, ./codama-stubs.ts)
- * Sprint:  02 (pot core on Pinocchio), lane F; the five instructions of the scaffold of Sprints 14–15 (2026-10-13); 23
+ * Version: 0.0.5 (Sprint 25: the four built, ./codama-25.ts; 0.0.4, the creator's cancel; 0.0.3, Sprint 23's
+ *          scaffold: the seventeen stubs, ./codama-stubs.ts)
+ * Sprint:  02 (pot core on Pinocchio), lane F; the five instructions of the scaffold of Sprints 14–15 (2026-10-13); 23;
+ *          25
  */
 import { describe, expect, test } from "bun:test";
 import { address, generateKeyPairSigner, type Instruction, type ReadonlyUint8Array } from "@solana/kit";
@@ -21,6 +23,7 @@ import {
   initConfig,
   sdkSections,
 } from "./flows";
+import { codamaPairs25 } from "./codama-25";
 import { codamaStubPairs } from "./codama-stubs";
 import { camel, IDL, normalized, sampleBytes } from "./idl";
 import * as I from "./instructions";
@@ -268,8 +271,9 @@ describe("codama client matches the test kit", () => {
         }),
         await I.setKindParamsIx(who, { slots: [9n, 0n, 0n, 0n, 0n, 0n, 0n, 1n] }),
       ],
-      // Sprint 23's scaffold: the seventeen stubs.
+      // Sprint 23's scaffold: the stubs not built yet; Sprint 25's four, built.
       ...(await codamaStubPairs(who)),
+      ...(await codamaPairs25(who)),
     ];
     expect(pairs.length).toBe(IDL.instructions.length);
     for (const [codama, kit] of pairs) {

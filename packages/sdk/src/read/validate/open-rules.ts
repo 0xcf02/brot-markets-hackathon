@@ -1,11 +1,12 @@
 /**
  * Purpose: the opening's rules that read no account, in the program's order: the argument sizes (row 9), row 1's byte
  *          (the kind names a reader), the canonical arguments (a field the kind does not use is zero, D-j), row 4's feed
- *          list and the tier byte; and the rules on the config Sprint 24 adds: the kind's switch, the tier offered and
- *          `Tier.None` for a team key only. Mirrors programs/brot-markets/src/instructions/campaigns/open_campaign/
- *          rules.rs and checks/opening.rs.
- * Version: 0.2.0 (Sprint 24: the tier argument; the kinds switched at run time, `kinds_enabled`)
- * Sprint:  05 (SDK); 24
+ *          list and the tier byte; and the rules on the config: the kind's switch and a paid tier the table offers
+ *          (`Tier.None` for nobody since Sprint 25). Mirrors programs/brot-markets/src/instructions/campaigns/
+ *          open_campaign/rules.rs and checks/opening.rs.
+ * Version: 0.3.0 (Sprint 25: `Tier.None` refused to every signer, a team key refused before it; 0.2.0, Sprint 24: the
+ *          tier argument; the kinds switched at run time, `kinds_enabled`)
+ * Sprint:  05 (SDK); 24; 25
  */
 import { refuse } from "../errors";
 import { allZero, bytesToHex } from "../bytes";
@@ -16,7 +17,7 @@ import { I128_MAX, I128_MIN, I64_MAX, I64_MIN, U64_MAX } from "../math/integers"
 /** The opening's arguments as the program receives them (`OpenCampaignArgs`), every field explicit. */
 export type OpenArgs = {
   id: bigint;
-  /** The tier byte: 0 `None` (a team key's free opening, until Sprint 25), 1 Loaf, 2 Batch, 3 Bakery. */
+  /** The tier byte: 1 Loaf, 2 Batch, 3 Bakery; 0 `None` is refused since Sprint 25 (a free opening is a credit's or the house's). */
   tier: number;
   /** The kind byte; any value 0 to 255 can be sent, only 0 to 5 name a reader. */
   kind: number;
@@ -74,12 +75,13 @@ export function requireKindEnabled(kind: ReaderKind, kindsEnabled: number): void
 }
 
 /**
- * The tier (`checks::tier_none_for_team_only`, `checks::tier_offered`): `None` for a team key only, a paid tier one of
- * the table's first `count` slots, each `TierUnknown`.
+ * The tier (`checks::tier_paid`, `checks::tier_offered`): a paid tier, one of the table's first `count` slots, each
+ * `TierUnknown`. Since Sprint 25 nobody opens free through `user_open_campaign`: a team key is refused first
+ * (`TeamKeyOpensHouse`), and `Tier.None` from anyone else here.
  */
-export function requireTierOffered(tier: Tier, isTeam: boolean, count: number): void {
-  if (tier === Tier.None && !isTeam) refuse("TierUnknown");
-  if (tier !== Tier.None && tier > count) refuse("TierUnknown");
+export function requireTierOffered(tier: Tier, count: number): void {
+  if (tier === Tier.None) refuse("TierUnknown");
+  if (tier > count) refuse("TierUnknown");
 }
 
 /** The two kinds read in a named epoch (`ReaderKind::measured_by_epoch`). */

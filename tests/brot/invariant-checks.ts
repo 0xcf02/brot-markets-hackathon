@@ -1,13 +1,16 @@
 /**
  * Purpose: the money invariants I1 to I15 (TP section 3.4.13) as small functions of the model state and the chain
- *          state, and I19 (one campaign per question, invariant-question.ts, Sprint 24). The randomized test runs them
- *          after every operation; a violation names the invariant and the values that broke it.
- * Version: 0.1.2 (Sprint 24: I19; 0.1.1, Sprints 14 and 15: the share's reserve, the record, the sealed entry)
- * Sprint:  04 (contract freeze, lane E); 14 (lane INV14); 15 (lane INV15); 24
+ *          state, I18 (the Levain credits, invariant-credits.ts, Sprint 25) and I19 (one campaign per question,
+ *          invariant-question.ts, Sprint 24). The randomized test runs them after every operation; a violation names
+ *          the invariant and the values that broke it.
+ * Version: 0.1.3 (Sprint 25: I7′, I12′, I14′ for credit and house openings, and I18; 0.1.2, Sprint 24: I19; 0.1.1,
+ *          Sprints 14 and 15: the share's reserve, the record, the sealed entry)
+ * Sprint:  04 (contract freeze, lane E); 14 (lane INV14); 15 (lane INV15); 24; 25
  */
 import { booked, earlyJoins, joinedTotal, type ModelCampaign, sideTotal, sumOf } from "./invariant-model";
-import { shareDue, winnersOf } from "./invariant-payouts";
+import { shareDue, shareOf, winnersOf } from "./invariant-payouts";
 import { payoutOf } from "./money-model";
+import { checkCredits } from "./invariant-credits";
 import type { Harness } from "./invariant-harness";
 import type { ChainView } from "./invariant-view";
 import { countOpen } from "./invariant-open";
@@ -90,7 +93,7 @@ const i6: Check = (c, v, h) => {
     if (v.campaign !== null || v.vault !== 0n) return "closed campaign still holds lamports or data";
     return v.feeVault === h.feeVaultModel ? null : `fee vault ${v.feeVault}, the model ${h.feeVaultModel}`;
   }
-  if (c.phase !== "Settled" || !c.feeMoved || !c.prizeSettled || (shareDue(c) > 0n && !c.shareSettled)) return null;
+  if (c.phase !== "Settled" || !c.feeMoved || !c.prizeSettled || !c.shareSettled) return null;
   // A creator share held for a wallet that could not take it is not dust: close pays it to the rent payer.
   const dust = booked(c) - c.reserved;
   if (dust < 0n) return `dust ${dust} is negative`;
@@ -124,10 +127,14 @@ const i11: Check = (c) => {
   return null;
 };
 
-/** I12: no creator share in OneSided, Refund, or any campaign a team key opened. */
+/**
+ * I12′: no share in OneSided or Refund; a house campaign's share reaches only the fee vault, through `collect_fee`
+ * (`collectDue` and the fee vault's books, I6), never its creator (Sprint 25).
+ */
 const i12: Check = (c, v) => {
-  if (!c.snapshot || (c.snapshot.mode === "Split" && !c.team)) return null;
-  if (shareDue(c) !== 0n) return "a share is due outside Split";
+  if (c.origin === "House" && ledgerTo(c, "share").length > 0) return "a house campaign's share was paid out";
+  if (!c.snapshot || c.snapshot.mode === "Split") return null;
+  if (shareOf(c) !== 0n) return "a share outside Split";
   return !v.campaign || v.campaign.creator_share === 0n ? null : `chain creator share ${v.campaign.creator_share}`;
 };
 
@@ -141,9 +148,13 @@ const i13: Check = (c, v) => {
   return null;
 };
 
-/** I14: a paid opening (a team key's too) moves prize + fee into the vault; a free one nothing but its rent. */
+/**
+ * I14′: a paid opening moves prize + fee into the vault; a credit or house opening nothing but its rents, which the
+ * campaign stores as its opener's (`rent_payer`) and the close returns there (planClose's deltas).
+ */
 const i14: Check = (c, v) => {
   if (!v.campaign) return null;
+  if (v.campaign.rent_payer !== c.creator) return `rent_payer ${v.campaign.rent_payer}, the opener ${c.creator}`;
   const paid = v.campaign.opening_paid_lamports;
   if (c.prize + c.openingFee === 0n)
     return paid === 0n && v.campaign.prize_lamports === 0n ? null : `free opening paid ${paid}`;
@@ -185,9 +196,13 @@ export function checkCampaign(c: ModelCampaign, v: ChainView, h: Harness, label:
   if (state) throw new Error(`state (${label}): ${state}`);
 }
 
-/** I6, I7 and I10′, about the whole world: the fee vault's books, the valve's count of the open paid campaigns, the pause. */
+/**
+ * I6, I7′, I10′ and I18, about the whole world: the fee vault's books, the valve's count of the open paid and credit
+ * campaigns, the pause, and every KOL's credits record.
+ */
 export function checkWorld(h: Harness, config: Record<string, any>, feeVault: bigint) {
   checkQuestions(h);
+  checkCredits(h);
   // The fee vault holds exactly what the model moved into it (collect, close) and out of it (sweep).
   if (feeVault !== h.feeVaultModel) throw new Error(`I6: fee vault ${feeVault}, the model ${h.feeVaultModel}`);
   const open = countOpen(h);

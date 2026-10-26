@@ -5,9 +5,10 @@
  *          a signer's wallet: a join names its campaign, side, amount, guards and rents; an opening names its
  *          target in the feed's units, its deadline, its creator, what it pays, the SOL price below which the
  *          payment is refused, and the terms it binds (review, M3 and L7).
- * Version: 0.1.8 (Sprint 24: the opening's line in ./summary-open.ts, its tier and its question marker; 0.1.7, Sprint
- *          23's scaffold: a stub, `NOT_BUILT`, is never trusted, nor `CreatorCancelled` signed)
- * Sprint:  05 (SDK); the scaffold of Sprints 14–15 (2026-10-13); 14 (lane L14B); 15 (lane L15); 23; 24
+ * Version: 0.1.9 (Sprint 25: the credit and house openings, ./summary-free.ts, with their curve config; 0.1.8, Sprint
+ *          24: the opening's line in ./summary-open.ts; 0.1.7, Sprint 23's scaffold: a stub, `NOT_BUILT`, is never
+ *          trusted, nor `CreatorCancelled` signed)
+ * Sprint:  05 (SDK); the scaffold of Sprints 14–15 (2026-10-13); 14 (lane L14B); 15 (lane L15); 23; 24; 25
  *
  * The context (the campaign a join points at; an opening's price exponent and terms) is what the screen read
  * through its RPC. Without it the summary still says everything the bytes hold, in raw units.
@@ -25,6 +26,7 @@ import { bytesToHex, type Bytes } from "../read/bytes";
 import { Direction, NOT_BUILT, ReaderKind, Side, VoidReason } from "../read/constants";
 import { feedSymbol } from "../read/feeds";
 import { formatBps, formatScaled, formatSol, formatUtc } from "../read/format";
+import { describeCreditOpening, describeHouseOpening } from "./summary-free";
 import { describeOpening, type OpeningTerms } from "./summary-open";
 import { DATA_SIZE, describeOther, otherLamports, signedReasonProblem } from "./summary-other";
 import { describeSealedEntry } from "./summary-sealed";
@@ -53,12 +55,15 @@ const ROLES: ReadonlyMap<string, readonly AccountRole[]> = new Map(
   ]),
 );
 
+/** The three openings, which take a graduation curve's config after their listed accounts (Sprint 25: three). */
+const OPENINGS: readonly B[] = [B.UserOpenCampaign, B.UserOpenWithCredit, B.HouseOpenCampaign];
+
 /**
  * What may follow the listed accounts: a tally's joins, plain writable; a graduation opening's pool config, alone
  * and read-only; nothing for any other instruction.
  */
 function extraProblem(type: B, kind: unknown, extra: readonly { role: AccountRole }[]): string | null {
-  if (type === B.UserOpenCampaign && kind === ReaderKind.DbcGraduated) {
+  if (OPENINGS.includes(type) && kind === ReaderKind.DbcGraduated) {
     const one = extra.length === 1 && extra[0].role === AccountRole.READONLY;
     return one ? null : "a graduation opening takes one read-only config after the listed accounts";
   }
@@ -125,10 +130,16 @@ function describe(parsed: Parsed, ctx: SummaryContext, ix: Instruction): { text:
   const d = parsed.data as Record<string, any>;
   const a = parsed.accounts as Record<string, { address: string }>;
   switch (parsed.instructionType) {
-    case B.UserOpenCampaign: {
+    case B.UserOpenCampaign:
+    case B.UserOpenWithCredit:
+    case B.HouseOpenCampaign: {
       const exponent = d.kind === ReaderKind.PriceTouch ? ctx.priceExponent : undefined;
-      const curve = d.kind === ReaderKind.DbcGraduated ? ` with its curve config ${ix.accounts?.[10]?.address}` : "";
+      // The curve config follows the listed accounts: ten for the paid and the house opening, eleven for a credit's.
+      const after = parsed.instructionType === B.UserOpenWithCredit ? 11 : 10;
+      const curve = d.kind === ReaderKind.DbcGraduated ? ` with its curve config ${ix.accounts?.[after]?.address}` : "";
       const on = what(d as Target, a.metricAccount.address, exponent);
+      if (parsed.instructionType === B.UserOpenWithCredit) return describeCreditOpening(d, a, on, curve);
+      if (parsed.instructionType === B.HouseOpenCampaign) return describeHouseOpening(d, a, on, curve);
       return describeOpening(d, a.creator.address, a.question.address, on, curve, ctx.terms);
     }
     case B.UserJoinCampaign: {

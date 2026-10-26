@@ -2,9 +2,10 @@
  * Purpose: `user_open_campaign` for the four kinds other than the price kind (TP section 3.4.10):
  *          row 1 (`StakeAtLeast` closed in this build), the canonical arguments (D-j), rows 2 and 3
  *          through each reader on the captured mainnet accounts, the epoch kinds' part of row 5,
- *          and what a burn, a locked-liquidity and a stake-pool campaign store and announce.
- * Version: 0.0.1
- * Sprint:  03 (readers and resolution), lane F. Rows 2, 3 and 5 of these kinds need the readers of
+ *          and what a burn, a locked-liquidity and a stake-pool campaign store and announce. A team key's free
+ *          opening goes through `house_open_campaign` since Sprint 25, which runs the same rows.
+ * Version: 0.0.2 (Sprint 25: the team key's free openings are house openings)
+ * Sprint:  03 (readers and resolution), lane F; 25. Rows 2, 3 and 5 of these kinds need the readers of
  *          lanes A and B in the SBF build; row 1 and the canonical arguments need only this lane's.
  */
 import { describe, expect, test } from "bun:test";
@@ -13,7 +14,8 @@ import { generateKeyPairSigner, type Address } from "@solana/kit";
 import type { BrotErrorName } from "./errors";
 import { DEFAULT_SWITCHES, readCampaign, SOL_CHARGED } from "./flows";
 import * as I from "./instructions";
-import { FREE, openingWorld, otherKind, tryOpen, type OpeningWorld } from "./opening";
+import { tryHouseOpen } from "./free-openings";
+import { openingWorld, otherKind, tryOpen, type OpeningWorld } from "./opening";
 import * as P from "./program";
 import {
   DAMM_OFFSETS,
@@ -43,9 +45,12 @@ const [POOL_LOW, POOL_HIGH] =
 const POOL_TARGET = (POOL_HIGH * 105n) / 100n;
 const DAMM_POOLS = ["damm-sol-usdc", "damm-ft8fd9"];
 
-/** A team key's free opening of `kind` on `metric`, canonical unless `over` changes an argument. */
+/**
+ * A team key's free opening of `kind` on `metric` (a house opening since Sprint 25, which runs every row of the paid
+ * opening's question), canonical unless `over` changes an argument.
+ */
 async function open(w: OpeningWorld, kind: number, metric: Address, target: bigint, over: Partial<I.OpenArgs> = {}) {
-  return (await tryOpen(w, w.team, { ...otherKind(kind, target, over), ...FREE }, { slots: { metric } })).sent;
+  return (await tryHouseOpen(w, w.team, otherKind(kind, target, over), { slots: { metric } })).sent;
 }
 
 /** A world on the mainnet schedule, its clock 1,000 slots into JitoSOL's last updated epoch. */
@@ -173,7 +178,7 @@ describe("opens the other four kinds", () => {
     const wif = setFixture(w.client, "mint-wif").address;
     // Two questions: one campaign per question (V5-PROGRAM-SPEC section 5.9).
     const [half, less] = [WIF_SUPPLY / 2n, WIF_SUPPLY / 2n - 1n];
-    const free = await tryOpen(w, w.team, { ...otherKind(SUPPLY, half), ...FREE }, { slots: { metric: wif } });
+    const free = await tryHouseOpen(w, w.team, otherKind(SUPPLY, half), { slots: { metric: wif } });
     const paid = await tryOpen(w, w.creator, otherKind(SUPPLY, less), { slots: { metric: wif } });
     for (const [opened, target] of [
       [free, half],
@@ -191,7 +196,7 @@ describe("opens the other four kinds", () => {
     const w = await openingWorld();
     const pool = setFixture(w.client, "damm-ft8fd9").address;
     const target = (locked("damm-ft8fd9") * 102n) / 100n;
-    const opened = await tryOpen(w, w.team, { ...otherKind(DAMM, target), ...FREE }, { slots: { metric: pool } });
+    const opened = await tryHouseOpen(w, w.team, otherKind(DAMM, target), { slots: { metric: pool } });
     const stored = { kind: DAMM, metric_account: pool, target, epoch: 0n, ...NO_PRICE };
     expect(openedEvent(opened.sent)).toMatchObject(stored);
     expect(readCampaign(w, opened.campaign)).toMatchObject(stored);
@@ -199,8 +204,8 @@ describe("opens the other four kinds", () => {
 
   test("a stake-pool campaign on JitoSOL for the next epoch stores and announces the epoch", async () => {
     const { w, pool } = await poolWorld();
-    const args = { ...otherKind(POOL, POOL_TARGET, { epoch: POOL_EPOCH + 1n }), ...FREE };
-    const opened = await tryOpen(w, w.team, args, { slots: { metric: pool } });
+    const args = otherKind(POOL, POOL_TARGET, { epoch: POOL_EPOCH + 1n });
+    const opened = await tryHouseOpen(w, w.team, args, { slots: { metric: pool } });
     const stored = { kind: POOL, metric_account: pool, target: POOL_TARGET, epoch: POOL_EPOCH + 1n, ...NO_PRICE };
     expect(openedEvent(opened.sent)).toMatchObject(stored);
     expect(readCampaign(w, opened.campaign)).toMatchObject(stored);
