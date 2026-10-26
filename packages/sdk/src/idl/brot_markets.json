@@ -405,7 +405,7 @@
           "isMut": true,
           "isSigner": true,
           "docs": [
-            "Any wallet but a team key (TeamKeyOpensHouse); pays the opening and the three rents"
+            "Any wallet but a team key or the admin; pays the opening and the three rents"
           ]
         },
         {
@@ -2094,7 +2094,7 @@
           "isMut": true,
           "isSigner": true,
           "docs": [
-            "GlobalConfig.house_opener or a team key; pays the rents"
+            "GlobalConfig.house_opener, or a team key with another left to judge; pays the rents"
           ]
         },
         {
@@ -2102,7 +2102,7 @@
           "isMut": false,
           "isSigner": false,
           "docs": [
-            "GlobalConfig: the roles, the house section and the switch"
+            "GlobalConfig: the roles, the team, the house section and the switch"
           ]
         },
         {
@@ -8778,7 +8778,7 @@
     {
       "code": 6193,
       "name": "NotHouseOpener",
-      "msg": "The signer is neither the house opener nor a team key"
+      "msg": "The signer is neither the house opener nor a team key, or it is the only team key, left with no judge"
     },
     {
       "code": 6194,
@@ -8948,7 +8948,7 @@
     {
       "code": 6252,
       "name": "RoleOverlap",
-      "msg": "A role key cannot be another role, a team key or the admin"
+      "msg": "One key cannot hold two powers: a role key, a team key and the admin are each a key of their own"
     }
   ],
   "metadata": {

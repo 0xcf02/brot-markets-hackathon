@@ -173,9 +173,9 @@ export type HouseOpenCampaignInput<
   TAccountEventAuthority extends InstructionAccountInput = InstructionAccountInput,
   TAccountProgram extends InstructionAccountInput = InstructionAccountInput,
 > = {
-  /** GlobalConfig.house_opener or a team key; pays the rents */
+  /** GlobalConfig.house_opener, or a team key with another left to judge; pays the rents */
   opener: TAccountOpener;
-  /** GlobalConfig: the roles, the house section and the switch */
+  /** GlobalConfig: the roles, the team, the house section and the switch */
   config: TAccountConfig;
   /** Campaign, PDA ["campaign", id], created */
   campaign: TAccountCampaign;
@@ -315,9 +315,9 @@ export type ParsedHouseOpenCampaignInstruction<
 > = {
   programAddress: Address<TProgram>;
   accounts: {
-    /** GlobalConfig.house_opener or a team key; pays the rents */
+    /** GlobalConfig.house_opener, or a team key with another left to judge; pays the rents */
     opener: TAccountMetas[0];
-    /** GlobalConfig: the roles, the house section and the switch */
+    /** GlobalConfig: the roles, the team, the house section and the switch */
     config: TAccountMetas[1];
     /** Campaign, PDA ["campaign", id], created */
     campaign: TAccountMetas[2];

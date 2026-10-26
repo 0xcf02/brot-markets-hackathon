@@ -344,7 +344,7 @@ export const BROT_MARKETS_ERROR__FEATURE_DISABLED = 0x182e; // 6190
 export const BROT_MARKETS_ERROR__DUPLICATE_QUESTION = 0x182f; // 6191
 /** NotCreditsAuthority: The signer is neither the admin nor the credits authority */
 export const BROT_MARKETS_ERROR__NOT_CREDITS_AUTHORITY = 0x1830; // 6192
-/** NotHouseOpener: The signer is neither the house opener nor a team key */
+/** NotHouseOpener: The signer is neither the house opener nor a team key, or it is the only team key, left with no judge */
 export const BROT_MARKETS_ERROR__NOT_HOUSE_OPENER = 0x1831; // 6193
 /** HouseKindNotAllowed: House campaigns do not open in this kind (house_kinds) */
 export const BROT_MARKETS_ERROR__HOUSE_KIND_NOT_ALLOWED = 0x1832; // 6194
@@ -412,7 +412,7 @@ export const BROT_MARKETS_ERROR__CO_CREATOR_NOT_SIGNER = 0x1850; // 6224
 export const BROT_MARKETS_ERROR__TEAM_ACT_ON_OWN_CAMPAIGN = 0x186a; // 6250
 /** AdminOpensNoCampaign: The admin opens no campaign: a paid, credit or house opening signed by the admin */
 export const BROT_MARKETS_ERROR__ADMIN_OPENS_NO_CAMPAIGN = 0x186b; // 6251
-/** RoleOverlap: A role key cannot be another role, a team key or the admin */
+/** RoleOverlap: One key cannot hold two powers: a role key, a team key and the admin are each a key of their own */
 export const BROT_MARKETS_ERROR__ROLE_OVERLAP = 0x186c; // 6252
 
 export type BrotMarketsError =
@@ -706,7 +706,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__NOT_CREDITS_AUTHORITY]: `The signer is neither the admin nor the credits authority`,
     [BROT_MARKETS_ERROR__NOT_FINALIZED]: `The campaign is not finalized yet`,
     [BROT_MARKETS_ERROR__NOTHING_TO_SWEEP]: `The fee vault holds nothing above its rent-exempt minimum`,
-    [BROT_MARKETS_ERROR__NOT_HOUSE_OPENER]: `The signer is neither the house opener nor a team key`,
+    [BROT_MARKETS_ERROR__NOT_HOUSE_OPENER]: `The signer is neither the house opener nor a team key, or it is the only team key, left with no judge`,
     [BROT_MARKETS_ERROR__NOT_PAUSED]: `Entries are not paused`,
     [BROT_MARKETS_ERROR__NOT_PENDING_ADMIN]: `The signer is not the admin named by the pending transfer`,
     [BROT_MARKETS_ERROR__NOT_RESOLVABLE_YET]: `Nothing can be recorded yet: no YES is proven and the deadline's window is open`,
@@ -751,7 +751,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__RESOLVE_NOT_TOP_LEVEL]: `\`resolve_campaign\` must be a top-level instruction, never called through a CPI`,
     [BROT_MARKETS_ERROR__RETURN_BELOW_MINIMUM]: `The estimated return is below the signed \`min_return_bps\``,
     [BROT_MARKETS_ERROR__REVIEW_NOT_ENDED]: `The review window has not ended yet`,
-    [BROT_MARKETS_ERROR__ROLE_OVERLAP]: `A role key cannot be another role, a team key or the admin`,
+    [BROT_MARKETS_ERROR__ROLE_OVERLAP]: `One key cannot hold two powers: a role key, a team key and the admin are each a key of their own`,
     [BROT_MARKETS_ERROR__SCHEDULE_OUT_OF_RANGE]: `A schedule value is outside its code bounds, or the section is not coherent; or an opening's entries would close at or before its opening`,
     [BROT_MARKETS_ERROR__SEALED_ENTRY_ABOVE_MAX_LAMPORTS]: `The sealed entry would cost more lamports than max_lamports`,
     [BROT_MARKETS_ERROR__SEALED_ENTRY_BELOW_FLOOR]: `The sealed entry is below the US$ floor (sealed_floor_usd; v1: opening_fee_usd)`,
