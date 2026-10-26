@@ -2,15 +2,18 @@
  * Purpose: `credits_close` on the binary (V5-PROGRAM-SPEC section 5.2; Sprint 25): a record closes only when every
  *          balance is zero or `expires_at` has passed (`CreditsNotClosable`, at the second's edge); every lamport it
  *          holds, rent and SOL sent by hand, goes to the payer it stores and nowhere else (`RentPayerNotStored`, I14′);
- *          only the admin or the credits authority closes it; `CreditsClosed` names them; and a later grant creates the
- *          record anew, its rent paid and stored by that grant's signer. Runs after the SBF build.
- * Version: 0.1.0
+ *          only the admin or the credits authority closes it; `CreditsClosed` names them; a later grant creates the
+ *          record anew, its rent paid and stored by that grant's signer; and the CREDITS switch off stops grants, never
+ *          the close (spec 6.1). Runs after the SBF build.
+ * Version: 0.1.1 (the review round: the close with the switch off)
  * Sprint:  25 (house campaigns and Levain credits)
  */
 import { describe, expect, test } from "bun:test";
 import { lamports } from "@solana/kit";
 
+import { DEFAULT_SWITCHES } from "./flows";
 import { closeCreditsIx, grant, readCredits, rolesWorld, type RolesWorld } from "./free-openings";
+import * as I from "./instructions";
 import * as P from "./program";
 import { balance, expectError, expectOk, fundedWallet, now, send, setTime } from "./setup";
 
@@ -72,5 +75,15 @@ describe("credits_close", () => {
     expectOk(await close(w));
     expectOk(await grant(w, w.admin, w.kol.address, { loaf: 2 }));
     expect(await readCredits(w, w.kol.address)).toMatchObject({ loaf: 2, revision: 1, rent_payer: w.admin.address });
+  });
+
+  test("the CREDITS switch off stops grants, never the close (spec 6.1)", async () => {
+    const w = await rolesWorld();
+    expectOk(await grant(w, w.authority, w.kol.address, { loaf: 0, batch: 0, bakery: 0 }));
+    const off = { ...DEFAULT_SWITCHES, features_enabled: DEFAULT_SWITCHES.features_enabled & ~16 };
+    expectOk(await send(w, [await I.setSwitchesIx(w.admin, off)]));
+    expectError(await grant(w, w.authority, w.kol.address, { loaf: 1, expectedRevision: 1 }), "FeatureDisabled");
+    expectOk(await close(w));
+    expect(await readCredits(w, w.kol.address)).toBeNull();
   });
 });

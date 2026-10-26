@@ -2,7 +2,7 @@
  * Purpose: the Levain credits' two instructions (V5-PROGRAM-SPEC section 5.2), built by the Codama client with every
  *          program address derived here: `credits_set`, which replaces a KOL's balances, level and expiry, and
  *          `credits_close`, which closes an empty or expired record with its rent back to whoever paid it.
- * Version: 0.1.0
+ * Version: 0.1.1 (the review round: what the revision guards, and what it does not)
  * Sprint:  25 (house campaigns and Levain credits)
  *
  * Both are the admin's (the multisig on mainnet) or `GlobalConfig.credits_authority`'s, never a team key's. Who is a
@@ -33,7 +33,9 @@ export type CreditsGrant = {
  * `credits_set`: `authority` (the admin or the credits authority) replaces `creator`'s credits, set and not added, each
  * balance at most its tier's `credits_max` (`CreditsAboveCeiling`). The first grant creates the record and its signer
  * pays the rent, stored as `rent_payer`; a grant prepared on another revision is refused (`CreditsRevisionMismatch`),
- * so a retry never applies twice.
+ * so a retry never applies twice to the same record. A closed record starts again at revision 0 when a first grant
+ * creates it anew, and spending a credit does not move the revision: a client re-reads the record (or its
+ * `CreditsSet` and `CreditsClosed` events) before it resends a grant prepared earlier.
  */
 export async function buildCreditsSet(a: { authority: TransactionSigner; grant: CreditsGrant }): Promise<Instruction> {
   return getCreditsSetInstruction({

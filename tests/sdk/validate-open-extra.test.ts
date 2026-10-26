@@ -5,7 +5,8 @@
  *          and a SOL/USD campaign, which checks the same account as its metric first; the stake pool under another
  *          owner, as a validator list or truncated; a DAMM v2 pool with another discriminator. Slot and data-format
  *          refusals stay out: the SDK's builders cannot produce them. Since Sprint 25 a team key opens only house
- *          campaigns (tests/brot/house-open.test.ts reads their SOL/USD), so every case is a wallet's paid opening.
+ *          campaigns (tests/brot/open-campaign-team.test.ts reads their SOL/USD), so every case is a wallet's paid
+ *          opening.
  * Version: 0.1.1 (Sprint 25: a wallet's paid opening, no longer a team key's free one)
  * Sprint:  05 (SDK); 25
  */

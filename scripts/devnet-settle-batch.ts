@@ -4,7 +4,7 @@
  *          and NO), YES from the burned mint, the joins tallied, a team key's confirmation, then ONE transaction of
  *          twelve `settle_entry` instructions, each baker's gain checked against the SDK's `entryPayout`, its compute
  *          units and wire size printed; then the fee with the house share, the prize flag, the close and the sweep.
- * Version: 0.1.1 (Sprint 25: the house opener opens, so the team key may confirm)
+ * Version: 0.1.1 (Sprint 25: the house opener opens, so the team key may confirm; the bakers funded for the v2 rents)
  * Sprint:  05 (SDK and the devnet cycle); 25
  *
  *   bun run scripts/devnet-settle-batch.ts                      # a local offline surfnet (default)
@@ -12,11 +12,13 @@
  *                                                               # TEAM_KEYPAIR confirms
  *
  * On devnet the bakers are wallets derived from DEVNET_WALLET (`batch-baker-<n>`), so a rerun reuses them. Each needs
- * the 0.01 SOL entry plus the Entry's and the Join's rents (about 0.0024 SOL), which settlement pays back.
+ * the 0.01 SOL entry plus the Entry's and the Join's rents (about 0.0042 SOL since the v2 layouts), which settlement
+ * pays back, and stays rent-exempt itself.
  */
 import { type Address, type KeyPairSigner } from "@solana/kit";
 
 import {
+  ACCOUNT_LEN,
   ReaderKind,
   Side,
   campaignAddress,
@@ -38,7 +40,7 @@ import {
 import { check, openSession, SOL, sol, step, type Session } from "./devnet";
 import { burnMint, joinAtEstimate } from "./validator/cycle-open";
 import { resolveAndConfirm } from "./validator/cycle-settle";
-import { account, balance, clock, expectOk, send } from "./validator/rpc";
+import { account, balance, clock, expectOk, rentFor, send } from "./validator/rpc";
 import { burnIx } from "./validator/spl-token";
 
 const BAKERS = 12;
@@ -112,7 +114,10 @@ async function main() {
     await s.fund(opener.address, SOL / 20n);
     const bakers: KeyPairSigner[] = [];
     for (let i = 0; i < BAKERS; i++) bakers.push(await s.wallet(`batch-baker-${i}`));
-    for (const baker of bakers) await s.fund(baker.address, 15_000_000n);
+    // The entry, the Entry's and the Join's rents, the fee, and what keeps the wallet itself rent-exempt.
+    const rents = await Promise.all([ACCOUNT_LEN.entry, ACCOUNT_LEN.join, 0].map((len) => rentFor(s.rpc, len)));
+    const need = ENTRY + rents.reduce((sum, rent) => sum + rent, 0n) + 10_000n;
+    for (const baker of bakers) await s.fund(baker.address, need);
     const config = await s.config();
     check(!bakers.some((b) => config.team.includes(b.address)), "no baker is a team key");
 

@@ -4,8 +4,9 @@
  *          recipient, the team keys, every creation parameter, the admin's decision on a contest. Also the exact
  *          data size of every instruction, so a summary never describes bytes the program would refuse as
  *          `BadInstructionData`.
- * Version: 0.2.2 (Sprint 25: the Levain credits' grant and close, the two free openings' sizes, a house campaign's
- *          cancel; 0.2.1, Sprint 24: the creator's cancel, and the close's question marker)
+ * Version: 0.2.3 (Sprint 25's review round: a cancel named for both readings when the campaign was not read; 0.2.2,
+ *          Sprint 25: the Levain credits' grant and close, the two free openings' sizes, a house campaign's cancel;
+ *          0.2.1, Sprint 24: the creator's cancel, and the close's question marker)
  * Sprint:  05 (SDK); the scaffold of Sprints 14–15 (2026-10-13); 14 (lane L14B); 15 (lane L15); 23; 24; 25
  */
 import * as G from "../idl/generated/instructions";
@@ -165,10 +166,20 @@ export function describeOther(type: B, a: Slots, d: Record<string, any>, ctx: Ot
       return `Close campaign ${campaign} and ${marker}; the rent goes back to ${a.rentPayer.address}`;
     }
     case B.CreatorCancelCampaign: {
-      // Sprint 25: a house campaign is cancelled by the house opener or a team key, not as its creator.
-      const as = stored?.origin === Origin.House ? "for the house" : "as its creator";
+      // Sprint 25: a house campaign is cancelled by the house opener or a team key, not as its creator; it holds no
+      // prize and no opening fee. Without the campaign read, both readings are named.
+      const house = stored?.origin === Origin.House;
+      const as =
+        stored === undefined
+          ? "as its creator (for a house campaign, as the house opener or a team key)"
+          : house
+            ? "for the house"
+            : "as its creator";
+      const refund = house
+        ? "a house campaign holds no prize and no opening fee"
+        : "the prize back to the creator; Brot keeps the opening fee";
       const burned = stored?.creditUsed ? "; its Levain credit stays spent" : "";
-      return `Cancel campaign ${campaign} ${as} ${a.canceller.address}, before its first entry: it settles as a refund (the prize back to the creator; Brot keeps the opening fee)${burned}, and the question can be opened again once it closes`;
+      return `Cancel campaign ${campaign} ${as} ${a.canceller.address}, before its first entry: it settles as a refund (${refund})${burned}, and the question can be opened again once it closes`;
     }
     case B.CreditsSet:
       return `Set ${d.creator}'s Levain credits to ${d.loaf} Loaf, ${d.batch} Batch and ${d.bakery} Bakery (level ${d.level}), valid until ${formatUtc(d.expiresAt)}, replacing what it holds; refused unless its record is at revision ${d.expectedRevision}; ${a.authority.address} pays the rent of a record created now, returned to it when the record closes`;

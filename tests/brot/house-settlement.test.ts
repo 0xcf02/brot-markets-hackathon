@@ -7,7 +7,9 @@
  *          `from_pot` joins it), names it in `FeeCollected.house_share` and marks the share settled, so the campaign
  *          closes, its rents back to the opener; `sweep_fees` takes it on to the fee recipient with the rest. In a
  *          one-sided pot no share exists (P-1). A house campaign never held a valve slot (I7′). And a credit campaign's
- *          share, at its tier's rate, is its KOL's, paid by `settle_creator_share`. Runs after the SBF build.
+ *          share, at its tier's rate, is its KOL's, paid by `settle_creator_share`. The HOUSE switch stops new house
+ *          openings only (spec 6.1): one opened before still cancels, and one with entries still settles and closes.
+ *          Runs after the SBF build.
  * Version: 0.1.0 (Sprint 25: the house share and the credit's; it replaces Sprint 23's walk of a team key's paid
  *          campaign, which a team key can no longer open)
  * Sprint:  23 (the scaffold's review round); 25
@@ -19,6 +21,7 @@ import { decodeEntry, entryAddress, SettleMode } from "@brot/sdk/read";
 import {
   buildCloseCampaign,
   buildCollectFee,
+  buildCreatorCancelCampaign,
   buildFinalizeCampaign,
   buildSettleCreatorShare,
   buildSettleEntry,
@@ -27,8 +30,17 @@ import {
   buildTallyLateJoins,
 } from "@brot/sdk/tx";
 
-import { join, readCampaign, readConfig } from "./flows";
-import { creditOpened, grant, houseOpened, resolveNo, rolesWorld, type RolesWorld } from "./free-openings";
+import { DEFAULT_SWITCHES, join, readCampaign, readConfig } from "./flows";
+import {
+  creditOpened,
+  grant,
+  houseOpened,
+  resolveNo,
+  rolesWorld,
+  tryHouseOpen,
+  type RolesWorld,
+} from "./free-openings";
+import * as I from "./instructions";
 import { rents } from "./opening";
 import * as P from "./program";
 import { accountData, balance, expectError, expectOk, fundedWallet, send, setTime } from "./setup";
@@ -122,6 +134,25 @@ describe("a house campaign's share is Brot's (I12′)", () => {
       amount: SOL / 100n,
       houseShare: 0n,
     });
+  });
+
+  test("the HOUSE switch off stops new openings only: earlier ones still cancel and settle (spec 6.1)", async () => {
+    const w = await rolesWorld();
+    const fresh = await houseOpened(w, w.opener);
+    const { campaign } = await houseOpened(w, w.team);
+    const [yes, no] = [await fundedWallet(w), await fundedWallet(w)];
+    expectOk(await join(w, yes, campaign, { side: P.Side.Yes, amount: SOL }));
+    expectOk(await join(w, no, campaign, { side: P.Side.No, amount: 2n * SOL }));
+    const off = { ...DEFAULT_SWITCHES, features_enabled: DEFAULT_SWITCHES.features_enabled & ~32 };
+    expectOk(await send(w, [await I.setSwitchesIx(w.admin, off)]));
+    expectError((await tryHouseOpen(w, w.opener)).sent, "FeatureDisabled");
+    expectOk(await send(w, [await buildCreatorCancelCampaign({ canceller: w.opener, campaign: fresh.campaign })]));
+    await resolveNoAndFinalize(w, campaign, [yes, no]);
+    for (const baker of [yes, no]) expectOk(await send(w, [await buildSettleEntry({ campaign, baker: baker.address })]));
+    expectOk(await send(w, [await buildSettlePrize({ campaign, recipient: w.team.address })]));
+    expectOk(await send(w, [await buildCollectFee({ campaign })]));
+    const question = readCampaign(w, campaign).question as Address;
+    expectOk(await send(w, [await buildCloseCampaign({ campaign, rentPayer: w.team.address, question })]));
   });
 });
 
