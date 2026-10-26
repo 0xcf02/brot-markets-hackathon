@@ -17,11 +17,13 @@ plan is signed by a person with the payer's own wallet, through one fixed, commi
 Each file carries its own `application_id` and version and a `ledger_meta` naming its domain (and a payout ledger's
 program and memo prefix), so none opens as another's, the indexer's file and the referral ledger included.
 
-**The record log.** A record is the text a team key signed: a first line `brot-ledger-record/1 <domain>`, then the
-record's canonical JSON (domain, kind, subject, body, time). A signature is used once, the record's time must be within
-the last 10 minutes (a minute ahead at most), and each row is chained to the one before by SHA-256. `verifyChain`
-re-checks every hash and every signature; each nightly backup publishes each log's head and checks the previous one still
-holds, so a log re-hashed whole after a backup is caught.
+**The record log.** A record is the text a team key signed: a first line `brot-ledger-record/2 <domain> <seq>
+<prev_hash>` (its place and its predecessor's hash, from `nextLink`), then the record's canonical JSON (domain, kind,
+subject, body, time). A signature is used once, the record's time must be within the last 10 minutes (a minute ahead at
+most) and after its predecessor's, and each row is chained to the one before by SHA-256, so no row can be rewritten or
+re-hashed without a team key. Each nightly backup runs `verifyChain` (every place, link, time, hash and signature),
+checks the last good backup's heads, publishes each head on the system journal, and is marked good only when all of it
+holds.
 
 ## The price ledger
 
@@ -69,12 +71,17 @@ Generalized from the referral routine: per program a memo prefix (`brot-bd`, `br
    with any other digest). It writes the summary and the **plan** (JSON, never a script) new, each with mode 0600, in a
    0700 directory, then records the batch with the plan's SHA-256 and its NOT_AFTER time (24 h by default,
    `--valid-hours` 1 to 168); a failed record removes the files.
-4. **Sign.** Where the operations wallet signs, once: `scripts/payouts/sign.ts --plan <file> --sha256 <hex>`. It checks
-   every field of the plan, the cluster and the signer through the CLI, NOT_AFTER against the chain's clock, the payer's
-   history back to the prepare slot (a memo of this batch or a later one refuses it: a replay), the vault's funding read
-   back on-chain, the payer's balance, and for a fixed pay the mint (the cluster's, `src/config.ts`), its 6 decimals, the
-   source (the payer's own USDC account) and each receiving account's derivation. Then one `solana transfer` per SOL line
-   and one `spl-token transfer` per USDC line, each value its own argument. The voucher batches are signed in the panel.
+4. **Sign.** Where the operations wallet signs, once: `scripts/payouts/sign.ts --plan <file> --sha256 <hex>
+   --approved <digest>`, the digest copied from the multisig's approval record. It checks every field of the plan, the
+   digest, the plan's lock on this machine (`~/.brot-payouts/locks/<sha256>.lock`: a plan started once never runs again
+   here), the cluster and the signer through the CLI, NOT_AFTER against the chain's clock, the payer's history at
+   `confirmed` back to the prepare slot (any line memo of the program refuses it: a replay, or a cancelled batch signed
+   late; so does a later batch's funding: the plan is superseded), the vault's funding read back, the payer's balance at
+   `confirmed`, and for a fixed pay the mint (the cluster's, `src/config.ts`), its 6 decimals, the source (the payer's own
+   USDC account) and each receiving account's derivation. It prints every line and the batch's totals and waits for the
+   person to type `send <program> <batch>`; then it takes the lock and sends one `solana transfer` per SOL line and one
+   `spl-token transfer` per USDC line, each value its own argument, each confirmed at `confirmed` before the next. The
+   CLI's output is captured and a failure told with its URLs redacted. The voucher batches are signed in the panel.
 5. **Record.** `record --multisig <vault>` reads the payer's history (and its USDC account's) and books each line by its
    memo, and each funding by its own.
 6. **Report.** `report` writes the public report: wallets and amounts in SOL and the fixed pay in USDC (the voucher
@@ -89,7 +96,8 @@ PAYOUTS_RPC_URL_FILE=<file> bun scripts/payouts/prepare.ts --program bd --ledger
   --payer <operations wallet> --multisig <vault> --statement <bd-statement.json> --dry-run [--new-ledger]
 PAYOUTS_RPC_URL_FILE=<file> bun scripts/payouts/prepare.ts --program bd --ledger <dir>/payouts-bd.sqlite \
   --payer <operations wallet> --multisig <vault> --statement <bd-statement.json> --approved <digest> --out <dir>
-SIGNER=usb://ledger PAYOUTS_RPC_URL_FILE=<file> bun scripts/payouts/sign.ts --plan bd-batch-<n>.json --sha256 <hex>
+SIGNER=usb://ledger PAYOUTS_RPC_URL_FILE=<file> bun scripts/payouts/sign.ts --plan bd-batch-<n>.json --sha256 <hex> \
+  --approved <the lines' digest, from the multisig's approval record>
 PAYOUTS_RPC_URL_FILE=<file> bun scripts/payouts/record.ts --program bd --ledger <file> --payer <wallet> \
   --multisig <vault> [--cancel <n>]
 bun scripts/payouts/report.ts --program bd --ledger <file> --batch <n> --out <new file, mode 0600>
@@ -110,9 +118,10 @@ bun test services/ledger
 ```
 
 **Backups.** Each night every domain file is copied by `VACUUM INTO` under a temporary name, checked by
-`PRAGMA integrity_check` and renamed (mode 0600), with the record logs' heads in `record-heads.json`. The last 14 day
-folders are kept, today's included (`BACKUP_KEEP_DAYS`, one number, no variable); the server's own 30-day backups apply on
-top. No ledger row is ever deleted: only the dated copies are pruned.
+`PRAGMA integrity_check` and renamed (mode 0600); the record logs verified and their heads in `record-heads.json` and
+on the journal; `backup-ok.json` only when all of it holds (a broken log alerts `ledger_records_broken`). After a good
+backup, the last 14 day folders are kept, today's included (`BACKUP_KEEP_DAYS`, one number, no variable); the server's
+own 30-day backups apply on top. No ledger row is ever deleted: only the dated copies are pruned.
 
 The units are `deploy/vps/brot-ledger.service` and `brot-ledger-backup.{service,timer}`, written, not installed (gate
 G-server; their headers list the steps). The privacy review of what these files tie to wallets is in the sprint's
