@@ -68,7 +68,10 @@ or the review window ends. A partner with credits opens a campaign free, one
 credit each, until its credits expire (2027-03-16 for the first round); a cancel spends the credit. The admin can do
 what the credits authority does, and on mainnet only the admin's multisig grants credits. There is no limit on how
 many campaigns are open at once. The admin opens no campaign of any kind and decides no contest on a campaign it
-opened. Taking a partner's credits back always works, even with credits switched off.
+opened. Taking a partner's credits back always works, even with credits switched off. One key never holds two
+powers: the house opener, the credits authority and the voucher authority are three different keys, none of them a
+team key or the admin, and the admin is never a team key. A team key opens a house campaign only while another team
+key exists to judge it.
 
 ## The plan for mainnet
 
