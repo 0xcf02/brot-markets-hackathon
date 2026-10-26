@@ -2,18 +2,20 @@
  * Purpose: the sponsor registry (V5-PROGRAM-SPEC 1.0 §9.1: "the sponsor registry (names, logos, BD)"; §9.4: the
  *          sponsor's BD; Sprint 32), kept in `sponsors.sqlite`'s team-signed record log and projected from it: each
  *          sponsor by an opaque id (`sponsor-<n>`, never a name), the wallets it adds prizes from (one to five, each
- *          wallet one sponsor's at a time) and the BD that brought it, each version in force from its record's time
- *          until the next. Kinds: `sponsor.register`, `sponsor.update` (wallets and BD replaced from its time; a BD of
- *          null ends the BD's part) and `private.erased`. The name and the logo live outside the chain (bd/private.ts).
- *          `appendSponsorRecord` refuses an id used twice, an update of an unknown sponsor, a wallet another sponsor
- *          holds, and a BD the BD registry does not hold or that ended.
- * Version: 0.0.1
+ *          wallet one sponsor's at a time) and the BD that brought it, each version in force from its effective time (the
+ *          ledger's own time of the record plus `REGISTRY_DELAY`, record-rows.ts) until the next. Kinds:
+ *          `sponsor.register`, `sponsor.update` (wallets and BD replaced from then; a BD of null ends the BD's part) and
+ *          `private.erased`. The name and the logo live outside the chain (bd/private.ts). `appendSponsorRecord`
+ *          refuses an id used twice, an update of an unknown sponsor, a wallet another sponsor holds, and a BD the BD
+ *          registry does not hold or that ended.
+ * Version: 0.1.0 (the review: effective times)
  * Sprint:  32 (BD commissions, Levain goals and Crumbs)
  */
 import { isAddress } from "@solana/kit";
 import { z } from "zod";
 
-import { appendRecord, readRecords, recordOfText, RecordRefused, type SignedRecord } from "../records";
+import { readRecords, recordOfText } from "../record-rows";
+import { appendRecord, RecordRefused, type SignedRecord } from "../records";
 import type { Store } from "../store";
 import { BD_ID, type BdRegistry } from "./registry";
 
@@ -44,7 +46,7 @@ export function sponsorRegistryOf(store: Store): SponsorRegistry {
     if (r.kind !== "sponsor.register" && r.kind !== "sponsor.update") continue;
     const body = r.body as { wallets: string[]; bd: string | null };
     const list = reg.get(r.subject) ?? reg.set(r.subject, []).get(r.subject)!;
-    list.push({ from: r.at, wallets: body.wallets, bd: body.bd, signer: r.signer });
+    list.push({ from: r.effectiveAt, wallets: body.wallets, bd: body.bd, signer: r.signer });
   }
   return reg;
 }
@@ -67,7 +69,7 @@ export async function appendSponsorRecord(
   store: Store,
   bds: BdRegistry,
   r: SignedRecord,
-  options: { authorized: (signer: string) => boolean; now: number },
+  options: { authorized: (signer: string) => boolean; now: number; alongside?: () => void },
 ): Promise<number> {
   const record = recordOfText(r.message);
   if (record === null || record.domain !== "sponsors") throw new RecordRefused("not a sponsors record");

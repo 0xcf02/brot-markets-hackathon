@@ -1,26 +1,32 @@
 /**
  * Purpose: the joins of a campaign opening and the entries a statement counts (Sprint 32; V5-PROGRAM-SPEC 1.0 §5.8,
- *          §9.2 to §9.4): each join as the indexer stored it (amount, the program's `usd_micros`, PRICE_MISSING, the
- *          SEEDER and VOUCHER flags, whether the creator, a house or team key made it, its lateness and block time).
- *          The early check first: the on-time joins add up to the snapshot's winning and losing totals, and the late
- *          ones to its late refunds, or the opening is held with the reason (the program's own `LateTallied` and
- *          finalize decide lateness; the indexer's reading from block times must agree, as crumbs_inputs requires).
- *          Then the **counted volume** of the BD bands, the US$1M test and the Levain goals: the on-time joins of a
- *          Split [PROP: the v2 plan's rule that a voided campaign, a one-sided pot and a late entry are refunded entries
- *          and count nowhere; W0-B's G1 `split-early`], leaving out voucher-funded joins (LV-C16's recommendation),
- *          seeder joins (seeders earn no Crumbs and stay off the ranking, §5.6), the creator's own joins and its BD's
- *          wallets (the v2 plan's rule 6) and house or team keys' joins; each valued at its `usd_micros`, or for
- *          PRICE_MISSING at the price ledger's price (valuation.ts), any join that cannot be valued holding the count.
- *          Distinct counted wallets come with it. Reads only.
- * Version: 0.0.1
+ *          §9.2 to §9.4): each join as the indexer stored it (its event's key, amount, the program's `usd_micros`,
+ *          PRICE_MISSING, the SEEDER and VOUCHER flags, whether the creator, a house or team key made it, its lateness
+ *          and block time). The early check first: the on-time joins add up to the snapshot's winning and losing
+ *          totals, and the late ones to its late refunds, or the opening is held with the reason (the program's own
+ *          `LateTallied` and finalize decide lateness; the indexer's reading from block times must agree, as
+ *          crumbs_inputs requires). Then the **counted volume** of the BD bands, the US$1M test and the Levain goals:
+ *          the on-time joins of a Split [PROP: the v2 plan's rule that a voided campaign, a one-sided pot and a late
+ *          entry are refunded entries and count nowhere; W0-B's G1 `split-early`], leaving out voucher-funded joins
+ *          (LV-C16's recommendation), seeder joins (seeders earn no Crumbs and stay off the ranking, §5.6), the
+ *          creator's own joins, house or team keys' joins, and the BD's wallets from the time each became the BD's (the
+ *          v2 plan's rule 6; since the review, a wallet added later never changes what was counted before it); each
+ *          valued at its `usd_micros`, or for PRICE_MISSING at the price ledger's price frozen at its first use
+ *          (prices/frozen.ts). A join that cannot be valued makes the count a lower bound, named in `held`. Distinct
+ *          counted wallets come with it. Reads the indexer only.
+ * Version: 0.1.0 (the review: the BD's wallets from their time, frozen values, the lower bound)
  * Sprint:  32 (BD commissions, Levain goals and Crumbs)
  */
 import type { Store } from "../store";
-import { valueJoin, type ValuationParams } from "../prices/valuation";
+import { valueJoinFrozen } from "../prices/frozen";
+import type { ValuationParams } from "../prices/valuation";
 import type { Campaign } from "./campaigns";
 import type { IndexerFile } from "./facts";
 
 export type Join = {
+  signature: string;
+  ixIndex: number;
+  innerIndex: number;
   seq: number;
   baker: string;
   side: string;
@@ -35,7 +41,13 @@ export type Join = {
   blockTime: number | null;
 };
 
+/** Wallets left out of a count from the time each was known (a BD's wallets, by their effective time). */
+export type Excluded = ReadonlyMap<string, number>;
+
 type Row = {
+  signature: string;
+  ix_index: number;
+  inner_index: number;
   seq: number;
   baker: string;
   side: string;
@@ -54,21 +66,47 @@ type Row = {
 export function joinsByOpening(indexer: IndexerFile): Map<string, Join[]> {
   const rows = indexer.db
     .query(
-      `SELECT campaign, opening, seq, baker, side, amount, usd_micros, price_missing, is_seeder, is_voucher, is_creator,
-              is_house, late, block_time FROM entries ORDER BY campaign, opening, seq`,
+      `SELECT campaign, opening, signature, ix_index, inner_index, seq, baker, side, amount, usd_micros, price_missing,
+              is_seeder, is_voucher, is_creator, is_house, late, block_time FROM entries ORDER BY campaign, opening, seq`,
     )
     .all() as (Row & { campaign: string; opening: number })[];
   const out = new Map<string, Join[]>();
   for (const r of rows) {
     const k = `${r.campaign}:${r.opening}`;
     (out.get(k) ?? out.set(k, []).get(k)!).push({
-      ...{ seq: r.seq, baker: r.baker, side: r.side, amount: BigInt(r.amount), usdMicros: BigInt(r.usd_micros) },
-      ...{ priceMissing: r.price_missing === 1, seeder: r.is_seeder === 1, voucher: r.is_voucher === 1 },
-      ...{ creator: r.is_creator === 1, house: r.is_house === 1, late: r.late, blockTime: r.block_time },
+      ...{ signature: r.signature, ixIndex: r.ix_index, innerIndex: r.inner_index, seq: r.seq, baker: r.baker },
+      ...{
+        side: r.side,
+        amount: BigInt(r.amount),
+        usdMicros: BigInt(r.usd_micros),
+        priceMissing: r.price_missing === 1,
+      },
+      ...{
+        seeder: r.is_seeder === 1,
+        voucher: r.is_voucher === 1,
+        creator: r.is_creator === 1,
+        house: r.is_house === 1,
+      },
+      ...{ late: r.late, blockTime: r.block_time },
     });
   }
   return out;
 }
+
+/** Whether `excluded` leaves out a join of `baker` at `blockTime`: from the wallet's time on (an unknown time: yes). */
+export const leftOut = (excluded: Excluded, baker: string, blockTime: number | null) => {
+  const from = excluded.get(baker);
+  return from !== undefined && (blockTime === null || blockTime >= from);
+};
+
+/** A join's value, the program's or the price ledger's frozen one; held when neither can say. */
+export const valueOf = (j: Join, prices: Store, params: ValuationParams) =>
+  valueJoinFrozen(
+    prices,
+    { signature: j.signature, ixIndex: j.ixIndex, innerIndex: j.innerIndex },
+    { lamports: j.amount, usdMicros: j.usdMicros, priceMissing: j.priceMissing, blockTime: time(j.blockTime) },
+    params,
+  );
 
 /** Why the joins' lateness disagrees with the finalized snapshot, or null when it agrees. */
 export function earlyCheck(c: Campaign, joins: readonly Join[]): string | null {
@@ -82,34 +120,31 @@ export function earlyCheck(c: Campaign, joins: readonly Join[]): string | null {
   return null;
 }
 
+/** The counted volume of a finalized opening: what could be valued, and why the rest could not (a lower bound). */
 export type Counted = { usdMicros: bigint; wallets: Set<string>; held: string | null };
 
-/** The counted volume of a finalized opening, leaving out `exclude`'s wallets too (a BD's own). */
 export function countedOf(
   c: Campaign,
   joins: readonly Join[],
-  exclude: ReadonlySet<string>,
+  excluded: Excluded,
   prices: Store,
   params: ValuationParams,
 ): Counted {
-  const none = (held: string | null): Counted => ({ usdMicros: 0n, wallets: new Set(), held });
-  if (c.finalized?.snapshot.mode !== "Split") return none(null);
+  if (c.finalized?.snapshot.mode !== "Split") return { usdMicros: 0n, wallets: new Set(), held: null };
   const problem = earlyCheck(c, joins);
-  if (problem !== null) return none(problem);
+  if (problem !== null) return { usdMicros: 0n, wallets: new Set(), held: problem };
   let usdMicros = 0n;
+  let held: string | null = null;
   const wallets = new Set<string>();
   for (const j of joins) {
-    if (j.late !== 0 || j.voucher || j.seeder || j.creator || j.house || exclude.has(j.baker)) continue;
-    const v = valueJoin(
-      { lamports: j.amount, usdMicros: j.usdMicros, priceMissing: j.priceMissing, blockTime: time(j.blockTime) },
-      prices,
-      params,
-    );
-    if ("held" in v) return none(`join ${j.seq}: ${v.held}`);
-    usdMicros += v.usdMicros;
+    if (j.late !== 0 || j.voucher || j.seeder || j.creator || j.house || leftOut(excluded, j.baker, j.blockTime))
+      continue;
     wallets.add(j.baker);
+    const v = valueOf(j, prices, params);
+    if ("held" in v) held ??= `join ${j.seq}: ${v.held}`;
+    else usdMicros += v.usdMicros;
   }
-  return { usdMicros, wallets, held: null };
+  return { usdMicros, wallets, held };
 }
 
 const time = (t: number | null) => (t === null ? null : BigInt(t));

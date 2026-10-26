@@ -6,14 +6,17 @@
  *          reference and, for a sponsor, its logo's address; who last set it is an operator id (`role:<name>` or
  *          `key:<fingerprint>`, never a person's name, as the price ledger's manual prices). Each field is bounded and
  *          plain text (no control character); a logo is an `https://` address. Erasing a subject's fields appends a
- *          team-signed `private.erased` record first (who and when, nothing erased in it) and then deletes the row;
- *          the live file forgets at once and the nightly copies as they age out (14 day folders, then the server's own
- *          30 days). An export is the subject's row and its records. Nothing here is served by a route.
- * Version: 0.0.1
+ *          team-signed `private.erased` record (who and when, nothing erased in it) and deletes the row in the same
+ *          transaction, then truncates the WAL; the file runs with `secure_delete` (store.ts), so the bytes are
+ *          overwritten, and the nightly copies forget the row as they age out (14 day folders, then the server's own 30
+ *          days). An export is a BD's fields, the records that name it in either registry, and its wallets' payout rows.
+ *          Nothing here is served by a route.
+ * Version: 0.1.0 (the review: the erasure in one transaction with the WAL truncated; the export across files)
  * Sprint:  32 (BD commissions, Levain goals and Crumbs)
  */
-import { readRecords, recordOfText, RecordRefused, type RecordRow, type SignedRecord } from "../records";
-import type { Store } from "../store";
+import { readRecords, recordOfText, type RecordRow } from "../record-rows";
+import { RecordRefused, type SignedRecord } from "../records";
+import { checkpoint, type Store } from "../store";
 
 export const PRIVATE_SCHEMA: readonly string[] = [
   `CREATE TABLE private_fields (
@@ -77,20 +80,42 @@ export function privateOf(store: Store, subject: string): PrivateRow | null {
 }
 
 /**
- * Erases a subject's private fields: `append` writes the signed `private.erased` record (the registry's own append,
- * which checks it), then the row is deleted. The record must name this subject.
+ * Erases a subject's private fields: `append` writes the signed `private.erased` record through the registry's own
+ * append (which checks it) and runs the delete it is handed in the same transaction; then the WAL is truncated.
  */
-export async function erasePrivate(store: Store, subject: string, r: SignedRecord, append: () => Promise<number>) {
+export async function erasePrivate(
+  store: Store,
+  subject: string,
+  r: SignedRecord,
+  append: (alongside: () => void) => Promise<number>,
+): Promise<number> {
   const record = recordOfText(r.message);
   if (record?.kind !== "private.erased" || record.subject !== subject)
     throw new RecordRefused("the erasure is a private.erased record of this subject");
-  const seq = await append();
-  store.db.run("DELETE FROM private_fields WHERE subject = ?", [subject]);
+  const seq = await append(() => void store.db.run("DELETE FROM private_fields WHERE subject = ?", [subject]));
+  checkpoint(store); // a no-op for a file outside WAL mode
   return seq;
 }
 
-/** What the file holds about a subject: its private fields and every record that names it. */
+/** What one registry file holds about a subject: its private fields and every record that names it. */
 export const exportSubject = (store: Store, subject: string): { fields: PrivateRow | null; records: RecordRow[] } => ({
   fields: privateOf(store, subject),
   records: readRecords(store).filter((r) => r.subject === subject),
 });
+
+/** Everything the ledger holds about a BD: its fields and records, the sponsors naming it, its wallets' payouts. */
+export function exportBd(files: { bd: Store; sponsors: Store; payouts: readonly Store[] }, id: string) {
+  const own = exportSubject(files.bd, id);
+  const wallets = [
+    ...new Set(
+      own.records
+        .map((r) => (r.body as { payout_wallet?: string } | null)?.payout_wallet)
+        .filter((w): w is string => w !== undefined),
+    ),
+  ];
+  const sponsors = readRecords(files.sponsors).filter((r) => (r.body as { bd?: string } | null)?.bd === id);
+  const payouts = files.payouts.flatMap((p) =>
+    wallets.flatMap((w) => p.db.query("SELECT * FROM payouts WHERE wallet = ? ORDER BY batch, idx").all(w)),
+  );
+  return { ...own, sponsors, payouts };
+}

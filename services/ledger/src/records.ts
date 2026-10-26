@@ -10,9 +10,10 @@
  *          predecessor's. `verifyChain` re-checks every row's place, link, time, hash and signature, and runs inside
  *          every nightly backup; the chain's head (`chainHead`) is published with each backup and on the system journal
  *          (`checkHead`). `nextLink` is what a signer reads before it signs (Sprint 33's panel). Who may sign is the
- *          caller's `authorized`. Holds no key. Since Sprint 32, `readRecords` gives each row with its record's body,
- *          for the registries that project their state from the log (bd/registry.ts, bd/sponsors.ts).
- * Version: 0.3.0 (Sprint 32: the rows read back with their bodies; 0.2.0, the place and the predecessor signed)
+ *          caller's `authorized`. Holds no key. Since Sprint 32 (its review), a record carries those five fields and no
+ *          other, so nothing beside `body` (a name, a note) can enter the signed text; and `alongside` runs a caller's
+ *          write in the append's own transaction (an erasure's delete). The rows are read back by record-rows.ts.
+ * Version: 0.3.0 (Sprint 32: the five fields exactly, `alongside`; 0.2.0, the place and the predecessor signed)
  * Sprint:  31 (the ledger service); 32
  */
 import { createHash } from "node:crypto";
@@ -39,6 +40,8 @@ export const RECORD_PREFIX = "brot-ledger-record/2";
 export const RECORD_MAX_AGE = 600;
 export const RECORD_MAX_AHEAD = 60;
 export const ZERO_HASH = "0".repeat(64);
+/** A record's fields: no other may ride along in the signed text. */
+const RECORD_KEYS: readonly string[] = ["at", "body", "domain", "kind", "subject"];
 
 /** A record that is not written, with the reason. */
 export class RecordRefused extends Error {
@@ -102,6 +105,9 @@ function bodyOf(message: string, domain: string, link: Link): RecordBody {
     throw new RecordRefused("the message's record is not JSON");
   }
   if (parsed === null || typeof parsed !== "object") throw new RecordRefused("the message's record is not an object");
+  const keys = Object.keys(parsed);
+  if (keys.some((k) => !RECORD_KEYS.includes(k))) throw new RecordRefused("a field outside the record's five");
+  if (keys.length !== RECORD_KEYS.length) throw new RecordRefused("the message lacks one of the record's five fields");
   if (parsed.domain !== domain) throw new RecordRefused(`the message names the ${parsed.domain} domain, not ${domain}`);
   if (recordText(parsed, link) !== message) throw new RecordRefused("the message is not in its canonical form");
   if (typeof parsed.kind !== "string" || typeof parsed.subject !== "string" || !Number.isInteger(parsed.at))
@@ -111,12 +117,12 @@ function bodyOf(message: string, domain: string, link: Link): RecordBody {
   return parsed;
 }
 
-/** Appends `r` to the domain's log after every check; returns its sequence number. */
+/** Appends `r` to the domain's log after every check, and runs `alongside` in its transaction; returns its `seq`. */
 export async function appendRecord(
   store: Store,
   domain: string,
   r: SignedRecord,
-  options: { authorized: (signer: string) => boolean; now: number },
+  options: { authorized: (signer: string) => boolean; now: number; alongside?: () => void },
 ): Promise<number> {
   const parsed = bodyOf(r.message, domain, nextLink(store));
   if (parsed.at < options.now - RECORD_MAX_AGE || parsed.at > options.now + RECORD_MAX_AHEAD)
@@ -136,6 +142,7 @@ export async function appendRecord(
         ...[link.prevHash, hashOf(link.prevHash, r)],
       ],
     );
+    options.alongside?.();
     return Number(result.lastInsertRowid);
   });
 }
@@ -161,32 +168,6 @@ export async function verifyChain(store: Store, domain: string): Promise<number 
     link = { seq: row.seq + 1, prevHash: row.hash, lastAt: row.at };
   }
   return null;
-}
-
-/** A recorded row with the record its signed text carries (Sprint 32: the registries read their log through it). */
-export type RecordRow = { seq: number; kind: string; subject: string; at: number; body: unknown; signer: string };
-
-/** The record a signed text carries, before its checks (`appendRecord` makes them): its lines after the first. */
-export function recordOfText(message: string): RecordBody | null {
-  try {
-    const parsed = JSON.parse(message.slice(message.indexOf("\n") + 1)) as RecordBody;
-    return parsed !== null && typeof parsed === "object" ? parsed : null;
-  } catch {
-    return null;
-  }
-}
-
-/** Every row of the log, in order, with its record's body (rows only `appendRecord` wrote, so each parses). */
-export function readRecords(store: Store): RecordRow[] {
-  const rows = store.db.query("SELECT seq, kind, subject, at, message, signer FROM records ORDER BY seq").all() as {
-    seq: number;
-    kind: string;
-    subject: string;
-    at: number;
-    message: string;
-    signer: string;
-  }[];
-  return rows.map((r) => ({ ...r, body: recordOfText(r.message)?.body ?? null }));
 }
 
 /** The chain's last row, published with each backup; null for an empty log. */

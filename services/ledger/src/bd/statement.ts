@@ -10,11 +10,14 @@
  *          whose volume reached US$1,000,000 adds the fixed 1,000 USDC. Each amount goes to the payout wallet in force
  *          when it was earned (the campaign's finalization; the month's last second for the fixed pay) [PROP: a later
  *          wallet change never moves what was earned before, so no amount can reach two wallets]. Nothing is paid
- *          after a BD's contract ended. A month with a join that cannot be valued, a fee that does not match its
- *          snapshot or a link whose life is unknown is held with its reason; a fee not yet collected waits. Every
- *          amount is cumulative and only grows as campaigns finalize, so a weekly statement never pays twice: the
- *          pipeline pays what is earned less what landed and what is in flight. Reads only.
- * Version: 0.0.1
+ *          after a BD's contract ended. A month with a join that cannot be valued pays at the band its valued volume
+ *          already reaches, a lower bound that only rises, and holds the rest until the price ledger values the join (the
+ *          review: holding the whole month made an amount already paid drop out of `earned`); the fixed pay waits for
+ *          the valued volume to reach US$1M. A fee that does not match its snapshot and a campaign whose link's life is
+ *          unknown are held with their reason; a fee not yet collected waits. Every amount is cumulative and only grows,
+ *          so a weekly statement never pays twice: the pipeline pays what is earned less what landed and what is in
+ *          flight. `forBd` cuts a statement's detail to what one BD may see. Reads only, but for freezing values.
+ * Version: 0.1.0 (the review: a held month's lower bound, the BD's wallets from their time, one BD's detail)
  * Sprint:  32 (BD commissions, Levain goals and Crumbs)
  */
 import type { ValuationParams } from "../prices/valuation";
@@ -28,7 +31,7 @@ import { countedOf, joinsByOpening } from "../statements/joins";
 import { monthEnd, monthOf } from "../statements/time";
 import { creatorView } from "./delivery";
 import { attributionOf, spansOf } from "./links";
-import { walletAt, type Bd, type BdRegistry } from "./registry";
+import { ownWallets, walletAt, type Bd, type BdRegistry } from "./registry";
 import { bandOf, BD_RULES, campaignShares, FIXED_PAY_THRESHOLD_USD_MICROS, REFERRAL_SECONDS } from "./rules";
 
 export type BdInputs = {
@@ -70,7 +73,6 @@ export type BdStatement = {
 };
 
 const keyOf = (c: Campaign) => `${c.address}:${c.opening}`;
-const walletsOf = (bd: Bd) => new Set(bd.wallets.map((w) => w.wallet));
 
 /** Every campaign the BDs' links bring, finalized as a Split before the BD's end; the held ones apart. */
 function attributed(i: BdInputs, campaigns: readonly Campaign[], joins: ReturnType<typeof joinsByOpening>) {
@@ -101,16 +103,15 @@ export function bdStatement(i: BdInputs): BdStatement {
   for (const { c, bd, at } of out) {
     const k = `${bd.id}:${monthOf(at)}`;
     const row = months.get(k) ?? months.set(k, { bd, month: monthOf(at), volume: 0n, held: null }).get(k)!;
-    const counted = countedOf(c, joins.get(keyOf(c)) ?? [], walletsOf(bd), i.prices, i.params);
+    const counted = countedOf(c, joins.get(keyOf(c)) ?? [], ownWallets(bd), i.prices, i.params);
     if (counted.held !== null) row.held ??= `${keyOf(c)}: ${counted.held}`;
-    row.volume += counted.usdMicros;
+    row.volume += counted.usdMicros; // what could be valued: a lower bound while `held`
   }
   const sums = new Sums();
   const lines: CampaignLine[] = [];
   const waiting: string[] = [];
   for (const { c, bd, at } of out) {
     const row = months.get(`${bd.id}:${monthOf(at)}`)!;
-    if (row.held !== null) continue;
     if (c.fee === null) waiting.push(keyOf(c));
     else if ("held" in c.fee) held.push({ bd: bd.id, what: keyOf(c), reason: c.fee.held });
     else {
@@ -136,19 +137,34 @@ export function bdStatement(i: BdInputs): BdStatement {
   const monthLines = [...months.values()].map((row): MonthLine => {
     const end = monthEnd(row.month);
     const closed = end <= i.asOf.chainTime;
-    const fixed =
-      closed &&
-      row.held === null &&
-      row.volume >= FIXED_PAY_THRESHOLD_USD_MICROS &&
-      (row.bd.endedAt ?? Infinity) >= end;
+    const fixed = closed && row.volume >= FIXED_PAY_THRESHOLD_USD_MICROS && (row.bd.endedAt ?? Infinity) >= end;
     if (fixed) sums.addUsdc(walletAt(row.bd, end - 1)!, FIXED_PAY_UNITS);
-    if (row.held !== null) held.push({ bd: row.bd.id, what: row.month, reason: row.held });
+    if (row.held !== null) held.push({ bd: row.bd.id, what: row.month, reason: `the band may rise: ${row.held}` });
     return {
       ...{ bd: row.bd.id, month: row.month, volume_usd_micros: row.volume.toString() },
-      ...{ band: row.held === null ? bandOf(row.volume).label : "held", closed },
+      ...{ band: `${bandOf(row.volume).label}${row.held === null ? "" : " (a lower bound)"}`, closed },
       ...{ fixed_pay_usdc: fixed ? FIXED_PAY_UNITS.toString() : "0", held: row.held },
     };
   });
   monthLines.sort((a, b) => (a.bd === b.bd ? (a.month < b.month ? -1 : 1) : a.bd < b.bd ? -1 : 1));
   return { file: earnedFileOf("bd", i.asOf, sums, BD_RULES), months: monthLines, campaigns: lines, held, waiting };
+}
+
+/** The part of a statement's detail one BD may see: its months, its campaigns and holds, and only its own referrals'
+ *  share of the BDs it referred (never their wallet or commission). */
+export function forBd(s: BdStatement, id: string) {
+  return {
+    months: s.months.filter((m) => m.bd === id),
+    campaigns: s.campaigns.filter((c) => c.bd === id),
+    referrals: s.campaigns
+      .filter((c) => c.referrer === id)
+      .map((c) => ({
+        campaign: c.campaign,
+        month: c.month,
+        fee_base: c.fee_base,
+        referral: c.referral,
+        wallet: c.referrer_wallet,
+      })),
+    held: s.held.filter((h) => h.bd === id),
+  };
 }

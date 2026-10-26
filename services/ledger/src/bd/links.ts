@@ -1,6 +1,6 @@
 /**
  * Purpose: the life of each BD-creator link month by month, and which BD a campaign belongs to (V5-PROGRAM-SPEC 1.0
- *          §9.4; D19 "a month-to-month link, with one month of grace"; Sprint 32). A link lives from its record's time;
+ *          §9.4; D19 "a month-to-month link, with one month of grace"; Sprint 32). A link lives from its effective time;
  *          each closed UTC month of it is a delivery or a miss (bd/delivery.ts; its first month counts from the link's
  *          start); one miss is the grace, a second in a row ends the link at that month's end [FD]; an unlink or the
  *          BD's end ends it at its record's time. A month that cannot be decided (an unpriced join that could make it a
@@ -16,7 +16,7 @@ import type { Store } from "../store";
 import type { AsOf } from "../statements/facts";
 import { monthEnd, monthOf, monthStart, nextMonth } from "../statements/time";
 import { deliveryOf, type CreatorView } from "./delivery";
-import type { BdRegistry, Link } from "./registry";
+import { ownWallets, type BdRegistry, type Link } from "./registry";
 import { MISSED_MONTHS_END } from "./rules";
 
 export type MonthState = { month: string; state: "delivered" | "missed" | "held"; reason?: string };
@@ -46,7 +46,7 @@ export function spansOf(
         ...link,
         ...{ until: link.endedAt, untilReason: link.endReason, heldFrom: null, heldReason: null, months: [] },
       };
-      const exclude = new Set(reg.bds.get(link.bd)!.wallets.map((w) => w.wallet));
+      const exclude = ownWallets(reg.bds.get(link.bd)!);
       let missed = 0;
       for (let m = monthOf(link.from); monthEnd(m) <= asOf.chainTime; m = nextMonth(m)) {
         if (link.endedAt !== null && link.endedAt < monthEnd(m)) break;

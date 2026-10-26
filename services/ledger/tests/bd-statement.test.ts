@@ -2,12 +2,14 @@
  * Purpose: the BD statement's vectors (Sprint 32; spec 1.0 §9.4; bd/rules.ts), no cluster, on indexer files the real
  *          ingest built from SDK-encoded events: a band's edge (US$100,000 is still 10%, a micro-dollar more is 13.33%,
  *          2/15 of the fee), each commission rounded down once per campaign; the 25% cap per campaign, cutting the
- *          referral first; the referral's 90th day (the last second pays, the next does not); the month of grace (one
- *          month without a delivery keeps the link, a second ends it, a later campaign belongs to no BD); the US$1M
- *          month (exactly US$1,000,000 pays 1,000 USDC once the month is over, a micro-dollar less does not, nor an open
- *          month); a wallet change that leaves what was earned before with the old wallet; and the holds: a join with no
- *          price holds its month until the price ledger has one, a fee that disagrees with its snapshot is never paid.
- * Version: 0.0.1
+ *          referral first; the referral's 90th day from the registration in force (the last second pays, the next does
+ *          not); the month of grace (one month without a delivery keeps the link, a second ends it, a later campaign
+ *          belongs to no BD); the US$1M month (exactly US$1,000,000 pays 1,000 USDC once the month is over, a
+ *          micro-dollar less does not, nor an open month); a wallet change that leaves what was earned before with the
+ *          old wallet; and the holds: a join with no price holds its month's band, paid meanwhile at the band what is
+ *          valued already reaches (a lower bound), then at the band the price ledger's value lifts it to (the review: a
+ *          statement never shrinks); a fee that disagrees with its snapshot is never paid.
+ * Version: 0.1.0 (the review: a held month paid at its lower bound; the registry's effective times)
  * Sprint:  32 (BD commissions, Levain goals and Crumbs)
  */
 import { describe, expect, test } from "bun:test";
@@ -19,6 +21,7 @@ import { BD, PRICES } from "../src/domains";
 import { FIXED_PAY_UNITS } from "../src/payouts/usdc";
 import { storePrice } from "../src/prices/recorder";
 import { paramsFromConfig } from "../src/prices/valuation";
+import { REGISTRY_DELAY } from "../src/record-rows";
 import { asOfIndexer } from "../src/statements/facts";
 import { openDomain } from "../src/store";
 import { addr, APR, Chain, configWith, DAY, FEB, MAR, MAY, SOL, teamKey, USD } from "./statement-kit";
@@ -110,7 +113,7 @@ describe("the BD statement", () => {
       const chain = new Chain();
       chain.add(FEB, [configWith()]);
       [FEB + 2 * DAY, MAR + DAY, APR + DAY].forEach((t, n) => campaign(chain, 20 + n, t, 10_000n * USD)); // deliveries
-      const finalizedAt = registered + 90 * DAY + offset;
+      const finalizedAt = registered + REGISTRY_DELAY + 90 * DAY + offset; // from the registration in force
       campaign(chain, 2, finalizedAt - 2 * DAY, 10_000n * USD);
       const reg = await registry({ linkAt: FEB + 100, referred: registered, bd2LinkAt: registered + 5 });
       const s = await statementOf(chain, reg);
@@ -162,30 +165,21 @@ describe("the BD statement", () => {
     expect([earned(s, BD_WALLET)?.earned, earned(s, NEW_WALLET)?.earned]).toEqual(["400000000", "400000000"]);
   });
 
-  test("held: a join with no price holds its month until the ledger has one; a fee that disagrees is never paid", async () => {
+  test("held: a join with no price holds its month's band, paid at its lower bound meanwhile; a bad fee never", async () => {
     const chain = new Chain();
     chain.add(FEB, [configWith()]);
-    campaign(chain, 10, FEB + DAY, 1_000n * USD, { price: false });
+    campaign(chain, 10, FEB + DAY, 160_000n * USD, { price: false }); // US$96,000 valued; the 40 SOL YES side not
     const reg = await registry({ linkAt: FEB + 100 });
     const prices = openDomain(":memory:", PRICES);
     const held = await statementOf(chain, reg, prices);
-    expect([held.file.lines.length, held.held[0]?.reason]).toEqual([
-      0,
-      expect.stringContaining("no usable SOL/USD price"),
-    ]);
-    storePrice(
-      prices,
-      {
-        publishTime: BigInt(FEB + DAY + 5),
-        price: 15_000_000_000n,
-        conf: 1n,
-        exponent: -8,
-        postedSlot: 1n,
-        source: "chain",
-      },
-      0,
-    );
-    expect(earned(await statementOf(chain, reg, prices), BD_WALLET)?.earned).toBe("400000000");
+    expect(earned(held, BD_WALLET)?.earned).toBe("400000000"); // the lower bound: 10% of the 4 SOL fee
+    expect(held.months[0]).toMatchObject({ band: "10% (a lower bound)", volume_usd_micros: String(96_000n * USD) });
+    expect(held.held[0]?.reason).toEqual(expect.stringMatching(/^the band may rise: .*no usable SOL\/USD price/));
+    const row = { publishTime: BigInt(FEB + DAY + 5), price: 15_000_000_000n, conf: 1n, exponent: -8 };
+    storePrice(prices, { ...row, postedSlot: 1n, source: "chain" }, 0); // 40 SOL at US$150: US$6,000 more
+    const priced = await statementOf(chain, reg, prices);
+    expect(earned(priced, BD_WALLET)?.earned).toBe(partOf(4n * SOL, { num: 2n, den: 15n }).toString()); // 13.33%
+    expect([priced.months[0]?.band, priced.held]).toEqual(["13.33%", []]);
     const wrong = new Chain();
     wrong.add(FEB, [configWith()]);
     campaign(wrong, 11, FEB + DAY, 1_000n * USD, { offset: 1n });

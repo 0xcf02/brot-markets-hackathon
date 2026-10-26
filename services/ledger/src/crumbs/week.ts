@@ -1,16 +1,19 @@
 /**
  * Purpose: closing one week of the Crumbs fund (V5-PROGRAM-SPEC 1.0 §9.3: "issued in weekly batches by the voucher
  *          authority, from a fund of at most 10% of the week's fees"; Sprint 32): once the indexer's chain time has
- *          passed the week's end, the week's fee base (each Split collected in it, statements/campaigns.ts) sets its
- *          cap, 10% of it rounded down [FD]; the redemptions queued before the week's end are placed in it oldest first,
- *          each as US$2 per 1,000 Crumbs at the price ledger's SOL/USD nearest the week's end within the config's age,
- *          rounded down to the lamport, while they fit under the cap; the first that does not fit, and every later one,
- *          waits for the next week [PROP: first come, first served]. Written once, in one transaction, never changed
- *          (crumbs/schema.ts). Refused, writing nothing, before the week is over, for a week already closed or earlier
- *          than the last closed one, without a usable price at its end, or with a fee collected in it that does not
- *          match its snapshot: a cap is never guessed. The voucher statement (crumbs/vouchers.ts) then pays what the
- *          placed redemptions are worth. Logs nothing.
- * Version: 0.0.1
+ *          passed the week's end, the week's fee base (each Split whose fee was collected in it, statements/campaigns.ts)
+ *          sets its cap, 10% of it rounded down [FD]; the redemptions queued before the week's end are placed in it oldest
+ *          first, 1,000-Crumb unit by unit, each unit a US$2 voucher at the price ledger's SOL/USD nearest the week's end
+ *          within the config's age, rounded down to the lamport once per placement, as long as the cap holds them; what
+ *          does not fit waits for the next week, keeping its place [PROP: first come, first served; since the review a
+ *          redemption larger than one week's cap is placed over several, so it never stalls the queue]. A fee that
+ *          cannot be counted (no block time, or one that disagrees with its snapshot) is left out of the base and named in
+ *          the week's row (`left_out`): the cap can only be smaller, never above 10% of what Brot received. Written
+ *          once, in one transaction, never
+ *          changed (crumbs/schema.ts). Refused, writing nothing, before the week is over, for a week already closed or
+ *          earlier than the last closed one, and without a usable price at its end. The voucher statement
+ *          (crumbs/vouchers.ts) then pays the placements. Logs nothing.
+ * Version: 0.1.0 (the review: placement by unit; an uncountable fee left out, not blocking)
  * Sprint:  32 (BD commissions, Levain goals and Crumbs)
  */
 import { partOf } from "../bd/rules";
@@ -30,6 +33,7 @@ export type Placed = { id: number; wallet: string; crumbs: number; lamports: big
 export type WeekClose = {
   week: string;
   feeBase: bigint;
+  leftOut: { what: string; reason: string }[];
   cap: bigint;
   used: bigint;
   price: { price: bigint; exponent: number; publishTime: bigint; rule: string };
@@ -37,22 +41,26 @@ export type WeekClose = {
   waiting: number;
 };
 
-/** The fee base of the Split campaigns whose fee was collected in `[from, to)`; refused when one cannot be counted. */
-export function weekFeeBase(indexer: IndexerFile, from: number, to: number): bigint {
+/** The fee base of the Splits whose fee was collected in `[from, to)`, and the fees that could not be counted. */
+export function weekFeeBase(indexer: IndexerFile, from: number, to: number) {
   let total = 0n;
+  const leftOut: { what: string; reason: string }[] = [];
   for (const c of campaignsOf(indexer)) {
     if (c.fee === null) continue;
-    if (c.fee.at === null) throw new WeekRefused(`${c.address}:${c.opening}: a fee collected with no block time`);
-    if (c.fee.at < from || c.fee.at >= to) continue;
-    if ("held" in c.fee) throw new WeekRefused(`${c.address}:${c.opening}: ${c.fee.held}`);
-    total += c.fee.base;
+    const what = `${c.address}:${c.opening}`;
+    if (c.fee.at === null) leftOut.push({ what, reason: "a fee collected with no block time" });
+    else if (c.fee.at < from || c.fee.at >= to) continue;
+    else if ("held" in c.fee) leftOut.push({ what, reason: c.fee.held });
+    else total += c.fee.base;
   }
-  return total;
+  return { total, leftOut };
 }
 
 /** The voucher lamports of `crumbs` Crumbs at a price: US$2 per 1,000, rounded down. */
 export const voucherLamportsOf = (crumbs: number, price: bigint, exponent: number): bigint =>
   lamportsOfUsdMicros((BigInt(crumbs) / BigInt(CRUMBS_PER_VOUCHER)) * VOUCHER_USD_MICROS, price, exponent);
+
+type Queued = { id: number; wallet: string; crumbs: number; placed: number };
 
 export function closeWeek(i: {
   indexer: IndexerFile;
@@ -69,34 +77,46 @@ export function closeWeek(i: {
   if (last.s !== null && from <= last.s) throw new WeekRefused(`${i.week} is closed already, or before the last one`);
   const price = priceNear(i.prices, BigInt(to), i.params);
   if (price === null) throw new WeekRefused(`no usable SOL/USD price near ${i.week}'s end: a person adds it`);
-  const feeBase = weekFeeBase(i.indexer, from, to);
-  const cap = partOf(feeBase, FUND_RATE);
+  const base = weekFeeBase(i.indexer, from, to);
+  const cap = partOf(base.total, FUND_RATE);
   const queued = i.crumbs.db
-    .query("SELECT id, wallet, crumbs FROM redemptions WHERE week IS NULL AND requested_at < ? ORDER BY id")
-    .all(to) as { id: number; wallet: string; crumbs: number }[];
+    .query(
+      `SELECT r.id, r.wallet, r.crumbs, coalesce((SELECT sum(p.crumbs) FROM placements p WHERE p.redemption = r.id), 0)
+         AS placed FROM redemptions r WHERE r.requested_at < ? ORDER BY r.id`,
+    )
+    .all(to) as Queued[];
+  const lamportsOf = (crumbs: number) => voucherLamportsOf(crumbs, price.price, price.exponent);
   const placed: Placed[] = [];
   let used = 0n;
   for (const r of queued) {
-    const lamports = voucherLamportsOf(r.crumbs, price.price, price.exponent);
-    if (used + lamports > cap) break;
+    // The most units of what is left that still fit under the cap (a binary search: lamportsOf only grows).
+    let [units, top] = [0, (r.crumbs - r.placed) / CRUMBS_PER_VOUCHER];
+    while (units < top) {
+      const mid = Math.ceil((units + top) / 2);
+      if (used + lamportsOf(mid * CRUMBS_PER_VOUCHER) <= cap) units = mid;
+      else top = mid - 1;
+    }
+    if (units === 0) continue;
+    const lamports = lamportsOf(units * CRUMBS_PER_VOUCHER);
     used += lamports;
-    placed.push({ ...r, lamports });
+    placed.push({ id: r.id, wallet: r.wallet, crumbs: units * CRUMBS_PER_VOUCHER, lamports });
   }
   i.crumbs.tx(() => {
     i.crumbs.db.run(
       `INSERT INTO fund_weeks (week, starts_at, ends_at, fee_base, cap, used, price, exponent, price_time, price_rule,
-         as_of_slot, closed_at, placed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         as_of_slot, closed_at, placed, left_out) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
-        ...[i.week, from, to, feeBase.toString(), cap.toString(), used.toString(), price.price.toString()],
+        ...[i.week, from, to, base.total.toString(), cap.toString(), used.toString(), price.price.toString()],
         ...[price.exponent, Number(price.publishTime), price.rule, i.asOf.slot.toString(), i.now, placed.length],
+        JSON.stringify(base.leftOut),
       ],
     );
     for (const p of placed)
-      i.crumbs.db.run("UPDATE redemptions SET week = ?, lamports = ? WHERE id = ? AND week IS NULL", [
-        i.week,
-        p.lamports.toString(),
-        p.id,
+      i.crumbs.db.run("INSERT INTO placements (redemption, week, crumbs, lamports) VALUES (?, ?, ?, ?)", [
+        ...[p.id, i.week, p.crumbs, p.lamports.toString()],
       ]);
   });
-  return { week: i.week, feeBase, cap, used, price, placed, waiting: queued.length - placed.length };
+  const thisWeek = new Map(placed.map((p) => [p.id, p.crumbs]));
+  const waiting = queued.filter((q) => q.placed + (thisWeek.get(q.id) ?? 0) < q.crumbs).length;
+  return { week: i.week, feeBase: base.total, leftOut: base.leftOut, cap, used, price, placed, waiting };
 }

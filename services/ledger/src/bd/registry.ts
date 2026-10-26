@@ -3,21 +3,24 @@
  *          (records.ts) and projected from it: each BD by an opaque id (`bd-<n>`, never a name, so no person's name
  *          enters the signed, chained text), its payout wallet with every change and who entered it (the record's
  *          signer: an admin enters the wallet the BD sent, never the BD itself, Ronaldo 2026-10-25), the BD that
- *          referred it, and the end of its contract; and each link from a BD to a creator's wallet, from its record's
- *          time until an unlink or the BD's end (the statements end it too after two months without a delivery,
- *          bd/links.ts). Names, contacts and the contract reference live outside the chain (bd/private.ts), so a
- *          deletion request never breaks it. Kinds: `bd.register`, `bd.wallet`, `bd.link`, `bd.unlink`, `bd.end` and
- *          `private.erased`, each body checked whole. `appendBdRecord` refuses a record the registry contradicts: an id
- *          used twice; a wallet, link or end for a BD unknown or ended; a creator with a live link [PROP: one BD per
- *          creator at a time]; a BD and creator linked before [PROP: an ended link does not come back, the v2 plan
- *          §5.2]; a creator that is the BD's own wallet (the v2 plan's rule 5); a referrer unknown, ended or itself.
- * Version: 0.0.1
+ *          referred it, and the end of its contract; and each link from a BD to a creator's wallet, until an unlink or
+ *          the BD's end (the statements end it too after two months without a delivery, bd/links.ts). Every change
+ *          takes effect `REGISTRY_DELAY` after the ledger recorded it (record-rows.ts: a record's signed time may be ten
+ *          minutes back, so no change can reach back to an amount a statement already counted). Names, contacts and the
+ *          contract reference live outside the chain (bd/private.ts). Kinds: `bd.register`, `bd.wallet`, `bd.link`,
+ *          `bd.unlink`, `bd.end` and `private.erased`, each body checked whole. `appendBdRecord` refuses a record the
+ *          registry contradicts: an id used twice; a wallet, link or end for a BD unknown or ended; a record a BD's own
+ *          wallet signed; a creator with a live link [PROP: one BD per creator at a time]; a BD and creator linked
+ *          before [PROP: an ended link does not come back, the v2 plan §5.2]; a BD's wallet that is one of its linked
+ *          creators, either way (the v2 plan's rule 5); a referrer unknown, ended or itself.
+ * Version: 0.1.0 (the review: effective times, a BD's own signature refused, rule 5 both ways)
  * Sprint:  32 (BD commissions, Levain goals and Crumbs)
  */
 import { isAddress } from "@solana/kit";
 import { z } from "zod";
 
-import { appendRecord, readRecords, recordOfText, RecordRefused, type SignedRecord } from "../records";
+import { readRecords, recordOfText } from "../record-rows";
+import { appendRecord, RecordRefused, type SignedRecord } from "../records";
 import type { Store } from "../store";
 
 export const BD_ID = /^bd-[1-9][0-9]{0,5}$/;
@@ -38,17 +41,17 @@ export type Bd = {
   id: string;
   registeredAt: number;
   referredBy: string | null;
-  /** Each payout wallet from its record's time, with who entered it. */
+  /** Each payout wallet from its effective time, with who entered it. */
   wallets: { wallet: string; from: number; signer: string }[];
   endedAt: number | null;
 };
 export type Link = { bd: string; creator: string; from: number; endedAt: number | null; endReason: string | null };
 export type BdRegistry = { bds: Map<string, Bd>; links: Link[] };
 
-/** The registry as its log stands. */
+/** The registry as its log stands, each change at its effective time. */
 export function bdRegistryOf(store: Store): BdRegistry {
   const reg: BdRegistry = { bds: new Map(), links: [] };
-  for (const r of readRecords(store)) apply(reg, r.kind as BdKind, r.subject, r.body as never, r.at, r.signer);
+  for (const r of readRecords(store)) apply(reg, r.kind as BdKind, r.subject, r.body as never, r.effectiveAt, r.signer);
   return reg;
 }
 
@@ -74,15 +77,27 @@ function apply(reg: BdRegistry, kind: BdKind, id: string, body: Record<string, s
 export const liveLink = (reg: BdRegistry, creator: string): Link | undefined =>
   reg.links.find((l) => l.creator === creator && l.endedAt === null);
 
-/** The payout wallet in force at `t` (the latest whose record came at or before it); null before the registration. */
+/** A BD's wallets, each from the time it first became the BD's: the counts leave its joins out from then on. */
+export function ownWallets(bd: Bd): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const w of bd.wallets) if (!out.has(w.wallet)) out.set(w.wallet, w.from);
+  return out;
+}
+
+/** The payout wallet in force at `t` (the latest effective at or before it); null before the registration. */
 export function walletAt(bd: Bd, t: number): string | null {
   const before = bd.wallets.filter((w) => w.from <= t);
   return before.length === 0 ? null : before[before.length - 1]!.wallet;
 }
 
-/** Why `kind` with `body` contradicts the registry, or null. */
-function contradiction(reg: BdRegistry, kind: BdKind, id: string, body: Record<string, string | null>) {
+/** Why `kind` with `body`, signed by `signer`, contradicts the registry, or null. */
+function contradiction(reg: BdRegistry, kind: BdKind, id: string, body: Record<string, string | null>, signer: string) {
   const bd = reg.bds.get(id);
+  const own = new Set([
+    ...(bd?.wallets.map((w) => w.wallet) ?? []),
+    ...(body.payout_wallet ? [body.payout_wallet] : []),
+  ]);
+  if (own.has(signer)) return "a BD's own wallet cannot sign its records: an admin enters them";
   if (kind === "bd.register") {
     if (bd) return `${id} is already registered`;
     const by = body.referred_by;
@@ -93,8 +108,11 @@ function contradiction(reg: BdRegistry, kind: BdKind, id: string, body: Record<s
   if (!bd) return kind === "private.erased" ? null : `${id} is not registered`;
   if (kind === "private.erased") return null;
   if (bd.endedAt !== null) return `${id} ended`;
-  if (kind === "bd.wallet" && walletAt(bd, Number.MAX_SAFE_INTEGER) === body.payout_wallet)
-    return "that is already the BD's payout wallet";
+  if (kind === "bd.wallet") {
+    if (walletAt(bd, Number.MAX_SAFE_INTEGER) === body.payout_wallet) return "that is already the BD's payout wallet";
+    if (reg.links.some((l) => l.bd === id && l.endedAt === null && l.creator === body.payout_wallet))
+      return "a BD's wallet cannot be one of its linked creators";
+  }
   if (kind === "bd.link") {
     const creator = body.creator!;
     if (liveLink(reg, creator)) return "the creator has a live link: unlink it first";
@@ -109,7 +127,7 @@ function contradiction(reg: BdRegistry, kind: BdKind, id: string, body: Record<s
 export async function appendBdRecord(
   store: Store,
   r: SignedRecord,
-  options: { authorized: (signer: string) => boolean; now: number },
+  options: { authorized: (signer: string) => boolean; now: number; alongside?: () => void },
 ): Promise<number> {
   const record = recordOfText(r.message);
   if (record === null || record.domain !== "bd") throw new RecordRefused("not a bd record");
@@ -118,7 +136,8 @@ export async function appendBdRecord(
   if (!BD_ID.test(record.subject)) throw new RecordRefused("the subject is not a BD id (bd-<n>)");
   const body = schema.safeParse(record.body);
   if (!body.success) throw new RecordRefused(`the ${record.kind} body: ${body.error.issues[0]?.message}`);
-  const reason = contradiction(bdRegistryOf(store), record.kind as BdKind, record.subject, body.data as never);
+  const kind = record.kind as BdKind;
+  const reason = contradiction(bdRegistryOf(store), kind, record.subject, body.data as never, r.signer);
   if (reason !== null) throw new RecordRefused(reason);
   return appendRecord(store, "bd", r, options);
 }

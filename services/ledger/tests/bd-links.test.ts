@@ -3,8 +3,9 @@
  *          statements/joins.ts), no cluster: a long campaign's month is a delivery with 20 new wallets and US$2,000 of
  *          entries, a miss with 19 wallets or a micro-dollar less, and held while only an unpriced join could make it one;
  *          a wallet seen on the creator's campaigns before the month is not new; and the volume leaves out the creator's
- *          own joins, the BD's wallet, seeder and voucher-funded joins and a team key's, while counting the rest.
- * Version: 0.0.1
+ *          own joins, the BD's wallet, seeder and voucher-funded joins and a team key's, while counting the rest; a wallet
+ *          the BD names later leaves out only its joins from that time (the review).
+ * Version: 0.1.0 (the review: the exclusions carry their effective time)
  * Sprint:  32 (BD commissions, Levain goals and Crumbs)
  */
 import { describe, expect, test } from "bun:test";
@@ -45,7 +46,7 @@ async function longCampaign(wallets: number, usd: bigint, more: { unpriced?: boo
 }
 
 const march = (view: Awaited<ReturnType<typeof longCampaign>>) =>
-  deliveryOf(view, "2027-03", MAR, new Set(), prices, PARAMS);
+  deliveryOf(view, "2027-03", MAR, new Map(), prices, PARAMS);
 
 describe("a delivery and the counted volume", () => {
   test("a long campaign: 20 new wallets and US$2,000 deliver; 19 wallets or a micro-dollar less miss", async () => {
@@ -54,7 +55,7 @@ describe("a delivery and the counted volume", () => {
     expect(march(await longCampaign(20, 2_000n * USD - 1n))).toEqual({ state: "missed" });
     expect(march(await longCampaign(20, 2_000n * USD, { seenBefore: true }))).toEqual({ state: "missed" });
     const view = await longCampaign(20, 2_000n * USD);
-    expect(deliveryOf(view, "2027-02", FEB, new Set(), prices, PARAMS)).toEqual({ state: "delivered" }); // the opening
+    expect(deliveryOf(view, "2027-02", FEB, new Map(), prices, PARAMS)).toEqual({ state: "delivered" }); // the opening
   });
 
   test("held while only an unpriced join could make the month a delivery", async () => {
@@ -89,11 +90,15 @@ describe("a delivery and the counted volume", () => {
     });
     const indexer = await chain.indexer();
     const [c] = campaignsOf(indexer);
-    const result = countedOf(c!, joinsByOpening(indexer).get(`${addr(2)}:1`)!, new Set([BD_WALLET]), prices, PARAMS);
+    const joins = joinsByOpening(indexer).get(`${addr(2)}:1`)!;
+    const result = countedOf(c!, joins, new Map([[BD_WALLET, FEB]]), prices, PARAMS);
     expect([result.usdMicros, [...result.wallets].sort(), result.held]).toEqual([
       300n * USD,
       [addr(30), addr(31)].sort(),
       null,
     ]);
+    // A wallet the BD names later leaves out its joins from that time on only: what was counted stays counted.
+    const later = countedOf(c!, joins, new Map([[BD_WALLET, t + 5]]), prices, PARAMS);
+    expect([later.usdMicros, [...later.wallets].sort()]).toEqual([302n * USD, [addr(30), addr(31), BD_WALLET].sort()]);
   });
 });

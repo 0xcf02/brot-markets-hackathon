@@ -98,6 +98,7 @@ export const serveLedger = (
     hostname: at.hostname,
     port: at.port,
     development: false,
+    maxRequestBodySize: 8_192, // the Crumbs routes take 4 KB at most; no route reads a larger body
     fetch: (request) => {
       const url = new URL(request.url);
       return crumbs !== null && url.pathname.startsWith("/v1/crumbs/") ? crumbs(request, url) : handle(request);

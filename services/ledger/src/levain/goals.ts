@@ -2,17 +2,18 @@
  * Purpose: the Levain goals (V5-PROGRAM-SPEC 1.0 §5.2, §9.4; flows §3.11, §5.4; Sprint 32): for each creator holding
  *          Levain credits (an open `OpeningCredits` record, the indexer's `credits` table), its counted volume and its
  *          distinct counted wallets over its own campaigns opened since its first grant [PROP, W0-B's G12] and finalized
- *          as a Split (statements/joins.ts, its BDs' wallets left out too); level 2 at US$60,000 and 100 wallets, level
- *          3 at US$250,000 and 350 wallets [FD]. Reaching a level above the record's prepares that level's package for
+ *          as a Split (statements/joins.ts, its BDs' wallets left out from their time); level 2 at US$60,000 and 100
+ *          wallets, level 3 at US$250,000 and 350 wallets [FD]. Reaching a level above the record's prepares that level's
+ *          package for
  *          the credits authority to apply with `credits_set`: the level's balances (10 Loaf, 5 Batch, 1 Bakery; 15, 10,
  *          5 [FD, D6]) replacing the old ones, as levels are not cumulative [FD], the record's own expiry and its
- *          revision as `expected_revision` (A-9). A level reached without the held campaigns is reached; one only held
- *          campaigns could reach is held with the reason. Nothing is signed or sent here, and nothing is written: the
- *          package is data, which `scripts/levain/goals.ts` writes for the credits authority. Reads only.
- * Version: 0.0.1
+ *          revision as `expected_revision` (A-9). A level the valued volume already reaches is reached; one only an
+ *          unvalued join could reach is held with the reason. Nothing is signed or sent here: the package is data, which
+ *          `scripts/levain/goals.ts` writes for the credits authority. Reads only, but for freezing values.
+ * Version: 0.1.0 (the review: the BDs' wallets from their time, the valued volume as a lower bound)
  * Sprint:  32 (BD commissions, Levain goals and Crumbs)
  */
-import type { BdRegistry } from "../bd/registry";
+import { ownWallets, type BdRegistry } from "../bd/registry";
 import type { ValuationParams } from "../prices/valuation";
 import type { Store } from "../store";
 import { campaignsOf } from "../statements/campaigns";
@@ -71,11 +72,10 @@ export function levainGoals(i: {
   const progress: Progress[] = [];
   for (const record of credits.filter((r) => r.closed === 0)) {
     const since = firstGrant.get(record.creator);
-    const exclude = new Set(
-      i.bds.links
-        .filter((l) => l.creator === record.creator)
-        .flatMap((l) => i.bds.bds.get(l.bd)!.wallets.map((w) => w.wallet)),
-    );
+    const exclude = new Map<string, number>();
+    for (const l of i.bds.links.filter((l) => l.creator === record.creator))
+      for (const [w, from] of ownWallets(i.bds.bds.get(l.bd)!))
+        if (from < (exclude.get(w) ?? Infinity)) exclude.set(w, from);
     let [volume, held] = [0n, null as string | null];
     const wallets = new Set<string>();
     if (since === undefined || since === null) held = "its first grant has no block time";

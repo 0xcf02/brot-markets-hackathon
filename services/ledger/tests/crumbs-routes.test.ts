@@ -5,8 +5,9 @@
  *          fails to read wallet B's every way it can try (B's challenge signed with A's key, A's signed text with B's
  *          wallet written in, A's answer sent again, an expired answer, another purpose's), each told only
  *          `not_verified`, never a balance; a redemption queued and one too large refused; the route and the wallet
- *          rate-limited; a GET, an unknown route and a body with an extra field refused; no answer carries a stack.
- * Version: 0.0.1
+ *          rate-limited; a GET, an unknown route and a body with an extra field refused; no answer carries a stack. The
+ *          text is Sign-In With Solana's (the review); the abuse cases are in crumbs-abuse.test.ts.
+ * Version: 0.1.0 (the review: Sign-In With Solana's text)
  * Sprint:  32 (BD commissions, Levain goals and Crumbs)
  */
 import { afterAll, describe, expect, test } from "bun:test";
@@ -66,6 +67,11 @@ const challenge = async (wallet: string, purpose = "balance", crumbsAsked?: numb
 describe("the Crumbs routes, two users", () => {
   test("A reads its own balance, and fails to read B's every way it can try", async () => {
     const mine = await challenge(a.address);
+    // Sign-In With Solana's shape: the domain first, so a wallet can tell a page that is not brot.markets.
+    expect(mine.split("\n").slice(0, 2)).toEqual([
+      "brot.markets wants you to sign in with your Solana account:",
+      a.address,
+    ]);
     const read = await post("/v1/crumbs/balance", { message: mine, signature: await sign(a, mine) });
     expect(read).toEqual({
       status: 200,

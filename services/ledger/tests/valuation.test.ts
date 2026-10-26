@@ -72,7 +72,9 @@ describe("the valuation rules", () => {
       },
       0,
     );
-    expect(Val.valueJoin(missing(T + 5n), wide, PARAMS)).toEqual({ usdMicros: 140_000_000n, from: "at-or-before" });
+    expect(Val.valueJoin(missing(T + 5n), wide, PARAMS)).toEqual({
+      ...{ usdMicros: 140_000_000n, from: "at-or-before", at: T - 30n },
+    });
   });
 
   test("a join: the program's value; PRICE_MISSING at the ledger's price; held without one", () => {
@@ -83,7 +85,9 @@ describe("the valuation rules", () => {
       usdMicros: 123n,
       from: "chain",
     });
-    expect(Val.valueJoin(missing(T + 5n), prices, PARAMS)).toEqual({ usdMicros: 150_000_000n, from: "at-or-before" });
+    expect(Val.valueJoin(missing(T + 5n), prices, PARAMS)).toEqual({
+      ...{ usdMicros: 150_000_000n, from: "at-or-before", at: T },
+    });
     expect(Val.valueJoin(missing(null), prices, PARAMS)).toEqual({ held: expect.stringContaining("no block time") });
     const sum = Val.valueJoins(
       [{ lamports: SOL, usdMicros: 7n, priceMissing: false, blockTime: T }, missing(T), missing(T + 1_000n)],

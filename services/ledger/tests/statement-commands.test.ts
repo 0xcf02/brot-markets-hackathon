@@ -2,10 +2,12 @@
  * Purpose: the statement, Crumbs and Levain commands on files (Sprint 32; scripts/statements/, scripts/crumbs/,
  *          scripts/levain/), no cluster: a BD statement written as the payout pipeline's input (read back by Sprint 31's
  *          own `parseEarned`) with its detail, both new files with mode 0600, never over an earlier run's; an
- *          incomplete indexer file and a data directory without its files refused by name; a week closed, its summary
- *          naming no wallet; the snapshot written privately; and the Levain packages written with the transaction step
- *          named as off until `credits_set`'s SDK builder lands, and built when one is injected.
- * Version: 0.0.1
+ *          incomplete indexer file and a data directory without its files refused by name; one BD's own detail written
+ *          alone with `--bd` (the privacy review), refused with another program; a week closed, its summary naming no
+ *          wallet; the snapshot written privately, a cutoff other than 2027-03-16 marked a rehearsal by its name and
+ *          inside; and the Levain packages written with the transaction step named as off until `credits_set`'s SDK
+ *          builder lands, and built when one is injected.
+ * Version: 0.1.0 (the review: `--bd`; the rehearsal marked)
  * Sprint:  32 (BD commissions, Levain goals and Crumbs)
  */
 import { afterAll, describe, expect, test } from "bun:test";
@@ -13,7 +15,7 @@ import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { snapshotCommand } from "../../../scripts/crumbs/snapshot";
+import { REHEARSAL, snapshotCommand } from "../../../scripts/crumbs/snapshot";
 import { weekCommand } from "../../../scripts/crumbs/week";
 import { goalsCommand, PACKAGE_STEP_OFF } from "../../../scripts/levain/goals";
 import { writeCommand } from "../../../scripts/statements/write";
@@ -103,6 +105,14 @@ describe("the statement commands", () => {
     await expect(
       writeCommand(["--program", "nope", "--indexer", indexerPath, "--data-dir", dir, "--out", out]),
     ).rejects.toThrow("no payout program");
+    // One BD's own detail, to send to that BD alone: no statement file, no other BD's lines.
+    const own = await writeCommand([...argv.slice(0, -1), join(root, "bd-1-out"), "--bd", "bd-1"]);
+    const ownPath = own.split("Written (mode 0600): ")[1]!.trim();
+    expect([ownPath.endsWith(`bd-detail-bd-1-${statement!.split("-").at(-1)}`), mode(ownPath)]).toEqual([true, 0o600]);
+    expect(JSON.parse(readFileSync(ownPath, "utf8"))).toMatchObject({ bd: "bd-1", referrals: [], held: [] });
+    await expect(writeCommand([...argv.slice(0, 1), "vouchers", ...argv.slice(2), "--bd", "bd-1"])).rejects.toThrow(
+      "--program bd only",
+    );
   });
 
   test("a week closed with totals only; the snapshot private; the Levain packages, the step off or built", async () => {
@@ -124,9 +134,16 @@ describe("the statement commands", () => {
       "2027-02-09T00:00:00Z",
     ]);
     const snapPath = snap.split("Written (mode 0600): ")[1]!.trim();
-    expect([mode(snapPath), JSON.parse(readFileSync(snapPath, "utf8")).wallets]).toEqual([
+    const snapFile = JSON.parse(readFileSync(snapPath, "utf8"));
+    expect([mode(snapPath), snapFile.wallets]).toEqual([
       0o600,
       [{ wallet: addr(20), earned: "6000", redeemed: "0", balance: "6000", pending: 0 }],
+    ]);
+    // A cutoff other than 2027-03-16 is a rehearsal, by its name and inside: never mistaken for the snapshot.
+    expect([snapPath.includes("crumbs-rehearsal-2027-02-09-"), snapFile.rehearsal, snap]).toEqual([
+      true,
+      REHEARSAL,
+      expect.stringContaining(REHEARSAL),
     ]);
     const off = await goalsCommand(["--indexer", indexerPath, "--data-dir", dir, "--out", join(root, "goals")]);
     expect(off).toContain(PACKAGE_STEP_OFF);

@@ -6,8 +6,9 @@
  *          new file, mode 0600. Nothing is signed or sent: the credits authority applies a package in the panel (Sprint
  *          33) with its own wallet. The unsigned transaction waits for `credits_set`'s SDK builder (Sprint 25): when it
  *          lands, the step takes it injected (`buildPackage`) and the file carries each package's instruction; until
- *          then the step is off and the file says so. Reads no RPC, holds no key.
- * Version: 0.0.1
+ *          then the step is off and the file says so. Read from one transaction of the indexer's file. Reads no RPC,
+ *          holds no key.
+ * Version: 0.1.0 (the review: one snapshot of the indexer's file)
  * Sprint:  32 (BD commissions, Levain goals and Crumbs)
  *
  * Run: bun scripts/levain/goals.ts --indexer <indexer.sqlite> --data-dir <the ledger's data directory> --out <dir>
@@ -29,11 +30,9 @@ export async function goalsCommand(argv: readonly string[], build: BuildPackage 
   const out = C.need(flags, "out");
   const i = C.openInputs(flags);
   try {
-    const g = levainGoals({
-      ...{ indexer: i.indexer, prices: i.prices, params: i.params },
-      asOf: i.asOf,
-      bds: bdRegistryOf(i.bd),
-    });
+    const g = i.snapshot((s) =>
+      levainGoals({ ...{ indexer: i.indexer, prices: i.prices }, ...s, bds: bdRegistryOf(i.bd) }),
+    );
     const packages =
       build === null
         ? g.packages

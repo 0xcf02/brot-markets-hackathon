@@ -12,11 +12,11 @@ redemptions, and answers a wallet's Crumbs to that wallet alone.
 
 | File | Holds | Built in |
 |---|---|---|
-| `prices.sqlite` | SOL/USD at a fixed cadence, each row with its source; a person's prices for gaps | Sprint 31 |
+| `prices.sqlite` (version 2) | SOL/USD at a fixed cadence, each row with its source; a person's prices for gaps; each PRICE_MISSING join's value, frozen at its first use (`join_values`, `src/prices/frozen.ts`, Sprint 32) | Sprint 31 |
 | `payouts-bd.sqlite`, `payouts-sponsor-bd.sqlite`, `payouts-seeder-rebate.sqlite`, `payouts-vouchers.sqlite` | One payout ledger per program: batches, lines (SOL, or USDC for the BD's fixed pay), fundings, the scan's place | Sprint 31 |
 | `bd.sqlite` (version 2) | The BD registry in its team-signed log (`src/bd/registry.ts`); the BDs' names, contacts and contract references beside it, outside the signed text (`private_fields`, `src/bd/private.ts`) | Sprint 32 |
 | `sponsors.sqlite` (version 2) | The sponsor registry in its log (`src/bd/sponsors.ts`); names and logos in `private_fields` | Sprint 32 |
-| `crumbs.sqlite` (version 2) | The redemptions each wallet's owner signed and the closed weeks of the fund (`src/crumbs/schema.ts`), beside its log | Sprint 32 |
+| `crumbs.sqlite` (version 2) | The redemptions each wallet's owner signed, their placements by 1,000-Crumb units and the closed weeks of the fund (`src/crumbs/schema.ts`), beside its log | Sprint 32 |
 | `levain.sqlite` | Its team-signed log, for Sprint 33's page; the goals are computed, not stored (`src/levain/goals.ts`) | The log, Sprint 31 |
 
 Each file carries its own `application_id` and version and a `ledger_meta` naming its domain (and a payout ledger's
@@ -117,37 +117,53 @@ devnet at gate G-devnet, before any mainnet batch.
 
 ## The statements, the registries and the Crumbs (Sprint 32)
 
-Each program's statement is computed from the indexer's file (read-only, refused when a transaction is pending or a
-campaign has a gap), the price ledger and the registries, and is written by `scripts/statements/write.ts` as the
-pipeline's input above, with a detail file naming every campaign, month, prize, rebate or voucher behind each lamport
-and what is held and why. Every rule and rounding is in one file, labelled ([FD] the founders', [PROP] a default to
-confirm): `src/bd/rules.ts` and `src/crumbs/rules.ts`. Every amount is cumulative and rounded down to the lamport once per
-campaign, so a statement only grows and the pipeline never pays a lamport twice.
+Each program's statement is computed from the indexer's file (read-only, in one read transaction, refused while the
+indexer holds a signature it has not ingested or a campaign has a gap in its events), the price ledger and the
+registries, and is written by `scripts/statements/write.ts` as the pipeline's input above, with a detail file naming
+every campaign, month, prize, rebate or voucher behind each lamport and what is held and why. Every rule and rounding is
+in one file, labelled ([FD] the founders', [PROP] a default to confirm): `src/bd/rules.ts` and `src/crumbs/rules.ts`.
+Every amount is cumulative and rounded down to the lamport once per campaign, so a statement only grows and the pipeline
+never pays a lamport twice: a PRICE_MISSING join is valued once and frozen in the price ledger (`src/prices/frozen.ts`),
+and a registry change counts from 600 seconds after the ledger recorded it, never from the time its record carries.
 
 - **BDs** (`src/bd/`). The registry's records (`bd.register`, `bd.wallet`, `bd.link`, `bd.unlink`, `bd.end`), each signed
-  by a team key; a BD is `bd-<n>`, never a name. A campaign belongs to the BD its creator was linked to when it opened;
-  a link lives month to month, one month without a delivery being the grace and two ending it (`links.ts`,
-  `delivery.ts`). Per BD and finalization month the counted volume picks the band (10%, 13.33%, 16.67%, 20% of the
-  fee, read as 3/30 to 6/30), the referring BD gets 5% for 90 days, both within 25% of each campaign's fee, and a month
-  whose volume reached US$1M pays 1,000 USDC once it is over (`statement.ts`). The sponsor's BD gets 10% of Brot's part
-  of each third-party prize (`sponsor-bd.ts`). Each amount goes to the payout wallet in force when it was earned.
+  by a team key, never by the BD's own wallet; a BD is `bd-<n>`, never a name, and a record carries its five fields and
+  no other. A campaign belongs to the BD its creator was linked to when it opened; a link lives month to month, one
+  month without a delivery being the grace and two ending it (`links.ts`, `delivery.ts`). Per BD and finalization month
+  the counted volume picks the band (10%, 13.33%, 16.67%, 20% of the fee, read as 3/30 to 6/30); while a join of the
+  month has no price, the month pays at the band its valued volume already reaches, a lower bound, and rises once the
+  price is in. The referring BD gets 5% for 90 days, both within 25% of each campaign's fee, and a month whose volume reached
+  US$1M pays 1,000 USDC once it is over (`statement.ts`). The sponsor's BD gets 10% of Brot's part of each third-party
+  prize (`sponsor-bd.ts`). Each amount goes to the payout wallet in force when it was earned. `--bd <bd-n>` writes one
+  BD's own months, campaigns, referrals and holds alone, the file to send that BD.
 - **Seeders** (`src/seeders/rebate.ts`): 0.05% of each seeder join of a finalized pot, refunds and late joins left out.
 - **Levain goals** (`src/levain/goals.ts`, `scripts/levain/goals.ts`): level 2 at US$60,000 and 100 wallets, level 3 at
   US$250,000 and 350, each reached level's `credits_set` package written for the credits authority; nothing signed.
 - **Crumbs** (`src/crumbs/`): 1 per US$1 of on-time losing entries, per campaign; a balance computed each time, never
   stored, and **answered only to its owner**: `POST /v1/crumbs/challenge`, then `/v1/crumbs/balance` or
-  `/v1/crumbs/redeem` with the issued text signed by the wallet (single use, 5 minutes, rate-limited), on with
-  `LEDGER_INDEXER_PATH` only (the read API and the site carry them at Sprint 34). Each week `scripts/crumbs/week.ts`
-  closes the fund (10% of the week's fee base) and places the queued redemptions, oldest first, at US$2 per 1,000
-  Crumbs; the voucher statement pays them and re-issues a refunded voucher still valid at its refund.
-  `scripts/crumbs/snapshot.ts` writes the 2027-03-16 snapshot, a draft and not a promise, for the team only.
+  `/v1/crumbs/redeem` with the issued text signed by the wallet, on with `LEDGER_INDEXER_PATH` only (the read API and
+  the site carry them at Sprint 34). The text is Sign-In With Solana's (`brot.markets wants you to sign in…`), valid 5
+  minutes, its nonce used once and its request id the ledger's own HMAC, so nothing is stored per wallet and no one can
+  push an owner's challenge out. Each route is limited per client first (`x-brot-client`, which the read API sets), then
+  in total, then per wallet once verified; a body is 4 KB at most (413). Each week `scripts/crumbs/week.ts` closes the
+  fund (10% of the week's fee base, a fee that cannot be counted left out and named) and places the queued redemptions,
+  oldest first, by 1,000-Crumb units at US$2 each, so a redemption larger than a week's cap is placed over several and
+  never stalls the queue; the voucher statement pays the placements and re-issues a refunded voucher still valid at its
+  refund. `scripts/crumbs/snapshot.ts` writes the 2027-03-16 snapshot, a draft and not a promise, for the team only;
+  another `--at` writes a file named and marked as a rehearsal.
 
 No statement adds another's amounts or holds a line back for the 40% cap on what leaves the fee (§9.4, documents only).
+
+**The files these commands write** carry wallets and amounts (a voucher statement's lines tell bakers' Crumbs). They stay
+in the ledger user's 0700 directories on the server, never in the repository or a chat, and are deleted [PROP] once
+they are no longer needed: a statement and its detail once the batch they fed is reported (the payout ledger keeps its
+lines), a BD's own detail once sent, a Levain package file once applied in the panel, a rehearsal once read; the
+2027-03-16 snapshot is kept until the founders decide the airdrop [Q].
 
 ```bash
 # As the ledger's user, each week, before scripts/payouts/prepare.ts:
 bun scripts/statements/write.ts --program <bd|sponsor-bd|seeder-rebate|vouchers> --indexer <indexer.sqlite> \
-  --data-dir <LEDGER_DATA_DIR> --out <dir>
+  --data-dir <LEDGER_DATA_DIR> --out <dir> [--bd <bd-n>]
 bun scripts/crumbs/week.ts --week <YYYY-Www> --indexer <indexer.sqlite> --data-dir <LEDGER_DATA_DIR>
 bun scripts/levain/goals.ts --indexer <indexer.sqlite> --data-dir <LEDGER_DATA_DIR> --out <dir>
 bun scripts/crumbs/snapshot.ts --indexer <indexer.sqlite> --data-dir <LEDGER_DATA_DIR> --out <dir> [--at <ISO time>]

@@ -6,11 +6,12 @@
  *          most 25% of the fee per campaign for the band and the referral together [FD]; the fixed US$1,000, paid in
  *          USDC, in the month after one whose counted volume reached US$1,000,000 [FD]; the sponsor's BD, 10% of Brot's
  *          part of each third-party sponsor prize [FD]; and the month-to-month link: a delivery is a new campaign, or a
- *          long one with at least US$2,000 of entries from 20 new wallets in the month; one month without a delivery
- *          is the grace, two in a row end the link [FD]. Every rate is an exact fraction and every amount is rounded
- *          down to the lamport once per campaign, Sprint 14's referral rule (`referrerShareOf`) [PROP]. The 40% cap on
- *          everything taken from the fee is a documented rule only (§9.4, Ronaldo): nothing here adds the programs up.
- * Version: 0.0.1
+ *          long one with at least US$2,000 of entries and at least 20 new wallets in the month (the founders' "and":
+ *          the entries need not all be the new wallets', bd/delivery.ts); one month without a delivery is the grace,
+ *          two in a row end the link [FD]. Every rate is an exact fraction and every amount is rounded down to the
+ *          lamport once per campaign, Sprint 14's referral rule (`referrerShareOf`) [PROP]. The 40% cap on everything
+ *          taken from the fee is a documented rule only (§9.4, Ronaldo): nothing here adds the programs up.
+ * Version: 0.0.2 (the review: the delivery's "and" worded as decided)
  * Sprint:  32 (BD commissions, Levain goals and Crumbs)
  */
 
@@ -53,7 +54,7 @@ export const FIXED_PAY_THRESHOLD_USD_MICROS = 1_000_000n * USD;
 /** The sponsor's BD: 10% of Brot's part of each third-party sponsor prize [FD]. */
 export const SPONSOR_BD_RATE: Rate = { num: 1n, den: 10n };
 
-/** A delivery's long-campaign test: at least US$2,000 of entries from at least 20 new wallets in the month [FD]. */
+/** A delivery's long-campaign test: at least US$2,000 of entries and at least 20 new wallets in the month [FD]. */
 export const DELIVERY_MIN_USD_MICROS = 2_000n * USD;
 export const DELIVERY_MIN_NEW_WALLETS = 20;
 

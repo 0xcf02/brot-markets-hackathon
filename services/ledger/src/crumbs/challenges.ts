@@ -1,89 +1,99 @@
 /**
  * Purpose: how a wallet's owner proves it before its Crumbs are shown or redeemed (V5-PROGRAM-SPEC 1.0 §9.3, "visible
- *          to its owner only"; flows §3.10, "after a signed message"; Sprint 32): the ledger issues a challenge, the
- *          exact text the wallet signs, bound to a random nonce it keeps in memory, to the wallet, the purpose (a read or
- *          a redemption, with its Crumbs), the cluster and the domain, and expiring after 5 minutes; the answer must be
- *          that very text, signed by that wallet (Ed25519 over its UTF-8 bytes), before it expires, and a challenge is
- *          tried once: kept or failed, it is gone. So a signature never serves another wallet, purpose, cluster or a
- *          second request, and a captured one is worth nothing. At most five live challenges per wallet, a new one
- *          dropping the oldest, so no one can lock a wallet out. And a rate limiter over windows (crumbs/rules.ts).
- *          Holds no key and keeps nothing on disk; a restart drops every challenge.
- * Version: 0.0.1
+ *          to its owner only"; flows §3.10, "after a signed message"; Sprint 32): the ledger issues the exact text the
+ *          wallet signs, in the Sign-In With Solana format (the domain first, so a wallet can tell a page that is not
+ *          brot.markets; since the review), naming the wallet, the purpose (a read, or a redemption with its Crumbs), the
+ *          cluster as the chain id, a random nonce, the issue and expiry times (5 minutes) and, as its request id, the
+ *          ledger's own HMAC of all of it. Nothing is stored per wallet (the review: a stored challenge could be pushed
+ *          out by someone asking for that wallet), so no one can lock a wallet out; the answer must be that very text,
+ *          its tag the ledger's, unexpired, for the route's purpose and cluster, its nonce never used before (kept until
+ *          it expires), and signed by that wallet (Ed25519 over its UTF-8 bytes). A nonce is spent on its first answer,
+ *          kept or failed. The secret is random per process: a restart voids every challenge. And a rate limiter over
+ *          sliding windows (crumbs/rules.ts). Holds no key that moves money and keeps nothing on disk.
+ * Version: 0.1.0 (the review: Sign-In With Solana's format, stateless challenges, no eviction)
  * Sprint:  32 (BD commissions, Levain goals and Crumbs)
  */
-import { randomBytes } from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { isAddress } from "@solana/kit";
 
 import { signedBy } from "../records";
-import { isoOf } from "../statements/time";
-import { CHALLENGE_SECONDS, CHALLENGES_PER_WALLET, CRUMBS_PER_VOUCHER, MESSAGE_DOMAIN, type Limit } from "./rules";
+import { isoOf, timeOfIso } from "../statements/time";
+import { CHALLENGE_SECONDS, CRUMBS_PER_VOUCHER, MESSAGE_DOMAIN, type Limit } from "./rules";
 
 export type Purpose = "balance" | "redeem";
-export type Challenge = {
-  nonce: string;
-  wallet: string;
-  purpose: Purpose;
-  crumbs: number | null;
-  message: string;
-  expiresAt: number;
-};
+export type Challenge = { nonce: string; wallet: string; purpose: Purpose; crumbs: number | null; expiresAt: number };
+/** An answered challenge, with the exact text its wallet signed. */
+export type Answered = Challenge & { message: string };
 
-const TITLES: Record<Purpose, string> = {
-  balance: "Brot Markets: show my Crumbs balance",
-  redeem: "Brot Markets: redeem my Crumbs for an entry voucher",
-};
-
-/** The exact text the wallet signs. */
-export function messageOf(c: Omit<Challenge, "message">, cluster: string): string {
-  const redeem =
-    c.purpose === "redeem"
-      ? [`Crumbs: ${c.crumbs}`, `Voucher: US$${(c.crumbs! / CRUMBS_PER_VOUCHER) * 2}, valid 60 days once loaded`]
-      : [];
-  return [
-    ...[TITLES[c.purpose], `Domain: ${MESSAGE_DOMAIN}`, `Wallet: ${c.wallet}`, ...redeem, `Cluster: ${cluster}`],
-    ...[`Nonce: ${c.nonce}`, `Expires at: ${isoOf(c.expiresAt)}`],
-  ].join("\n");
-}
+const CHAIN_IDS: Record<string, string> = { devnet: "devnet", mainnet: "mainnet", local: "localnet" };
+const statementOf = (c: Pick<Challenge, "purpose" | "crumbs">) =>
+  c.purpose === "balance"
+    ? "Show my Crumbs balance."
+    : `Redeem ${c.crumbs} Crumbs for US$${(c.crumbs! / CRUMBS_PER_VOUCHER) * 2} of entry vouchers, valid 60 days once loaded.`;
+const SHAPE = new RegExp(
+  "^brot\\.markets wants you to sign in with your Solana account:\\n([1-9A-HJ-NP-Za-km-z]{32,44})\\n\\n" +
+    "(Show my Crumbs balance\\.|Redeem ([1-9][0-9]{3,9}) Crumbs for US\\$[0-9]+ of entry vouchers, valid 60 days once loaded\\.)\\n\\n" +
+    "URI: https://brot\\.markets\\nVersion: 1\\nChain ID: ([a-z]+)\\nNonce: ([0-9a-f]{32})\\n" +
+    "Issued At: ([0-9T:Z-]{20})\\nExpiration Time: ([0-9T:Z-]{20})\\nRequest ID: ([0-9a-f]{64})$",
+);
 
 /** A request the challenges refuse: its reason stays on the server; the caller says only that it does not verify. */
 export class NotVerified extends Error {
   override name = "NotVerified";
 }
 
-export function createChallenges(o: { cluster: string; now: () => number; nonce?: () => string }) {
-  const live = new Map<string, Challenge>();
-  const nonce = o.nonce ?? (() => randomBytes(16).toString("hex"));
-  const sweep = () => {
-    for (const [k, c] of live) if (c.expiresAt <= o.now()) live.delete(k);
-  };
+export function createChallenges(o: { cluster: string; now: () => number; secret?: Uint8Array }) {
+  const secret = o.secret ?? randomBytes(32);
+  const chainId = CHAIN_IDS[o.cluster] ?? o.cluster;
+  const used = new Map<string, number>(); // nonce -> its expiry
+  const body = (c: Challenge, issuedAt: number) =>
+    [
+      ...[`${MESSAGE_DOMAIN} wants you to sign in with your Solana account:`, c.wallet, "", statementOf(c), ""],
+      ...[`URI: https://${MESSAGE_DOMAIN}`, "Version: 1", `Chain ID: ${chainId}`, `Nonce: ${c.nonce}`],
+      ...[`Issued At: ${isoOf(issuedAt)}`, `Expiration Time: ${isoOf(c.expiresAt)}`],
+    ].join("\n");
+  const tagOf = (text: string) => createHmac("sha256", secret).update(text).digest("hex");
   return {
-    issue(wallet: string, purpose: Purpose, crumbs: number | null = null): Challenge {
+    /** The exact text `wallet` signs for `purpose`. */
+    issue(wallet: string, purpose: Purpose, crumbs: number | null = null): { message: string; expiresAt: number } {
       if (!isAddress(wallet)) throw new RangeError("not a wallet address");
       if (purpose === "redeem" && !(Number.isSafeInteger(crumbs) && crumbs! > 0 && crumbs! % CRUMBS_PER_VOUCHER === 0))
         throw new RangeError(`a redemption is a positive multiple of ${CRUMBS_PER_VOUCHER} Crumbs`);
-      sweep();
-      const mine = [...live.values()].filter((c) => c.wallet === wallet).sort((a, b) => a.expiresAt - b.expiresAt);
-      for (const old of mine.slice(0, Math.max(0, mine.length - CHALLENGES_PER_WALLET + 1))) live.delete(old.nonce);
-      const base = { nonce: nonce(), wallet, purpose, crumbs: purpose === "redeem" ? crumbs : null };
-      const c = { ...base, expiresAt: o.now() + CHALLENGE_SECONDS };
-      const challenge = { ...c, message: messageOf(c, o.cluster) };
-      live.set(challenge.nonce, challenge);
-      return challenge;
+      const now = o.now();
+      const c: Challenge = {
+        ...{ nonce: randomBytes(16).toString("hex"), wallet, purpose },
+        ...{ crumbs: purpose === "redeem" ? crumbs : null, expiresAt: now + CHALLENGE_SECONDS },
+      };
+      const text = body(c, now);
+      return { message: `${text}\nRequest ID: ${tagOf(text)}`, expiresAt: c.expiresAt };
     },
-    /** The challenge `message` answers, once its signature verifies; throws `NotVerified` otherwise. */
-    async answer(message: string, signature: string, purpose: Purpose): Promise<Challenge> {
-      const line = message.split("\n").find((l) => l.startsWith("Nonce: "));
-      const c = line === undefined ? undefined : live.get(line.slice("Nonce: ".length));
-      if (c === undefined) throw new NotVerified("no live challenge names this nonce");
-      live.delete(c.nonce); // tried once, whatever comes next
-      if (c.expiresAt <= o.now()) throw new NotVerified("the challenge expired");
-      if (c.message !== message || c.purpose !== purpose) throw new NotVerified("not the text that was issued");
+    /** The challenge `message` answers, once every check holds; throws `NotVerified` otherwise. */
+    async answer(message: string, signature: string, purpose: Purpose): Promise<Answered> {
+      const m = SHAPE.exec(message);
+      if (m === null) throw new NotVerified("not the shape of an issued text");
+      const [, wallet, , crumbsText, chain, nonce, issuedText, expiresText, tag] = m;
+      const text = message.slice(0, message.lastIndexOf("\nRequest ID: "));
+      const [given, mine] = [Buffer.from(tag!, "hex"), Buffer.from(tagOf(text), "hex")];
+      if (given.length !== mine.length || !timingSafeEqual(given, mine)) throw new NotVerified("not issued here");
+      let [issuedAt, expiresAt] = [0, 0];
+      try {
+        [issuedAt, expiresAt] = [timeOfIso(issuedText!), timeOfIso(expiresText!)];
+      } catch {
+        throw new NotVerified("not a time");
+      }
+      const c: Challenge = {
+        ...{ nonce: nonce!, wallet: wallet!, purpose: crumbsText === undefined ? "balance" : "redeem" },
+        ...{ crumbs: crumbsText === undefined ? null : Number(crumbsText), expiresAt },
+      };
+      if (body(c, issuedAt) !== text) throw new NotVerified("not the canonical text");
+      if (chain !== chainId || c.purpose !== purpose) throw new NotVerified("another cluster or purpose");
+      const now = o.now();
+      for (const [k, until] of used) if (until <= now) used.delete(k);
+      if (c.expiresAt <= now) throw new NotVerified("the challenge expired");
+      if (used.has(c.nonce)) throw new NotVerified("the nonce was used");
+      used.set(c.nonce, c.expiresAt); // tried once, whatever comes next
       if (!(await signedBy({ message, signer: c.wallet, signature }))) throw new NotVerified("the signature");
-      return c;
-    },
-    get size() {
-      sweep();
-      return live.size;
+      return { ...c, message };
     },
   };
 }

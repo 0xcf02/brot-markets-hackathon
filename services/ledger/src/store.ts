@@ -7,9 +7,11 @@
  *          left as it was: another application's id (the indexer's file, the referral ledger, another domain's), another
  *          version, tables without marks, or a `ledger_meta` that names another domain or program. Never migrated in
  *          place: once installed, a change of version is a reviewed migration. Also a throwaway in-memory copy, for a
- *          dry run, and the `VACUUM INTO` snapshot the nightly backup takes.
- * Version: 0.0.1
- * Sprint:  31 (the ledger service)
+ *          dry run, and the `VACUUM INTO` snapshot the nightly backup takes. Since Sprint 32 (its privacy review), a
+ *          writable file runs with `secure_delete` on, so a deleted row's bytes (an erased name) are overwritten, not
+ *          left in a free page for the server's own backups to copy; `checkpoint` truncates the WAL after an erasure.
+ * Version: 0.1.0 (Sprint 32: `secure_delete`, `checkpoint`)
+ * Sprint:  31 (the ledger service); 32
  */
 import { Database } from "bun:sqlite";
 import { existsSync } from "node:fs";
@@ -64,6 +66,9 @@ function prepare(db: Database, spec: DomainSpec, readonly: boolean): void {
 
 const storeOf = (db: Database): Store => ({ db, tx: (work) => db.transaction(work)(), close: () => db.close() });
 
+/** Moves the WAL into the file and truncates it, so no older page (an erased row's) is left in the WAL file. */
+export const checkpoint = (store: Store): void => void store.db.exec("PRAGMA wal_checkpoint(TRUNCATE)");
+
 /** Opens (or, unless read-only, creates) the domain's file at `path`; `:memory:` gives an empty one. */
 export function openDomain(path: string, spec: DomainSpec, options: { readonly?: boolean } = {}): Store {
   const readonly = options.readonly === true;
@@ -73,6 +78,7 @@ export function openDomain(path: string, spec: DomainSpec, options: { readonly?:
   try {
     db.exec("PRAGMA busy_timeout = 5000");
     if (!readonly && path !== ":memory:") db.exec("PRAGMA journal_mode = WAL");
+    if (!readonly) db.exec("PRAGMA secure_delete = ON");
     prepare(db, spec, readonly);
   } catch (error) {
     db.close();
