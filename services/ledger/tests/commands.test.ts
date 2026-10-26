@@ -25,7 +25,7 @@ import { PRICES } from "../src/domains";
 import { storePrice } from "../src/prices/recorder";
 import type { PriceSource } from "../src/prices/sources";
 import { openDomain } from "../src/store";
-import { AT, MINT, MULTISIG, OPS, PayerChain, SOL } from "./kit";
+import { AT, GENESIS, MINT, MULTISIG, OPS, PayerChain, SOL } from "./kit";
 import { RENT } from "./payout-kit";
 
 const dir = mkdtempSync(join(tmpdir(), "brot-payouts-"));
@@ -33,7 +33,13 @@ afterAll(() => rmSync(dir, { recursive: true, force: true }));
 const [BD1, ledger, out, statement] = [AT("a"), join(dir, "payouts-bd.sqlite"), join(dir, "out"), join(dir, "bd.json")];
 writeFileSync(
   statement,
-  JSON.stringify({ program: "bd", statement: "2027-01", as_of_slot: "5", lines: [{ wallet: BD1, earned: `${SOL}` }] }),
+  JSON.stringify({
+    program: "bd",
+    statement: "2027-01",
+    genesis: GENESIS,
+    as_of_slot: "5",
+    lines: [{ wallet: BD1, earned: `${SOL}` }],
+  }),
 );
 const chain = new PayerChain();
 const rpcOf = () => chain.rpc();

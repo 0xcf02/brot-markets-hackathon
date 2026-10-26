@@ -8,9 +8,10 @@
  *          unit's LoadCredential=, T13), or from the variable itself on a development machine; the file wins. A wrong
  *          value is refused by its name, never echoed. Since the fix round: `https://` URLs only, and LEDGER_CLUSTER, the
  *          cluster the chain source's RPC must answer for (its genesis hash checked at start); the backup's days
- *          one number, `BACKUP_KEEP_DAYS` (14 day folders, today's included), which no variable changes.
- * Version: 0.1.0 (the fix round)
- * Sprint:  31 (the ledger service)
+ *          one number, `BACKUP_KEEP_DAYS` (14 day folders, today's included), which no variable changes. Since Sprint
+ *          32, LEDGER_INDEXER_PATH: the indexer's file the Crumbs routes read (unset, they are off).
+ * Version: 0.2.0 (Sprint 32: the indexer's file; 0.1.0, the fix round)
+ * Sprint:  31 (the ledger service); 32
  */
 import { readFileSync } from "node:fs";
 
@@ -47,6 +48,8 @@ export type LedgerConfig = {
   /** The token of `/internal/v1/prices`; null: the route is off. */
   adminToken: string | null;
   backupDir: string | null;
+  /** The indexer's file, read-only, for the Crumbs routes (Sprint 32); null: those routes are off. */
+  indexerPath: string | null;
 };
 
 type Env = Record<string, string | undefined>;
@@ -119,5 +122,6 @@ export function loadLedgerConfig(
     timeoutMs: whole(env.LEDGER_TIMEOUT_MS, 20_000, 1_000, "LEDGER_TIMEOUT_MS"),
     adminToken,
     backupDir: env.LEDGER_BACKUP_DIR?.trim() || null,
+    indexerPath: env.LEDGER_INDEXER_PATH?.trim() || null,
   };
 }

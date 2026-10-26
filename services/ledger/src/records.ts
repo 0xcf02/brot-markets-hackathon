@@ -10,9 +10,11 @@
  *          predecessor's. `verifyChain` re-checks every row's place, link, time, hash and signature, and runs inside
  *          every nightly backup; the chain's head (`chainHead`) is published with each backup and on the system journal
  *          (`checkHead`). `nextLink` is what a signer reads before it signs (Sprint 33's panel). Who may sign is the
- *          caller's `authorized`. Holds no key.
- * Version: 0.2.0 (the second fix round: the place and the predecessor signed, the time increasing)
- * Sprint:  31 (the ledger service)
+ *          caller's `authorized`. Holds no key. Since Sprint 32 (its review), a record carries those five fields and no
+ *          other, so nothing beside `body` (a name, a note) can enter the signed text; and `alongside` runs a caller's
+ *          write in the append's own transaction (an erasure's delete). The rows are read back by record-rows.ts.
+ * Version: 0.3.0 (Sprint 32: the five fields exactly, `alongside`; 0.2.0, the place and the predecessor signed)
+ * Sprint:  31 (the ledger service); 32
  */
 import { createHash } from "node:crypto";
 import { address, getBase58Encoder, getPublicKeyFromAddress, verifySignature, type SignatureBytes } from "@solana/kit";
@@ -38,6 +40,8 @@ export const RECORD_PREFIX = "brot-ledger-record/2";
 export const RECORD_MAX_AGE = 600;
 export const RECORD_MAX_AHEAD = 60;
 export const ZERO_HASH = "0".repeat(64);
+/** A record's fields: no other may ride along in the signed text. */
+const RECORD_KEYS: readonly string[] = ["at", "body", "domain", "kind", "subject"];
 
 /** A record that is not written, with the reason. */
 export class RecordRefused extends Error {
@@ -75,7 +79,7 @@ export function nextLink(store: Store): Link {
 }
 
 /** Whether `signature` (base58) is `signer`'s Ed25519 signature of `message`'s UTF-8 bytes. */
-async function signedBy(r: SignedRecord): Promise<boolean> {
+export async function signedBy(r: SignedRecord): Promise<boolean> {
   try {
     const key = await getPublicKeyFromAddress(address(r.signer));
     const bytes = getBase58Encoder().encode(r.signature) as unknown as SignatureBytes;
@@ -101,6 +105,9 @@ function bodyOf(message: string, domain: string, link: Link): RecordBody {
     throw new RecordRefused("the message's record is not JSON");
   }
   if (parsed === null || typeof parsed !== "object") throw new RecordRefused("the message's record is not an object");
+  const keys = Object.keys(parsed);
+  if (keys.some((k) => !RECORD_KEYS.includes(k))) throw new RecordRefused("a field outside the record's five");
+  if (keys.length !== RECORD_KEYS.length) throw new RecordRefused("the message lacks one of the record's five fields");
   if (parsed.domain !== domain) throw new RecordRefused(`the message names the ${parsed.domain} domain, not ${domain}`);
   if (recordText(parsed, link) !== message) throw new RecordRefused("the message is not in its canonical form");
   if (typeof parsed.kind !== "string" || typeof parsed.subject !== "string" || !Number.isInteger(parsed.at))
@@ -110,12 +117,12 @@ function bodyOf(message: string, domain: string, link: Link): RecordBody {
   return parsed;
 }
 
-/** Appends `r` to the domain's log after every check; returns its sequence number. */
+/** Appends `r` to the domain's log after every check, and runs `alongside` in its transaction; returns its `seq`. */
 export async function appendRecord(
   store: Store,
   domain: string,
   r: SignedRecord,
-  options: { authorized: (signer: string) => boolean; now: number },
+  options: { authorized: (signer: string) => boolean; now: number; alongside?: () => void },
 ): Promise<number> {
   const parsed = bodyOf(r.message, domain, nextLink(store));
   if (parsed.at < options.now - RECORD_MAX_AGE || parsed.at > options.now + RECORD_MAX_AHEAD)
@@ -135,6 +142,7 @@ export async function appendRecord(
         ...[link.prevHash, hashOf(link.prevHash, r)],
       ],
     );
+    options.alongside?.();
     return Number(result.lastInsertRowid);
   });
 }

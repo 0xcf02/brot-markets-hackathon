@@ -6,12 +6,20 @@
  *          engines are Sprint 32's and whose pages are Sprint 33's (the BDs, their links and statements; the sponsor
  *          registry; the Crumbs redemptions; the Levain goals), which start with the team-signed record log of
  *          records.ts. `fileOf` names each file inside the service's data directory. Each is a registered K-05
- *          exception (K-05-REGISTER.md).
- * Version: 0.0.1
- * Sprint:  31 (the ledger service)
+ *          exception (K-05-REGISTER.md). Version 2 of the price, BD, sponsor and Crumbs files (Sprint 32, before any
+ *          install, so no file is migrated): the frozen values of PRICE_MISSING joins (prices/frozen.ts), the
+ *          registries' personal fields beside the log, outside the signed text (bd/private.ts), and the Crumbs
+ *          redemptions, their placements and the closed weeks (crumbs/schema.ts). Version 3 of the price and Crumbs
+ *          files (the third review: a file the earlier version 2 created, with another frozen-value table or no
+ *          placement trigger, is refused rather than written silently wrong).
+ * Version: 0.2.0 (Sprint 32: the price and Crumbs files at version 3; 0.1.0, the four files at version 2)
+ * Sprint:  31 (the ledger service); 32
  */
+import { PRIVATE_SCHEMA } from "./bd/private";
+import { CRUMBS_SCHEMA } from "./crumbs/schema";
 import { PAYOUT_SCHEMA, PAYOUT_VERSION } from "./payouts/schema";
 import { PROGRAMS, type ProgramName } from "./payouts/programs";
+import { JOIN_VALUES_SCHEMA } from "./prices/frozen";
 import { RECORDS_SCHEMA } from "./records";
 import type { DomainSpec } from "./store";
 
@@ -21,7 +29,7 @@ const tag = (letters: string) => [...letters].reduce((id, c) => id * 256 + c.cha
 export const PRICES: DomainSpec = {
   name: "prices",
   applicationId: tag("BRPX"),
-  version: 1,
+  version: 3,
   schema: [
     `CREATE TABLE sol_usd (
       publish_time INTEGER PRIMARY KEY, price TEXT NOT NULL, conf TEXT NOT NULL, exponent INTEGER NOT NULL,
@@ -29,20 +37,21 @@ export const PRICES: DomainSpec = {
     `CREATE TABLE manual_prices (
       publish_time INTEGER PRIMARY KEY, price TEXT NOT NULL, exponent INTEGER NOT NULL, source TEXT NOT NULL,
       note TEXT NOT NULL, added_by TEXT NOT NULL, added_at INTEGER NOT NULL)`,
+    ...JOIN_VALUES_SCHEMA,
   ],
 };
 
-/** A domain whose content starts as a log of team-signed records (records.ts). */
-const recordsDomain = (name: string, letters: string): DomainSpec => ({
+/** A domain whose content starts as a log of team-signed records (records.ts), and the tables beside it. */
+const recordsDomain = (name: string, letters: string, version = 1, beside: readonly string[] = []): DomainSpec => ({
   name,
   applicationId: tag(letters),
-  version: 1,
-  schema: RECORDS_SCHEMA,
+  version,
+  schema: [...RECORDS_SCHEMA, ...beside],
 });
 
-export const BD = recordsDomain("bd", "BRML");
-export const SPONSORS = recordsDomain("sponsors", "BRSP");
-export const CRUMBS = recordsDomain("crumbs", "BRCR");
+export const BD = recordsDomain("bd", "BRML", 2, PRIVATE_SCHEMA);
+export const SPONSORS = recordsDomain("sponsors", "BRSP", 2, PRIVATE_SCHEMA);
+export const CRUMBS = recordsDomain("crumbs", "BRCR", 3, CRUMBS_SCHEMA);
 export const LEVAIN = recordsDomain("levain", "BRLV");
 
 /** The application id every payout ledger carries; its `ledger_meta` names the program. */

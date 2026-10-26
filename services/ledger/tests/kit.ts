@@ -1,14 +1,14 @@
 /**
  * Purpose: the ledger service's no-cluster test kit (Sprint 31): addresses; a payer's chain, where a test sends the
  *          transactions a person would (a transfer under a memo, as `solana transfer --with-memo` builds it; a USDC
- *          `TransferChecked` under a memo, as `spl-token transfer --with-memo` builds it, with the node's token balances;
- *          a funding from the multisig in SOL or USDC, inside the multisig's own instruction, as a Squads vault
- *          transaction runs it; a `voucher_load` with its memo and the program's `VoucherLoaded` event), each landed as
- *          a node writes it in JSON; and the RPC the pipeline reads them through (the indexer kit's scripted listing and
- *          reads), with each account's lamports, owner and bytes (a wallet, a USDC mint, a token account), the
- *          rent-exempt minimum at `(128 + size) × 6,960`, the genesis hash, the finalized slot, the Clock, a balance, each
- *          landed signature's status at `confirmed`, a simulation that passes, and the sponsored SOL/USD account from a
- *          captured fixture.
+ *          `TransferChecked` under a memo, as `spl-token transfer --with-memo` builds it, with the node's token
+ *          balances; a funding from the multisig in SOL or USDC, inside the multisig's own instruction, as a Squads
+ *          vault transaction runs it; a `voucher_load` with its memo and the program's `VoucherLoaded` event), each
+ *          landed as a node writes it in JSON; and the RPC the pipeline reads them through (the indexer kit's scripted
+ *          listing and reads), with each account's lamports, owner and bytes (a wallet, a USDC mint, a token account),
+ *          the rent-exempt minimum at `(128 + size) × 6,960`, the genesis hash and a node's version that is not a
+ *          Surfpool fork (Sprint 32's cluster stamp), the finalized slot, the Clock, a balance, each landed signature's
+ *          status at `confirmed`, a simulation that passes, and the sponsored SOL/USD account from a captured fixture.
  * Version: 0.1.1 (the second fix round: the signature statuses; 0.1.0: USDC, the slot, the Clock, the balance)
  * Sprint:  31 (the ledger service)
  */
@@ -162,6 +162,7 @@ export class PayerChain {
     return Object.assign(rpc, {
       getMultipleAccounts: (addresses: string[]) => ok({ value: addresses.map(account) }),
       getGenesisHash: () => ok(GENESIS),
+      getVersion: () => ok({ "solana-core": "3.1.10", "feature-set": 1 }), // not a fork (Sprint 32's cluster stamp)
       getSignatureStatuses: (sigs: string[]) =>
         ok({ value: sigs.map((s) => (this.txs.some((t) => t.transaction.signatures[0] === s) ? landed : null)) }),
       getSlot: () => ok(BigInt(this.slot)),

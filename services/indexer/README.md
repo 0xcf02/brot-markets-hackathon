@@ -9,8 +9,11 @@ points and the KPIs, writes the partner report, and raises one alert. Nothing it
 
 The v5 program has a new id (`6RQ6…oEqt`, from the SDK), so its indexer starts a **fresh file**: a file carries its
 schema version (`PRAGMA user_version` 3) and, in `meta`, the program id it was built from; a schema-2 file or one built
-from another program is refused ("rebuild the file", "start a new file"), never migrated. What schema 3 adds
-(V5-PROGRAM-SPEC 1.0 §3, §6, §9.5), every row rebuildable from the chain:
+from another program is refused ("rebuild the file", "start a new file"), never migrated. Since Sprint 32, `meta` also
+records the genesis hash of the RPC the file is built from, at the indexer's first start and at a rebuild, and a file
+another cluster built is refused: the program has one id on every cluster, so only this tells a devnet file from a
+mainnet one; the ledger's statements carry it to the payout pipeline, which refuses another cluster's. What schema 3
+adds (V5-PROGRAM-SPEC 1.0 §3, §6, §9.5), every row rebuildable from the chain:
 
 - **Every v5 event** (discriminators 23 to 30) is stored and revived through the SDK's table. An event that belongs to a
   record rather than a campaign names it in `events.subject`: a `CreditsSet` or `CreditsClosed` its creator, a voucher's

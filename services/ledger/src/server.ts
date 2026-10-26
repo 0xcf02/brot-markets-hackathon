@@ -6,10 +6,12 @@
  *          private price routes behind a token (`Authorization: Bearer`, compared in constant time; off when no token is
  *          set): the latest SOL/USD row, and the price valuation.ts gives a time
  *          (`/internal/v1/prices/at?t=<unix seconds>&max_age=<s>&conf_bps=<bps>`, the config's `entry_price_max_age`
- *          and `max_price_conf_bps`, which the caller reads from the config: the ledger holds no copy). No route takes
- *          or answers a wallet. Errors are `{ error: { code, message } }`, never a stack trace.
- * Version: 0.1.0 (the fix round: the stale status; the config's limits on the price route)
- * Sprint:  31 (the ledger service)
+ *          and `max_price_conf_bps`, which the caller reads from the config: the ledger holds no copy). These routes take
+ *          and answer no wallet. Since Sprint 32, the Crumbs routes under `/v1/crumbs/` (POST, crumbs/routes.ts), when
+ *          the service reads an indexer file: a balance answered only to its signed owner. Errors are
+ *          `{ error: { code, message } }`, never a stack trace.
+ * Version: 0.2.0 (Sprint 32: the Crumbs routes; 0.1.0, the stale status and the config's limits on the price route)
+ * Sprint:  31 (the ledger service); 32
  */
 import { timingSafeEqual } from "node:crypto";
 
@@ -84,11 +86,22 @@ export function createLedgerHandler(r: LedgerRoutes) {
   };
 }
 
-export const serveLedger = (handle: (request: Request) => Response, at: { hostname: string; port: number }) =>
+/** The Crumbs routes (crumbs/routes.ts), POST, under `/v1/crumbs/`; off when the service has no indexer file. */
+export type CrumbsHandle = (request: Request, url: URL) => Promise<Response>;
+
+export const serveLedger = (
+  handle: (request: Request) => Response,
+  at: { hostname: string; port: number },
+  crumbs: CrumbsHandle | null = null,
+) =>
   Bun.serve({
     hostname: at.hostname,
     port: at.port,
     development: false,
-    fetch: handle,
+    maxRequestBodySize: 8_192, // the Crumbs routes take 4 KB at most; no route reads a larger body
+    fetch: (request) => {
+      const url = new URL(request.url);
+      return crumbs !== null && url.pathname.startsWith("/v1/crumbs/") ? crumbs(request, url) : handle(request);
+    },
     error: () => fail(500, "internal", "The ledger could not answer"),
   });

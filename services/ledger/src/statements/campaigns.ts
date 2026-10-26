@@ -1,0 +1,113 @@
+/**
+ * Purpose: what each campaign opening's events say about its money (Sprint 32; V5-PROGRAM-SPEC 1.0 §5.16, §6, §9.4):
+ *          who opened it (its creator, its origin, whether the team opened it: the indexer's team at the opening, P-3),
+ *          when (the `CampaignOpened` block time), its finalize snapshot (`CampaignFinalized`: the mode, the early
+ *          winning and losing totals, the late refunds, the fee and the creator share's part from it) with its block
+ *          time, which decides the month a campaign counts in [PROP, LV-C2's recommendation: the month of its
+ *          finalization, so no payment rests on a campaign a later void could change], and its **fee base**: the fee
+ *          Brot kept on the main pot of a Split, `fee_total − from_fee` [PROP: Sprint 14's referral basis, the one
+ *          fee-share rule built; a one-sided pot's 1%, the opening fee, the Turbo fee and a void give no base], checked
+ *          against the `FeeCollected` that moved it (`amount − opening_fee_kept − house_share − turbo_fee`, the parts
+ *          spec 1.0 §6 puts inside `amount`). A fee not collected yet is waiting; a fee that does not match is held with
+ *          the reason, never paid on. An opening without a block time carries the known times around it (the second
+ *          review). Reads the indexer's file only.
+ * Version: 0.1.0 (the second review: `openedWithin`)
+ * Sprint:  32 (BD commissions, Levain goals and Crumbs)
+ */
+import { SettleMode, type DecodedEvent } from "@brot/sdk/read";
+
+import { revive, STORED_EVENT, type StoredEvent } from "../../../indexer/src/codec";
+import { timeBounds, type IndexerFile, type Untimed } from "./facts";
+
+export type Snapshot = {
+  mode: string;
+  winningTotal: bigint;
+  losingTotal: bigint;
+  refundedLate: bigint;
+  feeTotal: bigint;
+  fromFee: bigint;
+};
+/** A Split's fee base and when it was collected; or why it is held, and when it was collected. */
+export type FeeFact = { base: bigint; at: number | null } | { held: string; at: number | null };
+
+export type Campaign = {
+  address: string;
+  opening: number;
+  creator: string;
+  origin: string;
+  /** Opened by the team (a house opening, or a creator on the team at its opening): never a BD's or a goal's. */
+  team: boolean;
+  kind: string;
+  openedAt: number | null;
+  /** When the opening has no block time: the known times around it (facts.ts's `timeBounds`); null otherwise. */
+  openedWithin: Untimed | null;
+  finalized: { at: number | null; slot: number; snapshot: Snapshot } | null;
+  /** A Split's fee base once `FeeCollected` landed; null before it, and for any other mode. */
+  fee: FeeFact | null;
+  cancelled: boolean;
+};
+
+type Row = {
+  address: string;
+  opening: number;
+  creator: string;
+  origin: string;
+  creator_is_team: number;
+  kind: string;
+  cancelled: number;
+};
+const key = (address: string, opening: number) => `${address}:${opening}`;
+
+/** The fee base of a Split from its snapshot, checked against what `collect_fee` moved. */
+function feeOf(s: Snapshot, collected: Extract<DecodedEvent, { name: "FeeCollected" }>): FeeFact {
+  const base = s.feeTotal - s.fromFee;
+  const d = collected.data;
+  const moved = d.amount - d.openingFeeKept - d.houseShare - d.turboFee;
+  const at = collected.blockTime === null ? null : Number(collected.blockTime);
+  if (base < 0n || moved !== base)
+    return { held: `FeeCollected moved ${moved} as the fee, the snapshot's fee less the share is ${base}`, at };
+  return { base, at };
+}
+
+/** Every campaign opening the indexer holds, with its money facts, in (address, opening) order. */
+export function campaignsOf(indexer: IndexerFile): Campaign[] {
+  const rows = indexer.db
+    .query("SELECT address, opening, creator, origin, creator_is_team, kind, cancelled FROM campaigns")
+    .all() as Row[];
+  const events = indexer.db
+    .query(
+      `SELECT campaign, opening, ${STORED_EVENT} FROM events
+       WHERE name IN ('CampaignOpened', 'CampaignFinalized', 'FeeCollected') ORDER BY campaign, opening, seq`,
+    )
+    .all() as (StoredEvent & { campaign: string; opening: number })[];
+  const of = new Map<string, DecodedEvent[]>();
+  for (const e of events) {
+    const k = key(e.campaign, e.opening);
+    (of.get(k) ?? of.set(k, []).get(k)!).push(revive(e));
+  }
+  return rows
+    .map((r): Campaign => {
+      const list = of.get(key(r.address, r.opening)) ?? [];
+      const opened = list.find((e) => e.name === "CampaignOpened");
+      const fin = list.find((e) => e.name === "CampaignFinalized");
+      const collected = list.find((e) => e.name === "FeeCollected");
+      const snapshot =
+        fin?.name === "CampaignFinalized"
+          ? {
+              mode: SettleMode[fin.data.settleMode] ?? "unknown",
+              ...{ winningTotal: fin.data.winningTotal, losingTotal: fin.data.losingTotal },
+              ...{ refundedLate: fin.data.refundedLate, feeTotal: fin.data.feeTotal, fromFee: fin.data.fromFee },
+            }
+          : null;
+      const time = (t: bigint | null | undefined) => (t === null || t === undefined ? null : Number(t));
+      return {
+        ...{ address: r.address, opening: r.opening, creator: r.creator, origin: r.origin },
+        ...{ team: r.creator_is_team === 1, kind: r.kind, openedAt: time(opened?.blockTime) },
+        openedWithin: opened && opened.blockTime === null ? timeBounds(indexer, Number(opened.slot)) : null,
+        finalized: snapshot && fin ? { at: time(fin.blockTime), slot: Number(fin.slot), snapshot } : null,
+        fee: snapshot?.mode === "Split" && collected?.name === "FeeCollected" ? feeOf(snapshot, collected) : null,
+        cancelled: r.cancelled === 1,
+      };
+    })
+    .sort((a, b) => (a.address < b.address ? -1 : a.address > b.address ? 1 : a.opening - b.opening));
+}

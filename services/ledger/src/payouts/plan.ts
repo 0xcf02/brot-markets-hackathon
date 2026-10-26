@@ -1,20 +1,22 @@
 /**
  * Purpose: a program's weekly batch (Sprint 31), generalized from the referral's (services/indexer/src/referral/
  *          batch.ts): what each wallet is owed per asset (earned.ts), each line sorted into one of three: held for a
- *          person when it can never be credited (credit.ts's static guard, or the injected `CreditCheck`'s simulation of
- *          a SOL line; for a voucher, a voucher account already at its nonce; for a USDC line, plan-usdc.ts's checks),
- *          carried when a SOL transfer would leave the wallet below the rent-exempt minimum for its size (read from the
- *          RPC at `finalized`, never a constant), sent otherwise. The BD's fixed pay is a USDC line (decision D, Ronaldo
- *          2026-10-25). The weekly funding (funding.ts), **per batch** since the fix round, in SOL and in USDC. No batch
- *          while another of the program is open. It plans; it never signs, and it holds back no line for a cap (§9.4).
- *          The RPC's genesis hash is taken only as a base58 key of 32 bytes, and a plan carries its finalized slot and a
- *          NOT_AFTER time.
- * Version: 0.1.0 (the fix round)
- * Sprint:  31 (the payout pipeline)
+ *          person when it can never be credited (credit.ts's static guard, or the injected `CreditCheck`'s simulation
+ *          of a SOL line; for a voucher, a voucher account already at its nonce; for a USDC line, plan-usdc.ts's
+ *          checks), carried when a SOL transfer would leave the wallet below the rent-exempt minimum for its size (read
+ *          from the RPC at `finalized`, never a constant), sent otherwise. The BD's fixed pay is a USDC line (decision
+ *          D, Ronaldo 2026-10-25). The weekly funding (funding.ts), **per batch** since the fix round, in SOL and in
+ *          USDC. No batch while another of the program is open. It plans; it never signs, and it holds back no line for
+ *          a cap (§9.4). The RPC's genesis hash is taken only as a base58 key of 32 bytes, and a plan carries its
+ *          finalized slot and a NOT_AFTER time. Since Sprint 32, a statement computed from another cluster's indexer
+ *          (its `genesis`) is refused before anything is planned.
+ * Version: 0.2.0 (Sprint 32: the statement's cluster; 0.1.0, the fix round)
+ * Sprint:  31 (the payout pipeline); 32
  */
 import { address, isAddress } from "@solana/kit";
 import { ACCOUNT_LEN, rentExemptMinimum, voucherAddress, type SolanaRpc } from "@brot/sdk/read";
 
+import { clusterStampOf } from "../../../indexer/src/cluster";
 import { staticRefusal, type CreditCheck } from "../../../indexer/src/referral/credit";
 import type { Store } from "../store";
 import { accountsOf } from "./accounts";
@@ -124,6 +126,11 @@ export async function planBatch(
   // The RPC's word goes into the plan the signer reads: only a base58 key of 32 bytes is taken.
   if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(genesis) || !isAddress(genesis))
     throw new BatchRefused("the RPC answered a genesis hash that is not 32 bytes in base58");
+  // The RPC's cluster stamp (a fork's carries `fork:`, indexer/src/cluster.ts) against the statement's (Sprint 32).
+  if ((await clusterStampOf(rpc, timeoutMs)) !== earned.genesis)
+    throw new BatchRefused(
+      "the statement was computed from another cluster's indexer than this RPC's: nothing planned",
+    );
   const prepareSlot = BigInt(await rpc.getSlot({ commitment: "finalized" }).send({ abortSignal: signal() }));
   const rents = new Map<number, bigint>();
   const rentFor = async (size: number) =>

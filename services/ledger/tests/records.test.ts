@@ -2,13 +2,13 @@
  * Purpose: the team-signed record log (Sprint 31; Sprint 33's rule for off-chain records), no cluster: a record signed
  *          by an authorized key at its place (its `seq` and its predecessor's hash in the signed text, the second fix
  *          round) is appended, chained to the one before; a text without its domain line, at another place, not
- *          canonical, naming another domain, lacking its fields, outside its time window or not after its
- *          predecessor's time, signed by another key or a key the caller does not authorize, or a signature already
- *          recorded, is refused and writes nothing. Editing a row in place breaks the chain at it; a chain re-hashed
- *          whole fails at the first row whose signed place no longer matches; a chain cut at its end still links, and
- *          the published head shows it.
- * Version: 0.2.0 (the second fix round)
- * Sprint:  31 (the ledger service)
+ *          canonical, naming another domain, lacking its fields or carrying one beyond its five (Sprint 32: a name
+ *          beside the body), outside its time window or not after its predecessor's time, signed by another key or a
+ *          key the caller does not authorize, or a signature already recorded, is refused and writes nothing. Editing a
+ *          row in place breaks the chain at it; a chain re-hashed whole fails at the first row whose signed place no
+ *          longer matches; a chain cut at its end still links, and the published head shows it.
+ * Version: 0.3.0 (Sprint 32: the five fields; 0.2.0, the second fix round)
+ * Sprint:  31 (the ledger service); 32
  */
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
@@ -62,7 +62,9 @@ describe("the team-signed record log", () => {
       [R.recordText(record("C"), { seq: 2, prevHash: link.prevHash }), "does not sign record 3"],
       [R.recordText(record("C"), { seq: 3, prevHash: R.ZERO_HASH }), "does not sign record 3"],
       [`${head}\n${R.canonical({ ...record("C"), domain: "bd" })}`, "names the bd domain"],
-      [`${head}\n${R.canonical({ domain: "sponsors", kind: "x" })}`, "lacks"],
+      [`${head}\n${R.canonical({ domain: "sponsors", kind: "x" })}`, "lacks one of the record's five"],
+      // A name beside the body would enter the signed, chained text: refused (Sprint 32's review).
+      [`${head}\n${R.canonical({ ...record("C"), name: "A person" })}`, "outside the record's five"],
       [R.recordText(record("C", NOW - 601), link), "not after its predecessor"],
       [R.recordText(record("C", NOW + 61), link), "window"],
       [R.recordText(record("C", NOW - 4), link), "not after its predecessor"],
