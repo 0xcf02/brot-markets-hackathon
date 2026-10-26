@@ -1,14 +1,12 @@
 /**
  * Purpose: what the summary says for the instructions that move no money out of a signer's wallet (the
  *          admin, team and settlement instructions), each with the values it signs: the new admin, the fee
- *          recipient, the team keys, every creation parameter, the admin's decision on a contest. Also the exact
- *          data size of every instruction, so a summary never describes bytes the program would refuse as
- *          `BadInstructionData`.
- * Version: 0.2.3 (Sprint 25: the credits' grant and close, the free openings' sizes, a house cancel, both readings
- *          of a cancel when the campaign was not read; 0.2.1, Sprint 24: the creator's cancel, the close's marker)
- * Sprint:  05 (SDK); the scaffold of Sprints 14–15 (2026-10-13); 14 (lane L14B); 15 (lane L15); 23; 24; 25
+ *          recipient, the team keys, every creation parameter, the admin's decision on a contest. The exact data size
+ *          of every instruction is ./summary-sizes.ts's, re-exported here.
+ * Version: 0.2.4 (Sprint 27: an entry's settlement names the voucher principal it sends Brot's fee vault, the sizes
+ *          moved out; 0.2.3, Sprint 25: the credits' grant and close, a house cancel; 0.2.1, Sprint 24)
+ * Sprint:  05 (SDK); the scaffold of Sprints 14–15 (2026-10-13); 14 (lane L14B); 15 (lane L15); 23; 24; 25; 27
  */
-import * as G from "../idl/generated/instructions";
 import { BrotMarketsInstruction as B } from "../idl/generated/programs";
 import { ACCOUNT_LEN, Origin } from "../read/constants";
 import { formatSol, formatUtc } from "../read/format";
@@ -34,55 +32,8 @@ type OtherContext = {
   linkRent?: bigint;
 };
 
-/**
- * Each instruction's data size, discriminator included, from the generated decoders. The scaffold's stubs of Sprints
- * 14–15 have none until their lanes write their summary, so the summary never trusts them.
- */
-export const DATA_SIZE: Partial<Record<B, number>> = {
-  [B.AdminInitializeConfig]: G.getAdminInitializeConfigInstructionDataDecoder().fixedSize,
-  [B.AdminSetTeam]: G.getAdminSetTeamInstructionDataDecoder().fixedSize,
-  [B.AdminSetCreationParams]: G.getAdminSetCreationParamsInstructionDataDecoder().fixedSize,
-  [B.AdminSetFeeRecipient]: G.getAdminSetFeeRecipientInstructionDataDecoder().fixedSize,
-  [B.AdminTransferAdmin]: G.getAdminTransferAdminInstructionDataDecoder().fixedSize,
-  [B.AdminAcceptAdmin]: G.getAdminAcceptAdminInstructionDataDecoder().fixedSize,
-  [B.TeamPauseEntries]: G.getTeamPauseEntriesInstructionDataDecoder().fixedSize,
-  [B.AdminResumeEntries]: G.getAdminResumeEntriesInstructionDataDecoder().fixedSize,
-  [B.UserOpenCampaign]: G.getUserOpenCampaignInstructionDataDecoder().fixedSize,
-  [B.UserJoinCampaign]: G.getUserJoinCampaignInstructionDataDecoder().fixedSize,
-  [B.ResolveCampaign]: G.getResolveCampaignInstructionDataDecoder().fixedSize,
-  [B.TeamConfirmResult]: G.getTeamConfirmResultInstructionDataDecoder().fixedSize,
-  [B.TeamVoidCampaign]: G.getTeamVoidCampaignInstructionDataDecoder().fixedSize,
-  [B.TeamOpenContest]: G.getTeamOpenContestInstructionDataDecoder().fixedSize,
-  [B.FinalizeCampaign]: G.getFinalizeCampaignInstructionDataDecoder().fixedSize,
-  [B.SettleEntry]: G.getSettleEntryInstructionDataDecoder().fixedSize,
-  [B.SettleCreatorShare]: G.getSettleCreatorShareInstructionDataDecoder().fixedSize,
-  [B.CollectFee]: G.getCollectFeeInstructionDataDecoder().fixedSize,
-  [B.SettlePrize]: G.getSettlePrizeInstructionDataDecoder().fixedSize,
-  [B.CloseCampaign]: G.getCloseCampaignInstructionDataDecoder().fixedSize,
-  [B.SweepFees]: G.getSweepFeesInstructionDataDecoder().fixedSize,
-  [B.TallyLateJoins]: G.getTallyLateJoinsInstructionDataDecoder().fixedSize,
-  [B.UserLinkReferrer]: G.getUserLinkReferrerInstructionDataDecoder().fixedSize,
-  // Sprint 14, lane L14B: the contest's re-read and the admin's decision.
-  [B.RereadCampaign]: G.getRereadCampaignInstructionDataDecoder().fixedSize,
-  [B.AdminDecideContest]: G.getAdminDecideContestInstructionDataDecoder().fixedSize,
-  // Lane L15 (Sprint 15): the sealed entry (said by ./summary-sealed.ts) and its fee's settlement.
-  [B.SponsorJoinCampaign]: G.getSponsorJoinCampaignInstructionDataDecoder().fixedSize,
-  [B.SettleSealedFee]: G.getSettleSealedFeeInstructionDataDecoder().fixedSize,
-  // Sprint 23: the six v2 section setters.
-  [B.AdminSetTiers]: G.getAdminSetTiersInstructionDataDecoder().fixedSize,
-  [B.AdminSetSchedule]: G.getAdminSetScheduleInstructionDataDecoder().fixedSize,
-  [B.AdminSetLimits]: G.getAdminSetLimitsInstructionDataDecoder().fixedSize,
-  [B.AdminSetRoles]: G.getAdminSetRolesInstructionDataDecoder().fixedSize,
-  [B.AdminSetSwitches]: G.getAdminSetSwitchesInstructionDataDecoder().fixedSize,
-  [B.AdminSetKindParams]: G.getAdminSetKindParamsInstructionDataDecoder().fixedSize,
-  // Sprint 24: the creator's cancel.
-  [B.CreatorCancelCampaign]: G.getCreatorCancelCampaignInstructionDataDecoder().fixedSize,
-  // Sprint 25: the Levain credits and the two free openings.
-  [B.CreditsSet]: G.getCreditsSetInstructionDataDecoder().fixedSize,
-  [B.CreditsClose]: G.getCreditsCloseInstructionDataDecoder().fixedSize,
-  [B.UserOpenWithCredit]: G.getUserOpenWithCreditInstructionDataDecoder().fixedSize,
-  [B.HouseOpenCampaign]: G.getHouseOpenCampaignInstructionDataDecoder().fixedSize,
-};
+/** Each instruction's data size, discriminator included (Sprint 27: in ./summary-sizes.ts, re-exported here). */
+export { DATA_SIZE } from "./summary-sizes";
 
 /**
  * The rent a referral link's account (96 bytes) takes from the referee, never returned (review fix F7): the cluster's
@@ -151,7 +102,7 @@ export function describeOther(type: B, a: Slots, d: Record<string, any>, ctx: Ot
     case B.FinalizeCampaign:
       return `Finalize campaign ${campaign} after its review window`;
     case B.SettleEntry:
-      return `Pay ${a.baker.address}'s entry in campaign ${campaign}`;
+      return `Pay ${a.baker.address}'s entry in campaign ${campaign}; the voucher principal of a refunded part goes to Brot's fee vault ${a.feeVault.address}, never to the baker`;
     case B.SettleCreatorShare:
       return `Pay the creator's share of campaign ${campaign} to ${a.creator.address}`;
     case B.CollectFee:

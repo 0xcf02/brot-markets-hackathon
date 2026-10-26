@@ -4,8 +4,9 @@
  *          and the instructions the program still refuses with `InstructionNotBuilt`. ./constants.ts merges the
  *          account tables into its own. Mirrors programs/brot-markets/src/constants/v5.rs and state/*.rs; the
  *          contract tests compare them.
- * Version: 0.0.2 (Sprint 25: the credits and the two free openings built, out of `NOT_BUILT`)
- * Sprint:  23 (the scaffold after gate G0); 25
+ * Version: 0.0.3 (Sprint 27: PRICE_FALLBACK, the one-hour ceiling, the seeder and the vouchers out of `NOT_BUILT`;
+ *          0.0.2, Sprint 25: the credits and the two free openings built)
+ * Sprint:  23 (the scaffold after gate G0); 25; 27
  */
 export { Currency, Tier } from "../idl/generated/types";
 
@@ -45,9 +46,27 @@ export const LAYOUT_VERSION_V5 = {
   ticket: 1,
 } as const;
 
-/** `Join.flags` and `Entry.flags` (constants/v5.rs). */
-export const JOIN_FLAGS = { turbo: 1, seeder: 2, voucher: 4, priceMissing: 8 } as const;
+/** `Join.flags` and `Entry.flags` (constants/v5.rs); PRICE_FALLBACK since spec 1.0.4 (Sprint 27). */
+export const JOIN_FLAGS = { turbo: 1, seeder: 2, voucher: 4, priceMissing: 8, priceFallback: 16 } as const;
 export const ENTRY_FLAGS = { seeder: 1, voucher: 2 } as const;
+/**
+ * Seconds (constants/v5.rs): a user or voucher join's SOL/USD price published longer ago than this records
+ * PRICE_MISSING, not PRICE_FALLBACK (spec 1.0.4 section 5.8).
+ */
+export const ENTRY_PRICE_FALLBACK_MAX_AGE = 3_600;
+
+/**
+ * The first byte of an instruction's data for the ones that put a wallet's money in a campaign: an opening, a join, a
+ * sealed entry (Sprint 15), a seeder's entry and a voucher's spend (Sprint 27; moved here from ./constants.ts). The
+ * relay's country gate reads them; checked against the generated client by tests/sdk/contract-relay.test.ts.
+ */
+export const INSTRUCTION_DISCRIMINATOR = {
+  userOpenCampaign: 8,
+  userJoinCampaign: 9,
+  sponsorJoinCampaign: 25,
+  seederJoinCampaign: 40,
+  userJoinWithVoucher: 42,
+} as const;
 
 /** `features_enabled`'s bits (constants/sections.rs): the six MVP features, on by default (63), and the three V1. */
 export const FEATURES = {
@@ -75,15 +94,11 @@ export const SECTION_LIMITS_V5 = {
  * The scaffold's stubs, by IDL name: in the IDL at their numbers, refused by the program with `InstructionNotBuilt`
  * (6189) until their sprints. The signed-bytes summary never trusts one, so no preparation is `ok` for it. Built since:
  * `CreatorCancelCampaign` (Sprint 24); `CreditsSet`, `CreditsClose`, `UserOpenWithCredit` and `HouseOpenCampaign`
- * (Sprint 25).
+ * (Sprint 25); `SeederJoinCampaign`, `VoucherLoad`, `UserJoinWithVoucher` and `VoucherReclaim` (Sprint 27).
  */
 export const NOT_BUILT: readonly string[] = [
   "SponsorAddPrize",
   "SettleSponsorPrize",
-  "SeederJoinCampaign",
-  "VoucherLoad",
-  "UserJoinWithVoucher",
-  "VoucherReclaim",
   "AdminSetUsdc",
   "FornadaCreate",
   "FornadaBuyTicket",

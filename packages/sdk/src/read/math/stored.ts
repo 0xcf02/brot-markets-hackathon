@@ -5,8 +5,9 @@
  *          finalized now on a given verdict (the snapshot's own input). Mirrors pot_rule in
  *          settlement/settle_entry.rs, opener_return and prize_return in settlement/collect_fee/amount.rs, the
  *          due check of settlement/settle_creator_share.rs, and input_of in settlement/snapshot.rs.
- * Version: 0.1.1 (Sprint 25: a house campaign's share computed like any other, and never its creator's)
- * Sprint:  12 (site: my entries and campaign states); 25
+ * Version: 0.1.2 (Sprint 27: an entry's voucher principal, which a refund sends to the fee vault; 0.1.1, Sprint 25:
+ *          a house campaign's share computed like any other, and never its creator's)
+ * Sprint:  12 (site: my entries and campaign states); 25; 27
  *
  * Nothing here decides money: the program does. These functions say on screen what it will do, from the same
  * stored fields, and tests/sdk/stored.test.ts checks each against the program's own payouts in LiteSVM.
@@ -37,12 +38,16 @@ export function potRuleOf(c: Campaign): PotRule {
   };
 }
 
-/** An entry's amounts as `settle_entry` reads them. */
+/** An entry's amounts as `settle_entry` reads them, its voucher principal included (Sprint 27). */
 export const amountsOf = (e: Entry): EntryAmounts => ({
   yes: e.amountYes,
   no: e.amountNo,
   lateYes: e.lateYes,
   lateNo: e.lateNo,
+  voucherYes: e.voucherYes,
+  voucherNo: e.voucherNo,
+  lateVoucherYes: e.lateVoucherYes,
+  lateVoucherNo: e.lateVoucherNo,
 });
 
 /** What `settle_entry` pays `entry` from the pot of finalized campaign `c` (the Entry's rent comes back besides). */

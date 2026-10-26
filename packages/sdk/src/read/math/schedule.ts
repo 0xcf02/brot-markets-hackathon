@@ -1,8 +1,9 @@
 /**
- * Purpose: which durations a campaign may have, when its entries close and how long its review window lasts, from the
- *          config's schedule section (V5-PROGRAM-SPEC section 5.4). Mirrors programs/brot-markets/src/math/schedule.rs.
- * Version: 0.2.0 (Sprint 24: the schedule section at run time, in place of the compiled real and drill constants)
- * Sprint:  05 (SDK: the math mirror); 24
+ * Purpose: which durations a campaign may have, when its entries close, how long its review window lasts and when its
+ *          seeder window ends, from the config's schedule and limits sections (V5-PROGRAM-SPEC sections 5.4 and 5.6).
+ *          Mirrors programs/brot-markets/src/math/schedule.rs.
+ * Version: 0.3.0 (Sprint 27: `seederUntil`; 0.2.0, Sprint 24: the schedule section at run time)
+ * Sprint:  05 (SDK: the math mirror); 24; 27
  *
  * ```text
  * floor         = min(entry_close_floor_secs, duration × entry_close_short_bps ÷ 10,000)
@@ -83,4 +84,14 @@ export function reviewWindowSecs(opensAt: bigint, deadlineAt: bigint, schedule: 
   const duration = accepted(opensAt, deadlineAt, schedule);
   const window = i128(duration * BigInt(schedule.reviewMultiplier));
   return Number(minBig(maxBig(window, BigInt(schedule.reviewMinSecs)), BigInt(schedule.reviewMaxSecs)));
+}
+
+/**
+ * The end of the seeder window a campaign copies at opening (`seeder_until`, Sprint 27, V5-PROGRAM-SPEC section 5.6):
+ * `opens_at + (entries_close_at − opens_at) × seeder_window_bps ÷ 10,000`, the share rounded down. A seeder entry is
+ * refused from that moment on (`SeederWindowClosed`).
+ */
+export function seederUntil(opensAt: bigint, entriesCloseAt: bigint, seederWindowBps: number): bigint {
+  const window = argI64(entriesCloseAt, "entriesCloseAt") - argI64(opensAt, "opensAt");
+  return toI64(i128(opensAt + share(window, seederWindowBps)));
 }
