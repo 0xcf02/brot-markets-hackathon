@@ -6,8 +6,8 @@
  *          loader, a refund of it to Brot's fee vault), and its reclaim. Kept apart from ./summary-brot.ts, which it
  *          would push past 200 lines; read against the program's handlers (`seeder_join_campaign.rs`,
  *          `voucher_load.rs`, `join_with_voucher.rs`, `voucher_reclaim.rs`).
- * Version: 0.1.0
- * Sprint:  27 (seeders, USD at entry and vouchers)
+ * Version: 0.1.1 (Sprint 26: a reclaim names the fee vault, where it goes once the loader no longer holds the role)
+ * Sprint:  27 (seeders, USD at entry and vouchers); 26
  */
 import { ACCOUNT_LEN, Side } from "../read/constants";
 import { formatBps, formatSol, formatUsdCents } from "../read/format";
@@ -58,10 +58,11 @@ export function describeVoucherJoin(d: Record<string, any>, a: Slots, about: str
   };
 }
 
-/** `voucher_reclaim`: any wallet; the voucher's every lamport goes to its stored loader. */
+/** `voucher_reclaim`: any wallet; the voucher's every lamport goes to its stored loader, or to the fee vault once that
+ * loader no longer holds the role (spec 1.0.5, Sprint 26). */
 export function describeVoucherReclaim(a: Slots): Said {
   return {
-    text: `Reclaim expired voucher ${a.voucher.address}: its lamports and its rent go back to its loader ${a.loader.address}, and it closes (refused before it expires, or with another loader)`,
+    text: `Reclaim expired voucher ${a.voucher.address}: its lamports and its rent go back to its loader ${a.loader.address} while that loader is still the voucher authority or the admin, else to Brot's fee vault ${a.feeVault.address}, and it closes (refused before it expires, or with another loader)`,
     lamports: 0n,
   };
 }

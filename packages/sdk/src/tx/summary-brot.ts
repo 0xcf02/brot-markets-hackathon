@@ -5,10 +5,9 @@
  *          a signer's wallet: a join names its campaign, side, amount, guards and rents; an opening names its
  *          target in the feed's units, its deadline, its creator, what it pays, the SOL price below which the
  *          payment is refused, and the terms it binds (review, M3 and L7).
- * Version: 0.2.0 (Sprint 27: the seeder's entry and the vouchers, ./summary-vouchers.ts; a join's USD value; 0.1.9,
- *          Sprint 25: the credit and house openings, ./summary-free.ts; 0.1.8, Sprint 24: ./summary-open.ts; 0.1.7,
- *          Sprint 23's scaffold: a stub, `NOT_BUILT`, is never trusted, nor `CreatorCancelled` signed)
- * Sprint:  05 (SDK); the scaffold of Sprints 14–15 (2026-10-13); 14 (lane L14B); 15 (lane L15); 23; 24; 25; 27
+ * Version: 0.2.1 (Sprint 26: an added prize, ./summary-prizes.ts; 0.2.0, Sprint 27: ./summary-vouchers.ts; 0.1.9,
+ *          Sprint 25: ./summary-free.ts; 0.1.8, Sprint 24: ./summary-open.ts; 0.1.7, Sprint 23: no stub trusted)
+ * Sprint:  05 (SDK); the scaffold of Sprints 14–15 (2026-10-13); 14 (lane L14B); 15 (lane L15); 23 to 27
  *
  * The context (the campaign a join points at; an opening's price exponent and terms) is what the screen read
  * through its RPC. Without it the summary still says everything the bytes hold, in raw units.
@@ -29,6 +28,7 @@ import { formatBps, formatScaled, formatSol, formatUtc } from "../read/format";
 import { describeCreditOpening, describeHouseOpening } from "./summary-free";
 import { describeOpening, type OpeningTerms } from "./summary-open";
 import { DATA_SIZE, describeOther, otherLamports, signedReasonProblem } from "./summary-other";
+import { describeSponsorAddPrize } from "./summary-prizes";
 import { describeSealedEntry } from "./summary-sealed";
 import * as V from "./summary-vouchers";
 
@@ -155,6 +155,8 @@ function describe(parsed: Parsed, ctx: SummaryContext, ix: Instruction): { text:
     }
     case B.SponsorJoinCampaign:
       return describeSealedEntry(d, a, about(ctx, a.campaign.address), ctx.terms);
+    case B.SponsorAddPrize:
+      return describeSponsorAddPrize(d, a, about(ctx, a.campaign.address), ctx.campaigns?.get(a.campaign.address));
     case B.SeederJoinCampaign:
       return V.describeSeederJoin(d, a, about(ctx, a.campaign.address));
     case B.UserJoinWithVoucher:

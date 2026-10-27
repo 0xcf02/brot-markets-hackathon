@@ -3,9 +3,10 @@
  *          admin, team and settlement instructions), each with the values it signs: the new admin, the fee
  *          recipient, the team keys, every creation parameter, the admin's decision on a contest. The exact data size
  *          of every instruction is ./summary-sizes.ts's, re-exported here.
- * Version: 0.2.4 (Sprint 27: an entry's settlement names the voucher principal it sends Brot's fee vault, the sizes
- *          moved out; 0.2.3, Sprint 25: the credits' grant and close, a house cancel; 0.2.1, Sprint 24)
- * Sprint:  05 (SDK); the scaffold of Sprints 14–15 (2026-10-13); 14 (lane L14B); 15 (lane L15); 23; 24; 25; 27
+ * Version: 0.2.5 (Sprint 26: an added prize's settlement; a close names the Brot parts of added prizes it moves; 0.2.4,
+ *          Sprint 27: an entry's settlement names the voucher principal it sends Brot's fee vault, the sizes moved out;
+ *          0.2.3, Sprint 25: the credits' grant and close, a house cancel; 0.2.1, Sprint 24)
+ * Sprint:  05 (SDK); the scaffold of Sprints 14–15 (2026-10-13); 14 (lane L14B); 15 (lane L15); 23 to 27
  */
 import { BrotMarketsInstruction as B } from "../idl/generated/programs";
 import { ACCOUNT_LEN, Origin } from "../read/constants";
@@ -21,6 +22,7 @@ import {
   tiersText,
 } from "./summary-config";
 import { contestOpenText, decisionText, rereadText } from "./summary-contest";
+import { describeSettleSponsorPrize } from "./summary-prizes";
 export { signedReasonProblem } from "./summary-contest";
 
 export { paramsText } from "./summary-config";
@@ -113,7 +115,7 @@ export function describeOther(type: B, a: Slots, d: Record<string, any>, ctx: Ot
       // A campaign that stores no marker gets its own address in the slot (`buildCloseCampaign`), never read.
       const marker =
         a.question.address === campaign ? "no question marker" : `its question marker ${a.question.address}`;
-      return `Close campaign ${campaign} and ${marker}; the rent goes back to ${a.rentPayer.address}`;
+      return `Close campaign ${campaign} and ${marker}; the rent goes back to ${a.rentPayer.address}, and the dust and the Brot parts of added prizes that no void returned go to Brot's fee vault ${a.feeVault.address}`;
     }
     case B.CreatorCancelCampaign: {
       // Sprint 25: a house campaign is cancelled by the house opener or a team key, not as its creator; it holds no
@@ -145,6 +147,8 @@ export function describeOther(type: B, a: Slots, d: Record<string, any>, ctx: Ot
     }
     case B.SettleSealedFee:
       return `Settle ${a.sponsor.address}'s held fee on campaign ${campaign}: back to that sponsor on a void the house caused, else to Brot's fee vault; the SealedFee closes, its rent back to the sponsor`;
+    case B.SettleSponsorPrize:
+      return describeSettleSponsorPrize(a);
     default:
       return `Brot Markets instruction ${B[type]}`;
   }

@@ -2,8 +2,9 @@
  * Purpose: the exact data size of every instruction the summary describes, discriminator included, from the generated
  *          decoders, so a summary never describes bytes the program would refuse as `BadInstructionData`. An
  *          instruction with no size here is never trusted (the stubs, until their sprint writes their summary).
- * Version: 0.1.0 (Sprint 27: moved out of ./summary-other.ts, which re-exports it; the seeder and the vouchers)
- * Sprint:  05 (SDK); the scaffold of Sprints 14–15 (2026-10-13); 14 (lane L14B); 15 (lane L15); 23; 24; 25; 27
+ * Version: 0.1.1 (Sprint 26: the added prizes; 0.1.0, Sprint 27: moved out of ./summary-other.ts, which re-exports it;
+ *          the seeder and the vouchers)
+ * Sprint:  05 (SDK); the scaffold of Sprints 14–15 (2026-10-13); 14 (lane L14B); 15 (lane L15); 23; 24; 25; 26; 27
  */
 import * as G from "../idl/generated/instructions";
 import { BrotMarketsInstruction as B } from "../idl/generated/programs";
@@ -52,6 +53,9 @@ export const DATA_SIZE: Partial<Record<B, number>> = {
   [B.CreditsClose]: G.getCreditsCloseInstructionDataDecoder().fixedSize,
   [B.UserOpenWithCredit]: G.getUserOpenWithCreditInstructionDataDecoder().fixedSize,
   [B.HouseOpenCampaign]: G.getHouseOpenCampaignInstructionDataDecoder().fixedSize,
+  // Sprint 26: the added prizes (the add said by ./summary-prizes.ts).
+  [B.SponsorAddPrize]: G.getSponsorAddPrizeInstructionDataDecoder().fixedSize,
+  [B.SettleSponsorPrize]: G.getSettleSponsorPrizeInstructionDataDecoder().fixedSize,
   // Sprint 27: the seeder's entry and the vouchers (said by ./summary-vouchers.ts).
   [B.SeederJoinCampaign]: G.getSeederJoinCampaignInstructionDataDecoder().fixedSize,
   [B.VoucherLoad]: G.getVoucherLoadInstructionDataDecoder().fixedSize,

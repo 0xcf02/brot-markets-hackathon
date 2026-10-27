@@ -3,8 +3,8 @@
  *          campaign, the config, the baker's entry, the metric account and the chain's clock, the first
  *          refusal the program would return, or the return estimate the join will be checked against.
  *          Mirrors programs/brot-markets/src/instructions/entries/join_campaign.rs and join_lock.rs.
- * Version: 0.1.0
- * Sprint:  05 (SDK)
+ * Version: 0.1.1 (Sprint 26: the estimate counts the added prizes' pot parts in R, as join_core.rs does)
+ * Sprint:  05 (SDK); 26
  *
  * Order, as the handler runs it after its slot checks: the metric account is the campaign's; `Open`;
  * before the entry close; the join lock (the reader's errors, `OutcomeKnowable`, then the price buffer);
@@ -57,7 +57,7 @@ function check(input: JoinCheckInput): Extract<JoinCheck, { ok: true }> {
     amount: input.amount,
     sideAfter: side + input.amount,
     other,
-    prize: campaign.prizeLamports,
+    prize: campaign.prizeLamports + campaign.sponsorPrizeLamports,
     feeBps: campaign.feeBps,
     oneSidedFeeBps: campaign.oneSidedFeeBps,
     creatorShareBps: campaign.creatorShareBps,

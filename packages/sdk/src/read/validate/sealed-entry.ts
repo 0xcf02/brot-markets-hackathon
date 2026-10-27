@@ -4,8 +4,9 @@
  *          clock, the first refusal the program would return, or the charge and the return estimate the sealed entry
  *          will be checked against. Mirrors programs/brot-markets/src/instructions/entries/sponsor_join_campaign.rs,
  *          join_core.rs, sealed_charge.rs and sealed_fee_account.rs, as checkJoin (./join.ts) mirrors the join.
- * Version: 0.1.1 (the creation rules' version, red team L2)
- * Sprint:  15 (lane L15)
+ * Version: 0.1.2 (Sprint 26: the estimate counts the added prizes' pot parts in R; 0.1.1, the creation rules' version,
+ *          red team L2)
+ * Sprint:  15 (lane L15); 26
  *
  * Order, as the handler runs it after its slot checks: the metric account is the campaign's; `Open`; before the entry
  * close; the join lock (the reader's errors, `OutcomeKnowable`, then the price buffer); the pause; the creation
@@ -115,7 +116,7 @@ function check(input: SealedEntryCheckInput): Extract<SealedEntryCheck, { ok: tr
     amount: charge.entry,
     sideAfter: side + charge.entry,
     other,
-    prize: campaign.prizeLamports,
+    prize: campaign.prizeLamports + campaign.sponsorPrizeLamports,
     feeBps: campaign.feeBps,
     oneSidedFeeBps: campaign.oneSidedFeeBps,
     creatorShareBps: campaign.creatorShareBps,

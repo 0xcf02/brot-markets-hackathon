@@ -3,9 +3,9 @@
  *          path a baker's or creator's transaction takes before the wallet signs it: built from
  *          validated inputs, the accounts it depends on re-read, simulated, and summarised by
  *          deterministic code.
- * Version: 0.1.3 (Sprint 27: the seeder, the vouchers; 0.1.2, Sprint 25: the credits and the two free openings;
- *          0.1.1, Sprint 23: the six section setters)
- * Sprint:  05 (SDK); 23; 25; 27
+ * Version: 0.1.4 (Sprint 26: the added prizes and their preparation; 0.1.3, Sprint 27: the seeder, the vouchers;
+ *          0.1.2, Sprint 25: the credits and the two free openings; 0.1.1, Sprint 23: the six section setters)
+ * Sprint:  05 (SDK); 23; 25; 26; 27
  *
  * The read half never imports this one (a dependency-cruiser rule): the indexer and the relay import
  * only `@brot/sdk/read`, so the read path cannot build a transaction. Framework-free, like `read`.
@@ -14,6 +14,7 @@ export * from "./builders/admin";
 export * from "./builders/campaign";
 export * from "./builders/credits";
 export * from "./builders/free-openings";
+export * from "./builders/prizes";
 export * from "./builders/review";
 export * from "./builders/sections";
 export * from "./builders/settlement";
@@ -25,6 +26,7 @@ export * from "./message";
 export * from "./prepare";
 export * from "./prepare-open";
 export * from "./prepare-claim";
+export * from "./prepare-prize";
 export * from "./link-referrer";
 export * from "./reread";
 export * from "./decide-contest";
