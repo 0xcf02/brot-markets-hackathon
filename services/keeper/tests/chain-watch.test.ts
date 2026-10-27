@@ -5,9 +5,10 @@
  *          high`; `met_late_no` once; `reserved_credit_old` after seven days; `sol_usd_stale`; and `campaign_idle`
  *          for a resolvable campaign after 10 minutes and a settling one whose account has not changed for 30. Pure
  *          views and a spy alerter; the clock is injected.
- *          Since Sprint 31, the team opening's alert tells the house opener's opening apart.
- * Version: 0.1.1 (Sprint 31: the house opener's opening)
- * Sprint:  07 carry-over (the alerts declared in Sprint 07, never emitted); 31
+ *          Since Sprint 33, the house opener's own opening raises no team opening alert, and counts in the openings per
+ *          hour.
+ * Version: 0.1.2 (Sprint 33: no alert for the house opener's opening; 0.1.1, Sprint 31: told apart)
+ * Sprint:  07 carry-over (the alerts declared in Sprint 07, never emitted); 31; 33
  */
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -98,14 +99,9 @@ describe("the chain watch", () => {
       {
         kind: "team_key_opening",
         key: KEY(1),
-        detail: { creator: KEY(9), openingUsd: 0, opensAt: Number(NOW - 30n), houseOpener: false },
+        detail: { creator: KEY(9), openingUsd: 0, opensAt: Number(NOW - 30n) },
       },
     ]);
-    // Sprint 31: the house opener's scheduled opening is told apart.
-    const scheduled = at(31, { origin: Origin.House, opensAt: NOW - 30n, creator: KEY(7) });
-    const roles = configWith({ roles: { creditsAuthority: KEY(0), houseOpener: KEY(7), voucherAuthority: KEY(0) } });
-    s.watch.observe(view({ campaigns: [scheduled], config: roles }), [], false);
-    expect(s.fired.at(-1)).toMatchObject({ key: KEY(31), detail: { creator: KEY(7), houseOpener: true } });
     // Sprint 23's scaffold: a team key's paid opening is `Paid`; the team list still names it.
     const paid = at(30, { origin: Origin.Paid, opensAt: NOW - 30n, creator: KEY(8), openingUsd: 500n });
     const teamConfig = configWith({ teamLen: 1, team: [KEY(8), KEY(0), KEY(0), KEY(0), KEY(0)] });
@@ -114,6 +110,32 @@ describe("the chain watch", () => {
     const burst = Array.from({ length: 21 }, (_, i) => at(3 + (i % 25), { opensAt: NOW - 60n }));
     s.watch.observe(view({ campaigns: burst }), [], false);
     expect(s.fired.at(-1)).toMatchObject({ kind: "openings_per_hour_high", detail: { openings: 21, max: 20 } });
+  });
+
+  test("the house opener's own openings raise no team opening alert, and count in the openings per hour", () => {
+    const s = spy();
+    const roles = configWith(
+      { roles: { creditsAuthority: KEY(0), houseOpener: KEY(7), voucherAuthority: KEY(0) } },
+      { maxOpenCampaigns: 1_000, maxPriceAge: 120 },
+    );
+    const scheduled = at(31, { origin: Origin.House, opensAt: NOW - 30n, creator: KEY(7) });
+    s.watch.observe(view({ campaigns: [scheduled], config: roles }), [], false);
+    expect(s.kinds()).toEqual([]);
+    // A house campaign a team key opened still raises it.
+    const byTeam = at(30, { origin: Origin.House, opensAt: NOW - 30n, creator: KEY(9) });
+    s.watch.observe(view({ campaigns: [scheduled, byTeam], config: roles }), [], false);
+    expect(s.fired).toEqual([
+      {
+        kind: "team_key_opening",
+        key: KEY(30),
+        detail: { creator: KEY(9), openingUsd: 0, opensAt: Number(NOW - 30n) },
+      },
+    ]);
+    const burst = Array.from({ length: 21 }, (_, i) =>
+      at(3 + (i % 25), { origin: Origin.House, opensAt: NOW - 60n, creator: KEY(7) }),
+    );
+    s.watch.observe(view({ campaigns: burst, config: roles }), [], false);
+    expect(s.kinds()).toEqual(["team_key_opening", "openings_per_hour_high"]);
   });
 
   test("a NO recorded with met_late fires once; a reserved share older than seven days fires", () => {

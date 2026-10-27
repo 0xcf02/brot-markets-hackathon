@@ -10,9 +10,10 @@
  *          program refuses a second opening. Off, with a log line, while `house_open_campaign`'s builder is absent (a
  *          stub until Sprint 25). A dry run simulates and persists nothing. It never sets a price or moves money. Since the
  *          fix round a refusal is final only after the campaign is read again at its id: found, with the house as its
- *          creator, the opening landed (a lost earlier send), and is recorded so.
- * Version: 0.0.2 (the fix round: the re-read before `refused`)
- * Sprint:  31 (keeper v5, the house opener)
+ *          creator, the opening landed (a lost earlier send), and is recorded so. Since Sprint 33 the builder gets the
+ *          config's question grid, which the question marker's address is derived on.
+ * Version: 0.0.3 (Sprint 33: the question grid; 0.0.2, the fix round: the re-read before `refused`)
+ * Sprint:  31 (keeper v5, the house opener); 33
  */
 import {
   campaignAddress,
@@ -113,7 +114,7 @@ export async function houseCycle(ctx: HouseContext): Promise<HouseReport> {
     const ix = await build({
       ...{ opener: ctx.landing.payer.address, id, kind: due.kind, direction: due.direction, feedId: due.feedId },
       ...{ metricAccount: due.metricAccount, target: due.target, deadlineAt: due.deadlineAt, epoch: due.epoch },
-      expectedParamsVersion: config.paramsVersion,
+      ...{ expectedParamsVersion: config.paramsVersion, questionGridSecs: config.schedule.questionDeadlineGridSecs },
     });
     const land = ctx.land ?? landItems;
     const [result] = await land(ctx.landing, [{ key: `houseOpen:${name}:${due.period}`, kind: "houseOpen", ix }]);

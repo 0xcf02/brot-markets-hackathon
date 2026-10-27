@@ -13,14 +13,16 @@
   instruction is a stub (`settle_sponsor_prize` until Sprint 26, `voucher_reclaim` and the fee vault until 27,
   `house_open_campaign` until 25) its step is off, never planned into a transaction, and the start's `v5-steps` line names
   it. The rule: the P sprint that lands an instruction lands its builder in `@brot/sdk/tx`, and the O lane's sprint then
-  active (31, 32 or 33) wires it into `SDK_V5_BUILDERS`.
+  active (31, 32 or 33) wires it into `SDK_V5_BUILDERS`. Since Sprint 33 all four are wired, none off; the house
+  opening through an adapter (the opener by address, the config's question grid).
 - **The house opener** (`KEEPER_MODE=house`, `house-*.ts`): its own process, unit (`deploy/vps/brot-house-opener.service`,
   identity `brot-house`, health on 127.0.0.1:4211) and key (the config's `house_opener`, a role that can do nothing but
   open and cancel house campaigns). Each cycle it opens the due periods of the team's schedule (`KEEPER_HOUSE_SCHEDULE`;
   `house-schedule.example.json`, placeholder values), in the kinds the config opens to the house: it persists the
   period's id first (`KEEPER_HOUSE_STATE`), looks for the campaign on-chain, then simulates and sends, so a retry never
-  opens twice; `house_open_failed` (its runbook in `deploy/vps/runbooks/`) names a refusal or a failure. The
-  `team_key_opening` alert says whether the house opener opened a campaign (`houseOpener`).
+  opens twice; `house_open_failed` (its runbook in `deploy/vps/runbooks/`) names a refusal or a failure. Since Sprint
+  33 the house opener's own openings raise no `team_key_opening` alert and count in `openings_per_hour` [PROP]; a
+  `DbcGraduated` item cannot be scheduled yet (the schedule carries no pool config, which that kind's opening needs).
 
 Watches the devnet program, resolves an open campaign when the program's reader says it can, and, when settlement is
 switched on, carries every campaign through to its close. It keeps no state of its own beyond retry timers and alert
