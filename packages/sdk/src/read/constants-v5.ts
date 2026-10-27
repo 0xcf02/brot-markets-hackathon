@@ -4,9 +4,10 @@
  *          and the instructions the program still refuses with `InstructionNotBuilt`. ./constants.ts merges the
  *          account tables into its own. Mirrors programs/brot-markets/src/constants/v5.rs and state/*.rs; the
  *          contract tests compare them.
- * Version: 0.0.3 (Sprint 27: PRICE_FALLBACK, the one-hour ceiling, the seeder and the vouchers out of `NOT_BUILT`;
- *          0.0.2, Sprint 25: the credits and the two free openings built)
- * Sprint:  23 (the scaffold after gate G0); 25; 27
+ * Version: 0.0.4 (Sprint 26: the added prizes out of `NOT_BUILT`, `sponsor_add_prize` in the money-in list,
+ *          `CREATOR_PRIZE_MAX_USD`; 0.0.3, Sprint 27: PRICE_FALLBACK, the one-hour ceiling, the seeder and the vouchers
+ *          out of `NOT_BUILT`; 0.0.2, Sprint 25: the credits and the two free openings built)
+ * Sprint:  23 (the scaffold after gate G0); 25; 26; 27
  */
 export { Currency, Tier } from "../idl/generated/types";
 
@@ -54,16 +55,20 @@ export const ENTRY_FLAGS = { seeder: 1, voucher: 2 } as const;
  * PRICE_MISSING, not PRICE_FALLBACK (spec 1.0.4 section 5.8).
  */
 export const ENTRY_PRICE_FALLBACK_MAX_AGE = 3_600;
+/** Whole US$ (constants/v5.rs): the most a creator adds as its own prize (spec 1.0.5 section 5.5, Sprint 26). */
+export const CREATOR_PRIZE_MAX_USD = 1_000_000n;
 
 /**
  * The first byte of an instruction's data for the ones that put a wallet's money in a campaign: an opening, a join, a
- * sealed entry (Sprint 15), a seeder's entry and a voucher's spend (Sprint 27; moved here from ./constants.ts). The
- * relay's country gate reads them; checked against the generated client by tests/sdk/contract-relay.test.ts.
+ * sealed entry (Sprint 15), a seeder's entry and a voucher's spend (Sprint 27; moved here from ./constants.ts), an
+ * added prize (Sprint 26). The relay's country gate reads the first three (`services/rpc`, left as it is by Ronaldo
+ * on 2026-10-26); checked against the generated client by tests/sdk/contract-relay.test.ts.
  */
 export const INSTRUCTION_DISCRIMINATOR = {
   userOpenCampaign: 8,
   userJoinCampaign: 9,
   sponsorJoinCampaign: 25,
+  sponsorAddPrize: 38,
   seederJoinCampaign: 40,
   userJoinWithVoucher: 42,
 } as const;
@@ -94,11 +99,10 @@ export const SECTION_LIMITS_V5 = {
  * The scaffold's stubs, by IDL name: in the IDL at their numbers, refused by the program with `InstructionNotBuilt`
  * (6189) until their sprints. The signed-bytes summary never trusts one, so no preparation is `ok` for it. Built since:
  * `CreatorCancelCampaign` (Sprint 24); `CreditsSet`, `CreditsClose`, `UserOpenWithCredit` and `HouseOpenCampaign`
- * (Sprint 25); `SeederJoinCampaign`, `VoucherLoad`, `UserJoinWithVoucher` and `VoucherReclaim` (Sprint 27).
+ * (Sprint 25); `SponsorAddPrize` and `SettleSponsorPrize` (Sprint 26); `SeederJoinCampaign`, `VoucherLoad`,
+ * `UserJoinWithVoucher` and `VoucherReclaim` (Sprint 27).
  */
 export const NOT_BUILT: readonly string[] = [
-  "SponsorAddPrize",
-  "SettleSponsorPrize",
   "AdminSetUsdc",
   "FornadaCreate",
   "FornadaBuyTicket",

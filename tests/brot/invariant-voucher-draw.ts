@@ -4,8 +4,8 @@
  *          instead, so the next spend finds one), and the campaign a voucher's or a seeder's join names, most of the
  *          time one still taking entries. The operations themselves are in invariant-vouchers.ts and
  *          invariant-seeders.ts.
- * Version: 0.1.0
- * Sprint:  27 (seeders, USD at entry and vouchers)
+ * Version: 0.1.1 (Sprint 26: the voucher authority's rotation)
+ * Sprint:  27 (seeders, USD at entry and vouchers); 26
  */
 import { clock, type Harness, type Rng } from "./invariant-harness";
 import { vouchersOf, type VoucherOp } from "./invariant-vouchers";
@@ -20,6 +20,8 @@ export function drawVoucherOp(h: Harness, r: Rng, pool: readonly number[], baker
   const c = takingFirst(h, r, pool, roll >= 0.6 ? 1 : 0.9);
   const t = clock(h);
   const spendable = live.filter(([v]) => t < v.expiresAt);
+  // Sprint 26: the voucher authority moved off the bank and back, on the voucher joins' last 3% (the same draws).
+  if (roll >= 0.37 && roll < 0.4) return { k: "voucherRole" };
   // A spend with nothing to spend, or nowhere to spend it, mostly loads a voucher instead, for the next spend to find.
   const idle = roll >= 0.6 && roll < 0.8 && (spendable.length === 0 || !takes(h, c, t)) && r.next() < 0.6;
   if (roll < 0.4) return { k: "voucherJoin", c, baker, side, amount };

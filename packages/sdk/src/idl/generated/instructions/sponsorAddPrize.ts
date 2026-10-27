@@ -56,7 +56,6 @@ export type SponsorAddPrizeInstruction<
   TAccountCampaign extends string | AccountMeta<string> = string,
   TAccountVault extends string | AccountMeta<string> = string,
   TAccountPrizeSponsor extends string | AccountMeta<string> = string,
-  TAccountFeeVault extends string | AccountMeta<string> = string,
   TAccountSolUsdPrice extends string | AccountMeta<string> = string,
   TAccountSystemProgram extends string | AccountMeta<string> = "11111111111111111111111111111111",
   TAccountEventAuthority extends string | AccountMeta<string> = "DVvE7sdkHdojbdTMPTDyiDcWKM68njuYRnNMkf7gA7B3",
@@ -73,7 +72,6 @@ export type SponsorAddPrizeInstruction<
       TAccountCampaign extends string ? WritableAccount<TAccountCampaign> : TAccountCampaign,
       TAccountVault extends string ? WritableAccount<TAccountVault> : TAccountVault,
       TAccountPrizeSponsor extends string ? WritableAccount<TAccountPrizeSponsor> : TAccountPrizeSponsor,
-      TAccountFeeVault extends string ? WritableAccount<TAccountFeeVault> : TAccountFeeVault,
       TAccountSolUsdPrice extends string ? ReadonlyAccount<TAccountSolUsdPrice> : TAccountSolUsdPrice,
       TAccountSystemProgram extends string ? ReadonlyAccount<TAccountSystemProgram> : TAccountSystemProgram,
       TAccountEventAuthority extends string ? ReadonlyAccount<TAccountEventAuthority> : TAccountEventAuthority,
@@ -129,24 +127,21 @@ export type SponsorAddPrizeInput<
   TAccountCampaign extends InstructionAccountInput = InstructionAccountInput,
   TAccountVault extends InstructionAccountInput = InstructionAccountInput,
   TAccountPrizeSponsor extends InstructionAccountInput = InstructionAccountInput,
-  TAccountFeeVault extends InstructionAccountInput = InstructionAccountInput,
   TAccountSolUsdPrice extends InstructionAccountInput = InstructionAccountInput,
   TAccountSystemProgram extends InstructionAccountInput = InstructionAccountInput,
   TAccountEventAuthority extends InstructionAccountInput = InstructionAccountInput,
   TAccountProgram extends InstructionAccountInput = InstructionAccountInput,
 > = {
-  /** Any wallet, the creator included; pays the prize and the rent */
+  /** Any wallet but the admin and a team key, the creator included; pays the prize and the rent */
   sponsor: TAccountSponsor;
-  /** GlobalConfig: the pause, the sponsorship limits, the price rules and the switch */
+  /** GlobalConfig: the pause, the judges, the sponsorship limits, the price rules and the switch */
   config: TAccountConfig;
   /** Campaign, Open, entries not closed */
   campaign: TAccountCampaign;
-  /** The campaign's vault: the pot part */
+  /** The campaign's vault: the whole charge */
   vault: TAccountVault;
   /** PrizeSponsor, PDA ["prize", campaign, sponsor], created */
   prizeSponsor: TAccountPrizeSponsor;
-  /** The fee vault: Brot's part */
-  feeVault: TAccountFeeVault;
   /** The sponsored SOL/USD account of SOL_USD_FEED_ID */
   solUsdPrice: TAccountSolUsdPrice;
   /** System Program */
@@ -166,7 +161,6 @@ export function getSponsorAddPrizeInstruction<
   TAccountCampaign extends InstructionAccountInput,
   TAccountVault extends InstructionAccountInput,
   TAccountPrizeSponsor extends InstructionAccountInput,
-  TAccountFeeVault extends InstructionAccountInput,
   TAccountSolUsdPrice extends InstructionAccountInput,
   TAccountSystemProgram extends InstructionAccountInput,
   TAccountEventAuthority extends InstructionAccountInput,
@@ -179,7 +173,6 @@ export function getSponsorAddPrizeInstruction<
     TAccountCampaign,
     TAccountVault,
     TAccountPrizeSponsor,
-    TAccountFeeVault,
     TAccountSolUsdPrice,
     TAccountSystemProgram,
     TAccountEventAuthority,
@@ -193,7 +186,6 @@ export function getSponsorAddPrizeInstruction<
   ResolvedInstructionAccountMeta<TAccountCampaign, InstructionAccountInputAddress<TAccountCampaign>>,
   ResolvedInstructionAccountMeta<TAccountVault, InstructionAccountInputAddress<TAccountVault>>,
   ResolvedInstructionAccountMeta<TAccountPrizeSponsor, InstructionAccountInputAddress<TAccountPrizeSponsor>>,
-  ResolvedInstructionAccountMeta<TAccountFeeVault, InstructionAccountInputAddress<TAccountFeeVault>>,
   ResolvedInstructionAccountMeta<TAccountSolUsdPrice, InstructionAccountInputAddress<TAccountSolUsdPrice>>,
   ResolvedInstructionAccountMeta<TAccountSystemProgram, InstructionAccountInputAddress<TAccountSystemProgram>>,
   ResolvedInstructionAccountMeta<TAccountEventAuthority, InstructionAccountInputAddress<TAccountEventAuthority>>,
@@ -212,7 +204,6 @@ export function getSponsorAddPrizeInstruction<
     campaign: { value: input.campaign ?? null, isSigner: false, isWritable: true },
     vault: { value: input.vault ?? null, isSigner: false, isWritable: true },
     prizeSponsor: { value: input.prizeSponsor ?? null, isSigner: false, isWritable: true },
-    feeVault: { value: input.feeVault ?? null, isSigner: false, isWritable: true },
     solUsdPrice: { value: input.solUsdPrice ?? null, isSigner: false, isWritable: false },
     systemProgram: { value: input.systemProgram ?? null, isSigner: false, isWritable: false },
     eventAuthority: { value: input.eventAuthority ?? null, isSigner: false, isWritable: false },
@@ -243,7 +234,6 @@ export function getSponsorAddPrizeInstruction<
       getAccountMeta("campaign", accounts.campaign),
       getAccountMeta("vault", accounts.vault),
       getAccountMeta("prizeSponsor", accounts.prizeSponsor),
-      getAccountMeta("feeVault", accounts.feeVault),
       getAccountMeta("solUsdPrice", accounts.solUsdPrice),
       getAccountMeta("systemProgram", accounts.systemProgram),
       getAccountMeta("eventAuthority", accounts.eventAuthority),
@@ -258,7 +248,6 @@ export function getSponsorAddPrizeInstruction<
     ResolvedInstructionAccountMeta<TAccountCampaign, InstructionAccountInputAddress<TAccountCampaign>>,
     ResolvedInstructionAccountMeta<TAccountVault, InstructionAccountInputAddress<TAccountVault>>,
     ResolvedInstructionAccountMeta<TAccountPrizeSponsor, InstructionAccountInputAddress<TAccountPrizeSponsor>>,
-    ResolvedInstructionAccountMeta<TAccountFeeVault, InstructionAccountInputAddress<TAccountFeeVault>>,
     ResolvedInstructionAccountMeta<TAccountSolUsdPrice, InstructionAccountInputAddress<TAccountSolUsdPrice>>,
     ResolvedInstructionAccountMeta<TAccountSystemProgram, InstructionAccountInputAddress<TAccountSystemProgram>>,
     ResolvedInstructionAccountMeta<TAccountEventAuthority, InstructionAccountInputAddress<TAccountEventAuthority>>,
@@ -272,26 +261,24 @@ export type ParsedSponsorAddPrizeInstruction<
 > = {
   programAddress: Address<TProgram>;
   accounts: {
-    /** Any wallet, the creator included; pays the prize and the rent */
+    /** Any wallet but the admin and a team key, the creator included; pays the prize and the rent */
     sponsor: TAccountMetas[0];
-    /** GlobalConfig: the pause, the sponsorship limits, the price rules and the switch */
+    /** GlobalConfig: the pause, the judges, the sponsorship limits, the price rules and the switch */
     config: TAccountMetas[1];
     /** Campaign, Open, entries not closed */
     campaign: TAccountMetas[2];
-    /** The campaign's vault: the pot part */
+    /** The campaign's vault: the whole charge */
     vault: TAccountMetas[3];
     /** PrizeSponsor, PDA ["prize", campaign, sponsor], created */
     prizeSponsor: TAccountMetas[4];
-    /** The fee vault: Brot's part */
-    feeVault: TAccountMetas[5];
     /** The sponsored SOL/USD account of SOL_USD_FEED_ID */
-    solUsdPrice: TAccountMetas[6];
+    solUsdPrice: TAccountMetas[5];
     /** System Program */
-    systemProgram: TAccountMetas[7];
+    systemProgram: TAccountMetas[6];
     /** PDA ["__event_authority"] */
-    eventAuthority: TAccountMetas[8];
+    eventAuthority: TAccountMetas[7];
     /** This program */
-    program: TAccountMetas[9];
+    program: TAccountMetas[8];
   };
   data: SponsorAddPrizeInstructionData;
 };
@@ -299,10 +286,10 @@ export type ParsedSponsorAddPrizeInstruction<
 export function parseSponsorAddPrizeInstruction<TProgram extends string, TAccountMetas extends readonly AccountMeta[]>(
   instruction: Instruction<TProgram> & InstructionWithAccounts<TAccountMetas> & InstructionWithData<ReadonlyUint8Array>,
 ): ParsedSponsorAddPrizeInstruction<TProgram, TAccountMetas> {
-  if (instruction.accounts.length < 10) {
+  if (instruction.accounts.length < 9) {
     throw new SolanaError(SOLANA_ERROR__PROGRAM_CLIENTS__INSUFFICIENT_ACCOUNT_METAS, {
       actualAccountMetas: instruction.accounts.length,
-      expectedAccountMetas: 10,
+      expectedAccountMetas: 9,
     });
   }
   let accountIndex = 0;
@@ -319,7 +306,6 @@ export function parseSponsorAddPrizeInstruction<TProgram extends string, TAccoun
       campaign: getNextAccount(),
       vault: getNextAccount(),
       prizeSponsor: getNextAccount(),
-      feeVault: getNextAccount(),
       solUsdPrice: getNextAccount(),
       systemProgram: getNextAccount(),
       eventAuthority: getNextAccount(),

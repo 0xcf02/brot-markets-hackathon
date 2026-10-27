@@ -2,7 +2,8 @@
  * Purpose: the randomized test's last two settlements of a campaign: the creator share (paid, or held in the vault
  *          for a wallet that could not take it, then claimed: TP 3.4.5) and `close_campaign` (after every held sponsor
  *          fee is settled, Sprint 15), each with its expected refusal, balance changes and events.
- * Version: 0.1.1 (Sprint 25: a house campaign's share refused, Brot's at collect_fee; the close reads the flag)
+ * Version: 0.1.2 (Sprint 26: the close waits for every added prize, `SponsorPrizesOpen`, and sweeps Brot's parts
+ *          with the dust; 0.1.1, Sprint 25: a house campaign's share refused, Brot's at collect_fee)
  * Sprint:  14 (lane INV14: the share's reserve and claim, the events); 15 (moved out of invariant-settle.ts with
  *          `SealedFeesOpen`; lane INV15, with Sprint 14 in one branch); 25
  */
@@ -14,6 +15,7 @@ import type { Harness, Plan } from "./invariant-harness";
 import { booked, type ModelCampaign } from "./invariant-model";
 import { shareDue } from "./invariant-payouts";
 import { liveSealed } from "./invariant-sealed-model";
+import { livePrizes } from "./invariant-sponsors";
 import { balance } from "./setup";
 
 /** A payment that clears the reserve (Q2) frees a drained wallet; one below it stays reserved. */
@@ -85,7 +87,9 @@ export function planClose(h: Harness, c: ModelCampaign, campaign: Address, vault
       ? "CampaignNotSettled"
       : liveSealed(c).length > 0
         ? "SealedFeesOpen"
-        : undefined;
+        : livePrizes(c).length > 0
+          ? "SponsorPrizesOpen"
+          : undefined;
   return {
     ixs: [closeCampaignIx(campaign, vault, payer as Address, h.feeVault, c.question as Address)],
     error,

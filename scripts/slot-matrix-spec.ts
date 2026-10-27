@@ -2,7 +2,8 @@
  * Purpose: the expectations of the slot matrix: what each account slot of each instruction is, and
  *          which BrotError a refused mutation gets, from the checks order of checks.rs (arguments,
  *          signer and writable flags, distinct, system and event slots, account loads, roles, rules).
- * Version: 0.0.7 (Sprint 27: the seeder's entry and the vouchers built, `settle_entry`'s fee vault; 0.0.6, Sprint 25:
+ * Version: 0.0.8 (Sprint 26: the added prizes built, the reclaim's fee vault; 0.0.7, Sprint 27: the seeder's entry and
+ *          the vouchers built, `settle_entry`'s fee vault; 0.0.6, Sprint 25:
  *          the credits' grant and close, the credit's and the house's openings built; 0.0.5,
  *          Sprint 24: the opening's and the close's question slots, the creator's cancel built; 0.0.4, Sprint 23: the six
  *          section setters, the v2 sizes, the scaffold's stubs disabled with InstructionNotBuilt)
@@ -219,6 +220,22 @@ export const SPEC: Record<string, Record<string, Slot>> = {
   VoucherReclaim: {
     voucher: { kind: "scaffold" },
     loader: { kind: "stored", stored: "VoucherMismatch" },
+    // Sprint 26 (spec 1.0.5): where every lamport goes once the stored loader no longer holds the role.
+    feeVault: FEE,
+  },
+  // Sprint 26: an added prize, created at the PDA of the campaign and the signer (a stranger signing with the
+  // sponsor's prize in its slot is a wrong address); its settlement, to the sponsor its PrizeSponsor stores.
+  SponsorAddPrize: {
+    sponsor: { kind: "payer", stranger: "PdaMismatch" },
+    campaign: CAMP,
+    vault: VAULT,
+    prizeSponsor: { kind: "scaffold", create: true },
+  },
+  SettleSponsorPrize: {
+    prizeSponsor: { kind: "scaffold" },
+    campaign: CAMP,
+    vault: VAULT,
+    sponsor: { kind: "stored", stored: "PrizeSponsorMismatch" },
   },
   // Sprint 23's scaffold: each stub's signers pay, its program accounts are their kinds, any other slot is the
   // scaffold's own (the new accounts and the destinations); every case is refused before any check (`DISABLED`).
@@ -304,7 +321,24 @@ export const DISTINCT: Record<string, [string, string][]> = {
     ["loader", "join"],
   ],
   VoucherLoad: [["loader", "voucher"]],
-  VoucherReclaim: [["voucher", "loader"]],
+  VoucherReclaim: [
+    ["voucher", "loader"],
+    ["voucher", "feeVault"],
+  ],
+  // Sprint 26: the add keeps the campaign, its vault and the new prize apart, and the paying sponsor from the vault
+  // and the prize; the settlement keeps the prize apart from every other writable slot.
+  SponsorAddPrize: [
+    ["campaign", "vault"],
+    ["prizeSponsor", "vault"],
+    ["prizeSponsor", "campaign"],
+    ["sponsor", "vault"],
+    ["sponsor", "prizeSponsor"],
+  ],
+  SettleSponsorPrize: [
+    ["campaign", "prizeSponsor"],
+    ["vault", "prizeSponsor"],
+    ["sponsor", "prizeSponsor"],
+  ],
   // Sprint 16 (G-16): each Join slot apart from the three named writable slots, before any load.
   TallyLateJoins: [
     ["join", "campaign"],
@@ -486,6 +520,18 @@ export const OVERRIDES: Record<string, { expect: string; why: string }> = {
     expect: "VoucherMismatch",
     why: "the voucher's stored baker, before the Entry",
   },
+  // Sprint 26: a system-owned empty PrizeSponsor was closed by an earlier settlement; a campaign the program owns is
+  // compared with the prize's stored one before it is loaded (as settle_sealed_fee).
+  "SettleSponsorPrize|stranger|prizeSponsor": {
+    expect: "AlreadySettled",
+    why: "a system-owned empty account is a PrizeSponsor an earlier call closed",
+  },
+  "SettleSponsorPrize|type|campaign|Config": {
+    expect: "PrizeSponsorMismatch",
+    why: "the prize's stored campaign is compared before the campaign's length (as settle_sealed_fee)",
+  },
+  "SettleSponsorPrize|type|campaign|Entry": { expect: "PrizeSponsorMismatch", why: "as above" },
+  "SettleSponsorPrize|type|campaign|Join": { expect: "PrizeSponsorMismatch", why: "as above" },
 };
 
 export const overrideOf = (key: string, generic: string) => OVERRIDES[key]?.expect ?? generic;

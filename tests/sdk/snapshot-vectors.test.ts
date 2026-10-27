@@ -47,10 +47,12 @@ function replay(kind: string, inputs: string[]): string {
         lateNo: big(4),
         prize: big(5),
         openingFee: big(6),
-        feeBps: num(7),
-        oneSidedFeeBps: num(8),
-        creatorShareBps: num(9),
-        creatorIsTeam: flag(10),
+        // Sprint 26: the added prizes' pot parts, after the opening fee.
+        sponsorPrize: big(7),
+        feeBps: num(8),
+        oneSidedFeeBps: num(9),
+        creatorShareBps: num(10),
+        creatorIsTeam: flag(11),
       };
       return show(
         attempt(() => snapshot(input)),

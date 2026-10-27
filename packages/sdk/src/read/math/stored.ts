@@ -5,9 +5,10 @@
  *          finalized now on a given verdict (the snapshot's own input). Mirrors pot_rule in
  *          settlement/settle_entry.rs, opener_return and prize_return in settlement/collect_fee/amount.rs, the
  *          due check of settlement/settle_creator_share.rs, and input_of in settlement/snapshot.rs.
- * Version: 0.1.2 (Sprint 27: an entry's voucher principal, which a refund sends to the fee vault; 0.1.1, Sprint 25:
- *          a house campaign's share computed like any other, and never its creator's)
- * Sprint:  12 (site: my entries and campaign states); 25; 27
+ * Version: 0.1.3 (Sprint 26: the added prizes' pot parts in the snapshot's input; 0.1.2, Sprint 27: an entry's
+ *          voucher principal, which a refund sends to the fee vault; 0.1.1, Sprint 25: a house campaign's share
+ *          computed like any other, and never its creator's)
+ * Sprint:  12 (site: my entries and campaign states); 25; 26; 27
  *
  * Nothing here decides money: the program does. These functions say on screen what it will do, from the same
  * stored fields, and tests/sdk/stored.test.ts checks each against the program's own payouts in LiteSVM.
@@ -111,6 +112,7 @@ export function snapshotOf(c: Campaign, verdict: Verdict): Snapshot {
     lateNo: c.lateNo,
     prize: c.prizeLamports,
     openingFee: c.openingFeeLamports,
+    sponsorPrize: c.sponsorPrizeLamports,
     feeBps: c.feeBps,
     oneSidedFeeBps: c.oneSidedFeeBps,
     creatorShareBps: c.creatorShareBps,

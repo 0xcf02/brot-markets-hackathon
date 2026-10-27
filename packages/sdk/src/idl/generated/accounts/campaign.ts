@@ -191,6 +191,8 @@ export type Campaign = {
   coCreatorShareReserved: bigint;
   coCreatorShareSettled: boolean;
   vaultTokenBump: number;
+  sponsorBrotLamports: bigint;
+  sponsorBrotReturned: bigint;
   reserved: ReadonlyUint8Array;
 };
 
@@ -293,6 +295,8 @@ export type CampaignArgs = {
   coCreatorShareReserved: number | bigint;
   coCreatorShareSettled: boolean;
   vaultTokenBump: number;
+  sponsorBrotLamports: number | bigint;
+  sponsorBrotReturned: number | bigint;
   reserved: ReadonlyUint8Array;
 };
 
@@ -397,7 +401,9 @@ export function getCampaignEncoder(): FixedSizeEncoder<CampaignArgs> {
     ["coCreatorShareReserved", getU64Encoder()],
     ["coCreatorShareSettled", getBooleanEncoder()],
     ["vaultTokenBump", getU8Encoder()],
-    ["reserved", fixEncoderSize(getBytesEncoder(), 277)],
+    ["sponsorBrotLamports", getU64Encoder()],
+    ["sponsorBrotReturned", getU64Encoder()],
+    ["reserved", fixEncoderSize(getBytesEncoder(), 261)],
   ]);
 }
 
@@ -502,7 +508,9 @@ export function getCampaignDecoder(): FixedSizeDecoder<Campaign> {
     ["coCreatorShareReserved", getU64Decoder()],
     ["coCreatorShareSettled", getBooleanDecoder()],
     ["vaultTokenBump", getU8Decoder()],
-    ["reserved", fixDecoderSize(getBytesDecoder(), 277)],
+    ["sponsorBrotLamports", getU64Decoder()],
+    ["sponsorBrotReturned", getU64Decoder()],
+    ["reserved", fixDecoderSize(getBytesDecoder(), 261)],
   ]);
 }
 

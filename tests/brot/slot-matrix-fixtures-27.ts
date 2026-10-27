@@ -4,8 +4,8 @@
  *          load of a voucher; the baker's spend of its voucher in a paid campaign; and the reclaim of an expired
  *          voucher by any wallet. Each in a world of its own (./vouchers.ts), each accepted by the program before its
  *          cases run.
- * Version: 0.1.0
- * Sprint:  27 (seeders, USD at entry and vouchers)
+ * Version: 0.1.1 (Sprint 26: the reclaim's builder awaits its config and fee vault)
+ * Sprint:  27 (seeders, USD at entry and vouchers); 26
  */
 import type { Address, Instruction } from "@solana/kit";
 
@@ -40,6 +40,6 @@ export const BASELINES_27: Record<string, () => Promise<Baseline>> = {
     expectOk(await load(w, w.voucherAuthority, w.baker.address, P.SOL));
     setTime(w.client, now(w.client) + 86_400n);
     const voucher = await P.voucherPda(w.baker.address, 0n);
-    return { w, ix: I27.voucherReclaimIx(voucher, w.voucherAuthority.address) };
+    return { w, ix: await I27.voucherReclaimIx(voucher, w.voucherAuthority.address) };
   },
 };

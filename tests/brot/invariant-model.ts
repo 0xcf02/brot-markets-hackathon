@@ -3,10 +3,11 @@
  *          program to hold (TP sections 3.4.7, 3.4.13, 3.4.16): the money, the result resolution stored, the
  *          contest's stage, the tallies and the event count. It sits on money-model.ts, written in
  *          whole-number steps, and never reads the program's Rust or its layouts.
- * Version: 0.2.1 (Sprint 27: a voucher's and a seeder's join, the USD a Join records, a voucher's principal in the
+ * Version: 0.2.2 (Sprint 26: the added prizes' two parts in the books, their pot parts inside R in a Split; 0.2.1,
+ *          Sprint 27: a voucher's and a seeder's join, the USD a Join records, a voucher's principal in the
  *          ledger; 0.2.0, Sprint 25: the origin, Paid, Credit or House, and the share's rate copied at opening; 0.1.0,
  *          Sprint 14: the contest, the stored result, the tallies, seq; the no-entry refund)
- * Sprint:  04 (contract freeze, lane E); 14 (the second read and the referral, lane INV14); 25; 27
+ * Sprint:  04 (contract freeze, lane E); 14 (the second read and the referral, lane INV14); 25; 26; 27
  *
  * Reading (decided here, and the test fails when the program reads it otherwise): a join at or after
  * the YES proof's `publish_time` is late; late amounts leave V and P, come back whole to their baker, and
@@ -43,8 +44,9 @@ export type Snapshot = {
   winners: number;
 };
 
-/** A payment; `voucher` is an entry's voucher principal sent to the fee vault, `of` that entry's baker (Sprint 27). */
-type LedgerKind = "entry" | "voucher" | "share" | "prize" | "fee" | "close" | "sweep";
+/** A payment; `voucher` is an entry's voucher principal sent to the fee vault, `of` that entry's baker (Sprint 27);
+ * `sponsor` what an added prize gave back to its sponsor (Sprint 26). */
+type LedgerKind = "entry" | "voucher" | "share" | "prize" | "fee" | "close" | "sweep" | "sponsor";
 export type Ledger = { to: string; amount: bigint; kind: LedgerKind; of?: string };
 
 export type ModelCampaign = {
@@ -55,6 +57,9 @@ export type ModelCampaign = {
   creator: string;
   prize: bigint;
   openingFee: bigint;
+  /** Sprint 26: the added prizes' pot parts and Brot's parts, as the vault took them (invariant-sponsors.ts). */
+  sponsorPot: bigint;
+  sponsorBrot: bigint;
   deadline: bigint;
   opensAt: bigint;
   entriesCloseAt: bigint;
@@ -115,6 +120,8 @@ export type CampaignSetup = Pick<
 export function newCampaign(p: CampaignSetup): ModelCampaign {
   return {
     ...p,
+    sponsorPot: 0n,
+    sponsorBrot: 0n,
     reviewEndsAt: 0n,
     phase: "Open",
     outcome: "Unresolved",
@@ -171,8 +178,10 @@ export const winningSide = (c: ModelCampaign): 0 | 1 => (c.outcome === "Yes" ? 0
 /** Every lamport the campaign's joins put into the vault (early and late). */
 export const joinedTotal = (c: ModelCampaign) => sumOf(c.joins);
 
-/** What the vault should hold beyond rent and hand-sent SOL: entries + prize + opening fee − paid out (I1). */
-export const booked = (c: ModelCampaign) => joinedTotal(c) + c.prize + c.openingFee - c.paidOut;
+/** What the vault should hold beyond rent and hand-sent SOL: entries + prize + opening fee + the added prizes' two
+ * parts − paid out, a sponsor's return included (I1′, Sprint 26). */
+export const booked = (c: ModelCampaign) =>
+  joinedTotal(c) + c.prize + c.openingFee + c.sponsorPot + c.sponsorBrot - c.paidOut;
 
 /** The snapshot of a reviewed campaign: the mode, the totals and the creator share (TP section 3.4.16). */
 export function snapshotOf(c: ModelCampaign): Snapshot {
@@ -187,7 +196,8 @@ export function snapshotOf(c: ModelCampaign): Snapshot {
   const winning = side === 0 ? yes : no;
   const losing = side === 0 ? no : yes;
   // Sprint 25: every share at the rate copied at opening, a house campaign's too (it goes to Brot at collect_fee).
-  const split = { winning, losing, prize: c.prize, feeBps: FEE_BPS, creatorBps: c.shareBps };
+  // Sprint 26: R is the prize and the added prizes' pot parts (I3′).
+  const split = { winning, losing, prize: c.prize + c.sponsorPot, feeBps: FEE_BPS, creatorBps: c.shareBps };
   // One side empty, or a losing side too small to pay its fees (the Economic Viability Rule): one-sided.
   if (yes === 0n || no === 0n || !splitIsViable(split)) {
     // Each entry pays its fee once, on its whole early amount (settlement/rules.rs `entry_payout`), not per join.
