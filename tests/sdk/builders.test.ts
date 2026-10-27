@@ -3,9 +3,9 @@
  *          instruction (which tests/brot/idl.test.ts checks against the IDL and every LiteSVM test sends):
  *          the same data bytes and the same slots with the same roles, for all 33 instructions. Needs
  *          no binary.
- * Version: 0.1.2 (Sprint 27: the seeder's entry and the vouchers)
+ * Version: 0.1.3 (Sprint 26: the added prizes; 0.1.2, Sprint 27: the seeder's entry and the vouchers)
  * Sprint:  05 (SDK); the scaffold of Sprints 14–15 (2026-10-13) names its five stubs, which have no builder yet;
- *          lane L15 adds the sealed entry's two; 27
+ *          lane L15 adds the sealed entry's two; 26; 27
  */
 import { describe, expect, test } from "bun:test";
 import { address, generateKeyPairSigner, type Instruction } from "@solana/kit";
@@ -25,6 +25,7 @@ import { camel } from "../brot/idl";
 import * as I from "../brot/instructions";
 import * as IL from "../brot/instructions-14-15";
 import * as I25 from "../brot/instructions-25";
+import * as I26 from "../brot/instructions-26";
 import * as I27 from "../brot/instructions-27";
 import * as IS from "../brot/instructions-settlement";
 import * as P from "../brot/program";
@@ -221,6 +222,12 @@ describe("sdk builders match the test kit", () => {
         I25.openWithCreditIx(who, { ...open, tier: P.Tier.Batch }),
       ],
       [T.buildHouseOpenCampaign({ opener: who, args: free }), I25.houseOpenIx(who, open)],
+      // Sprint 26: the added prizes.
+      [
+        T.buildSponsorAddPrize({ sponsor: who, campaign, usd: 750n, maxLamports: 9n, expectedParamsVersion: 4 }),
+        I26.sponsorAddPrizeIx(who, campaign, { usd: 750n, maxLamports: 9n, expectedParamsVersion: 4 }),
+      ],
+      [T.buildSettleSponsorPrize({ campaign, sponsor: other }), I26.settleSponsorPrizeIx(campaign, other)],
       // Sprint 27: the seeder's entry and the vouchers.
       [
         T.buildSeederJoinCampaign({ seeder: who, campaign, metricAccount: P.BTC_USD_ACCOUNT, ...seed, joinIndex: 2 }),

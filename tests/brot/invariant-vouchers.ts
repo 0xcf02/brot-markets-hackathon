@@ -6,8 +6,9 @@
  *          holds each voucher's state, so I20's first half holds: a voucher is spent once or reclaimed once, and a
  *          second try finds it closed (`WrongOwner`). The join's USD value is checked as every join's
  *          (invariant-seeders.ts `usdOf`).
- * Version: 0.1.0
- * Sprint:  27 (seeders, USD at entry and vouchers)
+ * Version: 0.1.1 (Sprint 26: the bank's loads refused while it holds no role, and its expired vouchers then
+ *          reclaimed to the fee vault, ./invariant-voucher-role.ts)
+ * Sprint:  27 (seeders, USD at entry and vouchers); 26
  */
 import type { Address } from "@solana/kit";
 
@@ -17,6 +18,7 @@ import { sumOf, type ModelCampaign } from "./invariant-model";
 import { joinRefusal, usdOf } from "./invariant-seeders";
 import * as I27 from "./instructions-27";
 import type { BrotErrorName } from "./errors";
+import { bankHoldsRole, planVoucherRole } from "./invariant-voucher-role";
 import * as P from "./program";
 import { rentFor } from "./setup";
 
@@ -34,8 +36,9 @@ export type VoucherOp =
   | { k: "voucherJoin"; c: number; baker: number; side: 0 | 1; amount: bigint }
   | { k: "voucherLoad"; baker: number; amount: bigint; who: "authority" | "stranger" }
   | { k: "voucherSpend"; c: number; v: number; side: 0 | 1 }
-  | { k: "voucherReclaim"; v: number };
-export const VOUCHER_KINDS = new Set(["voucherJoin", "voucherLoad", "voucherSpend", "voucherReclaim"]);
+  | { k: "voucherReclaim"; v: number }
+  | { k: "voucherRole" };
+export const VOUCHER_KINDS = new Set(["voucherJoin", "voucherLoad", "voucherSpend", "voucherReclaim", "voucherRole"]);
 
 /** Every voucher the run loaded, in load order, kept beside the harness. */
 const VOUCHERS = new WeakMap<Harness, ModelVoucher[]>();
@@ -51,6 +54,7 @@ export function planVoucher(h: Harness, op: VoucherOp): Promise<Plan> {
   if (op.k === "voucherJoin") return planVoucherJoin(h, op);
   if (op.k === "voucherLoad") return planLoad(h, op);
   if (op.k === "voucherSpend") return planSpend(h, op);
+  if (op.k === "voucherRole") return planVoucherRole(h);
   return planReclaim(h, op);
 }
 
@@ -77,7 +81,8 @@ async function planVoucherJoin(h: Harness, op: Extract<VoucherOp, { k: "voucherJ
   const usd = usdOf(h, op.amount, P.JOIN_FLAG.Voucher);
   return {
     ixs: [load, spend.ix],
-    error: joinRefusal(h, c, t),
+    // The load runs first: the bank rotated out of the role is refused before the spend is read (Sprint 26).
+    error: bankHoldsRole(h) ? joinRefusal(h, c, t) : "NotVoucherAuthority",
     label: usd.price ? `voucherJoin-${usd.price}` : undefined,
     // The bank funds the voucher and gets its rent back in the same transaction; the baker pays only its rents.
     deltas: new Map<string, bigint>([
@@ -108,7 +113,11 @@ async function planLoad(h: Harness, op: Extract<VoucherOp, { k: "voucherLoad" }>
   const expiresAt = clock(h) + HARNESS_VOUCHER_VALIDITY;
   // The program's order (voucher_load.rs): the role, then a voucher that holds something.
   const error: BrotErrorName | undefined =
-    op.who !== "authority" ? "NotVoucherAuthority" : op.amount === 0n ? "VoucherBelowMinEntry" : undefined;
+    op.who !== "authority" || !bankHoldsRole(h)
+      ? "NotVoucherAuthority"
+      : op.amount === 0n
+        ? "VoucherBelowMinEntry"
+        : undefined;
   return {
     ixs: [await I27.voucherLoadIx(signer, baker, op.amount, nonce)],
     error,
@@ -157,22 +166,26 @@ async function planSpend(h: Harness, op: Extract<VoucherOp, { k: "voucherSpend" 
   };
 }
 
-/** A voucher reclaimed by anyone: refused before it expires; from then on, all it holds back to its loader. */
+/** A voucher reclaimed by anyone: refused before it expires; from then on, all it holds back to its loader while the
+ * loader still holds the role, to the fee vault otherwise (spec 1.0.5 section 5.8, Sprint 26). */
 async function planReclaim(h: Harness, op: Extract<VoucherOp, { k: "voucherReclaim" }>): Promise<Plan> {
   const v = vouchersOf(h)[op.v];
   const held = v.lamports + rentOf(h);
+  const to = bankHoldsRole(h) ? h.bank.address : h.feeVault;
   const error: BrotErrorName | undefined =
     v.state !== "live" ? "WrongOwner" : clock(h) < v.expiresAt ? "VoucherNotExpired" : undefined;
   return {
-    ixs: [I27.voucherReclaimIx(v.address, h.bank.address)],
+    ixs: [await I27.voucherReclaimIx(v.address, h.bank.address)],
     error,
+    label: bankHoldsRole(h) ? undefined : "voucherReclaim-fee",
     deltas: new Map<string, bigint>([
       [v.address, -held],
-      [h.bank.address, held],
+      [to, held],
     ]),
     events: ["VoucherReclaimed"],
     apply: () => {
       v.state = "reclaimed";
+      if (to === h.feeVault) h.feeVaultModel += held;
     },
   };
 }

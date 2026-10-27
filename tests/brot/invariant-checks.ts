@@ -3,9 +3,9 @@
  *          state, I18 (the Levain credits, invariant-credits.ts, Sprint 25) and I19 (one campaign per question,
  *          invariant-question.ts, Sprint 24). The randomized test runs them after every operation; a violation names
  *          the invariant and the values that broke it.
- * Version: 0.1.4 (Sprint 27: a voucher's principal counted in I3′ to I5′, and I20, I21; 0.1.3, Sprint 25: I7′, I12′,
- *          I14′ for credit and house openings, and I18; 0.1.2, Sprint 24: I19; 0.1.1, Sprints 14 and 15)
- * Sprint:  04 (contract freeze, lane E); 14 (lane INV14); 15 (lane INV15); 24; 25; 27
+ * Version: 0.1.5 (Sprint 26: the added prizes in I3′, I6′, I8′ and I17; 0.1.4, Sprint 27: vouchers in I3′ to I5′, I20,
+ *          I21; 0.1.3, Sprint 25: I7′, I12′, I14′ and I18; 0.1.2, Sprint 24: I19; 0.1.1, Sprints 14 and 15)
+ * Sprint:  04 (contract freeze, lane E); 14 (lane INV14); 15 (lane INV15); 24; 25; 26; 27
  */
 import { booked, earlyJoins, joinedTotal, type ModelCampaign, sideTotal, sumOf } from "./invariant-model";
 import { shareDue, shareOf, winnersOf } from "./invariant-payouts";
@@ -18,6 +18,8 @@ import { checkQuestions } from "./invariant-question";
 import { SEALED_CHECKS } from "./invariant-sealed-checks";
 import { stateCheck } from "./invariant-state";
 import { backOf, checkVouchers, VOUCHER_CHECKS } from "./invariant-voucher-checks";
+import { SPONSOR_CHECKS } from "./invariant-sponsor-checks";
+import { sponsorHeld, sponsorsOf } from "./invariant-sponsors";
 
 type Check = (c: ModelCampaign, v: ChainView, h: Harness) => string | null;
 const ledgerTo = (c: ModelCampaign, kind: string) => c.ledger.filter((l) => l.kind === kind);
@@ -55,7 +57,9 @@ const i3: Check = (c, v) => {
   const s = c.snapshot;
   if (!s || s.mode !== "Split") return null;
   const left = s.fee - s.fromFee + (s.fromPot + s.fromFee) + s.distributable;
-  if (left !== s.winning + s.losing + c.prize) return `Split books ${left}, V+P+R is ${s.winning + s.losing + c.prize}`;
+  // Sprint 26: R is the prize and the added prizes' pot parts.
+  const r = c.prize + c.sponsorPot;
+  if (left !== s.winning + s.losing + r) return `Split books ${left}, V+P+R is ${s.winning + s.losing + r}`;
   if (v.campaign && (v.campaign.distributable !== s.distributable || v.campaign.fee_total !== s.fee)) {
     return `chain snapshot ${v.campaign.distributable}/${v.campaign.fee_total}, model ${s.distributable}/${s.fee}`;
   }
@@ -97,8 +101,9 @@ const i6: Check = (c, v, h) => {
     return v.feeVault === h.feeVaultModel ? null : `fee vault ${v.feeVault}, the model ${h.feeVaultModel}`;
   }
   if (c.phase !== "Settled" || !c.feeMoved || !c.prizeSettled || !c.shareSettled) return null;
-  // A creator share held for a wallet that could not take it is not dust: close pays it to the rent payer.
-  const dust = booked(c) - c.reserved;
+  // A creator share held for a wallet that could not take it is not dust: close pays it to the rent payer. Nor are
+  // the added prizes' parts still held (Sprint 26): Brot's, for close; a pot part not yet returned.
+  const dust = booked(c) - c.reserved - sponsorHeld(c);
   if (dust < 0n) return `dust ${dust} is negative`;
   if (c.snapshot?.mode !== "Split") return dust === 0n ? null : `dust ${dust} outside Split`;
   return dust < BigInt(Math.max(1, winnersOf(c))) ? null : `dust ${dust} not below ${winnersOf(c)} winners`;
@@ -109,6 +114,7 @@ const i8: Check = (c, v) => {
   for (const l of c.ledger) {
     if (l.kind === "entry" && !c.joins.some((j) => j.baker === l.to)) return `entry paid to a stranger ${l.to}`;
     if ((l.kind === "share" || l.kind === "prize") && l.to !== c.creator) return `${l.kind} paid to ${l.to}`;
+    if (l.kind === "sponsor" && !sponsorsOf(c).includes(l.to)) return `a prize's return paid to ${l.to}`;
   }
   for (const baker of c.settled) if (v.entries.has(baker)) return `${baker} settled but its Entry is open`;
   return ledgerTo(c, "entry").length === c.settled.size ? null : "an Entry paid twice";
@@ -190,7 +196,7 @@ const CHECKS: [number, Check][] = [
 
 /** Runs the per-campaign invariants, the sealed entry's too (Sprint 15); throws naming the first one that fails. */
 export function checkCampaign(c: ModelCampaign, v: ChainView, h: Harness, label: string) {
-  for (const [n, check] of [...CHECKS, ...SEALED_CHECKS, ...VOUCHER_CHECKS]) {
+  for (const [n, check] of [...CHECKS, ...SEALED_CHECKS, ...VOUCHER_CHECKS, ...SPONSOR_CHECKS]) {
     const failure = check(c, v, h);
     if (failure) throw new Error(`I${n} (${label}): ${failure}`);
   }

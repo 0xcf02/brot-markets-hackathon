@@ -4,8 +4,8 @@
  *          each entry, the fee, the prize and the share; the close, refused while a fee is held (`SealedFeesOpen`);
  *          each held fee settled; then the close. Every step runs through invariant-run.ts and is followed by every
  *          check, so the wind-down is held to the same model as the random run.
- * Version: 0.1.0
- * Sprint:  15 (lane INV15, with Sprint 14 in one branch)
+ * Version: 0.1.1 (Sprint 26: the added prizes still open, settled before the close)
+ * Sprint:  15 (lane INV15, with Sprint 14 in one branch); 26
  */
 import type { Harness } from "./invariant-harness";
 import { bakersOf } from "./invariant-model";
@@ -13,6 +13,7 @@ import type { Op } from "./invariant-ops";
 import { shareDue } from "./invariant-payouts";
 import { runOp } from "./invariant-run";
 import { liveSealed } from "./invariant-sealed-model";
+import { livePrizes, prizesOf } from "./invariant-sponsors";
 
 const bakerIndex = (h: Harness, address: string) => h.bakers.findIndex((b) => b.address === address);
 
@@ -23,7 +24,8 @@ export async function windDown(h: Harness, after: () => Promise<void>) {
     await after();
   };
   for (const [index, c] of h.camps.entries()) {
-    if (c.closed || c.snapshot === null || liveSealed(c).length === 0) continue;
+    // Sprint 26: an added prize still open holds its sponsor's money too.
+    if (c.closed || c.snapshot === null || (liveSealed(c).length === 0 && livePrizes(c).length === 0)) continue;
     for (const baker of bakersOf(c).filter((b) => !c.settled.has(b))) {
       await step({ k: "settle", c: index, baker: bakerIndex(h, baker) });
     }
@@ -34,6 +36,9 @@ export async function windDown(h: Harness, after: () => Promise<void>) {
     await step({ k: "close", c: index });
     for (const s of liveSealed(c)) {
       await step({ k: "sealedSettle", c: index, sponsor: bakerIndex(h, s.sponsor), thief: null });
+    }
+    for (const p of livePrizes(c)) {
+      await step({ k: "sponsorSettle", c: index, s: prizesOf(c).indexOf(p), thief: false });
     }
     await step({ k: "close", c: index });
   }

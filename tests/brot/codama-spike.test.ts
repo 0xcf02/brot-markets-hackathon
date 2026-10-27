@@ -24,6 +24,7 @@ import {
   sdkSections,
 } from "./flows";
 import { codamaPairs25 } from "./codama-25";
+import { codamaPairs26 } from "./codama-26";
 import { codamaPairs27 } from "./codama-27";
 import { codamaStubPairs } from "./codama-stubs";
 import { camel, IDL, normalized, sampleBytes } from "./idl";
@@ -276,6 +277,7 @@ describe("codama client matches the test kit", () => {
       // Sprint 23's scaffold: the stubs not built yet; Sprint 25's four, built.
       ...(await codamaStubPairs(who)),
       ...(await codamaPairs25(who)),
+      ...(await codamaPairs26(who)),
       ...(await codamaPairs27(who)),
     ];
     expect(pairs.length).toBe(IDL.instructions.length);

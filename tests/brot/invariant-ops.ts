@@ -3,7 +3,8 @@
  *          next one. Openings and joins are in invariant-open.ts, the money moved by hand and by the wallets in
  *          invariant-wallets.ts, the lifecycle in invariant-settle.ts and the files it dispatches to, the referral links
  *          in invariant-referral.ts, the sealed entry and its held fee in invariant-sealed*.ts; invariant-run.ts runs one.
- * Version: 0.1.4 (Sprint 27: a voucher's load, spend and reclaim, and a seeder's entry, in the join band; 0.1.3,
+ * Version: 0.1.5 (Sprint 26: an added prize and its settlement, on a band of their own; 0.1.4, Sprint 27: a
+ *          voucher's load, spend and reclaim, and a seeder's entry, in the join band; 0.1.3,
  *          Sprint 25: the house and credit openings, a team key's refused paid one, the Levain credits'
  *          grants and closes, invariant-free.ts and invariant-credits.ts; 0.1.2, Sprint 24: the creator's cancel,
  *          invariant-question.ts; the pause moved here; 0.1.1, Sprints 14 and 15: the referral links, the sealed entry)
@@ -22,6 +23,7 @@ import { liveSealed, type HandSealedOp, type SealedOp } from "./invariant-sealed
 import { drawSealedSettle } from "./invariant-sealed-settle";
 import { drawSeederJoin, planSeederJoin, type SeederOp } from "./invariant-seeders";
 import { planSettle, type SettleOp } from "./invariant-settle";
+import { drawSponsorOp, planSponsor, SPONSOR_KINDS, type SponsorOp } from "./invariant-sponsors";
 import { drawVoucherOp } from "./invariant-voucher-draw";
 import { planVoucher, VOUCHER_KINDS, type VoucherOp } from "./invariant-vouchers";
 import { planDrain, planFund, planHand, planSweep } from "./invariant-wallets";
@@ -42,7 +44,7 @@ export type BaseOp =
   | { k: "drain"; creator: number }
   | { k: "fund"; creator: number }
   | { k: "sweep" };
-export type Op = BaseOp | LinkOp | SettleOp | CancelOp | VoucherOp | SeederOp;
+export type Op = BaseOp | LinkOp | SettleOp | CancelOp | VoucherOp | SeederOp | SponsorOp;
 
 const LINK_KINDS = new Set(["link", "linkOther", "fundLink"]);
 
@@ -50,6 +52,7 @@ const LINK_KINDS = new Set(["link", "linkOther", "fundLink"]);
 export async function planOp(h: Harness, op: Op): Promise<Plan> {
   if (LINK_KINDS.has(op.k)) return planLink(h, op as LinkOp);
   if (VOUCHER_KINDS.has(op.k)) return planVoucher(h, op as VoucherOp);
+  if (SPONSOR_KINDS.has(op.k)) return planSponsor(h, op as SponsorOp);
   switch (op.k) {
     case "seederJoin":
       return planSeederJoin(h, op);
@@ -146,6 +149,9 @@ export function drawOp(h: Harness, r: Rng): Op {
   // Sprint 24: the creator's cancel, of a campaign still taking entries most of the time (I7′, I19).
   const cancel = roll >= 0.68 && roll < 0.7 ? drawCancel(h, r, open, (roll - 0.68) / 0.02) : null;
   if (cancel) return cancel;
+  // Sprint 26: an added prize, or its settlement, on a band of its own (the lifecycle's first 3%).
+  const sponsor = roll >= 0.7 && roll < 0.73 ? drawSponsorOp(h, r, open) : null;
+  if (sponsor) return sponsor;
   if (open.length === 0) {
     return payers.length > 0 ? { k: "openPaid", creator: r.pick(payers), days: 3 } : { k: "fund", creator: 0 };
   }

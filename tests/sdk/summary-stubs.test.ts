@@ -1,9 +1,10 @@
 /**
- * Purpose: the signed-bytes summary of the scaffold's stubs (Sprint 23, A-3): each one left (eight since Sprint 27),
+ * Purpose: the signed-bytes summary of the scaffold's stubs (Sprint 23, A-3): each one left (six since Sprint 26),
  *          shaped exactly as the IDL says, is never trusted and says that the program refuses it until it is built, so
  *          no preparation that summarizes it is `ok`; and `NOT_BUILT` names exactly the IDL's stubs. Needs no binary.
- * Version: 0.0.3 (Sprint 27: 40 to 43 built; 0.0.2, Sprint 25: 33 to 36 built, after Sprint 24's 37)
- * Sprint:  23 (the scaffold after gate G0); 25; 27
+ * Version: 0.0.4 (Sprint 26: 38 and 39 built; 0.0.3, Sprint 27: 40 to 43 built; 0.0.2, Sprint 25: 33 to 36 built,
+ *          after Sprint 24's 37)
+ * Sprint:  23 (the scaffold after gate G0); 25; 26; 27
  */
 import { describe, expect, test } from "bun:test";
 import { generateKeyPairSigner } from "@solana/kit";
@@ -24,8 +25,8 @@ describe("the summary of the scaffold's stubs", () => {
     }
   });
 
-  test("NOT_BUILT names exactly the stubs: 38, 39 and 44 to 49 (33 to 37 by Sprints 24 and 25, 40 to 43 by 27)", () => {
-    const built = (n: number) => n < 38 || (n >= 40 && n <= 43);
+  test("NOT_BUILT names exactly the stubs: 44 to 49 (33 to 37 by Sprints 24 and 25, 38 and 39 by 26, 40 to 43 by 27)", () => {
+    const built = (n: number) => n < 44;
     const stubs = BROT_MARKETS_IDL.instructions.filter((ix) => !built(ix.discriminant.value)).map((ix) => ix.name);
     expect([...NOT_BUILT]).toEqual(stubs);
     expect(STUBS.map((s) => s.name)).toEqual(stubs);

@@ -1,17 +1,17 @@
 /**
  * Purpose: I10′ with every instruction (G-10 of the audit package; the test Sprint 16 names): with entries paused, the
  *          program refuses exactly the instructions that bring new money, the three openings (`OpenWhilePaused`:
- *          `user_open_campaign`, and since Sprint 25 `user_open_with_credit` and `house_open_campaign`),
- *          `user_join_campaign` and `sponsor_join_campaign` (`JoinWhilePaused`). The credits' grant and close run.
- *          Every other
- *          instruction of the IDL runs under the pause, through a real life cycle (a NO split to its close, a stale
- *          feed voided by the team, a NO confirmed, a NO contested to the admin), or refuses for a reason of its own
- *          (the config exists; the pause is on already), never the pause's. The payouts move their lamports. The list
- *          is the IDL's: an instruction added later fails this test until it is walked here.
- * Version: 0.0.5 (Sprint 27: the seeder's and the voucher's joins refused, the voucher's load and reclaim run; 0.0.4,
- *          Sprint 24: the creator's cancel, under the pause; 0.0.3, Sprint 23's scaffold: the stubs, refused
- *          with InstructionNotBuilt whatever the pause; F7: a team key's free opening; the static check is
- *          prefreeze-pause-static.test.ts)
+ *          `user_open_campaign`, and since Sprint 25 `user_open_with_credit` and `house_open_campaign`), every join
+ *          (`user_join_campaign`, `sponsor_join_campaign`, since Sprint 27 a seeder's and a voucher's) and since Sprint
+ *          26 an added prize (`JoinWhilePaused`). The credits' grant and close run. Every other instruction of the IDL
+ *          runs under the pause, through a real life cycle (a NO split to its close, a stale feed voided by the team, a
+ *          NO confirmed, a NO contested to the admin), or refuses for a reason of its own (the config exists; the pause
+ *          is on already), never the pause's. The payouts move their lamports. The list is the IDL's: an instruction
+ *          added later fails this test until it is walked here.
+ * Version: 0.0.6 (Sprint 26: an added prize refused, its settlement runs; 0.0.5, Sprint 27: the seeder's and the
+ *          voucher's joins refused, the voucher's load and reclaim run; 0.0.4, Sprint 24: the creator's cancel, under
+ *          the pause; 0.0.3, Sprint 23's scaffold: the stubs, refused with InstructionNotBuilt whatever the pause; F7:
+ *          a team key's free opening; the static check is prefreeze-pause-static.test.ts)
  * Sprint:  16 (lane L16P, the pre-freeze hardening and its review). Needs target/deploy/brot_markets.so.
  */
 import { describe, expect, test } from "bun:test";
@@ -28,6 +28,7 @@ import { refreshBase, refreshSol, setBtc } from "./invariant-harness";
 import * as P from "./program";
 import { storedQuestion } from "./question";
 import { sealedEntry } from "./sealed-support";
+import { addPrize, settlePrizeIx } from "./prizes";
 import { STUBS, stubIx } from "./stubs-v5";
 import { reclaimIx, seed, spend } from "./vouchers";
 import { balance, createWorld, expectOk, fundedWallet, send, setTime, type Sent } from "./setup";
@@ -42,6 +43,8 @@ const NEW_MONEY: Record<string, string> = {
   // Sprint 27: a seeder's entry and a voucher's spend are joins.
   SeederJoinCampaign: "JoinWhilePaused",
   UserJoinWithVoucher: "JoinWhilePaused",
+  // Sprint 26: an added prize is new money too (I10′); its settlement never stops.
+  SponsorAddPrize: "JoinWhilePaused",
 };
 /** Refused under the pause for a reason of their own: the config exists already; the pause is on already. */
 const OWN_REASON: Record<string, string> = {
@@ -90,6 +93,9 @@ describe("paused campaign refuses new money, never payouts", () => {
       }
     }
     expectOk(await sealedEntry(w, sponsor, a, { side: P.Side.Yes }));
+    // Sprint 26: a third party's prize on `a` before the pause, settled after it.
+    const patron = await fundedWallet(w, 1_000n);
+    expectOk(await addPrize(w, patron, a, 500n));
     expectOk(await send(w, [await B.buildPauseEntries({ teamMember: team[0] })]));
 
     // Each instruction's outcome under the pause; a name sent more than once keeps its first refusal.
@@ -122,6 +128,7 @@ describe("paused campaign refuses new money, never payouts", () => {
     );
     keep("UserJoinWithVoucher", await spend(w, ana, a));
     keep("SeederJoinCampaign", await seed(w, bia, a, 500n));
+    keep("SponsorAddPrize", await addPrize(w, await fundedWallet(w, 1_000n), a, 500n));
     // Nothing else: a referral link, the team and the creation rules, a second pause, a second config.
     await run("UserLinkReferrer", await B.buildUserLinkReferrer({ referee, referrer: ana.address }));
     await run("AdminSetTeam", await B.buildSetTeam({ admin, team: team.map((t) => t.address) }));
@@ -191,6 +198,7 @@ describe("paused campaign refuses new money, never payouts", () => {
     await run("SettleCreatorShare", await B.buildSettleCreatorShare({ campaign: a, creator: creator.address }));
     await run("CollectFee", await B.buildCollectFee({ campaign: a }));
     await run("SettlePrize", await B.buildSettlePrize({ campaign: a, recipient: creator.address }));
+    await run("SettleSponsorPrize", await settlePrizeIx(a, patron.address));
     const question = storedQuestion(w, a);
     await run("CloseCampaign", await B.buildCloseCampaign({ campaign: a, rentPayer: creator.address, question }));
     await run("SweepFees", await B.buildSweepFees({ feeRecipient: feeRecipient.address }));

@@ -6,7 +6,8 @@
  *          Sprints 14 and 15 share a branch, the run carries both; the default seed must draw every kind of operation
  *          and reach each case of the sealed entry, and since Sprint 25 of the house and credit openings, the Levain
  *          credits and a team act on its own campaign (`MUST_REACH`: I7′, I10′, I12′, I14′, I18).
- * Version: 0.2.4 (Sprint 27: the vouchers and the seeders, I20 and I21, 5,000 operations; 0.2.3, Sprint 25: house
+ * Version: 0.2.5 (Sprint 26: the added prizes, I3′ and I17, and the reclaim's destination; 0.2.4, Sprint 27: the
+ *          vouchers and the seeders, I20 and I21, 5,000 operations; 0.2.3, Sprint 25: house
  *          campaigns and Levain credits; 0.2.2, Sprint 24: I19, the duplicate question and the
  *          creator's cancel; 0.2.1, Sprint 23's scaffold review; 0.2.0, Sprint 14: the contest, the re-read, the
  *          admin's decision, the lapse, the tally, the links; D2; Sprint 15: the sealed entry, its held fee, SOL sent
@@ -49,6 +50,8 @@ export const KINDS = [
   ...["openHouse", "openCredit", "openTeamPaid", "creditsSet", "creditsClose"],
   // Sprint 27: a voucher loaded and spent in one, its steps apart, and a seeder's entry.
   ...["voucherJoin", "voucherLoad", "voucherSpend", "voucherReclaim", "seederJoin"],
+  // Sprint 26: an added prize and its settlement; the voucher authority rotated out and back.
+  ...["sponsorAdd", "sponsorSettle", "voucherRole"],
 ];
 /**
  * What the default seed's run must reach at least once (Sprint 15): a sealed entry and each of its refusals, a held fee
@@ -84,6 +87,16 @@ export const MUST_REACH = [
   ...[/^seederJoin ok$/, /^seederJoin JoinWhilePaused$/, /^seederJoin CreationParamsChanged$/],
   ...[/^seederJoin SeederAmountOutOfRange$/, /^seederJoin SeederWindowClosed$/, /^seederJoin SolUsdStale$/],
   /^seederJoin SeederAboveMaxLamports$/,
+  // Sprint 26: a prize added by a third party and by the creator, each refusal of the add in its order; its pot part
+  // into the winners' D, back alone, or back with Brot's part on a void (I3′, I17); each refusal of the settlement;
+  // the close waiting for it; a voucher reclaimed to the fee vault once its loader holds no role.
+  ...[/^sponsorAdd ok$/, /^sponsorAdd-creator ok$/, /^sponsorAdd JudgeAddsNoPrize$/, /^sponsorAdd JoinWhilePaused$/],
+  ...[/^sponsorAdd(-creator)? SponsorAmountOutOfRange$/, /^sponsorAdd SponsorAlreadyAdded$/],
+  ...[/^sponsorAdd(-creator)? (CampaignNotOpen|EntriesClosed)$/, /^sponsorAdd(-creator)? SponsorAboveMaxLamports$/],
+  ...[/^sponsorSettle-none ok$/, /^sponsorSettle-pot ok$/, /^sponsorSettle-whole ok$/],
+  ...[/^sponsorSettle(-\w+)? NotFinalized$/, /^sponsorSettle(-\w+)? PrizeSponsorMismatch$/],
+  ...[/^sponsorSettle(-\w+)? AlreadySettled$/, /^close SponsorPrizesOpen$/],
+  ...[/^voucherRole-out ok$/, /^voucherRole-back ok$/, /^voucherReclaim-fee ok$/],
 ];
 
 /**

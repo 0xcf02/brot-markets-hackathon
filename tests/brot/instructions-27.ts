@@ -4,8 +4,8 @@
  *          holds the SDK's builders to, byte for byte: `seeder_join_campaign` (40), `voucher_load` (41),
  *          `user_join_with_voucher` (42) and `voucher_reclaim` (43), with their accounts in the order of
  *          programs/brot-markets/src/instructions/interface.rs.
- * Version: 0.1.0
- * Sprint:  27 (seeders, USD at entry and vouchers; out of the scaffold's stub table)
+ * Version: 0.1.1 (Sprint 26: `voucher_reclaim` with the config at 2 and the fee vault at 3, spec 1.0.5)
+ * Sprint:  27 (seeders, USD at entry and vouchers; out of the scaffold's stub table); 26
  */
 import { type Address, type TransactionSigner } from "@solana/kit";
 
@@ -99,7 +99,9 @@ export async function joinWithVoucherIx(
   return ix(accounts, data(P.IX.USER_JOIN_WITH_VOUCHER, args));
 }
 
-/** `voucher_reclaim`: no signer and no arguments; the voucher and its loader are writable. */
-export function voucherReclaimIx(voucher: Address, loader: Address) {
-  return ix([rw(voucher), rw(loader), ...eventSlots()], data(P.IX.VOUCHER_RECLAIM));
+/** `voucher_reclaim`: no signer and no arguments; the voucher, its loader and the fee vault are writable, the
+ * config read (Sprint 26). */
+export async function voucherReclaimIx(voucher: Address, loader: Address) {
+  const slots = [rw(voucher), rw(loader), ro(await P.configPda()), rw(await P.feeVaultPda())];
+  return ix([...slots, ...eventSlots()], data(P.IX.VOUCHER_RECLAIM));
 }

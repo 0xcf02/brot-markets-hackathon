@@ -2,8 +2,8 @@
  * Purpose: Sprint 27's four instructions built by the Codama client (packages/sdk/src/idl/generated) and by the kit
  *          (./instructions-27.ts), in pairs, for the Codama spike: `seeder_join_campaign`, `voucher_load`,
  *          `user_join_with_voucher` and `voucher_reclaim`, each argument away from zero where it can be.
- * Version: 0.1.0
- * Sprint:  27 (seeders, USD at entry and vouchers)
+ * Version: 0.1.1 (Sprint 26: `voucher_reclaim` with the config and the fee vault)
+ * Sprint:  27 (seeders, USD at entry and vouchers); 26
  */
 import { generateKeyPairSigner, type Instruction, type TransactionSigner } from "@solana/kit";
 
@@ -55,6 +55,9 @@ export async function codamaPairs27(who: TransactionSigner): Promise<[Instructio
         joinIndex: 2,
       }),
     ],
-    [C.getVoucherReclaimInstruction({ voucher, loader }), I27.voucherReclaimIx(voucher, loader)],
+    [
+      C.getVoucherReclaimInstruction({ voucher, loader, config, feeVault: await P.feeVaultPda() }),
+      await I27.voucherReclaimIx(voucher, loader),
+    ],
   ];
 }

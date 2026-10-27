@@ -1,14 +1,15 @@
 /**
- * Purpose: the scaffold's stubs for the kit (eight since Sprint 27 built the seeder and the vouchers, after Sprint 25's
- *          credits and free openings and Sprint 24's `creator_cancel_campaign`) (V5-PROGRAM-SPEC sections 4.2 and 4.3):
+ * Purpose: the scaffold's stubs for the kit (six since Sprint 26 built the added prizes, after Sprint 27's seeder and
+ *          vouchers, Sprint 25's credits and free openings and Sprint 24's `creator_cancel_campaign`) (V5-PROGRAM-SPEC
+ *          sections 4.2 and 4.3):
  *          each one's name,
  *          discriminator, slots in the order of programs/brot-markets/src/instructions/interface.rs (`:w` writable,
  *          `:s` signer; the two event slots follow) and argument layout, and a builder that fills every slot and
  *          argument for a test. The program refuses each with `InstructionNotBuilt` until its sprint. Generated
  *          with the Rust stubs from one table.
- * Version: 0.0.5 (Sprint 27: instructions 40 to 43 built, out of the table, ./instructions-27.ts; 0.0.4, Sprint 25:
- *          33 to 36; 0.0.3, Sprint 24: the cancel)
- * Sprint:  23 (the scaffold after gate G0); 24; 25; 27
+ * Version: 0.0.6 (Sprint 26: instructions 38 and 39 built, out of the table, ./instructions-26.ts; 0.0.5, Sprint 27:
+ *          40 to 43, ./instructions-27.ts; 0.0.4, Sprint 25: 33 to 36; 0.0.3, Sprint 24: the cancel)
+ * Sprint:  23 (the scaffold after gate G0); 24; 25; 26; 27
  */
 import type { Address, Instruction, TransactionSigner } from "@solana/kit";
 
@@ -21,13 +22,6 @@ export type StubSlot = readonly [name: string, writable: boolean, signer: boolea
 export type Stub = { name: string; discriminator: number; slots: readonly StubSlot[]; args: Layout | null };
 
 const TABLE: readonly (readonly [string, number, string, string])[] = [
-  [
-    "SponsorAddPrize",
-    38,
-    "sponsor:ws config campaign:w vault:w prizeSponsor:w feeVault:w solUsdPrice systemProgram",
-    "usd:u64 max_lamports:u64 expected_params_version:u32",
-  ],
-  ["SettleSponsorPrize", 39, "prizeSponsor:w campaign:w vault:w sponsor:w", ""],
   ["AdminSetUsdc", 44, "admin:ws config:w usdcMint feeVault feeVaultToken:w tokenProgram systemProgram", ""],
   ["FornadaCreate", 45, "opener:ws config fornada:w systemProgram", "id:u64"],
   ["FornadaBuyTicket", 46, "baker:ws config fornada:w ticket:w systemProgram", "picks:bytes5 stake:u64"],
