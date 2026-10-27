@@ -6,46 +6,17 @@
  *          `start_at`, each open for `duration_secs`). `dueOf` says which period of each item is due now: the period's
  *          start, its number and its deadline (the period's start plus the duration), so a retry or a second run in the
  *          same period asks for the same campaign. The schedule never sets a price, a prize or an amount: a house
- *          opening is free (§5.3), and the program, not this file, decides what it accepts.
- * Version: 0.0.1
- * Sprint:  31 (keeper v5, the house opener)
+ *          opening is free (§5.3), and the program, not this file, decides what it accepts. Since Sprint 33 the schema
+ *          lives in the SDK (`@brot/sdk/schemas`, house-schedule.ts), which the panel's house page checks too.
+ * Version: 0.1.0 (Sprint 33: the schema from the SDK)
+ * Sprint:  31 (keeper v5, the house opener); 33
  */
 import { readFileSync } from "node:fs";
-import { isAddress, type Address } from "@solana/kit";
+import type { Address } from "@solana/kit";
 import { Direction, ReaderKind } from "@brot/sdk/read";
-import { z } from "zod";
+import { HouseScheduleSchema, type HouseItem, type HouseSchedule } from "@brot/sdk/schemas";
 
-const names = (e: Record<string, string | number>) =>
-  Object.keys(e).filter((k) => Number.isNaN(Number(k))) as [string, ...string[]];
-
-const ItemSchema = z
-  .object({
-    name: z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/, "a short lowercase name"),
-    kind: z.enum(names(ReaderKind)),
-    direction: z.enum(names(Direction)),
-    feed_id: z
-      .string()
-      .regex(/^[0-9a-f]{64}$/)
-      .optional(),
-    metric_account: z.string().refine(isAddress, "a base58 address"),
-    target: z.string().regex(/^-?\d{1,20}$/),
-    epoch: z
-      .string()
-      .regex(/^\d{1,20}$/)
-      .optional(),
-    start_at: z.number().int().min(0),
-    every_secs: z.number().int().min(60),
-    duration_secs: z.number().int().min(1),
-  })
-  .strict();
-
-export const HouseScheduleSchema = z
-  .object({ version: z.literal(1), items: z.array(ItemSchema).max(100) })
-  .strict()
-  .refine((s) => new Set(s.items.map((i) => i.name)).size === s.items.length, "each name once");
-
-export type HouseItem = z.infer<typeof ItemSchema>;
-export type HouseSchedule = z.infer<typeof HouseScheduleSchema>;
+export { HouseScheduleSchema, type HouseItem, type HouseSchedule };
 
 /** One due opening: the item, its period's number and the deadline every try in that period asks for. */
 export type Due = {
