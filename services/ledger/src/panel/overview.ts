@@ -83,7 +83,7 @@ function batchesOf(name: ProgramName, ledger: Store) {
       funding_requested: funding?.requested ?? null,
       funding_arrived: sumOf(arrived.filter((a) => a.asset === "sol")),
       // The vouchers' report is totals only by its own rule (payouts/report.ts).
-      ...(b === batches[0] ? { report: publicReport(ledger, PROGRAMS[name], b.batch) } : {}),
+      ...(b === batches[0] && rows.length > 0 ? { report: publicReport(ledger, PROGRAMS[name], b.batch) } : {}),
     };
   });
 }
