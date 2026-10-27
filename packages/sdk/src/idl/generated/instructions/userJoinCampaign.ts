@@ -91,6 +91,7 @@ export type UserJoinCampaignInstructionData = {
   amount: bigint;
   minReturnBps: number;
   expectedEntryTotal: bigint;
+  maxTurboLamports: bigint;
 };
 
 export type UserJoinCampaignInstructionDataArgs = {
@@ -98,6 +99,7 @@ export type UserJoinCampaignInstructionDataArgs = {
   amount: number | bigint;
   minReturnBps: number;
   expectedEntryTotal: number | bigint;
+  maxTurboLamports: number | bigint;
 };
 
 export function getUserJoinCampaignInstructionDataEncoder(): FixedSizeEncoder<UserJoinCampaignInstructionDataArgs> {
@@ -108,6 +110,7 @@ export function getUserJoinCampaignInstructionDataEncoder(): FixedSizeEncoder<Us
       ["amount", getU64Encoder()],
       ["minReturnBps", getU32Encoder()],
       ["expectedEntryTotal", getU64Encoder()],
+      ["maxTurboLamports", getU64Encoder()],
     ]),
     (value) => ({ ...value, discriminator: USER_JOIN_CAMPAIGN_DISCRIMINATOR }),
   );
@@ -120,6 +123,7 @@ export function getUserJoinCampaignInstructionDataDecoder(): FixedSizeDecoder<Us
     ["amount", getU64Decoder()],
     ["minReturnBps", getU32Decoder()],
     ["expectedEntryTotal", getU64Decoder()],
+    ["maxTurboLamports", getU64Decoder()],
   ]);
 }
 
@@ -143,7 +147,7 @@ export type UserJoinCampaignInput<
   TAccountEventAuthority extends InstructionAccountInput = InstructionAccountInput,
   TAccountProgram extends InstructionAccountInput = InstructionAccountInput,
 > = {
-  /** The joining wallet; pays the entry and the Entry rent */
+  /** The joining wallet; pays the entry, any Turbo and the rents */
   baker: TAccountBaker;
   /** GlobalConfig: the pause, the minimum and the price rules */
   config: TAccountConfig;
@@ -169,6 +173,7 @@ export type UserJoinCampaignInput<
   amount: UserJoinCampaignInstructionDataArgs["amount"];
   minReturnBps: UserJoinCampaignInstructionDataArgs["minReturnBps"];
   expectedEntryTotal: UserJoinCampaignInstructionDataArgs["expectedEntryTotal"];
+  maxTurboLamports: UserJoinCampaignInstructionDataArgs["maxTurboLamports"];
 };
 
 export function getUserJoinCampaignInstruction<
@@ -289,7 +294,7 @@ export type ParsedUserJoinCampaignInstruction<
 > = {
   programAddress: Address<TProgram>;
   accounts: {
-    /** The joining wallet; pays the entry and the Entry rent */
+    /** The joining wallet; pays the entry, any Turbo and the rents */
     baker: TAccountMetas[0];
     /** GlobalConfig: the pause, the minimum and the price rules */
     config: TAccountMetas[1];
