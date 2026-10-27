@@ -16,6 +16,7 @@ import { HARNESS_VOUCHER_VALIDITY } from "./invariant-credits";
 import { clock, expectFields, refreshBase, type Harness, type Plan } from "./invariant-harness";
 import { sumOf, type ModelCampaign } from "./invariant-model";
 import { joinRefusal, usdOf } from "./invariant-seeders";
+import { turboFor } from "./invariant-turbo";
 import * as I27 from "./instructions-27";
 import type { BrotErrorName } from "./errors";
 import { bankHoldsRole, planVoucherRole } from "./invariant-voucher-role";
@@ -59,12 +60,13 @@ export function planVoucher(h: Harness, op: VoucherOp): Promise<Plan> {
 }
 
 /** The join a spend makes: its terms, its Join's address, the baker's rents and the model's step on success. */
-async function spendOf(h: Harness, c: ModelCampaign, i: number, baker: number, side: 0 | 1, nonce: bigint) {
+async function spendOf(h: Harness, c: ModelCampaign, i: number, baker: number, side: 0 | 1, nonce: bigint, turbo = 0n) {
   const signer = h.bakers[baker];
   const { campaign } = h.addrs[i];
   const mine = c.joins.filter((j) => j.baker === signer.address);
   const terms = { side, nonce, loader: h.bank.address, expectedEntryTotal: sumOf(mine), joinIndex: mine.length };
-  const ix = await I27.joinWithVoucherIx(signer, campaign, P.BTC_USD_ACCOUNT, terms);
+  const turboTerms = { ...terms, maxTurboLamports: turbo };
+  const ix = await I27.joinWithVoucherIx(signer, campaign, P.BTC_USD_ACCOUNT, turboTerms);
   const address = await P.joinPda(campaign, signer.address, mine.length);
   const rents = (mine.length === 0 ? h.rent.entry : 0n) + h.rent.join;
   return { ix, address, rents, signer };
@@ -77,28 +79,30 @@ async function planVoucherJoin(h: Harness, op: Extract<VoucherOp, { k: "voucherJ
   refreshBase(h.w);
   const nonce = BigInt(h.trace.length);
   const load = await I27.voucherLoadIx(h.bank, h.bakers[op.baker].address, op.amount, nonce);
-  const spend = await spendOf(h, c, op.c, op.baker, op.side, nonce);
-  const usd = usdOf(h, op.amount, P.JOIN_FLAG.Voucher);
+  // Sprint 28: a third of the voucher joins add the Turbo, from the baker's own SOL, read from the drawn amount.
+  const { turbo } = turboFor(op.amount, false);
+  const spend = await spendOf(h, c, op.c, op.baker, op.side, nonce, turbo);
+  const usd = usdOf(h, op.amount, P.JOIN_FLAG.Voucher | (turbo > 0n ? P.JOIN_FLAG.Turbo : 0));
   return {
     ixs: [load, spend.ix],
     // The load runs first: the bank rotated out of the role is refused before the spend is read (Sprint 26).
     error: bankHoldsRole(h) ? joinRefusal(h, c, t) : "NotVoucherAuthority",
-    label: usd.price ? `voucherJoin-${usd.price}` : undefined,
-    // The bank funds the voucher and gets its rent back in the same transaction; the baker pays only its rents.
+    label: usd.price ? `voucherJoin-${usd.price}` : turbo > 0n ? "voucherJoin-turbo" : undefined,
+    // The bank funds the voucher and gets its rent back in the same transaction; the baker pays its rents and Turbo.
     deltas: new Map<string, bigint>([
-      [h.addrs[op.c].vault, op.amount],
+      [h.addrs[op.c].vault, op.amount + turbo],
       [h.bank.address, -op.amount],
-      [spend.signer.address, -spend.rents],
+      [spend.signer.address, -(spend.rents + turbo)],
     ]),
     events: ["VoucherLoaded", "VoucherUsed"],
     verify: ([, used]) => {
-      expectFields(used, { baker: [spend.signer.address], amount: [op.amount], nonce: [nonce] });
+      expectFields(used, { baker: [spend.signer.address], amount: [op.amount], nonce: [nonce], turbo_amount: [turbo] });
       usd.verify(used);
     },
     apply: () => {
       c.seq += 1n;
       const join = { baker: spend.signer.address, side: op.side, amount: op.amount, at: t, address: spend.address };
-      c.joins.push({ ...join, voucher: true, usd: usd.stored });
+      c.joins.push({ ...join, voucher: true, usd: usd.stored, ...(turbo > 0n ? { turbo } : {}) });
     },
   };
 }

@@ -5,7 +5,7 @@
  *          in invariant-free.ts since Sprint 25; the pause in invariant-ops.ts.
  * Version: 0.3.1 (Sprint 27: a join's USD value; 0.3.0, Sprint 25: a team key no longer opens here, the free openings
  *          moved out; 0.2.0, Sprint 24: the Loaf tier, the question marker and its rent, the duplicate question)
- * Sprint:  04 (contract freeze, lane E); 14 (lane INV14); 23; 24; 25; 27
+ * Sprint:  04 (contract freeze, lane E); 14 (lane INV14); 23; 24; 25; 27; 28 (a join's Turbo, `turboFor`)
  */
 import type { Address, KeyPairSigner } from "@solana/kit";
 
@@ -21,7 +21,16 @@ import {
   type ModelCampaign,
 } from "./invariant-model";
 import * as I from "./instructions";
-import { clock, type Harness, type Plan, refreshBase, refreshSol, OPENING_PRICE } from "./invariant-harness";
+import {
+  clock,
+  expectFields,
+  type Harness,
+  type Plan,
+  refreshBase,
+  refreshSol,
+  OPENING_PRICE,
+} from "./invariant-harness";
+import { turboFor } from "./invariant-turbo";
 import type { BrotErrorName } from "./errors";
 import { questionOf } from "./invariant-question";
 import { usdOf } from "./invariant-seeders";
@@ -131,27 +140,35 @@ export async function planJoin(h: Harness, op: JoinOp): Promise<Plan> {
           : undefined;
   // The Join account's index is this baker's joins so far (one account per join, no cap).
   const joinIndex = c.joins.filter((j) => j.baker === baker.address).length;
+  // Sprint 28: the Turbo, read from the drawn amount; a bound one lamport short is refused after the pause.
+  const { turbo, bound } = turboFor(op.amount);
+  const refused = error ?? (bound < turbo ? "TurboAboveMaxLamports" : undefined);
   const ix = await I.joinCampaignIx(baker, campaign, P.BTC_USD_ACCOUNT, {
     side: op.side,
     amount: op.amount,
     expectedEntryTotal: mine,
     joinIndex,
+    maxTurboLamports: bound,
   });
   const address = await P.joinPda(campaign, baker.address, joinIndex);
   // Sprint 27: its USD value at the SOL/USD account it reads, the last price when stale (I21).
-  const usd = usdOf(h, op.amount, 0);
+  const usd = usdOf(h, op.amount, turbo > 0n ? P.JOIN_FLAG.Turbo : 0);
   return {
     ixs: [ix],
-    error,
-    label: usd.price ? `join-${usd.price}` : undefined,
+    error: refused,
+    label: usd.price ? `join-${usd.price}` : turbo > 0n ? "join-turbo" : undefined,
     deltas: new Map<string, bigint>([
-      [vault, op.amount],
-      [baker.address, -(op.amount + (first ? h.rent.entry : 0n) + h.rent.join)],
+      [vault, op.amount + turbo],
+      [baker.address, -(op.amount + turbo + (first ? h.rent.entry : 0n) + h.rent.join)],
     ]),
     events: ["EntryAdded"],
-    verify: ([added]) => usd.verify(added),
+    verify: ([added]) => {
+      usd.verify(added);
+      expectFields(added, { turbo_amount: [turbo, "turboAmount"] });
+    },
     apply: () => {
       const join: Join = { baker: baker.address, side: op.side, amount: op.amount, at: t, address, usd: usd.stored };
+      if (turbo > 0n) join.turbo = turbo;
       c.joins.push(join);
       c.seq += 1n;
     },
