@@ -200,3 +200,16 @@ request after a team-signed record (Sprint 32, `src/bd/private.ts`); otherwise o
 The units are `deploy/vps/brot-ledger.service` and `brot-ledger-backup.{service,timer}`, written, not installed (gate
 G-server; their headers list the steps). The privacy review of what these files tie to wallets is in the sprint's
 session log.
+
+## The team panel's routes (Sprint 33)
+
+Behind `LEDGER_ADMIN_TOKEN` (the site's server holds it as `ADMIN_LEDGER_TOKEN`), under `/internal/v1/panel/`
+(`src/panel/`): `GET overview` (the BD, sponsor and KOL registries with who entered each change, the payout batches read
+from the payout ledgers opened read-only, the BD wallets changed since the last BD batch, the week's outflows, the
+Crumbs fund's closed weeks in totals, and the statements when `LEDGER_INDEXER_PATH` is set); `POST records/<domain>/draft`
+(the exact text of the next record), `POST records/<domain>` (a record signed by a wallet on `LEDGER_RECORD_SIGNERS`,
+appended through its registry's checks and kept with its signer), `POST requests` and `POST private/<domain>` (a
+subject's name, contact, contract reference or logo, by a signed request, kept beside the log), and `POST
+vouchers/batch` (the open voucher batch's lines, only for `LEDGER_VOUCHER_AUTHORITY`'s signed request). Writes are
+limited to 30 a minute per signer and 240 in all. A BD reads its own statement only: `POST /v1/bd/challenge` then
+`POST /v1/bd/statement`, signed by the payout wallet the registry holds for it now (`not_this_bd` otherwise).

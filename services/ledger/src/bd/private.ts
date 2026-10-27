@@ -11,9 +11,11 @@
  *          keeps the old page; the file runs with `secure_delete` (store.ts), so the bytes are overwritten, and the
  *          nightly copies (`VACUUM INTO`, which copies no deleted row) forget it as they age out. An export is a BD's
  *          fields, the records that name it in either registry (the BDs it referred included), and its wallets' payout
- *          rows; or one wallet's records and payouts (a creator's, a sponsor's). Nothing here is served by a route.
- * Version: 0.2.0 (the second review: the checkpoint's result, the delete ensured, the exports widened)
- * Sprint:  32 (BD commissions, Levain goals and Crumbs)
+ *          rows; or one wallet's records and payouts (a creator's, a sponsor's). Only the team panel's
+ *          token-held route reads the names (panel/overview.ts); no public route serves any of it.
+ *          Since Sprint 33 the KOL whitelist's names too (`kol-<n>`, panel/kols.ts), set from the panel by a signed request.
+ * Version: 0.3.0 (Sprint 33: KOL subjects; 0.2.0, the checkpoint's result, the delete ensured, the exports widened)
+ * Sprint:  32 (BD commissions, Levain goals and Crumbs); 33
  */
 import { readRecords, recordOfText, type RecordRow } from "../record-rows";
 import { RecordRefused, type SignedRecord } from "../records";
@@ -33,7 +35,7 @@ export class PrivateRefused extends Error {
   override name = "PrivateRefused";
 }
 
-const SUBJECT = /^(bd|sponsor)-[1-9][0-9]{0,5}$/;
+const SUBJECT = /^(bd|sponsor|kol)-[1-9][0-9]{0,5}$/;
 const OPERATOR = /^(role:(cto|ops|admin|team)|key:[1-9A-HJ-NP-Za-km-z]{4,12})$/;
 const plain = (text: string | undefined, max: number, name: string) => {
   if (text === undefined) return null;
@@ -44,7 +46,7 @@ const plain = (text: string | undefined, max: number, name: string) => {
 
 /** Sets (replaces) a subject's private fields. */
 export function setPrivate(store: Store, subject: string, f: PrivateFields, o: { by: string; now: number }): void {
-  if (!SUBJECT.test(subject)) throw new PrivateRefused("the subject is not a BD or sponsor id");
+  if (!SUBJECT.test(subject)) throw new PrivateRefused("the subject is not a BD, sponsor or KOL id");
   if (!OPERATOR.test(o.by)) throw new PrivateRefused("--by is an operator id (role:cto|ops|admin|team or key:<id>)");
   const logo = plain(f.logoRef, 300, "the logo");
   if (logo !== null && !/^https:\/\/[^\s'"`<>]+$/.test(logo)) throw new PrivateRefused("the logo: an https:// address");

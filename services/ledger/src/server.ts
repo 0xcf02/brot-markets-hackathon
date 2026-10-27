@@ -10,8 +10,9 @@
  *          and answer no wallet. Since Sprint 32, the Crumbs routes under `/v1/crumbs/` (POST, crumbs/routes.ts), when
  *          the service reads an indexer file: a balance answered only to its signed owner. Errors are
  *          `{ error: { code, message } }`, never a stack trace.
- * Version: 0.2.0 (Sprint 32: the Crumbs routes; 0.1.0, the stale status and the config's limits on the price route)
- * Sprint:  31 (the ledger service); 32
+ *          Since Sprint 33, more routes mounted by prefix: the team panel's and a BD's own statement (panel/).
+ * Version: 0.3.0 (Sprint 33: mounted routes; 0.2.0, the Crumbs routes; 0.1.0, the stale status, the price limits)
+ * Sprint:  31 (the ledger service); 32; 33
  */
 import { timingSafeEqual } from "node:crypto";
 
@@ -88,20 +89,25 @@ export function createLedgerHandler(r: LedgerRoutes) {
 
 /** The Crumbs routes (crumbs/routes.ts), POST, under `/v1/crumbs/`; off when the service has no indexer file. */
 export type CrumbsHandle = (request: Request, url: URL) => Promise<Response>;
+/** Since Sprint 33: more routes by path prefix (the team panel's, panel/routes.ts; a BD's own, panel/bd-route.ts). */
+export type Mounted = { prefix: string; handle: CrumbsHandle };
 
 export const serveLedger = (
   handle: (request: Request) => Response,
   at: { hostname: string; port: number },
   crumbs: CrumbsHandle | null = null,
+  more: readonly Mounted[] = [],
 ) =>
   Bun.serve({
     hostname: at.hostname,
     port: at.port,
     development: false,
-    maxRequestBodySize: 8_192, // the Crumbs routes take 4 KB at most; no route reads a larger body
+    maxRequestBodySize: 8_192, // the Crumbs and panel routes take 4 KB at most; no route reads a larger body
     fetch: (request) => {
       const url = new URL(request.url);
-      return crumbs !== null && url.pathname.startsWith("/v1/crumbs/") ? crumbs(request, url) : handle(request);
+      if (crumbs !== null && url.pathname.startsWith("/v1/crumbs/")) return crumbs(request, url);
+      const mounted = more.find((m) => url.pathname.startsWith(m.prefix));
+      return mounted ? mounted.handle(request, url) : handle(request);
     },
     error: () => fail(500, "internal", "The ledger could not answer"),
   });
