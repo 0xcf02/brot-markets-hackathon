@@ -2,12 +2,12 @@
  * Purpose: the summary of this program's own instructions (A-3). The structure is checked against the IDL
  *          first: the exact data size, the exact account count, each slot's signer and writable role (Sprint 05
  *          review, L11). Then each instruction is said in words from its own bytes, with what it can move out of
- *          a signer's wallet: a join names its campaign, side, amount, guards and rents; an opening names its
+ *          a signer's wallet: a join names its campaign, side, amount, Turbo, guards and rents; an opening names its
  *          target in the feed's units, its deadline, its creator, what it pays, the SOL price below which the
  *          payment is refused, and the terms it binds (review, M3 and L7).
- * Version: 0.2.1 (Sprint 26: an added prize, ./summary-prizes.ts; 0.2.0, Sprint 27: ./summary-vouchers.ts; 0.1.9,
- *          Sprint 25: ./summary-free.ts; 0.1.8, Sprint 24: ./summary-open.ts; 0.1.7, Sprint 23: no stub trusted)
- * Sprint:  05 (SDK); the scaffold of Sprints 14–15 (2026-10-13); 14 (lane L14B); 15 (lane L15); 23 to 27
+ * Version: 0.2.2 (Sprint 28: a join's Turbo, ./summary-turbo.ts; 0.2.1, Sprint 26: an added prize; 0.2.0, Sprint 27:
+ *          ./summary-vouchers.ts; 0.1.9, 25: ./summary-free.ts; 0.1.8, 24: ./summary-open.ts; 0.1.7, 23: no stub)
+ * Sprint:  05 (SDK); the scaffold of Sprints 14–15 (2026-10-13); 14 (lane L14B); 15 (lane L15); 23 to 28
  *
  * The context (the campaign a join points at; an opening's price exponent and terms) is what the screen read
  * through its RPC. Without it the summary still says everything the bytes hold, in raw units.
@@ -30,6 +30,7 @@ import { describeOpening, type OpeningTerms } from "./summary-open";
 import { DATA_SIZE, describeOther, otherLamports, signedReasonProblem } from "./summary-other";
 import { describeSponsorAddPrize } from "./summary-prizes";
 import { describeSealedEntry } from "./summary-sealed";
+import { describeJoin } from "./summary-turbo";
 import * as V from "./summary-vouchers";
 
 /** What the screen read, so the summary can name it in words. */
@@ -143,16 +144,8 @@ function describe(parsed: Parsed, ctx: SummaryContext, ix: Instruction): { text:
       if (parsed.instructionType === B.HouseOpenCampaign) return describeHouseOpening(d, a, on, curve);
       return describeOpening(d, a.creator.address, a.question.address, on, curve, ctx.terms);
     }
-    case B.UserJoinCampaign: {
-      const rents =
-        d.expectedEntryTotal === 0n
-          ? "the rents of the entry and of the join's record"
-          : "the rent of the join's record";
-      return {
-        text: `Join campaign ${a.campaign.address}${about(ctx, a.campaign.address)} on ${Side[d.side].toUpperCase()} with ${formatSol(d.amount)} SOL from ${a.baker.address}, its USD value recorded at Pyth's SOL/USD price; refused if the return estimate is below ${formatBps(d.minReturnBps)} or the entry total is not ${formatSol(d.expectedEntryTotal)} SOL; plus ${rents} (returned to the baker when the campaign settles)`,
-        lamports: d.amount,
-      };
-    }
+    case B.UserJoinCampaign:
+      return describeJoin(d, a, about(ctx, a.campaign.address), ctx.campaigns?.get(a.campaign.address));
     case B.SponsorJoinCampaign:
       return describeSealedEntry(d, a, about(ctx, a.campaign.address), ctx.terms);
     case B.SponsorAddPrize:
@@ -160,7 +153,7 @@ function describe(parsed: Parsed, ctx: SummaryContext, ix: Instruction): { text:
     case B.SeederJoinCampaign:
       return V.describeSeederJoin(d, a, about(ctx, a.campaign.address));
     case B.UserJoinWithVoucher:
-      return V.describeVoucherJoin(d, a, about(ctx, a.campaign.address));
+      return V.describeVoucherJoin(d, a, about(ctx, a.campaign.address), ctx.campaigns?.get(a.campaign.address));
     case B.VoucherLoad:
       return V.describeVoucherLoad(d, a);
     case B.VoucherReclaim:

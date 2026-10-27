@@ -3,8 +3,8 @@
  *          `@brot/sdk/tx` and the math-vector replay with Metro for Android, compiles each with the
  *          hermesc React Native 0.87.1 ships, runs them on a Hermes VM, and exits non-zero on any
  *          bundling or compile error, any module that fails to load, or any vector that differs.
- * Version: 0.0.1
- * Sprint:  05 (SDK and the devnet cycle): the React Native check (proposal section 3.2)
+ * Version: 0.0.2 (Sprint 28: the Turbo's vector file)
+ * Sprint:  05 (SDK and the devnet cycle): the React Native check (proposal section 3.2); 28
  *
  * `npm ci --ignore-scripts` here and a root `bun install` first (the SDK and `@solana/kit` resolve from the root).
  * The JavaScript runs on the pinned Hermes v0.13.0 VM (hermes.mjs). `HERMES_EXACT_VM=<path>` adds a
@@ -31,7 +31,7 @@ const kb = (bytes) => `${(bytes / 1024).toFixed(0)} KiB`;
 
 /** The vector files, as text, into a JSON module Metro can bundle. */
 function writeVectors() {
-  const files = ["math-vectors.csv", "snapshot-vectors.csv"].filter((name) =>
+  const files = ["math-vectors.csv", "snapshot-vectors.csv", "turbo-vectors.csv"].filter((name) =>
     existsSync(join(repoRoot, "tests/vectors", name)),
   );
   const data = Object.fromEntries(

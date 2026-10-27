@@ -4,9 +4,9 @@
  *          finalize snapshot, the void returns, the entry close (TP 3.4.16); and, since Sprint 12, what a
  *          stored campaign owes (stored.ts: the pot rule, the opener's return, the creator share's status); and, since
  *          Sprint 13, the return a screen shows (shown.ts: the split only when the pot would split).
- * Version: 0.1.4 (Sprint 26: the added prizes' rules, prize.ts; 0.1.3, Sprint 24: the schedule from the config's
- *          section, the question key and its SHA-256)
- * Sprint:  05 (SDK: the math mirror); 12 (stored.ts); 13 (shown.ts); 24; 26
+ * Version: 0.1.5 (Sprint 28: the Turbo pool, turbo.ts; 0.1.4, Sprint 26: the added prizes' rules, prize.ts; 0.1.3,
+ *          Sprint 24: the schedule from the config's section, the question key and its SHA-256)
+ * Sprint:  05 (SDK: the math mirror); 12 (stored.ts); 13 (shown.ts); 24; 26; 28
  *
  * Every function mirrors one Rust function of programs/brot-markets/src/math/ (or settlement/rules.rs),
  * with the same rounding and the same refusals, thrown as `BrotRefusal`. The data contract (TP 3.1):
@@ -57,6 +57,19 @@ export {
 } from "./settle";
 export { snapshot, splitIsViable, type Snapshot, type SnapshotInput, type Verdict } from "./snapshot";
 export { shownReturnBps, splitsIfWins } from "./shown";
+export {
+  entryTurbo,
+  turboOf,
+  turboOfEntry,
+  turboOwed,
+  turboReturnEstimate,
+  turboSidesOf,
+  turboSnapshot,
+  turboSurcharge,
+  type EntryTurbo,
+  type TurboPools,
+  type TurboSnapshot,
+} from "./turbo";
 export {
   AUTOMATIC_VOIDS,
   amountsOf,

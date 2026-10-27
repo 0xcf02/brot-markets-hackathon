@@ -3,12 +3,14 @@
  *          campaign, the config, the baker's entry, the metric account and the chain's clock, the first
  *          refusal the program would return, or the return estimate the join will be checked against.
  *          Mirrors programs/brot-markets/src/instructions/entries/join_campaign.rs and join_lock.rs.
- * Version: 0.1.1 (Sprint 26: the estimate counts the added prizes' pot parts in R, as join_core.rs does)
- * Sprint:  05 (SDK); 26
+ * Version: 0.2.0 (Sprint 28: the Turbo, `turbo_of` in join_rules.rs; 0.1.1, Sprint 26: the estimate counts the added
+ *          prizes' pot parts in R, as join_core.rs does)
+ * Sprint:  05 (SDK); 26; 28
  *
  * Order, as the handler runs it after its slot checks: the metric account is the campaign's; `Open`;
  * before the entry close; the join lock (the reader's errors, `OutcomeKnowable`, then the price buffer);
- * the pause; the campaign's minimum entry; the entry total the client signs; the estimate.
+ * the pause; the campaign's minimum entry; the Turbo the client signs for (the TURBO switch, `TurboTooSmall`,
+ * `TurboAboveMaxLamports`); the entry total the client signs; the estimate, which leaves the Turbo out.
  */
 import { BrotRefusal, isRefusal, refuse } from "../errors";
 import { OperatingLevel, ReaderKind, Side, Status } from "../constants";
@@ -16,6 +18,7 @@ import type { Campaign, Entry, GlobalConfig } from "../accounts";
 import { entryTotal } from "../accounts";
 import { joinBufferRefuses, joinPriceReading, outcomeKnowable } from "../knowable";
 import { estimateReturnBps } from "../math/payout";
+import { turboOf } from "../math/turbo";
 import type { FetchedAccount } from "../quote";
 import type { ChainTime } from "../rpc";
 
@@ -31,10 +34,20 @@ export type JoinCheckInput = {
   /** What the client will sign; omit to learn the estimate first. */
   minReturnBps?: number;
   expectedEntryTotal?: bigint;
+  /** The most Turbo surcharge the client signs for (Sprint 28); 0 or left out: no Turbo. */
+  maxTurboLamports?: bigint;
 };
 
 export type JoinCheck =
-  | { ok: true; estimateBps: bigint; isFirst: boolean; expectedEntryTotal: bigint; joinIndex: number }
+  | {
+      ok: true;
+      estimateBps: bigint;
+      isFirst: boolean;
+      expectedEntryTotal: bigint;
+      joinIndex: number;
+      /** The Turbo surcharge the join pays on top of the amount, at the campaign's rate (0: none). */
+      turbo: bigint;
+    }
   | { ok: false; refusal: BrotRefusal };
 
 function check(input: JoinCheckInput): Extract<JoinCheck, { ok: true }> {
@@ -48,6 +61,8 @@ function check(input: JoinCheckInput): Extract<JoinCheck, { ok: true }> {
   }
   if (input.config.operatingLevel !== OperatingLevel.Normal) refuse("JoinWhilePaused");
   if (input.amount < campaign.minEntryLamports) refuse("BelowCampaignMinEntry");
+  const features = input.config.switches.featuresEnabled;
+  const turbo = turboOf(input.maxTurboLamports ?? 0n, input.amount, campaign.turboSurchargeBps, features);
   const total = entryTotal(input.entry);
   if ((input.expectedEntryTotal ?? total) !== total) refuse("EntryTotalMismatch");
   const isFirst = (input.entry?.isFirst ?? false) || campaign.poolYes + campaign.poolNo === 0n;
@@ -64,7 +79,8 @@ function check(input: JoinCheckInput): Extract<JoinCheck, { ok: true }> {
     isFirst,
   });
   if (estimateBps < BigInt(input.minReturnBps ?? 0)) refuse("ReturnBelowMinimum");
-  return { ok: true, estimateBps, isFirst, expectedEntryTotal: total, joinIndex: input.entry?.joinCount ?? 0 };
+  const joinIndex = input.entry?.joinCount ?? 0;
+  return { ok: true, estimateBps, isFirst, expectedEntryTotal: total, joinIndex, turbo };
 }
 
 /** The preview's verdict on a join: the estimate it will be checked against, or the program's refusal. */
