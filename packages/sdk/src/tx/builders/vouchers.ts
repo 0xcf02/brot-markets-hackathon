@@ -2,9 +2,10 @@
  * Purpose: Sprint 27's instructions (V5-PROGRAM-SPEC sections 4.2, 5.6 and 5.8), built by the Codama client with every
  *          program address derived here: a seeder's entry (`seeder_join_campaign`), a voucher loaded by the voucher
  *          authority or the admin (`voucher_load`), spent by its baker as an entry (`user_join_with_voucher`), and
- *          reclaimed for its loader once expired (`voucher_reclaim`).
- * Version: 0.1.0
- * Sprint:  27 (seeders, USD at entry and vouchers)
+ *          reclaimed for its loader once expired (`voucher_reclaim`), or for the fee vault once that loader no longer holds
+ *          the role (spec 1.0.5, Sprint 26).
+ * Version: 0.1.1 (Sprint 26: `voucher_reclaim` with the config and the fee vault)
+ * Sprint:  27 (seeders, USD at entry and vouchers); 26
  *
  * A builder checks nothing a program rule decides (A-10): the program refuses a seeder entry outside its range or
  * window, a voucher that is not the signer's or has expired, and a reclaim before expiry. Every voucher builder takes
@@ -19,7 +20,14 @@ import {
   getVoucherReclaimInstruction,
 } from "../../idl/generated/instructions";
 import { SOL_USD_ACCOUNT, Side } from "../../read/constants";
-import { configAddress, entryAddress, joinAddress, vaultAddress, voucherAddress } from "../../read/pdas";
+import {
+  configAddress,
+  entryAddress,
+  feeVaultAddress,
+  joinAddress,
+  vaultAddress,
+  voucherAddress,
+} from "../../read/pdas";
 
 /** The slots every join shares, derived for one baker's `joinIndex`-th join in `campaign`. */
 async function joinSlots(baker: TransactionSigner, campaign: Address, metricAccount: Address, joinIndex: number) {
@@ -115,10 +123,16 @@ export async function buildJoinWithVoucher(a: {
 }
 
 /**
- * `voucher_reclaim`: anyone, from the voucher's `expires_at` on, sends its every lamport to its stored loader. The
- * shape the keeper injects (`services/keeper/src/v5-builders.ts`, `VoucherReclaimStep`): the voucher and the loader
- * it stores, both read from the chain.
+ * `voucher_reclaim`: anyone, from the voucher's `expires_at` on, sends its every lamport to its stored loader while it
+ * is still the voucher authority or the admin, and to the fee vault otherwise (spec 1.0.5 section 5.8). The shape the
+ * keeper injects (`services/keeper/src/v5-builders.ts`, `VoucherReclaimStep`): the voucher and the loader it stores,
+ * both read from the chain; the config and the fee vault are derived here.
  */
-export function buildVoucherReclaim(a: { voucher: Address; loader: Address }): Promise<Instruction> {
-  return Promise.resolve(getVoucherReclaimInstruction({ voucher: a.voucher, loader: a.loader }));
+export async function buildVoucherReclaim(a: { voucher: Address; loader: Address }): Promise<Instruction> {
+  return getVoucherReclaimInstruction({
+    voucher: a.voucher,
+    loader: a.loader,
+    config: await configAddress(),
+    feeVault: await feeVaultAddress(),
+  });
 }

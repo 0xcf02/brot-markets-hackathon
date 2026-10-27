@@ -366,7 +366,7 @@ export const BROT_MARKETS_ERROR__CREDITS_NOT_CLOSABLE = 0x1839; // 6201
 export const BROT_MARKETS_ERROR__NOT_CREATOR = 0x183a; // 6202
 /** CancelAfterEntry: The campaign cannot be cancelled: it has an entry or a sealed fee, or it is not open */
 export const BROT_MARKETS_ERROR__CANCEL_AFTER_ENTRY = 0x183b; // 6203
-/** SponsorAmountOutOfRange: The added prize is outside the sponsorship range (sponsor_min_usd to sponsor_max_usd) */
+/** SponsorAmountOutOfRange: The added prize is outside its range: a third party's within sponsor_min_usd to sponsor_max_usd, the creator's own from the campaign's minimum entry to US$1,000,000 */
 export const BROT_MARKETS_ERROR__SPONSOR_AMOUNT_OUT_OF_RANGE = 0x183c; // 6204
 /** TooManySponsors: The campaign already has its most third-party prizes (max_sponsors) */
 export const BROT_MARKETS_ERROR__TOO_MANY_SPONSORS = 0x183d; // 6205
@@ -376,7 +376,7 @@ export const BROT_MARKETS_ERROR__SPONSOR_ALREADY_ADDED = 0x183e; // 6206
 export const BROT_MARKETS_ERROR__SPONSOR_ABOVE_MAX_LAMPORTS = 0x183f; // 6207
 /** PrizeSponsorMismatch: The PrizeSponsor account does not belong to this campaign and sponsor */
 export const BROT_MARKETS_ERROR__PRIZE_SPONSOR_MISMATCH = 0x1840; // 6208
-/** SponsorPrizesOpen: A prize added to this campaign is not settled yet */
+/** SponsorPrizesOpen: A prize added to this campaign is not settled yet: close waits for every PrizeSponsor */
 export const BROT_MARKETS_ERROR__SPONSOR_PRIZES_OPEN = 0x1841; // 6209
 /** SeederAmountOutOfRange: The seeder entry is outside the seeder range (seeder_min_usd to seeder_max_usd) */
 export const BROT_MARKETS_ERROR__SEEDER_AMOUNT_OUT_OF_RANGE = 0x1842; // 6210
@@ -418,6 +418,8 @@ export const BROT_MARKETS_ERROR__ROLE_OVERLAP = 0x186c; // 6252
 export const BROT_MARKETS_ERROR__VOUCHER_TO_FEE_NOT_EXACT = 0x186d; // 6253
 /** VoucherForItsLoader: A voucher cannot be loaded for the key that loads it */
 export const BROT_MARKETS_ERROR__VOUCHER_FOR_ITS_LOADER = 0x186e; // 6254
+/** JudgeAddsNoPrize: The admin and the team keys judge campaigns, so they add no prize */
+export const BROT_MARKETS_ERROR__JUDGE_ADDS_NO_PRIZE = 0x186f; // 6255
 
 export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__ACCOUNT_NOT_EMPTY
@@ -488,6 +490,7 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__JOIN_BUFFER_REFUSED
   | typeof BROT_MARKETS_ERROR__JOIN_PRICE_STALE
   | typeof BROT_MARKETS_ERROR__JOIN_WHILE_PAUSED
+  | typeof BROT_MARKETS_ERROR__JUDGE_ADDS_NO_PRIZE
   | typeof BROT_MARKETS_ERROR__LIMIT_OUT_OF_RANGE
   | typeof BROT_MARKETS_ERROR__MATH_OVERFLOW
   | typeof BROT_MARKETS_ERROR__MAX_OPEN_CAMPAIGNS_OUT_OF_RANGE
@@ -694,6 +697,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__JOIN_BUFFER_REFUSED]: `The sponsored price is within the join margin of the target`,
     [BROT_MARKETS_ERROR__JOIN_PRICE_STALE]: `Join: the sponsored price is older than \`max_age\`, too far ahead, or too many slots old`,
     [BROT_MARKETS_ERROR__JOIN_WHILE_PAUSED]: `Entries are paused`,
+    [BROT_MARKETS_ERROR__JUDGE_ADDS_NO_PRIZE]: `The admin and the team keys judge campaigns, so they add no prize`,
     [BROT_MARKETS_ERROR__LIMIT_OUT_OF_RANGE]: `A limit, a kind bit or a feature bit is outside its code bounds, or a minimum is above its maximum`,
     [BROT_MARKETS_ERROR__MATH_OVERFLOW]: `Arithmetic overflow`,
     [BROT_MARKETS_ERROR__MAX_OPEN_CAMPAIGNS_OUT_OF_RANGE]: `\`max_open_campaigns\` is outside its floor and ceiling`,
@@ -778,8 +782,8 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__SOL_USD_WRONG_OWNER]: `Row 7 and every join: the SOL/USD account is not owned by the Pyth receiver`,
     [BROT_MARKETS_ERROR__SPONSOR_ABOVE_MAX_LAMPORTS]: `The added prize would cost more lamports than max_lamports`,
     [BROT_MARKETS_ERROR__SPONSOR_ALREADY_ADDED]: `This wallet has already added a prize to this campaign`,
-    [BROT_MARKETS_ERROR__SPONSOR_AMOUNT_OUT_OF_RANGE]: `The added prize is outside the sponsorship range (sponsor_min_usd to sponsor_max_usd)`,
-    [BROT_MARKETS_ERROR__SPONSOR_PRIZES_OPEN]: `A prize added to this campaign is not settled yet`,
+    [BROT_MARKETS_ERROR__SPONSOR_AMOUNT_OUT_OF_RANGE]: `The added prize is outside its range: a third party's within sponsor_min_usd to sponsor_max_usd, the creator's own from the campaign's minimum entry to US$1,000,000`,
+    [BROT_MARKETS_ERROR__SPONSOR_PRIZES_OPEN]: `A prize added to this campaign is not settled yet: close waits for every PrizeSponsor`,
     [BROT_MARKETS_ERROR__STAKE_POOL_NOT_UPDATING]: `Row 2: the stake pool stopped updating and cannot write the epoch's snapshot`,
     [BROT_MARKETS_ERROR__TALLY_NOT_READY]: `The campaign is not InReview with its publish time recorded, so its joins cannot be tallied`,
     [BROT_MARKETS_ERROR__TARGET_ALREADY_TOUCHED]: `Row 3: the target is already touched or met; the campaign would be decided at birth`,
