@@ -12,7 +12,7 @@ import { livePrizes, prizesOf, returnOf, sum, thirdParties } from "./invariant-s
 import type { ChainView } from "./invariant-view";
 
 /** I17: the campaign's sponsor fields are the model's; at most three third parties; no judge holds a prize; a Split
- * gives back no pot part and Brot's part comes back only on a void but a cancel. */
+ * gives back no pot part and Brot's part comes back only on a void or the house's own cancel. */
 const i17 = (c: ModelCampaign, v: ChainView, h: Harness): string | null => {
   const prizes = prizesOf(c);
   if (thirdParties(c).length > 3) return `${thirdParties(c).length} third-party prizes`;

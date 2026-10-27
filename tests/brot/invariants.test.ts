@@ -93,7 +93,7 @@ export const MUST_REACH = [
   ...[/^sponsorAdd ok$/, /^sponsorAdd-creator ok$/, /^sponsorAdd JudgeAddsNoPrize$/, /^sponsorAdd JoinWhilePaused$/],
   ...[/^sponsorAdd(-creator)? SponsorAmountOutOfRange$/, /^sponsorAdd SponsorAlreadyAdded$/],
   ...[/^sponsorAdd(-creator)? (CampaignNotOpen|EntriesClosed)$/, /^sponsorAdd(-creator)? SponsorAboveMaxLamports$/],
-  ...[/^sponsorSettle-none ok$/, /^sponsorSettle-pot ok$/, /^sponsorSettle-whole ok$/],
+  ...[/^sponsorSettle-none ok$/, /^sponsorSettle-pot ok$/, /^sponsorSettle-whole ok$/, /^sponsorSettle-house ok$/],
   ...[/^sponsorSettle(-\w+)? NotFinalized$/, /^sponsorSettle(-\w+)? PrizeSponsorMismatch$/],
   ...[/^sponsorSettle(-\w+)? AlreadySettled$/, /^close SponsorPrizesOpen$/],
   ...[/^voucherRole-out ok$/, /^voucherRole-back ok$/, /^voucherReclaim-fee ok$/],

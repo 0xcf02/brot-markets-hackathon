@@ -5,7 +5,7 @@
  *          settle_sponsor_prize.rs), its balance changes and its event. The model keeps every prize, so the books hold
  *          its two parts (I1′), a Split counts its pot part in R (I3′), and the I17 check below holds the campaign's
  *          sponsor fields to it (invariant-sponsor-checks.ts).
- * Version: 0.0.1
+ * Version: 0.0.2 (the review round: a house campaign's cancel returns Brot's part)
  * Sprint:  26 (sponsorship by added prizes)
  */
 import type { Address, KeyPairSigner } from "@solana/kit";
@@ -49,12 +49,12 @@ export function sponsorHeld(c: ModelCampaign): bigint {
   return sum(prizesOf(c).map((p) => (split || p.settled ? 0n : p.pot) + p.brot - p.backBrot));
 }
 
-/** The rule that pays a prize back (`prizes::rules::prize_return`): Brot's part only on a void but a cancel (6). */
+/** The rule that pays a prize back (`prizes::rules::prize_return`): Brot's part on a void, on a cancel (6) of the house's. */
 export function returnOf(c: ModelCampaign, p: ModelPrize) {
   const mode = c.snapshot?.mode;
   if (mode === "Split") return { pot: 0n, brot: 0n };
-  const brot = c.outcome === "Void" && c.voidReason !== 0 && c.voidReason !== 6 ? p.brot : 0n;
-  return { pot: p.pot, brot: mode === "OneSided" ? 0n : brot };
+  const voided = c.outcome === "Void" && c.voidReason !== 0 && (c.voidReason !== 6 || c.origin === "House");
+  return { pot: p.pot, brot: mode === "OneSided" || !voided ? 0n : p.brot };
 }
 
 /** The wallets that may add a prize and can pay one: the creators, the bank (the voucher authority), the opener. */
@@ -179,7 +179,7 @@ async function planSettle(h: Harness, op: Extract<SponsorOp, { k: "sponsorSettle
   return {
     ixs: [ix],
     error,
-    label: `sponsorSettle-${returned === 0n ? "none" : back.brot > 0n ? "whole" : "pot"}`,
+    label: `sponsorSettle-${returned === 0n ? "none" : back.brot === 0n ? "pot" : c.voidReason === 6 ? "house" : "whole"}`,
     deltas: new Map<string, bigint>([
       [vault, -returned],
       [p.sponsor, returned + rent],

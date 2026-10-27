@@ -59,8 +59,8 @@ Three of its roles act on their own, each a key the admin names, or none; none i
 | Role              | Can                                                                                                                   | Cannot                                                          |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
 | House opener      | Open the house's own campaigns, free, in the kinds the admin allows for them, and cancel one before its first entry. | Pause, confirm, void or contest, grant credits, load vouchers. |
-| Credits authority | Grant a partner's opening credits, up to each tier's ceiling (15, 10 and 5 to start), and close an empty or expired record, its rent back to whoever paid it. | Anything else.                                                  |
-| Voucher authority | Load an entry voucher for one other wallet with its own SOL, paying its rent. That wallet alone spends it, as one entry, before it expires (60 days to start); its rent comes back to the loader then, and once it expires anyone can send its SOL and rent back to the loader, or to Brot's fee vault once that key is no longer the voucher authority. | Spend a voucher, move a campaign's money, or anything else. |
+| Credits authority | Grant a partner's opening credits, up to each tier's ceiling (15, 10 and 5 to start), and close an empty or expired record, its rent back to whoever paid it. | Anything else; like any wallet, it may add a prize.                                                  |
+| Voucher authority | Load an entry voucher for one other wallet with its own SOL, paying its rent. That wallet alone spends it, as one entry, before it expires (60 days to start); its rent comes back to the loader then, and once it expires anyone can send its SOL and rent back to the loader, or to Brot's fee vault once that key is no longer the voucher authority. | Spend a voucher, move a campaign's money, or anything else; like any wallet, it may add a prize. |
 
 In the next program a team key opens only house campaigns, free and with no prize, and no longer a paid one, and it
 cancels any house campaign before its first entry, as the house opener does; the creator share of a house campaign goes
@@ -88,9 +88,11 @@ entries close, paid in US$ at the Pyth SOL/USD price and at most the SOL it sign
 US$5,000, at most three a campaign and one each; the campaign's creator its own prize, from the campaign's minimum
 entry to US$1,000,000, outside those three. The prize splits at the campaign's tier: the pot part joins what the
 winners share, and Brot's part waits in the campaign until it closes, then goes to Brot's fee vault. When the
-campaign does not split, the pot part goes back to the sponsor; a void, but a creator's cancel, gives back Brot's
-part too. Anyone settles a prize, always to its own sponsor, who gets its rent back. The pause stops new prizes,
-never their settlement.
+campaign does not split, the pot part goes back to the sponsor; a void, or the house cancelling its own campaign,
+gives back Brot's part too, which Brot keeps when the creator of a paid campaign cancels. Anyone settles a prize,
+always to its own sponsor, who gets its rent back. The pause stops new prizes, never their settlement. The program
+checks who judges only when a prize is added, so the admin names no wallet that holds an open prize to the team or
+as admin: a rule the admin follows, not one the program can check.
 
 ## The plan for mainnet
 

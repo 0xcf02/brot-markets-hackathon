@@ -45,13 +45,15 @@ export async function settleEntries(w: World, campaign: Address, bakers: readonl
 }
 
 /** The vault held to its books first (I1′: the prizes' parts in, the payouts out); then the creator's share (a
- * Split), Brot's fee and the prize's flag, each settled once. */
+ * Split), Brot's fee and the prize's flag, each settled once, to the creator the campaign stores. */
 export async function settleCampaign(w: PrizeWorld, campaign: Address) {
   expect(await vaultAboveRent(w, campaign)).toBe(heldBeforeFees(w, campaign));
-  if (readCampaign(w, campaign).settle_mode === SettleMode.Split)
-    expectOk(await send(w, [await buildSettleCreatorShare({ campaign, creator: w.creator.address })]));
+  const stored = readCampaign(w, campaign);
+  const creator = stored.creator as Address;
+  if (stored.settle_mode === SettleMode.Split)
+    expectOk(await send(w, [await buildSettleCreatorShare({ campaign, creator })]));
   expectOk(await send(w, [await buildCollectFee({ campaign })]));
-  expectOk(await send(w, [await buildSettlePrize({ campaign, recipient: w.creator.address })]));
+  expectOk(await send(w, [await buildSettlePrize({ campaign, recipient: creator })]));
 }
 
 /** One sponsor's prize settled: what it got back besides the rent, the SDK's figure, the event's, the account gone. */
@@ -80,10 +82,9 @@ export async function settled(w: World, campaign: Address, sponsor: KeyPairSigne
 export async function closed(w: PrizeWorld, campaign: Address): Promise<bigint> {
   const feeVault = await P.feeVaultPda();
   const before = balance(w, feeVault);
-  const question = readCampaign(w, campaign).question as Address;
-  const sent = expectOk(
-    await send(w, [await buildCloseCampaign({ campaign, rentPayer: w.creator.address, question })]),
-  );
+  const stored = readCampaign(w, campaign);
+  const [question, rentPayer] = [stored.question as Address, stored.rent_payer as Address];
+  const sent = expectOk(await send(w, [await buildCloseCampaign({ campaign, rentPayer, question })]));
   const swept = sent.events.find((e) => e.name === "CampaignClosed")?.data.surplusSwept as bigint;
   expect(balance(w, feeVault) - before).toBe(swept);
   expect([balance(w, campaign), balance(w, await P.vaultPda(campaign))]).toEqual([0n, 0n]);

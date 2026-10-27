@@ -3,7 +3,8 @@
  *          the SDK builds it, is trusted, says where each part goes and counts its bound and the PrizeSponsor's rent as
  *          what can leave the sponsor's wallet, its split exact when the screen read the campaign; a settlement takes
  *          nothing from anyone; an add short of a slot or with one more is not the shape the program takes; and a
- *          voucher's reclaim names the fee vault it goes to once its loader holds no role.
+ *          voucher's reclaim names the fee vault it goes to once its loader holds no role; and a cancel names what
+ *          it does to the added prizes (the review round, Ronaldo 2026-10-27).
  *          Filter: `bun test tests/ -t "Sprint 26's summary"`.
  * Version: 0.0.1
  * Sprint:  26 (sponsorship by added prizes)
@@ -11,7 +12,7 @@
 import { describe, expect, test } from "bun:test";
 import { AccountRole, generateKeyPairSigner, type Instruction } from "@solana/kit";
 
-import { feeVaultAddress, ReaderKind, type Campaign } from "@brot/sdk/read";
+import { feeVaultAddress, Origin, ReaderKind, type Campaign } from "@brot/sdk/read";
 import * as T from "@brot/sdk/tx";
 
 import * as P from "../brot/program";
@@ -64,5 +65,19 @@ describe("Sprint 26's summary", () => {
     );
     expect(reclaim.trusted).toBe(true);
     expect(reclaim.text).toContain(`else to Brot's fee vault ${await feeVaultAddress()}`);
+  });
+
+  test("a cancel names the added prizes: back whole on a house campaign, Brot's part kept on a paid one", async () => {
+    const canceller = await generateKeyPairSigner();
+    const campaign = await P.campaignPda(7n);
+    const cancel = await T.buildCreatorCancelCampaign({ canceller, campaign });
+    expect(itemOf(cancel).text).toContain("and its Brot part too on a house campaign, kept by Brot otherwise");
+    const prizes = { sponsorPrizeLamports: (17n * P.SOL) / 10n, sponsorBrotLamports: (3n * P.SOL) / 10n };
+    const as = (origin: Origin) =>
+      new Map([[campaign as string, { ...prizes, origin, creditUsed: false } as unknown as Campaign]]);
+    const paid = "of the added prizes, 1.700000000 SOL goes back to their sponsors and Brot keeps its 0.300000000 SOL";
+    expect(itemOf(cancel, as(Origin.Paid)).text).toContain(paid);
+    const house = "the added prizes, 2.000000000 SOL, go back whole to their sponsors";
+    expect(itemOf(cancel, as(Origin.House)).text).toContain(house);
   });
 });

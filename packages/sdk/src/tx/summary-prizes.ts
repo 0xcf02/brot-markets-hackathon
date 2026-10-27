@@ -2,13 +2,14 @@
  * Purpose: what the summary says for Sprint 26's added prizes, from their own bytes (V5-PROGRAM-SPEC 1.0.5 section
  *          5.5): an add (the campaign, the sponsor, the US$ and the most it can cost, the SOL price below which that
  *          bound refuses it, the split at the campaign's rate when the screen read it, where each part goes in each
- *          outcome, the rules the program checks, the rent) and a settlement. Kept apart from ./summary-brot.ts, which
- *          it would push past 200 lines; read against `sponsor_add_prize.rs` and `settle_sponsor_prize.rs`.
- * Version: 0.0.1
+ *          outcome, the rules the program checks, the rent), a settlement, and what a cancel does to the added
+ *          prizes. Kept apart from ./summary-brot.ts, which it would push past 200 lines; read against
+ *          `sponsor_add_prize.rs`, `settle_sponsor_prize.rs` and `prizes/rules.rs`.
+ * Version: 0.0.2 (the review round: a cancel names the added prizes)
  * Sprint:  26 (sponsorship by added prizes)
  */
 import type { Campaign } from "../read/accounts";
-import { ACCOUNT_LEN } from "../read/constants";
+import { ACCOUNT_LEN, Origin } from "../read/constants";
 import { formatBps, formatSol, formatUsdCents } from "../read/format";
 
 /** The runtime's default rent of a 128-byte `PrizeSponsor`, 6,960 lamports a byte with the 128-byte header (1,781,760). */
@@ -25,8 +26,8 @@ function splitText(campaign: Campaign | undefined): string {
 }
 
 /**
- * `sponsor_add_prize`: the most it takes from the sponsor is `max_lamports`, the whole charge into the campaign's vault,
- * plus the `PrizeSponsor`'s rent, which comes back when the prize settles.
+ * `sponsor_add_prize`: the most it takes from the sponsor is `max_lamports`, the whole charge into the campaign's
+ * vault, plus the `PrizeSponsor`'s rent, which comes back when the prize settles.
  */
 export function describeSponsorAddPrize(d: Record<string, any>, a: Slots, about: string, campaign?: Campaign): Said {
   const usd: bigint = d.usd;
@@ -43,5 +44,18 @@ export function describeSponsorAddPrize(d: Record<string, any>, a: Slots, about:
 
 /** `settle_sponsor_prize`: any wallet; what returns goes to the prize's stored sponsor only. */
 export function describeSettleSponsorPrize(a: Slots): string {
-  return `Settle ${a.sponsor.address}'s added prize on campaign ${a.campaign.address}: its pot part back to that sponsor unless the campaign split, and Brot's part with it on a void but a creator's cancel; the PrizeSponsor ${a.prizeSponsor.address} closes, its lamports back to the sponsor (refused before the campaign is finalized, or with another sponsor)`;
+  return `Settle ${a.sponsor.address}'s added prize on campaign ${a.campaign.address}: its pot part back to that sponsor unless the campaign split, and Brot's part with it on a void or a house campaign's cancel; the PrizeSponsor ${a.prizeSponsor.address} closes, its lamports back to the sponsor (refused before the campaign is finalized, or with another sponsor)`;
+}
+
+/** What a cancel does to the campaign's added prizes (Ronaldo, 2026-10-27): each pot part back to its sponsor when the
+ * prize settles; Brot's parts back too on a house campaign's cancel, kept by Brot on a paid or credit campaign's.
+ * Without the campaign read, both readings are named. */
+export function cancelledPrizesText(stored: Campaign | undefined): string {
+  if (stored === undefined)
+    return "; an added prize's pot part goes back to its sponsor, and its Brot part too on a house campaign, kept by Brot otherwise";
+  const [pot, brot] = [stored.sponsorPrizeLamports, stored.sponsorBrotLamports];
+  if (pot + brot === 0n) return "";
+  return stored.origin === Origin.House
+    ? `; the added prizes, ${formatSol(pot + brot)} SOL, go back whole to their sponsors`
+    : `; of the added prizes, ${formatSol(pot)} SOL goes back to their sponsors and Brot keeps its ${formatSol(brot)} SOL`;
 }

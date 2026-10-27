@@ -33,7 +33,7 @@ export const CampaignSponsorSchema = z.object({
   /** The creator's own prize (§5.5): not a sponsorship, outside the range and the three places. */
   is_creator: z.boolean(),
   usd: Count,
-  /** The pot part, in the vault; Brot's part left for the fee vault at the add and never returns. */
+  /** The pot part; Brot's part is `brot_lamports`, both in the vault, Brot's held until close (spec 1.0.5). */
   prize_lamports: Count,
   brot_lamports: Count,
   added_at: Count,

@@ -93,9 +93,10 @@ describe("the free openings' summary", () => {
     const campaign = await campaignAddress(question.id);
     const cancel = await T.buildCreatorCancelCampaign({ canceller: opener, campaign });
     expect(itemOf(cancel).text).toContain("as its creator (for a house campaign, as the house opener or a team key)");
-    const house = { origin: Origin.House, creditUsed: false } as Campaign;
+    const none = { sponsorPrizeLamports: 0n, sponsorBrotLamports: 0n };
+    const house = { origin: Origin.House, creditUsed: false, ...none } as Campaign;
     const read = T.summarizeInstructions([cancel], { context: { campaigns: new Map([[campaign, house]]) } });
     expect(read.items[0].text).toContain(`for the house ${opener.address}`);
-    expect(read.items[0].text).toContain("a house campaign holds no prize and no opening fee");
+    expect(read.items[0].text).toContain("a house campaign holds no prize of its own and no opening fee");
   });
 });
