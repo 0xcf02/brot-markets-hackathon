@@ -1,11 +1,19 @@
 /**
- * Purpose: /admin/kols, a planned section of the team panel (the KOLs of Levain, Sprint 23): a placeholder behind the
- *          guard, disabled in the sidebar, so the programme only fills it in (features/admin/planned-section.tsx).
+ * Purpose: /admin/kols, the team panel's KOLs page (Sprint 33): behind the guard, the partner KOLs the admins keep on the whitelist, their Levain credits and goals. (features/admin/kols/kols-page.tsx)
  * Version: 0.1.0
- * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19)
+ * Sprint:  33 (the team panel for v5)
  */
-import { PlannedSection } from "@/features/admin/planned-section";
+import { KolsPage } from "@/features/admin/kols/kols-page";
+import { V5Page } from "@/features/admin/ops/v5-page";
 
 export default function Page() {
-  return <PlannedSection id="kols" />;
+  return (
+    <V5Page
+      id="kols"
+      title="KOLs"
+      line="The partner KOLs the admins keep on the whitelist, their Levain credits and goals."
+      needs={["ledger", "indexer", "statements"]}
+      body={(ledger, indexer) => <KolsPage ledger={ledger} indexer={indexer} />}
+    />
+  );
 }

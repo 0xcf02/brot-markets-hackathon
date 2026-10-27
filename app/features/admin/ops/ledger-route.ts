@@ -1,0 +1,95 @@
+/**
+ * Purpose: POST /admin/ledger/<path>, the panel's one way to the ledger's registries (Sprint 33), as the route runs it,
+ *          without Next: refused, in this order, when the panel is off (503), the request comes from another origin
+ *          (403), no team wallet is signed in (401), the ledger is not configured (503), the path is not one of the
+ *          five (404), the session wallet has sent more than 30 in a minute (429 [PROP]), the body is not JSON under
+ *          4 KB (400), or a signed body names another wallet than the session's (403: a team member signs with the
+ *          wallet it signed in with, so a session never carries another key's record); then forwarded to the ledger,
+ *          which checks the signature and the signer's place on LEDGER_RECORD_SIGNERS itself, and refuses any write
+ *          without it. The five: a record's draft (no signature: the text to sign), a signed record, a request's text,
+ *          a subject's private fields by a signed request, and the voucher batch's lines (the voucher authority's
+ *          signed request; the ledger checks that wallet). The ledger's refusal keeps its status and sentence.
+ * Version: 0.1.0
+ * Sprint:  33 (the team panel for v5)
+ */
+import { NextResponse } from "next/server";
+import { z } from "zod";
+
+import { reply } from "../access/respond";
+import { fromOwnOrigin, type AdminSession } from "../access/session";
+import type { AdminSettings } from "../access/settings";
+import { callPrivate } from "./private";
+
+export type LedgerDeps = {
+  settings: () => AdminSettings | null;
+  session: () => Promise<AdminSession | null>;
+  now?: () => number;
+  fetcher?: typeof fetch;
+};
+
+const PATHS = [
+  /^records\/(bd|sponsors|levain)\/draft$/,
+  /^records\/(bd|sponsors|levain)$/,
+  /^requests$/,
+  /^private\/(bd|sponsors|levain)$/,
+  /^vouchers\/batch$/,
+];
+const MAX_BODY = 4_096;
+/** Each session wallet's requests to the ledger: at most this many a minute [PROP]. */
+export const LEDGER_PER_MINUTE = 30;
+
+const refuse = (status: number, code: string, message: string) => reply({ error: { code, message } }, status);
+const hits = new Map<string, number[]>();
+
+/** One more request of `wallet` at `now` fits the minute's limit, and is counted; false when it does not. */
+export function takeLedgerSlot(wallet: string, now: number): boolean {
+  const recent = (hits.get(wallet) ?? []).filter((t) => t > now - 60);
+  if (recent.length >= LEDGER_PER_MINUTE) return (hits.set(wallet, recent), false);
+  hits.set(wallet, [...recent, now]);
+  return true;
+}
+
+/** The wallet a signed body names: a record's `signer`, a request's second line, a request ask's `wallet`. */
+function namedWallet(path: string, body: Record<string, unknown>): string | null {
+  if (path.endsWith("/draft")) return null;
+  if (path.startsWith("records/")) return typeof body.signer === "string" ? body.signer : "";
+  if (path === "requests") return typeof body.wallet === "string" ? body.wallet : "";
+  return typeof body.message === "string" ? (body.message.split("\n")[1] ?? "") : "";
+}
+
+export async function handleLedger(request: Request, path: string, deps: LedgerDeps): Promise<NextResponse> {
+  const settings = deps.settings();
+  if (!settings) return refuse(503, "admin_off", "The team panel is not configured on this server");
+  if (!fromOwnOrigin(request, settings)) return refuse(403, "cross_origin", "Only the panel's own pages may write");
+  const session = await deps.session();
+  if (!session) return refuse(401, "signed_out", "Your team session ended: sign in again");
+  if (!settings.ledger) return refuse(503, "ledger_off", "The ledger is not configured on this server");
+  if (!PATHS.some((p) => p.test(path))) return refuse(404, "not_found", "No such ledger route");
+  if (!takeLedgerSlot(session.wallet, (deps.now ?? (() => Math.floor(Date.now() / 1_000)))()))
+    return refuse(429, "rate_limited", "Too many ledger requests: wait a minute");
+  const text = await request.text().catch(() => "");
+  if (new TextEncoder().encode(text).length > MAX_BODY) return refuse(400, "invalid", "At most 4 KB");
+  let body: Record<string, unknown>;
+  try {
+    const parsed: unknown = JSON.parse(text);
+    if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("not an object");
+    body = parsed as Record<string, unknown>;
+  } catch {
+    return refuse(400, "invalid", "The body is not a JSON object");
+  }
+  const named = namedWallet(path, body);
+  if (named !== null && named !== session.wallet)
+    return refuse(403, "other_wallet", "Sign with the team wallet you signed in with");
+  const result = await callPrivate(
+    settings.ledger,
+    `/internal/v1/panel/${path}`,
+    z.unknown(),
+    { method: "POST", body },
+    deps.fetcher,
+  );
+  if (result.ok) return reply(result.data);
+  if (result.reason === "rejected")
+    return refuse(result.status ?? 400, "ledger_refused", result.message ?? "The ledger refused it");
+  console.warn(`admin: the ledger's panel route failed (${result.reason}, ${result.status ?? "no answer"})`);
+  return refuse(502, `ledger_${result.reason}`, "The ledger did not answer as expected");
+}
