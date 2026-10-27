@@ -1,18 +1,19 @@
 /**
  * Purpose: the BD (Miller) money rules, in one place, each with its label (V5-PROGRAM-SPEC 1.0 §9.4; flows §3.13,
  *          §5.5; D19, Lucas and Ronaldo on 2026-10-24; Sprint 32): the bands of 10, 13.33, 16.67 and 20% of the fee by
- *          the month's counted volume of the BD's creators, the full band applied to the whole month, no cap on the top
- *          band and no floor during the Levain [FD]; the BD referral of 5% of the fee for 90 days, one degree [FD]; at
+ *          the month's counted volume of the BD's creators (edges at US$100k, 300k and 500k from the launch, [FD
+ *          2026-10-26]), the full band applied to the whole month, no cap on the top band and no floor during the
+ *          Levain [FD]; the BD referral of 5% of the fee for 90 days, one degree [FD]; at
  *          most 25% of the fee per campaign for the band and the referral together [FD]; the fixed US$1,000, paid in
  *          USDC, in the month after one whose counted volume reached US$1,000,000 [FD]; the sponsor's BD, 10% of Brot's
- *          part of each third-party sponsor prize [FD]; and the month-to-month link: a delivery is a new campaign, or a
+ *          part of each third-party sponsor prize, on a part Brot keeps [FD 2026-10-27]; and the month-to-month link: a delivery is a new campaign, or a
  *          long one with at least US$2,000 of entries and at least 20 new wallets in the month (the founders' "and":
  *          the entries need not all be the new wallets', bd/delivery.ts); one month without a delivery is the grace,
  *          two in a row end the link [FD]. Every rate is an exact fraction and every amount is rounded down to the
  *          lamport once per campaign, Sprint 14's referral rule (`referrerShareOf`) [PROP]. The 40% cap on everything
  *          taken from the fee is a documented rule only (§9.4, Ronaldo): nothing here adds the programs up.
- * Version: 0.0.2 (the review: the delivery's "and" worded as decided)
- * Sprint:  32 (BD commissions, Levain goals and Crumbs)
+ * Version: 0.0.3 (Sprint 33: the band edges and the 1/30 steps decided; 0.0.2, the delivery's "and" worded as decided)
+ * Sprint:  32 (BD commissions, Levain goals and Crumbs); 33
  */
 
 /** A rate as an exact fraction of an amount. */
@@ -24,10 +25,10 @@ export const partOf = (amount: bigint, rate: Rate): bigint => (amount * rate.num
 const USD = 1_000_000n; // micro-dollars per US$1
 
 /**
- * The bands: up to each edge (included, [PROP] LV-C1's recommendation "up to 100k includes 100k"), the rate. The four
- * rates are the founders' [FD]; 13.33% and 16.67% are read as exactly 2/15 and 1/6 of the fee, so the four bands step
- * by 1/30 (3/30, 4/30, 5/30, 6/30) [PROP]. The edges are the v2 plan's (US$100k, 300k, 500k; LV-E7 with LV-C1), which
- * v5 changed the rates of and named no new edges for [PROP, a question for Ronaldo].
+ * The bands: up to each edge (included: "up to 100k includes 100k", as recommended), the rate. The four rates are the
+ * founders' [FD]; 13.33% and 16.67% are exactly 2/15 and 1/6 of the fee, so the four bands step by 1/30 (3/30, 4/30,
+ * 5/30, 6/30) [FD 2026-10-26, answer 4]. The edges are US$100k, 300k and 500k, part of the plan from the launch
+ * [FD 2026-10-26, Ronaldo's answer 1: "vamos colocar esse plano para v1, não v2"].
  */
 export const BANDS: readonly { upToUsdMicros: bigint | null; rate: Rate; label: string }[] = [
   { upToUsdMicros: 100_000n * USD, rate: { num: 1n, den: 10n }, label: "10%" },
@@ -51,7 +52,7 @@ export const CAMPAIGN_CAP: Rate = { num: 1n, den: 4n };
 /** The fixed pay: 1,000 USDC [FD, decision D: paid directly in USDC] for a month whose volume reached US$1M [FD]. */
 export const FIXED_PAY_THRESHOLD_USD_MICROS = 1_000_000n * USD;
 
-/** The sponsor's BD: 10% of Brot's part of each third-party sponsor prize [FD]. */
+/** The sponsor's BD: 10% of Brot's part of each third-party sponsor prize, when Brot keeps it [FD 2026-10-27]. */
 export const SPONSOR_BD_RATE: Rate = { num: 1n, den: 10n };
 
 /** A delivery's long-campaign test: at least US$2,000 of entries and at least 20 new wallets in the month [FD]. */
