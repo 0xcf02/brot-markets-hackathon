@@ -2,10 +2,11 @@
  * Purpose: the v5 fields of a campaign's JSON (V5-PROGRAM-SPEC 1.0 §3.3, §5.1 to §5.8, §9.5; Sprint 31), shaped as
  *          @brot/sdk/schemas's `CampaignV5Fields` (read-api-v5.ts), from the campaign account and its `PrizeSponsor`
  *          accounts in the snapshot: how it was opened (origin, tier, currency, a Levain credit), its minimum entry,
- *          its schedule, its added prizes, its seeders, its Turbo pool and its voucher principal. Amounts as lamport
- *          strings, as the rest of the DTO. The team label's source is dto.ts's.
- * Version: 0.0.1
- * Sprint:  31 (the API DTOs)
+ *          its schedule, its added prizes (the pot parts and Brot's parts, and what was returned of each: Brot's only
+ *          on a void or a house campaign's cancel, Sprint 33), its seeders, its Turbo pool and its voucher principal.
+ *          Amounts as lamport strings, as the rest of the DTO. The team label's source is dto.ts's.
+ * Version: 0.0.2 (Sprint 33: Brot's parts of the added prizes)
+ * Sprint:  31 (the API DTOs); 33
  */
 import { Currency, Origin, Tier, type Campaign, type PrizeSponsor } from "@brot/sdk/read";
 
@@ -31,6 +32,7 @@ export function v5Fields(c: Campaign, sponsors: readonly PrizeSponsor[]) {
     sponsors: {
       ...{ count: c.sponsorsCount, open: c.sponsorsOpen, prize_bps: c.sponsorPrizeBps },
       ...{ prize_lamports: s(c.sponsorPrizeLamports), returned_lamports: s(c.sponsorPrizeReturned) },
+      ...{ brot_lamports: s(c.sponsorBrotLamports), brot_returned_lamports: s(c.sponsorBrotReturned) },
       items: [...sponsors]
         .sort((a, b) => (a.addedAt < b.addedAt ? -1 : a.addedAt > b.addedAt ? 1 : a.sponsor < b.sponsor ? -1 : 1))
         .map((p) => ({

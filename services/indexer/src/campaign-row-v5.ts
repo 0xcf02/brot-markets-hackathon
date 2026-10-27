@@ -4,12 +4,15 @@
  *          the seeder window, the credit, the question), and the totals the opening's events carry, folded in `seq`
  *          order as the program moves its account: each join's Turbo, seeder and voucher amounts by side (a
  *          `VoucherUsed` is a join), the late totals of `LateTallied`, the added prizes (`SponsorPrizeAdded`: the pot
- *          part and Brot's part, the third-party count) and what `SponsorPrizeSettled` returned, finalize's Turbo
- *          snapshot (and, since the fix round, its sponsor prize), the Turbo and voucher principal of each `EntrySettled`, `FeeCollected`'s parts, a creator's cancel
- *          (`CampaignCancelled`: Void for `CreatorCancelled`, refunded, the credit burned or not) and the YES proof's
- *          publish time of the last `CampaignResolved` (the late rule's cut-off). Pure.
- * Version: 0.0.2 (the fix round: the finalized sponsor prize)
- * Sprint:  31 (indexer v3)
+ *          part and Brot's part, the third-party count) and what `SponsorPrizeSettled` returned, split by that
+ *          sponsor's add into the pot part (`sponsor_prize_returned`) and Brot's part (`sponsor_brot_returned`, which
+ *          only a void or a house campaign's cancel returns, spec 1.0.5 §5.5; Sprint 33), finalize's Turbo snapshot
+ *          (and, since the fix round, its sponsor prize), the Turbo and voucher principal of each `EntrySettled`,
+ *          `FeeCollected`'s parts, a creator's cancel (`CampaignCancelled`: Void for `CreatorCancelled`, refunded, the
+ *          credit burned or not) and the YES proof's publish time of the last `CampaignResolved` (the late rule's
+ *          cut-off). Pure.
+ * Version: 0.1.0 (Sprint 33: the returned prize split by the add's parts; 0.0.2, the finalized sponsor prize)
+ * Sprint:  31 (indexer v3); 33 (the off-chain half of Sprint 26's rule)
  */
 import {
   Currency,
@@ -47,6 +50,7 @@ export type CampaignRowV5 = {
   sponsor_prize_lamports: string;
   sponsor_brot_lamports: string;
   sponsor_prize_returned: string;
+  sponsor_brot_returned: string;
   seeder_yes: string;
   seeder_no: string;
   turbo_yes: string;
@@ -81,8 +85,23 @@ export const V5_DEFAULTS: CampaignRowV5 = {
   ...{ late_yes: "0", late_no: "0", turbo_winning: null, turbo_losing: null, turbo_fee: null },
   ...{ turbo_distributable: null, turbo_paid_out: "0", voucher_to_fee: "0", fee_collected: null },
   ...{ opening_fee_kept: null, house_share: null, turbo_fee_collected: null, cancelled: 0, credit_burned: 0 },
-  finalized_sponsor_prize_lamports: null,
+  ...{ finalized_sponsor_prize_lamports: null, sponsor_brot_returned: "0" },
 };
+
+/** A sponsor's add, by wallet: its pot part and Brot's part, which its settlement's `prizeReturned` is split by. */
+export type PrizeParts = Map<string, { prize: bigint; brot: bigint }>;
+
+/** `returned` split by the add's parts: the pot part first (0, or the pot part), Brot's part with it on a void. */
+export function splitReturned(parts: { prize: bigint; brot: bigint }, returned: bigint) {
+  const pot = returned < parts.prize ? returned : parts.prize;
+  return { pot, brot: returned - pot };
+}
+
+/** A `sponsor_prizes` row's add parts, from its lamport strings. */
+export const partsOfRow = (row: Record<string, unknown>) => ({
+  prize: BigInt(String(row.prize_lamports)),
+  brot: BigInt(String(row.brot_lamports)),
+});
 
 /** The opening's v5 terms and every total at zero, from its `CampaignOpened`. */
 export function v5Opened(o: EventPayloads["CampaignOpened"]): CampaignRowV5 {
@@ -125,8 +144,9 @@ export const CANCELLED: CancelMove = {
   settle_mode: SettleMode[SettleMode.Refund],
 };
 
-/** One event's change to the v5 part; `true` when it was a creator's cancel (the base row moves to `CANCELLED`). */
-export function applyV5(row: CampaignRowV5, event: DecodedEvent): boolean {
+/** One event's change to the v5 part; `true` for a creator's cancel (the base row moves to `CANCELLED`). `prizes`
+ *  holds the opening's adds so far, for a settlement's split (an add in a gap counts the whole return as the pot). */
+export function applyV5(row: CampaignRowV5, event: DecodedEvent, prizes: PrizeParts): boolean {
   switch (event.name) {
     case "EntryAdded":
     case "VoucherUsed":
@@ -143,10 +163,15 @@ export function applyV5(row: CampaignRowV5, event: DecodedEvent): boolean {
       add(row, "sponsor_prize_lamports", event.data.prizeLamports);
       add(row, "sponsor_brot_lamports", event.data.brotLamports);
       row.sponsors_count = event.data.sponsorsCount;
+      prizes.set(event.data.sponsor, { prize: event.data.prizeLamports, brot: event.data.brotLamports });
       return false;
-    case "SponsorPrizeSettled":
-      add(row, "sponsor_prize_returned", event.data.prizeReturned);
+    case "SponsorPrizeSettled": {
+      const parts = prizes.get(event.data.sponsor) ?? { prize: event.data.prizeReturned, brot: 0n };
+      const back = splitReturned(parts, event.data.prizeReturned);
+      add(row, "sponsor_prize_returned", back.pot);
+      add(row, "sponsor_brot_returned", back.brot);
       return false;
+    }
     case "CampaignFinalized":
       row.turbo_winning = event.data.turboWinning.toString();
       row.turbo_losing = event.data.turboLosing.toString();

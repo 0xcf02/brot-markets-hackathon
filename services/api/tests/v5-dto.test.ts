@@ -2,9 +2,10 @@
  * Purpose: the read API's v5 DTO (V5-PROGRAM-SPEC 1.0 §9.5; Sprint 31), no cluster: a Batch campaign with a Turbo pool,
  *          seeders, voucher principal and two open prizes (a third party's and the creator's own) parses with
  *          `CampaignDetailSchema`, every amount from the account and its `PrizeSponsor`s, the prizes in the order they
- *          were added, the creator's own marked; and no route takes a wallet (`?wallet=` is a 400).
- * Version: 0.0.1
- * Sprint:  31 (the API DTOs)
+ *          were added, the creator's own marked, the pot parts and Brot's parts returned apart (Sprint 33); and no route
+ *          takes a wallet (`?wallet=` is a 400).
+ * Version: 0.0.2 (Sprint 33: Brot's parts)
+ * Sprint:  31 (the API DTOs); 33
  */
 import { describe, expect, test } from "bun:test";
 import { Origin, Outcome, ReaderKind, Status, Tier, type Campaign, type PrizeSponsor } from "@brot/sdk/read";
@@ -24,6 +25,7 @@ const campaign = {
   ...{ opensAt: 1_800_000_000n, entriesCloseAt: 1_800_090_000n, deadlineAt: 1_800_100_000n, metricAccount: AT("9") },
   ...{ reviewWindowSecs: 21_600, contestStage1Secs: 86_400, contestStage2Secs: 172_800, seederUntil: 1_800_045_000n },
   ...{ sponsorsCount: 1, sponsorsOpen: 2, sponsorPrizeBps: 8_000, sponsorPrizeLamports: 6_000_000_000n },
+  ...{ sponsorPrizeReturned: 2_000_000_000n, sponsorBrotLamports: 1_500_000_000n, sponsorBrotReturned: 500_000_000n },
   ...{ seederYes: 5_000_000_000n, seederNo: 4_000_000_000n, turboSurchargeBps: 500, turboFeeBps: 2_000 },
   ...{ turboYes: 50_000_000n, turboNo: 25_000_000n, voucherNo: 20_000_000n, feeBps: 1_000, oneSidedFeeBps: 100 },
 } as Campaign;
@@ -56,6 +58,9 @@ describe("the read API's v5 campaign", () => {
       seeder_until: "1800045000",
     });
     expect(c.sponsors).toMatchObject({ count: 1, open: 2, prize_bps: 8_000, prize_lamports: "6000000000" });
+    // Sprint 33: the pot parts and Brot's parts apart, and what was returned of each.
+    expect(c.sponsors).toMatchObject({ returned_lamports: "2000000000", brot_lamports: "1500000000" });
+    expect(c.sponsors.brot_returned_lamports).toBe("500000000");
     expect(c.sponsors.items.map((p) => [p.sponsor, p.is_creator, p.prize_lamports])).toEqual([
       [CREATOR, true, "2000000000"],
       [SPONSOR, false, "4000000000"],
