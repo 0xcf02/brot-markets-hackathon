@@ -1,12 +1,13 @@
 /**
  * Purpose: the devnet leaderboard at /leaderboard (Sprint 13 DoD; spec 3.9 of Sprint -1,
  *          prototype-lab/campaigns/js/screens/ranking.js): wallets by points from /api/v1/leaderboard (1 per campaign
- *          entered on the side that won, once final), with the campaigns each entered, the connected wallet's own line
+ *          entered on the side that won, once final); since Sprint 34 every wallet, by correct calls, with no column a
+ *          loss could be read from (no campaigns entered) and no Crumbs (D20, 2026-10-24/25); the connected wallet's line
  *          as "You", when the chain was read, how points work, what the page keeps and sends, and how to leave the
  *          ranking. No column for the size of entries, what a wallet gained, or a success rate (the legal review).
  *          Loading, error and empty states; 50 rows at first, then "Show more".
  * Version: 0.2.0 (the Sprint 13 reviews: the success-rate column removed; the leave line; "still reading" for You)
- * Sprint:  13 (site: ranking, notices and copy)
+ * Sprint:  13 (site: ranking, notices and copy); 34
  */
 "use client";
 
@@ -38,7 +39,7 @@ function Row({ line, mine }: { line: PointsLine; mine: boolean }) {
       data-wallet={line.wallet}
     >
       <td className={`border-t border-line py-3.5 pr-3 font-display text-2xl tabular-nums ${top(line.rank)}`}>
-        {line.rank}
+        {line.rank ?? "–"}
       </td>
       <td className="border-t border-line py-3.5 pr-3">
         <a href={explorerAddress(line.wallet)} target="_blank" rel="noopener noreferrer" title={line.wallet}>
@@ -47,7 +48,6 @@ function Row({ line, mine }: { line: PointsLine; mine: boolean }) {
         {mine ? <span className="ml-2 rounded-sm border border-line px-1.5 text-xs">{BOARD.you}</span> : null}
       </td>
       <td className="border-t border-line py-3.5 pr-3 text-right font-display text-2xl tabular-nums">{line.points}</td>
-      <td className="border-t border-line py-3.5 text-right text-muted tabular-nums">{line.entered}</td>
     </tr>
   );
 }
@@ -76,8 +76,10 @@ function You({
   }
   return (
     <div data-testid="leaderboard-you">
-      <p className="m-0 font-display text-2xl font-bold">{BOARD.youRank(mine.rank ?? 0, BOARD.points(mine.points))}</p>
-      <p className="m-0 text-sm text-muted">{BOARD.youDetail(mine.points, mine.entered)}</p>
+      <p className="m-0 font-display text-2xl font-bold">
+        {mine.rank === null ? BOARD.points(mine.points) : BOARD.youRank(mine.rank, BOARD.points(mine.points))}
+      </p>
+      <p className="m-0 text-sm text-muted">{BOARD.youDetail(mine.points)}</p>
     </div>
   );
 }
@@ -99,7 +101,6 @@ function Board({ rows, total, wallet }: { rows: PointsLine[]; total: number; wal
             <th className="pb-3 pr-3 font-semibold">{BOARD.columns.rank}</th>
             <th className="pb-3 pr-3 font-semibold">{BOARD.columns.wallet}</th>
             <th className="pb-3 pr-3 text-right font-semibold">{BOARD.columns.points}</th>
-            <th className="pb-3 text-right font-semibold">{BOARD.columns.entered}</th>
           </tr>
         </thead>
         <tbody>

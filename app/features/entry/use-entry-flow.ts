@@ -42,6 +42,7 @@ const choiceOf = (record: PendingEntry): EntryChoice => ({
   baker: record.baker,
   side: record.side,
   amount: BigInt(record.amount),
+  turbo: record.turbo === true,
 });
 
 export function useEntryFlow(a: { campaign: string; wallet: string | null; onChange: () => void }) {

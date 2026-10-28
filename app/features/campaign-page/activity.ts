@@ -2,11 +2,12 @@
  * Purpose: the campaign's recent activity and its chance history (L-23, answered yes), read from the chain until the
  *          indexer serves them (Sprint 08's activity route is not built): the campaign's latest transactions through
  *          `getSignaturesForAddress`, each read with `getTransaction` and decoded by the SDK's event decoder under its
- *          four rules, keeping the `EntryAdded` events of this campaign only. Each carries the pools after the entry,
+ *          four rules, keeping the `EntryAdded` events of this campaign only (since Sprint 34 also the `VoucherUsed`
+ *          of an entry paid with a voucher, with each join's flags and Turbo, for flags.ts). Each carries the pools after the entry,
  *          so the chance after every entry comes from the chain, not from the page.
- * Version: 0.1.2 (Sprint 16, the review's F1: every transaction version the cluster serves, MAX_TRANSACTION_VERSION;
+ * Version: 0.2.0 (Sprint 34: the flags, the Turbo, the voucher entries; 0.1.2, Sprint 16, the review's F1: every transaction version the cluster serves, MAX_TRANSACTION_VERSION;
  *          0.1.1, each landed transaction read once)
- * Sprint:  11 (site: campaign page and entry); 16
+ * Sprint:  11 (site: campaign page and entry); 16; 34
  *
  * Bounded on purpose: the last `limit` transactions, read four at a time, once per page view and after an entry, so a
  * public RPC's rate limit holds; a transaction already read is not read again. A transaction that does not read back
@@ -31,6 +32,9 @@ export type ActivityItem = {
   amount: bigint;
   poolYes: bigint;
   poolNo: bigint;
+  /** The join's flags (Sprint 34: Turbo, seeder, voucher; `JOIN_FLAGS`) and its Turbo surcharge. */
+  flags: number;
+  turbo: bigint;
 };
 
 export const ACTIVITY_LIMIT = 20;
@@ -61,7 +65,7 @@ async function readEntriesIn(rpc: SolanaRpc, signature: string, campaign: string
     const tx = await rpc.getTransaction(toSignature(signature), options).send();
     if (!tx) return null;
     return decodeTransactionEvents(tx as unknown as RpcTransaction).flatMap((event) =>
-      event.name === "EntryAdded" && event.data.campaign === campaign
+      (event.name === "EntryAdded" || event.name === "VoucherUsed") && event.data.campaign === campaign
         ? [
             {
               signature,
@@ -73,6 +77,8 @@ async function readEntriesIn(rpc: SolanaRpc, signature: string, campaign: string
               amount: event.data.amount,
               poolYes: event.data.poolYes,
               poolNo: event.data.poolNo,
+              flags: event.data.flags,
+              turbo: event.data.turboAmount,
             },
           ]
         : [],

@@ -14,6 +14,7 @@ import { formatSol, PROGRAM_ID, shortAddress } from "@/lib/brot";
 import { CLUSTER, explorerAddress } from "@/lib/config";
 import { exactSol } from "@/features/campaign-page/copy-states";
 import { SHEET } from "./copy";
+import { TURBO } from "./copy-turbo";
 import { perOne } from "./estimate";
 import type { ReadyJoin } from "./submit";
 
@@ -46,6 +47,7 @@ export function ReviewCost({ side, debit }: { side: string; debit: ReadyJoin["de
       </summary>
       <div className="er-box-body">
         <Line label={SHEET.entryOn(side)}>{formatSol(debit.amount)}</Line>
+        {debit.turbo > 0n ? <Line label={TURBO.review}>{formatSol(debit.turbo)}</Line> : null}
         <Line
           label={
             <>
