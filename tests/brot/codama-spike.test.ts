@@ -32,6 +32,7 @@ import * as I from "./instructions";
 import * as IL from "./instructions-14-15";
 import * as IS from "./instructions-settlement";
 import { decode, type Layout } from "./layouts";
+import { feeVaultTokenPda, setUsdcIx, SPL_TOKEN } from "./usdc-kit";
 import * as P from "./program";
 import { cancelCampaignIx, questionMarkerOf } from "./question";
 import { accountData, createWorld, expectOk, fundedWallet, send } from "./setup";
@@ -133,6 +134,9 @@ describe("codama client matches the test kit", () => {
           question: await questionMarkerOf({ ...open, kind: 0, direction: 1, metric: metricAccount }),
           solUsdPrice: P.SOL_USD_ACCOUNT,
           ...open,
+          currency: C.Currency.Sol,
+          coCreator: P.SYSTEM_PROGRAM_ID,
+          coCreatorShareBps: 0,
           kind: C.ReaderKind.PriceTouch,
           direction: C.Direction.Below,
           maxLamports: 9n * P.SOL,
@@ -284,6 +288,14 @@ describe("codama client matches the test kit", () => {
       ...(await codamaPairs25(who)),
       ...(await codamaPairs26(who)),
       ...(await codamaPairs27(who)),
+      // Sprint 29: the USDC mint, set once.
+      [
+        C.getAdminSetUsdcInstruction({
+          ...{ admin: who, config, usdcMint: who.address, feeVault: await P.feeVaultPda() },
+          ...{ feeVaultToken: await feeVaultTokenPda(), tokenProgram: SPL_TOKEN },
+        }),
+        await setUsdcIx(who, who.address),
+      ],
     ];
     expect(pairs.length).toBe(IDL.instructions.length);
     for (const [codama, kit] of pairs) {

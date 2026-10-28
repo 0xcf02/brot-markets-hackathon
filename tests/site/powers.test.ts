@@ -123,6 +123,16 @@ describe("powers table", () => {
           .map((f) => [`entries/${f}`, null]),
       ),
       "referral/rules": null,
+      // Sprint 29: USDC's and the co-creator's helpers, moved code and token moves, no instruction of their own.
+      "entries/join_tokens": null,
+      "entries/join_books": null,
+      "prizes/add_read": null,
+      "settlement/sealed_tokens": null,
+      "settlement/reserve": null,
+      "settlement/sweep_tokens": null,
+      "settlement/share_parts": null,
+      "settlement/entry_read": null,
+      "vouchers/voucher_tokens": null,
     };
     // A stub that refuses every call until its lane, which maps it above and names its power in content/powers.md (a
     // new row needs the founders).

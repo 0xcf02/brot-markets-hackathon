@@ -22,11 +22,12 @@ export const SEEDER_JOIN_ARGS: Layout = [
   ["expected_entry_total", "u64"],
   ["expected_params_version", "u32"],
 ];
-/** `VoucherLoadArgs`, 48 bytes. */
+/** `VoucherLoadArgs`, 49 bytes: the currency appended (Sprint 29). */
 export const VOUCHER_LOAD_ARGS: Layout = [
   ["baker", "pubkey"],
   ["lamports", "u64"],
   ["nonce", "u64"],
+  ["currency", "u8"],
 ];
 /** `JoinWithVoucherArgs`, 21 bytes. */
 export const JOIN_WITH_VOUCHER_ARGS: Layout = [

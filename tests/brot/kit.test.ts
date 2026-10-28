@@ -37,7 +37,8 @@ describe("test kit", () => {
     const sections = [SC.TIER_TABLE, SC.SCHEDULE_PARAMS, SC.LIMIT_PARAMS, SC.ROLE_KEYS, SC.SWITCHES, SC.KIND_PARAMS];
     expect(sections.map(layoutSize)).toEqual([49, 42, 57, 96, 8, 64]);
     expect(layoutSize(S.SET_TEAM_ARGS)).toBe(161);
-    expect(layoutSize(S.OPEN_CAMPAIGN_ARGS)).toBe(87);
+    // Sprint 29: the currency, the co-creator and its split appended.
+    expect(layoutSize(S.OPEN_CAMPAIGN_ARGS)).toBe(122);
     // Sprint 28: `max_turbo_lamports` appended.
     expect(layoutSize(S.JOIN_CAMPAIGN_ARGS)).toBe(29);
     expect(layoutSize(SL.REFERRAL_LINK)).toBe(96);
@@ -115,7 +116,7 @@ describe("test kit", () => {
       maxLamports: 1n,
     });
     // Sprint 24: the question marker at slot 4, and `tier` (1 byte) in place of `opening_usd` (8).
-    expect([open.accounts?.length, open.data?.length, open.data?.[0]]).toEqual([10, 88, P.IX.USER_OPEN_CAMPAIGN]);
+    expect([open.accounts?.length, open.data?.length, open.data?.[0]]).toEqual([10, 123, P.IX.USER_OPEN_CAMPAIGN]);
     expect(open.accounts?.[5].address).toBe(P.BTC_USD_ACCOUNT);
     const joinIx = await I.joinCampaignIx(who, P.SOL_USD_ACCOUNT, P.BTC_USD_ACCOUNT, { side: 0, amount: 1n });
     // Sprint 27: the SOL/USD account at slot 7, read only; Sprint 28: the Turbo bound, 8 bytes more.

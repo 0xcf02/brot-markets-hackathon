@@ -237,6 +237,8 @@ export const SPEC: Record<string, Record<string, Slot>> = {
     vault: VAULT,
     sponsor: { kind: "stored", stored: "PrizeSponsorMismatch" },
   },
+  // Sprint 29: the USDC mint, set once by the admin, who pays the rent of the fee vault's token account it creates.
+  AdminSetUsdc: { admin: { kind: "admin" }, config: C, feeVaultToken: { kind: "scaffold", create: true } },
   // Sprint 23's scaffold: each stub's signers pay, its program accounts are their kinds, any other slot is the
   // scaffold's own (the new accounts and the destinations); every case is refused before any check (`DISABLED`).
   ...Object.fromEntries(STUBS.map((s) => [s.name, stubSlots(s.slots)])),
@@ -321,6 +323,8 @@ export const DISTINCT: Record<string, [string, string][]> = {
     ["loader", "join"],
   ],
   VoucherLoad: [["loader", "voucher"]],
+  // Sprint 29: the admin pays the new token account's rent, apart from it.
+  AdminSetUsdc: [["admin", "feeVaultToken"]],
   VoucherReclaim: [
     ["voucher", "loader"],
     ["voucher", "feeVault"],
@@ -378,6 +382,10 @@ export const DISTINCT: Record<string, [string, string][]> = {
  * the instruction. Key: `instruction|category|slot|detail`, detail `Type` for a type case, `with<i>` for an alias.
  */
 export const OVERRIDES: Record<string, { expect: string; why: string }> = {
+  "AdminSetUsdc|stranger|admin": {
+    expect: "NotAdmin",
+    why: "the admin pays the token account rent, so its slot is writable; a stranger signing is not the admin (Sprint 29)",
+  },
   "UserJoinCampaign|type|entry|Config": {
     expect: "WrongLength",
     why: "length is checked before the PDA (owner, length, tag, PDA)",

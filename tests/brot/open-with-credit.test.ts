@@ -16,6 +16,7 @@ import { DEFAULT_PARAMS, DEFAULT_SWITCHES, readConfig } from "./flows";
 import { creditOpened, grant, readCredits, rolesWorld, tryCreditOpen } from "./free-openings";
 import * as I from "./instructions";
 import { rents, tryOpen } from "./opening";
+import { switchesIx } from "./vouchers";
 import * as P from "./program";
 import { balance, expectError, expectOk, fundedWallet, now, send, setTime } from "./setup";
 
@@ -98,8 +99,9 @@ describe("a credit opening", () => {
     expect(await readCredits(w, w.kol.address)).toMatchObject({ loaf: 2 });
   });
 
-  test("Tier.None is no credit (TierUnknown); a co-creator or its split before V1 (UnusedArgumentNotZero)", async () => {
+  test("Tier.None is no credit (TierUnknown); a co-creator or its split with CO_CREATOR off (FeatureDisabled)", async () => {
     const w = await rolesWorld();
+    expectOk(await send(w, [await switchesIx(w.admin, 63)]));
     expectOk(await grant(w, w.authority, w.kol.address, { loaf: 3 }));
     expectError((await tryCreditOpen(w, w.kol, { tier: P.Tier.None })).sent, "TierUnknown");
     // The co-creator's key at bytes 80..112 of the data, its split at 112..114 (the discriminator first).
@@ -109,7 +111,7 @@ describe("a credit opening", () => {
         bytes[at] = 1;
         return I.withData(ix, bytes);
       };
-      expectError((await tryCreditOpen(w, w.kol, {}, { tamper })).sent, "UnusedArgumentNotZero");
+      expectError((await tryCreditOpen(w, w.kol, {}, { tamper })).sent, "FeatureDisabled");
     }
     expect(await readCredits(w, w.kol.address)).toMatchObject({ loaf: 3 });
   });
