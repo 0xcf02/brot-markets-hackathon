@@ -19,6 +19,10 @@ export const LEVAIN_EXPIRES_AT = BigInt(Date.UTC(2027, 2, 16) / 1_000);
 
 export type Package = { level: number; loaf: number; batch: number; bakery: number };
 
+/** Whether a whitelist entry is on the list at `now`: added and in force (its effective time), never removed. */
+export const onListAt = (k: { added_at: number; removed_at: number | null }, now: number): boolean =>
+  k.added_at <= now && k.removed_at === null;
+
 /** The KOL's record as the chain holds it now; null when it has none. */
 export async function readCredits(rpc: SolanaRpc, creator: string): Promise<OpeningCredits | null> {
   const raw = await fetchRaw(rpc, await creditsAddress(address(creator)));

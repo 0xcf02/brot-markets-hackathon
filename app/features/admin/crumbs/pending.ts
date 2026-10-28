@@ -1,10 +1,11 @@
 /**
  * Purpose: which lines of a voucher batch are still to load (Sprint 33's fix round: a voucher never loaded twice): a line
- *          the indexer already holds a `VoucherLoaded` for (`loaded`, the ledger's answer), or whose voucher account
- *          exists now at its nonce (the batch's and the line's own, never reused), is skipped; the rest keep their
- *          order. Run when the batch is read and again before each line, so a page reloaded in the middle of a batch
- *          picks up after the last line that landed. The account check is the caller's (the site's RPC). Pure.
- * Version: 0.1.0
+ *          the ledger or the indexer has seen loaded in any status since, loaded, spent or reclaimed (`loaded`, the
+ *          ledger's answer; fix round 2: the program lets a closed voucher's nonce load a new one, so an account that
+ *          no longer exists proves nothing), or whose voucher account exists now at its nonce, is skipped; the rest keep
+ *          their order. Run when the batch is read and again before each line, so a page reloaded in the middle of a
+ *          batch picks up after the last line that landed. The account check is the caller's (the site's RPC). Pure.
+ * Version: 0.2.0 (fix round 2: seen in any status)
  * Sprint:  33 (the team panel for v5, its fix round)
  */
 

@@ -2,8 +2,9 @@
  * Purpose: Sprint 33's fix round on the panel's side, without a network: a Squads proposal's summary and JSON read the
  *          same bytes (its instruction data, in base64 and by SHA-256, is the message's own instruction); a record's
  *          draft is signed only when it is what the form asked for; a voucher batch reloaded in the middle skips what
- *          landed; each page's slice carries only what it renders; and the site's limiter forgets old wallets.
- * Version: 0.1.0
+ *          landed; each page's slice carries only what it renders; and the site's limiter forgets old wallets. Fix round
+ *          2: the limiter's cap, `onListAt`, a voucher seen in any status.
+ * Version: 0.2.0 (fix round 2)
  * Sprint:  33 (the team panel for v5, its fix round)
  */
 import { describe, expect, test } from "bun:test";
@@ -26,7 +27,8 @@ import { buildSetSwitches } from "@brot/sdk/tx";
 import { pendingLines } from "../crumbs/pending";
 import { describeProposal, sha256Hex } from "./chain-act";
 import { draftMismatch } from "./draft-check";
-import { ledgerHitKeys, takeLedgerSlot } from "./ledger-route";
+import { onListAt } from "../kols/grant";
+import { LEDGER_HIT_KEYS, ledgerHitKeys, takeLedgerSlot } from "./ledger-route";
 import { bdsSlice, kolsSlice } from "./slices";
 
 const ADMIN = address(`${"1".repeat(31)}A`);
@@ -109,10 +111,26 @@ describe("the fix round, panel side", () => {
     expect(bdsSlice(ledger).earned).toEqual([{ wallet: "W" }] as never);
   });
 
-  test("the site's limiter forgets a wallet a minute after its last request", () => {
+  test("the site's limiter forgets a wallet a minute after its last request, and keeps at most its cap", () => {
     expect(takeLedgerSlot("old-wallet", 3_000_000_000)).toBe(true);
     const before = ledgerHitKeys();
     takeLedgerSlot("new-wallet", 3_000_000_061);
     expect(ledgerHitKeys()).toBeLessThanOrEqual(before);
+    const t = 4_000_000_000; // a minute past every earlier wallet: they are swept first
+    for (let i = 0; i < LEDGER_HIT_KEYS; i += 1) takeLedgerSlot(`wallet-${i}`, t);
+    expect(ledgerHitKeys()).toBe(LEDGER_HIT_KEYS);
+    expect(takeLedgerSlot("one-too-many", t)).toBe(false);
+  });
+
+  test("a KOL is on the list from its effective time, until removed", () => {
+    expect(onListAt({ added_at: 10, removed_at: null }, 9)).toBe(false);
+    expect(onListAt({ added_at: 10, removed_at: null }, 10)).toBe(true);
+    expect(onListAt({ added_at: 10, removed_at: 20 }, 30)).toBe(false);
+  });
+
+  test("a voucher seen loaded in any status is never pending, even with its account closed", async () => {
+    const line = (baker: string, loaded: boolean | null) => ({ index: 0, baker, lamports: "1", nonce: "9", loaded });
+    const left = await pendingLines([line("spent", true), line("fresh", false)], async () => false);
+    expect(left.map((l) => l.baker)).toEqual(["fresh"]);
   });
 });

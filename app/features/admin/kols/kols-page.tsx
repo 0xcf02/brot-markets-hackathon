@@ -22,6 +22,7 @@ import { Short, when } from "../ops/frame";
 import { ledgerNote, useLedger } from "../ops/use-ledger";
 import type { KolsSlice } from "../ops/slices";
 import { useConfig } from "../ops/use-config";
+import { onListAt } from "./grant";
 import { KolActs, type KolView } from "./kol-acts";
 
 export function KolsPage(props: KolsSlice) {
@@ -76,7 +77,7 @@ export function KolsPage(props: KolsSlice) {
             const k = kols.find((x) => x.id === open)!;
             const pkg = packages.get(k.wallet);
             const view: KolView = {
-              ...{ id: k.id, wallet: k.wallet, onList: k.added_at <= props.now && k.removed_at === null },
+              ...{ id: k.id, wallet: k.wallet, onList: onListAt(k, props.now) },
               suggested: pkg ? { level: pkg.level, loaf: pkg.loaf, batch: pkg.batch, bakery: pkg.bakery } : null,
             };
             return (

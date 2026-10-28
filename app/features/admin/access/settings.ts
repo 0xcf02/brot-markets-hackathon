@@ -6,7 +6,8 @@
  *          brot.markets); and the indexer's private route, ADMIN_INDEXER_URL (http on loopback only) with its token
  *          ADMIN_INDEXER_TOKEN (or _FILE); the Discord bot's private API under the same rule, ADMIN_BOT_URL with
  *          ADMIN_BOT_TOKEN (or _FILE), for the Bot-Discord tab; the ledger service's panel routes, ADMIN_LEDGER_URL
- *          with ADMIN_LEDGER_TOKEN (or _FILE; the ledger's LEDGER_ADMIN_TOKEN), for the v5 pages (Sprint 33); and
+ *          with ADMIN_LEDGER_TOKEN (or _FILE), which holds the ledger's LEDGER_PANEL_TOKEN (its own, never the price
+ *          routes' LEDGER_ADMIN_TOKEN), for the v5 pages (Sprint 33); and
  *          ADMIN_WALLET_ROLES, each team wallet's role
  *          (roles.ts). Without a secret or an origin the panel is off, and so it is with a private service's URL set
  *          wrong or its token too short: every /admin page sends to the sign-in page, and the sign-in refuses. A bad
