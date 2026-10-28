@@ -5,7 +5,8 @@
  *          property of the payout rule. Split out of invariant-model.ts and invariant-checks.ts.
  * Version: 0.1.2 (Sprint 27: a voucher's principal to the fee vault, `entryParts`; 0.1.1, Sprint 25: the house share;
  *          0.1.0, Sprint 14: the no-entry refund keeps the 10%)
- * Sprint:  04 (contract freeze, lane E); 14 (lane INV14: the no-entry refund keeps the 10%, founder answer 8); 25; 27
+ * Sprint:  04 (contract freeze, lane E); 14 (lane INV14: the no-entry refund keeps the 10%, founder answer 8); 25; 27;
+ *          28 (the Turbo fee in `collectDue`)
  */
 import {
   HOUSE_REASONS,
@@ -17,6 +18,7 @@ import {
   type Join,
   type ModelCampaign,
 } from "./invariant-model";
+import { turboFeeOf } from "./invariant-turbo";
 import { oneSidedFee, payoutOf } from "./money-model";
 
 /** The voucher-funded part of some joins (Sprint 27). */
@@ -52,11 +54,11 @@ export const entryPayout = (c: ModelCampaign, baker: string) => entryParts(c, ba
 /** A refund returns the 10% only for a house failure with someone in the pot (P-4; founder answer 8). */
 const refundsFee = (c: ModelCampaign) => HOUSE_REASONS.has(c.voidReason) && c.joins.length > 0;
 
-/** What `collect_fee` moves to the fee vault: a house campaign's share with the fee (Sprint 25). */
+/** What `collect_fee` moves to the fee vault: a house campaign's share with the fee (Sprint 25), the Turbo fee (28). */
 export function collectDue(c: ModelCampaign): bigint {
   const s = c.snapshot;
   if (!s) return 0n;
-  if (s.mode === "Split") return s.fee - s.fromFee + c.openingFee + houseShareOf(c);
+  if (s.mode === "Split") return s.fee - s.fromFee + c.openingFee + houseShareOf(c) + turboFeeOf(c);
   if (s.mode === "OneSided") return s.oneSidedFees + c.openingFee;
   return refundsFee(c) ? 0n : c.openingFee;
 }

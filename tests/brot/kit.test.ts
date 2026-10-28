@@ -38,7 +38,8 @@ describe("test kit", () => {
     expect(sections.map(layoutSize)).toEqual([49, 42, 57, 96, 8, 64]);
     expect(layoutSize(S.SET_TEAM_ARGS)).toBe(161);
     expect(layoutSize(S.OPEN_CAMPAIGN_ARGS)).toBe(87);
-    expect(layoutSize(S.JOIN_CAMPAIGN_ARGS)).toBe(21);
+    // Sprint 28: `max_turbo_lamports` appended.
+    expect(layoutSize(S.JOIN_CAMPAIGN_ARGS)).toBe(29);
     expect(layoutSize(SL.REFERRAL_LINK)).toBe(96);
     expect(layoutSize(SL.SEALED_FEE)).toBe(112);
     expect(layoutSize(SL.LINK_REFERRER_ARGS)).toBe(32);
@@ -117,8 +118,8 @@ describe("test kit", () => {
     expect([open.accounts?.length, open.data?.length, open.data?.[0]]).toEqual([10, 88, P.IX.USER_OPEN_CAMPAIGN]);
     expect(open.accounts?.[5].address).toBe(P.BTC_USD_ACCOUNT);
     const joinIx = await I.joinCampaignIx(who, P.SOL_USD_ACCOUNT, P.BTC_USD_ACCOUNT, { side: 0, amount: 1n });
-    // Sprint 27: the SOL/USD account at slot 7, read only.
-    expect([joinIx.accounts?.length, joinIx.data?.length]).toEqual([11, 22]);
+    // Sprint 27: the SOL/USD account at slot 7, read only; Sprint 28: the Turbo bound, 8 bytes more.
+    expect([joinIx.accounts?.length, joinIx.data?.length]).toEqual([11, 30]);
     expect(joinIx.accounts?.[6].role).toBe(AccountRole.WRITABLE);
     expect(joinIx.accounts?.[7]).toEqual({ address: P.SOL_USD_ACCOUNT, role: AccountRole.READONLY });
     expect(joinIx.accounts?.[9].address).toBe(P.EVENT_AUTHORITY);

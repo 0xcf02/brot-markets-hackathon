@@ -96,7 +96,8 @@ export async function buildVoucherLoad(a: {
 
 /**
  * `user_join_with_voucher`: the voucher's baker spends voucher `nonce` as an entry; `loader` is the voucher's stored
- * `loaded_by`, which gets its rent back. `maxTurboLamports` must be 0 until Sprint 28 builds the Turbo.
+ * `loaded_by`, which gets its rent back. `maxTurboLamports` bounds the Turbo, paid from the baker's own SOL (Sprint
+ * 28; 0 or left out: no Turbo).
  */
 export async function buildJoinWithVoucher(a: {
   baker: TransactionSigner;

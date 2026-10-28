@@ -5,9 +5,9 @@
  *          the campaign, the voucher closed with its rent back to its loader, `VoucherUsed` its one event with the
  *          join's USD value. Refused, with nothing moved: another baker's voucher or another loader slot
  *          (`VoucherMismatch`), an expired voucher (`VoucherExpired`), one below the campaign's minimum
- *          (`VoucherBelowMinEntry`), a Turbo bound before Sprint 28 (`UnusedArgumentNotZero`), the VOUCHER switch off
- *          (`FeatureDisabled`), the pause (`JoinWhilePaused`), a wrong SOL/USD account (`SolUsdAccountMismatch`), and a
- *          second spend (`WrongOwner`: it was closed, I20). Runs after the SBF build.
+ *          (`VoucherBelowMinEntry`), the VOUCHER switch off (`FeatureDisabled`), the pause (`JoinWhilePaused`), a wrong SOL/USD account (`SolUsdAccountMismatch`), and a
+ *          second spend (`WrongOwner`: it was closed, I20). Runs after the SBF build. Sprint 28: the voucher join's Turbo,
+ *          from the baker's own SOL, is tests/brot/turbo-join.test.ts's.
  */
 import { describe, expect, test } from "bun:test";
 import type { Address } from "@solana/kit";
@@ -102,9 +102,8 @@ describe("user_join_with_voucher", () => {
     expectError(await spend(small, small.baker, c.campaign), "VoucherBelowMinEntry");
   });
 
-  test("a Turbo bound, the VOUCHER switch off, the pause and a wrong SOL/USD account refuse; a second spend too", async () => {
+  test("the VOUCHER switch off, the pause and a wrong SOL/USD account refuse; a second spend too", async () => {
     const { w, campaign } = await loaded(SOL);
-    expectError(await spend(w, w.baker, campaign, { maxTurboLamports: 1n }), "UnusedArgumentNotZero");
     expectOk(await send(w, [await switchesIx(w.admin, DEFAULT_SWITCHES.features_enabled & ~P.FEATURE.Voucher)]));
     expectError(await spend(w, w.baker, campaign), "FeatureDisabled");
     expectOk(await send(w, [await switchesIx(w.admin, DEFAULT_SWITCHES.features_enabled)]));

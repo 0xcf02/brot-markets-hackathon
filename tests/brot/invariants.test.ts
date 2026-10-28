@@ -6,13 +6,14 @@
  *          Sprints 14 and 15 share a branch, the run carries both; the default seed must draw every kind of operation
  *          and reach each case of the sealed entry, and since Sprint 25 of the house and credit openings, the Levain
  *          credits and a team act on its own campaign (`MUST_REACH`: I7′, I10′, I12′, I14′, I18).
- * Version: 0.2.5 (Sprint 26: the added prizes, I3′ and I17, and the reclaim's destination; 0.2.4, Sprint 27: the
+ * Version: 0.2.6 (Sprint 28: the Turbo, I16 and its dust, invariant-turbo.ts; 0.2.5, Sprint 26: the added prizes, I3′
+ *          and I17, and the reclaim's destination; 0.2.4, Sprint 27: the
  *          vouchers and the seeders, I20 and I21, 5,000 operations; 0.2.3, Sprint 25: house
  *          campaigns and Levain credits; 0.2.2, Sprint 24: I19, the duplicate question and the
  *          creator's cancel; 0.2.1, Sprint 23's scaffold review; 0.2.0, Sprint 14: the contest, the re-read, the
  *          admin's decision, the lapse, the tally, the links; D2; Sprint 15: the sealed entry, its held fee, SOL sent
  *          by hand to a SealedFee, the close that waits for it)
- * Sprint:  04 (contract freeze, lane E); 14 (lane INV14); 15 (lane INV15, with Sprint 14 in one branch); 24; 25; 27
+ * Sprint:  04 (contract freeze, lane E); 14 (lane INV14); 15 (lane INV15, with Sprint 14 in one branch); 24; 25; 27; 28
  */
 import { describe, expect, test } from "bun:test";
 
@@ -97,6 +98,11 @@ export const MUST_REACH = [
   ...[/^sponsorSettle(-\w+)? NotFinalized$/, /^sponsorSettle(-\w+)? PrizeSponsorMismatch$/],
   ...[/^sponsorSettle(-\w+)? AlreadySettled$/, /^close SponsorPrizesOpen$/],
   ...[/^voucherRole-out ok$/, /^voucherRole-back ok$/, /^voucherReclaim-fee ok$/],
+  // Sprint 28: a join and a voucher join with the Turbo, a bound one lamport short refused; the Turbo settled in every
+  // mode, a Split with no Turbo winner and a late Turbo included (I16, I6′).
+  ...[/^join-turbo ok$/, /^join TurboAboveMaxLamports$/, /^voucherJoin-turbo ok$/],
+  ...[/^settle-turbo-Split ok$/, /^settle-turbo-Split-losers ok$/, /^settle-turbo-OneSided ok$/],
+  ...[/^settle-turbo-Refund ok$/, /^settle-turbo-\w+-late ok$/],
 ];
 
 /**

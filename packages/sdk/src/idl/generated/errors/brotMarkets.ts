@@ -168,7 +168,7 @@ export const BROT_MARKETS_ERROR__MINT_AUTHORITY_LIVE = 0x17ba; // 6074
 export const BROT_MARKETS_ERROR__TARGET_TOO_CLOSE = 0x17bb; // 6075
 /** TargetUnreachable: Row 3: the target is out of reach (a price at or below zero, or past the far bound) */
 export const BROT_MARKETS_ERROR__TARGET_UNREACHABLE = 0x17bc; // 6076
-/** UnusedArgumentNotZero: An argument this kind does not use is not zero (feed, direction or epoch), a credit opening names a co-creator before V1, or a voucher join asks for Turbo before Sprint 28 */
+/** UnusedArgumentNotZero: An argument this kind does not use is not zero (feed, direction or epoch), or a credit opening names a co-creator before V1 */
 export const BROT_MARKETS_ERROR__UNUSED_ARGUMENT_NOT_ZERO = 0x17bd; // 6077
 /** EpochAlreadyStarted: Row 5: the measured epoch has already started */
 export const BROT_MARKETS_ERROR__EPOCH_ALREADY_STARTED = 0x17be; // 6078
@@ -420,6 +420,10 @@ export const BROT_MARKETS_ERROR__VOUCHER_TO_FEE_NOT_EXACT = 0x186d; // 6253
 export const BROT_MARKETS_ERROR__VOUCHER_FOR_ITS_LOADER = 0x186e; // 6254
 /** JudgeAddsNoPrize: The admin and the team keys judge campaigns, so they add no prize */
 export const BROT_MARKETS_ERROR__JUDGE_ADDS_NO_PRIZE = 0x186f; // 6255
+/** TurboPayoutOutsideShare: The Turbo paid to this entry is outside its share of the Turbo pool */
+export const BROT_MARKETS_ERROR__TURBO_PAYOUT_OUTSIDE_SHARE = 0x1870; // 6256
+/** TurboRefundNotExact: The Turbo refunded to this entry is not exactly its Turbo */
+export const BROT_MARKETS_ERROR__TURBO_REFUND_NOT_EXACT = 0x1871; // 6257
 
 export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__ACCOUNT_NOT_EMPTY
@@ -598,6 +602,8 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__TOO_MANY_OPEN_CAMPAIGNS
   | typeof BROT_MARKETS_ERROR__TOO_MANY_SPONSORS
   | typeof BROT_MARKETS_ERROR__TURBO_ABOVE_MAX_LAMPORTS
+  | typeof BROT_MARKETS_ERROR__TURBO_PAYOUT_OUTSIDE_SHARE
+  | typeof BROT_MARKETS_ERROR__TURBO_REFUND_NOT_EXACT
   | typeof BROT_MARKETS_ERROR__TURBO_TOO_SMALL
   | typeof BROT_MARKETS_ERROR__UNKNOWN_INSTRUCTION
   | typeof BROT_MARKETS_ERROR__UNKNOWN_READER_KIND
@@ -805,10 +811,12 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__TOO_MANY_OPEN_CAMPAIGNS]: `Retired on 2026-10-26, when the founders removed the limit on open campaigns: never returned, never reused`,
     [BROT_MARKETS_ERROR__TOO_MANY_SPONSORS]: `The campaign already has its most third-party prizes (max_sponsors)`,
     [BROT_MARKETS_ERROR__TURBO_ABOVE_MAX_LAMPORTS]: `The Turbo surcharge would be above max_turbo_lamports`,
+    [BROT_MARKETS_ERROR__TURBO_PAYOUT_OUTSIDE_SHARE]: `The Turbo paid to this entry is outside its share of the Turbo pool`,
+    [BROT_MARKETS_ERROR__TURBO_REFUND_NOT_EXACT]: `The Turbo refunded to this entry is not exactly its Turbo`,
     [BROT_MARKETS_ERROR__TURBO_TOO_SMALL]: `The Turbo surcharge of this join would be zero`,
     [BROT_MARKETS_ERROR__UNKNOWN_INSTRUCTION]: `The first byte of the instruction data names no instruction`,
     [BROT_MARKETS_ERROR__UNKNOWN_READER_KIND]: `Row 1: the kind byte names no reader`,
-    [BROT_MARKETS_ERROR__UNUSED_ARGUMENT_NOT_ZERO]: `An argument this kind does not use is not zero (feed, direction or epoch), a credit opening names a co-creator before V1, or a voucher join asks for Turbo before Sprint 28`,
+    [BROT_MARKETS_ERROR__UNUSED_ARGUMENT_NOT_ZERO]: `An argument this kind does not use is not zero (feed, direction or epoch), or a credit opening names a co-creator before V1`,
     [BROT_MARKETS_ERROR__UPGRADE_AUTHORITY_MISMATCH]: `The signer is not the program's upgrade authority`,
     [BROT_MARKETS_ERROR__USDC_ALREADY_SET]: `The USDC mint is already set`,
     [BROT_MARKETS_ERROR__USDC_NOT_SET]: `The USDC mint is not set`,

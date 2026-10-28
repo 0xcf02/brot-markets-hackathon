@@ -4,16 +4,16 @@
  *          world, with the same verdict: not Open; the entry close, at it and a second before; the pause; the
  *          campaign's minimum; the signed entry total, a replay included; the signed return at the SDK's estimate
  *          and one basis point above it (so the estimate is the program's, to the basis point); and the lock, a
- *          price that reaches the target and the buffer around it. The metric slot and the side byte stay out: the
- *          builders derive the one and encode only YES or NO.
+ *          price that reaches the target and the buffer around it; and the Turbo's bound in the program's order (Sprint
+ *          28). The metric slot and the side byte stay out: the builders derive the one and encode only YES or NO.
  *          Filter: `bun test tests/ -t "checkJoin refuses what the program refuses"`.
- * Version: 0.1.0
- * Sprint:  05 (SDK)
+ * Version: 0.1.1 (Sprint 28: the Turbo)
+ * Sprint:  05 (SDK); 28
  */
 import { describe, expect, test } from "bun:test";
 import type { Address, KeyPairSigner } from "@solana/kit";
 
-import { checkJoin, decodeCampaign, decodeEntry, decodeGlobalConfig, errorName } from "@brot/sdk/read";
+import { checkJoin, decodeCampaign, decodeEntry, decodeGlobalConfig, errorName, turboSurcharge } from "@brot/sdk/read";
 
 import type { BrotErrorName } from "../brot/errors";
 import { BTC_PRICE, join, readCampaign } from "../brot/flows";
@@ -51,6 +51,7 @@ async function sdkVerdict(w: World, baker: KeyPairSigner, campaign: Address, a: 
     amount: a.amount,
     minReturnBps: a.minReturnBps ?? 0,
     expectedEntryTotal: a.expectedEntryTotal ?? 0n,
+    maxTurboLamports: a.maxTurboLamports ?? 0n,
   });
 }
 
@@ -105,6 +106,21 @@ describe("checkJoin refuses what the program refuses", () => {
     await parity(w, b, campaign, "ReturnBelowMinimum", no(3n * SOL, { minReturnBps: Number(other.estimateBps + 1n) }));
     await parity(w, b, campaign, "accepted", no(3n * SOL, { minReturnBps: Number(other.estimateBps) }));
     await parity(w, a, campaign, "accepted", yes(SOL, { expectedEntryTotal: SOL }));
+  });
+
+  test("the Turbo: a bound one lamport short, after the minimum and before the entry total (Sprint 28)", async () => {
+    const { w, campaign } = await joinWorld();
+    const baker = await fundedWallet(w);
+    const turbo = turboSurcharge(SOL, readCampaign(w, campaign).turbo_surcharge_bps as number);
+    expect(turbo).toBe(SOL / 20n);
+    await parity(w, baker, campaign, "BelowCampaignMinEntry", yes(MIN_ENTRY - 1n, { maxTurboLamports: 1n }));
+    await parity(w, baker, campaign, "TurboAboveMaxLamports", yes(SOL, { maxTurboLamports: turbo - 1n }));
+    // The Turbo comes before the signed entry total: a replay with a short bound names the bound.
+    const replay = { expectedEntryTotal: SOL, maxTurboLamports: turbo - 1n };
+    await parity(w, baker, campaign, "TurboAboveMaxLamports", yes(SOL, replay));
+    const joined = await parity(w, baker, campaign, "accepted", yes(SOL, { maxTurboLamports: turbo }));
+    expect(joined.ok && joined.turbo).toBe(turbo);
+    expect(readCampaign(w, campaign).turbo_yes).toBe(turbo);
   });
 
   test("the lock: a price that reaches the target, and the buffer around it", async () => {

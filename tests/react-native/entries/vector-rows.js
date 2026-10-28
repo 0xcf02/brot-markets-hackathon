@@ -1,19 +1,20 @@
 /**
- * Purpose: replays one line of either Rust vector file through `@brot/sdk/read`'s math: splits it into
+ * Purpose: replays one line of any of the three Rust vector files through `@brot/sdk/read`'s math: splits it into
  *          kind, inputs and expected output, and hands the inputs to the kind's row (rows-math.js,
- *          rows-snapshot.js). No formula is copied here.
- * Version: 0.0.1
- * Sprint:  05 (SDK and the devnet cycle): the React Native check (proposal section 3.2)
+ *          rows-snapshot.js, rows-turbo.js). No formula is copied here.
+ * Version: 0.0.2 (Sprint 28: the Turbo's rows)
+ * Sprint:  05 (SDK and the devnet cycle): the React Native check (proposal section 3.2); 28
  *
  * A line is `kind,inputs,outputs`, split on its first two commas only: inputs are `;`-separated and
  * an output may hold a tuple with a comma, such as `(2403614236, 0)`.
  */
 import { MATH_ROWS } from "./rows-math";
 import { SNAPSHOT_ROWS } from "./rows-snapshot";
+import { TURBO_ROWS } from "./rows-turbo";
 
-const ROWS = { ...MATH_ROWS, ...SNAPSHOT_ROWS };
+const ROWS = { ...MATH_ROWS, ...SNAPSHOT_ROWS, ...TURBO_ROWS };
 
-/** The kinds this runner replays, in the order the two files hold them. */
+/** The kinds this runner replays, in the order the three files hold them. */
 export const KINDS = Object.keys(ROWS);
 
 /** One line: its kind, the SDK's output and the Rust output. `null` for the header or a blank line. */

@@ -3,9 +3,9 @@
  *          address derived here: opening (`user_open_campaign`), joining (`user_join_campaign`) and
  *          resolving (`resolve_campaign`); and the random campaign id the retry guard needs (T17). The two free
  *          openings are in ./free-openings.ts, and the accounts all three share in ./opening-accounts.ts.
- * Version: 0.3.1 (Sprint 27: the join's SOL/USD account; 0.3.0, Sprint 25: a paid tier only, the opening's accounts
- *          shared; 0.2.0, Sprint 24: the tier argument and the question marker; 0.1.1, the sixth kind's curve config)
- * Sprint:  05 (SDK); 24; 25; 27
+ * Version: 0.3.2 (Sprint 28: the join's Turbo bound; 0.3.1, Sprint 27: the join's SOL/USD account; 0.3.0, Sprint 25:
+ *          a paid tier only, the opening's accounts shared; 0.2.0, Sprint 24: the tier argument and the question marker)
+ * Sprint:  05 (SDK); 24; 25; 27; 28
  *
  * A builder checks nothing a program rule decides: ../../read/validate/open-campaign.ts mirrors the
  * opening's rules for the preview, and the program decides (A-10).
@@ -78,7 +78,9 @@ export async function buildOpenCampaign(a: {
 /**
  * `user_join_campaign`. `joinIndex` is the baker's `join_count` before this join (0 for the first). Since Sprint 27 the
  * join reads the sponsored SOL/USD account for its USD value (V5-PROGRAM-SPEC 1.0.4 section 5.8): never refused on the
- * price's value, only on a wrong account, which a builder never passes.
+ * price's value, only on a wrong account, which a builder never passes. Since Sprint 28 a join may add the Turbo,
+ * `floor(amount × turbo_surcharge_bps ÷ 10,000)` paid on top from the baker's wallet, bounded by `maxTurboLamports`
+ * (V5-PROGRAM-SPEC 1.0.5 section 5.7); `turboSurcharge` gives the exact surcharge at the campaign's copied rate.
  */
 export async function buildJoinCampaign(a: {
   baker: TransactionSigner;
@@ -92,6 +94,8 @@ export async function buildJoinCampaign(a: {
   /** The baker's entry total before this join: the retry guard (A-9). */
   expectedEntryTotal: bigint;
   joinIndex: number;
+  /** The most Turbo surcharge the baker accepts on top of `amount` (Sprint 28); 0 or left out: no Turbo. */
+  maxTurboLamports?: bigint;
 }): Promise<Instruction> {
   return getUserJoinCampaignInstruction({
     baker: a.baker,
@@ -106,6 +110,7 @@ export async function buildJoinCampaign(a: {
     amount: a.amount,
     minReturnBps: a.minReturnBps,
     expectedEntryTotal: a.expectedEntryTotal,
+    maxTurboLamports: a.maxTurboLamports ?? 0n,
   });
 }
 

@@ -7,7 +7,8 @@
  *          collected with the fee, I12′; 0.1.1, Sprint 14: the contest
  *          dispatched, the share's reserve and claim, the events of each payout; Sprint 15: the held fee's settlement,
  *          the share and the close moved to invariant-close.ts)
- * Sprint:  04 (contract freeze, lane E); 14 (lane INV14); 15 (lane INV15, with Sprint 14 in one branch); 25; 27
+ * Sprint:  04 (contract freeze, lane E); 14 (lane INV14); 15 (lane INV15, with Sprint 14 in one branch); 25; 27;
+ *          28 (an entry's Turbo with its payout, the Turbo fee with the fee)
  */
 import { type Address } from "@solana/kit";
 
@@ -21,6 +22,7 @@ import { entryOf, expectFields, type Harness, type Plan } from "./invariant-harn
 import { planReview, REVIEW_KINDS, type ReviewOp } from "./invariant-review";
 import type { SealedSettleOp } from "./invariant-sealed-model";
 import { planSealedSettle } from "./invariant-sealed-settle";
+import { turboBack, turboFeeOf, turboLabel } from "./invariant-turbo";
 
 export const PAYOUT_KINDS = ["settle", "collect", "share", "prize", "close", "sealedSettle"] as const;
 export const SETTLE_KINDS = [...REVIEW_KINDS, ...CONTEST_KINDS, ...PAYOUT_KINDS] as const;
@@ -51,25 +53,33 @@ async function planPayout(h: Harness, op: PayoutOp, c: ModelCampaign, campaign: 
     case "settle": {
       const baker = h.bakers[op.baker].address;
       const { baker: payout, toFee } = c.snapshot ? entryParts(c, baker) : { baker: 0n, toFee: 0n };
+      // Sprint 28: the entry's Turbo, to the baker with its payout.
+      const turbo = turboBack(c, baker);
       // The Entry returns its own rent and the rent of every Join the tally closed into it.
       const rents = h.rent.entry + BigInt(c.joins.filter((j) => j.baker === baker).length) * h.rent.join;
       return {
         ixs: [settleEntryIx(await entryOf(h, campaign, baker), campaign, vault, baker as Address)],
         error: notFinal ?? (c.settled.has(baker) ? "AlreadySettled" : undefined),
         // Sprint 27: the refunded voucher principal goes to the fee vault, never to the baker (I20).
-        label: toFee > 0n ? `settle-voucher-${c.snapshot?.mode}` : undefined,
+        label: toFee > 0n ? `settle-voucher-${c.snapshot?.mode}` : turbo > 0n ? turboLabel(c, baker) : undefined,
         deltas: new Map<string, bigint>([
-          [vault, -(payout + toFee)],
-          [baker, payout + rents],
+          [vault, -(payout + toFee + turbo)],
+          [baker, payout + turbo + rents],
           [feeVault, toFee],
         ]),
         events: ["EntrySettled"],
-        verify: (events) => expectFields(events[0], { amount: [payout], voucher_to_fee: [toFee, "voucherToFee"] }),
+        verify: (events) =>
+          expectFields(events[0], {
+            amount: [payout],
+            voucher_to_fee: [toFee, "voucherToFee"],
+            turbo_amount: [turbo, "turboAmount"],
+          }),
         apply: () => {
           c.seq += 1n;
           c.ledger.push({ to: baker, amount: payout, kind: "entry" });
           if (toFee > 0n) c.ledger.push({ to: "fee", amount: toFee, kind: "voucher", of: baker });
-          c.paidOut += payout + toFee;
+          if (turbo > 0n) c.ledger.push({ to: baker, amount: turbo, kind: "turbo" });
+          c.paidOut += payout + toFee + turbo;
           h.feeVaultModel += toFee;
           c.settled.add(baker);
           if (c.settled.size === new Set(c.joins.map((j) => j.baker)).size) c.phase = "Settled";
@@ -88,9 +98,10 @@ async function planPayout(h: Harness, op: PayoutOp, c: ModelCampaign, campaign: 
           [vault, -amount],
           [feeVault, amount],
         ]),
-        label: house > 0n ? "collect-house" : undefined,
+        label: house > 0n ? "collect-house" : turboFeeOf(c) > 0n ? "collect-turbo" : undefined,
         events: ["FeeCollected"],
-        verify: (events) => expectFields(events[0], { house_share: [house, "houseShare"] }),
+        verify: (events) =>
+          expectFields(events[0], { house_share: [house, "houseShare"], turbo_fee: [turboFeeOf(c), "turboFee"] }),
         apply: () => {
           c.seq += 1n;
           c.feeMoved = true;

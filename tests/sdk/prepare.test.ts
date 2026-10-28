@@ -35,7 +35,13 @@ describe("a transaction is checked, built, simulated and summarised before it is
     expect(prepared.expectedEntryTotal).toBe(0n);
     expect(BigInt(prepared.minReturnBps)).toBe((prepared.check.estimateBps * 9_900n) / 10_000n);
     const rents = rentFor(w, ACCOUNT_LEN.join) + rentFor(w, ACCOUNT_LEN.entry);
-    expect(prepared.debit).toEqual({ amount: P.SOL, rents, networkFee: 5_000n, total: P.SOL + rents + 5_000n });
+    expect(prepared.debit).toEqual({
+      amount: P.SOL,
+      turbo: 0n,
+      rents,
+      networkFee: 5_000n,
+      total: P.SOL + rents + 5_000n,
+    });
     expect(prepared.simulation).toMatchObject({ ok: true, errorName: null });
     expect(prepared.simulation.events.map((e) => e.name)).toEqual(["EntryAdded"]);
     const { summary } = prepared;

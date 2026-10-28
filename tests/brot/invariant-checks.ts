@@ -5,7 +5,7 @@
  *          the invariant and the values that broke it.
  * Version: 0.1.5 (Sprint 26: the added prizes in I3′, I6′, I8′ and I17; 0.1.4, Sprint 27: vouchers in I3′ to I5′, I20,
  *          I21; 0.1.3, Sprint 25: I7′, I12′, I14′ and I18; 0.1.2, Sprint 24: I19; 0.1.1, Sprints 14 and 15)
- * Sprint:  04 (contract freeze, lane E); 14 (lane INV14); 15 (lane INV15); 24; 25; 26; 27
+ * Sprint:  04 (contract freeze, lane E); 14 (lane INV14); 15 (lane INV15); 24; 25; 26; 27; 28 (I16, invariant-turbo.ts)
  */
 import { booked, earlyJoins, joinedTotal, type ModelCampaign, sideTotal, sumOf } from "./invariant-model";
 import { shareDue, shareOf, winnersOf } from "./invariant-payouts";
@@ -20,6 +20,7 @@ import { stateCheck } from "./invariant-state";
 import { backOf, checkVouchers, VOUCHER_CHECKS } from "./invariant-voucher-checks";
 import { SPONSOR_CHECKS } from "./invariant-sponsor-checks";
 import { sponsorHeld, sponsorsOf } from "./invariant-sponsors";
+import { TURBO_CHECKS, turboDust } from "./invariant-turbo";
 
 type Check = (c: ModelCampaign, v: ChainView, h: Harness) => string | null;
 const ledgerTo = (c: ModelCampaign, kind: string) => c.ledger.filter((l) => l.kind === kind);
@@ -102,8 +103,9 @@ const i6: Check = (c, v, h) => {
   }
   if (c.phase !== "Settled" || !c.feeMoved || !c.prizeSettled || !c.shareSettled) return null;
   // A creator share held for a wallet that could not take it is not dust: close pays it to the rent payer. Nor are
-  // the added prizes' parts still held (Sprint 26): Brot's, for close; a pot part not yet returned.
-  const dust = booked(c) - c.reserved - sponsorHeld(c);
+  // the added prizes' parts still held (Sprint 26): Brot's, for close; a pot part not yet returned. The Turbo's dust is
+  // I16's, bounded on its own (Sprint 28, invariant-turbo.ts).
+  const dust = booked(c) - c.reserved - sponsorHeld(c) - turboDust(c);
   if (dust < 0n) return `dust ${dust} is negative`;
   if (c.snapshot?.mode !== "Split") return dust === 0n ? null : `dust ${dust} outside Split`;
   return dust < BigInt(Math.max(1, winnersOf(c))) ? null : `dust ${dust} not below ${winnersOf(c)} winners`;
@@ -196,7 +198,7 @@ const CHECKS: [number, Check][] = [
 
 /** Runs the per-campaign invariants, the sealed entry's too (Sprint 15); throws naming the first one that fails. */
 export function checkCampaign(c: ModelCampaign, v: ChainView, h: Harness, label: string) {
-  for (const [n, check] of [...CHECKS, ...SEALED_CHECKS, ...VOUCHER_CHECKS, ...SPONSOR_CHECKS]) {
+  for (const [n, check] of [...CHECKS, ...SEALED_CHECKS, ...VOUCHER_CHECKS, ...SPONSOR_CHECKS, ...TURBO_CHECKS]) {
     const failure = check(c, v, h);
     if (failure) throw new Error(`I${n} (${label}): ${failure}`);
   }
