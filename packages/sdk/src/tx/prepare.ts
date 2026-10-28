@@ -3,7 +3,8 @@
  *          chain's clock through the RPC; check them with the SDK's mirror of the program's rules; build the
  *          instruction from the checked inputs; summarise the very bytes the wallet signs; simulate; and show
  *          the whole debit (amount, rents, network fee) before the wallet. `ok` only when all of it passed.
- * Version: 0.4.0 (Sprint 28: the Turbo, its exact surcharge signed as the bound and counted in the debit; 0.3.0,
+ * Version: 0.4.1 (Sprint 28's review: a Turbo of 0 refused at the check, never signed; 0.4.0, Sprint 28: the Turbo,
+ *          its exact surcharge signed as the bound and counted in the debit; 0.3.0,
  *          Sprint 11: A-8, the deploy a client was built for is checked first when it names one)
  * Sprint:  05 (SDK); 28
  *
@@ -17,7 +18,6 @@ import { compileTransaction, type Address, type Transaction, type TransactionSig
 import { ACCOUNT_LEN, Side } from "../read/constants";
 import { decodeCampaign, decodeEntry, decodeGlobalConfig } from "../read/accounts";
 import { U32_MAX } from "../read/math/integers";
-import { turboSurcharge } from "../read/math/turbo";
 import { configAddress, entryAddress } from "../read/pdas";
 import { assertDeploy } from "../read/program-data";
 import { fetchRaw, readChainTime, rentExemptMinimum, type SolanaRpc } from "../read/rpc";
@@ -89,9 +89,9 @@ export async function prepareJoin(a: {
   const chain = await readChainTime(a.rpc);
   const config = decodeGlobalConfig(configRaw);
   const input = { campaign, config, entry, metric, chain, side: a.side, amount: a.amount };
-  // The campaign's rate never changes after its opening, so the exact surcharge is the bound the baker signs.
-  const maxTurboLamports = a.turbo ? turboSurcharge(a.amount, campaign.turboSurchargeBps) : 0n;
-  const check = checkJoin({ ...input, expectedEntryTotal: a.expectedEntryTotal, maxTurboLamports });
+  // The campaign's rate never changes after its opening, so the exact surcharge is the bound the baker signs; a Turbo
+  // asked for whose surcharge would be 0 stops here (`TurboTooSmall`), never signed as a bound of 0.
+  const check = checkJoin({ ...input, expectedEntryTotal: a.expectedEntryTotal, turbo: a.turbo ?? false });
   if (!check.ok) return { ok: false, stage: "check", check };
   const estimate = (check.estimateBps * BigInt(10_000 - slippageBps)) / 10_000n;
   const minReturnBps = Number(estimate > BigInt(U32_MAX) ? BigInt(U32_MAX) : estimate);
@@ -104,7 +104,7 @@ export async function prepareJoin(a: {
     minReturnBps,
     expectedEntryTotal: check.expectedEntryTotal,
     joinIndex: check.joinIndex,
-    maxTurboLamports,
+    maxTurboLamports: check.turbo,
   });
   const message = await messageFor(a.rpc, a.baker, ix);
   const transaction = compileTransaction(message);

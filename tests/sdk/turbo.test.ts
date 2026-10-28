@@ -5,7 +5,7 @@
  *          surcharge at the campaign's rate when the screen read it, the bound, what can leave the wallet); and the
  *          A-3 preparation of a join with the Turbo, its exact surcharge signed and counted in the debit, then landed.
  *          Filter: `bun test tests/ -t "the SDK's Turbo"`.
- * Version: 0.0.1
+ * Version: 0.0.2 (Sprint 28's review: the estimate from the entry's amount; a Turbo of 0 refused at the preparation)
  * Sprint:  28 (the Turbo pool)
  */
 import { afterEach, describe, expect, test } from "bun:test";
@@ -14,10 +14,11 @@ import { createSolanaRpc, generateKeyPairSigner, signTransactionMessageWithSigne
 import { BrotRefusal, decodeCampaign, Side, turboOf, turboReturnEstimate, turboSurcharge } from "@brot/sdk/read";
 import * as T from "@brot/sdk/tx";
 
-import { openedCampaign, readCampaign } from "../brot/flows";
+import { DEFAULT_LIMITS, openedCampaign, readCampaign } from "../brot/flows";
+import * as I from "../brot/instructions";
 import { openingWorld } from "../brot/opening";
 import * as P from "../brot/program";
-import { accountData } from "../brot/setup";
+import { accountData, expectOk, send } from "../brot/setup";
 import { startFakeRpc, type FakeRpc } from "./fake-rpc";
 import { ready } from "./prepared";
 
@@ -50,25 +51,35 @@ describe("the SDK's Turbo", () => {
       poolNo: 0n,
       turboYes: yes,
       turboNo: no,
+      turboSurchargeBps: 500,
       turboFeeBps: 2_000,
     });
     const withPots = (p: ReturnType<typeof pools>) => ({ ...p, poolYes: 100n * SOL, poolNo: 100n * SOL });
-    // US$5 of Turbo on a US$100 entry, everyone with Turbo: the other entries already in, this one makes the side's.
+    // US$5 of Turbo on a US$100 entry, everyone with Turbo: the other entries already in; this entry's own surcharge,
+    // 5% of its amount, is added to its side's Turbo by the estimate itself (Sprint 28's review).
     const cases: [bigint, bigint, bigint][] = [
       [75n, 20n, 6n],
       [45n, 50n, 9n],
       [15n, 80n, 21n],
     ];
     for (const [mine, theirs, back] of cases) {
-      const estimate = turboReturnEstimate(withPots(pools(mine, theirs)), Side.Yes, 100n, 5n);
+      const estimate = turboReturnEstimate(withPots(pools(mine, theirs)), Side.Yes, 100n);
+      expect(estimate.turbo).toBe(5n);
       expect(estimate.ifWins).toBe(back);
       expect(estimate.ifLoses).toBe(0n);
     }
     // One side empty: one-sided, every Turbo back whole either way.
-    expect(turboReturnEstimate(pools(10n, 0n), Side.Yes, SOL, 5n)).toEqual({ ifWins: 5n, ifLoses: 5n });
+    const whole = SOL / 20n;
+    expect(turboReturnEstimate(pools(10n, 0n), Side.Yes, SOL)).toEqual({ turbo: whole, ifWins: whole, ifLoses: whole });
     // No Turbo on the other side: a loss shares the losers' Turbo less Brot's 20%.
-    expect(turboReturnEstimate(withPots(pools(95n, 0n)), Side.Yes, 100n, 5n)).toEqual({ ifWins: 5n, ifLoses: 4n });
-    expect(turboReturnEstimate(withPots(pools(5n, 5n)), Side.No, 100n, 0n)).toEqual({ ifWins: 0n, ifLoses: 0n });
+    const lone = { turbo: 5n, ifWins: 5n, ifLoses: 4n };
+    expect(turboReturnEstimate(withPots(pools(95n, 0n)), Side.Yes, 100n)).toEqual(lone);
+    // An entry too small for a lamport of Turbo has none to estimate.
+    const none = { turbo: 0n, ifWins: 0n, ifLoses: 0n };
+    expect(turboReturnEstimate(withPots(pools(5n, 5n)), Side.No, 19n)).toEqual(none);
+    // The amount moves the estimate: twice the entry, twice its Turbo, a larger share of the losing side's.
+    const twice = turboReturnEstimate(withPots(pools(45n, 50n)), Side.Yes, 200n);
+    expect(twice).toEqual({ turbo: 10n, ifWins: (10n * (55n + 50n - 10n)) / 55n, ifLoses: 0n });
   });
 
   test("the summary names the Turbo and its bound, and counts it in what can leave the wallet", async () => {
@@ -122,5 +133,18 @@ describe("the SDK's Turbo", () => {
     const signed = await signTransactionMessageWithSigners(prepared.message);
     expect(w.client.svm.sendTransaction(signed).toString()).not.toContain("err");
     expect(readCampaign(w, campaign)).toMatchObject({ pool_no: amount, turbo_no: turbo });
+  });
+
+  test("a Turbo asked for whose surcharge would be 0 is refused, never signed as a bound of 0", async () => {
+    const w = await openingWorld();
+    expectOk(await send(w, [await I.setLimitsIx(w.admin, { ...DEFAULT_LIMITS, turbo_surcharge_bps: 0 })]));
+    const { campaign } = await openedCampaign(w, w.creator);
+    rpc = startFakeRpc(w);
+    const ask = { rpc: createSolanaRpc(rpc.url), baker: w.creator, campaign, side: Side.Yes, amount: SOL };
+    const refused = await T.prepareJoin({ ...ask, turbo: true });
+    if (refused.ok || refused.stage !== "check") throw new Error("the Turbo of 0 was not refused at the check");
+    expect(refused.check.refusal.errorName).toBe("TurboTooSmall");
+    // Without the Turbo the same join prepares, with no Turbo in its debit.
+    expect(ready(await T.prepareJoin(ask)).debit.turbo).toBe(0n);
   });
 });

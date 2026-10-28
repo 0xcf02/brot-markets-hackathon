@@ -4,7 +4,7 @@
  *          stored entry's Turbo, and a live estimate of the Turbo's return from the pool totals. Mirrors
  *          programs/brot-markets/src/math/turbo.rs, `turbo_of` in instructions/entries/join_rules.rs and
  *          instructions/settlement/turbo.rs.
- * Version: 0.0.1
+ * Version: 0.0.2 (Sprint 28's review: the estimate takes the entry's own surcharge from its amount)
  * Sprint:  28 (the Turbo pool)
  *
  * The Turbo is kept apart from the main pot: no tie zone, viability rule or one-sided fee reads it. In a Split Brot
@@ -115,31 +115,36 @@ export function turboOwed(c: Campaign, entry: Entry): bigint {
   return entryTurbo(c.settleMode, c.outcome === Outcome.No ? Side.No : Side.Yes, snap, turboOfEntry(entry));
 }
 
-/** The campaign's totals a Turbo estimate reads: the pools and the Turbo per side, and the copied fee rate. */
+/** The campaign's totals a Turbo estimate reads: the pools and the Turbo per side, and the copied rates. */
 export type TurboPools = {
   poolYes: bigint;
   poolNo: bigint;
   turboYes: bigint;
   turboNo: bigint;
+  turboSurchargeBps: number;
   turboFeeBps: number;
 };
 
 /**
- * A live estimate of what a new entry's Turbo `turbo` on `side` returns, from the pool totals as they stand after it:
- * if its side wins and if it loses, as the campaign would settle now. With no entry on the other side the pot would be
- * one-sided and every Turbo comes back whole. An estimate: the pools move until entries close, and the main pot's
- * viability rule (which can make a thin split one-sided, where the Turbo also comes back whole) is not applied here.
+ * A live estimate of what a new entry of `amount` on `side` gets back of its Turbo: `turbo`, its surcharge at the
+ * campaign's copied rate, and what it returns if its side wins and if it loses, from the pool totals as they stand
+ * with this entry and its Turbo added, as the campaign would settle now. With no entry on the other side the pot would
+ * be one-sided and every Turbo comes back whole.
+ *
+ * It is an estimate, and it does NOT apply the main pot's viability rule [PROP]: a split whose losing side is too small
+ * to pay its fees settles one-sided, where every Turbo comes back whole, but this estimate still shows that pot as a
+ * split. The pools also move until entries close.
  */
 export function turboReturnEstimate(
   pools: TurboPools,
   side: Side,
   amount: bigint,
-  turbo: bigint,
-): { ifWins: bigint; ifLoses: bigint } {
-  [pools.poolYes, pools.poolNo, pools.turboYes, pools.turboNo, amount, turbo].forEach((v) => argU64(v, "amount"));
+): { turbo: bigint; ifWins: bigint; ifLoses: bigint } {
+  [pools.poolYes, pools.poolNo, pools.turboYes, pools.turboNo, amount].forEach((v) => argU64(v, "amount"));
+  const turbo = turboSurcharge(amount, pools.turboSurchargeBps);
   const [mine, theirs] = side === Side.Yes ? [pools.turboYes, pools.turboNo] : [pools.turboNo, pools.turboYes];
   const otherPool = side === Side.Yes ? pools.poolNo : pools.poolYes;
-  if (otherPool === 0n || turbo === 0n) return { ifWins: turbo, ifLoses: turbo };
+  if (otherPool === 0n || turbo === 0n) return { turbo, ifWins: turbo, ifLoses: turbo };
   const mineAfter = toU64(mine + turbo);
   const entry: EntryTurbo =
     side === Side.Yes
@@ -149,6 +154,7 @@ export function turboReturnEstimate(
   const wins = turboSnapshot(SettleMode.Split, mineAfter, theirs, pools.turboFeeBps);
   const loses = turboSnapshot(SettleMode.Split, theirs, mineAfter, pools.turboFeeBps);
   return {
+    turbo,
     ifWins: entryTurbo(SettleMode.Split, side, wins, entry),
     ifLoses: entryTurbo(SettleMode.Split, other, loses, entry),
   };

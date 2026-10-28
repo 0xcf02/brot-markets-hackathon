@@ -3,7 +3,8 @@
  *          campaign, the config, the baker's entry, the metric account and the chain's clock, the first
  *          refusal the program would return, or the return estimate the join will be checked against.
  *          Mirrors programs/brot-markets/src/instructions/entries/join_campaign.rs and join_lock.rs.
- * Version: 0.2.0 (Sprint 28: the Turbo, `turbo_of` in join_rules.rs; 0.1.1, Sprint 26: the estimate counts the added
+ * Version: 0.2.1 (Sprint 28's review: a Turbo asked for at a surcharge of 0 is refused; 0.2.0, Sprint 28: the Turbo,
+ *          `turbo_of` in join_rules.rs; 0.1.1, Sprint 26: the estimate counts the added
  *          prizes' pot parts in R, as join_core.rs does)
  * Sprint:  05 (SDK); 26; 28
  *
@@ -18,7 +19,8 @@ import type { Campaign, Entry, GlobalConfig } from "../accounts";
 import { entryTotal } from "../accounts";
 import { joinBufferRefuses, joinPriceReading, outcomeKnowable } from "../knowable";
 import { estimateReturnBps } from "../math/payout";
-import { turboOf } from "../math/turbo";
+import { maxBig } from "../math/integers";
+import { turboOf, turboSurcharge } from "../math/turbo";
 import type { FetchedAccount } from "../quote";
 import type { ChainTime } from "../rpc";
 
@@ -36,6 +38,12 @@ export type JoinCheckInput = {
   expectedEntryTotal?: bigint;
   /** The most Turbo surcharge the client signs for (Sprint 28); 0 or left out: no Turbo. */
   maxTurboLamports?: bigint;
+  /**
+   * The Turbo asked for at its exact surcharge (Sprint 28's review): the bound is the surcharge at the campaign's
+   * rate, and a surcharge of 0 is refused (`TurboTooSmall`), never signed as a bound of 0. Overrides
+   * `maxTurboLamports`.
+   */
+  turbo?: boolean;
 };
 
 export type JoinCheck =
@@ -62,7 +70,10 @@ function check(input: JoinCheckInput): Extract<JoinCheck, { ok: true }> {
   if (input.config.operatingLevel !== OperatingLevel.Normal) refuse("JoinWhilePaused");
   if (input.amount < campaign.minEntryLamports) refuse("BelowCampaignMinEntry");
   const features = input.config.switches.featuresEnabled;
-  const turbo = turboOf(input.maxTurboLamports ?? 0n, input.amount, campaign.turboSurchargeBps, features);
+  const rate = campaign.turboSurchargeBps;
+  // An asked-for Turbo whose surcharge would be 0 is refused as the program refuses it, the switch first.
+  const asked = input.turbo ? maxBig(turboSurcharge(input.amount, rate), 1n) : undefined;
+  const turbo = turboOf(asked ?? input.maxTurboLamports ?? 0n, input.amount, rate, features);
   const total = entryTotal(input.entry);
   if ((input.expectedEntryTotal ?? total) !== total) refuse("EntryTotalMismatch");
   const isFirst = (input.entry?.isFirst ?? false) || campaign.poolYes + campaign.poolNo === 0n;
