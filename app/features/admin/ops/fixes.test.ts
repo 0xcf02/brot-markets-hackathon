@@ -28,7 +28,7 @@ import { pendingLines } from "../crumbs/pending";
 import { describeProposal, sha256Hex } from "./chain-act";
 import { draftMismatch } from "./draft-check";
 import { onListAt } from "../kols/grant";
-import { LEDGER_HIT_KEYS, ledgerHitKeys, takeLedgerSlot } from "./ledger-route";
+import { createLedgerLimiter, LEDGER_HIT_KEYS } from "./ledger-route";
 import { bdsSlice, kolsSlice } from "./slices";
 
 const ADMIN = address(`${"1".repeat(31)}A`);
@@ -112,14 +112,14 @@ describe("the fix round, panel side", () => {
   });
 
   test("the site's limiter forgets a wallet a minute after its last request, and keeps at most its cap", () => {
-    expect(takeLedgerSlot("old-wallet", 3_000_000_000)).toBe(true);
-    const before = ledgerHitKeys();
-    takeLedgerSlot("new-wallet", 3_000_000_061);
-    expect(ledgerHitKeys()).toBeLessThanOrEqual(before);
-    const t = 4_000_000_000; // a minute past every earlier wallet: they are swept first
-    for (let i = 0; i < LEDGER_HIT_KEYS; i += 1) takeLedgerSlot(`wallet-${i}`, t);
-    expect(ledgerHitKeys()).toBe(LEDGER_HIT_KEYS);
-    expect(takeLedgerSlot("one-too-many", t)).toBe(false);
+    const limiter = createLedgerLimiter(); // its own: no other test shares it
+    expect(limiter.take("old-wallet", 3_000_000_000)).toBe(true);
+    limiter.take("new-wallet", 3_000_000_061);
+    expect(limiter.size()).toBe(1);
+    const t = 4_000_000_000;
+    for (let i = 0; i < LEDGER_HIT_KEYS; i += 1) limiter.take(`wallet-${i}`, t);
+    expect(limiter.size()).toBe(LEDGER_HIT_KEYS);
+    expect(limiter.take("one-too-many", t)).toBe(false);
   });
 
   test("a KOL is on the list from its effective time, until removed", () => {

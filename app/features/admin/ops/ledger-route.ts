@@ -9,8 +9,9 @@
  *          without it. The five: a record's draft (no signature: the text to sign), a signed record, a request's text,
  *          a subject's private fields by a signed request, and the voucher batch's lines (the voucher authority's
  *          signed request; the ledger checks that wallet). The ledger's refusal keeps its status and sentence.
- *          Since the fix round the limiter's map is pruned each minute and capped.
- * Version: 0.2.0 (the fix round)
+ *          Since the fix round the limiter's map is pruned each minute and capped; since the CI fix a limiter is an
+ *          object (`createLedgerLimiter`), the process's shared by every request, a test's own per case.
+ * Version: 0.2.1 (the CI fix: an injectable limiter)
  * Sprint:  33 (the team panel for v5)
  */
 import { NextResponse } from "next/server";
@@ -26,6 +27,8 @@ export type LedgerDeps = {
   session: () => Promise<AdminSession | null>;
   now?: () => number;
   fetcher?: typeof fetch;
+  /** The per-wallet limiter; the process's own when absent. A test gives each case a fresh one (CI fix). */
+  limiter?: LedgerLimiter;
 };
 
 const PATHS = [
@@ -40,28 +43,36 @@ const MAX_BODY = 4_096;
 export const LEDGER_PER_MINUTE = 30;
 
 const refuse = (status: number, code: string, message: string) => reply({ error: { code, message } }, status);
-const hits = new Map<string, number[]>();
 
 /** The session wallets the limiter keeps at most (the fix round) [PROP]; the team's list is far shorter. */
 export const LEDGER_HIT_KEYS = 1_000;
-let sweptAt = 0;
 
-/** One more request of `wallet` at `now` fits the minute's limit, and is counted; false when it does not. */
-export function takeLedgerSlot(wallet: string, now: number): boolean {
-  if (now - sweptAt >= 60) {
-    // Every wallet whose last request is a minute old leaves the map (the fix round: pruned and capped).
-    for (const [w, times] of hits) if ((times.at(-1) ?? 0) <= now - 60) hits.delete(w);
-    sweptAt = now;
-  }
-  if (!hits.has(wallet) && hits.size >= LEDGER_HIT_KEYS) return false;
-  const recent = (hits.get(wallet) ?? []).filter((t) => t > now - 60);
-  if (recent.length >= LEDGER_PER_MINUTE) return (hits.set(wallet, recent), false);
-  hits.set(wallet, [...recent, now]);
-  return true;
+export type LedgerLimiter = { take(wallet: string, now: number): boolean; size(): number };
+
+/** A per-wallet limiter of its own: its map pruned each minute and capped (the fix round). */
+export function createLedgerLimiter(): LedgerLimiter {
+  const hits = new Map<string, number[]>();
+  let sweptAt = 0;
+  return {
+    /** One more request of `wallet` at `now` fits the minute's limit, and is counted; false when it does not. */
+    take(wallet, now) {
+      if (now - sweptAt >= 60 || now < sweptAt) {
+        // Every wallet whose last request is a minute old leaves the map; a clock set back sweeps too.
+        for (const [w, times] of hits) if ((times.at(-1) ?? 0) <= now - 60 || (times.at(-1) ?? 0) > now) hits.delete(w);
+        sweptAt = now;
+      }
+      if (!hits.has(wallet) && hits.size >= LEDGER_HIT_KEYS) return false;
+      const recent = (hits.get(wallet) ?? []).filter((t) => t > now - 60);
+      if (recent.length >= LEDGER_PER_MINUTE) return (hits.set(wallet, recent), false);
+      hits.set(wallet, [...recent, now]);
+      return true;
+    },
+    size: () => hits.size,
+  };
 }
 
-/** How many session wallets the limiter keeps now (a test's view). */
-export const ledgerHitKeys = () => hits.size;
+/** The process's limiter, which every request of the site's server shares. */
+const processLimiter = createLedgerLimiter();
 
 /** The wallet a signed body names: a record's `signer`, a request's second line, a request ask's `wallet`. */
 function namedWallet(path: string, body: Record<string, unknown>): string | null {
@@ -79,7 +90,8 @@ export async function handleLedger(request: Request, path: string, deps: LedgerD
   if (!session) return refuse(401, "signed_out", "Your team session ended: sign in again");
   if (!settings.ledger) return refuse(503, "ledger_off", "The ledger is not configured on this server");
   if (!PATHS.some((p) => p.test(path))) return refuse(404, "not_found", "No such ledger route");
-  if (!takeLedgerSlot(session.wallet, (deps.now ?? (() => Math.floor(Date.now() / 1_000)))()))
+  const now = (deps.now ?? (() => Math.floor(Date.now() / 1_000)))();
+  if (!(deps.limiter ?? processLimiter).take(session.wallet, now))
     return refuse(429, "rate_limited", "Too many ledger requests: wait a minute");
   const text = await request.text().catch(() => "");
   if (new TextEncoder().encode(text).length > MAX_BODY) return refuse(400, "invalid", "At most 4 KB");

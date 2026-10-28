@@ -10,7 +10,7 @@
 import { describe, expect, test } from "bun:test";
 
 import type { AdminSettings } from "../access/settings";
-import { handleLedger, LEDGER_PER_MINUTE, type LedgerDeps } from "./ledger-route";
+import { createLedgerLimiter, handleLedger, LEDGER_PER_MINUTE, type LedgerDeps } from "./ledger-route";
 
 const WALLET = `${"1".repeat(31)}T`;
 const OTHER = `${"1".repeat(31)}U`;
@@ -28,6 +28,7 @@ const deps = (over: Partial<LedgerDeps> = {}, answer = { status: 200, body: { se
   return {
     seen,
     deps: {
+      limiter: createLedgerLimiter(),
       settings: () => S,
       session: async () => ({ wallet: WALLET, expiresAt: 0 }),
       now: () => clock,
