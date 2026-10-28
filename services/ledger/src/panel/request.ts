@@ -8,8 +8,10 @@
  *          before (kept until it expires; a restart forgets them and the window refuses old ones anyway), and signed by
  *          the wallet it names (Ed25519 over its UTF-8 bytes). Its payload is canonical JSON on one line. Unlike a
  *          record, the text is never kept: a private field it carries (a name) is written beside the log and the signer
- *          is kept as an operator id, so an erasure leaves nothing behind. Holds no key.
- * Version: 0.1.0
+ *          is kept as an operator id, so an erasure leaves nothing behind. Since the fix round the signature is
+ *          checked before a nonce is kept, the map is pruned and capped, and a `private.set`'s nonce is also written in
+ *          its registry's file with the change (writes.ts), so a restart cannot replay one. Holds no key.
+ * Version: 0.2.0 (the fix round: verify first, the cap)
  * Sprint:  33 (the team panel for v5)
  */
 import { randomBytes } from "node:crypto";
@@ -32,6 +34,8 @@ export type PanelRequest = {
 /** How long a request may be signed and sent back, and how far ahead a clock may be, in seconds [PROP]. */
 export const REQUEST_SECONDS = 300;
 export const REQUEST_AHEAD = 60;
+/** The verified nonces kept in memory at most [PROP]; a `private.set`'s nonce is also kept in its file (writes.ts). */
+export const MAX_NONCES = 10_000;
 
 const STATEMENTS: Record<Purpose, string> = {
   "private.set": "Set a registry entry's private fields in the Brot ledger. This moves no SOL.",
@@ -97,11 +101,15 @@ export function createRequestVerifier(now: () => number) {
     if (expect.subject !== undefined && r.subject !== expect.subject) throw new RequestRefused("another subject");
     const t = now();
     if (r.issuedAt < t - REQUEST_SECONDS || r.issuedAt > t + REQUEST_AHEAD) throw new RequestRefused("expired");
-    for (const [n, until] of used) if (until <= t) used.delete(n);
     if (used.has(r.nonce)) throw new RequestRefused("the nonce was used");
-    used.set(r.nonce, r.issuedAt + REQUEST_SECONDS + REQUEST_AHEAD); // tried once, whatever comes next
+    // The signature first (the fix round): a forged request never takes a nonce's place in the map.
     if (!(await signedBy({ message: signed.message, signer: r.wallet, signature: signed.signature })))
       throw new RequestRefused("the signature");
+    for (const [n, until] of used) if (until <= t) used.delete(n);
+    // Checked again after the await, then taken: two copies of one request in flight pass once.
+    if (used.has(r.nonce)) throw new RequestRefused("the nonce was used");
+    if (used.size >= MAX_NONCES) throw new RequestRefused("too many requests in the window");
+    used.set(r.nonce, r.issuedAt + REQUEST_SECONDS + REQUEST_AHEAD);
     return r;
   };
 }

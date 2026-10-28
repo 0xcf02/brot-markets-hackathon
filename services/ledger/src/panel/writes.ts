@@ -7,8 +7,10 @@
  *          the signer kept in the log; an erasure through bd/private.ts's `erasePrivate`; and a subject's private fields
  *          (a name, a contact, a contract reference, a logo) set by a signed request (panel/request.ts), kept beside the
  *          log with the signer as an operator id (`key:` and the address's first 12 characters, never a name). Every
- *          write needs a signer on LEDGER_RECORD_SIGNERS: an empty list writes nothing. Holds no key.
- * Version: 0.1.0
+ *          write needs a signer on LEDGER_RECORD_SIGNERS: an empty list writes nothing. Since the fix round a record's
+ *          kind and subject are read by `recordOfText`; a name set after an erasure needs a `private.consent` record
+ *          after it; and each `private.set` nonce is kept in the file with the change. Holds no key.
+ * Version: 0.2.0 (the fix round)
  * Sprint:  33 (the team panel for v5)
  */
 import { z } from "zod";
@@ -16,11 +18,11 @@ import { z } from "zod";
 import { erasePrivate, setPrivate } from "../bd/private";
 import { appendBdRecord, BD_BODIES, bdRegistryOf } from "../bd/registry";
 import { appendSponsorRecord, SPONSOR_BODIES } from "../bd/sponsors";
-import { readRecords } from "../record-rows";
+import { readRecords, recordOfText } from "../record-rows";
 import { nextLink, RecordRefused, recordText, type SignedRecord } from "../records";
 import type { Store } from "../store";
 import { appendKolRecord, KOL_BODIES } from "./kols";
-import type { PanelRequest } from "./request";
+import { REQUEST_AHEAD, REQUEST_SECONDS, type PanelRequest } from "./request";
 
 export type RegistryDomain = "bd" | "sponsors" | "levain";
 export type Registries = { bd: Store; sponsors: Store; levain: Store };
@@ -82,11 +84,11 @@ export async function writeRecord(
     if (domain === "sponsors") return appendSponsorRecord(store, bdRegistryOf(files.bd), r, opts);
     return appendKolRecord(store, r, opts);
   };
-  const kind = /"kind":"([a-z.]+)"/.exec(r.message)?.[1];
-  const subject = /"subject":"([a-z0-9-]+)"/.exec(r.message)?.[1];
-  if (kind === "private.erased" && subject !== undefined) {
+  // The record as the registry reads it (the fix round: never a pattern over the signed text).
+  const record = recordOfText(r.message);
+  if (record?.kind === "private.erased" && typeof record.subject === "string") {
     if (!options.authorized(r.signer)) throw new RecordRefused("the signer may not write this record");
-    return erasePrivate(store, subject, r, append);
+    return erasePrivate(store, record.subject, r, append);
   }
   return append();
 }
@@ -111,7 +113,21 @@ export function writePrivate(
   const fields = PrivatePayload.safeParse(request.payload);
   if (!fields.success) throw new RecordRefused(`the fields: ${fields.error.issues[0]?.message}`);
   const store = files[domain];
-  if (!readRecords(store).some((r) => r.subject === request.subject))
-    throw new RecordRefused(`${request.subject} is not in the ${domain} registry`);
-  setPrivate(store, request.subject, fields.data, { by: `key:${request.wallet.slice(0, 12)}`, now: o.now });
+  const own = readRecords(store).filter((r) => r.subject === request.subject);
+  if (own.length === 0) throw new RecordRefused(`${request.subject} is not in the ${domain} registry`);
+  // After an erasure, a name comes back only with a new consent recorded after it (the fix round).
+  const last = own.filter((r) => r.kind === "private.erased" || r.kind === "private.consent").at(-1);
+  if (last?.kind === "private.erased")
+    throw new RecordRefused(`${request.subject}'s fields were erased: record a new consent (private.consent) first`);
+  store.tx(() => {
+    store.db.run("DELETE FROM used_requests WHERE until <= ?", [o.now]);
+    // The nonce kept with the change, in the same transaction: a restart never lets this signed text apply again.
+    if (store.db.query("SELECT 1 FROM used_requests WHERE nonce = ?").get(request.nonce))
+      throw new RecordRefused("this signed request was already used");
+    store.db.run("INSERT INTO used_requests (nonce, until) VALUES (?, ?)", [
+      request.nonce,
+      request.issuedAt + REQUEST_SECONDS + REQUEST_AHEAD,
+    ]);
+    setPrivate(store, request.subject, fields.data, { by: `key:${request.wallet.slice(0, 12)}`, now: o.now });
+  });
 }

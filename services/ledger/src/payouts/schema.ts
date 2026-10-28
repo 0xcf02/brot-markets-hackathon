@@ -12,18 +12,20 @@
  *          other sender is kept as evidence and never counted (`accepted` 0). And each line and funding has its asset
  *          (decision D, Ronaldo 2026-10-25): `sol` in lamports, or `usdc` in base units for the BD's fixed pay, with the
  *          receiving token account; a batch keeps its USDC mint and total, its funding the USDC asked.
- * Version: 0.1.0 (ledger version 2, the fix round)
+ *          Version 3 (Sprint 33's fix round, before any install): each batch keeps its plan file's text, which the
+ *          team panel hands to the batch's signer (its SHA-256 is `plan_sha256`).
+ * Version: 0.2.0 (ledger version 3: the plan's text; 0.1.0, version 2)
  * Sprint:  31 (the payout pipeline)
  */
 
-export const PAYOUT_VERSION = 2;
+export const PAYOUT_VERSION = 3;
 
 export const PAYOUT_SCHEMA: readonly string[] = [
   `CREATE TABLE batches (
     batch INTEGER PRIMARY KEY, payer TEXT NOT NULL, statement TEXT NOT NULL, as_of_slot TEXT NOT NULL,
     rent_min TEXT NOT NULL, total TEXT NOT NULL, prepared_at INTEGER NOT NULL, lines_digest TEXT NOT NULL,
     plan_sha256 TEXT NOT NULL, not_after INTEGER NOT NULL, prepare_slot TEXT NOT NULL, multisig TEXT NOT NULL,
-    usdc_mint TEXT, usdc_total TEXT NOT NULL)`,
+    usdc_mint TEXT, usdc_total TEXT NOT NULL, plan_text TEXT)`,
   `CREATE TABLE payouts (
     id INTEGER PRIMARY KEY, batch INTEGER NOT NULL, idx INTEGER NOT NULL, wallet TEXT NOT NULL, amount TEXT NOT NULL,
     asset TEXT NOT NULL CHECK (asset IN ('sol', 'usdc')),

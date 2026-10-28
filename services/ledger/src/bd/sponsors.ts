@@ -5,7 +5,7 @@
  *          wallet one sponsor's at a time) and the BD that brought it, each version in force from its effective time
  *          (the ledger's own time of the record plus `REGISTRY_DELAY`, record-rows.ts) until the next. Kinds:
  *          `sponsor.register`, `sponsor.update` (wallets and BD replaced from then; a BD of null ends the BD's part)
- *          and `private.erased`. The name and the logo live outside the chain (bd/private.ts). `appendSponsorRecord`
+ *          `private.erased` and `private.consent` (a new consent after an erasure, Sprint 33's fix round). The name and the logo live outside the chain (bd/private.ts). `appendSponsorRecord`
  *          refuses an id used twice, an update of an unknown sponsor, a wallet another sponsor holds, a BD the BD
  *          registry does not hold or that ended, and a record signed by a wallet of the BD it names (the second
  *          review).
@@ -35,6 +35,7 @@ export const SPONSOR_BODIES = {
   "sponsor.register": Version,
   "sponsor.update": Version,
   "private.erased": z.object({}).strict(),
+  "private.consent": z.object({}).strict(),
 } as const;
 
 export type SponsorVersion = { from: number; wallets: string[]; bd: string | null; signer: string };
@@ -80,7 +81,9 @@ export async function appendSponsorRecord(
   const parsed = schema.safeParse(record.body);
   if (!parsed.success) throw new RecordRefused(`the ${record.kind} body: ${parsed.error.issues[0]?.message}`);
   const reg = sponsorRegistryOf(store);
-  if (record.kind !== "private.erased") {
+  if (record.kind === "private.consent" && !reg.has(record.subject))
+    throw new RecordRefused(`${record.subject} is not registered`);
+  if (record.kind !== "private.erased" && record.kind !== "private.consent") {
     const body = parsed.data as { wallets: string[]; bd: string | null };
     const known = reg.has(record.subject);
     if (record.kind === "sponsor.register" && known) throw new RecordRefused(`${record.subject} is already registered`);

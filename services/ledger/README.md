@@ -203,7 +203,9 @@ session log.
 
 ## The team panel's routes (Sprint 33)
 
-Behind `LEDGER_ADMIN_TOKEN` (the site's server holds it as `ADMIN_LEDGER_TOKEN`), under `/internal/v1/panel/`
+Behind `LEDGER_PANEL_TOKEN`, a token of their own that must differ from `LEDGER_ADMIN_TOKEN` (the site's server holds
+it as `ADMIN_LEDGER_TOKEN`), under `/internal/v1/panel/`; the overview is asked `?as=<the signed-in wallet>` and cut by
+its role (`src/panel/views.ts`)
 (`src/panel/`): `GET overview` (the BD, sponsor and KOL registries with who entered each change, the payout batches read
 from the payout ledgers opened read-only, the BD wallets changed since the last BD batch, the week's outflows, the
 Crumbs fund's closed weeks in totals, and the statements when `LEDGER_INDEXER_PATH` is set); `POST records/<domain>/draft`

@@ -52,12 +52,22 @@ function registries(files: Registries) {
   return { bds, sponsors, kols, reg };
 }
 
-type BatchRow = { batch: number; payer: string; prepared_at: number; total: string; usdc_total: string };
+type BatchRow = {
+  batch: number;
+  payer: string;
+  prepared_at: number;
+  total: string;
+  usdc_total: string;
+  plan_text: string | null;
+  plan_sha256: string;
+};
 const sumOf = (rows: { amount: string }[]) => rows.reduce((s, r) => s + BigInt(r.amount), 0n).toString();
 
 function batchesOf(name: ProgramName, ledger: Store) {
   const batches = ledger.db
-    .query("SELECT batch, payer, prepared_at, total, usdc_total FROM batches ORDER BY batch DESC LIMIT 12")
+    .query(
+      "SELECT batch, payer, prepared_at, total, usdc_total, plan_text, plan_sha256 FROM batches ORDER BY batch DESC LIMIT 12",
+    )
     .all() as BatchRow[];
   return batches.map((b) => {
     const rows = ledger.db.query("SELECT status, asset, amount FROM payouts WHERE batch = ?").all(b.batch) as {
@@ -84,6 +94,8 @@ function batchesOf(name: ProgramName, ledger: Store) {
       funding_arrived: sumOf(arrived.filter((a) => a.asset === "sol")),
       // The vouchers' report is totals only by its own rule (payouts/report.ts).
       ...(b === batches[0] && rows.length > 0 ? { report: publicReport(ledger, PROGRAMS[name], b.batch) } : {}),
+      // The signing file of the latest batch, for its signer only (panel/views.ts cuts it for anyone else).
+      ...(b === batches[0] && b.plan_text !== null ? { plan: b.plan_text, plan_sha256: b.plan_sha256 } : {}),
     };
   });
 }

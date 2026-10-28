@@ -3,7 +3,7 @@
  *          keep in the admin panel's KOLs page"; Sprint 33), kept in `levain.sqlite`'s team-signed record log
  *          (records.ts) and projected from it: each KOL by an opaque id (`kol-<n>`, never a name, so no person's name
  *          enters the signed, chained text), its wallet, who added it and when, and its removal with the reason. Kinds:
- *          `kol.add` (the wallet), `kol.remove` (the reason) and `private.erased`, each body checked whole. A removal
+ *          `kol.add` (the wallet), `kol.remove` (the reason), `private.erased` and `private.consent`, each body checked whole. A removal
  *          ends the whitelist entry; the on-chain record is then zeroed and closed once it expires, which the panel
  *          prepares (§5.2), so the list never moves credits by itself. `appendKolRecord` refuses an id used twice, a
  *          wallet already on the list, a removal of an unknown or removed KOL, and a record signed by the KOL's own
@@ -25,6 +25,7 @@ export const KOL_BODIES = {
   "kol.add": z.object({ wallet: z.string().refine(isAddress, "a base58 address") }).strict(),
   "kol.remove": z.object({ reason: z.enum(["contract", "request", "error"]) }).strict(),
   "private.erased": z.object({}).strict(),
+  "private.consent": z.object({}).strict(),
 } as const;
 
 export type Kol = {
@@ -80,6 +81,7 @@ export async function appendKolRecord(
     if (liveKol(kols, wallet)) throw new RecordRefused("that wallet is already on the list");
   } else if (record.kind === "kol.remove" && (!known || known.removedAt !== null))
     throw new RecordRefused(`${record.subject} is not on the list`);
-  else if (record.kind === "private.erased" && !known) throw new RecordRefused(`${record.subject} is not registered`);
+  else if ((record.kind === "private.erased" || record.kind === "private.consent") && !known)
+    throw new RecordRefused(`${record.subject} is not registered`);
   return appendRecord(store, "levain", r, options);
 }

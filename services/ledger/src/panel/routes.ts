@@ -1,6 +1,6 @@
 /**
  * Purpose: the team panel's routes on the ledger's loopback port (Sprint 33), under `/internal/v1/panel/`, each behind
- *          the team's token (LEDGER_ADMIN_TOKEN, compared in constant time; off when none is set), which only the
+ *          the team's token (LEDGER_PANEL_TOKEN, compared in constant time; off when none is set), which only the
  *          site's server holds: GET `overview` (panel/overview.ts with the statements of panel/statements.ts); POST
  *          `records/<domain>/draft` (the exact text of the next record, panel/writes.ts), `records/<domain>` (a signed
  *          record, appended through its registry's checks), `requests` (the text of a signed request,
@@ -9,21 +9,26 @@
  *          bakers' amounts, which tell their Crumbs, reach only the wallet that loads them). Every write and signed
  *          read refuses a request without a signature by a wallet of LEDGER_RECORD_SIGNERS (or the voucher authority),
  *          and is rate-limited per signer and in total; a refusal says why the record was refused, never a stack.
- *          Logs nothing.
- * Version: 0.1.0
+ *          Logs nothing. Since the fix round: the panel's own token (LEDGER_PANEL_TOKEN); the overview cut by the
+ *          signed-in wallet's role (`?as=`, panel/views.ts); a global limit on signature checks; and each voucher line
+ *          marked when the indexer already holds its load (panel/voucher-lines.ts).
+ * Version: 0.2.0 (the fix round)
  * Sprint:  33 (the team panel for v5)
  */
 import { createHash, timingSafeEqual } from "node:crypto";
+import { isAddress } from "@solana/kit";
 import { z } from "zod";
 
 import { createLimiter } from "../crumbs/challenges";
 import { PrivateRefused } from "../bd/private";
 import { RecordRefused } from "../records";
 import type { Store } from "../store";
-import { BUSY, bodyOf, fail, json, PANEL_LIMITS, TOO_LARGE } from "./http";
+import { BUSY, bodyOf, fail, json, LIMITER_KEYS, PANEL_LIMITS, TOO_LARGE } from "./http";
 import { panelOverview, type PayoutFiles } from "./overview";
 import { createRequestVerifier, issueRequest, RequestRefused, type Purpose } from "./request";
 import { teamStatements, type StatementInputs } from "./statements";
+import { roleOf, viewFor } from "./views";
+import { openVoucherLines } from "./voucher-lines";
 import { draftRecord, isRegistryDomain, writePrivate, writeRecord, type Registries } from "./writes";
 
 export type PanelDeps = {
@@ -59,7 +64,7 @@ const bearer = (header: string | null, token: string) => {
 };
 
 export function createPanelRoutes(d: PanelDeps) {
-  const limiter = createLimiter(d.now);
+  const limiter = createLimiter(d.now, LIMITER_KEYS);
   const verify = createRequestVerifier(d.now);
   /** Counts one write by `signer` against its own limit and the total; false when either is full. */
   const take = (signer: string) =>
@@ -71,11 +76,15 @@ export function createPanelRoutes(d: PanelDeps) {
   async function route(request: Request, path: string): Promise<Response> {
     if (path === "overview" && request.method === "GET") {
       if (!limiter.take("read:overview", PANEL_LIMITS.read)) return BUSY();
+      // The signed-in wallet the site's server names; its role is the ledger's own settings' (panel/views.ts).
+      const as = new URL(request.url).searchParams.get("as") ?? "";
+      if (!isAddress(as)) return fail(400, "bad_parameter", "as=<the signed-in wallet>");
       const now = d.now();
-      return json({
+      const overview = {
         ...panelOverview({ files: d.files, payouts: d.payouts, crumbs: d.crumbs, now }),
         statements: teamStatements(d.statements),
-      });
+      };
+      return json(viewFor(overview, roleOf(as, d.signers, d.voucherAuthority)));
     }
     if (request.method !== "POST") return fail(405, "method_not_allowed", "GET overview, POST the rest");
     const records = /^records\/([a-z]+)(\/draft)?$/.exec(path);
@@ -108,6 +117,7 @@ export function createPanelRoutes(d: PanelDeps) {
       const answer = await bodyOf(request, Answer);
       if (answer === "large") return TOO_LARGE();
       if (answer === null) return fail(400, "bad_request", "{ message, signature }, nothing else");
+      if (!limiter.take("verify:all", PANEL_LIMITS.verifyAll)) return BUSY();
       if (priv) {
         const domain = priv[1]!;
         if (!isRegistryDomain(domain)) return fail(404, "not_found", "No such registry");
@@ -120,7 +130,7 @@ export function createPanelRoutes(d: PanelDeps) {
       if (d.voucherAuthority === null || r.wallet !== d.voucherAuthority)
         return fail(403, "not_the_voucher_authority", "Only the voucher authority reads a batch's lines");
       if (!take(r.wallet)) return BUSY();
-      return json(openVoucherLines(d.payouts.vouchers ?? null));
+      return json(openVoucherLines(d.payouts.vouchers ?? null, d.statements?.indexer ?? null));
     }
     return fail(404, "not_found", "No such route");
   }
@@ -137,21 +147,5 @@ export function createPanelRoutes(d: PanelDeps) {
       if (caught instanceof RequestRefused) return fail(401, "not_verified", "The signed request does not verify");
       return fail(500, "internal", "The ledger could not answer");
     }
-  };
-}
-
-/** The open voucher batch's prepared lines (baker, lamports, nonce): what the voucher authority loads. */
-function openVoucherLines(ledger: Store | null) {
-  if (ledger === null) return { batch: null, lines: [] };
-  const open = ledger.db.query("SELECT max(batch) AS b FROM payouts WHERE status = 'prepared'").get() as {
-    b: number | null;
-  };
-  if (open.b === null) return { batch: null, lines: [] };
-  const lines = ledger.db
-    .query("SELECT idx, wallet, amount, nonce FROM payouts WHERE batch = ? AND status = 'prepared' ORDER BY idx")
-    .all(open.b) as { idx: number; wallet: string; amount: string; nonce: string }[];
-  return {
-    batch: open.b,
-    lines: lines.map((l) => ({ index: l.idx, baker: l.wallet, lamports: l.amount, nonce: l.nonce })),
   };
 }

@@ -14,7 +14,8 @@
  *          rows; or one wallet's records and payouts (a creator's, a sponsor's). Only the team panel's
  *          token-held route reads the names (panel/overview.ts); no public route serves any of it.
  *          Since Sprint 33 the KOL whitelist's names too (`kol-<n>`, panel/kols.ts), set from the panel by a signed request.
- * Version: 0.3.0 (Sprint 33: KOL subjects; 0.2.0, the checkpoint's result, the delete ensured, the exports widened)
+ *          Since the fix round the exports carry the KOL records too, and each `private.set` nonce is kept.
+ * Version: 0.3.1 (the fix round: KOL exports, used requests; 0.3.0, KOL subjects)
  * Sprint:  32 (BD commissions, Levain goals and Crumbs); 33
  */
 import { readRecords, recordOfText, type RecordRow } from "../record-rows";
@@ -25,6 +26,9 @@ export const PRIVATE_SCHEMA: readonly string[] = [
   `CREATE TABLE private_fields (
     subject TEXT PRIMARY KEY, display_name TEXT NOT NULL, contact TEXT, contract_ref TEXT, logo_ref TEXT,
     updated_at INTEGER NOT NULL, updated_by TEXT NOT NULL)`,
+  // Each signed `private.set` request's nonce, kept with the change it made (Sprint 33's fix round), so a restart never
+  // lets the same signed text set a subject's fields again within its window; pruned once the window has passed.
+  `CREATE TABLE used_requests (nonce TEXT PRIMARY KEY, until INTEGER NOT NULL)`,
 ];
 
 export type PrivateFields = { displayName: string; contact?: string; contractRef?: string; logoRef?: string };
@@ -118,7 +122,17 @@ export const exportSubject = (store: Store, subject: string): { fields: PrivateR
   records: readRecords(store).filter((r) => r.subject === subject),
 });
 
-const body = (r: RecordRow) => (r.body ?? {}) as { payout_wallet?: string; creator?: string; wallets?: string[] };
+const body = (r: RecordRow) =>
+  (r.body ?? {}) as { payout_wallet?: string; creator?: string; wallets?: string[]; wallet?: string };
+/** The registry files an export reads; the KOL whitelist's since Sprint 33's fix round. */
+type Files = { bd: Store; sponsors: Store; levain?: Store; payouts: readonly Store[] };
+/** The KOL records naming one of `wallets` (`kol.add`), with every later record of those KOLs. */
+const kolRecords = (levain: Store | undefined, wallets: readonly string[]) => {
+  if (levain === undefined) return [];
+  const rows = readRecords(levain);
+  const kols = new Set(rows.filter((r) => wallets.includes(body(r).wallet ?? "")).map((r) => r.subject));
+  return rows.filter((r) => kols.has(r.subject));
+};
 const paysOf = (payouts: readonly Store[], wallets: readonly string[]) =>
   payouts.flatMap((p) =>
     wallets.flatMap((w) => p.db.query("SELECT * FROM payouts WHERE wallet = ? ORDER BY batch, idx").all(w)),
@@ -126,29 +140,36 @@ const paysOf = (payouts: readonly Store[], wallets: readonly string[]) =>
 
 /**
  * Everything the ledger holds about a BD: its fields and records, the BDs it referred (their registrations name it),
- * the sponsors naming it, and its wallets' payouts.
+ * the sponsors naming it, its wallets' payouts, and the KOL records naming one of its wallets.
  */
-export function exportBd(files: { bd: Store; sponsors: Store; payouts: readonly Store[] }, id: string) {
+export function exportBd(files: Files, id: string) {
   const own = exportSubject(files.bd, id);
   const wallets = [
     ...new Set(own.records.map((r) => body(r).payout_wallet).filter((w): w is string => w !== undefined)),
   ];
   const referred = readRecords(files.bd).filter((r) => (r.body as { referred_by?: string } | null)?.referred_by === id);
   const sponsors = readRecords(files.sponsors).filter((r) => (r.body as { bd?: string } | null)?.bd === id);
-  return { ...own, referred, sponsors, payouts: paysOf(files.payouts, wallets) };
+  return {
+    ...own,
+    referred,
+    sponsors,
+    kols: kolRecords(files.levain, wallets),
+    payouts: paysOf(files.payouts, wallets),
+  };
 }
 
 /**
  * Everything the ledger holds about one wallet (a creator's, a sponsor's or a payee's): the BD records naming it as a
- * payout wallet or a linked creator, the sponsor records listing it, and its payouts.
+ * payout wallet or a linked creator, the sponsor records listing it, the KOL records naming it, and its payouts.
  */
-export function exportWallet(files: { bd: Store; sponsors: Store; payouts: readonly Store[] }, wallet: string) {
+export function exportWallet(files: Files, wallet: string) {
   const names = (r: RecordRow) => {
     const b = body(r);
     return b.payout_wallet === wallet || b.creator === wallet || (b.wallets ?? []).includes(wallet);
   };
   return {
     ...{ wallet, bd: readRecords(files.bd).filter(names), sponsors: readRecords(files.sponsors).filter(names) },
+    kols: kolRecords(files.levain, [wallet]),
     payouts: paysOf(files.payouts, [wallet]),
   };
 }

@@ -9,7 +9,8 @@
  *          the Crumbs routes), then, once verified, per wallet and in total. A failed proof is told only as
  *          `not_verified`, a wallet that is not that BD's as `not_this_bd`; nothing logs. Off without the indexer's
  *          file.
- * Version: 0.1.0
+ *          Since the fix round: the payout wallet in force now, a global limit on signature checks, capped keys.
+ * Version: 0.2.0 (the fix round)
  * Sprint:  33 (the team panel for v5)
  */
 import { isAddress } from "@solana/kit";
@@ -17,7 +18,7 @@ import { z } from "zod";
 
 import { createLimiter } from "../crumbs/challenges";
 import { BD_ID, bdRegistryOf, walletAt } from "../bd/registry";
-import { BUSY, bodyOf, fail, json, PANEL_LIMITS, TOO_LARGE } from "./http";
+import { BUSY, bodyOf, fail, json, LIMITER_KEYS, PANEL_LIMITS, TOO_LARGE } from "./http";
 import { createRequestVerifier, issueRequest, RequestRefused } from "./request";
 import { bdOwnStatement, type StatementInputs } from "./statements";
 
@@ -27,7 +28,7 @@ const Ask = z.object({ wallet: z.string().refine(isAddress, "an address"), bd: z
 const Answer = z.object({ message: z.string().max(2_000), signature: z.string().max(100) }).strict();
 
 export function createBdRoutes(d: { statements: StatementInputs | null; now: () => number }) {
-  const limiter = createLimiter(d.now);
+  const limiter = createLimiter(d.now, LIMITER_KEYS);
   const verify = createRequestVerifier(d.now);
   return async function handle(request: Request, url: URL): Promise<Response> {
     try {
@@ -51,6 +52,7 @@ export function createBdRoutes(d: { statements: StatementInputs | null; now: () 
       const answer = await bodyOf(request, Answer);
       if (answer === "large") return TOO_LARGE();
       if (answer === null) return fail(400, "bad_request", "{ message, signature }, nothing else");
+      if (!limiter.take("verify:all", PANEL_LIMITS.verifyAll)) return BUSY();
       const r = await verify(answer, { purpose: "bd.statement", domain: "bd" });
       const keys = [
         { key: `wallet:${r.wallet}`, limit: PANEL_LIMITS.bdWallet },
@@ -59,8 +61,9 @@ export function createBdRoutes(d: { statements: StatementInputs | null; now: () 
       if (!keys.every((k) => limiter.room(k.key, k.limit))) return BUSY();
       for (const k of keys) limiter.take(k.key, k.limit);
       const bd = bdRegistryOf(d.statements.bd).bds.get(r.subject);
-      // The wallet the registry holds for the BD now, as an admin entered it: never a wallet the request names.
-      if (bd === undefined || walletAt(bd, Number.MAX_SAFE_INTEGER) !== r.wallet)
+      // The wallet in force for the BD now (a change counts from its effective time, the fix round), as an admin
+      // entered it: never a wallet the request names.
+      if (bd === undefined || walletAt(bd, d.now()) !== r.wallet)
         return fail(403, "not_this_bd", "This wallet is not that BD's payout wallet");
       const own = bdOwnStatement(d.statements, r.subject);
       return own === null ? fail(503, "not_ready", "The ledger cannot compute statements right now") : json(own);

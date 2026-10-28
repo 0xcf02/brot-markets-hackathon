@@ -73,4 +73,4 @@ export function campaignShares(fee: bigint, band: Rate, referred: boolean) {
 }
 
 /** The rules' version, carried in every statement, so a statement names the rules it was computed under. */
-export const BD_RULES = "bd-rules/1";
+export const BD_RULES = "bd-rules/2";

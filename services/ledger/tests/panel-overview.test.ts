@@ -76,7 +76,7 @@ describe("the payout ledgers in the panel's overview", () => {
     const signature = b58.decode(await signBytes(authority.keyPair.privateKey, new TextEncoder().encode(message)));
     expect(await (await call("vouchers/batch", { message, signature })).json()).toEqual({
       batch: 1,
-      lines: [{ index: 0, baker: BAKER, lamports: "13333333", nonce: "1" }],
+      lines: [{ index: 0, baker: BAKER, lamports: "13333333", nonce: "1", loaded: null }],
     });
   });
 

@@ -15,6 +15,7 @@ import { appendBdRecord } from "../src/bd/registry";
 import { BD, LEVAIN, PRICES, SPONSORS } from "../src/domains";
 import { createBdRoutes } from "../src/panel/bd-route";
 import { createPanelRoutes, PANEL_PREFIX } from "../src/panel/routes";
+import { REGISTRY_DELAY } from "../src/record-rows";
 import { openDomain } from "../src/store";
 import { Chain, configWith, FEB, teamKey } from "./statement-kit";
 
@@ -67,8 +68,11 @@ async function world() {
 describe("the panel's ledger routes", () => {
   test("no token, no answer; a GET of the overview with it", async () => {
     const w = await world();
-    expect((await w.call("overview", undefined, "x".repeat(40))).status).toBe(401);
-    const overview = (await (await w.call("overview")).json()) as { bds: unknown[]; statements: { state: string } };
+    expect((await w.call(`overview?as=${w.team.address}`, undefined, "x".repeat(40))).status).toBe(401);
+    const overview = (await (await w.call(`overview?as=${w.team.address}`)).json()) as {
+      bds: unknown[];
+      statements: { state: string };
+    };
     expect(overview.bds).toEqual([]);
     expect(overview.statements.state).toBe("off");
   });
@@ -84,7 +88,7 @@ describe("the panel's ledger routes", () => {
     ).toBe(400);
     const ok = await w.write(w.team, "bd", "bd.register", "new", body);
     expect(await ok.json()).toEqual({ seq: 1 });
-    const overview = (await (await w.call("overview")).json()) as {
+    const overview = (await (await w.call(`overview?as=${w.team.address}`)).json()) as {
       bds: { id: string; wallets: { signer: string }[] }[];
     };
     expect(overview.bds.map((b) => [b.id, b.wallets[0]!.signer])).toEqual([["bd-1", w.team.address]]);
@@ -99,7 +103,9 @@ describe("the panel's ledger routes", () => {
     expect((await w.request(w.stranger, "private/levain", ask)).status).toBe(400);
     expect((await w.request(w.team, "private/levain", ask)).status).toBe(200);
     expect((await w.write(w.team, "levain", "kol.remove", "kol-1", { reason: "contract" })).status).toBe(200);
-    const { kols } = (await (await w.call("overview")).json()) as { kols: Record<string, unknown>[] };
+    const { kols } = (await (await w.call(`overview?as=${w.team.address}`)).json()) as {
+      kols: Record<string, unknown>[];
+    };
     expect(kols[0]).toMatchObject({ id: "kol-1", wallet: kol, reason: "contract", private: { name: "Partner one" } });
   });
 
@@ -144,7 +150,8 @@ describe("a BD's own statement", () => {
       bd,
       sponsors: openDomain(":memory:", SPONSORS),
     };
-    const routes = createBdRoutes({ statements, now: () => at });
+    let now = at; // a registration counts from REGISTRY_DELAY after the ledger recorded it
+    const routes = createBdRoutes({ statements, now: () => now });
     const post = (route: string, body: unknown) =>
       routes(
         new Request(`http://127.0.0.1/v1/bd/${route}`, { method: "POST", body: JSON.stringify(body) }),
@@ -156,6 +163,8 @@ describe("a BD's own statement", () => {
       };
       return post("statement", { message, signature: await sign(key, message) });
     };
+    expect((await read(one, "bd-1")).status).toBe(403); // not in force yet: walletAt(bd, now)
+    now = at + REGISTRY_DELAY;
     const own = await read(one, "bd-1");
     expect(own.status).toBe(200);
     expect(await own.json()).toMatchObject({ bd: "bd-1", months: [], campaigns: [] });

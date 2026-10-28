@@ -39,7 +39,7 @@ export function mountPanel(o: {
     {
       prefix: PANEL_PREFIX,
       handle: createPanelRoutes({
-        ...{ token: o.config.adminToken, files: o.files, payouts, crumbs: o.crumbs, statements },
+        ...{ token: o.config.panelToken, files: o.files, payouts, crumbs: o.crumbs, statements },
         ...{ signers: o.config.recordSigners, voucherAuthority: o.config.voucherAuthority, now },
       }),
     },

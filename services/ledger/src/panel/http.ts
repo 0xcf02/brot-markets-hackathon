@@ -3,7 +3,8 @@
  *          `{ error: { code, message } }` without a stack, the body read as JSON under 4 KB and parsed by its schema
  *          (a field too many refused), and the rate limits [PROP]: the team's routes per signer or route and in total,
  *          the BD's route per client, per wallet and in total, each a sliding window (crumbs/challenges.ts's limiter).
- * Version: 0.1.0
+ *          Since the fix round: a global limit on signature checks, and a cap on the keys a limiter keeps.
+ * Version: 0.2.0 (the fix round)
  * Sprint:  33 (the team panel for v5)
  */
 import type { z } from "zod";
@@ -22,7 +23,12 @@ export const PANEL_LIMITS = {
   bdClient: { count: 30, seconds: 60 },
   bdWallet: { count: 20, seconds: 3_600 },
   bdTotal: { count: 300, seconds: 60 },
+  /** Every signature check, whatever the client or the wallet named: no header rotates it (the fix round). */
+  verifyAll: { count: 600, seconds: 60 },
 } as const satisfies Record<string, Limit>;
+
+/** The keys a limiter keeps apart at most; past it, new keys share one bucket (the fix round) [PROP]. */
+export const LIMITER_KEYS = { maxKeys: 10_000, overflow: () => "overflow" };
 
 export const json = (body: unknown, status = 200) =>
   new Response(

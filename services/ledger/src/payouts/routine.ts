@@ -86,7 +86,7 @@ export async function prepareBatch(o: {
   // The files first, then the batch: a failed write leaves no open batch without its signing file.
   const undo = o.persist?.([{ name: summaryName(plan), text: summary }, ...(file ? [file] : [])]);
   try {
-    const written = writeBatch(o.ledger, plan, o.now, file?.sha256 ?? "");
+    const written = writeBatch(o.ledger, plan, o.now, file?.sha256 ?? "", file?.text ?? null);
     return { plan, summary, file: written ? file : null, written, scan };
   } catch (error) {
     undo?.();
