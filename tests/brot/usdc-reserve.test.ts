@@ -2,9 +2,9 @@
  * Purpose: the reserve path of a USDC payout on the binary (Sprint 29, V5-PROGRAM-SPEC section 5.13): a recipient's
  *          token account that is frozen, or its ATA closed, holds the payout back in the campaign's token vault
  *          (`PayoutReserved`), nothing moved and no book changed; the same instruction pays it, exactly once, when the
- *          account can take it, to the ATA or to another account the recipient owns; a stranger's account is
- *          refused, never held; close waits for every payout; and the co-creator's part has a reserve of its own.
- * Version: 0.0.1
+ *          ATA can take it; any other account, the recipient's own or a stranger's, is refused, never held; close
+ *          waits for every payout; and the co-creator's part has a reserve of its own.
+ * Version: 0.0.2 (Sprint 29's review: the recipient's ATA only)
  * Sprint:  29 (USDC and co-creators)
  */
 import { describe, expect, test } from "bun:test";
@@ -79,18 +79,21 @@ describe("a USDC payout to a token account that cannot take it is held back, nev
     expectOk(await send(w, [await closeIx(w, campaign, rentPayer)]));
   });
 
-  test("a closed ATA holds it back; another token account the baker owns takes it; a stranger's is refused", async () => {
+  test("a closed ATA holds it back; only the reopened ATA takes it: the baker's other account or a stranger's is refused", async () => {
     const w = await usdcWorld();
     const { campaign, a } = await decided(w);
-    closeTokenAccount(w, await ataOf(a.address, w.mint));
+    const ata = await ataOf(a.address, w.mint);
+    closeTokenAccount(w, ata);
     expect(reserved(expectOk(await send(w, [await settleEntryIx(w, campaign, a.address)])))?.amount).toBeDefined();
     const stranger = await usdcBaker(w);
     const theirs = await ataOf(stranger.address, w.mint);
     expectError(await send(w, [await settleEntryIx(w, campaign, a.address, theirs)]), "TokenAccountMismatch");
     const own = (await generateKeyPairSigner()).address;
     setTokenAccount(w.client, own, w.mint, a.address, 0n);
-    expectOk(await send(w, [await settleEntryIx(w, campaign, a.address, own)]));
-    expect(tokenBalance(w, own) > 300n * USD).toBe(true);
+    expectError(await send(w, [await settleEntryIx(w, campaign, a.address, own)]), "TokenAccountMismatch");
+    setTokenAccount(w.client, ata, w.mint, a.address, 0n);
+    expectOk(await send(w, [await settleEntryIx(w, campaign, a.address)]));
+    expect([tokenBalance(w, own), tokenBalance(w, ata) > 300n * USD]).toEqual([0n, true]);
   });
 
   test("the co-creator's part has its own reserve: the creator is paid, the frozen co-creator later, once (I13)", async () => {

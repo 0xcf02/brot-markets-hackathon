@@ -3,8 +3,9 @@
  *          added prize at `usd × 10^6` units with no price read, the prize's two parts returned on a void; a sealed
  *          entry, its fee held in the SealedFee's own token account and sent to the fee vault's; a USDC voucher
  *          loaded, spent and reclaimed through its token account; the house and credit openings creating their token
- *          vault. Each move checked against the token balances.
- * Version: 0.0.1
+ *          vault. Each move checked against the token balances. A unit sent by hand to a SealedFee's or a voucher's
+ *          token account holds nothing back: it goes to the fee vault's, or to the campaign's token vault.
+ * Version: 0.0.2 (Sprint 29's review: the units sent by hand)
  * Sprint:  29 (USDC and co-creators)
  */
 import { describe, expect, test } from "bun:test";
@@ -28,7 +29,7 @@ import { resolveNo } from "./free-openings";
 import { openArgs } from "./opening";
 import * as P from "./program";
 import { expectOk, now, send, setTime } from "./setup";
-import { ataOf, feeVaultTokenPda, tokenBalance, vaultTokenPda } from "./usdc-kit";
+import { ataOf, feeVaultTokenPda, setTokenAccount, tokenBalance, vaultTokenPda } from "./usdc-kit";
 import { openUsdc, USD, usdcBaker, usdcOf, usdcWorld, vaultUnits } from "./usdc-support";
 import { resolveVoid, tallyAndFinalize, validityIx } from "./vouchers";
 
@@ -99,8 +100,10 @@ describe("the other USDC money paths", () => {
     await tallyAndFinalize(w, campaign, [sponsor.address, w.baker.address]);
     const feeToken = await feeVaultTokenPda();
     const brot = tokenBalance(w, feeToken);
+    // A unit sent by hand to the SealedFee's token account: anyone can, and it must not hold the close back.
+    setTokenAccount(w.client, await vaultTokenPda(sealedFee), w.mint, sealedFee, held + 1n);
     expectOk(await send(w, [await buildSettleSealedFee({ campaign, sponsor: sponsor.address, usdc: w.usdc })]));
-    expect(tokenBalance(w, feeToken) - brot).toBe(held);
+    expect(tokenBalance(w, feeToken) - brot).toBe(held + 1n);
     expect(w.client.svm.getAccount(await vaultTokenPda(sealedFee)).exists).toBe(false);
   });
 
@@ -126,9 +129,13 @@ describe("the other USDC money paths", () => {
       ...{ baker: w.baker, campaign, metricAccount: metric, nonce: 0n, loader: authority.address },
       ...{ side: P.Side.Yes, minReturnBps: 0, expectedEntryTotal: 0n, joinIndex: 0, usdc: w.usdc },
     };
+    // A unit sent by hand to the voucher's token account: the voucher is still spent, the unit into the campaign's vault.
+    const first = await P.voucherPda(w.baker.address, 0n);
+    setTokenAccount(w.client, await vaultTokenPda(first), w.mint, first, 5n * USD + 1n);
     const used = expectOk(await send(w, [await buildJoinWithVoucher(spend)]));
     expect(used.events.find((e) => e.name === "VoucherUsed")?.data).toMatchObject({ amount: 5n * USD });
-    expect(await vaultUnits(w, campaign)).toBe(505n * USD);
+    expect(await vaultUnits(w, campaign)).toBe(505n * USD + 1n);
+    expect(w.client.svm.getAccount(await vaultTokenPda(first)).exists).toBe(false);
     const voucher = await P.voucherPda(w.baker.address, 1n);
     expectOk(await send(w, [await validityIx(w.admin, 86_400)]));
     setTime(w.client, now(w.client) + 61n * 86_400n);
