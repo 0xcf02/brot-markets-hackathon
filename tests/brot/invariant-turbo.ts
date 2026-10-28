@@ -4,7 +4,7 @@
  *          program and the SDK; and the checks: I2′'s Turbo totals in the campaign and each Entry, I16 (the snapshot's
  *          fee and pool, the guarantee that a winning Turbo entry gets back at least its on-time Turbo, the Turbo paid
  *          and the dust, below the entries paid pro rata, I6′), and I8′ for the Turbo's payees.
- * Version: 0.0.1
+ * Version: 0.0.2 (Sprint 28's review: the label of a pot one-sided by the viability rule)
  * Sprint:  28 (the Turbo pool)
  *
  * Whether a join takes the Turbo is read from the amount the run already drew (`turboFor`), never from a new draw, so
@@ -69,11 +69,18 @@ export function turboBack(c: ModelCampaign, baker: string): bigint {
   return late + (total === 0n ? 0n : (t * pool.distributable) / total);
 }
 
-/** A settlement's label when it pays Turbo: its mode, `-late` for a late Turbo, `-losers` for a Split with no winner's. */
+/**
+ * A settlement's label when it pays Turbo: its mode, `-late` for a late Turbo, `-losers` for a Split with no winner's,
+ * `-unviable` for a pot one-sided by the viability rule with on-time Turbo on both sides.
+ */
 export function turboLabel(c: ModelCampaign, baker: string): string {
   const mode = c.snapshot?.mode ?? "none";
   const late = c.joins.some((j) => j.baker === baker && turboOf(j) > 0n && isLate(c, j.at));
   if (late) return `settle-turbo-${mode}-late`;
+  // A pot one-sided by the viability rule (both sides on time), with on-time Turbo on both sides (Sprint 28's review).
+  const pool = turboPool(c);
+  const unviable = mode === "OneSided" && (c.snapshot?.losing ?? 0n) > 0n && pool.winning > 0n && pool.losing > 0n;
+  if (unviable) return "settle-turbo-OneSided-unviable";
   return mode === "Split" && turboPool(c).winning === 0n ? "settle-turbo-Split-losers" : `settle-turbo-${mode}`;
 }
 

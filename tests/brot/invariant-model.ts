@@ -3,7 +3,7 @@
  *          program to hold (TP sections 3.4.7, 3.4.13, 3.4.16): the money, the result resolution stored, the
  *          contest's stage, the tallies and the event count. It sits on money-model.ts, written in
  *          whole-number steps, and never reads the program's Rust or its layouts.
- * Version: 0.2.2 (Sprint 26: the added prizes' two parts in the books, their pot parts inside R in a Split; 0.2.1,
+ * Version: 0.2.3 (Sprint 28: a join's Turbo and the Turbo in the books; 0.2.2, Sprint 26: the added prizes; 0.2.1,
  *          Sprint 27: a voucher's and a seeder's join, the USD a Join records, a voucher's principal in the
  *          ledger; 0.2.0, Sprint 25: the origin, Paid, Credit or House, and the share's rate copied at opening; 0.1.0,
  *          Sprint 14: the contest, the stored result, the tallies, seq; the no-entry refund)

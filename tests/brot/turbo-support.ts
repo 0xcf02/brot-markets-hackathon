@@ -3,7 +3,7 @@
  *          Turbo signed at its exact surcharge, an entry settled and checked against the SDK's payout mirror (its pot
  *          payout, its Turbo, the event), and a campaign's last steps checked on the Turbo's books (the fee with the
  *          Turbo fee, the close sweeping the Turbo's dust). Every transaction is built by the SDK's builders.
- * Version: 0.0.1
+ * Version: 0.0.2 (Sprint 28's review: a house campaign's opener in the last steps)
  * Sprint:  28 (the Turbo pool)
  */
 import { expect } from "bun:test";
@@ -71,15 +71,20 @@ export async function settledTurbo(w: World, campaign: Address, baker: Address):
 /**
  * The share, the fee with the Turbo fee, the prize and the close once every entry is settled: `FeeCollected` names the
  * Turbo fee, and the close moves the Turbo's dust with the rest to the fee vault (I16, I6′). Returns the dust swept.
+ * `opener` is who opened the campaign: the prize's recipient and the rent payer (the world's creator by default).
  */
-export async function closesWithTurbo(w: VoucherWorld, campaign: Address): Promise<bigint> {
+export async function closesWithTurbo(
+  w: VoucherWorld,
+  campaign: Address,
+  opener: Address = w.creator.address,
+): Promise<bigint> {
   const c = readCampaign(w, campaign);
   if (c.settle_mode === SettleMode.Split && (c.creator_share as bigint) > 0n)
     expectOk(await send(w, [await buildSettleCreatorShare({ campaign, creator: w.creator.address })]));
   const collected = expectOk(await send(w, [await buildCollectFee({ campaign })]));
   const fee = collected.events.find((e) => e.name === "FeeCollected")?.data;
   expect(fee?.turboFee).toBe(c.turbo_fee);
-  expectOk(await send(w, [await buildSettlePrize({ campaign, recipient: w.creator.address })]));
+  expectOk(await send(w, [await buildSettlePrize({ campaign, recipient: opener })]));
   const after = readCampaign(w, campaign);
   const dust =
     (after.turbo_yes as bigint) +
@@ -87,7 +92,7 @@ export async function closesWithTurbo(w: VoucherWorld, campaign: Address): Promi
     (after.turbo_paid_out as bigint) -
     (after.turbo_fee as bigint);
   const question = after.question as Address;
-  expectOk(await send(w, [await buildCloseCampaign({ campaign, rentPayer: w.creator.address, question })]));
+  expectOk(await send(w, [await buildCloseCampaign({ campaign, rentPayer: opener, question })]));
   expect([balance(w, campaign), balance(w, await P.vaultPda(campaign))]).toEqual([0n, 0n]);
   return dust;
 }
