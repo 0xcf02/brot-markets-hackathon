@@ -3,11 +3,11 @@
  *          program to hold (TP sections 3.4.7, 3.4.13, 3.4.16): the money, the result resolution stored, the
  *          contest's stage, the tallies and the event count. It sits on money-model.ts, written in
  *          whole-number steps, and never reads the program's Rust or its layouts.
- * Version: 0.2.2 (Sprint 26: the added prizes' two parts in the books, their pot parts inside R in a Split; 0.2.1,
+ * Version: 0.2.3 (Sprint 28: a join's Turbo and the Turbo in the books; 0.2.2, Sprint 26: the added prizes; 0.2.1,
  *          Sprint 27: a voucher's and a seeder's join, the USD a Join records, a voucher's principal in the
  *          ledger; 0.2.0, Sprint 25: the origin, Paid, Credit or House, and the share's rate copied at opening; 0.1.0,
  *          Sprint 14: the contest, the stored result, the tallies, seq; the no-entry refund)
- * Sprint:  04 (contract freeze, lane E); 14 (the second read and the referral, lane INV14); 25; 26; 27
+ * Sprint:  04 (contract freeze, lane E); 14 (the second read and the referral, lane INV14); 25; 26; 27; 28 (the Turbo)
  *
  * Reading (decided here, and the test fails when the program reads it otherwise): a join at or after
  * the YES proof's `publish_time` is late; late amounts leave V and P, come back whole to their baker, and
@@ -28,7 +28,7 @@ export type StoredUsd = { flags: number; usd: bigint; publish: bigint };
  * `voucher` and `seeder`, a voucher's or a seeder's join, and `usd` what its `Join` holds until the tally (Sprint 27).
  */
 type JoinBase = { baker: string; side: 0 | 1; amount: bigint; at: bigint; address?: string; sealed?: true };
-export type Join = JoinBase & { voucher?: true; seeder?: true; usd?: StoredUsd };
+export type Join = JoinBase & { voucher?: true; seeder?: true; usd?: StoredUsd; turbo?: bigint };
 
 export type Snapshot = {
   mode: Mode;
@@ -46,7 +46,7 @@ export type Snapshot = {
 
 /** A payment; `voucher` is an entry's voucher principal sent to the fee vault, `of` that entry's baker (Sprint 27);
  * `sponsor` what an added prize gave back to its sponsor (Sprint 26). */
-type LedgerKind = "entry" | "voucher" | "share" | "prize" | "fee" | "close" | "sweep" | "sponsor";
+type LedgerKind = "entry" | "voucher" | "share" | "prize" | "fee" | "close" | "sweep" | "sponsor" | "turbo";
 export type Ledger = { to: string; amount: bigint; kind: LedgerKind; of?: string };
 
 export type ModelCampaign = {
@@ -179,9 +179,15 @@ export const winningSide = (c: ModelCampaign): 0 | 1 => (c.outcome === "Yes" ? 0
 export const joinedTotal = (c: ModelCampaign) => sumOf(c.joins);
 
 /** What the vault should hold beyond rent and hand-sent SOL: entries + prize + opening fee + the added prizes' two
- * parts − paid out, a sponsor's return included (I1′, Sprint 26). */
+ * parts + the Turbo − paid out, a sponsor's return and the Turbo's payouts and fee included (I1′, Sprints 26, 28). */
 export const booked = (c: ModelCampaign) =>
-  joinedTotal(c) + c.prize + c.openingFee + c.sponsorPot + c.sponsorBrot - c.paidOut;
+  joinedTotal(c) +
+  c.joins.reduce((n, j) => n + (j.turbo ?? 0n), 0n) +
+  c.prize +
+  c.openingFee +
+  c.sponsorPot +
+  c.sponsorBrot -
+  c.paidOut;
 
 /** The snapshot of a reviewed campaign: the mode, the totals and the creator share (TP section 3.4.16). */
 export function snapshotOf(c: ModelCampaign): Snapshot {

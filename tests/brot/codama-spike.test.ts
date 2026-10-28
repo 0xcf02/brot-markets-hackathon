@@ -70,7 +70,12 @@ describe("codama client matches the test kit", () => {
       epoch: 3n,
       expectedParamsVersion: 2,
     };
-    const join = { amount: 25_000_000n, minReturnBps: 12_345, expectedEntryTotal: 10_000_000n };
+    const join = {
+      amount: 25_000_000n,
+      minReturnBps: 12_345,
+      expectedEntryTotal: 10_000_000n,
+      maxTurboLamports: 1_250_000n,
+    };
     const accounts = { config, campaign, vault, metricAccount };
     // Sprints 14 and 15: the admin's decision and a sealed entry.
     const decide = { voidReason: P.VoidReason.TeamOutsideCause, noteHash: new Uint8Array(32).fill(7) };

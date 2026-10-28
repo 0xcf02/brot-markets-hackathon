@@ -52,7 +52,8 @@ parameters into sections, each changed by the admin alone, for new campaigns onl
 
 The next program reads the schedule and the kinds switched on, the house opener, the credits authority, the voucher
 authority, the feature switches, the house's share and kinds, the credits' ceilings, the sponsor and seeder limits
-and the vouchers' validity. The Turbo limits and the per-kind parameters are not used yet.
+and the vouchers' validity, and each opening copies the Turbo's two rates into its campaign. The per-kind parameters
+are not used yet.
 
 Three of its roles act on their own, each a key the admin names, or none; none is named yet:
 
@@ -81,7 +82,10 @@ seeder, US$500 to US$5,000 at the Pyth SOL/USD price and at most the SOL it sign
 campaign's entry window, with no Turbo; its entry is marked as a seeder's. Every entry records its value in US$ at the
 SOL/USD price when it lands. A seeder or a sponsor pays in US$ and is refused when that price is old or uncertain; a
 wallet's own entry and a voucher's take the last price the price account holds then, and none, for the records to fill,
-when the price is more than an hour old. No key loads a voucher for itself.
+when the price is more than an hour old. No key loads a voucher for itself. A wallet may add the Turbo to its own entry
+or to a voucher's, always from its own SOL and never more than it signs for; the Turbo comes back in full on a refund,
+a one-sided pot or a late entry, and Brot keeps a share of the losing side's Turbo only. The admin's Turbo switch
+stops new Turbo, never the Turbo already in.
 
 Any wallet but the admin and a team key, which judge campaigns, may add a prize to an open campaign before its
 entries close, paid in US$ at the Pyth SOL/USD price and at most the SOL it signs for: a third party US$500 to

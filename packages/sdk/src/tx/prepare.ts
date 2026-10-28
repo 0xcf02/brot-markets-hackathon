@@ -3,8 +3,10 @@
  *          chain's clock through the RPC; check them with the SDK's mirror of the program's rules; build the
  *          instruction from the checked inputs; summarise the very bytes the wallet signs; simulate; and show
  *          the whole debit (amount, rents, network fee) before the wallet. `ok` only when all of it passed.
- * Version: 0.3.0 (Sprint 11: A-8, the deploy a client was built for is checked first when it names one)
- * Sprint:  05 (SDK)
+ * Version: 0.4.1 (Sprint 28's review: a Turbo of 0 refused at the check, never signed; 0.4.0, Sprint 28: the Turbo,
+ *          its exact surcharge signed as the bound and counted in the debit; 0.3.0,
+ *          Sprint 11: A-8, the deploy a client was built for is checked first when it names one)
+ * Sprint:  05 (SDK); 28
  *
  * A refusal stops here, named as the program names it. The retry guard (A-9): the join is signed against the
  * baker's entry total, returned as `expectedEntryTotal`. Save it before signing; when the answer never comes,
@@ -45,9 +47,9 @@ export type PreparedJoin =
       transaction: Transaction;
       simulation: Simulation;
       summary: MessageSummary;
-      /** What leaves the baker's wallet: the entry, the rents of the join's record (and of the entry, on
-       * the first join; both come back when the campaign settles) and the network fee. */
-      debit: { amount: bigint; rents: bigint; networkFee: bigint; total: bigint };
+      /** What leaves the baker's wallet: the entry, its Turbo (0 without), the rents of the join's record (and of the
+       * entry, on the first join; both come back when the campaign settles) and the network fee. */
+      debit: { amount: bigint; turbo: bigint; rents: bigint; networkFee: bigint; total: bigint };
     };
 
 /**
@@ -63,6 +65,8 @@ export async function prepareJoin(a: {
   slippageBps?: number;
   /** On a retry: the `expectedEntryTotal` saved from the first attempt. */
   expectedEntryTotal?: bigint;
+  /** Sprint 28: add the Turbo; its exact surcharge at the campaign's copied rate is signed as `max_turbo_lamports`. */
+  turbo?: boolean;
   /** A-8: the program deploy (ProgramData's slot) this client was built for; `null` when it knows none. Given, the
    * preparation throws `ProgramUpgraded` unless the program's last deploy is that one. Left out, nothing is checked. */
   deploySlot?: bigint | null;
@@ -85,7 +89,9 @@ export async function prepareJoin(a: {
   const chain = await readChainTime(a.rpc);
   const config = decodeGlobalConfig(configRaw);
   const input = { campaign, config, entry, metric, chain, side: a.side, amount: a.amount };
-  const check = checkJoin({ ...input, expectedEntryTotal: a.expectedEntryTotal });
+  // The campaign's rate never changes after its opening, so the exact surcharge is the bound the baker signs; a Turbo
+  // asked for whose surcharge would be 0 stops here (`TurboTooSmall`), never signed as a bound of 0.
+  const check = checkJoin({ ...input, expectedEntryTotal: a.expectedEntryTotal, turbo: a.turbo ?? false });
   if (!check.ok) return { ok: false, stage: "check", check };
   const estimate = (check.estimateBps * BigInt(10_000 - slippageBps)) / 10_000n;
   const minReturnBps = Number(estimate > BigInt(U32_MAX) ? BigInt(U32_MAX) : estimate);
@@ -98,6 +104,7 @@ export async function prepareJoin(a: {
     minReturnBps,
     expectedEntryTotal: check.expectedEntryTotal,
     joinIndex: check.joinIndex,
+    maxTurboLamports: check.turbo,
   });
   const message = await messageFor(a.rpc, a.baker, ix);
   const transaction = compileTransaction(message);
@@ -120,6 +127,12 @@ export async function prepareJoin(a: {
     transaction,
     simulation,
     summary,
-    debit: { amount: a.amount, rents, networkFee: fee, total: a.amount + rents + fee },
+    debit: {
+      amount: a.amount,
+      turbo: check.turbo,
+      rents,
+      networkFee: fee,
+      total: a.amount + check.turbo + rents + fee,
+    },
   };
 }

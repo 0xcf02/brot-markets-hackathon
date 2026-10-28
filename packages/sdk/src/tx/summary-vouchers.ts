@@ -6,11 +6,14 @@
  *          loader, a refund of it to Brot's fee vault), and its reclaim. Kept apart from ./summary-brot.ts, which it
  *          would push past 200 lines; read against the program's handlers (`seeder_join_campaign.rs`,
  *          `voucher_load.rs`, `join_with_voucher.rs`, `voucher_reclaim.rs`).
- * Version: 0.1.1 (Sprint 26: a reclaim names the fee vault, where it goes once the loader no longer holds the role)
- * Sprint:  27 (seeders, USD at entry and vouchers); 26
+ * Version: 0.1.2 (Sprint 28: a voucher join's Turbo, from the baker's wallet, ./summary-turbo.ts; 0.1.1, Sprint 26: a
+ *          reclaim names the fee vault, where it goes once the loader no longer holds the role)
+ * Sprint:  27 (seeders, USD at entry and vouchers); 26; 28
  */
+import type { Campaign } from "../read/accounts";
 import { ACCOUNT_LEN, Side } from "../read/constants";
 import { formatBps, formatSol, formatUsdCents } from "../read/format";
+import { turboPhrase } from "./summary-turbo";
 
 /** The runtime's default rent of a 96-byte `Voucher`, 6,960 lamports a byte with the 128-byte header (1,559,040). */
 export const DEFAULT_VOUCHER_RENT = (BigInt(ACCOUNT_LEN.voucher) + 128n) * 6_960n;
@@ -46,12 +49,10 @@ export function describeVoucherLoad(d: Record<string, any>, a: Slots): Said {
   };
 }
 
-/** `user_join_with_voucher`: the entry comes from the voucher; the baker pays only the rents (and, from Sprint 28, Turbo). */
-export function describeVoucherJoin(d: Record<string, any>, a: Slots, about: string): Said {
-  const turbo =
-    d.maxTurboLamports === 0n
-      ? "no Turbo"
-      : `a Turbo bound of ${formatSol(d.maxTurboLamports)} SOL, which the program refuses until the Turbo is built`;
+/** `user_join_with_voucher`: the entry comes from the voucher; the baker pays only the rents and any Turbo (Sprint 28),
+ * whose surcharge on the voucher's amount the screen cannot know from the bytes: the bound is what the baker risks. */
+export function describeVoucherJoin(d: Record<string, any>, a: Slots, about: string, campaign?: Campaign): Said {
+  const turbo = turboPhrase(null, d.maxTurboLamports, campaign);
   return {
     text: `Spend voucher ${a.voucher.address} as ${a.baker.address}'s entry in campaign ${a.campaign.address}${about} on ${Side[d.side].toUpperCase()}: the whole voucher joins the pot from the voucher, not from the baker's wallet, flagged VOUCHER, with ${turbo}; refused unless the voucher is the baker's, unexpired and at least the campaign's minimum entry; its rent goes back to its loader ${a.loader.address}; if the entry is refunded, its voucher principal goes to Brot's fee vault, never to the baker; ${guards(d)}; plus ${rents(d)} (returned to the baker when the campaign settles)`,
     lamports: d.maxTurboLamports,

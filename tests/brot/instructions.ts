@@ -2,7 +2,7 @@
  * Purpose: builders for every instruction of the program, with the accounts in the frozen order of
  *          programs/brot-markets/src/instructions/mod.rs, and helpers that tamper with one slot or
  *          the data for the negative tests.
- * Version: 0.0.5 (Sprint 27: the join's SOL/USD slot; 0.0.4, Sprint 24: the opening's tier and question marker)
+ * Version: 0.0.6 (Sprint 28: the join's Turbo bound; 0.0.5, Sprint 27: the join's SOL/USD slot)
  * Sprint:  02 (pot core on Pinocchio); Sprint 03 adds `resolve_campaign` and the opening's new
  *          arguments, frozen at its opening; 23; 24; 27
  */
@@ -151,6 +151,8 @@ export type JoinArgs = {
   joinIndex?: number;
   /** The SOL/USD slot (Sprint 27): the sponsored account unless a test passes another. */
   solUsd?: Address;
+  /** The most Turbo surcharge signed (Sprint 28); 0 or left out: no Turbo. */
+  maxTurboLamports?: bigint;
 };
 
 /** `user_join_campaign`. `metric` is the campaign's `metric_account`; the SOL/USD account at slot 7 since Sprint 27. */
@@ -160,6 +162,7 @@ export async function joinCampaignIx(baker: TransactionSigner, campaign: Address
     amount: a.amount,
     min_return_bps: a.minReturnBps ?? 0,
     expected_entry_total: a.expectedEntryTotal ?? 0n,
+    max_turbo_lamports: a.maxTurboLamports ?? 0n,
   });
   const accounts = [signer(baker, true), ro(await P.configPda()), rw(campaign), rw(await P.vaultPda(campaign))];
   accounts.push(

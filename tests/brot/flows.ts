@@ -158,6 +158,7 @@ export async function join(w: World, baker: KeyPairSigner, campaign: Address, a:
     minReturnBps: a.minReturnBps ?? 0,
     expectedEntryTotal: a.expectedEntryTotal ?? 0n,
     joinIndex,
+    maxTurboLamports: a.maxTurboLamports ?? 0n,
   });
   return send(w, [ix]);
 }

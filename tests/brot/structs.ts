@@ -139,4 +139,6 @@ export const JOIN_CAMPAIGN_ARGS: Layout = [
   ["amount", "u64"],
   ["min_return_bps", "u32"],
   ["expected_entry_total", "u64"],
+  // Sprint 28: the signed Turbo bound, appended.
+  ["max_turbo_lamports", "u64"],
 ];

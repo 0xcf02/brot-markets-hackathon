@@ -4,8 +4,9 @@
  *          and the page's live check reads the same roles from the program (ProgramData's upgrade authority, the
  *          config's admin, fee recipient and team keys) through an RPC, here the program in LiteSVM.
  *          Filter: `bun test tests/ -t "powers table"`.
- * Version: 0.2.5 (Sprint 26: the prize helpers mapped; 0.2.4, Sprint 27: the join helpers; 0.2.3: every folder walked)
- * Sprint:  13 (site: ranking, notices and copy); 23; 26
+ * Version: 0.2.6 (Sprint 28: the Turbo's settlement helpers mapped; 0.2.5, Sprint 26: the prize helpers; 0.2.4, Sprint
+ *          27: the join helpers; 0.2.3: every folder walked)
+ * Sprint:  13 (site: ranking, notices and copy); 23; 26; 28
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { readdirSync } from "node:fs";
@@ -85,6 +86,10 @@ describe("powers table", () => {
       "settlement/snapshot": null,
       // Sprint 27: where a refunded voucher's principal goes, a helper of settle_entry (no power of its own).
       "settlement/voucher_split": null,
+      // Sprint 28: the Turbo pool at settlement and its checks, and the tally's late sums (helpers, no power).
+      "settlement/turbo": null,
+      "settlement/turbo_books": null,
+      "settlement/late_sums": null,
       "prizes/prize_account": null, // Sprint 26: an added prize's account and its rules, helpers (no power)
       "prizes/rules": null,
       // The scaffold of Sprints 14–15 (2026-10-13): any wallet, and the program chooses every result and destination.

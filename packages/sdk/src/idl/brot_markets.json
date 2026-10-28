@@ -502,7 +502,7 @@
           "isMut": true,
           "isSigner": true,
           "docs": [
-            "The joining wallet; pays the entry and the Entry rent"
+            "The joining wallet; pays the entry, any Turbo and the rents"
           ]
         },
         {
@@ -6981,6 +6981,13 @@
             "attrs": [
               "idl-type"
             ]
+          },
+          {
+            "name": "maxTurboLamports",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
           }
         ]
       }
@@ -8376,7 +8383,7 @@
     {
       "code": 6077,
       "name": "UnusedArgumentNotZero",
-      "msg": "An argument this kind does not use is not zero (feed, direction or epoch), a credit opening names a co-creator before V1, or a voucher join asks for Turbo before Sprint 28"
+      "msg": "An argument this kind does not use is not zero (feed, direction or epoch), or a credit opening names a co-creator before V1"
     },
     {
       "code": 6078,
@@ -9002,6 +9009,16 @@
       "code": 6255,
       "name": "JudgeAddsNoPrize",
       "msg": "The admin and the team keys judge campaigns, so they add no prize"
+    },
+    {
+      "code": 6256,
+      "name": "TurboPayoutOutsideShare",
+      "msg": "The Turbo paid to this entry is outside its share of the Turbo pool"
+    },
+    {
+      "code": 6257,
+      "name": "TurboRefundNotExact",
+      "msg": "The Turbo refunded to this entry is not exactly its Turbo"
     }
   ],
   "metadata": {
