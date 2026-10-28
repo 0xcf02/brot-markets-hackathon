@@ -5,7 +5,8 @@
  *          a signer's wallet: a join names its campaign, side, amount, Turbo, guards and rents; an opening names its
  *          target in the feed's units, its deadline, its creator, what it pays, the SOL price below which the
  *          payment is refused, and the terms it binds (review, M3 and L7).
- * Version: 0.3.0 (Sprint 29: V1's accounts after the listed ones and a USDC move's words, ./summary-usdc.ts; 0.2.2,
+ * Version: 0.3.1 (Sprint 29: V1's accounts after the listed ones, ./summary-usdc.ts, and a USDC move's words with
+ *          every term, ./summary-usdc-words.ts; 0.2.2,
  *          28: a join's Turbo; 0.2.1, 26: an added prize; 0.2.0, 27: ./summary-vouchers.ts; 0.1.9, 25: ./summary-free.ts)
  * Sprint:  05 (SDK); the scaffold of Sprints 14–15 (2026-10-13); 14 (lane L14B); 15 (lane L15); 23 to 29
  *
@@ -31,7 +32,8 @@ import { DATA_SIZE, describeOther, otherLamports, signedReasonProblem } from "./
 import { describeSponsorAddPrize } from "./summary-prizes";
 import { describeSealedEntry } from "./summary-sealed";
 import { describeJoin } from "./summary-turbo";
-import { describeUsdc, extrasProblem, usdcMove } from "./summary-usdc";
+import { extrasProblem, usdcMove } from "./summary-usdc";
+import { describeUsdc } from "./summary-usdc-words";
 import * as V from "./summary-vouchers";
 
 /** What the screen read, so the summary can name it in words. */
@@ -112,6 +114,16 @@ function about(ctx: SummaryContext, campaign: string): string {
 }
 
 type Parsed = ReturnType<typeof parseBrotMarketsInstruction>;
+type Slots = Record<string, { address: string }>;
+
+/** An opening's question in words, and its curve config: after the listed accounts, ten for the paid and the house
+ * opening, eleven for a credit's. */
+function openingTarget(type: B, d: Record<string, any>, a: Slots, ctx: SummaryContext, ix: Instruction) {
+  const exponent = d.kind === ReaderKind.PriceTouch ? ctx.priceExponent : undefined;
+  const after = type === B.UserOpenWithCredit ? 11 : 10;
+  const curve = d.kind === ReaderKind.DbcGraduated ? ` with its curve config ${ix.accounts?.[after]?.address}` : "";
+  return { on: what(d as Target, a.metricAccount.address, exponent), curve };
+}
 
 function describe(parsed: Parsed, ctx: SummaryContext, ix: Instruction): { text: string; lamports: bigint } {
   const d = parsed.data as Record<string, any>;
@@ -120,11 +132,7 @@ function describe(parsed: Parsed, ctx: SummaryContext, ix: Instruction): { text:
     case B.UserOpenCampaign:
     case B.UserOpenWithCredit:
     case B.HouseOpenCampaign: {
-      const exponent = d.kind === ReaderKind.PriceTouch ? ctx.priceExponent : undefined;
-      // The curve config follows the listed accounts: ten for the paid and the house opening, eleven for a credit's.
-      const after = parsed.instructionType === B.UserOpenWithCredit ? 11 : 10;
-      const curve = d.kind === ReaderKind.DbcGraduated ? ` with its curve config ${ix.accounts?.[after]?.address}` : "";
-      const on = what(d as Target, a.metricAccount.address, exponent);
+      const { on, curve } = openingTarget(parsed.instructionType, d, a, ctx, ix);
       if (parsed.instructionType === B.UserOpenWithCredit) return describeCreditOpening(d, a, on, curve);
       if (parsed.instructionType === B.HouseOpenCampaign) return describeHouseOpening(d, a, on, curve);
       return describeOpening(d, a.creator.address, a.question.address, on, curve, ctx.terms);
@@ -180,11 +188,14 @@ export function summarizeBrot(ix: Instruction, ctx: SummaryContext, feePayer?: A
   }
 }
 
-/** A USDC move's words and amounts (Sprint 29, ./summary-usdc.ts): no SOL but rents leaves the signer. */
+/** A USDC move's words and amounts (Sprint 29, ./summary-usdc-words.ts): no SOL but rents leaves the signer. Its
+ * words name every term the bytes bind, the question and the deadline of an opening or the campaign the screen read. */
 function usdcItem(type: B, parsed: Parsed, ctx: SummaryContext, ix: Instruction) {
-  const [d, a] = [parsed.data as Record<string, any>, parsed.accounts as Record<string, { address: string }>];
+  const [d, a] = [parsed.data as Record<string, any>, parsed.accounts as Slots];
   const hasTail = (ix.accounts?.length ?? 0) > (ROLES.get(B[type])?.length ?? 0);
   if (!usdcMove(type, d, a, ctx, hasTail)) return undefined;
-  const said = describeUsdc(type, d, a);
+  const target = type === B.UserOpenCampaign ? openingTarget(type, d, a, ctx, ix) : undefined;
+  const opening = target && ` on ${target.on}${target.curve}, deadline ${formatUtc(d.deadlineAt)}`;
+  const said = describeUsdc(type, d, a, opening ?? (a.campaign ? about(ctx, a.campaign.address) : ""));
   return { text: said?.text, lamportsAtMost: 0n, unitsAtMost: said?.units ?? 0n };
 }

@@ -1,8 +1,8 @@
 /**
  * Purpose: the signed-bytes summary of V1's accounts after an instruction's own (V5-PROGRAM-SPEC sections 5.13 and
  *          5.14, Sprint 29): exactly the token tail a USDC campaign's money move takes, for a USDC campaign only, and
- *          an opening's co-creator; and the words of a USDC move, its amounts in USDC, none in SOL.
- * Version: 0.0.1
+ *          an opening's co-creator. The words of a USDC move are ./summary-usdc-words.ts's.
+ * Version: 0.0.2
  * Sprint:  29 (USDC and co-creators, switched off)
  *
  * A USDC move is known from its bytes (an opening's or a voucher load's `currency`) or from the campaign the screen
@@ -16,7 +16,6 @@ import { AccountRole, type Address } from "@solana/kit";
 import { BrotMarketsInstruction as B } from "../idl/generated/programs";
 import type { Campaign } from "../read/accounts";
 import { Currency, ReaderKind, SPL_TOKEN_PROGRAM_ID } from "../read/constants";
-import { USDC_PER_USD } from "../read/constants-v1";
 
 type Meta = { address: Address; role: AccountRole };
 type Slots = Record<string, { address: string }>;
@@ -141,44 +140,4 @@ export function extrasProblem(
   if (rest.some((m) => m.role !== AccountRole.WRITABLE))
     return "an account after the listed ones is not plain writable";
   return null;
-}
-
-/** `units` USDC units as US$, six decimals, trailing zeros trimmed. */
-export function formatUsdc(units: bigint): string {
-  const whole = units / USDC_PER_USD;
-  const frac = (units % USDC_PER_USD).toString().padStart(6, "0").replace(/0+$/, "");
-  return frac ? `${whole}.${frac}` : `${whole}`;
-}
-
-/** A USDC move in words, with what may leave the signer's token account; `undefined` for a move that takes nothing. */
-export function describeUsdc(type: B, d: Record<string, any>, a: Slots): { text: string; units: bigint } | undefined {
-  const campaign = a.campaign?.address;
-  const most = (units: bigint) => `at most ${formatUsdc(units)} USDC`;
-  const usd = (value: bigint) => `US$${value} = ${formatUsdc(value * USDC_PER_USD)} USDC`;
-  switch (type) {
-    case B.UserOpenCampaign:
-      return {
-        text: `Open USDC campaign #${d.id}: pays the tier's price, ${most(d.maxLamports)}`,
-        units: d.maxLamports,
-      };
-    case B.UserJoinCampaign: {
-      const units = d.amount + d.maxTurboLamports;
-      const turbo = d.maxTurboLamports > 0n ? ` plus a Turbo of ${most(d.maxTurboLamports)}` : "";
-      return { text: `Join USDC campaign ${campaign} with ${formatUsdc(d.amount)} USDC${turbo}`, units };
-    }
-    case B.SponsorJoinCampaign:
-      return { text: `Sealed entry of ${usd(d.entryUsd)} on USDC campaign ${campaign}`, units: d.maxLamports };
-    case B.SeederJoinCampaign:
-      return { text: `Seeder entry of ${usd(d.usd)} on USDC campaign ${campaign}`, units: d.maxLamports };
-    case B.SponsorAddPrize:
-      return { text: `Add a prize of ${usd(d.usd)} to USDC campaign ${campaign}`, units: d.maxLamports };
-    case B.UserJoinWithVoucher: {
-      const turbo = d.maxTurboLamports > 0n ? `, a Turbo of ${most(d.maxTurboLamports)} from your USDC` : "";
-      return { text: `Spend a USDC voucher on campaign ${campaign}${turbo}`, units: d.maxTurboLamports };
-    }
-    case B.VoucherLoad:
-      return { text: `Load a USDC voucher of ${formatUsdc(d.lamports)} USDC for ${d.baker}`, units: d.lamports };
-    default:
-      return undefined;
-  }
 }
