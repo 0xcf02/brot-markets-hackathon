@@ -22,6 +22,7 @@ import { scheduledBy } from "../src/house-expected";
 import type { AttemptResult } from "../src/resolve";
 import { DEFAULT_THRESHOLDS } from "../src/watch-rules";
 import { at, configWith, KEY } from "./kit/accounts";
+import { houseFit, houseSchedule } from "./kit/house-fit";
 
 const NOW = 1_800_000_000n;
 const CHAIN: ChainTime = { slot: 1n, epoch: 1n, unixTimestamp: NOW };
@@ -118,19 +119,16 @@ describe("the chain watch", () => {
       { roles: { creditsAuthority: KEY(0), houseOpener: KEY(7), voucherAuthority: KEY(0) } },
       { maxOpenCampaigns: 1_000, maxPriceAge: 120 },
     );
-    const start = Number(NOW) - 3_600;
-    const item = { name: "daily", kind: "PriceTouch", direction: "Above", metric_account: KEY(5), target: "1" };
-    const schedule = {
-      version: 1 as const,
-      items: [{ ...item, start_at: start, every_secs: 3_600, duration_secs: 86_400 }],
-    };
-    const due = BigInt(start + 86_400); // the period due at the opening (NOW - 30) started at `start`
-    const fit = { origin: Origin.House, opensAt: NOW - 30n, creator: KEY(7), kind: 0, deadlineAt: due };
-    const s = spy(scheduledBy(schedule));
+    const fit = houseFit(NOW, KEY(7));
+    const s = spy(scheduledBy(houseSchedule(NOW)));
     s.watch.observe(view({ campaigns: [at(31, fit)], config: roles }), [], false);
     expect(s.kinds()).toEqual([]);
     // The same key, another deadline: not the schedule's, so it alerts as a leaked key would.
-    s.watch.observe(view({ campaigns: [at(29, { ...fit, deadlineAt: due + 60n })], config: roles }), [], false);
+    s.watch.observe(
+      view({ campaigns: [at(29, { ...fit, deadlineAt: fit.deadlineAt! + 60n })], config: roles }),
+      [],
+      false,
+    );
     expect(s.fired.at(-1)).toMatchObject({ kind: "team_key_opening", key: KEY(29), detail: { creator: KEY(7) } });
     // Without a schedule, none of its openings is expected.
     const bare = spy();
@@ -138,7 +136,7 @@ describe("the chain watch", () => {
     expect(bare.kinds()).toEqual(["team_key_opening"]);
     const burst = Array.from({ length: 21 }, (_, i) => at(3 + (i % 25), { ...fit, opensAt: NOW - 60n }));
     s.watch.observe(view({ campaigns: burst, config: roles }), [], false);
-    expect(s.kinds().at(-1)).toBe("openings_per_hour_high");
+    expect(s.kinds()).toContain("openings_per_hour_high"); // and each opening past the first of its period alerts
   });
 
   test("a NO recorded with met_late fires once; a reserved share older than seven days fires", () => {

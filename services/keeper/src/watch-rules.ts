@@ -9,7 +9,8 @@
  *          before it lapses with no decision. Each finding names its alert kind; `once` findings fire once per
  *          campaign (per stage) per process.
  *          Since Sprint 33's fix round, the house opener's openings raise no team opening alert only when its schedule
- *          expects them (house-expected.ts); any other opening by that key raises it, and all count per hour [PROP].
+ *          expects them (house-expected.ts: every term, the first of each period); any other opening by that key raises
+ *          it, and all count per hour [PROP].
  * Version: 0.2.5 (Sprint 33's fix round: silent only for a scheduled opening; 0.2.4, no alert for the house opener;
  *          0.2.3, Sprint 31: `houseOpener` in the detail;
  *          0.2.2, Sprint 23's scaffold: a team key's paid opening, origin `Paid`, still raises the alert)
@@ -88,16 +89,18 @@ export function teamOpenings(
   now: bigint,
   t: WatchThresholds,
   config: GlobalConfig | null = null,
-  scheduled: ((c: OpenCampaign["campaign"]) => boolean) | null = null,
+  scheduled: ((openings: readonly OpenCampaign[]) => ReadonlySet<string>) | null = null,
 ): Finding[] {
   const team = config === null ? [] : teamOf(config);
   const opener = config?.roles.houseOpener ?? null;
   // The house opener stays silent only for an opening its schedule expects (house-expected.ts, Sprint 33's fix
   // round): any other opening by that key raises the alert, as a leaked key would. All count in `openingsPerHour`.
-  const expected = (c: OpenCampaign["campaign"]) => c.creator === opener && scheduled !== null && scheduled(c);
-  const byTeam = (c: OpenCampaign["campaign"]) => openedByTeam(c, team) && !expected(c);
+  const expected =
+    scheduled === null ? new Set<string>() : scheduled(campaigns.filter((o) => o.campaign.creator === opener));
+  const byTeam = (o: OpenCampaign) =>
+    openedByTeam(o.campaign, team) && !(o.campaign.creator === opener && expected.has(o.address));
   return campaigns
-    .filter(({ campaign: c }) => byTeam(c) && now - c.opensAt <= t.teamOpeningLookbackSeconds)
+    .filter((o) => byTeam(o) && now - o.campaign.opensAt <= t.teamOpeningLookbackSeconds)
     .map(({ address, campaign: c }) => ({
       kind: "team_key_opening" as const,
       key: address,

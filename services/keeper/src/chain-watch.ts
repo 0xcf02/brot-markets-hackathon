@@ -16,6 +16,7 @@
 import { Status, type Campaign } from "@brot/sdk/read";
 
 import type { Alerter } from "./alert";
+import type { OpenCampaign } from "./campaigns";
 import type { ChainView } from "./chain";
 import type { AttemptResult } from "./resolve";
 import { closable, settlementDue, shareDue } from "./settle-plan";
@@ -69,7 +70,7 @@ export function createChainWatch(
   idle: IdleLimits = DEFAULT_IDLE,
   wall: () => number = Date.now,
   /** The house schedule's test of an opening (house-expected.ts); null: the house opener's are all unexpected. */
-  scheduled: ((c: Campaign) => boolean) | null = null,
+  scheduled: ((openings: readonly OpenCampaign[]) => ReadonlySet<string>) | null = null,
 ): ChainWatch {
   const resolvableSince = new Map<string, number>();
   const settling = new Map<string, { print: string; since: number }>();

@@ -22,7 +22,8 @@
   period's id first (`KEEPER_HOUSE_STATE`), looks for the campaign on-chain, then simulates and sends, so a retry never
   opens twice; `house_open_failed` (its runbook in `deploy/vps/runbooks/`) names a refusal or a failure. Since Sprint
   33's fix round the house opener's openings raise no `team_key_opening` alert only when the schedule the watch read at
-  start (`KEEPER_HOUSE_SCHEDULE`) expects them (a due period with the same kind and deadline, `house-expected.ts`); any
+  start (`KEEPER_HOUSE_SCHEDULE`) expects them (a due period with every term the house cycle sends: kind, direction, feed, metric account, target, epoch and
+  deadline; and only the first opening of each item's period, `house-expected.ts`); any
   other opening by that key raises it, and every opening counts in `openings_per_hour` [PROP]; a
   `DbcGraduated` item cannot be scheduled yet (the schedule carries no pool config, which that kind's opening needs).
 
