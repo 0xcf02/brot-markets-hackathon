@@ -2,9 +2,10 @@
  * Purpose: the read API's settings: the refusals (no RPC URL, a public bind, an unknown cluster) and the defaults,
  *          since Sprint 13 the leaderboard's and since Sprint 08's second part the names file and the display price's
  *          interval (a Pyth price every 3 minutes); since the third part, K-11's entries switch (on, off, nothing else)
- *          and the indexer's URL (loopback http only, or off; a refusal never quotes it). Moved from api.test.ts.
- * Version: 0.4.0 (the indexer's URL; 0.3.0, the entries switch; 0.2.0, 2b: no CoinGecko settings)
- * Sprint:  08 (indexer and API)
+ *          and the indexer's URL (loopback http only, or off; a refusal never quotes it). Moved from api.test.ts. Since
+ *          Sprint 34, the ledger's URL (the same rules, off by default) and the Cloudflare switch (off by default).
+ * Version: 0.5.0 (Sprint 34: the ledger, the Cloudflare switch; 0.4.0, the indexer's URL; 0.3.0, the entries switch)
+ * Sprint:  08 (indexer and API); 34
  */
 import { describe, expect, test } from "bun:test";
 
@@ -38,6 +39,9 @@ describe("config", () => {
       entriesSwitch: true,
       // The founder's routing answer (a): the indexer's routes forward to its loopback port.
       indexerUrl: "http://127.0.0.1:4201",
+      // Sprint 34: the Crumbs routes are off until the operator names the ledger; Cloudflare's header is not trusted.
+      ledgerUrl: null,
+      trustCfConnectingIp: false,
     });
   });
 
@@ -47,7 +51,12 @@ describe("config", () => {
     expect(at("off")).toBeNull();
     expect(at("http://localhost:4301")).toBe("http://localhost:4301");
     expect(at("http://[::1]:4201")).toBe("http://[::1]:4201");
-    for (const bad of ["http://10.0.0.5:4201", "https://127.0.0.1:4201", "http://user:placeholder@127.0.0.1:4201", "nope"]) {
+    for (const bad of [
+      "http://10.0.0.5:4201",
+      "https://127.0.0.1:4201",
+      "http://user:placeholder@127.0.0.1:4201",
+      "nope",
+    ]) {
       expect(() => at(bad)).toThrow("API_INDEXER_URL");
       expect(() => at(bad)).not.toThrow(bad);
     }
@@ -58,5 +67,19 @@ describe("config", () => {
     expect(loadApiConfig({ ...base, API_ENTRIES_ALLOWED: "off" }).entriesSwitch).toBe(false);
     expect(loadApiConfig({ ...base, API_ENTRIES_ALLOWED: "on" }).entriesSwitch).toBe(true);
     expect(() => loadApiConfig({ ...base, API_ENTRIES_ALLOWED: "false" })).toThrow("API_ENTRIES_ALLOWED");
+  });
+
+  test("Sprint 34: the ledger's URL is loopback http only, or off; the Cloudflare switch is on or off", () => {
+    const base = { API_RPC_URL: "https://rpc.example.test" };
+    const at = (value: string) => loadApiConfig({ ...base, API_LEDGER_URL: value }).ledgerUrl;
+    expect(at("off")).toBeNull();
+    expect(at("http://127.0.0.1:4230")).toBe("http://127.0.0.1:4230");
+    for (const bad of ["http://10.0.0.5:4230", "https://127.0.0.1:4230", "nope"]) {
+      expect(() => at(bad)).toThrow("API_LEDGER_URL");
+      expect(() => at(bad)).not.toThrow(bad);
+    }
+    const cf = (value: string) => loadApiConfig({ ...base, API_TRUST_CF_CONNECTING_IP: value }).trustCfConnectingIp;
+    expect([cf("on"), cf("off")]).toEqual([true, false]);
+    expect(() => cf("yes")).toThrow("API_TRUST_CF_CONNECTING_IP");
   });
 });
