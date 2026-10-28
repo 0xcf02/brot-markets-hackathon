@@ -68,8 +68,7 @@ describe("the panel's v5 facts", () => {
     });
     const txs = Array.from({ length: SWEEPS }, (_, i) => {
       const tx = txOf("s", 20 + i, [sweep(i)]);
-      tx.transaction.signatures[0] = uniqueSig(i) as never;
-      return tx;
+      return { ...tx, transaction: { ...tx.transaction, signatures: [uniqueSig(i)] } } as typeof tx;
     });
     await createIngest(scripted({ txs }).rpc, store, { readLive: noLive, pageSize: 100 }).refresh();
     const { fees } = computeAdminPanel(store, 1_800_000_000);
