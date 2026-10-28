@@ -13,6 +13,7 @@ import type { Address, Instruction, TransactionSigner } from "@solana/kit";
 import { getSponsorJoinCampaignInstruction } from "../idl/generated/instructions";
 import { SOL_USD_ACCOUNT, type Side } from "../read/constants";
 import { configAddress, entryAddress, joinAddress, sealedFeeAddress, vaultAddress } from "../read/pdas";
+import { ataAddress, campaignTail, heldToken, withAccounts, type Usdc } from "./builders/token-tail";
 
 /**
  * `sponsor_join_campaign`. `joinIndex` is the sponsor's `join_count` before this entry (0 for the first), the same
@@ -35,8 +36,11 @@ export async function buildSponsorJoinCampaign(a: {
   /** `GlobalConfig.params_version` as read for the preview: the split and the floor the sponsor saw. */
   expectedParamsVersion: number;
   joinIndex: number;
+  /** Sprint 29: a USDC campaign's mint: from the sponsor's ATA, the fee into the SealedFee's token account. */
+  usdc?: Usdc;
 }): Promise<Instruction> {
-  return getSponsorJoinCampaignInstruction({
+  const sealedFee = await sealedFeeAddress(a.campaign, a.sponsor.address);
+  const ix = getSponsorJoinCampaignInstruction({
     sponsor: a.sponsor,
     config: await configAddress(),
     campaign: a.campaign,
@@ -45,7 +49,7 @@ export async function buildSponsorJoinCampaign(a: {
     metricAccount: a.metricAccount,
     join: await joinAddress(a.campaign, a.sponsor.address, a.joinIndex),
     solUsdPrice: SOL_USD_ACCOUNT,
-    sealedFee: await sealedFeeAddress(a.campaign, a.sponsor.address),
+    sealedFee,
     side: a.side,
     entryUsd: a.entryUsd,
     maxLamports: a.maxLamports,
@@ -53,4 +57,7 @@ export async function buildSponsorJoinCampaign(a: {
     expectedEntryTotal: a.expectedEntryTotal,
     expectedParamsVersion: a.expectedParamsVersion,
   });
+  if (!a.usdc) return ix;
+  const own = [await ataAddress(a.sponsor.address, a.usdc.mint), await heldToken(sealedFee)];
+  return withAccounts(ix, await campaignTail(a.usdc, a.campaign, own));
 }

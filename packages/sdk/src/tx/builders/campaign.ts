@@ -3,9 +3,9 @@
  *          address derived here: opening (`user_open_campaign`), joining (`user_join_campaign`) and
  *          resolving (`resolve_campaign`); and the random campaign id the retry guard needs (T17). The two free
  *          openings are in ./free-openings.ts, and the accounts all three share in ./opening-accounts.ts.
- * Version: 0.3.2 (Sprint 28: the join's Turbo bound; 0.3.1, Sprint 27: the join's SOL/USD account; 0.3.0, Sprint 25:
- *          a paid tier only, the opening's accounts shared; 0.2.0, Sprint 24: the tier argument and the question marker)
- * Sprint:  05 (SDK); 24; 25; 27; 28
+ * Version: 0.4.0 (Sprint 29: the currency, the co-creator and the token tail; 0.3.2, Sprint 28: the join's Turbo bound;
+ *          0.3.1, Sprint 27: the join's SOL/USD account; 0.3.0, Sprint 25: a paid tier only; 0.2.0, Sprint 24: the tier)
+ * Sprint:  05 (SDK); 24; 25; 27; 28; 29
  *
  * A builder checks nothing a program rule decides: ../../read/validate/open-campaign.ts mirrors the
  * opening's rules for the preview, and the program decides (A-10).
@@ -20,7 +20,8 @@ import {
 } from "../../idl/generated/instructions";
 import { SOL_USD_ACCOUNT, Side, Tier } from "../../read/constants";
 import { configAddress, entryAddress, joinAddress, vaultAddress } from "../../read/pdas";
-import { openingAccounts, withCurveConfig, type QuestionArgs } from "./opening-accounts";
+import { coCreatorArgs, openingAccounts, openingExtras, type CoCreator, type QuestionArgs } from "./opening-accounts";
+import { campaignTail, ataAddress, withAccounts, type Usdc } from "./token-tail";
 
 export { DEFAULT_QUESTION_GRID_SECS } from "./opening-accounts";
 
@@ -37,6 +38,9 @@ export type OpenCampaignArgs = QuestionArgs & {
   expectedParamsVersion: number;
 };
 
+/** Sprint 29 (V1, switched off): a co-creator who signs too, and a USDC opening's mint. */
+type V1Opening = { coCreator?: CoCreator; usdc?: Usdc };
+
 /**
  * `user_open_campaign`, by any wallet but a team key (`TeamKeyOpensHouse` since Sprint 25). The metric account defaults
  * to the feed's sponsored account for the price kind, the only one the program accepts there; the other kinds must
@@ -45,13 +49,15 @@ export type OpenCampaignArgs = QuestionArgs & {
  * `PdaMismatch`). `DbcGraduated` also passes its pool's `PoolConfig`, read-only, after the ten listed accounts; no
  * other kind does.
  */
-export async function buildOpenCampaign(a: {
-  creator: TransactionSigner;
-  args: OpenCampaignArgs;
-  metricAccount?: Address;
-  curveConfig?: Address;
-  questionGridSecs?: number;
-}): Promise<Instruction> {
+export async function buildOpenCampaign(
+  a: {
+    creator: TransactionSigner;
+    args: OpenCampaignArgs;
+    metricAccount?: Address;
+    curveConfig?: Address;
+    questionGridSecs?: number;
+  } & V1Opening,
+): Promise<Instruction> {
   const at = await openingAccounts(a);
   const ix = getUserOpenCampaignInstruction({
     creator: a.creator,
@@ -71,8 +77,12 @@ export async function buildOpenCampaign(a: {
     maxLamports: a.args.maxLamports,
     epoch: at.epoch,
     expectedParamsVersion: a.args.expectedParamsVersion,
+    currency: at.currency,
+    ...coCreatorArgs(a.coCreator),
   });
-  return withCurveConfig(ix, a.curveConfig);
+  const payer = a.creator.address;
+  const extras = { curveConfig: a.curveConfig, coCreator: a.coCreator, usdc: a.usdc, payer };
+  return openingExtras(ix, { campaign: at.campaign, ...extras });
 }
 
 /**
@@ -96,8 +106,10 @@ export async function buildJoinCampaign(a: {
   joinIndex: number;
   /** The most Turbo surcharge the baker accepts on top of `amount` (Sprint 28); 0 or left out: no Turbo. */
   maxTurboLamports?: bigint;
+  /** Sprint 29: a USDC campaign's mint; the tail pays from the baker's ATA. */
+  usdc?: Usdc;
 }): Promise<Instruction> {
-  return getUserJoinCampaignInstruction({
+  const ix = getUserJoinCampaignInstruction({
     baker: a.baker,
     config: await configAddress(),
     campaign: a.campaign,
@@ -112,6 +124,8 @@ export async function buildJoinCampaign(a: {
     expectedEntryTotal: a.expectedEntryTotal,
     maxTurboLamports: a.maxTurboLamports ?? 0n,
   });
+  if (!a.usdc) return ix;
+  return withAccounts(ix, await campaignTail(a.usdc, a.campaign, [await ataAddress(a.baker.address, a.usdc.mint)]));
 }
 
 /**

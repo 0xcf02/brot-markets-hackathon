@@ -51,10 +51,14 @@ import {
 } from "@solana/kit/program-client-core";
 import { BROT_MARKETS_PROGRAM_ADDRESS } from "../programs";
 import {
+  getCurrencyDecoder,
+  getCurrencyEncoder,
   getDirectionDecoder,
   getDirectionEncoder,
   getReaderKindDecoder,
   getReaderKindEncoder,
+  type Currency,
+  type CurrencyArgs,
   type Direction,
   type DirectionArgs,
   type ReaderKind,
@@ -110,6 +114,7 @@ export type HouseOpenCampaignInstructionData = {
   deadlineAt: bigint;
   epoch: bigint;
   expectedParamsVersion: number;
+  currency: Currency;
 };
 
 export type HouseOpenCampaignInstructionDataArgs = {
@@ -121,6 +126,7 @@ export type HouseOpenCampaignInstructionDataArgs = {
   deadlineAt: number | bigint;
   epoch: number | bigint;
   expectedParamsVersion: number;
+  currency: CurrencyArgs;
 };
 
 export function getHouseOpenCampaignInstructionDataEncoder(): FixedSizeEncoder<HouseOpenCampaignInstructionDataArgs> {
@@ -135,6 +141,7 @@ export function getHouseOpenCampaignInstructionDataEncoder(): FixedSizeEncoder<H
       ["deadlineAt", getI64Encoder()],
       ["epoch", getU64Encoder()],
       ["expectedParamsVersion", getU32Encoder()],
+      ["currency", getCurrencyEncoder()],
     ]),
     (value) => ({ ...value, discriminator: HOUSE_OPEN_CAMPAIGN_DISCRIMINATOR }),
   );
@@ -151,6 +158,7 @@ export function getHouseOpenCampaignInstructionDataDecoder(): FixedSizeDecoder<H
     ["deadlineAt", getI64Decoder()],
     ["epoch", getU64Decoder()],
     ["expectedParamsVersion", getU32Decoder()],
+    ["currency", getCurrencyDecoder()],
   ]);
 }
 
@@ -201,6 +209,7 @@ export type HouseOpenCampaignInput<
   deadlineAt: HouseOpenCampaignInstructionDataArgs["deadlineAt"];
   epoch: HouseOpenCampaignInstructionDataArgs["epoch"];
   expectedParamsVersion: HouseOpenCampaignInstructionDataArgs["expectedParamsVersion"];
+  currency: HouseOpenCampaignInstructionDataArgs["currency"];
 };
 
 export function getHouseOpenCampaignInstruction<

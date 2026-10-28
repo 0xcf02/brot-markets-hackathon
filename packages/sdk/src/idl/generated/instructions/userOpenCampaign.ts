@@ -10,6 +10,8 @@ import {
   combineCodec,
   fixDecoderSize,
   fixEncoderSize,
+  getAddressDecoder,
+  getAddressEncoder,
   getBytesDecoder,
   getBytesEncoder,
   getI128Decoder,
@@ -18,6 +20,8 @@ import {
   getI64Encoder,
   getStructDecoder,
   getStructEncoder,
+  getU16Decoder,
+  getU16Encoder,
   getU32Decoder,
   getU32Encoder,
   getU64Decoder,
@@ -51,12 +55,16 @@ import {
 } from "@solana/kit/program-client-core";
 import { BROT_MARKETS_PROGRAM_ADDRESS } from "../programs";
 import {
+  getCurrencyDecoder,
+  getCurrencyEncoder,
   getDirectionDecoder,
   getDirectionEncoder,
   getReaderKindDecoder,
   getReaderKindEncoder,
   getTierDecoder,
   getTierEncoder,
+  type Currency,
+  type CurrencyArgs,
   type Direction,
   type DirectionArgs,
   type ReaderKind,
@@ -116,6 +124,9 @@ export type UserOpenCampaignInstructionData = {
   maxLamports: bigint;
   epoch: bigint;
   expectedParamsVersion: number;
+  currency: Currency;
+  coCreator: Address;
+  coCreatorShareBps: number;
 };
 
 export type UserOpenCampaignInstructionDataArgs = {
@@ -129,6 +140,9 @@ export type UserOpenCampaignInstructionDataArgs = {
   maxLamports: number | bigint;
   epoch: number | bigint;
   expectedParamsVersion: number;
+  currency: CurrencyArgs;
+  coCreator: Address;
+  coCreatorShareBps: number;
 };
 
 export function getUserOpenCampaignInstructionDataEncoder(): FixedSizeEncoder<UserOpenCampaignInstructionDataArgs> {
@@ -145,6 +159,9 @@ export function getUserOpenCampaignInstructionDataEncoder(): FixedSizeEncoder<Us
       ["maxLamports", getU64Encoder()],
       ["epoch", getU64Encoder()],
       ["expectedParamsVersion", getU32Encoder()],
+      ["currency", getCurrencyEncoder()],
+      ["coCreator", getAddressEncoder()],
+      ["coCreatorShareBps", getU16Encoder()],
     ]),
     (value) => ({ ...value, discriminator: USER_OPEN_CAMPAIGN_DISCRIMINATOR }),
   );
@@ -163,6 +180,9 @@ export function getUserOpenCampaignInstructionDataDecoder(): FixedSizeDecoder<Us
     ["maxLamports", getU64Decoder()],
     ["epoch", getU64Decoder()],
     ["expectedParamsVersion", getU32Decoder()],
+    ["currency", getCurrencyDecoder()],
+    ["coCreator", getAddressDecoder()],
+    ["coCreatorShareBps", getU16Decoder()],
   ]);
 }
 
@@ -215,6 +235,9 @@ export type UserOpenCampaignInput<
   maxLamports: UserOpenCampaignInstructionDataArgs["maxLamports"];
   epoch: UserOpenCampaignInstructionDataArgs["epoch"];
   expectedParamsVersion: UserOpenCampaignInstructionDataArgs["expectedParamsVersion"];
+  currency: UserOpenCampaignInstructionDataArgs["currency"];
+  coCreator: UserOpenCampaignInstructionDataArgs["coCreator"];
+  coCreatorShareBps: UserOpenCampaignInstructionDataArgs["coCreatorShareBps"];
 };
 
 export function getUserOpenCampaignInstruction<

@@ -424,6 +424,18 @@ export const BROT_MARKETS_ERROR__JUDGE_ADDS_NO_PRIZE = 0x186f; // 6255
 export const BROT_MARKETS_ERROR__TURBO_PAYOUT_OUTSIDE_SHARE = 0x1870; // 6256
 /** TurboRefundNotExact: The Turbo refunded to this entry is not exactly its Turbo */
 export const BROT_MARKETS_ERROR__TURBO_REFUND_NOT_EXACT = 0x1871; // 6257
+/** TokenTailNotExpected: A money move got token accounts it does not take: a SOL move's, or more than a USDC move's tail */
+export const BROT_MARKETS_ERROR__TOKEN_TAIL_NOT_EXPECTED = 0x1878; // 6264
+/** UsdcMintInvalid: The USDC mint is not a classic SPL Token mint of six decimals, or not USDC in the mainnet build */
+export const BROT_MARKETS_ERROR__USDC_MINT_INVALID = 0x1879; // 6265
+/** CurrencyMismatch: A voucher is spent only on a campaign of its own currency */
+export const BROT_MARKETS_ERROR__CURRENCY_MISMATCH = 0x187a; // 6266
+/** CoCreatorNotAllowed: The co-creator cannot be the creator, a team key or the admin */
+export const BROT_MARKETS_ERROR__CO_CREATOR_NOT_ALLOWED = 0x187b; // 6267
+/** RecipientTokenUnusable: The recipient's token account is closed or frozen, and this move has no reserve path */
+export const BROT_MARKETS_ERROR__RECIPIENT_TOKEN_UNUSABLE = 0x187c; // 6268
+/** CurrencyUnknown: The currency byte names no currency */
+export const BROT_MARKETS_ERROR__CURRENCY_UNKNOWN = 0x187d; // 6269
 
 export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__ACCOUNT_NOT_EMPTY
@@ -441,6 +453,7 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__CAMPAIGN_NOT_OPEN
   | typeof BROT_MARKETS_ERROR__CAMPAIGN_NOT_SETTLED
   | typeof BROT_MARKETS_ERROR__CANCEL_AFTER_ENTRY
+  | typeof BROT_MARKETS_ERROR__CO_CREATOR_NOT_ALLOWED
   | typeof BROT_MARKETS_ERROR__CO_CREATOR_NOT_SIGNER
   | typeof BROT_MARKETS_ERROR__CO_CREATOR_SPLIT_OUT_OF_RANGE
   | typeof BROT_MARKETS_ERROR__CONFIRM_WITH_VOID_REASON
@@ -456,6 +469,8 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__CREDITS_EXPIRED
   | typeof BROT_MARKETS_ERROR__CREDITS_NOT_CLOSABLE
   | typeof BROT_MARKETS_ERROR__CREDITS_REVISION_MISMATCH
+  | typeof BROT_MARKETS_ERROR__CURRENCY_MISMATCH
+  | typeof BROT_MARKETS_ERROR__CURRENCY_UNKNOWN
   | typeof BROT_MARKETS_ERROR__CURVE_CONFIG_MISMATCH
   | typeof BROT_MARKETS_ERROR__CURVE_HAS_TRANSFER_HOOK
   | typeof BROT_MARKETS_ERROR__CURVE_NOT_IN_SOL
@@ -550,6 +565,7 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__READER_KIND_NOT_OPEN
   | typeof BROT_MARKETS_ERROR__READER_NOT_READY
   | typeof BROT_MARKETS_ERROR__READER_WRONG_OWNER
+  | typeof BROT_MARKETS_ERROR__RECIPIENT_TOKEN_UNUSABLE
   | typeof BROT_MARKETS_ERROR__REFUND_PAYOUT_ABOVE_ENTRY
   | typeof BROT_MARKETS_ERROR__RENT_PAYER_NOT_STORED
   | typeof BROT_MARKETS_ERROR__REREAD_BEFORE_TIMELOCK
@@ -599,6 +615,7 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__TIER_UNKNOWN
   | typeof BROT_MARKETS_ERROR__TOKEN_ACCOUNT_MISMATCH
   | typeof BROT_MARKETS_ERROR__TOKEN_TAIL_MISSING
+  | typeof BROT_MARKETS_ERROR__TOKEN_TAIL_NOT_EXPECTED
   | typeof BROT_MARKETS_ERROR__TOO_MANY_OPEN_CAMPAIGNS
   | typeof BROT_MARKETS_ERROR__TOO_MANY_SPONSORS
   | typeof BROT_MARKETS_ERROR__TURBO_ABOVE_MAX_LAMPORTS
@@ -610,6 +627,7 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__UNUSED_ARGUMENT_NOT_ZERO
   | typeof BROT_MARKETS_ERROR__UPGRADE_AUTHORITY_MISMATCH
   | typeof BROT_MARKETS_ERROR__USDC_ALREADY_SET
+  | typeof BROT_MARKETS_ERROR__USDC_MINT_INVALID
   | typeof BROT_MARKETS_ERROR__USDC_NOT_SET
   | typeof BROT_MARKETS_ERROR__VOID_REASON_NOT_FOR_TEAM
   | typeof BROT_MARKETS_ERROR__VOUCHER_BELOW_MIN_ENTRY
@@ -650,6 +668,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__CAMPAIGN_NOT_OPEN]: `The campaign is not \`Open\``,
     [BROT_MARKETS_ERROR__CAMPAIGN_NOT_SETTLED]: `The campaign's fee, prize and creator share are not all settled`,
     [BROT_MARKETS_ERROR__CANCEL_AFTER_ENTRY]: `The campaign cannot be cancelled: it has an entry or a sealed fee, or it is not open`,
+    [BROT_MARKETS_ERROR__CO_CREATOR_NOT_ALLOWED]: `The co-creator cannot be the creator, a team key or the admin`,
     [BROT_MARKETS_ERROR__CO_CREATOR_NOT_SIGNER]: `The co-creator did not sign the opening`,
     [BROT_MARKETS_ERROR__CO_CREATOR_SPLIT_OUT_OF_RANGE]: `The co-creator's split of the creator share is outside its bounds`,
     [BROT_MARKETS_ERROR__CONFIRM_WITH_VOID_REASON]: `A Confirm decision carries no void reason: its void_reason must be None`,
@@ -665,6 +684,8 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__CREDITS_EXPIRED]: `The creator's credits have expired`,
     [BROT_MARKETS_ERROR__CREDITS_NOT_CLOSABLE]: `The credits record still holds unexpired credits`,
     [BROT_MARKETS_ERROR__CREDITS_REVISION_MISMATCH]: `The credits record is not at the revision the grant was prepared on`,
+    [BROT_MARKETS_ERROR__CURRENCY_MISMATCH]: `A voucher is spent only on a campaign of its own currency`,
+    [BROT_MARKETS_ERROR__CURRENCY_UNKNOWN]: `The currency byte names no currency`,
     [BROT_MARKETS_ERROR__CURVE_CONFIG_MISMATCH]: `Row 2: the config account passed after the nine slots is not the DBC pool's own`,
     [BROT_MARKETS_ERROR__CURVE_HAS_TRANSFER_HOOK]: `Row 2: the DBC pool is a transfer-hook pool, which this kind does not accept`,
     [BROT_MARKETS_ERROR__CURVE_NOT_IN_SOL]: `Row 2: the curve is not priced in SOL: its config's quote mint is not wSOL`,
@@ -759,6 +780,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__READER_KIND_NOT_OPEN]: `Row 1: this kind is switched off in the config (kinds_enabled)`,
     [BROT_MARKETS_ERROR__READER_NOT_READY]: `Unused since Sprint 03: the reader methods returned it before they were ported`,
     [BROT_MARKETS_ERROR__READER_WRONG_OWNER]: `Account is not owned by the program this reader trusts`,
+    [BROT_MARKETS_ERROR__RECIPIENT_TOKEN_UNUSABLE]: `The recipient's token account is closed or frozen, and this move has no reserve path`,
     [BROT_MARKETS_ERROR__REFUND_PAYOUT_ABOVE_ENTRY]: `A Refund entry's payout would exceed its own YES plus NO, or take a one-sided fee`,
     [BROT_MARKETS_ERROR__RENT_PAYER_NOT_STORED]: `The rent payer is not the one stored: the campaign's opener, or the first granter of a credits record`,
     [BROT_MARKETS_ERROR__REREAD_BEFORE_TIMELOCK]: `A matching re-read pays only after stage 1's 24-hour wait`,
@@ -808,6 +830,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__TIER_UNKNOWN]: `The tier table offers no tier, more tiers than the program knows, or a non-zero slot past its count; or an opening names a tier the table does not offer`,
     [BROT_MARKETS_ERROR__TOKEN_ACCOUNT_MISMATCH]: `A token account is not the one this USDC move needs`,
     [BROT_MARKETS_ERROR__TOKEN_TAIL_MISSING]: `A USDC campaign's money move lacks its token accounts`,
+    [BROT_MARKETS_ERROR__TOKEN_TAIL_NOT_EXPECTED]: `A money move got token accounts it does not take: a SOL move's, or more than a USDC move's tail`,
     [BROT_MARKETS_ERROR__TOO_MANY_OPEN_CAMPAIGNS]: `Retired on 2026-10-26, when the founders removed the limit on open campaigns: never returned, never reused`,
     [BROT_MARKETS_ERROR__TOO_MANY_SPONSORS]: `The campaign already has its most third-party prizes (max_sponsors)`,
     [BROT_MARKETS_ERROR__TURBO_ABOVE_MAX_LAMPORTS]: `The Turbo surcharge would be above max_turbo_lamports`,
@@ -819,6 +842,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__UNUSED_ARGUMENT_NOT_ZERO]: `An argument this kind does not use is not zero (feed, direction or epoch), or a credit opening names a co-creator before V1`,
     [BROT_MARKETS_ERROR__UPGRADE_AUTHORITY_MISMATCH]: `The signer is not the program's upgrade authority`,
     [BROT_MARKETS_ERROR__USDC_ALREADY_SET]: `The USDC mint is already set`,
+    [BROT_MARKETS_ERROR__USDC_MINT_INVALID]: `The USDC mint is not a classic SPL Token mint of six decimals, or not USDC in the mainnet build`,
     [BROT_MARKETS_ERROR__USDC_NOT_SET]: `The USDC mint is not set`,
     [BROT_MARKETS_ERROR__VOID_REASON_NOT_FOR_TEAM]: `A team key cannot void with this reason`,
     [BROT_MARKETS_ERROR__VOUCHER_BELOW_MIN_ENTRY]: `The voucher holds nothing, or less than the campaign's minimum entry`,

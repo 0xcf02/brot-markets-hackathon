@@ -61,4 +61,6 @@ export const DATA_SIZE: Partial<Record<B, number>> = {
   [B.VoucherLoad]: G.getVoucherLoadInstructionDataDecoder().fixedSize,
   [B.UserJoinWithVoucher]: G.getUserJoinWithVoucherInstructionDataDecoder().fixedSize,
   [B.VoucherReclaim]: G.getVoucherReclaimInstructionDataDecoder().fixedSize,
+  // Sprint 29: the USDC mint (V1).
+  [B.AdminSetUsdc]: G.getAdminSetUsdcInstructionDataDecoder().fixedSize,
 };

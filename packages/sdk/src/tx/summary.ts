@@ -5,8 +5,8 @@
  *          instruction is decoded from its own bytes (never from the inputs it was built from) and said in
  *          words, with the most lamports it can take from a signer, and anything this SDK did not build is
  *          flagged.
- * Version: 0.2.1 (a contest opened earlier in the same transaction, the second review's S1)
- * Sprint:  05 (SDK); 14 (lane L14B)
+ * Version: 0.2.2 (Sprint 29: `unitsAtMost`, what USDC moves can take; 0.2.1, the second review's S1)
+ * Sprint:  05 (SDK); 14 (lane L14B); 29
  *
  * Trusted means: this program's instructions shaped as the IDL says, and compute-unit limits and prices this
  * SDK reads, with the priority fee under the cap. Untrusted: a System Program instruction or any other
@@ -52,12 +52,16 @@ export type SummaryItem = {
    * or the priority fee a compute-unit price sets. Rents (returned later) and the base fee are apart.
    */
   lamportsAtMost: bigint;
+  /** Sprint 29: the USDC units a USDC move can take from a signer's token account. */
+  unitsAtMost?: bigint;
 };
 
 export type TransactionSummary = {
   items: SummaryItem[];
   trusted: boolean;
   lamportsAtMost: bigint;
+  /** Sprint 29: the USDC units every USDC move together can take from the signer's token accounts. */
+  unitsAtMost: bigint;
   /** The priority fee the compute-budget instructions allow, at most (already in `lamportsAtMost`). */
   priorityFeeAtMost: bigint;
   lines: string[];
@@ -118,6 +122,7 @@ export function summarizeInstructions(
     items,
     trusted: items.length > 0 && items.every((item) => item.trusted),
     lamportsAtMost: items.reduce((sum, item) => sum + item.lamportsAtMost, 0n),
+    unitsAtMost: items.reduce((sum, item) => sum + (item.unitsAtMost ?? 0n), 0n),
     priorityFeeAtMost: priorityFeeAtMost(budget),
     lines: items.map((item) => `${item.index + 1}. ${item.text}`),
   };
@@ -127,6 +132,7 @@ const refused = (text: string): MessageSummary => ({
   items: [],
   trusted: false,
   lamportsAtMost: 0n,
+  unitsAtMost: 0n,
   priorityFeeAtMost: 0n,
   lines: [`${text}: do not sign`],
   feePayer: null,

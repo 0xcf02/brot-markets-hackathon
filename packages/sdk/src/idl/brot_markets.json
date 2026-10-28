@@ -2769,7 +2769,7 @@
           "isMut": false,
           "isSigner": false,
           "docs": [
-            "The USDC mint"
+            "The USDC mint: classic SPL Token, six decimals"
           ]
         },
         {
@@ -2785,7 +2785,7 @@
           "isMut": true,
           "isSigner": false,
           "docs": [
-            "The fee vault's USDC token account, created"
+            "The fee vault's USDC token account, PDA [\"fee_vault_token\"], created"
           ]
         },
         {
@@ -4619,11 +4619,20 @@
             ]
           },
           {
+            "name": "currency",
+            "type": {
+              "defined": "Currency"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
             "name": "reserved",
             "type": {
               "array": [
                 "u8",
-                5
+                4
               ]
             },
             "attrs": [
@@ -6368,6 +6377,87 @@
       }
     },
     {
+      "name": "PayoutReserved",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "campaign",
+            "type": "publicKey"
+          },
+          {
+            "name": "seq",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "source",
+            "type": {
+              "defined": "ReserveSource"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "recipient",
+            "type": "publicKey"
+          },
+          {
+            "name": "tokenAccount",
+            "type": "publicKey"
+          },
+          {
+            "name": "amount",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "coCreator",
+            "type": "publicKey"
+          },
+          {
+            "name": "coCreatorAmount",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "TokenFeesSwept",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "mint",
+            "type": "publicKey"
+          },
+          {
+            "name": "feeRecipient",
+            "type": "publicKey"
+          },
+          {
+            "name": "tokenAccount",
+            "type": "publicKey"
+          },
+          {
+            "name": "amount",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
       "name": "VoucherLoaded",
       "type": {
         "kind": "struct",
@@ -6716,6 +6806,15 @@
             "attrs": [
               "idl-type"
             ]
+          },
+          {
+            "name": "currency",
+            "type": {
+              "defined": "Currency"
+            },
+            "attrs": [
+              "idl-type"
+            ]
           }
         ]
       }
@@ -6799,6 +6898,26 @@
           {
             "name": "expectedParamsVersion",
             "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "currency",
+            "type": {
+              "defined": "Currency"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "coCreator",
+            "type": "publicKey"
+          },
+          {
+            "name": "coCreatorShareBps",
+            "type": "u16",
             "attrs": [
               "idl-type"
             ]
@@ -6889,6 +7008,15 @@
           {
             "name": "coCreatorShareBps",
             "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "currency",
+            "type": {
+              "defined": "Currency"
+            },
             "attrs": [
               "idl-type"
             ]
@@ -7306,6 +7434,15 @@
           {
             "name": "nonce",
             "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "currency",
+            "type": {
+              "defined": "Currency"
+            },
             "attrs": [
               "idl-type"
             ]
@@ -7989,6 +8126,29 @@
           },
           {
             "name": "Usdc"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ReserveSource",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Entry"
+          },
+          {
+            "name": "CreatorShare"
+          },
+          {
+            "name": "Prize"
+          },
+          {
+            "name": "SponsorPrize"
+          },
+          {
+            "name": "SealedFee"
           }
         ]
       }
@@ -9019,6 +9179,36 @@
       "code": 6257,
       "name": "TurboRefundNotExact",
       "msg": "The Turbo refunded to this entry is not exactly its Turbo"
+    },
+    {
+      "code": 6264,
+      "name": "TokenTailNotExpected",
+      "msg": "A money move got token accounts it does not take: a SOL move's, or more than a USDC move's tail"
+    },
+    {
+      "code": 6265,
+      "name": "UsdcMintInvalid",
+      "msg": "The USDC mint is not a classic SPL Token mint of six decimals, or not USDC in the mainnet build"
+    },
+    {
+      "code": 6266,
+      "name": "CurrencyMismatch",
+      "msg": "A voucher is spent only on a campaign of its own currency"
+    },
+    {
+      "code": 6267,
+      "name": "CoCreatorNotAllowed",
+      "msg": "The co-creator cannot be the creator, a team key or the admin"
+    },
+    {
+      "code": 6268,
+      "name": "RecipientTokenUnusable",
+      "msg": "The recipient's token account is closed or frozen, and this move has no reserve path"
+    },
+    {
+      "code": 6269,
+      "name": "CurrencyUnknown",
+      "msg": "The currency byte names no currency"
     }
   ],
   "metadata": {
