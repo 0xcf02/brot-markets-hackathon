@@ -116,7 +116,15 @@ describe("the creation box keeps its promises", () => {
     chain = startFakeChain(w);
     const world = await readWorld(createSolanaRpc(chain.url));
     const draft = { ...EMPTY_DRAFT, kind: "burn" as const, account: MINT, target: "1000", deadline: { days: 7 } };
-    const inputs = { draft, world, readFailed: false, id: 1n, wallet: w.creator.address, balance: null, siteAllows: true };
+    const inputs = {
+      draft,
+      world,
+      readFailed: false,
+      id: 1n,
+      wallet: w.creator.address,
+      balance: null,
+      siteAllows: true,
+    };
     const reading = await checkBox({ ...inputs, accounts: null });
     expect(reading.verdict).toBeNull();
     expect(reading.issues.map((i) => [i.place, i.level, i.refusal ?? null])).toEqual([["account", "wait", null]]);

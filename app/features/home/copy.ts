@@ -16,7 +16,7 @@ const usd = (whole: bigint) => `US$${whole.toLocaleString("en-US")}`;
 export function spanOf<T extends number | bigint>(values: readonly T[], text: (v: T) => string): string {
   if (values.length === 0) return "";
   const sorted = [...values].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-  const [lo, hi] = [sorted[0], sorted[sorted.length - 1]];
+  const [lo, hi] = [sorted[0] as T, sorted[sorted.length - 1] as T];
   return lo === hi ? text(lo) : `${text(lo)} to ${text(hi)}`;
 }
 
