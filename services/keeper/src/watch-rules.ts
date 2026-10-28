@@ -8,9 +8,10 @@
  *          Sprint 14, a contest opened (at stage 1, and again at stage 2) and a stage 2 with less than six hours left
  *          before it lapses with no decision. Each finding names its alert kind; `once` findings fire once per
  *          campaign (per stage) per process.
- *          Since Sprint 33, the config's house opener's own openings raise no team opening alert (its schedule, not a
- *          leaked team key) and still count in the openings per hour [PROP].
- * Version: 0.2.4 (Sprint 33: no team opening alert for the house opener; 0.2.3, Sprint 31: `houseOpener` in the detail;
+ *          Since Sprint 33's fix round, the house opener's openings raise no team opening alert only when its schedule
+ *          expects them (house-expected.ts); any other opening by that key raises it, and all count per hour [PROP].
+ * Version: 0.2.5 (Sprint 33's fix round: silent only for a scheduled opening; 0.2.4, no alert for the house opener;
+ *          0.2.3, Sprint 31: `houseOpener` in the detail;
  *          0.2.2, Sprint 23's scaffold: a team key's paid opening, origin `Paid`, still raises the alert)
  * Sprint:  07 carry-over (alerts declared, not emitted, in Sprint 07); 14 (lane L14K); 23; 31; 33
  */
@@ -87,12 +88,14 @@ export function teamOpenings(
   now: bigint,
   t: WatchThresholds,
   config: GlobalConfig | null = null,
+  scheduled: ((c: OpenCampaign["campaign"]) => boolean) | null = null,
 ): Finding[] {
   const team = config === null ? [] : teamOf(config);
   const opener = config?.roles.houseOpener ?? null;
-  // The house opener's own openings are its schedule, not a team key's: no alert [PROP, Sprint 33]; they still count
-  // in `openingsPerHour`, which counts every opening.
-  const byTeam = (c: OpenCampaign["campaign"]) => openedByTeam(c, team) && c.creator !== opener;
+  // The house opener stays silent only for an opening its schedule expects (house-expected.ts, Sprint 33's fix
+  // round): any other opening by that key raises the alert, as a leaked key would. All count in `openingsPerHour`.
+  const expected = (c: OpenCampaign["campaign"]) => c.creator === opener && scheduled !== null && scheduled(c);
+  const byTeam = (c: OpenCampaign["campaign"]) => openedByTeam(c, team) && !expected(c);
   return campaigns
     .filter(({ campaign: c }) => byTeam(c) && now - c.opensAt <= t.teamOpeningLookbackSeconds)
     .map(({ address, campaign: c }) => ({

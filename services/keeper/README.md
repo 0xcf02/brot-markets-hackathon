@@ -21,7 +21,9 @@
   `house-schedule.example.json`, placeholder values), in the kinds the config opens to the house: it persists the
   period's id first (`KEEPER_HOUSE_STATE`), looks for the campaign on-chain, then simulates and sends, so a retry never
   opens twice; `house_open_failed` (its runbook in `deploy/vps/runbooks/`) names a refusal or a failure. Since Sprint
-  33 the house opener's own openings raise no `team_key_opening` alert and count in `openings_per_hour` [PROP]; a
+  33's fix round the house opener's openings raise no `team_key_opening` alert only when the schedule the watch read at
+  start (`KEEPER_HOUSE_SCHEDULE`) expects them (a due period with the same kind and deadline, `house-expected.ts`); any
+  other opening by that key raises it, and every opening counts in `openings_per_hour` [PROP]; a
   `DbcGraduated` item cannot be scheduled yet (the schedule carries no pool config, which that kind's opening needs).
 
 Watches the devnet program, resolves an open campaign when the program's reader says it can, and, when settlement is
