@@ -5,9 +5,9 @@
  *          the program's actual errors. Row 6 has no refusal: the fees and the share are read from the program, never
  *          typed. tests/site/open-refusals.test.ts checks every error with a row has its message here, and sends each
  *          refused case straight to the program.
- * Version: 0.5.2 (2026-10-26: the admin refused, no limit on open campaigns; 0.5.1, Sprint 25: a team key refused; 0.5.0, Sprint 24: the tier, the duplicate question, the schedule's
- *          bounds, SOL/USD read by every opening; 0.4.0, the sixth kind in the box)
- * Sprint:  19 (site: open a campaign); the sixth kind (`DbcGraduated`); 24; 25
+ * Version: 0.5.3 (Sprint 34: the tier's price, never US$500; 0.5.2, 2026-10-26: the admin refused, no limit on open
+ *          campaigns; 0.5.1, Sprint 25: a team key refused; 0.5.0, Sprint 24: the tier, the duplicate question, …)
+ * Sprint:  19 (site: open a campaign); the sixth kind (`DbcGraduated`); 24; 25; 34
  */
 import type { BrotErrorName } from "@brot/sdk/read";
 
@@ -144,7 +144,7 @@ export const REFUSALS: Partial<Record<BrotErrorName, RefusalCopy>> = {
     "That epoch may start after the deadline. Pick an earlier one, or a later deadline.",
   ),
   // Row 7: the payment.
-  OpeningUsdBelowFee: fixed("usd", "At least US$500", "Opening costs at least US$500 in SOL."),
+  OpeningUsdBelowFee: fixed("usd", "Below the tier's price", "Opening costs at least the tier's price in SOL."),
   TierUnknown: fixed("usd", "Not a tier", "Pick one of the tiers: an opening pays its tier's exact price."),
   OpeningAboveMaxLamports: fixed(
     "after",

@@ -58,6 +58,8 @@ describe("fee page example matches sdk math", () => {
   test("the page shows the same numbers", () => {
     for (const text of ["0.4 SOL", "0.1 SOL", "9.5 SOL", "1.583 per 1", "14 SOL", "2.333 per 1", "1.6 per 1"])
       expect(html).toContain(text);
-    for (const text of ["1.98 SOL", "2.97 SOL", "0.05 SOL", "90%", "10%"]) expect(html).toContain(text);
+    // Sprint 34: the opening is no longer split 90/10; the tier's own prize share is said, never a fixed number.
+    for (const text of ["1.98 SOL", "2.97 SOL", "0.05 SOL", "10%"]) expect(html).toContain(text);
+    expect(html).not.toContain("90%");
   });
 });

@@ -2,10 +2,10 @@
  * Purpose: one campaign the wallet opened, in "My campaigns" (the approved prototype's `.pg-entry.opened` row,
  *          me-creator.js): the kind and the sentence (a link to its page), its state with, while live, the countdown
  *          to the next moment it waits for (row-clock.tsx), and three facts: the entries on each side, where the prize
- *          stands, and the creator's 1% (an estimate while the pot can move, the exact amount once final, with
- *          "Receive" for a share kept in the vault). Amounts are exact to the lamport.
- * Version: 0.2.0 (the countdown; 0.1.0, the row)
- * Sprint:  the creator's page (after Sprint 19's creation box)
+ *          stands, and the creator's share at the campaign's own rate (an estimate while the pot can move, the exact
+ *          amount once final, with "Receive" for a share kept in the vault). Amounts are exact to the lamport.
+ * Version: 0.2.1 (Sprint 34: the campaign's own share rate; 0.2.0, the countdown; 0.1.0, the row)
+ * Sprint:  the creator's page (after Sprint 19's creation box); 34
  */
 "use client";
 
@@ -46,7 +46,7 @@ function shareText(row: Row): string {
   const share = row.opener?.share;
   if (!share) {
     const estimate = liveShare(row);
-    return estimate === null ? MC.share.liveEmpty : MC.share.live(exactSol(estimate));
+    return estimate === null ? MC.share.liveEmpty(row.pot.shareBps) : MC.share.live(exactSol(estimate));
   }
   if (share.status === "none") return MC.share.none;
   return MC.share[share.status](exactSol(share.amount));

@@ -4,8 +4,8 @@
  *          through the recording RPC, and the state panel and the wallet's payout panel are rendered with the site's
  *          React on the server. The words are copy-states.ts; the amounts are the SDK's mirror of the program.
  *          Filter: `bun test tests/ -t "every public state renders"`.
- * Version: 0.1.0
- * Sprint:  12 (site: my entries and campaign states)
+ * Version: 0.1.1 (Sprint 34: the split and the one-sided refund in the campaign's own rates)
+ * Sprint:  12 (site: my entries and campaign states); 34
  *
  * The components are imported by a computed path, so the tests' typecheck does not follow them into the site's TSX
  * (the site typechecks them with its own configuration).
@@ -109,10 +109,16 @@ describe("every public state renders", () => {
   });
 
   test("paid: a split waiting for payout, a one-sided pot paid out, and a pot nobody entered", async () => {
-    const split = text(panel(await pageIn("split-waiting")));
-    for (const words of [STATES.paid("YES"), STATES.split("YES"), WAITING]) expect(split).toContain(words);
-    const oneSided = text(panel(await pageIn("one-sided")));
-    for (const words of [STATES.oneSided, STATES.prizeBack, STATES.allPaid]) expect(oneSided).toContain(words);
+    const splitData = await pageIn("split-waiting");
+    const split = text(panel(splitData));
+    // Sprint 34: the creator's share in the campaign's own recorded rate.
+    const share = splitData.campaign.creatorShareBps;
+    expect(share).toBeGreaterThan(0);
+    for (const words of [STATES.paid("YES"), STATES.split("YES", share), WAITING]) expect(split).toContain(words);
+    const oneSidedData = await pageIn("one-sided");
+    const oneSided = text(panel(oneSidedData));
+    const refund = STATES.oneSided(oneSidedData.campaign.oneSidedFeeBps);
+    for (const words of [refund, STATES.prizeBack, STATES.allPaid]) expect(oneSided).toContain(words);
     const empty = text(panel(await pageIn("empty")));
     expect(empty).toContain(STATES.empty);
     expect(empty).toContain(STATES.emptyPaid);

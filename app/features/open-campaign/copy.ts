@@ -3,8 +3,9 @@
  *          four sections, the six kinds' words, the fields and their help by unit, the account check's states and the
  *          preview. The money, the notices before paying and what the box stops on its own are in copy-money.ts; the
  *          program's refusals in copy-refusals.ts; the signing steps in copy-sheet.ts.
- * Version: 0.3.0 (the sixth kind, a Meteora launch curve; 0.2.0, the Sprint 19 copy, legal and adversarial reviews)
- * Sprint:  19 (site: open a campaign); the sixth kind's site
+ * Version: 0.4.0 (Sprint 34: no fixed rate or amount, the tier cards say them; 0.3.0, the sixth kind, a Meteora
+ *          launch curve; 0.2.0, the Sprint 19 copy, legal and adversarial reviews)
+ * Sprint:  19 (site: open a campaign); the sixth kind's site; 34
  */
 import { CREATOR_NOTICE, RAW_UNIT } from "../campaign-page/copy";
 import type { KindName } from "../campaign-page/proof";
@@ -13,8 +14,9 @@ export const BOX = {
   kicker: "Any wallet, inside the rules",
   kickerTeam: "Team key",
   title: "Open a campaign",
-  // The creator's 1% first: it is what a creator comes for (Ronaldo, 2026-10-19). Its base is the entries, never the prize.
-  lede: "As the creator, you get 1% of all the entries, on both sides, when YES or NO wins. From US$500 in SOL to open: 90% becomes the prize in your campaign's pot, 10% is Brot's opening fee. You fill in the fields and the site writes the sentence. The program checks every rule again when you sign.",
+  // The creator's share first: it is what a creator comes for (Ronaldo, 2026-10-19). Its base is the entries, never the
+  // prize. Each tier's price, prize share and creator share are on its card, read from the config (copy-v5.ts).
+  lede: "As the creator, you get your tier's share of all the entries, on both sides, when YES or NO wins. To open, you pay your tier's price in SOL: the tier's prize share becomes the prize in your campaign's pot, the rest is Brot's opening fee. You fill in the fields and the site writes the sentence. The program checks every rule again when you sign.",
   ledeTeam:
     "Your wallet is a team key: this opening is free, with no prize and no creator share. You fill in the fields and the site writes the sentence. The program checks every rule again when you sign.",
   fromLink: "Filled from a link. Check every field: a link never signs anything.",
@@ -108,13 +110,6 @@ export const SLOTS = {
   inUtc: "In UTC:",
   closes: (utc: string) =>
     `Entries close ${utc}: 5% of the campaign's length before the deadline, never less than 24 hours and never more than 7 days.`,
-  usd: "Opening amount · US$500 or more. The whole amount is split 90% prize, 10% Brot's opening fee.",
-  custom: "Custom, whole US$",
-  /** The amount tiles' two lines (the approved prototype's `.op-amt`). */
-  customShort: "Custom",
-  customSub: "whole US$",
-  minimumSub: "the minimum",
-  prizeSub: (usd: string) => `${usd} prize`,
 } as const;
 
 export const ACCOUNT = {
@@ -169,11 +164,14 @@ export const PREVIEW = {
     noEntry: "No entry",
     who: "Who decides",
   },
-  /** The fee page's refund policy, in the same words (features/fees/copy.ts); a team key's opening has no prize. */
+  /**
+   * The fee page's refund policy, in the same words (features/fees/copy.ts); a team key's opening has no prize. The
+   * preview's facts carry no one-sided rate yet (preview.ts), so the rate is named, not written.
+   */
   oneSided:
-    "One side only, or a losing side too small to pay the fees: every entry back, the first wallet's in full and the others less 1%, whichever side was right. The prize back to whoever opened.",
+    "One side only, or a losing side too small to pay the fees: every entry back, the first wallet's in full and the others less Brot's one-sided fee, whichever side was right. The prize back to whoever opened.",
   oneSidedTeam:
-    "One side only, or a losing side too small to pay the fees: every entry back, the first wallet's in full and the others less 1%, whichever side was right.",
+    "One side only, or a losing side too small to pay the fees: every entry back, the first wallet's in full and the others less Brot's one-sided fee, whichever side was right.",
   voided:
     "Every entry is refunded in full and the prize returns to whoever opened; the opening fee too, only if the void is Brot's fault.",
   voidedTeam: "Every entry is refunded in full.",

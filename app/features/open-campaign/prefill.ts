@@ -2,12 +2,12 @@
  * Purpose: the creation box's prefill (proposal §3.8; TP §3.6 "Links"): `/open` accepts a template id and slot values
  *          in the URL — `t` (or `template`), `kind`, `feed` (a symbol such as BTC/USD, or the feed id in hex), `dir`,
  *          `target`, `days` (3 to 90) or `deadline` (Unix seconds), `epoch` and `account`, each checked against its
- *          field's own form, anything else dropped. The amount is never read from a link: it stays US$500 until the
- *          creator picks another. A prefilled box is labelled as such and never signs anything: a link only fills the
+ *          field's own form, anything else dropped. The amount is never read from a link: it stays the first tier's
+ *          price until the creator picks another. A prefilled box is labelled as such and never signs anything: a link only fills the
  *          draft, and "Review and sign" waits for the creator's click. A graduation campaign takes no target from a link:
  *          its target is its curve's threshold, read from the chain.
- * Version: 0.3.0 (the sixth kind; 0.2.0, the Sprint 19 adversarial review, M6: no amount from a link)
- * Sprint:  19 (site: open a campaign); the sixth kind's site
+ * Version: 0.3.1 (Sprint 34: the tier's price; 0.3.0, the sixth kind; 0.2.0, Sprint 19's review, M6: no amount)
+ * Sprint:  19 (site: open a campaign); the sixth kind's site; 34
  */
 import { isAddress } from "@solana/kit";
 import { feedsOf } from "@brot/sdk/read";

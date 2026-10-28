@@ -2,11 +2,12 @@
  * Purpose: the opening quote the creation box shows (TP §3.4.16; proposal §2.4.5; T25): the SDK's mirror of
  *          programs/brot-markets/src/math/opening.rs at Pyth's SOL/USD price minus its confidence band, read from the
  *          same sponsored account the program reads, `opening_paid_lamports = ceil(opening_usd × 10^(9 − e) ÷ p)`, the
- *          prize `floor(paid × 9,000 ÷ 10,000)` and the opening fee the rest; `max_lamports` the quote plus 1% (the
- *          margin of the approved Sprint -1 design, recorded in Sprint 19); the US$ split of the opening's own terms;
- *          and the whole debit, with the two rents and the network fee on top. A team key's opening is free.
- * Version: 0.1.0
- * Sprint:  19 (site: open a campaign)
+ *          prize `floor(paid × prize_bps ÷ 10,000)` at the tier's prize share and the opening fee the rest;
+ *          `max_lamports` the quote plus 1% (the margin of the approved Sprint -1 design, recorded in Sprint 19); the US$
+ *          split of the opening's own terms; and the whole debit, with the two rents and the network fee on top. A team
+ *          key's opening is free.
+ * Version: 0.1.1 (Sprint 34: the header names the tier's split, not the old 90%)
+ * Sprint:  19 (site: open a campaign); 34
  */
 import {
   formatSol,

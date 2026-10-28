@@ -4,8 +4,8 @@
  *          far back the history was read, and what to do when a read fails. On devnet nothing pays out by itself yet,
  *          so a final amount not yet sent says "Waiting for payout" and promises no time (founder, 2026-10-10). Under the
  *          intro, the way to "My campaigns".
- * Version: 0.1.1 (the way to My campaigns)
- * Sprint:  12 (site: my entries and campaign states)
+ * Version: 0.1.2 (Sprint 34: the creator's share, not a fixed 1%; 0.1.1, the way to My campaigns)
+ * Sprint:  12 (site: my entries and campaign states); 34
  */
 export const MINE = {
   /** The eyebrow above the title (the approved prototype's my entries). */
@@ -13,7 +13,7 @@ export const MINE = {
   title: "My entries",
   intro: "Your entries, results and payouts, read from the chain.",
   /** The way to "My campaigns", under the intro. */
-  campaignsLead: "Open a campaign and keep 1% of its entries when the pot splits:",
+  campaignsLead: "Open a campaign and keep its tier's share of its entries when the pot splits:",
   campaignsLink: "My campaigns",
   connect: "Connect a wallet to see its entries, results and payouts.",
   loading: "Reading your entries from the chain…",
@@ -25,9 +25,9 @@ export const MINE = {
   received: "Received",
   waiting: "Waiting for payout",
   waitingNote:
-    "Waiting counts what the program will send this wallet once someone sends it: entries, the creator's 1% and returned prizes.",
+    "Waiting counts what the program will send this wallet once someone sends it: entries, the creator's share and returned prizes.",
   receivedNote:
-    "Received counts only what the program's settlement events show was sent to this wallet: payouts, refunds, the creator's 1%, and returned prizes and opening fees. The account deposit an entry opens, which comes back with it, is not counted.",
+    "Received counts only what the program's settlement events show was sent to this wallet: payouts, refunds, the creator's share, and returned prizes and opening fees. The account deposit an entry opens, which comes back with it, is not counted.",
   readingHistory: "Reading this wallet's history: settled entries and what it received are still being added.",
   coverage: (n: number) => `History read from this wallet's last ${n} transactions on-chain.`,
   complete: (n: number) =>
