@@ -9,7 +9,8 @@
  *          closed ones and returned on a void or a house cancel (the `sponsor_brot_returned` split), and every
  *          `FeesSwept`; and the seeders' volume by week (each join the program flagged SEEDER). Judged at the server's
  *          clock. Reads only.
- * Version: 0.1.0
+ *          Since the fix round the swept total counts every `FeesSwept`, not only the 50 listed.
+ * Version: 0.1.1 (the fix round: the swept total)
  * Sprint:  33 (the team panel for v5)
  */
 import type { AdminPanel } from "@brot/sdk/schemas";
@@ -64,7 +65,11 @@ export function computeAdminPanel(store: Store, now: number): AdminPanel {
        json_extract(data, '$.feeRecipient') AS fee_recipient
      FROM events WHERE name = 'FeesSwept' ORDER BY slot DESC LIMIT 50`,
   ).map((s) => ({ ...s, amount: String(s.amount) }));
-  const swept = sweeps.reduce((sum, s) => sum + BigInt(s.amount), 0n);
+  // Every sweep, not only the 50 listed (Sprint 33's fix round).
+  const swept = one<{ total: string }>(
+    store,
+    `SELECT ${lamportSum("json_extract(data, '$.amount')")} AS total FROM events WHERE name = 'FeesSwept'`,
+  ).total;
   const seeders = many<{ week: number; seeded: string; joins: number; wallets: number }>(
     store,
     `SELECT ((block_time - ${MONDAY}) / ${WEEK}) AS week, ${lamportSum("amount")} AS seeded, COUNT(*) AS joins,
@@ -84,7 +89,7 @@ export function computeAdminPanel(store: Store, now: number): AdminPanel {
       ...{ fee_collected: fees.collected, house_share: fees.house, sponsor_brot_added: fees.added },
       ...{ sponsor_brot_returned: fees.returned, sponsor_brot_held: fees.held },
       sponsor_brot_kept: (kept > 0n ? kept : 0n).toString(),
-      swept: swept.toString(),
+      swept,
       sweeps,
     },
     seeders: seeders.map((s) => ({ ...s, week_start: s.week * WEEK + MONDAY })),

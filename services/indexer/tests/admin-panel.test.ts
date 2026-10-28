@@ -2,11 +2,13 @@
  * Purpose: the team panel's v5 facts (Sprint 33; src/admin/panel.ts) on a scripted chain, no cluster: a KOL's credits,
  *          an added prize with Brot's part held while its campaign is open, a house campaign listed, a voucher in
  *          totals and, once expired, by address and loader only (never its baker or lamports: a Crumbs redemption),
- *          the seeders' week; the answer matches its SDK schema; and the private route serves it only with the token.
- * Version: 0.1.0
+ *          the seeders' week; the answer matches its SDK schema; the private route serves it only with the token; and
+ *          (the fix round) the swept total over every sweep, not only the 50 listed, in a test bounded by construction.
+ * Version: 0.2.0 (the fix round: the swept total)
  * Sprint:  33 (the team panel for v5)
  */
 import { describe, expect, test } from "bun:test";
+import { getBase58Decoder } from "@solana/kit";
 import { Origin } from "@brot/sdk/read";
 import { AdminPanelSchema } from "@brot/sdk/schemas";
 
@@ -18,6 +20,9 @@ import { ADDR, noLive, scripted, SOL, txOf } from "./fake-chain";
 import * as V from "./fake-chain-v5";
 
 const AT = (c: string) => `${"1".repeat(31)}${c}`;
+/** A signature of its own for the `i`-th transaction (the kit's SIG repeats per first letter). */
+const uniqueSig = (i: number) =>
+  getBase58Decoder().decode(new Uint8Array(64).map((_, k) => (k === 0 ? 0xee : k === 1 ? i + 1 : 3)));
 const [C1, HOUSE, SPONSOR, SEEDER, BAKER, TEAM, OPENER, KOL, VOUCHER] = [
   ...[ADDR(2), ADDR(4), ADDR(5), ADDR(6), ADDR(7)],
   ...[AT("B"), AT("C"), AT("F"), AT("D")],
@@ -50,6 +55,27 @@ describe("the panel's v5 facts", () => {
     expect(panel.vouchers.expired).toEqual([]);
     expect(panel.seeders.reduce((n, w) => n + w.joins, 0)).toBe(1);
   });
+
+  // Bounded by construction (the fix round's incident): a fixed count of sweeps, each with its own signature (the
+  // kit's SIG takes only a name's first letter, and 60 equal signatures made the listing page forever), a page of 100,
+  // and a hard timeout.
+  const SWEEPS = 60;
+  test("the swept total counts every sweep, beyond the 50 listed", async () => {
+    const store = openStore(":memory:");
+    const sweep = (i: number) => ({
+      name: "FeesSwept",
+      data: { signer: TEAM, feeRecipient: OPENER, amount: BigInt(i + 1) },
+    });
+    const txs = Array.from({ length: SWEEPS }, (_, i) => {
+      const tx = txOf("s", 20 + i, [sweep(i)]);
+      tx.transaction.signatures[0] = uniqueSig(i) as never;
+      return tx;
+    });
+    await createIngest(scripted({ txs }).rpc, store, { readLive: noLive, pageSize: 100 }).refresh();
+    const { fees } = computeAdminPanel(store, 1_800_000_000);
+    expect(fees.sweeps).toHaveLength(50);
+    expect(fees.swept).toBe(String((SWEEPS * (SWEEPS + 1)) / 2));
+  }, 10_000);
 
   test("an expired voucher by address and loader only", async () => {
     const store = await panelFile();
