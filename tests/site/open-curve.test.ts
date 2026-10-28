@@ -87,7 +87,7 @@ describe("the creation box's graduation kind", () => {
     const pool = setFixture(w.client, "dbc-pool-stage0").address;
     setFixture(w.client, "dbc-config-85sol");
     const { check, program } = await boxThenProgram(w, w.creator, curveDraft(pool));
-    expect([check.isTeam, check.verdict?.ok, check.args?.target]).toEqual([false, true, T85]);
+    expect([check.verdict?.ok, check.args?.target]).toEqual([true, T85]);
     expect(check.quote?.openingUsd).toBe(500n);
     expectOk(await program());
   });

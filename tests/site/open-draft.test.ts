@@ -106,7 +106,7 @@ describe("open campaign box: templates and slots", () => {
     expect(daysFrom(now, 3) - now).toBeGreaterThanOrEqual(3n * 86_400n + LAND_MARGIN_SECONDS);
   });
 
-  test("the draft becomes the SDK's choice; its amount names a tier; a team key opens free", () => {
+  test("the draft becomes the SDK's choice; its amount names a tier; a team key never opens free (Sprint 34)", () => {
     const draft = { ...EMPTY_DRAFT, feedHex: BTC, direction: "below" as const, target: "50000", usd: "2500" };
     const made = choiceOf(draft, { priceExponent: -8, chainNow: 1_000n, isTeam: false });
     if (!made.ok) throw new Error(`missing ${made.missing}`);
@@ -119,8 +119,10 @@ describe("open campaign box: templates and slots", () => {
     // An amount no tier costs is missing, never charged (Sprint 24: an opening pays its tier's exact price).
     const odd = choiceOf({ ...draft, usd: "750" }, { priceExponent: -8, chainNow: 1_000n, isTeam: false });
     expect(odd).toEqual({ ok: false, missing: ["usd"] });
+    // Sprint 34: the team-key variant left /open; a team key's draft is priced by its tier like anyone's (the box
+    // turns the key away, check-v5.ts), never Tier.None.
     const team = choiceOf({ ...draft, usd: "" }, { priceExponent: -8, chainNow: 1_000n, isTeam: true });
-    expect(team.ok && team.choice.tier).toBe(Tier.None);
+    expect(team).toEqual({ ok: false, missing: ["usd"] });
     const empty = choiceOf(
       { ...EMPTY_DRAFT, kind: "pool", deadline: null },
       { priceExponent: null, chainNow: null, isTeam: false },
