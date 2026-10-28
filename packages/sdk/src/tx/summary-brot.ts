@@ -116,8 +116,7 @@ function about(ctx: SummaryContext, campaign: string): string {
 type Parsed = ReturnType<typeof parseBrotMarketsInstruction>;
 type Slots = Record<string, { address: string }>;
 
-/** An opening's question in words, and its curve config: after the listed accounts, ten for the paid and the house
- * opening, eleven for a credit's. */
+/** An opening's question in words and its curve config, after the listed accounts (eleven for a credit's, else ten). */
 function openingTarget(type: B, d: Record<string, any>, a: Slots, ctx: SummaryContext, ix: Instruction) {
   const exponent = d.kind === ReaderKind.PriceTouch ? ctx.priceExponent : undefined;
   const after = type === B.UserOpenWithCredit ? 11 : 10;
@@ -188,8 +187,7 @@ export function summarizeBrot(ix: Instruction, ctx: SummaryContext, feePayer?: A
   }
 }
 
-/** A USDC move's words and amounts (Sprint 29, ./summary-usdc-words.ts): no SOL but rents leaves the signer. Its
- * words name every term the bytes bind, the question and the deadline of an opening or the campaign the screen read. */
+/** A USDC move's words (./summary-usdc-words.ts), every term the bytes bind; no SOL but rents leaves the signer. */
 function usdcItem(type: B, parsed: Parsed, ctx: SummaryContext, ix: Instruction) {
   const [d, a] = [parsed.data as Record<string, any>, parsed.accounts as Slots];
   const hasTail = (ix.accounts?.length ?? 0) > (ROLES.get(B[type])?.length ?? 0);
