@@ -111,9 +111,8 @@ describe("USDC and the co-creator refuse what they must, each with its own error
     const args = usdcArgs(w);
     const coCreator = { signer: co, shareBps: 3_000 };
     const ix = await buildOpenCampaign({ creator: w.creator, args, usdc: w.usdc, coCreator });
-    const plain = (a: { address: never }, i: number) =>
-      i === 10 ? { address: a.address, role: AccountRole.READONLY } : a;
-    const unsigned = { ...ix, accounts: ix.accounts!.map(plain as never) };
+    const accounts = ix.accounts!.map((a, i) => (i === 10 ? { address: a.address, role: AccountRole.READONLY } : a));
+    const unsigned: Instruction = { ...ix, accounts };
     expectError(await send(w, [unsigned]), "CoCreatorNotSigner");
     expectOk(await send(w, [ix]));
     expect(readCampaign(w, await P.campaignPda(args.id))).toMatchObject({ co_creator: co.address });

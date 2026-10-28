@@ -112,7 +112,8 @@ describe("a USDC campaign, opened to swept", () => {
     // The sweep: refused while the fee recipient has no ATA (no reserve path), then every unit to it.
     const feeRecipient = (await readConfig(w)).fee_recipient as Address;
     const sweep = await buildSweepFees({ feeRecipient, usdc: w.usdc });
-    expect((await send(w, [sweep])).code).toBe(BrotError.RecipientTokenUnusable);
+    const refused = await send(w, [sweep]);
+    expect(refused.ok ? null : refused.code).toBe(BrotError.RecipientTokenUnusable);
     await fundUsdc(w, feeRecipient, 0n);
     const held = tokenBalance(w, feeToken);
     const swept = expectOk(await send(w, [sweep]));
