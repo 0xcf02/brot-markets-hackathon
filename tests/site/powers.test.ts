@@ -132,6 +132,7 @@ describe("powers table", () => {
       "settlement/sweep_tokens": null,
       "settlement/share_parts": null,
       "settlement/entry_read": null,
+      "settlement/close_tokens": null,
       "vouchers/voucher_tokens": null,
     };
     // A stub that refuses every call until its lane, which maps it above and names its power in content/powers.md (a
