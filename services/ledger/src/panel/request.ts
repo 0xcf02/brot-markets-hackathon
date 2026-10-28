@@ -88,7 +88,7 @@ export function parseRequest(message: string): PanelRequest | null {
 }
 
 /** The nonces seen, each kept until its request could no longer verify; one set per route family. */
-export function createRequestVerifier(now: () => number) {
+export function createRequestVerifier(now: () => number, maxNonces = MAX_NONCES) {
   const used = new Map<string, number>();
   return async function verifyRequest(
     signed: { message: string; signature: string },
@@ -108,7 +108,7 @@ export function createRequestVerifier(now: () => number) {
     for (const [n, until] of used) if (until <= t) used.delete(n);
     // Checked again after the await, then taken: two copies of one request in flight pass once.
     if (used.has(r.nonce)) throw new RequestRefused("the nonce was used");
-    if (used.size >= MAX_NONCES) throw new RequestRefused("too many requests in the window");
+    if (used.size >= maxNonces) throw new RequestRefused("too many requests in the window");
     used.set(r.nonce, r.issuedAt + REQUEST_SECONDS + REQUEST_AHEAD);
     return r;
   };

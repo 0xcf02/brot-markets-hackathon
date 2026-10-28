@@ -141,16 +141,20 @@ describe("the panel's ledger after the fix round", () => {
     expect(out.kols.map((r) => r.kind)).toEqual(["kol.add"]);
   });
 
-  test("a voucher line is marked once the indexer holds its load", () => {
+  test("a voucher line is marked once seen loaded, in any status, by the indexer or the ledger", () => {
     const vouchers = openDomain(":memory:", payoutDomain("vouchers"));
     vouchers.db.run(`INSERT INTO payouts (batch, idx, wallet, amount, asset, status, nonce) VALUES
-      (1, 0, 'A', '10', 'sol', 'prepared', '1048576'), (1, 1, 'B', '10', 'sol', 'prepared', '1048577')`);
+      (1, 0, 'A', '10', 'sol', 'prepared', '1048576'), (1, 1, 'B', '10', 'sol', 'prepared', '1048577'),
+      (1, 2, 'C', '10', 'sol', 'prepared', '1048578'), (1, 3, 'C', '10', 'sol', 'landed', '1048578')`);
     const indexer = openStore(":memory:");
+    // A spent voucher's account is closed: only its record says it was loaded (fix round 2).
     indexer.db.run(`INSERT INTO vouchers (voucher, generation, baker, loaded_by, lamports, nonce, expires_at, state)
-      VALUES ('V', 1, 'A', 'L', '10', '1048576', 0, 'loaded')`);
+      VALUES ('V', 1, 'A', 'L', '10', '1048576', 0, 'spent')`);
     expect(openVoucherLines(vouchers, indexer).lines.map((l) => [l.baker, l.loaded])).toEqual([
       ["A", true],
       ["B", false],
+      ["C", true],
     ]);
+    expect(openVoucherLines(vouchers, null).lines.map((l) => l.loaded)).toEqual([null, null, true]);
   });
 });
