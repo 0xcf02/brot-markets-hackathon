@@ -4,8 +4,9 @@
  *          Issued At and Expiration Time), so a wallet that reads the layout can warn when a page on another domain
  *          asks for it. The server writes it from the challenge it sealed (sign-in.ts) and checks the signature over
  *          its own copy, never over text the browser sends back.
- * Version: 0.1.0
- * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19)
+ *          Since Sprint 33 the statement no longer says "read-only": the panel writes, each change signed on its own.
+ * Version: 0.1.1 (Sprint 33: the statement)
+ * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19); 33
  */
 
 export type SignInFields = {
@@ -24,7 +25,7 @@ export type SignInFields = {
 
 /** What signing says, in the wallet's own window: it opens a view, and moves nothing. */
 export const SIGN_IN_STATEMENT =
-  "Sign in to the Brot Markets team panel. This only opens a read-only view: it moves no SOL and approves no transaction.";
+  "Sign in to the Brot Markets team panel. Signing in moves no SOL and approves no transaction: every change asks your wallet for its own signature.";
 
 /** The cluster's name in the message, from the site's `NEXT_PUBLIC_CLUSTER`. */
 export const chainOf = (cluster: string): string => (cluster === "mainnet-beta" ? "mainnet" : cluster);

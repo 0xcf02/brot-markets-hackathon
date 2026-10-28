@@ -7,8 +7,10 @@
  *          paid itself and its USD value as the program recorded it (`usd_micros`), with the joins whose price was
  *          missing (PRICE_MISSING) counted apart for the price ledger to value. And `meta`: the program id the file
  *          was built from, so a file of another program is refused (the v5 program has a new id, a fresh file).
- * Version: 0.0.1
- * Sprint:  31 (indexer v3)
+ *          Since schema 4 (Sprint 33), a prize's settlement is split by its add's parts: `prize_returned` is the pot
+ *          part returned, `brot_returned` Brot's part, which only a void or a house campaign's cancel returns (§5.5).
+ * Version: 0.0.2 (Sprint 33: `brot_returned`)
+ * Sprint:  31 (indexer v3); 33
  *
  * No Crumbs balance lives here: the inputs are public chain facts (each join's amount and USD value are in its event);
  * the balance, the redemptions and the price ledger's values are the ledger service's (services/ledger), which shows a
@@ -23,7 +25,7 @@ export const SCHEMA_V5: readonly string[] = [
     usd TEXT NOT NULL, paid TEXT NOT NULL, prize_lamports TEXT NOT NULL, brot_lamports TEXT NOT NULL,
     price TEXT NOT NULL, exponent INTEGER NOT NULL, publish_time INTEGER NOT NULL,
     added_slot INTEGER NOT NULL, added_time INTEGER, signature TEXT NOT NULL,
-    settled INTEGER NOT NULL, prize_returned ${Z}, rent_returned ${Z}, settled_slot INTEGER,
+    settled INTEGER NOT NULL, prize_returned ${Z}, brot_returned ${Z}, rent_returned ${Z}, settled_slot INTEGER,
     PRIMARY KEY (campaign, opening, sponsor))`,
   `CREATE INDEX sponsor_prizes_sponsor ON sponsor_prizes (sponsor)`,
   `CREATE TABLE credits (

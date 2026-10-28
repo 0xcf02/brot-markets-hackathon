@@ -42,13 +42,13 @@ The next version of the program is built but not deployed: `6RQ6BrByCa3YXTYHg4hG
 the table above is the program that runs, and this page changes when the next one does. Its code splits the creation
 parameters into sections, each changed by the admin alone, for new campaigns only, within these limits:
 
-| Section            | Limit in the next program's code                                                                                                                                                                                                        |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Section            | Limit in the next program's code                                                                                                                                                                                                                                                                                                 |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Fees and entries   | Brot's fee at most 10% of the losing side, the one-sided fee at most 1%, a minimum entry of US$1 to US$100 converted to SOL at each opening's price, an alert when more than a set number of campaigns are open (no limit on how many); a sealed entry's floor of US$1 to US$5,000, with 90% to 100% of what it pays in the pot. |
-| Opening tiers      | One to three tiers, each priced US$1 to US$50,000, with 70% to 100% of the price as the prize and a creator share of at most 2%. A paid opening pays its tier's exact price.                                                            |
-| Schedule           | The shortest campaign from 15 minutes to a year; entries close before the deadline by a share of the duration that is never zero and at most half; a review window from an hour to 30 days; each contest stage from an hour to 30 days. |
-| Limits             | Sponsor and seeder amounts at most US$1,000,000 each, 1 to 10 sponsors a campaign, a Turbo surcharge of at most 20% and a Turbo fee of at most 50%, vouchers valid a day to a year, a house share of at most 2% in kinds among the six, at most 1,000 opening credits of each tier. |
-| Roles and switches | Three roles, each a key or none, and never one key for two of them, a team key or the admin; the kinds switched on are among the six kinds; per-kind parameters with no limit in the code yet. |
+| Opening tiers      | One to three tiers, each priced US$1 to US$50,000, with 70% to 100% of the price as the prize and a creator share of at most 2%. A paid opening pays its tier's exact price.                                                                                                                                                     |
+| Schedule           | The shortest campaign from 15 minutes to a year; entries close before the deadline by a share of the duration that is never zero and at most half; a review window from an hour to 30 days; each contest stage from an hour to 30 days.                                                                                          |
+| Limits             | Sponsor and seeder amounts at most US$1,000,000 each, 1 to 10 sponsors a campaign, a Turbo surcharge of at most 20% and a Turbo fee of at most 50%, vouchers valid a day to a year, a house share of at most 2% in kinds among the six, at most 1,000 opening credits of each tier.                                              |
+| Roles and switches | Three roles, each a key or none, and never one key for two of them, a team key or the admin; the kinds switched on are among the six kinds; per-kind parameters with no limit in the code yet.                                                                                                                                   |
 
 The next program reads the schedule and the kinds switched on, the house opener, the credits authority, the voucher
 authority, the feature switches, the house's share and kinds, the credits' ceilings, the sponsor and seeder limits
@@ -57,10 +57,10 @@ are not used yet.
 
 Three of its roles act on their own, each a key the admin names, or none; none is named yet:
 
-| Role              | Can                                                                                                                   | Cannot                                                          |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| House opener      | Open the house's own campaigns, free, in the kinds the admin allows for them, and cancel one before its first entry. | Pause, confirm, void or contest, grant credits, load vouchers. |
-| Credits authority | Grant a partner's opening credits, up to each tier's ceiling (15, 10 and 5 to start), and close an empty or expired record, its rent back to whoever paid it. | Anything else; like any wallet, it may add a prize.                                                  |
+| Role              | Can                                                                                                                                                                                                                                                                                                                                                      | Cannot                                                                                           |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| House opener      | Open the house's own campaigns, free, in the kinds the admin allows for them, and cancel one before its first entry.                                                                                                                                                                                                                                     | Pause, confirm, void or contest, grant credits, load vouchers.                                   |
+| Credits authority | Grant a partner's opening credits, up to each tier's ceiling (15, 10 and 5 to start), and close an empty or expired record, its rent back to whoever paid it.                                                                                                                                                                                            | Anything else; like any wallet, it may add a prize.                                              |
 | Voucher authority | Load an entry voucher for one other wallet with its own SOL, paying its rent. That wallet alone spends it, as one entry, before it expires (60 days to start); its rent comes back to the loader then, and once it expires anyone can send its SOL and rent back to the loader, or to Brot's fee vault once that key is no longer the voucher authority. | Spend a voucher, move a campaign's money, or anything else; like any wallet, it may add a prize. |
 
 In the next program a team key opens only house campaigns, free and with no prize, and no longer a paid one, and it
@@ -97,6 +97,27 @@ gives back Brot's part too, which Brot keeps when the creator of a paid campaign
 always to its own sponsor, who gets its rent back. The pause stops new prizes, never their settlement. The program
 checks who judges only when a prize is added, so the admin names no wallet that holds an open prize to the team or
 as admin: a rule the admin follows, not one the program can check.
+
+## The team panel
+
+The team uses these powers from a private panel that holds no key. Each act is prepared from the chain as it stands,
+summarized from the exact bytes to be signed and simulated first, then signed by the wallet that holds the power, in
+the browser of the person who holds it. The panel refuses to prepare an act for a wallet without that power: a team
+key cannot grant credits or load vouchers, and the only team key cannot open a house campaign.
+
+| Role              | What the panel prepares for it                                                                                                  | Signed by                                                            |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Admin             | The switches, the three roles and the other settings; on mainnet, every grant and removal of a partner's credits                | The admin's multisig, as a proposal its members vote on              |
+| Credits authority | A partner's whole package of credits, built on the record as it was just read, and its removal: zero first, closed once expired | Its own wallet; on mainnet there is none, and the multisig grants    |
+| Voucher authority | The week's vouchers, one load at a time, from the batch the Crumbs redemptions made                                             | Its own wallet                                                       |
+| House opener      | The schedule of the house's openings, and the cancel of a house campaign before its first entry                                 | Its own key, on the server for the schedule; its wallet for a cancel |
+| Team key          | The cancel of a house campaign before its first entry                                                                           | Its own wallet                                                       |
+
+The panel also keeps three lists outside the program: the partner KOLs who may get credits, the BDs with their payout
+wallets and the creators they bring, and the sponsors with the BD who brought each. Each change is a message a team
+wallet signs, kept with who signed it and when; a BD's payout wallet is the one the BD sends, entered by the team, and
+a BD can never sign a change that names it. Names and contacts are kept beside those lists, not in the signed
+messages, so they can be erased on request.
 
 ## The plan for mainnet
 

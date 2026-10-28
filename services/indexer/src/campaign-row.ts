@@ -11,9 +11,9 @@
  *          (spec 1.0 §5.10); `CampaignClosed` marks the account gone. `LateTallied` changes no pool: the late totals
  *          are kept apart. The v5 terms and totals are campaign-row-v5.ts's. No row without its `CampaignOpened`: a
  *          gap is refetched first (ingest.ts).
- * Version: 0.2.0 (Sprint 31: the v5 terms and totals, the voucher join, the cancel; 0.1.2, Sprint 23's review:
- *          `creator_is_team` from the creator against the team at the opening; 0.1.1, the admin's Void)
- * Sprint:  08 (indexer, API, relay and points); 14 (the admin's decision, lane L14R); 23; 31 (indexer v3)
+ * Version: 0.2.1 (Sprint 33: the opening's prize adds kept for the split of a settlement; 0.2.0, Sprint 31: the v5
+ *          terms and totals, the voucher join, the cancel; 0.1.2, Sprint 23's review: `creator_is_team` at the opening)
+ * Sprint:  08 (indexer, API, relay and points); 14 (the admin's decision, lane L14R); 23; 31 (indexer v3); 33
  */
 import {
   ContestDecision,
@@ -27,7 +27,7 @@ import {
   type DecodedEvent,
 } from "@brot/sdk/read";
 
-import { applyV5, CANCELLED, v5Opened, type CampaignRowV5 } from "./campaign-row-v5";
+import { applyV5, CANCELLED, v5Opened, type CampaignRowV5, type PrizeParts } from "./campaign-row-v5";
 
 export type CampaignRow = CampaignRowV5 & {
   address: string;
@@ -128,9 +128,10 @@ export function campaignRow(
     rank: null,
   };
   const bakers = new Set<string>();
+  const prizes: PrizeParts = new Map();
   for (const event of events.slice(1)) {
     apply(row, event, bakers);
-    if (applyV5(row, event)) Object.assign(row, CANCELLED);
+    if (applyV5(row, event, prizes)) Object.assign(row, CANCELLED);
     row.last_seq = Number((event.data as { seq: bigint }).seq);
     row.updated_slot = Number(event.slot);
   }

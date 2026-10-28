@@ -3,12 +3,12 @@
  *          Sprint 31), added to `PublicCampaignSchema` (read-api.ts), never replacing a field: how it was opened
  *          (origin, tier, currency, a Levain credit), where its team label comes from, its minimum entry, its schedule
  *          (the review window and contest stages copied at opening, the seeder window), its added prizes (the
- *          third-party count, the pot parts and what was returned, each `PrizeSponsor` still open), its seeder
- *          totals, its Turbo pool (the rates copied at opening, both sides, the late parts, finalize's snapshot, what
- *          was paid out) and its voucher principal. Every amount is the campaign account's own field, read with the
- *          snapshot; nothing is asked of a visitor, and no route takes a wallet.
- * Version: 0.0.1
- * Sprint:  31 (the API DTOs)
+ *          third-party count, the pot parts and Brot's parts and what was returned of each, each `PrizeSponsor` still
+ *          open), its seeder totals, its Turbo pool (the rates copied at opening, both sides, the late parts, finalize's
+ *          snapshot, what was paid out) and its voucher principal. Every amount is the campaign account's own field,
+ *          read with the snapshot; nothing is asked of a visitor, and no route takes a wallet.
+ * Version: 0.0.2 (Sprint 33: Brot's parts of the added prizes and what was returned of them)
+ * Sprint:  31 (the API DTOs); 33
  */
 import { z } from "zod";
 
@@ -48,7 +48,12 @@ export const CampaignSponsorsSchema = z.object({
   /** The pot part of an added prize, the tier's prize split copied at opening. */
   prize_bps: Bps,
   prize_lamports: Count,
+  /** The pot parts returned to their sponsors (a void, a cancel, a one-sided pot, a pot with no entry). */
   returned_lamports: Count,
+  /** Brot's parts of the added prizes, held in the vault until close (spec 1.0.5 §5.5; Sprint 33). */
+  brot_lamports: Count,
+  /** Brot's parts returned to their sponsors: only a void or a house campaign's cancel returns one (Sprint 33). */
+  brot_returned_lamports: Count,
   /** The `PrizeSponsor` accounts still on-chain (each closes at its settlement). */
   items: z.array(CampaignSponsorSchema),
 });

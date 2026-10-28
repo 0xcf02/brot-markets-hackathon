@@ -1,35 +1,44 @@
 /**
  * Purpose: the sponsor's BD and the seeders' rebate (Sprint 32; bd/sponsor-bd.ts, seeders/rebate.ts), no cluster, on
  *          indexer files the real ingest built: a third-party prize pays its sponsor's BD 10% of Brot's part, rounded
- *          down, from the add whatever the outcome, to the BD's wallet then; the creator's own prize, a prize added
- *          before the sponsor was registered, a sponsor without a BD and a BD ended before the add pay nothing; a seeder
- *          join earns 0.05% of its amount per campaign once it is finalized, rounded down; a void, a late seeder join,
- *          a seeder wallet's plain join and an open campaign earn none.
- * Version: 0.0.1
- * Sprint:  32 (BD commissions, Levain goals and Crumbs)
+ *          down, only once it settles with Brot's part kept (a Split, a one-sided pot), never when a void or a house
+ *          cancel returned it, nor before it settles, to the BD's wallet in force at the settle; the creator's own
+ *          prize, a prize added before the sponsor was registered and a sponsor without a BD pay nothing (Sprint 33);
+ *          a seeder join earns 0.05% of its amount per campaign once it is finalized, rounded down; a void, a late
+ *          seeder join, a seeder wallet's plain join and an open campaign earn none.
+ * Version: 0.1.0 (Sprint 33: earned at the settle, on a part Brot keeps)
+ * Sprint:  32 (BD commissions, Levain goals and Crumbs); 33
  */
 import { describe, expect, test } from "bun:test";
 
 import { appendBdRecord, bdRegistryOf } from "../src/bd/registry";
-import { sponsorBdStatement } from "../src/bd/sponsor-bd";
+import { brotKept, sponsorBdStatement } from "../src/bd/sponsor-bd";
 import { appendSponsorRecord, sponsorRegistryOf } from "../src/bd/sponsors";
 import { BD, SPONSORS } from "../src/domains";
 import { seederRebateStatement } from "../src/seeders/rebate";
 import { asOfIndexer } from "../src/statements/facts";
 import { openDomain } from "../src/store";
-import { prizeAdded } from "../../indexer/tests/fake-chain-v5";
+import { prizeAdded, prizeSettled } from "../../indexer/tests/fake-chain-v5";
 import { addr, Chain, configWith, DAY, FEB, SOL, teamKey, USD } from "./statement-kit";
 
-const [BD_WALLET, SPONSOR, SPONSOR2, CREATOR, SEEDER] = [addr(1), addr(2), addr(3), addr(4), addr(5)];
+const [BD_WALLET, SPONSOR, SPONSOR2, CREATOR, SEEDER, BD_WALLET2] = [1, 2, 3, 4, 5, 6].map(addr);
+const BROT = 750_000_001n;
+const POT = 4n * BROT;
 
 describe("the sponsor's BD", () => {
-  test("10% of Brot's part of each third-party prize, from the add, to the BD's wallet then", async () => {
+  test("Brot keeps its part on 0 or the pot part returned, never on the pot and Brot's part together", () => {
+    expect(brotKept({ prize: POT, brot: BROT }, 0n)).toBe(true);
+    expect(brotKept({ prize: POT, brot: BROT }, POT)).toBe(true);
+    expect(brotKept({ prize: POT, brot: BROT }, POT + BROT)).toBe(false);
+    expect(brotKept({ prize: POT, brot: 0n }, 0n)).toBe(false);
+  });
+
+  test("10% of Brot's part once the prize settles with it kept, to the BD's wallet at the settle", async () => {
     const team = await teamKey();
     const bds = openDomain(":memory:", BD);
     const sponsors = openDomain(":memory:", SPONSORS);
-    let t = FEB;
-    const bd = async (kind: string, body: unknown) =>
-      appendBdRecord(bds, await team.sign(bds, "bd", kind, "bd-1", body, (t += 10)), team.options(t));
+    const bd = async (kind: string, body: unknown, at: number) =>
+      appendBdRecord(bds, await team.sign(bds, "bd", kind, "bd-1", body, at), team.options(at));
     const sp = async (kind: string, subject: string, body: unknown, at: number) =>
       appendSponsorRecord(
         sponsors,
@@ -37,27 +46,69 @@ describe("the sponsor's BD", () => {
         await team.sign(sponsors, "sponsors", kind, subject, body, at),
         team.options(at),
       );
-    await bd("bd.register", { payout_wallet: BD_WALLET, referred_by: null });
+    await bd("bd.register", { payout_wallet: BD_WALLET, referred_by: null }, FEB + 10);
     await sp("sponsor.register", "sponsor-1", { wallets: [SPONSOR], bd: "bd-1" }, FEB + 1_000);
     await sp("sponsor.register", "sponsor-2", { wallets: [SPONSOR2], bd: null }, FEB + 1_001);
+    await bd("bd.wallet", { payout_wallet: BD_WALLET2 }, FEB + 3_000); // effective at FEB + 3,600
     const chain = new Chain();
     chain.add(FEB, [configWith()]);
-    chain.campaign({ address: addr(10), creator: CREATOR, openedAt: FEB + 500, joins: [] });
-    const add = (seq: bigint, who: string, creator: boolean, brot: bigint, at: number) =>
-      chain.add(at, [{ ...prizeAdded(addr(10), seq, who, creator, 4n * brot, brot, 1) }]);
-    add(1n, SPONSOR, false, 750_000_001n, FEB + 900); // before the sponsor's registration: nothing
-    add(2n, SPONSOR, false, 750_000_001n, FEB + 2_000); // pays floor(10%) = 75,000,000
-    add(3n, CREATOR, true, 750_000_000n, FEB + 2_100); // the creator's own prize: not a sponsorship
-    add(4n, SPONSOR2, false, 750_000_000n, FEB + 2_200); // a sponsor without a BD
+    for (let n = 10; n <= 15; n++)
+      chain.campaign({ address: addr(n), creator: CREATOR, openedAt: FEB + 500, joins: [] });
+    const seqs = new Map<number, bigint>(); // each campaign's events in seq order, without a gap
+    const seq = (c: number) => seqs.set(c, (seqs.get(c) ?? 0n) + 1n).get(c)!;
+    const add = (c: number, who: string, creator: boolean, at: number) =>
+      chain.add(at, [prizeAdded(addr(c), seq(c), who, creator, POT, BROT, 1)]);
+    const settle = (c: number, who: string, returned: bigint, at: number) =>
+      chain.add(at, [prizeSettled(addr(c), seq(c), who, returned)]);
+    add(10, SPONSOR, false, FEB + 900); // before the sponsor's registration: nothing
+    settle(10, SPONSOR, 0n, FEB + 5_000);
+    add(11, SPONSOR, false, FEB + 2_000); // a Split: 0 returned, earns floor(10%) to the first wallet
+    settle(11, SPONSOR, 0n, FEB + 3_100);
+    add(12, SPONSOR, false, FEB + 2_000); // a void: the pot part and Brot's part returned, nothing
+    settle(12, SPONSOR, POT + BROT, FEB + 5_000);
+    add(13, SPONSOR, false, FEB + 2_000); // a one-sided pot: the pot part returned, earns, to the new wallet
+    settle(13, SPONSOR, POT, FEB + 6_000);
+    add(14, SPONSOR, false, FEB + 2_000); // not settled yet: nothing, not held
+    add(15, CREATOR, true, FEB + 2_100); // the creator's own prize: not a sponsorship
+    settle(15, CREATOR, 0n, FEB + 3_200);
+    add(15, SPONSOR2, false, FEB + 2_200); // a sponsor without a BD
+    settle(15, SPONSOR2, 0n, FEB + 5_000);
     const indexer = await chain.indexer();
     const s = sponsorBdStatement({
       ...{ indexer, asOf: asOfIndexer(indexer) },
       ...{ bds: bdRegistryOf(bds), sponsors: sponsorRegistryOf(sponsors) },
     });
-    expect(s.file.lines as unknown[]).toEqual([
-      { wallet: BD_WALLET, earned: "75000000", components: { "sponsor-bd": "75000000" } },
+    const sorted = [BD_WALLET, BD_WALLET2].sort();
+    expect(s.file.lines as unknown[]).toEqual(
+      sorted.map((wallet) => ({ wallet, earned: "75000000", components: { "sponsor-bd": "75000000" } })),
+    );
+    expect(s.lines.map((l) => [l.campaign.split(":")[0], l.wallet, l.earned])).toEqual([
+      [addr(11), BD_WALLET, "75000000"],
+      [addr(13), BD_WALLET2, "75000000"],
     ]);
-    expect(s.lines.map((l) => [l.sponsor, l.earned])).toEqual([["sponsor-1", "75000000"]]);
+    expect(s.held).toEqual([]);
+  });
+
+  test("a settle with no block time is held, and so is one whose add is not indexed", async () => {
+    const chain = new Chain();
+    chain.add(FEB, [configWith()]);
+    chain.campaign({ address: addr(20), creator: CREATOR, openedAt: FEB + 500, joins: [] });
+    chain.campaign({ address: addr(21), creator: CREATOR, openedAt: FEB + 500, joins: [] });
+    chain.add(FEB + 600, [prizeAdded(addr(20), 1n, SPONSOR, false, POT, BROT, 1)]);
+    chain.add(FEB + 700, [prizeSettled(addr(20), 2n, SPONSOR, 0n)], { untimed: true });
+    chain.add(FEB + 800, [prizeSettled(addr(21), 1n, SPONSOR, 0n)]);
+    const indexer = await chain.indexer();
+    const s = sponsorBdStatement({
+      ...{ indexer, asOf: asOfIndexer(indexer) },
+      ...{
+        bds: bdRegistryOf(openDomain(":memory:", BD)),
+        sponsors: sponsorRegistryOf(openDomain(":memory:", SPONSORS)),
+      },
+    });
+    expect(s.held.map((h) => h.reason)).toEqual([
+      "the prize was added or settled with no block time",
+      "the prize's add is not indexed",
+    ]);
   });
 });
 
