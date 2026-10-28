@@ -12,7 +12,6 @@
 
 import { useState } from "react";
 import { isAddress } from "@solana/kit";
-import type { AdminPanel, LedgerOverview } from "@brot/sdk/schemas";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -21,15 +20,16 @@ import { Notice } from "@/components/ui/notice";
 import { DataTable, EmptyRow, NUM, TD } from "../discord/table";
 import { Short, when } from "../ops/frame";
 import { ledgerNote, useLedger } from "../ops/use-ledger";
+import type { KolsSlice } from "../ops/slices";
 import { useConfig } from "../ops/use-config";
 import { KolActs, type KolView } from "./kol-acts";
 
-export function KolsPage({ ledger, indexer }: { ledger: LedgerOverview | null; indexer: AdminPanel | null }) {
+export function KolsPage(props: KolsSlice) {
   const { read } = useConfig();
   const [open, setOpen] = useState<string | null>(null);
-  const kols = ledger?.kols ?? [];
-  const credits = new Map((indexer?.credits ?? []).map((c) => [c.creator, c]));
-  const levain = ledger?.statements.state === "ok" ? ledger.statements.levain : null;
+  const kols = props.kols;
+  const credits = new Map(props.credits.map((c) => [c.creator, c]));
+  const levain = props.levain;
   const progress = new Map((levain?.progress ?? []).map((p) => [p.creator, p]));
   const packages = new Map((levain?.packages ?? []).map((p) => [p.creator, p]));
   return (
@@ -76,7 +76,7 @@ export function KolsPage({ ledger, indexer }: { ledger: LedgerOverview | null; i
             const k = kols.find((x) => x.id === open)!;
             const pkg = packages.get(k.wallet);
             const view: KolView = {
-              ...{ id: k.id, wallet: k.wallet, onList: k.removed_at === null },
+              ...{ id: k.id, wallet: k.wallet, onList: k.added_at <= props.now && k.removed_at === null },
               suggested: pkg ? { level: pkg.level, loaf: pkg.loaf, batch: pkg.batch, bakery: pkg.bakery } : null,
             };
             return (

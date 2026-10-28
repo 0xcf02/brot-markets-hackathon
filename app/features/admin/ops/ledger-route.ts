@@ -9,7 +9,8 @@
  *          without it. The five: a record's draft (no signature: the text to sign), a signed record, a request's text,
  *          a subject's private fields by a signed request, and the voucher batch's lines (the voucher authority's
  *          signed request; the ledger checks that wallet). The ledger's refusal keeps its status and sentence.
- * Version: 0.1.0
+ *          Since the fix round the limiter's map is pruned each minute and capped.
+ * Version: 0.2.0 (the fix round)
  * Sprint:  33 (the team panel for v5)
  */
 import { NextResponse } from "next/server";
@@ -41,13 +42,26 @@ export const LEDGER_PER_MINUTE = 30;
 const refuse = (status: number, code: string, message: string) => reply({ error: { code, message } }, status);
 const hits = new Map<string, number[]>();
 
+/** The session wallets the limiter keeps at most (the fix round) [PROP]; the team's list is far shorter. */
+export const LEDGER_HIT_KEYS = 1_000;
+let sweptAt = 0;
+
 /** One more request of `wallet` at `now` fits the minute's limit, and is counted; false when it does not. */
 export function takeLedgerSlot(wallet: string, now: number): boolean {
+  if (now - sweptAt >= 60) {
+    // Every wallet whose last request is a minute old leaves the map (the fix round: pruned and capped).
+    for (const [w, times] of hits) if ((times.at(-1) ?? 0) <= now - 60) hits.delete(w);
+    sweptAt = now;
+  }
+  if (!hits.has(wallet) && hits.size >= LEDGER_HIT_KEYS) return false;
   const recent = (hits.get(wallet) ?? []).filter((t) => t > now - 60);
   if (recent.length >= LEDGER_PER_MINUTE) return (hits.set(wallet, recent), false);
   hits.set(wallet, [...recent, now]);
   return true;
 }
+
+/** How many session wallets the limiter keeps now (a test's view). */
+export const ledgerHitKeys = () => hits.size;
 
 /** The wallet a signed body names: a record's `signer`, a request's second line, a request ask's `wallet`. */
 function namedWallet(path: string, body: Record<string, unknown>): string | null {

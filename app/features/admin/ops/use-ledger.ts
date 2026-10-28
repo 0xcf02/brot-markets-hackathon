@@ -5,7 +5,8 @@
  *          the same with the request's text. Every call goes to the panel's own route (/admin/ledger/, same origin, the
  *          session cookie), which forwards it; on a write's success the page is rendered again from the server
  *          (router.refresh), so what is shown is what the ledger now holds. Every failure is said in words.
- * Version: 0.1.0
+ *          Since the fix round a draft is read back and compared with the form before the wallet signs (draft-check.ts).
+ * Version: 0.2.0 (the fix round: the draft checked)
  * Sprint:  33 (the team panel for v5)
  */
 "use client";
@@ -16,6 +17,7 @@ import { useWallet } from "@solana/wallet-adapter-react";
 import { getBase58Decoder } from "@solana/kit";
 
 import { BASE_PATH } from "@/lib/base-path";
+import { draftMismatch } from "./draft-check";
 
 export type LedgerState =
   { step: "idle" } | { step: "busy" } | { step: "done"; data: unknown } | { step: "failed"; message: string };
@@ -76,6 +78,9 @@ export function useLedger() {
           message: string;
           subject: string;
         };
+        // Read back before signing (the fix round): the text must be exactly what the form asked for.
+        const mismatch = draftMismatch(draft.message, { domain, kind, subject, body });
+        if (mismatch !== null) throw new Error(`Not signed: ${mismatch}`);
         const signature = await signed(draft.message);
         const written = (await post(`records/${domain}`, {
           message: draft.message,

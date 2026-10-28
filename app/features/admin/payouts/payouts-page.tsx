@@ -6,16 +6,19 @@
  *          arrived under the batch's memo, and the latest batch's public report (the vouchers' in totals only); and
  *          the BD payout wallets changed since the last BD batch, flagged for its signer [PROP]. The transfers are
  *          signed with the CLI on the payer's own machine (scripts/payouts); the voucher batch is loaded on the Crumbs
- *          page by the voucher authority. Reads only.
- * Version: 0.1.0
+ *          page by the voucher authority. Since the fix round, the latest batch's signing file (the plan JSON and its
+ *          SHA-256, checked in the browser against the one the ledger stored) for its signer to save (signing-file.tsx),
+ *          given only to a record signer (the vouchers' only to the voucher authority). Reads only.
+ * Version: 0.2.0 (the fix round: the signing file)
  * Sprint:  33 (the team panel for v5)
  */
-import type { AdminPanel, LedgerOverview } from "@brot/sdk/schemas";
 
 import { Card } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { DataTable, EmptyRow, NUM, TD } from "../discord/table";
 import { Short, sol, when } from "../ops/frame";
+import type { PayoutsSlice } from "../ops/slices";
+import { SigningFile } from "./signing-file";
 
 const NAMES: Record<string, string> = {
   bd: "BD commissions",
@@ -24,8 +27,7 @@ const NAMES: Record<string, string> = {
   vouchers: "Vouchers",
 };
 
-export function PayoutsPage({ ledger }: { ledger: LedgerOverview | null; indexer: AdminPanel | null }) {
-  const changes = ledger?.wallet_changes ?? [];
+export function PayoutsPage({ payouts, walletChanges: changes, role }: PayoutsSlice) {
   return (
     <div className="space-y-5">
       {changes.length > 0 ? (
@@ -34,7 +36,7 @@ export function PayoutsPage({ ledger }: { ledger: LedgerOverview | null; indexer
           {changes.map((c) => `${c.bd} → ${c.wallet.slice(0, 4)}…${c.wallet.slice(-4)} (${when(c.from)})`).join("; ")}
         </Notice>
       ) : null}
-      {Object.entries(ledger?.payouts ?? {}).map(([program, batches]) => (
+      {Object.entries(payouts).map(([program, batches]) => (
         <div key={program} className="space-y-3">
           <DataTable
             id={`payouts-${program}`}
@@ -69,8 +71,21 @@ export function PayoutsPage({ ledger }: { ledger: LedgerOverview | null; indexer
               <pre className="m-0 max-h-64 overflow-auto rounded-sm bg-raised p-3 text-xs">{batches[0].report}</pre>
             </Card>
           ) : null}
+          {batches?.[0]?.plan ? (
+            <SigningFile
+              program={program}
+              batch={batches[0].batch}
+              plan={batches[0].plan}
+              sha256={batches[0].plan_sha256!}
+            />
+          ) : null}
         </div>
       ))}
+      {role !== "signer" ? (
+        <p className="m-0 text-xs text-muted">
+          The signing files go to the record signers only (a voucher batch&apos;s to the voucher authority alone).
+        </p>
+      ) : null}
     </div>
   );
 }

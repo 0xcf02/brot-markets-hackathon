@@ -4,6 +4,7 @@
  * Sprint:  33 (the team panel for v5)
  */
 import { BalancesPage } from "@/features/admin/balances/balances-page";
+import { balancesSlice } from "@/features/admin/ops/slices";
 import { V5Page } from "@/features/admin/ops/v5-page";
 
 export default function Page() {
@@ -13,7 +14,7 @@ export default function Page() {
       title="Brot's balances"
       line="The fee vault and its sweeps, the house share and Brot's part of added prizes apart, and the week's outflows."
       needs={["ledger", "indexer"]}
-      body={(ledger, indexer) => <BalancesPage ledger={ledger} indexer={indexer} />}
+      body={(ledger, indexer) => <BalancesPage {...balancesSlice(ledger, indexer)} />}
     />
   );
 }

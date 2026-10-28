@@ -12,26 +12,25 @@
 "use client";
 
 import { useState } from "react";
-import type { AdminPanel, LedgerOverview } from "@brot/sdk/schemas";
 
 import { Card } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { DataTable, EmptyRow, NUM, TD } from "../discord/table";
 import { Short, sol, when } from "../ops/frame";
+import type { BdsSlice } from "../ops/slices";
 import { BdActs, RegisterBd } from "./bd-forms";
 
 const usd = (micros: string) => `US$${(Number(BigInt(micros) / 10_000n) / 100).toLocaleString("en-US")}`;
 
-export function BdsPage({ ledger }: { ledger: LedgerOverview | null; indexer: AdminPanel | null }) {
+export function BdsPage(props: BdsSlice) {
   const [open, setOpen] = useState<string | null>(null);
-  const bds = ledger?.bds ?? [];
-  const changed = new Set((ledger?.wallet_changes ?? []).map((c) => `${c.bd} ${c.wallet}`));
-  const s = ledger?.statements.state === "ok" ? ledger.statements : null;
+  const bds = props.bds;
+  const changed = new Set(props.walletChanges.map((c) => `${c.bd} ${c.wallet}`));
   return (
     <div className="space-y-5">
-      {(ledger?.wallet_changes.length ?? 0) > 0 ? (
+      {props.walletChanges.length > 0 ? (
         <Notice tone="warn">
-          {ledger!.wallet_changes.length} payout wallet change(s) since the last BD batch: the next batch pays the new
+          {props.walletChanges.length} payout wallet change(s) since the last BD batch: the next batch pays the new
           address, so its signer checks each one with the BD first.
         </Notice>
       ) : null}
@@ -100,8 +99,8 @@ export function BdsPage({ ledger }: { ledger: LedgerOverview | null; indexer: Ad
         head={["BD", "Month", "Volume", "Band", "Fixed pay", "State"]}
         left={2}
       >
-        {(s?.bd_months ?? []).length === 0 ? <EmptyRow span={6} text="No month counted yet." /> : null}
-        {(s?.bd_months ?? []).map((m) => (
+        {props.months.length === 0 ? <EmptyRow span={6} text="No month counted yet." /> : null}
+        {props.months.map((m) => (
           <tr key={`${m.bd}${m.month}`}>
             <td className={TD}>{m.bd}</td>
             <td className={TD}>{m.month}</td>
@@ -119,8 +118,8 @@ export function BdsPage({ ledger }: { ledger: LedgerOverview | null; indexer: Ad
         head={["Wallet", "SOL", "Fixed pay, US$"]}
         left={1}
       >
-        {(s?.earned.bd ?? []).length === 0 ? <EmptyRow span={3} text="Nothing earned yet." /> : null}
-        {(s?.earned.bd ?? []).map((e) => (
+        {props.earned.length === 0 ? <EmptyRow span={3} text="Nothing earned yet." /> : null}
+        {props.earned.map((e) => (
           <tr key={e.wallet}>
             <td className={TD}>
               <Short value={e.wallet} />

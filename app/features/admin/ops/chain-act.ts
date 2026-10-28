@@ -8,13 +8,14 @@
  *          `proposalOf` gives the instruction in the shape a multisig's transaction builder imports (program,
  *          accounts with their signer and writable flags, data in base64 and base58), simulated with the authority as
  *          a signer that cannot sign, never signed or sent here. No new dependency: the Squads app is fed this JSON.
- * Version: 0.1.0
+ *          Since the fix round a proposal carries the summary of its own message's bytes and its data's SHA-256 too.
+ * Version: 0.2.0 (the fix round: no proposal voted blind)
  * Sprint:  33 (the team panel for v5)
  */
 import { address, compileTransaction, createNoopSigner, type Address, type Instruction } from "@solana/kit";
 import { VersionedMessage, VersionedTransaction } from "@solana/web3.js";
 import type { SolanaRpc } from "@brot/sdk/read";
-import { messageFor, simulate, summarizeMessage, type Simulation } from "@brot/sdk/tx";
+import { messageFor, simulate, summarizeMessage, type ReadyMessage, type Simulation } from "@brot/sdk/tx";
 
 import { describe, type Prepared as ProposalShape } from "../wallets/proposal";
 
@@ -28,6 +29,11 @@ export type PreparedAct = {
 export type PreparedProposal = {
   authority: Address;
   instruction: ProposalShape["instruction"];
+  /** The summary of the very message the proposal's instruction runs in, read from its bytes (the fix round). */
+  lines: readonly string[];
+  trusted: boolean;
+  /** The SHA-256 of the instruction's data, in hex: what a voter compares with Squads' view of it. */
+  dataSha256: string;
   simulation: PreparedAct["simulation"];
 };
 
@@ -57,13 +63,35 @@ export async function prepareAct(rpc: SolanaRpc, ix: Instruction, signer: string
 export const walletTransaction = (ready: PreparedAct): VersionedTransaction =>
   new VersionedTransaction(VersionedMessage.deserialize(ready.messageBytes));
 
-/** `ix` for the multisig: its instruction as a transaction builder imports it, simulated with `authority`. */
+/** The SHA-256 of `bytes`, in hex. */
+export async function sha256Hex(bytes: Uint8Array): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new Uint8Array(bytes));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * What a voter reads of a proposal, all from one message (the fix round: no proposal is voted blind): the instruction
+ * as JSON, the summary of the message's own bytes with `authority` paying, and the SHA-256 of the instruction's data.
+ */
+export async function describeProposal(ix: Instruction, message: ReadyMessage, authority: Address) {
+  const bytes = new Uint8Array(compileTransaction(message).messageBytes);
+  const summary = summarizeMessage(bytes, { signer: authority });
+  return {
+    instruction: describe(ix),
+    lines: summary.lines,
+    trusted: summary.trusted,
+    dataSha256: await sha256Hex(new Uint8Array(ix.data ?? new Uint8Array())),
+  };
+}
+
+/** `ix` for the multisig: its instruction as a transaction builder imports it, summarized and simulated. */
 export async function proposalOf(rpc: SolanaRpc, ix: Instruction, authority: string): Promise<PreparedProposal> {
   const signer = createNoopSigner(address(authority));
-  const simulation = await simulate(rpc, await messageFor(rpc, signer, ix));
+  const message = await messageFor(rpc, signer, ix);
+  const simulation = await simulate(rpc, message);
   return {
     authority: signer.address,
-    instruction: describe(ix),
+    ...(await describeProposal(ix, message, signer.address)),
     simulation: { ok: simulation.ok, error: errorOf(simulation), logs: simulation.logs },
   };
 }

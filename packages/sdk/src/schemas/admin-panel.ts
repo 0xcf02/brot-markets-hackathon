@@ -5,9 +5,9 @@
  *          the seeders' weeks; services/indexer/src/admin/panel.ts) and the ledger's `/internal/v1/panel/overview` (the
  *          BD, sponsor and KOL registries with who entered each change, the payout batches, the changed BD wallets,
  *          the week's outflows, the Crumbs fund's closed weeks in totals, and the statements;
- *          services/ledger/src/panel/overview.ts). The read API's conventions: amounts as decimal strings, times as
+ *          services/ledger/src/panel/overview.ts), cut by the signed-in wallet's role since the fix round. The read API's conventions: amounts as decimal strings, times as
  *          Unix seconds, addresses base58. No answer carries a Crumbs balance or a baker's voucher amount.
- * Version: 0.1.0
+ * Version: 0.1.1 (the fix round: the role, the signing file)
  * Sprint:  33 (the team panel for v5)
  */
 import { z } from "zod";
@@ -79,10 +79,15 @@ const Batch = z.object({
   lines: z.record(z.string(), z.number().int()),
   ...{ landed_sol: Amount, landed_usdc: Amount, funding_requested: Amount.nullable(), funding_arrived: Amount },
   report: z.string().optional(),
+  /** The latest batch's signing file and its recorded SHA-256, for its signer only (the fix round). */
+  plan: z.string().optional(),
+  plan_sha256: z.string().optional(),
 });
 const Earned = z.array(z.object({ wallet: Address, lamports: Amount, usdc: Amount }));
 
 export const LedgerOverviewSchema = z.object({
+  /** The signed-in wallet's role, which the ledger decides (services/ledger/src/panel/views.ts; the fix round). */
+  role: z.enum(["signer", "vouchers", "viewer"]),
   now: Time,
   bds: z.array(
     z.object({

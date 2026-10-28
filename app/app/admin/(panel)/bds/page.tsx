@@ -4,6 +4,7 @@
  * Sprint:  33 (the team panel for v5)
  */
 import { BdsPage } from "@/features/admin/bds/bds-page";
+import { bdsSlice } from "@/features/admin/ops/slices";
 import { V5Page } from "@/features/admin/ops/v5-page";
 
 export default function Page() {
@@ -13,7 +14,7 @@ export default function Page() {
       title="BDs"
       line="The BD registry, its monthly links, the statements and each month's band."
       needs={["ledger", "statements"]}
-      body={(ledger, indexer) => <BdsPage ledger={ledger} indexer={indexer} />}
+      body={(ledger) => <BdsPage {...bdsSlice(ledger)} />}
     />
   );
 }

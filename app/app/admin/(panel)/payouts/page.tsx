@@ -4,6 +4,7 @@
  * Sprint:  33 (the team panel for v5)
  */
 import { PayoutsPage } from "@/features/admin/payouts/payouts-page";
+import { payoutsSlice } from "@/features/admin/ops/slices";
 import { V5Page } from "@/features/admin/ops/v5-page";
 
 export default function Page() {
@@ -13,7 +14,7 @@ export default function Page() {
       title="Payouts"
       line="The weekly batches of each program, their funding, landing and public report."
       needs={["ledger"]}
-      body={(ledger, indexer) => <PayoutsPage ledger={ledger} indexer={indexer} />}
+      body={(ledger) => <PayoutsPage {...payoutsSlice(ledger)} />}
     />
   );
 }

@@ -6,14 +6,12 @@
  * Version: 0.1.0
  * Sprint:  33 (the team panel for v5)
  */
-import type { AdminPanel, LedgerOverview } from "@brot/sdk/schemas";
+import type { SeedersSlice } from "../ops/slices";
 
 import { DataTable, EmptyRow, NUM, TD } from "../discord/table";
 import { Short, sol, when } from "../ops/frame";
 
-export function SeedersPage({ ledger, indexer }: { ledger: LedgerOverview | null; indexer: AdminPanel | null }) {
-  const weeks = indexer?.seeders ?? [];
-  const earned = ledger?.statements.state === "ok" ? ledger.statements.earned["seeder-rebate"] : [];
+export function SeedersPage({ weeks, earned }: SeedersSlice) {
   return (
     <div className="space-y-5">
       <DataTable

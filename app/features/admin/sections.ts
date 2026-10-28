@@ -1,8 +1,8 @@
 /**
  * Purpose: the admin panel's sections, as data: each with its route, icon and state. The sidebar draws this list and
  *          nothing else, so a section is added here and in its own folder under features/admin and app/admin/(panel),
- *          without touching the shell. `live` sections are links; `planned` ones are shown disabled with the sprint
- *          that brings them: KOLs and BDs arrive with Levain, the partner programme with its credit system (Sprint 23).
+ *          without touching the shell. `live` sections are links; a `planned` one would be shown disabled with the
+ *          sprint that brings it (none is planned since Sprint 33, which made KOLs and BDs live).
  *          Bot-Discord (2026-10-22) configures and watches the project's Discord bot. ADMIN_LINKS are the panel's
  *          doors to tools that live outside it, each opened in a new tab: the team webmail (2026-10-23). Since Sprint
  *          33 the v5 pages are live (spec 1.0.5 §9.6): KOLs and BDs, sponsors, seeders, payouts, Crumbs, house

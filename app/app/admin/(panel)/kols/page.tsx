@@ -4,6 +4,7 @@
  * Sprint:  33 (the team panel for v5)
  */
 import { KolsPage } from "@/features/admin/kols/kols-page";
+import { kolsSlice } from "@/features/admin/ops/slices";
 import { V5Page } from "@/features/admin/ops/v5-page";
 
 export default function Page() {
@@ -13,7 +14,7 @@ export default function Page() {
       title="KOLs"
       line="The partner KOLs the admins keep on the whitelist, their Levain credits and goals."
       needs={["ledger", "indexer", "statements"]}
-      body={(ledger, indexer) => <KolsPage ledger={ledger} indexer={indexer} />}
+      body={(ledger, indexer) => <KolsPage {...kolsSlice(ledger, indexer)} />}
     />
   );
 }

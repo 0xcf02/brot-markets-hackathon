@@ -14,7 +14,7 @@
 
 import { useEffect, useState } from "react";
 import { feeVaultAddress } from "@brot/sdk/read";
-import type { AdminPanel, LedgerOverview } from "@brot/sdk/schemas";
+import type { BalancesSlice } from "../ops/slices";
 
 import { rpc } from "@/lib/rpc";
 import { DataTable, EmptyRow, NUM, TD } from "../discord/table";
@@ -46,9 +46,9 @@ const Row = ({ label, value, note }: { label: string; value: string; note?: stri
   </tr>
 );
 
-export function BalancesPage({ ledger, indexer }: { ledger: LedgerOverview | null; indexer: AdminPanel | null }) {
+export function BalancesPage({ fees, outflows, week }: BalancesSlice) {
   const vault = useFeeVault();
-  const f = indexer?.fees;
+  const f = fees;
   const names: Record<string, string> = {
     bd: "BDs",
     "sponsor-bd": "Sponsors' BDs",
@@ -92,8 +92,8 @@ export function BalancesPage({ ledger, indexer }: { ledger: LedgerOverview | nul
         head={["Program", "SOL", "Fixed pay, US$", "Batches"]}
         left={1}
       >
-        {Object.keys(ledger?.outflows ?? {}).length === 0 ? <EmptyRow span={4} text="No payout ledger yet." /> : null}
-        {Object.entries(ledger?.outflows ?? {}).map(([p, o]) => (
+        {Object.keys(outflows).length === 0 ? <EmptyRow span={4} text="No payout ledger yet." /> : null}
+        {Object.entries(outflows).map(([p, o]) => (
           <tr key={p}>
             <td className={TD}>{names[p] ?? p}</td>
             <td className={NUM}>{sol(o.landed_sol)}</td>
@@ -101,12 +101,7 @@ export function BalancesPage({ ledger, indexer }: { ledger: LedgerOverview | nul
             <td className={NUM}>{o.batches}</td>
           </tr>
         ))}
-        {ledger?.crumbs_weeks[0] ? (
-          <Row
-            label={`Crumbs fund, week ${ledger.crumbs_weeks[0].week}`}
-            value={`${sol(ledger.crumbs_weeks[0].used)} of ${sol(ledger.crumbs_weeks[0].cap)}`}
-          />
-        ) : null}
+        {week ? <Row label={`Crumbs fund, week ${week.week}`} value={`${sol(week.used)} of ${sol(week.cap)}`} /> : null}
       </DataTable>
       {f && f.sweeps.length > 0 ? (
         <DataTable id="sweeps" title="Sweeps" hint="FeesSwept" head={["When", "To", "SOL"]} left={2}>

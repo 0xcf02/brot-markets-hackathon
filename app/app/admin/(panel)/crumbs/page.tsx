@@ -4,6 +4,7 @@
  * Sprint:  33 (the team panel for v5)
  */
 import { CrumbsPage } from "@/features/admin/crumbs/crumbs-page";
+import { crumbsSlice } from "@/features/admin/ops/slices";
 import { V5Page } from "@/features/admin/ops/v5-page";
 
 export default function Page() {
@@ -13,7 +14,7 @@ export default function Page() {
       title="Crumbs and vouchers"
       line="The weekly Crumbs fund (at most 10% of the week's fees), the voucher batch to load and the expired vouchers to reclaim."
       needs={["ledger", "indexer"]}
-      body={(ledger, indexer) => <CrumbsPage ledger={ledger} indexer={indexer} />}
+      body={(ledger, indexer) => <CrumbsPage {...crumbsSlice(ledger, indexer)} />}
     />
   );
 }

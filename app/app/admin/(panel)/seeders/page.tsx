@@ -4,6 +4,7 @@
  * Sprint:  33 (the team panel for v5)
  */
 import { SeedersPage } from "@/features/admin/seeders/seeders-page";
+import { seedersSlice } from "@/features/admin/ops/slices";
 import { V5Page } from "@/features/admin/ops/v5-page";
 
 export default function Page() {
@@ -13,7 +14,7 @@ export default function Page() {
       title="Seeders"
       line="The seeders' weekly volume and the 0.05% rebate each wallet has earned."
       needs={["indexer", "statements"]}
-      body={(ledger, indexer) => <SeedersPage ledger={ledger} indexer={indexer} />}
+      body={(ledger, indexer) => <SeedersPage {...seedersSlice(ledger, indexer)} />}
     />
   );
 }

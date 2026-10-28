@@ -11,20 +11,20 @@
 "use client";
 
 import { address } from "@solana/kit";
-import type { AdminPanel, LedgerOverview } from "@brot/sdk/schemas";
 import { buildVoucherReclaim } from "@brot/sdk/tx";
 
 import { Card } from "@/components/ui/card";
 import { DataTable, EmptyRow, NUM, TD } from "../discord/table";
 import { ActPanel } from "../ops/act-panel";
 import { Short, sol, when } from "../ops/frame";
+import type { CrumbsSlice } from "../ops/slices";
 import { useConfig } from "../ops/use-config";
 import { VoucherBatch } from "./voucher-batch";
 
-export function CrumbsPage({ ledger, indexer }: { ledger: LedgerOverview | null; indexer: AdminPanel | null }) {
+export function CrumbsPage(props: CrumbsSlice) {
   const { read } = useConfig();
-  const weeks = ledger?.crumbs_weeks ?? [];
-  const v = indexer?.vouchers;
+  const weeks = props.weeks;
+  const v = props.vouchers;
   return (
     <div className="space-y-5">
       <DataTable

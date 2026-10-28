@@ -12,7 +12,6 @@
 
 import { useState } from "react";
 import { isAddress } from "@solana/kit";
-import type { AdminPanel, LedgerOverview } from "@brot/sdk/schemas";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -20,12 +19,11 @@ import { Field, Select, TextInput } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
 import { DataTable, EmptyRow, NUM, TD } from "../discord/table";
 import { Short, sol, when } from "../ops/frame";
+import type { SponsorsSlice } from "../ops/slices";
 import { ledgerNote, useLedger } from "../ops/use-ledger";
 
-export function SponsorsPage({ ledger, indexer }: { ledger: LedgerOverview | null; indexer: AdminPanel | null }) {
-  const sponsors = ledger?.sponsors ?? [];
-  const prizes = indexer?.sponsor_prizes ?? [];
-  const bds = (ledger?.bds ?? []).filter((b) => b.ended_at === null).map((b) => b.id);
+export function SponsorsPage(props: SponsorsSlice) {
+  const { sponsors, prizes, bdIds: bds } = props;
   return (
     <div className="space-y-5">
       <DataTable

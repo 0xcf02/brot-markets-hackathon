@@ -13,7 +13,7 @@
 
 import { useMemo, useState } from "react";
 import { address, createNoopSigner } from "@solana/kit";
-import type { AdminPanel, HouseSchedule, LedgerOverview } from "@brot/sdk/schemas";
+import type { HouseSchedule } from "@brot/sdk/schemas";
 import { HouseScheduleSchema } from "@brot/sdk/schemas";
 import { buildCreatorCancelCampaign } from "@brot/sdk/tx";
 
@@ -22,6 +22,7 @@ import { Notice } from "@/components/ui/notice";
 import { TextArea } from "../discord/form-bits";
 import { ActPanel } from "../ops/act-panel";
 import { Short, when } from "../ops/frame";
+import type { HouseSlice } from "../ops/slices";
 import { useConfig } from "../ops/use-config";
 
 /** Each item's next period at `now`: its start and deadline (the keeper's `dueOf` rule). */
@@ -33,7 +34,7 @@ function nextOf(schedule: HouseSchedule, now: number) {
   });
 }
 
-export function HousePage({ indexer }: { ledger: LedgerOverview | null; indexer: AdminPanel | null }) {
+export function HousePage({ house }: HouseSlice) {
   const { read } = useConfig();
   const [text, setText] = useState("");
   const [checkedAt, setCheckedAt] = useState(0);
@@ -46,7 +47,6 @@ export function HousePage({ indexer }: { ledger: LedgerOverview | null; indexer:
       return { bad: "not JSON" };
     }
   }, [text]);
-  const house = indexer?.house ?? [];
   const team = read.state === "ok" ? read.config.teamLen : null;
   const download =
     parsed && "ok" in parsed

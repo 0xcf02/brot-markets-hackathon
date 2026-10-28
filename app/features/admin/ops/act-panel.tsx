@@ -132,6 +132,18 @@ function ProposalView({ ready }: { ready: PreparedProposal }) {
           ? `The program accepts it with ${ready.authority} as its signer, as the chain stands now.`
           : `The program would refuse it: ${ready.simulation.error}`}
       </Notice>
+      <ul className="m-0 list-disc pl-5 text-xs text-muted">
+        {ready.lines.map((l) => (
+          <li key={l}>{l}</li>
+        ))}
+      </ul>
+      {ready.trusted ? null : (
+        <Notice tone="danger">The summary does not trust these bytes: do not propose them.</Notice>
+      )}
+      <p className="m-0 text-xs text-muted">
+        SHA-256 of the instruction&apos;s data: <code className="break-all text-text">{ready.dataSha256}</code>, to
+        compare with what Squads shows before voting.
+      </p>
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs text-dim">The instruction, for the Squads transaction builder</span>
         <CopyButton text={json} label="the instruction as JSON" />
