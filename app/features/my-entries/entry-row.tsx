@@ -3,8 +3,9 @@
  *          the entry returns or is owed, what it received (from the settlement events), and for the campaign's creator
  *          the 1% and any prize or opening fee returned, with "Receive" only for a reserved share. Amounts owed or
  *          received are exact to the lamport; estimates say so.
- *          Since Sprint 34 the Turbo rows: what was paid on top, and the Turbo part of what reached the baker.
- * Version: 0.2.0 (Sprint 34: the Turbo rows)
+ *          Since Sprint 34 the Turbo rows: what was paid on top, and the Turbo part of what reached the baker; and the
+ *          part a voucher paid, which was never the baker's.
+ * Version: 0.2.1 (Sprint 34's review: the voucher's part; 0.2.0, the Turbo rows)
  * Sprint:  12 (site: my entries and campaign states); 34
  */
 "use client";
@@ -75,6 +76,11 @@ export function EntryRow({ row, onChange }: { row: Row; onChange: () => void }) 
         <p className="m-0 font-semibold">{row.title}</p>
       )}
       {sides ? <p className="m-0 text-sm">{MINE.youEntered(sides)}</p> : null}
+      {row.sides.voucher ? (
+        <p className="m-0 text-xs text-muted tabular-nums" data-row="voucher-part">
+          {MINE.byVoucher(exactSol(row.sides.voucher))}
+        </p>
+      ) : null}
       {row.sides.turbo ? (
         <p className="m-0 text-xs text-muted tabular-nums" data-row="turbo-paid">
           {TURBO.rowPaid(exactSol(row.sides.turbo))}

@@ -5,8 +5,10 @@
  *          prize, and the opening fee refunded on a house-failure void, from `PrizeSettled`). Each event counts once.
  *          Also what the wallet put in, by side, from its `EntryAdded` events, for an entry the program has closed.
  *          Since Sprint 34 an entry's Turbo counts in what reached the baker (`EntrySettled.amount + turbo_amount`),
- *          kept apart as `turbo` for the Turbo rows, and an entry paid with a voucher counts in what went in.
- * Version: 0.3.0 (Sprint 34: the Turbo, the voucher entries; 0.2.0, the security review: a share paid by the close)
+ *          kept apart as `turbo` for the Turbo rows, and an entry paid with a voucher counts in what went in with the
+ *          voucher's part kept apart (`voucher`): it was never the baker's, so no screen counts it as a loss.
+ * Version: 0.3.1 (Sprint 34's review: the voucher's part apart; 0.3.0, the Turbo, the voucher entries; 0.2.0, the
+ *          security review: a share paid by the close)
  * Sprint:  12 (site: my entries and campaign states); 34
  *
  * An entry's rent comes back with its payout but is not in `EntrySettled.amount`: it was the wallet's own deposit,
@@ -85,18 +87,24 @@ export function receivedBy(
   return { byCampaign, total };
 }
 
-/** What went in by side, and the Turbo paid on top (Sprint 34). */
-export type Put = { yes: bigint; no: bigint; turbo?: bigint };
+/**
+ * What went in by side, the Turbo paid on top, and the part of the sides a voucher paid (Sprint 34): a voucher's
+ * principal is its loader's, never the baker's, and a refund sends it to the fee vault (spec §5.8), so a screen
+ * shows it apart and never counts it as the baker's money.
+ */
+export type Put = { yes: bigint; no: bigint; turbo?: bigint; voucher?: bigint };
 
-/** What `wallet` put into each campaign, by side, from its `EntryAdded` events (each once). */
+/** What `wallet` put into each campaign, by side, from its `EntryAdded` and `VoucherUsed` events (each once). */
 export function putBy(wallet: string, events: readonly DecodedEvent[]): Map<string, Put> {
   const put = new Map<string, Put>();
   for (const event of uniqueEvents(events)) {
     if ((event.name !== "EntryAdded" && event.name !== "VoucherUsed") || event.data.baker !== wallet) continue;
     const was = put.get(event.data.campaign) ?? { yes: 0n, no: 0n };
-    // The Turbo paid on top is kept only when there is one, so an entry without Turbo reads as before.
+    // The Turbo and the voucher's part are kept only when there is one, so a plain entry reads as before. A voucher
+    // join's Turbo is the baker's own SOL (Sprint 28); its amount is the voucher's.
     const turbo = (was.turbo ?? 0n) + event.data.turboAmount;
-    const more = turbo > 0n ? { turbo } : {};
+    const voucher = (was.voucher ?? 0n) + (event.name === "VoucherUsed" ? event.data.amount : 0n);
+    const more = { ...(turbo > 0n ? { turbo } : {}), ...(voucher > 0n ? { voucher } : {}) };
     put.set(
       event.data.campaign,
       event.data.side === Side.Yes

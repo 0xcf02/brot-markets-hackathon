@@ -1,11 +1,12 @@
 /**
  * Purpose: what takes the entry panel's place once a campaign takes no entry (Sprint 12; BR-05, BR-10, BR-11, BR-25,
  *          BR-45): closed and why; in review with the result, the value read, the target, the account read and the
- *          six-hour clock; contested with the payout paused and the new deadline (L-04); paid, with the split, the
- *          one-sided refund rule or the empty pot; voided with the public reason, the team's note when the void log has
- *          one, and what returns to whoever opened. Every state after the result says where to report a wrong one
+ *          clock of the campaign's own review window; contested with the payout paused and the new deadline (L-04);
+ *          paid, with the split, the one-sided refund rule or the empty pot; voided with the public reason, the team's
+ *          note when the void log has one, and what returns to whoever opened. Every state after the result says where to report a wrong one
  *          (L-13). The words are copy-states.ts; the values are states.ts, from the chain's time (A-7).
- * Version: 0.2.4 (Sprint 34: the split and the refund in the campaign's own rates; 0.2.3, Sprint 23: the team read
+ * Version: 0.2.5 (Sprint 34's review: the review rule in the campaign's own window; 0.2.4, Sprint 34: the split and
+ *          the refund in the campaign's own rates; 0.2.3, Sprint 23: the team read
  *          against the config's team; 0.2.2, the countdown hook; 0.2.1, Sprint 19: units; 0.2.0, Sprint 12: every state)
  * Sprint:  12 (site: my entries and campaign states); 23; 34
  */
@@ -96,7 +97,7 @@ function Body({ data, proof, state, note }: { data: PageData; proof: Proof; stat
           </dl>
           {state.metLate ? <Line>{STATES.metLate}</Line> : null}
           <ReviewClock state={state} />
-          <Line>{STATES.reviewRule}</Line>
+          <Line>{STATES.reviewRule(c.reviewWindowSecs)}</Line>
         </>
       );
     case "contested":

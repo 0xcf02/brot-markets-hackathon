@@ -4,7 +4,8 @@
  *          far back the history was read, and what to do when a read fails. On devnet nothing pays out by itself yet,
  *          so a final amount not yet sent says "Waiting for payout" and promises no time (founder, 2026-10-10). Under the
  *          intro, the way to "My campaigns".
- * Version: 0.1.2 (Sprint 34: the creator's share, not a fixed 1%; 0.1.1, the way to My campaigns)
+ * Version: 0.1.3 (Sprint 34's review: a voucher's part; 0.1.2, the creator's share, not a fixed 1%; 0.1.1, the way
+ *          to My campaigns)
  * Sprint:  12 (site: my entries and campaign states); 34
  */
 export const MINE = {
@@ -40,5 +41,8 @@ export const MINE = {
   closedAccount: "Settled",
   closedText: "Every payout went out and the campaign's account was closed.",
   youEntered: (sides: string) => `You entered ${sides}`,
+  /** The part a voucher paid (Sprint 34): the loader's, never the baker's; a refund sends it to Brot (spec §5.8). */
+  byVoucher: (sol: string) =>
+    `Of this, ${sol} SOL was a voucher's, not your own: a refund returns it to Brot, never to your wallet.`,
   created: "You opened this campaign",
 } as const;

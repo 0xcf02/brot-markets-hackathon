@@ -3,8 +3,9 @@
  *          prize still open, by wallet, with its US$ and its pot part; the creator's own named as such), the seeded-pot
  *          notice when a seeder joined [AC], "Add a prize to this pot" within the limits (sponsor.ts), prepared by the
  *          SDK's `prepareSponsorPrize` (A-8, the checks in the program's order, the quote, the summary of the bytes, the
- *          simulation) and signed by the wallet through the act sheet, and the share card, drawn in the browser.
- * Version: 0.1.0
+ *          simulation) and signed by the wallet through the act sheet, after the notice that an added prize is public and
+ *          permanent [AC]; the sheet starts over when the amount changes; and the share card, drawn in the browser.
+ * Version: 0.2.0 (the review round: the public notice, the sheet keyed by its inputs; 0.1.0, built)
  * Sprint:  34 (the site for v5)
  */
 "use client";
@@ -17,7 +18,8 @@ import { shortAddress, tx } from "@/lib/brot";
 import { BUILT_FOR } from "@/lib/deploy";
 import { rpc } from "@/lib/rpc";
 import { ActSheet } from "@/features/act/act-sheet";
-import { actOf, refusalWords } from "@/features/act/site-act";
+import { actKey } from "@/features/act/sign-check";
+import { refusalWords, sponsorAct } from "@/features/act/site-act";
 import { chance } from "@/features/entry/estimate";
 import { sol4 } from "@/features/entry/amount";
 import { Button } from "@/components/ui/button";
@@ -25,6 +27,7 @@ import { SEEDED, SPONSOR } from "./copy-v5";
 import type { PageData } from "./load";
 import { cardPng, shareCardSvg } from "./share-card";
 import { prizeWindowOf, usdOf } from "./sponsor";
+import { useSolUsd } from "./use-sol-usd";
 
 export function SponsorPanel(props: {
   data: PageData;
@@ -37,7 +40,15 @@ export function SponsorPanel(props: {
   const c = data.campaign;
   const [text, setText] = useState("");
   const wallets = new Set((sponsors ?? []).map((s) => String(s.sponsor)));
-  const room = prizeWindowOf({ campaign: c, config: data.config, wallet: props.wallet, now: data.chain.unixTimestamp, sponsors: wallets });
+  const price = useSolUsd(data.chain, data.config, props.wallet === c.creator);
+  const room = prizeWindowOf({
+    campaign: c,
+    config: data.config,
+    wallet: props.wallet,
+    now: data.chain.unixTimestamp,
+    sponsors: wallets,
+    price,
+  });
   const usd = room.open ? usdOf(text, room) : null;
   const seeded = c.seederYes + c.seederNo > 0n;
   const third = (sponsors ?? []).filter((s) => s.sponsor !== c.creator);
@@ -85,7 +96,11 @@ export function SponsorPanel(props: {
       ) : null}
       {room.open ? (
         <div className="space-y-2">
-          <p className="m-0 text-xs">{room.creator ? SPONSOR.creatorLead : SPONSOR.addLead(room.min, room.max, room.left)}</p>
+          <p className="m-0 text-xs">
+            {room.creator
+              ? SPONSOR.creatorLead(room.min, room.minLamports ?? c.minEntryLamports, price !== null)
+              : SPONSOR.addLead(room.min, room.max, room.left)}
+          </p>
           <p className="m-0 text-xs text-muted">{SPONSOR.split(c.sponsorPrizeBps)}</p>
           <label className="block text-xs font-medium text-muted">
             {SPONSOR.amount}
@@ -97,8 +112,13 @@ export function SponsorPanel(props: {
             />
           </label>
           {text && usd === null ? <p className="m-0 text-xs text-error">{SPONSOR.amountBad(room.min, room.max)}</p> : null}
+          <p className="notice m-0 text-xs" data-notice="sponsor-public">
+            {SPONSOR.publicNotice}
+          </p>
           <ActSheet
+            key={actKey(data.address, usd)}
             label={SPONSOR.prepare}
+            onMaybeSent={props.onSent}
             disabled={usd === null}
             onSent={props.onSent}
             prepare={async (wallet) => {
@@ -111,9 +131,7 @@ export function SponsorPanel(props: {
                 deploySlot: BUILT_FOR,
               });
               if (p.stage === "check") return refusalWords(p.check.refusal.errorName);
-              const most = p.ok ? p.debit.maxTotal : p.summary.lamportsAtMost + p.summary.networkFeeAtMost;
-              const bytes = p.ok ? p.transaction.messageBytes : new Uint8Array();
-              return actOf({ summary: p.summary, simulation: p.simulation, messageBytes: new Uint8Array(bytes), most });
+              return sponsorAct(p, BUILT_FOR);
             }}
           />
         </div>

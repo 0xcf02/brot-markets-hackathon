@@ -4,7 +4,9 @@
  *          send the text and its signature back, and read the balance the ledger answers only to that wallet. Each
  *          answer is checked against the shared schemas (@brot/sdk/schemas) before it is shown. The request names the
  *          wallet only in its body, to the read API's POST route, which keeps nothing; no answer is cached or stored.
- * Version: 0.1.0
+ *          Before the wallet signs, the text must be the ledger's balance read for this wallet on brot.markets (its
+ *          domain line, the wallet, the balance statement and the URI), never a redemption or another site's text.
+ * Version: 0.2.0 (the review round: the text's domain and purpose checked; 0.1.0, built)
  * Sprint:  34 (the site for v5)
  */
 import { getBase58Decoder } from "@solana/kit";
@@ -32,6 +34,12 @@ async function post(fetchFn: FetchLike, base: string, route: string, body: unkno
   return json;
 }
 
+/** The ledger's balance read for `wallet` (services/ledger/src/crumbs/challenges.ts), up to its URI line. */
+export const isBalanceText = (message: string, wallet: string): boolean =>
+  message.startsWith(
+    `brot.markets wants you to sign in with your Solana account:\n${wallet}\n\nShow my Crumbs balance.\n\nURI: https://brot.markets\n`,
+  );
+
 /** The wallet's Crumbs, after the wallet signed the ledger's text; throws `ApiError` on any refusal. */
 export async function readCrumbs(a: {
   wallet: string;
@@ -42,7 +50,8 @@ export async function readCrumbs(a: {
   const fetchFn: FetchLike = a.fetch ?? ((input, init) => fetch(input, init));
   const base = a.base ?? API_BASE;
   const challenge = CrumbsChallengeSchema.parse(await post(fetchFn, base, "challenge", { purpose: "balance", wallet: a.wallet }));
-  if (!challenge.message.includes(`\n${a.wallet}\n`)) throw new ApiError("wrong_wallet", 0, "the text names another wallet");
+  if (!isBalanceText(challenge.message, a.wallet))
+    throw new ApiError("wrong_text", 0, "the text to sign is not this wallet's Crumbs balance read on brot.markets");
   const signature = await a.signMessage(new TextEncoder().encode(challenge.message));
   const signed = { message: challenge.message, signature: getBase58Decoder().decode(signature) };
   const balance = CrumbsBalanceSchema.parse(await post(fetchFn, base, "balance", signed));

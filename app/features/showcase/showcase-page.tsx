@@ -1,8 +1,9 @@
 /**
  * Purpose: /sponsored (Sprint 34): the showcase of open campaigns with a sponsor's added prize, by bracket
  *          (showcase.ts), from the read API's campaign list (its v5 `sponsors`) and the config's sponsor range read
- *          through the site's RPC. Each campaign links to its page; nothing is signed here.
- * Version: 0.1.0
+ *          through the site's RPC, every page of it up to the cap (showcase.ts), which the page names when reached.
+ *          Each campaign links to its page; nothing is signed here.
+ * Version: 0.1.1 (Sprint 34's review: every page, up to the cap)
  * Sprint:  34 (the site for v5)
  */
 "use client";
@@ -15,20 +16,22 @@ import { api, type Campaign } from "@/lib/api-client";
 import { rpc } from "@/lib/rpc";
 import { toCard } from "@/features/campaigns/model";
 import { SHOWCASE } from "./copy";
-import { showcaseOf, type Bracket, type SponsoredDto } from "./showcase";
+import { readOpen, showcaseOf, type Bracket, type SponsoredDto } from "./showcase";
 
 type Row = Campaign & SponsoredDto;
-type State = { status: "loading" } | { status: "failed" } | { status: "ready"; brackets: Bracket<Row>[]; now: bigint };
+type Ready = { status: "ready"; brackets: Bracket<Row>[]; now: bigint; read: number; total: number };
+type State = { status: "loading" } | { status: "failed" } | Ready;
 
-async function load(): Promise<Extract<State, { status: "ready" }>> {
+async function load(): Promise<Ready> {
   const [list, configRaw] = await Promise.all([
-    api.listCampaigns({ state: "open", limit: 100 }),
+    readOpen((q) => api.listCampaigns(q)),
     configAddress().then((at) => fetchRaw(rpc, at)),
   ]);
   if (!configRaw) throw new Error("no config");
   const limits = decodeGlobalConfig(configRaw).limits;
   const rows = list.campaigns as Row[];
-  return { status: "ready", brackets: showcaseOf(rows, limits.sponsorMinUsd, limits.sponsorMaxUsd), now: BigInt(list.chain_time) };
+  const brackets = showcaseOf(rows, limits.sponsorMinUsd, limits.sponsorMaxUsd);
+  return { status: "ready", brackets, now: BigInt(list.chainTime), read: rows.length, total: list.total };
 }
 
 export function ShowcasePage() {

@@ -4,7 +4,8 @@
  *          through the recording RPC, and the state panel and the wallet's payout panel are rendered with the site's
  *          React on the server. The words are copy-states.ts; the amounts are the SDK's mirror of the program.
  *          Filter: `bun test tests/ -t "every public state renders"`.
- * Version: 0.1.1 (Sprint 34: the split and the one-sided refund in the campaign's own rates)
+ * Version: 0.1.2 (Sprint 34's review: the review rule in the campaign's own window; 0.1.1, Sprint 34: the split and
+ *          the one-sided refund in the campaign's own rates)
  * Sprint:  12 (site: my entries and campaign states); 34
  *
  * The components are imported by a computed path, so the tests' typecheck does not follow them into the site's TSX
@@ -98,7 +99,9 @@ describe("every public state renders", () => {
   test("in review: the result, the value read, the target, the account, the clock, the rule and the report link", async () => {
     const html = text(panel(await pageIn("review")));
     const words = [STATES.review, STATES.resultRead("YES"), STATES.valueRead, STATES.target, P.BTC_USD_ACCOUNT];
-    for (const w of [...words, "03:00:00 left", STATES.reviewRule, REPORT.link]) expect(html).toContain(w);
+    // The fixture's campaign records a review window of 6 hours (tests/brot/campaigns.ts); the rule says its own.
+    for (const w of [...words, "03:00:00 left", STATES.reviewRule(21_600), REPORT.link]) expect(html).toContain(w);
+    expect(html).toContain("For 6 hours the team can confirm");
     expect(html).not.toMatch(/minutes|automatically/i);
   });
 

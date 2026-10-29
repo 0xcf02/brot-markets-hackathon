@@ -4,8 +4,9 @@
  *          the signing steps, the opened campaign, the retried opening that finds its campaign already open, the
  *          recent opening found when this browser kept no record, and one message for each way an opening fails that
  *          is not a program refusal (those are copy-refusals.ts's). What a failure cost reuses the entry's lines.
- * Version: 0.2.0 (the Sprint 19 copy, legal and adversarial reviews)
- * Sprint:  19 (site: open a campaign)
+ * Version: 0.3.0 (Sprint 34: the creator's entries labelled in every kind, as the flags do; 0.2.0, the Sprint 19 copy,
+ *          legal and adversarial reviews)
+ * Sprint:  19 (site: open a campaign); 34
  */
 import type { FailureKey } from "../entry/failures";
 
@@ -46,7 +47,7 @@ export const SHEET = {
   walletDiffers: "If your wallet shows something different from this summary, reject it.",
   /** The legal review (M5): said before an opening, as SHEET.public is before a first entry. */
   public:
-    "Openings are public and permanent: anyone can see, on-chain and on this site, that this wallet opened this campaign and what it paid. On every kind but price, the campaign's page also shows any entry this wallet makes in it.",
+    "Openings are public and permanent: anyone can see, on-chain and on this site, that this wallet opened this campaign and what it paid. In every kind of campaign, its page also labels any entry this wallet makes in it as the creator's.",
   back: "Back",
   sign: "Sign in wallet",
   refreshed:

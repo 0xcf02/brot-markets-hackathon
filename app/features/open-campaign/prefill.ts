@@ -1,12 +1,13 @@
 /**
  * Purpose: the creation box's prefill (proposal §3.8; TP §3.6 "Links"): `/open` accepts a template id and slot values
  *          in the URL — `t` (or `template`), `kind`, `feed` (a symbol such as BTC/USD, or the feed id in hex), `dir`,
- *          `target`, `days` (3 to 90) or `deadline` (Unix seconds), `epoch` and `account`, each checked against its
- *          field's own form, anything else dropped. The amount is never read from a link: it stays the first tier's
+ *          `target`, `days` (whole days from 1, LINK_DAYS) or `deadline` (Unix seconds), `epoch` and `account`, each
+ *          checked against its field's own form, anything else dropped. The amount is never read from a link: it stays the first tier's
  *          price until the creator picks another. A prefilled box is labelled as such and never signs anything: a link only fills the
  *          draft, and "Review and sign" waits for the creator's click. A graduation campaign takes no target from a link:
  *          its target is its curve's threshold, read from the chain.
- * Version: 0.3.1 (Sprint 34: the tier's price; 0.3.0, the sixth kind; 0.2.0, Sprint 19's review, M6: no amount)
+ * Version: 0.3.2 (Sprint 34's review: v5's durations, no 3-to-90-day bounds; 0.3.1, Sprint 34: the tier's price;
+ *          0.3.0, the sixth kind; 0.2.0, Sprint 19's review, M6: no amount)
  * Sprint:  19 (site: open a campaign); the sixth kind's site; 34
  */
 import { isAddress } from "@solana/kit";
@@ -23,7 +24,15 @@ export type Prefilled = { draft: Draft; fromLink: boolean };
 /** The parameters a link may carry; any one of them present makes the box say it came from a link. */
 export const PREFILL_KEYS = ["t", "template", "kind", "feed", "dir", "target", "days", "deadline", "epoch", "account"];
 
-const KINDS: readonly KindName[] = ["price", "burn", "lock", "pool", "stake", "curve"];
+/**
+ * The days a link or a search may name: from 1 (above v5's 15-minute floor; a config with a longer minimum is refused by
+ * the box's own rule, check-v5.ts) and, with no maximum in v5 unless `max_duration_secs` is set (which the program then
+ * checks), a bound on the input only, never a rule of the program.
+ */
+export const LINK_DAYS = { min: 1, max: 9_999 } as const;
+export const linkDays = (n: number) => Math.min(LINK_DAYS.max, Math.max(LINK_DAYS.min, n));
+
+const KINDS: readonly KindName[] =["price", "burn", "lock", "pool", "stake", "curve"];
 const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value)?.trim();
 
 /** A listed feed by its symbol ("BTC/USD", "btc") or its hex id, or `null`. */
@@ -50,7 +59,7 @@ export function prefillOf(query: Query): Prefilled {
   if (kind !== "curve" && target && /^[\d.,_]{1,48}$/.test(target)) draft.target = target;
   const days = one(query.days);
   const deadline = one(query.deadline);
-  if (days && /^\d{1,2}$/.test(days) && Number(days) >= 3 && Number(days) <= 90)
+  if (days && /^\d{1,4}$/.test(days) && Number(days) >= LINK_DAYS.min && Number(days) <= LINK_DAYS.max)
     draft.deadline = { days: Number(days) };
   else if (deadline && /^\d{9,12}$/.test(deadline)) draft.deadline = { at: BigInt(deadline) };
   const epoch = one(query.epoch);

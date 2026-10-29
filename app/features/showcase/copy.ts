@@ -17,4 +17,6 @@ export const SHOWCASE = {
   none: "No campaign in this bracket right now.",
   loading: "Reading the campaigns…",
   failed: "The campaigns could not be read. Try again later.",
+  capped: (read: number, total: number) =>
+    `Showing the sponsored ones among the first ${read.toLocaleString("en-US")} of ${total.toLocaleString("en-US")} open campaigns.`,
 } as const;

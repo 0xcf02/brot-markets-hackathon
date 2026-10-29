@@ -1,9 +1,10 @@
 /**
  * Purpose: the site's v5 rules, second part (Sprint 34; the first is v5-rules.test.ts): the creation
  *          box's v5 stops (a team key, the admin, a duplicate question, a credit, a duration under the minimum), a
- *          duration's deadline, a voucher that fits, the Crumbs read bound to its wallet, and an old program's id.
+ *          duration's deadline, a voucher that fits, the Crumbs read bound to its wallet (the text's domain and purpose
+ *          checked before anything is signed, since the review round), and an old program's id.
  *          Filter: `bun test tests/ -t "site v5 box and wallet rules"`.
- * Version: 0.1.0
+ * Version: 0.1.1 (the review round: the Crumbs text's domain and purpose)
  * Sprint:  34 (the site for v5)
  */
 import { describe, expect, test } from "bun:test";
@@ -15,7 +16,7 @@ import { flagContextOf, flagsOf, marked } from "../../app/features/campaign-page
 import { oldCampaignAddress } from "../../app/features/campaign-page/old-program";
 import { linesOf, shareCardSvg } from "../../app/features/campaign-page/share-card";
 import { bracketOf, bracketsOf, prizeWindowOf, usdOf } from "../../app/features/campaign-page/sponsor";
-import { readCrumbs } from "../../app/features/crumbs/crumbs-client";
+import { isBalanceText, readCrumbs } from "../../app/features/crumbs/crumbs-client";
 import { turboView } from "../../app/features/entry/turbo";
 import { voucherFits } from "../../app/features/entry/voucher";
 import { receivedBy } from "../../app/features/my-entries/received";
@@ -84,27 +85,44 @@ describe("site v5 box and wallet rules", () => {
     );
   });
 
-  test("Crumbs: the text the wallet signs must name it, and the answer must be its own", async () => {
+  test("Crumbs: the text the wallet signs must be its balance read on brot.markets, and the answer its own", async () => {
     const wallet = (await generateKeyPairSigner()).address;
     const sig = new Uint8Array(64).fill(7);
-    const answer = (other: string) => async (url: string) =>
+    const tail = "\n\nURI: https://brot.markets\nVersion: 1\nChain ID: devnet\nNonce: " + "a".repeat(32);
+    const read = (who: string) =>
+      `brot.markets wants you to sign in with your Solana account:\n${who}\n\nShow my Crumbs balance.${tail}`;
+    const answer = (message: string, owner: string) => async (url: string) =>
       new Response(
         JSON.stringify(
           url.endsWith("/challenge")
-            ? {
-                message: `brot.markets wants you to sign in with your Solana account:\n${other}\n\nShow my Crumbs balance.`,
-                expires_at: "1",
-              }
-            : { wallet: other, crumbs: "3", earned: "3", redeemed: "0", pending: 0, as_of_slot: "9" },
+            ? { message, expires_at: "1" }
+            : { wallet: owner, crumbs: "3", earned: "3", redeemed: "0", pending: 0, as_of_slot: "9" },
         ),
       );
-    const signMessage = async () => sig;
-    const ok = await readCrumbs({ wallet, signMessage, fetch: answer(wallet), base: "http://api" });
+    let signed = 0;
+    const signMessage = async () => (signed++, sig);
+    const ok = await readCrumbs({ wallet, signMessage, fetch: answer(read(wallet), wallet), base: "http://api" });
     expect(ok.crumbs).toBe("3");
+    expect(isBalanceText(read(wallet), wallet)).toBe(true);
     const stranger = (await generateKeyPairSigner()).address;
-    await expect(readCrumbs({ wallet, signMessage, fetch: answer(stranger), base: "http://api" })).rejects.toThrow(
-      "another wallet",
-    );
+    // Another wallet's text, a redemption, another domain: refused before the wallet is asked to sign anything.
+    const refused = [
+      read(stranger),
+      read(wallet).replace("Show my Crumbs balance.", "Redeem 1000 Crumbs for US$2 of entry vouchers."),
+      read(wallet).replace("brot.markets wants", "evil.example wants"),
+      read(wallet).replace("URI: https://brot.markets", "URI: https://evil.example"),
+    ];
+    const before = signed;
+    for (const message of refused) {
+      await expect(
+        readCrumbs({ wallet, signMessage, fetch: answer(message, wallet), base: "http://api" }),
+      ).rejects.toThrow("not this wallet's Crumbs balance read");
+    }
+    expect(signed).toBe(before);
+    // The ledger's answer for another wallet is refused too.
+    await expect(
+      readCrumbs({ wallet, signMessage, fetch: answer(read(wallet), stranger), base: "http://api" }),
+    ).rejects.toThrow("another wallet");
     expect(getBase58Decoder().decode(sig).length).toBeGreaterThan(60);
   });
 

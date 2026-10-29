@@ -2,7 +2,7 @@
  * Purpose: the site's v5 acts against the program (Sprint 34), each prepared the way the page prepares it and signed by
  *          a test wallet through the fake RPC over LiteSVM: a creator's cancel before the first entry (site-act.ts with
  *          the SDK's builder; a stranger's cancel refused at the simulation, never signable), an added prize through
- *          `prepareSponsorPrize` in the sheet's shape (`actOf`), an entry with Turbo through `prepareJoin({ turbo })`
+ *          `prepareSponsorPrize` in the sheet's shape (`sponsorAct`), an entry with Turbo through `prepareJoin({ turbo })`
  *          whose debit carries the surcharge and whose `EntryAdded` the activity reads with its TURBO flag, and the
  *          estimate counting the added prize's pot part in R. Filter: `bun test tests/ -t "site v5 acts"`.
  * Version: 0.1.0
@@ -13,7 +13,7 @@ import { address, createNoopSigner, createSolanaRpc } from "@solana/kit";
 import { decodeCampaign, JOIN_FLAGS, prizeSponsorAddress, Status } from "@brot/sdk/read";
 import { buildCreatorCancelCampaign, prepareSponsorPrize } from "@brot/sdk/tx";
 
-import { actOf, prepareSiteAct, walletTransactionOf } from "../../app/features/act/site-act";
+import { prepareSiteAct, sponsorAct, walletTransactionOf } from "../../app/features/act/site-act";
 import { readActivity } from "../../app/features/campaign-page/activity";
 import { flagContextOf } from "../../app/features/campaign-page/flags";
 import { listSponsors } from "../../app/features/campaign-page/v5-reads";
@@ -83,13 +83,11 @@ describe("site v5 acts", () => {
     const usd = before.config.limits.sponsorMinUsd;
     const p = await prepareSponsorPrize({ rpc, sponsor: createNoopSigner(sponsor.address), campaign, usd });
     if (!p.ok) throw new Error(`not ready: ${p.stage}`);
-    const act = actOf({
-      summary: p.summary,
-      simulation: p.simulation,
-      messageBytes: new Uint8Array(p.transaction.messageBytes),
-      most: p.debit.maxTotal,
-    });
+    const act = sponsorAct(p, undefined);
     expect(act.ok).toBe(true);
+    // The most counts the PrizeSponsor's rent, said apart, and the act keeps its blockhash's last height for the sign.
+    expect([act.lamportsAtMost, act.rents]).toEqual([p.debit.maxTotal, p.debit.rent]);
+    expect(act.lastValidBlockHeight).not.toBeNull();
     await testWallet(sponsor, chain.url)(walletTransactionOf(act));
     const after = await inputsOf(w, campaign);
     expect(after.campaign.sponsorPrizeLamports).toBeGreaterThan(0n);

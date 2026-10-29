@@ -6,8 +6,8 @@
  *          with examples, and a feed without a fresh price says so. Each suggestion's sentence is template v1's, with
  *          the target in the kind's unit and a reviewed name in place of the address. Filter:
  *          `bun test tests/ -t "open campaign search"`.
- * Version: 0.1.0
- * Sprint:  19 (site: open a campaign), in the UI overhaul
+ * Version: 0.1.1 (Sprint 34's review: v5's durations, no 3-to-90-day bounds)
+ * Sprint:  19 (site: open a campaign), in the UI overhaul; 34
  */
 import { describe, expect, test } from "bun:test";
 
@@ -53,9 +53,11 @@ describe("open campaign search", () => {
     });
     expect(first("bitcoin 1.5m").target).toBe("1500000");
     expect(first("solana 2 weeks").days).toBe(14);
-    // The deadline stays inside the program's 3 to 90 days.
-    expect(first("SOL 150 in 1 day").days).toBe(3);
-    expect(first("SOL 150 in 6 months").days).toBe(90);
+    // v5: from 1 day (above the 15-minute floor), no 90-day cap (Sprint 34's review); only the input is bounded.
+    expect(first("SOL 150 in 1 day").days).toBe(1);
+    expect(first("SOL 150 in 6 months").days).toBe(180);
+    expect(first("SOL 150 in 0 days").days).toBe(1);
+    expect(first("SOL 150 in 99999 days").days).toBe(9_999);
     // "in" and "to" join the sentence: they find neither INF/USD nor the burn kind's "token".
     expect(find("BTC 120k in 30 days").items.map((s) => s.feedSymbol ?? s.kind)).toEqual(["BTC/USD"]);
     expect(find("SOL falls to 90").items.map((s) => s.feedSymbol ?? s.kind)).toEqual(["SOL/USD"]);

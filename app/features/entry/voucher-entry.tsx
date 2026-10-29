@@ -3,7 +3,9 @@
  *          takes entries and the connected wallet holds a voucher that fits it (voucher.ts); the baker picks the
  *          voucher and a side, may add Turbo from its own SOL, and the act sheet prepares the join (A-3) for the wallet
  *          to sign. The whole voucher becomes the entry, and the words say that its amount never comes back as SOL.
- * Version: 0.1.0
+ *          The sheet starts over when the voucher, the side or Turbo changes, and the preparation reads this wallet's
+ *          regular join record first (voucher.ts).
+ * Version: 0.2.0 (the review round: the sheet keyed by its inputs, the regular join's record; 0.1.0, built)
  * Sprint:  34 (the site for v5)
  */
 "use client";
@@ -15,12 +17,15 @@ import { formatUtc } from "@brot/sdk/read";
 import { BUILT_FOR } from "@/lib/deploy";
 import { rpc } from "@/lib/rpc";
 import { ActSheet } from "@/features/act/act-sheet";
+import { actKey } from "@/features/act/sign-check";
 import type { PageData } from "@/features/campaign-page/load";
 import { listVouchersOf, type VoucherAt } from "@/features/campaign-page/v5-reads";
 import { sol4 } from "./amount";
 import { VOUCHER } from "./copy-voucher";
 import type { EntrySide } from "./estimate";
+import { layeredStore, loadPending } from "./retry-guard";
 import { turboOpen } from "./turbo";
+import { browserStore } from "./use-rents";
 import { prepareVoucherEntry, voucherFits } from "./voucher";
 
 export function VoucherEntry({ data, wallet, onSent }: { data: PageData; wallet: string | null; onSent: () => void }) {
@@ -79,8 +84,10 @@ export function VoucherEntry({ data, wallet, onSent }: { data: PageData; wallet:
         </label>
       ) : null}
       <ActSheet
+        key={actKey(data.address, chosen.address, side, turbo)}
         label={VOUCHER.button(side.toUpperCase())}
         onSent={onSent}
+        onMaybeSent={onSent}
         prepare={(signer) =>
           prepareVoucherEntry({
             rpc,
@@ -90,6 +97,7 @@ export function VoucherEntry({ data, wallet, onSent }: { data: PageData; wallet:
             side,
             turbo: turbo && turboOpen(c, data.config),
             deploySlot: BUILT_FOR,
+            pending: loadPending(layeredStore(browserStore()), data.address, signer),
           })
         }
       />

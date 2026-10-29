@@ -7,7 +7,9 @@
  *          sign (`summarizeMessage`, trusted only for this program's instructions), and the message is simulated on
  *          the cluster now. `ok` only when the summary is trusted and the simulation passes; the wallet then signs
  *          exactly those bytes (`walletTransactionOf`). The site never holds a key and never sends but through it.
- * Version: 0.1.0
+ *          The most it can take counts the rents of the accounts the act creates for the wallet (the review round),
+ *          and the act keeps its deploy and its blockhash's last height, which the sheet checks again at sign.
+ * Version: 0.2.0 (the review round: the rents in the most, the deploy and the last valid height kept; 0.1.0, built)
  * Sprint:  34 (the site for v5)
  */
 import { address, compileTransaction, createNoopSigner, type Instruction, type TransactionSigner } from "@solana/kit";
@@ -16,22 +18,36 @@ import {
   assertDeploy,
   BROT_ERROR_CODES,
   errorMessage,
+  rentExemptMinimum,
   type BrotErrorName,
   type Campaign,
   type SolanaRpc,
 } from "@brot/sdk/read";
-import { messageFor, simulate, summarizeMessage, type MessageSummary, type Simulation } from "@brot/sdk/tx";
+import {
+  messageFor,
+  simulate,
+  summarizeMessage,
+  type MessageSummary,
+  type PreparedSponsorPrize,
+  type Simulation,
+} from "@brot/sdk/tx";
 
 export type PreparedAct = {
   ok: boolean;
   /** The summary's lines, read from the bytes the wallet signs. */
   lines: readonly string[];
   trusted: boolean;
-  /** What the act can take from the wallet at most, the network fee included (rents apart). */
+  /** What the act can take from the wallet at most: the network fee and the rents of what it creates included. */
   lamportsAtMost: bigint;
+  /** The rents in `lamportsAtMost`, said apart (an account's rent comes back when it closes). */
+  rents: bigint;
   networkFee: bigint;
   simulation: { ok: boolean; error: string | null; errorName: string | null };
   messageBytes: Uint8Array;
+  /** `BUILT_FOR` as the act was prepared with it, checked again at sign (sign-check.ts). */
+  deploySlot: bigint | null | undefined;
+  /** The blockhash's last valid block height; `null`: not known, so the sheet prepares it again before signing. */
+  lastValidBlockHeight: bigint | null;
 };
 
 /** A-8 never signs blind: the site's build names no deploy. */
@@ -44,9 +60,14 @@ const errorOf = (s: Simulation): string | null =>
     ? null
     : (s.errorMessage ?? s.errorName ?? JSON.stringify(s.err, (_, v) => (typeof v === "bigint" ? v.toString() : v)));
 
+/** The rents of accounts of these sizes, as the cluster charges them now. */
+export const rentsOf = async (rpc: SolanaRpc, sizes: readonly number[]): Promise<bigint> =>
+  (await Promise.all(sizes.map((size) => rentExemptMinimum(rpc, size)))).reduce((a, b) => a + b, 0n);
+
 /**
  * `build` makes the instruction for `wallet` (a signer that cannot sign); `campaign`, when the act is on one, lets the
- * summary name it in words. `deploySlot` is the deploy this bundle was built for (`BUILT_FOR`).
+ * summary name it in words. `deploySlot` is the deploy this bundle was built for (`BUILT_FOR`); `rentSizes`, the sizes
+ * of the accounts the act creates with the wallet paying their rent.
  */
 export async function prepareSiteAct(a: {
   rpc: SolanaRpc;
@@ -55,6 +76,7 @@ export async function prepareSiteAct(a: {
   deploySlot: bigint | null | undefined;
   build: (signer: TransactionSigner) => Promise<Instruction>;
   campaign?: { address: string; account: Campaign };
+  rentSizes?: readonly number[];
 }): Promise<PreparedAct> {
   if (a.deploySlot === null) throw new NoDeployKnown("this build of the site names no program deploy: it never signs");
   if (a.deploySlot !== undefined) await assertDeploy(a.rpc, a.deploySlot);
@@ -65,14 +87,19 @@ export async function prepareSiteAct(a: {
   const context = a.campaign ? { campaigns: new Map([[a.campaign.address, a.campaign.account]]) } : {};
   const summary = summarizeMessage(messageBytes, { signer: signer.address, context });
   const simulation = await simulate(a.rpc, message);
+  const rents = await rentsOf(a.rpc, a.rentSizes ?? []);
+  const lifetime = message.lifetimeConstraint;
   return {
     ok: summary.trusted && simulation.ok,
     lines: summary.lines,
     trusted: summary.trusted,
-    lamportsAtMost: summary.lamportsAtMost + summary.networkFeeAtMost,
+    lamportsAtMost: summary.lamportsAtMost + summary.networkFeeAtMost + rents,
+    rents,
     networkFee: summary.networkFeeAtMost,
     simulation: { ok: simulation.ok, error: errorOf(simulation), errorName: simulation.ok ? null : simulation.errorName },
     messageBytes,
+    deploySlot: a.deploySlot,
+    lastValidBlockHeight: "lastValidBlockHeight" in lifetime ? lifetime.lastValidBlockHeight : null,
   };
 }
 
@@ -85,16 +112,39 @@ export function actOf(p: {
   simulation: Simulation;
   messageBytes: Uint8Array;
   most: bigint;
+  rents: bigint;
+  deploySlot: bigint | null | undefined;
+  lastValidBlockHeight: bigint | null;
 }): PreparedAct {
   return {
     ok: p.summary.trusted && p.simulation.ok,
     lines: p.summary.lines,
     trusted: p.summary.trusted,
     lamportsAtMost: p.most,
+    rents: p.rents,
     networkFee: p.summary.networkFeeAtMost,
     simulation: { ok: p.simulation.ok, error: errorOf(p.simulation), errorName: p.simulation.errorName },
     messageBytes: new Uint8Array(p.messageBytes),
+    deploySlot: p.deploySlot,
+    lastValidBlockHeight: p.lastValidBlockHeight,
   };
+}
+
+/** An added prize's `prepareSponsorPrize` past its check, in the sheet's shape: its debit at most, its rent, its lifetime. */
+export function sponsorAct(
+  p: Exclude<PreparedSponsorPrize, { stage: "check" }>,
+  deploySlot: bigint | null | undefined,
+): PreparedAct {
+  const lifetime = p.ok ? p.message.lifetimeConstraint : null;
+  return actOf({
+    summary: p.summary,
+    simulation: p.simulation,
+    messageBytes: new Uint8Array(p.ok ? p.transaction.messageBytes : new Uint8Array()),
+    most: p.ok ? p.debit.maxTotal : p.summary.lamportsAtMost + p.summary.networkFeeAtMost,
+    rents: p.ok ? p.debit.rent : 0n,
+    deploySlot,
+    lastValidBlockHeight: lifetime && "lastValidBlockHeight" in lifetime ? lifetime.lastValidBlockHeight : null,
+  });
 }
 
 /** A refusal named as the program names it, in the IDL's message (`BrotErrorName` → its words). */

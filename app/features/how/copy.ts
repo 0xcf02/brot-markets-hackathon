@@ -6,7 +6,8 @@
  *          time: on devnet nothing pays out by itself yet (the founder's answer, 2026-10-10).
  *          The page reads no config (it is drawn on the server), so it names the tiers' and the fees' rates and never
  *          writes one: each campaign's page and the creation box say them (Sprint 34).
- * Version: 0.3.0 (Sprint 34: the tiers, no fixed rate or amount; 0.2.0, the Sprint 13 copy and legal reviews: the
+ * Version: 0.3.1 (Sprint 34's review: the entry close without v4's fixed bounds); 0.3.0 (Sprint 34: the tiers, no
+ *          fixed rate or amount; 0.2.0, the Sprint 13 copy and legal reviews: the
  *          viability refund, the review's two facts, "Payout", the creator-control caveat next to BP-5's line)
  * Sprint:  13 (site: ranking, notices and copy); 34
  */
@@ -33,15 +34,15 @@ export const HOW = {
     ],
     [
       "Entries close",
-      "Entries close before the deadline: 5% of the campaign's length early, but never less than 24 hours or more than 7 days. They close sooner if the answer is already on-chain.",
+      "Entries close before the deadline, by a share of the campaign's length that the program's schedule sets: minutes before a short campaign's deadline, up to days before a long one's. Each campaign's page shows its own time. They close sooner if the answer is already on-chain.",
     ],
     [
       "The chain is read",
       "The program reads the account. Target met: YES. Deadline passed without it: NO. Brot's service asks for the read, and any wallet can ask too; nobody chooses the result.",
     ],
     [
-      "6-hour review",
-      "For 6 hours the team can confirm the result. Nobody can change a YES into a NO or a NO into a YES. The team cannot void a YES or a NO; it can only record the cause of a void the program made first.",
+      "Review window",
+      "For a review window set at the opening from the campaign's length (shorter for a short campaign; each campaign's page shows its own), the team can confirm the result. Nobody can change a YES into a NO or a NO into a YES. The team cannot void a YES or a NO; it can only record the cause of a void the program made first.",
     ],
     [
       "Payout",

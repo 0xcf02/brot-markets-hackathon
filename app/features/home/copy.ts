@@ -4,7 +4,8 @@
  *          automatically on devnet yet (the fee page's words), and a reserved creator share has its "Receive". A copy
  *          file, so the vocabulary test reads it. Since Sprint 34 no rate or amount is written here: the top line takes
  *          the config's tiers (use-opening-now.ts), a slide its campaign's own rates, and the steps name them.
- * Version: 0.2.0 (Sprint 34: the config's and the campaign's rates; 0.1.0, the UI overhaul)
+ * Version: 0.2.1 (Sprint 34's review: the entry close and the review window without fixed lengths; 0.2.0, Sprint 34:
+ *          the config's and the campaign's rates; 0.1.0, the UI overhaul)
  * Sprint:  10 (campaign list), in the UI overhaul; 34
  */
 import { pct } from "../entry/copy";
@@ -78,11 +79,11 @@ export const STEPS: readonly (readonly [string, string])[] = [
   ],
   [
     "Join YES or NO with SOL",
-    "Bakers put SOL on a side, from the campaign's minimum entry. Chance is each side's share of the entries. Entries close before the deadline, 24 hours to 7 days ahead, or once the answer is known.",
+    "Bakers put SOL on a side, from the campaign's minimum entry. Chance is each side's share of the entries. Entries close before the deadline, by a share of the campaign's length, or once the answer is known.",
   ],
   [
     "The program reads the answer",
-    "Target met: YES. Deadline passed without it: NO. After a 6-hour review, the winning side splits the pot, and one-sided pots and voided campaigns refund every entry.",
+    "Target met: YES. Deadline passed without it: NO. After the campaign's review window, the winning side splits the pot, and one-sided pots and voided campaigns refund every entry.",
   ],
 ];
 
@@ -90,7 +91,7 @@ export const PRINCIPLES: readonly (readonly ["eye" | "vault" | "wallet", string,
   [
     "eye",
     "The chain answers",
-    "A campaign opens only if a Solana account holds its answer; price campaigns read Pyth's price on-chain. No human picks the winner: the 6-hour review can confirm or void a result, never switch it.",
+    "A campaign opens only if a Solana account holds its answer; price campaigns read Pyth's price on-chain. No human picks the winner: the review window can confirm or void a result, never switch it.",
   ],
   [
     "vault",
@@ -100,7 +101,7 @@ export const PRINCIPLES: readonly (readonly ["eye" | "vault" | "wallet", string,
   [
     "wallet",
     "Paid to your wallet",
-    "After the 6-hour review, payouts go to the wallets that entered; on devnet they are not sent automatically yet. No early exit.",
+    "After the campaign's review window, payouts go to the wallets that entered; on devnet they are not sent automatically yet. No early exit.",
   ],
 ];
 

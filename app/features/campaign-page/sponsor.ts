@@ -2,17 +2,20 @@
  * Purpose: the added prizes' rules as the campaign page shows them (V5-PROGRAM-SPEC 1.0.5 §5.5; Sprint 34), pure: who
  *          may add one now and within which US$ range (a third party from the config's `sponsor_min_usd` to
  *          `sponsor_max_usd` while places are left; the creator its own, from the minimum entry up to the code's
- *          ceiling, outside the sponsors' count; never the admin or a team key; only while the campaign is Open,
- *          entries are open and not paused, and the SPONSOR switch is on), the typed amount parsed, and the showcase's
- *          brackets by the largest sponsorship of a campaign, aligned with the per-sponsor cap [AC]. The SDK's
- *          `prepareSponsorPrize` checks it all again in the program's order before anything is signed.
- * Version: 0.1.0
+ *          ceiling, outside the sponsors' count: its charge in SOL at least `min_entry_lamports`, so in US$ the least
+ *          amount whose conversion reaches it when SOL/USD is known, else US$1 with the lamport floor carried; never the
+ *          admin or a team key; only while the campaign is Open, entries are open and not paused, and the SPONSOR
+ *          switch is on), the typed amount parsed, and the showcase's brackets by the largest sponsorship of a
+ *          campaign, aligned with the per-sponsor cap [AC]. The SDK's `prepareSponsorPrize` checks it all again in
+ *          the program's order before anything is signed.
+ * Version: 0.1.1 (Sprint 34's review: the creator's floor from the minimum entry, not US$1)
  * Sprint:  34 (the site for v5)
  */
 import {
   CREATOR_PRIZE_MAX_USD,
   FEATURES,
   isTeamKey,
+  openingPaidLamports,
   OperatingLevel,
   Status,
   type Campaign,
@@ -21,7 +24,23 @@ import {
 
 export type PrizeWindow =
   | { open: false; why: "closed" | "off" | "judge" | "full" | "added" | "noWallet" }
-  | { open: true; creator: boolean; min: bigint; max: bigint; left: number };
+  | { open: true; creator: boolean; min: bigint; max: bigint; left: number; minLamports: bigint | null };
+
+/**
+ * The creator's floor in whole US$: the least `usd` whose charge, as the program converts it
+ * (`openingPaidLamports`), reaches the campaign's minimum entry (`SponsorAmountOutOfRange` below it). A bounded
+ * binary search over the conversion the SDK mirrors, which grows with `usd`.
+ */
+export function creatorMinUsd(minLamports: bigint, price: { price: bigint; exponent: number }): bigint {
+  let [lo, hi] = [1n, CREATOR_PRIZE_MAX_USD];
+  if (openingPaidLamports(hi, price.price, price.exponent) < minLamports) return hi + 1n;
+  while (lo < hi) {
+    const mid = (lo + hi) / 2n;
+    if (openingPaidLamports(mid, price.price, price.exponent) >= minLamports) hi = mid;
+    else lo = mid + 1n;
+  }
+  return lo;
+}
 
 /** Whether `wallet` may add a prize to `c` now, and its range in whole US$. */
 export function prizeWindowOf(a: {
@@ -31,6 +50,8 @@ export function prizeWindowOf(a: {
   now: bigint;
   /** The wallets with a prize on this campaign already (one each). */
   sponsors: ReadonlySet<string>;
+  /** SOL/USD as read now: with it the creator's floor is exact in US$; without it, US$1 and `minLamports`. */
+  price?: { price: bigint; exponent: number } | null;
 }): PrizeWindow {
   const { campaign: c, config } = a;
   if (c.status !== Status.Open || a.now >= c.entriesCloseAt || config.operatingLevel !== OperatingLevel.Normal)
@@ -40,9 +61,13 @@ export function prizeWindowOf(a: {
   if (a.wallet === config.admin || isTeamKey(config, a.wallet)) return { open: false, why: "judge" };
   if (a.sponsors.has(a.wallet)) return { open: false, why: "added" };
   const left = Math.max(0, config.limits.maxSponsors - c.sponsorsCount);
-  if (a.wallet === c.creator) return { open: true, creator: true, min: 1n, max: CREATOR_PRIZE_MAX_USD, left };
+  if (a.wallet === c.creator) {
+    const min = a.price ? creatorMinUsd(c.minEntryLamports, a.price) : 1n;
+    return { open: true, creator: true, min, max: CREATOR_PRIZE_MAX_USD, left, minLamports: c.minEntryLamports };
+  }
   if (left === 0) return { open: false, why: "full" };
-  return { open: true, creator: false, min: config.limits.sponsorMinUsd, max: config.limits.sponsorMaxUsd, left };
+  const [min, max] = [config.limits.sponsorMinUsd, config.limits.sponsorMaxUsd];
+  return { open: true, creator: false, min, max, left, minLamports: null };
 }
 
 /** Whole US$ as typed ("1,500" or "1500"), within the window's range; `null` otherwise. */

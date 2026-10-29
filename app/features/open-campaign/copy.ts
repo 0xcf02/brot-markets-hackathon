@@ -3,7 +3,8 @@
  *          four sections, the six kinds' words, the fields and their help by unit, the account check's states and the
  *          preview. The money, the notices before paying and what the box stops on its own are in copy-money.ts; the
  *          program's refusals in copy-refusals.ts; the signing steps in copy-sheet.ts.
- * Version: 0.4.0 (Sprint 34: no fixed rate or amount, the tier cards say them; 0.3.0, the sixth kind, a Meteora
+ * Version: 0.4.1 (Sprint 34's review: the entry close and the deadline without v4's fixed bounds); 0.4.0 (Sprint 34:
+ *          no fixed rate or amount, the tier cards say them; 0.3.0, the sixth kind, a Meteora
  *          launch curve; 0.2.0, the Sprint 19 copy, legal and adversarial reviews)
  * Sprint:  19 (site: open a campaign); the sixth kind's site; 34
  */
@@ -103,13 +104,13 @@ export const SLOTS = {
   epoch: "Epoch",
   epochHelp: (now: string) =>
     `The epoch whose start is measured. Now: epoch ${now}. Entries close at its start at the latest.`,
-  deadline: "Deadline · 3 to 90 days from now",
+  deadline: "Deadline",
   days: (n: number) => `${n} days`,
   date: "Date (your time zone)",
   time: "Time (your time zone)",
   inUtc: "In UTC:",
   closes: (utc: string) =>
-    `Entries close ${utc}: 5% of the campaign's length before the deadline, never less than 24 hours and never more than 7 days.`,
+    `Entries close ${utc}: before the deadline by a share of the campaign's length that the program's schedule sets, a smaller one for a short campaign.`,
 } as const;
 
 export const ACCOUNT = {

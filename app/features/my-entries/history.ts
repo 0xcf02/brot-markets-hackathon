@@ -5,9 +5,10 @@
  *          events that name this wallet in a role (baker, creator, opener, rent payer). Settlement closes the `Entry`, so
  *          what a wallet received exists only in these events (`EntrySettled`, `CreatorShareSettled`, `PrizeSettled`).
  *          Also one campaign's settlement of one baker, from the history of that baker's `Entry` address.
- * Version: 0.2.0 (the Sprint 12 security review: a refresh pages back until it meets what was read, so no gap is
- *          hidden; "entered" only from the program's own events)
- * Sprint:  12 (site: my entries and campaign states)
+ *          Since Sprint 34 a join paid with a voucher (`VoucherUsed`) names its baker as `EntryAdded` does.
+ * Version: 0.3.0 (Sprint 34: `VoucherUsed`; 0.2.0, the Sprint 12 security review: a refresh pages back until it
+ *          meets what was read, so no gap is hidden; "entered" only from the program's own events)
+ * Sprint:  12 (site: my entries and campaign states); 34
  *
  * Bounded on purpose: `limit` transactions a page, read four at a time, with a cursor for older ones, so a public
  * RPC's rate limit holds. A transaction that does not read back is kept aside and tried again, never guessed. The
@@ -26,6 +27,8 @@ const AT_ONCE = 4;
 /** The events a wallet appears in by role. */
 const ROLE: Partial<Record<DecodedEvent["name"], string>> = {
   EntryAdded: "baker",
+  // A join paid with a voucher: `EntryAdded`'s fields under its own name (Sprint 34).
+  VoucherUsed: "baker",
   LateTallied: "baker",
   EntrySettled: "baker",
   CreatorShareSettled: "creator",
