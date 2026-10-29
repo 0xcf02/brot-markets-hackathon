@@ -32,7 +32,8 @@ import * as I from "./instructions";
 import * as IL from "./instructions-14-15";
 import * as IS from "./instructions-settlement";
 import { decode, type Layout } from "./layouts";
-import { feeVaultTokenPda, setUsdcIx, SPL_TOKEN } from "./usdc-kit";
+import { escrowPda, escrowReleaseIx } from "./escrow-kit";
+import { ataOf, feeVaultTokenPda, setUsdcIx, SPL_TOKEN } from "./usdc-kit";
 import * as P from "./program";
 import { cancelCampaignIx, questionMarkerOf } from "./question";
 import { accountData, createWorld, expectOk, fundedWallet, send } from "./setup";
@@ -292,9 +293,18 @@ describe("codama client matches the test kit", () => {
       [
         C.getAdminSetUsdcInstruction({
           ...{ admin: who, config, usdcMint: who.address, feeVault: await P.feeVaultPda() },
-          ...{ feeVaultToken: await feeVaultTokenPda(), tokenProgram: SPL_TOKEN },
+          ...{ feeVaultToken: await feeVaultTokenPda(who.address), tokenProgram: SPL_TOKEN },
         }),
         await setUsdcIx(who, who.address),
+      ],
+      // Sprint 29b: an escrow paid out; placeholders for the source and the mint, only the shape is compared.
+      [
+        C.getEscrowReleaseInstruction({
+          ...{ escrow: await escrowPda(config, who.address), source: config, recipient: who.address },
+          ...{ recipientToken: await ataOf(who.address, who.address), mint: who.address },
+          ...{ feeVault: await P.feeVaultPda(), tokenProgram: SPL_TOKEN },
+        }),
+        await escrowReleaseIx(config, who.address, who.address),
       ],
     ];
     expect(pairs.length).toBe(IDL.instructions.length);

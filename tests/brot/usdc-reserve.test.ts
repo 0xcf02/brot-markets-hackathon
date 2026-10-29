@@ -1,11 +1,12 @@
 /**
- * Purpose: the reserve path of a USDC payout on the binary (Sprint 29, V5-PROGRAM-SPEC section 5.13): a recipient's
- *          token account that is frozen, or its ATA closed, holds the payout back in the campaign's token vault
- *          (`PayoutReserved`), nothing moved and no book changed; the same instruction pays it, exactly once, when the
- *          ATA can take it; any other account, the recipient's own or a stranger's, is refused, never held; close
- *          waits for every payout; and the co-creator's part has a reserve of its own.
- * Version: 0.0.2 (Sprint 29's review: the recipient's ATA only)
- * Sprint:  29 (USDC and co-creators)
+ * Purpose: a USDC payout whose recipient's ATA cannot take it, on the binary (V5-PROGRAM-SPEC section 5.13): a closed
+ *          ATA holds the payout back in the campaign's token vault (`PayoutReserved`, Sprint 29), nothing moved and no
+ *          book changed, and the same instruction pays it, exactly once, when the ATA is opened again; any other
+ *          account, the recipient's own or a stranger's, is refused, never held. A frozen ATA (Sprint 29b) moves the
+ *          payout into the recipient's escrow in the same call, so the campaign closes, and `escrow_release` pays it
+ *          once the ATA is thawed; the co-creator's part takes its own escrow.
+ * Version: 0.0.3 (Sprint 29b: a frozen ATA takes the escrow; 0.0.2, Sprint 29's review: the recipient's ATA only)
+ * Sprint:  29 (USDC and co-creators); 29b
  */
 import { describe, expect, test } from "bun:test";
 import { generateKeyPairSigner, type Address } from "@solana/kit";
@@ -16,6 +17,7 @@ import { readCampaign } from "./flows";
 import { resolveNo } from "./free-openings";
 import * as P from "./program";
 import { expectError, expectOk, fundedWallet, send } from "./setup";
+import { escrowPda } from "./escrow-kit";
 import { ataOf, closeTokenAccount, setTokenAccount, setTokenState, tokenBalance } from "./usdc-kit";
 import {
   closeIx,
@@ -24,6 +26,7 @@ import {
   joinUsdc,
   openUsdc,
   prizeIx,
+  releaseIx,
   settleEntryIx,
   shareIx,
   USD,
@@ -51,32 +54,39 @@ const reserved = (sent: Awaited<ReturnType<typeof send>>) =>
   sent.ok ? sent.events.find((e) => e.name === "PayoutReserved")?.data : undefined;
 
 describe("a USDC payout to a token account that cannot take it is held back, never lost and never paid twice", () => {
-  test("a frozen ATA holds the baker's payout; close waits; thawed, the same call pays it once", async () => {
+  test("a frozen ATA moves the baker's payout into its escrow; the campaign closes; thawed, the release pays it once", async () => {
     const w = await usdcWorld();
     const { campaign, a, b } = await decided(w);
     const ata = await ataOf(a.address, w.mint);
     setTokenState(w, ata, 2);
-    const [vault, open] = [await vaultUnits(w, campaign), readCampaign(w, campaign).entries_open];
-    const held = expectOk(await send(w, [await settleEntryIx(w, campaign, a.address)]));
-    const event = reserved(held);
-    expect(event).toMatchObject({ source: ReserveSource.Entry, recipient: a.address, tokenAccount: ata });
-    expect(event!.amount > 300n * USD).toBe(true);
-    expect([await vaultUnits(w, campaign), readCampaign(w, campaign).entries_open]).toEqual([vault, open]);
-    expect(w.client.svm.getAccount(await P.entryPda(campaign, a.address)).exists).toBe(true);
+    const vault = await vaultUnits(w, campaign);
+    // Without its escrow slots the payout is refused, not held: a frozen wallet needs its escrow (Sprint 29b).
+    expectError(await send(w, [await settleEntryIx(w, campaign, a.address)]), "EscrowRequired");
+    const paid = expectOk(await send(w, [await settleEntryIx(w, campaign, a.address, undefined, true)]));
+    const settled = paid.events.find((e) => e.name === "EntrySettled")?.data as { amount: bigint; turboAmount: bigint };
+    const owed = settled.amount + settled.turboAmount;
+    expect(owed > 300n * USD).toBe(true);
+    const escrow = await escrowPda(campaign, a.address);
+    expect([tokenBalance(w, escrow), vault - (await vaultUnits(w, campaign))]).toEqual([owed, owed]);
+    expect(w.client.svm.getAccount(await P.entryPda(campaign, a.address)).exists).toBe(false);
+    expectError(await send(w, [await settleEntryIx(w, campaign, a.address, undefined, true)]), "AlreadySettled");
     expectOk(await send(w, [await settleEntryIx(w, campaign, b.address)]));
     expectOk(await send(w, [await shareIx(w, campaign, w.creator.address)]));
     expectOk(await send(w, [await prizeIx(w, campaign, w.creator.address)]));
-    // The fee and the close wait for the entry still owed (`CampaignNotSettled`).
-    expectError(await send(w, [await collectIx(w, campaign)]), "CampaignNotSettled");
+    // Nothing waits on the frozen wallet: the fee and the close go on.
+    expectOk(await send(w, [await collectIx(w, campaign)]));
     const rentPayer = readCampaign(w, campaign).rent_payer as Address;
-    expectError(await send(w, [await closeIx(w, campaign, rentPayer)]), "CampaignNotSettled");
+    expectOk(await send(w, [await closeIx(w, campaign, rentPayer)]));
+    // The release waits for the ATA, then pays it once and closes the escrow.
+    expectError(await send(w, [await releaseIx(w, campaign, a.address)]), "RecipientTokenUnusable");
     setTokenState(w, ata, 1);
     const before = tokenBalance(w, ata);
-    expectOk(await send(w, [await settleEntryIx(w, campaign, a.address)]));
-    expect(tokenBalance(w, ata) - before).toBe(event!.amount);
-    expectError(await send(w, [await settleEntryIx(w, campaign, a.address)]), "AlreadySettled");
-    expectOk(await send(w, [await collectIx(w, campaign)]));
-    expectOk(await send(w, [await closeIx(w, campaign, rentPayer)]));
+    const released = expectOk(await send(w, [await releaseIx(w, campaign, a.address)]));
+    expect(released.events.find((e) => e.name === "EscrowReleased")?.data).toMatchObject({
+      ...{ escrow, source: campaign, recipient: a.address, tokenAccount: ata, mint: w.mint, amount: owed },
+    });
+    expect([tokenBalance(w, ata) - before, w.client.svm.getAccount(escrow).exists]).toEqual([owed, false]);
+    expectError(await send(w, [await releaseIx(w, campaign, a.address)]), "TokenAccountMismatch");
   });
 
   test("a closed ATA holds it back; only the reopened ATA takes it: the baker's other account or a stranger's is refused", async () => {
@@ -96,7 +106,7 @@ describe("a USDC payout to a token account that cannot take it is held back, nev
     expect([tokenBalance(w, own), tokenBalance(w, ata) > 300n * USD]).toEqual([0n, true]);
   });
 
-  test("the co-creator's part has its own reserve: the creator is paid, the frozen co-creator later, once (I13)", async () => {
+  test("the co-creator's part has its own escrow: the creator is paid, the frozen co-creator's part escrowed, once (I13)", async () => {
     const w = await usdcWorld();
     const co = await fundedWallet(w, 1n);
     await fundUsdc(w, co.address, 0n);
@@ -105,31 +115,45 @@ describe("a USDC payout to a token account that cannot take it is held back, nev
     const { campaign, a, b } = await decided(w, { signer: co, shareBps: 2_500 });
     const parts = splitShare(readCampaign(w, campaign).creator_share as bigint, 2_500);
     const creatorBefore = await usdcOf(w, w.creator.address);
+    const share = (escrow?: { coCreator?: boolean; creator?: boolean }) =>
+      shareIx(w, campaign, w.creator.address, co.address, escrow);
+    expectError(await send(w, [await share()]), "EscrowRequired");
+    // The slots follow the recipients that need one, in order: the creator's escrow sits where the co-creator's must.
+    expectError(await send(w, [await share({ creator: true, coCreator: true })]), "PdaMismatch");
+    const first = expectOk(await send(w, [await share({ coCreator: true })]));
+    expect(first.events.find((e) => e.name === "CreatorShareSettled")?.data).toMatchObject({
+      amount: parts.creator,
+      coCreatorAmount: parts.coCreator,
+    });
+    expect((await usdcOf(w, w.creator.address)) - creatorBefore).toBe(parts.creator);
+    const escrow = await escrowPda(campaign, co.address);
+    expect([tokenBalance(w, escrow), tokenBalance(w, coAta)]).toEqual([parts.coCreator, 0n]);
+    expectError(await send(w, [await share()]), "AlreadySettled");
+    for (const baker of [a, b]) expectOk(await send(w, [await settleEntryIx(w, campaign, baker.address)]));
+    expectOk(await send(w, [await collectIx(w, campaign)]));
+    expectOk(await send(w, [await prizeIx(w, campaign, w.creator.address)]));
+    const rentPayer = readCampaign(w, campaign).rent_payer as Address;
+    expectOk(await send(w, [await closeIx(w, campaign, rentPayer)]));
+    setTokenState(w, coAta, 1);
+    expectOk(await send(w, [await releaseIx(w, campaign, co.address)]));
+    expect([tokenBalance(w, coAta), w.client.svm.getAccount(escrow).exists]).toEqual([parts.coCreator, false]);
+  });
+
+  test("a closed co-creator's ATA still holds its part back: PayoutReserved names it, and the reopened ATA takes it once", async () => {
+    const w = await usdcWorld();
+    const co = await fundedWallet(w, 1n);
+    const { campaign } = await decided(w, { signer: co, shareBps: 2_500 });
+    const parts = splitShare(readCampaign(w, campaign).creator_share as bigint, 2_500);
     const first = expectOk(await send(w, [await shareIx(w, campaign, w.creator.address, co.address)]));
     expect(first.events.find((e) => e.name === "CreatorShareSettled")?.data).toMatchObject({
       amount: parts.creator,
       coCreatorAmount: 0n,
     });
-    expect((await usdcOf(w, w.creator.address)) - creatorBefore).toBe(parts.creator);
     const again = expectOk(await send(w, [await shareIx(w, campaign, w.creator.address, co.address)]));
-    expect(reserved(again)).toMatchObject({
-      source: ReserveSource.CreatorShare,
-      amount: 0n,
-      coCreatorAmount: parts.coCreator,
-    });
-    for (const baker of [a, b]) expectOk(await send(w, [await settleEntryIx(w, campaign, baker.address)]));
-    expectOk(await send(w, [await collectIx(w, campaign)]));
-    expectOk(await send(w, [await prizeIx(w, campaign, w.creator.address)]));
-    const rentPayer = readCampaign(w, campaign).rent_payer as Address;
-    expectError(await send(w, [await closeIx(w, campaign, rentPayer)]), "CampaignNotSettled");
-    setTokenState(w, coAta, 1);
-    const paid = expectOk(await send(w, [await shareIx(w, campaign, w.creator.address, co.address)]));
-    expect(paid.events.find((e) => e.name === "CreatorShareSettled")?.data).toMatchObject({
-      amount: 0n,
-      coCreatorAmount: parts.coCreator,
-    });
-    expect(tokenBalance(w, coAta)).toBe(parts.coCreator);
+    expect(reserved(again)).toMatchObject({ source: ReserveSource.CreatorShare, coCreatorAmount: parts.coCreator });
+    await fundUsdc(w, co.address, 0n);
+    expectOk(await send(w, [await shareIx(w, campaign, w.creator.address, co.address)]));
+    expect(tokenBalance(w, await ataOf(co.address, w.mint))).toBe(parts.coCreator);
     expectError(await send(w, [await shareIx(w, campaign, w.creator.address, co.address)]), "AlreadySettled");
-    expectOk(await send(w, [await closeIx(w, campaign, rentPayer)]));
   });
 });

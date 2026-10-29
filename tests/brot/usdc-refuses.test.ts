@@ -1,11 +1,12 @@
 /**
  * Purpose: the refusals of USDC and the co-creator on the binary (Sprint 29, V5-PROGRAM-SPEC sections 5.13, 5.14 and
- *          7), each with its own error and moving nothing: the switches off, the mint set once and of the right shape,
- *          the mint needed, a token tail refused on a SOL campaign and required on a USDC one, the tail's token program
- *          and mint, a currency byte naming none, a voucher of another currency, and the co-creator's split, signature
- *          and who it may be. The host's are in programs/brot-markets/tests/usdc_rules.rs.
- * Version: 0.0.1
- * Sprint:  29 (USDC and co-creators)
+ *          7), each with its own error and moving nothing: the switches off, the mint of the right shape (set or
+ *          changed, Sprint 29b), the mint needed, a token tail refused on a SOL campaign and required on a USDC one, the
+ *          tail's token program and mint, a currency byte naming none, a voucher of another currency, and the
+ *          co-creator's split (0 to 10,000 bps since Sprint 29b), signature and who it may be. The host's are in
+ *          programs/brot-markets/tests/usdc_rules.rs and co_creator_rules.rs.
+ * Version: 0.0.2 (Sprint 29b: the mint changeable; the full split)
+ * Sprint:  29 (USDC and co-creators); 29b
  */
 import { describe, expect, test } from "bun:test";
 import { AccountRole, type Instruction } from "@solana/kit";
@@ -45,7 +46,7 @@ describe("USDC and the co-creator refuse what they must, each with its own error
     expectOk((await openUsdc(w, w.creator, co)).sent);
   });
 
-  test("the mint: set once by the admin, a classic mint of six decimals, needed before a USDC opening", async () => {
+  test("the mint: set or changed by the admin, a classic mint of six decimals, needed before a USDC opening", async () => {
     const w = await voucherWorld();
     expectOk(await send(w, [await switchesIx(w.admin, V1_ON)]));
     const args = usdcArgs(w);
@@ -60,7 +61,13 @@ describe("USDC and the co-creator refuse what they must, each with its own error
     expectError(await send(w, [swapped(setUsdc, 5, TOKEN_2022)]), "TokenAccountMismatch");
     expectOk(await send(w, [setUsdc]));
     expect((await readConfig(w)).usdc_mint).toBe(usdc.mint);
-    expectError(await send(w, [await buildSetUsdc({ admin: w.admin, mint: nine })]), "UsdcAlreadySet");
+    // Sprint 29b: the mint changes, to a new one and back; a mint of the wrong shape is still refused.
+    expectError(await send(w, [await buildSetUsdc({ admin: w.admin, mint: nine })]), "UsdcMintInvalid");
+    const second = await createMint(w.client);
+    expectOk(await send(w, [await buildSetUsdc({ admin: w.admin, mint: second })]));
+    expect((await readConfig(w)).usdc_mint).toBe(second);
+    expectOk(await send(w, [await buildSetUsdc({ admin: w.admin, mint: usdc.mint })]));
+    expect((await readConfig(w)).usdc_mint).toBe(usdc.mint);
   });
 
   test("the tail: refused on a SOL campaign, required and exact on a USDC one, its program and mint checked", async () => {
@@ -101,11 +108,13 @@ describe("USDC and the co-creator refuse what they must, each with its own error
     expectError(await send(w, [spend]), "CurrencyMismatch");
   });
 
-  test("the co-creator: a split of 1 to 9,999 bps, signing, never the creator, a team key or the admin", async () => {
+  test("the co-creator: a split of 0 to 10,000 bps, signing, never the creator, a team key or the admin", async () => {
     const w = await usdcWorld();
     const [co, team] = [await fundedWallet(w, 1n), w.team];
-    expectError((await openUsdc(w, w.creator, { signer: co, shareBps: 0 })).sent, "CoCreatorSplitOutOfRange");
-    expectError((await openUsdc(w, w.creator, { signer: co, shareBps: 10_000 })).sent, "CoCreatorSplitOutOfRange");
+    expectError((await openUsdc(w, w.creator, { signer: co, shareBps: 10_001 })).sent, "CoCreatorSplitOutOfRange");
+    expectError((await openUsdc(w, w.creator, { signer: co, shareBps: 65_535 })).sent, "CoCreatorSplitOutOfRange");
+    // Sprint 29b [FD 2026-10-29]: the co-creator may take none of the share or all of it.
+    for (const shareBps of [0, 10_000]) expectOk((await openUsdc(w, w.creator, { signer: co, shareBps })).sent);
     expectError((await openUsdc(w, w.creator, { signer: team, shareBps: 3_000 })).sent, "CoCreatorNotAllowed");
     expectError((await openUsdc(w, w.creator, { signer: w.admin, shareBps: 3_000 })).sent, "CoCreatorNotAllowed");
     const args = usdcArgs(w);

@@ -2,7 +2,7 @@
  * Purpose: the expectations of the slot matrix: what each account slot of each instruction is, and
  *          which BrotError a refused mutation gets, from the checks order of checks.rs (arguments,
  *          signer and writable flags, distinct, system and event slots, account loads, roles, rules).
- * Version: 0.0.8 (Sprint 26: the added prizes built, the reclaim's fee vault; 0.0.7, Sprint 27: the seeder's entry and
+ * Version: 0.0.9 (Sprint 29b: `escrow_release`'s slots; 0.0.8, Sprint 26: the added prizes built, the reclaim's fee vault; 0.0.7, Sprint 27: the seeder's entry and
  *          the vouchers built, `settle_entry`'s fee vault; 0.0.6, Sprint 25:
  *          the credits' grant and close, the credit's and the house's openings built; 0.0.5,
  *          Sprint 24: the opening's and the close's question slots, the creator's cancel built; 0.0.4, Sprint 23: the six
@@ -237,8 +237,16 @@ export const SPEC: Record<string, Record<string, Slot>> = {
     vault: VAULT,
     sponsor: { kind: "stored", stored: "PrizeSponsorMismatch" },
   },
-  // Sprint 29: the USDC mint, set once by the admin, who pays the rent of the fee vault's token account it creates.
+  // Sprint 29: the USDC mint, set (since Sprint 29b, changed) by the admin, who pays the rent of the fee vault's token
+  // account it creates for that mint.
   AdminSetUsdc: { admin: { kind: "admin" }, config: C, feeVaultToken: { kind: "scaffold", create: true } },
+  // Sprint 29b: an escrow paid out. The escrow is a PDA the program derives (any other account is PdaMismatch), the
+  // recipient's token account its ATA (any other is TokenAccountMismatch), the fee vault the program's.
+  EscrowRelease: {
+    escrow: { kind: "scaffold", create: true },
+    recipientToken: { kind: "stored", stored: "TokenAccountMismatch" },
+    feeVault: FEE,
+  },
   // Sprint 23's scaffold: each stub's signers pay, its program accounts are their kinds, any other slot is the
   // scaffold's own (the new accounts and the destinations); every case is refused before any check (`DISABLED`).
   ...Object.fromEntries(STUBS.map((s) => [s.name, stubSlots(s.slots)])),
@@ -325,6 +333,11 @@ export const DISTINCT: Record<string, [string, string][]> = {
   VoucherLoad: [["loader", "voucher"]],
   // Sprint 29: the admin pays the new token account's rent, apart from it.
   AdminSetUsdc: [["admin", "feeVaultToken"]],
+  // Sprint 29b: the escrow apart from the recipient's ATA and from the fee vault, which takes its rent.
+  EscrowRelease: [
+    ["escrow", "recipientToken"],
+    ["escrow", "feeVault"],
+  ],
   VoucherReclaim: [
     ["voucher", "loader"],
     ["voucher", "feeVault"],

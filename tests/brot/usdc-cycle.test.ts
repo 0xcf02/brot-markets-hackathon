@@ -96,7 +96,7 @@ describe("a USDC campaign, opened to swept", () => {
     expect(tokenBalance(w, coAta) - coMid).toBe(parts.coCreator);
     expect(parts.creator + parts.coCreator).toBe(share);
 
-    const feeToken = await feeVaultTokenPda();
+    const feeToken = await feeVaultTokenPda(w.mint);
     expectOk(await send(w, [await collectIx(w, campaign)]));
     expectOk(await send(w, [await prizeIx(w, campaign, w.creator.address)]));
     const rentPayer = c1.rent_payer as string;

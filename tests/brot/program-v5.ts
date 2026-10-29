@@ -25,6 +25,8 @@ export const IX_V5 = {
   FORNADA_SETTLE: 47,
   FORNADA_SETTLE_TICKET: 48,
   FORNADA_CLOSE: 49,
+  // Sprint 29b: an escrow paid out.
+  ESCROW_RELEASE: 50,
 } as const;
 
 export const Tier = { None: 0, Loaf: 1, Batch: 2, Bakery: 3 } as const;

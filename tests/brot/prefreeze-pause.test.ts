@@ -26,7 +26,8 @@ import * as F from "./flows";
 import { closeCreditsIx, grantIx, tryCreditOpen, tryHouseOpen } from "./free-openings";
 import { refreshBase, refreshSol, setBtc } from "./invariant-harness";
 import * as P from "./program";
-import { createMint } from "./usdc-kit";
+import { writeEscrow } from "./escrow-kit";
+import { ataOf, createMint, setTokenAccount } from "./usdc-kit";
 import { storedQuestion } from "./question";
 import { sealedEntry } from "./sealed-support";
 import { addPrize, settlePrizeIx } from "./prizes";
@@ -154,7 +155,12 @@ describe("paused campaign refuses new money, never payouts", () => {
     await run("AdminSetSwitches", await B.buildSetSwitches({ admin, switches: sections.switches }));
     await run("AdminSetKindParams", await B.buildSetKindParams({ admin, kindParams: { slots: Array(8).fill(0n) } }));
     // Sprint 29: the USDC mint, set once; a config change moves no money, so the pause never stops it.
-    await run("AdminSetUsdc", await B.buildSetUsdc({ admin, mint: await createMint(w.client) }));
+    const mint = await createMint(w.client);
+    await run("AdminSetUsdc", await B.buildSetUsdc({ admin, mint }));
+    // Sprint 29b: an escrow paid out to its recipient's ATA moves no money in, so the pause never stops it.
+    await writeEscrow(w.client, e, ana.address, mint, 7n);
+    setTokenAccount(w.client, await ataOf(ana.address, mint), mint, ana.address, 0n);
+    await run("EscrowRelease", await B.buildEscrowRelease({ source: e, recipient: ana.address, mint }));
     // Sprint 24: the creator's cancel takes no money in, so the pause never stops it.
     await run("CreatorCancelCampaign", await B.buildCreatorCancelCampaign({ canceller: creator, campaign: e }));
     // Sprint 23's scaffold: each stub refuses every call, under the pause too, with its own error until its sprint.
@@ -220,7 +226,7 @@ describe("paused campaign refuses new money, never payouts", () => {
     await run("AdminResumeEntries", await B.buildResumeEntries({ admin: newAdmin }));
 
     const names = BROT_MARKETS_IDL.instructions.map((ix) => ix.name);
-    expect(names.length).toBe(50);
+    expect(names.length).toBe(51);
     const stubs = Object.fromEntries(STUBS.map((s) => [s.name, "InstructionNotBuilt"]));
     const want = Object.fromEntries(names.map((n) => [n, NEW_MONEY[n] ?? OWN_REASON[n] ?? stubs[n] ?? "ok"]));
     const got = Object.fromEntries(names.map((n) => [n, ran.has(n) ? outcome(ran.get(n)!) : "not run"]));
