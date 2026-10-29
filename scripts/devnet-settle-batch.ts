@@ -4,8 +4,8 @@
  *          and NO), YES from the burned mint, the joins tallied, a team key's confirmation, then ONE transaction of
  *          twelve `settle_entry` instructions, each baker's gain checked against the SDK's `entryPayout`, its compute
  *          units and wire size printed; then the fee with the house share, the prize flag, the close and the sweep.
- * Version: 0.1.1 (Sprint 25: the house opener opens, so the team key may confirm; the bakers funded for the v2 rents)
- * Sprint:  05 (SDK and the devnet cycle); 25
+ * Version: 0.1.2 (Sprint 29b: the sweep only above the escrows' rent floor, refused below it)
+ * Sprint:  05 (SDK and the devnet cycle); 25; 29b
  *
  *   bun run scripts/devnet-settle-batch.ts                      # a local offline surfnet (default)
  *   bun run scripts/devnet-settle-batch.ts -- --cluster devnet  # devnet: DEVNET_WALLET pays, HOUSE_KEYPAIR opens,
@@ -19,6 +19,7 @@ import { type Address, type KeyPairSigner } from "@solana/kit";
 
 import {
   ACCOUNT_LEN,
+  ESCROW_RENT_FLOOR,
   ReaderKind,
   Side,
   campaignAddress,
@@ -26,6 +27,7 @@ import {
   decodeEntry,
   entryAddress,
   entryPayout,
+  feeVaultAddress,
 } from "@brot/sdk/read";
 import {
   buildCloseCampaign,
@@ -40,7 +42,7 @@ import {
 import { check, openSession, SOL, sol, step, type Session } from "./devnet";
 import { burnMint, joinAtEstimate } from "./validator/cycle-open";
 import { resolveAndConfirm } from "./validator/cycle-settle";
-import { account, balance, clock, expectOk, rentFor, send } from "./validator/rpc";
+import { account, balance, clock, expectOk, expectRefusal, rentFor, send } from "./validator/rpc";
 import { burnIx } from "./validator/spl-token";
 
 const BAKERS = 12;
@@ -145,8 +147,11 @@ async function main() {
     expectOk(await send(s.rpc, s.payer, [close]), "close");
     check(!(await account(s.rpc, campaign)), "the campaign is closed, its rents back to the house opener");
     const recipient = (await s.config()).feeRecipient;
-    expectOk(await send(s.rpc, s.payer, [await buildSweepFees({ feeRecipient: recipient })]), "sweep_fees");
-    check(true, `the fees swept to ${recipient}`);
+    // Sprint 29b: the SOL sweep leaves the escrows' rent floor; below it the program answers NothingToSweep.
+    const above = (await balance(s.rpc, await feeVaultAddress())) - (await rentFor(s.rpc, 0)) - ESCROW_RENT_FLOOR;
+    const sweep = await send(s.rpc, s.payer, [await buildSweepFees({ feeRecipient: recipient })]);
+    if (above > 0n) check(!!expectOk(sweep, "sweep_fees"), `the fees above the floor swept to ${recipient}`);
+    else check(!!expectRefusal(sweep, "NothingToSweep", "sweep_fees"), "no sweep below the escrows' rent floor");
     console.log(`\nsettle batch on ${s.cluster}: ${BAKERS} entries, ${sent.computeUnits} CU, ${sent.wireBytes} bytes`);
     console.log(`payer left with ${sol(await balance(s.rpc, s.payer.address))}`);
   } finally {
