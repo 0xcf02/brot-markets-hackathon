@@ -11,7 +11,7 @@ import { generateKeyPairSigner, type Instruction } from "@solana/kit";
 
 import * as T from "@brot/sdk/tx";
 
-import { sdkSections } from "../brot/flows";
+import { sdkFornada, sdkSections } from "../brot/flows";
 
 const words = async (ix: Promise<Instruction>) => T.summarizeInstructions([await ix]).lines[0];
 
@@ -29,7 +29,14 @@ describe("the summary of the config's sections", () => {
       expect(tiers).toContain(part);
     }
     expect(await words(T.buildSetSchedule({ admin, schedule: sections.schedule }))).toContain("campaigns from 900 s");
-    expect(await words(T.buildSetLimits({ admin, limits: sections.limits }))).toContain("at most 3 a campaign");
+    const limits = await words(T.buildSetLimits({ admin, limits: sections.limits, fornada: sdkFornada() }));
+    expect(limits).toContain("at most 3 a campaign");
+    // Sprint 30: the Fornada's limits, said with the others.
+    expect(limits).toContain("a ticket from US$1 to US$100, converted at each Fornada's creation; no rollover cap");
+    const capped = sdkFornada({ rollover_cap_lamports: 5_000_000_000n });
+    expect(await words(T.buildSetLimits({ admin, limits: sections.limits, fornada: capped }))).toContain(
+      "a rollover cap of 5.000000000 SOL",
+    );
     const roles = { creditsAuthority: other.address, houseOpener: admin.address, voucherAuthority: other.address };
     expect(await words(T.buildSetRoles({ admin, roles }))).toContain(`house opener ${admin.address}`);
     expect(await words(T.buildSetSwitches({ admin, switches: sections.switches }))).toContain("DbcGraduated");

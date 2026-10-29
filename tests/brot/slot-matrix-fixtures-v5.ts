@@ -20,6 +20,7 @@ import { createWorld, fundedWallet, type World } from "./setup";
 import { BASELINES_25 } from "./slot-matrix-fixtures-25";
 import { BASELINES_26 } from "./slot-matrix-fixtures-26";
 import { BASELINES_27 } from "./slot-matrix-fixtures-27";
+import { BASELINES_30 } from "./slot-matrix-fixtures-30";
 import { STUBS, stubIx } from "./stubs-v5";
 import { escrowReleaseIx, writeEscrow } from "./escrow-kit";
 import { ataOf, createMint, setTokenAccount, setUsdcIx } from "./usdc-kit";
@@ -47,6 +48,7 @@ export const BASELINES_V5: Record<string, () => Promise<Baseline>> = {
   ...BASELINES_25,
   ...BASELINES_26,
   ...BASELINES_27,
+  ...BASELINES_30,
   // Sprint 29: the USDC mint set once, a test mint written into LiteSVM (./usdc-kit.ts).
   AdminSetUsdc: async () => {
     const w = await createWorld();

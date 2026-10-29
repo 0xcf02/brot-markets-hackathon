@@ -8,7 +8,13 @@
  */
 import { AccountRole, type Address, type Instruction, type TransactionSigner } from "@solana/kit";
 
-import { DEFAULT_LIMITS, DEFAULT_SCHEDULE, DEFAULT_SWITCHES, DEFAULT_TIERS } from "./config-defaults";
+import {
+  DEFAULT_FORNADA_LIMITS,
+  DEFAULT_LIMITS,
+  DEFAULT_SCHEDULE,
+  DEFAULT_SWITCHES,
+  DEFAULT_TIERS,
+} from "./config-defaults";
 import { encode } from "./layouts";
 import * as P from "./program";
 import { questionKeyOf } from "./question";
@@ -81,8 +87,9 @@ export const setTiersIx = (admin: TransactionSigner, tiers: CreationParams) =>
   configIx(admin, P.IX.ADMIN_SET_TIERS, encode(SC.TIER_TABLE, tiers));
 export const setScheduleIx = (admin: TransactionSigner, schedule: CreationParams) =>
   configIx(admin, P.IX.ADMIN_SET_SCHEDULE, encode(SC.SCHEDULE_PARAMS, schedule));
-export const setLimitsIx = (admin: TransactionSigner, limits: CreationParams) =>
-  configIx(admin, P.IX.ADMIN_SET_LIMITS, encode(SC.LIMIT_PARAMS, limits));
+/** Sprint 30: the limits, then the Fornada's (their defaults unless `fornada` names them). */
+export const setLimitsIx = (admin: TransactionSigner, limits: CreationParams, fornada = DEFAULT_FORNADA_LIMITS) =>
+  configIx(admin, P.IX.ADMIN_SET_LIMITS, encode(SC.SET_LIMITS_ARGS, { limits, fornada }));
 export const setRolesIx = (admin: TransactionSigner, roles: CreationParams) =>
   configIx(admin, P.IX.ADMIN_SET_ROLES, encode(SC.ROLE_KEYS, roles));
 export const setSwitchesIx = (admin: TransactionSigner, switches: CreationParams) =>

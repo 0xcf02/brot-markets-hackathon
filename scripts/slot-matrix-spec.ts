@@ -247,6 +247,32 @@ export const SPEC: Record<string, Record<string, Slot>> = {
     recipientToken: { kind: "stored", stored: "TokenAccountMismatch" },
     feeVault: FEE,
   },
+  // Sprint 30: the Fornada. Its own accounts and tickets are the scaffold's kind (their PDAs derived from their stored
+  // keys); its vault a data-less PDA at its stored bump; a ticket's baker and the close's rent payer are stored keys.
+  FornadaCreate: {
+    opener: { kind: "payer", stranger: "NotHouseOpener" },
+    fornada: { kind: "scaffold", create: true },
+    fornadaVault: { kind: "scaffold", create: true },
+  },
+  FornadaBuyTicket: {
+    baker: { kind: "payer", stranger: "PdaMismatch" },
+    fornada: { kind: "scaffold" },
+    fornadaVault: VAULT,
+    ticket: { kind: "scaffold", create: true },
+  },
+  FornadaSettle: { fornada: { kind: "scaffold" }, fornadaVault: VAULT, feeVault: FEE },
+  FornadaSettleTicket: {
+    ticket: { kind: "scaffold" },
+    fornada: { kind: "stored", stored: "FornadaTicketMismatch" },
+    fornadaVault: VAULT,
+    baker: { kind: "stored", stored: "FornadaTicketMismatch" },
+  },
+  FornadaClose: {
+    fornada: { kind: "scaffold" },
+    fornadaVault: VAULT,
+    rentPayer: { kind: "stored", stored: "RentPayerNotStored" },
+    feeVault: FEE,
+  },
   // Sprint 23's scaffold: each stub's signers pay, its program accounts are their kinds, any other slot is the
   // scaffold's own (the new accounts and the destinations); every case is refused before any check (`DISABLED`).
   ...Object.fromEntries(STUBS.map((s) => [s.name, stubSlots(s.slots)])),
@@ -387,6 +413,14 @@ export const DISTINCT: Record<string, [string, string][]> = {
     ["sponsor", "sealedFee"],
     ["feeVault", "sealedFee"],
   ],
+  // Sprint 30: the Fornada keeps its account apart from its vault, and a ticket apart from both.
+  FornadaCreate: [["fornada", "fornadaVault"]],
+  FornadaBuyTicket: [
+    ["fornada", "fornadaVault"],
+    ["ticket", "fornada"],
+    ["ticket", "fornadaVault"],
+  ],
+  FornadaSettle: [["fornadaVault", "feeVault"]],
 };
 
 /**
@@ -552,6 +586,29 @@ export const OVERRIDES: Record<string, { expect: string; why: string }> = {
     why: "the prize's stored campaign is compared before the campaign's length (as settle_sealed_fee)",
   },
   "SettleSponsorPrize|type|campaign|Entry": { expect: "PrizeSponsorMismatch", why: "as above" },
+  // Sprint 30: the Fornada's vault and the fee vault are owned by the program, so an account of the program in either
+  // slot is a wrong address; a system-owned empty ticket or Fornada was closed by an earlier call.
+  "FornadaSettle|alias|fornadaVault|with0": { expect: "PdaMismatch", why: "the vault is checked at its stored bump" },
+  "FornadaSettle|alias|feeVault|with0": { expect: "PdaMismatch", why: "the fee vault's canonical address" },
+  "FornadaSettle|alias|feeVault|with1": {
+    expect: "PdaMismatch",
+    why: "the fee vault's address is checked before the two vaults are compared",
+  },
+  "FornadaSettleTicket|stranger|ticket": {
+    expect: "AlreadySettled",
+    why: "a system-owned empty account is a ticket an earlier settlement closed",
+  },
+  "FornadaSettleTicket|alias|fornadaVault|with0": {
+    expect: "DuplicateAccount",
+    why: "the vault is kept apart from the ticket before the Fornada is loaded",
+  },
+  "FornadaSettleTicket|alias|fornadaVault|with1": { expect: "PdaMismatch", why: "the vault at its stored bump" },
+  "FornadaClose|stranger|fornada": {
+    expect: "AlreadyClosed",
+    why: "a system-owned empty account is a Fornada an earlier close closed",
+  },
+  "FornadaClose|alias|fornadaVault|with0": { expect: "PdaMismatch", why: "the vault at its stored bump" },
+  "FornadaClose|alias|feeVault|with0": { expect: "PdaMismatch", why: "the fee vault's canonical address" },
   "SettleSponsorPrize|type|campaign|Join": { expect: "PrizeSponsorMismatch", why: "as above" },
 };
 

@@ -19,6 +19,7 @@ import {
   DEFAULT_SCHEDULE,
   DEFAULT_SWITCHES,
   DEFAULT_TIERS,
+  sdkFornada,
   sdkSections,
 } from "../brot/flows";
 import { camel } from "../brot/idl";
@@ -31,6 +32,7 @@ import * as IS from "../brot/instructions-settlement";
 import * as P from "../brot/program";
 import { cancelCampaignIx } from "../brot/question";
 import { escrowReleaseIx } from "../brot/escrow-kit";
+import { sdkPairs30 } from "../brot/codama-30";
 import { setUsdcIx } from "../brot/usdc-kit";
 
 const shape = (ix: Instruction) => ({
@@ -194,7 +196,10 @@ describe("sdk builders match the test kit", () => {
       // Sprint 23: the six v2 section setters.
       [T.buildSetTiers({ admin: who, tiers: sdkSections().tiers }), I.setTiersIx(who, DEFAULT_TIERS)],
       [T.buildSetSchedule({ admin: who, schedule: sdkSections().schedule }), I.setScheduleIx(who, DEFAULT_SCHEDULE)],
-      [T.buildSetLimits({ admin: who, limits: sdkSections().limits }), I.setLimitsIx(who, DEFAULT_LIMITS)],
+      [
+        T.buildSetLimits({ admin: who, limits: sdkSections().limits, fornada: sdkFornada() }),
+        I.setLimitsIx(who, DEFAULT_LIMITS),
+      ],
       [
         T.buildSetRoles({
           admin: who,
@@ -254,6 +259,8 @@ describe("sdk builders match the test kit", () => {
         T.buildEscrowRelease({ source: other, recipient: who.address, mint: other }),
         escrowReleaseIx(other, who.address, other),
       ],
+      // Sprint 30: the Fornada's five (tests/brot/codama-30.ts), the legs and the next Fornada after the listed slots.
+      ...(await sdkPairs30(who)),
     ];
     expect(NO_BUILDER_YET.filter((name) => !IDL.instructions.some((ix) => ix.name === name))).toEqual([]);
     expect(pairs.length).toBe(IDL.instructions.length - NO_BUILDER_YET.length);

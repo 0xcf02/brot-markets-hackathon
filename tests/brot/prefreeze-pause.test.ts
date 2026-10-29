@@ -33,6 +33,7 @@ import { sealedEntry } from "./sealed-support";
 import { addPrize, settlePrizeIx } from "./prizes";
 import { STUBS, stubIx } from "./stubs-v5";
 import { reclaimIx, seed, spend } from "./vouchers";
+import { fornadaBeforePause, fornadaUnderPause } from "./prefreeze-pause-fornada";
 import { balance, createWorld, expectOk, fundedWallet, send, setTime, type Sent } from "./setup";
 
 /** The pause refuses exactly these, each with its own error (Sprint 25: the credit and the house openings too, I10′). */
@@ -47,6 +48,9 @@ const NEW_MONEY: Record<string, string> = {
   UserJoinWithVoucher: "JoinWhilePaused",
   // Sprint 26: an added prize is new money too (I10′); its settlement never stops.
   SponsorAddPrize: "JoinWhilePaused",
+  // Sprint 30: a Fornada's ticket, and a new Fornada; its settlement, payouts and close never stop.
+  FornadaCreate: "FornadaWhilePaused",
+  FornadaBuyTicket: "FornadaWhilePaused",
 };
 /** Refused under the pause for a reason of their own: the config exists already; the pause is on already. */
 const OWN_REASON: Record<string, string> = {
@@ -98,6 +102,8 @@ describe("paused campaign refuses new money, never payouts", () => {
     // Sprint 26: a third party's prize on `a` before the pause, settled after it.
     const patron = await fundedWallet(w, 1_000n);
     expectOk(await addPrize(w, patron, a, 500n));
+    // Sprint 30: a Fornada with a ticket before the pause, settled, paid and closed under it.
+    const fornada = await fornadaBeforePause(w, admin, team[0], ana);
     expectOk(await send(w, [await B.buildPauseEntries({ teamMember: team[0] })]));
 
     // Each instruction's outcome under the pause; a name sent more than once keeps its first refusal.
@@ -123,7 +129,7 @@ describe("paused campaign refuses new money, never payouts", () => {
     // Sprint 27: a voucher's load takes no money into a campaign, so the pause never stops it (valid a day, so it has
     // expired, and is reclaimed, after the settlement below); its spend and a seeder's entry are refused as joins.
     const day = { ...F.sdkSections().limits, voucherValiditySecs: 86_400 };
-    await run("AdminSetLimits", await B.buildSetLimits({ admin, limits: day }));
+    await run("AdminSetLimits", await B.buildSetLimits({ admin, limits: day, fornada: F.sdkFornada() }));
     await run(
       "VoucherLoad",
       await B.buildVoucherLoad({ loader: admin, baker: ana.address, lamports: P.SOL, nonce: 0n }),
@@ -144,7 +150,7 @@ describe("paused campaign refuses new money, never payouts", () => {
     const sections = F.sdkSections();
     await run("AdminSetTiers", await B.buildSetTiers({ admin, tiers: sections.tiers }));
     await run("AdminSetSchedule", await B.buildSetSchedule({ admin, schedule: sections.schedule }));
-    await run("AdminSetLimits", await B.buildSetLimits({ admin, limits: sections.limits }));
+    await run("AdminSetLimits", await B.buildSetLimits({ admin, limits: sections.limits, fornada: F.sdkFornada() }));
     // Three keys apart: a key in two roles is refused (RoleOverlap, 2026-10-26).
     const roles = {
       creditsAuthority: referee.address,
@@ -165,6 +171,7 @@ describe("paused campaign refuses new money, never payouts", () => {
     await run("CreatorCancelCampaign", await B.buildCreatorCancelCampaign({ canceller: creator, campaign: e }));
     // Sprint 23's scaffold: each stub refuses every call, under the pause too, with its own error until its sprint.
     for (const s of STUBS) await run(s.name, await stubIx(s, referee));
+    await fornadaUnderPause(w, admin, fornada, keep);
 
     // Resolution after the deadline: `b` reads a feed gone stale before it (an automatic void), the rest a NO.
     const deadline = F.readCampaign(w, a).deadline_at as bigint;

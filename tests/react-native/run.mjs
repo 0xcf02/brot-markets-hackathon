@@ -31,7 +31,9 @@ const kb = (bytes) => `${(bytes / 1024).toFixed(0)} KiB`;
 
 /** The vector files, as text, into a JSON module Metro can bundle. */
 function writeVectors() {
-  const files = ["math-vectors.csv", "snapshot-vectors.csv", "turbo-vectors.csv", "usdc-vectors.csv"].filter((name) =>
+  const all = ["math-vectors.csv", "snapshot-vectors.csv", "turbo-vectors.csv", "usdc-vectors.csv"];
+  // Sprint 30: the Fornada's vectors, a file of their own.
+  const files = [...all, "fornada-vectors.csv"].filter((name) =>
     existsSync(join(repoRoot, "tests/vectors", name)),
   );
   const data = Object.fromEntries(

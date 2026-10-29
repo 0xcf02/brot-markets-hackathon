@@ -49,7 +49,7 @@ describe("test kit", () => {
     const events = Object.fromEntries(Object.entries(EVENTS).map(([n, e]) => [n, layoutSize(e.layout)]));
     expect(events).toEqual({
       ConfigInitialized: 332,
-      ConfigChanged: 719,
+      ConfigChanged: 735,
       EntriesPaused: 32,
       EntriesResumed: 32,
       CampaignOpened: 398,
@@ -72,6 +72,13 @@ describe("test kit", () => {
       VoucherLoaded: 120,
       VoucherUsed: 179,
       VoucherReclaimed: 120,
+      // Sprint 30: the Fornada's (programs/brot-markets/tests/layout_fornada.rs).
+      FornadaCreated: 185,
+      TicketBought: 134,
+      FornadaLegsRecorded: 43,
+      FornadaSettled: 107,
+      TicketSettled: 133,
+      FornadaClosed: 96,
     });
     expect(offsetOf(S.CAMPAIGN, "id")).toBe(16);
   });

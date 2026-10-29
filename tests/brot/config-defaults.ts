@@ -64,6 +64,12 @@ export const DEFAULT_SCHEDULE = {
   question_deadline_grid_secs: 300,
 };
 
+/**
+ * The Fornada's limits as the initialization writes them (Sprint 30, spec 1.0.9 section 5.15): a ticket from US$1 to
+ * US$100, no rollover cap.
+ */
+export const DEFAULT_FORNADA_LIMITS = { stake_min_usd: 1, stake_max_usd: 100, rollover_cap_lamports: 0n };
+
 /** V5-PROGRAM-SPEC section 3.2's limits. */
 export const DEFAULT_LIMITS = {
   sponsor_min_usd: 500n,
@@ -83,12 +89,12 @@ export const DEFAULT_LIMITS = {
 
 /**
  * The six kinds but `StakeAtLeast` (bit 4); the six MVP features on, the three V1 ones off (63, section 6.1). Sprint 29:
- * `BROT_V1_SWITCHES=on` runs the whole suite with USDC (bit 8) and CO_CREATOR (bit 9) on too (831), so a SOL campaign is
- * shown to behave the same whatever the V1 switches say.
+ * `BROT_V1_SWITCHES=on` runs the whole suite with USDC (bit 8), CO_CREATOR (bit 9) and, since Sprint 30, FORNADA (bit
+ * 10) on too (1,855), so a SOL campaign is shown to behave the same whatever the V1 switches say.
  */
 export const DEFAULT_SWITCHES = {
   kinds_enabled: 0b10_1111,
-  features_enabled: process.env.BROT_V1_SWITCHES === "on" ? 63 | 256 | 512 : 63,
+  features_enabled: process.env.BROT_V1_SWITCHES === "on" ? 63 | 256 | 512 | 1_024 : 63,
 };
 /** The switches the deploy files carry: the V1 ones always off, whatever `BROT_V1_SWITCHES` says. */
 export const BASE_SWITCHES = { ...DEFAULT_SWITCHES, features_enabled: 63 };

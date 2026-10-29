@@ -7,7 +7,7 @@
  *          `:s` signer; the two event slots follow) and argument layout, and a builder that fills every slot and
  *          argument for a test. The program refuses each with `InstructionNotBuilt` until its sprint. Generated
  *          with the Rust stubs from one table.
- * Version: 0.0.6 (Sprint 26: instructions 38 and 39 built, out of the table, ./instructions-26.ts; 0.0.5, Sprint 27:
+ * Version: 0.0.7 (Sprint 30: 45 to 49 built, none left; 0.0.6, Sprint 26: instructions 38 and 39 built, out of the table, ./instructions-26.ts; 0.0.5, Sprint 27:
  *          40 to 43, ./instructions-27.ts; 0.0.4, Sprint 25: 33 to 36; 0.0.3, Sprint 24: the cancel)
  * Sprint:  23 (the scaffold after gate G0); 24; 25; 26; 27
  */
@@ -21,13 +21,9 @@ import * as P from "./program";
 export type StubSlot = readonly [name: string, writable: boolean, signer: boolean];
 export type Stub = { name: string; discriminator: number; slots: readonly StubSlot[]; args: Layout | null };
 
-const TABLE: readonly (readonly [string, number, string, string])[] = [
-  ["FornadaCreate", 45, "opener:ws config fornada:w systemProgram", "id:u64"],
-  ["FornadaBuyTicket", 46, "baker:ws config fornada:w ticket:w systemProgram", "picks:bytes5 stake:u64"],
-  ["FornadaSettle", 47, "fornada:w", ""],
-  ["FornadaSettleTicket", 48, "ticket:w fornada:w baker:w", ""],
-  ["FornadaClose", 49, "fornada:w rentPayer:w", ""],
-];
+// Sprint 30 built the last five (the Fornada, ./fornada-kit.ts): no stub is left. The table stays for the tests that
+// walk it, and for a future scaffold.
+const TABLE: readonly (readonly [string, number, string, string])[] = [];
 
 const fieldType = (type: string): FieldType =>
   type.startsWith("bytes") ? { bytes: Number(type.slice(5)) } : (type as FieldType);

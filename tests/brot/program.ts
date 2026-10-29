@@ -193,6 +193,8 @@ export const voucherPda = (baker: Address, nonce: bigint) => pda([text("voucher"
 export const fornadaPda = (id: bigint) => pda([text("fornada"), u64le(id)]);
 export const ticketPda = (fornada: Address, baker: Address, index: number) =>
   pda([text("ticket"), key(fornada), key(baker), u32le(index)]);
+/** Sprint 30: a Fornada's data-less vault. */
+export const fornadaVaultPda = (fornada: Address) => pda([text("fornada_vault"), key(fornada)]);
 /** The program's ProgramData account under the upgradeable loader. */
 export const programDataPda = () => pda([key(PROGRAM_ID)], LOADER_V3_ID);
 /** The sponsored Pyth account of a feed: seeds `[shard 0 as u16 LE, feed_id]` under the push oracle. */
