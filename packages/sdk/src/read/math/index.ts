@@ -84,4 +84,5 @@ export {
   type CreatorShareStatus,
 } from "./stored";
 export { keptOpeningReturn, voidClassOf, voidReturn, type OpenerReturn, type VoidClass } from "./void";
+export { splitShare, usdcUsdMicros, usdUnits, type ShareSplit } from "./usdc";
 export { I128_MAX, I128_MIN, I64_MAX, I64_MIN, U128_MAX, U64_MAX } from "./integers";

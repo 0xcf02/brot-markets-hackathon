@@ -25,8 +25,8 @@ describe("the summary of the scaffold's stubs", () => {
     }
   });
 
-  test("NOT_BUILT names exactly the stubs: 44 to 49 (33 to 37 by Sprints 24 and 25, 38 and 39 by 26, 40 to 43 by 27)", () => {
-    const built = (n: number) => n < 44;
+  test("NOT_BUILT names exactly the stubs: 45 to 49 (33 to 37 by Sprints 24 and 25, 38 and 39 by 26, 40 to 43 by 27, 44 by 29)", () => {
+    const built = (n: number) => n < 45;
     const stubs = BROT_MARKETS_IDL.instructions.filter((ix) => !built(ix.discriminant.value)).map((ix) => ix.name);
     expect([...NOT_BUILT]).toEqual(stubs);
     expect(STUBS.map((s) => s.name)).toEqual(stubs);

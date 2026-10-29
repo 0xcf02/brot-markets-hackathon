@@ -60,9 +60,13 @@ export async function codamaPairs25(who: TransactionSigner): Promise<[Instructio
         tier: C.Tier.Batch,
         coCreator: P.SYSTEM_PROGRAM_ID,
         coCreatorShareBps: 0,
+        currency: C.Currency.Sol,
       }),
       await I25.openWithCreditIx(who, { ...kit, tier: P.Tier.Batch }),
     ],
-    [C.getHouseOpenCampaignInstruction({ opener: who, ...accounts, ...question }), await I25.houseOpenIx(who, kit)],
+    [
+      C.getHouseOpenCampaignInstruction({ opener: who, ...accounts, ...question, currency: C.Currency.Sol }),
+      await I25.houseOpenIx(who, kit),
+    ],
   ];
 }

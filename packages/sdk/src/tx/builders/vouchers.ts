@@ -4,8 +4,9 @@
  *          authority or the admin (`voucher_load`), spent by its baker as an entry (`user_join_with_voucher`), and
  *          reclaimed for its loader once expired (`voucher_reclaim`), or for the fee vault once that loader no longer holds
  *          the role (spec 1.0.5, Sprint 26).
- * Version: 0.1.1 (Sprint 26: `voucher_reclaim` with the config and the fee vault)
- * Sprint:  27 (seeders, USD at entry and vouchers); 26
+ * Version: 0.2.0 (Sprint 29: USDC: the seeder's and the voucher's token tails, `voucher_load`'s currency; 0.1.1,
+ *          Sprint 26: `voucher_reclaim` with the config and the fee vault)
+ * Sprint:  27 (seeders, USD at entry and vouchers); 26; 29
  *
  * A builder checks nothing a program rule decides (A-10): the program refuses a seeder entry outside its range or
  * window, a voucher that is not the signer's or has expired, and a reclaim before expiry. Every voucher builder takes
@@ -19,7 +20,7 @@ import {
   getVoucherLoadInstruction,
   getVoucherReclaimInstruction,
 } from "../../idl/generated/instructions";
-import { SOL_USD_ACCOUNT, Side } from "../../read/constants";
+import { Currency, SOL_USD_ACCOUNT, Side } from "../../read/constants";
 import {
   configAddress,
   entryAddress,
@@ -28,6 +29,7 @@ import {
   vaultAddress,
   voucherAddress,
 } from "../../read/pdas";
+import { ataAddress, campaignTail, feeVaultToken, heldToken, plainTail, withAccounts, type Usdc } from "./token-tail";
 
 /** The slots every join shares, derived for one baker's `joinIndex`-th join in `campaign`. */
 async function joinSlots(baker: TransactionSigner, campaign: Address, metricAccount: Address, joinIndex: number) {
@@ -59,8 +61,10 @@ export async function buildSeederJoinCampaign(a: {
   expectedEntryTotal: bigint;
   expectedParamsVersion: number;
   joinIndex: number;
+  /** Sprint 29: a USDC campaign's mint; `usd × 10^6` units from the seeder's ATA. */
+  usdc?: Usdc;
 }): Promise<Instruction> {
-  return getSeederJoinCampaignInstruction({
+  const ix = getSeederJoinCampaignInstruction({
     seeder: a.seeder,
     ...(await joinSlots(a.seeder, a.campaign, a.metricAccount, a.joinIndex)),
     side: a.side,
@@ -70,6 +74,8 @@ export async function buildSeederJoinCampaign(a: {
     expectedEntryTotal: a.expectedEntryTotal,
     expectedParamsVersion: a.expectedParamsVersion,
   });
+  if (!a.usdc) return ix;
+  return withAccounts(ix, await campaignTail(a.usdc, a.campaign, [await ataAddress(a.seeder.address, a.usdc.mint)]));
 }
 
 /**
@@ -83,15 +89,22 @@ export async function buildVoucherLoad(a: {
   baker: Address;
   lamports: bigint;
   nonce: bigint;
+  /** Sprint 29: a USDC voucher, `lamports` then in units from the loader's ATA into the voucher's token account. */
+  usdc?: Usdc;
 }): Promise<Instruction> {
-  return getVoucherLoadInstruction({
+  const voucher = await voucherAddress(a.baker, a.nonce);
+  const ix = getVoucherLoadInstruction({
     loader: a.loader,
     config: await configAddress(),
-    voucher: await voucherAddress(a.baker, a.nonce),
+    voucher,
     baker: a.baker,
     lamports: a.lamports,
     nonce: a.nonce,
+    currency: a.usdc ? Currency.Usdc : Currency.Sol,
   });
+  if (!a.usdc) return ix;
+  const own = [await heldToken(voucher), await ataAddress(a.loader.address, a.usdc.mint)];
+  return withAccounts(ix, plainTail(a.usdc, own));
 }
 
 /**
@@ -110,17 +123,23 @@ export async function buildJoinWithVoucher(a: {
   expectedEntryTotal: bigint;
   joinIndex: number;
   maxTurboLamports?: bigint;
+  /** Sprint 29: a USDC campaign's mint: the voucher's token account in, the Turbo from the baker's ATA. */
+  usdc?: Usdc;
 }): Promise<Instruction> {
-  return getUserJoinWithVoucherInstruction({
+  const voucher = await voucherAddress(a.baker.address, a.nonce);
+  const ix = getUserJoinWithVoucherInstruction({
     baker: a.baker,
     ...(await joinSlots(a.baker, a.campaign, a.metricAccount, a.joinIndex)),
-    voucher: await voucherAddress(a.baker.address, a.nonce),
+    voucher,
     loader: a.loader,
     side: a.side,
     minReturnBps: a.minReturnBps,
     expectedEntryTotal: a.expectedEntryTotal,
     maxTurboLamports: a.maxTurboLamports ?? 0n,
   });
+  if (!a.usdc) return ix;
+  const own = [await ataAddress(a.baker.address, a.usdc.mint), await heldToken(voucher)];
+  return withAccounts(ix, await campaignTail(a.usdc, a.campaign, own));
 }
 
 /**
@@ -129,11 +148,22 @@ export async function buildJoinWithVoucher(a: {
  * keeper injects (`services/keeper/src/v5-builders.ts`, `VoucherReclaimStep`): the voucher and the loader it stores,
  * both read from the chain; the config and the fee vault are derived here.
  */
-export async function buildVoucherReclaim(a: { voucher: Address; loader: Address }): Promise<Instruction> {
-  return getVoucherReclaimInstruction({
+export async function buildVoucherReclaim(a: {
+  voucher: Address;
+  loader: Address;
+  /**
+   * Sprint 29: a USDC voucher's mint, and where its units go: the loader's ATA while it still holds the role, the fee
+   * vault's token account otherwise (`toFeeVault`), as the program decides from the config.
+   */
+  usdc?: Usdc & { toFeeVault: boolean };
+}): Promise<Instruction> {
+  const ix = getVoucherReclaimInstruction({
     voucher: a.voucher,
     loader: a.loader,
     config: await configAddress(),
     feeVault: await feeVaultAddress(),
   });
+  if (!a.usdc) return ix;
+  const to = a.usdc.toFeeVault ? await feeVaultToken() : await ataAddress(a.loader, a.usdc.mint);
+  return withAccounts(ix, plainTail(a.usdc, [await heldToken(a.voucher), to]));
 }

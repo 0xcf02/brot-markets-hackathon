@@ -26,6 +26,7 @@ import * as F from "./flows";
 import { closeCreditsIx, grantIx, tryCreditOpen, tryHouseOpen } from "./free-openings";
 import { refreshBase, refreshSol, setBtc } from "./invariant-harness";
 import * as P from "./program";
+import { createMint } from "./usdc-kit";
 import { storedQuestion } from "./question";
 import { sealedEntry } from "./sealed-support";
 import { addPrize, settlePrizeIx } from "./prizes";
@@ -152,6 +153,8 @@ describe("paused campaign refuses new money, never payouts", () => {
     await run("AdminSetRoles", await B.buildSetRoles({ admin, roles }));
     await run("AdminSetSwitches", await B.buildSetSwitches({ admin, switches: sections.switches }));
     await run("AdminSetKindParams", await B.buildSetKindParams({ admin, kindParams: { slots: Array(8).fill(0n) } }));
+    // Sprint 29: the USDC mint, set once; a config change moves no money, so the pause never stops it.
+    await run("AdminSetUsdc", await B.buildSetUsdc({ admin, mint: await createMint(w.client) }));
     // Sprint 24: the creator's cancel takes no money in, so the pause never stops it.
     await run("CreatorCancelCampaign", await B.buildCreatorCancelCampaign({ canceller: creator, campaign: e }));
     // Sprint 23's scaffold: each stub refuses every call, under the pause too, with its own error until its sprint.

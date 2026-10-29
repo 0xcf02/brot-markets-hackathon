@@ -34,16 +34,17 @@ const QUESTION: Layout = [
   ["epoch", "u64"],
   ["expected_params_version", "u32"],
 ];
-/** `OpenWithCreditArgs`, 113 bytes: V1's co-creator and its split at the end, zero until V1. */
+/** `OpenWithCreditArgs`, 114 bytes: V1's co-creator and its split, then the currency (Sprint 29). */
 export const OPEN_WITH_CREDIT_ARGS: Layout = [
   ["id", "u64"],
   ["tier", "u8"],
   ...QUESTION,
   ["co_creator", "pubkey"],
   ["co_creator_share_bps", "u16"],
+  ["currency", "u8"],
 ];
-/** `HouseOpenArgs`, 78 bytes: no tier, nothing to pay. */
-export const HOUSE_OPEN_ARGS: Layout = [["id", "u64"], ...QUESTION];
+/** `HouseOpenArgs`, 79 bytes: no tier, nothing to pay; the currency appended (Sprint 29). */
+export const HOUSE_OPEN_ARGS: Layout = [["id", "u64"], ...QUESTION, ["currency", "u8"]];
 
 export type Grant = {
   creator: Address;

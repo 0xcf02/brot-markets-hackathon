@@ -22,7 +22,6 @@ export type StubSlot = readonly [name: string, writable: boolean, signer: boolea
 export type Stub = { name: string; discriminator: number; slots: readonly StubSlot[]; args: Layout | null };
 
 const TABLE: readonly (readonly [string, number, string, string])[] = [
-  ["AdminSetUsdc", 44, "admin:ws config:w usdcMint feeVault feeVaultToken:w tokenProgram systemProgram", ""],
   ["FornadaCreate", 45, "opener:ws config fornada:w systemProgram", "id:u64"],
   ["FornadaBuyTicket", 46, "baker:ws config fornada:w ticket:w systemProgram", "picks:bytes5 stake:u64"],
   ["FornadaSettle", 47, "fornada:w", ""],

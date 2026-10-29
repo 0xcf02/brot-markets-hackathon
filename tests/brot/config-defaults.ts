@@ -81,5 +81,14 @@ export const DEFAULT_LIMITS = {
   credits_max: [15, 10, 5, 0],
 };
 
-/** The six kinds but `StakeAtLeast` (bit 4); the six MVP features on, the three V1 ones off (63, section 6.1). */
-export const DEFAULT_SWITCHES = { kinds_enabled: 0b10_1111, features_enabled: 63 };
+/**
+ * The six kinds but `StakeAtLeast` (bit 4); the six MVP features on, the three V1 ones off (63, section 6.1). Sprint 29:
+ * `BROT_V1_SWITCHES=on` runs the whole suite with USDC (bit 8) and CO_CREATOR (bit 9) on too (831), so a SOL campaign is
+ * shown to behave the same whatever the V1 switches say.
+ */
+export const DEFAULT_SWITCHES = {
+  kinds_enabled: 0b10_1111,
+  features_enabled: process.env.BROT_V1_SWITCHES === "on" ? 63 | 256 | 512 : 63,
+};
+/** The switches the deploy files carry: the V1 ones always off, whatever `BROT_V1_SWITCHES` says. */
+export const BASE_SWITCHES = { ...DEFAULT_SWITCHES, features_enabled: 63 };

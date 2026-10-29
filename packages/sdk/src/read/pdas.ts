@@ -3,7 +3,8 @@
  *          its vault, an entry, a join, a referral link, a sealed fee, the event authority, the program's
  *          ProgramData, and a Pyth feed's sponsored account. Seeds as programs/brot-markets/src/constants.rs
  *          writes them.
- * Version: 0.2.0 (Sprint 23's scaffold: the six new accounts' PDAs)
+ * Version: 0.2.1 (Sprint 29: the token accounts of USDC campaigns; 0.2.0, Sprint 23's scaffold: the six new
+ *          accounts' PDAs)
  * Sprint:  05 (SDK); the seeds are Sprint 02's, the join's Sprint 04's; the referral link's and the sealed
  *          fee's from the scaffold of Sprints 14–15 (2026-10-13); 23
  *
@@ -60,6 +61,12 @@ export const findVoucherPda = (baker: Address, nonce: bigint) =>
 export const findFornadaPda = (id: bigint) => derive([SEEDS.fornada, getU64Encoder().encode(id)]);
 export const findTicketPda = (fornada: Address, baker: Address, index: number) =>
   derive([SEEDS.ticket, key(fornada), key(baker), getU32Encoder().encode(index)]);
+/**
+ * V1 (Sprint 29): `["vault_token", holder]`, the USDC token account a campaign (owned by its vault PDA), a voucher or a
+ * SealedFee (owned by itself) holds; `["fee_vault_token"]`, the fee vault's, created by `admin_set_usdc`.
+ */
+export const findVaultTokenPda = (holder: Address) => derive([SEEDS.vaultToken, key(holder)]);
+export const findFeeVaultTokenPda = () => derive([SEEDS.feeVaultToken]);
 /** `["__event_authority"]`, also the constant `EVENT_AUTHORITY` (bump 254). */
 export const findEventAuthorityPda = (): Promise<ProgramDerivedAddress> => derive([SEEDS.eventAuthority]);
 /** The program's ProgramData account under the upgradeable loader, which `admin_initialize_config` reads. */
@@ -92,5 +99,7 @@ export const voucherAddress = async (baker: Address, nonce: bigint) => (await fi
 export const fornadaAddress = async (id: bigint) => (await findFornadaPda(id))[0];
 export const ticketAddress = async (fornada: Address, baker: Address, index: number) =>
   (await findTicketPda(fornada, baker, index))[0];
+export const vaultTokenAddress = async (holder: Address) => (await findVaultTokenPda(holder))[0];
+export const feeVaultTokenAddress = async () => (await findFeeVaultTokenPda())[0];
 export const sponsoredPriceAddress = async (feedId: Uint8Array | string) =>
   (await findSponsoredPriceAccount(feedId))[0];

@@ -3,8 +3,8 @@
  *          program address derived here: a partner KOL's opening with one Levain credit (`user_open_with_credit`)
  *          and the house's opening, by the house opener or a team key (`house_open_campaign`). Nothing is charged;
  *          the opener pays the rents of the campaign, its vault and its question marker, back at close.
- * Version: 0.1.0
- * Sprint:  25 (house campaigns and Levain credits)
+ * Version: 0.2.0 (Sprint 29: the currency, the credit opening's co-creator, the token tail)
+ * Sprint:  25 (house campaigns and Levain credits); 29
  *
  * The house opening's builder is the one the off-chain lane's keeper injects (Sprint 31, `KEEPER_MODE=house`): it
  * persists the id before sending, simulates, then sends. A builder checks nothing a program rule decides (A-10).
@@ -14,10 +14,10 @@ import { type Address, type Instruction, type TransactionSigner } from "@solana/
 import { getHouseOpenCampaignInstruction, getUserOpenWithCreditInstruction } from "../../idl/generated/instructions";
 import { SOL_USD_ACCOUNT, Tier } from "../../read/constants";
 import { creditsAddress } from "../../read/pdas";
-import { openingAccounts, withCurveConfig, type QuestionArgs } from "./opening-accounts";
+import { coCreatorArgs, openingAccounts, openingExtras, type CoCreator, type QuestionArgs } from "./opening-accounts";
+import type { Usdc } from "./token-tail";
 
 /** The zero address: the co-creator a credit opening names before V1 (section 5.14, switched off). */
-const NO_CO_CREATOR = "11111111111111111111111111111111" as Address;
 
 /** A free opening's arguments: the question and the terms the opener saw, nothing to pay. */
 export type FreeOpeningArgs = QuestionArgs & {
@@ -38,6 +38,9 @@ export async function buildOpenWithCredit(a: {
   metricAccount?: Address;
   curveConfig?: Address;
   questionGridSecs?: number;
+  /** Sprint 29 (V1): a co-creator who signs too, and a USDC opening's mint. */
+  coCreator?: CoCreator;
+  usdc?: Usdc;
 }): Promise<Instruction> {
   const at = await openingAccounts(a);
   const ix = getUserOpenWithCreditInstruction({
@@ -58,10 +61,10 @@ export async function buildOpenWithCredit(a: {
     deadlineAt: a.args.deadlineAt,
     epoch: at.epoch,
     expectedParamsVersion: a.args.expectedParamsVersion,
-    coCreator: NO_CO_CREATOR,
-    coCreatorShareBps: 0,
+    ...coCreatorArgs(a.coCreator),
+    currency: at.currency,
   });
-  return withCurveConfig(ix, a.curveConfig);
+  return openingExtras(ix, { campaign: at.campaign, curveConfig: a.curveConfig, coCreator: a.coCreator, usdc: a.usdc });
 }
 
 /**
@@ -76,6 +79,8 @@ export async function buildHouseOpenCampaign(a: {
   metricAccount?: Address;
   curveConfig?: Address;
   questionGridSecs?: number;
+  /** Sprint 29 (V1): a USDC house campaign's mint. */
+  usdc?: Usdc;
 }): Promise<Instruction> {
   const at = await openingAccounts(a);
   const ix = getHouseOpenCampaignInstruction({
@@ -94,6 +99,7 @@ export async function buildHouseOpenCampaign(a: {
     deadlineAt: a.args.deadlineAt,
     epoch: at.epoch,
     expectedParamsVersion: a.args.expectedParamsVersion,
+    currency: at.currency,
   });
-  return withCurveConfig(ix, a.curveConfig);
+  return openingExtras(ix, { campaign: at.campaign, curveConfig: a.curveConfig, usdc: a.usdc });
 }

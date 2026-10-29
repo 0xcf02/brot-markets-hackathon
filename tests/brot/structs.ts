@@ -133,6 +133,10 @@ export const OPEN_CAMPAIGN_ARGS: Layout = [
   ["max_lamports", "u64"],
   ["epoch", "u64"],
   ["expected_params_version", "u32"],
+  // Sprint 29 (V1): the currency, the co-creator and its split, appended.
+  ["currency", "u8"],
+  ["co_creator", "pubkey"],
+  ["co_creator_share_bps", "u16"],
 ];
 export const JOIN_CAMPAIGN_ARGS: Layout = [
   ["side", "u8"],

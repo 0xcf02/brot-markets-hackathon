@@ -1,9 +1,10 @@
 /**
  * Purpose: the admin and team-configuration instructions, built by the Codama client from the Shank
  *          IDL with every program address derived here: initialisation, the team keys, the creation
- *          parameters, the fee recipient, the two-step admin change, the pause and its end.
- * Version: 0.2.0 (Sprint 23: the initialization carries the v2 sections; the section setters are in ./sections.ts)
- * Sprint:  05 (SDK); T9: the Codama client is the SDK's builder layer; 23
+ *          parameters, the fee recipient, the two-step admin change, the pause and its end; the USDC mint (V1).
+ * Version: 0.3.0 (Sprint 29: `admin_set_usdc`; 0.2.0, Sprint 23: the initialization carries the v2 sections; the
+ *          section setters are in ./sections.ts)
+ * Sprint:  05 (SDK); T9: the Codama client is the SDK's builder layer; 23; 29
  *
  * Who may sign each one is the program's rule (TP 3.4.3, 3.4.9); a builder only fills the slots in
  * the order of programs/brot-markets/src/instructions/interface.rs.
@@ -17,6 +18,7 @@ import {
   getAdminSetCreationParamsInstruction,
   getAdminSetFeeRecipientInstruction,
   getAdminSetTeamInstruction,
+  getAdminSetUsdcInstruction,
   getAdminTransferAdminInstruction,
   getTeamPauseEntriesInstruction,
 } from "../../idl/generated/instructions";
@@ -27,7 +29,8 @@ import type {
   SwitchesArgs,
   TierTableArgs,
 } from "../../idl/generated/types";
-import { configAddress, feeVaultAddress, programDataAddress } from "../../read/pdas";
+import { SPL_TOKEN_PROGRAM_ID } from "../../read/constants";
+import { configAddress, feeVaultAddress, feeVaultTokenAddress, programDataAddress } from "../../read/pdas";
 
 export type { CreationParamsArgs } from "../../idl/generated/types";
 
@@ -115,4 +118,19 @@ export async function buildPauseEntries(a: { teamMember: TransactionSigner }): P
 /** `admin_resume_entries`: the admin ends the pause. */
 export async function buildResumeEntries(a: { admin: TransactionSigner }): Promise<Instruction> {
   return getAdminResumeEntriesInstruction({ admin: a.admin, config: await configAddress() });
+}
+
+/**
+ * `admin_set_usdc` (Sprint 29, V1): the admin sets the USDC mint once and creates the fee vault's token account,
+ * `["fee_vault_token"]`, paying its rent. A classic SPL Token mint of six decimals; on mainnet, USDC's own.
+ */
+export async function buildSetUsdc(a: { admin: TransactionSigner; mint: Address }): Promise<Instruction> {
+  return getAdminSetUsdcInstruction({
+    admin: a.admin,
+    config: await configAddress(),
+    usdcMint: a.mint,
+    feeVault: await feeVaultAddress(),
+    feeVaultToken: await feeVaultTokenAddress(),
+    tokenProgram: SPL_TOKEN_PROGRAM_ID,
+  });
 }

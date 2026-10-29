@@ -1,0 +1,88 @@
+/**
+ * Purpose: the words of a USDC money move in the signed-bytes summary (V5-PROGRAM-SPEC sections 5.13 and 5.14,
+ *          Sprint 29): every term the bytes bind, as the SOL words say them (the side, the return bound, the entry
+ *          total, the question and its deadline, the co-creator and its split, the creation rules' version), with
+ *          the amounts in USDC and none in SOL but the rents.
+ * Version: 0.0.1
+ * Sprint:  29 (USDC and co-creators, switched off; the review's summary finding)
+ */
+import { BrotMarketsInstruction as B } from "../idl/generated/programs";
+import { Side, Tier } from "../read/constants";
+import { USDC_PER_USD } from "../read/constants-v1";
+import { formatBps } from "../read/format";
+import { coCreatorText } from "./summary-free";
+
+type Slots = Record<string, { address: string }>;
+
+/** `units` USDC units as US$, six decimals, trailing zeros trimmed. */
+export function formatUsdc(units: bigint): string {
+  const whole = units / USDC_PER_USD;
+  const frac = (units % USDC_PER_USD).toString().padStart(6, "0").replace(/0+$/, "");
+  return frac ? `${whole}.${frac}` : `${whole}`;
+}
+
+const most = (units: bigint) => `at most ${formatUsdc(units)} USDC`;
+const usd = (value: bigint) => `US$${value} = ${formatUsdc(value * USDC_PER_USD)} USDC`;
+const side = (d: Record<string, any>) => Side[d.side]?.toUpperCase() ?? `side byte ${d.side}`;
+const guards = (d: Record<string, any>) =>
+  `refused if the return estimate is below ${formatBps(d.minReturnBps)} or the entry total is not ${formatUsdc(d.expectedEntryTotal)} USDC`;
+const rents = (d: Record<string, any>, who: string) =>
+  `plus ${d.expectedEntryTotal === 0n ? "the rents of the entry and of the join's record" : "the rent of the join's record"} in SOL (returned to the ${who} when the campaign settles)`;
+const turbo = (d: Record<string, any>) =>
+  d.maxTurboLamports > 0n
+    ? `a Turbo on top from the baker's token account, ${most(d.maxTurboLamports)} (refused above that bound or if the TURBO switch is off)`
+    : "no Turbo";
+
+/**
+ * A USDC move in words, with what may leave the signer's token account; `undefined` for a move that takes nothing.
+ * `where` is an opening's question and deadline, or the campaign the screen read (empty when it read none).
+ */
+export function describeUsdc(
+  type: B,
+  d: Record<string, any>,
+  a: Slots,
+  where: string,
+): { text: string; units: bigint } | undefined {
+  const campaign = a.campaign?.address;
+  switch (type) {
+    case B.UserOpenCampaign: {
+      const tier = Tier[d.tier] ?? `tier byte ${d.tier}`;
+      return {
+        text: `Open USDC campaign #${d.id}${where}; created by ${a.creator.address}, who pays the ${tier} tier's price from its token account into the campaign's token vault, ${most(d.maxLamports)} (no Pyth price is read), plus the rents of the campaign, its vaults and its question marker ${a.question.address} in SOL (returned at close; the marker refuses a question already asked); under creation rules version ${d.expectedParamsVersion}${coCreatorText(d)}`,
+        units: d.maxLamports,
+      };
+    }
+    case B.UserJoinCampaign:
+      return {
+        text: `Join USDC campaign ${campaign}${where} on ${side(d)} with ${formatUsdc(d.amount)} USDC from ${a.baker.address}'s token account, with ${turbo(d)}; ${guards(d)}; ${rents(d, "baker")}`,
+        units: d.amount + d.maxTurboLamports,
+      };
+    case B.SponsorJoinCampaign:
+      return {
+        text: `Sealed entry in USDC campaign ${campaign}${where} on ${side(d)} from ${a.sponsor.address} under creation rules version ${d.expectedParamsVersion}: ${usd(d.entryUsd)}, ${most(d.maxLamports)} in all; its fee part is held in the sponsor's SealedFee token account until the outcome, the rest is the entry; refused if the return estimate, in bps of the entry part, is below ${formatBps(d.minReturnBps)}, or if the entry total is not ${formatUsdc(d.expectedEntryTotal)} USDC; ${rents(d, "sponsor")}, and the SealedFee's rents on its first sealed entry here`,
+        units: d.maxLamports,
+      };
+    case B.SeederJoinCampaign:
+      return {
+        text: `Seeder entry in USDC campaign ${campaign}${where} on ${side(d)} from ${a.seeder.address} under creation rules version ${d.expectedParamsVersion}: ${usd(d.usd)}, ${most(d.maxLamports)}, all of it the entry, flagged SEEDER, with no Turbo; refused outside the config's seeder range or after the campaign's seeder window; ${guards(d)}; ${rents(d, "seeder")}`,
+        units: d.maxLamports,
+      };
+    case B.SponsorAddPrize:
+      return {
+        text: `Add a prize to USDC campaign ${campaign}${where} from ${a.sponsor.address} under creation rules version ${d.expectedParamsVersion}: ${usd(d.usd)}, ${most(d.maxLamports)}, all of it into the campaign's token vault; refused for the admin or a team key, outside the sponsorship range or past the sponsor places, after entries close, while paused, or for a second prize from this wallet; plus the rent of the PrizeSponsor ${a.prizeSponsor.address} in SOL (returned to the sponsor when the prize settles)`,
+        units: d.maxLamports,
+      };
+    case B.UserJoinWithVoucher:
+      return {
+        text: `Spend USDC voucher ${a.voucher.address} as ${a.baker.address}'s entry in campaign ${campaign}${where} on ${side(d)}: the whole voucher joins the pot from the voucher's token account, flagged VOUCHER, with ${turbo(d)}; its rents go back to its loader ${a.loader.address}; ${guards(d)}; ${rents(d, "baker")}`,
+        units: d.maxTurboLamports,
+      };
+    case B.VoucherLoad:
+      return {
+        text: `Load a USDC voucher of ${formatUsdc(d.lamports)} USDC for ${d.baker} (nonce ${d.nonce}) at ${a.voucher.address}, signed by ${a.loader.address} as the voucher authority or the admin, from its token account into the voucher's; plus the rents of the voucher and its token account in SOL (back to the loader when the voucher is spent or reclaimed)`,
+        units: d.lamports,
+      };
+    default:
+      return undefined;
+  }
+}
