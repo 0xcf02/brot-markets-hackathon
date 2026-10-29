@@ -5,7 +5,7 @@
  *          a signer's wallet: a join names its campaign, side, amount, Turbo, guards and rents; an opening names its
  *          target in the feed's units, its deadline, its creator, what it pays, the SOL price below which the
  *          payment is refused, and the terms it binds (review, M3 and L7).
- * Version: 0.3.2 (29b: a payout's escrows; 0.3.1, 29: V1's accounts, ./summary-usdc.ts, ./summary-usdc-words.ts; 0.2.2,
+ * Version: 0.3.3 (30: the Fornada's, ./summary-fornada.ts; 0.3.2, 29b: a payout's escrows; 0.3.1, 29: V1's accounts, ./summary-usdc.ts, ./summary-usdc-words.ts; 0.2.2,
  *          28: a join's Turbo; 0.2.1, 26: an added prize; 0.2.0, 27: ./summary-vouchers.ts; 0.1.9, 25: ./summary-free.ts)
  * Sprint:  05 (SDK); the scaffold of Sprints 14–15 (2026-10-13); 14 (lane L14B); 15 (lane L15); 23 to 29; 29b
  *
@@ -27,11 +27,12 @@ import { feedSymbol } from "../read/feeds";
 import { formatBps, formatScaled, formatSol, formatUtc } from "../read/format";
 import { describeCreditOpening, describeHouseOpening } from "./summary-free";
 import { describeOpening, type OpeningTerms } from "./summary-open";
-import { DATA_SIZE, describeOther, otherLamports, signedReasonProblem } from "./summary-other";
+import { describeRest, extrasOf } from "./summary-fornada";
+import { DATA_SIZE, signedReasonProblem } from "./summary-other";
 import { describeSponsorAddPrize } from "./summary-prizes";
 import { describeSealedEntry } from "./summary-sealed";
 import { describeJoin } from "./summary-turbo";
-import { extrasProblem, usdcMove, v1Note } from "./summary-usdc";
+import { usdcMove, v1Note } from "./summary-usdc";
 import { describeUsdc } from "./summary-usdc-words";
 import * as V from "./summary-vouchers";
 
@@ -73,7 +74,7 @@ function structureProblem(ix: Instruction, parsed: Parsed, ctx: SummaryContext, 
   const accounts = ix.accounts ?? [];
   if (accounts.length < expected.length) return "accounts are missing";
   const [d, a] = [parsed.data as Record<string, any>, parsed.accounts as Record<string, { address: string }>];
-  const extra = extrasProblem(type, d, a, accounts.slice(expected.length), ctx);
+  const extra = extrasOf(type, d, a, accounts.slice(expected.length), ctx);
   if (extra) return extra;
   for (let i = 0; i < expected.length; i++) {
     const { address, role } = accounts[i];
@@ -155,10 +156,7 @@ function describe(parsed: Parsed, ctx: SummaryContext, ix: Instruction): { text:
         lamports: 0n,
       };
     default:
-      return {
-        text: describeOther(parsed.instructionType, a, d, ctx),
-        lamports: otherLamports(parsed.instructionType, ctx),
-      };
+      return describeRest(parsed.instructionType, a, d, ctx, ix, ROLES.get(B[parsed.instructionType])?.length ?? 0);
   }
 }
 

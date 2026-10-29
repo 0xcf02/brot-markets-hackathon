@@ -14,6 +14,7 @@ export * from "./builders/admin";
 export * from "./builders/campaign";
 export * from "./builders/credits";
 export * from "./builders/escrow";
+export * from "./builders/fornada";
 export * from "./builders/free-openings";
 export * from "./builders/prizes";
 export * from "./builders/review";
