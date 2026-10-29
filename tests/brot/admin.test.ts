@@ -18,6 +18,7 @@ import {
   readConfig,
   setTeam,
 } from "./flows";
+import { DEFAULT_FORNADA_LIMITS } from "./config-defaults";
 import * as I from "./instructions";
 import * as P from "./program";
 import { balance, createWorld, expectError, expectOk, fundedWallet, rentFor, send } from "./setup";
@@ -73,7 +74,9 @@ describe("admin instructions", () => {
       kind_params: { slots: Array(8).fill(0n) },
       usdc_mint: ZERO,
       fee_vault_token_bump: 0,
-      _reserved: new Uint8Array(325),
+      // Sprint 30: the Fornada's limits at their defaults, not passed to the initialization.
+      fornada: DEFAULT_FORNADA_LIMITS,
+      _reserved: new Uint8Array(309),
     });
 
     // Both accounts belong to the program, at their exact sizes and rent-exempt minimums (T19).

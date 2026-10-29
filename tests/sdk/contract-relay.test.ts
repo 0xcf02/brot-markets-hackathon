@@ -15,6 +15,7 @@ import { SEEDER_JOIN_CAMPAIGN_DISCRIMINATOR } from "../../packages/sdk/src/idl/g
 import { SPONSOR_ADD_PRIZE_DISCRIMINATOR } from "../../packages/sdk/src/idl/generated/instructions/sponsorAddPrize";
 import { SPONSOR_JOIN_CAMPAIGN_DISCRIMINATOR } from "../../packages/sdk/src/idl/generated/instructions/sponsorJoinCampaign";
 import { USER_JOIN_CAMPAIGN_DISCRIMINATOR } from "../../packages/sdk/src/idl/generated/instructions/userJoinCampaign";
+import { FORNADA_BUY_TICKET_DISCRIMINATOR } from "../../packages/sdk/src/idl/generated/instructions/fornadaBuyTicket";
 import { USER_JOIN_WITH_VOUCHER_DISCRIMINATOR } from "../../packages/sdk/src/idl/generated/instructions/userJoinWithVoucher";
 import { USER_OPEN_CAMPAIGN_DISCRIMINATOR } from "../../packages/sdk/src/idl/generated/instructions/userOpenCampaign";
 
@@ -27,6 +28,8 @@ describe("the relay's constants match their sources", () => {
       sponsorAddPrize: SPONSOR_ADD_PRIZE_DISCRIMINATOR,
       seederJoinCampaign: SEEDER_JOIN_CAMPAIGN_DISCRIMINATOR,
       userJoinWithVoucher: USER_JOIN_WITH_VOUCHER_DISCRIMINATOR,
+      // Sprint 30: a Fornada ticket's stake (the relay's gate reads the first three only).
+      fornadaBuyTicket: FORNADA_BUY_TICKET_DISCRIMINATOR,
     });
   });
 

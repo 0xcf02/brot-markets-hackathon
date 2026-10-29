@@ -23,6 +23,7 @@ import {
   openPriceCampaign,
   readCampaign,
   readConfig,
+  sdkFornada,
   sdkValue,
   setLoaf,
   tier,
@@ -70,6 +71,7 @@ describe("the v2 section setters", () => {
           T.buildSetLimits({
             admin,
             limits: sdkValue({ ...DEFAULT_LIMITS, sponsor_max_usd: 10_000n }) as T.LimitParamsArgs,
+            fornada: sdkFornada(),
           }),
         "limits",
         { ...DEFAULT_LIMITS, sponsor_max_usd: 10_000n },

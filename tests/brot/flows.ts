@@ -13,6 +13,7 @@ import { type Address, type KeyPairSigner } from "@solana/kit";
 import { buildInitializeConfig, buildJoinCampaign, buildOpenCampaign, buildSetTeam, buildSetTiers } from "@brot/sdk/tx";
 import type {
   CreationParamsArgs,
+  FornadaLimitsArgs,
   LimitParamsArgs,
   ScheduleParamsArgs,
   SwitchesArgs,
@@ -20,6 +21,7 @@ import type {
 } from "@brot/sdk/tx";
 
 import {
+  DEFAULT_FORNADA_LIMITS,
   DEFAULT_LIMITS,
   DEFAULT_PARAMS,
   DEFAULT_SCHEDULE,
@@ -37,6 +39,7 @@ import { CAMPAIGN, ENTRY, GLOBAL_CONFIG } from "./structs";
 
 export {
   BASE_SWITCHES,
+  DEFAULT_FORNADA_LIMITS,
   DEFAULT_LIMITS,
   DEFAULT_PARAMS,
   DEFAULT_SCHEDULE,
@@ -63,6 +66,9 @@ export const sdkSections = (over: Partial<Record<"tiers" | "schedule" | "limits"
   limits: sdkValue(over.limits ?? DEFAULT_LIMITS) as LimitParamsArgs,
   switches: sdkValue(over.switches ?? DEFAULT_SWITCHES) as SwitchesArgs,
 });
+
+/** The Fornada's limits at their defaults, as the SDK's `buildSetLimits` takes them (Sprint 30). */
+export const sdkFornada = (over: object = {}) => sdkValue({ ...DEFAULT_FORNADA_LIMITS, ...over }) as FornadaLimitsArgs;
 
 /** Initialises the config with `DEFAULT_PARAMS` (or `params`) and Sprint 23's sections, signed by the upgrade authority. */
 export async function initConfig(w: World, params: Record<string, unknown> = DEFAULT_PARAMS) {

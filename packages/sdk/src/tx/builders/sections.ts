@@ -2,8 +2,8 @@
  * Purpose: the six v2 config section setters (instructions 27 to 32), built by the Codama client from the Shank
  *          IDL: the tiers, the schedule, the limits, the roles, the switches and the kind parameters, each signed
  *          by the admin over the whole section.
- * Version: 0.0.1
- * Sprint:  23 (v5 foundations)
+ * Version: 0.0.2 (Sprint 30: the limits' setter takes the Fornada's limits too)
+ * Sprint:  23 (v5 foundations); 30
  *
  * Each replaces its section; the program checks the section's code bounds (V5-PROGRAM-SPEC section 3.2) and raises
  * `params_version` for the tiers and the schedule only. A builder only fills the slots in the order of
@@ -20,6 +20,7 @@ import {
   getAdminSetTiersInstruction,
 } from "../../idl/generated/instructions";
 import type {
+  FornadaLimitsArgs,
   KindParamsArgs,
   LimitParamsArgs,
   RoleKeysArgs,
@@ -30,6 +31,7 @@ import type {
 import { configAddress } from "../../read/pdas";
 
 export type {
+  FornadaLimitsArgs,
   KindParamsArgs,
   LimitParamsArgs,
   RoleKeysArgs,
@@ -52,9 +54,22 @@ export async function buildSetSchedule(a: {
   return getAdminSetScheduleInstruction({ admin: a.admin, config: await configAddress(), scheduleParams: a.schedule });
 }
 
-/** `admin_set_limits`: sponsorship, seeders, the Turbo, vouchers and house campaigns. */
-export async function buildSetLimits(a: { admin: TransactionSigner; limits: LimitParamsArgs }): Promise<Instruction> {
-  return getAdminSetLimitsInstruction({ admin: a.admin, config: await configAddress(), limitParams: a.limits });
+/**
+ * `admin_set_limits`: sponsorship, seeders, the Turbo, vouchers and house campaigns, and (Sprint 30) the Fornada's
+ * stake bounds and rollover cap, both parts of the one section, both required: a setter that left the Fornada's out
+ * would reset them.
+ */
+export async function buildSetLimits(a: {
+  admin: TransactionSigner;
+  limits: LimitParamsArgs;
+  fornada: FornadaLimitsArgs;
+}): Promise<Instruction> {
+  return getAdminSetLimitsInstruction({
+    admin: a.admin,
+    config: await configAddress(),
+    limits: a.limits,
+    fornada: a.fornada,
+  });
 }
 
 /** `admin_set_roles`: the credits authority, the house opener and the voucher authority; zero for none. */

@@ -14,6 +14,7 @@ import { ACCOUNT_LEN, Origin } from "../read/constants";
 import { formatSol, formatUtc } from "../read/format";
 import type { Campaign } from "../read/accounts";
 import {
+  fornadaLimitsText,
   kindParamsText,
   limitsText,
   paramsText,
@@ -75,7 +76,7 @@ export function describeOther(type: B, a: Slots, d: Record<string, any>, ctx: Ot
     case B.AdminSetSchedule:
       return `Replace the schedule for future campaigns with: ${scheduleText(d.scheduleParams)}`;
     case B.AdminSetLimits:
-      return `Replace the limits with: ${limitsText(d.limitParams)}`;
+      return `Replace the limits with: ${limitsText(d.limits)}; the Fornada's: ${fornadaLimitsText(d.fornada)}`;
     case B.AdminSetRoles:
       return `Replace the roles with: ${rolesText(d.roleKeys)}`;
     case B.AdminSetSwitches:

@@ -26,6 +26,7 @@ import {
 import { codamaPairs25 } from "./codama-25";
 import { codamaPairs26 } from "./codama-26";
 import { codamaPairs27 } from "./codama-27";
+import { codamaPairs30 } from "./codama-30";
 import { codamaStubPairs } from "./codama-stubs";
 import { camel, IDL, normalized, sampleBytes } from "./idl";
 import * as I from "./instructions";
@@ -257,7 +258,10 @@ describe("codama client matches the test kit", () => {
         await I.setScheduleIx(who, DEFAULT_SCHEDULE),
       ],
       [
-        C.getAdminSetLimitsInstruction({ admin: who, config, limitParams: sections.limits }),
+        C.getAdminSetLimitsInstruction({
+          ...{ admin: who, config, limits: sections.limits },
+          fornada: { stakeMinUsd: 1, stakeMaxUsd: 100, rolloverCapLamports: 0n },
+        }),
         await I.setLimitsIx(who, DEFAULT_LIMITS),
       ],
       [
@@ -289,6 +293,8 @@ describe("codama client matches the test kit", () => {
       ...(await codamaPairs25(who)),
       ...(await codamaPairs26(who)),
       ...(await codamaPairs27(who)),
+      // Sprint 30: the Fornada's five.
+      ...(await codamaPairs30(who)),
       // Sprint 29: the USDC mint, set once.
       [
         C.getAdminSetUsdcInstruction({

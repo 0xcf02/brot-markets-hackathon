@@ -46,7 +46,9 @@ export const CAMPAIGN_V5: Layout = [
   // Sprint 26 (spec 1.0.5): Brot's parts of added prizes, held until close, and those returned on a void.
   ["sponsor_brot_lamports", "u64"],
   ["sponsor_brot_returned", "u64"],
-  ["_reserved", { bytes: 261 }],
+  // Sprint 30: the Fornadas still to record this campaign as a leg; close waits for zero.
+  ["fornada_refs", "u16"],
+  ["_reserved", { bytes: 259 }],
 ];
 
 /** `Entry`'s v5 fields after `late_no`, and its reserve (192 bytes in all). */
@@ -124,6 +126,54 @@ export const VOUCHER: Layout = [
   ["_reserved", { bytes: 4 }],
 ];
 
-/** V1, provisional: a header and a reserve until Sprint 30's addendum names the fields. */
-export const FORNADA: Layout = [...HEADER, ["_reserved", { bytes: 509 }]];
-export const TICKET: Layout = [...HEADER, ["_reserved", { bytes: 125 }]];
+/** V1 (Sprint 30, spec 1.0.9 section 5.15): a Fornada, in the field order of state/fornada.rs. */
+export const FORNADA: Layout = [
+  ...HEADER,
+  ["vault_bump", "u8"],
+  ["status", "u8"],
+  ["outcome", "u8"],
+  ["leg_count", "u8"],
+  ["legs_recorded", "u8"],
+  ["legs_void", "u8"],
+  ["legs_yes", "u8"],
+  ["fee_bps", "u16"],
+  ["house_share_bps", "u16"],
+  ["id", "u64"],
+  ["series", "u64"],
+  ["legs", { array: "u64", len: 5 }],
+  ["rent_payer", "pubkey"],
+  ["created_at", "i64"],
+  ["ticket_close_at", "i64"],
+  ["stake_min_usd", "u32"],
+  ["stake_max_usd", "u32"],
+  ["min_stake", "u64"],
+  ["max_stake", "u64"],
+  ["combo_stake", { array: "u64", len: 32 }],
+  ["stakes_total", "u64"],
+  ["tickets", "u32"],
+  ["tickets_open", "u32"],
+  ["rollover_in", "u64"],
+  ["fee", "u64"],
+  ["house_share", "u64"],
+  ["payout_pool", "u64"],
+  ["payout_base", "u64"],
+  ["rollover_out", "u64"],
+  ["paid_out", "u64"],
+  ["settled_at", "i64"],
+  ["event_seq", "u64"],
+  // The review round [FD 2026-10-29]: the rollover cap, fixed at creation.
+  ["rollover_cap", "u64"],
+  ["_reserved", { bytes: 18 }],
+];
+/** A ticket (state/fornada/ticket.rs). */
+export const TICKET: Layout = [
+  ...HEADER,
+  ["combo", "u8"],
+  ["picks", { bytes: 5 }],
+  ["index", "u32"],
+  ["fornada", "pubkey"],
+  ["baker", "pubkey"],
+  ["stake", "u64"],
+  ["bought_at", "i64"],
+  ["_reserved", { bytes: 35 }],
+];

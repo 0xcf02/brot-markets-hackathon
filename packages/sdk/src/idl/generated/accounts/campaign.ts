@@ -193,6 +193,7 @@ export type Campaign = {
   vaultTokenBump: number;
   sponsorBrotLamports: bigint;
   sponsorBrotReturned: bigint;
+  fornadaRefs: number;
   reserved: ReadonlyUint8Array;
 };
 
@@ -297,6 +298,7 @@ export type CampaignArgs = {
   vaultTokenBump: number;
   sponsorBrotLamports: number | bigint;
   sponsorBrotReturned: number | bigint;
+  fornadaRefs: number;
   reserved: ReadonlyUint8Array;
 };
 
@@ -403,7 +405,8 @@ export function getCampaignEncoder(): FixedSizeEncoder<CampaignArgs> {
     ["vaultTokenBump", getU8Encoder()],
     ["sponsorBrotLamports", getU64Encoder()],
     ["sponsorBrotReturned", getU64Encoder()],
-    ["reserved", fixEncoderSize(getBytesEncoder(), 261)],
+    ["fornadaRefs", getU16Encoder()],
+    ["reserved", fixEncoderSize(getBytesEncoder(), 259)],
   ]);
 }
 
@@ -510,7 +513,8 @@ export function getCampaignDecoder(): FixedSizeDecoder<Campaign> {
     ["vaultTokenBump", getU8Decoder()],
     ["sponsorBrotLamports", getU64Decoder()],
     ["sponsorBrotReturned", getU64Decoder()],
-    ["reserved", fixDecoderSize(getBytesDecoder(), 261)],
+    ["fornadaRefs", getU16Decoder()],
+    ["reserved", fixDecoderSize(getBytesDecoder(), 259)],
   ]);
 }
 

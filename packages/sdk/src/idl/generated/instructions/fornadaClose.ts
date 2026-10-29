@@ -45,7 +45,9 @@ export function getFornadaCloseDiscriminatorBytes(): ReadonlyUint8Array {
 export type FornadaCloseInstruction<
   TProgram extends string = typeof BROT_MARKETS_PROGRAM_ADDRESS,
   TAccountFornada extends string | AccountMeta<string> = string,
+  TAccountFornadaVault extends string | AccountMeta<string> = string,
   TAccountRentPayer extends string | AccountMeta<string> = string,
+  TAccountFeeVault extends string | AccountMeta<string> = string,
   TAccountEventAuthority extends string | AccountMeta<string> = "DVvE7sdkHdojbdTMPTDyiDcWKM68njuYRnNMkf7gA7B3",
   TAccountProgram extends string | AccountMeta<string> = "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
   TRemainingAccounts extends readonly AccountMeta<string>[] = [],
@@ -54,7 +56,9 @@ export type FornadaCloseInstruction<
   InstructionWithAccounts<
     [
       TAccountFornada extends string ? WritableAccount<TAccountFornada> : TAccountFornada,
+      TAccountFornadaVault extends string ? WritableAccount<TAccountFornadaVault> : TAccountFornadaVault,
       TAccountRentPayer extends string ? WritableAccount<TAccountRentPayer> : TAccountRentPayer,
+      TAccountFeeVault extends string ? WritableAccount<TAccountFeeVault> : TAccountFeeVault,
       TAccountEventAuthority extends string ? ReadonlyAccount<TAccountEventAuthority> : TAccountEventAuthority,
       TAccountProgram extends string ? ReadonlyAccount<TAccountProgram> : TAccountProgram,
       ...TRemainingAccounts,
@@ -85,14 +89,20 @@ export function getFornadaCloseInstructionDataCodec(): FixedSizeCodec<
 
 export type FornadaCloseInput<
   TAccountFornada extends InstructionAccountInput = InstructionAccountInput,
+  TAccountFornadaVault extends InstructionAccountInput = InstructionAccountInput,
   TAccountRentPayer extends InstructionAccountInput = InstructionAccountInput,
+  TAccountFeeVault extends InstructionAccountInput = InstructionAccountInput,
   TAccountEventAuthority extends InstructionAccountInput = InstructionAccountInput,
   TAccountProgram extends InstructionAccountInput = InstructionAccountInput,
 > = {
-  /** Fornada, settled, closed */
+  /** Fornada, settled, every ticket settled; closed */
   fornada: TAccountFornada;
-  /** Who paid the Fornada's rent */
+  /** The Fornada's vault, closed */
+  fornadaVault: TAccountFornadaVault;
+  /** Fornada.rent_payer: both rents */
   rentPayer: TAccountRentPayer;
+  /** The fee vault, PDA ["fee_vault"]: the dust */
+  feeVault: TAccountFeeVault;
   /** PDA ["__event_authority"] */
   eventAuthority?: TAccountEventAuthority;
   /** This program */
@@ -101,17 +111,28 @@ export type FornadaCloseInput<
 
 export function getFornadaCloseInstruction<
   TAccountFornada extends InstructionAccountInput,
+  TAccountFornadaVault extends InstructionAccountInput,
   TAccountRentPayer extends InstructionAccountInput,
+  TAccountFeeVault extends InstructionAccountInput,
   TAccountEventAuthority extends InstructionAccountInput,
   TAccountProgram extends InstructionAccountInput,
   TProgramAddress extends Address = typeof BROT_MARKETS_PROGRAM_ADDRESS,
 >(
-  input: FornadaCloseInput<TAccountFornada, TAccountRentPayer, TAccountEventAuthority, TAccountProgram>,
+  input: FornadaCloseInput<
+    TAccountFornada,
+    TAccountFornadaVault,
+    TAccountRentPayer,
+    TAccountFeeVault,
+    TAccountEventAuthority,
+    TAccountProgram
+  >,
   config?: { programAddress?: TProgramAddress },
 ): FornadaCloseInstruction<
   TProgramAddress,
   ResolvedInstructionAccountMeta<TAccountFornada, InstructionAccountInputAddress<TAccountFornada>>,
+  ResolvedInstructionAccountMeta<TAccountFornadaVault, InstructionAccountInputAddress<TAccountFornadaVault>>,
   ResolvedInstructionAccountMeta<TAccountRentPayer, InstructionAccountInputAddress<TAccountRentPayer>>,
+  ResolvedInstructionAccountMeta<TAccountFeeVault, InstructionAccountInputAddress<TAccountFeeVault>>,
   ResolvedInstructionAccountMeta<TAccountEventAuthority, InstructionAccountInputAddress<TAccountEventAuthority>>,
   ResolvedInstructionAccountMeta<TAccountProgram, InstructionAccountInputAddress<TAccountProgram>>
 > {
@@ -124,7 +145,9 @@ export function getFornadaCloseInstruction<
   // Original accounts.
   const originalAccounts = {
     fornada: { value: input.fornada ?? null, isSigner: false, isWritable: true },
+    fornadaVault: { value: input.fornadaVault ?? null, isSigner: false, isWritable: true },
     rentPayer: { value: input.rentPayer ?? null, isSigner: false, isWritable: true },
+    feeVault: { value: input.feeVault ?? null, isSigner: false, isWritable: true },
     eventAuthority: { value: input.eventAuthority ?? null, isSigner: false, isWritable: false },
     program: { value: input.program ?? null, isSigner: false, isWritable: false },
   };
@@ -143,7 +166,9 @@ export function getFornadaCloseInstruction<
   return Object.freeze({
     accounts: [
       getAccountMeta("fornada", accounts.fornada),
+      getAccountMeta("fornadaVault", accounts.fornadaVault),
       getAccountMeta("rentPayer", accounts.rentPayer),
+      getAccountMeta("feeVault", accounts.feeVault),
       getAccountMeta("eventAuthority", accounts.eventAuthority),
       getAccountMeta("program", accounts.program),
     ],
@@ -152,7 +177,9 @@ export function getFornadaCloseInstruction<
   } as FornadaCloseInstruction<
     TProgramAddress,
     ResolvedInstructionAccountMeta<TAccountFornada, InstructionAccountInputAddress<TAccountFornada>>,
+    ResolvedInstructionAccountMeta<TAccountFornadaVault, InstructionAccountInputAddress<TAccountFornadaVault>>,
     ResolvedInstructionAccountMeta<TAccountRentPayer, InstructionAccountInputAddress<TAccountRentPayer>>,
+    ResolvedInstructionAccountMeta<TAccountFeeVault, InstructionAccountInputAddress<TAccountFeeVault>>,
     ResolvedInstructionAccountMeta<TAccountEventAuthority, InstructionAccountInputAddress<TAccountEventAuthority>>,
     ResolvedInstructionAccountMeta<TAccountProgram, InstructionAccountInputAddress<TAccountProgram>>
   >);
@@ -164,14 +191,18 @@ export type ParsedFornadaCloseInstruction<
 > = {
   programAddress: Address<TProgram>;
   accounts: {
-    /** Fornada, settled, closed */
+    /** Fornada, settled, every ticket settled; closed */
     fornada: TAccountMetas[0];
-    /** Who paid the Fornada's rent */
-    rentPayer: TAccountMetas[1];
+    /** The Fornada's vault, closed */
+    fornadaVault: TAccountMetas[1];
+    /** Fornada.rent_payer: both rents */
+    rentPayer: TAccountMetas[2];
+    /** The fee vault, PDA ["fee_vault"]: the dust */
+    feeVault: TAccountMetas[3];
     /** PDA ["__event_authority"] */
-    eventAuthority: TAccountMetas[2];
+    eventAuthority: TAccountMetas[4];
     /** This program */
-    program: TAccountMetas[3];
+    program: TAccountMetas[5];
   };
   data: FornadaCloseInstructionData;
 };
@@ -179,10 +210,10 @@ export type ParsedFornadaCloseInstruction<
 export function parseFornadaCloseInstruction<TProgram extends string, TAccountMetas extends readonly AccountMeta[]>(
   instruction: Instruction<TProgram> & InstructionWithAccounts<TAccountMetas> & InstructionWithData<ReadonlyUint8Array>,
 ): ParsedFornadaCloseInstruction<TProgram, TAccountMetas> {
-  if (instruction.accounts.length < 4) {
+  if (instruction.accounts.length < 6) {
     throw new SolanaError(SOLANA_ERROR__PROGRAM_CLIENTS__INSUFFICIENT_ACCOUNT_METAS, {
       actualAccountMetas: instruction.accounts.length,
-      expectedAccountMetas: 4,
+      expectedAccountMetas: 6,
     });
   }
   let accountIndex = 0;
@@ -195,7 +226,9 @@ export function parseFornadaCloseInstruction<TProgram extends string, TAccountMe
     programAddress: instruction.programAddress,
     accounts: {
       fornada: getNextAccount(),
+      fornadaVault: getNextAccount(),
       rentPayer: getNextAccount(),
+      feeVault: getNextAccount(),
       eventAuthority: getNextAccount(),
       program: getNextAccount(),
     },

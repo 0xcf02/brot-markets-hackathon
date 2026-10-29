@@ -7,6 +7,7 @@
  *          the team's `ResultConfirmed` and `CampaignVoided` and the snapshot's `CampaignFinalized`; the scaffold of
  *          Sprints 14–15 (2026-10-13) the five events of the referral, the contest and the sealed entry; 23
  */
+import { EVENTS_FORNADA } from "./events-fornada";
 import { CAMPAIGN_OPENED, ENTRY_ADDED, EVENTS_V5 } from "./events-v5";
 import type { Layout } from "./layouts";
 import { CONFIG_CHANGED, CONFIG_INITIALIZED } from "./structs-config";
@@ -138,4 +139,5 @@ export const EVENTS: Record<string, { discriminator: number; layout: Layout }> =
     ],
   },
   ...EVENTS_V5,
+  ...EVENTS_FORNADA,
 };

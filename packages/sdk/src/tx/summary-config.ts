@@ -145,6 +145,17 @@ export function limitsText(l: Limits): string {
   ].join("; ");
 }
 
+/** The Fornada's limits (Sprint 30): a ticket's stake bounds in US$ and the rollover cap. */
+export function fornadaLimitsText(f: {
+  stakeMinUsd: number;
+  stakeMaxUsd: number;
+  rolloverCapLamports: bigint;
+}): string {
+  const cap =
+    f.rolloverCapLamports === 0n ? "no rollover cap" : `a rollover cap of ${formatSol(f.rolloverCapLamports)} SOL`;
+  return `a ticket from US$${f.stakeMinUsd} to US$${f.stakeMaxUsd}, converted at each Fornada's creation; ${cap}`;
+}
+
 /** The roles, each zero for none. */
 export function rolesText(r: Roles): string {
   const role = (key: string, none: string) => (key === ZERO ? none : key);

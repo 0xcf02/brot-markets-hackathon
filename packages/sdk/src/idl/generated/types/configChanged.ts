@@ -26,6 +26,8 @@ import {
   getConfigChangeEncoder,
   getCreationParamsDecoder,
   getCreationParamsEncoder,
+  getFornadaLimitsDecoder,
+  getFornadaLimitsEncoder,
   getKindParamsDecoder,
   getKindParamsEncoder,
   getLimitParamsDecoder,
@@ -42,6 +44,8 @@ import {
   type ConfigChangeArgs,
   type CreationParams,
   type CreationParamsArgs,
+  type FornadaLimits,
+  type FornadaLimitsArgs,
   type KindParams,
   type KindParamsArgs,
   type LimitParams,
@@ -73,6 +77,7 @@ export type ConfigChanged = {
   kindParams: KindParams;
   usdcMint: Address;
   feeVaultTokenBump: number;
+  fornada: FornadaLimits;
 };
 
 export type ConfigChangedArgs = {
@@ -92,6 +97,7 @@ export type ConfigChangedArgs = {
   kindParams: KindParamsArgs;
   usdcMint: Address;
   feeVaultTokenBump: number;
+  fornada: FornadaLimitsArgs;
 };
 
 export function getConfigChangedEncoder(): FixedSizeEncoder<ConfigChangedArgs> {
@@ -112,6 +118,7 @@ export function getConfigChangedEncoder(): FixedSizeEncoder<ConfigChangedArgs> {
     ["kindParams", getKindParamsEncoder()],
     ["usdcMint", getAddressEncoder()],
     ["feeVaultTokenBump", getU8Encoder()],
+    ["fornada", getFornadaLimitsEncoder()],
   ]);
 }
 
@@ -133,6 +140,7 @@ export function getConfigChangedDecoder(): FixedSizeDecoder<ConfigChanged> {
     ["kindParams", getKindParamsDecoder()],
     ["usdcMint", getAddressDecoder()],
     ["feeVaultTokenBump", getU8Decoder()],
+    ["fornada", getFornadaLimitsDecoder()],
   ]);
 }
 

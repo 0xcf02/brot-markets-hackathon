@@ -2,7 +2,7 @@
  * Purpose: the exact data size of every instruction the summary describes, discriminator included, from the generated
  *          decoders, so a summary never describes bytes the program would refuse as `BadInstructionData`. An
  *          instruction with no size here is never trusted (the stubs, until their sprint writes their summary).
- * Version: 0.1.1 (Sprint 26: the added prizes; 0.1.0, Sprint 27: moved out of ./summary-other.ts, which re-exports it;
+ * Version: 0.1.2 (Sprint 30: the Fornada; 0.1.1, Sprint 26: the added prizes; 0.1.0, Sprint 27: moved out of ./summary-other.ts, which re-exports it;
  *          the seeder and the vouchers)
  * Sprint:  05 (SDK); the scaffold of Sprints 14–15 (2026-10-13); 14 (lane L14B); 15 (lane L15); 23; 24; 25; 26; 27
  */
@@ -65,4 +65,10 @@ export const DATA_SIZE: Partial<Record<B, number>> = {
   [B.AdminSetUsdc]: G.getAdminSetUsdcInstructionDataDecoder().fixedSize,
   // Sprint 29b: an escrow paid out (V1).
   [B.EscrowRelease]: G.getEscrowReleaseInstructionDataDecoder().fixedSize,
+  // Sprint 30: the Fornada (V1, said by ./summary-fornada.ts).
+  [B.FornadaCreate]: G.getFornadaCreateInstructionDataDecoder().fixedSize,
+  [B.FornadaBuyTicket]: G.getFornadaBuyTicketInstructionDataDecoder().fixedSize,
+  [B.FornadaSettle]: G.getFornadaSettleInstructionDataDecoder().fixedSize,
+  [B.FornadaSettleTicket]: G.getFornadaSettleTicketInstructionDataDecoder().fixedSize,
+  [B.FornadaClose]: G.getFornadaCloseInstructionDataDecoder().fixedSize,
 };
