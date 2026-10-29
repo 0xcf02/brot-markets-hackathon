@@ -4,9 +4,10 @@
  *          the first one, then each landed transaction through `getTransaction`, decoded by the SDK under its four
  *          decoder rules. Only the events the points rule reads are kept, each once. In memory: a restart reads the
  *          history again, and nothing about a visitor is ever stored.
- * Version: 0.4.0 (Sprint 16, the review's F1: every transaction version the cluster serves, and one it cannot return
- *          in a version this client reads skipped at once and counted; 0.3.0, a 429 spends no try)
- * Sprint:  13 (site: ranking, notices and copy); the 429 fix after the 2026-10-13 release; 16
+ * Version: 0.4.1 (Sprint 34: `VoucherUsed` kept for the leaderboard; 0.4.0, Sprint 16, the review's F1: every
+ *          transaction version the cluster serves, and one it cannot return in a version this client reads skipped at
+ *          once and counted; 0.3.0, a 429 spends no try)
+ * Sprint:  13 (site: ranking, notices and copy); the 429 fix after the 2026-10-13 release; 16; 34
  *
  * Incremental: a refresh asks only for signatures newer than the newest one listed (`until`), paging back until a page
  * comes back empty, and remembers every signature listed, so a node that ignores `until` costs a re-listing but never a
@@ -35,10 +36,14 @@ import {
   type SolanaRpc,
 } from "@brot/sdk/read";
 
-/** The events the points rule reads (`pointsTable`, `finalResults`); `CampaignOpened` splits a reused address. */
+/**
+ * The events the points rule reads (`pointsTable`, `finalResults`); `CampaignOpened` splits a reused address. Since
+ * Sprint 34 `VoucherUsed` too: the leaderboard reads a voucher join as its baker's entry (leaderboard.ts).
+ */
 const KEPT = new Set([
   "CampaignOpened",
   "EntryAdded",
+  "VoucherUsed",
   "LateTallied",
   "CampaignResolved",
   "CampaignVoided",

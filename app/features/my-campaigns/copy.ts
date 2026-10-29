@@ -1,14 +1,19 @@
 /**
  * Purpose: the words of "My campaigns" (D-m vocabulary; English per L-01): the wallet prompt, the invitation a wallet
  *          that never opened a campaign reads (what opening costs, what the creator gets and when it gets nothing, as
- *          BP v0.0.4 and the fee page say it: 1% of all the entries when the pot splits, in SOL), the creator's three
- *          figures, its periods (UTC) and their chart, each campaign's entries, prize and 1%, and a live campaign's
- *          countdown. An example is called an example; nothing is promised. The periods' last line is "Net", what came
- *          back minus what opening cost: P1 §4.6's copy rule keeps the words of gain off the site, and it is often
- *          below zero.
- * Version: 0.2.1 (the team panel's chart and tabs; 0.2.0, the periods, the estimate and the countdown)
- * Sprint:  the creator's page (after Sprint 19's creation box)
+ *          the fee page says it: the tier's share of all the entries when the pot splits, in SOL, in the config's own
+ *          terms once read), the creator's three figures, its periods (UTC) and their chart, each campaign's entries,
+ *          prize and share, and a live campaign's countdown. An example is called an example; nothing is promised. The
+ *          periods' last line is "Net", what came back minus what opening cost: P1 §4.6's copy rule keeps the words of
+ *          gain off the site, and it is often below zero. No rate is written here (Sprint 34): each is passed in.
+ * Version: 0.3.0 (Sprint 34: the tiers' and the campaign's rates; 0.2.1, the team panel's chart and tabs)
+ * Sprint:  the creator's page (after Sprint 19's creation box); 34
  */
+import { pct } from "../entry/copy";
+
+/** The config's tiers as the page says them (home/copy.ts `tierSpans`); `null` until the config is read. */
+type Spans = { price: string; prize: string } | null;
+
 export const MC = {
   /** The eyebrow above the title, as on "My entries". */
   kicker: "Your wallet · devnet",
@@ -24,35 +29,40 @@ export const MC = {
   readingHistory: "Looking through this wallet's history for campaigns it opened that are already closed…",
   open: "Open a campaign",
   openAnother: "Open another campaign",
-  howPaid: "How the 1% is paid",
+  howPaid: "How the creator share is paid",
 
   empty: {
-    title: "Open a campaign. Keep 1% of its entries.",
-    text: "Ask a YES or NO question that an on-chain account answers by a deadline. Your opening puts a prize in the pot, bakers enter on YES or NO, and when the pot splits the program sends your wallet 1% of all the entries. There is no cap on the pot.",
+    title: "Open a campaign. Keep a share of its entries.",
+    text: "Ask a YES or NO question that an on-chain account answers by a deadline. Your opening puts a prize in the pot, bakers enter on YES or NO, and when the pot splits the program sends your wallet your tier's share of all the entries. There is no cap on the pot.",
     say: "Pick a question. I'll read the answer.",
-    stepsTitle: "How a creator's 1% comes in",
-    steps: [
+    stepsTitle: "How a creator's share comes in",
+    steps: (t: Spans) =>
       [
-        "Pick what the chain reads",
-        "A price, a token's supply, a pool, a launch curve: you choose the account and the target, the site writes the sentence, and the program reads the answer.",
-      ],
-      [
-        "Put up the prize",
-        "Opening costs US$500 in SOL at Pyth's price. 90% goes into the pot as a prize on neither side; Brot keeps 10%.",
-      ],
-      [
-        "Bakers enter, you keep 1%",
-        "Every entry grows the pot. When YES or NO wins and the losing side can pay it and Brot's 10%, 1% of all the entries goes to your wallet.",
-      ],
-    ] as const,
-    example: (entered: string, share: string) =>
-      `An example, not a promise: bakers enter ${entered} SOL in all and the pot splits; your 1% is ${share} SOL.`,
+        [
+          "Pick what the chain reads",
+          "A price, a token's supply, a pool, a launch curve: you choose the account and the target, the site writes the sentence, and the program reads the answer.",
+        ],
+        [
+          "Put up the prize",
+          t
+            ? `Opening costs ${t.price} in SOL at Pyth's price, by tier: Loaf, Batch or Bakery. ${t.prize} of it goes into the pot as a prize on neither side; Brot keeps the rest.`
+            : "Opening costs your tier's price in SOL at Pyth's price: Loaf, Batch or Bakery. The tier's prize share goes into the pot as a prize on neither side; Brot keeps the rest.",
+        ],
+        [
+          "Bakers enter, you keep your share",
+          "Every entry grows the pot. When YES or NO wins and the losing side can pay it and Brot's fee, your tier's share of all the entries goes to your wallet.",
+        ],
+      ] as const,
+    example: (entered: string, share: string, shareBps: number) =>
+      `An example, not a promise: bakers enter ${entered} SOL in all and the pot splits; at a ${pct(shareBps)} share, yours is ${share} SOL.`,
     fineTitle: "Before you open",
-    fine: [
-      "Your 1% matches what you paid to open only once the entries reach 100 times that amount.",
-      "No 1% when the pot is refunded (one side only, or a losing side too small) or the campaign is voided. The prize then comes back to you.",
-      "The campaign's page tells bakers that whoever opened it can control the result, and shows any entry your wallet makes.",
-    ] as const,
+    /** `shareBps`: the first tier's share, from the config (or its default until read). */
+    fine: (shareBps: number) =>
+      [
+        `At a ${pct(shareBps)} share, it matches what you paid to open only once the entries reach about ${Math.ceil(10_000 / Math.max(shareBps, 1)).toLocaleString("en-US")} times that amount.`,
+        "No share when the pot is refunded (one side only, or a losing side too small) or the campaign is voided. The prize then comes back to you.",
+        "The campaign's page tells bakers that whoever opened it can control the result, and shows any entry your wallet makes.",
+      ] as const,
     olderNote: (n: number) =>
       `Only this wallet's last ${n} transactions were read. A campaign you opened earlier and that is already closed may be further back.`,
     older: "Read older transactions",
@@ -64,11 +74,11 @@ export const MC = {
     openedNote: (live: number, answered: number) => `${live} live now · ${answered} answered`,
     entries: "Entries in your campaigns",
     entriesNote: "All time, YES and NO together; the prize is not counted.",
-    estimate: (sol: string) => `≈ ${sol} SOL your 1%`,
-    estimateNote: " ≈ is your 1% if every live pot split now: an estimate.",
+    estimate: (sol: string) => `≈ ${sol} SOL your share`,
+    estimateNote: " ≈ is your share if every live pot split now: an estimate.",
     uncounted: (n: number) =>
       ` ${n} closed ${n === 1 ? "campaign is" : "campaigns are"} not counted: the account is gone once every payout went out.`,
-    share: "Your 1%, received, all time",
+    share: "Your share, received, all time",
     shareWaiting: (sol: string) => `${sol} SOL more waiting for payout.`,
     shareNone: "Paid when a pot splits.",
   },
@@ -77,8 +87,8 @@ export const MC = {
     title: "By period",
     hint: "UTC; weeks start on Monday",
     blocks: { day: "Today", week: "This week", month: "This month", all: "All time" },
-    rows: { entries: "Entries in your campaigns", share: "Your 1%, received", paid: "Paid to open", net: "Net" },
-    net: "Net is what came back to your wallet (your 1%, and a returned prize and opening fee) minus what opening cost. Account deposits are left out: they come back when a campaign closes.",
+    rows: { entries: "Entries in your campaigns", share: "Your share, received", paid: "Paid to open", net: "Net" },
+    net: "Net is what came back to your wallet (your share, and a returned prize and opening fee) minus what opening cost. Account deposits are left out: they come back when a campaign closes.",
     entriesLoading: "Reading the entries by period…",
     entriesDown: "Entries by period come from the indexer, which is not answering right now.",
     unknown: (n: number) => `${n} of your campaigns ${n === 1 ? "is" : "are"} not in the indexer yet.`,
@@ -87,7 +97,7 @@ export const MC = {
   chart: {
     measures: [
       { id: "volume", label: "Volume", title: "Volume", unit: "SOL entered into your campaigns, both sides" },
-      { id: "share", label: "Your 1%", title: "Your 1%", unit: "SOL of your 1% received" },
+      { id: "share", label: "Your share", title: "Your share", unit: "SOL of your share received" },
       { id: "bakers", label: "Bakers", title: "Bakers", unit: "wallets that entered your campaigns" },
     ],
     periods: [
@@ -95,7 +105,7 @@ export const MC = {
       { id: "week", label: "Week", per: "per week", running: "this week so far" },
       { id: "day", label: "Day", per: "per day", running: "today so far" },
     ],
-    shareMore: "your 1% received",
+    shareMore: "your share received",
     caption: (running: string) => `UTC · the hatched bar is ${running}, still running.`,
   },
   clock: {
@@ -111,7 +121,7 @@ export const MC = {
   noLive: "Nothing live right now.",
   noAnswered: "Nothing answered yet.",
 
-  facts: { entries: "Entries", prize: "Prize", share: "Your 1%" },
+  facts: { entries: "Entries", prize: "Prize", share: "Your share" },
   noEntries: "None yet",
   sides: (yes: string, no: string) => `YES ${yes} · NO ${no} SOL`,
   prize: {
@@ -125,7 +135,7 @@ export const MC = {
   share: {
     team: "None: team campaign",
     live: (sol: string) => `About ${sol} SOL if the pot splits now (an estimate)`,
-    liveEmpty: "1% of the entries, if the pot splits",
+    liveEmpty: (shareBps: number) => `${pct(shareBps)} of the entries, if the pot splits`,
     none: "None: refunded or voided",
     due: (sol: string) => `${sol} SOL · waiting for payout`,
     reserved: (sol: string) => `${sol} SOL · kept in the vault for you`,

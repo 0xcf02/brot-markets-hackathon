@@ -3,8 +3,10 @@
  *          the entry returns or is owed, what it received (from the settlement events), and for the campaign's creator
  *          the 1% and any prize or opening fee returned, with "Receive" only for a reserved share. Amounts owed or
  *          received are exact to the lamport; estimates say so.
- * Version: 0.1.0
- * Sprint:  12 (site: my entries and campaign states)
+ *          Since Sprint 34 the Turbo rows: what was paid on top, and the Turbo part of what reached the baker; and the
+ *          part a voucher paid, which was never the baker's.
+ * Version: 0.2.1 (Sprint 34's review: the voucher's part; 0.2.0, the Turbo rows)
+ * Sprint:  12 (site: my entries and campaign states); 34
  */
 "use client";
 
@@ -13,6 +15,7 @@ import Link from "next/link";
 import { StateChip } from "@/components/ui/state-chip";
 import { ClaimButton } from "@/features/claim/claim-button";
 import { sol4 } from "@/features/entry/amount";
+import { TURBO } from "@/features/entry/copy-turbo";
 import { exactSol, OPENER, WAITING, YOURS } from "@/features/campaign-page/copy-states";
 import type { YourPayout } from "@/features/campaign-page/states";
 import { MINE } from "./copy";
@@ -73,7 +76,22 @@ export function EntryRow({ row, onChange }: { row: Row; onChange: () => void }) 
         <p className="m-0 font-semibold">{row.title}</p>
       )}
       {sides ? <p className="m-0 text-sm">{MINE.youEntered(sides)}</p> : null}
+      {row.sides.voucher ? (
+        <p className="m-0 text-xs text-muted tabular-nums" data-row="voucher-part">
+          {MINE.byVoucher(exactSol(row.sides.voucher))}
+        </p>
+      ) : null}
+      {row.sides.turbo ? (
+        <p className="m-0 text-xs text-muted tabular-nums" data-row="turbo-paid">
+          {TURBO.rowPaid(exactSol(row.sides.turbo))}
+        </p>
+      ) : null}
       {payout ? <p className="m-0 text-sm tabular-nums">{payout}</p> : null}
+      {row.received.turbo > 0n ? (
+        <p className="m-0 text-xs text-muted tabular-nums" data-row="turbo-back">
+          {TURBO.rowBack(exactSol(row.received.turbo))}
+        </p>
+      ) : null}
       {row.state === "closedAccount" ? <p className="m-0 text-xs text-muted">{MINE.closedText}</p> : null}
       {row.received.shareAtClose ? (
         <p className="m-0 text-sm tabular-nums">{OPENER.atClose(exactSol(row.received.asCreator))}</p>

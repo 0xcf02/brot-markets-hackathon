@@ -59,8 +59,8 @@ export type CampaignList = {
 
 export type ListQuery = { state?: ListState; limit?: number; offset?: number };
 
-/** One wallet's line of the devnet leaderboard (Sprint 13): its rank, points and the campaigns it entered. */
-export type PointsLine = { rank: number | null; wallet: string; points: number; entered: number };
+/** One wallet's line of the devnet leaderboard (Sprint 13): its rank and points; no count of campaigns entered (2026-10-29). */
+export type PointsLine = { rank: number | null; wallet: string; points: number };
 
 export type Leaderboard = {
   as_of_slot: string;

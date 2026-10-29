@@ -1,5 +1,5 @@
 /**
- * Purpose: the read API's routes, all GET (HEAD too): /api/v1/health, /api/v1/campaigns (filtered, paged),
+ * Purpose: the read API's routes, all GET (HEAD too) but the Crumbs ones: /api/v1/health, /api/v1/campaigns (filtered, paged),
  *          /api/v1/campaigns/:address, since Sprint 13 /api/v1/leaderboard (leaderboard.ts), and since Sprint 08's
  *          second part /api/v1/names and /api/v1/price. Every answer is JSON with CORS for the site; errors are
  *          {"error": {"code", "message"}}, never a stack trace. Reads only what is in memory: the chain snapshot, the
@@ -11,11 +11,16 @@
  *          campaign carries its v5 fields and the team label the indexer decided at its opening (team-labels.ts; while
  *          it lags, the config's team now). The only wallet route is Sprint 08's `/api/v1/wallets/:address/entries`,
  *          forwarded to the indexer: public chain data, unchanged; no v5 field (no Crumbs, no `usd_micros` sum) is
- *          added to it, and a Crumbs balance is served by no route of this API.
- * Version: 0.6.0 (Sprint 31: the v5 fields, the indexer's label; 0.5.1, Sprint 23's review: the snapshot's team;
- *          0.5.0, the indexer's routes forwarded; 0.4.0, health.ts; 0.3.2, 2b; 0.3.1, names and price)
- * Sprint:  08 (indexer and API, hackathon MVP; the third part); 13; 23; 31
+ *          added to it. Since Sprint 34 a wallet's Crumbs reach its owner only through `POST /api/v1/crumbs/challenge`,
+ *          `/balance` and `/redeem` (and their CORS preflight, `OPTIONS`), forwarded to the ledger by crumbs-proxy.ts
+ *          with a salted key of the connection's address, never the address, a cookie or the browser's headers; the
+ *          proxy keeps only that key, for its minute's limit, and nothing here logs a wallet, an address or a body.
+ * Version: 0.7.1 (the review round: the Crumbs routes' own CORS and no-store on their refusals; 0.7.0, Sprint 34: the
+ *          Crumbs routes, the peer's address; 0.6.0, Sprint 31: the v5 fields, the indexer's
+ *          label; 0.5.1, Sprint 23's review; 0.5.0, the indexer's routes forwarded; 0.4.0, health.ts)
+ * Sprint:  08 (indexer and API, hackathon MVP; the third part); 13; 23; 31; 34
  */
+import { CRUMBS_ROUTE, crumbsFailure, crumbsPreflight, type CrumbsProxy } from "./crumbs-proxy";
 import { healthBody } from "./health";
 import type { Hidden } from "./hidden";
 import type { History } from "./history";
@@ -48,6 +53,8 @@ export type RouteOptions = {
   indexer?: IndexerProxy;
   /** Sprint 31: the indexer's team label of each opening; without it, a campaign is labelled from its origin alone. */
   labels?: TeamLabels;
+  /** Sprint 34: the forwarding of the Crumbs routes to the ledger; without it, they answer 503. */
+  crumbs?: CrumbsProxy;
 };
 
 /** A campaign's JSON: its account, the indexer's label of its opening and its open prizes. */
@@ -72,10 +79,11 @@ const fail = (status: number, code: string, message: string, cors: string) =>
 export function createHandler(store: Store, options: RouteOptions) {
   const board = options.history ? createBoard(options.history, options.hidden) : null;
   const handle = route(store, options, board);
-  // Any throw becomes the documented error shape, never a stack trace (the Sprint 08 security review, M2).
-  return async function safe(request: Request): Promise<Response> {
+  // Any throw becomes the documented error shape, never a stack trace (the Sprint 08 security review, M2). `peer` is the
+  // connection's address (Bun's `requestIP`), read by the Crumbs routes only.
+  return async function safe(request: Request, peer: string | null = null): Promise<Response> {
     try {
-      return await handle(request);
+      return await handle(request, peer);
     } catch {
       return fail(500, "internal", "the request could not be answered", options.corsOrigin);
     }
@@ -83,10 +91,18 @@ export function createHandler(store: Store, options: RouteOptions) {
 }
 
 function route(store: Store, options: RouteOptions, board: ReturnType<typeof createBoard> | null) {
-  return async function handle(request: Request): Promise<Response> {
+  return async function handle(request: Request, peer: string | null): Promise<Response> {
     const cors = options.corsOrigin;
-    if (request.method !== "GET" && request.method !== "HEAD") return fail(405, "method_not_allowed", "GET only", cors);
     const url = new URL(request.url);
+    const crumbs = url.pathname.match(CRUMBS_ROUTE);
+    if (crumbs) {
+      if (request.method === "OPTIONS") return crumbsPreflight(cors);
+      if (request.method !== "POST") return crumbsFailure(405, "method_not_allowed", "POST only", cors);
+      if (!options.crumbs)
+        return crumbsFailure(503, "ledger_unavailable", "Crumbs cannot be read from here right now", cors);
+      return options.crumbs(request, crumbs[1], peer, cors);
+    }
+    if (request.method !== "GET" && request.method !== "HEAD") return fail(405, "method_not_allowed", "GET only", cors);
     const snap = store.current();
     if (url.pathname === "/api/v1/health") return json(healthBody(store, options), snap ? 200 : 503, cors);
     if (url.pathname === "/api/v1/campaigns") {

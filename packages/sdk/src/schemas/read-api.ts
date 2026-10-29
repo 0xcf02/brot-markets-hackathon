@@ -3,10 +3,11 @@
  *          the campaign list and one campaign, the leaderboard, the names and the display price, as services/api serves
  *          them today; shared by the API's contract tests, the site and the app. The conventions are the indexer's
  *          (indexer.ts): lamports, slots and times as decimal strings, addresses base58, enums by name, errors as
- *          `ApiErrorSchema`. They describe what is served, so a change is only by adding fields (TP §6). Since Sprint 31
- *          a campaign carries the v5 fields of read-api-v5.ts.
- * Version: 0.2.0 (Sprint 31: the v5 fields, added)
- * Sprint:  08 (indexer, API, relay and points); 31 (the API DTOs)
+ *          `ApiErrorSchema`. They describe what is served, so a change is only by adding fields (TP §6), with one
+ *          recorded exception: a leaderboard row lost `entered` (Ronaldo, 2026-10-29), since `entered − points` counted a
+ *          wallet's campaigns that scored nothing. Since Sprint 31 a campaign carries the v5 fields of read-api-v5.ts.
+ * Version: 0.3.0 (Sprint 34: the leaderboard row without `entered`; 0.2.0, Sprint 31: the v5 fields, added)
+ * Sprint:  08 (indexer, API, relay and points); 31 (the API DTOs); 34
  */
 import { z } from "zod";
 
@@ -87,7 +88,6 @@ export const LeaderboardRowSchema = z.object({
   rank: z.number().int().min(1).nullable(),
   wallet: Address,
   points: z.number().int().min(0),
-  entered: z.number().int().min(1),
 });
 
 export const LeaderboardSchema = z.object({

@@ -3,8 +3,9 @@
  *          empty pot, L-05) and its total in SOL, the bar, the prize that belongs to no side, the whole pot, the number
  *          of entries, and the note an empty or one-sided pot needs. The wallet's own entry moved to payout-panel.tsx
  *          (Sprint 12).
- * Version: 0.2.0
- * Sprint:  11 (site: campaign page and entry); 12
+ *          Since Sprint 34 the added prizes' pot parts count in the pot, said apart.
+ * Version: 0.3.0 (Sprint 34: the added prizes)
+ * Sprint:  11 (site: campaign page and entry); 12; 34
  */
 import { Vault } from "lucide-react";
 
@@ -12,12 +13,14 @@ import { SplitBar } from "@/components/ui/split-bar";
 import { sol4 } from "@/features/entry/amount";
 import { chance } from "@/features/entry/estimate";
 import { POT } from "./copy";
+import { SPONSOR } from "./copy-v5";
 import type { PageData } from "./load";
 
 export function PotPanel({ data }: { data: PageData }) {
   const c = data.campaign;
   const odds = chance(c.poolYes, c.poolNo);
-  const pot = c.poolYes + c.poolNo + c.prizeLamports;
+  // Sprint 34: the added prizes' pot parts are in the pot too (R in a split), apart from the opening's prize.
+  const pot = c.poolYes + c.poolNo + c.prizeLamports + c.sponsorPrizeLamports;
   const open = data.view.state === "Open";
   const note = !open
     ? null
@@ -48,8 +51,9 @@ export function PotPanel({ data }: { data: PageData }) {
       <SplitBar yes={Number(c.poolYes)} no={Number(c.poolNo)} prize={Number(c.prizeLamports)} />
       <p className="cp-prize">
         {c.prizeLamports > 0n ? <span className="cp-swatch" aria-hidden="true" /> : null}
-        {c.prizeLamports > 0n ? POT.prize(sol4(c.prizeLamports)) : POT.noPrize}
+        {c.prizeLamports > 0n ? POT.prize(sol4(c.prizeLamports)) : c.creditUsed ? SPONSOR.creditNoPrize : POT.noPrize}
       </p>
+      {c.sponsorPrizeLamports > 0n ? <p className="cp-prize">{SPONSOR.added(sol4(c.sponsorPrizeLamports))}</p> : null}
       <p className="cp-total">
         <span>{POT.pot}</span>
         <b className="num">{sol4(pot)} SOL</b>

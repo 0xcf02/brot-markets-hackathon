@@ -4,13 +4,12 @@
  *          none (K-11). Two columns on a wide screen, the panel sticky on the right; under 860 px one column in the
  *          spec's phone order, so the reading order follows what is seen. Everything reads the chain through the SDK.
  *          A graduation campaign's title and header name its curve by its token's ticker (curve-names.tsx).
- * Version: 0.3.3 (the curve named; 0.3.2, the UI overhaul: the heading asks the sentence, the reads after a landing;
- *          0.3.0, Sprint 13: "Report this campaign" in every state, C-10; 0.2.0, Sprint 12's states)
- * Sprint:  11 (site: campaign page and entry); 12 (site: my entries and campaign states); 13
+ * Version: 0.4.0 (Sprint 34: the added prizes, the flags, the cancel, a voucher, an old program's id; 0.3.3, the curve)
+ * Sprint:  11 (site: campaign page and entry); 12 (site: my entries and campaign states); 13; 34
  */
 "use client";
 
-import { useContext, useState, useSyncExternalStore } from "react";
+import { useContext, useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
 
 import { EmptyState } from "@/components/ui/empty-state";
@@ -23,6 +22,11 @@ import { SolBalance } from "@/features/wallet/sol-balance-provider";
 import { ReportCampaign } from "@/features/report/report-campaign";
 import type { Unlisted } from "@/features/report/unlisted";
 import { ActivityPanel } from "./activity-panel";
+import { SideExtras } from "./side-extras";
+import { flagContextOf } from "./flags";
+import { OldProgramNotice } from "./old-program-notice";
+import { SponsorPanel } from "./sponsor-panel";
+import { useSponsors } from "./use-sponsors";
 import { CampaignHeader } from "./campaign-header";
 import { PAGE } from "./copy";
 import { campaignIdFrom, type PageData } from "./load";
@@ -32,21 +36,9 @@ import { proofOf } from "./proof";
 import { ProofPanel } from "./proof-panel";
 import { RecheckPanel } from "./recheck-panel";
 import { Report, StatePanel } from "./state-panel";
+import { usePhone } from "./use-phone";
 import { useCampaignPage, useEntriesAllowed, useSettle, type PageState } from "./use-campaign-page";
 import { noteFor, type VoidNote } from "./void-note";
-
-const PHONE = "(max-width: 860px)";
-const subscribe = (notify: () => void) => {
-  const query = matchMedia(PHONE);
-  query.addEventListener("change", notify);
-  return () => query.removeEventListener("change", notify);
-};
-const usePhone = () =>
-  useSyncExternalStore(
-    subscribe,
-    () => matchMedia(PHONE).matches,
-    () => false,
-  );
 
 const sentenceInput = (data: PageData, accountName: string | null): SentenceInput => ({
   kind: ReaderKind[data.campaign.kind],
@@ -88,6 +80,7 @@ export function CampaignPage({
   const pool = curvePoolOf(state);
   const nameOf = useCurveNames(pool ? [pool] : []);
   const curve = pool ? nameOf(pool) : null;
+  const sponsors = useSponsors(state.status === "ready" ? state.data.address : null, round);
 
   if (state.status === "loading") {
     return (
@@ -111,7 +104,10 @@ export function CampaignPage({
         {PAGE.closedAccountText}
       </EmptyState>
     ) : (
-      <EmptyState title={PAGE.notFound}>{PAGE.notFoundText(idParam)}</EmptyState>
+      <EmptyState title={PAGE.notFound}>
+        {PAGE.notFoundText(idParam)}
+        <OldProgramNotice id={id} />
+      </EmptyState>
     );
   }
   if (state.status === "error") {
@@ -125,11 +121,23 @@ export function CampaignPage({
   // While an entry is under way the panel stays, so its result shows even if entries close meanwhile.
   const taking = (data.view.state === "Open" && allowed === true) || busy;
   const question = questionOf(sentenceInput(data, curve));
+  const flags = sponsors ? flagContextOf(data.campaign, data.config, sponsors.map((s) => String(s.sponsor))) : null;
   const blocks = {
     head: <CampaignHeader key="head" data={data} proof={proof} sentence={question} accountName={curve} />,
     proof: <ProofPanel key="proof" data={data} proof={proof} />,
     pot: <PotPanel key="pot" data={data} />,
-    activity: <ActivityPanel key="activity" campaign={data.address} round={round} />,
+    activity: <ActivityPanel key="activity" campaign={data.address} round={round} flags={flags} />,
+    sponsors: (
+      <SponsorPanel
+        key="sponsors"
+        data={data}
+        sponsors={sponsors}
+        wallet={wallet}
+        question={question}
+        onSent={landed}
+      />
+    ),
+    cancel: <SideExtras key="cancel" data={data} wallet={wallet} onSent={landed} />,
     recheck: <RecheckPanel key="recheck" data={data} proof={proof} />,
     panel: taking ? (
       <EntryPanel
@@ -167,7 +175,9 @@ export function CampaignPage({
         {[
           blocks.head,
           blocks.pot,
+          blocks.sponsors,
           blocks.panel,
+          blocks.cancel,
           blocks.mine,
           blocks.proof,
           blocks.activity,
@@ -181,9 +191,9 @@ export function CampaignPage({
     <div className="cp-cols">
       <div className="cp-main">
         {stale}
-        {[blocks.head, blocks.proof, blocks.pot, blocks.activity, blocks.recheck, blocks.report]}
+        {[blocks.head, blocks.proof, blocks.pot, blocks.sponsors, blocks.activity, blocks.recheck, blocks.report]}
       </div>
-      <div className="cp-side">{[blocks.panel, blocks.mine]}</div>
+      <div className="cp-side">{[blocks.panel, blocks.cancel, blocks.mine]}</div>
     </div>
   );
 }

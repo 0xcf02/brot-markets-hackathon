@@ -7,8 +7,8 @@
  *          Then through a whole cycle on LiteSVM, read the way the page reads it: the creator's share is waiting while
  *          settling and received once paid, the closed campaign's pot is counted apart, and a baker sees the invitation.
  *          Filter: `bun test tests/ -t "my campaigns"`.
- * Version: 0.1.0
- * Sprint:  the creator's page (after Sprint 19's creation box)
+ * Version: 0.1.1 (Sprint 34: the example takes its share rate)
+ * Sprint:  the creator's page (after Sprint 19's creation box); 34
  */
 import { afterEach, describe, expect, test } from "bun:test";
 import { createSolanaRpc } from "@solana/kit";
@@ -114,7 +114,7 @@ describe("my campaigns", () => {
 
   test("the invitation's example is the program's arithmetic: 250 SOL entered, 2.5 SOL", () => {
     expect(shareOf(EXAMPLE_ENTRIES, ONE_PERCENT_BPS)).toBe(2_500_000_000n);
-    expect(MC.empty.example("250", "2.5")).toContain("An example, not a promise");
+    expect(MC.empty.example("250", "2.5", ONE_PERCENT_BPS)).toContain("An example, not a promise");
   });
 });
 

@@ -16,6 +16,7 @@ import { valueText } from "../campaign-page/format";
 import { curveTarget, ifResolvedNow, type AccountState } from "./account-check";
 import type { BoxCheck } from "./check";
 import { PREVIEW } from "./copy";
+import { CREDIT } from "./copy-v5";
 import { MONEY } from "./copy-money";
 import { accountOf, parseTarget, resolveDeadline, type Draft } from "./draft";
 import { creatorCanPush, templateOf } from "./kinds";
@@ -130,20 +131,19 @@ export function previewFacts(a: Inputs): PreviewFacts {
     : null;
   const config = world?.config;
   const q = check?.quote ?? null;
-  // The tier chosen (Sprint 24): a Batch shows 80/20 and 1.2%, a Bakery 75/25 and 1.5%.
+  // The tier chosen, its split and share from the config's table (Sprint 24; Sprint 34: no number here).
   const terms = config ? shownTerms(config, check?.args?.tier) : null;
   const split = q && terms ? usdSplit(q.openingUsd, terms.prizeBps) : null;
-  const team = check?.isTeam ?? false;
-  // Free only for a team key; a paid opening shows its quote, or "not priced yet" (the reviews, M1).
-  const opening = team
-    ? MONEY.free
+  // Sprint 34: free only with a Levain credit; a paid opening shows its quote, or "not priced yet" (the reviews, M1).
+  const opening = draft.credit
+    ? CREDIT.free
     : q && split
       ? PREVIEW.opening(exactSol(q.paid), split.total, split.prize, split.fee)
       : MONEY.notPriced;
   const money = [
     opening,
-    ...(q && !team ? [PREVIEW.most(exactSol(q.maxLamports))] : []),
-    MONEY.onEntries(pct(config?.params.feeBps ?? 1_000), team ? null : pct(terms?.creatorShareBps ?? 100)),
+    ...(q && !draft.credit ? [PREVIEW.most(exactSol(q.maxLamports))] : []),
+    MONEY.onEntries(pct(config?.params.feeBps ?? 1_000), pct(terms?.creatorShareBps ?? 100)),
   ];
   const args = check?.args ?? null;
   const card: Card | null = args
@@ -154,8 +154,8 @@ export function previewFacts(a: Inputs): PreviewFacts {
         title: sentenceOf(input),
         asset: feed?.symbol ?? null,
         creator: a.wallet,
-        team,
-        prize: q?.prize ?? 0n,
+        team: false,
+        prize: draft.credit ? 0n : (q?.prize ?? 0n),
         opensAt: world?.clock.unixTimestamp ?? null,
         entriesClose,
       })
@@ -192,10 +192,10 @@ export function previewFacts(a: Inputs): PreviewFacts {
     deadlineAt,
     entriesClose,
     creatorNotice: creatorCanPush(draft.kind),
-    othersCanPush: draft.kind === "price" || team ? null : PREVIEW.othersCanPush[draft.kind],
+    othersCanPush: draft.kind === "price" ? null : PREVIEW.othersCanPush[draft.kind],
     card,
     money,
-    team,
+    team: false,
     epochKind: t.epoch,
   };
 }

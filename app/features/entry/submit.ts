@@ -29,7 +29,8 @@ import {
 import { watchPending, WatchStopped, type Sides, type WatchOptions } from "./watch";
 
 export type ReadyJoin = Extract<PreparedJoin, { ok: true }>;
-export type EntryChoice = { campaign: string; baker: string; side: EntrySide; amount: bigint };
+/** `turbo`: Sprint 34, the join carries Turbo (`prepareJoin({ turbo })`). */
+export type EntryChoice = { campaign: string; baker: string; side: EntrySide; amount: bigint; turbo?: boolean };
 
 /** A blockhash lives this many blocks: a wallet that signs a newer one can land up to this far past its answer. */
 export const BLOCKHASH_LIFE = 150n;
@@ -52,6 +53,7 @@ export function prepareEntry(
     campaign: address(a.campaign),
     side: sideOf(a.side),
     amount: a.amount,
+    turbo: a.turbo ?? false,
     expectedEntryTotal: a.expectedEntryTotal,
     slippageBps: FLOOR_BPS,
     deploySlot: a.deploySlot,
@@ -79,6 +81,7 @@ export function pendingOf(ready: ReadyJoin, choice: EntryChoice, previous: Pendi
     baker: choice.baker,
     side: choice.side,
     amount: choice.amount.toString(),
+    turbo: choice.turbo ?? false,
     expectedEntryTotal: ready.expectedEntryTotal.toString(),
     lastValidBlockHeight: lastValid,
     deadline: lastValid,
