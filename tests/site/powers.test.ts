@@ -134,6 +134,8 @@ describe("powers table", () => {
       "settlement/entry_read": null,
       "settlement/close_tokens": null,
       "vouchers/voucher_tokens": null,
+      // Sprint 29b: any wallet pays an escrow out, to its recipient's own ATA; it chooses no amount or destination.
+      "settlement/escrow_release": "Resolve, settle and pay",
     };
     // A stub that refuses every call until its lane, which maps it above and names its power in content/powers.md (a
     // new row needs the founders).

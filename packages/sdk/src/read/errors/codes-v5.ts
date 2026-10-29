@@ -1,10 +1,10 @@
 /**
  * Purpose: the scaffold's error codes, 6189 to 6224 (V5-PROGRAM-SPEC section 7), in error.rs's order, and 6250 since
  *          Sprint 25, 6251 and 6252 since the founders' rules of 2026-10-26, 6253 and 6254 since Sprint 27, 6255 since
- *          Sprint 26, 6256 and 6257 since Sprint 28, 6264 to 6269 since Sprint 29. ./codes.ts appends them to `BROT_ERROR_CODES`;
+ *          Sprint 26, 6256 and 6257 since Sprint 28, 6264 to 6269 since Sprint 29, 6270 to 6273 since Sprint 29b. ./codes.ts appends them to `BROT_ERROR_CODES`;
  *          tests/sdk/contract-source.test.ts and tests/brot/idl.test.ts compare the whole map with error.rs and the IDL.
- *          6225 to 6249 are kept for the Fornada (V1); the next code is 6270.
- * Version: 0.0.7 (Sprint 29: 6264 to 6269, USDC and co-creators; 0.0.6, Sprint 28: 6256 `TurboPayoutOutsideShare`, 6257 `TurboRefundNotExact`; 0.0.5, Sprint 26: 6255
+ *          6225 to 6249 are kept for the Fornada (V1); the next code is 6274.
+ * Version: 0.0.8 (Sprint 29b: 6270 and 6271, the escrow; 6219 retired; 0.0.7, Sprint 29: 6264 to 6269, USDC and co-creators; 0.0.6, Sprint 28: 6256 `TurboPayoutOutsideShare`, 6257 `TurboRefundNotExact`; 0.0.5, Sprint 26: 6255
  *          `JudgeAddsNoPrize`; 0.0.4, Sprint 27: 6253 `VoucherToFeeNotExact`, 6254
  *          `VoucherForItsLoader`; 0.0.3, 2026-10-26: 6251 `AdminOpensNoCampaign`, 6252 `RoleOverlap`; 0.0.2, Sprint 25:
  *          6250)
@@ -41,6 +41,7 @@ export const CODES_V5 = {
   VoucherNotExpired: 6216,
   VoucherBelowMinEntry: 6217,
   VoucherMismatch: 6218,
+  // Retired on 2026-10-29 (the mint is changeable): never returned, never reused.
   UsdcAlreadySet: 6219,
   UsdcNotSet: 6220,
   TokenTailMissing: 6221,
@@ -68,4 +69,10 @@ export const CODES_V5 = {
   CoCreatorNotAllowed: 6267,
   RecipientTokenUnusable: 6268,
   CurrencyUnknown: 6269,
+  // Sprint 29b (spec 1.0.6 section 5.13, V1): the escrow of a payout to a frozen or given-away token account.
+  EscrowRequired: 6270,
+  EscrowRentUnavailable: 6271,
+  // Sprint 29b's review round: a frozen escrow; a USDC voucher of another mint.
+  EscrowFrozen: 6272,
+  VoucherMintMismatch: 6273,
 } as const;

@@ -4,7 +4,8 @@
  *          authority or the admin (`voucher_load`), spent by its baker as an entry (`user_join_with_voucher`), and
  *          reclaimed for its loader once expired (`voucher_reclaim`), or for the fee vault once that loader no longer holds
  *          the role (spec 1.0.5, Sprint 26).
- * Version: 0.2.0 (Sprint 29: USDC: the seeder's and the voucher's token tails, `voucher_load`'s currency; 0.1.1,
+ * Version: 0.2.1 (Sprint 29b: the reclaim's escrow slots, the fee vault's token account of the voucher's mint; 0.2.0,
+ *          Sprint 29: USDC: the seeder's and the voucher's token tails, `voucher_load`'s currency; 0.1.1,
  *          Sprint 26: `voucher_reclaim` with the config and the fee vault)
  * Sprint:  27 (seeders, USD at entry and vouchers); 26; 29
  *
@@ -29,7 +30,16 @@ import {
   vaultAddress,
   voucherAddress,
 } from "../../read/pdas";
-import { ataAddress, campaignTail, feeVaultToken, heldToken, plainTail, withAccounts, type Usdc } from "./token-tail";
+import {
+  ataAddress,
+  campaignTail,
+  escrowSlots,
+  feeVaultToken,
+  heldToken,
+  plainTail,
+  withAccounts,
+  type Usdc,
+} from "./token-tail";
 
 /** The slots every join shares, derived for one baker's `joinIndex`-th join in `campaign`. */
 async function joinSlots(baker: TransactionSigner, campaign: Address, metricAccount: Address, joinIndex: number) {
@@ -152,10 +162,11 @@ export async function buildVoucherReclaim(a: {
   voucher: Address;
   loader: Address;
   /**
-   * Sprint 29: a USDC voucher's mint, and where its units go: the loader's ATA while it still holds the role, the fee
-   * vault's token account otherwise (`toFeeVault`), as the program decides from the config.
+   * Sprint 29: a USDC voucher's mint (its token account's), and where its units go: the loader's ATA while it still
+   * holds the role, the fee vault's token account otherwise (`toFeeVault`), as the program decides from the config.
+   * Sprint 29b: `escrow`, the loader's ATA frozen or given away, so the units move into its escrow of the voucher.
    */
-  usdc?: Usdc & { toFeeVault: boolean };
+  usdc?: Usdc & { toFeeVault: boolean; escrow?: boolean };
 }): Promise<Instruction> {
   const ix = getVoucherReclaimInstruction({
     voucher: a.voucher,
@@ -164,6 +175,7 @@ export async function buildVoucherReclaim(a: {
     feeVault: await feeVaultAddress(),
   });
   if (!a.usdc) return ix;
-  const to = a.usdc.toFeeVault ? await feeVaultToken() : await ataAddress(a.loader, a.usdc.mint);
-  return withAccounts(ix, plainTail(a.usdc, [await heldToken(a.voucher), to]));
+  const to = a.usdc.toFeeVault ? await feeVaultToken(a.usdc.mint) : await ataAddress(a.loader, a.usdc.mint);
+  const slots = await escrowSlots(a.voucher, a.usdc.mint, a.usdc.escrow && !a.usdc.toFeeVault ? [a.loader] : []);
+  return withAccounts(ix, [...plainTail(a.usdc, [await heldToken(a.voucher), to]), ...slots]);
 }

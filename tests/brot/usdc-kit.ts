@@ -2,8 +2,8 @@
  * Purpose: the test kit's USDC (Sprint 29, V5-PROGRAM-SPEC section 5.13): a test mint of six decimals and token
  *          accounts written straight into LiteSVM (never on devnet), a token account frozen or closed in place, the
  *          token balances read back, and `admin_set_usdc` built by hand from the program's slot order.
- * Version: 0.0.1
- * Sprint:  29 (USDC and co-creators, in the audited code and switched off)
+ * Version: 0.0.2 (Sprint 29b: the fee vault's token account per mint)
+ * Sprint:  29 (USDC and co-creators, in the audited code and switched off); 29b
  *
  * The SPL Token program LiteSVM loads runs every `TransferChecked`, `InitializeAccount3` and `CloseAccount` the
  * program makes; only the starting balances are written by hand, so no mint authority signs a test.
@@ -35,9 +35,9 @@ export const ATA_PROGRAM = "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL" as Add
 /** `["vault_token", holder]`: a campaign's, a voucher's or a SealedFee's token account (derived here, apart from the SDK). */
 export const vaultTokenPda = async (holder: Address) =>
   (await getProgramDerivedAddress({ programAddress: P.PROGRAM_ID, seeds: ["vault_token", key(holder)] }))[0];
-/** `["fee_vault_token"]`. */
-export const feeVaultTokenPda = async () =>
-  (await getProgramDerivedAddress({ programAddress: P.PROGRAM_ID, seeds: ["fee_vault_token"] }))[0];
+/** `["fee_vault_token", mint]`: the fee vault's token account for one mint (Sprint 29b). */
+export const feeVaultTokenPda = async (mint: Address) =>
+  (await getProgramDerivedAddress({ programAddress: P.PROGRAM_ID, seeds: ["fee_vault_token", key(mint)] }))[0];
 /** `owner`'s ATA for `mint`. */
 export const ataOf = async (owner: Address, mint: Address) =>
   (await getProgramDerivedAddress({ programAddress: ATA_PROGRAM, seeds: [key(owner), key(SPL_TOKEN), key(mint)] }))[0];
@@ -126,7 +126,7 @@ export function closeTokenAccount(w: { client: Client }, at: Address) {
 /** `admin_set_usdc` in the program's slot order: the admin pays the fee vault token account's rent. */
 export async function setUsdcIx(admin: Parameters<typeof signer>[0], mint: Address, over: { token?: Address } = {}) {
   const accounts = [signer(admin, true), rw(await P.configPda()), ro(mint), ro(await P.feeVaultPda())];
-  accounts.push(rw(await feeVaultTokenPda()), ro(over.token ?? SPL_TOKEN));
+  accounts.push(rw(await feeVaultTokenPda(mint)), ro(over.token ?? SPL_TOKEN));
   accounts.push(ro(P.SYSTEM_PROGRAM_ID), ...eventSlots());
   return ix(accounts, data(ADMIN_SET_USDC));
 }

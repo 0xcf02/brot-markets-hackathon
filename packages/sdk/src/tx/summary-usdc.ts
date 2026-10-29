@@ -1,9 +1,10 @@
 /**
  * Purpose: the signed-bytes summary of V1's accounts after an instruction's own (V5-PROGRAM-SPEC sections 5.13 and
  *          5.14, Sprint 29): exactly the token tail a USDC campaign's money move takes, for a USDC campaign only, and
- *          an opening's co-creator. The words of a USDC move are ./summary-usdc-words.ts's.
- * Version: 0.0.2
- * Sprint:  29 (USDC and co-creators, switched off)
+ *          an opening's co-creator; since Sprint 29b, a payout's escrow slots after its tail. The words of a USDC move
+ *          are ./summary-usdc-words.ts's.
+ * Version: 0.0.4 (Sprint 29b's review: the mint named; 0.0.3, Sprint 29b: the escrow slots and their words)
+ * Sprint:  29 (USDC and co-creators, switched off); 29b
  *
  * A USDC move is known from its bytes (an opening's or a voucher load's `currency`) or from the campaign the screen
  * read (`SummaryContext.campaigns`); a tail on a campaign the screen did not read, or read as SOL, is never trusted.
@@ -15,7 +16,8 @@ import { AccountRole, type Address } from "@solana/kit";
 
 import { BrotMarketsInstruction as B } from "../idl/generated/programs";
 import type { Campaign } from "../read/accounts";
-import { Currency, ReaderKind, SPL_TOKEN_PROGRAM_ID } from "../read/constants";
+import { Currency, ReaderKind, SPL_TOKEN_PROGRAM_ID, SYSTEM_PROGRAM_ID } from "../read/constants";
+import { USDC_MAINNET_MINT } from "../read/constants-v1";
 
 type Meta = { address: Address; role: AccountRole };
 type Slots = Record<string, { address: string }>;
@@ -23,6 +25,15 @@ type Slots = Record<string, { address: string }>;
 const ZERO = "11111111111111111111111111111111";
 const TAKES = "it carries accounts the instruction does not take";
 const OPENINGS: readonly B[] = [B.UserOpenCampaign, B.UserOpenWithCredit, B.HouseOpenCampaign];
+/** The payouts that move a frozen or given-away recipient's part into its escrow (Sprint 29b). */
+const ESCROW_MOVES: readonly B[] = [
+  B.SettleEntry,
+  B.SettleCreatorShare,
+  B.SettlePrize,
+  B.SettleSponsorPrize,
+  B.SettleSealedFee,
+  B.VoucherReclaim,
+];
 
 /** The token tail's length, by instruction (`interface.rs`); `undefined` for an instruction that takes none. */
 export function usdcTailLength(type: B, hasCoCreator = false): number | undefined {
@@ -82,6 +93,51 @@ const tailProblem = (tail: readonly Meta[], length: number): string | null => {
 };
 
 /**
+ * The escrow slots after a payout's tail (Sprint 29b): none, or the System Program (read-only), the fee vault and one
+ * escrow per recipient (two at most, for a creator share with a co-creator), each plain writable. The program checks
+ * each address (the fee vault's PDA, each escrow's), so a wrong one is refused there, never paid.
+ */
+function escrowSlotsProblem(type: B, slots: readonly Meta[], length: number, hasCo: boolean): string | null {
+  if (slots.length === 0) return null;
+  if (!ESCROW_MOVES.includes(type)) return `a USDC move takes ${length} token accounts after its own`;
+  const most = type === B.SettleCreatorShare && hasCo ? 2 : 1;
+  if (slots.length < 3 || slots.length > 2 + most)
+    return "the escrow slots are the System Program, the fee vault and one escrow per recipient";
+  if (slots[0].address !== SYSTEM_PROGRAM_ID || slots[0].role !== AccountRole.READONLY)
+    return "the escrow slots do not start with the System Program";
+  return slots.slice(1).some((s) => s.role !== AccountRole.WRITABLE) ? "an escrow slot is not plain writable" : null;
+}
+
+/** A USDC move's escrows, and its mint when not USDC's mainnet mint (the admin may set any; 29b's review, F4). */
+export function v1Note(
+  type: B,
+  a: Slots,
+  extra: readonly Meta[],
+  ctx: { campaigns?: ReadonlyMap<string, Campaign> },
+): string {
+  const at = extra.findIndex((m) => m.address === SPL_TOKEN_PROGRAM_ID);
+  const mint = at >= 0 ? extra[at + 1]?.address : undefined;
+  const other = mint !== undefined && mint !== USDC_MAINNET_MINT ? `; in mint ${mint}, not USDC's mainnet mint` : "";
+  return escrowNote(type, a, extra, ctx) + other;
+}
+
+/** The escrows a USDC payout passes after its tail, in words for the summary; empty when it passes none. */
+export function escrowNote(
+  type: B,
+  a: Slots,
+  extra: readonly Meta[],
+  ctx: { campaigns?: ReadonlyMap<string, Campaign> },
+): string {
+  const read = campaignOf(a, ctx);
+  const hasCo = type === B.SettleCreatorShare && read !== undefined && read.coCreator !== ZERO;
+  const length = usdcTailLength(type, hasCo);
+  if (length === undefined || !ESCROW_MOVES.includes(type)) return "";
+  const escrows = extra.slice((hasCo ? 1 : 0) + length + 2).map((e) => e.address);
+  if (escrows.length === 0) return "";
+  return `; a recipient whose token account is frozen or no longer its own is paid into its escrow ${escrows.join(" and ")} instead, which escrow_release pays to that recipient's token account later (the escrow's rent advanced by Brot's fee vault and returned to it then)`;
+}
+
+/**
  * Why the accounts after `type`'s own are not what it takes in V1 (the curve config is the caller's, before them), or
  * `null`; `undefined` when `type` takes no V1 account and the caller's own rule applies.
  */
@@ -113,7 +169,7 @@ export function v1ExtraProblem(
   if (usdc === undefined)
     return rest.length > 0 ? `${TAKES}: a token tail is trusted only on a campaign the screen read as USDC` : null;
   if (!usdc) return rest.length > 0 ? `${TAKES}: a SOL move takes no token tail` : null;
-  return tailProblem(rest, length);
+  return tailProblem(rest.slice(0, length), length) ?? escrowSlotsProblem(type, rest.slice(length), length, hasCo);
 }
 
 /**

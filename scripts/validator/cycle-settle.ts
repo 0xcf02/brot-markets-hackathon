@@ -23,6 +23,7 @@ import {
   feeVaultAddress,
   snapshot,
   vaultAddress,
+  ESCROW_RENT_FLOOR,
 } from "@brot/sdk/read";
 import {
   buildCloseCampaign,
@@ -175,12 +176,13 @@ export async function settleAndCheck(s: Session, campaign: Address, creator: Key
   check(dust === vaultLamports - vaultRent, `the vault's last ${dust} lamports (dust) go to the fee vault (I6)`);
   check(!(await account(s.rpc, campaign)) && !(await account(s.rpc, vault)), "the campaign and its vault are closed");
   const recipient = (await s.config()).feeRecipient;
-  const above = (await balance(s.rpc, feeVault)) - vaultRent;
+  // Sprint 29b's review: the SOL sweep leaves the escrows' rent floor in the fee vault.
+  const above = (await balance(s.rpc, feeVault)) - vaultRent - ESCROW_RENT_FLOOR;
   const swept = await gain(s, recipient, async () =>
     expectOk(await send(s.rpc, s.payer, [await buildSweepFees({ feeRecipient: recipient })]), "sweep_fees"),
   );
   check(
-    swept === above && (await balance(s.rpc, feeVault)) === vaultRent,
-    `sweep_fees sends ${sol(swept)} to the fee recipient`,
+    swept === above && (await balance(s.rpc, feeVault)) === vaultRent + ESCROW_RENT_FLOOR,
+    `sweep_fees sends ${sol(swept)} to the fee recipient, the escrows' rent floor left`,
   );
 }

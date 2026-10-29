@@ -10,6 +10,8 @@ import { type Address } from "@solana/kit";
 
 import { readConfig } from "./flows";
 import type { Harness, Plan } from "./invariant-harness";
+import { ESCROW_RENT_FLOOR } from "@brot/sdk/read";
+
 import { sweepFeesIx } from "./instructions-settlement";
 import { systemTransferIx } from "./join-campaign-support";
 import * as P from "./program";
@@ -67,7 +69,8 @@ export function planFund(h: Harness, creatorIndex: number): Plan {
 export async function planSweep(h: Harness): Promise<Plan> {
   const config = await readConfig(h.w);
   const recipient = config.fee_recipient as Address;
-  const surplus = h.feeVaultModel - h.rent.vault;
+  // Sprint 29b's review: the SOL sweep leaves the escrows' rent floor above the fee vault's minimum.
+  const surplus = h.feeVaultModel - h.rent.vault - ESCROW_RENT_FLOOR;
   return {
     ixs: [sweepFeesIx(await P.configPda(), h.feeVault, recipient)],
     error: surplus > 0n ? undefined : "NothingToSweep",

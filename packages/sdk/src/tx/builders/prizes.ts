@@ -2,8 +2,8 @@
  * Purpose: Sprint 26's instructions (V5-PROGRAM-SPEC 1.0.5 sections 4.2 and 5.5), built by the Codama client with every
  *          program address derived here: a prize added to a campaign (`sponsor_add_prize`) and one `PrizeSponsor`
  *          settled once the campaign is finalized (`settle_sponsor_prize`).
- * Version: 0.1.0 (Sprint 29: a USDC campaign's token tail)
- * Sprint:  26 (sponsorship by added prizes); 29
+ * Version: 0.1.1 (Sprint 29b: the settlement's escrow slots; 0.1.0, Sprint 29: a USDC campaign's token tail)
+ * Sprint:  26 (sponsorship by added prizes); 29; 29b
  *
  * A builder checks nothing a program rule decides (A-10): ../read/validate/sponsor-prize.ts mirrors the add's rules for
  * the preview, ../read/prize-quote.ts its charge, and the program decides. The settlement takes only what the chain
@@ -15,7 +15,7 @@ import type { Address, Instruction, TransactionSigner } from "@solana/kit";
 import { getSettleSponsorPrizeInstruction, getSponsorAddPrizeInstruction } from "../../idl/generated/instructions";
 import { SOL_USD_ACCOUNT } from "../../read/constants";
 import { configAddress, prizeSponsorAddress, vaultAddress } from "../../read/pdas";
-import { ataAddress, campaignTail, withAccounts, type Usdc } from "./token-tail";
+import { ataAddress, campaignTail, escrowSlots, withAccounts, type Usdc } from "./token-tail";
 
 /** `sponsor_add_prize`: `sponsor` adds US$`usd` to `campaign`, charged at the sponsored SOL/USD account. */
 export async function buildSponsorAddPrize(a: {
@@ -51,6 +51,8 @@ export async function buildSettleSponsorPrize(a: {
   sponsor: Address;
   usdc?: Usdc;
   sponsorToken?: Address;
+  /** Sprint 29b: the sponsor's ATA is frozen or given away, so what returns moves into its escrow. */
+  escrow?: boolean;
 }): Promise<Instruction> {
   const ix = getSettleSponsorPrizeInstruction({
     prizeSponsor: await prizeSponsorAddress(a.campaign, a.sponsor),
@@ -60,5 +62,6 @@ export async function buildSettleSponsorPrize(a: {
   });
   if (!a.usdc) return ix;
   const to = a.sponsorToken ?? (await ataAddress(a.sponsor, a.usdc.mint));
-  return withAccounts(ix, await campaignTail(a.usdc, a.campaign, [to]));
+  const slots = await escrowSlots(a.campaign, a.usdc.mint, a.escrow ? [a.sponsor] : []);
+  return withAccounts(ix, [...(await campaignTail(a.usdc, a.campaign, [to])), ...slots]);
 }

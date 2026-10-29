@@ -98,7 +98,7 @@ describe("the other USDC money paths", () => {
     expectOk(await (await import("./usdc-support")).joinUsdc(w, w.baker, campaign, P.Side.Yes, 10n * USD));
     await resolveNo(w, campaign);
     await tallyAndFinalize(w, campaign, [sponsor.address, w.baker.address]);
-    const feeToken = await feeVaultTokenPda();
+    const feeToken = await feeVaultTokenPda(w.mint);
     const brot = tokenBalance(w, feeToken);
     // A unit sent by hand to the SealedFee's token account: anyone can, and it must not hold the close back.
     setTokenAccount(w.client, await vaultTokenPda(sealedFee), w.mint, sealedFee, held + 1n);

@@ -9,7 +9,7 @@
  */
 import { expect } from "bun:test";
 import type { Address } from "@solana/kit";
-import { ACCOUNT_LEN, ACCOUNT_LEN_V5, feeVaultAddress, vaultAddress } from "@brot/sdk/read";
+import { ACCOUNT_LEN, ACCOUNT_LEN_V5, ESCROW_RENT_FLOOR, feeVaultAddress, vaultAddress } from "@brot/sdk/read";
 
 import { balance, rentFor } from "../../../../tests/brot/setup";
 import { owed, type Captured, type KeeperWorld } from "./settle-world";
@@ -63,8 +63,11 @@ export async function expectPaidAsOwed(
   const dust = before(vault) - vaultRent - paid;
   expect(dust >= 0n && dust <= BigInt(o.bakers.length)).toBe(true);
   const feeVaultSurplus = before(feeVault) - vaultRent;
-  expect(gain(kw.feeRecipient)).toBe(feeVaultSurplus + o.kept + dust + feesKept);
-  expect(balance(kw, feeVault)).toBe(vaultRent);
+  // Sprint 29b's review: the SOL sweep leaves the escrows' rent floor in the fee vault, and none runs below it.
+  const above = feeVaultSurplus + o.kept + dust + feesKept;
+  const swept = above > ESCROW_RENT_FLOOR ? above - ESCROW_RENT_FLOOR : 0n;
+  expect(gain(kw.feeRecipient)).toBe(swept);
+  expect(balance(kw, feeVault)).toBe(vaultRent + above - swept);
   expect(balance(kw, vault)).toBe(0n);
   expect(balance(kw, at)).toBe(0n);
 

@@ -46,9 +46,10 @@ export const SEEDS = {
   sealedFee: "sealed",
   eventAuthority: "__event_authority",
   ...SEEDS_V5,
-  // V1 (Sprint 29): a token account of a campaign, a voucher or a SealedFee; the fee vault's.
+  // V1: a campaign's, voucher's or SealedFee's token account (Sprint 29); the fee vault's per mint, an escrow (29b).
   vaultToken: "vault_token",
   feeVaultToken: "fee_vault_token",
+  escrow: "escrow",
 } as const;
 
 /** The PDA that signs the program's self-CPI events, and its bump (constants.rs, checked by a test). */

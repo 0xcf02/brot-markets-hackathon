@@ -4,7 +4,7 @@
  *          house's own right), that nothing is charged, where the creator share goes, the three rents, and the terms
  *          bound through `params_version`. Neither takes anything from the opener's wallet but rents, which come
  *          back at close.
- * Version: 0.2.0 (Sprint 29: a co-creator named in words, V1 built; 0.1.1, the review round)
+ * Version: 0.2.1 (Sprint 29: a co-creator named in words, V1 built; 0.1.1, the review round)
  * Sprint:  25 (house campaigns and Levain credits); 29
  */
 import { Tier } from "../read/constants";
@@ -18,7 +18,7 @@ const rents = (question: string) =>
 
 /**
  * Sprint 29 (V1): a co-creator the arguments name, who signs too, and its part of the creator share; the program
- * refuses it while the CO_CREATOR switch is off (`FeatureDisabled`) and a split outside 1 to 9,999 bps.
+ * refuses it while the CO_CREATOR switch is off (`FeatureDisabled`) and a split above 10,000 bps (0 to 10,000 since Sprint 29b).
  */
 export function coCreatorText(d: Record<string, any>): string {
   if (d.coCreatorShareBps === 0 && String(d.coCreator) === NOBODY) return "";

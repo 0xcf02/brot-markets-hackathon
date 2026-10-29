@@ -10,7 +10,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { AccountRole, address } from "@solana/kit";
-import { Origin, Outcome, ReaderKind, SettleMode, Status } from "@brot/sdk/read";
+import { ESCROW_RENT_FLOOR, Origin, Outcome, ReaderKind, SettleMode, Status } from "@brot/sdk/read";
 
 import { DailyClock } from "../src/backoff";
 import { buildStep } from "../src/settle";
@@ -171,9 +171,11 @@ describe("destinations", () => {
 describe("planSweep and pendingOf", () => {
   test("the sweep waits for a surplus above the rent of at least the minimum", () => {
     expect(planSweep(null, 10n, 0n, OTHER)).toBeNull();
-    expect(planSweep(10n, 10n, 0n, OTHER)).toBeNull();
-    expect(planSweep(15n, 10n, 10n, OTHER)).toBeNull();
-    expect(planSweep(20n, 10n, 10n, OTHER)).toEqual({ kind: "sweep", feeRecipient: OTHER });
+    // Sprint 29b: the escrows' rent floor stays in the fee vault above its rent.
+    expect(planSweep(20n, 10n, 10n, OTHER)).toBeNull();
+    expect(planSweep(10n + ESCROW_RENT_FLOOR, 10n, 0n, OTHER)).toBeNull();
+    expect(planSweep(15n + ESCROW_RENT_FLOOR, 10n, 10n, OTHER)).toBeNull();
+    expect(planSweep(20n + ESCROW_RENT_FLOOR, 10n, 10n, OTHER)).toEqual({ kind: "sweep", feeRecipient: OTHER });
   });
 
   test("pending work is counted from the campaigns alone", () => {

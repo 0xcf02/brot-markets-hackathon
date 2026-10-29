@@ -2785,7 +2785,7 @@
           "isMut": true,
           "isSigner": false,
           "docs": [
-            "The fee vault's USDC token account, PDA [\"fee_vault_token\"], created"
+            "The fee vault's token account for the mint, PDA [\"fee_vault_token\", mint], created if it does not exist"
           ]
         },
         {
@@ -3089,6 +3089,88 @@
       "discriminant": {
         "type": "u8",
         "value": 49
+      }
+    },
+    {
+      "name": "EscrowRelease",
+      "accounts": [
+        {
+          "name": "escrow",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "The escrow, PDA [\"escrow\", source, recipient, mint], a token account that owns itself; closed"
+          ]
+        },
+        {
+          "name": "source",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "The campaign or the voucher the escrow belongs to: its address only, never read (it may be closed)"
+          ]
+        },
+        {
+          "name": "recipient",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "The wallet the escrow holds the units for; signs only to name a token account other than its ATA"
+          ]
+        },
+        {
+          "name": "recipientToken",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "The recipient's ATA for the escrow's mint, usable; or, the recipient signing, any unfrozen token account of that mint it owns"
+          ]
+        },
+        {
+          "name": "mint",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "The escrow's mint"
+          ]
+        },
+        {
+          "name": "feeVault",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "The fee vault, PDA [\"fee_vault\"]: receives the escrow's rent"
+          ]
+        },
+        {
+          "name": "tokenProgram",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "The SPL Token program"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [],
+      "discriminant": {
+        "type": "u8",
+        "value": 50
       }
     }
   ],
@@ -6458,6 +6540,48 @@
       }
     },
     {
+      "name": "EscrowReleased",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "escrow",
+            "type": "publicKey"
+          },
+          {
+            "name": "source",
+            "type": "publicKey"
+          },
+          {
+            "name": "recipient",
+            "type": "publicKey"
+          },
+          {
+            "name": "tokenAccount",
+            "type": "publicKey"
+          },
+          {
+            "name": "mint",
+            "type": "publicKey"
+          },
+          {
+            "name": "amount",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "rentReturned",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
       "name": "VoucherLoaded",
       "type": {
         "kind": "struct",
@@ -9113,7 +9237,7 @@
     {
       "code": 6219,
       "name": "UsdcAlreadySet",
-      "msg": "The USDC mint is already set"
+      "msg": "Retired on 2026-10-29, when the founders made the USDC mint changeable: never returned, never reused"
     },
     {
       "code": 6220,
@@ -9188,7 +9312,7 @@
     {
       "code": 6265,
       "name": "UsdcMintInvalid",
-      "msg": "The USDC mint is not a classic SPL Token mint of six decimals, or not USDC in the mainnet build"
+      "msg": "The USDC mint is not a classic SPL Token mint of six decimals, initialized"
     },
     {
       "code": 6266,
@@ -9203,12 +9327,32 @@
     {
       "code": 6268,
       "name": "RecipientTokenUnusable",
-      "msg": "The recipient's token account is closed or frozen, and this move has no reserve path"
+      "msg": "The recipient's token account cannot take this move (closed, frozen or not its own), and the move has no reserve path"
     },
     {
       "code": 6269,
       "name": "CurrencyUnknown",
       "msg": "The currency byte names no currency"
+    },
+    {
+      "code": 6270,
+      "name": "EscrowRequired",
+      "msg": "The recipient's token account is frozen or no longer its own, and the move was not given its escrow"
+    },
+    {
+      "code": 6271,
+      "name": "EscrowRentUnavailable",
+      "msg": "The fee vault does not hold the SOL to advance an escrow's rent"
+    },
+    {
+      "code": 6272,
+      "name": "EscrowFrozen",
+      "msg": "The escrow is frozen by the mint's freeze authority: nothing moves into or out of it until it is thawed"
+    },
+    {
+      "code": 6273,
+      "name": "VoucherMintMismatch",
+      "msg": "A USDC voucher is spent only on a campaign of its own mint"
     }
   ],
   "metadata": {

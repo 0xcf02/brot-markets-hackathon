@@ -30,6 +30,7 @@ import * as I27 from "../brot/instructions-27";
 import * as IS from "../brot/instructions-settlement";
 import * as P from "../brot/program";
 import { cancelCampaignIx } from "../brot/question";
+import { escrowReleaseIx } from "../brot/escrow-kit";
 import { setUsdcIx } from "../brot/usdc-kit";
 
 const shape = (ix: Instruction) => ({
@@ -50,7 +51,7 @@ const params = Object.fromEntries(
 ) as unknown as T.CreationParamsArgs;
 
 describe("sdk builders match the test kit", () => {
-  test("all 50 instructions: data and slots, or no builder yet for a stub", async () => {
+  test("all 51 instructions: data and slots, or no builder yet for a stub", async () => {
     const who = await generateKeyPairSigner();
     const other = (await generateKeyPairSigner()).address;
     const id = 77n;
@@ -248,6 +249,11 @@ describe("sdk builders match the test kit", () => {
       ],
       // Sprint 29: the USDC mint (the kit builds it in its own slot order, tests/brot/usdc-kit.ts).
       [T.buildSetUsdc({ admin: who, mint: other }), setUsdcIx(who, other)],
+      // Sprint 29b: an escrow paid out (the kit builds it in its own slot order, tests/brot/escrow-kit.ts).
+      [
+        T.buildEscrowRelease({ source: other, recipient: who.address, mint: other }),
+        escrowReleaseIx(other, who.address, other),
+      ],
     ];
     expect(NO_BUILDER_YET.filter((name) => !IDL.instructions.some((ix) => ix.name === name))).toEqual([]);
     expect(pairs.length).toBe(IDL.instructions.length - NO_BUILDER_YET.length);

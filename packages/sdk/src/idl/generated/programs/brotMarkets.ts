@@ -90,6 +90,7 @@ import {
   getCreatorCancelCampaignInstruction,
   getCreditsCloseInstruction,
   getCreditsSetInstruction,
+  getEscrowReleaseInstruction,
   getFinalizeCampaignInstruction,
   getFornadaBuyTicketInstruction,
   getFornadaCloseInstruction,
@@ -140,6 +141,7 @@ import {
   parseCreatorCancelCampaignInstruction,
   parseCreditsCloseInstruction,
   parseCreditsSetInstruction,
+  parseEscrowReleaseInstruction,
   parseFinalizeCampaignInstruction,
   parseFornadaBuyTicketInstruction,
   parseFornadaCloseInstruction,
@@ -190,6 +192,7 @@ import {
   type CreatorCancelCampaignInput,
   type CreditsCloseInput,
   type CreditsSetInput,
+  type EscrowReleaseInput,
   type FinalizeCampaignInput,
   type FornadaBuyTicketInput,
   type FornadaCloseInput,
@@ -217,6 +220,7 @@ import {
   type ParsedCreatorCancelCampaignInstruction,
   type ParsedCreditsCloseInstruction,
   type ParsedCreditsSetInstruction,
+  type ParsedEscrowReleaseInstruction,
   type ParsedFinalizeCampaignInstruction,
   type ParsedFornadaBuyTicketInstruction,
   type ParsedFornadaCloseInstruction,
@@ -341,6 +345,7 @@ export enum BrotMarketsInstruction {
   FornadaSettle,
   FornadaSettleTicket,
   FornadaClose,
+  EscrowRelease,
 }
 
 export function identifyBrotMarketsInstruction(
@@ -497,6 +502,9 @@ export function identifyBrotMarketsInstruction(
   if (containsBytes(data, getU8Encoder().encode(49), 0)) {
     return BrotMarketsInstruction.FornadaClose;
   }
+  if (containsBytes(data, getU8Encoder().encode(50), 0)) {
+    return BrotMarketsInstruction.EscrowRelease;
+  }
   throw new SolanaError(SOLANA_ERROR__PROGRAM_CLIENTS__FAILED_TO_IDENTIFY_INSTRUCTION, {
     instructionData: data,
     programName: "brotMarkets",
@@ -559,7 +567,8 @@ export type ParsedBrotMarketsInstruction<TProgram extends string = "6RQ6BrByCa3Y
   | ({ instructionType: BrotMarketsInstruction.FornadaBuyTicket } & ParsedFornadaBuyTicketInstruction<TProgram>)
   | ({ instructionType: BrotMarketsInstruction.FornadaSettle } & ParsedFornadaSettleInstruction<TProgram>)
   | ({ instructionType: BrotMarketsInstruction.FornadaSettleTicket } & ParsedFornadaSettleTicketInstruction<TProgram>)
-  | ({ instructionType: BrotMarketsInstruction.FornadaClose } & ParsedFornadaCloseInstruction<TProgram>);
+  | ({ instructionType: BrotMarketsInstruction.FornadaClose } & ParsedFornadaCloseInstruction<TProgram>)
+  | ({ instructionType: BrotMarketsInstruction.EscrowRelease } & ParsedEscrowReleaseInstruction<TProgram>);
 
 export function parseBrotMarketsInstruction<TProgram extends string>(
   instruction: Instruction<TProgram> & InstructionWithData<ReadonlyUint8Array>,
@@ -859,6 +868,10 @@ export function parseBrotMarketsInstruction<TProgram extends string>(
       assertIsInstructionWithAccounts(instruction);
       return { instructionType: BrotMarketsInstruction.FornadaClose, ...parseFornadaCloseInstruction(instruction) };
     }
+    case BrotMarketsInstruction.EscrowRelease: {
+      assertIsInstructionWithAccounts(instruction);
+      return { instructionType: BrotMarketsInstruction.EscrowRelease, ...parseEscrowReleaseInstruction(instruction) };
+    }
     default:
       throw new SolanaError(SOLANA_ERROR__PROGRAM_CLIENTS__UNRECOGNIZED_INSTRUCTION_TYPE, {
         instructionType: instructionType as string,
@@ -1020,6 +1033,9 @@ export type BrotMarketsPluginInstructions = {
     input: FornadaSettleTicketInput,
   ) => ReturnType<typeof getFornadaSettleTicketInstruction> & SelfPlanAndSendFunctions;
   fornadaClose: (input: FornadaCloseInput) => ReturnType<typeof getFornadaCloseInstruction> & SelfPlanAndSendFunctions;
+  escrowRelease: (
+    input: EscrowReleaseInput,
+  ) => ReturnType<typeof getEscrowReleaseInstruction> & SelfPlanAndSendFunctions;
 };
 
 export type BrotMarketsPluginRequirements = ClientWithRpc<GetAccountInfoApi & GetMultipleAccountsApi> &
@@ -1101,6 +1117,7 @@ export function brotMarketsProgram() {
           fornadaSettle: (input) => addSelfPlanAndSendFunctions(client, getFornadaSettleInstruction(input)),
           fornadaSettleTicket: (input) => addSelfPlanAndSendFunctions(client, getFornadaSettleTicketInstruction(input)),
           fornadaClose: (input) => addSelfPlanAndSendFunctions(client, getFornadaCloseInstruction(input)),
+          escrowRelease: (input) => addSelfPlanAndSendFunctions(client, getEscrowReleaseInstruction(input)),
         },
         identifyInstruction: identifyBrotMarketsInstruction,
         parseInstruction: parseBrotMarketsInstruction,

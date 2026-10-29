@@ -3,7 +3,7 @@
  *          (the feed's sponsored account for the price kind, the only one the program accepts there), the campaign
  *          and its vault, the question marker at the PDA of the key the program computes, and `DbcGraduated`'s pool
  *          config after the listed accounts, read-only.
- * Version: 0.2.0 (Sprint 29: the currency in the key; the co-creator and the token tail after the listed accounts)
+ * Version: 0.2.1 (Sprint 29: the currency in the key; the co-creator and the token tail after the listed accounts)
  * Sprint:  25 (house campaigns and Levain credits; moved out of ./campaign.ts, which `buildOpenCampaign` still uses); 29
  *
  * A builder checks nothing a program rule decides: ../../read/validate/open-campaign.ts mirrors the paid opening's
@@ -85,7 +85,7 @@ export const withCurveConfig = (ix: Instruction, curveConfig?: Address): Instruc
     ? { ...ix, accounts: [...(ix.accounts ?? []), { address: curveConfig, role: AccountRole.READONLY }] }
     : ix;
 
-/** V1 (Sprint 29): an opening's co-creator, who signs too, and its split in bps of the creator share (1 to 9,999). */
+/** V1 (Sprint 29): an opening's co-creator, who signs too, and its split in bps of the creator share (0 to 10,000). */
 export type CoCreator = { signer: TransactionSigner; shareBps: number };
 
 /** The arguments' co-creator fields: the zero address and 0 for none. */

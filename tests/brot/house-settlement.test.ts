@@ -17,7 +17,7 @@
 import { describe, expect, test } from "bun:test";
 import type { Address, KeyPairSigner } from "@solana/kit";
 
-import { decodeEntry, entryAddress, SettleMode } from "@brot/sdk/read";
+import { decodeEntry, entryAddress, ESCROW_RENT_FLOOR, SettleMode } from "@brot/sdk/read";
 import {
   buildCloseCampaign,
   buildCollectFee,
@@ -111,7 +111,8 @@ describe("a house campaign's share is Brot's (I12′)", () => {
     const recipient = (await readConfig(w)).fee_recipient as Address;
     const before = balance(w, recipient);
     expectOk(await send(w, [await buildSweepFees({ feeRecipient: recipient })]));
-    expect(balance(w, recipient) - before).toBeGreaterThanOrEqual(fee + share);
+    // All but the escrows' rent floor, which the SOL sweep leaves (Sprint 29b's review).
+    expect(balance(w, recipient) - before).toBeGreaterThanOrEqual(fee + share - ESCROW_RENT_FLOOR);
   });
 
   test("a one-sided pot: no share at all (P-1), nothing for the house but the one-sided fees", async () => {

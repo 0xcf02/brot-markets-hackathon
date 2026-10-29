@@ -14,13 +14,15 @@ import type { Instruction } from "@solana/kit";
 
 import { initConfig } from "./flows";
 import { openingWorld, tryOpen } from "./opening";
+import * as P from "./program";
 import { cancelCampaignIx } from "./question";
 import { createWorld, fundedWallet, type World } from "./setup";
 import { BASELINES_25 } from "./slot-matrix-fixtures-25";
 import { BASELINES_26 } from "./slot-matrix-fixtures-26";
 import { BASELINES_27 } from "./slot-matrix-fixtures-27";
 import { STUBS, stubIx } from "./stubs-v5";
-import { createMint, setUsdcIx } from "./usdc-kit";
+import { escrowReleaseIx, writeEscrow } from "./escrow-kit";
+import { ataOf, createMint, setTokenAccount, setUsdcIx } from "./usdc-kit";
 
 type Baseline = { w: World; ix: Instruction };
 
@@ -50,5 +52,15 @@ export const BASELINES_V5: Record<string, () => Promise<Baseline>> = {
     const w = await createWorld();
     const { admin } = await initConfig(w);
     return { w, ix: await setUsdcIx(admin, await createMint(w.client)) };
+  },
+  // Sprint 29b: an escrow holding units, written into LiteSVM, and its recipient's usable ATA.
+  EscrowRelease: async () => {
+    const w = await createWorld();
+    const { admin } = await initConfig(w);
+    const mint = await createMint(w.client);
+    const source = await P.campaignPda(77n);
+    await writeEscrow(w.client, source, admin.address, mint, 9n);
+    setTokenAccount(w.client, await ataOf(admin.address, mint), mint, admin.address, 0n);
+    return { w, ix: await escrowReleaseIx(source, admin.address, mint) };
   },
 };
