@@ -87,8 +87,7 @@ export async function tryCreate(
 /** `tryCreate` that must succeed. */
 export async function created(w: FornadaWorld, legs: readonly Address[], over: { id?: bigint; series?: bigint } = {}) {
   const made = await tryCreate(w, w.opener, legs, over);
-  expectOk(made.sent);
-  return made;
+  return { ...made, sent: expectOk(made.sent) };
 }
 
 /** One ticket: its index, one pick per leg and its stake. */
@@ -111,8 +110,7 @@ export async function tryBuy(w: World, baker: KeyPairSigner, fornada: Address, l
 /** `tryBuy` that must succeed. */
 export async function bought(w: World, baker: KeyPairSigner, fornada: Address, legs: readonly Address[], t: Pick) {
   const made = await tryBuy(w, baker, fornada, legs, t);
-  expectOk(made.sent);
-  return made;
+  return { ...made, sent: expectOk(made.sent) };
 }
 
 /** Writes `leg`'s final state into LiteSVM: `Settled` with `outcome` (a void with `TeamOutsideCause`). */

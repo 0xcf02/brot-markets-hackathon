@@ -69,7 +69,7 @@ describe("fornada_create refuses", () => {
     const opened = await openLegs(w, 3);
     const built = await buildFornadaCreate({ opener: w.opener, id: 77_777n, series: 1n, legs: opened });
     // The second leg, after the eight listed slots, read-only.
-    const accounts = built.accounts.map((m, i) => (i === 9 ? { ...m, role: AccountRole.READONLY } : m));
+    const accounts = (built.accounts ?? []).map((m, i) => (i === 9 ? { ...m, role: AccountRole.READONLY } : m));
     expectError(await send(w, [{ ...built, accounts }]), "NotWritable");
     setTime(w.client, readCampaign(w, opened[0]).entries_close_at as bigint);
     expectError((await tryCreate(w, w.opener, opened)).sent, "FornadaLegNotOpen");
