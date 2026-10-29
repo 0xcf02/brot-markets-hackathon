@@ -118,7 +118,7 @@ export type FornadaCreateInput<
 > = {
   /** GlobalConfig.house_opener or a team key; pays both rents */
   opener: TAccountOpener;
-  /** GlobalConfig: the roles, the switch, the pause, the rates and the Fornada's limits */
+  /** GlobalConfig: the roles, the switch, the pause, the rates, the Fornada's limits and its cap */
   config: TAccountConfig;
   /** Fornada, PDA ["fornada", id], created */
   fornada: TAccountFornada;
@@ -238,7 +238,7 @@ export type ParsedFornadaCreateInstruction<
   accounts: {
     /** GlobalConfig.house_opener or a team key; pays both rents */
     opener: TAccountMetas[0];
-    /** GlobalConfig: the roles, the switch, the pause, the rates and the Fornada's limits */
+    /** GlobalConfig: the roles, the switch, the pause, the rates, the Fornada's limits and its cap */
     config: TAccountMetas[1];
     /** Fornada, PDA ["fornada", id], created */
     fornada: TAccountMetas[2];

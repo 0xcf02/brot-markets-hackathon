@@ -92,6 +92,7 @@ export type Fornada = {
   paidOut: bigint;
   settledAt: bigint;
   eventSeq: bigint;
+  rolloverCap: bigint;
   reserved: ReadonlyUint8Array;
 };
 
@@ -131,6 +132,7 @@ export type FornadaArgs = {
   paidOut: number | bigint;
   settledAt: number | bigint;
   eventSeq: number | bigint;
+  rolloverCap: number | bigint;
   reserved: ReadonlyUint8Array;
 };
 
@@ -172,7 +174,8 @@ export function getFornadaEncoder(): FixedSizeEncoder<FornadaArgs> {
     ["paidOut", getU64Encoder()],
     ["settledAt", getI64Encoder()],
     ["eventSeq", getU64Encoder()],
-    ["reserved", fixEncoderSize(getBytesEncoder(), 26)],
+    ["rolloverCap", getU64Encoder()],
+    ["reserved", fixEncoderSize(getBytesEncoder(), 18)],
   ]);
 }
 
@@ -214,7 +217,8 @@ export function getFornadaDecoder(): FixedSizeDecoder<Fornada> {
     ["paidOut", getU64Decoder()],
     ["settledAt", getI64Decoder()],
     ["eventSeq", getU64Decoder()],
-    ["reserved", fixDecoderSize(getBytesDecoder(), 26)],
+    ["rolloverCap", getU64Decoder()],
+    ["reserved", fixDecoderSize(getBytesDecoder(), 18)],
   ]);
 }
 

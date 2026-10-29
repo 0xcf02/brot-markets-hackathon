@@ -46,7 +46,6 @@ export type FornadaSettleInstruction<
   TProgram extends string = typeof BROT_MARKETS_PROGRAM_ADDRESS,
   TAccountFornada extends string | AccountMeta<string> = string,
   TAccountFornadaVault extends string | AccountMeta<string> = string,
-  TAccountConfig extends string | AccountMeta<string> = string,
   TAccountFeeVault extends string | AccountMeta<string> = string,
   TAccountEventAuthority extends string | AccountMeta<string> = "DVvE7sdkHdojbdTMPTDyiDcWKM68njuYRnNMkf7gA7B3",
   TAccountProgram extends string | AccountMeta<string> = "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
@@ -57,7 +56,6 @@ export type FornadaSettleInstruction<
     [
       TAccountFornada extends string ? WritableAccount<TAccountFornada> : TAccountFornada,
       TAccountFornadaVault extends string ? WritableAccount<TAccountFornadaVault> : TAccountFornadaVault,
-      TAccountConfig extends string ? ReadonlyAccount<TAccountConfig> : TAccountConfig,
       TAccountFeeVault extends string ? WritableAccount<TAccountFeeVault> : TAccountFeeVault,
       TAccountEventAuthority extends string ? ReadonlyAccount<TAccountEventAuthority> : TAccountEventAuthority,
       TAccountProgram extends string ? ReadonlyAccount<TAccountProgram> : TAccountProgram,
@@ -90,7 +88,6 @@ export function getFornadaSettleInstructionDataCodec(): FixedSizeCodec<
 export type FornadaSettleInput<
   TAccountFornada extends InstructionAccountInput = InstructionAccountInput,
   TAccountFornadaVault extends InstructionAccountInput = InstructionAccountInput,
-  TAccountConfig extends InstructionAccountInput = InstructionAccountInput,
   TAccountFeeVault extends InstructionAccountInput = InstructionAccountInput,
   TAccountEventAuthority extends InstructionAccountInput = InstructionAccountInput,
   TAccountProgram extends InstructionAccountInput = InstructionAccountInput,
@@ -99,8 +96,6 @@ export type FornadaSettleInput<
   fornada: TAccountFornada;
   /** The Fornada's vault: the fee and the share leave it */
   fornadaVault: TAccountFornadaVault;
-  /** GlobalConfig: the rollover cap */
-  config: TAccountConfig;
   /** The fee vault, PDA ["fee_vault"] */
   feeVault: TAccountFeeVault;
   /** PDA ["__event_authority"] */
@@ -112,7 +107,6 @@ export type FornadaSettleInput<
 export function getFornadaSettleInstruction<
   TAccountFornada extends InstructionAccountInput,
   TAccountFornadaVault extends InstructionAccountInput,
-  TAccountConfig extends InstructionAccountInput,
   TAccountFeeVault extends InstructionAccountInput,
   TAccountEventAuthority extends InstructionAccountInput,
   TAccountProgram extends InstructionAccountInput,
@@ -121,7 +115,6 @@ export function getFornadaSettleInstruction<
   input: FornadaSettleInput<
     TAccountFornada,
     TAccountFornadaVault,
-    TAccountConfig,
     TAccountFeeVault,
     TAccountEventAuthority,
     TAccountProgram
@@ -131,7 +124,6 @@ export function getFornadaSettleInstruction<
   TProgramAddress,
   ResolvedInstructionAccountMeta<TAccountFornada, InstructionAccountInputAddress<TAccountFornada>>,
   ResolvedInstructionAccountMeta<TAccountFornadaVault, InstructionAccountInputAddress<TAccountFornadaVault>>,
-  ResolvedInstructionAccountMeta<TAccountConfig, InstructionAccountInputAddress<TAccountConfig>>,
   ResolvedInstructionAccountMeta<TAccountFeeVault, InstructionAccountInputAddress<TAccountFeeVault>>,
   ResolvedInstructionAccountMeta<TAccountEventAuthority, InstructionAccountInputAddress<TAccountEventAuthority>>,
   ResolvedInstructionAccountMeta<TAccountProgram, InstructionAccountInputAddress<TAccountProgram>>
@@ -146,7 +138,6 @@ export function getFornadaSettleInstruction<
   const originalAccounts = {
     fornada: { value: input.fornada ?? null, isSigner: false, isWritable: true },
     fornadaVault: { value: input.fornadaVault ?? null, isSigner: false, isWritable: true },
-    config: { value: input.config ?? null, isSigner: false, isWritable: false },
     feeVault: { value: input.feeVault ?? null, isSigner: false, isWritable: true },
     eventAuthority: { value: input.eventAuthority ?? null, isSigner: false, isWritable: false },
     program: { value: input.program ?? null, isSigner: false, isWritable: false },
@@ -167,7 +158,6 @@ export function getFornadaSettleInstruction<
     accounts: [
       getAccountMeta("fornada", accounts.fornada),
       getAccountMeta("fornadaVault", accounts.fornadaVault),
-      getAccountMeta("config", accounts.config),
       getAccountMeta("feeVault", accounts.feeVault),
       getAccountMeta("eventAuthority", accounts.eventAuthority),
       getAccountMeta("program", accounts.program),
@@ -178,7 +168,6 @@ export function getFornadaSettleInstruction<
     TProgramAddress,
     ResolvedInstructionAccountMeta<TAccountFornada, InstructionAccountInputAddress<TAccountFornada>>,
     ResolvedInstructionAccountMeta<TAccountFornadaVault, InstructionAccountInputAddress<TAccountFornadaVault>>,
-    ResolvedInstructionAccountMeta<TAccountConfig, InstructionAccountInputAddress<TAccountConfig>>,
     ResolvedInstructionAccountMeta<TAccountFeeVault, InstructionAccountInputAddress<TAccountFeeVault>>,
     ResolvedInstructionAccountMeta<TAccountEventAuthority, InstructionAccountInputAddress<TAccountEventAuthority>>,
     ResolvedInstructionAccountMeta<TAccountProgram, InstructionAccountInputAddress<TAccountProgram>>
@@ -195,14 +184,12 @@ export type ParsedFornadaSettleInstruction<
     fornada: TAccountMetas[0];
     /** The Fornada's vault: the fee and the share leave it */
     fornadaVault: TAccountMetas[1];
-    /** GlobalConfig: the rollover cap */
-    config: TAccountMetas[2];
     /** The fee vault, PDA ["fee_vault"] */
-    feeVault: TAccountMetas[3];
+    feeVault: TAccountMetas[2];
     /** PDA ["__event_authority"] */
-    eventAuthority: TAccountMetas[4];
+    eventAuthority: TAccountMetas[3];
     /** This program */
-    program: TAccountMetas[5];
+    program: TAccountMetas[4];
   };
   data: FornadaSettleInstructionData;
 };
@@ -210,10 +197,10 @@ export type ParsedFornadaSettleInstruction<
 export function parseFornadaSettleInstruction<TProgram extends string, TAccountMetas extends readonly AccountMeta[]>(
   instruction: Instruction<TProgram> & InstructionWithAccounts<TAccountMetas> & InstructionWithData<ReadonlyUint8Array>,
 ): ParsedFornadaSettleInstruction<TProgram, TAccountMetas> {
-  if (instruction.accounts.length < 6) {
+  if (instruction.accounts.length < 5) {
     throw new SolanaError(SOLANA_ERROR__PROGRAM_CLIENTS__INSUFFICIENT_ACCOUNT_METAS, {
       actualAccountMetas: instruction.accounts.length,
-      expectedAccountMetas: 6,
+      expectedAccountMetas: 5,
     });
   }
   let accountIndex = 0;
@@ -227,7 +214,6 @@ export function parseFornadaSettleInstruction<TProgram extends string, TAccountM
     accounts: {
       fornada: getNextAccount(),
       fornadaVault: getNextAccount(),
-      config: getNextAccount(),
       feeVault: getNextAccount(),
       eventAuthority: getNextAccount(),
       program: getNextAccount(),

@@ -448,6 +448,14 @@ export const BROT_MARKETS_ERROR__FORNADA_LEG_HELD = 0x1862; // 6242
 export const BROT_MARKETS_ERROR__FORNADA_BOOKS_MISMATCH = 0x1863; // 6243
 /** FornadaPayoutAbovePool: The Fornada's payouts would exceed its payout pool */
 export const BROT_MARKETS_ERROR__FORNADA_PAYOUT_ABOVE_POOL = 0x1864; // 6244
+/** FornadaNextTicketsClosed: The next Fornada's tickets have closed: a rollover goes to a Fornada still selling tickets */
+export const BROT_MARKETS_ERROR__FORNADA_NEXT_TICKETS_CLOSED = 0x1865; // 6245
+/** FornadaNextBeforeSettle: The next Fornada was created before this one settled: a rollover goes to a later Fornada */
+export const BROT_MARKETS_ERROR__FORNADA_NEXT_BEFORE_SETTLE = 0x1866; // 6246
+/** FornadaNextLegRecorded: The next Fornada has recorded a leg: a rollover goes to a Fornada whose legs are all still open */
+export const BROT_MARKETS_ERROR__FORNADA_NEXT_LEG_RECORDED = 0x1867; // 6247
+/** FornadaRetireTooSoon: The admin routes a waiting rollover to another series only after the wait since it settled */
+export const BROT_MARKETS_ERROR__FORNADA_RETIRE_TOO_SOON = 0x1868; // 6248
 /** TeamActOnOwnCampaign: A key cannot judge a campaign it created: a team key's confirm, void or contest, the admin's decision */
 export const BROT_MARKETS_ERROR__TEAM_ACT_ON_OWN_CAMPAIGN = 0x186a; // 6250
 /** AdminOpensNoCampaign: The admin opens no campaign: a paid, credit or house opening signed by the admin */
@@ -555,13 +563,17 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__FORNADA_LEG_NOT_FINAL
   | typeof BROT_MARKETS_ERROR__FORNADA_LEG_NOT_OPEN
   | typeof BROT_MARKETS_ERROR__FORNADA_LEGS_MISMATCH
+  | typeof BROT_MARKETS_ERROR__FORNADA_NEXT_BEFORE_SETTLE
+  | typeof BROT_MARKETS_ERROR__FORNADA_NEXT_LEG_RECORDED
   | typeof BROT_MARKETS_ERROR__FORNADA_NEXT_NOT_EXPECTED
   | typeof BROT_MARKETS_ERROR__FORNADA_NEXT_NOT_OPEN
   | typeof BROT_MARKETS_ERROR__FORNADA_NEXT_REQUIRED
+  | typeof BROT_MARKETS_ERROR__FORNADA_NEXT_TICKETS_CLOSED
   | typeof BROT_MARKETS_ERROR__FORNADA_NOT_OPEN
   | typeof BROT_MARKETS_ERROR__FORNADA_NOT_SETTLED
   | typeof BROT_MARKETS_ERROR__FORNADA_PAYOUT_ABOVE_POOL
   | typeof BROT_MARKETS_ERROR__FORNADA_PICKS_INVALID
+  | typeof BROT_MARKETS_ERROR__FORNADA_RETIRE_TOO_SOON
   | typeof BROT_MARKETS_ERROR__FORNADA_SERIES_MISMATCH
   | typeof BROT_MARKETS_ERROR__FORNADA_STAKE_OUT_OF_RANGE
   | typeof BROT_MARKETS_ERROR__FORNADA_TICKET_MISMATCH
@@ -794,13 +806,17 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__FORNADA_LEG_NOT_FINAL]: `A leg is not final yet: its review window or its contest is not over`,
     [BROT_MARKETS_ERROR__FORNADA_LEG_NOT_OPEN]: `A leg must be an open campaign whose entries have not closed`,
     [BROT_MARKETS_ERROR__FORNADA_LEGS_MISMATCH]: `The legs passed are not the Fornada's: its legs in its order to buy, legs it has not recorded to settle`,
+    [BROT_MARKETS_ERROR__FORNADA_NEXT_BEFORE_SETTLE]: `The next Fornada was created before this one settled: a rollover goes to a later Fornada`,
+    [BROT_MARKETS_ERROR__FORNADA_NEXT_LEG_RECORDED]: `The next Fornada has recorded a leg: a rollover goes to a Fornada whose legs are all still open`,
     [BROT_MARKETS_ERROR__FORNADA_NEXT_NOT_EXPECTED]: `A Fornada with nothing to roll over takes no next Fornada`,
     [BROT_MARKETS_ERROR__FORNADA_NEXT_NOT_OPEN]: `The next Fornada is settled: a rollover goes to a Fornada of the series still open`,
     [BROT_MARKETS_ERROR__FORNADA_NEXT_REQUIRED]: `The Fornada rolls over: close needs an open Fornada of its series and that Fornada's vault`,
+    [BROT_MARKETS_ERROR__FORNADA_NEXT_TICKETS_CLOSED]: `The next Fornada's tickets have closed: a rollover goes to a Fornada still selling tickets`,
     [BROT_MARKETS_ERROR__FORNADA_NOT_OPEN]: `The Fornada is settled: it sells no ticket and records no leg`,
     [BROT_MARKETS_ERROR__FORNADA_NOT_SETTLED]: `The Fornada is not settled yet`,
     [BROT_MARKETS_ERROR__FORNADA_PAYOUT_ABOVE_POOL]: `The Fornada's payouts would exceed its payout pool`,
     [BROT_MARKETS_ERROR__FORNADA_PICKS_INVALID]: `A ticket picks YES or NO for each leg, and nothing past the legs`,
+    [BROT_MARKETS_ERROR__FORNADA_RETIRE_TOO_SOON]: `The admin routes a waiting rollover to another series only after the wait since it settled`,
     [BROT_MARKETS_ERROR__FORNADA_SERIES_MISMATCH]: `The next Fornada is of another series`,
     [BROT_MARKETS_ERROR__FORNADA_STAKE_OUT_OF_RANGE]: `The stake is outside the Fornada's bounds, fixed at its creation`,
     [BROT_MARKETS_ERROR__FORNADA_TICKET_MISMATCH]: `The ticket does not belong to this Fornada, or the baker slot is not its baker`,

@@ -10,6 +10,8 @@ import {
   combineCodec,
   getAddressDecoder,
   getAddressEncoder,
+  getBooleanDecoder,
+  getBooleanEncoder,
   getStructDecoder,
   getStructEncoder,
   getU64Decoder,
@@ -27,6 +29,7 @@ export type FornadaClosed = {
   rolloverSent: bigint;
   dustSwept: bigint;
   rentReturned: bigint;
+  byAdmin: boolean;
 };
 
 export type FornadaClosedArgs = {
@@ -36,6 +39,7 @@ export type FornadaClosedArgs = {
   rolloverSent: number | bigint;
   dustSwept: number | bigint;
   rentReturned: number | bigint;
+  byAdmin: boolean;
 };
 
 export function getFornadaClosedEncoder(): FixedSizeEncoder<FornadaClosedArgs> {
@@ -46,6 +50,7 @@ export function getFornadaClosedEncoder(): FixedSizeEncoder<FornadaClosedArgs> {
     ["rolloverSent", getU64Encoder()],
     ["dustSwept", getU64Encoder()],
     ["rentReturned", getU64Encoder()],
+    ["byAdmin", getBooleanEncoder()],
   ]);
 }
 
@@ -57,6 +62,7 @@ export function getFornadaClosedDecoder(): FixedSizeDecoder<FornadaClosed> {
     ["rolloverSent", getU64Decoder()],
     ["dustSwept", getU64Decoder()],
     ["rentReturned", getU64Decoder()],
+    ["byAdmin", getBooleanDecoder()],
   ]);
 }
 

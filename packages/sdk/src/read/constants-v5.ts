@@ -127,4 +127,6 @@ export const FORNADA = {
   stakeUsdMax: 10_000,
   stakeMinUsdDefault: 1,
   stakeMaxUsdDefault: 100,
+  /** Seconds after a Fornada settles before the admin may route its rollover to another series [FD 2026-10-29]. */
+  retireWaitSecs: 604_800,
 } as const;

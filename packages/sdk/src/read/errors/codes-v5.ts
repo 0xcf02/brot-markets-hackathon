@@ -69,6 +69,11 @@ export const CODES_V5 = {
   FornadaLegHeld: 6242,
   FornadaBooksMismatch: 6243,
   FornadaPayoutAbovePool: 6244,
+  // Sprint 30's review round [FD 2026-10-29]: the rollover's target and the admin's route; 6249 stays unused.
+  FornadaNextTicketsClosed: 6245,
+  FornadaNextBeforeSettle: 6246,
+  FornadaNextLegRecorded: 6247,
+  FornadaRetireTooSoon: 6248,
   // Sprint 25 (spec 1.0.1 section 5.1), after the Fornada's 6225 to 6249: a team act on the signer's own campaign.
   TeamActOnOwnCampaign: 6250,
   // The founders' rules after Sprint 25 (spec 1.0.3 sections 5.1 and 10).

@@ -50,6 +50,7 @@ export type FornadaCreated = {
   price: bigint;
   priceExponent: number;
   pricePublishTime: bigint;
+  rolloverCap: bigint;
 };
 
 export type FornadaCreatedArgs = {
@@ -70,6 +71,7 @@ export type FornadaCreatedArgs = {
   price: number | bigint;
   priceExponent: number;
   pricePublishTime: number | bigint;
+  rolloverCap: number | bigint;
 };
 
 export function getFornadaCreatedEncoder(): FixedSizeEncoder<FornadaCreatedArgs> {
@@ -91,6 +93,7 @@ export function getFornadaCreatedEncoder(): FixedSizeEncoder<FornadaCreatedArgs>
     ["price", getI64Encoder()],
     ["priceExponent", getI32Encoder()],
     ["pricePublishTime", getI64Encoder()],
+    ["rolloverCap", getU64Encoder()],
   ]);
 }
 
@@ -113,6 +116,7 @@ export function getFornadaCreatedDecoder(): FixedSizeDecoder<FornadaCreated> {
     ["price", getI64Decoder()],
     ["priceExponent", getI32Decoder()],
     ["pricePublishTime", getI64Decoder()],
+    ["rolloverCap", getU64Decoder()],
   ]);
 }
 
