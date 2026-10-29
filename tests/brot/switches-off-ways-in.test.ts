@@ -4,8 +4,9 @@
  *          (HOUSE, CREDITS, VOUCHER) on, a USDC `house_open_campaign`, a USDC `user_open_with_credit` and a USDC
  *          `voucher_load` are each refused `FeatureDisabled`, moving nothing (no SOL, no unit, no credit, no account);
  *          the same call in SOL, or with USDC on, goes through. The paid opening's refusal is usdc-refuses.test.ts's.
- *          Runs after the SBF build.
- * Version: 0.0.1
+ *          And the kind switch at the credit opening (`ReaderKindNotOpen`), whose paid and house twins are
+ *          open-campaign-kinds.test.ts's and house-open-refuses.test.ts's. Runs after the SBF build.
+ * Version: 0.0.2 (the credit opening's kind switch)
  * Sprint:  35 (the v5 release candidate: a switched-off piece cannot be reached, its ways out never blocked)
  */
 import { describe, expect, test } from "bun:test";
@@ -14,7 +15,9 @@ import type { Address } from "@solana/kit";
 import { Currency } from "@brot/sdk/read";
 import { buildHouseOpenCampaign, buildOpenWithCredit, buildVoucherLoad } from "@brot/sdk/tx";
 
+import { DEFAULT_SWITCHES } from "./config-defaults";
 import { grant, readCredits } from "./free-openings";
+import * as I from "./instructions";
 import { openArgs } from "./opening";
 import * as P from "./program";
 import { balance, expectError, expectOk, send, type World } from "./setup";
@@ -104,5 +107,29 @@ describe("the USDC switch off refuses every USDC way in (FeatureDisabled), movin
     expectOk(await send(w, [await switchesIx(w.admin, V1_ON)]));
     expectOk(await send(w, [ix]));
     expect(tokenBalance(w, await ataOf(loader.address, w.mint))).toBe(45n * USD);
+  });
+});
+
+describe("a kind switched off refuses the credit opening too (ReaderKindNotOpen)", () => {
+  test("a credit opening of a kind switched off is refused, its credit kept; switched on, it opens", async () => {
+    const w = await usdcWorld(MVP_ONLY);
+    expectOk(await grant(w, w.authority, w.kol.address, { loaf: 1, batch: 0 }));
+    const { id, question } = usdcQuestion(w);
+    const ix = await buildOpenWithCredit({
+      creator: w.kol,
+      args: { ...question, currency: Currency.Sol, tier: P.Tier.Loaf },
+    });
+    const off = { ...DEFAULT_SWITCHES, features_enabled: MVP_ONLY, kinds_enabled: DEFAULT_SWITCHES.kinds_enabled & ~1 };
+    expectOk(await send(w, [await I.setSwitchesIx(w.admin, off)]));
+    const sol = balance(w, w.kol.address);
+    expectError(await send(w, [ix]), "ReaderKindNotOpen");
+    expect(balance(w, w.kol.address)).toBe(sol);
+    expect(absent(w, await P.campaignPda(id))).toBe(true);
+    expect(await readCredits(w, w.kol.address)).toMatchObject({ loaf: 1 });
+    expectOk(
+      await send(w, [await I.setSwitchesIx(w.admin, { ...off, kinds_enabled: DEFAULT_SWITCHES.kinds_enabled })]),
+    );
+    expectOk(await send(w, [ix]));
+    expect(await readCredits(w, w.kol.address)).toMatchObject({ loaf: 0 });
   });
 });
