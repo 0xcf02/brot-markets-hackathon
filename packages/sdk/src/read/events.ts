@@ -2,9 +2,9 @@
  * Purpose: the program's events: each name with its discriminator and the Codama decoder of its
  *          payload, and the decoding of one event's inner-instruction data `[0xFF, discriminator,
  *          payload]` (TP 3.4.14). Mirrors programs/brot-markets/src/events.rs and events/*.rs.
- * Version: 0.2.1 (Sprint 29: 40 `PayoutReserved` and 41 `TokenFeesSwept`; 0.2.0, Sprint 23's scaffold: 23 to 30; 31
+ * Version: 0.2.2 (Sprint 29b: 42 `EscrowReleased`; 0.2.1, Sprint 29: 40 `PayoutReserved` and 41 `TokenFeesSwept`; 0.2.0, Sprint 23's scaffold: 23 to 30; 31
  *          to 39 are kept for the Fornada, V1)
- * Sprint:  05 (SDK); the scaffold of Sprints 14–15 (2026-10-13) appends discriminators 18 to 22; 23; 29
+ * Sprint:  05 (SDK); the scaffold of Sprints 14–15 (2026-10-13) appends discriminators 18 to 22; 23; 29; 29b
  *
  * The IDL carries each event as a type but not its discriminator, so the table below is written by
  * hand; tests/sdk/contract-events.test.ts reads every `impl Event for X { const DISCRIMINATOR: u8 = n }` in
@@ -51,6 +51,7 @@ export type EventPayloads = {
   VoucherReclaimed: T.VoucherReclaimed;
   PayoutReserved: T.PayoutReserved;
   TokenFeesSwept: T.TokenFeesSwept;
+  EscrowReleased: T.EscrowReleased;
 };
 
 export type EventName = keyof EventPayloads;
@@ -98,6 +99,8 @@ export const EVENTS: readonly Entry<EventName>[] = [
   // V1 (Sprint 29): a USDC payout held back, and the fee vault's USDC swept.
   entry("PayoutReserved", 40, T.getPayoutReservedDecoder()),
   entry("TokenFeesSwept", 41, T.getTokenFeesSweptDecoder()),
+  // V1 (Sprint 29b): an escrow paid to its recipient's ATA and closed. 43 stays unused.
+  entry("EscrowReleased", 42, T.getEscrowReleasedDecoder()),
 ];
 
 const BY_DISCRIMINATOR: ReadonlyMap<number, Entry<EventName>> = new Map(EVENTS.map((e) => [e.discriminator, e]));
