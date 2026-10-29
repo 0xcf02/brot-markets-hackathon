@@ -21,6 +21,7 @@
  */
 import type { Address } from "@solana/kit";
 import {
+  ESCROW_RENT_FLOOR,
   houseOpening,
   Outcome,
   PRICE_RULES,
@@ -147,7 +148,7 @@ export function planCampaign(
 /** `sweep_fees` once the fee vault holds at least `minimum` above its rent, to the config's fee recipient only. */
 export function planSweep(feeVaultLamports: bigint | null, rentMin: bigint, minimum: bigint, feeRecipient: Address) {
   if (feeVaultLamports === null) return null;
-  const surplus = feeVaultLamports - rentMin;
+  const surplus = feeVaultLamports - rentMin - ESCROW_RENT_FLOOR; // the floor stays for escrows (Sprint 29b)
   if (surplus <= 0n || surplus < minimum) return null; // nothing above the rent is `NothingToSweep`
   return { kind: "sweep", feeRecipient } satisfies Step;
 }
