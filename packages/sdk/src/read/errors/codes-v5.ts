@@ -1,14 +1,14 @@
 /**
  * Purpose: the scaffold's error codes, 6189 to 6224 (V5-PROGRAM-SPEC section 7), in error.rs's order, and 6250 since
  *          Sprint 25, 6251 and 6252 since the founders' rules of 2026-10-26, 6253 and 6254 since Sprint 27, 6255 since
- *          Sprint 26, 6256 and 6257 since Sprint 28. ./codes.ts appends them to `BROT_ERROR_CODES`;
+ *          Sprint 26, 6256 and 6257 since Sprint 28, 6264 to 6269 since Sprint 29. ./codes.ts appends them to `BROT_ERROR_CODES`;
  *          tests/sdk/contract-source.test.ts and tests/brot/idl.test.ts compare the whole map with error.rs and the IDL.
- *          6225 to 6249 are kept for the Fornada (V1); the next code is 6258.
- * Version: 0.0.6 (Sprint 28: 6256 `TurboPayoutOutsideShare`, 6257 `TurboRefundNotExact`; 0.0.5, Sprint 26: 6255
+ *          6225 to 6249 are kept for the Fornada (V1); the next code is 6270.
+ * Version: 0.0.7 (Sprint 29: 6264 to 6269, USDC and co-creators; 0.0.6, Sprint 28: 6256 `TurboPayoutOutsideShare`, 6257 `TurboRefundNotExact`; 0.0.5, Sprint 26: 6255
  *          `JudgeAddsNoPrize`; 0.0.4, Sprint 27: 6253 `VoucherToFeeNotExact`, 6254
  *          `VoucherForItsLoader`; 0.0.3, 2026-10-26: 6251 `AdminOpensNoCampaign`, 6252 `RoleOverlap`; 0.0.2, Sprint 25:
  *          6250)
- * Sprint:  23 (the scaffold after gate G0); 25; the founders' rules after it; 26; 27; 28
+ * Sprint:  23 (the scaffold after gate G0); 25; the founders' rules after it; 26; 27; 28; 29
  */
 export const CODES_V5 = {
   InstructionNotBuilt: 6189,
@@ -61,4 +61,11 @@ export const CODES_V5 = {
   // Sprint 28 (spec 1.0.5 sections 5.7 and 8, I16): the per-entry Turbo check.
   TurboPayoutOutsideShare: 6256,
   TurboRefundNotExact: 6257,
+  // Sprint 29 (spec 1.0.5 sections 5.13 and 5.14, V1): USDC campaigns and co-creators. 6258 to 6263 stay unused.
+  TokenTailNotExpected: 6264,
+  UsdcMintInvalid: 6265,
+  CurrencyMismatch: 6266,
+  CoCreatorNotAllowed: 6267,
+  RecipientTokenUnusable: 6268,
+  CurrencyUnknown: 6269,
 } as const;

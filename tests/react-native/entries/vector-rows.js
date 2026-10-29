@@ -11,8 +11,9 @@
 import { MATH_ROWS } from "./rows-math";
 import { SNAPSHOT_ROWS } from "./rows-snapshot";
 import { TURBO_ROWS } from "./rows-turbo";
+import { USDC_ROWS } from "./rows-usdc";
 
-const ROWS = { ...MATH_ROWS, ...SNAPSHOT_ROWS, ...TURBO_ROWS };
+const ROWS = { ...MATH_ROWS, ...SNAPSHOT_ROWS, ...TURBO_ROWS, ...USDC_ROWS };
 
 /** The kinds this runner replays, in the order the three files hold them. */
 export const KINDS = Object.keys(ROWS);

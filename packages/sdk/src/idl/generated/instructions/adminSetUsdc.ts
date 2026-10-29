@@ -113,11 +113,11 @@ export type AdminSetUsdcInput<
   admin: TAccountAdmin;
   /** GlobalConfig */
   config: TAccountConfig;
-  /** The USDC mint */
+  /** The USDC mint: classic SPL Token, six decimals */
   usdcMint: TAccountUsdcMint;
   /** The fee vault, the token account's owner */
   feeVault: TAccountFeeVault;
-  /** The fee vault's USDC token account, created */
+  /** The fee vault's USDC token account, PDA ["fee_vault_token"], created */
   feeVaultToken: TAccountFeeVaultToken;
   /** The SPL Token program */
   tokenProgram?: TAccountTokenProgram;
@@ -240,11 +240,11 @@ export type ParsedAdminSetUsdcInstruction<
     admin: TAccountMetas[0];
     /** GlobalConfig */
     config: TAccountMetas[1];
-    /** The USDC mint */
+    /** The USDC mint: classic SPL Token, six decimals */
     usdcMint: TAccountMetas[2];
     /** The fee vault, the token account's owner */
     feeVault: TAccountMetas[3];
-    /** The fee vault's USDC token account, created */
+    /** The fee vault's USDC token account, PDA ["fee_vault_token"], created */
     feeVaultToken: TAccountMetas[4];
     /** The SPL Token program */
     tokenProgram: TAccountMetas[5];

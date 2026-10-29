@@ -12,13 +12,23 @@ import type { Address, Instruction } from "@solana/kit";
 
 import { getSettleSealedFeeInstruction } from "../idl/generated/instructions";
 import { feeVaultAddress, sealedFeeAddress } from "../read/pdas";
+import { ataAddress, feeVaultToken, heldToken, plainTail, withAccounts, type Usdc } from "./builders/token-tail";
 
 /** `settle_sealed_fee` for `sponsor`'s `SealedFee` on `campaign`. */
-export async function buildSettleSealedFee(a: { campaign: Address; sponsor: Address }): Promise<Instruction> {
-  return getSettleSealedFeeInstruction({
-    sealedFee: await sealedFeeAddress(a.campaign, a.sponsor),
+export async function buildSettleSealedFee(a: {
+  campaign: Address;
+  sponsor: Address;
+  /** Sprint 29: a USDC campaign's mint: the SealedFee's token account, the sponsor's ATA and the fee vault's. */
+  usdc?: Usdc;
+}): Promise<Instruction> {
+  const sealedFee = await sealedFeeAddress(a.campaign, a.sponsor);
+  const ix = getSettleSealedFeeInstruction({
+    sealedFee,
     campaign: a.campaign,
     sponsor: a.sponsor,
     feeVault: await feeVaultAddress(),
   });
+  if (!a.usdc) return ix;
+  const own = [await heldToken(sealedFee), await ataAddress(a.sponsor, a.usdc.mint), await feeVaultToken()];
+  return withAccounts(ix, plainTail(a.usdc, own));
 }

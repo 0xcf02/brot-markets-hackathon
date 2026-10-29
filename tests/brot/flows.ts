@@ -35,7 +35,14 @@ import * as P from "./program";
 import { accountData, expectOk, fundedWallet, now, send, type World } from "./setup";
 import { CAMPAIGN, ENTRY, GLOBAL_CONFIG } from "./structs";
 
-export { DEFAULT_LIMITS, DEFAULT_PARAMS, DEFAULT_SCHEDULE, DEFAULT_SWITCHES, DEFAULT_TIERS } from "./config-defaults";
+export {
+  BASE_SWITCHES,
+  DEFAULT_LIMITS,
+  DEFAULT_PARAMS,
+  DEFAULT_SCHEDULE,
+  DEFAULT_SWITCHES,
+  DEFAULT_TIERS,
+} from "./config-defaults";
 export { loafOnly, tier } from "./config-defaults";
 
 /** The kit's snake_case values (a section, nested structs and arrays included) as the SDK's builders take them. */

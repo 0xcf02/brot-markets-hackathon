@@ -4,8 +4,8 @@
  *          house's own right), that nothing is charged, where the creator share goes, the three rents, and the terms
  *          bound through `params_version`. Neither takes anything from the opener's wallet but rents, which come
  *          back at close.
- * Version: 0.1.1 (the review round: a co-creator's key named alone is flagged too)
- * Sprint:  25 (house campaigns and Levain credits)
+ * Version: 0.2.0 (Sprint 29: a co-creator named in words, V1 built; 0.1.1, the review round)
+ * Sprint:  25 (house campaigns and Levain credits); 29
  */
 import { Tier } from "../read/constants";
 import { formatUtc } from "../read/format";
@@ -16,6 +16,16 @@ const tierName = (tier: number) => Tier[tier] ?? `tier byte ${tier}`;
 const rents = (question: string) =>
   `plus the rents of the campaign, its vault and its question marker ${question} (returned at close; the marker refuses a question already asked)`;
 
+/**
+ * Sprint 29 (V1): a co-creator the arguments name, who signs too, and its part of the creator share; the program
+ * refuses it while the CO_CREATOR switch is off (`FeatureDisabled`) and a split outside 1 to 9,999 bps.
+ */
+export function coCreatorText(d: Record<string, any>): string {
+  if (d.coCreatorShareBps === 0 && String(d.coCreator) === NOBODY) return "";
+  const pct = (Number(d.coCreatorShareBps) / 100).toFixed(2);
+  return `; with co-creator ${d.coCreator}, who signs too and takes ${d.coCreatorShareBps} bps (${pct}%) of the creator share (refused while the CO_CREATOR switch is off)`;
+}
+
 /** `user_open_with_credit`: one credit of the tier spent from the creator's own record. */
 export function describeCreditOpening(
   d: Record<string, any>,
@@ -23,9 +33,7 @@ export function describeCreditOpening(
   what: string,
   curve: string,
 ): { text: string; lamports: bigint } {
-  // Either field away from zero names a co-creator, which the program refuses before V1 (UnusedArgumentNotZero).
-  const named = d.coCreatorShareBps !== 0 || String(d.coCreator) !== NOBODY;
-  const co = named ? `; it names a co-creator, which the program refuses before V1` : "";
+  const co = coCreatorText(d);
   return {
     text: `Open campaign #${d.id} on ${what}${curve}, deadline ${formatUtc(d.deadlineAt)}; created by ${a.creator.address} with one ${tierName(d.tier)} Levain credit from its record ${a.credits.address}, which this spends for good (a cancel does not give it back): nothing is paid, the prize is 0 unless the creator adds its own, and the creator keeps the ${tierName(d.tier)} tier's share; ${rents(a.question.address)}; refused for a team key, for the admin, without a record, after the credits expire or with no ${tierName(d.tier)} credit left; under creation rules version ${d.expectedParamsVersion}${co}`,
     lamports: 0n,

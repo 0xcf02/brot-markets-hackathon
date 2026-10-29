@@ -119,7 +119,9 @@ export const VOUCHER: Layout = [
   ["expires_at", "i64"],
   ["loaded_by", "pubkey"],
   ["nonce", "u64"],
-  ["_reserved", { bytes: 5 }],
+  // Sprint 29: the voucher's currency, from the reserve.
+  ["currency", "u8"],
+  ["_reserved", { bytes: 4 }],
 ];
 
 /** V1, provisional: a header and a reserve until Sprint 30's addendum names the fields. */

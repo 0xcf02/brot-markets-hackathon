@@ -92,6 +92,8 @@ export function describeOther(type: B, a: Slots, d: Record<string, any>, ctx: Ot
       return "Pause entries and openings (payouts continue)";
     case B.AdminResumeEntries:
       return "Resume entries and openings";
+    case B.AdminSetUsdc:
+      return `Set the USDC mint to ${a.usdcMint.address}, once, and create the fee vault's token account`;
     case B.ResolveCampaign:
       return `Record the outcome of campaign ${campaign} from ${a.metricAccount.address}`;
     case B.TeamConfirmResult:

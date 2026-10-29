@@ -81,15 +81,25 @@ describe("the free openings' summary", () => {
     }
   });
 
-  test("a co-creator named by its key or by its split is flagged; a cancel names who may sign it", async () => {
+  test("a co-creator is named in words and must sign; a cancel names who may sign it", async () => {
     const { kol, opener } = await signers();
     const ix = await T.buildOpenWithCredit({ creator: kol, args: { ...question, tier: P.Tier.Loaf } });
-    // The co-creator's key at bytes 80..112 of the data, its split at 112..114 (the discriminator first).
-    for (const at of [80, 112]) {
-      const data = Uint8Array.from(ix.data ?? []);
-      data[at] = 1;
-      expect(itemOf({ ...ix, data }).text).toContain("it names a co-creator, which the program refuses before V1");
-    }
+    // Sprint 29: the co-creator's key at bytes 80..112 of the data with no signing slot is refused; a split alone is
+    // said, and the program refuses it while the CO_CREATOR switch is off.
+    const keyed = Uint8Array.from(ix.data ?? []);
+    keyed[80] = 1;
+    expect(itemOf({ ...ix, data: keyed }).text).toContain("the co-creator the arguments name does not sign");
+    const split = Uint8Array.from(ix.data ?? []);
+    split[112] = 1;
+    expect(itemOf({ ...ix, data: split }).text).toContain("takes 1 bps (0.01%) of the creator share");
+    const co = { signer: opener, shareBps: 3_000 };
+    const named = await T.buildOpenWithCredit({
+      creator: kol,
+      args: { ...question, tier: P.Tier.Loaf },
+      coCreator: co,
+    });
+    const said = itemOf(named);
+    expect([said.trusted, said.text.includes(`with co-creator ${opener.address}`)]).toEqual([true, true]);
     const campaign = await campaignAddress(question.id);
     const cancel = await T.buildCreatorCancelCampaign({ canceller: opener, campaign });
     expect(itemOf(cancel).text).toContain("as its creator (for a house campaign, as the house opener or a team key)");

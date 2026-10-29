@@ -42,6 +42,7 @@ export async function codamaPairs27(who: TransactionSigner): Promise<[Instructio
         baker,
         lamports: 5n,
         nonce: 7n,
+        currency: C.Currency.Sol,
       }),
       await I27.voucherLoadIx(who, baker, 5n, 7n),
     ],

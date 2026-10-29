@@ -100,10 +100,9 @@ export const SECTION_LIMITS_V5 = {
  * (6189) until their sprints. The signed-bytes summary never trusts one, so no preparation is `ok` for it. Built since:
  * `CreatorCancelCampaign` (Sprint 24); `CreditsSet`, `CreditsClose`, `UserOpenWithCredit` and `HouseOpenCampaign`
  * (Sprint 25); `SponsorAddPrize` and `SettleSponsorPrize` (Sprint 26); `SeederJoinCampaign`, `VoucherLoad`,
- * `UserJoinWithVoucher` and `VoucherReclaim` (Sprint 27).
+ * `UserJoinWithVoucher` and `VoucherReclaim` (Sprint 27); `AdminSetUsdc` (Sprint 29).
  */
 export const NOT_BUILT: readonly string[] = [
-  "AdminSetUsdc",
   "FornadaCreate",
   "FornadaBuyTicket",
   "FornadaSettle",

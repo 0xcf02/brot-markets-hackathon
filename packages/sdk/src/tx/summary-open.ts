@@ -7,6 +7,7 @@
  *          moved out of ./summary-brot.ts)
  * Sprint:  05 (SDK); 24
  */
+import { coCreatorText } from "./summary-free";
 import { Tier } from "../read/constants";
 import { formatBps, formatSol, formatUsdCents, formatUtc } from "../read/format";
 
@@ -65,7 +66,7 @@ export function describeOpening(
   const sameTier = terms !== undefined && terms.version === d.expectedParamsVersion && terms.tier === d.tier;
   const usd = sameTier ? terms.priceUsd : undefined;
   return {
-    text: `Open campaign #${d.id} on ${what}${curve}, deadline ${formatUtc(d.deadlineAt)}; created by ${creator}, who pays ${payment(d.tier, usd, d.maxLamports)}, plus the rents of the campaign, its vault and its question marker ${question} (returned at close; the marker refuses a question already asked); ${termsText(d.expectedParamsVersion, d.tier, terms)}`,
+    text: `Open campaign #${d.id} on ${what}${curve}, deadline ${formatUtc(d.deadlineAt)}; created by ${creator}, who pays ${payment(d.tier, usd, d.maxLamports)}, plus the rents of the campaign, its vault and its question marker ${question} (returned at close; the marker refuses a question already asked); ${termsText(d.expectedParamsVersion, d.tier, terms)}${coCreatorText(d)}`,
     lamports: paid ? d.maxLamports : 0n,
   };
 }
