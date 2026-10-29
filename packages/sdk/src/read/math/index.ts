@@ -19,6 +19,7 @@ export {
   MAX_PRICE_EXPONENT,
   openingPaidLamports,
   splitOpening,
+  usdLamportsFloor,
   type OpeningSplit,
 } from "./opening";
 export {

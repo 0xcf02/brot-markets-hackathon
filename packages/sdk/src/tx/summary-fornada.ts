@@ -3,7 +3,7 @@
  *          V1): the accounts each takes after its listed ones (the legs, the next Fornada of a rollover), checked in
  *          their shape, and each said in words from its bytes; a ticket names its picks, its stake (what leaves the
  *          baker's wallet) and the Fornada's vault it moves into.
- * Version: 0.1.0
+ * Version: 0.1.1 (the review round: a creation's legs as pairs; the close's admin route)
  * Sprint:  30 (the Fornada)
  *
  * The other instructions go on to ./summary-usdc.ts (their extra accounts) and ./summary-other.ts (their words), so
@@ -28,15 +28,23 @@ type Ctx = {
 };
 
 const all = (extra: readonly Meta[], role: AccountRole) => extra.every((m) => m.role === role);
+/** Pairs of a writable campaign and its read-only metric account (a creation's legs). */
+const legPairs = (extra: readonly Meta[]) =>
+  extra.every((m, i) => m.role === (i % 2 === 0 ? AccountRole.WRITABLE : AccountRole.READONLY));
+/** The admin's route at close: the next Fornada and its vault writable, the config read, the admin signing. */
+const adminRoute = (extra: readonly Meta[]) =>
+  all(extra.slice(0, 2), AccountRole.WRITABLE) &&
+  extra[2]?.role === AccountRole.READONLY &&
+  (extra[3]?.role === AccountRole.READONLY_SIGNER || extra[3]?.role === AccountRole.WRITABLE_SIGNER);
 
 /** Why the accounts after a Fornada instruction's own are not the ones it takes; `undefined` for any other. */
 function fornadaExtras(type: B, extra: readonly Meta[]): string | null | undefined {
   const n = extra.length;
   switch (type) {
     case B.FornadaCreate:
-      return n >= 3 && n <= 5 && all(extra, AccountRole.WRITABLE)
+      return n >= 6 && n <= 10 && n % 2 === 0 && legPairs(extra)
         ? null
-        : "a Fornada takes 3 to 5 writable legs after the listed accounts";
+        : "a Fornada takes 3 to 5 legs after the listed accounts, each a writable campaign and its read-only metric account";
     case B.FornadaBuyTicket:
       return n >= 6 && n <= 10 && n % 2 === 0 && all(extra, AccountRole.READONLY)
         ? null
@@ -46,9 +54,9 @@ function fornadaExtras(type: B, extra: readonly Meta[]): string | null | undefin
         ? null
         : "a settlement takes 1 to 5 writable legs after the listed accounts";
     case B.FornadaClose:
-      return (n === 0 || n === 2) && all(extra, AccountRole.WRITABLE)
+      return ((n === 0 || n === 2) && all(extra, AccountRole.WRITABLE)) || (n === 4 && adminRoute(extra))
         ? null
-        : "a close takes nothing, or the next Fornada and its vault, writable, after the listed accounts";
+        : "a close takes nothing, or the next Fornada and its vault, writable, and on the admin's route the config and the admin signing, after the listed accounts";
     case B.FornadaSettleTicket:
       return n === 0 ? null : "it carries accounts the instruction does not take";
     default:
@@ -75,8 +83,8 @@ function describeFornada(type: B, a: Slots, d: Record<string, any>, extra: reado
   const fornada = a.fornada.address;
   switch (type) {
     case B.FornadaCreate: {
-      const legs = extra.map((m) => m.address).join(", ");
-      const text = `Create Fornada #${d.id} of series ${d.series} at ${fornada} over ${extra.length} legs (${legs}): its tickets close at the legs' earliest entry close, its stake bounds are the config's US$ at the SOL/USD price; ${a.opener.address} pays the rents of the Fornada and its vault ${a.fornadaVault.address}, returned when it closes`;
+      const legs = extra.filter((_, i) => i % 2 === 0).map((m) => m.address);
+      const text = `Create Fornada #${d.id} of series ${d.series} at ${fornada} over ${legs.length} legs (${legs.join(", ")}): its tickets close at the legs' earliest entry close, its stake bounds are the config's US$ at the SOL/USD price, its rates and rollover cap the config's of today, fixed; ${a.opener.address} pays the rents of the Fornada and its vault ${a.fornadaVault.address}, returned when it closes`;
       return { text, lamports: 0n };
     }
     case B.FornadaBuyTicket: {
@@ -97,7 +105,10 @@ function describeFornada(type: B, a: Slots, d: Record<string, any>, extra: reado
       };
     default: {
       const next = extra[0]?.address;
-      const roll = next ? `its rollover into Fornada ${next} (an open Fornada of its series)` : "nothing rolled over";
+      const routed = extra.length === 4 ? `, routed by the admin ${extra[3].address} to another series` : "";
+      const roll = next
+        ? `its rollover into Fornada ${next} (a Fornada still selling tickets${routed || ", of its series"})`
+        : "nothing rolled over";
       const text = `Close Fornada ${fornada}: ${roll}, its dust to Brot's fee vault ${a.feeVault.address}, the rents of the Fornada and its vault to ${a.rentPayer.address}`;
       return { text, lamports: 0n };
     }

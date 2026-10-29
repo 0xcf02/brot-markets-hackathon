@@ -3,7 +3,8 @@
  *          built by the Codama client with every program address derived here: created by the house opener or a team
  *          key over 3 to 5 legs, a ticket bought by a baker, settled leg by leg, a ticket paid, and closed with its
  *          rollover into an open Fornada of its series.
- * Version: 0.1.0
+ * Version: 0.2.0 (the review round: the legs with their metric accounts at creation; no config at settlement; the
+ *          admin's route at close; `ticketIndexForBuy`)
  * Sprint:  30 (the Fornada)
  *
  * A builder checks nothing a program rule decides (A-10): the program refuses a leg that is not open, a ticket after
@@ -33,13 +34,14 @@ export type FornadaLeg = { campaign: Address; metricAccount: Address };
 
 /**
  * `fornada_create`: the house opener or a team key creates Fornada `id` of `series` over `legs` (3 to 5 open
- * campaigns, in the order the picks follow); the opener pays the rents of the Fornada and its vault.
+ * campaigns with their stored metric accounts, in the order the picks follow; the join lock reads each); the opener
+ * pays the rents of the Fornada and its vault.
  */
 export async function buildFornadaCreate(a: {
   opener: TransactionSigner;
   id: bigint;
   series: bigint;
-  legs: readonly Address[];
+  legs: readonly FornadaLeg[];
 }): Promise<Instruction> {
   const fornada = await fornadaAddress(a.id);
   const ix = getFornadaCreateInstruction({
@@ -51,7 +53,22 @@ export async function buildFornadaCreate(a: {
     id: a.id,
     series: a.series,
   });
-  return withAccounts(ix, a.legs.map(rw));
+  return withAccounts(
+    ix,
+    a.legs.flatMap((leg) => [rw(leg.campaign), ro(leg.metricAccount)]),
+  );
+}
+
+/**
+ * The index of a baker's ticket for a buy: the one saved before a first send when this is its retry (as A-9 keeps a
+ * join's `expectedEntryTotal`), so a retry whose first send landed is refused (`AlreadyInitialized`) and never buys
+ * twice; otherwise the lowest index the baker has not used in this Fornada.
+ */
+export function ticketIndexForBuy(a: { saved?: number; used: readonly number[] }): number {
+  if (a.saved !== undefined) return a.saved;
+  let index = 0;
+  while (a.used.includes(index)) index += 1;
+  return index;
 }
 
 /**
@@ -92,7 +109,6 @@ export async function buildFornadaSettle(a: { fornada: Address; legs: readonly A
   const ix = getFornadaSettleInstruction({
     fornada: a.fornada,
     fornadaVault: await fornadaVaultAddress(a.fornada),
-    config: await configAddress(),
     feeVault: await feeVaultAddress(),
   });
   return withAccounts(ix, a.legs.map(rw));
@@ -114,12 +130,15 @@ export async function buildFornadaSettleTicket(a: {
 
 /**
  * `fornada_close`: anyone closes a settled `fornada` once every ticket is settled; `rentPayer` is its stored
- * `rent_payer`. With a rollover (`Fornada.rollover_out` above 0), `next` is an open Fornada of the same series.
+ * `rent_payer`. With a rollover (`Fornada.rollover_out` above 0), `next` is a Fornada of the same series still
+ * selling tickets, created after the source settled, with no leg recorded; or, with `admin` signing a week after the
+ * source settled, such a Fornada of another series (a retired series, [FD 2026-10-29]).
  */
 export async function buildFornadaClose(a: {
   fornada: Address;
   rentPayer: Address;
   next?: Address;
+  admin?: TransactionSigner;
 }): Promise<Instruction> {
   const ix = getFornadaCloseInstruction({
     fornada: a.fornada,
@@ -128,5 +147,8 @@ export async function buildFornadaClose(a: {
     feeVault: await feeVaultAddress(),
   });
   if (!a.next) return ix;
-  return withAccounts(ix, [rw(a.next), rw(await fornadaVaultAddress(a.next))]);
+  const target = [rw(a.next), rw(await fornadaVaultAddress(a.next))];
+  if (!a.admin) return withAccounts(ix, target);
+  const admin = { address: a.admin.address, role: AccountRole.READONLY_SIGNER, signer: a.admin };
+  return withAccounts(ix, [...target, ro(await configAddress()), admin]);
 }

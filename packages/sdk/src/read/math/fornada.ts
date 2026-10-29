@@ -3,7 +3,7 @@
  *          the winning stake the legs' results leave, the settlement (Brot's fee, the house share, the pool the eligible
  *          tickets share, the rollover and the cap's refund) and one ticket's payout. Mirrors
  *          programs/brot-markets/src/math/fornada.rs; tests/sdk/fornada-vectors.test.ts replays its vector file.
- * Version: 0.1.0
+ * Version: 0.1.1 (the review round: the cap read from the Fornada, fixed at its creation)
  * Sprint:  30 (the Fornada)
  *
  * Fees round up and payouts down, as for a campaign; `fee + share + pool + rollover = stakes + rollover in` exactly.
@@ -123,8 +123,11 @@ export function ticketOwed(fornada: Fornada, ticket: { combo: number; stake: big
   return ticketPayout(ticket.stake, eligible, fornada.payoutPool, fornada.payoutBase);
 }
 
-/** The settlement a Fornada would make now, from its stored books, the results recorded and the config's cap. */
-export function fornadaSettlementOf(fornada: Fornada, rolloverCap: bigint): FornadaSettlement {
+/**
+ * The settlement a Fornada would make now, from its stored books, the results recorded and its own rollover cap, fixed
+ * at its creation (Sprint 30's review round, [FD 2026-10-29]).
+ */
+export function fornadaSettlementOf(fornada: Fornada): FornadaSettlement {
   const voided = fornada.legsVoid;
   return fornadaSettle({
     stakes: fornada.stakesTotal,
@@ -133,6 +136,6 @@ export function fornadaSettlementOf(fornada: Fornada, rolloverCap: bigint): Forn
     allVoid: voided === legsMask(fornada.legCount),
     feeBps: fornada.feeBps,
     houseShareBps: fornada.houseShareBps,
-    rolloverCap,
+    rolloverCap: fornada.rolloverCap,
   });
 }
