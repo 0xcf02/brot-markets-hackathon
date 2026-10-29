@@ -48,7 +48,6 @@ describe("leaderboard route, the founder's answer 3a", () => {
       rank: null,
       wallet: WALLET(9),
       points: 0,
-      entered: 1,
     });
     expect(body.total).toBe(4);
     expect(body.both_sides_score).toBe(false);

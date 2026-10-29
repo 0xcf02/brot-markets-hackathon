@@ -9,11 +9,15 @@
  *          address is read from Cloudflare's `cf-connecting-ip` (`API_TRUST_CF_CONNECTING_IP`, `off` by default).
  *          Behind the server's Cloudflare tunnel every connection reaches the API from loopback, so without that
  *          switch every visitor would be one client; it is read only when the peer is loopback, and must stay `off`
- *          wherever a loopback caller is not the tunnel (anyone could then name any address in that header).
- * Version: 0.6.0 (Sprint 34: the ledger's URL, the Cloudflare switch; 0.5.0, the indexer's URL; 0.4.0, the entries
- *          switch; 0.3.1, 2b: no CoinGecko settings)
+ *          wherever a loopback caller is not the tunnel (anyone could then name any address in that header). The tunnel
+ *          secret (`API_TUNNEL_SECRET_FILE`, a systemd credential, or `API_TUNNEL_SECRET` on a development machine; the
+ *          file wins; 32 characters at least) is the value Cloudflare sets as `x-brot-tunnel`: with it, a Crumbs
+ *          request without that header is refused, so a local process cannot pose as a visitor.
+ * Version: 0.7.0 (the review round: the tunnel secret; 0.6.0, Sprint 34: the ledger's URL, the Cloudflare switch;
+ *          0.5.0, the indexer's URL; 0.4.0, the entries switch; 0.3.1, 2b: no CoinGecko settings)
  * Sprint:  08 (indexer and API, hackathon MVP); 34
  */
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 export type ApiConfig = {
@@ -41,6 +45,8 @@ export type ApiConfig = {
   ledgerUrl: string | null;
   /** Sprint 34: read the client's address from `cf-connecting-ip` when the peer is loopback (the tunnel). */
   trustCfConnectingIp: boolean;
+  /** The review round: the value Cloudflare sets as `x-brot-tunnel`; null: the loopback rule alone. */
+  tunnelSecret: string | null;
 };
 
 type Env = Record<string, string | undefined>;
@@ -48,7 +54,10 @@ const LOOPBACK = new Set(["127.0.0.1", "localhost", "::1"]);
 /** The loopback names as a URL's hostname spells them (an IPv6 address keeps its brackets). */
 const LOOPBACK_URL_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
-export function loadApiConfig(env: Env = process.env): ApiConfig {
+export function loadApiConfig(
+  env: Env = process.env,
+  read: (path: string) => string = (path) => readFileSync(path, "utf8"),
+): ApiConfig {
   const rpcUrl = env.API_RPC_URL?.trim();
   if (!rpcUrl) throw new Error("API_RPC_URL is not set");
   try {
@@ -75,7 +84,17 @@ export function loadApiConfig(env: Env = process.env): ApiConfig {
     indexerUrl: loopbackUrl(env.API_INDEXER_URL, "API_INDEXER_URL", "http://127.0.0.1:4201"),
     ledgerUrl: loopbackUrl(env.API_LEDGER_URL, "API_LEDGER_URL", "off"),
     trustCfConnectingIp: onOff(env.API_TRUST_CF_CONNECTING_IP, "API_TRUST_CF_CONNECTING_IP", "off"),
+    tunnelSecret: tunnelSecret(env, read),
   };
+}
+
+/** The tunnel secret from its file (the file wins) or the variable; unset is null; a short one stops the start. */
+function tunnelSecret(env: Env, read: (path: string) => string): string | null {
+  const file = env.API_TUNNEL_SECRET_FILE?.trim();
+  const value = file ? read(file).trim() : env.API_TUNNEL_SECRET?.trim();
+  if (!value) return null;
+  if (value.length < 32) throw new Error("API_TUNNEL_SECRET must be at least 32 characters");
+  return value;
 }
 
 /** `fallback` unless set; `off` is null; anything but an http URL on loopback stops the start (never quoting it). */

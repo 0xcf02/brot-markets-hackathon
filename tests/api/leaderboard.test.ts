@@ -123,7 +123,7 @@ describe("leaderboard from the program's events", () => {
     expect(points(body, second[2].address)).toBe(0); // both sides: no point (the founder's answer 3a)
     expect(points(body, second[0].address)).toBe(0);
     expect(body.rows.some((r: any) => r.points === 0)).toBe(true); // D20: a wallet with no correct call is listed
-    expect(Object.keys(body.rows[0]).sort()).toEqual(["entered", "points", "rank", "wallet"]); // no success rate
+    expect(Object.keys(body.rows[0]).sort()).toEqual(["points", "rank", "wallet"]); // no success rate, no entered count
   });
 
   test("a pot with entries on one side only is refunded, and scores nothing", async () => {
@@ -161,7 +161,7 @@ describe("leaderboard from the program's events", () => {
     expect(w.client.svm.getAccount(cycle.campaign).exists).toBe(false);
     await history.refresh();
     const { body } = await board("?limit=1");
-    expect(body.rows).toEqual([{ rank: 1, wallet: second[1].address, points: 2, entered: 2 }]);
+    expect(body.rows).toEqual([{ rank: 1, wallet: second[1].address, points: 2 }]);
     expect(body.total).toBeGreaterThan(2); // D20: the wallets with no correct call are counted too
     const signatures = await createSolanaRpc(chain.url).getSignaturesForAddress(PROGRAM_ID).send();
     expect(signatures.length).toBeGreaterThan(10);

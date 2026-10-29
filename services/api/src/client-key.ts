@@ -6,8 +6,10 @@
  *          loopback); then that header's, which must parse as an address. IPv4 is kept as is, an IPv4-mapped IPv6
  *          address becomes its IPv4, and any other IPv6 address is cut to its /64 (one household or one server is one
  *          client). The key is `base64url(HMAC-SHA256(salt, address))` cut to 32 characters, the salt random per
- *          process: the ledger never sees an address, and the API keeps none.
- * Version: 0.1.0
+ *          process: the ledger never sees an address, and the API keeps none. `networkOf` names the address's /24 or
+ *          /48 for the coarser limit. With a tunnel secret set, crumbs-proxy.ts trusts the header only on a request
+ *          carrying it (`x-brot-tunnel`, set by Cloudflare).
+ * Version: 0.2.0 (the review round: the network for the coarser limit; 0.1.0, Sprint 34)
  * Sprint:  34 (the site on v5: Crumbs through the read API)
  */
 import { createHmac } from "node:crypto";
@@ -100,6 +102,15 @@ export function clientAddressOf(peer: string | null, cfHeader: string | null, tr
   if (!parsed) return null;
   if (trustCf && isLoopback(parsed)) return cfHeader === null ? null : normaliseAddress(cfHeader);
   return normaliseAddress(peer!);
+}
+
+/**
+ * The network a normalised address belongs to, for the coarser limit (the review round): an IPv4 address's /24
+ * (`a.b.c.0/24`), an IPv6 /64's /48 (`a:b:c::/48`).
+ */
+export function networkOf(normalised: string): string {
+  if (!normalised.includes(":")) return `${normalised.split(".").slice(0, 3).join(".")}.0/24`;
+  return `${normalised.split(":").slice(0, 3).join(":")}::/48`;
 }
 
 /** The key sent as `x-brot-client`: base64url of the salted HMAC of the normalised address, 32 characters. */

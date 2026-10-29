@@ -74,16 +74,19 @@ describe("client key limit", () => {
     expect(limiter.take("a")).toBe(true);
   });
 
-  test("past the cap on keys a new key is refused, and keys are forgotten once their window passed", () => {
+  test("past the cap on keys a new key counts in a shared bucket, and keys are forgotten once their window passed", () => {
     let now = 0;
-    const limiter = createClientLimiter({ count: 2, windowMs: 1_000, maxKeys: 3 }, () => now);
+    const limit = { count: 2, windowMs: 1_000, maxKeys: 3, overflowBuckets: 1 };
+    const limiter = createClientLimiter(limit, () => now, { sweepTimer: false });
     for (const key of ["a", "b", "c"]) expect(limiter.take(key)).toBe(true);
-    expect(limiter.take("d")).toBe(false);
-    expect(limiter.size()).toBe(3);
+    expect(limiter.take("d")).toBe(true); // not refused: the overflow bucket
+    expect(limiter.take("e")).toBe(true);
+    expect(limiter.take("f")).toBe(false); // the one bucket is full; the kept keys are not
+    expect(limiter.size()).toBe(4);
     now = 500;
     expect(limiter.take("a")).toBe(true); // a known key still counts in its window
     now = 1_000;
-    expect(limiter.take("d")).toBe(true); // a, b and c forgotten
+    expect(limiter.take("d")).toBe(true); // a, b, c and the bucket forgotten
     expect(limiter.size()).toBe(1);
   });
 });

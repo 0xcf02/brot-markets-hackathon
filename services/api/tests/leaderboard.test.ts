@@ -43,7 +43,7 @@ describe("leaderboard route", () => {
     const { status, body } = await call(history(EVENTS), "/api/v1/leaderboard?limit=1&offset=1");
     expect(status).toBe(200);
     expect(body.total).toBe(3);
-    expect(body.rows).toEqual([{ rank: 2, wallet: WALLET(1), points: 1, entered: 2 }]);
+    expect(body.rows).toEqual([{ rank: 2, wallet: WALLET(1), points: 1 }]);
     expect(body.complete).toBe(true);
     expect(body.as_of_slot).toBe("900");
     const all = (await call(history(EVENTS), "/api/v1/leaderboard")).body.rows;
@@ -58,8 +58,8 @@ describe("leaderboard route", () => {
   test("a wallet on the hide list is left out before ranking, and the others close ranks over it", async () => {
     const rows = (await call(history(EVENTS), "/api/v1/leaderboard", hideOnly([WALLET(3)]))).body.rows;
     expect(rows).toEqual([
-      { rank: 1, wallet: WALLET(1), points: 1, entered: 2 },
-      { rank: 1, wallet: WALLET(2), points: 1, entered: 1 },
+      { rank: 1, wallet: WALLET(1), points: 1 },
+      { rank: 1, wallet: WALLET(2), points: 1 },
     ]);
   });
 

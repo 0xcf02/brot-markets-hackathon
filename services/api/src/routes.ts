@@ -15,11 +15,12 @@
  *          `/balance` and `/redeem` (and their CORS preflight, `OPTIONS`), forwarded to the ledger by crumbs-proxy.ts
  *          with a salted key of the connection's address, never the address, a cookie or the browser's headers; the
  *          proxy keeps only that key, for its minute's limit, and nothing here logs a wallet, an address or a body.
- * Version: 0.7.0 (Sprint 34: the Crumbs routes, the peer's address; 0.6.0, Sprint 31: the v5 fields, the indexer's
+ * Version: 0.7.1 (the review round: the Crumbs routes' own CORS and no-store on their refusals; 0.7.0, Sprint 34: the
+ *          Crumbs routes, the peer's address; 0.6.0, Sprint 31: the v5 fields, the indexer's
  *          label; 0.5.1, Sprint 23's review; 0.5.0, the indexer's routes forwarded; 0.4.0, health.ts)
  * Sprint:  08 (indexer and API, hackathon MVP; the third part); 13; 23; 31; 34
  */
-import { CRUMBS_ROUTE, crumbsPreflight, type CrumbsProxy } from "./crumbs-proxy";
+import { CRUMBS_ROUTE, crumbsFailure, crumbsPreflight, type CrumbsProxy } from "./crumbs-proxy";
 import { healthBody } from "./health";
 import type { Hidden } from "./hidden";
 import type { History } from "./history";
@@ -96,8 +97,9 @@ function route(store: Store, options: RouteOptions, board: ReturnType<typeof cre
     const crumbs = url.pathname.match(CRUMBS_ROUTE);
     if (crumbs) {
       if (request.method === "OPTIONS") return crumbsPreflight(cors);
-      if (request.method !== "POST") return fail(405, "method_not_allowed", "POST only", cors);
-      if (!options.crumbs) return fail(503, "ledger_unavailable", "Crumbs cannot be read from here right now", cors);
+      if (request.method !== "POST") return crumbsFailure(405, "method_not_allowed", "POST only", cors);
+      if (!options.crumbs)
+        return crumbsFailure(503, "ledger_unavailable", "Crumbs cannot be read from here right now", cors);
       return options.crumbs(request, crumbs[1], peer, cors);
     }
     if (request.method !== "GET" && request.method !== "HEAD") return fail(405, "method_not_allowed", "GET only", cors);

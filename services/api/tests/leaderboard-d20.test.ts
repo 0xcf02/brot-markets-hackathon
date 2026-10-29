@@ -19,7 +19,7 @@ describe("leaderboard, D20", () => {
   test("a wallet with no correct call is listed at 0, unranked, after the ranked ones", async () => {
     const body = await rowsOf([...EVENTS, entry(ADDR(1), WALLET(4), Side.No, 6)]);
     expect(body.total).toBe(4);
-    expect(body.rows.at(-1)).toEqual({ rank: null, wallet: WALLET(4), points: 0, entered: 1 });
+    expect(body.rows.at(-1)).toEqual({ rank: null, wallet: WALLET(4), points: 0 });
   });
 
   test("seeder joins never count; a seeder wallet's plain entries count as anyone's", async () => {
@@ -36,7 +36,6 @@ describe("leaderboard, D20", () => {
       rank: 2,
       wallet: WALLET(6),
       points: 1,
-      entered: 1,
     });
   });
 
@@ -46,7 +45,7 @@ describe("leaderboard, D20", () => {
       voucherJoin(ADDR(1), WALLET(7), Side.Yes, 6),
       voucherJoin(ADDR(1), WALLET(5), Side.Yes, 7, JOIN_FLAGS.voucher | JOIN_FLAGS.seeder),
     ]);
-    expect(body.rows.find((r: any) => r.wallet === WALLET(7))).toMatchObject({ points: 1, entered: 1, rank: 2 });
+    expect(body.rows.find((r: any) => r.wallet === WALLET(7))).toMatchObject({ points: 1, rank: 2 });
     expect(body.rows.map((r: any) => r.wallet)).not.toContain(WALLET(5));
   });
 
@@ -55,6 +54,6 @@ describe("leaderboard, D20", () => {
     expect(body.rule).toContain("correct call");
     expect(body.rule).toContain("seeder entries are left out");
     expect(body.rule).not.toMatch(/crumb|loss|lost|amount/i);
-    for (const r of body.rows) expect(Object.keys(r).sort()).toEqual(["entered", "points", "rank", "wallet"]);
+    for (const r of body.rows) expect(Object.keys(r).sort()).toEqual(["points", "rank", "wallet"]);
   });
 });

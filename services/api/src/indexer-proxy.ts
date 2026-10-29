@@ -8,7 +8,7 @@
  *          header of its answer. Failures answer in the API's error shape, never with the indexer's URL or a stack:
  *          504 `indexer_timeout` after 2.5 s, 503 `indexer_unavailable` when the forwarding is off or the indexer
  *          refuses or fails, 502 `indexer_too_large` over 1 MB.
- * Version: 0.1.1 (Sprint 34: `capped` exported for the Crumbs routes)
+ * Version: 0.1.2 (Sprint 34: `capped` and `NO_BODY` exported for the Crumbs routes)
  * Sprint:  08 (indexer, API, relay and points); 34
  */
 
@@ -29,7 +29,7 @@ export const INDEXER_MAX_BYTES = 1_048_576;
 /** The only headers of the indexer's answer that come back. */
 const KEPT = ["content-type", "cache-control"] as const;
 /** Statuses whose answer carries no body. */
-const NO_BODY = new Set([204, 205, 304]);
+export const NO_BODY = new Set([204, 205, 304]);
 
 export type IndexerProxy = (request: Request, url: URL, cors: string) => Promise<Response>;
 
