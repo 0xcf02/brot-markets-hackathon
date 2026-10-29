@@ -1,12 +1,21 @@
 /**
- * Purpose: the four kinds of tests/vectors/fornada-vectors.csv (programs/brot-markets/tests/math_vectors_fornada.rs):
- *          a ticket's combination, the winning stake, the Fornada's settlement and one ticket's payout, passed to
+ * Purpose: the five kinds of tests/vectors/fornada-vectors.csv (programs/brot-markets/tests/math_vectors_fornada.rs):
+ *          a ticket's combination, the winning stake, the Fornada's settlement, one ticket's payout and the stake
+ *          ceiling rounded down, passed to
  *          `@brot/sdk/read` and printed as the Rust wrote them. The same calls as the Bun replay
  *          (tests/sdk/fornada-vectors.test.ts).
- * Version: 0.1.0
+ * Version: 0.1.1 (the review round: the stake ceiling)
  * Sprint:  30 (the Fornada)
  */
-import { comboOf, fornadaSettle, FornadaOutcome, ticketEligible, ticketPayout, winningStake } from "@brot/sdk/read";
+import {
+  comboOf,
+  fornadaSettle,
+  FornadaOutcome,
+  ticketEligible,
+  ticketPayout,
+  usdLamportsFloor,
+  winningStake,
+} from "@brot/sdk/read";
 
 import { attempt, shown } from "./outcome";
 
@@ -38,4 +47,6 @@ export const FORNADA_ROWS = {
     shown(attempt(() => winningStake(stakes.map(BigInt), Number(legs), Number(yes), Number(voided)))),
   fornada_settle: settleRow,
   fornada_ticket: ticketRow,
+  fornada_ceiling: ([usd, price, exponent]) =>
+    shown(attempt(() => usdLamportsFloor(BigInt(usd), BigInt(price), Number(exponent)))),
 };

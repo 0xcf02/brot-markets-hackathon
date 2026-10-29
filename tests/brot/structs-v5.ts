@@ -161,7 +161,9 @@ export const FORNADA: Layout = [
   ["paid_out", "u64"],
   ["settled_at", "i64"],
   ["event_seq", "u64"],
-  ["_reserved", { bytes: 26 }],
+  // The review round [FD 2026-10-29]: the rollover cap, fixed at creation.
+  ["rollover_cap", "u64"],
+  ["_reserved", { bytes: 18 }],
 ];
 /** A ticket (state/fornada/ticket.rs). */
 export const TICKET: Layout = [

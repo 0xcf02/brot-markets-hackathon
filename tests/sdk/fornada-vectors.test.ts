@@ -1,13 +1,22 @@
 /**
  * Purpose: X0.3, the TypeScript half, fifth file: every vector of tests/vectors/fornada-vectors.csv
  *          (programs/brot-markets/tests/math_vectors_fornada.rs: a ticket's combination, the winning stake, the
- *          settlement and one ticket's payout) is replayed through the SDK, refusals included, with no mismatch.
- * Version: 0.1.0
+ *          settlement, one ticket's payout and, since the review round, the stake ceiling rounded down) is replayed
+ *          through the SDK, refusals included, with no mismatch.
+ * Version: 0.1.1
  * Sprint:  30 (the Fornada)
  */
 import { describe, test } from "bun:test";
 
-import { comboOf, fornadaSettle, FornadaOutcome, ticketEligible, ticketPayout, winningStake } from "@brot/sdk/read";
+import {
+  comboOf,
+  fornadaSettle,
+  FornadaOutcome,
+  ticketEligible,
+  ticketPayout,
+  usdLamportsFloor,
+  winningStake,
+} from "@brot/sdk/read";
 
 import { attempt, replayFile, show } from "./vectors";
 
@@ -46,6 +55,8 @@ function replay(kind: string, inputs: string[]): string {
         (v) => `${eligible ? 1 : 0};${v}`,
       );
     }
+    case "fornada_ceiling":
+      return show(attempt(() => usdLamportsFloor(big(0), big(1), num(2))));
     default:
       return `no replay for kind ${kind}`;
   }

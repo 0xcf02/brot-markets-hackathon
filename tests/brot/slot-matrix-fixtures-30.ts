@@ -50,7 +50,7 @@ export const BASELINES_30: Record<string, () => Promise<Baseline>> = {
   FornadaCreate: async () => {
     const w = await fornadaWorld();
     const legs = await openLegs(w, 3);
-    return { w, ix: await rawCreateIx(w.opener, 4_242n, 1n, legs) };
+    return { w, ix: await rawCreateIx(w.opener, 4_242n, 1n, legPairs(w, legs)) };
   },
   FornadaBuyTicket: async () => {
     const { w, legs, fornada, stake } = await ready("open");

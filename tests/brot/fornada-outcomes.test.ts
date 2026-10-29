@@ -4,7 +4,7 @@
  *          and no share, and a rollover received rolls on; the rollover cap, set by the admin, refunds what exceeds it to
  *          that Fornada's tickets pro rata to stake, Brot taking nothing more, and rolls over the cap. Runs after the SBF
  *          build.
- * Version: 0.1.0
+ * Version: 0.1.1 (the review round: the cap fixed at creation, a later change of the config's cap ignored)
  * Sprint:  30 (the Fornada)
  */
 import { describe, expect, test } from "bun:test";
@@ -76,7 +76,7 @@ describe("the Fornada's outcomes", () => {
     expect(paid.events[0].data).toMatchObject({ eligible: true, payout: (3n * SOL) / 10n });
   });
 
-  test("the rollover cap: what exceeds it goes back to the tickets pro rata, the cap rolls over", async () => {
+  test("the rollover cap, fixed at creation: what exceeds it goes back to the tickets pro rata, the cap rolls over", async () => {
     const w = await fornadaWorld();
     const [ana, bia] = w.bakers;
     const cap = SOL / 5n;
@@ -84,6 +84,10 @@ describe("the Fornada's outcomes", () => {
     expectOk(await send(w, [await I.setLimitsIx(w.admin, DEFAULT_LIMITS, fornadaLimits)]));
     const legs = await openLegs(w, 3);
     const { fornada } = await created(w, legs);
+    expect(readFornada(w, fornada).rollover_cap).toBe(cap);
+    // The admin lifts the config's cap after the creation: this Fornada keeps its own [FD 2026-10-29].
+    const lifted = { ...fornadaLimits, rollover_cap_lamports: 0n };
+    expectOk(await send(w, [await I.setLimitsIx(w.admin, DEFAULT_LIMITS, lifted)]));
     await bought(w, ana, fornada, legs, { picks: [YES, YES, YES], stake: SOL / 2n });
     await bought(w, bia, fornada, legs, { picks: [YES, NO, YES], stake: (3n * SOL) / 10n });
     for (const leg of legs) finalLeg(w, leg, No);

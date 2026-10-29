@@ -79,7 +79,7 @@ export async function tryCreate(
   over: { id?: bigint; series?: bigint } = {},
 ) {
   const id = over.id ?? newFornadaId();
-  const ix = await buildFornadaCreate({ opener, id, series: over.series ?? 1n, legs });
+  const ix = await buildFornadaCreate({ opener, id, series: over.series ?? 1n, legs: legPairs(w, legs) });
   const fornada = await P.fornadaPda(id);
   return { sent: await send(w, [ix]), id, fornada, vault: await P.fornadaVaultPda(fornada) };
 }
@@ -128,9 +128,9 @@ export const settleIx = (fornada: Address, legs: readonly Address[]) => buildFor
 /** `fornada_settle_ticket` of `baker`'s ticket `index`. */
 export const settleTicketIx = (fornada: Address, baker: Address, index = 0) =>
   buildFornadaSettleTicket({ fornada, baker, index });
-/** `fornada_close`, its rent to `rentPayer`, its rollover into `next`. */
-export const closeIx = (fornada: Address, rentPayer: Address, next?: Address) =>
-  buildFornadaClose({ fornada, rentPayer, next });
+/** `fornada_close`, its rent to `rentPayer`, its rollover into `next` (routed by `admin` when it signs). */
+export const closeIx = (fornada: Address, rentPayer: Address, next?: Address, admin?: KeyPairSigner) =>
+  buildFornadaClose({ fornada, rentPayer, next, admin });
 
 export const readFornada = (w: World, at: Address) => decode(FORNADA, accountData(w, at));
 export const readTicket = (w: World, at: Address) => decode(TICKET, accountData(w, at));

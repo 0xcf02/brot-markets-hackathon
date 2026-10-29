@@ -73,12 +73,12 @@ describe("test kit", () => {
       VoucherUsed: 179,
       VoucherReclaimed: 120,
       // Sprint 30: the Fornada's (programs/brot-markets/tests/layout_fornada.rs).
-      FornadaCreated: 185,
+      FornadaCreated: 193,
       TicketBought: 134,
       FornadaLegsRecorded: 43,
       FornadaSettled: 107,
       TicketSettled: 133,
-      FornadaClosed: 96,
+      FornadaClosed: 97,
     });
     expect(offsetOf(S.CAMPAIGN, "id")).toBe(16);
   });

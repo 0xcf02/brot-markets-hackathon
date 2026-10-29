@@ -25,12 +25,18 @@ export const FORNADA_BUY_ARGS = [
   ["stake", "u64"],
 ] as const;
 
-/** `fornada_create(id, series)`, its legs after the listed slots. */
-export async function rawCreateIx(opener: TransactionSigner, id: bigint, series: bigint, legs: readonly Address[]) {
+/** `fornada_create(id, series)`, each leg's campaign (writable) and metric account after the listed slots. */
+export async function rawCreateIx(
+  opener: TransactionSigner,
+  id: bigint,
+  series: bigint,
+  legs: readonly { campaign: Address; metricAccount: Address }[],
+) {
   const fornada = await P.fornadaPda(id);
   const bytes = encode(FORNADA_CREATE_ARGS, { id, series });
   const slots = [signer(opener, true), ro(await P.configPda()), rw(fornada), rw(await P.fornadaVaultPda(fornada))];
-  const tail = [ro(P.SOL_USD_ACCOUNT), ro(P.SYSTEM_PROGRAM_ID), ...events, ...legs.map(rw)];
+  const pairs = legs.flatMap((leg) => [rw(leg.campaign), ro(leg.metricAccount)]);
+  const tail = [ro(P.SOL_USD_ACCOUNT), ro(P.SYSTEM_PROGRAM_ID), ...events, ...pairs];
   return ix([...slots, ...tail], data(P.IX.FORNADA_CREATE, bytes));
 }
 
@@ -50,7 +56,7 @@ export async function rawBuyIx(
 
 /** `fornada_settle`, the legs to record after the listed slots. */
 export async function rawSettleIx(fornada: Address, legs: readonly Address[]) {
-  const slots = [rw(fornada), rw(await P.fornadaVaultPda(fornada)), ro(await P.configPda()), rw(await P.feeVaultPda())];
+  const slots = [rw(fornada), rw(await P.fornadaVaultPda(fornada)), rw(await P.feeVaultPda())];
   return ix([...slots, ...events, ...legs.map(rw)], data(P.IX.FORNADA_SETTLE));
 }
 
@@ -61,9 +67,13 @@ export async function rawSettleTicketIx(fornada: Address, baker: Address, index:
   return ix([...slots, ...events], data(P.IX.FORNADA_SETTLE_TICKET));
 }
 
-/** `fornada_close`, the next Fornada and its vault after the listed slots when it rolls over. */
-export async function rawCloseIx(fornada: Address, rentPayer: Address, next?: Address) {
+/**
+ * `fornada_close`, the next Fornada and its vault after the listed slots when it rolls over, and on the admin's route
+ * the config and the admin signing [FD 2026-10-29].
+ */
+export async function rawCloseIx(fornada: Address, rentPayer: Address, next?: Address, admin?: TransactionSigner) {
   const slots = [rw(fornada), rw(await P.fornadaVaultPda(fornada)), rw(rentPayer), rw(await P.feeVaultPda())];
-  const after = next ? [rw(next), rw(await P.fornadaVaultPda(next))] : [];
+  const route = admin ? [ro(await P.configPda()), signer(admin)] : [];
+  const after = next ? [rw(next), rw(await P.fornadaVaultPda(next)), ...route] : [];
   return ix([...slots, ...events, ...after], data(P.IX.FORNADA_CLOSE));
 }

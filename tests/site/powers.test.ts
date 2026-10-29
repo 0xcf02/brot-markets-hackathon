@@ -94,6 +94,8 @@ describe("powers table", () => {
       // Sprint 30: the Fornada's legs and shared counters, helpers of its five instructions (no power of their own).
       "fornada/legs": null,
       "fornada/shared": null,
+      "fornada/rollover": null,
+      "fornada/stakes": null,
       "prizes/rules": null,
       // The scaffold of Sprints 14–15 (2026-10-13): any wallet, and the program chooses every result and destination.
       "resolution/reread_campaign": "Resolve, settle and pay",

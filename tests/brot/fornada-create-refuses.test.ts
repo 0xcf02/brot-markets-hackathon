@@ -14,7 +14,16 @@ import { AccountRole } from "@solana/kit";
 import { buildFornadaCreate } from "@brot/sdk/tx";
 
 import { readCampaign } from "./flows";
-import { finalLeg, fornadaSwitchIx, fornadaWorld, gone, openLegs, readFornada, tryCreate } from "./fornada-kit";
+import {
+  finalLeg,
+  fornadaSwitchIx,
+  fornadaWorld,
+  gone,
+  legPairs,
+  openLegs,
+  readFornada,
+  tryCreate,
+} from "./fornada-kit";
 import * as I from "./instructions";
 import * as P from "./program";
 import { expectError, expectOk, send, setTime } from "./setup";
@@ -67,9 +76,9 @@ describe("fornada_create refuses", () => {
     const again = await tryCreate(w, w.opener, legs.slice(0, 3), { id: readFornada(w, fornada).id as bigint });
     expectError(again.sent, "AlreadyInitialized");
     const opened = await openLegs(w, 3);
-    const built = await buildFornadaCreate({ opener: w.opener, id: 77_777n, series: 1n, legs: opened });
-    // The second leg, after the eight listed slots, read-only.
-    const accounts = (built.accounts ?? []).map((m, i) => (i === 9 ? { ...m, role: AccountRole.READONLY } : m));
+    const built = await buildFornadaCreate({ opener: w.opener, id: 77_777n, series: 1n, legs: legPairs(w, opened) });
+    // The second leg's campaign, after the eight listed slots and the first pair, read-only.
+    const accounts = (built.accounts ?? []).map((m, i) => (i === 10 ? { ...m, role: AccountRole.READONLY } : m));
     expectError(await send(w, [{ ...built, accounts }]), "NotWritable");
     setTime(w.client, readCampaign(w, opened[0]).entries_close_at as bigint);
     expectError((await tryCreate(w, w.opener, opened)).sent, "FornadaLegNotOpen");

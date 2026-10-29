@@ -32,6 +32,7 @@ export const EVENTS_FORNADA: Record<string, { discriminator: number; layout: Lay
       ["price", "i64"],
       ["price_exponent", "i32"],
       ["price_publish_time", "i64"],
+      ["rollover_cap", "u64"],
     ],
   },
   TicketBought: {
@@ -90,6 +91,7 @@ export const EVENTS_FORNADA: Record<string, { discriminator: number; layout: Lay
       ["rollover_sent", "u64"],
       ["dust_swept", "u64"],
       ["rent_returned", "u64"],
+      ["by_admin", "bool"],
     ],
   },
 };

@@ -64,9 +64,9 @@ export async function codamaPairs30(who: TransactionSigner): Promise<[Instructio
           ...{ opener: who, config: s.config, fornada: s.fornada, fornadaVault: s.fornadaVault },
           ...{ solUsdPrice: P.SOL_USD_ACCOUNT, id: ID, series: SERIES },
         }),
-        s.legs.map(rw),
+        s.pairs.flatMap((leg) => [rw(leg.campaign), ro(leg.metricAccount)]),
       ),
-      await rawCreateIx(who, ID, SERIES, s.legs),
+      await rawCreateIx(who, ID, SERIES, s.pairs),
     ],
     [
       withAccounts(
@@ -81,7 +81,7 @@ export async function codamaPairs30(who: TransactionSigner): Promise<[Instructio
     [
       withAccounts(
         C.getFornadaSettleInstruction({
-          ...{ fornada: s.fornada, fornadaVault: s.fornadaVault, config: s.config, feeVault: s.feeVault },
+          ...{ fornada: s.fornada, fornadaVault: s.fornadaVault, feeVault: s.feeVault },
         }),
         s.legs.map(rw),
       ),
@@ -112,8 +112,8 @@ export async function sdkPairs30(who: TransactionSigner): Promise<[Instruction, 
   const ticket = { index: 4, picks: PICKS, stake: 123_456n };
   return [
     [
-      await T.buildFornadaCreate({ opener: who, id: ID, series: SERIES, legs: s.legs }),
-      await rawCreateIx(who, ID, SERIES, s.legs),
+      await T.buildFornadaCreate({ opener: who, id: ID, series: SERIES, legs: s.pairs }),
+      await rawCreateIx(who, ID, SERIES, s.pairs),
     ],
     [
       await T.buildFornadaBuyTicket({

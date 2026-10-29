@@ -91,7 +91,9 @@ describe("the Fornada pot's invariants", () => {
       const rest = split < legs.length ? legs.slice(split) : legs;
       expectOk(await send(w, [await K.settleIx(made.fornada, rest)]));
       const f = sdk(w, made.fornada);
-      const model = fornadaSettlementOf({ ...f, outcome: 0 }, cap);
+      // The cap is the Fornada's own, copied from the config at its creation [FD 2026-10-29].
+      expect(f.rolloverCap).toBe(cap);
+      const model = fornadaSettlementOf({ ...f, outcome: 0 });
       expect([f.outcome, f.fee, f.houseShare, f.payoutPool, f.rolloverOut]).toEqual([
         ...[model.outcome, model.fee, model.houseShare, model.payoutPool, model.rolloverOut],
       ]);
