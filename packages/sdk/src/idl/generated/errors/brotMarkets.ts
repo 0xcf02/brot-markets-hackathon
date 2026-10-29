@@ -396,7 +396,7 @@ export const BROT_MARKETS_ERROR__VOUCHER_NOT_EXPIRED = 0x1848; // 6216
 export const BROT_MARKETS_ERROR__VOUCHER_BELOW_MIN_ENTRY = 0x1849; // 6217
 /** VoucherMismatch: The voucher does not belong to this baker, or the loader slot is not its stored loader */
 export const BROT_MARKETS_ERROR__VOUCHER_MISMATCH = 0x184a; // 6218
-/** UsdcAlreadySet: The USDC mint is already set */
+/** UsdcAlreadySet: Retired on 2026-10-29, when the founders made the USDC mint changeable: never returned, never reused */
 export const BROT_MARKETS_ERROR__USDC_ALREADY_SET = 0x184b; // 6219
 /** UsdcNotSet: The USDC mint is not set */
 export const BROT_MARKETS_ERROR__USDC_NOT_SET = 0x184c; // 6220
@@ -426,16 +426,20 @@ export const BROT_MARKETS_ERROR__TURBO_PAYOUT_OUTSIDE_SHARE = 0x1870; // 6256
 export const BROT_MARKETS_ERROR__TURBO_REFUND_NOT_EXACT = 0x1871; // 6257
 /** TokenTailNotExpected: A money move got token accounts it does not take: a SOL move's, or more than a USDC move's tail */
 export const BROT_MARKETS_ERROR__TOKEN_TAIL_NOT_EXPECTED = 0x1878; // 6264
-/** UsdcMintInvalid: The USDC mint is not a classic SPL Token mint of six decimals, or not USDC in the mainnet build */
+/** UsdcMintInvalid: The USDC mint is not a classic SPL Token mint of six decimals, initialized */
 export const BROT_MARKETS_ERROR__USDC_MINT_INVALID = 0x1879; // 6265
 /** CurrencyMismatch: A voucher is spent only on a campaign of its own currency */
 export const BROT_MARKETS_ERROR__CURRENCY_MISMATCH = 0x187a; // 6266
 /** CoCreatorNotAllowed: The co-creator cannot be the creator, a team key or the admin */
 export const BROT_MARKETS_ERROR__CO_CREATOR_NOT_ALLOWED = 0x187b; // 6267
-/** RecipientTokenUnusable: The recipient's token account is closed or frozen, and this move has no reserve path */
+/** RecipientTokenUnusable: The recipient's token account cannot take this move (closed, frozen or not its own), and the move has no reserve path */
 export const BROT_MARKETS_ERROR__RECIPIENT_TOKEN_UNUSABLE = 0x187c; // 6268
 /** CurrencyUnknown: The currency byte names no currency */
 export const BROT_MARKETS_ERROR__CURRENCY_UNKNOWN = 0x187d; // 6269
+/** EscrowRequired: The recipient's token account is frozen or no longer its own, and the move was not given its escrow */
+export const BROT_MARKETS_ERROR__ESCROW_REQUIRED = 0x187e; // 6270
+/** EscrowRentUnavailable: The fee vault does not hold the SOL to advance an escrow's rent */
+export const BROT_MARKETS_ERROR__ESCROW_RENT_UNAVAILABLE = 0x187f; // 6271
 
 export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__ACCOUNT_NOT_EMPTY
@@ -491,6 +495,8 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__ENTRY_TOTAL_MISMATCH
   | typeof BROT_MARKETS_ERROR__EPOCH_AFTER_DEADLINE
   | typeof BROT_MARKETS_ERROR__EPOCH_ALREADY_STARTED
+  | typeof BROT_MARKETS_ERROR__ESCROW_RENT_UNAVAILABLE
+  | typeof BROT_MARKETS_ERROR__ESCROW_REQUIRED
   | typeof BROT_MARKETS_ERROR__FEATURE_DISABLED
   | typeof BROT_MARKETS_ERROR__FEE_ALREADY_COLLECTED
   | typeof BROT_MARKETS_ERROR__FEE_BPS_ABOVE_CEILING
@@ -706,6 +712,8 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__ENTRY_TOTAL_MISMATCH]: `The baker's entry total is not the \`expected_entry_total\` the client signed`,
     [BROT_MARKETS_ERROR__EPOCH_AFTER_DEADLINE]: `Row 5: the measured epoch may start after the deadline`,
     [BROT_MARKETS_ERROR__EPOCH_ALREADY_STARTED]: `Row 5: the measured epoch has already started`,
+    [BROT_MARKETS_ERROR__ESCROW_RENT_UNAVAILABLE]: `The fee vault does not hold the SOL to advance an escrow's rent`,
+    [BROT_MARKETS_ERROR__ESCROW_REQUIRED]: `The recipient's token account is frozen or no longer its own, and the move was not given its escrow`,
     [BROT_MARKETS_ERROR__FEATURE_DISABLED]: `This feature is switched off in the config (features_enabled)`,
     [BROT_MARKETS_ERROR__FEE_ALREADY_COLLECTED]: `The opening fee and the held 10% were already collected`,
     [BROT_MARKETS_ERROR__FEE_BPS_ABOVE_CEILING]: `\`fee_bps\` is above \`MAX_FEE_BPS\``,
@@ -780,7 +788,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__READER_KIND_NOT_OPEN]: `Row 1: this kind is switched off in the config (kinds_enabled)`,
     [BROT_MARKETS_ERROR__READER_NOT_READY]: `Unused since Sprint 03: the reader methods returned it before they were ported`,
     [BROT_MARKETS_ERROR__READER_WRONG_OWNER]: `Account is not owned by the program this reader trusts`,
-    [BROT_MARKETS_ERROR__RECIPIENT_TOKEN_UNUSABLE]: `The recipient's token account is closed or frozen, and this move has no reserve path`,
+    [BROT_MARKETS_ERROR__RECIPIENT_TOKEN_UNUSABLE]: `The recipient's token account cannot take this move (closed, frozen or not its own), and the move has no reserve path`,
     [BROT_MARKETS_ERROR__REFUND_PAYOUT_ABOVE_ENTRY]: `A Refund entry's payout would exceed its own YES plus NO, or take a one-sided fee`,
     [BROT_MARKETS_ERROR__RENT_PAYER_NOT_STORED]: `The rent payer is not the one stored: the campaign's opener, or the first granter of a credits record`,
     [BROT_MARKETS_ERROR__REREAD_BEFORE_TIMELOCK]: `A matching re-read pays only after stage 1's 24-hour wait`,
@@ -841,8 +849,8 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__UNKNOWN_READER_KIND]: `Row 1: the kind byte names no reader`,
     [BROT_MARKETS_ERROR__UNUSED_ARGUMENT_NOT_ZERO]: `An argument this kind does not use is not zero (feed, direction or epoch), or a credit opening names a co-creator before V1`,
     [BROT_MARKETS_ERROR__UPGRADE_AUTHORITY_MISMATCH]: `The signer is not the program's upgrade authority`,
-    [BROT_MARKETS_ERROR__USDC_ALREADY_SET]: `The USDC mint is already set`,
-    [BROT_MARKETS_ERROR__USDC_MINT_INVALID]: `The USDC mint is not a classic SPL Token mint of six decimals, or not USDC in the mainnet build`,
+    [BROT_MARKETS_ERROR__USDC_ALREADY_SET]: `Retired on 2026-10-29, when the founders made the USDC mint changeable: never returned, never reused`,
+    [BROT_MARKETS_ERROR__USDC_MINT_INVALID]: `The USDC mint is not a classic SPL Token mint of six decimals, initialized`,
     [BROT_MARKETS_ERROR__USDC_NOT_SET]: `The USDC mint is not set`,
     [BROT_MARKETS_ERROR__VOID_REASON_NOT_FOR_TEAM]: `A team key cannot void with this reason`,
     [BROT_MARKETS_ERROR__VOUCHER_BELOW_MIN_ENTRY]: `The voucher holds nothing, or less than the campaign's minimum entry`,

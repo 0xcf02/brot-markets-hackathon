@@ -117,7 +117,7 @@ export type AdminSetUsdcInput<
   usdcMint: TAccountUsdcMint;
   /** The fee vault, the token account's owner */
   feeVault: TAccountFeeVault;
-  /** The fee vault's USDC token account, PDA ["fee_vault_token"], created */
+  /** The fee vault's token account for the mint, PDA ["fee_vault_token", mint], created if it does not exist */
   feeVaultToken: TAccountFeeVaultToken;
   /** The SPL Token program */
   tokenProgram?: TAccountTokenProgram;
@@ -244,7 +244,7 @@ export type ParsedAdminSetUsdcInstruction<
     usdcMint: TAccountMetas[2];
     /** The fee vault, the token account's owner */
     feeVault: TAccountMetas[3];
-    /** The fee vault's USDC token account, PDA ["fee_vault_token"], created */
+    /** The fee vault's token account for the mint, PDA ["fee_vault_token", mint], created if it does not exist */
     feeVaultToken: TAccountMetas[4];
     /** The SPL Token program */
     tokenProgram: TAccountMetas[5];

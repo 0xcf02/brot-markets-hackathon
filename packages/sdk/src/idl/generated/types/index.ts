@@ -30,6 +30,7 @@ export * from "./entriesPaused";
 export * from "./entriesResumed";
 export * from "./entryAdded";
 export * from "./entrySettled";
+export * from "./escrowReleased";
 export * from "./feeCollected";
 export * from "./feesSwept";
 export * from "./kindParams";
