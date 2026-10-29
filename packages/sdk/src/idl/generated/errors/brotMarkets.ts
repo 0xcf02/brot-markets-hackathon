@@ -408,6 +408,46 @@ export const BROT_MARKETS_ERROR__TOKEN_ACCOUNT_MISMATCH = 0x184e; // 6222
 export const BROT_MARKETS_ERROR__CO_CREATOR_SPLIT_OUT_OF_RANGE = 0x184f; // 6223
 /** CoCreatorNotSigner: The co-creator did not sign the opening */
 export const BROT_MARKETS_ERROR__CO_CREATOR_NOT_SIGNER = 0x1850; // 6224
+/** FornadaLegCount: A Fornada takes 3 to 5 legs */
+export const BROT_MARKETS_ERROR__FORNADA_LEG_COUNT = 0x1851; // 6225
+/** FornadaLegDuplicate: A campaign is a leg of a Fornada once */
+export const BROT_MARKETS_ERROR__FORNADA_LEG_DUPLICATE = 0x1852; // 6226
+/** FornadaLegNotOpen: A leg must be an open campaign whose entries have not closed */
+export const BROT_MARKETS_ERROR__FORNADA_LEG_NOT_OPEN = 0x1853; // 6227
+/** FornadaLegsMismatch: The legs passed are not the Fornada's: its legs in its order to buy, legs it has not recorded to settle */
+export const BROT_MARKETS_ERROR__FORNADA_LEGS_MISMATCH = 0x1854; // 6228
+/** FornadaNotOpen: The Fornada is settled: it sells no ticket and records no leg */
+export const BROT_MARKETS_ERROR__FORNADA_NOT_OPEN = 0x1855; // 6229
+/** FornadaTicketsClosed: The Fornada's tickets have closed, at its legs' earliest entry close */
+export const BROT_MARKETS_ERROR__FORNADA_TICKETS_CLOSED = 0x1856; // 6230
+/** FornadaPicksInvalid: A ticket picks YES or NO for each leg, and nothing past the legs */
+export const BROT_MARKETS_ERROR__FORNADA_PICKS_INVALID = 0x1857; // 6231
+/** FornadaStakeOutOfRange: The stake is outside the Fornada's bounds, fixed at its creation */
+export const BROT_MARKETS_ERROR__FORNADA_STAKE_OUT_OF_RANGE = 0x1858; // 6232
+/** FornadaWhilePaused: The pause stops new Fornadas and new tickets */
+export const BROT_MARKETS_ERROR__FORNADA_WHILE_PAUSED = 0x1859; // 6233
+/** FornadaLegNotFinal: A leg is not final yet: its review window or its contest is not over */
+export const BROT_MARKETS_ERROR__FORNADA_LEG_NOT_FINAL = 0x185a; // 6234
+/** FornadaNotSettled: The Fornada is not settled yet */
+export const BROT_MARKETS_ERROR__FORNADA_NOT_SETTLED = 0x185b; // 6235
+/** FornadaTicketMismatch: The ticket does not belong to this Fornada, or the baker slot is not its baker */
+export const BROT_MARKETS_ERROR__FORNADA_TICKET_MISMATCH = 0x185c; // 6236
+/** FornadaTicketsOpen: A ticket of this Fornada is not settled yet: close waits for every ticket */
+export const BROT_MARKETS_ERROR__FORNADA_TICKETS_OPEN = 0x185d; // 6237
+/** FornadaNextRequired: The Fornada rolls over: close needs an open Fornada of its series and that Fornada's vault */
+export const BROT_MARKETS_ERROR__FORNADA_NEXT_REQUIRED = 0x185e; // 6238
+/** FornadaSeriesMismatch: The next Fornada is of another series */
+export const BROT_MARKETS_ERROR__FORNADA_SERIES_MISMATCH = 0x185f; // 6239
+/** FornadaNextNotOpen: The next Fornada is settled: a rollover goes to a Fornada of the series still open */
+export const BROT_MARKETS_ERROR__FORNADA_NEXT_NOT_OPEN = 0x1860; // 6240
+/** FornadaNextNotExpected: A Fornada with nothing to roll over takes no next Fornada */
+export const BROT_MARKETS_ERROR__FORNADA_NEXT_NOT_EXPECTED = 0x1861; // 6241
+/** FornadaLegHeld: The campaign is a leg of a Fornada that has not recorded its result yet */
+export const BROT_MARKETS_ERROR__FORNADA_LEG_HELD = 0x1862; // 6242
+/** FornadaBooksMismatch: The Fornada's settlement does not add up to what came in */
+export const BROT_MARKETS_ERROR__FORNADA_BOOKS_MISMATCH = 0x1863; // 6243
+/** FornadaPayoutAbovePool: The Fornada's payouts would exceed its payout pool */
+export const BROT_MARKETS_ERROR__FORNADA_PAYOUT_ABOVE_POOL = 0x1864; // 6244
 /** TeamActOnOwnCampaign: A key cannot judge a campaign it created: a team key's confirm, void or contest, the admin's decision */
 export const BROT_MARKETS_ERROR__TEAM_ACT_ON_OWN_CAMPAIGN = 0x186a; // 6250
 /** AdminOpensNoCampaign: The admin opens no campaign: a paid, credit or house opening signed by the admin */
@@ -508,6 +548,26 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__FEED_NOT_ON_LIST
   | typeof BROT_MARKETS_ERROR__FEE_RECIPIENT_IS_FEE_VAULT
   | typeof BROT_MARKETS_ERROR__FEE_RECIPIENT_MISMATCH
+  | typeof BROT_MARKETS_ERROR__FORNADA_BOOKS_MISMATCH
+  | typeof BROT_MARKETS_ERROR__FORNADA_LEG_COUNT
+  | typeof BROT_MARKETS_ERROR__FORNADA_LEG_DUPLICATE
+  | typeof BROT_MARKETS_ERROR__FORNADA_LEG_HELD
+  | typeof BROT_MARKETS_ERROR__FORNADA_LEG_NOT_FINAL
+  | typeof BROT_MARKETS_ERROR__FORNADA_LEG_NOT_OPEN
+  | typeof BROT_MARKETS_ERROR__FORNADA_LEGS_MISMATCH
+  | typeof BROT_MARKETS_ERROR__FORNADA_NEXT_NOT_EXPECTED
+  | typeof BROT_MARKETS_ERROR__FORNADA_NEXT_NOT_OPEN
+  | typeof BROT_MARKETS_ERROR__FORNADA_NEXT_REQUIRED
+  | typeof BROT_MARKETS_ERROR__FORNADA_NOT_OPEN
+  | typeof BROT_MARKETS_ERROR__FORNADA_NOT_SETTLED
+  | typeof BROT_MARKETS_ERROR__FORNADA_PAYOUT_ABOVE_POOL
+  | typeof BROT_MARKETS_ERROR__FORNADA_PICKS_INVALID
+  | typeof BROT_MARKETS_ERROR__FORNADA_SERIES_MISMATCH
+  | typeof BROT_MARKETS_ERROR__FORNADA_STAKE_OUT_OF_RANGE
+  | typeof BROT_MARKETS_ERROR__FORNADA_TICKET_MISMATCH
+  | typeof BROT_MARKETS_ERROR__FORNADA_TICKETS_CLOSED
+  | typeof BROT_MARKETS_ERROR__FORNADA_TICKETS_OPEN
+  | typeof BROT_MARKETS_ERROR__FORNADA_WHILE_PAUSED
   | typeof BROT_MARKETS_ERROR__HOUSE_KIND_NOT_ALLOWED
   | typeof BROT_MARKETS_ERROR__ILLEGAL_TRANSITION
   | typeof BROT_MARKETS_ERROR__INSTRUCTION_NOT_BUILT
@@ -727,6 +787,26 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__FEED_NOT_ON_LIST]: `The price feed is not on the compiled feed list`,
     [BROT_MARKETS_ERROR__FEE_RECIPIENT_IS_FEE_VAULT]: `The fee recipient is the fee vault itself`,
     [BROT_MARKETS_ERROR__FEE_RECIPIENT_MISMATCH]: `The fee recipient is not the one GlobalConfig stores`,
+    [BROT_MARKETS_ERROR__FORNADA_BOOKS_MISMATCH]: `The Fornada's settlement does not add up to what came in`,
+    [BROT_MARKETS_ERROR__FORNADA_LEG_COUNT]: `A Fornada takes 3 to 5 legs`,
+    [BROT_MARKETS_ERROR__FORNADA_LEG_DUPLICATE]: `A campaign is a leg of a Fornada once`,
+    [BROT_MARKETS_ERROR__FORNADA_LEG_HELD]: `The campaign is a leg of a Fornada that has not recorded its result yet`,
+    [BROT_MARKETS_ERROR__FORNADA_LEG_NOT_FINAL]: `A leg is not final yet: its review window or its contest is not over`,
+    [BROT_MARKETS_ERROR__FORNADA_LEG_NOT_OPEN]: `A leg must be an open campaign whose entries have not closed`,
+    [BROT_MARKETS_ERROR__FORNADA_LEGS_MISMATCH]: `The legs passed are not the Fornada's: its legs in its order to buy, legs it has not recorded to settle`,
+    [BROT_MARKETS_ERROR__FORNADA_NEXT_NOT_EXPECTED]: `A Fornada with nothing to roll over takes no next Fornada`,
+    [BROT_MARKETS_ERROR__FORNADA_NEXT_NOT_OPEN]: `The next Fornada is settled: a rollover goes to a Fornada of the series still open`,
+    [BROT_MARKETS_ERROR__FORNADA_NEXT_REQUIRED]: `The Fornada rolls over: close needs an open Fornada of its series and that Fornada's vault`,
+    [BROT_MARKETS_ERROR__FORNADA_NOT_OPEN]: `The Fornada is settled: it sells no ticket and records no leg`,
+    [BROT_MARKETS_ERROR__FORNADA_NOT_SETTLED]: `The Fornada is not settled yet`,
+    [BROT_MARKETS_ERROR__FORNADA_PAYOUT_ABOVE_POOL]: `The Fornada's payouts would exceed its payout pool`,
+    [BROT_MARKETS_ERROR__FORNADA_PICKS_INVALID]: `A ticket picks YES or NO for each leg, and nothing past the legs`,
+    [BROT_MARKETS_ERROR__FORNADA_SERIES_MISMATCH]: `The next Fornada is of another series`,
+    [BROT_MARKETS_ERROR__FORNADA_STAKE_OUT_OF_RANGE]: `The stake is outside the Fornada's bounds, fixed at its creation`,
+    [BROT_MARKETS_ERROR__FORNADA_TICKET_MISMATCH]: `The ticket does not belong to this Fornada, or the baker slot is not its baker`,
+    [BROT_MARKETS_ERROR__FORNADA_TICKETS_CLOSED]: `The Fornada's tickets have closed, at its legs' earliest entry close`,
+    [BROT_MARKETS_ERROR__FORNADA_TICKETS_OPEN]: `A ticket of this Fornada is not settled yet: close waits for every ticket`,
+    [BROT_MARKETS_ERROR__FORNADA_WHILE_PAUSED]: `The pause stops new Fornadas and new tickets`,
     [BROT_MARKETS_ERROR__HOUSE_KIND_NOT_ALLOWED]: `House campaigns do not open in this kind (house_kinds)`,
     [BROT_MARKETS_ERROR__ILLEGAL_TRANSITION]: `The transition is not in the table of TP 3.4.2`,
     [BROT_MARKETS_ERROR__INSTRUCTION_NOT_BUILT]: `This instruction is not built yet: it refuses every call until its sprint`,

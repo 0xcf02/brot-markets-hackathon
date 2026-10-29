@@ -15,10 +15,22 @@ import {
   fetchEncodedAccounts,
   fixDecoderSize,
   fixEncoderSize,
+  getAddressDecoder,
+  getAddressEncoder,
+  getArrayDecoder,
+  getArrayEncoder,
   getBytesDecoder,
   getBytesEncoder,
+  getI64Decoder,
+  getI64Encoder,
   getStructDecoder,
   getStructEncoder,
+  getU16Decoder,
+  getU16Encoder,
+  getU32Decoder,
+  getU32Encoder,
+  getU64Decoder,
+  getU64Encoder,
   getU8Decoder,
   getU8Encoder,
   type Account,
@@ -33,10 +45,94 @@ import {
   type MaybeEncodedAccount,
   type ReadonlyUint8Array,
 } from "@solana/kit";
+import {
+  getFornadaOutcomeDecoder,
+  getFornadaOutcomeEncoder,
+  getFornadaStatusDecoder,
+  getFornadaStatusEncoder,
+  type FornadaOutcome,
+  type FornadaOutcomeArgs,
+  type FornadaStatus,
+  type FornadaStatusArgs,
+} from "../types";
 
-export type Fornada = { tag: number; version: number; bump: number; reserved: ReadonlyUint8Array };
+export type Fornada = {
+  tag: number;
+  version: number;
+  bump: number;
+  vaultBump: number;
+  status: FornadaStatus;
+  outcome: FornadaOutcome;
+  legCount: number;
+  legsRecorded: number;
+  legsVoid: number;
+  legsYes: number;
+  feeBps: number;
+  houseShareBps: number;
+  id: bigint;
+  series: bigint;
+  legs: Array<bigint>;
+  rentPayer: Address;
+  createdAt: bigint;
+  ticketCloseAt: bigint;
+  stakeMinUsd: number;
+  stakeMaxUsd: number;
+  minStake: bigint;
+  maxStake: bigint;
+  comboStake: Array<bigint>;
+  stakesTotal: bigint;
+  tickets: number;
+  ticketsOpen: number;
+  rolloverIn: bigint;
+  fee: bigint;
+  houseShare: bigint;
+  payoutPool: bigint;
+  payoutBase: bigint;
+  rolloverOut: bigint;
+  paidOut: bigint;
+  settledAt: bigint;
+  eventSeq: bigint;
+  reserved: ReadonlyUint8Array;
+};
 
-export type FornadaArgs = Fornada;
+export type FornadaArgs = {
+  tag: number;
+  version: number;
+  bump: number;
+  vaultBump: number;
+  status: FornadaStatusArgs;
+  outcome: FornadaOutcomeArgs;
+  legCount: number;
+  legsRecorded: number;
+  legsVoid: number;
+  legsYes: number;
+  feeBps: number;
+  houseShareBps: number;
+  id: number | bigint;
+  series: number | bigint;
+  legs: Array<number | bigint>;
+  rentPayer: Address;
+  createdAt: number | bigint;
+  ticketCloseAt: number | bigint;
+  stakeMinUsd: number;
+  stakeMaxUsd: number;
+  minStake: number | bigint;
+  maxStake: number | bigint;
+  comboStake: Array<number | bigint>;
+  stakesTotal: number | bigint;
+  tickets: number;
+  ticketsOpen: number;
+  rolloverIn: number | bigint;
+  fee: number | bigint;
+  houseShare: number | bigint;
+  payoutPool: number | bigint;
+  payoutBase: number | bigint;
+  rolloverOut: number | bigint;
+  paidOut: number | bigint;
+  settledAt: number | bigint;
+  eventSeq: number | bigint;
+  reserved: ReadonlyUint8Array;
+};
 
 /** Gets the encoder for {@link FornadaArgs} account data. */
 export function getFornadaEncoder(): FixedSizeEncoder<FornadaArgs> {
@@ -44,7 +140,39 @@ export function getFornadaEncoder(): FixedSizeEncoder<FornadaArgs> {
     ["tag", getU8Encoder()],
     ["version", getU8Encoder()],
     ["bump", getU8Encoder()],
-    ["reserved", fixEncoderSize(getBytesEncoder(), 509)],
+    ["vaultBump", getU8Encoder()],
+    ["status", getFornadaStatusEncoder()],
+    ["outcome", getFornadaOutcomeEncoder()],
+    ["legCount", getU8Encoder()],
+    ["legsRecorded", getU8Encoder()],
+    ["legsVoid", getU8Encoder()],
+    ["legsYes", getU8Encoder()],
+    ["feeBps", getU16Encoder()],
+    ["houseShareBps", getU16Encoder()],
+    ["id", getU64Encoder()],
+    ["series", getU64Encoder()],
+    ["legs", getArrayEncoder(getU64Encoder(), { size: 5 })],
+    ["rentPayer", getAddressEncoder()],
+    ["createdAt", getI64Encoder()],
+    ["ticketCloseAt", getI64Encoder()],
+    ["stakeMinUsd", getU32Encoder()],
+    ["stakeMaxUsd", getU32Encoder()],
+    ["minStake", getU64Encoder()],
+    ["maxStake", getU64Encoder()],
+    ["comboStake", getArrayEncoder(getU64Encoder(), { size: 32 })],
+    ["stakesTotal", getU64Encoder()],
+    ["tickets", getU32Encoder()],
+    ["ticketsOpen", getU32Encoder()],
+    ["rolloverIn", getU64Encoder()],
+    ["fee", getU64Encoder()],
+    ["houseShare", getU64Encoder()],
+    ["payoutPool", getU64Encoder()],
+    ["payoutBase", getU64Encoder()],
+    ["rolloverOut", getU64Encoder()],
+    ["paidOut", getU64Encoder()],
+    ["settledAt", getI64Encoder()],
+    ["eventSeq", getU64Encoder()],
+    ["reserved", fixEncoderSize(getBytesEncoder(), 26)],
   ]);
 }
 
@@ -54,7 +182,39 @@ export function getFornadaDecoder(): FixedSizeDecoder<Fornada> {
     ["tag", getU8Decoder()],
     ["version", getU8Decoder()],
     ["bump", getU8Decoder()],
-    ["reserved", fixDecoderSize(getBytesDecoder(), 509)],
+    ["vaultBump", getU8Decoder()],
+    ["status", getFornadaStatusDecoder()],
+    ["outcome", getFornadaOutcomeDecoder()],
+    ["legCount", getU8Decoder()],
+    ["legsRecorded", getU8Decoder()],
+    ["legsVoid", getU8Decoder()],
+    ["legsYes", getU8Decoder()],
+    ["feeBps", getU16Decoder()],
+    ["houseShareBps", getU16Decoder()],
+    ["id", getU64Decoder()],
+    ["series", getU64Decoder()],
+    ["legs", getArrayDecoder(getU64Decoder(), { size: 5 })],
+    ["rentPayer", getAddressDecoder()],
+    ["createdAt", getI64Decoder()],
+    ["ticketCloseAt", getI64Decoder()],
+    ["stakeMinUsd", getU32Decoder()],
+    ["stakeMaxUsd", getU32Decoder()],
+    ["minStake", getU64Decoder()],
+    ["maxStake", getU64Decoder()],
+    ["comboStake", getArrayDecoder(getU64Decoder(), { size: 32 })],
+    ["stakesTotal", getU64Decoder()],
+    ["tickets", getU32Decoder()],
+    ["ticketsOpen", getU32Decoder()],
+    ["rolloverIn", getU64Decoder()],
+    ["fee", getU64Decoder()],
+    ["houseShare", getU64Decoder()],
+    ["payoutPool", getU64Decoder()],
+    ["payoutBase", getU64Decoder()],
+    ["rolloverOut", getU64Decoder()],
+    ["paidOut", getU64Decoder()],
+    ["settledAt", getI64Decoder()],
+    ["eventSeq", getU64Decoder()],
+    ["reserved", fixDecoderSize(getBytesDecoder(), 26)],
   ]);
 }
 

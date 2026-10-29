@@ -14,6 +14,8 @@ import {
   getBytesEncoder,
   getStructDecoder,
   getStructEncoder,
+  getU32Decoder,
+  getU32Encoder,
   getU64Decoder,
   getU64Encoder,
   getU8Decoder,
@@ -56,6 +58,7 @@ export type FornadaBuyTicketInstruction<
   TAccountBaker extends string | AccountMeta<string> = string,
   TAccountConfig extends string | AccountMeta<string> = string,
   TAccountFornada extends string | AccountMeta<string> = string,
+  TAccountFornadaVault extends string | AccountMeta<string> = string,
   TAccountTicket extends string | AccountMeta<string> = string,
   TAccountSystemProgram extends string | AccountMeta<string> = "11111111111111111111111111111111",
   TAccountEventAuthority extends string | AccountMeta<string> = "DVvE7sdkHdojbdTMPTDyiDcWKM68njuYRnNMkf7gA7B3",
@@ -70,6 +73,7 @@ export type FornadaBuyTicketInstruction<
         : TAccountBaker,
       TAccountConfig extends string ? ReadonlyAccount<TAccountConfig> : TAccountConfig,
       TAccountFornada extends string ? WritableAccount<TAccountFornada> : TAccountFornada,
+      TAccountFornadaVault extends string ? WritableAccount<TAccountFornadaVault> : TAccountFornadaVault,
       TAccountTicket extends string ? WritableAccount<TAccountTicket> : TAccountTicket,
       TAccountSystemProgram extends string ? ReadonlyAccount<TAccountSystemProgram> : TAccountSystemProgram,
       TAccountEventAuthority extends string ? ReadonlyAccount<TAccountEventAuthority> : TAccountEventAuthority,
@@ -78,14 +82,20 @@ export type FornadaBuyTicketInstruction<
     ]
   >;
 
-export type FornadaBuyTicketInstructionData = { discriminator: number; picks: ReadonlyUint8Array; stake: bigint };
+export type FornadaBuyTicketInstructionData = {
+  discriminator: number;
+  index: number;
+  picks: ReadonlyUint8Array;
+  stake: bigint;
+};
 
-export type FornadaBuyTicketInstructionDataArgs = { picks: ReadonlyUint8Array; stake: number | bigint };
+export type FornadaBuyTicketInstructionDataArgs = { index: number; picks: ReadonlyUint8Array; stake: number | bigint };
 
 export function getFornadaBuyTicketInstructionDataEncoder(): FixedSizeEncoder<FornadaBuyTicketInstructionDataArgs> {
   return transformEncoder(
     getStructEncoder([
       ["discriminator", getU8Encoder()],
+      ["index", getU32Encoder()],
       ["picks", fixEncoderSize(getBytesEncoder(), 5)],
       ["stake", getU64Encoder()],
     ]),
@@ -96,6 +106,7 @@ export function getFornadaBuyTicketInstructionDataEncoder(): FixedSizeEncoder<Fo
 export function getFornadaBuyTicketInstructionDataDecoder(): FixedSizeDecoder<FornadaBuyTicketInstructionData> {
   return getStructDecoder([
     ["discriminator", getU8Decoder()],
+    ["index", getU32Decoder()],
     ["picks", fixDecoderSize(getBytesDecoder(), 5)],
     ["stake", getU64Decoder()],
   ]);
@@ -112,17 +123,20 @@ export type FornadaBuyTicketInput<
   TAccountBaker extends InstructionSignerInput = InstructionSignerInput,
   TAccountConfig extends InstructionAccountInput = InstructionAccountInput,
   TAccountFornada extends InstructionAccountInput = InstructionAccountInput,
+  TAccountFornadaVault extends InstructionAccountInput = InstructionAccountInput,
   TAccountTicket extends InstructionAccountInput = InstructionAccountInput,
   TAccountSystemProgram extends InstructionAccountInput = InstructionAccountInput,
   TAccountEventAuthority extends InstructionAccountInput = InstructionAccountInput,
   TAccountProgram extends InstructionAccountInput = InstructionAccountInput,
 > = {
-  /** The buying wallet; pays the stake and the rent */
+  /** The buying wallet; pays the stake and the ticket's rent */
   baker: TAccountBaker;
   /** GlobalConfig: the pause and the switch */
   config: TAccountConfig;
-  /** Fornada */
+  /** Fornada, open, before its ticket close */
   fornada: TAccountFornada;
+  /** The Fornada's vault: the stake */
+  fornadaVault: TAccountFornadaVault;
   /** Ticket, PDA ["ticket", fornada, baker, index], created */
   ticket: TAccountTicket;
   /** System Program */
@@ -131,6 +145,7 @@ export type FornadaBuyTicketInput<
   eventAuthority?: TAccountEventAuthority;
   /** This program */
   program?: TAccountProgram;
+  index: FornadaBuyTicketInstructionDataArgs["index"];
   picks: FornadaBuyTicketInstructionDataArgs["picks"];
   stake: FornadaBuyTicketInstructionDataArgs["stake"];
 };
@@ -139,6 +154,7 @@ export function getFornadaBuyTicketInstruction<
   TAccountBaker extends InstructionSignerInput,
   TAccountConfig extends InstructionAccountInput,
   TAccountFornada extends InstructionAccountInput,
+  TAccountFornadaVault extends InstructionAccountInput,
   TAccountTicket extends InstructionAccountInput,
   TAccountSystemProgram extends InstructionAccountInput,
   TAccountEventAuthority extends InstructionAccountInput,
@@ -149,6 +165,7 @@ export function getFornadaBuyTicketInstruction<
     TAccountBaker,
     TAccountConfig,
     TAccountFornada,
+    TAccountFornadaVault,
     TAccountTicket,
     TAccountSystemProgram,
     TAccountEventAuthority,
@@ -160,6 +177,7 @@ export function getFornadaBuyTicketInstruction<
   ResolvedInstructionAccountMeta<TAccountBaker, InstructionAccountInputAddress<TAccountBaker>>,
   ResolvedInstructionAccountMeta<TAccountConfig, InstructionAccountInputAddress<TAccountConfig>>,
   ResolvedInstructionAccountMeta<TAccountFornada, InstructionAccountInputAddress<TAccountFornada>>,
+  ResolvedInstructionAccountMeta<TAccountFornadaVault, InstructionAccountInputAddress<TAccountFornadaVault>>,
   ResolvedInstructionAccountMeta<TAccountTicket, InstructionAccountInputAddress<TAccountTicket>>,
   ResolvedInstructionAccountMeta<TAccountSystemProgram, InstructionAccountInputAddress<TAccountSystemProgram>>,
   ResolvedInstructionAccountMeta<TAccountEventAuthority, InstructionAccountInputAddress<TAccountEventAuthority>>,
@@ -176,6 +194,7 @@ export function getFornadaBuyTicketInstruction<
     baker: { value: input.baker ?? null, isSigner: true, isWritable: true },
     config: { value: input.config ?? null, isSigner: false, isWritable: false },
     fornada: { value: input.fornada ?? null, isSigner: false, isWritable: true },
+    fornadaVault: { value: input.fornadaVault ?? null, isSigner: false, isWritable: true },
     ticket: { value: input.ticket ?? null, isSigner: false, isWritable: true },
     systemProgram: { value: input.systemProgram ?? null, isSigner: false, isWritable: false },
     eventAuthority: { value: input.eventAuthority ?? null, isSigner: false, isWritable: false },
@@ -204,6 +223,7 @@ export function getFornadaBuyTicketInstruction<
       getAccountMeta("baker", accounts.baker),
       getAccountMeta("config", accounts.config),
       getAccountMeta("fornada", accounts.fornada),
+      getAccountMeta("fornadaVault", accounts.fornadaVault),
       getAccountMeta("ticket", accounts.ticket),
       getAccountMeta("systemProgram", accounts.systemProgram),
       getAccountMeta("eventAuthority", accounts.eventAuthority),
@@ -216,6 +236,7 @@ export function getFornadaBuyTicketInstruction<
     ResolvedInstructionAccountMeta<TAccountBaker, InstructionAccountInputAddress<TAccountBaker>>,
     ResolvedInstructionAccountMeta<TAccountConfig, InstructionAccountInputAddress<TAccountConfig>>,
     ResolvedInstructionAccountMeta<TAccountFornada, InstructionAccountInputAddress<TAccountFornada>>,
+    ResolvedInstructionAccountMeta<TAccountFornadaVault, InstructionAccountInputAddress<TAccountFornadaVault>>,
     ResolvedInstructionAccountMeta<TAccountTicket, InstructionAccountInputAddress<TAccountTicket>>,
     ResolvedInstructionAccountMeta<TAccountSystemProgram, InstructionAccountInputAddress<TAccountSystemProgram>>,
     ResolvedInstructionAccountMeta<TAccountEventAuthority, InstructionAccountInputAddress<TAccountEventAuthority>>,
@@ -229,20 +250,22 @@ export type ParsedFornadaBuyTicketInstruction<
 > = {
   programAddress: Address<TProgram>;
   accounts: {
-    /** The buying wallet; pays the stake and the rent */
+    /** The buying wallet; pays the stake and the ticket's rent */
     baker: TAccountMetas[0];
     /** GlobalConfig: the pause and the switch */
     config: TAccountMetas[1];
-    /** Fornada */
+    /** Fornada, open, before its ticket close */
     fornada: TAccountMetas[2];
+    /** The Fornada's vault: the stake */
+    fornadaVault: TAccountMetas[3];
     /** Ticket, PDA ["ticket", fornada, baker, index], created */
-    ticket: TAccountMetas[3];
+    ticket: TAccountMetas[4];
     /** System Program */
-    systemProgram: TAccountMetas[4];
+    systemProgram: TAccountMetas[5];
     /** PDA ["__event_authority"] */
-    eventAuthority: TAccountMetas[5];
+    eventAuthority: TAccountMetas[6];
     /** This program */
-    program: TAccountMetas[6];
+    program: TAccountMetas[7];
   };
   data: FornadaBuyTicketInstructionData;
 };
@@ -250,10 +273,10 @@ export type ParsedFornadaBuyTicketInstruction<
 export function parseFornadaBuyTicketInstruction<TProgram extends string, TAccountMetas extends readonly AccountMeta[]>(
   instruction: Instruction<TProgram> & InstructionWithAccounts<TAccountMetas> & InstructionWithData<ReadonlyUint8Array>,
 ): ParsedFornadaBuyTicketInstruction<TProgram, TAccountMetas> {
-  if (instruction.accounts.length < 7) {
+  if (instruction.accounts.length < 8) {
     throw new SolanaError(SOLANA_ERROR__PROGRAM_CLIENTS__INSUFFICIENT_ACCOUNT_METAS, {
       actualAccountMetas: instruction.accounts.length,
-      expectedAccountMetas: 7,
+      expectedAccountMetas: 8,
     });
   }
   let accountIndex = 0;
@@ -268,6 +291,7 @@ export function parseFornadaBuyTicketInstruction<TProgram extends string, TAccou
       baker: getNextAccount(),
       config: getNextAccount(),
       fornada: getNextAccount(),
+      fornadaVault: getNextAccount(),
       ticket: getNextAccount(),
       systemProgram: getNextAccount(),
       eventAuthority: getNextAccount(),

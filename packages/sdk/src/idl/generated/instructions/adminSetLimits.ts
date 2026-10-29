@@ -38,7 +38,16 @@ import {
   type ResolvedInstructionAccountMeta,
 } from "@solana/kit/program-client-core";
 import { BROT_MARKETS_PROGRAM_ADDRESS } from "../programs";
-import { getLimitParamsDecoder, getLimitParamsEncoder, type LimitParams, type LimitParamsArgs } from "../types";
+import {
+  getFornadaLimitsDecoder,
+  getFornadaLimitsEncoder,
+  getLimitParamsDecoder,
+  getLimitParamsEncoder,
+  type FornadaLimits,
+  type FornadaLimitsArgs,
+  type LimitParams,
+  type LimitParamsArgs,
+} from "../types";
 
 export const ADMIN_SET_LIMITS_DISCRIMINATOR = 29;
 
@@ -67,15 +76,16 @@ export type AdminSetLimitsInstruction<
     ]
   >;
 
-export type AdminSetLimitsInstructionData = { discriminator: number; limitParams: LimitParams };
+export type AdminSetLimitsInstructionData = { discriminator: number; limits: LimitParams; fornada: FornadaLimits };
 
-export type AdminSetLimitsInstructionDataArgs = { limitParams: LimitParamsArgs };
+export type AdminSetLimitsInstructionDataArgs = { limits: LimitParamsArgs; fornada: FornadaLimitsArgs };
 
 export function getAdminSetLimitsInstructionDataEncoder(): FixedSizeEncoder<AdminSetLimitsInstructionDataArgs> {
   return transformEncoder(
     getStructEncoder([
       ["discriminator", getU8Encoder()],
-      ["limitParams", getLimitParamsEncoder()],
+      ["limits", getLimitParamsEncoder()],
+      ["fornada", getFornadaLimitsEncoder()],
     ]),
     (value) => ({ ...value, discriminator: ADMIN_SET_LIMITS_DISCRIMINATOR }),
   );
@@ -84,7 +94,8 @@ export function getAdminSetLimitsInstructionDataEncoder(): FixedSizeEncoder<Admi
 export function getAdminSetLimitsInstructionDataDecoder(): FixedSizeDecoder<AdminSetLimitsInstructionData> {
   return getStructDecoder([
     ["discriminator", getU8Decoder()],
-    ["limitParams", getLimitParamsDecoder()],
+    ["limits", getLimitParamsDecoder()],
+    ["fornada", getFornadaLimitsDecoder()],
   ]);
 }
 
@@ -109,7 +120,8 @@ export type AdminSetLimitsInput<
   eventAuthority?: TAccountEventAuthority;
   /** This program */
   program?: TAccountProgram;
-  limitParams: AdminSetLimitsInstructionDataArgs["limitParams"];
+  limits: AdminSetLimitsInstructionDataArgs["limits"];
+  fornada: AdminSetLimitsInstructionDataArgs["fornada"];
 };
 
 export function getAdminSetLimitsInstruction<

@@ -52,6 +52,8 @@ export type FornadaCreateInstruction<
   TAccountOpener extends string | AccountMeta<string> = string,
   TAccountConfig extends string | AccountMeta<string> = string,
   TAccountFornada extends string | AccountMeta<string> = string,
+  TAccountFornadaVault extends string | AccountMeta<string> = string,
+  TAccountSolUsdPrice extends string | AccountMeta<string> = string,
   TAccountSystemProgram extends string | AccountMeta<string> = "11111111111111111111111111111111",
   TAccountEventAuthority extends string | AccountMeta<string> = "DVvE7sdkHdojbdTMPTDyiDcWKM68njuYRnNMkf7gA7B3",
   TAccountProgram extends string | AccountMeta<string> = "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
@@ -65,6 +67,8 @@ export type FornadaCreateInstruction<
         : TAccountOpener,
       TAccountConfig extends string ? ReadonlyAccount<TAccountConfig> : TAccountConfig,
       TAccountFornada extends string ? WritableAccount<TAccountFornada> : TAccountFornada,
+      TAccountFornadaVault extends string ? WritableAccount<TAccountFornadaVault> : TAccountFornadaVault,
+      TAccountSolUsdPrice extends string ? ReadonlyAccount<TAccountSolUsdPrice> : TAccountSolUsdPrice,
       TAccountSystemProgram extends string ? ReadonlyAccount<TAccountSystemProgram> : TAccountSystemProgram,
       TAccountEventAuthority extends string ? ReadonlyAccount<TAccountEventAuthority> : TAccountEventAuthority,
       TAccountProgram extends string ? ReadonlyAccount<TAccountProgram> : TAccountProgram,
@@ -72,15 +76,16 @@ export type FornadaCreateInstruction<
     ]
   >;
 
-export type FornadaCreateInstructionData = { discriminator: number; id: bigint };
+export type FornadaCreateInstructionData = { discriminator: number; id: bigint; series: bigint };
 
-export type FornadaCreateInstructionDataArgs = { id: number | bigint };
+export type FornadaCreateInstructionDataArgs = { id: number | bigint; series: number | bigint };
 
 export function getFornadaCreateInstructionDataEncoder(): FixedSizeEncoder<FornadaCreateInstructionDataArgs> {
   return transformEncoder(
     getStructEncoder([
       ["discriminator", getU8Encoder()],
       ["id", getU64Encoder()],
+      ["series", getU64Encoder()],
     ]),
     (value) => ({ ...value, discriminator: FORNADA_CREATE_DISCRIMINATOR }),
   );
@@ -90,6 +95,7 @@ export function getFornadaCreateInstructionDataDecoder(): FixedSizeDecoder<Forna
   return getStructDecoder([
     ["discriminator", getU8Decoder()],
     ["id", getU64Decoder()],
+    ["series", getU64Decoder()],
   ]);
 }
 
@@ -104,16 +110,22 @@ export type FornadaCreateInput<
   TAccountOpener extends InstructionSignerInput = InstructionSignerInput,
   TAccountConfig extends InstructionAccountInput = InstructionAccountInput,
   TAccountFornada extends InstructionAccountInput = InstructionAccountInput,
+  TAccountFornadaVault extends InstructionAccountInput = InstructionAccountInput,
+  TAccountSolUsdPrice extends InstructionAccountInput = InstructionAccountInput,
   TAccountSystemProgram extends InstructionAccountInput = InstructionAccountInput,
   TAccountEventAuthority extends InstructionAccountInput = InstructionAccountInput,
   TAccountProgram extends InstructionAccountInput = InstructionAccountInput,
 > = {
-  /** GlobalConfig.house_opener or a team key; pays the rent */
+  /** GlobalConfig.house_opener or a team key; pays both rents */
   opener: TAccountOpener;
-  /** GlobalConfig: the roles and the switch */
+  /** GlobalConfig: the roles, the switch, the pause, the rates and the Fornada's limits */
   config: TAccountConfig;
   /** Fornada, PDA ["fornada", id], created */
   fornada: TAccountFornada;
+  /** The Fornada's vault, PDA ["fornada_vault", fornada], created with no data */
+  fornadaVault: TAccountFornadaVault;
+  /** The sponsored SOL/USD account of SOL_USD_FEED_ID */
+  solUsdPrice: TAccountSolUsdPrice;
   /** System Program */
   systemProgram?: TAccountSystemProgram;
   /** PDA ["__event_authority"] */
@@ -121,12 +133,15 @@ export type FornadaCreateInput<
   /** This program */
   program?: TAccountProgram;
   id: FornadaCreateInstructionDataArgs["id"];
+  series: FornadaCreateInstructionDataArgs["series"];
 };
 
 export function getFornadaCreateInstruction<
   TAccountOpener extends InstructionSignerInput,
   TAccountConfig extends InstructionAccountInput,
   TAccountFornada extends InstructionAccountInput,
+  TAccountFornadaVault extends InstructionAccountInput,
+  TAccountSolUsdPrice extends InstructionAccountInput,
   TAccountSystemProgram extends InstructionAccountInput,
   TAccountEventAuthority extends InstructionAccountInput,
   TAccountProgram extends InstructionAccountInput,
@@ -136,6 +151,8 @@ export function getFornadaCreateInstruction<
     TAccountOpener,
     TAccountConfig,
     TAccountFornada,
+    TAccountFornadaVault,
+    TAccountSolUsdPrice,
     TAccountSystemProgram,
     TAccountEventAuthority,
     TAccountProgram
@@ -146,6 +163,8 @@ export function getFornadaCreateInstruction<
   ResolvedInstructionAccountMeta<TAccountOpener, InstructionAccountInputAddress<TAccountOpener>>,
   ResolvedInstructionAccountMeta<TAccountConfig, InstructionAccountInputAddress<TAccountConfig>>,
   ResolvedInstructionAccountMeta<TAccountFornada, InstructionAccountInputAddress<TAccountFornada>>,
+  ResolvedInstructionAccountMeta<TAccountFornadaVault, InstructionAccountInputAddress<TAccountFornadaVault>>,
+  ResolvedInstructionAccountMeta<TAccountSolUsdPrice, InstructionAccountInputAddress<TAccountSolUsdPrice>>,
   ResolvedInstructionAccountMeta<TAccountSystemProgram, InstructionAccountInputAddress<TAccountSystemProgram>>,
   ResolvedInstructionAccountMeta<TAccountEventAuthority, InstructionAccountInputAddress<TAccountEventAuthority>>,
   ResolvedInstructionAccountMeta<TAccountProgram, InstructionAccountInputAddress<TAccountProgram>>
@@ -161,6 +180,8 @@ export function getFornadaCreateInstruction<
     opener: { value: input.opener ?? null, isSigner: true, isWritable: true },
     config: { value: input.config ?? null, isSigner: false, isWritable: false },
     fornada: { value: input.fornada ?? null, isSigner: false, isWritable: true },
+    fornadaVault: { value: input.fornadaVault ?? null, isSigner: false, isWritable: true },
+    solUsdPrice: { value: input.solUsdPrice ?? null, isSigner: false, isWritable: false },
     systemProgram: { value: input.systemProgram ?? null, isSigner: false, isWritable: false },
     eventAuthority: { value: input.eventAuthority ?? null, isSigner: false, isWritable: false },
     program: { value: input.program ?? null, isSigner: false, isWritable: false },
@@ -188,6 +209,8 @@ export function getFornadaCreateInstruction<
       getAccountMeta("opener", accounts.opener),
       getAccountMeta("config", accounts.config),
       getAccountMeta("fornada", accounts.fornada),
+      getAccountMeta("fornadaVault", accounts.fornadaVault),
+      getAccountMeta("solUsdPrice", accounts.solUsdPrice),
       getAccountMeta("systemProgram", accounts.systemProgram),
       getAccountMeta("eventAuthority", accounts.eventAuthority),
       getAccountMeta("program", accounts.program),
@@ -199,6 +222,8 @@ export function getFornadaCreateInstruction<
     ResolvedInstructionAccountMeta<TAccountOpener, InstructionAccountInputAddress<TAccountOpener>>,
     ResolvedInstructionAccountMeta<TAccountConfig, InstructionAccountInputAddress<TAccountConfig>>,
     ResolvedInstructionAccountMeta<TAccountFornada, InstructionAccountInputAddress<TAccountFornada>>,
+    ResolvedInstructionAccountMeta<TAccountFornadaVault, InstructionAccountInputAddress<TAccountFornadaVault>>,
+    ResolvedInstructionAccountMeta<TAccountSolUsdPrice, InstructionAccountInputAddress<TAccountSolUsdPrice>>,
     ResolvedInstructionAccountMeta<TAccountSystemProgram, InstructionAccountInputAddress<TAccountSystemProgram>>,
     ResolvedInstructionAccountMeta<TAccountEventAuthority, InstructionAccountInputAddress<TAccountEventAuthority>>,
     ResolvedInstructionAccountMeta<TAccountProgram, InstructionAccountInputAddress<TAccountProgram>>
@@ -211,18 +236,22 @@ export type ParsedFornadaCreateInstruction<
 > = {
   programAddress: Address<TProgram>;
   accounts: {
-    /** GlobalConfig.house_opener or a team key; pays the rent */
+    /** GlobalConfig.house_opener or a team key; pays both rents */
     opener: TAccountMetas[0];
-    /** GlobalConfig: the roles and the switch */
+    /** GlobalConfig: the roles, the switch, the pause, the rates and the Fornada's limits */
     config: TAccountMetas[1];
     /** Fornada, PDA ["fornada", id], created */
     fornada: TAccountMetas[2];
+    /** The Fornada's vault, PDA ["fornada_vault", fornada], created with no data */
+    fornadaVault: TAccountMetas[3];
+    /** The sponsored SOL/USD account of SOL_USD_FEED_ID */
+    solUsdPrice: TAccountMetas[4];
     /** System Program */
-    systemProgram: TAccountMetas[3];
+    systemProgram: TAccountMetas[5];
     /** PDA ["__event_authority"] */
-    eventAuthority: TAccountMetas[4];
+    eventAuthority: TAccountMetas[6];
     /** This program */
-    program: TAccountMetas[5];
+    program: TAccountMetas[7];
   };
   data: FornadaCreateInstructionData;
 };
@@ -230,10 +259,10 @@ export type ParsedFornadaCreateInstruction<
 export function parseFornadaCreateInstruction<TProgram extends string, TAccountMetas extends readonly AccountMeta[]>(
   instruction: Instruction<TProgram> & InstructionWithAccounts<TAccountMetas> & InstructionWithData<ReadonlyUint8Array>,
 ): ParsedFornadaCreateInstruction<TProgram, TAccountMetas> {
-  if (instruction.accounts.length < 6) {
+  if (instruction.accounts.length < 8) {
     throw new SolanaError(SOLANA_ERROR__PROGRAM_CLIENTS__INSUFFICIENT_ACCOUNT_METAS, {
       actualAccountMetas: instruction.accounts.length,
-      expectedAccountMetas: 6,
+      expectedAccountMetas: 8,
     });
   }
   let accountIndex = 0;
@@ -248,6 +277,8 @@ export function parseFornadaCreateInstruction<TProgram extends string, TAccountM
       opener: getNextAccount(),
       config: getNextAccount(),
       fornada: getNextAccount(),
+      fornadaVault: getNextAccount(),
+      solUsdPrice: getNextAccount(),
       systemProgram: getNextAccount(),
       eventAuthority: getNextAccount(),
       program: getNextAccount(),

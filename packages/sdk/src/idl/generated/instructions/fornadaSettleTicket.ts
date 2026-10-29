@@ -46,6 +46,7 @@ export type FornadaSettleTicketInstruction<
   TProgram extends string = typeof BROT_MARKETS_PROGRAM_ADDRESS,
   TAccountTicket extends string | AccountMeta<string> = string,
   TAccountFornada extends string | AccountMeta<string> = string,
+  TAccountFornadaVault extends string | AccountMeta<string> = string,
   TAccountBaker extends string | AccountMeta<string> = string,
   TAccountEventAuthority extends string | AccountMeta<string> = "DVvE7sdkHdojbdTMPTDyiDcWKM68njuYRnNMkf7gA7B3",
   TAccountProgram extends string | AccountMeta<string> = "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
@@ -56,6 +57,7 @@ export type FornadaSettleTicketInstruction<
     [
       TAccountTicket extends string ? WritableAccount<TAccountTicket> : TAccountTicket,
       TAccountFornada extends string ? WritableAccount<TAccountFornada> : TAccountFornada,
+      TAccountFornadaVault extends string ? WritableAccount<TAccountFornadaVault> : TAccountFornadaVault,
       TAccountBaker extends string ? WritableAccount<TAccountBaker> : TAccountBaker,
       TAccountEventAuthority extends string ? ReadonlyAccount<TAccountEventAuthority> : TAccountEventAuthority,
       TAccountProgram extends string ? ReadonlyAccount<TAccountProgram> : TAccountProgram,
@@ -88,15 +90,18 @@ export function getFornadaSettleTicketInstructionDataCodec(): FixedSizeCodec<
 export type FornadaSettleTicketInput<
   TAccountTicket extends InstructionAccountInput = InstructionAccountInput,
   TAccountFornada extends InstructionAccountInput = InstructionAccountInput,
+  TAccountFornadaVault extends InstructionAccountInput = InstructionAccountInput,
   TAccountBaker extends InstructionAccountInput = InstructionAccountInput,
   TAccountEventAuthority extends InstructionAccountInput = InstructionAccountInput,
   TAccountProgram extends InstructionAccountInput = InstructionAccountInput,
 > = {
   /** Ticket, closed */
   ticket: TAccountTicket;
-  /** Fornada, settled */
+  /** Ticket.fornada, settled */
   fornada: TAccountFornada;
-  /** The ticket's baker: the payout and the rent */
+  /** The Fornada's vault: the payout */
+  fornadaVault: TAccountFornadaVault;
+  /** Ticket.baker: the payout and the rent */
   baker: TAccountBaker;
   /** PDA ["__event_authority"] */
   eventAuthority?: TAccountEventAuthority;
@@ -107,6 +112,7 @@ export type FornadaSettleTicketInput<
 export function getFornadaSettleTicketInstruction<
   TAccountTicket extends InstructionAccountInput,
   TAccountFornada extends InstructionAccountInput,
+  TAccountFornadaVault extends InstructionAccountInput,
   TAccountBaker extends InstructionAccountInput,
   TAccountEventAuthority extends InstructionAccountInput,
   TAccountProgram extends InstructionAccountInput,
@@ -115,6 +121,7 @@ export function getFornadaSettleTicketInstruction<
   input: FornadaSettleTicketInput<
     TAccountTicket,
     TAccountFornada,
+    TAccountFornadaVault,
     TAccountBaker,
     TAccountEventAuthority,
     TAccountProgram
@@ -124,6 +131,7 @@ export function getFornadaSettleTicketInstruction<
   TProgramAddress,
   ResolvedInstructionAccountMeta<TAccountTicket, InstructionAccountInputAddress<TAccountTicket>>,
   ResolvedInstructionAccountMeta<TAccountFornada, InstructionAccountInputAddress<TAccountFornada>>,
+  ResolvedInstructionAccountMeta<TAccountFornadaVault, InstructionAccountInputAddress<TAccountFornadaVault>>,
   ResolvedInstructionAccountMeta<TAccountBaker, InstructionAccountInputAddress<TAccountBaker>>,
   ResolvedInstructionAccountMeta<TAccountEventAuthority, InstructionAccountInputAddress<TAccountEventAuthority>>,
   ResolvedInstructionAccountMeta<TAccountProgram, InstructionAccountInputAddress<TAccountProgram>>
@@ -138,6 +146,7 @@ export function getFornadaSettleTicketInstruction<
   const originalAccounts = {
     ticket: { value: input.ticket ?? null, isSigner: false, isWritable: true },
     fornada: { value: input.fornada ?? null, isSigner: false, isWritable: true },
+    fornadaVault: { value: input.fornadaVault ?? null, isSigner: false, isWritable: true },
     baker: { value: input.baker ?? null, isSigner: false, isWritable: true },
     eventAuthority: { value: input.eventAuthority ?? null, isSigner: false, isWritable: false },
     program: { value: input.program ?? null, isSigner: false, isWritable: false },
@@ -158,6 +167,7 @@ export function getFornadaSettleTicketInstruction<
     accounts: [
       getAccountMeta("ticket", accounts.ticket),
       getAccountMeta("fornada", accounts.fornada),
+      getAccountMeta("fornadaVault", accounts.fornadaVault),
       getAccountMeta("baker", accounts.baker),
       getAccountMeta("eventAuthority", accounts.eventAuthority),
       getAccountMeta("program", accounts.program),
@@ -168,6 +178,7 @@ export function getFornadaSettleTicketInstruction<
     TProgramAddress,
     ResolvedInstructionAccountMeta<TAccountTicket, InstructionAccountInputAddress<TAccountTicket>>,
     ResolvedInstructionAccountMeta<TAccountFornada, InstructionAccountInputAddress<TAccountFornada>>,
+    ResolvedInstructionAccountMeta<TAccountFornadaVault, InstructionAccountInputAddress<TAccountFornadaVault>>,
     ResolvedInstructionAccountMeta<TAccountBaker, InstructionAccountInputAddress<TAccountBaker>>,
     ResolvedInstructionAccountMeta<TAccountEventAuthority, InstructionAccountInputAddress<TAccountEventAuthority>>,
     ResolvedInstructionAccountMeta<TAccountProgram, InstructionAccountInputAddress<TAccountProgram>>
@@ -182,14 +193,16 @@ export type ParsedFornadaSettleTicketInstruction<
   accounts: {
     /** Ticket, closed */
     ticket: TAccountMetas[0];
-    /** Fornada, settled */
+    /** Ticket.fornada, settled */
     fornada: TAccountMetas[1];
-    /** The ticket's baker: the payout and the rent */
-    baker: TAccountMetas[2];
+    /** The Fornada's vault: the payout */
+    fornadaVault: TAccountMetas[2];
+    /** Ticket.baker: the payout and the rent */
+    baker: TAccountMetas[3];
     /** PDA ["__event_authority"] */
-    eventAuthority: TAccountMetas[3];
+    eventAuthority: TAccountMetas[4];
     /** This program */
-    program: TAccountMetas[4];
+    program: TAccountMetas[5];
   };
   data: FornadaSettleTicketInstructionData;
 };
@@ -200,10 +213,10 @@ export function parseFornadaSettleTicketInstruction<
 >(
   instruction: Instruction<TProgram> & InstructionWithAccounts<TAccountMetas> & InstructionWithData<ReadonlyUint8Array>,
 ): ParsedFornadaSettleTicketInstruction<TProgram, TAccountMetas> {
-  if (instruction.accounts.length < 5) {
+  if (instruction.accounts.length < 6) {
     throw new SolanaError(SOLANA_ERROR__PROGRAM_CLIENTS__INSUFFICIENT_ACCOUNT_METAS, {
       actualAccountMetas: instruction.accounts.length,
-      expectedAccountMetas: 5,
+      expectedAccountMetas: 6,
     });
   }
   let accountIndex = 0;
@@ -217,6 +230,7 @@ export function parseFornadaSettleTicketInstruction<
     accounts: {
       ticket: getNextAccount(),
       fornada: getNextAccount(),
+      fornadaVault: getNextAccount(),
       baker: getNextAccount(),
       eventAuthority: getNextAccount(),
       program: getNextAccount(),
