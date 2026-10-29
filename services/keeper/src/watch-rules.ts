@@ -8,11 +8,13 @@
  *          Sprint 14, a contest opened (at stage 1, and again at stage 2) and a stage 2 with less than six hours left
  *          before it lapses with no decision. Each finding names its alert kind; `once` findings fire once per
  *          campaign (per stage) per process.
- *          Since Sprint 31, a team opening's alert says whether the config's house opener opened it, so the house
- *          opener's scheduled openings are told apart from a team key's.
- * Version: 0.2.3 (Sprint 31: `houseOpener` in the team opening's detail; 0.2.2, Sprint 23's scaffold: a team key's paid
- *          opening, now origin `Paid`, still raises the alert; its review: the SDK's `openedByTeam`, the config's team)
- * Sprint:  07 carry-over (alerts declared, not emitted, in Sprint 07); 14 (lane L14K); 23; 31
+ *          Since Sprint 33's fix round, the house opener's openings raise no team opening alert only when its schedule
+ *          expects them (house-expected.ts: every term, the first of each period); any other opening by that key raises
+ *          it, and all count per hour [PROP].
+ * Version: 0.2.5 (Sprint 33's fix round: silent only for a scheduled opening; 0.2.4, no alert for the house opener;
+ *          0.2.3, Sprint 31: `houseOpener` in the detail;
+ *          0.2.2, Sprint 23's scaffold: a team key's paid opening, origin `Paid`, still raises the alert)
+ * Sprint:  07 carry-over (alerts declared, not emitted, in Sprint 07); 14 (lane L14K); 23; 31; 33
  */
 import {
   ContestStage,
@@ -87,20 +89,23 @@ export function teamOpenings(
   now: bigint,
   t: WatchThresholds,
   config: GlobalConfig | null = null,
+  scheduled: ((openings: readonly OpenCampaign[]) => ReadonlySet<string>) | null = null,
 ): Finding[] {
   const team = config === null ? [] : teamOf(config);
-  const byTeam = (c: OpenCampaign["campaign"]) => openedByTeam(c, team);
   const opener = config?.roles.houseOpener ?? null;
+  // The house opener stays silent only for an opening its schedule expects (house-expected.ts, Sprint 33's fix
+  // round): any other opening by that key raises the alert, as a leaked key would. All count in `openingsPerHour`.
+  const expected =
+    scheduled === null ? new Set<string>() : scheduled(campaigns.filter((o) => o.campaign.creator === opener));
+  const byTeam = (o: OpenCampaign) =>
+    openedByTeam(o.campaign, team) && !(o.campaign.creator === opener && expected.has(o.address));
   return campaigns
-    .filter(({ campaign: c }) => byTeam(c) && now - c.opensAt <= t.teamOpeningLookbackSeconds)
+    .filter((o) => byTeam(o) && now - o.campaign.opensAt <= t.teamOpeningLookbackSeconds)
     .map(({ address, campaign: c }) => ({
       kind: "team_key_opening" as const,
       key: address,
       once: true,
-      detail: {
-        ...{ creator: c.creator, openingUsd: Number(c.openingUsd), opensAt: Number(c.opensAt) },
-        houseOpener: opener !== null && c.creator === opener,
-      },
+      detail: { creator: c.creator, openingUsd: Number(c.openingUsd), opensAt: Number(c.opensAt) },
     }));
 }
 

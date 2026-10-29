@@ -7,9 +7,8 @@
  *          a failed one. Since slice 3, a resolution, a finalization and a late tally too, for the points rule.
  *          Since Sprint 16 (the review's F1), a transaction of a newer version than the reader asks for (-32015), and
  *          the version each read asked for.
- * Version: 0.3.1 (Sprint 23's scaffold review: a `ConfigChanged` naming the team; 0.3.0, Sprint 16: -32015 and the
- *          version asked; 0.2.0, slice 3's events)
- * Sprint:  08 (indexer, API, relay and points); 23
+ * Version: 0.3.2 (Sprint 33: a cursor listed twice refused; 0.3.1, a `ConfigChanged` naming the team; 0.3.0, -32015)
+ * Sprint:  08 (indexer, API, relay and points); 23; 33
  */
 import {
   getBase58Decoder,
@@ -156,6 +155,9 @@ export function scripted(script: Script) {
         const sigs = list.map((tx) => tx.transaction.signatures[0]);
         if (config.until && !script.ignoreUntil && sigs.includes(config.until))
           list = list.slice(0, sigs.indexOf(config.until));
+        // A cursor listed twice never advances: refused at once, never paged forever (Sprint 33's OOM, 2026-10-28).
+        if (config.before && sigs.indexOf(config.before) !== sigs.lastIndexOf(config.before))
+          throw new Error("the script lists one signature twice: give each transaction its own");
         const from = config.before ? sigs.indexOf(config.before) + 1 : 0;
         const size = Math.min(config.limit, script.pageCap ?? config.limit);
         return list

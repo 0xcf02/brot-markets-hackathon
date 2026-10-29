@@ -9,11 +9,15 @@
  *          value is refused by its name, never echoed. Since the fix round: `https://` URLs only, and LEDGER_CLUSTER, the
  *          cluster the chain source's RPC must answer for (its genesis hash checked at start); the backup's days
  *          one number, `BACKUP_KEEP_DAYS` (14 day folders, today's included), which no variable changes. Since Sprint
- *          32, LEDGER_INDEXER_PATH: the indexer's file the Crumbs routes read (unset, they are off).
- * Version: 0.2.0 (Sprint 32: the indexer's file; 0.1.0, the fix round)
- * Sprint:  31 (the ledger service); 32
+ *          32, LEDGER_INDEXER_PATH: the indexer's file the Crumbs routes read (unset, they are off). Since Sprint 33,
+ *          LEDGER_RECORD_SIGNERS (the team wallets whose signed records and requests the panel's routes accept) and
+ *          LEDGER_VOUCHER_AUTHORITY (the one wallet that may read a voucher batch's lines to load them), and since its
+ *          fix round LEDGER_PANEL_TOKEN, the panel routes' own token, refused when it equals LEDGER_ADMIN_TOKEN.
+ * Version: 0.3.1 (Sprint 33's fix round: the panel's token; 0.3.0, the record signers, the voucher authority)
+ * Sprint:  31 (the ledger service); 32; 33
  */
 import { readFileSync } from "node:fs";
+import { isAddress } from "@solana/kit";
 
 /** The day folders of nightly backups kept on the server, today's included: one number (the fix round), 14, not set. */
 export const BACKUP_KEEP_DAYS = 14;
@@ -47,9 +51,15 @@ export type LedgerConfig = {
   timeoutMs: number;
   /** The token of `/internal/v1/prices`; null: the route is off. */
   adminToken: string | null;
+  /** The token of the team panel's routes (`/internal/v1/panel/`), its own (the fix round); null: they are off. */
+  panelToken: string | null;
   backupDir: string | null;
   /** The indexer's file, read-only, for the Crumbs routes (Sprint 32); null: those routes are off. */
   indexerPath: string | null;
+  /** The team wallets whose signed records and requests the panel's routes accept (Sprint 33); none: writes off. */
+  recordSigners: readonly string[];
+  /** The voucher authority's wallet, the one signer of a voucher batch's read (Sprint 33); null: that read is off. */
+  voucherAuthority: string | null;
 };
 
 type Env = Record<string, string | undefined>;
@@ -83,6 +93,14 @@ function httpsUrl(text: string, name: string): string {
   return text;
 }
 
+/** Base58 addresses separated by commas or spaces, each once; a named error for anything else (Sprint 33). */
+function addresses(raw: string | undefined, name: string): string[] {
+  const parts = (raw ?? "").split(/[\s,]+/).filter(Boolean);
+  if (parts.some((p) => !isAddress(p)) || new Set(parts).size !== parts.length)
+    throw new Error(`${name} holds something that is not an address, or an address twice`);
+  return parts;
+}
+
 /** Hermes's URL and key alone, for the backfill command (scripts/ledger/price-backfill.ts); the key is required. */
 export function hermesSettings(env: Env, read = (path: string) => readFileSync(path, "utf8")) {
   const apiKey = secret(env, "LEDGER_HERMES_API_KEY", read);
@@ -112,6 +130,11 @@ export function loadLedgerConfig(
   const adminToken = secret(env, "LEDGER_ADMIN_TOKEN", read);
   if (adminToken !== null && (adminToken.length < ADMIN_TOKEN_MIN || /\s/.test(adminToken)))
     throw new Error(`LEDGER_ADMIN_TOKEN must be at least ${ADMIN_TOKEN_MIN} characters, without spaces`);
+  const panelToken = secret(env, "LEDGER_PANEL_TOKEN", read);
+  if (panelToken !== null && (panelToken.length < ADMIN_TOKEN_MIN || /\s/.test(panelToken)))
+    throw new Error(`LEDGER_PANEL_TOKEN must be at least ${ADMIN_TOKEN_MIN} characters, without spaces`);
+  if (panelToken !== null && panelToken === adminToken)
+    throw new Error("LEDGER_PANEL_TOKEN must differ from LEDGER_ADMIN_TOKEN: the panel's routes hold personal data");
   return {
     ...{ dataDir, host, port: whole(env.LEDGER_PORT, 4203, 1, "LEDGER_PORT"), priceSource },
     cluster,
@@ -121,7 +144,10 @@ export function loadLedgerConfig(
     pricePollMs: whole(env.LEDGER_PRICE_POLL_MS, 15_000, 1_000, "LEDGER_PRICE_POLL_MS"),
     timeoutMs: whole(env.LEDGER_TIMEOUT_MS, 20_000, 1_000, "LEDGER_TIMEOUT_MS"),
     adminToken,
+    panelToken,
     backupDir: env.LEDGER_BACKUP_DIR?.trim() || null,
     indexerPath: env.LEDGER_INDEXER_PATH?.trim() || null,
+    recordSigners: addresses(env.LEDGER_RECORD_SIGNERS, "LEDGER_RECORD_SIGNERS"),
+    voucherAuthority: addresses(env.LEDGER_VOUCHER_AUTHORITY, "LEDGER_VOUCHER_AUTHORITY")[0] ?? null,
   };
 }

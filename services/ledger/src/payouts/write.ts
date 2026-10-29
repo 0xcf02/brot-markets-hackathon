@@ -37,7 +37,13 @@ export function fundingShortfall(plan: Plan): string | null {
   );
 }
 
-export function writeBatch(ledger: Store, plan: Plan, preparedAt: number, planSha256: string): boolean {
+export function writeBatch(
+  ledger: Store,
+  plan: Plan,
+  preparedAt: number,
+  planSha256: string,
+  planText: string | null = null,
+): boolean {
   if (plan.send.length + plan.carried.length + plan.held.length === 0) return false;
   const f = plan.funding;
   const short = plan.send.length > 0 ? fundingShortfall(plan) : null;
@@ -61,12 +67,12 @@ export function writeBatch(ledger: Store, plan: Plan, preparedAt: number, planSh
         throw new BatchRefused("the ledger changed while the batch was planned: plan it again");
       ledger.db.run(
         `INSERT INTO batches (batch, payer, statement, as_of_slot, rent_min, total, prepared_at, lines_digest,
-           plan_sha256, not_after, prepare_slot, multisig, usdc_mint, usdc_total)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           plan_sha256, not_after, prepare_slot, multisig, usdc_mint, usdc_total, plan_text)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           ...[plan.batch, plan.payer, plan.statement, plan.asOfSlot, `${plan.rentMin}`, `${plan.total}`, preparedAt],
           ...[planDigest(plan), planSha256, plan.notAfter, `${plan.prepareSlot}`, f.multisig],
-          ...[f.usdc?.mint ?? null, `${usdcTotal}`],
+          ...[f.usdc?.mint ?? null, `${usdcTotal}`, planText],
         ],
       );
       ledger.db.run(

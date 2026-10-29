@@ -6,15 +6,16 @@
  *          events, in `seq` order, give its `campaigns` row (campaign-row.ts), its `entries` (project-entries.ts: each
  *          join with its flags and who made it), its `settlements` (`EntrySettled` to a baker, `CreatorShareSettled` to
  *          the creator and a co-creator, `PrizeSettled` to whoever opened it, `SponsorPrizeSettled` to a sponsor), its
- *          `sponsor_prizes` and its Crumbs inputs (crumbs-inputs.ts). `gapIn` says whether an opening's `seq` is not
- *          contiguous from 0, which makes the ingest refetch the address's signatures.
- * Version: 0.2.0 (Sprint 31: the v5 entries, settlements, sponsor prizes and Crumbs inputs; 0.1.2, Sprint 23's
- *          review: the team at each `CampaignOpened`; 0.1.1, an opening's rank and listing kept across a re-projection)
- * Sprint:  08 (indexer, API, relay and points); 23; 31 (indexer v3)
+ *          `sponsor_prizes` (what a settlement returned split into the pot part and Brot's part, Sprint 33) and its Crumbs
+ *          inputs (crumbs-inputs.ts). `gapIn` says whether an opening's `seq` is not contiguous from 0, which makes the
+ *          ingest refetch the address's signatures.
+ * Version: 0.2.1 (Sprint 33: the split return; 0.2.0, Sprint 31: the v5 entries, settlements, prizes, Crumbs inputs)
+ * Sprint:  08 (indexer, API, relay and points); 23; 31 (indexer v3); 33
  */
 import { SettleMode, type DecodedEvent } from "@brot/sdk/read";
 
 import { campaignRow } from "./campaign-row";
+import { partsOfRow, splitReturned } from "./campaign-row-v5";
 import { revive, STORED_EVENT, type StoredEvent } from "./codec";
 import { crumbsInputs } from "./crumbs-inputs";
 import type { Store } from "./db/store";
@@ -111,6 +112,7 @@ function sponsorPrizeRows(address: string, opening: number, events: readonly Pla
           paid: d.paid.toString(),
           prize_lamports: d.prizeLamports.toString(),
           brot_lamports: d.brotLamports.toString(),
+          brot_returned: "0",
         },
         ...{ price: d.price.toString(), exponent: d.exponent, publish_time: Number(d.publishTime) },
         ...{ added_slot: Number(event.slot), added_time: event.blockTime === null ? null : Number(event.blockTime) },
@@ -119,8 +121,9 @@ function sponsorPrizeRows(address: string, opening: number, events: readonly Pla
     } else if (event.name === "SponsorPrizeSettled") {
       const row = rows.get(event.data.sponsor);
       if (!row) continue; // its add is in a gap: refetched first
+      const back = splitReturned(partsOfRow(row), event.data.prizeReturned);
       Object.assign(row, {
-        ...{ settled: 1, prize_returned: event.data.prizeReturned.toString() },
+        ...{ settled: 1, prize_returned: back.pot.toString(), brot_returned: back.brot.toString() },
         ...{ rent_returned: event.data.rentReturned.toString(), settled_slot: Number(event.slot) },
       });
     }

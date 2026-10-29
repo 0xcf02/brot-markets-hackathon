@@ -1,19 +1,21 @@
-# services/indexer — the indexer (Sprint 08, slices 1 to 3; schema 3 for v5, Sprint 31)
+# services/indexer — the indexer (Sprint 08, slices 1 to 3; schema 3 for v5, Sprint 31; schema 4, Sprint 33)
 
 A copy of what the program did, in one SQLite file the indexer can rebuild from the chain (TP §4, Appendix B; proposal
 §2.7), plus one evidence table that it cannot rebuild (`feed_history`). It reads only the chain and stores nothing about
 a visitor. It serves five read routes over the file (and one for the read API alone), ranks the home page, computes the
 points and the KPIs, writes the partner report, and raises one alert. Nothing it stores decides money (K-05).
 
-## Schema 3: the v5 program (Sprint 31)
+## Schema 3 and 4: the v5 program (Sprints 31 and 33)
 
 The v5 program has a new id (`6RQ6…oEqt`, from the SDK), so its indexer starts a **fresh file**: a file carries its
 schema version (`PRAGMA user_version` 3) and, in `meta`, the program id it was built from; a schema-2 file or one built
 from another program is refused ("rebuild the file", "start a new file"), never migrated. Since Sprint 32, `meta` also
 records the genesis hash of the RPC the file is built from, at the indexer's first start and at a rebuild, and a file
 another cluster built is refused: the program has one id on every cluster, so only this tells a devnet file from a
-mainnet one; the ledger's statements carry it to the payout pipeline, which refuses another cluster's. What schema 3
-adds (V5-PROGRAM-SPEC 1.0 §3, §6, §9.5), every row rebuildable from the chain:
+mainnet one; the ledger's statements carry it to the payout pipeline, which refuses another cluster's. Schema 4 (Sprint
+33, a fresh file) splits a settled prize's return into the pot part and Brot's part (`sponsor_brot_returned` on the
+campaign, `brot_returned` on the prize). What schema 3 adds (V5-PROGRAM-SPEC 1.0 §3, §6, §9.5), every row rebuildable
+from the chain:
 
 - **Every v5 event** (discriminators 23 to 30) is stored and revived through the SDK's table. An event that belongs to a
   record rather than a campaign names it in `events.subject`: a `CreditsSet` or `CreditsClosed` its creator, a voucher's

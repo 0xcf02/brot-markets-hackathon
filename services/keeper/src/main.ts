@@ -7,7 +7,9 @@
  *          the start refuses an RPC of another cluster (cluster-check.ts, mainnet included), the settlement gets the
  *          v5 builders (v5-builders.ts) and names the steps still off, and KEEPER_MODE=house runs the house opener
  *          alone (house-main.ts).
- * Version: 0.5.0 (Sprint 31: keeper v5; 0.4.1, Sprint 16: `settle_invariant`; Sprints 14 and 15: the stage-1 re-read)
+ *          Since Sprint 33's fix round, the watch reads the house schedule (KEEPER_HOUSE_SCHEDULE) once at start, so
+ *          only the house opener's scheduled openings stay silent.
+ * Version: 0.5.1 (Sprint 33: the schedule in the watch; 0.5.0, Sprint 31: keeper v5; 0.4.1, Sprint 16: `settle_invariant`; Sprints 14 and 15: the stage-1 re-read)
  * Sprint:  07 (standby keeper and watchdog); 31 (keeper v5)
  *
  * Run: KEEPER_RPC_URL=... KEEPER_KEYPAIR=/path/outside/repo.json bun services/keeper/src/main.ts
@@ -18,6 +20,7 @@ import { rpcFor } from "@brot/sdk/read";
 import { createAlerter } from "./alert";
 import { Backoff, DailyClock } from "./backoff";
 import { createChainWatch } from "./chain-watch";
+import { scheduledFrom } from "./house-expected";
 import { loadConfig } from "./config";
 import { loadOpsConfig } from "./config-ops";
 import { runCycle, errorText, type CycleContext } from "./cycle";
@@ -63,7 +66,7 @@ const cycle: CycleContext = {
     invariants: { alerter, raised: new Set() },
     v5: SDK_V5_BUILDERS,
   },
-  watch: createChainWatch(alerter, ops.thresholds, ops.idle),
+  watch: createChainWatch(alerter, ops.thresholds, ops.idle, Date.now, scheduledFrom(config.houseSchedulePath)),
   pyth: createPythWatch(config.cluster, alerter),
   // Sprint 14: the stage-1 re-read, simulated through RPC B first; a keeper without RPC B re-reads nothing.
   contest: rpcB ? { rpcB, alerter, waits: new Map() } : null,

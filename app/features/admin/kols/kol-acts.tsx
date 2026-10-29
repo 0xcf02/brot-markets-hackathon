@@ -1,0 +1,98 @@
+/**
+ * Purpose: one KOL's acts on the KOLs page (Sprint 33): the level-up package for `credits_set` (prefilled from the
+ *          ledger's Levain package when the goals reached one, editable, the whole package stated), the removal as a
+ *          zeroing, then `credits_close` once the record has expired; and taking it off the whitelist (a team-signed
+ *          record). Each on-chain act is built from the record read just before (kols/grant.ts) and signed by the
+ *          credits authority's wallet, or prepared as a Squads proposal on mainnet (ops/act-panel.tsx).
+ * Version: 0.1.0
+ * Sprint:  33 (the team panel for v5)
+ */
+"use client";
+
+import { useState } from "react";
+import { readChainTime, type GlobalConfig } from "@brot/sdk/read";
+
+import { Button } from "@/components/ui/button";
+import { Field, Select, TextInput } from "@/components/ui/field";
+import { Notice } from "@/components/ui/notice";
+import { rpc } from "@/lib/rpc";
+import { ActPanel } from "../ops/act-panel";
+import { ledgerNote, useLedger } from "../ops/use-ledger";
+import { buildClose, buildGrant, grantRefusal, type Package } from "./grant";
+
+export type KolView = { id: string; wallet: string; onList: boolean; suggested: Package | null };
+
+const LEVEL_PACKAGES: Record<number, Package> = {
+  2: { level: 2, loaf: 10, batch: 5, bakery: 1 },
+  3: { level: 3, loaf: 15, batch: 10, bakery: 5 },
+};
+
+export function KolActs({ kol, config }: { kol: KolView; config: GlobalConfig }) {
+  const [pkg, setPkg] = useState<Package>(kol.suggested ?? LEVEL_PACKAGES[2]!);
+  const ledger = useLedger();
+  const note = ledgerNote(ledger.state);
+  const n = (k: keyof Package) => (e: { target: { value: string } }) => setPkg({ ...pkg, [k]: Number(e.target.value) });
+  return (
+    <div className="space-y-4 border-t border-line pt-3">
+      <div className="grid grid-cols-2 gap-2 min-[760px]:grid-cols-4">
+        <Field label="Level">
+          {({ id }) => (
+            <Select
+              id={id}
+              value={pkg.level}
+              onChange={(e) =>
+                setPkg(LEVEL_PACKAGES[Number(e.target.value)] ?? { ...pkg, level: Number(e.target.value) })
+              }
+            >
+              {[1, 2, 3].map((l) => (
+                <option key={l} value={l}>
+                  {l}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+        {(["loaf", "batch", "bakery"] as const).map((k) => (
+          <Field key={k} label={k[0]!.toUpperCase() + k.slice(1)}>
+            {({ id }) => <TextInput id={id} inputMode="numeric" value={pkg[k]} onChange={n(k)} />}
+          </Field>
+        ))}
+      </div>
+      {kol.suggested ? (
+        <p className="m-0 text-xs text-muted">Prefilled from the Levain goals: level {kol.suggested.level} reached.</p>
+      ) : null}
+      <ActPanel
+        act="credits"
+        config={config}
+        label={`grant level ${pkg.level}`}
+        blocked={grantRefusal(kol.onList, pkg)}
+        build={(signer) => buildGrant(rpc, signer, kol.wallet, pkg)}
+      />
+      <ActPanel
+        act="credits"
+        config={config}
+        label="zero the credits (removal)"
+        build={(signer) => buildGrant(rpc, signer, kol.wallet, "zero")}
+      />
+      <ActPanel
+        act="credits"
+        config={config}
+        label="close the expired record"
+        build={async (signer) => buildClose(rpc, signer, kol.wallet, (await readChainTime(rpc)).unixTimestamp)}
+      />
+      {kol.onList ? (
+        <div className="space-y-2">
+          <Button
+            small
+            variant="secondary"
+            disabled={ledger.state.step === "busy"}
+            onClick={() => ledger.record("levain", "kol.remove", kol.id, { reason: "contract" })}
+          >
+            Take {kol.id} off the whitelist (signed record)
+          </Button>
+          {note ? <Notice tone={note.tone}>{note.text}</Notice> : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}

@@ -5,8 +5,9 @@
  *          chain; `feed_history` is evidence (A-4). Amounts are lamport strings, times Unix seconds, enums their names.
  *          The v5 tables (sponsor prizes, credits, vouchers, the Crumbs inputs) and the file's program id are in
  *          schema-v5.ts.
- * Version: 0.3.0 (schema 3: the v5 program, V5-PROGRAM-SPEC 1.0 §3, §6 and §9.5; a fresh file on the new program id)
- * Sprint:  08 (indexer, API, relay and points); 14 (referral, lane L14R); 31 (indexer v3)
+ * Version: 0.4.0 (schema 4, Sprint 33: what a void or a house cancel returned of Brot's part, `sponsor_brot_returned`,
+ *          apart from the pot part; 0.3.0, schema 3: the v5 program, V5-PROGRAM-SPEC 1.0 §3, §6 and §9.5)
+ * Sprint:  08 (indexer, API, relay and points); 14 (referral, lane L14R); 31 (indexer v3); 33
  *
  * Where it departs from Appendix B's sketch, the chain forced it. A closed campaign's id, and so its address, can carry
  * a new campaign later, so `campaigns` is keyed by (address, opening) and every campaign row keeps its `opening`.
@@ -26,7 +27,7 @@
  */
 import { SCHEMA_V5 } from "./schema-v5";
 
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 /** Lamports or micro-dollars, zero until an event says otherwise. */
 const Z = "TEXT NOT NULL DEFAULT '0'";
@@ -62,6 +63,7 @@ export const SCHEMA: readonly string[] = [
     credit_used ${N0}, question TEXT NOT NULL DEFAULT '', question_key TEXT NOT NULL DEFAULT '',
     opening_price_publish_time ${N0}, resolved_publish_time INTEGER,
     sponsors_count ${N0}, sponsor_prize_lamports ${Z}, sponsor_brot_lamports ${Z}, sponsor_prize_returned ${Z},
+    sponsor_brot_returned ${Z},
     seeder_yes ${Z}, seeder_no ${Z}, turbo_yes ${Z}, turbo_no ${Z}, voucher_yes ${Z}, voucher_no ${Z},
     late_yes ${Z}, late_no ${Z}, turbo_winning TEXT, turbo_losing TEXT, turbo_fee TEXT, turbo_distributable TEXT,
     turbo_paid_out ${Z}, voucher_to_fee ${Z}, fee_collected TEXT, opening_fee_kept TEXT, house_share TEXT,

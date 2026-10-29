@@ -9,9 +9,10 @@
  *          USDC. No batch while another of the program is open. It plans; it never signs, and it holds back no line for
  *          a cap (§9.4). The RPC's genesis hash is taken only as a base58 key of 32 bytes, and a plan carries its
  *          finalized slot and a NOT_AFTER time. Since Sprint 32, a statement computed from another cluster's indexer
- *          (its `genesis`) is refused before anything is planned.
- * Version: 0.2.0 (Sprint 32: the statement's cluster; 0.1.0, the fix round)
- * Sprint:  31 (the payout pipeline); 32
+ *          (its `genesis`) is refused before anything is planned. Since Sprint 33's fix round a voucher's nonce is its batch
+ *          and its place in it (`voucherNonceOf`), never reused, so a reload can never load a line twice.
+ * Version: 0.3.0 (Sprint 33: deterministic voucher nonces; 0.2.0, the statement's cluster)
+ * Sprint:  31 (the payout pipeline); 32; 33
  */
 import { address, isAddress } from "@solana/kit";
 import { ACCOUNT_LEN, rentExemptMinimum, voucherAddress, type SolanaRpc } from "@brot/sdk/read";
@@ -22,12 +23,15 @@ import type { Store } from "../store";
 import { accountsOf } from "./accounts";
 import { owedOf, type EarnedFile, type Owed } from "./earned";
 import { fundingTerms, type Funding } from "./funding";
-import { lastNonce, ledgerMark, nextBatch, openBatch } from "./ledger";
+import { ledgerMark, nextBatch, openBatch } from "./ledger";
 import { mintRefusal, sortUsdcLine, usdcAddresses, usdcBalanceOf } from "./plan-usdc";
 import type { PayoutProgram } from "./programs";
 import { TOKEN_ACCOUNT_LEN } from "./usdc";
 
 export { FEE_PER_LINE } from "./programs";
+/** A voucher line's nonce: its batch times 2^20, plus its place among the batch's owed lines [PROP]. */
+export const voucherNonceOf = (batch: bigint, place: number): bigint => (batch << 20n) + BigInt(place);
+
 export type { Funding, UsdcFunding } from "./funding";
 
 export type Line = Owed & {
@@ -113,7 +117,9 @@ export async function planBatch(
           mint,
           owedUsdc.map((o) => o.wallet),
         );
-  const nonces = new Map(owed.map((o) => [o.wallet, lastNonce(ledger, o.wallet) + 1n]));
+  // A voucher's nonce from its batch and its place in it (Sprint 33's fix round): one line, one nonce, never reused.
+  const batchNo = BigInt(nextBatch(ledger));
+  const nonces = new Map(owed.map((o, i) => [o.wallet, voucherNonceOf(batchNo, i)]));
   const pdas = voucher
     ? await Promise.all(owed.map((o) => voucherAddress(address(o.wallet), nonces.get(o.wallet)!)))
     : [];

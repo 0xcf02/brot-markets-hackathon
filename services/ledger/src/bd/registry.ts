@@ -8,7 +8,8 @@
  *          takes effect `REGISTRY_DELAY` after the ledger recorded it (record-rows.ts: a record's signed time may be
  *          ten minutes back, so no change can reach back to an amount a statement already counted). Names, contacts and
  *          the contract reference live outside the chain (bd/private.ts). Kinds: `bd.register`, `bd.wallet`, `bd.link`,
- *          `bd.unlink`, `bd.end` and `private.erased`, each body checked whole. `appendBdRecord` refuses a record the
+ *          `bd.unlink`, `bd.end`, `private.erased` and `private.consent` (a new consent after an erasure, Sprint 33's fix
+ *          round), each body checked whole. `appendBdRecord` refuses a record the
  *          registry contradicts: an id used twice; a wallet, link or end for a BD unknown or ended; a record a wallet
  *          of a BD it names signed (its subject or its referrer); a creator with a live link [PROP: one BD per creator
  *          at a time]; a BD and creator linked before [PROP: an ended link does not come back, the v2 plan §5.2]; a
@@ -35,6 +36,7 @@ export const BD_BODIES = {
   "bd.unlink": z.object({ creator: Wallet, reason: z.enum(["inactive", "contract", "request", "error"]) }).strict(),
   "bd.end": z.object({ reason: z.enum(["contract", "request", "error"]) }).strict(),
   "private.erased": z.object({}).strict(),
+  "private.consent": z.object({}).strict(),
 } as const;
 export type BdKind = keyof typeof BD_BODIES;
 
@@ -110,7 +112,7 @@ function contradiction(reg: BdRegistry, kind: BdKind, id: string, body: Record<s
     return null;
   }
   if (!bd) return kind === "private.erased" ? null : `${id} is not registered`;
-  if (kind === "private.erased") return null;
+  if (kind === "private.erased" || kind === "private.consent") return null;
   if (bd.endedAt !== null) return `${id} ended`;
   if (kind === "bd.wallet") {
     if (walletAt(bd, Number.MAX_SAFE_INTEGER) === body.payout_wallet) return "that is already the BD's payout wallet";

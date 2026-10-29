@@ -4,9 +4,10 @@
  *          `AdminMetricsSchema`, judged at the server's clock. Off (404) unless `INDEXER_ADMIN_TOKEN` is set; then only a request carrying
  *          `authorization: Bearer <that token>` gets an answer, compared in constant time. Never cached, no CORS
  *          header (no browser reads it: the site's server does, for a signed-in team wallet), errors as
- *          `{ error: { code, message } }` and never a stack trace.
- * Version: 0.3.0
- * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19)
+ *          `{ error: { code, message } }` and never a stack trace. Since Sprint 33, `GET /internal/v1/admin/panel`
+ *          too: the v5 facts of the team panel's pages (panel.ts), behind the same token.
+ * Version: 0.4.0 (Sprint 33: the panel's facts)
+ * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19); 33
  *
  * The read API forwards only the five public routes it names (services/api/src/indexer-proxy.ts), and none starts
  * with `/internal/`; the token stands for the rest, since every user of a shared server can reach a loopback port.
@@ -18,12 +19,14 @@ import { freshness } from "../api/queries";
 import type { Store } from "../db/store";
 import { campaigns } from "./campaigns";
 import { fees, reserve, volume } from "./money";
+import { computeAdminPanel } from "./panel";
 import { pending } from "./pending";
 import { series } from "./series";
 import { wallets } from "./wallets";
 
 export const ADMIN_PREFIX = "/internal/";
 export const ADMIN_METRICS_PATH = "/internal/v1/admin/metrics";
+export const ADMIN_PANEL_PATH = "/internal/v1/admin/panel";
 
 const answer = (body: unknown, status: number) =>
   new Response(JSON.stringify(body), {
@@ -68,10 +71,15 @@ export function handleAdmin(
   if (request.method !== "GET" && request.method !== "HEAD")
     return refusal(405, "method_not_allowed", "Read-only: GET or HEAD");
   const url = new URL(request.url);
-  if (url.pathname !== ADMIN_METRICS_PATH) return refusal(404, "not_found", "No such route");
+  if (url.pathname !== ADMIN_METRICS_PATH && url.pathname !== ADMIN_PANEL_PATH)
+    return refusal(404, "not_found", "No such route");
   if ([...url.searchParams.keys()].length > 0) return refusal(400, "unknown_parameter", "This route takes no query");
   try {
-    return answer(computeAdminMetrics(store, now()), 200);
+    const at = now();
+    return answer(
+      url.pathname === ADMIN_PANEL_PATH ? computeAdminPanel(store, at) : computeAdminMetrics(store, at),
+      200,
+    );
   } catch {
     return refusal(500, "internal", "The indexer could not answer");
   }
