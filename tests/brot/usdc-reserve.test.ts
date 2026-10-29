@@ -66,7 +66,7 @@ describe("a USDC payout to a token account that cannot take it is held back, nev
     const settled = paid.events.find((e) => e.name === "EntrySettled")?.data as { amount: bigint; turboAmount: bigint };
     const owed = settled.amount + settled.turboAmount;
     expect(owed > 300n * USD).toBe(true);
-    const escrow = await escrowPda(campaign, a.address);
+    const escrow = await escrowPda(campaign, a.address, w.mint);
     expect([tokenBalance(w, escrow), vault - (await vaultUnits(w, campaign))]).toEqual([owed, owed]);
     expect(w.client.svm.getAccount(await P.entryPda(campaign, a.address)).exists).toBe(false);
     expectError(await send(w, [await settleEntryIx(w, campaign, a.address, undefined, true)]), "AlreadySettled");
@@ -126,7 +126,7 @@ describe("a USDC payout to a token account that cannot take it is held back, nev
       coCreatorAmount: parts.coCreator,
     });
     expect((await usdcOf(w, w.creator.address)) - creatorBefore).toBe(parts.creator);
-    const escrow = await escrowPda(campaign, co.address);
+    const escrow = await escrowPda(campaign, co.address, w.mint);
     expect([tokenBalance(w, escrow), tokenBalance(w, coAta)]).toEqual([parts.coCreator, 0n]);
     expectError(await send(w, [await share()]), "AlreadySettled");
     for (const baker of [a, b]) expectOk(await send(w, [await settleEntryIx(w, campaign, baker.address)]));

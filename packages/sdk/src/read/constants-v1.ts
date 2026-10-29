@@ -18,6 +18,11 @@ export const USDC_DECIMALS = 6;
 /** One US$ in USDC units. */
 export const USDC_PER_USD = 1_000_000n;
 /**
+ * The SOL the fee vault keeps for escrows' rents above its minimum, which the SOL sweep never takes (Sprint 29b's
+ * review): ten 165-byte token accounts at today's rent. Mirrors `ESCROW_RENT_FLOOR` in constants/v1.rs.
+ */
+export const ESCROW_RENT_FLOOR = 20_392_800n;
+/**
  * A co-creator's part of the creator share, in bps of the share: 0 to 10,000 with a co-creator named, so it may take
  * none of the share or all of it (`CoCreatorSplitOutOfRange` above) [FD 2026-10-29, Sprint 29b].
  */

@@ -78,7 +78,7 @@ export async function buildSettleEntry(a: {
   if (!a.usdc) return ix;
   const baker = a.bakerToken ?? (await ataAddress(a.baker, a.usdc.mint));
   const tail = await campaignTail(a.usdc, a.campaign, [baker, await feeVaultToken(a.usdc.mint)]);
-  return withAccounts(ix, [...tail, ...(await escrowSlots(a.campaign, a.escrow ? [a.baker] : []))]);
+  return withAccounts(ix, [...tail, ...(await escrowSlots(a.campaign, a.usdc.mint, a.escrow ? [a.baker] : []))]);
 }
 
 /** `settle_creator_share`: the creator's share, once, to the stored creator. */
@@ -104,6 +104,7 @@ export async function buildSettleCreatorShare(a: {
   const slots = a.usdc
     ? await escrowSlots(
         a.campaign,
+        a.usdc.mint,
         held.filter((w): w is Address => w !== null),
       )
     : [];
@@ -137,7 +138,7 @@ export async function buildSettlePrize(a: {
   });
   if (!a.usdc) return ix;
   const to = a.recipientToken ?? (await ataAddress(a.recipient, a.usdc.mint));
-  const slots = await escrowSlots(a.campaign, a.escrow ? [a.recipient] : []);
+  const slots = await escrowSlots(a.campaign, a.usdc.mint, a.escrow ? [a.recipient] : []);
   return withAccounts(ix, [...(await campaignTail(a.usdc, a.campaign, [to])), ...slots]);
 }
 

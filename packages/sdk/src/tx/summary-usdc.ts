@@ -3,7 +3,7 @@
  *          5.14, Sprint 29): exactly the token tail a USDC campaign's money move takes, for a USDC campaign only, and
  *          an opening's co-creator; since Sprint 29b, a payout's escrow slots after its tail. The words of a USDC move
  *          are ./summary-usdc-words.ts's.
- * Version: 0.0.3 (Sprint 29b: the escrow slots and their words)
+ * Version: 0.0.4 (Sprint 29b's review: the mint named; 0.0.3, Sprint 29b: the escrow slots and their words)
  * Sprint:  29 (USDC and co-creators, switched off); 29b
  *
  * A USDC move is known from its bytes (an opening's or a voucher load's `currency`) or from the campaign the screen
@@ -17,6 +17,7 @@ import { AccountRole, type Address } from "@solana/kit";
 import { BrotMarketsInstruction as B } from "../idl/generated/programs";
 import type { Campaign } from "../read/accounts";
 import { Currency, ReaderKind, SPL_TOKEN_PROGRAM_ID, SYSTEM_PROGRAM_ID } from "../read/constants";
+import { USDC_MAINNET_MINT } from "../read/constants-v1";
 
 type Meta = { address: Address; role: AccountRole };
 type Slots = Record<string, { address: string }>;
@@ -105,6 +106,19 @@ function escrowSlotsProblem(type: B, slots: readonly Meta[], length: number, has
   if (slots[0].address !== SYSTEM_PROGRAM_ID || slots[0].role !== AccountRole.READONLY)
     return "the escrow slots do not start with the System Program";
   return slots.slice(1).some((s) => s.role !== AccountRole.WRITABLE) ? "an escrow slot is not plain writable" : null;
+}
+
+/** A USDC move's escrows, and its mint when not USDC's mainnet mint (the admin may set any; 29b's review, F4). */
+export function v1Note(
+  type: B,
+  a: Slots,
+  extra: readonly Meta[],
+  ctx: { campaigns?: ReadonlyMap<string, Campaign> },
+): string {
+  const at = extra.findIndex((m) => m.address === SPL_TOKEN_PROGRAM_ID);
+  const mint = at >= 0 ? extra[at + 1]?.address : undefined;
+  const other = mint !== undefined && mint !== USDC_MAINNET_MINT ? `; in mint ${mint}, not USDC's mainnet mint` : "";
+  return escrowNote(type, a, extra, ctx) + other;
 }
 
 /** The escrows a USDC payout passes after its tail, in words for the summary; empty when it passes none. */

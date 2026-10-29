@@ -64,15 +64,15 @@ describe("a frozen or given-away recipient takes an escrow, and the campaign or 
     expectError(await send(w, [await U.prizeIx(w, campaign, w.creator.address)]), "EscrowRequired");
     const prize = expectOk(await send(w, [await U.prizeIx(w, campaign, w.creator.address, true)]));
     const returned = sumOf(prize, "PrizeSettled", "prizeReturned") + sumOf(prize, "PrizeSettled", "openingFeeReturned");
-    expect(tokenBalance(w, await escrowPda(campaign, w.creator.address))).toBe(returned);
+    expect(tokenBalance(w, await escrowPda(campaign, w.creator.address, w.mint))).toBe(returned);
     const settlePrize = { campaign, sponsor: patron.address, usdc: w.usdc };
     expectError(await send(w, [await buildSettleSponsorPrize(settlePrize)]), "EscrowRequired");
     expectOk(await send(w, [await buildSettleSponsorPrize({ ...settlePrize, escrow: true })]));
-    expect(tokenBalance(w, await escrowPda(campaign, patron.address))).toBe(600n * U.USD);
+    expect(tokenBalance(w, await escrowPda(campaign, patron.address, w.mint))).toBe(600n * U.USD);
     // The sealer's refunded fee and its refunded entry: one escrow, created by the first, topped up by the second.
     const fee = { campaign, sponsor: sealer.address, usdc: w.usdc, escrow: true };
     expectOk(await send(w, [await buildSettleSealedFee(fee)]));
-    const sealerEscrow = await escrowPda(campaign, sealer.address);
+    const sealerEscrow = await escrowPda(campaign, sealer.address, w.mint);
     expect(tokenBalance(w, sealerEscrow)).toBe(50n * U.USD);
     expectOk(await send(w, [await U.settleEntryIx(w, campaign, sealer.address, undefined, true)]));
     expect(tokenBalance(w, sealerEscrow)).toBe(500n * U.USD);
@@ -123,7 +123,7 @@ describe("a frozen or given-away recipient takes an escrow, and the campaign or 
     expectOk(await send(w, [await reclaim(0n, true)]));
     const voucher = await P.voucherPda(w.baker.address, 0n);
     expect(w.client.svm.getAccount(voucher).exists).toBe(false);
-    expect(tokenBalance(w, await escrowPda(voucher, authority.address))).toBe(5n * U.USD);
+    expect(tokenBalance(w, await escrowPda(voucher, authority.address, w.mint))).toBe(5n * U.USD);
     // A closed loader's ATA has no reserve path on a reclaim: it refuses, and the reopened ATA takes it.
     const held = tokenBalance(w, ata);
     closeTokenAccount(w, ata);

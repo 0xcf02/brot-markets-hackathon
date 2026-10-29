@@ -300,7 +300,7 @@ describe("codama client matches the test kit", () => {
       // Sprint 29b: an escrow paid out; placeholders for the source and the mint, only the shape is compared.
       [
         C.getEscrowReleaseInstruction({
-          ...{ escrow: await escrowPda(config, who.address), source: config, recipient: who.address },
+          ...{ escrow: await escrowPda(config, who.address, who.address), source: config, recipient: who.address },
           ...{ recipientToken: await ataOf(who.address, who.address), mint: who.address },
           ...{ feeVault: await P.feeVaultPda(), tokenProgram: SPL_TOKEN },
         }),

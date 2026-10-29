@@ -59,12 +59,12 @@ export const feeVaultToken = (mint: Address): Promise<Address> => feeVaultTokenA
 
 /**
  * The escrow slots after a payout's token tail (Sprint 29b): the System Program, the fee vault (which advances an
- * escrow's rent) and the escrow `["escrow", source, recipient]` of each recipient in `recipients`, in the order the
- * program pays them; none when no recipient's ATA is frozen or given away.
+ * escrow's rent) and the escrow `["escrow", source, recipient, mint]` of each recipient in `recipients`, in the order
+ * the program pays them; none when no recipient's ATA is frozen or given away.
  */
-export async function escrowSlots(source: Address, recipients: readonly Address[]): Promise<Meta[]> {
+export async function escrowSlots(source: Address, mint: Address, recipients: readonly Address[]): Promise<Meta[]> {
   if (recipients.length === 0) return [];
-  const escrows = await Promise.all(recipients.map((recipient) => escrowAddress(source, recipient)));
+  const escrows = await Promise.all(recipients.map((recipient) => escrowAddress(source, recipient, mint)));
   return [ro(SYSTEM_PROGRAM_ID), rw(await feeVaultAddress()), ...escrows.map(rw)];
 }
 /** A voucher's or a SealedFee's token account, `["vault_token", holder]`. */

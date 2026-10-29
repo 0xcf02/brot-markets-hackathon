@@ -31,7 +31,7 @@ import { DATA_SIZE, describeOther, otherLamports, signedReasonProblem } from "./
 import { describeSponsorAddPrize } from "./summary-prizes";
 import { describeSealedEntry } from "./summary-sealed";
 import { describeJoin } from "./summary-turbo";
-import { escrowNote, extrasProblem, usdcMove } from "./summary-usdc";
+import { extrasProblem, usdcMove, v1Note } from "./summary-usdc";
 import { describeUsdc } from "./summary-usdc-words";
 import * as V from "./summary-vouchers";
 
@@ -194,6 +194,6 @@ function usdcItem(type: B, parsed: Parsed, ctx: SummaryContext, ix: Instruction)
   const target = type === B.UserOpenCampaign ? openingTarget(type, d, a, ctx, ix) : undefined;
   const opening = target && ` on ${target.on}${target.curve}, deadline ${formatUtc(d.deadlineAt)}`;
   const said = describeUsdc(type, d, a, opening ?? (a.campaign ? about(ctx, a.campaign.address) : ""));
-  const note = escrowNote(type, a, extra, ctx);
+  const note = v1Note(type, a, extra, ctx);
   return { text: said?.text, note, lamportsAtMost: 0n, unitsAtMost: said?.units ?? 0n };
 }

@@ -69,7 +69,13 @@ describe("the escrow refuses what it must, each with its own error, moving nothi
     expectError(await send(w, [swapped(full, listed, TOKEN_2022)]), "WrongSystemProgram");
     expectError(await send(w, [swapped(full, listed + 1, b.address)]), "WrongOwner");
     expectError(await send(w, [swapped(full, listed + 1, campaign)]), "PdaMismatch");
-    expectError(await send(w, [swapped(full, listed + 2, await escrowPda(campaign, b.address))]), "PdaMismatch");
+    expectError(
+      await send(w, [swapped(full, listed + 2, await escrowPda(campaign, b.address, w.mint))]),
+      "PdaMismatch",
+    );
+    // The recipient's escrow of another mint is not this payout's (Sprint 29b's review: the mint in the seeds).
+    const other = await escrowPda(campaign, a.address, await createMint(w.client));
+    expectError(await send(w, [swapped(full, listed + 2, other)]), "PdaMismatch");
     // The fee vault advances the rent from its SOL above its own minimum only.
     const feeVault = await P.feeVaultPda();
     const account = w.client.svm.getAccount(feeVault);

@@ -176,6 +176,6 @@ export async function buildVoucherReclaim(a: {
   });
   if (!a.usdc) return ix;
   const to = a.usdc.toFeeVault ? await feeVaultToken(a.usdc.mint) : await ataAddress(a.loader, a.usdc.mint);
-  const slots = await escrowSlots(a.voucher, a.usdc.escrow && !a.usdc.toFeeVault ? [a.loader] : []);
+  const slots = await escrowSlots(a.voucher, a.usdc.mint, a.usdc.escrow && !a.usdc.toFeeVault ? [a.loader] : []);
   return withAccounts(ix, [...plainTail(a.usdc, [await heldToken(a.voucher), to]), ...slots]);
 }

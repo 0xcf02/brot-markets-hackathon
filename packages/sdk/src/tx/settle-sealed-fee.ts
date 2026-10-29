@@ -41,6 +41,6 @@ export async function buildSettleSealedFee(a: {
   });
   if (!a.usdc) return ix;
   const own = [await heldToken(sealedFee), await ataAddress(a.sponsor, a.usdc.mint), await feeVaultToken(a.usdc.mint)];
-  const slots = await escrowSlots(a.campaign, a.escrow ? [a.sponsor] : []);
+  const slots = await escrowSlots(a.campaign, a.usdc.mint, a.escrow ? [a.sponsor] : []);
   return withAccounts(ix, [...plainTail(a.usdc, own), ...slots]);
 }

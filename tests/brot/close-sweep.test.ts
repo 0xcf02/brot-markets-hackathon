@@ -6,6 +6,9 @@
  * Sprint:  04 (lane D). Needs the SBF build: `bun run build:program` first.
  */
 import { describe, expect, test } from "bun:test";
+import { lamports } from "@solana/kit";
+
+import { ESCROW_RENT_FLOOR } from "@brot/sdk/read";
 
 import { injectCampaign } from "./campaigns";
 import { initConfig } from "./flows";
@@ -62,13 +65,17 @@ describe("close and sweep", () => {
     expect(await balance(w, creator.address)).toBe(creatorBefore + campaignRent + vaultRent);
     expect(await balance(w, feeVault)).toBe(feeVaultBefore + SURPLUS);
 
-    // The fee vault's surplus above its own rent goes to the fee recipient, and nowhere else.
+    // The fee vault's surplus above its own rent and the escrows' rent floor (Sprint 29b's review) goes to the fee
+    // recipient, and nowhere else; at the floor, nothing is left to sweep.
     const rent0 = rentFor(w, 0);
-    const surplus = (await balance(w, feeVault)) - rent0;
+    w.client.svm.airdrop(feeVault, lamports(ESCROW_RENT_FLOOR));
+    const surplus = (await balance(w, feeVault)) - rent0 - ESCROW_RENT_FLOOR;
     const recipientBefore = await balance(w, feeRecipient.address);
     expectOk(await send(w, [S.sweepFeesIx(await P.configPda(), feeVault, feeRecipient.address)]));
-    expect(await balance(w, feeVault)).toBe(rent0);
+    expect(await balance(w, feeVault)).toBe(rent0 + ESCROW_RENT_FLOOR);
     expect(await balance(w, feeRecipient.address)).toBe(recipientBefore + surplus);
+    const again = await send(w, [S.sweepFeesIx(await P.configPda(), feeVault, feeRecipient.address)]);
+    expectError(again, "NothingToSweep");
   });
 
   test("close refuses a second call and a rent payer other than the stored one", async () => {

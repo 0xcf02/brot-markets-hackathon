@@ -62,6 +62,6 @@ export async function buildSettleSponsorPrize(a: {
   });
   if (!a.usdc) return ix;
   const to = a.sponsorToken ?? (await ataAddress(a.sponsor, a.usdc.mint));
-  const slots = await escrowSlots(a.campaign, a.escrow ? [a.sponsor] : []);
+  const slots = await escrowSlots(a.campaign, a.usdc.mint, a.escrow ? [a.sponsor] : []);
   return withAccounts(ix, [...(await campaignTail(a.usdc, a.campaign, [to])), ...slots]);
 }

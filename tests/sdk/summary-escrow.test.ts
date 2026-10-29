@@ -49,8 +49,10 @@ describe("the escrow's summary", () => {
     expect(read.trusted).toBe(true);
     expect(read.lamportsAtMost).toBe(0n);
     const [paid, shared] = read.items;
-    expect(paid.text).toContain(`paid into its escrow ${await escrowAddress(campaign, baker)} instead`);
-    const both = `${await escrowAddress(campaign, w.creator.address)} and ${await escrowAddress(campaign, co)}`;
+    expect(paid.text).toContain(
+      `paid into its escrow ${await escrowAddress(campaign, baker, USDC_MAINNET_MINT)} instead`,
+    );
+    const both = `${await escrowAddress(campaign, w.creator.address, USDC_MAINNET_MINT)} and ${await escrowAddress(campaign, co, USDC_MAINNET_MINT)}`;
     expect(shared.text).toContain(both);
     // Without slots, no escrow is named.
     const plain = await T.buildSettleEntry({ campaign, baker, usdc });
@@ -71,7 +73,7 @@ describe("the escrow's summary", () => {
     expect(untrusted({ ...entry, accounts: [...entry.accounts!, extra] })).toBe(false);
     expect(untrusted(entry, solCtx)).toBe(false);
     const collect = await T.buildCollectFee({ campaign, usdc });
-    const slots = await T.escrowSlots(campaign, [baker]);
+    const slots = await T.escrowSlots(campaign, USDC_MAINNET_MINT, [baker]);
     expect(untrusted({ ...collect, accounts: [...collect.accounts!, ...slots] })).toBe(false);
   });
 
@@ -80,8 +82,25 @@ describe("the escrow's summary", () => {
     const ix = await T.buildEscrowRelease({ source, recipient, mint: USDC_MAINNET_MINT });
     const item = T.summarizeInstructions([ix]).items[0];
     expect(item).toMatchObject({ name: "EscrowRelease", trusted: true, lamportsAtMost: 0n });
-    const escrow = await escrowAddress(source, recipient);
-    expect(item.text).toContain(`Pay escrow ${escrow} (of ${source}) to ${recipient}'s token account`);
+    const escrow = await escrowAddress(source, recipient, USDC_MAINNET_MINT);
+    expect(item.text).toContain(`Pay escrow ${escrow} (of ${source}, in mint ${USDC_MAINNET_MINT}) to ${recipient}'s`);
     expect(item.text).toContain(`rent back to Brot's fee vault ${await feeVaultAddress()}`);
+    // The recipient signing, as the fee payer, for a token account of its own: trusted, the account named.
+    const signer = await generateKeyPairSigner();
+    const to = (await generateKeyPairSigner()).address;
+    const own = await T.buildEscrowRelease({ source, recipient: signer.address, mint: USDC_MAINNET_MINT, signer, to });
+    const read = T.summarizeInstructions([own], { feePayer: signer.address }).items[0];
+    expect([read.trusted, read.text.includes(`token account ${to}`)]).toEqual([true, true]);
+  });
+
+  test("a USDC move names its mint when it is not USDC's mainnet mint (Sprint 29b's review, F4)", async () => {
+    const { campaign, context: ctx } = await context(Currency.Usdc);
+    const baker = (await generateKeyPairSigner()).address;
+    const other = (await generateKeyPairSigner()).address;
+    const say = async (mint: typeof other) =>
+      T.summarizeInstructions([await T.buildSettleEntry({ campaign, baker, usdc: { mint } })], { context: ctx })
+        .items[0];
+    expect((await say(other)).text).toContain(`in mint ${other}, not USDC's mainnet mint`);
+    expect((await say(USDC_MAINNET_MINT)).text).not.toContain("not USDC's mainnet mint");
   });
 });

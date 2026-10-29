@@ -76,8 +76,9 @@ export async function openUsdc(
   w: UsdcWorld,
   creator: KeyPairSigner = w.creator,
   co?: { signer: KeyPairSigner; shareBps: number },
+  id?: bigint,
 ) {
-  const a = openArgs(w, { maxLamports: 500n * USD });
+  const a = openArgs(w, { maxLamports: 500n * USD, ...(id === undefined ? {} : { id }) });
   const args = {
     ...a,
     tier: a.tier ?? P.Tier.Loaf,

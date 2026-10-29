@@ -45,7 +45,7 @@ export async function settleReleaseSweep({ w, campaign, creator, co, yes, no, at
   const sol = await U.lamportsOf(w, feeVault);
   const paid = expectOk(await send(w.rpc, w.admin, [await settleNo(true)]), "settle_entry into the escrow");
   const settled = paid.events.find((e) => e.name === "EntrySettled")?.data as { amount: bigint };
-  const escrow = await escrowAddress(campaign, no.address);
+  const escrow = await escrowAddress(campaign, no.address, w.mint);
   check(
     (await U.units(w, escrow)) === settled.amount && settled.amount > 300n * U.USD,
     `the winner's ${usd(settled.amount)} in its escrow ${escrow}`,

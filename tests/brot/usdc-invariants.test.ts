@@ -44,7 +44,7 @@ const UNSPOILED = { spoil: undefined, restore: () => {} };
 const units = (r: Run) => [...r.tracked].reduce((sum, at) => sum + tokenBalance(r.w, at), 0n);
 /** What `wallet` holds: its ATA and its escrow of `source`. */
 const holds = async (r: Run, wallet: Address, source: Address) =>
-  tokenBalance(r.w, await ataOf(wallet, r.w.mint)) + tokenBalance(r.w, await escrowPda(source, wallet));
+  tokenBalance(r.w, await ataOf(wallet, r.w.mint)) + tokenBalance(r.w, await escrowPda(source, wallet, r.w.mint));
 
 async function newBaker(r: Run, funds: bigint): Promise<KeyPairSigner> {
   const baker = await U.usdcBaker(r.w, funds);

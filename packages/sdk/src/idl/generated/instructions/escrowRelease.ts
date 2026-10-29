@@ -104,13 +104,13 @@ export type EscrowReleaseInput<
   TAccountEventAuthority extends InstructionAccountInput = InstructionAccountInput,
   TAccountProgram extends InstructionAccountInput = InstructionAccountInput,
 > = {
-  /** The escrow, PDA ["escrow", source, recipient], a token account that owns itself; closed */
+  /** The escrow, PDA ["escrow", source, recipient, mint], a token account that owns itself; closed */
   escrow: TAccountEscrow;
   /** The campaign or the voucher the escrow belongs to: its address only, never read (it may be closed) */
   source: TAccountSource;
-  /** The wallet the escrow holds the units for */
+  /** The wallet the escrow holds the units for; signs only to name a token account other than its ATA */
   recipient: TAccountRecipient;
-  /** The recipient's ATA for the escrow's mint, usable */
+  /** The recipient's ATA for the escrow's mint, usable; or, the recipient signing, any unfrozen token account of that mint it owns */
   recipientToken: TAccountRecipientToken;
   /** The escrow's mint */
   mint: TAccountMint;
@@ -228,13 +228,13 @@ export type ParsedEscrowReleaseInstruction<
 > = {
   programAddress: Address<TProgram>;
   accounts: {
-    /** The escrow, PDA ["escrow", source, recipient], a token account that owns itself; closed */
+    /** The escrow, PDA ["escrow", source, recipient, mint], a token account that owns itself; closed */
     escrow: TAccountMetas[0];
     /** The campaign or the voucher the escrow belongs to: its address only, never read (it may be closed) */
     source: TAccountMetas[1];
-    /** The wallet the escrow holds the units for */
+    /** The wallet the escrow holds the units for; signs only to name a token account other than its ATA */
     recipient: TAccountMetas[2];
-    /** The recipient's ATA for the escrow's mint, usable */
+    /** The recipient's ATA for the escrow's mint, usable; or, the recipient signing, any unfrozen token account of that mint it owns */
     recipientToken: TAccountMetas[3];
     /** The escrow's mint */
     mint: TAccountMetas[4];

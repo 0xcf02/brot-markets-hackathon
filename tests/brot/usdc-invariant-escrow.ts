@@ -76,7 +76,7 @@ export async function payThrough(
   if (spoiled.spoil) {
     expectError(await send(r.w, [await build(false)]), "EscrowRequired");
     const paid = expectOk(await send(r.w, [await build(true)]));
-    r.tracked.add(await escrowPda(source, recipient));
+    r.tracked.add(await escrowPda(source, recipient, r.w.mint));
     r.pending.push({ source, recipient, restore: spoiled.restore });
     r.reached.add(`escrow-${spoiled.spoil}`);
     return paid;
@@ -87,7 +87,7 @@ export async function payThrough(
 /** Releases every pending escrow: refused while its ATA cannot take it, then all it holds, once; the escrow closed. */
 export async function releaseAll(r: Run) {
   for (const p of r.pending.splice(0)) {
-    const escrow = await escrowPda(p.source, p.recipient);
+    const escrow = await escrowPda(p.source, p.recipient, r.w.mint);
     const held = tokenBalance(r.w, escrow);
     expectError(await send(r.w, [await U.releaseIx(r.w, p.source, p.recipient)]), "RecipientTokenUnusable");
     p.restore();
@@ -121,5 +121,5 @@ export async function voucherRound(r: Run, baker: Address, nonce: bigint) {
     buildVoucherReclaim({ voucher, loader: loader.address, usdc: { ...w.usdc, toFeeVault: false, escrow } });
   await payThrough(r, { source: voucher, recipient: loader.address }, spoiled, build);
   expect(w.client.svm.getAccount(voucher).exists).toBe(false);
-  r.reached.add("voucher");
+  r.reached.add(spoiled.spoil ? "voucher-escrow" : "voucher");
 }

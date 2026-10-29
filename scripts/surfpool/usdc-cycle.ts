@@ -64,7 +64,7 @@ async function run(w: U.UsdcWorld) {
   const atas = await Promise.all(wallets.map((a) => B.ataAddress(a, w.mint)));
   const tracked = async (campaign: Address) => {
     const at = [...atas, feeToken, await vaultTokenAddress(campaign)];
-    for (const who of wallets) at.push(await escrowAddress(campaign, who));
+    for (const who of wallets) at.push(await escrowAddress(campaign, who, w.mint));
     return (await Promise.all(at.map((a) => U.units(w, a)))).reduce((sum, x) => sum + x, 0n);
   };
 

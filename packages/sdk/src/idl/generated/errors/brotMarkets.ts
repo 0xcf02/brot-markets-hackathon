@@ -440,6 +440,10 @@ export const BROT_MARKETS_ERROR__CURRENCY_UNKNOWN = 0x187d; // 6269
 export const BROT_MARKETS_ERROR__ESCROW_REQUIRED = 0x187e; // 6270
 /** EscrowRentUnavailable: The fee vault does not hold the SOL to advance an escrow's rent */
 export const BROT_MARKETS_ERROR__ESCROW_RENT_UNAVAILABLE = 0x187f; // 6271
+/** EscrowFrozen: The escrow is frozen by the mint's freeze authority: nothing moves into or out of it until it is thawed */
+export const BROT_MARKETS_ERROR__ESCROW_FROZEN = 0x1880; // 6272
+/** VoucherMintMismatch: A USDC voucher is spent only on a campaign of its own mint */
+export const BROT_MARKETS_ERROR__VOUCHER_MINT_MISMATCH = 0x1881; // 6273
 
 export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__ACCOUNT_NOT_EMPTY
@@ -495,6 +499,7 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__ENTRY_TOTAL_MISMATCH
   | typeof BROT_MARKETS_ERROR__EPOCH_AFTER_DEADLINE
   | typeof BROT_MARKETS_ERROR__EPOCH_ALREADY_STARTED
+  | typeof BROT_MARKETS_ERROR__ESCROW_FROZEN
   | typeof BROT_MARKETS_ERROR__ESCROW_RENT_UNAVAILABLE
   | typeof BROT_MARKETS_ERROR__ESCROW_REQUIRED
   | typeof BROT_MARKETS_ERROR__FEATURE_DISABLED
@@ -639,6 +644,7 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__VOUCHER_BELOW_MIN_ENTRY
   | typeof BROT_MARKETS_ERROR__VOUCHER_EXPIRED
   | typeof BROT_MARKETS_ERROR__VOUCHER_FOR_ITS_LOADER
+  | typeof BROT_MARKETS_ERROR__VOUCHER_MINT_MISMATCH
   | typeof BROT_MARKETS_ERROR__VOUCHER_MISMATCH
   | typeof BROT_MARKETS_ERROR__VOUCHER_NOT_EXPIRED
   | typeof BROT_MARKETS_ERROR__VOUCHER_TO_FEE_NOT_EXACT
@@ -712,6 +718,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__ENTRY_TOTAL_MISMATCH]: `The baker's entry total is not the \`expected_entry_total\` the client signed`,
     [BROT_MARKETS_ERROR__EPOCH_AFTER_DEADLINE]: `Row 5: the measured epoch may start after the deadline`,
     [BROT_MARKETS_ERROR__EPOCH_ALREADY_STARTED]: `Row 5: the measured epoch has already started`,
+    [BROT_MARKETS_ERROR__ESCROW_FROZEN]: `The escrow is frozen by the mint's freeze authority: nothing moves into or out of it until it is thawed`,
     [BROT_MARKETS_ERROR__ESCROW_RENT_UNAVAILABLE]: `The fee vault does not hold the SOL to advance an escrow's rent`,
     [BROT_MARKETS_ERROR__ESCROW_REQUIRED]: `The recipient's token account is frozen or no longer its own, and the move was not given its escrow`,
     [BROT_MARKETS_ERROR__FEATURE_DISABLED]: `This feature is switched off in the config (features_enabled)`,
@@ -856,6 +863,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__VOUCHER_BELOW_MIN_ENTRY]: `The voucher holds nothing, or less than the campaign's minimum entry`,
     [BROT_MARKETS_ERROR__VOUCHER_EXPIRED]: `The voucher has expired: it is no longer spent, only reclaimed for its loader`,
     [BROT_MARKETS_ERROR__VOUCHER_FOR_ITS_LOADER]: `A voucher cannot be loaded for the key that loads it`,
+    [BROT_MARKETS_ERROR__VOUCHER_MINT_MISMATCH]: `A USDC voucher is spent only on a campaign of its own mint`,
     [BROT_MARKETS_ERROR__VOUCHER_MISMATCH]: `The voucher does not belong to this baker, or the loader slot is not its stored loader`,
     [BROT_MARKETS_ERROR__VOUCHER_NOT_EXPIRED]: `The voucher has not expired yet: until expires_at only its baker spends it`,
     [BROT_MARKETS_ERROR__VOUCHER_TO_FEE_NOT_EXACT]: `A settlement does not send the fee vault exactly the voucher principal its refunded parts hold`,

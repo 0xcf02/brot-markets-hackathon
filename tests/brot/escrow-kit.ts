@@ -18,9 +18,14 @@ export const ESCROW_RELEASE = 50;
 
 const key = (a: Address) => getAddressEncoder().encode(a);
 
-/** `["escrow", source, recipient]`, the source a campaign or a voucher. */
-export const escrowPda = async (source: Address, recipient: Address) =>
-  (await getProgramDerivedAddress({ programAddress: P.PROGRAM_ID, seeds: ["escrow", key(source), key(recipient)] }))[0];
+/** `["escrow", source, recipient, mint]`, the source a campaign or a voucher (the mint since the review round). */
+export const escrowPda = async (source: Address, recipient: Address, mint: Address) =>
+  (
+    await getProgramDerivedAddress({
+      programAddress: P.PROGRAM_ID,
+      seeds: ["escrow", key(source), key(recipient), key(mint)],
+    })
+  )[0];
 
 /** `escrow_release` in the program's slot order: the recipient's ATA unless `over` names other slots. */
 export async function escrowReleaseIx(
@@ -29,7 +34,7 @@ export async function escrowReleaseIx(
   mint: Address,
   over: { escrow?: Address; token?: Address; feeVault?: Address; tokenProgram?: Address } = {},
 ) {
-  const escrow = over.escrow ?? (await escrowPda(source, recipient));
+  const escrow = over.escrow ?? (await escrowPda(source, recipient, mint));
   const accounts = [rw(escrow), ro(source), ro(recipient), rw(over.token ?? (await ataOf(recipient, mint)))];
   accounts.push(ro(mint), rw(over.feeVault ?? (await P.feeVaultPda())), ro(over.tokenProgram ?? SPL_TOKEN));
   return ix([...accounts, ...eventSlots()], data(ESCROW_RELEASE));
@@ -37,7 +42,7 @@ export async function escrowReleaseIx(
 
 /** Writes `recipient`'s escrow of `source` holding `units` of `mint`, as a payout into it would leave it. */
 export async function writeEscrow(client: Client, source: Address, recipient: Address, mint: Address, units: bigint) {
-  const escrow = await escrowPda(source, recipient);
+  const escrow = await escrowPda(source, recipient, mint);
   setTokenAccount(client, escrow, mint, escrow, units);
   return escrow;
 }
