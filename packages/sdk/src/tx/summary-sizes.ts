@@ -63,4 +63,6 @@ export const DATA_SIZE: Partial<Record<B, number>> = {
   [B.VoucherReclaim]: G.getVoucherReclaimInstructionDataDecoder().fixedSize,
   // Sprint 29: the USDC mint (V1).
   [B.AdminSetUsdc]: G.getAdminSetUsdcInstructionDataDecoder().fixedSize,
+  // Sprint 29b: an escrow paid out (V1).
+  [B.EscrowRelease]: G.getEscrowReleaseInstructionDataDecoder().fixedSize,
 };

@@ -3,8 +3,12 @@
  *          address derived here: finalize, the late-join tally, an entry's payout, the creator share, the
  *          fee, the prize, the close and the sweep (TP 3.4.3, 3.4.5). Any wallet may send each one; the
  *          program chooses every amount and destination.
- * Version: 0.1.2 (Sprint 27: `settle_entry`'s fee vault; 0.1.1, Sprint 24: the close takes the question marker)
- * Sprint:  05 (SDK); 24; 27
+ * Version: 0.1.3 (Sprint 29b: the escrow slots of a payout, the fee vault's token account of the campaign's mint;
+ *          0.1.2, Sprint 27: `settle_entry`'s fee vault; 0.1.1, Sprint 24: the close takes the question marker)
+ * Sprint:  05 (SDK); 24; 27; 29; 29b
+ *
+ * A USDC payout's `escrow` (Sprint 29b) says the recipient's ATA is frozen or no longer the recipient's: the builder
+ * then adds the escrow slots and the payout moves into the recipient's escrow (`escrow_release` pays it out later).
  */
 import { AccountRole, type Address, type Instruction } from "@solana/kit";
 
@@ -19,7 +23,7 @@ import {
   getTallyLateJoinsInstruction,
 } from "../../idl/generated/instructions";
 import { configAddress, entryAddress, feeVaultAddress, joinAddress, vaultAddress } from "../../read/pdas";
-import { ataAddress, campaignTail, feeVaultToken, plainTail, withAccounts, type Usdc } from "./token-tail";
+import { ataAddress, campaignTail, escrowSlots, feeVaultToken, plainTail, withAccounts, type Usdc } from "./token-tail";
 
 /** A campaign's `question` when it stores none: the zero address. */
 const NO_QUESTION = "11111111111111111111111111111111";
@@ -58,9 +62,11 @@ export async function buildTallyLateJoins(a: {
 export async function buildSettleEntry(a: {
   campaign: Address;
   baker: Address;
-  /** Sprint 29: a USDC campaign's mint; the baker's ATA unless `bakerToken` names another account it owns. */
+  /** Sprint 29: a USDC campaign's mint; the baker's ATA unless `bakerToken` names another account (refused). */
   usdc?: Usdc;
   bakerToken?: Address;
+  /** Sprint 29b: the baker's ATA is frozen or given away, so the payout moves into its escrow. */
+  escrow?: boolean;
 }): Promise<Instruction> {
   const ix = getSettleEntryInstruction({
     entry: await entryAddress(a.campaign, a.baker),
@@ -71,7 +77,8 @@ export async function buildSettleEntry(a: {
   });
   if (!a.usdc) return ix;
   const baker = a.bakerToken ?? (await ataAddress(a.baker, a.usdc.mint));
-  return withAccounts(ix, await campaignTail(a.usdc, a.campaign, [baker, await feeVaultToken()]));
+  const tail = await campaignTail(a.usdc, a.campaign, [baker, await feeVaultToken(a.usdc.mint)]);
+  return withAccounts(ix, [...tail, ...(await escrowSlots(a.campaign, a.escrow ? [a.baker] : []))]);
 }
 
 /** `settle_creator_share`: the creator's share, once, to the stored creator. */
@@ -81,6 +88,8 @@ export async function buildSettleCreatorShare(a: {
   /** Sprint 29: the campaign's stored co-creator, when it has one; a USDC campaign's mint. */
   coCreator?: Address;
   usdc?: Usdc;
+  /** Sprint 29b: whose ATA is frozen or given away, each part then paid into its wallet's escrow. */
+  escrow?: { creator?: boolean; coCreator?: boolean };
 }): Promise<Instruction> {
   const ix = getSettleCreatorShareInstruction({
     campaign: a.campaign,
@@ -91,7 +100,14 @@ export async function buildSettleCreatorShare(a: {
   const atas = a.usdc ? [a.creator, ...(a.coCreator ? [a.coCreator] : [])] : [];
   const owners = await Promise.all(atas.map((owner) => ataAddress(owner, a.usdc!.mint)));
   const tail = a.usdc ? await campaignTail(a.usdc, a.campaign, owners) : [];
-  return withAccounts(ix, [...co, ...tail]);
+  const held = [a.escrow?.creator ? a.creator : null, a.escrow?.coCreator ? (a.coCreator ?? null) : null];
+  const slots = a.usdc
+    ? await escrowSlots(
+        a.campaign,
+        held.filter((w): w is Address => w !== null),
+      )
+    : [];
+  return withAccounts(ix, [...co, ...tail, ...slots]);
 }
 
 /** `collect_fee`: what Brot keeps, to the fee vault. */
@@ -102,7 +118,7 @@ export async function buildCollectFee(a: { campaign: Address; usdc?: Usdc }): Pr
     feeVault: await feeVaultAddress(),
   });
   if (!a.usdc) return ix;
-  return withAccounts(ix, await campaignTail(a.usdc, a.campaign, [await feeVaultToken()]));
+  return withAccounts(ix, await campaignTail(a.usdc, a.campaign, [await feeVaultToken(a.usdc.mint)]));
 }
 
 /** `settle_prize`: the prize back to whoever opened, in `OneSided` and `Refund` (the flag only in `Split`). */
@@ -111,6 +127,8 @@ export async function buildSettlePrize(a: {
   recipient: Address;
   usdc?: Usdc;
   recipientToken?: Address;
+  /** Sprint 29b: the recipient's ATA is frozen or given away, so the prize moves into its escrow. */
+  escrow?: boolean;
 }): Promise<Instruction> {
   const ix = getSettlePrizeInstruction({
     campaign: a.campaign,
@@ -119,7 +137,8 @@ export async function buildSettlePrize(a: {
   });
   if (!a.usdc) return ix;
   const to = a.recipientToken ?? (await ataAddress(a.recipient, a.usdc.mint));
-  return withAccounts(ix, await campaignTail(a.usdc, a.campaign, [to]));
+  const slots = await escrowSlots(a.campaign, a.escrow ? [a.recipient] : []);
+  return withAccounts(ix, [...(await campaignTail(a.usdc, a.campaign, [to])), ...slots]);
 }
 
 /**
@@ -142,13 +161,16 @@ export async function buildCloseCampaign(a: {
     feeVault: await feeVaultAddress(),
   });
   if (!a.usdc) return ix;
-  return withAccounts(ix, await campaignTail(a.usdc, a.campaign, [await feeVaultToken()]));
+  return withAccounts(ix, await campaignTail(a.usdc, a.campaign, [await feeVaultToken(a.usdc.mint)]));
 }
 
 /** `sweep_fees`: the fee vault above its rent minimum, to `GlobalConfig.fee_recipient` only. */
 export async function buildSweepFees(a: {
   feeRecipient: Address;
-  /** Sprint 29: sweeps the fee vault's USDC instead, to the recipient's ATA unless `recipientToken` is given. */
+  /**
+   * Sprint 29: sweeps the fee vault's USDC instead, to the recipient's ATA unless `recipientToken` is given. Since
+   * Sprint 29b, of `usdc.mint`: the config's or any mint it set before, each with its own fee vault token account.
+   */
   usdc?: Usdc;
   recipientToken?: Address;
 }): Promise<Instruction> {
@@ -159,5 +181,5 @@ export async function buildSweepFees(a: {
   });
   if (!a.usdc) return ix;
   const to = a.recipientToken ?? (await ataAddress(a.feeRecipient, a.usdc.mint));
-  return withAccounts(ix, plainTail(a.usdc, [await feeVaultToken(), to]));
+  return withAccounts(ix, plainTail(a.usdc, [await feeVaultToken(a.usdc.mint), to]));
 }

@@ -93,7 +93,9 @@ export function describeOther(type: B, a: Slots, d: Record<string, any>, ctx: Ot
     case B.AdminResumeEntries:
       return "Resume entries and openings";
     case B.AdminSetUsdc:
-      return `Set the USDC mint to ${a.usdcMint.address}, once, and create the fee vault's token account`;
+      return `Set the USDC mint for new USDC campaigns and vouchers to ${a.usdcMint.address} (those already open keep their own), and create the fee vault's token account for it, ${a.feeVaultToken.address}, unless it exists`;
+    case B.EscrowRelease:
+      return `Pay escrow ${a.escrow.address} (of ${a.source.address}) to ${a.recipient.address}'s token account ${a.recipientToken.address}: every unit it holds, then close it with its rent back to Brot's fee vault ${a.feeVault.address}`;
     case B.ResolveCampaign:
       return `Record the outcome of campaign ${campaign} from ${a.metricAccount.address}`;
     case B.TeamConfirmResult:

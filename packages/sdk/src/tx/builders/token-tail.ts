@@ -3,19 +3,24 @@
  *          every builder appends after an instruction's own when the campaign's currency is USDC, in the program's
  *          order: the SPL Token program, the USDC mint, the token vault, then the instruction's own token accounts
  *          (a payer's or a recipient's ATA, the fee vault's, a voucher's or a SealedFee's). A SOL move takes none.
- * Version: 0.0.1
- * Sprint:  29 (USDC and co-creators, switched off)
+ * Version: 0.0.2 (Sprint 29b: the fee vault's token account per mint, the escrow slots)
+ * Sprint:  29 (USDC and co-creators, switched off); 29b
  *
- * A recipient's token account defaults to its ATA; the program accepts any token account the recipient owns, and
- * holds a payout back (`PayoutReserved`) while the ATA is closed or frozen, so a caller may pass another one.
+ * A recipient is paid only to its own ATA: the program holds a payout back (`PayoutReserved`) while that ATA is closed
+ * or never opened, and since Sprint 29b moves it into the recipient's escrow when the ATA is frozen or no longer the
+ * recipient's, given the escrow slots (`escrowSlots`), which the caller passes after reading the ATA.
  */
 import { AccountRole, getAddressEncoder, getProgramDerivedAddress, type Address, type Instruction } from "@solana/kit";
 
-import { SPL_TOKEN_PROGRAM_ID } from "../../read/constants";
+import { SPL_TOKEN_PROGRAM_ID, SYSTEM_PROGRAM_ID } from "../../read/constants";
 import { ATA_PROGRAM_ID } from "../../read/constants-v1";
-import { feeVaultTokenAddress, vaultTokenAddress } from "../../read/pdas";
+import { escrowAddress, feeVaultAddress, feeVaultTokenAddress, vaultTokenAddress } from "../../read/pdas";
 
-/** What a USDC builder needs: the config's USDC mint (`GlobalConfig.usdc_mint`). */
+/**
+ * What a USDC builder needs: the mint of the campaign or voucher it moves (the one its token vault holds); for a new
+ * opening or voucher, the config's (`GlobalConfig.usdc_mint`). Since Sprint 29b the config's mint can change, and a
+ * campaign keeps its own.
+ */
 export type Usdc = { mint: Address };
 
 type Meta = { address: Address; role: AccountRole };
@@ -49,7 +54,18 @@ export function plainTail(usdc: Usdc, own: readonly Address[]): Meta[] {
 export const withAccounts = (ix: Instruction, extra: readonly Meta[]): Instruction =>
   extra.length === 0 ? ix : { ...ix, accounts: [...(ix.accounts ?? []), ...extra] };
 
-/** The fee vault's token account, `["fee_vault_token"]`. */
-export const feeVaultToken = (): Promise<Address> => feeVaultTokenAddress();
+/** The fee vault's token account for `mint`, `["fee_vault_token", mint]` (per mint since Sprint 29b). */
+export const feeVaultToken = (mint: Address): Promise<Address> => feeVaultTokenAddress(mint);
+
+/**
+ * The escrow slots after a payout's token tail (Sprint 29b): the System Program, the fee vault (which advances an
+ * escrow's rent) and the escrow `["escrow", source, recipient]` of each recipient in `recipients`, in the order the
+ * program pays them; none when no recipient's ATA is frozen or given away.
+ */
+export async function escrowSlots(source: Address, recipients: readonly Address[]): Promise<Meta[]> {
+  if (recipients.length === 0) return [];
+  const escrows = await Promise.all(recipients.map((recipient) => escrowAddress(source, recipient)));
+  return [ro(SYSTEM_PROGRAM_ID), rw(await feeVaultAddress()), ...escrows.map(rw)];
+}
 /** A voucher's or a SealedFee's token account, `["vault_token", holder]`. */
 export const heldToken = (holder: Address): Promise<Address> => vaultTokenAddress(holder);

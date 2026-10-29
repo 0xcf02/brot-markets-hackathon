@@ -121,8 +121,9 @@ export async function buildResumeEntries(a: { admin: TransactionSigner }): Promi
 }
 
 /**
- * `admin_set_usdc` (Sprint 29, V1): the admin sets the USDC mint once and creates the fee vault's token account,
- * `["fee_vault_token"]`, paying its rent. A classic SPL Token mint of six decimals; on mainnet, USDC's own.
+ * `admin_set_usdc` (Sprint 29, V1): the admin sets or (Sprint 29b) changes the USDC mint and creates the fee vault's
+ * token account for it, `["fee_vault_token", mint]`, paying its rent, unless it exists. A classic SPL Token mint of six
+ * decimals; on mainnet, the multisig's act.
  */
 export async function buildSetUsdc(a: { admin: TransactionSigner; mint: Address }): Promise<Instruction> {
   return getAdminSetUsdcInstruction({
@@ -130,7 +131,7 @@ export async function buildSetUsdc(a: { admin: TransactionSigner; mint: Address 
     config: await configAddress(),
     usdcMint: a.mint,
     feeVault: await feeVaultAddress(),
-    feeVaultToken: await feeVaultTokenAddress(),
+    feeVaultToken: await feeVaultTokenAddress(a.mint),
     tokenProgram: SPL_TOKEN_PROGRAM_ID,
   });
 }
