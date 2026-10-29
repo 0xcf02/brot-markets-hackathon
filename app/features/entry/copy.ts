@@ -5,10 +5,12 @@
  *          the founder approved the same day in Sprint 12 (no automatic payout, no time promised, until the keeper
  *          settles); changing it is the founder's decision. English, per L-01. Failures have their own file
  *          (copy-failures.ts).
- * Version: 0.4.0 (the sheet's redesign of 2026-10-15, with L-03 split in its two sentences, word for word; 0.3.1, the
+ * Version: 0.5.0 (Sprint 34: the public line says the labels and that every wallet that enters is on the leaderboard
+ *          with its correct calls only, by the founders' 2026-10-29 decision [AC: the lawyer's wording]; 0.4.0, the
+ *          sheet's redesign of 2026-10-15, with L-03 split in its two sentences, word for word; 0.3.1, the
  *          founder's answer 9a: a winning entry "can appear" on the leaderboard, since answer 3a leaves some unscored;
  *          0.3.0, Sprint 13: the too-small refund before signing, the leaderboard in the first-entry line)
- * Sprint:  11 (site: campaign page and entry); 12; 13
+ * Sprint:  11 (site: campaign page and entry); 12; 13; 34
  */
 
 /**
@@ -131,7 +133,7 @@ export const SHEET = {
     'This browser does not keep data for this page. If it closes before your wallet answers, check "Your entry" here before you try again.',
   refreshed: "Prepared again: the network moved on while this was open. Check it again before you sign.",
   public:
-    "Entries are public and permanent: anyone can see this wallet's entries on-chain, and a wallet that enters on the side that wins can appear on the public devnet leaderboard.",
+    "Entries are public and permanent: anyone can see this wallet's entries on-chain. The site labels an entry by the campaign's creator, a sponsor, a seeder or a house key. Every wallet that enters appears on the public leaderboard, with its correct calls only: no amounts, no losses, no Crumbs.",
   walletShows: "Your wallet should show",
   walletDiffers: "If it shows something different, reject it.",
   back: "Back",
@@ -154,7 +156,7 @@ export const DONE = {
   title: "You're in",
   text: (side: string, amount: string) => `${side} ${amount} SOL is in the pot.`,
   paidOut:
-    "Your payout goes to your wallet after the result is read and its 6-hour review ends. On devnet that is not automatic yet, and no time is promised. You do not need to claim it.",
+    "Your payout goes to your wallet after the result is read and the campaign's review window ends. On devnet that is not automatic yet, and no time is promised. You do not need to claim it.",
   transaction: "Transaction",
   landedNoSignature: "Your entry account shows the entry. The wallet did not return its signature.",
   holdsNow: (yes: string, no: string) => `Your entry now holds YES ${yes} SOL and NO ${no} SOL.`,

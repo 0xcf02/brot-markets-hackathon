@@ -7,9 +7,10 @@
  *          sentence's fields, so the screen names a graduation curve by its ticker once read (curve-names.tsx), and
  *          the campaign's pot as its account holds it, and for its creator what opening cost and the next moment a
  *          live campaign waits for (clock.ts), for "My campaigns" (features/my-campaigns).
- * Version: 0.3.1 (Sprint 23's scaffold review: the team flag against the config's team; 0.3.0, the opening's cost and
- *          the countdown; 0.2.0, the pot and the team flag; 0.1.1, the sentence's fields)
- * Sprint:  12 (site: my entries and campaign states); the sixth kind's site; 23
+ *          Since Sprint 34 the sides carry the part a voucher paid, kept apart from the baker's own SOL.
+ * Version: 0.3.2 (Sprint 34: the voucher's part; 0.3.1, Sprint 23's scaffold review: the team flag against the
+ *          config's team; 0.3.0, the opening's cost and the countdown; 0.2.0, the pot and the team flag)
+ * Sprint:  12 (site: my entries and campaign states); the sixth kind's site; 23; 34
  */
 import { bytesToHex, Direction, openedByTeam, ReaderKind, type DecodedEvent } from "@brot/sdk/read";
 
@@ -87,7 +88,10 @@ function rowOf(
   const put = putBy(wallet, events).get(read.address);
   const opened = events.find((e): e is Opened => e.name === "CampaignOpened" && e.data.campaign === read.address);
   const entry = read.entry && read.entry.amountYes + read.entry.amountNo > 0n ? read.entry : null;
-  const sides = entry ? { yes: entry.amountYes, no: entry.amountNo } : (put ?? { yes: 0n, no: 0n });
+  // The voucher's part of the sides, from the account while it is open, else from the joins' events (received.ts).
+  const voucher = entry ? entry.voucherYes + entry.voucherNo : 0n;
+  const fromEntry = entry ? { yes: entry.amountYes, no: entry.amountNo, ...(voucher > 0n ? { voucher } : {}) } : null;
+  const sides = fromEntry ?? put ?? { yes: 0n, no: 0n };
   const c = read.campaign;
   const isCreator = (c?.creator ?? opened?.data.creator) === wallet;
   const sentence = sentenceInputOf(read, opened);

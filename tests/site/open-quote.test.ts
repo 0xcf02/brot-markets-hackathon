@@ -99,7 +99,7 @@ describe("opening quote matches the program charge", () => {
     expect(check.total).toBe(quote.paid + r.campaign + r.vault + r.question + 5_000n);
   });
 
-  test("a team key's opening stops at the box: nothing quoted, TeamKeyOpensHouse (Sprint 25)", async () => {
+  test("a team key's opening stops at the box: nothing quoted, the team key turned away (Sprints 25 and 34)", async () => {
     const w = await openingWorld();
     chain = startFakeChain(w);
     const rpc = createSolanaRpc(chain.url);
@@ -107,8 +107,9 @@ describe("opening quote matches the program charge", () => {
     const [world, accounts] = await Promise.all([readWorld(rpc), readDraftAccounts(rpc, id, null)]);
     const inputs = { world, accounts, readFailed: false, id, balance: null, siteAllows: true };
     const check = await checkBox({ ...inputs, draft: { ...DRAFT, usd: "" }, wallet: w.team.address });
-    expect([check.isTeam, check.quote]).toEqual([true, null]);
-    expect(check.verdict?.ok === false && check.verdict.refusal.errorName).toBe("TeamKeyOpensHouse");
+    // Sprint 34: no free variant on /open; the box says a team key opens house campaigns in the team panel.
+    expect([check.issues.some((i) => i.tag === "Team key"), check.quote]).toEqual([true, null]);
+    expect(check.total).toBeNull();
   });
 
   test("the reference example at US$109.27, as the box writes it", async () => {

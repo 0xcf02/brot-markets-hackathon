@@ -24,6 +24,8 @@ export const ROUTES = [
   { href: "/my-entries", label: "My entries" },
   { href: "/my-campaigns", label: "My campaigns" },
   { href: "/leaderboard", label: "Leaderboard" },
+  { href: "/sponsored", label: "Sponsored" },
+  { href: "/crumbs", label: "Crumbs" },
   { href: "/record", label: "Who can do what" },
   { href: "/how-it-works", label: "How it works" },
   { href: "/fees", label: "Fees" },

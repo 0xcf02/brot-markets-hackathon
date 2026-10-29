@@ -18,6 +18,7 @@ import { PRINCIPLE } from "../how/copy";
 import { BOARD, POINTS_WORTH } from "../leaderboard/copy";
 import { REPORT_CAMPAIGN } from "../report/copy";
 import { OPEN_NOTICES } from "./registry-open";
+import { V5_NOTICES } from "./registry-v5";
 
 export type MandatoryNotice = {
   id: string;
@@ -140,8 +141,8 @@ export const MANDATORY_NOTICES: readonly MandatoryNotice[] = [
   {
     id: "review",
     source: "P1 §4.5; the founder's devnet payout wording (2026-10-10), in place of P1 §4.6's",
-    text: STATES.reviewRule,
-    screens: "the campaign page while in review",
+    text: STATES.reviewRule(21_600),
+    screens: "the campaign page while in review, in the campaign's own review window",
     drawnBy: [{ file: "features/campaign-page/state-panel.tsx", uses: "STATES.reviewRule" }],
   },
   {
@@ -191,4 +192,5 @@ export const MANDATORY_NOTICES: readonly MandatoryNotice[] = [
     drawnBy: [{ file: "features/leaderboard/leaderboard.tsx", uses: "BOARD.how" }],
   },
   ...OPEN_NOTICES,
+  ...V5_NOTICES,
 ];

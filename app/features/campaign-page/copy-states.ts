@@ -1,14 +1,25 @@
 /**
  * Purpose: the words of the campaign states (Sprint 12; D-m vocabulary; English per L-01): closed and why, in review
- *          with the six-hour window, contested (L-04, answered "Contested"), paid (a split, a one-sided pot, a pot
- *          nobody entered), voided with its public reason (BR-45, `VoidReason`) and what returns to whoever opened
- *          (P-4), the connected wallet's payout, the creator's 1% and its reserve, and where to report a wrong result
+ *          with the campaign's own review window, contested (L-04, answered "Contested"), paid (a split, a one-sided
+ *          pot, a pot nobody entered), voided with its public reason (BR-45, `VoidReason`) and what returns to whoever opened
+ *          (P-4), the connected wallet's payout, the creator's share and its reserve, and where to report a wrong result
  *          (L-13, answered: the official X account). On devnet nothing pays out by itself yet: until the keeper
  *          settles, the screen says "Waiting for payout" and promises no time (the founder's answer, 2026-10-10).
- * Version: 0.1.0
- * Sprint:  12 (site: my entries and campaign states)
+ *          Every rate is the campaign's own (`creatorShareBps`, `oneSidedFeeBps`), passed in (Sprint 34).
+ * Version: 0.2.1 (Sprint 34's review: the review window the campaign recorded, `review_window_secs`; 0.2.0, Sprint
+ *          34: the campaign's recorded rates, never a fixed one)
+ * Sprint:  12 (site: my entries and campaign states); 34
  */
 import { VoidReason } from "@brot/sdk/read";
+
+import { pct } from "../entry/copy";
+
+/** A review window in words: whole hours as hours ("6 hours"), anything else in minutes, rounded up ("90 minutes"). */
+export function reviewSpan(secs: number): string {
+  if (secs % 3_600 === 0) return secs === 3_600 ? "1 hour" : `${secs / 3_600} hours`;
+  const minutes = Math.ceil(secs / 60);
+  return minutes === 1 ? "1 minute" : `${minutes} minutes`;
+}
 
 /** L-13: where a wrong result is reported. A plain link: no X script, widget or API on a campaign page (K-10). */
 export const REPORT = {
@@ -51,32 +62,34 @@ export const STATES = {
   endsAt: (at: string) => `Review ends ${at}`,
   left: (clock: string) => `${clock} left`,
   ended: "The review window has ended: the result can now be made final by anyone.",
-  reviewRule:
-    "For 6 hours the team can confirm this result; nobody can change a YES into a NO, or a NO into a YES. After that the result is final and payouts wait to be sent: on devnet that is not automatic yet, and no time is promised.",
+  /** The campaign's own review window, recorded at its opening (`review_window_secs`). */
+  reviewRule: (windowSecs: number) =>
+    `For ${reviewSpan(windowSecs)} the team can confirm this result; nobody can change a YES into a NO, or a NO into a YES. After that the result is final and payouts wait to be sent: on devnet that is not automatic yet, and no time is promised.`,
 
   contested: "Contested",
   contestedText: "Payout is paused while this result is checked again.",
   contestEnds: (at: string) => `The check is set to end ${at}.`,
 
   paid: (result: string) => `Result: ${result}`,
-  split: (result: string, creatorShare = true) =>
-    `The bakers who entered ${result} share the pot, net of Brot's fee on the losing side${creatorShare ? " and the creator's 1%" : ""}.`,
-  oneSided:
-    "Every entry is refunded: only one side had entries, or the losing side was too small to cover the fees. The first baker gets the whole entry back; every other entry gets back less 1%, rounded up to the lamport.",
-  feeKeptOneSided: "Brot keeps the 10% opening fee.",
+  /** `creatorShareBps` is the campaign's; 0 when no share is due (a team or house campaign). */
+  split: (result: string, creatorShareBps: number) =>
+    `The bakers who entered ${result} share the pot, net of Brot's fee on the losing side${creatorShareBps > 0 ? ` and the creator's ${pct(creatorShareBps)}` : ""}.`,
+  oneSided: (oneSidedFeeBps: number) =>
+    `Every entry is refunded: only one side had entries, or the losing side was too small to cover the fees. The first baker gets the whole entry back; every other entry gets back less ${pct(oneSidedFeeBps)}, rounded up to the lamport.`,
+  feeKeptOneSided: "Brot keeps the opening fee.",
   prizeBack: "The prize goes back to whoever opened the campaign.",
   /** A campaign that ends with no entry (P1 §3.5 has no written rule): approved by the founder, 2026-10-10 (answer 1a). */
   empty: "Nobody entered this campaign, so there are no entries to pay.",
   emptyPaid:
-    "The prize goes back to whoever opened it, and Brot keeps the 10% opening fee, as it does whenever nobody enters.",
+    "The prize goes back to whoever opened it, and Brot keeps the opening fee, as it does whenever nobody enters.",
   allPaid: "Every entry has been paid out.",
   waiting: `${WAITING}: the result is final and the amounts are fixed.`,
 
   void: "Voided",
   refunded: "Every entry gets its full amount back, with no fee.",
-  feeRefunded: "The 10% opening fee goes back too, because the cause was Brot's.",
-  feeKept: "Brot keeps the 10% opening fee, because the cause was outside Brot.",
-  feeKeptEmpty: "With no entry at all, Brot keeps the 10% opening fee, whatever the cause of the void.",
+  feeRefunded: "The opening fee goes back too, because the cause was Brot's.",
+  feeKept: "Brot keeps the opening fee, because the cause was outside Brot.",
+  feeKeptEmpty: "With no entry at all, Brot keeps the opening fee, whatever the cause of the void.",
   teamNote: "The team's note",
   noteHash: (hash: string) => `Its SHA-256 is on-chain: ${hash}`,
 } as const;

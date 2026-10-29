@@ -1,12 +1,12 @@
 /**
- * Purpose: the deadline slot of the creation box (TP §3.4.10 row 5; P1 §3.6): quick choices of 7 to 90 days from the
- *          chain's clock (A-7), a date and a time in the visitor's own zone, the same moment in UTC, and when entries
- *          close (5% of the time before the deadline, at least 24 hours and at most 7 days), from the SDK's mirror of
- *          `math/schedule.rs`. The program checks 3 to 90 days again when it opens the campaign. The local fields are
+ * Purpose: the deadline slot of the creation box (TP §3.4.10 row 5; P1 §3.6): since Sprint 34 quick durations from 15
+ *          minutes (the program's minimum, V5-PROGRAM-SPEC 1.0.5 §5.4) to 30 days from the chain's clock (A-7), a date and a time in the visitor's own zone, the same moment in UTC, and when entries
+ *          close, from the SDK's mirror of `math/schedule.rs` over the config's schedule. The program checks the duration
+ *          again when it opens the campaign. The local fields are
  *          written in the browser only, and a half-typed date or time is kept until both are set.
- * Version: 0.2.1 (the UI overhaul: the chosen chip shows; 0.2.0, the Sprint 19 reviews: no server time zone, a date
+ * Version: 0.3.0 (Sprint 34: durations from 15 minutes; 0.2.1, the UI overhaul: the chosen chip shows; 0.2.0, the Sprint 19 reviews: no server time zone, a date
  *          typed before its time)
- * Sprint:  19 (site: open a campaign)
+ * Sprint:  19 (site: open a campaign); 34
  */
 "use client";
 
@@ -16,11 +16,11 @@ import { formatUtc } from "@brot/sdk/read";
 import { Button } from "@/components/ui/button";
 import type { Issue } from "./check";
 import { SLOTS } from "./copy";
-import { DAY_SECONDS, daysFrom, type Draft } from "./draft";
+import { DURATION } from "./copy-v5";
+import { secondsFrom, type Draft } from "./draft";
 import { IssueList } from "./issue-list";
 import { useIsClient } from "@/lib/use-is-client";
 
-const QUICK = [7, 14, 30, 60, 90];
 const pad = (n: number) => String(n).padStart(2, "0");
 
 /** The local date and time fields of a Unix moment (rendered in the browser only). */
@@ -63,28 +63,28 @@ export function DeadlineSlot({
     if (next === null) setPending([d, t]);
     onChange(next === null ? null : { at: next });
   };
-  const pressed = (n: number) =>
+  const pressed = (secs: number) =>
     deadline !== null &&
-    ("days" in deadline
-      ? deadline.days === n
-      : chainNow !== null &&
-        (at as bigint) - chainNow - BigInt(n) * DAY_SECONDS < 120n &&
-        (at as bigint) - chainNow - BigInt(n) * DAY_SECONDS > -120n);
+    ("secs" in deadline
+      ? deadline.secs === secs
+      : "days" in deadline
+        ? deadline.days * 86_400 === secs
+        : chainNow !== null && (at as bigint) - chainNow - BigInt(secs) <= 120n && (at as bigint) - chainNow >= BigInt(secs));
   return (
     <fieldset className="space-y-2">
-      <legend className="mb-1.5 text-xs font-medium text-muted">{SLOTS.deadline}</legend>
+      <legend className="mb-1.5 text-xs font-medium text-muted">{DURATION.legend}</legend>
       <div className="flex flex-wrap gap-1.5">
-        {QUICK.map((n) => (
+        {DURATION.chips.map(({ label, secs }) => (
           <Button
-            key={n}
+            key={secs}
             variant="secondary"
             small
             // The prototype's chosen chip (open.css, `.op-days .btn[aria-pressed=true]`), as utilities over the Button's.
             className="aria-pressed:border-accent aria-pressed:bg-[var(--spot)]"
-            aria-pressed={pressed(n)}
-            onClick={() => onChange(chainNow === null ? { days: n } : { at: daysFrom(chainNow, n) })}
+            aria-pressed={pressed(secs)}
+            onClick={() => onChange(chainNow === null ? { secs } : { at: secondsFrom(chainNow, secs) })}
           >
-            {SLOTS.days(n)}
+            {label}
           </Button>
         ))}
       </div>

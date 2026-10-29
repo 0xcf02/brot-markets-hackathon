@@ -3,8 +3,9 @@
  *          when an entry goes in), one series in the design's YES colour, 0–100% on one axis with a recessive 50% line,
  *          the last value labelled at its end, and a crosshair with a readout on hover and on keyboard focus (arrow
  *          keys). The recent entries listed beside it are the table view, so nothing is reachable only by hovering.
- * Version: 0.1.0
- * Sprint:  11 (site: campaign page and entry)
+ *          Since Sprint 34 a flagged entry (creator, sponsor, seeder, house) is ringed on the line.
+ * Version: 0.2.0 (Sprint 34: the flagged entries)
+ * Sprint:  11 (site: campaign page and entry); 34
  */
 "use client";
 
@@ -16,7 +17,16 @@ const W = 600;
 const H = 170;
 const PAD = { left: 40, right: 64, top: 12, bottom: 22 };
 
-export function ChanceChart({ points, label }: { points: readonly number[]; label: string }) {
+export function ChanceChart({
+  points,
+  label,
+  marks,
+}: {
+  points: readonly number[];
+  label: string;
+  /** Sprint 34: the entries flagged (creator, sponsor, seeder, house), ringed on the line; the list names them. */
+  marks?: readonly boolean[];
+}) {
   const [at, setAt] = useState<number | null>(null);
   if (points.length === 0) return null;
   const span = W - PAD.left - PAD.right;
@@ -65,6 +75,20 @@ export function ChanceChart({ points, label }: { points: readonly number[]; labe
           strokeLinejoin="round"
           strokeLinecap="round"
         />
+        {marks?.map((on, i) =>
+          on ? (
+            <circle
+              key={`m${i}`}
+              data-mark="flagged"
+              cx={x(i)}
+              cy={y(points[i])}
+              r={5}
+              fill="none"
+              stroke="var(--text)"
+              strokeWidth={1.5}
+            />
+          ) : null,
+        )}
         {at !== null ? (
           <line x1={x(at)} x2={x(at)} y1={PAD.top} y2={H - PAD.bottom} stroke="var(--muted)" strokeWidth={1} />
         ) : null}

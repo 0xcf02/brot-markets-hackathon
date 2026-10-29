@@ -4,13 +4,17 @@
  *          a 4.5 SOL prize and as a team or partner campaign (no creator share); and the one-sided pot of P1 §3.5 (1, 2
  *          and 3 SOL, all on YES) through `oneSidedRefund`. P1's amounts are hundreds of a unit; here they are SOL,
  *          divided by 100, so every ratio is the same. Pure: no React.
- * Version: 0.1.0
- * Sprint:  13 (site: ranking, notices and copy)
+ * Version: 0.1.1 (Sprint 34: the rates are the example's, said as such)
+ * Sprint:  13 (site: ranking, notices and copy); 34
  */
 import { oneSidedRefund, snapshot, type Snapshot } from "@brot/sdk/read";
 
 const SOL = 1_000_000_000n;
-/** The rates every campaign opened under the founder's config carries (TP §3.4.16): 10%, 1%, 1%. */
+/**
+ * The worked example's rates, and only the example's: the program's default fee and one-sided fee and the Loaf tier's
+ * default creator share (V5-PROGRAM-SPEC §5.1, §5.16). The fee page is drawn at build time and reads no config, so the
+ * page states these as the example's (copy.ts takes them as arguments); a campaign's own rates are on its page.
+ */
 export const RATES = { feeBps: 1_000, oneSidedFeeBps: 100, creatorShareBps: 100 } as const;
 export const EXAMPLE = { yes: 6n * SOL, no: 4n * SOL, prize: (45n * SOL) / 10n } as const;
 

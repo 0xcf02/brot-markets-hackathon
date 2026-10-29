@@ -3,18 +3,21 @@
  *          the campaigns this wallet opened, live first; the entries in their pots (YES and NO, as each account holds
  *          them; a closed account is counted apart, since its pot is gone with it); the creator share received (the
  *          stored amount once the account says it was sent, else the wallet's settlement events, never both) and still
- *          waiting (due, or reserved in the vault); the estimate of a live campaign's 1%, and of all of them; and the
- *          all-time figures of the periods: the entries (a live pot from the chain, a closed campaign's from the
- *          indexer when it answered), the 1% received, what opening cost and what came back (ledger.ts). The page shows
- *          the invitation while `rows` is empty and the figures otherwise.
- * Version: 0.2.0 (the estimate of all live pots and the all-time figures; 0.1.0, the page)
- * Sprint:  the creator's page (after Sprint 19's creation box)
+ *          waiting (due, or reserved in the vault); the estimate of a live campaign's share at its own rate, and of all
+ *          of them; and the all-time figures of the periods: the entries (a live pot from the chain, a closed
+ *          campaign's from the indexer when it answered), the share received, what opening cost and what came back
+ *          (ledger.ts). The page shows the invitation while `rows` is empty and the figures otherwise.
+ * Version: 0.2.1 (Sprint 34: the share's rate is the campaign's or the config's; 0.2.0, the all-time figures)
+ * Sprint:  the creator's page (after Sprint 19's creation box); 34
  */
 import type { Row } from "../my-entries/model";
 import { sumOf, type Move } from "./ledger";
 import type { Figures } from "./periods";
 
-/** The creator share the program holds today (GlobalConfig, 100 bps per BP v0.0.4), for the invitation's example. */
+/**
+ * The Loaf tier's default creator share (V5-PROGRAM-SPEC §5.1), used by the invitation's example only until the
+ * config is read (creator-empty.tsx takes the config's first tier then). Never a campaign's rate.
+ */
 export const ONE_PERCENT_BPS = 100;
 /** The invitation's example: what bakers enter in all, in lamports. */
 export const EXAMPLE_ENTRIES = 250_000_000_000n;

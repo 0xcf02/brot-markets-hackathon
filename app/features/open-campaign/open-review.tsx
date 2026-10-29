@@ -2,7 +2,7 @@
  * Purpose: "Check before you sign" for an opening (A-3; spec 3.12): every argument the transaction carries, from the
  *          choice the SDK prepared and its preparation (the id the guard saved, the kind and its template, the account,
  *          the feed and the direction, the target as the program stores it, the epoch, the deadline and when entries
- *          close, the payment and its 90/10 split at the price read, `max_lamports`, the rents, the network fee, the
+ *          close, the payment and its split by the tier's prize share at the price read, `max_lamports`, the rents, the network fee, the
  *          total), then the SDK's deterministic summary of the very bytes the wallet will sign, and the notices: the
  *          creator notice highlighted on every kind but price, with who else can move the number; the devnet line,
  *          where the prize goes, no taking it back, the no-entry rule, what devnet does not send by itself, that an

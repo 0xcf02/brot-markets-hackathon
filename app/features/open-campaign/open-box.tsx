@@ -35,6 +35,9 @@ import type { Suggestion } from "./search";
 import { useOpenBox } from "./use-open-box";
 import { useOpenFlow } from "./use-open-flow";
 import { WhatSection } from "./what-section";
+import { CreditOpen } from "./credit-open";
+import { ISSUES_V5 } from "./copy-v5";
+import { DuplicateNotice } from "./duplicate-notice";
 
 export function OpenBox({ prefill, names }: { prefill: Prefilled; names: KnownName[] }) {
   const box = useOpenBox(prefill.draft);
@@ -51,7 +54,6 @@ export function OpenBox({ prefill, names }: { prefill: Prefilled; names: KnownNa
   const inputs = { draft, check, world, slot, names, wallet, curveName: pool ? nameOf(pool) : null };
   const facts = previewFacts(inputs);
   const t = templateOf(draft.kind);
-  const team = check?.isTeam ?? false;
   const preparing = flow.flow.step === "preparing";
   // Only the verdict of the draft on screen opens the review (H1); the box is inert until it is prepared.
   const review = () => {
@@ -68,26 +70,40 @@ export function OpenBox({ prefill, names }: { prefill: Prefilled; names: KnownNa
       direction: s.direction ?? d.direction,
       deadline: s.days ? { days: s.days } : d.deadline,
     }));
-  const action = (bar: boolean) => (
-    <OpenAction
+  const creditOpen = (
+    <CreditOpen
       check={check}
       draft={draft}
-      connected={wallet !== null}
-      wallet={installed}
-      preparing={preparing}
-      onReview={review}
-      bar={bar}
+      accounts={box.accounts}
+      gridSecs={world?.config?.schedule.questionDeadlineGridSecs ?? null}
+      onSent={() => (wallet ? box.redraw(wallet) : undefined, box.refresh())}
     />
   );
-  const boxIssues = check ? issuesAt(check, "box") : [];
+  const action = (bar: boolean) =>
+    draft.credit ? null : (
+      <OpenAction
+        check={check}
+        draft={draft}
+        connected={wallet !== null}
+        wallet={installed}
+        preparing={preparing}
+        onReview={review}
+        bar={bar}
+      />
+    );
+  // A repeated question is said once, by the notice that links its campaign (duplicate-notice.tsx).
+  const boxIssues = (check ? issuesAt(check, "box") : []).filter(
+    (i) => !(box.duplicate && i.tag === ISSUES_V5.duplicate[1]),
+  );
   return (
     <div className="space-y-4 pb-24 min-[861px]:pb-0" data-testid="open-box">
       <header className="space-y-2">
-        <p className="text-xs font-semibold uppercase tracking-wide text-muted">{team ? BOX.kickerTeam : BOX.kicker}</p>
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted">{BOX.kicker}</p>
         <h1 className="font-display text-4xl font-bold">{BOX.title}</h1>
-        <p className="max-w-3xl text-sm text-dim">{team ? BOX.ledeTeam : BOX.lede}</p>
+        <p className="max-w-3xl text-sm text-dim">{BOX.lede}</p>
       </header>
       {prefill.fromLink ? <Notice tone="info">{BOX.fromLink}</Notice> : null}
+      {box.duplicate ? <DuplicateNotice duplicate={box.duplicate} /> : null}
       {boxIssues.map((issue) => (
         <Notice key={issue.tag} tone={issue.level === "refuse" || issue.level === "block" ? "warn" : "info"}>
           <span data-refusal={issue.refusal}>{issue.text}</span>
@@ -127,6 +143,8 @@ export function OpenBox({ prefill, names }: { prefill: Prefilled; names: KnownNa
           world={world}
           wallet={wallet}
           balance={box.balance}
+          credits={box.credits}
+          action={creditOpen}
         />
       </div>
       {action(true)}

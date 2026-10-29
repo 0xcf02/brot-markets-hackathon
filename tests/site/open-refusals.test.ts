@@ -68,7 +68,7 @@ describe("validateOpenCampaign refuses what the program refuses", () => {
     const w = await openingWorld();
     setPriceAccount(w.client, P.SOL_USD_ACCOUNT, "pyth-sol-usd-devnet", { publishTime: STALE });
     const { check, program } = await boxThenProgram(w, w.team, PRICE_DRAFT);
-    expect([check.isTeam, check.quote]).toEqual([true, null]);
+    expect([check.issues.some((i) => i.tag === "Team key"), check.quote]).toEqual([true, null]); // Sprint 34
     expectBoxRefusal(check, "TeamKeyOpensHouse");
     expectError(await program(), "TeamKeyOpensHouse");
   });

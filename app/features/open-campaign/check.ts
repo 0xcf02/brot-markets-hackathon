@@ -7,19 +7,19 @@
  *          wallet and its balance. A paid opening is priced from its amount alone, from the first screen. Each verdict
  *          names the draft it is for, so a click acts only on the verdict of what is on screen. Pure: the program
  *          decides, the box only mirrors it. A graduation campaign's target is its curve's threshold, never typed.
- * Version: 0.3.0 (the sixth kind; 0.2.0, the Sprint 19 reviews: priced from the amount, early stops, the draft each
+ *          Since Sprint 34: v5's own stops (check-v5.ts), the duration from the program's minimum, no team variant.
+ * Version: 0.4.0 (Sprint 34; 0.3.0, the sixth kind; 0.2.0, the Sprint 19 reviews: priced from the amount, early stops, the draft each
  *          verdict is for, a refused feed named)
  * Sprint:  19 (site: open a campaign); the sixth kind's site
  */
 import {
-  isTeamKey,
   readPriceUpdate,
   SYSTEM_PROGRAM_ID,
-  Tier,
   U64_MAX,
   validateOpenCampaign,
   type OpenArgs,
   type OpenCampaignCheck,
+  type OpeningCredits,
   type OpeningQuote,
 } from "@brot/sdk/read";
 import type { OpeningChoice } from "@brot/sdk/tx";
@@ -29,7 +29,8 @@ import { curveThresholdOf } from "./account-check";
 import { earlyIssues, feedIssue, issue, missingIssue, refusalIssue, walletIssues, type Issue } from "./check-issues";
 import { KIND_WORDS } from "./copy";
 import { ISSUES } from "./copy-money";
-import { choiceOf, DAY_SECONDS, LAND_MARGIN_SECONDS, tierOfUsd, type Draft } from "./draft";
+import { v5Issues, type Duplicate } from "./check-v5";
+import { choiceOf, resolveDeadline, tierOfUsd, type Draft } from "./draft";
 import { debitOf, quoteNow } from "./quote";
 import { FEED_CLUSTER, type BoxWorld, type DraftAccounts } from "./reads";
 
@@ -39,7 +40,6 @@ export type BoxCheck = {
   /** The draft this verdict is for: a verdict computed for an earlier draft never reaches "Review and sign". */
   draft: Draft | null;
   issues: Issue[];
-  isTeam: boolean;
   priceExponent: number | null;
   choice: OpeningChoice | null;
   args: OpenArgs | null;
@@ -61,6 +61,9 @@ export type BoxInputs = {
   balance: bigint | null;
   /** The site's own switch (the read API's health, K-11); `null` while unknown. */
   siteAllows: boolean | null;
+  /** Sprint 34: the campaign already asking this question, and the wallet's Levain credits record. */
+  duplicate?: Duplicate | null;
+  credits?: OpeningCredits | null;
 };
 
 const exponentOf = (world: BoxWorld, feedHex: string | null): number | null => {
@@ -78,7 +81,6 @@ export async function checkBox(a: BoxInputs): Promise<BoxCheck> {
   const none: BoxCheck = {
     draft,
     issues: [],
-    isTeam: false,
     priceExponent: null,
     choice: null,
     args: null,
@@ -94,7 +96,6 @@ export async function checkBox(a: BoxInputs): Promise<BoxCheck> {
     };
   const config = world.config;
   if (!config) return { ...none, issues: [issue("box", "block", ISSUES.noConfig)] };
-  const isTeam = a.wallet !== null && isTeamKey(config, a.wallet);
   const words = KIND_WORDS[draft.kind];
   const ctx = { owner: words.owner, kind: KIND_NAME[draft.kind], phrase: words.phrase };
   const priceExponent = draft.kind === "price" ? exponentOf(world, draft.feedHex) : 0;
@@ -102,15 +103,18 @@ export async function checkBox(a: BoxInputs): Promise<BoxCheck> {
   if (a.siteAllows === false) issues.push(issue("box", "block", ISSUES.site));
   // A paid opening is priced from its amount alone (the copy and adversarial reviews, M1): never "free" by default.
   const tierPrices = config.tiers.tiers.slice(0, config.tiers.count).map((t) => t.priceUsd);
-  const tier = isTeam ? Tier.None : tierOfUsd(draft.usd, tierPrices);
-  const quoted =
-    tier !== null && tier !== Tier.None ? quoteNow({ config, tier, solUsd: world.solUsd, clock: world.clock }) : null;
+  const tier = tierOfUsd(draft.usd, tierPrices);
+  const deadlineAt = resolveDeadline(draft.deadline, world.clock.unixTimestamp);
+  const [duplicate, credits] = [a.duplicate ?? null, a.credits ?? null];
+  const now = world.clock.unixTimestamp;
+  issues.push(...v5Issues({ draft, config, wallet: a.wallet, now, tier, deadlineAt, duplicate, credits }));
+  const quoted = tier !== null ? quoteNow({ config, tier, solUsd: world.solUsd, clock: world.clock }) : null;
   const quote = quoted?.ok ? quoted.quote : null;
-  const debit = debitOf({ quote, rents: world.rents });
-  const priced = isTeam || quote !== null;
+  // An opening with a credit pays nothing but the rents and the network fee.
+  const debit = debitOf({ quote: draft.credit ? null : quote, rents: world.rents });
+  const priced = draft.credit || quote !== null;
   const base = {
     ...none,
-    isTeam,
     priceExponent,
     quote,
     total: priced ? debit.total : null,
@@ -126,12 +130,12 @@ export async function checkBox(a: BoxInputs): Promise<BoxCheck> {
   const made = choiceOf(draft, {
     priceExponent,
     chainNow: world.clock.unixTimestamp,
-    isTeam,
+    isTeam: false,
     curveThreshold,
     tierPrices,
   });
   if (!made.ok) {
-    issues.push(...earlyIssues({ config, isTeam, quoted, ctx }));
+    issues.push(...earlyIssues({ config, isTeam: false, quoted, ctx }));
     for (const slot of made.missing)
       if (!(feedRefused && slot === "target")) issues.push(missingIssue(slot, draft, priceExponent));
     return { ...base, issues: [...issues, ...wallet()] };
@@ -181,8 +185,6 @@ export async function checkBox(a: BoxInputs): Promise<BoxCheck> {
     issues.push(
       noAccount ? { ...refused, text: ISSUES.noAccount[0], tag: ISSUES.noAccount[1] } : { ...refused, place },
     );
-  } else if (made.choice.deadlineAt - world.clock.unixTimestamp < 3n * DAY_SECONDS + LAND_MARGIN_SECONDS) {
-    issues.push(issue("deadline", "refuse", ISSUES.margin));
   }
   return { ...base, choice: made.choice, args, verdict, issues: [...issues, ...wallet()] };
 }

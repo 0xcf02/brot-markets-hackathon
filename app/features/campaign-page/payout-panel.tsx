@@ -30,7 +30,11 @@ function useSettlement(data: PageData, wallet: string | null, state: StateView, 
     if (!look || !wallet) return;
     let live = true;
     readEntrySettlement(rpc, data.address, wallet)
-      .then((r) => live && setFound({ amount: r.event?.data.amount ?? null, touched: r.touched }))
+      // What reached the baker: the pot's payout and the Turbo's (Sprint 34).
+      .then((r) => {
+        const amount = r.event ? r.event.data.amount + r.event.data.turboAmount : null;
+        if (live) setFound({ amount, touched: r.touched });
+      })
       .catch(() => undefined);
     return () => {
       live = false;

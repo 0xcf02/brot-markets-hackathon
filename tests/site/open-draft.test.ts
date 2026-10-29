@@ -6,8 +6,9 @@
  *          what it drops; the typeahead's search; the reviewed names file, the committed one included; the US$ split
  *          of the opening's terms; the sixth kind, whose target is its curve's threshold, never typed nor linked.
  *          Filter: `bun test tests/ -t "open campaign box"`.
- * Version: 0.3.0 (the sixth kind; 0.2.0, the Sprint 19 reviews)
- * Sprint:  19 (site: open a campaign); the sixth kind's site
+ * Version: 0.3.1 (Sprint 34's review: a link's days without v4's 3-to-90 bounds; 0.3.0, the sixth kind; 0.2.0, the
+ *          Sprint 19 reviews)
+ * Sprint:  19 (site: open a campaign); the sixth kind's site; 34
  */
 import { describe, expect, test } from "bun:test";
 
@@ -106,7 +107,7 @@ describe("open campaign box: templates and slots", () => {
     expect(daysFrom(now, 3) - now).toBeGreaterThanOrEqual(3n * 86_400n + LAND_MARGIN_SECONDS);
   });
 
-  test("the draft becomes the SDK's choice; its amount names a tier; a team key opens free", () => {
+  test("the draft becomes the SDK's choice; its amount names a tier; a team key never opens free (Sprint 34)", () => {
     const draft = { ...EMPTY_DRAFT, feedHex: BTC, direction: "below" as const, target: "50000", usd: "2500" };
     const made = choiceOf(draft, { priceExponent: -8, chainNow: 1_000n, isTeam: false });
     if (!made.ok) throw new Error(`missing ${made.missing}`);
@@ -119,8 +120,10 @@ describe("open campaign box: templates and slots", () => {
     // An amount no tier costs is missing, never charged (Sprint 24: an opening pays its tier's exact price).
     const odd = choiceOf({ ...draft, usd: "750" }, { priceExponent: -8, chainNow: 1_000n, isTeam: false });
     expect(odd).toEqual({ ok: false, missing: ["usd"] });
+    // Sprint 34: the team-key variant left /open; a team key's draft is priced by its tier like anyone's (the box
+    // turns the key away, check-v5.ts), never Tier.None.
     const team = choiceOf({ ...draft, usd: "" }, { priceExponent: -8, chainNow: 1_000n, isTeam: true });
-    expect(team.ok && team.choice.tier).toBe(Tier.None);
+    expect(team).toEqual({ ok: false, missing: ["usd"] });
     const empty = choiceOf(
       { ...EMPTY_DRAFT, kind: "pool", deadline: null },
       { priceExponent: null, chainNow: null, isTeam: false },
@@ -151,7 +154,7 @@ describe("open campaign box: templates and slots", () => {
       "500",
     ]);
     expect(prefillOf({ usd: "5000" }).fromLink).toBe(false);
-    const junk = prefillOf({ kind: "burn", account: "not-an-address", target: "1;drop", days: "200", usd: "-5" });
+    const junk = prefillOf({ kind: "burn", account: "not-an-address", target: "1;drop", days: "0", usd: "-5" });
     expect([junk.draft.kind, junk.draft.account, junk.draft.target, junk.draft.deadline, junk.draft.usd]).toEqual([
       "burn",
       "",
@@ -159,6 +162,10 @@ describe("open campaign box: templates and slots", () => {
       EMPTY_DRAFT.deadline,
       EMPTY_DRAFT.usd,
     ]);
+    // v5: a link names whole days from 1 and past v4's 90 (no maximum unless the config sets one); "10000" is no input.
+    expect(prefillOf({ days: "1" }).draft.deadline).toEqual({ days: 1 });
+    expect(prefillOf({ days: "200" }).draft.deadline).toEqual({ days: 200 });
+    expect(prefillOf({ days: "10000" }).draft.deadline).toEqual(EMPTY_DRAFT.deadline);
     expect(prefillOf({}).fromLink).toBe(false);
     expect(prefillOf({ kind: "lock", account: MINT }).draft.account).toBe(MINT);
     // A graduation campaign takes its pool from a link, never a target: the target is the curve's threshold.

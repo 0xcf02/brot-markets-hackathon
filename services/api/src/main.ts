@@ -4,15 +4,18 @@
  *          (Sprint 13), the names file with it and the display price on a loop of its own (Sprint 08), and serves
  *          /api/v1 on the loopback address, the indexer's read routes forwarded to API_INDEXER_URL (the founder's
  *          routing answer (a)). Logs one JSON line per refresh, never the RPC URL, a key or a wallet. Since Sprint 31,
- *          after each snapshot, the indexer's team labels of the live openings (team-labels.ts).
- * Version: 0.6.0 (Sprint 31: the team labels; 0.5.0, the indexer's routes forwarded; 0.4.3, the entries switch)
- * Sprint:  08 (indexer and API, hackathon MVP); 13; 31
+ *          after each snapshot, the indexer's team labels of the live openings (team-labels.ts). Since Sprint 34 the
+ *          Crumbs routes go to API_LEDGER_URL (crumbs-proxy.ts), each request with its connection's address, which the
+ *          proxy turns into a salted key and never keeps or logs.
+ * Version: 0.7.1 (the review round: the tunnel secret, named true or false at start; 0.7.0, Sprint 34: the Crumbs routes, the peer's address; 0.6.0, Sprint 31: the team labels)
+ * Sprint:  08 (indexer and API, hackathon MVP); 13; 31; 34
  *
  * Run: API_RPC_URL=... bun services/api/src/main.ts
  */
 import { rpcFor } from "@brot/sdk/read";
 
 import { loadApiConfig } from "./config";
+import { createCrumbsProxy } from "./crumbs-proxy";
 import { createHidden } from "./hidden";
 import { createHistory } from "./history";
 import { createIndexerProxy } from "./indexer-proxy";
@@ -46,11 +49,28 @@ const handle = createHandler(store, {
   entriesSwitch: config.entriesSwitch,
   indexer: createIndexerProxy(config.indexerUrl),
   labels,
+  crumbs: createCrumbsProxy(config.ledgerUrl, {
+    trustCf: config.trustCfConnectingIp,
+    tunnelSecret: config.tunnelSecret,
+  }),
 });
 
 // development: false whatever NODE_ENV says, so no error page can ever show a stack trace (the security review, M1/M2).
-Bun.serve({ hostname: config.host, port: config.port, fetch: handle, development: false });
-console.log(JSON.stringify({ ts: new Date().toISOString(), event: "start", host: config.host, port: config.port }));
+Bun.serve({
+  hostname: config.host,
+  port: config.port,
+  fetch: (request, server) => handle(request, server.requestIP(request)?.address ?? null),
+  development: false,
+});
+console.log(
+  JSON.stringify({
+    ts: new Date().toISOString(),
+    event: "start",
+    host: config.host,
+    port: config.port,
+    tunnelSecret: config.tunnelSecret !== null,
+  }),
+);
 
 const log = (fields: Record<string, unknown>) =>
   console.log(JSON.stringify({ ts: new Date().toISOString(), ...fields }));

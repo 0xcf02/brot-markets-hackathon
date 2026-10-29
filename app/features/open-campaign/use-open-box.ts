@@ -6,11 +6,13 @@
  *          the minute, once the chain's clock is known (A-7). The id is this wallet's saved one, or one drawn for this
  *          page, saved only when "Sign in wallet" hands the transaction over (submit.ts). A graduation campaign's
  *          accounts include its pool's config, so a read is the draft's only for the kind it was made for.
- * Version: 0.1.2 (the sixth kind; 0.1.1, the Sprint 19 coordinator review: the header says when the id is saved)
+ *          Since Sprint 34 also the wallet's Levain credits and the campaign already asking the question (duplicate.ts).
+ * Version: 0.2.0 (Sprint 34; 0.1.2, the sixth kind; 0.1.1, the Sprint 19 coordinator review: the header says when the id is saved)
  * Sprint:  19 (site: open a campaign); the sixth kind's site
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
+import { address } from "@solana/kit";
 import { randomCampaignId } from "@brot/sdk/tx";
 
 import { rpc } from "@/lib/rpc";
@@ -18,8 +20,12 @@ import { useEntriesAllowed } from "../campaign-page/use-campaign-page";
 import { layeredStore, type KeyValueStore } from "../entry/retry-guard";
 import { browserStore } from "../entry/use-rents";
 import { useSolBalance } from "../wallet/use-sol-balance";
+import type { OpeningCredits } from "@brot/sdk/read";
+import { readCredits } from "../campaign-page/v5-reads";
 import { checkBox, type BoxCheck, type BoxInputs } from "./check";
-import { accountOf, daysFrom, type Draft } from "./draft";
+import type { Duplicate } from "./check-v5";
+import { accountOf, daysFrom, secondsFrom, type Draft } from "./draft";
+import { readDuplicate } from "./duplicate";
 import { readDraftAccounts, readWorld, type BoxWorld } from "./reads";
 import { loadOpening, pruneSettledOpenings } from "./retry-guard";
 
@@ -77,7 +83,9 @@ export function useOpenBox(initial: Draft) {
           setDraft((d) =>
             d.deadline && "days" in d.deadline
               ? { ...d, deadline: { at: daysFrom(next.clock.unixTimestamp, d.deadline.days) } }
-              : d,
+              : d.deadline && "secs" in d.deadline
+                ? { ...d, deadline: { at: secondsFrom(next.clock.unixTimestamp, d.deadline.secs) } }
+                : d,
           );
         })
         .catch(() => live && setReadFailed(true));
@@ -121,6 +129,33 @@ export function useOpenBox(initial: Draft) {
     pageIds.current.set(who, randomCampaignId());
   }, []);
   const boxId = current?.id ?? 0n;
+  // Sprint 34: the wallet's Levain credits, and the campaign that already asks the checked question (spec §5.9).
+  const [credits, setCredits] = useState<OpeningCredits | null>(null);
+  useEffect(() => {
+    let live = true;
+    if (wallet) readCredits(rpc, address(wallet)).then((c) => live && setCredits(c), () => live && setCredits(null));
+    return () => {
+      live = false;
+    };
+  }, [wallet, landings]);
+  const [duplicate, setDuplicate] = useState<{ key: string; found: Duplicate | null } | null>(null);
+  const choice = check?.choice ?? null;
+  const grid = world?.config?.schedule.questionDeadlineGridSecs ?? null;
+  const choiceKey = choice ? `${choice.kind}|${choice.metricAccount ?? ""}|${choice.target}|${choice.deadlineAt}|${choice.epoch}|${choice.direction}|${landings}` : "";
+  useEffect(() => {
+    if (!choice || grid === null) return;
+    let live = true;
+    readDuplicate(rpc, choice, grid).then(
+      (found) => live && setDuplicate({ key: choiceKey, found }),
+      () => live && setDuplicate({ key: choiceKey, found: null }),
+    );
+    return () => {
+      live = false;
+    };
+    // The key carries everything the question depends on.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [choiceKey, grid]);
+  const found = duplicate && duplicate.key === choiceKey ? duplicate.found : null;
   useEffect(() => {
     let live = true;
     const input: BoxInputs = {
@@ -132,6 +167,8 @@ export function useOpenBox(initial: Draft) {
       wallet,
       balance,
       siteAllows,
+      duplicate: found,
+      credits: wallet ? credits : null,
     };
     checkBox(input)
       .then((next) => live && setCheck(next))
@@ -139,7 +176,7 @@ export function useOpenBox(initial: Draft) {
     return () => {
       live = false;
     };
-  }, [draft, world, draftAccounts, boxId, readFailed, wallet, balance, siteAllows]);
+  }, [draft, world, draftAccounts, boxId, readFailed, wallet, balance, siteAllows, found, credits]);
 
   return {
     draft,
@@ -151,6 +188,8 @@ export function useOpenBox(initial: Draft) {
     store,
     accounts: draftAccounts,
     accountsRead: current !== null,
+    credits: wallet ? credits : null,
+    duplicate: found,
     pageIdNow,
     redraw,
     refresh,

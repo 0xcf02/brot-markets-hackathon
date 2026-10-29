@@ -3,10 +3,10 @@
  *          data and no cluster: whether a final pot splits (the mode finalize stored, or the one it would store from
  *          the totals: one side empty, or a losing side too small to pay Brot's fee and the creator's 1%; a house
  *          campaign's share counted the same since Sprint 25), totals finalize would refuse never final, and the creator's
- *          own wallet left unranked on a burn, lock or stake campaign it opened.
+ *          own wallet left unranked on a burn, lock or stake campaign it opened (listed at 0 since D20, Sprint 34).
  *          Filter: `bun test services/api -t "leaderboard route"`.
- * Version: 0.1.1 (Sprint 25: a house campaign's share)
- * Sprint:  13 (site: ranking, notices and copy); 25
+ * Version: 0.1.2 (Sprint 34: the creator's wallet listed at 0; 0.1.1, Sprint 25: a house campaign's share)
+ * Sprint:  13 (site: ranking, notices and copy); 25; 34
  */
 import { describe, expect, test } from "bun:test";
 import { Origin, Outcome, ReaderKind, SettleMode, Side } from "@brot/sdk/read";
@@ -43,8 +43,13 @@ describe("leaderboard route, the founder's answer 3a", () => {
   test("the creator's own wallet scores nothing on a burn, lock or stake campaign it opened", async () => {
     const events = [...EVENTS, entry(ADDR(1), WALLET(9), Side.Yes, 6)];
     const { body } = await call(history(events), "/api/v1/leaderboard");
-    expect(body.rows.map((r: any) => r.wallet)).not.toContain(WALLET(9));
-    expect(body.total).toBe(3);
+    // Since D20 (Sprint 34) every wallet is listed: the creator's own at 0, unranked.
+    expect(body.rows.find((r: any) => r.wallet === WALLET(9))).toEqual({
+      rank: null,
+      wallet: WALLET(9),
+      points: 0,
+    });
+    expect(body.total).toBe(4);
     expect(body.both_sides_score).toBe(false);
     expect(body.rule).toContain("the pot splits");
   });
