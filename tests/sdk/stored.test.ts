@@ -95,7 +95,7 @@ describe("what a stored campaign owes", () => {
   for (const [name, teamVoid, entries, refunded] of [
     ["a house failure refunds the opening fee", "TeamHouseFailure", true, true],
     ["an outside cause keeps it", "TeamOutsideCause", true, false],
-    ["a pot with no entry keeps it even on a house failure", "TeamHouseFailure", false, false],
+    ["a pot with no entry gets it back on a house failure too (F-02)", "TeamHouseFailure", false, true],
   ] as const) {
     test(`on a void the prize returns to whoever opened; ${name}`, async () => {
       const w = await openingWorld();

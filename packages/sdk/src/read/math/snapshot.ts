@@ -3,8 +3,9 @@
  *          (the mode, the house fee, the creator share, `distributable`, what Brot keeps and what goes
  *          back to the opener), with the Economic Viability Rule. Mirrors
  *          programs/brot-markets/src/math/snapshot.rs (TP 3.4.16, 3.4.18; P-1, P-2, P-4, I12).
- * Version: 0.2.0 (Sprint 26: the added prizes' pot parts, `sponsorPrize`, inside R in a `Split`; spec 1.0.5 I3′)
- * Sprint:  05 (SDK: the math mirror); 26
+ * Version: 0.2.1 (Sprint 35's fix round: a void decides the opening fee by its cause even with no entry, F-02; 0.2.0,
+ *          Sprint 26: the added prizes' pot parts, `sponsorPrize`, inside R in a `Split`; spec 1.0.5 I3′)
+ * Sprint:  05 (SDK: the math mirror); 26; 35
  *
  * Mode: a void, or a pot with no entry at all, is `Refund`; a pot with entries on one side only, or
  * whose losing side cannot pay the fees taken from it, is `OneSided`; otherwise `Split`. The totals
@@ -126,12 +127,13 @@ export function snapshot(input: SnapshotInput): Snapshot {
   checkedBps(argU16(input.creatorShareBps, "creatorShareBps"));
   const late = toU64(lateYes + lateNo);
   const entries = toU64(yesTotal + noTotal);
-  // The no-entry rule (answer 8) is for a campaign with no entry at all; a late-only pot follows its verdict.
-  if (entries === 0n && late === 0n) return refundWith(SettleMode.Refund, late, keptOpeningReturn(prize, openingFee));
   const { verdict } = input;
+  // A void sends the opening fee where its cause does, a pot with no entry included (spec I5′; Sprint 35, F-02).
   if (verdict.kind === "Void") {
     return refundWith(SettleMode.Refund, late, voidReturn(verdict.voidClass, prize, openingFee));
   }
+  // The no-entry rule (answer 8) is for a YES or NO with no entry at all; a late-only pot follows its verdict.
+  if (entries === 0n && late === 0n) return refundWith(SettleMode.Refund, late, keptOpeningReturn(prize, openingFee));
   const [winning, losing] = verdict.kind === "Yes" ? [yesTotal, noTotal] : [noTotal, yesTotal];
   if (winning === 0n || losing === 0n || !splitIsViable(input, winning, losing)) {
     const oneSided = refundWith(SettleMode.OneSided, late, keptOpeningReturn(prize, openingFee));

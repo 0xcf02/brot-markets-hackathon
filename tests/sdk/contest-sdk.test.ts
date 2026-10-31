@@ -106,15 +106,15 @@ describe("contest sdk", () => {
     const prefix = `As the admin, void contested campaign ${campaign} (TeamHouseFailure): `;
     // The campaign not read: the rule, both branches.
     expect(voidText()).toBe(
-      `${prefix}every entry and the prize go back, and the 10% opening fee goes back to whoever opened if any entry landed (with no entry, Brot keeps it); note hash ${NOTE_HEX}`,
+      `${prefix}every entry and the prize go back, and the 10% opening fee goes back to whoever opened; note hash ${NOTE_HEX}`,
     );
-    // Read: the branch the program takes (founder answer 8 keeps the fee of a pot nobody joined).
+    // Read: the branch the program takes (a house failure refunds the fee with no entry too, Sprint 35's F-02).
     const withEntries = stored({ firstBaker: (await generateKeyPairSigner()).address });
     expect(voidText({ campaigns: new Map([[campaign, withEntries]]) })).toBe(
       `${prefix}every entry and the prize go back, and the 10% opening fee goes back to whoever opened; note hash ${NOTE_HEX}`,
     );
     expect(voidText({ campaigns: new Map([[campaign, stored({})]]) })).toBe(
-      `${prefix}the prize goes back, and with no entry in the pot Brot keeps the 10% opening fee; note hash ${NOTE_HEX}`,
+      `${prefix}the prize and the 10% opening fee go back to whoever opened (no entry is in the pot); note hash ${NOTE_HEX}`,
     );
   });
 
