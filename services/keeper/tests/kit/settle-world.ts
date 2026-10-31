@@ -3,8 +3,8 @@
  *          a funded keeper wallet and the in-process RPC; the keeper's cycle context (settlement on, no wait between
  *          retries, sends confirmed at once); bakers joining a campaign; a price touch; the state captured the moment
  *          the snapshot lands (from the settlement log); and what the SDK's math says each party is owed from it.
- * Version: 0.1.0
- * Sprint:  07 carry-over (the keeper's settlement, tested on LiteSVM)
+ * Version: 0.1.1 (Sprint 37: the context keeps its USDC memory, usdc-state.ts)
+ * Sprint:  07 carry-over (the keeper's settlement, tested on LiteSVM); 37
  */
 import { type Address, type KeyPairSigner } from "@solana/kit";
 import {
@@ -34,6 +34,7 @@ import {
 } from "../../../../tests/brot/setup";
 import { Backoff, DailyClock } from "../../src/backoff";
 import type { CycleContext } from "../../src/cycle";
+import { createUsdcState } from "../../src/usdc-state";
 import { chainRpc, type ChainRpc } from "./litesvm-rpc";
 
 export type KeeperWorld = World & {
@@ -74,6 +75,7 @@ export function keeperContext(kw: KeeperWorld, opts: { keeper?: KeyPairSigner; c
       claims: new DailyClock(),
       sweepMinLamports: 0n,
       log: opts.log ?? (() => {}),
+      usdc: createUsdcState(),
     },
     watch: null,
     pyth: null,

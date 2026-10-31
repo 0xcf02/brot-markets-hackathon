@@ -8,8 +8,10 @@
  *          the file wins. The settings beyond these are config-ops.ts's. Since Sprint 31 (keeper v5): the `mainnet`
  *          cluster, which the start checks against the RPC's genesis hash (cluster-check.ts), and the `house` mode, the
  *          house opener's own process (house-open.ts) with its schedule file and the file it persists each id in.
- * Version: 0.4.0 (Sprint 31: mainnet and the house mode; 0.3.0, Sprint 07 carry-over: the RPC URLs as credentials)
- * Sprint:  07 (standby keeper and watchdog); 31 (keeper v5)
+ *          Since Sprint 37, the indexer on loopback (`KEEPER_INDEXER_URL`), for the owed USDC escrows.
+ * Version: 0.5.0 (Sprint 37: the indexer's URL; 0.4.0, Sprint 31: mainnet and the house mode; 0.3.0, Sprint 07
+ *          carry-over: the RPC URLs as credentials)
+ * Sprint:  07 (standby keeper and watchdog); 31 (keeper v5); 37 (lane s37a)
  */
 import { readFileSync } from "node:fs";
 
@@ -48,6 +50,8 @@ export type KeeperConfig = {
   restartTries: number;
   /** The SOL floor of the keeper wallet; below it an alert fires. Default 0.5 SOL, an assumption to confirm. */
   solFloorLamports: bigint;
+  /** Sprint 37: the indexer on loopback, whose owed USDC escrows the keeper releases (usdc-escrows.ts); absent: none. */
+  indexerUrl?: string;
 };
 
 type Env = Record<string, string | undefined>;
@@ -126,6 +130,10 @@ export function loadConfig(
     restartTries: positiveInt(env, "KEEPER_RESTART_TRIES", 3),
     solFloorLamports: BigInt(positiveInt(env, "KEEPER_SOL_FLOOR_LAMPORTS", 500_000_000)),
   };
+  const indexerUrl = url(env, "KEEPER_INDEXER_URL");
+  if (indexerUrl) config.indexerUrl = indexerUrl;
+  if (config.indexerUrl && !LOOPBACK.has(new URL(config.indexerUrl).hostname.replace(/^\[|\]$/g, "")))
+    throw new Error("KEEPER_INDEXER_URL must be a loopback address");
   if (mode === "standby") {
     if (!config.primaryUrl) throw new Error("KEEPER_PRIMARY_URL is not set (standby mode)");
     if (!config.restartSecretFile) throw new Error("KEEPER_RESTART_SECRET_FILE is not set (standby mode)");

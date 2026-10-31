@@ -6,8 +6,9 @@
  *          never tie. A page is the newest `limit` items whose `seq` is below `before` (all of them without it),
  *          returned oldest first, as these routes always listed; `next_before` is the oldest item's `seq` when an
  *          older one remains, else null: passed as `?before=`, it gives the page before.
- * Version: 0.1.0
- * Sprint:  08 (indexer, API, relay and points)
+ *          Since Sprint 37 a USDC settlement names where it went (token_payouts: the ATA or the escrow).
+ * Version: 0.1.1 (Sprint 37: a USDC settlement's destination)
+ * Sprint:  08 (indexer, API, relay and points); 37 (lane s37a)
  */
 import type { ActivityItem, ChancePoint } from "@brot/sdk/schemas";
 
@@ -41,8 +42,13 @@ export function campaignActivityPage(store: Store, at: string, opening: number, 
   const args = [at, opening, w.lo, w.hi] as const;
   const entries = store.db.query(`${ENTRY} WHERE ${inPage("e")}`).all(...args) as EntryRow[];
   const settlements = store.db
-    .query(`SELECT t.*, s.ord FROM settlements t JOIN signatures s USING (signature) WHERE ${inPage("t")}`)
-    .all(...args) as SettlementRow[];
+    .query(
+      `SELECT t.*, s.ord, p.destination, p.token_account FROM settlements t JOIN signatures s USING (signature)
+       LEFT JOIN token_payouts p ON p.signature = t.signature AND p.ix_index = t.ix_index
+         AND p.inner_index = t.inner_index AND p.role = t.role
+       WHERE ${inPage("t")}`,
+    )
+    .all(...args) as (SettlementRow & { destination: string | null; token_account: string | null })[];
   // The other events: those that are neither an entry nor a settlement row.
   const others = store.db
     .query(
@@ -62,6 +68,8 @@ export function campaignActivityPage(store: Store, at: string, opening: number, 
         type: "settlement" as const,
         ...placed(r),
         ...{ seq: String(r.seq), recipient: r.recipient, role: r.role, paid: r.paid, mode: r.mode },
+        // Sprint 37: a USDC payout's destination (the ATA or the escrow) and its token account; none in SOL.
+        ...(r.destination ? { destination: r.destination, token_account: r.token_account } : {}),
       },
     })),
     ...others.map((r) => ({

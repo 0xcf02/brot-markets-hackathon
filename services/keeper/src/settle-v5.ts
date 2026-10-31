@@ -6,12 +6,13 @@
  *          expiry planned and landed through the same simulated batches, only while the reclaim's builder is present
  *          (the vouchers are not even listed before). Every step is the program's to accept: a second keeper, or a
  *          retry, gets the program's refusal and nothing moves twice.
- * Version: 0.0.1
- * Sprint:  31 (keeper v5)
+ * Version: 0.0.2 (Sprint 37: the vouchers listed by the caller, a USDC one left to reclaim-usdc.ts)
+ * Sprint:  31 (keeper v5); 37 (lane s37a)
  */
+import { Currency } from "@brot/sdk/read";
 import { buildSettleEntry } from "@brot/sdk/tx";
 
-import { listVouchers } from "./accounts-v5";
+import type { VoucherAt } from "./accounts-v5";
 import type { Item } from "./landing";
 import { reclaimSteps, type V5Step } from "./settle-plan-v5";
 import { stepKey, type Step } from "./settle-plan";
@@ -38,15 +39,17 @@ export async function buildSettleEntryV5(step: Extract<Step, { kind: "settleEntr
   return { key: stepKey(step), kind: "settleEntry", ix: await build({ campaign: step.campaign, baker: step.baker }) };
 }
 
-/** The cycle's voucher reclaims: the expired vouchers by the chain's clock, built, or nothing while the step is off. */
-export async function reclaimItems(
-  rpc: Parameters<typeof listVouchers>[0],
-  v5: V5Builders,
-  now: bigint,
-): Promise<Item[]> {
+/**
+ * The cycle's voucher reclaims in SOL: the expired vouchers by the chain's clock, built, or nothing while the step is
+ * off. Since Sprint 37 a USDC voucher is left to reclaim-usdc.ts (its token tail), which takes the same list.
+ */
+export async function reclaimItems(vouchers: readonly VoucherAt[], v5: V5Builders, now: bigint): Promise<Item[]> {
   if (!v5.voucherReclaim) return [];
   const items: Item[] = [];
-  for (const step of reclaimSteps(await listVouchers(rpc), now)) {
+  for (const step of reclaimSteps(
+    vouchers.filter(({ voucher }) => voucher.currency !== Currency.Usdc),
+    now,
+  )) {
     const item = await buildV5Step(step, v5);
     if (item) items.push(item);
   }

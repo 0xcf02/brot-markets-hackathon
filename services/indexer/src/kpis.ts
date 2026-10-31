@@ -5,7 +5,8 @@
  *          or empty now, how they ended once finalized, their volume and its share; the one-sided share of the pots
  *          that ended with a result; the 30-day return (retention.ts); campaigns resolved without error; and each
  *          partner's volume and wallets (partner-report.ts). Counts and lamports only: no address in the output.
- * Version: 0.1.0
+ *          Since Sprint 37's fix round a volume counts SOL only, USDC listed apart (`usdc`).
+ * Version: 0.2.0 (Sprint 37's fix round: SOL only, USDC apart)
  * Sprint:  08 (indexer, API, relay and points)
  *
  * The readings: volume is every entry's lamports (both pools, late joins included); "ended" is a finalized opening,
@@ -55,6 +56,8 @@ export type Kpis = {
     without_error: number;
   };
   partners: PartnerTotals[];
+  /** Sprint 37's fix round: USDC listed apart (its campaigns and its entries' units), never in a SOL volume. */
+  usdc: { campaigns: number; volume: string };
 };
 
 type Row = {
@@ -68,6 +71,7 @@ type Row = {
   settle_mode: string | null;
   outcome: string;
   void_reason: string | null;
+  currency: string;
 };
 
 const HOUSE_FAILURES = new Set(["MissedWindow", "TeamHouseFailure"]);
@@ -79,7 +83,7 @@ function slice(rows: readonly Row[], allVolume: bigint): Slice {
   let volume = 0n;
   for (const r of rows) {
     const [yes, no] = [BigInt(r.pool_yes), BigInt(r.pool_no)];
-    volume += yes + no;
+    if (r.currency !== "Usdc") volume += yes + no;
     if (yes > 0n && no > 0n) s.two_sided += 1;
     else if (yes + no > 0n) s.one_sided += 1;
     else s.empty += 1;
@@ -95,7 +99,9 @@ function slice(rows: readonly Row[], allVolume: bigint): Slice {
 /** Every KPI at chain time `now` (Unix seconds), with `partners` from content/partners.json. */
 export function computeKpis(store: Store, partners: readonly Partner[], now: number): Kpis {
   const rows = store.db.query("SELECT * FROM campaigns").all() as Row[];
-  const allVolume = rows.reduce((t, r) => t + BigInt(r.pool_yes) + BigInt(r.pool_no), 0n);
+  const pot = (r: Row) => BigInt(r.pool_yes) + BigInt(r.pool_no);
+  const usdc = rows.filter((r) => r.currency === "Usdc");
+  const allVolume = rows.filter((r) => r.currency !== "Usdc").reduce((t, r) => t + pot(r), 0n);
   const others = rows.filter((r) => r.creator_is_team === 0);
   const months = new Map<string, number>();
   for (const r of rows)
@@ -145,5 +151,6 @@ export function computeKpis(store: Store, partners: readonly Partner[], now: num
       without_error: done.length - failed,
     },
     partners: partnerFigures(store, partners).totals,
+    usdc: { campaigns: usdc.length, volume: usdc.reduce((t, r) => t + pot(r), 0n).toString() },
   };
 }

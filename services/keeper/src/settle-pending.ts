@@ -8,7 +8,7 @@
 import { Status } from "@brot/sdk/read";
 
 import type { OpenCampaign } from "./campaigns";
-import { contestLapsed, finalized, shareDue, tallyOpen } from "./settle-plan";
+import { contestLapsed, finalized, shareDue, shareOpen, shareReserved, tallyOpen } from "./settle-plan";
 
 export function pendingOf(campaigns: readonly OpenCampaign[], now: bigint) {
   const pending = {
@@ -32,8 +32,8 @@ export function pendingOf(campaigns: readonly OpenCampaign[], now: bigint) {
     if (c.status === Status.Settling) pending.entries += c.entriesOpen;
     pending.sealedFees += c.sealedFeesOpen;
     pending.sponsorPrizes += c.sponsorsOpen;
-    if (!c.creatorShareSettled && shareDue(c)) pending.creatorShare++;
-    if (c.creatorShareReserved > 0n) pending.reserved++;
+    if (shareOpen(c) && shareDue(c)) pending.creatorShare++;
+    if (shareReserved(c)) pending.reserved++;
     if (!c.prizeSettled) pending.prize++;
     if (!c.feeCollected) pending.fee++;
     if (c.status === Status.Settled) pending.close++;

@@ -5,9 +5,10 @@
  *          chain; `feed_history` is evidence (A-4). Amounts are lamport strings, times Unix seconds, enums their names.
  *          The v5 tables (sponsor prizes, credits, vouchers, the Crumbs inputs) and the file's program id are in
  *          schema-v5.ts.
- * Version: 0.4.0 (schema 4, Sprint 33: what a void or a house cancel returned of Brot's part, `sponsor_brot_returned`,
+ * Version: 0.5.0 (schema 5, Sprint 37: the USDC payouts, escrow releases and voucher loads, schema-usdc.ts, and a
+ *          voucher's currency; 0.4.0, schema 4, Sprint 33: what a void or a house cancel returned of Brot's part, `sponsor_brot_returned`,
  *          apart from the pot part; 0.3.0, schema 3: the v5 program, V5-PROGRAM-SPEC 1.0 §3, §6 and §9.5)
- * Sprint:  08 (indexer, API, relay and points); 14 (referral, lane L14R); 31 (indexer v3); 33
+ * Sprint:  08 (indexer, API, relay and points); 14 (referral, lane L14R); 31 (indexer v3); 33; 37 (lane s37a)
  *
  * Where it departs from Appendix B's sketch, the chain forced it. A closed campaign's id, and so its address, can carry
  * a new campaign later, so `campaigns` is keyed by (address, opening) and every campaign row keeps its `opening`.
@@ -25,9 +26,10 @@
  * sponsor, house) and whether the join was late; a `VoucherUsed` is an entry too. `settlements` gains the Turbo and the
  * voucher principal sent to the fee vault, and the sponsor's and co-creator's payouts, keyed by role as well.
  */
+import { REBUILDABLE_USDC, SCHEMA_USDC } from "./schema-usdc";
 import { SCHEMA_V5 } from "./schema-v5";
 
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 /** Lamports or micro-dollars, zero until an event says otherwise. */
 const Z = "TEXT NOT NULL DEFAULT '0'";
@@ -113,6 +115,7 @@ export const SCHEMA: readonly string[] = [
   `CREATE INDEX referral_entries_referrer ON referral_entries (referrer, state)`,
   `CREATE TABLE tx_positions (signature TEXT PRIMARY KEY, slot INTEGER NOT NULL, position INTEGER NOT NULL)`,
   ...SCHEMA_V5,
+  ...SCHEMA_USDC,
 ];
 
 /**
@@ -135,4 +138,5 @@ export const REBUILDABLE: readonly { table: string; columns: string; order: stri
   { table: "vouchers", columns: "*", order: "voucher, generation" },
   { table: "crumbs_inputs", columns: "*", order: "campaign, opening, baker" },
   { table: "meta", columns: "*", order: "key" },
+  ...REBUILDABLE_USDC,
 ];

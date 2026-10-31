@@ -17,14 +17,16 @@
  *          unknown are held with their reason; a fee not yet collected waits. Every amount is cumulative and only grows,
  *          so a weekly statement never pays twice: the pipeline pays what is earned less what landed and what is in
  *          flight. `forBd` cuts a statement's detail to what one BD may see. Reads only, but for freezing values.
- * Version: 0.1.0 (the review: a held month's lower bound, the BD's wallets from their time, one BD's detail)
- * Sprint:  32 (BD commissions, Levain goals and Crumbs)
+ *          Since Sprint 37's fix round a USDC campaign is held apart: in no volume and no commission (`USDC_HELD`).
+ * Version: 0.2.0 (Sprint 37's fix round: USDC apart; 0.1.0, the review: a held month's lower bound, the BD's wallets
+ *          from their time, one BD's detail)
+ * Sprint:  32 (BD commissions, Levain goals and Crumbs); 37 (lane s37a, the fix round)
  */
 import type { ValuationParams } from "../prices/valuation";
 import type { EarnedFile } from "../payouts/earned";
 import { FIXED_PAY_UNITS } from "../payouts/usdc";
 import type { Store } from "../store";
-import { campaignsOf, type Campaign } from "../statements/campaigns";
+import { campaignsOf, USDC_HELD, type Campaign } from "../statements/campaigns";
 import { earnedFileOf, Sums } from "../statements/earned-file";
 import type { AsOf, IndexerFile } from "../statements/facts";
 import { countedOf, joinsByOpening } from "../statements/joins";
@@ -85,7 +87,9 @@ function attributed(i: BdInputs, campaigns: readonly Campaign[], joins: ReturnTy
       if (c.finalized?.snapshot.mode !== "Split") continue;
       const a = attributionOf(spans, c.openedAt);
       if (a === null) continue;
-      if ("held" in a) held.push({ bd: null, what: keyOf(c), reason: a.held });
+      // Sprint 37's fix round: a USDC campaign is listed apart, in no volume and no commission (`USDC_HELD`).
+      if (c.currency === "Usdc") held.push({ bd: "held" in a ? null : a.bd, what: keyOf(c), reason: USDC_HELD });
+      else if ("held" in a) held.push({ bd: null, what: keyOf(c), reason: a.held });
       else if (c.finalized.at === null) held.push({ bd: a.bd, what: keyOf(c), reason: "finalized with no block time" });
       else {
         const bd = i.registry.bds.get(a.bd)!;

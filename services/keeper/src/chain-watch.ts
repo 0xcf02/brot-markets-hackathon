@@ -9,9 +9,9 @@
  *          Since Sprints 14 and 15: a contest opened (each stage), a stage 2 near its deadline, and a sponsor's sealed
  *          fee still open on a finalized campaign a cycle after the keeper first saw it.
  *          Since Sprint 33's fix round, the house schedule's test of an opening (house-expected.ts) for the team
- *          opening alert.
- * Version: 0.2.1 (Sprint 33: the schedule's test; 0.2.0, Sprints 14 and 15: the contest's alerts)
- * Sprint:  07 carry-over (Sprint 07 DoD: liveness alerts; Sprint 16 DoD: exposure, team openings, 80%); 14, 15; 33
+ *          opening alert. Since Sprint 37, the escrows' rent in the fee vault (usdc-fee-vault-watch.ts).
+ * Version: 0.2.2 (Sprint 37: `escrow_rent_low`; 0.2.1, Sprint 33: the schedule's test; 0.2.0, the contest's alerts)
+ * Sprint:  07 carry-over (Sprint 07 DoD: liveness alerts; Sprint 16 DoD: exposure, team openings, 80%); 14, 15; 33; 37
  */
 import { Status, type Campaign } from "@brot/sdk/read";
 
@@ -19,7 +19,8 @@ import type { Alerter } from "./alert";
 import type { OpenCampaign } from "./campaigns";
 import type { ChainView } from "./chain";
 import type { AttemptResult } from "./resolve";
-import { closable, settlementDue, shareDue } from "./settle-plan";
+import { closable, settlementDue, shareDue, shareOpen } from "./settle-plan";
+import { escrowRentLow } from "./usdc-fee-vault-watch";
 import {
   contestsOpened,
   exposureHigh,
@@ -42,7 +43,7 @@ export const DEFAULT_IDLE: IdleLimits = { resolvableMs: 10 * 60_000, settlingMs:
 export function hasSettlementWork(c: Campaign, now: bigint): boolean {
   if (!settlementDue(c, now)) return false;
   if (c.status !== Status.Settled) return true; // an ended window (tally, finalize) or open entries
-  return closable(c) || !c.feeCollected || !c.prizeSettled || (!c.creatorShareSettled && shareDue(c));
+  return closable(c) || !c.feeCollected || !c.prizeSettled || (shareOpen(c) && shareDue(c));
 }
 
 /** Everything a settlement step changes; `event_seq` alone misses a reserved share (it emits no event). */
@@ -56,6 +57,8 @@ const fingerprint = (c: Campaign) =>
     c.prizeSettled,
     c.creatorShareSettled,
     c.creatorShareReserved,
+    c.coCreatorShareSettled,
+    c.coCreatorShareReserved,
     c.sealedFeesOpen,
     c.contestStage,
   ].join(":");
@@ -139,6 +142,7 @@ export function createChainWatch(
         ...stage2Ending(view.campaigns, now),
         ...sealedFindings(view),
         ...idleFindings(view, attempts, keeperSettles),
+        escrowRentLow(view.feeVault, view.config, view.rents),
       ];
       const emitted: Finding[] = [];
       for (const finding of rules) {
