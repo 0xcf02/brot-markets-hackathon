@@ -5,7 +5,7 @@
  *          a signer's wallet: a join names its campaign, side, amount, Turbo, guards and rents; an opening names its
  *          target in the feed's units, its deadline, its creator, what it pays, the SOL price below which the
  *          payment is refused, and the terms it binds (review, M3 and L7).
- * Version: 0.3.3 (30: the Fornada's, ./summary-fornada.ts; 0.3.2, 29b: a payout's escrows; 0.3.1, 29: V1's accounts, ./summary-usdc.ts, ./summary-usdc-words.ts; 0.2.2,
+ * Version: 0.3.4 (37b: a USDC payout's words; 0.3.3, 30: the Fornada's; 0.3.2, 29b: a payout's escrows; 0.3.1, 29: V1's accounts, ./summary-usdc.ts, ./summary-usdc-words.ts; 0.2.2,
  *          28: a join's Turbo; 0.2.1, 26: an added prize; 0.2.0, 27: ./summary-vouchers.ts; 0.1.9, 25: ./summary-free.ts)
  * Sprint:  05 (SDK); the scaffold of Sprints 14–15 (2026-10-13); 14 (lane L14B); 15 (lane L15); 23 to 29; 29b
  *
@@ -33,7 +33,7 @@ import { describeSponsorAddPrize } from "./summary-prizes";
 import { describeSealedEntry } from "./summary-sealed";
 import { describeJoin } from "./summary-turbo";
 import { usdcMove, v1Note } from "./summary-usdc";
-import { describeUsdc } from "./summary-usdc-words";
+import { describeUsdc, describeUsdcPayout } from "./summary-usdc-words";
 import * as V from "./summary-vouchers";
 
 /** What the screen read, so the summary can name it in words. */
@@ -175,9 +175,9 @@ export function summarizeBrot(ix: Instruction, ctx: SummaryContext, feePayer?: A
     if (problem) return refused(problem);
     const { text, lamports } = describe(parsed, ctx, ix);
     const name = B[parsed.instructionType];
-    const usdc = usdcItem(parsed.instructionType, parsed, ctx, ix);
+    const usdc = usdcItem(parsed.instructionType, parsed, ctx, ix, text);
     if (!usdc) return { name, text, trusted: true, lamportsAtMost: lamports };
-    const said = (usdc.text ?? `${text} (a USDC campaign: its money moves in USDC)`) + usdc.note;
+    const said = usdc.text + usdc.note;
     return { name, trusted: true, lamportsAtMost: usdc.lamportsAtMost, unitsAtMost: usdc.unitsAtMost, text: said };
   } catch {
     return refused("its bytes do not decode as one of the program's instructions");
@@ -185,7 +185,7 @@ export function summarizeBrot(ix: Instruction, ctx: SummaryContext, feePayer?: A
 }
 
 /** A USDC move's words (./summary-usdc-words.ts), every term the bytes bind; no SOL but rents leaves the signer. */
-function usdcItem(type: B, parsed: Parsed, ctx: SummaryContext, ix: Instruction) {
+function usdcItem(type: B, parsed: Parsed, ctx: SummaryContext, ix: Instruction, sol: string) {
   const [d, a] = [parsed.data as Record<string, any>, parsed.accounts as Slots];
   const extra = (ix.accounts ?? []).slice(ROLES.get(B[type])?.length ?? 0);
   if (!usdcMove(type, d, a, ctx, extra.length > 0)) return undefined;
@@ -193,5 +193,6 @@ function usdcItem(type: B, parsed: Parsed, ctx: SummaryContext, ix: Instruction)
   const opening = target && ` on ${target.on}${target.curve}, deadline ${formatUtc(d.deadlineAt)}`;
   const said = describeUsdc(type, d, a, opening ?? (a.campaign ? about(ctx, a.campaign.address) : ""));
   const note = v1Note(type, a, extra, ctx);
-  return { text: said?.text, note, lamportsAtMost: 0n, unitsAtMost: said?.units ?? 0n };
+  const text = said?.text ?? describeUsdcPayout(type, a, extra, sol);
+  return { text, note, lamportsAtMost: 0n, unitsAtMost: said?.units ?? 0n };
 }

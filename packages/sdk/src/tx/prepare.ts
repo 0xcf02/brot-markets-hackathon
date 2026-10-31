@@ -3,27 +3,30 @@
  *          chain's clock through the RPC; check them with the SDK's mirror of the program's rules; build the
  *          instruction from the checked inputs; summarise the very bytes the wallet signs; simulate; and show
  *          the whole debit (amount, rents, network fee) before the wallet. `ok` only when all of it passed.
- * Version: 0.4.1 (Sprint 28's review: a Turbo of 0 refused at the check, never signed; 0.4.0, Sprint 28: the Turbo,
- *          its exact surcharge signed as the bound and counted in the debit; 0.3.0,
- *          Sprint 11: A-8, the deploy a client was built for is checked first when it names one)
- * Sprint:  05 (SDK); 28
+ * Version: 0.5.0 (Sprint 37b: a USDC campaign's join, its mint read from its token vault, the baker's USDC account read
+ *          first, the units apart in the debit; 0.4.1, Sprint 28's review: a Turbo of 0 refused at the check; 0.4.0,
+ *          Sprint 28: the Turbo; 0.3.0, Sprint 11: A-8)
+ * Sprint:  05 (SDK); 28; 37b
  *
  * A refusal stops here, named as the program names it. The retry guard (A-9): the join is signed against the
  * baker's entry total, returned as `expectedEntryTotal`. Save it before signing; when the answer never comes,
  * pass it back on the retry, so a join that did land makes the retry refuse `EntryTotalMismatch` instead of
- * adding a second entry (entries cannot be withdrawn). Left out, the total is read now.
+ * adding a second entry (entries cannot be withdrawn). Left out, the total is read now. A USDC join's amount, Turbo
+ * and entry total are units; its debit's `usdc` holds them, and `amount`, `turbo` and `total` are then lamports only.
  */
 import { compileTransaction, type Address, type Transaction, type TransactionSigner } from "@solana/kit";
 
-import { ACCOUNT_LEN, Side } from "../read/constants";
+import { ACCOUNT_LEN, Currency, Side } from "../read/constants";
 import { decodeCampaign, decodeEntry, decodeGlobalConfig } from "../read/accounts";
+import { decodeTokenAccount } from "../read/chain/token-account";
 import { U32_MAX } from "../read/math/integers";
-import { configAddress, entryAddress } from "../read/pdas";
+import { configAddress, entryAddress, vaultTokenAddress } from "../read/pdas";
 import { assertDeploy } from "../read/program-data";
 import { fetchRaw, readChainTime, rentExemptMinimum, type SolanaRpc } from "../read/rpc";
 import { checkJoin, type JoinCheck } from "../read/validate/join";
 import { buildJoinCampaign } from "./builders/campaign";
 import { messageFor } from "./message";
+import { usdcFunds, type FundsShort } from "./prepare-open-v1";
 import { simulate, type ReadyMessage, type Simulation } from "./simulate";
 import { summarizeMessage, type MessageSummary } from "./summary";
 
@@ -32,8 +35,13 @@ export const MAX_SLIPPAGE_BPS = 2_000;
 
 type CheckedJoin = Extract<JoinCheck, { ok: true }>;
 
+/** A USDC join's units (Sprint 37b): the entry and its Turbo, from the baker's USDC account of the campaign's mint. */
+export type UsdcJoinDebit = { mint: Address; amount: bigint; turbo: bigint; units: bigint };
+
 export type PreparedJoin =
   | { ok: false; stage: "check"; check: Extract<JoinCheck, { ok: false }> }
+  /** Sprint 37b: the baker's USDC account cannot pay the entry and its Turbo. */
+  | { ok: false; stage: "funds"; check: CheckedJoin; funds: FundsShort }
   | { ok: false; stage: "simulation"; check: CheckedJoin; simulation: Simulation; summary: MessageSummary }
   | {
       ok: true;
@@ -48,9 +56,17 @@ export type PreparedJoin =
       simulation: Simulation;
       summary: MessageSummary;
       /** What leaves the baker's wallet: the entry, its Turbo (0 without), the rents of the join's record (and of the
-       * entry, on the first join; both come back when the campaign settles) and the network fee. */
-      debit: { amount: bigint; turbo: bigint; rents: bigint; networkFee: bigint; total: bigint };
+       * entry, on the first join; both come back when the campaign settles) and the network fee. In USDC the entry
+       * and its Turbo are `usdc`'s units, and `amount` and `turbo` 0. */
+      debit: { amount: bigint; turbo: bigint; rents: bigint; networkFee: bigint; total: bigint; usdc?: UsdcJoinDebit };
     };
+
+/** A USDC campaign's mint: the one its token vault holds (the campaign stores none; Sprint 29b lets the config's change). */
+async function campaignMint(rpc: SolanaRpc, campaign: Address): Promise<Address> {
+  const vault = decodeTokenAccount(await fetchRaw(rpc, await vaultTokenAddress(campaign)));
+  if (!vault) throw new Error(`the USDC campaign ${campaign} has no token vault`);
+  return vault.mint;
+}
 
 /**
  * A join, prepared: `minReturnBps` is the current estimate less `slippageBps` of it (default 1%, at most
@@ -61,6 +77,7 @@ export async function prepareJoin(a: {
   baker: TransactionSigner;
   campaign: Address;
   side: Side;
+  /** Lamports in a SOL campaign, USDC units in a USDC one. */
   amount: bigint;
   slippageBps?: number;
   /** On a retry: the `expectedEntryTotal` saved from the first attempt. */
@@ -93,6 +110,11 @@ export async function prepareJoin(a: {
   // asked for whose surcharge would be 0 stops here (`TurboTooSmall`), never signed as a bound of 0.
   const check = checkJoin({ ...input, expectedEntryTotal: a.expectedEntryTotal, turbo: a.turbo ?? false });
   if (!check.ok) return { ok: false, stage: "check", check };
+  const usdc = campaign.currency === Currency.Usdc ? { mint: await campaignMint(a.rpc, a.campaign) } : undefined;
+  if (usdc) {
+    const funds = await usdcFunds(a.rpc, a.baker.address, usdc.mint, a.amount + check.turbo);
+    if (funds) return { ok: false, stage: "funds", check, funds };
+  }
   const estimate = (check.estimateBps * BigInt(10_000 - slippageBps)) / 10_000n;
   const minReturnBps = Number(estimate > BigInt(U32_MAX) ? BigInt(U32_MAX) : estimate);
   const ix = await buildJoinCampaign({
@@ -105,6 +127,7 @@ export async function prepareJoin(a: {
     expectedEntryTotal: check.expectedEntryTotal,
     joinIndex: check.joinIndex,
     maxTurboLamports: check.turbo,
+    usdc,
   });
   const message = await messageFor(a.rpc, a.baker, ix);
   const transaction = compileTransaction(message);
@@ -112,11 +135,18 @@ export async function prepareJoin(a: {
   const summary = summarizeMessage(transaction.messageBytes, { signer: a.baker.address, context });
   if (!summary.trusted)
     throw new Error(`the SDK built a join its summary does not trust: ${summary.lines.join(" | ")}`);
+  // The bound the summary read from the bytes is the debit shown (defence in depth, Sprint 37b).
+  const said = usdc ? summary.unitsAtMost : summary.lamportsAtMost - summary.priorityFeeAtMost;
+  if (said !== a.amount + check.turbo) throw new Error("the summary's bound is not the join's: nothing was signed");
   const simulation = await simulate(a.rpc, message);
   if (!simulation.ok) return { ok: false, stage: "simulation", check, simulation, summary };
   const joinRent = await rentExemptMinimum(a.rpc, ACCOUNT_LEN.join);
   const rents = joinRent + (entry ? 0n : await rentExemptMinimum(a.rpc, ACCOUNT_LEN.entry));
   const fee = summary.networkFeeAtMost;
+  const [amount, turbo] = usdc ? [0n, 0n] : [a.amount, check.turbo];
+  const units = usdc
+    ? { usdc: { mint: usdc.mint, amount: a.amount, turbo: check.turbo, units: a.amount + check.turbo } }
+    : {};
   return {
     ok: true,
     stage: "ready",
@@ -127,12 +157,6 @@ export async function prepareJoin(a: {
     transaction,
     simulation,
     summary,
-    debit: {
-      amount: a.amount,
-      turbo: check.turbo,
-      rents,
-      networkFee: fee,
-      total: a.amount + check.turbo + rents + fee,
-    },
+    debit: { amount, turbo, rents, networkFee: fee, total: amount + turbo + rents + fee, ...units },
   };
 }

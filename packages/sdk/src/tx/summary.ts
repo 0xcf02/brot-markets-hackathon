@@ -5,11 +5,12 @@
  *          instruction is decoded from its own bytes (never from the inputs it was built from) and said in
  *          words, with the most lamports it can take from a signer, and anything this SDK did not build is
  *          flagged.
- * Version: 0.2.2 (Sprint 29: `unitsAtMost`, what USDC moves can take; 0.2.1, the second review's S1)
- * Sprint:  05 (SDK); 14 (lane L14B); 29
+ * Version: 0.2.3 (37b: the co-signing nonce, a read-only co-signer; 0.2.2, 29: `unitsAtMost`; 0.2.1, review S1)
+ * Sprint:  05 (SDK); 14 (lane L14B); 29; 37b
  *
- * Trusted means: this program's instructions shaped as the IDL says, and compute-unit limits and prices this
- * SDK reads, with the priority fee under the cap. Untrusted: a System Program instruction or any other
+ * Trusted means: this program's instructions shaped as the IDL says, compute-unit limits and prices this SDK reads,
+ * with the priority fee under the cap, and the fee payer's co-signing nonce (37b). Untrusted: any other System
+ * Program instruction or any other
  * program's, a malformed instruction, a message that loads address lookup tables or is not legacy or v0, bytes
  * past the message, or a fee payer other than the signer named. Pure code, no model and no network: the same
  * bytes always give the same text.
@@ -38,6 +39,8 @@ import {
 } from "./summary-budget";
 import { summarizeBrot, type SummaryContext } from "./summary-brot";
 import { contestsOpened } from "./summary-contest";
+import { cosignerLine, cosignerProblem } from "./summary-cosign";
+import { describeNonce } from "./summary-nonce";
 
 export type { SummaryContext } from "./summary-brot";
 
@@ -96,6 +99,9 @@ function itemOf(ix: Instruction, index: number, budget: ComputeBudget, options: 
     const read = describeBudget(budget, index, options.priorityFeeCap ?? DEFAULT_PRIORITY_FEE_CAP);
     return { index, name: "computeBudget", text: read.text, trusted: read.trusted, lamportsAtMost: read.lamports };
   }
+  // Sprint 37b: the co-signing nonce's own four instructions, each in the one shape ./nonce.ts builds.
+  const nonce = describeNonce(ix, index, options.feePayer);
+  if (nonce) return { index, ...nonce };
   const what = ix.programAddress === SYSTEM_PROGRAM_ID ? "System Program instruction" : `program ${ix.programAddress}`;
   return {
     index,
@@ -146,7 +152,8 @@ const refused = (text: string): MessageSummary => ({
  */
 export function summarizeMessage(
   message: ReadyMessage | ReadonlyUint8Array,
-  options: SummaryOptions & { signer?: Address } = {},
+  /** `cosigner` (Sprint 37b): a second signer, trusted only signing read-only and not paying (./summary-cosign.ts). */
+  options: SummaryOptions & { signer?: Address; cosigner?: Address } = {},
 ): MessageSummary {
   const bytes = message instanceof Uint8Array ? message : compileTransaction(message as ReadyMessage).messageBytes;
   let compiled;
@@ -173,10 +180,12 @@ export function summarizeMessage(
   const payerOk = options.signer === undefined || options.signer === feePayer;
   const fee = `network fee at most ${formatSol(networkFeeAtMost)} SOL (${signatures} signature${signatures === 1 ? "" : "s"}${summary.priorityFeeAtMost > 0n ? " and the priority fee" : ""})`;
   const payer = payerOk ? "" : `; the signing wallet is ${options.signer}: do not sign`;
+  const co = options.cosigner === undefined ? null : cosignerProblem(compiled, options.cosigner);
+  const coLine = options.cosigner === undefined ? [] : [co ?? cosignerLine(options.cosigner, feePayer)];
   return {
     ...summary,
-    trusted: summary.trusted && payerOk,
-    lines: [`Paid by ${feePayer}: ${fee}${payer}`, ...summary.lines],
+    trusted: summary.trusted && payerOk && co === null,
+    lines: [`Paid by ${feePayer}: ${fee}${payer}`, ...coLine, ...summary.lines],
     feePayer,
     signatures,
     networkFeeAtMost,
