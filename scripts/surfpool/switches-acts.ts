@@ -7,7 +7,7 @@
  * Version: 0.1.0
  * Sprint:  37 (V1 switch-on), lane s37c
  */
-import type { Address } from "@solana/kit";
+import type { Address, KeyPairSigner } from "@solana/kit";
 
 import { creditsAddress, decodeOpeningCredits, Side, voucherAddress } from "@brot/sdk/read";
 import * as B from "@brot/sdk/tx";
@@ -20,8 +20,20 @@ import { flip, readConfigOf, refused, SOL, wallet, type SwitchWorld } from "./sw
 
 const OFF = "FeatureDisabled";
 
-/** The world's campaigns and vouchers, and every wallet that may be paid, for the settlement half. */
-export type Made = { campaigns: Opened[]; vouchers: Address[]; parties: Address[] };
+/**
+ * The world's campaigns and vouchers, every wallet that may be paid, and the fix round's outcomes for the settlement
+ * half: the campaign the YES proof touches, the one a team key voids, and the two USDC winners who cannot take a payout
+ * as is (one with no USDC account, which opens its own; one frozen, thawed later).
+ */
+export type Made = {
+  campaigns: Opened[];
+  vouchers: Address[];
+  parties: Address[];
+  yes?: Address;
+  voided?: Address;
+  usdcMissing?: KeyPairSigner;
+  usdcFrozen?: Address;
+};
 
 export async function paidWithBakers(
   w: SwitchWorld,
@@ -35,11 +47,18 @@ export async function paidWithBakers(
   const parties = [
     creator.address,
     ...(o?.coCreator ? [o.coCreator.signer.address] : []),
-    ...(await bake(w, campaign, o?.usdc)),
+    ...(await bake(w, campaign, o?.usdc, o?.solFeed ? P.SOL_USD_ACCOUNT : undefined)),
   ];
   made.campaigns.push({ label, campaign, usdc: o?.usdc === true, parties });
   made.parties.push(...parties);
   return { creator, campaign };
+}
+
+/** Two plain Loafs for the fix round's outcomes: one the YES proof touches, one voided by its stale feed. */
+export async function outcomes(w: SwitchWorld, made: Made) {
+  made.yes = (await paidWithBakers(w, made, "a Loaf that resolves YES", { targetPct: 105n })).campaign;
+  // On SOL/USD, whose sponsored account the settlement half leaves stale past the deadline: `StaleFeed`, a void.
+  made.voided = (await paidWithBakers(w, made, "a Loaf voided by a stale feed", { solFeed: true })).campaign;
 }
 
 /** PriceTouch on (the kind every campaign here uses), and SPONSOR: a prize added, then refused once off. */

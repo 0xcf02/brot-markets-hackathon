@@ -28,6 +28,7 @@ async function run(w: SwitchWorld) {
   const made: A.Made = { campaigns: [], vouchers: [], parties: [] };
   const started = Date.now();
   const withPrize = await A.sponsor(w, made);
+  await A.outcomes(w, made); // a YES and a voided Loaf for the settlement half (the fix round)
   await A.seeder(w, made, withPrize);
   await A.turbo(w, made, withPrize);
   await A.voucher(w, made, withPrize);
@@ -45,7 +46,7 @@ async function run(w: SwitchWorld) {
   for (const r of w.refusals) say("refused", r);
   say(
     "numbers",
-    `settled by the keeper in ${settled.cycles} cycles: ${settled.before.lamports} lamports and ${settled.before.usdc} USDC units counted, unchanged; the fee recipient received ${settled.fees} lamports; ${settled.leftover} program accounts left`,
+    `settled by the keeper in ${settled.cycles} cycles: ${settled.before.lamports} lamports and ${settled.before.usdc} USDC units counted, unchanged; ${settled.parties} wallets paid exactly as the SDK says; the fee recipient received ${settled.fees} lamports; ${settled.leftover} program accounts left`,
   );
 }
 

@@ -103,7 +103,7 @@ const refused = async (ixs: Instruction[], reason: string) => expect(await check
 
 describe("the relay's co-creator nonce acts", () => {
   test("its creation, its advance alone and its withdrawal pass, after any ComputeBudget", async () => {
-    const ok = { ok: true, joinsOrOpens: false };
+    const ok = { ok: true, joinsOrOpens: false } as const;
     expect(await check([budget, ...(await create())])).toEqual(ok);
     expect(await check([await advance()])).toEqual(ok);
     expect(await check([budget, budget, await withdraw()])).toEqual(ok);
