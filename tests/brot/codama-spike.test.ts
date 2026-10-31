@@ -100,6 +100,7 @@ describe("codama client matches the test kit", () => {
           programData,
           admin: who.address,
           feeRecipient: who.address,
+          recipient: who.address,
           params,
           ...sdkSections(),
         }),
@@ -119,7 +120,7 @@ describe("codama client matches the test kit", () => {
         await I.setCreationParamsIx(who, DEFAULT_PARAMS),
       ],
       [
-        C.getAdminSetFeeRecipientInstruction({ admin: who, config, feeRecipient: who.address }),
+        C.getAdminSetFeeRecipientInstruction({ admin: who, config, feeRecipient: who.address, recipient: who.address }),
         await I.setFeeRecipientIx(who, who.address),
       ],
       [
