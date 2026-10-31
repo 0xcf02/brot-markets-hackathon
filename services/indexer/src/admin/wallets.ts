@@ -13,7 +13,7 @@
 import { ADMIN_RANKING_SIZE, type AdminMetrics } from "@brot/sdk/schemas";
 
 import type { Store } from "../db/store";
-import { DAY, lamportSum, many, one } from "./sql";
+import { DAY, lamportSum, many, notUsdc, one } from "./sql";
 
 type Wallets = AdminMetrics["wallets"];
 
@@ -26,7 +26,7 @@ function topByVolume(store: Store): Wallets["top_by_volume"] {
     store,
     `SELECT baker AS wallet, ${lamportSum("amount")} AS volume, COUNT(*) AS entries,
        COUNT(DISTINCT campaign || '#' || opening) AS campaigns
-     FROM entries GROUP BY baker ORDER BY SUM(CAST(amount AS INTEGER)) DESC, baker LIMIT $limit`,
+     FROM entries x WHERE ${notUsdc("x")} GROUP BY baker ORDER BY SUM(CAST(amount AS INTEGER)) DESC, baker LIMIT $limit`,
     { limit: ADMIN_RANKING_SIZE },
   );
   return rows.map((r) => ({ ...r, entries: String(r.entries), campaigns: String(r.campaigns) }));
@@ -43,8 +43,8 @@ function largestEntries(store: Store): Wallets["largest_entries"] {
     block_time: number | null;
   }>(
     store,
-    `SELECT baker AS wallet, amount, side, campaign, opening, signature, block_time FROM entries
-     ORDER BY CAST(amount AS INTEGER) DESC, slot, signature, ix_index, inner_index LIMIT $limit`,
+    `SELECT baker AS wallet, amount, side, campaign, opening, signature, block_time FROM entries x
+     WHERE ${notUsdc("x")} ORDER BY CAST(amount AS INTEGER) DESC, slot, signature, ix_index, inner_index LIMIT $limit`,
     { limit: ADMIN_RANKING_SIZE },
   );
   return rows.map((r) => ({

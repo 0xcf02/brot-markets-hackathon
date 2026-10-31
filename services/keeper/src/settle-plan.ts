@@ -4,9 +4,9 @@
  *          conditions for it hold, as read in programs/brot-markets/src/instructions/settlement/*.rs, and every
  *          destination is a stored field (the entry's baker, the fee's sponsor, the campaign's creator and rent payer,
  *          the config's fee recipient), never one the keeper chooses. Pure; settle.ts builds and sends what it returns.
- * Version: 0.2.2 (Sprint 23's scaffold review: the share due by the program's own rule, ; 0.2.1,
- *          Sprint 16, the review's F6: a YES price result is tallied once its cut-off is final)
- * Sprint:  07 carry-over (Sprint 06 DoD); 14 and 15 (lane L14K); 16 (lane L16P); 23
+ * Version: 0.2.3 (Sprint 37: the contested tally; 0.2.2, Sprint 23's scaffold review: the share due by the program's
+ *          own rule; 0.2.1, Sprint 16, the review's F6: a YES price result is tallied once its cut-off is final)
+ * Sprint:  07 carry-over (Sprint 06 DoD); 14 and 15 (lane L14K); 16 (lane L16P); 23; 37 (lane s37a)
  *
  * Every open `SealedFee` is settled (`settle_sealed_fee`) once the campaign is finalized, and the close is planned
  * only when the campaign counts none open (`SealedFeesOpen` otherwise): the plan reads the fees, it never retries a
@@ -18,9 +18,15 @@
  * from then on none can, so the joins are tallied at once, inside the window. Every other outcome cannot move its
  * cut-off and is tallied as soon as it is in review, so a team confirmation or void inside the window (which needs the
  * tallies) is not held up. Finalize waits for the window's end in every case.
+ *
+ * Since Sprint 37 (lane s37a), a contested campaign is tallied too, by the same rule and the same cut-off: the program
+ * tallies in `Contested` since Sprint 35's fix round (the auditor's F-01), so a contest opened before every late join
+ * was tallied no longer leaves its campaign stuck; its exits (the re-read, a decision, the lapse) all snapshot, and the
+ * lapse's finalize waits for the tallies as the window's does.
  */
 import type { Address } from "@solana/kit";
 import {
+  Currency,
   ESCROW_RENT_FLOOR,
   houseOpening,
   Outcome,
@@ -40,12 +46,15 @@ export type Step =
   | { kind: "tally"; campaign: Address; baker: Address; from: number; to: number }
   | { kind: "finalize"; campaign: Address }
   | { kind: "settleEntry"; campaign: Address; baker: Address }
-  | { kind: "creatorShare"; campaign: Address; creator: Address; claim: boolean }
+  | { kind: "creatorShare"; campaign: Address; creator: Address; claim: boolean; coCreator?: Address }
   | { kind: "collectFee"; campaign: Address }
   | { kind: "settlePrize"; campaign: Address; recipient: Address }
   | { kind: "sealedFee"; campaign: Address; sponsor: Address }
   | { kind: "close"; campaign: Address; rentPayer: Address; question: Address }
   | { kind: "sweep"; feeRecipient: Address };
+
+/** A campaign with no co-creator stores the zero address. */
+const NO_CO_CREATOR = "11111111111111111111111111111111";
 
 /** Join accounts closed by one `tally_late_joins`: 20 addresses keep the instruction well inside a transaction. */
 export const JOINS_PER_TALLY = 20;
@@ -55,8 +64,13 @@ export const shareDue = (c: Campaign) => !houseOpening(c) && c.settleMode === Se
 
 export const finalized = (c: Campaign) => c.status === Status.Settling || c.status === Status.Settled;
 
-/** `close_campaign`'s own test: Settled, no entry, sealed fee or added prize open (v5: `sponsors_open`), the three
- *  flags, no reserve unless the creator pays rent. */
+/** Sprint 37: the share's parts still to settle (the co-creator's has its own flag) and the reserves to claim. */
+const hasCo = (c: Campaign) => c.coCreator !== NO_CO_CREATOR;
+export const shareOpen = (c: Campaign) => !c.creatorShareSettled || (hasCo(c) && !c.coCreatorShareSettled);
+export const shareReserved = (c: Campaign) => c.creatorShareReserved > 0n || c.coCreatorShareReserved > 0n;
+
+/** `close_campaign`'s own test (`require_closable`): Settled, no entry, sealed fee or added prize open, the flags
+ *  (the co-creator's too), no reserve but a SOL creator's who pays the rent, and no co-creator's reserve. */
 export const closable = (c: Campaign) =>
   c.status === Status.Settled &&
   c.entriesOpen === 0 &&
@@ -64,8 +78,9 @@ export const closable = (c: Campaign) =>
   c.sponsorsOpen === 0 &&
   c.feeCollected &&
   c.prizeSettled &&
-  c.creatorShareSettled &&
-  (c.creatorShareReserved === 0n || c.creator === c.rentPayer);
+  !shareOpen(c) &&
+  (c.creatorShareReserved === 0n || (c.creator === c.rentPayer && c.currency === Currency.Sol)) &&
+  c.coCreatorShareReserved === 0n;
 
 /** A YES price result: its cut-off moves back to an earlier proof until its own proof is too old to be beaten. */
 export const cutoffMayMove = (c: Campaign) => c.kind === ReaderKind.PriceTouch && c.outcome === Outcome.Yes;
@@ -73,9 +88,12 @@ export const cutoffMayMove = (c: Campaign) => c.kind === ReaderKind.PriceTouch &
 /** The cut-off is final: the proof is over the proof age bound old, `now > publish_time + 60` (`CutoffNotFinal`). */
 export const cutoffFinal = (c: Campaign, now: bigint) => now > c.publishTime + PRICE_RULES.proofDelaySeconds;
 
-/** Joins wait to be tallied, and may be now: in review, and for a YES price result once its cut-off is final. */
+/** Joins wait to be tallied, and may be now: in review or contested (`TallyNotReady` otherwise, Sprint 35's F-01),
+ *  and for a YES price result once its cut-off is final. */
 export const tallyOpen = (c: Campaign, now: bigint) =>
-  c.status === Status.InReview && c.entriesUntallied > 0 && (!cutoffMayMove(c) || cutoffFinal(c, now));
+  (c.status === Status.InReview || c.status === Status.Contested) &&
+  c.entriesUntallied > 0 &&
+  (!cutoffMayMove(c) || cutoffFinal(c, now));
 
 /** A contest that lapsed with no decision, by the SDK's view: the stored result stands and finalize may run. */
 export const contestLapsed = (c: Campaign, now: bigint) =>
@@ -119,23 +137,26 @@ export function planCampaign(
 ): Step[] {
   const c = at.campaign;
   const campaign = at.address;
-  if (contestLapsed(c, now)) return [{ kind: "finalize", campaign }];
-  if (c.status === Status.InReview) {
+  if (c.status === Status.InReview || c.status === Status.Contested) {
     if (tallyOpen(c, now)) return entries ? tallies(campaign, entries) : [];
-    if (c.entriesUntallied > 0 || now < c.reviewEndsAt) return [];
-    return [{ kind: "finalize", campaign }];
+    // Every exit snapshots (`NotTallied`): finalize waits for the tallies, then the window's end or the lapse.
+    if (c.entriesUntallied > 0) return [];
+    const ended = c.status === Status.InReview ? now >= c.reviewEndsAt : contestLapsed(c, now);
+    return ended ? [{ kind: "finalize", campaign }] : [];
   }
-  if (!finalized(c)) return []; // Open is the resolve task's; a live contest is contest.ts's (the re-read)
+  if (!finalized(c)) return []; // Open is the resolve task's; a live contest's re-read is contest.ts's
   const steps: Step[] = [];
   if (c.status === Status.Settling) {
     for (const { entry } of entries ?? []) {
       if (entry.joinsTallied === entry.joinCount) steps.push({ kind: "settleEntry", campaign, baker: entry.baker });
     }
   }
-  if (!c.creatorShareSettled && shareDue(c)) {
-    steps.push({ kind: "creatorShare", campaign, creator: c.creator, claim: false });
-  } else if (c.creatorShareSettled && c.creatorShareReserved > 0n && claimDue) {
-    steps.push({ kind: "creatorShare", campaign, creator: c.creator, claim: true });
+  // Sprint 37: a stored co-creator (V1) is passed too, and its part planned while unsettled or reserved.
+  const co = hasCo(c) ? { coCreator: c.coCreator } : {};
+  if (shareOpen(c) && shareDue(c)) {
+    steps.push({ kind: "creatorShare", campaign, creator: c.creator, claim: false, ...co });
+  } else if (!shareOpen(c) && shareReserved(c) && claimDue) {
+    steps.push({ kind: "creatorShare", campaign, creator: c.creator, claim: true, ...co });
   }
   if (!c.prizeSettled) steps.push({ kind: "settlePrize", campaign, recipient: c.creator });
   if (!c.feeCollected && c.entriesOpen === 0) steps.push({ kind: "collectFee", campaign });

@@ -8,11 +8,13 @@
  *          fee recipient. Every step is the program's to accept: a second keeper, or a retry, gets the program's
  *          refusal and nothing moves twice. Since keeper v5 (Sprint 31), each finalized campaign's open sponsor prizes
  *          and, after the campaigns, the expired vouchers (settle-v5.ts), each step off while its builder is absent.
- * Version: 0.3.0 (Sprint 31: the v5 steps; 0.2.1, Sprint 16: a refusal for a money invariant raises `settle_invariant`)
- * Sprint:  07 carry-over (Sprint 06 DoD); 14 and 15 (lane L14K); 16 (lane L16P); 31 (keeper v5)
+ *          Since Sprint 37 a USDC campaign's round goes through settle-usdc.ts (its token tail, its recipients'
+ *          ATAs read first), and the cycle ends with the USDC sweep and the escrow releases (settle-tail.ts).
+ * Version: 0.4.0 (Sprint 37: USDC; 0.3.0, Sprint 31: the v5 steps; 0.2.1, Sprint 16: `settle_invariant`)
+ * Sprint:  07 carry-over (Sprint 06 DoD); 14 and 15 (lane L14K); 16 (lane L16P); 31 (keeper v5); 37 (lane s37a)
  */
 import type { Address } from "@solana/kit";
-import { decodeCampaign, fetchRaw, type SolanaRpc } from "@brot/sdk/read";
+import { Currency, decodeCampaign, fetchRaw, type SolanaRpc } from "@brot/sdk/read";
 import {
   buildCloseCampaign,
   buildCollectFee,
@@ -29,7 +31,7 @@ import type { Backoff, DailyClock } from "./backoff";
 import { withRetry } from "./backoff";
 import { listEntries, listSealedFees, type OpenCampaign } from "./campaigns";
 import type { ChainView } from "./chain";
-import { landItems, type Item, type ItemResult, type LandingContext } from "./landing";
+import { landItems, reservedOnly, type Item, type ItemResult, type LandingContext } from "./landing";
 import { log as journal } from "./log";
 import { alertInvariants, type InvariantAlerts } from "./settle-alert";
 import {
@@ -38,13 +40,16 @@ import {
   needsSealed,
   pendingOf,
   planCampaign,
+  shareReserved,
   stepKey,
   type Pending,
   type Step,
 } from "./settle-plan";
 import { needsSponsors, sponsorPrizeSteps } from "./settle-plan-v5";
-import { reclaim, sweep } from "./settle-tail";
+import { settleTail } from "./settle-tail";
 import { buildSettleEntryV5, buildV5Step } from "./settle-v5";
+import { landUsdc } from "./settle-usdc";
+import type { UsdcState } from "./usdc-state";
 import type { V5Builders } from "./v5-builders";
 
 export type SettleContext = {
@@ -61,6 +66,8 @@ export type SettleContext = {
   invariants?: InvariantAlerts;
   /** Keeper v5's injected builders (v5-builders.ts); a step without one is off. */
   v5?: V5Builders;
+  /** Sprint 37: what the keeper remembers of USDC recipients and escrows across cycles (usdc-state.ts). */
+  usdc?: UsdcState;
 };
 
 export type SettleReport = {
@@ -73,6 +80,7 @@ export type SettleReport = {
 };
 
 const MAX_ROUNDS = 6;
+const isItem = (item: Item | null): item is Item => item !== null;
 
 /** The SDK's instruction for `step`, with the destinations the plan read from the chain; null for a step that is off. */
 export async function buildStep(step: Step, v5: V5Builders = {}): Promise<Item | null> {
@@ -138,7 +146,7 @@ async function settleOne(ctx: SettleContext, first: OpenCampaign, chainNow: bigi
         : null;
     const claimKey = `claim:${current.address}`;
     // The daily clock starts only once a reserve is seen (its first sighting waits a day, backoff.ts).
-    const claimDue = current.campaign.creatorShareReserved > 0n && ctx.claims.due(claimKey, wall());
+    const claimDue = shareReserved(current.campaign) && ctx.claims.due(claimKey, wall());
     const steps = [
       ...planCampaign(current, entries, chainNow, claimDue, sealed),
       ...sponsorPrizeSteps(current, prizes),
@@ -146,14 +154,15 @@ async function settleOne(ctx: SettleContext, first: OpenCampaign, chainNow: bigi
     const eligible = steps.filter((step) => ctx.backoff.ready(stepKey(step), wall()));
     if (eligible.length === 0) return;
     if (eligible.some((step) => step.kind === "creatorShare" && step.claim)) ctx.claims.mark(claimKey, wall());
-    const built = await Promise.all(eligible.map((step) => buildStep(step, ctx.v5)));
-    const results = await landItems(
-      ctx.landing,
-      built.filter((item): item is Item => item !== null),
-    );
+    // Sprint 37: a USDC campaign takes its token tail, its recipients' ATAs read first (settle-usdc.ts).
+    const results =
+      current.campaign.currency === Currency.Usdc
+        ? await landUsdc(ctx, current, eligible)
+        : await landItems(ctx.landing, (await Promise.all(eligible.map((s) => buildStep(s, ctx.v5)))).filter(isItem));
     record(ctx, report, results);
     alertInvariants(ctx.invariants, current.address, results);
-    if (!results.some((result) => result.outcome === "landed")) return;
+    // A landed reserve (`PayoutReserved` only) moved nothing: no progress, no new round (Sprint 37's fix round).
+    if (!results.some((result) => result.outcome === "landed" && !reservedOnly(result))) return;
     at = await reread(rpc, current.address);
   }
 }
@@ -179,7 +188,6 @@ export async function settleTask(ctx: SettleContext, view: ChainView): Promise<S
       (ctx.log ?? journal)("settle-error", { campaign: at.address, detail });
     }
   }
-  await reclaim(ctx, now, report);
-  if (view.config) await sweep(ctx, view.config.feeRecipient, report);
+  await settleTail(ctx, view, report);
   return report;
 }

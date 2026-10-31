@@ -5,11 +5,12 @@
  *          the caller's to choose; a detail key that names a secret, a token or a URL is refused by name, never echoed.
  *          The line's own fields (ts, event, kind, key, transports) always win: a detail key with one of those names
  *          is written as `detail_<name>` instead, so a caller can never relabel an alert, and nothing is lost.
- * Version: 0.3.4 (Sprint 31: `house_open_failed`, a house opening refused or failed; `ledger_price_stale`, the ledger
+ * Version: 0.3.5 (Sprint 37: `escrow_rent_low`, the fee vault's SOL above its minimum below the escrows' rent floor;
+ *          0.3.4, Sprint 31: `house_open_failed`, a house opening refused or failed; `ledger_price_stale`, the ledger
  *          service's price recorder without a new row, and `ledger_records_broken`, a record log whose chain or
  *          published head does not hold at a backup, which the ledger raises through this alerter; 0.3.1, Sprint 16:
  *          `settle_invariant`, a settlement refused for a money invariant)
- * Sprint:  07 (standby keeper and watchdog); 16 (lane L16P); 31 (keeper v5)
+ * Sprint:  07 (standby keeper and watchdog); 16 (lane L16P); 31 (keeper v5); 37 (lane s37a)
  */
 
 /** Each kind has its runbook in deploy/vps/runbooks/, the kind's name with dashes (tests/runbooks.test.ts checks). */
@@ -34,6 +35,7 @@ export const ALERT_KINDS = [
   "sealed_fee_open",
   "settle_invariant",
   "house_open_failed",
+  "escrow_rent_low",
   "ledger_price_stale",
   "ledger_records_broken",
   "restart_requested",

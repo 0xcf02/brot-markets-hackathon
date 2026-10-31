@@ -1,4 +1,4 @@
-# services/indexer — the indexer (Sprint 08, slices 1 to 3; schema 3 for v5, Sprint 31; schema 4, Sprint 33)
+# services/indexer — the indexer (Sprint 08, slices 1 to 3; schema 3 for v5, Sprint 31; schema 4, Sprint 33; schema 5, Sprint 37)
 
 A copy of what the program did, in one SQLite file the indexer can rebuild from the chain (TP §4, Appendix B; proposal
 §2.7), plus one evidence table that it cannot rebuild (`feed_history`). It reads only the chain and stores nothing about
@@ -46,6 +46,34 @@ The public routes add each entry's v5 flags and the new settlement roles, never 
 /api/v1/openings?closed=&limit=&offset=` (1 to 1,000, 500 by default) lists each opening with the team label decided at
 its `CampaignOpened` (team-at.ts); the read API reads it to label its campaigns and does not forward it.
 
+## Schema 5: USDC (Sprint 37, behind the switch)
+
+The USDC switch is off in every build that ships; these rows exist only for a campaign or voucher in USDC. Schema 5
+refuses a schema-4 file: **rebuild the file** (`src/rebuild.ts`) when this version is deployed. `PayoutReserved` (40),
+`TokenFeesSwept` (41) and `EscrowReleased` (42) are stored and revived through the SDK's decoder like every event, and
+`token-moves.ts` reads each transaction's own token transfers, since the payout events name no destination:
+
+- `token_payouts`: one row per USDC payout part (keyed as its event plus the role), with where it went: the recipient's
+  ATA, its escrow `["escrow", source, recipient, mint]` (each matched by address to the `TransferChecked` the program
+  made inside that instruction), or `reserved` (a `PayoutReserved`, nothing moved);
+- `escrow_releases`: one per `EscrowReleased`; an escrow still owes the units moved into it since its last release;
+- `voucher_tokens`, and `vouchers.currency` and `mint`: a voucher loaded in USDC, by the transfer into its token vault.
+
+Routes: `/api/v1/campaigns/:address/payouts?opening=&limit=&offset=` (an opening's token payouts and its `currency`),
+`/api/v1/wallets/:address/escrows?limit=&offset=` (forwarded by the read API) and `/api/v1/escrows?limit=&offset=`
+(every escrow still owed, for the keeper's releases; not forwarded). A campaign's `/activity` now names its
+`currency` (`Sol` or `Usdc`: the unit of its amounts), and a USDC settlement item its `destination` and
+`token_account`; the wallet route stays Sprint 08's, unchanged. Amounts there are token units (6 decimals), never
+lamports.
+
+Since the fix round: a payout's destination comes only from a transfer this program made from the payout source's
+token vault, inside its instruction, before its event (a wrapping program's transfers are ignored); an entry's part
+includes its Turbo; a payout keeps one `reserved` row, the latest, gone once it lands. **Every lamport total counts SOL
+only** [FD 2026-10-31, Ronaldo; to review with the partners]: the admin metrics and panel, the series, the rankings,
+pending fees, the KPIs, the partners' totals and the referral's joins leave a USDC campaign out, and list it apart
+(`usdc` in the admin metrics and the KPIs, `volume_usdc` in a partner's totals) once one exists. The ledger's BD
+statement holds a USDC campaign apart, in no volume and no commission (`USDC_HELD`).
+
 ## What it does
 
 - **Lists** the program's signatures at `finalized`, newest first, back to its checkpoint (the newest signature listed),
@@ -79,13 +107,13 @@ its `CampaignOpened` (team-at.ts); the read API reads it to label its campaigns 
 On `INDEXER_API_HOST:INDEXER_API_PORT` (loopback only, port 4201; TP §3.5), all GET, each answer shaped by its schema in
 `@brot/sdk/schemas` (`indexer.ts`) and carrying `as_of_slot` (the last slot read in full) and `chain_time`:
 
-| Route | Returns |
-|---|---|
+| Route                                                | Returns                                                                                      |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | `/api/v1/campaigns/:address/activity?limit=&before=` | Every entry, settlement and other event of one opening, in its `seq` order, a page at a time |
-| `/api/v1/campaigns/:address/chance?limit=&before=` | The YES/NO split after each entry, in basis points, a page at a time |
-| `/api/v1/activity?limit=` | The newest entries across campaigns (20, or 1 to 100) |
-| `/api/v1/wallets/:address/entries?limit=&before=` | One wallet's entries, one row per opening, with what reached it as a baker, a page at a time |
-| `/api/v1/ranking?listed=&limit=&offset=` | The live openings in the home page's order: address, opening, id, rank, listed |
+| `/api/v1/campaigns/:address/chance?limit=&before=`   | The YES/NO split after each entry, in basis points, a page at a time                         |
+| `/api/v1/activity?limit=`                            | The newest entries across campaigns (20, or 1 to 100)                                        |
+| `/api/v1/wallets/:address/entries?limit=&before=`    | One wallet's entries, one row per opening, with what reached it as a baker, a page at a time |
+| `/api/v1/ranking?listed=&limit=&offset=`             | The live openings in the home page's order: address, opening, id, rank, listed               |
 
 A campaign route takes the latest opening at the address unless `?opening=` names one. The three paged lists answer at
 most `limit` items (100 by default, 1 to 500, well under the read API's 1 MB cap), the newest first: a campaign's by
@@ -120,30 +148,30 @@ file made by `VACUUM INTO`, with `feed_history`; the nightly timer and the copy 
 One JSON line on the journal per alert, in the keeper's shape (`event: "alert"`, `kind`, `key`, `transports:
 "journal"`), until the email provider is decided (D4).
 
-**`creator_own_entry`: entrada da própria carteira do criador.** *O que significa:* quem abriu a campanha entrou nela,
+**`creator_own_entry`: entrada da própria carteira do criador.** _O que significa:_ quem abriu a campanha entrou nela,
 e o resultado dela pode ser controlado por quem abriu (queima, trava, stake ou graduação de curva; nunca preço),
 enquanto o resultado não é final. O site já mostra o aviso nessas campanhas (BR-26) e a carteira dele não pontua (3a).
-*Quem age:* o CTO, ou o revisor do dia. *Como:* abra a campanha pelo endereço (`campaign`) e a transação
+_Quem age:_ o CTO, ou o revisor do dia. _Como:_ abra a campanha pelo endereço (`campaign`) e a transação
 (`signature`); veja o tamanho da entrada (`lamports`) e o lado (`side`) contra o pote. Se a entrada indica que o
 criador vai mexer na conta medida para ganhar, registre e acompanhe a resolução na janela de revisão; anular é
-decisão do time pelas regras da janela (TP §3.4.7), nunca automática. *Prazo:* olhar no mesmo dia; antes do fim da
+decisão do time pelas regras da janela (TP §3.4.7), nunca automática. _Prazo:_ olhar no mesmo dia; antes do fim da
 janela de revisão, se a campanha já estiver em revisão.
 
 ## Tables
 
-| Table | Holds |
-|---|---|
-| `signatures` | Every listed signature: slot, place in the chain, failed or not, `pending`, `done` or `skipped` |
-| `events` | Every event: key, slot, place, block time, name, campaign, opening, `seq`, JSON payload and its own bytes |
-| `campaigns` | One row per opening of a campaign address: terms, status, pools, times, and the ranking's `rank` and `listed` |
-| `entries` | Every `EntryAdded`, with the creator's own wallet flagged (`is_creator`) and both pools after it |
-| `settlements` | Every payout that reached a wallet: a baker's, the creator's share, the prize back to whoever opened |
-| `points` | Devnet points per wallet, with the campaigns entered and decided |
-| `checkpoints` | The newest signature listed for the program |
-| `feed_history` | Evidence (A-4), not rebuildable: each publish time of each watched sponsored feed |
-| `referrals` | One row per `ReferralLinked`: the link, its status against the referee's first entry, the window, the rebate, what it earned its referrer |
-| `referral_entries` | One row per opening an active referee entered: the basis of its winning entry, checked against the snapshot, and its state |
-| `tx_positions` | A transaction's index in its block, read only for a slot where a referee's link and first entry share a slot |
+| Table              | Holds                                                                                                                                     |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `signatures`       | Every listed signature: slot, place in the chain, failed or not, `pending`, `done` or `skipped`                                           |
+| `events`           | Every event: key, slot, place, block time, name, campaign, opening, `seq`, JSON payload and its own bytes                                 |
+| `campaigns`        | One row per opening of a campaign address: terms, status, pools, times, and the ranking's `rank` and `listed`                             |
+| `entries`          | Every `EntryAdded`, with the creator's own wallet flagged (`is_creator`) and both pools after it                                          |
+| `settlements`      | Every payout that reached a wallet: a baker's, the creator's share, the prize back to whoever opened                                      |
+| `points`           | Devnet points per wallet, with the campaigns entered and decided                                                                          |
+| `checkpoints`      | The newest signature listed for the program                                                                                               |
+| `feed_history`     | Evidence (A-4), not rebuildable: each publish time of each watched sponsored feed                                                         |
+| `referrals`        | One row per `ReferralLinked`: the link, its status against the referee's first entry, the window, the rebate, what it earned its referrer |
+| `referral_entries` | One row per opening an active referee entered: the basis of its winning entry, checked against the snapshot, and its state                |
+| `tx_positions`     | A transaction's index in its block, read only for a slot where a referee's link and first entry share a slot                              |
 
 A file carries its schema version in `PRAGMA user_version`; a file of another version is refused, never migrated:
 rebuild it. **Points and the faucet:** many wallets can inflate the ranking, and the brake is the devnet faucet. Read

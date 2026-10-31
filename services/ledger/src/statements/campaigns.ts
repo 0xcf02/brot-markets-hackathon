@@ -11,7 +11,8 @@
  *          spec 1.0 §6 puts inside `amount`). A fee not collected yet is waiting; a fee that does not match is held with
  *          the reason, never paid on. An opening without a block time carries the known times around it (the second
  *          review). Reads the indexer's file only.
- * Version: 0.1.0 (the second review: `openedWithin`)
+ *          Since Sprint 37's fix round a USDC opening's fee base is held (`USDC_HELD`): BD commissions count SOL only.
+ * Version: 0.2.0 (Sprint 37's fix round: USDC held; 0.1.0, the second review: `openedWithin`)
  * Sprint:  32 (BD commissions, Levain goals and Crumbs)
  */
 import { SettleMode, type DecodedEvent } from "@brot/sdk/read";
@@ -45,6 +46,8 @@ export type Campaign = {
   /** A Split's fee base once `FeeCollected` landed; null before it, and for any other mode. */
   fee: FeeFact | null;
   cancelled: boolean;
+  /** `Sol` or `Usdc` (Sprint 37's fix round): a USDC opening counts in no BD figure. */
+  currency: string;
 };
 
 type Row = {
@@ -55,7 +58,14 @@ type Row = {
   creator_is_team: number;
   kind: string;
   cancelled: number;
+  currency: string;
 };
+/**
+ * A USDC campaign's fee base is listed apart, held, and generates no commission until the founders set a USDC rule
+ * [FD 2026-10-31, Ronaldo; to review with the partners]: its units are never added to a SOL base.
+ */
+export const USDC_HELD = "a USDC campaign: no commission until the founders set a USDC rule";
+
 const key = (address: string, opening: number) => `${address}:${opening}`;
 
 /** The fee base of a Split from its snapshot, checked against what `collect_fee` moved. */
@@ -72,7 +82,7 @@ function feeOf(s: Snapshot, collected: Extract<DecodedEvent, { name: "FeeCollect
 /** Every campaign opening the indexer holds, with its money facts, in (address, opening) order. */
 export function campaignsOf(indexer: IndexerFile): Campaign[] {
   const rows = indexer.db
-    .query("SELECT address, opening, creator, origin, creator_is_team, kind, cancelled FROM campaigns")
+    .query("SELECT address, opening, creator, origin, creator_is_team, kind, cancelled, currency FROM campaigns")
     .all() as Row[];
   const events = indexer.db
     .query(
@@ -105,8 +115,14 @@ export function campaignsOf(indexer: IndexerFile): Campaign[] {
         ...{ team: r.creator_is_team === 1, kind: r.kind, openedAt: time(opened?.blockTime) },
         openedWithin: opened && opened.blockTime === null ? timeBounds(indexer, Number(opened.slot)) : null,
         finalized: snapshot && fin ? { at: time(fin.blockTime), slot: Number(fin.slot), snapshot } : null,
-        fee: snapshot?.mode === "Split" && collected?.name === "FeeCollected" ? feeOf(snapshot, collected) : null,
+        fee:
+          snapshot?.mode === "Split" && collected?.name === "FeeCollected"
+            ? r.currency === "Usdc"
+              ? { held: USDC_HELD, at: time(collected.blockTime) }
+              : feeOf(snapshot, collected)
+            : null,
         cancelled: r.cancelled === 1,
+        currency: r.currency,
       };
     })
     .sort((a, b) => (a.address < b.address ? -1 : a.address > b.address ? 1 : a.opening - b.opening));

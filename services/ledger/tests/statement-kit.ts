@@ -78,6 +78,8 @@ export type CampaignSpec = {
   id?: bigint;
   /** A fee that disagrees with the snapshot, for the hold. */
   feeOffset?: bigint;
+  /** Sprint 37: the opening's currency (1, USDC); SOL unless set. */
+  currency?: number;
 };
 
 /** A chain of landed transactions at chosen block times, and the indexer's file built from it. */
@@ -118,7 +120,15 @@ export class Chain {
   /** A campaign's whole life with consistent numbers; returns its fee base (10% of the losing side, rounded up). */
   campaign(c: CampaignSpec): bigint {
     let seq = 0n;
-    this.add(c.openedAt, [opened(c.address, { creator: c.creator, id: c.id ?? 7n, origin: c.origin ?? 0, tier: 1 })]);
+    this.add(c.openedAt, [
+      opened(c.address, {
+        creator: c.creator,
+        id: c.id ?? 7n,
+        origin: c.origin ?? 0,
+        tier: 1,
+        currency: c.currency ?? 0,
+      }),
+    ]);
     const [pools, late] = [
       [0n, 0n],
       [0n, 0n],

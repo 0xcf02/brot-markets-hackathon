@@ -89,7 +89,7 @@ export function createIngest(rpc: SolanaRpc, store: Store, options: IngestOption
           return;
         }
         if (tx !== null) {
-          for (const at of write(p, tx)) touched.add(at);
+          for (const at of await write(p, tx)) touched.add(at);
           report.processed += 1;
           continue;
         }
