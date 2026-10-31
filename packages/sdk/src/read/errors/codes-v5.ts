@@ -3,8 +3,8 @@
  *          Sprint 25, 6251 and 6252 since the founders' rules of 2026-10-26, 6253 and 6254 since Sprint 27, 6255 since
  *          Sprint 26, 6256 and 6257 since Sprint 28, 6264 to 6269 since Sprint 29, 6270 to 6273 since Sprint 29b. ./codes.ts appends them to `BROT_ERROR_CODES`;
  *          tests/sdk/contract-source.test.ts and tests/brot/idl.test.ts compare the whole map with error.rs and the IDL.
- *          6225 to 6244 since Sprint 30, the Fornada (V1; 6245 to 6249 kept with it); the next code is 6274.
- * Version: 0.0.9 (Sprint 30: 6225 to 6244, the Fornada; 0.0.8, Sprint 29b: 6270 and 6271, the escrow; 6219 retired; 0.0.7, Sprint 29: 6264 to 6269, USDC and co-creators; 0.0.6, Sprint 28: 6256 `TurboPayoutOutsideShare`, 6257 `TurboRefundNotExact`; 0.0.5, Sprint 26: 6255
+ *          6225 to 6248 since Sprint 30, the Fornada (V1); 6249 since Sprint 35's fix round, the fee recipient; the next code is 6280.
+ * Version: 0.0.10 (Sprint 35's fix round: 6249 `FeeRecipientNotAllowed`; 0.0.9, Sprint 30: 6225 to 6244, the Fornada; 0.0.8, Sprint 29b: 6270 and 6271, the escrow; 6219 retired; 0.0.7, Sprint 29: 6264 to 6269, USDC and co-creators; 0.0.6, Sprint 28: 6256 `TurboPayoutOutsideShare`, 6257 `TurboRefundNotExact`; 0.0.5, Sprint 26: 6255
  *          `JudgeAddsNoPrize`; 0.0.4, Sprint 27: 6253 `VoucherToFeeNotExact`, 6254
  *          `VoucherForItsLoader`; 0.0.3, 2026-10-26: 6251 `AdminOpensNoCampaign`, 6252 `RoleOverlap`; 0.0.2, Sprint 25:
  *          6250)
@@ -48,7 +48,7 @@ export const CODES_V5 = {
   TokenAccountMismatch: 6222,
   CoCreatorSplitOutOfRange: 6223,
   CoCreatorNotSigner: 6224,
-  // Sprint 30 (spec 1.0.9 section 5.15, V1): the Fornada. 6245 to 6249 stay with its block, unused.
+  // Sprint 30 (spec 1.0.9 section 5.15, V1): the Fornada, 6225 to 6248.
   FornadaLegCount: 6225,
   FornadaLegDuplicate: 6226,
   FornadaLegNotOpen: 6227,
@@ -69,11 +69,13 @@ export const CODES_V5 = {
   FornadaLegHeld: 6242,
   FornadaBooksMismatch: 6243,
   FornadaPayoutAbovePool: 6244,
-  // Sprint 30's review round [FD 2026-10-29]: the rollover's target and the admin's route; 6249 stays unused.
+  // Sprint 30's review round [FD 2026-10-29]: the rollover's target and the admin's route.
   FornadaNextTicketsClosed: 6245,
   FornadaNextBeforeSettle: 6246,
   FornadaNextLegRecorded: 6247,
   FornadaRetireTooSoon: 6248,
+  // Sprint 35's fix round (the auditor's F-09): the fee recipient is none of the program's own accounts.
+  FeeRecipientNotAllowed: 6249,
   // Sprint 25 (spec 1.0.1 section 5.1), after the Fornada's 6225 to 6249: a team act on the signer's own campaign.
   TeamActOnOwnCampaign: 6250,
   // The founders' rules after Sprint 25 (spec 1.0.3 sections 5.1 and 10).
