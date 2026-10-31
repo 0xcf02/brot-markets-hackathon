@@ -15,16 +15,19 @@
  *          `/balance` and `/redeem` (and their CORS preflight, `OPTIONS`), forwarded to the ledger by crumbs-proxy.ts
  *          with a salted key of the connection's address, never the address, a cookie or the browser's headers; the
  *          proxy keeps only that key, for its minute's limit, and nothing here logs a wallet, an address or a body.
- * Version: 0.7.1 (the review round: the Crumbs routes' own CORS and no-store on their refusals; 0.7.0, Sprint 34: the
- *          Crumbs routes, the peer's address; 0.6.0, Sprint 31: the v5 fields, the indexer's
- *          label; 0.5.1, Sprint 23's review; 0.5.0, the indexer's routes forwarded; 0.4.0, health.ts)
- * Sprint:  08 (indexer and API, hackathon MVP; the third part); 13; 23; 31; 34
+ *          Since Sprint 38, the keyed API under `/api/v1/keyed` (keyed/routes.ts), matched first and only when given
+ *          (API_KEYS_ENABLED=on); off, those paths fall through to the answers below, byte for byte an unknown path's.
+ * Version: 0.8.0 (Sprint 38: the keyed API, mounted when on; 0.7.1, the review round: the Crumbs routes' own CORS;
+ *          0.7.0, Sprint 34: the Crumbs routes, the peer's address; 0.6.0, Sprint 31: the v5 fields)
+ * Sprint:  08 (indexer and API, hackathon MVP; the third part); 13; 23; 31; 34; 38
  */
 import { CRUMBS_ROUTE, crumbsFailure, crumbsPreflight, type CrumbsProxy } from "./crumbs-proxy";
 import { healthBody } from "./health";
 import type { Hidden } from "./hidden";
 import type { History } from "./history";
 import { isIndexerRoute, type IndexerProxy } from "./indexer-proxy";
+import { isKeyedPath } from "./keyed/key";
+import type { KeyedHandler } from "./keyed/routes";
 import { createBoard, leaderboardOf, parseLeaderboardQuery } from "./leaderboard";
 import type { Names } from "./names";
 import { MAX_SERVED_SECONDS, priceBody, type Price } from "./price";
@@ -55,6 +58,11 @@ export type RouteOptions = {
   labels?: TeamLabels;
   /** Sprint 34: the forwarding of the Crumbs routes to the ledger; without it, they answer 503. */
   crumbs?: CrumbsProxy;
+  /**
+   * Sprint 38: the keyed API (keyed/routes.ts), given only while API_KEYS_ENABLED is `on`. Without it nothing matches
+   * its paths, so each answers exactly as any unknown path does, whatever the method.
+   */
+  keyed?: KeyedHandler;
 };
 
 /** A campaign's JSON: its account, the indexer's label of its opening and its open prizes. */
@@ -94,6 +102,7 @@ function route(store: Store, options: RouteOptions, board: ReturnType<typeof cre
   return async function handle(request: Request, peer: string | null): Promise<Response> {
     const cors = options.corsOrigin;
     const url = new URL(request.url);
+    if (options.keyed && isKeyedPath(url.pathname)) return options.keyed(request, url, peer);
     const crumbs = url.pathname.match(CRUMBS_ROUTE);
     if (crumbs) {
       if (request.method === "OPTIONS") return crumbsPreflight(cors);

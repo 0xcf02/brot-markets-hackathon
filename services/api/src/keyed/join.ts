@@ -1,0 +1,133 @@
+/**
+ * Purpose: the keyed API's join preparation (Sprint 38; A-3): the caller sends a public wallet address and the join's
+ *          terms, and gets back the SDK's `prepareJoin` (packages/sdk tx) for that wallet as a no-op signer: the
+ *          unsigned transaction (base64 wire bytes, every signature slot empty) with its blockhash lifetime, the
+ *          deterministic summary of exactly those bytes, the checks and the simulation, and the whole debit. The API
+ *          never signs, never holds a key and has none to hold: the terms are a strict object of exactly
+ *          `wallet`, `campaign`, `side`, `amount` and optionally `turbo`, `slippage_bps` and `expected_entry_total`
+ *          (A-9's retry guard), each of its shape, any other field refused by its name (so no private key, seed or
+ *          secret is accepted in any field, and none is ever echoed), the body at most 2 KB. The preparation reads the
+ *          chain through the API's own RPC setting (API_RPC_URL), nothing else. A refusal is an answer, `ok: false`
+ *          with its stage (`check`, `funds` or `simulation`), as the SDK names it.
+ * Version: 0.1.0
+ * Sprint:  38 (the open API with keys, built switched off)
+ */
+import { prepareJoin, type PreparedJoin } from "@brot/sdk/tx";
+import { Side, type SolanaRpc } from "@brot/sdk/read";
+import { address, createNoopSigner, getBase64EncodedWireTransaction, isAddress, type Address } from "@solana/kit";
+
+export const MAX_TERMS_BYTES = 2_048;
+const U64_MAX = 18_446_744_073_709_551_615n;
+const FIELDS = new Set(["wallet", "campaign", "side", "amount", "turbo", "slippage_bps", "expected_entry_total"]);
+const WHOLE = /^(0|[1-9][0-9]{0,19})$/;
+
+export type JoinTerms = {
+  wallet: Address;
+  campaign: Address;
+  side: "yes" | "no";
+  amount: bigint;
+  turbo: boolean;
+  slippageBps: number | undefined;
+  expectedEntryTotal: bigint | undefined;
+};
+
+/** Terms that are not a join's: the message names the field, never its value. */
+export class BadTerms extends Error {}
+
+const u64 = (value: unknown, name: string, min: bigint): bigint => {
+  if (typeof value !== "string" || !WHOLE.test(value)) throw new BadTerms(`${name} must be a whole number as a string`);
+  const n = BigInt(value);
+  if (n < min || n > U64_MAX) throw new BadTerms(`${name} is out of range`);
+  return n;
+};
+const addressOf = (value: unknown, name: string): Address => {
+  if (typeof value !== "string" || !isAddress(value)) throw new BadTerms(`${name} must be a public address (base58)`);
+  return address(value);
+};
+
+/** The terms a body carries, checked whole; throws BadTerms otherwise. */
+export function parseJoinTerms(text: string): JoinTerms {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    throw new BadTerms("the body is not JSON");
+  }
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw))
+    throw new BadTerms("the body is not a JSON object");
+  const body = raw as Record<string, unknown>;
+  const unknown = Object.keys(body).find((k) => !FIELDS.has(k));
+  if (unknown !== undefined) throw new BadTerms(`unknown field: ${unknown.slice(0, 32)}`);
+  if (body.side !== "yes" && body.side !== "no") throw new BadTerms("side must be yes or no");
+  if (body.turbo !== undefined && typeof body.turbo !== "boolean") throw new BadTerms("turbo must be true or false");
+  const bps = body.slippage_bps;
+  if (bps !== undefined && (typeof bps !== "number" || !Number.isInteger(bps) || bps < 0 || bps > 2_000))
+    throw new BadTerms("slippage_bps must be a whole number from 0 to 2000");
+  return {
+    wallet: addressOf(body.wallet, "wallet"),
+    campaign: addressOf(body.campaign, "campaign"),
+    side: body.side,
+    amount: u64(body.amount, "amount", 1n),
+    turbo: body.turbo === true,
+    slippageBps: bps as number | undefined,
+    expectedEntryTotal:
+      body.expected_entry_total === undefined ? undefined : u64(body.expected_entry_total, "expected_entry_total", 0n),
+  };
+}
+
+export type Prepare = (terms: JoinTerms) => Promise<PreparedJoin>;
+
+/** The SDK's preparation through `rpc`, the wallet a no-op signer: nothing here can sign. */
+export const sdkPrepare =
+  (rpc: SolanaRpc): Prepare =>
+  (t) =>
+    prepareJoin({
+      ...{ rpc, baker: createNoopSigner(t.wallet), campaign: t.campaign },
+      ...{ side: t.side === "yes" ? Side.Yes : Side.No, amount: t.amount, turbo: t.turbo },
+      ...{ slippageBps: t.slippageBps, expectedEntryTotal: t.expectedEntryTotal },
+    });
+
+const summaryOf = (s: Extract<PreparedJoin, { summary: unknown }>["summary"]) => ({
+  ...{ trusted: s.trusted, lines: s.lines, fee_payer: s.feePayer, signatures: s.signatures },
+  ...{ network_fee_at_most: s.networkFeeAtMost, lamports_at_most: s.lamportsAtMost, units_at_most: s.unitsAtMost },
+  priority_fee_at_most: s.priorityFeeAtMost,
+});
+const simulationOf = (s: Extract<PreparedJoin, { simulation: unknown }>["simulation"]) => ({
+  ...{ ok: s.ok, error_code: s.errorCode, error_name: s.errorName, error_message: s.errorMessage },
+  ...{ units_consumed: s.unitsConsumed, logs: s.logs.slice(0, 100) },
+});
+
+/** A preparation as JSON: fixed fields only, amounts as strings. */
+export function preparedBody(p: PreparedJoin): Record<string, unknown> {
+  if (p.stage === "check") {
+    const r = p.check.refusal;
+    return { ok: false, stage: "check", refusal: { code: r.code, name: r.errorName, message: r.message } };
+  }
+  if (p.stage === "funds") return { ok: false, stage: "funds", funds: p.funds };
+  if (p.stage === "simulation")
+    return { ok: false, stage: "simulation", simulation: simulationOf(p.simulation), summary: summaryOf(p.summary) };
+  const lifetime = (
+    p.message as unknown as { lifetimeConstraint?: { blockhash?: string; lastValidBlockHeight?: bigint } }
+  ).lifetimeConstraint;
+  const d = p.debit;
+  return {
+    ...{ ok: true, stage: "ready", transaction: getBase64EncodedWireTransaction(p.transaction), encoding: "base64" },
+    lifetime: {
+      blockhash: lifetime?.blockhash ?? null,
+      last_valid_block_height: lifetime?.lastValidBlockHeight ?? null,
+    },
+    ...{ expected_entry_total: p.expectedEntryTotal, min_return_bps: p.minReturnBps },
+    check: {
+      estimate_bps: p.check.estimateBps,
+      is_first: p.check.isFirst,
+      join_index: p.check.joinIndex,
+      turbo: p.check.turbo,
+    },
+    summary: summaryOf(p.summary),
+    simulation: simulationOf(p.simulation),
+    debit: {
+      ...{ amount: d.amount, turbo: d.turbo, rents: d.rents, network_fee: d.networkFee, total: d.total },
+      ...(d.usdc ? { usdc: d.usdc } : {}),
+    },
+  };
+}
