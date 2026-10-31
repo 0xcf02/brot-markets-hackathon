@@ -1,14 +1,14 @@
 ---
 title: Where we are
-description: Brot Markets is in its closed beta, the preview, with test tokens. The public launch on Solana mainnet is on November 17, 2026.
+description: Brot Markets is in its closed beta, the preview, with test tokens. The public launch date comes right after the code audit.
 image: /img/baked-impatient.webp
 caption: Baked, waiting for the oven. Tapping helps. It doesn't.
-infobox: Stage=Closed beta (the preview); Money in the preview=Test tokens, worth nothing; Public launch=November 17, 2026; Network at launch=Solana mainnet; Before launch=Security reviews
+infobox: Stage=Closed beta (the preview); Money in the preview=Test tokens, worth nothing; Public launch=Date announced after the code audit; Network at launch=Solana mainnet; Before launch=Code audit
 ---
 
 # Where we are
 
-> **In one bite:** the oven is on. The bread comes out on November 17.
+> **In one bite:** the oven is on. We'll say when the bread comes out as soon as the code audit is done.
 
 ## The preview
 
@@ -17,8 +17,8 @@ and break things, on purpose, with test tokens that are worth nothing. Every bug
 
 ## Launch
 
-The public launch is on **November 17, 2026, on Solana mainnet**, with real SOL. The program goes through security
-reviews before that. From launch day, the [Levain](../people/levain.md) program opens the first campaigns of our
+The public launch is on **Solana mainnet**, with real SOL. The program goes through a code audit first, and we'll
+announce the launch date as soon as it is done, very soon. From launch day, the [Levain](../people/levain.md) program opens the first campaigns of our
 founding creators for free.
 
 ## What changes after launch

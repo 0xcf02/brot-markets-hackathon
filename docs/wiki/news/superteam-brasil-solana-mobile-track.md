@@ -36,7 +36,7 @@ the wallet is already there."
 
 ## What's next
 
-Mainnet launch on November 17, 2026, and [Levain](../people/levain.md), the founding-creators program.
+Closed beta now, mainnet launch right after the code audit, and [Levain](../people/levain.md), the founding-creators program.
 
 ## Correction
 

@@ -34,8 +34,8 @@ conversations open with projects and creators was the goal, and that is what we 
 
 ## What's next
 
-Mainnet launch on November 17, 2026. The first creators come in through [Levain](../people/levain.md), with free
-campaigns until March 16, 2027. Baked has asked to cover the launch in person. Request pending.
+Closed beta now; the mainnet launch date comes right after the code audit. The first creators come in through [Levain](../people/levain.md), with free
+campaigns for 120 days from launch. Baked has asked to cover the launch in person. Request pending.
 
 ## Correction
 

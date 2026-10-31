@@ -22,8 +22,8 @@ As imagens ficam em `docs-site/img/` (WebP de até 480 px, convertidos dos desen
 - **Em inglês**, na voz do X: seco, curto, debochado. O formato imita a Wikipédia ("From Brotpedia, the free
   encyclopedia nobody can edit", caixa de informações, "Did you know...").
 - **Cada número é um que a /welcome já mostra ao público:** faixas Loaf/Batch/Bakery (US$500, 2.500 e 10.000 em SOL),
-  US$425 do Loaf no pote, criador com 1% a 1,5% das entradas, 10% do lado perdedor, Levain de 17/11/2026 a 16/03/2027
-  com 5 Loaf e 1 Batch, lançamento no mainnet em 17/11/2026.
+  US$425 do Loaf no pote, criador com 1% a 1,5% das entradas, 10% do lado perdedor, Levain por 120 dias a partir do lançamento
+  com 5 Loaf e 1 Batch, lançamento no mainnet com data anunciada depois da auditoria do código.
 - **Nunca:** "bet" (só para dizer que não usamos), "devnet" (é "the preview"), "open source", token, airdrop,
   governança, nomes de sócios ou parceiros, números de uso.
 - **Os papers** (Roll, Baguette, Pullman) aparecem como "in the oven". Entram quando forem atualizados pela spec do

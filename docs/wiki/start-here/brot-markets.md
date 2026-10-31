@@ -3,7 +3,7 @@ title: Brot Markets
 description: Brot Markets runs on-chain campaigns on Solana. A YES or NO question, a pot in SOL, and the chain reads the answer.
 image: /img/brot-loaf-mark.webp
 caption: The plain loaf. The symbol. No face, no legs, no opinions.
-infobox: Type=Prediction market for [on-chain campaigns](../how-it-works/on-chain-campaign.md); Chain=Solana; Currency=SOL; Oracle=[The chain](../how-it-works/the-chain.md); Mascot=[Baked](../people/baked.md); Launch=November 17, 2026, Solana mainnet; Slogan=Proof > Promises
+infobox: Type=Prediction market for [on-chain campaigns](../how-it-works/on-chain-campaign.md); Chain=Solana; Currency=SOL; Oracle=[The chain](../how-it-works/the-chain.md); Mascot=[Baked](../people/baked.md); Launch=After the code audit, on Solana mainnet; date to be announced; Slogan=Proof > Promises
 ---
 
 # Brot Markets

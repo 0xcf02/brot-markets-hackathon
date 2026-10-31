@@ -41,7 +41,7 @@ Baked's notes from those ten days fill one page. It says "they are typing" and h
 
 ## What's next
 
-The closed beta is running, and the public launch on Solana mainnet is on November 17, 2026. See
+The closed beta is running, and the public launch date on Solana mainnet comes right after the code audit. See
 [Where we are](../start-here/where-we-are.md). Baked has set three alarms for that one.
 
 ## Editor's note
