@@ -13,8 +13,9 @@
  *          LEDGER_RECORD_SIGNERS (the team wallets whose signed records and requests the panel's routes accept) and
  *          LEDGER_VOUCHER_AUTHORITY (the one wallet that may read a voucher batch's lines to load them), and since its
  *          fix round LEDGER_PANEL_TOKEN, the panel routes' own token, refused when it equals LEDGER_ADMIN_TOKEN.
- * Version: 0.3.1 (Sprint 33's fix round: the panel's token; 0.3.0, the record signers, the voucher authority)
- * Sprint:  31 (the ledger service); 32; 33
+ *          Since Sprint 38, LEDGER_KEYS_ENABLED: the API keys' file and routes, off unless exactly `on`.
+ * Version: 0.4.0 (Sprint 38: the keys' switch; 0.3.1, Sprint 33's fix round: the panel's token)
+ * Sprint:  31 (the ledger service); 32; 33; 38
  */
 import { readFileSync } from "node:fs";
 import { isAddress } from "@solana/kit";
@@ -60,6 +61,8 @@ export type LedgerConfig = {
   recordSigners: readonly string[];
   /** The voucher authority's wallet, the one signer of a voucher batch's read (Sprint 33); null: that read is off. */
   voucherAuthority: string | null;
+  /** Sprint 38: the API keys' file and routes (keys/); on only when LEDGER_KEYS_ENABLED is exactly `on`. */
+  keysEnabled: boolean;
 };
 
 type Env = Record<string, string | undefined>;
@@ -149,5 +152,6 @@ export function loadLedgerConfig(
     indexerPath: env.LEDGER_INDEXER_PATH?.trim() || null,
     recordSigners: addresses(env.LEDGER_RECORD_SIGNERS, "LEDGER_RECORD_SIGNERS"),
     voucherAuthority: addresses(env.LEDGER_VOUCHER_AUTHORITY, "LEDGER_VOUCHER_AUTHORITY")[0] ?? null,
+    keysEnabled: env.LEDGER_KEYS_ENABLED === "on",
   };
 }
