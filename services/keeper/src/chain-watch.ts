@@ -19,7 +19,7 @@ import type { Alerter } from "./alert";
 import type { OpenCampaign } from "./campaigns";
 import type { ChainView } from "./chain";
 import type { AttemptResult } from "./resolve";
-import { closable, settlementDue, shareDue } from "./settle-plan";
+import { closable, settlementDue, shareDue, shareOpen } from "./settle-plan";
 import { escrowRentLow } from "./usdc-fee-vault-watch";
 import {
   contestsOpened,
@@ -43,7 +43,7 @@ export const DEFAULT_IDLE: IdleLimits = { resolvableMs: 10 * 60_000, settlingMs:
 export function hasSettlementWork(c: Campaign, now: bigint): boolean {
   if (!settlementDue(c, now)) return false;
   if (c.status !== Status.Settled) return true; // an ended window (tally, finalize) or open entries
-  return closable(c) || !c.feeCollected || !c.prizeSettled || (!c.creatorShareSettled && shareDue(c));
+  return closable(c) || !c.feeCollected || !c.prizeSettled || (shareOpen(c) && shareDue(c));
 }
 
 /** Everything a settlement step changes; `event_seq` alone misses a reserved share (it emits no event). */
@@ -57,6 +57,8 @@ const fingerprint = (c: Campaign) =>
     c.prizeSettled,
     c.creatorShareSettled,
     c.creatorShareReserved,
+    c.coCreatorShareSettled,
+    c.coCreatorShareReserved,
     c.sealedFeesOpen,
     c.contestStage,
   ].join(":");
@@ -140,7 +142,7 @@ export function createChainWatch(
         ...stage2Ending(view.campaigns, now),
         ...sealedFindings(view),
         ...idleFindings(view, attempts, keeperSettles),
-        escrowRentLow(view.feeVault, view.config),
+        escrowRentLow(view.feeVault, view.config, view.rents),
       ];
       const emitted: Finding[] = [];
       for (const finding of rules) {

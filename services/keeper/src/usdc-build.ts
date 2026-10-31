@@ -4,10 +4,12 @@
  *          holds, and the escrow slots for each recipient whose ATA is frozen or given away (Sprint 29b), never an
  *          account the keeper chooses: every wallet is the step's stored one. `payoutsOf` names who a step pays, and
  *          from which source (the campaign, or the voucher), so the caller reads their ATAs first.
- * Version: 0.1.0
+ *          `payoutsDue` says who a step pays now, by the campaign's flags (the co-creator's part its own).
+ * Version: 0.2.0 (Sprint 37's fix round: `payoutsDue`)
  * Sprint:  37 (lane s37a)
  */
 import type { Address } from "@solana/kit";
+import { splitShare, type Campaign } from "@brot/sdk/read";
 import {
   buildCloseCampaign,
   buildCollectFee,
@@ -48,6 +50,19 @@ export function payoutsOf(step: Step): Payout[] {
     default:
       return [];
   }
+}
+
+/**
+ * Who `step` pays now, by the campaign's stored flags (Sprint 37's fix round, the diff-audit's S37A-03): a creator
+ * share pays only a part above zero not settled yet (`splitShare` of the stored share and split), so an escrow slot or
+ * a hold is never asked for a part the program will not route; every other step pays its stored wallets.
+ */
+export function payoutsDue(step: Step, c: Campaign): Payout[] {
+  if (step.kind !== "creatorShare") return payoutsOf(step);
+  const parts = splitShare(c.creatorShare, c.coCreatorShareBps);
+  const mine = !c.creatorShareSettled && parts.creator > 0n ? [step.creator] : [];
+  const theirs = step.coCreator && !c.coCreatorShareSettled && parts.coCreator > 0n ? [step.coCreator] : [];
+  return [...mine, ...theirs].map((wallet) => ({ wallet, source: step.campaign }));
 }
 
 /**

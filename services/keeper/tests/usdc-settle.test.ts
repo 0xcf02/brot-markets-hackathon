@@ -1,11 +1,11 @@
 /**
  * Purpose: the keeper settles a USDC campaign on the program (Sprint 37, lane s37a; Sprint 29's open items 1 to 3,
  *          Sprint 29b's open item 1), on LiteSVM with Sprint 29's test mint: every step with its token tail; the
- *          `settle_entry` batches at most 6 a transaction; a missing ATA opened by the keeper's wallet only because the
- *          program would hold its payout back, which then lands in it; a frozen ATA's payout moved into its escrow and
+ *          `settle_entry` batches at most 6 a transaction; a missing ATA never opened by the keeper: its payout held, not
+ *          sent as a reserve, until its owner opens it, then paid and the campaign closed; a frozen ATA's payout moved into its escrow and
  *          a given-away one's too, each alone in its transaction; the campaign closed; the frozen escrow released once
  *          its ATA is thawed, the given-away one left waiting; and the USDC sweep once the fee recipient's ATA exists.
- * Version: 0.1.0
+ * Version: 0.2.0 (Sprint 37's fix round: the keeper never opens an ATA)
  * Sprint:  37 (lane s37a). Needs target/deploy/brot_markets.so.
  */
 import { describe, expect, test } from "bun:test";
@@ -15,7 +15,7 @@ import { readCampaign, readConfig } from "../../../tests/brot/flows";
 import { resolveNo } from "../../../tests/brot/free-openings";
 import { escrowPda, giveAway } from "../../../tests/brot/escrow-kit";
 import * as P from "../../../tests/brot/program";
-import { balance, expectOk, fundedWallet, setTime } from "../../../tests/brot/setup";
+import { expectOk, fundedWallet, setTime } from "../../../tests/brot/setup";
 import { joinUsdc, openUsdc, USD, usdcBaker, fundUsdc } from "../../../tests/brot/usdc-support";
 import {
   ataOf,
@@ -31,7 +31,7 @@ import { landedEvents, usdcContext, usdcKeeperWorld } from "./kit/usdc-world";
 const STAKE = 100n * USD;
 
 describe("the keeper settles a USDC campaign", () => {
-  test("token tails, batches of 6, a missing ATA opened, frozen and given-away payouts escrowed alone, released on thaw", async () => {
+  test("token tails, batches of 6, a missing ATA held until opened, frozen and given-away payouts escrowed alone", async () => {
     const w = await usdcKeeperWorld();
     const opened = await openUsdc(w);
     expectOk(opened.sent);
@@ -58,7 +58,18 @@ describe("the keeper settles a USDC campaign", () => {
     expect((await runCycle(ctx, false)).settle).toMatchObject({ refused: 0, failed: 0 }); // the tallies
     setTime(w.client, (readCampaign(w, campaign).review_ends_at as bigint) + 1n);
     const from = w.sent.length;
-    for (let i = 0; i < 3 && w.client.svm.getAccount(campaign).exists; i++) await runCycle(ctx, false);
+    for (let i = 0; i < 3; i++) await runCycle(ctx, false);
+    // The missing ATA: never opened by the keeper; its payout held (one simulation, then only the ATA re-read each
+    // cycle), never sent as a reserve, so the campaign waits for it.
+    const missingStep = `settleEntry:${campaign}:${missing.address}`;
+    expect(logs.filter(([e, f]) => e === "payout-held" && f.step === missingStep).length).toBe(1);
+    expect(w.client.svm.getAccount(await ata(missing)).exists).toBe(false);
+    expect(before.keeper - w.client.svm.getBalance(w.keeper.address)! < TOKEN_RENT).toBe(true);
+    expect((await landedEvents(w, from)).flat().some((e) => e.name === "PayoutReserved")).toBe(false);
+    expect(readCampaign(w, campaign).entries_open).toBe(1);
+    // The recipient opens its ATA: the next cycle pays it, and the campaign closes.
+    await fundUsdc(w, missing.address, 0n);
+    for (let i = 0; i < 2 && w.client.svm.getAccount(campaign).exists; i++) await runCycle(ctx, false);
     expect(w.client.svm.getAccount(campaign).exists).toBe(false); // finalized, paid and closed
     // The frozen loser, owed nothing: its escrow slots refused (`TokenTailNotExpected`), then settled without them.
     const loserStep = `settleEntry:${campaign}:${w.baker.address}`;
@@ -70,11 +81,8 @@ describe("the keeper settles a USDC campaign", () => {
     const paid = tokenBalance(w, await ata(winners[0]!)) - before.usable;
     expect(paid > STAKE).toBe(true);
     for (const winner of winners) expect(tokenBalance(w, await ata(winner))).toBe(before.usable + paid);
-    // The missing ATA was opened by the keeper's wallet (its rent), and the payout landed in it.
+    // The payout landed in the ATA its owner opened.
     expect(tokenBalance(w, await ata(missing))).toBe(paid);
-    expect(balance(w, await ata(missing))).toBe(TOKEN_RENT);
-    expect(logs.some(([e, f]) => e === "settle-landed" && String(f.step).startsWith("ataCreate:"))).toBe(true);
-    expect(before.keeper - w.client.svm.getBalance(w.keeper.address)! >= TOKEN_RENT).toBe(true);
     // The frozen and the given-away payouts moved into their escrows; their ATAs got nothing.
     const [frozenEscrow, givenEscrow] = [
       await escrowPda(campaign, frozen.address, w.mint),

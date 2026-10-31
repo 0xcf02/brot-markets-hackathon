@@ -6,7 +6,7 @@
  *          never sinks the others; then sets the compute limit from the simulation and the priority fee from
  *          `getRecentPrioritizationFees`, and sends through the gated path of send.ts. A dry run stops after the
  *          simulation. Each instruction gets one result.
- * Version: 0.1.1 (Sprint 16: each refused or failed item carries the program's error code)
+ * Version: 0.1.2 (Sprint 37: each landed item carries its simulated events; 0.1.1, Sprint 16: the error code)
  * Sprint:  07 carry-over (Sprint 06 DoD: transaction landing, "drop the failing instruction"); 16 (lane L16P)
  *
  * The keeper chooses no destination: every instruction comes from the SDK's builders with the addresses stored on
@@ -48,6 +48,8 @@ export type ItemResult = {
   signature?: string;
   /** The program's custom error of a refused or failed item, when it is one (the settlement's invariant alert). */
   code?: number | null;
+  /** Sprint 37: a landed or would-send item's events in its passing simulation, by name (a reserve says `PayoutReserved`). */
+  events?: string[];
 };
 
 /** The wire limit of a version-0 transaction. */
@@ -123,6 +125,13 @@ async function settleOnPassing(
 }
 
 const meta = (item: Item) => ({ key: item.key, kind: item.kind });
+/** The names of the events instruction `i` emitted in `sim` (simulated without the budget instructions). */
+const eventsAt = (sim: Simulation, i: number) =>
+  sim.events.filter((e) => Number(e.key.ixIndex) === i).map((e) => e.name as string);
+
+/** A landed item whose only effect was to hold its payout back (`PayoutReserved`): no progress (Sprint 37). */
+export const reservedOnly = (r: ItemResult) =>
+  (r.events?.length ?? 0) > 0 && r.events!.every((name) => name === "PayoutReserved");
 
 /** The recent fees on what every instruction writes; an RPC error means none known, so the floor applies. */
 async function recentFees(ctx: LandingContext, ixs: Instruction[]): Promise<bigint[]> {
@@ -158,14 +167,15 @@ export async function landItems(ctx: LandingContext, items: readonly Item[]): Pr
     const sim = await settleOnPassing(ctx, live, await latestLifetime(ctx.rpc), results);
     if (!sim || live.length === 0) continue;
     if (ctx.dryRun) {
-      for (const item of live) results.push({ ...meta(item), outcome: "wouldSend", detail: null });
+      for (const [i, item] of live.entries())
+        results.push({ ...meta(item), outcome: "wouldSend", detail: null, events: eventsAt(sim, i) });
       continue;
     }
     const landed = await sendPassing(ctx, live, sim);
-    for (const item of live) {
+    for (const [i, item] of live.entries()) {
       results.push(
         landed.ok
-          ? { ...meta(item), outcome: "landed", detail: null, signature: landed.signature }
+          ? { ...meta(item), outcome: "landed", detail: null, signature: landed.signature, events: eventsAt(sim, i) }
           : {
               ...meta(item),
               outcome: "failed",

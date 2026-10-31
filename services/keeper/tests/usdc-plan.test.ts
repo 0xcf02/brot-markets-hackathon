@@ -3,15 +3,14 @@
  *          it; the recipients that go alone (escrowed, or whose ATA changed between reads, or refused for their escrow
  *          slots); every USDC step built with its token tail and, when asked, its escrow slots; the batch capped at 6
  *          (7 `settle_entry` with their tails exceed 1,232 bytes, 6 fit); a stored co-creator passed to the creator
- *          share; who a voucher's reclaim pays; the escrows' rent alert; the indexer's URL and its owed escrows read as
- *          hints. No cluster: the indexer is a local server on 127.0.0.1:4261.
- * Version: 0.1.0
+ *          share; who a voucher's reclaim pays; the indexer's URL, loopback, required by a settling keeper once the
+ *          config has a USDC mint (the fix round). The rest of the fix round's rules: usdc-fix.test.ts.
+ * Version: 0.1.1 (Sprint 37's fix round)
  * Sprint:  37 (lane s37a)
  */
 import { describe, expect, test } from "bun:test";
 import { address, createNoopSigner, getAddressEncoder, type Address } from "@solana/kit";
 import {
-  ESCROW_RENT_FLOOR,
   SPL_TOKEN_PROGRAM_ID,
   SYSTEM_PROGRAM_ID,
   SettleMode,
@@ -25,8 +24,7 @@ import { loadConfig } from "../src/config";
 import { wireSize, TX_BYTES } from "../src/landing";
 import { planCampaign, type Step } from "../src/settle-plan";
 import { buildUsdcStep, payoutsOf } from "../src/usdc-build";
-import { seedFromIndexer } from "../src/usdc-escrows";
-import { escrowRentLow, FEE_VAULT_RENT } from "../src/usdc-fee-vault-watch";
+import { requireIndexer } from "../src/usdc-escrows";
 import { holdsRole } from "../src/reclaim-usdc";
 import { USDC_SETTLE_BATCH, usdcLanding } from "../src/settle-usdc";
 import { createUsdcState, flipped, observe } from "../src/usdc-state";
@@ -141,41 +139,18 @@ describe("a USDC step's accounts", () => {
   });
 });
 
-describe("the escrows' rent and the indexer's escrows", () => {
-  test("escrow_rent_low below the floor above the fee vault's minimum, only once the config has a USDC mint", () => {
-    const usdc = configWith({ usdcMint: MINT });
-    const vault = (spare: bigint) => ({ lamports: FEE_VAULT_RENT + spare });
-    expect(escrowRentLow(vault(ESCROW_RENT_FLOOR), usdc)).toBeNull();
-    expect(escrowRentLow(vault(ESCROW_RENT_FLOOR - 1n), usdc)?.kind).toBe("escrow_rent_low");
-    expect(escrowRentLow(vault(0n), configWith())).toBeNull(); // no mint: no escrow can be opened
-    expect(escrowRentLow(null, usdc)).toBeNull();
-  });
-
-  test("KEEPER_INDEXER_URL must be loopback; absent, the keeper reads no escrow from it", () => {
+describe("the indexer's URL", () => {
+  test("KEEPER_INDEXER_URL must be loopback; a settling keeper on a USDC config refuses to start without it", () => {
     const base = { KEEPER_RPC_URL: "https://rpc.invalid/key", KEEPER_KEYPAIR: "/k.json" };
     expect(loadConfig(base).indexerUrl).toBeUndefined();
     expect(loadConfig({ ...base, KEEPER_INDEXER_URL: "http://127.0.0.1:4220" }).indexerUrl).toBe(
       "http://127.0.0.1:4220",
     );
     expect(() => loadConfig({ ...base, KEEPER_INDEXER_URL: "http://indexer.example:4220" })).toThrow("loopback");
-  });
-
-  test("the indexer's owed escrows are hints: every field an address or the row is skipped; a failure is logged", async () => {
-    const rows = [
-      { escrow: KEY(1), source: KEY(2), recipient: KEY(3), mint: MINT },
-      { escrow: "not an address", source: KEY(2), recipient: KEY(3), mint: MINT },
-      { escrow: KEY(4), source: KEY(2), recipient: 7, mint: MINT },
-    ];
-    const server = Bun.serve({ hostname: "127.0.0.1", port: 4261, fetch: () => Response.json({ items: rows }) });
-    try {
-      const state = createUsdcState();
-      expect(await seedFromIndexer(state, "http://127.0.0.1:4261")).toBe(1);
-      expect([...state.escrows.entries()]).toEqual([[KEY(1), { source: KEY(2), recipient: KEY(3), mint: MINT }]]);
-    } finally {
-      server.stop(true);
-    }
-    const logged: string[] = [];
-    expect(await seedFromIndexer(createUsdcState(), "http://127.0.0.1:4262", (e) => void logged.push(e))).toBe(0);
-    expect(logged).toEqual(["escrows-indexer-failed"]);
+    expect(() => requireIndexer(true, MINT, undefined)).toThrow("KEEPER_INDEXER_URL");
+    expect(() => requireIndexer(true, MINT, "http://127.0.0.1:4201")).not.toThrow();
+    expect(() => requireIndexer(false, MINT, undefined)).not.toThrow();
+    expect(() => requireIndexer(true, "11111111111111111111111111111111", undefined)).not.toThrow();
+    expect(() => requireIndexer(true, null, undefined)).not.toThrow();
   });
 });

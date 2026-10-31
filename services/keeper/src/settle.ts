@@ -31,7 +31,7 @@ import type { Backoff, DailyClock } from "./backoff";
 import { withRetry } from "./backoff";
 import { listEntries, listSealedFees, type OpenCampaign } from "./campaigns";
 import type { ChainView } from "./chain";
-import { landItems, type Item, type ItemResult, type LandingContext } from "./landing";
+import { landItems, reservedOnly, type Item, type ItemResult, type LandingContext } from "./landing";
 import { log as journal } from "./log";
 import { alertInvariants, type InvariantAlerts } from "./settle-alert";
 import {
@@ -40,6 +40,7 @@ import {
   needsSealed,
   pendingOf,
   planCampaign,
+  shareReserved,
   stepKey,
   type Pending,
   type Step,
@@ -145,7 +146,7 @@ async function settleOne(ctx: SettleContext, first: OpenCampaign, chainNow: bigi
         : null;
     const claimKey = `claim:${current.address}`;
     // The daily clock starts only once a reserve is seen (its first sighting waits a day, backoff.ts).
-    const claimDue = current.campaign.creatorShareReserved > 0n && ctx.claims.due(claimKey, wall());
+    const claimDue = shareReserved(current.campaign) && ctx.claims.due(claimKey, wall());
     const steps = [
       ...planCampaign(current, entries, chainNow, claimDue, sealed),
       ...sponsorPrizeSteps(current, prizes),
@@ -160,7 +161,8 @@ async function settleOne(ctx: SettleContext, first: OpenCampaign, chainNow: bigi
         : await landItems(ctx.landing, (await Promise.all(eligible.map((s) => buildStep(s, ctx.v5)))).filter(isItem));
     record(ctx, report, results);
     alertInvariants(ctx.invariants, current.address, results);
-    if (!results.some((result) => result.outcome === "landed")) return;
+    // A landed reserve (`PayoutReserved` only) moved nothing: no progress, no new round (Sprint 37's fix round).
+    if (!results.some((result) => result.outcome === "landed" && !reservedOnly(result))) return;
     at = await reread(rpc, current.address);
   }
 }

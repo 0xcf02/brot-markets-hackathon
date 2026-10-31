@@ -1,31 +1,34 @@
 /**
- * Purpose: one settlement round of a USDC campaign (V5-PROGRAM-SPEC 1.0.10 §5.13; Sprint 29's open items 1 to 3 and
+ * Purpose: one settlement round of a USDC campaign (V5-PROGRAM-SPEC 1.0.10 §5.13; Sprint 29's open items 1 and 2 and
  *          Sprint 29b's open item 1, built in Sprint 37 lane s37a). The campaign's mint is read from its token vault
- *          (`["vault_token", campaign]`, the mint it opened with), then every recipient's ATA before anything is built:
- *          - a missing ATA whose payout the program would hold back (its simulation emits `PayoutReserved`) is opened
- *            first, paid by the keeper's wallet, so the payout lands instead of being reserved again each cycle;
+ *          (`["vault_token", campaign]`, the mint it opened with), then the ATA of every wallet a step pays now
+ *          (usdc-build.ts's `payoutsDue`: a creator share only its parts above zero not yet settled), before anything
+ *          is built:
+ *          - a missing ATA: the keeper never opens one [FD 2026-10-31, Ronaldo; to review with the partners]. A step
+ *            whose simulation would only hold the payout back (`PayoutReserved`) is held, not sent, and while the ATA
+ *            stays missing it is neither sent nor simulated again: each cycle's batched read re-checks the ATA, and the
+ *            step is sent once it exists (the recipient, or anyone, opens it). A missing ATA owed nothing is settled;
  *          - a frozen or given-away ATA takes the escrow slots, and its step goes alone;
- *          - a recipient that may flip its ATA's owner goes alone too (state.ts);
+ *          - a recipient that may flip its ATA's owner goes alone too (usdc-state.ts);
  *          - every other step is landed in batches of at most `USDC_SETTLE_BATCH` (6 `settle_entry`, Sprint 29's
  *            measure: bytes, not compute, limit a USDC batch; 12 in SOL).
- *          A payout landed into an escrow is remembered for its release (escrows.ts). SOL campaigns never come here.
- * Version: 0.1.0
+ *          A landed reserve (the ATA closed between the read and the landing) is held the same way and is no progress
+ *          (settle.ts). A payout landed into an escrow is remembered for its release. SOL campaigns never come here.
+ * Version: 0.2.0 (Sprint 37's fix round: no ATA opening, the held payouts, the co-creator's part, refusals by code)
  * Sprint:  37 (lane s37a)
  */
 import type { Address } from "@solana/kit";
-import { escrowAddress, vaultTokenAddress } from "@brot/sdk/read";
-import { ataAddress } from "@brot/sdk/tx";
 
-import { fetchMany } from "./chain";
 import type { OpenCampaign } from "./campaigns";
-import { landItems, type Item, type ItemResult, type LandingContext } from "./landing";
+import { landItems, reservedOnly, type Item, type ItemResult, type LandingContext } from "./landing";
 import { log as journal } from "./log";
 import type { SettleContext } from "./settle";
 import type { Step } from "./settle-plan";
-import { buildUsdcStep, payoutsOf } from "./usdc-build";
-import { ESCROW_SLOT_REFUSALS, landAlone, openAtas, reservedIn, simulated } from "./usdc-land";
-import { createUsdcState, flipped, observe, type UsdcState } from "./usdc-state";
-import { mintOf, payeeOf, type Payee } from "./usdc-token";
+import { buildUsdcStep, payoutsDue, type Payout } from "./usdc-build";
+import { landAlone, reservedIn, simulated, slotRefusal, TAIL_NOT_EXPECTED } from "./usdc-land";
+import { holderMint, payeesOf, rememberEscrows, type Moved } from "./usdc-read";
+import { createUsdcState, flipped, hold, observe, type UsdcState } from "./usdc-state";
+import type { Payee } from "./usdc-token";
 
 /** `settle_entry` per USDC transaction, at most: 6 fit 1,232 bytes with the budget instructions, 7 do not (Sprint 29). */
 export const USDC_SETTLE_BATCH = 6;
@@ -36,41 +39,29 @@ export const usdcLanding = (landing: LandingContext): LandingContext => ({
   batchMax: Math.min(landing.batchMax, USDC_SETTLE_BATCH),
 });
 
-/** The mint a campaign's or a voucher's token vault holds, or null when it has none (not a USDC holder). */
-export async function holderMint(ctx: SettleContext, holder: Address): Promise<Address | null> {
-  const at = await vaultTokenAddress(holder);
-  const { accounts } = await fetchMany(ctx.landing.rpc, [at]);
-  return mintOf(accounts.get(at) ?? null);
-}
+type Planned = { step: Step; due: Payout[]; item: Item };
 
-/** Each wallet's payee, read at its ATA of `mint`. */
-export async function payeesOf(ctx: SettleContext, wallets: readonly Address[], mint: Address) {
-  const atas = await Promise.all(wallets.map((wallet) => ataAddress(wallet, mint)));
-  const { accounts } = await fetchMany(ctx.landing.rpc, atas);
-  return new Map<string, Payee>(wallets.map((w, i) => [w, payeeOf(accounts.get(atas[i]!) ?? null, w, mint)]));
-}
-
-/** An item sent with escrow slots: the step and the wallets whose payout moves into their escrow. */
-type Moved = { step: Step; escrow: ReadonlySet<string> };
-
-/** Remembers the escrows that landed items moved units into, for their release. */
-export async function rememberEscrows(
-  state: UsdcState,
-  mint: Address,
-  results: readonly ItemResult[],
-  moved: Map<string, Moved>,
-) {
-  for (const result of results) {
-    const sent = moved.get(result.key);
-    if (result.outcome !== "landed" || !sent) continue;
-    for (const { wallet, source } of payoutsOf(sent.step)) {
-      if (sent.escrow.has(wallet))
-        state.escrows.set(await escrowAddress(source, wallet, mint), { source, recipient: wallet, mint });
-    }
+/**
+ * True when `item` must wait for a missing ATA: held before and still missing (no simulation), or its simulation
+ * holds a missing ATA's payout back. A step whose missing ATAs are owed nothing goes ahead.
+ */
+async function heldBack(ctx: SettleContext, state: UsdcState, p: Planned, payees: Map<string, Payee>) {
+  const missing = p.due.filter((d) => payees.get(d.wallet) === "reserve").map((d) => d.wallet as string);
+  const waiting = state.held.get(p.item.key);
+  if (missing.length === 0) {
+    state.held.delete(p.item.key);
+    return false;
   }
+  if (waiting && waiting.every((w) => payees.get(w) === "reserve")) return true;
+  const reserved = reservedIn(await simulated(ctx, [p.item.ix]));
+  const held = missing.filter((w) => reserved.has(w));
+  if (held.length === 0) return false;
+  hold(state, p.item.key, held);
+  (ctx.log ?? journal)("payout-held", { step: p.item.key, detail: "the recipient's ATA is missing: it waits" });
+  return true;
 }
 
-/** The round's steps of `at`, a USDC campaign, landed; one result per item sent, ATA openings included. */
+/** The round's steps of `at`, a USDC campaign, landed; one result per item sent. */
 export async function landUsdc(ctx: SettleContext, at: OpenCampaign, steps: readonly Step[]): Promise<ItemResult[]> {
   const state = ctx.usdc ?? createUsdcState();
   const mint = await holderMint(ctx, at.address);
@@ -78,41 +69,36 @@ export async function landUsdc(ctx: SettleContext, at: OpenCampaign, steps: read
     (ctx.log ?? journal)("usdc-no-vault", { campaign: at.address, detail: "no token vault: nothing built" });
     return [];
   }
-  const wallets = [...new Set(steps.flatMap((step) => payoutsOf(step).map((p) => p.wallet)))];
-  const payees = await payeesOf(ctx, wallets, mint);
-  const results = await openOwed(ctx, steps, mint, payees);
-  const byKey = new Map<string, Step>();
+  const dues = steps.map((step) => payoutsDue(step, at.campaign));
+  const payees = await payeesOf(ctx, [...new Set(dues.flat().map((d) => d.wallet))], mint);
+  const byKey = new Map<string, Planned>();
   const moved = new Map<string, Moved>();
-  const batch: Item[] = [];
-  const alone: { step: Step; item: Item }[] = [];
-  for (const step of steps) {
-    const payouts = payoutsOf(step);
-    const goesAlone = payouts.map((p) => observe(state, p.source, p.wallet, payees.get(p.wallet)!)).some(Boolean);
-    const escrow = new Set(payouts.filter((p) => payees.get(p.wallet) === "escrow").map((p) => p.wallet as string));
-    const item = await buildUsdcStep(step, mint, escrow);
-    byKey.set(item.key, step);
-    if (escrow.size > 0) moved.set(item.key, { step, escrow });
-    if (goesAlone) alone.push({ step, item });
-    else batch.push(item);
+  const [batch, alone]: [Item[], Planned[]] = [[], []];
+  for (const [i, step] of steps.entries()) {
+    const due = dues[i]!;
+    const escrow = new Set(due.filter((d) => payees.get(d.wallet) === "escrow").map((d) => d.wallet as string));
+    const planned = { step, due, item: await buildUsdcStep(step, mint, escrow) };
+    if (await heldBack(ctx, state, planned, payees)) continue;
+    byKey.set(planned.item.key, planned);
+    if (escrow.size > 0) moved.set(planned.item.key, { step, escrow });
+    if (due.map((d) => observe(state, d.source, d.wallet, payees.get(d.wallet)!)).some(Boolean)) alone.push(planned);
+    else batch.push(planned.item);
   }
-  if (batch.length > 0) {
-    const batched = await landItems(usdcLanding(ctx.landing), batch);
-    results.push(...batched);
-    for (const r of batched) {
-      if (r.outcome !== "refused" || !ESCROW_SLOT_REFUSALS.has(r.detail ?? "")) continue;
-      for (const p of payoutsOf(byKey.get(r.key)!)) flipped(state, p.source, p.wallet);
-    }
+  const results: ItemResult[] = batch.length > 0 ? await landItems(usdcLanding(ctx.landing), batch) : [];
+  for (const r of results) {
+    if (slotRefusal(r) !== null) for (const d of byKey.get(r.key)!.due) flipped(state, d.source, d.wallet);
   }
-  for (const { step, item } of alone) {
-    const retry = async (refusal: string): Promise<Item | null> => {
-      for (const p of payoutsOf(step)) flipped(state, p.source, p.wallet);
-      if (refusal === "TokenTailNotExpected") {
+  for (const planned of alone) {
+    const { step, due, item } = planned;
+    const retry = async (code: number): Promise<Item | null> => {
+      for (const d of due) flipped(state, d.source, d.wallet);
+      if (code === TAIL_NOT_EXPECTED) {
         moved.delete(item.key);
         return buildUsdcStep(step, mint, new Set());
       }
       const fresh = await payeesOf(
         ctx,
-        payoutsOf(step).map((p) => p.wallet),
+        due.map((d) => d.wallet),
         mint,
       );
       const escrow = new Set([...fresh].filter(([, payee]) => payee === "escrow").map(([wallet]) => wallet));
@@ -122,22 +108,11 @@ export async function landUsdc(ctx: SettleContext, at: OpenCampaign, steps: read
     };
     results.push(...(await landAlone(ctx, item, retry)));
   }
+  // A landed reserve (the ATA closed after the read) waits like a held one: it moved nothing.
+  for (const r of results) if (r.outcome === "landed" && reservedOnly(r)) hold(state, r.key, walletsOf(byKey, r.key));
   await rememberEscrows(state, mint, results, moved);
   return results;
 }
 
-/**
- * Opens the missing ATAs of the payouts the program would hold back: each step with a recipient whose ATA is missing
- * is simulated, and only a `PayoutReserved` it emits (a payout above zero) opens that ATA, never one for nothing owed.
- */
-async function openOwed(ctx: SettleContext, steps: readonly Step[], mint: Address, payees: Map<string, Payee>) {
-  const owed = new Set<Address>();
-  for (const step of steps.filter((s) => payoutsOf(s).some((p) => payees.get(p.wallet) === "reserve"))) {
-    const sim = await simulated(ctx, [(await buildUsdcStep(step, mint, new Set())).ix]);
-    for (const wallet of reservedIn(sim)) if (payees.get(wallet) === "reserve") owed.add(wallet as Address);
-  }
-  if (owed.size === 0) return [] as ItemResult[];
-  const opened = await openAtas(ctx, owed, mint);
-  for (const wallet of opened.opened) payees.set(wallet, "usable");
-  return [...opened.results];
-}
+const walletsOf = (byKey: Map<string, Planned>, key: string): Address[] =>
+  (byKey.get(key)?.due ?? []).map((d) => d.wallet);

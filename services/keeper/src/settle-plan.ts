@@ -26,6 +26,7 @@
  */
 import type { Address } from "@solana/kit";
 import {
+  Currency,
   ESCROW_RENT_FLOOR,
   houseOpening,
   Outcome,
@@ -63,8 +64,13 @@ export const shareDue = (c: Campaign) => !houseOpening(c) && c.settleMode === Se
 
 export const finalized = (c: Campaign) => c.status === Status.Settling || c.status === Status.Settled;
 
-/** `close_campaign`'s own test: Settled, no entry, sealed fee or added prize open (v5: `sponsors_open`), the three
- *  flags, no reserve unless the creator pays rent. */
+/** Sprint 37: the share's parts still to settle (the co-creator's has its own flag) and the reserves to claim. */
+const hasCo = (c: Campaign) => c.coCreator !== NO_CO_CREATOR;
+export const shareOpen = (c: Campaign) => !c.creatorShareSettled || (hasCo(c) && !c.coCreatorShareSettled);
+export const shareReserved = (c: Campaign) => c.creatorShareReserved > 0n || c.coCreatorShareReserved > 0n;
+
+/** `close_campaign`'s own test (`require_closable`): Settled, no entry, sealed fee or added prize open, the flags
+ *  (the co-creator's too), no reserve but a SOL creator's who pays the rent, and no co-creator's reserve. */
 export const closable = (c: Campaign) =>
   c.status === Status.Settled &&
   c.entriesOpen === 0 &&
@@ -72,8 +78,9 @@ export const closable = (c: Campaign) =>
   c.sponsorsOpen === 0 &&
   c.feeCollected &&
   c.prizeSettled &&
-  c.creatorShareSettled &&
-  (c.creatorShareReserved === 0n || c.creator === c.rentPayer);
+  !shareOpen(c) &&
+  (c.creatorShareReserved === 0n || (c.creator === c.rentPayer && c.currency === Currency.Sol)) &&
+  c.coCreatorShareReserved === 0n;
 
 /** A YES price result: its cut-off moves back to an earlier proof until its own proof is too old to be beaten. */
 export const cutoffMayMove = (c: Campaign) => c.kind === ReaderKind.PriceTouch && c.outcome === Outcome.Yes;
@@ -144,11 +151,11 @@ export function planCampaign(
       if (entry.joinsTallied === entry.joinCount) steps.push({ kind: "settleEntry", campaign, baker: entry.baker });
     }
   }
-  // Sprint 37: a stored co-creator (V1) is passed too, as `settle_creator_share` takes it after its listed slots.
-  const co = c.coCreator === NO_CO_CREATOR ? {} : { coCreator: c.coCreator };
-  if (!c.creatorShareSettled && shareDue(c)) {
+  // Sprint 37: a stored co-creator (V1) is passed too, and its part planned while unsettled or reserved.
+  const co = hasCo(c) ? { coCreator: c.coCreator } : {};
+  if (shareOpen(c) && shareDue(c)) {
     steps.push({ kind: "creatorShare", campaign, creator: c.creator, claim: false, ...co });
-  } else if (c.creatorShareSettled && c.creatorShareReserved > 0n && claimDue) {
+  } else if (!shareOpen(c) && shareReserved(c) && claimDue) {
     steps.push({ kind: "creatorShare", campaign, creator: c.creator, claim: true, ...co });
   }
   if (!c.prizeSettled) steps.push({ kind: "settlePrize", campaign, recipient: c.creator });

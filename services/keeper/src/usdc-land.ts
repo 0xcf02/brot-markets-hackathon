@@ -1,22 +1,30 @@
 /**
  * Purpose: how the keeper lands its USDC acts (Sprint 37, lane s37a): a simulation through the SDK, whose decoded
- *          events say which payout the program would hold back (`PayoutReserved`, event 40); the missing ATAs opened
- *          first, paid by the keeper's wallet (Sprint 29's open item 3); and one instruction landed alone, tried once
- *          more with the other escrow slots when the program refuses the ones passed (`EscrowRequired`: the ATA froze
- *          or changed hands since it was read; `TokenTailNotExpected`: a slot no recipient needs, a payout of zero).
- * Version: 0.1.0
+ *          events say which payout the program would hold back (`PayoutReserved`, event 40); and one instruction landed
+ *          alone, tried once more with the other escrow slots when the program refuses the ones passed
+ *          (`EscrowRequired`: the ATA froze or changed hands since it was read; `TokenTailNotExpected`: a slot no
+ *          recipient needs, a payout of zero). A refusal of the slots is known by its code, whether the simulation
+ *          refused it or the cluster failed the landed transaction on it. The keeper never opens an ATA
+ *          [FD 2026-10-31, Ronaldo; to review with the partners].
+ * Version: 0.2.0 (Sprint 37's fix round: no ATA opening; the refusals by code, refused or failed)
  * Sprint:  37 (lane s37a)
  */
-import type { Address, Instruction } from "@solana/kit";
-import { ataAddress, simulate, type Simulation } from "@brot/sdk/tx";
+import type { Instruction } from "@solana/kit";
+import { simulate, type Simulation } from "@brot/sdk/tx";
 
 import { landItems, type Item, type ItemResult } from "./landing";
 import type { SettleContext } from "./settle";
 import { buildMessage } from "./send";
-import { buildCreateAta } from "./usdc-ata";
 
-/** The refusals of a payout's escrow slots, which a second try with the other slots can answer. */
-export const ESCROW_SLOT_REFUSALS: ReadonlySet<string> = new Set(["EscrowRequired", "TokenTailNotExpected"]);
+/** `EscrowRequired` and `TokenTailNotExpected`: the refusals a second try with the other slots can answer. */
+export const ESCROW_REQUIRED = 6270;
+export const TAIL_NOT_EXPECTED = 6264;
+
+/** The program refused `r` for its escrow slots, in the simulation or on the cluster. */
+export const slotRefusal = (r: ItemResult): number | null =>
+  (r.outcome === "refused" || r.outcome === "failed") && (r.code === ESCROW_REQUIRED || r.code === TAIL_NOT_EXPECTED)
+    ? r.code
+    : null;
 
 /** `ixs` simulated as the keeper would send them, events decoded by the SDK. */
 export async function simulated(ctx: SettleContext, ixs: Instruction[]): Promise<Simulation> {
@@ -36,37 +44,19 @@ export function reservedIn(sim: Simulation): Set<string> {
 }
 
 /**
- * Opens `owners`' missing ATAs of `mint` (`CreateIdempotent`, the keeper's wallet paying the rent), each once per
- * cycle and behind the step backoff; returns the results and the wallets whose ATA was opened.
- */
-export async function openAtas(ctx: SettleContext, owners: Iterable<Address>, mint: Address) {
-  const wall = (ctx.now ?? Date.now)();
-  const items: Item[] = [];
-  const wallets: Address[] = [];
-  for (const wallet of new Set(owners)) {
-    const key = `ataCreate:${await ataAddress(wallet, mint)}`;
-    if (!ctx.backoff.ready(key, wall)) continue;
-    items.push({ key, kind: "ataCreate", ix: await buildCreateAta(ctx.landing.payer.address, wallet, mint) });
-    wallets.push(wallet);
-  }
-  const results = items.length > 0 ? await landItems(ctx.landing, items) : [];
-  const opened = new Set(wallets.filter((_, i) => results.find((r) => r.key === items[i]!.key)?.outcome === "landed"));
-  return { results, opened };
-}
-
-/**
  * Lands `item` alone, one instruction a transaction; when the program refuses its escrow slots, `retry` may give the
  * same step with the other slots (or null), landed alone too. Every result is returned, the refusal included.
  */
 export async function landAlone(
   ctx: SettleContext,
   item: Item,
-  retry: (refusal: string) => Promise<Item | null>,
+  retry: (code: number) => Promise<Item | null>,
 ): Promise<ItemResult[]> {
   const alone = { ...ctx.landing, batchMax: 1 };
   const [first] = await landItems(alone, [item]);
   if (!first) return [];
-  if (first.outcome !== "refused" || !ESCROW_SLOT_REFUSALS.has(first.detail ?? "")) return [first];
-  const again = await retry(first.detail!);
+  const code = slotRefusal(first);
+  if (code === null) return [first];
+  const again = await retry(code);
   return again ? [first, ...(await landItems(alone, [again]))] : [first];
 }

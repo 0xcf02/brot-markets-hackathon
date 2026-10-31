@@ -34,31 +34,35 @@ USDC (tested in Sprint 29's LiteSVM world, `tests/usdc-settle.test.ts`). A SOL c
 
 - **The token tail** (`usdc-build.ts`): every settlement step of a USDC campaign is built by the SDK's builders with the
   mint the campaign's token vault holds (`["vault_token", campaign]`, read before anything is built), and a stored
-  co-creator is passed to the creator share (in SOL too).
+  co-creator is passed to the creator share (in SOL too). A creator share pays now only its parts above zero not
+  settled yet (`payoutsDue`); the co-creator's part is planned until settled, and the close waits for it and its reserve.
 - **Batches of 6** (`settle-usdc.ts`, `USDC_SETTLE_BATCH`): 6 `settle_entry` with their tails fit 1,232 bytes, 7 do not
   (Sprint 29's measure); SOL keeps `KEEPER_SETTLE_BATCH` (up to 12).
-- **The recipients' ATAs, read first** (`usdc-token.ts`, as the program's `token/payee.rs` reads them): a missing ATA
-  whose payout the program would hold back (its simulation emits `PayoutReserved`) is opened first with the ATA
-  program's `CreateIdempotent`, the keeper's wallet paying about 0.002 SOL of rent (`usdc-ata.ts`): **the one account
-  the keeper creates for someone**, and only for a payout above zero. A frozen or given-away ATA takes the escrow slots,
-  alone in its transaction; so does a recipient that may flip its ATA's owner (one whose ATA changed between reads or
-  whose payout was refused for its slots, `usdc-state.ts`), since one flip would fail a whole batch (29b's L-02). A
-  refusal of the slots (`EscrowRequired`, `TokenTailNotExpected`: a payout of zero) is tried once more with the other
-  slots (`usdc-land.ts`).
-- **The escrow release** (`usdc-escrows.ts`): every escrow the keeper moved units into, and, with `KEEPER_INDEXER_URL`
-  (loopback), the indexer's owed escrows (`GET /api/v1/escrows`, at start and hourly), are read each cycle with the
-  recipient's ATA and released (`escrow_release`, alone) once that ATA is usable.
+- **The recipients' ATAs, read first** (`usdc-token.ts`, as the program's `token/payee.rs` reads them). **The keeper
+  never opens an ATA** [FD 2026-10-31, Ronaldo; to review with the partners]: a step whose simulation would only hold a
+  missing ATA's payout back (`PayoutReserved`) is held, logged once (`payout-held`), and neither sent nor simulated
+  again while the ATA stays missing; each cycle's batched read re-checks the ATA, and the step is sent once the recipient
+  (or anyone) opens it. A landed reserve (the ATA closed after the read) is no progress and is held the same way. A
+  frozen or given-away ATA takes the escrow slots, alone in its transaction; so does a recipient that may flip its ATA's
+  owner (one whose ATA moved between usable and escrow, or whose payout was refused for its slots, `usdc-state.ts`),
+  since one flip would fail a whole batch (29b's L-02). A refusal of the slots (`EscrowRequired`,
+  `TokenTailNotExpected`), in the simulation or on the cluster, is tried once more with the other slots (`usdc-land.ts`).
+- **The escrow release** (`usdc-escrows.ts`): every escrow the keeper moved units into, and the indexer's owed escrows
+  (`GET /api/v1/escrows`, paged at 500 by `offset`, at start and every 10 cycles, each row checked against its own
+  derivation), are read each cycle with the recipient's ATA and released (`escrow_release`, alone) once that ATA is
+  usable. A keeper with `KEEPER_SETTLE=on` refuses to start without `KEEPER_INDEXER_URL` (loopback) once the config has
+  a USDC mint, so a restart never forgets an escrow.
 - **The voucher reclaim and the sweep** (`reclaim-usdc.ts`, `sweep-usdc.ts`): a USDC voucher's units back to its loader
-  (its ATA opened first if missing; the escrow if frozen) or to the fee vault's token account, as the program decides;
-  the fee vault's token account of the config's mint swept to the fee recipient's ATA once it holds US$1 and that ATA is
-  usable. `TokenFeesSwept` and `EscrowReleased` are decoded from the simulations, for the log.
+  (it waits while the loader's ATA is missing; the escrow if frozen) or to the fee vault's token account, as the program
+  decides; the fee vault's token account of the config's mint swept to the fee recipient's ATA once it holds US$1 and
+  that ATA is usable. `TokenFeesSwept` and `EscrowReleased` are decoded from the simulations, for the log.
 - **`escrow_rent_low`** (`usdc-fee-vault-watch.ts`): once the config has a USDC mint, an alert when the fee vault's SOL
-  above its minimum falls below `ESCROW_RENT_FLOOR`. The keeper alerts; it never tops the fee vault up.
-
+  above its minimum is below three escrow rents [PROP], both minimums read from the RPC. The keeper alerts; it never tops
+  the fee vault up [FD 2026-10-31, Ronaldo; to review with the partners].
 Watches the devnet program, resolves an open campaign when the program's reader says it can, and, when settlement is
 switched on, carries every campaign through to its close. It keeps no state of its own beyond retry timers, alert
-memory and, since Sprint 37, its USDC recipients' readings and known escrows, re-reads the chain every cycle, and
-creates no account for anyone but a USDC recipient's missing ATA (above). Every 60 seconds it:
+memory and, since Sprint 37, its USDC recipients' readings, held payouts and known escrows, re-reads the chain every
+cycle, and never creates an account for anyone. Every 60 seconds it:
 
 1. **reads in batches** (`chain.ts`): every campaign in one `getProgramAccounts`; the config, the fee vault, Pyth's
    SOL/USD account, each open campaign's metric account (each address once) and every vault through

@@ -17,7 +17,7 @@
  * Run: KEEPER_RPC_URL=... KEEPER_KEYPAIR=/path/outside/repo.json bun services/keeper/src/main.ts
  *      KEEPER_DRY_RUN=1 simulates and never sends. KEEPER_SETTLE=on also finalizes, settles and pays.
  */
-import { rpcFor } from "@brot/sdk/read";
+import { configAddress, decodeGlobalConfig, fetchRaw, rpcFor } from "@brot/sdk/read";
 
 import { createAlerter } from "./alert";
 import { Backoff, DailyClock } from "./backoff";
@@ -36,7 +36,7 @@ import { loadRestartSecret } from "./secret";
 import { startStandby } from "./standby-loop";
 import { checkCluster } from "./cluster-check";
 import { runHouse } from "./house-main";
-import { seedFromIndexer } from "./usdc-escrows";
+import { requireIndexer, seedFromIndexer } from "./usdc-escrows";
 import { createUsdcState } from "./usdc-state";
 import { SDK_V5_BUILDERS, stepsOff } from "./v5-builders";
 
@@ -48,6 +48,9 @@ const rpcB = config.rpcUrlB ? rpcFor(config.rpcUrlB) : null;
 const alerter = createAlerter();
 await checkCluster(rpc, config.cluster);
 log("v5-steps", { off: stepsOff(SDK_V5_BUILDERS) });
+// Sprint 37's fix round: a keeper that settles on a config with a USDC mint needs the indexer's owed escrows.
+const configRaw = await fetchRaw(rpc, await configAddress());
+requireIndexer(ops.settle, configRaw ? decodeGlobalConfig(configRaw).usdcMint : null, config.indexerUrl);
 if (config.mode === "house") await runHouse({ config, ops, payer, rpc, alerter, builders: SDK_V5_BUILDERS });
 const secret = config.restartSecretFile ? await loadRestartSecret(config.restartSecretFile) : null;
 const state: KeeperState = {
@@ -114,8 +117,8 @@ process.on("SIGINT", stop);
 
 for (;;) {
   const started = Date.now();
-  // Sprint 37: the indexer's owed USDC escrows, at start and then hourly, as hints the release reads again on chain.
-  if (config.indexerUrl && state.cycles % 60 === 0) await seedFromIndexer(cycle.settle.usdc!, config.indexerUrl);
+  // Sprint 37: the indexer's owed USDC escrows, at start and every 10 cycles, hints the release reads again on chain.
+  if (config.indexerUrl && state.cycles % 10 === 0) await seedFromIndexer(cycle.settle.usdc!, config.indexerUrl);
   try {
     state.last = await runCycle(cycle, config.dryRun || !allowed());
     state.lastError = null;
