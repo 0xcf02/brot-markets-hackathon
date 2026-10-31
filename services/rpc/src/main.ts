@@ -4,14 +4,16 @@
  *          upstream of its own RPC account with a timeout. Sweeps idle buckets and expired answers every ten seconds.
  *          Logs one JSON line a minute with counts by outcome and the budget left, never the upstream URL, an IP, a
  *          header or a parameter.
- * Version: 0.2.0 (the Sprint 08 legal review, R1: the sweep; the security review: the /48, no error pages, 8 KB)
- * Sprint:  08 (indexer, API, relay and points)
+ *          Since Sprint 37 (lane s37c's fix round), refuses to start when `RELAY_USDC_MINTS` names a mint its upstream's
+ *          cluster does not allow (config.ts `mintsProblem`: Circle's USDC only on mainnet).
+ * Version: 0.2.1 (Sprint 37 lane s37c: the mints against the cluster; 0.2.0, the Sprint 08 legal review, R1: the sweep)
+ * Sprint:  08 (indexer, API, relay and points); 37 (lane s37c)
  *
  * Run: RELAY_UPSTREAM_URL=... bun services/rpc/src/main.ts
  */
 import { programDataAddress } from "@brot/sdk/read";
 
-import { loadRelayConfig } from "./config";
+import { loadRelayConfig, mintsProblem } from "./config";
 import { createBudget, createCache, createLimiter } from "./limits";
 import { createRelay, type Upstream } from "./relay";
 
@@ -26,6 +28,20 @@ const upstream: Upstream = async (body) => {
   });
   return { status: response.status, text: await response.text() };
 };
+
+// The fix round (red team 4): a mint list is checked against the upstream's cluster before anything is served.
+if (config.usdcMints.size > 0) {
+  const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getGenesisHash", params: [] });
+  const genesis = await upstream(body)
+    .then((r) => (JSON.parse(r.text) as { result?: unknown }).result)
+    .then((g) => (typeof g === "string" ? g : null))
+    .catch(() => null);
+  const problem = mintsProblem(genesis, config.usdcMints);
+  if (problem) {
+    console.error(problem);
+    process.exit(1);
+  }
+}
 
 const counts = new Map<string, number>();
 const budget = createBudget({ daily: config.dailyBudget, now });

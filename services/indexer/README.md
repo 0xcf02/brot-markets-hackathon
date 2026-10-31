@@ -157,6 +157,22 @@ criador vai mexer na conta medida para ganhar, registre e acompanhe a resoluçã
 decisão do time pelas regras da janela (TP §3.4.7), nunca automática. _Prazo:_ olhar no mesmo dia; antes do fim da
 janela de revisão, se a campanha já estiver em revisão.
 
+**`switch_changed`: a switch of the config was flipped** (Sprint 37, lane s37c; `src/switch-alerts.ts`). _What it
+means:_ a `ConfigChanged`, whatever change it names, moved at least one bit of `features_enabled` or `kinds_enabled`
+against the config the previous config event left (`ConfigInitialized` seeds the first). The line names
+`features_on`, `features_off`, `kinds_on` and `kinds_off` by name, both masks before and after, the `signature`, the
+`slot`, and `runbooks`: the runbook of every switch that moved (`deploy/vps/runbooks/switch-*.md`). A change that
+moves no bit raises nothing. _Who acts, how, by when:_ the runbook it names, "When the alert fires": a flip nobody
+planned is an incident within the hour.
+
+**`voucher_reclaimed_off`: a voucher went back to its loader while VOUCHER was off** (Sprint 37 lane s37c's fix round;
+`src/voucher-alerts.ts`). Its baker could not spend it, and the Crumbs it paid are not refunded. The line names the
+`voucher`, its `amount`, the `signature` and the `slot`, never the baker. _Who acts, how, by when:_
+`deploy/vps/runbooks/voucher-reclaimed-off.md`.
+
+Both config alerts judge only events the file did not hold when the indexer started; on a new or rebuilt file, only
+events at most 15 minutes older than the start (`src/config-watch.ts`), so a rebuild raises no past flip again.
+
 ## Tables
 
 | Table              | Holds                                                                                                                                     |

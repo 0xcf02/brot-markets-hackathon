@@ -2,13 +2,14 @@
  * Purpose: the indexer's entry point (Sprint 08): opens its SQLite file, serves its read routes on its loopback port
  *          (api/), and runs the ingest every INDEXER_POLL_MS, or sooner when `logsSubscribe` hints that the program has
  *          a new finalized transaction (wake.ts: a hint only; the ingest still reads at finalized). After each
- *          refresh, the creator's own entry alert (alerts.ts); before each, content/partners.json again. On a loop of
+ *          refresh, the creator's own entry alert (alerts.ts) and the switch alert (switch-alerts.ts); before each, content/partners.json again. On a loop of
  *          its own, the evidence of the sponsored feeds (feeds.ts). Logs one JSON line per refresh with counts and
  *          named errors only, never the RPC or WebSocket URL; `/healthz` carries the same state. Since Sprint 32 it
  *          first records its RPC's cluster stamp in the file (cluster.ts: the genesis hash, `fork:` before it for a
  *          Surfpool fork; db/store.ts's `stampGenesis`), and refuses to start on a file another cluster built.
- * Version: 0.4.0 (Sprint 32: the cluster stamp; 0.3.0, the wake-up, the feeds, the alert, the partners, the health)
- * Sprint:  08 (indexer, API, relay and points); 32
+ * Version: 0.4.1 (Sprint 37 lane s37c: the switch alert; 0.4.0, Sprint 32: the cluster stamp; 0.3.0, the wake-up, the
+ *          feeds, the alert, the partners, the health)
+ * Sprint:  08 (indexer, API, relay and points); 32; 37 (lane s37c)
  *
  * Run: INDEXER_RPC_URL=... INDEXER_DB_PATH=/path/outside/repo/indexer.sqlite bun services/indexer/src/main.ts
  */
@@ -22,6 +23,8 @@ import { openStore, stampGenesis } from "./db/store";
 import { createFeedRecorder } from "./feeds";
 import { createIngest } from "./ingest";
 import { createPartners } from "./partners";
+import { switchWatch } from "./switch-alerts";
+import { voucherWatch } from "./voucher-alerts";
 import { createWaker, followLogs, logsSubscriber } from "./wake";
 
 /** No refresh follows the last one by less than this, however many hints arrive. */
@@ -34,7 +37,10 @@ stampGenesis(store, await clusterStampOf(rpc, config.timeoutMs));
 const partners = createPartners(config.partnersFile);
 const ingest = createIngest(rpc, store, { timeoutMs: config.timeoutMs, partners: () => partners.current() });
 const feeds = createFeedRecorder(rpc, store, config.timeoutMs);
-const watch = creatorEntryWatch(store, createAlerter());
+const alerter = createAlerter();
+const watch = creatorEntryWatch(store, alerter);
+const switches = switchWatch(store, alerter);
+const vouchers = voucherWatch(store, alerter);
 const waker = createWaker(MIN_GAP_MS);
 const nameOf = (caught: unknown) => (caught instanceof Error ? caught.name : "Error");
 const log = (fields: Record<string, unknown>) =>
@@ -90,7 +96,7 @@ for (;;) {
   partners.refresh();
   try {
     const r = await ingest.refresh();
-    const alerts = watch.check();
+    const alerts = watch.check() + switches.check() + vouchers.check();
     health.last_refresh_at = new Date().toISOString();
     health.last_refresh_error = r.readError ?? r.pointsError ?? r.referralError;
     log({ event: "refresh", woken, ...r, gaps: r.gaps.length, alerts, partnersError: partners.lastError() });

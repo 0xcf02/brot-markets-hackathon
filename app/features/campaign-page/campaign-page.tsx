@@ -3,8 +3,9 @@
  *          entries, the re-check panel, and the entry panel, or the state card once entries close or when the site takes
  *          none (K-11). Two columns on a wide screen, the panel sticky on the right; under 860 px one column in the
  *          spec's phone order. Everything reads the chain through the SDK; a curve is named by its ticker (curve-names).
- * Version: 0.4.1 (37b: a USDC campaign's entry and amounts; 0.4.0, 34: added prizes, flags, cancel, voucher, old ids)
- * Sprint:  11 (site: campaign page and entry); 12 (site: my entries and campaign states); 13; 34; 37b
+ * Version: 0.4.2 (37c: a missing or closed campaign in missing-page.tsx, with a closed one's USDC still owed; 0.4.1,
+ *          37b: a USDC campaign's entry and amounts; 0.4.0, 34: added prizes, flags, cancel, voucher, old ids)
+ * Sprint:  11 (site: campaign page and entry); 12 (site: my entries and campaign states); 13; 34; 37b; 37c
  */
 "use client";
 
@@ -24,7 +25,7 @@ import { CampaignEntry } from "@/features/usdc/campaign-entry";
 import { ActivityPanel } from "./activity-panel";
 import { SideExtras } from "./side-extras";
 import { flagContextOf } from "./flags";
-import { OldProgramNotice } from "./old-program-notice";
+import { MissingCampaign } from "./missing-page";
 import { SponsorPanel } from "./sponsor-panel";
 import { useSponsors } from "./use-sponsors";
 import { CampaignHeader } from "./campaign-header";
@@ -35,7 +36,7 @@ import { PotPanel } from "./pot-panel";
 import { proofOf } from "./proof";
 import { ProofPanel } from "./proof-panel";
 import { RecheckPanel } from "./recheck-panel";
-import { Report, StatePanel } from "./state-panel";
+import { StatePanel } from "./state-panel";
 import { usePhone } from "./use-phone";
 import { useCampaignPage, useEntriesAllowed, useSettle, type PageState } from "./use-campaign-page";
 import { noteFor, type VoidNote } from "./void-note";
@@ -91,24 +92,7 @@ export function CampaignPage({
     );
   }
   if (state.status === "missing") {
-    return state.closed ? (
-      <EmptyState
-        title={PAGE.closedAccount}
-        action={
-          <>
-            <Report />
-            <ReportCampaign id={idParam} unlisted={null} />
-          </>
-        }
-      >
-        {PAGE.closedAccountText}
-      </EmptyState>
-    ) : (
-      <EmptyState title={PAGE.notFound}>
-        {PAGE.notFoundText(idParam)}
-        <OldProgramNotice id={id} />
-      </EmptyState>
-    );
+    return <MissingCampaign closed={state.closed} idParam={idParam} id={id} wallet={wallet} />;
   }
   if (state.status === "error") {
     return <EmptyState title={PAGE.loadFailed}>{PAGE.loadFailedText}</EmptyState>;
@@ -121,12 +105,26 @@ export function CampaignPage({
   // While an entry is under way the panel stays, so its result shows even if entries close meanwhile.
   const taking = (data.view.state === "Open" && allowed === true) || busy;
   const question = questionOf(sentenceInput(data, curve));
-  const flags = sponsors ? flagContextOf(data.campaign, data.config, sponsors.map((s) => String(s.sponsor))) : null;
+  const flags = sponsors
+    ? flagContextOf(
+        data.campaign,
+        data.config,
+        sponsors.map((s) => String(s.sponsor)),
+      )
+    : null;
   const blocks = {
     head: <CampaignHeader key="head" data={data} proof={proof} sentence={question} accountName={curve} />,
     proof: <ProofPanel key="proof" data={data} proof={proof} />,
     pot: <PotPanel key="pot" data={data} />,
-    activity: <ActivityPanel key="activity" campaign={data.address} round={round} flags={flags} currency={data.campaign.currency} />,
+    activity: (
+      <ActivityPanel
+        key="activity"
+        campaign={data.address}
+        round={round}
+        flags={flags}
+        currency={data.campaign.currency}
+      />
+    ),
     sponsors: (
       <SponsorPanel
         key="sponsors"
