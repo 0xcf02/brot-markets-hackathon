@@ -55,7 +55,7 @@ async function advance(
     data: Uint8Array.from(o.data ?? [4, 0, 0, 0]),
   };
 }
-const opening = (creator: Address, which = D.userOpenCampaign): Instruction => ({
+const opening = (creator: Address, which: number = D.userOpenCampaign): Instruction => ({
   programAddress: PROGRAM_ID,
   accounts: [meta(creator, WS)],
   data: Uint8Array.of(which, 0, 0, 0),
