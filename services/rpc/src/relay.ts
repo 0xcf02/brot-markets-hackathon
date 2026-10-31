@@ -6,8 +6,8 @@
  *          upstream, whose account answers are cut by owner (accounts.ts). Refusals are JSON-RPC errors with no detail
  *          of the upstream; no IP, key or parameter is logged or kept beyond the in-memory limits. GET /healthz, on the
  *          server only.
- * Version: 0.1.0
- * Sprint:  08 (indexer, API, relay and points)
+ * Version: 0.1.1 (Sprint 37 lane s37c: the transaction check awaited, with the relay's USDC mints)
+ * Sprint:  08 (indexer, API, relay and points); 37 (lane s37c)
  */
 import { timingSafeEqual } from "node:crypto";
 
@@ -117,7 +117,7 @@ function handler(
     if (programData && !isProgramDataSlice((params[1] as { dataSlice?: unknown } | undefined)?.dataSlice))
       return error(id, CODE.params, "ProgramData only as its first 45 bytes");
     if (spec.kind === "transaction") {
-      const tx = checkTransaction(params[0] as string);
+      const tx = await checkTransaction(params[0] as string, d.config.usdcMints);
       if (!tx.ok) return error(id, REFUSED.program, tx.reason);
       const country = request.headers.get("cf-ipcountry")?.toUpperCase() ?? "";
       if (tx.joinsOrOpens && d.config.geoBlock.has(country))

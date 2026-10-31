@@ -6,8 +6,11 @@
  *          (`GEO_BLOCK_COUNTRIES`): empty by default, so nothing is blocked until the founder names some (K-11, C-11),
  *          and the secret header the tunnel adds. The two secrets (the upstream URL, the tunnel's value) are read from
  *          systemd credential files (`*_FILE`), as T13 asks, or from the variable itself on a development machine.
- * Version: 0.2.0 (the Sprint 08 security review: credentials from files, the tunnel's secret, no "*")
- * Sprint:  08 (indexer, API, relay and points)
+ *          Since Sprint 37 (lane s37c), the USDC mints whose account a payer may open through the relay
+ *          (`RELAY_USDC_MINTS`, base58, comma-separated): none by default, so no such account is opened here until the
+ *          USDC switch's runbook sets the config's mint (deploy/vps/runbooks/switch-usdc.md).
+ * Version: 0.3.0 (Sprint 37 lane s37c: the USDC mints; 0.2.0, the Sprint 08 security review: credentials from files)
+ * Sprint:  08 (indexer, API, relay and points); 37 (lane s37c)
  */
 import { readFileSync } from "node:fs";
 
@@ -29,6 +32,8 @@ export type RelayConfig = {
   geoBlock: ReadonlySet<string>;
   /** The value Cloudflare adds as `x-brot-tunnel` to every /rpc request; null: any local caller is trusted. */
   tunnelSecret: string | null;
+  /** The mints of `CreateIdempotent` the relay carries (shapes.ts); empty: none. */
+  usdcMints: ReadonlySet<string>;
 };
 
 type Env = Record<string, string | undefined>;
@@ -69,6 +74,7 @@ export function loadRelayConfig(
     upstreamTimeoutMs: whole(env.RELAY_UPSTREAM_TIMEOUT_MS, 10_000, "RELAY_UPSTREAM_TIMEOUT_MS"),
     geoBlock: countries(env.GEO_BLOCK_COUNTRIES),
     tunnelSecret: tunnel(secret(env, "RELAY_TUNNEL_SECRET", read)),
+    usdcMints: mints(env.RELAY_USDC_MINTS),
   };
 }
 
@@ -94,6 +100,17 @@ function countries(raw: string | undefined): ReadonlySet<string> {
     .filter(Boolean);
   for (const code of list)
     if (!/^[A-Z]{2}$/.test(code)) throw new Error(`GEO_BLOCK_COUNTRIES: "${code}" is not a country code`);
+  return new Set(list);
+}
+
+/** Base58 addresses, comma-separated; anything else stops the start. */
+function mints(raw: string | undefined): ReadonlySet<string> {
+  const list = (raw ?? "")
+    .split(",")
+    .map((m) => m.trim())
+    .filter(Boolean);
+  for (const mint of list)
+    if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(mint)) throw new Error(`RELAY_USDC_MINTS: "${mint}" is not an address`);
   return new Set(list);
 }
 
