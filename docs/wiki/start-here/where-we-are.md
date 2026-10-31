@@ -1,42 +1,32 @@
 ---
-title: Where we are today
-description: Brot Markets is being built. The first markets open on Solana devnet with test USDC; real money comes only after an audit, a multisig and a cap.
+title: Where we are
+description: Brot Markets is in its closed beta, the preview, with test tokens. The public launch on Solana mainnet is on November 17, 2026.
+image: /img/baked-impatient.webp
+caption: Baked, waiting for the oven. Tapping helps. It doesn't.
+infobox: Stage=Closed beta (the preview); Money in the preview=Test tokens, worth nothing; Public launch=November 17, 2026; Network at launch=Solana mainnet; Before launch=Security reviews
 ---
 
-# Where we are today
+# Where we are
 
-> **In one bite:** the oven is on, the bread isn't ready. When it is, it's test money first.
+> **In one bite:** the oven is on. The bread comes out on November 17.
 
-**Last updated: 8 October 2026.**
+## The preview
 
-- **Markets aren't open yet.** The Brot Markets program is being written. The first markets will open on Solana
-  devnet, the test network, with test USDC that is worth nothing.
-- **The program is not audited.** Until there's an audit report, every screen says so.
-- **The waitlist is open** at [brot.markets](https://brot.markets). It keeps your email and nothing else, as the
-  [Privacy Policy](https://brot.markets/privacy) explains.
+Right now Brot Markets runs as a closed beta that we call **the preview**. Invited testers open campaigns, join them
+and break things, on purpose, with test tokens that are worth nothing. Every bug they find is one you won't.
 
-## The three steps
+## Launch
 
-| Step | What you'll be able to do | What has to be true first |
-|---|---|---|
-| **Now: devnet** | Take sides with test USDC in all five [market types](../market-types.md), open markets, get paid automatically | The program, its readers, the review window, automatic payouts and the app |
-| **Launch** | Take sides in our launch partners' markets, each about the partner's own milestone | Partners signed. None is yet |
-| **Mainnet** | Use real USDC, up to a cap | An audit, a multisig and a cap |
+The public launch is on **November 17, 2026, on Solana mainnet**, with real SOL. The program goes through security
+reviews before that. From launch day, the [Levain](../people/levain.md) program opens the first campaigns of our
+founding creators for free.
 
-## Real money comes after three things
+## What changes after launch
 
-1. **An external audit** of the program. An audit doesn't prove there are no bugs, and it only covers the version it
-   read, so later changes get reviewed again.
-2. **A multisig.** The program can only be upgraded by 2 of 3 founders, each signing from a separate hardware device,
-   and every upgrade waits for a public delay before it takes effect.
-3. **A cap** on the total money in open markets. It starts low and goes up in steps, each after two weeks without an
-   incident.
+Not the rule. The chain still answers, the winners still split the pot, the creator still earns on every entry.
+What changes is that the SOL is real, so read [the pot](../how-it-works/the-pot.md) before you join anything.
 
-If any one of the three is missing, the date moves. Not the other way round.
+## Want in early?
 
-## After mainnet
-
-- **Disputes anyone can raise,** with a deposit. Today only our team can trigger one, and anyone can tell us.
-- **More tokens.** Burn markets start with tokens on Solana's classic token program. Tokens on the newer Token-2022
-  program come later, with a reader reviewed on its own.
-- **Phase 2:** leaving a market before it ends, and sports, through an oracle of our own.
+Take [the welcome tour](https://brot.markets/welcome). It has a track for projects, one for creators and one for the
+merely curious.
