@@ -7,8 +7,8 @@
  *          de-duplicated per (kind, key) for 15 minutes, a detail key that looks like a secret, or that would overwrite
  *          one of the line's own fields (the reader kind goes as `reader`), refused. The runbook
  *          is services/indexer/README.md, "Alerts". The CoinGecko-Pyth gap the DoD named is gone with 2b.
- * Version: 0.1.0
- * Sprint:  08 (indexer, API, relay and points)
+ * Version: 0.1.1 (Sprint 37 lane s37c: the switch alert's kind)
+ * Sprint:  08 (indexer, API, relay and points); 37 (lane s37c)
  *
  * Only entries the indexer writes after it starts are judged: those already in the file are marked seen at start, so a
  * restart repeats no alert; a first start over the whole history alerts only for campaigns whose result is not final.
@@ -17,7 +17,8 @@ import { creatorCanControl, ReaderKind } from "@brot/sdk/read";
 
 import type { Store } from "./db/store";
 
-export type AlertKind = "creator_own_entry";
+/** The creator's own entry (below) and, since Sprint 37 lane s37c, a switch flip (switch-alerts.ts). */
+export type AlertKind = "creator_own_entry" | "switch_changed";
 export type AlertDetail = Record<string, string | number | boolean | null>;
 export type Alerter = { alert(kind: AlertKind, key: string, detail: AlertDetail): boolean };
 

@@ -157,6 +157,13 @@ criador vai mexer na conta medida para ganhar, registre e acompanhe a resoluçã
 decisão do time pelas regras da janela (TP §3.4.7), nunca automática. _Prazo:_ olhar no mesmo dia; antes do fim da
 janela de revisão, se a campanha já estiver em revisão.
 
+**`switch_changed`: a switch of the config was flipped** (Sprint 37, lane s37c; `src/switch-alerts.ts`). _What it
+means:_ a `ConfigChanged` of change Switches moved at least one bit of `features_enabled` or `kinds_enabled` against
+the config the previous `ConfigChanged` left. The line names `features_on`, `features_off`, `kinds_on` and `kinds_off`
+by name, both masks before and after, the `signature`, the `slot`, and `runbooks`: the runbook of every switch that
+moved (`deploy/vps/runbooks/switch-*.md`). Any other config change raises nothing. _Who acts, how, by when:_ the
+runbook it names, "When the alert fires": a flip nobody planned is an incident within the hour.
+
 ## Tables
 
 | Table              | Holds                                                                                                                                     |
