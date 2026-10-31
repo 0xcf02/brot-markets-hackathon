@@ -6,7 +6,7 @@ date: 2026-10-01
 byline: Baked, staff reporter (the staff is Baked)
 image: /img/baked-tired.webp
 caption: Our reporter at The/Garage, ten days after the story.
-infobox: Where=The/Garage, Solana House SP, São Paulo; When=October 2026; During=The Colosseum hackathon; First commit=October 1, 2026; Working program=In under ten days; Reporter on time=No
+infobox: Where=The/Garage, Solana House SP, São Paulo; When=October 2026; During=The Colosseum hackathon; First commit=October 1, 2026; Working program=In under ten days; Reporter on time=No; Our post=[@brotmarkets on X](https://x.com/brotmarkets/status/2116541811938496814)
 ---
 
 # Born in the Garage

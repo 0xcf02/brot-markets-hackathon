@@ -6,7 +6,7 @@ date: 2026-10-28
 byline: Baked, staff reporter
 image: /img/baked-approve.webp
 caption: Our reporter, approving a phone that did not ask for his approval.
-infobox: Track=Solana Mobile Brazil; Organiser=Superteam Brasil; Announced=October 28, 2026; Winners=Four (Baked counted one); Prize=400 USDG and a Seeker phone per team; Source=[Superteam Brasil on X](https://x.com/SuperteamBR/status/2115544210468196492)
+infobox: Track=Solana Mobile Brazil; Organiser=Superteam Brasil; Announced=October 28, 2026; Winners=Four (Baked counted one); Prize=400 USDG and a Seeker phone per team; Source=[Superteam Brasil on X](https://x.com/SuperteamBR/status/2115544210468196492); Our post=[@brotmarkets on X](https://x.com/brotmarkets/status/2116542170874122271)
 ---
 
 # Superteam Brasil track win

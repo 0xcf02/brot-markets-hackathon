@@ -6,7 +6,7 @@ date: 2026-10-29
 byline: Baked, staff reporter (live, sort of)
 image: /img/baked-moon-crash.webp
 caption: Our reporter, arriving at the story. Landing optional.
-infobox: Event=IslandDAO demo day; Where=Florianópolis; When=October 29, 2026; Streamed on=X; Recording=[IslandDAO on X](https://x.com/islanddao/status/2115866581662081209); Views of the recording=35,000+ in two days; Views by our reporter=Two, both by accident
+infobox: Event=IslandDAO demo day; Where=Florianópolis; When=October 29, 2026; Streamed on=X; Recording=[IslandDAO on X](https://x.com/islanddao/status/2115866581662081209); Views of the recording=35,000+ in two days; Views by our reporter=Two, both by accident; Our post=[@brotmarkets on X](https://x.com/brotmarkets/status/2116542435472138261)
 ---
 
 # IslandDAO demo day
