@@ -54,23 +54,25 @@ export function campaignPayouts(store: Store, campaign: string, opening: number,
 }
 
 type Move = { escrow: string; source: string; recipient: string; mint: string; amount: string; slot: number };
-type Placed = Move & { ord: number; ix_index: number; kind: "move" | "release" };
+type Placed = Move & { ord: number; ix_index: number; inner_index: number; kind: "move" | "release" };
 
 /** Every escrow among `where` (a SQL condition on `recipient`, or none), with what it still owes. */
 function escrowsWhere(store: Store, where: string, args: string[]) {
   const moves = store.db
     .query(
-      `SELECT token_account AS escrow, source, recipient, mint, amount, slot, ord, ix_index, 'move' AS kind
+      `SELECT token_account AS escrow, source, recipient, mint, amount, slot, ord, ix_index, inner_index, 'move' AS kind
        FROM token_payouts WHERE destination = 'escrow' ${where}`,
     )
     .all(...args) as Placed[];
   const releases = store.db
     .query(
-      `SELECT escrow, source, recipient, mint, amount, slot, ord, ix_index, 'release' AS kind
+      `SELECT escrow, source, recipient, mint, amount, slot, ord, ix_index, inner_index, 'release' AS kind
        FROM escrow_releases WHERE 1 = 1 ${where}`,
     )
     .all(...args) as Placed[];
-  const all = [...moves, ...releases].sort((a, b) => a.ord - b.ord || a.ix_index - b.ix_index);
+  const all = [...moves, ...releases].sort(
+    (a, b) => a.ord - b.ord || a.ix_index - b.ix_index || a.inner_index - b.inner_index,
+  );
   const by = new Map<string, { escrow: Move; owed: bigint; released: bigint; releases: number; last: number }>();
   for (const p of all) {
     const e = by.get(p.escrow) ?? { escrow: p, owed: 0n, released: 0n, releases: 0, last: p.slot };

@@ -16,7 +16,7 @@
 import type { AdminPanel } from "@brot/sdk/schemas";
 
 import type { Store } from "../db/store";
-import { lamportSum, many, one } from "./sql";
+import { lamportSum, many, notUsdc, one } from "./sql";
 
 const WEEK = 7 * 86_400;
 /** 1970-01-05, a Monday: the weeks run Monday to Monday, UTC, as the ledger's (statements/time.ts) [PROP]. */
@@ -35,7 +35,7 @@ export function computeAdminPanel(store: Store, now: number): AdminPanel {
   );
   const states = many<{ state: string; n: number; lamports: string }>(
     store,
-    `SELECT state, COUNT(*) AS n, ${lamportSum("lamports")} AS lamports FROM vouchers GROUP BY state`,
+    `SELECT state, COUNT(*) AS n, ${lamportSum("lamports")} AS lamports FROM vouchers WHERE currency != 'Usdc' GROUP BY state`,
   );
   const byState = (s: string) => {
     const r = states.find((x) => x.state === s);
@@ -57,7 +57,7 @@ export function computeAdminPanel(store: Store, now: number): AdminPanel {
     `SELECT ${lamportSum("fee_collected")} AS collected, ${lamportSum("house_share")} AS house,
        ${lamportSum("sponsor_brot_lamports")} AS added, ${lamportSum("sponsor_brot_returned")} AS returned,
        ${lamportSum("CASE WHEN closed = 0 THEN CAST(sponsor_brot_lamports AS INTEGER) - CAST(sponsor_brot_returned AS INTEGER) ELSE 0 END")} AS held
-     FROM campaigns`,
+     FROM campaigns WHERE currency != 'Usdc'`,
   );
   const sweeps = many<{ signature: string; block_time: number | null; amount: string; fee_recipient: string }>(
     store,
@@ -74,7 +74,7 @@ export function computeAdminPanel(store: Store, now: number): AdminPanel {
     store,
     `SELECT ((block_time - ${MONDAY}) / ${WEEK}) AS week, ${lamportSum("amount")} AS seeded, COUNT(*) AS joins,
        COUNT(DISTINCT baker) AS wallets
-     FROM entries WHERE is_seeder = 1 AND block_time IS NOT NULL GROUP BY week ORDER BY week DESC LIMIT 12`,
+     FROM entries x WHERE is_seeder = 1 AND block_time IS NOT NULL AND ${notUsdc("x")} GROUP BY week ORDER BY week DESC LIMIT 12`,
   );
   const slot = one<{ slot: number | null }>(store, "SELECT MAX(slot) AS slot FROM events").slot;
   const kept = BigInt(fees.added) - BigInt(fees.returned) - BigInt(fees.held);

@@ -7,7 +7,8 @@
  *          address is asynchronous; its own state, the processing checkpoint; then the projections of every campaign it
  *          touches (project.ts) and of every record (project-records.ts), campaigns first, so a `VoucherUsed` knows its
  *          opening.
- * Version: 0.2.0 (Sprint 37: the USDC rows; 0.1.0, Sprint 31)
+ *          Since the fix round, a payout's `reserved` row is replaced by the latest one, and removed once it lands.
+ * Version: 0.2.1 (Sprint 37's fix round: one reserve row a payout; 0.2.0, Sprint 37: the USDC rows; 0.1.0, Sprint 31)
  * Sprint:  08 (indexer, API, relay and points); 31 (indexer v3); 37 (lane s37a)
  */
 import { decodeTransactionEvents, eventCampaign, eventSeq, type RpcTransaction } from "@brot/sdk/read";
@@ -36,9 +37,14 @@ function tokenWriter(store: Store) {
     `INSERT OR IGNORE INTO voucher_tokens (signature, ix_index, voucher, mint, amount, slot)
      VALUES ($signature, $ix, $voucher, $mint, $amount, $slot)`,
   );
+  // A payout keeps one `reserved` row, the latest, until it lands (the fix round): no row per retried reserve.
+  const unreserve = store.db.prepare(
+    "DELETE FROM token_payouts WHERE destination = 'reserved' AND source = ? AND recipient = ? AND role = ?",
+  );
   return (p: Pending, time: number | null, rows: TokenRows) => {
     const at = { signature: p.signature, slot: p.slot, ord: p.ord, time };
     for (const r of rows.payouts) {
+      unreserve.run(r.source, r.recipient, r.role);
       payout.run({
         ...at,
         ...{ ix: r.ixIndex, inner: r.innerIndex, role: r.role, source: r.source, recipient: r.recipient },

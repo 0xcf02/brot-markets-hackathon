@@ -25,7 +25,8 @@ export const vaultTokenOf = (holder: string) => pda(PROGRAM_ID, ["vault_token", 
 
 export type FakeTransfer = { source: string; mint: string; destination: string; amount: bigint };
 
-/** `tx` with `transfers` as `TransferChecked` inner instructions of its first instruction, after its events. */
+/** `tx` with `transfers` as `TransferChecked` inner instructions of its first instruction, before its events (the
+ *  program pays, then emits). */
 export function withTransfers(tx: RpcTransaction, transfers: readonly FakeTransfer[]): RpcTransaction {
   const keys = [...tx.transaction.message.accountKeys];
   const index = (a: string) => (keys.includes(a) ? keys.indexOf(a) : keys.push(a) - 1);
@@ -38,7 +39,7 @@ export function withTransfers(tx: RpcTransaction, transfers: readonly FakeTransf
     return { programIdIndex: index(TOKEN), accounts, data: getBase58Decoder().decode(data) };
   });
   const [first, ...rest] = tx.meta!.innerInstructions!;
-  const group = { index: first!.index, instructions: [...first!.instructions, ...instructions] };
+  const group = { index: first!.index, instructions: [...instructions, ...first!.instructions] };
   return {
     ...tx,
     transaction: { ...tx.transaction, message: { accountKeys: keys } },
