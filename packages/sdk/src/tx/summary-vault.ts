@@ -11,14 +11,7 @@
  * Synchronous, as the summary is: the canonical bump is searched with the SDK's own SHA-256 and Kit's curve check, the
  * search `getProgramDerivedAddress` makes (tests/sdk/summary-vault.test.ts compares the two).
  */
-import {
-  AccountRole,
-  getAddressDecoder,
-  getAddressEncoder,
-  getUtf8Encoder,
-  isOffCurveAddress,
-  type Address,
-} from "@solana/kit";
+import { AccountRole, getAddressDecoder, getAddressEncoder, isOffCurveAddress, type Address } from "@solana/kit";
 
 import { BrotMarketsInstruction as B } from "../idl/generated/programs";
 import { PROGRAM_ID, SEEDS, SPL_TOKEN_PROGRAM_ID } from "../read/constants";
@@ -27,7 +20,8 @@ import { sha256 } from "../read/math/sha256";
 type Meta = { address: Address };
 type Slots = Record<string, { address: string }>;
 
-const utf8 = (text: string) => getUtf8Encoder().encode(text) as Uint8Array;
+/** ASCII seeds as bytes, with no `TextEncoder` (Hermes, the SDK's portability rule): every seed here is ASCII. */
+const utf8 = (text: string) => Uint8Array.from(text, (c) => c.charCodeAt(0));
 const key = (at: string) => getAddressEncoder().encode(at as Address) as Uint8Array;
 const MARKER = utf8("ProgramDerivedAddress");
 
