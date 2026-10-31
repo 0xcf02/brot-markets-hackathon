@@ -2,45 +2,38 @@
  * Purpose: what a closed campaign's own page still shows the connected wallet (Sprint 37, lane s37c; lane s37b's open
  *          item 7): a USDC payout moved into the wallet's escrow (Sprint 29b) stays owed after the campaign closed, as
  *          My entries' row shows it (`app/features/usdc/escrow-lines.tsx`, found by the mints it may be in), with the
- *          release through the site's A-3 sheet. Hidden while the USDC switch is off, as every USDC screen is
- *          (`app/features/usdc/switches.ts`), and with no wallet connected; My entries keeps showing it either way.
- * Version: 0.1.0
+ *          release through the site's A-3 sheet. Shown whatever the USDC switch says [FD 2026-10-31, Ronaldo: owed USDC
+ *          is always shown; the fix round]: a switch stops new uses, never what is owed. The lines render only when an
+ *          escrow (or a payout held for a missing account) exists, and only for a connected wallet.
+ * Version: 0.2.0 (the fix round: no longer hidden while USDC is off)
  * Sprint:  37 (V1 switch-on), lane s37c
  */
 "use client";
 
-import { useEffect, useState } from "react";
-import { campaignAddress, type GlobalConfig } from "@brot/sdk/read";
+import { createElement, useEffect, useState, type ReactElement } from "react";
+import { campaignAddress } from "@brot/sdk/read";
 
 import { UsdcOwedLines } from "@/features/usdc/escrow-lines";
-import { usdcOn } from "@/features/usdc/switches";
-import { useConfig } from "@/features/usdc/use-config";
 
-/** Whether a closed campaign's page shows the wallet's USDC still owed: a wallet connected and the USDC switch on. */
-export const closedOwedShown = (config: GlobalConfig | null, wallet: string | null): boolean =>
-  wallet !== null && usdcOn(config);
+/** Whether a closed campaign's page looks for the wallet's USDC still owed: a wallet connected, whatever the switch. */
+export const closedOwedShown = (wallet: string | null): boolean => wallet !== null;
 
-/** The owed lines for `campaign`, or nothing while `closedOwedShown` says no. */
-export function ClosedEscrowView(a: { config: GlobalConfig | null; campaign: string | null; wallet: string | null }) {
-  const [round, setRound] = useState(0);
-  if (a.campaign === null || a.wallet === null || !closedOwedShown(a.config, a.wallet)) return null;
-  return (
-    <div className="mx-auto w-full max-w-md px-4" data-testid="closed-escrow">
-      <UsdcOwedLines
-        campaign={a.campaign}
-        wallet={a.wallet}
-        owed={false}
-        round={round}
-        onSent={() => setRound((r) => r + 1)}
-      />
-    </div>
-  );
+/** The owed lines for `campaign` (they render nothing without an escrow), or nothing without a wallet. */
+export function ClosedEscrowView(a: {
+  campaign: string | null;
+  wallet: string | null;
+  round: number;
+  onSent: () => void;
+}): ReactElement | null {
+  if (a.campaign === null || a.wallet === null || !closedOwedShown(a.wallet)) return null;
+  const props = { campaign: a.campaign, wallet: a.wallet, owed: false, round: a.round, onSent: a.onSent };
+  return createElement(UsdcOwedLines, props);
 }
 
-/** The closed campaign at `id`: its address derived, the config read, then the view. */
+/** The closed campaign at `id`: its address derived, then the view. */
 export function ClosedEscrow({ id, wallet }: { id: bigint | null; wallet: string | null }) {
-  const config = useConfig();
   const [campaign, setCampaign] = useState<string | null>(null);
+  const [round, setRound] = useState(0);
   useEffect(() => {
     if (id === null) return;
     let live = true;
@@ -52,5 +45,9 @@ export function ClosedEscrow({ id, wallet }: { id: bigint | null; wallet: string
       live = false;
     };
   }, [id]);
-  return <ClosedEscrowView config={config} campaign={campaign} wallet={wallet} />;
+  return (
+    <div className="mx-auto w-full max-w-md px-4">
+      <ClosedEscrowView campaign={campaign} wallet={wallet} round={round} onSent={() => setRound((r) => r + 1)} />
+    </div>
+  );
 }
