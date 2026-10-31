@@ -6,22 +6,26 @@
  *          of zeros passes CREDITS off, so a KOL's credits can always be taken back), and the house kinds (changed with
  *          the limits, shown here read-only). A change is the whole new pair, prepared for the admin: a Squads
  *          proposal on mainnet, the admin's own wallet elsewhere (ops/act-panel.tsx). Only the named bits are set
- *          (`LimitOutOfRange` refuses any other).
- * Version: 0.1.0
- * Sprint:  33 (the team panel for v5)
+ *          (`LimitOutOfRange` refuses any other). Since Sprint 37 (lane s37c's fix round) the change goes through the
+ *          command's own planner (switch-panel.ts): FORNADA, CO_CREATOR and the gated kinds cannot be turned on here,
+ *          and the config is read again right before the proposal is built.
+ * Version: 0.2.0 (Sprint 37 lane s37c: the shared planner and its guards)
+ * Sprint:  33 (the team panel for v5); 37 (lane s37c)
  */
 "use client";
 
 import { useState } from "react";
 import { createNoopSigner, address } from "@solana/kit";
 import { FEATURES, ReaderKind, type GlobalConfig } from "@brot/sdk/read";
-import { buildSetSwitches } from "@brot/sdk/tx";
 
 import { Card } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { Toggle } from "../discord/form-bits";
 import { ActPanel } from "../ops/act-panel";
-import { useConfig } from "../ops/use-config";
+import { clusterOf } from "../ops/roles";
+import { readConfig, useConfig } from "../ops/use-config";
+import { buildPanelFlip, panelPlan } from "./switch-panel";
+import { FEATURE_NAMES, KIND_NAMES, panelMayTurnOn } from "./switch-plan";
 
 /** What each feature stops when off, and what it never stops (spec §6.1). */
 export const FEATURE_TEXT: Record<keyof typeof FEATURES, { stops: string; never: string }> = {
@@ -42,6 +46,11 @@ export const FEATURE_TEXT: Record<keyof typeof FEATURES, { stops: string; never:
   fornada: { stops: "the Fornada (V1)", never: "anything of the MVP" },
 };
 const KINDS = Object.entries(ReaderKind).filter(([, v]) => typeof v === "number") as [string, number][];
+const MAINNET = clusterOf(process.env.NEXT_PUBLIC_CLUSTER ?? "devnet") === "mainnet";
+/** The planner's name of a feature key (`coCreator` is `co-creator`) and of a kind's number. */
+const featureName = (k: keyof typeof FEATURES) =>
+  Object.keys(FEATURE_NAMES).find((n) => FEATURE_NAMES[n] === FEATURES[k])!;
+const kindName = (kind: number) => Object.keys(KIND_NAMES).find((n) => KIND_NAMES[n] === kind)!;
 
 export function SwitchesPage() {
   const { read } = useConfig();
@@ -58,7 +67,11 @@ function SwitchesForm({ config }: { config: GlobalConfig }) {
   const now = config.switches;
   const [kinds, setKinds] = useState(now.kindsEnabled);
   const [features, setFeatures] = useState(now.featuresEnabled);
-  const changed = kinds !== now.kindsEnabled || features !== now.featuresEnabled;
+  const wanted = { kindsEnabled: kinds, featuresEnabled: features };
+  const { problem } = panelPlan(config, wanted, MAINNET);
+  const chain = { usdcMint: config.usdcMint, mainnet: MAINNET };
+  // A switch that is off and that no tool turns on without a founders' gate stays off here (switch-plan.ts).
+  const locked = (name: string, isOn: boolean) => !isOn && !panelMayTurnOn(name, chain);
   const flip = (value: number, bit: number) => value ^ bit;
   return (
     <div className="space-y-5">
@@ -78,6 +91,7 @@ function SwitchesForm({ config }: { config: GlobalConfig }) {
               id={`feature-${k}`}
               label="Wanted on"
               checked={(features & FEATURES[k]) !== 0}
+              disabled={locked(featureName(k), (now.featuresEnabled & FEATURES[k]) !== 0)}
               onChange={() => setFeatures(flip(features, FEATURES[k]))}
             />
           </div>
@@ -99,6 +113,7 @@ function SwitchesForm({ config }: { config: GlobalConfig }) {
               id={`kind-${name}`}
               label="Wanted on"
               checked={(kinds & (1 << kind)) !== 0}
+              disabled={locked(kindName(kind), (now.kindsEnabled & (1 << kind)) !== 0)}
               onChange={() => setKinds(flip(kinds, 1 << kind))}
             />
           </div>
@@ -108,11 +123,11 @@ function SwitchesForm({ config }: { config: GlobalConfig }) {
         act="adminSetter"
         config={config}
         label="set the switches"
-        blocked={changed ? null : "Change a switch first"}
+        blocked={problem}
         build={(signer) =>
-          buildSetSwitches({
-            admin: createNoopSigner(address(signer)),
-            switches: { kindsEnabled: kinds, featuresEnabled: features },
+          buildPanelFlip({
+            ...{ admin: createNoopSigner(address(signer)), seen: now, wanted, mainnet: MAINNET },
+            read: readConfig,
           })
         }
       />
