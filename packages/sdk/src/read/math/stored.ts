@@ -5,7 +5,8 @@
  *          finalized now on a given verdict (the snapshot's own input). Mirrors pot_rule in
  *          settlement/settle_entry.rs, opener_return and prize_return in settlement/collect_fee/amount.rs, the
  *          due check of settlement/settle_creator_share.rs, and input_of in settlement/snapshot.rs.
- * Version: 0.1.3 (Sprint 26: the added prizes' pot parts in the snapshot's input; 0.1.2, Sprint 27: an entry's
+ * Version: 0.1.4 (Sprint 35's fix round: a house-failure void returns the opening fee with no entry too; 0.1.3,
+ *          Sprint 26: the added prizes' pot parts in the snapshot's input; 0.1.2, Sprint 27: an entry's
  *          voucher principal, which a refund sends to the fee vault; 0.1.1, Sprint 25: a house campaign's share
  *          computed like any other, and never its creator's)
  * Sprint:  12 (site: my entries and campaign states); 25; 26; 27
@@ -56,12 +57,11 @@ export const entryOwed = (c: Campaign, entry: Entry): EntryPayout =>
   entryPayout(potRuleOf(c), amountsOf(entry), entry.isFirst);
 
 /** What `settle_prize` returns to whoever opened (`prize_return`): nothing in a `Split`, whose prize is inside the
- * winners' pot; otherwise the prize, and the opening fee too on a house-failure void of a pot that had entries. */
+ * winners' pot; otherwise the prize, and the opening fee too on a house-failure void, entries or none (Sprint 35). */
 export function prizeReturnOf(c: Campaign): { prize: bigint; openingFee: bigint } {
   if (c.settleMode === SettleMode.Unset) refuse("NotFinalized");
   if (c.settleMode === SettleMode.Split) return { prize: 0n, openingFee: 0n };
-  const houseVoid =
-    c.settleMode === SettleMode.Refund && !noEntryEver(c) && voidClassOf(c.voidReason) === "HouseFailure";
+  const houseVoid = c.settleMode === SettleMode.Refund && voidClassOf(c.voidReason) === "HouseFailure";
   return { prize: c.prizeLamports, openingFee: houseVoid ? c.openingFeeLamports : 0n };
 }
 

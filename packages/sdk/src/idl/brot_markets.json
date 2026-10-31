@@ -10268,6 +10268,11 @@
       "msg": "The admin routes a waiting rollover to another series only after the wait since it settled"
     },
     {
+      "code": 6249,
+      "name": "FeeRecipientNotAllowed",
+      "msg": "The fee recipient cannot be the fee vault, the config, the event authority or this program"
+    },
+    {
       "code": 6250,
       "name": "TeamActOnOwnCampaign",
       "msg": "A key cannot judge a campaign it created: a team key's confirm, void or contest, the admin's decision"

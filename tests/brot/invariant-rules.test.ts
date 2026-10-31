@@ -88,10 +88,17 @@ describe("one-sided pot", () => {
     expect(c.snapshot?.mode).toBe("Refund");
     expect(prizeDue(c)).toBe(4n * SOL);
     expect(collectDue(c)).toBe(500_000_000n);
-    // A void with nobody in the pot keeps the 10% too, even for a house failure (founder answer 8).
-    for (const voidReason of [1, 3, 4, 5]) {
+    // A void with nobody in the pot follows its cause (spec I5′; Sprint 35's F-02): a house failure (1, 4) refunds
+    // the opening fee with the prize, an outside cause (3, 5) keeps it.
+    for (const [voidReason, refunded] of [
+      [1, true],
+      [3, false],
+      [4, true],
+      [5, false],
+    ] as const) {
       const voided = pot([], { prize: 4n * SOL, openingFee: 500_000_000n, outcome: "Void", voidReason });
-      expect([voided.snapshot?.mode, prizeDue(voided), collectDue(voided)]).toEqual(["Refund", 4n * SOL, 500_000_000n]);
+      const [prize, kept] = refunded ? [4_500_000_000n, 0n] : [4n * SOL, 500_000_000n];
+      expect([voided.snapshot?.mode, prizeDue(voided), collectDue(voided)]).toEqual(["Refund", prize, kept]);
     }
     // With someone in the pot, a house failure returns the 10% with the prize; an outside cause keeps it.
     const entered = (voidReason: number) =>

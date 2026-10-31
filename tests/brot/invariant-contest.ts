@@ -53,7 +53,9 @@ export async function planContest(h: Harness, op: ContestOp): Promise<Plan> {
     case "contest": {
       const signer = op.member < 0 ? h.admin : h.team[op.member];
       const deltas = new Map(still);
-      const first = await tallyFirst(h, op.c, op.tally ?? false, deltas);
+      // Since Sprint 35 (F-01) the program opens a contest with untallied entries; the model keeps its contested
+      // campaigns fully tallied (the keeper's tallies go first), and contest-untallied.test.ts covers the other path.
+      const first = await tallyFirst(h, op.c, true, deltas);
       // The act is the signed byte (S1), never the status: the byte, the team key, then the act against the campaign
       // (a retried opening is refused, never an escalation), then the act's own rules. Byte 2 is the escalation (D2).
       const escalate = op.stage === 2;
@@ -80,9 +82,7 @@ export async function planContest(h: Harness, op: ContestOp): Promise<Plan> {
                     ? "TeamKeyOutsideReview"
                     : t >= c.reviewEndsAt
                       ? "ContestOutsideReview"
-                      : first.left > 0
-                        ? "NotTallied"
-                        : undefined);
+                      : undefined);
       const stage = escalate ? 2 : 1;
       const ends = t + (escalate ? STAGE2_SECONDS : STAGE1_SECONDS);
       return {

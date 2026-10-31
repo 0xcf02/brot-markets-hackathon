@@ -46,7 +46,8 @@ export async function buildTeamVoidCampaign(a: {
 
 /**
  * `team_open_contest(stage)`, the act in its signed byte (the second review's S1), stated by the caller, never
- * defaulted. `ContestStage.Stage1`: inside the window, once every entry is tallied (`NotTallied` before), payout
+ * defaulted. `ContestStage.Stage1`: inside the window, tallied or not (Sprint 35's fix round; each exit still needs
+ * the tally, which runs while contested), payout
  * pauses and stage 1 starts for 24 hours, the reading run again (`buildRereadCampaign`); on a campaign already
  * contested it is refused (`ContestAlreadyOpen`), so a retried opening never escalates. `ContestStage.Stage2`: a
  * contest still at stage 1, before its deadline, goes to the admin for 48 hours (D2; `NotContested` on a campaign not

@@ -456,6 +456,8 @@ export const BROT_MARKETS_ERROR__FORNADA_NEXT_BEFORE_SETTLE = 0x1866; // 6246
 export const BROT_MARKETS_ERROR__FORNADA_NEXT_LEG_RECORDED = 0x1867; // 6247
 /** FornadaRetireTooSoon: The admin routes a waiting rollover to another series only after the wait since it settled */
 export const BROT_MARKETS_ERROR__FORNADA_RETIRE_TOO_SOON = 0x1868; // 6248
+/** FeeRecipientNotAllowed: The fee recipient cannot be the fee vault, the config, the event authority or this program */
+export const BROT_MARKETS_ERROR__FEE_RECIPIENT_NOT_ALLOWED = 0x1869; // 6249
 /** TeamActOnOwnCampaign: A key cannot judge a campaign it created: a team key's confirm, void or contest, the admin's decision */
 export const BROT_MARKETS_ERROR__TEAM_ACT_ON_OWN_CAMPAIGN = 0x186a; // 6250
 /** AdminOpensNoCampaign: The admin opens no campaign: a paid, credit or house opening signed by the admin */
@@ -556,6 +558,7 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__FEED_NOT_ON_LIST
   | typeof BROT_MARKETS_ERROR__FEE_RECIPIENT_IS_FEE_VAULT
   | typeof BROT_MARKETS_ERROR__FEE_RECIPIENT_MISMATCH
+  | typeof BROT_MARKETS_ERROR__FEE_RECIPIENT_NOT_ALLOWED
   | typeof BROT_MARKETS_ERROR__FORNADA_BOOKS_MISMATCH
   | typeof BROT_MARKETS_ERROR__FORNADA_LEG_COUNT
   | typeof BROT_MARKETS_ERROR__FORNADA_LEG_DUPLICATE
@@ -799,6 +802,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__FEED_NOT_ON_LIST]: `The price feed is not on the compiled feed list`,
     [BROT_MARKETS_ERROR__FEE_RECIPIENT_IS_FEE_VAULT]: `The fee recipient is the fee vault itself`,
     [BROT_MARKETS_ERROR__FEE_RECIPIENT_MISMATCH]: `The fee recipient is not the one GlobalConfig stores`,
+    [BROT_MARKETS_ERROR__FEE_RECIPIENT_NOT_ALLOWED]: `The fee recipient cannot be the fee vault, the config, the event authority or this program`,
     [BROT_MARKETS_ERROR__FORNADA_BOOKS_MISMATCH]: `The Fornada's settlement does not add up to what came in`,
     [BROT_MARKETS_ERROR__FORNADA_LEG_COUNT]: `A Fornada takes 3 to 5 legs`,
     [BROT_MARKETS_ERROR__FORNADA_LEG_DUPLICATE]: `A campaign is a leg of a Fornada once`,

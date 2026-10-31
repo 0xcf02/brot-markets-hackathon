@@ -107,7 +107,7 @@ export async function planWindow(
       return {
         ixs: [ix],
         error:
-          c.phase !== "InReview"
+          c.phase !== "InReview" && c.phase !== "Contested"
             ? "TallyNotReady"
             : !cutoffFinal(c, t)
               ? "CutoffNotFinal"

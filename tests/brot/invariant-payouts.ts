@@ -51,8 +51,8 @@ export function entryParts(c: ModelCampaign, baker: string): { baker: bigint; to
 /** What `settle_entry` pays the baker itself. */
 export const entryPayout = (c: ModelCampaign, baker: string) => entryParts(c, baker).baker;
 
-/** A refund returns the 10% only for a house failure with someone in the pot (P-4; founder answer 8). */
-const refundsFee = (c: ModelCampaign) => HOUSE_REASONS.has(c.voidReason) && c.joins.length > 0;
+/** A refund returns the opening fee for a house failure, entries or none (P-4; spec I5′, Sprint 35's F-02). */
+const refundsFee = (c: ModelCampaign) => HOUSE_REASONS.has(c.voidReason);
 
 /** What `collect_fee` moves to the fee vault: a house campaign's share with the fee (Sprint 25), the Turbo fee (28). */
 export function collectDue(c: ModelCampaign): bigint {
