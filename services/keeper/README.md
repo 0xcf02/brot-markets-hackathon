@@ -38,8 +38,9 @@ memory, re-reads the chain every cycle, and never creates an account for anyone.
    the deadline, or whose outcome the SDK's mirror says is knowable) and sends what the program accepts;
 3. **settles**, only with `KEEPER_SETTLE=on` (`settle-plan.ts`, `settle.ts`): tallies the joins (a YES price result
    once its proof is over 60 s old, as the program requires: until then an earlier proof can still move its cut-off
-   back, `CutoffNotFinal`), finalizes after
-   the window, pays every entry, the creator share and the prize, collects the fee, closes the campaign and sweeps
+   back, `CutoffNotFinal`), in review and, since Sprint 37, while contested (the program tallies there since Sprint
+   35's F-01, and every exit of a contest snapshots, `NotTallied`), finalizes after the window or a lapsed contest
+   once every join is tallied, pays every entry, the creator share and the prize, collects the fee, closes the campaign and sweeps
    the fee vault, each step only when the campaign's state allows it and every destination the stored one. Off by
    default: whether the devnet keeper pays is the founder's decision;
 4. **watches** (`chain-watch.ts`, `watch-rules.ts`, `pyth-watch.ts`): raises the alerts of `alert.ts`, each with its
