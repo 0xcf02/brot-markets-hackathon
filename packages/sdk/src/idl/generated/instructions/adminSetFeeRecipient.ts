@@ -53,6 +53,7 @@ export type AdminSetFeeRecipientInstruction<
   TAccountConfig extends string | AccountMeta<string> = string,
   TAccountEventAuthority extends string | AccountMeta<string> = "DVvE7sdkHdojbdTMPTDyiDcWKM68njuYRnNMkf7gA7B3",
   TAccountProgram extends string | AccountMeta<string> = "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+  TAccountRecipient extends string | AccountMeta<string> = string,
   TRemainingAccounts extends readonly AccountMeta<string>[] = [],
 > = Instruction<TProgram> &
   InstructionWithData<ReadonlyUint8Array> &
@@ -64,6 +65,7 @@ export type AdminSetFeeRecipientInstruction<
       TAccountConfig extends string ? WritableAccount<TAccountConfig> : TAccountConfig,
       TAccountEventAuthority extends string ? ReadonlyAccount<TAccountEventAuthority> : TAccountEventAuthority,
       TAccountProgram extends string ? ReadonlyAccount<TAccountProgram> : TAccountProgram,
+      TAccountRecipient extends string ? ReadonlyAccount<TAccountRecipient> : TAccountRecipient,
       ...TRemainingAccounts,
     ]
   >;
@@ -101,6 +103,7 @@ export type AdminSetFeeRecipientInput<
   TAccountConfig extends InstructionAccountInput = InstructionAccountInput,
   TAccountEventAuthority extends InstructionAccountInput = InstructionAccountInput,
   TAccountProgram extends InstructionAccountInput = InstructionAccountInput,
+  TAccountRecipient extends InstructionAccountInput = InstructionAccountInput,
 > = {
   /** GlobalConfig.admin */
   admin: TAccountAdmin;
@@ -110,6 +113,8 @@ export type AdminSetFeeRecipientInput<
   eventAuthority?: TAccountEventAuthority;
   /** This program */
   program?: TAccountProgram;
+  /** The fee recipient's account: the address `fee_recipient` names, owned by the System Program */
+  recipient: TAccountRecipient;
   feeRecipient: AdminSetFeeRecipientInstructionDataArgs["feeRecipient"];
 };
 
@@ -118,16 +123,24 @@ export function getAdminSetFeeRecipientInstruction<
   TAccountConfig extends InstructionAccountInput,
   TAccountEventAuthority extends InstructionAccountInput,
   TAccountProgram extends InstructionAccountInput,
+  TAccountRecipient extends InstructionAccountInput,
   TProgramAddress extends Address = typeof BROT_MARKETS_PROGRAM_ADDRESS,
 >(
-  input: AdminSetFeeRecipientInput<TAccountAdmin, TAccountConfig, TAccountEventAuthority, TAccountProgram>,
+  input: AdminSetFeeRecipientInput<
+    TAccountAdmin,
+    TAccountConfig,
+    TAccountEventAuthority,
+    TAccountProgram,
+    TAccountRecipient
+  >,
   config?: { programAddress?: TProgramAddress },
 ): AdminSetFeeRecipientInstruction<
   TProgramAddress,
   ResolvedInstructionAccountMeta<TAccountAdmin, InstructionAccountInputAddress<TAccountAdmin>>,
   ResolvedInstructionAccountMeta<TAccountConfig, InstructionAccountInputAddress<TAccountConfig>>,
   ResolvedInstructionAccountMeta<TAccountEventAuthority, InstructionAccountInputAddress<TAccountEventAuthority>>,
-  ResolvedInstructionAccountMeta<TAccountProgram, InstructionAccountInputAddress<TAccountProgram>>
+  ResolvedInstructionAccountMeta<TAccountProgram, InstructionAccountInputAddress<TAccountProgram>>,
+  ResolvedInstructionAccountMeta<TAccountRecipient, InstructionAccountInputAddress<TAccountRecipient>>
 > {
   // Program address.
   const programAddress = config?.programAddress ?? BROT_MARKETS_PROGRAM_ADDRESS;
@@ -141,6 +154,7 @@ export function getAdminSetFeeRecipientInstruction<
     config: { value: input.config ?? null, isSigner: false, isWritable: true },
     eventAuthority: { value: input.eventAuthority ?? null, isSigner: false, isWritable: false },
     program: { value: input.program ?? null, isSigner: false, isWritable: false },
+    recipient: { value: input.recipient ?? null, isSigner: false, isWritable: false },
   };
   const accounts = originalAccounts as Record<keyof typeof originalAccounts, ResolvedInstructionAccount>;
 
@@ -163,6 +177,7 @@ export function getAdminSetFeeRecipientInstruction<
       getAccountMeta("config", accounts.config),
       getAccountMeta("eventAuthority", accounts.eventAuthority),
       getAccountMeta("program", accounts.program),
+      getAccountMeta("recipient", accounts.recipient),
     ],
     data: getAdminSetFeeRecipientInstructionDataEncoder().encode(args as AdminSetFeeRecipientInstructionDataArgs),
     programAddress,
@@ -171,7 +186,8 @@ export function getAdminSetFeeRecipientInstruction<
     ResolvedInstructionAccountMeta<TAccountAdmin, InstructionAccountInputAddress<TAccountAdmin>>,
     ResolvedInstructionAccountMeta<TAccountConfig, InstructionAccountInputAddress<TAccountConfig>>,
     ResolvedInstructionAccountMeta<TAccountEventAuthority, InstructionAccountInputAddress<TAccountEventAuthority>>,
-    ResolvedInstructionAccountMeta<TAccountProgram, InstructionAccountInputAddress<TAccountProgram>>
+    ResolvedInstructionAccountMeta<TAccountProgram, InstructionAccountInputAddress<TAccountProgram>>,
+    ResolvedInstructionAccountMeta<TAccountRecipient, InstructionAccountInputAddress<TAccountRecipient>>
   >);
 }
 
@@ -189,6 +205,8 @@ export type ParsedAdminSetFeeRecipientInstruction<
     eventAuthority: TAccountMetas[2];
     /** This program */
     program: TAccountMetas[3];
+    /** The fee recipient's account: the address `fee_recipient` names, owned by the System Program */
+    recipient: TAccountMetas[4];
   };
   data: AdminSetFeeRecipientInstructionData;
 };
@@ -199,10 +217,10 @@ export function parseAdminSetFeeRecipientInstruction<
 >(
   instruction: Instruction<TProgram> & InstructionWithAccounts<TAccountMetas> & InstructionWithData<ReadonlyUint8Array>,
 ): ParsedAdminSetFeeRecipientInstruction<TProgram, TAccountMetas> {
-  if (instruction.accounts.length < 4) {
+  if (instruction.accounts.length < 5) {
     throw new SolanaError(SOLANA_ERROR__PROGRAM_CLIENTS__INSUFFICIENT_ACCOUNT_METAS, {
       actualAccountMetas: instruction.accounts.length,
-      expectedAccountMetas: 4,
+      expectedAccountMetas: 5,
     });
   }
   let accountIndex = 0;
@@ -218,6 +236,7 @@ export function parseAdminSetFeeRecipientInstruction<
       config: getNextAccount(),
       eventAuthority: getNextAccount(),
       program: getNextAccount(),
+      recipient: getNextAccount(),
     },
     data: getAdminSetFeeRecipientInstructionDataDecoder().decode(instruction.data),
   };

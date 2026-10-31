@@ -2,7 +2,8 @@
  * Purpose: builders for every instruction of the program, with the accounts in the frozen order of
  *          programs/brot-markets/src/instructions/mod.rs, and helpers that tamper with one slot or
  *          the data for the negative tests.
- * Version: 0.0.6 (Sprint 28: the join's Turbo bound; 0.0.5, Sprint 27: the join's SOL/USD slot)
+ * Version: 0.0.7 (Sprint 36's fix round: the fee recipient's account in instructions 0 and 3; 0.0.6, Sprint 28: the
+ *          join's Turbo bound; 0.0.5, Sprint 27: the join's SOL/USD slot)
  * Sprint:  02 (pot core on Pinocchio); Sprint 03 adds `resolve_campaign` and the opening's new
  *          arguments, frozen at its opening; 23; 24; 27
  */
@@ -62,7 +63,7 @@ export async function initializeConfigIx(a: {
     switches: a.switches ?? DEFAULT_SWITCHES,
   });
   const accounts = [signer(a.authority, true), rw(await P.configPda()), rw(await P.feeVaultPda())];
-  accounts.push(ro(await P.programDataPda()), ro(P.SYSTEM_PROGRAM_ID), ...eventSlots());
+  accounts.push(ro(await P.programDataPda()), ro(P.SYSTEM_PROGRAM_ID), ...eventSlots(), ro(a.feeRecipient));
   return ix(accounts, data(P.IX.ADMIN_INITIALIZE_CONFIG, args));
 }
 
@@ -75,8 +76,12 @@ export const setTeamIx = (admin: TransactionSigner, team: Address[], teamLen = t
   configIx(admin, P.IX.ADMIN_SET_TEAM, encode(S.SET_TEAM_ARGS, { team_len: teamLen, team }));
 export const setCreationParamsIx = (admin: TransactionSigner, params: CreationParams) =>
   configIx(admin, P.IX.ADMIN_SET_CREATION_PARAMS, encode(S.CREATION_PARAMS, params));
-export const setFeeRecipientIx = (admin: TransactionSigner, feeRecipient: Address) =>
-  configIx(admin, P.IX.ADMIN_SET_FEE_RECIPIENT, encode(S.SET_FEE_RECIPIENT_ARGS, { fee_recipient: feeRecipient }));
+/** Sprint 36's fix round: the recipient's own account after the event slots, the System Program's. */
+export async function setFeeRecipientIx(admin: TransactionSigner, feeRecipient: Address) {
+  const args = encode(S.SET_FEE_RECIPIENT_ARGS, { fee_recipient: feeRecipient });
+  const accounts = [signer(admin), rw(await P.configPda()), ...eventSlots(), ro(feeRecipient)];
+  return ix(accounts, data(P.IX.ADMIN_SET_FEE_RECIPIENT, args));
+}
 export const transferAdminIx = (admin: TransactionSigner, newAdmin: Address) =>
   configIx(admin, P.IX.ADMIN_TRANSFER_ADMIN, encode(S.TRANSFER_ADMIN_ARGS, { new_admin: newAdmin }));
 export const acceptAdminIx = (newAdmin: TransactionSigner) => configIx(newAdmin, P.IX.ADMIN_ACCEPT_ADMIN);
