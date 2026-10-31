@@ -45,12 +45,15 @@ export type Step =
   | { kind: "tally"; campaign: Address; baker: Address; from: number; to: number }
   | { kind: "finalize"; campaign: Address }
   | { kind: "settleEntry"; campaign: Address; baker: Address }
-  | { kind: "creatorShare"; campaign: Address; creator: Address; claim: boolean }
+  | { kind: "creatorShare"; campaign: Address; creator: Address; claim: boolean; coCreator?: Address }
   | { kind: "collectFee"; campaign: Address }
   | { kind: "settlePrize"; campaign: Address; recipient: Address }
   | { kind: "sealedFee"; campaign: Address; sponsor: Address }
   | { kind: "close"; campaign: Address; rentPayer: Address; question: Address }
   | { kind: "sweep"; feeRecipient: Address };
+
+/** A campaign with no co-creator stores the zero address. */
+const NO_CO_CREATOR = "11111111111111111111111111111111";
 
 /** Join accounts closed by one `tally_late_joins`: 20 addresses keep the instruction well inside a transaction. */
 export const JOINS_PER_TALLY = 20;
@@ -141,10 +144,12 @@ export function planCampaign(
       if (entry.joinsTallied === entry.joinCount) steps.push({ kind: "settleEntry", campaign, baker: entry.baker });
     }
   }
+  // Sprint 37: a stored co-creator (V1) is passed too, as `settle_creator_share` takes it after its listed slots.
+  const co = c.coCreator === NO_CO_CREATOR ? {} : { coCreator: c.coCreator };
   if (!c.creatorShareSettled && shareDue(c)) {
-    steps.push({ kind: "creatorShare", campaign, creator: c.creator, claim: false });
+    steps.push({ kind: "creatorShare", campaign, creator: c.creator, claim: false, ...co });
   } else if (c.creatorShareSettled && c.creatorShareReserved > 0n && claimDue) {
-    steps.push({ kind: "creatorShare", campaign, creator: c.creator, claim: true });
+    steps.push({ kind: "creatorShare", campaign, creator: c.creator, claim: true, ...co });
   }
   if (!c.prizeSettled) steps.push({ kind: "settlePrize", campaign, recipient: c.creator });
   if (!c.feeCollected && c.entriesOpen === 0) steps.push({ kind: "collectFee", campaign });
