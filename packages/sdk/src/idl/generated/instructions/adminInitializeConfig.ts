@@ -78,6 +78,7 @@ export type AdminInitializeConfigInstruction<
   TAccountSystemProgram extends string | AccountMeta<string> = "11111111111111111111111111111111",
   TAccountEventAuthority extends string | AccountMeta<string> = "DVvE7sdkHdojbdTMPTDyiDcWKM68njuYRnNMkf7gA7B3",
   TAccountProgram extends string | AccountMeta<string> = "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+  TAccountRecipient extends string | AccountMeta<string> = string,
   TRemainingAccounts extends readonly AccountMeta<string>[] = [],
 > = Instruction<TProgram> &
   InstructionWithData<ReadonlyUint8Array> &
@@ -92,6 +93,7 @@ export type AdminInitializeConfigInstruction<
       TAccountSystemProgram extends string ? ReadonlyAccount<TAccountSystemProgram> : TAccountSystemProgram,
       TAccountEventAuthority extends string ? ReadonlyAccount<TAccountEventAuthority> : TAccountEventAuthority,
       TAccountProgram extends string ? ReadonlyAccount<TAccountProgram> : TAccountProgram,
+      TAccountRecipient extends string ? ReadonlyAccount<TAccountRecipient> : TAccountRecipient,
       ...TRemainingAccounts,
     ]
   >;
@@ -164,6 +166,7 @@ export type AdminInitializeConfigInput<
   TAccountSystemProgram extends InstructionAccountInput = InstructionAccountInput,
   TAccountEventAuthority extends InstructionAccountInput = InstructionAccountInput,
   TAccountProgram extends InstructionAccountInput = InstructionAccountInput,
+  TAccountRecipient extends InstructionAccountInput = InstructionAccountInput,
 > = {
   /** The program's upgrade authority; pays both rents */
   authority: TAccountAuthority;
@@ -179,6 +182,8 @@ export type AdminInitializeConfigInput<
   eventAuthority?: TAccountEventAuthority;
   /** This program */
   program?: TAccountProgram;
+  /** The fee recipient's account: the address `fee_recipient` names, owned by the System Program */
+  recipient: TAccountRecipient;
   admin: AdminInitializeConfigInstructionDataArgs["admin"];
   feeRecipient: AdminInitializeConfigInstructionDataArgs["feeRecipient"];
   params: AdminInitializeConfigInstructionDataArgs["params"];
@@ -196,6 +201,7 @@ export function getAdminInitializeConfigInstruction<
   TAccountSystemProgram extends InstructionAccountInput,
   TAccountEventAuthority extends InstructionAccountInput,
   TAccountProgram extends InstructionAccountInput,
+  TAccountRecipient extends InstructionAccountInput,
   TProgramAddress extends Address = typeof BROT_MARKETS_PROGRAM_ADDRESS,
 >(
   input: AdminInitializeConfigInput<
@@ -205,7 +211,8 @@ export function getAdminInitializeConfigInstruction<
     TAccountProgramData,
     TAccountSystemProgram,
     TAccountEventAuthority,
-    TAccountProgram
+    TAccountProgram,
+    TAccountRecipient
   >,
   config?: { programAddress?: TProgramAddress },
 ): AdminInitializeConfigInstruction<
@@ -216,7 +223,8 @@ export function getAdminInitializeConfigInstruction<
   ResolvedInstructionAccountMeta<TAccountProgramData, InstructionAccountInputAddress<TAccountProgramData>>,
   ResolvedInstructionAccountMeta<TAccountSystemProgram, InstructionAccountInputAddress<TAccountSystemProgram>>,
   ResolvedInstructionAccountMeta<TAccountEventAuthority, InstructionAccountInputAddress<TAccountEventAuthority>>,
-  ResolvedInstructionAccountMeta<TAccountProgram, InstructionAccountInputAddress<TAccountProgram>>
+  ResolvedInstructionAccountMeta<TAccountProgram, InstructionAccountInputAddress<TAccountProgram>>,
+  ResolvedInstructionAccountMeta<TAccountRecipient, InstructionAccountInputAddress<TAccountRecipient>>
 > {
   // Program address.
   const programAddress = config?.programAddress ?? BROT_MARKETS_PROGRAM_ADDRESS;
@@ -233,6 +241,7 @@ export function getAdminInitializeConfigInstruction<
     systemProgram: { value: input.systemProgram ?? null, isSigner: false, isWritable: false },
     eventAuthority: { value: input.eventAuthority ?? null, isSigner: false, isWritable: false },
     program: { value: input.program ?? null, isSigner: false, isWritable: false },
+    recipient: { value: input.recipient ?? null, isSigner: false, isWritable: false },
   };
   const accounts = originalAccounts as Record<keyof typeof originalAccounts, ResolvedInstructionAccount>;
 
@@ -261,6 +270,7 @@ export function getAdminInitializeConfigInstruction<
       getAccountMeta("systemProgram", accounts.systemProgram),
       getAccountMeta("eventAuthority", accounts.eventAuthority),
       getAccountMeta("program", accounts.program),
+      getAccountMeta("recipient", accounts.recipient),
     ],
     data: getAdminInitializeConfigInstructionDataEncoder().encode(args as AdminInitializeConfigInstructionDataArgs),
     programAddress,
@@ -272,7 +282,8 @@ export function getAdminInitializeConfigInstruction<
     ResolvedInstructionAccountMeta<TAccountProgramData, InstructionAccountInputAddress<TAccountProgramData>>,
     ResolvedInstructionAccountMeta<TAccountSystemProgram, InstructionAccountInputAddress<TAccountSystemProgram>>,
     ResolvedInstructionAccountMeta<TAccountEventAuthority, InstructionAccountInputAddress<TAccountEventAuthority>>,
-    ResolvedInstructionAccountMeta<TAccountProgram, InstructionAccountInputAddress<TAccountProgram>>
+    ResolvedInstructionAccountMeta<TAccountProgram, InstructionAccountInputAddress<TAccountProgram>>,
+    ResolvedInstructionAccountMeta<TAccountRecipient, InstructionAccountInputAddress<TAccountRecipient>>
   >);
 }
 
@@ -296,6 +307,8 @@ export type ParsedAdminInitializeConfigInstruction<
     eventAuthority: TAccountMetas[5];
     /** This program */
     program: TAccountMetas[6];
+    /** The fee recipient's account: the address `fee_recipient` names, owned by the System Program */
+    recipient: TAccountMetas[7];
   };
   data: AdminInitializeConfigInstructionData;
 };
@@ -306,10 +319,10 @@ export function parseAdminInitializeConfigInstruction<
 >(
   instruction: Instruction<TProgram> & InstructionWithAccounts<TAccountMetas> & InstructionWithData<ReadonlyUint8Array>,
 ): ParsedAdminInitializeConfigInstruction<TProgram, TAccountMetas> {
-  if (instruction.accounts.length < 7) {
+  if (instruction.accounts.length < 8) {
     throw new SolanaError(SOLANA_ERROR__PROGRAM_CLIENTS__INSUFFICIENT_ACCOUNT_METAS, {
       actualAccountMetas: instruction.accounts.length,
-      expectedAccountMetas: 7,
+      expectedAccountMetas: 8,
     });
   }
   let accountIndex = 0;
@@ -328,6 +341,7 @@ export function parseAdminInitializeConfigInstruction<
       systemProgram: getNextAccount(),
       eventAuthority: getNextAccount(),
       program: getNextAccount(),
+      recipient: getNextAccount(),
     },
     data: getAdminInitializeConfigInstructionDataDecoder().decode(instruction.data),
   };

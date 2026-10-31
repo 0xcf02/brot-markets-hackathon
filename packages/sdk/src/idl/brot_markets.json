@@ -60,6 +60,14 @@
           "docs": [
             "This program"
           ]
+        },
+        {
+          "name": "recipient",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "The fee recipient's account: the address `fee_recipient` names, owned by the System Program"
+          ]
         }
       ],
       "args": [
@@ -206,6 +214,14 @@
           "isSigner": false,
           "docs": [
             "This program"
+          ]
+        },
+        {
+          "name": "recipient",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "The fee recipient's account: the address `fee_recipient` names, owned by the System Program"
           ]
         }
       ],
