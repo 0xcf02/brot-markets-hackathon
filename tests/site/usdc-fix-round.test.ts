@@ -68,12 +68,22 @@ describe("site's fix round", () => {
     expect(calls).toEqual(["/dev0x/open/cosign"]);
     expect(fromFragment("#b1.%E0%A4%A")).toBeNull();
     expect(fromFragment("#%")).toBeNull();
-    expect([sameBytes(Uint8Array.of(1, 2), Uint8Array.of(1, 2)), sameBytes(Uint8Array.of(1, 2), Uint8Array.of(1, 3))]).toEqual([true, false]);
+    expect([
+      sameBytes(Uint8Array.of(1, 2), Uint8Array.of(1, 2)),
+      sameBytes(Uint8Array.of(1, 2), Uint8Array.of(1, 3)),
+    ]).toEqual([true, false]);
   });
 
   test("the co-signer reads the first check that failed, and 'ok' only when all passed", () => {
     const verdictOf = parts.cosign.verdictOf as (r: unknown, w: string | null) => string;
-    const base = { opening: {}, nonceCurrent: true, creatorSigned: true, timely: true, summary: { trusted: true }, simulation: { ok: true } };
+    const base = {
+      opening: {},
+      nonceCurrent: true,
+      creatorSigned: true,
+      timely: true,
+      summary: { trusted: true },
+      simulation: { ok: true },
+    };
     expect(verdictOf(base, "w")).toContain("Everything checks");
     expect(verdictOf({ ...base, opening: null }, "w")).toContain("do not sign");
     expect(verdictOf({ ...base, timely: false }, "w")).toContain("too close to its deadline");
@@ -107,11 +117,41 @@ describe("site's fix round", () => {
     expect(both.usdc).toEqual({ received: 25n * USD, waiting: 40n * USD });
     expect(usdcFigures([rows[0]]).campaigns).toBe(0);
     const listed = (address: string, pot: string, currency?: string) =>
-      ({ address, id: "1", pool_yes: pot, pool_no: "0", prize_lamports: "0", currency, feed_id: "00".repeat(32), state: "open", kind: "PriceTouch", direction: "Above", price_exponent: -8, metric_account: address, creator: "c", creator_is_team: false, entries_count: 1, fee_bps: 1_000, one_sided_fee_bps: 0, creator_share_bps: 100 }) as unknown as Campaign;
+      ({
+        address,
+        id: "1",
+        pool_yes: pot,
+        pool_no: "0",
+        prize_lamports: "0",
+        currency,
+        entries_close_at: null,
+        deadline_at: null,
+        review_ends_at: null,
+        resolved_at: null,
+        target: null,
+        opens_at: null,
+        status: "Open",
+        outcome: "Unresolved",
+        feed_id: "00".repeat(32),
+        state: "open",
+        kind: "PriceTouch",
+        direction: "Above",
+        price_exponent: -8,
+        metric_account: address,
+        creator: "c",
+        creator_is_team: false,
+        entries_count: 1,
+        fee_bps: 1_000,
+        one_sided_fee_bps: 0,
+        creator_share_bps: 100,
+      }) as unknown as Campaign;
     const usdcCard = toCard(listed("u", String(1_000n * USD), "USDC"), 1n);
     const solCard = toCard(listed("s", String(2n * 10n ** 9n)), 1n);
     expect([usdcCard.money, solCard.money]).toEqual(["USDC", "SOL"]);
     // Sorting by pot compares within a currency, so 1,000 USDC never outranks 2 SOL as 10^9 against 2·10^9.
-    expect(arrange([usdcCard, solCard], { ...DEFAULT_FILTERS, sort: "pot" }, new Set()).map((c) => c.money)).toEqual(["SOL", "USDC"]);
+    expect(arrange([usdcCard, solCard], { ...DEFAULT_FILTERS, sort: "pot" }, new Set()).map((c) => c.money)).toEqual([
+      "SOL",
+      "USDC",
+    ]);
   });
 });

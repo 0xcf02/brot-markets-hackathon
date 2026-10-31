@@ -16,6 +16,8 @@
  */
 import { z } from "zod";
 
+import { CurrencyNameSchema } from "./indexer-usdc";
+
 const Lamports = z.string().regex(/^\d+$/, "lamports as a decimal string");
 const Count = z.string().regex(/^\d+$/, "a whole number as a decimal string");
 const Address = z.string().regex(/^[1-9A-HJ-NP-Za-km-z]{32,44}$/, "a base58 address");
@@ -63,9 +65,12 @@ export const SettlementItemSchema = z.object({
   recipient: Address,
   /** Since v5 (Sprint 31): a co-creator's part (V1) and a sponsor's prize returned. */
   role: z.enum(["baker", "creator", "opener", "co_creator", "sponsor"]),
-  /** Lamports that reached the recipient's wallet. */
+  /** Lamports that reached the recipient's wallet (token units in a USDC campaign, Sprint 37). */
   paid: Lamports,
   mode: z.string().nullable(),
+  /** Sprint 37: a USDC payout's destination (`ata`, `escrow`) and token account; absent in SOL. */
+  destination: z.string().optional(),
+  token_account: Address.nullable().optional(),
 });
 
 /** Any other event of the campaign (`CampaignOpened`, `CampaignResolved`, `CampaignFinalized`…), by name. */
@@ -97,6 +102,8 @@ export const CampaignActivitySchema = z.object({
   ...Fresh,
   campaign: Address,
   opening: Opening,
+  /** Sprint 37: the unit of every amount on the page (`Sol` lamports, `Usdc` token units). */
+  currency: CurrencyNameSchema.optional(),
   items: z.array(ActivityItemSchema),
   next_before: SeqCursor,
 });

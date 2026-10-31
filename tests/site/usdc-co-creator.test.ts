@@ -26,7 +26,13 @@ import {
 import { Currency, FEATURES, Tier, type GlobalConfig } from "@brot/sdk/read";
 import { buildNonceAdvance } from "@brot/sdk/tx";
 
-import { bpsOf, coCreatorOf, DEFAULT_KOL_BPS, DEFAULT_KOL_PCT, splitText } from "../../app/features/co-creator/co-draft";
+import {
+  bpsOf,
+  coCreatorOf,
+  DEFAULT_KOL_BPS,
+  DEFAULT_KOL_PCT,
+  splitText,
+} from "../../app/features/co-creator/co-draft";
 import { COSIGN_PATH, cosignLink, fromFragment } from "../../app/features/co-creator/cosign-link";
 import { YOURS } from "../../app/features/campaign-page/copy-states";
 import { v5Issues } from "../../app/features/open-campaign/check-v5";

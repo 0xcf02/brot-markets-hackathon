@@ -7,6 +7,8 @@
  * Sprint:  09 (site shell, theme and wallet); 13
  */
 
+import { CampaignPayoutsSchema, type CampaignPayouts } from "@brot/sdk/schemas";
+
 export type Health = {
   status: "starting" | "ok" | "stale";
   cluster: "devnet" | "local";
@@ -162,6 +164,17 @@ export function createApiClient(options: { base: string; fetch?: FetchLike }) {
       const path = `/api/v1/campaigns/${encodeURIComponent(address)}/activity`;
       const { status, body } = await read<ActivityPage>(path, params);
       if (status === 200) return body;
+      return fail(status, body);
+    },
+    /**
+     * Sprint 37b: one opening's USDC payouts on the indexer, checked against the shared schema: where each part went
+     * (the ATA, the escrow, or reserved for a missing account). It names the campaign, never a wallet.
+     */
+    async getCampaignPayouts(address: string, query: { limit?: number } = {}): Promise<CampaignPayouts> {
+      const params = new URLSearchParams();
+      if (query.limit !== undefined) params.set("limit", String(query.limit));
+      const { status, body } = await read<unknown>(`/api/v1/campaigns/${encodeURIComponent(address)}/payouts`, params);
+      if (status === 200) return CampaignPayoutsSchema.parse(body);
       return fail(status, body);
     },
     /** The ranked wallets, a page at a time. It sends no wallet: the page finds its own line in the list. */

@@ -17,6 +17,7 @@ import { TOKEN_ACCOUNT_LEN, type TokenAccount } from "@brot/sdk/read";
 
 import { tx } from "@/lib/brot";
 import { BUILT_FOR } from "@/lib/deploy";
+import { api } from "@/lib/api-client";
 import { rpc } from "@/lib/rpc";
 import { ActSheet } from "@/features/act/act-sheet";
 import { prepareSiteAct } from "@/features/act/site-act";
@@ -24,7 +25,7 @@ import { ESCROW, OPEN_ACCOUNT } from "./copy-usdc";
 import { usdcText } from "./money";
 import { findEscrow, mintsOf, readUsdcAccount, type HeldEscrow } from "./reads";
 
-type Seen = { escrow: HeldEscrow | null; mint: Address | null; account: TokenAccount | null };
+type Seen = { escrow: HeldEscrow | null; mint: Address | null; account: TokenAccount | null; reserved: boolean };
 
 /** Whether `account` can take a release: there, the wallet's own, not frozen. */
 export const usable = (account: TokenAccount | null, wallet: string): boolean =>
@@ -38,10 +39,15 @@ export function UsdcOwedLines(a: { campaign: string; wallet: string | null; owed
     if (!wallet) return;
     let live = true;
     (async () => {
-      const escrow = await findEscrow(rpc, campaign, wallet);
-      const mint = escrow?.mint ?? (await mintsOf(rpc, campaign))[0] ?? null;
+      // The indexer's payouts of this campaign (lane s37a), when the read API answers: a part reserved for this
+      // wallet's missing account, or moved into its escrow and in which mint. It names the campaign, never the wallet.
+      const paid = await api.getCampaignPayouts(campaign, { limit: 500 }).catch(() => null);
+      const mine = (paid?.items ?? []).filter((p) => p.recipient === wallet);
+      const reserved = mine.some((p) => p.destination === "reserved");
+      const escrow = await findEscrow(rpc, campaign, wallet, mine.flatMap((p) => (p.mint ? [p.mint as Address] : [])));
+      const mint = escrow?.mint ?? (mine[0]?.mint as Address | undefined) ?? (await mintsOf(rpc, campaign))[0] ?? null;
       const account = mint ? await readUsdcAccount(rpc, wallet, mint) : null;
-      if (live) setSeen({ escrow, mint, account });
+      if (live) setSeen({ escrow, mint, account, reserved });
     })().catch(() => live && setSeen(null));
     return () => {
       live = false;
@@ -49,7 +55,7 @@ export function UsdcOwedLines(a: { campaign: string; wallet: string | null; owed
   }, [campaign, wallet, a.round]);
   if (!seen || !wallet) return null;
   const { escrow, mint, account } = seen;
-  const missing = a.owed && mint !== null && account === null && !escrow;
+  const missing = (a.owed || seen.reserved) && mint !== null && account === null && !escrow;
   if (!escrow && !missing) return null;
   const other = to.trim();
   const elsewhere = escrow && !usable(account, wallet);

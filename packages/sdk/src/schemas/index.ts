@@ -19,6 +19,7 @@ export * from "./content";
 export * from "./crumbs";
 export * from "./house-schedule";
 export * from "./indexer";
+export * from "./indexer-usdc";
 export * from "./indexer-openings";
 export * from "./open-campaign";
 export * from "./partners";

@@ -56,8 +56,14 @@ export async function readEscrow(
 }
 
 /** The first escrow holding units for `recipient` of `campaign`, in any mint it may be in; `null` for none. */
-export async function findEscrow(rpc: SolanaRpc, campaign: string, recipient: string): Promise<HeldEscrow | null> {
-  for (const mint of await mintsOf(rpc, campaign)) {
+export async function findEscrow(
+  rpc: SolanaRpc,
+  campaign: string,
+  recipient: string,
+  known: readonly Address[] = [],
+): Promise<HeldEscrow | null> {
+  // The mints the indexer saw this recipient paid in come first (lane s37a), then the vault's and the config's.
+  for (const mint of [...new Set([...known, ...(await mintsOf(rpc, campaign))])]) {
     const held = await readEscrow(rpc, campaign, recipient, mint);
     if (held && held.units > 0n) return held;
   }

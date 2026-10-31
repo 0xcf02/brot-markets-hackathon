@@ -125,7 +125,10 @@ export function summarizeInstructions(
     const context = opened.size === 0 ? options.context : { ...options.context, contestsOpenedEarlier: opened };
     return itemOf(ix, index, budget, { ...options, context });
   });
-  const mixed = allowProblem(items.map((i) => i.name), options.allow);
+  const mixed = allowProblem(
+    items.map((i) => i.name),
+    options.allow,
+  );
   return {
     items,
     trusted: items.length > 0 && items.every((item) => item.trusted) && mixed === null,

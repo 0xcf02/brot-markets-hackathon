@@ -74,7 +74,7 @@ export const ESCROW = {
 
 export const OPEN_ACCOUNT = {
   title: "Open your USDC account",
-  text: "A payout of this campaign is held for you until your wallet has a USDC account in this campaign's currency. Open it (about 0.002 SOL of rent, paid by you, and the account stays yours), and the payout follows when the campaign's payouts run again.",
+  text: "A payout of this campaign is held for you: your wallet has no USDC account in this campaign's currency, and Brot never opens one for you. Open it (about 0.002 SOL of rent, paid by you; the account stays yours). Held payouts are checked again at each payout run, so yours follows at the next run after your account exists.",
   button: "Open my USDC account",
   held: "Held until you open your USDC account (below)",
 } as const;
