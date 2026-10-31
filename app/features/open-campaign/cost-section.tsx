@@ -8,7 +8,7 @@
  *          prize of 0 unless the creator adds one. The box's own stops and the fees on entries are said once, elsewhere.
  *          Since Sprint 34 the three tier cards replace the amount, an opening with a Levain credit is free (its sheet
  *          here), and no team-key variant is left.
- * Version: 0.3.0 (Sprint 34; 0.2.1, Sprint 24's review: the chosen tier's split, the marker's rent)
+ * Version: 0.3.1 (Sprint 37b: the currency, a co-creator, the USDC cost; 0.3.0, Sprint 34; 0.2.1, Sprint 24's review: the chosen tier's split, the marker's rent)
  * Sprint:  19 (site: open a campaign)
  */
 "use client";
@@ -27,6 +27,9 @@ import { MONEY, NO_ENTRY_RULE, OPEN_DEVNET, RETURNS_DEVNET } from "./copy-money"
 import { CREDIT } from "./copy-v5";
 import type { Draft } from "./draft";
 import { TierCards } from "./tier-cards";
+import { CoCreatorFields } from "../co-creator/co-creator-fields";
+import { CurrencyChoice } from "../usdc/currency-choice";
+import { UsdcCost } from "../usdc/usdc-cost";
 import type { OpeningCredits } from "@brot/sdk/read";
 import { pct } from "./preview-parts";
 import { exactSol, NETWORK_FEE, shownTerms, usdSplit, usdText } from "./quote";
@@ -101,6 +104,12 @@ export function CostSection({
         now={world?.clock.unixTimestamp ?? null}
         issues={check ? issuesAt(check, "usd") : []}
       />
+      <CurrencyChoice draft={draft} setDraft={setDraft} config={config} />
+      <CoCreatorFields draft={draft} setDraft={setDraft} config={config} />
+      {draft.currency === "usdc" && !credit ? (
+        <UsdcCost check={check} world={world} />
+      ) : (
+        <>
       {q && split && !credit ? (
         <p className="text-sm" data-testid="charge-line">
           <b className="block font-display text-3xl tabular-nums">{exactSol(q.paid)} SOL</b>
@@ -151,6 +160,8 @@ export function CostSection({
           </Row>
         ) : null}
       </dl>
+        </>
+      )}
       {CLUSTER === "devnet" ? (
         <p className="rounded-sm bg-notice-bg px-3 py-2 text-xs" data-notice="devnet-opening">
           {OPEN_DEVNET}

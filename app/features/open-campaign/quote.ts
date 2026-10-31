@@ -10,6 +10,8 @@
  * Sprint:  19 (site: open a campaign); 34
  */
 import {
+  chargeUnits,
+  U64_MAX,
   formatSol,
   formatUsdCents,
   isRefusal,
@@ -55,6 +57,17 @@ export function quoteNow(a: {
     if (isRefusal(error)) return { ok: false, refusal: error.errorName };
     throw error;
   }
+}
+
+/**
+ * Sprint 37b: a USDC tier's quote, the SDK's `chargeUnits` at its exact units with no price read and no margin (nothing
+ * moves it between the box and the signature), in the SOL quote's shape so the box's rows and checks take it.
+ */
+export function usdcQuote(config: GlobalConfig, tier: Tier): QuoteResult {
+  const terms = tierTerms(config, tier);
+  if (terms === null) return { ok: false, refusal: "TierUnknown" };
+  const payment = chargeUnits({ usd: BigInt(terms.priceUsd), prizeBps: terms.prizeBps }, U64_MAX);
+  return { ok: true, quote: { ...payment, openingUsd: BigInt(terms.priceUsd), maxLamports: payment.paid, marginBps: 0 } };
 }
 
 /** The terms the box shows for the tier chosen (`check.args.tier`): that tier's when the table offers it, else the Loaf's. */

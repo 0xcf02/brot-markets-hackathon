@@ -3,11 +3,11 @@
  *          Sprint 29): every term the bytes bind, as the SOL words say them (the side, the return bound, the entry
  *          total, the question and its deadline, the co-creator and its split, the creation rules' version), with
  *          the amounts in USDC and none in SOL but the rents.
- * Version: 0.0.1
- * Sprint:  29 (USDC and co-creators, switched off; the review's summary finding)
+ * Version: 0.0.2 (37b: a USDC payout's words, `describeUsdcPayout`)
+ * Sprint:  29 (USDC and co-creators, switched off; the review's summary finding); 37b
  */
 import { BrotMarketsInstruction as B } from "../idl/generated/programs";
-import { Side, Tier } from "../read/constants";
+import { Side, SPL_TOKEN_PROGRAM_ID, Tier } from "../read/constants";
 import { USDC_PER_USD } from "../read/constants-v1";
 import { formatBps } from "../read/format";
 import { coCreatorText } from "./summary-free";
@@ -85,4 +85,30 @@ export function describeUsdc(
     default:
       return undefined;
   }
+}
+
+/**
+ * Sprint 37b (open item 9): a USDC payout, close, sweep or reclaim in words: the program's units move from the
+ * holder's token account to the token accounts named, none of them the signer's, so no amount is the signer's here.
+ * `sol` is the move's own words; `extra` the accounts after its listed ones (an opening's co-creator, the tail).
+ */
+export function describeUsdcPayout(type: B, a: Slots, extra: readonly { address: string }[], sol: string): string {
+  const at = extra.findIndex((m) => m.address === SPL_TOKEN_PROGRAM_ID);
+  const t = (i: number) => extra[at + i]?.address ?? "a missing account";
+  const fee = (i: number) => `Brot's fee vault's USDC account ${t(i)}`;
+  const from = "in USDC, from the campaign's token vault";
+  const words: Partial<Record<B, string>> = {
+    [B.SettleEntry]: `${from} to the baker's USDC account ${t(3)} (a voucher's principal to ${fee(4)})`,
+    [B.SettleCreatorShare]: `${from} to the creator's USDC account ${t(3)}${extra[at + 4] ? `, and the co-creator's part to its USDC account ${t(4)}` : ""}`,
+    [B.CollectFee]: `${from} to ${fee(3)}`,
+    [B.SettlePrize]: `${from} to the recipient's USDC account ${t(3)}`,
+    [B.SettleSponsorPrize]: `${from} to the sponsor's USDC account ${t(3)}`,
+    [B.CloseCampaign]: `in USDC: every unit left in the campaign's token vault ${t(2)} goes to ${fee(3)}, and the token vault closes`,
+    [B.SweepFees]: `in USDC: every unit of ${fee(2)} goes to the fee recipient's USDC account ${t(3)}`,
+    [B.VoucherReclaim]: `in USDC: the voucher's units, from its token account ${t(2)}, back to the loader's USDC account ${t(3)}`,
+    [B.SettleSealedFee]: `in USDC, from the SealedFee's token account ${t(2)} to the sponsor's USDC account ${t(3)} or ${fee(4)}`,
+  };
+  const said = words[type];
+  if (said === undefined) return `${sol} (a USDC campaign: its money moves in USDC)`;
+  return `${sol}; ${said}; nothing leaves the signing wallet but the network fee`;
 }

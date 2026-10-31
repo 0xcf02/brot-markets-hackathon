@@ -28,6 +28,7 @@ import {
   simulate,
   summarizeMessage,
   type MessageSummary,
+  type Allow,
   type PreparedSponsorPrize,
   type Simulation,
 } from "@brot/sdk/tx";
@@ -77,6 +78,8 @@ export async function prepareSiteAct(a: {
   build: (signer: TransactionSigner) => Promise<Instruction>;
   campaign?: { address: string; account: Campaign };
   rentSizes?: readonly number[];
+  /** 37b's fix round: another program's instruction this act asks the summary to trust (the SDK's `Allow`). */
+  allow?: Allow;
 }): Promise<PreparedAct> {
   if (a.deploySlot === null) throw new NoDeployKnown("this build of the site names no program deploy: it never signs");
   if (a.deploySlot !== undefined) await assertDeploy(a.rpc, a.deploySlot);
@@ -85,7 +88,7 @@ export async function prepareSiteAct(a: {
   const message = await messageFor(a.rpc, signer, ix);
   const messageBytes = new Uint8Array(compileTransaction(message).messageBytes);
   const context = a.campaign ? { campaigns: new Map([[a.campaign.address, a.campaign.account]]) } : {};
-  const summary = summarizeMessage(messageBytes, { signer: signer.address, context });
+  const summary = summarizeMessage(messageBytes, { signer: signer.address, context, allow: a.allow });
   const simulation = await simulate(a.rpc, message);
   const rents = await rentsOf(a.rpc, a.rentSizes ?? []);
   const lifetime = message.lifetimeConstraint;

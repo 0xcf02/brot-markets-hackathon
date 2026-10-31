@@ -6,8 +6,8 @@
  *          its refusals (A-10), shows the deterministic summary of the very bytes (A-3), and never opens twice (T17).
  *          A prefilled box says so and never signs by itself. Only the verdict of the draft on screen opens the review,
  *          and the box is inert while the opening is prepared. A curve the slot accepted is named by its token's ticker.
- * Version: 0.2.1 (the curve's name; 0.2.0, the Sprint 19 adversarial review, H1)
- * Sprint:  19 (site: open a campaign); the sixth kind's site
+ * Version: 0.2.2 (Sprint 37b: a co-created opening's panel, cosign-panel.tsx; 0.2.1, the curve's name; 0.2.0, H1)
+ * Sprint:  19 (site: open a campaign); the sixth kind's site; 37b
  */
 "use client";
 
@@ -38,6 +38,7 @@ import { WhatSection } from "./what-section";
 import { CreditOpen } from "./credit-open";
 import { ISSUES_V5 } from "./copy-v5";
 import { DuplicateNotice } from "./duplicate-notice";
+import { CosignPanel } from "../co-creator/cosign-panel";
 
 export function OpenBox({ prefill, names }: { prefill: Prefilled; names: KnownName[] }) {
   const box = useOpenBox(prefill.draft);
@@ -79,8 +80,13 @@ export function OpenBox({ prefill, names }: { prefill: Prefilled; names: KnownNa
       onSent={() => (wallet ? box.redraw(wallet) : undefined, box.refresh())}
     />
   );
+  // Sprint 37b, path B: a draft naming a co-creator is signed first here and then by the co-creator, from a link.
   const action = (bar: boolean) =>
-    draft.credit ? null : (
+    draft.credit ? null : draft.coCreator !== null ? (
+      bar ? null : (
+        <CosignPanel check={check} ready={check !== null && readyToReview(check, draft)} config={world?.config ?? null} />
+      )
+    ) : (
       <OpenAction
         check={check}
         draft={draft}

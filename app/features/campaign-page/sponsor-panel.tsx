@@ -10,6 +10,7 @@
  */
 "use client";
 
+import { moneyOf } from "@/features/usdc/money";
 import { useState } from "react";
 import { address, createNoopSigner } from "@solana/kit";
 import type { PrizeSponsor } from "@brot/sdk/read";
@@ -83,7 +84,7 @@ export function SponsorPanel(props: {
           <ul className="m-0 list-none space-y-1 p-0 text-sm">
             {sponsors.map((s) => (
               <li key={String(s.sponsor)} className="tabular-nums">
-                {SPONSOR.item(s.sponsor === c.creator ? SPONSOR.creatorOwn : shortAddress(s.sponsor), s.usd, s.prizeLamports)}
+                {SPONSOR.item(s.sponsor === c.creator ? SPONSOR.creatorOwn : shortAddress(s.sponsor), s.usd, s.prizeLamports, moneyOf(c.currency))}
               </li>
             ))}
           </ul>
@@ -94,7 +95,8 @@ export function SponsorPanel(props: {
           <b>{SEEDED.title}.</b> {SEEDED.text(c.seederYes, c.seederNo)}
         </p>
       ) : null}
-      {room.open ? (
+      {/* Sprint 37b: an added prize is prepared in SOL only; a USDC campaign's is not offered here yet. */}
+      {room.open && c.currency === 0 ? (
         <div className="space-y-2">
           <p className="m-0 text-xs">
             {room.creator
@@ -135,7 +137,7 @@ export function SponsorPanel(props: {
             }}
           />
         </div>
-      ) : room.why === "full" ? (
+      ) : !room.open && room.why === "full" ? (
         <p className="m-0 text-xs text-muted">{SPONSOR.full}</p>
       ) : null}
       {sponsors && sponsors.length > 0 ? (

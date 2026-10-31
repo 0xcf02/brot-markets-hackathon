@@ -6,20 +6,24 @@
  *          lamports, whole US$. A comma only groups thousands, and a target has no more precision than the sentence
  *          prints. What a person types in the search box is never sent; a picked suggestion fills fields (search.ts).
  *          A graduation campaign's target is never typed: it is its curve's threshold, read from the pool's config.
- * Version: 0.3.0 (the sixth kind; 0.2.0, the Sprint 19 reviews: commas as thousands only, the sentence's precision)
+ * Version: 0.3.1 (Sprint 37b: the currency and a co-creator; 0.3.0, the sixth kind; 0.2.0, the Sprint 19 reviews: commas as thousands only, the sentence's precision)
  * Sprint:  19 (site: open a campaign); the sixth kind's site
  */
 import { isAddress, type Address } from "@solana/kit";
-import { Direction, hexToBytes, Tier } from "@brot/sdk/read";
+import { Currency, Direction, hexToBytes } from "@brot/sdk/read";
 import type { OpeningChoice } from "@brot/sdk/tx";
 
 import type { KindName } from "../campaign-page/proof";
+import { coCreatorOf } from "../co-creator/co-draft";
 import { templateOf, type TargetUnit } from "./kinds";
+import { DEFAULT_TIER_PRICES, tierOfUsd } from "./tiers";
+
+export { DEFAULT_TIER_PRICES, tierOfUsd } from "./tiers";
 
 export const DAY_SECONDS = 86_400n;
 
 /** The slots of the box, in the order the creator meets them. */
-export type Slot = "kind" | "feed" | "account" | "target" | "epoch" | "deadline" | "usd";
+export type Slot = "kind" | "feed" | "account" | "target" | "epoch" | "deadline" | "usd" | "co";
 
 export type Draft = {
   kind: KindName;
@@ -38,6 +42,10 @@ export type Draft = {
   usd: string;
   /** Sprint 34: open with a Levain credit of the tier instead of paying it. */
   credit: boolean;
+  /** Sprint 37b: the pot's currency; "usdc" only while the USDC switch is on (currency-choice.tsx). */
+  currency: "sol" | "usdc";
+  /** Sprint 37b, path B: the co-creator (a KOL) who signs too, and its part of the creator share in % as typed. */
+  coCreator: { address: string; pct: string } | null;
 };
 
 export const EMPTY_DRAFT: Draft = {
@@ -50,6 +58,8 @@ export const EMPTY_DRAFT: Draft = {
   epoch: "",
   usd: "500",
   credit: false,
+  currency: "sol",
+  coCreator: null,
 };
 
 /**
@@ -136,19 +146,6 @@ export type ChoiceResult = { ok: true; choice: OpeningChoice } | { ok: false; mi
  * graduation campaign's target, from its pool's config; 0 while unknown, which the program never takes, since it
  * refuses a pool or a config it cannot read before it reads the target.
  */
-/** V5-PROGRAM-SPEC section 3.2's tier prices, whole US$, in slot order: the Loaf, the Batch, the Bakery. */
-export const DEFAULT_TIER_PRICES: readonly bigint[] = [500n, 2_500n, 10_000n];
-
-/**
- * The tier whose exact price the amount typed is (Sprint 24: an opening pays its tier's price, never another amount);
- * `null` for any other amount. `prices` are the config's offered tiers, in slot order.
- */
-export function tierOfUsd(text: string, prices: readonly bigint[]): Tier | null {
-  if (!/^\d{1,9}$/.test(text.trim())) return null;
-  const slot = prices.indexOf(BigInt(text.trim()));
-  return slot < 0 ? null : ((slot + 1) as Tier);
-}
-
 export function choiceOf(
   draft: Draft,
   ctx: {
@@ -179,7 +176,9 @@ export function choiceOf(
   // Sprint 34: the team-key variant left /open (team keys open house campaigns in the panel): never Tier.None here.
   const tier = tierOfUsd(draft.usd, ctx.tierPrices ?? DEFAULT_TIER_PRICES);
   if (tier === null) missing.push("usd");
-  if (missing.length > 0 || target === null || epoch === null || deadlineAt === null || tier === null) {
+  const co = draft.credit ? undefined : coCreatorOf(draft);
+  if (co === null) missing.push("co");
+  if (missing.length > 0 || co === null || target === null || epoch === null || deadlineAt === null || tier === null) {
     return { ok: false, missing };
   }
   return {
@@ -193,6 +192,8 @@ export function choiceOf(
       epoch,
       metricAccount: metric ?? undefined,
       tier,
+      ...(draft.currency === "usdc" && !draft.credit ? { currency: Currency.Usdc } : {}),
+      ...(co && !draft.credit ? { coCreator: co } : {}),
     },
   };
 }

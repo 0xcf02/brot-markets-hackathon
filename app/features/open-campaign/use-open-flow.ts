@@ -114,7 +114,9 @@ export function useOpenFlow(a: {
         const failure =
           prepared.stage === "check"
             ? fromRefusal(prepared.check.refusal.errorName)
-            : fromSimulation(prepared.simulation);
+            : prepared.stage === "funds"
+              ? plain("notEnoughUsdc")
+              : fromSimulation(prepared.simulation);
         if (failure.name === "AlreadyInitialized") {
           // A campaign already sits at this id: this wallet's (another tab, an answer lost before the record was
           // saved) or another wallet's. The guard's rule says which; nothing is sent either way.
@@ -175,7 +177,7 @@ export function useOpenFlow(a: {
     if (!mine(g)) return;
     if (left < FRESH_BLOCKS) return prepare(choice, true, g);
     const pay = ready.check.payment;
-    paying.current = pay.paid > 0n ? { paid: pay.paid, price: pay.price, exponent: pay.exponent } : null;
+    paying.current = pay.paid > 0n ? { paid: pay.paid, price: pay.price, exponent: pay.exponent, usdc: ready.debit.usdc !== undefined } : null;
     const outcome = await handToWallet({
       rpc,
       ready,

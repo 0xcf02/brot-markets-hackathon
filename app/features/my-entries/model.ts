@@ -13,16 +13,19 @@
  * Sprint:  12 (site: my entries and campaign states); the sixth kind's site; 23; 34
  */
 import { bytesToHex, Direction, openedByTeam, ReaderKind, type DecodedEvent } from "@brot/sdk/read";
+import { moneyOf, type Money } from "../usdc/money";
 
 import { sentenceOf, type SentenceInput } from "../campaigns/sentence";
 import { stateChip, type ChipState } from "../campaign-page/format";
 import { openerViewOf, pageStateOf, yourPayoutOf, type OpenerView, type YourPayout } from "../campaign-page/states";
 import { clockOf, type Clock } from "./clock";
 import type { CampaignRead, MyEntriesData } from "./load";
-import { NOTHING, putBy, receivedBy, type Put, type Received } from "./received";
+import { NOTHING, putBy, receivedBy, totalOf, type Put, type Received } from "./received";
 
 export type Row = {
   campaign: string;
+  /** Sprint 37b: the campaign's currency, every amount of the row in it (SOL when left out). */
+  money?: Money;
   /** The u64 id for the campaign page's link; `null` when the account is closed and no opening event was read. */
   id: string | null;
   title: string;
@@ -54,7 +57,8 @@ export type Row = {
 export type Pot = { yes: bigint; no: bigint; prize: bigint; shareBps: number };
 
 /** `now` is the chain's Unix time at the read (A-7), for countdowns and the periods of "My campaigns". */
-export type Summary = { rows: Row[]; received: bigint; waiting: bigint; now: bigint };
+/** `received` and `waiting` are SOL's alone; a USDC campaign's are `usdc`'s, never summed with them (37b, FD 2026-10-31). */
+export type Summary = { rows: Row[]; received: bigint; waiting: bigint; usdc: { received: bigint; waiting: bigint }; now: bigint };
 
 type Opened = Extract<DecodedEvent, { name: "CampaignOpened" }>;
 
@@ -95,7 +99,8 @@ function rowOf(
   const c = read.campaign;
   const isCreator = (c?.creator ?? opened?.data.creator) === wallet;
   const sentence = sentenceInputOf(read, opened);
-  const base = { campaign: read.address, title: titleOf(read.address, sentence), sentence, sides, received, isCreator };
+  const money = moneyOf(c?.currency ?? opened?.data.currency ?? 0); // Sprint 37b: the row's currency
+  const base = { campaign: read.address, title: titleOf(read.address, sentence), sentence, sides, received, isCreator, money };
   if (!c || !read.view) {
     const payout: YourPayout = received.entrySettled
       ? { kind: "received", amount: received.asBaker }
@@ -171,6 +176,18 @@ export function myEntries(
         ? 1
         : 2;
   rows.sort((a, b) => order(a) - order(b));
-  const waiting = rows.reduce((sum, r) => sum + waitingIn(r), 0n);
-  return { rows, received: receivedBy(wallet, events, paidAtClose).total, waiting, now: data.chain.unixTimestamp };
+  const { sol, usdc } = perCurrency(rows, receivedBy(wallet, events, paidAtClose).byCampaign);
+  return { rows, received: sol.received, waiting: sol.waiting, usdc, now: data.chain.unixTimestamp };
+}
+
+/** What was received and what waits, per currency: a campaign's units never added to another's lamports (37b, FD 2026-10-31). */
+export function perCurrency(rows: readonly Row[], byCampaign: ReadonlyMap<string, Received>) {
+  const money = new Map(rows.map((r) => [r.campaign, r.money ?? "SOL"]));
+  const received = (m: Money) =>
+    [...byCampaign].filter(([c]) => (money.get(c) ?? "SOL") === m).reduce((sum, [, r]) => sum + totalOf(r), 0n);
+  const waiting = (m: Money) => rows.filter((r) => (r.money ?? "SOL") === m).reduce((sum, r) => sum + waitingIn(r), 0n);
+  return {
+    sol: { received: received("SOL"), waiting: waiting("SOL") },
+    usdc: { received: received("USDC"), waiting: waiting("USDC") },
+  };
 }

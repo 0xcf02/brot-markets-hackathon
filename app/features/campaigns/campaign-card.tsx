@@ -21,7 +21,8 @@ import { CardChipView, KindTileOf, kindLabel } from "./card-parts";
 import type { Card } from "./model";
 import { ReadLine } from "./read-line";
 import type { Reading } from "./readings";
-import { relative, solShort, soon } from "./when";
+import { relative, soon } from "./when";
+import { short } from "../usdc/money";
 
 function Sides({ card }: { card: Card }) {
   const empty = card.yesLamports === 0n && card.noLamports === 0n;
@@ -121,7 +122,7 @@ export function CampaignCard(props: {
       ) : null}
       <div className="card-foot">
         <span>
-          Pot <b className="tabular">{solShort(card.potLamports + card.prizeLamports)}</b>
+          Pot <b className="tabular">{short(card.potLamports + card.prizeLamports, card.money)}</b>
         </span>
         <span aria-hidden="true">·</span>
         {open && card.entriesCloseAt !== null ? (

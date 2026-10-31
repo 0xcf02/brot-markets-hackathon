@@ -13,8 +13,9 @@ import { allZero, bytesToHex } from "../bytes";
 import { Direction, ReaderKind, Tier } from "../constants";
 import { feedsOf, type FeedCluster } from "../feeds";
 import { I128_MAX, I128_MIN, I64_MAX, I64_MIN, U64_MAX } from "../math/integers";
+import type { OpenArgsV1 } from "./open-v1";
 
-/** The opening's arguments as the program receives them (`OpenCampaignArgs`), every field explicit. */
+/** The opening's arguments as the program receives them (`OpenCampaignArgs`); V1's three optional (Sprint 37b). */
 export type OpenArgs = {
   id: bigint;
   /** The tier byte: 1 Loaf, 2 Batch, 3 Bakery; 0 `None` is refused since Sprint 25 (a free opening is a credit's or the house's). */
@@ -30,7 +31,7 @@ export type OpenArgs = {
   maxLamports: bigint;
   epoch: bigint;
   expectedParamsVersion: number;
-};
+} & OpenArgsV1;
 
 const inRange = (value: bigint, min: bigint, max: bigint) => typeof value === "bigint" && value >= min && value <= max;
 const isByte = (value: number) => Number.isInteger(value) && value >= 0 && value <= 255;

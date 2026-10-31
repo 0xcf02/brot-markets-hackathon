@@ -3,7 +3,8 @@
  *          campaigns opened, all time, live and answered; the entries in their campaigns, with beside them the 1%
  *          every live pot would pay if it split now; the creator's 1% received, with what is still waiting), "Open
  *          another campaign", the figures by period with their chart (period-section.tsx), then the campaigns in two
- *          lists, live with their countdowns and answered (opened-row.tsx). Every amount is SOL exact to the lamport.
+ *          lists, live with their countdowns and answered (opened-row.tsx). Every amount exact, in its campaign's currency;
+ *          the figures count SOL campaigns, a USDC campaign's are apart (37b's fix round).
  * Version: 0.2.0 (the estimate beside the entries, the periods and the countdowns; 0.1.0, the page)
  * Sprint:  the creator's page (after Sprint 19's creation box)
  */
@@ -16,6 +17,8 @@ import { exactSol } from "@/features/campaign-page/copy-states";
 import type { Row } from "@/features/my-entries/model";
 import { MC } from "./copy";
 import type { CreatorView } from "./model";
+import type { UsdcFigures } from "./usdc-figures";
+import { usdcText } from "@/features/usdc/money";
 import { OpenedRow } from "./opened-row";
 import { PeriodSection, type PeriodsInput } from "./period-section";
 
@@ -39,7 +42,8 @@ function Figure(props: { label: string; value: string; aside?: string; note: str
 }
 
 /** The dashboard's inputs beyond the rows: the periods, the all-time entries it could not count, the live estimate. */
-export type Extra = { periods: PeriodsInput; uncounted: number; estimate: bigint };
+/** `share`, the SOL campaigns' view; `usdc`, the USDC campaigns' figures, apart (37b's fix round, FD 2026-10-31). */
+export type Extra = { periods: PeriodsInput; uncounted: number; estimate: bigint; share: CreatorView; usdc: UsdcFigures };
 
 function List(props: { id: string; title: string; hint: string; none: string; rows: Row[]; onChange: () => void }) {
   return (
@@ -67,13 +71,13 @@ function List(props: { id: string; title: string; hint: string; none: string; ro
 
 export function CreatorDashboard(props: { view: CreatorView; extra: Extra; onChange: () => void }) {
   const { view, onChange } = props;
-  const { periods, uncounted, estimate } = props.extra;
+  const { periods, uncounted, estimate, share: sol, usdc } = props.extra;
   const opened = view.live.length + view.answered.length;
   const entriesNote =
     MC.stats.entriesNote +
     (estimate > 0n ? MC.stats.estimateNote : "") +
     (uncounted > 0 ? MC.stats.uncounted(uncounted) : "");
-  const shareNote = view.shareWaiting > 0n ? MC.stats.shareWaiting(exactSol(view.shareWaiting)) : MC.stats.shareNone;
+  const shareNote = sol.shareWaiting > 0n ? MC.stats.shareWaiting(exactSol(sol.shareWaiting)) : MC.stats.shareNone;
   return (
     <div className="pg" data-testid="creator-dashboard">
       <div
@@ -98,10 +102,18 @@ export function CreatorDashboard(props: { view: CreatorView; extra: Extra; onCha
         />
         <Figure
           label={MC.stats.share}
-          value={`${exactSol(view.shareReceived)} SOL`}
+          value={`${exactSol(sol.shareReceived)} SOL`}
           note={shareNote}
           testId="share-received"
         />
+        {usdc.campaigns > 0 ? (
+          <Figure
+            label={MC.stats.usdc}
+            value={`${usdcText(usdc.entries)} USDC`}
+            note={MC.stats.usdcNote(usdcText(usdc.shareReceived), usdcText(usdc.shareWaiting))}
+            testId="usdc-figures"
+          />
+        ) : null}
       </div>
       <div className="cluster">
         <Link className="cta" href="/open">

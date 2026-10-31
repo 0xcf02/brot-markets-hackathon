@@ -17,6 +17,7 @@ import { readyToReview, type BoxCheck } from "./check";
 import { ACTION, MONEY } from "./copy-money";
 import type { Draft } from "./draft";
 import { exactSol } from "./quote";
+import { usdcText } from "../usdc/money";
 
 export function OpenAction(p: {
   check: BoxCheck | null;
@@ -32,6 +33,7 @@ export function OpenAction(p: {
   const issues = (p.check?.issues ?? []).filter((i) => i.place !== "wallet");
   const ok = p.check !== null && readyToReview(p.check, p.draft);
   const total = p.check?.total;
+  const units = p.check?.units ? ` + ${usdcText(p.check.units)} USDC` : "";
   const button = !p.connected ? (
     <Button wide={!p.bar} disabled={!p.wallet.installed || p.wallet.connecting} onClick={p.wallet.connectInstalled}>
       {p.wallet.connecting ? PANEL.connecting : p.wallet.installed ? PANEL.connect : PANEL.noWallet}
@@ -47,7 +49,7 @@ export function OpenAction(p: {
         <p className="min-w-0 flex-1">
           <small className="block text-[11px] text-muted">{MONEY.total}</small>
           <b className="font-display text-xl tabular-nums">
-            {total !== null && total !== undefined ? `≈ ${exactSol(total)} SOL` : "–"}
+            {total !== null && total !== undefined ? `≈ ${exactSol(total)} SOL${units}` : "–"}
           </b>
         </p>
         {button}
@@ -59,7 +61,7 @@ export function OpenAction(p: {
       <p className="flex items-baseline justify-between text-sm">
         <span>{MONEY.total}</span>
         <b className="font-display text-2xl tabular-nums" data-testid="box-total">
-          {total !== null && total !== undefined ? `≈ ${exactSol(total)} SOL` : "–"}
+          {total !== null && total !== undefined ? `≈ ${exactSol(total)} SOL${units}` : "–"}
         </b>
       </p>
       {p.connected && issues.length > 1 ? (

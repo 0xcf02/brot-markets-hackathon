@@ -19,6 +19,6 @@ export const TURBO = {
     "An estimate from the Turbo pool as it stands now; it moves until entries close, and it does not apply the rule that refunds a pot whose losing side is too small to pay its fees (then every Turbo comes back whole).",
   off: "Turbo is not open on this campaign.",
   review: "Turbo",
-  rowPaid: (sol: string) => `Turbo on top: ${sol} SOL`,
-  rowBack: (sol: string) => `Of what reached you, Turbo: ${sol} SOL`,
+  rowPaid: (sol: string, unit = "SOL") => `Turbo on top: ${sol} ${unit}`,
+  rowBack: (sol: string, unit = "SOL") => `Of what reached you, Turbo: ${sol} ${unit}`,
 } as const;

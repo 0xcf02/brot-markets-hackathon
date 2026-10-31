@@ -5,14 +5,15 @@
  *          §5.9); an opening with a Levain credit needs the wallet's record, a credit of the chosen tier and the CREDITS
  *          switch (`NoCredit`, `CreditsExpired`, `FeatureDisabled`); and the duration from the program's minimum (15
  *          minutes by default) with a minute for the transaction to land. The program checks all of it again.
- * Version: 0.1.0
- * Sprint:  34 (the site for v5)
+ * Version: 0.1.1 (Sprint 37b: the USDC and CO_CREATORS switches)
+ * Sprint:  34 (the site for v5); 37b
  */
 import { FEATURES, isTeamKey, Tier, type GlobalConfig, type OpeningCredits } from "@brot/sdk/read";
 
 import { issue, type Issue } from "./check-issues";
 import { ISSUES_V5 } from "./copy-v5";
 import type { Draft } from "./draft";
+import { coCreatorsOn, usdcOn } from "../usdc/switches";
 
 /** The seconds a signed opening may take to land: a deadline nearer than the minimum plus this is refused early. */
 export const SIGN_MARGIN_SECONDS = 60n;
@@ -45,6 +46,9 @@ export function v5Issues(a: {
     else if (a.wallet !== null && creditsOf(a.credits, a.tier, a.now) === 0)
       out.push(issue("usd", "block", a.credits && a.now >= a.credits.expiresAt ? ISSUES_V5.creditsExpired : ISSUES_V5.noCredit));
   }
+  // Sprint 37b: a currency or a co-creator whose switch is off (hidden, so only a stale draft) stops here too.
+  if (a.draft.currency === "usdc" && !usdcOn(a.config)) out.push(issue("usd", "block", ISSUES_V5.usdcOff));
+  if (a.draft.coCreator !== null && !coCreatorsOn(a.config)) out.push(issue("usd", "block", ISSUES_V5.coCreatorsOff));
   const floor = BigInt(a.config.schedule.minDurationSecs) + SIGN_MARGIN_SECONDS;
   if (a.deadlineAt !== null && a.deadlineAt - a.now < floor) out.push(issue("deadline", "refuse", ISSUES_V5.tooSoon));
   return out;

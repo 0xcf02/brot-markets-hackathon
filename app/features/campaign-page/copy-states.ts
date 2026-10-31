@@ -97,13 +97,13 @@ export const STATES = {
 export const YOURS = {
   title: "Your entry",
   sides: (sides: string) => `You have ${sides} in this campaign.`,
-  ifWins: (side: string, sol: string) => `If ${side} wins: est. ${sol} SOL`,
+  ifWins: (side: string, sol: string, unit = "SOL") => `If ${side} wins: est. ${sol} ${unit}`,
   estimateNote: "Estimates change until entries close and the result is final.",
-  ifConfirmed: (sol: string) => `If this result stands: ${sol} SOL`,
-  ifConfirmedEst: (sol: string) =>
-    `If this result stands: est. ${sol} SOL, until every join is tallied (a join after a YES proof comes back whole).`,
-  owed: (sol: string) => `${WAITING}: ${sol} SOL`,
-  received: (sol: string) => `Received: ${sol} SOL`,
+  ifConfirmed: (sol: string, unit = "SOL") => `If this result stands: ${sol} ${unit}`,
+  ifConfirmedEst: (sol: string, unit = "SOL") =>
+    `If this result stands: est. ${sol} ${unit}, until every join is tallied (a join after a YES proof comes back whole).`,
+  owed: (sol: string, unit = "SOL") => `${WAITING}: ${sol} ${unit}`,
+  received: (sol: string, unit = "SOL") => `Received: ${sol} ${unit}`,
   lost: "Your side lost: nothing comes from the pot.",
   deposit: "The account deposit your entry opened comes back when it is settled.",
   unread: "Your entry was settled, but its amount could not be read now. Try again in a moment.",
@@ -111,7 +111,7 @@ export const YOURS = {
 
 export const OPENER = {
   title: "Creator",
-  share: (sol: string) => `Your creator share: ${sol} SOL`,
+  share: (sol: string, unit = "SOL") => `Your creator share: ${sol} ${unit}`,
   sent: "Sent to your wallet.",
   /** The share's status after its amount, by `creatorShareStatus`. */
   status: { due: WAITING, reserved: "Kept in the vault for you", paid: "Sent to your wallet." } as Record<
@@ -122,9 +122,9 @@ export const OPENER = {
     "The program kept it in the campaign's vault: sending it to your empty wallet would have left the account below Solana's minimum balance. It can only ever go to this wallet.",
   reservedHow: (floor: string) =>
     `This wallet needs at least ${floor} SOL in it to receive it (it pays the network fee and must keep Solana's minimum balance); add a little more if your wallet adds a priority fee.`,
-  atClose: (sol: string) => `Your creator share, ${sol} SOL, was sent with the campaign's close.`,
-  prize: (sol: string) => `The prize returns to you: ${sol} SOL`,
-  openingFee: (sol: string) => `The opening fee returns to you too: ${sol} SOL`,
+  atClose: (sol: string, unit = "SOL") => `Your creator share, ${sol} ${unit}, was sent with the campaign's close.`,
+  prize: (sol: string, unit = "SOL") => `The prize returns to you: ${sol} ${unit}`,
+  openingFee: (sol: string, unit = "SOL") => `The opening fee returns to you too: ${sol} ${unit}`,
 } as const;
 
 /** `hh:mm:ss` for a number of seconds (the review clock). */

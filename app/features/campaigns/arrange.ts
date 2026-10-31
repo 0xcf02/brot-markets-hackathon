@@ -46,7 +46,8 @@ const byBig = (a: bigint | null, b: bigint | null, ascending: boolean): number =
 
 const compare: Record<Sort, (a: Card, b: Card) => number> = {
   ranking: (a, b) => a.group - b.group || b.entries - a.entries || byBig(a.entriesCloseAt, b.entriesCloseAt, true),
-  pot: (a, b) => byBig(a.potLamports, b.potLamports, false),
+  // Sprint 37b: pots compared within a currency only (SOL first), never units against lamports.
+  pot: (a, b) => (a.money !== b.money ? (a.money === "SOL" ? -1 : 1) : byBig(a.potLamports, b.potLamports, false)),
   close: (a, b) => byBig(a.entriesCloseAt, b.entriesCloseAt, true),
   chance: (a, b) => {
     if (a.yesShare === null && b.yesShare === null) return 0;

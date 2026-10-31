@@ -21,9 +21,11 @@ import {
   fetchRaw,
   fetchRawMany,
   readChainTime,
+  readPriceUpdate,
   readEpochSchedule,
   rentExemptMinimum,
   SOL_USD_ACCOUNT,
+  TOKEN_ACCOUNT_LEN,
   sponsoredPriceAddress,
   vaultAddress,
   type AccountShape,
@@ -48,7 +50,8 @@ export type BoxWorld = {
   epochSchedule: EpochSchedule;
   solUsd: FetchedAccount | null;
   feeds: FeedRead[];
-  rents: { campaign: bigint; vault: bigint; question: bigint };
+  /** `tokenVault` (Sprint 37b): a USDC campaign's token account, one more rent the creator pays. */
+  rents: { campaign: bigint; vault: bigint; question: bigint; tokenVault?: bigint };
 };
 
 let feedAddresses: Promise<{ hex: string; symbol: string; address: Address }[]> | null = null;
@@ -79,8 +82,9 @@ export async function readWorld(rpc: SolanaRpc): Promise<BoxWorld> {
     rentExemptMinimum(rpc, ACCOUNT_LEN.campaign),
     rentExemptMinimum(rpc, ACCOUNT_LEN.vault),
     rentExemptMinimum(rpc, ACCOUNT_LEN_V5.questionMarker),
+    rentExemptMinimum(rpc, TOKEN_ACCOUNT_LEN),
   ])
-    .then(([campaign, vault, question]) => ({ campaign, vault, question }))
+    .then(([campaign, vault, question, tokenVault]) => ({ campaign, vault, question, tokenVault }))
     .catch((error) => {
       rents = null; // asked again on the next refresh, never remembered as failed
       throw error;
@@ -132,3 +136,14 @@ export const readCampaignAt = async (rpc: SolanaRpc, id: bigint) => fetchRaw(rpc
 
 /** A feed's hex id as the program stores it, for a match against a stored campaign. */
 export const feedHexOf = (feedId: Uint8Array) => bytesToHex(feedId);
+
+/** The feed's exponent from its sponsored account as read; `null` when it cannot be read (moved from check.ts). */
+export const exponentOf = (world: BoxWorld, feedHex: string | null): number | null => {
+  const feed = world.feeds.find((f) => f.hex === feedHex);
+  if (!feed?.account) return null;
+  try {
+    return readPriceUpdate(feed.account.owner, feed.account.data, feed.hex).exponent;
+  } catch {
+    return null;
+  }
+};

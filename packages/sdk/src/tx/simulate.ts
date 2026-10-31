@@ -3,8 +3,8 @@
  *          state, unsigned, with the latest blockhash, and the SDK reports the program's refusal by name
  *          and message, the logs, the compute units, and the events the program would emit, decoded by
  *          the same rules as a landed transaction.
- * Version: 0.1.1
- * Sprint:  05 (SDK)
+ * Version: 0.1.2 (37b: `simulateCompiled`, the bytes as given)
+ * Sprint:  05 (SDK); 37b
  *
  * A node writes the simulation's inner instructions with addresses, parsed where it can (the System
  * Program's) and partially decoded otherwise (this program's); the decoder reads either shape. A custom
@@ -14,6 +14,7 @@ import {
   compileTransaction,
   getBase64EncodedWireTransaction,
   getCompiledTransactionMessageDecoder,
+  type Transaction,
   type TransactionMessage,
   type TransactionMessageWithFeePayer,
   type TransactionMessageWithLifetime,
@@ -58,7 +59,11 @@ function brotErrorCode(err: unknown, compiled: Compiled): number | null {
 
 /** Runs `message` on the cluster without signatures and with its latest blockhash. */
 export async function simulate(rpc: SolanaRpc, message: ReadyMessage): Promise<Simulation> {
-  const transaction = compileTransaction(message);
+  return simulateCompiled(rpc, compileTransaction(message));
+}
+
+/** Sprint 37b: runs compiled bytes as they are (a half-signed co-created opening), with the same reading. */
+export async function simulateCompiled(rpc: SolanaRpc, transaction: Transaction): Promise<Simulation> {
   const wire = getBase64EncodedWireTransaction(transaction);
   const { context, value } = await rpc
     .simulateTransaction(wire, {

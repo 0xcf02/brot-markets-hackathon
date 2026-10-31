@@ -2,10 +2,9 @@
  * Purpose: the campaign page at /c/[id] (Sprint 11; spec 3.5 of Sprint -1): the header, the proof, the pot, the recent
  *          entries, the re-check panel, and the entry panel, or the state card once entries close or when the site takes
  *          none (K-11). Two columns on a wide screen, the panel sticky on the right; under 860 px one column in the
- *          spec's phone order, so the reading order follows what is seen. Everything reads the chain through the SDK.
- *          A graduation campaign's title and header name its curve by its token's ticker (curve-names.tsx).
- * Version: 0.4.0 (Sprint 34: the added prizes, the flags, the cancel, a voucher, an old program's id; 0.3.3, the curve)
- * Sprint:  11 (site: campaign page and entry); 12 (site: my entries and campaign states); 13; 34
+ *          spec's phone order. Everything reads the chain through the SDK; a curve is named by its ticker (curve-names).
+ * Version: 0.4.1 (37b: a USDC campaign's entry and amounts; 0.4.0, 34: added prizes, flags, cancel, voucher, old ids)
+ * Sprint:  11 (site: campaign page and entry); 12 (site: my entries and campaign states); 13; 34; 37b
  */
 "use client";
 
@@ -17,10 +16,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { bytesToHex, Direction, ReaderKind } from "@/lib/brot";
 import { useCurveNames } from "@/features/campaigns/curve-names";
 import { questionOf, sentenceOf, type SentenceInput } from "@/features/campaigns/sentence";
-import { EntryPanel, type Prefill } from "@/features/entry/entry-panel";
+import type { Prefill } from "@/features/entry/entry-panel";
 import { SolBalance } from "@/features/wallet/sol-balance-provider";
 import { ReportCampaign } from "@/features/report/report-campaign";
 import type { Unlisted } from "@/features/report/unlisted";
+import { CampaignEntry } from "@/features/usdc/campaign-entry";
 import { ActivityPanel } from "./activity-panel";
 import { SideExtras } from "./side-extras";
 import { flagContextOf } from "./flags";
@@ -126,7 +126,7 @@ export function CampaignPage({
     head: <CampaignHeader key="head" data={data} proof={proof} sentence={question} accountName={curve} />,
     proof: <ProofPanel key="proof" data={data} proof={proof} />,
     pot: <PotPanel key="pot" data={data} />,
-    activity: <ActivityPanel key="activity" campaign={data.address} round={round} flags={flags} />,
+    activity: <ActivityPanel key="activity" campaign={data.address} round={round} flags={flags} currency={data.campaign.currency} />,
     sponsors: (
       <SponsorPanel
         key="sponsors"
@@ -140,7 +140,7 @@ export function CampaignPage({
     cancel: <SideExtras key="cancel" data={data} wallet={wallet} onSent={landed} />,
     recheck: <RecheckPanel key="recheck" data={data} proof={proof} />,
     panel: taking ? (
-      <EntryPanel
+      <CampaignEntry
         key="panel"
         data={data}
         proof={proof}

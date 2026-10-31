@@ -12,6 +12,8 @@ export function ready<T extends PreparedJoin | PreparedOpening>(prepared: T): Ex
   const why =
     prepared.stage === "check"
       ? prepared.check.refusal.errorName
-      : (prepared.simulation.errorName ?? String(prepared.simulation.err));
+      : prepared.stage === "funds"
+        ? prepared.funds.problem
+        : (prepared.simulation.errorName ?? String(prepared.simulation.err));
   throw new Error(`not ready, stopped at the ${prepared.stage}: ${why}`);
 }

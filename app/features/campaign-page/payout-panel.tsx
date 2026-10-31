@@ -5,7 +5,7 @@
  *          wallet that opened the campaign, its creator share (with "Receive" only when the share is reserved below
  *          the rent minimum, the one claim on the site) and the prize returned. Amounts are the SDK's mirror of the
  *          program; nothing here computes money.
- * Version: 0.2.0 (Sprint 12; 0.1.0 was Sprint 11's "Your entry" in pot-panel.tsx)
+ * Version: 0.2.1 (Sprint 37b: the campaign's currency, a USDC escrow; 0.2.0, Sprint 12)
  * Sprint:  12 (site: my entries and campaign states)
  */
 "use client";
@@ -16,7 +16,9 @@ import { Receipt } from "lucide-react";
 import { rentExemptMinimum, tx } from "@/lib/brot";
 import { rpc } from "@/lib/rpc";
 import { ClaimButton } from "@/features/claim/claim-button";
-import { sol4 } from "@/features/entry/amount";
+import { exactOf, figure, moneyOf, type Money } from "@/features/usdc/money";
+import { UsdcOwedLines } from "@/features/usdc/escrow-lines";
+import { OPEN_ACCOUNT } from "@/features/usdc/copy-usdc";
 import { readEntrySettlement } from "@/features/my-entries/history";
 import { exactSol, OPENER, WAITING, YOURS } from "./copy-states";
 import type { PageData } from "./load";
@@ -43,28 +45,30 @@ function useSettlement(data: PageData, wallet: string | null, state: StateView, 
   return look ? found : { amount: null, touched: false };
 }
 
-function PayoutLine({ payout }: { payout: YourPayout }) {
+function PayoutLine({ payout, money }: { payout: YourPayout; money: Money }) {
+  const sol4 = (v: bigint) => figure(v, money);
+  const exactSol = (v: bigint) => exactOf(v, money);
   switch (payout.kind) {
     case "none":
       return null;
     case "estimate":
       return (
         <>
-          {payout.ifYes !== null ? <p className="m-0 tabular-nums">{YOURS.ifWins("YES", sol4(payout.ifYes))}</p> : null}
-          {payout.ifNo !== null ? <p className="m-0 tabular-nums">{YOURS.ifWins("NO", sol4(payout.ifNo))}</p> : null}
+          {payout.ifYes !== null ? <p className="m-0 tabular-nums">{YOURS.ifWins("YES", sol4(payout.ifYes), money)}</p> : null}
+          {payout.ifNo !== null ? <p className="m-0 tabular-nums">{YOURS.ifWins("NO", sol4(payout.ifNo), money)}</p> : null}
           <p className="m-0 text-xs text-muted">{YOURS.estimateNote}</p>
         </>
       );
     case "ifConfirmed":
       return (
         <p className="m-0 tabular-nums">
-          {(payout.estimate ? YOURS.ifConfirmedEst : YOURS.ifConfirmed)(exactSol(payout.amount))}
+          {(payout.estimate ? YOURS.ifConfirmedEst : YOURS.ifConfirmed)(exactSol(payout.amount), money)}
         </p>
       );
     case "owed":
       return (
         <>
-          <p className="m-0 font-semibold tabular-nums">{YOURS.owed(exactSol(payout.amount))}</p>
+          <p className="m-0 font-semibold tabular-nums">{YOURS.owed(exactSol(payout.amount), money)}</p>
           {payout.amount === 0n ? <p className="m-0 text-xs text-muted">{YOURS.lost}</p> : null}
           <p className="m-0 text-xs text-muted">{YOURS.deposit}</p>
         </>
@@ -72,7 +76,7 @@ function PayoutLine({ payout }: { payout: YourPayout }) {
     case "received":
       return (
         <>
-          <p className="m-0 font-semibold tabular-nums text-yes-fg">{YOURS.received(exactSol(payout.amount))}</p>
+          <p className="m-0 font-semibold tabular-nums text-yes-fg">{YOURS.received(exactSol(payout.amount), money)}</p>
           {payout.amount === 0n ? <p className="m-0 text-xs text-muted">{YOURS.lost}</p> : null}
         </>
       );
@@ -103,15 +107,18 @@ function OpenerLines({ data, onChange }: { data: PageData; onChange: () => void 
   const floor = useClaimFloor(reserved);
   if (!view) return null;
   const { share } = view;
+  const money = moneyOf(data.campaign.currency);
+  const amount = (v: bigint) => exactOf(v, money);
   return (
     <div className="space-y-2 border-t border-line pt-3 text-sm">
       <b className="block text-xs text-muted">{OPENER.title}</b>
       {share.status !== "none" ? (
         <p className="m-0 tabular-nums">
-          {OPENER.share(exactSol(share.amount))} · {OPENER.status[share.status]}
+          {OPENER.share(amount(share.amount), money)} ·{" "}
+          {money === "USDC" && share.status === "reserved" ? OPEN_ACCOUNT.held : OPENER.status[share.status]}
         </p>
       ) : null}
-      {share.status === "reserved" ? (
+      {share.status === "reserved" && money === "SOL" ? (
         <>
           <p className="m-0 text-muted">{OPENER.reserved}</p>
           {floor !== null ? <p className="m-0 text-muted">{OPENER.reservedHow(exactSol(floor))}</p> : null}
@@ -120,8 +127,8 @@ function OpenerLines({ data, onChange }: { data: PageData; onChange: () => void 
       ) : null}
       {view.prizeBack > 0n ? (
         <p className="m-0 tabular-nums">
-          {OPENER.prize(exactSol(view.prizeBack))}
-          {view.openingFeeBack > 0n ? ` · ${OPENER.openingFee(exactSol(view.openingFeeBack))}` : ""}
+          {OPENER.prize(amount(view.prizeBack), money)}
+          {view.openingFeeBack > 0n ? ` · ${OPENER.openingFee(amount(view.openingFeeBack), money)}` : ""}
           {view.prizeSent ? ` · ${OPENER.sent}` : ` · ${WAITING}`}
         </p>
       ) : null}
@@ -142,11 +149,14 @@ export function PayoutPanel(props: { data: PageData; wallet: string | null; roun
     entered: settled.touched,
   });
   const isCreator = wallet !== null && wallet === data.campaign.creator;
-  if (payout.kind === "none" && !isCreator) return null;
+  // Sprint 37b: a co-creator (path B) has a part of the creator share too, which may be held in its escrow.
+  const isCoCreator = wallet !== null && wallet === data.campaign.coCreator;
+  if (payout.kind === "none" && !isCreator && !isCoCreator) return null;
+  const money = moneyOf(data.campaign.currency);
   const sides = mine
     ? [
-        mine.amountYes > 0n && `YES ${exactSol(mine.amountYes)} SOL`,
-        mine.amountNo > 0n && `NO ${exactSol(mine.amountNo)} SOL`,
+        mine.amountYes > 0n && `YES ${exactOf(mine.amountYes, money)} ${money}`,
+        mine.amountNo > 0n && `NO ${exactOf(mine.amountNo, money)} ${money}`,
       ]
         .filter(Boolean)
         .join(" and ")
@@ -163,9 +173,12 @@ export function PayoutPanel(props: { data: PageData; wallet: string | null; roun
       </h2>
       {sides ? <p className="m-0 text-sm">{YOURS.sides(sides)}</p> : null}
       <div className="space-y-1 text-sm">
-        <PayoutLine payout={payout} />
+        <PayoutLine payout={payout} money={money} />
       </div>
       {isCreator ? <OpenerLines data={data} onChange={props.onChange} /> : null}
+      {money === "USDC" ? (
+        <UsdcOwedLines campaign={data.address} wallet={wallet} owed round={props.round} onSent={props.onChange} />
+      ) : null}
     </section>
   );
 }

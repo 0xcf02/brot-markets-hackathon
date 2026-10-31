@@ -116,6 +116,11 @@ const TEXT: Record<FailureKey, (c: FailureContext) => FailureCopy> = {
     text: "The page does not know which version of Brot's program it was built for, so it does not ask your wallet to sign. Try again later.",
     way: "close",
   }),
+  notEnoughUsdc: () => ({
+    title: "Your USDC account can't pay this entry",
+    text: "Your USDC account in this campaign's currency is missing, frozen, or holds less than the entry and its Turbo. Nothing was sent. Change the amount, or top up that USDC account and try again.",
+    way: "amount",
+  }),
   walletChanged: () => ({
     title: "Your wallet changed",
     text: "The connected wallet is not the one this entry was prepared for. Review it again with the wallet you want to use.",

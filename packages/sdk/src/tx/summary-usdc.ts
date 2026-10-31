@@ -1,16 +1,15 @@
 /**
  * Purpose: the signed-bytes summary of V1's accounts after an instruction's own (V5-PROGRAM-SPEC sections 5.13 and
  *          5.14, Sprint 29): exactly the token tail a USDC campaign's money move takes, for a USDC campaign only, and
- *          an opening's co-creator; since Sprint 29b, a payout's escrow slots after its tail. The words of a USDC move
- *          are ./summary-usdc-words.ts's.
- * Version: 0.0.4 (Sprint 29b's review: the mint named; 0.0.3, Sprint 29b: the escrow slots and their words)
- * Sprint:  29 (USDC and co-creators, switched off); 29b
+ *          an opening's co-creator; since Sprint 29b, a payout's escrow slots after its tail; since 37b, the tail's
+ *          third slot derived (./summary-vault.ts). The words of a USDC move are ./summary-usdc-words.ts's.
+ * Version: 0.0.5 (37b: the holder's token account checked; 0.0.4, 29b's review: the mint named; 0.0.3, the escrows)
+ * Sprint:  29 (USDC and co-creators, switched off); 29b; 37b
  *
  * A USDC move is known from its bytes (an opening's or a voucher load's `currency`) or from the campaign the screen
  * read (`SummaryContext.campaigns`); a tail on a campaign the screen did not read, or read as SOL, is never trusted.
- * The sweep and a voucher's reclaim name no campaign: their tail is trusted by its shape alone, since their amounts
- * are the program's, never the signer's. A USDC move's `lamportsAtMost` is 0 (no SOL leaves the signer but rents):
- * what may leave the signer's token account is `unitsAtMost`, in USDC units (six decimals).
+ * The sweep and a voucher's reclaim name no campaign: their tail is trusted by its shape and its derived third slot,
+ * their amounts being the program's. A USDC move's `lamportsAtMost` is 0 (no SOL but rents leaves the signer).
  */
 import { AccountRole, type Address } from "@solana/kit";
 
@@ -18,12 +17,15 @@ import { BrotMarketsInstruction as B } from "../idl/generated/programs";
 import type { Campaign } from "../read/accounts";
 import { Currency, ReaderKind, SPL_TOKEN_PROGRAM_ID, SYSTEM_PROGRAM_ID } from "../read/constants";
 import { USDC_MAINNET_MINT } from "../read/constants-v1";
+import { tailShapeProblem, tailVaultProblem } from "./summary-vault";
 
 type Meta = { address: Address; role: AccountRole };
 type Slots = Record<string, { address: string }>;
 
 const ZERO = "11111111111111111111111111111111";
 const TAKES = "it carries accounts the instruction does not take";
+const CO_WRITABLE =
+  "the co-creator signs writable, as a fee payer does: it signs read-only, so nothing leaves its wallet";
 const OPENINGS: readonly B[] = [B.UserOpenCampaign, B.UserOpenWithCredit, B.HouseOpenCampaign];
 /** The payouts that move a frozen or given-away recipient's part into its escrow (Sprint 29b). */
 const ESCROW_MOVES: readonly B[] = [
@@ -82,15 +84,6 @@ export function usdcMove(
   const read = campaignOf(a, ctx);
   return read ? read.currency === Currency.Usdc : undefined;
 }
-
-/** A tail's shape: the SPL Token program and the mint read-only, every other account writable. */
-const tailProblem = (tail: readonly Meta[], length: number): string | null => {
-  if (tail.length !== length) return `a USDC move takes ${length} token accounts after its own`;
-  if (tail[0].address !== SPL_TOKEN_PROGRAM_ID || tail[0].role !== AccountRole.READONLY)
-    return "the token tail does not start with the SPL Token program";
-  if (tail[1].role !== AccountRole.READONLY) return "the token tail's mint is not read-only";
-  return tail.slice(2).some((t) => t.role !== AccountRole.WRITABLE) ? "a token account is not plain writable" : null;
-};
 
 /**
  * The escrow slots after a payout's tail (Sprint 29b): none, or the System Program (read-only), the fee vault and one
@@ -152,6 +145,8 @@ export function v1ExtraProblem(
   let rest = extra;
   if (OPENINGS.includes(type) && d.coCreator !== undefined && d.coCreator !== ZERO) {
     const co = rest[0];
+    // Kept (I-5, 37b): a co-creator paying the fee is a writable signer, and the summary bounds no debit of it.
+    if (co?.address === d.coCreator && co.role === AccountRole.WRITABLE_SIGNER) return CO_WRITABLE;
     if (!co || co.address !== d.coCreator || co.role !== AccountRole.READONLY_SIGNER)
       return "the co-creator the arguments name does not sign after the listed accounts";
     rest = rest.slice(1);
@@ -169,7 +164,10 @@ export function v1ExtraProblem(
   if (usdc === undefined)
     return rest.length > 0 ? `${TAKES}: a token tail is trusted only on a campaign the screen read as USDC` : null;
   if (!usdc) return rest.length > 0 ? `${TAKES}: a SOL move takes no token tail` : null;
-  return tailProblem(rest.slice(0, length), length) ?? escrowSlotsProblem(type, rest.slice(length), length, hasCo);
+  const tail = rest.slice(0, length);
+  // Sprint 37b (I-4): the third slot is the holder's own token account, derived here from the bytes.
+  const shape = tailShapeProblem(tail, length) ?? tailVaultProblem(type, a, tail);
+  return shape ?? escrowSlotsProblem(type, rest.slice(length), length, hasCo);
 }
 
 /**

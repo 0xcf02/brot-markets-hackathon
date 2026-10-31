@@ -15,7 +15,7 @@ import { CampaignCard } from "@/features/campaigns/campaign-card";
 import { KindTileOf, kindLabel } from "@/features/campaigns/card-parts";
 import type { Card } from "@/features/campaigns/model";
 import type { Reading } from "@/features/campaigns/readings";
-import { solShort } from "@/features/campaigns/when";
+import { short } from "@/features/usdc/money";
 import { SLIDE_NOTE } from "./copy";
 import { HomeProof } from "./home-proof";
 
@@ -85,10 +85,10 @@ export function HomeSlide({ card, index, total, now, reading, saved, onToggle }:
           {empty ? null : (
             <div className="split-legend">
               <span className="y">
-                YES <b>{yes}%</b> · {solShort(card.yesLamports)}
+                YES <b>{yes}%</b> · {short(card.yesLamports, card.money)}
               </span>
               <span className="n">
-                NO <b>{100 - (yes ?? 0)}%</b> · {solShort(card.noLamports)}
+                NO <b>{100 - (yes ?? 0)}%</b> · {short(card.noLamports, card.money)}
               </span>
             </div>
           )}
@@ -99,7 +99,7 @@ export function HomeSlide({ card, index, total, now, reading, saved, onToggle }:
         </div>
         <p className="home-note">{s.note}</p>
         <p className="home-pot">
-          <b>{solShort(card.potLamports + card.prizeLamports).replace(" SOL", "")}</b> SOL in the pot · {card.entries}{" "}
+          <b>{short(card.potLamports + card.prizeLamports, card.money).replace(` ${card.money}`, "")}</b> {card.money} in the pot · {card.entries}{" "}
           {card.entries === 1 ? "baker" : "bakers"}
         </p>
       </div>

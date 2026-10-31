@@ -10,6 +10,7 @@
  * Assumption: the estimate uses one SOL on the joining side, as a first baker who is not the first of the campaign
  * (the program's own rules for a join). The campaign's rank is not the indexer's: the indexer (Sprint 08) is not built.
  */
+import { moneyOfApi, type Money } from "../usdc/money";
 import { shownReturnBps, type JoinedPot } from "@brot/sdk/read";
 
 import type { Campaign } from "@/lib/api-client";
@@ -32,6 +33,8 @@ export type Card = {
   yesLamports: bigint;
   noLamports: bigint;
   prizeLamports: bigint;
+  /** Sprint 37b: the pot's currency; its amounts are units for USDC, lamports for SOL. */
+  money: Money;
   yesShare: number | null;
   entries: number;
   group: 0 | 1 | 2;
@@ -131,6 +134,7 @@ export function toCard(c: Campaign, nowUnix: bigint): Card {
     yesLamports: yes,
     noLamports: no,
     prizeLamports: big(c.prize_lamports),
+    money: moneyOfApi(c.currency),
     yesShare: pot === 0n ? null : Number((yes * 10_000n) / pot) / 10_000,
     entries,
     group,

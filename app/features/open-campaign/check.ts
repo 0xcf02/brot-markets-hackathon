@@ -8,12 +8,11 @@
  *          names the draft it is for, so a click acts only on the verdict of what is on screen. Pure: the program
  *          decides, the box only mirrors it. A graduation campaign's target is its curve's threshold, never typed.
  *          Since Sprint 34: v5's own stops (check-v5.ts), the duration from the program's minimum, no team variant.
- * Version: 0.4.0 (Sprint 34; 0.3.0, the sixth kind; 0.2.0, the Sprint 19 reviews: priced from the amount, early stops, the draft each
+ * Version: 0.4.1 (Sprint 37b: a USDC opening priced in units, a co-creator in the args; 0.4.0, Sprint 34; 0.3.0, the sixth kind; 0.2.0, the Sprint 19 reviews: priced from the amount, early stops, the draft each
  *          verdict is for, a refused feed named)
  * Sprint:  19 (site: open a campaign); the sixth kind's site
  */
 import {
-  readPriceUpdate,
   SYSTEM_PROGRAM_ID,
   U64_MAX,
   validateOpenCampaign,
@@ -31,8 +30,8 @@ import { KIND_WORDS } from "./copy";
 import { ISSUES } from "./copy-money";
 import { v5Issues, type Duplicate } from "./check-v5";
 import { choiceOf, resolveDeadline, tierOfUsd, type Draft } from "./draft";
-import { debitOf, quoteNow } from "./quote";
-import { FEED_CLUSTER, type BoxWorld, type DraftAccounts } from "./reads";
+import { debitOf, quoteNow, usdcQuote } from "./quote";
+import { exponentOf, FEED_CLUSTER, type BoxWorld, type DraftAccounts } from "./reads";
 
 export type { Issue } from "./check-issues";
 
@@ -48,6 +47,8 @@ export type BoxCheck = {
   /** What leaves the wallet now (the payment, the rents, the network fee) and at most; `null` while not priced. */
   total: bigint | null;
   maxTotal: bigint | null;
+  /** Sprint 37b: a USDC opening's units from the USDC account (`total` is then the SOL alone); `null` in SOL. */
+  units?: bigint | null;
 };
 
 export type BoxInputs = {
@@ -64,16 +65,6 @@ export type BoxInputs = {
   /** Sprint 34: the campaign already asking this question, and the wallet's Levain credits record. */
   duplicate?: Duplicate | null;
   credits?: OpeningCredits | null;
-};
-
-const exponentOf = (world: BoxWorld, feedHex: string | null): number | null => {
-  const feed = world.feeds.find((f) => f.hex === feedHex);
-  if (!feed?.account) return null;
-  try {
-    return readPriceUpdate(feed.account.owner, feed.account.data, feed.hex).exponent;
-  } catch {
-    return null;
-  }
 };
 
 export async function checkBox(a: BoxInputs): Promise<BoxCheck> {
@@ -108,10 +99,12 @@ export async function checkBox(a: BoxInputs): Promise<BoxCheck> {
   const [duplicate, credits] = [a.duplicate ?? null, a.credits ?? null];
   const now = world.clock.unixTimestamp;
   issues.push(...v5Issues({ draft, config, wallet: a.wallet, now, tier, deadlineAt, duplicate, credits }));
-  const quoted = tier !== null ? quoteNow({ config, tier, solUsd: world.solUsd, clock: world.clock }) : null;
+  const usdc = draft.currency === "usdc";
+  const quoted = tier === null ? null : usdc ? usdcQuote(config, tier) : quoteNow({ config, tier, solUsd: world.solUsd, clock: world.clock });
   const quote = quoted?.ok ? quoted.quote : null;
-  // An opening with a credit pays nothing but the rents and the network fee.
-  const debit = debitOf({ quote: draft.credit ? null : quote, rents: world.rents });
+  // An opening with a credit pays nothing but the rents and the network fee; a USDC one pays its units apart.
+  const rents = usdc ? { ...world.rents, vault: world.rents.vault + (world.rents.tokenVault ?? 0n) } : world.rents;
+  const debit = debitOf({ quote: draft.credit || usdc ? null : quote, rents });
   const priced = draft.credit || quote !== null;
   const base = {
     ...none,
@@ -119,6 +112,7 @@ export async function checkBox(a: BoxInputs): Promise<BoxCheck> {
     quote,
     total: priced ? debit.total : null,
     maxTotal: priced ? debit.maxTotal : null,
+    units: usdc && quote ? quote.paid : null,
   };
   const wallet = () => walletIssues(a.wallet, a.balance, base.maxTotal);
   const feed = world.feeds.find((f) => f.hex === draft.feedHex);
@@ -156,6 +150,9 @@ export async function checkBox(a: BoxInputs): Promise<BoxCheck> {
     maxLamports: quote?.maxLamports ?? (quoted && !quoted.ok ? U64_MAX : 0n),
     epoch: made.choice.epoch ?? 0n,
     expectedParamsVersion: config.paramsVersion,
+    currency: made.choice.currency,
+    coCreator: made.choice.coCreator?.address,
+    coCreatorShareBps: made.choice.coCreator?.shareBps,
   };
   const verdict = await validateOpenCampaign({
     signer: a.wallet ?? SYSTEM_PROGRAM_ID,

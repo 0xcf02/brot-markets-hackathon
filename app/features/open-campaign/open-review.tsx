@@ -14,7 +14,6 @@
  */
 "use client";
 
-import type { ReactNode } from "react";
 import { CircleAlert } from "lucide-react";
 import { bytesToHex, CAMPAIGN_TEMPLATE_VERSION, Direction, formatUtc, PROGRAM_ID, ReaderKind } from "@brot/sdk/read";
 import { Tier } from "@brot/sdk/read";
@@ -44,17 +43,8 @@ import { creatorCanPush, templateOf } from "./kinds";
 import type { KnownName } from "./names";
 import { reviewFacts } from "./review-facts";
 import { exactSol, usdText } from "./quote";
+import { ReviewRow as Row, UsdcRows } from "../usdc/usdc-open-rows";
 import type { ReadyOpening } from "./submit";
-
-const Row = ({ label, children, note }: { label: string; children: ReactNode; note?: string }) => (
-  <div className="grid grid-cols-[minmax(0,10rem)_1fr] gap-x-3 gap-y-0.5 border-b border-line py-2 text-sm last:border-0 max-sm:grid-cols-1">
-    <dt className="text-muted">{label}</dt>
-    <dd className="break-words tabular-nums">
-      {children}
-      {note ? <small className="block text-xs text-muted">{note}</small> : null}
-    </dd>
-  </div>
-);
 
 export function OpenReview(p: {
   ready: ReadyOpening;
@@ -128,7 +118,9 @@ export function OpenReview(p: {
         >
           {formatUtc(close)}
         </Row>
-        {free ? (
+        {ready.debit.usdc ? (
+          <UsdcRows ready={ready} tier={Tier[choice.tier]} />
+        ) : free ? (
           <Row label={SHEET.openingFree} note={SHEET.freeNote}>
             {SHEET.free}
           </Row>

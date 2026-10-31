@@ -13,7 +13,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { StateChip } from "@/components/ui/state-chip";
-import { exactSol } from "@/features/campaign-page/copy-states";
+import { exactOf } from "@/features/usdc/money";
 import { KINDS, KindTile } from "@/features/campaigns/card-parts";
 import { kindName } from "@/features/campaigns/readings";
 import { ClaimButton } from "@/features/claim/claim-button";
@@ -25,31 +25,36 @@ import { RowClock } from "./row-clock";
 function entriesText(row: Row): string {
   if (!row.pot) return MC.closedAccount;
   const { yes, no } = row.pot;
-  return yes + no === 0n ? MC.noEntries : MC.sides(exactSol(yes), exactSol(no));
+  const m = row.money ?? "SOL";
+  return yes + no === 0n ? MC.noEntries : MC.sides(exactOf(yes, m), exactOf(no, m), m);
 }
 
 function prizeText(row: Row): string {
+  const m = row.money ?? "SOL";
+  const exactSol = (v: bigint) => exactOf(v, m);
   if (row.team) return MC.prize.team;
   if (!row.pot) return MC.prize.closed;
   const o = row.opener;
-  if (!o) return MC.prize.inPot(exactSol(row.pot.prize));
+  if (!o) return MC.prize.inPot(exactSol(row.pot.prize), m);
   if (o.prizeBack === 0n) return MC.prize.shared;
-  return (o.prizeSent ? MC.prize.backSent : MC.prize.back)(exactSol(o.prizeBack));
+  return (o.prizeSent ? MC.prize.backSent : MC.prize.back)(exactSol(o.prizeBack), m);
 }
 
 function shareText(row: Row): string {
+  const m = row.money ?? "SOL";
+  const exactSol = (v: bigint) => exactOf(v, m);
   if (row.team) return MC.share.team;
   if (!row.pot) {
     const got = shareReceivedIn(row);
-    return got > 0n ? MC.share.closed(exactSol(got)) : MC.share.closedNone;
+    return got > 0n ? MC.share.closed(exactSol(got), m) : MC.share.closedNone;
   }
   const share = row.opener?.share;
   if (!share) {
     const estimate = liveShare(row);
-    return estimate === null ? MC.share.liveEmpty(row.pot.shareBps) : MC.share.live(exactSol(estimate));
+    return estimate === null ? MC.share.liveEmpty(row.pot.shareBps) : MC.share.live(exactSol(estimate), m);
   }
   if (share.status === "none") return MC.share.none;
-  return MC.share[share.status](exactSol(share.amount));
+  return MC.share[share.status](exactSol(share.amount), m);
 }
 
 const Fact = ({ term, children }: { term: string; children: ReactNode }) => (

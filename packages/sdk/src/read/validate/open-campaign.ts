@@ -3,31 +3,20 @@
  *          sections 5.1, 5.4, 5.9, 5.11 and 5.12) for the preview: from the arguments, the config, the chain's clock
  *          and the accounts the opening reads, the first refusal the program would return, in its order, with its
  *          error and row; or what the opening will store and charge. The program decides (A-10).
- * Version: 0.3.1 (2026-10-26: the admin refused, `AdminOpensNoCampaign`, and no limit on open campaigns; 0.3.0,
- *          Sprint 25: a team key refused, `TeamKeyOpensHouse`, and `Tier.None` with it; 0.2.0, Sprint 24: the
- *          tier and its exact price, the kind switched at run time, the schedule section, the minimum entry in US$ and
- *          the question marker)
- * Sprint:  05 (SDK); 24; 25
+ * Version: 0.4.0 (Sprint 37b: V1's currency and co-creator, ./open-v1.ts; 0.3.1, 2026-10-26: the admin refused; 0.3.0,
+ *          Sprint 25: a team key refused, and `Tier.None` with it; 0.2.0, Sprint 24: the tier, the marker)
+ * Sprint:  05 (SDK); 24; 25; 37b
  *
  * Order, as programs/brot-markets/src/instructions/campaigns/open_campaign.rs runs it: the argument sizes (row 9);
- * row 1's byte; the canonical arguments and the feed list; the tier byte; the config: no team key (a team key opens
- * only house campaigns), not the admin, row 8's pause, the kind's switch; a paid tier the table offers; the terms
- * the creator saw; row 5 from the schedule,
- * entries closing after now; rows 2 to 4 in the kind's reader; row 7, the SOL/USD price, the payment and the minimum
+ * row 1's byte; the canonical arguments and the feed list; the tier byte and the currency byte; the config: no team
+ * key (a team key opens only house campaigns), not the admin, row 8's pause, the kind's switch; a paid tier the table
+ * offers; the terms the creator saw; V1's co-creator and currency; row 5 from the schedule, entries closing after
+ * now; rows 2 to 4 in the kind's reader; row 7, the SOL/USD price (none for USDC), the payment and the minimum
  * entry; row 10, the new campaign and vault; the question marker. tests/sdk/validate-open-*.test.ts feed the program's
  * own refused cases to both, the slot and data-format ones aside (the SDK's builders cannot produce them).
  */
 import { BrotRefusal, isRefusal, refuse } from "../errors";
-import {
-  Currency,
-  DBC_MIN_GRADUATION_LAMPORTS,
-  OperatingLevel,
-  PROGRAM_ID,
-  ReaderKind,
-  SOL_USD_ACCOUNT,
-  SYSTEM_PROGRAM_ID,
-  Tier,
-} from "../constants";
+import { Currency, DBC_MIN_GRADUATION_LAMPORTS, OperatingLevel, ReaderKind, SOL_USD_ACCOUNT, Tier } from "../constants";
 import { isTeamKey, tierTerms, type GlobalConfig } from "../accounts";
 import { questionAddress, sponsoredPriceAddress } from "../pdas";
 import { MAINNET_EPOCH_SCHEDULE, type EpochSchedule } from "../chain/epoch";
@@ -51,13 +40,14 @@ import {
   type OpenArgs,
 } from "./open-rules";
 import { validateKind } from "./kinds";
+import { absent, requireCreatable, requireNewQuestion, type AccountShape } from "./open-accounts";
+import { checkV1Opening, chargeUnits, minEntryUnits, openingCurrency } from "./open-v1";
 import { rowOf } from "./rows";
 import type { FeedCluster } from "../feeds";
 
 export type { OpenArgs } from "./open-rules";
 
-/** An account by its owner and data length, or `null` when it does not exist. */
-export type AccountShape = { owner: string; dataLength: number } | null;
+export type { AccountShape } from "./open-accounts";
 
 export type OpenCampaignCheckInput = {
   /** The signing wallet: a team key is refused (`TeamKeyOpensHouse`); it opens only house campaigns (Sprint 25). */
@@ -85,6 +75,8 @@ export type OpenCampaignCheckInput = {
   /** `DbcGraduated` only: the account placed after the ten slots (the pool's config), as fetched (`null`: absent). */
   curveConfigAddress?: string;
   curveConfig?: FetchedAccount | null;
+  /** Sprint 37b: whether a named co-creator signs in its slot (`CoCreatorNotSigner`); true unless said. */
+  coCreatorSigns?: boolean;
 };
 
 /** What the opening will store and charge, or the first refusal with its row of TP 3.4.10. */
@@ -92,6 +84,8 @@ export type OpenCampaignCheck =
   | {
       ok: true;
       tier: Tier;
+      /** Sprint 37b: the opening's currency; a USDC one's payment and minimum entry are in units. */
+      currency: Currency;
       entriesCloseAt: bigint;
       reviewWindowSecs: number;
       minEntryLamports: bigint;
@@ -103,22 +97,6 @@ export type OpenCampaignCheck =
     }
   | { ok: false; refusal: BrotRefusal; row: number | null };
 
-const absent = (address: string): FetchedAccount => ({ address, owner: SYSTEM_PROGRAM_ID, data: new Uint8Array() });
-
-/** Row 10 for one new account (`checks::create_pda_account`). */
-function requireCreatable(account: AccountShape): void {
-  if (account === null) return;
-  if (account.owner === PROGRAM_ID) refuse("AlreadyInitialized");
-  if (account.owner !== SYSTEM_PROGRAM_ID) refuse("WrongOwner");
-  if (account.dataLength !== 0) refuse("AlreadyInitialized");
-}
-
-/** Section 5.9 (`question::create_marker`): a marker the program owns is a duplicate, then row 10's rules. */
-function requireNewQuestion(account: AccountShape): void {
-  if (account !== null && account.owner === PROGRAM_ID) refuse("DuplicateQuestion");
-  requireCreatable(account);
-}
-
 async function check(input: OpenCampaignCheckInput): Promise<Extract<OpenCampaignCheck, { ok: true }>> {
   const { args, config, clock } = input;
   const build = input.build ?? {};
@@ -126,6 +104,7 @@ async function check(input: OpenCampaignCheckInput): Promise<Extract<OpenCampaig
   const kind = openingKind(args.kind);
   const direction = canonicalArguments(kind, args, build.feeds ?? "devnet");
   const tier = openingTier(args.tier);
+  const currency = openingCurrency(args.currency);
   if (config === null) return refuse("WrongOwner");
   // A team key opens only house campaigns (Sprint 25, P-3): `house_open_campaign`, never this opening.
   if (isTeamKey(config, input.signer)) refuse("TeamKeyOpensHouse");
@@ -135,6 +114,7 @@ async function check(input: OpenCampaignCheckInput): Promise<Extract<OpenCampaig
   requireKindEnabled(kind, config.switches.kindsEnabled);
   requireTierOffered(tier, config.tiers.count);
   if (args.expectedParamsVersion !== config.paramsVersion) refuse("CreationParamsChanged");
+  checkV1Opening(config, input.signer, args, currency, input.coCreatorSigns);
   const now = clock.unixTimestamp;
   checkDuration(now, args.deadlineAt, config.schedule);
   const closeAt = entriesCloseAt(now, args.deadlineAt, config.schedule);
@@ -157,22 +137,27 @@ async function check(input: OpenCampaignCheckInput): Promise<Extract<OpenCampaig
       input.curveConfigAddress === undefined ? null : (input.curveConfig ?? absent(input.curveConfigAddress)),
     dbcMinGraduationLamports: build.dbcMinGraduationLamports ?? DBC_MIN_GRADUATION_LAMPORTS.real,
   });
-  const price = readSolUsdPrice(input.solUsd ?? absent(SOL_USD_ACCOUNT), clock, config.params);
+  // Sprint 37b: a USDC opening reads no SOL/USD price; its charge and minimum are in units (`usdc_payment`).
+  const usdc = currency === Currency.Usdc;
+  const price = usdc ? null : readSolUsdPrice(input.solUsd ?? absent(SOL_USD_ACCOUNT), clock, config.params);
   // The charge fails closed (`checks::paid_tier_has_terms`): a paid tier without terms is never free.
   const terms = tierTerms(config, tier);
   if (terms === null) return refuse("TierUnknown");
-  const payment = chargeAt({ usd: BigInt(terms.priceUsd), prizeBps: terms.prizeBps }, price, args.maxLamports);
-  const minEntry = minEntryLamports(BigInt(config.params.minEntryUsd), price);
+  const charged = { usd: BigInt(terms.priceUsd), prizeBps: terms.prizeBps };
+  const payment = price ? chargeAt(charged, price, args.maxLamports) : chargeUnits(charged, args.maxLamports);
+  const minUsd = BigInt(config.params.minEntryUsd);
+  const minEntry = price ? minEntryLamports(minUsd, price) : minEntryUnits(minUsd);
   requireCreatable(input.campaignAccount);
   requireCreatable(input.vaultAccount);
   const key = questionKey(
-    { ...args, kind, direction, metricAccount: input.metricAddress, currency: Currency.Sol },
+    { ...args, kind, direction, metricAccount: input.metricAddress, currency },
     config.schedule.questionDeadlineGridSecs,
   );
   requireNewQuestion(input.questionAccount);
   return {
     ok: true,
     tier,
+    currency,
     entriesCloseAt: closeAt,
     reviewWindowSecs: review,
     minEntryLamports: minEntry,
