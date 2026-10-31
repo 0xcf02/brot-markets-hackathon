@@ -34,7 +34,12 @@ import { writeAta, type UsdcWorld } from "./usdc-world";
 export { SOL };
 export const USD = 1_000_000n;
 /** Every founders' gate answered: a local rehearsal opens what mainnet waits for (D4, decision 5, Q7, the devnet YES). */
-const LOCAL_GATES = { d4HermesReady: true, decision5Answered: true, stakeYesRecorded: true, q7Answered: true };
+const LOCAL_GATES = {
+  d4HermesReady: true,
+  cocreatorJudgeAnswered: true,
+  stakeAtLeastYesRecorded: true,
+  dbcGraduatedApproved: true,
+};
 
 export type SwitchWorld = UsdcWorld & {
   kit: SolanaRpc;
@@ -108,7 +113,7 @@ export async function startSwitchWorld(): Promise<SwitchWorld> {
 export async function flip(w: SwitchWorld, label: string, over: Partial<FlipRequest>) {
   const request: FlipRequest = { on: [], off: [], kindsOn: [], kindsOff: [], ...over };
   const config = await readConfigOf(w.rpc);
-  const plan = planFlip(config.switches, request, LOCAL_GATES, true);
+  const plan = planFlip(config.switches, request, LOCAL_GATES, { usdcMint: config.usdcMint, mainnet: false });
   for (const line of planLines(plan).slice(0, 2)) say("flip", `${label}: ${line}`);
   expectOk(await send(w.rpc, w.admin, [await buildSetSwitches({ admin: w.admin, switches: plan.after })]), label);
   const after = (await readConfigOf(w.rpc)).switches;
