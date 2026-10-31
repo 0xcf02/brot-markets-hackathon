@@ -18,7 +18,7 @@ import type { AdminMetrics } from "@brot/sdk/schemas";
 import { freshness } from "../api/queries";
 import type { Store } from "../db/store";
 import { campaigns } from "./campaigns";
-import { fees, reserve, volume } from "./money";
+import { fees, reserve, usdcTotals, volume } from "./money";
 import { computeAdminPanel } from "./panel";
 import { pending } from "./pending";
 import { series } from "./series";
@@ -35,8 +35,16 @@ const answer = (body: unknown, status: number) =>
   });
 const refusal = (status: number, code: string, message: string) => answer({ error: { code, message } }, status);
 
+const usdcApart = (store: Store) => {
+  const usdc = usdcTotals(store);
+  return usdc.campaigns === "0" ? {} : { usdc };
+};
+
 /** Every metric at `now` (Unix seconds), read in one synchronous pass: no refresh lands halfway through it. */
-export function computeAdminMetrics(store: Store, now: number): AdminMetrics {
+export function computeAdminMetrics(
+  store: Store,
+  now: number,
+): AdminMetrics & { usdc?: ReturnType<typeof usdcTotals> } {
   return {
     ...freshness(store),
     judged_at: String(now),
@@ -47,6 +55,7 @@ export function computeAdminMetrics(store: Store, now: number): AdminMetrics {
     campaigns: campaigns(store),
     wallets: wallets(store, now),
     series: series(store, now),
+    ...usdcApart(store), // Sprint 37's fix round: USDC listed apart, once there is a USDC campaign
   };
 }
 

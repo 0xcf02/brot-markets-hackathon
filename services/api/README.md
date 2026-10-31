@@ -1,8 +1,18 @@
-# Read API (Sprint 08, hackathon MVP; the leaderboard, Sprint 13; names and price, Sprint 08; v5 DTOs, Sprint 31; Crumbs, Sprint 34)
+# Read API (Sprint 08, hackathon MVP; the leaderboard, Sprint 13; names and price, Sprint 08; v5 DTOs, Sprint 31; Crumbs, Sprint 34; USDC, Sprint 37)
 
 A read-only service for the site: the campaign list and each campaign, from a chain snapshot kept in memory, and the
 devnet leaderboard, from the program's own history. The site never calls the RPC for lists; this service does, once
 every 15 s by default.
+
+## USDC (Sprint 37, behind the switch)
+
+A campaign's `currency` (`Sol` or `Usdc`, from its account, since Sprint 31) says what its amounts count: lamports, or
+token units of six decimals. Two more indexer routes are forwarded, as the others are (the API only adds, TP §6):
+`/campaigns/:address/payouts` (each USDC payout part and where it went: the recipient's ATA, its escrow, or reserved)
+and `/wallets/:address/escrows` (a wallet's escrows and what each still owes). The indexer's `/api/v1/escrows`, every
+escrow owed, is the keeper's and stays on loopback. The leaderboard's history decodes every event through the SDK and
+keeps only the points rule's, so `PayoutReserved`, `TokenFeesSwept` and `EscrowReleased` reach the site through the
+indexer's routes, not through it.
 
 ## The v5 campaign (Sprint 31)
 
@@ -31,7 +41,7 @@ health's `team_labels_error` names the last failure. **No GET route takes a wall
 | `/leaderboard`        | devnet points (Sprint 13), correct calls: `rows` (`rank`, `wallet`, `points`; no `entered` since 2026-10-29, the one field the API ever dropped) of every wallet with an entry (since D20, Sprint 34: a wallet with no correct call at 0, `rank` null; seeder joins left out; a voucher join counted as the baker's), with `total`, `offset`, `limit`, `complete`, `rule`, `both_sides_score` (false: the founder's answer 3a, which also leaves out refunded pots and the creator's own wallet on a burn, lock or stake campaign), `as_of_slot`, `chain_time`. `limit` 1 to 100 (default 50); `offset`. No `wallet` parameter, no success rate and no count of campaigns entered (the privacy review). 503 until the history's first read |
 | `/names`              | `names` (`address`, `kind`, `name`: the reviewed names of `content/account-names.json`, checked by the SDK's `parseAccountNames`) and `feeds` (`feed_id`, `symbol`, `account`: the Pyth feeds the program lists, each with its sponsored account), with `chain_time`. No parameters (a query is a 400)                                                                                                                                                                                       |
 | `/price`              | `price`: SOL in US$ for display only (`usd`, `source` `pyth`, `published_at`, `fetched_at`, `stale`, `attribution`, `use`), with `chain_time`; 503 until a first price. No parameters                                                                                                                                                                                                                                                                                         |
-| `/activity`, `/ranking`, `/wallets/:address/entries`, `/campaigns/:address/activity`, `/campaigns/:address/chance` | the indexer's read routes, forwarded to `API_INDEXER_URL` (below) with the path and query unchanged; the indexer's status, body, `content-type` and `cache-control` come back with the API's CORS |
+| `/activity`, `/ranking`, `/wallets/:address/entries`, `/campaigns/:address/activity`, `/campaigns/:address/chance`; since Sprint 37 `/campaigns/:address/payouts` and `/wallets/:address/escrows` | the indexer's read routes, forwarded to `API_INDEXER_URL` (below) with the path and query unchanged; the indexer's status, body, `content-type` and `cache-control` come back with the API's CORS |
 
 **The Crumbs routes (Sprint 34; V5-PROGRAM-SPEC 1.0 §9.3; Sprint 32's privacy review).** `POST /api/v1/crumbs/challenge`,
 `/balance` and `/redeem` go to the ledger (`services/ledger`, its loopback port) at `API_LEDGER_URL` (`off` by default:

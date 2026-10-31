@@ -7,13 +7,14 @@
  *          against: the outcome, whether the address has a gap, the `CampaignFinalized` snapshot, every baker's joins
  *          and late sums (`LateTallied`), each `EntrySettled` and the `FeeCollected`. Events are decoded again from
  *          their stored bytes (codec.ts).
- * Version: 0.2.0 (each event's place in the chain, and the block positions)
- * Sprint:  14 (referral, lane L14R)
+ * Version: 0.2.1 (Sprint 37's fix round: SOL joins only; 0.2.0, each event's place in the chain, the block positions)
+ * Sprint:  14 (referral, lane L14R); 37 (lane s37a)
  */
 import type { DecodedEvent, SettleMode } from "@brot/sdk/read";
 
 import { revive, STORED_EVENT, type StoredEvent } from "../codec";
 import type { Store } from "../db/store";
+import { notUsdc } from "../admin/sql";
 import { gapIn } from "../project";
 
 /** Where an event sits: its transaction's slot and signature, then the instruction and the inner instruction. */
@@ -76,13 +77,14 @@ export function linksOf(store: Store): Link[] {
   return [...links.values()];
 }
 
-/** One wallet's joins, every campaign, in chain order. */
+/** A referee's joins in chain order; SOL only since Sprint 37's fix round: a USDC entry earns no referral (paid in SOL). */
 export function joinsOf(store: Store, baker: string): Join[] {
   const rows = store.db
     .query(
       `SELECT e.campaign, e.opening, e.side, e.amount, e.slot, e.block_time, e.signature, e.ix_index, e.inner_index
        FROM entries e
-       JOIN signatures s USING (signature) WHERE e.baker = ? ORDER BY e.slot, s.ord, e.ix_index, e.inner_index`,
+       JOIN signatures s USING (signature) WHERE e.baker = ? AND ${notUsdc("e")}
+       ORDER BY e.slot, s.ord, e.ix_index, e.inner_index`,
     )
     .all(baker) as {
     campaign: string;

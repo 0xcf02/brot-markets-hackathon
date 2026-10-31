@@ -6,7 +6,8 @@
  *          settlements paid and the fee it moved to the fee vault); Brot's fees (`FeeCollected`, split into the pots'
  *          part and the openings' kept 10%, the last 24 hours and 7 days by block time, and what `FeesSwept` took out to
  *          the fee recipient); and the creators' shares that reached their wallets (`CreatorShareSettled`).
- * Version: 0.2.0
+ *          Since Sprint 37's fix round every total here counts SOL only, and USDC is listed apart (`usdcTotals`).
+ * Version: 0.3.0 (Sprint 37's fix round: SOL only, USDC apart)
  * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19)
  *
  * The reserve leaves out rent: the vaults are data-less PDAs, and each account's rent goes back to whoever paid it at
@@ -17,7 +18,7 @@
 import type { AdminMetrics } from "@brot/sdk/schemas";
 
 import type { Store } from "../db/store";
-import { DAY, lamportSum, many, one } from "./sql";
+import { DAY, isUsdc, lamportSum, many, notUsdc, one } from "./sql";
 
 const LIVE = new Set(["Open", "InReview", "Contested"]);
 
@@ -30,10 +31,13 @@ export function volume(store: Store, now: number): AdminMetrics["volume"] {
        COUNT(*) AS entries,
        ${lamportSum("CASE WHEN block_time >= $day THEN amount ELSE 0 END")} AS d,
        ${lamportSum("CASE WHEN block_time >= $week THEN amount ELSE 0 END")} AS w
-     FROM entries`,
+     FROM entries x WHERE ${notUsdc("x")}`,
     { day: now - DAY, week: now - 7 * DAY },
   );
-  const paid = one<{ paid: string }>(store, `SELECT ${lamportSum("paid")} AS paid FROM settlements`).paid;
+  const paid = one<{ paid: string }>(
+    store,
+    `SELECT ${lamportSum("paid")} AS paid FROM settlements x WHERE ${notUsdc("x")}`,
+  ).paid;
   return {
     ...{ total: row.total, yes: row.yes, no: row.no, entries: String(row.entries) },
     ...{ last_24h: row.d, last_7d: row.w, paid_out: paid },
@@ -50,7 +54,7 @@ export function reserve(store: Store): AdminMetrics["reserve"] {
          WHERE s.campaign = c.address AND s.opening = c.opening) AS paid,
        (SELECT ${lamportSum("json_extract(e.data, '$.amount')")} FROM events e
          WHERE e.name = 'FeeCollected' AND e.campaign = c.address AND e.opening = c.opening) AS fee
-     FROM campaigns c WHERE c.closed = 0`,
+     FROM campaigns c WHERE c.closed = 0 AND c.currency != 'Usdc'`,
   );
   let live = 0n;
   let settling = 0n;
@@ -79,7 +83,7 @@ export function fees(store: Store, now: number): AdminMetrics["fees"] {
        COUNT(DISTINCT campaign || '#' || opening) AS campaigns,
        ${lamportSum(`CASE WHEN block_time >= $day THEN ${FEE} ELSE 0 END`)} AS d,
        ${lamportSum(`CASE WHEN block_time >= $week THEN ${FEE} ELSE 0 END`)} AS w
-     FROM events WHERE name = 'FeeCollected'`,
+     FROM events x WHERE name = 'FeeCollected' AND ${notUsdc("x")}`,
     { day: now - DAY, week: now - 7 * DAY },
   );
   const swept = one<{ swept: string }>(
@@ -89,7 +93,7 @@ export function fees(store: Store, now: number): AdminMetrics["fees"] {
   const creators = one<{ total: string; payouts: number; wallets: number }>(
     store,
     `SELECT ${lamportSum("paid")} AS total, COUNT(*) AS payouts, COUNT(DISTINCT recipient) AS wallets
-     FROM settlements WHERE role = 'creator'`,
+     FROM settlements x WHERE role = 'creator' AND ${notUsdc("x")}`,
   );
   const fromPots = BigInt(brot.total) - BigInt(brot.openings);
   return {
@@ -103,5 +107,21 @@ export function fees(store: Store, now: number): AdminMetrics["fees"] {
       last_7d: brot.w,
     },
     creators: { total: creators.total, payouts: String(creators.payouts), wallets: String(creators.wallets) },
+  };
+}
+
+/**
+ * USDC listed apart (Sprint 37's fix round [FD 2026-10-31, Ronaldo; to review with the partners]): its campaigns, its
+ * entries' units, its payouts, Brot's fees and the token sweeps, in token units of six decimals, never in a SOL total.
+ */
+export function usdcTotals(store: Store) {
+  const n = (sql: string) => one<{ n: string }>(store, sql).n;
+  const FEE_UNITS = "json_extract(data, '$.amount')";
+  return {
+    campaigns: n("SELECT CAST(COUNT(*) AS TEXT) AS n FROM campaigns WHERE currency = 'Usdc'"),
+    volume: n(`SELECT ${lamportSum("amount")} AS n FROM entries x WHERE ${isUsdc("x")}`),
+    paid_out: n(`SELECT ${lamportSum("paid")} AS n FROM settlements x WHERE ${isUsdc("x")}`),
+    fees: n(`SELECT ${lamportSum(FEE_UNITS)} AS n FROM events x WHERE name = 'FeeCollected' AND ${isUsdc("x")}`),
+    swept: n(`SELECT ${lamportSum(FEE_UNITS)} AS n FROM events WHERE name = 'TokenFeesSwept'`),
   };
 }

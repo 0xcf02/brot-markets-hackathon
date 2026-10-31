@@ -46,7 +46,7 @@ const LATE = (field: string) => `(SELECT ${lamportSum(`json_extract(l.data, '$.$
 const WAITING = `SELECT c.address, c.opening, c.id, c.status, c.outcome, c.void_reason, c.pool_yes, c.pool_no,
     c.prize_lamports, c.opening_fee_lamports, c.fee_bps, c.one_sided_fee_bps, c.creator_share_bps, c.creator_is_team,
     ${LATE("lateYesAdded")} AS late_yes, ${LATE("lateNoAdded")} AS late_no
-  FROM campaigns c WHERE c.closed = 0 AND NOT EXISTS (SELECT 1 FROM events f
+  FROM campaigns c WHERE c.closed = 0 AND c.currency != 'Usdc' AND NOT EXISTS (SELECT 1 FROM events f
     WHERE f.name = 'FeeCollected' AND f.campaign = c.address AND f.opening = c.opening)`;
 
 /** Each baker's one-sided fee on its entries before the late ones; the pot's first baker pays none (Q3). */

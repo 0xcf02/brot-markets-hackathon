@@ -9,14 +9,17 @@
  *          query parameter, a bad address, number or cursor is a 400, an unknown campaign or opening a 404, any throw
  *          a JSON 500; errors are `{ error: { code, message } }`, never a stack trace. Cached a few seconds at the edge.
  *          Since Sprint 31, the openings' labels for the read API (`/api/v1/openings?closed=&limit=&offset=`,
- *          openings.ts), which the read API does not forward.
- * Version: 0.4.0 (Sprint 31: the openings; 0.3.0, paged activity, chance and wallet entries; 0.2.0, the ranking)
- * Sprint:  08 (indexer, API, relay and points), slices 2 and 3; 31
+ *          openings.ts), which the read API does not forward. Since Sprint 37, a campaign's activity names its
+ *          currency, and the USDC answers (escrows.ts): an opening's token payouts, a wallet's escrows and every escrow
+ *          still owed (`/api/v1/escrows`, the keeper's; the read API forwards the first two only), paged by offset.
+ * Version: 0.5.0 (Sprint 37: USDC; 0.4.0, Sprint 31: the openings; 0.3.0, paged activity, chance and wallet entries; 0.2.0, the ranking)
+ * Sprint:  08 (indexer, API, relay and points), slices 2 and 3; 31; 37 (lane s37a)
  */
 import { isAddress } from "@solana/kit";
 
 import type { Store } from "../db/store";
 import { campaignActivityPage, campaignChancePage } from "./campaign-pages";
+import { campaignPayouts, currencyOf, owedEscrows, walletEscrows } from "./escrows";
 import { OPENINGS_DEFAULT, OPENINGS_MAX, openingsPage } from "./openings";
 import { freshness, latestOpening, recentEntries } from "./queries";
 import { rankingPage } from "./ranking";
@@ -87,6 +90,12 @@ function openingOf(store: Store, address: string, asked: number | undefined): nu
   return asked ?? latest;
 }
 
+/** An offset page: `?limit=` 1 to 500 (100 by default) and `?offset=`. */
+const paging = (q: Map<string, string>) => ({
+  limit: whole(q.get("limit"), "limit", 1, PAGE_MAX) ?? PAGE_DEFAULT,
+  offset: whole(q.get("offset"), "offset", 0, 100_000_000) ?? 0,
+});
+
 function route(store: Store, url: URL): unknown {
   const parts = url.pathname.split("/").filter(Boolean);
   if (parts[0] !== "api" || parts[1] !== "v1") throw new Refusal(404, "not_found", "No such route");
@@ -98,10 +107,34 @@ function route(store: Store, url: URL): unknown {
     const opening = openingOf(store, campaign, whole(q.get("opening"), "opening", 1, 1_000_000));
     if (tail === "activity") {
       const { items, next_before } = campaignActivityPage(store, campaign, opening, page);
-      return { ...freshness(store), campaign, opening, items, next_before };
+      return {
+        ...freshness(store),
+        campaign,
+        opening,
+        currency: currencyOf(store, campaign, opening),
+        items,
+        next_before,
+      };
     }
     const { points, next_before } = campaignChancePage(store, campaign, opening, page);
     return { ...freshness(store), campaign, opening, points, next_before };
+  }
+  // Sprint 37: the USDC answers (escrows.ts); the campaign's amounts are units of its currency.
+  if (head === "campaigns" && id && tail === "payouts" && parts.length === 5) {
+    const q = params(url, ["opening", "limit", "offset"]);
+    const campaign = addressOf(id);
+    const opening = openingOf(store, campaign, whole(q.get("opening"), "opening", 1, 1_000_000));
+    const items = campaignPayouts(store, campaign, opening, paging(q));
+    return { ...freshness(store), campaign, opening, currency: currencyOf(store, campaign, opening), items };
+  }
+  if (
+    (head === "escrows" && parts.length === 3) ||
+    (head === "wallets" && id && tail === "escrows" && parts.length === 5)
+  ) {
+    const q = params(url, ["limit", "offset"]);
+    if (head === "escrows") return { ...freshness(store), items: owedEscrows(store, paging(q)) };
+    const wallet = addressOf(id!);
+    return { ...freshness(store), wallet, items: walletEscrows(store, wallet, paging(q)) };
   }
   if (head === "activity" && parts.length === 3) {
     const q = params(url, ["limit"]);
