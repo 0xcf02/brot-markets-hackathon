@@ -114,7 +114,9 @@ export function useOpenFlow(a: {
         const failure =
           prepared.stage === "check"
             ? fromRefusal(prepared.check.refusal.errorName)
-            : fromSimulation(prepared.simulation);
+            : prepared.stage === "funds"
+              ? plain("notEnoughUsdc")
+              : fromSimulation(prepared.simulation);
         if (failure.name === "AlreadyInitialized") {
           // A campaign already sits at this id: this wallet's (another tab, an answer lost before the record was
           // saved) or another wallet's. The guard's rule says which; nothing is sent either way.

@@ -94,7 +94,8 @@ export function SponsorPanel(props: {
           <b>{SEEDED.title}.</b> {SEEDED.text(c.seederYes, c.seederNo)}
         </p>
       ) : null}
-      {room.open ? (
+      {/* Sprint 37b: an added prize is prepared in SOL only; a USDC campaign's is not offered here yet. */}
+      {room.open && c.currency === 0 ? (
         <div className="space-y-2">
           <p className="m-0 text-xs">
             {room.creator
@@ -135,7 +136,7 @@ export function SponsorPanel(props: {
             }}
           />
         </div>
-      ) : room.why === "full" ? (
+      ) : !room.open && room.why === "full" ? (
         <p className="m-0 text-xs text-muted">{SPONSOR.full}</p>
       ) : null}
       {sponsors && sponsors.length > 0 ? (

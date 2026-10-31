@@ -12,6 +12,7 @@ import { OperatingLevel, rowOf, type BrotErrorName, type GlobalConfig } from "@b
 import { sol4 } from "../entry/amount";
 import { feedState } from "./account-check";
 import { SLOTS } from "./copy";
+import { ISSUES_V5 } from "./copy-v5";
 import { ISSUES, MONEY, TARGET_FORMAT } from "./copy-money";
 import { refusalCopy, type RefusalContext, type RefusalPlace } from "./copy-refusals";
 import type { Draft, Slot } from "./draft";
@@ -49,6 +50,7 @@ const NEEDS: Record<Slot, readonly [string, string]> = {
   epoch: ISSUES.epoch,
   deadline: ISSUES.deadline,
   usd: ISSUES.usd,
+  co: ISSUES_V5.coCreatorNeeded,
 };
 
 /** A field the draft still lacks: empty, typed but unreadable in the kind's unit, or waiting for the feed's exponent. */

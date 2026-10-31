@@ -62,6 +62,10 @@ export const ISSUES_V5 = {
   creditsOff: ["Openings with a Levain credit are switched off right now.", "Credits off"],
   noCredit: ["This wallet holds no Levain credit of this tier.", "No credit"],
   creditsExpired: ["This wallet's Levain credits have expired.", "Credits expired"],
+  // Sprint 37b: a draft left with a currency or a co-creator whose switch was turned off since.
+  usdcOff: ["Campaigns in this currency cannot be opened right now: choose SOL.", "Currency closed"],
+  coCreatorsOff: ["Openings with a co-creator are switched off right now.", "Co-creators off"],
+  coCreatorNeeded: ["Type the co-creator's wallet and its part of the creator share, 0 to 10,000 bps.", "Name the co-creator"],
   tooSoon: [
     "The deadline is too close: a campaign runs at least the program's minimum, with a minute for your transaction to land. Pick a duration again.",
     "Deadline too close",

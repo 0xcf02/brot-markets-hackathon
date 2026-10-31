@@ -14,7 +14,7 @@ import { Clock } from "lucide-react";
 import { shortAddress } from "@/lib/brot";
 import { explorerTx } from "@/lib/config";
 import { rpc } from "@/lib/rpc";
-import { sol4 } from "@/features/entry/amount";
+import { figure, moneyOf } from "@/features/usdc/money";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ACTIVITY } from "./copy";
 import { chanceHistory, readActivity, ACTIVITY_LIMIT, type ActivityItem } from "./activity";
@@ -29,9 +29,12 @@ export function ActivityPanel({
   campaign,
   round,
   flags,
+  currency = 0,
 }: {
   campaign: string;
   round: number;
+  /** Sprint 37b: the campaign's currency (`Currency`), every amount in it. */
+  currency?: number;
   /** Who is flagged on this campaign (flags.ts); `null` until the sponsors are read. */
   flags: FlagContext | null;
 }) {
@@ -78,7 +81,9 @@ export function ActivityPanel({
                 className="flex flex-wrap items-baseline gap-x-3 border-t border-line pt-1"
               >
                 <b className={item.side === "yes" ? "text-yes-fg" : "text-no-fg"}>{item.side.toUpperCase()}</b>
-                <span className="tabular-nums">{sol4(item.amount)} SOL</span>
+                <span className="tabular-nums">
+                  {figure(item.amount, moneyOf(currency))} {moneyOf(currency)}
+                </span>
                 <span className="font-mono text-xs text-muted">{shortAddress(item.baker)}</span>
                 {flags
                   ? flagsOf(item, flags).map((flag) => (

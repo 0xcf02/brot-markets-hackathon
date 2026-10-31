@@ -19,10 +19,10 @@ import { ArrowLeft, ArrowUpRight, ChevronDown, TriangleAlert } from "lucide-reac
 
 import { StateChip } from "@/components/ui/state-chip";
 import { openedByTeam, teamOf } from "@brot/sdk/read";
-import { formatSol, shortAddress } from "@/lib/brot";
+import { shortAddress } from "@/lib/brot";
 import { solscanTx } from "@/lib/config";
 import { rpc } from "@/lib/rpc";
-import { sol4 } from "@/features/entry/amount";
+import { exactOf, figure, moneyOf } from "@/features/usdc/money";
 import { KINDS } from "@/features/campaigns/card-parts";
 import { CREATOR_NOTICE, KIND_NAME, PAGE, creatorHasEntry, ruleText } from "./copy";
 import { local, priceAsset, stateChip, utc, valueText } from "./format";
@@ -67,14 +67,15 @@ export function CampaignHeader({
   }, [data.address, c.opensAt]);
   // A house opening, or a creator on the config's team, a paid opening included (Sprint 23's scaffold review).
   const byTeam = openedByTeam(c, teamOf(data.config));
+  const money = moneyOf(c.currency);
   const opened = `${
-    byTeam ? PAGE.openedByTeam : PAGE.openedBy(shortAddress(c.creator), formatSol(c.prizeLamports))
+    byTeam ? PAGE.openedByTeam : PAGE.openedBy(shortAddress(c.creator), exactOf(c.prizeLamports, money), money)
   } · ${utc(c.opensAt)}`;
   const creator = data.creatorEntry;
   const creatorSides = creator
     ? [
-        creator.amountYes > 0n && `YES ${sol4(creator.amountYes)} SOL`,
-        creator.amountNo > 0n && `NO ${sol4(creator.amountNo)} SOL`,
+        creator.amountYes > 0n && `YES ${figure(creator.amountYes, money)} ${money}`,
+        creator.amountNo > 0n && `NO ${figure(creator.amountNo, money)} ${money}`,
       ]
         .filter(Boolean)
         .join(" and ")

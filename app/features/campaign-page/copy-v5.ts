@@ -32,7 +32,7 @@ export const CANCEL = {
 
 export const SPONSOR = {
   title: "Prizes added to the pot",
-  added: (sol: string) => `+ ${sol} SOL added to the pot by its sponsors, on no side`,
+  added: (sol: string, unit = "SOL") => `+ ${sol} ${unit} added to the pot by its sponsors, on no side`,
   creditNoPrize: "No prize from the opening: it was opened with a Levain credit.",
   by: "Sponsored by",
   creatorOwn: "the creator",

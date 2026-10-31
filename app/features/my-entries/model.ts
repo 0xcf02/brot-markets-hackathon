@@ -13,6 +13,7 @@
  * Sprint:  12 (site: my entries and campaign states); the sixth kind's site; 23; 34
  */
 import { bytesToHex, Direction, openedByTeam, ReaderKind, type DecodedEvent } from "@brot/sdk/read";
+import { moneyOf, type Money } from "../usdc/money";
 
 import { sentenceOf, type SentenceInput } from "../campaigns/sentence";
 import { stateChip, type ChipState } from "../campaign-page/format";
@@ -23,6 +24,8 @@ import { NOTHING, putBy, receivedBy, type Put, type Received } from "./received"
 
 export type Row = {
   campaign: string;
+  /** Sprint 37b: the campaign's currency, every amount of the row in it. */
+  money: Money;
   /** The u64 id for the campaign page's link; `null` when the account is closed and no opening event was read. */
   id: string | null;
   title: string;
@@ -95,7 +98,8 @@ function rowOf(
   const c = read.campaign;
   const isCreator = (c?.creator ?? opened?.data.creator) === wallet;
   const sentence = sentenceInputOf(read, opened);
-  const base = { campaign: read.address, title: titleOf(read.address, sentence), sentence, sides, received, isCreator };
+  const money = moneyOf(c?.currency ?? opened?.data.currency ?? 0); // Sprint 37b: the row's currency
+  const base = { campaign: read.address, title: titleOf(read.address, sentence), sentence, sides, received, isCreator, money };
   if (!c || !read.view) {
     const payout: YourPayout = received.entrySettled
       ? { kind: "received", amount: received.asBaker }
