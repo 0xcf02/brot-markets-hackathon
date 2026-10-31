@@ -100,7 +100,7 @@ describe("a co-created opening", () => {
     const back = T.decodeCoSign(payload)!;
     const bytes = new Uint8Array(back.messageBytes);
     bytes[bytes.length - 1] ^= 1;
-    const tampered = { ...back, messageBytes: bytes as typeof back.messageBytes };
+    const tampered = { ...back, messageBytes: bytes as unknown as typeof back.messageBytes };
     const changed = await T.reviewCoSign({
       rpc: createSolanaRpc(rpc.url),
       transaction: tampered,

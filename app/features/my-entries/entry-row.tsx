@@ -46,7 +46,8 @@ function payoutText(p: YourPayout, money: Money): string | null {
   }
 }
 
-export function EntryRow({ row, onChange }: { row: Row; onChange: () => void }) {
+export function EntryRow({ row: given, onChange }: { row: Row; onChange: () => void }) {
+  const row = { ...given, money: given.money ?? ("SOL" as const) };
   const sides = [
     row.sides.yes > 0n && `YES ${exactOf(row.sides.yes, row.money)} ${row.money}`,
     row.sides.no > 0n && `NO ${exactOf(row.sides.no, row.money)} ${row.money}`,

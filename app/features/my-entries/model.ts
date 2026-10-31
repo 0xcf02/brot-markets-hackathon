@@ -24,8 +24,8 @@ import { NOTHING, putBy, receivedBy, type Put, type Received } from "./received"
 
 export type Row = {
   campaign: string;
-  /** Sprint 37b: the campaign's currency, every amount of the row in it. */
-  money: Money;
+  /** Sprint 37b: the campaign's currency, every amount of the row in it (SOL when left out). */
+  money?: Money;
   /** The u64 id for the campaign page's link; `null` when the account is closed and no opening event was read. */
   id: string | null;
   title: string;
