@@ -37,7 +37,7 @@ describe("a contest no longer waits for the tally (F-01)", () => {
     expect(readCampaign(w, campaign).entries_untallied).toBe(2);
 
     // Before the fix the opening was refused NotTallied: here it opens, and then goes to the admin.
-    for (const stage of [ContestStage.Stage1, ContestStage.Stage2])
+    for (const stage of [ContestStage.Stage1, ContestStage.Stage2] as const)
       expectOk(await send(w, [await buildTeamOpenContest({ teamMember: w.team, campaign, stage })]));
     expect(readCampaign(w, campaign).status).toBe(P.Status.Contested);
 

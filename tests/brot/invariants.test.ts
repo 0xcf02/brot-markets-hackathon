@@ -34,11 +34,11 @@ export const SEED = Number(process.env.INVARIANT_SEED ?? 0x0b_ad_c0de);
  * steps to a campaign's life and the fixed seed should take every exit from it (a same re-read once stage 1's 24 hours
  * are over, the team's escalation, the admin's confirm and void, the lapse) within one run; 5,000 since Sprint 27,
  * whose five kinds share the join band: the fixed seed then reaches every earlier case and each of theirs (at 3,000
- * and 4,000 it missed Sprint 25's `creditsClose RentPayerNotStored`, a rare draw); 6,000 since Sprint 35's fix
- * round, whose contests open whatever the tally (F-01) and so change the walk: at 5,000 it missed
- * `seederJoin SeederWindowClosed`. About a minute and a quarter on one core.
+ * and 4,000 it missed Sprint 25's `creditsClose RentPayerNotStored`, a rare draw); 7,000 since Sprint 35's fix
+ * round, whose contests open whatever the tally (F-01) and so change the walk: at 5,000 and 6,000 it missed
+ * `seederJoin SeederWindowClosed`. About two minutes on one core.
  */
-export const DEFAULT_OPERATIONS = 6_000;
+export const DEFAULT_OPERATIONS = 7_000;
 export const OPERATIONS = Number(process.env.INVARIANT_OPERATIONS ?? DEFAULT_OPERATIONS);
 
 /** Every kind of operation of both sprints' runs: the default seed draws each at least once. */
