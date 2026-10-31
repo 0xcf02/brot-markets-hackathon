@@ -10,7 +10,14 @@
  * or never opened, and since Sprint 29b moves it into the recipient's escrow when the ATA is frozen or no longer the
  * recipient's, given the escrow slots (`escrowSlots`), which the caller passes after reading the ATA.
  */
-import { AccountRole, getAddressEncoder, getProgramDerivedAddress, type Address, type Instruction } from "@solana/kit";
+import {
+  AccountRole,
+  getAddressEncoder,
+  getProgramDerivedAddress,
+  type Address,
+  type Instruction,
+  type TransactionSigner,
+} from "@solana/kit";
 
 import { SPL_TOKEN_PROGRAM_ID, SYSTEM_PROGRAM_ID } from "../../read/constants";
 import { ATA_PROGRAM_ID } from "../../read/constants-v1";
@@ -69,3 +76,23 @@ export async function escrowSlots(source: Address, mint: Address, recipients: re
 }
 /** A voucher's or a SealedFee's token account, `["vault_token", holder]`. */
 export const heldToken = (holder: Address): Promise<Address> => vaultTokenAddress(holder);
+
+/**
+ * 37b's fix round [FD 2026-10-31, Ronaldo]: `owner` opens its own USDC account of `mint` and pays its rent (the
+ * Associated Token Account program's `CreateIdempotent`), so a payout held for a missing account can follow. The keeper
+ * never opens a winner's account. The summary trusts it only when the path asks (`allow: "ata"`).
+ */
+export async function buildOpenUsdcAccount(a: { owner: TransactionSigner; mint: Address }): Promise<Instruction> {
+  return {
+    programAddress: ATA_PROGRAM_ID,
+    accounts: [
+      { address: a.owner.address, role: AccountRole.WRITABLE_SIGNER, signer: a.owner } as Meta,
+      rw(await ataAddress(a.owner.address, a.mint)),
+      ro(a.owner.address),
+      ro(a.mint),
+      ro(SYSTEM_PROGRAM_ID),
+      ro(SPL_TOKEN_PROGRAM_ID),
+    ],
+    data: new Uint8Array([1]),
+  };
+}

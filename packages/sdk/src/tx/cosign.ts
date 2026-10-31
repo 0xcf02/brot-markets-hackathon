@@ -5,12 +5,16 @@
  *          before its own signature: the summary of the exact bytes read for the co-creator (read-only, not paying),
  *          the creator's signature checked, the creator's nonce still at the value the bytes carry (else it was used or
  *          a newer proposal replaced it), and the simulation of those bytes. `ok` only when all of it passed.
- * Version: 0.0.1
+ *          The fix round: the bytes must be path B's one shape for this co-signer (./summary-cosign.ts), the tier's
+ *          terms are named from the config, and an opening that would land too close to its deadline or entry close is
+ *          refused, since a signed proposal lives until the creator renews its nonce (red team 3).
+ * Version: 0.1.0 (the fix round)
  * Sprint:  37b (the co-creator opening, switched off)
  */
 import {
   getBase64Decoder,
   getBase64Encoder,
+  decompileTransactionMessage,
   getCompiledTransactionMessageDecoder,
   getPublicKeyFromAddress,
   getTransactionDecoder,
@@ -20,10 +24,16 @@ import {
   type Transaction,
 } from "@solana/kit";
 
-import { fetchRaw, type SolanaRpc } from "../read/rpc";
+import { decodeGlobalConfig, signedTerms, type GlobalConfig } from "../read/accounts";
+import { Tier } from "../read/constants";
+import { isRefusal } from "../read/errors";
+import { checkDuration, entriesCloseAt } from "../read/math/schedule";
+import { configAddress } from "../read/pdas";
+import { fetchRaw, readChainTime, type SolanaRpc } from "../read/rpc";
 import { decodeNonce } from "./nonce";
 import { simulateCompiled, type Simulation } from "./simulate";
-import { summarizeMessage, type MessageSummary, type SummaryContext } from "./summary";
+import { summarizeMessage, type MessageSummary } from "./summary";
+import { cosignShape, type CoOpening } from "./summary-cosign";
 
 /** The payload's version prefix: a later format gets another, and this reader refuses it. */
 export const COSIGN_PREFIX = "b1.";
@@ -51,26 +61,52 @@ export function decodeCoSign(text: string): Transaction | null {
 export type CoSignReview = {
   ok: boolean;
   summary: MessageSummary;
+  /** The opening the bytes hold for this co-signer (path B's one shape), or `null` when they hold anything else. */
+  opening: CoOpening | null;
   /** The fee payer (the creator) signed these exact bytes. */
   creatorSigned: boolean;
   /** The creator's nonce still holds the value these bytes carry: they can still land. */
   nonceCurrent: boolean;
+  /** The opening would still open inside the program's schedule if it landed a minute from now (red team 3). */
+  timely: boolean;
   simulation: Simulation | null;
 };
 
-/** Whether the nonce the message's first instruction names still holds the message's lifetime, its authority `payer`. */
-async function nonceHolds(rpc: SolanaRpc, bytes: Transaction["messageBytes"], payer: Address | null): Promise<boolean> {
-  let compiled;
+/** The minute a co-signed opening may take to land, as the creation box allows (`SIGN_MARGIN_SECONDS`). */
+export const COSIGN_LAND_SECONDS = 60n;
+
+/** The compiled message and its instructions, or `null` when the bytes are not one. */
+function readMessage(bytes: Transaction["messageBytes"]) {
   try {
-    compiled = getCompiledTransactionMessageDecoder().decode(bytes);
+    const compiled = getCompiledTransactionMessageDecoder().decode(bytes);
+    return { compiled, instructions: decompileTransactionMessage(compiled).instructions };
   } catch {
-    return false;
+    return null;
   }
-  const first = "instructions" in compiled ? compiled.instructions[0] : undefined;
-  const at = first?.accountIndices?.[0];
-  const account = at === undefined ? undefined : compiled.staticAccounts[at];
+}
+
+/** Whether the nonce the message's first instruction names still holds the message's lifetime, its authority `payer`. */
+async function nonceHolds(
+  rpc: SolanaRpc,
+  read: ReturnType<typeof readMessage>,
+  payer: Address | null,
+): Promise<boolean> {
+  if (!read) return false;
+  const account = read.instructions[0]?.accounts?.[0]?.address;
   const nonce = account ? decodeNonce(await fetchRaw(rpc, account)) : null;
-  return nonce !== null && nonce.authority === payer && nonce.value === compiled.lifetimeToken;
+  return nonce !== null && nonce.authority === payer && nonce.value === read.compiled.lifetimeToken;
+}
+
+/** The opening still fits the program's schedule (`checkDuration`, entries closing after it opens) a minute from now. */
+function fitsSchedule(opening: CoOpening, now: bigint, config: GlobalConfig): boolean {
+  const at = now + COSIGN_LAND_SECONDS;
+  try {
+    checkDuration(at, opening.deadlineAt, config.schedule);
+    return entriesCloseAt(at, opening.deadlineAt, config.schedule) > at;
+  } catch (error) {
+    if (isRefusal(error)) return false;
+    throw error;
+  }
 }
 
 /** The co-creator's review of `transaction` before its wallet signs it (module documentation). */
@@ -78,20 +114,25 @@ export async function reviewCoSign(a: {
   rpc: SolanaRpc;
   transaction: Transaction;
   cosigner: Address;
-  context?: SummaryContext;
 }): Promise<CoSignReview> {
   const bytes = a.transaction.messageBytes;
-  const summary = summarizeMessage(bytes, { cosigner: a.cosigner, context: a.context });
-  const payer = summary.feePayer;
+  const read = readMessage(bytes);
+  const payer = read ? (read.compiled.staticAccounts[0] ?? null) : null;
+  const shape = read && payer ? cosignShape(read.instructions, payer, a.cosigner) : null;
+  const opening = shape && shape.problem === null ? shape.opening : null;
+  const [configRaw, chain] = await Promise.all([fetchRaw(a.rpc, await configAddress()), readChainTime(a.rpc)]);
+  const config = configRaw ? decodeGlobalConfig(configRaw) : null;
+  // The tier's terms as the config holds them, named when their version is the one the bytes bind (red team 9).
+  const context = config && opening ? { terms: signedTerms(config, opening.tier as Tier) } : undefined;
+  const summary = summarizeMessage(bytes, { cosigner: a.cosigner, context });
   const signature = payer ? a.transaction.signatures[payer] : null;
   let creatorSigned = false;
   if (payer && signature) {
     creatorSigned = await verifySignature(await getPublicKeyFromAddress(payer), signature, bytes).catch(() => false);
   }
-  // The nonce the bytes advance first, when the summary could read them at all (it refuses what does not decode).
-  const nonceCurrent = summary.feePayer !== null && (await nonceHolds(a.rpc, bytes, payer));
-  const simulation =
-    summary.trusted && creatorSigned && nonceCurrent ? await simulateCompiled(a.rpc, a.transaction) : null;
-  const ok = summary.trusted && creatorSigned && nonceCurrent && simulation?.ok === true;
-  return { ok, summary, creatorSigned, nonceCurrent, simulation };
+  const nonceCurrent = opening !== null && (await nonceHolds(a.rpc, read, payer));
+  const timely = opening !== null && config !== null && fitsSchedule(opening, chain.unixTimestamp, config);
+  const passed = summary.trusted && opening !== null && creatorSigned && nonceCurrent && timely;
+  const simulation = passed ? await simulateCompiled(a.rpc, a.transaction) : null;
+  return { ok: passed && simulation?.ok === true, summary, opening, creatorSigned, nonceCurrent, timely, simulation };
 }

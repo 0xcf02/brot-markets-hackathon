@@ -146,7 +146,11 @@ export async function prepareOpenCampaign(a: {
     priceExponent: choice.kind === ReaderKind.PriceTouch ? check.priceExponent : undefined,
     terms: signedTerms(decoded, choice.tier),
   };
-  const summary = summarizeMessage(transaction.messageBytes, { signer: a.creator.address, context });
+  const summary = summarizeMessage(transaction.messageBytes, {
+    signer: a.creator.address,
+    context,
+    allow: a.nonce ? "advance" : undefined,
+  });
   if (!summary.trusted)
     throw new Error(`the SDK built an opening its summary does not trust: ${summary.lines.join(" | ")}`);
   // The bound the summary read from the bytes is the bound this preparation chose (defence in depth, Sprint 37b).

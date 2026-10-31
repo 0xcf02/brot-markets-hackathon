@@ -15,6 +15,7 @@ import { AccountRole, getAddressDecoder, getAddressEncoder, isOffCurveAddress, t
 
 import { BrotMarketsInstruction as B } from "../idl/generated/programs";
 import { PROGRAM_ID, SEEDS, SPL_TOKEN_PROGRAM_ID } from "../read/constants";
+import { ATA_PROGRAM_ID } from "../read/constants-v1";
 import { sha256 } from "../read/math/sha256";
 
 type Meta = { address: Address };
@@ -93,5 +94,28 @@ export function tailVaultProblem(type: B, a: Slots, tail: readonly Meta[]): stri
     const whose = type === B.SweepFees ? "the fee vault's token account for this mint" : "the holder's token vault";
     return `the token tail's third account is not ${whose} (${expected ?? "none derivable"})`;
   }
-  return null;
+  return payerAtaProblem(type, a, tail);
+}
+
+/** The signer whose USDC account pays a move, by the slot that names it (the fix round, red team 10). */
+const PAYER_SLOT: Partial<Record<B, string>> = {
+  [B.UserOpenCampaign]: "creator",
+  [B.UserJoinCampaign]: "baker",
+  [B.SeederJoinCampaign]: "seeder",
+  [B.SponsorAddPrize]: "sponsor",
+  [B.SponsorJoinCampaign]: "sponsor",
+  [B.UserJoinWithVoucher]: "baker",
+};
+
+/**
+ * A move paid from a signer's USDC account names that signer's own ATA fourth (derived here, as the vault is), so the
+ * words "from its USDC account" are a fact. The program's `TransferChecked` takes the signer as authority anyway.
+ * Payouts are not derived here: the program pays a recipient's own ATA only (`TokenAccountMismatch`).
+ */
+function payerAtaProblem(type: B, a: Slots, tail: readonly Meta[]): string | null {
+  const slot = PAYER_SLOT[type];
+  const owner = slot ? a[slot]?.address : undefined;
+  if (!owner || tail.length < 4) return null;
+  const ata = findPdaSync([key(owner), key(SPL_TOKEN_PROGRAM_ID), key(tail[1].address)], ATA_PROGRAM_ID);
+  return tail[3].address === ata ? null : `the token tail's fourth account is not ${owner}'s own USDC account (${ata})`;
 }

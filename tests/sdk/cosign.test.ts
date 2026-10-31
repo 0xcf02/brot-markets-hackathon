@@ -15,7 +15,10 @@ import {
   createSolanaRpc,
   createTransactionMessage,
   generateKeyPairSigner,
+  createNoopSigner,
   partiallySignTransaction,
+  setTransactionMessageLifetimeUsingDurableNonce,
+  type Nonce,
   pipe,
   setTransactionMessageFeePayerSigner,
   setTransactionMessageLifetimeUsingBlockhash,
@@ -25,12 +28,12 @@ import {
   type KeyPairSigner,
 } from "@solana/kit";
 
-import { Currency, ReaderKind } from "@brot/sdk/read";
+import { Currency, ReaderKind, Side, USDC_MAINNET_MINT } from "@brot/sdk/read";
 import * as T from "@brot/sdk/tx";
 
 import { BTC_PRICE, readCampaign } from "../brot/flows";
 import * as P from "../brot/program";
-import { expectOk, fundedWallet, now, rentFor, send } from "../brot/setup";
+import { expectOk, fundedWallet, now, rentFor, send, setTime } from "../brot/setup";
 import { USD, usdcWorld, type UsdcWorld } from "../brot/usdc-support";
 import { startFakeRpc, type FakeRpc } from "./fake-rpc";
 import { ready } from "./prepared";
@@ -77,9 +80,10 @@ describe("a co-created opening", () => {
     const back = T.decodeCoSign(payload)!;
     expect(back.messageBytes).toEqual(prepared.transaction.messageBytes);
     const review = await T.reviewCoSign({ rpc: createSolanaRpc(rpc.url), transaction: back, cosigner: co.address });
-    expect(review).toMatchObject({ ok: true, creatorSigned: true, nonceCurrent: true });
+    expect(review).toMatchObject({ ok: true, creatorSigned: true, nonceCurrent: true, timely: true });
+    expect(review.opening).toMatchObject({ coCreatorShareBps: 7_000, currency: Currency.Usdc, tier: P.Tier.Loaf });
     expect(review.summary.lines[1]).toBe(
-      `You sign as ${co.address}, read-only: nothing can leave your wallet; ${w.creator.address} pays what this message costs`,
+      `You sign as ${co.address}, read-only, as the co-creator of the one opening below and nothing else: nothing can leave your wallet; ${w.creator.address} pays what this message costs`,
     );
     expect(review.summary.lines.join(" ")).toContain(`with co-creator ${co.address}, who signs too and takes 7000 bps`);
     const full = await signTransaction([co.keyPair], back);
@@ -111,40 +115,63 @@ describe("a co-created opening", () => {
     const stranger = (await generateKeyPairSigner()).address;
     const other = await T.reviewCoSign({ rpc: createSolanaRpc(rpc.url), transaction: back, cosigner: stranger });
     expect(other.ok).toBe(false);
-    expect(other.summary.lines[1]).toBe(`${stranger} does not sign this message: do not sign`);
+    expect(other.summary.lines[1]).toBe(`The opening does not name ${stranger} as its co-creator: do not sign`);
+    expect(other.opening).toBeNull();
     expect(T.decodeCoSign("b2." + payload.slice(3))).toBeNull();
     expect(T.decodeCoSign(payload + "!")).toBeNull();
   });
 
-  test("the nonce's System instructions are trusted only in the SDK's shapes, for the fee payer's own nonce", async () => {
-    const creator = await generateKeyPairSigner();
-    const message = (ixs: Instruction[]) =>
-      compileTransaction(
-        pipe(
-          createTransactionMessage({ version: 0 }),
-          (m) => setTransactionMessageFeePayerSigner(creator, m),
-          (m) =>
-            setTransactionMessageLifetimeUsingBlockhash(
-              { blockhash: "11111111111111111111111111111111" as Blockhash, lastValidBlockHeight: 1n },
-              m,
-            ),
-          (m) => appendTransactionMessageInstructions(ixs, m),
-        ),
-      ).messageBytes;
-    const created = await T.buildNonceCreate({ creator, rent: 1_447_680n });
-    expect(T.summarizeMessage(message(created), { signer: creator.address }).trusted).toBe(true);
-    const greedy = await T.buildNonceCreate({ creator, rent: T.NONCE_RENT_CAP + 1n });
-    expect(T.summarizeMessage(message(greedy)).trusted).toBe(false);
-    const advance = await T.buildNonceAdvance({ creator });
-    expect(T.summarizeMessage(message([advance])).trusted).toBe(true);
-    // The advance makes a lifetime only as the first instruction.
-    expect(T.summarizeMessage(message([created[1], advance])).trusted).toBe(false);
-    const withdraw = await T.buildNonceWithdraw({ creator, lamports: 1_447_680n });
-    expect(T.summarizeMessage(message([withdraw])).items[0].text).toContain("back to " + creator.address);
-    const elsewhere = {
-      ...withdraw,
-      accounts: withdraw.accounts!.map((m, i) => (i === 1 ? { ...m, address: advance.accounts![1].address } : m)),
+  test("the co-signer is offered only path B's one shape: a cancel, a team act or an extra act is refused", async () => {
+    const w = await usdcWorld();
+    rpc = startFakeRpc(w);
+    const co = await fundedWallet(w, 1n);
+    const { prepared } = await proposal(w, co);
+    const nonce = await nonceOf(w);
+    const sign = async (ixs: Instruction[]) => {
+      const message = pipe(
+        createTransactionMessage({ version: 0 }),
+        (m) => setTransactionMessageFeePayerSigner(w.creator, m),
+        (m) =>
+          setTransactionMessageLifetimeUsingDurableNonce(
+            {
+              nonce: nonce.state!.value as Nonce,
+              nonceAccountAddress: nonce.account,
+              nonceAuthorityAddress: w.creator.address,
+            },
+            m,
+          ),
+        (m) => appendTransactionMessageInstructions(ixs, m),
+      );
+      return partiallySignTransaction([w.creator.keyPair], compileTransaction(message));
     };
-    expect(T.summarizeMessage(message([elsewhere])).trusted).toBe(false);
+    const kol = createNoopSigner(co.address);
+    const review = (transaction: Awaited<ReturnType<typeof sign>>) =>
+      T.reviewCoSign({ rpc: createSolanaRpc(rpc!.url), transaction, cosigner: co.address });
+    const cancel = await T.buildCreatorCancelCampaign({ canceller: kol, campaign: await P.campaignPda(prepared.id) });
+    const cancelled = await review(await sign([cancel]));
+    expect(cancelled).toMatchObject({ ok: false, opening: null, simulation: null });
+    expect(cancelled.summary.lines[1]).toBe("This message's act is CreatorCancelCampaign, not an opening: do not sign");
+    const team = await review(await sign([await T.buildPauseEntries({ teamMember: kol })]));
+    expect(team).toMatchObject({ ok: false, opening: null });
+    const opening = prepared.message.instructions[1];
+    const extra = await review(await sign([opening, cancel]));
+    expect(extra.summary.lines[1]).toBe(
+      "This message holds something besides one opening of this program: do not sign",
+    );
+    const both = await review(await sign([cancel, opening]));
+    expect(both.ok).toBe(false);
+  });
+
+  test("an opening that would land too close to its deadline is refused to the co-signer", async () => {
+    const w = await usdcWorld();
+    rpc = startFakeRpc(w);
+    const co = await fundedWallet(w, 1n);
+    const { payload } = await proposal(w, co);
+    const a = { rpc: createSolanaRpc(rpc.url), transaction: T.decodeCoSign(payload)!, cosigner: co.address };
+    const first = await T.reviewCoSign(a);
+    expect(first.timely).toBe(true);
+    setTime(w.client, first.opening!.deadlineAt - 60n);
+    const late = await T.reviewCoSign(a);
+    expect(late).toMatchObject({ ok: false, timely: false, simulation: null });
   });
 });
