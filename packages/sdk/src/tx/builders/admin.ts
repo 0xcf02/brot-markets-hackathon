@@ -2,7 +2,8 @@
  * Purpose: the admin and team-configuration instructions, built by the Codama client from the Shank
  *          IDL with every program address derived here: initialisation, the team keys, the creation
  *          parameters, the fee recipient, the two-step admin change, the pause and its end; the USDC mint (V1).
- * Version: 0.3.0 (Sprint 29: `admin_set_usdc`; 0.2.0, Sprint 23: the initialization carries the v2 sections; the
+ * Version: 0.3.1 (Sprint 36's fix round: the fee recipient's account in instructions 0 and 3; 0.3.0, Sprint 29:
+ *          `admin_set_usdc`; 0.2.0, Sprint 23: the initialization carries the v2 sections; the
  *          section setters are in ./sections.ts)
  * Sprint:  05 (SDK); T9: the Codama client is the SDK's builder layer; 23; 29
  *
@@ -60,6 +61,8 @@ export async function buildInitializeConfig(a: {
     programData: await programDataAddress(),
     admin: a.admin,
     feeRecipient: a.feeRecipient,
+    // Sprint 36's fix round: the recipient's own account, which the program requires the System Program's.
+    recipient: a.feeRecipient,
     params: a.params,
     tiers: a.tiers,
     schedule: a.schedule,
@@ -97,6 +100,7 @@ export async function buildSetFeeRecipient(a: { admin: TransactionSigner; feeRec
     admin: a.admin,
     config: await configAddress(),
     feeRecipient: a.feeRecipient,
+    recipient: a.feeRecipient,
   });
 }
 
