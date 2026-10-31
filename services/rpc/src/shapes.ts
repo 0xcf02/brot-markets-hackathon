@@ -10,18 +10,22 @@
  *          accounts (the payer, signing and writable, who is the owner; its ATA of the mint; the owner; a mint the relay
  *          is configured with, `RELAY_USDC_MINTS`; the System Program; SPL Token). Pure but for the address
  *          derivations; nothing is signed or sent here, and a refusal names the shape, never the transaction's keys.
- * Version: 0.1.0
+ *          The nonce's three acts on their own are nonce-acts.ts's (the fix round).
+ * Version: 0.1.1 (the fix round: the instruction sets and the message's roles from instructions.ts)
  * Sprint:  37 (V1 switch-on), lane s37c
  */
 import { createAddressWithSeed, getAddressEncoder, getProgramDerivedAddress, type Address } from "@solana/kit";
 import {
   ATA_PROGRAM_ID,
   COMPUTE_BUDGET_PROGRAM_ID,
-  INSTRUCTION_DISCRIMINATOR,
   PROGRAM_ID,
   SPL_TOKEN_PROGRAM_ID,
   SYSTEM_PROGRAM_ID,
 } from "@brot/sdk/read";
+
+import { CO_CREATED_OPENINGS, exactly, isSigner, isWritable, programOf, type Message } from "./instructions";
+
+export { USER_OPEN_WITH_CREDIT, type Compiled, type Message } from "./instructions";
 
 /**
  * The relay imports the SDK's read half only (.dependency-cruiser.cjs), so it derives these two addresses itself, as
@@ -37,33 +41,14 @@ export async function ataAddress(owner: Address, mint: Address): Promise<Address
   return (await getProgramDerivedAddress({ programAddress: ATA_PROGRAM_ID, seeds }))[0];
 }
 
-export type Compiled = { programAddressIndex: number; accountIndices?: readonly number[]; data?: Uint8Array };
-export type Message = {
-  accounts: readonly string[];
-  header: { numSignerAccounts: number; numReadonlySignerAccounts: number; numReadonlyNonSignerAccounts: number };
-  instructions: readonly Compiled[];
-};
-
 const ADVANCE_NONCE = [4, 0, 0, 0];
 const CREATE_IDEMPOTENT = [1];
-/** `user_open_with_credit`'s discriminant in the IDL (35): the SDK's `INSTRUCTION_DISCRIMINATOR` does not list it. */
-export const USER_OPEN_WITH_CREDIT = 35;
-/** The two openings that may name a co-creator (spec §5.14); a house opening names none. */
-const OPENINGS = new Set<number>([INSTRUCTION_DISCRIMINATOR.userOpenCampaign, USER_OPEN_WITH_CREDIT]);
-
-const isSigner = (m: Message, i: number) => i < m.header.numSignerAccounts;
-function isWritable(m: Message, i: number): boolean {
-  const signers = m.header.numSignerAccounts;
-  if (i < signers) return i < signers - m.header.numReadonlySignerAccounts;
-  return i < m.accounts.length - m.header.numReadonlyNonSignerAccounts;
-}
-const exactly = (data: Uint8Array | undefined, bytes: number[]) =>
-  data !== undefined && data.length === bytes.length && bytes.every((b, i) => data[i] === b);
-const programOf = (m: Message, ix: Compiled) => m.accounts[ix.programAddressIndex];
 
 /** The creator of the transaction's one opening (its first account); null when it holds none, or more than one. */
 function openingCreator(m: Message): string | null {
-  const openings = m.instructions.filter((ix) => programOf(m, ix) === PROGRAM_ID && OPENINGS.has(ix.data?.[0] ?? -1));
+  const openings = m.instructions.filter(
+    (ix) => programOf(m, ix) === PROGRAM_ID && CO_CREATED_OPENINGS.has(ix.data?.[0] ?? -1),
+  );
   if (openings.length !== 1) return null;
   const first = openings[0]!.accountIndices?.[0];
   return first === undefined ? null : (m.accounts[first] ?? null);

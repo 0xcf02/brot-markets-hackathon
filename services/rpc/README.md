@@ -26,8 +26,12 @@ identity and its own provider account, so `/rpc` traffic can never starve the ke
    lookup table. Since Sprint 37 (lane s37c, `src/shapes.ts`), two more, each once and in its exact shape: a
    co-created opening's leading `AdvanceNonceAccount` on the creator's co-signing nonce, and the payer's own USDC
    account (`CreateIdempotent`) of a mint in `RELAY_USDC_MINTS` (base58, comma-separated; empty by default, so none is
-   carried). Their shapes are in `docs/technical/relay-allowlist.md`, "Sprint 37".
-5. **The country gate:** a join or an opening is refused when Cloudflare's `CF-IPCountry` is on
+   carried; on mainnet Circle's USDC only, checked against the upstream's genesis at start). Since its fix round, the
+   co-creator nonce's three acts alone too (`src/nonce-acts.ts`: its creation, its advance, its withdrawal). Their
+   shapes are in `docs/technical/relay-allowlist.md`, "Sprint 37".
+5. **The country gate:** every opening and every join (`src/instructions.ts`, `GATED`: the three openings, the joins,
+   the sealed entry, an added prize, a seeder's and a voucher's join, a Fornada ticket) is refused when Cloudflare's
+   `CF-IPCountry` is on
    `GEO_BLOCK_COUNTRIES`. **The list is empty, so nothing is blocked** (the founder, 2026-10-11). Filling it is the
    founder's decision (K-11, C-11), and only once the header is shown to reach the server through the tunnel (TP §14.4
    C9). On Android the wallet submits through its own RPC, so the gate covers simulation there, not submission.

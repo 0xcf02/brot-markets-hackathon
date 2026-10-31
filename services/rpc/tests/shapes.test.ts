@@ -93,7 +93,7 @@ describe("the relay's nonce advance", () => {
     expect(await check([await advance(), opening(CREATOR)])).toEqual({ ok: true, joinsOrOpens: true });
     expect(await check([await advance(), opening(CREATOR, USER_OPEN_WITH_CREDIT)])).toEqual({
       ok: true,
-      joinsOrOpens: false,
+      joinsOrOpens: true, // since the fix round every opening is gated
     });
     const idl = JSON.parse(
       readFileSync(join(import.meta.dir, "../../../packages/sdk/src/idl/brot_markets.json"), "utf8"),

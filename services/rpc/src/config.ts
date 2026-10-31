@@ -8,11 +8,30 @@
  *          systemd credential files (`*_FILE`), as T13 asks, or from the variable itself on a development machine.
  *          Since Sprint 37 (lane s37c), the USDC mints whose account a payer may open through the relay
  *          (`RELAY_USDC_MINTS`, base58, comma-separated): none by default, so no such account is opened here until the
- *          USDC switch's runbook sets the config's mint (deploy/vps/runbooks/switch-usdc.md).
+ *          USDC switch's runbook sets the config's mint (deploy/vps/runbooks/switch-usdc.md); on mainnet Circle's only.
  * Version: 0.3.0 (Sprint 37 lane s37c: the USDC mints; 0.2.0, the Sprint 08 security review: credentials from files)
  * Sprint:  08 (indexer, API, relay and points); 37 (lane s37c)
  */
 import { readFileSync } from "node:fs";
+
+import { USDC_MAINNET_MINT } from "@brot/sdk/read";
+
+/** mainnet-beta's genesis hash (`getGenesisHash`; scripts/validator/clusters.ts records the same). */
+export const MAINNET_GENESIS = "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d";
+
+/**
+ * Why `mints` may not be carried on the cluster of `genesis`, or null (the fix round, red team 4): on mainnet only
+ * Circle's USDC (`USDC_MAINNET_MINT`). main.ts reads the upstream's genesis at start when any mint is set, and refuses
+ * to start on this answer, or when the genesis cannot be read.
+ */
+export function mintsProblem(genesis: string | null, mints: ReadonlySet<string>): string | null {
+  if (mints.size === 0) return null;
+  if (genesis === null) return "RELAY_USDC_MINTS is set, but the upstream's genesis hash could not be read";
+  const others = [...mints].filter((m) => m !== USDC_MAINNET_MINT);
+  if (genesis === MAINNET_GENESIS && others.length > 0)
+    return `RELAY_USDC_MINTS on mainnet takes Circle's USDC only (${USDC_MAINNET_MINT}), not ${others.join(", ")}`;
+  return null;
+}
 
 export type RelayConfig = {
   upstreamUrl: string;
