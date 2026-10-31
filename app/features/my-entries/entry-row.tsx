@@ -15,6 +15,8 @@ import Link from "next/link";
 import { StateChip } from "@/components/ui/state-chip";
 import { ClaimButton } from "@/features/claim/claim-button";
 import { exactOf, figure, type Money } from "@/features/usdc/money";
+import { UsdcOwedLines } from "@/features/usdc/escrow-lines";
+import { useWallet } from "@solana/wallet-adapter-react";
 import { TURBO } from "@/features/entry/copy-turbo";
 import { exactSol, OPENER, WAITING, YOURS } from "@/features/campaign-page/copy-states";
 import type { YourPayout } from "@/features/campaign-page/states";
@@ -48,6 +50,8 @@ function payoutText(p: YourPayout, money: Money): string | null {
 
 export function EntryRow({ row: given, onChange }: { row: Row; onChange: () => void }) {
   const row = { ...given, money: given.money ?? ("SOL" as const) };
+  const wallet = useWallet().publicKey?.toBase58() ?? null;
+  const owed = given.payout.kind === "owed" || given.opener?.share.status === "due" || given.opener?.share.status === "reserved";
   const sides = [
     row.sides.yes > 0n && `YES ${exactOf(row.sides.yes, row.money)} ${row.money}`,
     row.sides.no > 0n && `NO ${exactOf(row.sides.no, row.money)} ${row.money}`,
@@ -119,6 +123,10 @@ export function EntryRow({ row: given, onChange }: { row: Row; onChange: () => v
       ) : null}
       {fromOpening > 0n && row.payout.kind !== "received" ? (
         <p className="m-0 text-sm font-semibold tabular-nums">{YOURS.received(exactOf(totalOf(row.received), row.money), row.money)}</p>
+      ) : null}
+      {/* 37b's fix round: a USDC payout held in an escrow or for a missing account shows here, after the close too. */}
+      {row.money === "USDC" ? (
+        <UsdcOwedLines campaign={row.campaign} wallet={wallet} owed={owed} round={0} onSent={onChange} />
       ) : null}
     </li>
   );

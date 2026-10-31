@@ -26,7 +26,7 @@ import {
 import { Currency, FEATURES, Tier, type GlobalConfig } from "@brot/sdk/read";
 import { buildNonceAdvance } from "@brot/sdk/tx";
 
-import { bpsOf, coCreatorOf, DEFAULT_KOL_BPS, splitText } from "../../app/features/co-creator/co-draft";
+import { bpsOf, coCreatorOf, DEFAULT_KOL_BPS, DEFAULT_KOL_PCT, splitText } from "../../app/features/co-creator/co-draft";
 import { COSIGN_PATH, cosignLink, fromFragment } from "../../app/features/co-creator/cosign-link";
 import { YOURS } from "../../app/features/campaign-page/copy-states";
 import { v5Issues } from "../../app/features/open-campaign/check-v5";
@@ -49,7 +49,7 @@ beforeAll(async () => {
   parts.CurrencyChoice = (await import(site("features/usdc/currency-choice.tsx"))).CurrencyChoice;
   parts.CoCreatorFields = (await import(site("features/co-creator/co-creator-fields.tsx"))).CoCreatorFields;
   parts.CampaignEntry = (await import(site("features/usdc/campaign-entry.tsx"))).CampaignEntry;
-  parts.recorded = (await import(site("components/umami-recorder.tsx"))).recorded;
+  parts.measured = (await import(site("components/umami-recorder.tsx"))).measured;
 });
 
 /** The world's config with its features set to `features`. */
@@ -91,7 +91,7 @@ describe("site in USDC and co-creators", () => {
       duplicate: null,
       credits: null,
     };
-    const stale = { ...EMPTY_DRAFT, currency: "usdc" as const, coCreator: { address: w.team.address, bps: "7000" } };
+    const stale = { ...EMPTY_DRAFT, currency: "usdc" as const, coCreator: { address: w.team.address, pct: "70" } };
     expect(v5Issues({ ...base, wallet: w.creator.address, draft: stale }).map((x) => x.tag)).toEqual([
       "Currency closed",
       "Co-creators off",
@@ -111,7 +111,7 @@ describe("site in USDC and co-creators", () => {
       feedHex: "e62df6c8b4a85fe1a67db44dc12de5db330f7ac66b72dc658afedf0f4a415b43",
       target: "100000",
       currency: "usdc" as const,
-      coCreator: { address: kol, bps: String(DEFAULT_KOL_BPS) },
+      coCreator: { address: kol, pct: DEFAULT_KOL_PCT },
     };
     const made = choiceOf(draft, { priceExponent: -8, chainNow: 1_800_000_000n, isTeam: false });
     expect(made.ok && made.choice).toMatchObject({
@@ -119,7 +119,7 @@ describe("site in USDC and co-creators", () => {
       coCreator: { address: kol, shareBps: 7_000 },
     });
     const bad = choiceOf(
-      { ...draft, coCreator: { address: kol, bps: "10001" } },
+      { ...draft, coCreator: { address: kol, pct: "100.01" } },
       { priceExponent: -8, chainNow: 1n, isTeam: false },
     );
     expect(bad.ok === false && bad.missing).toContain("co");
@@ -142,21 +142,22 @@ describe("site in USDC and co-creators", () => {
     expect(YOURS.received("0.5")).toBe("Received: 0.5 SOL");
   });
 
-  test("the KOL's split: 70% by default, 0 to 10,000 bps, both parts said", () => {
-    expect(DEFAULT_KOL_BPS).toBe(7_000);
-    expect([bpsOf("0"), bpsOf("10000"), bpsOf("10001"), bpsOf("7.5"), bpsOf("")]).toEqual([
+  test("the co-creator's split: 70% by default, typed in % from 0 to 100, both parts said", () => {
+    expect([DEFAULT_KOL_BPS, bpsOf(DEFAULT_KOL_PCT)]).toEqual([7_000, 7_000]);
+    expect([bpsOf("0"), bpsOf("100"), bpsOf("100.01"), bpsOf("7.5"), bpsOf("33,33"), bpsOf("")]).toEqual([
       0,
       10_000,
       null,
-      null,
+      750,
+      3_333,
       null,
     ]);
     expect(splitText(7_000)).toEqual({ kol: "70", project: "30" });
     expect(coCreatorOf({ coCreator: null })).toBeUndefined();
-    expect(coCreatorOf({ coCreator: { address: "not a wallet", bps: "7000" } })).toBeNull();
+    expect(coCreatorOf({ coCreator: { address: "not a wallet", pct: "70" } })).toBeNull();
   });
 
-  test("the co-creator link carries the half-signed opening in its fragment, and the recorder skips its page", async () => {
+  test("the co-creator link carries the half-signed opening in its fragment, and the app's routes are not measured", async () => {
     const creator = await generateKeyPairSigner();
     const ix = await buildNonceAdvance({ creator });
     const message = pipe(
@@ -180,7 +181,10 @@ describe("site in USDC and co-creators", () => {
     expect(back?.signatures[creator.address]).toEqual(half.signatures[creator.address]);
     expect(fromFragment("")).toBeNull();
     expect(fromFragment("#b9.AAAA")).toBeNull();
-    const recorded = parts.recorded as (path: string | null) => boolean;
-    expect([recorded("/open/cosign"), recorded("/open"), recorded("/c/7")]).toEqual([false, true, true]);
+    // FD 2026-10-31: Umami only on the pages the policy names (/welcome, the landing's), never on the app's routes.
+    const measured = parts.measured as (path: string | null) => boolean;
+    const routes = ["/open/cosign", "/open", "/c/7", "/my-entries", "/fees", "/"];
+    expect(routes.map(measured)).toEqual(routes.map(() => false));
+    expect(measured("/welcome")).toBe(true);
   });
 });

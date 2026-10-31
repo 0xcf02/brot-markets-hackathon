@@ -7,6 +7,7 @@
  * Version: 0.2.0 (the review round: the added prize's public notice; 0.1.0, built)
  * Sprint:  34 (the site for v5)
  */
+import { usdcText } from "../usdc/money";
 import { formatSol } from "@brot/sdk/read";
 
 import { pct } from "../entry/copy";
@@ -36,7 +37,8 @@ export const SPONSOR = {
   creditNoPrize: "No prize from the opening: it was opened with a Levain credit.",
   by: "Sponsored by",
   creatorOwn: "the creator",
-  item: (who: string, amount: bigint, prize: bigint) => `${who}: ${usd(amount)}, ${sol(prize)} SOL into the pot`,
+  item: (who: string, amount: bigint, prize: bigint, unit = "SOL") =>
+    `${who}: ${usd(amount)}, ${unit === "USDC" ? usdcText(prize) : sol(prize)} ${unit} into the pot`,
   none: "No prize has been added to this pot yet.",
   add: "Add a prize to this pot",
   addLead: (min: bigint, max: bigint, left: number) =>

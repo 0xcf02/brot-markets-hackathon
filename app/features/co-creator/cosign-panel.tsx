@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { VersionedMessage, VersionedTransaction } from "@solana/web3.js";
-import { rentExemptMinimum } from "@brot/sdk/read";
+import { assertDeploy, rentExemptMinimum, type GlobalConfig } from "@brot/sdk/read";
 import { NONCE_ACCOUNT_LEN, randomCampaignId } from "@brot/sdk/tx";
 
 import { Button } from "@/components/ui/button";
@@ -27,12 +27,18 @@ import { FEED_CLUSTER } from "@/features/open-campaign/reads";
 import { exactSol } from "@/features/open-campaign/quote";
 import { CO_FLOW } from "./copy-co-creator";
 import { prepareCoOpening, prepareNonceAct, readCoNonce, type CoNonce, type NonceAct } from "./cosign-acts";
-import { cosignLink } from "./cosign-link";
+import { cosignLink, sameBytes } from "./cosign-link";
+import { coCreatorsOn } from "@/features/usdc/switches";
 import type { ReadyOpening } from "@/features/open-campaign/submit";
 
 type Step = { kind: "idle" } | { kind: "busy" } | { kind: "signed" } | { kind: "failed"; why: string };
 
-export function CosignPanel({ check, ready: boxReady }: { check: BoxCheck | null; ready: boolean }) {
+export function CosignPanel(p: { check: BoxCheck | null; ready: boolean; config: GlobalConfig | null }) {
+  // Gated by the switch itself, not only by the draft (red team 7, coordinator 5): nothing here while CO_CREATORS is off.
+  return coCreatorsOn(p.config) ? <Panel check={p.check} ready={p.ready} /> : null;
+}
+
+function Panel({ check, ready: boxReady }: { check: BoxCheck | null; ready: boolean }) {
   const { publicKey, signTransaction } = useWallet();
   const wallet = publicKey?.toBase58() ?? null;
   const [nonce, setNonce] = useState<CoNonce | null>(null);
@@ -88,7 +94,11 @@ export function CosignPanel({ check, ready: boxReady }: { check: BoxCheck | null
     setStep({ kind: "busy" });
     try {
       const bytes = new Uint8Array(ready.transaction.messageBytes);
+      if (BUILT_FOR === null) return setStep({ kind: "failed", why: CO_FLOW.noDeploy });
+      await assertDeploy(rpc, BUILT_FOR); // A-8 again, right before the wallet (DA-04)
       const signed = await signTransaction(new VersionedTransaction(VersionedMessage.deserialize(bytes)));
+      // The wallet must hand back the very bytes the summary described (red team 6, DA-03).
+      if (!sameBytes(signed.message.serialize(), bytes)) return setStep({ kind: "failed", why: CO_FLOW.walletChanged });
       const made = cosignLink(window.location.origin, BASE_PATH, signed.serialize());
       setLink(made);
       await copy(made);
@@ -103,6 +113,7 @@ export function CosignPanel({ check, ready: boxReady }: { check: BoxCheck | null
   return (
     <div className="space-y-3 border-t border-line p-4 text-sm" data-testid="cosign-panel">
       <p className="m-0">{CO_FLOW.step1}</p>
+      {nonce?.state ? <p className="m-0 text-xs text-warn">{CO_FLOW.live}</p> : null}
       {nonce && !nonce.state && rent !== null ? act("create", CO_FLOW.create(exactSol(rent)), () => setRenewed(true)) : null}
       {nonce?.state && !renewed ? act("advance", CO_FLOW.advance, () => setRenewed(true)) : null}
       <p className="m-0">{CO_FLOW.step2}</p>

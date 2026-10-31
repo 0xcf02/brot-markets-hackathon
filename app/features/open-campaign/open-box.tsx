@@ -83,7 +83,9 @@ export function OpenBox({ prefill, names }: { prefill: Prefilled; names: KnownNa
   // Sprint 37b, path B: a draft naming a co-creator is signed first here and then by the co-creator, from a link.
   const action = (bar: boolean) =>
     draft.credit ? null : draft.coCreator !== null ? (
-      bar ? null : <CosignPanel check={check} ready={check !== null && readyToReview(check, draft)} />
+      bar ? null : (
+        <CosignPanel check={check} ready={check !== null && readyToReview(check, draft)} config={world?.config ?? null} />
+      )
     ) : (
       <OpenAction
         check={check}

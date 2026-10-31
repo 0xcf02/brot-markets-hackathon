@@ -125,10 +125,7 @@ export function summarizeInstructions(
     const context = opened.size === 0 ? options.context : { ...options.context, contestsOpenedEarlier: opened };
     return itemOf(ix, index, budget, { ...options, context });
   });
-  const mixed = allowProblem(
-    items.map((item) => item.name),
-    options.allow,
-  );
+  const mixed = allowProblem(items.map((i) => i.name), options.allow);
   return {
     items,
     trusted: items.length > 0 && items.every((item) => item.trusted) && mixed === null,
@@ -187,8 +184,7 @@ export function summarizeMessage(
   const payerOk = options.signer === undefined || options.signer === feePayer;
   const fee = `network fee at most ${formatSol(networkFeeAtMost)} SOL (${signatures} signature${signatures === 1 ? "" : "s"}${summary.priorityFeeAtMost > 0n ? " and the priority fee" : ""})`;
   const payer = payerOk ? "" : `; the signing wallet is ${options.signer}: do not sign`;
-  const shape = options.cosigner && cosignShape(decompiled.instructions, feePayer, options.cosigner);
-  const co = shape ? shape.problem : null;
+  const co = options.cosigner ? cosignShape(decompiled.instructions, feePayer, options.cosigner).problem : null;
   const coLine = options.cosigner === undefined ? [] : [co ?? cosignerLine(options.cosigner, feePayer)];
   return {
     ...summary,

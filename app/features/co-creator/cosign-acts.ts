@@ -76,7 +76,8 @@ export async function prepareNonceAct(a: {
     (m) => appendTransactionMessageInstructions(ixs, m),
   );
   const messageBytes = new Uint8Array(compileTransaction(message).messageBytes);
-  const summary = summarizeMessage(messageBytes, { signer: creator.address });
+  // The nonce's acts, alone in their message: the one path that asks the summary to trust them (red team 2).
+  const summary = summarizeMessage(messageBytes, { signer: creator.address, allow: "nonce" });
   const simulation = await simulate(a.rpc, message);
   return actOf({
     summary,

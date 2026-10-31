@@ -46,6 +46,8 @@ export type Campaign = {
   fee_bps: number;
   one_sided_fee_bps: number;
   creator_share_bps: number;
+  /** Sprint 37b: the campaign's currency, once the read API names it (lane s37a); absent, a SOL campaign. */
+  currency?: string | number;
 };
 
 export type CampaignList = {

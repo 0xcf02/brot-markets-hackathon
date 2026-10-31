@@ -11,7 +11,7 @@ import type { ReactNode } from "react";
 import { cx } from "@/components/ui/cx";
 import { KindTileOf, kindLabel } from "./card-parts";
 import type { Card } from "./model";
-import { solShort } from "./when";
+import { short } from "../usdc/money";
 
 export function CardRow({ card, right, soon }: { card: Card; right: ReactNode; soon?: boolean }) {
   return (
@@ -20,7 +20,7 @@ export function CardRow({ card, right, soon }: { card: Card; right: ReactNode; s
       <span className="card-row-text">
         <b>{card.title}</b>
         <span>
-          {kindLabel(card)} · {solShort(card.potLamports + card.prizeLamports)} pot
+          {kindLabel(card)} · {short(card.potLamports + card.prizeLamports, card.money)} pot
         </span>
       </span>
       <span className="card-row-right">{right}</span>

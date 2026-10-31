@@ -121,7 +121,7 @@ export function UsdcEntryPanel({
         {error ?? USDC_ENTRY.minimum(usdcText(c.minEntryLamports))}
       </p>
       {wallet && accountRead ? (
-        <p className="text-xs text-muted">
+        <p className="rr-mask text-xs text-muted">
           {account ? USDC_ENTRY.balance(usdc2(account.amount)) : USDC_ENTRY.noAccount}
         </p>
       ) : null}

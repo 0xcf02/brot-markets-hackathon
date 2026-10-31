@@ -8,6 +8,7 @@
 import { Currency, USDC_PER_USD } from "@brot/sdk/read";
 
 import { parseSol, sol4, solText } from "../entry/amount";
+import { solShort } from "../campaigns/when";
 
 export type Money = "SOL" | "USDC";
 
@@ -56,6 +57,14 @@ export const figure = (value: bigint, money: Money, round: "down" | "up" = "down
 
 /** The number alone, every smallest unit kept and trailing zeros dropped: "0.495" SOL, "12.5" USDC. */
 export const exactOf = (value: bigint, money: Money): string => (money === "USDC" ? usdcText(value) : solText(value));
+
+/** A currency as the read API may name it (lane s37a): "USDC", "Usdc" or 1 is USDC; anything else, or none, SOL. */
+export const moneyOfApi = (currency: string | number | undefined): Money =>
+  currency === 1 || (typeof currency === "string" && currency.toUpperCase() === "USDC") ? "USDC" : "SOL";
+
+/** A pot or a side, short, with its currency: "1.2345 SOL", "1,000.5 USDC" as "1000.5 USDC" (no grouping). */
+export const short = (value: bigint, money: Money): string =>
+  money === "USDC" ? `${usdc2(value).replace(/\.?0+$/, "")} USDC` : solShort(value);
 
 /** One whole unit of `money` in its smallest units, the "per 1" of a return. */
 export const ONE: Record<Money, bigint> = { SOL: 1_000_000_000n, USDC: USDC_PER_USD };

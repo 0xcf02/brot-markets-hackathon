@@ -1,15 +1,12 @@
 /**
- * Purpose: loads our Umami on every page of the site (lib/umami.ts): the tracker, which counts the pages as they change,
- *          and the recorder, for session replay and heatmaps. Query strings and, since Sprint 37b, a URL's fragment are
- *          left out (a co-creator link carries a half-signed opening in its fragment, which no server of ours may keep),
- *          and typed text is masked by Umami's recorder, which never loads on the co-creator's page (umami-recorder.tsx).
- *          Renders nothing when the measurement is not configured.
- * Version: 0.1.1 (Sprint 37b: the fragment left out, the recorder off the co-creator's page)
+ * Purpose: our Umami (lib/umami.ts), the tracker and the session recorder, loaded only on the pages the published
+ *          privacy policy names as measured (umami-recorder.tsx) [FD 2026-10-31, Ronaldo]: query strings and fragments
+ *          left out, typed text masked by the recorder. Renders nothing when the measurement is not configured.
+ * Version: 0.2.0 (37b's fix round: only the policy's pages; 0.1.1, 37b: the fragment left out)
  * Sprint:  captação 4 (operação e escala); 37b
  */
-import Script from "next/script";
 import { umamiFrom } from "@/lib/umami";
-import { UmamiRecorder } from "./umami-recorder";
+import { UmamiOnMeasured } from "./umami-recorder";
 
 export function UmamiScripts() {
   const umami = umamiFrom({
@@ -17,16 +14,5 @@ export function UmamiScripts() {
     NEXT_PUBLIC_UMAMI_WEBSITE_ID: process.env.NEXT_PUBLIC_UMAMI_WEBSITE_ID,
   });
   if (!umami) return null;
-  return (
-    <>
-      <Script
-        src={`${umami.origin}/script.js`}
-        data-website-id={umami.websiteId}
-        data-exclude-search="true"
-        data-exclude-hash="true"
-        strategy="afterInteractive"
-      />
-      <UmamiRecorder src={`${umami.origin}/recorder.js`} websiteId={umami.websiteId} />
-    </>
-  );
+  return <UmamiOnMeasured origin={umami.origin} websiteId={umami.websiteId} />;
 }

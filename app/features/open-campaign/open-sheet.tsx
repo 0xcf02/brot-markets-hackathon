@@ -120,8 +120,8 @@ export function OpenSheet(p: {
               <p>{flow.outcome.finalized ? DONE.final : DONE.confirmedOnly}</p>
               {flow.receipt ? (
                 <p className="text-sm" data-testid="receipt">
-                  {/* Sprint 37b: only a USDC opening is charged with no price read (its units, its tier's exact price). */}
-                  {flow.receipt.price === 0n
+                  {/* Sprint 37b: a USDC opening is charged in units, its tier's exact price, with no price read. */}
+                  {flow.receipt.usdc
                     ? USDC_OPEN.charged(usdcText(flow.receipt.paid))
                     : DONE.charged(exactSol(flow.receipt.paid), usdText(flow.receipt.price, flow.receipt.exponent))}
                 </p>

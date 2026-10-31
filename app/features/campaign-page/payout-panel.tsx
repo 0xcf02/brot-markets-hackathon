@@ -17,7 +17,8 @@ import { rentExemptMinimum, tx } from "@/lib/brot";
 import { rpc } from "@/lib/rpc";
 import { ClaimButton } from "@/features/claim/claim-button";
 import { exactOf, figure, moneyOf, type Money } from "@/features/usdc/money";
-import { EscrowLines } from "@/features/usdc/escrow-lines";
+import { UsdcOwedLines } from "@/features/usdc/escrow-lines";
+import { OPEN_ACCOUNT } from "@/features/usdc/copy-usdc";
 import { readEntrySettlement } from "@/features/my-entries/history";
 import { exactSol, OPENER, WAITING, YOURS } from "./copy-states";
 import type { PageData } from "./load";
@@ -113,7 +114,8 @@ function OpenerLines({ data, onChange }: { data: PageData; onChange: () => void 
       <b className="block text-xs text-muted">{OPENER.title}</b>
       {share.status !== "none" ? (
         <p className="m-0 tabular-nums">
-          {OPENER.share(amount(share.amount), money)} · {OPENER.status[share.status]}
+          {OPENER.share(amount(share.amount), money)} ·{" "}
+          {money === "USDC" && share.status === "reserved" ? OPEN_ACCOUNT.held : OPENER.status[share.status]}
         </p>
       ) : null}
       {share.status === "reserved" && money === "SOL" ? (
@@ -174,7 +176,9 @@ export function PayoutPanel(props: { data: PageData; wallet: string | null; roun
         <PayoutLine payout={payout} money={money} />
       </div>
       {isCreator ? <OpenerLines data={data} onChange={props.onChange} /> : null}
-      {money === "USDC" ? <EscrowLines data={data} wallet={wallet} round={props.round} onSent={props.onChange} /> : null}
+      {money === "USDC" ? (
+        <UsdcOwedLines campaign={data.address} wallet={wallet} owed round={props.round} onSent={props.onChange} />
+      ) : null}
     </section>
   );
 }

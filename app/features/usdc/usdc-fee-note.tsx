@@ -7,12 +7,18 @@
  */
 "use client";
 
+import type { GlobalConfig } from "@brot/sdk/read";
+
 import { FEES_USDC } from "./copy-usdc";
 import { usdcOn } from "./switches";
 import { useConfig } from "./use-config";
 
 export function UsdcFeeNote() {
-  const config = useConfig();
+  return <UsdcFeeNoteView config={useConfig()} />;
+}
+
+/** The line itself, nothing while the USDC switch is off (a test renders it with the switch both ways). */
+export function UsdcFeeNoteView({ config }: { config: GlobalConfig | null }) {
   if (!usdcOn(config)) return null;
   return (
     <p className="m-0 text-sm" data-testid="usdc-fee-note">

@@ -109,6 +109,7 @@ export function cardOf(a: {
     yesLamports: 0n,
     noLamports: 0n,
     prizeLamports: a.team ? 0n : a.prize,
+    money: a.args.currency === 1 ? "USDC" : "SOL",
     yesShare: null,
     entries: 0,
     group: 2,

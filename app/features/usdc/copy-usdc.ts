@@ -68,6 +68,15 @@ export const ESCROW = {
   frozen: "The escrow itself is frozen by its issuer: it can be released once it is thawed.",
   how: "Release it to your USDC account once that account can take it again: you sign, and every unit in the escrow moves to it.",
   button: "Release to my USDC account",
+  other: "Your USDC account here is frozen or no longer yours: release to another USDC account of your own (its address)",
+  buttonOther: "Release to that USDC account",
+} as const;
+
+export const OPEN_ACCOUNT = {
+  title: "Open your USDC account",
+  text: "A payout of this campaign is held for you until your wallet has a USDC account in this campaign's currency. Open it (about 0.002 SOL of rent, paid by you, and the account stays yours), and the payout follows when the campaign's payouts run again.",
+  button: "Open my USDC account",
+  held: "Held until you open your USDC account (below)",
 } as const;
 
 export const FEES_USDC =

@@ -44,8 +44,8 @@ export type Draft = {
   credit: boolean;
   /** Sprint 37b: the pot's currency; "usdc" only while the USDC switch is on (currency-choice.tsx). */
   currency: "sol" | "usdc";
-  /** Sprint 37b, path B: the co-creator (a KOL) who signs too, and its part of the creator share in bps as typed. */
-  coCreator: { address: string; bps: string } | null;
+  /** Sprint 37b, path B: the co-creator (a KOL) who signs too, and its part of the creator share in % as typed. */
+  coCreator: { address: string; pct: string } | null;
 };
 
 export const EMPTY_DRAFT: Draft = {
@@ -176,7 +176,7 @@ export function choiceOf(
   // Sprint 34: the team-key variant left /open (team keys open house campaigns in the panel): never Tier.None here.
   const tier = tierOfUsd(draft.usd, ctx.tierPrices ?? DEFAULT_TIER_PRICES);
   if (tier === null) missing.push("usd");
-  const co = coCreatorOf(draft);
+  const co = draft.credit ? undefined : coCreatorOf(draft);
   if (co === null) missing.push("co");
   if (missing.length > 0 || co === null || target === null || epoch === null || deadlineAt === null || tier === null) {
     return { ok: false, missing };
@@ -192,8 +192,8 @@ export function choiceOf(
       epoch,
       metricAccount: metric ?? undefined,
       tier,
-      ...(draft.currency === "usdc" ? { currency: Currency.Usdc } : {}),
-      ...(co ? { coCreator: co } : {}),
+      ...(draft.currency === "usdc" && !draft.credit ? { currency: Currency.Usdc } : {}),
+      ...(co && !draft.credit ? { coCreator: co } : {}),
     },
   };
 }

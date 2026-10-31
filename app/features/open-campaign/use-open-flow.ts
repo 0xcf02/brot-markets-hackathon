@@ -177,7 +177,7 @@ export function useOpenFlow(a: {
     if (!mine(g)) return;
     if (left < FRESH_BLOCKS) return prepare(choice, true, g);
     const pay = ready.check.payment;
-    paying.current = pay.paid > 0n ? { paid: pay.paid, price: pay.price, exponent: pay.exponent } : null;
+    paying.current = pay.paid > 0n ? { paid: pay.paid, price: pay.price, exponent: pay.exponent, usdc: ready.debit.usdc !== undefined } : null;
     const outcome = await handToWallet({
       rpc,
       ready,

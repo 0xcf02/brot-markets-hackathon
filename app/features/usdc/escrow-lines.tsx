@@ -1,68 +1,110 @@
 /**
- * Purpose: a USDC payout held in the connected wallet's escrow of this campaign (Sprint 29b; V5-PROGRAM-SPEC section
- *          5.13; FD 2026-10-29): the units it holds, read from the escrow's own token account, and the release that
- *          moves them to the wallet's USDC account, signed by the recipient (`escrow_release`), through the site's A-3
- *          act (the SDK's builder, the summary of the bytes, the simulation). Nothing shows when no escrow holds units.
- * Version: 0.0.1
+ * Purpose: what the connected wallet is owed in USDC on a campaign that its USDC account cannot take (Sprint 37b and its
+ *          fix round): 1, a payout held for a missing USDC account [FD 2026-10-31, Ronaldo: the keeper never opens it]:
+ *          the wallet opens its own USDC account (about 0.002 SOL, its own rent), and the payout follows; 2, a payout
+ *          moved into the wallet's escrow (Sprint 29b), found by any mint it may be in, so it stays visible after the
+ *          campaign closed: its units, and the release signed by the recipient, to its own USDC account or, when that
+ *          account is frozen or no longer the wallet's, to another USDC account of its own (FD 2026-10-29). Every act
+ *          goes through the site's A-3 sheet. Amounts and the frozen state carry `rr-mask` (privacy L1).
+ * Version: 0.1.0 (the fix round)
  * Sprint:  37b (the site in USDC, switched off)
  */
 "use client";
 
 import { useEffect, useState } from "react";
-import type { Address } from "@solana/kit";
+import { isAddress, type Address } from "@solana/kit";
+import { TOKEN_ACCOUNT_LEN, type TokenAccount } from "@brot/sdk/read";
 
 import { tx } from "@/lib/brot";
 import { BUILT_FOR } from "@/lib/deploy";
 import { rpc } from "@/lib/rpc";
 import { ActSheet } from "@/features/act/act-sheet";
 import { prepareSiteAct } from "@/features/act/site-act";
-import type { PageData } from "@/features/campaign-page/load";
-import { ESCROW } from "./copy-usdc";
+import { ESCROW, OPEN_ACCOUNT } from "./copy-usdc";
 import { usdcText } from "./money";
-import { readCampaignMint, readEscrow, type HeldEscrow } from "./reads";
+import { findEscrow, mintsOf, readUsdcAccount, type HeldEscrow } from "./reads";
 
-export function EscrowLines(a: { data: PageData; wallet: string | null; round: number; onSent: () => void }) {
-  const [held, setHeld] = useState<{ mint: Address; escrow: HeldEscrow } | null>(null);
-  const { address } = a.data;
+type Seen = { escrow: HeldEscrow | null; mint: Address | null; account: TokenAccount | null };
+
+/** Whether `account` can take a release: there, the wallet's own, not frozen. */
+export const usable = (account: TokenAccount | null, wallet: string): boolean =>
+  account !== null && account.owner === wallet && account.state === "initialized";
+
+export function UsdcOwedLines(a: { campaign: string; wallet: string | null; owed: boolean; round: number; onSent: () => void }) {
+  const [seen, setSeen] = useState<Seen | null>(null);
+  const [to, setTo] = useState("");
+  const { campaign, wallet } = a;
   useEffect(() => {
-    if (!a.wallet) return;
-    const wallet = a.wallet;
+    if (!wallet) return;
     let live = true;
     (async () => {
-      const mint = await readCampaignMint(rpc, address);
-      const escrow = mint ? await readEscrow(rpc, address, wallet, mint) : null;
-      if (live) setHeld(mint && escrow && escrow.units > 0n ? { mint, escrow } : null);
-    })().catch(() => live && setHeld(null));
+      const escrow = await findEscrow(rpc, campaign, wallet);
+      const mint = escrow?.mint ?? (await mintsOf(rpc, campaign))[0] ?? null;
+      const account = mint ? await readUsdcAccount(rpc, wallet, mint) : null;
+      if (live) setSeen({ escrow, mint, account });
+    })().catch(() => live && setSeen(null));
     return () => {
       live = false;
     };
-  }, [address, a.wallet, a.round]);
-  if (!held || !a.wallet) return null;
+  }, [campaign, wallet, a.round]);
+  if (!seen || !wallet) return null;
+  const { escrow, mint, account } = seen;
+  const missing = a.owed && mint !== null && account === null && !escrow;
+  if (!escrow && !missing) return null;
+  const other = to.trim();
+  const elsewhere = escrow && !usable(account, wallet);
   return (
-    <div className="space-y-2 border-t border-line pt-3 text-sm" data-testid="usdc-escrow">
-      <b className="block text-xs text-muted">{ESCROW.title}</b>
-      <p className="m-0 tabular-nums">{ESCROW.held(usdcText(held.escrow.units))}</p>
-      {held.escrow.frozen ? (
-        <p className="m-0 text-muted">{ESCROW.frozen}</p>
-      ) : (
+    <div className="space-y-2 border-t border-line pt-3 text-sm" data-testid="usdc-owed">
+      {missing && mint ? (
         <>
-          <p className="m-0 text-xs text-muted">{ESCROW.how}</p>
+          <b className="block text-xs text-muted">{OPEN_ACCOUNT.title}</b>
+          <p className="m-0">{OPEN_ACCOUNT.text}</p>
           <ActSheet
-            label={ESCROW.button}
+            label={OPEN_ACCOUNT.button}
             tone="secondary"
             onSent={a.onSent}
             prepare={(signer) =>
               prepareSiteAct({
-                rpc,
-                wallet: signer,
-                deploySlot: BUILT_FOR,
-                build: (recipient) =>
-                  tx.buildEscrowRelease({ source: address as Address, recipient: recipient.address, mint: held.mint, signer: recipient }),
+                ...{ rpc, wallet: signer, deploySlot: BUILT_FOR, allow: "ata", rentSizes: [TOKEN_ACCOUNT_LEN] },
+                build: (owner) => tx.buildOpenUsdcAccount({ owner, mint }),
               })
             }
           />
         </>
-      )}
+      ) : null}
+      {escrow ? (
+        <>
+          <b className="block text-xs text-muted">{ESCROW.title}</b>
+          <p className="rr-mask m-0 tabular-nums">{ESCROW.held(usdcText(escrow.units))}</p>
+          {escrow.frozen ? <p className="rr-mask m-0 text-muted">{ESCROW.frozen}</p> : null}
+          {!escrow.frozen && elsewhere ? (
+            <label className="block text-xs">
+              <span className="block text-muted">{ESCROW.other}</span>
+              <input className="input w-full font-mono" value={to} onChange={(e) => setTo(e.target.value)} />
+            </label>
+          ) : null}
+          {!escrow.frozen ? (
+            <ActSheet
+              label={elsewhere ? ESCROW.buttonOther : ESCROW.button}
+              tone="secondary"
+              onSent={a.onSent}
+              disabled={elsewhere ? !isAddress(other) : false}
+              prepare={(signer) =>
+                prepareSiteAct({
+                  rpc,
+                  wallet: signer,
+                  deploySlot: BUILT_FOR,
+                  build: (recipient) =>
+                    tx.buildEscrowRelease({
+                      ...{ source: campaign as Address, recipient: recipient.address, mint: escrow.mint, signer: recipient },
+                      ...(elsewhere && isAddress(other) ? { to: other as Address } : {}),
+                    }),
+                })
+              }
+            />
+          ) : null}
+        </>
+      ) : null}
     </div>
   );
 }
