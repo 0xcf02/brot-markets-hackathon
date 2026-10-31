@@ -35,7 +35,12 @@ describe("the fee recipient's account", () => {
   test("fee_recipient_system: the initialization refuses a recipient another program owns", async () => {
     const { w, admin } = await uninitialised();
     const init = (feeRecipient: Address) =>
-      I.initializeConfigIx({ authority: w.upgradeAuthority, admin: admin.address, feeRecipient, params: DEFAULT_PARAMS });
+      I.initializeConfigIx({
+        authority: w.upgradeAuthority,
+        admin: admin.address,
+        feeRecipient,
+        params: DEFAULT_PARAMS,
+      });
     for (const feeRecipient of await foreignAccounts(w)) {
       expectError(await send(w, [await init(feeRecipient)]), "FeeRecipientNotAllowed");
     }
@@ -57,7 +62,9 @@ describe("the fee recipient's account", () => {
       expectError(await send(w, [await I.setFeeRecipientIx(admin, other)]), "FeeRecipientNotAllowed");
     }
     const named = await anyAddress();
-    const elsewhere = I.withSlot(await I.setFeeRecipientIx(admin, named), RECIPIENT_SLOT_SET, { address: await anyAddress() });
+    const elsewhere = I.withSlot(await I.setFeeRecipientIx(admin, named), RECIPIENT_SLOT_SET, {
+      address: await anyAddress(),
+    });
     expectError(await send(w, [elsewhere]), "FeeRecipientNotAllowed");
     expect((await readConfig(w)).fee_recipient).toBe(feeRecipient.address);
     expectOk(await send(w, [await I.setFeeRecipientIx(admin, (await generateKeyPairSigner()).address)]));
@@ -68,7 +75,12 @@ describe("the fee recipient's account", () => {
     for (const own of await ownAccounts(other)) {
       await expect(checkFeeRecipient(own, { programId: other })).rejects.toThrow("6249");
     }
-    expect(await ownAccounts(P.PROGRAM_ID)).toEqual([await P.configPda(), await P.feeVaultPda(), P.EVENT_AUTHORITY, P.PROGRAM_ID]);
+    expect(await ownAccounts(P.PROGRAM_ID)).toEqual([
+      await P.configPda(),
+      await P.feeVaultPda(),
+      P.EVENT_AUTHORITY,
+      P.PROGRAM_ID,
+    ]);
     await expect(checkFeeRecipient("11111111111111111111111111111111" as Address)).rejects.toThrow("ZeroAddress");
     const ownerOf = async () => P.SPL_TOKEN_PROGRAM_ID;
     await expect(checkFeeRecipient(other, { ownerOf })).rejects.toThrow("System Program");
