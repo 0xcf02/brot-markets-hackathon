@@ -17,8 +17,11 @@ import { creatorCanControl, ReaderKind } from "@brot/sdk/read";
 
 import type { Store } from "./db/store";
 
-/** The creator's own entry (below) and, since Sprint 37 lane s37c, a switch flip (switch-alerts.ts). */
-export type AlertKind = "creator_own_entry" | "switch_changed";
+/**
+ * The creator's own entry (below); since Sprint 37 lane s37c, a switch flip (switch-alerts.ts) and a voucher reclaimed
+ * while VOUCHER is off (voucher-alerts.ts).
+ */
+export type AlertKind = "creator_own_entry" | "switch_changed" | "voucher_reclaimed_off";
 export type AlertDetail = Record<string, string | number | boolean | null>;
 export type Alerter = { alert(kind: AlertKind, key: string, detail: AlertDetail): boolean };
 

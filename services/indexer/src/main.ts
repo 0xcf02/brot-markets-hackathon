@@ -24,6 +24,7 @@ import { createFeedRecorder } from "./feeds";
 import { createIngest } from "./ingest";
 import { createPartners } from "./partners";
 import { switchWatch } from "./switch-alerts";
+import { voucherWatch } from "./voucher-alerts";
 import { createWaker, followLogs, logsSubscriber } from "./wake";
 
 /** No refresh follows the last one by less than this, however many hints arrive. */
@@ -39,6 +40,7 @@ const feeds = createFeedRecorder(rpc, store, config.timeoutMs);
 const alerter = createAlerter();
 const watch = creatorEntryWatch(store, alerter);
 const switches = switchWatch(store, alerter);
+const vouchers = voucherWatch(store, alerter);
 const waker = createWaker(MIN_GAP_MS);
 const nameOf = (caught: unknown) => (caught instanceof Error ? caught.name : "Error");
 const log = (fields: Record<string, unknown>) =>
@@ -94,7 +96,7 @@ for (;;) {
   partners.refresh();
   try {
     const r = await ingest.refresh();
-    const alerts = watch.check() + switches.check();
+    const alerts = watch.check() + switches.check() + vouchers.check();
     health.last_refresh_at = new Date().toISOString();
     health.last_refresh_error = r.readError ?? r.pointsError ?? r.referralError;
     log({ event: "refresh", woken, ...r, gaps: r.gaps.length, alerts, partnersError: partners.lastError() });
