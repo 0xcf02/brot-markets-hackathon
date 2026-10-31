@@ -5,8 +5,8 @@ Os verbetes da Brotpedia, a enciclopédia do Brot Markets, que mora em `docs.bro
 twitter", no lugar das sete páginas de 8/10, que descreviam o produto anterior (USDC, "markets", devnet).
 
 **No ar desde 31/10/2026** (landing `0407b7e`), depois de ficar fora de 10/10 a 30/10 (`docsOffline: false` em
-`services/landing/server.mjs`). Continua fora dos buscadores
-(`noindex`) até os sócios aprovarem o texto.
+`services/landing/server.mjs`). Aberta aos buscadores desde 31/10/2026, com `robots.txt` e `sitemap.xml` gerados
+pelo `build-docs.mjs`, por decisão do Lucas ("Pode liberar já").
 
 **Como funciona.** Cada verbete é um arquivo aqui. `services/landing/scripts/build-docs.mjs` gera o HTML em
 `services/landing/docs-site/` e guarda o menu. A página principal está em `scripts/docs-main-page.mjs`, e o visual em
