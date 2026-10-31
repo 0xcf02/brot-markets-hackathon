@@ -7,8 +7,9 @@
  *          a campaign by `VoucherUsed` or reclaimed after expiry by `VoucherReclaimed`). `subjectOf` names the record an
  *          event belongs to, stored in `events.subject`. A spend or reclaim with no load before it (a gap) writes no
  *          row. Runs inside the ingest's transaction, after the campaigns, so a `VoucherUsed` knows its opening.
- * Version: 0.0.1
- * Sprint:  31 (indexer v3)
+ *          Since Sprint 37, a voucher's currency and mint, from the token transfer of its load (voucher_tokens).
+ * Version: 0.0.2 (Sprint 37: a voucher's currency)
+ * Sprint:  31 (indexer v3); 37 (lane s37a)
  */
 import type { BrotEvent } from "@brot/sdk/read";
 
@@ -65,6 +66,9 @@ function projectCredits(store: Store, creator: string): void {
 
 function projectVoucher(store: Store, voucher: string): void {
   store.db.run("DELETE FROM vouchers WHERE voucher = ?", [voucher]);
+  const token = store.db.prepare(
+    "SELECT mint FROM voucher_tokens WHERE signature = ? AND ix_index = ? AND voucher = ?",
+  );
   const rows: Row[] = [];
   for (const stored of eventsOf(store, voucher)) {
     const event = revive(stored);
@@ -76,6 +80,7 @@ function projectVoucher(store: Store, voucher: string): void {
         ...{ lamports: d.lamports.toString(), nonce: d.nonce.toString(), expires_at: Number(d.expiresAt) },
         ...{ loaded_slot: stored.slot, loaded_time: stored.block_time, state: "loaded" },
         ...{ campaign: null, opening: null, spent_slot: null, reclaimed_slot: null, rent_returned: "0" },
+        ...currencyOf(token.get(stored.signature, stored.ix_index, voucher) as { mint: string } | null),
       });
     } else if (event.name === "VoucherUsed" && current?.state === "loaded") {
       Object.assign(current, {
@@ -94,6 +99,10 @@ function projectVoucher(store: Store, voucher: string): void {
   const insert = inserter(store, "vouchers");
   for (const row of rows) insert(row);
 }
+
+/** A voucher's currency (Sprint 37): USDC, with its mint, when its load moved tokens into its vault; SOL otherwise. */
+const currencyOf = (loaded: { mint: string } | null) =>
+  loaded ? { currency: "Usdc", mint: loaded.mint } : { currency: "Sol", mint: null };
 
 /** Rewrites the record's row(s). */
 export function projectSubject(store: Store, subject: Subject): void {

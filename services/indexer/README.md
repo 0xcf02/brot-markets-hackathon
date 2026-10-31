@@ -1,4 +1,4 @@
-# services/indexer — the indexer (Sprint 08, slices 1 to 3; schema 3 for v5, Sprint 31; schema 4, Sprint 33)
+# services/indexer — the indexer (Sprint 08, slices 1 to 3; schema 3 for v5, Sprint 31; schema 4, Sprint 33; schema 5, Sprint 37)
 
 A copy of what the program did, in one SQLite file the indexer can rebuild from the chain (TP §4, Appendix B; proposal
 §2.7), plus one evidence table that it cannot rebuild (`feed_history`). It reads only the chain and stores nothing about
@@ -45,6 +45,26 @@ from the chain:
 The public routes add each entry's v5 flags and the new settlement roles, never a USD value. `GET
 /api/v1/openings?closed=&limit=&offset=` (1 to 1,000, 500 by default) lists each opening with the team label decided at
 its `CampaignOpened` (team-at.ts); the read API reads it to label its campaigns and does not forward it.
+
+## Schema 5: USDC (Sprint 37, behind the switch)
+
+The USDC switch is off in every build that ships; these rows exist only for a campaign or voucher in USDC. Schema 5
+refuses a schema-4 file: **rebuild the file** (`src/rebuild.ts`) when this version is deployed. `PayoutReserved` (40),
+`TokenFeesSwept` (41) and `EscrowReleased` (42) are stored and revived through the SDK's decoder like every event, and
+`token-moves.ts` reads each transaction's own token transfers, since the payout events name no destination:
+
+- `token_payouts`: one row per USDC payout part (keyed as its event plus the role), with where it went: the recipient's
+  ATA, its escrow `["escrow", source, recipient, mint]` (each matched by address to the `TransferChecked` the program
+  made inside that instruction), or `reserved` (a `PayoutReserved`, nothing moved);
+- `escrow_releases`: one per `EscrowReleased`; an escrow still owes the units moved into it since its last release;
+- `voucher_tokens`, and `vouchers.currency` and `mint`: a voucher loaded in USDC, by the transfer into its token vault.
+
+Routes: `/api/v1/campaigns/:address/payouts?opening=&limit=&offset=` (an opening's token payouts and its `currency`),
+`/api/v1/wallets/:address/escrows?limit=&offset=` (forwarded by the read API) and `/api/v1/escrows?limit=&offset=`
+(every escrow still owed, for the keeper's releases; not forwarded). A campaign's `/activity` now names its
+`currency` (`Sol` or `Usdc`: the unit of its amounts), and a USDC settlement item its `destination` and
+`token_account`; the wallet route stays Sprint 08's, unchanged. Amounts there are token units (6 decimals), never
+lamports.
 
 ## What it does
 

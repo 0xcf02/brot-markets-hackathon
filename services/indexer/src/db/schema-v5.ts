@@ -9,8 +9,9 @@
  *          was built from, so a file of another program is refused (the v5 program has a new id, a fresh file).
  *          Since schema 4 (Sprint 33), a prize's settlement is split by its add's parts: `prize_returned` is the pot
  *          part returned, `brot_returned` Brot's part, which only a void or a house campaign's cancel returns (§5.5).
- * Version: 0.0.2 (Sprint 33: `brot_returned`)
- * Sprint:  31 (indexer v3); 33
+ *          Since schema 5 (Sprint 37), a voucher's currency and mint, from the token transfer of its load.
+ * Version: 0.0.3 (Sprint 37: a voucher's currency; 0.0.2, Sprint 33: `brot_returned`)
+ * Sprint:  31 (indexer v3); 33; 37 (lane s37a)
  *
  * No Crumbs balance lives here: the inputs are public chain facts (each join's amount and USD value are in its event);
  * the balance, the redemptions and the price ledger's values are the ledger service's (services/ledger), which shows a
@@ -38,6 +39,7 @@ export const SCHEMA_V5: readonly string[] = [
     lamports TEXT NOT NULL, nonce TEXT NOT NULL, expires_at INTEGER NOT NULL, loaded_slot INTEGER, loaded_time INTEGER,
     state TEXT NOT NULL CHECK (state IN ('loaded', 'spent', 'reclaimed')),
     campaign TEXT, opening INTEGER, spent_slot INTEGER, reclaimed_slot INTEGER, rent_returned ${Z},
+    currency TEXT NOT NULL DEFAULT 'Sol', mint TEXT,
     PRIMARY KEY (voucher, generation))`,
   `CREATE INDEX vouchers_baker ON vouchers (baker, state)`,
   `CREATE TABLE crumbs_inputs (
