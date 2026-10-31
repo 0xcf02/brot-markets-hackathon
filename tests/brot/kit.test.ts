@@ -107,7 +107,8 @@ describe("test kit", () => {
       feeRecipient: who.address,
       params: DEFAULT_PARAMS,
     });
-    expect([init.accounts?.length, init.data?.length]).toEqual([7, 301]);
+    // Sprint 36's fix round: the fee recipient's own account, slot 7.
+    expect([init.accounts?.length, init.data?.length]).toEqual([8, 301]);
     const tiers = await I.setTiersIx(who, { count: 1 });
     expect([tiers.accounts?.length, tiers.data?.length, tiers.data?.[0]]).toEqual([4, 50, P.IX.ADMIN_SET_TIERS]);
     const team = await I.setTeamIx(who, [who.address]);
