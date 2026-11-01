@@ -103,6 +103,16 @@ condition = "AND"
 paths = ['''^app/features/private-mode/session\.ts$''']
 regexes = ['''^brot\.anonymous\.v1$''']
 
+# The ledger's key tests name a public key id, `"keys.issue", "a1b2c3d4e5f6"`, which the generic rule reads as an
+# API key. A key id is the public part of an open-API key, never its secret (Sprint 38). Exempt that one value, in
+# that one file, for that one rule (Ronaldo, 2026-11-01).
+[[allowlists]]
+description = "A public open-API key id in the ledger's key tests, not a key"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^services/ledger/tests/keys\.test\.ts$''']
+regexes = ['''a1b2c3d4e5f6''']
+
 # The commit hook's own test file holds one fake sample per pattern; scripts/ci-secret-scan.js exempts it the
 # same way. Nothing else is exempt.
 [[allowlists]]
