@@ -18,10 +18,18 @@ import { Field, Select, TextInput } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
 import { rpc } from "@/lib/rpc";
 import { ActPanel } from "../ops/act-panel";
+import { when } from "../ops/frame";
 import { ledgerNote, useLedger } from "../ops/use-ledger";
-import { buildClose, buildGrant, grantRefusal, LEVEL_PACKAGES, startingPackage, type Package } from "./grant";
+import { buildClose, buildGrant, grantRefusal, LEVEL_PACKAGES, startingPackage, waitNote, type Package } from "./grant";
 
-export type KolView = { id: string; wallet: string; onList: boolean; suggested: Package | null };
+/** `opensAt`: a KOL just put on the whitelist, when its grant opens (the record plus 10 minutes); null otherwise. */
+export type KolView = {
+  id: string;
+  wallet: string;
+  onList: boolean;
+  opensAt: number | null;
+  suggested: Package | null;
+};
 
 export function KolActs({ kol, config }: { kol: KolView; config: GlobalConfig }) {
   // Level 1's package for a KOL joining the Levain (5 Loaf + 1 Batch), unless the ledger's goals reached a higher one.
@@ -58,11 +66,12 @@ export function KolActs({ kol, config }: { kol: KolView; config: GlobalConfig })
       {kol.suggested ? (
         <p className="m-0 text-xs text-muted">Prefilled from the Levain goals: level {kol.suggested.level} reached.</p>
       ) : null}
+      {kol.opensAt !== null ? <Notice tone="info">{waitNote(when(kol.opensAt))}</Notice> : null}
       <ActPanel
         act="credits"
         config={config}
         label={`grant level ${pkg.level}`}
-        blocked={grantRefusal(kol.onList, pkg)}
+        blocked={grantRefusal(kol.onList, pkg, kol.opensAt === null ? null : when(kol.opensAt))}
         build={(signer) => buildGrant(rpc, signer, kol.wallet, pkg)}
       />
       <ActPanel
