@@ -13,8 +13,10 @@
  *          LEDGER_RECORD_SIGNERS (the team wallets whose signed records and requests the panel's routes accept) and
  *          LEDGER_VOUCHER_AUTHORITY (the one wallet that may read a voucher batch's lines to load them), and since its
  *          fix round LEDGER_PANEL_TOKEN, the panel routes' own token, refused when it equals LEDGER_ADMIN_TOKEN.
- * Version: 0.3.1 (Sprint 33's fix round: the panel's token; 0.3.0, the record signers, the voucher authority)
- * Sprint:  31 (the ledger service); 32; 33
+ *          Since Sprint 38, LEDGER_KEYS_ENABLED: the API keys' file and routes, off unless exactly `on`, and, since its
+ *          fix round, LEDGER_KEYS_SECRET (or _FILE), the secret the read API and the ledger prove each other with.
+ * Version: 0.4.1 (Sprint 38's fix round: the keys' secret; 0.4.0, the keys' switch)
+ * Sprint:  31 (the ledger service); 32; 33; 38
  */
 import { readFileSync } from "node:fs";
 import { isAddress } from "@solana/kit";
@@ -60,6 +62,10 @@ export type LedgerConfig = {
   recordSigners: readonly string[];
   /** The voucher authority's wallet, the one signer of a voucher batch's read (Sprint 33); null: that read is off. */
   voucherAuthority: string | null;
+  /** Sprint 38: the API keys' file and routes (keys/); on only when LEDGER_KEYS_ENABLED is exactly `on`. */
+  keysEnabled: boolean;
+  /** The fix round: the keys' shared secret with the read API (LEDGER_KEYS_SECRET_FILE); null: the keys stay off. */
+  keysSecret: string | null;
 };
 
 type Env = Record<string, string | undefined>;
@@ -149,5 +155,15 @@ export function loadLedgerConfig(
     indexerPath: env.LEDGER_INDEXER_PATH?.trim() || null,
     recordSigners: addresses(env.LEDGER_RECORD_SIGNERS, "LEDGER_RECORD_SIGNERS"),
     voucherAuthority: addresses(env.LEDGER_VOUCHER_AUTHORITY, "LEDGER_VOUCHER_AUTHORITY")[0] ?? null,
+    keysEnabled: env.LEDGER_KEYS_ENABLED === "on",
+    keysSecret: keysSecret(env, read),
   };
+}
+
+/** The secret the read API and the ledger prove each other with (keys/mac.ts); null when unset (the keys stay off). */
+function keysSecret(env: Env, read: (path: string) => string): string | null {
+  const value = secret(env, "LEDGER_KEYS_SECRET", read);
+  if (value !== null && (value.length < ADMIN_TOKEN_MIN || /\s/.test(value)))
+    throw new Error(`LEDGER_KEYS_SECRET must be at least ${ADMIN_TOKEN_MIN} characters, without spaces`);
+  return value;
 }

@@ -2,17 +2,19 @@
  * Purpose: POST /admin/ledger/<path>, the panel's one way to the ledger's registries (Sprint 33), as the route runs it,
  *          without Next: refused, in this order, when the panel is off (503), the request comes from another origin
  *          (403), no team wallet is signed in (401), the ledger is not configured (503), the path is not one of the
- *          five (404), the session wallet has sent more than 30 in a minute (429 [PROP]), the body is not JSON under
+ *          six (404), the session wallet has sent more than 30 in a minute (429 [PROP]), the body is not JSON under
  *          4 KB (400), or a signed body names another wallet than the session's (403: a team member signs with the
  *          wallet it signed in with, so a session never carries another key's record); then forwarded to the ledger,
  *          which checks the signature and the signer's place on LEDGER_RECORD_SIGNERS itself, and refuses any write
- *          without it. The five: a record's draft (no signature: the text to sign), a signed record, a request's text,
+ *          without it. The six: a record's draft (no signature: the text to sign), a signed record, a request's text,
  *          a subject's private fields by a signed request, and the voucher batch's lines (the voucher authority's
- *          signed request; the ledger checks that wallet). The ledger's refusal keeps its status and sentence.
- *          Since the fix round the limiter's map is pruned each minute and capped; since the CI fix a limiter is an
- *          object (`createLedgerLimiter`), the process's shared by every request, a test's own per case.
- * Version: 0.2.1 (the CI fix: an injectable limiter)
- * Sprint:  33 (the team panel for v5)
+ *          signed request; the ledger checks that wallet), and since Sprint 38 an API key's signed act (issue, rotate,
+ *          revoke: the wallet on the text's second line, features/admin/keys/). The ledger's refusal keeps its status
+ *          and sentence. Since the fix round the limiter's map is pruned each minute and capped; since the CI fix a
+ *          limiter is an object (`createLedgerLimiter`), the process's shared by every request, a test's own per case.
+ *          A failed forward logs its reason and status only, never a body, a wallet or a token.
+ * Version: 0.3.0 (Sprint 38: the six paths, the keys' acts; 0.2.1, the CI fix: an injectable limiter)
+ * Sprint:  33 (the team panel for v5); 38
  */
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -37,6 +39,7 @@ const PATHS = [
   /^requests$/,
   /^private\/(bd|sponsors|levain)$/,
   /^vouchers\/batch$/,
+  /^keys\/(issue|rotate|revoke)$/, // Sprint 38: an API key's signed act (features/admin/keys/), the wallet on line 2
 ];
 const MAX_BODY = 4_096;
 /** Each session wallet's requests to the ledger: at most this many a minute [PROP]. */
