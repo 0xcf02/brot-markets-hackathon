@@ -6,9 +6,10 @@
  *          balances and the record's expiry (2027-03-16 for the Levain when there is no record yet). Only a wallet on
  *          the whitelist gets credits. A removal is a grant of zeros on the record as it is (its level and expiry
  *          kept), then `credits_close` only once the record has expired by the chain's clock, its rent back to its
- *          stored `rent_payer`. The ceiling per tier and the closing rule stay the program's (A-10).
- * Version: 0.1.0
- * Sprint:  33 (the team panel for v5)
+ *          stored `rent_payer`. The ceiling per tier and the closing rule stay the program's (A-10). The three levels'
+ *          packages, level 1's the default for a KOL joining (Sprint 36, lane s36f1).
+ * Version: 0.2.0 (Sprint 36: the level packages, level 1's included; 0.1.0, Sprint 33)
+ * Sprint:  33 (the team panel for v5); 36
  */
 import { address, createNoopSigner, type Instruction } from "@solana/kit";
 import { creditsAddress, decodeOpeningCredits, fetchRaw, type OpeningCredits, type SolanaRpc } from "@brot/sdk/read";
@@ -18,6 +19,19 @@ import { buildCreditsClose, buildCreditsSet, type CreditsGrant } from "@brot/sdk
 export const LEVAIN_EXPIRES_AT = BigInt(Date.UTC(2027, 2, 16) / 1_000);
 
 export type Package = { level: number; loaf: number; batch: number; bakery: number };
+
+/**
+ * The Levain's packages by level (V5-MONEY-AND-POINTS-FLOWS §3.11, D6): level 1's on joining the Levain, levels 2 and 3
+ * at the ledger's goals (services/ledger/src/levain/goals.ts, `LEVELS`). A new level's package replaces the balance.
+ */
+export const LEVEL_PACKAGES: Readonly<Record<number, Package>> = {
+  1: { level: 1, loaf: 5, batch: 1, bakery: 0 },
+  2: { level: 2, loaf: 10, batch: 5, bakery: 1 },
+  3: { level: 3, loaf: 15, batch: 10, bakery: 5 },
+};
+
+/** The package the panel starts from: the ledger's suggestion when a goal was reached, else level 1's (joining). */
+export const startingPackage = (suggested: Package | null): Package => suggested ?? LEVEL_PACKAGES[1]!;
 
 /** Whether a whitelist entry is on the list at `now`: added and in force (its effective time), never removed. */
 export const onListAt = (k: { added_at: number; removed_at: number | null }, now: number): boolean =>
