@@ -32,7 +32,8 @@ identity and its own provider account, so `/rpc` traffic can never starve the ke
    co-creator nonce's three acts alone too (`src/nonce-acts.ts`: its creation, its advance, its withdrawal). Their
    shapes are in `docs/technical/relay-allowlist.md`, "Sprint 37".
 5. **The country gate:** every opening and every join (`src/instructions.ts`, `GATED`: the three openings, the joins,
-   the sealed entry, an added prize, a seeder's and a voucher's join, a Fornada ticket) is refused when Cloudflare's
+   the sealed entry, an added prize, a voucher's join, a Fornada ticket; not the seeder's join since the founder's
+   decision of 2026-11-01) is refused when Cloudflare's
    `CF-IPCountry` is on
    `GEO_BLOCK_COUNTRIES`. **The list is empty, so nothing is blocked** (the founder, 2026-10-11). Filling it is the
    founder's decision (K-11, C-11), and only once the header is shown to reach the server through the tunnel (TP §14.4

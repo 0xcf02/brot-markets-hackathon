@@ -1,12 +1,13 @@
 /**
- * Purpose: brot-rpc's country gate covers every opening and every join (Sprint 37 lane s37c's fix round, diff-audit
- *          M-1): from a listed country each of `user_open_campaign`, `user_open_with_credit`, `house_open_campaign`,
- *          `user_join_campaign`, `sponsor_join_campaign`, `sponsor_add_prize`, `seeder_join_campaign`,
- *          `user_join_with_voucher` and `fornada_buy_ticket` is refused, and a settlement is not; every number is the
- *          IDL's; the co-created openings are the gated openings but the house's. And the relay's USDC mints against its
- *          upstream's cluster: on mainnet Circle's only, an unreadable genesis refused when a mint is set.
- * Version: 0.1.0
- * Sprint:  37 (V1 switch-on), lane s37c
+ * Purpose: brot-rpc's country gate covers every opening and every join but the seeder's (Sprint 37 lane s37c's fix
+ *          round, diff-audit M-1; the seeder's left out by D1 of 2026-11-01): from a listed country each of
+ *          `user_open_campaign`, `user_open_with_credit`, `house_open_campaign`, `user_join_campaign`,
+ *          `sponsor_join_campaign`, `sponsor_add_prize`, `user_join_with_voucher` and `fornada_buy_ticket` is refused,
+ *          and a settlement and `seeder_join_campaign` are not; every number is the IDL's; the co-created openings are
+ *          the gated openings but the house's. And the relay's USDC mints against its upstream's cluster: on mainnet
+ *          Circle's only, an unreadable genesis refused when a mint is set.
+ * Version: 0.1.1 (Sprint 36 lane s36f1: the seeder's join left out, D1)
+ * Sprint:  37 (V1 switch-on), lane s37c; 36 (lane s36f1)
  */
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -20,6 +21,7 @@ import {
   HOUSE_OPEN_CAMPAIGN,
   JOINS,
   OPENINGS,
+  UNGATED_JOINS,
   USER_OPEN_WITH_CREDIT,
 } from "../src/instructions";
 import { REFUSED } from "../src/relay";
@@ -51,10 +53,14 @@ describe("the relay's country gate, v5", () => {
     ]);
     expect([...CO_CREATED_OPENINGS].every((n) => OPENINGS.has(n) && GATED.has(n))).toBe(true);
     expect(CO_CREATED_OPENINGS.has(HOUSE_OPEN_CAMPAIGN)).toBe(false);
-    expect(GATED.size).toBe(OPENINGS.size + JOINS.size);
+    // D1 of 2026-11-01: every opening and every join but the seeder's.
+    expect([...UNGATED_JOINS]).toEqual([number("SeederJoinCampaign")]);
+    expect(GATED.size).toBe(OPENINGS.size + JOINS.size - 1);
+    expect(GATED.has(number("SeederJoinCampaign"))).toBe(false);
+    expect(GATED.has(number("UserJoinWithVoucher"))).toBe(true);
   });
 
-  test.each([...NAMES.openings, ...NAMES.joins].map((n) => [n]))(
+  test.each([...NAMES.openings, ...NAMES.joins.filter((n) => n !== "SeederJoinCampaign")].map((n) => [n]))(
     "%s is refused from a listed country",
     async (name) => {
       const relay = setup({ env: { GEO_BLOCK_COUNTRIES: "XX" }, answer: () => ({ result: "sig" }) });
@@ -70,6 +76,17 @@ describe("the relay's country gate, v5", () => {
     const relay = setup({ env: { GEO_BLOCK_COUNTRIES: "XX" }, answer: () => ({ result: "sig" }) });
     const settle = wire([ix(PROGRAM_ID, number("SettleEntry"))]);
     expect((await relay.call("sendTransaction", [settle, SEND], { "cf-ipcountry": "XX" })).json.result).toBe("sig");
+  });
+
+  test("the seeder's join is not gated (D1 of 2026-11-01), alone or with a gated join it is not", async () => {
+    const relay = setup({ env: { GEO_BLOCK_COUNTRIES: "XX" }, answer: () => ({ result: "sig" }) });
+    const seeder = wire([ix(PROGRAM_ID, number("SeederJoinCampaign"))]);
+    expect((await relay.call("sendTransaction", [seeder, SEND], { "cf-ipcountry": "XX" })).json.result).toBe("sig");
+    // A transaction that also holds a gated join is still refused.
+    const both = wire([ix(PROGRAM_ID, number("SeederJoinCampaign")), ix(PROGRAM_ID, number("UserJoinCampaign"))]);
+    expect((await relay.call("sendTransaction", [both, SEND], { "cf-ipcountry": "XX" })).json.error.code).toBe(
+      REFUSED.country,
+    );
   });
 
   test("the USDC mints against the upstream's cluster", () => {
