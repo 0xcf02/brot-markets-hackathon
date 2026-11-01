@@ -37,6 +37,7 @@ const PATHS = [
   /^requests$/,
   /^private\/(bd|sponsors|levain)$/,
   /^vouchers\/batch$/,
+  /^keys\/(issue|rotate|revoke)$/, // Sprint 38: an API key's signed act (features/admin/keys/), the wallet on line 2
 ];
 const MAX_BODY = 4_096;
 /** Each session wallet's requests to the ledger: at most this many a minute [PROP]. */
