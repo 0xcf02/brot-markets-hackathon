@@ -56,9 +56,10 @@ export const OPEN_DEVNET_TEAM =
 export const PRIZE_FATE =
   "When the pot splits, the prize goes to the side that was right. It comes back to you only if nobody enters, the pot is refunded (one side only, or a losing side too small to pay the fees) or the campaign is voided.";
 export const RETURNS_DEVNET =
-  "On devnet, what comes back to you (the prize, the rent, your creator share) is not sent automatically yet, and no time is promised.";
+  "After the campaign settles, Brot's service sends what comes back to you (the prize, the rent, your creator share), and anyone can send it too; no time is promised.";
 /** The copy review (M6): a team key's opening has no prize and no share; only its rent comes back. */
-export const RETURNS_DEVNET_TEAM = "On devnet, the rent is not sent back automatically yet, and no time is promised.";
+export const RETURNS_DEVNET_TEAM =
+  "After the campaign settles, Brot's service sends the rent back, and anyone can send it too; no time is promised.";
 
 export const TEAM = {
   note: "Team key: this opening is free, with no prize and no creator share. A launch partner's campaign is linked to the partner by Brot's team, apart from this box.",

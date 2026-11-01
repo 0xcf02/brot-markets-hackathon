@@ -2,7 +2,7 @@
  * Purpose: a card's line for its state (Sprint 12: "the states of the card"), from the read API's fields: the chip
  *          (contested apart from in review, L-04), and one line after entries close: when entries closed, the result read
  *          and when the review ends, the paused payout of a contest, the result and whether payouts are still waiting,
- *          or the void. On devnet nothing pays out by itself yet, so no line promises a time (founder, 2026-10-10).
+ *          or the void. Brot's service pays by itself, at no set time, so no line promises a time (founder, 2026-10-10).
  * Version: 0.1.0
  * Sprint:  12 (site: my entries and campaign states)
  */

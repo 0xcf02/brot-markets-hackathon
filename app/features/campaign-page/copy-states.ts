@@ -3,8 +3,8 @@
  *          with the campaign's own review window, contested (L-04, answered "Contested"), paid (a split, a one-sided
  *          pot, a pot nobody entered), voided with its public reason (BR-45, `VoidReason`) and what returns to whoever opened
  *          (P-4), the connected wallet's payout, the creator's share and its reserve, and where to report a wrong result
- *          (L-13, answered: the official X account). On devnet nothing pays out by itself yet: until the keeper
- *          settles, the screen says "Waiting for payout" and promises no time (the founder's answer, 2026-10-10).
+ *          (L-13, answered: the official X account). Brot's service sends the payouts after the review window (D3 of
+ *          2026-11-01: `KEEPER_SETTLE=on`); until it has, the screen says "Waiting for payout" and promises no time.
  *          Every rate is the campaign's own (`creatorShareBps`, `oneSidedFeeBps`), passed in (Sprint 34). Since Sprint 36
  *          (lane s36f1): a house campaign's share is said as Brot's, and a no-entry void's opening fee follows its cause.
  * Version: 0.3.0 (Sprint 36: the house share, the no-entry void; 0.2.1, Sprint 34's review: the review window)
@@ -64,7 +64,7 @@ export const STATES = {
   ended: "The review window has ended: the result can now be made final by anyone.",
   /** The campaign's own review window, recorded at its opening (`review_window_secs`). */
   reviewRule: (windowSecs: number) =>
-    `For ${reviewSpan(windowSecs)} the team can confirm this result; nobody can change a YES into a NO, or a NO into a YES. After that the result is final and payouts wait to be sent: on devnet that is not automatic yet, and no time is promised.`,
+    `For ${reviewSpan(windowSecs)} the team can confirm this result; nobody can change a YES into a NO, or a NO into a YES. After that the result is final, and Brot's service sends the payouts; anyone can send them too. No time is promised.`,
 
   contested: "Contested",
   contestedText: "Payout is paused while this result is checked again.",

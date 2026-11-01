@@ -1,8 +1,8 @@
 /**
  * Purpose: the words of the fee page (BR-32; P1 §1.2, §3.3–§3.5, §3.7; D-m vocabulary; English per L-01): what Brot
  *          keeps, what the creator gets, the worked example, the one-sided pot, the void and where its opening fee
- *          goes (P-4), the opening's tier split, the refund policy, and rent and network fees. On devnet nothing pays
- *          out by itself yet: no line promises an automatic payout or a time (the founder's answer, 2026-10-10). Every
+ *          goes (P-4), the opening's tier split, the refund policy, and rent and network fees. Brot's service sends the
+ *          payouts after the review window (D3 of 2026-11-01), and no line promises a time. Every
  *          rule follows the program, the Economic Viability Rule included (2026-10-09, TP §3.4.18): a pot splits only
  *          when its losing side can pay Brot's fee and the creator's share; otherwise every entry is refunded. The page
  *          is static and reads no config (Sprint 34): the rules name the rates, and the worked example states the
@@ -97,7 +97,7 @@ export const FEES = {
     "The opening fee comes back only when the cause of a void was Brot's, whether or not anyone entered.",
     "An entry paid with a voucher is never refunded to the baker: its principal goes back to Brot's fee vault.",
     "No early exit, and no refunds other than these. No instruction lets anyone, the team included, move or return an entry by hand.",
-    "Payouts and refunds go to the wallet that entered, after the result is final. On devnet they are not sent automatically yet, and no time is promised.",
+    "Payouts and refunds go to the wallet that entered, after the result is final: Brot's service sends them, and anyone can send them too. No time is promised.",
   ],
 
   costsTitle: "Rent and network fees",

@@ -106,7 +106,9 @@ describe("every mandatory notice is on its screen", () => {
     const html = render(C.EntryNotices, { feeBps: 1_000, creatorShareBps: 100, oneSidedFeeBps: 100, large: null });
     for (const id of ["lock", "estimate", "fee", "one-sided"])
       expect(`${id}: ${html.includes(notice(id))}`).toBe(`${id}: true`);
-    expect(notice("lock")).toEndWith("on devnet that is not automatic yet, and no time is promised.");
+    expect(notice("lock")).toEndWith(
+      "Brot's service sends them after the review window, and anyone can send them too, with no time promised.",
+    );
   });
 
   test("the creator notice on a burn campaign's page, and not on a price campaign's", async () => {
