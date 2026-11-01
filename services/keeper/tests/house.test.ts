@@ -6,7 +6,7 @@
  *          the id persisted before the send, then the opening simulated and sent with the house opener as opener and the
  *          config's version; a second cycle in the same period does nothing; a lost answer retried with the same id and
  *          found on-chain; a refusal read again (a lost send that landed is recorded so), else recorded and alerted, never
- *          retried; a dry run persists nothing.
+ *          retried (a permanent one; a transient one is house-retry.test.ts's, Sprint 36); a dry run persists nothing.
  * Version: 0.0.2 (the fix round)
  * Sprint:  31 (keeper v5, the house opener)
  */

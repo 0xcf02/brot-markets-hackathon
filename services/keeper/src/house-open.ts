@@ -11,9 +11,12 @@
  *          stub until Sprint 25). A dry run simulates and persists nothing. It never sets a price or moves money. Since the
  *          fix round a refusal is final only after the campaign is read again at its id: found, with the house as its
  *          creator, the opening landed (a lost earlier send), and is recorded so. Since Sprint 33 the builder gets the
- *          config's question grid, which the question marker's address is derived on.
- * Version: 0.0.3 (Sprint 33: the question grid; 0.0.2, the fix round: the re-read before `refused`)
- * Sprint:  31 (keeper v5, the house opener); 33
+ *          config's question grid, which the question marker's address is derived on. Since Sprint 36 (lane s36f1, F2)
+ *          a transient refusal (house-retry.ts: a stale price, the pause, the config changed...) keeps the period
+ *          `pending` and is tried again with the same id after a doubling wait, at most `MAX_TRIES` times and never
+ *          once too late for the minimum duration; it alerts only when the period is finally refused.
+ * Version: 0.0.4 (Sprint 36: the transient refusal retried; 0.0.3, Sprint 33: the question grid)
+ * Sprint:  31 (keeper v5, the house opener); 33; 36
  */
 import {
   campaignAddress,
@@ -27,6 +30,7 @@ import {
 } from "@brot/sdk/read";
 
 import type { Alerter } from "./alert";
+import { MAX_TRIES, transientRefusal, waitAfter } from "./house-retry";
 import { dueOf, loadSchedule, type Due } from "./house-schedule";
 import { drawId, loadState, recordOf, saveState, type HouseRecord } from "./house-state";
 import { landItems, type LandingContext } from "./landing";
@@ -50,6 +54,8 @@ export type HouseReport = {
   wouldOpen: number;
   refused: number;
   failed: number;
+  /** Transient refusals waiting for their next try in the same period (house-retry.ts). */
+  retrying: number;
   skipped: { name: string; reason: string }[];
 };
 
@@ -65,7 +71,10 @@ export function houseClosedFor(config: GlobalConfig, due: Due, now: bigint): str
 }
 
 export async function houseCycle(ctx: HouseContext): Promise<HouseReport> {
-  const report: HouseReport = { off: false, due: 0, opened: 0, wouldOpen: 0, refused: 0, failed: 0, skipped: [] };
+  const report: HouseReport = {
+    ...{ off: false, due: 0, opened: 0, wouldOpen: 0, refused: 0, failed: 0, retrying: 0 },
+    skipped: [],
+  };
   const build = ctx.builders.houseOpenCampaign;
   if (!build) return { ...report, off: true };
   const rpc = ctx.landing.rpc;
@@ -81,6 +90,10 @@ export async function houseCycle(ctx: HouseContext): Promise<HouseReport> {
     const { name } = due.item;
     let rec: HouseRecord | null = recordOf(state, name, due.period);
     if (rec && rec.status !== "pending") continue;
+    if (rec?.retry_at && wall() < rec.retry_at) {
+      report.retrying += 1; // a transient refusal's wait is not over
+      continue;
+    }
     report.due += 1;
     const closed = houseClosedFor(config, due, chain.unixTimestamp);
     if (closed !== null && rec === null) {
@@ -121,11 +134,21 @@ export async function houseCycle(ctx: HouseContext): Promise<HouseReport> {
     rec.tries += 1;
     rec.updated_at = wall();
     // A refusal can be the program refusing the id a lost earlier send already opened: re-read before it is final.
-    const outcome = result?.outcome === "refused" && (await onChain()) ? "landed" : result?.outcome;
+    const refusedNow = result?.outcome === "refused" && (await onChain()) ? "landed" : result?.outcome;
+    // A transient refusal waits and tries again in this period with the same id, while tries and time are left.
+    const again =
+      refusedNow === "refused" &&
+      transientRefusal(result?.code) &&
+      rec.tries < MAX_TRIES &&
+      houseClosedFor(config, due, chain.unixTimestamp + BigInt(Math.ceil(waitAfter(rec.tries) / 1_000))) === null;
+    const outcome = again ? "retrying" : refusedNow;
+    if (refusedNow === "refused") rec.last_code = result?.code ?? null;
     if (outcome === "landed") Object.assign(rec, { status: "landed", signature: result?.signature ?? null });
-    if (outcome === "refused") rec.status = "refused";
+    if (outcome === "refused") Object.assign(rec, { status: "refused", retry_at: null });
+    if (outcome === "retrying") rec.retry_at = wall() + waitAfter(rec.tries);
     if (outcome === "landed") report.opened += 1;
     else if (outcome === "wouldSend") report.wouldOpen += 1;
+    else if (outcome === "retrying") report.retrying += 1;
     else {
       report[outcome === "refused" ? "refused" : "failed"] += 1;
       const detail = { name, period: due.period, outcome: outcome ?? "failed", detail: result?.detail ?? null };
