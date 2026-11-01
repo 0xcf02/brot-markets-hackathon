@@ -16,6 +16,8 @@ Every request carries the key the Brot team issued you:
 Authorization: Bearer brot_<id>_<secret>
 ```
 
+(The scheme `Bearer` is read in any case.)
+
 - `<id>` is 12 lowercase hex characters, public (it names your key in our records and in the `x-brot-key-id` header);
   `<secret>` is 43 base64url characters. The whole string is the key.
 - The key is made in the team's browser and shown once; Brot keeps only its SHA-256. A lost key cannot be recovered:
@@ -56,12 +58,12 @@ anything that lets one key see another person's data. There is no wallet paramet
 
 ## Preparing a join
 
-`POST /joins/prepare` with a JSON body of exactly these fields (any other field is refused by name, 400 `bad_terms`;
-at most 2 KB):
+`POST /joins/prepare` with a JSON body of exactly these fields (any other field is refused, 400 `bad_terms`, without
+echoing its name; at most 2 KB):
 
 | Field | Type | |
 |---|---|---|
-| `wallet` | base58 address | Your **public** address: it pays and signs. Never send a private key or a seed phrase: the API refuses anything that is not a public address, and no field takes one |
+| `wallet` | base58 address | Your **public** address: it pays and signs. Never send a private key or a seed phrase: the API refuses anything that is not an address's shape, and no other field is taken. **A 32-byte seed has an address's shape**: the API cannot tell it apart, and it would be sent to our RPC provider. Never paste one |
 | `campaign` | base58 address | The campaign's address |
 | `side` | `"yes"` or `"no"` | |
 | `amount` | string | Lamports (USDC units for a USDC campaign), at least the campaign's `min_entry_lamports` |
@@ -95,7 +97,13 @@ Then decode the bytes, **summarise them yourself** with the SDK, sign in your ow
 | 405 | `method_not_allowed` | |
 | 413 | `too_large` | A body over 2 KB |
 | 429 | `rate_limited`, `quota_exhausted` | A limit below; `retry-after` says when (seconds; for the quota, the next UTC midnight) |
-| 502, 503, 504 | `prepare_failed`, `busy`, `keys_unavailable`, `starting`, `prepare_timeout` | Try again later; `retry-after` when known. If keys cannot be checked, every request is refused: the API fails closed |
+| 500 | `internal` | An unexpected failure, never a stack trace |
+| 502, 503, 504 | `prepare_failed`, `busy`, `keys_unavailable`, `starting`, `program_upgraded`, `prepare_timeout` | Try again later; `retry-after` when known. If keys cannot be checked, every request is refused: the API fails closed. A preparation waits for the first chain read (`starting`); one past 15 s is stopped and its chain reads aborted (`prepare_timeout`) |
+
+**The order of the checks.** A request is checked for its route, method, parameters, body and the preparation limits
+before the key's quota is counted; the key's check is the last step before the work. So a request refused for any of
+those reasons does not spend quota. A request with no key, or a malformed one, counts against a small shared limit of
+its own.
 
 ## Limits [PROP]
 
@@ -104,20 +112,35 @@ Then decode the bytes, **summarise them yourself** with the SDK, sign in your ow
 | Daily quota | Set per key by the team (10,000 requests a UTC day unless agreed otherwise), counted on every request the key passes |
 | Per key | 60 requests a minute |
 | Per client address | 120 requests a minute |
+| Per network (an IPv4 /24, an IPv6 /48) | 600 requests a minute |
+| Requests without a valid-looking key | 120 a minute, all clients together |
 | Join preparations | 10 a minute per key; 20 a minute and 2 at once across all keys (each is a simulation on the chain) |
-| All keys together | 1,200 requests a minute |
+| All accepted requests together | 1,200 a minute, and at most 150 key checks a second |
+
+Each client address is counted as a salted hash in memory for about a minute (an IPv6 address by its /64), never
+written to disk or to a log.
 
 The values are working values, sized for the shared server; they may change before publication.
 
 ## What Brot keeps
 
 Per key: its id, its SHA-256, its daily quota, who in the team issued or revoked it and when, and the holder's label
-and optional contact (never an email). Per key and UTC day: a request count, kept 90 days. No address, path, parameter
-or wallet is recorded. A holder's label and contact are erased on request, and 90 days after their last key is revoked.
+and optional contact (never an email, until the founders decide otherwise [PROP]). Per key and UTC day: a request count,
+kept 90 days. No address, path, parameter or wallet is recorded. A holder's label and contact are erased on request
+(once none of their keys is active), and 90 days after their last key is revoked: at once from our file; our host's own
+server backups keep a copy up to 30 days more. To see, correct or erase what we keep: privacy@brot.markets, answered
+within 15 days. The full notice: the Privacy Policy's section for key holders, and the key holders' terms, sent before
+your key.
+
+**Who else sees a request.** Cloudflare carries every request to our server and sees it as it passes, including the
+`Authorization` header and a preparation's body. A preparation's wallet address and terms go to our RPC provider, which
+reads Solana for us and runs the simulation. Neither is told anything else by us.
 
 ## For operators only
 
 The API is switched off by `API_KEYS_ENABLED` (on only when exactly `on`) in the read API's unit, and the ledger's
-key file and routes by `LEDGER_KEYS_ENABLED`. While off, every path under `/api/v1/keyed` answers exactly as any
+key file and routes by `LEDGER_KEYS_ENABLED`. On, both need the shared secret by which the API and the ledger prove each
+other (`API_KEYS_SECRET_FILE`, `LEDGER_KEYS_SECRET_FILE`), and the API also needs Cloudflare's client address and the
+tunnel secret; without them the API refuses to start and the ledger mounts no key route. While off, every path under `/api/v1/keyed` answers exactly as any
 unknown path (404 for GET and HEAD, the API's 405 for other methods), byte for byte: nothing tells a scanner the API
 exists. Issuing, rotating, revoking, a leaked key, the purge and the flip: `deploy/vps/runbooks/api-keys.md`.
