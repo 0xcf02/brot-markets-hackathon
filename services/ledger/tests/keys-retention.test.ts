@@ -16,7 +16,7 @@ import { mountKeys } from "../src/keys/mount";
 import { parseKeyRequest } from "../src/keys/request";
 import { purgeKeys } from "../src/keys/usage";
 import { parseRequest, requestText } from "../src/panel/request";
-import { HASH, hex, NOW, TOKEN, world } from "./keys-kit";
+import { HASH, hex, NOW, SECRET, TOKEN, world } from "./keys-kit";
 
 describe("the ledger's API keys, kept and switched", () => {
   test("the purge drops day counts past 90 days and the names of holders revoked 90 days ago", async () => {
@@ -57,9 +57,19 @@ describe("the ledger's API keys, kept and switched", () => {
         recordSigners: [],
         voucherAuthority: null,
       };
-      expect(mountKeys({ ...config, keysEnabled: false })).toEqual({ store: null, mounted: [], domain: [] });
+      const none = { store: null, mounted: [], domain: [] };
+      expect(mountKeys({ ...config, keysEnabled: false, keysSecret: SECRET })).toEqual(none);
       expect(existsSync(join(dir, "keys.sqlite"))).toBe(false);
-      const on = mountKeys({ ...config, keysEnabled: true });
+      // On without the secret: fail closed, no file, no route, the missing setting named (the fix round).
+      const lines: Record<string, unknown>[] = [];
+      expect(mountKeys({ ...config, keysEnabled: true, keysSecret: null }, { log: (l) => lines.push(l) })).toEqual(
+        none,
+      );
+      expect(existsSync(join(dir, "keys.sqlite"))).toBe(false);
+      expect(lines).toEqual([
+        { event: "keys-refused", error: "LEDGER_KEYS_ENABLED is on but LEDGER_KEYS_SECRET_FILE is not set" },
+      ]);
+      const on = mountKeys({ ...config, keysEnabled: true, keysSecret: SECRET });
       expect(on.mounted.map((m) => m.prefix)).toEqual(["/internal/v1/panel/keys/", "/v1/keys/"]);
       expect(existsSync(join(dir, "keys.sqlite"))).toBe(true);
       on.store?.close();

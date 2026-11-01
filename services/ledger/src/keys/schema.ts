@@ -7,8 +7,10 @@
  *          revocation can erase them; the requests per key per UTC day (no address, path, parameter or wallet); and
  *          each verified request's nonce until its window has passed, so a restart never lets a signed text apply
  *          twice. Not in the nightly backup (domains.ts's DOMAIN_FILES is not this lane's): losing the file refuses
- *          every key until the team issues new ones [PROP]. Opened only when LEDGER_KEYS_ENABLED is `on`.
- * Version: 0.1.0
+ *          every key until the team issues new ones [PROP]; the host's own 30-day server backups do copy it, so an
+ *          erased label or contact leaves this file at once and those copies up to 30 days later. Opened only when
+ *          LEDGER_KEYS_ENABLED is `on` and LEDGER_KEYS_SECRET_FILE is set (keys/mount.ts).
+ * Version: 0.1.1 (the fix round: the host's backups named)
  * Sprint:  38 (the open API with keys, built switched off)
  */
 import type { DomainSpec } from "../store";

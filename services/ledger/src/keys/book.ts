@@ -6,9 +6,10 @@
  *          optional contact, its daily quota), rotating it (a new id and hash for the same holder and quota, the old
  *          key revoked at that moment and pointing at its successor: no grace period [PROP]), and revoking it,
  *          optionally erasing its holder's label and contact (the WAL then checkpointed, `secure_delete` being on, so
- *          the erased bytes leave the file). A key whose id or hash is already kept is refused, so a collision never
- *          replaces a key. Pure over its store; holds no key.
- * Version: 0.1.0
+ *          the erased bytes leave the file at once; the host's own 30-day backups keep a copy up to 30 days more; an
+ *          erase is refused while the holder still has another active key: the fix round). A key whose id or hash is
+ *          already kept is refused, so a collision never replaces a key. Pure over its store; holds no key.
+ * Version: 0.2.0 (the fix round: no erase while another key of the holder is active)
  * Sprint:  38 (the open API with keys, built switched off)
  */
 import { REQUEST_AHEAD, REQUEST_SECONDS } from "../panel/request";
@@ -129,6 +130,10 @@ export function revokeKey(
     > | null;
     if (row === null) throw new KeysRefused(`no key ${r.subject}`);
     if (row.revoked_at !== null && !p.erase) throw new KeysRefused(`the key ${r.subject} is already revoked`);
+    // An erase only once no other key of the holder answers (the fix round): an active key never loses its holder.
+    const other = "SELECT 1 FROM api_keys WHERE holder_id = ? AND revoked_at IS NULL AND key_id != ?";
+    if (p.erase && store.db.query(other).get(row.holder_id, r.subject))
+      throw new KeysRefused("the holder still has an active key: revoke it first, then erase");
     if (row.revoked_at === null)
       store.db.run("UPDATE api_keys SET revoked_at = ?, revoked_by = ? WHERE key_id = ?", [
         ...[now, operatorOf(r.wallet), r.subject],

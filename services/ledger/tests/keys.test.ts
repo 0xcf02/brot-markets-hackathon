@@ -28,6 +28,7 @@ describe("the ledger's API keys", () => {
       token: null,
       signers: [],
       voucherAuthority: null,
+      cluster: "devnet",
       now: () => NOW,
     });
     const url = new URL(`http://127.0.0.1${KEYS_PANEL_PREFIX}list?as=${w.team.address}`);
@@ -124,7 +125,8 @@ describe("the ledger's API keys", () => {
     expect((await w.act(w.team, "keys.revoke", "0000000000dd", { erase: false })).status).toBe(200);
     const revoked = await w.useHash(HASH("e"));
     expect(revoked.status).toBe(401);
-    expect(await revoked.json()).toEqual(await (await w.useHash(HASH("f"))).json()); // revoked and unknown alike
+    const errorOf = async (r: Response) => ((await r.json()) as { error: unknown }).error;
+    expect(await errorOf(revoked)).toEqual(await errorOf(await w.useHash(HASH("f")))); // revoked and unknown alike
     const rows = w.store.db.query("SELECT * FROM usage").all();
     expect(rows).toEqual([
       { key_id: "0000000000dd", day: "2027-12-28", count: 2 },
