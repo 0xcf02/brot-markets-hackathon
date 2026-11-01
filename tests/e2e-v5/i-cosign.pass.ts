@@ -13,7 +13,7 @@ import { addr, newMint, on, record, step } from "./kit";
 import { readCampaign } from "./money";
 import { SUPPLY, TARGET } from "./open-flow";
 import { shoot } from "./shoot";
-import { box, connect, metaOf, openAs } from "./ui";
+import { actSheet, box, connect, metaOf, openAs } from "./ui";
 
 const J = "4.2 co-creator (path B)";
 test.skip(!on, "the V1 switches are off in this run");
@@ -32,11 +32,14 @@ test("a co-created opening signed by the project, then by the KOL at /open/cosig
     await page.waitForTimeout(1_500);
     await shoot(page, J, "co-creator fields", { resize: false });
     const before = w.sent.length;
-    await page.getByRole("button", { name: /^Create it/ }).click({ force: true });
-    for (let i = 0; i < 60 && w.sent.length === before; i++) await page.waitForTimeout(500);
+    await actSheet(page, w, /^Create it/);
     await page.waitForTimeout(3_000);
     await page.getByRole("button", { name: "Prepare the opening" }).click({ force: true });
-    await page.getByRole("button", { name: "Sign it in your wallet" }).click({ force: true });
+    await shoot(page, J, "the opening prepared", { resize: false });
+    await page
+      .getByRole("button", { name: /Sign it in your wallet|Sign with the wallet/ })
+      .last()
+      .click({ force: true });
     await expect(page.getByText(/Send this link to the co-creator/)).toBeVisible({ timeout: 60_000 });
     await shoot(page, J, "the link to send", { resize: false });
     link = /(\/open\/cosign[^\s"'<]*)/.exec(await page.content())?.[1]?.replace(/&amp;/g, "&") ?? "";

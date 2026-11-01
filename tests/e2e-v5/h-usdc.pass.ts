@@ -45,7 +45,7 @@ const joinUsdc = async (
 ) => {
   const ix = await B.buildJoinCampaign({
     ...{ baker: await signer(who), campaign: campaign as Address, metricAccount: mint as Address, side, amount },
-    ...{ minReturnBps: 0, expectedEntryTotal: 0n, joinIndex: index, maxTurboLamports: 0n },
+    ...{ minReturnBps: 0, expectedEntryTotal: expected, joinIndex: index, maxTurboLamports: 0n },
     usdc: { mint: world.usdcMint as Address },
   });
   return send(via, await signer(who), [ix]);
@@ -104,7 +104,7 @@ test("a USDC campaign from the box to the escrow", async ({ page }) => {
   await step(J, "baker-no NO 20 USDC and baker-turbo on both sides (SDK)", async () => {
     expectOk(await joinUsdc("baker-no", c.address, c.mint, Side.No, 20n * USD), "baker-no");
     expectOk(await joinUsdc("baker-turbo", c.address, c.mint, Side.Yes, 5n * USD), "baker-turbo YES");
-    expectOk(await joinUsdc("baker-turbo", c.address, c.mint, Side.No, 5n * USD, 1), "baker-turbo NO");
+    expectOk(await joinUsdc("baker-turbo", c.address, c.mint, Side.No, 5n * USD, 1, rpc, 5n * USD), "baker-turbo NO");
   });
   await step("RT-6", "a USDC join through the relay while the USDC switch is off", async () => {
     await setUsdcSwitch(false);
