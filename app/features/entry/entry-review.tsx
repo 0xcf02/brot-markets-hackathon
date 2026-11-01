@@ -29,6 +29,8 @@ export type ReviewFacts = {
   campaignId: string;
   feeBps: number;
   creatorShareBps: number;
+  /** A house campaign: `creatorShareBps` is Brot's house share (Sprint 36). */
+  house?: boolean;
   oneSidedFeeBps: number;
   /** The campaign's prize, for the estimate of what finalize would pay. */
   prizeLamports: bigint;

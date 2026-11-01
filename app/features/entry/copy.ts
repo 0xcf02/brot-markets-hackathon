@@ -31,8 +31,11 @@ export const NOTICES = {
   largeEntry: "Your own entry counts in the pot: the more you put on a side, the lower that side's return per 1.",
   largeEntryNumbers: (small: string, mine: string) =>
     `Est. ${small} per 1 for a minimum entry, ${mine} per 1 with yours.`,
-  fee: (feeBps: number, creatorShareBps: number) =>
-    `Brot keeps ${pct(feeBps)} of the losing side. ${creatorShareBps > 0 ? `The creator gets ${pct(creatorShareBps)} of the entries.` : "This campaign has no creator share."}`,
+  /** `house`: a house campaign, whose recorded share is Brot's house share (collect_fee), not a creator's (Sprint 36). */
+  fee: (feeBps: number, creatorShareBps: number, house = false) =>
+    house
+      ? `Brot keeps ${pct(feeBps)} of the losing side, and its house share of ${pct(creatorShareBps)} of the entries: a house campaign has no creator.`
+      : `Brot keeps ${pct(feeBps)} of the losing side. ${creatorShareBps > 0 ? `The creator gets ${pct(creatorShareBps)} of the entries.` : "This campaign has no creator share."}`,
   oneSided: (oneSidedFeeBps: number) =>
     `If only one side has entries when they close, or the losing side is too small to pay the fees, every entry is refunded: the first wallet in full, the others less ${pct(oneSidedFeeBps)}.`,
   devnet: "Solana devnet: entries use test SOL, which has no real value. The program is not audited yet.",
@@ -84,7 +87,10 @@ export const PANEL = {
  */
 export const LOCK_LINES = [
   ["Your entry stays locked until the campaign ends.", "You cannot take it out before then."],
-  ["Payouts go to your wallet after the result is read;", "on devnet that is not automatic yet, and no time is promised."],
+  [
+    "Payouts go to your wallet after the result is read;",
+    "on devnet that is not automatic yet, and no time is promised.",
+  ],
 ] as const;
 
 /** A notice's lead and the rest, split after its first colon so the lead can be bold; the words do not change. */
@@ -116,6 +122,7 @@ export const SHEET = {
   payouts: "How payouts work",
   feeTile: "of the losing side to Brot",
   creatorTile: "of the entries to the creator",
+  houseTile: "of the entries to Brot, its house share",
   refunds: "Refunds:",
   details: "Transaction details",
   soFar: "Your entry so far",

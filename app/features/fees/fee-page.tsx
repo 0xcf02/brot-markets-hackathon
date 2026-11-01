@@ -44,7 +44,7 @@ const Rows = ({ rows }: { rows: [string, string, boolean?][] }) => (
 );
 
 function Example() {
-  const { noPrize, withPrize, partner } = splitExamples();
+  const { noPrize, withPrize, house } = splitExamples();
   return (
     <Card as="section" aria-labelledby="fees-example" className="space-y-3 p-4" data-perch="fees-example">
       <h2 id="fees-example" className="t-section">
@@ -65,7 +65,9 @@ function Example() {
         {FEES.withPrize(solText(withPrize.prize), solText(withPrize.winners), perOne(withPrize.perOneMilli))}
       </p>
       <p className="m-0 text-xs text-muted">{FEES.prizeSize}</p>
-      <p className="m-0 text-sm">{FEES.partner(solText(partner.winners), perOne(partner.perOneMilli))}</p>
+      <p className="m-0 text-sm">
+        {FEES.house(RATES.houseShareBps, solText(house.winners), perOne(house.perOneMilli))}
+      </p>
       <p className="m-0 text-xs text-muted">{FEES.exampleNote}</p>
     </Card>
   );

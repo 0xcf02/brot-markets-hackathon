@@ -4,15 +4,15 @@
  *          counted (the SDK's number), the rents, the notices a baker reads before signing, and one button that fits
  *          the wallet: connect, devnet faucet, paused, waiting for a fresh price, or "Review entry". Nothing here signs:
  *          the review and the signature are use-entry-flow.ts's, behind the SDK's preparation (A-3).
- * Version: 0.3.0 (Sprint 34: Turbo, the added prizes in the pot; 0.2.0, Sprint 11 review: the button in entry-action.tsx; "Check again"; a link's side labelled too)
- * Sprint:  11 (site: campaign page and entry); 34
+ * Version: 0.3.1 (Sprint 36: a house campaign's share said as Brot's; 0.3.0, Sprint 34: Turbo, the added prizes)
+ * Sprint:  11 (site: campaign page and entry); 34; 36
  */
 "use client";
 
 import { useEffect, useRef, useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
 
-import { OperatingLevel, formatUtc } from "@/lib/brot";
+import { OperatingLevel, formatUtc, houseOpening } from "@/lib/brot";
 import { CLUSTER } from "@/lib/config";
 import { useInstalledWallet } from "@/features/wallet/use-installed-wallet";
 import { useSolBalance } from "@/features/wallet/use-sol-balance";
@@ -117,6 +117,7 @@ export function EntryPanel({
     campaignId: c.id.toString(),
     feeBps: c.feeBps,
     creatorShareBps: c.creatorShareBps,
+    house: houseOpening(c),
     oneSidedFeeBps: c.oneSidedFeeBps,
     prizeLamports: c.prizeLamports + c.sponsorPrizeLamports,
     fromLink,
@@ -164,6 +165,7 @@ export function EntryPanel({
         folded
         feeBps={c.feeBps}
         creatorShareBps={c.creatorShareBps}
+        house={facts.house}
         oneSidedFeeBps={c.oneSidedFeeBps}
         large={large}
       />

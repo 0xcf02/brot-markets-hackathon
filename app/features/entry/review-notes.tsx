@@ -3,9 +3,10 @@
  *          word with its lead in bold: "Before you enter", in view, as a list (the lock in L-03's two sentences; the
  *          public-entries line before a wallet's first entry in a campaign; devnet; the warning when this browser keeps
  *          no record), then "How payouts work", folded: the fee and the creator's share as two figures (their sentence
- *          for screen readers), the estimate, a large entry and the refunds. notices/registry.ts names this file.
- * Version: 0.1.0
- * Sprint:  11 (site: campaign page and entry), the sheet's redesign
+ *          for screen readers), the estimate, a large entry and the refunds. notices/registry.ts names this file. A
+ *          house campaign's share is said as Brot's (Sprint 36, lane s36f1).
+ * Version: 0.1.1 (Sprint 36: the house share; 0.1.0, the sheet's redesign)
+ * Sprint:  11 (site: campaign page and entry), the sheet's redesign; 36
  */
 import type { ReactNode } from "react";
 import { ChevronDown, Eye, FlaskConical, Lock, Timer, TriangleAlert } from "lucide-react";
@@ -33,7 +34,7 @@ const ICON = "size-3.5";
 export function ReviewNotes({
   facts,
 }: {
-  facts: Pick<ReviewFacts, "feeBps" | "creatorShareBps" | "oneSidedFeeBps" | "firstEntry" | "persists">;
+  facts: Pick<ReviewFacts, "feeBps" | "creatorShareBps" | "oneSidedFeeBps" | "firstEntry" | "persists" | "house">;
 }) {
   return (
     <>
@@ -60,10 +61,10 @@ export function ReviewNotes({
             </div>
             <div>
               <b>{pct(facts.creatorShareBps)}</b>
-              <span>{SHEET.creatorTile}</span>
+              <span>{facts.house ? SHEET.houseTile : SHEET.creatorTile}</span>
             </div>
           </div>
-          <p className="sr-only">{NOTICES.fee(facts.feeBps, facts.creatorShareBps)}</p>
+          <p className="sr-only">{NOTICES.fee(facts.feeBps, facts.creatorShareBps, facts.house)}</p>
           <div className="er-rules">
             <p>
               <Lead text={leadOf(NOTICES.estimate)} />
