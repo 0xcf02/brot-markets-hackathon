@@ -11,6 +11,7 @@ import { join } from "node:path";
 
 import type { Page } from "@playwright/test";
 
+import { RELAY_URL } from "../../scripts/e2e-v5/ports";
 import { DIR, record, world } from "./kit";
 
 const LOCAL = new Set(["localhost", "127.0.0.1"]);
@@ -29,9 +30,9 @@ export async function guard(page: Page, journey: string) {
     );
     return route.abort("blockedbyclient");
   });
-  // The relay's refusals (a JSON-RPC error from 127.0.0.1:4306): the method and the error, never the parameters.
+  // The relay's refusals (a JSON-RPC error from the relay's port): the method and the error, never the parameters.
   page.on("response", async (response) => {
-    if (!response.url().startsWith("http://127.0.0.1:4306")) return;
+    if (!response.url().startsWith(RELAY_URL)) return;
     const body = await response.text().catch(() => "");
     if (!body.includes('"error"')) return;
     const method = /"method":"(\w+)"/.exec(response.request().postData() ?? "")?.[1] ?? "?";

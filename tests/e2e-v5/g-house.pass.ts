@@ -2,7 +2,7 @@
  * Purpose: the house opener's campaign (flows document §3.12, §5.11; Sprint 36 lane s36b; red team item RT-5): the
  *          campaign the house-opener service opened on its schedule, found on-chain, entered 6 SOL YES and 4 SOL NO (the
  *          fee page's worked example), its mint burned so it resolves YES, the clock past its window, the keeper's
- *          settlement; what the YES winner received against the fee page's example (9.5 SOL, or 9.6).
+ *          settlement; what the YES winner received against the fee page's house example (9.5 SOL since lane s36f1).
  * Version: 0.1.0
  * Sprint:  36 (pre-beta verification), lane s36b
  */

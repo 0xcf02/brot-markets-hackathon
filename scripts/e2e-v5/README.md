@@ -1,7 +1,8 @@
 # The local v5 stack and its pre-beta pass (Sprint 36, lane s36b)
 
 The v5 program, its services and the site, together, on this machine only. Nothing listens beyond `127.0.0.1`, every
-port is in 4300 to 4309, and the stack's systemd unit lets no packet in or out but loopback (`IPAddressDeny=any`,
+port is in 4300 to 4309 (or the ten from `E2E_PORT_BASE`, with the unit `bt-<E2E_LANE>-stack`: lane s36f1 ran
+`E2E_PORT_BASE=4310 E2E_LANE=s36f1`, each port below plus 10), and the stack's systemd unit lets no packet in or out but loopback (`IPAddressDeny=any`,
 `IPAddressAllow=localhost`: the kernel drops the rest). No devnet, no mainnet, no Hermes, no Umami, no Discord.
 
 | Port       | What                                                                                                                            |

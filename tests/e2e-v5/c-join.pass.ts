@@ -2,13 +2,14 @@
  * Purpose: journey 5.2, the baker (flows document §5.2 and §3.4, §3.6, §3.9; Sprint 36 lane s36b): entries through the
  *          campaign page's entry panel on YES and on NO, with and without Turbo, on every campaign the creators opened;
  *          a voucher loaded by the voucher authority (the SDK: the panel's batch needs a week's Crumbs) and spent with
- *          "Pay with a voucher". Each entry's money: the baker's debit = the amount + its Turbo (`turboSurcharge` at the
- *          campaign's own rate) + each created account's rent + the fee; then each vault against its books.
- * Version: 0.1.0
- * Sprint:  36 (pre-beta verification), lane s36b
+ *          "Pay with a voucher" on the site, through the relay (since lane s36f1, with no SDK fallback). Each entry's
+ *          money: the baker's debit = the amount + its Turbo (`turboSurcharge` at the campaign's own rate) + each
+ *          created account's rent + the fee; then each vault against its books.
+ * Version: 0.2.0 (Sprint 36 lane s36f1: the voucher through the site only; 0.1.0, lane s36b)
+ * Sprint:  36 (pre-beta verification), lanes s36b and s36f1
  */
 import { expect, test, type Page } from "@playwright/test";
-import { Side, turboSurcharge, voucherAddress } from "@brot/sdk/read";
+import { turboSurcharge, voucherAddress } from "@brot/sdk/read";
 import * as B from "@brot/sdk/tx";
 
 import { expectOk } from "../../scripts/validator/rpc";
@@ -81,15 +82,18 @@ test("a voucher loaded by its authority, spent with Pay with a voucher", async (
     expectOk(await act("voucher-authority", [ix]), "voucher_load");
     remember("voucher", { address: await voucherAddress(baker as never, 1n), baker });
   });
-  await step(J, "Pay with a voucher on the Loaf, NO", async () => {
+  // Sprint 36 lane s36f1: through the site only. The relay now carries the voucher list (F1), so no SDK fallback: a
+  // voucher the page does not offer is a failure of this journey.
+  await step(J, "Pay with a voucher on the Loaf, NO (the site, through the relay)", async () => {
     const w = await openAs(page, "baker-voucher", J, `/c/${loaf.id}`);
     await connect(page, entryPanel(page));
-    await page.waitForTimeout(3_000);
-    const voucher = page.getByText("Pay with a voucher").first();
-    await expect(voucher).toBeVisible();
-    await entryPanel(page).getByRole("button", { name: /^NO/ }).first().click({ force: true });
+    const box = page.getByTestId("voucher-entry");
+    await expect(box).toBeVisible({ timeout: 30_000 });
+    await expect(box.getByRole("heading", { name: "Pay with a voucher" })).toBeVisible();
+    await expect(box.getByLabel("Voucher")).toContainText("0.5");
+    await box.getByRole("radio", { name: "NO" }).check({ force: true });
     await shoot(page, J, "voucher offered", { resize: false });
-    await actSheet(page, w, /Pay with a voucher|Review/);
+    await actSheet(page, w, /Review the entry on NO/, box);
     await shoot(page, J, "voucher spent");
     const meta = await metaOf(w.sent.at(-1)!);
     const rents = await rentsOf(meta.created, "voucher join");
@@ -100,19 +104,10 @@ test("a voucher loaded by its authority, spent with Pay with a voucher", async (
       got: -meta.delta(baker),
     });
     const c = (await readCampaign(loaf.address))!;
+    if (c.voucherNo !== SOL / 2n) throw new Error(`the Loaf's voucher NO is ${c.voucherNo}, not the voucher's 0.5 SOL`);
     await vaultBooks(loaf.address, "Loaf after the voucher");
     remember("voucherSpent", true);
-    return `voucher NO ${c.voucherNo} lamports`;
+    return `voucher NO ${c.voucherNo} lamports, through the site`;
   });
-  if (state().voucherSpent !== true)
-    await step(J, "fallback: the voucher spent by the SDK (user_join_with_voucher, NO on the Loaf)", async () => {
-      const ix = await B.buildJoinWithVoucher({
-        ...{ baker: await signer("baker-voucher"), campaign: loaf.address, metricAccount: loaf.mint, nonce: 1n },
-        ...{ loader: addr("voucher-authority") as never, side: Side.No, minReturnBps: 0, expectedEntryTotal: 0n },
-        joinIndex: 0,
-      });
-      expectOk(await act("baker-voucher", [ix]), "user_join_with_voucher");
-      await vaultBooks(loaf.address, "Loaf after the voucher (SDK)");
-    });
   record(J, "journey ran", "works");
 });

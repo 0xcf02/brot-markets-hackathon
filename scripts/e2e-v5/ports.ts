@@ -1,26 +1,34 @@
 /**
- * Purpose: the v5 stack's ports and folders (Sprint 36 lane s36b): every listener on 127.0.0.1 in 4300 to 4309, one
- *          port each (the other orchestrator uses 4290 to 4299 and the shared server 42xx, never bound here), the site's
+ * Purpose: the v5 stack's ports and folders (Sprint 36 lane s36b): every listener on 127.0.0.1 in ten ports from
+ *          `E2E_PORT_BASE` (4300 to 4309 by default; lane s36f1 runs it at 4310), one port each (the other
+ *          orchestrator uses 4290 to 4299 and the shared server 42xx, never bound here), the site's
  *          one origin (the relay's CORS and the admin panel's signed message name it), and where a run keeps its keys,
  *          data and screenshots (`~/.cache/bt-qa/<run>/`, never the repository).
- * Version: 0.1.0
- * Sprint:  36 (pre-beta verification), lane s36b
+ * Version: 0.2.0 (lane s36f1: the base from E2E_PORT_BASE; 0.1.0, lane s36b)
+ * Sprint:  36 (pre-beta verification), lanes s36b and s36f1
  */
 import { homedir } from "node:os";
 import { join } from "node:path";
 
+/** The first of the stack's ten ports: 4300 (lane s36b) unless `E2E_PORT_BASE` names another, 4000 to 4990. */
+export const BASE = (() => {
+  const raw = process.env.E2E_PORT_BASE ?? "4300";
+  if (!/^4[0-9]{2}0$/.test(raw)) throw new Error("E2E_PORT_BASE must be a multiple of 10 from 4000 to 4990");
+  return Number(raw);
+})();
+
 export const PORTS = {
-  rpc: 4300,
-  ws: 4301,
-  indexer: 4302,
-  api: 4303,
-  keeper: 4304,
-  house: 4305,
-  relay: 4306,
-  ledger: 4307,
-  site: 4308,
+  rpc: BASE,
+  ws: BASE + 1,
+  indexer: BASE + 2,
+  api: BASE + 3,
+  keeper: BASE + 4,
+  house: BASE + 5,
+  relay: BASE + 6,
+  ledger: BASE + 7,
+  site: BASE + 8,
   /** Surfpool's Studio, which 1.6.0 binds even with --no-studio. */
-  studio: 4309,
+  studio: BASE + 9,
 } as const;
 
 /** The one origin the site is opened at, from WSL and from Windows (WSL's localhost forwarding). */

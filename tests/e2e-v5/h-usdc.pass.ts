@@ -22,6 +22,7 @@ import {
 } from "@brot/sdk/read";
 import * as B from "@brot/sdk/tx";
 
+import { PORTS, RELAY_URL } from "../../scripts/e2e-v5/ports";
 import { account, connect as rpcAt, expectOk, send } from "../../scripts/validator/rpc";
 import { act, addr, keeperMode, on, record, remember, rpc, signer, state, step, travel, world } from "./kit";
 import { money, readCampaign } from "./money";
@@ -109,7 +110,7 @@ test("a USDC campaign from the box to the escrow", async ({ page }) => {
   });
   await step("RT-6", "a USDC join through the relay while the USDC switch is off", async () => {
     await setUsdcSwitch(false);
-    const sent = await joinUsdc("cocreator", c.address, c.mint, Side.No, 5n * USD, 0, rpcAt("http://127.0.0.1:4306"));
+    const sent = await joinUsdc("cocreator", c.address, c.mint, Side.No, 5n * USD, 0, rpcAt(RELAY_URL));
     await setUsdcSwitch(true);
     return sent.ok
       ? "accepted: a join into an open USDC campaign lands with USDC off (spec §5.13 line 669)"
@@ -134,7 +135,7 @@ test("a USDC campaign from the box to the escrow", async ({ page }) => {
   await new Promise((done) => setTimeout(done, 60_000));
   await step("RT-2", "a two-sided baker whose USDC account is closed: the campaign waits", async () => {
     const still = await readCampaign(c.address);
-    const health = await (await fetch("http://127.0.0.1:4304/healthz")).text();
+    const health = await (await fetch(`http://127.0.0.1:${PORTS.keeper}/healthz`)).text();
     return `campaign ${still ? `open (${Status[still.status]})` : "closed"} after 60 s of settle cycles; keeper health alerts: ${/alert/i.test(health) ? health.slice(0, 200) : "none named"}`;
   });
   await step("RT-8", "a losing baker with no USDC account: what its campaign page says", async () => {

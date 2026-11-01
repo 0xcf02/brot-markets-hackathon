@@ -4,12 +4,14 @@
  *          that entered, by correct calls, no losses and no Crumbs, and no `entered` in the API), the record, the fees
  *          (its wording read), the sponsored showcase, how it works; the Crumbs of a losing baker shown to it after it
  *          signs, and a second wallet that signs sees its own and never the first's; whether any screen offers a seeder
- *          entry or the exchange of Crumbs.
- * Version: 0.1.0
- * Sprint:  36 (pre-beta verification), lane s36b
+ *          entry or the exchange of Crumbs. Since lane s36f1 the fee page's sentences are asserted against the program's
+ *          rules (the house share, the Turbo fee, the no-entry void, who sends the payouts).
+ * Version: 0.2.0 (Sprint 36 lane s36f1: the fee page asserted; 0.1.0, lane s36b)
+ * Sprint:  36 (pre-beta verification), lanes s36b and s36f1
  */
 import { expect, test, type Page } from "@playwright/test";
 
+import { API_URL } from "../../scripts/e2e-v5/ports";
 import { vocabulary } from "./guard";
 import { addr, record, step } from "./kit";
 import { shoot } from "./shoot";
@@ -47,7 +49,7 @@ test("My entries, My campaigns, the public pages", async ({ page }) => {
     const t = await visit(page, "viewer", "/leaderboard", "leaderboard");
     const head = (await page.locator("main thead, main [role=columnheader]").allInnerTexts()).join(" ");
     if (/crumbs|lost|loss/i.test(head)) record(J, "the leaderboard's columns name Crumbs or losses", "differs", head);
-    const api = await (await page.request.get("http://127.0.0.1:4303/api/v1/leaderboard")).json();
+    const api = await (await page.request.get(`${API_URL}/api/v1/leaderboard`)).json();
     if (api.rows.some((r: Record<string, unknown>) => "entered" in r)) throw new Error("the API still sends entered");
     return `${api.rows.length} rows: ${api.rows.map((r: { points: number }) => r.points).join(",")} points`;
   });
@@ -59,13 +61,26 @@ test("My entries, My campaigns, the public pages", async ({ page }) => {
     ["/", "home after"],
   ])
     await step(J, `${path} after the settlement`, async () => (await visit(page, "viewer", path, name)).slice(0, 200));
-  await step(J, "the fee page's wording on the house share, the creator share and the no-entry refund", async () => {
-    const t = await visit(page, "viewer", "/fees", "fees wording");
-    const said = ["house", "creator share", "no entry", "refund"].map(
-      (w) => `${w}: ${new RegExp(w, "i").test(t) ? "said" : "not said"}`,
-    );
-    return said.join("; ");
-  });
+  // Lane s36f1 (item 2, D3): each sentence the program's way, asserted, not only read.
+  await step(
+    J,
+    "the fee page says what the program keeps, the house example's 9.5 SOL and who sends payouts",
+    async () => {
+      const t = await visit(page, "viewer", "/fees", "fees wording");
+      for (const words of [
+        "goes to Brot instead of a creator: the YES side splits 9.5 SOL, 1.583 per 1",
+        "The Turbo fee",
+        "Brot's part of an added prize",
+        "The principal of an entry paid with a voucher",
+        "the opening fee comes back when the void was Brot's",
+        "Brot's service sends them",
+      ])
+        if (!t.includes(words)) throw new Error(`the fee page does not say "${words}"`);
+      if (/whatever the cause|not sent automatically|no creator share/i.test(t))
+        throw new Error("the fee page still says an old rule");
+      return "house share, Turbo fee, an added prize's Brot part, a voucher's principal, the no-entry void, the keeper";
+    },
+  );
 });
 
 async function crumbsOf(page: Page, who: string) {
