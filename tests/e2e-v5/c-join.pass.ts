@@ -91,9 +91,19 @@ test("a voucher loaded by its authority, spent with Pay with a voucher", async (
     await expect(box).toBeVisible({ timeout: 30_000 });
     await expect(box.getByRole("heading", { name: "Pay with a voucher" })).toBeVisible();
     await expect(box.getByLabel("Voucher")).toContainText("0.5");
-    await box.getByRole("radio", { name: "NO" }).check({ force: true });
-    await shoot(page, J, "voucher offered", { resize: false });
-    await actSheet(page, w, /Review the entry on NO/, box);
+    // The voucher box sits under the entry panel in the sticky side column, below a 900 px window's fold, where the
+    // page cannot scroll it into view: a taller window for this act, then the window as it was.
+    const size = page.viewportSize();
+    await page.setViewportSize({ width: size?.width ?? 1440, height: 2_000 });
+    try {
+      const no = box.getByRole("radio", { name: "NO" });
+      await no.check();
+      await expect(no).toBeChecked();
+      await shoot(page, J, "voucher offered", { resize: false });
+      await actSheet(page, w, /Review the entry on NO/, box);
+    } finally {
+      if (size) await page.setViewportSize(size);
+    }
     await shoot(page, J, "voucher spent");
     const meta = await metaOf(w.sent.at(-1)!);
     const rents = await rentsOf(meta.created, "voucher join");
