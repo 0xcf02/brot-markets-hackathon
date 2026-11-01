@@ -2,9 +2,10 @@
  * Purpose: what the relay's tests share (Sprint 08): settings as the defaults give them with a fake upstream URL, a
  *          relay wired to an in-process fake upstream that records every call that reaches it and answers per method,
  *          a POST helper with Cloudflare's headers, account answers with a given owner and first byte, and wire
- *          transactions built with the kit's raw builders (the relay's tests may not import the SDK's `tx` half).
- * Version: 0.1.0
- * Sprint:  08 (indexer, API, relay and points)
+ *          transactions built with the kit's raw builders (the relay's tests may not import the SDK's `tx` half), and
+ *          the site's kit client answered by the relay (Sprint 36 lane s36f1).
+ * Version: 0.1.1 (the site's kit client through the relay)
+ * Sprint:  08 (indexer, API, relay and points); 36
  */
 import {
   address,
@@ -12,6 +13,7 @@ import {
   blockhash,
   compileTransaction,
   createNoopSigner,
+  createSolanaRpc,
   createTransactionMessage,
   getBase64Decoder,
   getBase64EncodedWireTransaction,
@@ -100,3 +102,14 @@ export const ix = (program: string, first: number): Instruction => ({
   accounts: [],
   data: Uint8Array.of(first, 0, 0, 0),
 });
+
+/**
+ * The kit client the site builds (`createSolanaRpc`), its HTTP transport answered by `relay` instead of the network:
+ * the bytes it posts are the kit's own, bigints written as JSON numbers. `restore()` puts the global fetch back.
+ */
+export function siteRpc(relay: (request: Request) => Promise<Response>) {
+  const real = globalThis.fetch;
+  globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) =>
+    relay(new Request(url, init))) as typeof fetch;
+  return { rpc: createSolanaRpc("http://relay.test/rpc"), restore: () => (globalThis.fetch = real) };
+}

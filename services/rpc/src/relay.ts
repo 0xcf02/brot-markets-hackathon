@@ -153,7 +153,12 @@ function handler(
       d.count?.("upstream-error");
       return reply({ jsonrpc: "2.0", id, error: answer.error });
     }
-    const result = spec.kind === "account" ? cut(answer.result, programData) : answer.result;
+    const result =
+      spec.kind === "account"
+        ? cut(answer.result, programData)
+        : spec.kind === "list"
+          ? cutList(answer.result)
+          : answer.result;
     if (key && !programData && (spec.kind === "rent" || allCacheable(result)))
       d.cache.set(key, result, spec.kind === "rent" ? 60_000 : d.config.cacheMs);
     d.count?.(call.method);
@@ -167,6 +172,12 @@ function cut(result: unknown, programData: boolean): unknown {
   if (!r || typeof r !== "object" || !("value" in r)) return result;
   const one = (info: unknown) => (programData ? servedProgramData : served)(info as AccountInfo);
   return { ...r, value: Array.isArray(r.value) ? r.value.map(one) : one(r.value) };
+}
+
+/** A list's accounts cut by owner as well (the program's own come back whole); an answer that is no list lists none. */
+function cutList(result: unknown): unknown {
+  if (!Array.isArray(result)) return [];
+  return result.map((item: { account?: AccountInfo } | null) => ({ ...item, account: served(item?.account ?? null) }));
 }
 
 const allCacheable = (result: unknown) => {

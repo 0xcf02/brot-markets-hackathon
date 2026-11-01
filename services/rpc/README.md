@@ -1,7 +1,7 @@
 # brot-rpc, the `/rpc` relay (Sprint 08)
 
 The only path from a browser or the app to a paid RPC account (TP §3.5, T14; A-5: no client holds a key). It relays
-one JSON-RPC 2.0 call per POST, and only the calls Brot's clients make: the eleven methods of
+one JSON-RPC 2.0 call per POST, and only the calls Brot's clients make: the twelve methods of
 `docs/technical/relay-allowlist.md`, the trace of Sprints 11 to 19, with the arguments the trace saw. It runs on
 `127.0.0.1:4202`, behind the tunnel's `/rpc` route, with its own unit (`deploy/vps/brot-rpc.service`), its own
 identity and its own provider account, so `/rpc` traffic can never starve the keeper or the read API.
@@ -14,8 +14,10 @@ identity and its own provider account, so `/rpc` traffic can never starve the ke
 1. **The body:** at most 8 KB (`RELAY_BODY_MAX`); a batch (a JSON array) is refused.
 2. **The method:** one of `getAccountInfo`, `getMultipleAccounts`, `getBalance`, `getBlockHeight`,
    `getLatestBlockhash`, `getMinimumBalanceForRentExemption`, `getSignatureStatuses`, `getSignaturesForAddress`,
-   `getTransaction`, `simulateTransaction`, `sendTransaction`. Every subscription, `getProgramAccounts` and the rest
-   are refused before the upstream sees them.
+   `getTransaction`, `simulateTransaction`, `sendTransaction`, and since Sprint 36 `getProgramAccounts` in the site's
+   two shapes only (`src/program-accounts.ts`: a campaign's added prizes and a wallet's vouchers, the SDK's
+   `accountFilters` and one 32-byte memcmp at offset 3; any other shape refused). Every subscription and the rest are
+   refused before the upstream sees them.
 3. **The arguments** (`src/allowlist.ts`): addresses and signatures in base58, at most 100 accounts and 16 statuses per
    call, `limit` up to 1,000, the options the trace used and no other (`simulateTransaction`'s `accounts` option, which
    would return any account's data, is refused), base64 for accounts and transactions, `json` for `getTransaction`;

@@ -39,10 +39,11 @@ describe("brot-rpc refuses what Brot's clients never send", () => {
     expect(r.calls).toEqual([]);
   });
 
-  test("a method off the allowlist, subscriptions and getProgramAccounts included", async () => {
+  // getProgramAccounts is carried in the site's two shapes only since Sprint 36 (program-accounts.test.ts).
+  test("a method off the allowlist, subscriptions included", async () => {
     const r = setup();
     for (const method of [
-      "getProgramAccounts",
+      "programSubscribe",
       "accountSubscribe",
       "requestAirdrop",
       "getRecentPrioritizationFees",
