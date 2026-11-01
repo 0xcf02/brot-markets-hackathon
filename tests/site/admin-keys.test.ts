@@ -3,18 +3,20 @@
  *          shape the read API reads and the hash the API and the ledger compute (32 random bytes, never twice the
  *          same); the request text the browser writes for each act is the very text the ledger's keys/request.ts
  *          accepts, and, signed by a record signer, issues, rotates and revokes through the ledger's real routes, the
- *          ledger keeping the hash only. Filter: `bun test tests/ -t "panel's Keys page"`.
- * Version: 0.1.0
+ *          ledger keeping the hash only; since the fix round, the text names the cluster, the browser's email rule is
+ *          the ledger's, and an erase waits while the holder has another active key. Filter:
+ *          `bun test tests/ -t "panel's Keys page"`.
+ * Version: 0.2.0 (the fix round)
  * Sprint:  38 (the open API with keys, built switched off)
  */
 import { describe, expect, test } from "bun:test";
 import { generateKeyPairSigner, getBase58Decoder, signBytes } from "@solana/kit";
 
 import { keyHashOf, makeKey } from "../../app/features/admin/keys/key-gen";
-import { canonical, keyRequestText } from "../../app/features/admin/keys/request-text";
-import { KeysListSchema } from "../../app/features/admin/keys/schema";
+import { canonical, keyRequestText, looksLikeEmail as appEmail } from "../../app/features/admin/keys/request-text";
+import { KeysListSchema, otherActive, type KeyView } from "../../app/features/admin/keys/schema";
 import { keyHash, presentedKey } from "../../services/api/src/keyed/key";
-import { parseKeyRequest } from "../../services/ledger/src/keys/request";
+import { looksLikeEmail as ledgerEmail, parseKeyRequest } from "../../services/ledger/src/keys/request";
 import { createKeyPanelRoutes, KEYS_PANEL_PREFIX } from "../../services/ledger/src/keys/routes";
 import { KEYS } from "../../services/ledger/src/keys/schema";
 import { canonical as ledgerCanonical } from "../../services/ledger/src/records";
@@ -45,7 +47,7 @@ describe("the panel's Keys page", () => {
       keyof typeof payloads,
       (typeof payloads)[keyof typeof payloads],
     ][]) {
-      const text = keyRequestText({ act, wallet, subject: "00000000aaaa", payload });
+      const text = keyRequestText({ act, wallet, cluster: "devnet", subject: "00000000aaaa", payload });
       expect(parseKeyRequest(text)).toMatchObject({ purpose: `keys.${act}`, wallet, subject: "00000000aaaa" });
       expect(canonical(payload)).toBe(ledgerCanonical(payload));
     }
@@ -59,6 +61,7 @@ describe("the panel's Keys page", () => {
       token: TOKEN,
       signers: [team.address],
       voucherAuthority: null,
+      cluster: "devnet",
       now: () => Math.floor(Date.now() / 1_000),
     });
     const call = async (path: string, body?: unknown) => {
@@ -80,7 +83,15 @@ describe("the panel's Keys page", () => {
       (
         await call(
           "issue",
-          await signed(keyRequestText({ act: "issue", wallet: team.address, subject: first.keyId, payload: issue })),
+          await signed(
+            keyRequestText({
+              act: "issue",
+              wallet: team.address,
+              cluster: "devnet",
+              subject: first.keyId,
+              payload: issue,
+            }),
+          ),
         )
       ).status,
     ).toBe(200);
@@ -90,7 +101,15 @@ describe("the panel's Keys page", () => {
       (
         await call(
           "rotate",
-          await signed(keyRequestText({ act: "rotate", wallet: team.address, subject: first.keyId, payload: rotate })),
+          await signed(
+            keyRequestText({
+              act: "rotate",
+              wallet: team.address,
+              cluster: "devnet",
+              subject: first.keyId,
+              payload: rotate,
+            }),
+          ),
         )
       ).status,
     ).toBe(200);
@@ -99,7 +118,13 @@ describe("the panel's Keys page", () => {
         await call(
           "revoke",
           await signed(
-            keyRequestText({ act: "revoke", wallet: team.address, subject: next.keyId, payload: { erase: true } }),
+            keyRequestText({
+              act: "revoke",
+              wallet: team.address,
+              cluster: "devnet",
+              subject: next.keyId,
+              payload: { erase: true },
+            }),
           ),
         )
       ).status,
@@ -115,5 +140,16 @@ describe("the panel's Keys page", () => {
     expect(everything).not.toContain(first.key.slice(18));
     expect(everything).not.toContain(next.key.slice(18));
     expect(everything).toContain(first.hash);
+  });
+
+  test("the fix round: the email rule agrees with the ledger's; an erase waits for the holder's other keys", () => {
+    const texts = ["a@b.co", "x at y dot com", "y [at] mail [dot] io", "@holder on Discord", "Acme bot", "Bot at work"];
+    for (const t of texts) expect(appEmail(t)).toBe(ledgerEmail(t));
+    const key = (key_id: string, holder_id: string, status: "active" | "revoked") =>
+      ({ key_id, holder_id, status }) as KeyView;
+    const keys = [key("00000000000a", "holder-1", "revoked"), key("00000000000b", "holder-1", "active")];
+    expect(otherActive(keys, keys[0]!)).toBe(true);
+    expect(otherActive(keys, keys[1]!)).toBe(false);
+    expect(otherActive([keys[0]!], keys[0]!)).toBe(false);
   });
 });

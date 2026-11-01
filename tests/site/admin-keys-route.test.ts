@@ -40,7 +40,13 @@ const post = (body: unknown) =>
     body: JSON.stringify(body),
   });
 const signedBy = (wallet: string) => ({
-  message: keyRequestText({ act: "revoke", wallet, subject: "00000000000a", payload: { erase: false } }),
+  message: keyRequestText({
+    act: "revoke",
+    wallet,
+    cluster: "devnet",
+    subject: "00000000000a",
+    payload: { erase: false },
+  }),
   signature: "s",
 });
 

@@ -31,3 +31,9 @@ export const KeysListSchema = z.object({
 });
 export type KeyView = z.infer<typeof KeyViewSchema>;
 export type KeysList = z.infer<typeof KeysListSchema>;
+
+/** Whether another key of `k`'s holder is still active: then its label and contact may not be erased (the fix round). */
+export const otherActive = (
+  keys: readonly Pick<KeyView, "key_id" | "holder_id" | "status">[],
+  k: Pick<KeyView, "key_id" | "holder_id">,
+) => keys.some((o) => o.holder_id === k.holder_id && o.status === "active" && o.key_id !== k.key_id);
