@@ -75,9 +75,12 @@ describe("keyed join", () => {
       ledger: fakeLedger({ [KEY("a")]: 100 }).ledger,
       prepare: async (t) => (calls++, ready(t.wallet)),
     });
+    const unknown =
+      "an unknown field: only wallet, campaign, side, amount, turbo, slippage_bps, expected_entry_total are taken";
     const cases: [unknown, string][] = [
-      [{ ...TERMS, secret_key: SECRET_SHAPE }, "unknown field: secret_key"],
-      [{ ...TERMS, seed: SEED }, "unknown field: seed"],
+      [{ ...TERMS, secret_key: SECRET_SHAPE }, unknown], // the field's name is never echoed (the fix round)
+      [{ ...TERMS, seed: SEED }, unknown],
+      [{ ...TERMS, [`k_${SECRET_SHAPE.slice(0, 20)}`]: 1 }, unknown],
       [{ ...TERMS, wallet: SECRET_SHAPE }, "wallet must be a public address (base58)"],
       [{ ...TERMS, wallet: SEED }, "wallet must be a public address (base58)"],
       [{ ...TERMS, amount: 100 }, "amount must be a whole number as a string"],

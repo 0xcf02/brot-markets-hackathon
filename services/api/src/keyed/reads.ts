@@ -58,6 +58,29 @@ const campaignOf = (snap: Snapshot, row: Row, labels: TeamLabels | undefined) =>
     team: snap.team?.map(String) ?? null,
   });
 
+/**
+ * The fix round: a read checked before the ledger counts it (no snapshot, a parameter where none is taken, no such
+ * campaign, a bad query): the refusal, or null when the read can be answered. A refused read spends no quota.
+ */
+export function checkRead(read: { view: KeyedView; address: string | null }, url: URL, snap: Snapshot | null) {
+  if (!snap) return keyedFail(503, "starting", "the first chain read has not finished");
+  if (read.address !== null) {
+    if (url.search) return keyedFail(400, "bad_query", "this route takes no parameters");
+    if (!snap.rows.some((r) => r.address.toString() === read.address))
+      return keyedFail(404, "not_found", "no campaign at that address");
+    return null;
+  }
+  try {
+    const states = parseListQuery(url).states;
+    if (read.view === "results" && states !== null && ![...states].every((s) => RESOLVED.has(s)))
+      return keyedFail(400, "bad_query", "results take state in_review, paid, void or resolved");
+  } catch (error) {
+    if (error instanceof BadQuery) return keyedFail(400, "bad_query", error.message);
+    throw error;
+  }
+  return null;
+}
+
 /** Answers one keyed read from the snapshot; `headers` (the key's quota) go on every answer. */
 export function keyedRead(
   read: { view: KeyedView; address: string | null },

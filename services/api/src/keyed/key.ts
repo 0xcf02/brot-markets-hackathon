@@ -26,7 +26,7 @@ export const keyHash = (key: string): string => createHash("sha256").update(key,
 
 /** The key an `Authorization` header presents, as its id and hash; null when absent or not a key's shape. */
 export function presentedKey(header: string | null): { keyId: string; hash: string } | null {
-  const given = /^Bearer (\S+)$/.exec(header ?? "")?.[1];
+  const given = /^bearer +(\S+)$/i.exec(header ?? "")?.[1]; // the scheme is case-insensitive (RFC 9110 §11.1)
   if (given === undefined) return null;
   const parts = KEY_PATTERN.exec(given);
   return parts === null ? null : { keyId: parts[1]!, hash: keyHash(given) };

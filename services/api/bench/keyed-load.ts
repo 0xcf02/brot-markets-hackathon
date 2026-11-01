@@ -10,6 +10,7 @@
  *
  * Run: bun services/api/bench/keyed-load.ts [seconds per workload, default 8] [concurrency, default 8]
  */
+import { randomBytes } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -27,6 +28,7 @@ import type { Snapshot } from "../src/snapshot";
 
 const [API_PORT, LEDGER_PORT] = [4290, 4291];
 const KEY = `brot_00000000beef_${"B".repeat(43)}`;
+const SECRET = randomBytes(32).toString("hex"); // made here, dropped at the end
 
 async function load(path: string, seconds: number, concurrency: number, key: string | null) {
   const until = performance.now() + seconds * 1_000;
@@ -71,7 +73,12 @@ const now = () => Math.floor(Date.now() / 1_000);
 issueKey(
   keys,
   {
-    ...{ purpose: "keys.issue", wallet: "8dCZPE6AkzS3k6eWnJh8MgGrDCbsYBqXukvXKPejqzmm", subject: "00000000beef" },
+    ...{
+      purpose: "keys.issue",
+      wallet: "8dCZPE6AkzS3k6eWnJh8MgGrDCbsYBqXukvXKPejqzmm",
+      cluster: "devnet",
+      subject: "00000000beef",
+    },
     ...{
       payload: { hash: keyHash(KEY), label: "bench", contact: null, quota_daily: 100_000 },
       issuedAt: now(),
@@ -80,7 +87,7 @@ issueKey(
   },
   now(),
 );
-const use = createKeyUseRoute({ store: keys, now }, 1_000_000);
+const use = createKeyUseRoute({ store: keys, now }, SECRET, 1_000_000);
 const ledger = Bun.serve({ hostname: "127.0.0.1", port: LEDGER_PORT, fetch: (r) => use(r, new URL(r.url)) });
 
 const zero = getCampaignDecoder().decode(new Uint8Array(ACCOUNT_LEN.campaign));
@@ -111,17 +118,20 @@ const big = { count: 10_000_000, windowMs: 60_000, maxKeys: 10_000, overflowBuck
 const keyed = createKeyedHandler({
   ...{
     store,
-    ledger: createKeyLedger(`http://127.0.0.1:${LEDGER_PORT}`),
+    ledger: createKeyLedger(`http://127.0.0.1:${LEDGER_PORT}`, SECRET),
     prepare: () => Promise.reject(new Error("none")),
   },
   limits: {
     perAddress: big,
+    perNetwork: big,
+    preAuth: big,
     perKey: big,
     joinsPerKey: big,
     total: big,
     joinsTotal: big,
     joinsInFlight: 4,
     joinTimeoutMs: 1_000,
+    ledgerPerSecond: 1_000_000,
   },
 });
 const handle = createHandler(store, { corsOrigin: "*", cluster: "devnet", keyed });

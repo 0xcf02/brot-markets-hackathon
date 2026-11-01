@@ -5,16 +5,26 @@
  *          deterministic summary of exactly those bytes, the checks and the simulation, and the whole debit. The API
  *          never signs, never holds a key and has none to hold: the terms are a strict object of exactly
  *          `wallet`, `campaign`, `side`, `amount` and optionally `turbo`, `slippage_bps` and `expected_entry_total`
- *          (A-9's retry guard), each of its shape, any other field refused by its name (so no private key, seed or
- *          secret is accepted in any field, and none is ever echoed), the body at most 2 KB. The preparation reads the
- *          chain through the API's own RPC setting (API_RPC_URL), nothing else. A refusal is an answer, `ok: false`
- *          with its stage (`check`, `funds` or `simulation`), as the SDK names it.
- * Version: 0.1.0
+ *          (A-9's retry guard), each of its shape, any other field refused without echoing its name or value (so no
+ *          private key or secret is accepted in a field of its own), the body at most 2 KB. A 32-byte seed has an
+ *          address's shape and cannot be told apart: the reference warns never to paste one. The preparation reads the
+ *          chain through the API's own RPC setting (API_RPC_URL), nothing else, each call aborted at the time bound,
+ *          against the snapshot's program deploy when known (A-8). A refusal is an answer, `ok: false` with its stage
+ *          (`check`, `funds` or `simulation`), as the SDK names it.
+ * Version: 0.2.0 (the fix round: no field name echoed, the abortable RPC, the deploy slot)
  * Sprint:  38 (the open API with keys, built switched off)
  */
 import { prepareJoin, type PreparedJoin } from "@brot/sdk/tx";
 import { Side, type SolanaRpc } from "@brot/sdk/read";
-import { address, createNoopSigner, getBase64EncodedWireTransaction, isAddress, type Address } from "@solana/kit";
+import {
+  address,
+  createDefaultRpcTransport,
+  createNoopSigner,
+  createSolanaRpcFromTransport,
+  getBase64EncodedWireTransaction,
+  isAddress,
+  type Address,
+} from "@solana/kit";
 
 export const MAX_TERMS_BYTES = 2_048;
 const U64_MAX = 18_446_744_073_709_551_615n;
@@ -56,8 +66,9 @@ export function parseJoinTerms(text: string): JoinTerms {
   if (raw === null || typeof raw !== "object" || Array.isArray(raw))
     throw new BadTerms("the body is not a JSON object");
   const body = raw as Record<string, unknown>;
-  const unknown = Object.keys(body).find((k) => !FIELDS.has(k));
-  if (unknown !== undefined) throw new BadTerms(`unknown field: ${unknown.slice(0, 32)}`);
+  // An unknown field is refused without its name (the fix round): a name can carry what it was meant to hold.
+  if (Object.keys(body).some((k) => !FIELDS.has(k)))
+    throw new BadTerms(`an unknown field: only ${[...FIELDS].join(", ")} are taken`);
   if (body.side !== "yes" && body.side !== "no") throw new BadTerms("side must be yes or no");
   if (body.turbo !== undefined && typeof body.turbo !== "boolean") throw new BadTerms("turbo must be true or false");
   const bps = body.slippage_bps;
@@ -75,16 +86,29 @@ export function parseJoinTerms(text: string): JoinTerms {
   };
 }
 
-export type Prepare = (terms: JoinTerms) => Promise<PreparedJoin>;
+/**
+ * A preparation: `signal` aborts its RPC calls at the time bound; `deploySlot` is the snapshot's program deploy (A-8),
+ * when known, so a preparation against a program upgraded since then stops (`ProgramUpgraded`).
+ */
+export type Prepare = (terms: JoinTerms, o: { signal: AbortSignal; deploySlot?: bigint }) => Promise<PreparedJoin>;
 
-/** The SDK's preparation through `rpc`, the wallet a no-op signer: nothing here can sign. */
+/** Kit's RPC on `rpcUrl` whose every call also ends with `signal` (the fix round: the time bound aborts them). */
+export function abortableRpc(rpcUrl: string, signal: AbortSignal): SolanaRpc {
+  const base = createDefaultRpcTransport({ url: rpcUrl });
+  const transport = ((config: Parameters<typeof base>[0]) =>
+    base({ ...config, signal: config.signal ? AbortSignal.any([config.signal, signal]) : signal })) as typeof base;
+  return createSolanaRpcFromTransport(transport) as unknown as SolanaRpc;
+}
+
+/** The SDK's preparation through the API's own RPC (API_RPC_URL), the wallet a no-op signer: nothing here can sign. */
 export const sdkPrepare =
-  (rpc: SolanaRpc): Prepare =>
-  (t) =>
+  (rpcUrl: string): Prepare =>
+  (t, o) =>
     prepareJoin({
-      ...{ rpc, baker: createNoopSigner(t.wallet), campaign: t.campaign },
+      ...{ rpc: abortableRpc(rpcUrl, o.signal), baker: createNoopSigner(t.wallet), campaign: t.campaign },
       ...{ side: t.side === "yes" ? Side.Yes : Side.No, amount: t.amount, turbo: t.turbo },
       ...{ slippageBps: t.slippageBps, expectedEntryTotal: t.expectedEntryTotal },
+      ...(o.deploySlot === undefined ? {} : { deploySlot: o.deploySlot }),
     });
 
 const summaryOf = (s: Extract<PreparedJoin, { summary: unknown }>["summary"]) => ({

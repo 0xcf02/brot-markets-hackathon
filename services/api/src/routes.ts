@@ -1,5 +1,6 @@
 /**
- * Purpose: the read API's routes, all GET (HEAD too) but the Crumbs ones: /api/v1/health, /api/v1/campaigns (filtered, paged),
+ * Purpose: the read API's routes, all GET (HEAD too) but the Crumbs ones and, when on, the keyed API's join preparation
+ *          (POST): /api/v1/health, /api/v1/campaigns (filtered, paged),
  *          /api/v1/campaigns/:address, since Sprint 13 /api/v1/leaderboard (leaderboard.ts), and since Sprint 08's
  *          second part /api/v1/names and /api/v1/price. Every answer is JSON with CORS for the site; errors are
  *          {"error": {"code", "message"}}, never a stack trace. Reads only what is in memory: the chain snapshot, the

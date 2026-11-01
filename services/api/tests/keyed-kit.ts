@@ -83,14 +83,19 @@ const minute = (count: number, maxKeys = 10_000, overflowBuckets = 1_024) => ({
 export const SMALL: KeyedLimits = {
   ...{
     perAddress: minute(50),
+    perNetwork: minute(500),
+    preAuth: minute(100),
     perKey: minute(40),
     joinsPerKey: minute(20),
     total: minute(500),
     joinsTotal: minute(50),
   },
-  ...{ joinsInFlight: 2, joinTimeoutMs: 2_000 },
+  ...{ joinsInFlight: 2, joinTimeoutMs: 2_000, ledgerPerSecond: 1_000 },
 };
 export { minute };
+
+/** A store before the first chain read: no snapshot. */
+export const EMPTY: Store = { current: () => null, lastError: () => null, refresh: async () => {} };
 
 /** The whole read API with the keyed handler built from `d` (the routes' own wiring), at `now` in milliseconds. */
 export function keyedApi(d: Partial<KeyedDeps> & Pick<KeyedDeps, "ledger">, now = 1_800_050_000_000) {
