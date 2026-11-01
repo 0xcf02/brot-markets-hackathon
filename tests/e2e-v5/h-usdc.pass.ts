@@ -42,6 +42,7 @@ const joinUsdc = async (
   amount: bigint,
   index = 0,
   via = rpc,
+  expected = 0n,
 ) => {
   const ix = await B.buildJoinCampaign({
     ...{ baker: await signer(who), campaign: campaign as Address, metricAccount: mint as Address, side, amount },
