@@ -106,8 +106,8 @@ export function CardPanel({ cardId, listTitle, members, labels, tick, patchCard,
       {!card ? (
         <p className="m-0 px-5 py-10 text-center text-sm text-dim">{error ?? "…"}</p>
       ) : (
-        <div className="grid gap-6 px-5 py-5 md:grid-cols-[minmax(0,1fr)_280px]">
-          <div className="grid content-start gap-5">
+        <div className="grid min-w-0 grid-cols-1 gap-6 px-5 py-5 md:grid-cols-[minmax(0,1fr)_280px]">
+          <div className="grid min-w-0 grid-cols-1 content-start gap-5">
             <textarea
               key={`${card.id}-${card.version}`}
               defaultValue={card.title}
@@ -126,7 +126,7 @@ export function CardPanel({ cardId, listTitle, members, labels, tick, patchCard,
               className="w-full resize-none rounded-sm border border-transparent bg-transparent px-1 font-display text-3xl font-bold leading-tight text-text outline-none [field-sizing:content] hover:border-line focus:border-accent"
             />
             {stale ? (
-              <div className="grid gap-2 rounded-[var(--r)] bg-notice-bg px-3 py-2.5 text-sm" role="alert">
+              <div className="grid min-w-0 grid-cols-1 gap-2 rounded-[var(--r)] bg-notice-bg px-3 py-2.5 text-sm" role="alert">
                 {BRIOCHE.card.stale}
                 <span className="flex gap-2">
                   <Button

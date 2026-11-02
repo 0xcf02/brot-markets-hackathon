@@ -117,7 +117,8 @@ export function BoardView({ initial, members, openCard }: Props) {
         accessibility={{ screenReaderInstructions: { draggable: BRIOCHE.board.keyboard } }}
         {...dnd.handlers}
       >
-        <div className="-mx-1 flex h-[calc(100dvh-260px)] min-h-[420px] snap-x snap-mandatory items-start gap-3 overflow-x-auto px-1 pb-3 sm:snap-none">
+        {/* relative: the cards' sr-only text is absolute and must stay inside this scroll, or a phone's page widens */}
+        <div className="relative flex h-[calc(100dvh-260px)] min-h-[420px] snap-x snap-mandatory items-start gap-3 overflow-x-auto pb-3 sm:snap-none">
           <SortableContext items={order.lists.map(listKey)} strategy={horizontalListSortingStrategy}>
             {order.lists.map((id, i) => {
               const list = lists.get(id);

@@ -28,7 +28,7 @@ export function Description({ value, editing, onEdit, onSave }: Props) {
     onEdit(true);
   };
   return (
-    <section className="grid gap-2">
+    <section className="grid min-w-0 grid-cols-1 gap-2">
       <div className="flex items-center gap-2">
         <h3 className="m-0 flex items-center gap-2 font-display text-lg font-bold">
           <AlignLeft className="size-4 text-dim" aria-hidden="true" />

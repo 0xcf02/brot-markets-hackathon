@@ -76,7 +76,7 @@ export function BriocheHome({ initial }: { initial: Board[] }) {
 
   const starred = boards.filter((b) => b.starred);
   const others = boards.filter((b) => !b.starred);
-  const grid = "m-0 grid gap-3 p-0 sm:grid-cols-2 xl:grid-cols-3";
+  const grid = "m-0 grid grid-cols-1 gap-3 p-0 sm:grid-cols-2 xl:grid-cols-3";
 
   return (
     <div className="space-y-6" data-testid="brioche-home">
@@ -113,7 +113,7 @@ export function BriocheHome({ initial }: { initial: Board[] }) {
         </section>
       ) : null}
       <form
-        className="grid max-w-xl gap-3 rounded-[var(--r-lg)] border border-line bg-panel p-4"
+        className="grid min-w-0 grid-cols-1 max-w-xl gap-3 rounded-[var(--r-lg)] border border-line bg-panel p-4"
         onSubmit={(e) => {
           e.preventDefault();
           void create();

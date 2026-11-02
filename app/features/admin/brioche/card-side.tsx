@@ -35,7 +35,7 @@ export function CardSide({ card, members, labels, onPatch, onNameLabel, onCopyLi
   const [naming, setNaming] = useState<string | null>(null);
   const done = card.doneAt !== null;
   return (
-    <aside className="grid content-start gap-5">
+    <aside className="grid min-w-0 grid-cols-1 content-start gap-5">
       <button
         type="button"
         aria-pressed={done}
@@ -49,7 +49,7 @@ export function CardSide({ card, members, labels, onPatch, onNameLabel, onCopyLi
         {done ? BRIOCHE.card.done : BRIOCHE.card.markDone}
       </button>
 
-      <section className="grid gap-2">
+      <section className="grid min-w-0 grid-cols-1 gap-2">
         <h3 className={heading}><Users className="size-3.5" aria-hidden="true" />{BRIOCHE.card.people}</h3>
         <div className="flex flex-wrap gap-1.5">
           {members.map((m) => {
@@ -70,7 +70,7 @@ export function CardSide({ card, members, labels, onPatch, onNameLabel, onCopyLi
         </div>
       </section>
 
-      <section className="grid gap-2">
+      <section className="grid min-w-0 grid-cols-1 gap-2">
         <h3 className={heading}><Tag className="size-3.5" aria-hidden="true" />{BRIOCHE.card.labels}</h3>
         <div className="flex flex-wrap gap-1.5">
           {labels.map((l) => {
@@ -112,10 +112,10 @@ export function CardSide({ card, members, labels, onPatch, onNameLabel, onCopyLi
         </div>
       </section>
 
-      <section className="grid gap-2">
+      <section className="grid min-w-0 grid-cols-1 gap-2">
         <h3 className={heading}><CalendarDays className="size-3.5" aria-hidden="true" />{BRIOCHE.card.dates}</h3>
         {(["startAt", "dueAt"] as const).map((field) => (
-          <label key={field} className="grid gap-1 text-xs text-muted">
+          <label key={field} className="grid min-w-0 grid-cols-1 gap-1 text-xs text-muted">
             {field === "startAt" ? BRIOCHE.card.start : BRIOCHE.card.due}
             <span className="flex gap-1.5">
               <input
@@ -134,7 +134,7 @@ export function CardSide({ card, members, labels, onPatch, onNameLabel, onCopyLi
         ))}
       </section>
 
-      <div className="grid gap-2 border-t border-line pt-4">
+      <div className="grid min-w-0 grid-cols-1 gap-2 border-t border-line pt-4">
         <Button
           variant="secondary"
           onClick={() => {

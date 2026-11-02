@@ -40,7 +40,7 @@ export function Composer({ label, placeholder, max, onAdd, wide }: Props) {
     );
   return (
     <form
-      className="grid gap-2"
+      className="grid min-w-0 grid-cols-1 gap-2"
       onSubmit={(e) => {
         e.preventDefault();
         add();
