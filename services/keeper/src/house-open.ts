@@ -30,7 +30,7 @@ import {
 } from "@brot/sdk/read";
 
 import type { Alerter } from "./alert";
-import { MAX_TRIES, transientRefusal, waitAfter } from "./house-retry";
+import { expiredOf, MAX_TRIES, periodEnd, transientRefusal, waitAfter, waiting } from "./house-retry";
 import { dueOf, loadSchedule, type Due } from "./house-schedule";
 import { drawId, loadState, recordOf, saveState, type HouseRecord } from "./house-state";
 import { landItems, type LandingContext } from "./landing";
@@ -86,11 +86,21 @@ export async function houseCycle(ctx: HouseContext): Promise<HouseReport> {
   const config = decodeGlobalConfig(raw);
   const wall = () => (ctx.now ?? Date.now)();
   const save = () => (ctx.landing.dryRun ? undefined : saveState(ctx.statePath, state));
-  for (const due of dueOf(schedule, chain.unixTimestamp)) {
+  const dues = dueOf(schedule, chain.unixTimestamp);
+  // A period that ended with its opening still pending (a retry or a failure past its end): refused and alerted once.
+  const expired = expiredOf(state.openings, dues);
+  for (const rec of expired) {
+    Object.assign(rec, { status: "refused", retry_at: null, updated_at: wall() });
+    report.refused += 1;
+    const detail = { name: rec.name, period: rec.period, outcome: "expired", detail: "its period ended first" };
+    ctx.alerter.alert("house_open_failed", `${rec.name}:${rec.period}`, { ...detail, code: rec.last_code ?? null });
+  }
+  if (expired.length > 0) save();
+  for (const due of dues) {
     const { name } = due.item;
     let rec: HouseRecord | null = recordOf(state, name, due.period);
     if (rec && rec.status !== "pending") continue;
-    if (rec?.retry_at && wall() < rec.retry_at) {
+    if (rec && waiting(rec, wall())) {
       report.retrying += 1; // a transient refusal's wait is not over
       continue;
     }
@@ -136,12 +146,15 @@ export async function houseCycle(ctx: HouseContext): Promise<HouseReport> {
     // A refusal can be the program refusing the id a lost earlier send already opened: re-read before it is final.
     const refusedNow = result?.outcome === "refused" && (await onChain()) ? "landed" : result?.outcome;
     // A transient refusal waits and tries again in this period with the same id, while tries and time are left.
+    const next = chain.unixTimestamp + BigInt(Math.ceil(waitAfter(rec.tries) / 1_000));
     const again =
       refusedNow === "refused" &&
       transientRefusal(result?.code) &&
       rec.tries < MAX_TRIES &&
-      houseClosedFor(config, due, chain.unixTimestamp + BigInt(Math.ceil(waitAfter(rec.tries) / 1_000))) === null;
-    const outcome = again ? "retrying" : refusedNow;
+      next < periodEnd(due) &&
+      houseClosedFor(config, due, next) === null;
+    // A failed send (the network) is tried again next cycle, but no more than MAX_TRIES times (red team L3).
+    const outcome = again ? "retrying" : refusedNow === "failed" && rec.tries >= MAX_TRIES ? "refused" : refusedNow;
     if (refusedNow === "refused") rec.last_code = result?.code ?? null;
     if (outcome === "landed") Object.assign(rec, { status: "landed", signature: result?.signature ?? null });
     if (outcome === "refused") Object.assign(rec, { status: "refused", retry_at: null });
