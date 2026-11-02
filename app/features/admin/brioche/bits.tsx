@@ -17,6 +17,12 @@ import type { Label, Member } from "./types";
 export const roleOf = (members: readonly Member[], wallet: string) =>
   members.find((m) => m.wallet === wallet)?.role ?? `${wallet.slice(0, 4)}…`;
 
+/** Who acted, as the history records it: a partner's role, or "Pretzel for CTO" when the agent acted for one. */
+export const actorName = (members: readonly Member[], actor: string) =>
+  actor.startsWith("pretzel:") ? `Pretzel for ${roleOf(members, actor.slice(8))}` : roleOf(members, actor);
+
+export const when = (ms: number) => new Date(ms).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+
 export function Mark({ label, size = "sm" }: { label: string; size?: "sm" | "md" }) {
   return (
     <span

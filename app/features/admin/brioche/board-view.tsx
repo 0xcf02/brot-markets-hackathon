@@ -4,9 +4,10 @@
  *          side by side in one drag-and-drop space (use-board-dnd.ts) that scrolls sideways (one column at a time on a
  *          phone), a list composer at the end, the card being dragged drawn above everything, the open card's panel
  *          (its id kept in the address, `?card=<id>`, so a link opens it), the mascot when the board has no card yet,
- *          and the mascot's moments (baked-moments.tsx). Live changes read the board again (use-live.ts).
- * Version: 0.1.0
- * Sprint:  Brioche Q1, 2026-11-01
+ *          and the mascot's moments (baked-moments.tsx). Live changes read the board again (use-live.ts). From Q2,
+ *          the board's archive (board-archive.tsx) and its templates in each list's composer.
+ * Version: 0.2.0
+ * Sprint:  Brioche Q1, 2026-11-01; Q2, 2026-11-02
  */
 "use client";
 
@@ -22,6 +23,7 @@ import { Notice } from "@/components/ui/notice";
 import { api } from "./api";
 import { useBakedMoments } from "./baked-moments";
 import { Baked } from "./bits";
+import { BoardArchive } from "./board-archive";
 import { BoardMenu } from "./board-menu";
 import { CardPanel } from "./card-panel";
 import { CardFace } from "./card-tile";
@@ -35,9 +37,9 @@ import { useBoard } from "./use-board";
 import { listKey, useBoardDnd } from "./use-board-dnd";
 import { useLive } from "./use-live";
 
-type Props = { initial: View; members: Member[]; openCard: string | null };
+type Props = { initial: View; members: Member[]; openCard: string | null; me: string };
 
-export function BoardView({ initial, members, openCard }: Props) {
+export function BoardView({ initial, members, openCard, me }: Props) {
   const board = useBoard(initial);
   const { view, order, cards, lists, reload } = board;
   const [open, setOpen] = useState<string | null>(openCard);
@@ -102,6 +104,7 @@ export function BoardView({ initial, members, openCard }: Props) {
         <span className="h-7 w-1.5 rounded-full" style={{ background: PALETTE[view.board.color].bar }} aria-hidden="true" />
         <h1 className="m-0 min-w-0 truncate font-display text-3xl font-bold">{view.board.title}</h1>
         <BoardMenu board={view.board} onPatch={patchBoard} />
+        <BoardArchive boardId={view.board.id} onRestored={() => void reload()} />
         <span
           className={cx("ml-auto inline-flex items-center gap-1.5 text-xs font-semibold", live ? "text-yes-fg" : "text-dim")}
           role="status"
@@ -148,7 +151,8 @@ export function BoardView({ initial, members, openCard }: Props) {
                   first={i === 0}
                   last={i === order.lists.length - 1}
                   onOpen={show}
-                  onAdd={(title) => void board.createCard(id, title)}
+                  templates={view.templates}
+                  onAdd={(title, template) => void board.createCard(id, title, template)}
                   onPatch={(patch) => void board.patchList(id, patch)}
                   onMove={(step) => moveListBy(id, step)}
                 />
@@ -179,6 +183,8 @@ export function BoardView({ initial, members, openCard }: Props) {
           cardId={open}
           listTitle={openList?.title ?? ""}
           members={members}
+          me={me}
+          boardCards={view.cards}
           labels={view.labels}
           tick={ticks[open] ?? 0}
           patchCard={board.patchCard}

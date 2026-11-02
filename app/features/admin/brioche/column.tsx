@@ -18,7 +18,7 @@ import { CardTile } from "./card-tile";
 import { Composer } from "./composer";
 import { BRIOCHE } from "./copy";
 import { ListMenu } from "./list-menu";
-import type { CardFront, Label, List, Member } from "./types";
+import type { CardFront, Label, List, Member, Template } from "./types";
 import { cardKey, listKey } from "./use-board-dnd";
 
 type Props = {
@@ -30,12 +30,13 @@ type Props = {
   first: boolean;
   last: boolean;
   onOpen: (id: string) => void;
-  onAdd: (title: string) => void;
+  templates: Template[];
+  onAdd: (title: string, templateId?: string) => void;
   onPatch: (patch: { title?: string; wipLimit?: number | null; archived?: boolean }) => void;
   onMove: (step: -1 | 1) => void;
 };
 
-export function Column({ list, cards, labels, members, now, first, last, onOpen, onAdd, onPatch, onMove }: Props) {
+export function Column({ list, cards, labels, members, now, first, last, templates, onOpen, onAdd, onPatch, onMove }: Props) {
   const [renaming, setRenaming] = useState(false);
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: listKey(list.id),
@@ -120,7 +121,13 @@ export function Column({ list, cards, labels, members, now, first, last, onOpen,
         </ol>
       </SortableContext>
       <div className="p-2">
-        <Composer label={BRIOCHE.board.addCard} placeholder={BRIOCHE.board.cardPlaceholder} max={200} onAdd={onAdd} />
+        <Composer
+          label={BRIOCHE.board.addCard}
+          placeholder={BRIOCHE.board.cardPlaceholder}
+          max={200}
+          templates={templates}
+          onAdd={onAdd}
+        />
       </div>
     </section>
   );

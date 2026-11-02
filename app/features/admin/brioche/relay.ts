@@ -5,9 +5,11 @@
  *          no team wallet signed in (401), the board not configured (503), a path the API does not have (404). The
  *          service's answers keep their status and body; the live stream is passed through as it comes, and stops when
  *          the page goes away. Errors use the service's shape `{ error, message }`, so the screens read one shape.
+ *          From Q2 a file goes up as raw bytes (its name in X-File-Name, two minutes to arrive) and comes down with the
+ *          service's own Content-Disposition, nosniff and sandbox, never cached by a shared cache.
  *          Pure of Next's request scope: the routes pass in the settings, the session and fetch.
- * Version: 0.1.0
- * Sprint:  Brioche Q1, 2026-11-01
+ * Version: 0.2.0
+ * Sprint:  Brioche Q1, 2026-11-01; Q2, 2026-11-02
  */
 import type { AdminSession } from "../access/session";
 import { fromOwnOrigin } from "../access/session";
@@ -26,18 +28,26 @@ const PATHS = [
   "members",
   "boards",
   `boards/${ID}`,
-  `boards/${ID}/(lists|labels|events)`,
+  `boards/${ID}/(lists|labels|events|archive)`,
   `lists/${ID}`,
   `lists/${ID}/(move|cards)`,
   `cards/${ID}`,
-  `cards/${ID}/move`,
+  `cards/${ID}/(move|activity|comments|checklists|links|template|cover|files)`,
   `labels/${ID}`,
+  `comments/${ID}`,
+  `checklists/${ID}`,
+  `checklists/${ID}/items`,
+  `items/${ID}`,
+  `files/${ID}`,
 ].map((p) => new RegExp(`^${p}$`));
 
 export const knownPath = (path: string): boolean => PATHS.some((p) => p.test(path));
 
 const READ_MS = 5_000;
 const WRITE_MS = 10_000;
+const UPLOAD_MS = 120_000;
+/** What a file's download keeps from the service's answer. */
+const FILE_HEADERS = ["content-disposition", "content-length", "x-content-type-options", "content-security-policy"];
 
 const refuse = (status: number, error: string, message: string) =>
   Response.json({ error, message }, { status, headers: { "cache-control": "no-store" } });
@@ -53,20 +63,27 @@ export async function relay(request: Request, segments: string[], deps: RelayDep
   const path = segments.join("/");
   if (!knownPath(path)) return refuse(404, "not_found", BRIOCHE.refusals.not_found);
   const live = path.endsWith("/events");
+  const uploading = request.method === "POST" && path.endsWith("/files");
+  const download = !write && path.startsWith("files/");
   const query = path === "boards" && new URL(request.url).searchParams.get("archived") === "1" ? "?archived=1" : "";
   const headers: Record<string, string> = {
     authorization: `Bearer ${settings.brioche.token}`,
     "x-brot-actor": encodeURIComponent(session.wallet),
-    accept: live ? "text/event-stream" : "application/json",
+    accept: live ? "text/event-stream" : download ? "*/*" : "application/json",
   };
-  if (write) headers["content-type"] = "application/json";
-  const signal = live ? request.signal : AbortSignal.any([request.signal, AbortSignal.timeout(write ? WRITE_MS : READ_MS)]);
+  if (uploading) {
+    headers["content-type"] = "application/octet-stream";
+    headers["x-file-name"] = request.headers.get("x-file-name") ?? "";
+  } else if (write) headers["content-type"] = "application/json";
+  const wait = uploading ? UPLOAD_MS : write ? WRITE_MS : READ_MS;
+  const signal = live ? request.signal : AbortSignal.any([request.signal, AbortSignal.timeout(wait)]);
   let answer: Response;
   try {
+    const body = uploading ? await request.arrayBuffer() : write ? await request.text() : undefined;
     answer = await (deps.fetcher ?? fetch)(`${settings.brioche.url}/internal/brioche/${path}${query}`, {
       method: request.method,
       headers,
-      body: write ? await request.text() : undefined,
+      body,
       cache: "no-store",
       redirect: "error",
       signal,
@@ -79,5 +96,12 @@ export async function relay(request: Request, segments: string[], deps: RelayDep
   const type = answer.headers.get("content-type") ?? "application/json";
   const out = new Headers({ "content-type": type, "cache-control": "no-store, no-transform" });
   if (live) out.set("x-accel-buffering", "no");
+  if (download && answer.ok) {
+    out.set("cache-control", "private, max-age=300");
+    for (const name of FILE_HEADERS) {
+      const value = answer.headers.get(name);
+      if (value) out.set(name, value);
+    }
+  }
   return new Response(answer.body, { status: answer.status, headers: out });
 }
