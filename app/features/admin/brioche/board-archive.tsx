@@ -30,11 +30,9 @@ export function BoardArchive({ boardId, onRestored }: { boardId: string; onResto
     if (r.ok) setData(r.data);
     else setError(r.refusal.message);
   };
+  // The dialog exists only once `open` renders it; the read starts with the click that opens it.
   useEffect(() => {
-    if (!open) return;
-    ref.current?.showModal();
-    void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- read once each time it opens
+    if (open) ref.current?.showModal();
   }, [open]);
 
   const restore = async (path: string, body: Record<string, unknown>) => {
@@ -47,7 +45,14 @@ export function BoardArchive({ boardId, onRestored }: { boardId: string; onResto
 
   return (
     <>
-      <Button variant="secondary" small onClick={() => setOpen(true)}>
+      <Button
+        variant="secondary"
+        small
+        onClick={() => {
+          setOpen(true);
+          void load();
+        }}
+      >
         <Archive className="size-4" aria-hidden="true" />
         {T.open}
       </Button>
