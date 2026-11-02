@@ -17,7 +17,7 @@ const ID = "0f8c2a3e-5b6d-4e7f-8a9b-0c1d2e3f4a5b";
 const BRIOCHE = { url: "http://127.0.0.1:4310", token: TOKEN };
 const S: AdminSettings = {
   ...{ secret: "s".repeat(48), origin: "https://brot.markets", secure: true, basePath: "/dev0x", chain: "devnet" },
-  ...{ indexer: null, bot: null, brioche: BRIOCHE, roles: new Map([[WALLET, "CTO"]]) },
+  ...{ indexer: null, bot: null, brioche: BRIOCHE, vitrine: null, roles: new Map([[WALLET, "CTO"]]) },
 };
 const OWN = "https://brot.markets";
 
