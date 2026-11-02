@@ -5,8 +5,8 @@
  *          with the field); only then is it sent to Pretzel as the signed-in partner. Pretzel's refusals keep their
  *          status and sentence (a key the provider refused, a connection that is not yours); an unreachable, refusing
  *          or malformed Pretzel is a 502 in words. Pure of Next's request scope (routes.ts passes the dependencies).
- * Version: 0.1.0
- * Sprint:  Pretzel F1 (2026-11-01)
+ * Version: 0.2.0 (PUT, for the chef's memory)
+ * Sprint:  Pretzel F1 (2026-11-01), F2 (2026-11-02)
  */
 import { NextResponse } from "next/server";
 import type { z } from "zod";
@@ -20,7 +20,7 @@ import { REFUSALS } from "./copy";
 export type { RouteDeps };
 
 export type WriteSpec<T> = {
-  method: "POST" | "PATCH" | "DELETE";
+  method: "POST" | "PUT" | "PATCH" | "DELETE";
   path: `/${string}` | null;
   body: z.ZodType | null;
   answer: z.ZodType<T>;
