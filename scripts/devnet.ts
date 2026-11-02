@@ -7,7 +7,8 @@
  * Version: 0.2.1 (Sprint 25: the house opener)
  * Sprint:  05 (SDK and the devnet cycle), lane OPS; replaces the pred-provable/USDC/Anchor helpers; 25
  *
- * Environment (TP §11): DEVNET_RPC_URL (default devnet's public RPC), DEVNET_WALLET (the payer's keypair file,
+ * Environment (TP §11): DEVNET_RPC_URL, else the 0600 file DEVNET_RPC_URL_FILE names (deploy/rpc-url.ts; default
+ * ~/.config/brot/devnet-rpc-url, then devnet's public RPC), DEVNET_WALLET (the payer's keypair file,
  * default ~/.config/solana/pred-provable-devnet.json), TEAM_KEYPAIR (your own team key), HOUSE_KEYPAIR (optional: the
  * house opener's key, once the admin named it). Keys stay on the machine.
  */

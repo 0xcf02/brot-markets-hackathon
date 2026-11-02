@@ -30,6 +30,7 @@ import {
 } from "@brot/sdk/read";
 import { buildHouseOpenCampaign, randomCampaignId, type FreeOpeningArgs } from "@brot/sdk/tx";
 
+import { redactRpc } from "./deploy/rpc-url";
 import { check, openSession, SOL, step, type Session } from "./devnet";
 import { burnMint } from "./validator/cycle-open";
 import { account, clock, expectOk, send } from "./validator/rpc";
@@ -131,6 +132,6 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error(`\nseed FAILED: ${error instanceof Error ? error.message : error}`);
+  console.error(redactRpc(`\nseed FAILED: ${error instanceof Error ? error.message : error}`));
   process.exit(1);
 });
