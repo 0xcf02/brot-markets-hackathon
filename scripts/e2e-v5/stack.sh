@@ -4,9 +4,11 @@
 #          kernel drops any packet to or from anything but loopback), whose supervisor (stack-run.ts) runs an offline
 #          Surfpool with brot-markets initialized from deploy/devnet/init-params.json, the indexer, the read API, the
 #          keeper pair, the relay, the ledger and, once built here, the site; `down` stops that unit and nothing else;
-#          `status` lists every listener of the unit (127.0.0.1, ports 4300 to 4309 only) and each service's health.
-# Version: 0.1.0
-# Sprint:  36 (pre-beta verification), lane s36b
+#          `status` lists every listener of the unit (127.0.0.1, its ten ports only) and each service's health.
+#          The ports start at E2E_PORT_BASE (4300 by default), the unit is bt-<E2E_LANE>-stack (s36b by default): lane
+#          s36f1 runs E2E_PORT_BASE=4310 E2E_LANE=s36f1.
+# Version: 0.2.0 (lane s36f1: the ports' base and the unit's lane; 0.1.0, lane s36b)
+# Sprint:  36 (pre-beta verification), lanes s36b and s36f1
 # Usage:   scripts/e2e-v5/stack.sh up [--switches off|on]   (from the repository's root)
 #          scripts/e2e-v5/stack.sh status | down
 #          scripts/e2e-v5/stack.sh fund <address> [sol]   (an airdrop on the local surfnet only)
@@ -15,7 +17,13 @@
 # only the site's build takes it, through heavy.sh. The unit stops itself after STACK_MAX_HOURS (default 8), so a stack
 # left up by mistake never holds Surfpool and its ports for good; an interrupted `up` stops what it started.
 set -u
-unit=bt-s36b-stack
+base=${E2E_PORT_BASE:-4300}
+# 4300 to 4309 or 4310 to 4319 only: never the shared server's 42xx (the fix round, diff audit L-2).
+case "$base" in 4300|4310) ;; *) echo "E2E_PORT_BASE must be 4300 or 4310"; exit 2 ;; esac
+lane=${E2E_LANE:-s36b}
+[[ "$lane" =~ ^[a-z0-9]+$ ]] || { echo "E2E_LANE is a lane's name"; exit 2; }
+unit=bt-$lane-stack
+p() { echo $((base + $1)); }
 root=$(pwd)
 qa="$HOME/.cache/bt-qa"
 lock="$HOME/.cache/bt-orch/locks/surfpool.lock"
@@ -63,7 +71,8 @@ up() {
   trap 'echo "up interrupted: stopping the stack"; down; exit 130' INT TERM HUP
   sudo -n systemd-run --quiet --collect --unit="$unit" --uid="$(id -u)" --gid="$(id -g)" \
     --setenv=HOME="$HOME" --setenv=USER="$(id -un)" --setenv=PATH="$PATH" --setenv=STACK_DIR="$dir" \
-    --setenv=STACK_LOCK="$lock" --setenv=STACK_RUN="$run" --setenv=STACK_MODE="$switches" -p WorkingDirectory="$root" \
+    --setenv=STACK_LOCK="$lock" --setenv=STACK_RUN="$run" --setenv=STACK_MODE="$switches" \
+    --setenv=E2E_PORT_BASE="$base" -p WorkingDirectory="$root" \
     -p MemoryMax=3G -p IPAddressDeny=any -p IPAddressAllow=localhost -p KillMode=control-group \
     -p RuntimeMaxSec="${max_hours}h" bash -c "$inner" || exit 1
   echo "run $run (switches $switches): starting; log $dir/stack.log; the unit stops itself after $max_hours h"
@@ -77,8 +86,8 @@ up() {
   # Seen on 2026-10-31: an intermittent "next/font/google queries have exactly one entry"; a clean retry builds.
   for try in 1 2 3; do
     (cd app && rm -rf .next && env NEXT_TELEMETRY_DISABLED=1 \
-      NEXT_PUBLIC_RPC_URL=http://127.0.0.1:4306 NEXT_PUBLIC_API_URL=http://127.0.0.1:4303 NEXT_PUBLIC_CLUSTER=devnet \
-      NEXT_PUBLIC_ADMIN_WALLETS="$admins" NEXT_PUBLIC_CLOAK_RPC_URL=http://127.0.0.1:4306 \
+      NEXT_PUBLIC_RPC_URL=http://127.0.0.1:$(p 6) NEXT_PUBLIC_API_URL=http://127.0.0.1:$(p 3) NEXT_PUBLIC_CLUSTER=devnet \
+      NEXT_PUBLIC_ADMIN_WALLETS="$admins" NEXT_PUBLIC_CLOAK_RPC_URL=http://127.0.0.1:$(p 6) \
       "$heavy" node_modules/.bin/next build >>"$dir/logs/site-build.log" 2>&1) && break
     echo "the site's build $try failed: $dir/logs/site-build.log"
     [ "$try" = 3 ] && { tail -n 20 "$dir/logs/site-build.log"; down; exit 1; }
@@ -88,7 +97,7 @@ up() {
   touch "$dir/site.go"
   wait_file "$dir/ready" 300 || { down; exit 1; }
   trap - INT TERM HUP
-  echo "up: open http://localhost:4308 (from Windows too); stop with scripts/e2e-v5/stack.sh down"
+  echo "up: open http://localhost:$(p 8) (from Windows too); stop with scripts/e2e-v5/stack.sh down"
   echo "the unit stops itself at $(date -d "+$max_hours hours" '+%Y-%m-%d %H:%M') (STACK_MAX_HOURS=$max_hours)"
   status
 }
@@ -114,25 +123,25 @@ $(( $(cat "$cg/memory.peak" 2>/dev/null || echo 0) / 1048576 )) MB peak, max $((
   while read -r line; do
     local addr port
     addr=$(awk '{print $4}' <<<"$line"); port=${addr##*:}
-    if [[ "$addr" != 127.0.0.1:* ]] || [ "$port" -lt 4300 ] || [ "$port" -gt 4309 ]; then bad=1; echo "  OUTSIDE THE RULE: $line"
+    if [[ "$addr" != 127.0.0.1:* ]] || [ "$port" -lt "$base" ] || [ "$port" -gt "$(p 9)" ]; then bad=1; echo "  OUTSIDE THE RULE: $line"
     else echo "  $addr $(grep -oE 'users:\(\("[^"]+"' <<<"$line" | cut -d'"' -f2)"; fi
   done < <(sudo -n ss -ltnpH | grep -E "pid=($pids)," )
   echo "connections of the unit to anything but loopback: $(sudo -n ss -tnpH state established | grep -E "pid=($pids)," \
     | awk '{print $4}' | grep -vcE '^(127\.0\.0\.1|\[::1\]|\[::ffff:127\.0\.0\.1\]):')"
-  for h in indexer:4302/healthz api:4303/api/v1/health keeper:4304/healthz house:4305/healthz relay:4306/healthz \
-    ledger:4307/healthz site:4308/; do
+  for h in indexer:$(p 2)/healthz api:$(p 3)/api/v1/health keeper:$(p 4)/healthz house:$(p 5)/healthz \
+    relay:$(p 6)/healthz ledger:$(p 7)/healthz site:$(p 8)/; do
     printf '  %-8s %s\n' "${h%%:*}" "$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "http://127.0.0.1:${h#*:}")"
   done
   printf '  %-8s %s\n' surfpool "$(curl -s --max-time 5 -H 'content-type: application/json' \
-    -d '{"jsonrpc":"2.0","id":1,"method":"getHealth"}' http://127.0.0.1:4300 | grep -oE '"result":"[a-z]+"')"
-  [ "$bad" = 0 ] && echo "every listener is on 127.0.0.1 in 4300-4309, and egress is dropped" || return 1
+    -d '{"jsonrpc":"2.0","id":1,"method":"getHealth"}' "http://127.0.0.1:$base" | grep -oE '"result":"[a-z]+"')"
+  [ "$bad" = 0 ] && echo "every listener is on 127.0.0.1 in $base-$(p 9), and egress is dropped" || return 1
 }
 
-fund() { # <address> [sol]: an airdrop on the local surfnet only (127.0.0.1:4300), never any other cluster
+fund() { # <address> [sol]: an airdrop on the local surfnet only (127.0.0.1:<base>), never any other cluster
   local to=${1:-} sol=${2:-100}
   [[ "$to" =~ ^[1-9A-HJ-NP-Za-km-z]{32,44}$ ]] && [[ "$sol" =~ ^[0-9]{1,6}$ ]] || { echo "usage: stack.sh fund <address> [sol]"; exit 2; }
   active || { echo "not up"; exit 1; }
-  curl -s --max-time 10 -H 'content-type: application/json' http://127.0.0.1:4300 \
+  curl -s --max-time 10 -H 'content-type: application/json' "http://127.0.0.1:$base" \
     -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"requestAirdrop\",\"params\":[\"$to\",$((sol * 1000000000))]}"; echo
 }
 

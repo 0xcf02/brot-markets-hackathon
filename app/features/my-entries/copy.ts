@@ -1,7 +1,7 @@
 /**
  * Purpose: the words of "My entries" (Sprint 12; D-m vocabulary; English per L-01, route `/my-entries` confirmed by
  *          the founder): the wallet prompt, the totals received and waiting, each row's state, sides and payout, how
- *          far back the history was read, and what to do when a read fails. On devnet nothing pays out by itself yet,
+ *          far back the history was read, and what to do when a read fails. Brot's service pays by itself, at no set time,
  *          so a final amount not yet sent says "Waiting for payout" and promises no time (founder, 2026-10-10). Under the
  *          intro, the way to "My campaigns".
  * Version: 0.1.3 (Sprint 34's review: a voucher's part; 0.1.2, the creator's share, not a fixed 1%; 0.1.1, the way

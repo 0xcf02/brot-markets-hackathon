@@ -1,6 +1,6 @@
 /**
  * Purpose: the local cluster of the v5 stack (Sprint 36 lane s36b): an OFFLINE Surfpool surfnet on 127.0.0.1 at the
- *          stack's fixed ports (RPC 4300, WebSocket 4301; never 4200-4299, which the shared server and the other
+ *          stack's ports (RPC and WebSocket at E2E_PORT_BASE and +1, 4300 by default; never 4200-4299, which the shared server and the other
  *          orchestrator use), run from the run's own folder with HOME inside it; brot-markets installed at its declared
  *          id as a loader-v3 program (ProgramData slot 0, an upgrade authority of the run); the captured SOL/USD and
  *          BTC/USD sponsored accounts stamped with the cluster's clock, again every PRICE_EVERY_MS, so openings and joins

@@ -1,12 +1,13 @@
 # The local v5 stack and its pre-beta pass (Sprint 36, lane s36b)
 
 The v5 program, its services and the site, together, on this machine only. Nothing listens beyond `127.0.0.1`, every
-port is in 4300 to 4309, and the stack's systemd unit lets no packet in or out but loopback (`IPAddressDeny=any`,
-`IPAddressAllow=localhost`: the kernel drops the rest). `stack.sh status` proves it on each run (`egress.sh`: a connect
-from inside the unit's cgroup to this machine's own non-loopback address must be dropped). No devnet, no mainnet, no
-Hermes, no Umami, no Discord. What runs outside that unit is not filtered by it: the site's build fetches its two
-Google fonts once (`app/lib/fonts.ts`), and the browser is yours (the pass's own Chromium aborts every request and
-WebSocket off this machine and resolves no name but `localhost`).
+port is in 4300 to 4309 (or the ten from `E2E_PORT_BASE`, with the unit `bt-<E2E_LANE>-stack`: lane s36f1 ran
+`E2E_PORT_BASE=4310 E2E_LANE=s36f1`, each port below plus 10), and the stack's systemd unit lets no packet in or out
+but loopback (`IPAddressDeny=any`, `IPAddressAllow=localhost`: the kernel drops the rest). `stack.sh status` proves it
+on each run (`egress.sh`: a connect from inside the unit's cgroup to this machine's own non-loopback address must be
+dropped). No devnet, no mainnet, no Hermes, no Umami, no Discord. What runs outside that unit is not filtered by it:
+the site's build fetches its two Google fonts once (`app/lib/fonts.ts`), and the browser is yours (the pass's own
+Chromium aborts every request and WebSocket off this machine and resolves no name but `localhost`).
 
 | Port       | What                                                                                                                            |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------- |

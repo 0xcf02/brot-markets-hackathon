@@ -14,7 +14,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { createSolanaRpc, type Address } from "@solana/kit";
 
-import { entryOwed, VoidReason } from "@brot/sdk/read";
+import { entryOwed, Origin, VoidReason } from "@brot/sdk/read";
 
 import { exactSol, REPORT, STATES, VOID_REASON, WAITING } from "../../app/features/campaign-page/copy-states";
 import { stateChip } from "../../app/features/campaign-page/format";
@@ -145,9 +145,23 @@ describe("every public state renders", () => {
     const stale = text(panel(await pageIn("void-stale")));
     expect(stale).toContain("price feed stopped updating before the deadline");
     expect(stale).toContain("rather than the campaign resolving NO");
+    // Sprint 36 (s36f1; the program since Sprint 35's F-02): a void with no entry follows its cause too. Brot's cause,
+    // a missed window, returns the opening fee (collect_fee/amount.rs, opener_return); a creator's cancel keeps it.
     const empty = text(panel(await pageIn("void-empty")));
-    expect(empty).toContain(STATES.feeKeptEmpty);
-    expect(empty).not.toContain(STATES.feeRefunded);
+    expect(empty).toContain(STATES.feeRefunded);
+    expect(empty).not.toContain(STATES.feeKept);
+    const cancel = { void_reason: VoidReason.CreatorCancelled };
+    const cancelled = text(panel(await pageIn("void-empty", cancel)));
+    expect(cancelled).toContain(STATES.feeKeptCancel);
+    expect(cancelled).not.toContain(STATES.feeRefunded);
+  });
+
+  test("a house campaign's split names Brot's house share, never a creator's (Sprint 36, s36f1)", async () => {
+    const data = await pageIn("split-waiting", { origin: Origin.House, creator_share_bps: 100 });
+    const html = text(panel(data));
+    expect(html).toContain(STATES.splitHouse("YES", 100));
+    expect(html).toContain("Brot's house share of 1%");
+    expect(html).not.toContain("the creator's");
   });
 
   test("the wallet's payout: the exact amount waiting, and the creator's reserved share", async () => {

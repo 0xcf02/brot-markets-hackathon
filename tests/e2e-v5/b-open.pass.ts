@@ -4,9 +4,11 @@
  *          refused, a Loaf cancelled before its first entry, the KOL put on the whitelist and granted level 1 in the
  *          team panel's KOLs page by the admin, then a Loaf opened with its credit; a US$500 prize added on the Loaf's
  *          page by a third-party sponsor; a seeder's US$500 join by the SDK (no screen offers one). Each opening's money
- *          checked (open-flow.ts). The campaigns are remembered for the later journeys.
- * Version: 0.1.0
- * Sprint:  36 (pre-beta verification), lane s36b
+ *          checked (open-flow.ts). The campaigns are remembered for the later journeys. Since lane s36f1: the KOLs page
+ *          says the whitelist's 10-minute wait and starts at level 1's package, the added prizes' list names the
+ *          sponsor (through the relay), and no drafting tag shows.
+ * Version: 0.2.0 (Sprint 36 lane s36f1: F1, F4, F5 and D-067 asserted; 0.1.0, lane s36b)
+ * Sprint:  36 (pre-beta verification), lanes s36b and s36f1
  */
 import { expect, test } from "@playwright/test";
 import { configAddress, decodeGlobalConfig, Side } from "@brot/sdk/read";
@@ -79,17 +81,14 @@ test("the partner KOL: whitelisted and granted in the panel, then a credit openi
       .first()
       .click();
     await shoot(page, K, "panel KOLs, just added");
-    const refusal = page.getByText("Only a wallet on the KOL whitelist gets credits");
-    if (await refusal.isVisible().catch(() => false))
-      record(
-        K,
-        "a KOL just added cannot be granted for 10 minutes (REGISTRY_DELAY), and the panel does not say so",
-        "differs",
-        "the table says 'since <a time 10 minutes ahead>' and the grant says 'Only a wallet on the KOL whitelist gets credits' (services/ledger/src/record-rows.ts:17; app/features/admin/kols/grant.ts:54)",
-      );
+    // Lane s36f1 (F4): the panel says the 10-minute wait (REGISTRY_DELAY) and when the grant opens, and starts the
+    // KOL at level 1's package (5 Loaf + 1 Batch, D-067).
+    await expect(page.getByText(/grant opens .* \(10 minutes after the record\)/).first()).toBeVisible();
+    await expect(page.getByText(/The grant opens at .*10 minutes after the record/).first()).toBeVisible();
+    await expect(page.getByLabel("Loaf")).toHaveValue("5");
+    await expect(page.getByLabel("Batch")).toHaveValue("1");
     remember("kolAddedAt", Date.now());
-    return "added to the whitelist; the grant waits 10 minutes: by the SDK now, by the panel in the admin journey";
-    await shoot(page, K, "panel KOLs, granted");
+    return "added to the whitelist; the panel says the grant opens 10 minutes after the record, at level 1's package";
   });
   void viaPanel;
   await step(K, "credits_set by the credits authority (SDK; the panel's grant waits 10 minutes)", async () => {
@@ -119,12 +118,18 @@ test("the sponsor adds a prize; the seeder joins by the SDK", async ({ page }) =
     await expect(panel).toBeVisible();
     await panel.getByLabel(/Amount, in whole US\$/).fill("500");
     await shoot(page, S, "sponsor panel", { resize: false });
-    if (/\[AC:/.test(await panel.innerText()))
-      record(S, "the prize notice shows its [AC: …] drafting tag on screen", "differs", "copy-v5.ts:58 shown as is");
     await actSheet(page, w, /Review the prize/, panel);
+    // Lane s36f1 (F5): no drafting tag on screen, the notice before the signature included.
+    if (/\[AC/.test(await page.locator("body").innerText()))
+      throw new Error("a drafting tag [AC…] is shown on the campaign page");
     await page.waitForTimeout(5_000);
     await page.reload();
     await page.waitForTimeout(4_000);
+    // Lane s36f1 (F1): the added prizes' list, read with getProgramAccounts through the relay, names the sponsor.
+    const list = page.getByTestId("sponsored-by");
+    await expect(list).toBeVisible({ timeout: 30_000 });
+    await expect(list).toContainText("US$500");
+    await expect(list).toContainText(addr("sponsor").slice(0, 4));
     await shoot(page, S, "the prize added");
     const meta = await metaOf(w.sent.at(-1)!);
     const c = (await readCampaign(loaf.address))!;

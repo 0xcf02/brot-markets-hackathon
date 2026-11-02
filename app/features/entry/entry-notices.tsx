@@ -4,8 +4,9 @@
  *          does); the lock, in the founder's L-03 words; the fee and the creator's share; what a one-sided pot does; and
  *          the devnet notice. Shown in the panel, the notes folded under "Read before you enter" with the lock in view
  *          (Ronaldo, 2026-10-11), and again, all open, in the sheet before the wallet.
- * Version: 0.2.0 (the UI overhaul: the panel's notes folded)
- * Sprint:  11 (site: campaign page and entry)
+ *          A house campaign's share is said as Brot's house share (Sprint 36, lane s36f1).
+ * Version: 0.2.1 (Sprint 36: the house share; 0.2.0, the UI overhaul: the panel's notes folded)
+ * Sprint:  11 (site: campaign page and entry); 36
  */
 import { ChevronDown, Lock } from "lucide-react";
 
@@ -15,6 +16,7 @@ import { NOTICES } from "./copy";
 export function EntryNotices({
   feeBps,
   creatorShareBps,
+  house,
   oneSidedFeeBps,
   large,
   compact,
@@ -22,6 +24,8 @@ export function EntryNotices({
 }: {
   feeBps: number;
   creatorShareBps: number;
+  /** A house campaign: its share is Brot's. */
+  house?: boolean;
   oneSidedFeeBps: number;
   /** This entry's per-1 and a minimum entry's, when this one lowers its side's return. */
   large: { mine: string; small: string } | null;
@@ -32,7 +36,7 @@ export function EntryNotices({
   const items = [
     NOTICES.estimate,
     large ? `${NOTICES.largeEntry} ${NOTICES.largeEntryNumbers(large.small, large.mine)}` : NOTICES.largeEntry,
-    NOTICES.fee(feeBps, creatorShareBps),
+    NOTICES.fee(feeBps, creatorShareBps, house),
     NOTICES.oneSided(oneSidedFeeBps),
     NOTICES.devnet,
   ];

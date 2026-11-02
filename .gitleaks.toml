@@ -123,6 +123,16 @@ condition = "AND"
 paths = ['''^scripts/e2e-v5/stack\.sh$''']
 regexes = ['''^43[01][0-9]/api/v1/health$''']
 
+# The relay's list tests name a public Solana address as the memcmp key, `const KEY = "9xQeWvG8…"` (Serum's v3
+# program id, a mainnet address anyone can read), which the generic rule reads as an API key. An address is public,
+# never a credential (lane s36f1, 2026-11-02). Exempt that one value, in that one file, for that one rule.
+[[allowlists]]
+description = "A public Solana address used as a test memcmp key, not a key"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^services/rpc/tests/program-accounts\.test\.ts$''']
+regexes = ['''^9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin$''']
+
 # The commit hook's own test file holds one fake sample per pattern; scripts/ci-secret-scan.js exempts it the
 # same way. Nothing else is exempt.
 [[allowlists]]

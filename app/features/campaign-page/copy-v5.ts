@@ -3,9 +3,10 @@
  *          cancel before the first entry, the added prizes (the "sponsored by" badge, adding one within the limits, the
  *          share card), the flags on the entries of the creator, a sponsor, a seeder and the house, and the seeded-pot
  *          notice. Every number is the campaign's or the config's, passed in; none is written here. The seeded-pot, the
- *          flags' and the added prize's public notices are drafts for the lawyer [AC], never presented as approved.
- * Version: 0.2.0 (the review round: the added prize's public notice; 0.1.0, built)
- * Sprint:  34 (the site for v5)
+ *          flags' and the added prize's public notices are drafts for the lawyer [AC], never presented as approved; the
+ *          tag stays in these comments, never in the shown text (Sprint 36 lane s36f1, the pre-beta pass's F5).
+ * Version: 0.2.1 (Sprint 36: no drafting tag on screen; 0.2.0, the review round: the added prize's public notice)
+ * Sprint:  34 (the site for v5); 36
  */
 import { usdcText } from "../usdc/money";
 import { formatSol } from "@brot/sdk/read";
@@ -53,15 +54,18 @@ export const SPONSOR = {
   amount: "Amount, in whole US$",
   prepare: "Review the prize",
   amountBad: (min: bigint, max: bigint) => `A whole number of US$ from ${usd(min)} to ${usd(max)}.`,
-  /** Said before the wallet signs an added prize (the privacy draft's sponsors section) [AC]. */
+  /**
+   * Said before the wallet signs an added prize (the privacy draft's sponsors section). [AC] The wording waits for the
+   * lawyer.
+   */
   publicNotice:
-    "Adding a prize is public and permanent: your wallet, the US$ you add and its part in the pot are recorded on-chain for anyone to read; this page names your wallet among the sponsors and marks your own entries in this campaign as a sponsor's. [AC: wording for the lawyer]",
+    "Adding a prize is public and permanent: your wallet, the US$ you add and its part in the pot are recorded on-chain for anyone to read; this page names your wallet among the sponsors and marks your own entries in this campaign as a sponsor's.",
   card: "Share card",
   cardLead: "A picture of this pot and its sponsors, drawn in your browser, to post wherever you like.",
   download: "Download the card",
 } as const;
 
-/** The flags on an entry, in the list and the chart, with the notice every kind's page carries [AC]. */
+/** The flags on an entry, in the list and the chart, with the notice every kind's page carries. */
 export const FLAGS = {
   creator: "Creator",
   sponsor: "Sponsor",
@@ -69,14 +73,15 @@ export const FLAGS = {
   house: "House",
   turbo: "Turbo",
   voucher: "Voucher",
+  /** [AC] The wording waits for the lawyer. */
   notice:
-    "Entries by this campaign's creator, its sponsors, seeders and Brot's own wallets are marked in the list and the chart, so you can see who is on each side. [AC: wording for the lawyer]",
+    "Entries by this campaign's creator, its sponsors, seeders and Brot's own wallets are marked in the list and the chart, so you can see who is on each side.",
   legend: "Marked entries",
 } as const;
 
-/** The seeded-pot notice: a draft for the lawyer [AC], shown when a seeder joined. */
+/** The seeded-pot notice, shown when a seeder joined. [AC] The wording waits for the lawyer. */
 export const SEEDED = {
   title: "A seeder joined this pot",
   text: (yes: bigint, no: bigint) =>
-    `Seeders added ${sol(yes)} SOL on YES and ${sol(no)} SOL on NO in the first half of the entry window. A seeder's entry is an entry like any other: it can win or lose, it earns no Crumbs and it is not ranked. [AC: the lawyer's wording]`,
+    `Seeders added ${sol(yes)} SOL on YES and ${sol(no)} SOL on NO in the first half of the entry window. A seeder's entry is an entry like any other: it can win or lose, it earns no Crumbs and it is not ranked.`,
 } as const;

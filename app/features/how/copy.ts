@@ -2,8 +2,8 @@
  * Purpose: the words of "How it works" (spec 3.2 and 3.15 of Sprint -1; D-m vocabulary; English per L-01): the six steps
  *          of a campaign from opening to payout, what chance means, why there is no early exit, the one-sided pot, the
  *          void, and who reads the result. Holds BP-5's line and the mascot's written name (BP-11), each once (P-9;
- *          both approved by the founder, answer 6a of 2026-10-10). Nothing here promises an automatic payout or a
- *          time: on devnet nothing pays out by itself yet (the founder's answer, 2026-10-10).
+ *          both approved by the founder, answer 6a of 2026-10-10). Nothing here promises a time; Brot's service
+ *          sends the payouts after the review window (D3 of 2026-11-01, `KEEPER_SETTLE=on`).
  *          The page reads no config (it is drawn on the server), so it names the tiers' and the fees' rates and never
  *          writes one: each campaign's page and the creation box say them (Sprint 34).
  * Version: 0.3.1 (Sprint 34's review: the entry close without v4's fixed bounds); 0.3.0 (Sprint 34: the tiers, no
@@ -46,7 +46,7 @@ export const HOW = {
     ],
     [
       "Payout",
-      'The side that was right splits the pot, prize included. A pot with one side only, or with a losing side too small to pay the fees, refunds the entries instead; so does a void. A baker claims nothing. On devnet payouts are not sent automatically yet, and no time is promised: until then the campaign shows "Waiting for payout".',
+      'The side that was right splits the pot, prize included. A pot with one side only, or with a losing side too small to pay the fees, refunds the entries instead; so does a void. A baker claims nothing. After the review window Brot\'s service sends every payout, refund and creator share, and anyone can send them too (a payout your wallet cannot hold yet waits for you to receive it); no time is promised: until then the campaign shows "Waiting for payout".',
     ],
   ] as const,
   moreTitle: "What that means for your SOL",

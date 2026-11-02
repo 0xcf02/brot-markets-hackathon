@@ -3,8 +3,8 @@
  *          entries, the re-check panel, and the entry panel, or the state card once entries close or when the site takes
  *          none (K-11). Two columns on a wide screen, the panel sticky on the right; under 860 px one column in the
  *          spec's phone order. Everything reads the chain through the SDK; a curve is named by its ticker (curve-names).
- * Version: 0.4.2 (37c: a missing or closed campaign in missing-page.tsx, with a closed one's USDC still owed; 0.4.1,
- *          37b: a USDC campaign's entry and amounts; 0.4.0, 34: added prizes, flags, cancel, voucher, old ids)
+ * Version: 0.4.3 (36 s36f1: the side column plain once taller than the window; 0.4.2, 37c: a missing or closed
+ *          campaign; 0.4.1, 37b: USDC; 0.4.0, 34: added prizes, flags, cancel, voucher, old ids)
  * Sprint:  11 (site: campaign page and entry); 12 (site: my entries and campaign states); 13; 34; 37b; 37c
  */
 "use client";
@@ -23,6 +23,7 @@ import { ReportCampaign } from "@/features/report/report-campaign";
 import type { Unlisted } from "@/features/report/unlisted";
 import { CampaignEntry } from "@/features/usdc/campaign-entry";
 import { ActivityPanel } from "./activity-panel";
+import { SideColumn } from "./side-column";
 import { SideExtras } from "./side-extras";
 import { flagContextOf } from "./flags";
 import { MissingCampaign } from "./missing-page";
@@ -191,7 +192,7 @@ export function CampaignPage({
         {stale}
         {[blocks.head, blocks.proof, blocks.pot, blocks.sponsors, blocks.activity, blocks.recheck, blocks.report]}
       </div>
-      <div className="cp-side">{[blocks.panel, blocks.cancel, blocks.mine]}</div>
+      <SideColumn>{[blocks.panel, blocks.cancel, blocks.mine]}</SideColumn>
     </div>
   );
 }

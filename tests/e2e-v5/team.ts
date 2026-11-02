@@ -13,6 +13,7 @@ import { join } from "node:path";
 import { decodeEntry, PROGRAM_ID, Status } from "@brot/sdk/read";
 import * as B from "@brot/sdk/tx";
 
+import { RPC_URL } from "../../scripts/e2e-v5/ports";
 import { programAccounts } from "../../scripts/surfpool/switches-ledger";
 import { account, expectOk } from "../../scripts/validator/rpc";
 import { act, DIR, rpc, world } from "./kit";
@@ -20,15 +21,11 @@ import { readCampaign } from "./money";
 
 /** `bun run scripts/team/<script>.ts <args> --url <surfnet> --yes` as `key`; throws with the tail when it fails. */
 export function teamScript(key: string, script: string, args: string[]): string {
-  const run = spawnSync(
-    "bun",
-    ["run", `scripts/team/${script}.ts`, ...args, "--url", "http://127.0.0.1:4300", "--yes"],
-    {
-      encoding: "utf8",
-      env: { ...process.env, TEAM_KEYPAIR: join(world.keysDir, `${key}.json`) },
-      timeout: 120_000,
-    },
-  );
+  const run = spawnSync("bun", ["run", `scripts/team/${script}.ts`, ...args, "--url", RPC_URL, "--yes"], {
+    encoding: "utf8",
+    env: { ...process.env, TEAM_KEYPAIR: join(world.keysDir, `${key}.json`) },
+    timeout: 120_000,
+  });
   const out = `${run.stdout ?? ""}${run.stderr ?? ""}`;
   appendFileSync(join(DIR, "logs", "team-scripts.log"), `\n$ ${script} ${args.join(" ")} (${key})\n${out}`);
   if (run.status !== 0)

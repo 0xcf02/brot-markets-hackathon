@@ -4,9 +4,10 @@
  *          credits and expiry as the chain's last `CreditsSet` left them (the indexer), its Levain goal progress and the
  *          package a reached level prepares (the ledger's statements), a form to add a KOL (a signed record, then its
  *          name by a signed request, kept outside the chained text), and one KOL's acts (kol-acts.tsx). On mainnet the
- *          credits are the multisig's only, and the page names no credits authority there.
- * Version: 0.1.0
- * Sprint:  33 (the team panel for v5)
+ *          credits are the multisig's only, and the page names no credits authority there. A KOL just put on the list
+ *          shows when its grant opens, 10 minutes after the record (Sprint 36, lane s36f1).
+ * Version: 0.1.1 (Sprint 36: the whitelist's wait; 0.1.0, Sprint 33)
+ * Sprint:  33 (the team panel for v5); 36
  */
 "use client";
 
@@ -22,7 +23,7 @@ import { Short, when } from "../ops/frame";
 import { ledgerNote, useLedger } from "../ops/use-ledger";
 import type { KolsSlice } from "../ops/slices";
 import { useConfig } from "../ops/use-config";
-import { onListAt } from "./grant";
+import { onListAt, opensAt, WAIT_WORDS } from "./grant";
 import { KolActs, type KolView } from "./kol-acts";
 
 export function KolsPage(props: KolsSlice) {
@@ -55,7 +56,11 @@ export function KolsPage(props: KolsSlice) {
                 <Short value={k.wallet} />
               </td>
               <td className={TD}>
-                {k.removed_at === null ? `since ${when(k.added_at)}` : `removed ${when(k.removed_at)} (${k.reason})`}
+                {k.removed_at !== null
+                  ? `removed ${when(k.removed_at)} (${k.reason})`
+                  : opensAt(k, props.now) !== null
+                    ? `grant opens ${when(k.added_at)} (${WAIT_WORDS} after the record)`
+                    : `since ${when(k.added_at)}`}
                 <div className="text-xs text-dim">
                   by <Short value={k.removed_by ?? k.added_by} />
                 </div>
@@ -77,7 +82,7 @@ export function KolsPage(props: KolsSlice) {
             const k = kols.find((x) => x.id === open)!;
             const pkg = packages.get(k.wallet);
             const view: KolView = {
-              ...{ id: k.id, wallet: k.wallet, onList: onListAt(k, props.now) },
+              ...{ id: k.id, wallet: k.wallet, onList: onListAt(k, props.now), opensAt: opensAt(k, props.now) },
               suggested: pkg ? { level: pkg.level, loaf: pkg.loaf, batch: pkg.batch, bakery: pkg.bakery } : null,
             };
             return (

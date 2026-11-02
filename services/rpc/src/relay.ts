@@ -6,8 +6,8 @@
  *          upstream, whose account answers are cut by owner (accounts.ts). Refusals are JSON-RPC errors with no detail
  *          of the upstream; no IP, key or parameter is logged or kept beyond the in-memory limits. GET /healthz, on the
  *          server only.
- * Version: 0.1.1 (Sprint 37 lane s37c: the transaction check awaited, with the relay's USDC mints)
- * Sprint:  08 (indexer, API, relay and points); 37 (lane s37c)
+ * Version: 0.2.0 (Sprint 36 lane s36f1: the site's lists, their short cache and own buckets; 0.1.1, Sprint 37)
+ * Sprint:  08 (indexer, API, relay and points); 37 (lane s37c); 36 (lane s36f1)
  */
 import { timingSafeEqual } from "node:crypto";
 
@@ -15,6 +15,8 @@ import { cacheable, isProgramDataSlice, served, servedProgramData, type AccountI
 import { checkParams, METHODS } from "./allowlist";
 import type { RelayConfig } from "./config";
 import { areaKey, clientKey, type Budget, type Cache, type Limiter } from "./limits";
+import type { ListGate } from "./list-gate";
+import { LIST_CACHE_MS, LIST_MAX_ITEMS, listKey } from "./program-accounts";
 import { checkTransaction } from "./transaction";
 
 export type Upstream = (body: string) => Promise<{ status: number; text: string }>;
@@ -28,6 +30,8 @@ export type RelayDeps = {
   area?: Limiter;
   budget: Budget;
   cache: Cache;
+  /** The site's two lists' own buckets, taken on a cache miss (list-gate.ts; the fix round, red team M2). */
+  lists?: ListGate;
   /** Counts by outcome, for the relay's own per-minute log line; never an IP or a parameter. */
   count?: (outcome: string) => void;
 };
@@ -127,12 +131,16 @@ function handler(
     const area = areaKey(ip);
     if ((area !== null && d.area && !d.area.take(area, spec.weight)) || !d.limiter.take(clientKey(ip), spec.weight))
       return error(id, REFUSED.rate, "too many requests; try again in a moment", 429, "rate");
-    const key = spec.kind === "account" || spec.kind === "rent" ? `${call.method}:${JSON.stringify(params)}` : null;
+    const list = spec.kind === "list";
+    const plainKey = spec.kind === "account" || spec.kind === "rent";
+    const key = plainKey ? `${call.method}:${JSON.stringify(params)}` : list ? listKey(params) : null;
     const hit = key && !programData ? d.cache.get(key) : undefined;
     if (hit !== undefined) {
       d.count?.("cached");
       return reply({ jsonrpc: "2.0", id, result: hit });
     }
+    if (list && d.lists && !d.lists.take(clientKey(ip)))
+      return error(id, REFUSED.rate, "too many requests; try again in a moment", 429, "rate");
     if (!d.budget.spend(spec.weight, spec.signing === true))
       return error(id, REFUSED.budget, "the relay's daily budget is spent", 503, "budget");
     let up: { status: number; text: string };
@@ -153,9 +161,13 @@ function handler(
       d.count?.("upstream-error");
       return reply({ jsonrpc: "2.0", id, error: answer.error });
     }
-    const result = spec.kind === "account" ? cut(answer.result, programData) : answer.result;
-    if (key && !programData && (spec.kind === "rent" || allCacheable(result)))
-      d.cache.set(key, result, spec.kind === "rent" ? 60_000 : d.config.cacheMs);
+    if (list && Array.isArray(answer.result) && answer.result.length > LIST_MAX_ITEMS)
+      return error(id, CODE.upstream, "the list is longer than the relay carries", 502, "upstream");
+    const result =
+      spec.kind === "account" ? cut(answer.result, programData) : list ? cutList(answer.result) : answer.result;
+    const ttl =
+      spec.kind === "rent" ? 60_000 : list ? LIST_CACHE_MS : key && allCacheable(result) ? d.config.cacheMs : 0;
+    if (key && !programData && ttl > 0) d.cache.set(key, result, ttl);
     d.count?.(call.method);
     return reply({ jsonrpc: "2.0", id, result });
   };
@@ -167,6 +179,12 @@ function cut(result: unknown, programData: boolean): unknown {
   if (!r || typeof r !== "object" || !("value" in r)) return result;
   const one = (info: unknown) => (programData ? servedProgramData : served)(info as AccountInfo);
   return { ...r, value: Array.isArray(r.value) ? r.value.map(one) : one(r.value) };
+}
+
+/** A list's accounts cut by owner as well (the program's own come back whole); an answer that is no list lists none. */
+function cutList(result: unknown): unknown {
+  if (!Array.isArray(result)) return [];
+  return result.map((item: { account?: AccountInfo } | null) => ({ ...item, account: served(item?.account ?? null) }));
 }
 
 const allCacheable = (result: unknown) => {

@@ -1,12 +1,12 @@
 /**
  * Purpose: the home page's words (the UI overhaul), from the approved prototype (prototype-lab/campaigns, home.js and
- *          home-mosaic.js) where they hold on devnet, and changed where they do not: payouts are not sent
- *          automatically on devnet yet (the fee page's words), and a reserved creator share has its "Receive". A copy
- *          file, so the vocabulary test reads it. Since Sprint 34 no rate or amount is written here: the top line takes
- *          the config's tiers (use-opening-now.ts), a slide its campaign's own rates, and the steps name them.
- * Version: 0.2.1 (Sprint 34's review: the entry close and the review window without fixed lengths; 0.2.0, Sprint 34:
- *          the config's and the campaign's rates; 0.1.0, the UI overhaul)
- * Sprint:  10 (campaign list), in the UI overhaul; 34
+ *          home-mosaic.js) where they hold on devnet, and changed where they do not: Brot's service sends the payouts
+ *          after the review window, with no time promised (D3 of 2026-11-01), and a reserved creator share has its
+ *          "Receive". A copy file, so the vocabulary test reads it. Since Sprint 34 no rate or amount is written here:
+ *          the top line takes the config's tiers (use-opening-now.ts), a slide its campaign's own rates, and the steps
+ *          name them.
+ * Version: 0.2.2 (Sprint 36: the keeper settles, D3; 0.2.1, Sprint 34's review: the entry close and the review window)
+ * Sprint:  10 (campaign list), in the UI overhaul; 34; 36
  */
 import { pct } from "../entry/copy";
 import type { OpeningTerms } from "./use-opening-now";
@@ -101,7 +101,7 @@ export const PRINCIPLES: readonly (readonly ["eye" | "vault" | "wallet", string,
   [
     "wallet",
     "Paid to your wallet",
-    "After the campaign's review window, payouts go to the wallets that entered; on devnet they are not sent automatically yet. No early exit.",
+    "After the campaign's review window, Brot's service sends the payouts to the wallets that entered; anyone can send them too, and no time is promised. No early exit.",
   ],
 ];
 

@@ -8,9 +8,10 @@
  *          (the program refuses a campaign id twice, and a question twice). It holds no key and no money; every opening
  *          it made is on-chain, so it is not a K-05 exception. The newest 500 records are kept. Since the fix round each
  *          save is flushed to the disk (fsync of the file, then of its directory) before it returns, so the id is
- *          durable before the send, not only written.
- * Version: 0.0.2 (the fix round: fsync)
- * Sprint:  31 (keeper v5, the house opener)
+ *          durable before the send, not only written. Since Sprint 36 (lane s36f1) a transient refusal keeps the record
+ *          `pending` with the time of its next try and the refusal's code (house-retry.ts).
+ * Version: 0.0.3 (Sprint 36: `retry_at`, `last_code`; 0.0.2, the fix round: fsync)
+ * Sprint:  31 (keeper v5, the house opener); 36
  */
 import { closeSync, existsSync, fsyncSync, openSync, readFileSync, renameSync, writeSync } from "node:fs";
 import { dirname } from "node:path";
@@ -24,6 +25,10 @@ export type HouseRecord = {
   signature: string | null;
   tries: number;
   updated_at: number;
+  /** A transient refusal's next try, by the wall clock (ms); absent or null: try at the next cycle (Sprint 36). */
+  retry_at?: number | null;
+  /** The program's error code of the last refusal, kept for the operator. */
+  last_code?: number | null;
 };
 
 export type HouseState = { version: 1; openings: HouseRecord[] };

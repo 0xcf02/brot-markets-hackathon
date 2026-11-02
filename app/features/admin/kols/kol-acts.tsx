@@ -3,9 +3,10 @@
  *          ledger's Levain package when the goals reached one, editable, the whole package stated), the removal as a
  *          zeroing, then `credits_close` once the record has expired; and taking it off the whitelist (a team-signed
  *          record). Each on-chain act is built from the record read just before (kols/grant.ts) and signed by the
- *          credits authority's wallet, or prepared as a Squads proposal on mainnet (ops/act-panel.tsx).
- * Version: 0.1.0
- * Sprint:  33 (the team panel for v5)
+ *          credits authority's wallet, or prepared as a Squads proposal on mainnet (ops/act-panel.tsx). A KOL with no
+ *          suggestion starts at level 1's package, the Levain's joining one (Sprint 36, lane s36f1).
+ * Version: 0.2.0 (Sprint 36: level 1's package, the default; 0.1.0, Sprint 33)
+ * Sprint:  33 (the team panel for v5); 36
  */
 "use client";
 
@@ -17,18 +18,22 @@ import { Field, Select, TextInput } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
 import { rpc } from "@/lib/rpc";
 import { ActPanel } from "../ops/act-panel";
+import { when } from "../ops/frame";
 import { ledgerNote, useLedger } from "../ops/use-ledger";
-import { buildClose, buildGrant, grantRefusal, type Package } from "./grant";
+import { buildClose, buildGrant, grantRefusal, LEVEL_PACKAGES, startingPackage, waitNote, type Package } from "./grant";
 
-export type KolView = { id: string; wallet: string; onList: boolean; suggested: Package | null };
-
-const LEVEL_PACKAGES: Record<number, Package> = {
-  2: { level: 2, loaf: 10, batch: 5, bakery: 1 },
-  3: { level: 3, loaf: 15, batch: 10, bakery: 5 },
+/** `opensAt`: a KOL just put on the whitelist, when its grant opens (the record plus 10 minutes); null otherwise. */
+export type KolView = {
+  id: string;
+  wallet: string;
+  onList: boolean;
+  opensAt: number | null;
+  suggested: Package | null;
 };
 
 export function KolActs({ kol, config }: { kol: KolView; config: GlobalConfig }) {
-  const [pkg, setPkg] = useState<Package>(kol.suggested ?? LEVEL_PACKAGES[2]!);
+  // Level 1's package for a KOL joining the Levain (5 Loaf + 1 Batch), unless the ledger's goals reached a higher one.
+  const [pkg, setPkg] = useState<Package>(startingPackage(kol.suggested));
   const ledger = useLedger();
   const note = ledgerNote(ledger.state);
   const n = (k: keyof Package) => (e: { target: { value: string } }) => setPkg({ ...pkg, [k]: Number(e.target.value) });
@@ -61,11 +66,12 @@ export function KolActs({ kol, config }: { kol: KolView; config: GlobalConfig })
       {kol.suggested ? (
         <p className="m-0 text-xs text-muted">Prefilled from the Levain goals: level {kol.suggested.level} reached.</p>
       ) : null}
+      {kol.opensAt !== null ? <Notice tone="info">{waitNote(when(kol.opensAt))}</Notice> : null}
       <ActPanel
         act="credits"
         config={config}
         label={`grant level ${pkg.level}`}
-        blocked={grantRefusal(kol.onList, pkg)}
+        blocked={grantRefusal(kol.onList, pkg, kol.opensAt === null ? null : when(kol.opensAt))}
         build={(signer) => buildGrant(rpc, signer, kol.wallet, pkg)}
       />
       <ActPanel

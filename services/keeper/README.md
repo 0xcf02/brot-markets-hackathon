@@ -21,6 +21,10 @@
   `house-schedule.example.json`, placeholder values), in the kinds the config opens to the house: it persists the
   period's id first (`KEEPER_HOUSE_STATE`), looks for the campaign on-chain, then simulates and sends, so a retry never
   opens twice; `house_open_failed` (its runbook in `deploy/vps/runbooks/`) names a refusal or a failure. Since Sprint
+  36 (lane s36f1) a transient refusal (`house-retry.ts`: a stale or wide price, the pause, the config changed, a target
+  too close to the price) keeps the period pending with the same id and is tried again after 30 s, 1, 2, 4, 8 and then
+  10 minutes, at most 8 tries and never once too late for the minimum duration; only a permanent refusal, or the last
+  try, raises `house_open_failed`. The settlement keeper needs the same `KEEPER_HOUSE_SCHEDULE` for its watch. Since Sprint
   33's fix round the house opener's openings raise no `team_key_opening` alert only when the schedule the watch read at
   start (`KEEPER_HOUSE_SCHEDULE`) expects them (a due period with every term the house cycle sends: kind, direction, feed, metric account, target, epoch and
   deadline; and only the first opening of each item's period, `house-expected.ts`); any

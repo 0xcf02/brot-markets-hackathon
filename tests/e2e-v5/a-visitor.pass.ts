@@ -9,6 +9,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { getProgramDerivedAddress, getU64Encoder } from "@solana/kit";
 
+import { API_URL } from "../../scripts/e2e-v5/ports";
 import { setAccount } from "../../scripts/validator/surfnet";
 import { guard, vocabulary } from "./guard";
 import { record, rpc, step } from "./kit";
@@ -74,7 +75,7 @@ test("the visitor's routes, empty states and notices", async ({ page }) => {
     return (await page.locator("main").innerText()).slice(0, 120).replace(/\s+/g, " ");
   });
   await step(J, "the leaderboard, empty, from the read API", async () => {
-    const api = await page.request.get("http://127.0.0.1:4303/api/v1/leaderboard");
+    const api = await page.request.get(`${API_URL}/api/v1/leaderboard`);
     expect(api.status()).toBe(200);
     const body = await api.json();
     return `rows ${body.rows.length}, complete ${body.complete}`;

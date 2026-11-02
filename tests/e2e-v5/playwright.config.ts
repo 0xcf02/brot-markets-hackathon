@@ -1,6 +1,6 @@
 /**
  * Purpose: the v5 pass's Playwright configuration (Sprint 36 lane s36b; @playwright/test 1.63.0, its headless shell in
- *          ~/.cache/ms-playwright): the site of the local v5 stack at http://localhost:4308 (scripts/e2e-v5/stack.sh),
+ *          ~/.cache/ms-playwright): the site of the local v5 stack at SITE_ORIGIN (port base + 8, scripts/e2e-v5/ports.ts),
  *          the journey files in their alphabetical order (`*.pass.ts`, a name `bun test tests/` never collects), one
  *          worker, since every journey moves the one shared chain and the later ones read what the earlier made; the
  *          desktop width by default (shoot.ts takes each screen at 1440 and 390 px, light and dark). Any request the
@@ -13,6 +13,8 @@ import { join } from "node:path";
 
 import { defineConfig } from "@playwright/test";
 
+import { SITE_ORIGIN } from "../../scripts/e2e-v5/ports";
+
 export default defineConfig({
   testDir: ".",
   testMatch: "*.pass.ts",
@@ -24,7 +26,7 @@ export default defineConfig({
   reporter: [["list"]],
   outputDir: join(homedir(), ".cache", "bt-qa", "playwright-results"),
   use: {
-    baseURL: "http://localhost:4308",
+    baseURL: SITE_ORIGIN,
     viewport: { width: 1440, height: 900 },
     trace: "off",
     screenshot: "only-on-failure",

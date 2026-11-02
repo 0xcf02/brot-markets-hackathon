@@ -100,7 +100,7 @@ export const PAGE = {
   loadFailed: "Can't reach Solana right now",
   loadFailedText: "The page could not read the campaign from the network. It tries again by itself.",
   team: "Team",
-  openedByTeam: "Opened by the Brot team (free; no creator share)",
+  openedByTeam: "Opened by the Brot team (free; its house share goes to Brot, not to a creator)",
   openedBy: (who: string, prize: string, unit = "SOL") => `Opened by ${who} (paid; prize ${prize} ${unit})`,
   onSolscan: "The transaction that opened this campaign, on Solscan",
   stateAsOf: (slot: string) => `State at chain slot ${slot}`,

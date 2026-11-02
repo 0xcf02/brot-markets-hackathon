@@ -3,12 +3,12 @@
  *          with the campaign's own review window, contested (L-04, answered "Contested"), paid (a split, a one-sided
  *          pot, a pot nobody entered), voided with its public reason (BR-45, `VoidReason`) and what returns to whoever opened
  *          (P-4), the connected wallet's payout, the creator's share and its reserve, and where to report a wrong result
- *          (L-13, answered: the official X account). On devnet nothing pays out by itself yet: until the keeper
- *          settles, the screen says "Waiting for payout" and promises no time (the founder's answer, 2026-10-10).
- *          Every rate is the campaign's own (`creatorShareBps`, `oneSidedFeeBps`), passed in (Sprint 34).
- * Version: 0.2.1 (Sprint 34's review: the review window the campaign recorded, `review_window_secs`; 0.2.0, Sprint
- *          34: the campaign's recorded rates, never a fixed one)
- * Sprint:  12 (site: my entries and campaign states); 34
+ *          (L-13, answered: the official X account). Brot's service sends the payouts after the review window (D3 of
+ *          2026-11-01: `KEEPER_SETTLE=on`); until it has, the screen says "Waiting for payout" and promises no time.
+ *          Every rate is the campaign's own (`creatorShareBps`, `oneSidedFeeBps`), passed in (Sprint 34). Since Sprint 36
+ *          (lane s36f1): a house campaign's share is said as Brot's, and a no-entry void's opening fee follows its cause.
+ * Version: 0.3.0 (Sprint 36: the house share, the no-entry void; 0.2.1, Sprint 34's review: the review window)
+ * Sprint:  12 (site: my entries and campaign states); 34; 36
  */
 import { VoidReason } from "@brot/sdk/read";
 
@@ -64,32 +64,38 @@ export const STATES = {
   ended: "The review window has ended: the result can now be made final by anyone.",
   /** The campaign's own review window, recorded at its opening (`review_window_secs`). */
   reviewRule: (windowSecs: number) =>
-    `For ${reviewSpan(windowSecs)} the team can confirm this result; nobody can change a YES into a NO, or a NO into a YES. After that the result is final and payouts wait to be sent: on devnet that is not automatic yet, and no time is promised.`,
+    `For ${reviewSpan(windowSecs)} the team can confirm this result; nobody can change a YES into a NO, or a NO into a YES. After that the result is final, and Brot's service sends the payouts; anyone can send them too. No time is promised.`,
 
   contested: "Contested",
   contestedText: "Payout is paused while this result is checked again.",
   contestEnds: (at: string) => `The check is set to end ${at}.`,
 
   paid: (result: string) => `Result: ${result}`,
-  /** `creatorShareBps` is the campaign's; 0 when no share is due (a team or house campaign). */
+  /** `creatorShareBps` is the campaign's; 0 when no share is due (a campaign a team key opened before Sprint 25). */
   split: (result: string, creatorShareBps: number) =>
     `The bakers who entered ${result} share the pot, net of Brot's fee on the losing side${creatorShareBps > 0 ? ` and the creator's ${pct(creatorShareBps)}` : ""}.`,
+  /** A house campaign: its share, recorded as `creatorShareBps` at the house rate, is Brot's (collect_fee). */
+  splitHouse: (result: string, houseShareBps: number) =>
+    `The bakers who entered ${result} share the pot, net of Brot's fee on the losing side${houseShareBps > 0 ? ` and Brot's house share of ${pct(houseShareBps)}` : ""}.`,
   oneSided: (oneSidedFeeBps: number) =>
     `Every entry is refunded: only one side had entries, or the losing side was too small to cover the fees. The first baker gets the whole entry back; every other entry gets back less ${pct(oneSidedFeeBps)}, rounded up to the lamport.`,
   feeKeptOneSided: "Brot keeps the opening fee.",
   prizeBack: "The prize goes back to whoever opened the campaign.",
   /** A campaign that ends with no entry (P1 §3.5 has no written rule): approved by the founder, 2026-10-10 (answer 1a). */
   empty: "Nobody entered this campaign, so there are no entries to pay.",
+  /** Resolved YES or NO with nobody in it (a Refund with no void): Brot keeps the opening fee (founder answer 8). */
   emptyPaid:
-    "The prize goes back to whoever opened it, and Brot keeps the opening fee, as it does whenever nobody enters.",
+    "The prize goes back to whoever opened it, and Brot keeps the opening fee, since the campaign was decided with nobody in it.",
   allPaid: "Every entry has been paid out.",
   waiting: `${WAITING}: the result is final and the amounts are fixed.`,
 
   void: "Voided",
-  refunded: "Every entry gets its full amount back, with no fee.",
+  refunded:
+    "Every entry gets its full amount back, with no fee. What a voucher paid goes back to Brot's fee vault, not to the baker.",
   feeRefunded: "The opening fee goes back too, because the cause was Brot's.",
   feeKept: "Brot keeps the opening fee, because the cause was outside Brot.",
-  feeKeptEmpty: "With no entry at all, Brot keeps the opening fee, whatever the cause of the void.",
+  /** A creator's cancel keeps the opening fee for Brot (spec §5.10); a no-entry void follows its cause (F-02). */
+  feeKeptCancel: "Brot keeps the opening fee, because the creator cancelled.",
   teamNote: "The team's note",
   noteHash: (hash: string) => `Its SHA-256 is on-chain: ${hash}`,
 } as const;

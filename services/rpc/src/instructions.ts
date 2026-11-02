@@ -4,11 +4,12 @@
  *          (`user_open_campaign` 8, `user_open_with_credit` 35, `house_open_campaign` 36), the two that may name a
  *          co-creator (8 and 35), and every way money enters a campaign or a Fornada (`user_join_campaign` 9,
  *          `sponsor_join_campaign` 25, `sponsor_add_prize` 38, `seeder_join_campaign` 40, `user_join_with_voucher` 42,
- *          `fornada_buy_ticket` 46, refused from a gated country like the rest, failing closed). 35 and 36 are written
- *          here because the SDK's `INSTRUCTION_DISCRIMINATOR` lists neither; services/rpc/tests/gates-v5.test.ts holds
+ *          `fornada_buy_ticket` 46). The country gate refuses every opening and every join but the seeder's (decision
+ *          D1 of 2026-11-01, Ronaldo: the seeder's entries are left out), failing closed. 35 and 36 are written here
+ *          because the SDK's `INSTRUCTION_DISCRIMINATOR` lists neither; services/rpc/tests/gates-v5.test.ts holds
  *          every number to the IDL. And the message's account roles, read from its header.
- * Version: 0.1.0
- * Sprint:  37 (V1 switch-on), lane s37c
+ * Version: 0.1.1 (Sprint 36 lane s36f1: the seeder's join left out of the gate, D1)
+ * Sprint:  37 (V1 switch-on), lane s37c; 36 (lane s36f1)
  */
 import { INSTRUCTION_DISCRIMINATOR as D } from "@brot/sdk/read";
 
@@ -29,8 +30,10 @@ export const JOINS: ReadonlySet<number> = new Set([
   D.userJoinWithVoucher,
   D.fornadaBuyTicket,
 ]);
-/** What the country gate refuses from a listed country (K-11): every opening and every join. */
-export const GATED: ReadonlySet<number> = new Set([...OPENINGS, ...JOINS]);
+/** The joins the country gate leaves out: the seeder's (D1 of 2026-11-01, Ronaldo: "deixe de fora as entradas de seeder"). */
+export const UNGATED_JOINS: ReadonlySet<number> = new Set([D.seederJoinCampaign]);
+/** What the country gate refuses from a listed country (K-11): every opening and every join but the seeder's. */
+export const GATED: ReadonlySet<number> = new Set([...OPENINGS, ...JOINS].filter((n) => !UNGATED_JOINS.has(n)));
 
 export type Compiled = { programAddressIndex: number; accountIndices?: readonly number[]; data?: Uint8Array };
 export type Message = {

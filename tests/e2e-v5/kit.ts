@@ -15,6 +15,7 @@ import { generateKeyPairSigner, type Instruction, type KeyPairSigner } from "@so
 import { SPL_TOKEN_PROGRAM_ID } from "@brot/sdk/read";
 
 import { mintBytes } from "../../scripts/e2e-v5/mint";
+import { RPC_URL } from "../../scripts/e2e-v5/ports";
 import { loadKeypair } from "../../scripts/validator/keys";
 import { clock, connect, rentFor, send, type Sent } from "../../scripts/validator/rpc";
 import { setAccount } from "../../scripts/validator/surfnet";
@@ -24,7 +25,7 @@ export const SOL = 1_000_000_000n;
 export const QA = join(homedir(), ".cache", "bt-qa");
 export const RUN = process.env.STACK_RUN ?? readFileSync(join(QA, "current"), "utf8").trim();
 export const DIR = join(QA, RUN);
-export const rpc = connect("http://127.0.0.1:4300");
+export const rpc = connect(RPC_URL);
 mkdirSync(join(DIR, "failures"), { recursive: true });
 
 type World = {
