@@ -37,6 +37,7 @@ const S: AdminSettings = {
   indexer: null,
   bot: null,
   brioche: null,
+  pretzel: null,
   roles: new Map(),
 };
 const NOW = 1_800_000_000;
