@@ -21,7 +21,9 @@ const EVENT = "brioche:unread";
 const EVERY_MS = 30_000;
 
 /** Tells the bell the new unread count, after a screen marked notices read. */
-export const tellUnread = (unread: number) => window.dispatchEvent(new CustomEvent<number>(EVENT, { detail: unread }));
+export const tellUnread = (unread: number): void => {
+  window.dispatchEvent(new CustomEvent<number>(EVENT, { detail: unread }));
+};
 
 export function NoticeBell() {
   const [unread, setUnread] = useState<number | null>(null);
