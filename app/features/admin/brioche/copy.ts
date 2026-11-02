@@ -42,6 +42,8 @@ export const BRIOCHE = {
     moveRight: "Move list right",
     listMenu: (title: string) => `Actions for ${title}`,
     dragList: (title: string) => `Drag list ${title}`,
+    keyboard:
+      "Enter opens the card. Space lifts it; the arrows move it within and across lists; Space drops it; Escape puts it back.",
   },
   live: { on: "Live", off: "Reconnecting…", changed: "Updated by someone else" },
   card: {

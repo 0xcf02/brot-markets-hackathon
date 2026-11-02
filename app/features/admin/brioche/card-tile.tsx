@@ -82,7 +82,17 @@ export function CardTile(props: Props) {
         {...attributes}
         {...listeners}
         aria-label={`${card.title}. ${BRIOCHE.card.open(card.shortId)}`}
-        onClick={() => !temp && onOpen(card.id)}
+        // Space lifts the card (the keyboard drag), so its keyup's click must not open it: a click opens only from a
+        // pointer (detail > 0), and Enter opens from the keyboard.
+        onClick={(e) => e.detail > 0 && !temp && onOpen(card.id)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && !temp && !isDragging) {
+            e.preventDefault();
+            onOpen(card.id);
+            return;
+          }
+          listeners?.onKeyDown?.(e);
+        }}
         className="group block w-full cursor-grab touch-manipulation rounded-[var(--r)] outline-none active:cursor-grabbing"
         data-testid="brioche-card"
       >

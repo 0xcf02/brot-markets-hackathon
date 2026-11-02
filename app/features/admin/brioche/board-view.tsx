@@ -111,7 +111,12 @@ export function BoardView({ initial, members, openCard }: Props) {
           </div>
         </div>
       ) : null}
-      <DndContext sensors={dnd.sensors} collisionDetection={dnd.collision} {...dnd.handlers}>
+      <DndContext
+        sensors={dnd.sensors}
+        collisionDetection={dnd.collision}
+        accessibility={{ screenReaderInstructions: { draggable: BRIOCHE.board.keyboard } }}
+        {...dnd.handlers}
+      >
         <div className="-mx-1 flex h-[calc(100dvh-260px)] min-h-[420px] snap-x snap-mandatory items-start gap-3 overflow-x-auto px-1 pb-3 sm:snap-none">
           <SortableContext items={order.lists.map(listKey)} strategy={horizontalListSortingStrategy}>
             {order.lists.map((id, i) => {

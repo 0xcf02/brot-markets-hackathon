@@ -94,5 +94,6 @@ export type Pose = "tapping" | "point" | "approve" | "deadpan" | "skeptical" | "
 
 export function Baked({ pose, width = 132 }: { pose: Pose; width?: number }) {
   // The official poses (public/mascot), 440 x 280 each; decorative, so the text beside them carries the meaning.
+  // eslint-disable-next-line @next/next/no-img-element -- Baked's sprite, already sized
   return <img src={asset(`/mascot/${pose}.png`)} alt="" width={width} height={Math.round((width * 280) / 440)} />;
 }

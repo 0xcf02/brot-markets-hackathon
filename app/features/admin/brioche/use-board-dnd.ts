@@ -42,7 +42,11 @@ export function useBoardDnd(board: BoardState, onLanded: (cardId: string, listId
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 8 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+    // Space only: Enter opens a card (card-tile.tsx).
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+      keyboardCodes: { start: ["Space"], cancel: ["Escape"], end: ["Space"] },
+    }),
   );
 
   // A list only meets lists; a card meets cards and columns, by their corners (what a kanban needs).

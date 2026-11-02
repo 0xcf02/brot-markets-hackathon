@@ -9,7 +9,7 @@
  */
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -40,29 +40,28 @@ export function CardPanel({ cardId, listTitle, members, labels, tick, patchCard,
   const ref = useRef<HTMLDialogElement>(null);
   const [card, setCard] = useState<Card | null>(null);
   const [editing, setEditing] = useState(false);
-  const [elsewhere, setElsewhere] = useState(false);
   const [stale, setStale] = useState<{ current: Card; mine: CardPatch } | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    const r = await api<Card>("GET", `cards/${cardId}`);
-    if (r.ok) setCard(r.data);
-    else setError(r.refusal.message);
-  }, [cardId]);
+  // The live tick the card was last read at: a newer one reads it again, unless the person is writing.
+  const [readAt, setReadAt] = useState<number | null>(null);
+  const elsewhere = editing && readAt !== null && tick !== readAt;
 
   useEffect(() => {
     if (!ref.current?.open) ref.current?.showModal();
   }, []);
   useEffect(() => {
-    void load();
-  }, [load]);
-  const editingNow = useRef(editing);
-  editingNow.current = editing;
-  useEffect(() => {
-    if (tick === 0) return;
-    if (editingNow.current) setElsewhere(true);
-    else void load();
-  }, [tick, load]);
+    if (tick === readAt || (editing && readAt !== null)) return;
+    let current = true;
+    void api<Card>("GET", `cards/${cardId}`).then((r) => {
+      if (!current) return;
+      if (r.ok) setCard(r.data);
+      else setError(r.refusal.message);
+      setReadAt(tick);
+    });
+    return () => {
+      current = false;
+    };
+  }, [cardId, tick, readAt, editing]);
 
   const patch = async (p: CardPatch, on: Card | null = card) => {
     if (!on) return;
@@ -71,7 +70,6 @@ export function CardPanel({ cardId, listTitle, members, labels, tick, patchCard,
     if (r.ok) {
       setCard(r.card);
       setStale(null);
-      setElsewhere(false);
       if (p.archived) onClose();
     } else if (r.stale) {
       setCard(r.stale);
