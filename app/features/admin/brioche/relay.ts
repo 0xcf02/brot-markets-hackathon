@@ -7,9 +7,11 @@
  *          the page goes away. Errors use the service's shape `{ error, message }`, so the screens read one shape.
  *          From Q2 a file goes up as raw bytes (its name in X-File-Name, two minutes to arrive) and comes down with the
  *          service's own Content-Disposition, nosniff and sandbox, never cached by a shared cache.
+ *          From Q3 the notices' paths (inbox, count, read, settings, switches, the Discord code, follows), the inbox's
+ *          filter and page passed on as checked query parameters, nothing else of the query.
  *          Pure of Next's request scope: the routes pass in the settings, the session and fetch.
- * Version: 0.2.0
- * Sprint:  Brioche Q1, 2026-11-01; Q2, 2026-11-02
+ * Version: 0.3.0
+ * Sprint:  Brioche Q1, 2026-11-01; Q2, 2026-11-02; Q3, 2026-11-02
  */
 import type { AdminSession } from "../access/session";
 import { fromOwnOrigin } from "../access/session";
@@ -39,9 +41,30 @@ const PATHS = [
   `checklists/${ID}/items`,
   `items/${ID}`,
   `files/${ID}`,
+  // Q3, the notices: each partner's own (the service refuses Pretzel's agent).
+  "notices",
+  "notices/(count|read)",
+  `cards/${ID}/read`,
+  "me/(settings|switches|discord|discord/code)",
+  "follows",
 ].map((p) => new RegExp(`^${p}$`));
 
 export const knownPath = (path: string): boolean => PATHS.some((p) => p.test(path));
+
+/** The query a path may carry to the service: the archived boards, and the inbox's filter and page. Nothing else. */
+export function queryOf(path: string, url: string): string {
+  const given = new URL(url).searchParams;
+  if (path === "boards") return given.get("archived") === "1" ? "?archived=1" : "";
+  if (path !== "notices") return "";
+  const q = new URLSearchParams();
+  if (given.get("unread") === "1") q.set("unread", "1");
+  const kind = given.get("kind");
+  if (kind && /^[a-z_]{1,24}$/.test(kind)) q.set("kind", kind);
+  const before = given.get("before");
+  if (before && /^\d{1,18}$/.test(before)) q.set("before", before);
+  const s = q.toString();
+  return s ? `?${s}` : "";
+}
 
 const READ_MS = 5_000;
 const WRITE_MS = 10_000;
@@ -65,7 +88,7 @@ export async function relay(request: Request, segments: string[], deps: RelayDep
   const live = path.endsWith("/events");
   const uploading = request.method === "POST" && path.endsWith("/files");
   const download = !write && path.startsWith("files/");
-  const query = path === "boards" && new URL(request.url).searchParams.get("archived") === "1" ? "?archived=1" : "";
+  const query = queryOf(path, request.url);
   const headers: Record<string, string> = {
     authorization: `Bearer ${settings.brioche.token}`,
     "x-brot-actor": encodeURIComponent(session.wallet),

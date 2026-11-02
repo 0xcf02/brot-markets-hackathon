@@ -5,33 +5,29 @@
  *          phone), a list composer at the end, the card being dragged drawn above everything, the open card's panel
  *          (its id kept in the address, `?card=<id>`, so a link opens it), the mascot when the board has no card yet,
  *          and the mascot's moments (baked-moments.tsx). Live changes read the board again (use-live.ts). From Q2,
- *          the board's archive (board-archive.tsx) and its templates in each list's composer.
- * Version: 0.2.0
- * Sprint:  Brioche Q1, 2026-11-01; Q2, 2026-11-02
+ *          the board's archive (board-archive.tsx) and its templates in each list's composer. From Q3 the header is
+ *          board-header.tsx, and following the board, a list or a card goes through the board (use-board.ts).
+ * Version: 0.3.0
+ * Sprint:  Brioche Q1, 2026-11-01; Q2, 2026-11-02; Q3, 2026-11-02
  */
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { DndContext, DragOverlay } from "@dnd-kit/core";
 import { horizontalListSortingStrategy, SortableContext } from "@dnd-kit/sortable";
-import { ArrowLeft, Radio } from "lucide-react";
 
-import { cx } from "@/components/ui/cx";
 import { Notice } from "@/components/ui/notice";
 import { api } from "./api";
 import { useBakedMoments } from "./baked-moments";
 import { Baked } from "./bits";
-import { BoardArchive } from "./board-archive";
-import { BoardMenu } from "./board-menu";
+import { BoardHeader } from "./board-header";
 import { CardPanel } from "./card-panel";
 import { CardFace } from "./card-tile";
 import { Column } from "./column";
 import { Composer } from "./composer";
 import { BRIOCHE } from "./copy";
 import { moveListInOrder } from "./logic";
-import { PALETTE } from "./palette";
 import type { Board, BoardView as View, Color, Label, LiveEvent, Member } from "./types";
 import { useBoard } from "./use-board";
 import { listKey, useBoardDnd } from "./use-board-dnd";
@@ -96,23 +92,14 @@ export function BoardView({ initial, members, openCard, me }: Props) {
 
   return (
     <div className="min-w-0 space-y-4" data-testid="brioche-board">
-      <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <Link href="/admin/brioche" className="inline-flex items-center gap-1 text-sm text-muted hover:text-text">
-          <ArrowLeft className="size-4" aria-hidden="true" />
-          {BRIOCHE.board.back}
-        </Link>
-        <span className="h-7 w-1.5 rounded-full" style={{ background: PALETTE[view.board.color].bar }} aria-hidden="true" />
-        <h1 className="m-0 min-w-0 truncate font-display text-3xl font-bold">{view.board.title}</h1>
-        <BoardMenu board={view.board} onPatch={patchBoard} />
-        <BoardArchive boardId={view.board.id} onRestored={() => void reload()} />
-        <span
-          className={cx("ml-auto inline-flex items-center gap-1.5 text-xs font-semibold", live ? "text-yes-fg" : "text-dim")}
-          role="status"
-        >
-          <Radio className={cx("size-3.5", live && "motion-safe:animate-pulse")} aria-hidden="true" />
-          {live ? BRIOCHE.live.on : BRIOCHE.live.off}
-        </span>
-      </header>
+      <BoardHeader
+        board={view.board}
+        live={live}
+        following={board.following.board}
+        onFollow={() => void board.follow({ kind: "board", id: view.board.id, follow: !board.following.board })}
+        onPatch={patchBoard}
+        onRestored={() => void reload()}
+      />
       {board.error ? (
         <Notice tone="warn" onClose={board.clearError}>
           {board.error}
@@ -155,6 +142,8 @@ export function BoardView({ initial, members, openCard, me }: Props) {
                   onAdd={(title, template) => void board.createCard(id, title, template)}
                   onPatch={(patch) => void board.patchList(id, patch)}
                   onMove={(step) => moveListBy(id, step)}
+                  following={board.following.lists.includes(id)}
+                  onFollow={(follow) => void board.follow({ kind: "list", id, follow })}
                 />
               );
             })}
@@ -188,6 +177,8 @@ export function BoardView({ initial, members, openCard, me }: Props) {
           labels={view.labels}
           tick={ticks[open] ?? 0}
           patchCard={board.patchCard}
+          following={board.following}
+          onFollow={(body) => void board.follow(body)}
           onNameLabel={(l, n) => void nameLabel(l, n)}
           onClose={() => show(null)}
         />

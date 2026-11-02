@@ -2,13 +2,14 @@
  * Purpose: the right column of an open card (below the content on a phone, within reach of the thumb): Done, the
  *          people (the team's marks, toggled; a role, never a name), the labels (the board's, toggled, each nameable
  *          in place), the start and due dates in the browser's own time zone, and the link and the archive. From Q2,
- *          "Save as template" (a template card says it is one, and its archive removes the template).
- * Version: 0.2.0
- * Sprint:  Brioche Q1, 2026-11-01; Q2, 2026-11-02
+ *          "Save as template" (a template card says it is one, and its archive removes the template). From Q3, follow
+ *          and silence the card, above the link.
+ * Version: 0.3.0
+ * Sprint:  Brioche Q1, 2026-11-01; Q2, 2026-11-02; Q3, 2026-11-02
  */
 "use client";
 
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Archive, Check, Copy, Link2, Tag, Users, CalendarDays } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -28,12 +29,14 @@ type Props = {
   onPatch: (patch: CardPatch) => void;
   onNameLabel: (label: Label, name: string) => void;
   onCopyLink: () => void;
+  /** Follow and silence (Q3, follow-button.tsx). */
+  follow: ReactNode;
 };
 
 const heading = "m-0 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-dim";
 const chip = "inline-flex min-h-9 items-center gap-2 rounded-full border px-2.5 text-sm";
 
-export function CardSide({ card, members, labels, onPatch, onNameLabel, onCopyLink }: Props) {
+export function CardSide({ card, members, labels, onPatch, onNameLabel, onCopyLink, follow }: Props) {
   const [copied, setCopied] = useState(false);
   const [naming, setNaming] = useState<string | null>(null);
   const [template, setTemplate] = useState<string | null>(null);
@@ -142,6 +145,7 @@ export function CardSide({ card, members, labels, onPatch, onNameLabel, onCopyLi
         ))}
       </section>
 
+      <div className="grid min-w-0 grid-cols-1 gap-2 border-t border-line pt-4">{follow}</div>
       <div className="grid min-w-0 grid-cols-1 gap-2 border-t border-line pt-4">
         <Button
           variant="secondary"

@@ -1,16 +1,17 @@
 /**
  * Purpose: a list's menu: rename it, set or clear its card limit, move it left or right (the keyboard's way to order
- *          lists, besides dragging their handle), and archive it. A plain disclosure: a button and the panel below it,
- *          closed by Escape, by a click outside, or by choosing.
- * Version: 0.1.0
- * Sprint:  Brioche Q1, 2026-11-01
+ *          lists, besides dragging their handle), follow or unfollow it (Q3), and archive it. A plain disclosure: a
+ *          button and the panel below it, closed by Escape, by a click outside, or by choosing.
+ * Version: 0.2.0
+ * Sprint:  Brioche Q1, 2026-11-01; Q3, 2026-11-02
  */
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Archive, ArrowLeft, ArrowRight, Gauge, MoreHorizontal, Pencil } from "lucide-react";
+import { Archive, ArrowLeft, ArrowRight, Bell, Gauge, MoreHorizontal, Pencil } from "lucide-react";
 
 import { BRIOCHE } from "./copy";
+import { NOTICES } from "./copy-notices";
 import type { List } from "./types";
 
 type Props = {
@@ -21,12 +22,14 @@ type Props = {
   onArchive: () => void;
   first: boolean;
   last: boolean;
+  following: boolean;
+  onFollow: () => void;
 };
 
 const item =
   "flex min-h-9 w-full items-center gap-2 rounded-sm px-2.5 text-left text-sm text-muted hover:bg-row-hover hover:text-text disabled:opacity-40";
 
-export function ListMenu({ list, onRename, onLimit, onMove, onArchive, first, last }: Props) {
+export function ListMenu({ list, onRename, onLimit, onMove, onArchive, first, last, following, onFollow }: Props) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -82,6 +85,9 @@ export function ListMenu({ list, onRename, onLimit, onMove, onArchive, first, la
           </button>
           <button type="button" className={item} disabled={last} onClick={choose(() => onMove(1))}>
             <ArrowRight className="size-4" aria-hidden="true" /> {BRIOCHE.board.moveRight}
+          </button>
+          <button type="button" className={item} aria-pressed={following} onClick={choose(onFollow)}>
+            <Bell className="size-4" aria-hidden="true" /> {following ? NOTICES.follow.listOn : NOTICES.follow.list}
           </button>
           <button type="button" className={`${item} text-error hover:text-error`} onClick={choose(onArchive)}>
             <Archive className="size-4" aria-hidden="true" /> {BRIOCHE.board.archive}

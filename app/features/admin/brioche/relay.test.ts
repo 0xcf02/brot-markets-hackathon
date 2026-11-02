@@ -4,8 +4,9 @@
  *          the actor, the service's answer kept, its 401 turned into a 502 that names no token, an unreachable service,
  *          and the live stream passed through as a stream. From Q2: the parts' paths and DELETE, a file's bytes and name
  *          passed up as they are, and a download that keeps the service's Content-Disposition, nosniff and sandbox.
- * Version: 0.2.0
- * Sprint:  Brioche Q1, 2026-11-01; Q2, 2026-11-02
+ *          From Q3: the notices' paths, the inbox's query checked on its way, and their writes kept to the panel's origin.
+ * Version: 0.3.0
+ * Sprint:  Brioche Q1, 2026-11-01; Q2, 2026-11-02; Q3, 2026-11-02
  */
 import { describe, expect, test } from "bun:test";
 
@@ -155,5 +156,34 @@ describe("the relay's Q2 paths and files", () => {
     expect(r.headers.get("x-content-type-options")).toBe("nosniff");
     expect(r.headers.get("content-security-policy")).toContain("sandbox");
     expect(r.headers.get("cache-control")).toBe("private, max-age=300");
+  });
+});
+
+describe("the relay's Q3 paths (the notices)", () => {
+  test("the notices' paths pass, and others near them do not", () => {
+    const good = ["notices", "notices/count", "notices/read", `cards/${ID}/read`, "me/settings", "me/switches"];
+    for (const p of [...good, "me/discord", "me/discord/code", "follows"]) expect(knownPath(p)).toBe(true);
+    const bad = ["notices/1", "me", "me/x", "me/discord/link", `follows/${ID}`, "brioche-bot/link", "avisos/dm"];
+    for (const p of bad) expect(knownPath(p)).toBe(false);
+  });
+
+  test("the inbox's filter and page pass, checked; nothing else of the query does", async () => {
+    const { d, seen } = deps({}, () => Response.json({ notices: [], unread: 0 }));
+    await relay(req("notices?unread=1&kind=mentioned&before=42&x=1"), ["notices"], d);
+    expect(seen[0].url).toBe("http://127.0.0.1:4310/internal/brioche/notices?unread=1&kind=mentioned&before=42");
+    await relay(req("notices?kind=Bad%20Kind&before=-1&unread=yes"), ["notices"], d);
+    expect(seen[1].url.endsWith("/internal/brioche/notices")).toBe(true);
+    await relay(req("notices/count?unread=1"), ["notices", "count"], d);
+    expect(seen[2].url.endsWith("/notices/count")).toBe(true);
+  });
+
+  test("marking read and following are writes: same origin only, body passed", async () => {
+    const { d, seen } = deps({}, () => Response.json({ unread: 0 }));
+    const away = await relay(req("notices/read", "POST", "https://evil.example", { all: true }), ["notices", "read"], d);
+    expect([away.status, await errorOf(away)]).toEqual([403, "cross_origin"]);
+    expect(seen.length).toBe(0);
+    await relay(req("follows", "POST", OWN, { kind: "board", id: ID, follow: true }), ["follows"], d);
+    const body = JSON.stringify({ kind: "board", id: ID, follow: true });
+    expect([seen[0].init.method, seen[0].init.body]).toEqual(["POST", body]);
   });
 });
