@@ -23,6 +23,7 @@ const S: AdminSettings = {
   chain: "devnet",
   indexer: null,
   bot: null,
+  vitrine: null,
   roles: new Map(),
 };
 
@@ -75,6 +76,19 @@ describe("the settings and the cookies", () => {
     expect(parseAdminSettings(both, read)).toMatchObject({
       indexer: { url: "http://127.0.0.1:4201", token: "i".repeat(40) },
       bot: { url: "http://127.0.0.1:4250", token: TOKEN },
+    });
+  });
+
+  test("Vitrine's private API under the same rule", () => {
+    const TOKEN = "v".repeat(40);
+    expect(parseAdminSettings(env)).toMatchObject({ vitrine: null });
+    const on = { ...env, ADMIN_VITRINE_URL: "http://127.0.0.1:4320/", ADMIN_VITRINE_TOKEN: TOKEN };
+    expect(parseAdminSettings(on)).toMatchObject({ vitrine: { url: "http://127.0.0.1:4320", token: TOKEN } });
+    expect(parseAdminSettings({ ...on, ADMIN_VITRINE_URL: "http://10.0.0.2:4320" })).toEqual({
+      off: "ADMIN_VITRINE_URL must be an http URL on loopback",
+    });
+    expect(parseAdminSettings({ ...on, ADMIN_VITRINE_TOKEN: "short" })).toEqual({
+      off: "ADMIN_VITRINE_TOKEN must be at least 32 characters",
     });
   });
 

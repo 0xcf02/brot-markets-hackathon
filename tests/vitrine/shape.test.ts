@@ -1,0 +1,156 @@
+/**
+ * Purpose: Vitrine's numbers (services/vitrine/src/shape.ts) on synthetic rows: the conveyor and its leakiest step,
+ *          today's cap as brot_claim_batch reads it, the guard's rates and the next batch, the best category and
+ *          text only past the minimum sample, the median, the deck's drop-off and the counter's rows.
+ * Version: 0.1.0
+ * Sprint:  Vitrine, the outreach dashboard (2026-11-02)
+ */
+import { describe, expect, test } from "bun:test";
+
+import {
+  capOf,
+  conveyorOf,
+  counterOf,
+  deckOf,
+  leakiest,
+  median,
+  ovenOf,
+  ratesOf,
+} from "../../services/vitrine/src/shape";
+
+describe("the conveyor", () => {
+  const row = {
+    sent: 1000,
+    delivered: 900,
+    opened: 300,
+    clicked: 90,
+    welcome: 80,
+    asked: 8,
+    hot: 2,
+    table_: 1,
+    warm: 5,
+  };
+
+  test("keeps the steps in order and reads table_ as the table", () => {
+    const { steps, warm } = conveyorOf(row);
+    expect(steps.map((s) => s.step)).toEqual([
+      "sent",
+      "delivered",
+      "opened",
+      "clicked",
+      "welcome",
+      "asked",
+      "hot",
+      "table",
+    ]);
+    expect(steps.at(-1)?.count).toBe(1);
+    expect(warm).toBe(5);
+  });
+
+  test("names the step that keeps the smallest share of the one before", () => {
+    expect(leakiest(conveyorOf(row).steps)).toBe("asked");
+    expect(leakiest(conveyorOf({}).steps)).toBeNull();
+  });
+});
+
+describe("the oven", () => {
+  const ramp = { plan: { "2026-11-02": 2000 }, step: 100, start: "2026-10-31", max_touch1: 1200, max_total: 2000 };
+
+  test("today's cap follows the plan, max_total and the day's own cap", () => {
+    expect(capOf({}, ramp, "2026-11-02")).toBe(2000);
+    expect(capOf({ cap_date: "2026-11-02", cap_today: 500 }, ramp, "2026-11-02")).toBe(500);
+    expect(capOf({ cap_date: "2026-11-01", cap_today: 500 }, ramp, "2026-11-02")).toBe(2000);
+    expect(capOf({}, { step: 100, start: "2026-10-31", max_touch1: 1200 }, "2026-11-02")).toBe(300);
+  });
+
+  test("reads the guard's window and rounds the next batch up to the scheduler's ten minutes", () => {
+    const now = new Date("2026-11-02T12:03:00Z");
+    const oven = ovenOf(
+      {
+        sending: { paused: false },
+        guard: { min_sample: 50, max_bounce_rate: 0.12 },
+        ramp,
+        today: "2026-11-02",
+        sent_today: 700,
+        last_batch_at: "2026-11-02T11:50:30Z",
+        window_total: 200,
+        window_bounced: 6,
+        window_deferred: 0,
+      },
+      now,
+    );
+    expect(oven.guard.bounceRate).toBeCloseTo(0.03);
+    expect(oven.nextBatchAt).toBe("2026-11-02T12:10:00.000Z");
+    expect(oven.paused).toBe(false);
+  });
+
+  test("a paused oven has a reason and no next batch", () => {
+    const oven = ovenOf(
+      {
+        sending: { paused: true, reason: "guard", at: "2026-11-02T10:00:00Z" },
+        last_batch_at: "2026-11-02T09:00:00Z",
+        today: "2026-11-02",
+      },
+      new Date(),
+    );
+    expect(oven).toMatchObject({ paused: true, reason: "guard", nextBatchAt: null });
+    expect(oven.guard.bounceRate).toBeNull();
+  });
+});
+
+describe("rates", () => {
+  test("the best category and text need the minimum sample", () => {
+    const r = ratesOf([
+      { kind: "category", key: "5", sent: 40, opened: 30, clicked: 30 },
+      { kind: "category", key: "3", sent: 500, opened: 150, clicked: 75 },
+      { kind: "category", key: "1", sent: 400, opened: 110, clicked: 35 },
+      { kind: "variant", key: "A", sent: 1000, opened: 300, clicked: 100 },
+      { kind: "variant", key: "B", sent: 1000, opened: 340, clicked: 120 },
+    ]);
+    expect(r.bestCategory?.key).toBe("3");
+    expect(r.bestVariant?.key).toBe("B");
+    expect(r.categories.map((c) => c.key)).toEqual(["1", "3", "5"]);
+  });
+
+  test("no rows, no best", () => {
+    expect(ratesOf([])).toMatchObject({ bestCategory: null, bestVariant: null });
+  });
+});
+
+test("the median of an even and an odd list, and of nothing", () => {
+  expect(median([3, 1, 2])).toBe(2);
+  expect(median([4, 1, 2, 3])).toBe(2.5);
+  expect(median([])).toBeNull();
+});
+
+test("the deck names the slide after which most people left", () => {
+  const deck = deckOf([
+    { idx: 0, label: "Title", leads: 10 },
+    { idx: 1, label: "Problem", leads: 9 },
+    { idx: 2, label: "Money", leads: 4 },
+  ]);
+  expect(deck.dropAfter).toBe(1);
+  expect(deckOf([]).dropAfter).toBeNull();
+});
+
+test("a counter row carries the code and category, never an address", () => {
+  const [row] = counterOf([
+    {
+      id: 7,
+      code: "abc123def456",
+      category: 3,
+      stage: "hot",
+      points: 62,
+      profile: "investor",
+      slides: 9,
+      last_type: "screen",
+      last_details: { index: 4 },
+      last_at: "2026-11-02T10:00:00Z",
+      croissant_id: 2,
+      croissant_status: "requested",
+      croissant_at: "2026-11-02T09:00:00Z",
+    },
+  ]);
+  expect(row).toMatchObject({ id: 7, code: "abc123def456", category: 3, croissant: { id: 2, status: "requested" } });
+  expect(JSON.stringify(row)).not.toContain("@");
+});
