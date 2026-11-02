@@ -5,8 +5,9 @@
  *          SDK's `prepareSponsorPrize` (A-8, the checks in the program's order, the quote, the summary of the bytes, the
  *          simulation) and signed by the wallet through the act sheet, after the notice that an added prize is public and
  *          permanent [AC]; the sheet starts over when the amount changes; and the share card, drawn in the browser.
- * Version: 0.2.0 (the review round: the public notice, the sheet keyed by its inputs; 0.1.0, built)
- * Sprint:  34 (the site for v5)
+ *          A list of prizes that could not be read says so, with "Try again" (Sprint 36 lane s36f2, use-list.ts).
+ * Version: 0.3.0 (Sprint 36 lane s36f2: the list's failure shown; 0.2.0, the review round: the public notice)
+ * Sprint:  34 (the site for v5); 36
  */
 "use client";
 
@@ -24,20 +25,23 @@ import { refusalWords, sponsorAct } from "@/features/act/site-act";
 import { chance } from "@/features/entry/estimate";
 import { sol4 } from "@/features/entry/amount";
 import { Button } from "@/components/ui/button";
-import { SEEDED, SPONSOR } from "./copy-v5";
+import { LISTS, SEEDED, SPONSOR } from "./copy-v5";
+import { ListFailed } from "./list-failed";
 import type { PageData } from "./load";
 import { cardPng, shareCardSvg } from "./share-card";
 import { prizeWindowOf, usdOf } from "./sponsor";
+import { readyList, type ListRead } from "./use-list";
 import { useSolUsd } from "./use-sol-usd";
 
 export function SponsorPanel(props: {
   data: PageData;
-  sponsors: readonly PrizeSponsor[] | null;
+  read: ListRead<PrizeSponsor>;
   wallet: string | null;
   question: string;
   onSent: () => void;
 }) {
-  const { data, sponsors } = props;
+  const { data, read } = props;
+  const sponsors = readyList(read.state);
   const c = data.campaign;
   const [text, setText] = useState("");
   const wallets = new Set((sponsors ?? []).map((s) => String(s.sponsor)));
@@ -76,7 +80,9 @@ export function SponsorPanel(props: {
       <h2 id="sponsor-title" className="panel-head">
         {SPONSOR.title}
       </h2>
-      {sponsors === null ? null : sponsors.length === 0 ? (
+      {read.state?.status === "failed" ? (
+        <ListFailed text={LISTS.sponsorsFailed} onRetry={read.retry} testId="sponsors-failed" />
+      ) : sponsors === null ? null : sponsors.length === 0 ? (
         <p className="m-0 text-sm text-muted">{SPONSOR.none}</p>
       ) : (
         <div data-testid="sponsored-by">

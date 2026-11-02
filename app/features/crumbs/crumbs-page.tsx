@@ -2,14 +2,14 @@
  * Purpose: the Crumbs page at /crumbs (V5-PROGRAM-SPEC 1.0.5 §9.3; Sprint 34): the balance shown only to its owner,
  *          after the wallet signs the ledger's text (crumbs-client.ts), held in this page's memory only and gone on
  *          leaving it or changing wallets; and the wallet's entry vouchers, read from the chain (v5-reads.ts), which
- *          are spent on a campaign's page. Nothing is sent before the person clicks, and no balance is stored.
- * Version: 0.1.0
- * Sprint:  34 (the site for v5)
+ *          are spent on a campaign's page. Nothing is sent before the person clicks, and no balance is stored. A list
+ *          of vouchers that could not be read says so, with "Try again" (Sprint 36 lane s36f2; use-list.ts).
+ * Version: 0.2.0 (Sprint 36 lane s36f2: the vouchers' failure shown; 0.1.0, Sprint 34)
+ * Sprint:  34 (the site for v5); 36
  */
 "use client";
 
-import { useEffect, useState } from "react";
-import { address } from "@solana/kit";
+import { useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { formatUtc } from "@brot/sdk/read";
 import type { CrumbsBalance } from "@brot/sdk/schemas";
@@ -17,8 +17,9 @@ import type { CrumbsBalance } from "@brot/sdk/schemas";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { ApiError } from "@/lib/api-client";
-import { rpc } from "@/lib/rpc";
-import { listVouchersOf, type VoucherAt } from "@/features/campaign-page/v5-reads";
+import { LISTS } from "@/features/campaign-page/copy-v5";
+import { ListFailed } from "@/features/campaign-page/list-failed";
+import { readyList, useVoucherList } from "@/features/campaign-page/use-list";
 import { CRUMBS } from "./copy";
 import { readCrumbs } from "./crumbs-client";
 
@@ -45,19 +46,7 @@ export function CrumbsPage() {
   const { publicKey, signMessage } = useWallet();
   const wallet = publicKey?.toBase58() ?? null;
   const [state, setState] = useState<State>({ step: "idle" });
-  const [vouchers, setVouchers] = useState<{ wallet: string; list: VoucherAt[] } | null>(null);
-
-  useEffect(() => {
-    if (!wallet) return;
-    let live = true;
-    listVouchersOf(rpc, address(wallet)).then(
-      (list) => live && setVouchers({ wallet, list }),
-      () => live && setVouchers(null),
-    );
-    return () => {
-      live = false;
-    };
-  }, [wallet]);
+  const vouchers = useVoucherList(wallet);
 
   async function show() {
     if (!wallet || !signMessage) return;
@@ -71,7 +60,7 @@ export function CrumbsPage() {
 
   // A balance belongs to the wallet that signed for it: another wallet connected sees nothing of it.
   const shown = state.step === "shown" && state.wallet === wallet ? state.balance : null;
-  const mine = vouchers && vouchers.wallet === wallet ? vouchers.list : null;
+  const mine = readyList(vouchers.state);
   return (
     <div className="mx-auto max-w-2xl space-y-4" data-testid="crumbs-page">
       <header className="space-y-2">
@@ -105,7 +94,9 @@ export function CrumbsPage() {
         <section className="panel space-y-2" data-testid="vouchers">
           <h2 className="panel-head">{CRUMBS.vouchersTitle}</h2>
           <p className="m-0 text-xs text-muted">{CRUMBS.vouchersLead}</p>
-          {mine === null ? null : mine.length === 0 ? (
+          {vouchers.state?.status === "failed" ? (
+            <ListFailed text={LISTS.vouchersFailed} onRetry={vouchers.retry} testId="vouchers-failed" />
+          ) : mine === null ? null : mine.length === 0 ? (
             <p className="m-0 text-sm">{CRUMBS.noVouchers}</p>
           ) : (
             <ul className="m-0 list-none space-y-1 p-0 text-sm tabular-nums">
