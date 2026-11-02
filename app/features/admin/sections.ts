@@ -4,12 +4,23 @@
  *          without touching the shell. `live` sections are links; `planned` ones are shown disabled with the sprint
  *          that brings them: KOLs and BDs arrive with Levain, the partner programme with its credit system (Sprint 23).
  *          Bot-Discord (2026-10-22) configures and watches the project's Discord bot. ADMIN_LINKS are the panel's
- *          doors to tools that live outside it, each opened in a new tab: the team webmail (2026-10-23). Pretzel (2026-11-01) is the team's AI hub: its keys, spend and budgets.
- * Version: 0.1.3 (Pretzel; 0.1.2, the Webmail link; 0.1.1, Bot-Discord)
+ *          doors to tools that live outside it, each opened in a new tab: the team webmail (2026-10-23). Brioche
+ *          (2026-11-01) is the team's board (docs/technical/BRIOCHE.md); Pretzel (2026-11-01) is the team's AI hub.
+ * Version: 0.1.4 (Pretzel; 0.1.3, Brioche; 0.1.2, the Webmail link; 0.1.1, Bot-Discord)
  * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19); the Bot-Discord tab (2026-10-22);
  *          the team webmail (2026-10-23)
  */
-import { Bot, Handshake, LayoutDashboard, Mail, Megaphone, Sparkles, WalletCards, type LucideIcon } from "lucide-react";
+import {
+  Bot,
+  Handshake,
+  LayoutDashboard,
+  Mail,
+  Megaphone,
+  Sparkles,
+  SquareKanban,
+  WalletCards,
+  type LucideIcon,
+} from "lucide-react";
 
 export type AdminSection = {
   id: string;
@@ -25,6 +36,7 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
   { id: "dashboard", label: "Dashboard", href: "/admin", icon: LayoutDashboard, state: "live" },
   { id: "wallets", label: "Wallets", href: "/admin/wallets", icon: WalletCards, state: "live" },
   { id: "discord", label: "Bot-Discord", href: "/admin/discord", icon: Bot, state: "live" },
+  { id: "brioche", label: "Brioche", href: "/admin/brioche", icon: SquareKanban, state: "live" },
   { id: "pretzel", label: "Pretzel", href: "/admin/pretzel", icon: Sparkles, state: "live" },
   { id: "kols", label: "KOLs", href: "/admin/kols", icon: Megaphone, state: "planned", sprint: 23 },
   { id: "bds", label: "BDs", href: "/admin/bds", icon: Handshake, state: "planned", sprint: 23 },

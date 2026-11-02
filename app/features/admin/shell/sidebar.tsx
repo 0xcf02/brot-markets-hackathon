@@ -24,7 +24,8 @@ export function Sidebar() {
   const current = sectionOf(usePathname());
   return (
     <nav aria-label={ADMIN.shell.nav} className="min-w-0">
-      <ul className="m-0 flex list-none gap-1 overflow-x-auto p-0 min-[900px]:flex-col">
+      {/* relative: the links' sr-only text is absolute, and must stay inside the row's scroll on a phone */}
+      <ul className="relative m-0 flex list-none gap-1 overflow-x-auto p-0 min-[900px]:flex-col">
         {ADMIN_SECTIONS.map((section) => {
           const Icon = section.icon;
           const here = current?.id === section.id;

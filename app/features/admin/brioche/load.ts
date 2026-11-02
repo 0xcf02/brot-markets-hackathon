@@ -1,0 +1,59 @@
+/**
+ * Purpose: the Brioche pages' reads on the server, before they draw: the boards, one board whole, one card (for a
+ *          card's own link) and the team, from brot-brioche as the signed-in wallet. Each answer is the data or the
+ *          refusal in words (not configured, unreachable, refused, or the service's own sentence), never an exception,
+ *          and never the URL or the token.
+ * Version: 0.1.0
+ * Sprint:  Brioche Q1, 2026-11-01
+ */
+import "server-only";
+
+import { requireAdminSession } from "../access/guard";
+import { adminSettings } from "../access/settings";
+import { BRIOCHE } from "./copy";
+import type { Board, BoardView, Card, Member } from "./types";
+
+export type Read<T> = { ok: true; data: T } | { ok: false; status: number | null; message: string };
+
+async function read<T>(path: string): Promise<Read<T>> {
+  const session = await requireAdminSession();
+  const service = adminSettings()?.brioche;
+  if (!service) return { ok: false, status: null, message: BRIOCHE.refusals.brioche_off };
+  let answer: Response;
+  try {
+    answer = await fetch(`${service.url}/internal/brioche/${path}`, {
+      headers: { authorization: `Bearer ${service.token}`, "x-brot-actor": encodeURIComponent(session.wallet) },
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(5_000),
+    });
+  } catch {
+    return { ok: false, status: null, message: BRIOCHE.refusals.unreachable };
+  }
+  const json = (await answer.json().catch(() => null)) as (T & { message?: string }) | null;
+  if (answer.status === 401) return { ok: false, status: 401, message: BRIOCHE.refusals.refused };
+  if (!answer.ok || json === null)
+    return { ok: false, status: answer.status, message: json?.message ?? BRIOCHE.refusals.unreachable };
+  return { ok: true, data: json };
+}
+
+export const loadBoards = async () => {
+  const [boards, members] = await Promise.all([read<{ boards: Board[] }>("boards"), loadMembers()]);
+  if (!boards.ok) return boards;
+  return { ok: true as const, data: { boards: boards.data.boards, members: members.ok ? members.data : [] } };
+};
+
+export const loadBoard = async (id: string) => {
+  const [view, members] = await Promise.all([read<BoardView>(`boards/${id}`), loadMembers()]);
+  if (!view.ok) return view;
+  return { ok: true as const, data: { view: view.data, members: members.ok ? members.data : [] } };
+};
+
+export const loadCard = (id: string) => read<Card>(`cards/${id}`);
+
+async function loadMembers(): Promise<Read<Member[]>> {
+  const r = await read<{ members: Member[] }>("members");
+  return r.ok ? { ok: true, data: r.data.members } : r;
+}
+
+export const isBoardId = (id: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id);

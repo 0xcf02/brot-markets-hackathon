@@ -36,6 +36,7 @@ const S: AdminSettings = {
   chain: "devnet",
   indexer: null,
   bot: null,
+  brioche: null,
   pretzel: null,
   roles: new Map(),
 };

@@ -23,6 +23,7 @@ const S: AdminSettings = {
   chain: "devnet",
   indexer: null,
   bot: null,
+  brioche: null,
   pretzel: null,
   roles: new Map(),
 };
@@ -135,5 +136,18 @@ describe("the settings and the cookies", () => {
     });
     const off = parseAdminSettings({ ...env, ADMIN_WALLET_ROLES: `${LUCAS}=COO,secret-looking-text` });
     expect(off).toEqual({ off: 'ADMIN_WALLET_ROLES entry 2 is not "address=Role"' });
+  });
+
+  test("the board's service (Brioche) under the same rule as the bot's", () => {
+    const TOKEN = "r".repeat(40);
+    expect(parseAdminSettings(env)).toMatchObject({ brioche: null });
+    const on = { ...env, ADMIN_BRIOCHE_URL: "http://127.0.0.1:4310/", ADMIN_BRIOCHE_TOKEN: TOKEN };
+    expect(parseAdminSettings(on)).toMatchObject({ brioche: { url: "http://127.0.0.1:4310", token: TOKEN } });
+    expect(parseAdminSettings({ ...on, ADMIN_BRIOCHE_URL: "http://10.0.0.2:4310" })).toEqual({
+      off: "ADMIN_BRIOCHE_URL must be an http URL on loopback",
+    });
+    expect(parseAdminSettings({ ...on, ADMIN_BRIOCHE_TOKEN: "short" })).toEqual({
+      off: "ADMIN_BRIOCHE_TOKEN must be at least 32 characters",
+    });
   });
 });
