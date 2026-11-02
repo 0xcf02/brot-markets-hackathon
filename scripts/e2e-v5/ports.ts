@@ -10,10 +10,14 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-/** The first of the stack's ten ports: 4300 (lane s36b) unless `E2E_PORT_BASE` names another, 4000 to 4990. */
+/**
+ * The first of the stack's ten ports: 4300 (lane s36b) or 4310 (lane s36f1), from `E2E_PORT_BASE`; nothing else, so a
+ * typo can never bind the shared server's 42xx (the fix round, diff audit L-2).
+ */
+export const BASES = ["4300", "4310"] as const;
 export const BASE = (() => {
   const raw = process.env.E2E_PORT_BASE ?? "4300";
-  if (!/^4[0-9]{2}0$/.test(raw)) throw new Error("E2E_PORT_BASE must be a multiple of 10 from 4000 to 4990");
+  if (!(BASES as readonly string[]).includes(raw)) throw new Error("E2E_PORT_BASE must be 4300 or 4310");
   return Number(raw);
 })();
 

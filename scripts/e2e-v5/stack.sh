@@ -18,7 +18,8 @@
 # left up by mistake never holds Surfpool and its ports for good; an interrupted `up` stops what it started.
 set -u
 base=${E2E_PORT_BASE:-4300}
-[[ "$base" =~ ^4[0-9]{2}0$ ]] || { echo "E2E_PORT_BASE must be a multiple of 10 from 4000 to 4990"; exit 2; }
+# 4300 to 4309 or 4310 to 4319 only: never the shared server's 42xx (the fix round, diff audit L-2).
+case "$base" in 4300|4310) ;; *) echo "E2E_PORT_BASE must be 4300 or 4310"; exit 2 ;; esac
 lane=${E2E_LANE:-s36b}
 [[ "$lane" =~ ^[a-z0-9]+$ ]] || { echo "E2E_LANE is a lane's name"; exit 2; }
 unit=bt-$lane-stack
