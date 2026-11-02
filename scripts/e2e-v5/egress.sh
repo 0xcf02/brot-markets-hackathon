@@ -16,7 +16,8 @@ cg="/sys/fs/cgroup/system.slice/$unit.service"
 if sudo -n journalctl -q -u "$unit" --since "-12h" 2>/dev/null | grep -qi "BPF firewalling not supported"; then
   echo "egress: NOT ENFORCED (the journal says systemd started $unit without its BPF firewall)"; exit 1
 fi
-ip=$(ip -4 -o addr show scope global 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | head -1)
+# An address on a real interface (eth0 on WSL), never one WSL puts on lo (10.255.255.254, its DNS tunnel).
+ip=$(ip -4 -o addr show scope global 2>/dev/null | awk '$2 != "lo" {print $4}' | cut -d/ -f1 | head -1)
 [ -n "$ip" ] || { echo "egress: NOT CHECKED (no non-loopback address on this machine)"; exit 1; }
 # A root shell joins the unit's cgroup, then tries the connect; its answer, as text.
 out=$(sudo -n sh -c "echo \$\$ > '$cg/cgroup.procs' && timeout 3 bash -c 'exec 3<>/dev/tcp/$ip/4309' 2>&1; echo rc=\$?" 2>&1)
