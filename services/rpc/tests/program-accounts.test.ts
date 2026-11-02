@@ -15,7 +15,7 @@ import type { Address, Base58EncodedBytes } from "@solana/kit";
 import { accountFilters, PROGRAM_ID, SPL_TOKEN_PROGRAM_ID, SYSTEM_PROGRAM_ID } from "@brot/sdk/read";
 
 import { createListGate, LIST_GLOBAL, LIST_PER_CLIENT } from "../src/list-gate";
-import { LIST_CACHE_MS } from "../src/program-accounts";
+import { LIST_CACHE_MS, LIST_MAX_ITEMS } from "../src/program-accounts";
 import { CODE, REFUSED } from "../src/relay";
 import { account, ADDR, setup, siteRpc } from "./kit";
 
@@ -103,6 +103,15 @@ describe("brot-rpc carries the site's two lists, and only those", () => {
     clock.now += 1_000;
     expect(gate.take("client-late")).toBe(true);
     expect(LIST_PER_CLIENT).toEqual({ ratePerSecond: 0.5, burst: 5 });
+  });
+
+  test("the fix round (red team L1): a list longer than LIST_MAX_ITEMS is refused, not relayed", async () => {
+    const long = Array.from({ length: LIST_MAX_ITEMS + 1 }, () => owned(PROGRAM_ID)[0]);
+    const r = setup({ answer: () => ({ result: long }) });
+    const { json } = await r.call("getProgramAccounts", await wireParams("voucher"));
+    expect(json.error?.code).toBe(CODE.upstream);
+    const ok = setup({ answer: () => ({ result: long.slice(1) }) });
+    expect((await ok.call("getProgramAccounts", await wireParams("voucher"))).json.result).toHaveLength(LIST_MAX_ITEMS);
   });
 
   test("an account of another owner in the answer comes back without its data", async () => {

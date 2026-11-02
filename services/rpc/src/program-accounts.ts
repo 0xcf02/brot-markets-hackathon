@@ -74,6 +74,8 @@ export function listProblem(config: Record<string, unknown>): string | null {
 /** How long a list's answer is served again (the fix round, red team M2): the page decodes and checks every item, and
  * the program checks every voucher's spend, so a few seconds of staleness cannot move money. */
 export const LIST_CACHE_MS = 3_000;
+/** The most items a list's answer may hold (red team L1): a campaign has at most a few sponsors, a wallet a few vouchers. */
+export const LIST_MAX_ITEMS = 500;
 
 /** A list's cache key, from its checked params alone: the kind and the 32-byte key it is listed by. */
 export function listKey(params: readonly unknown[]): string {

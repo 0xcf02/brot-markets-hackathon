@@ -23,7 +23,7 @@ import { Short, when } from "../ops/frame";
 import { ledgerNote, useLedger } from "../ops/use-ledger";
 import type { KolsSlice } from "../ops/slices";
 import { useConfig } from "../ops/use-config";
-import { onListAt, opensAt } from "./grant";
+import { onListAt, opensAt, WAIT_WORDS } from "./grant";
 import { KolActs, type KolView } from "./kol-acts";
 
 export function KolsPage(props: KolsSlice) {
@@ -59,7 +59,7 @@ export function KolsPage(props: KolsSlice) {
                 {k.removed_at !== null
                   ? `removed ${when(k.removed_at)} (${k.reason})`
                   : opensAt(k, props.now) !== null
-                    ? `grant opens ${when(k.added_at)} (10 minutes after the record)`
+                    ? `grant opens ${when(k.added_at)} (${WAIT_WORDS} after the record)`
                     : `since ${when(k.added_at)}`}
                 <div className="text-xs text-dim">
                   by <Short value={k.removed_by ?? k.added_by} />

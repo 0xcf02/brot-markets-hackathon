@@ -46,7 +46,7 @@ export const HOW = {
     ],
     [
       "Payout",
-      'The side that was right splits the pot, prize included. A pot with one side only, or with a losing side too small to pay the fees, refunds the entries instead; so does a void. A baker claims nothing. After the review window Brot\'s service sends every payout, refund and creator share, and anyone can send them too; no time is promised: until then the campaign shows "Waiting for payout".',
+      'The side that was right splits the pot, prize included. A pot with one side only, or with a losing side too small to pay the fees, refunds the entries instead; so does a void. A baker claims nothing. After the review window Brot\'s service sends every payout, refund and creator share, and anyone can send them too (a payout your wallet cannot hold yet waits for you to receive it); no time is promised: until then the campaign shows "Waiting for payout".',
     ],
   ] as const,
   moreTitle: "What that means for your SOL",

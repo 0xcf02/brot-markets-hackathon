@@ -16,7 +16,7 @@ import { checkParams, METHODS } from "./allowlist";
 import type { RelayConfig } from "./config";
 import { areaKey, clientKey, type Budget, type Cache, type Limiter } from "./limits";
 import type { ListGate } from "./list-gate";
-import { LIST_CACHE_MS, listKey } from "./program-accounts";
+import { LIST_CACHE_MS, LIST_MAX_ITEMS, listKey } from "./program-accounts";
 import { checkTransaction } from "./transaction";
 
 export type Upstream = (body: string) => Promise<{ status: number; text: string }>;
@@ -161,12 +161,10 @@ function handler(
       d.count?.("upstream-error");
       return reply({ jsonrpc: "2.0", id, error: answer.error });
     }
+    if (list && Array.isArray(answer.result) && answer.result.length > LIST_MAX_ITEMS)
+      return error(id, CODE.upstream, "the list is longer than the relay carries", 502, "upstream");
     const result =
-      spec.kind === "account"
-        ? cut(answer.result, programData)
-        : spec.kind === "list"
-          ? cutList(answer.result)
-          : answer.result;
+      spec.kind === "account" ? cut(answer.result, programData) : list ? cutList(answer.result) : answer.result;
     const ttl =
       spec.kind === "rent" ? 60_000 : list ? LIST_CACHE_MS : key && allCacheable(result) ? d.config.cacheMs : 0;
     if (key && !programData && ttl > 0) d.cache.set(key, result, ttl);

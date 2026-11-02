@@ -44,6 +44,8 @@ export const onListAt = (k: { added_at: number; removed_at: number | null }, now
  * that effective time, so the panel shows it as when the grant opens, not as "since".
  */
 export const WHITELIST_WAIT_SECS = 600;
+/** The wait in words, from the constant: "10 minutes". */
+export const WAIT_WORDS = `${WHITELIST_WAIT_SECS / 60} minutes`;
 
 /** When a whitelist entry recorded but not yet in force opens to grants; null once it is in force, or removed. */
 export const opensAt = (k: { added_at: number; removed_at: number | null }, now: number): number | null =>
@@ -76,7 +78,7 @@ export function closeRefusal(record: OpeningCredits | null, chainNow: bigint): s
 
 /** A KOL just put on the whitelist: the grant opens 10 minutes after the record, at `opens` (shown in UTC). */
 export const waitNote = (opens: string) =>
-  `The grant opens at ${opens}: a wallet put on the KOL whitelist can be granted credits 10 minutes after the record.`;
+  `The grant opens at ${opens}: a wallet put on the KOL whitelist can be granted credits ${WAIT_WORDS} after the record.`;
 
 /**
  * Why `creator` may not get a grant now, or null: only a wallet on the whitelist does. `opens` (already formatted):

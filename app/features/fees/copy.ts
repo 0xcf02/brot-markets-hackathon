@@ -23,9 +23,9 @@ export const FEES = {
   keeps: [
     "Its fee on the losing side, when YES or NO wins and the losing side can pay the fees. The pot's fee comes only from the losing side.",
     "On Brot's own house campaigns, the house share of all the entries, at the rate the campaign records, in place of a creator's share, when YES or NO wins and the pot splits.",
-    "The Turbo fee: a part of the losing side's Turbo, at the campaign's recorded rate, when YES or NO wins and the pot splits. The winning side's Turbo is never charged.",
+    "The Turbo fee, when Turbo is on: a part of the losing side's Turbo, at the campaign's recorded rate, when YES or NO wins and the pot splits. The winning side's Turbo is never charged.",
     "The opening fee: what a paid opening costs, less the part its tier puts in the pot as the prize.",
-    "Brot's part of an added prize, when the pot splits, when it is refunded for being one-sided, or when the creator cancels a paid or credit campaign. A void, or the cancel of a house campaign, returns it to the sponsor with the prize.",
+    "Brot's part of an added prize, when the pot splits, when it is refunded (one side only, a losing side too small to pay the fees, or nobody entered and it resolved YES or NO), or when the creator cancels a paid or credit campaign. A void, or the cancel of a house campaign, returns it to the sponsor with the prize.",
     "A one-sided fee on each entry in a refunded pot (one side only, or a losing side too small to pay the fees), except the first wallet's.",
     "The principal of an entry paid with a voucher, whenever that entry is refunded: it goes back to Brot's fee vault, never to the baker, so a voucher cannot be turned into SOL.",
     "Nothing else from the entries of a voided campaign. The opening fee follows the cause (below).",
@@ -54,7 +54,7 @@ export const FEES = {
   prizeSize:
     "A paid opening's prize is its tier's prize share of what it cost, so its size in SOL depends on the tier and on the SOL price when the campaign opened.",
   house: (houseShareBps: number, winners: string, ratio: string) =>
-    `On a Brot house campaign there is no prize, and its house share, ${pct(houseShareBps)} of the entries in this example, goes to Brot instead of a creator: the YES side splits ${winners} SOL, ${ratio} per 1. A launch partner's credit campaign has no prize either unless the partner adds one, and its tier's creator share goes to the partner.`,
+    `On a Brot house campaign there is no opening prize, and its house share, ${pct(houseShareBps)} of the entries in this example, goes to Brot instead of a creator: the YES side splits ${winners} SOL, ${ratio} per 1. A launch partner's credit campaign has no opening prize either unless the partner adds one, and its tier's creator share goes to the partner.`,
   exampleNote: "The NO side gets nothing back. Each payout is rounded down to the lamport, the smallest unit of SOL.",
 
   oneSidedTitle: "One side only",
@@ -95,7 +95,7 @@ export const FEES = {
     "One side only, or a losing side too small to pay the fees: every entry back, the first wallet's in full and the others less Brot's one-sided fee, whichever side was right. The prize back to whoever opened.",
     "On a price campaign that resolves YES, an entry made at or after the time of its YES proof comes back whole, with no fee.",
     "The opening fee comes back only when the cause of a void was Brot's, whether or not anyone entered.",
-    "An entry paid with a voucher is never refunded to the baker: its principal goes back to Brot's fee vault.",
+    "The part of an entry a voucher paid is never refunded to the baker: it goes back to Brot's fee vault.",
     "No early exit, and no refunds other than these. No instruction lets anyone, the team included, move or return an entry by hand.",
     "Payouts and refunds go to the wallet that entered, after the result is final: Brot's service sends them, and anyone can send them too. No time is promised.",
   ],

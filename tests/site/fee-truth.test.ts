@@ -64,7 +64,8 @@ describe("fee truth: the pages say what the program does", () => {
     const keeps = FEES.keeps.join(" ");
     for (const words of [
       "house share of all the entries",
-      "The Turbo fee: a part of the losing side's Turbo",
+      "The Turbo fee, when Turbo is on: a part of the losing side's Turbo",
+      "or nobody entered and it resolved YES or NO",
       "Brot's part of an added prize",
       "A void, or the cancel of a house campaign, returns it to the sponsor",
       "The principal of an entry paid with a voucher, whenever that entry is refunded",
@@ -80,7 +81,9 @@ describe("fee truth: the pages say what the program does", () => {
     }
     expect(FEES.creator.join(" ")).toContain("its house share goes to Brot");
     expect(FEES.openingFree).toContain("their house share goes to Brot");
-    expect(FEES.refunds.join(" ")).toContain("never refunded to the baker");
+    expect(FEES.refunds.join(" ")).toContain("The part of an entry a voucher paid is never refunded to the baker");
+    // The fix round (red team L6): sponsors can add a prize to a house campaign, so it has no *opening* prize.
+    expect(FEES.house(100, "9.5", "1.583")).toContain("no opening prize");
   });
 
   test("a no-entry void follows its cause (F-02); no sentence keeps the opening fee whatever the cause", () => {

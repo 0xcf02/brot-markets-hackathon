@@ -64,5 +64,8 @@ describe("the keeper settles: the money screens say so", () => {
       expect(line).toMatch(/no time (is )?promised/i);
     }
     expect(LOCK_LINES.map((l) => l.join(" ")).join(" ")).toBe(LOCK_NOTICE);
+    // The fix round (red team L7): a payout the wallet cannot hold yet waits for it.
+    for (const line of [JSON.stringify(HOW), RETURNS_DEVNET, DONE.paidOut])
+      expect(line).toMatch(/cannot hold (it )?yet/);
   });
 });
