@@ -14,7 +14,8 @@
 #          scripts/e2e-v5/stack.sh fund <address> [sol]   (an airdrop on the local surfnet only)
 # The Surfpool lock (~/.cache/bt-orch/locks/surfpool.lock) is held by the unit for as long as it is up, unless an outer
 # heavy step already holds it (pass.sh run with SURFPOOL=1 through heavy.sh). An idle stack never holds the heavy slot:
-# only the site's build takes it, through heavy.sh.
+# only the site's build takes it, through heavy.sh. The unit stops itself after STACK_MAX_HOURS (default 8), so a stack
+# left up by mistake never holds Surfpool and its ports for good; an interrupted `up` stops what it started.
 set -u
 base=${E2E_PORT_BASE:-4300}
 [[ "$base" =~ ^4[0-9]{2}0$ ]] || { echo "E2E_PORT_BASE must be a multiple of 10 from 4000 to 4990"; exit 2; }
@@ -40,10 +41,12 @@ done
 case "$switches" in off|on) ;; *) echo "--switches is off or on"; exit 2 ;; esac
 active() { systemctl is-active --quiet "$unit"; }
 run_of() { cat "$qa/current" 2>/dev/null; }
+max_hours=${STACK_MAX_HOURS:-8}
+[[ "$max_hours" =~ ^[1-9][0-9]?$ ]] || { echo "STACK_MAX_HOURS is a whole number of hours, 1 to 99"; exit 2; }
 wait_file() { # <file> <seconds>
   local waited=0
   while [ ! -f "$1" ] && [ "$waited" -lt "$2" ]; do
-    active || { echo "the stack's unit stopped; its log:"; tail -n 30 "$qa/$(run_of)/stack.log"; return 1; }
+    active || { echo "the stack's unit stopped; its log:"; tail -n 30 "$(dirname "$1")/stack.log"; return 1; }
     sleep 2; waited=$((waited + 2))
   done
   [ -f "$1" ] || { echo "timed out waiting for $(basename "$1")"; return 1; }
@@ -55,24 +58,27 @@ up() {
   if [ ! -f target/deploy/brot_markets.so ]; then "$heavy" bun run build:program || exit 1; fi
   local run dir
   run="$(date +%Y%m%d-%H%M%S)-$switches"; dir="$qa/$run"
-  mkdir -p "$dir/logs"; chmod 700 "$qa" "$dir"; echo "$run" >"$qa/current"
+  mkdir -p "$dir/logs"; chmod 700 "$qa" "$dir"
   [ -n "${STACK_KEEPER:-}" ] && echo "$STACK_KEEPER" >"$dir/keeper-mode"
-  local inner="exec bun scripts/e2e-v5/stack-run.ts >>'$dir/stack.log' 2>&1"
+  # The run folder reaches the unit as STACK_DIR, never pasted into the command's text.
+  local inner='exec bun scripts/e2e-v5/stack-run.ts >>"$STACK_DIR/stack.log" 2>&1'
   if [ -n "${BT_HEAVY_ACTIVE:-}" ] && [ "${SURFPOOL:-0}" = 1 ]; then
     echo "the Surfpool lock is held by the outer heavy step"
   else
-    inner="exec 7>'$lock'; flock -n 7 || { echo 'the Surfpool lock is held: refusing' >>'$dir/stack.log'; exit 75; }; $inner"
+    inner='exec 7>"$STACK_LOCK"; flock -n 7 || { echo "the Surfpool lock is held: refusing" >>"$STACK_DIR/stack.log"; exit 75; }; '"$inner"
   fi
+  trap 'echo "up interrupted: stopping the stack"; down; exit 130' INT TERM HUP
   sudo -n systemd-run --quiet --collect --unit="$unit" --uid="$(id -u)" --gid="$(id -g)" \
-    --setenv=HOME="$HOME" --setenv=USER="$(id -un)" --setenv=PATH="$PATH" \
-    --setenv=STACK_RUN="$run" --setenv=STACK_MODE="$switches" --setenv=E2E_PORT_BASE="$base" \
-    -p WorkingDirectory="$root" \
+    --setenv=HOME="$HOME" --setenv=USER="$(id -un)" --setenv=PATH="$PATH" --setenv=STACK_DIR="$dir" \
+    --setenv=STACK_LOCK="$lock" --setenv=STACK_RUN="$run" --setenv=STACK_MODE="$switches" \
+    --setenv=E2E_PORT_BASE="$base" -p WorkingDirectory="$root" \
     -p MemoryMax=3G -p IPAddressDeny=any -p IPAddressAllow=localhost -p KillMode=control-group \
-    bash -c "$inner" || exit 1
-  echo "run $run (switches $switches): starting; log $dir/stack.log"
+    -p RuntimeMaxSec="${max_hours}h" bash -c "$inner" || exit 1
+  echo "run $run (switches $switches): starting; log $dir/stack.log; the unit stops itself after $max_hours h"
   wait_file "$dir/chain-ready" 600 || { down; exit 1; }
+  echo "$run" >"$qa/current"
   local admins
-  admins=$(bun -e "const w=require('$dir/world.json');console.log([w.addresses.admin,w.addresses.team1,w.addresses.team2].join(','))")
+  admins=$(WORLD="$dir/world.json" bun -e "const w=require(process.env.WORLD);console.log([w.addresses.admin,w.addresses.team1,w.addresses.team2].join(','))")
   echo "the site's build (heavy.sh): NEXT_PUBLIC_RPC_URL is the relay, NEXT_PUBLIC_API_URL the read API"
   # next/font/google fetches the two fonts at build time (app/lib/fonts.ts), outside the stack's unit: one retry.
   local try
@@ -89,13 +95,16 @@ up() {
   grep -E "^A-8" "$dir/logs/site-build.log" || true
   touch "$dir/site.go"
   wait_file "$dir/ready" 300 || { down; exit 1; }
+  trap - INT TERM HUP
   echo "up: open http://localhost:$(p 8) (from Windows too); stop with scripts/e2e-v5/stack.sh down"
+  echo "the unit stops itself at $(date -d "+$max_hours hours" '+%Y-%m-%d %H:%M') (STACK_MAX_HOURS=$max_hours)"
   status
 }
 
 down() {
   if ! active; then echo "not up"; return 0; fi
-  echo "peak memory of the stack: $(( $(systemctl show -P MemoryPeak "$unit" 2>/dev/null || echo 0) / 1048576 )) MB"
+  local peak; peak=$(systemctl show -P MemoryPeak "$unit" 2>/dev/null); [[ "$peak" =~ ^[0-9]+$ ]] || peak=0
+  echo "peak memory of the stack: $((peak / 1048576)) MB"
   sudo -n systemctl stop "$unit"
   echo "stopped run $(run_of)"
 }
@@ -105,9 +114,11 @@ status() {
   local cg="/sys/fs/cgroup/system.slice/$unit.service" pids bad=0
   echo "run $(run_of): unit $unit active; memory $(( $(cat "$cg/memory.current") / 1048576 )) MB now, \
 $(( $(cat "$cg/memory.peak" 2>/dev/null || echo 0) / 1048576 )) MB peak, max $(( $(cat "$cg/memory.max") / 1048576 )) MB"
-  echo "egress: $(systemctl show -P IPAddressDeny "$unit") denied, $(systemctl show -P IPAddressAllow "$unit") allowed"
-  pids=$(tr '\n' '|' <"$cg/cgroup.procs" | sed 's/|$//')
+  bash scripts/e2e-v5/egress.sh "$unit" || bad=1
+  pids=$(tr '\n' '|' <"$cg/cgroup.procs" 2>/dev/null | sed 's/|$//')
+  [ -n "$pids" ] || { bad=1; echo "  NO PROCESS read from the unit's cgroup: nothing checked"; pids=none; }
   echo "listeners of the unit (sudo ss -ltnp):"
+  [ "$(sudo -n ss -ltnpH | grep -cE "pid=($pids),")" -gt 0 ] || { bad=1; echo "  NO LISTENER found: nothing checked"; }
   while read -r line; do
     local addr port
     addr=$(awk '{print $4}' <<<"$line"); port=${addr##*:}
@@ -122,7 +133,7 @@ $(( $(cat "$cg/memory.peak" 2>/dev/null || echo 0) / 1048576 )) MB peak, max $((
   done
   printf '  %-8s %s\n' surfpool "$(curl -s --max-time 5 -H 'content-type: application/json' \
     -d '{"jsonrpc":"2.0","id":1,"method":"getHealth"}' "http://127.0.0.1:$base" | grep -oE '"result":"[a-z]+"')"
-  [ "$bad" = 0 ] && echo "every listener is on 127.0.0.1 in $base-$(p 9)" || return 1
+  [ "$bad" = 0 ] && echo "every listener is on 127.0.0.1 in $base-$(p 9), and egress is dropped" || return 1
 }
 
 fund() { # <address> [sol]: an airdrop on the local surfnet only (127.0.0.1:<base>), never any other cluster

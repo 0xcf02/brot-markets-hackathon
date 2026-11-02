@@ -13,8 +13,10 @@
  *          built from LEDGER_CLUSTER; how the server shares it is G-server's), the Crumbs routes (crumbs/routes.ts),
  *          which log nothing; and each domain file bound to LEDGER_CLUSTER (store.ts), another cluster's refused.
  *          Since Sprint 33, the team panel's routes and a BD's own statement (panel/mount.ts), which log nothing.
- * Version: 0.3.0 (Sprint 33: the panel's routes; 0.2.0, the Crumbs routes, the cluster binding)
- * Sprint:  31 (the ledger service); 32; 33
+ *          Since Sprint 38, with LEDGER_KEYS_ENABLED=on only, the API keys' file and routes (keys/mount.ts), mounted
+ *          ahead of the panel's, and their hourly purge (counts only on the journal).
+ * Version: 0.4.0 (Sprint 38: the API keys; 0.3.0, Sprint 33: the panel's routes)
+ * Sprint:  31 (the ledger service); 32; 33; 38
  *
  * Run: LEDGER_DATA_DIR=/path/outside/repo LEDGER_PRICE_RPC_URL_FILE=... bun services/ledger/src/main.ts
  */
@@ -29,6 +31,7 @@ import { BD, CRUMBS, fileOf, LEVAIN, PRICES, SPONSORS } from "./domains";
 import { createPriceRecorder, PRICE_STALE_SECONDS } from "./prices/recorder";
 import { chainSource, hermesSource, type PriceSource } from "./prices/sources";
 import { createLedgerHandler, serveLedger } from "./server";
+import { mountKeys } from "./keys/mount";
 import { mountPanel } from "./panel/mount";
 import { openIndexer } from "./statements/facts";
 import { openDomain } from "./store";
@@ -78,17 +81,22 @@ const crumbs =
       });
 const files = { bd: kept[1]!.store, sponsors: kept[2]!.store, levain: kept[4]!.store };
 const panel = mountPanel({ config, files, prices, crumbs: kept[3]!.store, indexer });
+// Sprint 38: the API keys, only with LEDGER_KEYS_ENABLED=on; their prefix is the panel's plus `keys/`, so it goes first.
+const keys = mountKeys(config, { log });
 
 serveLedger(
   createLedgerHandler({
     prices,
-    domains: () => kept.map((k) => ({ domain: k.spec.name, file: k.file, version: k.spec.version })),
+    domains: () => [
+      ...kept.map((k) => ({ domain: k.spec.name, file: k.file, version: k.spec.version })),
+      ...keys.domain,
+    ],
     recorder: () => recorder?.state() ?? null,
     adminToken: config.adminToken,
   }),
   { hostname: config.host, port: config.port },
   crumbs,
-  panel,
+  [...keys.mounted, ...panel],
 );
 log({
   event: "start",
@@ -97,6 +105,7 @@ log({
   cluster: config.cluster,
   pollMs: config.pricePollMs,
   crumbs: crumbs !== null,
+  keys: config.keysEnabled,
 });
 
 if (recorder)

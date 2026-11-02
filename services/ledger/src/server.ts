@@ -10,9 +10,10 @@
  *          and answer no wallet. Since Sprint 32, the Crumbs routes under `/v1/crumbs/` (POST, crumbs/routes.ts), when
  *          the service reads an indexer file: a balance answered only to its signed owner. Errors are
  *          `{ error: { code, message } }`, never a stack trace.
- *          Since Sprint 33, more routes mounted by prefix: the team panel's and a BD's own statement (panel/).
- * Version: 0.3.0 (Sprint 33: mounted routes; 0.2.0, the Crumbs routes; 0.1.0, the stale status, the price limits)
- * Sprint:  31 (the ledger service); 32; 33
+ *          Since Sprint 33, more routes mounted by prefix: the team panel's and a BD's own statement (panel/); since
+ *          Sprint 38 the API keys' (keys/, with LEDGER_KEYS_ENABLED=on), listed first: the first prefix that matches wins.
+ * Version: 0.3.1 (Sprint 38: the keys' mounts named; 0.3.0, Sprint 33: mounted routes; 0.2.0, the Crumbs routes)
+ * Sprint:  31 (the ledger service); 32; 33; 38
  */
 import { timingSafeEqual } from "node:crypto";
 

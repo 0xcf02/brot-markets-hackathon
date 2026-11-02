@@ -36,7 +36,7 @@ export async function startSurfnet(dir: string, binary = process.env.SURFPOOL_BI
   const versionOut = spawnSync(binary, ["--version"], { encoding: "utf8" });
   const version = /surfpool (\d+\.\d+\.\d+)/.exec(versionOut.stdout ?? "")?.[1];
   if (!version) throw new Error(`cannot run ${binary} --version`);
-  const path = spawnSync("sh", ["-c", `command -v ${binary}`], { encoding: "utf8" }).stdout.trim();
+  const path = spawnSync("which", [binary], { encoding: "utf8" }).stdout.trim();
   const binarySha256 = createHash("sha256").update(readFileSync(path)).digest("hex");
   mkdirSync(join(dir, "home"), { recursive: true });
   const args = ["start", "--offline", "--no-tui", "--no-studio", "--disable-instruction-profiling"];

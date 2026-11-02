@@ -30,6 +30,13 @@ export async function guard(page: Page, journey: string) {
     );
     return route.abort("blockedbyclient");
   });
+  // WebSockets pass outside page.route: the same rule, a socket off this machine closed and counted.
+  await page.routeWebSocket(/.*/, (ws) => {
+    const url = new URL(ws.url());
+    if (LOCAL.has(url.hostname)) return ws.connectToServer();
+    appendFileSync(join(DIR, "outside.jsonl"), `${JSON.stringify({ mode: world.mode, journey, ws: url.host })}\n`);
+    return ws.close();
+  });
   // The relay's refusals (a JSON-RPC error from the relay's port): the method and the error, never the parameters.
   page.on("response", async (response) => {
     if (!response.url().startsWith(RELAY_URL)) return;
