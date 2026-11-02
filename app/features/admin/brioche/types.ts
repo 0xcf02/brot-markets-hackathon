@@ -2,11 +2,13 @@
  * Purpose: the board's shapes as brot-brioche answers them (services/brioche/README.md): boards, lists, labels, card
  *          fronts and cards in full, the team's members, a board read whole, a live event, and a refusal. Times are
  *          milliseconds since 1970, null when unset. From Q2, a card's parts (checklists, comments, files, links), its
- *          history, a board's templates and its archive.
- * Version: 0.2.0
- * Sprint:  Brioche Q1 (docs/technical/BRIOCHE.md), 2026-11-01; Q2, 2026-11-02
+ *          history, a board's templates and its archive. From Q3, what the caller follows on a board read whole.
+ * Version: 0.3.0
+ * Sprint:  Brioche Q1 (docs/technical/BRIOCHE.md), 2026-11-01; Q2, 2026-11-02; Q3, 2026-11-02
  */
-export type Color = "crust" | "yes" | "no" | "warn" | "price" | "burn" | "lock" | "pool" | "stake" | "curve";
+import type { Following } from "./notice-types";
+
+export type Color ="crust" | "yes" | "no" | "warn" | "price" | "burn" | "lock" | "pool" | "stake" | "curve";
 
 export type Board = {
   id: string;
@@ -88,7 +90,15 @@ export type Archived = {
 
 export type Member = { wallet: string; role: string };
 export type Template = { id: string; title: string };
-export type BoardView = { board: Board; lists: List[]; cards: CardFront[]; labels: Label[]; templates: Template[] };
+export type BoardView = {
+  board: Board;
+  lists: List[];
+  cards: CardFront[];
+  labels: Label[];
+  templates: Template[];
+  /** From Q3: what the caller follows and silenced on this board. */
+  following?: Following;
+};
 
 export type LiveEvent = {
   board: string;

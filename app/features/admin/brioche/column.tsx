@@ -2,9 +2,9 @@
  * Purpose: one list on the board: its header (a drag handle, the title, renamed in place, the count against its
  *          limit, in orange when passed, and its menu), its cards in order as a sortable column that also takes a card
  *          let go on its empty space, and the composer for a new card at its end. On a phone each column is most of
- *          the screen wide and the board scrolls sideways one column at a time.
- * Version: 0.1.0
- * Sprint:  Brioche Q1, 2026-11-01
+ *          the screen wide and the board scrolls sideways one column at a time. From Q3 its menu follows the list.
+ * Version: 0.2.0
+ * Sprint:  Brioche Q1, 2026-11-01; Q3, 2026-11-02
  */
 "use client";
 
@@ -34,9 +34,12 @@ type Props = {
   onAdd: (title: string, templateId?: string) => void;
   onPatch: (patch: { title?: string; wipLimit?: number | null; archived?: boolean }) => void;
   onMove: (step: -1 | 1) => void;
+  following: boolean;
+  onFollow: (follow: boolean) => void;
 };
 
-export function Column({ list, cards, labels, members, now, first, last, templates, onOpen, onAdd, onPatch, onMove }: Props) {
+export function Column(props: Props) {
+  const { list, cards, labels, members, now, first, last, templates, onOpen, onAdd, onPatch, onMove } = props;
   const [renaming, setRenaming] = useState(false);
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: listKey(list.id),
@@ -106,6 +109,8 @@ export function Column({ list, cards, labels, members, now, first, last, templat
           onLimit={(wipLimit) => onPatch({ wipLimit })}
           onMove={onMove}
           onArchive={() => onPatch({ archived: true })}
+          following={props.following}
+          onFollow={() => props.onFollow(!props.following)}
         />
       </header>
       <SortableContext items={cards.map((c) => cardKey(c.id))} strategy={verticalListSortingStrategy}>

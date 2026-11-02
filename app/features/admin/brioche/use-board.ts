@@ -4,8 +4,9 @@
  *          before the service answers (optimistic) and put right from the service's answer, or read again when one
  *          fails. A card's change that meets a newer version is sent again on that version, unless it changes text:
  *          then it comes back as `stale`, for the person to choose. A new card may start from a template (Q2).
- * Version: 0.2.0
- * Sprint:  Brioche Q1, 2026-11-01; Q2, 2026-11-02
+ *          From Q3, what the partner follows on the board, and following, unfollowing and silencing.
+ * Version: 0.3.0
+ * Sprint:  Brioche Q1, 2026-11-01; Q2, 2026-11-02; Q3, 2026-11-02
  */
 "use client";
 
@@ -13,6 +14,8 @@ import { useCallback, useMemo, useRef, useState } from "react";
 
 import { api } from "./api";
 import { applyPatch, isTextPatch, type Order, orderOf } from "./logic";
+import { NO_FOLLOW } from "./notice-logic";
+import type { FollowBody, Following } from "./notice-types";
 import type { BoardView, Card, CardFront, CardPatch, List } from "./types";
 
 export type PatchResult = { ok: true; card: Card } | { ok: false; stale?: Card; message: string };
@@ -148,11 +151,19 @@ export function useBoard(initial: BoardView) {
     [failed],
   );
 
+  /** Follows, unfollows or silences a board, list or card (Q3); the service answers what is now followed. */
+  const follow = useCallback(async (body: FollowBody) => {
+    const r = await api<{ following: Following }>("POST", "follows", body);
+    if (!r.ok) return setError(r.refusal.message);
+    setView((v) => ({ ...v, following: r.data.following }));
+  }, []);
+
   const cards = useMemo(() => new Map(view.cards.map((c) => [c.id, c])), [view.cards]);
   const lists = useMemo(() => new Map(view.lists.map((l) => [l.id, l])), [view.lists]);
   return {
     view, order, setOrder, cards, lists, error, clearError: () => setError(null), reload, setDragging,
-    moveCard, createCard, patchCard, createList, patchList, moveList,
+    moveCard, createCard, patchCard, createList, patchList, moveList, follow,
+    following: view.following ?? NO_FOLLOW,
   };
 }
 

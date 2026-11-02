@@ -5,8 +5,9 @@
  *          board (use-board.ts). A change by someone else reads the card again, unless the person is writing: then a
  *          notice says so, and a text change that meets a newer version asks whether to keep theirs or this one.
  *          From Q2 its checklists, files, links, comments and history (card-parts.tsx) follow the description.
- * Version: 0.2.0
- * Sprint:  Brioche Q1, 2026-11-01; Q2, 2026-11-02
+ *          From Q3 opening it marks its notices read, and its side column follows or silences it.
+ * Version: 0.3.0
+ * Sprint:  Brioche Q1, 2026-11-01; Q2, 2026-11-02; Q3, 2026-11-02
  */
 "use client";
 
@@ -15,7 +16,10 @@ import { X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { api } from "./api";
+import { tellUnread } from "./bell";
 import { actorName } from "./bits";
+import { CardFollow } from "./follow-button";
+import type { FollowBody, Following } from "./notice-types";
 import { CardParts } from "./card-parts";
 import { CardSide } from "./card-side";
 import { BRIOCHE } from "./copy";
@@ -35,6 +39,8 @@ type Props = {
   patchCard: (card: Card, patch: CardPatch) => Promise<PatchResult>;
   onNameLabel: (label: Label, name: string) => void;
   onClose: () => void;
+  following: Following;
+  onFollow: (body: FollowBody) => void;
 };
 
 export function CardPanel(props: Props) {
@@ -50,7 +56,9 @@ export function CardPanel(props: Props) {
 
   useEffect(() => {
     if (!ref.current?.open) ref.current?.showModal();
-  }, []);
+    // Opening a card reads its notices (Q3); the bell hears the new count.
+    void api<{ unread: number }>("POST", `cards/${cardId}/read`).then((r) => r.ok && tellUnread(r.data.unread));
+  }, [cardId]);
   useEffect(() => {
     if (tick === readAt || (editing && readAt !== null)) return;
     let current = true;
@@ -175,6 +183,9 @@ export function CardPanel(props: Props) {
             labels={labels}
             onPatch={(p) => void patch(p)}
             onNameLabel={onNameLabel}
+            follow={
+              <CardFollow cardId={card.id} listId={card.listId} following={props.following} onFollow={props.onFollow} />
+            }
             onCopyLink={() => void navigator.clipboard?.writeText(`${location.origin}${location.pathname}?card=${card.id}`)}
           />
         </div>
