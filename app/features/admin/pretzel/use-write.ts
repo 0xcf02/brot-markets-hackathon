@@ -2,8 +2,8 @@
  * Purpose: one change to Pretzel from the browser: the request to the panel's own route under /admin/pretzel-api/
  *          (same origin, the session cookie; the route checks both and talks to Pretzel), its state in the Bot-Discord
  *          tab's shape (so its WriteResult line serves here too), and on success a fresh render from the server.
- * Version: 0.1.0
- * Sprint:  Pretzel F1 (2026-11-01)
+ * Version: 0.2.0 (PUT)
+ * Sprint:  Pretzel F1 (2026-11-01), F2 (2026-11-02)
  */
 "use client";
 
@@ -21,7 +21,7 @@ export function usePretzelWrite() {
   const [state, setState] = useState<WriteState>({ step: "idle" });
 
   const send = useCallback(
-    async (method: "POST" | "PATCH" | "DELETE", path: `/${string}`, body?: unknown): Promise<boolean> => {
+    async (method: "POST" | "PUT" | "PATCH" | "DELETE", path: `/${string}`, body?: unknown): Promise<boolean> => {
       setState({ step: "busy" });
       let answer: Response;
       try {
