@@ -6,12 +6,12 @@
  *          a commitment but `confirmed`, a missing, extra, moved or short memcmp, another kind, the filters out of order,
  *          an extra key in a filter, a second parameter. The answer is cut by owner; since the fix round it is served
  *          again for `LIST_CACHE_MS` by its kind and key, and the lists' own buckets limit the misses. Filter:
- *          `bun test services/rpc`.
- * Version: 0.2.0 (the fix round: the cache, the buckets, `confirmed` only)
- * Sprint:  36 (pre-beta verification), fix lane s36f1
+ *          `bun test services/rpc`. Fix lane s36f2's client bucket (ten at once, one a second): list-gate.test.ts.
+ * Version: 0.3.0 (fix lane s36f2: the client's bucket for browsing; 0.2.0, the fix round: the cache, the buckets)
+ * Sprint:  36 (pre-beta verification), fix lanes s36f1 and s36f2
  */
 import { describe, expect, test } from "bun:test";
-import type { Address, Base58EncodedBytes } from "@solana/kit";
+import { generateKeyPairSigner, type Address, type Base58EncodedBytes } from "@solana/kit";
 import { accountFilters, PROGRAM_ID, SPL_TOKEN_PROGRAM_ID, SYSTEM_PROGRAM_ID } from "@brot/sdk/read";
 
 import { createListGate, LIST_GLOBAL, LIST_PER_CLIENT } from "../src/list-gate";
@@ -20,6 +20,9 @@ import { CODE, REFUSED } from "../src/relay";
 import { account, ADDR, setup, siteRpc } from "./kit";
 
 const KEY = "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin" as Address;
+/** `n` new addresses, each a list's key the relay has not cached. */
+const freshKeys = async (n: number) =>
+  Promise.all(Array.from({ length: n }, async () => String((await generateKeyPairSigner()).address)));
 
 /** The params the kit writes for `rpc.getProgramAccounts(...)`, as the site's `listBy` calls it. */
 async function wireParams(kind: "prizeSponsor" | "voucher", offset = 3n, bytes: string = KEY): Promise<unknown[]> {
@@ -74,25 +77,18 @@ describe("brot-rpc carries the site's two lists, and only those", () => {
 
   test("the fix round: the lists' own buckets, per client and shared, limit what misses the cache", async () => {
     const r = setup({ answer: () => ({ result: [] }) });
-    const keys = [
-      KEY,
-      SPL_TOKEN_PROGRAM_ID,
-      SYSTEM_PROGRAM_ID,
-      ADDR,
-      PROGRAM_ID,
-      "SysvarC1ock11111111111111111111111111111111",
-    ];
+    const keys = [KEY, ...(await freshKeys(LIST_PER_CLIENT.burst))];
     const ip = { "cf-connecting-ip": "203.0.113.7" };
     const codes: unknown[] = [];
     for (const key of keys)
       codes.push((await r.call("getProgramAccounts", await wireParams("voucher", 3n, key), ip)).json.error?.code);
-    // Five at once per client, then one every 2 s; a cached list takes no token.
-    expect(codes).toEqual([undefined, undefined, undefined, undefined, undefined, REFUSED.rate]);
-    expect(r.calls).toHaveLength(5);
+    // Ten at once per client, then one a second; a cached list takes no token.
+    expect(codes).toEqual([...Array<undefined>(LIST_PER_CLIENT.burst).fill(undefined), REFUSED.rate]);
+    expect(r.calls).toHaveLength(LIST_PER_CLIENT.burst);
     expect((await r.call("getProgramAccounts", await wireParams("voucher"), ip)).json.result).toEqual([]);
-    r.clock.now += 2_000;
+    r.clock.now += 1_000;
     expect(
-      (await r.call("getProgramAccounts", await wireParams("voucher", 3n, keys[5]), ip)).json.error,
+      (await r.call("getProgramAccounts", await wireParams("voucher", 3n, keys.at(-1)), ip)).json.error,
     ).toBeUndefined();
     // The shared bucket: every client together stops at its burst, then earns its rate back.
     const clock = { now: 1_800_000_000_000 };
@@ -102,7 +98,7 @@ describe("brot-rpc carries the site's two lists, and only those", () => {
     expect(taken.at(-1)).toBe(false);
     clock.now += 1_000;
     expect(gate.take("client-late")).toBe(true);
-    expect(LIST_PER_CLIENT).toEqual({ ratePerSecond: 0.5, burst: 5 });
+    expect(LIST_PER_CLIENT).toEqual({ ratePerSecond: 1, burst: 10 });
   });
 
   test("the fix round (red team L1): a list longer than LIST_MAX_ITEMS is refused, not relayed", async () => {
