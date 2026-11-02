@@ -15,7 +15,7 @@ import { handlePretzelWrite, type RouteDeps } from "./handlers";
 const WALLET = "4Evdawm5YNEhScXzocBmmVmaHtJti4tNa85xZrKfaWHn";
 const S: AdminSettings = {
   ...{ secret: "s".repeat(48), origin: "https://brot.markets", secure: true, basePath: "/dev0x", chain: "devnet" },
-  ...{ indexer: null, bot: null, brioche: null, pretzel: { url: "http://127.0.0.1:4300", token: "p".repeat(40) } },
+  ...{ indexer: null, bot: null, brioche: null, vitrine: null, pretzel: { url: "http://127.0.0.1:4300", token: "p".repeat(40) } },
   roles: new Map([[WALLET, "CEO"]]),
 };
 const MEMORY_OK = ["project", "team", "mine"];
