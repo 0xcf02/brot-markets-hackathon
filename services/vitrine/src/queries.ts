@@ -84,12 +84,17 @@ SELECT value AS profile, count(*)::int AS people FROM (
   WHERE type = 'profile' AND lead_id IS NOT NULL ORDER BY lead_id, occurred_at DESC) p
 WHERE value IS NOT NULL GROUP BY 1 ORDER BY 2 DESC`;
 
-/** The counter: warm and hotter leads and every open Croissant request, the newest move first, at most $1. */
+/** The counter: warm and hotter leads and every open Croissant request, the newest move first, at most $1. Each with
+ *  its name, email and the newest X/Telegram handle it typed in an ask, so a partner knows whom to write to (Lucas,
+ *  2026-11-02). */
 export const COUNTER = `
 WITH pick AS (
   SELECT l.id FROM leads l WHERE l.stage IN ('warm', 'hot', 'call')
   UNION SELECT c.lead_id FROM croissant_requests c WHERE c.status = 'requested')
-SELECT l.id, l.code, l.category, l.stage, l.points, l.profile,
+SELECT l.id, l.code, l.name, l.email, l.category, l.stage, l.points, l.profile,
+       (SELECT e.details->'fields'->>'handle' FROM events e
+         WHERE e.lead_id = l.id AND e.type = 'form' AND btrim(coalesce(e.details->'fields'->>'handle', '')) <> ''
+         ORDER BY e.occurred_at DESC LIMIT 1) AS handle,
        (SELECT count(DISTINCT details->>'index') FROM events e WHERE e.lead_id = l.id AND e.type = 'screen')::int AS slides,
        last.type AS last_type, last.details AS last_details, last.occurred_at AS last_at,
        c.id AS croissant_id, c.status AS croissant_status, c.requested_at AS croissant_at

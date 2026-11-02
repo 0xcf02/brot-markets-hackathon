@@ -2,8 +2,9 @@
  * Purpose: the pure half of Vitrine: database rows (queries.ts) turned into what the panel shows. The conveyor's steps,
  *          the oven (today's cap as brot_claim_batch computes it, the guard's rates and the next batch), the rates by
  *          category and by text with the best of each (only past a minimum sample), the median time to hot, the deck's
- *          drop-off and the counter's rows. No I/O here, so the tests cover every number.
- * Version: 0.1.0
+ *          drop-off and the counter's rows, each with the lead's name, email and handle (Lucas, 2026-11-02: partners
+ *          must know whom to write to). Event details stay cut (safeDetail). No I/O here, so the tests cover every number.
+ * Version: 0.2.0
  * Sprint:  Vitrine, the outreach dashboard (2026-11-02)
  */
 type Json = Record<string, unknown>;
@@ -137,10 +138,23 @@ export function safeDetail(raw: unknown): Json {
   return out;
 }
 
+/** A lead's own text (a name, a handle): control characters out, trimmed, cut to `max`; null when nothing is left. */
+export function plain(v: unknown, max: number): string | null {
+  if (typeof v !== "string") return null;
+  const s = v
+    .replace(/\p{Cc}/gu, "")
+    .trim()
+    .slice(0, max);
+  return s === "" ? null : s;
+}
+
 export function counterOf(rows: readonly Json[]) {
   return rows.map((r) => ({
     id: num(r.id),
     code: String(r.code),
+    name: plain(r.name, 60),
+    email: plain(r.email, 254),
+    handle: plain(r.handle, 60),
     category: r.category === null || r.category === undefined ? null : num(r.category),
     stage: String(r.stage),
     points: num(r.points),

@@ -2,8 +2,9 @@
  * Purpose: the shapes brot-vitrine answers (services/vitrine/src/read.ts and actions.ts), as zod schemas: the page
  *          checks the overview before it draws a byte, so a service released from another contract shows "malformed",
  *          never a broken page. Unknown fields are dropped; a missing or mistyped one is refused. Times are ISO
- *          strings, rates fractions of 1. No lead carries an address or a name: a code and a category.
- * Version: 0.1.0
+ *          strings, rates fractions of 1. A counter lead carries its name, email and X/Telegram handle, so a partner
+ *          knows whom to write to (Lucas, 2026-11-02); the feed carries only a code and a category.
+ * Version: 0.2.0
  * Sprint:  Vitrine, the outreach dashboard (2026-11-02)
  */
 import { z } from "zod";
@@ -21,6 +22,9 @@ export type Rate = z.infer<typeof RateSchema>;
 const LeadSchema = z.object({
   id: count,
   code: z.string(),
+  name: z.string().nullable(),
+  email: z.string().nullable(),
+  handle: z.string().nullable(),
   category: count.nullable(),
   stage: z.string(),
   points: z.number(),

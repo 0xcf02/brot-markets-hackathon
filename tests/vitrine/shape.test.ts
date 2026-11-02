@@ -15,6 +15,7 @@ import {
   leakiest,
   median,
   ovenOf,
+  plain,
   ratesOf,
 } from "../../services/vitrine/src/shape";
 
@@ -138,11 +139,14 @@ test("the deck names the slide after which most people left", () => {
   expect(deckOf([]).dropAfter).toBeNull();
 });
 
-test("a counter row carries the code and category, never an address", () => {
+test("a counter row names the lead (name, email, handle) but no form text rides in its event details", () => {
   const [row] = counterOf([
     {
       id: 7,
       code: "abc123def456",
+      name: "  Ana\u0007 Souza ",
+      email: "ana@example.com",
+      handle: "@ana",
       category: 3,
       stage: "hot",
       points: 62,
@@ -157,7 +161,15 @@ test("a counter row carries the code and category, never an address", () => {
     },
   ]);
   expect(row).toMatchObject({ id: 7, code: "abc123def456", category: 3, croissant: { id: 2, status: "requested" } });
+  expect(row).toMatchObject({ name: "Ana Souza", email: "ana@example.com", handle: "@ana" });
   expect(row.last?.detail).toEqual({ index: 4 });
-  expect(JSON.stringify(row)).not.toContain("@");
+  expect(JSON.stringify(row)).not.toContain("@someone");
   expect(JSON.stringify(row)).not.toContain("A Person");
+});
+
+test("a lead with no name, email or handle shows nulls, and long text is cut", () => {
+  const [row] = counterOf([{ id: 1, code: "x", name: "   ", email: null, stage: "warm", handle: "h".repeat(90) }]);
+  expect(row).toMatchObject({ name: null, email: null });
+  expect(row.handle).toHaveLength(60);
+  expect(plain(42, 10)).toBeNull();
 });
