@@ -3,9 +3,10 @@
  *          state in words), a mark when it has a description, and its people. The whole tile is the drag handle (mouse,
  *          touch, keyboard) and a button that opens the card; while it is lifted it rises a little, and its place in
  *          the column stays open as an outline. The movement is off under prefers-reduced-motion. From Q2, the cover in
- *          the card's top third and the counts of its checklist items, comments and files.
- * Version: 0.2.0
- * Sprint:  Brioche Q1, 2026-11-01; Q2, 2026-11-02
+ *          the card's top third and the counts of its checklist items, comments and files. From Q4 the tile carries its
+ *          card's id (`data-card-id`), for the arrow keys between cards.
+ * Version: 0.3.0
+ * Sprint:  Brioche Q1, 2026-11-01; Q2, 2026-11-02; Q4, 2026-11-02
  */
 "use client";
 
@@ -121,6 +122,7 @@ export function CardTile(props: Props) {
         }}
         className="group block w-full cursor-grab touch-manipulation rounded-[var(--r)] outline-none active:cursor-grabbing"
         data-testid="brioche-card"
+        data-card-id={card.id}
       >
         <CardFace {...props} />
       </button>

@@ -3,9 +3,10 @@
  *          people (the team's marks, toggled; a role, never a name), the labels (the board's, toggled, each nameable
  *          in place), the start and due dates in the browser's own time zone, and the link and the archive. From Q2,
  *          "Save as template" (a template card says it is one, and its archive removes the template). From Q3, follow
- *          and silence the card, above the link.
- * Version: 0.3.0
- * Sprint:  Brioche Q1, 2026-11-01; Q2, 2026-11-02; Q3, 2026-11-02
+ *          and silence the card, above the link. From Q4 the people, labels and dates are named (`data-card-section`)
+ *          for the M, L and D keys.
+ * Version: 0.4.0
+ * Sprint:  Brioche Q1, 2026-11-01; Q2, 2026-11-02; Q3, 2026-11-02; Q4, 2026-11-02
  */
 "use client";
 
@@ -60,7 +61,7 @@ export function CardSide({ card, members, labels, onPatch, onNameLabel, onCopyLi
         {done ? BRIOCHE.card.done : BRIOCHE.card.markDone}
       </button>
 
-      <section className="grid min-w-0 grid-cols-1 gap-2">
+      <section className="grid min-w-0 grid-cols-1 gap-2" data-card-section="people">
         <h3 className={heading}><Users className="size-3.5" aria-hidden="true" />{BRIOCHE.card.people}</h3>
         <div className="flex flex-wrap gap-1.5">
           {members.map((m) => {
@@ -81,7 +82,7 @@ export function CardSide({ card, members, labels, onPatch, onNameLabel, onCopyLi
         </div>
       </section>
 
-      <section className="grid min-w-0 grid-cols-1 gap-2">
+      <section className="grid min-w-0 grid-cols-1 gap-2" data-card-section="labels">
         <h3 className={heading}><Tag className="size-3.5" aria-hidden="true" />{BRIOCHE.card.labels}</h3>
         <div className="flex flex-wrap gap-1.5">
           {labels.map((l) => {
@@ -123,7 +124,7 @@ export function CardSide({ card, members, labels, onPatch, onNameLabel, onCopyLi
         </div>
       </section>
 
-      <section className="grid min-w-0 grid-cols-1 gap-2">
+      <section className="grid min-w-0 grid-cols-1 gap-2" data-card-section="dates">
         <h3 className={heading}><CalendarDays className="size-3.5" aria-hidden="true" />{BRIOCHE.card.dates}</h3>
         {(["startAt", "dueAt"] as const).map((field) => (
           <label key={field} className="grid min-w-0 grid-cols-1 gap-1 text-xs text-muted">
