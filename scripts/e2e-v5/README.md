@@ -80,3 +80,47 @@ SURFPOOL=1 ~/.cache/bt-orch/job.sh start s36b-pass-off bash scripts/e2e-v5/pass.
 ```
 
 The report of the last pass is `docs/qa/PRE-BETA-REPORT.md`.
+
+## Against devnet, with your own wallet (lane s36e)
+
+The same services and site, on this machine, against the v5 program **deployed on devnet** at
+`6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt` (`deploy/devnet/V5-DEPLOY.md`, before G-main its section "Before G-main"),
+so your own wallet works on devnet with no custom RPC: the site's RPC is the stack's relay, which forwards to your
+keyed devnet RPC. The live site (`brot.markets/dev0x`, the old program) is not touched. No Surfpool runs.
+
+**Once:** the keyed devnet RPC in its file, as `V5-DEPLOY.md` "The keyed RPC" says (one line, `read -rs`, mode 0600).
+
+**Up** (from PowerShell; your checkout of `v5/integration`, here `~/projects/bt-deploy-v5` as an example):
+
+```powershell
+wsl.exe -d BROT --exec bash -lc 'source ~/.cache/brot-setup/env.sh; cd ~/projects/bt-deploy-v5 && bash scripts/e2e-v5/stack.sh up --cluster devnet'
+```
+
+It refuses to start, before anything runs, when the URL's file is not yours at mode 0600, when the RPC's genesis hash
+is not devnet's (`EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG`), when brot-markets is not deployed at its id on loader
+v3, or when its config is not initialized. It prints the RPC's origin only, where the config and
+`~/.config/brot/v5-devnet/keys/ADDRESSES.md` disagree, and the **settlement keeper's address**: its key
+(`keys/keeper.json`, mode 0600) is made the first time and added to `ADDRESSES.md`; send it a little devnet SOL
+(0.1 SOL pays many settlements). The house opener runs with `keys/house-opener.json` and an **empty schedule**: it opens
+nothing unless `STACK_HOUSE_SCHEDULE=<file>` names one (each house opening spends its SOL). It takes a few minutes: the
+services, then the site's build. Then open **http://localhost:4308** in your Windows browser, your wallet set to
+**devnet**. The panel is at `/admin`, for the admin and the three team wallets of `ADDRESSES.md`.
+
+- `bash scripts/e2e-v5/stack.sh status`: the listeners (127.0.0.1, 4300 to 4309 only), the memory, each service's health,
+  and the addresses the unit may reach. `bash scripts/e2e-v5/stack.sh down` stops it; it stops itself after 8 hours.
+- Every transaction is real devnet: your wallet's, the keeper's settlements (`KEEPER_SETTLE=on`), any house opening.
+- Its data and logs: `~/.cache/bt-qa/<run>-devnet/`, never the repository. `app/.next` is this run's build: build the
+  site again before using that checkout's `app/.next` for anything else.
+
+**What holds, and what cannot.** One systemd unit, `MemoryMax=3G`, every listener on `127.0.0.1` in the ten ports, the
+8-hour limit, `status` and `down` as above. Egress cannot be loopback only, since the stack must reach the RPC: the
+unit's filter (`IPAddressDeny=any`) allows `localhost`, the RPC host's addresses as resolved at `up`, and the resolver's
+(WSL's `10.255.255.254`), nothing else: no Umami, no Discord, no Hermes, no fonts at run time (the site's build, outside
+the unit, fetches its two fonts once, as on the local stack). If the provider moves its host to new addresses mid-run,
+calls fail: `down`, then `up`. The URL never reaches a command line or a log: the indexer, the keepers, the relay and the
+ledger read its file themselves (`*_FILE`); the read API, which takes no file, holds it in its environment, readable by
+you and root only.
+
+Rehearsed offline only, never on devnet: `SURFPOOL=1 ~/.cache/bt-orch/job.sh start s36e-rehearse bash
+scripts/e2e-v5/devnet-rehearse.sh` runs it against a local Surfpool standing in for devnet (`devnet-standin.ts`; the
+test-only `STACK_DEVNET_STANDIN=1`, refused against anything but `127.0.0.1`).

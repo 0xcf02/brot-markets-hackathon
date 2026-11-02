@@ -6,10 +6,12 @@
 #          keeper pair, the relay, the ledger and, once built here, the site; `down` stops that unit and nothing else;
 #          `status` lists every listener of the unit (127.0.0.1, its ten ports only) and each service's health.
 #          The ports start at E2E_PORT_BASE (4300 by default), the unit is bt-<E2E_LANE>-stack (s36b by default): lane
-#          s36f1 runs E2E_PORT_BASE=4310 E2E_LANE=s36f1.
-# Version: 0.2.0 (lane s36f1: the ports' base and the unit's lane; 0.1.0, lane s36b)
-# Sprint:  36 (pre-beta verification), lanes s36b and s36f1
+#          s36f1 runs E2E_PORT_BASE=4310 E2E_LANE=s36f1. `up --cluster devnet` (lane s36e, stack-devnet.sh): the same
+#          services and site against the deployed program on devnet, no Surfpool, the keyed RPC from its 0600 file.
+# Version: 0.3.0 (lane s36e: --cluster devnet; 0.2.0, lane s36f1: the ports' base and the unit's lane; 0.1.0, s36b)
+# Sprint:  36 (pre-beta verification), lanes s36b, s36f1 and s36e
 # Usage:   scripts/e2e-v5/stack.sh up [--switches off|on]   (from the repository's root)
+#          scripts/e2e-v5/stack.sh up --cluster devnet      (deploy/devnet/V5-DEPLOY.md first; README.md)
 #          scripts/e2e-v5/stack.sh status | down
 #          scripts/e2e-v5/stack.sh fund <address> [sol]   (an airdrop on the local surfnet only)
 # The Surfpool lock (~/.cache/bt-orch/locks/surfpool.lock) is held by the unit for as long as it is up, unless an outer
@@ -31,17 +33,22 @@ heavy="$HOME/.cache/bt-orch/heavy.sh"
 [ -f scripts/e2e-v5/stack-run.ts ] || { echo "run from the repository's root"; exit 2; }
 cmd=${1:-status}; shift || true
 switches=off
+cluster=local
 fund_args=()
 [ "$cmd" = fund ] && { fund_args=("$@"); set --; }
 while [ $# -gt 0 ]; do
   case "$1" in
     --switches) switches=${2:-}; shift 2 ;;
+    --cluster) cluster=${2:-}; shift 2 ;;
     *) echo "unknown argument: $1"; exit 2 ;;
   esac
 done
 case "$switches" in off|on) ;; *) echo "--switches is off or on"; exit 2 ;; esac
+case "$cluster" in local|devnet) ;; *) echo "--cluster is local or devnet"; exit 2 ;; esac
+[ "$cluster" = devnet ] && [ "$switches" = on ] && { echo "--switches is the local stack's: devnet's are its config's"; exit 2; }
 active() { systemctl is-active --quiet "$unit"; }
 run_of() { cat "$qa/current" 2>/dev/null; }
+devnet_run() { [ -f "$qa/$(run_of)/devnet.json" ]; }
 max_hours=${STACK_MAX_HOURS:-8}
 [[ "$max_hours" =~ ^[1-9][0-9]?$ ]] || { echo "STACK_MAX_HOURS is a whole number of hours, 1 to 99"; exit 2; }
 wait_file() { # <file> <seconds>
@@ -132,23 +139,27 @@ $(( $(cat "$cg/memory.peak" 2>/dev/null || echo 0) / 1048576 )) MB peak, max $((
     relay:$(p 6)/healthz ledger:$(p 7)/healthz site:$(p 8)/; do
     printf '  %-8s %s\n' "${h%%:*}" "$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "http://127.0.0.1:${h#*:}")"
   done
-  printf '  %-8s %s\n' surfpool "$(curl -s --max-time 5 -H 'content-type: application/json' \
-    -d '{"jsonrpc":"2.0","id":1,"method":"getHealth"}' "http://127.0.0.1:$base" | grep -oE '"result":"[a-z]+"')"
-  [ "$bad" = 0 ] && echo "every listener is on 127.0.0.1 in $base-$(p 9), and egress is dropped" || return 1
+  if devnet_run; then
+    echo "  the unit may reach: localhost $(J="$qa/$(run_of)/devnet.json" bun -e 'console.log(require(process.env.J).allow.join(" "))') (the RPC host, the resolver)"
+  else printf '  %-8s %s\n' surfpool "$(curl -s --max-time 5 -H 'content-type: application/json' \
+    -d '{"jsonrpc":"2.0","id":1,"method":"getHealth"}' "http://127.0.0.1:$base" | grep -oE '"result":"[a-z]+"')"; fi
+  local but=""; devnet_run && but=" but to the addresses above"
+  [ "$bad" = 0 ] && echo "every listener is on 127.0.0.1 in $base-$(p 9), and egress is dropped$but" || return 1
 }
 
 fund() { # <address> [sol]: an airdrop on the local surfnet only (127.0.0.1:<base>), never any other cluster
   local to=${1:-} sol=${2:-100}
   [[ "$to" =~ ^[1-9A-HJ-NP-Za-km-z]{32,44}$ ]] && [[ "$sol" =~ ^[0-9]{1,6}$ ]] || { echo "usage: stack.sh fund <address> [sol]"; exit 2; }
   active || { echo "not up"; exit 1; }
+  devnet_run && { echo "fund is the local surfnet's only: this stack runs against devnet"; exit 1; }
   curl -s --max-time 10 -H 'content-type: application/json' "http://127.0.0.1:$base" \
     -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"requestAirdrop\",\"params\":[\"$to\",$((sol * 1000000000))]}"; echo
 }
 
 case "$cmd" in
   fund) fund "${fund_args[@]}" ;;
-  up) up ;;
+  up) if [ "$cluster" = devnet ]; then source scripts/e2e-v5/stack-devnet.sh; up_devnet; else up; fi ;;
   down) down ;;
   status) status ;;
-  *) echo "usage: stack.sh up [--switches off|on] | status | down"; exit 2 ;;
+  *) echo "usage: stack.sh up [--switches off|on | --cluster devnet] | status | down"; exit 2 ;;
 esac
