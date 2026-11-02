@@ -109,7 +109,7 @@ export function ratesOf(rows: readonly Json[]) {
 }
 
 export function median(values: readonly number[]): number | null {
-  const v = values.filter(Number.isFinite).toSorted((a, b) => a - b);
+  const v = [...values.filter(Number.isFinite)].sort((a, b) => a - b);
   if (v.length === 0) return null;
   const mid = Math.floor(v.length / 2);
   return v.length % 2 ? v[mid] : (v[mid - 1] + v[mid]) / 2;

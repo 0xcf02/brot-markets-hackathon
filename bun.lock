@@ -107,6 +107,10 @@
         "@solana/kit": "~8.4.0",
       },
     },
+    "services/pretzel": {
+      "name": "@brot/pretzel",
+      "version": "0.1.0",
+    },
     "services/rpc": {
       "name": "@brot/rpc",
       "version": "0.1.0",
@@ -174,6 +178,8 @@
     "@brot/indexer": ["@brot/indexer@workspace:services/indexer"],
 
     "@brot/keeper": ["@brot/keeper@workspace:services/keeper"],
+
+    "@brot/pretzel": ["@brot/pretzel@workspace:services/pretzel"],
 
     "@brot/rpc": ["@brot/rpc@workspace:services/rpc"],
 
