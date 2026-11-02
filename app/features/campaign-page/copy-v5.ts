@@ -4,8 +4,9 @@
  *          share card), the flags on the entries of the creator, a sponsor, a seeder and the house, and the seeded-pot
  *          notice. Every number is the campaign's or the config's, passed in; none is written here. The seeded-pot, the
  *          flags' and the added prize's public notices are drafts for the lawyer [AC], never presented as approved; the
- *          tag stays in these comments, never in the shown text (Sprint 36 lane s36f1, the pre-beta pass's F5).
- * Version: 0.2.1 (Sprint 36: no drafting tag on screen; 0.2.0, the review round: the added prize's public notice)
+ *          tag stays in these comments, never in the shown text (Sprint 36 lane s36f1, the pre-beta pass's F5). A list
+ *          the page could not read says so, with a way to try again (Sprint 36 lane s36f2).
+ * Version: 0.2.2 (Sprint 36 lane s36f2: a list not loaded; 0.2.1, no drafting tag on screen)
  * Sprint:  34 (the site for v5); 36
  */
 import { usdcText } from "../usdc/money";
@@ -84,4 +85,11 @@ export const SEEDED = {
   title: "A seeder joined this pot",
   text: (yes: bigint, no: bigint) =>
     `Seeders added ${sol(yes)} SOL on YES and ${sol(no)} SOL on NO in the first half of the entry window. A seeder's entry is an entry like any other: it can win or lose, it earns no Crumbs and it is not ranked.`,
+} as const;
+
+/** A list read from the chain that still failed after its tries (list-retry.ts): said, never hidden (Sprint 36 s36f2). */
+export const LISTS = {
+  sponsorsFailed: "The prizes added to this pot could not be loaded right now.",
+  vouchersFailed: "Your vouchers could not be loaded right now, so a voucher you hold may be missing here.",
+  retry: "Try again",
 } as const;

@@ -28,7 +28,7 @@ import { SideExtras } from "./side-extras";
 import { flagContextOf } from "./flags";
 import { MissingCampaign } from "./missing-page";
 import { SponsorPanel } from "./sponsor-panel";
-import { useSponsors } from "./use-sponsors";
+import { readyList, useSponsorList } from "./use-list";
 import { CampaignHeader } from "./campaign-header";
 import { PAGE } from "./copy";
 import { campaignIdFrom, type PageData } from "./load";
@@ -82,7 +82,8 @@ export function CampaignPage({
   const pool = curvePoolOf(state);
   const nameOf = useCurveNames(pool ? [pool] : []);
   const curve = pool ? nameOf(pool) : null;
-  const sponsors = useSponsors(state.status === "ready" ? state.data.address : null, round);
+  const sponsorRead = useSponsorList(state.status === "ready" ? state.data.address : null, round);
+  const sponsors = readyList(sponsorRead.state);
 
   if (state.status === "loading") {
     return (
@@ -130,7 +131,7 @@ export function CampaignPage({
       <SponsorPanel
         key="sponsors"
         data={data}
-        sponsors={sponsors}
+        read={sponsorRead}
         wallet={wallet}
         question={question}
         onSent={landed}
