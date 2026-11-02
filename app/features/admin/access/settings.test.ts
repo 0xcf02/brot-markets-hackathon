@@ -23,6 +23,7 @@ const S: AdminSettings = {
   chain: "devnet",
   indexer: null,
   bot: null,
+  pretzel: null,
   roles: new Map(),
 };
 
@@ -75,6 +76,19 @@ describe("the settings and the cookies", () => {
     expect(parseAdminSettings(both, read)).toMatchObject({
       indexer: { url: "http://127.0.0.1:4201", token: "i".repeat(40) },
       bot: { url: "http://127.0.0.1:4250", token: TOKEN },
+    });
+  });
+
+  test("Pretzel's private API under the same rule", () => {
+    const TOKEN = "z".repeat(40);
+    expect(parseAdminSettings(env)).toMatchObject({ pretzel: null });
+    const on = { ...env, ADMIN_PRETZEL_URL: "http://127.0.0.1:4300", ADMIN_PRETZEL_TOKEN: TOKEN };
+    expect(parseAdminSettings(on)).toMatchObject({ pretzel: { url: "http://127.0.0.1:4300", token: TOKEN } });
+    expect(parseAdminSettings({ ...on, ADMIN_PRETZEL_URL: "http://10.0.0.2:4300" })).toEqual({
+      off: "ADMIN_PRETZEL_URL must be an http URL on loopback",
+    });
+    expect(parseAdminSettings({ ...on, ADMIN_PRETZEL_TOKEN: "short" })).toEqual({
+      off: "ADMIN_PRETZEL_TOKEN must be at least 32 characters",
     });
   });
 

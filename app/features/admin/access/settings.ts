@@ -5,12 +5,14 @@
  *          the signed message names (fixed here, never taken from a request's Host, so a relayed sign-in still names
  *          brot.markets); and the indexer's private route, ADMIN_INDEXER_URL (http on loopback only) with its token
  *          ADMIN_INDEXER_TOKEN (or _FILE); the Discord bot's private API under the same rule, ADMIN_BOT_URL with
- *          ADMIN_BOT_TOKEN (or _FILE), for the Bot-Discord tab; and ADMIN_WALLET_ROLES, each team wallet's role
+ *          ADMIN_BOT_TOKEN (or _FILE), for the Bot-Discord tab; Pretzel, the AI hub, ADMIN_PRETZEL_URL with
+ *          ADMIN_PRETZEL_TOKEN (or _FILE), for the Pretzel tab; and ADMIN_WALLET_ROLES, each team wallet's role
  *          (roles.ts). Without a secret or an origin the panel is off, and so it is with a private service's URL set
  *          wrong or its token too short: every /admin page sends to the sign-in page, and the sign-in refuses. A bad
  *          value is named in the log once, never quoted.
- * Version: 0.1.2 (the bot's private API)
- * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19); the Bot-Discord tab (2026-10-22)
+ * Version: 0.1.3 (Pretzel's private API; 0.1.2, the bot's)
+ * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19); the Bot-Discord tab (2026-10-22); Pretzel F1
+ *          (2026-11-01)
  */
 import { readFileSync } from "node:fs";
 
@@ -30,6 +32,8 @@ export type AdminSettings = {
   indexer: PrivateService | null;
   /** null: the Bot-Discord tab says the bot is not configured. */
   bot: PrivateService | null;
+  /** null: the Pretzel tab says the hub is not configured. */
+  pretzel: PrivateService | null;
   /** The role the panel shows for a team wallet (never a name); a wallet missing here shows its address alone. */
   roles: ReadonlyMap<string, string>;
 };
@@ -50,7 +54,7 @@ const secretOf = (env: Env, name: string, read: (path: string) => string) => {
  *  least 32 characters. null when the URL is unset; the name of what is wrong otherwise (never its value). */
 function privateService(
   env: Env,
-  name: "ADMIN_INDEXER" | "ADMIN_BOT",
+  name: "ADMIN_INDEXER" | "ADMIN_BOT" | "ADMIN_PRETZEL",
   read: (path: string) => string,
 ): PrivateService | { off: string } | null {
   const raw = env[`${name}_URL`]?.trim();
@@ -88,6 +92,8 @@ export function parseAdminSettings(
   if (indexer && "off" in indexer) return indexer;
   const bot = privateService(env, "ADMIN_BOT", read);
   if (bot && "off" in bot) return bot;
+  const pretzel = privateService(env, "ADMIN_PRETZEL", read);
+  if (pretzel && "off" in pretzel) return pretzel;
   const roles = parseRoles(env.ADMIN_WALLET_ROLES);
   if ("bad" in roles) return { off: `ADMIN_WALLET_ROLES entry ${roles.bad} is not "address=Role"` };
   return {
@@ -98,6 +104,7 @@ export function parseAdminSettings(
     chain: chainOf(env.NEXT_PUBLIC_CLUSTER ?? "devnet"),
     indexer,
     bot,
+    pretzel,
     roles,
   };
 }
