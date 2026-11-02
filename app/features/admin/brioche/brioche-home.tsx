@@ -1,7 +1,7 @@
 /**
  * Purpose: the Brioche tab's first page: the boards, starred ones first, each a tile with its colour band, its open and
  *          late cards and a star (the caller's own); a form for a new board (name and colour), which opens it once made;
- *          and the mascot, tapping his foot, when there is no board yet.
+ *          the mascot, tapping his foot, when there is no board yet; and the archived boards, to restore (archived-boards.tsx).
  * Version: 0.1.0
  * Sprint:  Brioche Q1, 2026-11-01
  */
@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { cx } from "@/components/ui/cx";
 import { Notice } from "@/components/ui/notice";
 import { api } from "./api";
+import { ArchivedBoards } from "./archived-boards";
 import { Baked } from "./bits";
 import { BRIOCHE } from "./copy";
 import { COLORS, PALETTE } from "./palette";
@@ -152,6 +153,7 @@ export function BriocheHome({ initial }: { initial: Board[] }) {
           </Button>
         </div>
       </form>
+      <ArchivedBoards onRestored={(b) => setBoards((all) => [...all, b])} />
     </div>
   );
 }

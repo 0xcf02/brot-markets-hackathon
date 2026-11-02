@@ -1,5 +1,6 @@
 /**
- * Purpose: one board on screen: its header (back to the boards, its title and band colour, the live state), its lists
+ * Purpose: one board on screen: its header (back to the boards, its title and band colour, its menu: board-menu.tsx,
+ *          the live state), its lists
  *          side by side in one drag-and-drop space (use-board-dnd.ts) that scrolls sideways (one column at a time on a
  *          phone), a list composer at the end, the card being dragged drawn above everything, the open card's panel
  *          (its id kept in the address, `?card=<id>`, so a link opens it), the mascot when the board has no card yet,
@@ -11,6 +12,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { DndContext, DragOverlay } from "@dnd-kit/core";
 import { horizontalListSortingStrategy, SortableContext } from "@dnd-kit/sortable";
 import { ArrowLeft, Radio } from "lucide-react";
@@ -20,6 +22,7 @@ import { Notice } from "@/components/ui/notice";
 import { api } from "./api";
 import { useBakedMoments } from "./baked-moments";
 import { Baked } from "./bits";
+import { BoardMenu } from "./board-menu";
 import { CardPanel } from "./card-panel";
 import { CardFace } from "./card-tile";
 import { Column } from "./column";
@@ -27,7 +30,7 @@ import { Composer } from "./composer";
 import { BRIOCHE } from "./copy";
 import { moveListInOrder } from "./logic";
 import { PALETTE } from "./palette";
-import type { BoardView as View, Label, LiveEvent, Member } from "./types";
+import type { Board, BoardView as View, Color, Label, LiveEvent, Member } from "./types";
 import { useBoard } from "./use-board";
 import { listKey, useBoardDnd } from "./use-board-dnd";
 import { useLive } from "./use-live";
@@ -66,6 +69,15 @@ export function BoardView({ initial, members, openCard }: Props) {
     window.history.replaceState(null, "", url);
   };
 
+  const router = useRouter();
+  const patchBoard = async (patch: { title?: string; color?: Color; archived?: boolean }) => {
+    const r = await api<Board>("PATCH", `boards/${view.board.id}`, patch);
+    if (!r.ok) return r.refusal.message;
+    if (patch.archived) router.push("/admin/brioche");
+    else void reload();
+    return null;
+  };
+
   const nameLabel = async (label: Label, name: string) => {
     const r = await api<Label>("PATCH", `labels/${label.id}`, { name });
     if (r.ok) void reload();
@@ -89,6 +101,7 @@ export function BoardView({ initial, members, openCard }: Props) {
         </Link>
         <span className="h-7 w-1.5 rounded-full" style={{ background: PALETTE[view.board.color].bar }} aria-hidden="true" />
         <h1 className="m-0 min-w-0 truncate font-display text-3xl font-bold">{view.board.title}</h1>
+        <BoardMenu board={view.board} onPatch={patchBoard} />
         <span
           className={cx("ml-auto inline-flex items-center gap-1.5 text-xs font-semibold", live ? "text-yes-fg" : "text-dim")}
           role="status"
