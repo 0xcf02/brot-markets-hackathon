@@ -113,6 +113,16 @@ condition = "AND"
 paths = ['''^services/ledger/tests/keys\.test\.ts$''']
 regexes = ['''a1b2c3d4e5f6''']
 
+# The local end-to-end stack checks its read API at `api:4303/api/v1/health`, which the generic rule reads as an API
+# key whose value is `4303/api/v1/health`. A loopback health route, never a credential (lane s36b, 2026-11-02).
+# Exempt that one value shape, in that one file, for that one rule.
+[[allowlists]]
+description = "The e2e stack's loopback health route, not a key"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^scripts/e2e-v5/stack\.sh$''']
+regexes = ['''^43[01][0-9]/api/v1/health$''']
+
 # The commit hook's own test file holds one fake sample per pattern; scripts/ci-secret-scan.js exempts it the
 # same way. Nothing else is exempt.
 [[allowlists]]
