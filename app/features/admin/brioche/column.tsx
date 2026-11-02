@@ -132,6 +132,7 @@ export function Column(props: Props) {
           max={200}
           templates={templates}
           onAdd={onAdd}
+          name="card"
         />
       </div>
     </section>

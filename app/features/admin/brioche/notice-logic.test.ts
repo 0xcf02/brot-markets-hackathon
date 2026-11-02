@@ -55,6 +55,11 @@ describe("where a notice leads", () => {
     expect(noticeHref({ cardId: CARD, boardId: BOARD })).toBe(`/admin/brioche/c/${CARD}`);
     expect(noticeHref({ cardId: null, boardId: BOARD })).toBe(`/admin/brioche/b/${BOARD}`);
     expect(noticeHref({ cardId: null, boardId: null })).toBeNull();
+    expect(noticeHref({ cardId: null, boardId: null, link: "https://brot.markets/admin/vitrine" })).toBe(
+      "https://brot.markets/admin/vitrine",
+    );
+    expect(noticeHref({ cardId: null, boardId: null, link: "https://evil.example/brot.markets/" })).toBeNull();
+    expect(noticeHref({ cardId: CARD, boardId: null, link: "https://brot.markets/x" })).toBe(`/admin/brioche/c/${CARD}`);
   });
 });
 

@@ -5,6 +5,7 @@
  *          and the live stream passed through as a stream. From Q2: the parts' paths and DELETE, a file's bytes and name
  *          passed up as they are, and a download that keeps the service's Content-Disposition, nosniff and sandbox.
  *          From Q3: the notices' paths, the inbox's query checked on its way, and their writes kept to the panel's origin.
+ *          Q4's paths are relay-q4.test.ts.
  * Version: 0.3.0
  * Sprint:  Brioche Q1, 2026-11-01; Q2, 2026-11-02; Q3, 2026-11-02
  */
