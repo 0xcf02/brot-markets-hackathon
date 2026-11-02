@@ -21,7 +21,7 @@ export const MONEY = {
     "On no side. When the pot splits, it goes to the side that was right. It comes back to you only if nobody enters, the pot is refunded (one side only, or a losing side too small to pay the fees) or the campaign is voided",
   fee: (pct: string) => `Opening fee (${pct})`,
   feeNote:
-    "Held until the campaign settles. It comes back only when a void is Brot's fault (a reading Brot's service missed, or a cause the team records), and never on a campaign with no entry",
+    "Held until the campaign settles. It comes back only when a void is Brot's fault (a reading Brot's service missed, or a cause the team records), whether or not anyone entered",
   most: "Most you'll pay",
   mostNote:
     "The quote plus 1% for price moves. Past it the program refuses the opening and takes no opening payment; a transaction that was sent still pays its network fee",
@@ -43,7 +43,7 @@ export const MONEY = {
 
 /** Before paying (Sprint 12's copy review; TP §3.4.10 "A campaign with no entries"): said next to the price. */
 export const NO_ENTRY_RULE =
-  "If the campaign ends with no entry at all, the prize comes back to you and Brot keeps the opening fee, even when Brot's service caused a void.";
+  "If the campaign ends with no entry at all, the prize comes back to you; Brot keeps the opening fee unless the campaign was voided for Brot's fault, when it comes back too.";
 /** The opening is a commitment: there is no early exit for a prize either (P1 §3.10). */
 export const NO_TAKE_BACK = "The opening can't be taken back: the prize stays in the pot until the campaign ends.";
 /** The legal review (M1): the box's own devnet line, said where the price is, and in the sheet before signing. */

@@ -4,8 +4,9 @@
  *          init params); a house campaign's share is Brot's and its winners split what the SDK's mirror of the program
  *          gives, 9.5 SOL on the 6/4 example; "What Brot keeps" names the house share, the Turbo fee, Brot's part of an
  *          added prize and a refunded voucher's principal; a no-entry void follows its cause (Sprint 35's F-02) and no
- *          sentence says Brot keeps the opening fee "whatever the cause". Filter: `bun test tests/site -t "fee truth"`.
- * Version: 0.1.0
+ *          sentence says Brot keeps the opening fee "whatever the cause", in any copy module under app/ (the fix
+ *          round: the creation box and the record page). Filter: `bun test tests/site -t "fee truth"`.
+ * Version: 0.2.0 (the fix round: every copy module scanned)
  * Sprint:  36 (pre-beta verification), fix lane s36f1
  */
 import { describe, expect, test } from "bun:test";
@@ -18,6 +19,9 @@ import { STATES } from "../../app/features/campaign-page/copy-states";
 import { NOTICES } from "../../app/features/entry/copy";
 import { FEES } from "../../app/features/fees/copy";
 import { EXAMPLE, perOne, RATES, solText, splitExamples } from "../../app/features/fees/example";
+import { MONEY, NO_ENTRY_RULE } from "../../app/features/open-campaign/copy-money";
+import { TEAM_REASON } from "../../app/features/record/copy";
+import { COPY_MODULES, matching } from "./copy-literals";
 
 const params = (path: string) => JSON.parse(readFileSync(path, "utf8"));
 const CONFIGS = [params("deploy/devnet/init-params.json"), params("deploy/mainnet/init-params.mainnet.json")];
@@ -87,6 +91,17 @@ describe("fee truth: the pages say what the program does", () => {
     expect(STATES.emptyPaid).toContain("decided with nobody in it");
     expect(STATES.splitHouse("YES", 100)).toContain("Brot's house share of 1%");
     expect(STATES.refunded).toContain("What a voucher paid goes back to Brot's fee vault");
+  });
+
+  test("no copy module anywhere under app/ keeps the opening fee of a no-entry void whatever its cause (F-02)", () => {
+    expect(COPY_MODULES.length).toBeGreaterThan(20);
+    // The creation box and the record page said so until the fix round (the coordinator's H-1).
+    const old =
+      /whatever the cause|whenever nobody enters|never on a campaign with no entry|even when Brot's service caused a void|unless nobody had entered/i;
+    expect(matching(old)).toEqual([]);
+    expect(NO_ENTRY_RULE).toContain("unless the campaign was voided for Brot's fault, when it comes back too");
+    expect(MONEY.feeNote).toContain("whether or not anyone entered");
+    expect(TEAM_REASON.TeamHouseFailure).toBe("Brot's fault: the opening fee goes back to whoever opened it.");
   });
 
   test("the entry panel and the campaign header say a house campaign's share is Brot's, never a creator's", () => {
