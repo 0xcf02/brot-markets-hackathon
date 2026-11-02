@@ -1,6 +1,6 @@
 /**
- * Purpose: the settlement task (TP §3.5, the keeper's cycle, steps 2 to 5), behind KEEPER_SETTLE (off by default:
- *          whether the devnet keeper pays is the founder's decision). For each campaign whose review window has ended,
+ * Purpose: the settlement task (TP §3.5, the keeper's cycle, steps 2 to 5), behind KEEPER_SETTLE (off by default;
+ *          on for devnet v5 from day one [FD 2026-11-01, D3]). For each campaign whose review window has ended,
  *          whose contest lapsed, or that is finalized, it plans the next steps from the chain (settle-plan.ts), builds
  *          them with the SDK's builders, and lands them (landing.ts: simulated batches, a failing instruction dropped).
  *          It re-reads the campaign and plans again, up to six rounds a cycle (tally, finalize, the entries with the
