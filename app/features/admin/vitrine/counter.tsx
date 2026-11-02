@@ -1,9 +1,10 @@
 /**
- * Purpose: the counter, the leads that bit, warmest first (at most 20): each by its code and category (never an
- *          address or a name), its stage, points, slides read, the last thing it did, and its Croissant request. A
- *          partner moves a lead to "in conversation", "won" or "lost", and releases or denies a waiting Croissant. A
- *          release sends the investor an email (n8n's brot-croissant flow), so it asks once more before it goes.
- * Version: 0.1.0
+ * Purpose: the counter, the leads that bit, warmest first (at most 20): each by its name, email (a mailto link) and
+ *          X/Telegram handle when it typed one (Lucas, 2026-11-02), then its code and category, its stage, points,
+ *          slides read, the last thing it did, and its Croissant request. A partner moves a lead to "in conversation",
+ *          "won" or "lost", and releases or denies a waiting Croissant. A release sends the investor an email (n8n's
+ *          brot-croissant flow), so it asks once more before it goes.
+ * Version: 0.2.0
  * Sprint:  Vitrine, the outreach dashboard (2026-11-02)
  */
 "use client";
@@ -97,6 +98,15 @@ export function Counter({ leads }: { leads: Lead[] }) {
               data-testid="counter-lead"
             >
               <div className="min-w-0 space-y-1">
+                <p className="m-0 flex flex-wrap items-center gap-x-2 text-sm" data-testid="counter-who">
+                  <strong className="font-semibold">{l.name ?? "No name"}</strong>
+                  {l.email ? (
+                    <a className="break-all text-muted underline" href={`mailto:${l.email}`}>
+                      {l.email}
+                    </a>
+                  ) : null}
+                  {l.handle ? <span className="text-muted">{l.handle}</span> : null}
+                </p>
                 <p className="m-0 flex flex-wrap items-center gap-2 text-sm">
                   <code className="font-mono text-xs">{l.code}</code>
                   <span className="text-dim">cat. {l.category ?? "—"}</span>

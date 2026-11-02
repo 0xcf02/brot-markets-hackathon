@@ -14,6 +14,9 @@ import { OverviewSchema, type Lead, type Overview } from "./schemas";
 const lead = (over: Partial<Lead> = {}): Lead => ({
   id: 1,
   code: "abc123def456",
+  name: null,
+  email: null,
+  handle: null,
   category: 3,
   stage: "warm",
   points: 20,
