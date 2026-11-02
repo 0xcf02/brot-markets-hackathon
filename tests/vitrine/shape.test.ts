@@ -51,6 +51,11 @@ describe("the conveyor", () => {
     expect(leakiest(conveyorOf(row).steps)).toBe("asked");
     expect(leakiest(conveyorOf({}).steps)).toBeNull();
   });
+
+  test("a step behind fewer than 20 people is never called the leak", () => {
+    const live = { sent: 2814, delivered: 2467, opened: 968, clicked: 368, welcome: 371, asked: 6, hot: 1, table_: 0 };
+    expect(leakiest(conveyorOf(live).steps)).toBe("asked");
+  });
 });
 
 describe("the oven", () => {
@@ -144,7 +149,7 @@ test("a counter row carries the code and category, never an address", () => {
       profile: "investor",
       slides: 9,
       last_type: "screen",
-      last_details: { index: 4 },
+      last_details: { index: 4, fields: { handle: "@someone", name: "A Person" } },
       last_at: "2026-11-02T10:00:00Z",
       croissant_id: 2,
       croissant_status: "requested",
@@ -152,5 +157,7 @@ test("a counter row carries the code and category, never an address", () => {
     },
   ]);
   expect(row).toMatchObject({ id: 7, code: "abc123def456", category: 3, croissant: { id: 2, status: "requested" } });
+  expect(row.last?.detail).toEqual({ index: 4 });
   expect(JSON.stringify(row)).not.toContain("@");
+  expect(JSON.stringify(row)).not.toContain("A Person");
 });

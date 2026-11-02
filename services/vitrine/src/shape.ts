@@ -29,11 +29,15 @@ export function conveyorOf(row: Json): { steps: Step[]; warm: number } {
   return { steps, warm: num(row.warm) };
 }
 
+/** A step is judged a leak only when this many people reached the step before it (0 of 1 says nothing). */
+export const MIN_LEAK = 20;
+
 /** The step (after the first) that keeps the smallest share of the one before it; null when nothing moved. */
 export function leakiest(steps: readonly Step[]): Step["step"] | null {
   let worst: Step["step"] | null = null;
   let keep = Infinity;
   for (let i = 1; i < steps.length; i++) {
+    if (steps[i - 1].count < MIN_LEAK) continue;
     const r = ratio(steps[i].count, steps[i - 1].count);
     if (r !== null && r < keep) [keep, worst] = [r, steps[i].step];
   }
@@ -123,6 +127,16 @@ export function deckOf(rows: readonly Json[]) {
   return { slides, dropAfter };
 }
 
+/** An event's details, cut to what the panel may show: a slide's index and a step's name. What a lead typed into a
+ *  form (a handle, a name, a message) never leaves the service, even unshown, since the counter is drawn in the browser. */
+export function safeDetail(raw: unknown): Json {
+  const d = (raw ?? {}) as Json;
+  const out: Json = {};
+  if (Number.isInteger(d.index)) out.index = d.index;
+  if (typeof d.step === "string" && /^[a-z_]{1,24}$/.test(d.step)) out.step = d.step;
+  return out;
+}
+
 export function counterOf(rows: readonly Json[]) {
   return rows.map((r) => ({
     id: num(r.id),
@@ -132,9 +146,7 @@ export function counterOf(rows: readonly Json[]) {
     points: num(r.points),
     profile: typeof r.profile === "string" ? r.profile : null,
     slides: num(r.slides),
-    last: r.last_type
-      ? { type: String(r.last_type), detail: (r.last_details ?? {}) as Json, at: iso(r.last_at) }
-      : null,
+    last: r.last_type ? { type: String(r.last_type), detail: safeDetail(r.last_details), at: iso(r.last_at) } : null,
     croissant: r.croissant_id
       ? { id: num(r.croissant_id), status: String(r.croissant_status), at: iso(r.croissant_at) }
       : null,
@@ -144,7 +156,7 @@ export function counterOf(rows: readonly Json[]) {
 export function feedOf(rows: readonly Json[]) {
   return rows.map((r) => ({
     type: String(r.type),
-    detail: (r.details ?? {}) as Json,
+    detail: safeDetail(r.details),
     at: iso(r.occurred_at),
     code: typeof r.code === "string" ? r.code : null,
     category: r.category === null || r.category === undefined ? null : num(r.category),
