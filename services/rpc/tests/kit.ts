@@ -25,6 +25,7 @@ import {
 
 import { loadRelayConfig, type RelayConfig } from "../src/config";
 import { createBudget, createCache, createLimiter } from "../src/limits";
+import { createListGate } from "../src/list-gate";
 import { createRelay } from "../src/relay";
 
 export const PROGRAM_DATA = "GsqsJVPQFNF6WrTZ2aKnbWXqYDxxGMrUjL1Jhf7t3rZC";
@@ -54,6 +55,7 @@ export function setup(o: { answer?: Answer; env?: Record<string, string>; clock?
     area: createLimiter({ ratePerSecond: config.ratePerSecond * 8, burst: config.burst * 8, now }),
     budget: createBudget({ daily: config.dailyBudget, now }),
     cache: createCache(now),
+    lists: createListGate(now),
   });
   const post = async (body: unknown, headers: Record<string, string> = {}) => {
     const text = typeof body === "string" ? body : JSON.stringify(body);

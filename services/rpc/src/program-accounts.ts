@@ -2,13 +2,14 @@
  * Purpose: the one `getProgramAccounts` brot-rpc carries since Sprint 36's fix lane s36f1 (the pre-beta pass's F1;
  *          docs/technical/relay-allowlist.md): the site's two lists (`app/features/campaign-page/v5-reads.ts`), a
  *          campaign's added prizes and a wallet's vouchers, each in exactly the shape the site sends: the program's own
- *          id, encoding base64, the kit's default commitment, and three filters in this order, the SDK's
+ *          id, encoding base64, commitment `confirmed` (the kit's default), and three filters in this order, the SDK's
  *          `accountFilters` of `prizeSponsor` or `voucher` (the kind's size, then its tag at offset 0) and one 32-byte
  *          `memcmp` at offset 3, where both kinds keep the campaign or the baker (`state/prize_sponsor.rs`,
  *          `state/voucher.rs`). Any other program, kind, filter, order, offset, length, encoding or option
  *          (`dataSlice`, `withContext`, `minContextSlot`) is refused before the upstream sees it. The filter names a
- *          wallet: nothing here logs or keeps it. Pure.
- * Version: 0.1.0
+ *          wallet: nothing here logs or keeps it. Since the fix round a list's answer is cached for `LIST_CACHE_MS`
+ *          under a key of its kind and its 32-byte key (`listKey`), and list-gate.ts limits the misses. Pure.
+ * Version: 0.2.0 (the fix round: commitment `confirmed` only, the cache's key and life)
  * Sprint:  36 (pre-beta verification), fix lane s36f1
  */
 import { getBase58Encoder } from "@solana/kit";
@@ -55,6 +56,8 @@ export const checkProgram = ([p]: readonly unknown[]) => (p === PROGRAM_ID ? nul
 
 /** Why this config is not one of the site's two lists; null when it is. `encoding` and the keys are checked before. */
 export function listProblem(config: Record<string, unknown>): string | null {
+  // The kit's default and the only one the site sends (the fix round, diff audit I-2).
+  if (config.commitment !== "confirmed") return "commitment confirmed only";
   const filters = config.filters;
   if (!Array.isArray(filters) || filters.length !== 3) return "filters: a kind's two and one key";
   const kind = kindOf(filters);
@@ -66,6 +69,16 @@ export function listProblem(config: Record<string, unknown>): string | null {
   if (m.offset !== LISTED[kind]) return "filters: the memcmp at the kind's key";
   if (!is32Bytes(m.bytes)) return "filters: a memcmp of 32 bytes";
   return null;
+}
+
+/** How long a list's answer is served again (the fix round, red team M2): the page decodes and checks every item, and
+ * the program checks every voucher's spend, so a few seconds of staleness cannot move money. */
+export const LIST_CACHE_MS = 3_000;
+
+/** A list's cache key, from its checked params alone: the kind and the 32-byte key it is listed by. */
+export function listKey(params: readonly unknown[]): string {
+  const filters = (params[1] as { filters: [unknown, unknown, { memcmp: { bytes: string } }] }).filters;
+  return `getProgramAccounts:${kindOf(filters)}:${filters[2].memcmp.bytes}`;
 }
 
 /** The kind whose size and tag lead a filter list, or null. */

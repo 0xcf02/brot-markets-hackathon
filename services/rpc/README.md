@@ -45,7 +45,9 @@ identity and its own provider account, so `/rpc` traffic can never starve the ke
 7. **The short cache:** a metric account (another program's) or a sysvar for `RELAY_CACHE_MS` (1.5 s by default), the
    rent table for a minute; **never** the program's own accounts (a page acts on its config, campaigns and entries: the
    web smoke through the relay saw a cached config keep showing a pause that had ended), a missing account,
-   ProgramData, a signature status, the block height or a blockhash, which the retry guard decides on.
+   ProgramData, a signature status, the block height or a blockhash, which the retry guard decides on. The one
+   exception: the site's two lists for 3 s, keyed by their kind and 32-byte key (`src/program-accounts.ts`), whose
+   misses also take a token from the lists' own buckets, per client and shared (`src/list-gate.ts`) [PROP].
 8. **The daily budget:** at most `RELAY_DAILY_BUDGET` credits a UTC day, every client together, a tenth of it kept for
    the signing path (`sendTransaction`, `simulateTransaction`, statuses, heights, blockhashes), so a flood of reads
    still leaves bakers able to sign; a cached answer spends none. One source could still spend the reads' share: the

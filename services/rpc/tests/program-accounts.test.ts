@@ -3,17 +3,20 @@
  *          services/rpc/src/program-accounts.ts): a campaign's added prizes and a wallet's vouchers pass in exactly the
  *          shape the kit writes for the site, and every other shape is refused before the upstream sees it, one test
  *          each: another program, no config, no filters, another encoding, `dataSlice`, `withContext`, `minContextSlot`,
- *          an unknown commitment, a missing, extra, moved or short memcmp, another kind, the filters out of order, an
- *          extra key in a filter, a second parameter. The answer is cut by owner and never cached. Filter:
+ *          a commitment but `confirmed`, a missing, extra, moved or short memcmp, another kind, the filters out of order,
+ *          an extra key in a filter, a second parameter. The answer is cut by owner; since the fix round it is served
+ *          again for `LIST_CACHE_MS` by its kind and key, and the lists' own buckets limit the misses. Filter:
  *          `bun test services/rpc`.
- * Version: 0.1.0
+ * Version: 0.2.0 (the fix round: the cache, the buckets, `confirmed` only)
  * Sprint:  36 (pre-beta verification), fix lane s36f1
  */
 import { describe, expect, test } from "bun:test";
 import type { Address, Base58EncodedBytes } from "@solana/kit";
 import { accountFilters, PROGRAM_ID, SPL_TOKEN_PROGRAM_ID, SYSTEM_PROGRAM_ID } from "@brot/sdk/read";
 
-import { CODE } from "../src/relay";
+import { createListGate, LIST_GLOBAL, LIST_PER_CLIENT } from "../src/list-gate";
+import { LIST_CACHE_MS } from "../src/program-accounts";
+import { CODE, REFUSED } from "../src/relay";
 import { account, ADDR, setup, siteRpc } from "./kit";
 
 const KEY = "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin" as Address;
@@ -40,15 +43,66 @@ async function wireParams(kind: "prizeSponsor" | "voucher", offset = 3n, bytes: 
 const owned = (owner: string) => [{ pubkey: ADDR, account: account(owner, 9) }];
 
 describe("brot-rpc carries the site's two lists, and only those", () => {
-  test("a campaign's prizes and a wallet's vouchers pass as the kit writes them; the answer is not cached", async () => {
+  test("a campaign's prizes and a wallet's vouchers pass as the kit writes them", async () => {
     for (const kind of ["prizeSponsor", "voucher"] as const) {
       const r = setup({ answer: () => ({ result: owned(PROGRAM_ID) }) });
-      const params = await wireParams(kind);
-      const first = await r.call("getProgramAccounts", params);
+      const first = await r.call("getProgramAccounts", await wireParams(kind));
       expect(first.json.result).toEqual(owned(PROGRAM_ID));
-      await r.call("getProgramAccounts", params);
-      expect(r.calls.map((c) => c.method)).toEqual(["getProgramAccounts", "getProgramAccounts"]);
+      expect(r.calls.map((c) => c.method)).toEqual(["getProgramAccounts"]);
     }
+  });
+
+  test("the fix round: an answer is served again for LIST_CACHE_MS, by its kind and key only", async () => {
+    const r = setup({ answer: () => ({ result: owned(PROGRAM_ID) }) });
+    const vouchers = await wireParams("voucher");
+    await r.call("getProgramAccounts", vouchers);
+    // The same list, its keys written in another order: one canonical key, served from the cache.
+    const [, c] = vouchers as [string, Record<string, any>];
+    const reordered = [vouchers[0], { filters: c.filters, commitment: c.commitment, encoding: c.encoding }];
+    expect((await r.call("getProgramAccounts", reordered)).json.result).toEqual(owned(PROGRAM_ID));
+    expect(r.calls).toHaveLength(1);
+    // Another key, or the other kind on the same key, reaches the upstream.
+    await r.call("getProgramAccounts", await wireParams("voucher", 3n, SPL_TOKEN_PROGRAM_ID));
+    await r.call("getProgramAccounts", await wireParams("prizeSponsor"));
+    expect(r.calls).toHaveLength(3);
+    r.clock.now += LIST_CACHE_MS;
+    await r.call("getProgramAccounts", vouchers);
+    expect(r.calls).toHaveLength(4);
+    expect(LIST_CACHE_MS).toBeGreaterThanOrEqual(2_000);
+    expect(LIST_CACHE_MS).toBeLessThanOrEqual(5_000);
+  });
+
+  test("the fix round: the lists' own buckets, per client and shared, limit what misses the cache", async () => {
+    const r = setup({ answer: () => ({ result: [] }) });
+    const keys = [
+      KEY,
+      SPL_TOKEN_PROGRAM_ID,
+      SYSTEM_PROGRAM_ID,
+      ADDR,
+      PROGRAM_ID,
+      "SysvarC1ock11111111111111111111111111111111",
+    ];
+    const ip = { "cf-connecting-ip": "203.0.113.7" };
+    const codes: unknown[] = [];
+    for (const key of keys)
+      codes.push((await r.call("getProgramAccounts", await wireParams("voucher", 3n, key), ip)).json.error?.code);
+    // Five at once per client, then one every 2 s; a cached list takes no token.
+    expect(codes).toEqual([undefined, undefined, undefined, undefined, undefined, REFUSED.rate]);
+    expect(r.calls).toHaveLength(5);
+    expect((await r.call("getProgramAccounts", await wireParams("voucher"), ip)).json.result).toEqual([]);
+    r.clock.now += 2_000;
+    expect(
+      (await r.call("getProgramAccounts", await wireParams("voucher", 3n, keys[5]), ip)).json.error,
+    ).toBeUndefined();
+    // The shared bucket: every client together stops at its burst, then earns its rate back.
+    const clock = { now: 1_800_000_000_000 };
+    const gate = createListGate(() => clock.now);
+    const taken = Array.from({ length: LIST_GLOBAL.burst + 1 }, (_, i) => gate.take(`client-${i}`));
+    expect(taken.filter(Boolean)).toHaveLength(LIST_GLOBAL.burst);
+    expect(taken.at(-1)).toBe(false);
+    clock.now += 1_000;
+    expect(gate.take("client-late")).toBe(true);
+    expect(LIST_PER_CLIENT).toEqual({ ratePerSecond: 0.5, burst: 5 });
   });
 
   test("an account of another owner in the answer comes back without its data", async () => {
@@ -92,6 +146,9 @@ describe("brot-rpc carries the site's two lists, and only those", () => {
     expect(await refused(await config((c) => (c.withContext = true)))).toBe(CODE.params);
     expect(await refused(await config((c) => (c.minContextSlot = 1)))).toBe(CODE.params);
     expect(await refused(await config((c) => (c.commitment = "recent")))).toBe(CODE.params);
+    // The fix round (diff audit I-2): only what the site sends, `confirmed`; another or none is refused.
+    for (const commitment of ["finalized", "processed", undefined])
+      expect(await refused(await config((c) => (c.commitment = commitment)))).toBe(CODE.params);
     expect(await refused(await config((c) => (c.changedSinceSlot = 1)))).toBe(CODE.params);
   });
   test("the kind's filters without the memcmp, or with a second one", async () => {

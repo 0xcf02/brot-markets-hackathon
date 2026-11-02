@@ -15,6 +15,7 @@ import { programDataAddress } from "@brot/sdk/read";
 
 import { loadRelayConfig, mintsProblem } from "./config";
 import { createBudget, createCache, createLimiter } from "./limits";
+import { createListGate } from "./list-gate";
 import { createRelay, type Upstream } from "./relay";
 
 const config = loadRelayConfig();
@@ -49,6 +50,7 @@ const limiter = createLimiter({ ratePerSecond: config.ratePerSecond, burst: conf
 // One IPv6 /48 may hold eight clients' worth at once, never 65,536 fresh /64 buckets (the security review, M3).
 const area = createLimiter({ ratePerSecond: config.ratePerSecond * 8, burst: config.burst * 8, now });
 const cache = createCache(now);
+const lists = createListGate(now);
 const relay = createRelay({
   config,
   programData: (await programDataAddress()).toString(),
@@ -57,6 +59,7 @@ const relay = createRelay({
   area,
   budget,
   cache,
+  lists,
   count: (outcome) => counts.set(outcome, (counts.get(outcome) ?? 0) + 1),
 });
 
@@ -83,6 +86,7 @@ log({
 setInterval(() => {
   limiter.sweep();
   area.sweep();
+  lists.sweep();
   cache.sweep();
 }, 10_000);
 
