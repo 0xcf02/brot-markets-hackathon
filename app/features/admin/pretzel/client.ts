@@ -4,8 +4,8 @@
  *          wallet, the role and the audit's actor, the last two URL-encoded as the bot's contract asks). JSON in and
  *          out, never cached, within 4 seconds for a read and 20 for a write (adding a key waits on the provider and
  *          the gateway). A failure is named, never thrown, and never carries the URL, the token or a key.
- * Version: 0.1.0
- * Sprint:  Pretzel F1 (2026-11-01)
+ * Version: 0.2.0 (PUT, and the chef's 503)
+ * Sprint:  Pretzel F1 (2026-11-01), F2 (2026-11-02)
  */
 import type { z } from "zod";
 
@@ -23,12 +23,12 @@ export type PretzelFailure = {
 };
 export type PretzelResult<T> = { ok: true; data: T } | PretzelFailure;
 export type Partner = { wallet: string; role: string | null };
-export type PretzelCall = { method?: "GET" | "POST" | "PATCH" | "DELETE"; body?: unknown };
+export type PretzelCall = { method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; body?: unknown };
 
 const READ_MS = 4_000;
 const WRITE_MS = 20_000;
-/** The statuses whose body carries Pretzel's `{ error, message, field? }` about the request itself. */
-const REJECTIONS = new Set([400, 403, 404, 409, 413, 502]);
+/** The statuses whose body (503: the chef, F2, is not installed) carries Pretzel's `{ error, message, field? }` about the request itself. */
+const REJECTIONS = new Set([400, 403, 404, 409, 413, 502, 503]);
 
 const fail = (
   reason: PretzelFailure["reason"],

@@ -10,11 +10,16 @@ import { AddBodySchema, AddedSchema, ChangeBodySchema, CheckedSchema, NothingSch
 export const WRITES = {
   add: { method: "POST", path: "/connections", body: AddBodySchema, answer: AddedSchema, creates: true },
   change: (id: string) => ({
-    method: "PATCH",
+    method: "PATCH" as const,
     path: connectionPath(id),
     body: ChangeBodySchema,
     answer: NothingSchema,
   }),
-  check: (id: string) => ({ method: "POST", path: connectionPath(id, "/check"), body: null, answer: CheckedSchema }),
-  revoke: (id: string) => ({ method: "DELETE", path: connectionPath(id), body: null, answer: NothingSchema }),
+  check: (id: string) => ({
+    method: "POST" as const,
+    path: connectionPath(id, "/check"),
+    body: null,
+    answer: CheckedSchema,
+  }),
+  revoke: (id: string) => ({ method: "DELETE" as const, path: connectionPath(id), body: null, answer: NothingSchema }),
 } as const;

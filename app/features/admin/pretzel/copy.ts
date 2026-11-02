@@ -2,8 +2,8 @@
  * Purpose: the Pretzel tab's words (English, as the panel's): its title and sub-sections, the providers' names, what a
  *          page says when Pretzel cannot be read (with what to check, never the URL or the token), the routes'
  *          refusals, and the money and token formats the pages share.
- * Version: 0.1.0
- * Sprint:  Pretzel F1 (2026-11-01)
+ * Version: 0.2.0 (the chef's sections)
+ * Sprint:  Pretzel F1 (2026-11-01), F2 (2026-11-02)
  */
 import type { PretzelFailure } from "./client";
 import type { Provider } from "./schemas";
@@ -11,12 +11,15 @@ import type { Provider } from "./schemas";
 export const PRETZEL = {
   title: "Pretzel",
   intro:
-    "The team's AI hub: the API keys the agents use, what each one spent this month and its budget. A key is checked with its provider before it is kept, and never shown again.",
+    "The team's AI hub: the API keys the agents use and their budgets, and your own kitchen, where the chef (your Claude, signed in with your own plan) takes orders with the team's memory at hand.",
   nav: "Pretzel sections",
 } as const;
 
 export const SUB_SECTIONS = [
   { id: "connections", label: "Connections", href: "/admin/pretzel" },
+  { id: "orders", label: "Orders", href: "/admin/pretzel/orders" },
+  { id: "kitchen", label: "Kitchen", href: "/admin/pretzel/kitchen" },
+  { id: "memory", label: "Memory", href: "/admin/pretzel/memory" },
   { id: "usage", label: "Usage", href: "/admin/pretzel/usage" },
   { id: "history", label: "History", href: "/admin/pretzel/history" },
 ] as const;
