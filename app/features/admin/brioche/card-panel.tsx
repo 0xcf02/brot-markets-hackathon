@@ -4,8 +4,9 @@
  *          place, its description (description.tsx) and its details (card-side.tsx). Every change goes through the
  *          board (use-board.ts). A change by someone else reads the card again, unless the person is writing: then a
  *          notice says so, and a text change that meets a newer version asks whether to keep theirs or this one.
- * Version: 0.1.0
- * Sprint:  Brioche Q1, 2026-11-01
+ *          From Q2 its checklists, files, links, comments and history (card-parts.tsx) follow the description.
+ * Version: 0.2.0
+ * Sprint:  Brioche Q1, 2026-11-01; Q2, 2026-11-02
  */
 "use client";
 
@@ -14,17 +15,20 @@ import { X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { api } from "./api";
-import { roleOf } from "./bits";
+import { actorName } from "./bits";
+import { CardParts } from "./card-parts";
 import { CardSide } from "./card-side";
 import { BRIOCHE } from "./copy";
 import { Description } from "./description";
-import type { Card, CardPatch, Label, Member } from "./types";
+import type { Card, CardFront, CardPatch, Label, Member } from "./types";
 import type { PatchResult } from "./use-board";
 
 type Props = {
   cardId: string;
   listTitle: string;
   members: readonly Member[];
+  me: string;
+  boardCards: readonly CardFront[];
   labels: Label[];
   /** Grows each time a live event names this card. */
   tick: number;
@@ -33,10 +37,8 @@ type Props = {
   onClose: () => void;
 };
 
-const author = (members: readonly Member[], actor: string) =>
-  actor.startsWith("pretzel:") ? `Pretzel for ${roleOf(members, actor.slice(8))}` : roleOf(members, actor);
-
-export function CardPanel({ cardId, listTitle, members, labels, tick, patchCard, onNameLabel, onClose }: Props) {
+export function CardPanel(props: Props) {
+  const { cardId, listTitle, members, me, boardCards, labels, tick, patchCard, onNameLabel, onClose } = props;
   const ref = useRef<HTMLDialogElement>(null);
   const [card, setCard] = useState<Card | null>(null);
   const [editing, setEditing] = useState(false);
@@ -161,10 +163,11 @@ export function CardPanel({ cardId, listTitle, members, labels, tick, patchCard,
             />
             <p className="m-0 text-xs text-dim" suppressHydrationWarning>
               {BRIOCHE.card.created(
-                author(members, card.createdBy),
+                actorName(members, card.createdBy),
                 new Date(card.createdAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }),
               )}
             </p>
+            <CardParts card={card} me={me} members={members} boardCards={boardCards} tick={tick} onCard={setCard} />
           </div>
           <CardSide
             card={card}

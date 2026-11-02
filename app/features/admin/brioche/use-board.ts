@@ -3,9 +3,9 @@
  *          every live change (held while a card is being dragged, then read once at the drop), and its writes, shown
  *          before the service answers (optimistic) and put right from the service's answer, or read again when one
  *          fails. A card's change that meets a newer version is sent again on that version, unless it changes text:
- *          then it comes back as `stale`, for the person to choose.
- * Version: 0.1.0
- * Sprint:  Brioche Q1, 2026-11-01
+ *          then it comes back as `stale`, for the person to choose. A new card may start from a template (Q2).
+ * Version: 0.2.0
+ * Sprint:  Brioche Q1, 2026-11-01; Q2, 2026-11-02
  */
 "use client";
 
@@ -81,16 +81,17 @@ export function useBoard(initial: BoardView) {
   );
 
   const createCard = useCallback(
-    async (listId: string, title: string) => {
+    async (listId: string, title: string, templateId?: string) => {
       const temp = `new-${Date.now()}`;
       const now = Date.now();
       const draft: CardFront = {
         id: temp, shortId: 0, boardId, listId, position: "", title, hasDescription: false, startAt: null,
         dueAt: null, doneAt: null, people: [], labels: [], createdBy: "", updatedBy: "", updatedAt: now, version: 1,
+        isTemplate: false, cover: null, items: 0, itemsDone: 0, commentCount: 0, fileCount: 0,
       };
       setView((v) => ({ ...v, cards: [...v.cards, draft] }));
       setOrder((o) => ({ ...o, cards: { ...o.cards, [listId]: [...(o.cards[listId] ?? []), temp] } }));
-      const r = await api<Card>("POST", `lists/${listId}/cards`, { title });
+      const r = await api<Card>("POST", `lists/${listId}/cards`, { title, templateId });
       if (!r.ok) return failed(r.refusal.message);
       setView((v) => ({ ...v, cards: v.cards.map((c) => (c.id === temp ? r.data : c)) }));
       setOrder((o) => ({ ...o, cards: { ...o.cards, [listId]: o.cards[listId].map((id) => (id === temp ? r.data.id : id)) } }));

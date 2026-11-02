@@ -2,9 +2,10 @@
  * Purpose: the panel's door to the board (relay.ts) without a server: its refusals in order before the service is
  *          called, the paths it lets through, a call that reaches the service with the site's token and the wallet as
  *          the actor, the service's answer kept, its 401 turned into a 502 that names no token, an unreachable service,
- *          and the live stream passed through as a stream.
- * Version: 0.1.0
- * Sprint:  Brioche Q1, 2026-11-01
+ *          and the live stream passed through as a stream. From Q2: the parts' paths and DELETE, a file's bytes and name
+ *          passed up as they are, and a download that keeps the service's Content-Disposition, nosniff and sandbox.
+ * Version: 0.2.0
+ * Sprint:  Brioche Q1, 2026-11-01; Q2, 2026-11-02
  */
 import { describe, expect, test } from "bun:test";
 
@@ -112,5 +113,47 @@ describe("the relay's calls", () => {
     expect(r.headers.get("content-type")).toBe("text/event-stream");
     expect(r.headers.get("x-accel-buffering")).toBe("no");
     expect(await r.text()).toContain("retry: 3000");
+  });
+});
+
+describe("the relay's Q2 paths and files", () => {
+  test("the parts' paths pass, and others still do not", () => {
+    const good = [`cards/${ID}/comments`, `comments/${ID}`, `checklists/${ID}/items`, `items/${ID}`, `files/${ID}`];
+    const more = [`cards/${ID}/files`, `boards/${ID}/archive`, `cards/${ID}/activity`];
+    for (const p of [...good, ...more]) expect(knownPath(p)).toBe(true);
+    for (const p of [`files/${ID}/x`, `items/${ID}/move`, `cards/${ID}/secret`]) expect(knownPath(p)).toBe(false);
+  });
+
+  test("a DELETE carries its body, and an upload its bytes and name", async () => {
+    const { d, seen } = deps({}, () => Response.json({ id: ID }));
+    await relay(req(`cards/${ID}/links`, "DELETE", OWN, { to: ID }), ["cards", ID, "links"], d);
+    expect([seen[0].init.method, seen[0].init.body]).toEqual(["DELETE", JSON.stringify({ to: ID })]);
+    const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
+    const up = new Request(`https://brot.markets/dev0x/admin/brioche/api/cards/${ID}/files`, {
+      method: "POST",
+      headers: { origin: OWN, "x-file-name": "capa%20nova.png" },
+      body: bytes,
+    });
+    await relay(up, ["cards", ID, "files"], d);
+    const h = seen[1].init.headers as Record<string, string>;
+    expect([h["content-type"], h["x-file-name"]]).toEqual(["application/octet-stream", "capa%20nova.png"]);
+    expect(new Uint8Array(seen[1].init.body as ArrayBuffer)).toEqual(bytes);
+  });
+
+  test("a download keeps the service's file headers", async () => {
+    const file = () =>
+      new Response("%PDF-1.7", {
+        headers: {
+          "content-type": "application/pdf",
+          "content-disposition": 'attachment; filename="deck.pdf"',
+          "x-content-type-options": "nosniff",
+          "content-security-policy": "default-src 'none'; sandbox",
+        },
+      });
+    const r = await relay(req(`files/${ID}`), ["files", ID], deps({}, file).d);
+    expect(r.headers.get("content-disposition")).toBe('attachment; filename="deck.pdf"');
+    expect(r.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(r.headers.get("content-security-policy")).toContain("sandbox");
+    expect(r.headers.get("cache-control")).toBe("private, max-age=300");
   });
 });
