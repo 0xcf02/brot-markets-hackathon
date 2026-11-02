@@ -19,7 +19,7 @@ const TOKEN = "b".repeat(40);
 const BOT = { url: "http://127.0.0.1:4250", token: TOKEN };
 const S: AdminSettings = {
   ...{ secret: "s".repeat(48), origin: "https://brot.markets", secure: true, basePath: "/dev0x", chain: "devnet" },
-  ...{ indexer: null, bot: BOT, roles: new Map([[WALLET, "CTO"]]) },
+  ...{ indexer: null, bot: BOT, brioche: null, roles: new Map([[WALLET, "CTO"]]) },
 };
 
 type Call = { url: string; init: RequestInit };
