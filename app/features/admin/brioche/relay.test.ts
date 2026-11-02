@@ -1,0 +1,116 @@
+/**
+ * Purpose: the panel's door to the board (relay.ts) without a server: its refusals in order before the service is
+ *          called, the paths it lets through, a call that reaches the service with the site's token and the wallet as
+ *          the actor, the service's answer kept, its 401 turned into a 502 that names no token, an unreachable service,
+ *          and the live stream passed through as a stream.
+ * Version: 0.1.0
+ * Sprint:  Brioche Q1, 2026-11-01
+ */
+import { describe, expect, test } from "bun:test";
+
+import type { AdminSettings } from "../access/settings";
+import { knownPath, relay, type RelayDeps } from "./relay";
+
+const WALLET = "4Evdawm5YNEhScXzocBmmVmaHtJti4tNa85xZrKfaWHn";
+const TOKEN = "k".repeat(40);
+const ID = "0f8c2a3e-5b6d-4e7f-8a9b-0c1d2e3f4a5b";
+const BRIOCHE = { url: "http://127.0.0.1:4310", token: TOKEN };
+const S: AdminSettings = {
+  ...{ secret: "s".repeat(48), origin: "https://brot.markets", secure: true, basePath: "/dev0x", chain: "devnet" },
+  ...{ indexer: null, bot: null, brioche: BRIOCHE, roles: new Map([[WALLET, "CTO"]]) },
+};
+const OWN = "https://brot.markets";
+
+type Seen = { url: string; init: RequestInit };
+
+function deps(over: Partial<RelayDeps> = {}, answer: () => Response = () => Response.json({ boards: [] })) {
+  const seen: Seen[] = [];
+  const fetcher = (async (url: string, init: RequestInit) => {
+    seen.push({ url, init });
+    return answer();
+  }) as unknown as typeof fetch;
+  const d: RelayDeps = {
+    settings: () => S,
+    session: async () => ({ wallet: WALLET, expiresAt: 2_000_000_000 }),
+    fetcher,
+    ...over,
+  };
+  return { d, seen };
+}
+
+const req = (path: string, method = "GET", origin = OWN, body?: unknown) =>
+  new Request(`https://brot.markets/dev0x/admin/brioche/api/${path}`, {
+    method,
+    headers: { origin },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+const errorOf = async (r: Response) => ((await r.json()) as { error: string }).error;
+
+describe("the relay's refusals", () => {
+  test("in order, and nothing reaches the service", async () => {
+    const cases: [Partial<RelayDeps>, string, number, string][] = [
+      [{ settings: () => null }, OWN, 503, "admin_off"],
+      [{}, "https://evil.example", 403, "cross_origin"],
+      [{ session: async () => null }, OWN, 401, "signed_out"],
+      [{ settings: () => ({ ...S, brioche: null }) }, OWN, 503, "brioche_off"],
+    ];
+    for (const [over, origin, status, error] of cases) {
+      const { d, seen } = deps(over);
+      const r = await relay(req("boards", "POST", origin, { title: "x" }), ["boards"], d);
+      expect([r.status, await errorOf(r)]).toEqual([status, error]);
+      expect(seen.length).toBe(0);
+    }
+    const { d, seen } = deps();
+    const r = await relay(req("x"), ["..", "internal", "x"], d);
+    expect([r.status, await errorOf(r)]).toEqual([404, "not_found"]);
+    expect(seen.length).toBe(0);
+  });
+
+  test("only the API's paths", () => {
+    const good = ["members", "boards", `boards/${ID}`, `boards/${ID}/events`, `lists/${ID}/cards`, `cards/${ID}/move`];
+    for (const p of good) expect(knownPath(p)).toBe(true);
+    const bad = ["", "boards/1", `boards/${ID}/x`, `cards/${ID}/move/x`, "health", `labels/${ID.toUpperCase()}`];
+    for (const p of bad) expect(knownPath(p)).toBe(false);
+  });
+});
+
+describe("the relay's calls", () => {
+  test("a write reaches the service with the token, the actor and the body", async () => {
+    const { d, seen } = deps({}, () => Response.json({ id: ID }, { status: 201 }));
+    const r = await relay(req(`lists/${ID}/cards`, "POST", OWN, { title: "a" }), ["lists", ID, "cards"], d);
+    expect(r.status).toBe(201);
+    expect(await r.json()).toEqual({ id: ID });
+    expect(seen[0].url).toBe(`http://127.0.0.1:4310/internal/brioche/lists/${ID}/cards`);
+    const h = seen[0].init.headers as Record<string, string>;
+    expect(h.authorization).toBe(`Bearer ${TOKEN}`);
+    expect(h["x-brot-actor"]).toBe(WALLET);
+    expect(seen[0].init.body).toBe(JSON.stringify({ title: "a" }));
+  });
+
+  test("the service's refusal is kept; its 401 and its silence become a 502 without the token", async () => {
+    const stale = deps({}, () => Response.json({ error: "stale", current: {} }, { status: 409 }));
+    const kept = await relay(req(`cards/${ID}`, "PATCH", OWN, { version: 1 }), ["cards", ID], stale.d);
+    expect([kept.status, await errorOf(kept)]).toEqual([409, "stale"]);
+    const refused = await relay(req("boards"), ["boards"], deps({}, () => new Response("no", { status: 401 })).d);
+    const text = await refused.text();
+    expect(refused.status).toBe(502);
+    expect(text).toContain("brioche_refused");
+    expect(text).not.toContain(TOKEN);
+    const down = deps({}, () => {
+      throw new TypeError("fetch failed");
+    });
+    const silent = await relay(req("boards"), ["boards"], down.d);
+    expect([silent.status, await errorOf(silent)]).toEqual([502, "brioche_unreachable"]);
+  });
+
+  test("the archived boards and the live stream pass through", async () => {
+    const sse = () => new Response("retry: 3000\n\n", { headers: { "content-type": "text/event-stream" } });
+    const { d, seen } = deps({}, sse);
+    await relay(req("boards?archived=1"), ["boards"], d);
+    expect(seen[0].url.endsWith("/boards?archived=1")).toBe(true);
+    const r = await relay(req(`boards/${ID}/events`), ["boards", ID, "events"], d);
+    expect(r.headers.get("content-type")).toBe("text/event-stream");
+    expect(r.headers.get("x-accel-buffering")).toBe("no");
+    expect(await r.text()).toContain("retry: 3000");
+  });
+});
