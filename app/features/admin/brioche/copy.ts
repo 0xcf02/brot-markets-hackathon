@@ -14,7 +14,7 @@ export const BRIOCHE = {
     open: (n: number) => `${n} open`,
     late: (n: number) => `${n} late`,
     none: "No boards yet",
-    noneText: "Start one for a stream of work: product, fundraising, marketing. Every board is shared by the three of you.",
+    noneText: "Start one for a stream of work: product, fundraising, the next campaign. Every board is shared by the three of you.",
     newBoard: "New board",
     namePlaceholder: "Board name, e.g. Captação",
     create: "Create board",

@@ -49,7 +49,7 @@ export function moveListInOrder(order: Order, listId: string, index: number) {
 export type DueState = "done" | "late" | "today" | "soon" | "later";
 const HOUR = 3_600_000;
 
-/** Late once due; today within the same local day; soon within 48 hours. */
+/** Late once due; today on the same local day; soon when due in the next 48 hours. */
 export function dueState(card: Pick<CardFront, "dueAt" | "doneAt">, now: number): DueState | null {
   if (card.dueAt === null) return null;
   if (card.doneAt !== null) return "done";
