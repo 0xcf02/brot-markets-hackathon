@@ -117,7 +117,11 @@ services, then the site's build. Then open **http://localhost:4308** in your Win
 unit's filter (`IPAddressDeny=any`) allows `localhost`, the RPC host's addresses as resolved at `up`, and the resolver's
 (WSL's `10.255.255.254`), nothing else: no Umami, no Discord, no Hermes, no fonts at run time (the site's build, outside
 the unit, fetches its two fonts once, as on the local stack). If the provider moves its host to new addresses mid-run,
-calls fail: `down`, then `up`. The URL never reaches a command line or a log: the indexer, the keepers, the relay and the
+calls fail: `down`, then `up`. The filter narrows egress; it is not one destination: a provider behind a CDN shares its
+addresses with other sites, and DNS to the resolver stays open. And for as long as it is up, the relay on
+`127.0.0.1:4306` spends your RPC key's quota for any page that reaches it, a DNS-rebinding page in your browser included
+(a `Host` check on the relay and the API is a follow-up in `services/`): keep the stack down when you are not testing.
+The URL never reaches a command line or a log: the indexer, the keepers, the relay and the
 ledger read its file themselves (`*_FILE`); the read API, which takes no file, holds it in its environment, readable by
 you and root only.
 

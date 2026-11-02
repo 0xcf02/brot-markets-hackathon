@@ -39,10 +39,14 @@ up_devnet() {
   wait_file "$dir/chain-ready" 600 || { down; exit 1; }
   echo "$run" >"$qa/current"
   echo "the site's build for devnet (heavy.sh): its RPC is the relay, its API the read API, no Umami"
+  # The fix round, L5: Next.js fills a key missing from the environment from app/.env*, never one set, even empty: Umami
+  # and the base path are set empty; the deploy slot stays unset (read through the relay), so a file naming it stops it.
+  if grep -lsE '^\s*(export\s+)?NEXT_PUBLIC_PROGRAM_DEPLOY_SLOT=' app/.env app/.env.local app/.env.production \
+    app/.env.production.local; then echo "that file sets the deploy slot: move it aside"; down; exit 1; fi
   local try
   for try in 1 2 3; do
-    (cd app && rm -rf .next && env -u NEXT_PUBLIC_UMAMI_HOST -u NEXT_PUBLIC_UMAMI_WEBSITE_ID -u NEXT_PUBLIC_BASE_PATH \
-      -u NEXT_PUBLIC_PROGRAM_DEPLOY_SLOT -u DEVNET_RPC_URL NEXT_TELEMETRY_DISABLED=1 \
+    (cd app && rm -rf .next && env -u NEXT_PUBLIC_PROGRAM_DEPLOY_SLOT -u DEVNET_RPC_URL NEXT_PUBLIC_UMAMI_HOST= \
+      NEXT_PUBLIC_UMAMI_WEBSITE_ID= NEXT_PUBLIC_BASE_PATH= NEXT_TELEMETRY_DISABLED=1 \
       NEXT_PUBLIC_RPC_URL=http://127.0.0.1:$(p 6) NEXT_PUBLIC_API_URL=http://127.0.0.1:$(p 3) NEXT_PUBLIC_CLUSTER=devnet \
       NEXT_PUBLIC_ADMIN_WALLETS="$admins" NEXT_PUBLIC_CLOAK_RPC_URL=http://127.0.0.1:$(p 6) \
       "$heavy" node_modules/.bin/next build >>"$dir/logs/site-build.log" 2>&1) && break
