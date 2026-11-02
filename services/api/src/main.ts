@@ -6,9 +6,12 @@
  *          routing answer (a)). Logs one JSON line per refresh, never the RPC URL, a key or a wallet. Since Sprint 31,
  *          after each snapshot, the indexer's team labels of the live openings (team-labels.ts). Since Sprint 34 the
  *          Crumbs routes go to API_LEDGER_URL (crumbs-proxy.ts), each request with its connection's address, which the
- *          proxy turns into a salted key and never keeps or logs.
- * Version: 0.7.1 (the review round: the tunnel secret, named true or false at start; 0.7.0, Sprint 34: the Crumbs routes, the peer's address; 0.6.0, Sprint 31: the team labels)
- * Sprint:  08 (indexer and API, hackathon MVP); 13; 31; 34
+ *          proxy turns into a salted key and never keeps or logs. Since Sprint 38, with API_KEYS_ENABLED=on only, the
+ *          keyed API (keyed/routes.ts): keys checked by the ledger at API_LEDGER_URL, proven both ways by
+ *          API_KEYS_SECRET_FILE, joins prepared through API_RPC_URL; on, it refuses to start without its settings
+ *          (keyed/config.ts); the start line says `keys` true or false.
+ * Version: 0.8.1 (Sprint 38's fix round: the keyed settings; 0.8.0, the keyed API; 0.7.1, the tunnel secret)
+ * Sprint:  08 (indexer and API, hackathon MVP); 13; 31; 34; 38
  *
  * Run: API_RPC_URL=... bun services/api/src/main.ts
  */
@@ -19,6 +22,10 @@ import { createCrumbsProxy } from "./crumbs-proxy";
 import { createHidden } from "./hidden";
 import { createHistory } from "./history";
 import { createIndexerProxy } from "./indexer-proxy";
+import { loadKeyedConfig } from "./keyed/config";
+import { createKeyLedger } from "./keyed/ledger";
+import { sdkPrepare } from "./keyed/join";
+import { createKeyedHandler } from "./keyed/routes";
 import { createNames } from "./names";
 import { createPrice } from "./price";
 import { pythSource } from "./price-source";
@@ -27,6 +34,9 @@ import { createStore } from "./store";
 import { createTeamLabels } from "./team-labels";
 
 const config = loadApiConfig();
+// Sprint 38's fix round: on, the keyed API refuses to start without its secret, the ledger, the client address and the
+// tunnel secret, the error naming the missing setting.
+const keyed = loadKeyedConfig(config);
 const rpc = rpcFor(config.rpcUrl);
 const store = createStore(rpc);
 const labels = createTeamLabels(config.indexerUrl);
@@ -53,6 +63,17 @@ const handle = createHandler(store, {
     trustCf: config.trustCfConnectingIp,
     tunnelSecret: config.tunnelSecret,
   }),
+  // Sprint 38: the keyed API only with API_KEYS_ENABLED=on; off, it is not built and its paths are unknown paths.
+  keyed: keyed.enabled
+    ? createKeyedHandler({
+        ...{ store, labels, ledger: createKeyLedger(config.ledgerUrl, keyed.secret) },
+        ...{
+          prepare: sdkPrepare(config.rpcUrl),
+          trustCf: config.trustCfConnectingIp,
+          tunnelSecret: config.tunnelSecret,
+        },
+      })
+    : undefined,
 });
 
 // development: false whatever NODE_ENV says, so no error page can ever show a stack trace (the security review, M1/M2).
@@ -69,6 +90,7 @@ console.log(
     host: config.host,
     port: config.port,
     tunnelSecret: config.tunnelSecret !== null,
+    keys: keyed.enabled,
   }),
 );
 

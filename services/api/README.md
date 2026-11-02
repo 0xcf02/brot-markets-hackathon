@@ -4,6 +4,15 @@ A read-only service for the site: the campaign list and each campaign, from a ch
 devnet leaderboard, from the program's own history. The site never calls the RPC for lists; this service does, once
 every 15 s by default.
 
+## The open API with keys (Sprint 38, built and switched off)
+
+`src/keyed/` serves `/api/v1/keyed` (the campaigns, their pools, schedules and results, and a join's unsigned
+preparation) to key holders, only while `API_KEYS_ENABLED` is exactly `on`; off (the default, and the unit's value),
+nothing is mounted and every keyed path answers as an unknown path, byte for byte. Each request's key is checked and
+counted by the ledger (`services/ledger/src/keys/`, `LEDGER_KEYS_ENABLED`) through `API_LEDGER_URL`, with no cache, and
+the API fails closed when the ledger cannot say. The keyless routes below do not change. Reference: `docs/api/`;
+operations: `deploy/vps/runbooks/api-keys.md`; the limits' measurement: `bench/keyed-load.ts`.
+
 ## USDC (Sprint 37, behind the switch)
 
 A campaign's `currency` (`Sol` or `Usdc`, from its account, since Sprint 31) says what its amounts count: lamports, or

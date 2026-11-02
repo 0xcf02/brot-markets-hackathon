@@ -53,6 +53,7 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
   { id: "switches", label: "Switches", href: "/admin/switches", icon: ToggleLeft, state: "live" },
   { id: "roles", label: "Roles", href: "/admin/roles", icon: KeyRound, state: "live" },
   { id: "balances", label: "Balances", href: "/admin/balances", icon: Landmark, state: "live" },
+  { id: "keys", label: "API keys", href: "/admin/keys", icon: KeyRound, state: "live" }, // Sprint 38, the open API
 ];
 
 /** A tool outside the panel: a plain link, from the domain's root (not under the site's /dev0x), in a new tab. */
