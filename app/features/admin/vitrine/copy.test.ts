@@ -80,7 +80,7 @@ describe("Baked's line", () => {
 
   test("a waiting Croissant before hot leads, hot leads before the leak", () => {
     const o = base();
-    o.conveyor.leakiest = "asked";
+    o.conveyor.leakiest = "deck";
     expect(bakedSays(o).pose).toBe("skeptical");
     o.counter = [lead({ stage: "hot" }), lead({ id: 2, stage: "hot" })];
     expect(bakedSays(o)).toEqual({ pose: "point", text: "2 hot leads on the counter. Someone call them." });
