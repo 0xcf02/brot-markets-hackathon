@@ -8,10 +8,11 @@
  *          From Q2 a file goes up as raw bytes (its name in X-File-Name, two minutes to arrive) and comes down with the
  *          service's own Content-Disposition, nosniff and sandbox, never cached by a shared cache.
  *          From Q3 the notices' paths (inbox, count, read, settings, switches, the Discord code, follows), the inbox's
- *          filter and page passed on as checked query parameters, nothing else of the query.
+ *          filter and page passed on as checked query parameters, nothing else of the query. From Q4 the search (its
+ *          words, one board and the archived flag, checked) and "My cards".
  *          Pure of Next's request scope: the routes pass in the settings, the session and fetch.
- * Version: 0.3.0
- * Sprint:  Brioche Q1, 2026-11-01; Q2, 2026-11-02; Q3, 2026-11-02
+ * Version: 0.4.0
+ * Sprint:  Brioche Q1, 2026-11-01; Q2, 2026-11-02; Q3, 2026-11-02; Q4, 2026-11-02
  */
 import type { AdminSession } from "../access/session";
 import { fromOwnOrigin } from "../access/session";
@@ -47,6 +48,9 @@ const PATHS = [
   `cards/${ID}/read`,
   "me/(settings|switches|discord|discord/code)",
   "follows",
+  // Q4: the search and "My cards", over the caller's own boards.
+  "search",
+  "me/cards",
 ].map((p) => new RegExp(`^${p}$`));
 
 export const knownPath = (path: string): boolean => PATHS.some((p) => p.test(path));
@@ -55,6 +59,7 @@ export const knownPath = (path: string): boolean => PATHS.some((p) => p.test(pat
 export function queryOf(path: string, url: string): string {
   const given = new URL(url).searchParams;
   if (path === "boards") return given.get("archived") === "1" ? "?archived=1" : "";
+  if (path === "search") return searchQuery(given);
   if (path !== "notices") return "";
   const q = new URLSearchParams();
   if (given.get("unread") === "1") q.set("unread", "1");
@@ -62,6 +67,18 @@ export function queryOf(path: string, url: string): string {
   if (kind && /^[a-z_]{1,24}$/.test(kind)) q.set("kind", kind);
   const before = given.get("before");
   if (before && /^\d{1,18}$/.test(before)) q.set("before", before);
+  const s = q.toString();
+  return s ? `?${s}` : "";
+}
+
+/** The search's own query: its words (1 to 100 characters), one board, and archived; nothing else. */
+function searchQuery(given: URLSearchParams): string {
+  const q = new URLSearchParams();
+  const words = (given.get("q") ?? "").trim();
+  if (words.length >= 1 && words.length <= 100) q.set("q", words);
+  const board = given.get("board");
+  if (board && new RegExp(`^${ID}$`).test(board)) q.set("board", board);
+  if (given.get("archived") === "1") q.set("archived", "1");
   const s = q.toString();
   return s ? `?${s}` : "";
 }

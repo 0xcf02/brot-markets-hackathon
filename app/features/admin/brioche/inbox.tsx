@@ -3,8 +3,8 @@
  *          newest first, 50 at a time with "Show older"; All or Unread, and one kind; "Mark all as read"; a notice
  *          read here also counts as read in Discord, and the bell is told the new number at once. Opening a notice
  *          goes to its card's own link, which opens the card and marks its other notices read too.
- * Version: 0.1.0
- * Sprint:  Brioche Q3, 2026-11-02
+ * Version: 0.2.0
+ * Sprint:  Brioche Q3, 2026-11-02; Q4 (a link from another service opens the site), 2026-11-02
  */
 "use client";
 
@@ -81,7 +81,8 @@ export function Inbox({ initial, members, kinds }: Props) {
   const open = async (n: Notice) => {
     if (n.readAt === null) await markRead({ ids: [n.id] });
     const href = noticeHref(n);
-    if (href) router.push(href);
+    if (href?.startsWith("https://")) window.location.assign(href);
+    else if (href) router.push(href);
   };
 
   const days = byDay(notices, now);
