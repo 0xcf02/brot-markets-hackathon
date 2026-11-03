@@ -13,7 +13,7 @@ const count = z.number().int().nonnegative();
 const rate = z.number().min(0).nullable();
 const at = z.string().nullable();
 
-export const STEPS = ["sent", "delivered", "opened", "clicked", "welcome", "asked", "hot", "table"] as const;
+export const STEPS = ["sent", "delivered", "opened", "clicked", "welcome", "deck", "croissant", "hot", "table"] as const;
 export type StepName = (typeof STEPS)[number];
 
 const RateSchema = z.object({ key: z.string(), sent: count, openRate: rate, clickRate: rate });

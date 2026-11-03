@@ -1,9 +1,9 @@
 /**
- * Purpose: the conveyor, the page's story in one row: eight loaves on a belt, from raw dough ("Sent") to a dark crust
+ * Purpose: the conveyor, the page's story in one row: nine loaves on a belt, from raw dough ("Sent") to a dark crust
  *          ("At the table"), each with how many leads reached that step and what share of the step before kept going.
  *          The step that keeps the smallest share is marked "leaks most", in words and not by colour alone. The loaves
  *          are an inline SVG, so the page needs no image for them.
- * Version: 0.1.0
+ * Version: 0.2.0 (2026-11-03: nine steps, Deck and Croissant in place of Asked)
  * Sprint:  Vitrine, the outreach dashboard (2026-11-02)
  */
 import { Card } from "@/components/ui/card";
@@ -12,7 +12,7 @@ import { pct, share, STEP, whole } from "./copy";
 import type { Overview } from "./schemas";
 
 /** From dough to a dark crust, one shade per step (BRAND.md's orange sits at the fourth). */
-const CRUST = ["#f4e6c8", "#efd6a2", "#e9c27c", "#eea546", "#d48f3f", "#bf732d", "#a05721", "#7d4019"] as const;
+const CRUST = ["#f4e6c8", "#efd6a2", "#e9c27c", "#eea546", "#d48f3f", "#c77f35", "#b36a28", "#97511f", "#7d4019"] as const;
 
 function Loaf({ bake }: { bake: number }) {
   const fill = CRUST[Math.min(bake, CRUST.length - 1)];
@@ -45,7 +45,7 @@ export function Conveyor({ conveyor }: { conveyor: Overview["conveyor"] }) {
         The conveyor
         <span className="hint">every lead since the first send · {whole(warm)} warm on the side</span>
       </h2>
-      <ol className="m-0 grid list-none grid-cols-2 gap-3 p-0 sm:grid-cols-4 lg:grid-cols-8">
+      <ol className="m-0 grid list-none grid-cols-2 gap-3 p-0 sm:grid-cols-3 lg:grid-cols-9">
         {steps.map((s, i) => {
           const kept = i === 0 ? null : share(s.count, steps[i - 1].count);
           const leak = s.step === leakiest;
