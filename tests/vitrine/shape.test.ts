@@ -26,7 +26,8 @@ describe("the conveyor", () => {
     opened: 300,
     clicked: 90,
     welcome: 80,
-    asked: 8,
+    deck: 40,
+    croissant: 4,
     hot: 2,
     table_: 1,
     warm: 5,
@@ -40,7 +41,8 @@ describe("the conveyor", () => {
       "opened",
       "clicked",
       "welcome",
-      "asked",
+      "deck",
+      "croissant",
       "hot",
       "table",
     ]);
@@ -49,13 +51,13 @@ describe("the conveyor", () => {
   });
 
   test("names the step that keeps the smallest share of the one before", () => {
-    expect(leakiest(conveyorOf(row).steps)).toBe("asked");
+    expect(leakiest(conveyorOf(row).steps)).toBe("croissant");
     expect(leakiest(conveyorOf({}).steps)).toBeNull();
   });
 
   test("a step behind fewer than 20 people is never called the leak", () => {
-    const live = { sent: 2814, delivered: 2467, opened: 968, clicked: 368, welcome: 371, asked: 6, hot: 1, table_: 0 };
-    expect(leakiest(conveyorOf(live).steps)).toBe("asked");
+    const live = { sent: 2814, delivered: 2467, opened: 968, clicked: 368, welcome: 371, deck: 6, croissant: 1, hot: 1, table_: 0 };
+    expect(leakiest(conveyorOf(live).steps)).toBe("deck");
   });
 });
 

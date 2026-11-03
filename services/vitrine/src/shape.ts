@@ -4,7 +4,7 @@
  *          category and by text with the best of each (only past a minimum sample), the median time to hot, the deck's
  *          drop-off and the counter's rows, each with the lead's name, email and handle (Lucas, 2026-11-02: partners
  *          must know whom to write to). Event details stay cut (safeDetail). No I/O here, so the tests cover every number.
- * Version: 0.2.0
+ * Version: 0.3.0 (2026-11-03: the conveyor's "Asked" split into Deck and Croissant)
  * Sprint:  Vitrine, the outreach dashboard (2026-11-02)
  */
 type Json = Record<string, unknown>;
@@ -22,7 +22,7 @@ const iso = (v: unknown): string | null =>
   v instanceof Date ? v.toISOString() : typeof v === "string" ? new Date(v).toISOString() : null;
 const ratio = (part: number, whole: number): number | null => (whole > 0 ? part / whole : null);
 
-export const STEPS = ["sent", "delivered", "opened", "clicked", "welcome", "asked", "hot", "table"] as const;
+export const STEPS = ["sent", "delivered", "opened", "clicked", "welcome", "deck", "croissant", "hot", "table"] as const;
 export type Step = { step: (typeof STEPS)[number]; count: number };
 
 export function conveyorOf(row: Json): { steps: Step[]; warm: number } {
