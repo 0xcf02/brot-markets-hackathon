@@ -23,7 +23,7 @@ export const ArtifactSchema = z.object({
   provider: z.string(),
   model: z.string(),
   costUsd: money,
-  costKind: z.enum(["metered", "estimated"]),
+  costKind: z.enum(["metered", "estimated", "plan"]),
   approvedBy: z.string().nullable(),
   removed: z.boolean(),
   at: z.string(),

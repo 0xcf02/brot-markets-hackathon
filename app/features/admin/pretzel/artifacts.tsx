@@ -3,9 +3,10 @@
  *          stations made, with what made it (station, model, prompt), what it cost and whether that cost is metered by
  *          the provider's own counts or estimated, Download and Approve (the folder's cap keeps approved work). A page
  *          opens in a sandboxed frame that can load nothing (artifact-policy.ts). The jobs still running, failed or
- *          refused are listed above; while one runs, the page renders itself again every three seconds.
- * Version: 0.1.0
- * Sprint:  Pretzel F3 (2026-11-03)
+ *          refused are listed above; while one runs, the page renders itself again every three seconds. From F5, an
+ *          image a Codex chef made on the partner's ChatGPT plan shows that plan as its cost kind.
+ * Version: 0.2.0
+ * Sprint:  Pretzel F3 (2026-11-03); Pretzel F5 (2026-11-03)
  */
 "use client";
 
@@ -30,6 +31,12 @@ const STATION_NAMES: Record<string, string> = {
   media_video: "Clip",
   media_pitch_page: "Pitch page",
   ask_model: "Second opinion",
+  codex_image: "Codex image",
+};
+const COST_KIND: Record<Artifact["costKind"], string> = {
+  metered: "metered from the provider's counts",
+  estimated: "estimated",
+  plan: "the image on your ChatGPT plan; the cost shown is the hub's people check",
 };
 
 /** Small costs keep four decimals: a draft image costs about US$ 0.03. */
@@ -77,7 +84,7 @@ function ArtifactCard({ a }: { a: Artifact }) {
       <h4 className="m-0 text-sm font-semibold break-words">{a.title}</h4>
       <p className="m-0 text-xs text-muted">{made}</p>
       <p className="m-0 text-xs text-muted">
-        {`${cost(a.costUsd)} · ${a.costKind === "metered" ? "metered from the provider's counts" : "estimated"}`}
+        {`${cost(a.costUsd)} · ${COST_KIND[a.costKind]}`}
         {a.approvedBy ? ` · approved by ${a.approvedBy}` : ""}
       </p>
       <details className="text-xs text-muted">
