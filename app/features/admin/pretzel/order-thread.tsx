@@ -2,13 +2,14 @@
  * Purpose: one order's thread: what the partner asked, what the chef answered, the tools it used (by name, with the
  *          input folded away) and Pretzel's own notes (a turn that failed, a sign-in the chef needs). While the chef
  *          works the page renders itself again every two seconds from the server (no read route in the browser); a new
- *          message is refused while a turn runs. Closing an order keeps its thread and archives it.
- * Version: 0.1.0
- * Sprint:  Pretzel F2 (2026-11-02)
+ *          message is refused while a turn runs. Closing an order keeps its thread and archives it. What the page
+ *          passes as children (F3: the order's artifacts) shows between the thread and the reply.
+ * Version: 0.2.0
+ * Sprint:  Pretzel F2 (2026-11-02), F3 (2026-11-03)
  */
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
@@ -45,7 +46,7 @@ function Bubble({ m }: { m: Message }) {
   );
 }
 
-export function OrderThread({ detail }: { detail: OrderDetail }) {
+export function OrderThread({ detail, children }: { detail: OrderDetail; children?: ReactNode }) {
   const { order, messages } = detail;
   const router = useRouter();
   const { state, send } = usePretzelWrite();
@@ -82,6 +83,7 @@ export function OrderThread({ detail }: { detail: OrderDetail }) {
           </p>
         ) : null}
       </Card>
+      {children}
       {open ? (
         <form onSubmit={submit} className="space-y-2">
           <label htmlFor="order-reply" className="text-sm font-medium">
