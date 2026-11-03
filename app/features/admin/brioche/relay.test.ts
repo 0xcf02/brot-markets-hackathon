@@ -2,9 +2,12 @@
  * Purpose: the panel's door to the board (relay.ts) without a server: its refusals in order before the service is
  *          called, the paths it lets through, a call that reaches the service with the site's token and the wallet as
  *          the actor, the service's answer kept, its 401 turned into a 502 that names no token, an unreachable service,
- *          and the live stream passed through as a stream.
- * Version: 0.1.0
- * Sprint:  Brioche Q1, 2026-11-01
+ *          and the live stream passed through as a stream. From Q2: the parts' paths and DELETE, a file's bytes and name
+ *          passed up as they are, and a download that keeps the service's Content-Disposition, nosniff and sandbox.
+ *          From Q3: the notices' paths, the inbox's query checked on its way, and their writes kept to the panel's origin.
+ *          Q4's paths are relay-q4.test.ts.
+ * Version: 0.3.0
+ * Sprint:  Brioche Q1, 2026-11-01; Q2, 2026-11-02; Q3, 2026-11-02
  */
 import { describe, expect, test } from "bun:test";
 
@@ -17,7 +20,7 @@ const ID = "0f8c2a3e-5b6d-4e7f-8a9b-0c1d2e3f4a5b";
 const BRIOCHE = { url: "http://127.0.0.1:4310", token: TOKEN };
 const S: AdminSettings = {
   ...{ secret: "s".repeat(48), origin: "https://brot.markets", secure: true, basePath: "/dev0x", chain: "devnet" },
-  ...{ indexer: null, bot: null, brioche: BRIOCHE, roles: new Map([[WALLET, "CTO"]]) },
+  ...{ indexer: null, bot: null, brioche: BRIOCHE, pretzel: null, vitrine: null, roles: new Map([[WALLET, "CTO"]]) },
 };
 const OWN = "https://brot.markets";
 
@@ -112,5 +115,76 @@ describe("the relay's calls", () => {
     expect(r.headers.get("content-type")).toBe("text/event-stream");
     expect(r.headers.get("x-accel-buffering")).toBe("no");
     expect(await r.text()).toContain("retry: 3000");
+  });
+});
+
+describe("the relay's Q2 paths and files", () => {
+  test("the parts' paths pass, and others still do not", () => {
+    const good = [`cards/${ID}/comments`, `comments/${ID}`, `checklists/${ID}/items`, `items/${ID}`, `files/${ID}`];
+    const more = [`cards/${ID}/files`, `boards/${ID}/archive`, `cards/${ID}/activity`];
+    for (const p of [...good, ...more]) expect(knownPath(p)).toBe(true);
+    for (const p of [`files/${ID}/x`, `items/${ID}/move`, `cards/${ID}/secret`]) expect(knownPath(p)).toBe(false);
+  });
+
+  test("a DELETE carries its body, and an upload its bytes and name", async () => {
+    const { d, seen } = deps({}, () => Response.json({ id: ID }));
+    await relay(req(`cards/${ID}/links`, "DELETE", OWN, { to: ID }), ["cards", ID, "links"], d);
+    expect([seen[0].init.method, seen[0].init.body]).toEqual(["DELETE", JSON.stringify({ to: ID })]);
+    const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
+    const up = new Request(`https://brot.markets/dev0x/admin/brioche/api/cards/${ID}/files`, {
+      method: "POST",
+      headers: { origin: OWN, "x-file-name": "capa%20nova.png" },
+      body: bytes,
+    });
+    await relay(up, ["cards", ID, "files"], d);
+    const h = seen[1].init.headers as Record<string, string>;
+    expect([h["content-type"], h["x-file-name"]]).toEqual(["application/octet-stream", "capa%20nova.png"]);
+    expect(new Uint8Array(seen[1].init.body as ArrayBuffer)).toEqual(bytes);
+  });
+
+  test("a download keeps the service's file headers", async () => {
+    const file = () =>
+      new Response("%PDF-1.7", {
+        headers: {
+          "content-type": "application/pdf",
+          "content-disposition": 'attachment; filename="deck.pdf"',
+          "x-content-type-options": "nosniff",
+          "content-security-policy": "default-src 'none'; sandbox",
+        },
+      });
+    const r = await relay(req(`files/${ID}`), ["files", ID], deps({}, file).d);
+    expect(r.headers.get("content-disposition")).toBe('attachment; filename="deck.pdf"');
+    expect(r.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(r.headers.get("content-security-policy")).toContain("sandbox");
+    expect(r.headers.get("cache-control")).toBe("private, max-age=300");
+  });
+});
+
+describe("the relay's Q3 paths (the notices)", () => {
+  test("the notices' paths pass, and others near them do not", () => {
+    const good = ["notices", "notices/count", "notices/read", `cards/${ID}/read`, "me/settings", "me/switches"];
+    for (const p of [...good, "me/discord", "me/discord/code", "follows"]) expect(knownPath(p)).toBe(true);
+    const bad = ["notices/1", "me", "me/x", "me/discord/link", `follows/${ID}`, "brioche-bot/link", "avisos/dm"];
+    for (const p of bad) expect(knownPath(p)).toBe(false);
+  });
+
+  test("the inbox's filter and page pass, checked; nothing else of the query does", async () => {
+    const { d, seen } = deps({}, () => Response.json({ notices: [], unread: 0 }));
+    await relay(req("notices?unread=1&kind=mentioned&before=42&x=1"), ["notices"], d);
+    expect(seen[0].url).toBe("http://127.0.0.1:4310/internal/brioche/notices?unread=1&kind=mentioned&before=42");
+    await relay(req("notices?kind=Bad%20Kind&before=-1&unread=yes"), ["notices"], d);
+    expect(seen[1].url.endsWith("/internal/brioche/notices")).toBe(true);
+    await relay(req("notices/count?unread=1"), ["notices", "count"], d);
+    expect(seen[2].url.endsWith("/notices/count")).toBe(true);
+  });
+
+  test("marking read and following are writes: same origin only, body passed", async () => {
+    const { d, seen } = deps({}, () => Response.json({ unread: 0 }));
+    const away = await relay(req("notices/read", "POST", "https://evil.example", { all: true }), ["notices", "read"], d);
+    expect([away.status, await errorOf(away)]).toEqual([403, "cross_origin"]);
+    expect(seen.length).toBe(0);
+    await relay(req("follows", "POST", OWN, { kind: "board", id: ID, follow: true }), ["follows"], d);
+    const body = JSON.stringify({ kind: "board", id: ID, follow: true });
+    expect([seen[0].init.method, seen[0].init.body]).toEqual(["POST", body]);
   });
 });

@@ -7,7 +7,7 @@
  *          the site never makes (a price, a return, a yield, an automatic payout, a time), checked in every source
  *          file of the site, and the BP-5 line held in exactly one copy entry.
  *          Filter: `bun test tests/ -t "copy uses the campaign vocabulary"`.
- * Version: 0.3.0 (Sprint 13: P1 §4.6, the promises, BP-5, the mascot's retired line; after the reviews, content/*.md
+ * Version: 0.3.1 (2026-11-03: copy files without their tests, and the team panel not held to the product words; 0.3.0, Sprint 13: P1 §4.6, the promises, BP-5, the mascot's retired line; after the reviews, content/*.md
  *          and the resolution post's template, and more ruled-out phrases)
  * Sprint:  11 (site: campaign page and entry); 13
  */
@@ -18,7 +18,8 @@ const scan = (pattern: string) =>
   [...new Bun.Glob(pattern).scanSync({ cwd: "." })].filter(
     (f) => !f.includes("node_modules") && !f.includes("/.next/"),
   );
-const FILES = [...scan("app/**/copy*.ts"), "app/lib/brand.ts"];
+/** The copy files: `copy*.ts` without their tests (a test of the words is not copy), and the brand line. */
+const FILES = [...scan("app/**/copy*.ts").filter((f) => !f.endsWith(".test.ts")), "app/lib/brand.ts"];
 /** Every source file of the site, its tests aside: a phrase ruled out is ruled out everywhere, not only in copy. */
 const SOURCES = [...scan("app/**/*.ts"), ...scan("app/**/*.tsx")].filter((f) => !f.endsWith(".test.ts"));
 /** Public text outside app/ (the copy and legal reviews): the content the site publishes and the resolution post. */
@@ -89,6 +90,9 @@ const RULED_OUT: RegExp[] = [
 /** BP-5's recommendation (P-9, open): the line the founder may change, written once. */
 const BP5 = "No human picks the winner.";
 
+/** A file of the team panel (either path separator). */
+const inTeamPanel = (file: string) => file.replaceAll("\\", "/").startsWith("app/features/admin/");
+
 const PRODUCT_WORDS = /\b(campaigns?|entry|entries|bakers?|creator|pot|YES|NO)\b/;
 
 describe("copy uses the campaign vocabulary", () => {
@@ -103,7 +107,9 @@ describe("copy uses the campaign vocabulary", () => {
   });
 
   test("each copy file speaks in the product's words", () => {
-    for (const file of FILES.filter((f) => f !== "app/lib/brand.ts"))
+    // The team panel (app/features/admin/) speaks to the team about its own tools, not to bakers: the old and
+    // ruled-out words are checked there too, the product words are not required.
+    for (const file of FILES.filter((f) => f !== "app/lib/brand.ts" && !inTeamPanel(f)))
       expect(`${file}: ${PRODUCT_WORDS.test(readFileSync(file, "utf8"))}`).toBe(`${file}: true`);
   });
 

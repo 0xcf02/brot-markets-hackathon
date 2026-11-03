@@ -5,9 +5,14 @@
  *          no team wallet signed in (401), the board not configured (503), a path the API does not have (404). The
  *          service's answers keep their status and body; the live stream is passed through as it comes, and stops when
  *          the page goes away. Errors use the service's shape `{ error, message }`, so the screens read one shape.
+ *          From Q2 a file goes up as raw bytes (its name in X-File-Name, two minutes to arrive) and comes down with the
+ *          service's own Content-Disposition, nosniff and sandbox, never cached by a shared cache.
+ *          From Q3 the notices' paths (inbox, count, read, settings, switches, the Discord code, follows), the inbox's
+ *          filter and page passed on as checked query parameters, nothing else of the query. From Q4 the search (its
+ *          words, one board and the archived flag, checked) and "My cards".
  *          Pure of Next's request scope: the routes pass in the settings, the session and fetch.
- * Version: 0.1.0
- * Sprint:  Brioche Q1, 2026-11-01
+ * Version: 0.4.0
+ * Sprint:  Brioche Q1, 2026-11-01; Q2, 2026-11-02; Q3, 2026-11-02; Q4, 2026-11-02
  */
 import type { AdminSession } from "../access/session";
 import { fromOwnOrigin } from "../access/session";
@@ -26,18 +31,63 @@ const PATHS = [
   "members",
   "boards",
   `boards/${ID}`,
-  `boards/${ID}/(lists|labels|events)`,
+  `boards/${ID}/(lists|labels|events|archive)`,
   `lists/${ID}`,
   `lists/${ID}/(move|cards)`,
   `cards/${ID}`,
-  `cards/${ID}/move`,
+  `cards/${ID}/(move|activity|comments|checklists|links|template|cover|files)`,
   `labels/${ID}`,
+  `comments/${ID}`,
+  `checklists/${ID}`,
+  `checklists/${ID}/items`,
+  `items/${ID}`,
+  `files/${ID}`,
+  // Q3, the notices: each partner's own (the service refuses Pretzel's agent).
+  "notices",
+  "notices/(count|read)",
+  `cards/${ID}/read`,
+  "me/(settings|switches|discord|discord/code)",
+  "follows",
+  // Q4: the search and "My cards", over the caller's own boards.
+  "search",
+  "me/cards",
 ].map((p) => new RegExp(`^${p}$`));
 
 export const knownPath = (path: string): boolean => PATHS.some((p) => p.test(path));
 
+/** The query a path may carry to the service: the archived boards, and the inbox's filter and page. Nothing else. */
+export function queryOf(path: string, url: string): string {
+  const given = new URL(url).searchParams;
+  if (path === "boards") return given.get("archived") === "1" ? "?archived=1" : "";
+  if (path === "search") return searchQuery(given);
+  if (path !== "notices") return "";
+  const q = new URLSearchParams();
+  if (given.get("unread") === "1") q.set("unread", "1");
+  const kind = given.get("kind");
+  if (kind && /^[a-z_]{1,24}$/.test(kind)) q.set("kind", kind);
+  const before = given.get("before");
+  if (before && /^\d{1,18}$/.test(before)) q.set("before", before);
+  const s = q.toString();
+  return s ? `?${s}` : "";
+}
+
+/** The search's own query: its words (1 to 100 characters), one board, and archived; nothing else. */
+function searchQuery(given: URLSearchParams): string {
+  const q = new URLSearchParams();
+  const words = (given.get("q") ?? "").trim();
+  if (words.length >= 1 && words.length <= 100) q.set("q", words);
+  const board = given.get("board");
+  if (board && new RegExp(`^${ID}$`).test(board)) q.set("board", board);
+  if (given.get("archived") === "1") q.set("archived", "1");
+  const s = q.toString();
+  return s ? `?${s}` : "";
+}
+
 const READ_MS = 5_000;
 const WRITE_MS = 10_000;
+const UPLOAD_MS = 120_000;
+/** What a file's download keeps from the service's answer. */
+const FILE_HEADERS = ["content-disposition", "content-length", "x-content-type-options", "content-security-policy"];
 
 const refuse = (status: number, error: string, message: string) =>
   Response.json({ error, message }, { status, headers: { "cache-control": "no-store" } });
@@ -53,20 +103,27 @@ export async function relay(request: Request, segments: string[], deps: RelayDep
   const path = segments.join("/");
   if (!knownPath(path)) return refuse(404, "not_found", BRIOCHE.refusals.not_found);
   const live = path.endsWith("/events");
-  const query = path === "boards" && new URL(request.url).searchParams.get("archived") === "1" ? "?archived=1" : "";
+  const uploading = request.method === "POST" && path.endsWith("/files");
+  const download = !write && path.startsWith("files/");
+  const query = queryOf(path, request.url);
   const headers: Record<string, string> = {
     authorization: `Bearer ${settings.brioche.token}`,
     "x-brot-actor": encodeURIComponent(session.wallet),
-    accept: live ? "text/event-stream" : "application/json",
+    accept: live ? "text/event-stream" : download ? "*/*" : "application/json",
   };
-  if (write) headers["content-type"] = "application/json";
-  const signal = live ? request.signal : AbortSignal.any([request.signal, AbortSignal.timeout(write ? WRITE_MS : READ_MS)]);
+  if (uploading) {
+    headers["content-type"] = "application/octet-stream";
+    headers["x-file-name"] = request.headers.get("x-file-name") ?? "";
+  } else if (write) headers["content-type"] = "application/json";
+  const wait = uploading ? UPLOAD_MS : write ? WRITE_MS : READ_MS;
+  const signal = live ? request.signal : AbortSignal.any([request.signal, AbortSignal.timeout(wait)]);
   let answer: Response;
   try {
+    const body = uploading ? await request.arrayBuffer() : write ? await request.text() : undefined;
     answer = await (deps.fetcher ?? fetch)(`${settings.brioche.url}/internal/brioche/${path}${query}`, {
       method: request.method,
       headers,
-      body: write ? await request.text() : undefined,
+      body,
       cache: "no-store",
       redirect: "error",
       signal,
@@ -79,5 +136,12 @@ export async function relay(request: Request, segments: string[], deps: RelayDep
   const type = answer.headers.get("content-type") ?? "application/json";
   const out = new Headers({ "content-type": type, "cache-control": "no-store, no-transform" });
   if (live) out.set("x-accel-buffering", "no");
+  if (download && answer.ok) {
+    out.set("cache-control", "private, max-age=300");
+    for (const name of FILE_HEADERS) {
+      const value = answer.headers.get(name);
+      if (value) out.set(name, value);
+    }
+  }
   return new Response(answer.body, { status: answer.status, headers: out });
 }

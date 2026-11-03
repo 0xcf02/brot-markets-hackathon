@@ -8,7 +8,8 @@
  *          And the team's wallets of the admin panel (NEXT_PUBLIC_ADMIN_WALLETS): anything in the list that is not an
  *          address stops the build, without quoting it. With NEXT_PUBLIC_UMAMI_HOST and NEXT_PUBLIC_UMAMI_WEBSITE_ID
  *          (lib/umami.ts), our own Umami may load its script and send to its origin; without them nothing changes.
- * Version: 0.9.0 (our Umami's origin, captação Sprint 4; 0.8.0, the team's wallets; 0.7.0, indexable; 0.6.0, the MWA
+ *          And the Proxy's body limit, above a Brioche file's 25 MB (Brioche Q2).
+ * Version: 0.10.0 (the Proxy's body limit, Brioche Q2; 0.9.0, our Umami's origin, captação Sprint 4; 0.8.0, the team's wallets; 0.7.0, indexable; 0.6.0, the MWA
  *          socket; 0.5.0, the base path; 0.4.0, A-8's slot)
  * Sprint:  09 (site shell, theme and wallet); the admin panel
  */
@@ -120,6 +121,9 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [{ source: "/abrir", destination: "/open", permanent: true }];
   },
+  // The Proxy (proxy.ts) covers /admin, and Next buffers a body it sees up to this size and cuts the rest without an
+  // error (docs: proxyClientMaxBodySize, 10 MB by default). A Brioche file may have 25 MB, so the limit sits above it.
+  experimental: { proxyClientMaxBodySize: "26mb" },
   async headers() {
     return [
       {

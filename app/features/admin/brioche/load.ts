@@ -2,16 +2,18 @@
  * Purpose: the Brioche pages' reads on the server, before they draw: the boards, one board whole, one card (for a
  *          card's own link) and the team, from brot-brioche as the signed-in wallet. Each answer is the data or the
  *          refusal in words (not configured, unreachable, refused, or the service's own sentence), never an exception,
- *          and never the URL or the token.
- * Version: 0.1.0
- * Sprint:  Brioche Q1, 2026-11-01
+ *          and never the URL or the token. From Q3, the inbox's first page and the partner's notice settings. From Q4,
+ *          "My cards".
+ * Version: 0.3.0
+ * Sprint:  Brioche Q1, 2026-11-01; Q3 and Q4, 2026-11-02
  */
 import "server-only";
 
 import { requireAdminSession } from "../access/guard";
 import { adminSettings } from "../access/settings";
 import { BRIOCHE } from "./copy";
-import type { Board, BoardView, Card, Member } from "./types";
+import type { InboxPage, NoticeSettings } from "./notice-types";
+import type { Board, BoardView, Card, Member, Mine } from "./types";
 
 export type Read<T> = { ok: true; data: T } | { ok: false; status: number | null; message: string };
 
@@ -50,6 +52,27 @@ export const loadBoard = async (id: string) => {
 };
 
 export const loadCard = (id: string) => read<Card>(`cards/${id}`);
+
+/** The inbox's first page (50), the team for names, and the kinds' labels for the filter (Q3). */
+export const loadInbox = async () => {
+  const [page, members, settings] = await Promise.all([
+    read<InboxPage>("notices"),
+    loadMembers(),
+    read<NoticeSettings>("me/settings"),
+  ]);
+  if (!page.ok) return page;
+  const kinds = settings.ok ? settings.data.kinds : [];
+  return { ok: true as const, data: { page: page.data, members: members.ok ? members.data : [], kinds } };
+};
+
+export const loadNoticeSettings = () => read<NoticeSettings>("me/settings");
+
+/** "My cards" and the team for the people's marks (Q4). */
+export const loadMine = async () => {
+  const [mine, members] = await Promise.all([read<Mine>("me/cards"), loadMembers()]);
+  if (!mine.ok) return mine;
+  return { ok: true as const, data: { mine: mine.data, members: members.ok ? members.data : [] } };
+};
 
 async function loadMembers(): Promise<Read<Member[]>> {
   const r = await read<{ members: Member[] }>("members");

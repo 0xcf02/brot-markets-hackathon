@@ -1,51 +1,57 @@
 /**
- * Purpose: one board on screen: its header (back to the boards, its title and band colour, its menu: board-menu.tsx,
- *          the live state), its lists
- *          side by side in one drag-and-drop space (use-board-dnd.ts) that scrolls sideways (one column at a time on a
- *          phone), a list composer at the end, the card being dragged drawn above everything, the open card's panel
- *          (its id kept in the address, `?card=<id>`, so a link opens it), the mascot when the board has no card yet,
- *          and the mascot's moments (baked-moments.tsx). Live changes read the board again (use-live.ts).
- * Version: 0.1.0
- * Sprint:  Brioche Q1, 2026-11-01
+ * Purpose: one board on screen: its header (board-header.tsx), from Q4 its view tabs (view-tabs.tsx) and filter bar
+ *          (filter-bar.tsx), then the chosen view: the columns (board-columns.tsx), the table (list-view.tsx) or the
+ *          calendar (calendar-view.tsx), all showing only the cards that pass the filters; the open card's panel (its id
+ *          kept in the address, `?card=<id>`, so a link opens it), the mascot when the board has no card yet, and the
+ *          mascot's moments (baked-moments.tsx). The view and the filters live in the address too (filters.ts), and the
+ *          board's keys are use-board-keys.ts. Live changes read the board again (use-live.ts).
+ * Version: 0.4.0
+ * Sprint:  Brioche Q1, 2026-11-01; Q2, 2026-11-02; Q3, 2026-11-02; Q4, 2026-11-02
  */
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { DndContext, DragOverlay } from "@dnd-kit/core";
-import { horizontalListSortingStrategy, SortableContext } from "@dnd-kit/sortable";
-import { ArrowLeft, Radio } from "lucide-react";
 
-import { cx } from "@/components/ui/cx";
 import { Notice } from "@/components/ui/notice";
 import { api } from "./api";
 import { useBakedMoments } from "./baked-moments";
 import { Baked } from "./bits";
-import { BoardMenu } from "./board-menu";
+import { BoardColumns } from "./board-columns";
+import { BoardHeader } from "./board-header";
+import { CalendarView } from "./calendar-view";
 import { CardPanel } from "./card-panel";
-import { CardFace } from "./card-tile";
-import { Column } from "./column";
-import { Composer } from "./composer";
 import { BRIOCHE } from "./copy";
-import { moveListInOrder } from "./logic";
-import { PALETTE } from "./palette";
-import type { Board, BoardView as View, Color, Label, LiveEvent, Member } from "./types";
+import { FilterBar } from "./filter-bar";
+import { type Filters, filtersOf, passes, queryWith, type ViewName, viewOf } from "./filters";
+import { ListView } from "./list-view";
+import { moveInOrder } from "./logic";
+import type { Board, BoardView as View, CardFront, CardPatch, Color, Label, LiveEvent, Member } from "./types";
 import { useBoard } from "./use-board";
-import { listKey, useBoardDnd } from "./use-board-dnd";
+import { useBoardKeys } from "./use-board-keys";
 import { useLive } from "./use-live";
+import { ViewTabs } from "./view-tabs";
 
-type Props = { initial: View; members: Member[]; openCard: string | null };
+type Props = { initial: View; members: Member[]; openCard: string | null; me: string; query: string };
 
-export function BoardView({ initial, members, openCard }: Props) {
+const writeUrl = (change: (url: URL) => void) => {
+  const url = new URL(window.location.href);
+  change(url);
+  window.history.replaceState(null, "", url);
+};
+
+export function BoardView({ initial, members, openCard, me, query }: Props) {
   const board = useBoard(initial);
   const { view, order, cards, lists, reload } = board;
   const [open, setOpen] = useState<string | null>(openCard);
+  const [mode, setMode] = useState<ViewName>(() => viewOf(new URLSearchParams(query)));
+  const [filters, setFilters] = useState<Filters>(() => filtersOf(new URLSearchParams(query)));
   const [ticks, setTicks] = useState<Record<string, number>>({});
   const [now, setNow] = useState(() => Date.now());
   const baked = useBakedMoments();
-  const dnd = useBoardDnd(board, (_card, listId) => baked.landed(lists.get(listId)?.title ?? ""));
   const labels = useMemo(() => new Map(view.labels.map((l) => [l.id, l])), [view.labels]);
+  const shown = useMemo(() => view.cards.filter((c) => passes(c, filters, members, now)), [view.cards, filters, members, now]);
+  const shownIds = useMemo(() => new Set(shown.map((c) => c.id)), [shown]);
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 60_000);
@@ -63,11 +69,16 @@ export function BoardView({ initial, members, openCard }: Props) {
 
   const show = (id: string | null) => {
     setOpen(id);
-    const url = new URL(window.location.href);
-    if (id) url.searchParams.set("card", id);
-    else url.searchParams.delete("card");
-    window.history.replaceState(null, "", url);
+    writeUrl((url) => (id ? url.searchParams.set("card", id) : url.searchParams.delete("card")));
   };
+  const choose = (next: ViewName, f: Filters = filters) => {
+    setMode(next);
+    setFilters(f);
+    writeUrl((url) => {
+      url.search = queryWith(url.searchParams, next, f);
+    });
+  };
+  useBoardKeys({ view: mode, choose, show });
 
   const router = useRouter();
   const patchBoard = async (patch: { title?: string; color?: Color; archived?: boolean }) => {
@@ -83,33 +94,36 @@ export function BoardView({ initial, members, openCard }: Props) {
     if (r.ok) void reload();
   };
 
-  const moveListBy = (listId: string, step: -1 | 1) => {
-    const moved = moveListInOrder(order, listId, order.lists.indexOf(listId) + step);
+  const patch = (card: CardFront, p: CardPatch) => void board.patchCard(card, p);
+  const moveTo = (card: CardFront, listId: string) => {
+    const moved = moveInOrder(order, card.id, listId, order.cards[listId]?.length ?? 0);
+    if (!moved.changed) return;
     board.setOrder(moved.order);
-    void board.moveList(listId, moved.afterId);
+    void board.moveCard(card.id, listId, moved.afterId);
+    baked.landed(lists.get(listId)?.title ?? "");
   };
 
-  const dragged = dnd.active?.kind === "card" ? cards.get(dnd.active.id) : undefined;
   const openList = open ? lists.get(cards.get(open)?.listId ?? "") : undefined;
 
   return (
     <div className="min-w-0 space-y-4" data-testid="brioche-board">
-      <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <Link href="/admin/brioche" className="inline-flex items-center gap-1 text-sm text-muted hover:text-text">
-          <ArrowLeft className="size-4" aria-hidden="true" />
-          {BRIOCHE.board.back}
-        </Link>
-        <span className="h-7 w-1.5 rounded-full" style={{ background: PALETTE[view.board.color].bar }} aria-hidden="true" />
-        <h1 className="m-0 min-w-0 truncate font-display text-3xl font-bold">{view.board.title}</h1>
-        <BoardMenu board={view.board} onPatch={patchBoard} />
-        <span
-          className={cx("ml-auto inline-flex items-center gap-1.5 text-xs font-semibold", live ? "text-yes-fg" : "text-dim")}
-          role="status"
-        >
-          <Radio className={cx("size-3.5", live && "motion-safe:animate-pulse")} aria-hidden="true" />
-          {live ? BRIOCHE.live.on : BRIOCHE.live.off}
-        </span>
-      </header>
+      <BoardHeader
+        board={view.board}
+        live={live}
+        following={board.following.board}
+        onFollow={() => void board.follow({ kind: "board", id: view.board.id, follow: !board.following.board })}
+        onPatch={patchBoard}
+        onRestored={() => void reload()}
+      />
+      <ViewTabs view={mode} onView={(v) => choose(v)} />
+      <FilterBar
+        filters={filters}
+        onChange={(f) => choose(mode, f)}
+        members={members}
+        labels={view.labels}
+        shown={shown.length}
+        all={view.cards.length}
+      />
       {board.error ? (
         <Notice tone="warn" onClose={board.clearError}>
           {board.error}
@@ -124,64 +138,44 @@ export function BoardView({ initial, members, openCard }: Props) {
           </div>
         </div>
       ) : null}
-      <DndContext
-        sensors={dnd.sensors}
-        collisionDetection={dnd.collision}
-        accessibility={{ screenReaderInstructions: { draggable: BRIOCHE.board.keyboard } }}
-        {...dnd.handlers}
-      >
-        {/* relative: the cards' sr-only text is absolute and must stay inside this scroll, or a phone's page widens */}
-        <div className="relative flex h-[calc(100dvh-260px)] min-h-[420px] snap-x snap-mandatory items-start gap-3 overflow-x-auto pb-3 sm:snap-none">
-          <SortableContext items={order.lists.map(listKey)} strategy={horizontalListSortingStrategy}>
-            {order.lists.map((id, i) => {
-              const list = lists.get(id);
-              if (!list) return null;
-              const ids = order.cards[id] ?? [];
-              return (
-                <Column
-                  key={id}
-                  list={list}
-                  cards={ids.flatMap((c) => cards.get(c) ?? [])}
-                  labels={labels}
-                  members={members}
-                  now={now}
-                  first={i === 0}
-                  last={i === order.lists.length - 1}
-                  onOpen={show}
-                  onAdd={(title) => void board.createCard(id, title)}
-                  onPatch={(patch) => void board.patchList(id, patch)}
-                  onMove={(step) => moveListBy(id, step)}
-                />
-              );
-            })}
-          </SortableContext>
-          <div className="w-[min(84vw,280px)] shrink-0 snap-start">
-            <Composer
-              label={BRIOCHE.board.addList}
-              placeholder={BRIOCHE.board.listPlaceholder}
-              max={60}
-              onAdd={(t) => void board.createList(t)}
-              wide
-            />
-          </div>
-        </div>
-        <DragOverlay dropAnimation={{ duration: 180, easing: "cubic-bezier(0.2, 0.7, 0.2, 1)" }}>
-          {dragged ? (
-            <div className="w-[min(78vw,284px)] cursor-grabbing">
-              <CardFace card={dragged} labels={labels} members={members} now={now} lifted />
-            </div>
-          ) : null}
-        </DragOverlay>
-      </DndContext>
+      {mode === "board" ? (
+        <BoardColumns
+          board={board}
+          members={members}
+          labels={labels}
+          now={now}
+          shows={(id) => shownIds.has(id)}
+          onOpen={show}
+          onLanded={baked.landed}
+        />
+      ) : mode === "list" ? (
+        <ListView
+          cards={shown}
+          listOrder={order.lists}
+          lists={lists}
+          labels={view.labels}
+          members={members}
+          now={now}
+          onOpen={show}
+          onPatch={patch}
+          onMove={moveTo}
+        />
+      ) : (
+        <CalendarView cards={shown} labels={labels} members={members} now={now} onOpen={show} onPatch={patch} />
+      )}
       {open && cards.has(open) ? (
         <CardPanel
           key={open}
           cardId={open}
           listTitle={openList?.title ?? ""}
           members={members}
+          me={me}
+          boardCards={view.cards}
           labels={view.labels}
           tick={ticks[open] ?? 0}
           patchCard={board.patchCard}
+          following={board.following}
+          onFollow={(body) => void board.follow(body)}
           onNameLabel={(l, n) => void nameLabel(l, n)}
           onClose={() => show(null)}
         />

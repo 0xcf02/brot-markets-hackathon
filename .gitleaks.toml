@@ -83,14 +83,14 @@ description = "A compiled binary or an archive committed to the repository"
 path = '''(?i)\.(?:so|dylib|o|a|elf|wasm|zip|tar|tgz|gz|bz2|xz|zst|7z|rar|jar|apk|aab|ipa)$'''
 tags = ["file"]
 
-# Placeholders in examples and documentation: `${VAR}`, `$VAR`, `<your key>`, YOUR_KEY, EXAMPLE.
+# Placeholders in examples and documentation: `${VAR}`, `$VAR`, `<your key>`, YOUR_KEY, EXAMPLE, CHANGE_ME.
 [[allowlists]]
 description = "Placeholders, not values"
 targetRules = ["url-query-credential", "url-userinfo-password", "hex-secret"]
 regexes = [
   '''^\$\{?[A-Za-z_][A-Za-z0-9_]*\}?$''',
   '''^<[^>]*>$''',
-  '''(?i)^(?:your|example|placeholder|redacted|changeme)[\w.\-]*$''',
+  '''(?i)^(?:your|example|placeholder|redacted|change[_-]?me)[\w.\-]*$''',
   '''(?i)^(?:x{3,}|\*{3,})$''',
 ]
 
