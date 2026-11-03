@@ -1,28 +1,31 @@
 /**
  * Purpose: every read the Vitrine tab makes on the captação database, as plain SQL with numbered parameters. Test
  *          batches never count; a person counts once per step (distinct leads), and machine opens (is_machine) never
- *          count. Times are read in Brasília, the team's clock and the ramp's (brot_claim_batch). Each query was run
- *          against the live database, read only, on 2026-11-02.
- * Version: 0.1.0
+ *          count, nor do the team's own test leads (source 'team-test'). Times are read in Brasília, the team's
+ *          clock and the ramp's (brot_claim_batch). Each query was run against the live database, read only, on
+ *          2026-11-02 and again on 2026-11-03.
+ * Version: 0.2.0 (2026-11-03: "Asked" split into Deck and Croissant, test leads out; 0.1.0, 2026-11-02)
  * Sprint:  Vitrine, the outreach dashboard (2026-11-02)
  */
 
-/** The journey, step by step: each a count of people (sends for the first two). */
+/** The journey, step by step: each a count of people (sends for the first two). "Deck" is a deck opened past the
+ *  gate and "Croissant" a Croissant asked for, the two moments the bot tells the partners about (Lucas, 2026-11-03:
+ *  the old "Asked" also counted gate emails and forms, and read as seven Croissant requests when there was one). */
 export const CONVEYOR = `
 WITH real AS (SELECT s.* FROM sends s JOIN batches b ON b.id = s.batch_id WHERE NOT b.is_test),
-     human AS (SELECT * FROM events WHERE NOT is_machine)
+     team AS (SELECT id FROM leads WHERE source = 'team-test'),
+     human AS (SELECT * FROM events WHERE NOT is_machine AND (lead_id IS NULL OR lead_id NOT IN (SELECT id FROM team)))
 SELECT
   (SELECT count(*) FROM real)::int AS sent,
   (SELECT count(*) FROM real WHERE result = 'delivered')::int AS delivered,
   (SELECT count(DISTINCT lead_id) FROM human WHERE type = 'open')::int AS opened,
   (SELECT count(DISTINCT lead_id) FROM human WHERE type = 'click')::int AS clicked,
   (SELECT count(DISTINCT lead_id) FROM human WHERE origin = 'welcome' AND lead_id IS NOT NULL)::int AS welcome,
-  (SELECT count(DISTINCT lead_id) FROM human
-     WHERE (type = 'gate' AND details->>'step' = 'asked') OR type = 'form'
-        OR (type = 'croissant' AND details->>'step' IS DISTINCT FROM 'read'))::int AS asked,
-  (SELECT count(*) FROM leads WHERE stage IN ('hot', 'call', 'won'))::int AS hot,
-  (SELECT count(*) FROM leads WHERE stage IN ('call', 'won'))::int AS table_,
-  (SELECT count(*) FROM leads WHERE stage = 'warm')::int AS warm`;
+  (SELECT count(DISTINCT lead_id) FROM human WHERE type = 'gate' AND details->>'step' = 'opened')::int AS deck,
+  (SELECT count(DISTINCT lead_id) FROM human WHERE type = 'croissant' AND details->>'step' = 'asked')::int AS croissant,
+  (SELECT count(*) FROM leads WHERE stage IN ('hot', 'call', 'won') AND id NOT IN (SELECT id FROM team))::int AS hot,
+  (SELECT count(*) FROM leads WHERE stage IN ('call', 'won') AND id NOT IN (SELECT id FROM team))::int AS table_,
+  (SELECT count(*) FROM leads WHERE stage = 'warm' AND id NOT IN (SELECT id FROM team))::int AS warm`;
 
 /** The oven: the sending and guard settings, what went out today, the last batch and the guard's window. */
 export const OVEN = `
@@ -89,8 +92,9 @@ WHERE value IS NOT NULL GROUP BY 1 ORDER BY 2 DESC`;
  *  2026-11-02). */
 export const COUNTER = `
 WITH pick AS (
-  SELECT l.id FROM leads l WHERE l.stage IN ('warm', 'hot', 'call')
-  UNION SELECT c.lead_id FROM croissant_requests c WHERE c.status = 'requested')
+  SELECT l.id FROM leads l WHERE l.stage IN ('warm', 'hot', 'call') AND l.source <> 'team-test'
+  UNION SELECT c.lead_id FROM croissant_requests c JOIN leads t ON t.id = c.lead_id
+        WHERE c.status = 'requested' AND t.source <> 'team-test')
 SELECT l.id, l.code, l.name, l.email, l.category, l.stage, l.points, l.profile,
        (SELECT e.details->'fields'->>'handle' FROM events e
          WHERE e.lead_id = l.id AND e.type = 'form' AND btrim(coalesce(e.details->'fields'->>'handle', '')) <> ''
@@ -109,6 +113,7 @@ LIMIT $1`;
 export const FEED = `
 SELECT e.type, e.details, e.occurred_at, l.code, l.category FROM events e LEFT JOIN leads l ON l.id = e.lead_id
 WHERE NOT e.is_machine AND e.type IN ('click', 'gate', 'form', 'croissant', 'schedule', 'reply', 'unsubscribe')
+  AND l.source IS DISTINCT FROM 'team-test'
 ORDER BY e.occurred_at DESC LIMIT $1`;
 
 /** The machine: the collector's mark and the newest event of each origin. */
