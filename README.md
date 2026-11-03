@@ -197,6 +197,10 @@ only with `-- --cluster devnet`. The deploy procedure is in [`deploy/devnet/READ
 CI builds the program and runs all of the above. It fails when the committed IDL or the code map is stale, and when a
 branch adds something shaped like a credential.
 
+The server that runs the site and the services backs itself up every hour to S3, encrypted before it leaves, with the
+last 3 hours, 7 days, 4 weeks and 6 months kept; how it works, how to restore and what it costs are in
+[`docs/technical/BACKUP.md`](docs/technical/BACKUP.md).
+
 ## Repository map
 
 ```text
