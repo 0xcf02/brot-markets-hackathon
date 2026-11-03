@@ -3,8 +3,9 @@
  *          fronts and cards in full, the team's members, a board read whole, a live event, and a refusal. Times are
  *          milliseconds since 1970, null when unset. From Q2, a card's parts (checklists, comments, files, links), its
  *          history, a board's templates and its archive. From Q3, what the caller follows on a board read whole.
- * Version: 0.3.0
- * Sprint:  Brioche Q1 (docs/technical/BRIOCHE.md), 2026-11-01; Q2, 2026-11-02; Q3, 2026-11-02
+ *          From Q4, a search's hits and "My cards".
+ * Version: 0.4.0
+ * Sprint:  Brioche Q1 (docs/technical/BRIOCHE.md), 2026-11-01; Q2, 2026-11-02; Q3 and Q4, 2026-11-02
  */
 import type { Following } from "./notice-types";
 
@@ -122,3 +123,34 @@ export type CardPatch = Partial<{
   labels: string[];
   archived: boolean;
 }>;
+
+/** Q4: one search hit, with the passage that matched and its highlighted [start, end) places. */
+export type Hit = {
+  id: string;
+  shortId: number;
+  boardId: string;
+  boardTitle: string;
+  listTitle: string;
+  title: string;
+  dueAt: number | null;
+  doneAt: number | null;
+  archived: boolean;
+  where: "title" | "description" | "comment" | "checklist" | "number";
+  snippet: string;
+  marks: [number, number][];
+};
+
+/** Q4: "My cards", every board's cards and checklist items in the caller's name. */
+export type MyCard = CardFront & { boardTitle: string; listTitle: string };
+export type MyItem = {
+  id: string;
+  text: string;
+  dueAt: number | null;
+  doneAt: number | null;
+  cardId: string;
+  cardShortId: number;
+  cardTitle: string;
+  boardId: string;
+  boardTitle: string;
+};
+export type Mine = { cards: MyCard[]; items: MyItem[] };

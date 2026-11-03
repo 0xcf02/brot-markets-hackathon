@@ -2,9 +2,10 @@
  * Purpose: the Brioche pages' reads on the server, before they draw: the boards, one board whole, one card (for a
  *          card's own link) and the team, from brot-brioche as the signed-in wallet. Each answer is the data or the
  *          refusal in words (not configured, unreachable, refused, or the service's own sentence), never an exception,
- *          and never the URL or the token. From Q3, the inbox's first page and the partner's notice settings.
- * Version: 0.2.0
- * Sprint:  Brioche Q1, 2026-11-01; Q3, 2026-11-02
+ *          and never the URL or the token. From Q3, the inbox's first page and the partner's notice settings. From Q4,
+ *          "My cards".
+ * Version: 0.3.0
+ * Sprint:  Brioche Q1, 2026-11-01; Q3 and Q4, 2026-11-02
  */
 import "server-only";
 
@@ -12,7 +13,7 @@ import { requireAdminSession } from "../access/guard";
 import { adminSettings } from "../access/settings";
 import { BRIOCHE } from "./copy";
 import type { InboxPage, NoticeSettings } from "./notice-types";
-import type { Board, BoardView, Card, Member } from "./types";
+import type { Board, BoardView, Card, Member, Mine } from "./types";
 
 export type Read<T> = { ok: true; data: T } | { ok: false; status: number | null; message: string };
 
@@ -65,6 +66,13 @@ export const loadInbox = async () => {
 };
 
 export const loadNoticeSettings = () => read<NoticeSettings>("me/settings");
+
+/** "My cards" and the team for the people's marks (Q4). */
+export const loadMine = async () => {
+  const [mine, members] = await Promise.all([read<Mine>("me/cards"), loadMembers()]);
+  if (!mine.ok) return mine;
+  return { ok: true as const, data: { mine: mine.data, members: members.ok ? members.data : [] } };
+};
 
 async function loadMembers(): Promise<Read<Member[]>> {
   const r = await read<{ members: Member[] }>("members");

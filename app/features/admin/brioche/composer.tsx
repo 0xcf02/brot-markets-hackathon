@@ -2,8 +2,9 @@
  * Purpose: the inline "add" of the board, for a card at the end of a list and for a new list: a quiet button that opens
  *          into a field, Enter to add (and the field stays open for the next one, as in Trello), Escape or Cancel to
  *          close. Empty text adds nothing. With templates (Q2), a card may start from one of the board's templates.
- * Version: 0.2.0
- * Sprint:  Brioche Q1, 2026-11-01; Q2, 2026-11-02
+ *          From Q4 its button carries a name (`data-composer`), so the N key finds the first list's.
+ * Version: 0.3.0
+ * Sprint:  Brioche Q1, 2026-11-01; Q2, 2026-11-02; Q4, 2026-11-02
  */
 "use client";
 
@@ -22,9 +23,11 @@ type Props = {
   onAdd: (text: string, templateId?: string) => void;
   wide?: boolean;
   templates?: Template[];
+  /** What the button adds, for the keyboard shortcuts (Q4). */
+  name?: string;
 };
 
-export function Composer({ label, placeholder, max, onAdd, wide, templates = [] }: Props) {
+export function Composer({ label, placeholder, max, onAdd, wide, templates = [], name }: Props) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [template, setTemplate] = useState("");
@@ -38,6 +41,7 @@ export function Composer({ label, placeholder, max, onAdd, wide, templates = [] 
       <button
         type="button"
         onClick={() => setOpen(true)}
+        data-composer={name}
         className={cx(
           "flex min-h-10 w-full items-center gap-2 rounded-[var(--r)] px-3 text-sm font-medium text-dim",
           "hover:bg-row-hover hover:text-text",
