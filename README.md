@@ -218,7 +218,7 @@ As of 2 November 2026.
 | Brioche, `services/brioche` | **Live.** The team's board: boards, lists and cards, checklists, comments, files, notices by Discord DM, list and calendar views, search and shortcuts. Since 2 November agents can work the board through Pretzel |
 | Pretzel, `services/pretzel` | **Live.** The team's AI hub: each partner's provider keys, sealed on the server and shown only by their last four characters, and the kitchen where agents run orders with the hub's tools |
 | Vitrine, `services/vitrine` | **Live since 2 November.** The outreach dashboard: the leads from the first email to the table, the sending machine and its limits, the rates, and the leads that bit |
-| Discord bot, `services/discord-bot` | **Live.** Email verification and the beta door, tickets that become GitHub issues, meeting minutes (`/meet`), the partners' alerts, the campaign feed and Brioche's notices |
+| Discord bot, `services/discord-bot` | **Live.** Email verification and the beta door, tickets that become GitHub issues, meeting minutes, the partners' alerts, the campaign feed and Brioche's notices |
 
 No public users yet. We say so because someone will check.
 
