@@ -3,9 +3,11 @@
  *          tmux in his sandbox. Opening it asks the panel's route for a one-use ticket (60 s, tied to the signed-in
  *          partner), then opens the WebSocket on the same host at the path Pretzel names, which the tunnel sends to
  *          Pretzel's console listener. Keystrokes go as binary frames, a resize as `{ "resize": [cols, rows] }`.
- *          Closing the console leaves the tmux session running in the sandbox.
- * Version: 0.1.0
- * Sprint:  Pretzel F2 (2026-11-02)
+ *          Closing the console leaves the tmux session running in the sandbox. Links in the output are clickable, and
+ *          the latest ones are listed under the terminal with "Open" and "Copy" (console-links.ts), since tmux takes
+ *          the mouse; Shift and a drag still select text.
+ * Version: 0.2.0
+ * Sprint:  Pretzel F2 (2026-11-02); its follow-up (2026-11-02)
  */
 "use client";
 
@@ -16,6 +18,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { BASE_PATH } from "@/lib/base-path";
+import { linkProvider, recentUrls } from "./console-links";
 import { NETWORK_FAILURE } from "./copy";
 
 type Ticket = { ticket: string; path: string };
@@ -36,6 +39,8 @@ export function KitchenConsole() {
   const box = useRef<HTMLDivElement>(null);
   const stop = useRef<(() => void) | null>(null);
   const [state, setState] = useState<State>({ step: "closed" });
+  const [links, setLinks] = useState<string[]>([]);
+  const [copied, setCopied] = useState<string | null>(null);
 
   useEffect(() => () => stop.current?.(), []);
 
@@ -50,6 +55,13 @@ export function KitchenConsole() {
     term.loadAddon(fit);
     term.open(box.current);
     fit.fit();
+    const openLink = (url: string) => window.open(url, "_blank", "noopener,noreferrer");
+    const linked = term.registerLinkProvider(linkProvider(term, openLink));
+    let scan: ReturnType<typeof setTimeout> | null = null;
+    const written = term.onWriteParsed(() => {
+      if (scan) clearTimeout(scan);
+      scan = setTimeout(() => setLinks(recentUrls(term)), 300);
+    });
     const scheme = location.protocol === "https:" ? "wss" : "ws";
     const query = new URLSearchParams({ t: ticket.ticket, cols: String(term.cols), rows: String(term.rows) });
     const ws = new WebSocket(`${scheme}://${location.host}${ticket.path}?${query}`);
@@ -73,6 +85,9 @@ export function KitchenConsole() {
     stop.current = () => {
       typed.dispose();
       sized.dispose();
+      linked.dispose();
+      written.dispose();
+      if (scan) clearTimeout(scan);
       window.removeEventListener("resize", refit);
       ws.close();
       term.dispose();
@@ -83,8 +98,19 @@ export function KitchenConsole() {
   function close() {
     stop.current?.();
     setState({ step: "closed" });
+    setLinks([]);
   }
 
+  async function copy(url: string) {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(url);
+    } catch {
+      setCopied(null);
+    }
+  }
+
+  const shown = state.step === "open" || state.step === "opening";
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-1.5">
@@ -108,6 +134,27 @@ export function KitchenConsole() {
         }
         data-testid="pretzel-console"
       />
+      {shown ? <p className="m-0 text-xs text-dim">Shift and a drag select text; links open with a click.</p> : null}
+      {shown && links.length ? (
+        <div className="space-y-1" data-testid="pretzel-console-links">
+          <p className="m-0 text-sm text-muted">Links in the console</p>
+          {links.map((url) => (
+            <div key={url} className="flex items-center gap-2">
+              <a
+                href={url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-w-0 flex-1 truncate font-mono text-xs text-text underline"
+              >
+                {url}
+              </a>
+              <Button variant="secondary" small onClick={() => copy(url)}>
+                {copied === url ? "Copied" : "Copy"}
+              </Button>
+            </div>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
