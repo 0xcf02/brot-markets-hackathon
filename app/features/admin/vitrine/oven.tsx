@@ -1,15 +1,17 @@
 /**
  * Purpose: the oven, the sending machine's state: on or off (with who-knows-why in the reason), today's sends against
  *          today's cap as brot_claim_batch reads it, when the next batch can go (the scheduler's ten minutes), the
+ *          queue (who is due now, and who is past their date with no approved text for their touch, so a dry pipe
+ *          shows as dry and not as calm: on 2026-11-03 it ran empty for four hours while the page looked fine), the
  *          bounce guard's last-24-hours rates against the lines where it pauses itself, and the last fourteen days of
  *          sends as bars. The switches (pause, resume, today's cap) are in oven-controls.tsx.
- * Version: 0.1.0
+ * Version: 0.2.0 (2026-11-03: the queue)
  * Sprint:  Vitrine, the outreach dashboard (2026-11-02)
  */
 import { Card } from "@/components/ui/card";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { Chip } from "../discord/chip";
-import { pct, whole } from "./copy";
+import { pct, QUEUE, whole } from "./copy";
 import { OvenControls } from "./oven-controls";
 import type { Overview } from "./schemas";
 import { When } from "./when";
@@ -109,6 +111,20 @@ export function Oven({ oven, days }: { oven: Overview["oven"]; days: Overview["d
         <div>
           <dt className="text-dim">Next batch</dt>
           <dd className="m-0">{oven.paused ? "when it is resumed" : <When iso={oven.nextBatchAt} />}</dd>
+        </div>
+        <div data-testid="oven-due">
+          <dt className="text-dim">{QUEUE.due}</dt>
+          <dd className="m-0">{oven.due === null ? QUEUE.unknown : whole(oven.due)}</dd>
+        </div>
+        <div data-testid="oven-blocked">
+          <dt className="text-dim">{QUEUE.blocked}</dt>
+          <dd className="m-0">
+            {oven.blocked === null
+              ? QUEUE.unknown
+              : oven.blocked.length === 0
+                ? QUEUE.none
+                : oven.blocked.map((b) => `${whole(b.leads)} at touch ${b.touch}`).join(" · ")}
+          </dd>
         </div>
       </dl>
       <div className="space-y-2">

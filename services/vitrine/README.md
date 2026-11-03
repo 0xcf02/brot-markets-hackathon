@@ -42,6 +42,15 @@ No answer carries an address or a name: a lead is its code and its category. A r
 5. `systemd-analyze security brot-vitrine.service`, one start, `curl -s http://127.0.0.1:4320/healthz`, enable; then
    the site release with `ADMIN_VITRINE_URL`.
 
+## Reads that wait on a grant (2026-11-03)
+
+The oven's queue (who is due now, who is past due with no approved text) reads the `brot_due` view, and the counter's
+open call requests read `call_requests` (migration brot-014). `brot-011-vitrine.sql` grants neither, so each overview
+first asks Postgres (`to_regclass` and `has_table_privilege`, `queries-guarded.ts`) and skips what the `vitrine` role
+cannot read: the page then shows the queue as "unknown" and the counter without calls, never a failed page. To turn
+them on, on `brot`: `GRANT SELECT ON brot_due TO vitrine;` and, once brot-014 is applied,
+`GRANT SELECT ON call_requests TO vitrine;`.
+
 ## Tests
 
 `bun test tests/vitrine` (the service) and `bun test app/features/admin/vitrine` (the panel's side).

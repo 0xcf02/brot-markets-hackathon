@@ -3,14 +3,14 @@
  *          the conveyor shows how far the dough got, the tiles say whether it is any good, the counter holds the leads
  *          that bit (with what to do about them), the oven is the machine and its switches, then who reads what, the
  *          latest events and what the page cannot see. Read again every 30 seconds (the dashboard's AutoRefresh).
- * Version: 0.1.0
+ * Version: 0.1.1 (2026-11-03: Baked's line from copy-baked.ts)
  * Sprint:  Vitrine, the outreach dashboard (2026-11-02)
  */
 import { AutoRefresh } from "../dashboard/auto-refresh";
 import { Baked } from "./baked";
 import { BlindSpots } from "./blind-spots";
 import { Conveyor } from "./conveyor";
-import { bakedSays } from "./copy";
+import { bakedSays } from "./copy-baked";
 import { Counter } from "./counter";
 import { Deck } from "./deck";
 import { Feed } from "./feed";

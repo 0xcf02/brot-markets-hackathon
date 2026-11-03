@@ -1,23 +1,16 @@
 /**
  * Purpose: Vitrine's numbers (services/vitrine/src/shape.ts) on synthetic rows: the conveyor and its leakiest step,
  *          today's cap as brot_claim_batch reads it, the guard's rates and the next batch, the best category and
- *          text only past the minimum sample, the median, the deck's drop-off and the counter's rows.
- * Version: 0.1.0
+ *          text only past the minimum sample (the best category by the people its emails bring, not by clicks), the
+ *          median, the deck's drop-off and the counter's rows (leads.ts), with a reply and an open call request.
+ *          The queue, the steps' base and the guarded reads are in queue-read.test.ts.
+ * Version: 0.2.0 (2026-11-03: Call asked, people per rate, replied and the open call on the counter)
  * Sprint:  Vitrine, the outreach dashboard (2026-11-02)
  */
 import { describe, expect, test } from "bun:test";
 
-import {
-  capOf,
-  conveyorOf,
-  counterOf,
-  deckOf,
-  leakiest,
-  median,
-  ovenOf,
-  plain,
-  ratesOf,
-} from "../../services/vitrine/src/shape";
+import { counterOf, plain } from "../../services/vitrine/src/leads";
+import { capOf, conveyorOf, deckOf, leakiest, median, ovenOf, ratesOf } from "../../services/vitrine/src/shape";
 
 describe("the conveyor", () => {
   const row = {
@@ -43,6 +36,7 @@ describe("the conveyor", () => {
       "welcome",
       "deck",
       "croissant",
+      "call",
       "hot",
       "table",
     ]);
@@ -107,15 +101,17 @@ describe("the oven", () => {
 });
 
 describe("rates", () => {
-  test("the best category and text need the minimum sample", () => {
+  test("the best category (by people, not clicks) and text need the minimum sample", () => {
     const r = ratesOf([
-      { kind: "category", key: "5", sent: 40, opened: 30, clicked: 30 },
-      { kind: "category", key: "3", sent: 500, opened: 150, clicked: 75 },
-      { kind: "category", key: "1", sent: 400, opened: 110, clicked: 35 },
+      { kind: "category", key: "5", sent: 40, opened: 30, clicked: 30, people: 20 },
+      { kind: "category", key: "3", sent: 500, opened: 150, clicked: 75, people: 5 },
+      { kind: "category", key: "1", sent: 400, opened: 110, clicked: 35, people: 12 },
       { kind: "variant", key: "A", sent: 1000, opened: 300, clicked: 100 },
       { kind: "variant", key: "B", sent: 1000, opened: 340, clicked: 120 },
     ]);
-    expect(r.bestCategory?.key).toBe("3");
+    expect(r.bestCategory?.key).toBe("1");
+    expect(r.bestCategory?.peopleRate).toBeCloseTo(0.03);
+    expect(r.variants[0].peopleRate).toBe(0);
     expect(r.bestVariant?.key).toBe("B");
     expect(r.categories.map((c) => c.key)).toEqual(["1", "3", "5"]);
   });
@@ -160,8 +156,15 @@ test("a counter row names the lead (name, email, handle) but no form text rides 
       croissant_id: 2,
       croissant_status: "requested",
       croissant_at: "2026-11-02T09:00:00Z",
+      replied: true,
+      call_id: 3,
+      call_slot1: "2026-11-05T17:00:00Z",
+      call_slot2: new Date("2026-11-06T13:30:00Z"),
+      call_at: "2026-11-03T12:00:00Z",
     },
   ]);
+  expect(row).toMatchObject({ replied: true, call: { id: 3, slot1: "2026-11-05T17:00:00.000Z" } });
+  expect(row.call?.slot2).toBe("2026-11-06T13:30:00.000Z");
   expect(row).toMatchObject({ id: 7, code: "abc123def456", category: 3, croissant: { id: 2, status: "requested" } });
   expect(row).toMatchObject({ name: "Ana Souza", email: "ana@example.com", handle: "@ana" });
   expect(row.last?.detail).toEqual({ index: 4 });
@@ -171,7 +174,7 @@ test("a counter row names the lead (name, email, handle) but no form text rides 
 
 test("a lead with no name, email or handle shows nulls, and long text is cut", () => {
   const [row] = counterOf([{ id: 1, code: "x", name: "   ", email: null, stage: "warm", handle: "h".repeat(90) }]);
-  expect(row).toMatchObject({ name: null, email: null });
+  expect(row).toMatchObject({ name: null, email: null, replied: false, call: null });
   expect(row.handle).toHaveLength(60);
   expect(plain(42, 10)).toBeNull();
 });
