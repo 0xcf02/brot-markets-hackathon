@@ -50,7 +50,17 @@ describe("the conveyor", () => {
   });
 
   test("a step behind fewer than 20 people is never called the leak", () => {
-    const live = { sent: 2814, delivered: 2467, opened: 968, clicked: 368, welcome: 371, deck: 6, croissant: 1, hot: 1, table_: 0 };
+    const live = {
+      sent: 2814,
+      delivered: 2467,
+      opened: 968,
+      clicked: 368,
+      welcome: 371,
+      deck: 6,
+      croissant: 1,
+      hot: 1,
+      table_: 0,
+    };
     expect(leakiest(conveyorOf(live).steps)).toBe("deck");
   });
 });
