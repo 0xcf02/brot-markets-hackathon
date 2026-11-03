@@ -14,7 +14,7 @@ import { CurveNamesProvider } from "@/features/campaigns/curve-names";
 import { CampaignWalletAdapter } from "@/features/private-mode/campaign-wallet-adapter";
 import { registerMwaOnce } from "@/features/wallet/register-mwa";
 import { SolBalanceProvider } from "@/features/wallet/sol-balance-provider";
-import { WalletPickerProvider } from "@/features/wallet/wallet-picker";
+import { WalletPickerProvider, siteReconnect } from "@/features/wallet/wallet-picker";
 import { isWebShell, solflareNetworkOf } from "@/features/wallet/web-shell";
 
 /** `curveNames`: the reviewed names of graduation curves, read by the root layout on the server. */
@@ -43,8 +43,9 @@ export function Providers({ children, curveNames }: { children: ReactNode; curve
   }, []);
   return (
     <ConnectionProvider endpoint={RPC_URL} config={{ commitment: "confirmed" }}>
-      {/* No autoConnect: connecting happens only from the user's "Connect" gesture. */}
-      <WalletProvider wallets={wallets}>
+      {/* A first connection only from the user's "Connect" gesture; after a page load (F5, a new tab, the admin
+          sign-in's load) the wallet connected before reconnects silently, until it is disconnected (reconnect.ts). */}
+      <WalletProvider wallets={wallets} autoConnect={siteReconnect.shouldReconnect}>
         <WalletModalProvider>
           <WalletPickerProvider>
             {/* One balance for the whole site, refreshed after a landing, on a timer and on return to the tab. */}
