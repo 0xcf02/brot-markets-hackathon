@@ -11,7 +11,7 @@ import type { Provider } from "./schemas";
 export const PRETZEL = {
   title: "Pretzel",
   intro:
-    "The team's AI hub: the API keys the agents use and their budgets, and your own kitchen, where the chef (your Claude, signed in with your own plan) takes orders with the team's memory at hand.",
+    "The team's AI hub for the work behind the campaigns: the API keys the agents use and their budgets, and your own kitchen, where the chef (your Claude, signed in with your own plan) takes orders with the team's memory at hand.",
   nav: "Pretzel sections",
 } as const;
 
