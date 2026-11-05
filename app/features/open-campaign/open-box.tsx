@@ -6,8 +6,9 @@
  *          its refusals (A-10), shows the deterministic summary of the very bytes (A-3), and never opens twice (T17).
  *          A prefilled box says so and never signs by itself. Only the verdict of the draft on screen opens the review,
  *          and the box is inert while the opening is prepared. A curve the slot accepted is named by its token's ticker.
- * Version: 0.2.2 (Sprint 37b: a co-created opening's panel, cosign-panel.tsx; 0.2.1, the curve's name; 0.2.0, H1)
- * Sprint:  19 (site: open a campaign); the sixth kind's site; 37b
+ *          A stale SOL/USD price is said with its age; a credit's opening keeps the button on screen (2026-11-05).
+ * Version: 0.2.3 (the price's wait and the credit's button; 0.2.2, Sprint 37b: a co-created opening's panel)
+ * Sprint:  19 (site: open a campaign); the sixth kind's site; 37b; outside the roadmap, 2026-11-05
  */
 "use client";
 
@@ -35,7 +36,8 @@ import type { Suggestion } from "./search";
 import { useOpenBox } from "./use-open-box";
 import { useOpenFlow } from "./use-open-flow";
 import { WhatSection } from "./what-section";
-import { CreditOpen } from "./credit-open";
+import { CreditOpen, goToCreditOpen } from "./credit-open";
+import { issueText, solUsdWait } from "./price-wait";
 import { ISSUES_V5 } from "./copy-v5";
 import { DuplicateNotice } from "./duplicate-notice";
 import { CosignPanel } from "../co-creator/cosign-panel";
@@ -56,6 +58,9 @@ export function OpenBox({ prefill, names }: { prefill: Prefilled; names: KnownNa
   const facts = previewFacts(inputs);
   const t = templateOf(draft.kind);
   const preparing = flow.flow.step === "preparing";
+  // A stale SOL/USD price stops every opening, a credit's too: the box says its age and the program's limit.
+  const wait = solUsdWait(world);
+  const first = check?.issues[0];
   // Only the verdict of the draft on screen opens the review (H1); the box is inert until it is prepared.
   const review = () => {
     if (check && readyToReview(check, draft) && check.choice && world)
@@ -78,11 +83,14 @@ export function OpenBox({ prefill, names }: { prefill: Prefilled; names: KnownNa
       accounts={box.accounts}
       gridSecs={world?.config?.schedule.questionDeadlineGridSecs ?? null}
       onSent={() => (wallet ? box.redraw(wallet) : undefined, box.refresh())}
+      reason={first ? issueText(first, wait) : null}
     />
   );
   // Sprint 37b, path B: a draft naming a co-creator is signed first here and then by the co-creator, from a link.
+  // A credit's opening keeps the total, the reasons and the button here and in the phone's bar (2026-11-05): the
+  // button leads to the credit's own one in Cost.
   const action = (bar: boolean) =>
-    draft.credit ? null : draft.coCreator !== null ? (
+    draft.coCreator !== null && !draft.credit ? (
       bar ? null : (
         <CosignPanel check={check} ready={check !== null && readyToReview(check, draft)} config={world?.config ?? null} />
       )
@@ -93,8 +101,9 @@ export function OpenBox({ prefill, names }: { prefill: Prefilled; names: KnownNa
         connected={wallet !== null}
         wallet={installed}
         preparing={preparing}
-        onReview={review}
+        onReview={draft.credit ? goToCreditOpen : review}
         bar={bar}
+        credit={draft.credit}
       />
     );
   // A repeated question is said once, by the notice that links its campaign (duplicate-notice.tsx).
@@ -112,7 +121,7 @@ export function OpenBox({ prefill, names }: { prefill: Prefilled; names: KnownNa
       {box.duplicate ? <DuplicateNotice duplicate={box.duplicate} /> : null}
       {boxIssues.map((issue) => (
         <Notice key={issue.tag} tone={issue.level === "refuse" || issue.level === "block" ? "warn" : "info"}>
-          <span data-refusal={issue.refusal}>{issue.text}</span>
+          <span data-refusal={issue.refusal}>{issueText(issue, wait)}</span>
         </Notice>
       ))}
       <div

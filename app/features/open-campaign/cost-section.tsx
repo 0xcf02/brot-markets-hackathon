@@ -21,7 +21,7 @@ import { formatUtc } from "@/lib/brot";
 import { CLUSTER } from "@/lib/config";
 import { FAUCET_URL } from "@/features/wallet/wallet-state";
 import { sol4 } from "../entry/amount";
-import { issuesAt, type BoxCheck } from "./check";
+import { issuesAt, readyToReview, type BoxCheck } from "./check";
 import { BOX } from "./copy";
 import { MONEY, NO_ENTRY_RULE, OPEN_DEVNET, RETURNS_DEVNET } from "./copy-money";
 import { CREDIT } from "./copy-v5";
@@ -176,7 +176,10 @@ export function CostSection({
         <p className="text-xs text-muted">{MONEY.balance(sol4(balance))}</p>
       ) : wallet && balance !== null && check?.maxTotal !== null && check?.maxTotal !== undefined ? (
         balance >= check.maxTotal ? (
-          <p className="text-xs text-st-open-fg">{MONEY.balanceOk(sol4(balance))}</p>
+          // Coloured as good news only once the opening can go (2026-11-05): beside a disabled button it misled.
+          <p className={cx("text-xs", check && readyToReview(check, draft) ? "text-st-open-fg" : "text-muted")}>
+            {MONEY.balanceOk(sol4(balance))}
+          </p>
         ) : (
           <p className="text-xs text-error">
             {MONEY.balanceShort(sol4(check.maxTotal, "up"), sol4(balance))}{" "}

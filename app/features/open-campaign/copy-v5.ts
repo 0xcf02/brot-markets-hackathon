@@ -26,6 +26,8 @@ export const CREDIT = {
   burned: "A cancel does not give the credit back.",
   free: "Free with a Levain credit",
   open: "Open with the credit",
+  /** The preview's and the phone bar's button while the draft uses a credit: it leads to the credit's own button. */
+  go: "Continue to the credit opening",
   opened: (path: string) => `Your campaign will be at ${path} once it lands.`,
 } as const;
 

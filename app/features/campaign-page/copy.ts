@@ -8,6 +8,7 @@
  *          closed account)
  * Sprint:  11 (site: campaign page and entry); 12
  */
+import { DEVNET_PRICE_CADENCE } from "@/lib/pyth-cadence";
 import type { KindName } from "./proof";
 
 /** The unit a burn or a lock number is read in (the Sprint 19 copy review, M8): the program compares raw values. */
@@ -141,7 +142,7 @@ export const PRICE = {
   maxAge: (seconds: number) =>
     `Entries need a price at most ${seconds} s old (this campaign's limit; never below 30 s).`,
   stale: (asset: string, age: string, max: number) =>
-    `No fresh ${asset} price: the last one on-chain is ${age} old, more than this campaign's ${max} s. Entries wait for the next update; on devnet it comes about once a minute.`,
+    `No fresh ${asset} price: the last one on-chain is ${age} old, more than this campaign's ${max} s. Entries wait for the next update; on devnet Pyth posts one ${DEVNET_PRICE_CADENCE}.`,
   ahead: "The price update is ahead of the cluster's clock; entries wait until it is in range.",
   tooClose:
     "The price is within 1% of the target, so the answer could come at any moment: entries wait until it moves away.",
