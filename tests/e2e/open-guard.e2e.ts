@@ -37,7 +37,7 @@ test.describe("open a campaign: refusals and the retry guard", () => {
       // Said once, above the sections (the copy review, S20).
       await expect(box(page).getByText(/^Pyth's SOL\/USD price is older than the program accepts/)).toBeVisible();
       await expect(box(page).getByTestId("money").getByText("Not priced yet")).toBeVisible();
-      await expect(box(page).getByRole("button", { name: "Price on hold" })).toBeDisabled();
+      await expect(box(page).getByRole("button", { name: "Waiting for Pyth's price" })).toBeDisabled();
     } finally {
       await control("/sol-price", { age: "5" });
     }

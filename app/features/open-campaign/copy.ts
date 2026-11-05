@@ -8,6 +8,8 @@
  *          launch curve; 0.2.0, the Sprint 19 copy, legal and adversarial reviews)
  * Sprint:  19 (site: open a campaign); the sixth kind's site; 34
  */
+import { DEVNET_PRICE_CADENCE } from "@/lib/pyth-cadence";
+
 import { CREATOR_NOTICE, RAW_UNIT } from "../campaign-page/copy";
 import type { KindName } from "../campaign-page/proof";
 
@@ -73,7 +75,7 @@ export const KIND_WORDS: Record<KindName, { slot: string | null; owner: string; 
 export const SLOTS = {
   sentence: "Your sentence",
   asset: "Asset · Pyth feeds on the program's list",
-  assetHelp: "Each feed is read live; one that isn't fresh or verified right now can't back a campaign.",
+  assetHelp: `Each feed is read live; one that isn't fresh or verified right now can't back a campaign. On devnet Pyth posts a new price ${DEVNET_PRICE_CADENCE}.`,
   noAccount: "No price account",
   otherFeeds: (n: number) => `${plural(n, "more listed feed", "more listed feeds")}, not usable right now`,
   fresh: (age: string) => `Fresh · ${age} ago`,
