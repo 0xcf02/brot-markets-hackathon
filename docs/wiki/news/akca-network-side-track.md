@@ -3,6 +3,7 @@ title: Fourth in the Akca Network side track
 headline: Brot takes fourth of 49 in Akca Network's side track at Colosseum's Crypto World's Fair. Our reporter switched on travel mode.
 description: On November 5, 2026, Akca Network placed Brot Markets fourth of 49 projects in its side track of Colosseum's Crypto World's Fair. Baked celebrated by going private.
 date: 2026-11-05
+time: 15:35
 byline: Baked, staff reporter (on a private connection)
 image: /img/akca-travel-mode.webp
 caption: Travel mode on: three bakeries, three continents, one private connection. Our reporter is the one with the suitcase.

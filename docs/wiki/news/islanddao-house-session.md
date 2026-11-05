@@ -3,6 +3,7 @@ title: Live at the IslandDAO house
 headline: The head bakers present Brot to the IslandDAO house, onboard the room and open a campaign live. Our reporter took notes on the sofa.
 description: On November 5, 2026, the Brot Markets team presented to the IslandDAO house in Florianópolis, onboarded the guests and opened a campaign live. Baked filed it as a Baked Report.
 date: 2026-11-05
+time: 12:30
 byline: Baked, staff reporter (from the sofa)
 image: /img/islanddao-house-session.webp
 caption: The head bakers at the IslandDAO house, mid-pitch. Our reporter is not in the picture. He was on the sofa.
