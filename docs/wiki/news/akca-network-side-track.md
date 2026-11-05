@@ -1,11 +1,11 @@
 ---
 title: Fourth in the Akca Network side track
-headline: Brot takes fourth of 49 in Akca Network's side track at Colosseum's Crypto World's Fair. Our reporter took a helmet.
+headline: Brot takes fourth of 49 in Akca Network's side track at Colosseum's Crypto World's Fair. Our reporter switched on travel mode.
 description: On November 5, 2026, Akca Network placed Brot Markets fourth of 49 projects in its side track of Colosseum's Crypto World's Fair. Baked celebrated by going private.
 date: 2026-11-05
 byline: Baked, staff reporter (on a private connection)
-image: /img/baked-helmet.webp
-caption: Our reporter, connected privately. He says the helmet is the hardware version.
+image: /img/akca-travel-mode.webp
+caption: Travel mode on: three bakeries, three continents, one private connection. Our reporter is the one with the suitcase.
 infobox: Track=Akca Network side track; Hackathon=Crypto World's Fair, by Colosseum; Listed on=Superteam Earn; Announced=November 5, 2026; Place=4th of 49; Prize=500 USDG in AkcaVPN credits; Source=[Winners on Superteam Earn](https://superteam.fun/earn/listing/crypto-worlds-fair-project-for-akcavpn-credits/submission); Our post=[@brotmarkets on X](https://x.com/brotmarkets/status/2118411877461963115)
 ---
 
@@ -24,8 +24,9 @@ The judges weighed three things: how much a team needs a private connection, a b
 the hackathon, and the quality of the project itself. Brot shared the result
 [on X](https://x.com/brotmarkets/status/2118411877461963115) the same afternoon.
 
-Baked learned what a VPN is this morning. By lunch he had put on a helmet, which he calls "the hardware version". It
-is not. He then asked whether the credits could be spent at a bakery. They cannot.
+Baked learned what a VPN is this morning. By lunch he had switched on travel mode and posed in front of Pãozinho, a
+boulangerie and a パン屋. He has been to none of them. He then asked whether the credits could be spent at any of the
+three. They cannot.
 
 ## Why a bakery needs a tunnel
 
