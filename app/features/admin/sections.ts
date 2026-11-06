@@ -8,9 +8,10 @@
  *          (2026-11-01) is the team's board (docs/technical/BRIOCHE.md); Pretzel (2026-11-01) is the team's AI hub: its
  *          keys, spend and budgets. Vitrine (2026-11-02) shows the outreach, from the first email to the table, and its
  *          switches. Since Sprint 33 the v5 pages are live (spec 1.0.5 §9.6): KOLs and BDs, sponsors, seeders,
- *          payouts, Crumbs, house campaigns, switches, roles and Brot's balances.
- * Version: 0.2.1 (v5 with the team's tabs; 0.2.0, Sprint 33: the v5 pages; 0.1.5, Vitrine; 0.1.4, Pretzel;
- *          0.1.3, Brioche; 0.1.2, the Webmail link; 0.1.1, Bot-Discord)
+ *          payouts, Crumbs, house campaigns, switches, roles and Brot's balances. Build log (2026-11-06) makes the
+ *          weekly public card for #buildinpublic and shares it on X and Instagram.
+ * Version: 0.2.2 (the Build log tab; 0.2.1, v5 with the team's tabs; 0.2.0, Sprint 33: the v5 pages; 0.1.5, Vitrine;
+ *          0.1.4, Pretzel; 0.1.3, Brioche; 0.1.2, the Webmail link; 0.1.1, Bot-Discord)
  * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19); the Bot-Discord tab (2026-10-22);
  *          the team webmail (2026-10-23); Brioche Q1 and Pretzel F1 (2026-11-01); Vitrine, the outreach dashboard
  *          (2026-11-02); 33
@@ -26,6 +27,7 @@ import {
   LayoutDashboard,
   Mail,
   Megaphone,
+  Rocket,
   Send,
   Sparkles,
   SquareKanban,
@@ -53,6 +55,7 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
   { id: "brioche", label: "Brioche", href: "/admin/brioche", icon: SquareKanban, state: "live" },
   { id: "pretzel", label: "Pretzel", href: "/admin/pretzel", icon: Sparkles, state: "live" },
   { id: "vitrine", label: "Vitrine", href: "/admin/vitrine", icon: Store, state: "live" },
+  { id: "build-log", label: "Build log", href: "/admin/build-log", icon: Rocket, state: "live" },
   { id: "kols", label: "KOLs", href: "/admin/kols", icon: Megaphone, state: "live" },
   { id: "bds", label: "BDs", href: "/admin/bds", icon: Handshake, state: "live" },
   { id: "sponsors", label: "Sponsors", href: "/admin/sponsors", icon: Gift, state: "live" },
