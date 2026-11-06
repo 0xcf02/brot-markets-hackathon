@@ -6,7 +6,7 @@
  * Version: 0.1.0
  * Sprint:  the build log (outside the roadmap; asked by Lucas on 2026-11-06)
  */
-import type { StoredWeek, WeekInput } from "./schemas";
+import { WeekInput, type StoredWeek } from "./schemas";
 
 export function draftOf(
   weeks: readonly StoredWeek[],
@@ -14,10 +14,8 @@ export function draftOf(
   chain: { bakers: number; campaigns: number } | null,
 ): WeekInput {
   const same = weeks.find((w) => w.starts === monday);
-  if (same) {
-    const { savedAt: _at, savedBy: _by, ...week } = same;
-    return week;
-  }
+  // The schema keeps the week's own fields and drops when and by whom it was saved.
+  if (same) return WeekInput.parse(same);
   const last = weeks.at(-1);
   return {
     week: (last?.week ?? 0) + 1,

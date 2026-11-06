@@ -19,18 +19,19 @@ import { canShareFile, copyImage, copyText, download, shareToInstagram, xIntentU
 
 export function CardPreview({ model, week }: { model: CardModel; week: number }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [file, setFile] = useState<File | null>(null);
+  // The PNG with the card it was drawn from: one drawn from an older card is not the card shown, so it is not offered.
+  const [drawn, setDrawn] = useState<{ from: CardModel; file: File | null } | null>(null);
+  const file = drawn?.from === model ? drawn.file : null;
   const [status, setStatus] = useState<string>("");
 
   useEffect(() => {
     let live = true;
-    setFile(null);
     const timer = setTimeout(async () => {
       const el = canvas.current;
       if (!el) return;
       await drawCard(el, model);
       const made = await cardFile(el, week);
-      if (live) setFile(made);
+      if (live) setDrawn({ from: model, file: made });
     }, 250);
     return () => {
       live = false;

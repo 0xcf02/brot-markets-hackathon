@@ -49,7 +49,8 @@ export function weekDates(starts: string): string {
   const a = new Date(`${starts}T00:00:00Z`);
   const b = new Date(a.getTime() + 6 * 86_400_000);
   const left = `${MONTHS[a.getUTCMonth()]} ${a.getUTCDate()}`;
-  const right = a.getUTCMonth() === b.getUTCMonth() ? `${b.getUTCDate()}` : `${MONTHS[b.getUTCMonth()]} ${b.getUTCDate()}`;
+  const right =
+    a.getUTCMonth() === b.getUTCMonth() ? `${b.getUTCDate()}` : `${MONTHS[b.getUTCMonth()]} ${b.getUTCDate()}`;
   return `${left} – ${right}, ${b.getUTCFullYear()}`;
 }
 

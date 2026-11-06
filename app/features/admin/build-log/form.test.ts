@@ -10,7 +10,7 @@ import { describe, expect, test } from "bun:test";
 
 import { draftOf } from "./draft";
 import { checked, fieldOfPath, formOf, forPreview } from "./form-state";
-import { mondayOf, type StoredWeek } from "./schemas";
+import { mondayOf, WeekInput, type StoredWeek } from "./schemas";
 import { wrap } from "./wrap";
 
 const chars = (s: string) => s.length;
@@ -44,7 +44,7 @@ describe("wrap", () => {
 
 describe("the form", () => {
   test("round trip: a saved week, back as a form, checks as itself", () => {
-    const { savedAt: _a, savedBy: _b, ...week } = SAVED;
+    const week = WeekInput.parse(SAVED);
     expect(checked(formOf(week))).toEqual({ ok: true, week });
   });
 
