@@ -1,8 +1,8 @@
 /**
  * Purpose: the campaign page's data (load.ts) in React: read once, then again every 20 seconds while the tab is visible
- *          (a devnet price updates about once a minute), and after an entry lands at once and a few times more, until
- *          a lagging RPC node shows it (`useSettle`). A failed read keeps the
- *          last good one on screen, marked as failed; an id that names no campaign is "missing" (Sprint 12: or closed,
+ *          (a devnet price updates about every five minutes since 2026-11-04), and after an entry lands at once and a
+ *          few times more, until a lagging RPC node shows it (`useSettle`). A failed read keeps the last good one on
+ *          screen, marked as failed; an id that names no campaign is "missing" (Sprint 12: or closed,
  *          when the address has history: every payout went out and the account was closed). Also whether the site
  *          takes entries now (K-11: the read API's health, the switch Sprint 09 wired).
  * Version: 0.2.1 (the UI overhaul: the reads after a landing; 0.2.0, Sprint 12: a closed campaign account)

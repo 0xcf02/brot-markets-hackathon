@@ -11,6 +11,8 @@
  */
 import type { BrotErrorName } from "@brot/sdk/read";
 
+import { DEVNET_PRICE_CADENCE } from "@/lib/pyth-cadence";
+
 import type { Slot } from "./draft";
 
 /** Where a refusal shows: a slot of the box, the box as a whole, or only once the program answered. */
@@ -24,6 +26,12 @@ const fixed = (place: RefusalPlace, tag: string, text: string): RefusalCopy => (
 const RELOAD = "Reload the page and try again.";
 const SOL_USD_UNUSABLE = `The SOL/USD price account isn't one the program reads. ${RELOAD}`;
 const SOL_USD_SHAKY = "Pyth's SOL/USD price is too uncertain right now. Try again in a minute.";
+/**
+ * Every opening in SOL, a Levain credit's included, waits for a SOL/USD price the program takes (price-wait.ts), with
+ * its age and the program's limit when the box knows them; the page turns the button on by itself.
+ */
+export const SOL_USD_WAIT = (age: string | null, max: string | null) =>
+  `Pyth's SOL/USD price is older than the program accepts${age && max ? `: it is ${age} old, and the program takes it up to ${max} old` : ""}. Openings wait for its next update (on devnet Pyth posts one ${DEVNET_PRICE_CADENCE}); this page checks again every 15 seconds and turns the button on by itself.`;
 /** A graduation campaign's account in words (KIND_WORDS.curve.phrase): its target refusals are its curve's. */
 const CURVE = "DBC pool";
 
@@ -116,7 +124,7 @@ export const REFUSALS: Partial<Record<BrotErrorName, RefusalCopy>> = {
   PriceStale: fixed(
     "feed",
     "Not fresh",
-    "No fresh price for this feed right now. Devnet updates about once a minute; try again shortly.",
+    `No fresh price for this feed right now. On devnet Pyth posts one ${DEVNET_PRICE_CADENCE}; this page checks again every 15 seconds.`,
   ),
   PriceConfidenceTooWide: fixed(
     "feed",
@@ -152,11 +160,7 @@ export const REFUSALS: Partial<Record<BrotErrorName, RefusalCopy>> = {
     "SOL/USD moved more than 1% since your quote, so the program refused the opening and took no opening payment.",
   ),
   SolUsdAccountMismatch: fixed("box", "Price unusable", `The SOL/USD price can't be used right now. ${RELOAD}`),
-  SolUsdStale: fixed(
-    "box",
-    "Price on hold",
-    "Pyth's SOL/USD price is older than the program accepts, so openings wait for its next update (about once a minute on devnet).",
-  ),
+  SolUsdStale: fixed("box", "Waiting for Pyth's price", SOL_USD_WAIT(null, null)),
   SolUsdConfidenceTooWide: fixed("box", "Price uncertain", SOL_USD_SHAKY),
   SolUsdPriceNonPositive: fixed(
     "box",
