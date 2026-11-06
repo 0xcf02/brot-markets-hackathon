@@ -76,19 +76,35 @@ function tile(ctx: Ctx, f: Fonts, t: Tile, x: number, y: number, w: number, h: n
   text(ctx, t.note, x + 32, y + 174, `400 24px ${f.body}`, t.note.startsWith("+") ? UP : C.dim);
 }
 
+// Type sizes for a table's lines, largest first: three lines that each wrap to two rows overflow the box at 26 px,
+// so the table takes the largest size whose last row still sits inside it.
+const LIST_TYPE = [
+  { px: 26, row: 34, gap: 10 },
+  { px: 23, row: 29, gap: 8 },
+  { px: 21, row: 26, gap: 6 },
+] as const;
+
 function table(ctx: Ctx, f: Fonts, title: string, lines: string[], x: number, y: number, w: number, h: number) {
   box(ctx, x, y, w, h);
   text(ctx, title, x + 32, y + 52, `500 24px ${f.body}`, C.orange);
-  ctx.font = `400 26px ${f.body}`;
   const measure = (s: string) => ctx.measureText(s).width;
+  const laid = (t: (typeof LIST_TYPE)[number]) => {
+    ctx.font = `400 ${t.px}px ${f.body}`;
+    const parts = lines.map((line) => wrap(measure, line, w - 92));
+    const rows = parts.reduce((n, p) => n + p.length, 0);
+    const last = y + 100 + (rows - 1) * t.row + (parts.length - 1) * t.gap;
+    return { t, parts, fits: last <= y + h - 24 };
+  };
+  const pick = LIST_TYPE.map(laid).find((l) => l.fits) ?? laid(LIST_TYPE[LIST_TYPE.length - 1]!);
+  const font = `400 ${pick.t.px}px ${f.body}`;
   let row = y + 100;
-  for (const line of lines) {
-    wrap(measure, line, w - 92).forEach((part, i) => {
-      if (i === 0) text(ctx, "•", x + 32, row, `400 26px ${f.body}`, C.orange);
-      text(ctx, part, x + 60, row, `400 26px ${f.body}`, C.text);
-      row += 34;
+  for (const parts of pick.parts) {
+    parts.forEach((part, i) => {
+      if (i === 0) text(ctx, "•", x + 32, row, font, C.orange);
+      text(ctx, part, x + 60, row, font, C.text);
+      row += pick.t.row;
     });
-    row += 10;
+    row += pick.t.gap;
   }
 }
 
