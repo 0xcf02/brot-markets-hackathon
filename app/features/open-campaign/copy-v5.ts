@@ -4,8 +4,8 @@
  *          picker from the program's minimum; the question that already has a campaign; and the keys the box turns
  *          away (a team key opens house campaigns in the team panel; the admin opens none). Every number is passed in
  *          from the config; none is written here.
- * Version: 0.1.0
- * Sprint:  34 (the site for v5)
+ * Version: 0.1.1 (a credit opening goes to its campaign's page, 2026-11-05)
+ * Sprint:  34 (the site for v5); outside the roadmap, 2026-11-05
  */
 import { pct } from "../entry/copy";
 
@@ -28,7 +28,7 @@ export const CREDIT = {
   open: "Open with the credit",
   /** The preview's and the phone bar's button while the draft uses a credit: it leads to the credit's own button. */
   go: "Continue to the credit opening",
-  opened: (path: string) => `Your campaign will be at ${path} once it lands.`,
+  opened: (path: string) => `Your campaign will be at ${path} once it lands; this page takes you there.`,
 } as const;
 
 export const DURATION = {

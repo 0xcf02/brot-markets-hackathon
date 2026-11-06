@@ -6,13 +6,15 @@
  *          its refusals (A-10), shows the deterministic summary of the very bytes (A-3), and never opens twice (T17).
  *          A prefilled box says so and never signs by itself. Only the verdict of the draft on screen opens the review,
  *          and the box is inert while the opening is prepared. A curve the slot accepted is named by its token's ticker.
- *          A stale SOL/USD price is said with its age; a credit's opening keeps the button on screen (2026-11-05).
- * Version: 0.2.3 (the price's wait and the credit's button; 0.2.2, Sprint 37b: a co-created opening's panel)
+ *          A stale SOL/USD price is said with its age; a credit's opening keeps the button on screen (2026-11-05) and,
+ *          once it opened, goes to the campaign's page.
+ * Version: 0.2.4 (a credit opening goes to its page; 0.2.3, the price's wait and the credit's button)
  * Sprint:  19 (site: open a campaign); the sixth kind's site; 37b; outside the roadmap, 2026-11-05
  */
 "use client";
 
 import { useMemo } from "react";
+import { useRouter } from "next/navigation";
 
 import { Notice } from "@/components/ui/notice";
 import { useInstalledWallet } from "@/features/wallet/use-installed-wallet";
@@ -46,6 +48,7 @@ export function OpenBox({ prefill, names }: { prefill: Prefilled; names: KnownNa
   const box = useOpenBox(prefill.draft);
   const { draft, setDraft, world, check, wallet, store } = box;
   const installed = useInstalledWallet();
+  const router = useRouter();
   const flow = useOpenFlow({ wallet, store, draw: box.pageIdNow, redraw: box.redraw, onLanded: box.refresh });
   // The search reads the feeds' prices now, so it suggests only campaigns the program would open.
   const sources = useMemo(() => ({ feeds: feedSources(world), names }), [world, names]);
@@ -83,6 +86,7 @@ export function OpenBox({ prefill, names }: { prefill: Prefilled; names: KnownNa
       accounts={box.accounts}
       gridSecs={world?.config?.schedule.questionDeadlineGridSecs ?? null}
       onSent={() => (wallet ? box.redraw(wallet) : undefined, box.refresh())}
+      onOpened={(id) => router.push(`/c/${id}`)}
       reason={first ? issueText(first, wait) : null}
     />
   );

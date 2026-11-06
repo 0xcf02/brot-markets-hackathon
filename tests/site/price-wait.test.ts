@@ -134,7 +134,7 @@ describe("opening waits for the price: the credit's button", () => {
   });
 
   test("the credit sheet says why its button is off, beside it", () => {
-    const props = { check: waiting, draft, accounts: null, gridSecs: null, onSent: () => {} };
+    const props = { check: waiting, draft, accounts: null, gridSecs: null, onSent: () => {}, onOpened: () => {} };
     const off = render(CreditOpen, { ...props, reason: "Pyth's SOL/USD price is 3 min 54 s old" });
     expect(off).toContain('id="credit-open"');
     expect(off).toContain('data-testid="credit-reason"');
