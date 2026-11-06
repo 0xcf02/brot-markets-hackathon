@@ -268,5 +268,212 @@
     "slot": 456186130,
     "note": "Meteora DBC ConfigWithTransferHook of dbc-hook-pool, 1,128 bytes: quote wSOL, 10 SOL",
     "cluster": "mainnet"
+  },
+  "pool-cpmm-sol-active": {
+    "address": "FJk9sajdc2Q4heRPPu3yLzkmf2ZByZkpiHQLv9e2bn5A",
+    "owner": "CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C",
+    "length": 637,
+    "sha256": "70cf28fec2a2feba96f8adf8e964e3603561596d7c01fbb25b9e4f409e4e3518",
+    "slot": 466229449,
+    "note": "Raydium CPMM PoolState, wSOL / FLOAT: about US$500k, swaps seconds apart, LP 100% burned",
+    "cluster": "mainnet"
+  },
+  "pool-cpmm-sol-active-record": {
+    "address": "EMunVXua9PdM1zoaj5mJrZBF7Bi4boykVR8oCHm6vWeV",
+    "owner": "CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C",
+    "length": 4075,
+    "sha256": "91d5d028eacc048ffd0d2783675e5a7c9fefa8a9832d3006c6e03e2dd07c0d68",
+    "slot": 466229449,
+    "note": "Raydium CPMM ObservationState of pool-cpmm-sol-active: the ring full, no gap over 35 s",
+    "cluster": "mainnet"
+  },
+  "pool-cpmm-sol-active-vault0": {
+    "address": "2iiPufaSq7r5HAM1xpU7RgDXKLi7mjr3EHa2RT6XZ1YV",
+    "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "length": 165,
+    "sha256": "c9d55c1b06147eb2f5bb36bc9d351bd54114447e66b5f493e8ae95f0862aec68",
+    "slot": 466229449,
+    "note": "token_0_vault (wSOL) of pool-cpmm-sol-active",
+    "cluster": "mainnet"
+  },
+  "pool-cpmm-sol-active-vault1": {
+    "address": "H5yeZaYgJax2iATAu8WXJMumR5hTTcaqncwZxSdVNqXF",
+    "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "length": 165,
+    "sha256": "f8d5a469da3828940de9272929f190b884e03907f6952fa017f4035bb2c60804",
+    "slot": 466229449,
+    "note": "token_1_vault (FLOAT) of pool-cpmm-sol-active",
+    "cluster": "mainnet"
+  },
+  "pool-cpmm-sol-active-lp": {
+    "address": "ELjRVgM9icb5Gg5pD8fxPZ595htAwJSrv5a16LdLGN4v",
+    "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "length": 82,
+    "sha256": "6cb14a9f13b6a206b5fdc2e56953a193811c72848b6044840af37ed3960e133a",
+    "slot": 466229449,
+    "note": "LP mint of pool-cpmm-sol-active: its supply below the pool's lp_supply, the burned share",
+    "cluster": "mainnet"
+  },
+  "pool-cpmm-sol-active-base": {
+    "address": "Bv1a7cEj5aRnJQhMw4kRQqAFesMSd5LwcDnUzq52BMmr",
+    "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "length": 82,
+    "sha256": "d841a6ac095b7222cf29d6de883debabeaa32fde07c31901fe62530b1c645482",
+    "slot": 466229449,
+    "note": "base mint (FLOAT) of pool-cpmm-sol-active",
+    "cluster": "mainnet"
+  },
+  "pool-cpmm-sol-quiet": {
+    "address": "HKRn6cDo5ACgWYY4N52ScCNzziAMSgS5YaEfwsBu4nu3",
+    "owner": "CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C",
+    "length": 637,
+    "sha256": "7ec8a217e8c3760b42c5865843a199d24a6bb442b3d6848f19e2be162771c91c",
+    "slot": 466229449,
+    "note": "Raydium CPMM PoolState, wSOL / EGO: a deep pool with days between swaps",
+    "cluster": "mainnet"
+  },
+  "pool-cpmm-sol-quiet-record": {
+    "address": "7LyXHmtGTdkrtkCg7i8wMtoByXZo5JiHKZR54YKwbKHA",
+    "owner": "CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C",
+    "length": 4075,
+    "sha256": "433ea9f2540ea606a72b9f8a77e28cb237805ff5c34b7092baffe77700bf96b7",
+    "slot": 466229449,
+    "note": "Raydium CPMM ObservationState of pool-cpmm-sol-quiet: gaps of days, refused by the gap cap",
+    "cluster": "mainnet"
+  },
+  "pool-cpmm-usdc": {
+    "address": "gyYigqG8vdEMkDNTTVL6at2msbHdTDWyb6bccyR238U",
+    "owner": "CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C",
+    "length": 637,
+    "sha256": "c491f5d6972d09e8bbee23ecb929d56bc96df8a5e377a767b501509f2c3cd006",
+    "slot": 466229449,
+    "note": "Raydium CPMM PoolState, NEAR / USDC: the quote is token_1",
+    "cluster": "mainnet"
+  },
+  "pool-cpmm-usdc-record": {
+    "address": "Hqq7EdtKpAppyqJh6ADzz7MPBjxYMyyESMdW8eZQLSo8",
+    "owner": "CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C",
+    "length": 4075,
+    "sha256": "85b31ab572bca7b0c385e71104184b605d02aae0fe011047b768939f2508b8d1",
+    "slot": 466229449,
+    "note": "Raydium CPMM ObservationState of pool-cpmm-usdc",
+    "cluster": "mainnet"
+  },
+  "pool-cpmm-usdc-vault0": {
+    "address": "HjwLQwmWDxPEHPH4jTVpDb174vPHcGVaB332qiG2FLva",
+    "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "length": 165,
+    "sha256": "1bf24531df2dd9018e1748accf26e25e6b13e1ee370f6044cf69c3e972ce6259",
+    "slot": 466229449,
+    "note": "token_0_vault (NEAR) of pool-cpmm-usdc",
+    "cluster": "mainnet"
+  },
+  "pool-cpmm-usdc-vault1": {
+    "address": "DXcM4a7GwdK3Epi9uNiPhAurn33igYR2FScyPjrxudf9",
+    "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "length": 165,
+    "sha256": "fb4ba1e0b0b88b7997f2f2fe9d3dab053e39edc1812ab40261fede27262c429c",
+    "slot": 466229449,
+    "note": "token_1_vault (USDC) of pool-cpmm-usdc",
+    "cluster": "mainnet"
+  },
+  "pool-cpmm-usdc-lp": {
+    "address": "ABuX9ddQpXps92PyMxeuWimTeeCyL4WD176P9AZhpxm2",
+    "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "length": 82,
+    "sha256": "25d7ade8b1dab4238291d27813f3e4d2f88d799b5d7614d6f1dd5b03cf2684f4",
+    "slot": 466229449,
+    "note": "LP mint of pool-cpmm-usdc: none burned",
+    "cluster": "mainnet"
+  },
+  "pool-cpmm-sol-unburned": {
+    "address": "4WutFjFujupWJm5UUidXouMgUPauXG4sAEjVaYqjrMBW",
+    "owner": "CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C",
+    "length": 637,
+    "sha256": "5d1be31b914694dc24806df59e378a12e4f90fd23ca51f1b0c846db29a557d02",
+    "slot": 466229449,
+    "note": "Raydium CPMM PoolState, wSOL / CAPY: active, no LP burned (the page's flag)",
+    "cluster": "mainnet"
+  },
+  "pool-cpmm-sol-unburned-lp": {
+    "address": "EgxCJWhdG5A67ys4kW2uPfSa4kKDHVFC1qupjFzg5jDy",
+    "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "length": 82,
+    "sha256": "a671715463a17168e9834be20fbee0f70bc57446c32456e4f4876badca647344",
+    "slot": 466229449,
+    "note": "LP mint of pool-cpmm-sol-unburned: supply equal to the pool's lp_supply less the 100 locked units",
+    "cluster": "mainnet"
+  },
+  "pool-cpmm-t22-meta": {
+    "address": "7ZRtFcgfxKcUfdACiWf9abqBs9mVy569VeDLdLxb7Ztx",
+    "owner": "CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C",
+    "length": 637,
+    "sha256": "a852b069b27ee68e718ac0901c190c8e94ae50eb5d21b7675bf0edc772174253",
+    "slot": 466229449,
+    "note": "Raydium CPMM PoolState, wSOL / DHC, a Token-2022 base",
+    "cluster": "mainnet"
+  },
+  "pool-mint-t22-meta": {
+    "address": "DCHLn5uLCDjPcmyxqeV3EFA1hAT518RR3u7gQe8iUiYQ",
+    "owner": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+    "length": 411,
+    "sha256": "1d22200c00242afb1a6593aaff1add044530546d8ea80cc0fe664624b6db2fe1",
+    "slot": 466229449,
+    "note": "Token-2022 mint (DHC) with only MetadataPointer and TokenMetadata, no mint or freeze authority: accepted",
+    "cluster": "mainnet"
+  },
+  "pool-mint-t22-fee": {
+    "address": "AY2sSqL3wWTfuevCoRBqkvMoawArCunRfpnPzVmuxXoi",
+    "owner": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+    "length": 483,
+    "sha256": "08b27abaac6279268583c099d18a3969917cd75d7cb0e9196fc2350f3c5add24",
+    "slot": 466229449,
+    "note": "Token-2022 mint (SolaDao) with a TransferFeeConfig beside its metadata: refused",
+    "cluster": "mainnet"
+  },
+  "pool-mint-freeze": {
+    "address": "XYLshjkCk15dWNYrmA8zUUEugejrGMhm69jXzXacYej",
+    "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "length": 82,
+    "sha256": "2b7132d52d0d44bf503eb5af71a892ea2c3f382dd79185ac48a903adcac990b0",
+    "slot": 466229449,
+    "note": "classic SPL mint (XYL) with a live freeze authority: refused",
+    "cluster": "mainnet"
+  },
+  "pool-clmm-sol-usdc": {
+    "address": "3ucNos4NbumPLZNWztqGHNFFgkHeRMBQAVemeeomsUxv",
+    "owner": "CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK",
+    "length": 1544,
+    "sha256": "2076a33f5c8ef8548d4eca466e7d98e1c33aaea4b5edf6c1f5ad2ef62c013dab",
+    "slot": 466229449,
+    "note": "Raydium CLMM PoolState, wSOL / USDC: another owner and size, refused before a byte is read",
+    "cluster": "mainnet"
+  },
+  "pool-clmm-sol-usdc-record": {
+    "address": "3Y695CuQ8AP4anbwAqiEBeQF9KxqHFr8piEwvw3UePnQ",
+    "owner": "CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK",
+    "length": 4483,
+    "sha256": "b63b4e2955ba96fc8be7b167982ee10a3dd35db59bf763a9fa42aa02c7207bd3",
+    "slot": 466229449,
+    "note": "Raydium CLMM ObservationState of pool-clmm-sol-usdc: CPMM's discriminator under another owner",
+    "cluster": "mainnet"
+  },
+  "pool-cpmm-sol-quiet-lp": {
+    "address": "DNhbH5w4n4g4i1G9xiw1k5t9s9a3Af95uKryyG7MUhdL",
+    "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "length": 82,
+    "sha256": "20ad9adb807f307961d6f2c7cdc993a4b39ec2f4782f25ab57c98e1d69849ef9",
+    "slot": 466232484,
+    "note": "LP mint of pool-cpmm-sol-quiet: none burned, all of it locked (pool-cpmm-sol-quiet-lp-locked)",
+    "cluster": "mainnet"
+  },
+  "pool-cpmm-sol-quiet-lp-locked": {
+    "address": "5m68WuJJHaaxrszGvAJVjjiq64d5A694H92WjH8TWjcX",
+    "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "length": 165,
+    "sha256": "1debcb6591342306a9f9b17f9ea607cfb42e982c683e5aa108988c2351c6111c",
+    "slot": 466232484,
+    "note": "LP token account holding all of pool-cpmm-sol-quiet's LP, owned by Raydium's lock PDA 3f7GcQ… ([\"lock_cp_authority_seed\"] of LockrWmn6K5twhz3y9w1dQERbmgSaRkfnTeTKbpofwE): the page's \"locked\"",
+    "cluster": "mainnet"
   }
 }

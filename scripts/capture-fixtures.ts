@@ -2,7 +2,8 @@
 //          programs actually write instead of a layout someone typed from memory.
 // Version: 0.4.0
 // Sprint:  01 (price reader proof); the mainnet set came from upstream pred-provable; mints, a vote account and the
-//          mainnet price accounts added in Sprint 03; the Meteora DBC set (./capture-fixtures-dbc.ts) for the sixth kind
+//          mainnet price accounts added in Sprint 03; the Meteora DBC set (./capture-fixtures-dbc.ts) for the sixth kind;
+//          the Raydium set (./capture-fixtures-pool.ts) for the pool-price kind (Sprint 43)
 //
 // Usage:   bun run scripts/capture-fixtures.ts            every fixture, all clusters
 //          bun run scripts/capture-fixtures.ts pyth       only the fixtures whose name starts with "pyth"
@@ -17,6 +18,7 @@ import { fileURLToPath } from "node:url";
 import { Connection, PublicKey } from "@solana/web3.js";
 
 import { DBC_FIXTURES } from "./capture-fixtures-dbc";
+import { POOL_FIXTURES } from "./capture-fixtures-pool";
 
 type Cluster = "mainnet" | "devnet";
 type Entry = {
@@ -135,6 +137,7 @@ const FIXTURES: Record<string, [string, string, Cluster]> = {
     "mainnet",
   ],
   ...DBC_FIXTURES,
+  ...POOL_FIXTURES,
 };
 
 const prefix = process.argv[2] ?? "";
