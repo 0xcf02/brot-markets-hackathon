@@ -3,10 +3,10 @@
  *          first, then the guard near its line (only past its sample), a dry pipe (the texts that hold leads back, else
  *          the empty queue; never when the queue is unknown or today's cap is reached), investors waiting on a
  *          Croissant, then on a call, leads held back while the queue flows, hot leads, the leakiest step, nothing
- *          sent, and a steady day; a call's step and a reply in the feed's words; and the formats a tile shows. Also
- *          checks that a sample overview passes the schema the page reads with.
- * Version: 0.2.0 (2026-11-03: the dry pipe, the blocked texts, the waiting calls, the feed's call steps)
- * Sprint:  Vitrine, the outreach dashboard (2026-11-02)
+ *          sent, and a steady day; a call's step and a reply in the feed's words; and the formats a tile shows; and
+ *          that a sample overview, with its campaign, passes the page's schema (campaign words: copy-campaign.test.ts).
+ * Version: 0.3.0 (2026-11-07: the overview's campaign; 0.2.0, 2026-11-03: the dry pipe, the waiting calls)
+ * Sprint:  Vitrine, the outreach dashboard (2026-11-02); Vitrine by campaign (2026-11-07)
  */
 import { describe, expect, test } from "bun:test";
 
@@ -37,6 +37,29 @@ const call = { id: 4, slot1: "2026-11-05T17:00:00.000Z", slot2: "2026-11-06T13:3
 const base = (): Overview =>
   OverviewSchema.parse({
     asOf: "2026-11-02T12:00:00.000Z",
+    campaign: {
+      id: 2,
+      slug: "convite",
+      name: "Convite",
+      status: "running",
+      categories: [16, 17, 18],
+      maxTouch: 3,
+      ramp: {
+        start: "2026-11-07",
+        plan: {},
+        step: 100,
+        maxTouch1: 3000,
+        maxTotal: 3000,
+        batchesPerDay: 13,
+        firstHour: 0,
+        lastHour: 23,
+        capDate: null,
+        capToday: null,
+      },
+      reason: null,
+      startedAt: "2026-11-07T12:00:00.000Z",
+      stoppedAt: null,
+    },
     conveyor: { steps: [{ step: "sent", count: 100, base: null }], warm: 0, leakiest: null },
     oven: {
       paused: false,
@@ -44,6 +67,8 @@ const base = (): Overview =>
       pausedAt: null,
       capToday: 2000,
       capSetToday: false,
+      campaignCap: null,
+      masterCap: null,
       sentToday: 700,
       lastBatchAt: null,
       nextBatchAt: null,
@@ -52,6 +77,7 @@ const base = (): Overview =>
       blocked: [],
     },
     days: [],
+    stages: [],
     rates: { categories: [], variants: [], bestCategory: null, bestVariant: null },
     hoursToHot: null,
     hotMeasured: 0,

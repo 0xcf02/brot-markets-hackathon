@@ -5,11 +5,14 @@
  *          the page looked calm); investors waiting on a Croissant, then on a call with Bernardo; leads held back by a
  *          missing text while the queue still flows; hot leads; the leakiest step; else today's count. So the same
  *          numbers always say the same thing, and copy.test.ts holds the order. Split from copy.ts on 2026-11-03.
- * Version: 0.3.0 (2026-11-03: the dry pipe, the texts that hold leads back, the waiting calls; 0.2.0, 2026-11-03:
- *          "Asked" split into Deck and Croissant)
- * Sprint:  Vitrine, the outreach dashboard (2026-11-02)
+ *          Since 0.4.0 a campaign that is not running speaks first (stopped, draft, paused: copy-campaign.ts), and
+ *          the queue's lines speak only for a running one.
+ * Version: 0.4.0 (2026-11-07: the campaign's state first; 0.3.0, 2026-11-03: the dry pipe, the texts that hold
+ *          leads back, the waiting calls; 0.2.0, 2026-11-03: "Asked" split into Deck and Croissant)
+ * Sprint:  Vitrine, the outreach dashboard (2026-11-02); Vitrine by campaign (2026-11-07)
  */
 import { pct, STEP, whole } from "./copy";
+import { campaignLine } from "./copy-campaign";
 import type { Overview } from "./schemas";
 
 export type Pose = "approve" | "deadpan" | "impatient" | "point" | "skeptical" | "sulking" | "tapping" | "tired";
@@ -31,6 +34,8 @@ const waitingLine = (n: number, one: string, many: string) =>
 
 export function bakedSays(o: Overview): Line {
   const { oven, conveyor, counter } = o;
+  const campaign = campaignLine(o.campaign);
+  if (campaign) return campaign;
   if (oven.paused)
     return {
       pose: "sulking",

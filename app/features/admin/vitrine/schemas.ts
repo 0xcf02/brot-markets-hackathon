@@ -5,11 +5,15 @@
  *          strings, rates fractions of 1. A counter lead carries its name, email and X/Telegram handle, so a partner
  *          knows whom to write to (Lucas, 2026-11-02); the feed carries only a code and a category. A null queue or
  *          "due" means the service cannot read brot_due yet: unknown, never zero.
- * Version: 0.3.0 (2026-11-03: Call asked, each step's base, people per rate, the queue, replies, the mailbox and
- *          open call requests)
- * Sprint:  Vitrine, the outreach dashboard (2026-11-02)
+ *          Since 0.4.0 an overview is about one campaign (`campaign`) and carries its stages per touch; the campaign
+ *          shapes are in schemas-campaign.ts.
+ * Version: 0.4.0 (2026-11-07: by campaign, the stages, the day's own caps; 0.3.0, 2026-11-03: Call asked, each
+ *          step's base, people per rate, the queue, replies, the mailbox and open call requests)
+ * Sprint:  Vitrine, the outreach dashboard (2026-11-02); Vitrine by campaign (2026-11-07)
  */
 import { z } from "zod";
+
+import { CampaignSchema, StagesSchema } from "./schemas-campaign";
 
 const count = z.number().int().nonnegative();
 const rate = z.number().min(0).nullable();
@@ -52,6 +56,7 @@ export type Lead = z.infer<typeof LeadSchema>;
 
 export const OverviewSchema = z.object({
   asOf: z.string(),
+  campaign: CampaignSchema,
   conveyor: z.object({
     steps: z.array(z.object({ step: z.enum(STEPS), count, base: z.enum(STEPS).nullable() })),
     warm: count,
@@ -63,6 +68,8 @@ export const OverviewSchema = z.object({
     pausedAt: at,
     capToday: count,
     capSetToday: z.boolean(),
+    campaignCap: count.nullable(),
+    masterCap: count.nullable(),
     sentToday: count,
     lastBatchAt: at,
     nextBatchAt: at,
@@ -78,6 +85,7 @@ export const OverviewSchema = z.object({
     blocked: z.array(z.object({ touch: count, leads: count })).nullable(),
   }),
   days: z.array(z.object({ day: z.string(), sent: count })),
+  stages: StagesSchema,
   rates: z.object({
     categories: z.array(RateSchema),
     variants: z.array(RateSchema),

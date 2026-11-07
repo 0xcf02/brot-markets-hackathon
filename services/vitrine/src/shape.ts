@@ -5,9 +5,10 @@
  *          queue: who is due now and who is held back for lack of an approved text), the rates by category and by
  *          text with the best of each (only past a minimum sample), the median time to hot and the deck's drop-off.
  *          The counter's and the feed's rows are in leads.ts. No I/O here, so the tests cover every number.
- * Version: 0.4.0 (2026-11-03: Call asked, the steps' base, people per rate, the queue; 0.3.0, 2026-11-03: the
- *          conveyor's "Asked" split into Deck and Croissant)
- * Sprint:  Vitrine, the outreach dashboard (2026-11-02)
+ *          Since 0.5.0 the oven's "today" is the campaign's: its ramp, its own cap for the day and the master one.
+ * Version: 0.5.0 (2026-11-07: the campaign's ramp and cap, a next batch only while it runs; 0.4.0, 2026-11-03: Call
+ *          asked, the steps' base, people per rate, the queue; 0.3.0, 2026-11-03: "Asked" split)
+ * Sprint:  Vitrine, the outreach dashboard (2026-11-02); Vitrine by campaign (2026-11-07)
  */
 type Json = Record<string, unknown>;
 
@@ -72,7 +73,11 @@ export function leakiest(steps: readonly Step[]): Name | null {
   return worst;
 }
 
-/** Today's cap, the way brot_claim_batch reads it: the plan's day, or the step ramp; then max_total; then the day's own. */
+/** A day's own cap set by hand for today (the campaign's in its ramp, the master one in settings.sending), else null. */
+export const capSet = (v: Json, today: string): number | null => (v.cap_date === today ? num(v.cap_today) : null);
+
+/** Today's cap, the way brot_claim_campaign reads the campaign's ramp: the plan's day, or the step ramp; then
+ *  max_total; then the campaign's own cap for the day, and the master one. */
 export function capOf(sending: Json, ramp: Json, today: string): number {
   const plan = (ramp.plan ?? {}) as Json;
   const start = typeof ramp.start === "string" ? ramp.start : today;
@@ -80,11 +85,13 @@ export function capOf(sending: Json, ramp: Json, today: string): number {
   const stepped = Math.min(Math.max(day, 0) * num(ramp.step), num(ramp.max_touch1, Infinity));
   const touch1 = plan[today] !== undefined ? num(plan[today]) : stepped;
   let cap = ramp.max_total !== undefined ? num(ramp.max_total) : touch1;
-  if (sending.cap_date === today) cap = Math.min(cap, num(sending.cap_today));
+  for (const own of [capSet(ramp, today), capSet(sending, today)]) if (own !== null) cap = Math.min(cap, own);
   return cap;
 }
 
-export function ovenOf(row: Json, now: Date) {
+/** The oven for one campaign; `running` says whether the campaign itself is on, so a next batch is due only when both
+ *  it and the master switch are. `paused` and its reason are the master switch's. */
+export function ovenOf(row: Json, now: Date, running = true) {
   const sending = (row.sending ?? {}) as Json;
   const guard = (row.guard ?? {}) as Json;
   const ramp = (row.ramp ?? {}) as Json;
@@ -92,7 +99,7 @@ export function ovenOf(row: Json, now: Date) {
   const last = iso(row.last_batch_at);
   const total = num(row.window_total);
   let next: string | null = null;
-  if (!paused && last) {
+  if (!paused && running && last) {
     const at = Math.max(Date.parse(last) + SCHEDULER_MS, now.getTime());
     next = new Date(Math.ceil(at / SCHEDULER_MS) * SCHEDULER_MS).toISOString();
   }
@@ -101,7 +108,9 @@ export function ovenOf(row: Json, now: Date) {
     reason: paused && typeof sending.reason === "string" ? sending.reason : null,
     pausedAt: paused ? iso(sending.at) : null,
     capToday: capOf(sending, ramp, String(row.today)),
-    capSetToday: sending.cap_date === row.today,
+    capSetToday: capSet(ramp, String(row.today)) !== null || capSet(sending, String(row.today)) !== null,
+    campaignCap: capSet(ramp, String(row.today)),
+    masterCap: capSet(sending, String(row.today)),
     sentToday: num(row.sent_today),
     lastBatchAt: last,
     nextBatchAt: next,

@@ -57,10 +57,12 @@ function fake(answer: Answer) {
 }
 
 const OVEN_ROW = { sending: { paused: false }, ramp: { max_total: 2000 }, today: "2026-11-03", sent_today: 40 };
+const CAMPAIGN_ROW = { id: 2, slug: "convite", name: "Convite", status: "running", categories: [16, 17], max_touch: 3 };
 const LEAD = { id: 7, code: "abc123def456", stage: "warm", points: 30, slides: 2, replied: true };
 
 function answers(probe: unknown, over: Partial<Record<"counter" | "calls", Answer>> = {}): Answer {
   return (t) => {
+    if (t.includes("FROM mail_campaigns c")) return [CAMPAIGN_ROW];
     if (t.includes("has_table_privilege")) {
       if (probe instanceof Error) throw probe;
       return [probe];
@@ -79,7 +81,7 @@ function answers(probe: unknown, over: Partial<Record<"counter" | "calls", Answe
 describe("overview's guarded reads", () => {
   test("without the grants, nothing reads call_requests or brot_due, and the page parses", async () => {
     const { src, texts } = fake(answers({ calls: false, due: false }));
-    const o = OverviewSchema.parse(await overview(src, new Date("2026-11-03T12:00:00Z")));
+    const o = OverviewSchema.parse(await overview(src, null, new Date("2026-11-03T12:00:00Z")));
     expect(texts.filter((t) => /FROM call_requests|JOIN call_requests|FROM brot_due/.test(t))).toEqual([]);
     expect(o.oven).toMatchObject({ due: null, blocked: null, capToday: 2000, sentToday: 40 });
     expect(o.counter[0]).toMatchObject({ id: 7, replied: true, call: null });
