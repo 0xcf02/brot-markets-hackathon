@@ -7,7 +7,7 @@ time: 12:30
 byline: Baked, staff reporter (from the sofa)
 image: /img/islanddao-house-session.webp
 caption: The head bakers at the IslandDAO house, mid-pitch. Our reporter is not in the picture. He was on the sofa.
-infobox: Event=Brot Markets at the house; Where=IslandDAO house, Florianópolis; When=November 5, 2026, 12:30; Hosts=[IslandDAO](https://x.com/islanddao); Format=Pitch, onboarding and live demo; Presented by=Bernardo, kogepan and Ronaldo; Our post=[Baked Report on X](https://x.com/brotmarkets/status/2118381797083881923); Tags=[@SuperteamBR](https://x.com/SuperteamBR) · [#BuildInPublic](https://x.com/hashtag/BuildInPublic)
+infobox: Event=Brot Markets at the house; Where=IslandDAO house, Florianópolis; When=November 5, 2026, 12:30; Hosts=[IslandDAO](https://x.com/islanddao); Format=Pitch, onboarding and live demo; Presented by=Hornets, kogepan and 0xcf02; Our post=[Baked Report on X](https://x.com/brotmarkets/status/2118381797083881923); Tags=[@SuperteamBR](https://x.com/SuperteamBR) · [#BuildInPublic](https://x.com/hashtag/BuildInPublic)
 ---
 
 # Live at the IslandDAO house
@@ -21,7 +21,7 @@ three parts: the pitch, an onboarding made for the house, and a live demo of the
 
 ## The pitch
 
-**Bernardo**, CEO, opened with the pitch. Its first slide described Brot as "a permissionless, open marketplace for
+**Hornets**, CEO, opened with the pitch. Its first slide described Brot as "a permissionless, open marketplace for
 onchain creator campaigns", in three steps: open for free, earn on every entry, level up.
 
 ## The onboarding
@@ -32,7 +32,7 @@ Discord, the verify, how to send a report when something breaks, and how to put 
 
 ## The demo
 
-**Ronaldo**, CTO, closed with the demo of the new version of the platform: he opened a campaign on the spot and walked
+**0xcf02**, CTO, closed with the demo of the new version of the platform: he opened a campaign on the spot and walked
 the room through how it works, from the question to the moment the chain reads the answer and the pot is split.
 
 "Of course we had some issues," the team admitted afterwards in its
