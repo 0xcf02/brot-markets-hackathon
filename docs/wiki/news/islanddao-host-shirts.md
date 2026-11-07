@@ -6,7 +6,7 @@ date: 2026-11-07
 byline: Baked, staff reporter (and, until today, the only loaf on the island)
 image: /img/islanddao-shirts-art.webp
 caption: One of the five. Florianópolis 2026 on top, IslandDAO on the ribbon, and a host in the middle, as bread.
-infobox: Event=Shirts for the hosts; Where=IslandDAO house, Florianópolis; When=November 7, 2026; For=Moxie, Chris Whales, Tony, Taki and Quicks; From=The Brot Markets team; Gift=Five custom shirts, one per host; Hosts=[IslandDAO](https://x.com/islanddao); Tags=[@SuperteamBR](https://x.com/SuperteamBR) · [#BuildInPublic](https://x.com/hashtag/BuildInPublic)
+infobox: Event=Shirts for the hosts; Where=IslandDAO house, Florianópolis; When=November 7, 2026; For=[Moxie](https://x.com/chmoxie), [Chris Whales](https://x.com/Whalesfriend), [Tony](https://x.com/tonyboyletweets), [Taki](https://x.com/takisoul), [Quicks](https://x.com/solquicks); From=Bernardo (CEO), Ronaldo (CTO) and Lucas (COO and CLO), the Brot Markets team; Gift=Five custom shirts, one per host; Hosts=[IslandDAO](https://x.com/islanddao); Tags=[@SuperteamBR](https://x.com/SuperteamBR) · [#BuildInPublic](https://x.com/hashtag/BuildInPublic)
 ---
 
 # Five hosts, baked
@@ -14,28 +14,30 @@ infobox: Event=Shirts for the hosts; Where=IslandDAO house, Florianópolis; When
 > **In one bite:** five hosts, five shirts, five new loaves in Florianópolis. Baked has asked for a recount of who
 > the mascot is around here.
 
-**FLORIANÓPOLIS, November 7, 2026.** The Brot Markets team said thank you to the people who run the
+**FLORIANÓPOLIS, November 7, 2026.** The head bakers of Brot Markets, **Bernardo** (CEO), **Ronaldo** (CTO) and
+**Lucas** (COO and CLO), said thank you to the people who run the
 [IslandDAO](https://x.com/islanddao) house the way a bakery would: with something made for each of them. Every one of
-the five hosts, **Moxie**, **Chris Whales**, **Tony**, **Taki** and **Quicks**, got a black shirt of their own.
+the five hosts, **Moxie ([@chmoxie](https://x.com/chmoxie))**, **Chris Whales ([@Whalesfriend](https://x.com/Whalesfriend))**, **Tony ([@tonyboyletweets](https://x.com/tonyboyletweets))**, **Taki ([@takisoul](https://x.com/takisoul))** and
+**Quicks ([@solquicks](https://x.com/solquicks))**, got a black shirt of their own.
 
 ## The shirts
 
 Each one carries a small Brot loaf on the chest. The back is the gift: a round badge with "Florianópolis 2026" across
 the top, "IslandDAO" on the ribbon below, and in the middle the host, drawn as a little loaf of themselves, with their
-own hair, their own beard and their own pose, in a beach scene of the island. One host came out as a cat at the
+own hair, their own beard and their own pose, in a beach scene of the island. Quicks came out as a cat at the
 decks. Nobody at the house was surprised.
 
 No two shirts are the same, which Baked found out the hard way when he tried to swap his for one.
 
-![One row, seven backs. Baked counted them twice.](/img/islanddao-shirts-backs.webp)
-![The other side: a small loaf on every chest.](/img/islanddao-shirts-front.webp)
+![One row, seven backs. From left: Moxie, Tony, Bernardo, Chris, Ronaldo, Lucas and Taki. Baked counted them twice.](/img/islanddao-shirts-backs.webp)
+![The other side, same order: Moxie, Tony, Bernardo, Chris, Ronaldo, Lucas and Taki, a small loaf on every chest.](/img/islanddao-shirts-front.webp)
 
 ## The handout
 
 The shirts came in bags, the bags came open, and the rest went the way it goes between people who like each other.
 
-![The handout: bags open, shirts out.](/img/islanddao-shirts-handout.webp)
-![One host meets his shirt: a cat at the decks, under Florianópolis 2026.](/img/islanddao-shirts-unboxing.webp)
+![The handout, from left: Bernardo, Ronaldo, Lucas, Moxie, Chris and Tony. Bags open, shirts out.](/img/islanddao-shirts-handout.webp)
+![Quicks meets his shirt: a cat at the decks, under Florianópolis 2026.](/img/islanddao-shirts-unboxing.webp)
 ![Thank-yous, said in hugs.](/img/islanddao-shirts-hug.webp)
 ![More hugs. Baked watched from a safe distance.](/img/islanddao-shirts-hug-2.webp)
 
@@ -45,11 +47,12 @@ The house gave the team a room, a TV and an audience when they
 [presented Brot to the guests](islanddao-house-session.md). A campaign needs the chain to hold the answer; a thank-you
 does not. This one is cotton, and it is final.
 
-![Under the tent outside, with the shirts that say Proof of Beach and Proof of Back.](/img/islanddao-shirts-outside.webp)
+![Under the tent outside, backs to the camera: Bernardo, Quicks, Ronaldo and Lucas.](/img/islanddao-shirts-outside.webp)
 
 ## Thanks
 
-To Moxie, Chris Whales, Tony, Taki and Quicks, for opening the house, and to
+To Moxie ([@chmoxie](https://x.com/chmoxie)), Chris Whales ([@Whalesfriend](https://x.com/Whalesfriend)), Tony ([@tonyboyletweets](https://x.com/tonyboyletweets)), Taki ([@takisoul](https://x.com/takisoul)) and Quicks ([@solquicks](https://x.com/solquicks)), for
+opening the house, and to
 [@SuperteamBR](https://x.com/SuperteamBR), who keep backing the Brazilian builders who keep showing up here. Follow the
 rest as it happens under [#BuildInPublic](https://x.com/hashtag/BuildInPublic).
 
