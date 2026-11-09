@@ -29,6 +29,7 @@ import { decodeCampaign, type Campaign } from "./accounts";
 import { bytesToHex } from "./bytes";
 import { Outcome, ReaderKind, VoidReason } from "./constants";
 import { readLockedLiquidity, readMint, readStakePool } from "./chain/accounts";
+import { readMirrorDay } from "./chain/checkin-mirror";
 import { curveGraduated, readCurvePool } from "./chain/dbc";
 import { readPriceUpdate } from "./chain/price-update";
 import { searchResolvedEvent, type EventSearch } from "./resolved-event";
@@ -117,6 +118,13 @@ export async function recheck(campaign: Address | string, rpcUrl: string, search
         ...compare(pool.quoteReserve, "quote_reserve", note),
         consistent: inTime === (c.outcome === Outcome.Yes),
       };
+    }
+    case ReaderKind.CheckinMirror: {
+      const day = read ? attempt(() => readMirrorDay(read.owner, read.data, c.deadlineAt)) : null;
+      if (!day) return compare(null, "count", "the record no longer reads as the check-in mirror's");
+      const met = BigInt(day.count) >= c.target;
+      const note = `day ${day.day} counts ${day.count}, copied by Brot's mirror (mainnet time ${day.observedUnix})`;
+      return { ...compare(BigInt(day.count), "count", note), consistent: met === (c.outcome === Outcome.Yes) };
     }
     case ReaderKind.StakePoolTvlAtLeast: {
       const pool = read ? attempt(() => readStakePool(read.owner, read.data)) : null;

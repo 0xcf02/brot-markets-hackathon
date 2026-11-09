@@ -494,6 +494,12 @@ export const BROT_MARKETS_ERROR__ESCROW_RENT_UNAVAILABLE = 0x187f; // 6271
 export const BROT_MARKETS_ERROR__ESCROW_FROZEN = 0x1880; // 6272
 /** VoucherMintMismatch: A USDC voucher is spent only on a campaign of its own mint */
 export const BROT_MARKETS_ERROR__VOUCHER_MINT_MISMATCH = 0x1881; // 6273
+/** MirrorAuthorityMismatch: This record was not written by Brot's check-in mirror key */
+export const BROT_MARKETS_ERROR__MIRROR_AUTHORITY_MISMATCH = 0x188d; // 6285
+/** DeadlineNotDayEnd: A check-in campaign's deadline must be the end of one of the event's days, as the mirror's record counts them */
+export const BROT_MARKETS_ERROR__DEADLINE_NOT_DAY_END = 0x188e; // 6286
+/** MirrorStale: The check-in mirror has not copied mainnet recently enough to open a campaign on it */
+export const BROT_MARKETS_ERROR__MIRROR_STALE = 0x188f; // 6287
 
 export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__ACCOUNT_NOT_EMPTY
@@ -535,6 +541,7 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__CURVE_TOO_SMALL
   | typeof BROT_MARKETS_ERROR__CUTOFF_NOT_FINAL
   | typeof BROT_MARKETS_ERROR__CUTOFF_NOT_MOVABLE
+  | typeof BROT_MARKETS_ERROR__DEADLINE_NOT_DAY_END
   | typeof BROT_MARKETS_ERROR__DUPLICATE_ACCOUNT
   | typeof BROT_MARKETS_ERROR__DUPLICATE_QUESTION
   | typeof BROT_MARKETS_ERROR__DUPLICATE_TEAM_KEY
@@ -604,6 +611,8 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__METRIC_ACCOUNT_MISMATCH
   | typeof BROT_MARKETS_ERROR__MIN_ENTRY_OUT_OF_RANGE
   | typeof BROT_MARKETS_ERROR__MINT_AUTHORITY_LIVE
+  | typeof BROT_MARKETS_ERROR__MIRROR_AUTHORITY_MISMATCH
+  | typeof BROT_MARKETS_ERROR__MIRROR_STALE
   | typeof BROT_MARKETS_ERROR__MISSING_SIGNATURE
   | typeof BROT_MARKETS_ERROR__NO_CREDIT
   | typeof BROT_MARKETS_ERROR__NO_PENDING_ADMIN
@@ -779,6 +788,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__CURVE_TOO_SMALL]: `Row 2: the curve's graduation threshold is below \`DBC_MIN_GRADUATION_LAMPORTS\``,
     [BROT_MARKETS_ERROR__CUTOFF_NOT_FINAL]: `A YES price result is tallied only once its proof is over 60 s old: an earlier proof could still move the cut-off`,
     [BROT_MARKETS_ERROR__CUTOFF_NOT_MOVABLE]: `The proof does not move the cut-off back: not earlier, not a YES price result, or a tally has started`,
+    [BROT_MARKETS_ERROR__DEADLINE_NOT_DAY_END]: `A check-in campaign's deadline must be the end of one of the event's days, as the mirror's record counts them`,
     [BROT_MARKETS_ERROR__DUPLICATE_ACCOUNT]: `The same account was passed in two slots that must differ`,
     [BROT_MARKETS_ERROR__DUPLICATE_QUESTION]: `A campaign with this question is already open`,
     [BROT_MARKETS_ERROR__DUPLICATE_TEAM_KEY]: `The same team key appears twice`,
@@ -848,6 +858,8 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__METRIC_ACCOUNT_MISMATCH]: `Row 2: the metric account is not the one the campaign's parameters name`,
     [BROT_MARKETS_ERROR__MIN_ENTRY_OUT_OF_RANGE]: `\`min_entry_lamports\` is outside its floor and ceiling`,
     [BROT_MARKETS_ERROR__MINT_AUTHORITY_LIVE]: `Row 2: the mint's authority can still mint, so its supply can grow`,
+    [BROT_MARKETS_ERROR__MIRROR_AUTHORITY_MISMATCH]: `This record was not written by Brot's check-in mirror key`,
+    [BROT_MARKETS_ERROR__MIRROR_STALE]: `The check-in mirror has not copied mainnet recently enough to open a campaign on it`,
     [BROT_MARKETS_ERROR__MISSING_SIGNATURE]: `A slot that must sign did not`,
     [BROT_MARKETS_ERROR__NO_CREDIT]: `The creator has no credits record, or no credit of this tier left`,
     [BROT_MARKETS_ERROR__NO_PENDING_ADMIN]: `No admin transfer is pending`,
