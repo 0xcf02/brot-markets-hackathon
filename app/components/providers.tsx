@@ -16,16 +16,17 @@ import { ClusterConnection } from "@/features/wallet/cluster-connection";
 import { registerMwaOnce } from "@/features/wallet/register-mwa";
 import { SolBalanceProvider } from "@/features/wallet/sol-balance-provider";
 import { WalletPickerProvider, siteReconnect } from "@/features/wallet/wallet-picker";
-import { isWebShell, solflareNetworkOf } from "@/features/wallet/web-shell";
+import { mwaOnly, solflareNetworkOf } from "@/features/wallet/web-shell";
 
 /** `curveNames`: the reviewed names of graduation curves, read by the root layout on the server. */
 export function Providers({ children, curveNames }: { children: ReactNode; curveNames: readonly AccountName[] }) {
   // Phantom and Solflare are listed (with an install link when missing), Solflare on the site's network; any other
-  // Wallet Standard wallet (Backpack, ...) is discovered automatically. Inside the Android app only MWA connects. The
-  // anonymous mode's campaign wallet is listed everywhere once /private opens it (features/private-mode).
+  // Wallet Standard wallet (Backpack, ...) is discovered automatically. On Android, in Chrome as inside the Android
+  // app, only MWA connects (web-shell.ts). The anonymous mode's campaign wallet is listed everywhere once /private
+  // opens it (features/private-mode).
   const wallets = useMemo(
     () =>
-      typeof navigator !== "undefined" && isWebShell(navigator.userAgent)
+      typeof navigator !== "undefined" && mwaOnly(navigator.userAgent)
         ? [new CampaignWalletAdapter()]
         : [
             new PhantomWalletAdapter(),
