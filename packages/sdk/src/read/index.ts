@@ -27,6 +27,7 @@ export * from "./quote";
 export * from "./chain/accounts";
 export * from "./chain/dbc";
 export * from "./chain/token-symbol";
+export * from "./chain/token-mint";
 export * from "./chain/epoch";
 export * from "./chain/token-account";
 export * from "./validate/open-campaign";

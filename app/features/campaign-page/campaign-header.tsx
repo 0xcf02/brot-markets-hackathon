@@ -5,11 +5,12 @@
  *          rule, with the moment, folded under "Full rules", who opened it (a link to the opening transaction on
  *          Solscan, once found), and the creator
  *          notice on burn, lock and stake campaigns (BR-26) with the creator's own entry when the creator's wallet has
- *          one. A graduation curve is named by its ticker, never by its address alone (the address is in the proof).
- * Version: 0.3.4 (Sprint 23's scaffold review: the team chip by the creator against the config's team; 0.3.3, the
- *          deadline as a countdown; 0.3.2, the curve's name; 0.3.1, Ronaldo, 2026-10-11: the rule in one line, the
- *          rest folded, the opening linked on Solscan; 0.2.0, the approved prototype's `.cp-head`)
- * Sprint:  11 (site: campaign page and entry); 23
+ *          one. A graduation curve is named by its ticker, never by its address alone; since Sprint 43 by its token's
+ *          label, once read: icon, ticker and mint, copyable, with its explorer link (TokenLabel).
+ * Version: 0.3.5 (Sprint 43: the token's label; 0.3.4, Sprint 23's scaffold review: the team chip by the creator
+ *          against the config's team; 0.3.3, the deadline as a countdown; 0.3.2, the curve's name; 0.3.1, Ronaldo,
+ *          2026-10-11: the rule in one line, the rest folded, the opening linked on Solscan)
+ * Sprint:  11 (site: campaign page and entry); 23; 43
  */
 "use client";
 
@@ -24,6 +25,8 @@ import { solscanTx } from "@/lib/config";
 import { rpc } from "@/lib/rpc";
 import { exactOf, figure, moneyOf } from "@/features/usdc/money";
 import { KINDS } from "@/features/campaigns/card-parts";
+import { TokenLabel } from "@/features/tokens/token-label";
+import type { TokenRef } from "@/features/tokens/token-ref";
 import { CREATOR_NOTICE, KIND_NAME, PAGE, creatorHasEntry, ruleText } from "./copy";
 import { local, priceAsset, stateChip, utc, valueText } from "./format";
 import type { PageData } from "./load";
@@ -31,17 +34,22 @@ import { openingSignature } from "./opening";
 import type { Proof } from "./proof";
 import { RuleLine } from "./rule-line";
 
-/** `accountName`: a graduation curve's name (its ticker with the pool's last characters), in place of the address. */
+/**
+ * `accountName`: a graduation curve's name (its ticker with the mint's last characters), in place of the address;
+ * `token`: its token once read, shown as its label (icon, ticker, mint) in the name's place.
+ */
 export function CampaignHeader({
   data,
   proof,
   sentence,
   accountName = null,
+  token = null,
 }: {
   data: PageData;
   proof: Proof;
   sentence: string;
   accountName?: string | null;
+  token?: TokenRef | null;
 }) {
   const c = data.campaign;
   const name = proof.price?.symbol ?? accountName ?? shortAddress(c.metricAccount);
@@ -91,7 +99,7 @@ export function CampaignHeader({
           <span aria-hidden="true">{KINDS[proof.kind].tile}</span>
           {KIND_NAME[proof.kind]}
         </span>
-        <span className="cp-name">{name}</span>
+        {token ? <TokenLabel token={token} className="cp-name" /> : <span className="cp-name">{name}</span>}
         <span className="cp-state">
           <StateChip state={stateChip(data.view)} />
           {byTeam ? <span className="chip">{PAGE.team}</span> : null}

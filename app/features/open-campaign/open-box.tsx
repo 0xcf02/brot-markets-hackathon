@@ -7,8 +7,9 @@
  *          A prefilled box says so and never signs by itself. Only the verdict of the draft on screen opens the review,
  *          and the box is inert while the opening is prepared. A curve the slot accepted is named by its token's ticker.
  *          A stale SOL/USD price is said with its age; a credit's opening keeps the button on screen (2026-11-05).
- * Version: 0.2.3 (the price's wait and the credit's button; 0.2.2, Sprint 37b: a co-created opening's panel)
- * Sprint:  19 (site: open a campaign); the sixth kind's site; 37b; outside the roadmap, 2026-11-05
+ *          Since Sprint 43 the accepted curve's token shows under its slot as soon as it is read (answer 5).
+ * Version: 0.2.4 (Sprint 43: the token under the slot; 0.2.3, the price's wait and the credit's button)
+ * Sprint:  19 (site: open a campaign); the sixth kind's site; 37b; outside the roadmap, 2026-11-05; 43
  */
 "use client";
 
@@ -17,7 +18,7 @@ import { useMemo } from "react";
 import { Notice } from "@/components/ui/notice";
 import { useInstalledWallet } from "@/features/wallet/use-installed-wallet";
 import { KIND_NAME } from "../campaign-page/copy";
-import { useCurveNames } from "../campaigns/curve-names";
+import { useCurveTokens } from "../campaigns/curve-names";
 import { issuesAt, readyToReview } from "./check";
 import { BOX, KIND_WORDS } from "./copy";
 import { CostSection } from "./cost-section";
@@ -53,8 +54,8 @@ export function OpenBox({ prefill, names }: { prefill: Prefilled; names: KnownNa
   const slot = slotReadOf(draft, box.accounts, box.accountsRead, world?.clock.epoch ?? null);
   // A curve the slot accepted is named by its token's ticker (curve-names.tsx); nothing is read for a refused one.
   const pool = draft.kind === "curve" && slot.status === "read" && slot.state.state === "ok" ? accountOf(draft) : null;
-  const nameOf = useCurveNames(pool ? [pool] : []);
-  const inputs = { draft, check, world, slot, names, wallet, curveName: pool ? nameOf(pool) : null };
+  const curves = useCurveTokens(pool ? [pool] : []);
+  const inputs = { draft, check, world, slot, names, wallet, curveName: pool ? curves.nameOf(pool) : null };
   const facts = previewFacts(inputs);
   const t = templateOf(draft.kind);
   const preparing = flow.flow.step === "preparing";
@@ -149,6 +150,7 @@ export function OpenBox({ prefill, names }: { prefill: Prefilled; names: KnownNa
           epochNow={world?.clock.epoch ?? null}
           entriesClose={facts.entriesClose}
           onCheckAgain={box.refresh}
+          token={pool ? curves.tokenOf(pool) : null}
         />
         <PreviewSection facts={facts} footer={action(false)} />
         <CostSection

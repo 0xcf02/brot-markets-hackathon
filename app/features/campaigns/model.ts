@@ -3,9 +3,9 @@
  *          chance per side (none for an empty pot, L-05), the estimated return per side from the SDK's estimate, the listing
  *          rule (no entry 24 hours after opening leaves the home page), and the ranking groups (two-sided, one-sided, empty).
  *          Pure: it takes the chain's time as an input, so tests need no clock.
- * Version: 0.3.3 (Sprint 34: the campaign's own rates, for the words that state them; 0.3.2, a graduation card's
- *          title names its curve; 0.3.1, the title as a question; 0.3.0, the UI overhaul; 0.2.1, Sprint 13)
- * Sprint:  10 (site: campaign list); 12; 13; 34
+ * Version: 0.3.4 (Sprint 43: a graduation card's token; 0.3.3, Sprint 34: the campaign's own rates; 0.3.2, a
+ *          graduation card's title names its curve; 0.3.1, the title as a question; 0.3.0, the UI overhaul)
+ * Sprint:  10 (site: campaign list); 12; 13; 34; 43
  *
  * Assumption: the estimate uses one SOL on the joining side, as a first baker who is not the first of the campaign
  * (the program's own rules for a join). The campaign's rank is not the indexer's: the indexer (Sprint 08) is not built.
@@ -14,6 +14,7 @@ import { moneyOfApi, type Money } from "../usdc/money";
 import { shownReturnBps, type JoinedPot } from "@brot/sdk/read";
 
 import type { Campaign } from "@/lib/api-client";
+import type { TokenRef } from "../tokens/token-ref";
 import { assetOf, questionOf } from "./sentence";
 import { chipOf, stateLine, type CardChip } from "./state-line";
 
@@ -51,6 +52,8 @@ export type Card = {
   stateLine: string | null;
   /** The UI overhaul: what the card's live line and the home page's proof panel read, and the answer once read. */
   metricAccount: string;
+  /** Sprint 43: the token a graduation card names (icon, ticker, mint), once its pool is read; absent otherwise. */
+  token?: TokenRef | null;
   feedId: string;
   target: bigint | null;
   direction: "Above" | "Below" | "unknown";

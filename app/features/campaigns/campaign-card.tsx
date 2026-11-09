@@ -4,10 +4,10 @@
  *          of the entries with the pot bar, YES and NO shortcuts while entries are open (the button holds only its
  *          side; what 1 SOL returns now, the entry panel's own estimate, sits under it, as in the entry panel), the
  *          line past entries otherwise (Sprint 12), the creator notice on burn, lock and stake campaigns (BR-26, as a
- *          chip with the campaign page's words), the pot, the close and the save.
- * Version: 0.3.1 (the estimate under each side's button; 0.3.0, the UI overhaul: the prototype's card; 0.2.1, Sprint
- *          13's creator notice)
- * Sprint:  10 (site: campaign list); 12; 13; the sixth kind's site
+ *          chip with the campaign page's words), the pot, the close and the save. Since Sprint 43 a graduation card
+ *          names its token under the kind: icon, ticker and mint, copyable, with its explorer link (TokenLabel).
+ * Version: 0.3.2 (Sprint 43: the token's label; 0.3.1, the estimate under each side's button; 0.3.0, the UI overhaul)
+ * Sprint:  10 (site: campaign list); 12; 13; the sixth kind's site; 43
  */
 import Link from "next/link";
 import { AlertTriangle, Bookmark, Check, Clock, X } from "lucide-react";
@@ -17,6 +17,7 @@ import { SplitBar } from "@/components/ui/split-bar";
 import { CREATOR_NOTICE } from "@/features/campaign-page/copy";
 import { PANEL } from "@/features/entry/copy";
 import { perOne } from "@/features/entry/estimate";
+import { TokenLabel } from "@/features/tokens/token-label";
 import { CardChipView, KindTileOf, kindLabel } from "./card-parts";
 import type { Card } from "./model";
 import { ReadLine } from "./read-line";
@@ -89,7 +90,11 @@ export function CampaignCard(props: {
         <KindTileOf card={card} />
         <div className="card-kind">
           <b>{kindLabel(card)}</b>
-          <span>{card.asset ?? `${card.metricAccount.slice(0, 4)}…${card.metricAccount.slice(-4)}`}</span>
+          {card.token ? (
+            <TokenLabel token={card.token} />
+          ) : (
+            <span>{card.asset ?? `${card.metricAccount.slice(0, 4)}…${card.metricAccount.slice(-4)}`}</span>
+          )}
         </div>
         <div className="card-chips">
           <CardChipView chip={card.chip} />

@@ -1,0 +1,16 @@
+/* Purpose: the token beside its ticker (Sprint 43 §7.1; app/features/tokens): the 20 px disc with the ticker's first
+   letter, drawn in CSS so a token with no picture needs nothing more, the picture laid over it once loaded, and the
+   label's line: icon, name, a dot, the mint's links, wrapping on a phone.
+   Version: 0.1.0 (Sprint 43) */
+@layer components {
+.token-icon {
+  position: relative; display: inline-grid; place-items: center; flex: none;
+  width: 20px; height: 20px; border-radius: 999px; overflow: hidden;
+  background: var(--raised); border: 1px solid var(--line-strong); color: var(--dim);
+  font-size: 11px; font-weight: 700; line-height: 1;
+}
+.token-icon img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.token-label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; }
+.token-label-name { font-weight: 700; overflow-wrap: anywhere; }
+.token-label-sep { color: var(--dim); }
+}

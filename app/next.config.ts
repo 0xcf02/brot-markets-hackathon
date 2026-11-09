@@ -8,9 +8,11 @@
  *          And the team's wallets of the admin panel (NEXT_PUBLIC_ADMIN_WALLETS): anything in the list that is not an
  *          address stops the build, without quoting it. With NEXT_PUBLIC_UMAMI_HOST and NEXT_PUBLIC_UMAMI_WEBSITE_ID
  *          (lib/umami.ts), our own Umami may load its script and send to its origin; without them nothing changes.
- * Version: 0.9.0 (our Umami's origin, captação Sprint 4; 0.8.0, the team's wallets; 0.7.0, indexable; 0.6.0, the MWA
- *          socket; 0.5.0, the base path; 0.4.0, A-8's slot)
- * Sprint:  09 (site shell, theme and wallet); the admin panel
+ *          Since Sprint 43 `img-src` names the read API's origin too, for the token pictures it serves
+ *          (`/api/v1/icons/<mint>`): the same origin on v5.brot.markets, that one origin elsewhere, never a wildcard.
+ * Version: 0.10.0 (Sprint 43: the API's origin for pictures; 0.9.0, our Umami's origin; 0.8.0, the team's wallets;
+ *          0.7.0, indexable; 0.6.0, the MWA socket; 0.5.0, the base path; 0.4.0, A-8's slot)
+ * Sprint:  09 (site shell, theme and wallet); the admin panel; 43
  */
 import type { NextConfig } from "next";
 import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_BUILD } from "next/constants";
@@ -83,7 +85,7 @@ const csp = [
   "default-src 'self'",
   ["script-src 'self' 'unsafe-inline'", umamiOrigin].filter(Boolean).join(" "),
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
+  `img-src 'self' data: blob: ${apiOrigin}`,
   "font-src 'self' data:",
   [`connect-src 'self' ${rpcOrigin} ${wsOrigin} ${apiOrigin} ${mwaSocket}`, umamiOrigin].filter(Boolean).join(" "),
   "object-src 'none'",

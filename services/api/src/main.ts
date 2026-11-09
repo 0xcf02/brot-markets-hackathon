@@ -9,9 +9,10 @@
  *          proxy turns into a salted key and never keeps or logs. Since Sprint 38, with API_KEYS_ENABLED=on only, the
  *          keyed API (keyed/routes.ts): keys checked by the ledger at API_LEDGER_URL, proven both ways by
  *          API_KEYS_SECRET_FILE, joins prepared through API_RPC_URL; on, it refuses to start without its settings
- *          (keyed/config.ts); the start line says `keys` true or false.
- * Version: 0.8.1 (Sprint 38's fix round: the keyed settings; 0.8.0, the keyed API; 0.7.1, the tunnel secret)
- * Sprint:  08 (indexer and API, hackathon MVP); 13; 31; 34; 38
+ *          (keyed/config.ts); the start line says `keys` true or false. Since Sprint 43, token pictures go to the icon
+ *          service at API_ICONS_URL (icons-proxy.ts), each request with the same kind of salted client key.
+ * Version: 0.9.0 (Sprint 43: the icons route; 0.8.1, Sprint 38's fix round: the keyed settings; 0.8.0, the keyed API)
+ * Sprint:  08 (indexer and API, hackathon MVP); 13; 31; 34; 38; 43
  *
  * Run: API_RPC_URL=... bun services/api/src/main.ts
  */
@@ -21,6 +22,7 @@ import { loadApiConfig } from "./config";
 import { createCrumbsProxy } from "./crumbs-proxy";
 import { createHidden } from "./hidden";
 import { createHistory } from "./history";
+import { createIconsProxy } from "./icons-proxy";
 import { createIndexerProxy } from "./indexer-proxy";
 import { loadKeyedConfig } from "./keyed/config";
 import { createKeyLedger } from "./keyed/ledger";
@@ -58,6 +60,7 @@ const handle = createHandler(store, {
   now: unixNow,
   entriesSwitch: config.entriesSwitch,
   indexer: createIndexerProxy(config.indexerUrl),
+  icons: createIconsProxy(config.iconsUrl, { trustCf: config.trustCfConnectingIp, tunnelSecret: config.tunnelSecret }),
   labels,
   crumbs: createCrumbsProxy(config.ledgerUrl, {
     trustCf: config.trustCfConnectingIp,
