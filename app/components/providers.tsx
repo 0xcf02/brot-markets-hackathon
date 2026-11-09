@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, type ReactNode } from "react";
-import { ConnectionProvider, WalletProvider } from "@solana/wallet-adapter-react";
+import { ConnectionContext, WalletProvider } from "@solana/wallet-adapter-react";
 import { WalletModalProvider } from "@solana/wallet-adapter-react-ui";
 import { PhantomWalletAdapter } from "@solana/wallet-adapter-phantom";
 import { SolflareWalletAdapter } from "@solana/wallet-adapter-solflare";
@@ -12,6 +12,7 @@ import { ToastProvider } from "@/components/toast";
 import { CLUSTER, RPC_URL } from "@/lib/config";
 import { CurveNamesProvider } from "@/features/campaigns/curve-names";
 import { CampaignWalletAdapter } from "@/features/private-mode/campaign-wallet-adapter";
+import { ClusterConnection } from "@/features/wallet/cluster-connection";
 import { registerMwaOnce } from "@/features/wallet/register-mwa";
 import { SolBalanceProvider } from "@/features/wallet/sol-balance-provider";
 import { WalletPickerProvider, siteReconnect } from "@/features/wallet/wallet-picker";
@@ -42,8 +43,14 @@ export function Providers({ children, curveNames }: { children: ReactNode; curve
       console.warn("MWA not registered:", error instanceof Error ? error.message : "unknown error");
     }
   }, []);
+  // wallet-adapter-react's ConnectionProvider with one change: the connection names the site's cluster to the wallet
+  // adapter, which reads the chain of a send from the RPC URL, and v5's relay URL names none (cluster-connection.ts).
+  const connection = useMemo(
+    () => ({ connection: new ClusterConnection(RPC_URL, CLUSTER, { commitment: "confirmed" }) }),
+    [],
+  );
   return (
-    <ConnectionProvider endpoint={RPC_URL} config={{ commitment: "confirmed" }}>
+    <ConnectionContext.Provider value={connection}>
       {/* A first connection only from the user's "Connect" gesture; after a page load (F5, a new tab, the admin
           sign-in's load) the wallet connected before reconnects silently, until it is disconnected (reconnect.ts). */}
       <WalletProvider wallets={wallets} autoConnect={siteReconnect.shouldReconnect}>
@@ -58,6 +65,6 @@ export function Providers({ children, curveNames }: { children: ReactNode; curve
           </WalletPickerProvider>
         </WalletModalProvider>
       </WalletProvider>
-    </ConnectionProvider>
+    </ConnectionContext.Provider>
   );
 }
