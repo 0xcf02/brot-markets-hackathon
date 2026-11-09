@@ -18,6 +18,9 @@ import { feedSymbol, ReaderKind, shortAddress } from "@brot/sdk/read";
 import { sol4 } from "../entry/amount";
 import { curveName } from "./curve-name";
 
+/** The events Brot's check-in mirror copies, by record (services/checkin-mirror). */
+export const CHECKIN_EVENTS: Record<string, string> = { CUA6UU2zbM9ZZeWyF1nR2uMpG6zEPM4XJ3epsvgQKwWB: "IslandDAO V5" };
+
 export const KIND_LABEL: Record<string, string> = {
   PriceTouch: "Price",
   SupplyAtMost: "Burn",
@@ -25,6 +28,7 @@ export const KIND_LABEL: Record<string, string> = {
   StakePoolTvlAtLeast: "Stake pool",
   StakeAtLeast: "Stake",
   DbcGraduated: "Graduation",
+  CheckinMirror: "Check-ins",
 };
 
 /** The feed's short name ("BTC/USD") from its hex id, or null when the id is not in the pinned list. */
@@ -119,6 +123,14 @@ export function sentenceParts(input: SentenceInput): SentencePart[] {
       const pool = input.metricAccount;
       const curve = { slot: "account" as const, value: pool ? (input.accountName ?? curveName(pool)) : null };
       return ["Meteora launch curve ", curve, " raises its full ", target(solTarget), " SOL"];
+    }
+    case ReaderKind[ReaderKind.CheckinMirror]: {
+      const record = input.metricAccount;
+      const event = {
+        slot: "account" as const,
+        value: record ? (CHECKIN_EVENTS[record] ?? shortAddress(record)) : null,
+      };
+      return ["At least ", target((v) => v.toString()), " people check in at ", event, " that day"];
     }
     default:
       return [`${KIND_LABEL[input.kind] ?? input.kind} campaign `, account];

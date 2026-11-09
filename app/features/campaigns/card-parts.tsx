@@ -18,6 +18,7 @@ export const KINDS: Record<KindName, { label: string; long: string; tile: string
   pool: { label: "Stake pool", long: "Size of a stake pool", tile: "P" },
   stake: { label: "Validator stake", long: "Stake on a validator", tile: "V" },
   curve: { label: "Graduation", long: "A Meteora launch curve fills", tile: "G" },
+  checkins: { label: "Check-ins", long: "People who check in at an event", tile: "C" },
 };
 
 export const kindLabel = (card: Pick<Card, "kind">): string => KINDS[kindName(card)].label;

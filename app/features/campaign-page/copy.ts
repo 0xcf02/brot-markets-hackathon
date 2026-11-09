@@ -21,6 +21,7 @@ export const KIND_NAME: Record<KindName, string> = {
   pool: "Stake pool",
   stake: "Stake",
   curve: "Graduation",
+  checkins: "Check-ins",
 };
 
 /** BR-26, on burn, lock and stake kinds: factual, not alarming. */
@@ -51,6 +52,7 @@ export function ruleText(a: {
     pool: `YES if the stake pool ${a.name} records at least ${a.target} at the start of epoch ${a.epoch}. NO if less. ${EPOCH}`,
     stake: `YES if the vote account ${a.name} has at least ${a.target} of active stake in epoch ${a.epoch}. NO if less. ${EPOCH}`,
     curve: `YES if the Meteora launch curve ${a.name} raises its full ${a.target} and completes by ${a.deadline}. The program reads the second the pool itself stamped, so a curve completed in time is YES even when it is read later; one completed after the deadline is NO. Entries lock the moment the curve completes. ${BOUGHT}`,
+    checkins: `YES if at least ${a.target} people check in at ${a.name} on the day that ends at ${a.deadline}, as Tabi's events program counts them on mainnet. On devnet the count is a copy: Brot's check-in mirror reads mainnet every 30 seconds and writes each day's count, with a digest anyone can check against mainnet, into the record this campaign reads. Entries lock the moment the count reaches the target, or once the mirror has seen the day end. NO if the day ends short of it. If the copy stops for six hours past the deadline, the campaign is voided and every entry refunded.`,
   };
   return `${rules[a.kind]} ${UNREADABLE}`;
 }
@@ -66,12 +68,19 @@ function condition(a: ShortTerms): string {
     pool: `YES if the stake pool ${a.name} holds at least ${a.target} at the start of epoch ${a.epoch}`,
     stake: `YES if the vote account ${a.name} has at least ${a.target} of active stake in epoch ${a.epoch}`,
     curve: `YES if the Meteora launch curve ${a.name} raises its full ${a.target}`,
+    checkins: `YES if at least ${a.target} people check in at ${a.name}`,
   };
   return rules[a.kind];
 }
 
 /** The word before a kind's deadline, for the kinds that have one. */
-const BY: Partial<Record<KindName, string>> = { price: "before", burn: "before", lock: "before", curve: "by" };
+const BY: Partial<Record<KindName, string>> = {
+  price: "before",
+  burn: "before",
+  lock: "before",
+  curve: "by",
+  checkins: "by",
+};
 const OTHERWISE = ". Otherwise NO.";
 
 /**

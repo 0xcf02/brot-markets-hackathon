@@ -35,7 +35,7 @@ import {
 
 import { curveFacts, curveIfReadNow, type CurveFacts } from "./curve";
 
-export type KindName = "price" | "burn" | "lock" | "pool" | "stake" | "curve";
+export type KindName = "price" | "burn" | "lock" | "pool" | "stake" | "curve" | "checkins";
 
 /** The site's name for each reader kind; `curve` is the sixth, a Meteora DBC launch curve's graduation. */
 export const KIND_OF: Record<ReaderKind, KindName> = {
@@ -45,6 +45,7 @@ export const KIND_OF: Record<ReaderKind, KindName> = {
   [ReaderKind.StakePoolTvlAtLeast]: "pool",
   [ReaderKind.StakeAtLeast]: "stake",
   [ReaderKind.DbcGraduated]: "curve",
+  [ReaderKind.CheckinMirror]: "checkins",
 };
 
 /** The site's name for `kind`; throws for a byte no reader has (a program newer than this site). */
@@ -62,6 +63,11 @@ export const READER: Record<KindName, { owner: string; ownerId: string; field: s
   pool: { owner: "SPL Stake Pool", ownerId: STAKE_POOL_PROGRAM_ID, field: "last_epoch_total_lamports (u64)" },
   stake: { owner: "Vote program", ownerId: VOTE_PROGRAM_ID, field: "epoch stake (read by sol_get_epoch_stake)" },
   curve: { owner: "Meteora DBC", ownerId: DBC_PROGRAM_ID, field: "quote_reserve (u64 at byte 240), stage at byte 308" },
+  checkins: {
+    owner: "SPL Record, written by Brot's check-in mirror",
+    ownerId: "recr1L3PCGKLbckBqMNcJhuuyU1zgo8nBhfLVsJNwr5",
+    field: "the day's count (u16), copied from Tabi's events program on mainnet",
+  },
 };
 
 export type PriceFacts = {

@@ -15,6 +15,7 @@ import {
   isRefusal,
   readLockedLiquidity,
   readMint,
+  readMirrorDay,
   readPriceUpdate,
   readStakePool,
   type FetchedAccount,
@@ -31,6 +32,7 @@ export const KIND_NAME: Record<string, KindName> = {
   StakePoolTvlAtLeast: "pool",
   StakeAtLeast: "stake",
   DbcGraduated: "curve",
+  CheckinMirror: "checkins",
 };
 
 export type Reading = {
@@ -75,6 +77,11 @@ export function readingOf(card: Card, account: FetchedAccount | null): Reading |
         // A curve stamped after the deadline completed late: NO (the page, with the chain's clock, uses curveIfReadNow).
         const late = curve.completedAt !== null && card.deadlineAt !== null && curve.completedAt > card.deadlineAt;
         return { value: curve.raised, exponent: 0, ifReadNow: verdict(curve.graduated && !late) };
+      }
+      case "checkins": {
+        if (card.deadlineAt === null) return null;
+        const day = readMirrorDay(account.owner, account.data, BigInt(card.deadlineAt));
+        return { value: BigInt(day.count), exponent: 0, ifReadNow: verdict(BigInt(day.count) >= target) };
       }
       default:
         return null;

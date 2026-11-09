@@ -23,6 +23,7 @@ export const SLICE: Record<KindName, readonly [number, number] | null> = {
   pool: null,
   stake: null,
   curve: [240, 112], // quote_reserve u64 · … · migration_progress u8 at 308 · … · finish_curve_timestamp u64 at 344
+  checkins: null,
 };
 
 /** How to read the fetched bytes, per kind. */
@@ -35,6 +36,8 @@ export const DECODE: Record<KindName, string> = {
     "activatedStake is the vote account's stake this epoch, in lamports; the program reads it with sol_get_epoch_stake.",
   curve:
     "Bytes 0–7: quote_reserve (u64, lamports raised) · byte 68: the stage (0 on the curve, 1 to 3 completed) · 104–111: finish_curve_timestamp (u64, the second it completed).",
+  checkins:
+    "After SPL Record's 33-byte header: byte 96 the mainnet time the mirror last saw (i64); from byte 112, 34 bytes per day, the count (u16) then its SHA-256 digest. `bun services/checkin-mirror/src/verify.ts CYL5Dkz6maPWNNpSCfGtJajvpt8nXcePaMKceiVvgbZr` checks every day against mainnet.",
 };
 
 const cliUrl = (rpcUrl: string, cluster: string) =>
