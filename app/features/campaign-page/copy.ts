@@ -9,6 +9,7 @@
  * Sprint:  11 (site: campaign page and entry); 12
  */
 import { DEVNET_PRICE_CADENCE } from "@/lib/pyth-cadence";
+import { checkinAround, checkinCondition, checkinShort } from "./copy-checkins";
 import type { KindName } from "./proof";
 
 /** The unit a burn or a lock number is read in (the Sprint 19 copy review, M8): the program compares raw values. */
@@ -57,7 +58,16 @@ export function ruleText(a: {
   return `${rules[a.kind]} ${UNREADABLE}`;
 }
 
-type ShortTerms = { kind: KindName; name: string; target: string; below: boolean; deadline: string; epoch: string };
+export type ShortTerms = {
+  kind: KindName;
+  name: string;
+  target: string;
+  below: boolean;
+  deadline: string;
+  epoch: string;
+  /** The check-in kind's day ("Wed 11 Nov"). */
+  day?: string;
+};
 
 /** What decides YES, without the deadline; the epoch kinds name their epoch instead of a deadline. */
 function condition(a: ShortTerms): string {
@@ -68,19 +78,13 @@ function condition(a: ShortTerms): string {
     pool: `YES if the stake pool ${a.name} holds at least ${a.target} at the start of epoch ${a.epoch}`,
     stake: `YES if the vote account ${a.name} has at least ${a.target} of active stake in epoch ${a.epoch}`,
     curve: `YES if the Meteora launch curve ${a.name} raises its full ${a.target}`,
-    checkins: `YES if at least ${a.target} people check in at ${a.name}`,
+    checkins: checkinCondition(a),
   };
   return rules[a.kind];
 }
 
 /** The word before a kind's deadline, for the kinds that have one. */
-const BY: Partial<Record<KindName, string>> = {
-  price: "before",
-  burn: "before",
-  lock: "before",
-  curve: "by",
-  checkins: "by",
-};
+const BY: Partial<Record<KindName, string>> = { price: "before", burn: "before", lock: "before", curve: "by" };
 const OTHERWISE = ". Otherwise NO.";
 
 /**
@@ -88,6 +92,7 @@ const OTHERWISE = ". Otherwise NO.";
  * The whole rule (`ruleText`) stays one click away, under "Full rules".
  */
 export function ruleShort(a: ShortTerms): string {
+  if (a.kind === "checkins") return checkinShort(a);
   return `${condition(a)}${BY[a.kind] ? ` ${BY[a.kind]} ${a.deadline}` : ""}${OTHERWISE}`;
 }
 
@@ -96,6 +101,7 @@ export function ruleShort(a: ShortTerms): string {
  * it. `null` for the epoch kinds, whose line names an epoch, not a deadline.
  */
 export function ruleShortAround(a: ShortTerms): { lead: string; tail: string } | null {
+  if (a.kind === "checkins") return checkinAround(a);
   return BY[a.kind] ? { lead: `${condition(a)} within`, tail: OTHERWISE } : null;
 }
 

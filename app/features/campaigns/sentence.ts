@@ -16,10 +16,8 @@
 import { feedSymbol, ReaderKind, shortAddress } from "@brot/sdk/read";
 
 import { sol4 } from "../entry/amount";
+import { checkinDayText, checkinEventOf } from "./checkin-day";
 import { curveName } from "./curve-name";
-
-/** The events Brot's check-in mirror copies, by record (services/checkin-mirror). */
-export const CHECKIN_EVENTS: Record<string, string> = { CUA6UU2zbM9ZZeWyF1nR2uMpG6zEPM4XJ3epsvgQKwWB: "IslandDAO V5" };
 
 export const KIND_LABEL: Record<string, string> = {
   PriceTouch: "Price",
@@ -85,6 +83,8 @@ export type SentenceInput = {
   epoch?: string | null;
   /** The graduation kind: the curve's name (curve-name.ts), when the caller has read it. */
   accountName?: string | null;
+  /** The check-in kind: the deadline, which names the day asked about ("on Wed 11 Nov"). */
+  deadlineAt?: bigint | null;
 };
 
 /** Template v1 as parts, so the creation box can show its gaps; `sentenceOf` joins the same parts. */
@@ -128,9 +128,16 @@ export function sentenceParts(input: SentenceInput): SentencePart[] {
       const record = input.metricAccount;
       const event = {
         slot: "account" as const,
-        value: record ? (CHECKIN_EVENTS[record] ?? shortAddress(record)) : null,
+        value: record ? (checkinEventOf(record) ?? shortAddress(record)) : null,
       };
-      return ["At least ", target((v) => v.toString()), " people check in at ", event, " that day"];
+      const day = checkinDayText(input.deadlineAt);
+      return [
+        "At least ",
+        target((v) => v.toString()),
+        " people check in at ",
+        event,
+        day ? ` on ${day}` : " that day",
+      ];
     }
     default:
       return [`${KIND_LABEL[input.kind] ?? input.kind} campaign `, account];

@@ -81,7 +81,10 @@ export function readingOf(card: Card, account: FetchedAccount | null): Reading |
       case "checkins": {
         if (card.deadlineAt === null) return null;
         const day = readMirrorDay(account.owner, account.data, BigInt(card.deadlineAt));
-        return { value: BigInt(day.count), exponent: 0, ifReadNow: verdict(BigInt(day.count) >= target) };
+        const count = BigInt(day.count);
+        // NO only once the mirror saw the day end; before it, a count short of the target decides nothing yet.
+        const decided = count >= target || day.observedUnix >= BigInt(card.deadlineAt);
+        return { value: count, exponent: 0, ifReadNow: decided ? verdict(count >= target) : null };
       }
       default:
         return null;

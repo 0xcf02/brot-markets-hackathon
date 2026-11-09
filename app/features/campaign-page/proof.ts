@@ -4,7 +4,7 @@
  *          "if read now". On a price campaign, the price facts the join applies: the price and its confidence, its
  *          publish time and posted slot, its age against the campaign's maximum age (30 s floor, Q4), whether a join
  *          would take it (fresh by time and by slot), and the 1% buffer near the target (question 7).
- * Version: 0.2.0 (the sixth kind: a Meteora DBC curve's raise against its threshold, ./curve.ts)
+ * Version: 0.2.1 (2026-11-09: the seventh kind, a day's check-in count in Brot's copy; 0.2.0, the sixth kind: a Meteora DBC curve's raise against its threshold, ./curve.ts)
  * Sprint:  11 (site: campaign page and entry); the sixth kind's site
  */
 import {
@@ -21,6 +21,7 @@ import {
   PYTH_RECEIVER_ID,
   readLockedLiquidity,
   readMint,
+  readMirrorDay,
   readPriceUpdate,
   readStakePool,
   ReaderKind,
@@ -152,6 +153,13 @@ function read(c: Campaign, kind: KindName, metric: FetchedAccount, chain: ChainT
     case "curve": {
       const curve = curveFacts(metric, c.target);
       return { value: curve.raised, ifReadNow: curveIfReadNow(curve, c.deadlineAt, chain.unixTimestamp), curve };
+    }
+    case "checkins": {
+      // The day's count in Brot's copy: YES once it reaches the target, NO only once the mirror saw the day end.
+      const day = readMirrorDay(metric.owner, metric.data, c.deadlineAt);
+      const count = BigInt(day.count);
+      const decided = count >= c.target || day.observedUnix >= c.deadlineAt;
+      return { value: count, ifReadNow: decided ? verdict(count >= c.target) : null };
     }
     default:
       // The epoch stake is read by a syscall in the measured epoch, not from the vote account's bytes.
