@@ -1,14 +1,14 @@
 /**
- * Purpose: the Android app's WebView is told apart by the marker the web shell appends to its user agent; Android,
- *          in Chrome as in the app, lists only the Mobile Wallet Adapter, and iPhones and desktops keep Phantom and
- *          Solflare; Solflare opens on the site's network (never mainnet-beta for the devnet site, as a tester's
- *          connect did).
- * Version: 0.2.0 (only MWA on Android in any browser, 2026-11-09)
+ * Purpose: the Android app's WebView is told apart by the marker the web shell appends to its user agent; the app
+ *          lists only the Mobile Wallet Adapter; in a browser on Android, Phantom and Solflare are listed and open the
+ *          page inside their apps; iPhones and desktops keep Phantom and Solflare as they were; Solflare opens on the
+ *          site's network (never mainnet-beta for the devnet site, as a tester's connect did).
+ * Version: 0.3.0 (Phantom and Solflare back in Android browsers, 2026-11-09; 0.2.0, only MWA on Android)
  * Sprint:  the Solana Mobile submission (2026-10-15)
  */
 import { describe, expect, test } from "bun:test";
 import { WalletAdapterNetwork } from "@solana/wallet-adapter-base";
-import { isWebShell, mwaOnly, solflareNetworkOf, WEB_SHELL_MARKER } from "./web-shell";
+import { isWebShell, mwaOnly, opensWalletApps, solflareNetworkOf, WEB_SHELL_MARKER } from "./web-shell";
 
 const WEBVIEW =
   "Mozilla/5.0 (Linux; Android 14; Pixel 8 Build/AP2A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 " +
@@ -36,16 +36,30 @@ describe("the Android app's WebView", () => {
 });
 
 describe("only the Mobile Wallet Adapter", () => {
-  test("on Android: in Chrome, with the reduced user agent too, and inside the Android app", () => {
-    expect(mwaOnly(CHROME_ANDROID)).toBe(true);
-    expect(mwaOnly(CHROME_ANDROID_REDUCED)).toBe(true);
+  test("inside the Android app", () => {
     expect(mwaOnly(`${WEBVIEW} ${WEB_SHELL_MARKER}`)).toBe(true);
   });
 
-  test("never on an iPhone, a desktop or the server, where Phantom and Solflare stay listed", () => {
+  test("never in a browser, Android's included, nor on the server: Phantom and Solflare stay listed", () => {
+    expect(mwaOnly(CHROME_ANDROID)).toBe(false);
+    expect(mwaOnly(CHROME_ANDROID_REDUCED)).toBe(false);
     expect(mwaOnly(IPHONE_SAFARI)).toBe(false);
     expect(mwaOnly(DESKTOP_CHROME)).toBe(false);
     expect(mwaOnly("Node.js/24")).toBe(false);
+  });
+});
+
+describe("Phantom and Solflare open their apps", () => {
+  test("in a browser on Android, with the reduced user agent too", () => {
+    expect(opensWalletApps(CHROME_ANDROID)).toBe(true);
+    expect(opensWalletApps(CHROME_ANDROID_REDUCED)).toBe(true);
+  });
+
+  test("not inside the Android app, on an iPhone, a desktop or the server", () => {
+    expect(opensWalletApps(`${WEBVIEW} ${WEB_SHELL_MARKER}`)).toBe(false);
+    expect(opensWalletApps(IPHONE_SAFARI)).toBe(false);
+    expect(opensWalletApps(DESKTOP_CHROME)).toBe(false);
+    expect(opensWalletApps("Node.js/24")).toBe(false);
   });
 });
 
