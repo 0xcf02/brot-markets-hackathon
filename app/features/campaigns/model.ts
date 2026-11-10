@@ -93,7 +93,8 @@ function estimate(c: Campaign, side: "yes" | "no"): bigint | null {
  * card names its curve once the list has read it (curve-names.tsx); until then "Token (…7Dny)".
  */
 export const cardTitle = (
-  card: Pick<Card, "kind" | "direction" | "feedId" | "target" | "priceExponent" | "metricAccount">,
+  card: Pick<Card, "kind" | "direction" | "feedId" | "target" | "priceExponent" | "metricAccount"> &
+    Partial<Pick<Card, "deadlineAt">>,
   accountName?: string,
 ): string =>
   questionOf({
@@ -104,6 +105,7 @@ export const cardTitle = (
     priceExponent: card.priceExponent,
     metricAccount: card.metricAccount,
     accountName,
+    deadlineAt: card.deadlineAt,
   });
 
 export function toCard(c: Campaign, nowUnix: bigint): Card {
@@ -126,6 +128,7 @@ export function toCard(c: Campaign, nowUnix: bigint): Card {
       target: c.target === null ? null : BigInt(c.target),
       priceExponent: c.price_exponent,
       metricAccount: c.metric_account,
+      deadlineAt: c.deadline_at === null ? null : BigInt(c.deadline_at),
     }),
     asset: assetOf(c.feed_id),
     creator: c.creator,

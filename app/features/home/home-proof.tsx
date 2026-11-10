@@ -22,6 +22,7 @@ const FIELD = {
   pool: "Pool total now",
   stake: "Stake",
   curve: "Raised now",
+  checkins: "Checked in that day",
 };
 const short = (address: string) => `${address.slice(0, 4)}…${address.slice(-4)}`;
 

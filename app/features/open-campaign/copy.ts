@@ -59,6 +59,7 @@ export const WHAT = {
     pool: "A stake pool's SOL reaches a target at an epoch's start",
     stake: "A validator's stake reaches a target in an epoch",
     curve: "A Meteora launch curve fills and graduates",
+    checkins: "People check in at an event on one day",
   },
 } as const;
 
@@ -70,6 +71,12 @@ export const KIND_WORDS: Record<KindName, { slot: string | null; owner: string; 
   pool: { slot: "Stake pool", owner: "the SPL Stake Pool program", phrase: "stake pool", unit: "SOL" },
   stake: { slot: "Vote account", owner: "the Vote program", phrase: "vote account", unit: "SOL" },
   curve: { slot: "Meteora DBC pool", owner: "Meteora DBC", phrase: "DBC pool", unit: "SOL" },
+  checkins: {
+    slot: "Check-in record",
+    owner: "SPL Record, by Brot's mirror",
+    phrase: "check-in record",
+    unit: "people",
+  },
 };
 
 export const SLOTS = {
@@ -91,6 +98,7 @@ export const SLOTS = {
     pool: "Target (SOL in the pool)",
     stake: "Target (SOL staked)",
     curve: "Target (the curve's own threshold, in SOL)",
+    checkins: "Target (people who check in that day)",
   },
   targetHelp: {
     price:
@@ -101,6 +109,7 @@ export const SLOTS = {
     stake: "SOL, with a dot for decimals: at most 4 of them. Commas only group thousands.",
     curve:
       "Not typed: a graduation campaign's target is the curve's threshold, read from the pool's config. The curve must be priced in SOL, graduate at 85 SOL or more, and have at least 10% still to raise.",
+    checkins: "A whole number of people, from 1 to 65,535, above today's count.",
   },
   now: (value: string, below: boolean) => `Now ${value}; the target must be ${below ? "below" : "above"} it.`,
   epoch: "Epoch",
@@ -148,6 +157,8 @@ export const PREVIEW = {
       "Anyone can also delegate stake to this validator, and its stakers can take theirs away, before the measured epoch, and the prize you put in goes to the side that was right.",
     curve:
       "YES can be bought by anyone who pays the rest of the curve, and the prize you put in goes to the side that was right.",
+    checkins:
+      "Any approved attendee can check in, and on devnet Brot's mirror key writes the count the program reads, and the prize you put in goes to the side that was right.",
   },
   money: "The money",
   theAsset: "The asset",
