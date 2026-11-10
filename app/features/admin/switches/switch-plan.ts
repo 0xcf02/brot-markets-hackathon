@@ -8,10 +8,10 @@
  *          waiting rollover: deploy/vps/runbooks/switch-fornada.md, docs/audit/THREAT-MODEL.md §7), USDC with no mint
  *          set or, on mainnet, a mint other than Circle's, and the founders' gates, each by its own flag: PriceTouch
  *          before D4 (the Hermes key), CO_CREATOR before the co-creator judge question, StakeAtLeast before its devnet
- *          YES, DbcGraduated before Q7. These guards live in the off-chain tools only: `admin_set_switches` itself
- *          takes any known bit.
- * Version: 0.2.0 (the fix round: the gates' flags named after what they gate, the mainnet USDC mint, the panel's
- *          request from two masks; 0.1.0 was scripts/deploy/switch-names.ts)
+ *          YES, DbcGraduated before Q7; and CheckinMirror on mainnet, ever (a devnet demo: Brot's copy of a mainnet
+ *          count). These guards live in the off-chain tools only: `admin_set_switches` itself takes any known bit.
+ * Version: 0.3.0 (2026-11-09: the seventh kind, `checkin-mirror`, devnet only; 0.2.0, the fix round: the gates'
+ *          flags named after what they gate, the mainnet USDC mint, the panel's request from two masks)
  * Sprint:  37 (V1 switch-on), lane s37c
  */
 import { FEATURES, ReaderKind, USDC_MAINNET_MINT } from "@brot/sdk/read";
@@ -38,6 +38,7 @@ export const KIND_NAMES: Readonly<Record<string, ReaderKind>> = {
   "stake-pool-tvl-at-least": ReaderKind.StakePoolTvlAtLeast,
   "stake-at-least": ReaderKind.StakeAtLeast,
   "dbc-graduated": ReaderKind.DbcGraduated,
+  "checkin-mirror": ReaderKind.CheckinMirror,
 };
 
 /** A switch's runbook, from the repository's root. */
@@ -99,6 +100,8 @@ export function gateProblem(name: string, gates: Gates, chain: ChainFacts): stri
     return "StakeAtLeast (bit 4) opens only after its devnet YES is recorded: pass --stake-at-least-yes-recorded with the record";
   if (name === "dbc-graduated" && !gates.dbcGraduatedApproved)
     return "DbcGraduated (bit 5) waits for the founders' Q7 (deploy/mainnet/HOUSE-SCHEDULE-DRAFT.md): pass --dbc-graduated-approved once answered";
+  if (name === "checkin-mirror" && chain.mainnet)
+    return "CheckinMirror (bit 6) is devnet only: it reads Brot's copy of a mainnet count, and the mainnet build refuses to open it";
   return null;
 }
 

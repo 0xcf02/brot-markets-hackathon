@@ -8855,6 +8855,9 @@
           },
           {
             "name": "DbcGraduated"
+          },
+          {
+            "name": "CheckinMirror"
           }
         ]
       }
@@ -10377,6 +10380,21 @@
       "code": 6273,
       "name": "VoucherMintMismatch",
       "msg": "A USDC voucher is spent only on a campaign of its own mint"
+    },
+    {
+      "code": 6285,
+      "name": "MirrorAuthorityMismatch",
+      "msg": "This record was not written by Brot's check-in mirror key"
+    },
+    {
+      "code": 6286,
+      "name": "DeadlineNotDayEnd",
+      "msg": "A check-in campaign's deadline must be the end of one of the event's days, as the mirror's record counts them"
+    },
+    {
+      "code": 6287,
+      "name": "MirrorStale",
+      "msg": "The check-in mirror has not copied mainnet recently enough to open a campaign on it"
     }
   ],
   "metadata": {

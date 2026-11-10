@@ -9,13 +9,14 @@
  *          its reviewed name or its token's ticker always paired with the pool's last four characters, and without
  *          one "Token (…7Dny)" (curve-name.ts). The creation box at /open writes its preview with this same function,
  *          so the sentence a creator reads is the one every page shows.
- * Version: 0.6.0 (the curve named by its ticker, never by its address alone; 0.5.0, the sixth template: a Meteora
+ * Version: 0.6.1 (2026-11-09: a check-in campaign's final-day question; 0.6.0, the curve named by its ticker, never by its address alone; 0.5.0, the sixth template: a Meteora
  *          launch curve's graduation; 0.4.0, the UI overhaul: "$" before a price in US$, the title as a question)
  * Sprint:  10 (site: campaign list); 19; the sixth kind's site
  */
 import { feedSymbol, ReaderKind, shortAddress } from "@brot/sdk/read";
 
 import { sol4 } from "../entry/amount";
+import { checkinDayText, checkinEventOf, checkinFinalDayQuestion } from "./checkin-day";
 import { curveName } from "./curve-name";
 
 export const KIND_LABEL: Record<string, string> = {
@@ -25,6 +26,7 @@ export const KIND_LABEL: Record<string, string> = {
   StakePoolTvlAtLeast: "Stake pool",
   StakeAtLeast: "Stake",
   DbcGraduated: "Graduation",
+  CheckinMirror: "Check-ins",
 };
 
 /** The feed's short name ("BTC/USD") from its hex id, or null when the id is not in the pinned list. */
@@ -81,6 +83,8 @@ export type SentenceInput = {
   epoch?: string | null;
   /** The graduation kind: the curve's name (curve-name.ts), when the caller has read it. */
   accountName?: string | null;
+  /** The check-in kind: the deadline, which names the day asked about ("on Wed 11 Nov"). */
+  deadlineAt?: bigint | null;
 };
 
 /** Template v1 as parts, so the creation box can show its gaps; `sentenceOf` joins the same parts. */
@@ -120,6 +124,21 @@ export function sentenceParts(input: SentenceInput): SentencePart[] {
       const curve = { slot: "account" as const, value: pool ? (input.accountName ?? curveName(pool)) : null };
       return ["Meteora launch curve ", curve, " raises its full ", target(solTarget), " SOL"];
     }
+    case ReaderKind[ReaderKind.CheckinMirror]: {
+      const record = input.metricAccount;
+      const event = {
+        slot: "account" as const,
+        value: record ? (checkinEventOf(record) ?? shortAddress(record)) : null,
+      };
+      const day = checkinDayText(input.deadlineAt);
+      return [
+        "At least ",
+        target((v) => v.toString()),
+        " people check in at ",
+        event,
+        day ? ` on ${day}` : " that day",
+      ];
+    }
     default:
       return [`${KIND_LABEL[input.kind] ?? input.kind} campaign `, account];
   }
@@ -140,9 +159,14 @@ export function sentenceOf(input: SentenceInput): string {
 
 /**
  * The campaign page's title asks the sentence (Ronaldo, 2026-10-11): "SOL/USD reaches $150?". A campaign outside the
- * templates ("Price campaign 7Avi…HmyE") is a name, not a question, and takes no mark.
+ * templates ("Price campaign 7Avi…HmyE") is a name, not a question, and takes no mark. A check-in campaign on its
+ * event's final day asks the house's question for that day (checkin-day.ts); the rule still states it exactly.
  */
 export function questionOf(input: SentenceInput): string {
+  if (input.kind === ReaderKind[ReaderKind.CheckinMirror] && input.metricAccount && input.target !== null) {
+    const final = checkinFinalDayQuestion(input.metricAccount, input.deadlineAt, input.target);
+    if (final) return final;
+  }
   const parts = sentenceParts(input);
   return joined(parts) + (parts.some((p) => typeof p !== "string" && p.slot === "target") ? "?" : "");
 }

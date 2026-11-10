@@ -71,6 +71,32 @@ describe("campaign head", () => {
     expect(ruleShortAround({ ...terms, kind: "stake" })).toBeNull();
   });
 
+  test("a check-in campaign names its event and its day, and counts down to that day's end", () => {
+    const record = "CUA6UU2zbM9ZZeWyF1nR2uMpG6zEPM4XJ3epsvgQKwWB";
+    const checkins = { kind: "CheckinMirror", direction: "Above", target: "50", priceExponent: 0, feedIdHex: null };
+    expect(questionOf({ ...checkins, metricAccount: record })).toBe(
+      "At least 50 people check in at IslandDAO V5 that day?",
+    );
+    // The event's final day (Wed 11 Nov) asks the house's question; the day before keeps the template's.
+    expect(sentenceOf({ ...checkins, metricAccount: record, deadlineAt: 1794452400n })).toBe(
+      "At least 50 people check in at IslandDAO V5 on Wed 11 Nov",
+    );
+    expect(questionOf({ ...checkins, target: "60", metricAccount: record, deadlineAt: 1794452400n })).toBe(
+      "One last push for the culture! Will we see 60 check-ins on the final day of IslandDAO V5?",
+    );
+    expect(questionOf({ ...checkins, metricAccount: record, deadlineAt: 1794452400n - 86400n })).toBe(
+      "At least 50 people check in at IslandDAO V5 on Tue 10 Nov?",
+    );
+    const day = { ...terms, kind: "checkins" as const, name: "IslandDAO V5", target: "50", day: "Wed 11 Nov" };
+    expect(ruleShort(day)).toBe(
+      `YES if at least 50 people check in at IslandDAO V5 on Wed 11 Nov, the day that ends ${terms.deadline}. Otherwise NO.`,
+    );
+    expect(ruleShortAround(day)).toEqual({
+      lead: "YES if at least 50 people check in at IslandDAO V5 on Wed 11 Nov. The day ends in",
+      tail: ". Otherwise NO.",
+    });
+  });
+
   test("the countdown reads from its largest unit, the rest two digits wide, and never below zero", () => {
     const cases: [bigint, string][] = [
       [-5n, "0s"],
