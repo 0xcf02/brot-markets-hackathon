@@ -34,6 +34,8 @@ export type Campaign = {
   pool_yes: string | null;
   pool_no: string | null;
   prize_lamports: string | null;
+  /** v5: the prizes sponsors added (their pot parts); absent from an older API. */
+  sponsors?: { prize_lamports: string | null } | null;
   entries_close_at: string | null;
   deadline_at: string | null;
   review_ends_at: string | null;
