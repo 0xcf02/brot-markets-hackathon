@@ -2,18 +2,39 @@
  * Purpose: a check-in campaign's words (the seventh kind, CheckinMirror, devnet only): the event a mirror's record
  *          copies, by record address, and the day a deadline closes, as "Wed 11 Nov": the UTC date of the day's start
  *          (`deadline − 86,400`), so an event whose days start after midnight UTC, as IslandDAO V5's at 03:00, reads
- *          its own local date.
- * Version: 0.1.0
+ *          its own local date. An event may also carry the house's question for its final day, reviewed copy in
+ *          this file (never creator-supplied text), which a campaign on that day asks instead of the template's.
+ * Version: 0.2.0 (2026-11-09: the final day's question, Ronaldo's words for IslandDAO V5; 0.1.0, the event and day)
  * Sprint:  the IslandDAO check-in mirror (2026-11-09)
  */
 
+type CheckinEvent = {
+  name: string;
+  /** The end of the event's final day (unix seconds), a campaign deadline. */
+  finalDayEnd?: bigint;
+  /** The question a campaign closing at `finalDayEnd` asks, from its target. */
+  finalDayQuestion?: (target: string) => string;
+};
+
 /** The events Brot's check-in mirror copies, by record (services/checkin-mirror). */
-export const CHECKIN_EVENTS: Readonly<Record<string, string>> = {
-  CUA6UU2zbM9ZZeWyF1nR2uMpG6zEPM4XJ3epsvgQKwWB: "IslandDAO V5",
+export const CHECKIN_EVENTS: Readonly<Record<string, CheckinEvent>> = {
+  CUA6UU2zbM9ZZeWyF1nR2uMpG6zEPM4XJ3epsvgQKwWB: {
+    name: "IslandDAO V5",
+    finalDayEnd: 1_794_452_400n, // Wed 11 Nov 2026 ends (03:00 UTC on the 12th)
+    finalDayQuestion: (target) =>
+      `One last push for the culture! Will we see ${target} check-ins on the final day of IslandDAO V5?`,
+  },
 };
 
 /** The event's name for a mirror's record, or null for a record this site does not know. */
-export const checkinEventOf = (record: string): string | null => CHECKIN_EVENTS[record] ?? null;
+export const checkinEventOf = (record: string): string | null => CHECKIN_EVENTS[record]?.name ?? null;
+
+/** The event's final-day question, when the campaign closes at the end of that day; null otherwise. */
+export function checkinFinalDayQuestion(record: string, deadlineAt: bigint | null | undefined, target: string) {
+  const event = CHECKIN_EVENTS[record];
+  if (!event?.finalDayQuestion || deadlineAt === null || deadlineAt === undefined) return null;
+  return deadlineAt === event.finalDayEnd ? event.finalDayQuestion(target) : null;
+}
 
 const DAY = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 

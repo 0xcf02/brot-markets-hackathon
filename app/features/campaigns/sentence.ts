@@ -9,14 +9,14 @@
  *          its reviewed name or its token's ticker always paired with the pool's last four characters, and without
  *          one "Token (…7Dny)" (curve-name.ts). The creation box at /open writes its preview with this same function,
  *          so the sentence a creator reads is the one every page shows.
- * Version: 0.6.0 (the curve named by its ticker, never by its address alone; 0.5.0, the sixth template: a Meteora
+ * Version: 0.6.1 (2026-11-09: a check-in campaign's final-day question; 0.6.0, the curve named by its ticker, never by its address alone; 0.5.0, the sixth template: a Meteora
  *          launch curve's graduation; 0.4.0, the UI overhaul: "$" before a price in US$, the title as a question)
  * Sprint:  10 (site: campaign list); 19; the sixth kind's site
  */
 import { feedSymbol, ReaderKind, shortAddress } from "@brot/sdk/read";
 
 import { sol4 } from "../entry/amount";
-import { checkinDayText, checkinEventOf } from "./checkin-day";
+import { checkinDayText, checkinEventOf, checkinFinalDayQuestion } from "./checkin-day";
 import { curveName } from "./curve-name";
 
 export const KIND_LABEL: Record<string, string> = {
@@ -159,9 +159,14 @@ export function sentenceOf(input: SentenceInput): string {
 
 /**
  * The campaign page's title asks the sentence (Ronaldo, 2026-10-11): "SOL/USD reaches $150?". A campaign outside the
- * templates ("Price campaign 7Avi…HmyE") is a name, not a question, and takes no mark.
+ * templates ("Price campaign 7Avi…HmyE") is a name, not a question, and takes no mark. A check-in campaign on its
+ * event's final day asks the house's question for that day (checkin-day.ts); the rule still states it exactly.
  */
 export function questionOf(input: SentenceInput): string {
+  if (input.kind === ReaderKind[ReaderKind.CheckinMirror] && input.metricAccount && input.target !== null) {
+    const final = checkinFinalDayQuestion(input.metricAccount, input.deadlineAt, input.target);
+    if (final) return final;
+  }
   const parts = sentenceParts(input);
   return joined(parts) + (parts.some((p) => typeof p !== "string" && p.slot === "target") ? "?" : "");
 }
