@@ -155,7 +155,7 @@ export function CampaignHeader({
       ) : null}
       {checkins ? (
         <p className="cp-by mt-3 flex items-center gap-2">
-          <span>Partnership with</span>
+          <span>This campaign is a partnership with</span>
           <a href="https://www.geckovision.tech/" target="_blank" rel="noreferrer" aria-label="Gecko">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/img/gecko/gecko-logo.svg" alt="Gecko" className="h-6 w-auto" />
