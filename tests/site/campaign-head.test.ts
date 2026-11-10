@@ -84,6 +84,11 @@ describe("campaign head", () => {
     expect(questionOf({ ...checkins, target: "60", metricAccount: record, deadlineAt: 1794452400n })).toBe(
       "One last push for the culture! Will we see 60 check-ins on the final day of IslandDAO V5?",
     );
+    // The mirror's second record of the same event names the same event and asks the same final-day question.
+    const copy2 = "CFBX7LeqXNLzLkVbXERJpeYCEjKJmaLgkC8nS53c4McM";
+    expect(questionOf({ ...checkins, target: "60", metricAccount: copy2, deadlineAt: 1794452400n })).toBe(
+      "One last push for the culture! Will we see 60 check-ins on the final day of IslandDAO V5?",
+    );
     expect(questionOf({ ...checkins, metricAccount: record, deadlineAt: 1794452400n - 86400n })).toBe(
       "At least 50 people check in at IslandDAO V5 on Tue 10 Nov?",
     );
