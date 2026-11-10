@@ -153,6 +153,14 @@ export function CampaignHeader({
           </p>
         </div>
       ) : null}
+      {checkins ? (
+        <p className="cp-by mt-2">
+          Partnership with{" "}
+          <a href="https://www.geckovision.tech/" target="_blank" rel="noreferrer">
+            <b>Gecko</b>
+          </a>
+        </p>
+      ) : null}
     </header>
   );
 }
