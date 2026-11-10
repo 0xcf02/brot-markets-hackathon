@@ -4,11 +4,16 @@
  *          "Links": a link prefills the panel and never signs); the page reads the chain in the browser. Since Sprint
  *          12 it also passes the team's void notes, read here on the server from content/void-log/; since Sprint 13,
  *          whether the team unlisted this campaign after a report (content/unlisted.json, C-10), shown only when the
- *          entry's opening time is this campaign's. Either file failing to read never takes the page down.
- * Version: 0.4.1
- * Sprint:  11 (site: campaign page and entry); 12; 13
+ *          entry's opening time is this campaign's. Either file failing to read never takes the page down. A campaign
+ *          with an event theme (event-theme.ts, by id) gets the event's frame and its own link preview.
+ * Version: 0.5.0
+ * Sprint:  11 (site: campaign page and entry); 12; 13; the IslandDAO theme (2026-11-10)
  */
+import type { Metadata } from "next";
+
 import { CampaignPage } from "@/features/campaign-page/campaign-page";
+import { EventIsland } from "@/features/campaign-page/event-island";
+import { eventThemeOf } from "@/features/campaign-page/event-theme";
 import type { VoidNote } from "@/features/campaign-page/void-note";
 import type { Prefill } from "@/features/entry/entry-panel";
 import { loadVoidLog } from "@/features/record/load-void-log";
@@ -34,6 +39,21 @@ function prefillOf(query: Record<string, string | string[] | undefined>): Prefil
   return { side: side === "yes" || side === "no" ? side : undefined, amount: lamports };
 }
 
+/** The link preview of a themed campaign; every other campaign keeps the site's own. */
+export async function generateMetadata(props: PageProps<"/c/[id]">): Promise<Metadata> {
+  const { id } = await props.params;
+  const theme = eventThemeOf(id);
+  if (!theme) return {};
+  const { title, description, image, width, height } = theme.share;
+  const images = [{ url: image, width, height, alt: title }];
+  return {
+    title: `${title} · Brot Markets`,
+    description,
+    openGraph: { title, description, images, type: "website" },
+    twitter: { card: "summary_large_image", title, description, images: [image] },
+  };
+}
+
 export default async function Page(props: PageProps<"/c/[id]">) {
   const { id } = await props.params;
   const query = await props.searchParams;
@@ -49,9 +69,7 @@ export default async function Page(props: PageProps<"/c/[id]">) {
     ),
   );
   const unlisted = readOr("the unlisted list", null, () => loadUnlisted().find((u) => u.id === id) ?? null);
-  return (
-    <section className="py-2">
-      <CampaignPage idParam={id} prefill={prefillOf(query)} notes={notes} unlisted={unlisted} />
-    </section>
-  );
+  const theme = eventThemeOf(id);
+  const page = <CampaignPage idParam={id} prefill={prefillOf(query)} notes={notes} unlisted={unlisted} />;
+  return <section className="py-2">{theme ? <EventIsland theme={theme}>{page}</EventIsland> : page}</section>;
 }
