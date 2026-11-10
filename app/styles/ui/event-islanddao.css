@@ -1,4 +1,4 @@
-/* Purpose: the IslandDAO theme of one campaign page (IslandDAO V5's final day, /c/12334439866932620845): IslandDAO's
+/* Purpose: the IslandDAO theme of one campaign page (IslandDAO V5's final day, /c/5368792077394394715): IslandDAO's
    deep teal, mint and sand (islanddao.org), its wordmark, a hem of outline palms like the V5 shirt's, and Baked in his
    beach outfit. It applies only while a [data-event-theme="islanddao"] block is on the page (event-island.tsx), through
    :has() on <html>, so the header and footer of that page follow it and every other page keeps the brand's colours.
