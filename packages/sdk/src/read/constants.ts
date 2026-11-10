@@ -133,8 +133,8 @@ export const SECTION_LIMITS = {
   turboFeeBpsMax: 5_000,
   voucherValidity: { min: 86_400, max: 31_536_000 },
   houseShareBpsMax: 200,
-  /** The bits `house_kinds` and `kinds_enabled` may set: one per `ReaderKind`, the six kinds. */
-  knownKindBits: 0b11_1111,
+  /** The bits `house_kinds` and `kinds_enabled` may set: one per `ReaderKind`, the seven kinds. */
+  knownKindBits: 0b111_1111,
 } as const;
 
 /** The sentence template a campaign is rendered with (D-j); the program sets it. */

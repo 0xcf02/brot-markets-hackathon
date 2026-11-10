@@ -103,4 +103,8 @@ export const CODES_V5 = {
   // Sprint 29b's review round: a frozen escrow; a USDC voucher of another mint.
   EscrowFrozen: 6272,
   VoucherMintMismatch: 6273,
+  // The check-in mirror kind (2026-11-06), after the reserved 6274 to 6284.
+  MirrorAuthorityMismatch: 6285,
+  DeadlineNotDayEnd: 6286,
+  MirrorStale: 6287,
 } as const;

@@ -153,9 +153,9 @@ describe("the v2 section setters", () => {
     await expectRefused(w, "eleven sponsors", await I.setLimitsIx(admin, sponsors), "LimitOutOfRange");
     const turbo = { ...DEFAULT_LIMITS, turbo_fee_bps: 5_001 };
     await expectRefused(w, "a Turbo fee above 50%", await I.setLimitsIx(admin, turbo), "LimitOutOfRange");
-    const house = { ...DEFAULT_LIMITS, house_kinds: 1 << 6 };
+    const house = { ...DEFAULT_LIMITS, house_kinds: 1 << 7 };
     await expectRefused(w, "a seventh house kind", await I.setLimitsIx(admin, house), "LimitOutOfRange");
-    const kinds = { ...DEFAULT_SWITCHES, kinds_enabled: 1 << 6 };
+    const kinds = { ...DEFAULT_SWITCHES, kinds_enabled: 1 << 7 };
     await expectRefused(w, "a seventh kind switched on", await I.setSwitchesIx(admin, kinds), "LimitOutOfRange");
     // Sprint 23's scaffold: a feature bit section 6.1 does not name, and a credits ceiling above 1,000.
     const features = { ...DEFAULT_SWITCHES, features_enabled: 1 << 6 };

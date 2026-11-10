@@ -6,7 +6,8 @@
  *          Solscan, once found), and the creator
  *          notice on burn, lock and stake campaigns (BR-26) with the creator's own entry when the creator's wallet has
  *          one. A graduation curve is named by its ticker, never by its address alone (the address is in the proof).
- * Version: 0.3.4 (Sprint 23's scaffold review: the team chip by the creator against the config's team; 0.3.3, the
+ *          A check-in campaign names its event and day, and says unfolded that the count is Brot's copy.
+ * Version: 0.3.5 (2026-11-09: the check-in kind's event, day and copy notice; 0.3.4, Sprint 23's scaffold review: the team chip by the creator against the config's team; 0.3.3, the
  *          deadline as a countdown; 0.3.2, the curve's name; 0.3.1, Ronaldo, 2026-10-11: the rule in one line, the
  *          rest folded, the opening linked on Solscan; 0.2.0, the approved prototype's `.cp-head`)
  * Sprint:  11 (site: campaign page and entry); 23
@@ -15,7 +16,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowLeft, ArrowUpRight, ChevronDown, TriangleAlert } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, ChevronDown, Info, TriangleAlert } from "lucide-react";
 
 import { StateChip } from "@/components/ui/state-chip";
 import { openedByTeam, teamOf } from "@brot/sdk/read";
@@ -24,7 +25,9 @@ import { solscanTx } from "@/lib/config";
 import { rpc } from "@/lib/rpc";
 import { exactOf, figure, moneyOf } from "@/features/usdc/money";
 import { KINDS } from "@/features/campaigns/card-parts";
+import { checkinDayText, checkinEventOf } from "@/features/campaigns/checkin-day";
 import { CREATOR_NOTICE, KIND_NAME, PAGE, creatorHasEntry, ruleText } from "./copy";
+import { CHECKIN_COPY } from "./copy-checkins";
 import { local, priceAsset, stateChip, utc, valueText } from "./format";
 import type { PageData } from "./load";
 import { openingSignature } from "./opening";
@@ -44,7 +47,9 @@ export function CampaignHeader({
   accountName?: string | null;
 }) {
   const c = data.campaign;
-  const name = proof.price?.symbol ?? accountName ?? shortAddress(c.metricAccount);
+  const checkins = proof.kind === "checkins";
+  const event = checkins ? checkinEventOf(c.metricAccount) : null;
+  const name = proof.price?.symbol ?? accountName ?? event ?? shortAddress(c.metricAccount);
   const terms = {
     kind: proof.kind,
     name,
@@ -52,6 +57,7 @@ export function CampaignHeader({
     below: proof.comparator === "≤" && proof.kind === "price",
     deadline: `${utc(c.deadlineAt)} (${local(c.deadlineAt)})`,
     epoch: c.epoch.toString(),
+    day: checkins ? (checkinDayText(c.deadlineAt) ?? undefined) : undefined,
   };
   // The line links the transaction that opened the campaign, once its history names it (opening.ts).
   const [opening, setOpening] = useState<string | null>(null);
@@ -122,6 +128,14 @@ export function CampaignHeader({
           <p>
             <b>{CREATOR_NOTICE}</b>
             {creatorSides ? ` ${creatorHasEntry(creatorSides)}` : null}
+          </p>
+        </div>
+      ) : null}
+      {checkins ? (
+        <div role="note" className="cp-creator mt-3">
+          <Info className="size-4" aria-hidden="true" />
+          <p>
+            <b>{CHECKIN_COPY.title}</b> {CHECKIN_COPY.text}
           </p>
         </div>
       ) : null}

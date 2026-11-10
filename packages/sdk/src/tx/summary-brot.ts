@@ -91,6 +91,9 @@ function what(t: Target, metric: string, exponent: number | undefined): string {
   if (t.kind === ReaderKind.DbcGraduated) {
     return `DbcGraduated of Meteora curve ${metric}: YES if it completes by the deadline (threshold ${formatSol(t.target)} SOL)`;
   }
+  if (t.kind === ReaderKind.CheckinMirror) {
+    return `CheckinMirror of record ${metric}: YES if at least ${t.target} people check in on the day the deadline closes, as Brot's mirror copies it from mainnet`;
+  }
   if (t.kind !== ReaderKind.PriceTouch) {
     const epoch =
       t.kind === ReaderKind.StakePoolTvlAtLeast || t.kind === ReaderKind.StakeAtLeast ? ` in epoch ${t.epoch}` : "";
