@@ -25,6 +25,7 @@ export * from "./chain/price-rules";
 export * from "./chain/entry-price";
 export * from "./quote";
 export * from "./chain/accounts";
+export * from "./chain/checkin-mirror";
 export * from "./chain/dbc";
 export * from "./chain/token-symbol";
 export * from "./chain/epoch";

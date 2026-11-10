@@ -75,6 +75,7 @@ const KINDS = [
   "StakePoolTvlAtLeast",
   "StakeAtLeast",
   "DbcGraduated",
+  "CheckinMirror",
 ];
 
 /** The kinds of a bitmask, one bit per `ReaderKind`, and any bit past them by number, which the program refuses. */
