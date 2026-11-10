@@ -4,7 +4,8 @@
  *          (`deadline − 86,400`), so an event whose days start after midnight UTC, as IslandDAO V5's at 03:00, reads
  *          its own local date. An event may also carry the house's question for its final day, reviewed copy in
  *          this file (never creator-supplied text), which a campaign on that day asks instead of the template's.
- * Version: 0.2.0 (2026-11-09: the final day's question, Ronaldo's words for IslandDAO V5; 0.1.0, the event and day)
+ * Version: 0.3.0 (2026-11-10: the mirror's second record of IslandDAO V5; 0.2.0, the final day's question; 0.1.0,
+ *          the event and day)
  * Sprint:  the IslandDAO check-in mirror (2026-11-09)
  */
 
@@ -16,14 +17,20 @@ type CheckinEvent = {
   finalDayQuestion?: (target: string) => string;
 };
 
-/** The events Brot's check-in mirror copies, by record (services/checkin-mirror). */
+const ISLANDDAO_V5: CheckinEvent = {
+  name: "IslandDAO V5",
+  finalDayEnd: 1_794_452_400n, // Wed 11 Nov 2026 ends (03:00 UTC on the 12th)
+  finalDayQuestion: (target) =>
+    `One last push for the culture! Will we see ${target} check-ins on the final day of IslandDAO V5?`,
+};
+
+/**
+ * The events Brot's check-in mirror copies, by record (services/checkin-mirror). A record copy holds the same bytes
+ * under the same mirror key (MIRROR_RECORD_COPY), so it names the same event.
+ */
 export const CHECKIN_EVENTS: Readonly<Record<string, CheckinEvent>> = {
-  CUA6UU2zbM9ZZeWyF1nR2uMpG6zEPM4XJ3epsvgQKwWB: {
-    name: "IslandDAO V5",
-    finalDayEnd: 1_794_452_400n, // Wed 11 Nov 2026 ends (03:00 UTC on the 12th)
-    finalDayQuestion: (target) =>
-      `One last push for the culture! Will we see ${target} check-ins on the final day of IslandDAO V5?`,
-  },
+  CUA6UU2zbM9ZZeWyF1nR2uMpG6zEPM4XJ3epsvgQKwWB: ISLANDDAO_V5,
+  CFBX7LeqXNLzLkVbXERJpeYCEjKJmaLgkC8nS53c4McM: ISLANDDAO_V5, // copy 2, from 2026-11-10
 };
 
 /** The event's name for a mirror's record, or null for a record this site does not know. */
