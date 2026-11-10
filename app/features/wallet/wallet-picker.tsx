@@ -7,8 +7,10 @@
  *          the wrong network used to look like nothing. On Android the Mobile Wallet Adapter is one of the rows. One
  *          list for the whole site, opened by every Connect. The rows wait for hydration: on the server every adapter
  *          is "Unsupported", so a list built there differed from the browser's first render (React #418) and made the
- *          whole page render again.
- * Version: 0.2.0 (the remembered wallet reconnects after a page load; 0.1.1, the rows after hydration)
+ *          whole page render again. The list steps aside while a wallet connects, so the wallet's own prompt is never
+ *          behind it (picker-shown.ts), and comes back with the reason if the connection fails.
+ * Version: 0.3.0 (steps aside while connecting; 0.2.0, the remembered wallet reconnects after a page load; 0.1.1, the
+ *          rows after hydration)
  * Sprint:  09 (site shell, theme and wallet), in the UI overhaul; the 2026-10-13 hydration fix; 2026-11-03 reconnect
  */
 "use client";
@@ -22,6 +24,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { CampaignWalletName } from "@/features/private-mode/campaign-wallet-adapter";
 import { useIsClient } from "@/lib/use-is-client";
 import { PICKER } from "./copy";
+import { pickerShown } from "./picker-shown";
 import { reconnectPolicy } from "./reconnect";
 
 /** The site's one reconnect policy (providers.tsx passes it to WalletProvider): never the anonymous wallet. */
@@ -48,8 +51,7 @@ export function WalletPickerProvider({ children }: { children: ReactNode }) {
   // The wallet a person picked: `select()` is asynchronous, so the connection starts once it is the selected one.
   const wanted = useRef<string | null>(null);
 
-  const start = (name: string) =>
-    connect().catch((error: unknown) => setFailure(PICKER.failed(name, reasonOf(error))));
+  const start = (name: string) => connect().catch((error: unknown) => setFailure(PICKER.failed(name, reasonOf(error))));
 
   useEffect(() => {
     const name = wanted.current;
@@ -81,7 +83,7 @@ export function WalletPickerProvider({ children }: { children: ReactNode }) {
   return (
     <Picker.Provider value={{ open: () => (setFailure(null), setOpen(true)) }}>
       {children}
-      <Dialog open={open && !connected} title={PICKER.title} onClose={() => setOpen(false)}>
+      <Dialog open={pickerShown({ open, connected, connecting })} title={PICKER.title} onClose={() => setOpen(false)}>
         <div className="stack">
           {rows.map((w) => {
             const usable = w.readyState === WalletReadyState.Installed || w.readyState === WalletReadyState.Loadable;
