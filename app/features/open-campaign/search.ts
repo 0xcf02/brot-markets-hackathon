@@ -2,21 +2,23 @@
  * Purpose: the search behind "What should the chain answer?" (spec 3.12; TP §3.6, the creation box), which completes
  *          what a person types into campaigns the chain can check, like a search bar's suggestions: the pinned Pyth
  *          feeds and content/account-names.json, then the templates whose words match, grouped by kind. It reads a
- *          number as the target ("120000", "120,000", "120k"), a direction ("reach", "touch", "fall", "drop"…) and a
- *          duration ("30 days", "2 weeks"). With the live price of a feed it never offers a target already met (the
- *          program refuses one): a target below the price reads "falls to". An empty box starts with examples a fair
- *          way off the price. Outside the grammar, "we can't check this on-chain" and the three nearest templates.
- *          Pure and local: the query is never sent or stored (D-j); a pick fills only these fields, which the box then
- *          checks like typed ones. A graduation campaign is offered no target: its curve's threshold is its target. A
- *          reviewed curve is found by its ticker with or without its "$" ("brot" finds "$BROT").
- * Version: 0.3.2 (Sprint 34's review: v5's durations, no 3-to-90-day bounds; 0.3.1, reviewed curves; 0.3.0, the
- *          sixth kind; 0.2.0, the UI overhaul: direction, duration, "k", prices)
- * Sprint:  19 (site: open a campaign), in the UI overhaul; the sixth kind's site; 34
+ *          number as the target ("120000", "120,000", "120k"), or a move in percent from the live price ("falls 5%",
+ *          "+10%"; both ways when no direction is said), a direction ("reach", "touch", "fall", "drop"…) and a duration
+ *          ("30 days", "2 weeks", "15 min", "1h"; query-parts.ts). With the live price of a feed it never offers a
+ *          target already met (the program refuses one): a target below the price reads "falls to". An empty box starts
+ *          with examples a fair way off the price. Outside the grammar, "we can't check this on-chain" and the three
+ *          nearest templates. Pure and local: the query is never sent or stored (D-j); a pick fills only these fields,
+ *          which the box then checks like typed ones. A graduation campaign is offered no target: its curve's threshold
+ *          is its target. A reviewed curve is found by its ticker with or without its "$" ("brot" finds "$BROT").
+ * Version: 0.4.0 (the question catalogue: a percent, minutes and hours; 0.3.2, Sprint 34's review: v5's durations,
+ *          no 3-to-90-day bounds; 0.3.1, reviewed curves; 0.3.0, the sixth kind; 0.2.0, the UI overhaul: direction,
+ *          duration, "k", prices)
+ * Sprint:  19 (site: open a campaign), in the UI overhaul; the sixth kind's site; 34; the question catalogue
  */
 import type { KindName } from "../campaign-page/proof";
 import { TEMPLATES } from "./kinds";
 import type { KnownName } from "./names";
-import { linkDays } from "./prefill";
+import { durationIn, numberIn, percentIn, plainPrice } from "./query-parts";
 
 export type Suggestion = {
   kind: KindName;
@@ -29,18 +31,28 @@ export type Suggestion = {
   direction?: "above" | "below";
   /** A deadline this many days from now, when the query says one (from 1, prefill.ts's LINK_DAYS). */
   days?: number;
+  /** A deadline this many seconds from now, when the query says minutes or hours (from 900, v5's floor). */
+  secs?: number;
+  /** The target was read as a move of this many percent from the live price ("falls 5%"). */
+  percent?: number;
   /** The target is a suggestion of ours, not a number the person typed. */
   example?: boolean;
   /** The feed has no fresh, verified price right now: the box will say so. */
   stale?: boolean;
 };
 export type SearchResult = { outside: boolean; items: Suggestion[] };
+type Direction = "above" | "below";
 
 /** A pinned feed; `usable` and `price` (US$) when the box has read it. */
 export type FeedSource = { hex: string; symbol: string; usable?: boolean; price?: number | null };
 export type SearchSources = { feeds: readonly FeedSource[]; names: readonly KnownName[] };
 
-const ALIASES: Record<string, string[]> = { BTC: ["bitcoin"], SOL: ["solana"], ETH: ["ether", "ethereum"] };
+const ALIASES: Record<string, string[]> = {
+  BTC: ["bitcoin"],
+  SOL: ["solana"],
+  ETH: ["ether", "ethereum"],
+  XAU: ["gold"],
+};
 const BELOW = ["fall", "falls", "drop", "drops", "dip", "dips", "below", "under", "down", "sink", "sinks", "crash"];
 const ABOVE = ["reach", "reaches", "touch", "touches", "hit", "hits", "above", "over", "up", "rise", "rises"];
 // Words that join a sentence and name nothing: "in" would find INF/USD and "to" the burn kind's "token".
@@ -65,41 +77,30 @@ function trigrams(text: string): Set<string> {
   return grams;
 }
 
-/** "30 days", "30d", "2 weeks", "1 month": the deadline in days, from 1 (LINK_DAYS: no v5 maximum); and the rest. */
-function daysIn(query: string): { days?: number; rest: string } {
-  const m = /(\d+)\s*(d|days?|w|weeks?|mo|months?)\b/.exec(query);
-  if (!m) return { rest: query };
-  const per = m[2].startsWith("w") ? 7 : m[2].startsWith("mo") ? 30 : 1;
-  const days = linkDays(Number(m[1]) * per);
-  return { days, rest: query.slice(0, m.index) + query.slice(m.index + m[0].length) };
-}
+/** A round example target a fair way off the price, so a fresh draft is never decided at birth (the prototype's). */
+const exampleTarget = (price: number, direction: Direction) =>
+  plainPrice(price * (direction === "below" ? 0.85 : 1.25), 2);
 
 /**
- * A plain number in the query ("120000", "120,000", "0.5", "120k", "2m"), for the target field. A comma only groups
- * thousands, as in the field itself: "0,5" suggests no target rather than 5 (the Sprint 19 adversarial review, M5).
+ * A move in percent from the live price ("SOL falls 5%"): the target the price would touch, to five significant digits
+ * rounded away from the price, both ways unless a direction or a sign was typed. Without a price read, the direction
+ * only; a fall of 100% or more names no price at all. The program still checks its 1% minimum distance
+ * (`MIN_DISTANCE_BPS_PRICE`).
  */
-function numberIn(query: string): string | undefined {
-  const match = /\d[\d,]*(?:\.\d+)?(\s*[km]\b)?/.exec(query);
-  if (!match) return undefined;
-  const typed = match[0].replace(/\s*[km]$/, "").replace(/,+$/, "");
-  if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(typed)) return undefined;
-  const plain = typed.replace(/,/g, "");
-  if (!match[1]) return plain;
-  const [whole, frac = ""] = plain.split(".");
-  const zeros = match[1].trim() === "k" ? 3 : 6;
-  if (frac.length > zeros) return undefined;
-  return BigInt(whole + frac.padEnd(zeros, "0")).toString();
-}
-
-/** A round example target a fair way off the price, so a fresh draft is never decided at birth (the prototype's). */
-function exampleTarget(price: number, direction: "above" | "below"): string {
-  const value = Number((price * (direction === "below" ? 0.85 : 1.25)).toPrecision(2));
-  // Under 1e-6 JavaScript writes "1.5e-7", which the target field refuses: written out instead.
-  return value >= 1e-6 ? String(value) : value.toFixed(Math.min(20, 1 - Math.floor(Math.log10(value))));
+function movedBy(f: FeedSource, pct: number, said: Direction | undefined): Suggestion[] {
+  const base: Suggestion = { kind: "price", feedHex: f.hex, feedSymbol: f.symbol, percent: pct };
+  const ways: Direction[] = said ? [said] : ["above", "below"];
+  const price = f.usable !== false && f.price != null && f.price > 0 ? f.price : null;
+  return ways.map((direction) => {
+    if (f.usable === false) return { ...base, direction, stale: true };
+    const factor = direction === "below" ? 1 - pct / 100 : 1 + pct / 100;
+    if (price === null || factor <= 0) return { ...base, direction };
+    return { ...base, direction, target: plainPrice(price * factor, 5, direction === "below" ? "down" : "up") };
+  });
 }
 
 /** One feed's suggestion: the person's number and direction, or our example; never a target already met. */
-function feedSuggestion(f: FeedSource, target: string | undefined, said: "above" | "below" | undefined): Suggestion {
+function feedSuggestion(f: FeedSource, target: string | undefined, said: Direction | undefined): Suggestion {
   const base: Suggestion = { kind: "price", feedHex: f.hex, feedSymbol: f.symbol };
   if (f.usable === false) return { ...base, target, direction: said, stale: true };
   const price = f.price != null && f.price > 0 ? f.price : null;
@@ -124,27 +125,33 @@ export function search(query: string, sources: SearchSources, limit = 12): Searc
       outside: false,
       items: [...fresh.slice(0, 3).map((f) => feedSuggestion(f, undefined, undefined)), ...allKinds()],
     };
-  const { days, rest } = daysIn(q);
-  const target = numberIn(rest);
+  const { days, secs, rest: undated } = durationIn(q);
+  const { pct, sign, rest } = percentIn(undated);
+  // A percent names the target from the price: no other number in the query is one.
+  const target = pct === undefined ? numberIn(rest) : undefined;
   /** The query's number as a kind's target: a curve's is its threshold, never typed. */
   const kindTarget = (kind: KindName) => (kind === "curve" ? undefined : target);
   const words = rest.split(/[^a-z0-9$]+/).filter((w) => w.length > 1 && !/^\d/.test(w) && !STOP.includes(w));
-  const said = words.some((w) => BELOW.includes(w))
-    ? "below"
-    : words.some((w) => ABOVE.includes(w))
-      ? "above"
-      : undefined;
+  const said: Direction | undefined =
+    sign === "-" || words.some((w) => BELOW.includes(w))
+      ? "below"
+      : sign === "+" || words.some((w) => ABOVE.includes(w))
+        ? "above"
+        : undefined;
   const hit = (keys: string[]) =>
     words.some((w) => keys.some((k) => k.startsWith(w) || (w.length > 3 && w.startsWith(k))));
   const items: Suggestion[] = [];
   for (const feed of sources.feeds) {
     const asset = feed.symbol.split("/")[0];
     const keys = [asset.toLowerCase(), feed.symbol.toLowerCase(), ...(ALIASES[asset] ?? [])];
-    if (hit(keys)) items.push(feedSuggestion(feed, target, said));
+    if (hit(keys)) items.push(...(pct === undefined ? [feedSuggestion(feed, target, said)] : movedBy(feed, pct, said)));
   }
   // A price word or a bare number, and no asset: the fresh feeds whose price is near the number, closest first.
   const priceWords = hit([...(TEMPLATES.find((t) => t.kind === "price")?.words ?? [])]) || said !== undefined;
-  if (!items.some((it) => it.kind === "price") && (priceWords || (target && words.length === 0))) {
+  const bare = words.length === 0 && (target !== undefined || pct !== undefined);
+  if (!items.some((it) => it.kind === "price") && pct !== undefined && (priceWords || bare)) {
+    for (const f of fresh.slice(0, 3)) items.push(...movedBy(f, pct, said));
+  } else if (!items.some((it) => it.kind === "price") && (priceWords || bare)) {
     const near = fresh
       .filter((f) => !target || (Number(target) > f.price! / 3 && Number(target) < f.price! * 3))
       .sort((a, b) =>
@@ -166,7 +173,8 @@ export function search(query: string, sources: SearchSources, limit = 12): Searc
     const typed = t.kind === "price" ? undefined : kindTarget(t.kind);
     if (!named && hit([...t.words])) items.push({ kind: t.kind, target: typed });
   }
-  const withDays = (list: Suggestion[]) => (days ? list.map((it) => ({ ...it, days })) : list);
+  const withDays = (list: Suggestion[]) =>
+    days ? list.map((it) => ({ ...it, days })) : secs ? list.map((it) => ({ ...it, secs })) : list;
   if (items.length > 0) return { outside: false, items: withDays(grouped(items.slice(0, limit))) };
   if (q.length < 3) return { outside: false, items: allKinds() };
   const grams = trigrams(q);

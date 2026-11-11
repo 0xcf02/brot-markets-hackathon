@@ -17,6 +17,7 @@ import {
   configAddress,
   curveConfigOf,
   decodeGlobalConfig,
+  feedLabel,
   feedsOf,
   fetchRaw,
   fetchRawMany,
@@ -61,7 +62,7 @@ function listedFeeds() {
   feedAddresses ??= Promise.all(
     feedsOf(FEED_CLUSTER).map(async ([hex, symbol]) => ({
       hex,
-      symbol: symbol.replace(/^Crypto\./, ""),
+      symbol: feedLabel(symbol),
       address: await sponsoredPriceAddress(hex),
     })),
   );

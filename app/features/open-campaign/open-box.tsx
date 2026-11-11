@@ -8,7 +8,8 @@
  *          and the box is inert while the opening is prepared. A curve the slot accepted is named by its token's ticker.
  *          A stale SOL/USD price is said with its age; a credit's opening keeps the button on screen (2026-11-05) and,
  *          once it opened, goes to the campaign's page.
- * Version: 0.2.4 (a credit opening goes to its page; 0.2.3, the price's wait and the credit's button)
+ * Version: 0.2.5 (a search's minutes or hours fill the deadline; 0.2.4, a credit opening goes to its page; 0.2.3,
+ *          the price's wait and the credit's button)
  * Sprint:  19 (site: open a campaign); the sixth kind's site; 37b; outside the roadmap, 2026-11-05
  */
 "use client";
@@ -77,7 +78,7 @@ export function OpenBox({ prefill, names }: { prefill: Prefilled; names: KnownNa
       account: s.kind === "price" ? "" : (s.account ?? (s.kind === d.kind ? d.account : "")),
       target: s.target ?? "",
       direction: s.direction ?? d.direction,
-      deadline: s.days ? { days: s.days } : d.deadline,
+      deadline: s.days ? { days: s.days } : s.secs ? { secs: s.secs } : d.deadline,
     }));
   const creditOpen = (
     <CreditOpen

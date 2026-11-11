@@ -13,6 +13,7 @@ import {
   DAMM_V2_PROGRAM_ID,
   DBC_PROGRAM_ID,
   Direction,
+  feedLabel,
   feedSymbol,
   isRefusal,
   joinBufferRefuses,
@@ -109,8 +110,9 @@ const verdict = (yes: boolean): "YES" | "NO" => (yes ? "YES" : "NO");
 function priceProof(c: Campaign, metric: FetchedAccount, chain: ChainTime): Partial<Proof> {
   const reading = readPriceUpdate(metric.owner, metric.data, bytesToHex(c.feedId));
   const fresh = publishedWithin(reading, chain.unixTimestamp, c.maxAge) && postedWithin(reading, chain.slot, c.maxAge);
+  const symbol = feedSymbol(bytesToHex(c.feedId));
   const price: PriceFacts = {
-    symbol: feedSymbol(bytesToHex(c.feedId))?.replace(/^Crypto\./, "") ?? null,
+    symbol: symbol ? feedLabel(symbol) : null,
     price: reading.price,
     conf: reading.conf,
     exponent: reading.exponent,

@@ -13,7 +13,7 @@
  *          launch curve's graduation; 0.4.0, the UI overhaul: "$" before a price in US$, the title as a question)
  * Sprint:  10 (site: campaign list); 19; the sixth kind's site
  */
-import { feedSymbol, ReaderKind, shortAddress } from "@brot/sdk/read";
+import { feedLabel, feedSymbol, ReaderKind, shortAddress } from "@brot/sdk/read";
 
 import { sol4 } from "../entry/amount";
 import { checkinDayText, checkinEventOf, checkinFinalDayQuestion } from "./checkin-day";
@@ -32,7 +32,7 @@ export const KIND_LABEL: Record<string, string> = {
 /** The feed's short name ("BTC/USD") from its hex id, or null when the id is not in the pinned list. */
 export function assetOf(feedIdHex: string): string | null {
   const symbol = feedSymbol(feedIdHex);
-  return symbol ? symbol.replace(/^Crypto\./, "") : null;
+  return symbol ? feedLabel(symbol) : null;
 }
 
 /**
