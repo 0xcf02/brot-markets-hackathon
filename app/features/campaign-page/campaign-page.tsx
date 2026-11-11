@@ -52,6 +52,7 @@ const sentenceInput = (data: PageData, accountName: string | null): SentenceInpu
   metricAccount: data.campaign.metricAccount,
   epoch: data.campaign.epoch.toString(),
   accountName,
+  deadlineAt: data.campaign.deadlineAt,
 });
 
 /** A graduation campaign's pool, whose token's ticker names the curve (curve-names.tsx); `null` for the other kinds. */
@@ -130,14 +131,7 @@ export function CampaignPage({
       />
     ),
     sponsors: (
-      <SponsorPanel
-        key="sponsors"
-        data={data}
-        read={sponsorRead}
-        wallet={wallet}
-        question={question}
-        onSent={landed}
-      />
+      <SponsorPanel key="sponsors" data={data} read={sponsorRead} wallet={wallet} question={question} onSent={landed} />
     ),
     cancel: <SideExtras key="cancel" data={data} wallet={wallet} onSent={landed} />,
     recheck: <RecheckPanel key="recheck" data={data} proof={proof} />,

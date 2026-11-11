@@ -22,6 +22,7 @@ export enum ReaderKind {
   StakePoolTvlAtLeast,
   StakeAtLeast,
   DbcGraduated,
+  CheckinMirror,
 }
 
 export type ReaderKindArgs = ReaderKind;

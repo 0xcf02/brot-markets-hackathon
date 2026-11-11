@@ -7,12 +7,13 @@
  *          sentence's fields, so the screen names a graduation curve by its ticker once read (curve-names.tsx), and
  *          the campaign's pot as its account holds it, and for its creator what opening cost and the next moment a
  *          live campaign waits for (clock.ts), for "My campaigns" (features/my-campaigns).
- *          Since Sprint 34 the sides carry the part a voucher paid, kept apart from the baker's own SOL.
- * Version: 0.3.3 (Sprint 43: a graduation row's token; 0.3.2, Sprint 34: the voucher's part; 0.3.1, the team flag
- *          against the config's team; 0.3.0, the opening's cost and the countdown; 0.2.0, the pot and the team flag)
+ *          Since Sprint 34 the sides carry the part a voucher paid; a closed row's currency comes from the history (F1c).
+ * Version: 0.3.4 (Sprint 43: a graduation row's token; 0.3.3, USDC on devnet: a closed USDC row in USDC; 0.3.2,
+ *          Sprint 34: the voucher's part; 0.3.1, the team flag against the config's team; 0.3.0, the opening's cost
+ *          and the countdown; 0.2.0, the pot and the team flag)
  * Sprint:  12 (site: my entries and campaign states); the sixth kind's site; 23; 34; 43
  */
-import { bytesToHex, Direction, openedByTeam, ReaderKind, type DecodedEvent } from "@brot/sdk/read";
+import { bytesToHex, Currency, Direction, openedByTeam, ReaderKind, type DecodedEvent } from "@brot/sdk/read";
 import { moneyOf, type Money } from "../usdc/money";
 
 import { sentenceOf, type SentenceInput } from "../campaigns/sentence";
@@ -61,7 +62,13 @@ export type Pot = { yes: bigint; no: bigint; prize: bigint; shareBps: number };
 
 /** `now` is the chain's Unix time at the read (A-7), for countdowns and the periods of "My campaigns". */
 /** `received` and `waiting` are SOL's alone; a USDC campaign's are `usdc`'s, never summed with them (37b, FD 2026-10-31). */
-export type Summary = { rows: Row[]; received: bigint; waiting: bigint; usdc: { received: bigint; waiting: bigint }; now: bigint };
+export type Summary = {
+  rows: Row[];
+  received: bigint;
+  waiting: bigint;
+  usdc: { received: bigint; waiting: bigint };
+  now: bigint;
+};
 
 type Opened = Extract<DecodedEvent, { name: "CampaignOpened" }>;
 
@@ -90,6 +97,7 @@ function rowOf(
   chainTime: MyEntriesData["chain"],
   paidAtClose: ReadonlyMap<string, bigint>,
   team: readonly string[] = [],
+  inUsdc = false,
 ): Row {
   const received = receivedBy(wallet, events, paidAtClose).byCampaign.get(read.address) ?? NOTHING;
   const put = putBy(wallet, events).get(read.address);
@@ -102,8 +110,17 @@ function rowOf(
   const c = read.campaign;
   const isCreator = (c?.creator ?? opened?.data.creator) === wallet;
   const sentence = sentenceInputOf(read, opened);
-  const money = moneyOf(c?.currency ?? opened?.data.currency ?? 0); // Sprint 37b: the row's currency
-  const base = { campaign: read.address, title: titleOf(read.address, sentence), sentence, sides, received, isCreator, money };
+  // The row's currency (37b); once closed, a baker's history alone says it (F1c: usdc-in-tx.ts).
+  const money = moneyOf(c?.currency ?? opened?.data.currency ?? (inUsdc ? Currency.Usdc : Currency.Sol));
+  const base = {
+    campaign: read.address,
+    title: titleOf(read.address, sentence),
+    sentence,
+    sides,
+    received,
+    isCreator,
+    money,
+  };
   if (!c || !read.view) {
     const payout: YourPayout = received.entrySettled
       ? { kind: "received", amount: received.asBaker }
@@ -161,17 +178,19 @@ function waitingIn(r: Row): bigint {
   return entry + shareOwed + prize;
 }
 
-/** The wallet's rows, newest activity first, with the totals received and waiting. */
+/** The wallet's rows, newest activity first, with the totals received and waiting; `usdc`: the history's (F1c). */
 export function myEntries(
   wallet: string,
   data: MyEntriesData,
   events: DecodedEvent[],
   paidAtClose: ReadonlyMap<string, bigint> = new Map(),
+  usdcCampaigns: readonly string[] = [],
 ): Summary {
   const involved = new Set(events.map((e) => (e.data as { campaign?: string }).campaign).filter(Boolean) as string[]);
+  const inUsdc = new Set(usdcCampaigns);
   const rows = data.campaigns
     .filter((r) => r.entry || involved.has(r.address) || r.campaign?.creator === wallet)
-    .map((r) => rowOf(r, wallet, events, data.chain, paidAtClose, data.team));
+    .map((r) => rowOf(r, wallet, events, data.chain, paidAtClose, data.team, inUsdc.has(r.address)));
   const order = (r: Row) =>
     r.pending
       ? 0

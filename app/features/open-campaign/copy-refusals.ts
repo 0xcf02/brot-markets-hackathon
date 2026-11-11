@@ -90,6 +90,16 @@ export const REFUSALS: Partial<Record<BrotErrorName, RefusalCopy>> = {
     "Curve too small",
     "This curve graduates below 85 SOL. Graduation campaigns need a curve of at least 85 SOL.",
   ),
+  MirrorAuthorityMismatch: fixed(
+    "account",
+    "Not Brot's mirror",
+    "This record was not written by Brot's check-in mirror. Check-in campaigns read the mirror's own record only.",
+  ),
+  MirrorStale: fixed(
+    "account",
+    "Copy stopped",
+    "Brot's check-in mirror has not copied mainnet in the last 15 minutes. Try again once it is writing.",
+  ),
   // Row 3: the target.
   TargetAlreadyTouched: {
     place: "target",
@@ -134,6 +144,11 @@ export const REFUSALS: Partial<Record<BrotErrorName, RefusalCopy>> = {
   PriceNonPositive: fixed("feed", "No valid price", "This feed reports no valid price right now."),
   InvalidDirection: fixed("feed", "Pick a direction", "Pick a direction: reaches or goes above, or falls to or below."),
   // Row 5: the duration and the epoch.
+  DeadlineNotDayEnd: fixed(
+    "deadline",
+    "Not a day's end",
+    "A check-in campaign ends exactly when one of the event's days ends, as Brot's mirror counts them.",
+  ),
   DurationTooShort: fixed(
     "deadline",
     "Deadline too soon",

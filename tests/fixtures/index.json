@@ -269,6 +269,15 @@
     "note": "Meteora DBC ConfigWithTransferHook of dbc-hook-pool, 1,128 bytes: quote wSOL, 10 SOL",
     "cluster": "mainnet"
   },
+  "checkin-mirror-record-devnet": {
+    "address": "CUA6UU2zbM9ZZeWyF1nR2uMpG6zEPM4XJ3epsvgQKwWB",
+    "owner": "recr1L3PCGKLbckBqMNcJhuuyU1zgo8nBhfLVsJNwr5",
+    "length": 961,
+    "sha256": "8019830207b8c96270abb8750f3240ae5ba4c55c6a6b561253fe284269204877",
+    "slot": 519425339,
+    "note": "Brot's check-in mirror record for IslandDAO V5 (24 days; day 18, 2026-11-06, counts 52), authority CYL5Dkz6..., SPL Record",
+    "cluster": "devnet"
+  },
   "pool-cpmm-sol-active": {
     "address": "FJk9sajdc2Q4heRPPu3yLzkmf2ZByZkpiHQLv9e2bn5A",
     "owner": "CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C",

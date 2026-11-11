@@ -17,6 +17,7 @@ import { appendSponsorRecord, sponsorRegistryOf } from "../src/bd/sponsors";
 import { BD, SPONSORS } from "../src/domains";
 import { seederRebateStatement } from "../src/seeders/rebate";
 import { asOfIndexer } from "../src/statements/facts";
+import { CURRENCY_UNKNOWN, lamportsOnly, usdcHeldCount, USDC_NOT_LAMPORTS } from "../src/statements/usdc-held";
 import { openDomain } from "../src/store";
 import { prizeAdded, prizeSettled } from "../../indexer/tests/fake-chain-v5";
 import { addr, Chain, configWith, DAY, FEB, SOL, teamKey, USD } from "./statement-kit";
@@ -109,6 +110,60 @@ describe("the sponsor's BD", () => {
       "the prize was added or settled with no block time",
       "the prize's add is not indexed",
     ]);
+  });
+});
+
+describe("RT-1: a USDC campaign in the sponsor's BD and the seeders' rebate", () => {
+  test("its prize's Brot part and its seeder joins are held, never paid as lamports", async () => {
+    // A registered BD for the sponsor: the prize would earn, so it is held (one with no BD is not, the reviews).
+    const team = await teamKey();
+    const bds = openDomain(":memory:", BD);
+    const sponsors = openDomain(":memory:", SPONSORS);
+    await appendBdRecord(
+      bds,
+      await team.sign(bds, "bd", "bd.register", "bd-1", { payout_wallet: BD_WALLET, referred_by: null }, FEB + 10),
+      team.options(FEB + 10),
+    );
+    const sp = await team.sign(sponsors, "sponsors", "sponsor.register", "sponsor-1", { wallets: [SPONSOR], bd: "bd-1" }, FEB + 20);
+    await appendSponsorRecord(sponsors, bdRegistryOf(bds), sp, team.options(FEB + 20));
+    const chain = new Chain();
+    chain.add(FEB, [configWith()]);
+    chain.campaign({ address: addr(40), creator: CREATOR, openedAt: FEB + 500, joins: [], currency: 1 });
+    // Added once the registry's records are in force (they take effect after the registry's delay).
+    chain.add(FEB + 2_000, [prizeAdded(addr(40), 1n, SPONSOR, false, POT, BROT, 1)]);
+    chain.add(FEB + 2_100, [prizeSettled(addr(40), 2n, SPONSOR, 0n)]);
+    const t = FEB + DAY;
+    chain.campaign({
+      ...{ address: addr(41), creator: CREATOR, openedAt: t, id: 41n, outcome: 2, finalizedAt: t + 3_600, currency: 1 },
+      joins: [
+        { baker: SEEDER, side: 0, amount: 500n * USD, t: t + 1, usd: 500n * USD, flags: 2 },
+        { baker: addr(30), side: 1, amount: 100n * USD, t: t + 2, usd: 100n * USD },
+      ],
+    });
+    const indexer = await chain.indexer();
+    const registries = { bds: bdRegistryOf(bds), sponsors: sponsorRegistryOf(sponsors) };
+    const bd = sponsorBdStatement({ indexer, asOf: asOfIndexer(indexer), ...registries });
+    expect(bd.file.lines).toEqual([]);
+    expect(bd.held).toEqual([{ what: `${addr(40)}:1:${SPONSOR}`, reason: USDC_NOT_LAMPORTS }]);
+    // With no BD for the sponsor nothing would be owed: nothing held, no alert week after week.
+    const none = { bds: bdRegistryOf(openDomain(":memory:", BD)), sponsors: sponsorRegistryOf(openDomain(":memory:", SPONSORS)) };
+    expect(sponsorBdStatement({ indexer, asOf: asOfIndexer(indexer), ...none }).held).toEqual([]);
+    const rebate = seederRebateStatement({ indexer, asOf: asOfIndexer(indexer) });
+    expect(rebate.file.lines).toEqual([]);
+    expect(rebate.lines).toEqual([]);
+    expect(rebate.held).toEqual([{ what: `${addr(41)}:1`, reason: USDC_NOT_LAMPORTS }]);
+    expect(usdcHeldCount([...bd.held, ...rebate.held])).toBe(2);
+  });
+});
+
+describe("RT-1: the opening's currency, read from the indexer's file", () => {
+  test("SOL pays; USDC, an unknown currency and a missing row are held, each with its reason", () => {
+    const file = (row: { currency: string } | null) =>
+      ({ db: { prepare: () => ({ get: () => row }) } }) as unknown as Parameters<typeof lamportsOnly>[0];
+    expect(lamportsOnly(file({ currency: "Sol" }))("a", 1)).toBeNull();
+    expect(lamportsOnly(file({ currency: "Usdc" }))("a", 1)).toBe(USDC_NOT_LAMPORTS);
+    expect(lamportsOnly(file({ currency: "unknown" }))("a", 1)).toBe(CURRENCY_UNKNOWN);
+    expect(lamportsOnly(file(null))("a", 1)).toBe(CURRENCY_UNKNOWN);
   });
 });
 

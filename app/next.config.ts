@@ -1,17 +1,23 @@
 /**
  * Purpose: the site's Next.js settings: the security headers and the Content-Security-Policy (Sprint 09, X2.5). The
  *          policy allows the page's own origin, the one RPC origin the browser reads from (NEXT_PUBLIC_RPC_URL), the
- *          read API (NEXT_PUBLIC_API_URL) and the Mobile Wallet Adapter's socket on the phone itself; nothing else. No
+ *          read API (NEXT_PUBLIC_API_URL) and the Mobile Wallet Adapter's socket on the phone itself, with the one
+ *          request to http://localhost by which Chrome asks for the local network permission first; nothing else. No
  *          third-party script and no framing by another origin. And A-8: the program deploy a build is for, baked into
  *          the bundle as NEXT_PUBLIC_PROGRAM_DEPLOY_SLOT. And the path the site is served under (NEXT_PUBLIC_BASE_PATH,
  *          `/dev0x` on brot.markets; none locally). Search engines may index it since 2026-10-19 (the founder's word).
  *          And the team's wallets of the admin panel (NEXT_PUBLIC_ADMIN_WALLETS): anything in the list that is not an
  *          address stops the build, without quoting it. With NEXT_PUBLIC_UMAMI_HOST and NEXT_PUBLIC_UMAMI_WEBSITE_ID
  *          (lib/umami.ts), our own Umami may load its script and send to its origin; without them nothing changes.
- *          Since Sprint 43 `img-src` names the read API's origin too, for the token pictures it serves
- *          (`/api/v1/icons/<mint>`): the same origin on v5.brot.markets, that one origin elsewhere, never a wildcard.
- * Version: 0.10.0 (Sprint 43: the API's origin for pictures; 0.9.0, our Umami's origin; 0.8.0, the team's wallets;
- *          0.7.0, indexable; 0.6.0, the MWA socket; 0.5.0, the base path; 0.4.0, A-8's slot)
+ *          And the Proxy's body limit, above a Brioche file's 25 MB (Brioche Q2). And Pretzel F3: an artifact's file has
+ *          its own closed, sandboxed policy and may be framed by the site's own pages (features/admin/pretzel/
+ *          artifact-policy.ts); every other page keeps `frame-ancestors 'none'`. Since Sprint 43 `img-src` names the
+ *          read API's origin too, for the token pictures it serves (`/api/v1/icons/<mint>`): the same origin on
+ *          v5.brot.markets, that one origin elsewhere, never a wildcard.
+ * Version: 0.13.0 (Sprint 43: the API's origin for pictures; 0.12.0, MWA's local network permission request; 0.11.0,
+ *          the artifact's file, Pretzel F3; 0.10.0, the Proxy's body limit, Brioche Q2; 0.9.0, our Umami's origin,
+ *          captação Sprint 4; 0.8.0, the team's wallets; 0.7.0, indexable; 0.6.0, the MWA socket; 0.5.0, the base
+ *          path; 0.4.0, A-8's slot)
  * Sprint:  09 (site shell, theme and wallet); the admin panel; 43
  */
 import type { NextConfig } from "next";
@@ -20,6 +26,7 @@ import { deploySlotFrom, readProgramDeploy, rpcFor } from "@brot/sdk/read";
 import { umamiFrom } from "./lib/umami";
 
 import { parseAllowlist } from "./features/admin/access/allowlist";
+import { ARTIFACT_FILE_CSP, ARTIFACT_FILE_SOURCE } from "./features/admin/pretzel/artifact-policy";
 
 // A-5: no client holds a paid key. NEXT_PUBLIC_* values ship in the bundle (and the re-check panel prints the RPC URL),
 // so a URL carrying a key in its query or its credentials stops the build. A key hidden in a path cannot be told apart.
@@ -67,6 +74,11 @@ const apiOrigin = (() => {
 // connects to ws://localhost:<port>/solana-wallet (@solana-mobile/mobile-wallet-adapter-protocol). Without this source
 // the policy refused every MWA connection (seen in the Android app on an emulator, 2026-10-15).
 const mwaSocket = "ws://localhost:*";
+// Before that socket, in Chrome on Android, @solana-mobile/wallet-standard-mobile 0.6 asks for Chrome's local network
+// permission ("Apps on device"): its "Continue to Allow" button fetches http://localhost, and Chrome prompts on that
+// request. Without this source the policy refused the fetch before Chrome asked, so nothing happened and the connection
+// waited forever (a Seeker, 2026-11-09). Only the default port: that request names no other.
+const mwaPermission = "http://localhost";
 
 // The path the site is served under: `/dev0x` on brot.markets, where the tunnel sends it (deploy/vps/README.md, "The
 // site under /dev0x"); none locally and in the web smoke. Inlined in the bundle at build time (lib/base-path.ts).
@@ -87,7 +99,9 @@ const csp = [
   "style-src 'self' 'unsafe-inline'",
   `img-src 'self' data: blob: ${apiOrigin}`,
   "font-src 'self' data:",
-  [`connect-src 'self' ${rpcOrigin} ${wsOrigin} ${apiOrigin} ${mwaSocket}`, umamiOrigin].filter(Boolean).join(" "),
+  [`connect-src 'self' ${rpcOrigin} ${wsOrigin} ${apiOrigin} ${mwaSocket} ${mwaPermission}`, umamiOrigin]
+    .filter(Boolean)
+    .join(" "),
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -122,6 +136,9 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [{ source: "/abrir", destination: "/open", permanent: true }];
   },
+  // The Proxy (proxy.ts) covers /admin, and Next buffers a body it sees up to this size and cuts the rest without an
+  // error (docs: proxyClientMaxBodySize, 10 MB by default). A Brioche file may have 25 MB, so the limit sits above it.
+  experimental: { proxyClientMaxBodySize: "26mb" },
   async headers() {
     return [
       {
@@ -136,6 +153,14 @@ const nextConfig: NextConfig = {
       },
       // Later rules win for the same header: /private gets Cloak's policy.
       { source: "/private", headers: [{ key: "Content-Security-Policy", value: cloakCsp }] },
+      // An artifact's file (Pretzel F3): closed and sandboxed, and framed by the panel's own pages only.
+      {
+        source: ARTIFACT_FILE_SOURCE,
+        headers: [
+          { key: "Content-Security-Policy", value: ARTIFACT_FILE_CSP },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+        ],
+      },
     ];
   },
 };

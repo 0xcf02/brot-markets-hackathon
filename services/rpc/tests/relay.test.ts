@@ -16,6 +16,7 @@ import {
   DBC_PROGRAM_ID,
   MAX_TRANSACTION_VERSION,
   PROGRAM_ID,
+  SPL_RECORD_PROGRAM,
   SPL_TOKEN_PROGRAM_ID,
   TOKEN_2022_PROGRAM_ID,
   TOKEN_METADATA_PROGRAM_ID,
@@ -98,6 +99,7 @@ describe("brot-rpc's account rule and cache", () => {
       c: DBC_PROGRAM_ID,
       d: TOKEN_METADATA_PROGRAM_ID,
       e: TOKEN_2022_PROGRAM_ID,
+      f: SPL_RECORD_PROGRAM,
     };
     const r = setup({
       answer: (c) => ({
@@ -107,7 +109,7 @@ describe("brot-rpc's account rule and cache", () => {
         },
       }),
     });
-    const { json } = await r.call("getMultipleAccounts", [[ADDR, ADDR, ADDR, ADDR, ADDR], B64]);
+    const { json } = await r.call("getMultipleAccounts", [[ADDR, ADDR, ADDR, ADDR, ADDR, ADDR], B64]);
     expect(json.result.value[0]).toMatchObject({ owner: owners.a, data: ["", "base64"], space: 4 });
     expect(json.result.value[1]).toEqual(account(SPL_TOKEN_PROGRAM_ID));
     // The graduation kind's pools and configs (Meteora DBC) come whole, as the other readers' accounts do.
@@ -115,6 +117,8 @@ describe("brot-rpc's account rule and cache", () => {
     // So do the two places a token keeps its symbol, which names a graduation campaign's curve.
     expect(json.result.value[3]).toEqual(account(TOKEN_METADATA_PROGRAM_ID));
     expect(json.result.value[4]).toEqual(account(TOKEN_2022_PROGRAM_ID));
+    // The check-in mirror's record (SPL Record), which a check-in campaign reads, comes whole too.
+    expect(json.result.value[5]).toEqual(account(SPL_RECORD_PROGRAM));
   });
 
   test("ProgramData only as its first 45 bytes, owned by the upgradeable loader, and never cached", async () => {

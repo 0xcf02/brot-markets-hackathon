@@ -1,0 +1,12 @@
+{
+  "name": "@brot/vitrine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "UNLICENSED",
+  "description": "Vitrine, the team panel's outreach dashboard: reads the captação database and Umami, and pauses, caps, moves leads and decides Croissant requests behind a loopback API for the site.",
+  "scripts": {
+    "start": "bun src/main.ts",
+    "test": "bun test ../../tests/vitrine"
+  }
+}

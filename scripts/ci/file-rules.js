@@ -6,7 +6,7 @@
  *          a captured test fixture or a video the landing serves. gitleaks skips the files git calls binary when it
  *          scans commits, and its default allowlist skips .bin, .exe and .dll everywhere, so this is where those are
  *          caught.
- * Version: 0.2.0 (the landing's videos; 0.1.0, Sprint 16)
+ * Version: 0.3.0 (the Brotpedia's videos, 2026-11-11; 0.2.0, the landing's videos; 0.1.0, Sprint 16)
  * Sprint:  16 (hardening), for scripts/ci-secret-scan.js
  */
 
@@ -20,11 +20,12 @@ const NAME_RULES = [
 
 // The binary files this repository holds on purpose: images, fonts, and the mainnet accounts that
 // scripts/capture-fixtures.ts writes to tests/fixtures (each one's SHA-256 is in tests/fixtures/index.json), and the
-// videos the landing serves from its public folder (the /welcome films, 2026-10-23), nowhere else.
+// videos the landing serves from its public folder (the /welcome films, 2026-10-23) and from the Brotpedia's
+// docs-site (the Seeker unboxing clips, 2026-11-10), nowhere else.
 const BINARY_ALLOWED = [
   /\.(?:png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf)$/i,
   /^tests\/fixtures\/[^/]+\.bin$/,
-  /^services\/landing\/public\/.+\.(?:mp4|webm)$/i,
+  /^services\/landing\/(?:public|docs-site)\/.+\.(?:mp4|webm)$/i,
 ];
 
 /** `git --numstat` marks a binary file with "-\t-\t<path>"; returns those paths. */

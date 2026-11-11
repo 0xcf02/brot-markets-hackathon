@@ -75,6 +75,8 @@ export const OpenCampaignParams = z.discriminatedUnion("kind", [
     })
     .strict(),
   z.object({ kind: z.literal("DbcGraduated"), pool: Base58, deadlineAt: UnixSeconds }).strict(),
+  /** The check-in mirror (devnet only): the record, the end of the day asked about, a count of people. */
+  z.object({ kind: z.literal("CheckinMirror"), record: Base58, target: I128String, deadlineAt: UnixSeconds }).strict(),
 ]);
 
 export const OpenCampaignInput = z
@@ -104,7 +106,9 @@ export function toOpenArgs(input: OpenCampaignInput, expectedParamsVersion: numb
         ? p.pool
         : p.kind === "StakeAtLeast"
           ? p.voteAccount
-          : null;
+          : p.kind === "CheckinMirror"
+            ? p.record
+            : null;
   if (p.kind === "DbcGraduated" && curveThreshold === undefined) {
     throw new RangeError("DbcGraduated takes the curve's threshold as its target");
   }

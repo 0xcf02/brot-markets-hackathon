@@ -87,7 +87,9 @@ export function CostSection({
   const terms = config ? shownTerms(config, check?.args?.tier) : null;
   const split = q && terms ? usdSplit(q.openingUsd, terms.prizeBps) : null;
   const prizeBps = terms?.prizeBps ?? 8_500;
-  const rent = world ? world.rents.campaign + world.rents.vault + world.rents.question : null;
+  // A USDC credit opening's token vault is one more rent, as the total and the act count it (2026-11-11 review, L-1).
+  const tokenVault = draft.currency === "usdc" ? (world?.rents.tokenVault ?? 0n) : 0n;
+  const rent = world ? world.rents.campaign + world.rents.vault + world.rents.question + tokenVault : null;
   return (
     <Card as="section" aria-labelledby={`${id}-h`} className="space-y-3 p-4 [grid-area:cost]">
       <h2 id={`${id}-h`} className="op-h">
