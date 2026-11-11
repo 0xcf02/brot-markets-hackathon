@@ -17,6 +17,7 @@ const OTHER = `${"1".repeat(31)}U`;
 const S: AdminSettings = {
   ...{ secret: "s".repeat(48), origin: "https://brot.markets", secure: true, basePath: "/dev0x", chain: "devnet" },
   ...{ indexer: null, bot: null, ledger: { url: "http://127.0.0.1:4203", token: "t".repeat(40) }, roles: new Map() },
+  ...{ brioche: null, pretzel: null, vitrine: null },
 };
 let clock = 1_800_000_000;
 const deps = (over: Partial<LedgerDeps> = {}, answer = { status: 200, body: { seq: 1 } as unknown }) => {
