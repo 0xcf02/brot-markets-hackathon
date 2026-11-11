@@ -10,31 +10,26 @@
 import { describe, expect, test } from "bun:test";
 import type { Address } from "@solana/kit";
 
-import { join, newId, readCampaign } from "./flows";
+import { join, readCampaign } from "./flows";
 import * as I from "./instructions";
 import { type OpeningWorld } from "./opening";
 import * as P from "./program";
-import { GAP, KIND, POOL, POOL_ACCOUNTS, RECORD, poolWorld, spotOfCaptured, writePool, writeRecord } from "./pool-kit";
+import {
+  GAP,
+  KIND,
+  POOL,
+  POOL_ACCOUNTS,
+  RECORD,
+  openPool,
+  poolWorld,
+  spotOfCaptured,
+  writePool,
+  writeRecord,
+} from "./pool-kit";
 import { closePoolWindowIx, poolWindowPda, trackPoolWindowIx } from "./pool-window-kit";
 import { expectError, expectOk, now, send, setTime } from "./setup";
 
 const ENTRY = P.SOL / 10n;
-
-async function openPool(w: OpeningWorld, target: bigint, over: { accounts?: Address[]; direction?: number } = {}) {
-  const id = newId();
-  const args = {
-    id,
-    kind: KIND,
-    direction: over.direction ?? P.Direction.Above,
-    feedId: new Uint8Array(32),
-    target,
-    deadlineAt: now(w.client) + P.DAY,
-    tier: P.Tier.Loaf,
-    maxLamports: 10n * P.SOL,
-  };
-  const ix = await I.openCampaignIx(w.creator, args, { metric: POOL, poolAccounts: over.accounts ?? POOL_ACCOUNTS });
-  return { sent: await send(w, [ix]), campaign: await P.campaignPda(id) };
-}
 
 /** The window copied as the keeper would: the ring rewritten each `chunk` entries, a track after each. */
 async function trackWindow(

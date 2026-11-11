@@ -7,12 +7,15 @@
  * Version: 0.1.0
  * Sprint:  43 (the pool-price kind). Needs the SBF build.
  */
-import { address, type Address } from "@solana/kit";
+import { address, getAddressEncoder, getProgramDerivedAddress, lamports, type Address } from "@solana/kit";
 
 import { DEFAULT_SWITCHES } from "./config-defaults";
+import { newId } from "./flows";
 import * as I from "./instructions";
+import { encode } from "./layouts";
 import { openingWorld, type OpeningWorld } from "./opening";
 import * as P from "./program";
+import { POOL_WINDOW } from "./pool-window-kit";
 import { fixtureBytes, setFixture } from "./readers";
 import { expectOk, now, send } from "./setup";
 
@@ -105,4 +108,56 @@ export async function poolWorld(): Promise<OpeningWorld> {
   expectOk(await send(w, [await I.setSwitchesIx(w.admin, switches)]));
   expectOk(await send(w, [await I.setKindParamsIx(w.admin, { slots: PARAMS })]));
   return w;
+}
+
+/** A paid opening of the kind on the pool, `target` per token, a day long (a six-hour window). */
+export async function openPool(
+  w: OpeningWorld,
+  target: bigint,
+  over: { accounts?: Address[]; direction?: number } = {},
+) {
+  const id = newId();
+  const args = {
+    id,
+    kind: KIND,
+    direction: over.direction ?? P.Direction.Above,
+    feedId: new Uint8Array(32),
+    target,
+    deadlineAt: now(w.client) + P.DAY,
+    tier: P.Tier.Loaf,
+    maxLamports: 10n * P.SOL,
+  };
+  const ix = await I.openCampaignIx(w.creator, args, { metric: POOL, poolAccounts: over.accounts ?? POOL_ACCOUNTS });
+  return { sent: await send(w, [ix]), campaign: await P.campaignPda(id) };
+}
+
+/** A `PoolWindow` written at its PDA for `campaign` (which need not exist), its rent paid by `payer`. */
+export async function writeWindow(
+  w: OpeningWorld | { client: OpeningWorld["client"] },
+  campaign: Address,
+  payer: Address,
+) {
+  const [at, bump] = await getProgramDerivedAddress({
+    programAddress: P.PROGRAM_ID,
+    seeds: [new TextEncoder().encode("pool_window"), getAddressEncoder().encode(campaign)],
+  });
+  const zero = Array(12).fill(0n);
+  const fields = { tag: 13, version: 1, bump, base_is_token0: 0, lost: 0, edges_mask: 0, quiet_mask: 0 };
+  const keys = { campaign, pool: POOL, record: RECORD, payer, scanned_until: 0n };
+  const data = encode(POOL_WINDOW, {
+    ...fields,
+    ...keys,
+    edge_cumulative: zero,
+    edge_stamp: zero,
+    _reserved: new Uint8Array(31),
+  });
+  w.client.svm.setAccount({
+    address: at,
+    data,
+    executable: false,
+    lamports: lamports(P.SOL / 100n),
+    programAddress: P.PROGRAM_ID,
+    space: BigInt(data.length),
+  });
+  return at;
 }

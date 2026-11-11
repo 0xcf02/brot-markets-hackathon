@@ -1161,13 +1161,51 @@ export const SLOT_MATRIX: readonly SlotCase[] = [
   { ix: "EscrowRelease", i: 3, name: "recipientToken", cat: "alias", with: 0, expect: "DuplicateAccount" },
   { ix: "EscrowRelease", i: 5, name: "feeVault", cat: "alias", with: 0, expect: "DuplicateAccount" },
   { ix: "EscrowRelease", i: 5, name: "feeVault", cat: "alias", with: 3, expect: "WrongOwner" },
+  { ix: "TrackPoolWindow", i: 0, name: "payer", cat: "unsigned", expect: "MissingSignature" },
+  { ix: "TrackPoolWindow", i: 0, name: "payer", cat: "readonly", expect: "NotWritable" },
+  { ix: "TrackPoolWindow", i: 1, name: "campaign", cat: "readonly", expect: "NotWritable" },
+  { ix: "TrackPoolWindow", i: 2, name: "window", cat: "readonly", expect: "NotWritable" },
+  { ix: "TrackPoolWindow", i: 0, name: "payer", cat: "type", src: "Token", expect: "MissingSignature" },
+  { ix: "TrackPoolWindow", i: 0, name: "payer", cat: "type", src: "Config", expect: "MissingSignature" },
+  { ix: "TrackPoolWindow", i: 0, name: "payer", cat: "type", src: "Campaign", expect: "MissingSignature" },
+  { ix: "TrackPoolWindow", i: 0, name: "payer", cat: "type", src: "Entry", expect: "MissingSignature" },
+  { ix: "TrackPoolWindow", i: 0, name: "payer", cat: "type", src: "Join", expect: "MissingSignature" },
+  { ix: "TrackPoolWindow", i: 1, name: "campaign", cat: "stranger", expect: "WrongOwner" },
+  { ix: "TrackPoolWindow", i: 1, name: "campaign", cat: "type", src: "Token", expect: "WrongOwner" },
+  { ix: "TrackPoolWindow", i: 1, name: "campaign", cat: "type", src: "Config", expect: "WrongTag" },
+  { ix: "TrackPoolWindow", i: 1, name: "campaign", cat: "type", src: "Entry", expect: "WrongLength" },
+  { ix: "TrackPoolWindow", i: 1, name: "campaign", cat: "type", src: "Join", expect: "WrongLength" },
+  { ix: "TrackPoolWindow", i: 2, name: "window", cat: "stranger", expect: "PdaMismatch" },
+  { ix: "TrackPoolWindow", i: 2, name: "window", cat: "type", src: "Token", expect: "PdaMismatch" },
+  { ix: "TrackPoolWindow", i: 2, name: "window", cat: "type", src: "Config", expect: "WrongLength" },
+  { ix: "TrackPoolWindow", i: 2, name: "window", cat: "type", src: "Campaign", expect: "WrongLength" },
+  { ix: "TrackPoolWindow", i: 2, name: "window", cat: "type", src: "Entry", expect: "WrongLength" },
+  { ix: "TrackPoolWindow", i: 2, name: "window", cat: "type", src: "Join", expect: "WrongLength" },
+  { ix: "TrackPoolWindow", i: 1, name: "campaign", cat: "alias", with: 0, expect: "WrongOwner" },
+  { ix: "TrackPoolWindow", i: 2, name: "window", cat: "alias", with: 0, expect: "PdaMismatch" },
+  { ix: "TrackPoolWindow", i: 2, name: "window", cat: "alias", with: 1, expect: "DuplicateAccount" },
+  { ix: "ClosePoolWindow", i: 0, name: "window", cat: "readonly", expect: "NotWritable" },
+  { ix: "ClosePoolWindow", i: 2, name: "payer", cat: "readonly", expect: "NotWritable" },
+  { ix: "ClosePoolWindow", i: 0, name: "window", cat: "stranger", expect: "WrongOwner" },
+  { ix: "ClosePoolWindow", i: 0, name: "window", cat: "type", src: "Token", expect: "WrongOwner" },
+  { ix: "ClosePoolWindow", i: 0, name: "window", cat: "type", src: "Config", expect: "WrongLength" },
+  { ix: "ClosePoolWindow", i: 0, name: "window", cat: "type", src: "Campaign", expect: "WrongLength" },
+  { ix: "ClosePoolWindow", i: 0, name: "window", cat: "type", src: "Entry", expect: "WrongLength" },
+  { ix: "ClosePoolWindow", i: 0, name: "window", cat: "type", src: "Join", expect: "WrongLength" },
+  { ix: "ClosePoolWindow", i: 2, name: "payer", cat: "stranger", expect: "PoolWindowMismatch" },
+  { ix: "ClosePoolWindow", i: 2, name: "payer", cat: "type", src: "Token", expect: "PoolWindowMismatch" },
+  { ix: "ClosePoolWindow", i: 2, name: "payer", cat: "type", src: "Config", expect: "PoolWindowMismatch" },
+  { ix: "ClosePoolWindow", i: 2, name: "payer", cat: "type", src: "Campaign", expect: "PoolWindowMismatch" },
+  { ix: "ClosePoolWindow", i: 2, name: "payer", cat: "type", src: "Entry", expect: "PoolWindowMismatch" },
+  { ix: "ClosePoolWindow", i: 2, name: "payer", cat: "type", src: "Join", expect: "PoolWindowMismatch" },
+  { ix: "ClosePoolWindow", i: 2, name: "payer", cat: "alias", with: 0, expect: "DuplicateAccount" },
 ];
 
 /** Refusals with no named error yet: listed, not run. Each one is a question for the integrator. */
 export const SLOT_MATRIX_GAPS = [];
 
 /** Strangers a valid payer accepts (the creator of an opening, a baker's wallet): not refusals. */
-export const SLOT_MATRIX_ACCEPTED = 1;
+export const SLOT_MATRIX_ACCEPTED = 2;
 
 /** Cases per instruction (the count the test reports). */
 export const SLOT_MATRIX_COUNTS: Record<string, number> = {
@@ -1222,4 +1260,6 @@ export const SLOT_MATRIX_COUNTS: Record<string, number> = {
   FornadaSettleTicket: 34,
   FornadaClose: 34,
   EscrowRelease: 24,
+  TrackPoolWindow: 23,
+  ClosePoolWindow: 15,
 };
