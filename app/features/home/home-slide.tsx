@@ -81,7 +81,12 @@ export function HomeSlide({ card, index, total, now, reading, saved, onToggle }:
           </div>
         )}
         <div>
-          <SplitBar yes={Number(card.yesLamports)} no={Number(card.noLamports)} prize={Number(card.prizeLamports)} />
+          <SplitBar
+            yes={Number(card.yesLamports)}
+            no={Number(card.noLamports)}
+            prize={Number(card.prizeLamports)}
+            sponsor={Number(card.sponsorLamports ?? 0n)}
+          />
           {empty ? null : (
             <div className="split-legend">
               <span className="y">
@@ -99,8 +104,8 @@ export function HomeSlide({ card, index, total, now, reading, saved, onToggle }:
         </div>
         <p className="home-note">{s.note}</p>
         <p className="home-pot">
-          <b>{short(card.potLamports + card.prizeLamports, card.money).replace(` ${card.money}`, "")}</b> {card.money} in the pot · {card.entries}{" "}
-          {card.entries === 1 ? "baker" : "bakers"}
+          <b>{short(card.potLamports + card.prizeLamports, card.money).replace(` ${card.money}`, "")}</b> {card.money}{" "}
+          in the pot · {card.entries} {card.entries === 1 ? "baker" : "bakers"}
         </p>
       </div>
       <HomeProof card={card} reading={reading} now={now} />

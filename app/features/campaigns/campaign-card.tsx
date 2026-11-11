@@ -112,7 +112,13 @@ export function CampaignCard(props: {
           <strong className="num">{share(yes === null ? null : 100 - yes)}</strong>
         </span>
       </div>
-      <SplitBar thin yes={Number(card.yesLamports)} no={Number(card.noLamports)} prize={Number(card.prizeLamports)} />
+      <SplitBar
+        thin
+        yes={Number(card.yesLamports)}
+        no={Number(card.noLamports)}
+        prize={Number(card.prizeLamports)}
+        sponsor={Number(card.sponsorLamports ?? 0n)}
+      />
       {open ? <Sides card={card} /> : <Status card={card} />}
       {card.kind !== "PriceTouch" ? (
         <span className="chip card-creator" title={CREATOR_NOTICE}>

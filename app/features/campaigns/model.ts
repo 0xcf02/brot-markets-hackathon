@@ -33,6 +33,8 @@ export type Card = {
   yesLamports: bigint;
   noLamports: bigint;
   prizeLamports: bigint;
+  /** The prizes sponsors added (their pot parts), on no side; 0 when none or an older API. */
+  sponsorLamports?: bigint;
   /** Sprint 37b: the pot's currency; its amounts are units for USDC, lamports for SOL. */
   money: Money;
   yesShare: number | null;
@@ -137,6 +139,7 @@ export function toCard(c: Campaign, nowUnix: bigint): Card {
     yesLamports: yes,
     noLamports: no,
     prizeLamports: big(c.prize_lamports),
+    sponsorLamports: big(c.sponsors?.prize_lamports ?? null),
     money: moneyOfApi(c.currency),
     yesShare: pot === 0n ? null : Number((yes * 10_000n) / pot) / 10_000,
     entries,

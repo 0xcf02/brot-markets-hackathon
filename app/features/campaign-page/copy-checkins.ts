@@ -12,8 +12,8 @@ type Terms = { name: string; target: string; deadline: string; day?: string };
 export const CHECKIN_COPY = {
   title: "The count is Brot's copy.",
   text:
-    "Tabi's events program records the check-ins on Solana mainnet, and a devnet program cannot read mainnet. Brot's " +
-    "check-in mirror copies each day's count here every 30 seconds, with a digest anyone can check against mainnet.",
+    "Tabi's events program records the check-ins on Solana mainnet. Brot copies each day's count here every 30 " +
+    "seconds, with a digest anyone can check against mainnet.",
 } as const;
 
 /** What decides YES: the target, the event and the day. */
