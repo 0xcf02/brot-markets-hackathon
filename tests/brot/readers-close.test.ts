@@ -17,7 +17,7 @@ import { openingWorld, type OpeningWorld } from "./opening";
 import { proofAccount, recorded, resolveWith } from "./price-support";
 import * as P from "./program";
 import { setClock } from "./readers";
-import { expectError, expectOk, now, send } from "./setup";
+import { expectError, expectOk, fundedWallet, now, send } from "./setup";
 
 const KIND = P.ReaderKind.PriceAtClose;
 const ENTRY = P.SOL / 10n;
@@ -60,7 +60,7 @@ describe("the closing-price kind through the binary", () => {
     const w = await closeWorld();
     const { campaign } = await openClose(w);
     expectOk(await join(w, w.creator, campaign, { side: P.Side.Yes, amount: ENTRY }));
-    expectOk(await join(w, w.creator, campaign, { side: P.Side.No, amount: ENTRY }));
+    expectOk(await join(w, await fundedWallet(w), campaign, { side: P.Side.No, amount: ENTRY }));
   });
 
   test("the first update at or after the deadline decides, the target itself counting", async () => {
