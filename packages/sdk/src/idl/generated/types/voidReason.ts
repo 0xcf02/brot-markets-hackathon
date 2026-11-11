@@ -23,6 +23,8 @@ export enum VoidReason {
   TeamHouseFailure,
   TeamOutsideCause,
   CreatorCancelled,
+  PoolTooQuiet,
+  PoolSwapsDisabled,
 }
 
 export type VoidReasonArgs = VoidReason;

@@ -500,6 +500,30 @@ export const BROT_MARKETS_ERROR__MIRROR_AUTHORITY_MISMATCH = 0x188d; // 6285
 export const BROT_MARKETS_ERROR__DEADLINE_NOT_DAY_END = 0x188e; // 6286
 /** MirrorStale: The check-in mirror has not copied mainnet recently enough to open a campaign on it */
 export const BROT_MARKETS_ERROR__MIRROR_STALE = 0x188f; // 6287
+/** PoolNotTrading: The pool does not trade now: its swaps are disabled or it has not opened yet */
+export const BROT_MARKETS_ERROR__POOL_NOT_TRADING = 0x1890; // 6288
+/** PoolQuoteNotAllowed: A pool-price campaign reads a pool quoted in SOL or in the program's USDC, with the token on the other side */
+export const BROT_MARKETS_ERROR__POOL_QUOTE_NOT_ALLOWED = 0x1891; // 6289
+/** PoolRecordMismatch: An account passed for the pool is not the pool's own record, base mint or vault */
+export const BROT_MARKETS_ERROR__POOL_RECORD_MISMATCH = 0x1892; // 6290
+/** PoolMintNotAllowed: The pool's token is a Token-2022 mint with an extension other than its name and icon, or not a mint */
+export const BROT_MARKETS_ERROR__POOL_MINT_NOT_ALLOWED = 0x1893; // 6291
+/** PoolMintAuthorityLive: The pool's token still has a mint or a freeze authority */
+export const BROT_MARKETS_ERROR__POOL_MINT_AUTHORITY_LIVE = 0x1894; // 6292
+/** PoolTooShallow: The pool holds less liquidity than the kind's floor */
+export const BROT_MARKETS_ERROR__POOL_TOO_SHALLOW = 0x1895; // 6293
+/** PoolTooYoung: The pool opened too recently for a campaign on its price */
+export const BROT_MARKETS_ERROR__POOL_TOO_YOUNG = 0x1896; // 6294
+/** PoolRecordTooShort: The pool's record does not cover the last ten minutes */
+export const BROT_MARKETS_ERROR__POOL_RECORD_TOO_SHORT = 0x1897; // 6295
+/** WindowTooShort: The window after entries close is shorter than the kind's minimum */
+export const BROT_MARKETS_ERROR__WINDOW_TOO_SHORT = 0x1898; // 6296
+/** PoolWindowMismatch: This window account is not the campaign's copy of its pool's record, or the campaign is not a pool-price one */
+export const BROT_MARKETS_ERROR__POOL_WINDOW_MISMATCH = 0x1899; // 6297
+/** PoolWindowInUse: The window account is closed only once its campaign is settled or closed */
+export const BROT_MARKETS_ERROR__POOL_WINDOW_IN_USE = 0x189a; // 6298
+/** TrackNotTopLevel: track_pool_window must be called at the top level of the transaction */
+export const BROT_MARKETS_ERROR__TRACK_NOT_TOP_LEVEL = 0x189b; // 6299
 
 export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__ACCOUNT_NOT_EMPTY
@@ -644,6 +668,16 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__PAID_OUT_ABOVE_SNAPSHOT
   | typeof BROT_MARKETS_ERROR__PAYOUT_EXCEEDS_SNAPSHOT
   | typeof BROT_MARKETS_ERROR__PDA_MISMATCH
+  | typeof BROT_MARKETS_ERROR__POOL_MINT_AUTHORITY_LIVE
+  | typeof BROT_MARKETS_ERROR__POOL_MINT_NOT_ALLOWED
+  | typeof BROT_MARKETS_ERROR__POOL_NOT_TRADING
+  | typeof BROT_MARKETS_ERROR__POOL_QUOTE_NOT_ALLOWED
+  | typeof BROT_MARKETS_ERROR__POOL_RECORD_MISMATCH
+  | typeof BROT_MARKETS_ERROR__POOL_RECORD_TOO_SHORT
+  | typeof BROT_MARKETS_ERROR__POOL_TOO_SHALLOW
+  | typeof BROT_MARKETS_ERROR__POOL_TOO_YOUNG
+  | typeof BROT_MARKETS_ERROR__POOL_WINDOW_IN_USE
+  | typeof BROT_MARKETS_ERROR__POOL_WINDOW_MISMATCH
   | typeof BROT_MARKETS_ERROR__PRICE_CONFIDENCE_TOO_WIDE
   | typeof BROT_MARKETS_ERROR__PRICE_EXPONENT_CHANGED
   | typeof BROT_MARKETS_ERROR__PRICE_EXPONENT_OUT_OF_RANGE
@@ -713,6 +747,7 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__TOKEN_TAIL_NOT_EXPECTED
   | typeof BROT_MARKETS_ERROR__TOO_MANY_OPEN_CAMPAIGNS
   | typeof BROT_MARKETS_ERROR__TOO_MANY_SPONSORS
+  | typeof BROT_MARKETS_ERROR__TRACK_NOT_TOP_LEVEL
   | typeof BROT_MARKETS_ERROR__TURBO_ABOVE_MAX_LAMPORTS
   | typeof BROT_MARKETS_ERROR__TURBO_PAYOUT_OUTSIDE_SHARE
   | typeof BROT_MARKETS_ERROR__TURBO_REFUND_NOT_EXACT
@@ -732,6 +767,7 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__VOUCHER_MISMATCH
   | typeof BROT_MARKETS_ERROR__VOUCHER_NOT_EXPIRED
   | typeof BROT_MARKETS_ERROR__VOUCHER_TO_FEE_NOT_EXACT
+  | typeof BROT_MARKETS_ERROR__WINDOW_TOO_SHORT
   | typeof BROT_MARKETS_ERROR__WRONG_BAKER
   | typeof BROT_MARKETS_ERROR__WRONG_CONTEST_STAGE
   | typeof BROT_MARKETS_ERROR__WRONG_CREATOR
@@ -891,6 +927,16 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__PAID_OUT_ABOVE_SNAPSHOT]: `The payouts would exceed what the snapshot shares out to the entries and the creator`,
     [BROT_MARKETS_ERROR__PAYOUT_EXCEEDS_SNAPSHOT]: `A payout would exceed the snapshot's distributable amount`,
     [BROT_MARKETS_ERROR__PDA_MISMATCH]: `The address is not the program-derived address its seeds and bump give`,
+    [BROT_MARKETS_ERROR__POOL_MINT_AUTHORITY_LIVE]: `The pool's token still has a mint or a freeze authority`,
+    [BROT_MARKETS_ERROR__POOL_MINT_NOT_ALLOWED]: `The pool's token is a Token-2022 mint with an extension other than its name and icon, or not a mint`,
+    [BROT_MARKETS_ERROR__POOL_NOT_TRADING]: `The pool does not trade now: its swaps are disabled or it has not opened yet`,
+    [BROT_MARKETS_ERROR__POOL_QUOTE_NOT_ALLOWED]: `A pool-price campaign reads a pool quoted in SOL or in the program's USDC, with the token on the other side`,
+    [BROT_MARKETS_ERROR__POOL_RECORD_MISMATCH]: `An account passed for the pool is not the pool's own record, base mint or vault`,
+    [BROT_MARKETS_ERROR__POOL_RECORD_TOO_SHORT]: `The pool's record does not cover the last ten minutes`,
+    [BROT_MARKETS_ERROR__POOL_TOO_SHALLOW]: `The pool holds less liquidity than the kind's floor`,
+    [BROT_MARKETS_ERROR__POOL_TOO_YOUNG]: `The pool opened too recently for a campaign on its price`,
+    [BROT_MARKETS_ERROR__POOL_WINDOW_IN_USE]: `The window account is closed only once its campaign is settled or closed`,
+    [BROT_MARKETS_ERROR__POOL_WINDOW_MISMATCH]: `This window account is not the campaign's copy of its pool's record, or the campaign is not a pool-price one`,
     [BROT_MARKETS_ERROR__PRICE_CONFIDENCE_TOO_WIDE]: `Row 4: the confidence interval is wider than 0.5% of the price`,
     [BROT_MARKETS_ERROR__PRICE_EXPONENT_CHANGED]: `The price's exponent is not the one stored at opening`,
     [BROT_MARKETS_ERROR__PRICE_EXPONENT_OUT_OF_RANGE]: `Row 7: the SOL/USD exponent is outside the range the conversion supports`,
@@ -960,6 +1006,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__TOKEN_TAIL_NOT_EXPECTED]: `A money move got token accounts it does not take: a SOL move's, or more than a USDC move's tail`,
     [BROT_MARKETS_ERROR__TOO_MANY_OPEN_CAMPAIGNS]: `Retired on 2026-10-26, when the founders removed the limit on open campaigns: never returned, never reused`,
     [BROT_MARKETS_ERROR__TOO_MANY_SPONSORS]: `The campaign already has its most third-party prizes (max_sponsors)`,
+    [BROT_MARKETS_ERROR__TRACK_NOT_TOP_LEVEL]: `track_pool_window must be called at the top level of the transaction`,
     [BROT_MARKETS_ERROR__TURBO_ABOVE_MAX_LAMPORTS]: `The Turbo surcharge would be above max_turbo_lamports`,
     [BROT_MARKETS_ERROR__TURBO_PAYOUT_OUTSIDE_SHARE]: `The Turbo paid to this entry is outside its share of the Turbo pool`,
     [BROT_MARKETS_ERROR__TURBO_REFUND_NOT_EXACT]: `The Turbo refunded to this entry is not exactly its Turbo`,
@@ -979,6 +1026,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__VOUCHER_MISMATCH]: `The voucher does not belong to this baker, or the loader slot is not its stored loader`,
     [BROT_MARKETS_ERROR__VOUCHER_NOT_EXPIRED]: `The voucher has not expired yet: until expires_at only its baker spends it`,
     [BROT_MARKETS_ERROR__VOUCHER_TO_FEE_NOT_EXACT]: `A settlement does not send the fee vault exactly the voucher principal its refunded parts hold`,
+    [BROT_MARKETS_ERROR__WINDOW_TOO_SHORT]: `The window after entries close is shorter than the kind's minimum`,
     [BROT_MARKETS_ERROR__WRONG_BAKER]: `The entry's stored baker is not the recipient`,
     [BROT_MARKETS_ERROR__WRONG_CONTEST_STAGE]: `The contest is not at the stage this instruction acts on`,
     [BROT_MARKETS_ERROR__WRONG_CREATOR]: `The recipient is not the stored creator`,
