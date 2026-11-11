@@ -60,6 +60,13 @@ describe("where a notice leads", () => {
     );
     expect(noticeHref({ cardId: null, boardId: null, link: "https://evil.example/brot.markets/" })).toBeNull();
     expect(noticeHref({ cardId: CARD, boardId: null, link: "https://brot.markets/x" })).toBe(`/admin/brioche/c/${CARD}`);
+    // A link to the /dev0x panel opens the same page in the panel that shows it (the router adds its base path).
+    expect(noticeHref({ cardId: null, boardId: null, link: "https://brot.markets/dev0x/admin/vitrine" })).toBe(
+      "/admin/vitrine",
+    );
+    expect(noticeHref({ cardId: null, boardId: null, link: "https://brot.markets/dev0x/news" })).toBe(
+      "https://brot.markets/dev0x/news",
+    );
   });
 });
 

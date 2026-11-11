@@ -14,7 +14,7 @@ import { prepareJoin, prepareOpenCampaign, summarizeInstructions } from "@brot/s
 
 import { BTC_PRICE, openedCampaign, readCampaign } from "../brot/flows";
 import * as I from "../brot/instructions";
-import { openingWorld } from "../brot/opening";
+import { openingWorld, QUESTION_LEN } from "../brot/opening";
 import * as P from "../brot/program";
 import { expectOk, now, rentFor, send } from "../brot/setup";
 import { startFakeRpc, type FakeRpc } from "./fake-rpc";
@@ -35,7 +35,13 @@ describe("a transaction is checked, built, simulated and summarised before it is
     expect(prepared.expectedEntryTotal).toBe(0n);
     expect(BigInt(prepared.minReturnBps)).toBe((prepared.check.estimateBps * 9_900n) / 10_000n);
     const rents = rentFor(w, ACCOUNT_LEN.join) + rentFor(w, ACCOUNT_LEN.entry);
-    expect(prepared.debit).toEqual({ amount: P.SOL, rents, networkFee: 5_000n, total: P.SOL + rents + 5_000n });
+    expect(prepared.debit).toEqual({
+      amount: P.SOL,
+      turbo: 0n,
+      rents,
+      networkFee: 5_000n,
+      total: P.SOL + rents + 5_000n,
+    });
     expect(prepared.simulation).toMatchObject({ ok: true, errorName: null });
     expect(prepared.simulation.events.map((e) => e.name)).toEqual(["EntryAdded"]);
     const { summary } = prepared;
@@ -62,13 +68,13 @@ describe("a transaction is checked, built, simulated and summarised before it is
           feedId: P.BTC_USD_FEED_ID,
           target: (BTC_PRICE * 11n) / 10n,
           deadlineAt: now(w.client) + 7n * P.DAY,
-          openingUsd: 500n,
+          tier: P.Tier.Loaf,
         },
       }),
     );
     const paid = prepared.check.payment.paid;
     expect(prepared.maxLamports).toBe(paid + (paid * 100n + 9_999n) / 10_000n);
-    const rents = rentFor(w, ACCOUNT_LEN.campaign) + rentFor(w, ACCOUNT_LEN.vault);
+    const rents = rentFor(w, ACCOUNT_LEN.campaign) + rentFor(w, ACCOUNT_LEN.vault) + rentFor(w, QUESTION_LEN);
     expect(prepared.debit.total).toBe(paid + rents + 5_000n);
     expect(prepared.debit.maxTotal).toBe(prepared.maxLamports + rents + 5_000n);
     expect(prepared.simulation.events.map((e) => e.name)).toEqual(["CampaignOpened"]);
@@ -94,8 +100,8 @@ describe("a transaction is checked, built, simulated and summarised before it is
         kind: ReaderKind.PriceTouch,
         feedId: P.BTC_USD_FEED_ID,
         target: (BTC_PRICE * 11n) / 10n,
-        deadlineAt: now(w.client) + P.DAY,
-        openingUsd: 500n,
+        deadlineAt: now(w.client) + 899n,
+        tier: P.Tier.Loaf,
       },
     });
     expect(short.ok || short.stage !== "check" ? null : [short.check.refusal.errorName, short.check.row]).toEqual([

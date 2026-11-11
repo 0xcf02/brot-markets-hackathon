@@ -2,8 +2,9 @@
  * Purpose: every refusal of the admin and team instructions with its exact error (X0.7): a signer
  *          without the role, the team rules, the zero keys, each creation parameter past its
  *          bound, and a bad slot or bad data in every config instruction.
- * Version: 0.1.0 (Sprint 23: the six section setters in the admin-only and the slot checks; the v2 parameters)
- * Sprint:  02 (pot core on Pinocchio); lane B; 23
+ * Version: 0.1.1 (Sprint 35's fix round: the fee recipient is none of the program's own accounts; 0.1.0, Sprint 23:
+ *          the six section setters in the admin-only and the slot checks; the v2 parameters)
+ * Sprint:  02 (pot core on Pinocchio); lane B; 23; 35
  */
 import { describe, expect, test } from "bun:test";
 import { AccountRole, generateKeyPairSigner, type Instruction } from "@solana/kit";
@@ -87,6 +88,15 @@ describe("admin instructions", () => {
     await expectRefused(w, "zero recipient", await I.setFeeRecipientIx(admin, ZERO), "ZeroAddress");
     expect((await readConfig(w)).fee_recipient).toBe(feeRecipient.address);
     await expectRefused(w, "nothing pending", await I.acceptAdminIx(admin), "NoPendingAdmin");
+  });
+
+  test("set_fee_recipient refuses the program's own accounts: the fee vault, the config, the event authority", async () => {
+    // Sprint 35's fix round (the auditor's F-09): a sweep to any of them would pay nobody, or the fee vault itself.
+    const w = await createWorld();
+    const { admin, feeRecipient } = await initConfig(w);
+    const own = [await P.feeVaultPda(), await P.configPda(), P.EVENT_AUTHORITY, P.PROGRAM_ID];
+    for (const who of own) await expectRefused(w, who, await I.setFeeRecipientIx(admin, who), "FeeRecipientNotAllowed");
+    expect((await readConfig(w)).fee_recipient).toBe(feeRecipient.address);
   });
 
   test("set_creation_params refuses each parameter past its bound with its own error", async () => {

@@ -30,6 +30,8 @@ export type CampaignFigures = {
   entries: { yes: number; no: number };
   wallets: { yes: number; no: number; all: number };
   lamports: { yes: bigint; no: bigint };
+  /** Sprint 37's fix round: `Sol`, or `Usdc` (then `lamports` holds token units, kept out of every SOL total). */
+  currency: string;
   /** Entries made by the key that opened it (flagged `is_creator`): counted above too. */
   openerEntries: number;
 };
@@ -40,7 +42,9 @@ export type PartnerTotals = {
   found: number;
   entries: number;
   wallets: number;
+  /** SOL only (Sprint 37's fix round); a USDC campaign's units in `volume_usdc`. */
   volume: string;
+  volume_usdc?: string;
 };
 
 type Row = {
@@ -51,7 +55,7 @@ type Row = {
   outcome: string;
   settle_mode: string | null;
 };
-type More = { void_reason: string | null; closed: number; creator_is_team: number };
+type More = { void_reason: string | null; closed: number; creator_is_team: number; currency: string };
 type Entry = { baker: string; side: string; amount: string; is_creator: number };
 
 /** Each partner campaign's figures, and each partner's totals; the bakers never leave this function. */
@@ -64,7 +68,8 @@ export function partnerFigures(store: Store, partners: readonly Partner[]) {
   );
   for (const p of partners) {
     const everyone = new Set<string>();
-    let [found, count, volume] = [0, 0, 0n];
+    let [found, count, volume, volumeUsdc] = [0, 0, 0n, 0n];
+    let usdcFound = false;
     for (const c of p.campaigns) {
       const row = findRow.get(c.id, Number(c.opensAt)) as (Row & More) | null;
       const entries = row ? (entriesOf.all(row.address, row.opening) as Entry[]) : [];
@@ -74,7 +79,9 @@ export function partnerFigures(store: Store, partners: readonly Partner[]) {
       for (const e of entries) everyone.add(e.baker);
       found += row ? 1 : 0;
       count += entries.length;
-      volume += sum(entries);
+      usdcFound ||= row?.currency === "Usdc";
+      if (row?.currency === "Usdc") volumeUsdc += sum(entries);
+      else volume += sum(entries);
       campaigns.push({
         ...{ partner: p.partner, name: p.name, id: c.id, opensAt: c.opensAt, found: row !== null },
         ...{ kind: row?.kind ?? null, status: row?.status ?? null, outcome: row?.outcome ?? null },
@@ -83,6 +90,7 @@ export function partnerFigures(store: Store, partners: readonly Partner[]) {
         entries: { yes: side("Yes").length, no: side("No").length },
         wallets: { yes: wallets(side("Yes")), no: wallets(side("No")), all: wallets(entries) },
         lamports: { yes: sum(side("Yes")), no: sum(side("No")) },
+        currency: row?.currency ?? "Sol",
         openerEntries: entries.filter((e) => e.is_creator === 1).length,
       });
     }
@@ -93,6 +101,7 @@ export function partnerFigures(store: Store, partners: readonly Partner[]) {
       entries: count,
       wallets: everyone.size,
       volume: volume.toString(),
+      ...(usdcFound ? { volume_usdc: volumeUsdc.toString() } : {}),
     });
   }
   return { campaigns, totals };
@@ -107,6 +116,9 @@ const RESULT: Record<string, string> = {
   Void: "void: every entry refunded",
   Unresolved: "not yet",
 };
+
+/** Token units of six decimals as USDC, exactly (no float). */
+const usdcText = (units: bigint) => `${units / 1_000_000n}.${(units % 1_000_000n).toString().padStart(6, "0")}`;
 
 /** One campaign's report, plain text, no address. `asOf` is the indexer's freshness. */
 export function reportText(f: CampaignFigures, asOf: { as_of_slot: string; chain_time: string | null }): string {
@@ -124,7 +136,7 @@ export function reportText(f: CampaignFigures, asOf: { as_of_slot: string; chain
       ...foot,
       "",
     ].join("\n");
-  const sol = (n: bigint) => `${formatSol(n)} SOL`;
+  const sol = (n: bigint) => (f.currency === "Usdc" ? `${usdcText(n)} USDC` : `${formatSol(n)} SOL`);
   const ended = f.settleMode === null ? "not finalized yet" : f.settleMode === "OneSided" ? "yes" : "no";
   const lines = [
     ...head,

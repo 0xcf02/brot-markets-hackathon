@@ -22,8 +22,8 @@ describe("the country gate covers the sealed entry", () => {
     expect(D.sponsorJoinCampaign).toBe(25);
     const sealed = wire([ix(COMPUTE_BUDGET_PROGRAM_ID, 2), ix(PROGRAM_ID, D.sponsorJoinCampaign)]);
     const settle = wire([ix(PROGRAM_ID, SETTLE_SEALED_FEE)]);
-    expect(checkTransaction(sealed)).toEqual({ ok: true, joinsOrOpens: true });
-    expect(checkTransaction(settle)).toEqual({ ok: true, joinsOrOpens: false });
+    expect(await checkTransaction(sealed)).toEqual({ ok: true, joinsOrOpens: true });
+    expect(await checkTransaction(settle)).toEqual({ ok: true, joinsOrOpens: false });
 
     const listed = setup({ env: { GEO_BLOCK_COUNTRIES: "xx" }, answer: () => ({ result: "sig" }) });
     const from = (method: string, tx: string, country: string) =>

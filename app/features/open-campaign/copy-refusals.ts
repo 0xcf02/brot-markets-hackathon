@@ -5,11 +5,13 @@
  *          the program's actual errors. Row 6 has no refusal: the fees and the share are read from the program, never
  *          typed. tests/site/open-refusals.test.ts checks every error with a row has its message here, and sends each
  *          refused case straight to the program.
- * Version: 0.4.0 (the sixth kind in the box: a curve's target refusals and its opening, in its own words; 0.3.0, its
- *          refusals; Sprint 19's copy review before them)
- * Sprint:  19 (site: open a campaign); the sixth kind (`DbcGraduated`)
+ * Version: 0.5.3 (Sprint 34: the tier's price, never US$500; 0.5.2, 2026-10-26: the admin refused, no limit on open
+ *          campaigns; 0.5.1, Sprint 25: a team key refused; 0.5.0, Sprint 24: the tier, the duplicate question, …)
+ * Sprint:  19 (site: open a campaign); the sixth kind (`DbcGraduated`); 24; 25; 34
  */
 import type { BrotErrorName } from "@brot/sdk/read";
+
+import { DEVNET_PRICE_CADENCE } from "@/lib/pyth-cadence";
 
 import type { Slot } from "./draft";
 
@@ -24,10 +26,18 @@ const fixed = (place: RefusalPlace, tag: string, text: string): RefusalCopy => (
 const RELOAD = "Reload the page and try again.";
 const SOL_USD_UNUSABLE = `The SOL/USD price account isn't one the program reads. ${RELOAD}`;
 const SOL_USD_SHAKY = "Pyth's SOL/USD price is too uncertain right now. Try again in a minute.";
+/**
+ * Every opening in SOL, a Levain credit's included, waits for a SOL/USD price the program takes (price-wait.ts), with
+ * its age and the program's limit when the box knows them; the page turns the button on by itself.
+ */
+export const SOL_USD_WAIT = (age: string | null, max: string | null) =>
+  `Pyth's SOL/USD price is older than the program accepts${age && max ? `: it is ${age} old, and the program takes it up to ${max} old` : ""}. Openings wait for its next update (on devnet Pyth posts one ${DEVNET_PRICE_CADENCE}); this page checks again every 15 seconds and turns the button on by itself.`;
 /** A graduation campaign's account in words (KIND_WORDS.curve.phrase): its target refusals are its curve's. */
 const CURVE = "DBC pool";
 
 export const REFUSALS: Partial<Record<BrotErrorName, RefusalCopy>> = {
+  // Section 5.9: one campaign per question (Sprint 24).
+  DuplicateQuestion: fixed("box", "Already asked", "A campaign already asks this. Change the target or the deadline."),
   // Row 1: the kind.
   UnknownReaderKind: fixed("kind", "Unknown kind", `That kind doesn't exist. ${RELOAD}`),
   ReaderKindNotOpen: {
@@ -80,6 +90,16 @@ export const REFUSALS: Partial<Record<BrotErrorName, RefusalCopy>> = {
     "Curve too small",
     "This curve graduates below 85 SOL. Graduation campaigns need a curve of at least 85 SOL.",
   ),
+  MirrorAuthorityMismatch: fixed(
+    "account",
+    "Not Brot's mirror",
+    "This record was not written by Brot's check-in mirror. Check-in campaigns read the mirror's own record only.",
+  ),
+  MirrorStale: fixed(
+    "account",
+    "Copy stopped",
+    "Brot's check-in mirror has not copied mainnet in the last 15 minutes. Try again once it is writing.",
+  ),
   // Row 3: the target.
   TargetAlreadyTouched: {
     place: "target",
@@ -114,7 +134,7 @@ export const REFUSALS: Partial<Record<BrotErrorName, RefusalCopy>> = {
   PriceStale: fixed(
     "feed",
     "Not fresh",
-    "No fresh price for this feed right now. Devnet updates about once a minute; try again shortly.",
+    `No fresh price for this feed right now. On devnet Pyth posts one ${DEVNET_PRICE_CADENCE}; this page checks again every 15 seconds.`,
   ),
   PriceConfidenceTooWide: fixed(
     "feed",
@@ -124,8 +144,22 @@ export const REFUSALS: Partial<Record<BrotErrorName, RefusalCopy>> = {
   PriceNonPositive: fixed("feed", "No valid price", "This feed reports no valid price right now."),
   InvalidDirection: fixed("feed", "Pick a direction", "Pick a direction: reaches or goes above, or falls to or below."),
   // Row 5: the duration and the epoch.
-  DurationTooShort: fixed("deadline", "Deadline too soon", "The deadline must be at least 3 days away."),
-  DurationTooLong: fixed("deadline", "Deadline too far", "The deadline must be at most 90 days away."),
+  DeadlineNotDayEnd: fixed(
+    "deadline",
+    "Not a day's end",
+    "A check-in campaign ends exactly when one of the event's days ends, as Brot's mirror counts them.",
+  ),
+  DurationTooShort: fixed(
+    "deadline",
+    "Deadline too soon",
+    "The deadline is sooner than the shortest campaign allowed.",
+  ),
+  DurationTooLong: fixed("deadline", "Deadline too far", "The deadline is past the longest campaign allowed."),
+  ScheduleOutOfRange: fixed(
+    "deadline",
+    "Deadline too soon",
+    "Entries would close before the campaign opens. Pick a later deadline.",
+  ),
   EpochAlreadyStarted: fixed("epoch", "Epoch started", "That epoch has already started. Pick a later one."),
   EpochAfterDeadline: fixed(
     "epoch",
@@ -133,18 +167,15 @@ export const REFUSALS: Partial<Record<BrotErrorName, RefusalCopy>> = {
     "That epoch may start after the deadline. Pick an earlier one, or a later deadline.",
   ),
   // Row 7: the payment.
-  OpeningUsdBelowFee: fixed("usd", "At least US$500", "Opening costs at least US$500 in SOL."),
+  OpeningUsdBelowFee: fixed("usd", "Below the tier's price", "Opening costs at least the tier's price in SOL."),
+  TierUnknown: fixed("usd", "Not a tier", "Pick one of the tiers: an opening pays its tier's exact price."),
   OpeningAboveMaxLamports: fixed(
     "after",
     "Price moved",
     "SOL/USD moved more than 1% since your quote, so the program refused the opening and took no opening payment.",
   ),
   SolUsdAccountMismatch: fixed("box", "Price unusable", `The SOL/USD price can't be used right now. ${RELOAD}`),
-  SolUsdStale: fixed(
-    "box",
-    "Price on hold",
-    "Pyth's SOL/USD price is older than the program accepts, so paid openings wait for its next update (about once a minute on devnet). A team key can still open.",
-  ),
+  SolUsdStale: fixed("box", "Waiting for Pyth's price", SOL_USD_WAIT(null, null)),
   SolUsdConfidenceTooWide: fixed("box", "Price uncertain", SOL_USD_SHAKY),
   SolUsdPriceNonPositive: fixed(
     "box",
@@ -156,16 +187,23 @@ export const REFUSALS: Partial<Record<BrotErrorName, RefusalCopy>> = {
   SolUsdBadLayout: fixed("box", "Price unusable", SOL_USD_UNUSABLE),
   SolUsdNotFullyVerified: fixed("box", "Price unusable", "Pyth hasn't fully verified the SOL/USD price right now."),
   SolUsdWrongFeed: fixed("box", "Price unusable", SOL_USD_UNUSABLE),
-  // Row 8: the pause, the valve and the terms the creator read.
+  // Row 8: the pause and the terms the creator read.
   OpenWhilePaused: fixed(
     "box",
     "Paused",
     "The team paused entries and new campaigns. Payouts and refunds continue. Try again when they resume.",
   ),
-  TooManyOpenCampaigns: fixed(
+  // Sprint 25: a team key opens only house campaigns (`house_open_campaign`), refused before the pause.
+  TeamKeyOpensHouse: fixed(
     "box",
-    "Limit reached",
-    "The program's limit of open campaigns is reached, so paid openings wait until one ends.",
+    "Team key",
+    "A team key opens only house campaigns, never from this box. Connect another wallet to open one here.",
+  ),
+  // 2026-10-26: the admin opens no campaign, so the key that decides a contest never created what it decides.
+  AdminOpensNoCampaign: fixed(
+    "box",
+    "Admin key",
+    "The admin key opens no campaign. Connect another wallet to open one here.",
   ),
   CreationParamsChanged: fixed(
     "after",

@@ -1,20 +1,86 @@
-# Read API (Sprint 08, hackathon MVP; the leaderboard, Sprint 13; names and price, Sprint 08)
+# Read API (Sprint 08, hackathon MVP; the leaderboard, Sprint 13; names and price, Sprint 08; v5 DTOs, Sprint 31; Crumbs, Sprint 34; USDC, Sprint 37)
 
 A read-only service for the site: the campaign list and each campaign, from a chain snapshot kept in memory, and the
 devnet leaderboard, from the program's own history. The site never calls the RPC for lists; this service does, once
 every 15 s by default.
 
-## Endpoints (`/api/v1`, GET only)
+## The open API with keys (Sprint 38, built and switched off)
+
+`src/keyed/` serves `/api/v1/keyed` (the campaigns, their pools, schedules and results, and a join's unsigned
+preparation) to key holders, only while `API_KEYS_ENABLED` is exactly `on`; off (the default, and the unit's value),
+nothing is mounted and every keyed path answers as an unknown path, byte for byte. Each request's key is checked and
+counted by the ledger (`services/ledger/src/keys/`, `LEDGER_KEYS_ENABLED`) through `API_LEDGER_URL`, with no cache, and
+the API fails closed when the ledger cannot say. The keyless routes below do not change. Reference: `docs/api/`;
+operations: `deploy/vps/runbooks/api-keys.md`; the limits' measurement: `bench/keyed-load.ts`.
+
+## USDC (Sprint 37, behind the switch)
+
+A campaign's `currency` (`Sol` or `Usdc`, from its account, since Sprint 31) says what its amounts count: lamports, or
+token units of six decimals. Two more indexer routes are forwarded, as the others are (the API only adds, TP §6):
+`/campaigns/:address/payouts` (each USDC payout part and where it went: the recipient's ATA, its escrow, or reserved)
+and `/wallets/:address/escrows` (a wallet's escrows and what each still owes). The indexer's `/api/v1/escrows`, every
+escrow owed, is the keeper's and stays on loopback. The leaderboard's history decodes every event through the SDK and
+keeps only the points rule's, so `PayoutReserved`, `TokenFeesSwept` and `EscrowReleased` reach the site through the
+indexer's routes, not through it.
+
+## The v5 campaign (Sprint 31)
+
+Each campaign also carries, from its account and its `PrizeSponsor` accounts in the snapshot (shaped as
+`read-api-v5.ts` in `@brot/sdk/schemas`, fields only added): `origin`, `tier`, `currency`, `credit_used`,
+`min_entry_lamports`; `schedule` (the opening, entry close and deadline, the review window and contest stages copied at
+opening, the seeder window); `sponsors` (the third-party count, the open `PrizeSponsor` count, the pot split, the pot
+parts and what was returned, and each prize still on-chain, the creator's own marked); `seeders`; `turbo` (the rates,
+both sides, the late parts, the fee, the distributable and what was paid out); `vouchers`.
+
+**The team label** (carried from Sprint 23's review): `creator_is_team` is the indexer's word, decided against the team
+in use at the campaign's `CampaignOpened`, read after each snapshot from the indexer's loopback route
+`/api/v1/openings?closed=false` and matched by address, id and opening time. The config's current team is never read
+for it, so a key added to the team later relabels nothing. While the indexer has no row for an opening (not read yet,
+off, failing), only a house opening is the team's, and `creator_is_team_from` says `origin` instead of `indexer`;
+health's `team_labels_error` names the last failure. **No GET route takes a wallet:** `?wallet=` is an unknown parameter
+(400). A Crumbs balance reaches its owner only through the signed POST routes below (V5-PROGRAM-SPEC 1.0 §9.3).
+
+## Endpoints (`/api/v1`, GET only but the Crumbs routes)
 
 | Path                  | Returns                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/health`             | `status` (`starting`, `ok`, `stale`), `as_of_slot`, `taken_at`, `campaigns_total`, `last_refresh_error` (an error name, never a URL), `program_last_deploy_slot` and `entries_allowed` (below)                                                                                                                                                                                                                                                                                              |
 | `/campaigns`          | `campaigns` with `total`, `offset`, `limit`, `as_of_slot`, `chain_time`. Filters: `state` = `open`, `closed`, `in_review`, `paid`, `void`, `active` (open or closed), `resolved` (in review, paid or void); `limit` 1 to 100 (default 50); `offset`                                                                                                                                                                                                                                          |
 | `/campaigns/:address` | one campaign, or 404                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `/leaderboard`        | devnet points (Sprint 13): `rows` (`rank`, `wallet`, `points`, `entered`) of the wallets with points, with `total`, `offset`, `limit`, `complete`, `rule`, `both_sides_score` (false: the founder's answer 3a, which also leaves out refunded pots and the creator's own wallet on a burn, lock or stake campaign), `as_of_slot`, `chain_time`. `limit` 1 to 100 (default 50); `offset`. No `wallet` parameter, and no success rate (the privacy review). 503 until the history's first read |
+| `/leaderboard`        | devnet points (Sprint 13), correct calls: `rows` (`rank`, `wallet`, `points`; no `entered` since 2026-10-29, the one field the API ever dropped) of every wallet with an entry (since D20, Sprint 34: a wallet with no correct call at 0, `rank` null; seeder joins left out; a voucher join counted as the baker's), with `total`, `offset`, `limit`, `complete`, `rule`, `both_sides_score` (false: the founder's answer 3a, which also leaves out refunded pots and the creator's own wallet on a burn, lock or stake campaign), `as_of_slot`, `chain_time`. `limit` 1 to 100 (default 50); `offset`. No `wallet` parameter, no success rate and no count of campaigns entered (the privacy review). 503 until the history's first read |
 | `/names`              | `names` (`address`, `kind`, `name`: the reviewed names of `content/account-names.json`, checked by the SDK's `parseAccountNames`) and `feeds` (`feed_id`, `symbol`, `account`: the Pyth feeds the program lists, each with its sponsored account), with `chain_time`. No parameters (a query is a 400)                                                                                                                                                                                       |
 | `/price`              | `price`: SOL in US$ for display only (`usd`, `source` `pyth`, `published_at`, `fetched_at`, `stale`, `attribution`, `use`), with `chain_time`; 503 until a first price. No parameters                                                                                                                                                                                                                                                                                         |
-| `/activity`, `/ranking`, `/wallets/:address/entries`, `/campaigns/:address/activity`, `/campaigns/:address/chance` | the indexer's read routes, forwarded to `API_INDEXER_URL` (below) with the path and query unchanged; the indexer's status, body, `content-type` and `cache-control` come back with the API's CORS |
+| `/activity`, `/ranking`, `/wallets/:address/entries`, `/campaigns/:address/activity`, `/campaigns/:address/chance`; since Sprint 37 `/campaigns/:address/payouts` and `/wallets/:address/escrows` | the indexer's read routes, forwarded to `API_INDEXER_URL` (below) with the path and query unchanged; the indexer's status, body, `content-type` and `cache-control` come back with the API's CORS |
+
+**The Crumbs routes (Sprint 34; V5-PROGRAM-SPEC 1.0 §9.3; Sprint 32's privacy review).** `POST /api/v1/crumbs/challenge`,
+`/balance` and `/redeem` go to the ledger (`services/ledger`, its loopback port) at `API_LEDGER_URL` (`off` by default:
+503 `ledger_unavailable`; an http URL on loopback, or the API does not start) at `/v1/crumbs/<route>`. The site and the
+API share one origin, so these routes send no CORS header while `API_CORS_ORIGIN` is `*` (no other website can spend a
+visitor's limit); with a named origin (a development site on another port), their preflight (`OPTIONS`) answers
+`access-control-allow-origin` with it, `access-control-allow-methods: POST`, `access-control-allow-headers:
+content-type`, max-age 600. Any other method is 405, and every other route stays GET and HEAD only. The ledger sees exactly two
+request headers: `content-type: application/json` and `x-brot-client`, an opaque key the API derives from the
+connection: `base64url(HMAC-SHA256(salt, address))` cut to 32 characters, the salt random per process (a restart changes
+every key), the address an IPv4 address as is, an IPv4-mapped IPv6 address as its IPv4, and any other IPv6 address cut
+to its /64. An `x-brot-client`, cookie, authorization, `x-forwarded-*` or any other header the browser sends never
+leaves the API, so the ledger never sees an IP address and cannot pair one with a wallet. The address is the peer's:
+behind the server's Cloudflare tunnel every connection comes from loopback, so `API_TRUST_CF_CONNECTING_IP=on` (off by
+default) reads Cloudflare's `cf-connecting-ip` instead, only when the peer is loopback, and refuses the request (400
+`no_client`) when that header is missing or not an address; leave it off wherever a loopback caller is not the tunnel.
+On a shared server any local process could then name any address, so the tunnel also proves itself: with
+`API_TUNNEL_SECRET_FILE` (a root-owned systemd credential, at least 32 characters; `API_TUNNEL_SECRET` only on a
+development machine) every Crumbs request must carry Cloudflare's `x-brot-tunnel` with that value (a request-header rule
+that sets it, as the RPC relay's does), compared in constant time, or it is refused (403 `not_tunnel`) before any header
+is read; the start line says `"tunnelSecret": true`. The API limits each request twice first (429 `rate_limited`, a
+refused request counted by neither): 20 a minute per key across the three routes, and 200 a minute per network (the
+salted key of its IPv6 /48 or IPv4 /24) [PROP: working values]. Each table keeps at most 10,000 keys; past that a new key
+counts in one of 1,024 shared buckets picked by a salted hash, as the ledger's limiter does, so a flood of new
+addresses throttles only the keys that share its buckets, never every new visitor. Then a body over 4 KB is refused
+(413 `too_large`, by its declared length and by what arrives). The ledger's status, body and `content-type` come back,
+always with `cache-control: no-store` (a 204, 205 or 304 without a body); a slow ledger (2.5 s) is 504
+`ledger_timeout`, a down one 503, an answer over 64 KB 502 `ledger_too_large`, never with the ledger's address. **What
+is kept:** the salted keys and their counts, in memory, each forgotten once its minute has passed, by the next request
+or a sweep every minute; no address, no wallet, no body. **What is logged:** nothing.
 
 **`entries_allowed`** (K-11; Sprints 11, 19 and 21 read it) is true only while the snapshot is fresh (`ok`), the
 program has not halted entries (its `GlobalConfig` operating level, read with each snapshot) and the operator's switch

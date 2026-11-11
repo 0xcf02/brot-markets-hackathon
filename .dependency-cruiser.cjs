@@ -2,10 +2,11 @@
  * Purpose: the import rules of the SDK and its consumers (proposal 2.3 and 3.2; TP 3.2, 10): the read
  *          half never imports the transaction half; the SDK imports no Node built-in, no React, Next.js
  *          or React Native, nothing from the app, the tests, the scripts or the services, and never the
- *          Codama client's error module (it reads `process.env`); the indexer and the relay import only
- *          the read half. `bun run lint:sdk` runs it, with the SDK's own typecheck for DOM and Node globals.
- * Version: 0.1.1
- * Sprint:  05 (SDK)
+ *          Codama client's error module (it reads `process.env`); the indexer, the relay and, since Sprint 31,
+ *          the ledger service import only the read half. `bun run lint:sdk` runs it, with the SDK's own
+ *          typecheck for DOM and Node globals.
+ * Version: 0.1.2 (Sprint 31: the ledger service under the read-only rule)
+ * Sprint:  05 (SDK); 31
  *
  * The rules see direct imports. That is why `read` and `tx` may not import `schemas` at all: through it, zod
  * would reach them one step removed. tests/sdk/boundaries.test.ts plants one violation of each rule in a
@@ -64,9 +65,10 @@ module.exports = {
     },
     {
       name: "read-services-import-read-only",
-      comment: "The indexer and the relay import only @brot/sdk/read (TP 3.5): they can never build a transaction.",
+      comment:
+        "The indexer, the relay and the ledger import only @brot/sdk/read (TP 3.5; Sprint 31): they never build a transaction.",
       severity: "error",
-      from: { path: "^services/(indexer|rpc)/" },
+      from: { path: "^services/(indexer|rpc|ledger)/" },
       to: { path: "^packages/sdk/src/tx/" },
     },
     {

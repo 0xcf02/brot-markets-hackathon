@@ -1,5 +1,6 @@
 /**
- * Purpose: the read API's routes, all GET (HEAD too): /api/v1/health, /api/v1/campaigns (filtered, paged),
+ * Purpose: the read API's routes, all GET (HEAD too) but the Crumbs ones and, when on, the keyed API's join preparation
+ *          (POST): /api/v1/health, /api/v1/campaigns (filtered, paged),
  *          /api/v1/campaigns/:address, since Sprint 13 /api/v1/leaderboard (leaderboard.ts), and since Sprint 08's
  *          second part /api/v1/names and /api/v1/price. Every answer is JSON with CORS for the site; errors are
  *          {"error": {"code", "message"}}, never a stack trace. Reads only what is in memory: the chain snapshot, the
@@ -7,21 +8,35 @@
  *          third part it adds `program_last_deploy_slot` and `entries_allowed`; every answer keeps its fields (TP §6:
  *          change only by adding), each shaped as its schema in @brot/sdk/schemas (read-api.ts). The indexer's read
  *          routes (activity, chance, recent activity, a wallet's entries, the ranking) go to it through
- *          indexer-proxy.ts, matched before the 404 (the founder's routing answer (a), 2026-10-13).
- * Version: 0.5.1 (Sprint 23's scaffold review: each campaign labelled against the snapshot's team; 0.5.0, the
- *          indexer's routes forwarded; 0.4.0, health.ts; 0.3.2, 2b; 0.3.1, names and price)
- * Sprint:  08 (indexer and API, hackathon MVP; the third part); 13; 23
+ *          indexer-proxy.ts, matched before the 404 (the founder's routing answer (a), 2026-10-13). Since Sprint 31 a
+ *          campaign carries its v5 fields and the team label the indexer decided at its opening (team-labels.ts; while
+ *          it lags, the config's team now). The only wallet route is Sprint 08's `/api/v1/wallets/:address/entries`,
+ *          forwarded to the indexer: public chain data, unchanged; no v5 field (no Crumbs, no `usd_micros` sum) is
+ *          added to it. Since Sprint 34 a wallet's Crumbs reach its owner only through `POST /api/v1/crumbs/challenge`,
+ *          `/balance` and `/redeem` (and their CORS preflight, `OPTIONS`), forwarded to the ledger by crumbs-proxy.ts
+ *          with a salted key of the connection's address, never the address, a cookie or the browser's headers; the
+ *          proxy keeps only that key, for its minute's limit, and nothing here logs a wallet, an address or a body.
+ *          Since Sprint 38, the keyed API under `/api/v1/keyed` (keyed/routes.ts), matched first and only when given
+ *          (API_KEYS_ENABLED=on); off, those paths fall through to the answers below, byte for byte an unknown path's.
+ * Version: 0.8.0 (Sprint 38: the keyed API, mounted when on; 0.7.1, the review round: the Crumbs routes' own CORS;
+ *          0.7.0, Sprint 34: the Crumbs routes, the peer's address; 0.6.0, Sprint 31: the v5 fields)
+ * Sprint:  08 (indexer and API, hackathon MVP; the third part); 13; 23; 31; 34; 38
  */
+import { CRUMBS_ROUTE, crumbsFailure, crumbsPreflight, type CrumbsProxy } from "./crumbs-proxy";
 import { healthBody } from "./health";
 import type { Hidden } from "./hidden";
 import type { History } from "./history";
 import { isIndexerRoute, type IndexerProxy } from "./indexer-proxy";
+import { isKeyedPath } from "./keyed/key";
+import type { KeyedHandler } from "./keyed/routes";
 import { createBoard, leaderboardOf, parseLeaderboardQuery } from "./leaderboard";
 import type { Names } from "./names";
 import { MAX_SERVED_SECONDS, priceBody, type Price } from "./price";
 import { BadQuery, parseListQuery } from "./query";
 import { toCampaign } from "./dto";
+import type { Row, Snapshot } from "./snapshot";
 import type { Store } from "./store";
+import type { TeamLabels } from "./team-labels";
 
 /**
  * `history` is the program's own history for the leaderboard (without it the route answers 503); `hidden`, the wallets
@@ -40,7 +55,24 @@ export type RouteOptions = {
   entriesSwitch?: boolean;
   /** The forwarding to the indexer (indexer-proxy.ts); without it, the indexer's routes answer 503. */
   indexer?: IndexerProxy;
+  /** Sprint 31: the indexer's team label of each opening; without it, a campaign is labelled from its origin alone. */
+  labels?: TeamLabels;
+  /** Sprint 34: the forwarding of the Crumbs routes to the ledger; without it, they answer 503. */
+  crumbs?: CrumbsProxy;
+  /**
+   * Sprint 38: the keyed API (keyed/routes.ts), given only while API_KEYS_ENABLED is `on`. Without it nothing matches
+   * its paths, so each answers exactly as any unknown path does, whatever the method.
+   */
+  keyed?: KeyedHandler;
 };
+
+/** A campaign's JSON: its account, the indexer's label of its opening and its open prizes. */
+const campaignOf = (snap: Snapshot, row: Row, labels: TeamLabels | undefined) =>
+  toCampaign(row, {
+    teamLabel: labels?.labelOf(row.address.toString(), row.campaign.id, row.campaign.opensAt) ?? null,
+    sponsors: snap.sponsors?.get(row.address.toString()) ?? [],
+    team: snap.team?.map(String) ?? null,
+  });
 
 const json = (body: unknown, status: number, cors: string) =>
   new Response(
@@ -56,10 +88,11 @@ const fail = (status: number, code: string, message: string, cors: string) =>
 export function createHandler(store: Store, options: RouteOptions) {
   const board = options.history ? createBoard(options.history, options.hidden) : null;
   const handle = route(store, options, board);
-  // Any throw becomes the documented error shape, never a stack trace (the Sprint 08 security review, M2).
-  return async function safe(request: Request): Promise<Response> {
+  // Any throw becomes the documented error shape, never a stack trace (the Sprint 08 security review, M2). `peer` is the
+  // connection's address (Bun's `requestIP`), read by the Crumbs routes only.
+  return async function safe(request: Request, peer: string | null = null): Promise<Response> {
     try {
-      return await handle(request);
+      return await handle(request, peer);
     } catch {
       return fail(500, "internal", "the request could not be answered", options.corsOrigin);
     }
@@ -67,10 +100,19 @@ export function createHandler(store: Store, options: RouteOptions) {
 }
 
 function route(store: Store, options: RouteOptions, board: ReturnType<typeof createBoard> | null) {
-  return async function handle(request: Request): Promise<Response> {
+  return async function handle(request: Request, peer: string | null): Promise<Response> {
     const cors = options.corsOrigin;
-    if (request.method !== "GET" && request.method !== "HEAD") return fail(405, "method_not_allowed", "GET only", cors);
     const url = new URL(request.url);
+    if (options.keyed && isKeyedPath(url.pathname)) return options.keyed(request, url, peer);
+    const crumbs = url.pathname.match(CRUMBS_ROUTE);
+    if (crumbs) {
+      if (request.method === "OPTIONS") return crumbsPreflight(cors);
+      if (request.method !== "POST") return crumbsFailure(405, "method_not_allowed", "POST only", cors);
+      if (!options.crumbs)
+        return crumbsFailure(503, "ledger_unavailable", "Crumbs cannot be read from here right now", cors);
+      return options.crumbs(request, crumbs[1], peer, cors);
+    }
+    if (request.method !== "GET" && request.method !== "HEAD") return fail(405, "method_not_allowed", "GET only", cors);
     const snap = store.current();
     if (url.pathname === "/api/v1/health") return json(healthBody(store, options), snap ? 200 : 503, cors);
     if (url.pathname === "/api/v1/campaigns") {
@@ -82,9 +124,10 @@ function route(store: Store, options: RouteOptions, board: ReturnType<typeof cre
         if (error instanceof BadQuery) return fail(400, "bad_query", error.message, cors);
         throw error;
       }
-      const team = snap.team ?? [];
-      const matching = snap.rows.filter((row) => !query.states || query.states.has(toCampaign(row, team).state));
-      const page = matching.slice(query.offset, query.offset + query.limit).map((row) => toCampaign(row, team));
+      const matching = snap.rows.filter((row) => !query.states || query.states.has(toCampaign(row).state));
+      const page = matching
+        .slice(query.offset, query.offset + query.limit)
+        .map((row) => campaignOf(snap, row, options.labels));
       return json(
         {
           as_of_slot: snap.asOfSlot,
@@ -130,7 +173,11 @@ function route(store: Store, options: RouteOptions, board: ReturnType<typeof cre
       const row = snap.rows.find((r) => r.address.toString() === detail[1]);
       if (!row) return fail(404, "not_found", "no campaign at that address", cors);
       return json(
-        { as_of_slot: snap.asOfSlot, chain_time: snap.chain.unixTimestamp, campaign: toCampaign(row, snap.team ?? []) },
+        {
+          as_of_slot: snap.asOfSlot,
+          chain_time: snap.chain.unixTimestamp,
+          campaign: campaignOf(snap, row, options.labels),
+        },
         200,
         cors,
       );

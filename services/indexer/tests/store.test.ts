@@ -3,8 +3,8 @@
  *          version; it opens again as it is; a file of another version, or one that is not the indexer's, is refused
  *          and never changed; a read-only open refuses an empty file and every write; `tx` rolls back on a throw; the
  *          dump lists the rebuildable tables. Filter: `bun test services/indexer`.
- * Version: 0.1.1 (schema 2: the referral tables, rebuildable)
- * Sprint:  08 (indexer, API, relay and points); 14 (referral, lane L14R)
+ * Version: 0.1.2 (schema 5, Sprint 37: the USDC tables; 0.1.1, schema 2: the referral tables, rebuildable)
+ * Sprint:  08 (indexer, API, relay and points); 14 (referral, lane L14R); 37
  */
 import { afterAll, describe, expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
@@ -28,15 +28,23 @@ describe("the indexer's SQLite file", () => {
     expect(tables.map((t) => (t as { name: string }).name)).toEqual([
       "campaigns",
       "checkpoints",
+      "credits",
+      "crumbs_inputs",
       "entries",
+      "escrow_releases",
       "events",
       "feed_history",
+      "meta",
       "points",
       "referral_entries",
       "referrals",
       "settlements",
       "signatures",
+      "sponsor_prizes",
+      "token_payouts",
       "tx_positions",
+      "voucher_tokens",
+      "vouchers",
     ]);
     store.db.run("INSERT INTO checkpoints VALUES ('program', 'sig', 7)");
     store.close();
@@ -53,8 +61,28 @@ describe("the indexer's SQLite file", () => {
       "referrals",
       "referral_entries",
       "tx_positions",
+      "sponsor_prizes",
+      "credits",
+      "vouchers",
+      "crumbs_inputs",
+      "meta",
+      "token_payouts",
+      "escrow_releases",
+      "voucher_tokens",
     ]);
     again.close();
+  });
+
+  test("the schema is built from one program: a file of another program id is refused, and a v2 file too", () => {
+    openStore(file("v5.sqlite")).close();
+    expect(() => openStore(file("v5.sqlite"), { programId: "5Rx8o5c5frxqF17mZwvTFg36ZcW5xU12ePojqDbj9n8o" })).toThrow(
+      "start a new file",
+    );
+    const v2 = new Database(file("v2.sqlite"));
+    v2.exec("CREATE TABLE events (x TEXT)");
+    v2.exec("PRAGMA user_version = 2");
+    v2.close();
+    expect(() => openStore(file("v2.sqlite"))).toThrow(`schema version 2, not ${SCHEMA_VERSION}: rebuild the file`);
   });
 
   test("another schema version, or a file that is not the indexer's, is refused and left as it was", () => {

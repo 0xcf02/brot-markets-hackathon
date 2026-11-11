@@ -4,7 +4,8 @@
  *          error and nothing written (the byte's own refusals, S1: contest-act.test.ts; the escalation, byte 2:
  *          contest-escalate.test.ts); the pause never blocks it; and while a campaign is contested, at either stage,
  *          no payout instruction moves a lamport. Filter: `bun test tests/ -t "contest opens"`.
- * Version: 0.1.2 (the opening is byte 1, the second review's S1; D2: stage 1's 24 hours)
+ * Version: 0.1.3 (Sprint 35's fix round, F-01: no tally needed to open, the tally in Contested; 0.1.2, the opening is
+ *          byte 1, the second review's S1; D2: stage 1's 24 hours)
  * Sprint:  14 (lane L14B). Needs target/deploy/brot_markets.so.
  */
 import { describe, expect, test } from "bun:test";
@@ -65,8 +66,9 @@ describe("contest opens", () => {
       const other = await C.reviewed(cw, { status });
       await expectRefused(cw.w, other, contestIx(cw.team, cw.config, other.campaign), "TeamKeyOutsideReview");
     }
+    // Since Sprint 35's fix round (F-01) an untallied entry no longer stops a contest: contest-untallied.test.ts.
     const untallied = await C.reviewed(cw, { entries_untallied: 1 });
-    await expectRefused(cw.w, untallied, contestIx(cw.team, cw.config, untallied.campaign), "NotTallied");
+    expectOk(await send(cw.w, [contestIx(cw.team, cw.config, untallied.campaign)]));
     at(cw.w, C.REVIEW_ENDS); // the instant the window closes
     await expectRefused(cw.w, c, contestIx(cw.team, cw.config, c.campaign), "ContestOutsideReview");
   });
@@ -103,7 +105,8 @@ describe("contest opens", () => {
         [IS.finalizeCampaignIx(c.campaign, cw.config), refusesFinalize],
         [IS.teamConfirmResultIx(cw.team, cw.config, c.campaign), "TeamKeyOutsideReview"],
         [resolveIx(c), "CampaignNotOpen"],
-        [IS.tallyLateJoinsIx(yes.address, c.campaign, entry, [join]), "TallyNotReady"],
+        // The tally runs in Contested since Sprint 35 (F-01); this entry has no join left, so it moves nothing.
+        [IS.tallyLateJoinsIx(yes.address, c.campaign, entry, [join]), "EntryAlreadyTallied"],
       ] as const;
       for (const [ix, error] of refusals) await expectRefused(cw.w, c, ix, error);
       expect(wallets()).toEqual(kept);

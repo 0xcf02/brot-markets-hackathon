@@ -1,12 +1,12 @@
 /**
- * Purpose: Baked on top of the Vitrine page, saying the one thing that matters most right now (copy.ts, bakedSays):
+ * Purpose: Baked on top of the Vitrine page, saying the one thing that matters most right now (copy-baked.ts, bakedSays):
  *          the mascot's pose that fits the line, from the site's own PNGs (public/mascot), and the line in a speech
  *          bubble. The pose is decoration; the line carries the meaning.
- * Version: 0.1.0
+ * Version: 0.1.1 (2026-11-03: the line comes from copy-baked.ts)
  * Sprint:  Vitrine, the outreach dashboard (2026-11-02)
  */
 import { asset } from "@/lib/base-path";
-import type { Line } from "./copy";
+import type { Line } from "./copy-baked";
 
 export function Baked({ line }: { line: Line }) {
   return (

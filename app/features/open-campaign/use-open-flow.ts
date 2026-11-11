@@ -12,7 +12,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
-import { assertDeploy, sponsoredPriceAddress } from "@brot/sdk/read";
+import { assertDeploy, sponsoredPriceAddress, Tier } from "@brot/sdk/read";
 import type { OpeningChoice } from "@brot/sdk/tx";
 
 import { BUILT_FOR } from "@/lib/deploy";
@@ -114,7 +114,9 @@ export function useOpenFlow(a: {
         const failure =
           prepared.stage === "check"
             ? fromRefusal(prepared.check.refusal.errorName)
-            : fromSimulation(prepared.simulation);
+            : prepared.stage === "funds"
+              ? plain("notEnoughUsdc")
+              : fromSimulation(prepared.simulation);
         if (failure.name === "AlreadyInitialized") {
           // A campaign already sits at this id: this wallet's (another tab, an answer lost before the record was
           // saved) or another wallet's. The guard's rule says which; nothing is sent either way.
@@ -139,7 +141,7 @@ export function useOpenFlow(a: {
       if (saved?.state === "handed") return resume(saved); // never a new attempt while one may still land
       const g = next();
       setFlow({ step: "preparing" });
-      if (!skipRecent && choice.openingUsd > 0n) {
+      if (!skipRecent && choice.tier !== Tier.None) {
         const check = await recentOpening(rpc, wallet, chainNow);
         if (!mine(g)) return;
         if (check.status !== "none") return setFlow({ step: "recent", choice, check, chainNow });
@@ -175,7 +177,7 @@ export function useOpenFlow(a: {
     if (!mine(g)) return;
     if (left < FRESH_BLOCKS) return prepare(choice, true, g);
     const pay = ready.check.payment;
-    paying.current = pay.paid > 0n ? { paid: pay.paid, price: pay.price, exponent: pay.exponent } : null;
+    paying.current = pay.paid > 0n ? { paid: pay.paid, price: pay.price, exponent: pay.exponent, usdc: ready.debit.usdc !== undefined } : null;
     const outcome = await handToWallet({
       rpc,
       ready,

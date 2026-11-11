@@ -2,15 +2,14 @@
  * Purpose: the campaign page at /c/[id] (Sprint 11; spec 3.5 of Sprint -1): the header, the proof, the pot, the recent
  *          entries, the re-check panel, and the entry panel, or the state card once entries close or when the site takes
  *          none (K-11). Two columns on a wide screen, the panel sticky on the right; under 860 px one column in the
- *          spec's phone order, so the reading order follows what is seen. Everything reads the chain through the SDK.
- *          A graduation campaign's title and header name its curve by its token's ticker (curve-names.tsx).
- * Version: 0.3.3 (the curve named; 0.3.2, the UI overhaul: the heading asks the sentence, the reads after a landing;
- *          0.3.0, Sprint 13: "Report this campaign" in every state, C-10; 0.2.0, Sprint 12's states)
- * Sprint:  11 (site: campaign page and entry); 12 (site: my entries and campaign states); 13
+ *          spec's phone order. Everything reads the chain through the SDK; a curve is named by its ticker (curve-names).
+ * Version: 0.4.3 (36 s36f1: the side column plain once taller than the window; 0.4.2, 37c: a missing or closed
+ *          campaign; 0.4.1, 37b: USDC; 0.4.0, 34: added prizes, flags, cancel, voucher, old ids)
+ * Sprint:  11 (site: campaign page and entry); 12 (site: my entries and campaign states); 13; 34; 37b; 37c
  */
 "use client";
 
-import { useContext, useState, useSyncExternalStore } from "react";
+import { useContext, useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
 
 import { EmptyState } from "@/components/ui/empty-state";
@@ -18,11 +17,18 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { bytesToHex, Direction, ReaderKind } from "@/lib/brot";
 import { useCurveNames } from "@/features/campaigns/curve-names";
 import { questionOf, sentenceOf, type SentenceInput } from "@/features/campaigns/sentence";
-import { EntryPanel, type Prefill } from "@/features/entry/entry-panel";
+import type { Prefill } from "@/features/entry/entry-panel";
 import { SolBalance } from "@/features/wallet/sol-balance-provider";
 import { ReportCampaign } from "@/features/report/report-campaign";
 import type { Unlisted } from "@/features/report/unlisted";
+import { CampaignEntry } from "@/features/usdc/campaign-entry";
 import { ActivityPanel } from "./activity-panel";
+import { SideColumn } from "./side-column";
+import { SideExtras } from "./side-extras";
+import { flagContextOf } from "./flags";
+import { MissingCampaign } from "./missing-page";
+import { SponsorPanel } from "./sponsor-panel";
+import { readyList, useSponsorList } from "./use-list";
 import { CampaignHeader } from "./campaign-header";
 import { PAGE } from "./copy";
 import { campaignIdFrom, type PageData } from "./load";
@@ -31,22 +37,10 @@ import { PotPanel } from "./pot-panel";
 import { proofOf } from "./proof";
 import { ProofPanel } from "./proof-panel";
 import { RecheckPanel } from "./recheck-panel";
-import { Report, StatePanel } from "./state-panel";
+import { StatePanel } from "./state-panel";
+import { usePhone } from "./use-phone";
 import { useCampaignPage, useEntriesAllowed, useSettle, type PageState } from "./use-campaign-page";
 import { noteFor, type VoidNote } from "./void-note";
-
-const PHONE = "(max-width: 860px)";
-const subscribe = (notify: () => void) => {
-  const query = matchMedia(PHONE);
-  query.addEventListener("change", notify);
-  return () => query.removeEventListener("change", notify);
-};
-const usePhone = () =>
-  useSyncExternalStore(
-    subscribe,
-    () => matchMedia(PHONE).matches,
-    () => false,
-  );
 
 const sentenceInput = (data: PageData, accountName: string | null): SentenceInput => ({
   kind: ReaderKind[data.campaign.kind],
@@ -57,6 +51,7 @@ const sentenceInput = (data: PageData, accountName: string | null): SentenceInpu
   metricAccount: data.campaign.metricAccount,
   epoch: data.campaign.epoch.toString(),
   accountName,
+  deadlineAt: data.campaign.deadlineAt,
 });
 
 /** A graduation campaign's pool, whose token's ticker names the curve (curve-names.tsx); `null` for the other kinds. */
@@ -88,6 +83,8 @@ export function CampaignPage({
   const pool = curvePoolOf(state);
   const nameOf = useCurveNames(pool ? [pool] : []);
   const curve = pool ? nameOf(pool) : null;
+  const sponsorRead = useSponsorList(state.status === "ready" ? state.data.address : null, round);
+  const sponsors = readyList(sponsorRead.state);
 
   if (state.status === "loading") {
     return (
@@ -98,21 +95,7 @@ export function CampaignPage({
     );
   }
   if (state.status === "missing") {
-    return state.closed ? (
-      <EmptyState
-        title={PAGE.closedAccount}
-        action={
-          <>
-            <Report />
-            <ReportCampaign id={idParam} unlisted={null} />
-          </>
-        }
-      >
-        {PAGE.closedAccountText}
-      </EmptyState>
-    ) : (
-      <EmptyState title={PAGE.notFound}>{PAGE.notFoundText(idParam)}</EmptyState>
-    );
+    return <MissingCampaign closed={state.closed} idParam={idParam} id={id} wallet={wallet} />;
   }
   if (state.status === "error") {
     return <EmptyState title={PAGE.loadFailed}>{PAGE.loadFailedText}</EmptyState>;
@@ -125,14 +108,33 @@ export function CampaignPage({
   // While an entry is under way the panel stays, so its result shows even if entries close meanwhile.
   const taking = (data.view.state === "Open" && allowed === true) || busy;
   const question = questionOf(sentenceInput(data, curve));
+  const flags = sponsors
+    ? flagContextOf(
+        data.campaign,
+        data.config,
+        sponsors.map((s) => String(s.sponsor)),
+      )
+    : null;
   const blocks = {
     head: <CampaignHeader key="head" data={data} proof={proof} sentence={question} accountName={curve} />,
     proof: <ProofPanel key="proof" data={data} proof={proof} />,
     pot: <PotPanel key="pot" data={data} />,
-    activity: <ActivityPanel key="activity" campaign={data.address} round={round} />,
+    activity: (
+      <ActivityPanel
+        key="activity"
+        campaign={data.address}
+        round={round}
+        flags={flags}
+        currency={data.campaign.currency}
+      />
+    ),
+    sponsors: (
+      <SponsorPanel key="sponsors" data={data} read={sponsorRead} wallet={wallet} question={question} onSent={landed} />
+    ),
+    cancel: <SideExtras key="cancel" data={data} wallet={wallet} onSent={landed} />,
     recheck: <RecheckPanel key="recheck" data={data} proof={proof} />,
     panel: taking ? (
-      <EntryPanel
+      <CampaignEntry
         key="panel"
         data={data}
         proof={proof}
@@ -167,7 +169,9 @@ export function CampaignPage({
         {[
           blocks.head,
           blocks.pot,
+          blocks.sponsors,
           blocks.panel,
+          blocks.cancel,
           blocks.mine,
           blocks.proof,
           blocks.activity,
@@ -181,9 +185,9 @@ export function CampaignPage({
     <div className="cp-cols">
       <div className="cp-main">
         {stale}
-        {[blocks.head, blocks.proof, blocks.pot, blocks.activity, blocks.recheck, blocks.report]}
+        {[blocks.head, blocks.proof, blocks.pot, blocks.sponsors, blocks.activity, blocks.recheck, blocks.report]}
       </div>
-      <div className="cp-side">{[blocks.panel, blocks.mine]}</div>
+      <SideColumn>{[blocks.panel, blocks.cancel, blocks.mine]}</SideColumn>
     </div>
   );
 }

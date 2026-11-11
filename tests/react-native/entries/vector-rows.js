@@ -1,19 +1,23 @@
 /**
- * Purpose: replays one line of either Rust vector file through `@brot/sdk/read`'s math: splits it into
- *          kind, inputs and expected output, and hands the inputs to the kind's row (rows-math.js,
- *          rows-snapshot.js). No formula is copied here.
- * Version: 0.0.1
- * Sprint:  05 (SDK and the devnet cycle): the React Native check (proposal section 3.2)
+ * Purpose: replays one line of any Rust vector file of tests/vectors (seven since Sprint 30) through
+ *          `@brot/sdk/read`'s math: splits it into kind, inputs and expected output, and hands the inputs to the
+ *          kind's row (rows-math.js, rows-snapshot.js, rows-turbo.js, rows-usdc.js, rows-fornada.js). No formula is
+ *          copied here.
+ * Version: 0.0.4 (Sprint 30's review round: the header; 0.0.3, the Fornada's rows; 0.0.2, Sprint 28: the Turbo's)
+ * Sprint:  05 (SDK and the devnet cycle): the React Native check (proposal section 3.2); 28; 30
  *
  * A line is `kind,inputs,outputs`, split on its first two commas only: inputs are `;`-separated and
  * an output may hold a tuple with a comma, such as `(2403614236, 0)`.
  */
+import { FORNADA_ROWS } from "./rows-fornada";
 import { MATH_ROWS } from "./rows-math";
 import { SNAPSHOT_ROWS } from "./rows-snapshot";
+import { TURBO_ROWS } from "./rows-turbo";
+import { USDC_ROWS } from "./rows-usdc";
 
-const ROWS = { ...MATH_ROWS, ...SNAPSHOT_ROWS };
+const ROWS = { ...MATH_ROWS, ...SNAPSHOT_ROWS, ...TURBO_ROWS, ...USDC_ROWS, ...FORNADA_ROWS };
 
-/** The kinds this runner replays, in the order the two files hold them. */
+/** The kinds this runner replays, in the order the row files list them. */
 export const KINDS = Object.keys(ROWS);
 
 /** One line: its kind, the SDK's output and the Rust output. `null` for the header or a blank line. */

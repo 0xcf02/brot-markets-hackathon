@@ -81,7 +81,7 @@ export async function writeFixture(rpc: Rpc, name: string, publishTime?: bigint)
   await setAccount(rpc, address, { lamports: SOL, data, owner });
 }
 
-/** Stamps both sponsored price accounts with the cluster's current time, so a paid opening reads them fresh. */
+/** Stamps both sponsored price accounts with the cluster's current time, so an opening reads them fresh. */
 export async function refreshPrices(rpc: Rpc): Promise<bigint> {
   const now = (await clock(rpc)).unixTimestamp;
   await writeFixture(rpc, "pyth-sol-usd-devnet", now);

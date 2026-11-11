@@ -1,19 +1,20 @@
 /**
  * Purpose: what the summary says for the instructions that move no money out of a signer's wallet (the
  *          admin, team and settlement instructions), each with the values it signs: the new admin, the fee
- *          recipient, the team keys, every creation parameter, the admin's decision on a contest. Also the exact
- *          data size of every instruction, so a summary never describes bytes the program would refuse as
- *          `BadInstructionData`.
- * Version: 0.2.0 (Sprint 23: the v2 config's sections, said by ./summary-config.ts, and the six section setters;
- *          0.1.7: the link's rent, F7; the contest's texts in ./summary-contest.ts, F6, F9, S1; lane L15's sizes)
- * Sprint:  05 (SDK); the scaffold of Sprints 14–15 (2026-10-13); 14 (lane L14B); 15 (lane L15); 23
+ *          recipient, the team keys, every creation parameter, the admin's decision on a contest. The exact data size
+ *          of every instruction is ./summary-sizes.ts's, re-exported here.
+ * Version: 0.2.6 (Sprint 26: an added prize's settlement; a close names the Brot parts of added prizes it moves, and
+ *          a cancel what it does to them; 0.2.4,
+ *          Sprint 27: an entry's settlement names the voucher principal it sends Brot's fee vault, the sizes moved out;
+ *          0.2.3, Sprint 25: the credits' grant and close, a house cancel; 0.2.1, Sprint 24)
+ * Sprint:  05 (SDK); the scaffold of Sprints 14–15 (2026-10-13); 14 (lane L14B); 15 (lane L15); 23 to 27
  */
-import * as G from "../idl/generated/instructions";
 import { BrotMarketsInstruction as B } from "../idl/generated/programs";
-import { ACCOUNT_LEN } from "../read/constants";
-import { formatSol } from "../read/format";
+import { ACCOUNT_LEN, Origin } from "../read/constants";
+import { formatSol, formatUtc } from "../read/format";
 import type { Campaign } from "../read/accounts";
 import {
+  fornadaLimitsText,
   kindParamsText,
   limitsText,
   paramsText,
@@ -23,6 +24,7 @@ import {
   tiersText,
 } from "./summary-config";
 import { contestOpenText, decisionText, rereadText } from "./summary-contest";
+import { cancelledPrizesText, describeSettleSponsorPrize } from "./summary-prizes";
 export { signedReasonProblem } from "./summary-contest";
 
 export { paramsText } from "./summary-config";
@@ -34,48 +36,8 @@ type OtherContext = {
   linkRent?: bigint;
 };
 
-/**
- * Each instruction's data size, discriminator included, from the generated decoders. The scaffold's stubs of Sprints
- * 14–15 have none until their lanes write their summary, so the summary never trusts them.
- */
-export const DATA_SIZE: Partial<Record<B, number>> = {
-  [B.AdminInitializeConfig]: G.getAdminInitializeConfigInstructionDataDecoder().fixedSize,
-  [B.AdminSetTeam]: G.getAdminSetTeamInstructionDataDecoder().fixedSize,
-  [B.AdminSetCreationParams]: G.getAdminSetCreationParamsInstructionDataDecoder().fixedSize,
-  [B.AdminSetFeeRecipient]: G.getAdminSetFeeRecipientInstructionDataDecoder().fixedSize,
-  [B.AdminTransferAdmin]: G.getAdminTransferAdminInstructionDataDecoder().fixedSize,
-  [B.AdminAcceptAdmin]: G.getAdminAcceptAdminInstructionDataDecoder().fixedSize,
-  [B.TeamPauseEntries]: G.getTeamPauseEntriesInstructionDataDecoder().fixedSize,
-  [B.AdminResumeEntries]: G.getAdminResumeEntriesInstructionDataDecoder().fixedSize,
-  [B.UserOpenCampaign]: G.getUserOpenCampaignInstructionDataDecoder().fixedSize,
-  [B.UserJoinCampaign]: G.getUserJoinCampaignInstructionDataDecoder().fixedSize,
-  [B.ResolveCampaign]: G.getResolveCampaignInstructionDataDecoder().fixedSize,
-  [B.TeamConfirmResult]: G.getTeamConfirmResultInstructionDataDecoder().fixedSize,
-  [B.TeamVoidCampaign]: G.getTeamVoidCampaignInstructionDataDecoder().fixedSize,
-  [B.TeamOpenContest]: G.getTeamOpenContestInstructionDataDecoder().fixedSize,
-  [B.FinalizeCampaign]: G.getFinalizeCampaignInstructionDataDecoder().fixedSize,
-  [B.SettleEntry]: G.getSettleEntryInstructionDataDecoder().fixedSize,
-  [B.SettleCreatorShare]: G.getSettleCreatorShareInstructionDataDecoder().fixedSize,
-  [B.CollectFee]: G.getCollectFeeInstructionDataDecoder().fixedSize,
-  [B.SettlePrize]: G.getSettlePrizeInstructionDataDecoder().fixedSize,
-  [B.CloseCampaign]: G.getCloseCampaignInstructionDataDecoder().fixedSize,
-  [B.SweepFees]: G.getSweepFeesInstructionDataDecoder().fixedSize,
-  [B.TallyLateJoins]: G.getTallyLateJoinsInstructionDataDecoder().fixedSize,
-  [B.UserLinkReferrer]: G.getUserLinkReferrerInstructionDataDecoder().fixedSize,
-  // Sprint 14, lane L14B: the contest's re-read and the admin's decision.
-  [B.RereadCampaign]: G.getRereadCampaignInstructionDataDecoder().fixedSize,
-  [B.AdminDecideContest]: G.getAdminDecideContestInstructionDataDecoder().fixedSize,
-  // Lane L15 (Sprint 15): the sealed entry (said by ./summary-sealed.ts) and its fee's settlement.
-  [B.SponsorJoinCampaign]: G.getSponsorJoinCampaignInstructionDataDecoder().fixedSize,
-  [B.SettleSealedFee]: G.getSettleSealedFeeInstructionDataDecoder().fixedSize,
-  // Sprint 23: the six v2 section setters.
-  [B.AdminSetTiers]: G.getAdminSetTiersInstructionDataDecoder().fixedSize,
-  [B.AdminSetSchedule]: G.getAdminSetScheduleInstructionDataDecoder().fixedSize,
-  [B.AdminSetLimits]: G.getAdminSetLimitsInstructionDataDecoder().fixedSize,
-  [B.AdminSetRoles]: G.getAdminSetRolesInstructionDataDecoder().fixedSize,
-  [B.AdminSetSwitches]: G.getAdminSetSwitchesInstructionDataDecoder().fixedSize,
-  [B.AdminSetKindParams]: G.getAdminSetKindParamsInstructionDataDecoder().fixedSize,
-};
+/** Each instruction's data size, discriminator included (Sprint 27: in ./summary-sizes.ts, re-exported here). */
+export { DATA_SIZE } from "./summary-sizes";
 
 /**
  * The rent a referral link's account (96 bytes) takes from the referee, never returned (review fix F7): the cluster's
@@ -114,7 +76,7 @@ export function describeOther(type: B, a: Slots, d: Record<string, any>, ctx: Ot
     case B.AdminSetSchedule:
       return `Replace the schedule for future campaigns with: ${scheduleText(d.scheduleParams)}`;
     case B.AdminSetLimits:
-      return `Replace the limits with: ${limitsText(d.limitParams)}`;
+      return `Replace the limits with: ${limitsText(d.limits)}; the Fornada's: ${fornadaLimitsText(d.fornada)}`;
     case B.AdminSetRoles:
       return `Replace the roles with: ${rolesText(d.roleKeys)}`;
     case B.AdminSetSwitches:
@@ -131,6 +93,10 @@ export function describeOther(type: B, a: Slots, d: Record<string, any>, ctx: Ot
       return "Pause entries and openings (payouts continue)";
     case B.AdminResumeEntries:
       return "Resume entries and openings";
+    case B.AdminSetUsdc:
+      return `Set the USDC mint for new USDC campaigns and vouchers to ${a.usdcMint.address} (those already open keep their own), and create the fee vault's token account for it, ${a.feeVaultToken.address}, unless it exists`;
+    case B.EscrowRelease:
+      return `Pay escrow ${a.escrow.address} (of ${a.source.address}, in mint ${a.mint.address}) to ${a.recipient.address}'s token account ${a.recipientToken.address}: every unit it holds, then close it with its rent back to Brot's fee vault ${a.feeVault.address}`;
     case B.ResolveCampaign:
       return `Record the outcome of campaign ${campaign} from ${a.metricAccount.address}`;
     case B.TeamConfirmResult:
@@ -144,15 +110,40 @@ export function describeOther(type: B, a: Slots, d: Record<string, any>, ctx: Ot
     case B.FinalizeCampaign:
       return `Finalize campaign ${campaign} after its review window`;
     case B.SettleEntry:
-      return `Pay ${a.baker.address}'s entry in campaign ${campaign}`;
+      return `Pay ${a.baker.address}'s entry in campaign ${campaign}; the voucher principal of a refunded part goes to Brot's fee vault ${a.feeVault.address}, never to the baker`;
     case B.SettleCreatorShare:
       return `Pay the creator's share of campaign ${campaign} to ${a.creator.address}`;
     case B.CollectFee:
       return `Collect Brot's fee of campaign ${campaign}`;
     case B.SettlePrize:
       return `Return the prize of campaign ${campaign} to ${a.recipient.address}`;
-    case B.CloseCampaign:
-      return `Close campaign ${campaign}; its rent goes back to ${a.rentPayer.address}`;
+    case B.CloseCampaign: {
+      // A campaign that stores no marker gets its own address in the slot (`buildCloseCampaign`), never read.
+      const marker =
+        a.question.address === campaign ? "no question marker" : `its question marker ${a.question.address}`;
+      return `Close campaign ${campaign} and ${marker}; the rent goes back to ${a.rentPayer.address}, and the dust and the Brot parts of added prizes that no void returned go to Brot's fee vault ${a.feeVault.address}`;
+    }
+    case B.CreatorCancelCampaign: {
+      // Sprint 25: a house campaign is cancelled by the house opener or a team key, not as its creator; it holds no
+      // prize and no opening fee. Without the campaign read, both readings are named. Sprint 26: what the cancel does
+      // to the added prizes (./summary-prizes.ts).
+      const house = stored?.origin === Origin.House;
+      const as =
+        stored === undefined
+          ? "as its creator (for a house campaign, as the house opener or a team key)"
+          : house
+            ? "for the house"
+            : "as its creator";
+      const refund = house
+        ? "a house campaign holds no prize of its own and no opening fee"
+        : "the prize back to the creator; Brot keeps the opening fee";
+      const burned = stored?.creditUsed ? "; its Levain credit stays spent" : "";
+      return `Cancel campaign ${campaign} ${as} ${a.canceller.address}, before its first entry: it settles as a refund (${refund})${cancelledPrizesText(stored)}${burned}, and the question can be opened again once it closes`;
+    }
+    case B.CreditsSet:
+      return `Set ${d.creator}'s Levain credits to ${d.loaf} Loaf, ${d.batch} Batch and ${d.bakery} Bakery (level ${d.level}), valid until ${formatUtc(d.expiresAt)}, replacing what it holds; refused unless its record is at revision ${d.expectedRevision}; ${a.authority.address} pays the rent of a record created now, returned to it when the record closes`;
+    case B.CreditsClose:
+      return `Close the Levain credits record ${a.credits.address} (every balance zero, or expired), its rent back to ${a.rentPayer.address}, who paid it`;
     case B.SweepFees:
       return `Sweep the fee vault to ${a.feeRecipient.address}`;
     case B.TallyLateJoins:
@@ -163,6 +154,8 @@ export function describeOther(type: B, a: Slots, d: Record<string, any>, ctx: Ot
     }
     case B.SettleSealedFee:
       return `Settle ${a.sponsor.address}'s held fee on campaign ${campaign}: back to that sponsor on a void the house caused, else to Brot's fee vault; the SealedFee closes, its rent back to the sponsor`;
+    case B.SettleSponsorPrize:
+      return describeSettleSponsorPrize(a);
     default:
       return `Brot Markets instruction ${B[type]}`;
   }

@@ -5,18 +5,26 @@
  *          the second RPC, the restart secret's file and the review queue. Nothing is read from the repository.
  *          The two RPC URLs carry the provider's key: each is read from the systemd credential file its `*_FILE`
  *          variable names (T13; the unit's LoadCredential=), or from the variable itself on a development machine;
- *          the file wins. The settings beyond these are config-ops.ts's.
- * Version: 0.3.0 (Sprint 07 carry-over: the RPC URLs as credentials, KEEPER_RPC_URL_FILE and KEEPER_RPC_URL_B_FILE)
- * Sprint:  07 (standby keeper and watchdog)
+ *          the file wins. The settings beyond these are config-ops.ts's. Since Sprint 31 (keeper v5): the `mainnet`
+ *          cluster, which the start checks against the RPC's genesis hash (cluster-check.ts), and the `house` mode, the
+ *          house opener's own process (house-open.ts) with its schedule file and the file it persists each id in.
+ *          Since Sprint 37, the indexer on loopback (`KEEPER_INDEXER_URL`), for the owed USDC escrows.
+ * Version: 0.5.0 (Sprint 37: the indexer's URL; 0.4.0, Sprint 31: mainnet and the house mode; 0.3.0, Sprint 07
+ *          carry-over: the RPC URLs as credentials)
+ * Sprint:  07 (standby keeper and watchdog); 31 (keeper v5); 37 (lane s37a)
  */
 import { readFileSync } from "node:fs";
 
-export type KeeperMode = "primary" | "standby";
+export type KeeperMode = "primary" | "standby" | "house";
+export type KeeperCluster = "devnet" | "local" | "mainnet";
 
 export type KeeperConfig = {
   rpcUrl: string;
   keypairPath: string;
-  cluster: "devnet" | "local";
+  cluster: KeeperCluster;
+  /** House mode only: the team's schedule of house openings, and the file each opening's id is persisted in first. */
+  houseSchedulePath: string | null;
+  houseStatePath: string;
   cycleMs: number;
   dryRun: boolean;
   healthHost: string;
@@ -42,6 +50,8 @@ export type KeeperConfig = {
   restartTries: number;
   /** The SOL floor of the keeper wallet; below it an alert fires. Default 0.5 SOL, an assumption to confirm. */
   solFloorLamports: bigint;
+  /** Sprint 37: the indexer on loopback, whose owed USDC escrows the keeper releases (usdc-escrows.ts); absent: none. */
+  indexerUrl?: string;
 };
 
 type Env = Record<string, string | undefined>;
@@ -91,16 +101,19 @@ export function loadConfig(
 ): KeeperConfig {
   const rpcUrl = url(env, "KEEPER_RPC_URL", read);
   if (rpcUrl === null) throw new Error("KEEPER_RPC_URL is not set");
-  const cluster = env.KEEPER_CLUSTER?.trim() || "devnet";
-  if (cluster !== "devnet" && cluster !== "local") throw new Error("KEEPER_CLUSTER must be devnet or local");
+  const cluster = (env.KEEPER_CLUSTER?.trim() || "devnet") as KeeperCluster;
+  if (!["devnet", "local", "mainnet"].includes(cluster))
+    throw new Error("KEEPER_CLUSTER must be devnet, local or mainnet");
   const healthHost = env.KEEPER_HEALTH_HOST?.trim() || "127.0.0.1";
   if (!LOOPBACK.has(healthHost)) throw new Error("KEEPER_HEALTH_HOST must be a loopback address");
-  const mode = env.KEEPER_MODE?.trim() || "primary";
-  if (mode !== "primary" && mode !== "standby") throw new Error("KEEPER_MODE must be primary or standby");
+  const mode = (env.KEEPER_MODE?.trim() || "primary") as KeeperMode;
+  if (!["primary", "standby", "house"].includes(mode)) throw new Error("KEEPER_MODE must be primary, standby or house");
   const config: KeeperConfig = {
     rpcUrl,
     keypairPath: required(env, "KEEPER_KEYPAIR"),
     cluster,
+    houseSchedulePath: optional(env, "KEEPER_HOUSE_SCHEDULE"),
+    houseStatePath: optional(env, "KEEPER_HOUSE_STATE") ?? "/var/lib/brot-house/house-state.json",
     cycleMs: positiveInt(env, "KEEPER_CYCLE_MS", 60_000),
     dryRun: env.KEEPER_DRY_RUN === "1",
     healthHost,
@@ -117,9 +130,14 @@ export function loadConfig(
     restartTries: positiveInt(env, "KEEPER_RESTART_TRIES", 3),
     solFloorLamports: BigInt(positiveInt(env, "KEEPER_SOL_FLOOR_LAMPORTS", 500_000_000)),
   };
+  const indexerUrl = url(env, "KEEPER_INDEXER_URL");
+  if (indexerUrl) config.indexerUrl = indexerUrl;
+  if (config.indexerUrl && !LOOPBACK.has(new URL(config.indexerUrl).hostname.replace(/^\[|\]$/g, "")))
+    throw new Error("KEEPER_INDEXER_URL must be a loopback address");
   if (mode === "standby") {
     if (!config.primaryUrl) throw new Error("KEEPER_PRIMARY_URL is not set (standby mode)");
     if (!config.restartSecretFile) throw new Error("KEEPER_RESTART_SECRET_FILE is not set (standby mode)");
   }
+  if (mode === "house" && !config.houseSchedulePath) throw new Error("KEEPER_HOUSE_SCHEDULE is not set (house mode)");
   return config;
 }

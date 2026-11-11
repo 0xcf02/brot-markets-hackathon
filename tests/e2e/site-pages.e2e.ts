@@ -8,8 +8,8 @@
  *          wallet as "You", from the read API's own route; the site sends its security headers (X2.5), loads no
  *          third-party script (K-10) and serves the PWA manifest with its icons and no service worker; the dot field
  *          behind the page brightens around the pointer, and a campaign page folds what is secondary (the UI overhaul).
- * Version: 0.2.4 (the UI overhaul: the folds; 0.2.3, the dot field; 0.2.2, the founder, 2026-10-10: the age line;
- *          0.2.1, answer 9a: the privacy link; 0.2.0, Sprint 13)
+ * Version: 0.2.5 (Sprint 34's review: the "Review window" step; 0.2.4, the folds; 0.2.3, the dot field; 0.2.2,
+ *          the age line; 0.2.1, answer 9a: the privacy link; 0.2.0, Sprint 13)
  * Sprint:  13 (site: ranking, notices and copy)
  */
 import { expect, test, type Page } from "@playwright/test";
@@ -57,7 +57,7 @@ test.describe("site pages and notices", () => {
       await page.getByRole("button", { name: "Menu" }).click();
     await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "How it works" }).click();
     await expect(page.getByRole("heading", { name: "Six steps, from opening to payout" })).toBeVisible();
-    for (const step of ["Open", "Join", "Entries close", "The chain is read", "6-hour review", "Payout"])
+    for (const step of ["Open", "Join", "Entries close", "The chain is read", "Review window", "Payout"])
       await expect(page.getByRole("heading", { name: step, exact: true })).toBeVisible();
     await expect(page.getByText("No human picks the winner.")).toBeVisible();
     await noSidewaysScroll(page);

@@ -5,11 +5,12 @@
  *          instruction is decoded from its own bytes (never from the inputs it was built from) and said in
  *          words, with the most lamports it can take from a signer, and anything this SDK did not build is
  *          flagged.
- * Version: 0.2.1 (a contest opened earlier in the same transaction, the second review's S1)
- * Sprint:  05 (SDK); 14 (lane L14B)
+ * Version: 0.2.4 (37b's fix round: other programs only when asked, path B's one shape; 0.2.3, 37b: the nonce; 0.2.2, 29: `unitsAtMost`; 0.2.1, review S1)
+ * Sprint:  05 (SDK); 14 (lane L14B); 29; 37b
  *
- * Trusted means: this program's instructions shaped as the IDL says, and compute-unit limits and prices this
- * SDK reads, with the priority fee under the cap. Untrusted: a System Program instruction or any other
+ * Trusted means: this program's instructions shaped as the IDL says, compute-unit limits and prices this SDK reads,
+ * with the priority fee under the cap, and another program's instruction only when the path asks for it (37b,
+ * ./summary-extra.ts). Untrusted: any other System Program instruction or any other
  * program's, a malformed instruction, a message that loads address lookup tables or is not legacy or v0, bytes
  * past the message, or a fee payer other than the signer named. Pure code, no model and no network: the same
  * bytes always give the same text.
@@ -38,6 +39,8 @@ import {
 } from "./summary-budget";
 import { summarizeBrot, type SummaryContext } from "./summary-brot";
 import { contestsOpened } from "./summary-contest";
+import { cosignerLine, cosignShape } from "./summary-cosign";
+import { allowProblem, describeAllowed, type Allow } from "./summary-extra";
 
 export type { SummaryContext } from "./summary-brot";
 
@@ -52,12 +55,16 @@ export type SummaryItem = {
    * or the priority fee a compute-unit price sets. Rents (returned later) and the base fee are apart.
    */
   lamportsAtMost: bigint;
+  /** Sprint 29: the USDC units a USDC move can take from a signer's token account. */
+  unitsAtMost?: bigint;
 };
 
 export type TransactionSummary = {
   items: SummaryItem[];
   trusted: boolean;
   lamportsAtMost: bigint;
+  /** Sprint 29: the USDC units every USDC move together can take from the signer's token accounts. */
+  unitsAtMost: bigint;
   /** The priority fee the compute-budget instructions allow, at most (already in `lamportsAtMost`). */
   priorityFeeAtMost: bigint;
   lines: string[];
@@ -79,6 +86,8 @@ export type SummaryOptions = {
   context?: SummaryContext;
   /** The fee payer, which may fill any slot as a writable signer (`summarizeMessage` sets it). */
   feePayer?: Address;
+  /** 37b's fix round: another program's instructions a path asks to trust (./summary-extra.ts); none unless set. */
+  allow?: Allow;
 };
 
 /** The base fee per signature. */
@@ -92,6 +101,8 @@ function itemOf(ix: Instruction, index: number, budget: ComputeBudget, options: 
     const read = describeBudget(budget, index, options.priorityFeeCap ?? DEFAULT_PRIORITY_FEE_CAP);
     return { index, name: "computeBudget", text: read.text, trusted: read.trusted, lamportsAtMost: read.lamports };
   }
+  const extra = describeAllowed(ix, index, options.allow, options.feePayer); // 37b: only when the path asks
+  if (extra) return { index, ...extra };
   const what = ix.programAddress === SYSTEM_PROGRAM_ID ? "System Program instruction" : `program ${ix.programAddress}`;
   return {
     index,
@@ -114,12 +125,17 @@ export function summarizeInstructions(
     const context = opened.size === 0 ? options.context : { ...options.context, contestsOpenedEarlier: opened };
     return itemOf(ix, index, budget, { ...options, context });
   });
+  const mixed = allowProblem(
+    items.map((i) => i.name),
+    options.allow,
+  );
   return {
     items,
-    trusted: items.length > 0 && items.every((item) => item.trusted),
+    trusted: items.length > 0 && items.every((item) => item.trusted) && mixed === null,
     lamportsAtMost: items.reduce((sum, item) => sum + item.lamportsAtMost, 0n),
+    unitsAtMost: items.reduce((sum, item) => sum + (item.unitsAtMost ?? 0n), 0n),
     priorityFeeAtMost: priorityFeeAtMost(budget),
-    lines: items.map((item) => `${item.index + 1}. ${item.text}`),
+    lines: [...items.map((item) => `${item.index + 1}. ${item.text}`), ...(mixed ? [`${mixed}: do not sign`] : [])],
   };
 }
 
@@ -127,6 +143,7 @@ const refused = (text: string): MessageSummary => ({
   items: [],
   trusted: false,
   lamportsAtMost: 0n,
+  unitsAtMost: 0n,
   priorityFeeAtMost: 0n,
   lines: [`${text}: do not sign`],
   feePayer: null,
@@ -140,7 +157,8 @@ const refused = (text: string): MessageSummary => ({
  */
 export function summarizeMessage(
   message: ReadyMessage | ReadonlyUint8Array,
-  options: SummaryOptions & { signer?: Address } = {},
+  /** `cosigner` (Sprint 37b): a second signer, trusted only signing read-only and not paying (./summary-cosign.ts). */
+  options: SummaryOptions & { signer?: Address; cosigner?: Address } = {},
 ): MessageSummary {
   const bytes = message instanceof Uint8Array ? message : compileTransaction(message as ReadyMessage).messageBytes;
   let compiled;
@@ -161,16 +179,20 @@ export function summarizeMessage(
     return refused("These bytes do not decode as a transaction message");
   }
   const feePayer = decompiled.feePayer.address;
-  const summary = summarizeInstructions(decompiled.instructions, { ...options, feePayer });
+  // A co-signer's summary trusts the nonce advance and nothing but path B's one shape (./summary-cosign.ts).
+  const allow = options.cosigner === undefined ? options.allow : "advance";
+  const summary = summarizeInstructions(decompiled.instructions, { ...options, allow, feePayer });
   const signatures = compiled.header.numSignerAccounts;
   const networkFeeAtMost = LAMPORTS_PER_SIGNATURE * BigInt(signatures) + summary.priorityFeeAtMost;
   const payerOk = options.signer === undefined || options.signer === feePayer;
   const fee = `network fee at most ${formatSol(networkFeeAtMost)} SOL (${signatures} signature${signatures === 1 ? "" : "s"}${summary.priorityFeeAtMost > 0n ? " and the priority fee" : ""})`;
   const payer = payerOk ? "" : `; the signing wallet is ${options.signer}: do not sign`;
+  const co = options.cosigner ? cosignShape(decompiled.instructions, feePayer, options.cosigner).problem : null;
+  const coLine = options.cosigner === undefined ? [] : [co ?? cosignerLine(options.cosigner, feePayer)];
   return {
     ...summary,
-    trusted: summary.trusted && payerOk,
-    lines: [`Paid by ${feePayer}: ${fee}${payer}`, ...summary.lines],
+    trusted: summary.trusted && payerOk && co === null,
+    lines: [`Paid by ${feePayer}: ${fee}${payer}`, ...coLine, ...summary.lines],
     feePayer,
     signatures,
     networkFeeAtMost,

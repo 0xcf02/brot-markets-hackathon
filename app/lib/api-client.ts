@@ -7,6 +7,8 @@
  * Sprint:  09 (site shell, theme and wallet); 13
  */
 
+import { CampaignPayoutsSchema, type CampaignPayouts } from "@brot/sdk/schemas";
+
 export type Health = {
   status: "starting" | "ok" | "stale";
   cluster: "devnet" | "local";
@@ -32,6 +34,8 @@ export type Campaign = {
   pool_yes: string | null;
   pool_no: string | null;
   prize_lamports: string | null;
+  /** v5: the prizes sponsors added (their pot parts); absent from an older API. */
+  sponsors?: { prize_lamports: string | null } | null;
   entries_close_at: string | null;
   deadline_at: string | null;
   review_ends_at: string | null;
@@ -46,6 +50,8 @@ export type Campaign = {
   fee_bps: number;
   one_sided_fee_bps: number;
   creator_share_bps: number;
+  /** Sprint 37b: the campaign's currency, once the read API names it (lane s37a); absent, a SOL campaign. */
+  currency?: string | number;
 };
 
 export type CampaignList = {
@@ -59,8 +65,8 @@ export type CampaignList = {
 
 export type ListQuery = { state?: ListState; limit?: number; offset?: number };
 
-/** One wallet's line of the devnet leaderboard (Sprint 13): its rank, points and the campaigns it entered. */
-export type PointsLine = { rank: number | null; wallet: string; points: number; entered: number };
+/** One wallet's line of the devnet leaderboard (Sprint 13): its rank and points; no count of campaigns entered (2026-10-29). */
+export type PointsLine = { rank: number | null; wallet: string; points: number };
 
 export type Leaderboard = {
   as_of_slot: string;
@@ -160,6 +166,17 @@ export function createApiClient(options: { base: string; fetch?: FetchLike }) {
       const path = `/api/v1/campaigns/${encodeURIComponent(address)}/activity`;
       const { status, body } = await read<ActivityPage>(path, params);
       if (status === 200) return body;
+      return fail(status, body);
+    },
+    /**
+     * Sprint 37b: one opening's USDC payouts on the indexer, checked against the shared schema: where each part went
+     * (the ATA, the escrow, or reserved for a missing account). It names the campaign, never a wallet.
+     */
+    async getCampaignPayouts(address: string, query: { limit?: number } = {}): Promise<CampaignPayouts> {
+      const params = new URLSearchParams();
+      if (query.limit !== undefined) params.set("limit", String(query.limit));
+      const { status, body } = await read<unknown>(`/api/v1/campaigns/${encodeURIComponent(address)}/payouts`, params);
+      if (status === 200) return CampaignPayoutsSchema.parse(body);
       return fail(status, body);
     },
     /** The ranked wallets, a page at a time. It sends no wallet: the page finds its own line in the list. */

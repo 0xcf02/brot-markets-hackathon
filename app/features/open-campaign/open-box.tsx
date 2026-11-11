@@ -6,12 +6,15 @@
  *          its refusals (A-10), shows the deterministic summary of the very bytes (A-3), and never opens twice (T17).
  *          A prefilled box says so and never signs by itself. Only the verdict of the draft on screen opens the review,
  *          and the box is inert while the opening is prepared. A curve the slot accepted is named by its token's ticker.
- * Version: 0.2.1 (the curve's name; 0.2.0, the Sprint 19 adversarial review, H1)
- * Sprint:  19 (site: open a campaign); the sixth kind's site
+ *          A stale SOL/USD price is said with its age; a credit's opening keeps the button on screen (2026-11-05) and,
+ *          once it opened, goes to the campaign's page.
+ * Version: 0.2.4 (a credit opening goes to its page; 0.2.3, the price's wait and the credit's button)
+ * Sprint:  19 (site: open a campaign); the sixth kind's site; 37b; outside the roadmap, 2026-11-05
  */
 "use client";
 
 import { useMemo } from "react";
+import { useRouter } from "next/navigation";
 
 import { Notice } from "@/components/ui/notice";
 import { useInstalledWallet } from "@/features/wallet/use-installed-wallet";
@@ -35,11 +38,17 @@ import type { Suggestion } from "./search";
 import { useOpenBox } from "./use-open-box";
 import { useOpenFlow } from "./use-open-flow";
 import { WhatSection } from "./what-section";
+import { CreditOpen, goToCreditOpen } from "./credit-open";
+import { issueText, solUsdWait } from "./price-wait";
+import { ISSUES_V5 } from "./copy-v5";
+import { DuplicateNotice } from "./duplicate-notice";
+import { CosignPanel } from "../co-creator/cosign-panel";
 
 export function OpenBox({ prefill, names }: { prefill: Prefilled; names: KnownName[] }) {
   const box = useOpenBox(prefill.draft);
   const { draft, setDraft, world, check, wallet, store } = box;
   const installed = useInstalledWallet();
+  const router = useRouter();
   const flow = useOpenFlow({ wallet, store, draw: box.pageIdNow, redraw: box.redraw, onLanded: box.refresh });
   // The search reads the feeds' prices now, so it suggests only campaigns the program would open.
   const sources = useMemo(() => ({ feeds: feedSources(world), names }), [world, names]);
@@ -51,8 +60,10 @@ export function OpenBox({ prefill, names }: { prefill: Prefilled; names: KnownNa
   const inputs = { draft, check, world, slot, names, wallet, curveName: pool ? nameOf(pool) : null };
   const facts = previewFacts(inputs);
   const t = templateOf(draft.kind);
-  const team = check?.isTeam ?? false;
   const preparing = flow.flow.step === "preparing";
+  // A stale SOL/USD price stops every opening, a credit's too: the box says its age and the program's limit.
+  const wait = solUsdWait(world);
+  const first = check?.issues[0];
   // Only the verdict of the draft on screen opens the review (H1); the box is inert until it is prepared.
   const review = () => {
     if (check && readyToReview(check, draft) && check.choice && world)
@@ -68,29 +79,53 @@ export function OpenBox({ prefill, names }: { prefill: Prefilled; names: KnownNa
       direction: s.direction ?? d.direction,
       deadline: s.days ? { days: s.days } : d.deadline,
     }));
-  const action = (bar: boolean) => (
-    <OpenAction
+  const creditOpen = (
+    <CreditOpen
       check={check}
       draft={draft}
-      connected={wallet !== null}
-      wallet={installed}
-      preparing={preparing}
-      onReview={review}
-      bar={bar}
+      accounts={box.accounts}
+      gridSecs={world?.config?.schedule.questionDeadlineGridSecs ?? null}
+      onSent={() => (wallet ? box.redraw(wallet) : undefined, box.refresh())}
+      onOpened={(id) => router.push(`/c/${id}`)}
+      reason={first ? issueText(first, wait) : null}
     />
   );
-  const boxIssues = check ? issuesAt(check, "box") : [];
+  // Sprint 37b, path B: a draft naming a co-creator is signed first here and then by the co-creator, from a link.
+  // A credit's opening keeps the total, the reasons and the button here and in the phone's bar (2026-11-05): the
+  // button leads to the credit's own one in Cost.
+  const action = (bar: boolean) =>
+    draft.coCreator !== null && !draft.credit ? (
+      bar ? null : (
+        <CosignPanel check={check} ready={check !== null && readyToReview(check, draft)} config={world?.config ?? null} />
+      )
+    ) : (
+      <OpenAction
+        check={check}
+        draft={draft}
+        connected={wallet !== null}
+        wallet={installed}
+        preparing={preparing}
+        onReview={draft.credit ? goToCreditOpen : review}
+        bar={bar}
+        credit={draft.credit}
+      />
+    );
+  // A repeated question is said once, by the notice that links its campaign (duplicate-notice.tsx).
+  const boxIssues = (check ? issuesAt(check, "box") : []).filter(
+    (i) => !(box.duplicate && i.tag === ISSUES_V5.duplicate[1]),
+  );
   return (
     <div className="space-y-4 pb-24 min-[861px]:pb-0" data-testid="open-box">
       <header className="space-y-2">
-        <p className="text-xs font-semibold uppercase tracking-wide text-muted">{team ? BOX.kickerTeam : BOX.kicker}</p>
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted">{BOX.kicker}</p>
         <h1 className="font-display text-4xl font-bold">{BOX.title}</h1>
-        <p className="max-w-3xl text-sm text-dim">{team ? BOX.ledeTeam : BOX.lede}</p>
+        <p className="max-w-3xl text-sm text-dim">{BOX.lede}</p>
       </header>
       {prefill.fromLink ? <Notice tone="info">{BOX.fromLink}</Notice> : null}
+      {box.duplicate ? <DuplicateNotice duplicate={box.duplicate} /> : null}
       {boxIssues.map((issue) => (
         <Notice key={issue.tag} tone={issue.level === "refuse" || issue.level === "block" ? "warn" : "info"}>
-          <span data-refusal={issue.refusal}>{issue.text}</span>
+          <span data-refusal={issue.refusal}>{issueText(issue, wait)}</span>
         </Notice>
       ))}
       <div
@@ -103,6 +138,7 @@ export function OpenBox({ prefill, names }: { prefill: Prefilled; names: KnownNa
           issues={check ? issuesAt(check, "kind") : []}
           onPick={onPick}
           onKind={(kind) => setDraft((d) => ({ ...d, kind, account: "", target: "", epoch: "" }))}
+          kindsEnabled={world?.config?.switches.kindsEnabled ?? null}
         />
         <DetailsSection
           draft={draft}
@@ -126,6 +162,8 @@ export function OpenBox({ prefill, names }: { prefill: Prefilled; names: KnownNa
           world={world}
           wallet={wallet}
           balance={box.balance}
+          credits={box.credits}
+          action={creditOpen}
         />
       </div>
       {action(true)}

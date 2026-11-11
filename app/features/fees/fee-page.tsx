@@ -1,18 +1,19 @@
 /**
  * Purpose: the fee page (BR-32; spec 3.10 of Sprint -1, prototype-lab/campaigns/js/screens/fees.js): what Brot keeps
  *          and what the creator gets, the worked example of P1 §1.2 with every number from the SDK's math
- *          (example.ts), the one-sided pot, the void and its opening fee, the opening's 90/10, the refund policy, and
- *          rent and network fees, the Economic Viability Rule's refund included. Drawn on the server; no script runs
- *          here.
- * Version: 0.1.2 (Sprint 19: the opening links the creation box; 0.1.1, the Sprint 13 reviews)
- * Sprint:  13 (site: ranking, notices and copy); 19
+ *          (example.ts), the one-sided pot, the void and its opening fee, the opening's tier split, the refund policy,
+ *          and rent and network fees, the Economic Viability Rule's refund included. Drawn on the server; no script
+ *          runs here. The example's rates are passed to its words, never written in them.
+ * Version: 0.1.4 (Sprint 37b: the USDC line, shown with its switch on; 0.1.3, Sprint 34: the example's rates passed in; 0.1.2, Sprint 19: the opening links the creation box)
+ * Sprint:  13 (site: ranking, notices and copy); 19; 34
  */
 import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { Card } from "@/components/ui/card";
 import { FEES } from "./copy";
-import { EXAMPLE, oneSidedExample, perOne, solText, splitExamples } from "./example";
+import { UsdcFeeNote } from "../usdc/usdc-fee-note";
+import { EXAMPLE, oneSidedExample, perOne, RATES, solText, splitExamples } from "./example";
 
 const sol = (lamports: bigint) => `${solText(lamports)} SOL`;
 
@@ -43,19 +44,19 @@ const Rows = ({ rows }: { rows: [string, string, boolean?][] }) => (
 );
 
 function Example() {
-  const { noPrize, withPrize, partner } = splitExamples();
+  const { noPrize, withPrize, house } = splitExamples();
   return (
     <Card as="section" aria-labelledby="fees-example" className="space-y-3 p-4" data-perch="fees-example">
       <h2 id="fees-example" className="t-section">
         {FEES.exampleTitle}
       </h2>
-      <p className="m-0 text-sm">{FEES.exampleIntro}</p>
+      <p className="m-0 text-sm">{FEES.exampleIntro(RATES.feeBps, RATES.creatorShareBps)}</p>
       <Rows
         rows={[
           [FEES.rows.yes, sol(EXAMPLE.yes)],
           [FEES.rows.no, sol(EXAMPLE.no)],
-          [FEES.rows.fee, `−${sol(noPrize.fee)}`],
-          [FEES.rows.creator, `−${sol(noPrize.creator)}`],
+          [FEES.rows.fee(RATES.feeBps), `−${sol(noPrize.fee)}`],
+          [FEES.rows.creator(RATES.creatorShareBps, solText(EXAMPLE.yes + EXAMPLE.no)), `−${sol(noPrize.creator)}`],
           [FEES.rows.winners, sol(noPrize.winners), true],
           [FEES.rows.perOne, FEES.perOne(perOne(noPrize.perOneMilli)), true],
         ]}
@@ -64,7 +65,9 @@ function Example() {
         {FEES.withPrize(solText(withPrize.prize), solText(withPrize.winners), perOne(withPrize.perOneMilli))}
       </p>
       <p className="m-0 text-xs text-muted">{FEES.prizeSize}</p>
-      <p className="m-0 text-sm">{FEES.partner(solText(partner.winners), perOne(partner.perOneMilli))}</p>
+      <p className="m-0 text-sm">
+        {FEES.house(RATES.houseShareBps, solText(house.winners), perOne(house.perOneMilli))}
+      </p>
       <p className="m-0 text-xs text-muted">{FEES.exampleNote}</p>
     </Card>
   );
@@ -75,7 +78,7 @@ function OneSided() {
   const kept = rows.reduce((sum, r) => sum + r.fee, 0n);
   return (
     <Box title={FEES.oneSidedTitle}>
-      <p className="m-0 text-sm">{FEES.oneSidedIntro}</p>
+      <p className="m-0 text-sm">{FEES.oneSidedIntro(RATES.oneSidedFeeBps)}</p>
       <Rows
         rows={rows.map((r): [string, string] => [
           `${r.name}, ${sol(r.amount)}${r.first ? `, ${FEES.first}` : ""}`,
@@ -117,6 +120,7 @@ export function FeePage() {
         <p className="m-0 text-sm">{FEES.openingMax}</p>
         <p className="m-0 text-sm">{FEES.openingRent}</p>
         <p className="m-0 text-sm">{FEES.openingFree}</p>
+        <UsdcFeeNote />
         <p className="m-0 text-xs text-muted">
           {FEES.openingSite}{" "}
           <Link href="/open" className="underline">

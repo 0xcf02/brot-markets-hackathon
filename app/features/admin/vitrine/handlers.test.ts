@@ -3,8 +3,10 @@
  *          another origin, no session, Vitrine not configured, a malformed id, a body that does not match), then a
  *          write that reaches Vitrine with its token, the wallet and the actor URL-encoded, Vitrine's own refusals kept
  *          with their status and sentence, and an unreachable service as a 502 that names neither URL nor token.
- * Version: 0.1.0
- * Sprint:  Vitrine, the outreach dashboard (2026-11-02)
+ *          And a campaign's action: its path from a smallint id only, its body (a pause needs a reason, a cap is 0
+ *          to 5,000), and Vitrine's 409 for a stopped campaign kept with its sentence.
+ * Version: 0.2.0 (2026-11-07: a campaign's action; 0.1.0, Vitrine)
+ * Sprint:  Vitrine, the outreach dashboard (2026-11-02); Vitrine by campaign (2026-11-07)
  */
 import { describe, expect, test } from "bun:test";
 
@@ -17,6 +19,7 @@ const VITRINE = { url: "http://127.0.0.1:4320", token: TOKEN };
 const S: AdminSettings = {
   ...{ secret: "s".repeat(48), origin: "https://brot.markets", secure: true, basePath: "/dev0x", chain: "devnet" },
   ...{ indexer: null, bot: null, brioche: null, pretzel: null, vitrine: VITRINE, roles: new Map([[WALLET, "CTO"]]) },
+  ledger: null,
 };
 
 type Call = { url: string; init: RequestInit };
@@ -64,6 +67,35 @@ describe("the refusals before Vitrine", () => {
       expect((await errorOf(res)).code).toBe(code);
       expect(calls).toHaveLength(0);
     }
+  });
+});
+
+describe("a campaign's action", () => {
+  test("a bad id or body never reaches Vitrine", async () => {
+    const cases: [string, unknown, number][] = [
+      ["0", { action: "start" }, 404],
+      ["40000", { action: "start" }, 404],
+      ["2", { action: "stop" }, 400],
+      ["2", { action: "pause", reason: "  " }, 400],
+      ["2", { action: "cap", cap: 5001 }, 400],
+    ];
+    for (const [id, body, status] of cases) {
+      const { d, calls } = deps();
+      expect((await handleVitrineWrite(req(body), WRITES.campaign(id), d)).status).toBe(status);
+      expect(calls).toHaveLength(0);
+    }
+  });
+
+  test("reaches Vitrine's campaign route, and its 409 for a stopped one keeps its sentence", async () => {
+    const answer = { action: "start", campaign: { id: 2, status: "running", reason: null } };
+    const ok = deps({}, 200, answer);
+    const res = await handleVitrineWrite(req({ action: "start" }), WRITES.campaign("2"), ok.d);
+    expect(await res.json()).toEqual(answer);
+    expect(ok.calls[0].url).toBe("http://127.0.0.1:4320/internal/admin/campaigns/2/action");
+    const stopped = deps({}, 409, { error: "refused", message: "Esta campanha está encerrada." });
+    const no = await handleVitrineWrite(req({ action: "resume" }), WRITES.campaign("1"), stopped.d);
+    expect(no.status).toBe(409);
+    expect(await errorOf(no)).toMatchObject({ code: "vitrine_rejected", message: "Esta campanha está encerrada." });
   });
 });
 

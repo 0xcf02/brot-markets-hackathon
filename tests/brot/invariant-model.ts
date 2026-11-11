@@ -3,8 +3,11 @@
  *          program to hold (TP sections 3.4.7, 3.4.13, 3.4.16): the money, the result resolution stored, the
  *          contest's stage, the tallies and the event count. It sits on money-model.ts, written in
  *          whole-number steps, and never reads the program's Rust or its layouts.
- * Version: 0.1.0 (Sprint 14: the contest, the stored result, the tallies, seq; the no-entry refund)
- * Sprint:  04 (contract freeze, lane E); 14 (the second read and the referral, lane INV14)
+ * Version: 0.2.3 (Sprint 28: a join's Turbo and the Turbo in the books; 0.2.2, Sprint 26: the added prizes; 0.2.1,
+ *          Sprint 27: a voucher's and a seeder's join, the USD a Join records, a voucher's principal in the
+ *          ledger; 0.2.0, Sprint 25: the origin, Paid, Credit or House, and the share's rate copied at opening; 0.1.0,
+ *          Sprint 14: the contest, the stored result, the tallies, seq; the no-entry refund)
+ * Sprint:  04 (contract freeze, lane E); 14 (the second read and the referral, lane INV14); 25; 26; 27; 28 (the Turbo)
  *
  * Reading (decided here, and the test fails when the program reads it otherwise): a join at or after
  * the YES proof's `publish_time` is late; late amounts leave V and P, come back whole to their baker, and
@@ -16,8 +19,16 @@ import { oneSidedFee, settleSplit, splitIsViable } from "./money-model";
 export type Phase = "Open" | "InReview" | "Contested" | "Settling" | "Settled" | "Closed";
 export type Outcome = "Unresolved" | "Yes" | "No" | "Void";
 export type Mode = "Split" | "OneSided" | "Refund";
-/** One join; `address` is its `Join` account (kept for the tally); `sealed`, a sealed entry's part (Sprint 15). */
-export type Join = { baker: string; side: 0 | 1; amount: bigint; at: bigint; address?: string; sealed?: true };
+/** How a campaign was opened (V5-PROGRAM-SPEC sections 5.1 to 5.3): the open count takes Paid and Credit (I7′). */
+export type Origin = "Paid" | "Credit" | "House";
+/** What a join's `Join` records of its price (Sprint 27, section 5.8): its flags, `usd_micros`, the publish time. */
+export type StoredUsd = { flags: number; usd: bigint; publish: bigint };
+/**
+ * One join; `address` is its `Join` account (kept for the tally); `sealed`, a sealed entry's part (Sprint 15);
+ * `voucher` and `seeder`, a voucher's or a seeder's join, and `usd` what its `Join` holds until the tally (Sprint 27).
+ */
+type JoinBase = { baker: string; side: 0 | 1; amount: bigint; at: bigint; address?: string; sealed?: true };
+export type Join = JoinBase & { voucher?: true; seeder?: true; usd?: StoredUsd; turbo?: bigint };
 
 export type Snapshot = {
   mode: Mode;
@@ -33,14 +44,22 @@ export type Snapshot = {
   winners: number;
 };
 
-export type Ledger = { to: string; amount: bigint; kind: "entry" | "share" | "prize" | "fee" | "close" | "sweep" };
+/** A payment; `voucher` is an entry's voucher principal sent to the fee vault, `of` that entry's baker (Sprint 27);
+ * `sponsor` what an added prize gave back to its sponsor (Sprint 26). */
+type LedgerKind = "entry" | "voucher" | "share" | "prize" | "fee" | "close" | "sweep" | "sponsor" | "turbo";
+export type Ledger = { to: string; amount: bigint; kind: LedgerKind; of?: string };
 
 export type ModelCampaign = {
   label: string;
-  team: boolean;
+  origin: Origin;
+  /** The share's rate copied at opening: its tier's, or `house_share_bps` for a house campaign, whose share is Brot's. */
+  shareBps: bigint;
   creator: string;
   prize: bigint;
   openingFee: bigint;
+  /** Sprint 26: the added prizes' pot parts and Brot's parts, as the vault took them (invariant-sponsors.ts). */
+  sponsorPot: bigint;
+  sponsorBrot: bigint;
   deadline: bigint;
   opensAt: bigint;
   entriesCloseAt: bigint;
@@ -76,6 +95,9 @@ export type ModelCampaign = {
   ledger: Ledger[];
   counted: boolean;
   closed: boolean;
+  /** Its `QuestionMarker` and the key (hex) it holds (Sprint 24, section 5.9). */
+  question?: string;
+  questionKey?: string;
 };
 
 export const DAY = 86_400n;
@@ -92,12 +114,14 @@ const TEAM_REASONS = new Set([1, 3, 4, 5]);
 
 export type CampaignSetup = Pick<
   ModelCampaign,
-  "label" | "team" | "creator" | "prize" | "openingFee" | "deadline" | "opensAt" | "entriesCloseAt"
-> & { counted?: boolean };
+  "label" | "origin" | "shareBps" | "creator" | "prize" | "openingFee" | "deadline" | "opensAt" | "entriesCloseAt"
+>;
 
 export function newCampaign(p: CampaignSetup): ModelCampaign {
   return {
     ...p,
+    sponsorPot: 0n,
+    sponsorBrot: 0n,
     reviewEndsAt: 0n,
     phase: "Open",
     outcome: "Unresolved",
@@ -122,16 +146,21 @@ export function newCampaign(p: CampaignSetup): ModelCampaign {
     handSentCampaign: 0n,
     paidOut: 0n,
     ledger: [],
-    counted: p.counted ?? !p.team,
+    counted: p.origin !== "House",
     closed: false,
   };
 }
 
-/** `entries_close_at = deadline − clamp(5% × duration, 24 h, 7 d)` (TP section 3.4.10). */
+/**
+ * `entries_close_at = deadline − max(1, clamp(5% × d, min(24 h, 25% × d), 7 d))`, the schedule section's defaults
+ * (V5-PROGRAM-SPEC section 5.4, Sprint 24).
+ */
 export function entriesCloseFor(opensAt: bigint, deadline: bigint): bigint {
-  const fivePercent = ((deadline - opensAt) * 5n) / 100n;
-  const clamped = fivePercent < DAY ? DAY : fivePercent > 7n * DAY ? 7n * DAY : fivePercent;
-  return deadline - clamped;
+  const d = deadline - opensAt;
+  const floor = (d * 2_500n) / 10_000n < DAY ? (d * 2_500n) / 10_000n : DAY;
+  const share = (d * 500n) / 10_000n;
+  const lead = share < floor ? floor : share > 7n * DAY ? 7n * DAY : share;
+  return deadline - (lead < 1n ? 1n : lead);
 }
 
 /** The proof window is open up to and including `deadline + 60 s`: only a YES proof decides inside it (Q4). */
@@ -149,8 +178,16 @@ export const winningSide = (c: ModelCampaign): 0 | 1 => (c.outcome === "Yes" ? 0
 /** Every lamport the campaign's joins put into the vault (early and late). */
 export const joinedTotal = (c: ModelCampaign) => sumOf(c.joins);
 
-/** What the vault should hold beyond rent and hand-sent SOL: entries + prize + opening fee − paid out (I1). */
-export const booked = (c: ModelCampaign) => joinedTotal(c) + c.prize + c.openingFee - c.paidOut;
+/** What the vault should hold beyond rent and hand-sent SOL: entries + prize + opening fee + the added prizes' two
+ * parts + the Turbo − paid out, a sponsor's return and the Turbo's payouts and fee included (I1′, Sprints 26, 28). */
+export const booked = (c: ModelCampaign) =>
+  joinedTotal(c) +
+  c.joins.reduce((n, j) => n + (j.turbo ?? 0n), 0n) +
+  c.prize +
+  c.openingFee +
+  c.sponsorPot +
+  c.sponsorBrot -
+  c.paidOut;
 
 /** The snapshot of a reviewed campaign: the mode, the totals and the creator share (TP section 3.4.16). */
 export function snapshotOf(c: ModelCampaign): Snapshot {
@@ -164,7 +201,9 @@ export function snapshotOf(c: ModelCampaign): Snapshot {
   const side = winningSide(c);
   const winning = side === 0 ? yes : no;
   const losing = side === 0 ? no : yes;
-  const split = { winning, losing, prize: c.prize, feeBps: FEE_BPS, creatorBps: c.team ? 0n : CREATOR_BPS };
+  // Sprint 25: every share at the rate copied at opening, a house campaign's too (it goes to Brot at collect_fee).
+  // Sprint 26: R is the prize and the added prizes' pot parts (I3′).
+  const split = { winning, losing, prize: c.prize + c.sponsorPot, feeBps: FEE_BPS, creatorBps: c.shareBps };
   // One side empty, or a losing side too small to pay its fees (the Economic Viability Rule): one-sided.
   if (yes === 0n || no === 0n || !splitIsViable(split)) {
     // Each entry pays its fee once, on its whole early amount (settlement/rules.rs `entry_payout`), not per join.

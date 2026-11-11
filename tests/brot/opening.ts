@@ -3,8 +3,8 @@
  *          and a funded creator; the default opening's arguments, and the canonical ones of the
  *          other four kinds; an opening sent with a slot or a byte changed; the captured
  *          confidences and the two rents the money checks compare.
- * Version: 0.0.2
- * Sprint:  02 (pot core on Pinocchio), lane D; 03 (the other kinds' arguments), lane F
+ * Version: 0.1.0 (Sprint 24: the Loaf tier by default, a free opening's `Tier.None`, the marker's rent, 85/15)
+ * Sprint:  02 (pot core on Pinocchio), lane D; 03 (the other kinds' arguments), lane F; 24
  */
 import { type Address, type Instruction, type KeyPairSigner } from "@solana/kit";
 
@@ -20,9 +20,10 @@ export const SOL_CONF = 655_484n;
 export const FRESH = START_TIME - 5n;
 /** One second past the devnet `campaign_max_age` and `max_price_age` (120 s). */
 export const STALE = START_TIME - 121n;
-/** Account sizes (programs/brot-markets/tests/layout.rs): the campaign and its data-less vault. */
+/** Account sizes (programs/brot-markets/tests/layout.rs): the campaign, its data-less vault and its question marker. */
 export const CAMPAIGN_LEN = 1_024;
 export const VAULT_LEN = 0;
+export const QUESTION_LEN = 80;
 
 export type OpeningWorld = World & { admin: KeyPairSigner; team: KeyPairSigner; creator: KeyPairSigner };
 
@@ -30,26 +31,30 @@ export type OpeningWorld = World & { admin: KeyPairSigner; team: KeyPairSigner; 
 export async function openingWorld(): Promise<OpeningWorld> {
   const w = await createWorld();
   const { admin } = await initConfig(w);
-  const [team] = await setTeam(w, admin, 1);
+  // Two team keys: a team key opens a house campaign only while another is left to judge it (2026-10-26).
+  const [team] = await setTeam(w, admin, 2);
   return { ...w, admin, team, creator: await fundedWallet(w) };
 }
 
-/** The default opening of tests/brot/flows.ts (BTC/USD above 110% in seven days, US$500), with `over`. */
+/** The default opening of tests/brot/flows.ts (BTC/USD above 110% in seven days, the Loaf tier), with `over`. */
 export function openArgs(w: World, over: Partial<I.OpenArgs> = {}): I.OpenArgs {
+  const id = newId();
   return {
-    id: newId(),
+    id,
     feedId: P.BTC_USD_FEED_ID,
     direction: P.Direction.Above,
-    target: (BTC_PRICE * 11n) / 10n,
+    // One question per campaign (V5-PROGRAM-SPEC section 5.9): the default target moves by the id, in the feed's
+    // raw units (10^-8 US$), so two default openings in one world never share a question key.
+    target: (BTC_PRICE * 11n) / 10n + id,
     deadlineAt: now(w.client) + 7n * P.DAY,
-    openingUsd: 500n,
+    tier: P.Tier.Loaf,
     maxLamports: 10n * P.SOL,
     ...over,
   };
 }
 
-/** A team key's free opening: nothing paid, and the SOL/USD slot neither checked nor read. */
-export const FREE = { openingUsd: 0n, maxLamports: 0n } as const;
+/** A team key's free opening (`Tier.None`): nothing paid; the SOL/USD price is still read for the minimum entry. */
+export const FREE = { tier: P.Tier.None, maxLamports: 0n } as const;
 
 /**
  * The canonical arguments of `kind` on `target` for a kind other than the price kind (D-j): no
@@ -72,7 +77,7 @@ export async function tryOpen(
   w: World,
   creator: KeyPairSigner,
   over: Partial<I.OpenArgs> = {},
-  options: { slots?: { metric?: Address; solUsd?: Address }; tamper?: Tamper } = {},
+  options: { slots?: { metric?: Address; solUsd?: Address; question?: Address }; tamper?: Tamper } = {},
 ) {
   const args = openArgs(w, over);
   const built = await I.openCampaignIx(creator, args, options.slots);
@@ -81,11 +86,15 @@ export async function tryOpen(
   return { sent: await send(w, [ix]), args, campaign, vault: await P.vaultPda(campaign) };
 }
 
-/** The rent-exempt minimum of a campaign and of its vault, as this cluster charges it. */
-export const rents = (w: World) => ({ campaign: rentFor(w, CAMPAIGN_LEN), vault: rentFor(w, VAULT_LEN) });
+/** The rent-exempt minimum of a campaign, of its vault and of its question marker, as this cluster charges it. */
+export const rents = (w: World) => ({
+  campaign: rentFor(w, CAMPAIGN_LEN),
+  vault: rentFor(w, VAULT_LEN),
+  question: rentFor(w, QUESTION_LEN),
+});
 
-/** The 90/10 split of a paid opening (TP section 3.4.16): the prize rounds down, the fee is the rest. */
-export function split(paid: bigint, prizeBps = 9_000n) {
+/** A paid opening's split (TP section 3.4.16), the Loaf's 85/15 by default: the prize rounds down, the fee is the rest. */
+export function split(paid: bigint, prizeBps = 8_500n) {
   const prize = (paid * prizeBps) / 10_000n;
   return { paid, prize, fee: paid - prize };
 }

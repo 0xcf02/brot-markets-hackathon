@@ -46,6 +46,7 @@ export type CloseCampaignInstruction<
   TProgram extends string = typeof BROT_MARKETS_PROGRAM_ADDRESS,
   TAccountCampaign extends string | AccountMeta<string> = string,
   TAccountVault extends string | AccountMeta<string> = string,
+  TAccountQuestion extends string | AccountMeta<string> = string,
   TAccountRentPayer extends string | AccountMeta<string> = string,
   TAccountFeeVault extends string | AccountMeta<string> = string,
   TAccountEventAuthority extends string | AccountMeta<string> = "DVvE7sdkHdojbdTMPTDyiDcWKM68njuYRnNMkf7gA7B3",
@@ -57,6 +58,7 @@ export type CloseCampaignInstruction<
     [
       TAccountCampaign extends string ? WritableAccount<TAccountCampaign> : TAccountCampaign,
       TAccountVault extends string ? WritableAccount<TAccountVault> : TAccountVault,
+      TAccountQuestion extends string ? WritableAccount<TAccountQuestion> : TAccountQuestion,
       TAccountRentPayer extends string ? WritableAccount<TAccountRentPayer> : TAccountRentPayer,
       TAccountFeeVault extends string ? WritableAccount<TAccountFeeVault> : TAccountFeeVault,
       TAccountEventAuthority extends string ? ReadonlyAccount<TAccountEventAuthority> : TAccountEventAuthority,
@@ -90,6 +92,7 @@ export function getCloseCampaignInstructionDataCodec(): FixedSizeCodec<
 export type CloseCampaignInput<
   TAccountCampaign extends InstructionAccountInput = InstructionAccountInput,
   TAccountVault extends InstructionAccountInput = InstructionAccountInput,
+  TAccountQuestion extends InstructionAccountInput = InstructionAccountInput,
   TAccountRentPayer extends InstructionAccountInput = InstructionAccountInput,
   TAccountFeeVault extends InstructionAccountInput = InstructionAccountInput,
   TAccountEventAuthority extends InstructionAccountInput = InstructionAccountInput,
@@ -99,6 +102,8 @@ export type CloseCampaignInput<
   campaign: TAccountCampaign;
   /** The campaign's vault */
   vault: TAccountVault;
+  /** Campaign.question, the QuestionMarker, closed with its rent to rent_payer; not read when the campaign has none (opened before Sprint 24) */
+  question: TAccountQuestion;
   /** The stored rent_payer */
   rentPayer: TAccountRentPayer;
   /** The fee vault */
@@ -112,6 +117,7 @@ export type CloseCampaignInput<
 export function getCloseCampaignInstruction<
   TAccountCampaign extends InstructionAccountInput,
   TAccountVault extends InstructionAccountInput,
+  TAccountQuestion extends InstructionAccountInput,
   TAccountRentPayer extends InstructionAccountInput,
   TAccountFeeVault extends InstructionAccountInput,
   TAccountEventAuthority extends InstructionAccountInput,
@@ -121,6 +127,7 @@ export function getCloseCampaignInstruction<
   input: CloseCampaignInput<
     TAccountCampaign,
     TAccountVault,
+    TAccountQuestion,
     TAccountRentPayer,
     TAccountFeeVault,
     TAccountEventAuthority,
@@ -131,6 +138,7 @@ export function getCloseCampaignInstruction<
   TProgramAddress,
   ResolvedInstructionAccountMeta<TAccountCampaign, InstructionAccountInputAddress<TAccountCampaign>>,
   ResolvedInstructionAccountMeta<TAccountVault, InstructionAccountInputAddress<TAccountVault>>,
+  ResolvedInstructionAccountMeta<TAccountQuestion, InstructionAccountInputAddress<TAccountQuestion>>,
   ResolvedInstructionAccountMeta<TAccountRentPayer, InstructionAccountInputAddress<TAccountRentPayer>>,
   ResolvedInstructionAccountMeta<TAccountFeeVault, InstructionAccountInputAddress<TAccountFeeVault>>,
   ResolvedInstructionAccountMeta<TAccountEventAuthority, InstructionAccountInputAddress<TAccountEventAuthority>>,
@@ -146,6 +154,7 @@ export function getCloseCampaignInstruction<
   const originalAccounts = {
     campaign: { value: input.campaign ?? null, isSigner: false, isWritable: true },
     vault: { value: input.vault ?? null, isSigner: false, isWritable: true },
+    question: { value: input.question ?? null, isSigner: false, isWritable: true },
     rentPayer: { value: input.rentPayer ?? null, isSigner: false, isWritable: true },
     feeVault: { value: input.feeVault ?? null, isSigner: false, isWritable: true },
     eventAuthority: { value: input.eventAuthority ?? null, isSigner: false, isWritable: false },
@@ -167,6 +176,7 @@ export function getCloseCampaignInstruction<
     accounts: [
       getAccountMeta("campaign", accounts.campaign),
       getAccountMeta("vault", accounts.vault),
+      getAccountMeta("question", accounts.question),
       getAccountMeta("rentPayer", accounts.rentPayer),
       getAccountMeta("feeVault", accounts.feeVault),
       getAccountMeta("eventAuthority", accounts.eventAuthority),
@@ -178,6 +188,7 @@ export function getCloseCampaignInstruction<
     TProgramAddress,
     ResolvedInstructionAccountMeta<TAccountCampaign, InstructionAccountInputAddress<TAccountCampaign>>,
     ResolvedInstructionAccountMeta<TAccountVault, InstructionAccountInputAddress<TAccountVault>>,
+    ResolvedInstructionAccountMeta<TAccountQuestion, InstructionAccountInputAddress<TAccountQuestion>>,
     ResolvedInstructionAccountMeta<TAccountRentPayer, InstructionAccountInputAddress<TAccountRentPayer>>,
     ResolvedInstructionAccountMeta<TAccountFeeVault, InstructionAccountInputAddress<TAccountFeeVault>>,
     ResolvedInstructionAccountMeta<TAccountEventAuthority, InstructionAccountInputAddress<TAccountEventAuthority>>,
@@ -195,14 +206,16 @@ export type ParsedCloseCampaignInstruction<
     campaign: TAccountMetas[0];
     /** The campaign's vault */
     vault: TAccountMetas[1];
+    /** Campaign.question, the QuestionMarker, closed with its rent to rent_payer; not read when the campaign has none (opened before Sprint 24) */
+    question: TAccountMetas[2];
     /** The stored rent_payer */
-    rentPayer: TAccountMetas[2];
+    rentPayer: TAccountMetas[3];
     /** The fee vault */
-    feeVault: TAccountMetas[3];
+    feeVault: TAccountMetas[4];
     /** PDA ["__event_authority"] */
-    eventAuthority: TAccountMetas[4];
+    eventAuthority: TAccountMetas[5];
     /** This program */
-    program: TAccountMetas[5];
+    program: TAccountMetas[6];
   };
   data: CloseCampaignInstructionData;
 };
@@ -210,10 +223,10 @@ export type ParsedCloseCampaignInstruction<
 export function parseCloseCampaignInstruction<TProgram extends string, TAccountMetas extends readonly AccountMeta[]>(
   instruction: Instruction<TProgram> & InstructionWithAccounts<TAccountMetas> & InstructionWithData<ReadonlyUint8Array>,
 ): ParsedCloseCampaignInstruction<TProgram, TAccountMetas> {
-  if (instruction.accounts.length < 6) {
+  if (instruction.accounts.length < 7) {
     throw new SolanaError(SOLANA_ERROR__PROGRAM_CLIENTS__INSUFFICIENT_ACCOUNT_METAS, {
       actualAccountMetas: instruction.accounts.length,
-      expectedAccountMetas: 6,
+      expectedAccountMetas: 7,
     });
   }
   let accountIndex = 0;
@@ -227,6 +240,7 @@ export function parseCloseCampaignInstruction<TProgram extends string, TAccountM
     accounts: {
       campaign: getNextAccount(),
       vault: getNextAccount(),
+      question: getNextAccount(),
       rentPayer: getNextAccount(),
       feeVault: getNextAccount(),
       eventAuthority: getNextAccount(),

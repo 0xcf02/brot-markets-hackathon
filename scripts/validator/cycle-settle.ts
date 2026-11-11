@@ -2,8 +2,10 @@
  * Purpose: the second half of the smoke cycle (Sprint 05, X0.2): resolve a burn campaign YES, tally each baker's
  *          joins, end the window with a team confirmation, then settle every entry, the creator share, the fee and
  *          the prize, close and sweep, each lamport checked against the SDK's math (`snapshot`, `entryPayout`).
- * Version: 0.1.1 (the team confirmation emits CampaignFinalized after ResultConfirmed, PR #44)
- * Sprint:  05 (SDK and the devnet cycle), lane OPS
+ * Version: 0.1.2 (Sprint 25's review round: every share at the rate its opening copied; the close returns the
+ *          question marker's rent too, since Sprint 24; 0.1.1, the team confirmation emits CampaignFinalized after
+ *          ResultConfirmed, PR #44)
+ * Sprint:  05 (SDK and the devnet cycle), lane OPS; 25
  *
  * The amounts the program moves are recomputed by the SDK from the stored campaign, never read back from the
  * movement itself, so a disagreement between the program and its TypeScript mirror fails the run.
@@ -21,8 +23,8 @@ import {
   feeVaultAddress,
   snapshot,
   vaultAddress,
+  ESCROW_RENT_FLOOR,
 } from "@brot/sdk/read";
-import { houseOpening } from "@brot/sdk/read";
 import {
   buildCloseCampaign,
   buildCollectFee,
@@ -96,7 +98,8 @@ export async function settleAndCheck(s: Session, campaign: Address, creator: Key
     feeBps: c.feeBps,
     oneSidedFeeBps: c.oneSidedFeeBps,
     creatorShareBps: c.creatorShareBps,
-    creatorIsTeam: houseOpening(c),
+    // Sprint 25: the program computes every share at the rate the opening copied (a house one is Brot's).
+    creatorIsTeam: false,
   });
   check(
     c.settleMode === snap.mode && c.distributable === snap.distributable,
@@ -162,20 +165,24 @@ export async function settleAndCheck(s: Session, campaign: Address, creator: Key
     await rentFor(s.rpc, 0),
   ];
   const feeBefore = await balance(s.rpc, feeVault);
-  const back = await gain(s, creator.address, async () =>
-    expectOk(await send(s.rpc, s.payer, [await buildCloseCampaign({ campaign, rentPayer: creator.address })]), "close"),
-  );
+  const { question } = await readCampaign(s, campaign);
+  // Since Sprint 24 the question marker closes with the campaign, its rent back to the rent payer too.
+  const markerLamports = await balance(s.rpc, question);
+  const close = await buildCloseCampaign({ campaign, rentPayer: creator.address, question });
+  const back = await gain(s, creator.address, async () => expectOk(await send(s.rpc, s.payer, [close]), "close"));
   const dust = (await balance(s.rpc, feeVault)) - feeBefore;
-  check(back === campaignLamports + vaultRent, `close returns both rents ${sol(back)} to the creator`);
+  const rents = campaignLamports + vaultRent + markerLamports;
+  check(back === rents, `close returns the three rents ${sol(back)} to the creator`);
   check(dust === vaultLamports - vaultRent, `the vault's last ${dust} lamports (dust) go to the fee vault (I6)`);
   check(!(await account(s.rpc, campaign)) && !(await account(s.rpc, vault)), "the campaign and its vault are closed");
   const recipient = (await s.config()).feeRecipient;
-  const above = (await balance(s.rpc, feeVault)) - vaultRent;
+  // Sprint 29b's review: the SOL sweep leaves the escrows' rent floor in the fee vault.
+  const above = (await balance(s.rpc, feeVault)) - vaultRent - ESCROW_RENT_FLOOR;
   const swept = await gain(s, recipient, async () =>
     expectOk(await send(s.rpc, s.payer, [await buildSweepFees({ feeRecipient: recipient })]), "sweep_fees"),
   );
   check(
-    swept === above && (await balance(s.rpc, feeVault)) === vaultRent,
-    `sweep_fees sends ${sol(swept)} to the fee recipient`,
+    swept === above && (await balance(s.rpc, feeVault)) === vaultRent + ESCROW_RENT_FLOOR,
+    `sweep_fees sends ${sol(swept)} to the fee recipient, the escrows' rent floor left`,
   );
 }

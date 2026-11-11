@@ -4,9 +4,9 @@
  *          and the page's live check reads the same roles from the program (ProgramData's upgrade authority, the
  *          config's admin, fee recipient and team keys) through an RPC, here the program in LiteSVM.
  *          Filter: `bun test tests/ -t "powers table"`.
- * Version: 0.2.3 (Sprint 23's scaffold review: every instruction folder walked, the scaffold's stubs pending; 0.2.2,
- *          Sprint 14, lane L14B: the stage-2 decision mapped to its own row; the scaffold of 2026-10-13 mapped two)
- * Sprint:  13 (site: ranking, notices and copy); 23
+ * Version: 0.2.6 (Sprint 28: the Turbo's settlement helpers mapped; 0.2.5, Sprint 26: the prize helpers; 0.2.4, Sprint
+ *          27: the join helpers; 0.2.3: every folder walked)
+ * Sprint:  13 (site: ranking, notices and copy); 23; 26; 28
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { readdirSync } from "node:fs";
@@ -76,12 +76,27 @@ describe("powers table", () => {
       "settlement/close_campaign": "Resolve, settle and pay",
       "settlement/sweep_fees": "Move Brot's fees",
       "settlement/bookkeeping": null,
+      // Sprint 24: the question marker's close, a helper of close_campaign (no power of its own).
+      "settlement/close_question": null,
       // Sprint 16, the pre-freeze review's F4: the payout cap every paying instruction asserts (a helper, no power).
       "settlement/payout_cap": null,
       // Sprint 16, the third review's S-8: the one-sided and refund payout rules settle_entry asserts (a helper).
       "settlement/entry_books": null,
       "settlement/rules": null,
       "settlement/snapshot": null,
+      // Sprint 27: where a refunded voucher's principal goes, a helper of settle_entry (no power of its own).
+      "settlement/voucher_split": null,
+      // Sprint 28: the Turbo pool at settlement and its checks, and the tally's late sums (helpers, no power).
+      "settlement/turbo": null,
+      "settlement/turbo_books": null,
+      "settlement/late_sums": null,
+      "prizes/prize_account": null, // Sprint 26: an added prize's account and its rules, helpers (no power)
+      // Sprint 30: the Fornada's legs and shared counters, helpers of its five instructions (no power of their own).
+      "fornada/legs": null,
+      "fornada/shared": null,
+      "fornada/rollover": null,
+      "fornada/stakes": null,
+      "prizes/rules": null,
       // The scaffold of Sprints 14–15 (2026-10-13): any wallet, and the program chooses every result and destination.
       "resolution/reread_campaign": "Resolve, settle and pay",
       "settlement/settle_sealed_fee": "Resolve, settle and pay",
@@ -108,9 +123,24 @@ describe("powers table", () => {
       ...Object.fromEntries(
         ["entry_account", "join_core", "join_lock", "join_record", "join_rules", "join_slots", "join_tally"]
           .concat(["sealed_charge", "sealed_fee_account"])
+          // Sprint 27: a join's price and its effects, helpers of the joins.
+          .concat(["join_price", "join_effects"])
           .map((f) => [`entries/${f}`, null]),
       ),
       "referral/rules": null,
+      // Sprint 29: USDC's and the co-creator's helpers, moved code and token moves, no instruction of their own.
+      "entries/join_tokens": null,
+      "entries/join_books": null,
+      "prizes/add_read": null,
+      "settlement/sealed_tokens": null,
+      "settlement/reserve": null,
+      "settlement/sweep_tokens": null,
+      "settlement/share_parts": null,
+      "settlement/entry_read": null,
+      "settlement/close_tokens": null,
+      "vouchers/voucher_tokens": null,
+      // Sprint 29b: any wallet pays an escrow out, to its recipient's own ATA; it chooses no amount or destination.
+      "settlement/escrow_release": "Resolve, settle and pay",
     };
     // A stub that refuses every call until its lane, which maps it above and names its power in content/powers.md (a
     // new row needs the founders).
@@ -185,7 +215,9 @@ describe("powers table", () => {
     const keys = await readKeys(createSolanaRpc(chain.url));
     expect(keys["Upgrade authority"]).toEqual([w.upgradeAuthority.address]);
     expect(keys.Admin).toEqual([w.admin.address]);
-    expect(keys["Team key"]).toEqual([w.team.address]);
+    // The opening world names two team keys, so a team key's house opening has a judge left (2026-10-26).
+    expect(keys["Team key"]).toHaveLength(2);
+    expect(keys["Team key"]).toContain(w.team.address);
     expect(keys["Fee recipient"]).toHaveLength(1);
   });
 });

@@ -3,7 +3,7 @@
  *          steps, the receipt and the failures (entry-status.tsx). It cannot be closed while the wallet has the
  *          transaction or the page is checking it; the record of the retry guard is already saved by then. The review
  *          names its network beside the title.
- * Version: 0.1.1 (the network beside the review's title)
+ * Version: 0.1.2 (Sprint 37b: a USDC entry's review; 0.1.1, the network beside the review's title)
  * Sprint:  11 (site: campaign page and entry)
  */
 "use client";
@@ -16,6 +16,7 @@ import { perOne } from "./estimate";
 import { EntryReview, type ReviewFacts } from "./entry-review";
 import { FailureView, Receipt, SigningSteps } from "./entry-status";
 import type { FlowState } from "./use-entry-flow";
+import { UsdcReview } from "../usdc/usdc-review";
 
 export function EntrySheet({
   state,
@@ -64,7 +65,17 @@ export function EntrySheet({
       // Held while the wallet has it, and while "Sign" checks it: closing then could still open the wallet.
       dismissable={state.step !== "signing" && !(state.step === "review" && state.busy)}
     >
-      {state.step === "review" ? (
+      {state.step === "review" && state.ready.debit.usdc ? (
+        // Sprint 37b: a USDC entry's review names the units and the SOL apart (usdc/usdc-review.tsx).
+        <UsdcReview
+          ready={state.ready}
+          choice={state.choice}
+          facts={facts}
+          busy={state.busy}
+          onBack={onClose}
+          onSign={onSign}
+        />
+      ) : state.step === "review" ? (
         <EntryReview
           ready={state.ready}
           choice={state.choice}

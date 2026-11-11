@@ -3,7 +3,7 @@
  *          each with the screens that must show it and the component that draws it, so one test checks them all
  *          (tests/site/notices.test.ts) and the web smoke looks for them on the real pages. The words come from their
  *          copy files: this list adds none. P1 §4.6's line on an automatic payout at the end of the 6-hour window is
- *          not here: on devnet nothing pays out by itself yet, so the founder replaced it (2026-10-10) with the review
+ *          not here: Brot's service pays by itself, at no set time, so the founder replaced it (2026-10-10) with the review
  *          rule and "Waiting for payout", which promise no time.
  * Version: 0.3.1 (the review sheet's redesign: its notices in review-notes.tsx; 0.3.0, Sprint 19: the creation box's
  *          notices, registry-open.ts; 0.2.2, the footer's age line; 0.2.1, answer 9a: the footer's privacy link; 0.2.0,
@@ -18,6 +18,7 @@ import { PRINCIPLE } from "../how/copy";
 import { BOARD, POINTS_WORTH } from "../leaderboard/copy";
 import { REPORT_CAMPAIGN } from "../report/copy";
 import { OPEN_NOTICES } from "./registry-open";
+import { V5_NOTICES } from "./registry-v5";
 
 export type MandatoryNotice = {
   id: string;
@@ -140,8 +141,8 @@ export const MANDATORY_NOTICES: readonly MandatoryNotice[] = [
   {
     id: "review",
     source: "P1 §4.5; the founder's devnet payout wording (2026-10-10), in place of P1 §4.6's",
-    text: STATES.reviewRule,
-    screens: "the campaign page while in review",
+    text: STATES.reviewRule(21_600),
+    screens: "the campaign page while in review, in the campaign's own review window",
     drawnBy: [{ file: "features/campaign-page/state-panel.tsx", uses: "STATES.reviewRule" }],
   },
   {
@@ -191,4 +192,5 @@ export const MANDATORY_NOTICES: readonly MandatoryNotice[] = [
     drawnBy: [{ file: "features/leaderboard/leaderboard.tsx", uses: "BOARD.how" }],
   },
   ...OPEN_NOTICES,
+  ...V5_NOTICES,
 ];

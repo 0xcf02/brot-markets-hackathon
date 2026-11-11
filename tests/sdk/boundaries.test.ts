@@ -4,8 +4,8 @@
  *          dependency-cruiser must report every rule by name. A rule added without a plant fails the test.
  *          The repository's own tree is never written; `bun run lint:sdk` checks it as it is.
  *          Filter: `bun test tests/ -t "every import rule fires"`.
- * Version: 0.1.1 (Sprint 08: the relay's plant, now that services/rpc exists)
- * Sprint:  05 (SDK); 08
+ * Version: 0.1.2 (Sprint 31: the ledger service's plant; 0.1.1, Sprint 08: the relay's)
+ * Sprint:  05 (SDK); 08; 31
  */
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
@@ -31,6 +31,7 @@ const PLANTS: Record<string, [path: string, source: string][]> = {
   "read-services-import-read-only": [
     ["services/indexer/__plant.ts", `import "../../${SDK}/tx/index";`],
     ["services/rpc/__plant.ts", `import "../../${SDK}/tx/index";`], // the relay, since Sprint 08
+    ["services/ledger/__plant.ts", `import "../../${SDK}/tx/index";`], // the ledger service, since Sprint 31
   ],
   "sdk-no-circular": [
     [`${SDK}/read/__plant_a.ts`, 'import "./__plant_b";'],

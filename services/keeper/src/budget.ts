@@ -4,8 +4,10 @@
  *          the recent fees on the accounts every instruction of the batch writes, clamped between the configured floor
  *          and the lower of the configured ceiling and the kind's own, and cut so the whole fee stays under a lamport
  *          cap; and the two ComputeBudget instructions that carry them. Pure: no RPC call here.
- * Version: 0.1.1 (Sprints 14 and 15: the sealed fee and the re-read, priced as settlement: neither has a deadline)
- * Sprint:  07 carry-over (Sprint 06 DoD: transaction landing)
+ * Version: 0.1.3 (Sprint 37: the USDC ATA opening and the escrow release, priced as settlement; 0.1.2, Sprint 31: the
+ *          sponsor prizes, the voucher reclaims and the house openings, priced as settlement; 0.1.1, Sprints 14 and
+ *          15: the sealed fee and the re-read, priced as settlement: neither has a deadline)
+ * Sprint:  07 carry-over (Sprint 06 DoD: transaction landing); 31 (keeper v5); 37 (lane s37a)
  *
  * The runtime charges `ceil(price × limit / 10^6)` lamports before it runs anything, whether the transaction then
  * succeeds or not (the SDK's `priorityFeeAtMost` computes the same bound), so the cap is applied to that product.
@@ -26,7 +28,12 @@ export type TaskKind =
   | "sealedFee"
   | "reread"
   | "close"
-  | "sweep";
+  | "sweep"
+  | "sponsorPrize"
+  | "voucherReclaim"
+  | "houseOpen"
+  | "ataCreate"
+  | "escrowRelease";
 
 /**
  * Per kind: the highest priority fee it may pay (micro-lamports per compute unit). A resolve races the 60 s proof
@@ -45,6 +52,11 @@ export const KIND_FEE_CEILING: Record<TaskKind, bigint> = {
   reread: 100_000n,
   close: 100_000n,
   sweep: 100_000n,
+  sponsorPrize: 100_000n,
+  voucherReclaim: 100_000n,
+  houseOpen: 100_000n,
+  ataCreate: 100_000n,
+  escrowRelease: 100_000n,
 };
 
 /** The kind with the highest fee ceiling among `kinds`: a batch that mixes kinds is priced as its most urgent. */

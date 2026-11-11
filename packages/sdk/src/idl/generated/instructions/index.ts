@@ -26,6 +26,7 @@ export * from "./collectFee";
 export * from "./creatorCancelCampaign";
 export * from "./creditsClose";
 export * from "./creditsSet";
+export * from "./escrowRelease";
 export * from "./finalizeCampaign";
 export * from "./fornadaBuyTicket";
 export * from "./fornadaClose";

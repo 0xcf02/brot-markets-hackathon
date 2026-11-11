@@ -2,8 +2,10 @@
  * Purpose: the oven's switches, for any signed-in partner: pause (a reason is required, so the next partner knows
  *          why), resume, and today's cap (0 to 3,000; it lasts until midnight in Brasília, then the ramp's plan takes
  *          over again). Each goes through the panel's route to Vitrine, which records who did it (panel_actions).
- * Version: 0.1.0
- * Sprint:  Vitrine, the outreach dashboard (2026-11-02)
+ *          Since 0.2.0 they are labelled as the master switch, which holds every campaign (each campaign has its own,
+ *          campaign-controls.tsx).
+ * Version: 0.2.0 (2026-11-07: the master switch's label; 0.1.0, Vitrine)
+ * Sprint:  Vitrine, the outreach dashboard (2026-11-02); Vitrine by campaign (2026-11-07)
  */
 "use client";
 
@@ -11,6 +13,7 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
+import { CAMPAIGN } from "./copy-campaign";
 import { useVitrineWrite } from "./use-write";
 
 const FIELD = "min-h-9 rounded-sm border border-field-line bg-transparent px-2.5 text-[13px]";
@@ -25,6 +28,12 @@ export function OvenControls({ paused, cap }: { paused: boolean; cap: number }) 
 
   return (
     <div className="space-y-3 border-t border-line pt-4" data-testid="vitrine-oven-controls">
+      <div>
+        <p className="m-0 text-xs font-semibold" data-testid="vitrine-master-label">
+          {CAMPAIGN.master}
+        </p>
+        <p className="m-0 text-[11px] text-dim">{CAMPAIGN.masterNote}</p>
+      </div>
       {paused ? (
         <Button disabled={busy} onClick={() => send("/oven", { action: "resume" })}>
           Resume sending

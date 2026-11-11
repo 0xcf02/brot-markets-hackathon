@@ -13,6 +13,7 @@ import { injectCampaign } from "./campaigns";
 import { BrotError, type BrotErrorName } from "./errors";
 import { newId, readCampaign } from "./flows";
 import * as I from "./instructions";
+import * as I25 from "./instructions-25";
 import { openingWorld, type OpeningWorld } from "./opening";
 import * as P from "./program";
 import { DAMM_OFFSETS, fixtureBytes, MINT_OFFSETS, setFixture, setRawAccount } from "./readers";
@@ -61,11 +62,11 @@ const DAMM = {
 };
 const FACTS = [SUPPLY, DAMM];
 
-/** A fact campaign opened by the world's team key (free, so SOL/USD is not read), seven days long. */
+/** A fact campaign opened by the world's team key (a free house opening since Sprint 25), seven days long. */
 async function openFact(w: OpeningWorld, kind: number, metric: Address, target: bigint) {
   const [id, deadlineAt, feedId] = [newId(), now(w.client) + 7n * P.DAY, new Uint8Array(32)];
-  const args = { id, kind, direction: 0, feedId, target, deadlineAt, openingUsd: 0n, maxLamports: 0n, epoch: 0n };
-  const sent = await send(w, [await I.openCampaignIx(w.team, args, { metric })]);
+  const args = { id, kind, direction: 0, feedId, target, deadlineAt, maxLamports: 0n, epoch: 0n };
+  const sent = await send(w, [await I25.houseOpenIx(w.team, args, { metric })]);
   return { sent, at: { campaign: await P.campaignPda(id), metric, target, deadlineAt } };
 }
 

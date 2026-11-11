@@ -1,8 +1,8 @@
 /**
  * Purpose: which row of the opening's checks (TP 3.4.10) each refusal belongs to, so a preview can say
  *          "row 7: the price moved past your maximum" next to the program's own message.
- * Version: 0.1.0
- * Sprint:  05 (SDK)
+ * Version: 0.1.1 (Sprint 24: the tier, the run-time schedule rule and the duplicate question; 6053 retired)
+ * Sprint:  05 (SDK); 24
  *
  * Errors the readers share across kinds (owner, layout, feed) are rows 2 and 4 of the metric account;
  * the SOL/USD slot's are row 7's own codes (Sprint 02 review). An error not listed has no row.
@@ -25,6 +25,9 @@ const ROWS: Partial<Record<BrotErrorName, number>> = {
   TargetTooClose: 3,
   TargetUnreachable: 3,
   TargetNotThreshold: 3,
+  MirrorAuthorityMismatch: 2,
+  MirrorStale: 2,
+  DeadlineNotDayEnd: 5,
   FeedNotOnList: 4,
   PriceNotFullyVerified: 4,
   PriceWrongFeed: 4,
@@ -34,11 +37,13 @@ const ROWS: Partial<Record<BrotErrorName, number>> = {
   InvalidDirection: 4,
   DurationTooShort: 5,
   DurationTooLong: 5,
+  ScheduleOutOfRange: 5,
+  TierUnknown: 7,
+  DuplicateQuestion: 10,
   EpochAlreadyStarted: 5,
   EpochAfterDeadline: 5,
   UnusedArgumentNotZero: 9,
   BadInstructionData: 9,
-  OpeningUsdBelowFee: 7,
   OpeningAboveMaxLamports: 7,
   SolUsdAccountMismatch: 7,
   SolUsdStale: 7,
@@ -50,7 +55,6 @@ const ROWS: Partial<Record<BrotErrorName, number>> = {
   SolUsdNotFullyVerified: 7,
   SolUsdWrongFeed: 7,
   OpenWhilePaused: 8,
-  TooManyOpenCampaigns: 8,
   CreationParamsChanged: 8,
   AlreadyInitialized: 10,
 };

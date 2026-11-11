@@ -3,8 +3,9 @@
  *          page (50 at a time, older ones by `before`), the notices grouped by day (today, yesterday, then dates, in
  *          the browser's time zone), where a notice leads (its card, else its board, else from Q4 the link another service gave it), the bell's number, whether a
  *          pause never ends by itself, and how a partner follows a card (silenced, itself, its list, its board, or not).
- * Version: 0.2.0
- * Sprint:  Brioche Q3 (docs/technical/BRIOCHE.md §2), 2026-11-02; Q4, 2026-11-02
+ *          A link to the /dev0x panel opens the same page in the panel that shows it (the team's tabs on v5).
+ * Version: 0.2.1 (the /dev0x panel's links kept inside the panel; 0.2.0, Q4)
+ * Sprint:  Brioche Q3 (docs/technical/BRIOCHE.md §2), 2026-11-02; Q4, 2026-11-02; the team's tabs on v5, 2026-11-03
  */
 import type { Following, Notice } from "./notice-types";
 
@@ -44,6 +45,9 @@ export function byDay(notices: readonly Notice[], now: number): Day[] {
 }
 
 const SITE = "https://brot.markets/";
+/** The /dev0x panel's own pages: such a link opens the same page in whichever panel shows it (the router adds the
+ *  base path), so a notice written before the team's tabs moved to v5 still leads into this panel. */
+const DEV0X_PANEL = "https://brot.markets/dev0x/admin/";
 
 /** The page a notice opens: its card's own link, else its board, else another service's link on the site, else nowhere. */
 export const noticeHref = (n: Pick<Notice, "cardId" | "boardId" | "link">): string | null =>
@@ -51,9 +55,11 @@ export const noticeHref = (n: Pick<Notice, "cardId" | "boardId" | "link">): stri
     ? `/admin/brioche/c/${n.cardId}`
     : n.boardId
       ? `/admin/brioche/b/${n.boardId}`
-      : n.link && n.link.startsWith(SITE)
-        ? n.link
-        : null;
+      : n.link && n.link.startsWith(DEV0X_PANEL)
+        ? `/admin/${n.link.slice(DEV0X_PANEL.length)}`
+        : n.link && n.link.startsWith(SITE)
+          ? n.link
+          : null;
 
 export const bellCount = (n: number): string => (n > 99 ? "99+" : String(n));
 

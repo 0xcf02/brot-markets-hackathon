@@ -3,12 +3,12 @@
  *          instruction (which tests/brot/idl.test.ts checks against the IDL and every LiteSVM test sends):
  *          the same data bytes and the same slots with the same roles, for all 33 instructions. Needs
  *          no binary.
- * Version: 0.1.1
+ * Version: 0.1.3 (Sprint 26: the added prizes; 0.1.2, Sprint 27: the seeder's entry and the vouchers)
  * Sprint:  05 (SDK); the scaffold of Sprints 14–15 (2026-10-13) names its five stubs, which have no builder yet;
- *          lane L15 adds the sealed entry's two
+ *          lane L15 adds the sealed entry's two; 26; 27
  */
 import { describe, expect, test } from "bun:test";
-import { generateKeyPairSigner, type Instruction } from "@solana/kit";
+import { address, generateKeyPairSigner, type Instruction } from "@solana/kit";
 
 import { ContestStage, NOT_BUILT } from "@brot/sdk/read";
 import * as T from "@brot/sdk/tx";
@@ -19,13 +19,21 @@ import {
   DEFAULT_SCHEDULE,
   DEFAULT_SWITCHES,
   DEFAULT_TIERS,
+  sdkFornada,
   sdkSections,
 } from "../brot/flows";
 import { camel } from "../brot/idl";
 import * as I from "../brot/instructions";
 import * as IL from "../brot/instructions-14-15";
+import * as I25 from "../brot/instructions-25";
+import * as I26 from "../brot/instructions-26";
+import * as I27 from "../brot/instructions-27";
 import * as IS from "../brot/instructions-settlement";
 import * as P from "../brot/program";
+import { cancelCampaignIx } from "../brot/question";
+import { escrowReleaseIx } from "../brot/escrow-kit";
+import { sdkPairs30 } from "../brot/codama-30";
+import { setUsdcIx } from "../brot/usdc-kit";
 
 const shape = (ix: Instruction) => ({
   program: ix.programAddress,
@@ -38,12 +46,14 @@ const shape = (ix: Instruction) => ({
  * adds the builder and its pair below.
  */
 const NO_BUILDER_YET: readonly string[] = NOT_BUILT;
+/** A campaign's `question` when it stores no marker. */
+const NO_QUESTION = address("11111111111111111111111111111111");
 const params = Object.fromEntries(
   Object.entries(DEFAULT_PARAMS).map(([k, v]) => [camel(k), v]),
 ) as unknown as T.CreationParamsArgs;
 
 describe("sdk builders match the test kit", () => {
-  test("all 50 instructions: data and slots, or no builder yet for a stub", async () => {
+  test("all 51 instructions: data and slots, or no builder yet for a stub", async () => {
     const who = await generateKeyPairSigner();
     const other = (await generateKeyPairSigner()).address;
     const id = 77n;
@@ -56,12 +66,40 @@ describe("sdk builders match the test kit", () => {
       feedId: P.BTC_USD_FEED_ID,
       target: 7_000_000_000_000n,
       deadlineAt: 1_800_000_000n,
-      openingUsd: 750n,
+      tier: P.Tier.Batch,
       maxLamports: 9n * P.SOL,
       epoch: 0n,
       expectedParamsVersion: 3,
     };
+    // Sprint 25: a free opening's arguments (no tier, nothing to pay) and a grant of credits.
+    const { tier: _tier, maxLamports: _bound, ...free } = open;
+    const grant = {
+      creator: other,
+      loaf: 15,
+      batch: 10,
+      bakery: 5,
+      level: 3,
+      expiresAt: 1_805_155_200n,
+      expectedRevision: 4,
+    };
     const join = { side: P.Side.No, amount: 25_000_000n, minReturnBps: 12_345, expectedEntryTotal: 10_000_000n };
+    // Sprint 27: a seeder's entry and a voucher's spend, every argument away from zero.
+    const seed = {
+      side: P.Side.No,
+      usd: 750n,
+      maxLamports: 9n * P.SOL,
+      minReturnBps: 11,
+      expectedEntryTotal: 3n,
+      expectedParamsVersion: 4,
+    };
+    const spend = {
+      side: P.Side.Yes,
+      minReturnBps: 12,
+      expectedEntryTotal: 4n,
+      maxTurboLamports: 6n,
+      nonce: 7n,
+      loader: other,
+    };
     const sealed = {
       side: P.Side.Yes,
       entryUsd: 750n,
@@ -115,7 +153,10 @@ describe("sdk builders match the test kit", () => {
       [T.buildSettleCreatorShare({ campaign, creator: other }), IS.settleCreatorShareIx(campaign, vault, other)],
       [T.buildCollectFee({ campaign }), IS.collectFeeIx(campaign, vault, feeVault)],
       [T.buildSettlePrize({ campaign, recipient: other }), IS.settlePrizeIx(campaign, vault, other)],
-      [T.buildCloseCampaign({ campaign, rentPayer: other }), IS.closeCampaignIx(campaign, vault, other, feeVault)],
+      [
+        T.buildCloseCampaign({ campaign, rentPayer: other, question: other }),
+        IS.closeCampaignIx(campaign, vault, other, feeVault, other),
+      ],
       [T.buildSweepFees({ feeRecipient: other }), IS.sweepFeesIx(config, feeVault, other)],
       [T.buildUserLinkReferrer({ referee: who, referrer: other }), IL.userLinkReferrerIx(who, other)],
       // Sprint 14, lane L14B: the contest's re-read and the admin's decision.
@@ -155,7 +196,10 @@ describe("sdk builders match the test kit", () => {
       // Sprint 23: the six v2 section setters.
       [T.buildSetTiers({ admin: who, tiers: sdkSections().tiers }), I.setTiersIx(who, DEFAULT_TIERS)],
       [T.buildSetSchedule({ admin: who, schedule: sdkSections().schedule }), I.setScheduleIx(who, DEFAULT_SCHEDULE)],
-      [T.buildSetLimits({ admin: who, limits: sdkSections().limits }), I.setLimitsIx(who, DEFAULT_LIMITS)],
+      [
+        T.buildSetLimits({ admin: who, limits: sdkSections().limits, fornada: sdkFornada() }),
+        I.setLimitsIx(who, DEFAULT_LIMITS),
+      ],
       [
         T.buildSetRoles({
           admin: who,
@@ -172,15 +216,63 @@ describe("sdk builders match the test kit", () => {
         T.buildSetKindParams({ admin: who, kindParams: { slots: [1n, 2n, 3n, 4n, 5n, 6n, 7n, 8n] } }),
         I.setKindParamsIx(who, { slots: [1n, 2n, 3n, 4n, 5n, 6n, 7n, 8n] }),
       ],
+      // Sprint 24: the creator's cancel.
+      [T.buildCreatorCancelCampaign({ canceller: who, campaign }), cancelCampaignIx(who, campaign)],
+      // Sprint 25: the Levain credits and the two free openings.
+      [T.buildCreditsSet({ authority: who, grant }), I25.creditsSetIx(who, grant)],
+      [
+        T.buildCreditsClose({ authority: who, creator: other, rentPayer: who.address }),
+        I25.creditsCloseIx(who, other, who.address),
+      ],
+      [
+        T.buildOpenWithCredit({ creator: who, args: { ...free, tier: P.Tier.Batch } }),
+        I25.openWithCreditIx(who, { ...open, tier: P.Tier.Batch }),
+      ],
+      [T.buildHouseOpenCampaign({ opener: who, args: free }), I25.houseOpenIx(who, open)],
+      // Sprint 26: the added prizes.
+      [
+        T.buildSponsorAddPrize({ sponsor: who, campaign, usd: 750n, maxLamports: 9n, expectedParamsVersion: 4 }),
+        I26.sponsorAddPrizeIx(who, campaign, { usd: 750n, maxLamports: 9n, expectedParamsVersion: 4 }),
+      ],
+      [T.buildSettleSponsorPrize({ campaign, sponsor: other }), I26.settleSponsorPrizeIx(campaign, other)],
+      // Sprint 27: the seeder's entry and the vouchers.
+      [
+        T.buildSeederJoinCampaign({ seeder: who, campaign, metricAccount: P.BTC_USD_ACCOUNT, ...seed, joinIndex: 2 }),
+        I27.seederJoinIx(who, campaign, P.BTC_USD_ACCOUNT, { ...seed, joinIndex: 2 }),
+      ],
+      [
+        T.buildVoucherLoad({ loader: who, baker: other, lamports: 5n, nonce: 7n }),
+        I27.voucherLoadIx(who, other, 5n, 7n),
+      ],
+      [
+        T.buildJoinWithVoucher({ baker: who, campaign, metricAccount: P.BTC_USD_ACCOUNT, ...spend, joinIndex: 3 }),
+        I27.joinWithVoucherIx(who, campaign, P.BTC_USD_ACCOUNT, { ...spend, joinIndex: 3 }),
+      ],
+      [
+        T.buildVoucherReclaim({ voucher: await P.voucherPda(other, 7n), loader: who.address }),
+        I27.voucherReclaimIx(await P.voucherPda(other, 7n), who.address),
+      ],
+      // Sprint 29: the USDC mint (the kit builds it in its own slot order, tests/brot/usdc-kit.ts).
+      [T.buildSetUsdc({ admin: who, mint: other }), setUsdcIx(who, other)],
+      // Sprint 29b: an escrow paid out (the kit builds it in its own slot order, tests/brot/escrow-kit.ts).
+      [
+        T.buildEscrowRelease({ source: other, recipient: who.address, mint: other }),
+        escrowReleaseIx(other, who.address, other),
+      ],
+      // Sprint 30: the Fornada's five (tests/brot/codama-30.ts), the legs and the next Fornada after the listed slots.
+      ...(await sdkPairs30(who)),
     ];
     expect(NO_BUILDER_YET.filter((name) => !IDL.instructions.some((ix) => ix.name === name))).toEqual([]);
     expect(pairs.length).toBe(IDL.instructions.length - NO_BUILDER_YET.length);
+    // A campaign that stores no marker (the zero address): the builder puts the campaign's own address in its slot.
+    const none = await T.buildCloseCampaign({ campaign, rentPayer: other, question: NO_QUESTION });
+    expect(none.accounts?.[2]?.address).toBe(campaign);
     for (const [sdk, kit] of pairs) expect(shape(await sdk)).toEqual(shape(await kit));
   });
 
   test("an opening of another kind names its metric account; the team gets five slots; ids are random u64", async () => {
     const who = await generateKeyPairSigner();
-    const args = { id: 1n, kind: P.ReaderKind.SupplyAtMost, target: 1n, deadlineAt: 1n, openingUsd: 0n };
+    const args = { id: 1n, kind: P.ReaderKind.SupplyAtMost, target: 1n, deadlineAt: 1n, tier: P.Tier.None };
     await expect(
       T.buildOpenCampaign({ creator: who, args: { ...args, maxLamports: 0n, expectedParamsVersion: 0 } }),
     ).rejects.toThrow("metric account");

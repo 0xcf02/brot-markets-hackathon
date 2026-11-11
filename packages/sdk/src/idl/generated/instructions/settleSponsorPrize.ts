@@ -97,11 +97,11 @@ export type SettleSponsorPrizeInput<
 > = {
   /** PrizeSponsor, closed */
   prizeSponsor: TAccountPrizeSponsor;
-  /** Campaign, finalized: sponsors_open decremented */
+  /** Campaign, Settling or Settled: sponsors_open decremented */
   campaign: TAccountCampaign;
   /** The campaign's vault */
   vault: TAccountVault;
-  /** PrizeSponsor.sponsor: the pot part when it returns, and the rent */
+  /** PrizeSponsor.sponsor: what returns, and the account's lamports */
   sponsor: TAccountSponsor;
   /** PDA ["__event_authority"] */
   eventAuthority?: TAccountEventAuthority;
@@ -193,11 +193,11 @@ export type ParsedSettleSponsorPrizeInstruction<
   accounts: {
     /** PrizeSponsor, closed */
     prizeSponsor: TAccountMetas[0];
-    /** Campaign, finalized: sponsors_open decremented */
+    /** Campaign, Settling or Settled: sponsors_open decremented */
     campaign: TAccountMetas[1];
     /** The campaign's vault */
     vault: TAccountMetas[2];
-    /** PrizeSponsor.sponsor: the pot part when it returns, and the rent */
+    /** PrizeSponsor.sponsor: what returns, and the account's lamports */
     sponsor: TAccountMetas[3];
     /** PDA ["__event_authority"] */
     eventAuthority: TAccountMetas[4];

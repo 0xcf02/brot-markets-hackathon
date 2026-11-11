@@ -1,11 +1,15 @@
 /**
- * Purpose: the scaffold's seventeen stubs for the kit (V5-PROGRAM-SPEC sections 4.2 and 4.3): each one's name,
+ * Purpose: the scaffold's stubs for the kit (six since Sprint 26 built the added prizes, after Sprint 27's seeder and
+ *          vouchers, Sprint 25's credits and free openings and Sprint 24's `creator_cancel_campaign`) (V5-PROGRAM-SPEC
+ *          sections 4.2 and 4.3):
+ *          each one's name,
  *          discriminator, slots in the order of programs/brot-markets/src/instructions/interface.rs (`:w` writable,
  *          `:s` signer; the two event slots follow) and argument layout, and a builder that fills every slot and
  *          argument for a test. The program refuses each with `InstructionNotBuilt` until its sprint. Generated
  *          with the Rust stubs from one table.
- * Version: 0.0.2 (the scaffold's review: V1's co-creator and its split in the credit opening's arguments)
- * Sprint:  23 (the scaffold after gate G0)
+ * Version: 0.0.7 (Sprint 30: 45 to 49 built, none left; 0.0.6, Sprint 26: instructions 38 and 39 built, out of the table, ./instructions-26.ts; 0.0.5, Sprint 27:
+ *          40 to 43, ./instructions-27.ts; 0.0.4, Sprint 25: 33 to 36; 0.0.3, Sprint 24: the cancel)
+ * Sprint:  23 (the scaffold after gate G0); 24; 25; 26; 27
  */
 import type { Address, Instruction, TransactionSigner } from "@solana/kit";
 
@@ -17,55 +21,9 @@ import * as P from "./program";
 export type StubSlot = readonly [name: string, writable: boolean, signer: boolean];
 export type Stub = { name: string; discriminator: number; slots: readonly StubSlot[]; args: Layout | null };
 
-const TABLE: readonly (readonly [string, number, string, string])[] = [
-  [
-    "CreditsSet",
-    33,
-    "authority:ws config credits:w systemProgram",
-    "creator:pubkey loaf:u16 batch:u16 bakery:u16 level:u8 expires_at:i64 expected_revision:u32",
-  ],
-  ["CreditsClose", 34, "authority:s config credits:w rentPayer:w", ""],
-  [
-    "UserOpenWithCredit",
-    35,
-    "creator:ws config:w credits:w campaign:w vault:w question:w metricAccount solUsdPrice systemProgram",
-    "id:u64 tier:u8 kind:u8 direction:u8 feed_id:bytes32 target:i128 deadline_at:i64 epoch:u64 expected_params_version:u32 co_creator:pubkey co_creator_share_bps:u16",
-  ],
-  [
-    "HouseOpenCampaign",
-    36,
-    "opener:ws config campaign:w vault:w question:w metricAccount solUsdPrice systemProgram",
-    "id:u64 kind:u8 direction:u8 feed_id:bytes32 target:i128 deadline_at:i64 epoch:u64 expected_params_version:u32",
-  ],
-  ["CreatorCancelCampaign", 37, "canceller:s config:w campaign:w", ""],
-  [
-    "SponsorAddPrize",
-    38,
-    "sponsor:ws config campaign:w vault:w prizeSponsor:w feeVault:w solUsdPrice systemProgram",
-    "usd:u64 max_lamports:u64 expected_params_version:u32",
-  ],
-  ["SettleSponsorPrize", 39, "prizeSponsor:w campaign:w vault:w sponsor:w", ""],
-  [
-    "SeederJoinCampaign",
-    40,
-    "seeder:ws config campaign:w vault:w entry:w metricAccount join:w solUsdPrice systemProgram",
-    "side:u8 usd:u64 max_lamports:u64 min_return_bps:u32 expected_entry_total:u64 expected_params_version:u32",
-  ],
-  ["VoucherLoad", 41, "loader:ws config voucher:w systemProgram", "baker:pubkey lamports:u64 nonce:u64"],
-  [
-    "UserJoinWithVoucher",
-    42,
-    "baker:ws config campaign:w vault:w entry:w metricAccount join:w solUsdPrice voucher:w loader:w systemProgram",
-    "side:u8 min_return_bps:u32 expected_entry_total:u64 max_turbo_lamports:u64",
-  ],
-  ["VoucherReclaim", 43, "voucher:w loader:w", ""],
-  ["AdminSetUsdc", 44, "admin:ws config:w usdcMint feeVault feeVaultToken:w tokenProgram systemProgram", ""],
-  ["FornadaCreate", 45, "opener:ws config fornada:w systemProgram", "id:u64"],
-  ["FornadaBuyTicket", 46, "baker:ws config fornada:w ticket:w systemProgram", "picks:bytes5 stake:u64"],
-  ["FornadaSettle", 47, "fornada:w", ""],
-  ["FornadaSettleTicket", 48, "ticket:w fornada:w baker:w", ""],
-  ["FornadaClose", 49, "fornada:w rentPayer:w", ""],
-];
+// Sprint 30 built the last five (the Fornada, ./fornada-kit.ts): no stub is left. The table stays for the tests that
+// walk it, and for a future scaffold.
+const TABLE: readonly (readonly [string, number, string, string])[] = [];
 
 const fieldType = (type: string): FieldType =>
   type.startsWith("bytes") ? { bytes: Number(type.slice(5)) } : (type as FieldType);

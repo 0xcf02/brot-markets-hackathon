@@ -62,7 +62,7 @@ describe("join refuses", () => {
     expectError(await join(w, baker, campaign, yes(SOL)), "JoinWhilePaused");
   });
 
-  test("below min_entry_lamports, and takes exactly the minimum", async () => {
+  test("below the campaign's min_entry_lamports (US$1 at its opening's price), and takes exactly it", async () => {
     const { w, campaign } = await joinWorld();
     const baker = await fundedWallet(w);
     expectError(await join(w, baker, campaign, yes(MIN_ENTRY - 1n)), "BelowCampaignMinEntry");

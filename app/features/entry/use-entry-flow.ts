@@ -9,9 +9,8 @@
  *          A-8: the program's last deploy (its ProgramData, through the site's RPC) is checked by the SDK's preparation
  *          and again right before the wallet; when it is not the deploy this site was built for, nothing is signed and
  *          the failure counts down to a reload (upgrade-pause.ts).
- * Version: 0.4.0 (2026-10-15: "Sign" works on the first click after a long read; 0.3.0, A-8, 2026-10-10; 0.2.0, the
- *          Sprint 11 review: one unresolved attempt at a time, freshness in blocks, the wallet re-checked)
- * Sprint:  11 (site: campaign page and entry)
+ * Version: 0.4.1 (37b: a USDC entry's `funds` stage; 0.4.0, 2026-10-15: "Sign" on the first click; 0.3.0, A-8)
+ * Sprint:  11 (site: campaign page and entry); 37b
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
@@ -42,6 +41,7 @@ const choiceOf = (record: PendingEntry): EntryChoice => ({
   baker: record.baker,
   side: record.side,
   amount: BigInt(record.amount),
+  turbo: record.turbo === true,
 });
 
 export function useEntryFlow(a: { campaign: string; wallet: string | null; onChange: () => void }) {
@@ -116,10 +116,12 @@ export function useEntryFlow(a: { campaign: string; wallet: string | null; onCha
   /** A preparation the SDK refused, at its check or its simulation, as the sheet's failure. */
   const refused = useCallback(
     (choice: EntryChoice, prepared: Exclude<Prepared, { ok: true }>, retry: boolean) => {
-      const failure =
+      const failure = // Sprint 37b: `funds`, a USDC entry its USDC account cannot pay
         prepared.stage === "check"
           ? fromRefusal(prepared.check.refusal.errorName, retry)
-          : fromSimulation(prepared.simulation, retry);
+          : prepared.stage === "funds"
+            ? plain("notEnoughUsdc")
+            : fromSimulation(prepared.simulation, retry);
       if (failure.name === "EntryTotalMismatch") {
         // The chain moved past the saved total: no attempt carrying it can land any more. Show the entry as it is.
         clearPending(store, choice.campaign, choice.baker);

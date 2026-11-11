@@ -12,12 +12,14 @@ import { Origin, Outcome, ReaderKind, Status, type Campaign, type PublicState } 
 import { createHandler } from "../src/routes";
 import { createStore, type Store } from "../src/store";
 import type { Snapshot, Row } from "../src/snapshot";
+import { ZERO_CAMPAIGN } from "./campaign-kit";
 
 const ADDR = (n: number) => `${"1".repeat(31)}${n}`;
 const CHAIN = { slot: 500n, epoch: 7n, unixTimestamp: 1_800_000_000n };
 
 function row(n: number, state: PublicState, status: Status, outcome: Outcome): Row {
   const campaign = {
+    ...ZERO_CAMPAIGN,
     id: BigInt(n),
     kind: ReaderKind.PriceTouch,
     status,

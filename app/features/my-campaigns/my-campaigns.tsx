@@ -27,6 +27,7 @@ import { CreatorDashboard, type Extra } from "./creator-dashboard";
 import { CreatorEmpty } from "./creator-empty";
 import { movesOf } from "./ledger";
 import { allTimeOf, creatorView, estimateOf, openedCount } from "./model";
+import { usdcFigures } from "./usdc-figures";
 import { useEntriesByTime } from "./use-entries-by-time";
 
 const NO_ROWS: Row[] = [];
@@ -38,17 +39,23 @@ export function MyCampaigns() {
   const ready = state.status === "ready" ? state : null;
   const rows = useNamedRows(ready ? ready.summary.rows : NO_ROWS);
   const view = useMemo(() => creatorView({ rows }), [rows]);
-  const timed = useEntriesByTime(rows, wallet);
+  // The stats and charts count SOL campaigns only: a USDC campaign's units are never added to lamports (FD 2026-10-31).
+  const solRows = useMemo(() => rows.filter((r) => (r.money ?? "SOL") === "SOL"), [rows]);
+  const solView = useMemo(() => creatorView({ rows: solRows }), [solRows]);
+  const usdc = useMemo(() => usdcFigures(rows), [rows]);
+  const timed = useEntriesByTime(solRows, wallet);
   const extra = useMemo((): Extra | null => {
     if (!ready || !wallet) return null;
     const indexed = timed.status === "ready" ? timed : null;
-    const moves = movesOf(wallet, rows, ready.history.events, ready.paidAtClose, indexed);
-    const { figures, uncounted } = allTimeOf(view, moves, indexed?.byCampaign ?? null);
+    const sol = new Set(solRows.map((r) => r.campaign));
+    const events = ready.history.events.filter((e) => sol.has((e.data as { campaign?: string }).campaign ?? ""));
+    const moves = movesOf(wallet, solRows, events, ready.paidAtClose, indexed);
+    const { figures, uncounted } = allTimeOf(solView, moves, indexed?.byCampaign ?? null);
     const entries = timed.status === "ready" ? timed.entries : [];
     const partial = Boolean(ready.history.before);
     const periods = { inputs: { entries, moves }, now: ready.summary.now, all: figures, timed, partial };
-    return { periods, uncounted, estimate: estimateOf(view) };
-  }, [ready, wallet, rows, view, timed]);
+    return { periods, uncounted, estimate: estimateOf(solView), share: solView, usdc };
+  }, [ready, wallet, solRows, solView, timed, usdc]);
 
   const head = (
     <header>

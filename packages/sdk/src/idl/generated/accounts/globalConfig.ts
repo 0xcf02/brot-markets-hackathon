@@ -42,6 +42,8 @@ import {
 import {
   getCreationParamsDecoder,
   getCreationParamsEncoder,
+  getFornadaLimitsDecoder,
+  getFornadaLimitsEncoder,
   getKindParamsDecoder,
   getKindParamsEncoder,
   getLimitParamsDecoder,
@@ -58,6 +60,8 @@ import {
   getTierTableEncoder,
   type CreationParams,
   type CreationParamsArgs,
+  type FornadaLimits,
+  type FornadaLimitsArgs,
   type KindParams,
   type KindParamsArgs,
   type LimitParams,
@@ -96,6 +100,7 @@ export type GlobalConfig = {
   kindParams: KindParams;
   usdcMint: Address;
   feeVaultTokenBump: number;
+  fornada: FornadaLimits;
   reserved: ReadonlyUint8Array;
 };
 
@@ -121,6 +126,7 @@ export type GlobalConfigArgs = {
   kindParams: KindParamsArgs;
   usdcMint: Address;
   feeVaultTokenBump: number;
+  fornada: FornadaLimitsArgs;
   reserved: ReadonlyUint8Array;
 };
 
@@ -148,7 +154,8 @@ export function getGlobalConfigEncoder(): FixedSizeEncoder<GlobalConfigArgs> {
     ["kindParams", getKindParamsEncoder()],
     ["usdcMint", getAddressEncoder()],
     ["feeVaultTokenBump", getU8Encoder()],
-    ["reserved", fixEncoderSize(getBytesEncoder(), 325)],
+    ["fornada", getFornadaLimitsEncoder()],
+    ["reserved", fixEncoderSize(getBytesEncoder(), 309)],
   ]);
 }
 
@@ -176,7 +183,8 @@ export function getGlobalConfigDecoder(): FixedSizeDecoder<GlobalConfig> {
     ["kindParams", getKindParamsDecoder()],
     ["usdcMint", getAddressDecoder()],
     ["feeVaultTokenBump", getU8Decoder()],
-    ["reserved", fixDecoderSize(getBytesDecoder(), 325)],
+    ["fornada", getFornadaLimitsDecoder()],
+    ["reserved", fixDecoderSize(getBytesDecoder(), 309)],
   ]);
 }
 

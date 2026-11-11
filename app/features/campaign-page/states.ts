@@ -13,6 +13,7 @@ import {
   creatorShareStatus,
   entryIfFinalized,
   entryOwed,
+  turboOwed,
   noEntryEver,
   Outcome,
   prizeReturnOf,
@@ -123,7 +124,8 @@ export function yourPayoutOf(a: {
   const { campaign: c, state, mine } = a;
   if (a.settled !== null) return { kind: "received", amount: a.settled };
   if (!mine) return a.entered ? { kind: "settledUnread" } : { kind: "none" };
-  if (state.kind === "paid" || state.kind === "void") return { kind: "owed", amount: entryOwed(c, mine).amount };
+  if (state.kind === "paid" || state.kind === "void")
+    return { kind: "owed", amount: entryOwed(c, mine).amount + turboOwedOrZero(c, mine) };
   const verdict = storedVerdict(c);
   if (verdict) {
     const amount = entryIfFinalized(c, mine, verdict).amount;
@@ -135,6 +137,15 @@ export function yourPayoutOf(a: {
     ifYes: mine.amountYes > 0n ? entryIfFinalized(c, mine, { kind: "Yes" }).amount : null,
     ifNo: mine.amountNo > 0n ? entryIfFinalized(c, mine, { kind: "No" }).amount : null,
   };
+}
+
+/** What `settle_entry` pays the entry's Turbo with its payout (Sprint 34); 0 when the SDK cannot say (not finalized). */
+function turboOwedOrZero(c: Campaign, mine: Entry): bigint {
+  try {
+    return turboOwed(c, mine);
+  } catch {
+    return 0n;
+  }
 }
 
 /** What the creator and whoever opened get from a finalized campaign (the same wallet: the creator opened it). */

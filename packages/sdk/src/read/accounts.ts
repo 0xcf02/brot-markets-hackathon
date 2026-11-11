@@ -3,10 +3,9 @@
  *          after the checks the program makes before it reads a field: the owner, the exact size, the
  *          type tag and the layout version; the filters that list one kind of them; and the config's terms an
  *          opening and a sealed entry read.
- * Version: 0.2.1 (Sprint 23: a layout version per type; the Loaf tier as v1's opening terms; the sealed entry's own
- *          floor and split; `origin`; the listing filters, size and tag; its scaffold review: `openedByTeam` against
- *          the team at the time of opening, and `houseOpening`)
- * Sprint:  05 (SDK); T9: the Codama client is the SDK's codec layer; 23 (v2 layouts)
+ * Version: 0.3.0 (Sprint 24: the terms of the tier an opening names, `tierTerms`; 0.2.1, Sprint 23: a layout version
+ *          per type, the sealed entry's own floor and split, `origin`, the listing filters, `openedByTeam`)
+ * Sprint:  05 (SDK); T9: the Codama client is the SDK's codec layer; 23 (v2 layouts); 24
  *
  * The program refuses an account under another owner, of another size, tag or version, and the SDK
  * refuses the same, so a client never shows a value the program would not read.
@@ -35,8 +34,9 @@ import {
   type Ticket,
   type Voucher,
 } from "../idl/generated/accounts";
-import { Origin, type TierParams } from "../idl/generated/types";
+import { Origin, Tier, type TierParams } from "../idl/generated/types";
 import { ACCOUNT_LEN, ACCOUNT_TAG, LAYOUT_VERSION, PROGRAM_ID } from "./constants";
+import { refuse } from "./errors";
 
 export type { Campaign, Entry, GlobalConfig, Join } from "../idl/generated/accounts";
 export type { Fornada, OpeningCredits, PrizeSponsor, QuestionMarker, Ticket, Voucher } from "../idl/generated/accounts";
@@ -112,17 +112,27 @@ export const isTeamKey = (config: GlobalConfig, key: Address | string): boolean 
 /** A baker's whole entry, both sides: what the next join signs as `expected_entry_total` (T10, A-9). */
 export const entryTotal = (entry: Entry | null): bigint => (entry ? entry.amountYes + entry.amountNo : 0n);
 
-/**
- * The Loaf tier (`GlobalConfig::loaf`): until Sprint 24 the one price an opening pays, its prize split and its
- * creator share, as v1's `opening_fee_usd`, `opening_prize_bps` and `creator_share_bps` were.
- */
+/** The Loaf tier (`GlobalConfig::loaf`), the table's first slot: a house campaign splits an added prize at its share. */
 export const loafTier = (config: GlobalConfig): TierParams => config.tiers.tiers[0];
 
-/** What a paid opening is charged with (`payment::charge`): the Loaf tier and the price rules. */
-export const openingParams = (config: GlobalConfig) => {
-  const loaf = loafTier(config);
+/**
+ * The terms of a paid tier (`GlobalConfig::tier`), slot `Tier − 1`, when the table offers it; `null` for `Tier.None`
+ * and for a slot past `count` (the opening refuses those with `TierUnknown`).
+ */
+export const tierTerms = (config: GlobalConfig, tier: Tier): TierParams | null => {
+  const slot = tier - 1;
+  return slot >= 0 && slot < config.tiers.count ? (config.tiers.tiers[slot] ?? null) : null;
+};
+
+/**
+ * What a paid opening of `tier` is charged with (`payment::charge`, V5-PROGRAM-SPEC section 5.1): the tier's exact
+ * price and prize share, and the price rules. `TierUnknown` for a tier the table does not offer, as the program.
+ */
+export const openingParams = (config: GlobalConfig, tier: Tier = Tier.Loaf) => {
+  const terms = tierTerms(config, tier);
+  if (terms === null) return refuse("TierUnknown");
   const { maxPriceAge, maxPriceConfBps } = config.params;
-  return { openingFeeUsd: BigInt(loaf.priceUsd), openingPrizeBps: loaf.prizeBps, maxPriceAge, maxPriceConfBps };
+  return { openingFeeUsd: BigInt(terms.priceUsd), openingPrizeBps: terms.prizeBps, maxPriceAge, maxPriceConfBps };
 };
 
 /**
@@ -134,32 +144,40 @@ export const sealedParams = (config: GlobalConfig) => {
   return { openingFeeUsd: BigInt(sealedFloorUsd), openingPrizeBps: sealedPrizeBps, maxPriceAge, maxPriceConfBps };
 };
 
-/** The terms an opening and a sealed entry sign through `params_version`, as the signed-bytes summary names them. */
-export const signedTerms = (config: GlobalConfig) => {
-  const loaf = loafTier(config);
+/**
+ * The terms an opening of `tier` and a sealed entry sign through `params_version`, as the signed-bytes summary names
+ * them: the tier's share and prize split (zero for a free opening's tier `None`), the fees, the sealed split and the
+ * minimum entry in US$ that the opening converts at its price (section 5.11).
+ */
+export const signedTerms = (config: GlobalConfig, tier: Tier = Tier.Loaf) => {
+  const terms = tierTerms(config, tier);
   return {
     version: config.paramsVersion,
+    tier,
+    priceUsd: terms === null ? 0n : BigInt(terms.priceUsd),
     feeBps: config.params.feeBps,
     oneSidedFeeBps: config.params.oneSidedFeeBps,
-    creatorShareBps: loaf.creatorShareBps,
-    openingPrizeBps: loaf.prizeBps,
+    creatorShareBps: terms?.creatorShareBps ?? 0,
+    openingPrizeBps: terms?.prizeBps ?? 0,
     sealedPrizeBps: config.params.sealedPrizeBps,
+    minEntryUsd: BigInt(config.params.minEntryUsd),
     minEntryLamports: BigInt(config.params.minEntryLamports),
   };
 };
 
 /**
- * A house opening (`origin` `House`): until Sprint 25 a team key's free one. The program's own rule for "no creator
- * share is due" (P-3, I12; `settle_creator_share` refuses `CreatorShareNotDue`), read from the account alone.
+ * A house opening (`origin` `House`): since Sprint 25 the house opener's or a team key's `house_open_campaign`. Its
+ * share is Brot's, which `collect_fee` takes, so the program's rule for "no creator share is due" holds for it (I12′;
+ * `settle_creator_share` refuses `CreatorShareNotDue`), read from the account alone.
  */
 export const houseOpening = (campaign: Pick<Campaign, "origin">): boolean => campaign.origin === Origin.House;
 
 /**
  * The team opened it, v1's `creator_is_team` (Sprint 23's scaffold review): a house opening, or one whose creator was
- * a team key when it opened, a paid one included (spec 1.0 §3.3 and §5.1 record a team key's paid opening as `Paid`,
- * with no share). Decided off-chain, as the keeper does: `team` is the team at the time of opening, which only the
- * caller knows; the indexer records it at the `CampaignOpened` event, and a reader of the chain alone passes the
- * config's current team (`teamOf`), which names a key added later too.
+ * a team key when it opened (before Sprint 25 a team key could still open a paid campaign, recorded `Paid` with no
+ * share; since then it opens only house campaigns). Decided off-chain, as the keeper does: `team` is the team at the
+ * time of opening, which only the caller knows; the indexer records it at the `CampaignOpened` event, and a reader of
+ * the chain alone passes the config's current team (`teamOf`), which names a key added later too.
  */
 export const openedByTeam = (
   campaign: Pick<Campaign, "origin" | "creator">,

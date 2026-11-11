@@ -2,8 +2,8 @@
  * Purpose: the leaderboard route tests' fake data, with no cluster: campaign rows as the snapshot keeps them (a paid
  *          pot with 1 SOL on each side and the devnet rates, opened by WALLET(9)), entries as the history keeps them, a
  *          history and a hide list that answer what a test says, and a call through the route's handler.
- * Version: 0.1.0 (moved out of leaderboard.test.ts with the founder's answer 3a)
- * Sprint:  13 (site: ranking, notices and copy)
+ * Version: 0.2.0 (Sprint 34: an entry's flags, a voucher join; 0.1.0, moved out of leaderboard.test.ts)
+ * Sprint:  13 (site: ranking, notices and copy); 34
  */
 import { Origin, Outcome, ReaderKind, SettleMode, Side, Status, type DecodedEvent } from "@brot/sdk/read";
 
@@ -57,15 +57,25 @@ export const row = (
   }) as unknown as Row;
 export const ended = view("InReview", { windowEnded: true });
 
-export const entry = (campaign: string, baker: string, side: Side, n: number) =>
+export const entry = (campaign: string, baker: string, side: Side, n: number, flags = 0) =>
   ({
     name: "EntryAdded",
     discriminator: 5,
-    data: { campaign, baker, side, amount: 10_000_000n, seq: 0n, isFirst: false },
+    data: { campaign, baker, side, amount: 10_000_000n, seq: 0n, isFirst: false, flags },
     key: { signature: `s${n}`, ixIndex: 0, innerIndex: 0 },
     slot: BigInt(n),
     blockTime: null,
   }) as unknown as DecodedEvent;
+/** A voucher join as the history keeps it (Sprint 34): the join's fields, with the voucher's. */
+export const voucherJoin = (campaign: string, baker: string, side: Side, n: number, flags = 4) => {
+  const e = entry(campaign, baker, side, n, flags) as unknown as { data: Record<string, unknown> };
+  return {
+    ...e,
+    name: "VoucherUsed",
+    discriminator: 29,
+    data: { ...e.data, voucher: ADDR(8), nonce: 1n },
+  } as unknown as DecodedEvent;
+};
 
 export const history = (events: DecodedEvent[], ready = true, complete = true, version = 1): History => ({
   events: () => events,

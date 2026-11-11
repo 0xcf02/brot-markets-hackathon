@@ -3,16 +3,19 @@
  *          - `GET /healthz`, open: the service is up;
  *          - everything under `/internal/admin` needs the panel's bearer token and the signed-in partner, sent by the
  *            site's server as `X-Brot-Wallet` (the full address) and `X-Brot-Actor` (URL-encoded, "CTO · 4Evd…aWHn");
- *          - `GET /overview`; `POST /oven` (pause, resume, cap); `POST /leads/:id/stage`; `POST /croissant/:id`.
+ *          - `GET /overview?campaign=<id>` (one campaign; without it, the newest not stopped); `GET /campaigns`;
+ *            `POST /campaigns/:id/action` (start, pause, resume, cap); `POST /oven` (the master switch: pause,
+ *            resume, cap); `POST /leads/:id/stage`; `POST /croissant/:id`.
  *          No answer carries a lead's address or name: a lead is its code and its category. A refusal is
  *          `{ error, message, field? }` with its status; anything else is a 502 named by the error's class.
- * Version: 0.1.0
- * Sprint:  Vitrine, the outreach dashboard (2026-11-02)
+ * Version: 0.2.0 (2026-11-07: by campaign)
+ * Sprint:  Vitrine, the outreach dashboard (2026-11-02); Vitrine by campaign (2026-11-07)
  */
 import { timingSafeEqual } from "node:crypto";
 
-import { changeOven, decideCroissant, type N8n, Refusal, setStage } from "./actions";
-import { overview, type Sources } from "./read";
+import { changeCampaign, changeOven, decideCroissant, type N8n, Refusal, setStage } from "./actions";
+import { campaignId, campaignParam, LIST, listOf } from "./campaigns";
+import { overview, rows, type Sources } from "./read";
 
 export type HttpDeps = { sources: Sources; n8n: N8n; token: string; read?: typeof overview };
 export type Who = { wallet: string; actor: string };
@@ -58,11 +61,17 @@ async function bodyOf(req: Request): Promise<Record<string, unknown>> {
   throw new Refusal(400, "The body must be a JSON object.");
 }
 
-async function route(req: Request, path: string, d: HttpDeps, who: Who): Promise<Response> {
-  if (req.method === "GET" && path === "/overview") return json(await (d.read ?? overview)(d.sources));
-  if (req.method !== "POST") return refusal(404, "No such route.");
+async function route(req: Request, url: URL, d: HttpDeps, who: Who): Promise<Response> {
+  const path = url.pathname.slice("/internal/admin".length);
   const db = d.sources.db;
+  if (req.method === "GET" && path === "/overview")
+    return json(await (d.read ?? overview)(d.sources, campaignParam(url)));
+  if (req.method === "GET" && path === "/campaigns") return json(listOf(await rows(db, LIST)));
+  if (req.method !== "POST") return refusal(404, "No such route.");
   if (path === "/oven") return json(await changeOven(db, who.actor, await bodyOf(req)));
+  const campaign = path.match(/^\/campaigns\/(\d{1,5})\/action$/);
+  const id = campaign ? campaignId(campaign[1]) : null;
+  if (id !== null) return json(await changeCampaign(db, who.actor, id, await bodyOf(req)));
   const lead = path.match(/^\/leads\/([1-9]\d{0,9})\/stage$/);
   if (lead) return json(await setStage(db, who.actor, Number(lead[1]), await bodyOf(req)));
   const request = path.match(/^\/croissant\/([1-9]\d{0,9})$/);
@@ -78,7 +87,7 @@ export async function handle(req: Request, d: HttpDeps): Promise<Response> {
   const who = whoOf(req);
   if (!who) return refusal(400, "The panel did not say which partner is signed in.", "x-brot-wallet");
   try {
-    return await route(req, url.pathname.slice("/internal/admin".length), d, who);
+    return await route(req, url, d, who);
   } catch (error) {
     if (error instanceof Refusal) return refusal(error.status, error.message, error.field);
     const name = error instanceof Error ? error.name : "Error";

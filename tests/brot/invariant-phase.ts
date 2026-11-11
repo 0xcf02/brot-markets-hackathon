@@ -3,16 +3,20 @@
  *          an operation the campaign's phase refuses, so the run would never reach settlement or close; the
  *          phase-directed draw names the operation that moves a campaign on, most of the time: the resolution, the
  *          tally, the window's acts or a contest, the contest's stages and the lapse, the payouts and the close.
- * Version: 0.1.3 (Sprint 14: the tally, the contest, the re-read, the admin's decision and the lapse; review fix F3,
- *          the lapse of an unread stage 1 and the clock run to its edge; D2: the escalation, stage 1's edge; S1: the
- *          contest's byte, the wrong one for the campaign too; Sprint 15: a held sponsor fee settled while settling and
- *          before the close, which waits for it)
- * Sprint:  04 (closure review); 14 (lane INV14; the uniform draw moved here from invariant-settle.ts); 15 (lane INV15)
+ * Version: 0.1.5 (Sprint 26: an added prize settled while settling and before the close, which waits for it; 0.1.4,
+ *          Sprint 25: the step that moves a campaign on is signed by a team key that did not open it; 0.1.3,
+ *          Sprint 14: the tally, the contest, the re-read, the admin's decision and the lapse; review fix F3, the lapse
+ *          of an unread stage 1 and the clock run to its edge; D2: the escalation, stage 1's edge; S1: the contest's
+ *          byte, the wrong one for the campaign too; Sprint 15: a held sponsor fee settled while settling and before the
+ *          close, which waits for it)
+ * Sprint:  04 (closure review); 14 (lane INV14; the uniform draw moved here from invariant-settle.ts); 15 (lane INV15);
+ *          25
  */
 import { type Harness, type Rng, clock } from "./invariant-harness";
 import { bakersOf, PROOF_DELAY, untallied } from "./invariant-model";
 import { shareDue } from "./invariant-payouts";
 import { liveSealed, type SealedSettleOp } from "./invariant-sealed-model";
+import { livePrizes, prizesOf, type SponsorOp } from "./invariant-sponsors";
 import { drawSealedSettle } from "./invariant-sealed-settle";
 import { SETTLE_KINDS, type SettleOp } from "./invariant-settle";
 import { lapsesAt } from "./invariant-window";
@@ -32,13 +36,23 @@ const voidReason = (h: Harness, r: Rng, c: Harness["camps"][number]) =>
     : r.pick(TEAM_REASONS);
 
 /** The next operation that moves campaign `index` along its lifecycle, or `null` when its phase has none. */
-export function drawPhaseOp(h: Harness, r: Rng, index: number): SettleOp | AdvanceOp | null {
+export function drawPhaseOp(h: Harness, r: Rng, index: number): SettleOp | AdvanceOp | SponsorOp | null {
   const c = h.camps[index];
   const t = clock(h);
-  const member = r.int(0, h.team.length - 1);
+  // Sprint 25: a team key that opened the campaign is refused its acts on it (`TeamActOnOwnCampaign`), so the step that
+  // moves it on is signed by the other key; the uniform draws below still try the refused one.
+  const drawn = r.int(0, h.team.length - 1);
+  const member = h.team[drawn].address === c.creator ? (drawn + 1) % h.team.length : drawn;
   const unsettled = bakersOf(c).filter((b) => !c.settled.has(b));
   // An honest settlement of a live held fee (the random draws put a thief in the sponsor's slot).
   const sealedSettle = (): SealedSettleOp => ({ ...drawSealedSettle(h, r, index), thief: null });
+  // Sprint 26: an honest settlement of a live added prize, which close waits for too.
+  const prizeSettle = (): SponsorOp => ({
+    k: "sponsorSettle",
+    c: index,
+    s: prizesOf(c).indexOf(r.pick(livePrizes(c))),
+    thief: false,
+  });
   switch (c.phase) {
     case "Open":
       if (t < c.deadline && r.next() < 0.5) return { k: "resolveYes", c: index, back: r.big(0n, 50n) };
@@ -107,6 +121,7 @@ export function drawPhaseOp(h: Harness, r: Rng, index: number): SettleOp | Advan
       if (unsettled.length > 0 && r.next() < 0.8)
         return { k: "settle", c: index, baker: bakerIndex(h, r.pick(unsettled)) };
       if (liveSealed(c).length > 0 && r.next() < 0.5) return sealedSettle();
+      if (livePrizes(c).length > 0 && r.next() < 0.3) return prizeSettle();
       return r.next() < 0.5 ? { k: "prize", c: index } : null;
     case "Settled":
       if (!c.feeMoved) return { k: "collect", c: index };
@@ -114,6 +129,8 @@ export function drawPhaseOp(h: Harness, r: Rng, index: number): SettleOp | Advan
       if (shareDue(c) > 0n && (!c.shareSettled || (c.reserved > 0n && r.next() < 0.5))) return { k: "share", c: index };
       // Close waits for every held fee (`SealedFeesOpen`): most draws settle one first, some try the close anyway.
       if (liveSealed(c).length > 0 && r.next() < 0.7) return sealedSettle();
+      // Sprint 26: and for every added prize (`SponsorPrizesOpen`), the same way.
+      if (livePrizes(c).length > 0 && r.next() < 0.7) return prizeSettle();
       return { k: "close", c: index };
     default:
       return null;

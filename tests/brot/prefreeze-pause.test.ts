@@ -1,14 +1,17 @@
 /**
  * Purpose: I10′ with every instruction (G-10 of the audit package; the test Sprint 16 names): with entries paused, the
- *          program refuses exactly the three instructions that bring new money, `user_open_campaign`
- *          (`OpenWhilePaused`, a paid opening and a team key's free one alike), `user_join_campaign` and
- *          `sponsor_join_campaign` (`JoinWhilePaused`). Every other
- *          instruction of the IDL runs under the pause, through a real life cycle (a NO split to its close, a stale
- *          feed voided by the team, a NO confirmed, a NO contested to the admin), or refuses for a reason of its own
- *          (the config exists; the pause is on already), never the pause's. The payouts move their lamports. The list
- *          is the IDL's: an instruction added later fails this test until it is walked here.
- * Version: 0.0.3 (Sprint 23's scaffold: the seventeen stubs, refused with InstructionNotBuilt whatever the pause; the
- *          review's F7: a team key's free opening; the static check is prefreeze-pause-static.test.ts)
+ *          program refuses exactly the instructions that bring new money, the three openings (`OpenWhilePaused`:
+ *          `user_open_campaign`, and since Sprint 25 `user_open_with_credit` and `house_open_campaign`), every join
+ *          (`user_join_campaign`, `sponsor_join_campaign`, since Sprint 27 a seeder's and a voucher's) and since Sprint
+ *          26 an added prize (`JoinWhilePaused`). The credits' grant and close run. Every other instruction of the IDL
+ *          runs under the pause, through a real life cycle (a NO split to its close, a stale feed voided by the team, a
+ *          NO confirmed, a NO contested to the admin), or refuses for a reason of its own (the config exists; the pause
+ *          is on already), never the pause's. The payouts move their lamports. The list is the IDL's: an instruction
+ *          added later fails this test until it is walked here.
+ * Version: 0.0.6 (Sprint 26: an added prize refused, its settlement runs; 0.0.5, Sprint 27: the seeder's and the
+ *          voucher's joins refused, the voucher's load and reclaim run; 0.0.4, Sprint 24: the creator's cancel, under
+ *          the pause; 0.0.3, Sprint 23's scaffold: the stubs, refused with InstructionNotBuilt whatever the pause; F7:
+ *          a team key's free opening; the static check is prefreeze-pause-static.test.ts)
  * Sprint:  16 (lane L16P, the pre-freeze hardening and its review). Needs target/deploy/brot_markets.so.
  */
 import { describe, expect, test } from "bun:test";
@@ -20,17 +23,34 @@ import * as B from "@brot/sdk/tx";
 
 import { BrotError } from "./errors";
 import * as F from "./flows";
+import { closeCreditsIx, grantIx, tryCreditOpen, tryHouseOpen } from "./free-openings";
 import { refreshBase, refreshSol, setBtc } from "./invariant-harness";
 import * as P from "./program";
+import { writeEscrow } from "./escrow-kit";
+import { ataOf, createMint, setTokenAccount } from "./usdc-kit";
+import { storedQuestion } from "./question";
 import { sealedEntry } from "./sealed-support";
+import { addPrize, settlePrizeIx } from "./prizes";
 import { STUBS, stubIx } from "./stubs-v5";
+import { reclaimIx, seed, spend } from "./vouchers";
+import { fornadaBeforePause, fornadaUnderPause } from "./prefreeze-pause-fornada";
 import { balance, createWorld, expectOk, fundedWallet, send, setTime, type Sent } from "./setup";
 
-/** The pause refuses exactly these, each with its own error. */
+/** The pause refuses exactly these, each with its own error (Sprint 25: the credit and the house openings too, I10′). */
 const NEW_MONEY: Record<string, string> = {
   UserOpenCampaign: "OpenWhilePaused",
   UserJoinCampaign: "JoinWhilePaused",
   SponsorJoinCampaign: "JoinWhilePaused",
+  UserOpenWithCredit: "OpenWhilePaused",
+  HouseOpenCampaign: "OpenWhilePaused",
+  // Sprint 27: a seeder's entry and a voucher's spend are joins.
+  SeederJoinCampaign: "JoinWhilePaused",
+  UserJoinWithVoucher: "JoinWhilePaused",
+  // Sprint 26: an added prize is new money too (I10′); its settlement never stops.
+  SponsorAddPrize: "JoinWhilePaused",
+  // Sprint 30: a Fornada's ticket, and a new Fornada; its settlement, payouts and close never stop.
+  FornadaCreate: "FornadaWhilePaused",
+  FornadaBuyTicket: "FornadaWhilePaused",
 };
 /** Refused under the pause for a reason of their own: the config exists already; the pause is on already. */
 const OWN_REASON: Record<string, string> = {
@@ -57,9 +77,10 @@ describe("paused campaign refuses new money, never payouts", () => {
     ];
     refreshBase(w);
     refreshSol(w);
-    // Four paid price campaigns with the same deadline: `a` splits a NO to its close, `b` goes stale and the team
-    // records the cause, `c` is contested up to the admin, `d` is confirmed.
-    const [a, b, c, d] = [
+    // Five paid price campaigns with the same deadline: `a` splits a NO to its close, `b` goes stale and the team
+    // records the cause, `c` is contested up to the admin, `d` is confirmed, `e` is cancelled by its creator.
+    const [a, b, c, d, e] = [
+      (await F.openedCampaign(w, creator)).campaign,
       (await F.openedCampaign(w, creator)).campaign,
       (await F.openedCampaign(w, creator)).campaign,
       (await F.openedCampaign(w, creator)).campaign,
@@ -78,6 +99,11 @@ describe("paused campaign refuses new money, never payouts", () => {
       }
     }
     expectOk(await sealedEntry(w, sponsor, a, { side: P.Side.Yes }));
+    // Sprint 26: a third party's prize on `a` before the pause, settled after it.
+    const patron = await fundedWallet(w, 1_000n);
+    expectOk(await addPrize(w, patron, a, 500n));
+    // Sprint 30: a Fornada with a ticket before the pause, settled, paid and closed under it.
+    const fornada = await fornadaBeforePause(w, admin, team[0], ana);
     expectOk(await send(w, [await B.buildPauseEntries({ teamMember: team[0] })]));
 
     // Each instruction's outcome under the pause; a name sent more than once keeps its first refusal.
@@ -90,11 +116,27 @@ describe("paused campaign refuses new money, never payouts", () => {
 
     // New money stops: an opening, a join, a sealed entry.
     keep("UserOpenCampaign", (await F.openPriceCampaign(w, creator)).sent);
-    // A team key's free opening is refused the same way: the pause stops openings whoever pays (F7).
-    const free = await F.openPriceCampaign(w, team[0], { openingUsd: 0n, maxLamports: 0n });
-    expect(outcome(keep("UserOpenCampaign", free.sent))).toBe("OpenWhilePaused");
+    // Sprint 25: a grant of credits takes no money in, so the pause never stops it; the credit opening it allows and a
+    // team key's house opening are refused the same way as a paid one: the pause stops openings whoever pays (F7, I10′).
+    await run("CreditsSet", await grantIx(admin, referee.address));
+    keep("UserOpenWithCredit", (await tryCreditOpen(w, referee)).sent);
+    keep("HouseOpenCampaign", (await tryHouseOpen(w, team[0])).sent);
+    // The record emptied, then closed: its rent back to the admin, who paid it; neither reads the pause.
+    await run("CreditsSet", await grantIx(admin, referee.address, { loaf: 0, batch: 0, expectedRevision: 1 }));
+    await run("CreditsClose", await closeCreditsIx(admin, referee.address, admin.address));
     keep("UserJoinCampaign", await F.join(w, ana, a, { side: P.Side.Yes, amount: P.SOL, expectedEntryTotal: P.SOL }));
     keep("SponsorJoinCampaign", await sealedEntry(w, sponsor, a, { side: P.Side.Yes }));
+    // Sprint 27: a voucher's load takes no money into a campaign, so the pause never stops it (valid a day, so it has
+    // expired, and is reclaimed, after the settlement below); its spend and a seeder's entry are refused as joins.
+    const day = { ...F.sdkSections().limits, voucherValiditySecs: 86_400 };
+    await run("AdminSetLimits", await B.buildSetLimits({ admin, limits: day, fornada: F.sdkFornada() }));
+    await run(
+      "VoucherLoad",
+      await B.buildVoucherLoad({ loader: admin, baker: ana.address, lamports: P.SOL, nonce: 0n }),
+    );
+    keep("UserJoinWithVoucher", await spend(w, ana, a));
+    keep("SeederJoinCampaign", await seed(w, bia, a, 500n));
+    keep("SponsorAddPrize", await addPrize(w, await fundedWallet(w, 1_000n), a, 500n));
     // Nothing else: a referral link, the team and the creation rules, a second pause, a second config.
     await run("UserLinkReferrer", await B.buildUserLinkReferrer({ referee, referrer: ana.address }));
     await run("AdminSetTeam", await B.buildSetTeam({ admin, team: team.map((t) => t.address) }));
@@ -108,17 +150,28 @@ describe("paused campaign refuses new money, never payouts", () => {
     const sections = F.sdkSections();
     await run("AdminSetTiers", await B.buildSetTiers({ admin, tiers: sections.tiers }));
     await run("AdminSetSchedule", await B.buildSetSchedule({ admin, schedule: sections.schedule }));
-    await run("AdminSetLimits", await B.buildSetLimits({ admin, limits: sections.limits }));
+    await run("AdminSetLimits", await B.buildSetLimits({ admin, limits: sections.limits, fornada: F.sdkFornada() }));
+    // Three keys apart: a key in two roles is refused (RoleOverlap, 2026-10-26).
     const roles = {
       creditsAuthority: referee.address,
-      houseOpener: referee.address,
-      voucherAuthority: referee.address,
+      houseOpener: (await fundedWallet(w, 1n)).address,
+      voucherAuthority: (await fundedWallet(w, 1n)).address,
     };
     await run("AdminSetRoles", await B.buildSetRoles({ admin, roles }));
     await run("AdminSetSwitches", await B.buildSetSwitches({ admin, switches: sections.switches }));
     await run("AdminSetKindParams", await B.buildSetKindParams({ admin, kindParams: { slots: Array(8).fill(0n) } }));
+    // Sprint 29: the USDC mint, set once; a config change moves no money, so the pause never stops it.
+    const mint = await createMint(w.client);
+    await run("AdminSetUsdc", await B.buildSetUsdc({ admin, mint }));
+    // Sprint 29b: an escrow paid out to its recipient's ATA moves no money in, so the pause never stops it.
+    await writeEscrow(w.client, e, ana.address, mint, 7n);
+    setTokenAccount(w.client, await ataOf(ana.address, mint), mint, ana.address, 0n);
+    await run("EscrowRelease", await B.buildEscrowRelease({ source: e, recipient: ana.address, mint }));
+    // Sprint 24: the creator's cancel takes no money in, so the pause never stops it.
+    await run("CreatorCancelCampaign", await B.buildCreatorCancelCampaign({ canceller: creator, campaign: e }));
     // Sprint 23's scaffold: each stub refuses every call, under the pause too, with its own error until its sprint.
     for (const s of STUBS) await run(s.name, await stubIx(s, referee));
+    await fornadaUnderPause(w, admin, fornada, keep);
 
     // Resolution after the deadline: `b` reads a feed gone stale before it (an automatic void), the rest a NO.
     const deadline = F.readCampaign(w, a).deadline_at as bigint;
@@ -161,8 +214,11 @@ describe("paused campaign refuses new money, never payouts", () => {
     await run("SettleCreatorShare", await B.buildSettleCreatorShare({ campaign: a, creator: creator.address }));
     await run("CollectFee", await B.buildCollectFee({ campaign: a }));
     await run("SettlePrize", await B.buildSettlePrize({ campaign: a, recipient: creator.address }));
-    await run("CloseCampaign", await B.buildCloseCampaign({ campaign: a, rentPayer: creator.address }));
+    await run("SettleSponsorPrize", await settlePrizeIx(a, patron.address));
+    const question = storedQuestion(w, a);
+    await run("CloseCampaign", await B.buildCloseCampaign({ campaign: a, rentPayer: creator.address, question }));
     await run("SweepFees", await B.buildSweepFees({ feeRecipient: feeRecipient.address }));
+    await run("VoucherReclaim", await reclaimIx(ana.address, admin.address));
     // Bia's NO won the split: more than her 1 SOL back; the creator's share and the rents, Brot's fees, all paid.
     expect(balance(w, bia.address) - biaBefore).toBeGreaterThan(P.SOL);
     expect(balance(w, creator.address)).toBeGreaterThan(creatorBefore);
@@ -177,7 +233,7 @@ describe("paused campaign refuses new money, never payouts", () => {
     await run("AdminResumeEntries", await B.buildResumeEntries({ admin: newAdmin }));
 
     const names = BROT_MARKETS_IDL.instructions.map((ix) => ix.name);
-    expect(names.length).toBe(50);
+    expect(names.length).toBe(51);
     const stubs = Object.fromEntries(STUBS.map((s) => [s.name, "InstructionNotBuilt"]));
     const want = Object.fromEntries(names.map((n) => [n, NEW_MONEY[n] ?? OWN_REASON[n] ?? stubs[n] ?? "ok"]));
     const got = Object.fromEntries(names.map((n) => [n, ran.has(n) ? outcome(ran.get(n)!) : "not run"]));

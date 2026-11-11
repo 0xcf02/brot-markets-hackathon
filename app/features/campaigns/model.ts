@@ -3,13 +3,14 @@
  *          chance per side (none for an empty pot, L-05), the estimated return per side from the SDK's estimate, the listing
  *          rule (no entry 24 hours after opening leaves the home page), and the ranking groups (two-sided, one-sided, empty).
  *          Pure: it takes the chain's time as an input, so tests need no clock.
- * Version: 0.3.2 (a graduation card's title names its curve, `cardTitle`; 0.3.1, the title as a question; 0.3.0, the
- *          UI overhaul: the metric, the target and the answer for the prototype's card; 0.2.1, Sprint 13)
- * Sprint:  10 (site: campaign list); 12; 13
+ * Version: 0.3.4 (RT-9: the estimate per 1 USDC on a USDC pot; 0.3.3, Sprint 34: the campaign's own rates; 0.3.2, a
+ *          graduation card's title names its curve; 0.3.1, the title as a question; 0.3.0, the UI overhaul)
+ * Sprint:  10 (site: campaign list); 12; 13; 34
  *
- * Assumption: the estimate uses one SOL on the joining side, as a first baker who is not the first of the campaign
- * (the program's own rules for a join). The campaign's rank is not the indexer's: the indexer (Sprint 08) is not built.
+ * Assumption: the estimate uses one unit of the pot's currency on the joining side, as a first baker who is not the
+ * first of the campaign (the program's own rules for a join). The campaign's rank is not the indexer's.
  */
+import { moneyOfApi, ONE, type Money } from "../usdc/money";
 import { shownReturnBps, type JoinedPot } from "@brot/sdk/read";
 
 import type { Campaign } from "@/lib/api-client";
@@ -32,6 +33,10 @@ export type Card = {
   yesLamports: bigint;
   noLamports: bigint;
   prizeLamports: bigint;
+  /** The prizes sponsors added (their pot parts), on no side; 0 when none or an older API. */
+  sponsorLamports?: bigint;
+  /** Sprint 37b: the pot's currency; its amounts are units for USDC, lamports for SOL. */
+  money: Money;
   yesShare: number | null;
   entries: number;
   group: 0 | 1 | 2;
@@ -54,21 +59,25 @@ export type Card = {
   priceExponent: number;
   outcome: string;
   resolvedAt: bigint | null;
+  /** Sprint 34: the rates the campaign recorded at opening (`fee_bps`, ...); absent on the creation box's preview. */
+  rates?: { feeBps: number; oneSidedFeeBps: number; creatorShareBps: number };
 };
 
 const big = (value: string | null): bigint => (value === null ? 0n : BigInt(value));
 
 /**
- * The estimated return of one SOL on `side`, in bps of the stake, or null when the estimate refuses the inputs. Since
- * Sprint 13 it is what finalize would pay if entries closed now: the refund when the other side is too small to pay
- * the fees (the Economic Viability Rule), not the split's formula.
+ * The estimated return of one whole unit of the pot's currency on `side` (1 SOL, or 1 USDC: the entry panel's "per
+ * 1", red team RT-9), in bps of the stake, or null when the estimate refuses the inputs. Since Sprint 13 it is what
+ * finalize would pay if entries closed now: the refund when the other side is too small to pay the fees (the Economic
+ * Viability Rule), not the split's formula.
  */
-function estimate(c: Campaign, side: "yes" | "no"): bigint | null {
+export function estimate(c: Campaign, side: "yes" | "no"): bigint | null {
   const mine = side === "yes" ? big(c.pool_yes) : big(c.pool_no);
   const other = side === "yes" ? big(c.pool_no) : big(c.pool_yes);
+  const one = ONE[moneyOfApi(c.currency)];
   const pot: JoinedPot = {
-    amount: ONE_SOL,
-    sideAfter: mine + ONE_SOL,
+    amount: one,
+    sideAfter: mine + one,
     other,
     prize: big(c.prize_lamports),
     feeBps: c.fee_bps,
@@ -88,7 +97,8 @@ function estimate(c: Campaign, side: "yes" | "no"): bigint | null {
  * card names its curve once the list has read it (curve-names.tsx); until then "Token (…7Dny)".
  */
 export const cardTitle = (
-  card: Pick<Card, "kind" | "direction" | "feedId" | "target" | "priceExponent" | "metricAccount">,
+  card: Pick<Card, "kind" | "direction" | "feedId" | "target" | "priceExponent" | "metricAccount"> &
+    Partial<Pick<Card, "deadlineAt">>,
   accountName?: string,
 ): string =>
   questionOf({
@@ -99,6 +109,7 @@ export const cardTitle = (
     priceExponent: card.priceExponent,
     metricAccount: card.metricAccount,
     accountName,
+    deadlineAt: card.deadlineAt,
   });
 
 export function toCard(c: Campaign, nowUnix: bigint): Card {
@@ -121,6 +132,7 @@ export function toCard(c: Campaign, nowUnix: bigint): Card {
       target: c.target === null ? null : BigInt(c.target),
       priceExponent: c.price_exponent,
       metricAccount: c.metric_account,
+      deadlineAt: c.deadline_at === null ? null : BigInt(c.deadline_at),
     }),
     asset: assetOf(c.feed_id),
     creator: c.creator,
@@ -129,6 +141,8 @@ export function toCard(c: Campaign, nowUnix: bigint): Card {
     yesLamports: yes,
     noLamports: no,
     prizeLamports: big(c.prize_lamports),
+    sponsorLamports: big(c.sponsors?.prize_lamports ?? null),
+    money: moneyOfApi(c.currency),
     yesShare: pot === 0n ? null : Number((yes * 10_000n) / pot) / 10_000,
     entries,
     group,
@@ -148,5 +162,8 @@ export function toCard(c: Campaign, nowUnix: bigint): Card {
     priceExponent: c.price_exponent,
     outcome: c.outcome,
     resolvedAt: c.resolved_at === null ? null : BigInt(c.resolved_at),
+    rates: Number.isInteger(c.fee_bps)
+      ? { feeBps: c.fee_bps, oneSidedFeeBps: c.one_sided_fee_bps, creatorShareBps: c.creator_share_bps }
+      : undefined,
   };
 }

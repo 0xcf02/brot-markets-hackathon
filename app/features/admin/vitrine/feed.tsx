@@ -1,7 +1,8 @@
 /**
  * Purpose: the shop window's bell: the last things people (not scanners) did, newest first: a click, the deck's gate,
- *          a form, a Croissant asked for, a call booked, a reply, an unsubscribe. A lead is its code and category.
- * Version: 0.1.0
+ *          a form, a Croissant asked for, a call asked for or booked, a person's reply (never an out-of-office), an
+ *          unsubscribe. A lead is its code and category.
+ * Version: 0.2.0 (2026-11-03: a call's step in words)
  * Sprint:  Vitrine, the outreach dashboard (2026-11-02)
  */
 import { Card } from "@/components/ui/card";
@@ -25,7 +26,8 @@ export function Feed({ feed }: { feed: Overview["feed"] }) {
                 <When iso={e.at} />
               </span>{" "}
               <code className="font-mono">{e.code ?? "someone"}</code>
-              {e.category !== null ? <span className="text-dim"> (cat. {e.category})</span> : null} {eventOf(e.type)}
+              {e.category !== null ? <span className="text-dim"> (cat. {e.category})</span> : null}{" "}
+              {eventOf(e.type, e.detail)}
             </li>
           ))}
         </ol>

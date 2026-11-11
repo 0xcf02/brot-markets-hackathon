@@ -21,6 +21,7 @@ const BRIOCHE = { url: "http://127.0.0.1:4310", token: TOKEN };
 const S: AdminSettings = {
   ...{ secret: "s".repeat(48), origin: "https://brot.markets", secure: true, basePath: "/dev0x", chain: "devnet" },
   ...{ indexer: null, bot: null, brioche: BRIOCHE, pretzel: null, vitrine: null, roles: new Map([[WALLET, "CTO"]]) },
+  ledger: null,
 };
 const OWN = "https://brot.markets";
 

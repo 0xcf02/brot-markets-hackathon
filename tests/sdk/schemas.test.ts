@@ -14,7 +14,7 @@ import * as P from "../brot/program";
 import { bytesToHex } from "@brot/sdk/read";
 
 const pool = "SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy";
-const base = { id: "18446744073709551615", openingUsd: "500", maxLamports: "5000000000" };
+const base = { id: "18446744073709551615", tier: "Loaf", maxLamports: "5000000000" };
 
 describe("the opening's input schema", () => {
   test("one valid input per kind, and its conversion", () => {
@@ -45,7 +45,8 @@ describe("the opening's input schema", () => {
     expect(damm.args.target).toBe(2n ** 127n - 1n);
     expect([stakePool.args.epoch, stakePool.metricAccount as string | null]).toEqual([900n, pool]);
     const free = OpenCampaignInput.parse({ id: "1", params: inputs[1] });
-    expect(toOpenArgs(free, 0).args).toMatchObject({ openingUsd: 0n, maxLamports: 0n });
+    expect(toOpenArgs(free, 0).args).toMatchObject({ tier: P.Tier.None, maxLamports: 0n });
+    expect(converted[0].args.tier).toBe(P.Tier.Loaf);
   });
 
   test("a graduation input names its pool and takes the curve's threshold as its target", () => {

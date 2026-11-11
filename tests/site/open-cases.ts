@@ -2,9 +2,10 @@
  * Purpose: the cases of tests/site/open-refusals.test.ts (A-10, X0.7; Sprint 19): a paid BTC/USD draft as the creation
  *          box builds it, the box's verdict on a draft read through the site's RPC with its arguments then sent straight
  *          to the program, the SDK's verdict on arguments built earlier against the chain as it is now, and one refused
- *          case per row the box can be led into, each with the world it needs.
- * Version: 0.1.1 (the sixth kind: a graduation draft reads its pool's config and sends it after the nine slots)
- * Sprint:  19 (site: open a campaign); the sixth kind's site
+ *          case per row the box can be led into, each with the world it needs, and a team key's (Sprint 25).
+ * Version: 0.1.2 (Sprint 25: a team key refused before the pause; 0.1.1, the sixth kind: a graduation draft reads its
+ *          pool's config and sends it after the nine slots)
+ * Sprint:  19 (site: open a campaign); the sixth kind's site; 25
  */
 import { expect } from "bun:test";
 import { createSolanaRpc, type KeyPairSigner } from "@solana/kit";
@@ -22,7 +23,7 @@ import { checkBox, type BoxCheck } from "../../app/features/open-campaign/check"
 import { REFUSALS } from "../../app/features/open-campaign/copy-refusals";
 import { accountOf, EMPTY_DRAFT, type Draft } from "../../app/features/open-campaign/draft";
 import { readDraftAccounts, readWorld } from "../../app/features/open-campaign/reads";
-import { BTC_PRICE, DEFAULT_PARAMS, newId, openedCampaign } from "../brot/flows";
+import { BTC_PRICE, DEFAULT_PARAMS, DEFAULT_SCHEDULE, newId, openedCampaign } from "../brot/flows";
 import * as I from "../brot/instructions";
 import { BTC_CONF, STALE, type OpeningWorld } from "../brot/opening";
 import * as P from "../brot/program";
@@ -84,6 +85,8 @@ export async function sdkNow(rpc: SolanaRpc, signer: KeyPairSigner, args: OpenAr
     solUsd: world.solUsd,
     campaignAccount: accounts.campaign,
     vaultAccount: accounts.vault,
+    // As the box: the preparation reads the marker; the box's check leaves it to it (Sprint 24).
+    questionAccount: null,
     build: { feeds: "devnet" },
     epochSchedule: world.epochSchedule,
   });
@@ -127,30 +130,31 @@ export const CASES: Case[] = [
     error: "TargetTooClose",
     draft: { target: usd(((BTC_PRICE + BTC_CONF) * 1_005n) / 1_000n) },
   },
-  { name: "row 5: a deadline 2 days away", error: "DurationTooShort", draft: { deadline: { days: 2 } } },
-  { name: "row 5: a deadline 91 days away", error: "DurationTooLong", draft: { deadline: { days: 91 } } },
-  { name: "row 7: US$499", error: "OpeningUsdBelowFee", draft: { usd: "499" } },
+  // Row 5 from the schedule section (Sprint 24): 15 minutes at least, no maximum unless the admin sets one.
+  { name: "row 5: a deadline in the past", error: "DurationTooShort", draft: { deadline: { at: 1n } } },
+  {
+    name: "row 5: a deadline 91 days away, the admin having set 90 days at most",
+    error: "DurationTooLong",
+    draft: { deadline: { days: 91 } },
+    setup: async (w) => {
+      const schedule = { ...DEFAULT_SCHEDULE, max_duration_secs: 90 * 86_400 };
+      expectOk(await send(w, [await I.setScheduleIx(w.admin, schedule)]));
+    },
+  },
   {
     name: "row 7: a stale SOL/USD price blocks a paid opening",
     error: "SolUsdStale",
     draft: {},
     setup: (w) => setPriceAccount(w.client, P.SOL_USD_ACCOUNT, "pyth-sol-usd-devnet", { publishTime: STALE }),
   },
-  {
-    name: "row 8: the pause stops a team key too",
-    error: "OpenWhilePaused",
-    team: true,
-    draft: {},
-    setup: async (w) => expectOk(await send(w, [await I.pauseEntriesIx(w.team)])),
-  },
-  { name: "row 8: the valve is full", error: "TooManyOpenCampaigns", draft: {}, setup: fullValve },
+  { name: "row 8: the pause stops a wallet", error: "OpenWhilePaused", draft: {}, setup: pause },
+  // Sprint 25: a team key opens only house campaigns, refused before the pause.
+  { name: "a team key, paused or not", error: "TeamKeyOpensHouse", team: true, draft: {}, setup: pause },
 ];
 
+async function pause(w: OpeningWorld) {
+  expectOk(await send(w, [await I.pauseEntriesIx(w.team)]));
+}
 function staleBtc(w: OpeningWorld) {
   setPriceAccount(w.client, P.BTC_USD_ACCOUNT, "pyth-btc-usd-devnet", { publishTime: STALE });
-}
-async function fullValve(w: OpeningWorld) {
-  const params = { ...DEFAULT_PARAMS, max_open_campaigns: 1 };
-  expectOk(await send(w, [await I.setCreationParamsIx(w.admin, params)]));
-  await openedCampaign(w, w.creator, { expectedParamsVersion: 1 });
 }

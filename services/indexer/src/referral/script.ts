@@ -7,12 +7,42 @@
  *          URL in the shell history or in `ps`). Before each line it looks for that line's memo in the operations
  *          wallet's recent history (`transaction-history`, at `confirmed`) and skips a line already there; it goes
  *          on past a line that fails, and ends by listing the failed lines with what to do. It keeps no local record:
- *          what was paid is only what the chain shows, which `record` reads.
- * Version: 0.1.0
- * Sprint:  14 (referral, lane L14R)
+ *          what was paid is only what the chain shows, which `record` reads. Since Sprint 31's fix round every value it
+ *          interpolates is checked first (the genesis hash, the operations wallet and each wallet base58 of 32 bytes;
+ *          the batch, slot and line numbers whole; each amount positive), so no value a node or a ledger returned can
+ *          become shell code.
+ * Version: 0.1.1 (Sprint 31's fix round: the interpolated values checked)
+ * Sprint:  14 (referral, lane L14R); 31
  */
+import { getBase58Encoder } from "@solana/kit";
+
 import type { Plan } from "./batch";
 import { MEMO_PREFIX, solOf } from "./rules";
+
+/** Base58 of exactly 32 bytes: an address or a genesis hash, and nothing a shell could read as code. */
+export function isKey32(value: unknown): value is string {
+  if (typeof value !== "string" || !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(value)) return false;
+  try {
+    return getBase58Encoder().encode(value).length === 32;
+  } catch {
+    return false;
+  }
+}
+
+/** Every value the file interpolates, checked against its shape before one byte of it is written (the fix round). */
+function assertPlain(plan: Plan): void {
+  const refuse = (what: string) => {
+    throw new RangeError(`the plan's ${what} is not what a signing file may carry: nothing written`);
+  };
+  if (!isKey32(plan.genesis)) refuse("genesis hash");
+  if (!isKey32(plan.ops)) refuse("operations wallet");
+  if (!Number.isSafeInteger(plan.batch) || plan.batch < 1) refuse("batch number");
+  if (!Number.isSafeInteger(plan.standing.asOfSlot) || plan.standing.asOfSlot < 0) refuse("slot");
+  for (const l of plan.send) {
+    if (!isKey32(l.wallet)) refuse(`line ${Number.isSafeInteger(l.idx) ? l.idx : "?"} wallet`);
+    if (!Number.isSafeInteger(l.idx) || l.idx < 0 || typeof l.amount !== "bigint" || l.amount <= 0n) refuse("line");
+  }
+}
 
 export const scriptName = (batch: number) => `referral-batch-${batch}.sh`;
 
@@ -23,6 +53,7 @@ export const afterAStop = (batch: number) =>
 
 /** The signing file: Bash, one guarded `solana transfer` per line to pay. */
 export function signingScript(plan: Plan): string {
+  assertPlain(plan);
   const b = plan.batch;
   return [
     "#!/usr/bin/env bash",

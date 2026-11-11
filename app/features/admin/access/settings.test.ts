@@ -23,6 +23,7 @@ const S: AdminSettings = {
   chain: "devnet",
   indexer: null,
   bot: null,
+  ledger: null,
   brioche: null,
   pretzel: null,
   vitrine: null,

@@ -1,9 +1,10 @@
 /**
  * Purpose: the numbers that say whether the dough is any good, as the dashboard's tiles: open and click rates on what
- *          was delivered, the median time from the first send to "hot", the category and the text that work best
- *          (only past 50 sends each, so one lucky email does not win), and Umami's visits on the site, with how many
- *          carried a lead's code. Each tile says what it counts.
- * Version: 0.1.0
+ *          was delivered (clicks include link scanners, and the tile says so), the median time from the first send to
+ *          "hot", the category that brings the most people to the page and the text opened most (only past 50 sends
+ *          each, so one lucky email does not win), and Umami's visits on the site, with how many carried a lead's
+ *          code. Each tile says what it counts.
+ * Version: 0.2.0 (2026-11-03: link scanners named, the best category by people)
  * Sprint:  Vitrine, the outreach dashboard (2026-11-02)
  */
 import { StatTile } from "../dashboard/stat-tile";
@@ -30,7 +31,7 @@ export function Insights({ o }: { o: Overview }) {
         testId="kpi-click"
         label="Click rate"
         value={pct(share(count("clicked"), delivered))}
-        note={`${whole(count("clicked"))} clicked; scanners can inflate this`}
+        note={`${whole(count("clicked"))} clicked, link scanners included; ${whole(count("welcome"))} ran the page`}
         accent
       />
       <StatTile
@@ -45,7 +46,7 @@ export function Insights({ o }: { o: Overview }) {
         testId="kpi-category"
         label="Best category"
         value={cat ? `#${cat.key}` : "—"}
-        note={cat ? `${pct(cat.clickRate)} click on ${whole(cat.sent)} sends` : "none past 50 sends yet"}
+        note={cat ? `${pct(cat.peopleRate)} ran the page, on ${whole(cat.sent)} sends` : "none past 50 sends yet"}
       />
       <StatTile
         testId="kpi-text"

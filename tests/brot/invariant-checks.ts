@@ -1,19 +1,26 @@
 /**
- * Purpose: the money invariants I1 to I15 (TP section 3.4.13) as small functions of the model state and
- *          the chain state. The randomized test runs them after every operation; a violation names the
- *          invariant and the values that broke it.
- * Version: 0.1.1 (Sprint 14: the creator share's reserve in I6 and I13; the campaign's record, invariant-state.ts;
- *          Sprint 15: the sealed entry's checks, invariant-sealed-checks.ts)
- * Sprint:  04 (contract freeze, lane E); 14 (lane INV14); 15 (lane INV15)
+ * Purpose: the money invariants I1 to I15 (TP section 3.4.13) as small functions of the model state and the chain
+ *          state, I18 (the Levain credits, invariant-credits.ts, Sprint 25) and I19 (one campaign per question,
+ *          invariant-question.ts, Sprint 24). The randomized test runs them after every operation; a violation names
+ *          the invariant and the values that broke it.
+ * Version: 0.1.5 (Sprint 26: the added prizes in I3′, I6′, I8′ and I17; 0.1.4, Sprint 27: vouchers in I3′ to I5′, I20,
+ *          I21; 0.1.3, Sprint 25: I7′, I12′, I14′ and I18; 0.1.2, Sprint 24: I19; 0.1.1, Sprints 14 and 15)
+ * Sprint:  04 (contract freeze, lane E); 14 (lane INV14); 15 (lane INV15); 24; 25; 26; 27; 28 (I16, invariant-turbo.ts)
  */
 import { booked, earlyJoins, joinedTotal, type ModelCampaign, sideTotal, sumOf } from "./invariant-model";
-import { shareDue, winnersOf } from "./invariant-payouts";
+import { shareDue, shareOf, winnersOf } from "./invariant-payouts";
 import { payoutOf } from "./money-model";
+import { checkCredits } from "./invariant-credits";
 import type { Harness } from "./invariant-harness";
 import type { ChainView } from "./invariant-view";
 import { countOpen } from "./invariant-open";
+import { checkQuestions } from "./invariant-question";
 import { SEALED_CHECKS } from "./invariant-sealed-checks";
 import { stateCheck } from "./invariant-state";
+import { backOf, checkVouchers, VOUCHER_CHECKS } from "./invariant-voucher-checks";
+import { SPONSOR_CHECKS } from "./invariant-sponsor-checks";
+import { sponsorHeld, sponsorsOf } from "./invariant-sponsors";
+import { TURBO_CHECKS, turboDust } from "./invariant-turbo";
 
 type Check = (c: ModelCampaign, v: ChainView, h: Harness) => string | null;
 const ledgerTo = (c: ModelCampaign, kind: string) => c.ledger.filter((l) => l.kind === kind);
@@ -51,12 +58,15 @@ const i3: Check = (c, v) => {
   const s = c.snapshot;
   if (!s || s.mode !== "Split") return null;
   const left = s.fee - s.fromFee + (s.fromPot + s.fromFee) + s.distributable;
-  if (left !== s.winning + s.losing + c.prize) return `Split books ${left}, V+P+R is ${s.winning + s.losing + c.prize}`;
+  // Sprint 26: R is the prize and the added prizes' pot parts.
+  const r = c.prize + c.sponsorPot;
+  if (left !== s.winning + s.losing + r) return `Split books ${left}, V+P+R is ${s.winning + s.losing + r}`;
   if (v.campaign && (v.campaign.distributable !== s.distributable || v.campaign.fee_total !== s.fee)) {
     return `chain snapshot ${v.campaign.distributable}/${v.campaign.fee_total}, model ${s.distributable}/${s.fee}`;
   }
-  // The entry payments include each late join's refund, which is not in the distributable (it came out of V and P).
-  const paid = ledgerTo(c, "entry").reduce((n, l) => n + l.amount, 0n) - s.late;
+  // The entry payments include each late join's refund, which is not in the distributable (it came out of V and P);
+  // a late voucher join's goes to the fee vault (Sprint 27), so `backOf` counts both.
+  const paid = backOf(c) - s.late;
   return paid <= s.distributable ? null : `winners paid ${paid} above the distributable ${s.distributable}`;
 };
 
@@ -64,12 +74,13 @@ const i3: Check = (c, v) => {
 const i4: Check = (c) => {
   const s = c.snapshot;
   if (!s || s.mode !== "OneSided" || c.settled.size !== new Set(c.joins.map((j) => j.baker)).size) return null;
-  const paid = ledgerTo(c, "entry").reduce((n, l) => n + l.amount, 0n);
+  const paid = backOf(c);
   if (paid + s.oneSidedFees !== joinedTotal(c))
     return `OneSided pays ${paid} and keeps ${s.oneSidedFees}, entries ${joinedTotal(c)}`;
-  const first = ledgerTo(c, "entry").find((l) => l.to === s.firstBaker);
+  if (!s.firstBaker) return null;
+  const first = backOf(c, s.firstBaker);
   const whole = sumOf(c.joins.filter((j) => j.baker === s.firstBaker));
-  return !first || first.amount === whole ? null : `first baker got ${first.amount}, its entry was ${whole}`;
+  return first === whole ? null : `first baker got ${first}, its entry was ${whole}`;
 };
 
 /** I5: Refund gives each entry back exactly; the prize and the opening fee follow the cause (checked in the ledger). */
@@ -77,7 +88,7 @@ const i5: Check = (c) => {
   const s = c.snapshot;
   if (!s || s.mode !== "Refund" || c.settled.size !== new Set(c.joins.map((j) => j.baker)).size) return null;
   for (const baker of c.settled) {
-    const paid = ledgerTo(c, "entry").find((l) => l.to === baker)?.amount ?? 0n;
+    const paid = backOf(c, baker);
     const whole = sumOf(c.joins.filter((j) => j.baker === baker));
     if (paid !== whole) return `${baker} got ${paid} back, its entries were ${whole}`;
   }
@@ -90,9 +101,11 @@ const i6: Check = (c, v, h) => {
     if (v.campaign !== null || v.vault !== 0n) return "closed campaign still holds lamports or data";
     return v.feeVault === h.feeVaultModel ? null : `fee vault ${v.feeVault}, the model ${h.feeVaultModel}`;
   }
-  if (c.phase !== "Settled" || !c.feeMoved || !c.prizeSettled || (shareDue(c) > 0n && !c.shareSettled)) return null;
-  // A creator share held for a wallet that could not take it is not dust: close pays it to the rent payer.
-  const dust = booked(c) - c.reserved;
+  if (c.phase !== "Settled" || !c.feeMoved || !c.prizeSettled || !c.shareSettled) return null;
+  // A creator share held for a wallet that could not take it is not dust: close pays it to the rent payer. Nor are
+  // the added prizes' parts still held (Sprint 26): Brot's, for close; a pot part not yet returned. The Turbo's dust is
+  // I16's, bounded on its own (Sprint 28, invariant-turbo.ts).
+  const dust = booked(c) - c.reserved - sponsorHeld(c) - turboDust(c);
   if (dust < 0n) return `dust ${dust} is negative`;
   if (c.snapshot?.mode !== "Split") return dust === 0n ? null : `dust ${dust} outside Split`;
   return dust < BigInt(Math.max(1, winnersOf(c))) ? null : `dust ${dust} not below ${winnersOf(c)} winners`;
@@ -103,6 +116,7 @@ const i8: Check = (c, v) => {
   for (const l of c.ledger) {
     if (l.kind === "entry" && !c.joins.some((j) => j.baker === l.to)) return `entry paid to a stranger ${l.to}`;
     if ((l.kind === "share" || l.kind === "prize") && l.to !== c.creator) return `${l.kind} paid to ${l.to}`;
+    if (l.kind === "sponsor" && !sponsorsOf(c).includes(l.to)) return `a prize's return paid to ${l.to}`;
   }
   for (const baker of c.settled) if (v.entries.has(baker)) return `${baker} settled but its Entry is open`;
   return ledgerTo(c, "entry").length === c.settled.size ? null : "an Entry paid twice";
@@ -124,10 +138,14 @@ const i11: Check = (c) => {
   return null;
 };
 
-/** I12: no creator share in OneSided, Refund, or any campaign a team key opened. */
+/**
+ * I12′: no share in OneSided or Refund; a house campaign's share reaches only the fee vault, through `collect_fee`
+ * (`collectDue` and the fee vault's books, I6), never its creator (Sprint 25).
+ */
 const i12: Check = (c, v) => {
-  if (!c.snapshot || (c.snapshot.mode === "Split" && !c.team)) return null;
-  if (shareDue(c) !== 0n) return "a share is due outside Split";
+  if (c.origin === "House" && ledgerTo(c, "share").length > 0) return "a house campaign's share was paid out";
+  if (!c.snapshot || c.snapshot.mode === "Split") return null;
+  if (shareOf(c) !== 0n) return "a share outside Split";
   return !v.campaign || v.campaign.creator_share === 0n ? null : `chain creator share ${v.campaign.creator_share}`;
 };
 
@@ -141,9 +159,13 @@ const i13: Check = (c, v) => {
   return null;
 };
 
-/** I14: a paid opening (a team key's too) moves prize + fee into the vault; a free one nothing but its rent. */
+/**
+ * I14′: a paid opening moves prize + fee into the vault; a credit or house opening nothing but its rents, which the
+ * campaign stores as its opener's (`rent_payer`) and the close returns there (planClose's deltas).
+ */
 const i14: Check = (c, v) => {
   if (!v.campaign) return null;
+  if (v.campaign.rent_payer !== c.creator) return `rent_payer ${v.campaign.rent_payer}, the opener ${c.creator}`;
   const paid = v.campaign.opening_paid_lamports;
   if (c.prize + c.openingFee === 0n)
     return paid === 0n && v.campaign.prize_lamports === 0n ? null : `free opening paid ${paid}`;
@@ -176,7 +198,7 @@ const CHECKS: [number, Check][] = [
 
 /** Runs the per-campaign invariants, the sealed entry's too (Sprint 15); throws naming the first one that fails. */
 export function checkCampaign(c: ModelCampaign, v: ChainView, h: Harness, label: string) {
-  for (const [n, check] of [...CHECKS, ...SEALED_CHECKS]) {
+  for (const [n, check] of [...CHECKS, ...SEALED_CHECKS, ...VOUCHER_CHECKS, ...SPONSOR_CHECKS, ...TURBO_CHECKS]) {
     const failure = check(c, v, h);
     if (failure) throw new Error(`I${n} (${label}): ${failure}`);
   }
@@ -185,15 +207,20 @@ export function checkCampaign(c: ModelCampaign, v: ChainView, h: Harness, label:
   if (state) throw new Error(`state (${label}): ${state}`);
 }
 
-/** I6, I7 and I10′, about the whole world: the fee vault's books, the valve's count of the open paid campaigns, the pause. */
+/**
+ * I6, I7′, I10′ and I18, about the whole world: the fee vault's books, the count of the open paid and credit
+ * campaigns, the pause, and every KOL's credits record.
+ */
 export function checkWorld(h: Harness, config: Record<string, any>, feeVault: bigint) {
+  checkQuestions(h);
+  checkCredits(h);
+  checkVouchers(h);
   // The fee vault holds exactly what the model moved into it (collect, close) and out of it (sweep).
   if (feeVault !== h.feeVaultModel) throw new Error(`I6: fee vault ${feeVault}, the model ${h.feeVaultModel}`);
   const open = countOpen(h);
   if (Number(config.open_campaigns) !== open) {
     throw new Error(`I7: open_campaigns is ${config.open_campaigns}, the model has ${open} open`);
   }
-  if (open > h.max) throw new Error(`I7: ${open} open campaigns above the valve ${h.max}`);
   if (config.operating_level !== (h.paused ? 1 : 0)) {
     throw new Error(`I10′: operating level ${config.operating_level}, the model paused ${h.paused}`);
   }

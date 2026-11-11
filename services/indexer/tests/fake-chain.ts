@@ -7,9 +7,8 @@
  *          a failed one. Since slice 3, a resolution, a finalization and a late tally too, for the points rule.
  *          Since Sprint 16 (the review's F1), a transaction of a newer version than the reader asks for (-32015), and
  *          the version each read asked for.
- * Version: 0.3.1 (Sprint 23's scaffold review: a `ConfigChanged` naming the team; 0.3.0, Sprint 16: -32015 and the
- *          version asked; 0.2.0, slice 3's events)
- * Sprint:  08 (indexer, API, relay and points); 23
+ * Version: 0.3.2 (Sprint 33: a cursor listed twice refused; 0.3.1, a `ConfigChanged` naming the team; 0.3.0, -32015)
+ * Sprint:  08 (indexer, API, relay and points); 23; 33
  */
 import {
   getBase58Decoder,
@@ -29,16 +28,10 @@ export const SIG = (name: string) => getBase58Decoder().decode(new Uint8Array(64
 export const SOL = 1_000_000_000n;
 export const CREATOR = ADDR(3);
 
-const ENCODERS: Record<string, { encode(value: never): Iterable<number> }> = {
-  CampaignOpened: T.getCampaignOpenedEncoder(),
-  EntryAdded: T.getEntryAddedEncoder(),
-  CampaignClosed: T.getCampaignClosedEncoder(),
-  CampaignResolved: T.getCampaignResolvedEncoder(),
-  CampaignFinalized: T.getCampaignFinalizedEncoder(),
-  LateTallied: T.getLateTalliedEncoder(),
-  ConfigChanged: T.getConfigChangedEncoder(),
-};
-export type FakeEvent = { name: keyof typeof ENCODERS; data: Record<string, unknown> };
+/** Every event's encoder from the generated client, by the event's name (Sprint 31: the v5 events too). */
+const encoderOf = (name: string) =>
+  (T as unknown as Record<string, () => { encode(value: never): Iterable<number> }>)[`get${name}Encoder`]();
+export type FakeEvent = { name: string; data: Record<string, unknown> };
 
 /** A `CampaignOpened` at seq 0 for a paid price campaign at `campaign`, unless `over` says otherwise. */
 export const opened = (campaign: string, over: Record<string, unknown> = {}): FakeEvent => ({
@@ -113,7 +106,7 @@ export function txOf(name: string, slot: number, events: FakeEvent[], failed = f
   );
   const data = (e: FakeEvent) => {
     const { discriminator } = EVENTS.find((x) => x.name === e.name)!;
-    const payload = ENCODERS[e.name].encode(withV5(e.name, { entryYes: 0n, entryNo: 0n, ...e.data }) as never);
+    const payload = encoderOf(e.name).encode(withV5(e.name, { entryYes: 0n, entryNo: 0n, ...e.data }) as never);
     return getBase58Decoder().decode(new Uint8Array([EVENT_IX_TAG, discriminator, ...payload]));
   };
   return {
@@ -162,6 +155,9 @@ export function scripted(script: Script) {
         const sigs = list.map((tx) => tx.transaction.signatures[0]);
         if (config.until && !script.ignoreUntil && sigs.includes(config.until))
           list = list.slice(0, sigs.indexOf(config.until));
+        // A cursor listed twice never advances: refused at once, never paged forever (Sprint 33's OOM, 2026-10-28).
+        if (config.before && sigs.indexOf(config.before) !== sigs.lastIndexOf(config.before))
+          throw new Error("the script lists one signature twice: give each transaction its own");
         const from = config.before ? sigs.indexOf(config.before) + 1 : 0;
         const size = Math.min(config.limit, script.pageCap ?? config.limit);
         return list

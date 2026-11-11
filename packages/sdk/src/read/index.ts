@@ -3,13 +3,15 @@
  *          events and their decoder, public state, the creation checks, the opening quote, recheck
  *          and the error messages. It never builds or signs a transaction: the indexer and the relay
  *          import only this half, and a dependency-cruiser rule keeps it from importing `tx`.
- * Version: 0.1.0
- * Sprint:  05 (SDK)
+ * Version: 0.1.3 (Sprint 29: USDC's and the co-creator's constants, ./constants-v1.ts; 0.1.2, Sprint 26: an added
+ *          prize's quote and check; 0.1.1, Sprint 27: a join's USD value, ./chain/entry-price.ts)
+ * Sprint:  05 (SDK); 26; 27; 29
  *
  * Framework-free: no React, Next.js, Node built-in or DOM API (proposal 3.2), so the same code runs
  * in the site, the services, the scripts, the tests and the Android app.
  */
 export * from "./constants";
+export * from "./constants-v1";
 export * from "./pdas";
 export * from "./feeds";
 export * from "./bytes";
@@ -20,13 +22,17 @@ export * from "./math";
 export * from "./accounts";
 export * from "./chain/price-update";
 export * from "./chain/price-rules";
+export * from "./chain/entry-price";
 export * from "./quote";
 export * from "./chain/accounts";
+export * from "./chain/checkin-mirror";
 export * from "./chain/dbc";
 export * from "./chain/token-symbol";
 export * from "./chain/epoch";
+export * from "./chain/token-account";
 export * from "./validate/open-campaign";
 export { measuredByEpoch } from "./validate/open-rules";
+export { chargeUnits, minEntryUnits, openingCurrency, type OpenArgsV1 } from "./validate/open-v1";
 export { rowOf } from "./validate/rows";
 export * from "./rpc";
 export * from "./knowable";
@@ -41,5 +47,7 @@ export * from "./referral";
 export * from "./sealed-fee";
 export * from "./sealed-quote";
 export * from "./validate/sealed-entry";
+export * from "./prize-quote";
+export * from "./validate/sponsor-prize";
 export * from "./tx-version";
 export * from "./resolved-event";

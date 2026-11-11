@@ -27,7 +27,8 @@ const POSTED_SLOT = capturedPrice("pyth-btc-usd-devnet").postedSlot;
 /** A world with the default BTC/USD campaign, opened at `START_TIME` (its `opens_at`), seven days long. */
 async function campaignWorld() {
   const w = await openingWorld();
-  const { campaign, args } = await openedCampaign(w, w.creator);
+  // The target exactly (the kit moves the default by the id, one question per campaign).
+  const { campaign, args } = await openedCampaign(w, w.creator, { target: TARGET });
   return { w, campaign, deadline: args.deadlineAt };
 }
 

@@ -6,20 +6,24 @@
  *          lamports, whole US$. A comma only groups thousands, and a target has no more precision than the sentence
  *          prints. What a person types in the search box is never sent; a picked suggestion fills fields (search.ts).
  *          A graduation campaign's target is never typed: it is its curve's threshold, read from the pool's config.
- * Version: 0.3.0 (the sixth kind; 0.2.0, the Sprint 19 reviews: commas as thousands only, the sentence's precision)
+ * Version: 0.3.1 (Sprint 37b: the currency and a co-creator; 0.3.0, the sixth kind; 0.2.0, the Sprint 19 reviews: commas as thousands only, the sentence's precision)
  * Sprint:  19 (site: open a campaign); the sixth kind's site
  */
 import { isAddress, type Address } from "@solana/kit";
-import { Direction, hexToBytes } from "@brot/sdk/read";
+import { Currency, Direction, hexToBytes } from "@brot/sdk/read";
 import type { OpeningChoice } from "@brot/sdk/tx";
 
 import type { KindName } from "../campaign-page/proof";
+import { coCreatorOf } from "../co-creator/co-draft";
 import { templateOf, type TargetUnit } from "./kinds";
+import { DEFAULT_TIER_PRICES, tierOfUsd } from "./tiers";
+
+export { DEFAULT_TIER_PRICES, tierOfUsd } from "./tiers";
 
 export const DAY_SECONDS = 86_400n;
 
 /** The slots of the box, in the order the creator meets them. */
-export type Slot = "kind" | "feed" | "account" | "target" | "epoch" | "deadline" | "usd";
+export type Slot = "kind" | "feed" | "account" | "target" | "epoch" | "deadline" | "usd" | "co";
 
 export type Draft = {
   kind: KindName;
@@ -30,12 +34,18 @@ export type Draft = {
   account: string;
   /** The target as typed, in the kind's unit. */
   target: string;
-  /** Unix seconds; a number of days waits for the chain's clock (`resolveDeadline`). */
-  deadline: { at: bigint } | { days: number } | null;
+  /** Unix seconds; a number of days or seconds waits for the chain's clock (`resolveDeadline`). */
+  deadline: { at: bigint } | { days: number } | { secs: number } | null;
   /** The epoch kinds: the epoch whose start is measured, as typed. */
   epoch: string;
-  /** Whole US$ for a paid opening, as typed; ignored for a team key, which opens free. */
+  /** The tier's price in whole US$, as its card sets it (Sprint 34: the three tier cards). */
   usd: string;
+  /** Sprint 34: open with a Levain credit of the tier instead of paying it. */
+  credit: boolean;
+  /** Sprint 37b: the pot's currency; "usdc" only while the USDC switch is on (currency-choice.tsx). */
+  currency: "sol" | "usdc";
+  /** Sprint 37b, path B: the co-creator (a KOL) who signs too, and its part of the creator share in % as typed. */
+  coCreator: { address: string; pct: string } | null;
 };
 
 export const EMPTY_DRAFT: Draft = {
@@ -47,6 +57,9 @@ export const EMPTY_DRAFT: Draft = {
   deadline: { days: 14 },
   epoch: "",
   usd: "500",
+  credit: false,
+  currency: "sol",
+  coCreator: null,
 };
 
 /**
@@ -100,11 +113,22 @@ export const daysFrom = (chainNow: bigint, days: number) => {
   return at - (at % 60n);
 };
 
-/** A deadline given in days becomes a moment once the chain's clock is known (A-7: never the device's). */
+/**
+ * A duration from `chainNow` (Sprint 34: from 15 minutes): the minute for the transaction to land added, then rounded
+ * up to the minute, so the program's duration (deadline less its opening time) never falls under the one chosen.
+ */
+export const secondsFrom = (chainNow: bigint, secs: number) => {
+  const at = chainNow + BigInt(secs) + SIGN_SECONDS;
+  return at % 60n === 0n ? at : at + 60n - (at % 60n);
+};
+const SIGN_SECONDS = 60n;
+
+/** A deadline given in days or seconds becomes a moment once the chain's clock is known (A-7: never the device's). */
 export function resolveDeadline(deadline: Draft["deadline"], chainNow: bigint | null): bigint | null {
   if (deadline === null) return null;
   if ("at" in deadline) return deadline.at;
-  return chainNow === null ? null : chainNow + BigInt(deadline.days) * DAY_SECONDS;
+  if (chainNow === null) return null;
+  return "secs" in deadline ? secondsFrom(chainNow, deadline.secs) : chainNow + BigInt(deadline.days) * DAY_SECONDS;
 }
 
 /** The metric account the draft names: the typed address for the other kinds, when it is one. */
@@ -118,13 +142,20 @@ export type ChoiceResult = { ok: true; choice: OpeningChoice } | { ok: false; mi
 
 /**
  * The SDK's `OpeningChoice` from the draft, or the slots still missing. `priceExponent`: the feed's, read from its
- * account (`null` until read). `isTeam`: a team key opens free and sends no `opening_usd` (P-3). `curveThreshold`: a
+ * account (`null` until read). `isTeam`: kept for the tests' sake, never free since Sprint 34. `curveThreshold`: a
  * graduation campaign's target, from its pool's config; 0 while unknown, which the program never takes, since it
  * refuses a pool or a config it cannot read before it reads the target.
  */
 export function choiceOf(
   draft: Draft,
-  ctx: { priceExponent: number | null; chainNow: bigint | null; isTeam: boolean; curveThreshold?: bigint | null },
+  ctx: {
+    priceExponent: number | null;
+    chainNow: bigint | null;
+    isTeam: boolean;
+    curveThreshold?: bigint | null;
+    /** The config's offered tier prices, in slot order (`DEFAULT_TIER_PRICES` until it is read). */
+    tierPrices?: readonly bigint[];
+  },
 ): ChoiceResult {
   const template = templateOf(draft.kind);
   const missing: Slot[] = [];
@@ -142,9 +173,12 @@ export function choiceOf(
   if (epoch === null) missing.push("epoch");
   const deadlineAt = resolveDeadline(draft.deadline, ctx.chainNow);
   if (deadlineAt === null) missing.push("deadline");
-  const usd = ctx.isTeam ? 0n : /^\d{1,9}$/.test(draft.usd.trim()) ? BigInt(draft.usd.trim()) : null;
-  if (usd === null) missing.push("usd");
-  if (missing.length > 0 || target === null || epoch === null || deadlineAt === null || usd === null) {
+  // Sprint 34: the team-key variant left /open (team keys open house campaigns in the panel): never Tier.None here.
+  const tier = tierOfUsd(draft.usd, ctx.tierPrices ?? DEFAULT_TIER_PRICES);
+  if (tier === null) missing.push("usd");
+  const co = draft.credit ? undefined : coCreatorOf(draft);
+  if (co === null) missing.push("co");
+  if (missing.length > 0 || co === null || target === null || epoch === null || deadlineAt === null || tier === null) {
     return { ok: false, missing };
   }
   return {
@@ -157,7 +191,9 @@ export function choiceOf(
       deadlineAt,
       epoch,
       metricAccount: metric ?? undefined,
-      openingUsd: usd,
+      tier,
+      ...(draft.currency === "usdc" ? { currency: Currency.Usdc } : {}), // a credit opens in USDC too (2026-11-11)
+      ...(co && !draft.credit ? { coCreator: co } : {}),
     },
   };
 }

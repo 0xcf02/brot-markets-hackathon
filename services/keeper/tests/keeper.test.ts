@@ -26,6 +26,8 @@ describe("loadConfig", () => {
       rpcUrl: ENV.KEEPER_RPC_URL,
       keypairPath: "/etc/k.json",
       cluster: "devnet",
+      houseSchedulePath: null,
+      houseStatePath: "/var/lib/brot-house/house-state.json",
       cycleMs: 60_000,
       dryRun: false,
       healthHost: "127.0.0.1",
@@ -56,7 +58,9 @@ describe("loadConfig", () => {
 
   test("refuses a non-loopback health address, an unknown cluster and a bad cycle", () => {
     expect(() => loadConfig({ ...ENV, KEEPER_HEALTH_HOST: "0.0.0.0" })).toThrow("loopback");
-    expect(() => loadConfig({ ...ENV, KEEPER_CLUSTER: "mainnet" })).toThrow("devnet or local");
+    expect(() => loadConfig({ ...ENV, KEEPER_CLUSTER: "testnet" })).toThrow("devnet, local or mainnet");
+    expect(loadConfig({ ...ENV, KEEPER_CLUSTER: "mainnet" }).cluster).toBe("mainnet"); // Sprint 31: keeper v5
+    expect(() => loadConfig({ ...ENV, KEEPER_MODE: "house" })).toThrow("KEEPER_HOUSE_SCHEDULE is not set");
     expect(() => loadConfig({ ...ENV, KEEPER_CYCLE_MS: "0" })).toThrow("KEEPER_CYCLE_MS");
   });
 

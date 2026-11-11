@@ -13,6 +13,8 @@
 @import "../styles/ui/creator.css";
 @import "../styles/ui/mascot.css";
 @import "../styles/ui/additions.css";
+/* One campaign page's event theme (IslandDAO V5's final day); inert on every other page. */
+@import "../styles/ui/event-islanddao.css";
 
 /* The light theme as a variant: light:bg-panel applies only when data-theme="light" is set on <html>. */
 @custom-variant light ([data-theme="light"] &);

@@ -20,7 +20,7 @@ const DAY_ONE = START_TIME + P.DAY;
 describe("the cut-off moves back to an earlier valid YES proof", () => {
   test("an earlier YES proof moves publish_time back; a later one is refused; the outcome and window stay", async () => {
     const w = await openingWorld();
-    const { campaign } = await openedCampaign(w, w.creator);
+    const { campaign } = await openedCampaign(w, w.creator, { target: TARGET });
     setClock(w.client, { unixTimestamp: DAY_ONE });
     const late = await proofAccount(w, { price: TOUCH, publishTime: DAY_ONE - 10n });
     const first = recorded(w, campaign, await resolveWith(w, campaign, late));

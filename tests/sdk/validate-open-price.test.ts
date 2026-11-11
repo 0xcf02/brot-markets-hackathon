@@ -3,13 +3,13 @@
  *          tests/brot/open-campaign-refuses.test.ts feeds to the program is fed to `validateOpenCampaign`
  *          too, and both must refuse with the same error (rows 1 to 5, the terms the creator saw, the
  *          pause), or both accept with the same charge. Filter: "sdk refuses at least what the program refuses".
- * Version: 0.1.0
- * Sprint:  05 (SDK)
+ * Version: 0.1.1 (Sprint 25: a team key refused before the terms and the pause)
+ * Sprint:  05 (SDK); 25
  */
 import { describe, test } from "bun:test";
 import { address } from "@solana/kit";
 
-import { BTC_PRICE, loafOnly, SOL_PRICE, tier } from "../brot/flows";
+import { BTC_PRICE, DEFAULT_SCHEDULE, loafOnly, SOL_PRICE, tier } from "../brot/flows";
 import * as I from "../brot/instructions";
 import { BTC_CONF, FRESH, openingWorld, STALE } from "../brot/opening";
 import * as P from "../brot/program";
@@ -19,7 +19,7 @@ import { expectParity } from "./open-parity";
 describe("sdk refuses at least what the program refuses", () => {
   test("rows 1 and 4: a kind byte past the five, a direction byte past the two", async () => {
     const w = await openingWorld();
-    for (const kind of [6, 255]) await expectParity(w, w.creator, "UnknownReaderKind", { kind });
+    for (const kind of [7, 255]) await expectParity(w, w.creator, "UnknownReaderKind", { kind });
     await expectParity(w, w.creator, "InvalidDirection", { direction: 2 });
     await expectParity(w, w.creator, "UnusedArgumentNotZero", { epoch: 1n });
   });
@@ -81,28 +81,31 @@ describe("sdk refuses at least what the program refuses", () => {
     await expectParity(w, w.creator, "accepted", at(Above, BTC_PRICE * 10n));
   });
 
-  test("row 5: 3 days − 1 s, 90 days + 1 s, a deadline in the past; both bounds open", async () => {
+  test("row 5 from the schedule: 15 minutes − 1 s, a past deadline, a maximum once set; both bounds open", async () => {
     const w = await openingWorld();
-    const at = (seconds: bigint) => ({ deadlineAt: now(w.client) + seconds });
-    await expectParity(w, w.creator, "DurationTooShort", at(3n * P.DAY - 1n));
-    await expectParity(w, w.creator, "DurationTooLong", at(90n * P.DAY + 1n));
+    const at = (seconds: bigint, over = {}) => ({ deadlineAt: now(w.client) + seconds, ...over });
+    await expectParity(w, w.creator, "DurationTooShort", at(15n * 60n - 1n));
     await expectParity(w, w.creator, "DurationTooShort", at(-P.DAY));
-    await expectParity(w, w.creator, "accepted", at(3n * P.DAY));
-    await expectParity(w, w.creator, "accepted", at(90n * P.DAY));
+    await expectParity(w, w.creator, "accepted", at(15n * 60n));
+    await expectParity(w, w.creator, "accepted", at(365n * P.DAY));
+    const schedule = { ...DEFAULT_SCHEDULE, max_duration_secs: 90 * 86_400 };
+    expectOk(await send(w, [await I.setScheduleIx(w.admin, schedule)]));
+    await expectParity(w, w.creator, "DurationTooLong", at(90n * P.DAY + 1n, { expectedParamsVersion: 1 }));
+    await expectParity(w, w.creator, "accepted", at(90n * P.DAY, { expectedParamsVersion: 1 }));
   });
 
-  test("the terms the creator saw, then the pause before them, for a wallet and a team key", async () => {
+  test("the terms the creator saw, then the pause before them; a team key refused before both", async () => {
     const w = await openingWorld();
     expectOk(await send(w, [await I.setTiersIx(w.admin, loafOnly(tier(500n, 9_000, 40)))]));
     for (const expectedParamsVersion of [0, 2]) {
       await expectParity(w, w.creator, "CreationParamsChanged", { expectedParamsVersion });
     }
-    await expectParity(w, w.team, "CreationParamsChanged", { openingUsd: 0n });
+    // Sprint 25: a team key opens only house campaigns, refused before the terms and the pause.
+    await expectParity(w, w.team, "TeamKeyOpensHouse", { tier: P.Tier.None, maxLamports: 0n });
     expectOk(await send(w, [await I.pauseEntriesIx(w.team)]));
     await expectParity(w, w.creator, "OpenWhilePaused", { expectedParamsVersion: 1 });
-    await expectParity(w, w.team, "OpenWhilePaused", { openingUsd: 0n, expectedParamsVersion: 1 });
+    await expectParity(w, w.team, "TeamKeyOpensHouse", { expectedParamsVersion: 1 });
     expectOk(await send(w, [await I.resumeEntriesIx(w.admin)]));
     await expectParity(w, w.creator, "accepted", { expectedParamsVersion: 1 });
-    await expectParity(w, w.team, "accepted", { openingUsd: 0n, maxLamports: 0n, expectedParamsVersion: 1 });
   });
 });

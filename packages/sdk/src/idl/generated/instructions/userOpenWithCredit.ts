@@ -55,12 +55,16 @@ import {
 } from "@solana/kit/program-client-core";
 import { BROT_MARKETS_PROGRAM_ADDRESS } from "../programs";
 import {
+  getCurrencyDecoder,
+  getCurrencyEncoder,
   getDirectionDecoder,
   getDirectionEncoder,
   getReaderKindDecoder,
   getReaderKindEncoder,
   getTierDecoder,
   getTierEncoder,
+  type Currency,
+  type CurrencyArgs,
   type Direction,
   type DirectionArgs,
   type ReaderKind,
@@ -123,6 +127,7 @@ export type UserOpenWithCreditInstructionData = {
   expectedParamsVersion: number;
   coCreator: Address;
   coCreatorShareBps: number;
+  currency: Currency;
 };
 
 export type UserOpenWithCreditInstructionDataArgs = {
@@ -137,6 +142,7 @@ export type UserOpenWithCreditInstructionDataArgs = {
   expectedParamsVersion: number;
   coCreator: Address;
   coCreatorShareBps: number;
+  currency: CurrencyArgs;
 };
 
 export function getUserOpenWithCreditInstructionDataEncoder(): FixedSizeEncoder<UserOpenWithCreditInstructionDataArgs> {
@@ -154,6 +160,7 @@ export function getUserOpenWithCreditInstructionDataEncoder(): FixedSizeEncoder<
       ["expectedParamsVersion", getU32Encoder()],
       ["coCreator", getAddressEncoder()],
       ["coCreatorShareBps", getU16Encoder()],
+      ["currency", getCurrencyEncoder()],
     ]),
     (value) => ({ ...value, discriminator: USER_OPEN_WITH_CREDIT_DISCRIMINATOR }),
   );
@@ -173,6 +180,7 @@ export function getUserOpenWithCreditInstructionDataDecoder(): FixedSizeDecoder<
     ["expectedParamsVersion", getU32Decoder()],
     ["coCreator", getAddressDecoder()],
     ["coCreatorShareBps", getU16Decoder()],
+    ["currency", getCurrencyDecoder()],
   ]);
 }
 
@@ -196,11 +204,11 @@ export type UserOpenWithCreditInput<
   TAccountEventAuthority extends InstructionAccountInput = InstructionAccountInput,
   TAccountProgram extends InstructionAccountInput = InstructionAccountInput,
 > = {
-  /** A creator with credits, never a team key; pays the rents */
+  /** A creator with credits, never a team key nor the admin; pays the rents */
   creator: TAccountCreator;
-  /** GlobalConfig: the valve, the tier table and the switch */
+  /** GlobalConfig: the open count, the tier table and the switch */
   config: TAccountConfig;
-  /** The creator's OpeningCredits: one credit of the tier consumed */
+  /** The creator's OpeningCredits, PDA ["credits", creator]: one credit of the tier consumed */
   credits: TAccountCredits;
   /** Campaign, PDA ["campaign", id], created */
   campaign: TAccountCampaign;
@@ -229,6 +237,7 @@ export type UserOpenWithCreditInput<
   expectedParamsVersion: UserOpenWithCreditInstructionDataArgs["expectedParamsVersion"];
   coCreator: UserOpenWithCreditInstructionDataArgs["coCreator"];
   coCreatorShareBps: UserOpenWithCreditInstructionDataArgs["coCreatorShareBps"];
+  currency: UserOpenWithCreditInstructionDataArgs["currency"];
 };
 
 export function getUserOpenWithCreditInstruction<
@@ -349,11 +358,11 @@ export type ParsedUserOpenWithCreditInstruction<
 > = {
   programAddress: Address<TProgram>;
   accounts: {
-    /** A creator with credits, never a team key; pays the rents */
+    /** A creator with credits, never a team key nor the admin; pays the rents */
     creator: TAccountMetas[0];
-    /** GlobalConfig: the valve, the tier table and the switch */
+    /** GlobalConfig: the open count, the tier table and the switch */
     config: TAccountMetas[1];
-    /** The creator's OpeningCredits: one credit of the tier consumed */
+    /** The creator's OpeningCredits, PDA ["credits", creator]: one credit of the tier consumed */
     credits: TAccountMetas[2];
     /** Campaign, PDA ["campaign", id], created */
     campaign: TAccountMetas[3];

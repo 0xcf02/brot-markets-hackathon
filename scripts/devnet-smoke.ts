@@ -12,11 +12,12 @@
  *   bun run smoke:devnet -- --cluster devnet  # devnet: the program deployed and initialized (deploy/devnet)
  *
  * On devnet: DEVNET_WALLET pays and funds the wallets (about 4.7 SOL per run at US$110/SOL), TEAM_KEYPAIR is
- * your own team key, DEVNET_RPC_URL overrides the RPC. The burn campaign needs no drill build: it resolves before
- * its deadline, and the team's confirmation ends the review window.
+ * your own team key, the RPC is DEVNET_RPC_URL or its 0600 file (scripts/deploy/rpc-url.ts; never --url). The burn
+ * campaign needs no drill build: it resolves before its deadline, and the team's confirmation ends the review window.
  */
 import { Side } from "@brot/sdk/read";
 
+import { redactRpc } from "./deploy/rpc-url";
 import { check, openSession, SOL, step } from "./devnet";
 import { burnMint, joinAtEstimate, openPaidBurnCampaign } from "./validator/cycle-open";
 import { resolveAndConfirm, settleAndCheck } from "./validator/cycle-settle";
@@ -70,6 +71,6 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error(`\nsmoke FAILED: ${error instanceof Error ? error.message : error}`);
+  console.error(redactRpc(`\nsmoke FAILED: ${error instanceof Error ? error.message : error}`));
   process.exit(1);
 });

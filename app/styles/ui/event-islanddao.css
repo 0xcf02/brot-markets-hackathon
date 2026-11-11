@@ -1,0 +1,119 @@
+/* Purpose: the IslandDAO theme of one campaign page (IslandDAO V5's final day, /c/5368792077394394715): IslandDAO's
+   deep teal, mint and sand (islanddao.org), its wordmark, a hem of outline palms like the V5 shirt's, and Baked in his
+   beach outfit. It applies only while a [data-event-theme="islanddao"] block is on the page (event-island.tsx), through
+   :has() on <html>, so the header and footer of that page follow it and every other page keeps the brand's colours.
+   It restates every token the light theme sets, so a reader on the light theme sees the same page, never a mix.
+   Version: 0.1.0 · 2026-11-10 (Ronaldo's request, Lucas's design) */
+
+:root:has([data-event-theme="islanddao"]),
+:root[data-theme]:has([data-event-theme="islanddao"]) {
+  --bg: #040e0e;
+  --panel: #0a1e1e;
+  --raised: #0f2a2a;
+  --line: #164040;
+  --line-strong: #1f5555;
+  --text: #edf9f0;
+  --muted: #cfe3d6;
+  --dim: #8aa899;
+  --accent: #e8b86d;
+  --accent-soft: #e8b86d;
+  --accent-hover: #f3cf92;
+  --on-accent: #040e0e;
+  --cta-bg: #e8b86d;
+  --cta-hover: #f3cf92;
+  --cta-ring: #e8b86d;
+  --crust: #e8b86d;
+  --crust-ink: #e8b86d;
+  --warn: #f0c75e;
+  --error: #ff9a7a;
+  --yes-bg: #1c3a30;
+  --yes-fg: #a6ffcf;
+  --yes-bar: #2fb886;
+  --no-bg: #402530;
+  --no-fg: #ff9a7a;
+  --no-bar: #e8704f;
+  --prize-bar: #eea546;
+  --sponsor-bar: #f7cd8f;
+  --st-open-bg: #3a2f17;
+  --st-open-fg: #f3cf92;
+  --st-closed-bg: #263041;
+  --st-closed-fg: #d9d1c1;
+  --st-review-bg: #33291a;
+  --st-review-fg: #f0c75e;
+  --st-paid-bg: #2c2a25;
+  --st-paid-fg: #f7eedb;
+  --st-void-bg: #1f2836;
+  --st-void-fg: #a3acba;
+  --st-contest-bg: #33291a;
+  --st-contest-fg: #f0c75e;
+  --k-price-bg: #2f3a4e;
+  --k-price-fg: #f7eedb;
+  --k-burn-bg: #4a2d26;
+  --k-burn-fg: #f7b778;
+  --k-lock-bg: #393746;
+  --k-lock-fg: #c6c0e5;
+  --k-pool-bg: #3a3424;
+  --k-pool-fg: #e2c77e;
+  --k-stake-bg: #383440;
+  --k-stake-fg: #d0b9dc;
+  --k-curve-bg: #3a332e;
+  --k-curve-fg: #e9cfb3;
+  --field-line: #3f7a70;
+  --strip-bg: #030b0b;
+  --strip-fg: var(--dim);
+  --feature-bg: linear-gradient(115deg, #0f2a2a, #071515 70%);
+  --note-bg: #0c2626;
+  --note-fg: #cfe3d6;
+  --notice-bg: #0f2a2a;
+  --danger-bg: #402530;
+  --track: #164040;
+  --fill: linear-gradient(90deg, #c9913f, #e8b86d);
+  --pressed-bg: #164040;
+  --row-hover: #0d2424;
+  --ic-bg: #123434;
+  --spot: rgba(232, 184, 109, 0.14);
+  --glow: rgba(125, 216, 156, 0.14);
+  --spot-edge: #7dd89c;
+  --dot-rgb: 125, 216, 156;
+  --scrim: rgba(5, 8, 12, 0.66);
+  --say-bg: #f7eedb;
+  --say-fg: #10151c;
+  --pet-shadow: rgba(0, 0, 0, 0.55);
+  --shadow: none;
+  --shadow-pop: 0 18px 50px -12px rgba(0, 0, 0, 0.6);
+  color-scheme: dark;
+}
+
+/* The event's band: the ribbon on the left, IslandDAO's wordmark and Baked on the right, over a dawn light. */
+.ev-hero { position: relative; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
+  margin: 0 0 4px; padding: 8px 0 6px; border-radius: var(--r-lg);
+  background: radial-gradient(60% 140% at 85% -20%, rgba(244, 162, 122, 0.26), rgba(232, 184, 109, 0.08) 40%, transparent 65%); }
+.ev-ribbon { display: inline-flex; align-items: center; gap: 8px; margin-top: 6px; padding: 5px 12px;
+  border: 1px solid rgba(188, 235, 196, 0.35); border-radius: var(--r-pill); background: rgba(188, 235, 196, 0.08);
+  color: #bcebc4; font: 700 12px/1.2 var(--body); letter-spacing: 0.14em; text-transform: uppercase; }
+.ev-ribbon svg { flex: none; }
+.ev-mark { display: flex; align-items: center; gap: 18px; }
+.ev-logo { height: 40px; width: auto; }
+.ev-baked { width: 176px; height: auto; image-rendering: pixelated; }
+
+/* The question's last words in IslandDAO's green (campaign-header.tsx). */
+.ev-accent { background: linear-gradient(135deg, #bcebc4, #7dd89c); -webkit-background-clip: text; background-clip: text;
+  color: transparent; }
+
+/* The hem: outline palms across the page's foot, faded in from above, as on the V5 shirt. */
+.ev-hem { position: relative; height: 200px; margin: 28px calc(50% - 50vw) -1px; overflow: hidden; pointer-events: none; }
+.ev-hem::before, .ev-hem::after { content: ""; position: absolute; inset: 0;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 60%); mask-image: linear-gradient(180deg, transparent 0%, #000 60%); }
+.ev-hem::before { background: linear-gradient(112deg, rgba(125, 216, 156, 0) 22%, rgba(125, 216, 156, 0.1) 42%,
+  rgba(96, 170, 220, 0.11) 64%, rgba(160, 140, 240, 0.14) 88%); }
+.ev-hem::after { background: var(--ev-hem) repeat-x left bottom / auto 150px; opacity: 0.22; }
+
+@media (max-width: 860px) {
+  .ev-hero { flex-direction: column-reverse; align-items: stretch; padding: 4px 0; }
+  .ev-mark { justify-content: space-between; }
+  .ev-logo { height: 28px; }
+  .ev-baked { width: 104px; }
+  .ev-ribbon { font-size: 11px; letter-spacing: 0.1em; align-self: flex-start; }
+  .ev-hem { height: 140px; }
+  .ev-hem::after { background-size: auto 110px; }
+}

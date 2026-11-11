@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { exactSol } from "@/features/campaign-page/copy-states";
+import { usdcText } from "@/features/usdc/money";
 import { useCurveNames } from "@/features/campaigns/curve-names";
 import { sentenceOf } from "@/features/campaigns/sentence";
 import { MINE } from "./copy";
@@ -44,12 +45,12 @@ export function useNamedRows(rows: readonly Row[]): readonly Row[] {
   );
 }
 
-function Total(props: { label: string; lamports: bigint; testId: string; note: string }) {
+function Total(props: { label: string; lamports: bigint; testId: string; note: string; usdc?: boolean }) {
   return (
     <div className="pg-stat">
       <small>{props.label}</small>
       <b className="num" data-testid={props.testId}>
-        {exactSol(props.lamports)} SOL
+        {props.usdc ? `${usdcText(props.lamports)} USDC` : `${exactSol(props.lamports)} SOL`}
       </b>
       <span>{props.note}</span>
     </div>
@@ -122,6 +123,12 @@ export function MyEntries() {
       >
         <Total label={MINE.received} lamports={summary.received} testId="received-total" note={MINE.receivedNote} />
         <Total label={MINE.waiting} lamports={summary.waiting} testId="waiting-total" note={MINE.waitingNote} />
+        {summary.usdc.received + summary.usdc.waiting > 0n ? (
+          <>
+            <Total label={MINE.received} lamports={summary.usdc.received} testId="received-usdc" note={MINE.receivedNote} usdc />
+            <Total label={MINE.waiting} lamports={summary.usdc.waiting} testId="waiting-usdc" note={MINE.waitingNote} usdc />
+          </>
+        ) : null}
       </div>
       {state.apiDown ? <p className="m-0 text-xs text-warn">{MINE.apiDown}</p> : null}
       {history.unread.length > 0 ? (

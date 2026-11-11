@@ -23,13 +23,13 @@ export const LEAVE_URL = "https://x.com/brotmarkets";
 export const BOARD = {
   kicker: "Devnet points",
   title: "Devnet leaderboard",
-  lead: "Wallets ranked by the campaigns they entered on the side that won.",
-  columns: { rank: "Rank", wallet: "Wallet", points: "Points", entered: "Campaigns entered" },
-  points: (n: number) => `${n} ${n === 1 ? "point" : "points"}`,
+  lead: "Every wallet that entered a campaign, ranked by its correct calls: the campaigns it entered on the side that won.",
+  columns: { rank: "Rank", wallet: "Wallet", points: "Correct calls" },
+  points: (n: number) => `${n} correct ${n === 1 ? "call" : "calls"}`,
   readAt: (slot: string) => `Read from the chain at slot ${slot}.`,
   partial: "Still reading the program's history: some points may be missing until it finishes.",
   foot: (shown: number, total: number) =>
-    `${shown} of ${total} ${total === 1 ? "wallet" : "wallets"} with points. "Campaigns entered" counts every campaign a wallet joined.`,
+    `${shown} of ${total} ${total === 1 ? "wallet" : "wallets"}. The ranking shows correct calls only: no amounts, no Crumbs and nothing a wallet lost.`,
   more: "Show more",
   loading: "Loading the leaderboard…",
   error: "The leaderboard could not be loaded.",
@@ -43,8 +43,7 @@ export const BOARD = {
   youReading: "Still reading the program's history: your points may not all be counted yet.",
   youBeyond: (n: number) => `Your wallet is not among the first ${n.toLocaleString("en-US")} wallets read.`,
   youRank: (rank: number, points: string) => `#${rank} · ${points}`,
-  youDetail: (points: number, entered: number) =>
-    `${points} from ${entered} ${entered === 1 ? "campaign" : "campaigns"} entered.`,
+  youDetail: (points: number) => `${points} ${points === 1 ? "campaign" : "campaigns"} entered on the side that won.`,
   howTitle: "How points work",
   how: [
     "One point per campaign entered on the side that won, once its result is final. Nothing else scores.",
@@ -55,6 +54,7 @@ export const BOARD = {
     "A voided campaign scores nothing: no side won.",
     "A refunded pot scores nothing: when one side is empty, or the losing side cannot pay the fees, every entry is refunded instead of split.",
     "Whoever opens a burn, lock or stake campaign can control its result, so the wallet that opened it does not score for it. Their other wallets cannot be told apart on-chain.",
+    "Seeder entries never count, and nothing anyone pays for (a prize, a seeder entry) enters the ranking.",
     "One person can hold many wallets, so the ranking says nothing about who is behind them.",
     POINTS_WORTH,
   ],

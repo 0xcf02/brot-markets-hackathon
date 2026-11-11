@@ -8,8 +8,9 @@
  *          header of its answer. Failures answer in the API's error shape, never with the indexer's URL or a stack:
  *          504 `indexer_timeout` after 2.5 s, 503 `indexer_unavailable` when the forwarding is off or the indexer
  *          refuses or fails, 502 `indexer_too_large` over 1 MB.
- * Version: 0.1.0
- * Sprint:  08 (indexer, API, relay and points)
+ *          Since Sprint 37, `/api/v1/campaigns/:address/payouts` and `/api/v1/wallets/:address/escrows` (USDC) too.
+ * Version: 0.2.0 (Sprint 37: the USDC routes; 0.1.2, Sprint 34: `capped` and `NO_BODY` exported for the Crumbs routes)
+ * Sprint:  08 (indexer, API, relay and points); 34; 37 (lane s37a)
  */
 
 const ADDRESS = "[1-9A-HJ-NP-Za-km-z]{32,44}";
@@ -20,6 +21,9 @@ export const INDEXER_ROUTES: readonly RegExp[] = [
   /^\/api\/v1\/ranking$/,
   new RegExp(`^/api/v1/wallets/${ADDRESS}/entries$`),
   new RegExp(`^/api/v1/campaigns/${ADDRESS}/(?:activity|chance)$`),
+  // Sprint 37 (USDC): an opening's token payouts and a wallet's escrows; the keeper's `/api/v1/escrows` stays local.
+  new RegExp(`^/api/v1/campaigns/${ADDRESS}/payouts$`),
+  new RegExp(`^/api/v1/wallets/${ADDRESS}/escrows$`),
 ];
 
 export const isIndexerRoute = (path: string): boolean => INDEXER_ROUTES.some((route) => route.test(path));
@@ -29,7 +33,7 @@ export const INDEXER_MAX_BYTES = 1_048_576;
 /** The only headers of the indexer's answer that come back. */
 const KEPT = ["content-type", "cache-control"] as const;
 /** Statuses whose answer carries no body. */
-const NO_BODY = new Set([204, 205, 304]);
+export const NO_BODY = new Set([204, 205, 304]);
 
 export type IndexerProxy = (request: Request, url: URL, cors: string) => Promise<Response>;
 
@@ -39,8 +43,11 @@ const failure = (status: number, code: string, message: string, cors: string) =>
     headers: { "content-type": "application/json", "access-control-allow-origin": cors, "cache-control": "no-store" },
   });
 
-/** The body, or `null` once it passes `max` bytes (declared or counted); the timeout's signal covers the reading. */
-async function capped(answer: Response, max: number): Promise<Uint8Array<ArrayBuffer> | null> {
+/**
+ * The body, or `null` once it passes `max` bytes (declared or counted); the timeout's signal covers the reading. Since
+ * Sprint 34 also a request's body (crumbs-proxy.ts).
+ */
+export async function capped(answer: Request | Response, max: number): Promise<Uint8Array<ArrayBuffer> | null> {
   if (Number(answer.headers.get("content-length")) > max) {
     await answer.body?.cancel();
     return null;

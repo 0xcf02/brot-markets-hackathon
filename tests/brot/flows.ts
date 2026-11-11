@@ -1,7 +1,7 @@
 /**
  * Purpose: the common paths every test file starts from: a config initialised with the founder's
  *          values, a team, a paid or free price campaign opened on BTC/USD, an entry.
- * Version: 0.1.0 (Sprint 23: the v2 config, every section at its Sprint 23 default; `setLoaf`)
+ * Version: 0.1.1 (Sprint 24: the Loaf tier by default; 0.1.0, Sprint 23: the v2 config and `setLoaf`)
  * Sprint:  02 (pot core on Pinocchio); frozen at the sprint's opening with the program's contract.
  *          Sprint 05: the instructions are built by `@brot/sdk/tx`, so every test on these paths runs the
  *          SDK's builders against the program (tests/sdk/builders.test.ts checks them byte for byte). Sprint 23:
@@ -13,6 +13,7 @@ import { type Address, type KeyPairSigner } from "@solana/kit";
 import { buildInitializeConfig, buildJoinCampaign, buildOpenCampaign, buildSetTeam, buildSetTiers } from "@brot/sdk/tx";
 import type {
   CreationParamsArgs,
+  FornadaLimitsArgs,
   LimitParamsArgs,
   ScheduleParamsArgs,
   SwitchesArgs,
@@ -20,6 +21,7 @@ import type {
 } from "@brot/sdk/tx";
 
 import {
+  DEFAULT_FORNADA_LIMITS,
   DEFAULT_LIMITS,
   DEFAULT_PARAMS,
   DEFAULT_SCHEDULE,
@@ -35,7 +37,15 @@ import * as P from "./program";
 import { accountData, expectOk, fundedWallet, now, send, type World } from "./setup";
 import { CAMPAIGN, ENTRY, GLOBAL_CONFIG } from "./structs";
 
-export { DEFAULT_LIMITS, DEFAULT_PARAMS, DEFAULT_SCHEDULE, DEFAULT_SWITCHES, DEFAULT_TIERS } from "./config-defaults";
+export {
+  BASE_SWITCHES,
+  DEFAULT_FORNADA_LIMITS,
+  DEFAULT_LIMITS,
+  DEFAULT_PARAMS,
+  DEFAULT_SCHEDULE,
+  DEFAULT_SWITCHES,
+  DEFAULT_TIERS,
+} from "./config-defaults";
 export { loafOnly, tier } from "./config-defaults";
 
 /** The kit's snake_case values (a section, nested structs and arrays included) as the SDK's builders take them. */
@@ -57,6 +67,9 @@ export const sdkSections = (over: Partial<Record<"tiers" | "schedule" | "limits"
   switches: sdkValue(over.switches ?? DEFAULT_SWITCHES) as SwitchesArgs,
 });
 
+/** The Fornada's limits at their defaults, as the SDK's `buildSetLimits` takes them (Sprint 30). */
+export const sdkFornada = (over: object = {}) => sdkValue({ ...DEFAULT_FORNADA_LIMITS, ...over }) as FornadaLimitsArgs;
+
 /** Initialises the config with `DEFAULT_PARAMS` (or `params`) and Sprint 23's sections, signed by the upgrade authority. */
 export async function initConfig(w: World, params: Record<string, unknown> = DEFAULT_PARAMS) {
   const admin = await fundedWallet(w);
@@ -72,7 +85,7 @@ export async function initConfig(w: World, params: Record<string, unknown> = DEF
   return { admin, feeRecipient };
 }
 
-/** Sets the tier table to the Loaf alone at `price_usd`, `prize_bps` and `creator_share_bps` (Sprint 23's one price). */
+/** Sets the tier table to the Loaf alone at `price_usd`, `prize_bps` and `creator_share_bps`. */
 export async function setLoaf(w: World, admin: KeyPairSigner, price_usd: bigint, prize_bps: number, share_bps: number) {
   const tiers = sdkValue(loafOnly(tier(price_usd, prize_bps, share_bps))) as TierTableArgs;
   expectOk(await send(w, [await buildSetTiers({ admin, tiers })]));
@@ -99,22 +112,26 @@ let nextId = 1n;
 export const newId = () => nextId++;
 
 /**
- * Opens a price campaign: BTC/USD above 110% of its captured price, seven days from now, paying
- * US$500 with a generous `max_lamports`, unless `over` says otherwise.
+ * Opens a price campaign: BTC/USD above 110% of its captured price (plus the id, in raw units, so each default
+ * opening asks its own question), seven days from now, paying
+ * the Loaf tier (US$500) with a generous `max_lamports`, unless `over` says otherwise.
  */
 export async function openPriceCampaign(w: World, creator: KeyPairSigner, over: Partial<I.OpenArgs> = {}) {
+  const id = newId();
   const args: I.OpenArgs = {
-    id: newId(),
+    id,
     feedId: P.BTC_USD_FEED_ID,
     direction: P.Direction.Above,
-    target: (BTC_PRICE * 11n) / 10n,
+    // One question per campaign (section 5.9): the default target moves by the id, in raw units (10^-8 US$).
+    target: (BTC_PRICE * 11n) / 10n + id,
     deadlineAt: now(w.client) + 7n * P.DAY,
-    openingUsd: 500n,
+    tier: P.Tier.Loaf,
     maxLamports: 10n * P.SOL,
     ...over,
   };
   const sdkArgs = {
     ...args,
+    tier: args.tier ?? P.Tier.Loaf,
     kind: args.kind ?? P.ReaderKind.PriceTouch,
     direction: args.direction ?? P.Direction.Above,
     epoch: args.epoch ?? 0n,
@@ -154,6 +171,7 @@ export async function join(w: World, baker: KeyPairSigner, campaign: Address, a:
     minReturnBps: a.minReturnBps ?? 0,
     expectedEntryTotal: a.expectedEntryTotal ?? 0n,
     joinIndex,
+    maxTurboLamports: a.maxTurboLamports ?? 0n,
   });
   return send(w, [ix]);
 }

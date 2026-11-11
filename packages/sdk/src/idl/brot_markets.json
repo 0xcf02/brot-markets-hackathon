@@ -60,6 +60,14 @@
           "docs": [
             "This program"
           ]
+        },
+        {
+          "name": "recipient",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "The fee recipient's account: the address `fee_recipient` names, owned by the System Program"
+          ]
         }
       ],
       "args": [
@@ -206,6 +214,14 @@
           "isSigner": false,
           "docs": [
             "This program"
+          ]
+        },
+        {
+          "name": "recipient",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "The fee recipient's account: the address `fee_recipient` names, owned by the System Program"
           ]
         }
       ],
@@ -405,7 +421,7 @@
           "isMut": true,
           "isSigner": true,
           "docs": [
-            "Any wallet, or a team key; pays the opening and both rents"
+            "Any wallet but a team key or the admin; pays the opening and the three rents"
           ]
         },
         {
@@ -433,6 +449,14 @@
           ]
         },
         {
+          "name": "question",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "QuestionMarker, PDA [\"question\", key], created; the program computes the key from the arguments (V5-PROGRAM-SPEC section 5.9)"
+          ]
+        },
+        {
           "name": "metricAccount",
           "isMut": false,
           "isSigner": false,
@@ -445,7 +469,7 @@
           "isMut": false,
           "isSigner": false,
           "docs": [
-            "The sponsored SOL/USD account; read only when the opening pays"
+            "The sponsored SOL/USD account: the tier's price and the minimum entry in USD, read at every opening"
           ]
         },
         {
@@ -494,7 +518,7 @@
           "isMut": true,
           "isSigner": true,
           "docs": [
-            "The joining wallet; pays the entry and the Entry rent"
+            "The joining wallet; pays the entry, any Turbo and the rents"
           ]
         },
         {
@@ -502,7 +526,7 @@
           "isMut": false,
           "isSigner": false,
           "docs": [
-            "GlobalConfig: the pause and the minimum"
+            "GlobalConfig: the pause, the minimum and the price rules"
           ]
         },
         {
@@ -543,6 +567,14 @@
           "isSigner": false,
           "docs": [
             "Join, PDA [\"join\", campaign, baker, index], created: one per join"
+          ]
+        },
+        {
+          "name": "solUsdPrice",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "The sponsored SOL/USD account of SOL_USD_FEED_ID: the join's USD value (Sprint 27)"
           ]
         },
         {
@@ -641,7 +673,7 @@
           "isMut": false,
           "isSigner": true,
           "docs": [
-            "A key in GlobalConfig.team"
+            "A key in GlobalConfig.team, not the campaign's creator (TeamActOnOwnCampaign)"
           ]
         },
         {
@@ -691,7 +723,7 @@
           "isMut": false,
           "isSigner": true,
           "docs": [
-            "A key in GlobalConfig.team"
+            "A key in GlobalConfig.team, not the campaign's creator (TeamActOnOwnCampaign)"
           ]
         },
         {
@@ -748,7 +780,7 @@
           "isMut": false,
           "isSigner": true,
           "docs": [
-            "A key in GlobalConfig.team"
+            "A key in GlobalConfig.team, not the campaign's creator (TeamActOnOwnCampaign)"
           ]
         },
         {
@@ -872,6 +904,14 @@
           "isSigner": false,
           "docs": [
             "The Entry's stored baker"
+          ]
+        },
+        {
+          "name": "feeVault",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "The fee vault, PDA [\"fee_vault\"]: a refunded part's voucher principal (Sprint 27)"
           ]
         },
         {
@@ -1064,6 +1104,14 @@
           "isSigner": false,
           "docs": [
             "The campaign's vault"
+          ]
+        },
+        {
+          "name": "question",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Campaign.question, the QuestionMarker, closed with its rent to rent_payer; not read when the campaign has none (opened before Sprint 24)"
           ]
         },
         {
@@ -1684,9 +1732,9 @@
       ],
       "args": [
         {
-          "name": "limitParams",
+          "name": "adminSetLimitsArgs",
           "type": {
-            "defined": "LimitParams"
+            "defined": "AdminSetLimitsArgs"
           }
         }
       ],
@@ -1973,7 +2021,7 @@
           "isMut": true,
           "isSigner": true,
           "docs": [
-            "A creator with credits, never a team key; pays the rents"
+            "A creator with credits, never a team key nor the admin; pays the rents"
           ]
         },
         {
@@ -1981,7 +2029,7 @@
           "isMut": true,
           "isSigner": false,
           "docs": [
-            "GlobalConfig: the valve, the tier table and the switch"
+            "GlobalConfig: the open count, the tier table and the switch"
           ]
         },
         {
@@ -1989,7 +2037,7 @@
           "isMut": true,
           "isSigner": false,
           "docs": [
-            "The creator's OpeningCredits: one credit of the tier consumed"
+            "The creator's OpeningCredits, PDA [\"credits\", creator]: one credit of the tier consumed"
           ]
         },
         {
@@ -2078,7 +2126,7 @@
           "isMut": true,
           "isSigner": true,
           "docs": [
-            "GlobalConfig.house_opener or a team key; pays the rents"
+            "GlobalConfig.house_opener, or a team key with another left to judge; pays the rents"
           ]
         },
         {
@@ -2086,7 +2134,7 @@
           "isMut": false,
           "isSigner": false,
           "docs": [
-            "GlobalConfig: the roles, the house section and the switch"
+            "GlobalConfig: the roles, the team, the house section and the switch"
           ]
         },
         {
@@ -2183,7 +2231,7 @@
           "isMut": true,
           "isSigner": false,
           "docs": [
-            "GlobalConfig: the valve, released for a paid or credit opening"
+            "GlobalConfig: the open count, released for a paid or credit opening"
           ]
         },
         {
@@ -2225,7 +2273,7 @@
           "isMut": true,
           "isSigner": true,
           "docs": [
-            "Any wallet, the creator included; pays the prize and the rent"
+            "Any wallet but the admin and a team key, the creator included; pays the prize and the rent"
           ]
         },
         {
@@ -2233,7 +2281,7 @@
           "isMut": false,
           "isSigner": false,
           "docs": [
-            "GlobalConfig: the pause, the sponsorship limits, the price rules and the switch"
+            "GlobalConfig: the pause, the judges, the sponsorship limits, the price rules and the switch"
           ]
         },
         {
@@ -2249,7 +2297,7 @@
           "isMut": true,
           "isSigner": false,
           "docs": [
-            "The campaign's vault: the pot part"
+            "The campaign's vault: the whole charge"
           ]
         },
         {
@@ -2258,14 +2306,6 @@
           "isSigner": false,
           "docs": [
             "PrizeSponsor, PDA [\"prize\", campaign, sponsor], created"
-          ]
-        },
-        {
-          "name": "feeVault",
-          "isMut": true,
-          "isSigner": false,
-          "docs": [
-            "The fee vault: Brot's part"
           ]
         },
         {
@@ -2330,7 +2370,7 @@
           "isMut": true,
           "isSigner": false,
           "docs": [
-            "Campaign, finalized: sponsors_open decremented"
+            "Campaign, Settling or Settled: sponsors_open decremented"
           ]
         },
         {
@@ -2346,7 +2386,7 @@
           "isMut": true,
           "isSigner": false,
           "docs": [
-            "PrizeSponsor.sponsor: the pot part when it returns, and the rent"
+            "PrizeSponsor.sponsor: what returns, and the account's lamports"
           ]
         },
         {
@@ -2679,7 +2719,23 @@
           "isMut": true,
           "isSigner": false,
           "docs": [
-            "Voucher.loaded_by: receives the lamports and the rent"
+            "Voucher.loaded_by: receives the lamports and the rent while it holds the role"
+          ]
+        },
+        {
+          "name": "config",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "GlobalConfig, read: the voucher authority and the admin"
+          ]
+        },
+        {
+          "name": "feeVault",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "The fee vault, PDA [\"fee_vault\"]: the lamports once the loader no longer holds the role"
           ]
         },
         {
@@ -2729,7 +2785,7 @@
           "isMut": false,
           "isSigner": false,
           "docs": [
-            "The USDC mint"
+            "The USDC mint: classic SPL Token, six decimals"
           ]
         },
         {
@@ -2745,7 +2801,7 @@
           "isMut": true,
           "isSigner": false,
           "docs": [
-            "The fee vault's USDC token account, created"
+            "The fee vault's token account for the mint, PDA [\"fee_vault_token\", mint], created if it does not exist"
           ]
         },
         {
@@ -2795,7 +2851,7 @@
           "isMut": true,
           "isSigner": true,
           "docs": [
-            "GlobalConfig.house_opener or a team key; pays the rent"
+            "GlobalConfig.house_opener or a team key; pays both rents"
           ]
         },
         {
@@ -2803,7 +2859,7 @@
           "isMut": false,
           "isSigner": false,
           "docs": [
-            "GlobalConfig: the roles and the switch"
+            "GlobalConfig: the roles, the switch, the pause, the rates, the Fornada's limits and its cap"
           ]
         },
         {
@@ -2812,6 +2868,22 @@
           "isSigner": false,
           "docs": [
             "Fornada, PDA [\"fornada\", id], created"
+          ]
+        },
+        {
+          "name": "fornadaVault",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "The Fornada's vault, PDA [\"fornada_vault\", fornada], created with no data"
+          ]
+        },
+        {
+          "name": "solUsdPrice",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "The sponsored SOL/USD account of SOL_USD_FEED_ID"
           ]
         },
         {
@@ -2860,7 +2932,7 @@
           "isMut": true,
           "isSigner": true,
           "docs": [
-            "The buying wallet; pays the stake and the rent"
+            "The buying wallet; pays the stake and the ticket's rent"
           ]
         },
         {
@@ -2876,7 +2948,15 @@
           "isMut": true,
           "isSigner": false,
           "docs": [
-            "Fornada"
+            "Fornada, open, before its ticket close"
+          ]
+        },
+        {
+          "name": "fornadaVault",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "The Fornada's vault: the stake"
           ]
         },
         {
@@ -2933,7 +3013,23 @@
           "isMut": true,
           "isSigner": false,
           "docs": [
-            "Fornada, its legs final"
+            "Fornada, open"
+          ]
+        },
+        {
+          "name": "fornadaVault",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "The Fornada's vault: the fee and the share leave it"
+          ]
+        },
+        {
+          "name": "feeVault",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "The fee vault, PDA [\"fee_vault\"]"
           ]
         },
         {
@@ -2975,7 +3071,15 @@
           "isMut": true,
           "isSigner": false,
           "docs": [
-            "Fornada, settled"
+            "Ticket.fornada, settled"
+          ]
+        },
+        {
+          "name": "fornadaVault",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "The Fornada's vault: the payout"
           ]
         },
         {
@@ -2983,7 +3087,7 @@
           "isMut": true,
           "isSigner": false,
           "docs": [
-            "The ticket's baker: the payout and the rent"
+            "Ticket.baker: the payout and the rent"
           ]
         },
         {
@@ -3017,7 +3121,15 @@
           "isMut": true,
           "isSigner": false,
           "docs": [
-            "Fornada, settled, closed"
+            "Fornada, settled, every ticket settled; closed"
+          ]
+        },
+        {
+          "name": "fornadaVault",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "The Fornada's vault, closed"
           ]
         },
         {
@@ -3025,7 +3137,15 @@
           "isMut": true,
           "isSigner": false,
           "docs": [
-            "Who paid the Fornada's rent"
+            "Fornada.rent_payer: both rents"
+          ]
+        },
+        {
+          "name": "feeVault",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "The fee vault, PDA [\"fee_vault\"]: the dust"
           ]
         },
         {
@@ -3049,6 +3169,88 @@
       "discriminant": {
         "type": "u8",
         "value": 49
+      }
+    },
+    {
+      "name": "EscrowRelease",
+      "accounts": [
+        {
+          "name": "escrow",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "The escrow, PDA [\"escrow\", source, recipient, mint], a token account that owns itself; closed"
+          ]
+        },
+        {
+          "name": "source",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "The campaign or the voucher the escrow belongs to: its address only, never read (it may be closed)"
+          ]
+        },
+        {
+          "name": "recipient",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "The wallet the escrow holds the units for; signs only to name a token account other than its ATA"
+          ]
+        },
+        {
+          "name": "recipientToken",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "The recipient's ATA for the escrow's mint, usable; or, the recipient signing, any unfrozen token account of that mint it owns"
+          ]
+        },
+        {
+          "name": "mint",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "The escrow's mint"
+          ]
+        },
+        {
+          "name": "feeVault",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "The fee vault, PDA [\"fee_vault\"]: receives the escrow's rent"
+          ]
+        },
+        {
+          "name": "tokenProgram",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "The SPL Token program"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [],
+      "discriminant": {
+        "type": "u8",
+        "value": 50
       }
     }
   ],
@@ -3730,11 +3932,32 @@
             "type": "u8"
           },
           {
+            "name": "sponsorBrotLamports",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "sponsorBrotReturned",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "fornadaRefs",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
             "name": "reserved",
             "type": {
               "array": [
                 "u8",
-                277
+                259
               ]
             },
             "attrs": [
@@ -3864,11 +4087,17 @@
             "type": "u8"
           },
           {
+            "name": "fornada",
+            "type": {
+              "defined": "FornadaLimits"
+            }
+          },
+          {
             "name": "reserved",
             "type": {
               "array": [
                 "u8",
-                325
+                309
               ]
             },
             "attrs": [
@@ -4135,11 +4364,238 @@
             "type": "u8"
           },
           {
+            "name": "vaultBump",
+            "type": "u8"
+          },
+          {
+            "name": "status",
+            "type": {
+              "defined": "FornadaStatus"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "outcome",
+            "type": {
+              "defined": "FornadaOutcome"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "legCount",
+            "type": "u8"
+          },
+          {
+            "name": "legsRecorded",
+            "type": "u8"
+          },
+          {
+            "name": "legsVoid",
+            "type": "u8"
+          },
+          {
+            "name": "legsYes",
+            "type": "u8"
+          },
+          {
+            "name": "feeBps",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "houseShareBps",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "id",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "series",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "legs",
+            "type": {
+              "array": [
+                "u64",
+                5
+              ]
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "rentPayer",
+            "type": "publicKey"
+          },
+          {
+            "name": "createdAt",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "ticketCloseAt",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "stakeMinUsd",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "stakeMaxUsd",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "minStake",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "maxStake",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "comboStake",
+            "type": {
+              "array": [
+                "u64",
+                32
+              ]
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "stakesTotal",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "tickets",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "ticketsOpen",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "rolloverIn",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "fee",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "houseShare",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "payoutPool",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "payoutBase",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "rolloverOut",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "paidOut",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "settledAt",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "eventSeq",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "rolloverCap",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
             "name": "reserved",
             "type": {
               "array": [
                 "u8",
-                509
+                18
               ]
             },
             "attrs": [
@@ -4167,11 +4623,53 @@
             "type": "u8"
           },
           {
+            "name": "combo",
+            "type": "u8"
+          },
+          {
+            "name": "picks",
+            "type": {
+              "array": [
+                "u8",
+                5
+              ]
+            }
+          },
+          {
+            "name": "index",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "fornada",
+            "type": "publicKey"
+          },
+          {
+            "name": "baker",
+            "type": "publicKey"
+          },
+          {
+            "name": "stake",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "boughtAt",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
             "name": "reserved",
             "type": {
               "array": [
                 "u8",
-                125
+                35
               ]
             },
             "attrs": [
@@ -4565,11 +5063,20 @@
             ]
           },
           {
+            "name": "currency",
+            "type": {
+              "defined": "Currency"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
             "name": "reserved",
             "type": {
               "array": [
                 "u8",
-                5
+                4
               ]
             },
             "attrs": [
@@ -4723,6 +5230,12 @@
           {
             "name": "feeVaultTokenBump",
             "type": "u8"
+          },
+          {
+            "name": "fornada",
+            "type": {
+              "defined": "FornadaLimits"
+            }
           }
         ]
       }
@@ -5583,6 +6096,440 @@
       }
     },
     {
+      "name": "FornadaCreated",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "fornada",
+            "type": "publicKey"
+          },
+          {
+            "name": "seq",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "id",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "series",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "opener",
+            "type": "publicKey"
+          },
+          {
+            "name": "legCount",
+            "type": "u8"
+          },
+          {
+            "name": "legs",
+            "type": {
+              "array": [
+                "u64",
+                5
+              ]
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "ticketCloseAt",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "stakeMinUsd",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "stakeMaxUsd",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "minStake",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "maxStake",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "feeBps",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "houseShareBps",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "price",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "priceExponent",
+            "type": "i32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "pricePublishTime",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "rolloverCap",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "TicketBought",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "fornada",
+            "type": "publicKey"
+          },
+          {
+            "name": "seq",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "ticket",
+            "type": "publicKey"
+          },
+          {
+            "name": "baker",
+            "type": "publicKey"
+          },
+          {
+            "name": "index",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "picks",
+            "type": {
+              "array": [
+                "u8",
+                5
+              ]
+            }
+          },
+          {
+            "name": "combo",
+            "type": "u8"
+          },
+          {
+            "name": "stake",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "stakesTotal",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "tickets",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "FornadaLegsRecorded",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "fornada",
+            "type": "publicKey"
+          },
+          {
+            "name": "seq",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "legsRecorded",
+            "type": "u8"
+          },
+          {
+            "name": "legsVoid",
+            "type": "u8"
+          },
+          {
+            "name": "legsYes",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "FornadaSettled",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "fornada",
+            "type": "publicKey"
+          },
+          {
+            "name": "seq",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "outcome",
+            "type": {
+              "defined": "FornadaOutcome"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "legsVoid",
+            "type": "u8"
+          },
+          {
+            "name": "legsYes",
+            "type": "u8"
+          },
+          {
+            "name": "stakesTotal",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "rolloverIn",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "fee",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "houseShare",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "payoutPool",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "payoutBase",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "rolloverOut",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "rolloverCap",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "TicketSettled",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "fornada",
+            "type": "publicKey"
+          },
+          {
+            "name": "seq",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "ticket",
+            "type": "publicKey"
+          },
+          {
+            "name": "baker",
+            "type": "publicKey"
+          },
+          {
+            "name": "index",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "stake",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "eligible",
+            "type": "bool",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "payout",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "rentReturned",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "FornadaClosed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "fornada",
+            "type": "publicKey"
+          },
+          {
+            "name": "seq",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "nextFornada",
+            "type": "publicKey"
+          },
+          {
+            "name": "rolloverSent",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "dustSwept",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "rentReturned",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "byAdmin",
+            "type": "bool",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
       "name": "EntrySettled",
       "type": {
         "kind": "struct",
@@ -6314,6 +7261,129 @@
       }
     },
     {
+      "name": "PayoutReserved",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "campaign",
+            "type": "publicKey"
+          },
+          {
+            "name": "seq",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "source",
+            "type": {
+              "defined": "ReserveSource"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "recipient",
+            "type": "publicKey"
+          },
+          {
+            "name": "tokenAccount",
+            "type": "publicKey"
+          },
+          {
+            "name": "amount",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "coCreator",
+            "type": "publicKey"
+          },
+          {
+            "name": "coCreatorAmount",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "TokenFeesSwept",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "mint",
+            "type": "publicKey"
+          },
+          {
+            "name": "feeRecipient",
+            "type": "publicKey"
+          },
+          {
+            "name": "tokenAccount",
+            "type": "publicKey"
+          },
+          {
+            "name": "amount",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "EscrowReleased",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "escrow",
+            "type": "publicKey"
+          },
+          {
+            "name": "source",
+            "type": "publicKey"
+          },
+          {
+            "name": "recipient",
+            "type": "publicKey"
+          },
+          {
+            "name": "tokenAccount",
+            "type": "publicKey"
+          },
+          {
+            "name": "mint",
+            "type": "publicKey"
+          },
+          {
+            "name": "amount",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "rentReturned",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
       "name": "VoucherLoaded",
       "type": {
         "kind": "struct",
@@ -6564,6 +7634,26 @@
       }
     },
     {
+      "name": "AdminSetLimitsArgs",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "limits",
+            "type": {
+              "defined": "LimitParams"
+            }
+          },
+          {
+            "name": "fornada",
+            "type": {
+              "defined": "FornadaLimits"
+            }
+          }
+        ]
+      }
+    },
+    {
       "name": "SetTeamArgs",
       "type": {
         "kind": "struct",
@@ -6662,6 +7752,15 @@
             "attrs": [
               "idl-type"
             ]
+          },
+          {
+            "name": "currency",
+            "type": {
+              "defined": "Currency"
+            },
+            "attrs": [
+              "idl-type"
+            ]
           }
         ]
       }
@@ -6674,6 +7773,15 @@
           {
             "name": "id",
             "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "tier",
+            "type": {
+              "defined": "Tier"
+            },
             "attrs": [
               "idl-type"
             ]
@@ -6720,13 +7828,6 @@
             ]
           },
           {
-            "name": "openingUsd",
-            "type": "u64",
-            "attrs": [
-              "idl-type"
-            ]
-          },
-          {
             "name": "maxLamports",
             "type": "u64",
             "attrs": [
@@ -6743,6 +7844,26 @@
           {
             "name": "expectedParamsVersion",
             "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "currency",
+            "type": {
+              "defined": "Currency"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "coCreator",
+            "type": "publicKey"
+          },
+          {
+            "name": "coCreatorShareBps",
+            "type": "u16",
             "attrs": [
               "idl-type"
             ]
@@ -6836,6 +7957,15 @@
             "attrs": [
               "idl-type"
             ]
+          },
+          {
+            "name": "currency",
+            "type": {
+              "defined": "Currency"
+            },
+            "attrs": [
+              "idl-type"
+            ]
           }
         ]
       }
@@ -6921,6 +8051,13 @@
           },
           {
             "name": "expectedEntryTotal",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "maxTurboLamports",
             "type": "u64",
             "attrs": [
               "idl-type"
@@ -7077,6 +8214,13 @@
         "kind": "struct",
         "fields": [
           {
+            "name": "index",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
             "name": "picks",
             "type": {
               "array": [
@@ -7102,6 +8246,13 @@
         "fields": [
           {
             "name": "id",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "series",
             "type": "u64",
             "attrs": [
               "idl-type"
@@ -7242,6 +8393,44 @@
           },
           {
             "name": "nonce",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "currency",
+            "type": {
+              "defined": "Currency"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "FornadaLimits",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "stakeMinUsd",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "stakeMaxUsd",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "rolloverCapLamports",
             "type": "u64",
             "attrs": [
               "idl-type"
@@ -7666,6 +8855,9 @@
           },
           {
             "name": "DbcGraduated"
+          },
+          {
+            "name": "CheckinMirror"
           }
         ]
       }
@@ -7929,6 +9121,63 @@
           }
         ]
       }
+    },
+    {
+      "name": "ReserveSource",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Entry"
+          },
+          {
+            "name": "CreatorShare"
+          },
+          {
+            "name": "Prize"
+          },
+          {
+            "name": "SponsorPrize"
+          },
+          {
+            "name": "SealedFee"
+          }
+        ]
+      }
+    },
+    {
+      "name": "FornadaStatus",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Open"
+          },
+          {
+            "name": "Settled"
+          }
+        ]
+      }
+    },
+    {
+      "name": "FornadaOutcome",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Unset"
+          },
+          {
+            "name": "Winners"
+          },
+          {
+            "name": "NoWinner"
+          },
+          {
+            "name": "AllVoid"
+          }
+        ]
+      }
     }
   ],
   "errors": [
@@ -8155,7 +9404,7 @@
     {
       "code": 6044,
       "name": "ReaderKindNotOpen",
-      "msg": "Row 1: this kind does not open in this build (`StakeAtLeast` until a devnet YES is recorded; `DbcGraduated` not on mainnet)"
+      "msg": "Row 1: this kind is switched off in the config (kinds_enabled)"
     },
     {
       "code": 6045,
@@ -8190,17 +9439,17 @@
     {
       "code": 6051,
       "name": "DurationTooShort",
-      "msg": "Row 5: the deadline is less than three days away"
+      "msg": "Row 5: the campaign is shorter than the schedule's min_duration_secs"
     },
     {
       "code": 6052,
       "name": "DurationTooLong",
-      "msg": "Row 5: the deadline is more than ninety days away"
+      "msg": "Row 5: the campaign is longer than the schedule's max_duration_secs, which is set"
     },
     {
       "code": 6053,
       "name": "OpeningUsdBelowFee",
-      "msg": "Row 7: the opening pays less than the Loaf tier's price (v1: `opening_fee_usd`; a non-team signer always pays)"
+      "msg": "Retired in Sprint 24, when an opening began to pay its tier's exact price: never returned, never reused"
     },
     {
       "code": 6054,
@@ -8210,22 +9459,22 @@
     {
       "code": 6055,
       "name": "SolUsdAccountMismatch",
-      "msg": "Row 7: the SOL/USD slot is not the sponsored account of `sol_usd_feed_id`"
+      "msg": "Row 7 and every join: the SOL/USD slot is not the sponsored account of `sol_usd_feed_id`"
     },
     {
       "code": 6056,
       "name": "SolUsdStale",
-      "msg": "Row 7: the SOL/USD price is older than `max_price_age`"
+      "msg": "Row 7, a seeder or a sealed entry: the SOL/USD price is older than `max_price_age`"
     },
     {
       "code": 6057,
       "name": "SolUsdConfidenceTooWide",
-      "msg": "Row 7: the SOL/USD confidence is wider than `max_price_conf_bps`"
+      "msg": "Row 7, a seeder or a sealed entry: the SOL/USD confidence is wider than `max_price_conf_bps`"
     },
     {
       "code": 6058,
       "name": "SolUsdPriceNonPositive",
-      "msg": "Row 7: the SOL/USD price is zero or negative"
+      "msg": "Row 7, a seeder or a sealed entry: the SOL/USD price is zero or negative"
     },
     {
       "code": 6059,
@@ -8240,7 +9489,7 @@
     {
       "code": 6061,
       "name": "TooManyOpenCampaigns",
-      "msg": "Row 8: `open_campaigns` has reached `max_open_campaigns`"
+      "msg": "Retired on 2026-10-26, when the founders removed the limit on open campaigns: never returned, never reused"
     },
     {
       "code": 6062,
@@ -8320,7 +9569,7 @@
     {
       "code": 6077,
       "name": "UnusedArgumentNotZero",
-      "msg": "An argument this kind does not use is not zero (feed, direction or epoch)"
+      "msg": "An argument this kind does not use is not zero (feed, direction or epoch), or a credit opening names a co-creator before V1"
     },
     {
       "code": 6078,
@@ -8365,22 +9614,22 @@
     {
       "code": 6086,
       "name": "SolUsdWrongOwner",
-      "msg": "Row 7: the SOL/USD account is not owned by the Pyth receiver"
+      "msg": "Row 7 and every join: the SOL/USD account is not owned by the Pyth receiver"
     },
     {
       "code": 6087,
       "name": "SolUsdBadLayout",
-      "msg": "Row 7: the SOL/USD account does not have the `PriceUpdateV2` layout"
+      "msg": "Row 7 and every join: the SOL/USD account does not have the `PriceUpdateV2` layout"
     },
     {
       "code": 6088,
       "name": "SolUsdNotFullyVerified",
-      "msg": "Row 7: the SOL/USD price was not fully verified"
+      "msg": "Row 7 and every join: the SOL/USD price was not fully verified"
     },
     {
       "code": 6089,
       "name": "SolUsdWrongFeed",
-      "msg": "Row 7: the SOL/USD account holds another feed"
+      "msg": "Row 7 and every join: the SOL/USD account holds another feed"
     },
     {
       "code": 6090,
@@ -8450,7 +9699,7 @@
     {
       "code": 6109,
       "name": "CreatorShareNotDue",
-      "msg": "No creator share is due: team, one-sided, void or refund"
+      "msg": "No creator share is due: a house campaign (collect_fee takes its share for Brot), a one-sided pot, a void, a refund or a zero share"
     },
     {
       "code": 6110,
@@ -8530,7 +9779,7 @@
     {
       "code": 6128,
       "name": "RentPayerNotStored",
-      "msg": "The rent payer is not the one stored at opening"
+      "msg": "The rent payer is not the one stored: the campaign's opener, or the first granter of a credits record"
     },
     {
       "code": 6129,
@@ -8710,7 +9959,7 @@
     {
       "code": 6183,
       "name": "TierUnknown",
-      "msg": "The tier table offers no tier, more tiers than the program knows, or a non-zero slot past its count"
+      "msg": "The tier table offers no tier, more tiers than the program knows, or a non-zero slot past its count; or an opening names a tier the table does not offer"
     },
     {
       "code": 6184,
@@ -8730,7 +9979,7 @@
     {
       "code": 6187,
       "name": "ScheduleOutOfRange",
-      "msg": "A schedule value is outside its code bounds, or the section is not coherent"
+      "msg": "A schedule value is outside its code bounds, or the section is not coherent; or an opening's entries would close at or before its opening"
     },
     {
       "code": 6188,
@@ -8760,7 +10009,7 @@
     {
       "code": 6193,
       "name": "NotHouseOpener",
-      "msg": "The signer is neither the house opener nor a team key"
+      "msg": "The signer is neither the house opener nor a team key, or it is the only team key, left with no judge"
     },
     {
       "code": 6194,
@@ -8775,12 +10024,12 @@
     {
       "code": 6196,
       "name": "TeamKeyOpensHouse",
-      "msg": "A team key opens only house campaigns"
+      "msg": "A team key opens only house campaigns (house_open_campaign)"
     },
     {
       "code": 6197,
       "name": "NoCredit",
-      "msg": "The creator has no credit of this tier"
+      "msg": "The creator has no credits record, or no credit of this tier left"
     },
     {
       "code": 6198,
@@ -8815,7 +10064,7 @@
     {
       "code": 6204,
       "name": "SponsorAmountOutOfRange",
-      "msg": "The added prize is outside the sponsorship range (sponsor_min_usd to sponsor_max_usd)"
+      "msg": "The added prize is outside its range: a third party's within sponsor_min_usd to sponsor_max_usd, the creator's own from the campaign's minimum entry to US$1,000,000"
     },
     {
       "code": 6205,
@@ -8840,7 +10089,7 @@
     {
       "code": 6209,
       "name": "SponsorPrizesOpen",
-      "msg": "A prize added to this campaign is not settled yet"
+      "msg": "A prize added to this campaign is not settled yet: close waits for every PrizeSponsor"
     },
     {
       "code": 6210,
@@ -8850,7 +10099,7 @@
     {
       "code": 6211,
       "name": "SeederWindowClosed",
-      "msg": "The seeder window of this campaign has closed"
+      "msg": "The seeder window of this campaign has closed (seeder_until)"
     },
     {
       "code": 6212,
@@ -8870,27 +10119,27 @@
     {
       "code": 6215,
       "name": "VoucherExpired",
-      "msg": "The voucher has expired"
+      "msg": "The voucher has expired: it is no longer spent, only reclaimed for its loader"
     },
     {
       "code": 6216,
       "name": "VoucherNotExpired",
-      "msg": "The voucher has not expired yet"
+      "msg": "The voucher has not expired yet: until expires_at only its baker spends it"
     },
     {
       "code": 6217,
       "name": "VoucherBelowMinEntry",
-      "msg": "The voucher is below the campaign's minimum entry"
+      "msg": "The voucher holds nothing, or less than the campaign's minimum entry"
     },
     {
       "code": 6218,
       "name": "VoucherMismatch",
-      "msg": "The voucher does not belong to this baker, or its accounts do not match it"
+      "msg": "The voucher does not belong to this baker, or the loader slot is not its stored loader"
     },
     {
       "code": 6219,
       "name": "UsdcAlreadySet",
-      "msg": "The USDC mint is already set"
+      "msg": "Retired on 2026-10-29, when the founders made the USDC mint changeable: never returned, never reused"
     },
     {
       "code": 6220,
@@ -8916,6 +10165,236 @@
       "code": 6224,
       "name": "CoCreatorNotSigner",
       "msg": "The co-creator did not sign the opening"
+    },
+    {
+      "code": 6225,
+      "name": "FornadaLegCount",
+      "msg": "A Fornada takes 3 to 5 legs"
+    },
+    {
+      "code": 6226,
+      "name": "FornadaLegDuplicate",
+      "msg": "A campaign is a leg of a Fornada once"
+    },
+    {
+      "code": 6227,
+      "name": "FornadaLegNotOpen",
+      "msg": "A leg must be an open campaign whose entries have not closed"
+    },
+    {
+      "code": 6228,
+      "name": "FornadaLegsMismatch",
+      "msg": "The legs passed are not the Fornada's: its legs in its order to buy, legs it has not recorded to settle"
+    },
+    {
+      "code": 6229,
+      "name": "FornadaNotOpen",
+      "msg": "The Fornada is settled: it sells no ticket and records no leg"
+    },
+    {
+      "code": 6230,
+      "name": "FornadaTicketsClosed",
+      "msg": "The Fornada's tickets have closed, at its legs' earliest entry close"
+    },
+    {
+      "code": 6231,
+      "name": "FornadaPicksInvalid",
+      "msg": "A ticket picks YES or NO for each leg, and nothing past the legs"
+    },
+    {
+      "code": 6232,
+      "name": "FornadaStakeOutOfRange",
+      "msg": "The stake is outside the Fornada's bounds, fixed at its creation"
+    },
+    {
+      "code": 6233,
+      "name": "FornadaWhilePaused",
+      "msg": "The pause stops new Fornadas and new tickets"
+    },
+    {
+      "code": 6234,
+      "name": "FornadaLegNotFinal",
+      "msg": "A leg is not final yet: its review window or its contest is not over"
+    },
+    {
+      "code": 6235,
+      "name": "FornadaNotSettled",
+      "msg": "The Fornada is not settled yet"
+    },
+    {
+      "code": 6236,
+      "name": "FornadaTicketMismatch",
+      "msg": "The ticket does not belong to this Fornada, or the baker slot is not its baker"
+    },
+    {
+      "code": 6237,
+      "name": "FornadaTicketsOpen",
+      "msg": "A ticket of this Fornada is not settled yet: close waits for every ticket"
+    },
+    {
+      "code": 6238,
+      "name": "FornadaNextRequired",
+      "msg": "The Fornada rolls over: close needs an open Fornada of its series and that Fornada's vault"
+    },
+    {
+      "code": 6239,
+      "name": "FornadaSeriesMismatch",
+      "msg": "The next Fornada is of another series"
+    },
+    {
+      "code": 6240,
+      "name": "FornadaNextNotOpen",
+      "msg": "The next Fornada is settled: a rollover goes to a Fornada of the series still open"
+    },
+    {
+      "code": 6241,
+      "name": "FornadaNextNotExpected",
+      "msg": "A Fornada with nothing to roll over takes no next Fornada"
+    },
+    {
+      "code": 6242,
+      "name": "FornadaLegHeld",
+      "msg": "The campaign is a leg of a Fornada that has not recorded its result yet"
+    },
+    {
+      "code": 6243,
+      "name": "FornadaBooksMismatch",
+      "msg": "The Fornada's settlement does not add up to what came in"
+    },
+    {
+      "code": 6244,
+      "name": "FornadaPayoutAbovePool",
+      "msg": "The Fornada's payouts would exceed its payout pool"
+    },
+    {
+      "code": 6245,
+      "name": "FornadaNextTicketsClosed",
+      "msg": "The next Fornada's tickets have closed: a rollover goes to a Fornada still selling tickets"
+    },
+    {
+      "code": 6246,
+      "name": "FornadaNextBeforeSettle",
+      "msg": "The next Fornada was created before this one settled: a rollover goes to a later Fornada"
+    },
+    {
+      "code": 6247,
+      "name": "FornadaNextLegRecorded",
+      "msg": "The next Fornada has recorded a leg: a rollover goes to a Fornada whose legs are all still open"
+    },
+    {
+      "code": 6248,
+      "name": "FornadaRetireTooSoon",
+      "msg": "The admin routes a waiting rollover to another series only after the wait since it settled"
+    },
+    {
+      "code": 6249,
+      "name": "FeeRecipientNotAllowed",
+      "msg": "The fee recipient cannot be the fee vault, the config, the event authority or this program"
+    },
+    {
+      "code": 6250,
+      "name": "TeamActOnOwnCampaign",
+      "msg": "A key cannot judge a campaign it created: a team key's confirm, void or contest, the admin's decision"
+    },
+    {
+      "code": 6251,
+      "name": "AdminOpensNoCampaign",
+      "msg": "The admin opens no campaign: a paid, credit or house opening signed by the admin"
+    },
+    {
+      "code": 6252,
+      "name": "RoleOverlap",
+      "msg": "One key cannot hold two powers: a role key, a team key and the admin are each a key of their own"
+    },
+    {
+      "code": 6253,
+      "name": "VoucherToFeeNotExact",
+      "msg": "A settlement does not send the fee vault exactly the voucher principal its refunded parts hold"
+    },
+    {
+      "code": 6254,
+      "name": "VoucherForItsLoader",
+      "msg": "A voucher cannot be loaded for the key that loads it"
+    },
+    {
+      "code": 6255,
+      "name": "JudgeAddsNoPrize",
+      "msg": "The admin and the team keys judge campaigns, so they add no prize"
+    },
+    {
+      "code": 6256,
+      "name": "TurboPayoutOutsideShare",
+      "msg": "The Turbo paid to this entry is outside its share of the Turbo pool"
+    },
+    {
+      "code": 6257,
+      "name": "TurboRefundNotExact",
+      "msg": "The Turbo refunded to this entry is not exactly its Turbo"
+    },
+    {
+      "code": 6264,
+      "name": "TokenTailNotExpected",
+      "msg": "A money move got token accounts it does not take: a SOL move's, or more than a USDC move's tail"
+    },
+    {
+      "code": 6265,
+      "name": "UsdcMintInvalid",
+      "msg": "The USDC mint is not a classic SPL Token mint of six decimals, initialized"
+    },
+    {
+      "code": 6266,
+      "name": "CurrencyMismatch",
+      "msg": "A voucher is spent only on a campaign of its own currency"
+    },
+    {
+      "code": 6267,
+      "name": "CoCreatorNotAllowed",
+      "msg": "The co-creator cannot be the creator, a team key or the admin"
+    },
+    {
+      "code": 6268,
+      "name": "RecipientTokenUnusable",
+      "msg": "The recipient's token account cannot take this move (closed, frozen or not its own), and the move has no reserve path"
+    },
+    {
+      "code": 6269,
+      "name": "CurrencyUnknown",
+      "msg": "The currency byte names no currency"
+    },
+    {
+      "code": 6270,
+      "name": "EscrowRequired",
+      "msg": "The recipient's token account is frozen or no longer its own, and the move was not given its escrow"
+    },
+    {
+      "code": 6271,
+      "name": "EscrowRentUnavailable",
+      "msg": "The fee vault does not hold the SOL to advance an escrow's rent"
+    },
+    {
+      "code": 6272,
+      "name": "EscrowFrozen",
+      "msg": "The escrow is frozen by the mint's freeze authority: nothing moves into or out of it until it is thawed"
+    },
+    {
+      "code": 6273,
+      "name": "VoucherMintMismatch",
+      "msg": "A USDC voucher is spent only on a campaign of its own mint"
+    },
+    {
+      "code": 6285,
+      "name": "MirrorAuthorityMismatch",
+      "msg": "This record was not written by Brot's check-in mirror key"
+    },
+    {
+      "code": 6286,
+      "name": "DeadlineNotDayEnd",
+      "msg": "A check-in campaign's deadline must be the end of one of the event's days, as the mirror's record counts them"
+    },
+    {
+      "code": 6287,
+      "name": "MirrorStale",
+      "msg": "The check-in mirror has not copied mainnet recently enough to open a campaign on it"
     }
   ],
   "metadata": {

@@ -1,17 +1,19 @@
 /**
  * Purpose: one opening of a campaign as a `campaigns` row (TP §4; Sprint 08), folded from its events in `seq` order
  *          the way the program moves its account (state/transitions.rs): `CampaignOpened` sets the terms, the pot and
- *          the prize; each `EntryAdded` carries both pools after it, and a baker's first one opens that baker's
- *          `Entry` account (its `isFirst` is something else: the pot's first baker, Q3); `CampaignResolved` puts it in
- *          review with the outcome; a contest makes it `Contested`; the team's void, or the admin's `ContestClosed`
- *          with a Void decision, sets the outcome `Void` and its reason (a re-read never writes an outcome, and a
- *          Confirm keeps the stored one); `CampaignFinalized` stores the mode and moves it to `Settling`, or `Settled`
- *          when no entry was ever made; the last `EntrySettled` makes it `Settled`; `CampaignClosed` marks the account
- *          gone. `LateTallied` changes no pool: the late totals are kept apart (tally_late_joins), and the prize never
- *          changes after the opening. No row without its `CampaignOpened`: a gap is refetched first (ingest.ts).
- * Version: 0.1.2 (Sprint 23's scaffold review: `creator_is_team` from the creator against the team at the opening;
- *          0.1.1, the admin's Void through ContestClosed)
- * Sprint:  08 (indexer, API, relay and points); 14 (the admin's decision, lane L14R); 23
+ *          the prize; each join (`EntryAdded`, and since v5 `VoucherUsed`) carries both pools after it, and a baker's
+ *          first one opens that baker's `Entry` account (its `isFirst` is something else: the pot's first baker, Q3);
+ *          `CampaignResolved` puts it in review with the outcome; a contest makes it `Contested`; the team's void, or
+ *          the admin's `ContestClosed` with a Void decision, sets the outcome `Void` and its reason (a re-read never
+ *          writes an outcome, and a Confirm keeps the stored one); `CampaignFinalized` stores the mode and moves it to
+ *          `Settling`, or `Settled` when no entry was ever made; the last `EntrySettled` makes it `Settled`; a
+ *          creator's `CampaignCancelled` makes it `Settled` through the Refund snapshot, Void for `CreatorCancelled`
+ *          (spec 1.0 §5.10); `CampaignClosed` marks the account gone. `LateTallied` changes no pool: the late totals
+ *          are kept apart. The v5 terms and totals are campaign-row-v5.ts's. No row without its `CampaignOpened`: a
+ *          gap is refetched first (ingest.ts).
+ * Version: 0.2.1 (Sprint 33: the opening's prize adds kept for the split of a settlement; 0.2.0, Sprint 31: the v5
+ *          terms and totals, the voucher join, the cancel; 0.1.2, Sprint 23's review: `creator_is_team` at the opening)
+ * Sprint:  08 (indexer, API, relay and points); 14 (the admin's decision, lane L14R); 23; 31 (indexer v3); 33
  */
 import {
   ContestDecision,
@@ -25,7 +27,9 @@ import {
   type DecodedEvent,
 } from "@brot/sdk/read";
 
-export type CampaignRow = {
+import { applyV5, CANCELLED, v5Opened, type CampaignRowV5, type PrizeParts } from "./campaign-row-v5";
+
+export type CampaignRow = CampaignRowV5 & {
   address: string;
   opening: number;
   id: string;
@@ -36,6 +40,7 @@ export type CampaignRow = {
   target: string;
   epoch: string;
   creator: string;
+  /** Opened by the team: a house opening, or a creator on the team at its `CampaignOpened` (team-at.ts). */
   creator_is_team: number;
   creator_share_bps: number;
   template_version: number;
@@ -82,6 +87,7 @@ export function campaignRow(
   if (!first || first.name !== "CampaignOpened") return null;
   const o = first.data;
   const row: CampaignRow = {
+    ...v5Opened(o),
     address,
     opening,
     id: o.id.toString(),
@@ -122,8 +128,10 @@ export function campaignRow(
     rank: null,
   };
   const bakers = new Set<string>();
+  const prizes: PrizeParts = new Map();
   for (const event of events.slice(1)) {
     apply(row, event, bakers);
+    if (applyV5(row, event, prizes)) Object.assign(row, CANCELLED);
     row.last_seq = Number((event.data as { seq: bigint }).seq);
     row.updated_slot = Number(event.slot);
   }
@@ -134,6 +142,7 @@ export function campaignRow(
 function apply(row: CampaignRow, event: DecodedEvent, bakers: Set<string>): void {
   switch (event.name) {
     case "EntryAdded":
+    case "VoucherUsed":
       row.pool_yes = event.data.poolYes.toString();
       row.pool_no = event.data.poolNo.toString();
       if (!bakers.has(event.data.baker)) row.entries_open += 1;

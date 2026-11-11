@@ -21,6 +21,7 @@
   --yes-bg: #1c3a30; --yes-fg: #a6ffcf; --yes-bar: #2fb886;
   --no-bg: #402530; --no-fg: #ff9a7a; --no-bar: #e8704f;
   --prize-bar: #eea546;
+  --sponsor-bar: #f7cd8f;
   /* The five public states (P1 §3.1) and the contested stage. Text on its own chip, never colour alone. */
   --st-open-bg: #3a2a14; --st-open-fg: #f7cd8f;
   --st-closed-bg: #263041; --st-closed-fg: #d9d1c1;
@@ -70,6 +71,7 @@
   --yes-bg: #dcefdc; --yes-fg: #1c5a3f; --yes-bar: #287a53;
   --no-bg: #f6dcd0; --no-fg: #a32e17; --no-bar: #c8502e;
   --prize-bar: #d98a2b;
+  --sponsor-bar: #8a5a12;
   --st-open-bg: #f9e2c2; --st-open-fg: #7a3212;
   --st-closed-bg: #efe2c8; --st-closed-fg: #3d3328;
   --st-review-bg: #f8e9bf; --st-review-fg: #6b4400;

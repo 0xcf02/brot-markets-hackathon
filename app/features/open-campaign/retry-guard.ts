@@ -1,15 +1,15 @@
 /**
  * Purpose: the opening's retry guard (T17, A-9; TP §3.4.10 row 10). The campaign's id is a random u64 drawn once per
  *          page and saved in this browser just before the wallet gets the transaction; every rebuilt transaction reuses
- *          it, so a second send fails on the existing `Campaign` (`AlreadyInitialized`) instead of charging US$500
+ *          it, so a second send fails on the existing `Campaign` (`AlreadyInitialized`) instead of charging the tier
  *          twice. On a return without an answer the record says what to wait for: the opening landed once the campaign
  *          at its id exists with this wallet as creator; it can no longer land once the finalized block height passed
  *          the deadline with no campaign there; until then, wait. Nothing is written before the hand-off; a refusal in
  *          the wallet deletes the record at once, a landed opening too; a failed or expired one is kept, so trying
  *          again reuses its id, and every record goes a day after it was saved (the legal review of Sprint 19, M6).
- * Version: 0.2.1 (the legal review: written at the hand-off only, pruned after a day whatever its state; an
- *          unreadable record no longer stops the clean-up)
- * Sprint:  19 (site: open a campaign)
+ * Version: 0.2.2 (Sprint 34: the tier's price, not US$500; 0.2.1, the legal review: written at the hand-off only,
+ *          pruned after a day whatever its state; an unreadable record no longer stops the clean-up)
+ * Sprint:  19 (site: open a campaign); 34
  *
  * The store is entry/retry-guard.ts's: this page's memory, mirrored to localStorage when the browser allows it. Nothing
  * here leaves the browser; a record is deleted a day after it was saved (`pruneSettledOpenings`, when the box loads).

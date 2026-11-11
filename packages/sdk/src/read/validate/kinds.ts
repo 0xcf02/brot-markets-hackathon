@@ -1,9 +1,9 @@
 /**
- * Purpose: rows 2 and 3 of TP 3.4.10 (and the epoch kinds' part of row 5) for each of the six kinds:
+ * Purpose: rows 2 and 3 of TP 3.4.10 (and the epoch kinds' part of row 5) for each of the seven kinds:
  *          the metric account fits the kind and the target is neither met nor too close, refused with
  *          the program's errors in the program's order. Mirrors each reader's `validate_at_creation`
  *          (programs/brot-markets/src/readers/*.rs).
- * Version: 0.1.1 (the sixth kind, `DbcGraduated`, and the curve config it reads)
+ * Version: 0.1.2 (the seventh kind, `CheckinMirror`; 0.1.1: the sixth, `DbcGraduated`, and its curve config)
  * Sprint:  05 (SDK)
  */
 import { refuse } from "../errors";
@@ -14,6 +14,7 @@ import { curveGraduated, readCurveConfig, readCurvePool } from "../chain/dbc";
 import { checkEpochForOpening, type EpochSchedule } from "../chain/epoch";
 import { checkFreshAndTight, checkPriceTarget, minDistance, postedWithin } from "../chain/price-rules";
 import { readPriceUpdate } from "../chain/price-update";
+import { CHECKIN_MIRROR_MAX_LAG_SECONDS, readMirrorDay } from "../chain/checkin-mirror";
 
 /** What a reader is handed at opening (`CreationContext`). */
 export type KindContext = {
@@ -58,6 +59,9 @@ export function validateKind(ctx: KindContext): number {
       return 0;
     case ReaderKind.DbcGraduated:
       validateGraduation(ctx);
+      return 0;
+    case ReaderKind.CheckinMirror:
+      validateMirror(ctx);
       return 0;
     default:
       return refuse("UnknownReaderKind");
@@ -129,4 +133,16 @@ function validateGraduation(ctx: KindContext): void {
   if (curveGraduated(pool)) refuse("TargetAlreadyTouched");
   const missing = config.threshold - pool.quoteReserve;
   if (missing < minDistance(config.threshold, MIN_DISTANCE_BPS.dbc)) refuse("TargetTooClose");
+}
+
+/**
+ * `checkin_mirror::validate_at_creation` (devnet only; the mainnet build refuses it with `ReaderKindNotOpen`, which a
+ * devnet client never meets): the record and the day the deadline closes, a copy at most 15 minutes old, a target of
+ * 1 to 65,535 people, still above the day's count.
+ */
+function validateMirror(ctx: KindContext): void {
+  const day = readMirrorDay(ctx.metric.owner, ctx.metric.data, ctx.deadlineAt);
+  if (ctx.clock.unixTimestamp - day.observedUnix > CHECKIN_MIRROR_MAX_LAG_SECONDS) refuse("MirrorStale");
+  if (ctx.target < 1n || ctx.target > 65_535n) refuse("TargetUnreachable");
+  if (BigInt(day.count) >= ctx.target) refuse("TargetAlreadyTouched");
 }

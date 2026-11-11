@@ -2,12 +2,13 @@
  * Purpose: what the summary says for a contest's opening or escalation, its re-read and the admin's stage-2 decision
  *          (Sprint 14), from the bytes signed and, when the screen read it, the campaign: which of the team's two acts
  *          the call's byte names (S1, D2), when a matching re-read may pay, the decision, its reason, and where the
- *          10% opening fee goes. A house-failure void refunds the fee only once an entry landed (with no entry,
- *          founder answer 8 keeps it): the summary states the branch the program will take when it knows the campaign,
- *          and the rule when it does not (review fix F6). A re-read names a proof only when one is offered (F9).
- * Version: 0.3.1 (Sprint 23's scaffold review: `CreatorCancelled` refused as a signed reason; 0.3.0, the act from the
- *          signed byte, the second review's S1; D2: stage 1's 24 hours and the escalation)
- * Sprint:  14 (lane L14B, review fixes F6 and F9; D2; the second review's S1); 23
+ *          10% opening fee goes. A house-failure void refunds the fee, entries or none (Sprint 35's fix round, F-02):
+ *          the summary states the branch the program will take when it knows the campaign, and the rule when it
+ *          does not (review fix F6). A re-read names a proof only when one is offered (F9).
+ * Version: 0.3.2 (Sprint 35's fix round: a house-failure void refunds the fee with no entry too; 0.3.1, Sprint 23's
+ *          scaffold review: `CreatorCancelled` refused as a signed reason; 0.3.0, the act from the signed byte, the
+ *          second review's S1; D2: stage 1's 24 hours and the escalation)
+ * Sprint:  14 (lane L14B, review fixes F6 and F9; D2; the second review's S1); 23; 35
  */
 import type { Instruction } from "@solana/kit";
 
@@ -37,16 +38,13 @@ const HOUSE_FAILURES: readonly VoidReason[] = [VoidReason.MissedWindow, VoidReas
 
 /**
  * What a void with `reason` returns, as the program's `opener_return` decides it: an outside cause keeps the fee; a
- * house failure refunds it when an entry landed (`firstBaker` set) and keeps it when none did.
+ * house failure refunds it, whether an entry landed or not (Sprint 35's fix round, F-02; spec I5′).
  */
 function voidReturns(reason: VoidReason, stored: Campaign | undefined): string {
   const all = "every entry and the prize go back";
   if (!HOUSE_FAILURES.includes(reason)) return `${all}, and the 10% opening fee stays with Brot`;
-  if (stored === undefined) {
-    return `${all}, and the 10% opening fee goes back to whoever opened if any entry landed (with no entry, Brot keeps it)`;
-  }
-  if (stored.firstBaker === SYSTEM_PROGRAM_ID)
-    return "the prize goes back, and with no entry in the pot Brot keeps the 10% opening fee";
+  if (stored !== undefined && stored.firstBaker === SYSTEM_PROGRAM_ID)
+    return "the prize and the 10% opening fee go back to whoever opened (no entry is in the pot)";
   return `${all}, and the 10% opening fee goes back to whoever opened`;
 }
 

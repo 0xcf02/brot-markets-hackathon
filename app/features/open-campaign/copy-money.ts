@@ -4,8 +4,9 @@
  *          notices said before paying and before signing (the devnet line, where the prize goes, what devnet does not
  *          send by itself, the no-entry rule, no taking it back), the box's button, and what the box stops on its own
  *          before the program would. Split from copy.ts in the Sprint 19 reviews.
- * Version: 0.1.0
- * Sprint:  19 (site: open a campaign)
+ * Version: 0.2.0 (Sprint 34: no fixed rate in the notices, a tier to pick; 0.1.1, Sprint 24's review: the tier's
+ *          split in the labels, the marker's rent)
+ * Sprint:  19 (site: open a campaign); 34
  */
 import type { TargetUnit } from "./kinds";
 
@@ -15,17 +16,18 @@ export const MONEY = {
   opening: "Opening",
   notPriced: "Not priced yet",
   notPricedNote: "Priced from Pyth's SOL/USD once the amount is set and the price is fresh",
-  prize: "Prize in the pot (90%)",
+  prize: (pct: string) => `Prize in the pot (${pct})`,
   prizeNote:
     "On no side. When the pot splits, it goes to the side that was right. It comes back to you only if nobody enters, the pot is refunded (one side only, or a losing side too small to pay the fees) or the campaign is voided",
-  fee: "Opening fee (10%)",
+  fee: (pct: string) => `Opening fee (${pct})`,
   feeNote:
-    "Held until the campaign settles. It comes back only when a void is Brot's fault (a reading Brot's service missed, or a cause the team records), and never on a campaign with no entry",
+    "Held until the campaign settles. It comes back only when a void is Brot's fault (a reading Brot's service missed, or a cause the team records), whether or not anyone entered",
   most: "Most you'll pay",
   mostNote:
     "The quote plus 1% for price moves. Past it the program refuses the opening and takes no opening payment; a transaction that was sent still pays its network fee",
   rent: "Account rent",
-  rentNote: "For the campaign and its vault; returned to you when the campaign is closed after its payouts",
+  rentNote:
+    "For the campaign, its vault and its question marker; returned to you when the campaign is closed after its payouts",
   network: "Network fee",
   total: "Total now",
   atMost: (sol: string) => `At most ${sol} SOL`,
@@ -41,7 +43,7 @@ export const MONEY = {
 
 /** Before paying (Sprint 12's copy review; TP §3.4.10 "A campaign with no entries"): said next to the price. */
 export const NO_ENTRY_RULE =
-  "If the campaign ends with no entry at all, the prize comes back to you and Brot keeps the 10% opening fee, even when Brot's service caused a void.";
+  "If the campaign ends with no entry at all, the prize comes back to you; Brot keeps the opening fee unless the campaign was voided for Brot's fault, when it comes back too.";
 /** The opening is a commitment: there is no early exit for a prize either (P1 §3.10). */
 export const NO_TAKE_BACK = "The opening can't be taken back: the prize stays in the pot until the campaign ends.";
 /** The legal review (M1): the box's own devnet line, said where the price is, and in the sheet before signing. */
@@ -54,9 +56,10 @@ export const OPEN_DEVNET_TEAM =
 export const PRIZE_FATE =
   "When the pot splits, the prize goes to the side that was right. It comes back to you only if nobody enters, the pot is refunded (one side only, or a losing side too small to pay the fees) or the campaign is voided.";
 export const RETURNS_DEVNET =
-  "On devnet, what comes back to you (the prize, the rent, your 1%) is not sent automatically yet, and no time is promised.";
+  "After the campaign settles, Brot's service sends what comes back to you (the prize, the rent, your creator share), and anyone can send it too (a payout your wallet cannot hold yet waits for you to receive it); no time is promised.";
 /** The copy review (M6): a team key's opening has no prize and no share; only its rent comes back. */
-export const RETURNS_DEVNET_TEAM = "On devnet, the rent is not sent back automatically yet, and no time is promised.";
+export const RETURNS_DEVNET_TEAM =
+  "After the campaign settles, Brot's service sends the rent back, and anyone can send it too; no time is promised.";
 
 export const TEAM = {
   note: "Team key: this opening is free, with no prize and no creator share. A launch partner's campaign is linked to the partner by Brot's team, apart from this box.",
@@ -88,7 +91,7 @@ export const ISSUES = {
     "Pick a deadline at least 3 days and 10 minutes from now, so the transaction can still land inside the 3-day rule.",
     "Deadline too soon",
   ],
-  usd: ["Enter a whole number of US$, at least 500.", "At least US$500"],
+  usd: ["Pick the campaign's tier: Loaf, Batch or Bakery.", "Pick a tier"],
   site: ["Openings are off on this site right now. Campaigns already open are not affected.", "Openings off here"],
   balance: ["", "Not enough SOL"],
 } as const;

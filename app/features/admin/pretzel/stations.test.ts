@@ -22,6 +22,7 @@ const PRETZEL = { url: "http://127.0.0.1:4300", token: "p".repeat(40) };
 const S: AdminSettings = {
   ...{ secret: "s".repeat(48), origin: "https://brot.markets", secure: true, basePath: "/dev0x", chain: "devnet" },
   ...{ indexer: null, bot: null, brioche: null, pretzel: PRETZEL, vitrine: null, roles: new Map([[WALLET, "CTO"]]) },
+  ledger: null,
 };
 const ID = "00000000-0000-4000-8000-0000000000a1";
 const ARTIFACT = {

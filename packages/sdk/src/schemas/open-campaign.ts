@@ -3,8 +3,8 @@
  *          the SDK, the site, the app and the preview: what a creator may choose, per kind, as JSON-safe
  *          strings, and its conversion to the SDK's `OpenArgs`. No field carries text (D-j); the fees,
  *          the share, the price and the template are the program's, never the input's.
- * Version: 0.1.1 (the sixth kind: `DbcGraduated` names its pool, and its target is the curve's threshold)
- * Sprint:  05 (SDK); the read API's schemas join in Sprint 08
+ * Version: 0.2.0 (Sprint 24: the tier in place of the US$; 0.1.1, the sixth kind's pool and threshold)
+ * Sprint:  05 (SDK); the read API's schemas join in Sprint 08; 24
  *
  * Its own entry point, `@brot/sdk/schemas`, so `read` and `tx` stay free of zod: zod 4's ESM build uses
  * `export * as`, which React Native 0.87.1's Babel preset does not transform (Expo's preset does, through
@@ -20,7 +20,7 @@ import { address } from "@solana/kit";
 import { z } from "zod";
 
 import { hexToBytes } from "../read/bytes";
-import { Direction, ReaderKind } from "../read/constants";
+import { Direction, ReaderKind, Tier } from "../read/constants";
 import { I128_MAX, I128_MIN, I64_MAX, U64_MAX } from "../read/math/integers";
 import type { OpenArgs } from "../read/validate/open-rules";
 
@@ -75,6 +75,8 @@ export const OpenCampaignParams = z.discriminatedUnion("kind", [
     })
     .strict(),
   z.object({ kind: z.literal("DbcGraduated"), pool: Base58, deadlineAt: UnixSeconds }).strict(),
+  /** The check-in mirror (devnet only): the record, the end of the day asked about, a count of people. */
+  z.object({ kind: z.literal("CheckinMirror"), record: Base58, target: I128String, deadlineAt: UnixSeconds }).strict(),
 ]);
 
 export const OpenCampaignInput = z
@@ -82,8 +84,8 @@ export const OpenCampaignInput = z
     /** Drawn once by the client and saved before signing: the retry guard (T17). */
     id: U64String,
     params: OpenCampaignParams,
-    /** Whole US$; absent for a team key's free opening (P-3). */
-    openingUsd: U64String.optional(),
+    /** The tier paid at its exact price (V5-PROGRAM-SPEC section 5.1); absent for a team key's free opening (P-3). */
+    tier: z.enum(["Loaf", "Batch", "Bakery"]).optional(),
     /** The bound the creator signs (T25); absent when nothing is paid. */
     maxLamports: U64String.optional(),
   })
@@ -104,18 +106,20 @@ export function toOpenArgs(input: OpenCampaignInput, expectedParamsVersion: numb
         ? p.pool
         : p.kind === "StakeAtLeast"
           ? p.voteAccount
-          : null;
+          : p.kind === "CheckinMirror"
+            ? p.record
+            : null;
   if (p.kind === "DbcGraduated" && curveThreshold === undefined) {
     throw new RangeError("DbcGraduated takes the curve's threshold as its target");
   }
   const args: OpenArgs = {
     id: BigInt(input.id),
+    tier: input.tier === undefined ? Tier.None : Tier[input.tier],
     kind: ReaderKind[p.kind],
     direction: p.kind === "PriceTouch" && p.direction === "below" ? Direction.Below : Direction.Above,
     feedId: p.kind === "PriceTouch" ? hexToBytes(p.feedId) : new Uint8Array(32),
     target: p.kind === "DbcGraduated" ? (curveThreshold as bigint) : BigInt(p.target),
     deadlineAt: BigInt(p.deadlineAt),
-    openingUsd: BigInt(input.openingUsd ?? "0"),
     maxLamports: BigInt(input.maxLamports ?? "0"),
     epoch: "epoch" in p ? BigInt(p.epoch) : 0n,
     expectedParamsVersion,

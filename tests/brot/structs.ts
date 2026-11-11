@@ -124,19 +124,25 @@ export const SET_FEE_RECIPIENT_ARGS: Layout = [["fee_recipient", "pubkey"]];
 export const TRANSFER_ADMIN_ARGS: Layout = [["new_admin", "pubkey"]];
 export const OPEN_CAMPAIGN_ARGS: Layout = [
   ["id", "u64"],
+  ["tier", "u8"],
   ["kind", "u8"],
   ["direction", "u8"],
   ["feed_id", { bytes: 32 }],
   ["target", "i128"],
   ["deadline_at", "i64"],
-  ["opening_usd", "u64"],
   ["max_lamports", "u64"],
   ["epoch", "u64"],
   ["expected_params_version", "u32"],
+  // Sprint 29 (V1): the currency, the co-creator and its split, appended.
+  ["currency", "u8"],
+  ["co_creator", "pubkey"],
+  ["co_creator_share_bps", "u16"],
 ];
 export const JOIN_CAMPAIGN_ARGS: Layout = [
   ["side", "u8"],
   ["amount", "u64"],
   ["min_return_bps", "u32"],
   ["expected_entry_total", "u64"],
+  // Sprint 28: the signed Turbo bound, appended.
+  ["max_turbo_lamports", "u64"],
 ];

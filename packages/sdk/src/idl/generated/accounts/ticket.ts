@@ -15,10 +15,18 @@ import {
   fetchEncodedAccounts,
   fixDecoderSize,
   fixEncoderSize,
+  getAddressDecoder,
+  getAddressEncoder,
   getBytesDecoder,
   getBytesEncoder,
+  getI64Decoder,
+  getI64Encoder,
   getStructDecoder,
   getStructEncoder,
+  getU32Decoder,
+  getU32Encoder,
+  getU64Decoder,
+  getU64Encoder,
   getU8Decoder,
   getU8Encoder,
   type Account,
@@ -34,9 +42,33 @@ import {
   type ReadonlyUint8Array,
 } from "@solana/kit";
 
-export type Ticket = { tag: number; version: number; bump: number; reserved: ReadonlyUint8Array };
+export type Ticket = {
+  tag: number;
+  version: number;
+  bump: number;
+  combo: number;
+  picks: ReadonlyUint8Array;
+  index: number;
+  fornada: Address;
+  baker: Address;
+  stake: bigint;
+  boughtAt: bigint;
+  reserved: ReadonlyUint8Array;
+};
 
-export type TicketArgs = Ticket;
+export type TicketArgs = {
+  tag: number;
+  version: number;
+  bump: number;
+  combo: number;
+  picks: ReadonlyUint8Array;
+  index: number;
+  fornada: Address;
+  baker: Address;
+  stake: number | bigint;
+  boughtAt: number | bigint;
+  reserved: ReadonlyUint8Array;
+};
 
 /** Gets the encoder for {@link TicketArgs} account data. */
 export function getTicketEncoder(): FixedSizeEncoder<TicketArgs> {
@@ -44,7 +76,14 @@ export function getTicketEncoder(): FixedSizeEncoder<TicketArgs> {
     ["tag", getU8Encoder()],
     ["version", getU8Encoder()],
     ["bump", getU8Encoder()],
-    ["reserved", fixEncoderSize(getBytesEncoder(), 125)],
+    ["combo", getU8Encoder()],
+    ["picks", fixEncoderSize(getBytesEncoder(), 5)],
+    ["index", getU32Encoder()],
+    ["fornada", getAddressEncoder()],
+    ["baker", getAddressEncoder()],
+    ["stake", getU64Encoder()],
+    ["boughtAt", getI64Encoder()],
+    ["reserved", fixEncoderSize(getBytesEncoder(), 35)],
   ]);
 }
 
@@ -54,7 +93,14 @@ export function getTicketDecoder(): FixedSizeDecoder<Ticket> {
     ["tag", getU8Decoder()],
     ["version", getU8Decoder()],
     ["bump", getU8Decoder()],
-    ["reserved", fixDecoderSize(getBytesDecoder(), 125)],
+    ["combo", getU8Decoder()],
+    ["picks", fixDecoderSize(getBytesDecoder(), 5)],
+    ["index", getU32Decoder()],
+    ["fornada", getAddressDecoder()],
+    ["baker", getAddressDecoder()],
+    ["stake", getU64Decoder()],
+    ["boughtAt", getI64Decoder()],
+    ["reserved", fixDecoderSize(getBytesDecoder(), 35)],
   ]);
 }
 

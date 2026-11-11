@@ -7,11 +7,11 @@
  *          the leaderboard; since Sprint 19, the creation box's preview (the creator notice on a burn campaign and not on
  *          a price one, with who else can move the number, the no-entry rule, no taking it back) and its review sheet of
  *          prepared openings (every notice before signing; the creator's on a burn and not on a price; a team key's free
- *          opening without the prize's). No notice
- *          promises an automatic payout or a time. The web smoke checks the same on the built site.
+ *          opening is no longer prepared since Sprint 25, which refuses it). No notice promises an automatic payout or a
+ *          time. The web smoke checks the same on the built site.
  *          Filter: `bun test tests/ -t "every mandatory notice is on its screen"`.
- * Version: 0.3.0 (Sprint 19: the creation box and its review sheet)
- * Sprint:  13 (site: ranking, notices and copy); 19
+ * Version: 0.3.1 (Sprint 25: no team key's sheet; 0.3.0, Sprint 19: the creation box and its review sheet)
+ * Sprint:  13 (site: ranking, notices and copy); 19; 25
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -22,7 +22,6 @@ import { MANDATORY_NOTICES } from "../../app/features/notices/registry";
 import { loadCampaignPage, type PageData } from "../../app/features/campaign-page/load";
 import { proofOf } from "../../app/features/campaign-page/proof";
 import { PREVIEW } from "../../app/features/open-campaign/copy";
-import { OPEN_DEVNET_TEAM, RETURNS_DEVNET_TEAM } from "../../app/features/open-campaign/copy-money";
 import { EMPTY_DRAFT } from "../../app/features/open-campaign/draft";
 import { previewFacts } from "../../app/features/open-campaign/preview";
 import { prepareOpening } from "../../app/features/open-campaign/submit";
@@ -107,7 +106,9 @@ describe("every mandatory notice is on its screen", () => {
     const html = render(C.EntryNotices, { feeBps: 1_000, creatorShareBps: 100, oneSidedFeeBps: 100, large: null });
     for (const id of ["lock", "estimate", "fee", "one-sided"])
       expect(`${id}: ${html.includes(notice(id))}`).toBe(`${id}: true`);
-    expect(notice("lock")).toEndWith("on devnet that is not automatic yet, and no time is promised.");
+    expect(notice("lock")).toEndWith(
+      "Brot's service sends them after the review window, and anyone can send them too, with no time promised.",
+    );
   });
 
   test("the creator notice on a burn campaign's page, and not on a price campaign's", async () => {
@@ -158,35 +159,28 @@ describe("every mandatory notice is on its screen", () => {
     for (const id of ["no-entry", "no-take-back"]) expect(`${id}: ${burn.includes(notice(id))}`).toBe(`${id}: true`);
   });
 
-  test("the review sheet: every notice before signing, the creator's on a burn; a team key's drops the prize's", async () => {
+  test("the review sheet: every notice before signing, the creator's on a burn", async () => {
     const rpc = createSolanaRpc(chain.url);
     const mint = await anyAddress();
     R.setRawAccount(w.client, mint, R.mintBytes({ supply: 1_000_000n, mintAuthority: null }), P.SPL_TOKEN_PROGRAM_ID);
     const btc = { feedId: bytesToHex(P.BTC_USD_FEED_ID), target: (BTC_PRICE * 11n) / 10n };
-    const sheet = async (creator: string, openingUsd: bigint, burn = false) => {
+    const sheet = async (creator: string, tier: number, burn = false) => {
       const deadlineAt = now(w.client) + 7n * P.DAY;
       const choice = burn
-        ? { kind: P.ReaderKind.SupplyAtMost, metricAccount: mint, target: 900_000n, deadlineAt, openingUsd }
-        : { kind: P.ReaderKind.PriceTouch, ...btc, deadlineAt, openingUsd };
+        ? { kind: P.ReaderKind.SupplyAtMost, metricAccount: mint, target: 900_000n, deadlineAt, tier }
+        : { kind: P.ReaderKind.PriceTouch, ...btc, deadlineAt, tier };
       const prepared = ready(await prepareOpening({ rpc, creator, choice, id: newId() }));
       const metric = burn ? mint : P.BTC_USD_ACCOUNT;
       const props = { ready: prepared, choice, metric, names: [], persists: true, refreshed: false };
       return render(C.OpenReview, { ...props, onBack: () => undefined, onSign: () => undefined });
     };
-    const paid = await sheet(w.creator.address, 500n);
+    const paid = await sheet(w.creator.address, P.Tier.Loaf);
     const ids = ["devnet-opening", "prize-fate", "no-take-back", "no-entry", "returns-devnet", "public-opening"];
     for (const id of ids) expect(`${id}: ${paid.includes(notice(id))}`).toBe(`${id}: true`);
     expect(paid).not.toContain(notice("creator"));
-    const burn = await sheet(w.creator.address, 500n, true);
+    const burn = await sheet(w.creator.address, P.Tier.Loaf, true);
     expect(burn).toContain(notice("creator-opening"));
     expect(burn).toContain(PREVIEW.othersCanPush.burn);
-    const free = await sheet(w.team.address, 0n);
-    for (const id of ["prize-fate", "no-take-back", "no-entry", "returns-devnet"])
-      expect(`${id}: ${free.includes(notice(id))}`).toBe(`${id}: false`);
-    for (const id of ["devnet-opening", "public-opening"])
-      expect(`${id}: ${free.includes(notice(id))}`).toBe(`${id}: ${id === "public-opening"}`);
-    expect(free).toContain(RETURNS_DEVNET_TEAM);
-    expect(free).toContain(OPEN_DEVNET_TEAM);
   });
 
   test("How it works says BP-5's line; the leaderboard says what points are worth (L-09)", () => {

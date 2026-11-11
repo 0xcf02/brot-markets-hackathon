@@ -8,15 +8,19 @@
  *          after the alerter's de-duplication window while the condition lasts.
  *          Since Sprints 14 and 15: a contest opened (each stage), a stage 2 near its deadline, and a sponsor's sealed
  *          fee still open on a finalized campaign a cycle after the keeper first saw it.
- * Version: 0.2.0 (Sprints 14 and 15: the contest's alerts; the sealed fee left open)
- * Sprint:  07 carry-over (Sprint 07 DoD: liveness alerts; Sprint 16 DoD: exposure, team openings, 80%); 14, 15
+ *          Since Sprint 33's fix round, the house schedule's test of an opening (house-expected.ts) for the team
+ *          opening alert. Since Sprint 37, the escrows' rent in the fee vault (usdc-fee-vault-watch.ts).
+ * Version: 0.2.2 (Sprint 37: `escrow_rent_low`; 0.2.1, Sprint 33: the schedule's test; 0.2.0, the contest's alerts)
+ * Sprint:  07 carry-over (Sprint 07 DoD: liveness alerts; Sprint 16 DoD: exposure, team openings, 80%); 14, 15; 33; 37
  */
 import { Status, type Campaign } from "@brot/sdk/read";
 
 import type { Alerter } from "./alert";
+import type { OpenCampaign } from "./campaigns";
 import type { ChainView } from "./chain";
 import type { AttemptResult } from "./resolve";
-import { closable, settlementDue, shareDue } from "./settle-plan";
+import { closable, settlementDue, shareDue, shareOpen } from "./settle-plan";
+import { escrowRentLow } from "./usdc-fee-vault-watch";
 import {
   contestsOpened,
   exposureHigh,
@@ -39,7 +43,7 @@ export const DEFAULT_IDLE: IdleLimits = { resolvableMs: 10 * 60_000, settlingMs:
 export function hasSettlementWork(c: Campaign, now: bigint): boolean {
   if (!settlementDue(c, now)) return false;
   if (c.status !== Status.Settled) return true; // an ended window (tally, finalize) or open entries
-  return closable(c) || !c.feeCollected || !c.prizeSettled || (!c.creatorShareSettled && shareDue(c));
+  return closable(c) || !c.feeCollected || !c.prizeSettled || (shareOpen(c) && shareDue(c));
 }
 
 /** Everything a settlement step changes; `event_seq` alone misses a reserved share (it emits no event). */
@@ -53,6 +57,8 @@ const fingerprint = (c: Campaign) =>
     c.prizeSettled,
     c.creatorShareSettled,
     c.creatorShareReserved,
+    c.coCreatorShareSettled,
+    c.coCreatorShareReserved,
     c.sealedFeesOpen,
     c.contestStage,
   ].join(":");
@@ -66,6 +72,8 @@ export function createChainWatch(
   thresholds: WatchThresholds,
   idle: IdleLimits = DEFAULT_IDLE,
   wall: () => number = Date.now,
+  /** The house schedule's test of an opening (house-expected.ts); null: the house opener's are all unexpected. */
+  scheduled: ((openings: readonly OpenCampaign[]) => ReadonlySet<string>) | null = null,
 ): ChainWatch {
   const resolvableSince = new Map<string, number>();
   const settling = new Map<string, { print: string; since: number }>();
@@ -127,13 +135,14 @@ export function createChainWatch(
         exposureHigh(exposureOf(view.vaults), view.campaigns.length, thresholds),
         openingsPerHour(view.campaigns, now, thresholds),
         solUsdStale(view.solUsd, view.config, now),
-        ...teamOpenings(view.campaigns, now, thresholds, view.config),
+        ...teamOpenings(view.campaigns, now, thresholds, view.config, scheduled),
         ...metLateNo(view.campaigns),
         ...reservedCreditsOld(view.campaigns, now, thresholds),
         ...contestsOpened(view.campaigns),
         ...stage2Ending(view.campaigns, now),
         ...sealedFindings(view),
         ...idleFindings(view, attempts, keeperSettles),
+        escrowRentLow(view.feeVault, view.config, view.rents),
       ];
       const emitted: Finding[] = [];
       for (const finding of rules) {

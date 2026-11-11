@@ -1,8 +1,9 @@
 /**
  * Purpose: who reads what: the investor deck slide by slide, with how many leads reached each and the slide after
  *          which the most people left (marked in words), and the profiles leads gave on /welcome, as plain bars. The
- *          category and text tables sit here too, so the "why" of the best tiles is one look away.
- * Version: 0.1.0
+ *          category and text tables sit here too, so the "why" of the best tiles is one look away, with a "People"
+ *          column beside open and click: the share whose browser ran /welcome, since link scanners click too.
+ * Version: 0.2.0 (2026-11-03: the People column)
  * Sprint:  Vitrine, the outreach dashboard (2026-11-02)
  */
 import { Card } from "@/components/ui/card";
@@ -40,6 +41,9 @@ function Rates({ title, rows }: { title: string; rows: Rate[] }) {
           <th className="font-medium">Sent</th>
           <th className="font-medium">Open</th>
           <th className="font-medium">Click</th>
+          <th className="font-medium" title="their browser ran /welcome">
+            People
+          </th>
         </tr>
       </thead>
       <tbody>
@@ -49,6 +53,7 @@ function Rates({ title, rows }: { title: string; rows: Rate[] }) {
             <td>{whole(r.sent)}</td>
             <td>{pct(r.openRate)}</td>
             <td>{pct(r.clickRate)}</td>
+            <td>{pct(r.peopleRate)}</td>
           </tr>
         ))}
       </tbody>
