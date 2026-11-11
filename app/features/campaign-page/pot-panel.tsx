@@ -4,7 +4,8 @@
  *          of entries, and the note an empty or one-sided pot needs. The wallet's own entry moved to payout-panel.tsx
  *          (Sprint 12).
  *          Since Sprint 34 the added prizes' pot parts count in the pot, said apart.
- * Version: 0.3.1 (Sprint 37b: in the campaign's currency; 0.3.0, Sprint 34: the added prizes)
+ * Version: 0.3.2 (2026-11-10: the added prizes in the bar, with their swatch; 0.3.1, Sprint 37b: in the campaign's
+ *          currency; 0.3.0, Sprint 34: the added prizes)
  * Sprint:  11 (site: campaign page and entry); 12; 34
  */
 import { Vault } from "lucide-react";
@@ -50,12 +51,26 @@ export function PotPanel({ data }: { data: PageData }) {
       ) : (
         <p className="cp-nochance">{POT.noEntries}</p>
       )}
-      <SplitBar yes={Number(c.poolYes)} no={Number(c.poolNo)} prize={Number(c.prizeLamports)} />
+      <SplitBar
+        yes={Number(c.poolYes)}
+        no={Number(c.poolNo)}
+        prize={Number(c.prizeLamports)}
+        sponsor={Number(c.sponsorPrizeLamports)}
+      />
       <p className="cp-prize">
         {c.prizeLamports > 0n ? <span className="cp-swatch" aria-hidden="true" /> : null}
-        {c.prizeLamports > 0n ? POT.prize(sol4(c.prizeLamports), money) : c.creditUsed ? SPONSOR.creditNoPrize : POT.noPrize}
+        {c.prizeLamports > 0n
+          ? POT.prize(sol4(c.prizeLamports), money)
+          : c.creditUsed
+            ? SPONSOR.creditNoPrize
+            : POT.noPrize}
       </p>
-      {c.sponsorPrizeLamports > 0n ? <p className="cp-prize">{SPONSOR.added(sol4(c.sponsorPrizeLamports), money)}</p> : null}
+      {c.sponsorPrizeLamports > 0n ? (
+        <p className="cp-prize">
+          <span className="cp-swatch-sponsor" aria-hidden="true" />
+          {SPONSOR.added(sol4(c.sponsorPrizeLamports), money)}
+        </p>
+      ) : null}
       <p className="cp-total">
         <span>{POT.pot}</span>
         <b className="num">

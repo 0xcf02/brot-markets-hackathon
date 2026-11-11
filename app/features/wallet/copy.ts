@@ -10,6 +10,8 @@ export const PICKER = {
   detected: "Detected",
   ready: "Ready",
   missing: "Not installed",
+  openApp: "Open in the app",
+  noneHere: "No wallet detected in this browser. Have Phantom or Solflare on this device? Open this page in its app:",
   connecting: "Connecting…",
   safe: "Brot Markets never asks for your seed phrase and cannot move your SOL. Every entry is a transaction you read and sign in your wallet.",
   devnet: "Devnet only. Your wallet must be set to Devnet.",

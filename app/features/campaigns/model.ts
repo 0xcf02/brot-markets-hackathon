@@ -33,6 +33,8 @@ export type Card = {
   yesLamports: bigint;
   noLamports: bigint;
   prizeLamports: bigint;
+  /** The prizes sponsors added (their pot parts), on no side; 0 when none or an older API. */
+  sponsorLamports?: bigint;
   /** Sprint 37b: the pot's currency; its amounts are units for USDC, lamports for SOL. */
   money: Money;
   yesShare: number | null;
@@ -93,7 +95,8 @@ function estimate(c: Campaign, side: "yes" | "no"): bigint | null {
  * card names its curve once the list has read it (curve-names.tsx); until then "Token (…7Dny)".
  */
 export const cardTitle = (
-  card: Pick<Card, "kind" | "direction" | "feedId" | "target" | "priceExponent" | "metricAccount">,
+  card: Pick<Card, "kind" | "direction" | "feedId" | "target" | "priceExponent" | "metricAccount"> &
+    Partial<Pick<Card, "deadlineAt">>,
   accountName?: string,
 ): string =>
   questionOf({
@@ -104,6 +107,7 @@ export const cardTitle = (
     priceExponent: card.priceExponent,
     metricAccount: card.metricAccount,
     accountName,
+    deadlineAt: card.deadlineAt,
   });
 
 export function toCard(c: Campaign, nowUnix: bigint): Card {
@@ -126,6 +130,7 @@ export function toCard(c: Campaign, nowUnix: bigint): Card {
       target: c.target === null ? null : BigInt(c.target),
       priceExponent: c.price_exponent,
       metricAccount: c.metric_account,
+      deadlineAt: c.deadline_at === null ? null : BigInt(c.deadline_at),
     }),
     asset: assetOf(c.feed_id),
     creator: c.creator,
@@ -134,6 +139,7 @@ export function toCard(c: Campaign, nowUnix: bigint): Card {
     yesLamports: yes,
     noLamports: no,
     prizeLamports: big(c.prize_lamports),
+    sponsorLamports: big(c.sponsors?.prize_lamports ?? null),
     money: moneyOfApi(c.currency),
     yesShare: pot === 0n ? null : Number((yes * 10_000n) / pot) / 10_000,
     entries,

@@ -112,6 +112,7 @@ export const ReaderKind = {
   StakePoolTvlAtLeast: 3,
   StakeAtLeast: 4,
   DbcGraduated: 5,
+  CheckinMirror: 6,
 } as const;
 export const Status = { Open: 0, InReview: 1, Contested: 2, Settling: 3, Settled: 4 } as const;
 export const Outcome = { Unresolved: 0, Yes: 1, No: 2, Void: 3 } as const;
