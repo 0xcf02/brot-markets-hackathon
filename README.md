@@ -198,8 +198,8 @@ As of 2 November 2026.
 
 | Piece | State |
 | --- | --- |
-| Program, `programs/brot-markets` (Rust, Pinocchio) | **Baked, on devnet.** The full cycle (open, join, resolve, settle) has run end to end. Devnet runs the build tagged `pre-v5` |
-| v5 program | **Built, not deployed.** About 50 instructions, on `v5/integration`. See [What v5 changes](#what-v5-changes) |
+| Program, `programs/brot-markets` (Rust, Pinocchio) | **Baked, on devnet.** The full cycle (open, join, resolve, settle) has run end to end on the v1 build (tag `pre-v5`), which still sits on devnet beside v5 |
+| v5 program | **On devnet since 2026-11-03**, behind [v5.brot.markets](https://v5.brot.markets), the only devnet site. About 50 instructions, on `main`. See [What v5 changes](#what-v5-changes) |
 | SDK, `packages/sdk` (`@brot/sdk`) | **Baked.** `read`, `tx` and `schemas` over the Codama client generated from the Shank IDL |
 | Keeper, `services/keeper` | **Baked, on devnet.** Resolves, settles and pays unattended since mid-October. The standby and the watchdog are written, with no second machine running them |
 | Indexer, read API and RPC relay | **Baked, on devnet.** The API answers at `brot.markets/api/v1`, and `brot.markets/rpc` relays the few RPC calls our clients make, so no browser holds an RPC key |
@@ -244,9 +244,9 @@ bun run lint
 The suites load the program binary, so build before testing after any program change. The SDK's own tests
 (`tests/sdk/`) need no binary.
 
-`main` carries the v5 line: its program and SDK name the v5 id, which is not deployed. What runs on devnet and on our
-server is built from the tag `pre-v5` (`36bffb7`), and stays so until the v5 cutover. To run the site against the
-devnet program, check out that tag first:
+`main` carries the v5 line, and so does what runs: the v5 program on devnet and `v5.brot.markets` on our server. The
+v1 build (tag `pre-v5`, `36bffb7`) still sits on devnet until its services are switched off. To run the site locally
+against devnet:
 
 ```bash
 API_RPC_URL=https://api.devnet.solana.com API_CLUSTER=devnet bun services/api/src/main.ts   # 127.0.0.1:4220
