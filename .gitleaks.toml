@@ -90,7 +90,7 @@ targetRules = ["url-query-credential", "url-userinfo-password", "hex-secret"]
 regexes = [
   '''^\$\{?[A-Za-z_][A-Za-z0-9_]*\}?$''',
   '''^<[^>]*>$''',
-  '''(?i)^(?:your|example|placeholder|redacted|change_?me)[\w.\-]*$''',
+  '''(?i)^(?:your|example|placeholder|redacted|change[_-]?me)[\w.\-]*$''',
   '''(?i)^(?:x{3,}|\*{3,})$''',
 ]
 
