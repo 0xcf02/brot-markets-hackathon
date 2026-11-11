@@ -4,9 +4,9 @@
  *          list and the tier byte; and the rules on the config: the kind's switch and a paid tier the table offers
  *          (`Tier.None` for nobody since Sprint 25). Mirrors programs/brot-markets/src/instructions/campaigns/
  *          open_campaign/rules.rs and checks/opening.rs.
- * Version: 0.3.0 (Sprint 25: `Tier.None` refused to every signer, a team key refused before it; 0.2.0, Sprint 24: the
+ * Version: 0.3.1 (Sprint 43: the pool-price kind's direction; 0.3.0, Sprint 25: `Tier.None` refused to every signer, a team key refused before it; 0.2.0, Sprint 24: the
  *          tier argument; the kinds switched at run time, `kinds_enabled`)
- * Sprint:  05 (SDK); 24; 25
+ * Sprint:  05 (SDK); 24; 25; 43
  */
 import { refuse } from "../errors";
 import { allZero, bytesToHex } from "../bytes";
@@ -91,14 +91,17 @@ export const measuredByEpoch = (kind: ReaderKind) =>
 
 /**
  * The canonical arguments (`canonical_direction`) and the feed list (`require_listed_feed`): a valid
- * direction byte; for a kind other than the price kind a zero feed and `Above`; `epoch` zero for a kind
+ * direction byte; for a kind other than the price kind a zero feed, and `Above` but on the pool-price kind; `epoch` zero for a kind
  * not read by epoch; a price campaign's feed on the cluster's compiled list. Returns the direction.
  */
 export function canonicalArguments(kind: ReaderKind, args: OpenArgs, cluster: FeedCluster): Direction {
   if (args.direction !== Direction.Above && args.direction !== Direction.Below) refuse("InvalidDirection");
   const direction = args.direction as Direction;
   const isPrice = kind === ReaderKind.PriceTouch;
-  if (!isPrice && (!allZero(args.feedId) || direction !== Direction.Above)) refuse("UnusedArgumentNotZero");
+  // Sprint 43: the pool-price kind reads a direction too (at or above, at or below), and no feed.
+  const readsDirection = isPrice || kind === ReaderKind.PoolPriceAverage;
+  if ((!isPrice && !allZero(args.feedId)) || (!readsDirection && direction !== Direction.Above))
+    refuse("UnusedArgumentNotZero");
   if (!measuredByEpoch(kind) && args.epoch !== 0n) refuse("UnusedArgumentNotZero");
   if (isPrice) {
     const hex = bytesToHex(args.feedId);

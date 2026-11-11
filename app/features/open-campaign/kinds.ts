@@ -1,20 +1,24 @@
 /**
- * Purpose: the six templates of the creation box (D-k; P1 §4.2; TP §3.4.10 row 1), one per kind: its reader kind, the
+ * Purpose: the seven templates of the creation box (D-k; P1 §4.2; TP §3.4.10 row 1), one per kind: its reader kind, the
  *          template id a link may name, what the account slot is, the program that must own it, the target's unit, and
  *          what the kind waits for while it is switched off. Since Sprint 24 the config's `kinds_enabled` decides at
  *          run time which kinds open (V5-PROGRAM-SPEC section 5.12): `StakeAtLeast` stays off until its devnet YES,
- *          `DbcGraduated` (a Meteora launch curve's graduation) on mainnet until its audit, and the box says so from the
- *          config it read, never from the build. The words a creator reads (the slot, the owner) come from copy.ts.
- * Version: 0.4.0 (Sprint 24's review: the kind switch read from the config; 0.3.0, the sixth kind)
- * Sprint:  19 (site: open a campaign); the sixth kind's site; 24
+ *          `DbcGraduated` (a Meteora launch curve's graduation) and `PoolPriceAverage` (a token's average in its Raydium
+ *          pool, Sprint 43) on mainnet until their audits, and the box says so from the config it read, never from the
+ *          build. The words a creator reads (the slot, the owner) come from copy.ts.
+ * Version: 0.5.0 (Sprint 43: the pool average; 0.4.0, Sprint 24's review: the kind switch read from the config)
+ * Sprint:  19 (site: open a campaign); the sixth kind's site; 24; 43
  */
 import { creatorCanControl, ReaderKind } from "@brot/sdk/read";
 
 import type { KindName } from "../campaign-page/proof";
 import { KIND_WORDS, WHAT } from "./copy";
 
-/** How a target is typed: a price in US$, a raw whole number (a supply, a liquidity), or SOL. */
-export type TargetUnit = "usd" | "raw" | "sol";
+/**
+ * How a target is typed: a price in US$, a raw whole number (a supply, a liquidity), SOL, or (Sprint 43) a price per
+ * token in its pool's quote, SOL or USDC (pool-target.ts).
+ */
+export type TargetUnit = "usd" | "raw" | "sol" | "quote";
 
 export type Template = {
   kind: KindName;
@@ -104,6 +108,18 @@ export const TEMPLATES: readonly Template[] = [
     epoch: false,
     waitsFor: "audits",
     words: ["graduate", "graduation", "curve", "bonding", "dbc", "launch", "launchpad", "meteora", "migrate", "fill"],
+  },
+  {
+    // Sprint 43: a token's average price in its Raydium CPMM pool; compiled out of the mainnet build until audited.
+    kind: "average",
+    readerKind: ReaderKind.PoolPriceAverage,
+    id: "pool-average",
+    slot: KIND_WORDS.average.slot,
+    owner: KIND_WORDS.average.owner,
+    unit: "quote",
+    epoch: false,
+    waitsFor: "audits",
+    words: ["average", "raydium", "cpmm", "token", "memecoin", "meme", "sustained", "holds", "stays", "twap"],
   },
 ];
 

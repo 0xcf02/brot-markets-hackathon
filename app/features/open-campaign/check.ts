@@ -7,10 +7,11 @@
  *          wallet and its balance. A paid opening is priced from its amount alone, from the first screen. Each verdict
  *          names the draft it is for, so a click acts only on the verdict of what is on screen. Pure: the program
  *          decides, the box only mirrors it. A graduation campaign's target is its curve's threshold, never typed.
- *          Since Sprint 34: v5's own stops (check-v5.ts), the duration from the program's minimum, no team variant.
- * Version: 0.4.1 (Sprint 37b: a USDC opening priced in units, a co-creator in the args; 0.4.0, Sprint 34; 0.3.0, the sixth kind; 0.2.0, the Sprint 19 reviews: priced from the amount, early stops, the draft each
- *          verdict is for, a refused feed named)
- * Sprint:  19 (site: open a campaign); the sixth kind's site
+ *          Since Sprint 34: v5's own stops (check-v5.ts), the duration from the program's minimum, no team variant;
+ *          since Sprint 43, a pool-average campaign's target per token in its pool's quote, and its pool's accounts.
+ * Version: 0.5.0 (Sprint 43: the pool average; 0.4.1, Sprint 37b: USDC and a co-creator; 0.4.0, Sprint 34; 0.3.0,
+ *          the sixth kind; 0.2.0, the Sprint 19 reviews)
+ * Sprint:  19 (site: open a campaign); the sixth kind's site; 43
  */
 import {
   SYSTEM_PROGRAM_ID,
@@ -31,6 +32,7 @@ import { ISSUES } from "./copy-money";
 import { v5Issues, type Duplicate } from "./check-v5";
 import { choiceOf, resolveDeadline, tierOfUsd, type Draft } from "./draft";
 import { debitOf, quoteNow, usdcQuote } from "./quote";
+import { poolUnitOf } from "./pool-check";
 import { exponentOf, FEED_CLUSTER, type BoxWorld, type DraftAccounts } from "./reads";
 
 export type { Issue } from "./check-issues";
@@ -121,17 +123,20 @@ export async function checkBox(a: BoxInputs): Promise<BoxCheck> {
   if (feedRefused) issues.push(feedIssue(feed, world, ctx));
   const curve = draft.kind === "curve" ? (a.accounts?.curveConfig ?? null) : null;
   const curveThreshold = curveThresholdOf(curve?.account ?? null);
+  const pool = draft.kind === "average" ? (a.accounts?.pool ?? null) : null;
+  const poolUnit = draft.kind === "average" ? poolUnitOf(a.accounts?.metric ?? null, pool) : null; // unread: its slot says why
   const made = choiceOf(draft, {
     priceExponent,
     chainNow: world.clock.unixTimestamp,
     isTeam: false,
     curveThreshold,
+    poolUnit,
     tierPrices,
   });
   if (!made.ok) {
     issues.push(...earlyIssues({ config, isTeam: false, quoted, ctx }));
     for (const slot of made.missing)
-      if (!(feedRefused && slot === "target")) issues.push(missingIssue(slot, draft, priceExponent));
+      if (!((feedRefused || (draft.kind === "average" && !poolUnit)) && slot === "target")) issues.push(missingIssue(slot, draft, priceExponent));
     return { ...base, issues: [...issues, ...wallet()] };
   }
   // While the slot's account is read, the mirror would read it as absent and flash a false refusal (S-3): wait.
@@ -170,6 +175,7 @@ export async function checkBox(a: BoxInputs): Promise<BoxCheck> {
     epochSchedule: world.epochSchedule,
     voteStake: null,
     ...(curve ? { curveConfigAddress: curve.address, curveConfig: curve.account } : {}),
+    ...(pool ? { poolAccounts: pool.accounts } : {}),
   });
   if (!verdict.ok) {
     const refused = refusalIssue(verdict.refusal.errorName, ctx);
