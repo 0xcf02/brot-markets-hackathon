@@ -4,8 +4,9 @@
  *          limit and the bounded priority fee of landing.ts. A refusal of NotResolvableYet is the normal "not yet";
  *          any other refusal is logged by name. `resolvable` says the program accepted the simulation, whether or not
  *          this keeper then sent (a dry run, a closed standby gate): the idle watch reads it.
- * Version: 0.2.0 (the landing path: compute limit, priority fee; `resolvable` for the idle alert)
- * Sprint:  06 (server and primary keeper), MVP happy path; 07 carry-over
+ * Version: 0.3.0 (Sprint 43: a pool-price campaign tracked and resolved from its window; 0.2.0, the landing path:
+ *          compute limit, priority fee; `resolvable` for the idle alert)
+ * Sprint:  06 (server and primary keeper), MVP happy path; 07 carry-over; 43
  */
 import type { Address } from "@solana/kit";
 import { address } from "@solana/kit";
@@ -13,6 +14,7 @@ import { buildResolveCampaign, simulate } from "@brot/sdk/tx";
 
 import type { OpenCampaign } from "./campaigns";
 import { sendPassing, type LandingContext } from "./landing";
+import { isPool, poolResolveIxs } from "./pool-window";
 import { buildMessage } from "./send";
 
 export type Attempt = "resolved" | "wouldResolve" | "notYet" | "refused" | "failed";
@@ -36,13 +38,17 @@ export function decide(
 
 export async function tryResolve(ctx: LandingContext, open: OpenCampaign): Promise<AttemptResult> {
   const campaign = address(open.address);
-  const instruction = buildResolveCampaign({ campaign, metricAccount: open.campaign.metricAccount });
-  const sim = await simulate(ctx.rpc, await buildMessage(ctx.rpc, ctx.payer, [instruction]));
+  // Sprint 43: a pool-price campaign is resolved from its window, tracked in the same transaction first.
+  const ixs = isPool(open.campaign)
+    ? await poolResolveIxs(ctx, open)
+    : [buildResolveCampaign({ campaign, metricAccount: open.campaign.metricAccount })];
+  const sim = await simulate(ctx.rpc, await buildMessage(ctx.rpc, ctx.payer, ixs));
   const decision = decide(sim, ctx.dryRun);
   if (decision.next === "record") {
     return { attempt: decision.attempt, campaign, detail: decision.detail, resolvable: sim.ok };
   }
-  const landed = await sendPassing(ctx, [{ key: `resolve:${campaign}`, kind: "resolve", ix: instruction }], sim);
+  const items = ixs.map((ix, i) => ({ key: `resolve:${campaign}:${i}`, kind: "resolve" as const, ix }));
+  const landed = await sendPassing(ctx, items, sim);
   return landed.ok
     ? { attempt: "resolved", campaign, detail: landed.signature, resolvable: true }
     : { attempt: "failed", campaign, detail: landed.error, resolvable: true };

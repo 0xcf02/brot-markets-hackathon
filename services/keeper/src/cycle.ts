@@ -7,8 +7,9 @@
  *          the pending work, `open_campaigns` against `max_open_campaigns`, the SOL in the vaults and the keeper's
  *          balance. A failure on one campaign is logged and does not stop the others. The backoff, the daily claim
  *          clock and the watches' memory live in the context main.ts builds; the chain is re-read every cycle.
- * Version: 0.3.0 (Sprints 14 and 15: the stage-1 re-read; the lapse and the sealed fees through the settlement)
- * Sprint:  06 (server and primary keeper); 07 carry-over; 14 and 15 (lane L14K)
+ * Version: 0.4.0 (Sprint 43: the pool-price windows tracked and closed; 0.3.0, Sprints 14 and 15: the stage-1
+ *          re-read; the lapse and the sealed fees through the settlement)
+ * Sprint:  06 (server and primary keeper); 07 carry-over; 14 and 15 (lane L14K); 43
  */
 import { Status } from "@brot/sdk/read";
 
@@ -18,6 +19,7 @@ import { readChainView, type ChainView } from "./chain";
 import type { LandingContext } from "./landing";
 import { log } from "./log";
 import { worthSimulating } from "./prefilter";
+import { poolTask, type PoolMemory } from "./pool-window";
 import type { PythReport, PythWatch } from "./pyth-watch";
 import { tryResolve, type Attempt, type AttemptResult } from "./resolve";
 import { settleTask, type SettleContext, type SettleReport } from "./settle";
@@ -30,6 +32,8 @@ export type CycleContext = {
   pyth: PythWatch | null;
   /** The stage-1 re-read, only with RPC B configured (the standby's independent read); absent: none. */
   contest?: ContestDeps | null;
+  /** Sprint 43: the pool-price windows' memory (the last track of each); absent: the pool task is off. */
+  pool?: PoolMemory | null;
 };
 
 export type CycleReport = {
@@ -50,6 +54,8 @@ export type CycleReport = {
   settle: SettleReport;
   contest: ContestReport | { error: string } | null;
   pyth: PythReport | { error: string } | null;
+  /** Sprint 43: the windows tracked and closed this cycle. */
+  pool: { landed: number; failed: number } | { error: string } | null;
   readBatches: number;
   alerts: number;
 };
@@ -79,6 +85,27 @@ async function resolveOpen(landing: LandingContext, view: ChainView) {
   return { counts, attempts, skipped };
 }
 
+/** Sprint 43: the windows' lead is the gap cap's ceiling, 600 s, so the heartbeat and the first track precede it. */
+const POOL_LEAD = 600n;
+const POOL_TRACK_EVERY = 600n;
+
+async function poolReport(ctx: CycleContext, landing: LandingContext, view: ChainView): Promise<CycleReport["pool"]> {
+  if (!ctx.pool) return null;
+  try {
+    const results = await poolTask(landing, view.campaigns, view.chain.unixTimestamp, ctx.pool, {
+      lead: POOL_LEAD,
+      trackEverySecs: POOL_TRACK_EVERY,
+    });
+    for (const r of results.filter((x) => x.outcome === "failed" || x.outcome === "refused")) log("pool", r);
+    return {
+      landed: results.filter((r) => r.outcome === "landed" || r.outcome === "wouldSend").length,
+      failed: results.filter((r) => r.outcome === "failed" || r.outcome === "refused").length,
+    };
+  } catch (error) {
+    return { error: errorText(error) };
+  }
+}
+
 async function pythReport(ctx: CycleContext, landing: LandingContext): Promise<CycleReport["pyth"]> {
   if (!ctx.pyth) return null;
   try {
@@ -96,6 +123,7 @@ export async function runCycle(ctx: CycleContext, dryRun: boolean): Promise<Cycl
   const contest = await contestReport(ctx, landing, view);
   const settle = await settleTask({ ...ctx.settle, landing }, view);
   const pyth = await pythReport(ctx, landing);
+  const pool = await poolReport(ctx, landing, view);
   const alerts = ctx.watch ? ctx.watch.observe(view, attempts, ctx.settle.enabled).length : 0;
   const byStatus: Record<string, number> = { Open: 0, InReview: 0, Contested: 0, Settling: 0, Settled: 0 };
   for (const { campaign } of view.campaigns)
@@ -114,6 +142,7 @@ export async function runCycle(ctx: CycleContext, dryRun: boolean): Promise<Cycl
     settle,
     contest,
     pyth,
+    pool,
     readBatches: view.batches,
     alerts,
   };
