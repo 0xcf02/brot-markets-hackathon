@@ -18,7 +18,8 @@ import { join } from "node:path";
 
 import { priceAddCommand } from "../../../scripts/ledger/price-add";
 import { priceBackfillCommand } from "../../../scripts/ledger/price-backfill";
-import { prepareCommand } from "../../../scripts/payouts/prepare";
+import { prepareCommand, usdcMintOf } from "../../../scripts/payouts/prepare";
+import { PROGRAMS } from "../src/payouts/programs";
 import { recordCommand } from "../../../scripts/payouts/record";
 import { reportCommand } from "../../../scripts/payouts/report";
 import { PRICES } from "../src/domains";
@@ -26,7 +27,7 @@ import { storePrice } from "../src/prices/recorder";
 import type { PriceSource } from "../src/prices/sources";
 import { openDomain } from "../src/store";
 import { AT, GENESIS, MINT, MULTISIG, OPS, PayerChain, SOL } from "./kit";
-import { RENT } from "./payout-kit";
+import { RENT, usdcChain } from "./payout-kit";
 
 const dir = mkdtempSync(join(tmpdir(), "brot-payouts-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -81,6 +82,27 @@ describe("the payout commands", () => {
     await reportCommand(["--program", "bd", "--ledger", ledger, "--batch", "1", "--out", report]);
     expect(mode(report)).toBe(0o600);
     expect(readFileSync(report, "utf8")).toContain(`Paid\n${BD1} 1.000000000 SOL\n`);
+  });
+
+  test("the sponsor's BD owed in USDC: the command gets the mint, so the batch plans its USDC line (2026-11-11)", async () => {
+    const { chain: usdc } = await usdcChain();
+    const st = join(dir, "sponsor-bd.json");
+    const lines = [{ wallet: BD1, earned: `${SOL}`, earned_usdc: "75000000" }]; // SOL and USDC owed together
+    writeFileSync(
+      st,
+      JSON.stringify({ program: "sponsor-bd", statement: "2027-01", genesis: GENESIS, as_of_slot: "5", lines }),
+    );
+    const args = ["--program", "sponsor-bd", "--ledger", join(dir, "payouts-sponsor-bd.sqlite"), "--payer", OPS];
+    const dry = await prepareCommand(
+      [...args, "--multisig", MULTISIG, "--statement", st, "--dry-run", "--new-ledger"],
+      env,
+      () => usdc.rpc(),
+    );
+    expect(dry).toContain("75.000000 USDC");
+    expect(dry).toContain(`${BD1}  1.000000000 SOL`);
+    // `record` reads the same mint, so it books the USDC lines `prepare` planned (the reviews).
+    expect(await usdcMintOf(usdc.rpc(), PROGRAMS["sponsor-bd"], env)).toBe(MINT);
+    expect(await usdcMintOf(usdc.rpc(), PROGRAMS["seeder-rebate"], env)).toBeNull();
   });
 
   test("a ledger not named for its program, another program's statement, a missing flag, a bad payer: refused", async () => {

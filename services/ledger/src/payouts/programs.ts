@@ -16,6 +16,13 @@
 
 export type ProgramName = "bd" | "sponsor-bd" | "seeder-rebate" | "vouchers";
 
+/**
+ * The programs that pay USDC lines, one list for the statement's schema, the plan's check and the commands' mint: the
+ * BD's fixed pay (decision D) and the sponsor's BD on a USDC prize ("o BD deverá receber em USDC", Ronaldo, 2026-11-11).
+ */
+export const USDC_PROGRAMS: readonly ProgramName[] = ["bd", "sponsor-bd"];
+export const paysUsdc = (program: { name: ProgramName }): boolean => USDC_PROGRAMS.includes(program.name);
+
 export type PayoutProgram = {
   name: ProgramName;
   memoPrefix: string;

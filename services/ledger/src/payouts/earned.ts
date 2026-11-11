@@ -21,14 +21,12 @@ import { z } from "zod";
 import type { Store } from "../store";
 import { inFlightByWallet, paidByWallet, type Asset } from "./ledger";
 import { TOKEN } from "./plan-check";
-import { PROGRAMS, type ProgramName } from "./programs";
+import { PROGRAMS, USDC_PROGRAMS, type ProgramName } from "./programs";
 import { FIXED_PAY_UNITS } from "./usdc";
 
 const Lamports = z.string().regex(/^\d{1,20}$/, "lamports as a decimal string");
 // zod 4 runs a refinement past a failed regex: the digits are checked again before BigInt reads them.
 const wholeThousands = (s: string | undefined) => s === undefined || (/^\d{1,20}$/.test(s) && BigInt(s) % FIXED_PAY_UNITS === 0n);
-/** The programs that pay USDC: the BD's fixed pay, and the sponsor's BD on a USDC prize [FD 2026-11-11, Ronaldo]. */
-const USDC_PROGRAMS: readonly ProgramName[] = ["bd", "sponsor-bd"];
 
 export const EarnedFileSchema = z
   .object({

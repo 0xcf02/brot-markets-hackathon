@@ -53,7 +53,14 @@ export const USDC_PRIZE = {
   creatorLead: (min: bigint) =>
     `As this campaign's creator you can add your own prize, from US$${min.toString()} (its minimum entry) up.`,
   note: "You pay it in USDC from your USDC account: US$1 is 1 USDC. The prize record's rent and the network fee are in SOL.",
-  short: "Your USDC account cannot pay this prize.",
+  /** Why a USDC account cannot pay this prize (the SDK's `funds` stop), in a prize's words, not an entry's. */
+  funds: (problem: string, need: string, have: string): string =>
+    ({
+      NoTokenAccount: "This wallet has no USDC account for this campaign. Open one in your wallet first.",
+      TokenAccountFrozen: "Your USDC account is frozen by its issuer. No prize can be paid from it.",
+      WrongMint: "That account holds another token, not this campaign's USDC.",
+      NotEnoughUnits: `This prize takes ${need} USDC. Your USDC account holds ${have} USDC.`,
+    })[problem] ?? "Your USDC account cannot pay this prize.",
 } as const;
 
 /** Devnet only (the same gate as "Get devnet SOL"): where a wallet has too little for the entry. */

@@ -13,8 +13,8 @@
  */
 "use client";
 
-import { USDC_PRIZE, USDC_REVIEW } from "@/features/usdc/copy-usdc";
-import { figure, moneyOf } from "@/features/usdc/money";
+import { USDC_PRIZE } from "@/features/usdc/copy-usdc";
+import { figure, moneyOf, usdcText } from "@/features/usdc/money";
 import { useState } from "react";
 import { address, createNoopSigner } from "@solana/kit";
 import type { PrizeSponsor } from "@brot/sdk/read";
@@ -102,7 +102,7 @@ export function SponsorPanel(props: {
       )}
       {seeded ? (
         <p className="notice m-0 text-xs" data-notice="seeded">
-          <b>{SEEDED.title}.</b> {SEEDED.text(c.seederYes, c.seederNo)}
+          <b>{SEEDED.title}.</b> {SEEDED.text(c.seederYes, c.seederNo, money)}
         </p>
       ) : null}
       {/* Since 2026-11-11 a USDC campaign takes an added prize too (the founders' go), paid in USDC units. */}
@@ -146,7 +146,8 @@ export function SponsorPanel(props: {
                 deploySlot: BUILT_FOR,
               });
               if (p.stage === "check") return refusalWords(p.check.refusal.errorName);
-              if (p.stage === "funds") return USDC_REVIEW.funds[p.funds.problem] ?? USDC_PRIZE.short;
+              if (p.stage === "funds")
+                return USDC_PRIZE.funds(p.funds.problem, usdcText(p.funds.need), usdcText(p.funds.have));
               return sponsorAct(p, BUILT_FOR);
             }}
           />

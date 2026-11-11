@@ -33,8 +33,9 @@ export function chargeSponsorPrize(a: {
   clock: ChainClock;
   /** The campaign's `min_entry_lamports` for the creator's own prize; `null` for a third party's. */
   creatorMinLamports: bigint | null;
-  /** The campaign's currency (2026-11-11): a USDC campaign's prize is `usd × 10^6` units, no price read (`prize_charge`). */
-  currency?: Currency;
+  /** The campaign's currency (2026-11-11): a USDC campaign's prize is `usd × 10^6` units, no price read (`prize_charge`).
+   * Required, so a caller can never quote a USDC campaign in lamports by leaving it out (the reviews). */
+  currency: Currency;
 }): PrizeCharge {
   const price =
     a.currency === Currency.Usdc
@@ -63,7 +64,7 @@ export function sponsorPrizeQuote(a: {
   clock: ChainClock;
   creatorMinLamports?: bigint | null;
   marginBps?: number;
-  currency?: Currency;
+  currency: Currency;
 }): SponsorPrizeQuote {
   const charge = chargeSponsorPrize({ ...a, maxLamports: U64_MAX, creatorMinLamports: a.creatorMinLamports ?? null });
   // In USDC the charge is exact (no price moves it): the bound signed is the charge itself, no margin.

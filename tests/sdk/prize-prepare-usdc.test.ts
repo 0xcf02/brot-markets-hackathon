@@ -51,7 +51,16 @@ describe("a USDC campaign's added prize", () => {
     });
     expect(prepared.debit.total).toBe(prepared.debit.rent + prepared.debit.networkFee);
     expect(prepared.summary.trusted).toBe(true);
-    expect(prepared.summary.lines.join(" ")).toContain("USDC campaign");
+    // The bytes' words say what a SOL prize's do (the reviews): the split, the creator's floor, the rent; the bound in units.
+    const said = prepared.summary.lines.join(" ");
+    for (const words of [
+      "USDC campaign",
+      "of it the pot part and",
+      "below the campaign's minimum entry",
+      "PrizeSponsor",
+    ])
+      expect(said).toContain(words);
+    expect(prepared.summary.unitsAtMost).toBe(units);
     const vaultBefore = await vaultUnits(w, campaign);
     const signed = await signTransactionMessageWithSigners(prepared.message);
     expect(w.client.svm.sendTransaction(signed).toString()).not.toContain("err");

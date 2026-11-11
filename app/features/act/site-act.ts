@@ -42,6 +42,8 @@ export type PreparedAct = {
   lamportsAtMost: bigint;
   /** The rents in `lamportsAtMost`, said apart (an account's rent comes back when it closes). */
   rents: bigint;
+  /** A USDC act's units at most, from the signer's USDC account (a USDC prize, 2026-11-11); absent in SOL. */
+  usdcAtMost?: bigint;
   networkFee: bigint;
   simulation: { ok: boolean; error: string | null; errorName: string | null };
   messageBytes: Uint8Array;
@@ -118,6 +120,7 @@ export function actOf(p: {
   rents: bigint;
   deploySlot: bigint | null | undefined;
   lastValidBlockHeight: bigint | null;
+  usdcAtMost?: bigint;
 }): PreparedAct {
   return {
     ok: p.summary.trusted && p.simulation.ok,
@@ -125,6 +128,7 @@ export function actOf(p: {
     trusted: p.summary.trusted,
     lamportsAtMost: p.most,
     rents: p.rents,
+    ...(p.usdcAtMost === undefined ? {} : { usdcAtMost: p.usdcAtMost }),
     networkFee: p.summary.networkFeeAtMost,
     simulation: { ok: p.simulation.ok, error: errorOf(p.simulation), errorName: p.simulation.errorName },
     messageBytes: new Uint8Array(p.messageBytes),
@@ -146,6 +150,8 @@ export function sponsorAct(
     messageBytes: new Uint8Array(p.ok ? p.transaction.messageBytes : new Uint8Array()),
     most: p.ok ? p.debit.maxTotal : p.summary.lamportsAtMost + p.summary.networkFeeAtMost,
     rents: p.ok ? p.debit.rent : 0n,
+    // A USDC prize's units, said in the sheet's headline beside the SOL (the reviews' M-2/L-2), never only in a line.
+    usdcAtMost: p.ok ? p.debit.usdc?.maxUnits : p.summary.unitsAtMost > 0n ? p.summary.unitsAtMost : undefined,
     deploySlot,
     lastValidBlockHeight: lifetime && "lastValidBlockHeight" in lifetime ? lifetime.lastValidBlockHeight : null,
   });

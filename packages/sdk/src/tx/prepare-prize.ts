@@ -159,6 +159,9 @@ export async function prepareSponsorPrize(a: {
   const summary = summarizeMessage(transaction.messageBytes, { signer: a.sponsor.address, context });
   if (!summary.trusted)
     throw new Error(`the SDK built an added prize its summary does not trust: ${summary.lines.join(" | ")}`);
+  // As a join's and an opening's (the reviews' L-1): the units the signed bytes allow are the debit shown, exactly.
+  if (usdc && summary.unitsAtMost !== maxLamports)
+    throw new Error("the summary's USDC bound is not the prize's: nothing was built for the wallet");
   const simulation = await simulate(a.rpc, message);
   if (!simulation.ok) return { ok: false, stage: "simulation", check, simulation, summary };
   const rent = await rentExemptMinimum(a.rpc, ACCOUNT_LEN.prizeSponsor);

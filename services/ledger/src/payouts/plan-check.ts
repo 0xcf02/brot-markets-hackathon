@@ -20,7 +20,7 @@ import { isAddress } from "@solana/kit";
 import { z } from "zod";
 
 import { linesDigest, PLAN_FORMAT, type DigestLine } from "./plan-file";
-import { fundingMemoOf, memoOf, PROGRAMS, type ProgramName } from "./programs";
+import { fundingMemoOf, memoOf, paysUsdc, PROGRAMS, type ProgramName } from "./programs";
 import { FIXED_PAY_UNITS, USDC_DECIMALS } from "./usdc";
 
 /** What a statement id and every memo may be made of. */
@@ -114,8 +114,7 @@ export function checkPlan(json: unknown): CheckedPlan {
   const usdcLines = p.lines.filter((l) => l.asset === "usdc");
   if (usdcLines.length > 0 !== (p.usdc !== undefined)) refuse("usdc", "is not there exactly when a line is USDC");
   // USDC lines: the BD's fixed pay, and the sponsor's BD on a USDC prize (2026-11-11); never another program's.
-  if (p.usdc !== undefined && p.program !== "bd" && p.program !== "sponsor-bd")
-    refuse("usdc", "belongs to the bd and sponsor-bd programs only");
+  if (p.usdc !== undefined && !paysUsdc(program)) refuse("usdc", "belongs to the bd and sponsor-bd programs only");
   const [sums, seen] = [
     { sol: 0n, usdc: 0n },
     { sol: new Set<string>(), usdc: new Set<string>() },
