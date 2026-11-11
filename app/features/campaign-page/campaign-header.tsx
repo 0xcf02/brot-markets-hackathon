@@ -8,7 +8,7 @@
  *          one. A graduation curve is named by its ticker, never by its address alone (the address is in the proof).
  *          A check-in campaign names its event and day, and says unfolded that the count is Brot's copy. A USDC
  *          campaign's header says so ("Pot in USDC"), since a house campaign's line names no amount (2026-11-11).
- * Version: 0.3.6 (2026-11-11: the USDC tag; 0.3.5, 2026-11-09: the check-in kind's event, day and copy notice; 0.3.4, Sprint 23's scaffold review: the team chip by the creator against the config's team; 0.3.3, the
+ * Version: 0.3.7 (2026-11-11: the USDC tag; 0.3.6, 2026-11-10: an event theme's accent on the question's last words; 0.3.5, 2026-11-09: the check-in kind's event, day and copy notice; 0.3.4, Sprint 23's scaffold review: the team chip by the creator against the config's team; 0.3.3, the
  *          deadline as a countdown; 0.3.2, the curve's name; 0.3.1, Ronaldo, 2026-10-11: the rule in one line, the
  *          rest folded, the opening linked on Solscan; 0.2.0, the approved prototype's `.cp-head`)
  * Sprint:  11 (site: campaign page and entry); 23
@@ -30,11 +30,25 @@ import { KINDS } from "@/features/campaigns/card-parts";
 import { checkinDayText, checkinEventOf } from "@/features/campaigns/checkin-day";
 import { CREATOR_NOTICE, KIND_NAME, PAGE, creatorHasEntry, ruleText } from "./copy";
 import { CHECKIN_COPY } from "./copy-checkins";
+import { accentParts, eventThemeOf } from "./event-theme";
 import { local, priceAsset, stateChip, utc, valueText } from "./format";
 import type { PageData } from "./load";
 import { openingSignature } from "./opening";
 import type { Proof } from "./proof";
 import { RuleLine } from "./rule-line";
+
+/** The question, with an event theme's last words set in the event's colour when it ends with them. */
+function titleOf(sentence: string, id: bigint) {
+  const theme = eventThemeOf(id);
+  const parts = theme ? accentParts(sentence, theme.accent) : null;
+  if (!parts) return sentence;
+  return (
+    <>
+      {parts[0]}
+      <span className="ev-accent">{parts[1]}</span>
+    </>
+  );
+}
 
 /** `accountName`: a graduation curve's name (its ticker with the pool's last characters), in place of the address. */
 export function CampaignHeader({
@@ -110,7 +124,7 @@ export function CampaignHeader({
           ) : null}
         </span>
       </div>
-      <h1 className="cp-title">{sentence}</h1>
+      <h1 className="cp-title">{titleOf(sentence, c.id)}</h1>
       <RuleLine terms={terms} deadlineAt={c.deadlineAt} chainNow={data.chain.unixTimestamp} />
       <details className="fold cp-fullrule">
         <summary>
@@ -145,6 +159,15 @@ export function CampaignHeader({
             <b>{CHECKIN_COPY.title}</b> {CHECKIN_COPY.text}
           </p>
         </div>
+      ) : null}
+      {checkins ? (
+        <p className="cp-by mt-3 flex items-center gap-2">
+          <span>This campaign is a partnership with</span>
+          <a href="https://www.geckovision.tech/" target="_blank" rel="noreferrer" aria-label="Gecko">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/img/gecko/gecko-logo.svg" alt="Gecko" className="h-6 w-auto" />
+          </a>
+        </p>
       ) : null}
     </header>
   );
