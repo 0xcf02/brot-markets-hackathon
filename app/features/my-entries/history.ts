@@ -5,9 +5,9 @@
  *          events that name this wallet in a role (baker, creator, opener, rent payer). Settlement closes the `Entry`, so
  *          what a wallet received exists only in these events (`EntrySettled`, `CreatorShareSettled`, `PrizeSettled`).
  *          Also one campaign's settlement of one baker, from the history of that baker's `Entry` address.
- *          Since Sprint 34 a join paid with a voucher (`VoucherUsed`) names its baker as `EntryAdded` does.
- * Version: 0.3.0 (Sprint 34: `VoucherUsed`; 0.2.0, the Sprint 12 security review: a refresh pages back until it
- *          meets what was read, so no gap is hidden; "entered" only from the program's own events)
+ *          Since Sprint 34 a join paid with a voucher (`VoucherUsed`) names its baker as `EntryAdded` does; since the
+ *          USDC devnet work, the history keeps the campaigns its transactions moved USDC for (usdc-in-tx.ts).
+ * Version: 0.4.0 (USDC on devnet: `usdc`; 0.3.0, Sprint 34: `VoucherUsed`; 0.2.0, the Sprint 12 security review)
  * Sprint:  12 (site: my entries and campaign states); 34
  *
  * Bounded on purpose: `limit` transactions a page, read four at a time, with a cursor for older ones, so a public
@@ -17,7 +17,7 @@
 import { address, signature as toSignature } from "@solana/kit";
 import { entryAddress, uniqueEvents, type DecodedEvent, type SolanaRpc } from "@brot/sdk/read";
 
-import { eventsIn } from "./events-in";
+import { eventsIn, transactionIn } from "./events-in";
 
 export const HISTORY_PAGE = 50;
 /** A refresh pages back at most this far to meet what was read; past it, the coverage restarts from there. */
@@ -52,9 +52,11 @@ export type History = {
   unread: string[];
   /** The oldest signature read: the next older page starts after it; `null` once the history is exhausted. */
   before: string | null;
+  /** The campaigns this wallet's events name that its transactions moved USDC for (absent in an older history). */
+  usdc?: string[];
 };
 
-export const EMPTY_HISTORY: History = { events: [], seen: [], unread: [], before: null };
+export const EMPTY_HISTORY: History = { events: [], seen: [], unread: [], before: null, usdc: [] };
 
 type Listed = { signature: string; err: unknown }[];
 
@@ -108,17 +110,21 @@ export async function readWalletHistory(
   const toRead = [...new Set([...prior.unread, ...fresh.filter((s) => s.err === null).map((s) => s.signature)])];
   const found: DecodedEvent[] = [];
   const unread: string[] = [];
+  const usdc = new Set(prior.usdc ?? []);
   for (let i = 0; i < toRead.length; i += AT_ONCE) {
     const slice = toRead.slice(i, i + AT_ONCE);
-    const batch = await Promise.all(slice.map((sig) => eventsIn(rpc, sig)));
-    batch.forEach((events, j) => {
-      if (events === null) return void unread.push(slice[j]);
+    const batch = await Promise.all(slice.map((sig) => transactionIn(rpc, sig)));
+    batch.forEach((tx, j) => {
+      if (tx === null) return void unread.push(slice[j]);
       seen.add(slice[j]);
-      found.push(...events.filter((event) => namesWallet(event, wallet)));
+      const mine = tx.events.filter((event) => namesWallet(event, wallet));
+      found.push(...mine);
+      const named = new Set(mine.map((e) => (e.data as { campaign?: string }).campaign));
+      for (const c of tx.usdc) if (named.has(c)) usdc.add(c);
     });
   }
   const events = uniqueEvents([...prior.events, ...found]).sort(bySlot);
-  return { events, seen: [...seen], unread, before: read.before };
+  return { events, seen: [...seen], unread, before: read.before, usdc: [...usdc] };
 }
 
 type Settled = Extract<DecodedEvent, { name: "EntrySettled" }>;

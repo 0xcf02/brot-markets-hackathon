@@ -5,7 +5,8 @@
  *          goes to its escrow), the two-sided baker's and a loser's accounts closed; the keeper settles; the winner,
  *          thawed, releases its escrow on the page; the two-sided baker opens its account on the page; each wallet's
  *          units against what the SDK said it was owed. Skipped with the switches off.
- * Version: 0.1.0
+ *          Since 2026-11-11 RT-3 fails unless My entries shows the closed campaign's row and total in USDC (F1c).
+ * Version: 0.1.1 (RT-3 asserted; 0.1.0, lane s36b)
  * Sprint:  36 (pre-beta verification), lane s36b
  */
 import { expect, test } from "@playwright/test";
@@ -191,7 +192,10 @@ test("a USDC campaign from the box to the escrow", async ({ page }) => {
     await page.waitForTimeout(5_000);
     await shoot(page, "RT-3", "my entries after a USDC campaign");
     const t = (await page.locator("main").innerText()).replace(/\s+/g, " ");
-    return `USDC shown: ${/USDC/.test(t)}; text: ${t.slice(0, 220)}`;
+    // F1c (fixed 2026-11-11): the closed USDC campaign's row and its total in USDC, never as SOL.
+    await expect(page.getByTestId("received-usdc")).toBeVisible({ timeout: 30_000 });
+    if (!/You entered NO [\d.]+ USDC/.test(t)) throw new Error(`the row is not in USDC: ${t.slice(0, 220)}`);
+    return `USDC shown: true; text: ${t.slice(0, 220)}`;
   });
   record(J, "journey ran", "works");
 });
