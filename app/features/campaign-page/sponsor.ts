@@ -8,11 +8,15 @@
  *          switch is on), the typed amount parsed, and the showcase's brackets by the largest sponsorship of a
  *          campaign, aligned with the per-sponsor cap [AC]. The SDK's `prepareSponsorPrize` checks it all again in
  *          the program's order before anything is signed.
- * Version: 0.1.1 (Sprint 34's review: the creator's floor from the minimum entry, not US$1)
- * Sprint:  34 (the site for v5)
+ *          Since 2026-11-11 a USDC campaign takes an added prize too: US$1 is 1 USDC, so the creator's floor is its
+ *          minimum entry in whole US$, rounded up, with no price read.
+ * Version: 0.2.0 (USDC; 0.1.1, Sprint 34's review: the creator's floor from the minimum entry, not US$1)
+ * Sprint:  34 (the site for v5); USDC on devnet
  */
 import {
   CREATOR_PRIZE_MAX_USD,
+  Currency,
+  USDC_PER_USD,
   FEATURES,
   isTeamKey,
   openingPaidLamports,
@@ -42,6 +46,12 @@ export function creatorMinUsd(minLamports: bigint, price: { price: bigint; expon
   return lo;
 }
 
+/** The creator's floor in whole US$ on a USDC campaign: the minimum entry's units, rounded up to whole US$ (at least 1). */
+export const usdcMinUsd = (minUnits: bigint): bigint => {
+  const usd = (minUnits + USDC_PER_USD - 1n) / USDC_PER_USD;
+  return usd > 0n ? usd : 1n;
+};
+
 /** Whether `wallet` may add a prize to `c` now, and its range in whole US$. */
 export function prizeWindowOf(a: {
   campaign: Campaign;
@@ -62,7 +72,9 @@ export function prizeWindowOf(a: {
   if (a.sponsors.has(a.wallet)) return { open: false, why: "added" };
   const left = Math.max(0, config.limits.maxSponsors - c.sponsorsCount);
   if (a.wallet === c.creator) {
-    const min = a.price ? creatorMinUsd(c.minEntryLamports, a.price) : 1n;
+    // A USDC campaign's prize is US$1 = 1,000,000 units, no price read: the floor is its minimum entry, rounded up.
+    const usdc = c.currency === Currency.Usdc;
+    const min = usdc ? usdcMinUsd(c.minEntryLamports) : a.price ? creatorMinUsd(c.minEntryLamports, a.price) : 1n;
     return { open: true, creator: true, min, max: CREATOR_PRIZE_MAX_USD, left, minLamports: c.minEntryLamports };
   }
   if (left === 0) return { open: false, why: "full" };

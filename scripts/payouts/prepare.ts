@@ -9,10 +9,11 @@
  *          plan file (JSON, for scripts/payouts/sign.ts or the panel) and the summary are written new in --out, mode
  *          0600, BEFORE the batch is recorded, and removed if recording fails; each transfer simulated first. What the
  *          payer's other programs' open batches still need is read from their ledgers beside this one, so one batch
- *          never spends another's funding, in SOL or USDC. The BD program's fixed pay is USDC of the cluster's mint
- *          (services/ledger/src/config.ts, by the RPC's genesis hash; PAYOUTS_USDC_MINT on a local cluster only). A
- *          ledger is started only with --new-ledger. It holds no key and signs nothing.
- * Version: 0.1.0 (the fix round)
+ *          never spends another's funding, in SOL or USDC. The BD program's fixed pay and the sponsor's BD on a USDC
+ *          prize (2026-11-11) are USDC of the cluster's mint (services/ledger/src/config.ts, by the RPC's genesis hash;
+ *          PAYOUTS_USDC_MINT on a local cluster only). A ledger is started only with --new-ledger. It holds no key and
+ *          signs nothing.
+ * Version: 0.2.0 (the sponsor's BD in USDC; 0.1.0, the fix round)
  * Sprint:  31 (the payout pipeline)
  *
  * Run (the RPC URL from a credential file, never on the command line):
@@ -27,7 +28,7 @@ import type { SolanaRpc } from "@brot/sdk/read";
 import { payoutDomain } from "../../services/ledger/src/domains";
 import { parseEarned } from "../../services/ledger/src/payouts/earned";
 import { outstandingFor } from "../../services/ledger/src/payouts/ledger";
-import { FEE_PER_LINE, PROGRAMS, type PayoutProgram } from "../../services/ledger/src/payouts/programs";
+import { FEE_PER_LINE, paysUsdc, PROGRAMS, type PayoutProgram } from "../../services/ledger/src/payouts/programs";
 import { prepareBatch } from "../../services/ledger/src/payouts/routine";
 import { domainCopy, openDomain } from "../../services/ledger/src/store";
 import { usdcMintFor } from "../../services/ledger/src/payouts/usdc";
@@ -51,9 +52,13 @@ export function othersOutstanding(ledgerPath: string, program: PayoutProgram, pa
   return total;
 }
 
-/** The cluster's USDC mint for the BD program's fixed pay (config.ts, by the RPC's genesis hash); null for the others. */
+/**
+ * The cluster's USDC mint for a program that pays USDC (config.ts, by the RPC's genesis hash): the BD's fixed pay and,
+ * since 2026-11-11, the sponsor's BD on a USDC prize (`paysUsdc`); null for the others. Both commands read it here, so
+ * `record` books the USDC lines that `prepare` planned and a cancelled batch's never pay twice (the reviews).
+ */
 export async function usdcMintOf(rpc: SolanaRpc, program: PayoutProgram, env: C.Env): Promise<string | null> {
-  if (program.name !== "bd") return null;
+  if (!paysUsdc(program)) return null;
   try {
     return usdcMintFor(await rpc.getGenesisHash().send(), env);
   } catch (caught) {

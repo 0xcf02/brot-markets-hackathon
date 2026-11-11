@@ -9,9 +9,10 @@
  *          closed ones and returned on a void or a house cancel (the `sponsor_brot_returned` split), and every
  *          `FeesSwept`; and the seeders' volume by week (each join the program flagged SEEDER). Judged at the server's
  *          clock. Reads only.
- *          Since the fix round the swept total counts every `FeesSwept`, not only the 50 listed.
- * Version: 0.1.1 (the fix round: the swept total)
- * Sprint:  33 (the team panel for v5)
+ *          Since the fix round the swept total counts every `FeesSwept`, not only the 50 listed. Since 2026-11-11 each
+ *          prize carries its campaign's currency, so the sponsors page never reads a USDC prize's units as lamports.
+ * Version: 0.1.2 (each prize's currency; 0.1.1, the fix round: the swept total)
+ * Sprint:  33 (the team panel for v5); USDC on devnet
  */
 import type { AdminPanel } from "@brot/sdk/schemas";
 
@@ -28,10 +29,13 @@ export function computeAdminPanel(store: Store, now: number): AdminPanel {
     `SELECT creator, loaf, batch, bakery, level, expires_at, revision, set_by, rent_payer, grants, closed
      FROM credits ORDER BY closed, creator`,
   );
+  // Each prize with its campaign's currency (2026-11-11: a USDC campaign takes a prize, its amounts in units).
   const prizes = many<AdminPanel["sponsor_prizes"][number]>(
     store,
-    `SELECT campaign, opening, sponsor, is_creator, usd, paid, prize_lamports, brot_lamports, settled, prize_returned, brot_returned,
-       added_time FROM sponsor_prizes ORDER BY added_slot DESC LIMIT 200`,
+    `SELECT p.campaign, p.opening, p.sponsor, p.is_creator, p.usd, p.paid, p.prize_lamports, p.brot_lamports, p.settled,
+       p.prize_returned, p.brot_returned, p.added_time, COALESCE(c.currency, 'unknown') AS currency
+     FROM sponsor_prizes p LEFT JOIN campaigns c ON c.address = p.campaign AND c.opening = p.opening
+     ORDER BY p.added_slot DESC LIMIT 200`,
   );
   const states = many<{ state: string; n: number; lamports: string }>(
     store,

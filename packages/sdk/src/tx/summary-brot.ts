@@ -194,7 +194,8 @@ function usdcItem(type: B, parsed: Parsed, ctx: SummaryContext, ix: Instruction,
   if (!usdcMove(type, d, a, ctx, extra.length > 0)) return undefined;
   const target = type === B.UserOpenCampaign ? openingTarget(type, d, a, ctx, ix) : undefined;
   const opening = target && ` on ${target.on}${target.curve}, deadline ${formatUtc(d.deadlineAt)}`;
-  const said = describeUsdc(type, d, a, opening ?? (a.campaign ? about(ctx, a.campaign.address) : ""));
+  const stored = a.campaign ? ctx.campaigns?.get(a.campaign.address) : undefined;
+  const said = describeUsdc(type, d, a, opening ?? (a.campaign ? about(ctx, a.campaign.address) : ""), stored);
   const note = v1Note(type, a, extra, ctx);
   const text = said?.text ?? describeUsdcPayout(type, a, extra, sol);
   return { text, note, lamportsAtMost: 0n, unitsAtMost: said?.units ?? 0n };

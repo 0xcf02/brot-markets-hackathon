@@ -19,6 +19,8 @@ export const ACT = {
     rents > 0n
       ? `At most ${sol(lamports)} SOL leaves your wallet for it: the network fee and ${sol(rents)} SOL of account rents included, the rents returned when those accounts close.`
       : `At most ${sol(lamports)} SOL leaves your wallet for it, the network fee included.`,
+  /** A USDC act (a USDC prize, 2026-11-11): its units first; the SOL line below says the rents and the fee. */
+  atMostUsdc: (units: string) => `At most ${units} USDC leaves your USDC account for it, plus the SOL below.`,
   accepted: "The program accepts it as the chain stands now.",
   refused: (why: string) => `The program would refuse it: ${why}`,
   untrusted: "The summary cannot read this transaction: nothing is signed.",

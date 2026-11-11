@@ -58,12 +58,13 @@ const sendLine = (l: Line) =>
 const carriedLine = (l: Line) => `  ${l.wallet}  ${amountOf(l)}  (balance ${l.balance}, minimum ${l.rentMin})`;
 const heldLine = (l: Held) => `  ${l.wallet}  ${amountOf(l)}  (${l.reason})`;
 
-/** The USDC the multisig sends for the fixed pays, under the same memo; nothing when the batch has none. */
+/** The USDC the multisig sends for the batch's USDC lines (the BD's fixed pay, the sponsor's BD on a USDC prize), under
+ * the same memo; nothing when the batch has none. */
 function usdcFunding(plan: Plan): string[] {
   const u = plan.funding.usdc;
   if (u === null) return [];
   return [
-    `  and the fixed pays' ${usdcOf(u.total)} USDC (mint ${u.mint}) into the wallet's own USDC account ${u.source}:`,
+    `  and the USDC lines' ${usdcOf(u.total)} USDC (mint ${u.mint}) into the wallet's own USDC account ${u.source}:`,
     `  it holds ${usdcOf(u.balance)} USDC, so the multisig sends ${usdcOf(u.requested)} USDC` +
       `${u.requested > 0n ? `, with the memo ${plan.funding.memo}` : ": nothing to send"}.`,
   ];
