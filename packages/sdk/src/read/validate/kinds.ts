@@ -3,8 +3,9 @@
  *          the metric account fits the kind and the target is neither met nor too close, refused with
  *          the program's errors in the program's order. Mirrors each reader's `validate_at_creation`
  *          (programs/brot-markets/src/readers/*.rs).
- * Version: 0.1.2 (the seventh kind, `CheckinMirror`; 0.1.1: the sixth, `DbcGraduated`, and its curve config)
- * Sprint:  05 (SDK)
+ * Version: 0.1.3 (Sprint 43: the eighth kind, `PoolPriceAverage`, in ./pool-price.ts; 0.1.2, the seventh,
+ *          `CheckinMirror`; 0.1.1: the sixth, `DbcGraduated`, and its curve config)
+ * Sprint:  05 (SDK); 43
  */
 import { refuse } from "../errors";
 import { Direction, MIN_DISTANCE_BPS, PRICE_RULES, ReaderKind, WSOL_MINT } from "../constants";
@@ -15,6 +16,7 @@ import { checkEpochForOpening, type EpochSchedule } from "../chain/epoch";
 import { checkFreshAndTight, checkPriceTarget, minDistance, postedWithin } from "../chain/price-rules";
 import { readPriceUpdate } from "../chain/price-update";
 import { CHECKIN_MIRROR_MAX_LAG_SECONDS, readMirrorDay } from "../chain/checkin-mirror";
+import { validatePoolOpening, type PoolOpening } from "./pool-price";
 
 /** What a reader is handed at opening (`CreationContext`). */
 export type KindContext = {
@@ -38,6 +40,8 @@ export type KindContext = {
   curveConfig: { address: string; owner: string; data: Uint8Array } | null;
   /** `DbcGraduated`: the build's floor on the curve's threshold (`DBC_MIN_GRADUATION_LAMPORTS`). */
   dbcMinGraduationLamports: bigint;
+  /** `PoolPriceAverage`: what its opening reads beside the pool (Sprint 43), `null` for every other kind. */
+  pool: Omit<PoolOpening, "pool" | "direction" | "target" | "now" | "deadlineAt"> | null;
 };
 
 /** Rows 2 and 3 for `ctx.kind`; returns the price exponent to store (0 for the other kinds). */
@@ -62,6 +66,17 @@ export function validateKind(ctx: KindContext): number {
       return 0;
     case ReaderKind.CheckinMirror:
       validateMirror(ctx);
+      return 0;
+    case ReaderKind.PoolPriceAverage:
+      if (ctx.pool === null) throw new RangeError("PoolPriceAverage needs its opening's pool context");
+      validatePoolOpening({
+        ...ctx.pool,
+        pool: ctx.metric,
+        direction: ctx.direction,
+        target: ctx.target,
+        now: ctx.clock.unixTimestamp,
+        deadlineAt: ctx.deadlineAt,
+      });
       return 0;
     default:
       return refuse("UnknownReaderKind");

@@ -9,34 +9,35 @@
  */
 import {
   bandCrossesTarget,
+  type BrotErrorName,
   bytesToHex,
+  type Campaign,
+  type ChainTime,
+  CPMM_PROGRAM_ID,
   DAMM_V2_PROGRAM_ID,
   DBC_PROGRAM_ID,
   Direction,
   feedSymbol,
+  type FetchedAccount,
+  PYTH_RECEIVER_ID,
   isRefusal,
   joinBufferRefuses,
   postedWithin,
-  publishedWithin,
-  PYTH_RECEIVER_ID,
+  ReaderKind,
   readLockedLiquidity,
   readMint,
   readMirrorDay,
   readPriceUpdate,
   readStakePool,
-  ReaderKind,
   SPL_TOKEN_PROGRAM_ID,
   STAKE_POOL_PROGRAM_ID,
+  publishedWithin,
   VOTE_PROGRAM_ID,
-  type BrotErrorName,
-  type Campaign,
-  type ChainTime,
-  type FetchedAccount,
 } from "@brot/sdk/read";
 
 import { curveFacts, curveIfReadNow, type CurveFacts } from "./curve";
 
-export type KindName = "price" | "burn" | "lock" | "pool" | "stake" | "curve" | "checkins";
+export type KindName = "price" | "burn" | "lock" | "pool" | "stake" | "curve" | "checkins" | "average";
 
 /** The site's name for each reader kind; `curve` is the sixth, a Meteora DBC launch curve's graduation. */
 export const KIND_OF: Record<ReaderKind, KindName> = {
@@ -47,6 +48,7 @@ export const KIND_OF: Record<ReaderKind, KindName> = {
   [ReaderKind.StakeAtLeast]: "stake",
   [ReaderKind.DbcGraduated]: "curve",
   [ReaderKind.CheckinMirror]: "checkins",
+  [ReaderKind.PoolPriceAverage]: "average",
 };
 
 /** The site's name for `kind`; throws for a byte no reader has (a program newer than this site). */
@@ -68,6 +70,11 @@ export const READER: Record<KindName, { owner: string; ownerId: string; field: s
     owner: "SPL Record, written by Brot's check-in mirror",
     ownerId: "recr1L3PCGKLbckBqMNcJhuuyU1zgo8nBhfLVsJNwr5",
     field: "the day's count (u16), copied from Tabi's events program on mainnet",
+  },
+  average: {
+    owner: "Raydium CPMM",
+    ownerId: CPMM_PROGRAM_ID,
+    field: "the pool's price record (ObservationState), as Brot's PoolWindow copies its 12 edges",
   },
 };
 

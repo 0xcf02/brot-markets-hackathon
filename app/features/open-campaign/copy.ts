@@ -60,6 +60,7 @@ export const WHAT = {
     stake: "A validator's stake reaches a target in an epoch",
     curve: "A Meteora launch curve fills and graduates",
     checkins: "People check in at an event on one day",
+    average: "A token's average price in its Raydium pool reaches a target",
   },
 } as const;
 
@@ -77,6 +78,7 @@ export const KIND_WORDS: Record<KindName, { slot: string | null; owner: string; 
     phrase: "check-in record",
     unit: "people",
   },
+  average: { slot: "Raydium CPMM pool", owner: "Raydium CPMM", phrase: "Raydium pool", unit: "per token" },
 };
 
 export const SLOTS = {
@@ -99,6 +101,7 @@ export const SLOTS = {
     stake: "Target (SOL staked)",
     curve: "Target (the curve's own threshold, in SOL)",
     checkins: "Target (people who check in that day)",
+    average: "Target (the token's average price, in SOL or in USDC, as its pool is quoted)",
   },
   targetHelp: {
     price:
@@ -110,6 +113,7 @@ export const SLOTS = {
     curve:
       "Not typed: a graduation campaign's target is the curve's threshold, read from the pool's config. The curve must be priced in SOL, graduate at 85 SOL or more, and have at least 10% still to raise.",
     checkins: "A whole number of people, from 1 to 65,535, above today's count.",
+    average: "A price per token, at least 10% away from both the pool's recent average and its price now.",
   },
   now: (value: string, below: boolean) => `Now ${value}; the target must be ${below ? "below" : "above"} it.`,
   epoch: "Epoch",
@@ -159,6 +163,8 @@ export const PREVIEW = {
       "YES can be bought by anyone who pays the rest of the curve, and the prize you put in goes to the side that was right.",
     checkins:
       "Any approved attendee can check in, and on devnet Brot's mirror key writes the count the program reads, and the prize you put in goes to the side that was right.",
+    average:
+      "Anyone who keeps the pool's price past the target for more than half the window, with their own money in the pool, can move the average, and the prize you put in goes to the side that was right.",
   },
   money: "The money",
   theAsset: "The asset",

@@ -16,7 +16,15 @@
  * own refused cases to both, the slot and data-format ones aside (the SDK's builders cannot produce them).
  */
 import { BrotRefusal, isRefusal, refuse } from "../errors";
-import { Currency, DBC_MIN_GRADUATION_LAMPORTS, OperatingLevel, ReaderKind, SOL_USD_ACCOUNT, Tier } from "../constants";
+import {
+  Currency,
+  DBC_MIN_GRADUATION_LAMPORTS,
+  OperatingLevel,
+  ReaderKind,
+  SOL_USD_ACCOUNT,
+  SYSTEM_PROGRAM_ID,
+  Tier,
+} from "../constants";
 import { isTeamKey, tierTerms, type GlobalConfig } from "../accounts";
 import { questionAddress, sponsoredPriceAddress } from "../pdas";
 import { MAINNET_EPOCH_SCHEDULE, type EpochSchedule } from "../chain/epoch";
@@ -75,6 +83,8 @@ export type OpenCampaignCheckInput = {
   /** `DbcGraduated` only: the account placed after the ten slots (the pool's config), as fetched (`null`: absent). */
   curveConfigAddress?: string;
   curveConfig?: FetchedAccount | null;
+  /** `PoolPriceAverage` only: the pool's record, its token's mint and its two vaults, as fetched (Sprint 43). */
+  poolAccounts?: readonly FetchedAccount[];
   /** Sprint 37b: whether a named co-creator signs in its slot (`CoCreatorNotSigner`); true unless said. */
   coCreatorSigns?: boolean;
 };
@@ -136,6 +146,17 @@ async function check(input: OpenCampaignCheckInput): Promise<Extract<OpenCampaig
     curveConfig:
       input.curveConfigAddress === undefined ? null : (input.curveConfig ?? absent(input.curveConfigAddress)),
     dbcMinGraduationLamports: build.dbcMinGraduationLamports ?? DBC_MIN_GRADUATION_LAMPORTS.real,
+    pool:
+      kind === ReaderKind.PoolPriceAverage
+        ? {
+            accounts: input.poolAccounts ?? [],
+            kindParams: config.kindParams.slots,
+            solUsd: () => readSolUsdPrice(input.solUsd ?? absent(SOL_USD_ACCOUNT), clock, config.params),
+            usdcMint: config.usdcMint === SYSTEM_PROGRAM_ID ? null : config.usdcMint,
+            entriesCloseAt: closeAt,
+            mainnetBuild: (build.feeds ?? "devnet") === "mainnet",
+          }
+        : null,
   });
   // Sprint 37b: a USDC opening reads no SOL/USD price; its charge and minimum are in units (`usdc_payment`).
   const usdc = currency === Currency.Usdc;

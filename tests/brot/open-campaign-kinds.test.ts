@@ -70,7 +70,7 @@ describe("open campaign refuses: the other four kinds", () => {
     expectError(await open(w, StakeAtLeast, vote, P.SOL, { epoch: 2n }), "ReaderKindNotOpen");
     // Since Sprint 24 the arguments are read before the switch, which lives in the config.
     expectError(await open(w, StakeAtLeast, vote, P.SOL, { feedId: P.BTC_USD_FEED_ID }), "UnusedArgumentNotZero");
-    for (const kind of [7, 255]) expectError(await open(w, kind, vote, P.SOL), "UnknownReaderKind");
+    for (const kind of [8, 255]) expectError(await open(w, kind, vote, P.SOL), "UnknownReaderKind");
   });
 
   test("row 1 at run time: a kind switched off is ReaderKindNotOpen, and opens once switched on again", async () => {

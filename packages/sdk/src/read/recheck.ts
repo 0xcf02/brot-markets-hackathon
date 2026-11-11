@@ -25,7 +25,9 @@
  */
 import { address, type Address } from "@solana/kit";
 
-import { decodeCampaign, type Campaign } from "./accounts";
+import { decodeCampaign, decodePoolWindow, type Campaign } from "./accounts";
+import { poolMedian, windowStateOf } from "./chain/pool-window";
+import { poolWindowAddress } from "./pdas";
 import { bytesToHex } from "./bytes";
 import { Outcome, ReaderKind, VoidReason } from "./constants";
 import { readLockedLiquidity, readMint, readStakePool } from "./chain/accounts";
@@ -59,6 +61,9 @@ const STALE =
 
 const result = (c: Campaign, at: Address, chain: ChainTime) =>
   ({ campaign: at, kind: c.kind, outcome: c.outcome, recorded: c.observedValue, asOf: chain }) as const;
+
+/** Sprint 43: a pool-price campaign's window account is closed once the campaign is settled. */
+const CLOSED_WINDOW = "the window account is closed (after settlement): the median is in the CampaignResolved event";
 
 /** `read()`, or `null` when the account no longer reads as the kind expects. */
 function attempt<T>(read: () => T): T | null {
@@ -125,6 +130,14 @@ export async function recheck(campaign: Address | string, rpcUrl: string, search
       const met = BigInt(day.count) >= c.target;
       const note = `day ${day.day} counts ${day.count}, copied by Brot's mirror (mainnet time ${day.observedUnix})`;
       return { ...compare(BigInt(day.count), "count", note), consistent: met === (c.outcome === Outcome.Yes) };
+    }
+    case ReaderKind.PoolPriceAverage: {
+      const window = await poolWindowAddress(at);
+      const found = await fetchRaw(rpc, window);
+      const state = found ? attempt(() => windowStateOf(decodePoolWindow(found))) : null;
+      const median = state ? poolMedian(state) : null;
+      const note = state ? "the median of the 11 averages Brot's copy of the pool's record holds" : CLOSED_WINDOW;
+      return compare(median, "median", note, window);
     }
     case ReaderKind.StakePoolTvlAtLeast: {
       const pool = read ? attempt(() => readStakePool(read.owner, read.data)) : null;

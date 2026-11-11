@@ -33,6 +33,7 @@ export const KIND_NAME: Record<string, KindName> = {
   StakeAtLeast: "stake",
   DbcGraduated: "curve",
   CheckinMirror: "checkins",
+  PoolPriceAverage: "average",
 };
 
 export type Reading = {

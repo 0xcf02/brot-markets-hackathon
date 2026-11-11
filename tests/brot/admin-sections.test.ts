@@ -97,9 +97,9 @@ describe("the v2 section setters", () => {
       ],
       [
         P.ConfigChange.KindParams,
-        () => T.buildSetKindParams({ admin, kindParams: { slots: [5n, 0n, 0n, 0n, 0n, 0n, 0n, 7n] } }),
+        () => T.buildSetKindParams({ admin, kindParams: { slots: [50_000n, 0n, 0n, 0n, 0n, 0n, 0n, 7n] } }),
         "kind_params",
-        { slots: [5n, 0n, 0n, 0n, 0n, 0n, 0n, 7n] },
+        { slots: [50_000n, 0n, 0n, 0n, 0n, 0n, 0n, 7n] },
         2,
       ],
     ];
@@ -153,10 +153,15 @@ describe("the v2 section setters", () => {
     await expectRefused(w, "eleven sponsors", await I.setLimitsIx(admin, sponsors), "LimitOutOfRange");
     const turbo = { ...DEFAULT_LIMITS, turbo_fee_bps: 5_001 };
     await expectRefused(w, "a Turbo fee above 50%", await I.setLimitsIx(admin, turbo), "LimitOutOfRange");
-    const house = { ...DEFAULT_LIMITS, house_kinds: 1 << 7 };
-    await expectRefused(w, "a seventh house kind", await I.setLimitsIx(admin, house), "LimitOutOfRange");
-    const kinds = { ...DEFAULT_SWITCHES, kinds_enabled: 1 << 7 };
-    await expectRefused(w, "a seventh kind switched on", await I.setSwitchesIx(admin, kinds), "LimitOutOfRange");
+    const house = { ...DEFAULT_LIMITS, house_kinds: 1 << 8 };
+    await expectRefused(w, "a ninth house kind", await I.setLimitsIx(admin, house), "LimitOutOfRange");
+    const kinds = { ...DEFAULT_SWITCHES, kinds_enabled: 1 << 8 };
+    await expectRefused(w, "a ninth kind switched on", await I.setSwitchesIx(admin, kinds), "LimitOutOfRange");
+    // Sprint 43: the pool-price kind's slots, each past its bound (a US$999 floor, a 20 s gap cap).
+    const shallow = { slots: [999n, 0n, 0n, 0n, 0n, 0n, 0n, 0n] };
+    await expectRefused(w, "a pool floor under US$1,000", await I.setKindParamsIx(admin, shallow), "LimitOutOfRange");
+    const gap = { slots: [0n, 0n, 0n, 0n, 20n, 0n, 0n, 0n] };
+    await expectRefused(w, "a gap cap under 30 s", await I.setKindParamsIx(admin, gap), "LimitOutOfRange");
     // Sprint 23's scaffold: a feature bit section 6.1 does not name, and a credits ceiling above 1,000.
     const features = { ...DEFAULT_SWITCHES, features_enabled: 1 << 6 };
     await expectRefused(w, "an unnamed feature bit", await I.setSwitchesIx(admin, features), "LimitOutOfRange");

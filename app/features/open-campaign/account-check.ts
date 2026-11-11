@@ -113,6 +113,9 @@ export function accountState(
       case "checkins":
         // The check-in mirror opens only as a house campaign, from the team's script: the form never offers it.
         return { state: "refused", refusal: "ReaderKindNotOpen" };
+      case "average":
+        // Sprint 43: the pool-price kind's box (the token search, the pool's accounts) is not in the form yet.
+        return { state: "refused", refusal: "ReaderKindNotOpen" };
     }
   } catch (error) {
     if (isRefusal(error)) return { state: "refused", refusal: error.errorName };
