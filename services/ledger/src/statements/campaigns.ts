@@ -117,7 +117,7 @@ export function campaignsOf(indexer: IndexerFile): Campaign[] {
         finalized: snapshot && fin ? { at: time(fin.blockTime), slot: Number(fin.slot), snapshot } : null,
         fee:
           snapshot?.mode === "Split" && collected?.name === "FeeCollected"
-            ? r.currency === "Usdc"
+            ? r.currency !== "Sol" // any currency but SOL, an unknown one included, is held (2026-11-11)
               ? { held: USDC_HELD, at: time(collected.blockTime) }
               : feeOf(snapshot, collected)
             : null,

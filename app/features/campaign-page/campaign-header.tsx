@@ -6,8 +6,9 @@
  *          Solscan, once found), and the creator
  *          notice on burn, lock and stake campaigns (BR-26) with the creator's own entry when the creator's wallet has
  *          one. A graduation curve is named by its ticker, never by its address alone (the address is in the proof).
- *          A check-in campaign names its event and day, and says unfolded that the count is Brot's copy.
- * Version: 0.3.6 (2026-11-10: an event theme's accent on the question's last words; 0.3.5, 2026-11-09: the check-in kind's event, day and copy notice; 0.3.4, Sprint 23's scaffold review: the team chip by the creator against the config's team; 0.3.3, the
+ *          A check-in campaign names its event and day, and says unfolded that the count is Brot's copy. A USDC
+ *          campaign's header says so ("Pot in USDC"), since a house campaign's line names no amount (2026-11-11).
+ * Version: 0.3.7 (2026-11-11: the USDC tag; 0.3.6, 2026-11-10: an event theme's accent on the question's last words; 0.3.5, 2026-11-09: the check-in kind's event, day and copy notice; 0.3.4, Sprint 23's scaffold review: the team chip by the creator against the config's team; 0.3.3, the
  *          deadline as a countdown; 0.3.2, the curve's name; 0.3.1, Ronaldo, 2026-10-11: the rule in one line, the
  *          rest folded, the opening linked on Solscan; 0.2.0, the approved prototype's `.cp-head`)
  * Sprint:  11 (site: campaign page and entry); 23
@@ -23,6 +24,7 @@ import { openedByTeam, teamOf } from "@brot/sdk/read";
 import { shortAddress } from "@/lib/brot";
 import { solscanTx } from "@/lib/config";
 import { rpc } from "@/lib/rpc";
+import { CURRENCY } from "@/features/usdc/copy-usdc";
 import { exactOf, figure, moneyOf } from "@/features/usdc/money";
 import { KINDS } from "@/features/campaigns/card-parts";
 import { checkinDayText, checkinEventOf } from "@/features/campaigns/checkin-day";
@@ -115,6 +117,11 @@ export function CampaignHeader({
         <span className="cp-state">
           <StateChip state={stateChip(data.view)} />
           {byTeam ? <span className="chip">{PAGE.team}</span> : null}
+          {money === "USDC" ? (
+            <span className="chip" data-testid="currency-tag">
+              {CURRENCY.tag}
+            </span>
+          ) : null}
         </span>
       </div>
       <h1 className="cp-title">{titleOf(sentence, c.id)}</h1>

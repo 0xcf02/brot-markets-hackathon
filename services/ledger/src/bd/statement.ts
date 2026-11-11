@@ -87,8 +87,9 @@ function attributed(i: BdInputs, campaigns: readonly Campaign[], joins: ReturnTy
       if (c.finalized?.snapshot.mode !== "Split") continue;
       const a = attributionOf(spans, c.openedAt);
       if (a === null) continue;
-      // Sprint 37's fix round: a USDC campaign is listed apart, in no volume and no commission (`USDC_HELD`).
-      if (c.currency === "Usdc") held.push({ bd: "held" in a ? null : a.bd, what: keyOf(c), reason: USDC_HELD });
+      // Sprint 37's fix round: a USDC campaign is listed apart, in no volume and no commission (`USDC_HELD`); since
+      // 2026-11-11 any currency but SOL is, an unknown one included (fail closed).
+      if (c.currency !== "Sol") held.push({ bd: "held" in a ? null : a.bd, what: keyOf(c), reason: USDC_HELD });
       else if ("held" in a) held.push({ bd: null, what: keyOf(c), reason: a.held });
       else if (c.finalized.at === null) held.push({ bd: a.bd, what: keyOf(c), reason: "finalized with no block time" });
       else {

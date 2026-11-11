@@ -8,10 +8,21 @@
  *          the paid flow's own rule (a campaign at the id with this wallet as creator: it landed). After a reload the
  *          box reuses the saved id, so a second try is refused by the program (the campaign exists) and a credit is
  *          never spent twice; the paid flow resumes the watch of a handed record when the box loads.
- * Version: 0.1.0
- * Sprint:  34 (the review's fix round)
+ *          Since 2026-11-11 a credit opens in USDC too, with the config's mint and its token vault's rent.
+ * Version: 0.2.0 (USDC credit openings; 0.1.0, Sprint 34's review)
+ * Sprint:  34 (the review's fix round); USDC on devnet
  */
-import { ACCOUNT_LEN, type SolanaRpc } from "@brot/sdk/read";
+import type { Address } from "@solana/kit";
+import {
+  ACCOUNT_LEN,
+  configAddress,
+  Currency,
+  decodeGlobalConfig,
+  fetchRaw,
+  SYSTEM_PROGRAM_ID,
+  TOKEN_ACCOUNT_LEN,
+  type SolanaRpc,
+} from "@brot/sdk/read";
 import { buildOpenWithCredit } from "@brot/sdk/tx";
 
 import { prepareSiteAct, type PreparedAct } from "../act/site-act";
@@ -31,7 +42,16 @@ export type CreditArgs = NonNullable<BoxCheck["args"]>;
 /** The rents an opening's accounts take from the creator: the campaign, its vault and its question marker. */
 export const OPENING_RENT_SIZES = [ACCOUNT_LEN.campaign, ACCOUNT_LEN.vault, ACCOUNT_LEN.questionMarker] as const;
 
-export function prepareCreditOpening(a: {
+/** A USDC credit opening's token tail: the config's mint, read now; refused while the config names none. */
+async function usdcOf(rpc: SolanaRpc, currency: Currency | undefined): Promise<{ mint: Address } | undefined> {
+  if (currency !== Currency.Usdc) return undefined;
+  const raw = await fetchRaw(rpc, await configAddress());
+  const mint = raw ? decodeGlobalConfig(raw).usdcMint : null;
+  if (!mint || mint === SYSTEM_PROGRAM_ID) throw new Error("USDC openings are not available right now. Open in SOL.");
+  return { mint };
+}
+
+export async function prepareCreditOpening(a: {
   rpc: SolanaRpc;
   wallet: string;
   args: CreditArgs;
@@ -41,11 +61,13 @@ export function prepareCreditOpening(a: {
   deploySlot: bigint | null | undefined;
 }): Promise<PreparedAct> {
   const tier = a.args.tier as Parameters<typeof buildOpenWithCredit>[0]["args"]["tier"];
+  // 2026-11-11: a credit opens in USDC too (the program takes either); its token vault is one more rent.
+  const usdc = await usdcOf(a.rpc, a.args.currency);
   return prepareSiteAct({
     rpc: a.rpc,
     wallet: a.wallet,
     deploySlot: a.deploySlot,
-    rentSizes: OPENING_RENT_SIZES,
+    rentSizes: usdc ? [...OPENING_RENT_SIZES, TOKEN_ACCOUNT_LEN] : OPENING_RENT_SIZES,
     build: (creator) =>
       buildOpenWithCredit({
         creator,
@@ -53,6 +75,7 @@ export function prepareCreditOpening(a: {
         metricAccount: a.metricAccount,
         curveConfig: a.curveConfig,
         questionGridSecs: a.gridSecs ?? undefined,
+        usdc,
       }),
   });
 }

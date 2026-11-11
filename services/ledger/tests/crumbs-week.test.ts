@@ -15,6 +15,7 @@ import { describe, expect, test } from "bun:test";
 
 import { recordRedemption } from "../src/crumbs/redeem";
 import { voucherStatement } from "../src/crumbs/vouchers";
+import { usdcHeldCount, USDC_NOT_LAMPORTS } from "../src/statements/usdc-held";
 import { closeWeek, voucherLamportsOf } from "../src/crumbs/week";
 import { CRUMBS, PRICES } from "../src/domains";
 import { asOfIndexer } from "../src/statements/facts";
@@ -107,20 +108,28 @@ describe("the Crumbs fund's weeks", () => {
     // Two vouchers funded the entries, one expired at the refund: the share of the one still valid (the review).
     expect((await refunded([EARLY, LATE], MAR + 20 * DAY)).reissues.map((r) => r.reissued)).toEqual(["1000000000"]);
   });
+
+  test("RT-1: a USDC campaign's refunded principal is held, never re-issued as lamports", async () => {
+    const s = await refunded([EARLY], MAR, 1);
+    expect(s.reissues).toEqual([]);
+    expect(s.file.lines).toEqual([]);
+    expect(s.held).toEqual([{ what: `${addr(12)}:1:${A}`, reason: USDC_NOT_LAMPORTS }]);
+    expect(usdcHeldCount(s.held)).toBe(1);
+  });
 });
 
 const EARLY = { id: addr(50), expiresAt: 1_805_184_000n }; // 2027-03-16T08:00:00Z
 const LATE = { id: addr(51), expiresAt: 1_808_000_000n }; // in April 2027
 
 /** A voided campaign whose entries A funded with `vouchers` (1 SOL each), its refund settled at `settledAt`. */
-async function refunded(vouchers: readonly { id: string; expiresAt: bigint }[], settledAt: number) {
+async function refunded(vouchers: readonly { id: string; expiresAt: bigint }[], settledAt: number, currency = 0) {
   const [chain, C, n] = [new Chain(), addr(12), BigInt(vouchers.length)];
   const loaded = vouchers.map((v) => {
     const e = voucherLoaded(v.id, A, addr(9), SOL);
     return { ...e, data: { ...e.data, expiresAt: v.expiresAt } };
   });
   chain.add(FEB, [configWith(), ...loaded]);
-  chain.add(FEB + 100, [opened(C, { creator: CREATOR, id: 3n, origin: 0, tier: 1 })]);
+  chain.add(FEB + 100, [opened(C, { creator: CREATOR, id: 3n, origin: 0, tier: 1, currency })]);
   vouchers.forEach((v, i) =>
     chain.add(FEB + 200 + i, [voucherUsed(C, BigInt(i + 1), A, 0, SOL, [SOL * BigInt(i + 1), 0n], v.id)]),
   );

@@ -192,7 +192,7 @@ export function choiceOf(
       epoch,
       metricAccount: metric ?? undefined,
       tier,
-      ...(draft.currency === "usdc" && !draft.credit ? { currency: Currency.Usdc } : {}),
+      ...(draft.currency === "usdc" ? { currency: Currency.Usdc } : {}), // a credit opens in USDC too (2026-11-11)
       ...(co && !draft.credit ? { coCreator: co } : {}),
     },
   };
