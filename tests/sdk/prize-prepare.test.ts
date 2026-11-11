@@ -30,7 +30,9 @@ function ready(prepared: PreparedSponsorPrize): Extract<PreparedSponsorPrize, { 
   const why =
     prepared.stage === "check"
       ? prepared.check.refusal.errorName
-      : (prepared.simulation.errorName ?? String(prepared.simulation.err));
+      : prepared.stage === "funds" // a USDC campaign's only (prize-prepare-usdc.test.ts)
+        ? prepared.funds.problem
+        : (prepared.simulation.errorName ?? String(prepared.simulation.err));
   throw new Error(`not ready, stopped at the ${prepared.stage}: ${why}`);
 }
 const refusal = (prepared: PreparedSponsorPrize) =>

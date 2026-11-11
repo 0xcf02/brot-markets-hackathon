@@ -83,8 +83,9 @@ export const FLAGS = {
 /** The seeded-pot notice, shown when a seeder joined. [AC] The wording waits for the lawyer. */
 export const SEEDED = {
   title: "A seeder joined this pot",
-  text: (yes: bigint, no: bigint) =>
-    `Seeders added ${sol(yes)} SOL on YES and ${sol(no)} SOL on NO in the first half of the entry window. A seeder's entry is an entry like any other: it can win or lose, it earns no Crumbs and it is not ranked.`,
+  /** In the campaign's currency (2026-11-11): a USDC campaign's seeded units in USDC, never as SOL. */
+  text: (yes: bigint, no: bigint, unit = "SOL") =>
+    `Seeders added ${unit === "USDC" ? usdcText(yes) : sol(yes)} ${unit} on YES and ${unit === "USDC" ? usdcText(no) : sol(no)} ${unit} on NO in the first half of the entry window. A seeder's entry is an entry like any other: it can win or lose, it earns no Crumbs and it is not ranked.`,
 } as const;
 
 /** A list read from the chain that still failed after its tries (list-retry.ts): said, never hidden (Sprint 36 s36f2). */

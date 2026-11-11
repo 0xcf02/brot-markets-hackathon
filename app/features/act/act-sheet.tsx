@@ -8,8 +8,9 @@
  *          "nothing was sent" only when that is proven, and otherwise that it may have been. A caller passes a `key`
  *          of the act's inputs (`actKey`), so a sheet prepared for other inputs starts over. Used by the cancel, the
  *          credit opening, the added prize and the voucher entry.
- * Version: 0.2.0 (the review round: checked again at sign, maybe sent, the hand-off and the rents; 0.1.0, built)
- * Sprint:  34 (the site for v5)
+ *          A USDC act (a USDC prize, 2026-11-11) says its units at most first, above the SOL line.
+ * Version: 0.2.1 (the USDC line; 0.2.0, the review round: checked again at sign, maybe sent, the hand-off and the rents)
+ * Sprint:  34 (the site for v5); USDC on devnet
  */
 "use client";
 
@@ -19,6 +20,7 @@ import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { rpc } from "@/lib/rpc";
+import { usdcText } from "@/features/usdc/money";
 import { ACT } from "./copy";
 import { afterSendError, checkBeforeSign, whyOf } from "./sign-check";
 import { walletTransactionOf, type PreparedAct } from "./site-act";
@@ -103,6 +105,11 @@ export function ActSheet(props: {
               <li key={line}>{line}</li>
             ))}
           </ul>
+          {state.ready.usdcAtMost !== undefined ? (
+            <p className="m-0 text-sm font-semibold tabular-nums" data-testid="act-usdc">
+              {ACT.atMostUsdc(usdcText(state.ready.usdcAtMost))}
+            </p>
+          ) : null}
           <p className="m-0 text-xs text-muted">{ACT.atMost(state.ready.lamportsAtMost, state.ready.rents)}</p>
           <Notice tone={state.ready.ok ? "info" : "danger"}>
             {state.ready.ok

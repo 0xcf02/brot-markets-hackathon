@@ -114,7 +114,7 @@ describe("the sponsor's BD", () => {
 });
 
 describe("RT-1: a USDC campaign in the sponsor's BD and the seeders' rebate", () => {
-  test("its prize's Brot part and its seeder joins are held, never paid as lamports", async () => {
+  test("its prize's BD earns in USDC; its seeder joins are held; nothing is paid as lamports", async () => {
     // A registered BD for the sponsor: the prize would earn, so it is held (one with no BD is not, the reviews).
     const team = await teamKey();
     const bds = openDomain(":memory:", BD);
@@ -143,16 +143,19 @@ describe("RT-1: a USDC campaign in the sponsor's BD and the seeders' rebate", ()
     const indexer = await chain.indexer();
     const registries = { bds: bdRegistryOf(bds), sponsors: sponsorRegistryOf(sponsors) };
     const bd = sponsorBdStatement({ indexer, asOf: asOfIndexer(indexer), ...registries });
-    expect(bd.file.lines).toEqual([]);
-    expect(bd.held).toEqual([{ what: `${addr(40)}:1:${SPONSOR}`, reason: USDC_NOT_LAMPORTS }]);
-    // With no BD for the sponsor nothing would be owed: nothing held, no alert week after week.
+    // 2026-11-11 ("o BD deverá receber em USDC", Ronaldo): the BD earns 10% of Brot's part in USDC units, no lamport.
+    expect(bd.file.lines as unknown[]).toEqual([{ wallet: BD_WALLET, earned: "0", earned_usdc: "75000000" }]);
+    expect(bd.lines.map((l) => [l.currency, l.brot_lamports, l.earned])).toEqual([["USDC", `${BROT}`, "75000000"]]);
+    expect(bd.held).toEqual([]);
+    // With no BD for the sponsor nothing is owed, and nothing is held.
     const none = { bds: bdRegistryOf(openDomain(":memory:", BD)), sponsors: sponsorRegistryOf(openDomain(":memory:", SPONSORS)) };
-    expect(sponsorBdStatement({ indexer, asOf: asOfIndexer(indexer), ...none }).held).toEqual([]);
+    expect(sponsorBdStatement({ indexer, asOf: asOfIndexer(indexer), ...none }).file.lines).toEqual([]);
+    // The seeders' rebate has no USDC rule yet: held, never paid as lamports.
     const rebate = seederRebateStatement({ indexer, asOf: asOfIndexer(indexer) });
     expect(rebate.file.lines).toEqual([]);
     expect(rebate.lines).toEqual([]);
     expect(rebate.held).toEqual([{ what: `${addr(41)}:1`, reason: USDC_NOT_LAMPORTS }]);
-    expect(usdcHeldCount([...bd.held, ...rebate.held])).toBe(2);
+    expect(usdcHeldCount([...bd.held, ...rebate.held])).toBe(1);
   });
 });
 

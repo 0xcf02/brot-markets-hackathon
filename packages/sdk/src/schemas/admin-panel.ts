@@ -33,6 +33,8 @@ export const AdminPanelSchema = z.object({
       ...{ paid: Amount, prize_lamports: Amount, brot_lamports: Amount, settled: Flag, prize_returned: Amount },
       brot_returned: Amount,
       added_time: Time.nullable(),
+      /** The campaign's currency ("Sol", "Usdc", "unknown"), 2026-11-11; absent from an older indexer: SOL. */
+      currency: z.string().optional(),
     }),
   ),
   vouchers: z.object({

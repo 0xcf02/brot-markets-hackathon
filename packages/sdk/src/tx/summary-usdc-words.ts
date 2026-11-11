@@ -3,14 +3,17 @@
  *          Sprint 29): every term the bytes bind, as the SOL words say them (the side, the return bound, the entry
  *          total, the question and its deadline, the co-creator and its split, the creation rules' version), with
  *          the amounts in USDC and none in SOL but the rents.
- * Version: 0.0.2 (37b: a USDC payout's words, `describeUsdcPayout`)
- * Sprint:  29 (USDC and co-creators, switched off; the review's summary finding); 37b
+ *          Since 2026-11-11 an added prize's words say what the SOL prize's do (the split, the creator's floor, the rent).
+ * Version: 0.0.3 (the added prize's terms; 0.0.2, 37b: a USDC payout's words, `describeUsdcPayout`)
+ * Sprint:  29 (USDC and co-creators, switched off; the review's summary finding); 37b; USDC on devnet
  */
 import { BrotMarketsInstruction as B } from "../idl/generated/programs";
+import type { Campaign } from "../read/accounts";
 import { Side, SPL_TOKEN_PROGRAM_ID, Tier } from "../read/constants";
 import { USDC_PER_USD } from "../read/constants-v1";
-import { formatBps } from "../read/format";
+import { formatBps, formatSol } from "../read/format";
 import { coCreatorText } from "./summary-free";
+import { DEFAULT_PRIZE_SPONSOR_RENT, splitText } from "./summary-prizes";
 
 type Slots = Record<string, { address: string }>;
 
@@ -42,6 +45,8 @@ export function describeUsdc(
   d: Record<string, any>,
   a: Slots,
   where: string,
+  /** The campaign as the screen read it, for an added prize's split; `undefined` when it read none. */
+  stored?: Campaign,
 ): { text: string; units: bigint } | undefined {
   const campaign = a.campaign?.address;
   switch (type) {
@@ -68,8 +73,9 @@ export function describeUsdc(
         units: d.maxLamports,
       };
     case B.SponsorAddPrize:
+      // 2026-11-11 (the reviews): every term the SOL prize's words say, the split, the creator's floor and the rent.
       return {
-        text: `Add a prize to USDC campaign ${campaign}${where} from ${a.sponsor.address} under creation rules version ${d.expectedParamsVersion}: ${usd(d.usd)}, ${most(d.maxLamports)}, all of it into the campaign's token vault; refused for the admin or a team key, outside the sponsorship range or past the sponsor places, after entries close, while paused, or for a second prize from this wallet; plus the rent of the PrizeSponsor ${a.prizeSponsor.address} in SOL (returned to the sponsor when the prize settles)`,
+        text: `Add a prize to USDC campaign ${campaign}${where} from ${a.sponsor.address} under creation rules version ${d.expectedParamsVersion}: ${usd(d.usd)}, ${most(d.maxLamports)}, all of it into the campaign's token vault, ${splitText(stored)}; the pot part joins the winners' prize in a split and comes back otherwise, Brot's part waits in the campaign until it closes and comes back with the pot part on a void (not on a creator's cancel or a one-sided pot); refused for the admin or a team key, outside the sponsorship range or past the sponsor places (a third party), below the campaign's minimum entry or above US$1,000,000 (its creator), after entries close, while paused, or for a second prize from this wallet; plus the rent of the PrizeSponsor ${a.prizeSponsor.address} in SOL, at most ${formatSol(DEFAULT_PRIZE_SPONSOR_RENT)} SOL (returned to the sponsor when the prize settles)`,
         units: d.maxLamports,
       };
     case B.UserJoinWithVoucher:

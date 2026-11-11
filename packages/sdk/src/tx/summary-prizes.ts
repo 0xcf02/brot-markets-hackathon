@@ -19,7 +19,7 @@ type Said = { text: string; lamports: bigint };
 type Slots = Record<string, { address: string }>;
 
 /** The split in words: exact at the campaign's copied `sponsor_prize_bps` when the screen read it. */
-function splitText(campaign: Campaign | undefined): string {
+export function splitText(campaign: Campaign | undefined): string {
   if (campaign === undefined) return "split at the campaign's prize share";
   const bps = campaign.sponsorPrizeBps;
   return `${formatBps(bps)} of it the pot part and ${formatBps(10_000 - bps)} Brot's part`;

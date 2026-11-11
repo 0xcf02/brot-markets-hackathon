@@ -10,6 +10,8 @@
 export type CardInput = {
   question: string;
   potSol: string;
+  /** The pot's currency (2026-11-11): "SOL" unless a USDC campaign's. */
+  unit?: "SOL" | "USDC";
   yesPct: number | null;
   sponsors: readonly { who: string; usd: bigint }[];
   url: string;
@@ -54,7 +56,7 @@ export function shareCardSvg(c: CardInput): string {
     `<g font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2a1d12">`,
     `<text x="64" y="76" font-size="28" font-weight="700">Brot · On-chain campaign</text>`,
     q,
-    `<text x="64" y="380" font-size="34" font-weight="700">Pot ${escape(c.potSol)} SOL${escape(chance)}</text>`,
+    `<text x="64" y="380" font-size="34" font-weight="700">Pot ${escape(c.potSol)} ${c.unit ?? "SOL"}${escape(chance)}</text>`,
     c.sponsors.length ? `<text x="64" y="420" font-size="24" fill="#6b5a48">Sponsored by</text>` : "",
     sponsors,
     `<text x="64" y="596" font-size="22" fill="#6b5a48">${escape(c.url)}</text>`,
