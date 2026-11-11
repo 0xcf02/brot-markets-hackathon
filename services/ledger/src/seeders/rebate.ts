@@ -8,7 +8,8 @@
  *          The volume is in lamports, so no price is read. An opening whose late joins disagree with its snapshot is
  *          held (statements/joins.ts). A seeder wallet's plain entries are not seeder joins and earn no rebate (they
  *          earn Crumbs as anyone's, decision B). Cumulative, paid weekly by the pipeline. Reads only.
- * Version: 0.0.1
+ *          A USDC opening's seeder joins are held, never paid as lamports (RT-1, statements/usdc-held.ts).
+ * Version: 0.0.2 (USDC held; 0.0.1, Sprint 32)
  * Sprint:  32 (BD commissions, Levain goals and Crumbs)
  */
 import { partOf, type Rate } from "../bd/rules";
@@ -17,6 +18,7 @@ import { campaignsOf } from "../statements/campaigns";
 import { earnedFileOf, Sums } from "../statements/earned-file";
 import type { AsOf, IndexerFile } from "../statements/facts";
 import { earlyCheck, joinsByOpening } from "../statements/joins";
+import { USDC_NOT_LAMPORTS } from "../statements/usdc-held";
 
 /** The seeders' rebate: 0.05% of each seeder join's amount [FD]. */
 export const SEEDER_REBATE_RATE: Rate = { num: 5n, den: 10_000n };
@@ -36,7 +38,8 @@ export function seederRebateStatement(i: { indexer: IndexerFile; asOf: AsOf }): 
     const key = `${c.address}:${c.opening}`;
     const list = joins.get(key) ?? [];
     if (!list.some((j) => j.seeder)) continue;
-    const problem = earlyCheck(c, list);
+    // RT-1: a USDC opening's seeded amounts are units, never paid as lamports (usdc-held.ts).
+    const problem = c.currency === "Sol" ? earlyCheck(c, list) : USDC_NOT_LAMPORTS;
     if (problem !== null) {
       held.push({ what: key, reason: problem });
       continue;

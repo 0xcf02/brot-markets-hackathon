@@ -2,7 +2,8 @@
  * Purpose: the site's part of Sprint 37b's fix round: /open/cosign and the fee page's USDC line render nothing while
  *          their switch is off (red team 7, coordinator 5); the link's fragment is taken once and stripped (privacy
  *          M1), a malformed one is a bad link (red team 8); the co-signer's words follow the review's first failed
- *          check; a credit's opening drops a hidden currency and co-creator (coordinator 7); every amount in its
+ *          check; a credit's opening drops a hidden co-creator (coordinator 7) and, since 2026-11-11, keeps its USDC
+ *          currency (the founders' decision 3); every amount in its
  *          campaign's currency, totals per currency and a USDC campaign changing no SOL figure (FD 2026-10-31,
  *          coordinator 1, red team 4). Filter: `bun test tests/ -t "site's fix round"`. Needs the SBF build.
  * Version: 0.0.1
@@ -11,7 +12,7 @@
  * The components are imported by a computed path, so the tests' typecheck does not follow them into the site's TSX.
  */
 import { beforeAll, describe, expect, test } from "bun:test";
-import { FEATURES, type GlobalConfig } from "@brot/sdk/read";
+import { Currency, FEATURES, type GlobalConfig } from "@brot/sdk/read";
 
 import { arrange, DEFAULT_FILTERS } from "../../app/features/campaigns/arrange";
 import { toCard } from "../../app/features/campaigns/model";
@@ -91,7 +92,9 @@ describe("site's fix round", () => {
     expect(verdictOf(base, null)).toContain("Connect");
   });
 
-  test("a credit's opening drops a hidden currency and co-creator", () => {
+  // 2026-11-11: a credit opening may be in USDC (the founders' decision 3), so the currency is kept; the co-creator
+  // (CO_CREATOR, off) is still dropped.
+  test("a credit's opening keeps its USDC currency and drops a hidden co-creator", () => {
     const draft = {
       ...EMPTY_DRAFT,
       feedHex: "e62df6c8b4a85fe1a67db44dc12de5db330f7ac66b72dc658afedf0f4a415b43",
@@ -102,7 +105,10 @@ describe("site's fix round", () => {
     };
     const made = choiceOf(draft, { priceExponent: -8, chainNow: 1_800_000_000n, isTeam: false });
     expect(made.ok).toBe(true);
-    expect(made.ok && [made.choice.currency, made.choice.coCreator]).toEqual([undefined, undefined]);
+    expect(made.ok && [made.choice.currency, made.choice.coCreator]).toEqual([Currency.Usdc, undefined]);
+    // A SOL credit opening names no currency, as before.
+    const sol = choiceOf({ ...draft, currency: "sol" }, { priceExponent: -8, chainNow: 1_800_000_000n, isTeam: false });
+    expect(sol.ok && sol.choice.currency).toBeUndefined();
   });
 
   test("totals are kept per currency: a USDC campaign changes no SOL figure", () => {

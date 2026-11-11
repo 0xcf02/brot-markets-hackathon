@@ -73,6 +73,7 @@ const cycle: CycleContext = {
     invariants: { alerter, raised: new Set() },
     v5: SDK_V5_BUILDERS,
     usdc: createUsdcState(),
+    alerter,
   },
   watch: createChainWatch(alerter, ops.thresholds, ops.idle, Date.now, scheduledFrom(config.houseSchedulePath)),
   pyth: createPythWatch(config.cluster, alerter),

@@ -1,10 +1,13 @@
 /**
  * Purpose: the card values: the chance (none for an empty pot), the estimated return from the SDK's math, the 24-hour
  *          listing rule, the sentence of a price campaign from a pinned feed, and "$" on a price in US$.
- * Version: 0.1.1 (the UI overhaul: "$")
+ *          Since 2026-11-11 a USDC pot's estimate per 1 USDC (red team RT-9).
+ * Version: 0.1.2 (RT-9; 0.1.1, the UI overhaul: "$")
  * Sprint:  10 (site: campaign list)
  */
 import { describe, expect, test } from "bun:test";
+
+import { shownReturnBps } from "@brot/sdk/read";
 
 import type { Campaign } from "@/lib/api-client";
 import { toCard } from "./model";
@@ -47,6 +50,21 @@ function campaign(over: Partial<Campaign> = {}): Campaign {
 }
 
 describe("the card's values", () => {
+  test("RT-9: a USDC pot's estimate is per 1 USDC, as the entry panel's, never per 10^9 units", () => {
+    const USDC = 1_000_000n;
+    const [yes, no] = [10n * USDC, 20n * USDC];
+    const card = toCard(campaign({ pool_yes: String(yes), pool_no: String(no), currency: "Usdc" }), NOW);
+    const rates = { prize: 0n, feeBps: 1000, oneSidedFeeBps: 100, creatorShareBps: 100, isFirst: false };
+    const per = (amount: bigint) => shownReturnBps({ amount, sideAfter: yes + amount, other: no, ...rates });
+    expect(card.money).toBe("USDC");
+    expect(card.estYesBps).toBe(per(USDC));
+    // What the card said before: 1,000 USDC on a 30 USDC pot, far below the panel's per 1.
+    expect(per(1_000_000_000n) < per(USDC)).toBe(true);
+    // A SOL pot keeps 1 SOL.
+    const sol = toCard(campaign({ pool_yes: String(yes), pool_no: String(no) }), NOW);
+    expect(sol.estYesBps).toBe(per(1_000_000_000n));
+  });
+
   test("an empty pot shows no chance, but still has an estimate for each side", () => {
     const card = toCard(campaign(), NOW);
     expect(card.yesShare).toBeNull();

@@ -7,7 +7,8 @@
  *          cycle by one read, until the loader (or anyone) opens it. A frozen or given-away ATA takes the escrow
  *          `["escrow", voucher, loader, mint]`. Each reclaim goes alone. The MVP's vouchers are in SOL: this runs only
  *          for a voucher loaded in USDC.
- * Version: 0.2.0 (Sprint 37's fix round: no ATA opening; refusals by code)
+ *          A reclaim waiting for a missing ATA raises `payout_held` (red team RT-2).
+ * Version: 0.2.1 (USDC on devnet: `payout_held`; 0.2.0, Sprint 37's fix round: no ATA opening; refusals by code)
  * Sprint:  37 (lane s37a)
  */
 import type { Address } from "@solana/kit";
@@ -20,6 +21,7 @@ import type { SettleContext } from "./settle";
 import type { Step } from "./settle-plan";
 import { buildUsdcStep } from "./usdc-build";
 import { landAlone, TAIL_NOT_EXPECTED } from "./usdc-land";
+import { alertHeld } from "./settle-usdc";
 import { holderMint, payeesOf, rememberEscrows } from "./usdc-read";
 import { createUsdcState, flipped, hold, observe } from "./usdc-state";
 
@@ -54,6 +56,7 @@ export async function reclaimUsdc(
         if (!state.held.has(key))
           (ctx.log ?? journal)("payout-held", { step: key, detail: "the loader's ATA is missing" });
         hold(state, key, [voucher.loadedBy]);
+        alertHeld(ctx, address, { step: key, recipients: 1 });
         continue;
       }
       state.held.delete(key);
