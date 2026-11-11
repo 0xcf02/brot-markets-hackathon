@@ -113,14 +113,13 @@ export async function readWalletHistory(
   const usdc = new Set(prior.usdc ?? []);
   for (let i = 0; i < toRead.length; i += AT_ONCE) {
     const slice = toRead.slice(i, i + AT_ONCE);
-    const batch = await Promise.all(slice.map((sig) => transactionIn(rpc, sig)));
+    // Only this wallet's own events are kept and classified (the review's M-1, events-in.ts).
+    const batch = await Promise.all(slice.map((sig) => transactionIn(rpc, sig, (e) => namesWallet(e, wallet))));
     batch.forEach((tx, j) => {
       if (tx === null) return void unread.push(slice[j]);
       seen.add(slice[j]);
-      const mine = tx.events.filter((event) => namesWallet(event, wallet));
-      found.push(...mine);
-      const named = new Set(mine.map((e) => (e.data as { campaign?: string }).campaign));
-      for (const c of tx.usdc) if (named.has(c)) usdc.add(c);
+      found.push(...tx.events);
+      for (const c of tx.usdc) usdc.add(c);
     });
   }
   const events = uniqueEvents([...prior.events, ...found]).sort(bySlot);

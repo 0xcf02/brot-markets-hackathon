@@ -24,7 +24,7 @@ import { turboOpen } from "@/features/entry/turbo";
 import { useEntryFlow } from "@/features/entry/use-entry-flow";
 import { useRents } from "@/features/entry/use-rents";
 import { sol4 } from "@/features/entry/amount";
-import { CLUSTER } from "@/lib/config";
+import { turboSurcharge } from "@brot/sdk/read";
 import { USDC_ENTRY, USDC_FAUCET } from "./copy-usdc";
 import { usdcFaucetUrl } from "./faucet";
 import { ONE, parseUsdc, usdc2, usdcText } from "./money";
@@ -52,7 +52,7 @@ export function UsdcEntryPanel({
   const { publicKey, connected } = useWallet();
   const wallet = publicKey?.toBase58() ?? null;
   const [round, setRound] = useState(0);
-  const { account, accountRead } = useUsdc(data.address, true, wallet, round);
+  const { account, accountRead, mint } = useUsdc(data.address, true, wallet, round);
   const rents = useRents();
   const [side, setSide] = useState<EntrySide>("yes");
   const [text, setText] = useState("10");
@@ -77,7 +77,12 @@ export function UsdcEntryPanel({
   const paused = data.config.operatingLevel !== OperatingLevel.Normal;
   const below = amount !== null && amount < c.minEntryLamports;
   const short = amount !== null && account !== null && account.amount < amount;
-  const faucet = usdcFaucetUrl({ cluster: CLUSTER, accountRead, units: account?.amount ?? null, entry: amount });
+  // The faucet: a build that names devnet itself, Circle's devnet mint, the entry with its Turbo (faucet.ts).
+  const due = amount === null ? null : amount + (turbo && turboOpen(c, data.config) ? turboSurcharge(amount, c.turboSurchargeBps) : 0n);
+  const faucet = usdcFaucetUrl({
+    ...{ cluster: process.env.NEXT_PUBLIC_CLUSTER, mint, accountRead },
+    ...{ units: account?.amount ?? null, entry: due },
+  });
   const error =
     text.trim() !== "" && amount === null
       ? USDC_ENTRY.notAmount

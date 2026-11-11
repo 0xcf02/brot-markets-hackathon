@@ -47,7 +47,7 @@ async function usdcOf(rpc: SolanaRpc, currency: Currency | undefined): Promise<{
   if (currency !== Currency.Usdc) return undefined;
   const raw = await fetchRaw(rpc, await configAddress());
   const mint = raw ? decodeGlobalConfig(raw).usdcMint : null;
-  if (!mint || mint === SYSTEM_PROGRAM_ID) throw new Error("the config names no USDC mint: open in SOL");
+  if (!mint || mint === SYSTEM_PROGRAM_ID) throw new Error("USDC openings are not available right now. Open in SOL.");
   return { mint };
 }
 

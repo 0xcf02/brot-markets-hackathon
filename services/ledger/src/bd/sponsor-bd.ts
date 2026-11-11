@@ -81,12 +81,6 @@ export function sponsorBdStatement(i: {
     }
     // The creator's own prize is not a sponsorship; a void or a house cancel returned Brot's part.
     if (added.isCreator || !brotKept(added, event.data.prizeReturned)) continue;
-    // RT-1: Brot's part of a USDC prize is units, never paid as lamports (statements/usdc-held.ts).
-    const notLamports = currency(row.campaign, row.opening);
-    if (notLamports !== null) {
-      held.push({ what, reason: notLamports });
-      continue;
-    }
     if (added.at === null || event.blockTime === null) {
       held.push({ what, reason: "the prize was added or settled with no block time" });
       continue;
@@ -96,6 +90,13 @@ export function sponsorBdStatement(i: {
     if (!sponsor || !bd || (bd.endedAt !== null && bd.endedAt <= added.at)) continue;
     const wallet = walletAt(bd, Number(event.blockTime));
     if (wallet === null) continue;
+    // RT-1: Brot's part of a USDC prize is units, never paid as lamports (statements/usdc-held.ts); held only where a
+    // BD would earn, so a prize no BD is owed raises no alert week after week (the reviews).
+    const notLamports = currency(row.campaign, row.opening);
+    if (notLamports !== null) {
+      held.push({ what, reason: notLamports });
+      continue;
+    }
     const earned = partOf(added.brot, SPONSOR_BD_RATE);
     sums.add(wallet, "sponsor-bd", earned);
     lines.push({

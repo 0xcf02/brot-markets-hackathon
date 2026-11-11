@@ -54,7 +54,7 @@ describe("the keeper settles a USDC campaign", () => {
     const logs: Array<[string, Record<string, unknown>]> = [];
     const ctx = usdcContext(w, (event, fields) => void logs.push([event, fields]));
     // RT-2: a held payout raises `payout_held`, spaced by the alerter's window while it waits.
-    const alerts: Array<{ kind: string; key: string; campaign?: string; recipients?: number }> = [];
+    const alerts: Array<{ kind: string; key: string; step?: string; recipients?: number }> = [];
     ctx.settle.alerter = createAlerter({ emit: (line) => void alerts.push(JSON.parse(line)), dedupeMs: 60 * 60_000 });
     const before = {
       usable: tokenBalance(w, await ata(winners[0]!)),
@@ -69,7 +69,8 @@ describe("the keeper settles a USDC campaign", () => {
     const missingStep = `settleEntry:${campaign}:${missing.address}`;
     expect(logs.filter(([e, f]) => e === "payout-held" && f.step === missingStep).length).toBe(1);
     const heldAlerts = alerts.filter((a) => a.kind === "payout_held");
-    expect(heldAlerts).toEqual([expect.objectContaining({ key: missingStep, campaign, recipients: 1 })]);
+    // One line per campaign while it waits (the review's L-4), the step in the detail.
+    expect(heldAlerts).toEqual([expect.objectContaining({ key: campaign, step: missingStep, recipients: 1 })]);
     expect(w.client.svm.getAccount(await ata(missing)).exists).toBe(false);
     expect(before.keeper - w.client.svm.getBalance(w.keeper.address)! < TOKEN_RENT).toBe(true);
     expect((await landedEvents(w, from)).flat().some((e) => e.name === "PayoutReserved")).toBe(false);

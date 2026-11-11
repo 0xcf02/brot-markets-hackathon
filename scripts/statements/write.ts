@@ -71,9 +71,11 @@ export async function writeCommand(argv: readonly string[]): Promise<string> {
     const { file, detail, asOf } = inputs.snapshot((s) => ({ ...compute(program, inputs, s, bd), asOf: s.asOf }));
     const slot = asOf.slot.toString();
     const held = detail.held.length;
-    // RT-1: a USDC item held rather than paid as lamports raises `ledger_usdc_held` (runbook ledger-usdc-held.md).
+    // RT-1: a USDC item held rather than paid as lamports raises `ledger_usdc_held` (runbook ledger-usdc-held.md), on
+    // stderr, apart from the summary: the journal's when the command runs as a unit, the operator's terminal by hand.
     const usdcHeld = usdcHeldCount(detail.held as { reason?: unknown }[]);
-    if (usdcHeld > 0) createAlerter().alert("ledger_usdc_held", program, { held: usdcHeld });
+    const alerter = createAlerter({ emit: (line) => console.error(line) });
+    if (usdcHeld > 0) alerter.alert("ledger_usdc_held", program, { held: usdcHeld });
     const detailText = C.jsonText({
       statement: file.statement,
       as_of_slot: slot,
@@ -95,7 +97,9 @@ export async function writeCommand(argv: readonly string[]): Promise<string> {
       `Wallets: ${file.lines.length}; earned so far: ${solOf(sol)} SOL${usdc > 0n ? ` and ${usdcOf(usdc)} USDC` : ""}.`,
       `Held: ${held} (the detail file names each and why). No payout is made here: prepare reads the statement.`,
       ...(usdcHeld > 0
-        ? [`Of them, ${usdcHeld} of a USDC campaign: never paid as lamports (ledger-usdc-held.md).`]
+        ? [
+            `Of them, ${usdcHeld} of a USDC campaign or an unknown currency: never paid as lamports (ledger-usdc-held.md).`,
+          ]
         : []),
       `Written (mode 0600): ${paths.join(", ")}`,
       "",

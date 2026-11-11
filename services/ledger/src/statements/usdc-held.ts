@@ -14,8 +14,8 @@ import type { IndexerFile } from "./facts";
 /** Why an item of a USDC opening is held: its amounts are units of six decimals, not lamports. */
 export const USDC_NOT_LAMPORTS =
   "a USDC campaign: its amounts are USDC units, not lamports; held until the partners set this program's USDC rule";
-/** Why an item is held when the indexer's file does not show its opening's currency. */
-export const CURRENCY_UNKNOWN = "the campaign's currency is not indexed: held rather than paid as lamports";
+/** Why an item is held when the indexer's file does not show its opening's currency, or names one it does not know. */
+export const CURRENCY_UNKNOWN = "the campaign's currency is unknown to the indexer: held rather than paid as lamports";
 
 /** The reasons above: the lines `ledger_usdc_held` counts. */
 export const USDC_REASONS: ReadonlySet<string> = new Set([USDC_NOT_LAMPORTS, CURRENCY_UNKNOWN]);
@@ -29,7 +29,8 @@ export function lamportsOnly(indexer: IndexerFile): (campaign: string, opening: 
   return (campaign, opening) => {
     const row = query.get(campaign, opening) as { currency: string } | null;
     if (!row) return CURRENCY_UNKNOWN;
-    return row.currency === "Sol" ? null : USDC_NOT_LAMPORTS;
+    // The indexer writes "unknown" for a currency byte it does not know: held, under its own reason.
+    return row.currency === "Sol" ? null : row.currency === "Usdc" ? USDC_NOT_LAMPORTS : CURRENCY_UNKNOWN;
   };
 }
 

@@ -56,7 +56,7 @@ export async function reclaimUsdc(
         if (!state.held.has(key))
           (ctx.log ?? journal)("payout-held", { step: key, detail: "the loader's ATA is missing" });
         hold(state, key, [voucher.loadedBy]);
-        alertHeld(ctx, key, { voucher: address, recipients: 1 });
+        alertHeld(ctx, address, { step: key, recipients: 1 });
         continue;
       }
       state.held.delete(key);

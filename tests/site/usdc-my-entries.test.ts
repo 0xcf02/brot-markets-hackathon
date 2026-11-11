@@ -127,4 +127,25 @@ describe("closed USDC campaign in my entries: the rule", () => {
     // No instruction at the event's index: nothing.
     expect(await usdcCampaignsIn(tx([], keys), [event(campaign, 0)])).toEqual([]);
   });
+
+  test("M-1: a permissionless instruction that lists the vault beside the wallet's own proves nothing", async () => {
+    // A SOL campaign's finalize_campaign ignores extra accounts, so a third party can append the vault to it and put
+    // the victim's settle_entry (no signature needed) in the same transaction. Only the wallet's own event counts.
+    const campaign = "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt";
+    const vault = await vaultTokenAddress(campaign as Address);
+    const keys = [PROGRAM_ID, campaign, vault, SYSTEM_PROGRAM_ID];
+    const spoof = tx(
+      [
+        { programIdIndex: 0, accounts: [1, 2] }, // finalize_campaign with the vault appended
+        { programIdIndex: 0, accounts: [1] }, // settle_entry of the victim, no vault: a SOL payout
+      ],
+      keys,
+    );
+    const finalized = { ...event(campaign, 0), name: "CampaignFinalized" } as DecodedEvent;
+    const settled = event(campaign, 1);
+    // What the history now classifies: the wallet's own event alone.
+    expect(await usdcCampaignsIn(spoof, [settled])).toEqual([]);
+    // What it classified before the fix: every event of the transaction, so the spoof worked.
+    expect(await usdcCampaignsIn(spoof, [finalized, settled])).toEqual([campaign]);
+  });
 });

@@ -38,13 +38,20 @@ export async function eventsIn(rpc: SolanaRpc, signature: string): Promise<Decod
   return tx ? decodeTransactionEvents(tx) : null;
 }
 
-/** A transaction's events and the campaigns among them in USDC; `null` when it cannot be read back. */
+/**
+ * A transaction's events that `mine` keeps (the wallet's own, by role), and the campaigns among those in USDC; `null`
+ * when it cannot be read back. Only the kept events are classified (the review's M-1): another event of the same
+ * transaction, from an instruction that ignores extra accounts (`finalize_campaign`), proves nothing about the wallet's.
+ * A classification that throws proves nothing either: the row then keeps the SOL it had before.
+ */
 export async function transactionIn(
   rpc: SolanaRpc,
   signature: string,
+  mine: (event: DecodedEvent) => boolean,
 ): Promise<{ events: DecodedEvent[]; usdc: string[] } | null> {
   const tx = await read(rpc, signature);
   if (!tx) return null;
-  const events = decodeTransactionEvents(tx);
-  return { events, usdc: await usdcCampaignsIn(tx, events) };
+  const events = decodeTransactionEvents(tx).filter(mine);
+  const usdc = await usdcCampaignsIn(tx, events).catch(() => [] as string[]);
+  return { events, usdc };
 }

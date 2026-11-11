@@ -42,9 +42,12 @@ export const usdcLanding = (landing: LandingContext): LandingContext => ({
 
 type Planned = { step: Step; due: Payout[]; item: Item };
 
-/** RT-2: `payout_held` for a step still waiting, every alerter window while it waits (runbook payout-held.md). */
-export const alertHeld = (ctx: SettleContext, step: string, detail: Record<string, string | number>) =>
-  ctx.alerter?.alert("payout_held", step, detail);
+/**
+ * RT-2: `payout_held` while a step waits, keyed by its campaign (or voucher), so the alerter's window spaces one line
+ * per source however many of its recipients close their accounts (the review's L-4); the step rides in the detail.
+ */
+export const alertHeld = (ctx: SettleContext, source: string, detail: Record<string, string | number>) =>
+  ctx.alerter?.alert("payout_held", source, detail);
 
 /**
  * True when `item` must wait for a missing ATA: held before and still missing (no simulation), or its simulation
@@ -58,7 +61,7 @@ async function heldBack(ctx: SettleContext, state: UsdcState, p: Planned, payees
     return false;
   }
   if (waiting && waiting.every((w) => payees.get(w) === "reserve")) {
-    alertHeld(ctx, p.item.key, { campaign, recipients: waiting.length });
+    alertHeld(ctx, campaign, { step: p.item.key, recipients: waiting.length });
     return true;
   }
   const reserved = reservedIn(await simulated(ctx, [p.item.ix]));
@@ -66,7 +69,7 @@ async function heldBack(ctx: SettleContext, state: UsdcState, p: Planned, payees
   if (held.length === 0) return false;
   hold(state, p.item.key, held);
   (ctx.log ?? journal)("payout-held", { step: p.item.key, detail: "the recipient's ATA is missing: it waits" });
-  alertHeld(ctx, p.item.key, { campaign, recipients: held.length });
+  alertHeld(ctx, campaign, { step: p.item.key, recipients: held.length });
   return true;
 }
 

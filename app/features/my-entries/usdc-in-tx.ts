@@ -7,7 +7,10 @@
  *          campaign is closed its account is gone, and a baker's history holds no `CampaignOpened` (that event names
  *          the creator), which is how a closed USDC campaign's units were shown as lamports. An event this program
  *          emitted under another program's call is not classified here (the site and the keeper never call it so).
- * Version: 0.1.0
+ *          The caller passes the wallet's own events only (events-in.ts, the review's M-1): every instruction that
+ *          emits one of them refuses an extra account on a SOL campaign, while `finalize_campaign` and `resolve_campaign`
+ *          ignore extra accounts, so their events beside the wallet's must never classify it.
+ * Version: 0.1.1 (the review's M-1: the wallet's own events only; 0.1.0)
  * Sprint:  outside the roadmap (USDC on devnet, 2026-11-11)
  */
 import { accountKeysOf, PROGRAM_ID, vaultTokenAddress, type DecodedEvent, type RpcTransaction } from "@brot/sdk/read";
