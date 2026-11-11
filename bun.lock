@@ -90,6 +90,7 @@
         "@anthropic-ai/sdk": "0.132.0",
         "@discordjs/voice": "0.19.2",
         "@snazzah/davey": "0.1.12",
+        "@solana/kit": "~8.4.0",
         "opusscript": "0.1.1",
       },
     },
