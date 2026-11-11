@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="520" height="150" viewBox="0 0 520 150">
+  <!-- IslandDAO hem: outline palms like the V5 shirt's hem, one tile repeated across the page bottom. -->
+  <defs>
+    <g id="p" fill="none" stroke="#BCEBC4" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
+      <!-- trunk: two lines and a few rings -->
+      <path d="M57 150 C59 121 62 88 68 57"/>
+      <path d="M66 150 C67 121 70 89 75 58"/>
+      <path d="M58 136h8M59 120h8.5M61 104h8.5M63 88h8.5M65 73h8.5"/>
+      <!-- fronds: each a leaf outline with its rib -->
+      <path d="M71 55 Q44 38 12 58 Q42 48 71 57Z"/><path d="M71 56 Q42 45 12 58"/>
+      <path d="M70 54 Q50 26 24 22 Q50 34 69 56Z"/><path d="M70 55 Q48 30 24 22"/>
+      <path d="M72 53 Q76 24 98 10 Q82 30 74 54Z"/><path d="M73 53 Q80 28 98 10"/>
+      <path d="M73 55 Q100 34 128 46 Q100 42 74 57Z"/><path d="M74 56 Q102 38 128 46"/>
+      <path d="M73 57 Q98 58 112 82 Q96 64 72 59Z"/><path d="M73 58 Q98 62 112 82"/>
+      <path d="M70 58 Q50 66 40 88 Q54 70 71 60Z"/>
+      <!-- coconuts -->
+      <circle cx="66" cy="62" r="3"/><circle cx="73" cy="63" r="3"/>
+      <!-- the island under it -->
+      <path d="M22 150 Q61 138 104 150"/>
+    </g>
+    <!-- the shirt's little beach chair, in outline -->
+    <g id="c" fill="none" stroke="#BCEBC4" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M0 150 L10 128 L34 128 M10 128 L18 150 M26 128 L34 150 M4 142 H30"/>
+    </g>
+  </defs>
+  <use xlink:href="#p" transform="translate(6 0)"/>
+  <use xlink:href="#c" transform="translate(150 0)"/>
+  <use xlink:href="#p" transform="translate(196 50) scale(.66)"/>
+  <use xlink:href="#p" transform="translate(410 20) scale(.86) translate(120 0) scale(-1 1)"/>
+  <!-- sea dashes between them -->
+  <path d="M290 146 q6 -4 12 0 t12 0 M330 140 q6 -4 12 0 t12 0" fill="none" stroke="#BCEBC4" stroke-width="1.2" stroke-linecap="round"/>
+</svg>

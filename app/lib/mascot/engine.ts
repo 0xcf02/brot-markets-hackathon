@@ -19,7 +19,8 @@ export type MascotOptions = {
   stepped: boolean;
   quips: readonly string[];
 };
-export type MascotHandle = { refresh: () => void; stop: () => void };
+/** `dress` swaps the folder of the eight poses (an event's outfit, lib/mascot/outfit.ts) without moving Baked. */
+export type MascotHandle = { refresh: () => void; dress: (base: string) => void; stop: () => void };
 
 const RATIO = 440 / 280; // sprite canvas; feet on the bottom edge
 const DWELL = 170;
@@ -300,6 +301,9 @@ export function startMascot(opts: MascotOptions): MascotHandle {
   return {
     refresh: () => {
       lastScroll = performance.now();
+    },
+    dress: (base: string) => {
+      for (const [name, img] of imgs) img.src = `${base}${name}.png`;
     },
     stop: () => {
       cancelAnimationFrame(raf);
