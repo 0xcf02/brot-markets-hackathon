@@ -37,7 +37,10 @@ import {
 
 import { curveFacts, curveIfReadNow, type CurveFacts } from "./curve";
 
-export type KindName = "price" | "burn" | "lock" | "pool" | "stake" | "curve" | "checkins" | "average";
+export type KindName = "price" | "burn" | "lock" | "pool" | "stake" | "curve" | "checkins" | "average" | "close";
+
+/** The kinds that read a Pyth feed: the price touch and, since the catalogue's V3, the closing price. */
+export const isFeedKind = (kind: KindName): kind is "price" | "close" => kind === "price" || kind === "close";
 
 /** The site's name for each reader kind; `curve` is the sixth, a Meteora DBC launch curve's graduation. */
 export const KIND_OF: Record<ReaderKind, KindName> = {
@@ -49,6 +52,7 @@ export const KIND_OF: Record<ReaderKind, KindName> = {
   [ReaderKind.DbcGraduated]: "curve",
   [ReaderKind.CheckinMirror]: "checkins",
   [ReaderKind.PoolPriceAverage]: "average",
+  [ReaderKind.PriceAtClose]: "close",
 };
 
 /** The site's name for `kind`; throws for a byte no reader has (a program newer than this site). */
@@ -70,6 +74,11 @@ export const READER: Record<KindName, { owner: string; ownerId: string; field: s
     owner: "SPL Record, written by Brot's check-in mirror",
     ownerId: "recr1L3PCGKLbckBqMNcJhuuyU1zgo8nBhfLVsJNwr5",
     field: "the day's count (u16), copied from Tabi's events program on mainnet",
+  },
+  close: {
+    owner: "Pyth receiver",
+    ownerId: PYTH_RECEIVER_ID,
+    field: "price (i64 at byte 73) of the first update published at or after the deadline, prev_publish_time at byte 101",
   },
   average: {
     owner: "Raydium CPMM",
@@ -126,20 +135,25 @@ function priceProof(c: Campaign, metric: FetchedAccount, chain: ChainTime): Part
     ageSeconds: chain.unixTimestamp - reading.publishTime,
     maxAge: c.maxAge,
     fresh,
-    tooClose: joinBufferRefuses(c, reading),
+    tooClose: c.kind === ReaderKind.PriceTouch && joinBufferRefuses(c, reading),
   };
   const problem = reading.exponent !== c.priceExponent ? ("PriceExponentChanged" as const) : null;
   return {
     value: reading.price,
     price,
     problem,
-    ifReadNow: verdict(bandCrossesTarget(reading, c.direction, c.target)),
+    // A closing price decides at the deadline, by the price itself: "if it closed now".
+    ifReadNow:
+      c.kind === ReaderKind.PriceAtClose
+        ? verdict(c.direction === Direction.Below ? reading.price <= c.target : reading.price >= c.target)
+        : verdict(bandCrossesTarget(reading, c.direction, c.target)),
   };
 }
 
 function read(c: Campaign, kind: KindName, metric: FetchedAccount, chain: ChainTime): Partial<Proof> {
   switch (kind) {
     case "price":
+    case "close":
       return priceProof(c, metric, chain);
     case "burn": {
       const supply = readMint(metric.owner, metric.data).supply;
@@ -183,7 +197,7 @@ export function proofOf(campaign: Campaign, metric: FetchedAccount | null, chain
     value: null,
     target: campaign.target,
     comparator:
-      kind === "burn" || ((kind === "price" || kind === "average") && campaign.direction === Direction.Below) ? "≤" : "≥",
+      kind === "burn" || ((isFeedKind(kind) || kind === "average") && campaign.direction === Direction.Below) ? "≤" : "≥",
     ifReadNow: null,
     problem: metric ? null : "missing",
     price: null,

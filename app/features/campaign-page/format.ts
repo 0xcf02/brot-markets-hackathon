@@ -27,11 +27,11 @@ export { grouped };
  * its pool is read (`poolAsset`, Sprint 43); null on the other kinds.
  */
 export const priceAsset = (kind: KindName, feedId: Parameters<typeof bytesToHex>[0], poolAsset: string | null = null) =>
-  kind === "price" ? assetOf(bytesToHex(feedId)) : kind === "average" ? poolAsset : null;
+  kind === "price" || kind === "close" ? assetOf(bytesToHex(feedId)) : kind === "average" ? poolAsset : null;
 
 /** A value read or a target, in the units its kind reads; a price with "$" when its feed (`asset`) is in US$. */
 export function valueText(kind: KindName, value: bigint, exponent: number, asset: string | null = null): string {
-  if (kind === "price") return priceText(value, exponent, asset);
+  if (kind === "price" || kind === "close") return priceText(value, exponent, asset);
   if (kind === "average") return poolValueText(value, exponent, asset);
   if (kind === "pool" || kind === "stake" || kind === "curve") return `${sol4(value)} SOL`;
   return grouped(value);

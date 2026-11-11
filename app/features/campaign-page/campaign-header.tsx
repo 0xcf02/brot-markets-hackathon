@@ -80,7 +80,7 @@ export function CampaignHeader({
     kind: proof.kind,
     name,
     target: valueText(proof.kind, c.target, c.priceExponent, priceAsset(proof.kind, c.feedId, data.poolAsset ?? null)),
-    below: proof.comparator === "≤" && (proof.kind === "price" || proof.kind === "average"),
+    below: proof.comparator === "≤" && (proof.kind === "price" || proof.kind === "close" || proof.kind === "average"),
     deadline: `${utc(c.deadlineAt)} (${local(c.deadlineAt)})`,
     epoch: c.epoch.toString(),
     day: checkins ? (checkinDayText(c.deadlineAt) ?? undefined) : undefined,
@@ -153,7 +153,7 @@ export function CampaignHeader({
           opened
         )}
       </p>
-      {proof.kind !== "price" ? (
+      {proof.kind !== "price" && proof.kind !== "close" ? (
         <div role="note" className="cp-creator mt-3">
           <TriangleAlert className="size-4" aria-hidden="true" />
           <p>

@@ -54,6 +54,9 @@ export function outcomeKnowable(campaign: Campaign, metric: FetchedAccount, chai
     // Sprint 43: entries already close at the window's start; the lock also closes them while swaps are disabled.
     case ReaderKind.PoolPriceAverage:
       return !swapsEnabled(readCpmmPool(metric.owner, metric.data));
+    // Catalogue V3: the price that decides is published after the deadline, and entries close before it.
+    case ReaderKind.PriceAtClose:
+      return false;
     case ReaderKind.CheckinMirror: {
       const day = readMirrorDay(metric.owner, metric.data, campaign.deadlineAt);
       return BigInt(day.count) >= campaign.target || day.observedUnix >= campaign.deadlineAt;

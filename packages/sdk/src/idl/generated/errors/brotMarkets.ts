@@ -524,6 +524,8 @@ export const BROT_MARKETS_ERROR__POOL_WINDOW_MISMATCH = 0x1899; // 6297
 export const BROT_MARKETS_ERROR__POOL_WINDOW_IN_USE = 0x189a; // 6298
 /** TrackNotTopLevel: track_pool_window must be called at the top level of the transaction */
 export const BROT_MARKETS_ERROR__TRACK_NOT_TOP_LEVEL = 0x189b; // 6299
+/** CloseProofNotFirst: This price is not Pyth's first one published at or after the deadline */
+export const BROT_MARKETS_ERROR__CLOSE_PROOF_NOT_FIRST = 0x189c; // 6300
 
 export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__ACCOUNT_NOT_EMPTY
@@ -541,6 +543,7 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__CAMPAIGN_NOT_OPEN
   | typeof BROT_MARKETS_ERROR__CAMPAIGN_NOT_SETTLED
   | typeof BROT_MARKETS_ERROR__CANCEL_AFTER_ENTRY
+  | typeof BROT_MARKETS_ERROR__CLOSE_PROOF_NOT_FIRST
   | typeof BROT_MARKETS_ERROR__CO_CREATOR_NOT_ALLOWED
   | typeof BROT_MARKETS_ERROR__CO_CREATOR_NOT_SIGNER
   | typeof BROT_MARKETS_ERROR__CO_CREATOR_SPLIT_OUT_OF_RANGE
@@ -800,6 +803,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__CAMPAIGN_NOT_OPEN]: `The campaign is not \`Open\``,
     [BROT_MARKETS_ERROR__CAMPAIGN_NOT_SETTLED]: `The campaign's fee, prize and creator share are not all settled`,
     [BROT_MARKETS_ERROR__CANCEL_AFTER_ENTRY]: `The campaign cannot be cancelled: it has an entry or a sealed fee, or it is not open`,
+    [BROT_MARKETS_ERROR__CLOSE_PROOF_NOT_FIRST]: `This price is not Pyth's first one published at or after the deadline`,
     [BROT_MARKETS_ERROR__CO_CREATOR_NOT_ALLOWED]: `The co-creator cannot be the creator, a team key or the admin`,
     [BROT_MARKETS_ERROR__CO_CREATOR_NOT_SIGNER]: `The co-creator did not sign the opening`,
     [BROT_MARKETS_ERROR__CO_CREATOR_SPLIT_OUT_OF_RANGE]: `The co-creator's split of the creator share is outside its bounds`,

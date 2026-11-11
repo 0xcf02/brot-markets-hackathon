@@ -21,6 +21,7 @@ import {
   DBC_MIN_GRADUATION_LAMPORTS,
   OperatingLevel,
   ReaderKind,
+  readsFeed,
   SOL_USD_ACCOUNT,
   SYSTEM_PROGRAM_ID,
   Tier,
@@ -133,7 +134,7 @@ async function check(input: OpenCampaignCheckInput): Promise<Extract<OpenCampaig
   const priceExponent = validateKind({
     kind,
     metric: input.metric ?? absent(input.metricAddress),
-    sponsoredAddress: kind === ReaderKind.PriceTouch ? await sponsoredPriceAddress(args.feedId) : null,
+    sponsoredAddress: readsFeed(kind) ? await sponsoredPriceAddress(args.feedId) : null,
     feedId: args.feedId,
     direction,
     target: args.target,
@@ -146,6 +147,7 @@ async function check(input: OpenCampaignCheckInput): Promise<Extract<OpenCampaig
     curveConfig:
       input.curveConfigAddress === undefined ? null : (input.curveConfig ?? absent(input.curveConfigAddress)),
     dbcMinGraduationLamports: build.dbcMinGraduationLamports ?? DBC_MIN_GRADUATION_LAMPORTS.real,
+    mainnetBuild: (build.feeds ?? "devnet") === "mainnet",
     pool:
       kind === ReaderKind.PoolPriceAverage
         ? {

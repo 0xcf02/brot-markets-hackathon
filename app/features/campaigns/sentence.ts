@@ -31,6 +31,7 @@ export const KIND_LABEL: Record<string, string> = {
   DbcGraduated: "Graduation",
   CheckinMirror: "Check-ins",
   PoolPriceAverage: "Pool average",
+  PriceAtClose: "Closing price",
 };
 
 /** The feed's short name ("BTC/USD") from its hex id, or null when the id is not in the pinned list. */
@@ -108,6 +109,14 @@ export function sentenceParts(input: SentenceInput): SentencePart[] {
       const exponent = input.priceExponent;
       const value = raw === null || exponent === null ? null : priceText(raw, exponent, asset);
       const verb = input.direction === "Below" ? " falls to " : " reaches ";
+      return [{ slot: "asset", value: asset }, verb, { slot: "target", value }];
+    }
+    case ReaderKind[ReaderKind.PriceAtClose]: {
+      const asset = input.feedIdHex === null ? null : assetOf(input.feedIdHex);
+      if (input.feedIdHex !== null && asset === null) return [`${KIND_LABEL.PriceAtClose} campaign `, account];
+      const exponent = input.priceExponent;
+      const value = raw === null || exponent === null ? null : priceText(raw, exponent, asset);
+      const verb = input.direction === "Below" ? " closes at or below " : " closes at or above ";
       return [{ slot: "asset", value: asset }, verb, { slot: "target", value }];
     }
     case ReaderKind[ReaderKind.SupplyAtMost]:

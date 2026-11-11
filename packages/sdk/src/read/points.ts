@@ -19,7 +19,7 @@
  * new campaign at that address. Only the wallet that opened a campaign is known on-chain: the creator's other wallets
  * cannot be told apart from anyone's, and still score.
  */
-import { Outcome, ReaderKind, SettleMode, Side } from "./constants";
+import { Outcome, ReaderKind, readsFeed, SettleMode, Side } from "./constants";
 import type { DecodedEvent } from "./decoder";
 
 /** Whether a wallet with entries on both sides of a campaign scores when either side wins: no (the founder's 3a). */
@@ -31,7 +31,7 @@ export const BOTH_SIDES_SCORE = false;
  * the target for most of the window moves): every kind but a Pyth price, the kinds whose pages carry the creator
  * notice. The creator's own wallet never scores on them.
  */
-export const creatorCanControl = (kind: ReaderKind): boolean => kind !== ReaderKind.PriceTouch;
+export const creatorCanControl = (kind: ReaderKind): boolean => !readsFeed(kind);
 
 /** What a campaign's account says now, when it still exists. */
 export type CampaignNow = {

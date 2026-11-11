@@ -20,6 +20,7 @@ import { templateOf } from "./kinds";
 import { poolTargetOf, type PoolUnit } from "./pool-target";
 import { parseTarget } from "./target-parse";
 import { DEFAULT_TIER_PRICES, tierOfUsd } from "./tiers";
+import { isFeedKind } from "../campaign-page/proof";
 
 export { DEFAULT_TIER_PRICES, tierOfUsd } from "./tiers";
 export { parseScaled, parseTarget, withinPrecision } from "./target-parse";
@@ -102,7 +103,7 @@ export function resolveDeadline(deadline: Draft["deadline"], chainNow: bigint | 
 
 /** The metric account the draft names: the typed address for the other kinds, when it is one. */
 export function accountOf(draft: Draft): Address | null {
-  if (draft.kind === "price") return null;
+  if (isFeedKind(draft.kind)) return null;
   const text = draft.account.trim();
   return isAddress(text) ? (text as Address) : null;
 }
@@ -130,7 +131,7 @@ export function choiceOf(
 ): ChoiceResult {
   const template = templateOf(draft.kind);
   const missing: Slot[] = [];
-  const isPrice = draft.kind === "price";
+  const isPrice = isFeedKind(draft.kind);
   const directed = isPrice || draft.kind === "average";
   const feedOk = !isPrice || (draft.feedHex !== null && /^[0-9a-f]{64}$/.test(draft.feedHex));
   if (!feedOk) missing.push("feed");

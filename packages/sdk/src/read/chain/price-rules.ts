@@ -88,3 +88,12 @@ export function checkPriceTarget(reading: PriceReading, direction: Direction, ta
     if (target > i128(i128(reading.price - reading.conf) - distance)) refuse("TargetTooClose");
   }
 }
+
+/**
+ * The closing-price kind's target (`price_close::check_reachable`, catalogue V3): above zero and within tenfold of the
+ * price each way (`TargetUnreachable`); nothing is touched at birth, since nothing is read until the deadline.
+ */
+export function checkCloseTarget(price: bigint, target: bigint): void {
+  const ratio = PRICE_RULES.targetMaxRatio;
+  if (target <= 0n || target > price * ratio || target * ratio < price) refuse("TargetUnreachable");
+}

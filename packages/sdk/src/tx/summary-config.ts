@@ -79,6 +79,7 @@ const KINDS = [
   "DbcGraduated",
   "CheckinMirror",
   "PoolPriceAverage",
+  "PriceAtClose",
 ];
 
 /** The kinds of a bitmask, one bit per `ReaderKind`, and any bit past them by number, which the program refuses. */

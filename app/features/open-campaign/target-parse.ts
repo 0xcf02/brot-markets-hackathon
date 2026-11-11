@@ -45,3 +45,10 @@ export function parseTarget(unit: TargetUnit, text: string, priceExponent: numbe
   if (unit === "usd") return priceExponent === null || priceExponent > 0 ? null : parseScaled(text, -priceExponent);
   return parseScaled(text, unit === "sol" ? 9 : 0);
 }
+
+/** A price as the box takes it: 2 decimals from 1 up, 6 significant digits below, no grouping. */
+export function priceInput(raw: bigint, exponent: number): string {
+  const value = Number(raw) * 10 ** exponent;
+  const options = value < 1 ? { maximumSignificantDigits: 6 } : { maximumFractionDigits: 2 };
+  return new Intl.NumberFormat("en-US", { ...options, useGrouping: false }).format(value);
+}

@@ -33,6 +33,7 @@ export {
   Status,
   VoidReason,
 } from "../idl/generated/types";
+import { ReaderKind as KindByte } from "../idl/generated/types";
 
 /** The Brot Markets program, from the IDL's `metadata.address`. */
 export const PROGRAM_ID: Address = address(idl.metadata.address);
@@ -139,8 +140,8 @@ export const SECTION_LIMITS = {
   turboFeeBpsMax: 5_000,
   voucherValidity: { min: 86_400, max: 31_536_000 },
   houseShareBpsMax: 200,
-  /** The bits `house_kinds` and `kinds_enabled` may set: one per `ReaderKind`, the eight kinds (Sprint 43: bit 7). */
-  knownKindBits: 0b1111_1111,
+  /** The bits `house_kinds` and `kinds_enabled` may set: one per `ReaderKind`, the nine kinds (catalogue V3: bit 8). */
+  knownKindBits: 0b1_1111_1111,
 } as const;
 
 /** The sentence template a campaign is rendered with (D-j); the program sets it. */
@@ -179,3 +180,7 @@ export const MIN_DISTANCE_BPS = { price: 100, supply: 100, damm: 100, stakePool:
 export const EPOCH_START_SLOW_SLOT_MS = 500n;
 /** The smallest curve threshold a graduation campaign may name, in lamports: 85 SOL; 1 SOL in a `drill` build. */
 export const DBC_MIN_GRADUATION_LAMPORTS = { real: 85_000_000_000n, drill: 1_000_000_000n } as const;
+
+/** The kinds that name a Pyth feed (`ReaderKind::reads_feed`): the price kind and the closing-price kind (catalogue V3). */
+export const readsFeed = (kind: KindByte | number): boolean =>
+  kind === KindByte.PriceTouch || kind === KindByte.PriceAtClose;

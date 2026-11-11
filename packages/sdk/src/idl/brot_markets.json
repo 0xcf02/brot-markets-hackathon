@@ -9165,6 +9165,9 @@
           },
           {
             "name": "PoolPriceAverage"
+          },
+          {
+            "name": "PriceAtClose"
           }
         ]
       }
@@ -10768,6 +10771,11 @@
       "code": 6299,
       "name": "TrackNotTopLevel",
       "msg": "track_pool_window must be called at the top level of the transaction"
+    },
+    {
+      "code": 6300,
+      "name": "CloseProofNotFirst",
+      "msg": "This price is not Pyth's first one published at or after the deadline"
     }
   ],
   "metadata": {

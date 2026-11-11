@@ -110,6 +110,18 @@ export const TEMPLATES: readonly Template[] = [
     words: ["graduate", "graduation", "curve", "bonding", "dbc", "launch", "launchpad", "meteora", "migrate", "fill"],
   },
   {
+    // Catalogue V3: Pyth's first price at or after the deadline ("closes above", "up or down"); devnet only.
+    kind: "close",
+    readerKind: ReaderKind.PriceAtClose,
+    id: "price-close",
+    slot: KIND_WORDS.close.slot,
+    owner: KIND_WORDS.close.owner,
+    unit: "usd",
+    epoch: false,
+    waitsFor: "audits",
+    words: ["close", "closes", "closing", "up", "down", "settle", "settles", "end", "ends", "flash", "minutes", "hour"],
+  },
+  {
     // Sprint 43: a token's average price in its Raydium CPMM pool; compiled out of the mainnet build until audited.
     kind: "average",
     readerKind: ReaderKind.PoolPriceAverage,

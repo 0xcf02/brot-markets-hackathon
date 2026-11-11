@@ -34,7 +34,8 @@ import { OpenAction } from "./open-action";
 import { OpenSheet } from "./open-sheet";
 import type { Prefilled } from "./prefill";
 import { partsOf, previewFacts } from "./preview";
-import { feedOptions, slotReadOf } from "./preview-parts";
+import { feedOptions, priceReading, slotReadOf } from "./preview-parts";
+import { priceInput } from "./target-parse";
 import { poolSlot } from "./pool-slot";
 import { PreviewSection } from "./preview-section";
 import type { Suggestion } from "./search";
@@ -46,6 +47,13 @@ import { issueText, solUsdWait } from "./price-wait";
 import { ISSUES_V5 } from "./copy-v5";
 import { DuplicateNotice } from "./duplicate-notice";
 import { CosignPanel } from "../co-creator/cosign-panel";
+import { isFeedKind } from "../campaign-page/proof";
+
+/** The feed's price now as the target field takes it, on a closing-price draft ("up or down"). */
+function nowInput(world: Parameters<typeof priceReading>[0], draft: { kind: string; feedHex: string | null }) {
+  const reading = draft.kind === "close" ? priceReading(world, draft.feedHex) : null;
+  return reading ? priceInput(reading.price, reading.exponent) : null;
+}
 
 export function OpenBox({ prefill, names }: { prefill: Prefilled; names: KnownName[] }) {
   const box = useOpenBox(prefill.draft);
@@ -78,8 +86,8 @@ export function OpenBox({ prefill, names }: { prefill: Prefilled; names: KnownNa
     setDraft((d) => ({
       ...d,
       kind: s.kind,
-      feedHex: s.kind === "price" ? (s.feedHex ?? d.feedHex) : d.feedHex,
-      account: s.kind === "price" ? "" : (s.account ?? (s.kind === d.kind ? d.account : "")),
+      feedHex: isFeedKind(s.kind) ? (s.feedHex ?? d.feedHex) : d.feedHex,
+      account: isFeedKind(s.kind) ? "" : (s.account ?? (s.kind === d.kind ? d.account : "")),
       target: s.target ?? "",
       direction: s.direction ?? d.direction,
       deadline: s.days ? { days: s.days } : d.deadline,
@@ -160,6 +168,7 @@ export function OpenBox({ prefill, names }: { prefill: Prefilled; names: KnownNa
           onCheckAgain={box.refresh}
           token={pool ? curves.tokenOf(pool) : average.token}
           pool={average.slot}
+          priceNowInput={nowInput(world, draft)}
         />
         <PreviewSection facts={facts} footer={action(false)} />
         <CostSection

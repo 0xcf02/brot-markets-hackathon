@@ -24,6 +24,7 @@ import type { PriceReading } from "./preview-parts";
 import { perToken, sentenceInput, type PreviewInputs } from "./preview-input";
 import { poolPriceWithUnit } from "../campaigns/pool-unit";
 import { exactSol, shownTerms, usdSplit } from "./quote";
+import { isFeedKind } from "../campaign-page/proof";
 
 export type { FeedOption, SlotRead } from "./preview-parts";
 
@@ -54,8 +55,8 @@ export { partsOf, sentenceInput } from "./preview-input";
 
 
 function valueNow(a: PreviewInputs): { value: bigint | null; text: string | null; price: PriceReading | null } {
-  const price = a.draft.kind === "price" ? priceReading(a.world, a.draft.feedHex) : null;
-  if (a.draft.kind === "price")
+  const price = isFeedKind(a.draft.kind) ? priceReading(a.world, a.draft.feedHex) : null;
+  if (isFeedKind(a.draft.kind))
     return { value: price?.price ?? null, text: price ? usd(price.price, price.exponent) : null, price };
   const state: AccountState | null = a.slot.status === "read" ? a.slot.state : null;
   const value = state?.state === "ok" ? state.value : null;
@@ -78,7 +79,7 @@ export function previewFacts(a: PreviewInputs): PreviewFacts {
   const targetText =
     raw === null
       ? null
-      : draft.kind === "price"
+      : isFeedKind(draft.kind)
         ? input.priceExponent === null
           ? null
           : usd(raw, input.priceExponent)
@@ -87,7 +88,7 @@ export function previewFacts(a: PreviewInputs): PreviewFacts {
           : valueText(draft.kind, raw, 0);
   const feed = world?.feeds.find((f) => f.hex === draft.feedHex);
   const shown = accountShown(draft.kind, input);
-  const name = draft.kind === "price" ? (feed?.symbol ?? PREVIEW.theAsset) : (shown ?? PREVIEW.theAccount);
+  const name = isFeedKind(draft.kind) ? (feed?.symbol ?? PREVIEW.theAsset) : (shown ?? PREVIEW.theAccount);
   const shownTarget = targetText === null ? null : withUnit(draft.kind, targetText);
   const deadlineAt = resolveDeadline(draft.deadline, world?.clock.unixTimestamp ?? null);
   let entriesClose: bigint | null = check?.verdict?.ok ? check.verdict.entriesCloseAt : null;
@@ -103,7 +104,7 @@ export function previewFacts(a: PreviewInputs): PreviewFacts {
     ? {
         address: input.metricAccount,
         label:
-          draft.kind === "price" ? PREVIEW.priceAccount(feed?.symbol ?? "") : PREVIEW.accountOf(named ?? null, t.owner),
+          isFeedKind(draft.kind) ? PREVIEW.priceAccount(feed?.symbol ?? "") : PREVIEW.accountOf(named ?? null, t.owner),
       }
     : null;
   const config = world?.config;
@@ -157,7 +158,7 @@ export function previewFacts(a: PreviewInputs): PreviewFacts {
       kind: draft.kind,
       // A curve's own name already holds a reviewed one; the other kinds put a reviewed name before the address.
       name:
-        draft.kind === "price"
+        isFeedKind(draft.kind)
           ? (feed?.symbol ?? PREVIEW.gaps.asset)
           : ((draft.kind === "curve" ? shown : (named ?? shown)) ?? PREVIEW.gaps.account),
       target: targetText ?? PREVIEW.gaps.target,
@@ -169,7 +170,7 @@ export function previewFacts(a: PreviewInputs): PreviewFacts {
     deadlineAt,
     entriesClose,
     creatorNotice: creatorCanPush(draft.kind),
-    othersCanPush: draft.kind === "price" ? null : PREVIEW.othersCanPush[draft.kind],
+    othersCanPush: isFeedKind(draft.kind) ? null : PREVIEW.othersCanPush[draft.kind],
     card,
     money,
     team: false,

@@ -17,6 +17,7 @@ import type { KnownName } from "./names";
 import type { SlotRead } from "./preview-parts";
 import { poolTargetOf } from "./pool-target";
 import type { BoxWorld } from "./reads";
+import { isFeedKind } from "../campaign-page/proof";
 
 export type PreviewInputs = {
   draft: Draft;
@@ -39,7 +40,7 @@ export const perToken = (raw: bigint, unit: PoolUnit) => `${poolPriceWithUnit(ra
 export function sentenceInput(a: PreviewInputs): SentenceInput {
   const { draft, world } = a;
   const t = templateOf(draft.kind);
-  const exponent = draft.kind === "price" ? (a.check?.priceExponent ?? null) : 0;
+  const exponent = isFeedKind(draft.kind) ? (a.check?.priceExponent ?? null) : 0;
   const unit = draft.kind === "average" ? (a.poolUnit ?? null) : null;
   const raw =
     draft.kind === "curve"
@@ -48,14 +49,14 @@ export function sentenceInput(a: PreviewInputs): SentenceInput {
         ? unit && poolTargetOf(draft.target, unit, draft.direction)
         : parseTarget(t.unit, draft.target, exponent);
   const feed = world?.feeds.find((f) => f.hex === draft.feedHex);
-  const directed = draft.kind === "price" || draft.kind === "average";
+  const directed = isFeedKind(draft.kind) || draft.kind === "average";
   return {
     kind: ReaderKind[t.readerKind],
     direction: directed && draft.direction === "below" ? "Below" : "Above",
-    feedIdHex: draft.kind === "price" ? draft.feedHex : null,
+    feedIdHex: isFeedKind(draft.kind) ? draft.feedHex : null,
     target: raw === null ? null : raw.toString(),
     priceExponent: exponent,
-    metricAccount: draft.kind === "price" ? (feed?.address ?? null) : accountOf(draft),
+    metricAccount: isFeedKind(draft.kind) ? (feed?.address ?? null) : accountOf(draft),
     epoch: t.epoch ? draft.epoch.trim() || null : undefined,
     accountName: draft.kind === "curve" ? (a.curveName ?? null) : draft.kind === "average" ? (a.tokenName ?? null) : undefined,
     poolUnit: unit ?? undefined,

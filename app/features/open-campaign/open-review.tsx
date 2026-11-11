@@ -46,6 +46,7 @@ import { reviewFacts } from "./review-facts";
 import { exactSol, usdText } from "./quote";
 import { ReviewRow as Row, UsdcRows } from "../usdc/usdc-open-rows";
 import type { ReadyOpening } from "./submit";
+import { isFeedKind } from "../campaign-page/proof";
 
 export function OpenReview(p: {
   ready: ReadyOpening;
@@ -100,7 +101,7 @@ export function OpenReview(p: {
           <span className="break-all font-mono">{facts.account.address}</span>
           {token ? <TokenLabel token={token} className="mt-1 text-sm" /> : null}
         </Row>
-        {kind === "price" ? (
+        {isFeedKind(kind) ? (
           <>
             <Row label={SHEET.feed}>
               <span className="break-all font-mono">0x{feedHex}</span>
@@ -170,7 +171,7 @@ export function OpenReview(p: {
           <CircleAlert className="size-4 shrink-0" aria-hidden="true" />
           <span>
             {PREVIEW.creatorNotice}
-            {kind !== "price" && !free ? ` ${PREVIEW.othersCanPush[kind]}` : null}
+            {!isFeedKind(kind) && !free ? ` ${PREVIEW.othersCanPush[kind]}` : null}
           </span>
         </p>
       ) : null}

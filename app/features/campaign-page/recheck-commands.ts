@@ -25,6 +25,7 @@ export const SLICE: Record<KindName, readonly [number, number] | null> = {
   curve: [240, 112], // quote_reserve u64 · … · migration_progress u8 at 308 · … · finish_curve_timestamp u64 at 344
   checkins: null,
   average: null,
+  close: [73, 36], // price i64 · confidence u64 · exponent i32 · publish time i64 · previous publish time i64
 };
 
 /** How to read the fetched bytes, per kind. */
@@ -39,6 +40,8 @@ export const DECODE: Record<KindName, string> = {
     "Bytes 0–7: quote_reserve (u64, lamports raised) · byte 68: the stage (0 on the curve, 1 to 3 completed) · 104–111: finish_curve_timestamp (u64, the second it completed).",
   average:
     "The campaign's PoolWindow (PDA [\"pool_window\", campaign]) holds the 12 edges' cumulative prices and stamps; the SDK's recheck recomputes the median of the 11 averages from it.",
+  close:
+    "Read the update the resolution event names. Bytes 0–7: price · 8–15: confidence · 16–19: exponent · 20–27: publish time (at or after the deadline) · 28–35: the previous publish time (before it).",
   checkins:
     "After SPL Record's 33-byte header: byte 96 the mainnet time the mirror last saw (i64); from byte 112, 34 bytes per day, the count (u16) then its SHA-256 digest. `bun services/checkin-mirror/src/verify.ts CYL5Dkz6maPWNNpSCfGtJajvpt8nXcePaMKceiVvgbZr` checks every day against mainnet.",
 };

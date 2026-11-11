@@ -89,7 +89,7 @@ function structureProblem(ix: Instruction, parsed: Parsed, ctx: SummaryContext, 
 function about(ctx: SummaryContext, campaign: string): string {
   const c = ctx.campaigns?.get(campaign);
   if (!c) return "";
-  const exponent = c.kind === ReaderKind.PriceTouch ? c.priceExponent : undefined;
+  const exponent = c.kind === ReaderKind.PriceTouch || c.kind === ReaderKind.PriceAtClose ? c.priceExponent : undefined;
   return ` (#${c.id}: ${what(c, c.metricAccount, exponent)}; entries close ${formatUtc(c.entriesCloseAt)}, deadline ${formatUtc(c.deadlineAt)})`;
 }
 
@@ -101,7 +101,8 @@ type Slots = Record<string, { address: string }>;
  * graduation's curve config, a pool price's record, mint and vaults (Sprint 43).
  */
 function openingTarget(type: B, d: Record<string, any>, a: Slots, ctx: SummaryContext, ix: Instruction) {
-  const exponent = d.kind === ReaderKind.PriceTouch ? ctx.priceExponent : undefined;
+  const exponent =
+    d.kind === ReaderKind.PriceTouch || d.kind === ReaderKind.PriceAtClose ? ctx.priceExponent : undefined;
   const after = type === B.UserOpenWithCredit ? 11 : 10;
   const kind = (ix.accounts ?? []).slice(after, after + 4).map((m) => m.address);
   const curve =
