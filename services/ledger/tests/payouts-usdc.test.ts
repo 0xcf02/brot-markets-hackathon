@@ -117,6 +117,21 @@ describe("the fixed pay in USDC", () => {
     ]);
     expect(p.plan.send).toEqual([]);
     expect(() => statement("bd", [[BD1, 0n, FIXED + 1n]])).toThrow("whole thousands of USDC");
-    expect(() => statement("sponsor-bd", [[BD1, 0n, FIXED]])).toThrow("USDC in the bd program only");
+    expect(() => statement("seeder-rebate", [[BD1, 0n, FIXED]])).toThrow("USDC in the bd and sponsor-bd programs only");
+    expect(() => statement("vouchers", [[BD1, 0n, FIXED]])).toThrow("USDC in the bd and sponsor-bd programs only");
+  });
+
+  test("the sponsor's BD on a USDC prize: any units, a USDC line to the BD's own account (2026-11-11)", async () => {
+    const { chain } = await usdcChain();
+    const ledger = openDomain(":memory:", payoutDomain("sponsor-bd"));
+    const earned = 75_000_000n; // 10% of Brot's part of a US$500 prize at 85%: 75 USDC, not whole thousands
+    const program = PROGRAMS["sponsor-bd"];
+    const dry = await preparer(chain, ledger, program, statement("sponsor-bd", [[BD1, 0n, earned]]), OPS, {
+      usdcMint: MINT,
+    })(true);
+    expect(dry.plan.send.map((l) => [l.asset, l.amount, l.tokenAccount, l.createAta])).toEqual([
+      ["usdc", earned, await ataOf(BD1, MINT), true],
+    ]);
+    expect(dry.plan.funding.usdc?.requested).toBe(earned);
   });
 });

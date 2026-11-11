@@ -7,13 +7,14 @@
  *          within its asset's total and all of them adding up to it, each line's memo the program's own for its batch
  *          and index, the lines numbered from 1, each wallet once per asset and never the payer, the lines' digest
  *          recomputed, the multisig vault a key other than the payer, its fundings (signatures and amounts) covering
- *          what the batch needs, and no field the format does not name. The USDC part (decision D): only in a bd plan,
- *          present exactly when a line is USDC, the mint and the source token account as keys, 6 decimals, each line
- *          whole thousands of USDC (the fixed pay) to its own token account, never the source, and the vault's USDC
- *          fundings covering the total. The cluster's mint and each token account's derivation are the signer's checks
- *          (sign-usdc.ts), which need the chain. Throws `PlanRefused` naming the first field that fails; never quotes it.
- * Version: 0.1.0 (the fix round)
- * Sprint:  31 (the payout pipeline)
+ *          what the batch needs, and no field the format does not name. The USDC part (decision D): only in a bd plan
+ *          and, since 2026-11-11, a sponsor-bd plan (the sponsor's BD on a USDC prize, Ronaldo), present exactly when a
+ *          line is USDC, the mint and the source token account as keys, 6 decimals, a bd line whole thousands of USDC
+ *          (the fixed pay), each to its own token account, never the source, and the vault's USDC fundings covering the
+ *          total. The cluster's mint and each token account's derivation are the signer's checks (sign-usdc.ts), which
+ *          need the chain. Throws `PlanRefused` naming the first field that fails; never quotes it.
+ * Version: 0.2.0 (the sponsor's BD in USDC; 0.1.0, the fix round)
+ * Sprint:  31 (the payout pipeline); USDC on devnet
  */
 import { isAddress } from "@solana/kit";
 import { z } from "zod";
@@ -112,7 +113,9 @@ export function checkPlan(json: unknown): CheckedPlan {
   if (p.funding_memo !== fundingMemoOf(program, p.batch)) refuse("funding_memo", "is not the batch's");
   const usdcLines = p.lines.filter((l) => l.asset === "usdc");
   if (usdcLines.length > 0 !== (p.usdc !== undefined)) refuse("usdc", "is not there exactly when a line is USDC");
-  if (p.usdc !== undefined && p.program !== "bd") refuse("usdc", "belongs to the bd program's fixed pay only");
+  // USDC lines: the BD's fixed pay, and the sponsor's BD on a USDC prize (2026-11-11); never another program's.
+  if (p.usdc !== undefined && p.program !== "bd" && p.program !== "sponsor-bd")
+    refuse("usdc", "belongs to the bd and sponsor-bd programs only");
   const [sums, seen] = [
     { sol: 0n, usdc: 0n },
     { sol: new Set<string>(), usdc: new Set<string>() },
@@ -133,7 +136,8 @@ export function checkPlan(json: unknown): CheckedPlan {
       return;
     }
     const units = BigInt(l.units);
-    if (units % FIXED_PAY_UNITS !== 0n) refuse(`lines.${i}.units`, "is not whole thousands of USDC");
+    if (p.program === "bd" && units % FIXED_PAY_UNITS !== 0n)
+      refuse(`lines.${i}.units`, "is not whole thousands of USDC");
     if (units > BigInt(p.usdc!.total_units)) refuse(`lines.${i}.units`, "is above the batch's USDC total");
     if (l.token_account === p.usdc!.source || l.token_account === l.wallet)
       refuse(`lines.${i}.token_account`, "is the source or the wallet itself");

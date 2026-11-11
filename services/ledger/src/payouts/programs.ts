@@ -33,7 +33,7 @@ export const PROGRAMS: Readonly<Record<ProgramName, PayoutProgram>> = {
   },
   "sponsor-bd": {
     ...{ name: "sponsor-bd", memoPrefix: "brot-sponsor-bd", kind: "transfer", payer: "operations wallet" },
-    pays: "the sponsor's BD: 10% of Brot's part of each sponsor prize (§9.4)",
+    pays: "the sponsor's BD: 10% of Brot's part of each sponsor prize (§9.4), in SOL, or in USDC for a USDC prize (2026-11-11)",
   },
   "seeder-rebate": {
     ...{ name: "seeder-rebate", memoPrefix: "brot-seeder-rebate", kind: "transfer", payer: "operations wallet" },

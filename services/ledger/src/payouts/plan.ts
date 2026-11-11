@@ -108,7 +108,7 @@ export async function planBatch(
   const owed = owedOf(ledger, earned);
   const owedUsdc = owed.filter((o) => o.asset === "usdc");
   const mint = owedUsdc.length > 0 ? (options.usdcMint ?? null) : null;
-  if (owedUsdc.length > 0 && mint === null) throw new BatchRefused("a fixed pay is owed in USDC: the mint is needed");
+  if (owedUsdc.length > 0 && mint === null) throw new BatchRefused("a line is owed in USDC: the mint is needed");
   const u =
     mint === null
       ? null

@@ -2,16 +2,17 @@
  * Purpose: what a payout batch pays from (Sprint 31): a program's statement as of a slot, each wallet with everything
  *          it has earned in that program so far (lamports, and what that is made of), as Sprint 32's statement engines
  *          write it (the BD bands and the referral; the sponsor's BD; the seeders' rebate; the Crumbs redeemed, as
- *          voucher lamports), and, for the BD program only, the fixed pay earned so far in USDC base units
- *          (`earned_usdc`, whole thousands of USDC: decision D, Ronaldo 2026-10-25, "paid directly in USDC, never
- *          converted to SOL"). Checked whole by its schema: the program, a statement id, the slot, unique wallets that
+ *          voucher lamports), and in USDC base units (`earned_usdc`) the BD program's fixed pay (whole thousands of USDC:
+ *          decision D, Ronaldo 2026-10-25, "paid directly in USDC, never converted to SOL") and, since 2026-11-11, the
+ *          sponsor's BD on a USDC campaign's prize (any units: "o BD deverá receber em USDC", Ronaldo, 2026-11-11).
+ *          Checked whole by its schema: the program, a statement id, the slot, unique wallets that
  *          are addresses, amounts as decimal strings. What a wallet is owed, per asset, is then the referral's rule:
  *          earned, less what the chain shows reached it, less what is still in a signing file; never below zero. No
  *          other program's amounts are read, and nothing caps a line (§9.4: the 40% cap, which counts the fixed pay at
  *          its USD value, is a documented rule only). Since the fix round, the statement id is a short token, as every
  *          text the signer reads. Since Sprint 32's second review, the genesis hash of the cluster whose indexer the
  *          statement was computed from (`genesis`): `prepare` refuses a statement of another cluster than its RPC's.
- * Version: 0.2.0 (Sprint 32: the cluster's genesis hash; 0.1.0, the fix round)
+ * Version: 0.3.0 (the sponsor's BD in USDC; 0.2.0, Sprint 32: the cluster's genesis hash; 0.1.0, the fix round)
  * Sprint:  31 (the payout pipeline); 32
  */
 import { isAddress } from "@solana/kit";
@@ -25,10 +26,9 @@ import { FIXED_PAY_UNITS } from "./usdc";
 
 const Lamports = z.string().regex(/^\d{1,20}$/, "lamports as a decimal string");
 // zod 4 runs a refinement past a failed regex: the digits are checked again before BigInt reads them.
-const Usdc = Lamports.refine(
-  (s) => /^\d{1,20}$/.test(s) && BigInt(s) % FIXED_PAY_UNITS === 0n,
-  "whole thousands of USDC (the fixed pay)",
-);
+const wholeThousands = (s: string | undefined) => s === undefined || (/^\d{1,20}$/.test(s) && BigInt(s) % FIXED_PAY_UNITS === 0n);
+/** The programs that pay USDC: the BD's fixed pay, and the sponsor's BD on a USDC prize [FD 2026-11-11, Ronaldo]. */
+const USDC_PROGRAMS: readonly ProgramName[] = ["bd", "sponsor-bd"];
 
 export const EarnedFileSchema = z
   .object({
@@ -45,8 +45,8 @@ export const EarnedFileSchema = z
         .object({
           wallet: z.string().refine(isAddress, "a base58 address"),
           earned: Lamports,
-          /** The BD's fixed pay earned so far, in USDC base units (the bd program only). */
-          earned_usdc: Usdc.optional(),
+          /** USDC base units earned so far: the BD's fixed pay (bd), the sponsor's BD on USDC prizes (sponsor-bd). */
+          earned_usdc: Lamports.optional(),
           components: z.record(z.string().min(1).max(64), Lamports).optional(),
         })
         .strict(),
@@ -55,8 +55,12 @@ export const EarnedFileSchema = z
   .strict()
   .refine((f) => new Set(f.lines.map((l) => l.wallet)).size === f.lines.length, "each wallet once")
   .refine(
-    (f) => f.program === "bd" || f.lines.every((l) => l.earned_usdc === undefined),
-    "USDC in the bd program only",
+    (f) => USDC_PROGRAMS.includes(f.program) || f.lines.every((l) => l.earned_usdc === undefined),
+    "USDC in the bd and sponsor-bd programs only",
+  )
+  .refine(
+    (f) => f.program !== "bd" || f.lines.every((l) => wholeThousands(l.earned_usdc)),
+    "whole thousands of USDC (the fixed pay)",
   );
 
 export type EarnedFile = z.infer<typeof EarnedFileSchema>;

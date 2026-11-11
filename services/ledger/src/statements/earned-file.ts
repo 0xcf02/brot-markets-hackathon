@@ -36,7 +36,7 @@ export class Sums {
     s.components.set(part, (s.components.get(part) ?? 0n) + lamports);
   }
 
-  /** USDC base units `wallet` earned (the BD's fixed pay). */
+  /** USDC base units `wallet` earned (the BD's fixed pay; the sponsor's BD on a USDC prize, 2026-11-11). */
   addUsdc(wallet: string, units: bigint): void {
     if (units > 0n) this.at(wallet).usdc += units;
   }
