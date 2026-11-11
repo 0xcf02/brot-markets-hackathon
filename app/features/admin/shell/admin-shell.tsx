@@ -1,10 +1,10 @@
 /**
  * Purpose: the admin panel's frame, inside the site's own top bar and footer: the sidebar (sections.ts) on the left
  *          from 900 px and a row of tabs above the page below it, and over the page the signed-in team wallet with its
- *          role (never a name), until when its session lasts, and "Sign out". It draws what the guard already checked;
- *          it checks nothing itself.
- * Version: 0.1.1
- * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19)
+ *          role (never a name), until when its session lasts, Brioche's notice bell (brioche/bell.tsx, from Q3) and
+ *          "Sign out". It draws what the guard already checked; it checks nothing itself.
+ * Version: 0.1.2
+ * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19); Brioche Q3, 2026-11-02
  */
 "use client";
 
@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { shortAddress } from "@/lib/brot";
 import type { AdminSession } from "../access/session";
 import { useAdminSignIn } from "../access/use-admin-sign-in";
+import { NoticeBell } from "../brioche/bell";
 import { ADMIN } from "../copy";
 import { Sidebar } from "./sidebar";
 
@@ -50,6 +51,7 @@ export function AdminShell({ session, role, children }: ShellProps) {
             <code className="text-text">{shortAddress(session.wallet)}</code>{" "}
             <span suppressHydrationWarning>{ADMIN.shell.until(clock(session.expiresAt))}</span>
           </span>
+          <NoticeBell />
           <Button variant="secondary" small onClick={signOut}>
             <LogOut className="size-3.5" aria-hidden="true" />
             {ADMIN.shell.signOut}
