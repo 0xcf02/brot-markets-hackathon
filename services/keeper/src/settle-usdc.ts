@@ -14,7 +14,8 @@
  *            measure: bytes, not compute, limit a USDC batch; 12 in SOL).
  *          A landed reserve (the ATA closed between the read and the landing) is held the same way and is no progress
  *          (settle.ts). A payout landed into an escrow is remembered for its release. SOL campaigns never come here.
- * Version: 0.2.0 (Sprint 37's fix round: no ATA opening, the held payouts, the co-creator's part, refusals by code)
+ *          Each held step raises `payout_held` while it waits (red team RT-2; the alerter's window spaces the lines).
+ * Version: 0.2.1 (USDC on devnet: `payout_held`; 0.2.0, Sprint 37's fix round: no ATA opening, the held payouts)
  * Sprint:  37 (lane s37a)
  */
 import type { Address } from "@solana/kit";
@@ -41,23 +42,31 @@ export const usdcLanding = (landing: LandingContext): LandingContext => ({
 
 type Planned = { step: Step; due: Payout[]; item: Item };
 
+/** RT-2: `payout_held` for a step still waiting, every alerter window while it waits (runbook payout-held.md). */
+export const alertHeld = (ctx: SettleContext, step: string, detail: Record<string, string | number>) =>
+  ctx.alerter?.alert("payout_held", step, detail);
+
 /**
  * True when `item` must wait for a missing ATA: held before and still missing (no simulation), or its simulation
  * holds a missing ATA's payout back. A step whose missing ATAs are owed nothing goes ahead.
  */
-async function heldBack(ctx: SettleContext, state: UsdcState, p: Planned, payees: Map<string, Payee>) {
+async function heldBack(ctx: SettleContext, state: UsdcState, p: Planned, payees: Map<string, Payee>, campaign: string) {
   const missing = p.due.filter((d) => payees.get(d.wallet) === "reserve").map((d) => d.wallet as string);
   const waiting = state.held.get(p.item.key);
   if (missing.length === 0) {
     state.held.delete(p.item.key);
     return false;
   }
-  if (waiting && waiting.every((w) => payees.get(w) === "reserve")) return true;
+  if (waiting && waiting.every((w) => payees.get(w) === "reserve")) {
+    alertHeld(ctx, p.item.key, { campaign, recipients: waiting.length });
+    return true;
+  }
   const reserved = reservedIn(await simulated(ctx, [p.item.ix]));
   const held = missing.filter((w) => reserved.has(w));
   if (held.length === 0) return false;
   hold(state, p.item.key, held);
   (ctx.log ?? journal)("payout-held", { step: p.item.key, detail: "the recipient's ATA is missing: it waits" });
+  alertHeld(ctx, p.item.key, { campaign, recipients: held.length });
   return true;
 }
 
@@ -78,7 +87,7 @@ export async function landUsdc(ctx: SettleContext, at: OpenCampaign, steps: read
     const due = dues[i]!;
     const escrow = new Set(due.filter((d) => payees.get(d.wallet) === "escrow").map((d) => d.wallet as string));
     const planned = { step, due, item: await buildUsdcStep(step, mint, escrow) };
-    if (await heldBack(ctx, state, planned, payees)) continue;
+    if (await heldBack(ctx, state, planned, payees, at.address)) continue;
     byKey.set(planned.item.key, planned);
     if (escrow.size > 0) moved.set(planned.item.key, { step, escrow });
     if (due.map((d) => observe(state, d.source, d.wallet, payees.get(d.wallet)!)).some(Boolean)) alone.push(planned);

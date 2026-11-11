@@ -10,8 +10,9 @@
  *          file instead, `bd-detail-<id>-<slot>.json`, that BD's own months, campaigns, referrals and held lines, to
  *          send to that BD alone (the privacy review: no BD reads another's). Its summary names the statement, its slot
  *          and its totals; a voucher statement's never names a baker (their lines would tell their Crumbs). Reads no
- *          RPC, holds no key and signs nothing; writes only those files.
- * Version: 0.2.0 (the second review: `--cluster`, the statement's genesis hash; 0.1.0, one snapshot, `--bd`)
+ *          RPC, holds no key and signs nothing; writes only those files. An item of a USDC campaign held by the sponsor's
+ *          BD, the rebate or the vouchers raises `ledger_usdc_held` on the journal and is named in the summary (RT-1).
+ * Version: 0.2.1 (RT-1: `ledger_usdc_held`; 0.2.0, the second review: `--cluster`, the statement's genesis hash)
  * Sprint:  32 (BD commissions, Levain goals and Crumbs)
  *
  * Run: bun scripts/statements/write.ts --program <bd|sponsor-bd|seeder-rebate|vouchers> \
@@ -27,8 +28,10 @@ import type { EarnedFile } from "../../services/ledger/src/payouts/earned";
 import { programOf, solOf } from "../../services/ledger/src/payouts/programs";
 import { usdcOf } from "../../services/ledger/src/payouts/usdc";
 import type { ValuationParams } from "../../services/ledger/src/prices/valuation";
+import { createAlerter } from "../../services/keeper/src/alert";
 import { seederRebateStatement } from "../../services/ledger/src/seeders/rebate";
 import type { AsOf } from "../../services/ledger/src/statements/facts";
+import { usdcHeldCount } from "../../services/ledger/src/statements/usdc-held";
 import * as C from "./common";
 
 type Inputs = ReturnType<typeof C.openInputs>;
@@ -68,6 +71,9 @@ export async function writeCommand(argv: readonly string[]): Promise<string> {
     const { file, detail, asOf } = inputs.snapshot((s) => ({ ...compute(program, inputs, s, bd), asOf: s.asOf }));
     const slot = asOf.slot.toString();
     const held = detail.held.length;
+    // RT-1: a USDC item held rather than paid as lamports raises `ledger_usdc_held` (runbook ledger-usdc-held.md).
+    const usdcHeld = usdcHeldCount(detail.held as { reason?: unknown }[]);
+    if (usdcHeld > 0) createAlerter().alert("ledger_usdc_held", program, { held: usdcHeld });
     const detailText = C.jsonText({
       statement: file.statement,
       as_of_slot: slot,
@@ -88,6 +94,9 @@ export async function writeCommand(argv: readonly string[]): Promise<string> {
       `Statement ${file.statement} (${program}), as of slot ${slot}.`,
       `Wallets: ${file.lines.length}; earned so far: ${solOf(sol)} SOL${usdc > 0n ? ` and ${usdcOf(usdc)} USDC` : ""}.`,
       `Held: ${held} (the detail file names each and why). No payout is made here: prepare reads the statement.`,
+      ...(usdcHeld > 0
+        ? [`Of them, ${usdcHeld} of a USDC campaign: never paid as lamports (ledger-usdc-held.md).`]
+        : []),
       `Written (mode 0600): ${paths.join(", ")}`,
       "",
     ].join("\n");

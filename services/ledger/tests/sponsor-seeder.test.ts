@@ -17,6 +17,7 @@ import { appendSponsorRecord, sponsorRegistryOf } from "../src/bd/sponsors";
 import { BD, SPONSORS } from "../src/domains";
 import { seederRebateStatement } from "../src/seeders/rebate";
 import { asOfIndexer } from "../src/statements/facts";
+import { usdcHeldCount, USDC_NOT_LAMPORTS } from "../src/statements/usdc-held";
 import { openDomain } from "../src/store";
 import { prizeAdded, prizeSettled } from "../../indexer/tests/fake-chain-v5";
 import { addr, Chain, configWith, DAY, FEB, SOL, teamKey, USD } from "./statement-kit";
@@ -109,6 +110,37 @@ describe("the sponsor's BD", () => {
       "the prize was added or settled with no block time",
       "the prize's add is not indexed",
     ]);
+  });
+});
+
+describe("RT-1: a USDC campaign in the sponsor's BD and the seeders' rebate", () => {
+  test("its prize's Brot part and its seeder joins are held, never paid as lamports", async () => {
+    const chain = new Chain();
+    chain.add(FEB, [configWith()]);
+    chain.campaign({ address: addr(40), creator: CREATOR, openedAt: FEB + 500, joins: [], currency: 1 });
+    chain.add(FEB + 600, [prizeAdded(addr(40), 1n, SPONSOR, false, POT, BROT, 1)]);
+    chain.add(FEB + 700, [prizeSettled(addr(40), 2n, SPONSOR, 0n)]);
+    const t = FEB + DAY;
+    chain.campaign({
+      ...{ address: addr(41), creator: CREATOR, openedAt: t, id: 41n, outcome: 2, finalizedAt: t + 3_600, currency: 1 },
+      joins: [
+        { baker: SEEDER, side: 0, amount: 500n * USD, t: t + 1, usd: 500n * USD, flags: 2 },
+        { baker: addr(30), side: 1, amount: 100n * USD, t: t + 2, usd: 100n * USD },
+      ],
+    });
+    const indexer = await chain.indexer();
+    const registries = {
+      bds: bdRegistryOf(openDomain(":memory:", BD)),
+      sponsors: sponsorRegistryOf(openDomain(":memory:", SPONSORS)),
+    };
+    const bd = sponsorBdStatement({ indexer, asOf: asOfIndexer(indexer), ...registries });
+    expect(bd.file.lines).toEqual([]);
+    expect(bd.held).toEqual([{ what: `${addr(40)}:1:${SPONSOR}`, reason: USDC_NOT_LAMPORTS }]);
+    const rebate = seederRebateStatement({ indexer, asOf: asOfIndexer(indexer) });
+    expect(rebate.file.lines).toEqual([]);
+    expect(rebate.lines).toEqual([]);
+    expect(rebate.held).toEqual([{ what: `${addr(41)}:1`, reason: USDC_NOT_LAMPORTS }]);
+    expect(usdcHeldCount([...bd.held, ...rebate.held])).toBe(2);
   });
 });
 
