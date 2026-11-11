@@ -112,7 +112,7 @@ export async function checkBox(a: BoxInputs): Promise<BoxCheck> {
     quote,
     total: priced ? debit.total : null,
     maxTotal: priced ? debit.maxTotal : null,
-    units: usdc && quote ? quote.paid : null,
+    units: usdc && !draft.credit && quote ? quote.paid : null, // a credit opening pays no units
   };
   const wallet = () => walletIssues(a.wallet, a.balance, base.maxTotal);
   const feed = world.feeds.find((f) => f.hex === draft.feedHex);

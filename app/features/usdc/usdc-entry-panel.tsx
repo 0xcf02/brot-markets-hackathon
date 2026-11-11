@@ -3,9 +3,10 @@
  *          USDC (at least the campaign's minimum entry, in units), the SDK's estimate in USDC, the Turbo when the
  *          campaign takes it, the rents in SOL, the wallet's USDC account, and "Review entry" into the same flow as a
  *          SOL entry (use-entry-flow.ts: A-3, the retry guard, the watch), whose review is usdc-review.tsx. Rendered
- *          only while the USDC switch is on (campaign-page.tsx); nothing here signs.
- * Version: 0.0.1
- * Sprint:  37b (the site in USDC, switched off)
+ *          only while the USDC switch is on (campaign-page.tsx); nothing here signs. Since 2026-11-11, on devnet only,
+ *          Circle's faucet beside a wallet with no USDC account or too little for the entry (faucet.ts).
+ * Version: 0.1.0 (the devnet faucet; 0.0.1, Sprint 37b)
+ * Sprint:  37b (the site in USDC, switched off); USDC on devnet
  */
 "use client";
 
@@ -23,7 +24,9 @@ import { turboOpen } from "@/features/entry/turbo";
 import { useEntryFlow } from "@/features/entry/use-entry-flow";
 import { useRents } from "@/features/entry/use-rents";
 import { sol4 } from "@/features/entry/amount";
-import { USDC_ENTRY } from "./copy-usdc";
+import { CLUSTER } from "@/lib/config";
+import { USDC_ENTRY, USDC_FAUCET } from "./copy-usdc";
+import { usdcFaucetUrl } from "./faucet";
 import { ONE, parseUsdc, usdc2, usdcText } from "./money";
 import { useUsdc } from "./use-usdc";
 
@@ -74,6 +77,7 @@ export function UsdcEntryPanel({
   const paused = data.config.operatingLevel !== OperatingLevel.Normal;
   const below = amount !== null && amount < c.minEntryLamports;
   const short = amount !== null && account !== null && account.amount < amount;
+  const faucet = usdcFaucetUrl({ cluster: CLUSTER, accountRead, units: account?.amount ?? null, entry: amount });
   const error =
     text.trim() !== "" && amount === null
       ? USDC_ENTRY.notAmount
@@ -123,6 +127,15 @@ export function UsdcEntryPanel({
       {wallet && accountRead ? (
         <p className="rr-mask text-xs text-muted">
           {account ? USDC_ENTRY.balance(usdc2(account.amount)) : USDC_ENTRY.noAccount}
+          {short ? ` ${USDC_FAUCET.short}` : ""}
+        </p>
+      ) : null}
+      {wallet && faucet ? (
+        <p className="text-xs text-muted" data-testid="usdc-faucet">
+          {USDC_FAUCET.note}{" "}
+          <a href={faucet} target="_blank" rel="noreferrer" className="text-accent-soft underline">
+            {USDC_FAUCET.link}
+          </a>
         </p>
       ) : null}
       {estimate?.ok ? (
