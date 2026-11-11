@@ -50,7 +50,9 @@ export function publicReport(ledger: Store, program: PayoutProgram, batch: numbe
             `received ${solOf(f.received)} SOL under ${f.memo}`,
           ...(usdc
             ? [
-                `Fixed pay ${usdcOf(BigInt(f.usdc_total))} USDC; asked ${usdcOf(BigInt(f.usdc_requested))} USDC, ` +
+                // The bd program's USDC is its fixed pay; the sponsor's BD's, its commission on USDC prizes (2026-11-11).
+                `${program.name === "bd" ? "Fixed pay" : "In USDC"} ${usdcOf(BigInt(f.usdc_total))} USDC; ` +
+                  `asked ${usdcOf(BigInt(f.usdc_requested))} USDC, ` +
                   `received ${usdcOf(f.receivedUsdc)} USDC under ${f.memo}`,
               ]
             : []),

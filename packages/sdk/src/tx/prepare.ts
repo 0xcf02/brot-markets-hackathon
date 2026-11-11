@@ -62,7 +62,7 @@ export type PreparedJoin =
     };
 
 /** A USDC campaign's mint: the one its token vault holds (the campaign stores none; Sprint 29b lets the config's change). */
-async function campaignMint(rpc: SolanaRpc, campaign: Address): Promise<Address> {
+export async function campaignMint(rpc: SolanaRpc, campaign: Address): Promise<Address> {
   const vault = decodeTokenAccount(await fetchRaw(rpc, await vaultTokenAddress(campaign)));
   if (!vault) throw new Error(`the USDC campaign ${campaign} has no token vault`);
   return vault.mint;

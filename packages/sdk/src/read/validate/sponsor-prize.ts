@@ -3,9 +3,9 @@
  *          campaign, the config, what is at the sponsor's `PrizeSponsor` address, the SOL/USD account and the chain's
  *          clock, the first refusal the program would return, or the charge it would take. Mirrors
  *          programs/brot-markets/src/instructions/prizes/sponsor_add_prize.rs and checks/sponsors.rs (V5-PROGRAM-SPEC
- *          1.0.5 section 5.5).
- * Version: 0.0.1
- * Sprint:  26 (sponsorship by added prizes)
+ *          1.0.5 section 5.5). A USDC campaign's charge in units, no price read (2026-11-11).
+ * Version: 0.1.0 (USDC; 0.0.1, Sprint 26)
+ * Sprint:  26 (sponsorship by added prizes); USDC on devnet
  *
  * Order, as the handler runs it after its slot checks: the SPONSOR switch (`FeatureDisabled`); no judge, neither the
  * admin nor a team key (`JudgeAddsNoPrize`); `Open`; before the entry close; the pause (`JoinWhilePaused`); the
@@ -66,6 +66,7 @@ function check(input: SponsorPrizeCheckInput): Extract<SponsorPrizeCheck, { ok: 
     solUsd: input.solUsd,
     clock: chain,
     creatorMinLamports: isCreator ? campaign.minEntryLamports : null,
+    currency: campaign.currency,
   });
   return { ok: true, charge, isCreator };
 }

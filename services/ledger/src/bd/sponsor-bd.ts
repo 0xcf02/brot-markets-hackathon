@@ -12,16 +12,17 @@
  *          and the BD earns at the settle's block time, paid to the BD's payout wallet in force then (Ronaldo's answer
  *          5 of 2026-10-26: what is earned stays with the wallet in force when it was earned) [PROP]. A prize not yet
  *          settled earns nothing yet and is not held; a settle with no block time, or one whose add the indexer does
- *          not show, is held. Every amount is cumulative. Reads only. A USDC prize's part is held, never paid as
- *          lamports (RT-1, statements/usdc-held.ts).
- * Version: 0.1.1 (USDC held; 0.1.0, Sprint 33: earned at the settle, only on a part Brot keeps)
+ *          not show, is held. Every amount is cumulative. Reads only. A USDC prize's BD earns in USDC, its 10% of Brot's
+ *          part in units (`earned_usdc`; "o BD deverá receber em USDC", Ronaldo, 2026-11-11), never as lamports; an
+ *          opening whose currency the indexer does not know is held (RT-1, statements/usdc-held.ts).
+ * Version: 0.2.0 (USDC paid in USDC; 0.1.1, USDC held; 0.1.0, Sprint 33: earned at the settle, on a part Brot keeps)
  * Sprint:  32 (BD commissions, Levain goals and Crumbs); 33 (the off-chain half of Sprint 26's rule)
  */
 import { revive, STORED_EVENT, type StoredEvent } from "../../../indexer/src/codec";
 import type { EarnedFile } from "../payouts/earned";
 import { earnedFileOf, Sums } from "../statements/earned-file";
 import type { AsOf, IndexerFile } from "../statements/facts";
-import { lamportsOnly } from "../statements/usdc-held";
+import { currencyAt, CURRENCY_UNKNOWN } from "../statements/usdc-held";
 import { walletAt, type BdRegistry } from "./registry";
 import { BD_RULES, partOf, SPONSOR_BD_RATE } from "./rules";
 import { sponsorOfWallet, type SponsorRegistry } from "./sponsors";
@@ -31,10 +32,13 @@ export type SponsorBdLine = {
   sponsor: string;
   bd: string;
   wallet: string;
+  /** Brot's part and the BD's 10%, in the prize's currency: lamports, or USDC units (`currency`). */
   brot_lamports: string;
   earned: string;
   /** The settle's slot: when Brot's part was known to be kept. */
   slot: number;
+  /** The prize's currency: a USDC prize's BD is paid in USDC (`earned_usdc`) [FD 2026-11-11]. */
+  currency: "SOL" | "USDC";
 };
 export type SponsorBdStatement = { file: EarnedFile; lines: SponsorBdLine[]; held: { what: string; reason: string }[] };
 
@@ -62,7 +66,7 @@ export function sponsorBdStatement(i: {
   const lines: SponsorBdLine[] = [];
   const held: { what: string; reason: string }[] = [];
   const adds = new Map<string, Added>();
-  const currency = lamportsOnly(i.indexer);
+  const currency = currencyAt(i.indexer);
   for (const row of rows) {
     const event = revive(row);
     if (event.name === "SponsorPrizeAdded") {
@@ -90,18 +94,20 @@ export function sponsorBdStatement(i: {
     if (!sponsor || !bd || (bd.endedAt !== null && bd.endedAt <= added.at)) continue;
     const wallet = walletAt(bd, Number(event.blockTime));
     if (wallet === null) continue;
-    // RT-1: Brot's part of a USDC prize is units, never paid as lamports (statements/usdc-held.ts); held only where a
-    // BD would earn, so a prize no BD is owed raises no alert week after week (the reviews).
-    const notLamports = currency(row.campaign, row.opening);
-    if (notLamports !== null) {
-      held.push({ what, reason: notLamports });
+    // A USDC prize's Brot part is units: the BD earns its 10% in USDC ("o BD deverá receber em USDC", Ronaldo,
+    // 2026-11-11), never as lamports; an opening whose currency the indexer does not know is held (RT-1).
+    const money = currency(row.campaign, row.opening);
+    if (money === null) {
+      held.push({ what, reason: CURRENCY_UNKNOWN });
       continue;
     }
     const earned = partOf(added.brot, SPONSOR_BD_RATE);
-    sums.add(wallet, "sponsor-bd", earned);
+    if (money === "Usdc") sums.addUsdc(wallet, earned);
+    else sums.add(wallet, "sponsor-bd", earned);
     lines.push({
       ...{ campaign: `${row.campaign}:${row.opening}`, sponsor: sponsor.id, bd: bd.id, wallet },
       ...{ brot_lamports: added.brot.toString(), earned: earned.toString(), slot: row.slot },
+      currency: money === "Usdc" ? "USDC" : "SOL",
     });
   }
   return { file: earnedFileOf("sponsor-bd", i.asOf, sums, BD_RULES), lines, held };

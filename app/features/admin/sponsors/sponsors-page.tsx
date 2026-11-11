@@ -5,8 +5,9 @@
  *          and settled (the indexer: the pot part, Brot's part, and what a settlement returned of each), and the
  *          writes: registering a sponsor or replacing its wallets and BD (a record the team wallet signs), and its name
  *          and logo (a signed request). The sponsor's BD earns only on a Brot part Brot keeps (§9.4, the ledger).
- * Version: 0.1.0
- * Sprint:  33 (the team panel for v5)
+ *          Since 2026-11-11 each prize's amounts in its campaign's currency (a USDC prize in USDC).
+ * Version: 0.1.1 (the currency; 0.1.0, Sprint 33)
+ * Sprint:  33 (the team panel for v5); USDC on devnet
  */
 "use client";
 
@@ -18,9 +19,18 @@ import { Card } from "@/components/ui/card";
 import { Field, Select, TextInput } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
 import { DataTable, EmptyRow, NUM, TD } from "../discord/table";
+import { usdcText } from "@/features/usdc/money";
 import { Short, sol, when } from "../ops/frame";
 import type { SponsorsSlice } from "../ops/slices";
 import { ledgerNote, useLedger } from "../ops/use-ledger";
+
+/** An amount in its campaign's currency (2026-11-11): a USDC prize's units as USDC, never as SOL. */
+const amountIn = (value: string | bigint, currency: string | undefined) =>
+  currency === "Usdc"
+    ? `${usdcText(BigInt(value))} USDC`
+    : currency === undefined || currency === "Sol"
+      ? sol(value)
+      : `${value} (currency unknown)`;
 
 export function SponsorsPage(props: SponsorsSlice) {
   const { sponsors, prizes, bdIds: bds } = props;
@@ -76,10 +86,10 @@ export function SponsorsPage(props: SponsorsSlice) {
             <td className={TD}>
               <Short value={p.sponsor} /> {p.is_creator ? <span className="text-xs text-dim">creator</span> : null}
             </td>
-            <td className={NUM}>{sol(p.paid)}</td>
-            <td className={NUM}>{sol(p.prize_lamports)}</td>
-            <td className={NUM}>{sol(p.brot_lamports)}</td>
-            <td className={NUM}>{sol(BigInt(p.prize_returned) + BigInt(p.brot_returned))}</td>
+            <td className={NUM}>{amountIn(p.paid, p.currency)}</td>
+            <td className={NUM}>{amountIn(p.prize_lamports, p.currency)}</td>
+            <td className={NUM}>{amountIn(p.brot_lamports, p.currency)}</td>
+            <td className={NUM}>{amountIn(BigInt(p.prize_returned) + BigInt(p.brot_returned), p.currency)}</td>
             <td className={NUM}>{p.settled ? (p.brot_returned !== "0" ? "returned" : "settled") : "open"}</td>
           </tr>
         ))}

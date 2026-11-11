@@ -16,6 +16,13 @@
 
 export type ProgramName = "bd" | "sponsor-bd" | "seeder-rebate" | "vouchers";
 
+/**
+ * The programs that pay USDC lines, one list for the statement's schema, the plan's check and the commands' mint: the
+ * BD's fixed pay (decision D) and the sponsor's BD on a USDC prize ("o BD deverá receber em USDC", Ronaldo, 2026-11-11).
+ */
+export const USDC_PROGRAMS: readonly ProgramName[] = ["bd", "sponsor-bd"];
+export const paysUsdc = (program: { name: ProgramName }): boolean => USDC_PROGRAMS.includes(program.name);
+
 export type PayoutProgram = {
   name: ProgramName;
   memoPrefix: string;
@@ -33,7 +40,7 @@ export const PROGRAMS: Readonly<Record<ProgramName, PayoutProgram>> = {
   },
   "sponsor-bd": {
     ...{ name: "sponsor-bd", memoPrefix: "brot-sponsor-bd", kind: "transfer", payer: "operations wallet" },
-    pays: "the sponsor's BD: 10% of Brot's part of each sponsor prize (§9.4)",
+    pays: "the sponsor's BD: 10% of Brot's part of each sponsor prize (§9.4), in SOL, or in USDC for a USDC prize (2026-11-11)",
   },
   "seeder-rebate": {
     ...{ name: "seeder-rebate", memoPrefix: "brot-seeder-rebate", kind: "transfer", payer: "operations wallet" },
