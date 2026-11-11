@@ -4,8 +4,9 @@
  *          wallet, the role and the audit's actor, the last two URL-encoded as the bot's contract asks). JSON in and
  *          out, never cached, within 4 seconds for a read and 20 for a write (adding a key waits on the provider and
  *          the gateway). A failure is named, never thrown, and never carries the URL, the token or a key.
- * Version: 0.2.0 (PUT, and the chef's 503)
- * Sprint:  Pretzel F1 (2026-11-01), F2 (2026-11-02)
+ *          The headers are exported for the one call that is not JSON, an artifact's file (artifact-file.ts).
+ * Version: 0.3.0 (the headers, for the stations' files)
+ * Sprint:  Pretzel F1 (2026-11-01), F2 (2026-11-02), F3 (2026-11-03)
  */
 import type { z } from "zod";
 
@@ -44,6 +45,18 @@ const fail = (
   ...more,
 });
 
+/** The token and the signed-in partner, as every call to Pretzel carries them (artifact-file.ts too). */
+export function pretzelHeaders(service: PrivateService, partner: Partner, accept: string): Record<string, string> {
+  const headers: Record<string, string> = {
+    authorization: `Bearer ${service.token}`,
+    accept,
+    "x-brot-wallet": partner.wallet,
+    [ACTOR_HEADER]: actorHeader(actorOf(partner.wallet, partner.role)),
+  };
+  if (partner.role) headers["x-brot-role"] = encodeURIComponent(partner.role);
+  return headers;
+}
+
 export async function callPretzel<T>(
   service: PrivateService | null,
   partner: Partner,
@@ -54,13 +67,7 @@ export async function callPretzel<T>(
 ): Promise<PretzelResult<T>> {
   if (!service) return fail("not_configured", "ADMIN_PRETZEL_URL is not set");
   const method = call.method ?? "GET";
-  const headers: Record<string, string> = {
-    authorization: `Bearer ${service.token}`,
-    accept: "application/json",
-    "x-brot-wallet": partner.wallet,
-    [ACTOR_HEADER]: actorHeader(actorOf(partner.wallet, partner.role)),
-  };
-  if (partner.role) headers["x-brot-role"] = encodeURIComponent(partner.role);
+  const headers = pretzelHeaders(service, partner, "application/json");
   if (call.body !== undefined) headers["content-type"] = "application/json";
   let answer: Response;
   try {
