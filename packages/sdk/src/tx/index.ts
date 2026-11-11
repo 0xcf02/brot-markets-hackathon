@@ -3,10 +3,11 @@
  *          path a baker's or creator's transaction takes before the wallet signs it: built from
  *          validated inputs, the accounts it depends on re-read, simulated, and summarised by
  *          deterministic code.
- * Version: 0.1.5 (Sprint 37b: USDC preparations, the co-signing nonce and the co-signer's review; 0.1.4, Sprint 26:
- *          the added prizes; 0.1.3, Sprint 27: the seeder, the vouchers; 0.1.2, Sprint 25: the credits and the two
- *          free openings; 0.1.1, Sprint 23: the six section setters)
- * Sprint:  05 (SDK); 23; 25; 26; 27; 37b
+ * Version: 0.1.6 (Sprint 43: the pool window's two builders; 0.1.5, Sprint 37b: USDC preparations, the co-signing
+ *          nonce and the co-signer's review; 0.1.4, Sprint 26: the added prizes; 0.1.3, Sprint 27: the seeder, the
+ *          vouchers; 0.1.2, Sprint 25: the credits and the two free openings; 0.1.1, Sprint 23: the six section
+ *          setters)
+ * Sprint:  05 (SDK); 23; 25; 26; 27; 37b; 43
  *
  * The read half never imports this one (a dependency-cruiser rule): the indexer and the relay import
  * only `@brot/sdk/read`, so the read path cannot build a transaction. Framework-free, like `read`.
@@ -17,6 +18,7 @@ export * from "./builders/credits";
 export * from "./builders/escrow";
 export * from "./builders/fornada";
 export * from "./builders/free-openings";
+export * from "./builders/pool-window";
 export * from "./builders/prizes";
 export * from "./builders/review";
 export * from "./builders/sections";
@@ -42,6 +44,7 @@ export { coCreatorSlot, usdcFunds, type CoCreatorChoice, type FundsShort, type U
 export * from "./nonce";
 export * from "./cosign";
 export { NONCE_RENT_CAP } from "./summary-nonce";
+export { DEFAULT_POOL_WINDOW_RENT } from "./summary-other";
 export { findPdaSync } from "./summary-vault";
 export { TOKEN_ACCOUNT_RENT, type Allow } from "./summary-extra";
 export { cosignShape, type CoOpening } from "./summary-cosign";

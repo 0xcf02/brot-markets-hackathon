@@ -1,13 +1,15 @@
 /**
  * Purpose: the program's events as layouts: an inner instruction to the program whose data is
  *          [0xFF, discriminator, payload], signed by the event authority (T4). Mirrors events.rs.
- * Version: 0.0.7 (Sprint 23: the config events carry the v2 sections; the scaffold's changed events and 23 to 30,
- *          ./events-v5.ts; its review: the final `CampaignOpened`, there too)
+ * Version: 0.0.8 (Sprint 43: the pool window's two, ./events-pool.ts; 0.0.7, Sprint 23: the config events carry
+ *          the v2 sections; the scaffold's changed events and 23 to 30, ./events-v5.ts; its review: the final
+ *          `CampaignOpened`, there too)
  * Sprint:  02 (pot core on Pinocchio); Sprint 03 adds `CampaignResolved` and the opening's `epoch`; Sprint 04 adds
  *          the team's `ResultConfirmed` and `CampaignVoided` and the snapshot's `CampaignFinalized`; the scaffold of
- *          Sprints 14–15 (2026-10-13) the five events of the referral, the contest and the sealed entry; 23
+ *          Sprints 14–15 (2026-10-13) the five events of the referral, the contest and the sealed entry; 23; 43
  */
 import { EVENTS_FORNADA } from "./events-fornada";
+import { EVENTS_POOL } from "./events-pool";
 import { CAMPAIGN_OPENED, ENTRY_ADDED, EVENTS_V5 } from "./events-v5";
 import type { Layout } from "./layouts";
 import { CONFIG_CHANGED, CONFIG_INITIALIZED } from "./structs-config";
@@ -140,4 +142,5 @@ export const EVENTS: Record<string, { discriminator: number; layout: Layout }> =
   },
   ...EVENTS_V5,
   ...EVENTS_FORNADA,
+  ...EVENTS_POOL,
 };

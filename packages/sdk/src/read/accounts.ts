@@ -3,9 +3,10 @@
  *          after the checks the program makes before it reads a field: the owner, the exact size, the
  *          type tag and the layout version; the filters that list one kind of them; and the config's terms an
  *          opening and a sealed entry read.
- * Version: 0.3.0 (Sprint 24: the terms of the tier an opening names, `tierTerms`; 0.2.1, Sprint 23: a layout version
- *          per type, the sealed entry's own floor and split, `origin`, the listing filters, `openedByTeam`)
- * Sprint:  05 (SDK); T9: the Codama client is the SDK's codec layer; 23 (v2 layouts); 24
+ * Version: 0.3.1 (Sprint 43: the pool window, `decodePoolWindow`; 0.3.0, Sprint 24: the terms of the tier an opening
+ *          names, `tierTerms`; 0.2.1, Sprint 23: a layout version per type, the sealed entry's own floor and split,
+ *          `origin`, the listing filters, `openedByTeam`)
+ * Sprint:  05 (SDK); T9: the Codama client is the SDK's codec layer; 23 (v2 layouts); 24; 43
  *
  * The program refuses an account under another owner, of another size, tag or version, and the SDK
  * refuses the same, so a client never shows a value the program would not read.
@@ -19,6 +20,7 @@ import {
   getGlobalConfigDecoder,
   getJoinDecoder,
   getOpeningCreditsDecoder,
+  getPoolWindowDecoder,
   getPrizeSponsorDecoder,
   getQuestionMarkerDecoder,
   getTicketDecoder,
@@ -29,6 +31,7 @@ import {
   type GlobalConfig,
   type Join,
   type OpeningCredits,
+  type PoolWindow,
   type PrizeSponsor,
   type QuestionMarker,
   type Ticket,
@@ -40,6 +43,7 @@ import { refuse } from "./errors";
 
 export type { Campaign, Entry, GlobalConfig, Join } from "../idl/generated/accounts";
 export type { Fornada, OpeningCredits, PrizeSponsor, QuestionMarker, Ticket, Voucher } from "../idl/generated/accounts";
+export type { PoolWindow } from "../idl/generated/accounts";
 /** The raw Codama decoders, without the loader's checks, for callers that already made them. */
 export { getCampaignDecoder, getEntryDecoder, getGlobalConfigDecoder, getJoinDecoder } from "../idl/generated/accounts";
 
@@ -84,6 +88,9 @@ export const decodePrizeSponsor = (account: RawAccount): PrizeSponsor =>
 export const decodeVoucher = (account: RawAccount): Voucher => getVoucherDecoder().decode(checked(account, "voucher"));
 export const decodeFornada = (account: RawAccount): Fornada => getFornadaDecoder().decode(checked(account, "fornada"));
 export const decodeTicket = (account: RawAccount): Ticket => getTicketDecoder().decode(checked(account, "ticket"));
+/** Sprint 43: Brot's copy of a pool-price campaign's pool record, with the same checks. */
+export const decodePoolWindow = (account: RawAccount): PoolWindow =>
+  getPoolWindowDecoder().decode(checked(account, "poolWindow"));
 
 /**
  * The `getProgramAccounts` filters that list one kind of the program's accounts: its size and its tag byte, since a

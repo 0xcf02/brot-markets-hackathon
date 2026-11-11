@@ -3,11 +3,12 @@
  *          admin, team and settlement instructions), each with the values it signs: the new admin, the fee
  *          recipient, the team keys, every creation parameter, the admin's decision on a contest. The exact data size
  *          of every instruction is ./summary-sizes.ts's, re-exported here.
- * Version: 0.2.6 (Sprint 26: an added prize's settlement; a close names the Brot parts of added prizes it moves, and
+ * Version: 0.2.7 (Sprint 43: the pool window's track, with its rent, and close; 0.2.6, Sprint 26: an added prize's
+ *          settlement; a close names the Brot parts of added prizes it moves, and
  *          a cancel what it does to them; 0.2.4,
  *          Sprint 27: an entry's settlement names the voucher principal it sends Brot's fee vault, the sizes moved out;
  *          0.2.3, Sprint 25: the credits' grant and close, a house cancel; 0.2.1, Sprint 24)
- * Sprint:  05 (SDK); the scaffold of Sprints 14–15 (2026-10-13); 14 (lane L14B); 15 (lane L15); 23 to 27
+ * Sprint:  05 (SDK); the scaffold of Sprints 14–15 (2026-10-13); 14 (lane L14B); 15 (lane L15); 23 to 27; 43
  */
 import { BrotMarketsInstruction as B } from "../idl/generated/programs";
 import { ACCOUNT_LEN, Origin } from "../read/constants";
@@ -47,8 +48,18 @@ export { DATA_SIZE } from "./summary-sizes";
  */
 export const DEFAULT_LINK_RENT = (BigInt(ACCOUNT_LEN.referralLink) + 128n) * 6_960n;
 
-/** The most an instruction described here takes from a signer's wallet: only a link's rent, which never comes back. */
+/**
+ * Sprint 43: the rent of a pool window's account (464 bytes), which the first `track_pool_window` takes from its payer
+ * and `close_pool_window` returns, at the runtime's default rate (as `DEFAULT_LINK_RENT`): 4,120,320 lamports.
+ */
+export const DEFAULT_POOL_WINDOW_RENT = (BigInt(ACCOUNT_LEN.poolWindow) + 128n) * 6_960n;
+
+/**
+ * The most an instruction described here takes from a signer's wallet: a link's rent, which never comes back, and a
+ * pool window's, which comes back when the window closes.
+ */
 export function otherLamports(type: B, ctx: OtherContext = {}): bigint {
+  if (type === B.TrackPoolWindow) return DEFAULT_POOL_WINDOW_RENT;
   return type === B.UserLinkReferrer ? (ctx.linkRent ?? DEFAULT_LINK_RENT) : 0n;
 }
 
@@ -156,6 +167,10 @@ export function describeOther(type: B, a: Slots, d: Record<string, any>, ctx: Ot
       return `Settle ${a.sponsor.address}'s held fee on campaign ${campaign}: back to that sponsor on a void the house caused, else to Brot's fee vault; the SealedFee closes, its rent back to the sponsor`;
     case B.SettleSponsorPrize:
       return describeSettleSponsorPrize(a);
+    case B.TrackPoolWindow:
+      return `Copy what the record ${a.record.address} of pool ${a.pool.address} holds into campaign ${campaign}'s window ${a.window.address}; the first call creates the window, ${a.payer.address} paying its rent, at most ${formatSol(DEFAULT_POOL_WINDOW_RENT)} SOL, returned when it closes`;
+    case B.ClosePoolWindow:
+      return `Close campaign ${campaign}'s pool window ${a.window.address}, its rent back to ${a.payer.address}, who paid it`;
     default:
       return `Brot Markets instruction ${B[type]}`;
   }

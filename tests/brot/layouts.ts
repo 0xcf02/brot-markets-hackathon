@@ -2,13 +2,13 @@
  * Purpose: the byte layouts of the program's accounts, instruction arguments and events, field by
  *          field in the order of the Rust structs, with one encoder and one decoder for all of them.
  *          tests/brot/idl.test.ts (lane F) compares them with the Shank IDL.
- * Version: 0.0.3 (Sprint 23: arrays of scalars and of structs, for the v2 config's tier table and kind slots; an
- *          unknown key refused)
- * Sprint:  02 (pot core on Pinocchio); frozen at the sprint's opening with the program's contract; 23
+ * Version: 0.0.4 (Sprint 43: `u128`, for the pool window's cumulative prices; 0.0.3, Sprint 23: arrays of scalars
+ *          and of structs, for the v2 config's tier table and kind slots; an unknown key refused)
+ * Sprint:  02 (pot core on Pinocchio); frozen at the sprint's opening with the program's contract; 23; 43
  */
 import { getAddressDecoder, getAddressEncoder, type Address } from "@solana/kit";
 
-type Scalar = "u8" | "bool" | "u16" | "u32" | "u64" | "i32" | "i64" | "i128" | "pubkey";
+type Scalar = "u8" | "bool" | "u16" | "u32" | "u64" | "i32" | "i64" | "i128" | "u128" | "pubkey";
 /** An array's item: a scalar or a struct (byte and key arrays keep their own forms). */
 export type ItemType = Scalar | { struct: Layout };
 export type FieldType =
@@ -24,6 +24,7 @@ const SCALAR_SIZE: Record<Scalar, number> = {
   i32: 4,
   i64: 8,
   i128: 16,
+  u128: 16,
   pubkey: 32,
 };
 
@@ -94,6 +95,8 @@ function readScalar(view: DataView, data: Uint8Array, at: number, type: Scalar) 
       return view.getBigInt64(at, true);
     case "i128":
       return view.getBigUint64(at, true) | (view.getBigInt64(at + 8, true) << 64n);
+    case "u128":
+      return view.getBigUint64(at, true) | (view.getBigUint64(at + 8, true) << 64n);
     case "pubkey":
       return getAddressDecoder().decode(data.subarray(at, at + 32));
   }
@@ -146,7 +149,8 @@ function writeScalar(view: DataView, data: Uint8Array, at: number, type: Scalar,
       return view.setInt32(at, Number(v), true);
     case "i64":
       return view.setBigInt64(at, BigInt(v), true);
-    case "i128": {
+    case "i128":
+    case "u128": {
       const n = BigInt.asUintN(128, BigInt(v));
       view.setBigUint64(at, n & 0xffff_ffff_ffff_ffffn, true);
       return view.setBigUint64(at + 8, n >> 64n, true);

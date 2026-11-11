@@ -5,10 +5,11 @@
  *          10% opening fee goes. A house-failure void refunds the fee, entries or none (Sprint 35's fix round, F-02):
  *          the summary states the branch the program will take when it knows the campaign, and the rule when it
  *          does not (review fix F6). A re-read names a proof only when one is offered (F9).
- * Version: 0.3.2 (Sprint 35's fix round: a house-failure void refunds the fee with no entry too; 0.3.1, Sprint 23's
+ * Version: 0.3.3 (Sprint 43: the pool-price kind's two silences refused as signed reasons, `PoolTooQuiet` a house
+ *          failure; 0.3.2, Sprint 35's fix round: a house-failure void refunds the fee with no entry too; 0.3.1, Sprint 23's
  *          scaffold review: `CreatorCancelled` refused as a signed reason; 0.3.0, the act from the signed byte, the
  *          second review's S1; D2: stage 1's 24 hours and the escalation)
- * Sprint:  14 (lane L14B, review fixes F6 and F9; D2; the second review's S1); 23; 35
+ * Sprint:  14 (lane L14B, review fixes F6 and F9; D2; the second review's S1); 23; 35; 43
  */
 import type { Instruction } from "@solana/kit";
 
@@ -22,19 +23,31 @@ import { TEAM_VOID_REASONS } from "./decide-contest";
 
 type Slots = Record<string, { address: string }>;
 
+/** The reasons only the program records, never a signer: the creator's cancel, and Sprint 43's two pool silences. */
+const UNSIGNABLE: readonly VoidReason[] = [
+  VoidReason.CreatorCancelled,
+  VoidReason.PoolTooQuiet,
+  VoidReason.PoolSwapsDisabled,
+];
+
 /**
  * Why a team void or an admin decision is refused for its signed reason: `CreatorCancelled` (byte 6) is the creator's
- * cancel's alone, and the program refuses it from a team key or the admin (`BadInstructionData`,
- * `void_reason::signed_reason`; Sprint 23's scaffold review). `null` for any other instruction or reason.
+ * cancel's alone, and `PoolTooQuiet` and `PoolSwapsDisabled` (7 and 8) the pool-price reader's; the program refuses
+ * them from a team key or the admin (`BadInstructionData`, `void_reason::signed_reason`; Sprint 23's scaffold review,
+ * Sprint 43). `null` for any other instruction or reason.
  */
 export function signedReasonProblem(type: B, data: { reason?: unknown; voidReason?: unknown }): string | null {
   const reason = type === B.TeamVoidCampaign ? data.reason : type === B.AdminDecideContest ? data.voidReason : null;
-  if (reason !== VoidReason.CreatorCancelled) return null;
-  return "the program refuses CreatorCancelled as a team's or the admin's void reason (BadInstructionData)";
+  if (!UNSIGNABLE.includes(reason as VoidReason)) return null;
+  return `the program refuses ${VoidReason[reason as VoidReason]} as a team's or the admin's void reason (BadInstructionData)`;
 }
 
 /** A void reason's class decides the 10% opening fee (the program's `void_reason.rs`). */
-const HOUSE_FAILURES: readonly VoidReason[] = [VoidReason.MissedWindow, VoidReason.TeamHouseFailure];
+const HOUSE_FAILURES: readonly VoidReason[] = [
+  VoidReason.MissedWindow,
+  VoidReason.TeamHouseFailure,
+  VoidReason.PoolTooQuiet,
+];
 
 /**
  * What a void with `reason` returns, as the program's `opener_return` decides it: an outside cause keeps the fee; a

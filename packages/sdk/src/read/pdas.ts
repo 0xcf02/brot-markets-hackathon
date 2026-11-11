@@ -3,11 +3,11 @@
  *          its vault, an entry, a join, a referral link, a sealed fee, the event authority, the program's
  *          ProgramData, and a Pyth feed's sponsored account. Seeds as programs/brot-markets/src/constants.rs
  *          writes them.
- * Version: 0.2.3 (Sprint 30: a Fornada's vault; 0.2.2, Sprint 29b: the fee vault's token account per mint, a payout's escrow; 0.2.1, Sprint 29: the token
+ * Version: 0.2.4 (Sprint 43: a pool-price campaign's window; 0.2.3, Sprint 30: a Fornada's vault; 0.2.2, Sprint 29b: the fee vault's token account per mint, a payout's escrow; 0.2.1, Sprint 29: the token
  *          accounts of USDC campaigns; 0.2.0, Sprint 23's scaffold: the six new
  *          accounts' PDAs)
  * Sprint:  05 (SDK); the seeds are Sprint 02's, the join's Sprint 04's; the referral link's and the sealed
- *          fee's from the scaffold of Sprints 14–15 (2026-10-13); 23
+ *          fee's from the scaffold of Sprints 14–15 (2026-10-13); 23; 43
  *
  * The IDL carries no seeds (Shank), so they are written here once; tests/sdk/contract-source.test.ts checks
  * them against constants.rs, and tests/sdk/builders.test.ts compares every derived slot with the test kit's.
@@ -74,6 +74,8 @@ export const findVaultTokenPda = (holder: Address) => derive([SEEDS.vaultToken, 
 export const findFeeVaultTokenPda = (mint: Address) => derive([SEEDS.feeVaultToken, key(mint)]);
 export const findEscrowPda = (source: Address, recipient: Address, mint: Address) =>
   derive([SEEDS.escrow, key(source), key(recipient), key(mint)]);
+/** Sprint 43: `["pool_window", campaign]`, Brot's copy of a pool-price campaign's pool record (`PoolWindow`). */
+export const findPoolWindowPda = (campaign: Address) => derive([SEEDS.poolWindow, key(campaign)]);
 /** `["__event_authority"]`, also the constant `EVENT_AUTHORITY` (bump 254). */
 export const findEventAuthorityPda = (): Promise<ProgramDerivedAddress> => derive([SEEDS.eventAuthority]);
 /** The program's ProgramData account under the upgradeable loader, which `admin_initialize_config` reads. */
@@ -111,5 +113,6 @@ export const vaultTokenAddress = async (holder: Address) => (await findVaultToke
 export const feeVaultTokenAddress = async (mint: Address) => (await findFeeVaultTokenPda(mint))[0];
 export const escrowAddress = async (source: Address, recipient: Address, mint: Address) =>
   (await findEscrowPda(source, recipient, mint))[0];
+export const poolWindowAddress = async (campaign: Address) => (await findPoolWindowPda(campaign))[0];
 export const sponsoredPriceAddress = async (feedId: Uint8Array | string) =>
   (await findSponsoredPriceAccount(feedId))[0];
