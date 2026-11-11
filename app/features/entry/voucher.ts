@@ -10,7 +10,8 @@
  *          refused and never doubles an entry; and while this wallet's regular join on this campaign is still watched
  *          (its retry guard's record, handed and unsettled), no voucher join is prepared: it would move the entry
  *          total, which that guard reads as its own join landing.
- * Version: 0.2.0 (the review round: A-9 beside the regular join's guard, the rents; 0.1.0, built)
+ *          A voucher fits only a campaign of its own currency (2026-11-11: the USDC scope guard).
+ * Version: 0.2.1 (the currency; 0.2.0, the review round: A-9 beside the regular join's guard, the rents)
  * Sprint:  34 (the site for v5)
  */
 import { address } from "@solana/kit";
@@ -41,6 +42,9 @@ import { FLOOR_BPS } from "./submit";
 /** Whether `v` can pay an entry in `c` now. */
 export const voucherFits = (v: Voucher, c: Campaign, config: GlobalConfig, wallet: string, now: bigint): boolean =>
   (config.switches.featuresEnabled & FEATURES.voucher) !== 0 &&
+  // 2026-11-11: only a voucher of the campaign's own currency (the program's `voucher_currency`): a SOL voucher's
+  // lamports are never offered against a USDC campaign's minimum in units.
+  v.currency === c.currency &&
   v.baker === wallet &&
   now < v.expiresAt &&
   v.lamports >= c.minEntryLamports;

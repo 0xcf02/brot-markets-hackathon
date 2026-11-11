@@ -11,13 +11,15 @@
  *          vouchers funded them, the refund is re-issued in proportion to the valid ones' lamports, rounded down [PROP].
  *          A refund whose vouchers the indexer does not show, or with no block time, is held. The public report shows
  *          the voucher batches in totals only (payouts/report.ts): a baker's line would tell its Crumbs. Reads only.
- * Version: 0.1.0 (the review: placements by unit; the refunded joins' own vouchers)
+ *          A USDC campaign's refunded principal is held, never re-issued as lamports (RT-1, statements/usdc-held.ts).
+ * Version: 0.1.1 (USDC held; 0.1.0, the review: placements by unit; the refunded joins' own vouchers)
  * Sprint:  32 (BD commissions, Levain goals and Crumbs)
  */
 import type { EarnedFile } from "../payouts/earned";
 import type { Store } from "../store";
 import { earnedFileOf, Sums } from "../statements/earned-file";
 import type { AsOf, IndexerFile } from "../statements/facts";
+import { lamportsOnly } from "../statements/usdc-held";
 import { CRUMBS_RULES } from "./rules";
 
 export type ReissueLine = {
@@ -63,8 +65,15 @@ export function voucherStatement(i: { indexer: IndexerFile; crumbs: Store; asOf:
   );
   const reissues: ReissueLine[] = [];
   const held: { what: string; reason: string }[] = [];
+  const currency = lamportsOnly(i.indexer);
   for (const r of refunds) {
     const what = `${r.campaign}:${r.opening}:${r.recipient}`;
+    // RT-1: a USDC campaign's refunded principal is units, never re-issued as lamports (statements/usdc-held.ts).
+    const notLamports = currency(r.campaign, r.opening);
+    if (notLamports !== null) {
+      held.push({ what, reason: notLamports });
+      continue;
+    }
     const joins = voucherJoins.all(r.campaign, r.opening, r.recipient) as { voucher: string; late: number | null }[];
     const refunded = joins.filter((j) => r.mode !== "Split" || j.late === 1);
     const spent = refunded

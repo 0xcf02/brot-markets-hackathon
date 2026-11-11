@@ -12,14 +12,16 @@
  *          and the BD earns at the settle's block time, paid to the BD's payout wallet in force then (Ronaldo's answer
  *          5 of 2026-10-26: what is earned stays with the wallet in force when it was earned) [PROP]. A prize not yet
  *          settled earns nothing yet and is not held; a settle with no block time, or one whose add the indexer does
- *          not show, is held. Every amount is cumulative. Reads only.
- * Version: 0.1.0 (Sprint 33: earned at the settle, only on a part Brot keeps; 0.0.1, earned at the add)
+ *          not show, is held. Every amount is cumulative. Reads only. A USDC prize's part is held, never paid as
+ *          lamports (RT-1, statements/usdc-held.ts).
+ * Version: 0.1.1 (USDC held; 0.1.0, Sprint 33: earned at the settle, only on a part Brot keeps)
  * Sprint:  32 (BD commissions, Levain goals and Crumbs); 33 (the off-chain half of Sprint 26's rule)
  */
 import { revive, STORED_EVENT, type StoredEvent } from "../../../indexer/src/codec";
 import type { EarnedFile } from "../payouts/earned";
 import { earnedFileOf, Sums } from "../statements/earned-file";
 import type { AsOf, IndexerFile } from "../statements/facts";
+import { lamportsOnly } from "../statements/usdc-held";
 import { walletAt, type BdRegistry } from "./registry";
 import { BD_RULES, partOf, SPONSOR_BD_RATE } from "./rules";
 import { sponsorOfWallet, type SponsorRegistry } from "./sponsors";
@@ -60,6 +62,7 @@ export function sponsorBdStatement(i: {
   const lines: SponsorBdLine[] = [];
   const held: { what: string; reason: string }[] = [];
   const adds = new Map<string, Added>();
+  const currency = lamportsOnly(i.indexer);
   for (const row of rows) {
     const event = revive(row);
     if (event.name === "SponsorPrizeAdded") {
@@ -87,6 +90,13 @@ export function sponsorBdStatement(i: {
     if (!sponsor || !bd || (bd.endedAt !== null && bd.endedAt <= added.at)) continue;
     const wallet = walletAt(bd, Number(event.blockTime));
     if (wallet === null) continue;
+    // RT-1: Brot's part of a USDC prize is units, never paid as lamports (statements/usdc-held.ts); held only where a
+    // BD would earn, so a prize no BD is owed raises no alert week after week (the reviews).
+    const notLamports = currency(row.campaign, row.opening);
+    if (notLamports !== null) {
+      held.push({ what, reason: notLamports });
+      continue;
+    }
     const earned = partOf(added.brot, SPONSOR_BD_RATE);
     sums.add(wallet, "sponsor-bd", earned);
     lines.push({

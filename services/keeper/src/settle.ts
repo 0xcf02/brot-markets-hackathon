@@ -27,6 +27,7 @@ import {
 } from "@brot/sdk/tx";
 
 import { listPrizeSponsors } from "./accounts-v5";
+import type { Alerter } from "./alert";
 import type { Backoff, DailyClock } from "./backoff";
 import { withRetry } from "./backoff";
 import { listEntries, listSealedFees, type OpenCampaign } from "./campaigns";
@@ -68,6 +69,8 @@ export type SettleContext = {
   v5?: V5Builders;
   /** Sprint 37: what the keeper remembers of USDC recipients and escrows across cycles (usdc-state.ts). */
   usdc?: UsdcState;
+  /** `payout_held` while a USDC payout waits for a missing ATA (RT-2); absent: only the journal line. */
+  alerter?: Alerter;
 };
 
 export type SettleReport = {

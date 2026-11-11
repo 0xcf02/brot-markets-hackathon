@@ -100,7 +100,7 @@ export function useMyEntries(wallet: string | null) {
         if (campaigns) {
           const data = await loadMyEntries(rpc, wallet, [...campaigns, ...namedIn(prior.events)]);
           if (!live) return;
-          const summary = myEntries(wallet, data, prior.events);
+          const summary = myEntries(wallet, data, prior.events, new Map(), prior.usdc);
           const value = { summary, history: prior, paidAtClose: new Map(), apiDown: false, failed: false };
           shown.current = wallet;
           setResult({ wallet, value: { status: "ready", ...value, historyRead: false } });
@@ -119,7 +119,7 @@ export function useMyEntries(wallet: string | null) {
       const paidAtClose = await sharesPaidAtClose(rpc, wallet, read.events);
       if (!live) return;
       setOlder(false);
-      const summary = myEntries(wallet, data, read.events, paidAtClose);
+      const summary = myEntries(wallet, data, read.events, paidAtClose, read.usdc);
       const value = { summary, history: read, paidAtClose, apiDown: campaigns === null, failed: false };
       shown.current = wallet;
       setResult({ wallet, value: { status: "ready", ...value, historyRead: true } });
