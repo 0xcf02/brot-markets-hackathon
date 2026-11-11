@@ -11,7 +11,7 @@ import { describe, expect, test } from "bun:test";
 import { generateKeyPairSigner } from "@solana/kit";
 import { CREATOR_PRIZE_MAX_USD, openingPaidLamports } from "@brot/sdk/read";
 
-import { creatorMinUsd, prizeWindowOf } from "../../app/features/campaign-page/sponsor";
+import { creatorMinUsd, prizeWindowOf, usdcMinUsd } from "../../app/features/campaign-page/sponsor";
 import { openedCampaign } from "../brot/flows";
 import { openingWorld } from "../brot/opening";
 import { inputsOf } from "./support";
@@ -21,6 +21,13 @@ const AT_150 = { price: 15_000_000_000n, exponent: -8 };
 const paid = (usd: bigint, p = AT_150) => openingPaidLamports(usd, p.price, p.exponent);
 
 describe("the creator's prize floor", () => {
+  test("on a USDC campaign: its minimum entry in whole US$, rounded up, at least US$1 (2026-11-11)", () => {
+    expect(usdcMinUsd(1_000_000n)).toBe(1n); // US$1, the minimum entry
+    expect(usdcMinUsd(1_000_001n)).toBe(2n); // a unit more needs a whole dollar more: US$1 is 10^6 units
+    expect(usdcMinUsd(0n)).toBe(1n);
+    expect(usdcMinUsd(25_000_000n)).toBe(25n);
+  });
+
   test("the least US$ whose charge reaches the minimum entry, and not a dollar less", () => {
     for (const min of [1n, 6_666_667n, 6_666_668n, 10_000_000n, 1_000_000_000n, 123_456_789n]) {
       const usd = creatorMinUsd(min, AT_150);

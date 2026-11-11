@@ -48,6 +48,14 @@ export const USDC_ENTRY = {
   review: "Review entry",
 } as const;
 
+/** An added prize on a USDC campaign (2026-11-11): US$1 is 1 USDC, from the sponsor's own USDC account. */
+export const USDC_PRIZE = {
+  creatorLead: (min: bigint) =>
+    `As this campaign's creator you can add your own prize, from US$${min.toString()} (its minimum entry) up.`,
+  note: "You pay it in USDC from your USDC account: US$1 is 1 USDC. The prize record's rent and the network fee are in SOL.",
+  short: "Your USDC account cannot pay this prize.",
+} as const;
+
 /** Devnet only (the same gate as "Get devnet SOL"): where a wallet has too little for the entry. */
 export const USDC_FAUCET = {
   short: "Your USDC account holds less than this entry.",

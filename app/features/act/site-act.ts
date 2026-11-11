@@ -133,9 +133,10 @@ export function actOf(p: {
   };
 }
 
-/** An added prize's `prepareSponsorPrize` past its check, in the sheet's shape: its debit at most, its rent, its lifetime. */
+/** An added prize's `prepareSponsorPrize` past its check (and, in USDC, its funds), in the sheet's shape: its debit at
+ * most in lamports (a USDC prize's units are in the summary's lines), its rent, its lifetime. */
 export function sponsorAct(
-  p: Exclude<PreparedSponsorPrize, { stage: "check" }>,
+  p: Exclude<PreparedSponsorPrize, { stage: "check" | "funds" }>,
   deploySlot: bigint | null | undefined,
 ): PreparedAct {
   const lifetime = p.ok ? p.message.lifetimeConstraint : null;

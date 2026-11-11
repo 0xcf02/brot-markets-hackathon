@@ -6,12 +6,15 @@
  *          simulation) and signed by the wallet through the act sheet, after the notice that an added prize is public and
  *          permanent [AC]; the sheet starts over when the amount changes; and the share card, drawn in the browser.
  *          A list of prizes that could not be read says so, with "Try again" (Sprint 36 lane s36f2, use-list.ts).
- * Version: 0.3.0 (Sprint 36 lane s36f2: the list's failure shown; 0.2.0, the review round: the public notice)
- * Sprint:  34 (the site for v5); 36
+ *          Since 2026-11-11 on a USDC campaign too: the prize in USDC from the sponsor's own USDC account, a wallet that
+ *          cannot pay told why before anything is built, the share card in the pot's currency.
+ * Version: 0.4.0 (USDC; 0.3.0, Sprint 36 lane s36f2: the list's failure shown; 0.2.0, the review round: the notice)
+ * Sprint:  34 (the site for v5); 36; USDC on devnet
  */
 "use client";
 
-import { moneyOf } from "@/features/usdc/money";
+import { USDC_PRIZE, USDC_REVIEW } from "@/features/usdc/copy-usdc";
+import { figure, moneyOf } from "@/features/usdc/money";
 import { useState } from "react";
 import { address, createNoopSigner } from "@solana/kit";
 import type { PrizeSponsor } from "@brot/sdk/read";
@@ -23,7 +26,6 @@ import { ActSheet } from "@/features/act/act-sheet";
 import { actKey } from "@/features/act/sign-check";
 import { refusalWords, sponsorAct } from "@/features/act/site-act";
 import { chance } from "@/features/entry/estimate";
-import { sol4 } from "@/features/entry/amount";
 import { Button } from "@/components/ui/button";
 import { LISTS, SEEDED, SPONSOR } from "./copy-v5";
 import { ListFailed } from "./list-failed";
@@ -57,12 +59,14 @@ export function SponsorPanel(props: {
   const usd = room.open ? usdOf(text, room) : null;
   const seeded = c.seederYes + c.seederNo > 0n;
   const third = (sponsors ?? []).filter((s) => s.sponsor !== c.creator);
+  const money = moneyOf(c.currency);
 
   async function share() {
     const odds = chance(c.poolYes, c.poolNo);
     const svg = shareCardSvg({
       question: props.question,
-      potSol: sol4(c.poolYes + c.poolNo + c.prizeLamports + c.sponsorPrizeLamports),
+      potSol: figure(c.poolYes + c.poolNo + c.prizeLamports + c.sponsorPrizeLamports, money),
+      unit: money,
       yesPct: odds?.yes ?? null,
       sponsors: third.map((s) => ({ who: shortAddress(s.sponsor), usd: s.usd })),
       url: pageUrl(),
@@ -101,15 +105,18 @@ export function SponsorPanel(props: {
           <b>{SEEDED.title}.</b> {SEEDED.text(c.seederYes, c.seederNo)}
         </p>
       ) : null}
-      {/* Sprint 37b: an added prize is prepared in SOL only; a USDC campaign's is not offered here yet. */}
-      {room.open && c.currency === 0 ? (
+      {/* Since 2026-11-11 a USDC campaign takes an added prize too (the founders' go), paid in USDC units. */}
+      {room.open ? (
         <div className="space-y-2">
           <p className="m-0 text-xs">
             {room.creator
-              ? SPONSOR.creatorLead(room.min, room.minLamports ?? c.minEntryLamports, price !== null)
+              ? money === "USDC"
+                ? USDC_PRIZE.creatorLead(room.min)
+                : SPONSOR.creatorLead(room.min, room.minLamports ?? c.minEntryLamports, price !== null)
               : SPONSOR.addLead(room.min, room.max, room.left)}
           </p>
           <p className="m-0 text-xs text-muted">{SPONSOR.split(c.sponsorPrizeBps)}</p>
+          {money === "USDC" ? <p className="m-0 text-xs text-muted">{USDC_PRIZE.note}</p> : null}
           <label className="block text-xs font-medium text-muted">
             {SPONSOR.amount}
             <input
@@ -139,6 +146,7 @@ export function SponsorPanel(props: {
                 deploySlot: BUILT_FOR,
               });
               if (p.stage === "check") return refusalWords(p.check.refusal.errorName);
+              if (p.stage === "funds") return USDC_REVIEW.funds[p.funds.problem] ?? USDC_PRIZE.short;
               return sponsorAct(p, BUILT_FOR);
             }}
           />
