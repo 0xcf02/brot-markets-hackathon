@@ -2,19 +2,21 @@
  * Purpose: "Check before you sign" for an opening (A-3; spec 3.12): every argument the transaction carries, from the
  *          choice the SDK prepared and its preparation (the id the guard saved, the kind and its template, the account,
  *          the feed and the direction, the target as the program stores it, the epoch, the deadline and when entries
- *          close, the payment and its 90/10 split at the price read, `max_lamports`, the rents, the network fee, the
+ *          close, the payment and its split by the tier's prize share at the price read, `max_lamports`, the rents, the network fee, the
  *          total), then the SDK's deterministic summary of the very bytes the wallet will sign, and the notices: the
  *          creator notice highlighted on every kind but price, with who else can move the number; the devnet line,
  *          where the prize goes, no taking it back, the no-entry rule, what devnet does not send by itself, that an
  *          opening is public, the age line. A team key's free opening drops what it does not have: a prize, a share.
- * Version: 0.2.0 (the Sprint 19 copy and legal reviews: the team variant, the notes on the prize and the fee)
- * Sprint:  19 (site: open a campaign)
+ *          Since Sprint 25 the SDK refuses that opening before this sheet (a team key opens only house campaigns), so
+ *          the free variant waits for the site's own house flow.
+ * Version: 0.2.1 (Sprint 25: free only by the tier; 0.2.0, Sprint 19's copy and legal reviews: the team variant)
+ * Sprint:  19 (site: open a campaign); 25
  */
 "use client";
 
-import type { ReactNode } from "react";
 import { CircleAlert } from "lucide-react";
 import { bytesToHex, CAMPAIGN_TEMPLATE_VERSION, Direction, formatUtc, PROGRAM_ID, ReaderKind } from "@brot/sdk/read";
+import { Tier } from "@brot/sdk/read";
 import type { OpeningChoice } from "@brot/sdk/tx";
 
 import { Button } from "@/components/ui/button";
@@ -41,17 +43,8 @@ import { creatorCanPush, templateOf } from "./kinds";
 import type { KnownName } from "./names";
 import { reviewFacts } from "./review-facts";
 import { exactSol, usdText } from "./quote";
+import { ReviewRow as Row, UsdcRows } from "../usdc/usdc-open-rows";
 import type { ReadyOpening } from "./submit";
-
-const Row = ({ label, children, note }: { label: string; children: ReactNode; note?: string }) => (
-  <div className="grid grid-cols-[minmax(0,10rem)_1fr] gap-x-3 gap-y-0.5 border-b border-line py-2 text-sm last:border-0 max-sm:grid-cols-1">
-    <dt className="text-muted">{label}</dt>
-    <dd className="break-words tabular-nums">
-      {children}
-      {note ? <small className="block text-xs text-muted">{note}</small> : null}
-    </dd>
-  </div>
-);
 
 export function OpenReview(p: {
   ready: ReadyOpening;
@@ -79,7 +72,7 @@ export function OpenReview(p: {
   const kind = kindOf(choice.kind as ReaderKind);
   const t = templateOf(kind);
   const pay = ready.check.payment;
-  const free = ready.check.isTeam && choice.openingUsd === 0n;
+  const free = choice.tier === Tier.None;
   const close = ready.check.entriesCloseAt;
   const feedHex = typeof choice.feedId === "string" ? choice.feedId : bytesToHex(choice.feedId ?? new Uint8Array(32));
   return (
@@ -125,14 +118,16 @@ export function OpenReview(p: {
         >
           {formatUtc(close)}
         </Row>
-        {free ? (
+        {ready.debit.usdc ? (
+          <UsdcRows ready={ready} tier={Tier[choice.tier]} />
+        ) : free ? (
           <Row label={SHEET.openingFree} note={SHEET.freeNote}>
             {SHEET.free}
           </Row>
         ) : (
           <>
             <Row
-              label={SHEET.opening(`US$${choice.openingUsd.toString()}`)}
+              label={SHEET.opening(`the ${Tier[choice.tier]} tier`)}
               note={SHEET.openingNote(
                 usdText(pay.price, pay.exponent),
                 formatUtc(pay.publishTime),
@@ -154,7 +149,7 @@ export function OpenReview(p: {
           </>
         )}
         <Row label={SHEET.rent} note={SHEET.rentNote}>
-          {exactSol(ready.debit.campaignRent + ready.debit.vaultRent)} SOL
+          {exactSol(ready.debit.campaignRent + ready.debit.vaultRent + ready.debit.questionRent)} SOL
         </Row>
         <Row label={SHEET.networkFee}>≈ {exactSol(ready.debit.networkFee)} SOL</Row>
         <Row label={SHEET.total} note={free ? undefined : MONEY.atMost(exactSol(ready.debit.maxTotal))}>

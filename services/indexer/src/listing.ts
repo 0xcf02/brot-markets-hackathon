@@ -4,9 +4,11 @@
  *          place in the chain (`ord`), in one SQLite transaction that also moves the checkpoint when one is named. A
  *          signature already kept keeps its place; a failed transaction is kept as done at once (it carries no event,
  *          rule 1). What the read API's history learned (Sprint 13): a node that ignores `until` is cut where the
- *          known signature appears; a page shorter than asked does not end the listing; every call has a timeout.
- * Version: 0.1.0
- * Sprint:  08 (indexer, API, relay and points)
+ *          known signature appears; a page shorter than asked does not end the listing; every call has a timeout. Since
+ *          Sprint 33's fix round, a page whose last signature is the cursor itself ends the listing with `ListingStuck`,
+ *          so a node (or a test chain) that never advances can no longer grow the list without bound.
+ * Version: 0.1.1 (Sprint 33: a stuck cursor refused)
+ * Sprint:  08 (indexer, API, relay and points); 33
  */
 import { address, signature as toSignature, type Signature } from "@solana/kit";
 import type { SolanaRpc } from "@brot/sdk/read";
@@ -14,6 +16,11 @@ import type { SolanaRpc } from "@brot/sdk/read";
 import type { Store } from "./db/store";
 
 export type Listed = { signature: string; slot: number; failed: boolean };
+
+/** A node whose next page repeats the cursor: the listing stops instead of looping (Sprint 33). */
+export class ListingStuck extends Error {
+  override name = "ListingStuck";
+}
 export type ListOptions = { pageSize: number; timeoutMs: number };
 
 /** Every signature of `at` newer than `until` (all of them when it is null), newest first. */
@@ -37,7 +44,11 @@ export async function listNewer(rpc: SolanaRpc, at: string, until: string | null
       ...kept.map((s) => ({ signature: s.signature as string, slot: Number(s.slot), failed: s.err !== null })),
     );
     if (cut >= 0) return found; // a node that ignored `until`: stop where the known signature appears
-    before = page[page.length - 1].signature;
+    // A page that does not move the cursor would be asked for forever, its signatures kept each time (Sprint 33's
+    // incident: a test chain listing one signature twice grew this list until the process ran out of memory).
+    const last = page[page.length - 1].signature;
+    if (last === before) throw new ListingStuck(`the listing of ${at} did not advance past ${last.slice(0, 12)}…`);
+    before = last;
   }
 }
 

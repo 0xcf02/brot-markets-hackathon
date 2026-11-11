@@ -59,7 +59,7 @@ function topByVolume(store: Store): Campaigns["top_by_volume"] {
     `SELECT c.address, c.opening, c.id, c.kind, c.status, c.creator_is_team, c.pool_yes, c.pool_no,
        ${lamportSum("e.amount")} AS volume, COUNT(*) AS entries, COUNT(DISTINCT e.baker) AS bakers
      FROM entries e JOIN campaigns c ON c.address = e.campaign AND c.opening = e.opening
-     GROUP BY e.campaign, e.opening
+     WHERE c.currency != 'Usdc' GROUP BY e.campaign, e.opening
      ORDER BY SUM(CAST(e.amount AS INTEGER)) DESC, c.opens_at DESC, c.address
      LIMIT $limit`,
     { limit: ADMIN_RANKING_SIZE },
@@ -78,7 +78,7 @@ export function campaigns(store: Store): Campaigns {
   const byKind = many<{ kind: string; campaigns: number; volume: string }>(
     store,
     `SELECT kind, COUNT(*) AS campaigns, ${lamportSum("v")} AS volume
-     FROM (SELECT c.kind, ${CAMPAIGN_VOLUME} AS v FROM campaigns c)
+     FROM (SELECT c.kind, ${CAMPAIGN_VOLUME} AS v FROM campaigns c WHERE c.currency != 'Usdc')
      GROUP BY kind ORDER BY campaigns DESC, kind`,
   );
   const byStatus = many<{ status: string; campaigns: number }>(

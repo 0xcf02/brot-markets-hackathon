@@ -7,9 +7,9 @@
  *          the site never makes (a price, a return, a yield, an automatic payout, a time), checked in every source
  *          file of the site, and the BP-5 line held in exactly one copy entry.
  *          Filter: `bun test tests/ -t "copy uses the campaign vocabulary"`.
- * Version: 0.3.1 (2026-11-03: copy files without their tests, and the team panel not held to the product words; 0.3.0, Sprint 13: P1 §4.6, the promises, BP-5, the mascot's retired line; after the reviews, content/*.md
+ * Version: 0.4.2 (2026-11-03: copy files without their tests, and the team panel not held to the product words; 0.4.1, Sprint 37b: USDC allowed where the currency is named; 0.4.0, Sprint 34: v5's words, Bake-off and Fornada ruled out; 0.3.0, Sprint 13: P1 §4.6, the promises, BP-5, the mascot's retired line; after the reviews, content/*.md
  *          and the resolution post's template, and more ruled-out phrases)
- * Sprint:  11 (site: campaign page and entry); 13
+ * Sprint:  11 (site: campaign page and entry); 13; 34; 37b
  */
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -42,6 +42,9 @@ const FORBIDDEN: RegExp[] = [
   /\bbuy(s|ing)?\b/i,
   /\bredeem\w*/i,
   /¢|\bcents\b/i,
+  // Sprint 34: the Batch was once called "Bake-off", which moved to V2; the Fornada is V1, switched off.
+  /\bbake-?offs?\b/i,
+  /\bfornadas?\b/i,
 ];
 
 /**
@@ -68,7 +71,6 @@ const RULED_OUT: RegExp[] = [
   /\binstant(ly)? (payout|paid)/i,
   /\bwin \d+ ?(x|times)\b/i,
   /ganhe \d+ vezes/i,
-  /\bUSDC\b/,
   /stablecoin|d[oó]lar digital/i,
   /just me, reading/i,
   /\bguarantee(d|s)?\b/i,
@@ -90,10 +92,35 @@ const RULED_OUT: RegExp[] = [
 /** BP-5's recommendation (P-9, open): the line the founder may change, written once. */
 const BP5 = "No human picks the winner.";
 
+/** Sprint 37b: USDC named only as a currency (an amount, "in USDC", a USDC campaign); RULED_OUT keeps the pitches. */
+const USDC_AS_CURRENCY = [
+  /(\d|\}|\bin|\bof|\bthe|\byour|\bmore|\bthese|\ba)\s+USDC\b/,
+  /\bUSDC\s+(campaigns?|accounts?|entr(y|ies)|switch|units?|payouts?|amounts?|from|leaving)\b/,
+  /\bUSDC(\.|,|:|"|`|\))/,
+];
+
 /** A file of the team panel (either path separator). */
 const inTeamPanel = (file: string) => file.replaceAll("\\", "/").startsWith("app/features/admin/");
 
 const PRODUCT_WORDS = /\b(campaigns?|entry|entries|bakers?|creator|pot|YES|NO)\b/;
+
+/**
+ * Sprint 34, v5's own words (with the copy owner [PROP]): each spelled one way, capitalised as a name, and each said
+ * somewhere in the site's copy, so a screen of v5 speaks of Turbo, Crumbs, a voucher, a sponsor, a seeder, the three
+ * tiers and a Levain credit, never of a "boost", "points shop", "coupon" or "airdrop".
+ */
+const V5_WORDS = [
+  /\bTurbo\b/,
+  /\bCrumbs\b/,
+  /\bvouchers?\b/,
+  /\bsponsors?\b/i,
+  /\bseeders?\b/i,
+  /\bLoaf\b/,
+  /\bBatch\b/,
+  /\bBakery\b/,
+  /\bLevain credits?\b/,
+];
+const V5_NOT = [/\bboost(s|ed|ing)?\b/i, /\bpoints? shop\b/i, /\bcoupons?\b/i, /\bairdrops?\b/i];
 
 describe("copy uses the campaign vocabulary", () => {
   test("the site has copy files, and none uses an old word", () => {
@@ -122,6 +149,33 @@ describe("copy uses the campaign vocabulary", () => {
     expect(hits).toEqual([]);
   });
 
+  test("v5's words are said in the site's copy, and their stand-ins never are", () => {
+    const all = FILES.map((file) => readFileSync(file, "utf8")).join("\n");
+    expect(V5_WORDS.filter((word) => !word.test(all)).map(String)).toEqual([]);
+    const hits = FILES.flatMap((file) => {
+      const text = readFileSync(file, "utf8");
+      return V5_NOT.filter((word) => word.test(text)).map((word) => `${file}: ${word}`);
+    });
+    expect(hits).toEqual([]);
+    expect(FORBIDDEN.some((word) => word.test("Join the Bake-off"))).toBe(true);
+  });
+
+  test("the copy names USDC only as a campaign's currency (Sprint 37b)", () => {
+    const hits = FILES.flatMap((file) => {
+      const text = readFileSync(file, "utf8");
+      return [...text.matchAll(/\bUSDC\b/g)]
+        .map((m) => text.slice(Math.max(0, (m.index ?? 0) - 24), (m.index ?? 0) + 30))
+        .filter((around) => !USDC_AS_CURRENCY.some((rule) => rule.test(around)))
+        .map((around) => `${file}: …${around}…`);
+    });
+    expect(hits).toEqual([]);
+    expect(FILES.some((file) => /\bUSDC\b/.test(readFileSync(file, "utf8")))).toBe(true);
+    const named = ["Join with 25 USDC", "Entries in USDC", "a USDC campaign"];
+    for (const text of named) expect(USDC_AS_CURRENCY.some((rule) => rule.test(text))).toBe(true);
+    expect(USDC_AS_CURRENCY.some((rule) => rule.test("USDC is the future"))).toBe(false);
+    expect(RULED_OUT.some((phrase) => phrase.test("A USDC stablecoin pot"))).toBe(true);
+  });
+
   test("BP-5's line lives in exactly one copy entry, so the founder's answer changes one string", () => {
     const holders = SOURCES.filter((file) => readFileSync(file, "utf8").includes(BP5));
     expect(holders).toEqual(["app/features/how/copy.ts"]);
@@ -138,7 +192,7 @@ describe("copy uses the campaign vocabulary", () => {
       "Win 3x",
       "Share to take a side",
       "Guaranteed return",
-      "Pot in USDC",
+      "Earn USDC yields",
     ];
     for (const text of ruled) expect(RULED_OUT.some((phrase) => phrase.test(text))).toBe(true);
     expect(RULED_OUT.some((phrase) => phrase.test("The result is read on-chain. No human picks the winner."))).toBe(

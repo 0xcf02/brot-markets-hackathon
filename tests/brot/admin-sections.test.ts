@@ -23,6 +23,7 @@ import {
   openPriceCampaign,
   readCampaign,
   readConfig,
+  sdkFornada,
   sdkValue,
   setLoaf,
   tier,
@@ -40,7 +41,7 @@ const configWorld = async () => {
 describe("the v2 section setters", () => {
   test("each setter stores its section, emits ConfigChanged naming it, and moves the version for the tiers and the schedule only", async () => {
     const { w, admin } = await configWorld();
-    const [a, b] = [await generateKeyPairSigner(), await generateKeyPairSigner()];
+    const [a, b, c] = [await generateKeyPairSigner(), await generateKeyPairSigner(), await generateKeyPairSigner()];
     const v5Tiers = {
       count: 3,
       tiers: [tier(500n, 8_500, 100), tier(2_500n, 8_000, 120), tier(10_000n, 7_500, 150), tier(0n, 0, 0)],
@@ -70,6 +71,7 @@ describe("the v2 section setters", () => {
           T.buildSetLimits({
             admin,
             limits: sdkValue({ ...DEFAULT_LIMITS, sponsor_max_usd: 10_000n }) as T.LimitParamsArgs,
+            fornada: sdkFornada(),
           }),
         "limits",
         { ...DEFAULT_LIMITS, sponsor_max_usd: 10_000n },
@@ -80,10 +82,10 @@ describe("the v2 section setters", () => {
         () =>
           T.buildSetRoles({
             admin,
-            roles: { creditsAuthority: a.address, houseOpener: b.address, voucherAuthority: a.address },
+            roles: { creditsAuthority: a.address, houseOpener: b.address, voucherAuthority: c.address },
           }),
         "roles",
-        { credits_authority: a.address, house_opener: b.address, voucher_authority: a.address },
+        { credits_authority: a.address, house_opener: b.address, voucher_authority: c.address },
         2,
       ],
       [
@@ -151,9 +153,9 @@ describe("the v2 section setters", () => {
     await expectRefused(w, "eleven sponsors", await I.setLimitsIx(admin, sponsors), "LimitOutOfRange");
     const turbo = { ...DEFAULT_LIMITS, turbo_fee_bps: 5_001 };
     await expectRefused(w, "a Turbo fee above 50%", await I.setLimitsIx(admin, turbo), "LimitOutOfRange");
-    const house = { ...DEFAULT_LIMITS, house_kinds: 1 << 6 };
+    const house = { ...DEFAULT_LIMITS, house_kinds: 1 << 7 };
     await expectRefused(w, "a seventh house kind", await I.setLimitsIx(admin, house), "LimitOutOfRange");
-    const kinds = { ...DEFAULT_SWITCHES, kinds_enabled: 1 << 6 };
+    const kinds = { ...DEFAULT_SWITCHES, kinds_enabled: 1 << 7 };
     await expectRefused(w, "a seventh kind switched on", await I.setSwitchesIx(admin, kinds), "LimitOutOfRange");
     // Sprint 23's scaffold: a feature bit section 6.1 does not name, and a credits ceiling above 1,000.
     const features = { ...DEFAULT_SWITCHES, features_enabled: 1 << 6 };
@@ -163,16 +165,16 @@ describe("the v2 section setters", () => {
     expect((await readConfig(w)).params_version).toBe(0);
   });
 
-  test("until Sprint 24 an opening pays the Loaf tier's price, split and share, read at opening (behaviour of v1)", async () => {
+  test("an opening pays its tier's exact price, split and share, read at opening (V5-PROGRAM-SPEC section 5.1)", async () => {
     const { w, admin } = await configWorld();
     const creator = await fundedWallet(w);
     await setLoaf(w, admin, 600n, 9_500, 40);
-    // Below the Loaf's price: refused as v1 refused below `opening_fee_usd`.
+    // A tier the table no longer offers is refused (the table holds the Loaf alone now).
     expectError(
-      (await openPriceCampaign(w, creator, { openingUsd: 599n, expectedParamsVersion: 1 })).sent,
-      "OpeningUsdBelowFee",
+      (await openPriceCampaign(w, creator, { tier: P.Tier.Batch, expectedParamsVersion: 1 })).sent,
+      "TierUnknown",
     );
-    const opened = await openPriceCampaign(w, creator, { openingUsd: 600n, expectedParamsVersion: 1 });
+    const opened = await openPriceCampaign(w, creator, { tier: P.Tier.Loaf, expectedParamsVersion: 1 });
     expectOk(opened.sent);
     const c = readCampaign(w, opened.campaign);
     expect([c.opening_usd, c.creator_share_bps, c.origin]).toEqual([600n, 40, P.Origin.Paid]);

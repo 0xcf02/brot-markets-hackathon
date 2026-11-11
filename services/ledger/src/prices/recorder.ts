@@ -1,0 +1,87 @@
+/**
+ * Purpose: the price ledger's recorder (V5-PROGRAM-SPEC 1.0 §9.2; Sprint 31): at a fixed cadence (LEDGER_PRICE_POLL_MS,
+ *          the service's loop), one read of SOL/USD from its source (sources.ts), kept once per publish time
+ *          (`INSERT OR IGNORE`: a price the account has not rewritten since is not stored twice) with its source, posted
+ *          slot and the time it was read. A failed or refused read stores nothing and is named for /healthz. Since the
+ *          fix round, the recorder is `stale` once `PRICE_STALE_SECONDS` (120 s) pass without a new row, from its start
+ *          or its last new row: /healthz says so and the service writes an alert line (main.ts). The chain cannot give
+ *          back an account's past bytes, so a gap the recorder missed stays a gap unless Hermes, with its key, gives
+ *          that time (backfill.ts), or a person adds a price (manual.ts); valuation.ts holds what it cannot price.
+ * Version: 0.1.0 (the fix round: the stale state; the manual price moved to manual.ts)
+ * Sprint:  31 (the price ledger)
+ */
+import { isRefusal } from "@brot/sdk/read";
+
+import type { Store } from "../store";
+import { PriceRefused, type PriceRow, type PriceSource } from "./sources";
+
+/** Without a new row for longer than this, the recorder is stale: the config's `entry_price_max_age` default. */
+export const PRICE_STALE_SECONDS = 120;
+
+export type RecorderState = {
+  source: string;
+  startedAt: number;
+  lastReadAt: number | null;
+  lastWrittenAt: number | null;
+  lastPublishTime: string | null;
+  lastError: string | null;
+  written: number;
+  stale: boolean;
+};
+
+/** Writes one price row; true when it was new. */
+export function storePrice(ledger: Store, row: PriceRow, readAt: number): boolean {
+  return (
+    ledger.db.run(
+      `INSERT OR IGNORE INTO sol_usd (publish_time, price, conf, exponent, source, posted_slot, read_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [
+        ...[Number(row.publishTime), row.price.toString(), row.conf.toString(), row.exponent, row.source],
+        ...[row.postedSlot === null ? null : Number(row.postedSlot), readAt],
+      ],
+    ).changes > 0
+  );
+}
+
+/** A failure by its name only: the SDK's refusal, a refusal's own message (it names no URL or key), or a class name. */
+export const failureName = (caught: unknown): string =>
+  isRefusal(caught)
+    ? caught.errorName
+    : caught instanceof PriceRefused
+      ? `PriceRefused: ${caught.message}`
+      : caught instanceof Error
+        ? caught.name
+        : "Error";
+
+export function createPriceRecorder(
+  ledger: Store,
+  source: PriceSource,
+  now: () => number = () => Math.floor(Date.now() / 1_000),
+) {
+  const state = {
+    source: source.name,
+    startedAt: now(),
+    lastReadAt: null as number | null,
+    lastWrittenAt: null as number | null,
+    lastPublishTime: null as string | null,
+    lastError: null as string | null,
+    written: 0,
+  };
+  const stale = () => now() - (state.lastWrittenAt ?? state.startedAt) > PRICE_STALE_SECONDS;
+  return {
+    state: (): RecorderState => ({ ...state, stale: stale() }),
+    /** One read; never throws: a failure is kept by its name. */
+    async record(): Promise<{ written: boolean; error: string | null; stale: boolean }> {
+      try {
+        const row = await source.latest();
+        const written = storePrice(ledger, row, now());
+        Object.assign(state, { lastReadAt: now(), lastPublishTime: row.publishTime.toString(), lastError: null });
+        if (written) Object.assign(state, { written: state.written + 1, lastWrittenAt: now() });
+        return { written, error: null, stale: stale() };
+      } catch (caught) {
+        state.lastError = failureName(caught);
+        return { written: false, error: state.lastError, stale: stale() };
+      }
+    },
+  };
+}

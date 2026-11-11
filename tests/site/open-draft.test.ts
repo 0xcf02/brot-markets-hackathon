@@ -6,12 +6,13 @@
  *          what it drops; the typeahead's search; the reviewed names file, the committed one included; the US$ split
  *          of the opening's terms; the sixth kind, whose target is its curve's threshold, never typed nor linked.
  *          Filter: `bun test tests/ -t "open campaign box"`.
- * Version: 0.3.0 (the sixth kind; 0.2.0, the Sprint 19 reviews)
- * Sprint:  19 (site: open a campaign); the sixth kind's site
+ * Version: 0.3.1 (Sprint 34's review: a link's days without v4's 3-to-90 bounds; 0.3.0, the sixth kind; 0.2.0, the
+ *          Sprint 19 reviews)
+ * Sprint:  19 (site: open a campaign); the sixth kind's site; 34
  */
 import { describe, expect, test } from "bun:test";
 
-import { bytesToHex, Direction, ReaderKind } from "@brot/sdk/read";
+import { bytesToHex, Direction, ReaderKind, Tier } from "@brot/sdk/read";
 
 import { sentenceOf } from "../../app/features/campaigns/sentence";
 import {
@@ -23,7 +24,7 @@ import {
   parseTarget,
   resolveDeadline,
 } from "../../app/features/open-campaign/draft";
-import { TEMPLATES, templateById } from "../../app/features/open-campaign/kinds";
+import { opensIn, TEMPLATES, templateById } from "../../app/features/open-campaign/kinds";
 import { loadNames, parseNames } from "../../app/features/open-campaign/names";
 import { prefillOf } from "../../app/features/open-campaign/prefill";
 import { usdSplit, usdText } from "../../app/features/open-campaign/quote";
@@ -66,9 +67,15 @@ describe("open campaign box: templates and slots", () => {
     // until its token's ticker is read, "Token" and the pool's last four characters (curve-name.ts).
     expect(at("DbcGraduated", "85000000000")).toBe("Meteora launch curve Token (…1112) raises its full 85 SOL");
     expect(TEMPLATES.map((t) => t.readerKind)).toEqual([0, 1, 2, 3, 4, 5]);
-    expect(templateById("validator-stake")?.opens).toBe("after-devnet-yes");
-    // Every build but mainnet's opens it; the tests run as devnet's site.
-    expect(templateById("dbc-graduation")?.opens).toBe("now");
+    // Sprint 24: the config's `kinds_enabled` decides; devnet's file opens 47, mainnet's 15 (kinds 0 to 3).
+    const [stake, curve] = [templateById("validator-stake")!, templateById("dbc-graduation")!];
+    expect([opensIn(stake, null), opensIn(stake, 47), opensIn(stake, 63)]).toEqual([
+      "after-devnet-yes",
+      "after-devnet-yes",
+      "now",
+    ]);
+    expect([opensIn(curve, null), opensIn(curve, 47), opensIn(curve, 15)]).toEqual(["now", "now", "after-audits"]);
+    expect(opensIn(templateById("supply-burn")!, 47 & ~2)).toBe("off");
   });
 
   test("numbers are parsed as text, exactly, in the kind's unit", () => {
@@ -100,8 +107,8 @@ describe("open campaign box: templates and slots", () => {
     expect(daysFrom(now, 3) - now).toBeGreaterThanOrEqual(3n * 86_400n + LAND_MARGIN_SECONDS);
   });
 
-  test("the draft becomes the SDK's choice; a team key sends no opening_usd", () => {
-    const draft = { ...EMPTY_DRAFT, feedHex: BTC, direction: "below" as const, target: "50000", usd: "750" };
+  test("the draft becomes the SDK's choice; its amount names a tier; a team key never opens free (Sprint 34)", () => {
+    const draft = { ...EMPTY_DRAFT, feedHex: BTC, direction: "below" as const, target: "50000", usd: "2500" };
     const made = choiceOf(draft, { priceExponent: -8, chainNow: 1_000n, isTeam: false });
     if (!made.ok) throw new Error(`missing ${made.missing}`);
     expect(made.choice.kind).toBe(ReaderKind.PriceTouch);
@@ -109,9 +116,14 @@ describe("open campaign box: templates and slots", () => {
     expect(bytesToHex(made.choice.feedId as Uint8Array)).toBe(BTC);
     expect(made.choice.target).toBe(5_000_000_000_000n);
     expect(made.choice.deadlineAt).toBe(1_000n + 14n * 86_400n);
-    expect(made.choice.openingUsd).toBe(750n);
+    expect(made.choice.tier).toBe(Tier.Batch);
+    // An amount no tier costs is missing, never charged (Sprint 24: an opening pays its tier's exact price).
+    const odd = choiceOf({ ...draft, usd: "750" }, { priceExponent: -8, chainNow: 1_000n, isTeam: false });
+    expect(odd).toEqual({ ok: false, missing: ["usd"] });
+    // Sprint 34: the team-key variant left /open; a team key's draft is priced by its tier like anyone's (the box
+    // turns the key away, check-v5.ts), never Tier.None.
     const team = choiceOf({ ...draft, usd: "" }, { priceExponent: -8, chainNow: 1_000n, isTeam: true });
-    expect(team.ok && team.choice.openingUsd).toBe(0n);
+    expect(team).toEqual({ ok: false, missing: ["usd"] });
     const empty = choiceOf(
       { ...EMPTY_DRAFT, kind: "pool", deadline: null },
       { priceExponent: null, chainNow: null, isTeam: false },
@@ -142,7 +154,7 @@ describe("open campaign box: templates and slots", () => {
       "500",
     ]);
     expect(prefillOf({ usd: "5000" }).fromLink).toBe(false);
-    const junk = prefillOf({ kind: "burn", account: "not-an-address", target: "1;drop", days: "200", usd: "-5" });
+    const junk = prefillOf({ kind: "burn", account: "not-an-address", target: "1;drop", days: "0", usd: "-5" });
     expect([junk.draft.kind, junk.draft.account, junk.draft.target, junk.draft.deadline, junk.draft.usd]).toEqual([
       "burn",
       "",
@@ -150,6 +162,10 @@ describe("open campaign box: templates and slots", () => {
       EMPTY_DRAFT.deadline,
       EMPTY_DRAFT.usd,
     ]);
+    // v5: a link names whole days from 1 and past v4's 90 (no maximum unless the config sets one); "10000" is no input.
+    expect(prefillOf({ days: "1" }).draft.deadline).toEqual({ days: 1 });
+    expect(prefillOf({ days: "200" }).draft.deadline).toEqual({ days: 200 });
+    expect(prefillOf({ days: "10000" }).draft.deadline).toEqual(EMPTY_DRAFT.deadline);
     expect(prefillOf({}).fromLink).toBe(false);
     expect(prefillOf({ kind: "lock", account: MINT }).draft.account).toBe(MINT);
     // A graduation campaign takes its pool from a link, never a target: the target is the curve's threshold.

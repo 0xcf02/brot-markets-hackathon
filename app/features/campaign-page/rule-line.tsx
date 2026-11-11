@@ -10,9 +10,8 @@
 
 import { Timer } from "lucide-react";
 
-import { ruleShort, ruleShortAround } from "./copy";
+import { ruleShort, ruleShortAround, type ShortTerms } from "./copy";
 import { countdownText, isoOf } from "./format";
-import type { KindName } from "./proof";
 import { useCountdown } from "./use-countdown";
 
 export function RuleLine({
@@ -20,7 +19,7 @@ export function RuleLine({
   deadlineAt,
   chainNow,
 }: {
-  terms: { kind: KindName; name: string; target: string; below: boolean; deadline: string; epoch: string };
+  terms: ShortTerms;
   /** The deadline and the chain's time at the page's last read, in unix seconds. */
   deadlineAt: bigint;
   chainNow: bigint;

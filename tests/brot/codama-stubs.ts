@@ -1,8 +1,9 @@
 /**
- * Purpose: the scaffold's seventeen stubs built by the Codama client (packages/sdk/src/idl/generated) and by the kit
- *          (./stubs-v5.ts), in pairs, for the Codama spike: the same slots, the same zero arguments.
- * Version: 0.0.1
- * Sprint:  23 (the scaffold after gate G0)
+ * Purpose: the scaffold's stubs not built yet built by the Codama client (packages/sdk/src/idl/generated) and by the
+ *          kit (./stubs-v5.ts), in pairs, for the Codama spike: the same slots, the same zero arguments. A sprint that
+ *          builds a stub moves its pair out (Sprint 25's four: ./codama-25.ts).
+ * Version: 0.0.2 (Sprint 25: the stubs left; 0.0.1, the seventeen)
+ * Sprint:  23 (the scaffold after gate G0); 25
  */
 import { address, type Instruction, type TransactionSigner } from "@solana/kit";
 

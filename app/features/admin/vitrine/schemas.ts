@@ -3,20 +3,37 @@
  *          checks the overview before it draws a byte, so a service released from another contract shows "malformed",
  *          never a broken page. Unknown fields are dropped; a missing or mistyped one is refused. Times are ISO
  *          strings, rates fractions of 1. A counter lead carries its name, email and X/Telegram handle, so a partner
- *          knows whom to write to (Lucas, 2026-11-02); the feed carries only a code and a category.
- * Version: 0.2.0
- * Sprint:  Vitrine, the outreach dashboard (2026-11-02)
+ *          knows whom to write to (Lucas, 2026-11-02); the feed carries only a code and a category. A null queue or
+ *          "due" means the service cannot read brot_due yet: unknown, never zero.
+ *          Since 0.4.0 an overview is about one campaign (`campaign`) and carries its stages per touch; the campaign
+ *          shapes are in schemas-campaign.ts.
+ * Version: 0.4.0 (2026-11-07: by campaign, the stages, the day's own caps; 0.3.0, 2026-11-03: Call asked, each
+ *          step's base, people per rate, the queue, replies, the mailbox and open call requests)
+ * Sprint:  Vitrine, the outreach dashboard (2026-11-02); Vitrine by campaign (2026-11-07)
  */
 import { z } from "zod";
+
+import { CampaignSchema, StagesSchema } from "./schemas-campaign";
 
 const count = z.number().int().nonnegative();
 const rate = z.number().min(0).nullable();
 const at = z.string().nullable();
 
-export const STEPS = ["sent", "delivered", "opened", "clicked", "welcome", "deck", "croissant", "hot", "table"] as const;
+export const STEPS = [
+  "sent",
+  "delivered",
+  "opened",
+  "clicked",
+  "welcome",
+  "deck",
+  "croissant",
+  "call",
+  "hot",
+  "table",
+] as const;
 export type StepName = (typeof STEPS)[number];
 
-const RateSchema = z.object({ key: z.string(), sent: count, openRate: rate, clickRate: rate });
+const RateSchema = z.object({ key: z.string(), sent: count, openRate: rate, clickRate: rate, peopleRate: rate });
 export type Rate = z.infer<typeof RateSchema>;
 
 const LeadSchema = z.object({
@@ -30,15 +47,18 @@ const LeadSchema = z.object({
   points: z.number(),
   profile: z.string().nullable(),
   slides: count,
+  replied: z.boolean(),
   last: z.object({ type: z.string(), detail: z.record(z.string(), z.unknown()), at }).nullable(),
   croissant: z.object({ id: count, status: z.string(), at }).nullable(),
+  call: z.object({ id: count, slot1: at, slot2: at, at }).nullable(),
 });
 export type Lead = z.infer<typeof LeadSchema>;
 
 export const OverviewSchema = z.object({
   asOf: z.string(),
+  campaign: CampaignSchema,
   conveyor: z.object({
-    steps: z.array(z.object({ step: z.enum(STEPS), count })),
+    steps: z.array(z.object({ step: z.enum(STEPS), count, base: z.enum(STEPS).nullable() })),
     warm: count,
     leakiest: z.enum(STEPS).nullable(),
   }),
@@ -48,6 +68,8 @@ export const OverviewSchema = z.object({
     pausedAt: at,
     capToday: count,
     capSetToday: z.boolean(),
+    campaignCap: count.nullable(),
+    masterCap: count.nullable(),
     sentToday: count,
     lastBatchAt: at,
     nextBatchAt: at,
@@ -59,8 +81,11 @@ export const OverviewSchema = z.object({
       maxBounce: z.number(),
       maxDeferred: z.number(),
     }),
+    due: count.nullable(),
+    blocked: z.array(z.object({ touch: count, leads: count })).nullable(),
   }),
   days: z.array(z.object({ day: z.string(), sent: count })),
+  stages: StagesSchema,
   rates: z.object({
     categories: z.array(RateSchema),
     variants: z.array(RateSchema),
@@ -84,7 +109,14 @@ export const OverviewSchema = z.object({
       category: count.nullable(),
     }),
   ),
-  machine: z.object({ collectorSince: at, lastListmonk: at, lastWelcome: at, suppressed: count }),
+  machine: z.object({
+    collectorSince: at,
+    lastListmonk: at,
+    lastWelcome: at,
+    lastMailbox: at,
+    replies: z.object({ people: count, auto: count }),
+    suppressed: count,
+  }),
   umami: z.object({ pageviews: count, visits: count, known: count }).nullable(),
 });
 export type Overview = z.infer<typeof OverviewSchema>;

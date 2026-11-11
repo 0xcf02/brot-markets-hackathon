@@ -9,12 +9,14 @@
  *          Pure and local: the query is never sent or stored (D-j); a pick fills only these fields, which the box then
  *          checks like typed ones. A graduation campaign is offered no target: its curve's threshold is its target. A
  *          reviewed curve is found by its ticker with or without its "$" ("brot" finds "$BROT").
- * Version: 0.3.1 (reviewed curves; 0.3.0, the sixth kind; 0.2.0, the UI overhaul: direction, duration, "k", prices)
- * Sprint:  19 (site: open a campaign), in the UI overhaul; the sixth kind's site
+ * Version: 0.3.2 (Sprint 34's review: v5's durations, no 3-to-90-day bounds; 0.3.1, reviewed curves; 0.3.0, the
+ *          sixth kind; 0.2.0, the UI overhaul: direction, duration, "k", prices)
+ * Sprint:  19 (site: open a campaign), in the UI overhaul; the sixth kind's site; 34
  */
 import type { KindName } from "../campaign-page/proof";
 import { TEMPLATES } from "./kinds";
 import type { KnownName } from "./names";
+import { linkDays } from "./prefill";
 
 export type Suggestion = {
   kind: KindName;
@@ -25,7 +27,7 @@ export type Suggestion = {
   /** In the kind's unit, as the target field takes it. */
   target?: string;
   direction?: "above" | "below";
-  /** A deadline this many days from now, when the query says one (3 to 90). */
+  /** A deadline this many days from now, when the query says one (from 1, prefill.ts's LINK_DAYS). */
   days?: number;
   /** The target is a suggestion of ours, not a number the person typed. */
   example?: boolean;
@@ -63,12 +65,12 @@ function trigrams(text: string): Set<string> {
   return grams;
 }
 
-/** "30 days", "30d", "2 weeks", "1 month": the deadline in days, kept within the program's 3 to 90; and the rest. */
+/** "30 days", "30d", "2 weeks", "1 month": the deadline in days, from 1 (LINK_DAYS: no v5 maximum); and the rest. */
 function daysIn(query: string): { days?: number; rest: string } {
   const m = /(\d+)\s*(d|days?|w|weeks?|mo|months?)\b/.exec(query);
   if (!m) return { rest: query };
   const per = m[2].startsWith("w") ? 7 : m[2].startsWith("mo") ? 30 : 1;
-  const days = Math.min(90, Math.max(3, Number(m[1]) * per));
+  const days = linkDays(Number(m[1]) * per);
   return { days, rest: query.slice(0, m.index) + query.slice(m.index + m[0].length) };
 }
 

@@ -1,6 +1,6 @@
 /**
  * Purpose: the keeper's settings beyond the core ones of config.ts, read from its environment only: the settlement
- *          switch `KEEPER_SETTLE` (off unless it says "on": whether the devnet keeper pays is the founder's decision),
+ *          switch `KEEPER_SETTLE` (off unless it says "on"; on for devnet v5 from day one [FD 2026-11-01, D3]),
  *          the priority-fee floor, ceiling and lamport cap, the settle batch size, the sweep minimum, and the chain
  *          watch's thresholds. A wrong value is refused by name, never echoed. Every default marked [AC] is a working
  *          value to confirm.

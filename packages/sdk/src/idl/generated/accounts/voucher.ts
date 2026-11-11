@@ -39,6 +39,7 @@ import {
   type MaybeEncodedAccount,
   type ReadonlyUint8Array,
 } from "@solana/kit";
+import { getCurrencyDecoder, getCurrencyEncoder, type Currency, type CurrencyArgs } from "../types";
 
 export type Voucher = {
   tag: number;
@@ -49,6 +50,7 @@ export type Voucher = {
   expiresAt: bigint;
   loadedBy: Address;
   nonce: bigint;
+  currency: Currency;
   reserved: ReadonlyUint8Array;
 };
 
@@ -61,6 +63,7 @@ export type VoucherArgs = {
   expiresAt: number | bigint;
   loadedBy: Address;
   nonce: number | bigint;
+  currency: CurrencyArgs;
   reserved: ReadonlyUint8Array;
 };
 
@@ -75,7 +78,8 @@ export function getVoucherEncoder(): FixedSizeEncoder<VoucherArgs> {
     ["expiresAt", getI64Encoder()],
     ["loadedBy", getAddressEncoder()],
     ["nonce", getU64Encoder()],
-    ["reserved", fixEncoderSize(getBytesEncoder(), 5)],
+    ["currency", getCurrencyEncoder()],
+    ["reserved", fixEncoderSize(getBytesEncoder(), 4)],
   ]);
 }
 
@@ -90,7 +94,8 @@ export function getVoucherDecoder(): FixedSizeDecoder<Voucher> {
     ["expiresAt", getI64Decoder()],
     ["loadedBy", getAddressDecoder()],
     ["nonce", getU64Decoder()],
-    ["reserved", fixDecoderSize(getBytesDecoder(), 5)],
+    ["currency", getCurrencyDecoder()],
+    ["reserved", fixDecoderSize(getBytesDecoder(), 4)],
   ]);
 }
 

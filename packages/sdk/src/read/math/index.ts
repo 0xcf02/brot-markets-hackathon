@@ -4,8 +4,9 @@
  *          finalize snapshot, the void returns, the entry close (TP 3.4.16); and, since Sprint 12, what a
  *          stored campaign owes (stored.ts: the pot rule, the opener's return, the creator share's status); and, since
  *          Sprint 13, the return a screen shows (shown.ts: the split only when the pot would split).
- * Version: 0.1.2
- * Sprint:  05 (SDK: the math mirror); 12 (stored.ts); 13 (shown.ts)
+ * Version: 0.1.6 (Sprint 30: the Fornada, fornada.ts; 0.1.5, Sprint 28: the Turbo pool, turbo.ts; 0.1.4, Sprint 26: the added prizes' rules, prize.ts; 0.1.3,
+ *          Sprint 24: the schedule from the config's section, the question key and its SHA-256)
+ * Sprint:  05 (SDK: the math mirror); 12 (stored.ts); 13 (shown.ts); 24; 26; 28; 30
  *
  * Every function mirrors one Rust function of programs/brot-markets/src/math/ (or settlement/rules.rs),
  * with the same rounding and the same refusals, thrown as `BrotRefusal`. The data contract (TP 3.1):
@@ -18,6 +19,7 @@ export {
   MAX_PRICE_EXPONENT,
   openingPaidLamports,
   splitOpening,
+  usdLamportsFloor,
   type OpeningSplit,
 } from "./opening";
 export {
@@ -31,7 +33,18 @@ export {
   type OneSidedRefund,
 } from "./payout";
 export { BPS_DENOMINATOR, bpsCeil, bpsFloor, bpsFloorWide, divCeil, divFloor, mulDivFloor } from "./rounding";
-export { checkDuration, DRILL_SCHEDULE, entriesCloseAt, REAL_SCHEDULE, type ScheduleConstants } from "./schedule";
+export {
+  checkDuration,
+  closeBefore,
+  DEFAULT_SCHEDULE,
+  entriesCloseAt,
+  reviewWindowSecs,
+  seederUntil,
+  type Schedule,
+} from "./schedule";
+export { deadlineOnGrid, questionKey, type Question } from "./question";
+export { brotPartReturns, prizeReturn, splitPrize, sponsorPrizeReturnOf, type PrizeParts } from "./prize";
+export { sha256 } from "./sha256";
 export {
   claimable,
   entryPayout,
@@ -46,6 +59,19 @@ export {
 export { snapshot, splitIsViable, type Snapshot, type SnapshotInput, type Verdict } from "./snapshot";
 export { shownReturnBps, splitsIfWins } from "./shown";
 export {
+  entryTurbo,
+  turboOf,
+  turboOfEntry,
+  turboOwed,
+  turboReturnEstimate,
+  turboSidesOf,
+  turboSnapshot,
+  turboSurcharge,
+  type EntryTurbo,
+  type TurboPools,
+  type TurboSnapshot,
+} from "./turbo";
+export {
   AUTOMATIC_VOIDS,
   amountsOf,
   creatorShareStatus,
@@ -59,4 +85,19 @@ export {
   type CreatorShareStatus,
 } from "./stored";
 export { keptOpeningReturn, voidClassOf, voidReturn, type OpenerReturn, type VoidClass } from "./void";
+export { splitShare, usdcUsdMicros, usdUnits, type ShareSplit } from "./usdc";
+export {
+  comboOf,
+  comboWins,
+  FORNADA_COMBOS,
+  fornadaSettle,
+  fornadaSettlementOf,
+  legsMask,
+  ticketEligible,
+  ticketOwed,
+  ticketPayout,
+  winningStake,
+  type FornadaSettleInput,
+  type FornadaSettlement,
+} from "./fornada";
 export { I128_MAX, I128_MIN, I64_MAX, I64_MIN, U128_MAX, U64_MAX } from "./integers";

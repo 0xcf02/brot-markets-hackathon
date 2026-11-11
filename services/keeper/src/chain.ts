@@ -15,6 +15,7 @@ import {
   decodeGlobalConfig,
   feeVaultAddress,
   readChainTime,
+  rentExemptMinimum,
   vaultAddress,
   type ChainTime,
   type FetchedAccount,
@@ -40,7 +41,12 @@ export type ChainView = {
   keeperLamports: bigint;
   /** `getMultipleAccounts` calls this view took, for /healthz and the load test. */
   batches: number;
+  /** Sprint 37: the rent minimums the escrows' alert reads (a data-less account, a token account), read from the RPC
+   *  only once the config has a USDC mint; absent otherwise. */
+  rents?: { feeVault: bigint; token: bigint };
 };
+
+const NO_MINT = "11111111111111111111111111111111";
 
 /** The largest `getMultipleAccounts` the RPC accepts. */
 export const BATCH = 100;
@@ -105,7 +111,10 @@ export async function readChainView(rpc: SolanaRpc, keeper: Address): Promise<Ch
     decoded = null; // not the program's config: nothing that reads it is trusted this cycle
   }
   const { value: keeperLamports } = await rpc.getBalance(keeper).send();
+  const usdc = decoded !== null && decoded.usdcMint !== NO_MINT;
+  const rents = usdc ? { feeVault: await rentExemptMinimum(rpc, 0), token: await rentExemptMinimum(rpc, 165) } : null;
   return {
+    ...(rents ? { rents } : {}),
     chain,
     campaigns,
     config: decoded,

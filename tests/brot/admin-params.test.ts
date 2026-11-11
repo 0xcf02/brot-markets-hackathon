@@ -1,7 +1,7 @@
 /**
  * Purpose: creation parameters change future campaigns only (TP section 3.4.1): an open campaign
  *          keeps every byte it copied at opening and a new one takes the new values; the minimum
- *          entry (read at every join), the open-campaign valve and the SOL/USD read act from the
+ *          entry (read at every join), the open-campaign count and the SOL/USD read act from the
  *          next call on; every change raises `params_version` by one, and an opening signs the
  *          version it previewed.
  * Version: 0.1.0 (Sprint 23: the opening's price, split and creator share are the Loaf tier's, `admin_set_tiers`)
@@ -90,13 +90,12 @@ describe("creation params apply to future campaigns only", () => {
     expect((await readConfig(w)).open_campaigns).toBe(2);
   });
 
-  test("the opening fee in US$ and the prize share apply from the next opening on", async () => {
-    const { w, old, setLoaf, open, opened } = await withOpenCampaign();
+  test("the tier's price and prize share apply from the next opening on (V5-PROGRAM-SPEC section 3.2)", async () => {
+    const { w, old, setLoaf, opened } = await withOpenCampaign();
     const before = accountData(w, old.campaign);
     await setLoaf(600n, 9_500, 100);
-    expectError((await open()).sent, "OpeningUsdBelowFee");
 
-    const fresh = await opened({ openingUsd: 600n });
+    const fresh = await opened();
     const paid = openingLamports(600n, SOL_CHARGED);
     const prize = (paid * 9_500n) / 10_000n;
     const c = readCampaign(w, fresh.campaign);
@@ -106,31 +105,34 @@ describe("creation params apply to future campaigns only", () => {
   });
 
   test("an open campaign keeps the minimum it opened with: a later config change does not move it", async () => {
-    // Question 5 (lane G): the join reads the campaign's own `min_entry_lamports`, copied at opening.
+    // Question 5 (lane G) and V5-PROGRAM-SPEC section 5.11: the join reads the campaign's own `min_entry_lamports`,
+    // US$1 at the opening's price; a later `min_entry_usd` or fallback leaves it.
     const { w, old, setParams } = await withOpenCampaign();
     const baker = await fundedWallet(w);
-    await setParams({ min_entry_lamports: 50_000_000n });
-    const opened = 10_000_000n; // 0.01 SOL, the minimum the campaign was opened with
+    await setParams({ min_entry_usd: 5n, min_entry_lamports: 50_000_000n });
+    const opened = openingLamports(1n, SOL_CHARGED); // the minimum the campaign was opened with
+    expect(readCampaign(w, old.campaign).min_entry_lamports).toBe(opened);
     expectError(await join(w, baker, old.campaign, { side: P.Side.Yes, amount: opened - 1n }), "BelowCampaignMinEntry");
-    expectOk(await join(w, baker, old.campaign, { side: P.Side.Yes, amount: 20_000_000n }));
+    expectOk(await join(w, baker, old.campaign, { side: P.Side.Yes, amount: opened }));
   });
 
-  test("the campaign keeps the minimum entry it opened with (question 5)", async () => {
+  test("the campaign keeps the minimum entry it opened with, min_entry_usd at the opening's price", async () => {
     const { w, setParams, open } = await withOpenCampaign();
-    await setParams({ min_entry_lamports: 50_000_000n });
+    await setParams({ min_entry_usd: 5n });
     const fresh = await open();
     expectOk(fresh.sent);
-    await setParams({ min_entry_lamports: 20_000_000n });
-    expect(readCampaign(w, fresh.campaign).min_entry_lamports).toBe(50_000_000n);
+    await setParams({ min_entry_usd: 2n });
+    // The fallback `min_entry_lamports` is not what an opening stores: US$5 at the charged price is.
+    expect(readCampaign(w, fresh.campaign).min_entry_lamports).toBe(openingLamports(5n, SOL_CHARGED));
   });
 
-  test("a lower max_open_campaigns stops new openings only", async () => {
+  test("a lower max_open_campaigns stops nothing: it is the keeper's alert threshold (2026-10-26)", async () => {
     const { w, old, setParams, open } = await withOpenCampaign();
     await setParams({ max_open_campaigns: 1 });
-    expectError((await open()).sent, "TooManyOpenCampaigns");
+    expectOk((await open()).sent);
     const baker = await fundedWallet(w);
     expectOk(await join(w, baker, old.campaign, { side: P.Side.No, amount: P.SOL / 10n }));
-    expect((await readConfig(w)).open_campaigns).toBe(1);
+    expect((await readConfig(w)).open_campaigns).toBe(2);
   });
 
   test("the SOL/USD feed and its age bound apply from the next paid opening on", async () => {

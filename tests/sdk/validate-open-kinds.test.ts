@@ -2,16 +2,17 @@
  * Purpose: A-10 / X0.7, SDK half, for the four kinds other than the price kind: each case
  *          tests/brot/open-campaign-kinds.test.ts feeds to the program (row 1's closed `StakeAtLeast`, the
  *          canonical arguments, rows 2 and 3 on the captured mainnet mint, DAMM v2 pools and JitoSOL
- *          pool, the epoch rule of row 5) is fed to `validateOpenCampaign` too, with the same verdict.
- * Version: 0.1.0
- * Sprint:  05 (SDK)
+ *          pool, the epoch rule of row 5) is fed to `validateOpenCampaign` too, with the same verdict. Since Sprint 25 a
+ *          team key opens only house campaigns, so the cases run on a wallet's paid opening, the one the SDK mirrors.
+ * Version: 0.1.1 (Sprint 25: a wallet's paid opening, no longer a team key's free one)
+ * Sprint:  05 (SDK); 25
  */
 import { describe, test } from "bun:test";
 import { generateKeyPairSigner, type Address } from "@solana/kit";
 
 import type { BrotErrorName } from "../brot/errors";
 import type * as I from "../brot/instructions";
-import { FREE, openingWorld, otherKind, type OpeningWorld } from "../brot/opening";
+import { openingWorld, otherKind, type OpeningWorld } from "../brot/opening";
 import * as P from "../brot/program";
 import {
   DAMM_OFFSETS,
@@ -36,7 +37,7 @@ const POOL_LAST = u64At("stakepool-jitosol", STAKE_POOL_OFFSETS.lastEpochTotalLa
 const [POOL_LOW, POOL_HIGH] = POOL_TOTAL < POOL_LAST ? [POOL_TOTAL, POOL_LAST] : [POOL_LAST, POOL_TOTAL];
 const POOL_TARGET = (POOL_HIGH * 105n) / 100n;
 
-/** A team key's free opening of `kind` on `metric`, through both the SDK and the program. */
+/** A wallet's paid opening (the Loaf) of `kind` on `metric`, through both the SDK and the program. */
 const parity = (
   w: OpeningWorld,
   expected: BrotErrorName | "accepted",
@@ -44,7 +45,7 @@ const parity = (
   metric: Address,
   target: bigint,
   over: Partial<I.OpenArgs> = {},
-) => expectParity(w, w.team, expected, { ...otherKind(kind, target, over), ...FREE }, { metric });
+) => expectParity(w, w.creator, expected, otherKind(kind, target, over), { metric });
 
 async function poolWorld(lastUpdateEpoch = POOL_EPOCH) {
   const w = await openingWorld();
@@ -60,7 +61,7 @@ describe("sdk refuses at least what the program refuses", () => {
     const w = await openingWorld();
     const vote = setFixture(w.client, "vote-mainnet-top").address;
     await parity(w, "ReaderKindNotOpen", StakeAtLeast, vote, P.SOL, { epoch: 2n });
-    for (const kind of [6, 255]) await parity(w, "UnknownReaderKind", kind, vote, P.SOL);
+    for (const kind of [7, 255]) await parity(w, "UnknownReaderKind", kind, vote, P.SOL);
     const wif = setFixture(w.client, "mint-wif").address;
     const half = WIF_SUPPLY / 2n;
     for (const over of [{ feedId: P.BTC_USD_FEED_ID }, { direction: P.Direction.Below }, { epoch: 1n }]) {

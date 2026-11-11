@@ -2,8 +2,11 @@
  * Purpose: the expectations of the slot matrix: what each account slot of each instruction is, and
  *          which BrotError a refused mutation gets, from the checks order of checks.rs (arguments,
  *          signer and writable flags, distinct, system and event slots, account loads, roles, rules).
- * Version: 0.0.4 (Sprint 23: the six section setters; the v2 sizes; the scaffold's seventeen stubs, disabled with
- *          InstructionNotBuilt, their slots read from tests/brot/stubs-v5.ts)
+ * Version: 0.0.9 (Sprint 29b: `escrow_release`'s slots; 0.0.8, Sprint 26: the added prizes built, the reclaim's fee vault; 0.0.7, Sprint 27: the seeder's entry and
+ *          the vouchers built, `settle_entry`'s fee vault; 0.0.6, Sprint 25:
+ *          the credits' grant and close, the credit's and the house's openings built; 0.0.5,
+ *          Sprint 24: the opening's and the close's question slots, the creator's cancel built; 0.0.4, Sprint 23: the six
+ *          section setters, the v2 sizes, the scaffold's stubs disabled with InstructionNotBuilt)
  * Sprint:  04 (lane F: slot matrix). Expectations are predictions from the contract and are checked
  *          by tests/brot/slot-matrix.test.ts at integration. The scaffold of Sprints 14–15 (2026-10-13) adds the
  *          five new instructions, disabled until their lanes, and the slot kinds of `ReferralLink` and `SealedFee`.
@@ -94,6 +97,8 @@ export const SPEC: Record<string, Record<string, Slot>> = {
     config: C,
     campaign: { ...CAMP, create: true },
     vault: { ...VAULT, create: true },
+    // Sprint 24: the question marker, created at the PDA of the key the program computes (section 5.9).
+    question: { kind: "scaffold", create: true },
   },
   UserJoinCampaign: {
     baker: { kind: "payer", stranger: "PdaMismatch" },
@@ -112,6 +117,8 @@ export const SPEC: Record<string, Record<string, Slot>> = {
     campaign: CAMP,
     vault: VAULT,
     baker: { kind: "stored", stored: "WrongBaker" },
+    // Sprint 27: the fee vault takes a refunded part's voucher principal.
+    feeVault: FEE,
   },
   SettleCreatorShare: { campaign: CAMP, vault: VAULT, creator: { kind: "stored", stored: "WrongCreator" } },
   CollectFee: { campaign: CAMP, vault: VAULT, feeVault: FEE },
@@ -119,6 +126,8 @@ export const SPEC: Record<string, Record<string, Slot>> = {
   CloseCampaign: {
     campaign: CAMP,
     vault: VAULT,
+    // Sprint 24: the marker the campaign stored, compared by address first (`checks::question_of`).
+    question: { kind: "stored", stored: "PdaMismatch" },
     rentPayer: { kind: "stored", stored: "RentPayerNotStored" },
     feeVault: FEE,
   },
@@ -158,6 +167,112 @@ export const SPEC: Record<string, Record<string, Slot>> = {
   AdminSetRoles: CONFIG_ADMIN,
   AdminSetSwitches: CONFIG_ADMIN,
   AdminSetKindParams: CONFIG_ADMIN,
+  // Sprint 24: the creator's cancel; the canceller signs and is compared with the stored creator (`NotCreator`).
+  CreatorCancelCampaign: { canceller: { kind: "stored", stored: "NotCreator" }, config: C, campaign: CAMP },
+  // Sprint 25: the Levain credits' grant and close, and the two free openings. A first grant creates the record at the
+  // PDA of the creator its arguments name (`canonical_pda`); the close loads the record by the creator it stores.
+  CreditsSet: {
+    authority: { kind: "payer", stranger: "NotCreditsAuthority" },
+    credits: { kind: "scaffold", create: true },
+  },
+  CreditsClose: {
+    authority: { kind: "payer" },
+    credits: { kind: "scaffold" },
+    rentPayer: { kind: "stored", stored: "RentPayerNotStored" },
+  },
+  UserOpenWithCredit: {
+    // A stranger signs with the KOL's record in its slot: the record's PDA is not the stranger's.
+    creator: { kind: "payer", stranger: "PdaMismatch" },
+    config: C,
+    credits: { kind: "scaffold" },
+    campaign: { ...CAMP, create: true },
+    vault: { ...VAULT, create: true },
+    question: { kind: "scaffold", create: true },
+  },
+  HouseOpenCampaign: {
+    opener: { kind: "payer", stranger: "NotHouseOpener" },
+    campaign: { ...CAMP, create: true },
+    vault: { ...VAULT, create: true },
+    question: { kind: "scaffold", create: true },
+  },
+  // Sprint 27: the seeder's entry, a join; the voucher's load, at the PDA of the baker and nonce its arguments name; its
+  // spend, a join that loads the voucher by the baker and nonce it stores; its reclaim, to the loader it stores.
+  SeederJoinCampaign: {
+    seeder: { kind: "payer", stranger: "PdaMismatch" },
+    campaign: CAMP,
+    vault: VAULT,
+    entry: { kind: "entry", create: true },
+    join: { kind: "join", create: true },
+  },
+  VoucherLoad: {
+    loader: { kind: "payer", stranger: "NotVoucherAuthority" },
+    voucher: { kind: "scaffold", create: true },
+  },
+  UserJoinWithVoucher: {
+    baker: { kind: "payer", stranger: "PdaMismatch" },
+    campaign: CAMP,
+    vault: VAULT,
+    entry: { kind: "entry", create: true },
+    join: { kind: "join", create: true },
+    voucher: { kind: "scaffold" },
+    loader: { kind: "stored", stored: "VoucherMismatch" },
+  },
+  VoucherReclaim: {
+    voucher: { kind: "scaffold" },
+    loader: { kind: "stored", stored: "VoucherMismatch" },
+    // Sprint 26 (spec 1.0.5): where every lamport goes once the stored loader no longer holds the role.
+    feeVault: FEE,
+  },
+  // Sprint 26: an added prize, created at the PDA of the campaign and the signer (a stranger signing with the
+  // sponsor's prize in its slot is a wrong address); its settlement, to the sponsor its PrizeSponsor stores.
+  SponsorAddPrize: {
+    sponsor: { kind: "payer", stranger: "PdaMismatch" },
+    campaign: CAMP,
+    vault: VAULT,
+    prizeSponsor: { kind: "scaffold", create: true },
+  },
+  SettleSponsorPrize: {
+    prizeSponsor: { kind: "scaffold" },
+    campaign: CAMP,
+    vault: VAULT,
+    sponsor: { kind: "stored", stored: "PrizeSponsorMismatch" },
+  },
+  // Sprint 29: the USDC mint, set (since Sprint 29b, changed) by the admin, who pays the rent of the fee vault's token
+  // account it creates for that mint.
+  AdminSetUsdc: { admin: { kind: "admin" }, config: C, feeVaultToken: { kind: "scaffold", create: true } },
+  // Sprint 29b: an escrow paid out. The escrow is a PDA the program derives (any other account is PdaMismatch), the
+  // recipient's token account its ATA (any other is TokenAccountMismatch), the fee vault the program's.
+  EscrowRelease: {
+    escrow: { kind: "scaffold", create: true },
+    recipientToken: { kind: "stored", stored: "TokenAccountMismatch" },
+    feeVault: FEE,
+  },
+  // Sprint 30: the Fornada. Its own accounts and tickets are the scaffold's kind (their PDAs derived from their stored
+  // keys); its vault a data-less PDA at its stored bump; a ticket's baker and the close's rent payer are stored keys.
+  FornadaCreate: {
+    opener: { kind: "payer", stranger: "NotHouseOpener" },
+    fornada: { kind: "scaffold", create: true },
+    fornadaVault: { kind: "scaffold", create: true },
+  },
+  FornadaBuyTicket: {
+    baker: { kind: "payer", stranger: "PdaMismatch" },
+    fornada: { kind: "scaffold" },
+    fornadaVault: VAULT,
+    ticket: { kind: "scaffold", create: true },
+  },
+  FornadaSettle: { fornada: { kind: "scaffold" }, fornadaVault: VAULT, feeVault: FEE },
+  FornadaSettleTicket: {
+    ticket: { kind: "scaffold" },
+    fornada: { kind: "stored", stored: "FornadaTicketMismatch" },
+    fornadaVault: VAULT,
+    baker: { kind: "stored", stored: "FornadaTicketMismatch" },
+  },
+  FornadaClose: {
+    fornada: { kind: "scaffold" },
+    fornadaVault: VAULT,
+    rentPayer: { kind: "stored", stored: "RentPayerNotStored" },
+    feeVault: FEE,
+  },
   // Sprint 23's scaffold: each stub's signers pay, its program accounts are their kinds, any other slot is the
   // scaffold's own (the new accounts and the destinations); every case is refused before any check (`DISABLED`).
   ...Object.fromEntries(STUBS.map((s) => [s.name, stubSlots(s.slots)])),
@@ -193,7 +308,14 @@ export const DISTINCT: Record<string, [string, string][]> = {
     ["entry", "vault"],
     ["entry", "campaign"],
   ],
-  SettleEntry: [["baker", "vault"]],
+  SettleEntry: [
+    ["baker", "vault"],
+    // Sprint 27: the fee vault apart from every other writable slot.
+    ["feeVault", "entry"],
+    ["feeVault", "campaign"],
+    ["feeVault", "vault"],
+    ["feeVault", "baker"],
+  ],
   SettleCreatorShare: [["creator", "vault"]],
   CollectFee: [["feeVault", "vault"]],
   SettlePrize: [["recipient", "vault"]],
@@ -202,6 +324,64 @@ export const DISTINCT: Record<string, [string, string][]> = {
     ["feeVault", "vault"],
   ],
   SweepFees: [["feeRecipient", "feeVault"]],
+  // Sprint 24: the cancel checks its two writable slots differ before either is loaded.
+  CreatorCancelCampaign: [["campaign", "config"]],
+  // Sprint 25: the free openings keep the campaign and its vault apart, as the paid one; the close keeps the record
+  // apart from its rent payer.
+  UserOpenWithCredit: [
+    ["campaign", "vault"],
+    ["config", "credits"],
+  ],
+  HouseOpenCampaign: [["campaign", "vault"]],
+  CreditsClose: [["credits", "rentPayer"]],
+  // Sprint 27: the seeder's entry as a join; the voucher's spend as a join, its voucher and loader apart from the join's
+  // slots and from each other (the loader may be the baker); the load and the reclaim keep their two slots apart.
+  SeederJoinCampaign: [
+    ["campaign", "vault"],
+    ["entry", "vault"],
+    ["entry", "campaign"],
+  ],
+  UserJoinWithVoucher: [
+    ["campaign", "vault"],
+    ["entry", "vault"],
+    ["entry", "campaign"],
+    ["voucher", "campaign"],
+    ["voucher", "vault"],
+    ["voucher", "entry"],
+    ["voucher", "join"],
+    ["voucher", "baker"],
+    ["voucher", "loader"],
+    ["loader", "campaign"],
+    ["loader", "vault"],
+    ["loader", "entry"],
+    ["loader", "join"],
+  ],
+  VoucherLoad: [["loader", "voucher"]],
+  // Sprint 29: the admin pays the new token account's rent, apart from it.
+  AdminSetUsdc: [["admin", "feeVaultToken"]],
+  // Sprint 29b: the escrow apart from the recipient's ATA and from the fee vault, which takes its rent.
+  EscrowRelease: [
+    ["escrow", "recipientToken"],
+    ["escrow", "feeVault"],
+  ],
+  VoucherReclaim: [
+    ["voucher", "loader"],
+    ["voucher", "feeVault"],
+  ],
+  // Sprint 26: the add keeps the campaign, its vault and the new prize apart, and the paying sponsor from the vault
+  // and the prize; the settlement keeps the prize apart from every other writable slot.
+  SponsorAddPrize: [
+    ["campaign", "vault"],
+    ["prizeSponsor", "vault"],
+    ["prizeSponsor", "campaign"],
+    ["sponsor", "vault"],
+    ["sponsor", "prizeSponsor"],
+  ],
+  SettleSponsorPrize: [
+    ["campaign", "prizeSponsor"],
+    ["vault", "prizeSponsor"],
+    ["sponsor", "prizeSponsor"],
+  ],
   // Sprint 16 (G-16): each Join slot apart from the three named writable slots, before any load.
   TallyLateJoins: [
     ["join", "campaign"],
@@ -233,6 +413,14 @@ export const DISTINCT: Record<string, [string, string][]> = {
     ["sponsor", "sealedFee"],
     ["feeVault", "sealedFee"],
   ],
+  // Sprint 30: the Fornada keeps its account apart from its vault, and a ticket apart from both.
+  FornadaCreate: [["fornada", "fornadaVault"]],
+  FornadaBuyTicket: [
+    ["fornada", "fornadaVault"],
+    ["ticket", "fornada"],
+    ["ticket", "fornadaVault"],
+  ],
+  FornadaSettle: [["fornadaVault", "feeVault"]],
 };
 
 /**
@@ -241,6 +429,10 @@ export const DISTINCT: Record<string, [string, string][]> = {
  * the instruction. Key: `instruction|category|slot|detail`, detail `Type` for a type case, `with<i>` for an alias.
  */
 export const OVERRIDES: Record<string, { expect: string; why: string }> = {
+  "AdminSetUsdc|stranger|admin": {
+    expect: "NotAdmin",
+    why: "the admin pays the token account rent, so its slot is writable; a stranger signing is not the admin (Sprint 29)",
+  },
   "UserJoinCampaign|type|entry|Config": {
     expect: "WrongLength",
     why: "length is checked before the PDA (owner, length, tag, PDA)",
@@ -329,6 +521,10 @@ export const OVERRIDES: Record<string, { expect: string; why: string }> = {
     expect: "PdaMismatch",
     why: "the fee vault's address is checked before distinct",
   },
+  "CloseCampaign|alias|feeVault|with2": {
+    expect: "PdaMismatch",
+    why: "the marker is the program's, so the fee vault's owner passes and its address does not (Sprint 24)",
+  },
   "SweepFees|alias|feeRecipient|with1": {
     expect: "FeeRecipientMismatch",
     why: "the stored fee recipient is checked before distinct",
@@ -353,6 +549,67 @@ export const OVERRIDES: Record<string, { expect: string; why: string }> = {
   },
   "SettleSealedFee|type|campaign|Entry": { expect: "SealedFeeMismatch", why: "as above" },
   "SettleSealedFee|type|campaign|Join": { expect: "SealedFeeMismatch", why: "as above" },
+  // Sprint 25: an account the program does not own in the credit opening's record slot is no record (`NoCredit`, the
+  // whitelist's gate, `checks::credit_record_exists`), before any byte of it is read.
+  "UserOpenWithCredit|stranger|credits": { expect: "NoCredit", why: "a system-owned empty account is no record" },
+  "UserOpenWithCredit|type|credits|Token": { expect: "NoCredit", why: "a token account is not the program's" },
+  "UserOpenWithCredit|alias|credits|with0": { expect: "NoCredit", why: "the creator's wallet is not the program's" },
+  // Sprint 27: SeederJoinCampaign loads its Entry and checks its Join slot as the user's join does.
+  "SeederJoinCampaign|type|entry|Config": { expect: "WrongLength", why: "length is checked before the PDA" },
+  "SeederJoinCampaign|type|entry|Campaign": { expect: "WrongLength", why: "length is checked before the PDA" },
+  "SeederJoinCampaign|type|entry|Join": { expect: "WrongLength", why: "length is checked before the PDA" },
+  "SeederJoinCampaign|alias|join|with0": { expect: "DuplicateAccount", why: "check_join_slot before any load" },
+  "SeederJoinCampaign|alias|join|with2": { expect: "DuplicateAccount", why: "check_join_slot before any load" },
+  "SeederJoinCampaign|alias|join|with3": { expect: "DuplicateAccount", why: "check_join_slot before any load" },
+  "SeederJoinCampaign|alias|join|with4": { expect: "DuplicateAccount", why: "check_join_slot before any load" },
+  // Sprint 27: UserJoinWithVoucher loads its Entry and checks its Join slot as the user's join does.
+  "UserJoinWithVoucher|type|entry|Config": { expect: "WrongLength", why: "length is checked before the PDA" },
+  "UserJoinWithVoucher|type|entry|Campaign": { expect: "WrongLength", why: "length is checked before the PDA" },
+  "UserJoinWithVoucher|type|entry|Join": { expect: "WrongLength", why: "length is checked before the PDA" },
+  "UserJoinWithVoucher|alias|join|with0": { expect: "DuplicateAccount", why: "check_join_slot before any load" },
+  "UserJoinWithVoucher|alias|join|with2": { expect: "DuplicateAccount", why: "check_join_slot before any load" },
+  "UserJoinWithVoucher|alias|join|with3": { expect: "DuplicateAccount", why: "check_join_slot before any load" },
+  "UserJoinWithVoucher|alias|join|with4": { expect: "DuplicateAccount", why: "check_join_slot before any load" },
+  // The voucher is loaded by the baker it stores, before the baker's Entry: a stranger signing is not that baker.
+  "UserJoinWithVoucher|stranger|baker": {
+    expect: "VoucherMismatch",
+    why: "the voucher's stored baker, before the Entry",
+  },
+  // Sprint 26: a system-owned empty PrizeSponsor was closed by an earlier settlement; a campaign the program owns is
+  // compared with the prize's stored one before it is loaded (as settle_sealed_fee).
+  "SettleSponsorPrize|stranger|prizeSponsor": {
+    expect: "AlreadySettled",
+    why: "a system-owned empty account is a PrizeSponsor an earlier call closed",
+  },
+  "SettleSponsorPrize|type|campaign|Config": {
+    expect: "PrizeSponsorMismatch",
+    why: "the prize's stored campaign is compared before the campaign's length (as settle_sealed_fee)",
+  },
+  "SettleSponsorPrize|type|campaign|Entry": { expect: "PrizeSponsorMismatch", why: "as above" },
+  // Sprint 30: the Fornada's vault and the fee vault are owned by the program, so an account of the program in either
+  // slot is a wrong address; a system-owned empty ticket or Fornada was closed by an earlier call.
+  "FornadaSettle|alias|fornadaVault|with0": { expect: "PdaMismatch", why: "the vault is checked at its stored bump" },
+  "FornadaSettle|alias|feeVault|with0": { expect: "PdaMismatch", why: "the fee vault's canonical address" },
+  "FornadaSettle|alias|feeVault|with1": {
+    expect: "PdaMismatch",
+    why: "the fee vault's address is checked before the two vaults are compared",
+  },
+  "FornadaSettleTicket|stranger|ticket": {
+    expect: "AlreadySettled",
+    why: "a system-owned empty account is a ticket an earlier settlement closed",
+  },
+  "FornadaSettleTicket|alias|fornadaVault|with0": {
+    expect: "DuplicateAccount",
+    why: "the vault is kept apart from the ticket before the Fornada is loaded",
+  },
+  "FornadaSettleTicket|alias|fornadaVault|with1": { expect: "PdaMismatch", why: "the vault at its stored bump" },
+  "FornadaClose|stranger|fornada": {
+    expect: "AlreadyClosed",
+    why: "a system-owned empty account is a Fornada an earlier close closed",
+  },
+  "FornadaClose|alias|fornadaVault|with0": { expect: "PdaMismatch", why: "the vault at its stored bump" },
+  "FornadaClose|alias|feeVault|with0": { expect: "PdaMismatch", why: "the fee vault's canonical address" },
+  "SettleSponsorPrize|type|campaign|Join": { expect: "PrizeSponsorMismatch", why: "as above" },
 };
 
 export const overrideOf = (key: string, generic: string) => OVERRIDES[key]?.expect ?? generic;

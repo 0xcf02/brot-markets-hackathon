@@ -9,10 +9,14 @@
  *          Since slice 3, the home page's order (`/api/v1/ranking`); a campaign's activity and chance and a wallet's
  *          entries come in pages, each answer with `next_before` (the `?before=` of the page before it, or null on the
  *          last page): a campaign's lists by `seq`, a wallet's rows by its first entry's place in the chain.
- * Version: 0.3.0 (the pages' `next_before`; 0.2.0, the ranking)
- * Sprint:  08 (indexer, API, relay and points), slices 2 and 3
+ *          Since v5 (Sprint 31), each entry's flags (sponsor, sealed, seeder, voucher, Turbo, house) and the settlement roles
+ *          of a co-creator and a sponsor, added; the openings' labels for the read API are in indexer-openings.ts.
+ * Version: 0.4.0 (Sprint 31: the v5 flags and roles, added; 0.3.0, the pages' `next_before`; 0.2.0, the ranking)
+ * Sprint:  08 (indexer, API, relay and points), slices 2 and 3; 31 (indexer v3)
  */
 import { z } from "zod";
+
+import { CurrencyNameSchema } from "./indexer-usdc";
 
 const Lamports = z.string().regex(/^\d+$/, "lamports as a decimal string");
 const Count = z.string().regex(/^\d+$/, "a whole number as a decimal string");
@@ -39,6 +43,19 @@ export const EntryItemSchema = z.object({
   is_creator: z.boolean(),
   pool_yes_after: Lamports,
   pool_no_after: Lamports,
+  /** Since v5 (Sprint 31): a sponsor of this campaign entered (a third-party prize's; the creator's own aside). */
+  is_sponsor: z.boolean(),
+  /** A sealed entry's maker entered (its own flag, never `is_sponsor`). */
+  is_sealed: z.boolean(),
+  /** A seeder's join (the program's SEEDER flag). */
+  is_seeder: z.boolean(),
+  /** A voucher's join: the whole amount came from a voucher. */
+  is_voucher: z.boolean(),
+  /** The join paid a Turbo surcharge, `turbo_amount`, on top of `amount`. */
+  is_turbo: z.boolean(),
+  turbo_amount: Lamports,
+  /** A house key entered: a team key or the house opener at that join. */
+  is_house: z.boolean(),
 });
 
 export const SettlementItemSchema = z.object({
@@ -46,10 +63,14 @@ export const SettlementItemSchema = z.object({
   ...Placed,
   seq: Count,
   recipient: Address,
-  role: z.enum(["baker", "creator", "opener"]),
-  /** Lamports that reached the recipient's wallet. */
+  /** Since v5 (Sprint 31): a co-creator's part (V1) and a sponsor's prize returned. */
+  role: z.enum(["baker", "creator", "opener", "co_creator", "sponsor"]),
+  /** Lamports that reached the recipient's wallet (token units in a USDC campaign, Sprint 37). */
   paid: Lamports,
   mode: z.string().nullable(),
+  /** Sprint 37: a USDC payout's destination (`ata`, `escrow`) and token account; absent in SOL. */
+  destination: z.string().optional(),
+  token_account: Address.nullable().optional(),
 });
 
 /** Any other event of the campaign (`CampaignOpened`, `CampaignResolved`, `CampaignFinalized`…), by name. */
@@ -81,6 +102,8 @@ export const CampaignActivitySchema = z.object({
   ...Fresh,
   campaign: Address,
   opening: Opening,
+  /** Sprint 37: the unit of every amount on the page (`Sol` lamports, `Usdc` token units). */
+  currency: CurrencyNameSchema.optional(),
   items: z.array(ActivityItemSchema),
   next_before: SeqCursor,
 });

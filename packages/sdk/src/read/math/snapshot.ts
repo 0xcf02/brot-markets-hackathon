@@ -3,12 +3,14 @@
  *          (the mode, the house fee, the creator share, `distributable`, what Brot keeps and what goes
  *          back to the opener), with the Economic Viability Rule. Mirrors
  *          programs/brot-markets/src/math/snapshot.rs (TP 3.4.16, 3.4.18; P-1, P-2, P-4, I12).
- * Version: 0.1.0
- * Sprint:  05 (SDK: the math mirror)
+ * Version: 0.2.1 (Sprint 35's fix round: a void decides the opening fee by its cause even with no entry, F-02; 0.2.0,
+ *          Sprint 26: the added prizes' pot parts, `sponsorPrize`, inside R in a `Split`; spec 1.0.5 I3′)
+ * Sprint:  05 (SDK: the math mirror); 26; 35
  *
  * Mode: a void, or a pot with no entry at all, is `Refund`; a pot with entries on one side only, or
  * whose losing side cannot pay the fees taken from it, is `OneSided`; otherwise `Split`. The totals
- * exclude the late entries, which come back whole.
+ * exclude the late entries, which come back whole. The added prizes' pot parts change only a `Split`'s
+ * `distributable`; outside one, `settle_sponsor_prize` returns them, so no other field reads them.
  */
 import { SettleMode } from "../../idl/generated/types";
 import { houseFee } from "./fees";
@@ -31,6 +33,8 @@ export type SnapshotInput = {
   lateNo: bigint;
   prize: bigint;
   openingFee: bigint;
+  /** The added prizes' pot parts (`sponsor_prize_lamports`, Sprint 26): inside R in a `Split`. Omitted: none. */
+  sponsorPrize?: bigint;
   feeBps: number;
   oneSidedFeeBps: number;
   creatorShareBps: number;
@@ -91,7 +95,9 @@ function split(input: SnapshotInput, late: bigint, winning: bigint, losing: bigi
   const share = input.creatorIsTeam
     ? { fromPot: 0n, fromFee: 0n }
     : creatorShare(winning, losing, input.prize, fee, input.creatorShareBps);
-  const pool = distributable(winning, losing, input.prize, fee, share.fromPot);
+  // R is the prize and the added prizes' pot parts (spec 1.0.5 I3′).
+  const prize = toU64(input.prize + (input.sponsorPrize ?? 0n));
+  const pool = distributable(winning, losing, prize, fee, share.fromPot);
   const brotKeeps = toU64(toU64(fee - share.fromFee) + input.openingFee);
   return {
     mode: SettleMode.Split,
@@ -114,18 +120,20 @@ function split(input: SnapshotInput, late: bigint, winning: bigint, losing: bigi
  */
 export function snapshot(input: SnapshotInput): Snapshot {
   const { yesTotal, noTotal, lateYes, lateNo, prize, openingFee } = input;
-  [yesTotal, noTotal, lateYes, lateNo, prize, openingFee].forEach((value) => argU64(value, "amount"));
+  const amounts = [yesTotal, noTotal, lateYes, lateNo, prize, openingFee, input.sponsorPrize ?? 0n];
+  amounts.forEach((value) => argU64(value, "amount"));
   checkedBps(argU16(input.feeBps, "feeBps"));
   checkedBps(argU16(input.oneSidedFeeBps, "oneSidedFeeBps"));
   checkedBps(argU16(input.creatorShareBps, "creatorShareBps"));
   const late = toU64(lateYes + lateNo);
   const entries = toU64(yesTotal + noTotal);
-  // The no-entry rule (answer 8) is for a campaign with no entry at all; a late-only pot follows its verdict.
-  if (entries === 0n && late === 0n) return refundWith(SettleMode.Refund, late, keptOpeningReturn(prize, openingFee));
   const { verdict } = input;
+  // A void sends the opening fee where its cause does, a pot with no entry included (spec I5′; Sprint 35, F-02).
   if (verdict.kind === "Void") {
     return refundWith(SettleMode.Refund, late, voidReturn(verdict.voidClass, prize, openingFee));
   }
+  // The no-entry rule (answer 8) is for a YES or NO with no entry at all; a late-only pot follows its verdict.
+  if (entries === 0n && late === 0n) return refundWith(SettleMode.Refund, late, keptOpeningReturn(prize, openingFee));
   const [winning, losing] = verdict.kind === "Yes" ? [yesTotal, noTotal] : [noTotal, yesTotal];
   if (winning === 0n || losing === 0n || !splitIsViable(input, winning, losing)) {
     const oneSided = refundWith(SettleMode.OneSided, late, keptOpeningReturn(prize, openingFee));

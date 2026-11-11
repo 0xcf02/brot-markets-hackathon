@@ -2,14 +2,16 @@
  * Purpose: the world of the randomized test: a seeded generator, the wallets, the price accounts the
  *          operations refresh, the reference model of every campaign and of every referral link, and the chain
  *          view the invariant checks read. Operations live in invariant-ops.ts and the files it dispatches to.
- * Version: 0.1.2 (Sprint 14: the referees and their links, cached addresses, the config read once per check; the
- *          event-field checks, moved from invariant-contest.ts for D2; Sprint 15: a SealedFee's rent and address)
- * Sprint:  04 (contract freeze, lane E); 14 (lane INV14); 15 (lane INV15, with Sprint 14 in one branch)
+ * Version: 0.1.3 (Sprint 25: the house opener, the credits authority, the KOLs and their records; 0.1.2, Sprint 14:
+ *          the referees and their links, cached addresses, the config read once per check; the event-field checks;
+ *          Sprint 15: a SealedFee's rent and address)
+ * Sprint:  04 (contract freeze, lane E); 14 (lane INV14); 15 (lane INV15, with Sprint 14 in one branch); 25
  */
 import { type Address, type KeyPairSigner, type Instruction } from "@solana/kit";
 
 import { BTC_PRICE, DEFAULT_PARAMS, initConfig, setTeam, SOL_PRICE } from "./flows";
 import { SOL_CONF } from "./opening";
+import { harnessRoles, type ModelCredits } from "./invariant-credits";
 import type { ModelCampaign } from "./invariant-model";
 import { layoutSize } from "./layouts";
 import * as P from "./program";
@@ -17,6 +19,7 @@ import type { BrotErrorName } from "./errors";
 import { balance, createWorld, fundedWallet, now, rentFor, setPriceAccount, type Event, type World } from "./setup";
 import { CAMPAIGN, ENTRY, JOIN } from "./structs";
 import { REFERRAL_LINK, SEALED_FEE } from "./structs-14-15";
+import { OPENING_CREDITS } from "./structs-v5";
 
 /** A seeded generator (mulberry32): the same seed gives the same operations on every machine. */
 export function seededRandom(seed: number) {
@@ -68,9 +71,17 @@ export type Harness = {
   bakers: KeyPairSigner[];
   /** The wallets that link a referrer (Sprint 14): the bakers and four more. */
   referees: KeyPairSigner[];
+  /** Sprint 25: the house opener, the credits authority, the KOLs, each KOL's record in the model and its address. */
+  opener: KeyPairSigner;
+  authority: KeyPairSigner;
+  kols: KeyPairSigner[];
+  credits: Map<string, ModelCredits>;
+  creditsAt: Map<string, Address>;
   sink: Address;
   camps: ModelCampaign[];
   addrs: { campaign: Address; vault: Address }[];
+  /** The question keys (hex) whose marker lives, by campaign index (I19, Sprint 24). */
+  questions: Map<string, number>;
   /** Each referee's link once made, and the SOL sent by hand to a link address not yet made. */
   links: Map<string, ModelLink>;
   linkFunds: Map<string, bigint>;
@@ -78,9 +89,9 @@ export type Harness = {
   max: number;
   feeVault: Address;
   feeVaultModel: bigint;
-  /** Rent of the 512-byte campaign, of the data-less vault, of an Entry, of a data-less wallet (the reserve), of a
-   *  Join, of a ReferralLink and of a sponsor's SealedFee (Sprint 15). */
-  rent: { campaign: bigint; vault: bigint; entry: bigint; wallet: bigint; join: bigint; link: bigint; sealed: bigint };
+  /** Rent of the campaign, of the data-less vault, of an Entry, of a data-less wallet (the reserve), of a Join, of a
+   *  ReferralLink, of a sponsor's SealedFee (Sprint 15), of a QuestionMarker (Sprint 24), of an OpeningCredits (25). */
+  rent: Record<"campaign" | "vault" | "entry" | "wallet" | "join" | "link" | "sealed" | "question" | "credits", bigint>;
   drained: Set<string>;
   nextId: bigint;
   trace: string[];
@@ -94,7 +105,10 @@ export type Harness = {
 
 export const MAX_OPEN = 6;
 
-/** A world with the founder's config (a small valve, so the refusal is reachable), 2 team keys, 3 creators, 6 bakers. */
+/**
+ * A world with the founder's config, 2 team keys, 3 creators, 6 bakers; `max_open_campaigns` set small, so the run
+ * shows openings go on past it (no limit since 2026-10-26).
+ */
 export async function makeHarness(): Promise<Harness> {
   const w = await createWorld();
   const { admin } = await initConfig(w, { ...DEFAULT_PARAMS, max_open_campaigns: MAX_OPEN });
@@ -104,6 +118,7 @@ export async function makeHarness(): Promise<Harness> {
   const bakers = await Promise.all([1, 2, 3, 4, 5, 6].map(() => fundedWallet(w, 500n)));
   const sink = (await fundedWallet(w, 1n)).address;
   const others = await Promise.all([1, 2, 3, 4].map(() => fundedWallet(w, 10n)));
+  const roles = await harnessRoles(w, admin, bank.address);
   const feeVault = await P.feeVaultPda();
   const rent = {
     campaign: rentFor(w, layoutSize(CAMPAIGN)),
@@ -113,6 +128,8 @@ export async function makeHarness(): Promise<Harness> {
     wallet: rentFor(w, 0),
     link: rentFor(w, layoutSize(REFERRAL_LINK)),
     sealed: rentFor(w, layoutSize(SEALED_FEE)),
+    question: rentFor(w, 80),
+    credits: rentFor(w, layoutSize(OPENING_CREDITS)),
   };
   const feeVaultModel = balance(w, feeVault);
   refreshBase(w);
@@ -125,9 +142,11 @@ export async function makeHarness(): Promise<Harness> {
     creators,
     bakers,
     referees: [...bakers, ...others],
+    ...roles,
     sink,
     camps: [],
     addrs: [],
+    questions: new Map(),
     links: new Map(),
     linkFunds: new Map(),
     paused: false,

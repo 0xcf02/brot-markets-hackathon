@@ -19,6 +19,7 @@ const PRETZEL = { url: "http://127.0.0.1:4300", token: TOKEN };
 const S: AdminSettings = {
   ...{ secret: "s".repeat(48), origin: "https://brot.markets", secure: true, basePath: "/dev0x", chain: "devnet" },
   ...{ indexer: null, bot: null, brioche: null, pretzel: PRETZEL, vitrine: null, roles: new Map([[WALLET, "CEO"]]) },
+  ledger: null,
 };
 const KEY = ["example", "provider", "key", "0123456789"].join("-");
 const ADD = { provider: "openai", label: "Lucas images", key: KEY, budget: 50 };

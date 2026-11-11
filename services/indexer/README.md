@@ -1,9 +1,78 @@
-# services/indexer — the indexer (Sprint 08, slices 1 to 3)
+# services/indexer — the indexer (Sprint 08, slices 1 to 3; schema 3 for v5, Sprint 31; schema 4, Sprint 33; schema 5, Sprint 37)
 
 A copy of what the program did, in one SQLite file the indexer can rebuild from the chain (TP §4, Appendix B; proposal
 §2.7), plus one evidence table that it cannot rebuild (`feed_history`). It reads only the chain and stores nothing about
-a visitor. It serves five read routes over the file, ranks the home page, computes the points and the KPIs, writes the
-partner report, and raises one alert. Nothing it stores decides money (K-05).
+a visitor. It serves five read routes over the file (and one for the read API alone), ranks the home page, computes the
+points and the KPIs, writes the partner report, and raises one alert. Nothing it stores decides money (K-05).
+
+## Schema 3 and 4: the v5 program (Sprints 31 and 33)
+
+The v5 program has a new id (`6RQ6…oEqt`, from the SDK), so its indexer starts a **fresh file**: a file carries its
+schema version (`PRAGMA user_version` 3) and, in `meta`, the program id it was built from; a schema-2 file or one built
+from another program is refused ("rebuild the file", "start a new file"), never migrated. Since Sprint 32, `meta` also
+records the genesis hash of the RPC the file is built from, at the indexer's first start and at a rebuild, and a file
+another cluster built is refused: the program has one id on every cluster, so only this tells a devnet file from a
+mainnet one; the ledger's statements carry it to the payout pipeline, which refuses another cluster's. Schema 4 (Sprint
+33, a fresh file) splits a settled prize's return into the pot part and Brot's part (`sponsor_brot_returned` on the
+campaign, `brot_returned` on the prize). What schema 3 adds (V5-PROGRAM-SPEC 1.0 §3, §6, §9.5), every row rebuildable
+from the chain:
+
+- **Every v5 event** (discriminators 23 to 30) is stored and revived through the SDK's table. An event that belongs to a
+  record rather than a campaign names it in `events.subject`: a `CreditsSet` or `CreditsClosed` its creator, a voucher's
+  three events the voucher.
+- **`campaigns`** gains the opening's terms (origin, tier, currency, the review window and contest stages, the Turbo and
+  sponsor rates, the seeder window, the credit, the question) and the totals its events carry (the sponsor prizes' pot and
+  Brot's parts and what was returned, seeders, Turbo and voucher principal by side, the late totals, finalize's Turbo
+  snapshot, the Turbo paid out, the voucher principal sent to the fee vault, `FeeCollected`'s parts, a creator's cancel).
+  A `CampaignCancelled` makes the row Settled, Void for `CreatorCancelled`, refunded.
+- **`entries`**, one per join (`EntryAdded` and `VoucherUsed`), with the program's flags (TURBO, SEEDER, VOUCHER,
+  PRICE_MISSING), the Turbo, the USD value and its price time, and who joined: the creator's own wallet (`is_creator`), a
+  sponsor of this campaign (`is_sponsor`: a wallet that added a prize to it, the creator's own prize aside, or made a
+  sealed entry in it; spec §5.5 [FD 2026-10-24]), a house key (`is_house`: a team key or the house opener at that join,
+  from the last `ConfigChanged` before it; an interpretation, listed in the sprint's open questions), and whether the
+  join was late (only on a YES price result, at or after the proof's publish time, read from the block time).
+- **`settlements`** gains the sponsor's returned prize and a co-creator's part (V1), keyed by role, and each baker's
+  Turbo and voucher principal.
+- **`sponsor_prizes`** (one per added prize), **`credits`** (each creator's credits after its last grant or close),
+  **`vouchers`** (one generation per load: loaded, spent or reclaimed).
+- **`crumbs_inputs`**, the Crumbs inputs (spec §5.8, §9.3): per baker and opening finalized as a Split, the on-time losing
+  lamports it paid itself and their `usd_micros` as the program recorded them; late, seeder and voucher-funded joins
+  summed apart; the joins with PRICE_MISSING counted apart, for the ledger service's price ledger to value
+  (`services/ledger`). A baker whose late joins, read from block times, differ from the program's `LateTallied` totals
+  is held with the reason. No route serves these rows, and no Crumbs balance lives here: a balance is shown to its owner
+  only (Sprint 32, in the ledger service).
+
+The public routes add each entry's v5 flags and the new settlement roles, never a USD value. `GET
+/api/v1/openings?closed=&limit=&offset=` (1 to 1,000, 500 by default) lists each opening with the team label decided at
+its `CampaignOpened` (team-at.ts); the read API reads it to label its campaigns and does not forward it.
+
+## Schema 5: USDC (Sprint 37, behind the switch)
+
+The USDC switch is off in every build that ships; these rows exist only for a campaign or voucher in USDC. Schema 5
+refuses a schema-4 file: **rebuild the file** (`src/rebuild.ts`) when this version is deployed. `PayoutReserved` (40),
+`TokenFeesSwept` (41) and `EscrowReleased` (42) are stored and revived through the SDK's decoder like every event, and
+`token-moves.ts` reads each transaction's own token transfers, since the payout events name no destination:
+
+- `token_payouts`: one row per USDC payout part (keyed as its event plus the role), with where it went: the recipient's
+  ATA, its escrow `["escrow", source, recipient, mint]` (each matched by address to the `TransferChecked` the program
+  made inside that instruction), or `reserved` (a `PayoutReserved`, nothing moved);
+- `escrow_releases`: one per `EscrowReleased`; an escrow still owes the units moved into it since its last release;
+- `voucher_tokens`, and `vouchers.currency` and `mint`: a voucher loaded in USDC, by the transfer into its token vault.
+
+Routes: `/api/v1/campaigns/:address/payouts?opening=&limit=&offset=` (an opening's token payouts and its `currency`),
+`/api/v1/wallets/:address/escrows?limit=&offset=` (forwarded by the read API) and `/api/v1/escrows?limit=&offset=`
+(every escrow still owed, for the keeper's releases; not forwarded). A campaign's `/activity` now names its
+`currency` (`Sol` or `Usdc`: the unit of its amounts), and a USDC settlement item its `destination` and
+`token_account`; the wallet route stays Sprint 08's, unchanged. Amounts there are token units (6 decimals), never
+lamports.
+
+Since the fix round: a payout's destination comes only from a transfer this program made from the payout source's
+token vault, inside its instruction, before its event (a wrapping program's transfers are ignored); an entry's part
+includes its Turbo; a payout keeps one `reserved` row, the latest, gone once it lands. **Every lamport total counts SOL
+only** [FD 2026-10-31, Ronaldo; to review with the partners]: the admin metrics and panel, the series, the rankings,
+pending fees, the KPIs, the partners' totals and the referral's joins leave a USDC campaign out, and list it apart
+(`usdc` in the admin metrics and the KPIs, `volume_usdc` in a partner's totals) once one exists. The ledger's BD
+statement holds a USDC campaign apart, in no volume and no commission (`USDC_HELD`).
 
 ## What it does
 
@@ -38,13 +107,13 @@ partner report, and raises one alert. Nothing it stores decides money (K-05).
 On `INDEXER_API_HOST:INDEXER_API_PORT` (loopback only, port 4201; TP §3.5), all GET, each answer shaped by its schema in
 `@brot/sdk/schemas` (`indexer.ts`) and carrying `as_of_slot` (the last slot read in full) and `chain_time`:
 
-| Route | Returns |
-|---|---|
+| Route                                                | Returns                                                                                      |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | `/api/v1/campaigns/:address/activity?limit=&before=` | Every entry, settlement and other event of one opening, in its `seq` order, a page at a time |
-| `/api/v1/campaigns/:address/chance?limit=&before=` | The YES/NO split after each entry, in basis points, a page at a time |
-| `/api/v1/activity?limit=` | The newest entries across campaigns (20, or 1 to 100) |
-| `/api/v1/wallets/:address/entries?limit=&before=` | One wallet's entries, one row per opening, with what reached it as a baker, a page at a time |
-| `/api/v1/ranking?listed=&limit=&offset=` | The live openings in the home page's order: address, opening, id, rank, listed |
+| `/api/v1/campaigns/:address/chance?limit=&before=`   | The YES/NO split after each entry, in basis points, a page at a time                         |
+| `/api/v1/activity?limit=`                            | The newest entries across campaigns (20, or 1 to 100)                                        |
+| `/api/v1/wallets/:address/entries?limit=&before=`    | One wallet's entries, one row per opening, with what reached it as a baker, a page at a time |
+| `/api/v1/ranking?listed=&limit=&offset=`             | The live openings in the home page's order: address, opening, id, rank, listed               |
 
 A campaign route takes the latest opening at the address unless `?opening=` names one. The three paged lists answer at
 most `limit` items (100 by default, 1 to 500, well under the read API's 1 MB cap), the newest first: a campaign's by
@@ -79,30 +148,46 @@ file made by `VACUUM INTO`, with `feed_history`; the nightly timer and the copy 
 One JSON line on the journal per alert, in the keeper's shape (`event: "alert"`, `kind`, `key`, `transports:
 "journal"`), until the email provider is decided (D4).
 
-**`creator_own_entry`: entrada da própria carteira do criador.** *O que significa:* quem abriu a campanha entrou nela,
+**`creator_own_entry`: entrada da própria carteira do criador.** _O que significa:_ quem abriu a campanha entrou nela,
 e o resultado dela pode ser controlado por quem abriu (queima, trava, stake ou graduação de curva; nunca preço),
 enquanto o resultado não é final. O site já mostra o aviso nessas campanhas (BR-26) e a carteira dele não pontua (3a).
-*Quem age:* o CTO, ou o revisor do dia. *Como:* abra a campanha pelo endereço (`campaign`) e a transação
+_Quem age:_ o CTO, ou o revisor do dia. _Como:_ abra a campanha pelo endereço (`campaign`) e a transação
 (`signature`); veja o tamanho da entrada (`lamports`) e o lado (`side`) contra o pote. Se a entrada indica que o
 criador vai mexer na conta medida para ganhar, registre e acompanhe a resolução na janela de revisão; anular é
-decisão do time pelas regras da janela (TP §3.4.7), nunca automática. *Prazo:* olhar no mesmo dia; antes do fim da
+decisão do time pelas regras da janela (TP §3.4.7), nunca automática. _Prazo:_ olhar no mesmo dia; antes do fim da
 janela de revisão, se a campanha já estiver em revisão.
+
+**`switch_changed`: a switch of the config was flipped** (Sprint 37, lane s37c; `src/switch-alerts.ts`). _What it
+means:_ a `ConfigChanged`, whatever change it names, moved at least one bit of `features_enabled` or `kinds_enabled`
+against the config the previous config event left (`ConfigInitialized` seeds the first). The line names
+`features_on`, `features_off`, `kinds_on` and `kinds_off` by name, both masks before and after, the `signature`, the
+`slot`, and `runbooks`: the runbook of every switch that moved (`deploy/vps/runbooks/switch-*.md`). A change that
+moves no bit raises nothing. _Who acts, how, by when:_ the runbook it names, "When the alert fires": a flip nobody
+planned is an incident within the hour.
+
+**`voucher_reclaimed_off`: a voucher went back to its loader while VOUCHER was off** (Sprint 37 lane s37c's fix round;
+`src/voucher-alerts.ts`). Its baker could not spend it, and the Crumbs it paid are not refunded. The line names the
+`voucher`, its `amount`, the `signature` and the `slot`, never the baker. _Who acts, how, by when:_
+`deploy/vps/runbooks/voucher-reclaimed-off.md`.
+
+Both config alerts judge only events the file did not hold when the indexer started; on a new or rebuilt file, only
+events at most 15 minutes older than the start (`src/config-watch.ts`), so a rebuild raises no past flip again.
 
 ## Tables
 
-| Table | Holds |
-|---|---|
-| `signatures` | Every listed signature: slot, place in the chain, failed or not, `pending`, `done` or `skipped` |
-| `events` | Every event: key, slot, place, block time, name, campaign, opening, `seq`, JSON payload and its own bytes |
-| `campaigns` | One row per opening of a campaign address: terms, status, pools, times, and the ranking's `rank` and `listed` |
-| `entries` | Every `EntryAdded`, with the creator's own wallet flagged (`is_creator`) and both pools after it |
-| `settlements` | Every payout that reached a wallet: a baker's, the creator's share, the prize back to whoever opened |
-| `points` | Devnet points per wallet, with the campaigns entered and decided |
-| `checkpoints` | The newest signature listed for the program |
-| `feed_history` | Evidence (A-4), not rebuildable: each publish time of each watched sponsored feed |
-| `referrals` | One row per `ReferralLinked`: the link, its status against the referee's first entry, the window, the rebate, what it earned its referrer |
-| `referral_entries` | One row per opening an active referee entered: the basis of its winning entry, checked against the snapshot, and its state |
-| `tx_positions` | A transaction's index in its block, read only for a slot where a referee's link and first entry share a slot |
+| Table              | Holds                                                                                                                                     |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `signatures`       | Every listed signature: slot, place in the chain, failed or not, `pending`, `done` or `skipped`                                           |
+| `events`           | Every event: key, slot, place, block time, name, campaign, opening, `seq`, JSON payload and its own bytes                                 |
+| `campaigns`        | One row per opening of a campaign address: terms, status, pools, times, and the ranking's `rank` and `listed`                             |
+| `entries`          | Every `EntryAdded`, with the creator's own wallet flagged (`is_creator`) and both pools after it                                          |
+| `settlements`      | Every payout that reached a wallet: a baker's, the creator's share, the prize back to whoever opened                                      |
+| `points`           | Devnet points per wallet, with the campaigns entered and decided                                                                          |
+| `checkpoints`      | The newest signature listed for the program                                                                                               |
+| `feed_history`     | Evidence (A-4), not rebuildable: each publish time of each watched sponsored feed                                                         |
+| `referrals`        | One row per `ReferralLinked`: the link, its status against the referee's first entry, the window, the rebate, what it earned its referrer |
+| `referral_entries` | One row per opening an active referee entered: the basis of its winning entry, checked against the snapshot, and its state                |
+| `tx_positions`     | A transaction's index in its block, read only for a slot where a referee's link and first entry share a slot                              |
 
 A file carries its schema version in `PRAGMA user_version`; a file of another version is refused, never migrated:
 rebuild it. **Points and the faucet:** many wallets can inflate the ranking, and the brake is the devnet faucet. Read

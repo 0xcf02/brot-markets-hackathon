@@ -31,6 +31,8 @@ export type FailureKey =
   | "paused"
   | "belowMinimum"
   | "notEnoughSol"
+  /** Sprint 37b: the baker's USDC account cannot pay a USDC entry (the SDK's `funds` stage). */
+  | "notEnoughUsdc"
   | "entryChanged"
   | "alreadyLanded"
   | "returnBelowMinimum"

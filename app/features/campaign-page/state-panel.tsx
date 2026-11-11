@@ -1,17 +1,18 @@
 /**
  * Purpose: what takes the entry panel's place once a campaign takes no entry (Sprint 12; BR-05, BR-10, BR-11, BR-25,
  *          BR-45): closed and why; in review with the result, the value read, the target, the account read and the
- *          six-hour clock; contested with the payout paused and the new deadline (L-04); paid, with the split, the
- *          one-sided refund rule or the empty pot; voided with the public reason, the team's note when the void log has
- *          one, and what returns to whoever opened. Every state after the result says where to report a wrong one
+ *          clock of the campaign's own review window; contested with the payout paused and the new deadline (L-04);
+ *          paid, with the split, the one-sided refund rule or the empty pot; voided with the public reason, the team's
+ *          note when the void log has one, and what returns to whoever opened. Every state after the result says where to report a wrong one
  *          (L-13). The words are copy-states.ts; the values are states.ts, from the chain's time (A-7).
- * Version: 0.2.3 (Sprint 23's scaffold review: the team read against the config's team; 0.2.2, the countdown hook
- *          in use-countdown.ts; 0.2.1, Sprint 19: burn and lock numbers with their unit; 0.2.0, Sprint 12: every state)
- * Sprint:  12 (site: my entries and campaign states); 23
+ * Version: 0.2.6 (Sprint 36 lane s36f1: a house split names Brot's house share, a no-entry void's opening fee follows
+ *          its cause; 0.2.5, Sprint 34's review: the review rule in the campaign's own window; 0.2.4, Sprint 34: the
+ *          campaign's own rates; 0.2.3, Sprint 23: the team read against the config's team; 0.2.0, Sprint 12)
+ * Sprint:  12 (site: my entries and campaign states); 23; 34; 36
  */
 "use client";
 
-import { openedByTeam, teamOf } from "@brot/sdk/read";
+import { houseOpening, openedByTeam, teamOf, VoidReason } from "@brot/sdk/read";
 import { SettleMode } from "@/lib/brot";
 import { explorerAddress } from "@/lib/config";
 import { PANEL } from "@/features/entry/copy";
@@ -96,7 +97,7 @@ function Body({ data, proof, state, note }: { data: PageData; proof: Proof; stat
           </dl>
           {state.metLate ? <Line>{STATES.metLate}</Line> : null}
           <ReviewClock state={state} />
-          <Line>{STATES.reviewRule}</Line>
+          <Line>{STATES.reviewRule(c.reviewWindowSecs)}</Line>
         </>
       );
     case "contested":
@@ -115,12 +116,16 @@ function Body({ data, proof, state, note }: { data: PageData; proof: Proof; stat
             </Line>
           ) : state.mode === SettleMode.OneSided ? (
             <>
-              <Line>{STATES.oneSided}</Line>
+              <Line>{STATES.oneSided(c.oneSidedFeeBps)}</Line>
               {paidOpening ? <Line>{STATES.prizeBack}</Line> : null}
               {paidOpening ? <Line>{STATES.feeKeptOneSided}</Line> : null}
             </>
           ) : (
-            <Line>{STATES.split(state.result, !openedByTeam(c, teamOf(data.config)) && c.creatorShareBps > 0)}</Line>
+            <Line>
+              {houseOpening(c)
+                ? STATES.splitHouse(state.result, c.creatorShareBps)
+                : STATES.split(state.result, openedByTeam(c, teamOf(data.config)) ? 0 : c.creatorShareBps)}
+            </Line>
           )}
           {state.empty ? null : <Line>{state.allPaid ? STATES.allPaid : STATES.waiting}</Line>}
         </>
@@ -138,7 +143,13 @@ function Body({ data, proof, state, note }: { data: PageData; proof: Proof; stat
           {state.empty ? <Line>{STATES.empty}</Line> : <Line>{STATES.refunded}</Line>}
           {paidOpening ? <Line>{STATES.prizeBack}</Line> : null}
           {paidOpening ? (
-            <Line>{state.empty ? STATES.feeKeptEmpty : state.house ? STATES.feeRefunded : STATES.feeKept}</Line>
+            <Line>
+              {state.reason === VoidReason.CreatorCancelled
+                ? STATES.feeKeptCancel
+                : state.house
+                  ? STATES.feeRefunded
+                  : STATES.feeKept}
+            </Line>
           ) : null}
           {state.empty ? null : <Line>{state.allPaid ? STATES.allPaid : STATES.waiting}</Line>}
         </>
@@ -159,11 +170,7 @@ export function StatePanel(props: { data: PageData; proof: Proof; entriesTaken: 
   const state = pageStateOf(props.data.campaign, props.data.view, props.data.chain);
   const resolved = state.kind !== "open" && state.kind !== "closed";
   return (
-    <section
-      aria-labelledby="state-title"
-      className={`panel cp-card-state is-${state.kind}`}
-      data-state={state.kind}
-    >
+    <section aria-labelledby="state-title" className={`panel cp-card-state is-${state.kind}`} data-state={state.kind}>
       <h2 id="state-title" className="panel-head">
         {TITLE[state.kind](state)}
       </h2>

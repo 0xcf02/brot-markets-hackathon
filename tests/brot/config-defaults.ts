@@ -2,13 +2,13 @@
  * Purpose: the config the LiteSVM tests start from, in the kit's snake_case: the creation parameters and the v2
  *          sections as the deployment initializes them in Sprint 23 (tests/config_support/mod.rs mirrors them for the
  *          host and Mollusk tests), and the one-tier tables the opening tests set.
- * Version: 0.0.1
- * Sprint:  23 (v5 foundations; `DEFAULT_PARAMS` moved here from ./flows.ts)
+ * Version: 0.0.2 (Sprint 24: section 3.2's three tiers)
+ * Sprint:  23 (v5 foundations; `DEFAULT_PARAMS` moved here from ./flows.ts); 24
  *
- * The tier table holds the Loaf alone at today's price, US$500 with 9,000 and 100 bps [PROP]: until Sprint 24 an
- * opening and a sealed entry read that slot as v1 read `opening_fee_usd`, `opening_prize_bps` and
- * `creator_share_bps`. The schedule, the limits and the switches are V5-PROGRAM-SPEC section 3.2's defaults, stored and
- * read by nothing until their sprints.
+ * The tier table holds section 3.2's three tiers (Loaf US$500, 85%, 1%; Batch US$2,500, 80%, 1.2%; Bakery US$10,000,
+ * 75%, 1.5%), which an opening pays exactly from Sprint 24; the sealed entry keeps its own floor and split. The
+ * schedule, the limits and the switches are V5-PROGRAM-SPEC section 3.2's defaults; every opening reads the schedule
+ * and `kinds_enabled`.
  */
 import * as P from "./program";
 
@@ -23,9 +23,9 @@ export const DEFAULT_PARAMS = {
   max_price_conf_bps: 50, // [INF] 0.5%, as for price campaigns
   campaign_max_age: 120, // [AC] devnet: at least 90 s; never below 30 s
   entry_price_max_age: 120, // V5-PROGRAM-SPEC 3.2, unused until Sprint 27
-  min_entry_usd: 1n, // V5-PROGRAM-SPEC 3.2, unused until Sprint 24
-  sealed_floor_usd: 500n, // V5-PROGRAM-SPEC 3.2 ("as today"), unused until Sprint 24
-  sealed_prize_bps: 9_000, // V5-PROGRAM-SPEC 3.2 ("as today"), unused until Sprint 24
+  min_entry_usd: 1n, // V5-PROGRAM-SPEC 3.2 and 5.11: US$1, converted at every opening
+  sealed_floor_usd: 500n, // V5-PROGRAM-SPEC 3.2 ("as today"): the sealed entry's own floor
+  sealed_prize_bps: 9_000, // V5-PROGRAM-SPEC 3.2 ("as today"): the sealed entry's own split
 };
 
 /** One tier, in the kit's terms. */
@@ -42,8 +42,11 @@ export const loafOnly = (loaf: ReturnType<typeof tier>) => ({
   tiers: [loaf, EMPTY_TIER, EMPTY_TIER, EMPTY_TIER],
 });
 
-/** Sprint 23's table: the Loaf at today's price (D-b: US$500, 90% prize; D-g: the creator's 1%) [PROP]. */
-export const DEFAULT_TIERS = loafOnly(tier(500n, 9_000, 100));
+/** The three tiers of V5-PROGRAM-SPEC section 3.2, as both initialization files set them from Sprint 24. */
+export const LOAF = tier(500n, 8_500, 100);
+export const BATCH = tier(2_500n, 8_000, 120);
+export const BAKERY = tier(10_000n, 7_500, 150);
+export const DEFAULT_TIERS = { count: 3, tiers: [LOAF, BATCH, BAKERY, EMPTY_TIER] };
 
 /** V5-PROGRAM-SPEC section 3.2's schedule. */
 export const DEFAULT_SCHEDULE = {
@@ -60,6 +63,12 @@ export const DEFAULT_SCHEDULE = {
   contest_stage2_secs: 172_800,
   question_deadline_grid_secs: 300,
 };
+
+/**
+ * The Fornada's limits as the initialization writes them (Sprint 30, spec 1.0.9 section 5.15): a ticket from US$1 to
+ * US$100, no rollover cap.
+ */
+export const DEFAULT_FORNADA_LIMITS = { stake_min_usd: 1, stake_max_usd: 100, rollover_cap_lamports: 0n };
 
 /** V5-PROGRAM-SPEC section 3.2's limits. */
 export const DEFAULT_LIMITS = {
@@ -78,5 +87,14 @@ export const DEFAULT_LIMITS = {
   credits_max: [15, 10, 5, 0],
 };
 
-/** The six kinds but `StakeAtLeast` (bit 4); the six MVP features on, the three V1 ones off (63, section 6.1). */
-export const DEFAULT_SWITCHES = { kinds_enabled: 0b10_1111, features_enabled: 63 };
+/**
+ * The six kinds but `StakeAtLeast` (bit 4); the six MVP features on, the three V1 ones off (63, section 6.1). Sprint 29:
+ * `BROT_V1_SWITCHES=on` runs the whole suite with USDC (bit 8), CO_CREATOR (bit 9) and, since Sprint 30, FORNADA (bit
+ * 10) on too (1,855), so a SOL campaign is shown to behave the same whatever the V1 switches say.
+ */
+export const DEFAULT_SWITCHES = {
+  kinds_enabled: 0b10_1111,
+  features_enabled: process.env.BROT_V1_SWITCHES === "on" ? 63 | 256 | 512 | 1_024 : 63,
+};
+/** The switches the deploy files carry: the V1 ones always off, whatever `BROT_V1_SWITCHES` says. */
+export const BASE_SWITCHES = { ...DEFAULT_SWITCHES, features_enabled: 63 };

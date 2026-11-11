@@ -4,8 +4,9 @@
  *          through the recording RPC, and the state panel and the wallet's payout panel are rendered with the site's
  *          React on the server. The words are copy-states.ts; the amounts are the SDK's mirror of the program.
  *          Filter: `bun test tests/ -t "every public state renders"`.
- * Version: 0.1.0
- * Sprint:  12 (site: my entries and campaign states)
+ * Version: 0.1.2 (Sprint 34's review: the review rule in the campaign's own window; 0.1.1, Sprint 34: the split and
+ *          the one-sided refund in the campaign's own rates)
+ * Sprint:  12 (site: my entries and campaign states); 34
  *
  * The components are imported by a computed path, so the tests' typecheck does not follow them into the site's TSX
  * (the site typechecks them with its own configuration).
@@ -13,7 +14,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { createSolanaRpc, type Address } from "@solana/kit";
 
-import { entryOwed, VoidReason } from "@brot/sdk/read";
+import { entryOwed, Origin, VoidReason } from "@brot/sdk/read";
 
 import { exactSol, REPORT, STATES, VOID_REASON, WAITING } from "../../app/features/campaign-page/copy-states";
 import { stateChip } from "../../app/features/campaign-page/format";
@@ -98,7 +99,9 @@ describe("every public state renders", () => {
   test("in review: the result, the value read, the target, the account, the clock, the rule and the report link", async () => {
     const html = text(panel(await pageIn("review")));
     const words = [STATES.review, STATES.resultRead("YES"), STATES.valueRead, STATES.target, P.BTC_USD_ACCOUNT];
-    for (const w of [...words, "03:00:00 left", STATES.reviewRule, REPORT.link]) expect(html).toContain(w);
+    // The fixture's campaign records a review window of 6 hours (tests/brot/campaigns.ts); the rule says its own.
+    for (const w of [...words, "03:00:00 left", STATES.reviewRule(21_600), REPORT.link]) expect(html).toContain(w);
+    expect(html).toContain("For 6 hours the team can confirm");
     expect(html).not.toMatch(/minutes|automatically/i);
   });
 
@@ -109,10 +112,16 @@ describe("every public state renders", () => {
   });
 
   test("paid: a split waiting for payout, a one-sided pot paid out, and a pot nobody entered", async () => {
-    const split = text(panel(await pageIn("split-waiting")));
-    for (const words of [STATES.paid("YES"), STATES.split("YES"), WAITING]) expect(split).toContain(words);
-    const oneSided = text(panel(await pageIn("one-sided")));
-    for (const words of [STATES.oneSided, STATES.prizeBack, STATES.allPaid]) expect(oneSided).toContain(words);
+    const splitData = await pageIn("split-waiting");
+    const split = text(panel(splitData));
+    // Sprint 34: the creator's share in the campaign's own recorded rate.
+    const share = splitData.campaign.creatorShareBps;
+    expect(share).toBeGreaterThan(0);
+    for (const words of [STATES.paid("YES"), STATES.split("YES", share), WAITING]) expect(split).toContain(words);
+    const oneSidedData = await pageIn("one-sided");
+    const oneSided = text(panel(oneSidedData));
+    const refund = STATES.oneSided(oneSidedData.campaign.oneSidedFeeBps);
+    for (const words of [refund, STATES.prizeBack, STATES.allPaid]) expect(oneSided).toContain(words);
     const empty = text(panel(await pageIn("empty")));
     expect(empty).toContain(STATES.empty);
     expect(empty).toContain(STATES.emptyPaid);
@@ -136,9 +145,23 @@ describe("every public state renders", () => {
     const stale = text(panel(await pageIn("void-stale")));
     expect(stale).toContain("price feed stopped updating before the deadline");
     expect(stale).toContain("rather than the campaign resolving NO");
+    // Sprint 36 (s36f1; the program since Sprint 35's F-02): a void with no entry follows its cause too. Brot's cause,
+    // a missed window, returns the opening fee (collect_fee/amount.rs, opener_return); a creator's cancel keeps it.
     const empty = text(panel(await pageIn("void-empty")));
-    expect(empty).toContain(STATES.feeKeptEmpty);
-    expect(empty).not.toContain(STATES.feeRefunded);
+    expect(empty).toContain(STATES.feeRefunded);
+    expect(empty).not.toContain(STATES.feeKept);
+    const cancel = { void_reason: VoidReason.CreatorCancelled };
+    const cancelled = text(panel(await pageIn("void-empty", cancel)));
+    expect(cancelled).toContain(STATES.feeKeptCancel);
+    expect(cancelled).not.toContain(STATES.feeRefunded);
+  });
+
+  test("a house campaign's split names Brot's house share, never a creator's (Sprint 36, s36f1)", async () => {
+    const data = await pageIn("split-waiting", { origin: Origin.House, creator_share_bps: 100 });
+    const html = text(panel(data));
+    expect(html).toContain(STATES.splitHouse("YES", 100));
+    expect(html).toContain("Brot's house share of 1%");
+    expect(html).not.toContain("the creator's");
   });
 
   test("the wallet's payout: the exact amount waiting, and the creator's reserved share", async () => {

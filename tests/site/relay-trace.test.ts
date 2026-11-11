@@ -72,8 +72,11 @@ describe("the client's rpc trace", () => {
     const allowed = documented();
     expect([...seen].filter((m) => !allowed.some((a) => a.method === m))).toEqual([]);
     expect([...seen].some((m) => /subscribe/i.test(m))).toBe(false);
-    // Every row the client's own code calls was seen; the wallet adapter's rows are outside this trace.
-    const fromSite = allowed.filter((a) => !a.caller.startsWith("Wallet adapter")).map((a) => a.method);
+    // Every row the client's own code calls was seen; the wallet adapter's rows are outside this trace, and the site's
+    // two lists (Sprint 36, getProgramAccounts) run through the relay itself in relay-lists.test.ts.
+    const fromSite = allowed
+      .filter((a) => !a.caller.startsWith("Wallet adapter") && a.method !== "getProgramAccounts")
+      .map((a) => a.method);
     expect(fromSite.filter((m) => !seen.has(m))).toEqual([]);
   });
 
@@ -127,7 +130,7 @@ describe("the client's rpc trace", () => {
       feedId: P.BTC_USD_FEED_ID,
       target: (BTC_PRICE * 11n) / 10n,
       deadlineAt: now(w.client) + 7n * P.DAY,
-      openingUsd: 500n,
+      tier: P.Tier.Loaf,
     };
     const prepared = ready(await prepareOpening({ rpc, creator, choice, id, deploySlot: 0n })); // A-8 first
     const outcome = await handOpening({

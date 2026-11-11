@@ -83,6 +83,13 @@
         "@electric-sql/pglite": "0.5.8",
       },
     },
+    "services/checkin-mirror": {
+      "name": "@brot/checkin-mirror",
+      "version": "0.1.0",
+      "dependencies": {
+        "@solana/kit": "~8.4.0",
+      },
+    },
     "services/discord-bot": {
       "name": "@brot/discord-bot",
       "version": "0.4.0",
@@ -108,6 +115,16 @@
       "dependencies": {
         "@brot/sdk": "workspace:*",
         "@solana/kit": "~8.4.0",
+        "zod": "4.6.5",
+      },
+    },
+    "services/ledger": {
+      "name": "@brot/ledger",
+      "version": "0.1.0",
+      "dependencies": {
+        "@brot/sdk": "workspace:*",
+        "@solana/kit": "~8.4.0",
+        "zod": "4.6.5",
       },
     },
     "services/pretzel": {
@@ -176,11 +193,15 @@
 
     "@brot/brioche": ["@brot/brioche@workspace:services/brioche"],
 
+    "@brot/checkin-mirror": ["@brot/checkin-mirror@workspace:services/checkin-mirror"],
+
     "@brot/discord-bot": ["@brot/discord-bot@workspace:services/discord-bot"],
 
     "@brot/indexer": ["@brot/indexer@workspace:services/indexer"],
 
     "@brot/keeper": ["@brot/keeper@workspace:services/keeper"],
+
+    "@brot/ledger": ["@brot/ledger@workspace:services/ledger"],
 
     "@brot/pretzel": ["@brot/pretzel@workspace:services/pretzel"],
 

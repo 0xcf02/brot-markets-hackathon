@@ -4,9 +4,10 @@
  *          it names, checks, builds with that config after the nine slots, summarises the signed bytes (trusted,
  *          the curve and its config named) and simulates; a wrong target stops at the check; a join is prepared
  *          while the curve is open and refused once it completes; `recheck` re-reads the stamp; the summary refuses
- *          any other shape of the extra account, and the builder refuses to build one.
- * Version: 0.1.0
- * Sprint:  the sixth kind, after 05
+ *          any other shape of the extra account, and the builder refuses to build one. A wallet's paid opening (the
+ *          Loaf) since Sprint 25, when a team key stopped opening through `user_open_campaign`.
+ * Version: 0.1.1 (Sprint 25: a wallet's paid opening)
+ * Sprint:  the sixth kind, after 05; 25
  */
 import { afterEach, describe, expect, test } from "bun:test";
 import { AccountRole, createSolanaRpc, signTransactionMessageWithSigners, type Address } from "@solana/kit";
@@ -41,11 +42,11 @@ function curve(w: OpeningWorld, completedAt?: bigint): { pool: Address; config: 
   return { pool, config: setFixture(w.client, "dbc-config-85sol").address };
 }
 
-/** A team key's free graduation opening, prepared through the RPC. */
+/** A wallet's paid graduation opening (the Loaf), prepared through the RPC. */
 function prepareGraduation(w: OpeningWorld, pool: Address, target = T85) {
   const deadlineAt = now(w.client) + 7n * P.DAY;
-  const choice = { kind: ReaderKind.DbcGraduated, target, deadlineAt, metricAccount: pool, openingUsd: 0n };
-  return prepareOpenCampaign({ rpc: createSolanaRpc(rpc!.url), creator: w.team, choice });
+  const choice = { kind: ReaderKind.DbcGraduated, target, deadlineAt, metricAccount: pool, tier: P.Tier.Loaf };
+  return prepareOpenCampaign({ rpc: createSolanaRpc(rpc!.url), creator: w.creator, choice });
 }
 
 describe("the sdk on the graduation kind", () => {
@@ -54,7 +55,7 @@ describe("the sdk on the graduation kind", () => {
     const { pool, config } = curve(w);
     rpc = startFakeRpc(w);
     const prepared = ready(await prepareGraduation(w, pool));
-    expect(prepared.check).toMatchObject({ ok: true, isTeam: true, priceExponent: 0 });
+    expect(prepared.check).toMatchObject({ ok: true, priceExponent: 0 });
     expect(prepared.summary.trusted).toBe(true);
     const line = prepared.summary.lines[1];
     expect(line).toContain(`DbcGraduated of Meteora curve ${pool}: YES if it completes by the deadline`);
@@ -122,21 +123,25 @@ describe("the sdk on the graduation kind", () => {
     const w = await openingWorld();
     const { pool, config } = curve(w);
     const args = { id: 7n, kind: ReaderKind.DbcGraduated, target: T85, deadlineAt: 1_900_000_000n };
-    const open = { ...args, openingUsd: 0n, maxLamports: 0n, expectedParamsVersion: 0 };
-    const ix = await buildOpenCampaign({ creator: w.team, args: open, metricAccount: pool, curveConfig: config });
-    expect(ix.accounts?.slice(9)).toEqual([{ address: config, role: AccountRole.READONLY }]);
+    const open = { ...args, tier: P.Tier.Loaf, maxLamports: P.SOL, expectedParamsVersion: 0 };
+    const ix = await buildOpenCampaign({ creator: w.creator, args: open, metricAccount: pool, curveConfig: config });
+    expect(ix.accounts?.slice(10)).toEqual([{ address: config, role: AccountRole.READONLY }]);
     expect(summarizeInstructions([ix]).trusted).toBe(true);
     const shapes = [
       { ...ix, accounts: [...ix.accounts!.slice(0, 9), { address: config, role: AccountRole.WRITABLE }] },
       { ...ix, accounts: [...ix.accounts!, { address: pool, role: AccountRole.READONLY }] },
-      { ...ix, accounts: ix.accounts!.slice(0, 9) },
+      { ...ix, accounts: ix.accounts!.slice(0, 10) },
     ];
     // Writable, followed by a second account, or missing (the program refuses that one too): do not sign.
     for (const shape of shapes) {
       expect(summarizeInstructions([shape]).items[0].text).toContain("takes one read-only config");
     }
     const price = { ...open, kind: ReaderKind.PriceTouch, feedId: P.BTC_USD_FEED_ID };
-    await expect(buildOpenCampaign({ creator: w.team, args: price, curveConfig: config })).rejects.toThrow(RangeError);
-    await expect(buildOpenCampaign({ creator: w.team, args: open, metricAccount: pool })).rejects.toThrow(RangeError);
+    await expect(buildOpenCampaign({ creator: w.creator, args: price, curveConfig: config })).rejects.toThrow(
+      RangeError,
+    );
+    await expect(buildOpenCampaign({ creator: w.creator, args: open, metricAccount: pool })).rejects.toThrow(
+      RangeError,
+    );
   });
 });

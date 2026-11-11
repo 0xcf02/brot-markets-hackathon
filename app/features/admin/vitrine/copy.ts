@@ -1,13 +1,14 @@
 /**
  * Purpose: the Vitrine tab's words (the panel is in English): the refusals, the conveyor's steps as a loaf browning,
- *          a lead's stages (cold, warm, hot, call, won, lost), the feed's events, the numbers' formats, and Baked's
- *          one line on top of the page. Baked's line is a pure function of the overview, in a fixed order of urgency
- *          (the oven off, the guard close to its line, investors waiting on a Croissant, hot leads, the leakiest step,
- *          else today's count), so the same numbers always say the same thing and the test can hold it.
- * Version: 0.2.0 (2026-11-03: "Asked" split into Deck and Croissant)
+ *          a lead's stages (cold, warm, hot, call, won, lost), the feed's events (a call by its step), the oven's
+ *          queue, the counter's reply and call, what the page counts and what it cannot see, and the numbers'
+ *          formats. Baked's one line on top of the page is in copy-baked.ts, split from here on 2026-11-03 to keep
+ *          both files short.
+ * Version: 0.3.0 (2026-11-03: link scanners named, Call asked, replies, the queue, open calls; Baked's line moved to
+ *          copy-baked.ts; 0.2.0, 2026-11-03: "Asked" split into Deck and Croissant)
  * Sprint:  Vitrine, the outreach dashboard (2026-11-02)
  */
-import type { Overview, StepName } from "./schemas";
+import type { StepName } from "./schemas";
 
 export const VITRINE = {
   title: "Vitrine",
@@ -34,17 +35,18 @@ export const UNAVAILABLE = {
   rejected: "Vitrine refused the request.",
 } as const;
 
-/** The conveyor: each step a loaf a little more baked, from dough (0) to the table (8). */
+/** The conveyor: each step a loaf a little more baked, from dough (0) to the table (9). */
 export const STEP: Record<StepName, { label: string; note: string; bake: number }> = {
   sent: { label: "Sent", note: "left our outbox", bake: 0 },
   delivered: { label: "Delivered", note: "reached an inbox", bake: 1 },
   opened: { label: "Opened", note: "the pixel loaded", bake: 2 },
-  clicked: { label: "Clicked", note: "followed a link", bake: 3 },
-  welcome: { label: "Visited", note: "landed on /welcome", bake: 4 },
+  clicked: { label: "Clicked", note: "followed a link, link scanners included", bake: 3 },
+  welcome: { label: "Visited", note: "their browser ran /welcome", bake: 4 },
   deck: { label: "Deck", note: "opened a deck", bake: 5 },
   croissant: { label: "Croissant", note: "asked for the Croissant", bake: 6 },
-  hot: { label: "Hot", note: "scored as hot", bake: 7 },
-  table: { label: "At the table", note: "in a call, or won", bake: 8 },
+  call: { label: "Call asked", note: "proposed two call times", bake: 7 },
+  hot: { label: "Hot", note: "scored as hot", bake: 8 },
+  table: { label: "At the table", note: "in a call, or won", bake: 9 },
 };
 
 const STAGE: Record<string, string> = {
@@ -66,14 +68,72 @@ const EVENT: Record<string, string> = {
   gate: "passed the deck's gate",
   form: "sent the form",
   croissant: "asked for the Croissant",
-  schedule: "booked a call",
-  reply: "replied",
+  schedule: "moved on a call",
+  reply: "replied to an email",
   unsubscribe: "unsubscribed",
   open: "opened an email",
   screen: "read a slide",
   video: "watched the film",
 };
-export const eventOf = (type: string) => EVENT[type] ?? type.replaceAll("_", " ");
+const SCHEDULE: Record<string, string> = {
+  asked: "proposed two call times",
+  confirmed: "has a call booked",
+  reproposed: "was asked for other call times",
+};
+export function eventOf(type: string, detail: Record<string, unknown> = {}) {
+  if (type === "schedule" && typeof detail.step === "string" && SCHEDULE[detail.step]) return SCHEDULE[detail.step];
+  return EVENT[type] ?? type.replaceAll("_", " ");
+}
+
+/** The oven's queue: null means Vitrine may not read brot_due yet (a grant), so it says "unknown", never 0. */
+export const QUEUE = {
+  due: "Due now",
+  blocked: "Past due, no approved text",
+  unknown: "unknown (Vitrine cannot read brot_due)",
+  none: "none",
+} as const;
+
+/** The counter's words for a reply and an open call request (decided by Bernardo in Discord, not here). */
+export const COUNTER = {
+  replied: "Replied",
+  call: "Call asked, waiting on Bernardo",
+  times: "Proposed",
+  or: "or",
+  decide: "Bernardo picks one in #internal-chat.",
+} as const;
+
+/** The blind-spots card: what the page now counts and how, what it still cannot see, and the machine's pulse. */
+export const SPOTS = {
+  countedTitle: "Counted now",
+  blindTitle: "Still blind",
+  counted: [
+    [
+      "Replies",
+      "the mailbox reader files each reply as a person's or an automatic one; a person's reaches the feed and the counter",
+    ],
+    [
+      "Calls asked",
+      "an investor's two proposed times are the conveyor's \"Call asked\" and wait on the counter for Bernardo",
+    ],
+    [
+      "Link scanners",
+      "clicks include corporate security scanners; Visited counts only people whose browser ran the page",
+    ],
+  ],
+  blind: [
+    ["Discord ↔ lead", "a verified member is not matched to a lead yet"],
+    ["App visits", "Umami counts the site, not the app under /dev0x"],
+  ],
+  replies: "People who replied",
+  auto: (n: number) => `and ${whole(n)} with only an automatic answer (out of office)`,
+  pulse: {
+    listmonk: "Last Listmonk event",
+    welcome: "Last /welcome event",
+    mailbox: "Last mailbox read",
+    since: "Counting since",
+    suppressed: "Suppressed addresses",
+  },
+} as const;
 
 const NUMBER = new Intl.NumberFormat("en-US");
 export const whole = (n: number) => NUMBER.format(n);
@@ -81,40 +141,3 @@ export const pct = (r: number | null, digits = 1) => (r === null ? "—" : `${(r
 export const share = (part: number, of: number) => (of > 0 ? part / of : null);
 export const hours = (h: number | null) =>
   h === null ? "—" : h < 1 ? `${Math.round(h * 60)} min` : h < 48 ? `${h.toFixed(1)} h` : `${(h / 24).toFixed(1)} days`;
-
-export type Pose = "approve" | "deadpan" | "impatient" | "point" | "skeptical" | "sulking" | "tapping" | "tired";
-export type Line = { pose: Pose; text: string };
-
-export function bakedSays(o: Overview): Line {
-  const { oven, conveyor, counter } = o;
-  if (oven.paused)
-    return {
-      pose: "sulking",
-      text: `The oven is off${oven.reason ? `: ${oven.reason}` : ""}. Nothing goes out until someone resumes it.`,
-    };
-  const g = oven.guard;
-  if (g.bounceRate !== null && g.sample >= g.minSample && g.bounceRate >= g.maxBounce * 0.75)
-    return {
-      pose: "impatient",
-      text: `Bounces are at ${pct(g.bounceRate)}, close to the ${pct(g.maxBounce, 0)} line where the oven stops itself.`,
-    };
-  const waiting = counter.filter((l) => l.croissant?.status === "requested").length;
-  if (waiting > 0)
-    return {
-      pose: "tapping",
-      text:
-        waiting === 1
-          ? "One investor asked for the Croissant and is waiting on us."
-          : `${waiting} investors asked for the Croissant and are waiting on us.`,
-    };
-  const hot = counter.filter((l) => l.stage === "hot").length;
-  if (hot > 0)
-    return { pose: "point", text: `${hot} hot lead${hot === 1 ? "" : "s"} on the counter. Someone call them.` };
-  if (conveyor.leakiest)
-    return {
-      pose: "skeptical",
-      text: `Most of the dough falls off at "${STEP[conveyor.leakiest].label}". That is the step to fix.`,
-    };
-  if (oven.sentToday === 0) return { pose: "tired", text: "Nothing has gone out today yet." };
-  return { pose: "approve", text: `${whole(oven.sentToday)} of ${whole(oven.capToday)} out today. Steady.` };
-}

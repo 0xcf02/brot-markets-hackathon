@@ -1,5 +1,5 @@
 /**
- * Purpose: the scaffold's seventeen stubs on the program in LiteSVM (V5-PROGRAM-SPEC sections 4.2 and 4.3), one test
+ * Purpose: the scaffold's stubs left (eight since Sprint 27) on the program in LiteSVM (V5-PROGRAM-SPEC sections 4.2 and 4.3), one test
  *          each: with its accounts and arguments as the interface lists them, the stub refuses with
  *          `InstructionNotBuilt` (6189) and moves no lamport and writes no account; data of another length is
  *          `BadInstructionData`, as every instruction's. Needs the SBF build.
@@ -23,6 +23,10 @@ beforeAll(async () => {
 });
 
 describe("the scaffold's stubs", () => {
+  test("no stub is left: Sprint 30 built the last five, the Fornada's (45 to 49)", () => {
+    expect(STUBS).toEqual([]);
+    expect(w).toBeDefined();
+  });
   for (const s of STUBS) {
     test(`a scaffold stub refuses: ${s.name} (${s.discriminator}) with InstructionNotBuilt, moving nothing`, async () => {
       const addresses = await stubAddresses(who.address);

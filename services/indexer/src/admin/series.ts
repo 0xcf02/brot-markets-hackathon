@@ -14,7 +14,7 @@ import { ADMIN_SERIES_SIZE, type AdminBucket, type AdminMetrics, type AdminPerio
 
 import type { Store } from "../db/store";
 import { ACTS } from "./wallets";
-import { DAY, lamportSum, many } from "./sql";
+import { DAY, lamportSum, many, notUsdc } from "./sql";
 
 const WEEK = 7 * DAY;
 /** 1970-01-05, the first Monday of Unix time: weeks are counted from it. */
@@ -46,7 +46,7 @@ function seriesOf(store: Store, period: AdminPeriod, now: number): AdminBucket[]
   const entries = many<{ b: number; volume: string; entries: number }>(
     store,
     `SELECT ${bucketOf(period, "block_time")} AS b, ${lamportSum("amount")} AS volume, COUNT(*) AS entries
-     FROM entries WHERE block_time >= $from GROUP BY b`,
+     FROM entries x WHERE block_time >= $from AND ${notUsdc("x")} GROUP BY b`,
     from,
   );
   const wallets = many<{ b: number; wallets: number }>(
@@ -58,7 +58,7 @@ function seriesOf(store: Store, period: AdminPeriod, now: number): AdminBucket[]
   const fees = many<{ b: number; revenue: string }>(
     store,
     `SELECT ${bucketOf(period, "block_time")} AS b, ${lamportSum("json_extract(data, '$.amount')")} AS revenue
-     FROM events WHERE name = 'FeeCollected' AND block_time >= $from GROUP BY b`,
+     FROM events x WHERE name = 'FeeCollected' AND block_time >= $from AND ${notUsdc("x")} GROUP BY b`,
     from,
   );
   const byStart = <T extends { b: number }>(rows: T[]) => new Map(rows.map((r) => [r.b, r]));

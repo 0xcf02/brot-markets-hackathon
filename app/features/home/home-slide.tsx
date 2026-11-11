@@ -3,8 +3,8 @@
  *          sentence, each side's share in large type, the pot bar with its legend, YES and NO shortcuts (the button holds
  *          only its side; what 1 SOL returns now sits under it, as in the entry panel), the line under them, the pot
  *          and its bakers; the proof panel beside it; and on a phone the standard card instead (cards.css swaps them).
- * Version: 0.1.1 (the estimate under each side's button)
- * Sprint:  10 (campaign list), in the UI overhaul; the sixth kind's site
+ * Version: 0.1.2 (Sprint 34: the line under the sides in the campaign's own rates; 0.1.1, the estimate per button)
+ * Sprint:  10 (campaign list), in the UI overhaul; the sixth kind's site; 34
  */
 import Link from "next/link";
 
@@ -15,7 +15,7 @@ import { CampaignCard } from "@/features/campaigns/campaign-card";
 import { KindTileOf, kindLabel } from "@/features/campaigns/card-parts";
 import type { Card } from "@/features/campaigns/model";
 import type { Reading } from "@/features/campaigns/readings";
-import { solShort } from "@/features/campaigns/when";
+import { short } from "@/features/usdc/money";
 import { SLIDE_NOTE } from "./copy";
 import { HomeProof } from "./home-proof";
 
@@ -33,9 +33,11 @@ function sides(card: Card): { yes: string; no: string; note: string } {
   const { yesLamports: y, noLamports: n } = card;
   if (y === 0n && n === 0n) return { yes: "", no: "", note: SLIDE_NOTE.empty };
   const est = (bps: bigint | null) => (bps === null ? "" : PANEL.perOne(perOne(bps)));
-  if (n === 0n) return { yes: "refund if NO stays empty", no: "be first", note: SLIDE_NOTE.lone("YES", "NO") };
-  if (y === 0n) return { yes: "be first", no: "refund if YES stays empty", note: SLIDE_NOTE.lone("NO", "YES") };
-  return { yes: est(card.estYesBps), no: est(card.estNoBps), note: SLIDE_NOTE.both(!card.creatorIsTeam) };
+  const r = card.rates ?? null;
+  if (n === 0n) return { yes: "refund if NO stays empty", no: "be first", note: SLIDE_NOTE.lone("YES", "NO", r) };
+  if (y === 0n) return { yes: "be first", no: "refund if YES stays empty", note: SLIDE_NOTE.lone("NO", "YES", r) };
+  const creator = !card.creatorIsTeam && (r === null || r.creatorShareBps > 0);
+  return { yes: est(card.estYesBps), no: est(card.estNoBps), note: SLIDE_NOTE.both(creator, r) };
 }
 
 export function HomeSlide({ card, index, total, now, reading, saved, onToggle }: Props) {
@@ -79,14 +81,19 @@ export function HomeSlide({ card, index, total, now, reading, saved, onToggle }:
           </div>
         )}
         <div>
-          <SplitBar yes={Number(card.yesLamports)} no={Number(card.noLamports)} prize={Number(card.prizeLamports)} />
+          <SplitBar
+            yes={Number(card.yesLamports)}
+            no={Number(card.noLamports)}
+            prize={Number(card.prizeLamports)}
+            sponsor={Number(card.sponsorLamports ?? 0n)}
+          />
           {empty ? null : (
             <div className="split-legend">
               <span className="y">
-                YES <b>{yes}%</b> · {solShort(card.yesLamports)}
+                YES <b>{yes}%</b> · {short(card.yesLamports, card.money)}
               </span>
               <span className="n">
-                NO <b>{100 - (yes ?? 0)}%</b> · {solShort(card.noLamports)}
+                NO <b>{100 - (yes ?? 0)}%</b> · {short(card.noLamports, card.money)}
               </span>
             </div>
           )}
@@ -97,8 +104,8 @@ export function HomeSlide({ card, index, total, now, reading, saved, onToggle }:
         </div>
         <p className="home-note">{s.note}</p>
         <p className="home-pot">
-          <b>{solShort(card.potLamports + card.prizeLamports).replace(" SOL", "")}</b> SOL in the pot · {card.entries}{" "}
-          {card.entries === 1 ? "baker" : "bakers"}
+          <b>{short(card.potLamports + card.prizeLamports, card.money).replace(` ${card.money}`, "")}</b> {card.money}{" "}
+          in the pot · {card.entries} {card.entries === 1 ? "baker" : "bakers"}
         </p>
       </div>
       <HomeProof card={card} reading={reading} now={now} />

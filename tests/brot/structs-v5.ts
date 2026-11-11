@@ -2,8 +2,8 @@
  * Purpose: the test kit's layouts of the scaffold's accounts (V5-PROGRAM-SPEC sections 3.3 to 3.5): the v5 fields of
  *          `Campaign`, `Entry` and `Join`, which ./structs.ts appends to the v1 ones, and the six new accounts, field
  *          by field in the order of the Rust structs. tests/brot/idl.test.ts compares them with the IDL.
- * Version: 0.0.1
- * Sprint:  23 (the scaffold after gate G0)
+ * Version: 0.0.2 (Sprint 26: the campaign's `sponsor_brot_lamports` and `sponsor_brot_returned`)
+ * Sprint:  23 (the scaffold after gate G0); 26
  */
 import type { Layout } from "./layouts";
 
@@ -43,7 +43,12 @@ export const CAMPAIGN_V5: Layout = [
   ["co_creator_share_reserved", "u64"],
   ["co_creator_share_settled", "bool"],
   ["vault_token_bump", "u8"],
-  ["_reserved", { bytes: 277 }],
+  // Sprint 26 (spec 1.0.5): Brot's parts of added prizes, held until close, and those returned on a void.
+  ["sponsor_brot_lamports", "u64"],
+  ["sponsor_brot_returned", "u64"],
+  // Sprint 30: the Fornadas still to record this campaign as a leg; close waits for zero.
+  ["fornada_refs", "u16"],
+  ["_reserved", { bytes: 259 }],
 ];
 
 /** `Entry`'s v5 fields after `late_no`, and its reserve (192 bytes in all). */
@@ -116,9 +121,59 @@ export const VOUCHER: Layout = [
   ["expires_at", "i64"],
   ["loaded_by", "pubkey"],
   ["nonce", "u64"],
-  ["_reserved", { bytes: 5 }],
+  // Sprint 29: the voucher's currency, from the reserve.
+  ["currency", "u8"],
+  ["_reserved", { bytes: 4 }],
 ];
 
-/** V1, provisional: a header and a reserve until Sprint 30's addendum names the fields. */
-export const FORNADA: Layout = [...HEADER, ["_reserved", { bytes: 509 }]];
-export const TICKET: Layout = [...HEADER, ["_reserved", { bytes: 125 }]];
+/** V1 (Sprint 30, spec 1.0.9 section 5.15): a Fornada, in the field order of state/fornada.rs. */
+export const FORNADA: Layout = [
+  ...HEADER,
+  ["vault_bump", "u8"],
+  ["status", "u8"],
+  ["outcome", "u8"],
+  ["leg_count", "u8"],
+  ["legs_recorded", "u8"],
+  ["legs_void", "u8"],
+  ["legs_yes", "u8"],
+  ["fee_bps", "u16"],
+  ["house_share_bps", "u16"],
+  ["id", "u64"],
+  ["series", "u64"],
+  ["legs", { array: "u64", len: 5 }],
+  ["rent_payer", "pubkey"],
+  ["created_at", "i64"],
+  ["ticket_close_at", "i64"],
+  ["stake_min_usd", "u32"],
+  ["stake_max_usd", "u32"],
+  ["min_stake", "u64"],
+  ["max_stake", "u64"],
+  ["combo_stake", { array: "u64", len: 32 }],
+  ["stakes_total", "u64"],
+  ["tickets", "u32"],
+  ["tickets_open", "u32"],
+  ["rollover_in", "u64"],
+  ["fee", "u64"],
+  ["house_share", "u64"],
+  ["payout_pool", "u64"],
+  ["payout_base", "u64"],
+  ["rollover_out", "u64"],
+  ["paid_out", "u64"],
+  ["settled_at", "i64"],
+  ["event_seq", "u64"],
+  // The review round [FD 2026-10-29]: the rollover cap, fixed at creation.
+  ["rollover_cap", "u64"],
+  ["_reserved", { bytes: 18 }],
+];
+/** A ticket (state/fornada/ticket.rs). */
+export const TICKET: Layout = [
+  ...HEADER,
+  ["combo", "u8"],
+  ["picks", { bytes: 5 }],
+  ["index", "u32"],
+  ["fornada", "pubkey"],
+  ["baker", "pubkey"],
+  ["stake", "u64"],
+  ["bought_at", "i64"],
+  ["_reserved", { bytes: 35 }],
+];

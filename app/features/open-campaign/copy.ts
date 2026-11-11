@@ -3,9 +3,13 @@
  *          four sections, the six kinds' words, the fields and their help by unit, the account check's states and the
  *          preview. The money, the notices before paying and what the box stops on its own are in copy-money.ts; the
  *          program's refusals in copy-refusals.ts; the signing steps in copy-sheet.ts.
- * Version: 0.3.0 (the sixth kind, a Meteora launch curve; 0.2.0, the Sprint 19 copy, legal and adversarial reviews)
- * Sprint:  19 (site: open a campaign); the sixth kind's site
+ * Version: 0.4.1 (Sprint 34's review: the entry close and the deadline without v4's fixed bounds); 0.4.0 (Sprint 34:
+ *          no fixed rate or amount, the tier cards say them; 0.3.0, the sixth kind, a Meteora
+ *          launch curve; 0.2.0, the Sprint 19 copy, legal and adversarial reviews)
+ * Sprint:  19 (site: open a campaign); the sixth kind's site; 34
  */
+import { DEVNET_PRICE_CADENCE } from "@/lib/pyth-cadence";
+
 import { CREATOR_NOTICE, RAW_UNIT } from "../campaign-page/copy";
 import type { KindName } from "../campaign-page/proof";
 
@@ -13,8 +17,9 @@ export const BOX = {
   kicker: "Any wallet, inside the rules",
   kickerTeam: "Team key",
   title: "Open a campaign",
-  // The creator's 1% first: it is what a creator comes for (Ronaldo, 2026-10-19). Its base is the entries, never the prize.
-  lede: "As the creator, you get 1% of all the entries, on both sides, when YES or NO wins. From US$500 in SOL to open: 90% becomes the prize in your campaign's pot, 10% is Brot's opening fee. You fill in the fields and the site writes the sentence. The program checks every rule again when you sign.",
+  // The creator's share first: it is what a creator comes for (Ronaldo, 2026-10-19). Its base is the entries, never the
+  // prize. Each tier's price, prize share and creator share are on its card, read from the config (copy-v5.ts).
+  lede: "As the creator, you get your tier's share of all the entries, on both sides, when YES or NO wins. To open, you pay your tier's price in SOL: the tier's prize share becomes the prize in your campaign's pot, the rest is Brot's opening fee. You fill in the fields and the site writes the sentence. The program checks every rule again when you sign.",
   ledeTeam:
     "Your wallet is a team key: this opening is free, with no prize and no creator share. You fill in the fields and the site writes the sentence. The program checks every rule again when you sign.",
   fromLink: "Filled from a link. Check every field: a link never signs anything.",
@@ -46,6 +51,7 @@ export const WHAT = {
   opensNow: "Open now",
   opensLater: "Opens after a test YES on devnet",
   opensAfterAudits: "Opens on mainnet after the audits",
+  opensOff: "Not open on this network now",
   kindLong: {
     price: "A Pyth price reaches a target",
     burn: "A token's supply falls to a target",
@@ -53,6 +59,7 @@ export const WHAT = {
     pool: "A stake pool's SOL reaches a target at an epoch's start",
     stake: "A validator's stake reaches a target in an epoch",
     curve: "A Meteora launch curve fills and graduates",
+    checkins: "People check in at an event on one day",
   },
 } as const;
 
@@ -64,12 +71,18 @@ export const KIND_WORDS: Record<KindName, { slot: string | null; owner: string; 
   pool: { slot: "Stake pool", owner: "the SPL Stake Pool program", phrase: "stake pool", unit: "SOL" },
   stake: { slot: "Vote account", owner: "the Vote program", phrase: "vote account", unit: "SOL" },
   curve: { slot: "Meteora DBC pool", owner: "Meteora DBC", phrase: "DBC pool", unit: "SOL" },
+  checkins: {
+    slot: "Check-in record",
+    owner: "SPL Record, by Brot's mirror",
+    phrase: "check-in record",
+    unit: "people",
+  },
 };
 
 export const SLOTS = {
   sentence: "Your sentence",
   asset: "Asset · Pyth feeds on the program's list",
-  assetHelp: "Each feed is read live; one that isn't fresh or verified right now can't back a campaign.",
+  assetHelp: `Each feed is read live; one that isn't fresh or verified right now can't back a campaign. On devnet Pyth posts a new price ${DEVNET_PRICE_CADENCE}.`,
   noAccount: "No price account",
   otherFeeds: (n: number) => `${plural(n, "more listed feed", "more listed feeds")}, not usable right now`,
   fresh: (age: string) => `Fresh · ${age} ago`,
@@ -85,6 +98,7 @@ export const SLOTS = {
     pool: "Target (SOL in the pool)",
     stake: "Target (SOL staked)",
     curve: "Target (the curve's own threshold, in SOL)",
+    checkins: "Target (people who check in that day)",
   },
   targetHelp: {
     price:
@@ -95,25 +109,19 @@ export const SLOTS = {
     stake: "SOL, with a dot for decimals: at most 4 of them. Commas only group thousands.",
     curve:
       "Not typed: a graduation campaign's target is the curve's threshold, read from the pool's config. The curve must be priced in SOL, graduate at 85 SOL or more, and have at least 10% still to raise.",
+    checkins: "A whole number of people, from 1 to 65,535, above today's count.",
   },
   now: (value: string, below: boolean) => `Now ${value}; the target must be ${below ? "below" : "above"} it.`,
   epoch: "Epoch",
   epochHelp: (now: string) =>
     `The epoch whose start is measured. Now: epoch ${now}. Entries close at its start at the latest.`,
-  deadline: "Deadline · 3 to 90 days from now",
+  deadline: "Deadline",
   days: (n: number) => `${n} days`,
   date: "Date (your time zone)",
   time: "Time (your time zone)",
   inUtc: "In UTC:",
   closes: (utc: string) =>
-    `Entries close ${utc}: 5% of the campaign's length before the deadline, never less than 24 hours and never more than 7 days.`,
-  usd: "Opening amount · US$500 or more. The whole amount is split 90% prize, 10% Brot's opening fee.",
-  custom: "Custom, whole US$",
-  /** The amount tiles' two lines (the approved prototype's `.op-amt`). */
-  customShort: "Custom",
-  customSub: "whole US$",
-  minimumSub: "the minimum",
-  prizeSub: (usd: string) => `${usd} prize`,
+    `Entries close ${utc}: before the deadline by a share of the campaign's length that the program's schedule sets, a smaller one for a short campaign.`,
 } as const;
 
 export const ACCOUNT = {
@@ -149,6 +157,8 @@ export const PREVIEW = {
       "Anyone can also delegate stake to this validator, and its stakers can take theirs away, before the measured epoch, and the prize you put in goes to the side that was right.",
     curve:
       "YES can be bought by anyone who pays the rest of the curve, and the prize you put in goes to the side that was right.",
+    checkins:
+      "Any approved attendee can check in, and on devnet Brot's mirror key writes the count the program reads, and the prize you put in goes to the side that was right.",
   },
   money: "The money",
   theAsset: "The asset",
@@ -168,11 +178,14 @@ export const PREVIEW = {
     noEntry: "No entry",
     who: "Who decides",
   },
-  /** The fee page's refund policy, in the same words (features/fees/copy.ts); a team key's opening has no prize. */
+  /**
+   * The fee page's refund policy, in the same words (features/fees/copy.ts); a team key's opening has no prize. The
+   * preview's facts carry no one-sided rate yet (preview.ts), so the rate is named, not written.
+   */
   oneSided:
-    "One side only, or a losing side too small to pay the fees: every entry back, the first wallet's in full and the others less 1%, whichever side was right. The prize back to whoever opened.",
+    "One side only, or a losing side too small to pay the fees: every entry back, the first wallet's in full and the others less Brot's one-sided fee, whichever side was right. The prize back to whoever opened.",
   oneSidedTeam:
-    "One side only, or a losing side too small to pay the fees: every entry back, the first wallet's in full and the others less 1%, whichever side was right.",
+    "One side only, or a losing side too small to pay the fees: every entry back, the first wallet's in full and the others less Brot's one-sided fee, whichever side was right.",
   voided:
     "Every entry is refunded in full and the prize returns to whoever opened; the opening fee too, only if the void is Brot's fault.",
   voidedTeam: "Every entry is refunded in full.",

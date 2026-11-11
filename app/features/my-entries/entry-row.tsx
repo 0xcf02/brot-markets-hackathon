@@ -3,8 +3,10 @@
  *          the entry returns or is owed, what it received (from the settlement events), and for the campaign's creator
  *          the 1% and any prize or opening fee returned, with "Receive" only for a reserved share. Amounts owed or
  *          received are exact to the lamport; estimates say so.
- * Version: 0.1.0
- * Sprint:  12 (site: my entries and campaign states)
+ *          Since Sprint 34 the Turbo rows: what was paid on top, and the Turbo part of what reached the baker; and the
+ *          part a voucher paid, which was never the baker's.
+ * Version: 0.2.1 (Sprint 34's review: the voucher's part; 0.2.0, the Turbo rows)
+ * Sprint:  12 (site: my entries and campaign states); 34
  */
 "use client";
 
@@ -12,43 +14,51 @@ import Link from "next/link";
 
 import { StateChip } from "@/components/ui/state-chip";
 import { ClaimButton } from "@/features/claim/claim-button";
-import { sol4 } from "@/features/entry/amount";
+import { exactOf, figure, type Money } from "@/features/usdc/money";
+import { UsdcOwedLines } from "@/features/usdc/escrow-lines";
+import { useWallet } from "@solana/wallet-adapter-react";
+import { TURBO } from "@/features/entry/copy-turbo";
 import { exactSol, OPENER, WAITING, YOURS } from "@/features/campaign-page/copy-states";
 import type { YourPayout } from "@/features/campaign-page/states";
 import { MINE } from "./copy";
 import type { Row } from "./model";
 import { totalOf } from "./received";
 
-function payoutText(p: YourPayout): string | null {
+function payoutText(p: YourPayout, money: Money): string | null {
+  const sol4 = (v: bigint) => figure(v, money);
+  const exactSol = (v: bigint) => exactOf(v, money);
   switch (p.kind) {
     case "none":
       return null;
     case "estimate":
       return [
-        p.ifYes !== null && YOURS.ifWins("YES", sol4(p.ifYes)),
-        p.ifNo !== null && YOURS.ifWins("NO", sol4(p.ifNo)),
+        p.ifYes !== null && YOURS.ifWins("YES", sol4(p.ifYes), money),
+        p.ifNo !== null && YOURS.ifWins("NO", sol4(p.ifNo), money),
       ]
         .filter(Boolean)
         .join(" · ");
     case "ifConfirmed":
-      return (p.estimate ? YOURS.ifConfirmedEst : YOURS.ifConfirmed)(exactSol(p.amount));
+      return (p.estimate ? YOURS.ifConfirmedEst : YOURS.ifConfirmed)(exactSol(p.amount), money);
     case "owed":
-      return YOURS.owed(exactSol(p.amount));
+      return YOURS.owed(exactSol(p.amount), money);
     case "received":
-      return YOURS.received(exactSol(p.amount));
+      return YOURS.received(exactSol(p.amount), money);
     case "settledUnread":
       return YOURS.unread;
   }
 }
 
-export function EntryRow({ row, onChange }: { row: Row; onChange: () => void }) {
+export function EntryRow({ row: given, onChange }: { row: Row; onChange: () => void }) {
+  const row = { ...given, money: given.money ?? ("SOL" as const) };
+  const wallet = useWallet().publicKey?.toBase58() ?? null;
+  const owed = given.payout.kind === "owed" || given.opener?.share.status === "due" || given.opener?.share.status === "reserved";
   const sides = [
-    row.sides.yes > 0n && `YES ${exactSol(row.sides.yes)} SOL`,
-    row.sides.no > 0n && `NO ${exactSol(row.sides.no)} SOL`,
+    row.sides.yes > 0n && `YES ${exactOf(row.sides.yes, row.money)} ${row.money}`,
+    row.sides.no > 0n && `NO ${exactOf(row.sides.no, row.money)} ${row.money}`,
   ]
     .filter(Boolean)
     .join(" and ");
-  const payout = payoutText(row.payout);
+  const payout = payoutText(row.payout, row.money);
   const fromOpening = row.received.asCreator + row.received.prize + row.received.openingFee;
   const share = row.opener?.share;
   return (
@@ -73,14 +83,29 @@ export function EntryRow({ row, onChange }: { row: Row; onChange: () => void }) 
         <p className="m-0 font-semibold">{row.title}</p>
       )}
       {sides ? <p className="m-0 text-sm">{MINE.youEntered(sides)}</p> : null}
+      {row.sides.voucher ? (
+        <p className="m-0 text-xs text-muted tabular-nums" data-row="voucher-part">
+          {MINE.byVoucher(exactSol(row.sides.voucher))}
+        </p>
+      ) : null}
+      {row.sides.turbo ? (
+        <p className="m-0 text-xs text-muted tabular-nums" data-row="turbo-paid">
+          {TURBO.rowPaid(exactOf(row.sides.turbo, row.money), row.money)}
+        </p>
+      ) : null}
       {payout ? <p className="m-0 text-sm tabular-nums">{payout}</p> : null}
+      {row.received.turbo > 0n ? (
+        <p className="m-0 text-xs text-muted tabular-nums" data-row="turbo-back">
+          {TURBO.rowBack(exactOf(row.received.turbo, row.money), row.money)}
+        </p>
+      ) : null}
       {row.state === "closedAccount" ? <p className="m-0 text-xs text-muted">{MINE.closedText}</p> : null}
       {row.received.shareAtClose ? (
-        <p className="m-0 text-sm tabular-nums">{OPENER.atClose(exactSol(row.received.asCreator))}</p>
+        <p className="m-0 text-sm tabular-nums">{OPENER.atClose(exactOf(row.received.asCreator, row.money), row.money)}</p>
       ) : null}
       {share && share.status !== "none" ? (
         <p className="m-0 text-sm tabular-nums">
-          {OPENER.share(exactSol(share.amount))} · {OPENER.status[share.status]}
+          {OPENER.share(exactOf(share.amount, row.money), row.money)} · {OPENER.status[share.status]}
         </p>
       ) : null}
       {share?.status === "reserved" ? (
@@ -91,13 +116,17 @@ export function EntryRow({ row, onChange }: { row: Row; onChange: () => void }) 
       ) : null}
       {row.opener && row.opener.prizeBack > 0n ? (
         <p className="m-0 text-sm tabular-nums">
-          {OPENER.prize(exactSol(row.opener.prizeBack))}
-          {row.opener.openingFeeBack > 0n ? ` · ${OPENER.openingFee(exactSol(row.opener.openingFeeBack))}` : ""}
+          {OPENER.prize(exactOf(row.opener.prizeBack, row.money), row.money)}
+          {row.opener.openingFeeBack > 0n ? ` · ${OPENER.openingFee(exactOf(row.opener.openingFeeBack, row.money), row.money)}` : ""}
           {row.opener.prizeSent ? ` · ${OPENER.sent}` : ` · ${WAITING}`}
         </p>
       ) : null}
       {fromOpening > 0n && row.payout.kind !== "received" ? (
-        <p className="m-0 text-sm font-semibold tabular-nums">{YOURS.received(exactSol(totalOf(row.received)))}</p>
+        <p className="m-0 text-sm font-semibold tabular-nums">{YOURS.received(exactOf(totalOf(row.received), row.money), row.money)}</p>
+      ) : null}
+      {/* 37b's fix round: a USDC payout held in an escrow or for a missing account shows here, after the close too. */}
+      {row.money === "USDC" ? (
+        <UsdcOwedLines campaign={row.campaign} wallet={wallet} owed={owed} round={0} onSent={onChange} />
       ) : null}
     </li>
   );

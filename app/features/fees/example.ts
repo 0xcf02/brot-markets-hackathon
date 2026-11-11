@@ -1,17 +1,23 @@
 /**
  * Purpose: the fee page's worked examples (BR-32), every number computed by the SDK's mirror of the program: the split
  *          of P1 §1.2 (6 SOL on YES and 4 SOL on NO, YES wins) through `snapshot`, the finalize math, with no prize, with
- *          a 4.5 SOL prize and as a team or partner campaign (no creator share); and the one-sided pot of P1 §3.5 (1, 2
- *          and 3 SOL, all on YES) through `oneSidedRefund`. P1's amounts are hundreds of a unit; here they are SOL,
- *          divided by 100, so every ratio is the same. Pure: no React.
- * Version: 0.1.0
- * Sprint:  13 (site: ranking, notices and copy)
+ *          a 4.5 SOL prize and as a house campaign (no prize; its house share, Brot's, taken as the program takes a
+ *          creator share: the snapshot never cuts a share by who opened, `instructions/settlement/snapshot.rs`); and the
+ *          one-sided pot of P1 §3.5 (1, 2 and 3 SOL, all on YES) through `oneSidedRefund`. P1's amounts are hundreds of
+ *          a unit; here they are SOL, divided by 100, so every ratio is the same. Pure: no React.
+ * Version: 0.2.0 (Sprint 36 lane s36f1: the house campaign's share, as the program takes it; 0.1.1, Sprint 34)
+ * Sprint:  13 (site: ranking, notices and copy); 34; 36
  */
 import { oneSidedRefund, snapshot, type Snapshot } from "@brot/sdk/read";
 
 const SOL = 1_000_000_000n;
-/** The rates every campaign opened under the founder's config carries (TP §3.4.16): 10%, 1%, 1%. */
-export const RATES = { feeBps: 1_000, oneSidedFeeBps: 100, creatorShareBps: 100 } as const;
+/**
+ * The worked example's rates, and only the example's: the program's default fee and one-sided fee, the Loaf tier's
+ * default creator share and the default house share (V5-PROGRAM-SPEC §5.1, §5.16; `houseShareBps` in
+ * the devnet and mainnet init-params files). The fee page is drawn at build time and reads no config, so the page states these as
+ * the example's (copy.ts takes them as arguments); a campaign's own rates are on its page.
+ */
+export const RATES = { feeBps: 1_000, oneSidedFeeBps: 100, creatorShareBps: 100, houseShareBps: 100 } as const;
 export const EXAMPLE = { yes: 6n * SOL, no: 4n * SOL, prize: (45n * SOL) / 10n } as const;
 
 export type SplitExample = {
@@ -23,7 +29,7 @@ export type SplitExample = {
   perOneMilli: bigint;
 };
 
-function split(prize: bigint, team: boolean): SplitExample {
+function split(prize: bigint, shareBps: number): SplitExample {
   const s: Snapshot = snapshot({
     verdict: { kind: "Yes" },
     yesTotal: EXAMPLE.yes,
@@ -32,8 +38,11 @@ function split(prize: bigint, team: boolean): SplitExample {
     lateNo: 0n,
     prize,
     openingFee: 0n,
-    ...RATES,
-    creatorIsTeam: team,
+    feeBps: RATES.feeBps,
+    oneSidedFeeBps: RATES.oneSidedFeeBps,
+    creatorShareBps: shareBps,
+    // As the program's snapshot: no share is cut by who opened; a house campaign's share is Brot's at collect_fee.
+    creatorIsTeam: false,
   });
   return {
     prize,
@@ -44,11 +53,14 @@ function split(prize: bigint, team: boolean): SplitExample {
   };
 }
 
-/** YES wins: without a prize, with the 4.5 SOL prize, and on a team or partner campaign (no prize, no creator share). */
+/**
+ * YES wins: without a prize, with the 4.5 SOL prize, and on a house campaign (no prize; `creator` is then the house
+ * share, which goes to Brot, not to a creator).
+ */
 export const splitExamples = () => ({
-  noPrize: split(0n, false),
-  withPrize: split(EXAMPLE.prize, false),
-  partner: split(0n, true),
+  noPrize: split(0n, RATES.creatorShareBps),
+  withPrize: split(EXAMPLE.prize, RATES.creatorShareBps),
+  house: split(0n, RATES.houseShareBps),
 });
 
 /** Ana enters first with 1 SOL, Bruno with 2 and Carla with 3, all on YES; nobody enters NO. */

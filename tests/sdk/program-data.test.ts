@@ -105,7 +105,7 @@ describe("the program's last deploy", () => {
       feedId: P.BTC_USD_FEED_ID,
       target: (BTC_PRICE * 11n) / 10n,
       deadlineAt: now(w.client) + 7n * P.DAY,
-      openingUsd: 500n,
+      tier: P.Tier.Loaf,
     };
     const opening = await prepareOpenCampaign({ rpc: client, creator: w.creator, choice, deploySlot: 42n }).catch(
       (error) => error,

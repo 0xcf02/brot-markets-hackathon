@@ -3,9 +3,10 @@
  *          a look-alike System Program, the upgrade authority, a second initialisation, an address
  *          another program owns, one account in two slots and an unsigned authority whose accounts
  *          were funded in advance (T24; `-t "checks refuse"`); and the config and fee vault still
- *          created when their addresses were funded in advance.
- * Version: 0.0.2
- * Sprint:  02 (pot core on Pinocchio), lane A
+ *          created when their addresses were funded in advance; and a fee recipient that is one of the
+ *          program's own accounts (Sprint 36, the auditor's F-09).
+ * Version: 0.0.3 (Sprint 36: `fee_recipient_allowed` at the initialization)
+ * Sprint:  02 (pot core on Pinocchio), lane A; 36
  */
 import { describe, expect, test } from "bun:test";
 import { AccountRole } from "@solana/kit";
@@ -88,6 +89,22 @@ describe("checks refuse", () => {
       const account = w.client.svm.getAccount(address);
       expect(account.exists && [account.programAddress, account.data.length]).toEqual([P.SYSTEM_PROGRAM_ID, 0]);
     }
+  });
+
+  test("fee_recipient_allowed: the program's own accounts as the initialization's fee recipient", async () => {
+    const { w, admin } = await uninitialised();
+    const own = [await P.feeVaultPda(), await P.configPda(), P.EVENT_AUTHORITY, P.PROGRAM_ID];
+    for (const feeRecipient of own) {
+      const params = DEFAULT_PARAMS;
+      const ix = await I.initializeConfigIx({
+        authority: w.upgradeAuthority,
+        admin: admin.address,
+        feeRecipient,
+        params,
+      });
+      expectError(await send(w, [ix]), "FeeRecipientNotAllowed");
+    }
+    expect(w.client.svm.getAccount(await P.configPda()).exists).toBe(false);
   });
 
   test("distinct: the config as the fee vault", async () => {

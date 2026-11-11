@@ -46,6 +46,10 @@ export const SEEDS = {
   sealedFee: "sealed",
   eventAuthority: "__event_authority",
   ...SEEDS_V5,
+  // V1: a campaign's, voucher's or SealedFee's token account (Sprint 29); the fee vault's per mint, an escrow (29b).
+  vaultToken: "vault_token",
+  feeVaultToken: "fee_vault_token",
+  escrow: "escrow",
 } as const;
 
 /** The PDA that signs the program's self-CPI events, and its bump (constants.rs, checked by a test). */
@@ -59,10 +63,6 @@ export const COMPUTE_BUDGET_PROGRAM_ID = address("ComputeBudget11111111111111111
 /** The wallet-assertion program a wallet may add to a transaction, the same on both clusters (Sprint 03;
  * knowledge-base/tecnologia/lighthouse.md). The relay accepts it next to this program and ComputeBudget. */
 export const LIGHTHOUSE_PROGRAM_ID = address("L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95");
-/** The first byte of an instruction's data for the three that put a wallet's money in: an opening, a join and a
- * sealed entry (Sprint 15). The relay's country gate reads them; checked against the generated client by
- * tests/sdk/contract-relay.test.ts. */
-export const INSTRUCTION_DISCRIMINATOR = { userOpenCampaign: 8, userJoinCampaign: 9, sponsorJoinCampaign: 25 } as const;
 export const BPF_LOADER_UPGRADEABLE_ID = address("BPFLoaderUpgradeab1e11111111111111111111111");
 export const PYTH_RECEIVER_ID = address("rec2HHDDnjLfj4kE7VyEtFA1HPGQLK33259532cRyHp");
 export const PYTH_PUSH_ORACLE_ID = address("pyt2F414BA6dPttK6RddPZUdHfapoBN24GL5wbrPCou");
@@ -87,7 +87,8 @@ export const LAMPORTS_PER_SOL = 1_000_000_000n;
 
 /**
  * Code ceilings and floors of the creation parameters (constants.rs, "Money"). `maxCreatorShareBps` and the
- * opening's two stay the math vectors' ranges until Sprint 24, and the opening's two the sealed entry's own bounds.
+ * opening's two are the original math vectors' ranges (`math-vectors.csv`; the tiers' wider ones are `SECTION_LIMITS`,
+ * since Sprint 24 the ones an opening pays by), and the opening's two the sealed entry's own bounds.
  */
 export const LIMITS = {
   maxFeeBps: 1_000,
@@ -132,8 +133,8 @@ export const SECTION_LIMITS = {
   turboFeeBpsMax: 5_000,
   voucherValidity: { min: 86_400, max: 31_536_000 },
   houseShareBpsMax: 200,
-  /** The bits `house_kinds` and `kinds_enabled` may set: one per `ReaderKind`, the six kinds. */
-  knownKindBits: 0b11_1111,
+  /** The bits `house_kinds` and `kinds_enabled` may set: one per `ReaderKind`, the seven kinds. */
+  knownKindBits: 0b111_1111,
 } as const;
 
 /** The sentence template a campaign is rendered with (D-j); the program sets it. */

@@ -6,13 +6,15 @@
  *          before anything is committed (`beforeWrite`: a stale signing file), then, unless a dry run, write it
  *          (write.ts) and its signing file (script.ts). Record: sync the ledger again, so each landed transfer is
  *          recorded by its signature; then, if asked, give up what is left of a batch, only for the operations wallet
- *          that batch was prepared for. Neither holds a key nor signs anything.
- * Version: 0.2.0 (the credit check, the guard before writing, cancel bound to the batch's own wallet)
- * Sprint:  14 (referral, lane L14R)
+ *          that batch was prepared for. Neither holds a key nor signs anything. Since Sprint 32, prepare refuses an
+ *          indexer file whose cluster stamp is not its RPC's (cluster.ts).
+ * Version: 0.3.0 (Sprint 32: the file's cluster; 0.2.0, the credit check, the guard, cancel bound to its wallet)
+ * Sprint:  14 (referral, lane L14R); 32
  */
 import type { SolanaRpc } from "@brot/sdk/read";
 
-import type { Store } from "../db/store";
+import { clusterStampOf } from "../cluster";
+import { genesisOf, type Store } from "../db/store";
 import { BatchRefused, planBatch, type Plan } from "./batch";
 import type { CreditCheck } from "./credit";
 import { standingOf } from "./earned";
@@ -36,6 +38,11 @@ export async function prepareBatch(o: {
   beforeWrite?: (plan: Plan) => void;
 }): Promise<Prepared> {
   const timeoutMs = o.timeoutMs ?? 20_000;
+  // Since Sprint 32: an indexer file another cluster's RPC built never pays on this one (cluster.ts; one program id on
+  // every cluster). A file with no stamp yet is one the indexer has not started on, which only tests build.
+  const stamp = genesisOf(o.indexer);
+  if (stamp !== null && stamp !== (await clusterStampOf(o.rpc, timeoutMs)))
+    throw new BatchRefused("the indexer's file was built from another cluster than this RPC's: nothing prepared");
   const scan = await scanLandings(o.rpc, o.ledger, o.ops, { timeoutMs });
   if (scan.stoppedAt !== null)
     throw new BatchRefused(`the node has not returned ${scan.stoppedAt} yet: run it again later`);

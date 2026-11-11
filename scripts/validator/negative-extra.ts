@@ -1,10 +1,9 @@
 /**
- * Purpose: the last three refusals of the negative run, each needing a state the others must not see: the valve
- *          (`TooManyOpenCampaigns`, the creation parameters changed then restored), an `Entry` of another campaign
- *          at the baker's address (`EntryMismatch`), and a stake pool that stopped updating
+ * Purpose: the last two refusals of the negative run, each needing a state the others must not see: an `Entry` of
+ *          another campaign at the baker's address (`EntryMismatch`), and a stake pool that stopped updating
  *          (`StakePoolNotUpdating`, after the cluster's clock moves to a later epoch, so it runs last).
- * Version: 0.1.0
- * Sprint:  05 (SDK and the devnet cycle), lane OPS
+ * Version: 0.1.1 (2026-10-26: the valve's case gone with the limit on open campaigns)
+ * Sprint:  05 (SDK and the devnet cycle), lane OPS; the founders' rules after Sprint 25
  */
 import { generateKeyPairSigner, getAddressEncoder, getProgramDerivedAddress, type Address } from "@solana/kit";
 
@@ -25,17 +24,6 @@ const POOL = FIXTURES["stakepool-jitosol"][0] as Address;
 const LAST_UPDATE_EPOCH_AT = 274;
 
 export const EXTRA_RULES: RuleCase[] = [
-  {
-    name: "TooManyOpenCampaigns",
-    run: async (env) => {
-      await send(env.rpc, env.payer, [
-        await I.setCreationParamsIx(env.admin, { ...DEFAULT_PARAMS, max_open_campaigns: 1 }),
-      ]);
-      const sent = await open(env);
-      await send(env.rpc, env.payer, [await I.setCreationParamsIx(env.admin, DEFAULT_PARAMS)]);
-      return sent;
-    },
-  },
   {
     name: "EntryMismatch",
     run: async (env) => {

@@ -27,6 +27,8 @@ export function Toggle(props: {
   label: string;
   help?: string;
   checked: boolean;
+  /** Sprint 37 (lane s37c): a switch the page may not change, shown but not toggled. */
+  disabled?: boolean;
   onChange: (on: boolean) => void;
 }) {
   return (
@@ -36,6 +38,7 @@ export function Toggle(props: {
         type="checkbox"
         role="switch"
         checked={props.checked}
+        disabled={props.disabled}
         onChange={(e) => props.onChange(e.target.checked)}
         aria-describedby={props.help ? `${props.id}-help` : undefined}
         className="mt-0.5 size-5 shrink-0 accent-accent"

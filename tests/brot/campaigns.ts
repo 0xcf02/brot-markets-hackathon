@@ -1,8 +1,8 @@
 /**
  * Purpose: a `Campaign` of any kind and its vault written straight into the world, so the tests of
  *          resolution and of the join lock do not depend on the opening's rules for that kind.
- * Version: 0.0.5 (Sprint 23's scaffold review: a new campaign holds its valve slot by origin, I7′)
- * Sprint:  03 (readers and resolution); 04 adds `injectEntry` and the reviewed and settling helpers; 23
+ * Version: 0.0.6 (Sprint 24: the schedule's default windows, which resolve and the contest read from the campaign)
+ * Sprint:  03 (readers and resolution); 04 adds `injectEntry` and the reviewed and settling helpers; 23; 24
  */
 import { getAddressEncoder, getProgramDerivedAddress, lamports, type Address } from "@solana/kit";
 
@@ -83,6 +83,11 @@ export async function injectCampaign(client: Pick<Client, "svm">, c: InjectedCam
     entries_untallied: 0,
     one_sided_fees: 0n,
     creator_share_reserved: 0n,
+    // The windows an opening copies (Sprint 24, V5-PROGRAM-SPEC section 5.4): the schedule's defaults for a
+    // campaign of an hour or more, the review window 6 hours and the contest stages 24 and 48 hours.
+    review_window_secs: 21_600,
+    contest_stage1_secs: 86_400,
+    contest_stage2_secs: 172_800,
     ...c.extra,
   });
   const write = (at: Address, bytes: Uint8Array, extraLamports = 0n) =>
@@ -103,7 +108,7 @@ export async function injectCampaign(client: Pick<Client, "svm">, c: InjectedCam
 }
 
 /**
- * The valve slot a new injected campaign holds (I7′, Sprint 23's scaffold review): one more `open_campaigns` in the
+ * The open count a new injected campaign holds (I7′, Sprint 23's scaffold review): one more `open_campaigns` in the
  * config, when there is one, for any origin but `House`, as its opening would have counted, so that finalize
  * releases what was counted. A campaign written again at its address keeps the slot it took.
  */

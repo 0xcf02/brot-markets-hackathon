@@ -1,18 +1,21 @@
 /**
  * Purpose: the session the devnet scripts (smoke, seed) share: the cluster they write to, the payer, a team key,
- *          wallets, funding and fresh prices. `--cluster local` (the default) starts its own offline surfnet in a
- *          loopback-only namespace, with the program installed, the config initialized and a team set, so a run
- *          touches no live cluster; `--cluster devnet` needs the deployed, initialized program and is refused
- *          without that flag.
- * Version: 0.2.0
- * Sprint:  05 (SDK and the devnet cycle), lane OPS; replaces the pred-provable/USDC/Anchor helpers
+ *          the house opener (Sprint 25), wallets, funding and fresh prices. `--cluster local` (the default) starts its
+ *          own offline surfnet in a loopback-only namespace, with the program installed, the config initialized, a
+ *          team and a house opener set, so a run touches no live cluster; `--cluster devnet` needs the deployed,
+ *          initialized program and is refused without that flag.
+ * Version: 0.2.1 (Sprint 25: the house opener)
+ * Sprint:  05 (SDK and the devnet cycle), lane OPS; replaces the pred-provable/USDC/Anchor helpers; 25
  *
- * Environment (TP §11): DEVNET_RPC_URL (default devnet's public RPC), DEVNET_WALLET (the payer's keypair file,
- * default ~/.config/solana/pred-provable-devnet.json), TEAM_KEYPAIR (your own team key). Keys stay on the machine.
+ * Environment (TP §11): DEVNET_RPC_URL, else the 0600 file DEVNET_RPC_URL_FILE names (deploy/rpc-url.ts; default
+ * ~/.config/brot/devnet-rpc-url, then devnet's public RPC), DEVNET_WALLET (the payer's keypair file,
+ * default ~/.config/solana/pred-provable-devnet.json), TEAM_KEYPAIR (your own team key), HOUSE_KEYPAIR (optional: the
+ * house opener's key, once the admin named it). Keys stay on the machine.
  */
 import { address, generateKeyPairSigner, type KeyPairSigner } from "@solana/kit";
 
-import { configAddress, decodeGlobalConfig, isTeamKey, type GlobalConfig } from "@brot/sdk/read";
+import { configAddress, decodeGlobalConfig, isTeamKey, SYSTEM_PROGRAM_ID, type GlobalConfig } from "@brot/sdk/read";
+import { buildSetRoles } from "@brot/sdk/tx";
 
 import { initializeConfig, readInitParams, readInitSections, setTeam } from "./deploy/initialize";
 import { clusterArgs, openCluster, type ClusterName } from "./validator/clusters";
@@ -32,6 +35,11 @@ export type Session = {
   payer: KeyPairSigner;
   /** A key in `GlobalConfig.team`: yours on devnet, a fresh one locally. */
   team: KeyPairSigner;
+  /**
+   * `GlobalConfig.roles.house_opener` (Sprint 25): a fresh one locally; HOUSE_KEYPAIR on devnet, `null` without it. A
+   * script that opens a campaign and then confirms it opens with this key: no team key judges a campaign it opened.
+   */
+  opener: KeyPairSigner | null;
   config: () => Promise<GlobalConfig>;
   /** A wallet for `role`: fresh locally; derived from DEVNET_WALLET on devnet, so a rerun reuses it. */
   wallet: (role: string) => Promise<KeyPairSigner>;
@@ -52,12 +60,13 @@ const readConfig = async (rpc: Rpc) => {
 async function localSession(): Promise<Session> {
   const world = await startLocalWorld();
   const { rpc } = world;
-  const [payer, team, admin] = await Promise.all([
+  const [payer, team, admin, opener] = await Promise.all([
+    generateKeyPairSigner(),
     generateKeyPairSigner(),
     generateKeyPairSigner(),
     generateKeyPairSigner(),
   ]);
-  for (const s of [payer, team, admin]) await airdrop(rpc, s.address, 1_000n * SOL);
+  for (const s of [payer, team, admin, opener]) await airdrop(rpc, s.address, 1_000n * SOL);
   const params = readInitParams("deploy/devnet/init-params.json");
   const sections = readInitSections("deploy/devnet/init-params.json");
   const plan = {
@@ -69,11 +78,18 @@ async function localSession(): Promise<Session> {
   };
   await initializeConfig(rpc, world.upgradeAuthority, plan);
   await setTeam(rpc, admin, admin, [team.address]);
+  const roles = {
+    creditsAuthority: SYSTEM_PROGRAM_ID,
+    houseOpener: opener.address,
+    voucherAuthority: SYSTEM_PROGRAM_ID,
+  };
+  expectOk(await send(rpc, admin, [await buildSetRoles({ admin, roles })]), "name the house opener");
   return {
     rpc,
     cluster: "local",
     payer,
     team,
+    opener,
     config: () => readConfig(rpc),
     wallet: () => generateKeyPairSigner(),
     fund: async (to, lamports) => airdrop(rpc, to, lamports),
@@ -90,11 +106,15 @@ async function devnetSession(url: string): Promise<Session> {
   const team = await keypairFromEnv("TEAM_KEYPAIR");
   const config = await readConfig(rpc);
   if (!isTeamKey(config, team.address)) throw new Error(`TEAM_KEYPAIR ${team.address} is not a team key on devnet`);
+  const opener = process.env.HOUSE_KEYPAIR ? await keypairFromEnv("HOUSE_KEYPAIR") : null;
+  if (opener && config.roles.houseOpener !== opener.address)
+    throw new Error(`HOUSE_KEYPAIR ${opener.address} is not the house opener on devnet`);
   return {
     rpc,
     cluster: "devnet",
     payer,
     team,
+    opener,
     config: () => readConfig(rpc),
     wallet: (role) => derivedSigner(walletPath, role),
     fund: async (to, lamports) => {

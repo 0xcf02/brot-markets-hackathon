@@ -88,8 +88,9 @@ describe("leaderboard from the program's events", () => {
     const { status, body } = await board();
     expect(status).toBe(200);
     expect(body.complete).toBe(true);
-    expect(body.total).toBe(0);
-    expect(body.rows).toEqual([]);
+    // D20 (Sprint 34): every wallet that entered is listed, with no correct call yet.
+    expect(body.total).toBe(2);
+    expect(body.rows.every((r: any) => r.points === 0)).toBe(true);
   });
 
   test("settling scores the side that won; the earlier window has passed, so its result is final too", async () => {
@@ -121,8 +122,8 @@ describe("leaderboard from the program's events", () => {
     expect(points(body, second[1].address)).toBe(1);
     expect(points(body, second[2].address)).toBe(0); // both sides: no point (the founder's answer 3a)
     expect(points(body, second[0].address)).toBe(0);
-    expect(body.rows.every((r: any) => r.points > 0)).toBe(true);
-    expect(Object.keys(body.rows[0]).sort()).toEqual(["entered", "points", "rank", "wallet"]); // no success rate
+    expect(body.rows.some((r: any) => r.points === 0)).toBe(true); // D20: a wallet with no correct call is listed
+    expect(Object.keys(body.rows[0]).sort()).toEqual(["points", "rank", "wallet"]); // no success rate, no entered count
   });
 
   test("a pot with entries on one side only is refunded, and scores nothing", async () => {
@@ -137,7 +138,8 @@ describe("leaderboard from the program's events", () => {
     const { body } = await board();
     expect(decodeCampaign(rawOf(w, cycle.campaign)).settleMode).toBe(SettleMode.OneSided);
     expect(points(body, cycle.bakers[0].address)).toBe(0);
-    expect(body.total).toBe(2);
+    expect(body.rows.some((r: any) => r.wallet === cycle.bakers[0].address)).toBe(true); // listed, with 0
+    expect(body.total).toBe(body.rows.length);
   });
 
   test("a campaign closed after its payouts still scores, from its events alone", async () => {
@@ -159,8 +161,8 @@ describe("leaderboard from the program's events", () => {
     expect(w.client.svm.getAccount(cycle.campaign).exists).toBe(false);
     await history.refresh();
     const { body } = await board("?limit=1");
-    expect(body.rows).toEqual([{ rank: 1, wallet: second[1].address, points: 2, entered: 2 }]);
-    expect(body.total).toBe(2);
+    expect(body.rows).toEqual([{ rank: 1, wallet: second[1].address, points: 2 }]);
+    expect(body.total).toBeGreaterThan(2); // D20: the wallets with no correct call are counted too
     const signatures = await createSolanaRpc(chain.url).getSignaturesForAddress(PROGRAM_ID).send();
     expect(signatures.length).toBeGreaterThan(10);
   });

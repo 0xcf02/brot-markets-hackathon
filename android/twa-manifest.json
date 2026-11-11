@@ -1,11 +1,11 @@
 {
   "fallbackType": "webview",
   "generatorApp": "solana-mobile",
-  "host": "brot.markets",
+  "host": "v5.brot.markets",
   "launcherName": "Brot",
   "name": "Brot",
   "packageId": "markets.brot.app",
-  "startUrl": "/dev0x",
+  "startUrl": "/",
   "signingKey": {
     "alias": "brot",
     "path": "brot-release.keystore"

@@ -1,11 +1,12 @@
 /**
  * Purpose: what the leaderboard route reads from a live account for the founder's answer 3a (2026-10-10), with fake
  *          data and no cluster: whether a final pot splits (the mode finalize stored, or the one it would store from
- *          the totals: one side empty, or a losing side too small to pay Brot's fee and the creator's 1%; a team
- *          campaign has no creator share), totals finalize would refuse never final, and the creator's own wallet left
- *          unranked on a burn, lock or stake campaign it opened. Filter: `bun test services/api -t "leaderboard route"`.
- * Version: 0.1.0
- * Sprint:  13 (site: ranking, notices and copy)
+ *          the totals: one side empty, or a losing side too small to pay Brot's fee and the creator's 1%; a house
+ *          campaign's share counted the same since Sprint 25), totals finalize would refuse never final, and the creator's
+ *          own wallet left unranked on a burn, lock or stake campaign it opened (listed at 0 since D20, Sprint 34).
+ *          Filter: `bun test services/api -t "leaderboard route"`.
+ * Version: 0.1.2 (Sprint 34: the creator's wallet listed at 0; 0.1.1, Sprint 25: a house campaign's share)
+ * Sprint:  13 (site: ranking, notices and copy); 25; 34
  */
 import { describe, expect, test } from "bun:test";
 import { Origin, Outcome, ReaderKind, SettleMode, Side } from "@brot/sdk/read";
@@ -23,9 +24,11 @@ describe("leaderboard route, the founder's answer 3a", () => {
     expect(pot({ poolYes: 0n })).toMatchObject({ final: true, oneSided: true });
     // 0.001 SOL on the losing side cannot pay Brot's 10% and the creator's 1% of the pot: every entry comes back.
     expect(pot({ poolYes: SOL / 1000n })).toMatchObject({ final: true, oneSided: true });
-    // A team campaign takes no creator share, so the same pot with 0.002 SOL losing splits.
-    expect(pot({ poolYes: SOL / 500n, origin: Origin.House })).toMatchObject({ final: true, oneSided: false });
+    // Since Sprint 25 a house campaign's share is counted like any creator's, at the rate it copied at opening (it is
+    // Brot's, at collect_fee): the same pot with 0.002 SOL losing is refunded either way, and splits at a zero share.
+    expect(pot({ poolYes: SOL / 500n, origin: Origin.House })).toMatchObject({ final: true, oneSided: true });
     expect(pot({ poolYes: SOL / 500n })).toMatchObject({ final: true, oneSided: true });
+    expect(pot({ poolYes: SOL / 500n, origin: Origin.House, creatorShareBps: 0 })).toMatchObject({ oneSided: false });
     // Totals finalize would refuse are not final: nothing scores until they read.
     expect(pot({ feeBps: 20_000 })).toMatchObject({ final: false, oneSided: false });
     expect(nowOf(SNAP.rows[0])).toEqual({
@@ -40,8 +43,13 @@ describe("leaderboard route, the founder's answer 3a", () => {
   test("the creator's own wallet scores nothing on a burn, lock or stake campaign it opened", async () => {
     const events = [...EVENTS, entry(ADDR(1), WALLET(9), Side.Yes, 6)];
     const { body } = await call(history(events), "/api/v1/leaderboard");
-    expect(body.rows.map((r: any) => r.wallet)).not.toContain(WALLET(9));
-    expect(body.total).toBe(3);
+    // Since D20 (Sprint 34) every wallet is listed: the creator's own at 0, unranked.
+    expect(body.rows.find((r: any) => r.wallet === WALLET(9))).toEqual({
+      rank: null,
+      wallet: WALLET(9),
+      points: 0,
+    });
+    expect(body.total).toBe(4);
     expect(body.both_sides_score).toBe(false);
     expect(body.rule).toContain("the pot splits");
   });

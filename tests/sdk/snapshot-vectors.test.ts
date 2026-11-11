@@ -14,9 +14,11 @@ import {
   entriesCloseAt,
   entryPayout,
   estimateReturnBps,
+  reviewWindowSecs,
   SettleMode,
   Side,
   snapshot,
+  type Schedule,
   type Verdict,
 } from "@brot/sdk/read";
 
@@ -45,10 +47,12 @@ function replay(kind: string, inputs: string[]): string {
         lateNo: big(4),
         prize: big(5),
         openingFee: big(6),
-        feeBps: num(7),
-        oneSidedFeeBps: num(8),
-        creatorShareBps: num(9),
-        creatorIsTeam: flag(10),
+        // Sprint 26: the added prizes' pot parts, after the opening fee.
+        sponsorPrize: big(7),
+        feeBps: num(8),
+        oneSidedFeeBps: num(9),
+        creatorShareBps: num(10),
+        creatorIsTeam: flag(11),
       };
       return show(
         attempt(() => snapshot(input)),
@@ -96,11 +100,16 @@ function replay(kind: string, inputs: string[]): string {
       return show(attempt(() => estimateReturnBps(pot)));
     }
     case "schedule": {
+      // The section's nine fields the math reads, in layout order (vectors_support/schedule_rows.rs).
+      const names = ["minDurationSecs", "maxDurationSecs", "entryCloseBps", "entryCloseFloorSecs"] as const;
+      const more = ["entryCloseShortBps", "entryCloseCapSecs", "reviewMultiplier", "reviewMinSecs", "reviewMaxSecs"];
+      const schedule = Object.fromEntries([...names, ...more].map((name, i) => [name, num(2 + i)])) as Schedule;
       const check = show(
-        attempt(() => checkDuration(big(0), big(1))),
+        attempt(() => checkDuration(big(0), big(1), schedule)),
         () => "Ok",
       );
-      return `${check};${show(attempt(() => entriesCloseAt(big(0), big(1))))}`;
+      const close = show(attempt(() => entriesCloseAt(big(0), big(1), schedule)));
+      return `${check};${close};${show(attempt(() => reviewWindowSecs(big(0), big(1), schedule)))}`;
     }
     default:
       throw new Error(`unknown vector kind ${kind}`);

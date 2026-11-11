@@ -3,7 +3,9 @@
  *          its vault, an entry, a join, a referral link, a sealed fee, the event authority, the program's
  *          ProgramData, and a Pyth feed's sponsored account. Seeds as programs/brot-markets/src/constants.rs
  *          writes them.
- * Version: 0.2.0 (Sprint 23's scaffold: the six new accounts' PDAs)
+ * Version: 0.2.3 (Sprint 30: a Fornada's vault; 0.2.2, Sprint 29b: the fee vault's token account per mint, a payout's escrow; 0.2.1, Sprint 29: the token
+ *          accounts of USDC campaigns; 0.2.0, Sprint 23's scaffold: the six new
+ *          accounts' PDAs)
  * Sprint:  05 (SDK); the seeds are Sprint 02's, the join's Sprint 04's; the referral link's and the sealed
  *          fee's from the scaffold of Sprints 14–15 (2026-10-13); 23
  *
@@ -60,6 +62,18 @@ export const findVoucherPda = (baker: Address, nonce: bigint) =>
 export const findFornadaPda = (id: bigint) => derive([SEEDS.fornada, getU64Encoder().encode(id)]);
 export const findTicketPda = (fornada: Address, baker: Address, index: number) =>
   derive([SEEDS.ticket, key(fornada), key(baker), getU32Encoder().encode(index)]);
+/** Sprint 30: `["fornada_vault", fornada]`, data-less, a Fornada's stakes and the rollover it received. */
+export const findFornadaVaultPda = (fornada: Address) => derive([SEEDS.fornadaVault, key(fornada)]);
+/**
+ * V1 (Sprint 29): `["vault_token", holder]`, the USDC token account a campaign (owned by its vault PDA), a voucher or a
+ * SealedFee (owned by itself) holds; (Sprint 29b) `["fee_vault_token", mint]`, the fee vault's for one mint, created
+ * by `admin_set_usdc`; `["escrow", source, recipient, mint]`, a payout's escrow (the source a campaign or a voucher,
+ * the mint its own).
+ */
+export const findVaultTokenPda = (holder: Address) => derive([SEEDS.vaultToken, key(holder)]);
+export const findFeeVaultTokenPda = (mint: Address) => derive([SEEDS.feeVaultToken, key(mint)]);
+export const findEscrowPda = (source: Address, recipient: Address, mint: Address) =>
+  derive([SEEDS.escrow, key(source), key(recipient), key(mint)]);
 /** `["__event_authority"]`, also the constant `EVENT_AUTHORITY` (bump 254). */
 export const findEventAuthorityPda = (): Promise<ProgramDerivedAddress> => derive([SEEDS.eventAuthority]);
 /** The program's ProgramData account under the upgradeable loader, which `admin_initialize_config` reads. */
@@ -92,5 +106,10 @@ export const voucherAddress = async (baker: Address, nonce: bigint) => (await fi
 export const fornadaAddress = async (id: bigint) => (await findFornadaPda(id))[0];
 export const ticketAddress = async (fornada: Address, baker: Address, index: number) =>
   (await findTicketPda(fornada, baker, index))[0];
+export const fornadaVaultAddress = async (fornada: Address) => (await findFornadaVaultPda(fornada))[0];
+export const vaultTokenAddress = async (holder: Address) => (await findVaultTokenPda(holder))[0];
+export const feeVaultTokenAddress = async (mint: Address) => (await findFeeVaultTokenPda(mint))[0];
+export const escrowAddress = async (source: Address, recipient: Address, mint: Address) =>
+  (await findEscrowPda(source, recipient, mint))[0];
 export const sponsoredPriceAddress = async (feedId: Uint8Array | string) =>
   (await findSponsoredPriceAccount(feedId))[0];

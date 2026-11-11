@@ -51,10 +51,14 @@ import {
 } from "@solana/kit/program-client-core";
 import { BROT_MARKETS_PROGRAM_ADDRESS } from "../programs";
 import {
+  getCurrencyDecoder,
+  getCurrencyEncoder,
   getDirectionDecoder,
   getDirectionEncoder,
   getReaderKindDecoder,
   getReaderKindEncoder,
+  type Currency,
+  type CurrencyArgs,
   type Direction,
   type DirectionArgs,
   type ReaderKind,
@@ -110,6 +114,7 @@ export type HouseOpenCampaignInstructionData = {
   deadlineAt: bigint;
   epoch: bigint;
   expectedParamsVersion: number;
+  currency: Currency;
 };
 
 export type HouseOpenCampaignInstructionDataArgs = {
@@ -121,6 +126,7 @@ export type HouseOpenCampaignInstructionDataArgs = {
   deadlineAt: number | bigint;
   epoch: number | bigint;
   expectedParamsVersion: number;
+  currency: CurrencyArgs;
 };
 
 export function getHouseOpenCampaignInstructionDataEncoder(): FixedSizeEncoder<HouseOpenCampaignInstructionDataArgs> {
@@ -135,6 +141,7 @@ export function getHouseOpenCampaignInstructionDataEncoder(): FixedSizeEncoder<H
       ["deadlineAt", getI64Encoder()],
       ["epoch", getU64Encoder()],
       ["expectedParamsVersion", getU32Encoder()],
+      ["currency", getCurrencyEncoder()],
     ]),
     (value) => ({ ...value, discriminator: HOUSE_OPEN_CAMPAIGN_DISCRIMINATOR }),
   );
@@ -151,6 +158,7 @@ export function getHouseOpenCampaignInstructionDataDecoder(): FixedSizeDecoder<H
     ["deadlineAt", getI64Decoder()],
     ["epoch", getU64Decoder()],
     ["expectedParamsVersion", getU32Decoder()],
+    ["currency", getCurrencyDecoder()],
   ]);
 }
 
@@ -173,9 +181,9 @@ export type HouseOpenCampaignInput<
   TAccountEventAuthority extends InstructionAccountInput = InstructionAccountInput,
   TAccountProgram extends InstructionAccountInput = InstructionAccountInput,
 > = {
-  /** GlobalConfig.house_opener or a team key; pays the rents */
+  /** GlobalConfig.house_opener, or a team key with another left to judge; pays the rents */
   opener: TAccountOpener;
-  /** GlobalConfig: the roles, the house section and the switch */
+  /** GlobalConfig: the roles, the team, the house section and the switch */
   config: TAccountConfig;
   /** Campaign, PDA ["campaign", id], created */
   campaign: TAccountCampaign;
@@ -201,6 +209,7 @@ export type HouseOpenCampaignInput<
   deadlineAt: HouseOpenCampaignInstructionDataArgs["deadlineAt"];
   epoch: HouseOpenCampaignInstructionDataArgs["epoch"];
   expectedParamsVersion: HouseOpenCampaignInstructionDataArgs["expectedParamsVersion"];
+  currency: HouseOpenCampaignInstructionDataArgs["currency"];
 };
 
 export function getHouseOpenCampaignInstruction<
@@ -315,9 +324,9 @@ export type ParsedHouseOpenCampaignInstruction<
 > = {
   programAddress: Address<TProgram>;
   accounts: {
-    /** GlobalConfig.house_opener or a team key; pays the rents */
+    /** GlobalConfig.house_opener, or a team key with another left to judge; pays the rents */
     opener: TAccountMetas[0];
-    /** GlobalConfig: the roles, the house section and the switch */
+    /** GlobalConfig: the roles, the team, the house section and the switch */
     config: TAccountMetas[1];
     /** Campaign, PDA ["campaign", id], created */
     campaign: TAccountMetas[2];

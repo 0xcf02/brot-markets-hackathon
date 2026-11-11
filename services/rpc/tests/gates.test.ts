@@ -29,18 +29,23 @@ const SEND = { encoding: "base64" };
 const join = wire([ix(COMPUTE_BUDGET_PROGRAM_ID, 2), ix(PROGRAM_ID, D.userJoinCampaign)]);
 
 describe("brot-rpc's gates", () => {
-  test("a transaction carries only this program, ComputeBudget and Lighthouse at its top level", () => {
-    expect(checkTransaction(join)).toEqual({ ok: true, joinsOrOpens: true });
-    expect(checkTransaction(wire([ix(PROGRAM_ID, D.userOpenCampaign)]))).toEqual({ ok: true, joinsOrOpens: true });
-    expect(checkTransaction(wire([ix(PROGRAM_ID, 12), ix(LIGHTHOUSE_PROGRAM_ID, 0)]))).toEqual({
+  test("a transaction carries only this program, ComputeBudget and Lighthouse at its top level", async () => {
+    expect(await checkTransaction(join)).toEqual({ ok: true, joinsOrOpens: true });
+    expect(await checkTransaction(wire([ix(PROGRAM_ID, D.userOpenCampaign)]))).toEqual({
+      ok: true,
+      joinsOrOpens: true,
+    });
+    expect(await checkTransaction(wire([ix(PROGRAM_ID, 12), ix(LIGHTHOUSE_PROGRAM_ID, 0)]))).toEqual({
       ok: true,
       joinsOrOpens: false,
     });
-    expect(checkTransaction(wire([ix(SYSTEM_PROGRAM_ID, 2)]))).toMatchObject({ ok: false });
-    expect(checkTransaction(wire([ix(PROGRAM_ID, D.userJoinCampaign), ix(SPL_TOKEN_PROGRAM_ID, 3)]))).toMatchObject({
+    expect(await checkTransaction(wire([ix(SYSTEM_PROGRAM_ID, 2)]))).toMatchObject({ ok: false });
+    expect(
+      await checkTransaction(wire([ix(PROGRAM_ID, D.userJoinCampaign), ix(SPL_TOKEN_PROGRAM_ID, 3)])),
+    ).toMatchObject({
       ok: false,
     });
-    expect(checkTransaction("AAAA")).toEqual({ ok: false, reason: "not a transaction" });
+    expect(await checkTransaction("AAAA")).toEqual({ ok: false, reason: "not a transaction" });
   });
 
   test("the country gate: refused from a listed country; with the list empty, the default, nothing is blocked", async () => {

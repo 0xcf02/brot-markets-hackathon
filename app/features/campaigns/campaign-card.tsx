@@ -21,7 +21,8 @@ import { CardChipView, KindTileOf, kindLabel } from "./card-parts";
 import type { Card } from "./model";
 import { ReadLine } from "./read-line";
 import type { Reading } from "./readings";
-import { relative, solShort, soon } from "./when";
+import { relative, soon } from "./when";
+import { short } from "../usdc/money";
 
 function Sides({ card }: { card: Card }) {
   const empty = card.yesLamports === 0n && card.noLamports === 0n;
@@ -111,7 +112,13 @@ export function CampaignCard(props: {
           <strong className="num">{share(yes === null ? null : 100 - yes)}</strong>
         </span>
       </div>
-      <SplitBar thin yes={Number(card.yesLamports)} no={Number(card.noLamports)} prize={Number(card.prizeLamports)} />
+      <SplitBar
+        thin
+        yes={Number(card.yesLamports)}
+        no={Number(card.noLamports)}
+        prize={Number(card.prizeLamports)}
+        sponsor={Number(card.sponsorLamports ?? 0n)}
+      />
       {open ? <Sides card={card} /> : <Status card={card} />}
       {card.kind !== "PriceTouch" ? (
         <span className="chip card-creator" title={CREATOR_NOTICE}>
@@ -121,7 +128,7 @@ export function CampaignCard(props: {
       ) : null}
       <div className="card-foot">
         <span>
-          Pot <b className="tabular">{solShort(card.potLamports + card.prizeLamports)}</b>
+          Pot <b className="tabular">{short(card.potLamports + card.prizeLamports, card.money)}</b>
         </span>
         <span aria-hidden="true">·</span>
         {open && card.entriesCloseAt !== null ? (

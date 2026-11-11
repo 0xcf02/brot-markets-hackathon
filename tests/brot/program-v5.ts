@@ -25,6 +25,8 @@ export const IX_V5 = {
   FORNADA_SETTLE: 47,
   FORNADA_SETTLE_TICKET: 48,
   FORNADA_CLOSE: 49,
+  // Sprint 29b: an escrow paid out.
+  ESCROW_RELEASE: 50,
 } as const;
 
 export const Tier = { None: 0, Loaf: 1, Batch: 2, Bakery: 3 } as const;
@@ -47,7 +49,7 @@ export const LAYOUT_VERSION_V5 = {
   Fornada: 1,
   Ticket: 1,
 } as const;
-export const JOIN_FLAG = { Turbo: 1, Seeder: 2, Voucher: 4, PriceMissing: 8 } as const;
+export const JOIN_FLAG = { Turbo: 1, Seeder: 2, Voucher: 4, PriceMissing: 8, PriceFallback: 16 } as const;
 export const ENTRY_FLAG = { Seeder: 1, Voucher: 2 } as const;
 /** `features_enabled`: the six MVP features (63, the default) and the three V1 ones. */
 export const FEATURE = {

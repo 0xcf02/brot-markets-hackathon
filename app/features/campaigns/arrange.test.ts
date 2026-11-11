@@ -18,6 +18,7 @@ const card = (over: Partial<Card> & { address: string }): Card => ({
   creator: "creator",
   creatorIsTeam: true,
   potLamports: 0n,
+  money: "SOL",
   yesLamports: 0n,
   noLamports: 0n,
   prizeLamports: 0n,

@@ -9,6 +9,7 @@
  * Version: 0.2.1 (A-8, 2026-10-10; Sprint 19: the program's line without "Row N:")
  * Sprint:  11 (site: campaign page and entry)
  */
+import { DEVNET_PRICE_CADENCE } from "@/lib/pyth-cadence";
 import type { FailureKey } from "./failures";
 
 /** What a message may name: the feed, the campaign's price age, its minimum, the floor signed, the money needed. */
@@ -41,7 +42,7 @@ const TEXT: Record<FailureKey, (c: FailureContext) => FailureCopy> = {
   }),
   noFreshPrice: (c) => ({
     title: "No fresh price",
-    text: `The ${c.asset ?? "feed's"} price on-chain is older than this campaign allows${c.maxAge ? ` (${c.maxAge} s)` : ""}. Entries wait for the next update; on devnet it comes about once a minute.`,
+    text: `The ${c.asset ?? "feed's"} price on-chain is older than this campaign allows${c.maxAge ? ` (${c.maxAge} s)` : ""}. Entries wait for the next update; on devnet Pyth posts one ${DEVNET_PRICE_CADENCE}.`,
     way: "again",
   }),
   priceTooClose: () => ({
@@ -115,6 +116,11 @@ const TEXT: Record<FailureKey, (c: FailureContext) => FailureCopy> = {
     title: "This page can't confirm the program's version",
     text: "The page does not know which version of Brot's program it was built for, so it does not ask your wallet to sign. Try again later.",
     way: "close",
+  }),
+  notEnoughUsdc: () => ({
+    title: "Your USDC account can't pay this entry",
+    text: "Your USDC account in this campaign's currency is missing, frozen, or holds less than the entry and its Turbo. Nothing was sent. Change the amount, or top up that USDC account and try again.",
+    way: "amount",
   }),
   walletChanged: () => ({
     title: "Your wallet changed",

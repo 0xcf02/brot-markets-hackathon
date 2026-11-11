@@ -2,15 +2,23 @@
  * Purpose: builders for every instruction of the program, with the accounts in the frozen order of
  *          programs/brot-markets/src/instructions/mod.rs, and helpers that tamper with one slot or
  *          the data for the negative tests.
- * Version: 0.0.3 (Sprint 23: the initialization's v2 sections and the six section setters)
+ * Version: 0.0.7 (Sprint 36's fix round: the fee recipient's account in instructions 0 and 3; 0.0.6, Sprint 28: the
+ *          join's Turbo bound; 0.0.5, Sprint 27: the join's SOL/USD slot)
  * Sprint:  02 (pot core on Pinocchio); Sprint 03 adds `resolve_campaign` and the opening's new
- *          arguments, frozen at its opening; 23
+ *          arguments, frozen at its opening; 23; 24; 27
  */
 import { AccountRole, type Address, type Instruction, type TransactionSigner } from "@solana/kit";
 
-import { DEFAULT_LIMITS, DEFAULT_SCHEDULE, DEFAULT_SWITCHES, DEFAULT_TIERS } from "./config-defaults";
+import {
+  DEFAULT_FORNADA_LIMITS,
+  DEFAULT_LIMITS,
+  DEFAULT_SCHEDULE,
+  DEFAULT_SWITCHES,
+  DEFAULT_TIERS,
+} from "./config-defaults";
 import { encode } from "./layouts";
 import * as P from "./program";
+import { questionKeyOf } from "./question";
 import * as S from "./structs";
 import * as SC from "./structs-config";
 
@@ -55,7 +63,7 @@ export async function initializeConfigIx(a: {
     switches: a.switches ?? DEFAULT_SWITCHES,
   });
   const accounts = [signer(a.authority, true), rw(await P.configPda()), rw(await P.feeVaultPda())];
-  accounts.push(ro(await P.programDataPda()), ro(P.SYSTEM_PROGRAM_ID), ...eventSlots());
+  accounts.push(ro(await P.programDataPda()), ro(P.SYSTEM_PROGRAM_ID), ...eventSlots(), ro(a.feeRecipient));
   return ix(accounts, data(P.IX.ADMIN_INITIALIZE_CONFIG, args));
 }
 
@@ -68,8 +76,12 @@ export const setTeamIx = (admin: TransactionSigner, team: Address[], teamLen = t
   configIx(admin, P.IX.ADMIN_SET_TEAM, encode(S.SET_TEAM_ARGS, { team_len: teamLen, team }));
 export const setCreationParamsIx = (admin: TransactionSigner, params: CreationParams) =>
   configIx(admin, P.IX.ADMIN_SET_CREATION_PARAMS, encode(S.CREATION_PARAMS, params));
-export const setFeeRecipientIx = (admin: TransactionSigner, feeRecipient: Address) =>
-  configIx(admin, P.IX.ADMIN_SET_FEE_RECIPIENT, encode(S.SET_FEE_RECIPIENT_ARGS, { fee_recipient: feeRecipient }));
+/** Sprint 36's fix round: the recipient's own account after the event slots, the System Program's. */
+export async function setFeeRecipientIx(admin: TransactionSigner, feeRecipient: Address) {
+  const args = encode(S.SET_FEE_RECIPIENT_ARGS, { fee_recipient: feeRecipient });
+  const accounts = [signer(admin), rw(await P.configPda()), ...eventSlots(), ro(feeRecipient)];
+  return ix(accounts, data(P.IX.ADMIN_SET_FEE_RECIPIENT, args));
+}
 export const transferAdminIx = (admin: TransactionSigner, newAdmin: Address) =>
   configIx(admin, P.IX.ADMIN_TRANSFER_ADMIN, encode(S.TRANSFER_ADMIN_ARGS, { new_admin: newAdmin }));
 export const acceptAdminIx = (newAdmin: TransactionSigner) => configIx(newAdmin, P.IX.ADMIN_ACCEPT_ADMIN);
@@ -80,8 +92,9 @@ export const setTiersIx = (admin: TransactionSigner, tiers: CreationParams) =>
   configIx(admin, P.IX.ADMIN_SET_TIERS, encode(SC.TIER_TABLE, tiers));
 export const setScheduleIx = (admin: TransactionSigner, schedule: CreationParams) =>
   configIx(admin, P.IX.ADMIN_SET_SCHEDULE, encode(SC.SCHEDULE_PARAMS, schedule));
-export const setLimitsIx = (admin: TransactionSigner, limits: CreationParams) =>
-  configIx(admin, P.IX.ADMIN_SET_LIMITS, encode(SC.LIMIT_PARAMS, limits));
+/** Sprint 30: the limits, then the Fornada's (their defaults unless `fornada` names them). */
+export const setLimitsIx = (admin: TransactionSigner, limits: CreationParams, fornada = DEFAULT_FORNADA_LIMITS) =>
+  configIx(admin, P.IX.ADMIN_SET_LIMITS, encode(SC.SET_LIMITS_ARGS, { limits, fornada }));
 export const setRolesIx = (admin: TransactionSigner, roles: CreationParams) =>
   configIx(admin, P.IX.ADMIN_SET_ROLES, encode(SC.ROLE_KEYS, roles));
 export const setSwitchesIx = (admin: TransactionSigner, switches: CreationParams) =>
@@ -91,12 +104,13 @@ export const setKindParamsIx = (admin: TransactionSigner, kindParams: CreationPa
 
 export type OpenArgs = {
   id: bigint;
+  /** The tier byte (Sprint 24): 0 `None`, a team key's free opening; 1 Loaf (the default), 2 Batch, 3 Bakery. */
+  tier?: number;
   kind?: number;
   direction?: number;
   feedId: Uint8Array;
   target: bigint;
   deadlineAt: bigint;
-  openingUsd: bigint;
   maxLamports: bigint;
   /** Epoch kinds: the measured epoch; 0 for the others. */
   epoch?: bigint;
@@ -105,29 +119,36 @@ export type OpenArgs = {
 };
 
 /**
- * `user_open_campaign`. The metric and SOL/USD slots default to the sponsored accounts; `curveConfig`, when given,
- * follows the nine slots read-only, as the graduation kind passes its pool's config.
+ * `user_open_campaign`. The metric and SOL/USD slots default to the sponsored accounts, the question slot to the
+ * marker of the kit's own question key (`questionKeyOf`, ./question.ts, at the default 300 s grid); `curveConfig`,
+ * when given,
+ * follows the ten slots read-only, as the graduation kind passes its pool's config.
  */
 export async function openCampaignIx(
   creator: TransactionSigner,
   a: OpenArgs,
-  slots: { metric?: Address; solUsd?: Address; curveConfig?: Address } = {},
+  slots: { metric?: Address; solUsd?: Address; curveConfig?: Address; question?: Address; grid?: number } = {},
 ) {
   const campaign = await P.campaignPda(a.id);
+  const kind = a.kind ?? P.ReaderKind.PriceTouch;
+  const direction = a.direction ?? P.Direction.Above;
   const args = encode(S.OPEN_CAMPAIGN_ARGS, {
     id: a.id,
-    kind: a.kind ?? P.ReaderKind.PriceTouch,
-    direction: a.direction ?? P.Direction.Above,
+    tier: a.tier ?? 1,
+    kind,
+    direction,
     feed_id: a.feedId,
     target: a.target,
     deadline_at: a.deadlineAt,
-    opening_usd: a.openingUsd,
     max_lamports: a.maxLamports,
     epoch: a.epoch ?? 0n,
     expected_params_version: a.expectedParamsVersion ?? 0,
   });
+  const metric = slots.metric ?? (await P.sponsoredPriceAccount(a.feedId));
+  const key = questionKeyOf({ ...a, kind, direction, metric, epoch: a.epoch ?? 0n }, slots.grid ?? 300);
+  const question = slots.question ?? (await P.questionPda(key));
   const accounts = [signer(creator, true), rw(await P.configPda()), rw(campaign), rw(await P.vaultPda(campaign))];
-  accounts.push(ro(slots.metric ?? (await P.sponsoredPriceAccount(a.feedId))), ro(slots.solUsd ?? P.SOL_USD_ACCOUNT));
+  accounts.push(rw(question), ro(metric), ro(slots.solUsd ?? P.SOL_USD_ACCOUNT));
   accounts.push(ro(P.SYSTEM_PROGRAM_ID), ...eventSlots());
   if (slots.curveConfig) accounts.push(ro(slots.curveConfig));
   return ix(accounts, data(P.IX.USER_OPEN_CAMPAIGN, args));
@@ -140,21 +161,27 @@ export type JoinArgs = {
   expectedEntryTotal?: bigint;
   /** The Join account's index: the baker's `join_count` before this join (0 for the first). */
   joinIndex?: number;
+  /** The SOL/USD slot (Sprint 27): the sponsored account unless a test passes another. */
+  solUsd?: Address;
+  /** The most Turbo surcharge signed (Sprint 28); 0 or left out: no Turbo. */
+  maxTurboLamports?: bigint;
 };
 
-/** `user_join_campaign`. `metric` is the campaign's `metric_account`. */
+/** `user_join_campaign`. `metric` is the campaign's `metric_account`; the SOL/USD account at slot 7 since Sprint 27. */
 export async function joinCampaignIx(baker: TransactionSigner, campaign: Address, metric: Address, a: JoinArgs) {
   const args = encode(S.JOIN_CAMPAIGN_ARGS, {
     side: a.side,
     amount: a.amount,
     min_return_bps: a.minReturnBps ?? 0,
     expected_entry_total: a.expectedEntryTotal ?? 0n,
+    max_turbo_lamports: a.maxTurboLamports ?? 0n,
   });
   const accounts = [signer(baker, true), ro(await P.configPda()), rw(campaign), rw(await P.vaultPda(campaign))];
   accounts.push(
     rw(await P.entryPda(campaign, baker.address)),
     ro(metric),
     rw(await P.joinPda(campaign, baker.address, a.joinIndex ?? 0)),
+    ro(a.solUsd ?? P.SOL_USD_ACCOUNT),
     ro(P.SYSTEM_PROGRAM_ID),
     ...eventSlots(),
   );

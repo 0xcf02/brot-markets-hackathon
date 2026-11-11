@@ -1,30 +1,17 @@
 /**
  * Purpose: the six templates of the creation box (D-k; P1 §4.2; TP §3.4.10 row 1), one per kind: its reader kind, the
  *          template id a link may name, what the account slot is, the program that must own it, the target's unit, and
- *          whether the kind opens in this build. `StakeAtLeast` stays closed until its devnet YES (TP §3.4.10 row 1: no
- *          build enables `stake-at-least` yet), so the box shows it and says when it opens, and never sends it. The
- *          sixth, `DbcGraduated` (a Meteora launch curve's graduation), opens in every build but mainnet's until the
- *          audits cover its reader. The words a creator reads (the slot, the owner) come from copy.ts.
- * Version: 0.3.0 (the sixth kind; 0.2.0, the Sprint 19 copy review: the words moved to copy.ts)
- * Sprint:  19 (site: open a campaign); the sixth kind's site
+ *          what the kind waits for while it is switched off. Since Sprint 24 the config's `kinds_enabled` decides at
+ *          run time which kinds open (V5-PROGRAM-SPEC section 5.12): `StakeAtLeast` stays off until its devnet YES,
+ *          `DbcGraduated` (a Meteora launch curve's graduation) on mainnet until its audit, and the box says so from the
+ *          config it read, never from the build. The words a creator reads (the slot, the owner) come from copy.ts.
+ * Version: 0.4.0 (Sprint 24's review: the kind switch read from the config; 0.3.0, the sixth kind)
+ * Sprint:  19 (site: open a campaign); the sixth kind's site; 24
  */
 import { creatorCanControl, ReaderKind } from "@brot/sdk/read";
 
 import type { KindName } from "../campaign-page/proof";
 import { KIND_WORDS, WHAT } from "./copy";
-
-/**
- * Whether this build of the program opens `StakeAtLeast` (the `stake-at-least` feature; off in every build today).
- * Before turning it on, pass the vote account's current epoch stake (RPC `getVoteAccounts`) to `checkBox` and to the
- * SDK's preparation: without it the SDK's mirror throws instead of refusing (the Sprint 19 adversarial review, L9).
- */
-export const STAKE_AT_LEAST_OPENS = false;
-
-/**
- * Whether the program's build the site talks to opens `DbcGraduated` (`DBC_GRADUATED_OPENS`, M-7): every build but
- * mainnet's, until the audits cover its reader. The cluster is the site's own (`NEXT_PUBLIC_CLUSTER`, as reads.ts).
- */
-export const DBC_GRADUATED_OPENS = process.env.NEXT_PUBLIC_CLUSTER !== "mainnet-beta";
 
 /** How a target is typed: a price in US$, a raw whole number (a supply, a liquidity), or SOL. */
 export type TargetUnit = "usd" | "raw" | "sol";
@@ -41,8 +28,12 @@ export type Template = {
   unit: TargetUnit;
   /** Read at the start of a named epoch. */
   epoch: boolean;
-  /** "now" opens in this build; "after-devnet-yes" waits for a devnet YES; "after-audits", for the audits. */
-  opens: "now" | "after-devnet-yes" | "after-audits";
+  /**
+   * What the kind waits for while `kinds_enabled` keeps it off: a devnet YES (`StakeAtLeast`; before its bit goes on,
+   * pass the vote account's epoch stake to `checkBox` and the SDK's preparation, the Sprint 19 review's L9), the
+   * audits (`DbcGraduated` on mainnet), or nothing named.
+   */
+  waitsFor: "devnet-yes" | "audits" | null;
   /** The words the typeahead matches, lower case. */
   words: readonly string[];
 };
@@ -56,7 +47,7 @@ export const TEMPLATES: readonly Template[] = [
     owner: KIND_WORDS.price.owner,
     unit: "usd",
     epoch: false,
-    opens: "now",
+    waitsFor: null,
     words: ["price", "touch", "reach", "hit", "fall", "drop", "above", "below", "usd", "dollar", "pyth", "feed"],
   },
   {
@@ -67,7 +58,7 @@ export const TEMPLATES: readonly Template[] = [
     owner: KIND_WORDS.burn.owner,
     unit: "raw",
     epoch: false,
-    opens: "now",
+    waitsFor: null,
     words: ["supply", "burn", "burned", "burning", "token", "mint", "circulating"],
   },
   {
@@ -78,7 +69,7 @@ export const TEMPLATES: readonly Template[] = [
     owner: KIND_WORDS.lock.owner,
     unit: "raw",
     epoch: false,
-    opens: "now",
+    waitsFor: null,
     words: ["lock", "locked", "liquidity", "lp", "meteora", "damm", "pool", "permanent"],
   },
   {
@@ -89,7 +80,7 @@ export const TEMPLATES: readonly Template[] = [
     owner: KIND_WORDS.pool.owner,
     unit: "sol",
     epoch: true,
-    opens: "now",
+    waitsFor: null,
     words: ["stake", "pool", "staking", "lst", "tvl", "deposit", "epoch"],
   },
   {
@@ -100,7 +91,7 @@ export const TEMPLATES: readonly Template[] = [
     owner: KIND_WORDS.stake.owner,
     unit: "sol",
     epoch: true,
-    opens: STAKE_AT_LEAST_OPENS ? "now" : "after-devnet-yes",
+    waitsFor: "devnet-yes",
     words: ["validator", "vote", "stake", "staked", "delegate", "delegation", "epoch", "active"],
   },
   {
@@ -111,14 +102,31 @@ export const TEMPLATES: readonly Template[] = [
     owner: KIND_WORDS.curve.owner,
     unit: "sol",
     epoch: false,
-    opens: DBC_GRADUATED_OPENS ? "now" : "after-audits",
+    waitsFor: "audits",
     words: ["graduate", "graduation", "curve", "bonding", "dbc", "launch", "launchpad", "meteora", "migrate", "fill"],
   },
 ];
 
+export type Opens = "now" | "after-devnet-yes" | "after-audits" | "off";
+
+/**
+ * Whether the kind opens, from the config's `kinds_enabled` (`null` until it is read: then a kind waiting for a devnet
+ * YES shows as waiting and every other as open, devnet's initialization file).
+ */
+export function opensIn(t: Template, kindsEnabled: number | null): Opens {
+  const on = kindsEnabled === null ? t.waitsFor !== "devnet-yes" : ((kindsEnabled >>> t.readerKind) & 1) === 1;
+  if (on) return "now";
+  return t.waitsFor === "audits" ? "after-audits" : t.waitsFor === "devnet-yes" ? "after-devnet-yes" : "off";
+}
+
 /** When a template opens, as the kind lists say it. */
-export const opensText = (t: Template): string =>
-  t.opens === "now" ? WHAT.opensNow : t.opens === "after-audits" ? WHAT.opensAfterAudits : WHAT.opensLater;
+export const opensText = (t: Template, kindsEnabled: number | null): string =>
+  ({
+    now: WHAT.opensNow,
+    "after-devnet-yes": WHAT.opensLater,
+    "after-audits": WHAT.opensAfterAudits,
+    off: WHAT.opensOff,
+  })[opensIn(t, kindsEnabled)];
 
 export const templateOf = (kind: KindName): Template => TEMPLATES.find((t) => t.kind === kind) as Template;
 export const templateById = (id: string | null | undefined): Template | null =>

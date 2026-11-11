@@ -103,7 +103,7 @@ export type TeamOpenContestInput<
   TAccountEventAuthority extends InstructionAccountInput = InstructionAccountInput,
   TAccountProgram extends InstructionAccountInput = InstructionAccountInput,
 > = {
-  /** A key in GlobalConfig.team */
+  /** A key in GlobalConfig.team, not the campaign's creator (TeamActOnOwnCampaign) */
   teamMember: TAccountTeamMember;
   /** GlobalConfig, read */
   config: TAccountConfig;
@@ -195,7 +195,7 @@ export type ParsedTeamOpenContestInstruction<
 > = {
   programAddress: Address<TProgram>;
   accounts: {
-    /** A key in GlobalConfig.team */
+    /** A key in GlobalConfig.team, not the campaign's creator (TeamActOnOwnCampaign) */
     teamMember: TAccountMetas[0];
     /** GlobalConfig, read */
     config: TAccountMetas[1];

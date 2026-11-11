@@ -19,7 +19,7 @@ export type KeeperState = {
   lastError: string | null;
   /** primary or standby. */
   mode?: string;
-  /** KEEPER_SETTLE: whether this keeper settles and pays (off by default). */
+  /** KEEPER_SETTLE: whether this keeper settles and pays (off by default; on for devnet v5 from day one, D3). */
   settle?: "on" | "off";
 };
 

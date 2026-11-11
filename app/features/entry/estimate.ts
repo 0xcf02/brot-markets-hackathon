@@ -6,8 +6,8 @@
  *          fees, the pot would not split and the entry would be refunded, which the program's estimate does not say.
  *          When the program would refuse the entry, the refusal comes back instead of a number. Also the per-1 figure
  *          and the chance per side (each side's share of the entries; none for an empty pot, L-05).
- * Version: 0.2.0 (Sprint 13: the shown return, the Economic Viability Rule)
- * Sprint:  11 (site: campaign page and entry); 13
+ * Version: 0.3.0 (Sprint 34: the added prizes in R; 0.2.0, Sprint 13: the shown return, the viability rule)
+ * Sprint:  11 (site: campaign page and entry); 13; 34
  */
 import {
   checkJoin,
@@ -65,7 +65,8 @@ export function estimateEntry(inputs: JoinInputs, side: EntrySide, amount: bigin
     amount,
     sideAfter: mine + amount,
     other,
-    prize: c.prizeLamports,
+    // Sprint 34 (Sprint 26's open item 6): R holds the added prizes' pot parts, as the program and the SDK count them.
+    prize: c.prizeLamports + c.sponsorPrizeLamports,
     feeBps: c.feeBps,
     oneSidedFeeBps: c.oneSidedFeeBps,
     creatorShareBps: c.creatorShareBps,

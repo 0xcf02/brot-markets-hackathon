@@ -33,6 +33,8 @@ export const EPOCH_SCHEDULE_SYSVAR_ID = address("SysvarEpochSchedu1e111111111111
 export const CPI_PROXY_SO = "target/deploy/cpi_proxy.so";
 /** PDA `["__event_authority"]` of the program (bump 254), checked in tests/brot/kit.test.ts. */
 export const EVENT_AUTHORITY = address("DVvE7sdkHdojbdTMPTDyiDcWKM68njuYRnNMkf7gA7B3");
+/** PDA `["fee_vault"]` of the program, for the builders that cannot await it (Sprint 27), checked in kit.test.ts. */
+export const FEE_VAULT = address("BkC58ESPu52gCqAawYhvYmwzFnk3RNt7d2TphWGvnMTU");
 
 export const hex = (h: string) => Uint8Array.from(h.match(/../g)!.map((b) => parseInt(b, 16)));
 export const SOL_USD_FEED_ID = hex("ef0d8b6fda2ceba41da15d4095d1da392a0d2f8ed0c6c7bc0f4cfac8c280b56d");
@@ -110,6 +112,7 @@ export const ReaderKind = {
   StakePoolTvlAtLeast: 3,
   StakeAtLeast: 4,
   DbcGraduated: 5,
+  CheckinMirror: 6,
 } as const;
 export const Status = { Open: 0, InReview: 1, Contested: 2, Settling: 3, Settled: 4 } as const;
 export const Outcome = { Unresolved: 0, Yes: 1, No: 2, Void: 3 } as const;
@@ -171,18 +174,15 @@ export const feeVaultPda = () => pda([text("fee_vault")]);
 export const campaignPda = (id: bigint) => pda([text("campaign"), u64le(id)]);
 export const vaultPda = (campaign: Address) => pda([text("vault"), key(campaign)]);
 export const entryPda = (campaign: Address, baker: Address) => pda([text("entry"), key(campaign), key(baker)]);
+const u32le = (v: number) => Uint8Array.from([v & 0xff, (v >>> 8) & 0xff, (v >>> 16) & 0xff, v >>> 24]);
 /** `["join", campaign, baker, index]`, the index as a little-endian u32 (amendment 2026-10-09). */
-export const joinPda = (campaign: Address, baker: Address, index: number) => {
-  const b = new Uint8Array(4);
-  new DataView(b.buffer).setUint32(0, index, true);
-  return pda([text("join"), key(campaign), key(baker), b]);
-};
+export const joinPda = (campaign: Address, baker: Address, index: number) =>
+  pda([text("join"), key(campaign), key(baker), u32le(index)]);
 /** `["referral", referee]` (Sprint 14) and `["sealed", campaign, sponsor]` (Sprint 15). */
 export const referralLinkPda = (referee: Address) => pda([text("referral"), key(referee)]);
 export const sealedFeePda = (campaign: Address, sponsor: Address) => pda([text("sealed"), key(campaign), key(sponsor)]);
 export const eventAuthorityPda = () => pda([text("__event_authority")]);
 // The scaffold's accounts (V5-PROGRAM-SPEC section 3.5); nonces, ids and indexes little-endian.
-const u32le = (v: number) => Uint8Array.from([v & 0xff, (v >>> 8) & 0xff, (v >>> 16) & 0xff, v >>> 24]);
 export const creditsPda = (creator: Address) => pda([text("credits"), key(creator)]);
 export const questionPda = (keyHash: Uint8Array) => pda([text("question"), keyHash]);
 export const prizeSponsorPda = (campaign: Address, sponsor: Address) =>
@@ -191,6 +191,8 @@ export const voucherPda = (baker: Address, nonce: bigint) => pda([text("voucher"
 export const fornadaPda = (id: bigint) => pda([text("fornada"), u64le(id)]);
 export const ticketPda = (fornada: Address, baker: Address, index: number) =>
   pda([text("ticket"), key(fornada), key(baker), u32le(index)]);
+/** Sprint 30: a Fornada's data-less vault. */
+export const fornadaVaultPda = (fornada: Address) => pda([text("fornada_vault"), key(fornada)]);
 /** The program's ProgramData account under the upgradeable loader. */
 export const programDataPda = () => pda([key(PROGRAM_ID)], LOADER_V3_ID);
 /** The sponsored Pyth account of a feed: seeds `[shard 0 as u16 LE, feed_id]` under the push oracle. */

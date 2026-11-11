@@ -100,7 +100,7 @@ describe("contest decide", () => {
     }
   });
 
-  test("contest decide: a void of a pot with no entry keeps the opening fee (founder answer 8)", async () => {
+  test("contest decide: a house-failure void of a pot with no entry returns the opening fee (F-02, spec I5′)", async () => {
     const cw = await C.contestWorld();
     const empty = { pool_yes: 0n, pool_no: 0n, entries_open: 0, prize_lamports: PRIZE, opening_fee_lamports: OPENING };
     const c = await C.contested(cw, 2, ENDS, empty);
@@ -108,7 +108,8 @@ describe("contest decide", () => {
     expectOk(await C.decide(cw, c, VOID, TeamHouseFailure));
     // Nothing to settle: Settled at once, out of the contest (the edge Contested to Settled).
     expect(readCampaign(cw.w, c.campaign).status).toBe(P.Status.Settled);
-    expect(await opener(cw, c)).toEqual([PRIZE, OPENING]);
+    // Sprint 35's fix round (the auditor's F-02): the house's failure refunds every amount, the opening fee too.
+    expect(await opener(cw, c)).toEqual([PRIZE + OPENING, 0n]);
   });
 
   test("decide contest never inverts: no decision records a YES or NO other than the stored one", async () => {

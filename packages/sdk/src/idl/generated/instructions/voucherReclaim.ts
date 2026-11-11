@@ -46,6 +46,8 @@ export type VoucherReclaimInstruction<
   TProgram extends string = typeof BROT_MARKETS_PROGRAM_ADDRESS,
   TAccountVoucher extends string | AccountMeta<string> = string,
   TAccountLoader extends string | AccountMeta<string> = string,
+  TAccountConfig extends string | AccountMeta<string> = string,
+  TAccountFeeVault extends string | AccountMeta<string> = string,
   TAccountEventAuthority extends string | AccountMeta<string> = "DVvE7sdkHdojbdTMPTDyiDcWKM68njuYRnNMkf7gA7B3",
   TAccountProgram extends string | AccountMeta<string> = "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
   TRemainingAccounts extends readonly AccountMeta<string>[] = [],
@@ -55,6 +57,8 @@ export type VoucherReclaimInstruction<
     [
       TAccountVoucher extends string ? WritableAccount<TAccountVoucher> : TAccountVoucher,
       TAccountLoader extends string ? WritableAccount<TAccountLoader> : TAccountLoader,
+      TAccountConfig extends string ? ReadonlyAccount<TAccountConfig> : TAccountConfig,
+      TAccountFeeVault extends string ? WritableAccount<TAccountFeeVault> : TAccountFeeVault,
       TAccountEventAuthority extends string ? ReadonlyAccount<TAccountEventAuthority> : TAccountEventAuthority,
       TAccountProgram extends string ? ReadonlyAccount<TAccountProgram> : TAccountProgram,
       ...TRemainingAccounts,
@@ -86,13 +90,19 @@ export function getVoucherReclaimInstructionDataCodec(): FixedSizeCodec<
 export type VoucherReclaimInput<
   TAccountVoucher extends InstructionAccountInput = InstructionAccountInput,
   TAccountLoader extends InstructionAccountInput = InstructionAccountInput,
+  TAccountConfig extends InstructionAccountInput = InstructionAccountInput,
+  TAccountFeeVault extends InstructionAccountInput = InstructionAccountInput,
   TAccountEventAuthority extends InstructionAccountInput = InstructionAccountInput,
   TAccountProgram extends InstructionAccountInput = InstructionAccountInput,
 > = {
   /** Voucher, expired, closed */
   voucher: TAccountVoucher;
-  /** Voucher.loaded_by: receives the lamports and the rent */
+  /** Voucher.loaded_by: receives the lamports and the rent while it holds the role */
   loader: TAccountLoader;
+  /** GlobalConfig, read: the voucher authority and the admin */
+  config: TAccountConfig;
+  /** The fee vault, PDA ["fee_vault"]: the lamports once the loader no longer holds the role */
+  feeVault: TAccountFeeVault;
   /** PDA ["__event_authority"] */
   eventAuthority?: TAccountEventAuthority;
   /** This program */
@@ -102,16 +112,27 @@ export type VoucherReclaimInput<
 export function getVoucherReclaimInstruction<
   TAccountVoucher extends InstructionAccountInput,
   TAccountLoader extends InstructionAccountInput,
+  TAccountConfig extends InstructionAccountInput,
+  TAccountFeeVault extends InstructionAccountInput,
   TAccountEventAuthority extends InstructionAccountInput,
   TAccountProgram extends InstructionAccountInput,
   TProgramAddress extends Address = typeof BROT_MARKETS_PROGRAM_ADDRESS,
 >(
-  input: VoucherReclaimInput<TAccountVoucher, TAccountLoader, TAccountEventAuthority, TAccountProgram>,
+  input: VoucherReclaimInput<
+    TAccountVoucher,
+    TAccountLoader,
+    TAccountConfig,
+    TAccountFeeVault,
+    TAccountEventAuthority,
+    TAccountProgram
+  >,
   config?: { programAddress?: TProgramAddress },
 ): VoucherReclaimInstruction<
   TProgramAddress,
   ResolvedInstructionAccountMeta<TAccountVoucher, InstructionAccountInputAddress<TAccountVoucher>>,
   ResolvedInstructionAccountMeta<TAccountLoader, InstructionAccountInputAddress<TAccountLoader>>,
+  ResolvedInstructionAccountMeta<TAccountConfig, InstructionAccountInputAddress<TAccountConfig>>,
+  ResolvedInstructionAccountMeta<TAccountFeeVault, InstructionAccountInputAddress<TAccountFeeVault>>,
   ResolvedInstructionAccountMeta<TAccountEventAuthority, InstructionAccountInputAddress<TAccountEventAuthority>>,
   ResolvedInstructionAccountMeta<TAccountProgram, InstructionAccountInputAddress<TAccountProgram>>
 > {
@@ -125,6 +146,8 @@ export function getVoucherReclaimInstruction<
   const originalAccounts = {
     voucher: { value: input.voucher ?? null, isSigner: false, isWritable: true },
     loader: { value: input.loader ?? null, isSigner: false, isWritable: true },
+    config: { value: input.config ?? null, isSigner: false, isWritable: false },
+    feeVault: { value: input.feeVault ?? null, isSigner: false, isWritable: true },
     eventAuthority: { value: input.eventAuthority ?? null, isSigner: false, isWritable: false },
     program: { value: input.program ?? null, isSigner: false, isWritable: false },
   };
@@ -144,6 +167,8 @@ export function getVoucherReclaimInstruction<
     accounts: [
       getAccountMeta("voucher", accounts.voucher),
       getAccountMeta("loader", accounts.loader),
+      getAccountMeta("config", accounts.config),
+      getAccountMeta("feeVault", accounts.feeVault),
       getAccountMeta("eventAuthority", accounts.eventAuthority),
       getAccountMeta("program", accounts.program),
     ],
@@ -153,6 +178,8 @@ export function getVoucherReclaimInstruction<
     TProgramAddress,
     ResolvedInstructionAccountMeta<TAccountVoucher, InstructionAccountInputAddress<TAccountVoucher>>,
     ResolvedInstructionAccountMeta<TAccountLoader, InstructionAccountInputAddress<TAccountLoader>>,
+    ResolvedInstructionAccountMeta<TAccountConfig, InstructionAccountInputAddress<TAccountConfig>>,
+    ResolvedInstructionAccountMeta<TAccountFeeVault, InstructionAccountInputAddress<TAccountFeeVault>>,
     ResolvedInstructionAccountMeta<TAccountEventAuthority, InstructionAccountInputAddress<TAccountEventAuthority>>,
     ResolvedInstructionAccountMeta<TAccountProgram, InstructionAccountInputAddress<TAccountProgram>>
   >);
@@ -166,12 +193,16 @@ export type ParsedVoucherReclaimInstruction<
   accounts: {
     /** Voucher, expired, closed */
     voucher: TAccountMetas[0];
-    /** Voucher.loaded_by: receives the lamports and the rent */
+    /** Voucher.loaded_by: receives the lamports and the rent while it holds the role */
     loader: TAccountMetas[1];
+    /** GlobalConfig, read: the voucher authority and the admin */
+    config: TAccountMetas[2];
+    /** The fee vault, PDA ["fee_vault"]: the lamports once the loader no longer holds the role */
+    feeVault: TAccountMetas[3];
     /** PDA ["__event_authority"] */
-    eventAuthority: TAccountMetas[2];
+    eventAuthority: TAccountMetas[4];
     /** This program */
-    program: TAccountMetas[3];
+    program: TAccountMetas[5];
   };
   data: VoucherReclaimInstructionData;
 };
@@ -179,10 +210,10 @@ export type ParsedVoucherReclaimInstruction<
 export function parseVoucherReclaimInstruction<TProgram extends string, TAccountMetas extends readonly AccountMeta[]>(
   instruction: Instruction<TProgram> & InstructionWithAccounts<TAccountMetas> & InstructionWithData<ReadonlyUint8Array>,
 ): ParsedVoucherReclaimInstruction<TProgram, TAccountMetas> {
-  if (instruction.accounts.length < 4) {
+  if (instruction.accounts.length < 6) {
     throw new SolanaError(SOLANA_ERROR__PROGRAM_CLIENTS__INSUFFICIENT_ACCOUNT_METAS, {
       actualAccountMetas: instruction.accounts.length,
-      expectedAccountMetas: 4,
+      expectedAccountMetas: 6,
     });
   }
   let accountIndex = 0;
@@ -196,6 +227,8 @@ export function parseVoucherReclaimInstruction<TProgram extends string, TAccount
     accounts: {
       voucher: getNextAccount(),
       loader: getNextAccount(),
+      config: getNextAccount(),
+      feeVault: getNextAccount(),
       eventAuthority: getNextAccount(),
       program: getNextAccount(),
     },

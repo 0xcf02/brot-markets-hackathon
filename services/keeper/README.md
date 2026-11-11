@@ -1,8 +1,72 @@
-# Keeper (Sprints 06 and 07)
+# Keeper (Sprints 06 and 07; keeper v5, Sprint 31)
 
+## Keeper v5 (Sprint 31)
+
+- **Mainnet-capable.** `KEEPER_CLUSTER` is `devnet`, `local` or `mainnet`; the start reads the RPC's genesis hash and
+  refuses another cluster (`cluster-check.ts`), so a mistyped URL never sends on the wrong one. The program id is the
+  SDK's. On mainnet, price campaigns still need the keeper's own proofs through Hermes (the paid plan, the founders'
+  decision): not built here.
+- **The new settlement steps** (`settle-plan-v5.ts`, `settle-v5.ts`): each finalized campaign's open `PrizeSponsor`s get
+  `settle_sponsor_prize` (the close waits for `sponsors_open` = 0); each voucher past its expiry gets `voucher_reclaim`,
+  back to its stored loader; the Turbo is paid or refunded inside `settle_entry`, which takes its new fee-vault account
+  through an injected builder once one exists. Each step's builder is **injected** (`v5-builders.ts`): while the
+  instruction is a stub (`settle_sponsor_prize` until Sprint 26, `voucher_reclaim` and the fee vault until 27,
+  `house_open_campaign` until 25) its step is off, never planned into a transaction, and the start's `v5-steps` line names
+  it. The rule: the P sprint that lands an instruction lands its builder in `@brot/sdk/tx`, and the O lane's sprint then
+  active (31, 32 or 33) wires it into `SDK_V5_BUILDERS`. Since Sprint 33 all four are wired, none off; the house
+  opening through an adapter (the opener by address, the config's question grid).
+- **The house opener** (`KEEPER_MODE=house`, `house-*.ts`): its own process, unit (`deploy/vps/brot-house-opener.service`,
+  identity `brot-house`, health on 127.0.0.1:4211) and key (the config's `house_opener`, a role that can do nothing but
+  open and cancel house campaigns). Each cycle it opens the due periods of the team's schedule (`KEEPER_HOUSE_SCHEDULE`;
+  `house-schedule.example.json`, placeholder values), in the kinds the config opens to the house: it persists the
+  period's id first (`KEEPER_HOUSE_STATE`), looks for the campaign on-chain, then simulates and sends, so a retry never
+  opens twice; `house_open_failed` (its runbook in `deploy/vps/runbooks/`) names a refusal or a failure. Since Sprint
+  36 (lane s36f1) a transient refusal (`house-retry.ts`: a stale or wide price, the pause, the config changed, a target
+  too close to the price) keeps the period pending with the same id and is tried again after 30 s, 1, 2, 4, 8 and then
+  10 minutes, at most 8 tries and never once too late for the minimum duration; only a permanent refusal, or the last
+  try, raises `house_open_failed`. The settlement keeper needs the same `KEEPER_HOUSE_SCHEDULE` for its watch. Since Sprint
+  33's fix round the house opener's openings raise no `team_key_opening` alert only when the schedule the watch read at
+  start (`KEEPER_HOUSE_SCHEDULE`) expects them (a due period with every term the house cycle sends: kind, direction, feed, metric account, target, epoch and
+  deadline; and only the first opening of each item's period, `house-expected.ts`); any
+  other opening by that key raises it, and every opening counts in `openings_per_hour` [PROP]; a
+  `DbcGraduated` item cannot be scheduled yet (the schedule carries no pool config, which that kind's opening needs).
+
+## USDC (Sprint 37, behind the switch)
+
+The USDC switch is off in every build that ships: these paths run only for a campaign or voucher whose `currency` is
+USDC (tested in Sprint 29's LiteSVM world, `tests/usdc-settle.test.ts`). A SOL campaign never reaches them.
+
+- **The token tail** (`usdc-build.ts`): every settlement step of a USDC campaign is built by the SDK's builders with the
+  mint the campaign's token vault holds (`["vault_token", campaign]`, read before anything is built), and a stored
+  co-creator is passed to the creator share (in SOL too). A creator share pays now only its parts above zero not
+  settled yet (`payoutsDue`); the co-creator's part is planned until settled, and the close waits for it and its reserve.
+- **Batches of 6** (`settle-usdc.ts`, `USDC_SETTLE_BATCH`): 6 `settle_entry` with their tails fit 1,232 bytes, 7 do not
+  (Sprint 29's measure); SOL keeps `KEEPER_SETTLE_BATCH` (up to 12).
+- **The recipients' ATAs, read first** (`usdc-token.ts`, as the program's `token/payee.rs` reads them). **The keeper
+  never opens an ATA** [FD 2026-10-31, Ronaldo; to review with the partners]: a step whose simulation would only hold a
+  missing ATA's payout back (`PayoutReserved`) is held, logged once (`payout-held`), and neither sent nor simulated
+  again while the ATA stays missing; each cycle's batched read re-checks the ATA, and the step is sent once the recipient
+  (or anyone) opens it. A landed reserve (the ATA closed after the read) is no progress and is held the same way. A
+  frozen or given-away ATA takes the escrow slots, alone in its transaction; so does a recipient that may flip its ATA's
+  owner (one whose ATA moved between usable and escrow, or whose payout was refused for its slots, `usdc-state.ts`),
+  since one flip would fail a whole batch (29b's L-02). A refusal of the slots (`EscrowRequired`,
+  `TokenTailNotExpected`), in the simulation or on the cluster, is tried once more with the other slots (`usdc-land.ts`).
+- **The escrow release** (`usdc-escrows.ts`): every escrow the keeper moved units into, and the indexer's owed escrows
+  (`GET /api/v1/escrows`, paged at 500 by `offset`, at start and every 10 cycles, each row checked against its own
+  derivation), are read each cycle with the recipient's ATA and released (`escrow_release`, alone) once that ATA is
+  usable. A keeper with `KEEPER_SETTLE=on` refuses to start without `KEEPER_INDEXER_URL` (loopback) once the config has
+  a USDC mint, so a restart never forgets an escrow.
+- **The voucher reclaim and the sweep** (`reclaim-usdc.ts`, `sweep-usdc.ts`): a USDC voucher's units back to its loader
+  (it waits while the loader's ATA is missing; the escrow if frozen) or to the fee vault's token account, as the program
+  decides; the fee vault's token account of the config's mint swept to the fee recipient's ATA once it holds US$1 and
+  that ATA is usable. `TokenFeesSwept` and `EscrowReleased` are decoded from the simulations, for the log.
+- **`escrow_rent_low`** (`usdc-fee-vault-watch.ts`): once the config has a USDC mint, an alert when the fee vault's SOL
+  above its minimum is below three escrow rents [PROP], both minimums read from the RPC. The keeper alerts; it never tops
+  the fee vault up [FD 2026-10-31, Ronaldo; to review with the partners].
 Watches the devnet program, resolves an open campaign when the program's reader says it can, and, when settlement is
-switched on, carries every campaign through to its close. It keeps no state of its own beyond retry timers and alert
-memory, re-reads the chain every cycle, and never creates an account for anyone. Every 60 seconds it:
+switched on, carries every campaign through to its close. It keeps no state of its own beyond retry timers, alert
+memory and, since Sprint 37, its USDC recipients' readings, held payouts and known escrows, re-reads the chain every
+cycle, and never creates an account for anyone. Every 60 seconds it:
 
 1. **reads in batches** (`chain.ts`): every campaign in one `getProgramAccounts`; the config, the fee vault, Pyth's
    SOL/USD account, each open campaign's metric account (each address once) and every vault through
@@ -11,8 +75,9 @@ memory, re-reads the chain every cycle, and never creates an account for anyone.
    the deadline, or whose outcome the SDK's mirror says is knowable) and sends what the program accepts;
 3. **settles**, only with `KEEPER_SETTLE=on` (`settle-plan.ts`, `settle.ts`): tallies the joins (a YES price result
    once its proof is over 60 s old, as the program requires: until then an earlier proof can still move its cut-off
-   back, `CutoffNotFinal`), finalizes after
-   the window, pays every entry, the creator share and the prize, collects the fee, closes the campaign and sweeps
+   back, `CutoffNotFinal`), in review and, since Sprint 37, while contested (the program tallies there since Sprint
+   35's F-01, and every exit of a contest snapshots, `NotTallied`), finalizes after the window or a lapsed contest
+   once every join is tallied, pays every entry, the creator share and the prize, collects the fee, closes the campaign and sweeps
    the fee vault, each step only when the campaign's state allows it and every destination the stored one. Off by
    default: whether the devnet keeper pays is the founder's decision;
 4. **watches** (`chain-watch.ts`, `watch-rules.ts`, `pyth-watch.ts`): raises the alerts of `alert.ts`, each with its

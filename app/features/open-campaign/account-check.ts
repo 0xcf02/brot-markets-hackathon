@@ -110,6 +110,9 @@ export function accountState(
         return { state: "ok", value: null, measured: "at-epoch" };
       case "curve":
         return curveState(account, curveConfig);
+      case "checkins":
+        // The check-in mirror opens only as a house campaign, from the team's script: the form never offers it.
+        return { state: "refused", refusal: "ReaderKindNotOpen" };
     }
   } catch (error) {
     if (isRefusal(error)) return { state: "refused", refusal: error.errorName };

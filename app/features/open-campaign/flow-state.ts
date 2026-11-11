@@ -15,7 +15,8 @@ import type { PendingOpening } from "./retry-guard";
 import type { OpenOutcome, ReadyOpening, Stage } from "./submit";
 
 /** What a paid opening moved into its vault, and the price the program charged it at. */
-export type Receipt = { paid: bigint; price: bigint; exponent: number };
+/** `usdc` (37b): the opening was in USDC, its `paid` in units and no price read. */
+export type Receipt = { paid: bigint; price: bigint; exponent: number; usdc?: boolean };
 
 export type OpenFlow =
   | { step: "idle" }

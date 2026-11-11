@@ -114,7 +114,7 @@ export type TeamVoidCampaignInput<
   TAccountEventAuthority extends InstructionAccountInput = InstructionAccountInput,
   TAccountProgram extends InstructionAccountInput = InstructionAccountInput,
 > = {
-  /** A key in GlobalConfig.team */
+  /** A key in GlobalConfig.team, not the campaign's creator (TeamActOnOwnCampaign) */
   teamMember: TAccountTeamMember;
   /** GlobalConfig: the open count, for a paid campaign */
   config: TAccountConfig;
@@ -207,7 +207,7 @@ export type ParsedTeamVoidCampaignInstruction<
 > = {
   programAddress: Address<TProgram>;
   accounts: {
-    /** A key in GlobalConfig.team */
+    /** A key in GlobalConfig.team, not the campaign's creator (TeamActOnOwnCampaign) */
     teamMember: TAccountMetas[0];
     /** GlobalConfig: the open count, for a paid campaign */
     config: TAccountMetas[1];

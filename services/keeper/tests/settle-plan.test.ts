@@ -1,16 +1,16 @@
 /**
  * Purpose: the settlement planner's rules, pure (Sprint 06 DoD: finalize, settle in batches, the daily retry of a
  *          reserved credit, and "never send to a destination the program did not fix"): what each status plans, the
- *          YES price cut-off that holds the tally until its proof is over 60 s old (the program's `CutoffNotFinal`,
- *          the review's F6), the joins chunked per tally, the steps the
- *          program would refuse never planned, every destination a stored field (and the built instruction's account
- *          slot the same one), the sweep's minimum and the daily clock. No cluster.
- * Version: 0.1.1
- * Sprint:  07 carry-over (Sprint 06 DoD: the keeper's settlement); 16 (lane L16P, F6)
+ *          YES price cut-off that holds the tally until its proof is over 60 s old (the program's `CutoffNotFinal`, the
+ *          review's F6), the joins chunked per tally, the steps the program would refuse never planned, every destination
+ *          a stored field (and the built instruction's account slot the same one), the sweep's minimum and the daily
+ *          clock. No cluster. Since Sprint 31, the pending counts name the open sponsor prizes.
+ * Version: 0.1.2 (Sprint 31: the open sponsor prizes in the pending counts)
+ * Sprint:  07 carry-over (Sprint 06 DoD: the keeper's settlement); 16 (lane L16P, F6); 31
  */
 import { describe, expect, test } from "bun:test";
-import { AccountRole } from "@solana/kit";
-import { Origin, Outcome, ReaderKind, SettleMode, Status } from "@brot/sdk/read";
+import { AccountRole, address } from "@solana/kit";
+import { ESCROW_RENT_FLOOR, Origin, Outcome, ReaderKind, SettleMode, Status } from "@brot/sdk/read";
 
 import { DailyClock } from "../src/backoff";
 import { buildStep } from "../src/settle";
@@ -18,6 +18,8 @@ import { JOINS_PER_TALLY, pendingOf, planCampaign, planSweep, type Step } from "
 import { at, entryAt, KEY } from "./kit/accounts";
 
 const NOW = 1_800_000_000n;
+/** A campaign decoded from zeroed bytes stores no question marker: the zero address (Sprint 24). */
+const NO_QUESTION = address("11111111111111111111111111111111");
 const CREATOR = KEY(1);
 const RENT_PAYER = KEY(2);
 const BAKER = KEY(3);
@@ -102,7 +104,7 @@ describe("planCampaign", () => {
       "collectFee",
     ]);
     expect(planCampaign(settled(flags), null, NOW, false)).toEqual([
-      { kind: "close", campaign: KEY(12), rentPayer: RENT_PAYER },
+      { kind: "close", campaign: KEY(12), rentPayer: RENT_PAYER, question: NO_QUESTION },
     ]);
     // A reserve held for a creator who is not the rent payer blocks the close (`ReserveNotClaimable`).
     expect(planCampaign(settled({ ...flags, creatorShareReserved: 9n }), null, NOW, false)).toEqual([]);
@@ -149,19 +151,19 @@ describe("destinations", () => {
       { kind: "settleEntry", campaign, baker: BAKER },
       { kind: "creatorShare", campaign, creator: CREATOR, claim: false },
       { kind: "settlePrize", campaign, recipient: CREATOR },
-      { kind: "close", campaign, rentPayer: RENT_PAYER },
+      { kind: "close", campaign, rentPayer: RENT_PAYER, question: KEY(21) },
       { kind: "sweep", feeRecipient: OTHER },
     ];
-    const slot = { settleEntry: 3, creatorShare: 2, settlePrize: 2, close: 2, sweep: 2 } as const;
+    // Sprint 24: the close's question marker is its slot 2, the rent payer its slot 3.
+    const slot = { settleEntry: 3, creatorShare: 2, settlePrize: 2, close: 3, sweep: 2 } as const;
     const want = { settleEntry: BAKER, creatorShare: CREATOR, settlePrize: CREATOR, close: RENT_PAYER, sweep: OTHER };
     for (const step of steps) {
-      const { ix, kind } = await buildStep(step);
+      const { ix, kind } = (await buildStep(step))!;
       const metas = ix.accounts ?? [];
       expect(metas[slot[kind as keyof typeof slot]]?.address).toBe(want[kind as keyof typeof want]);
       // No signer among the accounts: the keeper signs only as the fee payer.
-      expect(metas.some((m) => m.role === AccountRole.WRITABLE_SIGNER || m.role === AccountRole.READONLY_SIGNER)).toBe(
-        false,
-      );
+      const signs = metas.some((m) => m.role === AccountRole.WRITABLE_SIGNER || m.role === AccountRole.READONLY_SIGNER);
+      expect(signs).toBe(false);
     }
   });
 });
@@ -169,9 +171,11 @@ describe("destinations", () => {
 describe("planSweep and pendingOf", () => {
   test("the sweep waits for a surplus above the rent of at least the minimum", () => {
     expect(planSweep(null, 10n, 0n, OTHER)).toBeNull();
-    expect(planSweep(10n, 10n, 0n, OTHER)).toBeNull();
-    expect(planSweep(15n, 10n, 10n, OTHER)).toBeNull();
-    expect(planSweep(20n, 10n, 10n, OTHER)).toEqual({ kind: "sweep", feeRecipient: OTHER });
+    // Sprint 29b: the escrows' rent floor stays in the fee vault above its rent.
+    expect(planSweep(20n, 10n, 10n, OTHER)).toBeNull();
+    expect(planSweep(10n + ESCROW_RENT_FLOOR, 10n, 0n, OTHER)).toBeNull();
+    expect(planSweep(15n + ESCROW_RENT_FLOOR, 10n, 10n, OTHER)).toBeNull();
+    expect(planSweep(20n + ESCROW_RENT_FLOOR, 10n, 10n, OTHER)).toEqual({ kind: "sweep", feeRecipient: OTHER });
   });
 
   test("pending work is counted from the campaigns alone", () => {
@@ -188,6 +192,7 @@ describe("planSweep and pendingOf", () => {
       finalize: 1,
       entries: 3,
       sealedFees: 0,
+      sponsorPrizes: 0,
       creatorShare: 1,
       fee: 1,
       prize: 1,

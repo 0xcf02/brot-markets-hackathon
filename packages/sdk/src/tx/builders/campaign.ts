@@ -1,96 +1,97 @@
 /**
  * Purpose: the instructions of a campaign's open life, built by the Codama client with every program
  *          address derived here: opening (`user_open_campaign`), joining (`user_join_campaign`) and
- *          resolving (`resolve_campaign`); and the random campaign id the retry guard needs (T17).
- * Version: 0.1.1 (the sixth kind: a graduation opening carries its pool's config after the nine slots)
- * Sprint:  05 (SDK)
+ *          resolving (`resolve_campaign`); and the random campaign id the retry guard needs (T17). The two free
+ *          openings are in ./free-openings.ts, and the accounts all three share in ./opening-accounts.ts.
+ * Version: 0.4.0 (Sprint 29: the currency, the co-creator and the token tail; 0.3.2, Sprint 28: the join's Turbo bound;
+ *          0.3.1, Sprint 27: the join's SOL/USD account; 0.3.0, Sprint 25: a paid tier only; 0.2.0, Sprint 24: the tier)
+ * Sprint:  05 (SDK); 24; 25; 27; 28; 29
  *
  * A builder checks nothing a program rule decides: ../../read/validate/open-campaign.ts mirrors the
  * opening's rules for the preview, and the program decides (A-10).
  */
-import { AccountRole, type Address, type Instruction, type TransactionSigner } from "@solana/kit";
+import { type Address, type Instruction, type TransactionSigner } from "@solana/kit";
 
 import {
+  getCreatorCancelCampaignInstruction,
   getResolveCampaignInstruction,
   getUserJoinCampaignInstruction,
   getUserOpenCampaignInstruction,
 } from "../../idl/generated/instructions";
-import { Direction, ReaderKind, SOL_USD_ACCOUNT, Side } from "../../read/constants";
-import { hexToBytes } from "../../read/bytes";
-import {
-  campaignAddress,
-  configAddress,
-  entryAddress,
-  joinAddress,
-  sponsoredPriceAddress,
-  vaultAddress,
-} from "../../read/pdas";
+import { SOL_USD_ACCOUNT, Side, Tier } from "../../read/constants";
+import { configAddress, entryAddress, joinAddress, vaultAddress } from "../../read/pdas";
+import { coCreatorArgs, openingAccounts, openingExtras, type CoCreator, type QuestionArgs } from "./opening-accounts";
+import { campaignTail, ataAddress, withAccounts, type Usdc } from "./token-tail";
 
-/** The arguments of an opening (`OpenCampaignArgs`); the price-only and epoch-only fields default to zero. */
-export type OpenCampaignArgs = {
-  /** Drawn once with `randomCampaignId` and saved before signing: a retry reuses it (T17, A-9). */
-  id: bigint;
-  kind: ReaderKind;
-  direction?: Direction;
-  /** Price kind: the Pyth feed id (32 bytes or 64 hex characters); zero for the other kinds. */
-  feedId?: Uint8Array | string;
-  target: bigint;
-  deadlineAt: bigint;
-  /** Whole US$: at least the Loaf tier's price (v1: `opening_fee_usd`) for any wallet; 0 for a team key that adds no prize. */
-  openingUsd: bigint;
+export { DEFAULT_QUESTION_GRID_SECS } from "./opening-accounts";
+
+/** The arguments of a paid opening (`OpenCampaignArgs`); the price-only and epoch-only fields default to zero. */
+export type OpenCampaignArgs = QuestionArgs & {
+  /**
+   * The tier paid at its exact price (`Loaf`, `Batch`, `Bakery`). `None` is refused by the program since Sprint 25
+   * (`TierUnknown`): a team key opens free through `buildHouseOpenCampaign`, a KOL through `buildOpenWithCredit`.
+   */
+  tier: Tier;
   /** The most lamports the creator accepts to pay (T25); only what moves into the vault, rents apart. */
   maxLamports: bigint;
-  /** Epoch kinds: the measured epoch; 0 for the others. */
-  epoch?: bigint;
   /** `GlobalConfig.params_version` as read for the preview. */
   expectedParamsVersion: number;
 };
 
-const feedBytes = (feedId: Uint8Array | string | undefined) =>
-  feedId === undefined ? new Uint8Array(32) : typeof feedId === "string" ? hexToBytes(feedId) : feedId;
+/** Sprint 29 (V1, switched off): a co-creator who signs too, and a USDC opening's mint. */
+type V1Opening = { coCreator?: CoCreator; usdc?: Usdc };
 
 /**
- * `user_open_campaign`. The metric account defaults to the feed's sponsored account for the price
- * kind, the only one the program accepts there; the other kinds must name theirs. `DbcGraduated`
- * also passes its pool's `PoolConfig`, read-only, after the nine listed accounts; no other kind does.
+ * `user_open_campaign`, by any wallet but a team key (`TeamKeyOpensHouse` since Sprint 25). The metric account defaults
+ * to the feed's sponsored account for the price kind, the only one the program accepts there; the other kinds must
+ * name theirs. The question marker is the PDA of the key the program computes (V5-PROGRAM-SPEC section 5.9) at the
+ * config's `question_deadline_grid_secs` (`questionGridSecs`, 300 by default; a marker at any other address is
+ * `PdaMismatch`). `DbcGraduated` also passes its pool's `PoolConfig`, read-only, after the ten listed accounts; no
+ * other kind does.
  */
-export async function buildOpenCampaign(a: {
-  creator: TransactionSigner;
-  args: OpenCampaignArgs;
-  metricAccount?: Address;
-  curveConfig?: Address;
-}): Promise<Instruction> {
-  const feedId = feedBytes(a.args.feedId);
-  if (feedId.length !== 32) throw new RangeError("feedId must be 32 bytes");
-  const metricAccount =
-    a.metricAccount ?? (a.args.kind === ReaderKind.PriceTouch ? await sponsoredPriceAddress(feedId) : undefined);
-  if (!metricAccount) throw new RangeError("this kind needs its metric account");
-  const graduation = a.args.kind === ReaderKind.DbcGraduated;
-  if (graduation !== (a.curveConfig !== undefined)) throw new RangeError("only DbcGraduated takes a curve config");
-  const campaign = await campaignAddress(a.args.id);
+export async function buildOpenCampaign(
+  a: {
+    creator: TransactionSigner;
+    args: OpenCampaignArgs;
+    metricAccount?: Address;
+    curveConfig?: Address;
+    questionGridSecs?: number;
+  } & V1Opening,
+): Promise<Instruction> {
+  const at = await openingAccounts(a);
   const ix = getUserOpenCampaignInstruction({
     creator: a.creator,
-    config: await configAddress(),
-    campaign,
-    vault: await vaultAddress(campaign),
-    metricAccount,
+    config: at.config,
+    campaign: at.campaign,
+    vault: at.vault,
+    question: at.question,
+    metricAccount: at.metricAccount,
     solUsdPrice: SOL_USD_ACCOUNT,
     id: a.args.id,
+    tier: a.args.tier,
     kind: a.args.kind,
-    direction: a.args.direction ?? Direction.Above,
-    feedId,
+    direction: at.direction,
+    feedId: at.feedId,
     target: a.args.target,
     deadlineAt: a.args.deadlineAt,
-    openingUsd: a.args.openingUsd,
     maxLamports: a.args.maxLamports,
-    epoch: a.args.epoch ?? 0n,
+    epoch: at.epoch,
     expectedParamsVersion: a.args.expectedParamsVersion,
+    currency: at.currency,
+    ...coCreatorArgs(a.coCreator),
   });
-  if (!a.curveConfig) return ix;
-  return { ...ix, accounts: [...ix.accounts, { address: a.curveConfig, role: AccountRole.READONLY }] };
+  const payer = a.creator.address;
+  const extras = { curveConfig: a.curveConfig, coCreator: a.coCreator, usdc: a.usdc, payer };
+  return openingExtras(ix, { campaign: at.campaign, ...extras });
 }
 
-/** `user_join_campaign`. `joinIndex` is the baker's `join_count` before this join (0 for the first). */
+/**
+ * `user_join_campaign`. `joinIndex` is the baker's `join_count` before this join (0 for the first). Since Sprint 27 the
+ * join reads the sponsored SOL/USD account for its USD value (V5-PROGRAM-SPEC 1.0.4 section 5.8): never refused on the
+ * price's value, only on a wrong account, which a builder never passes. Since Sprint 28 a join may add the Turbo,
+ * `floor(amount × turbo_surcharge_bps ÷ 10,000)` paid on top from the baker's wallet, bounded by `maxTurboLamports`
+ * (V5-PROGRAM-SPEC 1.0.5 section 5.7); `turboSurcharge` gives the exact surcharge at the campaign's copied rate.
+ */
 export async function buildJoinCampaign(a: {
   baker: TransactionSigner;
   campaign: Address;
@@ -103,8 +104,12 @@ export async function buildJoinCampaign(a: {
   /** The baker's entry total before this join: the retry guard (A-9). */
   expectedEntryTotal: bigint;
   joinIndex: number;
+  /** The most Turbo surcharge the baker accepts on top of `amount` (Sprint 28); 0 or left out: no Turbo. */
+  maxTurboLamports?: bigint;
+  /** Sprint 29: a USDC campaign's mint; the tail pays from the baker's ATA. */
+  usdc?: Usdc;
 }): Promise<Instruction> {
-  return getUserJoinCampaignInstruction({
+  const ix = getUserJoinCampaignInstruction({
     baker: a.baker,
     config: await configAddress(),
     campaign: a.campaign,
@@ -112,10 +117,29 @@ export async function buildJoinCampaign(a: {
     entry: await entryAddress(a.campaign, a.baker.address),
     metricAccount: a.metricAccount,
     join: await joinAddress(a.campaign, a.baker.address, a.joinIndex),
+    solUsdPrice: SOL_USD_ACCOUNT,
     side: a.side,
     amount: a.amount,
     minReturnBps: a.minReturnBps,
     expectedEntryTotal: a.expectedEntryTotal,
+    maxTurboLamports: a.maxTurboLamports ?? 0n,
+  });
+  if (!a.usdc) return ix;
+  return withAccounts(ix, await campaignTail(a.usdc, a.campaign, [await ataAddress(a.baker.address, a.usdc.mint)]));
+}
+
+/**
+ * `creator_cancel_campaign` (V5-PROGRAM-SPEC section 5.10): the stored creator cancels its campaign before the first
+ * entry; it becomes a settled Refund, and `settle_prize`, `collect_fee` and `close_campaign` follow as for any void.
+ */
+export async function buildCreatorCancelCampaign(a: {
+  canceller: TransactionSigner;
+  campaign: Address;
+}): Promise<Instruction> {
+  return getCreatorCancelCampaignInstruction({
+    canceller: a.canceller,
+    config: await configAddress(),
+    campaign: a.campaign,
   });
 }
 

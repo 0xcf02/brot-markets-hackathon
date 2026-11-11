@@ -2,19 +2,22 @@
  * Purpose: the chain side of the randomized test's checks: one campaign as the program holds it (its account, its
  *          vault's balance and the entries of the bakers who joined), with the config and the fee vault read once per
  *          pass. Split out of invariant-harness.ts.
- * Version: 0.1.0
- * Sprint:  04 (contract freeze, lane E); 14 (lane INV14: fewer reads, the config and fee vault once per pass)
+ * Version: 0.1.1 (Sprint 27: every field of an Entry, its flags and voucher parts for I2′)
+ * Sprint:  04 (contract freeze, lane E); 14 (lane INV14: fewer reads, the config and fee vault once per pass); 27
  */
 import { entryOf, type Harness } from "./invariant-harness";
 import { decode } from "./layouts";
 import { balance } from "./setup";
 import { CAMPAIGN, ENTRY } from "./structs";
 
+/** One live Entry as the kit's layout reads it: its amounts, and since Sprint 27 its flags and voucher parts too. */
+export type EntryView = { amount_yes: bigint; amount_no: bigint } & Record<string, any>;
+
 /** The chain side of one campaign, as the invariant checks read it. */
 export type ChainView = {
   vault: bigint;
   campaign: Record<string, any> | null;
-  entries: Map<string, { amount_yes: bigint; amount_no: bigint }>;
+  entries: Map<string, EntryView>;
   config: Record<string, any>;
   feeVault: bigint;
 };
@@ -31,12 +34,11 @@ export async function chainView(
 ): Promise<ChainView> {
   const { campaign, vault } = h.addrs[index];
   const c = h.w.client.svm.getAccount(campaign);
-  const entries = new Map<string, { amount_yes: bigint; amount_no: bigint }>();
+  const entries = new Map<string, EntryView>();
   for (const baker of new Set(h.camps[index].joins.map((j) => j.baker))) {
     const account = h.w.client.svm.getAccount(await entryOf(h, campaign, baker));
     if (account.exists) {
-      const d = decode(ENTRY, account.data);
-      entries.set(baker, { amount_yes: d.amount_yes, amount_no: d.amount_no });
+      entries.set(baker, decode(ENTRY, account.data) as EntryView);
     }
   }
   return {

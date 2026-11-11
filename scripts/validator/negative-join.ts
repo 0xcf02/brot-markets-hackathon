@@ -3,10 +3,12 @@
  *          test them (tests/brot/join-campaign-refuses.test.ts, join-campaign-lock.test.ts, join-campaign-price.test.ts):
  *          the side, the minimum, the retry guard, the return bound, the pause, the price's age and exponent, the
  *          join lock and its buffer, the metric slot, and a campaign not open or closed to entries.
- * Version: 0.1.0
- * Sprint:  05 (SDK and the devnet cycle), lane OPS
+ * Version: 0.1.1 (Sprint 27: the minimum read from the campaign, US$1 at its opening's price since Sprint 24)
+ * Sprint:  05 (SDK and the devnet cycle), lane OPS; 27
  */
 import { type Address } from "@solana/kit";
+
+import { decodeCampaign } from "@brot/sdk/read";
 
 import { injectCampaign } from "../../tests/brot/campaigns";
 import { BTC_PRICE } from "../../tests/brot/flows";
@@ -17,7 +19,7 @@ import { funded, type Env } from "./negative-baselines";
 import { base } from "./negative-world";
 import { open, type RuleCase } from "./negative-open";
 import { captured, writePrice } from "./negative-price";
-import { clock, send } from "./rpc";
+import { account, clock, send } from "./rpc";
 import { refreshPrices, SOL } from "./world";
 
 const TARGET = (BTC_PRICE * 11n) / 10n;
@@ -31,6 +33,11 @@ async function joinable(env: Env): Promise<Address> {
   const sent = await open(env, { id });
   if (!sent.ok) throw new Error(`the campaign to join did not open: ${sent.error}`);
   return (campaign = await P.campaignPda(id));
+}
+
+/** The joinable campaign's stored `min_entry_lamports`. */
+async function storedMinimum(env: Env): Promise<bigint> {
+  return decodeCampaign((await account(env.rpc, await joinable(env)))!).minEntryLamports;
 }
 
 /** A first join of a fresh baker with `a`, on `target` (the paid campaign unless given). */
@@ -63,7 +70,8 @@ async function injected(env: Env, status: number, closeIn: bigint) {
 
 export const JOIN_RULES: RuleCase[] = [
   { name: "InvalidSide", run: (env) => join(env, { side: 2 }) },
-  { name: "BelowCampaignMinEntry", run: (env) => join(env, { amount: 9_999_999n }) },
+  // The campaign's own minimum, US$1 at its opening's price since Sprint 24, less one lamport.
+  { name: "BelowCampaignMinEntry", run: async (env) => join(env, { amount: (await storedMinimum(env)) - 1n }) },
   { name: "EntryTotalMismatch", run: (env) => join(env, { expectedEntryTotal: 5n }) },
   { name: "ReturnBelowMinimum", run: (env) => join(env, { minReturnBps: 0xffff_ffff }) },
   {

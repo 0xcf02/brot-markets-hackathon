@@ -2,8 +2,9 @@
  * Purpose: the recent entries and the chance history (L-23, answered yes), read from the chain's `EntryAdded` events
  *          (activity.ts) once per page view and again after an entry lands: the chart of the YES share after each
  *          entry, and the list of entries (side, amount, wallet, when), which is also the chart's table view.
- * Version: 0.1.0
- * Sprint:  11 (site: campaign page and entry)
+ *          Since Sprint 34 each entry carries its flags (flags.ts) in the list, ringed on the chart, with the notice.
+ * Version: 0.2.0 (Sprint 34: the flags)
+ * Sprint:  11 (site: campaign page and entry); 34
  */
 "use client";
 
@@ -13,16 +14,30 @@ import { Clock } from "lucide-react";
 import { shortAddress } from "@/lib/brot";
 import { explorerTx } from "@/lib/config";
 import { rpc } from "@/lib/rpc";
-import { sol4 } from "@/features/entry/amount";
+import { figure, moneyOf } from "@/features/usdc/money";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ACTIVITY } from "./copy";
 import { chanceHistory, readActivity, ACTIVITY_LIMIT, type ActivityItem } from "./activity";
 import { ChanceChart } from "./chance-chart";
+import { FLAGS } from "./copy-v5";
+import { flagsOf, marked, type FlagContext } from "./flags";
 import { utc } from "./format";
 
 type Loaded = { campaign: string; items: ActivityItem[] | null };
 
-export function ActivityPanel({ campaign, round }: { campaign: string; round: number }) {
+export function ActivityPanel({
+  campaign,
+  round,
+  flags,
+  currency = 0,
+}: {
+  campaign: string;
+  round: number;
+  /** Sprint 37b: the campaign's currency (`Currency`), every amount in it. */
+  currency?: number;
+  /** Who is flagged on this campaign (flags.ts); `null` until the sponsors are read. */
+  flags: FlagContext | null;
+}) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   useEffect(() => {
     let live = true;
@@ -51,7 +66,14 @@ export function ActivityPanel({ campaign, round }: { campaign: string; round: nu
         <p className="m-0 text-sm text-muted">{ACTIVITY.none}</p>
       ) : (
         <>
-          <ChanceChart points={chanceHistory(items)} label={ACTIVITY.history} />
+          <ChanceChart
+            points={chanceHistory(items)}
+            label={ACTIVITY.history}
+            marks={flags ? items.map((item) => marked(flagsOf(item, flags))) : undefined}
+          />
+          <p className="m-0 text-xs text-muted" data-notice="flags">
+            {FLAGS.notice}
+          </p>
           <ol className="m-0 list-none space-y-1 p-0 text-sm">
             {[...items].reverse().map((item) => (
               <li
@@ -59,8 +81,17 @@ export function ActivityPanel({ campaign, round }: { campaign: string; round: nu
                 className="flex flex-wrap items-baseline gap-x-3 border-t border-line pt-1"
               >
                 <b className={item.side === "yes" ? "text-yes-fg" : "text-no-fg"}>{item.side.toUpperCase()}</b>
-                <span className="tabular-nums">{sol4(item.amount)} SOL</span>
+                <span className="tabular-nums">
+                  {figure(item.amount, moneyOf(currency))} {moneyOf(currency)}
+                </span>
                 <span className="font-mono text-xs text-muted">{shortAddress(item.baker)}</span>
+                {flags
+                  ? flagsOf(item, flags).map((flag) => (
+                      <span key={flag} data-flag={flag} className="rounded-sm border border-line px-1.5 text-[11px]">
+                        {FLAGS[flag]}
+                      </span>
+                    ))
+                  : null}
                 <a
                   href={explorerTx(item.signature)}
                   target="_blank"

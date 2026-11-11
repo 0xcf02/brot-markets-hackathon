@@ -42,6 +42,7 @@ import {
   type ResolvedInstructionAccountMeta,
 } from "@solana/kit/program-client-core";
 import { BROT_MARKETS_PROGRAM_ADDRESS } from "../programs";
+import { getCurrencyDecoder, getCurrencyEncoder, type Currency, type CurrencyArgs } from "../types";
 
 export const VOUCHER_LOAD_DISCRIMINATOR = 41;
 
@@ -74,9 +75,20 @@ export type VoucherLoadInstruction<
     ]
   >;
 
-export type VoucherLoadInstructionData = { discriminator: number; baker: Address; lamports: bigint; nonce: bigint };
+export type VoucherLoadInstructionData = {
+  discriminator: number;
+  baker: Address;
+  lamports: bigint;
+  nonce: bigint;
+  currency: Currency;
+};
 
-export type VoucherLoadInstructionDataArgs = { baker: Address; lamports: number | bigint; nonce: number | bigint };
+export type VoucherLoadInstructionDataArgs = {
+  baker: Address;
+  lamports: number | bigint;
+  nonce: number | bigint;
+  currency: CurrencyArgs;
+};
 
 export function getVoucherLoadInstructionDataEncoder(): FixedSizeEncoder<VoucherLoadInstructionDataArgs> {
   return transformEncoder(
@@ -85,6 +97,7 @@ export function getVoucherLoadInstructionDataEncoder(): FixedSizeEncoder<Voucher
       ["baker", getAddressEncoder()],
       ["lamports", getU64Encoder()],
       ["nonce", getU64Encoder()],
+      ["currency", getCurrencyEncoder()],
     ]),
     (value) => ({ ...value, discriminator: VOUCHER_LOAD_DISCRIMINATOR }),
   );
@@ -96,6 +109,7 @@ export function getVoucherLoadInstructionDataDecoder(): FixedSizeDecoder<Voucher
     ["baker", getAddressDecoder()],
     ["lamports", getU64Decoder()],
     ["nonce", getU64Decoder()],
+    ["currency", getCurrencyDecoder()],
   ]);
 }
 
@@ -129,6 +143,7 @@ export type VoucherLoadInput<
   baker: VoucherLoadInstructionDataArgs["baker"];
   lamports: VoucherLoadInstructionDataArgs["lamports"];
   nonce: VoucherLoadInstructionDataArgs["nonce"];
+  currency: VoucherLoadInstructionDataArgs["currency"];
 };
 
 export function getVoucherLoadInstruction<

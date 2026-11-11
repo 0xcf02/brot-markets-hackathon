@@ -18,6 +18,8 @@ import { ALREADY, DONE, FAIL, failTitle, RECENT, SHEET, STEPS, TAKEN } from "./c
 import type { OpenFlow } from "./flow-state";
 import { OpenReview } from "./open-review";
 import { exactSol, usdText } from "./quote";
+import { USDC_OPEN } from "../usdc/copy-usdc";
+import { usdcText } from "../usdc/money";
 import { Failed, Signing } from "./sheet-steps";
 
 type ReviewProps = Omit<
@@ -118,7 +120,10 @@ export function OpenSheet(p: {
               <p>{flow.outcome.finalized ? DONE.final : DONE.confirmedOnly}</p>
               {flow.receipt ? (
                 <p className="text-sm" data-testid="receipt">
-                  {DONE.charged(exactSol(flow.receipt.paid), usdText(flow.receipt.price, flow.receipt.exponent))}
+                  {/* Sprint 37b: a USDC opening is charged in units, its tier's exact price, with no price read. */}
+                  {flow.receipt.usdc
+                    ? USDC_OPEN.charged(usdcText(flow.receipt.paid))
+                    : DONE.charged(exactSol(flow.receipt.paid), usdText(flow.receipt.price, flow.receipt.exponent))}
                 </p>
               ) : null}
               <p className="text-xs text-muted">{DONE.listed}</p>

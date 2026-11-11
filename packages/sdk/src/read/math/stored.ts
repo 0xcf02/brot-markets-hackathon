@@ -5,8 +5,11 @@
  *          finalized now on a given verdict (the snapshot's own input). Mirrors pot_rule in
  *          settlement/settle_entry.rs, opener_return and prize_return in settlement/collect_fee/amount.rs, the
  *          due check of settlement/settle_creator_share.rs, and input_of in settlement/snapshot.rs.
- * Version: 0.1.0
- * Sprint:  12 (site: my entries and campaign states)
+ * Version: 0.1.4 (Sprint 35's fix round: a house-failure void returns the opening fee with no entry too; 0.1.3,
+ *          Sprint 26: the added prizes' pot parts in the snapshot's input; 0.1.2, Sprint 27: an entry's
+ *          voucher principal, which a refund sends to the fee vault; 0.1.1, Sprint 25: a house campaign's share
+ *          computed like any other, and never its creator's)
+ * Sprint:  12 (site: my entries and campaign states); 25; 26; 27
  *
  * Nothing here decides money: the program does. These functions say on screen what it will do, from the same
  * stored fields, and tests/sdk/stored.test.ts checks each against the program's own payouts in LiteSVM.
@@ -37,12 +40,16 @@ export function potRuleOf(c: Campaign): PotRule {
   };
 }
 
-/** An entry's amounts as `settle_entry` reads them. */
+/** An entry's amounts as `settle_entry` reads them, its voucher principal included (Sprint 27). */
 export const amountsOf = (e: Entry): EntryAmounts => ({
   yes: e.amountYes,
   no: e.amountNo,
   lateYes: e.lateYes,
   lateNo: e.lateNo,
+  voucherYes: e.voucherYes,
+  voucherNo: e.voucherNo,
+  lateVoucherYes: e.lateVoucherYes,
+  lateVoucherNo: e.lateVoucherNo,
 });
 
 /** What `settle_entry` pays `entry` from the pot of finalized campaign `c` (the Entry's rent comes back besides). */
@@ -50,19 +57,19 @@ export const entryOwed = (c: Campaign, entry: Entry): EntryPayout =>
   entryPayout(potRuleOf(c), amountsOf(entry), entry.isFirst);
 
 /** What `settle_prize` returns to whoever opened (`prize_return`): nothing in a `Split`, whose prize is inside the
- * winners' pot; otherwise the prize, and the opening fee too on a house-failure void of a pot that had entries. */
+ * winners' pot; otherwise the prize, and the opening fee too on a house-failure void, entries or none (Sprint 35). */
 export function prizeReturnOf(c: Campaign): { prize: bigint; openingFee: bigint } {
   if (c.settleMode === SettleMode.Unset) refuse("NotFinalized");
   if (c.settleMode === SettleMode.Split) return { prize: 0n, openingFee: 0n };
-  const houseVoid =
-    c.settleMode === SettleMode.Refund && !noEntryEver(c) && voidClassOf(c.voidReason) === "HouseFailure";
+  const houseVoid = c.settleMode === SettleMode.Refund && voidClassOf(c.voidReason) === "HouseFailure";
   return { prize: c.prizeLamports, openingFee: houseVoid ? c.openingFeeLamports : 0n };
 }
 
 /**
- * The creator share of a campaign, as `settle_creator_share` sees it: `none` (a team opening, a mode other than
- * `Split`, a zero share, or not finalized yet), `due` (not sent yet), `reserved` (a credit that would have left the
- * creator's empty wallet below the rent-exempt minimum, kept in the vault; the creator claims it), or `paid`.
+ * The creator share of a campaign, as `settle_creator_share` sees it: `none` (a house campaign, whose share is Brot's
+ * at `collect_fee`; a mode other than `Split`, a zero share, or not finalized yet), `due` (not sent yet), `reserved` (a
+ * credit that would have left the creator's empty wallet below the rent-exempt minimum, kept in the vault; the creator
+ * claims it), or `paid`.
  */
 export type CreatorShareStatus =
   | { status: "none" }
@@ -71,8 +78,9 @@ export type CreatorShareStatus =
   | { status: "paid"; amount: bigint };
 
 export function creatorShareStatus(c: Campaign): CreatorShareStatus {
-  const team = c.origin === Origin.House; // a team key's opening (Sprint 23: `House`), v1's `creator_is_team`
-  if (team || c.settleMode !== SettleMode.Split || c.creatorShare === 0n) return { status: "none" };
+  // Sprint 25 (I12′): a house campaign's share is never its creator's; `collect_fee` takes it for Brot.
+  const house = c.origin === Origin.House;
+  if (house || c.settleMode !== SettleMode.Split || c.creatorShare === 0n) return { status: "none" };
   if (!c.creatorShareSettled) return { status: "due", amount: c.creatorShare };
   if (c.creatorShareReserved > 0n) return { status: "reserved", amount: c.creatorShareReserved };
   return { status: "paid", amount: c.creatorShare };
@@ -104,10 +112,13 @@ export function snapshotOf(c: Campaign, verdict: Verdict): Snapshot {
     lateNo: c.lateNo,
     prize: c.prizeLamports,
     openingFee: c.openingFeeLamports,
+    sponsorPrize: c.sponsorPrizeLamports,
     feeBps: c.feeBps,
     oneSidedFeeBps: c.oneSidedFeeBps,
     creatorShareBps: c.creatorShareBps,
-    creatorIsTeam: c.origin === Origin.House,
+    // Since Sprint 25 every share is computed at the rate copied at opening, a house campaign's included (Brot's, at
+    // `collect_fee`): `input_of` in settlement/snapshot.rs.
+    creatorIsTeam: false,
   });
 }
 

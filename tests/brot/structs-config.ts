@@ -3,8 +3,9 @@
  *          sections, the 1,024-byte `GlobalConfig` and the initialization's arguments, each in the field order of its
  *          Rust struct (state/config.rs and state/config/*.rs). The independent oracle tests/brot/idl.test.ts holds
  *          to the IDL.
- * Version: 0.0.2 (the scaffold's review: V1's `usdc_mint` and `fee_vault_token_bump`, in the config and its event)
- * Sprint:  23 (v5 foundations; the creation parameters and the config moved here from ./structs.ts)
+ * Version: 0.0.3 (Sprint 30: the Fornada's limits, in the config, its event and `admin_set_limits`'s arguments; 0.0.2,
+ *          the scaffold's review: V1's `usdc_mint` and `fee_vault_token_bump`, in the config and its event)
+ * Sprint:  23 (v5 foundations; the creation parameters and the config moved here from ./structs.ts); 30
  */
 import type { Layout } from "./layouts";
 
@@ -64,6 +65,19 @@ export const LIMIT_PARAMS: Layout = [
   ["credits_max", { array: "u16", len: 4 }],
 ];
 
+/** Sprint 30: the Fornada's limits (state/config/fornada_limits.rs), part of the Limits section. */
+export const FORNADA_LIMITS: Layout = [
+  ["stake_min_usd", "u32"],
+  ["stake_max_usd", "u32"],
+  ["rollover_cap_lamports", "u64"],
+];
+
+/** `admin_set_limits`'s arguments since Sprint 30: the limits, then the Fornada's. */
+export const SET_LIMITS_ARGS: Layout = [
+  ["limits", { struct: LIMIT_PARAMS }],
+  ["fornada", { struct: FORNADA_LIMITS }],
+];
+
 export const ROLE_KEYS: Layout = [
   ["credits_authority", "pubkey"],
   ["house_opener", "pubkey"],
@@ -99,7 +113,8 @@ export const GLOBAL_CONFIG: Layout = [
   ["kind_params", { struct: KIND_PARAMS }],
   ["usdc_mint", "pubkey"],
   ["fee_vault_token_bump", "u8"],
-  ["_reserved", { bytes: 325 }],
+  ["fornada", { struct: FORNADA_LIMITS }],
+  ["_reserved", { bytes: 309 }],
 ];
 
 export const INITIALIZE_CONFIG_ARGS: Layout = [
@@ -142,4 +157,5 @@ export const CONFIG_CHANGED: Layout = [
   ["kind_params", { struct: KIND_PARAMS }],
   ["usdc_mint", "pubkey"],
   ["fee_vault_token_bump", "u8"],
+  ["fornada", { struct: FORNADA_LIMITS }],
 ];

@@ -7,14 +7,13 @@
  *          Every later attempt passes the saved total back, so a join that did land makes it fail (`EntryTotalMismatch`)
  *          instead of entering twice. A record belongs to one attempt: only that attempt's watch updates or clears it.
  * Version: 0.2.1 (Sprint 19: an unreadable record no longer stops the clean-up; 0.2.0, the Sprint 11 review)
- * Sprint:  11 (site: campaign page and entry)
+ * Sprint:  11 (site: campaign page and entry); 34 (a record carries Turbo)
  *
  * The store is layered: a map in this page's memory, mirrored to localStorage when the browser allows it, so the
  * guard holds for the open page even with storage blocked, and across a reload when it is not. The program's
  * `expected_entry_total` check holds whatever the page remembers. Nothing here leaves the browser; a settled record is
  * deleted after a day (`pruneSettled`).
  */
-
 import { storedRecord } from "./stored-record";
 
 /** "handed": given to the wallet, answer unknown; "refused": provably not sent; "expired": it can no longer land. */
@@ -29,6 +28,7 @@ export type PendingEntry = {
   side: "yes" | "no";
   /** Lamports and heights, as decimal strings (JSON has no bigint). */
   amount: string;
+  turbo?: boolean; // Sprint 34: the attempt carried Turbo; absent in a record saved before it
   expectedEntryTotal: string;
   lastValidBlockHeight: string;
   /** The height to wait past: `lastValidBlockHeight`, raised when the wallet answers late (it may sign a newer blockhash). */

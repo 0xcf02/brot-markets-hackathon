@@ -14,6 +14,7 @@ import { Direction, PRICE_RULES, ReaderKind } from "./constants";
 import type { Campaign } from "./accounts";
 import { bytesToHex } from "./bytes";
 import { readLockedLiquidity, readMint } from "./chain/accounts";
+import { readMirrorDay } from "./chain/checkin-mirror";
 import { curveGraduated, readCurvePool } from "./chain/dbc";
 import { bandReachesTarget, minDistance, postedWithin, publishedWithin } from "./chain/price-rules";
 import { readPriceUpdate, type PriceReading } from "./chain/price-update";
@@ -49,6 +50,10 @@ export function outcomeKnowable(campaign: Campaign, metric: FetchedAccount, chai
       return chain.epoch >= campaign.epoch;
     case ReaderKind.DbcGraduated:
       return curveGraduated(readCurvePool(metric.owner, metric.data));
+    case ReaderKind.CheckinMirror: {
+      const day = readMirrorDay(metric.owner, metric.data, campaign.deadlineAt);
+      return BigInt(day.count) >= campaign.target || day.observedUnix >= campaign.deadlineAt;
+    }
     default:
       return refuse("BadAccountData");
   }

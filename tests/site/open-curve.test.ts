@@ -4,10 +4,11 @@
  *          priced in USDC, one below the 85 SOL floor, one completed, one more than 90% full; the real stage-0 curve
  *          accepted with its threshold, which becomes the target), then a draft built through the box, read through the
  *          site's RPC, accepted by the SDK's mirror and opened by the program in LiteSVM with the very arguments the box
- *          built, free and paid; and each refusal the box shows by the pool's slot, sent straight to the program, which
- *          refuses it with the same error. Filter: `bun test tests/ -t "the creation box's graduation kind"`.
- * Version: 0.1.0
- * Sprint:  the sixth kind's site, after 05 (docs/technical/meteora-readers-plan.md). Needs the SBF build.
+ *          built, paid (a team key opens only house campaigns since Sprint 25); and each refusal the box shows by the
+ *          pool's slot, sent straight to the program, which refuses it with the same error. Filter:
+ *          `bun test tests/ -t "the creation box's graduation kind"`.
+ * Version: 0.1.1 (Sprint 25: a paying wallet throughout)
+ * Sprint:  the sixth kind's site, after 05 (docs/technical/meteora-readers-plan.md); 25. Needs the SBF build.
  */
 import { afterEach, describe, expect, test } from "bun:test";
 
@@ -69,11 +70,11 @@ describe("the creation box's graduation kind", () => {
     expect(curveThresholdOf(null)).toBeNull();
   });
 
-  test("built through the box, a team key's graduation opening is the program's: its target the threshold", async () => {
+  test("built through the box, a graduation opening is the program's: its target the threshold", async () => {
     const w = await openingWorld();
     const pool = setFixture(w.client, "dbc-pool-stage0").address;
     setFixture(w.client, "dbc-config-85sol");
-    const { check, program } = await boxThenProgram(w, w.team, curveDraft(pool));
+    const { check, program } = await boxThenProgram(w, w.creator, curveDraft(pool));
     expect(check.verdict?.ok).toBe(true);
     expect(check.issues.filter((i) => i.place !== "wallet")).toEqual([]);
     expect([check.args?.kind, check.args?.target, check.args?.epoch, check.args?.direction]).toEqual([5, T85, 0n, 0]);
@@ -86,7 +87,7 @@ describe("the creation box's graduation kind", () => {
     const pool = setFixture(w.client, "dbc-pool-stage0").address;
     setFixture(w.client, "dbc-config-85sol");
     const { check, program } = await boxThenProgram(w, w.creator, curveDraft(pool));
-    expect([check.isTeam, check.verdict?.ok, check.args?.target]).toEqual([false, true, T85]);
+    expect([check.verdict?.ok, check.args?.target]).toEqual([true, T85]);
     expect(check.quote?.openingUsd).toBe(500n);
     expectOk(await program());
   });
@@ -118,7 +119,7 @@ describe("the creation box's graduation kind", () => {
     const mutate = (_: Uint8Array, view: DataView) => view.setBigUint64(RAISED_AT, NINETY + 1n, true);
     const pool = setFixture(w.client, "dbc-pool-stage0", { mutate }).address;
     setFixture(w.client, "dbc-config-85sol");
-    const { check, program } = await boxThenProgram(w, w.team, curveDraft(pool));
+    const { check, program } = await boxThenProgram(w, w.creator, curveDraft(pool));
     expectBoxRefusal(check, "TargetTooClose");
     expect(check.issues.find((i) => i.refusal === "TargetTooClose")?.text).toContain("90% full");
     expectError(await program(), "TargetTooClose");

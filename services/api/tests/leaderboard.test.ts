@@ -4,10 +4,11 @@
  *          counted only once it is final (the window ended uncontested; a YES price campaign only once settling, since
  *          its late joins are known then), the paging of the ranked rows with no success rate, the hide list applied
  *          before ranking, and the table kept until something changes. The route takes no wallet (the privacy
- *          review). Refunded pots and the creator's own wallet: leaderboard-pot.test.ts. The rule itself is
- *          tests/sdk/points.test.ts; the whole chain is tests/api/leaderboard.test.ts.
- * Version: 0.3.0 (the fake data moved to board-kit.ts with the founder's answer 3a; 0.2.0, the Sprint 13 reviews)
- * Sprint:  13 (site: ranking, notices and copy)
+ *          review). Refunded pots and the creator's own wallet: leaderboard-pot.test.ts; D20's every wallet, seeders
+ *          and vouchers: leaderboard-d20.test.ts. The rule itself is tests/sdk/points.test.ts; the whole chain is
+ *          tests/api/leaderboard.test.ts.
+ * Version: 0.3.1 (Sprint 34: D20's tests in their own file; 0.3.0, the fake data moved to board-kit.ts)
+ * Sprint:  13 (site: ranking, notices and copy); 34
  */
 import { describe, expect, test } from "bun:test";
 import { Outcome, ReaderKind, SettleMode } from "@brot/sdk/read";
@@ -38,11 +39,11 @@ describe("leaderboard route", () => {
     expect(nowOf(row(6, Outcome.No, view("InReview", { windowEnded: true }), ReaderKind.PriceTouch)).final).toBe(true);
   });
 
-  test("ranks only wallets with points, in pages, with no success rate, and takes no wallet", async () => {
+  test("ranks the wallets by points, in pages, with no success rate, and takes no wallet", async () => {
     const { status, body } = await call(history(EVENTS), "/api/v1/leaderboard?limit=1&offset=1");
     expect(status).toBe(200);
     expect(body.total).toBe(3);
-    expect(body.rows).toEqual([{ rank: 2, wallet: WALLET(1), points: 1, entered: 2 }]);
+    expect(body.rows).toEqual([{ rank: 2, wallet: WALLET(1), points: 1 }]);
     expect(body.complete).toBe(true);
     expect(body.as_of_slot).toBe("900");
     const all = (await call(history(EVENTS), "/api/v1/leaderboard")).body.rows;
@@ -57,8 +58,8 @@ describe("leaderboard route", () => {
   test("a wallet on the hide list is left out before ranking, and the others close ranks over it", async () => {
     const rows = (await call(history(EVENTS), "/api/v1/leaderboard", hideOnly([WALLET(3)]))).body.rows;
     expect(rows).toEqual([
-      { rank: 1, wallet: WALLET(1), points: 1, entered: 2 },
-      { rank: 1, wallet: WALLET(2), points: 1, entered: 1 },
+      { rank: 1, wallet: WALLET(1), points: 1 },
+      { rank: 1, wallet: WALLET(2), points: 1 },
     ]);
   });
 

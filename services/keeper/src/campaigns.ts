@@ -32,7 +32,7 @@ const ENTRY_CAMPAIGN_OFFSET = 4n;
 /** The offset of `SealedFee.campaign`: tag, version and bump come first (state/sealed_fee.rs). */
 const SEALED_FEE_CAMPAIGN_OFFSET = 3n;
 
-const bytesOf = (data: readonly [string, string] | string) =>
+export const bytesOf = (data: readonly [string, string] | string) =>
   new Uint8Array(getBase64Encoder().encode(Array.isArray(data) ? data[0] : (data as string)));
 
 /** Every campaign account of the program, decoded; anything else of that size is skipped. */
@@ -62,17 +62,25 @@ export async function listCampaignsWithStatus(rpc: SolanaRpc, status: Status): P
 
 export const listOpenCampaigns = (rpc: SolanaRpc) => listCampaignsWithStatus(rpc, Status.Open);
 
-type Raw = { pubkey: Address; account: { owner: Address; data: readonly [string, string] | string; lamports: bigint } };
+export type Raw = {
+  pubkey: Address;
+  account: { owner: Address; data: readonly [string, string] | string; lamports: bigint };
+};
 
 /** The program's accounts of `kind` (size and tag) whose 32 bytes at `offset` are `campaign`'s address. */
-async function byCampaign(rpc: SolanaRpc, campaign: Address, kind: "entry" | "sealedFee", offset: bigint) {
+export async function byCampaign(
+  rpc: SolanaRpc,
+  campaign: Address,
+  kind: "entry" | "sealedFee" | "prizeSponsor",
+  offset: bigint,
+) {
   const bytes = campaign as unknown as Base58EncodedBytes;
   const filters = [...accountFilters(kind), { memcmp: { offset, bytes, encoding: "base58" as const } }];
   return (await rpc.getProgramAccounts(PROGRAM_ID, { encoding: "base64", filters }).send()) as unknown as Raw[];
 }
 
 /** `decode(raw)`, or `null` when the program's loader would refuse the account. */
-function decoded<T>(raw: Raw, decode: (account: { owner: Address; data: Uint8Array }) => T): T | null {
+export function decoded<T>(raw: Raw, decode: (account: { owner: Address; data: Uint8Array }) => T): T | null {
   try {
     return decode({ owner: raw.account.owner, data: bytesOf(raw.account.data) });
   } catch {

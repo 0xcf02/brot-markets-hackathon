@@ -2,9 +2,11 @@
  * Purpose: A-10 / X0.7, SDK half, for rows 7, 8 and 10: each case tests/brot/open-campaign-refuses-payment.test.ts
  *          and open-campaign-retry.test.ts feed to the program is fed to `validateOpenCampaign` too: who
  *          pays and how much, the signed `max_lamports`, the SOL/USD account under row 7's own codes,
- *          fresh by time and slot and tight, the valve, and a retried id. Same error, or both accept.
- * Version: 0.1.0
- * Sprint:  05 (SDK)
+ *          fresh by time and slot and tight, and a retried id. Same error, or both accept. Since Sprint 25 a
+ *          team key is refused before the pause (`TeamKeyOpensHouse`): it opens only house campaigns; since
+ *          2026-10-26 the admin next (`AdminOpensNoCampaign`), and no limit on open campaigns.
+ * Version: 0.1.2 (Sprint 25: a team key refused; 0.1.1, Sprint 24: the tier in place of the US$)
+ * Sprint:  05 (SDK); 25
  */
 import { describe, test } from "bun:test";
 import { lamports } from "@solana/kit";
@@ -21,16 +23,21 @@ const solUsd = (w: OpeningWorld, change: Parameters<typeof setPriceAccount>[3]) 
   setPriceAccount(w.client, P.SOL_USD_ACCOUNT, "pyth-sol-usd-devnet", change);
 
 describe("sdk refuses at least what the program refuses", () => {
-  test("row 7: no payment from a wallet, below the fee from a wallet or a team key, above max_lamports", async () => {
+  test("the tier: none is never free, a tier the table does not offer; a team key; row 7: above max_lamports", async () => {
     const w = await openingWorld();
-    await expectParity(w, w.creator, "OpeningUsdBelowFee", { openingUsd: 0n });
-    await expectParity(w, w.creator, "OpeningUsdBelowFee", { openingUsd: 499n });
-    await expectParity(w, w.team, "OpeningUsdBelowFee", { openingUsd: 1n });
+    await expectParity(w, w.creator, "TierUnknown", { tier: P.Tier.None, maxLamports: 0n });
+    for (const tier of [4, 255]) {
+      await expectParity(w, w.creator, "TierUnknown", { tier });
+      // The tier byte is an argument, read before any account, so a team key hears of it first.
+      await expectParity(w, w.team, "TierUnknown", { tier });
+    }
     const price = openingLamports(500n, SOL_CHARGED);
     await expectParity(w, w.creator, "OpeningAboveMaxLamports", { maxLamports: price - 1n });
     await expectParity(w, w.creator, "OpeningAboveMaxLamports", { maxLamports: 0n });
     await expectParity(w, w.creator, "accepted", { maxLamports: price });
-    await expectParity(w, w.team, "accepted", { openingUsd: 750n, maxLamports: 2n * price });
+    // Sprint 25: a team key neither pays nor opens free here; it opens only house campaigns.
+    await expectParity(w, w.team, "TeamKeyOpensHouse", { maxLamports: 2n * price });
+    await expectParity(w, w.team, "TeamKeyOpensHouse", { tier: P.Tier.None, maxLamports: 0n });
   });
 
   test("row 7: a SOL/USD slot that is not the sponsored account, and the old receiver's account", async () => {
@@ -77,14 +84,16 @@ describe("sdk refuses at least what the program refuses", () => {
     await expectParity(w, w.creator, "PriceExponentOutOfRange");
   });
 
-  test("row 8: max_open_campaigns reached, for a wallet and a team key that pays; a free team opening is outside", async () => {
+  test("past max_open_campaigns a wallet still opens; a team key and the admin are refused first", async () => {
     const w = await openingWorld();
     expectOk(await send(w, [await I.setCreationParamsIx(w.admin, { ...DEFAULT_PARAMS, max_open_campaigns: 1 })]));
     const expectedParamsVersion = (await readConfig(w)).params_version as number;
     await expectParity(w, w.creator, "accepted", { expectedParamsVersion });
-    await expectParity(w, w.creator, "TooManyOpenCampaigns", { expectedParamsVersion });
-    await expectParity(w, w.team, "TooManyOpenCampaigns", { expectedParamsVersion });
-    await expectParity(w, w.team, "accepted", { openingUsd: 0n, maxLamports: 0n, expectedParamsVersion });
+    // No limit on open campaigns since 2026-10-26: `max_open_campaigns` is the keeper's alert threshold only.
+    await expectParity(w, w.creator, "accepted", { expectedParamsVersion });
+    // The SDK mirrors only `user_open_campaign`, which refuses a team key, then the admin, before the pause.
+    await expectParity(w, w.team, "TeamKeyOpensHouse", { expectedParamsVersion });
+    await expectParity(w, w.admin, "AdminOpensNoCampaign", { expectedParamsVersion });
   });
 
   test("row 10: a retried id is refused; an address funded in advance still opens", async () => {

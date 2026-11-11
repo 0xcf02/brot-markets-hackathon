@@ -2,8 +2,10 @@
  * Purpose: the program's events: each name with its discriminator and the Codama decoder of its
  *          payload, and the decoding of one event's inner-instruction data `[0xFF, discriminator,
  *          payload]` (TP 3.4.14). Mirrors programs/brot-markets/src/events.rs and events/*.rs.
- * Version: 0.2.0 (Sprint 23's scaffold: 23 to 30; 31 to 39 are kept for the Fornada, V1)
- * Sprint:  05 (SDK); the scaffold of Sprints 14–15 (2026-10-13) appends discriminators 18 to 22; 23
+ * Version: 0.2.3 (Sprint 30: 31 to 36, the Fornada, with a `seq` per Fornada (`eventFornada`); 0.2.2, Sprint 29b: 42
+ *          `EscrowReleased`; 0.2.1, Sprint 29: 40 `PayoutReserved` and 41 `TokenFeesSwept`; 0.2.0, Sprint 23's scaffold:
+ *          23 to 30; 37 to 39 stay with the Fornada, unused)
+ * Sprint:  05 (SDK); the scaffold of Sprints 14–15 (2026-10-13) appends discriminators 18 to 22; 23; 29; 29b
  *
  * The IDL carries each event as a type but not its discriminator, so the table below is written by
  * hand; tests/sdk/contract-events.test.ts reads every `impl Event for X { const DISCRIMINATOR: u8 = n }` in
@@ -48,6 +50,15 @@ export type EventPayloads = {
   VoucherLoaded: T.VoucherLoaded;
   VoucherUsed: T.VoucherUsed;
   VoucherReclaimed: T.VoucherReclaimed;
+  PayoutReserved: T.PayoutReserved;
+  TokenFeesSwept: T.TokenFeesSwept;
+  EscrowReleased: T.EscrowReleased;
+  FornadaCreated: T.FornadaCreated;
+  TicketBought: T.TicketBought;
+  FornadaLegsRecorded: T.FornadaLegsRecorded;
+  FornadaSettled: T.FornadaSettled;
+  TicketSettled: T.TicketSettled;
+  FornadaClosed: T.FornadaClosed;
 };
 
 export type EventName = keyof EventPayloads;
@@ -92,6 +103,18 @@ export const EVENTS: readonly Entry<EventName>[] = [
   entry("VoucherLoaded", 28, T.getVoucherLoadedDecoder()),
   entry("VoucherUsed", 29, T.getVoucherUsedDecoder()),
   entry("VoucherReclaimed", 30, T.getVoucherReclaimedDecoder()),
+  // V1 (Sprint 30): the Fornada, each with the Fornada and a `seq` of its own; 37 to 39 stay unused.
+  entry("FornadaCreated", 31, T.getFornadaCreatedDecoder()),
+  entry("TicketBought", 32, T.getTicketBoughtDecoder()),
+  entry("FornadaLegsRecorded", 33, T.getFornadaLegsRecordedDecoder()),
+  entry("FornadaSettled", 34, T.getFornadaSettledDecoder()),
+  entry("TicketSettled", 35, T.getTicketSettledDecoder()),
+  entry("FornadaClosed", 36, T.getFornadaClosedDecoder()),
+  // V1 (Sprint 29): a USDC payout held back, and the fee vault's USDC swept.
+  entry("PayoutReserved", 40, T.getPayoutReservedDecoder()),
+  entry("TokenFeesSwept", 41, T.getTokenFeesSweptDecoder()),
+  // V1 (Sprint 29b): an escrow paid to its recipient's ATA and closed. 43 stays unused.
+  entry("EscrowReleased", 42, T.getEscrowReleasedDecoder()),
 ];
 
 const BY_DISCRIMINATOR: ReadonlyMap<number, Entry<EventName>> = new Map(EVENTS.map((e) => [e.discriminator, e]));
@@ -117,7 +140,18 @@ export function eventCampaign(event: BrotEvent): string | null {
   return typeof data.campaign === "string" ? data.campaign : null;
 }
 
-/** The event's `seq` (contiguous per campaign from 0, X0.4), for the campaign-scoped events. */
+/** The Fornada a Fornada event (31 to 36, Sprint 30) belongs to; `null` for every other event. */
+export function eventFornada(event: BrotEvent): string | null {
+  const data = event.data as { fornada?: string };
+  return event.discriminator >= 31 && event.discriminator <= 36 && typeof data.fornada === "string"
+    ? data.fornada
+    : null;
+}
+
+/**
+ * The event's `seq` (contiguous per campaign from 0, X0.4), for the campaign-scoped events; a Fornada's events carry a
+ * `seq` of their own, contiguous per Fornada (`eventFornada`).
+ */
 export function eventSeq(event: BrotEvent): bigint | null {
   const data = event.data as { seq?: bigint };
   return typeof data.seq === "bigint" ? data.seq : null;

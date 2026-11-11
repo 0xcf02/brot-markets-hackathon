@@ -1,9 +1,12 @@
 /**
- * Purpose: the conveyor, the page's story in one row: nine loaves on a belt, from raw dough ("Sent") to a dark crust
- *          ("At the table"), each with how many leads reached that step and what share of the step before kept going.
+ * Purpose: the conveyor, the page's story in one row: ten loaves on a belt, from raw dough ("Sent") to a dark crust
+ *          ("At the table"), each with how many leads reached that step and what share of its base kept going: the
+ *          step before, except that "Visited" is measured against "Opened", since link scanners inflate "Clicked"
+ *          (the service names each step's base, and the share says which when it is not the step before).
  *          The step that keeps the smallest share is marked "leaks most", in words and not by colour alone. The loaves
  *          are an inline SVG, so the page needs no image for them.
- * Version: 0.2.0 (2026-11-03: nine steps, Deck and Croissant in place of Asked)
+ * Version: 0.3.0 (2026-11-03: ten steps with Call asked, each kept share against its base; 0.2.0, 2026-11-03: Deck
+ *          and Croissant in place of Asked)
  * Sprint:  Vitrine, the outreach dashboard (2026-11-02)
  */
 import { Card } from "@/components/ui/card";
@@ -12,7 +15,18 @@ import { pct, share, STEP, whole } from "./copy";
 import type { Overview } from "./schemas";
 
 /** From dough to a dark crust, one shade per step (BRAND.md's orange sits at the fourth). */
-const CRUST = ["#f4e6c8", "#efd6a2", "#e9c27c", "#eea546", "#d48f3f", "#c77f35", "#b36a28", "#97511f", "#7d4019"] as const;
+const CRUST = [
+  "#f4e6c8",
+  "#efd6a2",
+  "#e9c27c",
+  "#eea546",
+  "#d48f3f",
+  "#c77f35",
+  "#b36a28",
+  "#a35d23",
+  "#8c4b1d",
+  "#7d4019",
+] as const;
 
 function Loaf({ bake }: { bake: number }) {
   const fill = CRUST[Math.min(bake, CRUST.length - 1)];
@@ -45,9 +59,11 @@ export function Conveyor({ conveyor }: { conveyor: Overview["conveyor"] }) {
         The conveyor
         <span className="hint">every lead since the first send · {whole(warm)} warm on the side</span>
       </h2>
-      <ol className="m-0 grid list-none grid-cols-2 gap-3 p-0 sm:grid-cols-3 lg:grid-cols-9">
+      <ol className="m-0 grid list-none grid-cols-2 gap-3 p-0 sm:grid-cols-5 xl:grid-cols-10">
         {steps.map((s, i) => {
-          const kept = i === 0 ? null : share(s.count, steps[i - 1].count);
+          const base = s.base === null ? undefined : steps.find((b) => b.step === s.base);
+          const kept = base ? share(s.count, base.count) : null;
+          const of = base && base !== steps[i - 1] ? `of ${STEP[base.step].label}` : "kept";
           const leak = s.step === leakiest;
           return (
             <li
@@ -64,7 +80,8 @@ export function Conveyor({ conveyor }: { conveyor: Overview["conveyor"] }) {
               <p className="m-0 text-[11px] text-dim">{STEP[s.step].note}</p>
               {kept !== null ? (
                 <p className={cx("m-0 text-[11px] font-semibold", leak ? "text-error" : "text-muted")}>
-                  {pct(kept)} kept{leak ? " · leaks most" : ""}
+                  {pct(kept)} {of}
+                  {leak ? " · leaks most" : ""}
                 </p>
               ) : null}
             </li>

@@ -4,15 +4,15 @@
  *          counted (the SDK's number), the rents, the notices a baker reads before signing, and one button that fits
  *          the wallet: connect, devnet faucet, paused, waiting for a fresh price, or "Review entry". Nothing here signs:
  *          the review and the signature are use-entry-flow.ts's, behind the SDK's preparation (A-3).
- * Version: 0.2.0 (Sprint 11 review: the button in entry-action.tsx; "Check again"; a link's side labelled too)
- * Sprint:  11 (site: campaign page and entry)
+ * Version: 0.3.1 (Sprint 36: a house campaign's share said as Brot's; 0.3.0, Sprint 34: Turbo, the added prizes)
+ * Sprint:  11 (site: campaign page and entry); 34; 36
  */
 "use client";
 
 import { useEffect, useRef, useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
 
-import { OperatingLevel, formatUtc } from "@/lib/brot";
+import { OperatingLevel, formatUtc, houseOpening } from "@/lib/brot";
 import { CLUSTER } from "@/lib/config";
 import { useInstalledWallet } from "@/features/wallet/use-installed-wallet";
 import { useSolBalance } from "@/features/wallet/use-sol-balance";
@@ -28,6 +28,8 @@ import { EntryNotices } from "./entry-notices";
 import { EntrySheet } from "./entry-sheet";
 import { chance, estimateEntry, lowersItsSide, perOne, type EntrySide, type JoinInputs } from "./estimate";
 import { SidePicker } from "./side-picker";
+import { turboOpen } from "./turbo";
+import { TurboOption } from "./turbo-option";
 import { useEntryFlow } from "./use-entry-flow";
 import { BASE_FEE, useRents } from "./use-rents";
 
@@ -66,6 +68,7 @@ export function EntryPanel({
   const rents = useRents();
   const [side, setSide] = useState<EntrySide>(prefill.side ?? "yes");
   const [text, setText] = useState(prefill.amount ? solText(prefill.amount) : "1");
+  const [turbo, setTurbo] = useState(false);
   const [fromLink, setFromLink] = useState(prefill.amount !== undefined || prefill.side !== undefined);
   const amountRef = useRef<HTMLInputElement>(null);
   const flow = useEntryFlow({
@@ -114,15 +117,18 @@ export function EntryPanel({
     campaignId: c.id.toString(),
     feeBps: c.feeBps,
     creatorShareBps: c.creatorShareBps,
+    house: houseOpening(c),
     oneSidedFeeBps: c.oneSidedFeeBps,
-    prizeLamports: c.prizeLamports,
+    prizeLamports: c.prizeLamports + c.sponsorPrizeLamports,
     fromLink,
     firstEntry: !data.mine,
     large,
     persists: flow.persists,
   };
   const review = () =>
-    wallet && amount !== null && flow.review({ campaign: data.address, baker: wallet, side, amount });
+    wallet &&
+    amount !== null &&
+    flow.review({ campaign: data.address, baker: wallet, side, amount, turbo: turbo && turboOpen(c, data.config) });
   const onText = (next: string) => (setText(next), setFromLink(false));
 
   return (
@@ -149,6 +155,9 @@ export function EntryPanel({
         oneSidedFeeBps={c.oneSidedFeeBps}
         context={context}
       />
+      {turboOpen(c, data.config) ? (
+        <TurboOption campaign={c} side={side} amount={amount} on={turbo} onChange={setTurbo} />
+      ) : null}
       {rent !== null ? (
         <p className="en-rent">{data.mine ? PANEL.rentAgain(sol4(rent, "up")) : PANEL.rentFirst(sol4(rent, "up"))}</p>
       ) : null}
@@ -156,6 +165,7 @@ export function EntryPanel({
         folded
         feeBps={c.feeBps}
         creatorShareBps={c.creatorShareBps}
+        house={facts.house}
         oneSidedFeeBps={c.oneSidedFeeBps}
         large={large}
       />
