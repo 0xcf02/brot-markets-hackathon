@@ -2,8 +2,9 @@
  * Purpose: one campaign per question (V5-PROGRAM-SPEC 1.0.5 §5.9; Sprint 34): the question key of the box's choice,
  *          computed by the SDK as the program computes it (`questionKey`, the deadline on the config's grid, none for
  *          the epoch kinds), its marker's address, and, when a marker lives there, the campaign it names, read so the
- *          box can point to it (`/c/<id>`) instead of only refusing `DuplicateQuestion`. Reads only.
- * Version: 0.1.0
+ *          box can point to it (`/c/<id>`) instead of only refusing `DuplicateQuestion`. Reads only. The key takes the
+ *          draft's currency, as the program's does (D-011): the same question in SOL and in USDC are two questions.
+ * Version: 0.1.1 (D-011: the draft's currency; 0.1.0, Sprint 34)
  * Sprint:  34 (the site for v5)
  */
 import {
@@ -34,7 +35,8 @@ export async function markerOf(choice: OpeningChoice, gridSecs: number) {
       target: choice.target,
       deadlineAt: choice.deadlineAt,
       epoch: choice.epoch ?? 0n,
-      currency: Currency.Sol,
+      // D-011 (2026-11-11): the program keys the question on the opening's own currency (math/question.rs).
+      currency: choice.currency ?? Currency.Sol,
     },
     gridSecs,
   );

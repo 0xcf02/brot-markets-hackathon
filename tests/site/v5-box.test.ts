@@ -76,8 +76,11 @@ describe("site v5 box and wallet rules", () => {
   test("a voucher fits a campaign: the baker's own, unexpired, reaching the minimum entry", async () => {
     const { c, config, now } = await fixture();
     const baker = (await generateKeyPairSigner()).address;
-    const v = { baker, lamports: c.minEntryLamports, expiresAt: now + 60n } as never;
+    const v = { baker, lamports: c.minEntryLamports, expiresAt: now + 60n, currency: c.currency } as never;
     expect(voucherFits(v, c, config, baker, now)).toBe(true);
+    // 2026-11-11: a SOL voucher is never offered on a USDC campaign (its minimum is in units), nor the reverse.
+    expect(voucherFits(v, { ...c, currency: 1 }, config, baker, now)).toBe(false);
+    expect(voucherFits({ ...(v as object), currency: 1 } as never, c, config, baker, now)).toBe(false);
     expect(voucherFits(v, c, config, (await generateKeyPairSigner()).address, now)).toBe(false);
     expect(voucherFits(v, c, config, baker, now + 60n)).toBe(false);
     expect(voucherFits({ ...(v as object), lamports: c.minEntryLamports - 1n } as never, c, config, baker, now)).toBe(
