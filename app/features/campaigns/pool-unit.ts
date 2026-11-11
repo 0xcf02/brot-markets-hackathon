@@ -25,3 +25,20 @@ export function poolPriceText(stored: bigint, unit: PoolUnit): string {
 
 /** "0.00045 SOL": the price with its quote; the sentence adds "per token". */
 export const poolPriceWithUnit = (stored: bigint, unit: PoolUnit) => `${poolPriceText(stored, unit)} ${unit.quote}`;
+
+/**
+ * Where a page holds a pool-average campaign's unit once its pool is read (curve-names.tsx): the card's or the page's
+ * `asset` as "TICKER/QUOTE" and its `priceExponent` as the token's decimals less the quote's, so the shared value
+ * formatting (campaign-page/format.ts) prints its prices per token.
+ */
+export const poolAssetOf = (ticker: string | null, unit: PoolUnit) => `${ticker ?? "Token"}/${unit.quote}`;
+export const poolShift = (unit: PoolUnit) => unit.baseDecimals - unit.quoteDecimals;
+
+/** A stored price from that asset and shift: "0.0005 SOL"; without them, the raw Q32.32 number, marked as such. */
+export function poolValueText(value: bigint, shift: number, asset: string | null): string {
+  const quote = asset?.split("/").at(-1);
+  if (quote !== "SOL" && quote !== "USDC") return `${value.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",")} (Q32.32)`;
+  const unit: PoolUnit =
+    shift >= 0 ? { quote, quoteDecimals: 0, baseDecimals: shift } : { quote, quoteDecimals: -shift, baseDecimals: 0 };
+  return poolPriceWithUnit(value, unit);
+}

@@ -182,7 +182,8 @@ export function proofOf(campaign: Campaign, metric: FetchedAccount | null, chain
     account: campaign.metricAccount,
     value: null,
     target: campaign.target,
-    comparator: kind === "burn" || (kind === "price" && campaign.direction === Direction.Below) ? "≤" : "≥",
+    comparator:
+      kind === "burn" || ((kind === "price" || kind === "average") && campaign.direction === Direction.Below) ? "≤" : "≥",
     ifReadNow: null,
     problem: metric ? null : "missing",
     price: null,

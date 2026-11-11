@@ -52,6 +52,8 @@ const Line = ({ children }: { children: React.ReactNode }) => <p className="m-0 
 
 function Body({ data, proof, state, note }: { data: PageData; proof: Proof; state: StateView; note: VoidNote | null }) {
   const c = data.campaign;
+  // Sprint 43: a pool-average campaign's prices per token, once the page read its pool.
+  const asset = proof.kind === "average" ? (data.poolAsset ?? null) : null;
   const paidOpening = c.prizeLamports > 0n;
   switch (state.kind) {
     case "open":
@@ -78,10 +80,10 @@ function Body({ data, proof, state, note }: { data: PageData; proof: Proof; stat
           {state.result === "VOID" ? <Line>{VOID_REASON[state.reason]}</Line> : null}
           <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
             <dt className="text-muted">{STATES.valueRead}</dt>
-            <dd className="m-0 tabular-nums">{valueWithUnit(proof.kind, state.observed, c.priceExponent)}</dd>
+            <dd className="m-0 tabular-nums">{valueWithUnit(proof.kind, state.observed, c.priceExponent, asset)}</dd>
             <dt className="text-muted">{STATES.target}</dt>
             <dd className="m-0 tabular-nums">
-              {proof.comparator} {valueWithUnit(proof.kind, c.target, c.priceExponent)}
+              {proof.comparator} {valueWithUnit(proof.kind, c.target, c.priceExponent, asset)}
             </dd>
             <dt className="text-muted">{STATES.accountRead}</dt>
             <dd className="m-0 truncate">

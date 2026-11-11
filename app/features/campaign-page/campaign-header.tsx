@@ -79,8 +79,8 @@ export function CampaignHeader({
   const terms = {
     kind: proof.kind,
     name,
-    target: valueText(proof.kind, c.target, c.priceExponent, priceAsset(proof.kind, c.feedId)),
-    below: proof.comparator === "≤" && proof.kind === "price",
+    target: valueText(proof.kind, c.target, c.priceExponent, priceAsset(proof.kind, c.feedId, data.poolAsset ?? null)),
+    below: proof.comparator === "≤" && (proof.kind === "price" || proof.kind === "average"),
     deadline: `${utc(c.deadlineAt)} (${local(c.deadlineAt)})`,
     epoch: c.epoch.toString(),
     day: checkins ? (checkinDayText(c.deadlineAt) ?? undefined) : undefined,

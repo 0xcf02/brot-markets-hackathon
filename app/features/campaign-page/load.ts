@@ -49,6 +49,8 @@ export type PageData = {
   knowable: boolean | null;
   /** Why the metric account could not be read the way the join reads it (the reader's refusal), if so. */
   readProblem: BrotErrorName | null;
+  /** Sprint 43: a pool-average campaign's "TICKER/QUOTE", set by the page once its pool is read (pool-unit.ts). */
+  poolAsset?: string | null;
 };
 
 const U64_MAX = 18_446_744_073_709_551_615n;
