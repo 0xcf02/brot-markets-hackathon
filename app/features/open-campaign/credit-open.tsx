@@ -7,12 +7,14 @@
  *          the campaign at its id is this wallet's or the blockhash expired; the box keeps that id meanwhile, so no
  *          retry, reload included, uses two credits. The sheet starts over when the box's arguments change. While the
  *          box is not ready, the reason is said beside the button (2026-11-05: a demo met a disabled button alone).
- * Version: 0.2.1 (the reason beside the button; 0.2.0, the review round: the retry guard, the rents, the sheet keyed)
+ *          Once the watch finds the campaign at its id on-chain, this wallet's, the box takes the person to its page
+ *          (`onOpened`; never after the sheet left the screen).
+ * Version: 0.3.0 (to the campaign's page once it opened; 0.2.1, the reason beside the button)
  * Sprint:  34 (the site for v5); outside the roadmap, 2026-11-05
  */
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 
 import { BUILT_FOR } from "@/lib/deploy";
@@ -44,6 +46,8 @@ export function CreditOpen(props: {
   accounts: DraftAccounts | null;
   gridSecs: number | null;
   onSent: () => void;
+  /** The campaign at `id` is open on-chain and this wallet's: the box goes to its page. */
+  onOpened: (id: bigint) => void;
   /** Why the box is not ready yet, in the notice's words (price-wait.ts), said beside the button. */
   reason: string | null;
 }) {
@@ -52,14 +56,24 @@ export function CreditOpen(props: {
   /** The wallet and id the sheet's act was prepared for, then the record saved at its hand-off. */
   const preparedFor = useRef<{ wallet: string; id: bigint } | null>(null);
   const handed = useRef<PendingOpening | null>(null);
+  /** Whether the sheet is still on screen: a watch that ends after the person left never moves them. */
+  const live = useRef(true);
+  useEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+    };
+  }, []);
   const { check, draft } = props;
   const ready = check !== null && readyToReview(check, draft) && check.args !== null && check.choice !== null;
   /** Watches the handed record to its end (the paid flow's rule), then the box reads the chain and draws a new id. */
   const watch = (record: PendingOpening | null) => {
     if (!record) return;
     void settleOpening(rpc, record, store).then((outcome) => {
-      if (outcome.kind === "opened" || outcome.kind === "already") setOpened(outcome.id);
+      const landed = outcome.kind === "opened" || outcome.kind === "already";
+      if (landed) setOpened(outcome.id);
       props.onSent();
+      if (landed && live.current) props.onOpened(outcome.id);
     });
   };
   return (
