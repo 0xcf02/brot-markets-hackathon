@@ -2,10 +2,14 @@
  * Purpose: the shapes of the chef's routes in Pretzel's private API (services/pretzel/src/chef/http.ts) as the panel
  *          reads them: the partner's kitchen (his sandbox), his orders and their messages, the memories and the
  *          proposals waiting for a partner, the console's ticket; and the bodies the panel's own routes accept.
- * Version: 0.1.0
- * Sprint:  Pretzel F2 (2026-11-02)
+ *          From F5, an order names its chef: Claude Code on his Claude plan, or Codex on his ChatGPT plan.
+ * Version: 0.2.0
+ * Sprint:  Pretzel F2 (2026-11-02); Pretzel F5 (2026-11-03)
  */
 import { z } from "zod";
+
+export const CHEFS = ["claude", "codex"] as const;
+export type Chef = (typeof CHEFS)[number];
 
 export const KitchenSchema = z.object({
   manager: z.enum(["up", "down"]),
@@ -20,6 +24,7 @@ export type Kitchen = z.infer<typeof KitchenSchema>;
 export const OrderSchema = z.object({
   id: z.string(),
   title: z.string(),
+  chef: z.enum(CHEFS).catch("claude"),
   status: z.enum(["open", "closed"]),
   busy: z.boolean(),
   model: z.string().nullable(),
@@ -69,7 +74,9 @@ export const AcceptedSchema = z.object({ accepted: z.literal(true) });
 
 const text = (max: number) => z.string().trim().min(1).max(max);
 export const KitchenBodySchema = z.object({ action: z.enum(["start", "stop", "rebuild"]) }).strict();
-export const NewOrderBodySchema = z.object({ title: text(120), text: text(8_000) }).strict();
+export const NewOrderBodySchema = z
+  .object({ title: text(120), text: text(8_000), chef: z.enum(CHEFS).optional() })
+  .strict();
 export const MessageBodySchema = z.object({ text: text(8_000) }).strict();
 export const MemoryBodySchema = z.object({ body: z.string().max(6_000) }).strict();
 export const DecisionBodySchema = z.object({ decision: z.enum(["accept", "reject"]) }).strict();
