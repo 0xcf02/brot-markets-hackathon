@@ -8,7 +8,7 @@
  * Sprint:  the creator's page (after Sprint 19's creation box)
  */
 import { describe, expect, test } from "bun:test";
-import type { DecodedEvent, SolanaRpc } from "@brot/sdk/read";
+import { Origin, type DecodedEvent, type SolanaRpc } from "@brot/sdk/read";
 
 import { sharesPaidAtClose } from "../../app/features/my-entries/close-share";
 
@@ -43,7 +43,7 @@ describe("close share", () => {
   test("nothing is read where the program pays no creator share", async () => {
     const [team, refunded, settled] = CAMPAIGNS;
     const events = [
-      event("CampaignOpened", { campaign: team, creator: WALLET, creatorIsTeam: true }),
+      event("CampaignOpened", { campaign: team, creator: WALLET, origin: Origin.House }),
       closed(team),
       event("PrizeSettled", { campaign: refunded, recipient: WALLET, prizeReturned: 5n, openingFeeReturned: 0n }),
       closed(refunded),

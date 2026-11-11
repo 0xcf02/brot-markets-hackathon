@@ -2,14 +2,18 @@
  * Purpose: the program's addresses for the LiteSVM tests: ids, seeds, discriminators, PDAs and
  *          the known outside accounts (Pyth, the loader). Mirrors programs/brot-markets/src
  *          (constants.rs, instructions/mod.rs).
- * Version: 0.0.5 (the scaffold of Sprints 14–15: five discriminators, `ContestDecision`, two PDAs)
+ * Version: 0.2.0 (Sprint 23: the v5 id and event authority, the six setters, `Origin`, the six new `ConfigChange`
+ *          sections, a layout version per type; the scaffold's numbers, ./program-v5.ts)
  * Sprint:  02 (pot core on Pinocchio); Sprint 03 adds `resolve_campaign`, the outcome enums, the
  *          readers' programs and constants, frozen at its opening; the sixth kind its own; the scaffold of
- *          Sprints 14–15 (2026-10-13) its own
+ *          Sprints 14–15 (2026-10-13) its own; 23 (v5 foundations)
  */
 import { address, getAddressEncoder, getProgramDerivedAddress, type Address } from "@solana/kit";
 
-export const PROGRAM_ID = address("5Rx8o5c5frxqF17mZwvTFg36ZcW5xU12ePojqDbj9n8o");
+import { IX_V5, LAYOUT_VERSION_V5 } from "./program-v5";
+export { ACCOUNT_TAG_V5, Currency, ENTRY_FLAG, FEATURE, JOIN_FLAG, Tier } from "./program-v5";
+
+export const PROGRAM_ID = address("6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt");
 export const PROGRAM_SO = "target/deploy/brot_markets.so";
 export const SYSTEM_PROGRAM_ID = address("11111111111111111111111111111111");
 export const LOADER_V3_ID = address("BPFLoaderUpgradeab1e11111111111111111111111");
@@ -28,7 +32,7 @@ export const EPOCH_SCHEDULE_SYSVAR_ID = address("SysvarEpochSchedu1e111111111111
 /** The test-only CPI proxy (tests/programs/cpi-proxy), loaded at any address a test picks. */
 export const CPI_PROXY_SO = "target/deploy/cpi_proxy.so";
 /** PDA `["__event_authority"]` of the program (bump 254), checked in tests/brot/kit.test.ts. */
-export const EVENT_AUTHORITY = address("CmNehEdy55jRh7waxt2u5vbwLwe3jmRuZXv3AHi1qGwx");
+export const EVENT_AUTHORITY = address("DVvE7sdkHdojbdTMPTDyiDcWKM68njuYRnNMkf7gA7B3");
 
 export const hex = (h: string) => Uint8Array.from(h.match(/../g)!.map((b) => parseInt(b, 16)));
 export const SOL_USD_FEED_ID = hex("ef0d8b6fda2ceba41da15d4095d1da392a0d2f8ed0c6c7bc0f4cfac8c280b56d");
@@ -88,6 +92,14 @@ export const IX = {
   ADMIN_DECIDE_CONTEST: 24,
   SPONSOR_JOIN_CAMPAIGN: 25,
   SETTLE_SEALED_FEE: 26,
+  // Sprint 23: the v2 config's section setters.
+  ADMIN_SET_TIERS: 27,
+  ADMIN_SET_SCHEDULE: 28,
+  ADMIN_SET_LIMITS: 29,
+  ADMIN_SET_ROLES: 30,
+  ADMIN_SET_SWITCHES: 31,
+  ADMIN_SET_KIND_PARAMS: 32,
+  ...IX_V5,
   EMIT_EVENT: 0xff,
 } as const;
 
@@ -108,13 +120,39 @@ export const VoidReason = {
   StaleFeed: 3,
   TeamHouseFailure: 4,
   TeamOutsideCause: 5,
+  CreatorCancelled: 6,
 } as const;
 export const Side = { Yes: 0, No: 1 } as const;
 export const Direction = { Above: 0, Below: 1 } as const;
 export const OperatingLevel = { Normal: 0, EntriesHalted: 1 } as const;
-export const ConfigChange = { Team: 0, CreationParams: 1, FeeRecipient: 2, PendingAdmin: 3, Admin: 4 } as const;
+export const ConfigChange = {
+  Team: 0,
+  CreationParams: 1,
+  FeeRecipient: 2,
+  PendingAdmin: 3,
+  Admin: 4,
+  Tiers: 5,
+  Schedule: 6,
+  Limits: 7,
+  Roles: 8,
+  Switches: 9,
+  KindParams: 10,
+  Usdc: 11,
+} as const;
+/** How a campaign was opened (Sprint 23): a team key's free opening is `House`, any paid one `Paid`. */
+export const Origin = { Paid: 0, Credit: 1, House: 2 } as const;
 export const ContestDecision = { Confirm: 0, Void: 1 } as const;
 export const AccountTag = { GlobalConfig: 1, Campaign: 2, Entry: 3 } as const;
+/** The layout version of each type (Sprint 23): the four v2 types at 2, the others at 1. */
+export const LAYOUT_VERSION = {
+  GlobalConfig: 2,
+  Campaign: 2,
+  Entry: 2,
+  Join: 2,
+  ReferralLink: 1,
+  SealedFee: 1,
+  ...LAYOUT_VERSION_V5,
+} as const;
 
 const text = (s: string) => new TextEncoder().encode(s);
 const key = (a: Address) => getAddressEncoder().encode(a);
@@ -143,6 +181,16 @@ export const joinPda = (campaign: Address, baker: Address, index: number) => {
 export const referralLinkPda = (referee: Address) => pda([text("referral"), key(referee)]);
 export const sealedFeePda = (campaign: Address, sponsor: Address) => pda([text("sealed"), key(campaign), key(sponsor)]);
 export const eventAuthorityPda = () => pda([text("__event_authority")]);
+// The scaffold's accounts (V5-PROGRAM-SPEC section 3.5); nonces, ids and indexes little-endian.
+const u32le = (v: number) => Uint8Array.from([v & 0xff, (v >>> 8) & 0xff, (v >>> 16) & 0xff, v >>> 24]);
+export const creditsPda = (creator: Address) => pda([text("credits"), key(creator)]);
+export const questionPda = (keyHash: Uint8Array) => pda([text("question"), keyHash]);
+export const prizeSponsorPda = (campaign: Address, sponsor: Address) =>
+  pda([text("prize"), key(campaign), key(sponsor)]);
+export const voucherPda = (baker: Address, nonce: bigint) => pda([text("voucher"), key(baker), u64le(nonce)]);
+export const fornadaPda = (id: bigint) => pda([text("fornada"), u64le(id)]);
+export const ticketPda = (fornada: Address, baker: Address, index: number) =>
+  pda([text("ticket"), key(fornada), key(baker), u32le(index)]);
 /** The program's ProgramData account under the upgradeable loader. */
 export const programDataPda = () => pda([key(PROGRAM_ID)], LOADER_V3_ID);
 /** The sponsored Pyth account of a feed: seeds `[shard 0 as u16 LE, feed_id]` under the push oracle. */

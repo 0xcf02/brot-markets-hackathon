@@ -176,7 +176,7 @@ describe("sealed entry", () => {
     const { w, admin, campaign, sponsor } = await sealedWorld();
     const kept = await sealedState(w, sponsor.address, campaign);
     // The sponsor previewed version 0 (a 10% fee); the admin moves the split to 95/5 (version 1) before it lands.
-    expectOk(await send(w, [await I.setCreationParamsIx(admin, { ...DEFAULT_PARAMS, opening_prize_bps: 9_500 })]));
+    expectOk(await send(w, [await I.setCreationParamsIx(admin, { ...DEFAULT_PARAMS, sealed_prize_bps: 9_500 })]));
     const signedAt = (version: number) =>
       sealedEntry(w, sponsor, campaign, { side: P.Side.Yes, expectedParamsVersion: version });
     expectError(await signedAt(0), "CreationParamsChanged");

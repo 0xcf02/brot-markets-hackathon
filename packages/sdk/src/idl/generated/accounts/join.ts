@@ -53,6 +53,10 @@ export type Join = {
   index: number;
   joinedAt: bigint;
   amount: bigint;
+  flags: number;
+  turboAmount: bigint;
+  usdMicros: bigint;
+  pricePublishTime: bigint;
   reserved: ReadonlyUint8Array;
 };
 
@@ -66,6 +70,10 @@ export type JoinArgs = {
   index: number;
   joinedAt: number | bigint;
   amount: number | bigint;
+  flags: number;
+  turboAmount: number | bigint;
+  usdMicros: number | bigint;
+  pricePublishTime: number | bigint;
   reserved: ReadonlyUint8Array;
 };
 
@@ -81,7 +89,11 @@ export function getJoinEncoder(): FixedSizeEncoder<JoinArgs> {
     ["index", getU32Encoder()],
     ["joinedAt", getI64Encoder()],
     ["amount", getU64Encoder()],
-    ["reserved", fixEncoderSize(getBytesEncoder(), 8)],
+    ["flags", getU8Encoder()],
+    ["turboAmount", getU64Encoder()],
+    ["usdMicros", getU64Encoder()],
+    ["pricePublishTime", getI64Encoder()],
+    ["reserved", fixEncoderSize(getBytesEncoder(), 47)],
   ]);
 }
 
@@ -97,7 +109,11 @@ export function getJoinDecoder(): FixedSizeDecoder<Join> {
     ["index", getU32Decoder()],
     ["joinedAt", getI64Decoder()],
     ["amount", getU64Decoder()],
-    ["reserved", fixDecoderSize(getBytesDecoder(), 8)],
+    ["flags", getU8Decoder()],
+    ["turboAmount", getU64Decoder()],
+    ["usdMicros", getU64Decoder()],
+    ["pricePublishTime", getI64Decoder()],
+    ["reserved", fixDecoderSize(getBytesDecoder(), 47)],
   ]);
 }
 
@@ -157,5 +173,5 @@ export async function fetchAllMaybeJoin(
 }
 
 export function getJoinSize(): number {
-  return 96;
+  return 160;
 }

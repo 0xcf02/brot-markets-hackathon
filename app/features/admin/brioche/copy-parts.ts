@@ -1,0 +1,100 @@
+/**
+ * Purpose: the words of a card's parts in the Brioche tab (English, as the panel's): checklists, comments with their
+ *          @mentions, files and the cover, links to other cards, the history, templates and the board's archive.
+ * Version: 0.1.0
+ * Sprint:  Brioche Q2 (docs/technical/BRIOCHE.md §1.1), 2026-11-02
+ */
+export const PARTS = {
+  checklists: {
+    heading: "Checklists",
+    add: "Add a checklist",
+    titlePlaceholder: "Checklist name, e.g. Before the campaign goes live",
+    addItem: "Add an item",
+    itemPlaceholder: "What needs checking?",
+    progress: (done: number, all: number) => `${done} of ${all} done`,
+    remove: "Delete checklist",
+    removeItem: "Delete item",
+    nobody: "Nobody",
+    for: "For",
+    due: "Due",
+  },
+  comments: {
+    heading: "Comments",
+    placeholder: "Write a comment. Markdown works; @CTO tells that partner.",
+    send: "Comment",
+    sending: "Sending…",
+    edit: "Edit",
+    save: "Save",
+    cancel: "Cancel",
+    remove: "Delete",
+    removeAsk: "Delete this comment?",
+    edited: "edited",
+    none: "No comments yet.",
+  },
+  files: {
+    heading: "Files",
+    add: "Add files",
+    adding: (n: number) => `Uploading ${n}…`,
+    limits: "Images, PDFs, Office files, ZIPs and plain text, up to 25 MB each.",
+    cover: "Cover",
+    makeCover: "Use as cover",
+    noCover: "Remove cover",
+    remove: "Delete file",
+    removeAsk: (name: string) => `Delete ${name}? It goes for all three of you.`,
+    none: "No files yet.",
+  },
+  links: {
+    heading: "Linked cards",
+    pick: "Link a card on this board…",
+    remove: "Unlink",
+    none: "No linked cards.",
+    archived: "archived",
+  },
+  history: {
+    show: "Show history",
+    hide: "Hide history",
+    none: "Nothing recorded yet.",
+  },
+  template: {
+    save: "Save as template",
+    saved: "Saved as a template",
+    is: "This card is a template: new cards can start from it.",
+    remove: "Remove template",
+    from: "Start from",
+    blank: "Blank card",
+  },
+  archive: {
+    open: "Archive",
+    heading: "Archived on this board",
+    lists: "Lists",
+    cards: "Cards",
+    restore: "Restore",
+    needsList: (list: string) => `Restore the list ${list} first.`,
+    none: "Nothing archived on this board.",
+    close: "Close",
+  },
+} as const;
+
+/** The history's line for each action the service records (an action it does not name reads as itself). */
+export const ACTIONS: Record<string, string> = {
+  "card.create": "created the card",
+  "card.update": "changed the card",
+  "card.move": "moved the card",
+  "card.cover": "changed the cover",
+  "template.create": "made this template",
+  "checklist.create": "added a checklist",
+  "checklist.rename": "renamed a checklist",
+  "checklist.delete": "deleted a checklist",
+  "item.create": "added a checklist item",
+  "item.update": "changed a checklist item",
+  "item.done": "ticked a checklist item",
+  "item.undone": "unticked a checklist item",
+  "item.delete": "deleted a checklist item",
+  "comment.create": "commented",
+  "comment.edit": "edited a comment",
+  "comment.delete": "deleted a comment",
+  "file.create": "added a file",
+  "file.delete": "deleted a file",
+  "link.create": "linked a card",
+  "link.delete": "unlinked a card",
+};

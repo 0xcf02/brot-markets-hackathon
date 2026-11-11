@@ -22,6 +22,7 @@ export enum VoidReason {
   StaleFeed,
   TeamHouseFailure,
   TeamOutsideCause,
+  CreatorCancelled,
 }
 
 export type VoidReasonArgs = VoidReason;

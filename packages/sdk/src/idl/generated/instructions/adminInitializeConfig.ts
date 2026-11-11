@@ -43,8 +43,24 @@ import { BROT_MARKETS_PROGRAM_ADDRESS } from "../programs";
 import {
   getCreationParamsDecoder,
   getCreationParamsEncoder,
+  getLimitParamsDecoder,
+  getLimitParamsEncoder,
+  getScheduleParamsDecoder,
+  getScheduleParamsEncoder,
+  getSwitchesDecoder,
+  getSwitchesEncoder,
+  getTierTableDecoder,
+  getTierTableEncoder,
   type CreationParams,
   type CreationParamsArgs,
+  type LimitParams,
+  type LimitParamsArgs,
+  type ScheduleParams,
+  type ScheduleParamsArgs,
+  type Switches,
+  type SwitchesArgs,
+  type TierTable,
+  type TierTableArgs,
 } from "../types";
 
 export const ADMIN_INITIALIZE_CONFIG_DISCRIMINATOR = 0;
@@ -60,8 +76,8 @@ export type AdminInitializeConfigInstruction<
   TAccountFeeVault extends string | AccountMeta<string> = string,
   TAccountProgramData extends string | AccountMeta<string> = string,
   TAccountSystemProgram extends string | AccountMeta<string> = "11111111111111111111111111111111",
-  TAccountEventAuthority extends string | AccountMeta<string> = "CmNehEdy55jRh7waxt2u5vbwLwe3jmRuZXv3AHi1qGwx",
-  TAccountProgram extends string | AccountMeta<string> = "5Rx8o5c5frxqF17mZwvTFg36ZcW5xU12ePojqDbj9n8o",
+  TAccountEventAuthority extends string | AccountMeta<string> = "DVvE7sdkHdojbdTMPTDyiDcWKM68njuYRnNMkf7gA7B3",
+  TAccountProgram extends string | AccountMeta<string> = "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
   TRemainingAccounts extends readonly AccountMeta<string>[] = [],
 > = Instruction<TProgram> &
   InstructionWithData<ReadonlyUint8Array> &
@@ -85,12 +101,20 @@ export type AdminInitializeConfigInstructionData = {
   admin: Address;
   feeRecipient: Address;
   params: CreationParams;
+  tiers: TierTable;
+  schedule: ScheduleParams;
+  limits: LimitParams;
+  switches: Switches;
 };
 
 export type AdminInitializeConfigInstructionDataArgs = {
   admin: Address;
   feeRecipient: Address;
   params: CreationParamsArgs;
+  tiers: TierTableArgs;
+  schedule: ScheduleParamsArgs;
+  limits: LimitParamsArgs;
+  switches: SwitchesArgs;
 };
 
 export function getAdminInitializeConfigInstructionDataEncoder(): FixedSizeEncoder<AdminInitializeConfigInstructionDataArgs> {
@@ -100,6 +124,10 @@ export function getAdminInitializeConfigInstructionDataEncoder(): FixedSizeEncod
       ["admin", getAddressEncoder()],
       ["feeRecipient", getAddressEncoder()],
       ["params", getCreationParamsEncoder()],
+      ["tiers", getTierTableEncoder()],
+      ["schedule", getScheduleParamsEncoder()],
+      ["limits", getLimitParamsEncoder()],
+      ["switches", getSwitchesEncoder()],
     ]),
     (value) => ({ ...value, discriminator: ADMIN_INITIALIZE_CONFIG_DISCRIMINATOR }),
   );
@@ -111,6 +139,10 @@ export function getAdminInitializeConfigInstructionDataDecoder(): FixedSizeDecod
     ["admin", getAddressDecoder()],
     ["feeRecipient", getAddressDecoder()],
     ["params", getCreationParamsDecoder()],
+    ["tiers", getTierTableDecoder()],
+    ["schedule", getScheduleParamsDecoder()],
+    ["limits", getLimitParamsDecoder()],
+    ["switches", getSwitchesDecoder()],
   ]);
 }
 
@@ -150,6 +182,10 @@ export type AdminInitializeConfigInput<
   admin: AdminInitializeConfigInstructionDataArgs["admin"];
   feeRecipient: AdminInitializeConfigInstructionDataArgs["feeRecipient"];
   params: AdminInitializeConfigInstructionDataArgs["params"];
+  tiers: AdminInitializeConfigInstructionDataArgs["tiers"];
+  schedule: AdminInitializeConfigInstructionDataArgs["schedule"];
+  limits: AdminInitializeConfigInstructionDataArgs["limits"];
+  switches: AdminInitializeConfigInstructionDataArgs["switches"];
 };
 
 export function getAdminInitializeConfigInstruction<
@@ -209,7 +245,7 @@ export function getAdminInitializeConfigInstruction<
   }
   if (!accounts.eventAuthority.value) {
     accounts.eventAuthority.value =
-      "CmNehEdy55jRh7waxt2u5vbwLwe3jmRuZXv3AHi1qGwx" as Address<"CmNehEdy55jRh7waxt2u5vbwLwe3jmRuZXv3AHi1qGwx">;
+      "DVvE7sdkHdojbdTMPTDyiDcWKM68njuYRnNMkf7gA7B3" as Address<"DVvE7sdkHdojbdTMPTDyiDcWKM68njuYRnNMkf7gA7B3">;
   }
   if (!accounts.program.value) {
     accounts.program.value = programAddress;

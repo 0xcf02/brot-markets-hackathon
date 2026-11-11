@@ -8,10 +8,27 @@ import { describe, expect, test } from "bun:test";
 import { getProgramDerivedAddress } from "@solana/kit";
 
 import { expectSnapshot, onlyEvent, ZERO } from "./admin-helpers";
-import { DEFAULT_PARAMS, initConfig, readConfig, setTeam } from "./flows";
+import {
+  DEFAULT_LIMITS,
+  DEFAULT_PARAMS,
+  DEFAULT_SCHEDULE,
+  DEFAULT_SWITCHES,
+  DEFAULT_TIERS,
+  initConfig,
+  readConfig,
+  setTeam,
+} from "./flows";
 import * as I from "./instructions";
 import * as P from "./program";
 import { balance, createWorld, expectError, expectOk, fundedWallet, rentFor, send } from "./setup";
+
+/** The four v2 sections the initialization takes, at Sprint 23's defaults. */
+const SECTIONS = {
+  tiers: DEFAULT_TIERS,
+  schedule: DEFAULT_SCHEDULE,
+  limits: DEFAULT_LIMITS,
+  switches: DEFAULT_SWITCHES,
+};
 
 describe("admin instructions", () => {
   test("initialize creates the config and the fee vault, paid by the upgrade authority", async () => {
@@ -30,6 +47,7 @@ describe("admin instructions", () => {
       admin: admin.address,
       fee_recipient: feeRecipient.address,
       params: DEFAULT_PARAMS,
+      ...SECTIONS,
     });
 
     const config = await readConfig(w);
@@ -37,7 +55,7 @@ describe("admin instructions", () => {
     const [, feeVaultBump] = await getProgramDerivedAddress({ programAddress: P.PROGRAM_ID, seeds: ["fee_vault"] });
     expect(config).toEqual({
       tag: P.AccountTag.GlobalConfig,
-      version: 1,
+      version: P.LAYOUT_VERSION.GlobalConfig,
       bump,
       fee_vault_bump: feeVaultBump,
       operating_level: P.OperatingLevel.Normal,
@@ -49,12 +67,18 @@ describe("admin instructions", () => {
       params: DEFAULT_PARAMS,
       open_campaigns: 0,
       params_version: 0,
-      _reserved: new Uint8Array(60),
+      ...SECTIONS,
+      // Zero at the initialization, their default: no role, no kind parameter; the reserve (V1's USDC included).
+      roles: { credits_authority: ZERO, house_opener: ZERO, voucher_authority: ZERO },
+      kind_params: { slots: Array(8).fill(0n) },
+      usdc_mint: ZERO,
+      fee_vault_token_bump: 0,
+      _reserved: new Uint8Array(325),
     });
 
     // Both accounts belong to the program, at their exact sizes and rent-exempt minimums (T19).
     for (const [at, size] of [
-      [await P.configPda(), 400],
+      [await P.configPda(), 1_024],
       [await P.feeVaultPda(), 0],
     ] as const) {
       const account = w.client.svm.getAccount(at);
@@ -65,7 +89,7 @@ describe("admin instructions", () => {
         rentFor(w, size),
       ]);
     }
-    expect(before - balance(w, w.upgradeAuthority.address)).toBe(rentFor(w, 400) + rentFor(w, 0));
+    expect(before - balance(w, w.upgradeAuthority.address)).toBe(rentFor(w, 1_024) + rentFor(w, 0));
   });
 
   test("set_team replaces the whole list; a key left out can no longer pause", async () => {
@@ -88,7 +112,7 @@ describe("admin instructions", () => {
   test("set_creation_params stores the new parameters and emits them", async () => {
     const w = await createWorld();
     const { admin } = await initConfig(w);
-    const params = { ...DEFAULT_PARAMS, opening_fee_usd: 600n, fee_bps: 800, max_open_campaigns: 2 };
+    const params = { ...DEFAULT_PARAMS, sealed_floor_usd: 600n, fee_bps: 800, max_open_campaigns: 2 };
     const sent = expectOk(await send(w, [await I.setCreationParamsIx(admin, params)]));
     expect((await expectSnapshot(w, sent, P.ConfigChange.CreationParams, admin.address)).params).toEqual(params);
     expect((await readConfig(w)).open_campaigns).toBe(0);

@@ -9,7 +9,7 @@
  */
 import { expect } from "bun:test";
 import type { Address } from "@solana/kit";
-import { feeVaultAddress, vaultAddress } from "@brot/sdk/read";
+import { ACCOUNT_LEN, feeVaultAddress, vaultAddress } from "@brot/sdk/read";
 
 import { balance, rentFor } from "../../../../tests/brot/setup";
 import { owed, type Captured, type KeeperWorld } from "./settle-world";
@@ -48,7 +48,7 @@ export async function expectPaidAsOwed(
   const feesKept = sealed.reduce((sum, s) => sum + (s.toSponsor ? 0n : s.fee), 0n);
   for (const baker of o.bakers) expect(gain(baker.baker)).toBe(baker.amount + baker.rent + sealedBack(baker.baker));
 
-  const campaignRent = rentFor(kw, 512);
+  const campaignRent = rentFor(kw, ACCOUNT_LEN.campaign);
   const vaultRent = rentFor(kw, 0);
   const rents = c.rentPayer === kw.creator.address ? campaignRent + vaultRent : 0n;
   expect(gain(kw.creator.address)).toBe(o.share + o.prize + rents);

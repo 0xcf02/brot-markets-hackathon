@@ -86,15 +86,15 @@ describe("initialization only by the upgrade authority", () => {
 
     expect((await readConfig(w)).admin).toBe(admin.address);
     for (const [at, size] of [
-      [config, 400],
+      [config, 1_024],
       [feeVault, 0],
     ] as const) {
       const account = w.client.svm.getAccount(at);
       if (!account.exists) throw new Error(`${at} is gone`);
       expect([account.programAddress, account.data.length]).toEqual([P.PROGRAM_ID, size]);
     }
-    expect([balance(w, config), balance(w, feeVault)]).toEqual([rentFor(w, 400), 2n * P.SOL]);
-    expect(before - balance(w, w.upgradeAuthority.address)).toBe(rentFor(w, 400) - 1_000_000n);
+    expect([balance(w, config), balance(w, feeVault)]).toEqual([rentFor(w, 1_024), 2n * P.SOL]);
+    expect(before - balance(w, w.upgradeAuthority.address)).toBe(rentFor(w, 1_024) - 1_000_000n);
   });
 });
 
@@ -139,7 +139,7 @@ describe("admin instructions", () => {
     await run("team_pause_entries", await I.pauseEntriesIx(member));
     await run("admin_resume_entries", await I.resumeEntriesIx(next));
 
-    const sizes = { GlobalConfig: 400, feeVault: 0 };
+    const sizes = { GlobalConfig: 1_024, feeVault: 0 };
     const rent = Object.fromEntries(Object.entries(sizes).map(([name, size]) => [name, rentFor(w, size)]));
     expect(rent).toEqual({
       GlobalConfig: balance(w, await P.configPda()),

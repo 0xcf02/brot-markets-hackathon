@@ -1,15 +1,17 @@
 /**
  * Purpose: the program's custom error codes by name (programs/brot-markets/src/error.rs), so a client
  *          names the exact refusal. Codes are appended there and here, never reused.
- * Version: 0.1.6
+ * Version: 0.1.8 (Sprint 23 appends 6183 to 6188, the v2 config sections, and the scaffold 6189 to 6224, ./codes-v5.ts)
  * Sprint:  05 (SDK); moved from tests/brot/errors.ts, which now re-exports it; the scaffold of Sprints 14–15
  *          (2026-10-13) appends 6153 and 6160 to 6174; Sprint 16 (lane L16P) appends 6178 to 6180, (lane S8)
- *          6181 and 6182
+ *          6181 and 6182; Sprint 23 6183 to 6188
  *
  * The messages are not here: they come from the IDL (`./index.ts`), which shank-cli writes from the
  * `#[error("...")]` of each variant, so a code and its message cannot drift apart. The test
  * `tests/sdk/contract-source.test.ts` checks this map against error.rs and the IDL.
  */
+import { CODES_V5 } from "./codes-v5";
+
 export const BROT_ERROR_CODES = {
   MathOverflow: 6000,
   ReaderWrongOwner: 6001,
@@ -183,6 +185,15 @@ export const BROT_ERROR_CODES = {
   // Sprint 16, the third review's S-8
   RefundPayoutAboveEntry: 6181,
   OneSidedPayoutNotExact: 6182,
+  // Sprint 23, the v2 config sections (V5-PROGRAM-SPEC section 7, "Configuration"; only what the setters raise)
+  TierUnknown: 6183,
+  TierPriceOutOfRange: 6184,
+  TierPrizeOutOfRange: 6185,
+  TierShareAboveCeiling: 6186,
+  ScheduleOutOfRange: 6187,
+  LimitOutOfRange: 6188,
+  // The scaffold after gate G0 (V5-PROGRAM-SPEC section 7)
+  ...CODES_V5,
 } as const;
 
 /** The name of a program error, as error.rs and the IDL spell it. */

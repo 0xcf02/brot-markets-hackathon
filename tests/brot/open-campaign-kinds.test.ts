@@ -166,7 +166,7 @@ describe("opens the other four kinds", () => {
       expect(openedEvent(opened.sent)).toMatchObject(stored);
       expect(readCampaign(w, opened.campaign)).toMatchObject(stored);
     }
-    const charged = { opening_usd: 500n, opening_price: SOL_CHARGED, creator_share_bps: 100, creator_is_team: false };
+    const charged = { opening_usd: 500n, opening_price: SOL_CHARGED, creator_share_bps: 100, origin: P.Origin.Paid };
     expect(readCampaign(w, paid.campaign)).toMatchObject(charged);
   });
 

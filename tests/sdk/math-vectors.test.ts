@@ -2,10 +2,11 @@
  * Purpose: X0.3, the TypeScript half, first file: every vector the program's Rust math wrote into
  *          tests/vectors/math-vectors.csv (programs/brot-markets/tests/math_vectors.rs: the house fee,
  *          the creator share, the distributable pot, the split payout, the one-sided fee, the opening)
- *          is replayed through the SDK, refusals included, with no mismatch.
- *          `bun test tests/ -t "sdk math matches rust vectors"` runs both vector files.
- * Version: 0.1.0
- * Sprint:  05 (SDK)
+ *          is replayed through the SDK, refusals included, with no mismatch; and so is
+ *          tests/vectors/math-vectors-tiers.csv, the share and the opening at the tier table's ranges (Sprint 23).
+ *          `bun test tests/ -t "sdk math matches rust vectors"` runs every vector file.
+ * Version: 0.1.1 (Sprint 23: the tier-range file)
+ * Sprint:  05 (SDK); 23
  */
 import { describe, test } from "bun:test";
 
@@ -51,5 +52,8 @@ function replay(kind: string, inputs: string[]): string {
 describe("sdk math matches rust vectors", () => {
   test("tests/vectors/math-vectors.csv: fee, share, distributable, payout, one-sided fee, opening", () => {
     replayFile("tests/vectors/math-vectors.csv", replay);
+  });
+  test("tests/vectors/math-vectors-tiers.csv: the share up to 200 bps, the opening at 7,000 bps and US$50,000", () => {
+    replayFile("tests/vectors/math-vectors-tiers.csv", replay);
   });
 });

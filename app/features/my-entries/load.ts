@@ -4,16 +4,18 @@
  *          wallet's `Entry` at its PDA, the account the campaign reads while entries may still be open (the join lock,
  *          BR-06), and the chain's clock, so the public state is the SDK's against chain time (A-7). A campaign whose
  *          account is gone was closed after every payout; what it paid is in the wallet's events.
- * Version: 0.1.0
- * Sprint:  12 (site: my entries and campaign states)
+ * Version: 0.1.1 (Sprint 23's scaffold review: the config's team, for the team label)
+ * Sprint:  12 (site: my entries and campaign states); 23
  *
  * `getMultipleAccounts` takes at most 100 keys: two per campaign, so 50 campaigns a call.
  */
 import { address } from "@solana/kit";
 import {
   AccountRefused,
+  configAddress,
   decodeCampaign,
   decodeEntry,
+  decodeGlobalConfig,
   entryAddress,
   fetchRawMany,
   isRefusal,
@@ -21,6 +23,7 @@ import {
   publicState,
   readChainTime,
   Status,
+  teamOf,
   type Campaign,
   type ChainTime,
   type Entry,
@@ -38,7 +41,11 @@ export type CampaignRead = {
   view: PublicView | null;
 };
 
-export type MyEntriesData = { chain: ChainTime; campaigns: CampaignRead[] };
+/**
+ * `team`: the config's team keys, against which a row is labelled the team's, a team key's paid opening included
+ * (Sprint 23's scaffold review); empty, and only a house opening labelled, when the config could not be read.
+ */
+export type MyEntriesData = { chain: ChainTime; campaigns: CampaignRead[]; team?: readonly string[] };
 
 const PER_CALL = 50;
 
@@ -98,5 +105,7 @@ export async function loadMyEntries(
     });
   }
   for (const r of reads) if (r.campaign && !r.view) r.view = publicState(r.campaign, chain);
-  return { chain, campaigns: reads };
+  const [rawConfig] = await fetchRawMany(rpc, [await configAddress()]);
+  const config = decodeOr(rawConfig, decodeGlobalConfig);
+  return { chain, campaigns: reads, team: config ? teamOf(config) : [] };
 }

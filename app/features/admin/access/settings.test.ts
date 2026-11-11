@@ -23,6 +23,9 @@ const S: AdminSettings = {
   chain: "devnet",
   indexer: null,
   bot: null,
+  brioche: null,
+  pretzel: null,
+  vitrine: null,
   roles: new Map(),
 };
 
@@ -78,6 +81,32 @@ describe("the settings and the cookies", () => {
     });
   });
 
+  test("Pretzel's private API under the same rule", () => {
+    const TOKEN = "z".repeat(40);
+    expect(parseAdminSettings(env)).toMatchObject({ pretzel: null });
+    const on = { ...env, ADMIN_PRETZEL_URL: "http://127.0.0.1:4300", ADMIN_PRETZEL_TOKEN: TOKEN };
+    expect(parseAdminSettings(on)).toMatchObject({ pretzel: { url: "http://127.0.0.1:4300", token: TOKEN } });
+    expect(parseAdminSettings({ ...on, ADMIN_PRETZEL_URL: "http://10.0.0.2:4300" })).toEqual({
+      off: "ADMIN_PRETZEL_URL must be an http URL on loopback",
+    });
+    expect(parseAdminSettings({ ...on, ADMIN_PRETZEL_TOKEN: "short" })).toEqual({
+      off: "ADMIN_PRETZEL_TOKEN must be at least 32 characters",
+    });
+  });
+
+  test("Vitrine's private API under the same rule", () => {
+    const TOKEN = "v".repeat(40);
+    expect(parseAdminSettings(env)).toMatchObject({ vitrine: null });
+    const on = { ...env, ADMIN_VITRINE_URL: "http://127.0.0.1:4320/", ADMIN_VITRINE_TOKEN: TOKEN };
+    expect(parseAdminSettings(on)).toMatchObject({ vitrine: { url: "http://127.0.0.1:4320", token: TOKEN } });
+    expect(parseAdminSettings({ ...on, ADMIN_VITRINE_URL: "http://10.0.0.2:4320" })).toEqual({
+      off: "ADMIN_VITRINE_URL must be an http URL on loopback",
+    });
+    expect(parseAdminSettings({ ...on, ADMIN_VITRINE_TOKEN: "short" })).toEqual({
+      off: "ADMIN_VITRINE_TOKEN must be at least 32 characters",
+    });
+  });
+
   test("cookies are HttpOnly, Secure over https, scoped to the panel; state changes only from the site's origin", () => {
     expect(cookieNames(S).session).toBe("__Secure-brot-admin");
     expect(cookieNames({ secure: false }).session).toBe("brot-admin");
@@ -121,5 +150,18 @@ describe("the settings and the cookies", () => {
     });
     const off = parseAdminSettings({ ...env, ADMIN_WALLET_ROLES: `${LUCAS}=COO,secret-looking-text` });
     expect(off).toEqual({ off: 'ADMIN_WALLET_ROLES entry 2 is not "address=Role"' });
+  });
+
+  test("the board's service (Brioche) under the same rule as the bot's", () => {
+    const TOKEN = "r".repeat(40);
+    expect(parseAdminSettings(env)).toMatchObject({ brioche: null });
+    const on = { ...env, ADMIN_BRIOCHE_URL: "http://127.0.0.1:4310/", ADMIN_BRIOCHE_TOKEN: TOKEN };
+    expect(parseAdminSettings(on)).toMatchObject({ brioche: { url: "http://127.0.0.1:4310", token: TOKEN } });
+    expect(parseAdminSettings({ ...on, ADMIN_BRIOCHE_URL: "http://10.0.0.2:4310" })).toEqual({
+      off: "ADMIN_BRIOCHE_URL must be an http URL on loopback",
+    });
+    expect(parseAdminSettings({ ...on, ADMIN_BRIOCHE_TOKEN: "short" })).toEqual({
+      off: "ADMIN_BRIOCHE_TOKEN must be at least 32 characters",
+    });
   });
 });

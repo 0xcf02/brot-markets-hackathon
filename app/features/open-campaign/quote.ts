@@ -13,6 +13,7 @@ import {
   formatUsdCents,
   isRefusal,
   openingDebit,
+  openingParams,
   openingQuote,
   type BrotErrorName,
   type ChainTime,
@@ -39,7 +40,7 @@ export function quoteNow(a: {
   if (!a.solUsd) return { ok: false, refusal: "SolUsdAccountMismatch" };
   try {
     const quote = openingQuote({
-      params: { ...a.config.params, openingFeeUsd: BigInt(a.config.params.openingFeeUsd) },
+      params: openingParams(a.config),
       openingUsd: a.openingUsd,
       solUsd: a.solUsd,
       clock: a.clock,

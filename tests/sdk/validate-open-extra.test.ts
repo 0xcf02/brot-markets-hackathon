@@ -11,7 +11,7 @@
 import { describe, test } from "bun:test";
 import { generateKeyPairSigner, type Address } from "@solana/kit";
 
-import { DEFAULT_PARAMS, SOL_PRICE } from "../brot/flows";
+import { loafOnly, SOL_PRICE, tier } from "../brot/flows";
 import * as I from "../brot/instructions";
 import { FREE, openingWorld, otherKind, STALE } from "../brot/opening";
 import * as P from "../brot/program";
@@ -32,7 +32,7 @@ const u64At = (name: string, at: number) => new DataView(fixtureBytes(name).buff
 describe("sdk refuses at least what the program refuses: the cases added at closure", () => {
   test("the terms the creator saw are named before the duration", async () => {
     const w = await openingWorld();
-    expectOk(await send(w, [await I.setCreationParamsIx(w.admin, { ...DEFAULT_PARAMS, creator_share_bps: 40 })]));
+    expectOk(await send(w, [await I.setTiersIx(w.admin, loafOnly(tier(500n, 9_000, 40)))]));
     const short = { expectedParamsVersion: 0, deadlineAt: now(w.client) + P.DAY };
     await expectParity(w, w.creator, "CreationParamsChanged", short);
   });

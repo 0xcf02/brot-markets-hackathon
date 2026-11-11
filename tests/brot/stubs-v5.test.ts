@@ -1,0 +1,38 @@
+/**
+ * Purpose: the scaffold's seventeen stubs on the program in LiteSVM (V5-PROGRAM-SPEC sections 4.2 and 4.3), one test
+ *          each: with its accounts and arguments as the interface lists them, the stub refuses with
+ *          `InstructionNotBuilt` (6189) and moves no lamport and writes no account; data of another length is
+ *          `BadInstructionData`, as every instruction's. Needs the SBF build.
+ *          Filter: `bun test tests/ -t "a scaffold stub refuses"`.
+ * Version: 0.0.1
+ * Sprint:  23 (the scaffold after gate G0)
+ */
+import { beforeAll, describe, expect, test } from "bun:test";
+import type { KeyPairSigner } from "@solana/kit";
+
+import { initConfig } from "./flows";
+import { STUBS, stubAddresses, stubIx } from "./stubs-v5";
+import { balance, createWorld, expectError, fundedWallet, send, type World } from "./setup";
+
+let w: World;
+let who: KeyPairSigner;
+beforeAll(async () => {
+  w = await createWorld();
+  await initConfig(w);
+  who = await fundedWallet(w, 100n);
+});
+
+describe("the scaffold's stubs", () => {
+  for (const s of STUBS) {
+    test(`a scaffold stub refuses: ${s.name} (${s.discriminator}) with InstructionNotBuilt, moving nothing`, async () => {
+      const addresses = await stubAddresses(who.address);
+      const slots = [...new Set(s.slots.map(([name]) => addresses[name]))];
+      const before = slots.map((address) => balance(w, address));
+      const ix = await stubIx(s, who);
+      expectError(await send(w, [ix]), "InstructionNotBuilt");
+      const longer = { ...ix, data: Uint8Array.of(...(ix.data ?? []), 0) };
+      expectError(await send(w, [longer]), "BadInstructionData");
+      expect(slots.map((address) => balance(w, address))).toEqual(before);
+    });
+  }
+});

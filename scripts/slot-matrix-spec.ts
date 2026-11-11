@@ -2,7 +2,8 @@
  * Purpose: the expectations of the slot matrix: what each account slot of each instruction is, and
  *          which BrotError a refused mutation gets, from the checks order of checks.rs (arguments,
  *          signer and writable flags, distinct, system and event slots, account loads, roles, rules).
- * Version: 0.0.2
+ * Version: 0.0.4 (Sprint 23: the six section setters; the v2 sizes; the scaffold's seventeen stubs, disabled with
+ *          InstructionNotBuilt, their slots read from tests/brot/stubs-v5.ts)
  * Sprint:  04 (lane F: slot matrix). Expectations are predictions from the contract and are checked
  *          by tests/brot/slot-matrix.test.ts at integration. The scaffold of Sprints 14–15 (2026-10-13) adds the
  *          five new instructions, disabled until their lanes, and the slot kinds of `ReferralLink` and `SealedFee`.
@@ -10,6 +11,8 @@
 import { CAMPAIGN, ENTRY, GLOBAL_CONFIG, JOIN } from "../tests/brot/structs";
 import { REFERRAL_LINK, SEALED_FEE } from "../tests/brot/structs-14-15";
 import { layoutSize } from "../tests/brot/layouts";
+import { STUBS } from "../tests/brot/stubs-v5";
+import { NOT_BUILT } from "../packages/sdk/src/read/constants-v5";
 
 /** What a slot is. Only signers and writable slots are in the matrix; the rest need no kind. */
 export type Kind =
@@ -25,7 +28,8 @@ export type Kind =
   | "vault"
   | "feeVault"
   | "referral"
-  | "sealedFee";
+  | "sealedFee"
+  | "scaffold";
 
 export type Slot = {
   kind: Kind;
@@ -147,7 +151,34 @@ export const SPEC: Record<string, Record<string, Slot>> = {
     sponsor: { kind: "stored", stored: "WrongSponsor" },
     feeVault: FEE,
   },
+  // Sprint 23: the v2 config's section setters, each the admin and the config like `admin_set_creation_params`.
+  AdminSetTiers: CONFIG_ADMIN,
+  AdminSetSchedule: CONFIG_ADMIN,
+  AdminSetLimits: CONFIG_ADMIN,
+  AdminSetRoles: CONFIG_ADMIN,
+  AdminSetSwitches: CONFIG_ADMIN,
+  AdminSetKindParams: CONFIG_ADMIN,
+  // Sprint 23's scaffold: each stub's signers pay, its program accounts are their kinds, any other slot is the
+  // scaffold's own (the new accounts and the destinations); every case is refused before any check (`DISABLED`).
+  ...Object.fromEntries(STUBS.map((s) => [s.name, stubSlots(s.slots)])),
 };
+
+/** A stub's signing and writable slots as the matrix names them. */
+function stubSlots(slots: readonly (readonly [string, boolean, boolean])[]): Record<string, Slot> {
+  const known: Record<string, Kind> = {
+    config: "config",
+    campaign: "campaign",
+    vault: "vault",
+    entry: "entry",
+    join: "join",
+    feeVault: "feeVault",
+  };
+  return Object.fromEntries(
+    slots
+      .filter(([, writable, signs]) => writable || signs)
+      .map(([name, , signs]): [string, Slot] => [name, { kind: signs ? "payer" : (known[name] ?? "scaffold") }]),
+  );
+}
 
 /**
  * Pairs of writable slots that must hold different accounts (`checks::distinct`, DuplicateAccount):
@@ -215,7 +246,7 @@ export const OVERRIDES: Record<string, { expect: string; why: string }> = {
     why: "length is checked before the PDA (owner, length, tag, PDA)",
   },
   "UserJoinCampaign|type|entry|Campaign": { expect: "WrongLength", why: "length is checked before the PDA" },
-  "UserJoinCampaign|type|entry|Join": { expect: "WrongLength", why: "a Join is 96 bytes, not an Entry's 116" },
+  "UserJoinCampaign|type|entry|Join": { expect: "WrongLength", why: "a Join is 160 bytes, not an Entry's 192" },
   "TeamConfirmResult|alias|campaign|with1": {
     expect: "DuplicateAccount",
     why: "distinct from the config runs before the load",
@@ -307,7 +338,7 @@ export const OVERRIDES: Record<string, { expect: string; why: string }> = {
   // with the SealedFee's stored one before it is loaded.
   "SponsorJoinCampaign|type|entry|Config": { expect: "WrongLength", why: "length is checked before the PDA" },
   "SponsorJoinCampaign|type|entry|Campaign": { expect: "WrongLength", why: "length is checked before the PDA" },
-  "SponsorJoinCampaign|type|entry|Join": { expect: "WrongLength", why: "a Join is 96 bytes, not an Entry's 116" },
+  "SponsorJoinCampaign|type|entry|Join": { expect: "WrongLength", why: "a Join is 160 bytes, not an Entry's 192" },
   "SponsorJoinCampaign|type|sealedFee|Config": { expect: "WrongLength", why: "an owned SealedFee is loaded first" },
   "SponsorJoinCampaign|type|sealedFee|Campaign": { expect: "WrongLength", why: "an owned SealedFee is loaded first" },
   "SponsorJoinCampaign|type|sealedFee|Entry": { expect: "WrongLength", why: "an owned SealedFee is loaded first" },
@@ -331,7 +362,10 @@ export const overrideOf = (key: string, generic: string) => OVERRIDES[key]?.expe
  * case is refused with the one error. The baseline is refused too, so the matrix checks that the refusal moves no
  * lamport. One entry per line: each lane deletes its own when it lands.
  */
-export const DISABLED: Record<string, string> = {};
+export const DISABLED: Record<string, string> = {
+  // Sprint 23's scaffold: its stubs until their sprints, which remove their names from the SDK's `NOT_BUILT`.
+  ...Object.fromEntries(NOT_BUILT.map((name) => [name, "InstructionNotBuilt"])),
+};
 
 /** The source type of a slot's current account, as a type case or an alias sees it. */
 export function typeOf(slot: Slot): Source {

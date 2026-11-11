@@ -21,6 +21,13 @@ export enum ConfigChange {
   FeeRecipient,
   PendingAdmin,
   Admin,
+  Tiers,
+  Schedule,
+  Limits,
+  Roles,
+  Switches,
+  KindParams,
+  Usdc,
 }
 
 export type ConfigChangeArgs = ConfigChange;

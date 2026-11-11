@@ -25,7 +25,7 @@ import { loadRelayConfig, type RelayConfig } from "../src/config";
 import { createBudget, createCache, createLimiter } from "../src/limits";
 import { createRelay } from "../src/relay";
 
-export const PROGRAM_DATA = "8Vy9jyzijx41ntzQHniZFUBA4jFvuwueFtNXUtGvUYGK";
+export const PROGRAM_DATA = "GsqsJVPQFNF6WrTZ2aKnbWXqYDxxGMrUjL1Jhf7t3rZC";
 export const ADDR = "So11111111111111111111111111111111111111112";
 
 export type Call = { id: unknown; method: string; params: unknown[] };

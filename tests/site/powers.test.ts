@@ -4,10 +4,12 @@
  *          and the page's live check reads the same roles from the program (ProgramData's upgrade authority, the
  *          config's admin, fee recipient and team keys) through an RPC, here the program in LiteSVM.
  *          Filter: `bun test tests/ -t "powers table"`.
- * Version: 0.2.2 (Sprint 14, lane L14B: the stage-2 decision mapped to its own row; the scaffold of 2026-10-13 mapped two)
- * Sprint:  13 (site: ranking, notices and copy)
+ * Version: 0.2.3 (Sprint 23's scaffold review: every instruction folder walked, the scaffold's stubs pending; 0.2.2,
+ *          Sprint 14, lane L14B: the stage-2 decision mapped to its own row; the scaffold of 2026-10-13 mapped two)
+ * Sprint:  13 (site: ranking, notices and copy); 23
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { readdirSync } from "node:fs";
 import { createSolanaRpc } from "@solana/kit";
 
 import { parseMarkdown, publishedKeys } from "../../app/features/record/markdown";
@@ -88,12 +90,64 @@ describe("powers table", () => {
       "resolution/contest_decision": null,
       "resolution/contest_reread": null,
       "resolution/contest_rules": null,
+      // Sprint 23: the v2 config's section setters, the admin's alone, for new campaigns only. content/powers.md keeps
+      // the v1 program's rows, which the site serves until the cutover, and states these setters' limits in its own
+      // section; the v5 table (V5-PROGRAM-SPEC section 10) replaces both then (session log 2026-10-25, Sprint 23).
+      "admin/set_tiers": "Change the creation parameters",
+      "admin/set_schedule": "Change the creation parameters",
+      "admin/set_limits": "Change the creation parameters",
+      "admin/set_roles": "Change the creation parameters",
+      "admin/set_switches": "Change the creation parameters",
+      "admin/set_kind_params": "Change the creation parameters",
+      // Sprint 23's scaffold review: every folder is walked. A wallet's own entry and its referral link are not a power
+      // over the program (the table's "Move or take a baker's entry" row says nobody else moves them): mapped to null
+      // with the folders' helpers.
+      "entries/join_campaign": null,
+      "entries/sponsor_join_campaign": null,
+      "referral/link_referrer": null,
+      ...Object.fromEntries(
+        ["entry_account", "join_core", "join_lock", "join_record", "join_rules", "join_slots", "join_tally"]
+          .concat(["sealed_charge", "sealed_fee_account"])
+          .map((f) => [`entries/${f}`, null]),
+      ),
+      "referral/rules": null,
     };
     // A stub that refuses every call until its lane, which maps it above and names its power in content/powers.md (a
     // new row needs the founders).
-    const PENDING: string[] = [];
+    // Sprint 23's scaffold: the stubs of these folders, refused until their sprints (V5-PROGRAM-SPEC section 4.2); the
+    // v5 powers table (section 10) names them when the site moves to v5.
+    const PENDING: string[] = [
+      "admin/set_usdc",
+      "campaigns/open_with_credit",
+      "campaigns/house_open_campaign",
+      "campaigns/creator_cancel_campaign",
+      "entries/seeder_join_campaign",
+      "entries/join_with_voucher",
+      ...["credits/credits_set", "credits/credits_close"],
+      ...["prizes/sponsor_add_prize", "prizes/settle_sponsor_prize"],
+      ...["vouchers/voucher_load", "vouchers/voucher_reclaim"],
+      ...["fornada_create", "fornada_buy_ticket", "fornada_settle", "fornada_settle_ticket", "fornada_close"].map(
+        (f) => `fornada/${f}`,
+      ),
+    ];
     const dir = `${import.meta.dir}/../../programs/brot-markets/src/instructions`;
-    const files = ["admin", "campaigns", "resolution", "settlement"].flatMap((folder) =>
+    // Every folder of instructions, so a new folder fails here too until its files are mapped or pending.
+    const folders = readdirSync(dir, { withFileTypes: true })
+      .filter((e) => e.isDirectory())
+      .map((e) => e.name);
+    expect(folders.sort()).toEqual([
+      "admin",
+      "campaigns",
+      "credits",
+      "entries",
+      "fornada",
+      "prizes",
+      "referral",
+      "resolution",
+      "settlement",
+      "vouchers",
+    ]);
+    const files = folders.flatMap((folder) =>
       [...new Bun.Glob("*.rs").scanSync({ cwd: `${dir}/${folder}` })]
         .filter((f) => f !== "mod.rs")
         .map((f) => `${folder}/${f.replace(/\.rs$/, "")}`),

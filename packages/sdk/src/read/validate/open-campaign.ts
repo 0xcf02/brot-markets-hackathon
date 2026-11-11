@@ -21,7 +21,7 @@ import {
   SOL_USD_ACCOUNT,
   SYSTEM_PROGRAM_ID,
 } from "../constants";
-import { isTeamKey, type GlobalConfig } from "../accounts";
+import { isTeamKey, openingParams, type GlobalConfig } from "../accounts";
 import { sponsoredPriceAddress } from "../pdas";
 import { MAINNET_EPOCH_SCHEDULE, type EpochSchedule } from "../chain/epoch";
 import { checkDuration, entriesCloseAt, REAL_SCHEDULE, type ScheduleConstants } from "../math/schedule";
@@ -119,7 +119,7 @@ async function check(input: OpenCampaignCheckInput): Promise<Extract<OpenCampaig
   });
   const isTeam = isTeamKey(config, input.signer);
   const payment = chargeOpening({
-    params: { ...config.params, openingFeeUsd: BigInt(config.params.openingFeeUsd) },
+    params: openingParams(config),
     isTeam,
     openingUsd: args.openingUsd,
     maxLamports: args.maxLamports,

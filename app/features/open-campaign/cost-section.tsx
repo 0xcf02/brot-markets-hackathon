@@ -16,6 +16,7 @@ import { useId, type ReactNode } from "react";
 import { Card } from "@/components/ui/card";
 import { cx } from "@/components/ui/cx";
 import { formatUtc } from "@/lib/brot";
+import { loafTier } from "@brot/sdk/read";
 import { CLUSTER } from "@/lib/config";
 import { FAUCET_URL } from "@/features/wallet/wallet-state";
 import { sol4 } from "../entry/amount";
@@ -79,7 +80,7 @@ export function CostSection({
   const team = check?.isTeam ?? false;
   const q = check?.quote ?? null;
   const config = world?.config ?? null;
-  const split = q && config ? usdSplit(q.openingUsd, config.params.openingPrizeBps) : null;
+  const split = q && config ? usdSplit(q.openingUsd, loafTier(config).prizeBps) : null;
   const rent = world ? world.rents.campaign + world.rents.vault : null;
   return (
     <Card as="section" aria-labelledby={`${id}-h`} className="space-y-3 p-4 [grid-area:cost]">

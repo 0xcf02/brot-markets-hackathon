@@ -12,10 +12,14 @@ import {
   getAddressEncoder,
   getBooleanDecoder,
   getBooleanEncoder,
+  getI64Decoder,
+  getI64Encoder,
   getStructDecoder,
   getStructEncoder,
   getU64Decoder,
   getU64Encoder,
+  getU8Decoder,
+  getU8Encoder,
   type Address,
   type FixedSizeCodec,
   type FixedSizeDecoder,
@@ -34,6 +38,10 @@ export type EntryAdded = {
   poolNo: bigint;
   entryYes: bigint;
   entryNo: bigint;
+  flags: number;
+  turboAmount: bigint;
+  usdMicros: bigint;
+  pricePublishTime: bigint;
 };
 
 export type EntryAddedArgs = {
@@ -47,6 +55,10 @@ export type EntryAddedArgs = {
   poolNo: number | bigint;
   entryYes: number | bigint;
   entryNo: number | bigint;
+  flags: number;
+  turboAmount: number | bigint;
+  usdMicros: number | bigint;
+  pricePublishTime: number | bigint;
 };
 
 export function getEntryAddedEncoder(): FixedSizeEncoder<EntryAddedArgs> {
@@ -61,6 +73,10 @@ export function getEntryAddedEncoder(): FixedSizeEncoder<EntryAddedArgs> {
     ["poolNo", getU64Encoder()],
     ["entryYes", getU64Encoder()],
     ["entryNo", getU64Encoder()],
+    ["flags", getU8Encoder()],
+    ["turboAmount", getU64Encoder()],
+    ["usdMicros", getU64Encoder()],
+    ["pricePublishTime", getI64Encoder()],
   ]);
 }
 
@@ -76,6 +92,10 @@ export function getEntryAddedDecoder(): FixedSizeDecoder<EntryAdded> {
     ["poolNo", getU64Decoder()],
     ["entryYes", getU64Decoder()],
     ["entryNo", getU64Decoder()],
+    ["flags", getU8Decoder()],
+    ["turboAmount", getU64Decoder()],
+    ["usdMicros", getU64Decoder()],
+    ["pricePublishTime", getI64Decoder()],
   ]);
 }
 
