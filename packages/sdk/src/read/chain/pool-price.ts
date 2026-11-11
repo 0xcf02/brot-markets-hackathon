@@ -179,3 +179,21 @@ export function poolQuoteSide(pool: CpmmPool, usdcMint: string | null): { quote:
   if (q0 === null && q1 !== null) return { quote: 1, sol: q1 };
   return refuse("PoolQuoteNotAllowed");
 }
+
+/**
+ * The four accounts a pool-price opening passes after its slots (`POOL_OPENING_ACCOUNTS`): the pool's record, its
+ * token's mint (the side that is not the quote), vault 0, vault 1; `null` when the pool is not one the kind reads.
+ */
+export function poolOpeningAccounts(
+  owner: string,
+  data: Uint8Array,
+  usdcMint: string | null,
+): [Address, Address, Address, Address] | null {
+  try {
+    const pool = readCpmmPool(owner, data);
+    const { quote } = poolQuoteSide(pool, usdcMint);
+    return [pool.record, pool.mints[quote === 0 ? 1 : 0], pool.vaults[0], pool.vaults[1]];
+  } catch {
+    return null;
+  }
+}

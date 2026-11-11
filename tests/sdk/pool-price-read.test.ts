@@ -21,6 +21,7 @@ import {
   netOf,
   poolEdges,
   poolMedian,
+  poolOpeningAccounts,
   poolQuoteSide,
   poolSpot,
   poolVaultAmount,
@@ -85,6 +86,15 @@ describe("pool price sdk", () => {
     expect(refusal(() => checkPoolMint(SPL_TOKEN_PROGRAM_ID, fx("pool-mint-freeze")))).toBe("PoolMintAuthorityLive");
     const clmm = "CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK";
     expect(refusal(() => readCpmmPool(clmm, fx("pool-clmm-sol-usdc")))).toBe("ReaderWrongOwner");
+  });
+
+  test("the opening's four accounts come from the pool itself, and only a pool the kind reads gives them", () => {
+    const named = poolOpeningAccounts(CPMM_PROGRAM_ID, fx("pool-cpmm-sol-active"), null);
+    expect(named as string[] | null).toEqual(accounts().map((a) => a.address));
+    expect(poolOpeningAccounts(CPMM_PROGRAM_ID, fx("pool-cpmm-usdc"), null)).toBeNull();
+    expect(
+      poolOpeningAccounts("CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK", fx("pool-clmm-sol-usdc"), null),
+    ).toBeNull();
   });
 
   test("a far target opens with the gap cap; each check refuses with the program's error", () => {
