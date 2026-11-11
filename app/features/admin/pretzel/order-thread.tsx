@@ -2,20 +2,22 @@
  * Purpose: one order's thread: what the partner asked, what the chef answered, the tools it used (by name, with the
  *          input folded away) and Pretzel's own notes (a turn that failed, a sign-in the chef needs). While the chef
  *          works the page renders itself again every two seconds from the server (no read route in the browser); a new
- *          message is refused while a turn runs. Closing an order keeps its thread and archives it.
- * Version: 0.1.0
- * Sprint:  Pretzel F2 (2026-11-02)
+ *          message is refused while a turn runs. Closing an order keeps its thread and archives it. What the page
+ *          passes as children (F3: the order's artifacts) shows between the thread and the reply. From F5 the header
+ *          names the order's chef; a Codex order shows only what the hub's checks cost, the plan pays the rest.
+ * Version: 0.3.0
+ * Sprint:  Pretzel F2 (2026-11-02), F3 (2026-11-03), F5 (2026-11-03)
  */
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { TextArea, WriteResult } from "../discord/form-bits";
-import { ORDERS, ROLE_NAMES, when } from "./chef-copy";
+import { CHEF_NAMES, ORDERS, ROLE_NAMES, when } from "./chef-copy";
 import type { Message, OrderDetail } from "./chef-schemas";
 import { usd } from "./copy";
 import { usePretzelWrite } from "./use-write";
@@ -45,7 +47,7 @@ function Bubble({ m }: { m: Message }) {
   );
 }
 
-export function OrderThread({ detail }: { detail: OrderDetail }) {
+export function OrderThread({ detail, children }: { detail: OrderDetail; children?: ReactNode }) {
   const { order, messages } = detail;
   const router = useRouter();
   const { state, send } = usePretzelWrite();
@@ -69,7 +71,11 @@ export function OrderThread({ detail }: { detail: OrderDetail }) {
       <header className="space-y-1">
         <h2 className="m-0 text-xl font-semibold">{order.title}</h2>
         <p className="m-0 text-xs text-muted">
-          {`${order.status === "closed" ? "Closed" : order.busy ? ORDERS.busy : "Open"} · ${order.model ?? "model not known yet"} · ${usd(order.costUsd)} reported by Claude Code`}
+          {`${order.status === "closed" ? "Closed" : order.busy ? ORDERS.busy : "Open"} · ${CHEF_NAMES[order.chef]} · ${
+            order.chef === "codex"
+              ? `on your ChatGPT plan · ${usd(order.costUsd)} of hub checks`
+              : `${order.model ?? "model not known yet"} · ${usd(order.costUsd)} reported by Claude Code`
+          }`}
         </p>
       </header>
       <Card as="section" aria-label="Thread" className="space-y-2 p-4" data-testid="order-thread">
@@ -82,6 +88,7 @@ export function OrderThread({ detail }: { detail: OrderDetail }) {
           </p>
         ) : null}
       </Card>
+      {children}
       {open ? (
         <form onSubmit={submit} className="space-y-2">
           <label htmlFor="order-reply" className="text-sm font-medium">
