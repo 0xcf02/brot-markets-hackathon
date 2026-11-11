@@ -4,7 +4,7 @@
  *          one line on top of the page. Baked's line is a pure function of the overview, in a fixed order of urgency
  *          (the oven off, the guard close to its line, investors waiting on a Croissant, hot leads, the leakiest step,
  *          else today's count), so the same numbers always say the same thing and the test can hold it.
- * Version: 0.1.0
+ * Version: 0.2.0 (2026-11-03: "Asked" split into Deck and Croissant)
  * Sprint:  Vitrine, the outreach dashboard (2026-11-02)
  */
 import type { Overview, StepName } from "./schemas";
@@ -34,16 +34,17 @@ export const UNAVAILABLE = {
   rejected: "Vitrine refused the request.",
 } as const;
 
-/** The conveyor: each step a loaf a little more baked, from dough (0) to the table (7). */
+/** The conveyor: each step a loaf a little more baked, from dough (0) to the table (8). */
 export const STEP: Record<StepName, { label: string; note: string; bake: number }> = {
   sent: { label: "Sent", note: "left our outbox", bake: 0 },
   delivered: { label: "Delivered", note: "reached an inbox", bake: 1 },
   opened: { label: "Opened", note: "the pixel loaded", bake: 2 },
   clicked: { label: "Clicked", note: "followed a link", bake: 3 },
   welcome: { label: "Visited", note: "landed on /welcome", bake: 4 },
-  asked: { label: "Asked", note: "asked for the Croissant", bake: 5 },
-  hot: { label: "Hot", note: "scored as hot", bake: 6 },
-  table: { label: "At the table", note: "in a call, or won", bake: 7 },
+  deck: { label: "Deck", note: "opened a deck", bake: 5 },
+  croissant: { label: "Croissant", note: "asked for the Croissant", bake: 6 },
+  hot: { label: "Hot", note: "scored as hot", bake: 7 },
+  table: { label: "At the table", note: "in a call, or won", bake: 8 },
 };
 
 const STAGE: Record<string, string> = {
