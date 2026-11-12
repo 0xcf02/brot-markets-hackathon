@@ -10,6 +10,7 @@
  * Sprint:  outside the roadmap (USDC on devnet, 2026-11-11). Needs the SBF build.
  */
 import { afterEach, describe, expect, test } from "bun:test";
+import { isFailedTransaction } from "@solana/kit-plugin-litesvm";
 import { createSolanaRpc, signTransactionMessageWithSigners } from "@solana/kit";
 
 import { prepareSponsorPrize, type PreparedSponsorPrize } from "@brot/sdk/tx";
@@ -63,7 +64,7 @@ describe("a USDC campaign's added prize", () => {
     expect(prepared.summary.unitsAtMost).toBe(units);
     const vaultBefore = await vaultUnits(w, campaign);
     const signed = await signTransactionMessageWithSigners(prepared.message);
-    expect(w.client.svm.sendTransaction(signed).toString()).not.toContain("err");
+    expect(isFailedTransaction(w.client.svm.sendTransaction(signed))).toBe(false);
     expect(await usdcOf(w, sponsor.address)).toBe(100n * USD);
     expect((await vaultUnits(w, campaign)) - vaultBefore).toBe(units);
     const c = readCampaign(w, campaign);

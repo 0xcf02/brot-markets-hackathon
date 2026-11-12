@@ -9,6 +9,7 @@
  * Sprint:  28 (the Turbo pool)
  */
 import { afterEach, describe, expect, test } from "bun:test";
+import { isFailedTransaction } from "@solana/kit-plugin-litesvm";
 import { createSolanaRpc, generateKeyPairSigner, signTransactionMessageWithSigners } from "@solana/kit";
 
 import { BrotRefusal, decodeCampaign, Side, turboOf, turboReturnEstimate, turboSurcharge } from "@brot/sdk/read";
@@ -131,7 +132,7 @@ describe("the SDK's Turbo", () => {
     expect(prepared.summary.lamportsAtMost).toBeGreaterThanOrEqual(amount + turbo);
     expect(prepared.simulation.events[0]?.data).toMatchObject({ turboAmount: turbo });
     const signed = await signTransactionMessageWithSigners(prepared.message);
-    expect(w.client.svm.sendTransaction(signed).toString()).not.toContain("err");
+    expect(isFailedTransaction(w.client.svm.sendTransaction(signed))).toBe(false);
     expect(readCampaign(w, campaign)).toMatchObject({ pool_no: amount, turbo_no: turbo });
   });
 

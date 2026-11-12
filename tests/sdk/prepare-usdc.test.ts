@@ -9,6 +9,7 @@
  */
 import { afterEach, describe, expect, test } from "bun:test";
 import { createSolanaRpc, signTransactionMessageWithSigners } from "@solana/kit";
+import { isFailedTransaction } from "@solana/kit-plugin-litesvm";
 
 import { ACCOUNT_LEN, Currency, ReaderKind, Side, TOKEN_ACCOUNT_LEN } from "@brot/sdk/read";
 import { prepareJoin, prepareOpenCampaign } from "@brot/sdk/tx";
@@ -39,7 +40,7 @@ async function opened(w: UsdcWorld) {
     await prepareOpenCampaign({ rpc: createSolanaRpc(rpc!.url), creator: w.creator, choice: choice(w) }),
   );
   const signed = await signTransactionMessageWithSigners(prepared.message);
-  expect(w.client.svm.sendTransaction(signed).toString()).not.toContain("err");
+  expect(isFailedTransaction(w.client.svm.sendTransaction(signed))).toBe(false);
   return prepared;
 }
 
@@ -89,7 +90,7 @@ describe("A-3 in USDC", () => {
     expect(joined.debit.usdc).toEqual({ mint: w.mint, amount: 40n * USD, turbo, units: 40n * USD + turbo });
     expect(joined.summary.lines[1]).toContain("on NO with 40 USDC");
     const signed = await signTransactionMessageWithSigners(joined.message);
-    expect(w.client.svm.sendTransaction(signed).toString()).not.toContain("err");
+    expect(isFailedTransaction(w.client.svm.sendTransaction(signed))).toBe(false);
     expect(await vaultUnits(w, campaign)).toBe(540n * USD + turbo);
     // The retry guard: the saved total no longer matches once the first join landed.
     const retry = await prepareJoin({

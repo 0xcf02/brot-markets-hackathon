@@ -10,6 +10,7 @@
  * Sprint:  26 (sponsorship by added prizes). Needs the SBF build.
  */
 import { afterEach, describe, expect, test } from "bun:test";
+import { isFailedTransaction } from "@solana/kit-plugin-litesvm";
 import { createSolanaRpc, signTransactionMessageWithSigners, type Instruction } from "@solana/kit";
 
 import { prepareSponsorPrize, type PreparedSponsorPrize } from "@brot/sdk/tx";
@@ -73,7 +74,7 @@ describe("an added prize is prepared, then signed", () => {
     }
     const signed = await signTransactionMessageWithSigners(prepared.message);
     expect(signed.messageBytes).toEqual(prepared.transaction.messageBytes);
-    expect(w.client.svm.sendTransaction(signed).toString()).not.toContain("err");
+    expect(isFailedTransaction(w.client.svm.sendTransaction(signed))).toBe(false);
     expect(readCampaign(w, campaign)).toMatchObject({ sponsor_prize_lamports: parts.pot, sponsors_open: 1 });
     expect(await readPrize(w, campaign, w.sponsor.address)).toMatchObject({ usd: 500n, brot_lamports: parts.brot });
     // A-9: the retry of a prize that landed is refused at the check, never charged twice.

@@ -9,6 +9,7 @@
  * Sprint:  37b (the co-creator opening, switched off)
  */
 import { afterEach, describe, expect, test } from "bun:test";
+import { isFailedTransaction } from "@solana/kit-plugin-litesvm";
 import {
   appendTransactionMessageInstructions,
   compileTransaction,
@@ -87,7 +88,7 @@ describe("a co-created opening", () => {
     );
     expect(review.summary.lines.join(" ")).toContain(`with co-creator ${co.address}, who signs too and takes 7000 bps`);
     const full = await signTransaction([co.keyPair], back);
-    expect(w.client.svm.sendTransaction(full).toString()).not.toContain("err");
+    expect(isFailedTransaction(w.client.svm.sendTransaction(full))).toBe(false);
     const stored = readCampaign(w, await P.campaignPda(prepared.id));
     expect(stored).toMatchObject({ currency: Currency.Usdc, co_creator: co.address, co_creator_share_bps: 7_000 });
     expect(stored.opening_paid_lamports).toBe(500n * USD);
