@@ -20,7 +20,7 @@ export type Loaded =
 
 const PAGE = 100;
 
-async function loadAll(): Promise<{ campaigns: Campaign[]; asOfSlot: string; chainTime: bigint }> {
+export async function loadAll(): Promise<{ campaigns: Campaign[]; asOfSlot: string; chainTime: bigint }> {
   const first = await api.listCampaigns({ limit: PAGE, offset: 0 });
   const campaigns = [...first.campaigns];
   for (let offset = campaigns.length; offset < first.total; offset += PAGE) {

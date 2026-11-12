@@ -32,7 +32,7 @@ export const PREFILL_KEYS = ["t", "template", "kind", "feed", "dir", "target", "
 export const LINK_DAYS = { min: 1, max: 9_999 } as const;
 export const linkDays = (n: number) => Math.min(LINK_DAYS.max, Math.max(LINK_DAYS.min, n));
 
-const KINDS: readonly KindName[] =["price", "burn", "lock", "pool", "stake", "curve"];
+const KINDS: readonly KindName[] = ["price", "burn", "lock", "pool", "stake", "curve", "average"];
 const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value)?.trim();
 
 /** A listed feed by its symbol ("BTC/USD", "btc") or its hex id, or `null`. */

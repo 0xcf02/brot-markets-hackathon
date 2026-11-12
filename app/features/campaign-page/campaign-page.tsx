@@ -137,7 +137,7 @@ export function CampaignPage({
     sponsors: (
       <SponsorPanel key="sponsors" data={data} read={sponsorRead} wallet={wallet} question={question} onSent={landed} />
     ),
-    cancel: <SideExtras key="cancel" data={data} wallet={wallet} onSent={landed} />,
+    cancel: <SideExtras key="cancel" data={data} proof={proof} wallet={wallet} onSent={landed} />,
     recheck: <RecheckPanel key="recheck" data={data} proof={proof} />,
     panel: taking ? (
       <CampaignEntry

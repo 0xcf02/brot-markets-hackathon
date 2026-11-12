@@ -34,11 +34,16 @@ export const poolPriceWithUnit = (stored: bigint, unit: PoolUnit) => `${poolPric
 export const poolAssetOf = (ticker: string | null, unit: PoolUnit) => `${ticker ?? "Token"}/${unit.quote}`;
 export const poolShift = (unit: PoolUnit) => unit.baseDecimals - unit.quoteDecimals;
 
+/** The unit back from a page's asset and shift (the decimals' difference is all a price needs); `null` without. */
+export function poolUnitOfAsset(shift: number, asset: string | null): PoolUnit | null {
+  const quote = asset?.split("/").at(-1);
+  if (quote !== "SOL" && quote !== "USDC") return null;
+  return shift >= 0 ? { quote, quoteDecimals: 0, baseDecimals: shift } : { quote, quoteDecimals: -shift, baseDecimals: 0 };
+}
+
 /** A stored price from that asset and shift: "0.0005 SOL"; without them, the raw Q32.32 number, marked as such. */
 export function poolValueText(value: bigint, shift: number, asset: string | null): string {
-  const quote = asset?.split("/").at(-1);
-  if (quote !== "SOL" && quote !== "USDC") return `${value.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",")} (Q32.32)`;
-  const unit: PoolUnit =
-    shift >= 0 ? { quote, quoteDecimals: 0, baseDecimals: shift } : { quote, quoteDecimals: -shift, baseDecimals: 0 };
+  const unit = poolUnitOfAsset(shift, asset);
+  if (!unit) return `${value.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",")} (Q32.32)`;
   return poolPriceWithUnit(value, unit);
 }
