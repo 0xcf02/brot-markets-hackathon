@@ -131,6 +131,23 @@ describe("icons route", () => {
     expect(seen.length).toBe(before);
   });
 
+  test("the token list (§7.4) takes the same way: forwarded whole, a query refused before the service", async () => {
+    const list = JSON.stringify({ builtAt: 1, floorUsd: 50_000, kindOpen: true, solUsd: 90, tokens: [] });
+    const { seen, base } = serveStub(
+      () => new Response(list, { headers: { "content-type": "application/json", etag: '"t1"' } }),
+    );
+    const handle = handlerFor(base);
+    const answer = await handle(new Request("http://127.0.0.1/api/v1/tokens"), "127.0.0.1");
+    expect(answer.status).toBe(200);
+    expect(await answer.text()).toBe(list);
+    expect(answer.headers.get("etag")).toBe('"t1"');
+    expect(seen.at(-1)!.path).toBe("/api/v1/tokens");
+    const before = seen.length;
+    expect((await handle(new Request("http://127.0.0.1/api/v1/tokens?q=BONK"), null)).status).toBe(400);
+    expect((await handle(new Request("http://127.0.0.1/api/v1/tokens/x"), null)).status).toBe(404);
+    expect(seen.length).toBe(before);
+  });
+
   test("off, unreachable or too large: the API's error shape", async () => {
     const off = await handlerFor(null)(new Request(`http://127.0.0.1/api/v1/icons/${MINT}`), null);
     expect([off.status, (await off.json()).error.code]).toEqual([503, "icons_unavailable"]);

@@ -6,9 +6,9 @@
  *          with its UTC moment and when entries close. Each slot shows its own messages; the help and the gaps are in the
  *          kind's own words and unit. A graduation campaign's target is not typed: its curve's threshold, read-only.
  *          Since Sprint 43 the accepted curve's or pool's token under its slot: icon, ticker and mint (TokenLabel); a
- *          pool-average campaign's direction, its target per token in its pool's quote, and the pool's facts.
- * Version: 0.4.0 (Sprint 43: the pool average; 0.3.1, the token's label; 0.3.0, the sixth kind; 0.2.0, the Sprint 19
- *          copy review)
+ *          pool-average campaign's direction, target per token in its pool's quote, the pool's facts, and (0.4.1, §7.4)
+ *          its token found by its ticker above the slot (PoolSearch).
+ * Version: 0.4.1 (the search; 0.4.0, the pool average; 0.3.1, the token's label; 0.3.0, the sixth kind; 0.2.0, S19)
  * Sprint:  19 (site: open a campaign); the sixth kind's site; 43
  */
 "use client";
@@ -17,6 +17,7 @@ import { useId } from "react";
 
 import { Card } from "@/components/ui/card";
 import type { SentencePart } from "../campaigns/sentence";
+import { PoolSearch } from "../token-search/pool-search";
 import { TokenLabel } from "../tokens/token-label";
 import type { TokenRef } from "../tokens/token-ref";
 import { BOX, KIND_WORDS, SLOTS } from "./copy";
@@ -85,6 +86,7 @@ export function DetailsSection(p: {
   const directed = isFeedKind(draft.kind) || draft.kind === "average";
   const below = draft.kind === "burn" || (directed && draft.direction === "below");
   const setDirection = (v: Draft["direction"]) => setDraft((d) => ({ ...d, direction: v }));
+  const setAccount = (account: string) => setDraft((d) => ({ ...d, account, target: "" }));
   const unit = draft.kind === "average" ? (p.pool?.unit ?? null) : null;
   const slotSaysWhy = p.slotRead.status === "read" && p.slotRead.state.state !== "ok";
   // The gaps in the kind's own words: "token mint", "DAMM v2 pool", "stake pool", "vote account" (S19).
@@ -117,12 +119,13 @@ export function DetailsSection(p: {
         </>
       ) : (
         <div className="space-y-1.5">
+          {draft.kind === "average" ? <PoolSearch onPick={setAccount} /> : null}
           <AccountSlot
             kind={draft.kind}
             value={draft.account}
             read={p.slotRead}
             names={p.names}
-            onChange={(account) => setDraft((d) => ({ ...d, account, target: "" }))}
+            onChange={setAccount}
             onCheckAgain={p.onCheckAgain}
           />
           {/* Sprint 43: the token the accepted account names, as soon as its mint is read (answer 5). */}

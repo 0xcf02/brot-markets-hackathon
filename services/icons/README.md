@@ -27,6 +27,23 @@ serves it. The public reaches it only as `GET /api/v1/icons/<mint>` through the 
 At most 2 fetches at a time and 60 a minute; fetches a visitor starts at most 20 a minute, 6 per client and 12 per network
 (the read API's salted keys of the address and of its /24 or /48, counted in memory for the minute). Over a limit: no icon for now, and the site draws its letter.
 
+## The token list (§7.4)
+
+With `ICONS_TOKENS=devnet` (or `mainnet`), the service also builds the list the opening form searches by ticker, at
+start and every `ICONS_TOKENS_MS` (an hour), and serves it whole as `GET /api/v1/tokens` (through the read API, as the
+icons): the browser filters it, so what a creator types is never sent.
+
+1. Every Raydium CPMM pool of the cluster quoted in wSOL or the config's USDC: one `getProgramAccounts` per quote mint
+   and side (offsets 168 and 200), each slice only the vaults and the mints; then each quote vault's eight bytes.
+   Measured on devnet on 2026-11-12 through the keyed RPC: 14,456 pools, 12,440 quoted in SOL or USDC, in about 2 s.
+2. The pools whose quote side reaches a tenth of the floor (slot 0) are read whole: the pool, its record, its token's
+   mint and metadata (about 280 on devnet; the pass took 29 s).
+3. Each is checked as the opening box checks it, in the program's order (`src/tokens/build.ts`): the kind's five
+   parameters, trading, the record, the mint, the floor, the age. A pool that fails keeps its error's name; the site
+   says why in a few words and never lets it be picked. The ticker only as `tickerOf` prints it; no name, no free
+   text. Activity: the record's last entry and how many entries the last day holds.
+4. The openable tokens' icons are warmed after each pass. A failed pass keeps the last list.
+
 ## Settings (environment only)
 
 | Variable                   | Meaning                                                                                                                                                             |
@@ -37,6 +54,9 @@ At most 2 fetches at a time and 60 a minute; fetches a visitor starts at most 20
 | `ICONS_IPFS_GATEWAY`       | Recommended `https://ipfs.filebase.io` (measured 1 s on 2026-11-09; Pinata 6 s, over the cap; `ipfs.io` and `dweb.link` answer 429). Unset: IPFS links have no icon |
 | `ICONS_ARWEAVE_GATEWAY`    | Recommended `https://arweave.net`. Unset: `ar://` links have no icon                                                                                                |
 | `ICONS_HIDDEN`             | A JSON array of mints whose icon is hidden, re-read every minute                                                                                                    |
+| `ICONS_RPC_URL_FILE`       | A systemd credential file holding `ICONS_RPC_URL`, read once (the v5 unit's way)                                                                                    |
+| `ICONS_TOKENS`             | `off` (default), `devnet` or `mainnet`: the token list of that cluster's CPMM pools                                                                                 |
+| `ICONS_TOKENS_MS`          | How often the token list is rebuilt; an hour by default                                                                                                             |
 | `ICONS_CAMPAIGNS_URL`      | The read API on loopback, to warm the campaigns' tokens; `off` by default                                                                                           |
 | `ICONS_PREFETCH_MS`        | How often it warms them; 10 minutes by default                                                                                                                      |
 | `ICONS_MAX_BYTES`          | The most bytes of pictures kept on disk; 256 MiB by default                                                                                                         |

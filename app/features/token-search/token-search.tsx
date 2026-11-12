@@ -3,9 +3,11 @@
  *          ticker, a name, or a pasted mint or pool address, and lists what matches as it is typed (an empty box shows
  *          the tab's list); a pool token picked shows whole (`TokenPicked`) with its pools, a Pyth feed picked shows
  *          as a price campaign (`FeedPicked`). The same combobox as the opening box's own search: arrows, Enter takes
- *          the highlighted asset or the first, Escape closes. The query stays in the browser.
- * Version: 0.2.0 (prototype; 0.2.0, the tabs and the Pyth feeds)
- * Sprint:  43 (finding a token by its ticker), prototype
+ *          the highlighted asset or the first, Escape closes. The query stays in the browser. Since 0.3.0 the
+ *          pool-average opening uses it over the live list (pool-search.tsx): its own tabs and words, and a pick hands
+ *          the token's deepest openable pool (or the pasted one) to the box instead of showing it here.
+ * Version: 0.3.0 (the live list's pick; 0.2.0, the tabs and the Pyth feeds)
+ * Sprint:  43 (finding a token by its ticker)
  */
 "use client";
 
@@ -22,7 +24,24 @@ import { TokenPicked } from "./token-picked";
 
 type Picked = { token: Token; pool: string } | { feed: Feed; perp: boolean };
 
-export function TokenSearch({ tokens, feeds, now }: { tokens: Token[]; feeds: Feed[]; now: number }) {
+type Words = { label: string; placeholder: string; help: string };
+
+export function TokenSearch({
+  tokens,
+  feeds,
+  now,
+  tabIds = TAB_IDS,
+  words = SEARCH,
+  onPickPool,
+}: {
+  tokens: Token[];
+  feeds: Feed[];
+  now: number;
+  tabIds?: readonly TabId[];
+  words?: Words;
+  /** The live list: a pick hands the pool to the caller, and the box clears for another search. */
+  onPickPool?: (pool: string, token: Token) => void;
+}) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState<TabId>("all");
@@ -33,11 +52,18 @@ export function TokenSearch({ tokens, feeds, now }: { tokens: Token[]; feeds: Fe
   const found = useMemo(() => findAssets(tokens, feeds, tab, query, now), [tokens, feeds, tab, query, now]);
   const tabs = useMemo(() => {
     const assets = [...feeds, ...tokens];
-    return TAB_IDS.map((t) => ({ id: t, label: `${TABS[t].label} ${tabCount(assets, t, now)}` }));
-  }, [tokens, feeds, now]);
+    return tabIds.map((t) => ({ id: t, label: `${TABS[t].label} ${tabCount(assets, t, now)}` }));
+  }, [tokens, feeds, now, tabIds]);
   const items = found.hits;
 
   const pick = (a: Asset) => {
+    if (onPickPool && a.type === "pool") {
+      onPickPool(a.pools.some((p) => p.address === found.pool) ? found.pool! : a.pools[0].address, a);
+      setQuery("");
+      setOpen(false);
+      setActive(-1);
+      return;
+    }
     if (a.type === "feed") setPicked({ feed: a, perp: tab === "perp" });
     // A pasted pool picks that pool; otherwise the token's deepest.
     else
@@ -67,7 +93,7 @@ export function TokenSearch({ tokens, feeds, now }: { tokens: Token[]; feeds: Fe
         onChange={(t) => (setTab(t as TabId), setActive(-1), setOpen(true), input.current?.focus())}
       />
       <label htmlFor={`${id}-q`} className="op-label mt-2">
-        {SEARCH.label}
+        {words.label}
       </label>
       <div className="op-qbox mt-1.5">
         <Search className="size-4" aria-hidden="true" />
@@ -84,7 +110,7 @@ export function TokenSearch({ tokens, feeds, now }: { tokens: Token[]; feeds: Fe
           autoComplete="off"
           spellCheck={false}
           value={query}
-          placeholder={SEARCH.placeholder}
+          placeholder={words.placeholder}
           onChange={(e) => (setQuery(e.target.value), setOpen(true), setActive(-1))}
           onFocus={() => setOpen(true)}
           onClick={() => setOpen(true)}
@@ -100,11 +126,20 @@ export function TokenSearch({ tokens, feeds, now }: { tokens: Token[]; feeds: Fe
           }}
         />
         {open ? (
-          <TokenList id={id} found={found} tab={tab} now={now} active={active} onPick={pick} onActive={setActive} />
+          <TokenList
+            id={id}
+            found={found}
+            tab={tab}
+            now={now}
+            active={active}
+            onPick={pick}
+            onActive={setActive}
+            live={onPickPool !== undefined}
+          />
         ) : null}
       </div>
       <p id={`${id}-help`} className="help mt-1.5">
-        {SEARCH.help}
+        {words.help}
       </p>
       <p className="sr-only" aria-live="polite">
         {query ? SEARCH.results(found.hits.length) : ""}

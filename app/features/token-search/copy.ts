@@ -1,7 +1,8 @@
 /**
  * Purpose: the words of the token search (Sprint 43 §7.4), in one place: the label, the help, the groups, the
  *          warning when several tokens print one ticker, the picked token's pools, and the prototype's own banner.
- * Version: 0.2.0 (prototype; 0.2.0, the tabs and the Pyth feeds)
+ *          Since 0.3.0, the live list's own words (LIVE): the search inside the pool-average opening.
+ * Version: 0.3.0 (the live list; 0.2.0, the tabs and the Pyth feeds)
  * Sprint:  43 (finding a token by its ticker), prototype
  */
 import { FLOOR_USD, usdShort } from "./model";
@@ -26,6 +27,21 @@ export const SEARCH = {
   sameTicker: (n: number, ticker: string) => `${n} tokens use $${ticker}`,
   liquidity: "liquidity",
   results: (n: number) => (n === 0 ? "No token found" : n === 1 ? "1 token found" : `${n} tokens found`),
+};
+
+/** The live list in the pool-average opening: tickers and addresses only (no names), activity from the records. */
+export const LIVE = {
+  label: "Find the token",
+  placeholder: "Search a ticker, or paste a mint or pool address",
+  help: "Anyone can copy a ticker and a logo. Pick by the mint address, the token's only identity. Picking fills the pool below.",
+  loading: "Loading the tokens…",
+  failed: "The token list could not be loaded. Paste the pool's address below.",
+  closed: "Pool-average campaigns are not open yet: the list shows what could be opened once they are.",
+  swaps24: (n: number) => (n === 1 ? "1 swap recorded in 24h" : `${n} swaps recorded in 24h`),
+  shallowHead: "Can't be opened yet",
+  trending:
+    "Tokens whose pool recorded a swap in the last 24 hours, most first. Read from the pools' own records; a token's creator can swap with their own wallets to climb this list.",
+  built: (minutes: number) => (minutes < 1 ? "List updated just now." : `List updated ${minutes} min ago.`),
 };
 
 export const PICKED = {
