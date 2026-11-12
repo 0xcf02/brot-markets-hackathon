@@ -4,14 +4,14 @@
  *          the transaction, never from what was typed into the search: the value now and "if resolved now", the rule in
  *          the campaign page's words, the money, the creator notice and the list card (preview-parts.ts) as it will
  *          look with no entry yet. A curve is named by its token's ticker, as every page names it.
- * Version: 0.3.0 (Sprint 43: the pool average, its target per token; 0.2.3, Sprint 24's review: the chosen tier's split and share; 0.2.2, the curve's name)
+ * Version: 0.3.1 (the /open redesign: the short rule and the money cells; 0.3.0, Sprint 43: the pool average, its target per token; 0.2.3, Sprint 24's review: the chosen tier's split and share; 0.2.2, the curve's name)
  * Sprint:  19 (site: open a campaign); the sixth kind's site; 43
  */
 import { Direction, entriesCloseAt, formatUtc } from "@brot/sdk/read";
 
 import { sentenceOf } from "../campaigns/sentence";
 import type { Card } from "../campaigns/model";
-import { ruleText } from "../campaign-page/copy";
+import { ruleShort, ruleText } from "../campaign-page/copy";
 import { valueText } from "../campaign-page/format";
 import { ifResolvedNow, type AccountState } from "./account-check";
 import { PREVIEW } from "./copy";
@@ -34,6 +34,10 @@ export type PreviewFacts = {
   /** The value read now and the target, as the page writes them; and what a read now would record. */
   now: { name: string; value: string | null; target: string | null; below: boolean; ifNow: "YES" | "NO" | null };
   rule: string;
+  /** The redesign (2026-11-12): the rule in one line, as the campaign page says it; the whole rule in its bubble. */
+  ruleShort: string;
+  /** The redesign: the money in three cells (the prize in US$ once a tier is chosen, Brot's cut, the creator's share). */
+  cells: { prize: string | null; feePct: string; sharePct: string | null };
   account: { address: string; label: string } | null;
   deadlineAt: bigint | null;
   entriesClose: bigint | null;
@@ -52,7 +56,6 @@ export type PreviewFacts = {
 
 export type { PreviewInputs } from "./preview-input";
 export { partsOf, sentenceInput } from "./preview-input";
-
 
 function valueNow(a: PreviewInputs): { value: bigint | null; text: string | null; price: PriceReading | null } {
   const price = isFeedKind(a.draft.kind) ? priceReading(a.world, a.draft.feedHex) : null;
@@ -103,8 +106,9 @@ export function previewFacts(a: PreviewInputs): PreviewFacts {
   const account = input.metricAccount
     ? {
         address: input.metricAccount,
-        label:
-          isFeedKind(draft.kind) ? PREVIEW.priceAccount(feed?.symbol ?? "") : PREVIEW.accountOf(named ?? null, t.owner),
+        label: isFeedKind(draft.kind)
+          ? PREVIEW.priceAccount(feed?.symbol ?? "")
+          : PREVIEW.accountOf(named ?? null, t.owner),
       }
     : null;
   const config = world?.config;
@@ -123,6 +127,19 @@ export function previewFacts(a: PreviewInputs): PreviewFacts {
     ...(q && !draft.credit ? [PREVIEW.most(exactSol(q.maxLamports))] : []),
     MONEY.onEntries(pct(config?.params.feeBps ?? 1_000), pct(terms?.creatorShareBps ?? 100)),
   ];
+  const tierUsd = /^\d+$/.test(draft.usd) ? BigInt(draft.usd) : null;
+  const prizeUsd = split?.prize ?? (tierUsd !== null && terms ? usdSplit(tierUsd, terms.prizeBps).prize : null);
+  const ruleTerms = {
+    kind: draft.kind,
+    // A curve's own name already holds a reviewed one; the other kinds put a reviewed name before the address.
+    name: isFeedKind(draft.kind)
+      ? (feed?.symbol ?? PREVIEW.gaps.asset)
+      : ((draft.kind === "curve" ? shown : (named ?? shown)) ?? PREVIEW.gaps.account),
+    target: targetText ?? PREVIEW.gaps.target,
+    below,
+    deadline: deadlineAt === null ? PREVIEW.gaps.deadline : formatUtc(deadlineAt),
+    epoch: draft.epoch || PREVIEW.gaps.epoch,
+  };
   const args = check?.args ?? null;
   const card: Card | null = args
     ? cardOf({
@@ -154,18 +171,13 @@ export function previewFacts(a: PreviewInputs): PreviewFacts {
         value: now.value,
       }),
     },
-    rule: ruleText({
-      kind: draft.kind,
-      // A curve's own name already holds a reviewed one; the other kinds put a reviewed name before the address.
-      name:
-        isFeedKind(draft.kind)
-          ? (feed?.symbol ?? PREVIEW.gaps.asset)
-          : ((draft.kind === "curve" ? shown : (named ?? shown)) ?? PREVIEW.gaps.account),
-      target: targetText ?? PREVIEW.gaps.target,
-      below,
-      deadline: deadlineAt === null ? PREVIEW.gaps.deadline : formatUtc(deadlineAt),
-      epoch: draft.epoch || PREVIEW.gaps.epoch,
-    }),
+    rule: ruleText(ruleTerms),
+    ruleShort: ruleShort(ruleTerms),
+    cells: {
+      prize: draft.credit ? "US$0" : prizeUsd,
+      feePct: pct(config?.params.feeBps ?? 1_000),
+      sharePct: terms ? pct(terms.creatorShareBps) : null,
+    },
     account,
     deadlineAt,
     entriesClose,

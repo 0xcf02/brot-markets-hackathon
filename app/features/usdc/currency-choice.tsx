@@ -3,13 +3,16 @@
  *          is on, so with it off the box opens in SOL as before and no USDC word is on screen. Since 2026-11-11 a
  *          Levain credit opening offers it too (the program takes either; the founders' decision 3 of the USDC devnet
  *          work): free, so test USDC is needed only to enter.
- * Version: 0.1.0 (a credit in USDC; 0.0.1, Sprint 37b)
- * Sprint:  37b (the site in USDC, switched off); USDC on devnet
+ *          Since the founder's redesign of /open (2026-11-12) a two-way switch, its note in an "i".
+ * Version: 0.2.0 (the redesign; 0.1.0, a credit in USDC; 0.0.1, Sprint 37b)
+ * Sprint:  37b (the site in USDC, switched off); USDC on devnet; outside the roadmap, 2026-11-12
  */
 "use client";
 
 import type { GlobalConfig } from "@brot/sdk/read";
 
+import { InfoTip } from "@/components/ui/info-tip";
+import { SHORT } from "@/features/open-campaign/copy-short";
 import type { Draft } from "@/features/open-campaign/draft";
 import { CURRENCY } from "./copy-usdc";
 import { usdcOn } from "./switches";
@@ -29,17 +32,23 @@ export function CurrencyChoice({
 }) {
   const options = currencyOptions(config);
   if (options.length < 2) return null;
-  const note = draft.currency === "usdc" ? (draft.credit ? CURRENCY.usdcCreditNote : CURRENCY.usdcNote) : CURRENCY.solNote;
+  const note =
+    draft.currency === "usdc" ? (draft.credit ? CURRENCY.usdcCreditNote : CURRENCY.usdcNote) : CURRENCY.solNote;
+  // The opening box's redesign (2026-11-12): a two-way switch, "Pot in SOL | USDC", its note in the "i".
   return (
-    <fieldset className="space-y-1 text-sm" data-testid="currency-choice">
-      <legend className="text-xs font-semibold text-muted">{CURRENCY.legend}</legend>
-      <div className="flex gap-3">
+    <fieldset className="flex flex-wrap items-center gap-2 text-sm" data-testid="currency-choice">
+      <legend className="sr-only">{CURRENCY.legend}</legend>
+      <span aria-hidden="true" className="text-xs text-muted">
+        {SHORT.potIn}
+      </span>
+      <div className="op2-seg">
         {options.map((c) => (
-          <label key={c} className="flex items-center gap-1.5">
+          <label key={c} className={draft.currency === c ? "on" : undefined}>
             <input
               type="radio"
               name="currency"
               value={c}
+              className="sr-only"
               checked={draft.currency === c}
               onChange={() => setDraft((d) => ({ ...d, currency: c }))}
             />
@@ -47,7 +56,7 @@ export function CurrencyChoice({
           </label>
         ))}
       </div>
-      <p className="m-0 text-xs text-muted">{note}</p>
+      <InfoTip label={SHORT.about(CURRENCY.legend.toLowerCase())}>{note}</InfoTip>
     </fieldset>
   );
 }

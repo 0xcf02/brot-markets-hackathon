@@ -5,7 +5,8 @@
  *          the draft on screen. Nothing here signs: the review and the signature are use-open-flow.ts's, behind the
  *          SDK's preparation (A-3). The total is "–" until the opening is priced. With a Levain credit (2026-11-05)
  *          the same place and bar stay, and the button leads to the credit's own button in Cost.
- * Version: 0.2.1 (the credit opening keeps the button and its reasons on screen; 0.2.0, the Sprint 19 reviews)
+ * Version: 0.2.2 (the redesign: no "finish the items" line under a disabled button; 0.2.1, the credit opening keeps
+ *          the button and its reasons on screen; 0.2.0, the Sprint 19 reviews)
  * Sprint:  19 (site: open a campaign); outside the roadmap, 2026-11-05
  */
 "use client";
@@ -84,7 +85,8 @@ export function OpenAction(p: {
       ) : null}
       {/* On a phone the sticky bar carries the button: one button on screen at a time. */}
       <div className="max-[860px]:hidden">{button}</div>
-      <p className="text-xs text-muted">{ok ? ACTION.ready : ACTION.wait}</p>
+      {/* The founder's redesign (2026-11-12): the disabled button already says what is missing. */}
+      {ok ? <p className="text-xs text-muted">{ACTION.ready}</p> : null}
     </div>
   );
 }

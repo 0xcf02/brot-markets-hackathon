@@ -7,7 +7,7 @@
  *          pool-average opening uses it over the live list (pool-search.tsx): its own tabs and words, and a pick hands
  *          the token's deepest openable pool (or the pasted one) to the box instead of showing it here. Since 0.4.0 the
  *          box's first search (asset-search.tsx) hands a picked feed to its caller as well.
- * Version: 0.4.0 (a feed's pick handed over; 0.3.0, the live list's pick; 0.2.0, the tabs and the Pyth feeds)
+ * Version: 0.4.1 (the help in an "i" for the opening box; 0.4.0, a feed's pick handed over; 0.3.0, the live list's pick; 0.2.0, the tabs and the Pyth feeds)
  * Sprint:  43 (finding a token by its ticker)
  */
 "use client";
@@ -15,6 +15,7 @@
 import { Search } from "lucide-react";
 import { useId, useMemo, useRef, useState } from "react";
 
+import { InfoTip } from "@/components/ui/info-tip";
 import { Tabs } from "@/components/ui/tabs";
 import { SEARCH, TABS } from "./copy";
 import { FeedPicked } from "./feed-picked";
@@ -35,12 +36,15 @@ export function TokenSearch({
   words = SEARCH,
   onPickPool,
   onPickFeed,
+  compact = false,
 }: {
   tokens: Token[];
   feeds: Feed[];
   now: number;
   tabIds?: readonly TabId[];
   words?: Words;
+  /** The opening box's redesign (2026-11-12): the help in the label's "i" instead of a line under the box. */
+  compact?: boolean;
   /** The live list: a pick hands the pool to the caller, and the box clears for another search. */
   onPickPool?: (pool: string, token: Token) => void;
   /** The opening box: a feed's pick goes to the caller too. */
@@ -97,9 +101,13 @@ export function TokenSearch({
         label={SEARCH.tabsLabel}
         onChange={(t) => (setTab(t as TabId), setActive(-1), setOpen(true), input.current?.focus())}
       />
-      <label htmlFor={`${id}-q`} className="op-label mt-2">
-        {words.label}
-      </label>
+      {/* The opening box's redesign (2026-11-12): the help one tap away, in the label's "i". */}
+      <span className="mt-2 flex items-center gap-1.5">
+        <label htmlFor={`${id}-q`} className="op-label">
+          {words.label}
+        </label>
+        {compact ? <InfoTip label={`About ${words.label.toLowerCase()}`}>{words.help}</InfoTip> : null}
+      </span>
       <div className="op-qbox mt-1.5">
         <Search className="size-4" aria-hidden="true" />
         <input
@@ -143,7 +151,7 @@ export function TokenSearch({
           />
         ) : null}
       </div>
-      <p id={`${id}-help`} className="help mt-1.5">
+      <p id={`${id}-help`} className={compact ? "sr-only" : "help mt-1.5"}>
         {words.help}
       </p>
       <p className="sr-only" aria-live="polite">
