@@ -47,14 +47,14 @@ export const PROTOTYPE = {
   sample: (captured: string, pools: number) =>
     `Sample, not live: ${pools.toLocaleString("en-US")} Raydium CPMM pools in SOL or USDC from Raydium's public pool list, captured ${captured}. Tickers and names come from that list here; the real search reads them from each token's metadata on-chain.`,
   mainnet:
-    "These are mainnet tokens: the explorer links point at the site's own cluster, and the icons appear only when the icon service reads mainnet.",
+    "These are mainnet tokens, and nothing is opened from this page: the explorer links point at the site's own cluster, and the icons appear only when the icon service reads mainnet.",
 };
 
 export const TABS: Record<TabId, { label: string; note: string }> = {
   all: { label: "All", note: "" },
   trending: {
     label: "Most active",
-    note: `Pools that swapped at least ${usdShort(TRENDING_MIN_USD)} in the last 24 hours, most first. Read from the pools; a token's own creator can swap with himself to climb this list.`,
+    note: `Pools that swapped at least ${usdShort(TRENDING_MIN_USD)} in the last 24 hours, most first. Read from the pools; a token's own creator can swap with their own wallets to climb this list.`,
   },
   new: { label: "New", note: `Pools opened in the last ${NEW_DAYS} days, newest first. Read from the pools.` },
   meme: {
