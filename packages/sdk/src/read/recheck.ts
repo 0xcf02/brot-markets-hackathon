@@ -25,7 +25,9 @@
  */
 import { address, type Address } from "@solana/kit";
 
-import { decodeCampaign, type Campaign } from "./accounts";
+import { decodeCampaign, decodePoolWindow, type Campaign } from "./accounts";
+import { poolMedian, windowStateOf } from "./chain/pool-window";
+import { poolWindowAddress } from "./pdas";
 import { bytesToHex } from "./bytes";
 import { Outcome, ReaderKind, VoidReason } from "./constants";
 import { readLockedLiquidity, readMint, readStakePool } from "./chain/accounts";
@@ -59,6 +61,9 @@ const STALE =
 
 const result = (c: Campaign, at: Address, chain: ChainTime) =>
   ({ campaign: at, kind: c.kind, outcome: c.outcome, recorded: c.observedValue, asOf: chain }) as const;
+
+/** Sprint 43: a pool-price campaign's window account is closed once the campaign is settled. */
+const CLOSED_WINDOW = "the window account is closed (after settlement): the median is in the CampaignResolved event";
 
 /** `read()`, or `null` when the account no longer reads as the kind expects. */
 function attempt<T>(read: () => T): T | null {
@@ -126,6 +131,14 @@ export async function recheck(campaign: Address | string, rpcUrl: string, search
       const note = `day ${day.day} counts ${day.count}, copied by Brot's mirror (mainnet time ${day.observedUnix})`;
       return { ...compare(BigInt(day.count), "count", note), consistent: met === (c.outcome === Outcome.Yes) };
     }
+    case ReaderKind.PoolPriceAverage: {
+      const window = await poolWindowAddress(at);
+      const found = await fetchRaw(rpc, window);
+      const state = found ? attempt(() => windowStateOf(decodePoolWindow(found))) : null;
+      const median = state ? poolMedian(state) : null;
+      const note = state ? "the median of the 11 averages Brot's copy of the pool's record holds" : CLOSED_WINDOW;
+      return compare(median, "median", note, window);
+    }
     case ReaderKind.StakePoolTvlAtLeast: {
       const pool = read ? attempt(() => readStakePool(read.owner, read.data)) : null;
       if (pool && pool.lastUpdateEpoch === c.epoch) {
@@ -133,8 +146,11 @@ export async function recheck(campaign: Address | string, rpcUrl: string, search
       }
       return compare(null, "last_epoch_total_lamports", "the pool has written a later epoch's snapshot, or is gone");
     }
+    // The closing-price kind (catalogue V3) is re-read as the price kind is: the update the resolution event names.
+    case ReaderKind.PriceAtClose:
     case ReaderKind.PriceTouch: {
-      const found = await searchResolvedEvent(rpc, at, { ...search, publishTime: c.publishTime });
+      const publishTime = c.kind === ReaderKind.PriceTouch ? c.publishTime : undefined;
+      const found = await searchResolvedEvent(rpc, at, { ...search, publishTime });
       if (found.incomplete) return compare(null, "price", `incomplete: ${found.incomplete}; no older event is used`);
       const event = found.found;
       if (!event)

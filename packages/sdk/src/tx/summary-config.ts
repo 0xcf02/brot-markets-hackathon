@@ -2,14 +2,16 @@
  * Purpose: what the summary says for the config's sections (Sprint 23, V5-PROGRAM-SPEC section 3.2): every value an
  *          admin signs in `admin_initialize_config`, `admin_set_creation_params` and the six section setters, in words,
  *          so the admin sees the whole section the call replaces.
- * Version: 0.0.5 (2026-10-26: what Sprint 25 made act, and `max_open_campaigns` an alert threshold, no limit;
+ * Version: 0.0.6 (Sprint 43: the eighth kind's name; the kind parameters' words in ./summary-kind-params.ts;
+ *          0.0.5, 2026-10-26: what Sprint 25 made act, and `max_open_campaigns` an alert threshold, no limit;
  *          0.0.4, Sprint 24: the tiers, the schedule, the switches and the minimum entry in US$ are read by every
  *          opening; 0.0.3, Sprint 23's scaffold: the credits ceiling, and the features by name)
- * Sprint:  23 (v5 foundations; `paramsText` moved here from ./summary-other.ts); 24
+ * Sprint:  23 (v5 foundations; `paramsText` moved here from ./summary-other.ts); 24; 43
  *
  * Since Sprint 24 every opening reads the tier it names, the schedule, the switches and the minimum entry in US$;
- * since Sprint 25 the house share and kinds, the credits ceiling, the CREDITS and HOUSE features and two roles act.
- * The rest of the limits, the voucher authority, the kind parameters, `min_entry_lamports` and, since 2026-10-26,
+ * since Sprint 25 the house share and kinds, the credits ceiling, the CREDITS and HOUSE features and two roles act;
+ * since Sprint 43 the pool-price kind reads kind parameters 0 to 4 (./summary-kind-params.ts).
+ * The rest of the limits, the voucher authority, `min_entry_lamports` and, since 2026-10-26,
  * `max_open_campaigns` (the keeper's alert threshold) are read by no rule: the texts say so, so no admin believes a
  * value acts that does not, or that one does not act that does.
  */
@@ -76,6 +78,8 @@ const KINDS = [
   "StakeAtLeast",
   "DbcGraduated",
   "CheckinMirror",
+  "PoolPriceAverage",
+  "PriceAtClose",
 ];
 
 /** The kinds of a bitmask, one bit per `ReaderKind`, and any bit past them by number, which the program refuses. */
@@ -185,9 +189,4 @@ export function switchesText(s: Switches): string {
   return `kinds that may open: ${kindsText(s.kindsEnabled)}, read by every opening after it; features on: ${featuresText(s.featuresEnabled)}; CREDITS and HOUSE act, the others with their instructions`;
 }
 
-/** The eight kind parameters, 0 off; no reader reads them yet. */
-export function kindParamsText(k: { slots: readonly bigint[] }): string {
-  const set = k.slots.map((v, i) => [i, v] as const).filter(([, v]) => v !== 0n);
-  const text = set.length === 0 ? "all off" : set.map(([i, v]) => `slot ${i} ${v}`).join(", ");
-  return `${text}; no reader reads them yet`;
-}
+export { kindParamsText } from "./summary-kind-params";

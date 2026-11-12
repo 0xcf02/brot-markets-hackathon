@@ -104,4 +104,8 @@ export const TARGET_FORMAT: Record<TargetUnit, readonly [string, string]> = {
   ],
   raw: ["Write the target as a whole number, with no decimals.", "Check the target"],
   sol: ["Write the target in SOL with a dot for decimals: at most 4 of them.", "Check the target"],
+  quote: [
+    "Write the price per token with a dot for decimals: at most 4 significant digits below 1, 2 decimals from 1 up.",
+    "Check the target",
+  ],
 };

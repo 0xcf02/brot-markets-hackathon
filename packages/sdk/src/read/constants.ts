@@ -2,9 +2,10 @@
  * Purpose: the program's address and the constants compiled into it that a client needs: seeds, other
  *          programs, code ceilings, price and reader bounds, account sizes, and the enums. Mirrors
  *          programs/brot-markets/src/constants.rs; tests/sdk/contract-source.test.ts compares the two.
- * Version: 0.3.0 (Sprint 23: the v2 sizes, a layout version per type, the v5 event authority, the sections' bounds;
- *          the scaffold's accounts, seeds and features, ./constants-v5.ts)
- * Sprint:  05 (SDK); the sixth kind (`DbcGraduated`); the scaffold of Sprints 14–15 (2026-10-13); 23 (v5)
+ * Version: 0.3.1 (Sprint 43: the eighth kind's bit, the pool window's seed; the account tables moved to
+ *          ./constants-accounts.ts; 0.3.0, Sprint 23: the v2 sizes, a layout version per type, the v5 event authority,
+ *          the sections' bounds; the scaffold's accounts, seeds and features, ./constants-v5.ts)
+ * Sprint:  05 (SDK); the sixth kind (`DbcGraduated`); the scaffold of Sprints 14–15 (2026-10-13); 23 (v5); 43
  *
  * The program address is read from the IDL, which shank-cli writes from `declare_id!` (Sprint 00's carried item:
  * "the SDK takes the program address from the IDL"). The `drill` time constants are in ./math/schedule.ts.
@@ -12,8 +13,11 @@
 import { address, type Address } from "@solana/kit";
 
 import idl from "../idl/brot_markets.json";
-import { ACCOUNT_LEN_V5, ACCOUNT_TAG_V5, LAYOUT_VERSION_V5, SECTION_LIMITS_V5, SEEDS_V5 } from "./constants-v5";
+import { SEEDS_POOL } from "./constants-pool";
+import { SECTION_LIMITS_V5, SEEDS_V5 } from "./constants-v5";
 export * from "./constants-v5";
+export * from "./constants-pool";
+export * from "./constants-accounts";
 
 export {
   ConfigChange,
@@ -29,6 +33,7 @@ export {
   Status,
   VoidReason,
 } from "../idl/generated/types";
+import { ReaderKind as KindByte } from "../idl/generated/types";
 
 /** The Brot Markets program, from the IDL's `metadata.address`. */
 export const PROGRAM_ID: Address = address(idl.metadata.address);
@@ -50,6 +55,8 @@ export const SEEDS = {
   vaultToken: "vault_token",
   feeVaultToken: "fee_vault_token",
   escrow: "escrow",
+  // Sprint 43: Brot's copy of a pool-price campaign's pool record, `["pool_window", campaign]`.
+  ...SEEDS_POOL,
 } as const;
 
 /** The PDA that signs the program's self-CPI events, and its bump (constants.rs, checked by a test). */
@@ -133,8 +140,8 @@ export const SECTION_LIMITS = {
   turboFeeBpsMax: 5_000,
   voucherValidity: { min: 86_400, max: 31_536_000 },
   houseShareBpsMax: 200,
-  /** The bits `house_kinds` and `kinds_enabled` may set: one per `ReaderKind`, the seven kinds. */
-  knownKindBits: 0b111_1111,
+  /** The bits `house_kinds` and `kinds_enabled` may set: one per `ReaderKind`, the nine kinds (catalogue V3: bit 8). */
+  knownKindBits: 0b1_1111_1111,
 } as const;
 
 /** The sentence template a campaign is rendered with (D-j); the program sets it. */
@@ -174,26 +181,6 @@ export const EPOCH_START_SLOW_SLOT_MS = 500n;
 /** The smallest curve threshold a graduation campaign may name, in lamports: 85 SOL; 1 SOL in a `drill` build. */
 export const DBC_MIN_GRADUATION_LAMPORTS = { real: 85_000_000_000n, drill: 1_000_000_000n } as const;
 
-/**
- * Account sizes and type tags (state/*.rs; pinned by programs/brot-markets/tests/layout.rs). Sprint 23: the v2
- * sizes of V5-PROGRAM-SPEC section 3.1. `GlobalConfig` and `Campaign` share 1,024 bytes, so a listing filtered by
- * size alone also returns the config: the decoders' tag check (`decodeCampaign`) is what tells them apart.
- */
-export const ACCOUNT_LEN = {
-  globalConfig: 1_024,
-  campaign: 1_024,
-  entry: 192,
-  join: 160,
-  vault: 0,
-  feeVault: 0,
-  referralLink: 96,
-  sealedFee: 112,
-  ...ACCOUNT_LEN_V5,
-} as const;
-const ACCOUNT_TAG_V2 = { globalConfig: 1, campaign: 2, entry: 3, join: 5, referralLink: 4, sealedFee: 6 } as const;
-export const ACCOUNT_TAG = { ...ACCOUNT_TAG_V2, ...ACCOUNT_TAG_V5 } as const;
-/** The layout version of each type (`state::layout_version`): the four reworked in Sprint 23 at 2, the others at 1. */
-export const LAYOUT_VERSION = {
-  ...{ globalConfig: 2, campaign: 2, entry: 2, join: 2, referralLink: 1, sealedFee: 1 },
-  ...LAYOUT_VERSION_V5,
-} as const satisfies Record<keyof typeof ACCOUNT_TAG, number>;
+/** The kinds that name a Pyth feed (`ReaderKind::reads_feed`): the price kind and the closing-price kind (catalogue V3). */
+export const readsFeed = (kind: KindByte | number): boolean =>
+  kind === KindByte.PriceTouch || kind === KindByte.PriceAtClose;

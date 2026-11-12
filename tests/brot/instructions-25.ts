@@ -100,7 +100,7 @@ async function opening(a: OpenArgs, slots: { metric?: Address; question?: Addres
 }
 
 /** Slots a test points elsewhere; `curveConfig` follows the listed accounts, read-only, as `DbcGraduated` passes it. */
-type Slots = { metric?: Address; question?: Address; curveConfig?: Address };
+type Slots = { metric?: Address; question?: Address; curveConfig?: Address; poolAccounts?: Address[] };
 
 /** `user_open_with_credit`: the creator's own record third; no co-creator before V1. */
 export async function openWithCreditIx(creator: TransactionSigner, a: OpenArgs, slots: Slots = {}) {
@@ -125,5 +125,6 @@ export async function houseOpenIx(opener: TransactionSigner, a: OpenArgs, slots:
   const accounts = [signer(opener, true), ro(await P.configPda()), rw(o.campaign), rw(o.vault), rw(o.question)];
   accounts.push(ro(o.metric), ro(P.SOL_USD_ACCOUNT), ro(P.SYSTEM_PROGRAM_ID), ...eventSlots());
   if (slots.curveConfig) accounts.push(ro(slots.curveConfig));
+  for (const account of slots.poolAccounts ?? []) accounts.push(ro(account));
   return ix(accounts, data(P.IX.HOUSE_OPEN_CAMPAIGN, args));
 }

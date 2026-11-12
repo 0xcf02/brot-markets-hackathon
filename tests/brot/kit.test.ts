@@ -1,15 +1,17 @@
 /**
  * Purpose: checks the test kit itself, without the program binary: addresses, layout sizes against
  *          the Rust structs, the codec, and the instruction shapes of the frozen contract.
- * Version: 0.1.1 (Sprint 27: the join's SOL/USD slot, the fee vault's address; 0.1.0, Sprint 23: the v2 sizes)
+ * Version: 0.1.2 (Sprint 43: the pool window's two events; 0.1.1, Sprint 27: the join's SOL/USD slot, the fee vault's
+ *          address; 0.1.0, Sprint 23: the v2 sizes)
  * Sprint:  02 (pot core on Pinocchio); the Sprint 03 sizes and `resolve_campaign`; Sprint 04's three events of a
- *          team-finalized campaign; the two accounts, three argument layouts and five events of Sprints 14–15; 23; 27
+ *          team-finalized campaign; the two accounts, three argument layouts and five events of Sprints 14–15; 23; 27; 43
  */
 import { describe, expect, test } from "bun:test";
 import { AccountRole, generateKeyPairSigner } from "@solana/kit";
 
 import { openingLamports, DEFAULT_PARAMS } from "./flows";
 import * as I from "./instructions";
+import { POOL_WINDOW } from "./pool-window-kit";
 import { decode, encode, layoutSize, offsetOf } from "./layouts";
 import * as P from "./program";
 import { EVENTS } from "./events";
@@ -43,6 +45,8 @@ describe("test kit", () => {
     expect(layoutSize(S.JOIN_CAMPAIGN_ARGS)).toBe(29);
     expect(layoutSize(SL.REFERRAL_LINK)).toBe(96);
     expect(layoutSize(SL.SEALED_FEE)).toBe(112);
+    // Sprint 43: Brot's copy of a pool's record (programs/brot-markets/tests/layout_v5.rs).
+    expect(layoutSize(POOL_WINDOW)).toBe(464);
     expect(layoutSize(SL.LINK_REFERRER_ARGS)).toBe(32);
     expect(layoutSize(SL.DECIDE_CONTEST_ARGS)).toBe(34);
     expect(layoutSize(SL.SPONSOR_JOIN_ARGS)).toBe(33); // 29 + expected_params_version (lane L15, red team L2)
@@ -79,6 +83,9 @@ describe("test kit", () => {
       FornadaSettled: 107,
       TicketSettled: 133,
       FornadaClosed: 97,
+      // Sprint 43: the pool window's (events/pool_window.rs `zero_copy!`).
+      PoolWindowTracked: 53,
+      PoolWindowClosed: 104,
     });
     expect(offsetOf(S.CAMPAIGN, "id")).toBe(16);
   });

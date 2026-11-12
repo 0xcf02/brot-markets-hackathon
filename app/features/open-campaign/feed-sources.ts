@@ -6,7 +6,7 @@
  * Version: 0.1.0
  * Sprint:  19 (site: open a campaign), in the UI overhaul
  */
-import { feedsOf } from "@brot/sdk/read";
+import { feedLabel, feedsOf } from "@brot/sdk/read";
 
 import { feedState } from "./account-check";
 import { FEED_CLUSTER, type BoxWorld } from "./reads";
@@ -15,7 +15,7 @@ import type { FeedSource } from "./search";
 /** The program's list before anything is read: names only. */
 export const LISTED: readonly FeedSource[] = feedsOf(FEED_CLUSTER).map(([hex, symbol]) => ({
   hex,
-  symbol: symbol.replace(/^Crypto\./, ""),
+  symbol: feedLabel(symbol),
 }));
 
 export function feedSources(world: BoxWorld | null): readonly FeedSource[] {

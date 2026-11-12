@@ -2,8 +2,8 @@
  * Purpose: the Shank IDL (packages/sdk/src/idl/brot_markets.json) in the test kit's terms: struct
  *          fields as layouts.ts types, enums as one byte, names as Shank writes them (camelCase).
  *          Shared by the drift check (idl.test.ts) and the Codama spike (codama-spike.test.ts).
- * Version: 0.0.2 (Sprint 23: arrays of scalars and of structs)
- * Sprint:  02 (pot core on Pinocchio), lane F; 23
+ * Version: 0.0.3 (Sprint 43: `u128`; 0.0.2, Sprint 23: arrays of scalars and of structs)
+ * Sprint:  02 (pot core on Pinocchio), lane F; 23; 43
  */
 import { BROT_MARKETS_IDL } from "@brot/sdk/read";
 import { sizeOf, type FieldType, type ItemType, type Layout } from "./layouts";
@@ -32,7 +32,7 @@ export type Idl = {
 
 export const IDL = BROT_MARKETS_IDL as unknown as Idl;
 
-const SCALARS = new Set(["u8", "bool", "u16", "u32", "u64", "i32", "i64", "i128"]);
+const SCALARS = new Set(["u8", "bool", "u16", "u32", "u64", "i32", "i64", "i128", "u128"]);
 
 /** Shank's name for a Rust field: `_reserved` is `reserved`, `fee_vault_bump` is `feeVaultBump`. */
 export const camel = (name: string) =>

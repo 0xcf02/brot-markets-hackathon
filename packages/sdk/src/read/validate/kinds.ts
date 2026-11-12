@@ -3,8 +3,9 @@
  *          the metric account fits the kind and the target is neither met nor too close, refused with
  *          the program's errors in the program's order. Mirrors each reader's `validate_at_creation`
  *          (programs/brot-markets/src/readers/*.rs).
- * Version: 0.1.2 (the seventh kind, `CheckinMirror`; 0.1.1: the sixth, `DbcGraduated`, and its curve config)
- * Sprint:  05 (SDK)
+ * Version: 0.1.3 (Sprint 43: the eighth kind, `PoolPriceAverage`, in ./pool-price.ts; 0.1.2, the seventh,
+ *          `CheckinMirror`; 0.1.1: the sixth, `DbcGraduated`, and its curve config)
+ * Sprint:  05 (SDK); 43
  */
 import { refuse } from "../errors";
 import { Direction, MIN_DISTANCE_BPS, PRICE_RULES, ReaderKind, WSOL_MINT } from "../constants";
@@ -12,9 +13,16 @@ import { i128 } from "../math/integers";
 import { readLockedLiquidity, readMint, readStakePool, readVoteAccount } from "../chain/accounts";
 import { curveGraduated, readCurveConfig, readCurvePool } from "../chain/dbc";
 import { checkEpochForOpening, type EpochSchedule } from "../chain/epoch";
-import { checkFreshAndTight, checkPriceTarget, minDistance, postedWithin } from "../chain/price-rules";
+import {
+  checkCloseTarget,
+  checkFreshAndTight,
+  checkPriceTarget,
+  minDistance,
+  postedWithin,
+} from "../chain/price-rules";
 import { readPriceUpdate } from "../chain/price-update";
 import { CHECKIN_MIRROR_MAX_LAG_SECONDS, readMirrorDay } from "../chain/checkin-mirror";
+import { validatePoolOpening, type PoolOpening } from "./pool-price";
 
 /** What a reader is handed at opening (`CreationContext`). */
 export type KindContext = {
@@ -38,6 +46,10 @@ export type KindContext = {
   curveConfig: { address: string; owner: string; data: Uint8Array } | null;
   /** `DbcGraduated`: the build's floor on the curve's threshold (`DBC_MIN_GRADUATION_LAMPORTS`). */
   dbcMinGraduationLamports: bigint;
+  /** The build the opening is checked against is the mainnet one (`PriceAtClose` opens in every other build). */
+  mainnetBuild?: boolean;
+  /** `PoolPriceAverage`: what its opening reads beside the pool (Sprint 43), `null` for every other kind. */
+  pool: Omit<PoolOpening, "pool" | "direction" | "target" | "now" | "deadlineAt"> | null;
 };
 
 /** Rows 2 and 3 for `ctx.kind`; returns the price exponent to store (0 for the other kinds). */
@@ -45,6 +57,8 @@ export function validateKind(ctx: KindContext): number {
   switch (ctx.kind) {
     case ReaderKind.PriceTouch:
       return validatePrice(ctx);
+    case ReaderKind.PriceAtClose:
+      return validatePrice(ctx, "close");
     case ReaderKind.SupplyAtMost:
       validateSupply(ctx);
       return 0;
@@ -63,13 +77,29 @@ export function validateKind(ctx: KindContext): number {
     case ReaderKind.CheckinMirror:
       validateMirror(ctx);
       return 0;
+    case ReaderKind.PoolPriceAverage:
+      if (ctx.pool === null) throw new RangeError("PoolPriceAverage needs its opening's pool context");
+      validatePoolOpening({
+        ...ctx.pool,
+        pool: ctx.metric,
+        direction: ctx.direction,
+        target: ctx.target,
+        now: ctx.clock.unixTimestamp,
+        deadlineAt: ctx.deadlineAt,
+      });
+      return 0;
     default:
       return refuse("UnknownReaderKind");
   }
 }
 
-/** `price_touch::validate_at_creation`: the sponsored account, Full, fresh by slot then time, tight, target. */
-function validatePrice(ctx: KindContext): number {
+/**
+ * `price_touch::validate_at_creation`: the sponsored account, Full, fresh by slot then time, tight, target. The
+ * closing-price kind (`price_close::validate_at_creation`, catalogue V3): the same account checks, opened only off the
+ * mainnet build, and only the far bounds of the target, since nothing is read until the deadline.
+ */
+function validatePrice(ctx: KindContext, kind: "touch" | "close" = "touch"): number {
+  if (kind === "close" && ctx.mainnetBuild) refuse("ReaderKindNotOpen");
   if (ctx.metric.address !== ctx.sponsoredAddress) refuse("MetricAccountMismatch");
   const reading = readPriceUpdate(ctx.metric.owner, ctx.metric.data, ctx.feedId);
   if (!postedWithin(reading, ctx.clock.slot, ctx.maxAge)) refuse("PriceStale");
@@ -77,7 +107,8 @@ function validatePrice(ctx: KindContext): number {
   if (refusal === "Stale") refuse("PriceStale");
   if (refusal === "NonPositive") refuse("PriceNonPositive");
   if (refusal === "ConfidenceTooWide") refuse("PriceConfidenceTooWide");
-  checkPriceTarget(reading, ctx.direction, ctx.target, MIN_DISTANCE_BPS.price);
+  if (kind === "close") checkCloseTarget(reading.price, ctx.target);
+  else checkPriceTarget(reading, ctx.direction, ctx.target, MIN_DISTANCE_BPS.price);
   return reading.exponent;
 }
 

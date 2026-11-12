@@ -1,11 +1,12 @@
 /**
  * Purpose: the pieces of the creation box's preview that read what the box fetched, as pure values (Sprint 19): the
  *          listed feeds with their state read live (TP §3.4.10 row 4) and a feed's price now, a raw amount with its
- *          unit, the account slot's state (row 2; a curve's with the config its pool names), how the preview names the
- *          account (a curve by its ticker, never its address alone), and the list card the campaign will have with no
- *          entry yet, built from the arguments the transaction carries.
- * Version: 0.3.1 (the curve's name; 0.3.0, the sixth kind's curve)
- * Sprint:  19 (site: open a campaign); the sixth kind's site
+ *          unit, the account slot's state (row 2; a curve's with the config its pool names; a pool-average campaign's
+ *          with its pool's four accounts, pool-check.ts), how the preview names the account (a curve by its ticker,
+ *          never its address alone), and the list card the campaign will have with no entry yet, built from the
+ *          arguments the transaction carries.
+ * Version: 0.4.0 (Sprint 43: a pool's slot; 0.3.1, the curve's name; 0.3.0, the sixth kind's curve)
+ * Sprint:  19 (site: open a campaign); the sixth kind's site; 43
  */
 import { shortAddress, type OpenArgs } from "@brot/sdk/read";
 
@@ -17,7 +18,9 @@ import { accountState, feedState, type AccountState } from "./account-check";
 import { KIND_WORDS, SLOTS } from "./copy";
 import { refusalCopy } from "./copy-refusals";
 import type { Draft } from "./draft";
-import type { BoxWorld, DraftAccounts } from "./reads";
+import { poolState } from "./pool-check";
+import { FEED_CLUSTER, type BoxWorld, type DraftAccounts } from "./reads";
+import { isFeedKind } from "../campaign-page/proof";
 
 /** A price in US$ with the feed's own exponent, as the page writes a target. */
 export const usd = (price: bigint, exponent: number) => `US$${formatTarget(price, exponent)}`;
@@ -72,12 +75,30 @@ export function accountShown(kind: Draft["kind"], input: SentenceInput): string 
 /** The account slot's state: checking until the read for this exact address is back, then the reader's answer. */
 export function slotReadOf(
   draft: Draft,
-  accounts: (Pick<DraftAccounts, "metric"> & Partial<Pick<DraftAccounts, "curveConfig">>) | null,
+  accounts: (Pick<DraftAccounts, "metric"> & Partial<Pick<DraftAccounts, "curveConfig" | "pool">>) | null,
   read: boolean,
   epoch: bigint | null,
+  world: BoxWorld | null = null,
 ): SlotRead {
-  if (draft.kind === "price" || !read) return { status: "checking" };
+  if (isFeedKind(draft.kind) || !read) return { status: "checking" };
   if (accounts === null) return { status: "failed" };
+  if (draft.kind === "average") {
+    // Sprint 43: the pool's checks need the config, the clock and SOL/USD, so they wait for the box's first read.
+    if (!world?.config) return { status: "checking" };
+    const ctx = {
+      config: world.config,
+      clock: world.clock,
+      solUsd: world.solUsd,
+      mainnetBuild: FEED_CLUSTER === "mainnet",
+    };
+    const read = poolState(accounts.metric, accounts.pool ?? null, ctx);
+    if (read.ok)
+      return { status: "read", state: { state: "ok", value: read.pool.spot, measured: "now", pool: read.pool } };
+    return {
+      status: "read",
+      state: read.refusal === "missing" ? { state: "missing" } : { state: "refused", refusal: read.refusal },
+    };
+  }
   const config = accounts.curveConfig?.account ?? null;
   return { status: "read", state: accountState(draft.kind, accounts.metric, epoch ?? 0n, config) };
 }

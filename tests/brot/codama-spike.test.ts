@@ -4,10 +4,11 @@
  *          instruction encodes to the kit's bytes and slots, every account and event decodes as the
  *          kit decodes it. With the program (Wave 2): admin_set_team built by Codama runs in LiteSVM
  *          and Codama's generated fetch decodes GlobalConfig as tests/brot/structs.ts does.
- * Version: 0.0.5 (Sprint 25: the four built, ./codama-25.ts; 0.0.4, the creator's cancel; 0.0.3, Sprint 23's
- *          scaffold: the seventeen stubs, ./codama-stubs.ts)
+ * Version: 0.0.6 (Sprint 43: the pool window's two, ./codama-43.ts; 0.0.5, Sprint 25: the four built,
+ *          ./codama-25.ts; 0.0.4, the creator's cancel; 0.0.3, Sprint 23's scaffold: the seventeen stubs,
+ *          ./codama-stubs.ts)
  * Sprint:  02 (pot core on Pinocchio), lane F; the five instructions of the scaffold of Sprints 14–15 (2026-10-13); 23;
- *          25
+ *          25; 43
  */
 import { describe, expect, test } from "bun:test";
 import { address, generateKeyPairSigner, type Instruction, type ReadonlyUint8Array } from "@solana/kit";
@@ -27,6 +28,8 @@ import { codamaPairs25 } from "./codama-25";
 import { codamaPairs26 } from "./codama-26";
 import { codamaPairs27 } from "./codama-27";
 import { codamaPairs30 } from "./codama-30";
+import { codamaPairs43 } from "./codama-43";
+import { POOL_WINDOW } from "./pool-window-kit";
 import { codamaStubPairs } from "./codama-stubs";
 import { camel, IDL, normalized, sampleBytes } from "./idl";
 import * as I from "./instructions";
@@ -313,6 +316,8 @@ describe("codama client matches the test kit", () => {
         }),
         await escrowReleaseIx(config, who.address, who.address),
       ],
+      // Sprint 43: the pool window's track and close.
+      ...(await codamaPairs43(who)),
     ];
     expect(pairs.length).toBe(IDL.instructions.length);
     for (const [codama, kit] of pairs) {
@@ -335,6 +340,10 @@ describe("codama client matches the test kit", () => {
       ["CampaignOpened", EVENTS.CampaignOpened.layout, C.getCampaignOpenedCodec()],
       ["EntryAdded", EVENTS.EntryAdded.layout, C.getEntryAddedCodec()],
       ["CampaignResolved", EVENTS.CampaignResolved.layout, C.getCampaignResolvedCodec()],
+      // Sprint 43: the pool window (its u128 cumulative prices) and its two events.
+      ["PoolWindow", POOL_WINDOW, C.getPoolWindowCodec()],
+      ["PoolWindowTracked", EVENTS.PoolWindowTracked.layout, C.getPoolWindowTrackedCodec()],
+      ["PoolWindowClosed", EVENTS.PoolWindowClosed.layout, C.getPoolWindowClosedCodec()],
     ];
     for (const [name, layout, codec] of cases) {
       const bytes = sampleBytes(name);

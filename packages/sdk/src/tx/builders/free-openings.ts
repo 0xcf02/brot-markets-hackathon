@@ -3,8 +3,9 @@
  *          program address derived here: a partner KOL's opening with one Levain credit (`user_open_with_credit`)
  *          and the house's opening, by the house opener or a team key (`house_open_campaign`). Nothing is charged;
  *          the opener pays the rents of the campaign, its vault and its question marker, back at close.
- * Version: 0.2.0 (Sprint 29: the currency, the credit opening's co-creator, the token tail)
- * Sprint:  25 (house campaigns and Levain credits); 29
+ * Version: 0.2.1 (Sprint 43: the pool-price kind's four accounts; 0.2.0, Sprint 29: the currency, the credit
+ *          opening's co-creator, the token tail)
+ * Sprint:  25 (house campaigns and Levain credits); 29; 43
  *
  * The house opening's builder is the one the off-chain lane's keeper injects (Sprint 31, `KEEPER_MODE=house`): it
  * persists the id before sending, simulates, then sends. A builder checks nothing a program rule decides (A-10).
@@ -14,7 +15,14 @@ import { type Address, type Instruction, type TransactionSigner } from "@solana/
 import { getHouseOpenCampaignInstruction, getUserOpenWithCreditInstruction } from "../../idl/generated/instructions";
 import { SOL_USD_ACCOUNT, Tier } from "../../read/constants";
 import { creditsAddress } from "../../read/pdas";
-import { coCreatorArgs, openingAccounts, openingExtras, type CoCreator, type QuestionArgs } from "./opening-accounts";
+import {
+  coCreatorArgs,
+  openingAccounts,
+  openingExtras,
+  type CoCreator,
+  type PoolAccounts,
+  type QuestionArgs,
+} from "./opening-accounts";
 import type { Usdc } from "./token-tail";
 
 /** The zero address: the co-creator a credit opening names before V1 (section 5.14, switched off). */
@@ -37,6 +45,8 @@ export async function buildOpenWithCredit(a: {
   args: FreeOpeningArgs & { tier: Tier.Loaf | Tier.Batch | Tier.Bakery };
   metricAccount?: Address;
   curveConfig?: Address;
+  /** Sprint 43: `PoolPriceAverage`'s pool record, mint and two vaults. */
+  poolAccounts?: PoolAccounts;
   questionGridSecs?: number;
   /** Sprint 29 (V1): a co-creator who signs too, and a USDC opening's mint. */
   coCreator?: CoCreator;
@@ -64,7 +74,8 @@ export async function buildOpenWithCredit(a: {
     ...coCreatorArgs(a.coCreator),
     currency: at.currency,
   });
-  return openingExtras(ix, { campaign: at.campaign, curveConfig: a.curveConfig, coCreator: a.coCreator, usdc: a.usdc });
+  const kind = { curveConfig: a.curveConfig, poolAccounts: a.poolAccounts };
+  return openingExtras(ix, { campaign: at.campaign, ...kind, coCreator: a.coCreator, usdc: a.usdc });
 }
 
 /**
@@ -78,6 +89,8 @@ export async function buildHouseOpenCampaign(a: {
   args: FreeOpeningArgs;
   metricAccount?: Address;
   curveConfig?: Address;
+  /** Sprint 43: `PoolPriceAverage`'s pool record, mint and two vaults. */
+  poolAccounts?: PoolAccounts;
   questionGridSecs?: number;
   /** Sprint 29 (V1): a USDC house campaign's mint. */
   usdc?: Usdc;
@@ -101,5 +114,10 @@ export async function buildHouseOpenCampaign(a: {
     expectedParamsVersion: a.args.expectedParamsVersion,
     currency: at.currency,
   });
-  return openingExtras(ix, { campaign: at.campaign, curveConfig: a.curveConfig, usdc: a.usdc });
+  return openingExtras(ix, {
+    campaign: at.campaign,
+    curveConfig: a.curveConfig,
+    poolAccounts: a.poolAccounts,
+    usdc: a.usdc,
+  });
 }

@@ -2,7 +2,7 @@
  * Purpose: the expectations of the slot matrix: what each account slot of each instruction is, and
  *          which BrotError a refused mutation gets, from the checks order of checks.rs (arguments,
  *          signer and writable flags, distinct, system and event slots, account loads, roles, rules).
- * Version: 0.0.9 (Sprint 29b: `escrow_release`'s slots; 0.0.8, Sprint 26: the added prizes built, the reclaim's fee vault; 0.0.7, Sprint 27: the seeder's entry and
+ * Version: 0.0.10 (Sprint 43: `track_pool_window`'s and `close_pool_window`'s slots; 0.0.9, Sprint 29b: `escrow_release`'s slots; 0.0.8, Sprint 26: the added prizes built, the reclaim's fee vault; 0.0.7, Sprint 27: the seeder's entry and
  *          the vouchers built, `settle_entry`'s fee vault; 0.0.6, Sprint 25:
  *          the credits' grant and close, the credit's and the house's openings built; 0.0.5,
  *          Sprint 24: the opening's and the close's question slots, the creator's cancel built; 0.0.4, Sprint 23: the six
@@ -247,6 +247,17 @@ export const SPEC: Record<string, Record<string, Slot>> = {
     recipientToken: { kind: "stored", stored: "TokenAccountMismatch" },
     feeVault: FEE,
   },
+  // Sprint 43: any wallet copies a pool-price campaign's record (it pays the window's rent on the first call); the window
+  // is the PDA of the campaign. The close pays the rent back to the payer the window stores.
+  TrackPoolWindow: {
+    payer: { kind: "payer", stranger: "accept" },
+    campaign: CAMP,
+    window: { kind: "scaffold", create: true },
+  },
+  ClosePoolWindow: {
+    window: { kind: "scaffold" },
+    payer: { kind: "stored", stored: "PoolWindowMismatch" },
+  },
   // Sprint 30: the Fornada. Its own accounts and tickets are the scaffold's kind (their PDAs derived from their stored
   // keys); its vault a data-less PDA at its stored bump; a ticket's baker and the close's rent payer are stored keys.
   FornadaCreate: {
@@ -364,6 +375,9 @@ export const DISTINCT: Record<string, [string, string][]> = {
     ["escrow", "recipientToken"],
     ["escrow", "feeVault"],
   ],
+  // Sprint 43: the track keeps the campaign apart from its window; the close keeps the window apart from its payer.
+  TrackPoolWindow: [["campaign", "window"]],
+  ClosePoolWindow: [["window", "payer"]],
   VoucherReclaim: [
     ["voucher", "loader"],
     ["voucher", "feeVault"],
@@ -432,6 +446,22 @@ export const OVERRIDES: Record<string, { expect: string; why: string }> = {
   "AdminSetUsdc|stranger|admin": {
     expect: "NotAdmin",
     why: "the admin pays the token account rent, so its slot is writable; a stranger signing is not the admin (Sprint 29)",
+  },
+  "TrackPoolWindow|type|window|Config": {
+    expect: "WrongLength",
+    why: "an account the program owns in the window's slot is loaded (owner, length, tag, then the PDA); Sprint 43",
+  },
+  "TrackPoolWindow|type|window|Campaign": {
+    expect: "WrongLength",
+    why: "an account the program owns in the window's slot is loaded (owner, length, tag, then the PDA); Sprint 43",
+  },
+  "TrackPoolWindow|type|window|Entry": {
+    expect: "WrongLength",
+    why: "an account the program owns in the window's slot is loaded (owner, length, tag, then the PDA); Sprint 43",
+  },
+  "TrackPoolWindow|type|window|Join": {
+    expect: "WrongLength",
+    why: "an account the program owns in the window's slot is loaded (owner, length, tag, then the PDA); Sprint 43",
   },
   "UserJoinCampaign|type|entry|Config": {
     expect: "WrongLength",

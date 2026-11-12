@@ -12,6 +12,7 @@ export * from "./fornada";
 export * from "./globalConfig";
 export * from "./join";
 export * from "./openingCredits";
+export * from "./poolWindow";
 export * from "./prizeSponsor";
 export * from "./questionMarker";
 export * from "./referralLink";

@@ -1,0 +1,16 @@
+{
+  "name": "@brot/icons",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Brot Markets icon service (Sprint 43 Part B): a token's picture, read from its on-chain metadata, fetched, checked and served by Brot's own server, never by the visitor's browser",
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "start": "bun src/main.ts",
+    "test": "bun test services/icons"
+  },
+  "dependencies": {
+    "@brot/sdk": "workspace:*",
+    "@solana/kit": "~8.4.0"
+  }
+}

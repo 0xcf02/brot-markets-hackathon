@@ -1,8 +1,8 @@
 /**
  * Purpose: the compiled lists of Pyth feeds a price campaign may name, one per cluster, as
  *          programs/brot-markets/src/feeds.rs compiles them (founder answer 1, 2026-10-09; TP 3.4.10 row 4).
- * Version: 0.1.0
- * Sprint:  05 (SDK); the lists are Sprint 04's
+ * Version: 0.2.0 (the question catalogue: gold, `Metal.XAU/USD`, appended to both lists; `feedLabel`)
+ * Sprint:  05 (SDK); the lists are Sprint 04's; the question catalogue (2026-11-11)
  *
  * A build with the `mainnet` feature compiles `MAINNET_FEEDS`; every other build, devnet's included,
  * compiles `DEVNET_FEEDS`. Append-only, as in the program; tests/sdk/contract-source.test.ts parses feeds.rs
@@ -76,6 +76,7 @@ export const MAINNET_FEEDS: readonly FeedEntry[] = [
   ["fd9397e6dfc968ff8eaa652c6e4b7dfdeb6fdc940afe90c23ca5acfa45d408e1", "Crypto.NBASIS/USD.RR"],
   ["8858dfaa8998ff44681aa145a8aa5b7772979b1d044a1bbf3cf5d971168baa85", "Crypto.NOPAL/USD.RR"],
   ["384986c9655ec6887dbd7f7430d864992f872db2c77ba5781a26b78dad277adc", "Crypto.NWISDOM/USD.RR"],
+  ["765d2ba906dbc32ca17cc11f5310a89e9ee1f6420508c63861f2f8ba4ee34bb2", "Metal.XAU/USD"],
 ];
 
 export const DEVNET_FEEDS: readonly FeedEntry[] = [
@@ -96,6 +97,7 @@ export const DEVNET_FEEDS: readonly FeedEntry[] = [
   ["c2289a6a43d2ce91c6f55caec370f4acc38a2ed477f58813334c6d03749ff2a4", "Crypto.MSOL/USD"],
   ["add6499a420f809bbebc0b22fbf68acb8c119023897f6ea801688e0d6e391af4", "Crypto.SSOL/SOL.RR"],
   ["7a01fca212788bba7c5bf8c9efd576a8a722f070d2c17596ff7bb609b8d5c3b9", "Crypto.PUMP/USD"],
+  ["765d2ba906dbc32ca17cc11f5310a89e9ee1f6420508c63861f2f8ba4ee34bb2", "Metal.XAU/USD"],
 ];
 
 /** Which list a build compiles: `mainnet` only with the `mainnet` feature. */
@@ -104,6 +106,12 @@ export type FeedCluster = "mainnet" | "devnet";
 /** The list a build for `cluster` compiles. */
 export const feedsOf = (cluster: FeedCluster): readonly FeedEntry[] =>
   cluster === "mainnet" ? MAINNET_FEEDS : DEVNET_FEEDS;
+
+/**
+ * A feed's symbol as a screen prints it: Pyth's asset class dropped ("Crypto.BTC/USD" is "BTC/USD", "Metal.XAU/USD"
+ * "XAU/USD", "Equity.US.GLXY/USD" "GLXY/USD"); a symbol with no known class stays whole.
+ */
+export const feedLabel = (symbol: string): string => symbol.replace(/^(?:Crypto|Metal|FX|Equity\.[A-Z]{2})\./, "");
 
 /** Pyth's symbol for a feed id in either list (`"Crypto.BTC/USD"`), or `null` for a feed neither compiles. */
 export function feedSymbol(hex: string): string | null {

@@ -47,6 +47,8 @@ export * from "./operatingLevel";
 export * from "./origin";
 export * from "./outcome";
 export * from "./payoutReserved";
+export * from "./poolWindowClosed";
+export * from "./poolWindowTracked";
 export * from "./prizeSettled";
 export * from "./readerKind";
 export * from "./referralLinked";

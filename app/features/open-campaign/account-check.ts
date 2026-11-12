@@ -36,6 +36,7 @@ import {
 } from "@brot/sdk/read";
 
 import type { KindName } from "../campaign-page/proof";
+import type { PoolRead } from "./pool-check";
 
 /** Row 4's answer for one feed now. */
 export type FeedState =
@@ -72,7 +73,7 @@ export type CurveRead = { threshold: bigint; stage: number };
 
 /** The account slot's state for the other five kinds (spec 3.12: checking, accepted, refused, missing). */
 export type AccountState =
-  | { state: "ok"; value: bigint | null; measured: "now" | "at-epoch"; curve?: CurveRead }
+  | { state: "ok"; value: bigint | null; measured: "now" | "at-epoch"; curve?: CurveRead; pool?: PoolRead }
   | { state: "refused"; refusal: BrotErrorName }
   | { state: "missing" };
 
@@ -82,7 +83,7 @@ export type AccountState =
  * is not typed: its threshold. `curveConfig`: the config the pool names, as read (`null` when it does not exist).
  */
 export function accountState(
-  kind: Exclude<KindName, "price">,
+  kind: Exclude<KindName, "price" | "close">,
   account: FetchedAccount | null,
   epoch: bigint,
   curveConfig: FetchedAccount | null = null,
@@ -112,6 +113,9 @@ export function accountState(
         return curveState(account, curveConfig);
       case "checkins":
         // The check-in mirror opens only as a house campaign, from the team's script: the form never offers it.
+        return { state: "refused", refusal: "ReaderKindNotOpen" };
+      case "average":
+        // The pool's slot needs the config, the clock and SOL/USD: slotReadOf reads it through pool-check.ts.
         return { state: "refused", refusal: "ReaderKindNotOpen" };
     }
   } catch (error) {
@@ -166,11 +170,17 @@ export function ifResolvedNow(a: {
 }): "YES" | "NO" | null {
   if (a.target === null) return null;
   if (a.kind === "price") return a.price ? (bandCrossesTarget(a.price, a.direction, a.target) ? "YES" : "NO") : null;
-  if (a.value === null || a.kind === "pool" || a.kind === "stake") return null;
+  // A closing price is decided by the price itself at the deadline: "if it closed now".
+  if (a.kind === "close") {
+    if (!a.price) return null;
+    return (a.direction === Direction.Below ? a.price.price <= a.target : a.price.price >= a.target) ? "YES" : "NO";
+  }
+  // A pool's average is the median over the window after entries close: a read now decides nothing.
+  if (a.value === null || a.kind === "pool" || a.kind === "stake" || a.kind === "average") return null;
   if (a.kind === "burn") return a.value <= a.target ? "YES" : "NO";
   return a.value >= a.target ? "YES" : "NO";
 }
 
-/** Burn targets fall, price targets fall when "below"; every other target rises. */
+/** Burn targets fall, price and pool-average targets fall when "below"; every other target rises. */
 export const targetFalls = (kind: KindName, direction: Direction) =>
-  kind === "burn" || (kind === "price" && direction === Direction.Below);
+  kind === "burn" || ((kind === "price" || kind === "close" || kind === "average") && direction === Direction.Below);

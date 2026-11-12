@@ -3,8 +3,9 @@
  *          5.14, Sprint 29): exactly the token tail a USDC campaign's money move takes, for a USDC campaign only, and
  *          an opening's co-creator; since Sprint 29b, a payout's escrow slots after its tail; since 37b, the tail's
  *          third slot derived (./summary-vault.ts). The words of a USDC move are ./summary-usdc-words.ts's.
- * Version: 0.0.5 (37b: the holder's token account checked; 0.0.4, 29b's review: the mint named; 0.0.3, the escrows)
- * Sprint:  29 (USDC and co-creators, switched off); 29b; 37b
+ * Version: 0.0.6 (43: an opening's kind accounts, ./summary-kind-accounts.ts; 0.0.5, 37b: the holder's token account
+ *          checked; 0.0.4, 29b's review: the mint named; 0.0.3, the escrows)
+ * Sprint:  29 (USDC and co-creators, switched off); 29b; 37b; 43
  *
  * A USDC move is known from its bytes (an opening's or a voucher load's `currency`) or from the campaign the screen
  * read (`SummaryContext.campaigns`); a tail on a campaign the screen did not read, or read as SOL, is never trusted.
@@ -15,8 +16,9 @@ import { AccountRole, type Address } from "@solana/kit";
 
 import { BrotMarketsInstruction as B } from "../idl/generated/programs";
 import type { Campaign } from "../read/accounts";
-import { Currency, ReaderKind, SPL_TOKEN_PROGRAM_ID, SYSTEM_PROGRAM_ID } from "../read/constants";
+import { Currency, SPL_TOKEN_PROGRAM_ID, SYSTEM_PROGRAM_ID } from "../read/constants";
 import { USDC_MAINNET_MINT } from "../read/constants-v1";
+import { afterKindAccounts } from "./summary-kind-accounts";
 import { tailShapeProblem, tailVaultProblem } from "./summary-vault";
 
 type Meta = { address: Address; role: AccountRole };
@@ -181,13 +183,10 @@ export function extrasProblem(
   extra: readonly Meta[],
   ctx: { campaigns?: ReadonlyMap<string, Campaign> },
 ): string | null {
-  let rest = extra;
-  if (OPENINGS.includes(type) && d.kind === ReaderKind.DbcGraduated) {
-    const plain = d.currency !== Currency.Usdc && (d.coCreator ?? ZERO) === ZERO;
-    const one = rest[0]?.role === AccountRole.READONLY && (!plain || rest.length === 1);
-    if (!one) return "a graduation opening takes one read-only config after the listed accounts";
-    rest = rest.slice(1);
-  }
+  // A graduation opening's config, or a pool-price opening's four (Sprint 43): ./summary-kind-accounts.ts.
+  const kind = afterKindAccounts(OPENINGS.includes(type), d, extra);
+  if (kind.problem !== undefined) return kind.problem;
+  const rest = kind.rest;
   const v1 = v1ExtraProblem(type, d, a, rest, ctx);
   if (v1 !== undefined) return v1;
   if (type !== B.TallyLateJoins && rest.length > 0) return TAKES;

@@ -3,7 +3,8 @@
  *          four sections, the six kinds' words, the fields and their help by unit, the account check's states and the
  *          preview. The money, the notices before paying and what the box stops on its own are in copy-money.ts; the
  *          program's refusals in copy-refusals.ts; the signing steps in copy-sheet.ts.
- * Version: 0.4.1 (Sprint 34's review: the entry close and the deadline without v4's fixed bounds); 0.4.0 (Sprint 34:
+ * Version: 0.4.2 (the question catalogue: the search's percent and minutes); 0.4.1 (Sprint 34's review: the entry
+ *          close and the deadline without v4's fixed bounds); 0.4.0 (Sprint 34:
  *          no fixed rate or amount, the tier cards say them; 0.3.0, the sixth kind, a Meteora
  *          launch curve; 0.2.0, the Sprint 19 copy, legal and adversarial reviews)
  * Sprint:  19 (site: open a campaign); the sixth kind's site; 34
@@ -35,7 +36,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 
 export const WHAT = {
   search: "What should the chain answer?",
-  placeholder: "Try: BTC 120k in 30 days, SOL falls to 90, burn, stake pool",
+  placeholder: "Try: BTC 120k in 30 days, SOL falls 5% in 1h, burn, stake pool",
   searchHelp: "A search over the templates and the known names. What you type here is never sent or stored.",
   outsideTitle: "We can't check this on-chain.",
   outsideNext: "Campaigns we can check:",
@@ -44,6 +45,12 @@ export const WHAT = {
   stale: "no fresh price now",
   example: "an example target; type your own",
   days: (n: number) => `deadline in ${n} days`,
+  /** Minutes and hours typed in the search ("in 15 min", "1h"), from v5's 15-minute floor. */
+  secs: (secs: number) =>
+    `deadline in ${secs < 3_600 ? `${Math.round(secs / 60)} min` : `${+(secs / 3_600).toFixed(1)} h`}`,
+  /** A target read as a move from the live price: what the price must touch, in percent from now. */
+  percent: (pct: number, direction: "above" | "below") =>
+    `${pct}% ${direction === "below" ? "below" : "above"} the price now`,
   count: (n: number) => `${plural(n, "suggestion", "suggestions")}.`,
   countOutside: (n: number) => `We can't check this on-chain. ${plural(n, "campaign", "campaigns")} we can check.`,
   pythPrice: "Pyth price",
@@ -60,6 +67,8 @@ export const WHAT = {
     stake: "A validator's stake reaches a target in an epoch",
     curve: "A Meteora launch curve fills and graduates",
     checkins: "People check in at an event on one day",
+    average: "A token's average price in its Raydium pool reaches a target",
+    close: "A Pyth price is above or below a target at the deadline: up or down",
   },
 } as const;
 
@@ -77,6 +86,8 @@ export const KIND_WORDS: Record<KindName, { slot: string | null; owner: string; 
     phrase: "check-in record",
     unit: "people",
   },
+  average: { slot: "Raydium CPMM pool", owner: "Raydium CPMM", phrase: "Raydium pool", unit: "per token" },
+  close: { slot: null, owner: "the Pyth receiver", phrase: "Pyth price account", unit: "" },
 };
 
 export const SLOTS = {
@@ -99,6 +110,8 @@ export const SLOTS = {
     stake: "Target (SOL staked)",
     curve: "Target (the curve's own threshold, in SOL)",
     checkins: "Target (people who check in that day)",
+    average: "Target (the token's average price, in SOL or in USDC, as its pool is quoted)",
+    close: "Target (US$, at the deadline)",
   },
   targetHelp: {
     price:
@@ -110,7 +123,11 @@ export const SLOTS = {
     curve:
       "Not typed: a graduation campaign's target is the curve's threshold, read from the pool's config. The curve must be priced in SOL, graduate at 85 SOL or more, and have at least 10% still to raise.",
     checkins: "A whole number of people, from 1 to 65,535, above today's count.",
+    average: "A price per token, at least 10% away from both the pool's recent average and its price now.",
+    close:
+      "Pyth's first price at or after the deadline decides. The price now asks \"up or down?\"; any price above zero and within ten times the price now opens. Use a dot for decimals: at most 2, or 6 significant digits below US$1.",
   },
+  upOrDown: (price: string) => `Up or down: use the price now, US$${price}`,
   now: (value: string, below: boolean) => `Now ${value}; the target must be ${below ? "below" : "above"} it.`,
   epoch: "Epoch",
   epochHelp: (now: string) =>
@@ -159,6 +176,8 @@ export const PREVIEW = {
       "YES can be bought by anyone who pays the rest of the curve, and the prize you put in goes to the side that was right.",
     checkins:
       "Any approved attendee can check in, and on devnet Brot's mirror key writes the count the program reads, and the prize you put in goes to the side that was right.",
+    average:
+      "Anyone who keeps the pool's price past the target for more than half the window, with their own money in the pool, can move the average, and the prize you put in goes to the side that was right.",
   },
   money: "The money",
   theAsset: "The asset",

@@ -66,7 +66,7 @@ describe("open campaign box: templates and slots", () => {
     // The sixth: a Meteora launch curve, its target the curve's threshold in SOL. Never named by its address alone:
     // until its token's ticker is read, "Token" and the pool's last four characters (curve-name.ts).
     expect(at("DbcGraduated", "85000000000")).toBe("Meteora launch curve Token (…1112) raises its full 85 SOL");
-    expect(TEMPLATES.map((t) => t.readerKind)).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(TEMPLATES.map((t) => t.readerKind)).toEqual([0, 1, 2, 3, 4, 5, 8, 7]);
     // Sprint 24: the config's `kinds_enabled` decides; devnet's file opens 47, mainnet's 15 (kinds 0 to 3).
     const [stake, curve] = [templateById("validator-stake")!, templateById("dbc-graduation")!];
     expect([opensIn(stake, null), opensIn(stake, 47), opensIn(stake, 63)]).toEqual([
@@ -182,7 +182,7 @@ describe("open campaign box: templates and slots", () => {
     const outside = search("will it rain in paris tomorrow", { feeds: FEEDS, names });
     expect(outside.outside).toBe(true);
     expect(outside.items).toHaveLength(3);
-    expect(search("", { feeds: FEEDS, names }).items).toHaveLength(6);
+    expect(search("", { feeds: FEEDS, names }).items).toHaveLength(8);
     // A launch curve is found by its words, and offered no target: its threshold is the target.
     const curve = search("meteora curve graduates 85", { feeds: FEEDS, names }).items.find((i) => i.kind === "curve");
     expect(curve).toEqual({ kind: "curve", target: undefined });

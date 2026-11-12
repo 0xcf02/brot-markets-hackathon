@@ -46,6 +46,7 @@ export const BASELINES_23: Record<string, () => Promise<Baseline>> = {
   },
   AdminSetKindParams: async () => {
     const { w, admin } = await configWorld();
-    return { w, ix: await I.setKindParamsIx(admin, { slots: [1n, 0n, 0n, 0n, 0n, 0n, 0n, 2n] }) };
+    // Sprint 43: slot 0 is the pool-price kind's floor, at least US$1,000; slot 7 is read by no reader.
+    return { w, ix: await I.setKindParamsIx(admin, { slots: [1_000n, 0n, 0n, 0n, 0n, 0n, 0n, 2n] }) };
   },
 };
