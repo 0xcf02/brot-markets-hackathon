@@ -7,6 +7,7 @@
  * Sprint:  05 (SDK)
  */
 import { afterEach, describe, expect, test } from "bun:test";
+import { isFailedTransaction } from "@solana/kit-plugin-litesvm";
 import { AccountRole, createSolanaRpc, signTransactionMessageWithSigners, type Instruction } from "@solana/kit";
 
 import { ACCOUNT_LEN, ReaderKind, Side, formatSol } from "@brot/sdk/read";
@@ -52,7 +53,7 @@ describe("a transaction is checked, built, simulated and summarised before it is
     // What the summary read is what the wallet signs: the message compiles to the same bytes.
     const signed = await signTransactionMessageWithSigners(prepared.message);
     expect(signed.messageBytes).toEqual(prepared.transaction.messageBytes);
-    expect(w.client.svm.sendTransaction(signed).toString()).not.toContain("err");
+    expect(isFailedTransaction(w.client.svm.sendTransaction(signed))).toBe(false);
     expect(readCampaign(w, campaign).pool_no).toBe(P.SOL);
   });
 

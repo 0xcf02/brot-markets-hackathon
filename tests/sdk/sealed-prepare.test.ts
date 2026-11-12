@@ -11,6 +11,7 @@
  * Sprint:  15 (lane L15). Needs the SBF build.
  */
 import { afterEach, describe, expect, test } from "bun:test";
+import { isFailedTransaction } from "@solana/kit-plugin-litesvm";
 import { createSolanaRpc, signTransactionMessageWithSigners, type Instruction } from "@solana/kit";
 
 import { ACCOUNT_LEN, Side } from "@brot/sdk/read";
@@ -95,7 +96,7 @@ describe("a sealed entry is prepared, then signed", () => {
     }
     const signed = await signTransactionMessageWithSigners(prepared.message);
     expect(signed.messageBytes).toEqual(prepared.transaction.messageBytes);
-    expect(w.client.svm.sendTransaction(signed).toString()).not.toContain("err");
+    expect(isFailedTransaction(w.client.svm.sendTransaction(signed))).toBe(false);
     expect(readCampaign(w, campaign).pool_yes).toBe(entry);
     expect((await readSealedFee(w, campaign, sponsor.address)).fee_lamports).toBe(fee);
     expect(w.client.svm.getAccount(vault).exists).toBe(true);
@@ -165,8 +166,8 @@ describe("a sealed entry is prepared, then signed", () => {
     expect(prepared.check.charge).toMatchObject({ paid: sealedCharge(500n).paid, price: SOL_CHARGED });
     expect(prepared.simulation.events.map((e) => e.name)).toEqual(["EntryAdded", "SealedFeeHeld"]);
     expect(
-      w.client.svm.sendTransaction(await signTransactionMessageWithSigners(prepared.message)).toString(),
-    ).not.toContain("err");
+      isFailedTransaction(w.client.svm.sendTransaction(await signTransactionMessageWithSigners(prepared.message))),
+    ).toBe(false);
   });
 
   test("a sponsor the cluster cannot charge is not ready, though the SDK's checks passed", async () => {
