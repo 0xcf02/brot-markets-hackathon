@@ -4,9 +4,10 @@
  *          the 1% and any prize or opening fee returned, with "Receive" only for a reserved share. Amounts owed or
  *          received are exact to the lamport; estimates say so.
  *          Since Sprint 34 the Turbo rows: what was paid on top, and the Turbo part of what reached the baker; and the
- *          part a voucher paid, which was never the baker's.
- * Version: 0.2.1 (Sprint 34's review: the voucher's part; 0.2.0, the Turbo rows)
- * Sprint:  12 (site: my entries and campaign states); 34
+ *          part a voucher paid, which was never the baker's. Since Sprint 43 a graduation row's token under its
+ *          sentence (TokenLabel: icon, ticker, mint).
+ * Version: 0.2.2 (Sprint 43: the token's label; 0.2.1, Sprint 34's review: the voucher's part; 0.2.0, the Turbo rows)
+ * Sprint:  12 (site: my entries and campaign states); 34; 43
  */
 "use client";
 
@@ -20,6 +21,7 @@ import { useWallet } from "@solana/wallet-adapter-react";
 import { TURBO } from "@/features/entry/copy-turbo";
 import { exactSol, OPENER, WAITING, YOURS } from "@/features/campaign-page/copy-states";
 import type { YourPayout } from "@/features/campaign-page/states";
+import { TokenLabel } from "@/features/tokens/token-label";
 import { MINE } from "./copy";
 import type { Row } from "./model";
 import { totalOf } from "./received";
@@ -82,6 +84,7 @@ export function EntryRow({ row: given, onChange }: { row: Row; onChange: () => v
       ) : (
         <p className="m-0 font-semibold">{row.title}</p>
       )}
+      {row.token ? <TokenLabel token={row.token} className="text-sm" /> : null}
       {sides ? <p className="m-0 text-sm">{MINE.youEntered(sides)}</p> : null}
       {row.sides.voucher ? (
         <p className="m-0 text-xs text-muted tabular-nums" data-row="voucher-part">

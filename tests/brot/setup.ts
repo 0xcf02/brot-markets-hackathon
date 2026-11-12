@@ -115,6 +115,8 @@ export function setPriceAccount(
     owner?: Address;
     postedSlot?: bigint;
     feedId?: Uint8Array;
+    /** Pythnet's previous aggregate's publish time (the closing-price kind reads it). */
+    prevPublishTime?: bigint;
   } = {},
 ) {
   const data = new Uint8Array(readFileSync(`tests/fixtures/${fixture}.bin`));
@@ -126,6 +128,8 @@ export function setPriceAccount(
   if (change.verification !== undefined) data[PRICE_OFFSETS.verification] = change.verification;
   if (change.postedSlot !== undefined) view.setBigUint64(PRICE_OFFSETS.postedSlot, change.postedSlot, true);
   if (change.feedId !== undefined) data.set(change.feedId, PRICE_OFFSETS.feedId);
+  if (change.prevPublishTime !== undefined)
+    view.setBigInt64(PRICE_OFFSETS.publishTime + 8, change.prevPublishTime, true);
   const programAddress = change.owner ?? P.PYTH_RECEIVER_ID;
   client.svm.setAccount({ address, data, executable: false, lamports: lamports(P.SOL), programAddress, space: 134n });
   return data;

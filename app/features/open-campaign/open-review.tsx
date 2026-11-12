@@ -8,9 +8,9 @@
  *          where the prize goes, no taking it back, the no-entry rule, what devnet does not send by itself, that an
  *          opening is public, the age line. A team key's free opening drops what it does not have: a prize, a share.
  *          Since Sprint 25 the SDK refuses that opening before this sheet (a team key opens only house campaigns), so
- *          the free variant waits for the site's own house flow.
- * Version: 0.2.1 (Sprint 25: free only by the tier; 0.2.0, Sprint 19's copy and legal reviews: the team variant)
- * Sprint:  19 (site: open a campaign); 25
+ *          the free variant waits for the site's own house flow. Since Sprint 43 a curve's token beside its account.
+ * Version: 0.2.2 (Sprint 43: the curve's token; 0.2.1, Sprint 25: free only by the tier; 0.2.0, the team variant)
+ * Sprint:  19 (site: open a campaign); 25; 43
  */
 "use client";
 
@@ -24,7 +24,8 @@ import { shortAddress } from "@/lib/brot";
 import { CLUSTER, explorerAddress } from "@/lib/config";
 import { KIND_NAME } from "../campaign-page/copy";
 import { kindOf } from "../campaign-page/proof";
-import { useCurveNames } from "../campaigns/curve-names";
+import { useCurveTokens } from "../campaigns/curve-names";
+import { TokenLabel } from "../tokens/token-label";
 import { local } from "../campaign-page/format";
 import { AGE_NOTICE } from "@/components/copy-site";
 import { BOX, PREVIEW, SLOTS } from "./copy";
@@ -45,6 +46,7 @@ import { reviewFacts } from "./review-facts";
 import { exactSol, usdText } from "./quote";
 import { ReviewRow as Row, UsdcRows } from "../usdc/usdc-open-rows";
 import type { ReadyOpening } from "./submit";
+import { isFeedKind } from "../campaign-page/proof";
 
 export function OpenReview(p: {
   ready: ReadyOpening;
@@ -60,7 +62,8 @@ export function OpenReview(p: {
   const { ready, choice } = p;
   // A curve's name is read for the signed pool itself (the box's read, kept by curve-tokens.ts), never the draft's.
   const pool = choice.kind === ReaderKind.DbcGraduated ? p.metric : null;
-  const nameOf = useCurveNames(pool ? [pool] : []);
+  const { nameOf, tokenOf } = useCurveTokens(pool ? [pool] : []);
+  const token = pool ? tokenOf(pool) : null;
   // From the signed arguments only (H1): never the draft, which may have changed while this was prepared.
   const facts = reviewFacts({
     choice,
@@ -96,8 +99,9 @@ export function OpenReview(p: {
         </Row>
         <Row label={SHEET.account} note={facts.account.label}>
           <span className="break-all font-mono">{facts.account.address}</span>
+          {token ? <TokenLabel token={token} className="mt-1 text-sm" /> : null}
         </Row>
-        {kind === "price" ? (
+        {isFeedKind(kind) ? (
           <>
             <Row label={SHEET.feed}>
               <span className="break-all font-mono">0x{feedHex}</span>
@@ -167,7 +171,7 @@ export function OpenReview(p: {
           <CircleAlert className="size-4 shrink-0" aria-hidden="true" />
           <span>
             {PREVIEW.creatorNotice}
-            {kind !== "price" && !free ? ` ${PREVIEW.othersCanPush[kind]}` : null}
+            {!isFeedKind(kind) && !free ? ` ${PREVIEW.othersCanPush[kind]}` : null}
           </span>
         </p>
       ) : null}

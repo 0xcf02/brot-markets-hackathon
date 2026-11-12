@@ -3,9 +3,10 @@
  *          me-creator.js): the kind and the sentence (a link to its page), its state with, while live, the countdown
  *          to the next moment it waits for (row-clock.tsx), and three facts: the entries on each side, where the prize
  *          stands, and the creator's share at the campaign's own rate (an estimate while the pot can move, the exact
- *          amount once final, with "Receive" for a share kept in the vault). Amounts are exact to the lamport.
- * Version: 0.2.1 (Sprint 34: the campaign's own share rate; 0.2.0, the countdown; 0.1.0, the row)
- * Sprint:  the creator's page (after Sprint 19's creation box); 34
+ *          amount once final, with "Receive" for a share kept in the vault). Amounts are exact to the lamport. Since
+ *          Sprint 43 a graduation row's token under its kind (TokenLabel: icon, ticker, mint).
+ * Version: 0.2.2 (Sprint 43: the token's label; 0.2.1, Sprint 34: the campaign's own share rate; 0.2.0, the countdown)
+ * Sprint:  the creator's page (after Sprint 19's creation box); 34; 43
  */
 "use client";
 
@@ -18,6 +19,7 @@ import { KINDS, KindTile } from "@/features/campaigns/card-parts";
 import { kindName } from "@/features/campaigns/readings";
 import { ClaimButton } from "@/features/claim/claim-button";
 import type { Row } from "@/features/my-entries/model";
+import { TokenLabel } from "@/features/tokens/token-label";
 import { MC } from "./copy";
 import { liveShare, shareReceivedIn } from "./model";
 import { RowClock } from "./row-clock";
@@ -74,6 +76,7 @@ export function OpenedRow({ row, onChange }: { row: Row; onChange: () => void })
         <div>
           {row.id ? <Link href={`/c/${row.id}`}>{row.title}</Link> : <b>{row.title}</b>}
           {kind ? <span>{KINDS[kind].label}</span> : null}
+          {row.token ? <TokenLabel token={row.token} className="text-sm" /> : null}
         </div>
       </div>
       <div className="pg-where">

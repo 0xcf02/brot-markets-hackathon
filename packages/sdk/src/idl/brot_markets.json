@@ -3252,6 +3252,138 @@
         "type": "u8",
         "value": 50
       }
+    },
+    {
+      "name": "TrackPoolWindow",
+      "accounts": [
+        {
+          "name": "payer",
+          "isMut": true,
+          "isSigner": true,
+          "docs": [
+            "Pays the window's rent on the first call; the window keeps it"
+          ]
+        },
+        {
+          "name": "campaign",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Campaign, Open, of kind PoolPriceAverage: its seq"
+          ]
+        },
+        {
+          "name": "window",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "PoolWindow, PDA [\"pool_window\", campaign], created on the first call"
+          ]
+        },
+        {
+          "name": "pool",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "Campaign.metric_account, the Raydium CPMM pool"
+          ]
+        },
+        {
+          "name": "record",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "The pool's ObservationState, as the pool names it"
+          ]
+        },
+        {
+          "name": "config",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "GlobalConfig: the USDC mint, to tell the token from its quote"
+          ]
+        },
+        {
+          "name": "systemProgram",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "System Program"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [],
+      "discriminant": {
+        "type": "u8",
+        "value": 51
+      }
+    },
+    {
+      "name": "ClosePoolWindow",
+      "accounts": [
+        {
+          "name": "window",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "PoolWindow, closed"
+          ]
+        },
+        {
+          "name": "campaign",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "The window's campaign: Settled, or closed (its address only)"
+          ]
+        },
+        {
+          "name": "payer",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "PoolWindow.payer: receives the rent"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [],
+      "discriminant": {
+        "type": "u8",
+        "value": 52
+      }
     }
   ],
   "accounts": [
@@ -4765,6 +4897,107 @@
               "array": [
                 "u8",
                 47
+              ]
+            },
+            "attrs": [
+              "padding"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "PoolWindow",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "tag",
+            "type": "u8"
+          },
+          {
+            "name": "version",
+            "type": "u8"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "baseIsToken0",
+            "type": "u8"
+          },
+          {
+            "name": "lost",
+            "type": "u8"
+          },
+          {
+            "name": "edgesMask",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "quietMask",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "campaign",
+            "type": "publicKey"
+          },
+          {
+            "name": "pool",
+            "type": "publicKey"
+          },
+          {
+            "name": "record",
+            "type": "publicKey"
+          },
+          {
+            "name": "payer",
+            "type": "publicKey"
+          },
+          {
+            "name": "scannedUntil",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "edgeCumulative",
+            "type": {
+              "array": [
+                "u128",
+                12
+              ]
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "edgeStamp",
+            "type": {
+              "array": [
+                "i64",
+                12
+              ]
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "reserved",
+            "type": {
+              "array": [
+                "u8",
+                31
               ]
             },
             "attrs": [
@@ -6736,6 +6969,77 @@
           },
           {
             "name": "amount",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "PoolWindowTracked",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "campaign",
+            "type": "publicKey"
+          },
+          {
+            "name": "seq",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "scannedUntil",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "edgesMask",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "quietMask",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "lost",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PoolWindowClosed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "window",
+            "type": "publicKey"
+          },
+          {
+            "name": "campaign",
+            "type": "publicKey"
+          },
+          {
+            "name": "payer",
+            "type": "publicKey"
+          },
+          {
+            "name": "rentReturned",
             "type": "u64",
             "attrs": [
               "idl-type"
@@ -8858,6 +9162,12 @@
           },
           {
             "name": "CheckinMirror"
+          },
+          {
+            "name": "PoolPriceAverage"
+          },
+          {
+            "name": "PriceAtClose"
           }
         ]
       }
@@ -8950,6 +9260,12 @@
           },
           {
             "name": "CreatorCancelled"
+          },
+          {
+            "name": "PoolTooQuiet"
+          },
+          {
+            "name": "PoolSwapsDisabled"
           }
         ]
       }
@@ -10395,6 +10711,71 @@
       "code": 6287,
       "name": "MirrorStale",
       "msg": "The check-in mirror has not copied mainnet recently enough to open a campaign on it"
+    },
+    {
+      "code": 6288,
+      "name": "PoolNotTrading",
+      "msg": "The pool does not trade now: its swaps are disabled or it has not opened yet"
+    },
+    {
+      "code": 6289,
+      "name": "PoolQuoteNotAllowed",
+      "msg": "A pool-price campaign reads a pool quoted in SOL or in the program's USDC, with the token on the other side"
+    },
+    {
+      "code": 6290,
+      "name": "PoolRecordMismatch",
+      "msg": "An account passed for the pool is not the pool's own record, base mint or vault"
+    },
+    {
+      "code": 6291,
+      "name": "PoolMintNotAllowed",
+      "msg": "The pool's token is a Token-2022 mint with an extension other than its name and icon, or not a mint"
+    },
+    {
+      "code": 6292,
+      "name": "PoolMintAuthorityLive",
+      "msg": "The pool's token still has a mint or a freeze authority"
+    },
+    {
+      "code": 6293,
+      "name": "PoolTooShallow",
+      "msg": "The pool holds less liquidity than the kind's floor"
+    },
+    {
+      "code": 6294,
+      "name": "PoolTooYoung",
+      "msg": "The pool opened too recently for a campaign on its price"
+    },
+    {
+      "code": 6295,
+      "name": "PoolRecordTooShort",
+      "msg": "The pool's record does not cover the last ten minutes"
+    },
+    {
+      "code": 6296,
+      "name": "WindowTooShort",
+      "msg": "The window after entries close is shorter than the kind's minimum"
+    },
+    {
+      "code": 6297,
+      "name": "PoolWindowMismatch",
+      "msg": "This window account is not the campaign's copy of its pool's record, or the campaign is not a pool-price one"
+    },
+    {
+      "code": 6298,
+      "name": "PoolWindowInUse",
+      "msg": "The window account is closed only once its campaign is settled or closed"
+    },
+    {
+      "code": 6299,
+      "name": "TrackNotTopLevel",
+      "msg": "track_pool_window must be called at the top level of the transaction"
+    },
+    {
+      "code": 6300,
+      "name": "CloseProofNotFirst",
+      "msg": "This price is not Pyth's first one published at or after the deadline"
     }
   ],
   "metadata": {

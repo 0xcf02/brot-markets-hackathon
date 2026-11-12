@@ -15,7 +15,7 @@ import { comparator, distanceText, kindName, type Reading } from "./readings";
 export function ReadLine({ card, reading }: { card: Card; reading: Reading | null | undefined }) {
   const kind = kindName(card);
   const target = card.target === null ? "—" : valueText(kind, card.target, card.priceExponent, card.asset);
-  const gap = kind === "price" && reading && card.target !== null ? distanceText(reading, card.target) : null;
+  const gap = (kind === "price" || kind === "close") && reading && card.target !== null ? distanceText(reading, card.target) : null;
   return (
     <p className="card-read">
       <span>

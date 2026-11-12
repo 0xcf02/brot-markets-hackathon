@@ -101,6 +101,14 @@
         "opusscript": "0.1.1",
       },
     },
+    "services/icons": {
+      "name": "@brot/icons",
+      "version": "0.1.0",
+      "dependencies": {
+        "@brot/sdk": "workspace:*",
+        "@solana/kit": "~8.4.0",
+      },
+    },
     "services/indexer": {
       "name": "@brot/indexer",
       "version": "0.1.0",
@@ -196,6 +204,8 @@
     "@brot/checkin-mirror": ["@brot/checkin-mirror@workspace:services/checkin-mirror"],
 
     "@brot/discord-bot": ["@brot/discord-bot@workspace:services/discord-bot"],
+
+    "@brot/icons": ["@brot/icons@workspace:services/icons"],
 
     "@brot/indexer": ["@brot/indexer@workspace:services/indexer"],
 

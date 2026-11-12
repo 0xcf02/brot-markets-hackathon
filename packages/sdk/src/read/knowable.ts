@@ -9,6 +9,7 @@
  *
  * An unreadable metric account is a refusal with the reader's error, as at the join.
  */
+import { readCpmmPool, swapsEnabled } from "./chain/pool-price";
 import { refuse } from "./errors";
 import { Direction, PRICE_RULES, ReaderKind } from "./constants";
 import type { Campaign } from "./accounts";
@@ -50,6 +51,12 @@ export function outcomeKnowable(campaign: Campaign, metric: FetchedAccount, chai
       return chain.epoch >= campaign.epoch;
     case ReaderKind.DbcGraduated:
       return curveGraduated(readCurvePool(metric.owner, metric.data));
+    // Sprint 43: entries already close at the window's start; the lock also closes them while swaps are disabled.
+    case ReaderKind.PoolPriceAverage:
+      return !swapsEnabled(readCpmmPool(metric.owner, metric.data));
+    // Catalogue V3: the price that decides is published after the deadline, and entries close before it.
+    case ReaderKind.PriceAtClose:
+      return false;
     case ReaderKind.CheckinMirror: {
       const day = readMirrorDay(metric.owner, metric.data, campaign.deadlineAt);
       return BigInt(day.count) >= campaign.target || day.observedUnix >= campaign.deadlineAt;

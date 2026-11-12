@@ -8,7 +8,7 @@
  * Sprint:  19 (site: open a campaign); the sixth kind's site; 25
  */
 import { expect } from "bun:test";
-import { createSolanaRpc, type KeyPairSigner } from "@solana/kit";
+import { address, createSolanaRpc, type KeyPairSigner } from "@solana/kit";
 
 import {
   bytesToHex,
@@ -65,8 +65,10 @@ export async function boxThenProgram(w: OpeningWorld, signer: KeyPairSigner, dra
     siteAllows: true,
   });
   if (!check.args) throw new Error(`the box built no arguments: ${check.issues.map((i) => i.text).join(" | ")}`);
-  // A graduation campaign passes the config its pool names after the nine slots, as the SDK's builder does.
-  const slots = { metric: accountOf(draft) ?? undefined, curveConfig: accounts.curveConfig?.address };
+  // A graduation campaign passes the config its pool names after the nine slots, as the SDK's builder does; a
+  // pool-average one the four accounts its pool names (Sprint 43).
+  const poolAccounts = accounts.pool?.accounts.map((a) => address(a.address));
+  const slots = { metric: accountOf(draft) ?? undefined, curveConfig: accounts.curveConfig?.address, poolAccounts };
   const program = async () => send(w, [await I.openCampaignIx(signer, check.args as I.OpenArgs, slots)]);
   return { check, program, rpc };
 }

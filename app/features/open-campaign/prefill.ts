@@ -17,6 +17,7 @@ import type { KindName } from "../campaign-page/proof";
 import { EMPTY_DRAFT, type Draft } from "./draft";
 import { templateById } from "./kinds";
 import { FEED_CLUSTER } from "./reads";
+import { isFeedKind } from "../campaign-page/proof";
 
 export type Query = Record<string, string | string[] | undefined>;
 export type Prefilled = { draft: Draft; fromLink: boolean };
@@ -32,7 +33,7 @@ export const PREFILL_KEYS = ["t", "template", "kind", "feed", "dir", "target", "
 export const LINK_DAYS = { min: 1, max: 9_999 } as const;
 export const linkDays = (n: number) => Math.min(LINK_DAYS.max, Math.max(LINK_DAYS.min, n));
 
-const KINDS: readonly KindName[] =["price", "burn", "lock", "pool", "stake", "curve"];
+const KINDS: readonly KindName[] = ["price", "burn", "lock", "pool", "stake", "curve", "average", "close"];
 const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value)?.trim();
 
 /** A listed feed by its symbol ("BTC/USD", "btc") or its hex id, or `null`. */
@@ -52,7 +53,7 @@ export function prefillOf(query: Query): Prefilled {
   const kindParam = one(query.kind) as KindName | undefined;
   const kind = template?.kind ?? (kindParam && KINDS.includes(kindParam) ? kindParam : EMPTY_DRAFT.kind);
   const draft: Draft = { ...EMPTY_DRAFT, kind };
-  if (kind === "price") draft.feedHex = feedFromLink(one(query.feed));
+  if (isFeedKind(kind)) draft.feedHex = feedFromLink(one(query.feed));
   const dir = one(query.dir);
   if (dir === "above" || dir === "below") draft.direction = dir;
   const target = one(query.target);
@@ -65,7 +66,7 @@ export function prefillOf(query: Query): Prefilled {
   const epoch = one(query.epoch);
   if (epoch && /^\d{1,19}$/.test(epoch)) draft.epoch = epoch;
   const account = one(query.account);
-  if (kind !== "price" && account && isAddress(account)) draft.account = account;
+  if (!isFeedKind(kind) && account && isAddress(account)) draft.account = account;
   // The amount is never taken from a link: the creator picks what they pay (the adversarial review, M6).
   return { draft, fromLink };
 }

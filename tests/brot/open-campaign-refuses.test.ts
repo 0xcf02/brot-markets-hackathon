@@ -31,7 +31,7 @@ import { expectError, expectOk, now, send, setPriceAccount } from "./setup";
 describe("open campaign refuses", () => {
   test("row 1: a kind byte that names no reader", async () => {
     const w = await openingWorld();
-    for (const kind of [7, 255]) {
+    for (const kind of [9, 255]) {
       expectError((await tryOpen(w, w.creator, { kind })).sent, "UnknownReaderKind");
     }
   });

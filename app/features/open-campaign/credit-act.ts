@@ -57,6 +57,7 @@ export async function prepareCreditOpening(a: {
   args: CreditArgs;
   metricAccount?: Parameters<typeof buildOpenWithCredit>[0]["metricAccount"];
   curveConfig?: Parameters<typeof buildOpenWithCredit>[0]["curveConfig"];
+  poolAccounts?: Parameters<typeof buildOpenWithCredit>[0]["poolAccounts"];
   gridSecs: number | null;
   deploySlot: bigint | null | undefined;
 }): Promise<PreparedAct> {
@@ -74,6 +75,7 @@ export async function prepareCreditOpening(a: {
         args: { ...a.args, tier, expectedParamsVersion: a.args.expectedParamsVersion },
         metricAccount: a.metricAccount,
         curveConfig: a.curveConfig,
+        poolAccounts: a.poolAccounts,
         questionGridSecs: a.gridSecs ?? undefined,
         usdc,
       }),

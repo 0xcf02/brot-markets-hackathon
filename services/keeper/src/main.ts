@@ -35,6 +35,7 @@ import { loadKeeperSigner } from "./signer";
 import { loadRestartSecret } from "./secret";
 import { startStandby } from "./standby-loop";
 import { checkCluster } from "./cluster-check";
+import { newPoolMemory } from "./pool-window";
 import { runHouse } from "./house-main";
 import { requireIndexer, seedFromIndexer } from "./usdc-escrows";
 import { createUsdcState } from "./usdc-state";
@@ -79,6 +80,8 @@ const cycle: CycleContext = {
   pyth: createPythWatch(config.cluster, alerter),
   // Sprint 14: the stage-1 re-read, simulated through RPC B first; a keeper without RPC B re-reads nothing.
   contest: rpcB ? { rpcB, alerter, waits: new Map() } : null,
+  // Sprint 43: the pool-price windows; it acts only on campaigns of that kind, so it stays on unless said off.
+  pool: process.env.KEEPER_POOL === "off" ? null : newPoolMemory(),
 };
 
 const restart =

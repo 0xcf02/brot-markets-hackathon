@@ -15,6 +15,7 @@ import {
   SOLANA_ERROR__PROGRAM_CLIENTS__UNRECOGNIZED_INSTRUCTION_TYPE,
   SolanaError,
   type Address,
+  type ClientWithPayer,
   type ClientWithRpc,
   type ClientWithTransactionPlanning,
   type ClientWithTransactionSending,
@@ -38,6 +39,7 @@ import {
   getGlobalConfigCodec,
   getJoinCodec,
   getOpeningCreditsCodec,
+  getPoolWindowCodec,
   getPrizeSponsorCodec,
   getQuestionMarkerCodec,
   getReferralLinkCodec,
@@ -56,6 +58,8 @@ import {
   type JoinArgs,
   type OpeningCredits,
   type OpeningCreditsArgs,
+  type PoolWindow,
+  type PoolWindowArgs,
   type PrizeSponsor,
   type PrizeSponsorArgs,
   type QuestionMarker,
@@ -86,6 +90,7 @@ import {
   getAdminSetUsdcInstruction,
   getAdminTransferAdminInstruction,
   getCloseCampaignInstruction,
+  getClosePoolWindowInstruction,
   getCollectFeeInstruction,
   getCreatorCancelCampaignInstruction,
   getCreditsCloseInstruction,
@@ -114,6 +119,7 @@ import {
   getTeamOpenContestInstruction,
   getTeamPauseEntriesInstruction,
   getTeamVoidCampaignInstruction,
+  getTrackPoolWindowInstruction,
   getUserJoinCampaignInstruction,
   getUserJoinWithVoucherInstruction,
   getUserLinkReferrerInstruction,
@@ -137,6 +143,7 @@ import {
   parseAdminSetUsdcInstruction,
   parseAdminTransferAdminInstruction,
   parseCloseCampaignInstruction,
+  parseClosePoolWindowInstruction,
   parseCollectFeeInstruction,
   parseCreatorCancelCampaignInstruction,
   parseCreditsCloseInstruction,
@@ -165,6 +172,7 @@ import {
   parseTeamOpenContestInstruction,
   parseTeamPauseEntriesInstruction,
   parseTeamVoidCampaignInstruction,
+  parseTrackPoolWindowInstruction,
   parseUserJoinCampaignInstruction,
   parseUserJoinWithVoucherInstruction,
   parseUserLinkReferrerInstruction,
@@ -188,6 +196,7 @@ import {
   type AdminSetUsdcInput,
   type AdminTransferAdminInput,
   type CloseCampaignInput,
+  type ClosePoolWindowInput,
   type CollectFeeInput,
   type CreatorCancelCampaignInput,
   type CreditsCloseInput,
@@ -216,6 +225,7 @@ import {
   type ParsedAdminSetUsdcInstruction,
   type ParsedAdminTransferAdminInstruction,
   type ParsedCloseCampaignInstruction,
+  type ParsedClosePoolWindowInstruction,
   type ParsedCollectFeeInstruction,
   type ParsedCreatorCancelCampaignInstruction,
   type ParsedCreditsCloseInstruction,
@@ -244,6 +254,7 @@ import {
   type ParsedTeamOpenContestInstruction,
   type ParsedTeamPauseEntriesInstruction,
   type ParsedTeamVoidCampaignInstruction,
+  type ParsedTrackPoolWindowInstruction,
   type ParsedUserJoinCampaignInstruction,
   type ParsedUserJoinWithVoucherInstruction,
   type ParsedUserLinkReferrerInstruction,
@@ -267,6 +278,7 @@ import {
   type TeamOpenContestInput,
   type TeamPauseEntriesInput,
   type TeamVoidCampaignInput,
+  type TrackPoolWindowInput,
   type UserJoinCampaignInput,
   type UserJoinWithVoucherInput,
   type UserLinkReferrerInput,
@@ -287,6 +299,7 @@ export enum BrotMarketsAccount {
   Fornada,
   Ticket,
   Join,
+  PoolWindow,
   PrizeSponsor,
   QuestionMarker,
   ReferralLink,
@@ -346,6 +359,8 @@ export enum BrotMarketsInstruction {
   FornadaSettleTicket,
   FornadaClose,
   EscrowRelease,
+  TrackPoolWindow,
+  ClosePoolWindow,
 }
 
 export function identifyBrotMarketsInstruction(
@@ -505,6 +520,12 @@ export function identifyBrotMarketsInstruction(
   if (containsBytes(data, getU8Encoder().encode(50), 0)) {
     return BrotMarketsInstruction.EscrowRelease;
   }
+  if (containsBytes(data, getU8Encoder().encode(51), 0)) {
+    return BrotMarketsInstruction.TrackPoolWindow;
+  }
+  if (containsBytes(data, getU8Encoder().encode(52), 0)) {
+    return BrotMarketsInstruction.ClosePoolWindow;
+  }
   throw new SolanaError(SOLANA_ERROR__PROGRAM_CLIENTS__FAILED_TO_IDENTIFY_INSTRUCTION, {
     instructionData: data,
     programName: "brotMarkets",
@@ -568,7 +589,9 @@ export type ParsedBrotMarketsInstruction<TProgram extends string = "6RQ6BrByCa3Y
   | ({ instructionType: BrotMarketsInstruction.FornadaSettle } & ParsedFornadaSettleInstruction<TProgram>)
   | ({ instructionType: BrotMarketsInstruction.FornadaSettleTicket } & ParsedFornadaSettleTicketInstruction<TProgram>)
   | ({ instructionType: BrotMarketsInstruction.FornadaClose } & ParsedFornadaCloseInstruction<TProgram>)
-  | ({ instructionType: BrotMarketsInstruction.EscrowRelease } & ParsedEscrowReleaseInstruction<TProgram>);
+  | ({ instructionType: BrotMarketsInstruction.EscrowRelease } & ParsedEscrowReleaseInstruction<TProgram>)
+  | ({ instructionType: BrotMarketsInstruction.TrackPoolWindow } & ParsedTrackPoolWindowInstruction<TProgram>)
+  | ({ instructionType: BrotMarketsInstruction.ClosePoolWindow } & ParsedClosePoolWindowInstruction<TProgram>);
 
 export function parseBrotMarketsInstruction<TProgram extends string>(
   instruction: Instruction<TProgram> & InstructionWithData<ReadonlyUint8Array>,
@@ -872,6 +895,20 @@ export function parseBrotMarketsInstruction<TProgram extends string>(
       assertIsInstructionWithAccounts(instruction);
       return { instructionType: BrotMarketsInstruction.EscrowRelease, ...parseEscrowReleaseInstruction(instruction) };
     }
+    case BrotMarketsInstruction.TrackPoolWindow: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: BrotMarketsInstruction.TrackPoolWindow,
+        ...parseTrackPoolWindowInstruction(instruction),
+      };
+    }
+    case BrotMarketsInstruction.ClosePoolWindow: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: BrotMarketsInstruction.ClosePoolWindow,
+        ...parseClosePoolWindowInstruction(instruction),
+      };
+    }
     default:
       throw new SolanaError(SOLANA_ERROR__PROGRAM_CLIENTS__UNRECOGNIZED_INSTRUCTION_TYPE, {
         instructionType: instructionType as string,
@@ -895,6 +932,7 @@ export type BrotMarketsPluginAccounts = {
   fornada: ReturnType<typeof getFornadaCodec> & SelfFetchFunctions<FornadaArgs, Fornada>;
   ticket: ReturnType<typeof getTicketCodec> & SelfFetchFunctions<TicketArgs, Ticket>;
   join: ReturnType<typeof getJoinCodec> & SelfFetchFunctions<JoinArgs, Join>;
+  poolWindow: ReturnType<typeof getPoolWindowCodec> & SelfFetchFunctions<PoolWindowArgs, PoolWindow>;
   prizeSponsor: ReturnType<typeof getPrizeSponsorCodec> & SelfFetchFunctions<PrizeSponsorArgs, PrizeSponsor>;
   questionMarker: ReturnType<typeof getQuestionMarkerCodec> & SelfFetchFunctions<QuestionMarkerArgs, QuestionMarker>;
   referralLink: ReturnType<typeof getReferralLinkCodec> & SelfFetchFunctions<ReferralLinkArgs, ReferralLink>;
@@ -1036,9 +1074,16 @@ export type BrotMarketsPluginInstructions = {
   escrowRelease: (
     input: EscrowReleaseInput,
   ) => ReturnType<typeof getEscrowReleaseInstruction> & SelfPlanAndSendFunctions;
+  trackPoolWindow: (
+    input: MakeOptional<TrackPoolWindowInput, "payer">,
+  ) => ReturnType<typeof getTrackPoolWindowInstruction> & SelfPlanAndSendFunctions;
+  closePoolWindow: (
+    input: MakeOptional<ClosePoolWindowInput, "payer">,
+  ) => ReturnType<typeof getClosePoolWindowInstruction> & SelfPlanAndSendFunctions;
 };
 
 export type BrotMarketsPluginRequirements = ClientWithRpc<GetAccountInfoApi & GetMultipleAccountsApi> &
+  ClientWithPayer &
   ClientWithTransactionPlanning &
   ClientWithTransactionSending;
 
@@ -1056,6 +1101,7 @@ export function brotMarketsProgram() {
           fornada: addSelfFetchFunctions(client, getFornadaCodec()),
           ticket: addSelfFetchFunctions(client, getTicketCodec()),
           join: addSelfFetchFunctions(client, getJoinCodec()),
+          poolWindow: addSelfFetchFunctions(client, getPoolWindowCodec()),
           prizeSponsor: addSelfFetchFunctions(client, getPrizeSponsorCodec()),
           questionMarker: addSelfFetchFunctions(client, getQuestionMarkerCodec()),
           referralLink: addSelfFetchFunctions(client, getReferralLinkCodec()),
@@ -1118,6 +1164,16 @@ export function brotMarketsProgram() {
           fornadaSettleTicket: (input) => addSelfPlanAndSendFunctions(client, getFornadaSettleTicketInstruction(input)),
           fornadaClose: (input) => addSelfPlanAndSendFunctions(client, getFornadaCloseInstruction(input)),
           escrowRelease: (input) => addSelfPlanAndSendFunctions(client, getEscrowReleaseInstruction(input)),
+          trackPoolWindow: (input) =>
+            addSelfPlanAndSendFunctions(
+              client,
+              getTrackPoolWindowInstruction({ ...input, payer: input.payer ?? client.payer }),
+            ),
+          closePoolWindow: (input) =>
+            addSelfPlanAndSendFunctions(
+              client,
+              getClosePoolWindowInstruction({ ...input, payer: input.payer ?? client.payer.address }),
+            ),
         },
         identifyInstruction: identifyBrotMarketsInstruction,
         parseInstruction: parseBrotMarketsInstruction,
@@ -1125,3 +1181,5 @@ export function brotMarketsProgram() {
     });
   };
 }
+
+type MakeOptional<T, K extends keyof T> = Omit<T, K> & Partial<Pick<T, K>>;

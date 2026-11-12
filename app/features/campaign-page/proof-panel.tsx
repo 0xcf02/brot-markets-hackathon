@@ -8,21 +8,22 @@
  *          local time. On a graduation campaign, the curve's progress and the risk that anyone may pay its rest
  *          (./curve-progress.tsx), and in the details the token's mint (its CA) beside the pool: the title names the
  *          curve by its ticker, so its addresses live here.
- * Version: 0.4.1 (the token's mint and the copy buttons; 0.4.0, the sixth kind's curve; 0.3.0, the details folded)
+ *          On a pool-average campaign, its window as Brot's copy holds it (./pool-window-panel.tsx).
+ * Version: 0.4.3 (Sprint 43: the pool's window; 0.4.2, the address links moved to features/tokens; 0.4.1, the token's mint and the copy buttons; 0.4.0, the sixth kind's curve; 0.3.0, the details folded)
  * Sprint:  11 (site: campaign page and entry)
  */
 "use client";
 
 import type { ReactNode } from "react";
-import { ArrowUpRight, ChevronDown, Eye } from "lucide-react";
+import { ChevronDown, Eye } from "lucide-react";
 
 import { cx } from "@/components/ui/cx";
 import { Outcome, shortAddress } from "@/lib/brot";
-import { explorerAddress } from "@/lib/config";
+import { AddressLinks } from "@/features/tokens/address-links";
 import { PRICE, PROOF, RAW_UNIT } from "./copy";
-import { CopyButton } from "./copy-button";
 import { curveMintOf } from "./curve";
 import { CurveProgress } from "./curve-progress";
+import { PoolWindowPanel } from "./pool-window-panel";
 import { ageText, grouped, local, priceAsset, utc, valueText, valueWithUnit } from "./format";
 import type { PageData } from "./load";
 import { READER, type Proof } from "./proof";
@@ -32,23 +33,6 @@ const Row = ({ label, children }: { label: string; children: ReactNode }) => (
     <dt>{label}</dt>
     <dd>{children}</dd>
   </div>
-);
-
-/** An address in the details: shortened, linked to the explorer, and copied whole by its button. */
-const AddressLinks = ({ address, label }: { address: string; label: string }) => (
-  <span className="inline-flex flex-wrap items-center justify-end gap-x-2 gap-y-1">
-    <a
-      href={explorerAddress(address)}
-      target="_blank"
-      rel="noreferrer"
-      className="inline-flex items-center gap-1 font-mono underline"
-      title={address}
-    >
-      {shortAddress(address)}
-      <ArrowUpRight className="size-3" aria-hidden="true" />
-    </a>
-    <CopyButton text={address} label={label} compact />
-  </span>
 );
 
 const When = ({ at }: { at: bigint }) => (
@@ -63,7 +47,7 @@ export function ProofPanel({ data, proof }: { data: PageData; proof: Proof }) {
   const now = data.chain.unixTimestamp;
   const before = data.view.state === "Open" || data.view.state === "Closed";
   const exponent = proof.price?.exponent ?? c.priceExponent;
-  const asset = priceAsset(proof.kind, c.feedId);
+  const asset = priceAsset(proof.kind, c.feedId, data.poolAsset ?? null);
   const value = proof.value === null ? null : valueText(proof.kind, proof.value, exponent, asset);
   const reader = READER[proof.kind];
   const unit = RAW_UNIT[proof.kind];
@@ -84,7 +68,7 @@ export function ProofPanel({ data, proof }: { data: PageData; proof: Proof }) {
       ) : null}
       <div className="read-values">
         <div>
-          <small>{proof.kind === "price" ? PRICE.current : PROOF.valueNow}</small>
+          <small>{proof.kind === "price" || proof.kind === "close" ? PRICE.current : PROOF.valueNow}</small>
           <b>{value ?? "—"}</b>
           {value && unit ? <small className="mt-1">{unit}</small> : null}
           {proof.price ? (
@@ -100,6 +84,7 @@ export function ProofPanel({ data, proof }: { data: PageData; proof: Proof }) {
         </div>
       </div>
       {proof.curve ? <CurveProgress curve={proof.curve} /> : null}
+      {proof.kind === "average" ? <PoolWindowPanel data={data} /> : null}
       {proof.problem ? (
         <p className="cp-gap is-off">{proof.problem === "missing" ? PROOF.missing : PROOF.problem(proof.problem)}</p>
       ) : null}

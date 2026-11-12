@@ -3,10 +3,11 @@
  *          exists; TP §7.2): the program's config, the chain's clock and epoch schedule, Pyth's sponsored SOL/USD account
  *          (the one the program charges at), each listed feed's sponsored account (row 4), the rents of the two new
  *          accounts, and, for a draft, the account in its slot (with, for a graduation campaign, the config its pool
- *          names) and whether the campaign's address and its vault are still free (row 10). Reads only; the SDK's
- *          preparation reads all of it again before signing (A-3).
- * Version: 0.2.0 (the sixth kind: a curve's config)
- * Sprint:  19 (site: open a campaign); the sixth kind's site
+ *          names; for a pool-average one, the four accounts its pool names and its token's metadata) and whether the
+ *          campaign's address and its vault are still free (row 10). Reads only; the SDK's preparation reads all of it
+ *          again before signing (A-3).
+ * Version: 0.3.0 (Sprint 43: a pool's four accounts; 0.2.0, the sixth kind: a curve's config)
+ * Sprint:  19 (site: open a campaign); the sixth kind's site; 43
  */
 import type { Address } from "@solana/kit";
 import {
@@ -24,7 +25,10 @@ import {
   readChainTime,
   readPriceUpdate,
   readEpochSchedule,
+  poolOpeningAccounts,
   rentExemptMinimum,
+  SYSTEM_PROGRAM_ID,
+  tokenMetadataAddress,
   SOL_USD_ACCOUNT,
   TOKEN_ACCOUNT_LEN,
   sponsoredPriceAddress,
@@ -39,6 +43,7 @@ import {
 } from "@brot/sdk/read";
 
 import type { KindName } from "../campaign-page/proof";
+import type { PoolAccountsRead } from "./pool-check";
 
 /** The build the site talks to: devnet's feed list on every cluster but mainnet (programs/brot-markets/src/feeds.rs). */
 export const FEED_CLUSTER: FeedCluster = process.env.NEXT_PUBLIC_CLUSTER === "mainnet-beta" ? "mainnet" : "devnet";
@@ -128,7 +133,26 @@ export async function readDraftAccounts(rpc: SolanaRpc, id: bigint, metric: Addr
   const curveConfig: CurveConfigRead | null = configAt
     ? { address: configAt, account: await fetchRaw(rpc, configAt) }
     : null;
-  return { campaign: shape(campaignAccount), vault: shape(vaultAccount), metric: read, curveConfig };
+  const pool = kind === "average" && read ? await readPoolAccounts(rpc, read) : null;
+  return { campaign: shape(campaignAccount), vault: shape(vaultAccount), metric: read, curveConfig, pool };
+}
+
+/**
+ * Sprint 43: a pool-average campaign's pool names four more accounts the opening passes (its record, its token's mint,
+ * its two vaults), read here with the mint's metadata for its ticker; the config says which USDC quotes a pool. An
+ * address with no account reads as the System Program's, empty, as the program reads it. `null`: not a pool the kind
+ * reads, so it names none.
+ */
+async function readPoolAccounts(rpc: SolanaRpc, pool: FetchedAccount): Promise<PoolAccountsRead | null> {
+  const config = await fetchRaw(rpc, await configAddress());
+  const usdc = config ? decodeGlobalConfig(config).usdcMint : SYSTEM_PROGRAM_ID;
+  const usdcMint = usdc === SYSTEM_PROGRAM_ID ? null : usdc;
+  const named = poolOpeningAccounts(pool.owner, pool.data, usdcMint);
+  if (!named) return null;
+  const metadataAt = await tokenMetadataAddress(named[1]);
+  const read = await fetchRawMany(rpc, [...named, metadataAt]);
+  const accounts = named.map((address, i) => read[i] ?? { address, owner: SYSTEM_PROGRAM_ID, data: new Uint8Array() });
+  return { accounts, metadata: read[4] ?? null, usdcMint };
 }
 export type DraftAccounts = Awaited<ReturnType<typeof readDraftAccounts>>;
 

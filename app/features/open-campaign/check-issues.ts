@@ -19,6 +19,7 @@ import type { Draft, Slot } from "./draft";
 import { templateOf } from "./kinds";
 import type { QuoteResult } from "./quote";
 import type { BoxWorld } from "./reads";
+import { isFeedKind } from "../campaign-page/proof";
 
 export type Issue = {
   place: RefusalPlace | "wallet";
@@ -56,7 +57,7 @@ const NEEDS: Record<Slot, readonly [string, string]> = {
 /** A field the draft still lacks: empty, typed but unreadable in the kind's unit, or waiting for the feed's exponent. */
 export function missingIssue(slot: Slot, draft: Draft, priceExponent: number | null): Issue {
   if (slot !== "target" || draft.target.trim() === "") return issue(slot, "need", NEEDS[slot]);
-  if (draft.kind === "price" && draft.feedHex !== null && priceExponent === null)
+  if (isFeedKind(draft.kind) && draft.feedHex !== null && priceExponent === null)
     return issue("target", "wait", ISSUES.feedWait);
   return issue("target", "need", TARGET_FORMAT[templateOf(draft.kind).unit]);
 }

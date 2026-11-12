@@ -5,27 +5,38 @@
  *          the kind's unit with the value now; the epoch on the epoch kinds; and the deadline, in the visitor's own time
  *          with its UTC moment and when entries close. Each slot shows its own messages; the help and the gaps are in the
  *          kind's own words and unit. A graduation campaign's target is not typed: its curve's threshold, read-only.
- * Version: 0.3.0 (the sixth kind; 0.2.0, the Sprint 19 copy review: help by unit, the gaps' words)
- * Sprint:  19 (site: open a campaign); the sixth kind's site
+ *          Since Sprint 43 the accepted curve's or pool's token under its slot: icon, ticker and mint (TokenLabel); a
+ *          pool-average campaign's direction, its target per token in its pool's quote, and the pool's facts.
+ * Version: 0.4.0 (Sprint 43: the pool average; 0.3.1, the token's label; 0.3.0, the sixth kind; 0.2.0, the Sprint 19
+ *          copy review)
+ * Sprint:  19 (site: open a campaign); the sixth kind's site; 43
  */
 "use client";
 
 import { useId } from "react";
 
 import { Card } from "@/components/ui/card";
-import { Segmented } from "@/components/ui/segmented";
 import type { SentencePart } from "../campaigns/sentence";
+import { TokenLabel } from "../tokens/token-label";
+import type { TokenRef } from "../tokens/token-ref";
 import { BOX, KIND_WORDS, SLOTS } from "./copy";
 import { issuesAt, type BoxCheck } from "./check";
 import { AccountSlot } from "./account-slot";
 import { CurveTarget } from "./curve-target";
 import { DeadlineSlot } from "./deadline-slot";
+import { DirectionSlot } from "./direction-slot";
+import { UpOrDown } from "./up-or-down";
+import { POOL_SLOT } from "./copy-pool";
+import type { PoolRead } from "./pool-check";
+import { PoolFacts } from "./pool-facts";
+import type { PoolUnit } from "./pool-target";
 import { FeedPicker } from "./feed-picker";
 import type { Draft } from "./draft";
 import { IssueList } from "./issue-list";
 import { templateOf } from "./kinds";
 import type { KnownName } from "./names";
 import type { FeedOption, SlotRead } from "./preview";
+import { isFeedKind } from "../campaign-page/proof";
 
 type Gap = Exclude<SentencePart, string>["slot"];
 
@@ -60,12 +71,21 @@ export function DetailsSection(p: {
   epochNow: bigint | null;
   entriesClose: bigint | null;
   onCheckAgain: () => void;
+  /** Sprint 43: the token of the accepted account (a curve's or a pool's), once read; shown under the slot. */
+  token?: TokenRef | null;
+  /** Catalogue V3: the feed's price now as the box takes it, for "up or down" on a closing-price campaign. */
+  priceNowInput?: string | null;
+  /** Sprint 43: a pool-average campaign's pool as accepted, its unit, and the distance its target keeps (bps). */
+  pool?: { read: PoolRead | null; unit: PoolUnit | null; distanceBps: number | null };
 }) {
   const id = useId();
   const { draft, setDraft, check } = p;
   const t = templateOf(draft.kind);
   const at = (place: Parameters<typeof issuesAt>[1]) => (check ? issuesAt(check, place) : []);
-  const below = draft.kind === "burn" || (draft.kind === "price" && draft.direction === "below");
+  const directed = isFeedKind(draft.kind) || draft.kind === "average";
+  const below = draft.kind === "burn" || (directed && draft.direction === "below");
+  const setDirection = (v: Draft["direction"]) => setDraft((d) => ({ ...d, direction: v }));
+  const unit = draft.kind === "average" ? (p.pool?.unit ?? null) : null;
   const slotSaysWhy = p.slotRead.status === "read" && p.slotRead.state.state !== "ok";
   // The gaps in the kind's own words: "token mint", "DAMM v2 pool", "stake pool", "vote account" (S19).
   const gap = (slot: Gap) => (slot === "account" ? KIND_WORDS[draft.kind].phrase : SLOTS.gap[slot]);
@@ -81,7 +101,7 @@ export function DetailsSection(p: {
         <span className="text-xs font-medium text-muted">{SLOTS.sentence}</span>
         <Sentence parts={p.parts} gap={gap} />
       </div>
-      {draft.kind === "price" ? (
+      {isFeedKind(draft.kind) ? (
         <>
           <fieldset>
             <legend className="mb-1.5 text-xs font-medium text-muted">{SLOTS.asset}</legend>
@@ -93,19 +113,7 @@ export function DetailsSection(p: {
             <p className="mt-1.5 text-xs text-muted">{SLOTS.assetHelp}</p>
             <IssueList issues={at("feed")} className="mt-1.5" />
           </fieldset>
-          <div className="space-y-1.5">
-            <span className="block text-xs font-medium text-muted">{SLOTS.direction}</span>
-            <Segmented
-              wide
-              label={SLOTS.direction}
-              value={draft.direction}
-              onChange={(v) => setDraft((d) => ({ ...d, direction: v === "below" ? "below" : "above" }))}
-              items={[
-                { id: "above", label: SLOTS.above },
-                { id: "below", label: SLOTS.below },
-              ]}
-            />
-          </div>
+          <DirectionSlot value={draft.direction} onChange={setDirection} />
         </>
       ) : (
         <div className="space-y-1.5">
@@ -117,19 +125,22 @@ export function DetailsSection(p: {
             onChange={(account) => setDraft((d) => ({ ...d, account, target: "" }))}
             onCheckAgain={p.onCheckAgain}
           />
+          {/* Sprint 43: the token the accepted account names, as soon as its mint is read (answer 5). */}
+          {p.token ? <TokenLabel token={p.token} className="text-sm" /> : null}
           {/* When the slot already says why the reader refused the account, it is not said twice. */}
           <IssueList issues={slotSaysWhy ? [] : at("account")} />
         </div>
       )}
+      {draft.kind === "average" ? <DirectionSlot value={draft.direction} onChange={setDirection} /> : null}
       {draft.kind === "curve" ? (
         <CurveTarget read={p.slotRead} issues={at("target")} />
       ) : (
         <div className="space-y-1.5">
           <label htmlFor={`${id}-target`} className="text-xs font-medium text-muted">
-            {SLOTS.target[draft.kind]}
+            {unit ? POOL_SLOT.target(unit.quote) : SLOTS.target[draft.kind]}
           </label>
-          <div className={draft.kind === "price" ? "op-num pre" : "op-num"}>
-            {draft.kind === "price" ? (
+          <div className={isFeedKind(draft.kind) ? "op-num pre" : "op-num"}>
+            {isFeedKind(draft.kind) ? (
               <span className="op-pre" aria-hidden="true">
                 $
               </span>
@@ -146,9 +157,14 @@ export function DetailsSection(p: {
               className="input"
             />
           </div>
+          {draft.kind === "close" && p.priceNowInput ? (
+            <UpOrDown price={p.priceNowInput} onPick={(target) => setDraft((d) => ({ ...d, target }))} />
+          ) : null}
+          {p.pool?.read ? <PoolFacts pool={p.pool.read} distanceBps={p.pool.distanceBps} below={below} /> : null}
           <p id={`${id}-target-help`} className="text-xs text-muted">
-            {p.valueNow ? `${SLOTS.now(p.valueNow, below)} ` : ""}
+            {p.valueNow && draft.kind !== "average" ? `${SLOTS.now(p.valueNow, below)} ` : ""}
             {SLOTS.targetHelp[draft.kind]}
+            {draft.kind === "average" ? ` ${POOL_SLOT.window}` : ""}
           </p>
           <IssueList issues={at("target")} />
         </div>

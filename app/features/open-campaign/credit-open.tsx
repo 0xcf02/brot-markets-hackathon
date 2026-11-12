@@ -27,6 +27,7 @@ import { creditAnswered, creditHandOff, prepareCreditOpening } from "./credit-ac
 import type { Draft } from "./draft";
 import type { DraftAccounts } from "./reads";
 import type { PendingOpening } from "./retry-guard";
+import { poolAddresses } from "./pool-check";
 import { settleOpening } from "./submit";
 import { openingStore } from "./use-open-box";
 
@@ -102,6 +103,8 @@ export function CreditOpen(props: {
             args: check.args,
             metricAccount: check.choice.metricAccount,
             curveConfig: props.accounts?.curveConfig?.address,
+            // Sprint 43: a pool-average opening passes the four accounts its pool names.
+            poolAccounts: poolAddresses(props.accounts?.pool ?? null),
             gridSecs: props.gridSecs,
             deploySlot: BUILT_FOR,
           });

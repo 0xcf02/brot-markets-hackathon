@@ -5,7 +5,7 @@
  */
 import { cx } from "./cx";
 
-export type KindName = "price" | "burn" | "lock" | "pool" | "stake" | "curve" | "checkins";
+export type KindName = "price" | "burn" | "lock" | "pool" | "stake" | "curve" | "checkins" | "average" | "close";
 
 const TONE: Record<KindName, string> = {
   price: "bg-k-price-bg text-k-price-fg",
@@ -15,6 +15,8 @@ const TONE: Record<KindName, string> = {
   stake: "bg-k-stake-bg text-k-stake-fg",
   curve: "bg-k-curve-bg text-k-curve-fg",
   checkins: "bg-k-pool-bg text-k-pool-fg",
+  average: "bg-k-price-bg text-k-price-fg",
+  close: "bg-k-price-bg text-k-price-fg",
 };
 
 // The approved prototype's letters (prototype-lab/campaigns, ui/parts.js): $ for a price, P for a pool, V for a validator.
@@ -26,6 +28,8 @@ const LETTER: Record<KindName, string> = {
   stake: "V",
   curve: "G",
   checkins: "C",
+  average: "A",
+  close: "T",
 };
 
 export function KindTile({ kind, small, className }: { kind: KindName; small?: boolean; className?: string }) {

@@ -2,16 +2,17 @@
  * Purpose: the program's addresses for the LiteSVM tests: ids, seeds, discriminators, PDAs and
  *          the known outside accounts (Pyth, the loader). Mirrors programs/brot-markets/src
  *          (constants.rs, instructions/mod.rs).
- * Version: 0.2.0 (Sprint 23: the v5 id and event authority, the six setters, `Origin`, the six new `ConfigChange`
+ * Version: 0.2.1 (Sprint 43: the eighth kind; `VoidReason` moved to ./program-v5.ts with its two new reasons;
+ *          0.2.0, Sprint 23: the v5 id and event authority, the six setters, `Origin`, the six new `ConfigChange`
  *          sections, a layout version per type; the scaffold's numbers, ./program-v5.ts)
  * Sprint:  02 (pot core on Pinocchio); Sprint 03 adds `resolve_campaign`, the outcome enums, the
  *          readers' programs and constants, frozen at its opening; the sixth kind its own; the scaffold of
- *          Sprints 14–15 (2026-10-13) its own; 23 (v5 foundations)
+ *          Sprints 14–15 (2026-10-13) its own; 23 (v5 foundations); 43
  */
 import { address, getAddressEncoder, getProgramDerivedAddress, type Address } from "@solana/kit";
 
 import { IX_V5, LAYOUT_VERSION_V5 } from "./program-v5";
-export { ACCOUNT_TAG_V5, Currency, ENTRY_FLAG, FEATURE, JOIN_FLAG, Tier } from "./program-v5";
+export { ACCOUNT_TAG_V5, Currency, ENTRY_FLAG, FEATURE, JOIN_FLAG, Tier, VoidReason } from "./program-v5";
 
 export const PROGRAM_ID = address("6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt");
 export const PROGRAM_SO = "target/deploy/brot_markets.so";
@@ -113,18 +114,13 @@ export const ReaderKind = {
   StakeAtLeast: 4,
   DbcGraduated: 5,
   CheckinMirror: 6,
+  // Sprint 43: a token's average price in its Raydium CPMM pool.
+  PoolPriceAverage: 7,
+  // Catalogue V3: Pyth's first price at or after the deadline.
+  PriceAtClose: 8,
 } as const;
 export const Status = { Open: 0, InReview: 1, Contested: 2, Settling: 3, Settled: 4 } as const;
 export const Outcome = { Unresolved: 0, Yes: 1, No: 2, Void: 3 } as const;
-export const VoidReason = {
-  None: 0,
-  MissedWindow: 1,
-  UnreadableAccount: 2,
-  StaleFeed: 3,
-  TeamHouseFailure: 4,
-  TeamOutsideCause: 5,
-  CreatorCancelled: 6,
-} as const;
 export const Side = { Yes: 0, No: 1 } as const;
 export const Direction = { Above: 0, Below: 1 } as const;
 export const OperatingLevel = { Normal: 0, EntriesHalted: 1 } as const;

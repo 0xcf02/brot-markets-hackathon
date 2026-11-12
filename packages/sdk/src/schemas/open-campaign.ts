@@ -3,8 +3,9 @@
  *          the SDK, the site, the app and the preview: what a creator may choose, per kind, as JSON-safe
  *          strings, and its conversion to the SDK's `OpenArgs`. No field carries text (D-j); the fees,
  *          the share, the price and the template are the program's, never the input's.
- * Version: 0.2.0 (Sprint 24: the tier in place of the US$; 0.1.1, the sixth kind's pool and threshold)
- * Sprint:  05 (SDK); the read API's schemas join in Sprint 08; 24
+ * Version: 0.2.1 (Sprint 43: the pool-price kind's pool, direction and Q32.32 target; 0.2.0, Sprint 24: the tier in
+ *          place of the US$; 0.1.1, the sixth kind's pool and threshold)
+ * Sprint:  05 (SDK); the read API's schemas join in Sprint 08; 24; 43
  *
  * Its own entry point, `@brot/sdk/schemas`, so `read` and `tx` stay free of zod: zod 4's ESM build uses
  * `export * as`, which React Native 0.87.1's Babel preset does not transform (Expo's preset does, through
@@ -52,6 +53,16 @@ export const OpenCampaignParams = z.discriminatedUnion("kind", [
       deadlineAt: UnixSeconds,
     })
     .strict(),
+  /** Catalogue V3 (devnet only): Pyth's first price at or after the deadline, at or above (or below) the target. */
+  z
+    .object({
+      kind: z.literal("PriceAtClose"),
+      feedId: Hex32,
+      direction: z.enum(["above", "below"]),
+      target: I128String,
+      deadlineAt: UnixSeconds,
+    })
+    .strict(),
   z.object({ kind: z.literal("SupplyAtMost"), mint: Base58, target: I128String, deadlineAt: UnixSeconds }).strict(),
   z
     .object({ kind: z.literal("DammV2LockedAtLeast"), pool: Base58, target: I128String, deadlineAt: UnixSeconds })
@@ -77,6 +88,19 @@ export const OpenCampaignParams = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("DbcGraduated"), pool: Base58, deadlineAt: UnixSeconds }).strict(),
   /** The check-in mirror (devnet only): the record, the end of the day asked about, a count of people. */
   z.object({ kind: z.literal("CheckinMirror"), record: Base58, target: I128String, deadlineAt: UnixSeconds }).strict(),
+  /**
+   * Sprint 43 (devnet only): a token's average price in its Raydium CPMM pool, at or above (or below) a target in the
+   * pool record's own units, Q32.32 quote atoms per token atom, never negative.
+   */
+  z
+    .object({
+      kind: z.literal("PoolPriceAverage"),
+      pool: Base58,
+      direction: z.enum(["above", "below"]),
+      target: integer(0n, I128_MAX),
+      deadlineAt: UnixSeconds,
+    })
+    .strict(),
 ]);
 
 export const OpenCampaignInput = z
@@ -102,7 +126,10 @@ export function toOpenArgs(input: OpenCampaignInput, expectedParamsVersion: numb
   const metricAccount =
     p.kind === "SupplyAtMost"
       ? p.mint
-      : p.kind === "DammV2LockedAtLeast" || p.kind === "StakePoolTvlAtLeast" || p.kind === "DbcGraduated"
+      : p.kind === "DammV2LockedAtLeast" ||
+          p.kind === "StakePoolTvlAtLeast" ||
+          p.kind === "DbcGraduated" ||
+          p.kind === "PoolPriceAverage"
         ? p.pool
         : p.kind === "StakeAtLeast"
           ? p.voteAccount
@@ -116,8 +143,8 @@ export function toOpenArgs(input: OpenCampaignInput, expectedParamsVersion: numb
     id: BigInt(input.id),
     tier: input.tier === undefined ? Tier.None : Tier[input.tier],
     kind: ReaderKind[p.kind],
-    direction: p.kind === "PriceTouch" && p.direction === "below" ? Direction.Below : Direction.Above,
-    feedId: p.kind === "PriceTouch" ? hexToBytes(p.feedId) : new Uint8Array(32),
+    direction: "direction" in p && p.direction === "below" ? Direction.Below : Direction.Above,
+    feedId: p.kind === "PriceTouch" || p.kind === "PriceAtClose" ? hexToBytes(p.feedId) : new Uint8Array(32),
     target: p.kind === "DbcGraduated" ? (curveThreshold as bigint) : BigInt(p.target),
     deadlineAt: BigInt(p.deadlineAt),
     maxLamports: BigInt(input.maxLamports ?? "0"),
