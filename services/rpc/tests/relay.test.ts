@@ -2,17 +2,19 @@
  * Purpose: brot-rpc's refusals and its account rule, with an in-process fake upstream (Sprint 08; X1.7): a batch, an
  *          oversized body, a method off the allowlist, a subscription, an argument or an option the trace never used —
  *          each refused before the upstream sees it; an account under an owner no reader accepts comes back with its
- *          owner and no data, while a token's metadata comes whole; ProgramData only as its first 45 bytes; the cache
+ *          owner and no data, while a token's metadata and a Raydium CPMM pool come whole; ProgramData only as its first 45 bytes; the cache
  *          holding a reader's account, never the program's own (config, campaign, entry), a missing account or a
  *          signature status; the upstream's busy, failed and error answers. Since Sprint 16 (the review's F2), a
  *          transaction is read at version 0 or 1, the SDK's MAX_TRANSACTION_VERSION. Filter: `bun test services/rpc`.
- * Version: 0.1.2 (a transaction's version 0 or 1; 0.1.1, a token's metadata comes whole)
+ * Version: 0.1.3 (Raydium CPMM's accounts come whole; 0.1.2, a transaction's version 0 or 1; 0.1.1, a token's metadata comes whole)
  * Sprint:  08 (indexer, API, relay and points); the sixth kind's site; 16
  */
 import { describe, expect, test } from "bun:test";
 import {
   ACCOUNT_TAG,
   BPF_LOADER_UPGRADEABLE_ID,
+  CPMM_DEVNET_PROGRAM_ID,
+  CPMM_PROGRAM_ID,
   DBC_PROGRAM_ID,
   MAX_TRANSACTION_VERSION,
   PROGRAM_ID,
@@ -100,6 +102,8 @@ describe("brot-rpc's account rule and cache", () => {
       d: TOKEN_METADATA_PROGRAM_ID,
       e: TOKEN_2022_PROGRAM_ID,
       f: SPL_RECORD_PROGRAM,
+      g: CPMM_DEVNET_PROGRAM_ID,
+      h: CPMM_PROGRAM_ID,
     };
     const r = setup({
       answer: (c) => ({
@@ -109,7 +113,7 @@ describe("brot-rpc's account rule and cache", () => {
         },
       }),
     });
-    const { json } = await r.call("getMultipleAccounts", [[ADDR, ADDR, ADDR, ADDR, ADDR, ADDR], B64]);
+    const { json } = await r.call("getMultipleAccounts", [Array(8).fill(ADDR), B64]);
     expect(json.result.value[0]).toMatchObject({ owner: owners.a, data: ["", "base64"], space: 4 });
     expect(json.result.value[1]).toEqual(account(SPL_TOKEN_PROGRAM_ID));
     // The graduation kind's pools and configs (Meteora DBC) come whole, as the other readers' accounts do.
@@ -119,6 +123,9 @@ describe("brot-rpc's account rule and cache", () => {
     expect(json.result.value[4]).toEqual(account(TOKEN_2022_PROGRAM_ID));
     // The check-in mirror's record (SPL Record), which a check-in campaign reads, comes whole too.
     expect(json.result.value[5]).toEqual(account(SPL_RECORD_PROGRAM));
+    // A pool-average campaign's pool and its price record (Raydium CPMM, on devnet and on mainnet) come whole too.
+    expect(json.result.value[6]).toEqual(account(CPMM_DEVNET_PROGRAM_ID));
+    expect(json.result.value[7]).toEqual(account(CPMM_PROGRAM_ID));
   });
 
   test("ProgramData only as its first 45 bytes, owned by the upgradeable loader, and never cached", async () => {
