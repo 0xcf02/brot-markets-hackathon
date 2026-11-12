@@ -9,9 +9,9 @@
  *          A stale SOL/USD price is said with its age; a credit's opening keeps the button on screen (2026-11-05) and,
  *          once it opened, goes to the campaign's page. Since Sprint 43 the accepted curve's token shows under its slot
  *          as soon as it is read (answer 5).
- * Version: 0.2.7 (a search's minutes or hours fill the deadline; 0.2.6, Sprint 43: the pool average; 0.2.5, the
- *          token under the slot; 0.2.4, a credit opening goes to its page; 0.2.3, the price's wait and the credit's
- *          button)
+ * Version: 0.2.8 ("up or down" rounds the price now towards YES; 0.2.7, a search's minutes or hours fill the
+ *          deadline; 0.2.6, Sprint 43: the pool average; 0.2.5, the token under the slot; 0.2.4, a credit opening goes
+ *          to its page; 0.2.3, the price's wait and the credit's button)
  * Sprint:  19 (site: open a campaign); the sixth kind's site; 37b; outside the roadmap, 2026-11-05; 43
  */
 "use client";
@@ -50,10 +50,11 @@ import { DuplicateNotice } from "./duplicate-notice";
 import { CosignPanel } from "../co-creator/cosign-panel";
 import { isFeedKind } from "../campaign-page/proof";
 
-/** The feed's price now as the target field takes it, on a closing-price draft ("up or down"). */
-function nowInput(world: Parameters<typeof priceReading>[0], draft: { kind: string; feedHex: string | null }) {
-  const reading = draft.kind === "close" ? priceReading(world, draft.feedHex) : null;
-  return reading ? priceInput(reading.price, reading.exponent) : null;
+type NowDraft = { kind: string; feedHex: string | null; direction: string };
+/** The feed's price now as the target field takes it ("up or down"), rounded so an unchanged price is YES. */
+function nowInput(world: Parameters<typeof priceReading>[0], d: NowDraft) {
+  const reading = d.kind === "close" ? priceReading(world, d.feedHex) : null;
+  return reading ? priceInput(reading.price, reading.exponent, d.direction === "below" ? "up" : "down") : null;
 }
 
 export function OpenBox({ prefill, names }: { prefill: Prefilled; names: KnownName[] }) {

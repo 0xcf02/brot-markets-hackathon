@@ -3,7 +3,7 @@
  *          bigint, never through a float; a price in the feed's own exponent, a raw supply or liquidity as a whole
  *          number, a stake target in lamports. A comma only groups thousands, and a target has no more precision than
  *          the sentence prints. A price per token in a pool is pool-target.ts's.
- * Version: 0.1.0 (the Sprint 19 reviews' rules, unchanged)
+ * Version: 0.1.1 (a price's rounding side for "up or down", 2026-11-11; 0.1.0, the Sprint 19 reviews' rules)
  * Sprint:  19 (site: open a campaign); 43
  */
 import type { TargetUnit } from "./kinds";
@@ -46,9 +46,23 @@ export function parseTarget(unit: TargetUnit, text: string, priceExponent: numbe
   return parseScaled(text, unit === "sol" ? 9 : 0);
 }
 
-/** A price as the box takes it: 2 decimals from 1 up, 6 significant digits below, no grouping. */
-export function priceInput(raw: bigint, exponent: number): string {
+/**
+ * A price as the box takes it: 2 decimals from 1 up, 6 significant digits below, no grouping. `round` picks the side
+ * when digits are dropped: "down" or "up" for a target that must not pass the price ("up or down": the price now stays
+ * on YES's side), the nearest otherwise. Exact on the raw integer, never through a float.
+ */
+export function priceInput(raw: bigint, exponent: number, round: "nearest" | "down" | "up" = "nearest"): string {
   const value = Number(raw) * 10 ** exponent;
-  const options = value < 1 ? { maximumSignificantDigits: 6 } : { maximumFractionDigits: 2 };
-  return new Intl.NumberFormat("en-US", { ...options, useGrouping: false }).format(value);
+  const decimals = value >= 1 ? 2 : 5 - Math.floor(Math.log10(value));
+  const drop = -exponent - decimals;
+  if (raw <= 0n || !Number.isFinite(decimals) || drop <= 0) {
+    const options = value < 1 ? { maximumSignificantDigits: 6 } : { maximumFractionDigits: 2 };
+    return new Intl.NumberFormat("en-US", { ...options, useGrouping: false }).format(value);
+  }
+  const step = 10n ** BigInt(drop);
+  const rest = raw % step;
+  const up = rest !== 0n && (round === "up" || (round === "nearest" && rest * 2n >= step));
+  const digits = (raw / step + (up ? 1n : 0n)).toString().padStart(decimals + 1, "0");
+  const fraction = digits.slice(-decimals).replace(/0+$/, "");
+  return fraction ? `${digits.slice(0, -decimals)}.${fraction}` : digits.slice(0, -decimals);
 }

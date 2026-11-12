@@ -66,6 +66,17 @@ describe("a campaign's ladder", () => {
     expect(priceInput(12_345_678n, -2)).toBe("123456.78");
   });
 
+  test("'up or down' keeps the price now on YES's side: down for at or above, up for at or below", () => {
+    // Seen on the local stack (2026-11-11): BTC/USD at $85,212.338 offered $85,212.34, so an unchanged price was NO.
+    const btc = 8_521_233_806_870n;
+    expect(priceInput(btc, -8)).toBe("85212.34");
+    expect(priceInput(btc, -8, "down")).toBe("85212.33");
+    expect(priceInput(btc, -8, "up")).toBe("85212.34");
+    expect(priceInput(8_521_200_000_000n, -8, "up")).toBe("85212");
+    expect(priceInput(1_234_561n, -13, "down")).toBe("0.000000123456");
+    expect(priceInput(1_234_561n, -13, "up")).toBe("0.000000123457");
+  });
+
   test("siblings ask the same question: same kind, account and deadline, not itself", () => {
     const card = (address: string, deadlineAt: bigint, kind = "PriceTouch", metricAccount = "A") => ({
       address,
