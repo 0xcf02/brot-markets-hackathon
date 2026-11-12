@@ -9,9 +9,10 @@
  *          its reviewed name or its token's ticker always paired with the pool's last four characters, and without
  *          one "Token (…7Dny)" (curve-name.ts). A pool-average campaign (Sprint 43) names its token the same way and
  *          writes its target per token in the pool's quote, which the caller reads from the pool (`poolUnit`); without
- *          it, the campaign is named, not asked. The creation box at /open writes its preview with this same function,
- *          so the sentence a creator reads is the one every page shows.
- * Version: 0.7.0 (Sprint 43: the pool average; 0.6.1, 2026-11-09: a check-in campaign's final-day question; 0.6.0, the curve named by its ticker, never by its address alone; 0.5.0, the sixth template: a Meteora
+ *          it, the campaign is named, not asked. A burn's mint takes the caller's `accountName` the same way (0.7.1:
+ *          the creation box names it "$TICKER (…mint)" from the live token list). The creation box at /open writes
+ *          its preview with this same function, so the sentence a creator reads is the one every page shows.
+ * Version: 0.7.1 (a burn's mint named by the caller; 0.7.0, Sprint 43: the pool average; 0.6.1, 2026-11-09: a check-in campaign's final-day question; 0.6.0, the curve named by its ticker, never by its address alone; 0.5.0, the sixth template: a Meteora
  *          launch curve's graduation; 0.4.0, the UI overhaul: "$" before a price in US$, the title as a question)
  * Sprint:  10 (site: campaign list); 19; the sixth kind's site; 43
  */
@@ -119,8 +120,11 @@ export function sentenceParts(input: SentenceInput): SentencePart[] {
       const verb = input.direction === "Below" ? " closes at or below " : " closes at or above ";
       return [{ slot: "asset", value: asset }, verb, { slot: "target", value }];
     }
-    case ReaderKind[ReaderKind.SupplyAtMost]:
-      return [account, " supply falls to ", target(groupedDigits), " raw units"];
+    case ReaderKind[ReaderKind.SupplyAtMost]: {
+      // A burn's mint by its ticker when the caller has it (the creation box, from the live list), else its address.
+      const mint = { slot: "account" as const, value: input.metricAccount ? (input.accountName ?? account.value) : null };
+      return [mint, " supply falls to ", target(groupedDigits), " raw units"];
+    }
     case ReaderKind[ReaderKind.DammV2LockedAtLeast]:
       return ["Meteora pool ", account, " reaches ", target(groupedDigits), " liquidity units locked for good"];
     case ReaderKind[ReaderKind.StakePoolTvlAtLeast]:

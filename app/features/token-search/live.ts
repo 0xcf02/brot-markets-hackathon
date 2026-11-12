@@ -9,7 +9,7 @@
  * Sprint:  43 (finding a token by its ticker)
  */
 import { API_BASE } from "@/lib/api-client";
-import { usdShort, type Token } from "./model";
+import { launchpadMint, usdShort, type Token } from "./model";
 
 export type LivePool = {
   address: string;
@@ -94,7 +94,7 @@ export function liveTokens(list: LiveList): Token[] {
     openable: t.openable,
     why: t.openable ? null : whyNot(t.pools[0]!.refusal, list.floorUsd),
     sameTicker: t.ticker ? (tickers.get(t.ticker.toUpperCase()) ?? 1) : 1,
-    tags: [],
+    tags: launchpadMint(t.mint) ? ["meme"] : [],
   }));
 }
 
