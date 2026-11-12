@@ -1,7 +1,8 @@
 /**
  * Purpose: what an account read may return through brot-rpc (TP §3.5, by owner, since there is no list of accounts,
  *          D-i): an account owned by the program, one of the readers' programs (SPL Record since the seventh kind: the
- *          check-in mirror's record) or the Sysvar program comes back
+ *          check-in mirror's record; Raydium CPMM on both clusters since the eighth: the pool-average kind's pool and its
+ *          price record) or the Sysvar program comes back
  *          whole, and so do the two that hold a token's symbol, which names a graduation campaign's curve (Metaplex
  *          Token Metadata, and Token-2022 for a mint that keeps its metadata in itself); any other comes back with its
  *          owner and size but no data, so the creation box can still say whose it is while the relay serves no other
@@ -10,11 +11,14 @@
  *          sysvars, never the program's own (a page acts on its config, its campaigns and its entries: the web smoke
  *          through the relay saw a reload inside the cache's life keep a pause that had ended), a missing account or
  *          ProgramData. Pure.
- * Version: 0.1.3 (2026-11-09: SPL Record, the check-in mirror's record; 0.1.2, a token's symbol: Token Metadata and Token-2022; 0.1.1, the sixth reader's program, Meteora DBC)
+ * Version: 0.1.4 (2026-11-12: Raydium CPMM, whose pools came back empty and every pool-average opening on v5 was
+ *          refused as ReaderBadLayout; 0.1.3, 2026-11-09: SPL Record, the check-in mirror's record; 0.1.2, a token's symbol: Token Metadata and Token-2022; 0.1.1, the sixth reader's program, Meteora DBC)
  * Sprint:  08 (indexer, API, relay and points); the sixth kind's site
  */
 import {
   BPF_LOADER_UPGRADEABLE_ID,
+  CPMM_DEVNET_PROGRAM_ID,
+  CPMM_PROGRAM_ID,
   DAMM_V2_PROGRAM_ID,
   DBC_PROGRAM_ID,
   PROGRAM_DATA_METADATA_LEN,
@@ -39,6 +43,8 @@ const SERVED = new Set<string>([
   STAKE_POOL_PROGRAM_ID,
   VOTE_PROGRAM_ID,
   SPL_RECORD_PROGRAM,
+  CPMM_PROGRAM_ID,
+  CPMM_DEVNET_PROGRAM_ID,
   SYSVAR_OWNER,
   TOKEN_METADATA_PROGRAM_ID,
   TOKEN_2022_PROGRAM_ID,
