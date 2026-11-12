@@ -12,7 +12,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { feedAssets } from "../../app/features/token-search/feeds";
-import { ageText, tokensOf, usdShort, type PoolRow } from "../../app/features/token-search/model";
+import { ageText, tokensOf, usdShort, type Asset, type PoolRow } from "../../app/features/token-search/model";
 import { findAssets, tabCount } from "../../app/features/token-search/tabs";
 
 const NOW = 1_794_288_185;
@@ -36,7 +36,7 @@ const tokens = tokensOf(
   rows,
   feeds.map((f) => f.ticker),
 );
-const mints = (xs: { type: string }[]) => xs.map((x) => ("mint" in x ? x.mint : (x as { pair: string }).pair));
+const mints = (xs: readonly Asset[]) => xs.map((x) => (x.type === "pool" ? x.mint : x.pair));
 
 describe("token search", () => {
   test("one token per mint, its pools deepest first, the floor on the deepest, volumes added", () => {
