@@ -5,14 +5,15 @@
  *          the program's actual errors. Row 6 has no refusal: the fees and the share are read from the program, never
  *          typed. tests/site/open-refusals.test.ts checks every error with a row has its message here, and sends each
  *          refused case straight to the program.
- * Version: 0.5.3 (Sprint 34: the tier's price, never US$500; 0.5.2, 2026-10-26: the admin refused, no limit on open
- *          campaigns; 0.5.1, Sprint 25: a team key refused; 0.5.0, Sprint 24: the tier, the duplicate question, …)
- * Sprint:  19 (site: open a campaign); the sixth kind (`DbcGraduated`); 24; 25; 34
+ * Version: 0.5.4 (Sprint 43: the pool average; 0.5.3, Sprint 34: the tier's price, never US$500; 0.5.2,
+ *          2026-10-26: the admin refused, no limit on open campaigns; 0.5.1, Sprint 25: a team key refused; 0.5.0, Sprint 24: the tier, the duplicate question, …)
+ * Sprint:  19 (site: open a campaign); the sixth kind (`DbcGraduated`); 24; 25; 34; 43 (the pool average)
  */
 import type { BrotErrorName } from "@brot/sdk/read";
 
 import { DEVNET_PRICE_CADENCE } from "@/lib/pyth-cadence";
 
+import { POOL_REFUSALS } from "./copy-refusals-pool";
 import type { Slot } from "./draft";
 
 /** Where a refusal shows: a slot of the box, the box as a whole, or only once the program answered. */
@@ -34,6 +35,8 @@ export const SOL_USD_WAIT = (age: string | null, max: string | null) =>
   `Pyth's SOL/USD price is older than the program accepts${age && max ? `: it is ${age} old, and the program takes it up to ${max} old` : ""}. Openings wait for its next update (on devnet Pyth posts one ${DEVNET_PRICE_CADENCE}); this page checks again every 15 seconds and turns the button on by itself.`;
 /** A graduation campaign's account in words (KIND_WORDS.curve.phrase): its target refusals are its curve's. */
 const CURVE = "DBC pool";
+/** A pool-average campaign's account in words (KIND_WORDS.average.phrase, Sprint 43). */
+const RAYDIUM = "Raydium pool";
 
 export const REFUSALS: Partial<Record<BrotErrorName, RefusalCopy>> = {
   // Section 5.9: one campaign per question (Sprint 24).
@@ -46,7 +49,9 @@ export const REFUSALS: Partial<Record<BrotErrorName, RefusalCopy>> = {
     text: ({ phrase }) =>
       phrase === CURVE
         ? "Graduation campaigns aren't open on this network yet. They open on mainnet once the audits cover their reader."
-        : "This kind isn't open yet. It opens once a YES has been recorded for it on devnet. The kinds marked open are.",
+        : phrase === RAYDIUM
+          ? "Pool-average campaigns aren't open on this network now. The team switches them on and sets their limits; on mainnet they wait for the audits."
+          : "This kind isn't open yet. It opens once a YES has been recorded for it on devnet. The kinds marked open are.",
   },
   // Row 2: the account fits the kind.
   ReaderWrongOwner: {
@@ -100,6 +105,7 @@ export const REFUSALS: Partial<Record<BrotErrorName, RefusalCopy>> = {
     "Copy stopped",
     "Brot's check-in mirror has not copied mainnet in the last 15 minutes. Try again once it is writing.",
   ),
+  ...POOL_REFUSALS,
   // Row 3: the target.
   TargetAlreadyTouched: {
     place: "target",
@@ -107,7 +113,9 @@ export const REFUSALS: Partial<Record<BrotErrorName, RefusalCopy>> = {
     text: ({ phrase }) =>
       phrase === CURVE
         ? "This curve has already completed, so the campaign would be decided the moment it opens. Pick a launch still on its curve."
-        : "Already met: the campaign would be decided the moment it opens. Pick a target the account hasn't reached yet.",
+        : phrase === RAYDIUM
+          ? "The pool's price is already past this target. Pick one on the other side of the price now."
+          : "Already met: the campaign would be decided the moment it opens. Pick a target the account hasn't reached yet.",
   },
   TargetTooClose: {
     place: "target",
@@ -115,7 +123,9 @@ export const REFUSALS: Partial<Record<BrotErrorName, RefusalCopy>> = {
     text: ({ phrase }) =>
       phrase === CURVE
         ? "This curve is more than 90% full. Graduation campaigns need at least 10% of the curve still to raise."
-        : "Too close to the value now. Keep at least 1% between them; for a price, from the edge of Pyth's confidence band.",
+        : phrase === RAYDIUM
+          ? "Too close. Keep the target at least the kind's distance (10% by default) from both the pool's price now and its average of the last ten minutes."
+          : "Too close to the value now. Keep at least 1% between them; for a price, from the edge of Pyth's confidence band.",
   },
   TargetUnreachable: fixed(
     "target",

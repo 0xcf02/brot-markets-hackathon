@@ -16,6 +16,7 @@ import { shownReturnBps, type JoinedPot } from "@brot/sdk/read";
 
 import type { Campaign } from "@/lib/api-client";
 import type { TokenRef } from "../tokens/token-ref";
+import type { PoolUnit } from "./pool-unit";
 import { assetOf, questionOf } from "./sentence";
 import { chipOf, stateLine, type CardChip } from "./state-line";
 
@@ -104,6 +105,7 @@ export const cardTitle = (
   card: Pick<Card, "kind" | "direction" | "feedId" | "target" | "priceExponent" | "metricAccount"> &
     Partial<Pick<Card, "deadlineAt">>,
   accountName?: string,
+  poolUnit?: PoolUnit | null,
 ): string =>
   questionOf({
     kind: card.kind,
@@ -114,6 +116,7 @@ export const cardTitle = (
     metricAccount: card.metricAccount,
     accountName,
     deadlineAt: card.deadlineAt,
+    poolUnit,
   });
 
 export function toCard(c: Campaign, nowUnix: bigint): Card {

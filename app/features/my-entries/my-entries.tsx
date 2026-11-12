@@ -20,7 +20,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { exactSol } from "@/features/campaign-page/copy-states";
 import { usdcText } from "@/features/usdc/money";
-import { useCurveTokens } from "@/features/campaigns/curve-names";
+import { TOKEN_KINDS, useCurveTokens } from "@/features/campaigns/curve-names";
 import { sentenceOf } from "@/features/campaigns/sentence";
 import { MINE } from "./copy";
 import { EntryRow } from "./entry-row";
@@ -29,23 +29,27 @@ import { useMyEntries } from "./use-my-entries";
 
 const NO_ROWS: Row[] = [];
 const curvePool = (row: Row): string | null =>
-  row.sentence?.kind === "DbcGraduated" ? (row.sentence.metricAccount ?? null) : null;
+  row.sentence && TOKEN_KINDS.includes(row.sentence.kind) ? (row.sentence.metricAccount ?? null) : null;
 
 /**
  * The rows with each graduation campaign's sentence naming its curve, and its token once read (curve-names.tsx);
  * "My campaigns" uses it too.
  */
 export function useNamedRows(rows: readonly Row[]): readonly Row[] {
-  const { nameOf, tokenOf } = useCurveTokens(rows.flatMap((row) => curvePool(row) ?? []));
+  const { nameOf, tokenOf, unitOf } = useCurveTokens(rows.flatMap((row) => curvePool(row) ?? []));
   return useMemo(
     () =>
       rows.map((row) => {
         const pool = curvePool(row);
         return pool && row.sentence
-          ? { ...row, title: sentenceOf({ ...row.sentence, accountName: nameOf(pool) }), token: tokenOf(pool) }
+          ? {
+              ...row,
+              title: sentenceOf({ ...row.sentence, accountName: nameOf(pool), poolUnit: unitOf(pool) }),
+              token: tokenOf(pool),
+            }
           : row;
       }),
-    [rows, nameOf, tokenOf],
+    [rows, nameOf, tokenOf, unitOf],
   );
 }
 

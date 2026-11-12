@@ -4,27 +4,26 @@
  *          the transaction, never from what was typed into the search: the value now and "if resolved now", the rule in
  *          the campaign page's words, the money, the creator notice and the list card (preview-parts.ts) as it will
  *          look with no entry yet. A curve is named by its token's ticker, as every page names it.
- * Version: 0.2.3 (Sprint 24's review: the chosen tier's split and share; 0.2.2, the curve's name)
- * Sprint:  19 (site: open a campaign); the sixth kind's site
+ * Version: 0.3.0 (Sprint 43: the pool average, its target per token; 0.2.3, Sprint 24's review: the chosen tier's split and share; 0.2.2, the curve's name)
+ * Sprint:  19 (site: open a campaign); the sixth kind's site; 43
  */
-import { Direction, entriesCloseAt, formatUtc, ReaderKind } from "@brot/sdk/read";
+import { Direction, entriesCloseAt, formatUtc } from "@brot/sdk/read";
 
-import { sentenceOf, sentenceParts, type SentenceInput } from "../campaigns/sentence";
+import { sentenceOf } from "../campaigns/sentence";
 import type { Card } from "../campaigns/model";
 import { ruleText } from "../campaign-page/copy";
 import { valueText } from "../campaign-page/format";
-import { curveTarget, ifResolvedNow, type AccountState } from "./account-check";
-import type { BoxCheck } from "./check";
+import { ifResolvedNow, type AccountState } from "./account-check";
 import { PREVIEW } from "./copy";
 import { CREDIT } from "./copy-v5";
 import { MONEY } from "./copy-money";
-import { accountOf, parseTarget, resolveDeadline, type Draft } from "./draft";
+import { resolveDeadline } from "./draft";
 import { creatorCanPush, templateOf } from "./kinds";
-import type { KnownName } from "./names";
 import { accountShown, cardOf, pct, priceReading, usd, withUnit } from "./preview-parts";
-import type { PriceReading, SlotRead } from "./preview-parts";
+import type { PriceReading } from "./preview-parts";
+import { perToken, sentenceInput, type PreviewInputs } from "./preview-input";
+import { poolPriceWithUnit } from "../campaigns/pool-unit";
 import { exactSol, shownTerms, usdSplit } from "./quote";
-import type { BoxWorld } from "./reads";
 
 export type { FeedOption, SlotRead } from "./preview-parts";
 
@@ -46,46 +45,22 @@ export type PreviewFacts = {
   team: boolean;
   /** Read at the start of a named epoch: a read now decides nothing. */
   epochKind: boolean;
+  /** Sprint 43: decided by the median over the window after entries close; a read now decides nothing. */
+  windowKind: boolean;
 };
 
-type Inputs = {
-  draft: Draft;
-  check: BoxCheck | null;
-  world: BoxWorld | null;
-  slot: SlotRead;
-  names: readonly KnownName[];
-  wallet: string | null;
-  /** A curve's name once the box has read its token (curve-names.tsx); "Token (…7Dny)" until then. */
-  curveName?: string | null;
-};
+export type { PreviewInputs } from "./preview-input";
+export { partsOf, sentenceInput } from "./preview-input";
 
-/** The sentence's fields from the draft, with `null` for each field not filled in yet. */
-export function sentenceInput(a: Inputs): SentenceInput {
-  const { draft, world } = a;
-  const t = templateOf(draft.kind);
-  const exponent = draft.kind === "price" ? (a.check?.priceExponent ?? null) : 0;
-  const raw = draft.kind === "curve" ? curveTarget(a.slot) : parseTarget(t.unit, draft.target, exponent);
-  const feed = world?.feeds.find((f) => f.hex === draft.feedHex);
-  return {
-    kind: ReaderKind[t.readerKind],
-    direction: draft.kind === "price" && draft.direction === "below" ? "Below" : "Above",
-    feedIdHex: draft.kind === "price" ? draft.feedHex : null,
-    target: raw === null ? null : raw.toString(),
-    priceExponent: exponent,
-    metricAccount: draft.kind === "price" ? (feed?.address ?? null) : accountOf(draft),
-    epoch: t.epoch ? draft.epoch.trim() || null : undefined,
-    accountName: draft.kind === "curve" ? (a.curveName ?? null) : undefined,
-  };
-}
 
-export const partsOf = (a: Inputs) => sentenceParts(sentenceInput(a));
-
-function valueNow(a: Inputs): { value: bigint | null; text: string | null; price: PriceReading | null } {
+function valueNow(a: PreviewInputs): { value: bigint | null; text: string | null; price: PriceReading | null } {
   const price = a.draft.kind === "price" ? priceReading(a.world, a.draft.feedHex) : null;
   if (a.draft.kind === "price")
     return { value: price?.price ?? null, text: price ? usd(price.price, price.exponent) : null, price };
   const state: AccountState | null = a.slot.status === "read" ? a.slot.state : null;
   const value = state?.state === "ok" ? state.value : null;
+  const pool = state?.state === "ok" ? state.pool : undefined;
+  if (pool) return { value, text: perToken(pool.spot, pool.unit), price: null };
   return {
     value,
     text: value === null ? null : withUnit(a.draft.kind, valueText(a.draft.kind, value, 0)),
@@ -93,7 +68,7 @@ function valueNow(a: Inputs): { value: bigint | null; text: string | null; price
   };
 }
 
-export function previewFacts(a: Inputs): PreviewFacts {
+export function previewFacts(a: PreviewInputs): PreviewFacts {
   const { draft, check, world } = a;
   const input = sentenceInput(a);
   const t = templateOf(draft.kind);
@@ -107,7 +82,9 @@ export function previewFacts(a: Inputs): PreviewFacts {
         ? input.priceExponent === null
           ? null
           : usd(raw, input.priceExponent)
-        : valueText(draft.kind, raw, 0);
+        : input.poolUnit
+          ? poolPriceWithUnit(raw, input.poolUnit)
+          : valueText(draft.kind, raw, 0);
   const feed = world?.feeds.find((f) => f.hex === draft.feedHex);
   const shown = accountShown(draft.kind, input);
   const name = draft.kind === "price" ? (feed?.symbol ?? PREVIEW.theAsset) : (shown ?? PREVIEW.theAccount);
@@ -197,5 +174,6 @@ export function previewFacts(a: Inputs): PreviewFacts {
     money,
     team: false,
     epochKind: t.epoch,
+    windowKind: draft.kind === "average",
   };
 }

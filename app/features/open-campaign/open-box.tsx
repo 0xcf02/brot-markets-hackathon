@@ -9,7 +9,7 @@
  *          A stale SOL/USD price is said with its age; a credit's opening keeps the button on screen (2026-11-05) and,
  *          once it opened, goes to the campaign's page. Since Sprint 43 the accepted curve's token shows under its slot
  *          as soon as it is read (answer 5).
- * Version: 0.2.5 (Sprint 43: the token under the slot; 0.2.4, a credit opening goes to its page; 0.2.3, the price's
+ * Version: 0.2.6 (Sprint 43: the pool average; 0.2.5, the token under the slot; 0.2.4, a credit opening goes to its page; 0.2.3, the price's
  *          wait and the credit's button)
  * Sprint:  19 (site: open a campaign); the sixth kind's site; 37b; outside the roadmap, 2026-11-05; 43
  */
@@ -35,6 +35,7 @@ import { OpenSheet } from "./open-sheet";
 import type { Prefilled } from "./prefill";
 import { partsOf, previewFacts } from "./preview";
 import { feedOptions, slotReadOf } from "./preview-parts";
+import { poolSlot } from "./pool-slot";
 import { PreviewSection } from "./preview-section";
 import type { Suggestion } from "./search";
 import { useOpenBox } from "./use-open-box";
@@ -55,11 +56,13 @@ export function OpenBox({ prefill, names }: { prefill: Prefilled; names: KnownNa
   // The search reads the feeds' prices now, so it suggests only campaigns the program would open.
   const sources = useMemo(() => ({ feeds: feedSources(world), names }), [world, names]);
   const feeds = useMemo(() => feedOptions(world), [world]);
-  const slot = slotReadOf(draft, box.accounts, box.accountsRead, world?.clock.epoch ?? null);
+  const slot = slotReadOf(draft, box.accounts, box.accountsRead, world?.clock.epoch ?? null, world);
   // A curve the slot accepted is named by its token's ticker (curve-names.tsx); nothing is read for a refused one.
   const pool = draft.kind === "curve" && slot.status === "read" && slot.state.state === "ok" ? accountOf(draft) : null;
   const curves = useCurveTokens(pool ? [pool] : []);
-  const inputs = { draft, check, world, slot, names, wallet, curveName: pool ? curves.nameOf(pool) : null };
+  // Sprint 43: a pool-average campaign's pool, its unit (read even when the pool is refused) and its token.
+  const average = poolSlot(draft, slot, box.accounts, world);
+  const inputs = { draft, check, world, slot, names, wallet, curveName: pool ? curves.nameOf(pool) : null, ...average.inputs };
   const facts = previewFacts(inputs);
   const t = templateOf(draft.kind);
   const preparing = flow.flow.step === "preparing";
@@ -155,7 +158,8 @@ export function OpenBox({ prefill, names }: { prefill: Prefilled; names: KnownNa
           epochNow={world?.clock.epoch ?? null}
           entriesClose={facts.entriesClose}
           onCheckAgain={box.refresh}
-          token={pool ? curves.tokenOf(pool) : null}
+          token={pool ? curves.tokenOf(pool) : average.token}
+          pool={average.slot}
         />
         <PreviewSection facts={facts} footer={action(false)} />
         <CostSection

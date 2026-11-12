@@ -3,13 +3,14 @@
  *          supply or a liquidity as a whole number, a pool or a stake in SOL), a moment in UTC (the SDK's, exact) and
  *          in the visitor's own time zone, an age in seconds and minutes, a countdown to a deadline, and the public
  *          state's chip. Money never passes through a float; a price is shown through Sprint 10's target format so the
- *          page agrees with the list.
- * Version: 0.1.4 (the deadline's countdown; 0.1.3, the UI overhaul: "$" on a price in US$; 0.1.2, Sprint 19: the
+ *          page agrees with the list. A pool-average campaign's price per token in its pool's quote (Sprint 43).
+ * Version: 0.1.5 (Sprint 43: the pool average's price; 0.1.4, the deadline's countdown; 0.1.3, the UI overhaul: "$" on a price in US$; 0.1.2, Sprint 19: the
  *          grouping is the sentence's; burn and lock values with their unit)
- * Sprint:  11 (site: campaign page and entry); 19
+ * Sprint:  11 (site: campaign page and entry); 19; 43
  */
 import { bytesToHex, formatUtc, type PublicView } from "@brot/sdk/read";
 
+import { poolValueText } from "../campaigns/pool-unit";
 import { assetOf, groupedDigits as grouped, priceText } from "../campaigns/sentence";
 import { sol4 } from "../entry/amount";
 import { RAW_UNIT } from "./copy";
@@ -21,13 +22,17 @@ export type ChipState = "open" | "closed" | "in_review" | "final" | "paid" | "vo
 /** 1234567n → "1,234,567", exactly (Sprint 19: the sentence's own grouping, so the two always agree). */
 export { grouped };
 
-/** A price campaign's feed symbol ("SOL/USD"), so its values read "$150"; null on the other kinds. */
-export const priceAsset = (kind: KindName, feedId: Parameters<typeof bytesToHex>[0]) =>
-  kind === "price" ? assetOf(bytesToHex(feedId)) : null;
+/**
+ * A price campaign's feed symbol ("SOL/USD"), so its values read "$150"; a pool-average campaign's "TICKER/QUOTE" once
+ * its pool is read (`poolAsset`, Sprint 43); null on the other kinds.
+ */
+export const priceAsset = (kind: KindName, feedId: Parameters<typeof bytesToHex>[0], poolAsset: string | null = null) =>
+  kind === "price" ? assetOf(bytesToHex(feedId)) : kind === "average" ? poolAsset : null;
 
 /** A value read or a target, in the units its kind reads; a price with "$" when its feed (`asset`) is in US$. */
 export function valueText(kind: KindName, value: bigint, exponent: number, asset: string | null = null): string {
   if (kind === "price") return priceText(value, exponent, asset);
+  if (kind === "average") return poolValueText(value, exponent, asset);
   if (kind === "pool" || kind === "stake" || kind === "curve") return `${sol4(value)} SOL`;
   return grouped(value);
 }

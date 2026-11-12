@@ -7,17 +7,20 @@
  *          kinds name their account by its shortened address: no creator-supplied text, and no name unless two people
  *          reviewed it. One exception (A-11, TP §3.4.10): a graduation curve is named by the caller's `accountName`,
  *          its reviewed name or its token's ticker always paired with the pool's last four characters, and without
- *          one "Token (…7Dny)" (curve-name.ts). The creation box at /open writes its preview with this same function,
+ *          one "Token (…7Dny)" (curve-name.ts). A pool-average campaign (Sprint 43) names its token the same way and
+ *          writes its target per token in the pool's quote, which the caller reads from the pool (`poolUnit`); without
+ *          it, the campaign is named, not asked. The creation box at /open writes its preview with this same function,
  *          so the sentence a creator reads is the one every page shows.
- * Version: 0.6.1 (2026-11-09: a check-in campaign's final-day question; 0.6.0, the curve named by its ticker, never by its address alone; 0.5.0, the sixth template: a Meteora
+ * Version: 0.7.0 (Sprint 43: the pool average; 0.6.1, 2026-11-09: a check-in campaign's final-day question; 0.6.0, the curve named by its ticker, never by its address alone; 0.5.0, the sixth template: a Meteora
  *          launch curve's graduation; 0.4.0, the UI overhaul: "$" before a price in US$, the title as a question)
- * Sprint:  10 (site: campaign list); 19; the sixth kind's site
+ * Sprint:  10 (site: campaign list); 19; the sixth kind's site; 43
  */
 import { feedSymbol, ReaderKind, shortAddress } from "@brot/sdk/read";
 
 import { sol4 } from "../entry/amount";
 import { checkinDayText, checkinEventOf, checkinFinalDayQuestion } from "./checkin-day";
 import { curveName } from "./curve-name";
+import { poolPriceWithUnit, type PoolUnit } from "./pool-unit";
 
 export const KIND_LABEL: Record<string, string> = {
   PriceTouch: "Price",
@@ -27,6 +30,7 @@ export const KIND_LABEL: Record<string, string> = {
   StakeAtLeast: "Stake",
   DbcGraduated: "Graduation",
   CheckinMirror: "Check-ins",
+  PoolPriceAverage: "Pool average",
 };
 
 /** The feed's short name ("BTC/USD") from its hex id, or null when the id is not in the pinned list. */
@@ -85,6 +89,8 @@ export type SentenceInput = {
   accountName?: string | null;
   /** The check-in kind: the deadline, which names the day asked about ("on Wed 11 Nov"). */
   deadlineAt?: bigint | null;
+  /** The pool-average kind: the unit its pool writes prices in, once read (a target is not printable before). */
+  poolUnit?: PoolUnit | null;
 };
 
 /** Template v1 as parts, so the creation box can show its gaps; `sentenceOf` joins the same parts. */
@@ -138,6 +144,14 @@ export function sentenceParts(input: SentenceInput): SentencePart[] {
         event,
         day ? ` on ${day}` : " that day",
       ];
+    }
+    case ReaderKind[ReaderKind.PoolPriceAverage]: {
+      const unit = input.poolUnit;
+      if (!unit) return [`${KIND_LABEL.PoolPriceAverage} campaign `, account];
+      const pool = input.metricAccount;
+      const token = { slot: "account" as const, value: pool ? (input.accountName ?? `Token (${shortAddress(pool)})`) : null };
+      const verb = input.direction === "Below" ? " averages at or below " : " averages at or above ";
+      return [token, verb, target((v) => poolPriceWithUnit(v, unit)), " per token in its Raydium pool"];
     }
     default:
       return [`${KIND_LABEL[input.kind] ?? input.kind} campaign `, account];

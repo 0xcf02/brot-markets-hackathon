@@ -6,8 +6,9 @@
  *          lamports, whole US$. A comma only groups thousands, and a target has no more precision than the sentence
  *          prints. What a person types in the search box is never sent; a picked suggestion fills fields (search.ts).
  *          A graduation campaign's target is never typed: it is its curve's threshold, read from the pool's config.
- * Version: 0.3.1 (Sprint 37b: the currency and a co-creator; 0.3.0, the sixth kind; 0.2.0, the Sprint 19 reviews: commas as thousands only, the sentence's precision)
- * Sprint:  19 (site: open a campaign); the sixth kind's site
+ * Version: 0.4.0 (Sprint 43: a price per token in a pool's quote, with a direction; 0.3.1, Sprint 37b: the currency
+ *          and a co-creator; 0.3.0, the sixth kind; 0.2.0, the Sprint 19 reviews)
+ * Sprint:  19 (site: open a campaign); the sixth kind's site; 43
  */
 import { isAddress, type Address } from "@solana/kit";
 import { Currency, Direction, hexToBytes } from "@brot/sdk/read";
@@ -15,10 +16,13 @@ import type { OpeningChoice } from "@brot/sdk/tx";
 
 import type { KindName } from "../campaign-page/proof";
 import { coCreatorOf } from "../co-creator/co-draft";
-import { templateOf, type TargetUnit } from "./kinds";
+import { templateOf } from "./kinds";
+import { poolTargetOf, type PoolUnit } from "./pool-target";
+import { parseTarget } from "./target-parse";
 import { DEFAULT_TIER_PRICES, tierOfUsd } from "./tiers";
 
 export { DEFAULT_TIER_PRICES, tierOfUsd } from "./tiers";
+export { parseScaled, parseTarget, withinPrecision } from "./target-parse";
 
 export const DAY_SECONDS = 86_400n;
 
@@ -61,41 +65,6 @@ export const EMPTY_DRAFT: Draft = {
   currency: "sol",
   coCreator: null,
 };
-
-/**
- * Digits with an optional dot and at most `decimals` decimals. A comma is read only as a thousands separator in its
- * place ("120,000"); anywhere else ("1,5") the text is refused rather than guessed, since the entry panel reads a comma
- * as a decimal point (the Sprint 19 adversarial review, M5).
- */
-export function parseScaled(text: string, decimals: number): bigint | null {
-  const plain = text.trim();
-  const match = /^(\d{1,40}|\d{1,3}(?:,\d{3})+)(?:\.(\d+))?$/.exec(plain);
-  if (!match || decimals < 0) return null;
-  const whole = match[1].replace(/,/g, "");
-  const fraction = match[2] ?? "";
-  if (fraction.length > decimals) return null;
-  return BigInt(whole) * 10n ** BigInt(decimals) + BigInt(fraction.padEnd(decimals, "0") || "0");
-}
-
-/**
- * No more precision than the sentence prints (M4), so every page states the very threshold the program stores: a price
- * at most 2 decimals from US$1 up and 6 significant digits below it; SOL at most 4 decimals; raw units whole.
- */
-export function withinPrecision(unit: TargetUnit, text: string): boolean {
-  const [whole, fraction = ""] = text.trim().replace(/,/g, "").split(".");
-  if (!/^\d*$/.test(whole) || !/^\d*$/.test(fraction)) return false; // "abc", "1e5": parseScaled says why
-  if (unit === "raw") return fraction === "";
-  if (unit === "sol") return fraction.length <= 4;
-  if (BigInt(whole || "0") > 0n) return fraction.length <= 2;
-  return fraction.replace(/^0+/, "").length <= 6;
-}
-
-/** The target in the kind's raw unit: the feed's exponent for a price (needs it read), lamports for SOL. */
-export function parseTarget(unit: TargetUnit, text: string, priceExponent: number | null): bigint | null {
-  if (!withinPrecision(unit, text)) return null;
-  if (unit === "usd") return priceExponent === null || priceExponent > 0 ? null : parseScaled(text, -priceExponent);
-  return parseScaled(text, unit === "sol" ? 9 : 0);
-}
 
 /** The ten minutes a transaction may take to land, on top of the program's three-day floor (spec 3.12). */
 export const LAND_MARGIN_SECONDS = 600n;
@@ -153,6 +122,8 @@ export function choiceOf(
     chainNow: bigint | null;
     isTeam: boolean;
     curveThreshold?: bigint | null;
+    /** Sprint 43: a pool-average campaign's unit, once its pool is read (`null` before). */
+    poolUnit?: PoolUnit | null;
     /** The config's offered tier prices, in slot order (`DEFAULT_TIER_PRICES` until it is read). */
     tierPrices?: readonly bigint[];
   },
@@ -160,6 +131,7 @@ export function choiceOf(
   const template = templateOf(draft.kind);
   const missing: Slot[] = [];
   const isPrice = draft.kind === "price";
+  const directed = isPrice || draft.kind === "average";
   const feedOk = !isPrice || (draft.feedHex !== null && /^[0-9a-f]{64}$/.test(draft.feedHex));
   if (!feedOk) missing.push("feed");
   const metric = accountOf(draft);
@@ -167,7 +139,11 @@ export function choiceOf(
   const target =
     draft.kind === "curve"
       ? (ctx.curveThreshold ?? 0n)
-      : parseTarget(template.unit, draft.target, isPrice ? ctx.priceExponent : 0);
+      : draft.kind === "average"
+        ? ctx.poolUnit
+          ? poolTargetOf(draft.target, ctx.poolUnit, draft.direction)
+          : null
+        : parseTarget(template.unit, draft.target, isPrice ? ctx.priceExponent : 0);
   if (target === null) missing.push("target");
   const epoch = template.epoch ? (/^\d{1,19}$/.test(draft.epoch.trim()) ? BigInt(draft.epoch.trim()) : null) : 0n;
   if (epoch === null) missing.push("epoch");
@@ -185,7 +161,7 @@ export function choiceOf(
     ok: true,
     choice: {
       kind: template.readerKind,
-      direction: isPrice && draft.direction === "below" ? Direction.Below : Direction.Above,
+      direction: directed && draft.direction === "below" ? Direction.Below : Direction.Above,
       feedId: isPrice ? hexToBytes(draft.feedHex as string) : new Uint8Array(32),
       target,
       deadlineAt,

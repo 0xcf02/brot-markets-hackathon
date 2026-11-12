@@ -5,7 +5,8 @@
  *          yet, or whose read failed, is "Token (…7Dny)"; a reviewed pool is named at once. Then `useNamedCards`, the
  *          list's cards with their curves named. Since Sprint 43 every pool is read, the reviewed ones too, for its
  *          token's mint (`useCurveTokens`'s `tokenOf`, what TokenLabel shows), and the name's suffix is the mint's.
- * Version: 0.2.0 (Sprint 43: the token of each curve, its mint in the name; 0.1.0, the curves named)
+ * Version: 0.3.0 (Sprint 43: a pool-average campaign's pool named and its unit; 0.2.0, the token of each curve, its
+ *          mint in the name; 0.1.0, the curves named)
  * Sprint:  the sixth kind's site, after 05; 43
  */
 "use client";
@@ -18,6 +19,7 @@ import type { TokenRef } from "../tokens/token-ref";
 import { curveName, curveToken, reviewedCurves } from "./curve-name";
 import { pageCache, readCurveTokens, type CurveTokens } from "./curve-tokens";
 import { cardTitle, type Card } from "./model";
+import { poolAssetOf, poolShift, type PoolUnit } from "./pool-unit";
 
 const Reviewed = createContext<ReadonlyMap<string, string>>(new Map());
 
@@ -30,7 +32,12 @@ export function CurveNamesProvider({ names, children }: { names: readonly Accoun
 const settledOf = (pools: readonly string[]): CurveTokens =>
   new Map(pools.filter((p) => pageCache.settled.has(p)).map((p) => [p, pageCache.settled.get(p) ?? null]));
 
-export type CurveLookup = { nameOf: (pool: string) => string; tokenOf: (pool: string) => TokenRef | null };
+export type CurveLookup = {
+  nameOf: (pool: string) => string;
+  tokenOf: (pool: string) => TokenRef | null;
+  /** Sprint 43: a CPMM pool's unit, once read (a pool-average campaign's target is printable only then). */
+  unitOf: (pool: string) => PoolUnit | null;
+};
 
 /** For `pools` (each read once a page): each one's name and, once read, its token. */
 export function useCurveTokens(pools: readonly string[]): CurveLookup {
@@ -51,24 +58,35 @@ export function useCurveTokens(pools: readonly string[]): CurveLookup {
   }, [key]);
   return useMemo(() => {
     const known = (pool: string) => ({ reviewed: reviewed.get(pool), ...tokens.get(pool) });
-    return { nameOf: (pool) => curveName(pool, known(pool)), tokenOf: (pool) => curveToken(known(pool)) };
+    return {
+      nameOf: (pool) => curveName(pool, known(pool)),
+      tokenOf: (pool) => curveToken(known(pool)),
+      unitOf: (pool) => tokens.get(pool)?.unit ?? null,
+    };
   }, [reviewed, tokens]);
 }
 
 /** A function that names each pool, for `pools` (useCurveTokens's `nameOf`). */
 export const useCurveNames = (pools: readonly string[]): ((pool: string) => string) => useCurveTokens(pools).nameOf;
 
-/** The cards with each graduation campaign's title naming its curve, and its token once read. */
+/** A card titled by its token; a pool's also with its "TICKER/QUOTE" asset and its decimals' shift (pool-unit.ts). */
+function named(c: Card, name: string, token: TokenRef | null, unit: PoolUnit | null): Card {
+  const card = { ...c, title: cardTitle(c, name, unit), token };
+  return unit ? { ...card, asset: poolAssetOf(token?.ticker ?? null, unit), priceExponent: poolShift(unit) } : card;
+}
+
+/** The kinds a token names: a graduation campaign's curve, and (Sprint 43) a pool-average campaign's pool. */
+export const TOKEN_KINDS: readonly string[] = ["DbcGraduated", "PoolPriceAverage"];
+
+/** The cards with each curve's or pool's campaign titled by its token, and its token once read. */
 export function useNamedCards(cards: readonly Card[]): Card[] {
-  const pools = useMemo(() => cards.filter((c) => c.kind === "DbcGraduated").map((c) => c.metricAccount), [cards]);
-  const { nameOf, tokenOf } = useCurveTokens(pools);
+  const pools = useMemo(() => cards.filter((c) => TOKEN_KINDS.includes(c.kind)).map((c) => c.metricAccount), [cards]);
+  const { nameOf, tokenOf, unitOf } = useCurveTokens(pools);
   return useMemo(
     () =>
       cards.map((c) =>
-        c.kind === "DbcGraduated"
-          ? { ...c, title: cardTitle(c, nameOf(c.metricAccount)), token: tokenOf(c.metricAccount) }
-          : c,
+        TOKEN_KINDS.includes(c.kind) ? named(c, nameOf(c.metricAccount), tokenOf(c.metricAccount), unitOf(c.metricAccount)) : c,
       ),
-    [cards, nameOf, tokenOf],
+    [cards, nameOf, tokenOf, unitOf],
   );
 }
