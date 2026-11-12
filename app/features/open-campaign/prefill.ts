@@ -11,7 +11,7 @@
  * Sprint:  19 (site: open a campaign); the sixth kind's site; 34
  */
 import { isAddress } from "@solana/kit";
-import { feedsOf } from "@brot/sdk/read";
+import { feedLabel, feedsOf } from "@brot/sdk/read";
 
 import type { KindName } from "../campaign-page/proof";
 import { EMPTY_DRAFT, type Draft } from "./draft";
@@ -41,7 +41,7 @@ export function feedFromLink(text: string | undefined): string | null {
   if (!text) return null;
   const wanted = text.toLowerCase().replace(/^0x/, "");
   const found = feedsOf(FEED_CLUSTER).find(([hex, symbol]) => {
-    const name = symbol.replace(/^Crypto\./, "").toLowerCase();
+    const name = feedLabel(symbol).toLowerCase();
     return hex === wanted || name === wanted || name.split("/")[0] === wanted;
   });
   return found ? found[0] : null;

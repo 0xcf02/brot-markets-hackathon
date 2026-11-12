@@ -38,7 +38,9 @@ describe("/api/v1/names", () => {
       const handle = createHandler(store, { corsOrigin: "*", cluster: "devnet", names });
       const ok = await body(await handle(new Request("http://api.test/api/v1/names")));
       expect(ok.names).toEqual([{ address: MINT, kind: "burn", name: "Wrapped SOL" }]);
-      expect(ok.feeds.length).toBe(17);
+      // The devnet list's 17 and gold (2026-11-11), named without Pyth's asset class.
+      expect(ok.feeds.length).toBe(18);
+      expect(ok.feeds.some((f: any) => f.symbol === "XAU/USD")).toBe(true);
       expect(ok.feeds.find((f: any) => f.symbol === "SOL/USD").account).toBe(
         "7AviUf9nL62mcxNbQGKm4nKDQnPjswo6c5MX4D57HmyE",
       );

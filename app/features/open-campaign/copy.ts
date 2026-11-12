@@ -3,7 +3,8 @@
  *          four sections, the six kinds' words, the fields and their help by unit, the account check's states and the
  *          preview. The money, the notices before paying and what the box stops on its own are in copy-money.ts; the
  *          program's refusals in copy-refusals.ts; the signing steps in copy-sheet.ts.
- * Version: 0.4.1 (Sprint 34's review: the entry close and the deadline without v4's fixed bounds); 0.4.0 (Sprint 34:
+ * Version: 0.4.2 (the question catalogue: the search's percent and minutes); 0.4.1 (Sprint 34's review: the entry
+ *          close and the deadline without v4's fixed bounds); 0.4.0 (Sprint 34:
  *          no fixed rate or amount, the tier cards say them; 0.3.0, the sixth kind, a Meteora
  *          launch curve; 0.2.0, the Sprint 19 copy, legal and adversarial reviews)
  * Sprint:  19 (site: open a campaign); the sixth kind's site; 34
@@ -35,7 +36,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 
 export const WHAT = {
   search: "What should the chain answer?",
-  placeholder: "Try: BTC 120k in 30 days, SOL falls to 90, burn, stake pool",
+  placeholder: "Try: BTC 120k in 30 days, SOL falls 5% in 1h, burn, stake pool",
   searchHelp: "A search over the templates and the known names. What you type here is never sent or stored.",
   outsideTitle: "We can't check this on-chain.",
   outsideNext: "Campaigns we can check:",
@@ -44,6 +45,12 @@ export const WHAT = {
   stale: "no fresh price now",
   example: "an example target; type your own",
   days: (n: number) => `deadline in ${n} days`,
+  /** Minutes and hours typed in the search ("in 15 min", "1h"), from v5's 15-minute floor. */
+  secs: (secs: number) =>
+    `deadline in ${secs < 3_600 ? `${Math.round(secs / 60)} min` : `${+(secs / 3_600).toFixed(1)} h`}`,
+  /** A target read as a move from the live price: what the price must touch, in percent from now. */
+  percent: (pct: number, direction: "above" | "below") =>
+    `${pct}% ${direction === "below" ? "below" : "above"} the price now`,
   count: (n: number) => `${plural(n, "suggestion", "suggestions")}.`,
   countOutside: (n: number) => `We can't check this on-chain. ${plural(n, "campaign", "campaigns")} we can check.`,
   pythPrice: "Pyth price",

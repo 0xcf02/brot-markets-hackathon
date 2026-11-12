@@ -1,6 +1,6 @@
 // Purpose: list which Pyth feeds have a shard-0 push account on devnet and mainnet, which of those stay fresh, how
 //          often they update and who pays for the writes, read-only, against Pyth's documented sponsored list.
-// Version: 0.0.3
+// Version: 0.0.4 (2026-11-11: the Solana mainnet table by its name; the page now embeds one per network)
 // Sprint:  03 (readers and resolution)
 //
 // Usage:   bun run scripts/pyth-sponsored-feeds.ts [minutes=6] [seconds between snapshots=20] [devnet,mainnet]
@@ -131,16 +131,25 @@ async function describe(cluster: Cluster, connection: Connection, feed: Feed, sp
 
 // The sponsored list, from the table the docs page embeds (its rows carry the legacy-generation addresses).
 const page = (await (await fetch(DOCS)).text()).replaceAll('\\"', '"');
-const start = page.indexOf('{"feeds":[');
-if (start < 0) throw new Error("the docs page no longer embeds its feed table; read it by hand");
-let depth = 0;
-let end = page.indexOf("[", start);
-for (; end < page.length; end++) {
-  if (page[end] === "[") depth++;
-  if (page[end] === "]" && --depth === 0) break;
-}
 type Documented = { id: string; alias: string; time_difference: number; price_deviation: number };
-const documented = JSON.parse(page.slice(page.indexOf("[", start), end + 1)) as Documented[];
+/**
+ * The page embeds one `{"feeds":[…],"networkName":…}` table per network (since November 2026 several, the Solana
+ * mainnet one among them): the table read is the one named "Solana mainnet", never the first on the page.
+ */
+function solanaTable(): Documented[] {
+  for (let start = page.indexOf('{"feeds":['); start >= 0; start = page.indexOf('{"feeds":[', start + 1)) {
+    let depth = 0;
+    let end = page.indexOf("[", start);
+    for (; end < page.length; end++) {
+      if (page[end] === "[") depth++;
+      if (page[end] === "]" && --depth === 0) break;
+    }
+    if (page.slice(end + 1, end + 40).startsWith(',"networkName":"Solana mainnet"'))
+      return JSON.parse(page.slice(page.indexOf("[", start), end + 1)) as Documented[];
+  }
+  throw new Error("the docs page no longer embeds a Solana mainnet feed table; read it by hand");
+}
+const documented = solanaTable();
 const docsById = new Map(documented.map((f) => [f.id, f]));
 const hermes = (await (await fetch(HERMES)).json()) as { id: string; attributes: { symbol?: string } }[];
 const feeds: Feed[] = hermes.map((f) => ({

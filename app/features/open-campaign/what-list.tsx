@@ -4,8 +4,8 @@
  *          its kind's tile, what it reads (the asset and its Pyth feed, or a reviewed name, or the kind) and the campaign
  *          sentence it would start, its filled slots in bold and the empty ones as "…". Outside the grammar, Baked
  *          skeptical over "We can't check this on-chain." The options are a listbox; the input drives the keyboard.
- * Version: 0.1.0
- * Sprint:  19 (site: open a campaign), in the UI overhaul
+ * Version: 0.2.0 (the question catalogue: a percent's and a short deadline's notes)
+ * Sprint:  19 (site: open a campaign), in the UI overhaul; the question catalogue
  */
 import { KindTile } from "@/components/ui/kind-tile";
 import { asset } from "@/lib/base-path";
@@ -33,7 +33,11 @@ function Head({ s }: { s: Suggestion }) {
 }
 
 function Sentence({ s }: { s: Suggestion }) {
-  const notes = [s.example ? WHAT.example : null, s.days ? WHAT.days(s.days) : null].filter(Boolean);
+  const notes = [
+    s.example ? WHAT.example : null,
+    s.percent !== undefined && s.direction ? WHAT.percent(s.percent, s.direction) : null,
+    s.days ? WHAT.days(s.days) : s.secs ? WHAT.secs(s.secs) : null,
+  ].filter(Boolean);
   return (
     <small>
       {suggestionParts(s).map((p, i) =>

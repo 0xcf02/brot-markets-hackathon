@@ -9,8 +9,9 @@
  *          A stale SOL/USD price is said with its age; a credit's opening keeps the button on screen (2026-11-05) and,
  *          once it opened, goes to the campaign's page. Since Sprint 43 the accepted curve's token shows under its slot
  *          as soon as it is read (answer 5).
- * Version: 0.2.6 (Sprint 43: the pool average; 0.2.5, the token under the slot; 0.2.4, a credit opening goes to its page; 0.2.3, the price's
- *          wait and the credit's button)
+ * Version: 0.2.7 (a search's minutes or hours fill the deadline; 0.2.6, Sprint 43: the pool average; 0.2.5, the
+ *          token under the slot; 0.2.4, a credit opening goes to its page; 0.2.3, the price's wait and the credit's
+ *          button)
  * Sprint:  19 (site: open a campaign); the sixth kind's site; 37b; outside the roadmap, 2026-11-05; 43
  */
 "use client";
@@ -90,7 +91,7 @@ export function OpenBox({ prefill, names }: { prefill: Prefilled; names: KnownNa
       account: isFeedKind(s.kind) ? "" : (s.account ?? (s.kind === d.kind ? d.account : "")),
       target: s.target ?? "",
       direction: s.direction ?? d.direction,
-      deadline: s.days ? { days: s.days } : d.deadline,
+      deadline: s.days ? { days: s.days } : s.secs ? { secs: s.secs } : d.deadline,
     }));
   const creditOpen = (
     <CreditOpen

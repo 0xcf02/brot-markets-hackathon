@@ -8,7 +8,7 @@
  * Sprint:  08 (indexer, API, relay and points)
  */
 import { existsSync, readFileSync } from "node:fs";
-import { feedsOf, sponsoredPriceAddress } from "@brot/sdk/read";
+import { feedLabel, feedsOf, sponsoredPriceAddress } from "@brot/sdk/read";
 import { parseAccountNames, type AccountName } from "@brot/sdk/schemas";
 
 /** One listed Pyth feed: its id (hex), its symbol without Pyth's "Crypto." prefix, its sponsored account. */
@@ -27,7 +27,7 @@ export async function listedFeeds(): Promise<FeedName[]> {
   return Promise.all(
     feedsOf("devnet").map(async ([hex, symbol]) => ({
       feed_id: hex,
-      symbol: symbol.replace(/^Crypto\./, ""),
+      symbol: feedLabel(symbol),
       account: (await sponsoredPriceAddress(hex)).toString(),
     })),
   );

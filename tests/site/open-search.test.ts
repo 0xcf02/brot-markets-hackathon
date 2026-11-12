@@ -5,9 +5,10 @@
  *          never offered (the program refuses one), a bare number finds the feeds priced near it, an empty box starts
  *          with examples, and a feed without a fresh price says so. Each suggestion's sentence is template v1's, with
  *          the target in the kind's unit and a reviewed name in place of the address. Filter:
- *          `bun test tests/ -t "open campaign search"`.
- * Version: 0.1.1 (Sprint 34's review: v5's durations, no 3-to-90-day bounds)
- * Sprint:  19 (site: open a campaign), in the UI overhaul; 34
+ *          `bun test tests/ -t "open campaign search"`. Since the question catalogue, a move in percent from the live
+ *          price and a deadline in minutes or hours.
+ * Version: 0.2.0 (the question catalogue: percent, minutes, hours; 0.1.1, Sprint 34's review: v5's durations)
+ * Sprint:  19 (site: open a campaign), in the UI overhaul; 34; the question catalogue
  */
 import { describe, expect, test } from "bun:test";
 
@@ -34,6 +35,10 @@ const LIVE: FeedSource[] = [
 const names = parseNames(JSON.stringify([{ address: MINT, kind: "burn", name: "CRMB" }]));
 const find = (query: string) => search(query, { feeds: LIVE, names });
 const first = (query: string) => find(query).items[0];
+const pick = (asset: string) => {
+  const f = LIVE.find((x) => x.symbol.startsWith(`${asset}/`))!;
+  return { kind: "price" as const, feedHex: f.hex, feedSymbol: f.symbol };
+};
 const said = (s: Suggestion) =>
   suggestionParts(s)
     .map((p) => (typeof p === "string" ? p : (p.value ?? "…")))
@@ -110,6 +115,42 @@ describe("open campaign search", () => {
     // A tiny price is written out, never as "1.5e-7", which the target field refuses.
     const tiny = search("BONK", { feeds: [{ hex: JUP, symbol: "BONK/USD", usable: true, price: 1.2e-7 }], names });
     expect(tiny.items[0].target).toBe("0.00000015");
+  });
+
+  test("a move in percent becomes the price it would touch, both ways unless one is said", () => {
+    // SOL is at 109: a 5% fall touches 103.55, a 10% rise 119.9; the number is never read as a target of its own.
+    expect(first("SOL falls 5%")).toMatchObject({ target: "103.55", direction: "below", percent: 5 });
+    expect(first("sol +10%")).toMatchObject({ target: "119.9", direction: "above" });
+    expect(first("BTC -2.5%")).toMatchObject({ target: "80925", direction: "below" });
+    expect(find("ETH 5 percent").items.map((s) => [s.target, s.direction])).toEqual([
+      ["2730", "above"],
+      ["2470", "below"],
+    ]);
+    // A fall of 100% names no price; a stale feed keeps its direction and its flag, never a target.
+    expect(first("SOL falls 100%").target).toBeUndefined();
+    expect(first("JUP falls 5%")).toEqual({ ...pick("JUP"), percent: 5, direction: "below", stale: true });
+    // A percent and a direction with no asset: the best-known fresh feeds.
+    expect(find("falls 5%").items.map((s) => s.feedSymbol)).toEqual(["BTC/USD", "SOL/USD", "ETH/USD"]);
+    expect(said(first("SOL falls 5%"))).toBe("SOL/USD falls to $103.55");
+  });
+
+  test("gold is found by its ticker or its name, labelled without Pyth's asset class", () => {
+    const XAU = "765d2ba906dbc32ca17cc11f5310a89e9ee1f6420508c63861f2f8ba4ee34bb2";
+    const gold: FeedSource = { hex: XAU, symbol: "XAU/USD", usable: true, price: 4_045 };
+    const goldFind = (q: string) => search(q, { feeds: [...LIVE, gold], names }).items[0];
+    expect(goldFind("gold reaches 4500")).toMatchObject({ feedHex: XAU, target: "4500", direction: "above" });
+    expect(goldFind("xau falls 3%")).toMatchObject({ feedHex: XAU, target: "3923.6", direction: "below" });
+  });
+
+  test("minutes and hours set a deadline in seconds, from v5's 15-minute floor; days stay days", () => {
+    expect(first("SOL +1% in 15 min")).toMatchObject({ secs: 900, target: "110.09" });
+    expect(first("BTC falls 2% 1h").secs).toBe(3_600);
+    expect(first("ETH 3000 in 4 hours").secs).toBe(14_400);
+    expect(first("SOL 150 in 90 minutes").secs).toBe(5_400);
+    expect(first("SOL 150 in 5 min").secs).toBe(900);
+    // A bare "m" is still a million, and "mo" still months.
+    expect(first("bitcoin 1.5m").secs).toBeUndefined();
+    expect(first("SOL 150 in 1 mo").days).toBe(30);
   });
 
   test("a feed without a fresh price is still found, and flagged", () => {
