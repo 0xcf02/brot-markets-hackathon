@@ -2,8 +2,9 @@
  * Purpose: the scaffold's numbers for the LiteSVM tests (V5-PROGRAM-SPEC sections 4.2, 4.3 and 6.1): the stubs'
  *          discriminators, the new enums and account tags, the flags and the features' bits. ./program.ts spreads
  *          `IX_V5` into `IX` and re-exports the rest, with the new accounts' PDAs.
- * Version: 0.0.1
- * Sprint:  23 (the scaffold after gate G0)
+ * Version: 0.0.2 (Sprint 43: the pool window's two instructions, its tag and layout version; `VoidReason`, from
+ *          ./program.ts, with the two pool silences)
+ * Sprint:  23 (the scaffold after gate G0); 43
  */
 
 /** The seventeen stubs, refused with `InstructionNotBuilt` until their sprints. */
@@ -27,11 +28,28 @@ export const IX_V5 = {
   FORNADA_CLOSE: 49,
   // Sprint 29b: an escrow paid out.
   ESCROW_RELEASE: 50,
+  // Sprint 43: Brot's copy of a pool-price campaign's pool record, and its close.
+  TRACK_POOL_WINDOW: 51,
+  CLOSE_POOL_WINDOW: 52,
 } as const;
 
 export const Tier = { None: 0, Loaf: 1, Batch: 2, Bakery: 3 } as const;
+/** `VoidReason` (enums.rs; moved here from ./program.ts in Sprint 43), appended, never reordered. */
+export const VoidReason = {
+  None: 0,
+  MissedWindow: 1,
+  UnreadableAccount: 2,
+  StaleFeed: 3,
+  TeamHouseFailure: 4,
+  TeamOutsideCause: 5,
+  // The scaffold (Sprint 23): the creator's cancel, which no signer passes.
+  CreatorCancelled: 6,
+  // Sprint 43: the pool-price reader's two silences, a house failure and an outside cause; no signer passes them.
+  PoolTooQuiet: 7,
+  PoolSwapsDisabled: 8,
+} as const;
 export const Currency = { Sol: 0, Usdc: 1 } as const;
-/** The six new account types' tags, each at layout version 1. */
+/** The six new account types' tags, and Sprint 43's `PoolWindow`, each at layout version 1. */
 export const ACCOUNT_TAG_V5 = {
   OpeningCredits: 7,
   QuestionMarker: 8,
@@ -39,6 +57,7 @@ export const ACCOUNT_TAG_V5 = {
   Voucher: 10,
   Fornada: 11,
   Ticket: 12,
+  PoolWindow: 13,
 } as const;
 /** Each at layout version 1. */
 export const LAYOUT_VERSION_V5 = {
@@ -48,6 +67,7 @@ export const LAYOUT_VERSION_V5 = {
   Voucher: 1,
   Fornada: 1,
   Ticket: 1,
+  PoolWindow: 1,
 } as const;
 export const JOIN_FLAG = { Turbo: 1, Seeder: 2, Voucher: 4, PriceMissing: 8, PriceFallback: 16 } as const;
 export const ENTRY_FLAG = { Seeder: 1, Voucher: 2 } as const;

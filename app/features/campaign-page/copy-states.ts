@@ -7,8 +7,9 @@
  *          2026-11-01: `KEEPER_SETTLE=on`); until it has, the screen says "Waiting for payout" and promises no time.
  *          Every rate is the campaign's own (`creatorShareBps`, `oneSidedFeeBps`), passed in (Sprint 34). Since Sprint 36
  *          (lane s36f1): a house campaign's share is said as Brot's, and a no-entry void's opening fee follows its cause.
- * Version: 0.3.0 (Sprint 36: the house share, the no-entry void; 0.2.1, Sprint 34's review: the review window)
- * Sprint:  12 (site: my entries and campaign states); 34; 36
+ * Version: 0.3.1 (Sprint 43: the pool-price kind's two void reasons; 0.3.0, Sprint 36: the house share, the no-entry
+ *          void; 0.2.1, Sprint 34's review: the review window)
+ * Sprint:  12 (site: my entries and campaign states); 34; 36; 43
  */
 import { VoidReason } from "@brot/sdk/read";
 
@@ -39,6 +40,11 @@ export const VOID_REASON: Record<VoidReason, string> = {
   [VoidReason.TeamOutsideCause]: "The team recorded this void in review: the cause was outside Brot.",
   // V5 (Sprint 25): recorded only by the creator's cancel, which no campaign can reach yet.
   [VoidReason.CreatorCancelled]: "The creator cancelled this campaign before its first entry.",
+  // Sprint 43: the pool-price reader's two silences, recorded by the program alone.
+  [VoidReason.PoolTooQuiet]:
+    "The pool went longer than the campaign allows without a swap during the measured window, so its average could not be measured. Brot's own swaps should have prevented that, so the cause was Brot's.",
+  [VoidReason.PoolSwapsDisabled]:
+    "The pool's swaps were switched off during the measured window, so its average could not be measured. The cause was outside Brot.",
 };
 
 export const WAITING = "Waiting for payout";

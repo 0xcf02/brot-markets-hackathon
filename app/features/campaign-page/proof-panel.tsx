@@ -8,19 +8,18 @@
  *          local time. On a graduation campaign, the curve's progress and the risk that anyone may pay its rest
  *          (./curve-progress.tsx), and in the details the token's mint (its CA) beside the pool: the title names the
  *          curve by its ticker, so its addresses live here.
- * Version: 0.4.1 (the token's mint and the copy buttons; 0.4.0, the sixth kind's curve; 0.3.0, the details folded)
+ * Version: 0.4.2 (Sprint 43: the address links moved to features/tokens; 0.4.1, the token's mint and the copy buttons; 0.4.0, the sixth kind's curve; 0.3.0, the details folded)
  * Sprint:  11 (site: campaign page and entry)
  */
 "use client";
 
 import type { ReactNode } from "react";
-import { ArrowUpRight, ChevronDown, Eye } from "lucide-react";
+import { ChevronDown, Eye } from "lucide-react";
 
 import { cx } from "@/components/ui/cx";
 import { Outcome, shortAddress } from "@/lib/brot";
-import { explorerAddress } from "@/lib/config";
+import { AddressLinks } from "@/features/tokens/address-links";
 import { PRICE, PROOF, RAW_UNIT } from "./copy";
-import { CopyButton } from "./copy-button";
 import { curveMintOf } from "./curve";
 import { CurveProgress } from "./curve-progress";
 import { ageText, grouped, local, priceAsset, utc, valueText, valueWithUnit } from "./format";
@@ -32,23 +31,6 @@ const Row = ({ label, children }: { label: string; children: ReactNode }) => (
     <dt>{label}</dt>
     <dd>{children}</dd>
   </div>
-);
-
-/** An address in the details: shortened, linked to the explorer, and copied whole by its button. */
-const AddressLinks = ({ address, label }: { address: string; label: string }) => (
-  <span className="inline-flex flex-wrap items-center justify-end gap-x-2 gap-y-1">
-    <a
-      href={explorerAddress(address)}
-      target="_blank"
-      rel="noreferrer"
-      className="inline-flex items-center gap-1 font-mono underline"
-      title={address}
-    >
-      {shortAddress(address)}
-      <ArrowUpRight className="size-3" aria-hidden="true" />
-    </a>
-    <CopyButton text={address} label={label} compact />
-  </span>
 );
 
 const When = ({ at }: { at: bigint }) => (

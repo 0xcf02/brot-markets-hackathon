@@ -6,9 +6,10 @@
  *          `EntryAdded`, `LateTallied`, `CampaignResolved`, `CampaignVoided`, `CampaignFinalized`) and, for a campaign
  *          whose account still exists, what that account says now. Pure, so the read API and any client compute the
  *          same table from the same events.
- * Version: 0.3.0 (the founder's answer 3a, 2026-10-10: no point on both sides, in a refunded pot, or for the creator's
- *          own wallet on a burn, lock or stake campaign)
- * Sprint:  13 (site: ranking, notices and copy)
+ * Version: 0.3.1 (Sprint 43: the pool-price kind is one a creator can move; 0.3.0, the founder's answer 3a,
+ *          2026-10-10: no point on both sides, in a refunded pot, or for the creator's own wallet on a burn, lock or
+ *          stake campaign)
+ * Sprint:  13 (site: ranking, notices and copy); 43
  *
  * A result is final when no key can change it any more (the read API decides it for a live account: `CampaignNow`); a
  * campaign known only from its events is final once finalized. A void is final but has no right side, so it scores
@@ -26,7 +27,8 @@ export const BOTH_SIDES_SCORE = false;
 
 /**
  * Whether whoever opened a campaign of this kind can control its result (a burn, a lock, a stake, a curve's graduation,
- * which whoever pays the rest of the curve completes): every kind but a price, the kinds whose pages carry the creator
+ * which whoever pays the rest of the curve completes; Sprint 43's pool price, which whoever trades the pool's price past
+ * the target for most of the window moves): every kind but a Pyth price, the kinds whose pages carry the creator
  * notice. The creator's own wallet never scores on them.
  */
 export const creatorCanControl = (kind: ReaderKind): boolean => kind !== ReaderKind.PriceTouch;

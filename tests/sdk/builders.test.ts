@@ -1,11 +1,12 @@
 /**
  * Purpose: every builder of `@brot/sdk/tx` against the test kit's hand-written builder of the same
  *          instruction (which tests/brot/idl.test.ts checks against the IDL and every LiteSVM test sends):
- *          the same data bytes and the same slots with the same roles, for all 33 instructions. Needs
+ *          the same data bytes and the same slots with the same roles, for every instruction. Needs
  *          no binary.
- * Version: 0.1.3 (Sprint 26: the added prizes; 0.1.2, Sprint 27: the seeder's entry and the vouchers)
+ * Version: 0.1.4 (Sprint 43: the pool window's two, 53 in all; 0.1.3, Sprint 26: the added prizes; 0.1.2, Sprint
+ *          27: the seeder's entry and the vouchers)
  * Sprint:  05 (SDK); the scaffold of Sprints 14–15 (2026-10-13) names its five stubs, which have no builder yet;
- *          lane L15 adds the sealed entry's two; 26; 27
+ *          lane L15 adds the sealed entry's two; 26; 27; 43
  */
 import { describe, expect, test } from "bun:test";
 import { address, generateKeyPairSigner, type Instruction } from "@solana/kit";
@@ -33,6 +34,7 @@ import * as P from "../brot/program";
 import { cancelCampaignIx } from "../brot/question";
 import { escrowReleaseIx } from "../brot/escrow-kit";
 import { sdkPairs30 } from "../brot/codama-30";
+import { sdkPairs43 } from "../brot/codama-43";
 import { setUsdcIx } from "../brot/usdc-kit";
 
 const shape = (ix: Instruction) => ({
@@ -53,7 +55,7 @@ const params = Object.fromEntries(
 ) as unknown as T.CreationParamsArgs;
 
 describe("sdk builders match the test kit", () => {
-  test("all 51 instructions: data and slots, or no builder yet for a stub", async () => {
+  test("all 53 instructions: data and slots, or no builder yet for a stub", async () => {
     const who = await generateKeyPairSigner();
     const other = (await generateKeyPairSigner()).address;
     const id = 77n;
@@ -261,6 +263,8 @@ describe("sdk builders match the test kit", () => {
       ],
       // Sprint 30: the Fornada's five (tests/brot/codama-30.ts), the legs and the next Fornada after the listed slots.
       ...(await sdkPairs30(who)),
+      // Sprint 43: the pool window's track and close (tests/brot/codama-43.ts).
+      ...(await sdkPairs43(who)),
     ];
     expect(NO_BUILDER_YET.filter((name) => !IDL.instructions.some((ix) => ix.name === name))).toEqual([]);
     expect(pairs.length).toBe(IDL.instructions.length - NO_BUILDER_YET.length);

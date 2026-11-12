@@ -127,7 +127,15 @@ export type OpenArgs = {
 export async function openCampaignIx(
   creator: TransactionSigner,
   a: OpenArgs,
-  slots: { metric?: Address; solUsd?: Address; curveConfig?: Address; question?: Address; grid?: number } = {},
+  slots: {
+    metric?: Address;
+    solUsd?: Address;
+    curveConfig?: Address;
+    question?: Address;
+    grid?: number;
+    /** Sprint 43: the pool-price kind's record, mint and two vaults, after the slots. */
+    poolAccounts?: Address[];
+  } = {},
 ) {
   const campaign = await P.campaignPda(a.id);
   const kind = a.kind ?? P.ReaderKind.PriceTouch;
@@ -151,6 +159,7 @@ export async function openCampaignIx(
   accounts.push(rw(question), ro(metric), ro(slots.solUsd ?? P.SOL_USD_ACCOUNT));
   accounts.push(ro(P.SYSTEM_PROGRAM_ID), ...eventSlots());
   if (slots.curveConfig) accounts.push(ro(slots.curveConfig));
+  for (const account of slots.poolAccounts ?? []) accounts.push(ro(account));
   return ix(accounts, data(P.IX.USER_OPEN_CAMPAIGN, args));
 }
 

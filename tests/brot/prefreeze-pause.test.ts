@@ -34,6 +34,7 @@ import { addPrize, settlePrizeIx } from "./prizes";
 import { STUBS, stubIx } from "./stubs-v5";
 import { reclaimIx, seed, spend } from "./vouchers";
 import { fornadaBeforePause, fornadaUnderPause } from "./prefreeze-pause-fornada";
+import { poolBeforePause, poolUnderPause } from "./prefreeze-pause-pool";
 import { balance, createWorld, expectOk, fundedWallet, send, setTime, type Sent } from "./setup";
 
 /** The pause refuses exactly these, each with its own error (Sprint 25: the credit and the house openings too, I10′). */
@@ -104,6 +105,8 @@ describe("paused campaign refuses new money, never payouts", () => {
     expectOk(await addPrize(w, patron, a, 500n));
     // Sprint 30: a Fornada with a ticket before the pause, settled, paid and closed under it.
     const fornada = await fornadaBeforePause(w, admin, team[0], ana);
+    // Sprint 43: a pool-price campaign before the pause; its window tracked and another closed under it.
+    const pooled = await poolBeforePause(w, admin, creator);
     expectOk(await send(w, [await B.buildPauseEntries({ teamMember: team[0] })]));
 
     // Each instruction's outcome under the pause; a name sent more than once keeps its first refusal.
@@ -172,6 +175,7 @@ describe("paused campaign refuses new money, never payouts", () => {
     // Sprint 23's scaffold: each stub refuses every call, under the pause too, with its own error until its sprint.
     for (const s of STUBS) await run(s.name, await stubIx(s, referee));
     await fornadaUnderPause(w, admin, fornada, keep);
+    await poolUnderPause(w, run, pooled, referee);
 
     // Resolution after the deadline: `b` reads a feed gone stale before it (an automatic void), the rest a NO.
     const deadline = F.readCampaign(w, a).deadline_at as bigint;
@@ -233,7 +237,7 @@ describe("paused campaign refuses new money, never payouts", () => {
     await run("AdminResumeEntries", await B.buildResumeEntries({ admin: newAdmin }));
 
     const names = BROT_MARKETS_IDL.instructions.map((ix) => ix.name);
-    expect(names.length).toBe(51);
+    expect(names.length).toBe(53);
     const stubs = Object.fromEntries(STUBS.map((s) => [s.name, "InstructionNotBuilt"]));
     const want = Object.fromEntries(names.map((n) => [n, NEW_MONEY[n] ?? OWN_REASON[n] ?? stubs[n] ?? "ok"]));
     const got = Object.fromEntries(names.map((n) => [n, ran.has(n) ? outcome(ran.get(n)!) : "not run"]));

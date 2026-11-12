@@ -11,11 +11,14 @@
  *          (lib/umami.ts), our own Umami may load its script and send to its origin; without them nothing changes.
  *          And the Proxy's body limit, above a Brioche file's 25 MB (Brioche Q2). And Pretzel F3: an artifact's file has
  *          its own closed, sandboxed policy and may be framed by the site's own pages (features/admin/pretzel/
- *          artifact-policy.ts); every other page keeps `frame-ancestors 'none'`.
- * Version: 0.12.0 (MWA's local network permission request; 0.11.0, the artifact's file, Pretzel F3; 0.10.0, the Proxy's
- *          body limit, Brioche Q2; 0.9.0, our Umami's origin, captação Sprint 4; 0.8.0, the team's wallets; 0.7.0,
- *          indexable; 0.6.0, the MWA socket; 0.5.0, the base path; 0.4.0, A-8's slot)
- * Sprint:  09 (site shell, theme and wallet); the admin panel
+ *          artifact-policy.ts); every other page keeps `frame-ancestors 'none'`. Since Sprint 43 `img-src` names the
+ *          read API's origin too, for the token pictures it serves (`/api/v1/icons/<mint>`): the same origin on
+ *          v5.brot.markets, that one origin elsewhere, never a wildcard.
+ * Version: 0.13.0 (Sprint 43: the API's origin for pictures; 0.12.0, MWA's local network permission request; 0.11.0,
+ *          the artifact's file, Pretzel F3; 0.10.0, the Proxy's body limit, Brioche Q2; 0.9.0, our Umami's origin,
+ *          captação Sprint 4; 0.8.0, the team's wallets; 0.7.0, indexable; 0.6.0, the MWA socket; 0.5.0, the base
+ *          path; 0.4.0, A-8's slot)
+ * Sprint:  09 (site shell, theme and wallet); the admin panel; 43
  */
 import type { NextConfig } from "next";
 import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_BUILD } from "next/constants";
@@ -94,7 +97,7 @@ const csp = [
   "default-src 'self'",
   ["script-src 'self' 'unsafe-inline'", umamiOrigin].filter(Boolean).join(" "),
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
+  `img-src 'self' data: blob: ${apiOrigin}`,
   "font-src 'self' data:",
   [`connect-src 'self' ${rpcOrigin} ${wsOrigin} ${apiOrigin} ${mwaSocket} ${mwaPermission}`, umamiOrigin]
     .filter(Boolean)

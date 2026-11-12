@@ -6,8 +6,9 @@
  *          opening of this program whose creator is the fee payer and whose co-creator is this wallet, signing
  *          read-only in its slot and in no other slot of any instruction. A read-only signature may still authorise
  *          another act of this program (a cancel, a team act), so only this shape is ever offered for signing.
- * Version: 0.1.0 (the fix round: the shape, not only the signer's role)
- * Sprint:  37b (the co-creator opening, switched off)
+ * Version: 0.1.1 (Sprint 43: the co-creator after a pool-price opening's four accounts; 0.1.0, the fix round: the
+ *          shape, not only the signer's role)
+ * Sprint:  37b (the co-creator opening, switched off); 43
  */
 import { AccountRole, type Address, type Instruction } from "@solana/kit";
 
@@ -17,8 +18,9 @@ import {
   identifyBrotMarketsInstruction,
   parseBrotMarketsInstruction,
 } from "../idl/generated/programs";
-import { PROGRAM_ID, ReaderKind, SYSTEM_PROGRAM_ID } from "../read/constants";
+import { PROGRAM_ID, SYSTEM_PROGRAM_ID } from "../read/constants";
 import { COMPUTE_BUDGET_PROGRAM_ID } from "./summary-budget";
+import { kindAccountCount } from "./builders/opening-accounts";
 import { cosignNonceOf } from "./summary-nonce";
 import { SYSTEM_IX } from "./nonce";
 
@@ -71,7 +73,7 @@ export function cosignShape(
   const a = parsed.accounts as Record<string, { address: string }>;
   if (a.creator?.address !== payer) return no("The opening's creator is not the wallet that pays");
   if (d.coCreator !== cosigner) return no(`The opening does not name ${cosigner} as its co-creator`);
-  const at = listed(parsed.instructionType) + (d.kind === ReaderKind.DbcGraduated ? 1 : 0);
+  const at = listed(parsed.instructionType) + kindAccountCount(Number(d.kind));
   const slot = ix.accounts?.[at];
   if (slot?.address !== cosigner || slot.role !== AccountRole.READONLY_SIGNER)
     return no(`${cosigner} does not sign read-only in the opening's co-creator slot`);

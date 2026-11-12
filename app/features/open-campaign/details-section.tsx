@@ -5,8 +5,9 @@
  *          the kind's unit with the value now; the epoch on the epoch kinds; and the deadline, in the visitor's own time
  *          with its UTC moment and when entries close. Each slot shows its own messages; the help and the gaps are in the
  *          kind's own words and unit. A graduation campaign's target is not typed: its curve's threshold, read-only.
- * Version: 0.3.0 (the sixth kind; 0.2.0, the Sprint 19 copy review: help by unit, the gaps' words)
- * Sprint:  19 (site: open a campaign); the sixth kind's site
+ *          Since Sprint 43 the accepted curve's token under its slot: icon, ticker and mint (TokenLabel).
+ * Version: 0.3.1 (Sprint 43: the token's label; 0.3.0, the sixth kind; 0.2.0, the Sprint 19 copy review)
+ * Sprint:  19 (site: open a campaign); the sixth kind's site; 43
  */
 "use client";
 
@@ -15,6 +16,8 @@ import { useId } from "react";
 import { Card } from "@/components/ui/card";
 import { Segmented } from "@/components/ui/segmented";
 import type { SentencePart } from "../campaigns/sentence";
+import { TokenLabel } from "../tokens/token-label";
+import type { TokenRef } from "../tokens/token-ref";
 import { BOX, KIND_WORDS, SLOTS } from "./copy";
 import { issuesAt, type BoxCheck } from "./check";
 import { AccountSlot } from "./account-slot";
@@ -60,6 +63,8 @@ export function DetailsSection(p: {
   epochNow: bigint | null;
   entriesClose: bigint | null;
   onCheckAgain: () => void;
+  /** Sprint 43: the token of the accepted account (a curve's), once read; shown under the slot. */
+  token?: TokenRef | null;
 }) {
   const id = useId();
   const { draft, setDraft, check } = p;
@@ -117,6 +122,8 @@ export function DetailsSection(p: {
             onChange={(account) => setDraft((d) => ({ ...d, account, target: "" }))}
             onCheckAgain={p.onCheckAgain}
           />
+          {/* Sprint 43: the token the accepted account names, as soon as its mint is read (answer 5). */}
+          {p.token ? <TokenLabel token={p.token} className="text-sm" /> : null}
           {/* When the slot already says why the reader refused the account, it is not said twice. */}
           <IssueList issues={slotSaysWhy ? [] : at("account")} />
         </div>

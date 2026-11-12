@@ -141,6 +141,11 @@ describe("powers table", () => {
       "vouchers/voucher_tokens": null,
       // Sprint 29b: any wallet pays an escrow out, to its recipient's own ATA; it chooses no amount or destination.
       "settlement/escrow_release": "Resolve, settle and pay",
+      // Sprint 43: any wallet copies a pool's closed record entries into Brot's window account, and closes it once the
+      // campaign is settled, its rent to whoever paid it; it chooses no value, amount or destination.
+      "pool_window/track_pool_window": "Resolve, settle and pay",
+      "pool_window/close_pool_window": "Resolve, settle and pay",
+      "pool_window/window_state": null,
     };
     // A stub that refuses every call until its lane, which maps it above and names its power in content/powers.md (a
     // new row needs the founders).
@@ -171,6 +176,7 @@ describe("powers table", () => {
       "credits",
       "entries",
       "fornada",
+      "pool_window",
       "prizes",
       "referral",
       "resolution",

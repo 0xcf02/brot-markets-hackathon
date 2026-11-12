@@ -18,10 +18,19 @@
  */
 import { compileTransaction, type Address, type TransactionSigner } from "@solana/kit";
 
-import { ACCOUNT_LEN, Currency, Direction, ReaderKind, SOL_USD_ACCOUNT, Tier } from "../read/constants";
+import {
+  ACCOUNT_LEN,
+  Currency,
+  Direction,
+  ReaderKind,
+  SOL_USD_ACCOUNT,
+  SYSTEM_PROGRAM_ID,
+  Tier,
+} from "../read/constants";
 import { decodeGlobalConfig, signedTerms } from "../read/accounts";
 import { hexToBytes } from "../read/bytes";
 import { curveConfigOf } from "../read/chain/dbc";
+import { poolOpeningAccounts } from "../read/chain/pool-price";
 import { questionKey } from "../read/math/question";
 import { campaignAddress, configAddress, questionAddress, sponsoredPriceAddress, vaultAddress } from "../read/pdas";
 import { assertDeploy } from "../read/program-data";
@@ -83,6 +92,13 @@ export async function prepareOpenCampaign(a: {
   // A graduation opening passes the config its pool names: the program refuses any other.
   const curveAt = choice.kind === ReaderKind.DbcGraduated ? curveConfigOf(metric.account) : null;
   const curve = curveAt ? await read(rpc, curveAt) : null;
+  // Sprint 43: a pool-price opening passes the pool's record, its token's mint and its two vaults, as the pool names them.
+  const usdcMint = decoded.usdcMint === SYSTEM_PROGRAM_ID ? null : decoded.usdcMint;
+  const poolAt =
+    choice.kind === ReaderKind.PoolPriceAverage && metric.account
+      ? poolOpeningAccounts(metric.account.owner, metric.account.data, usdcMint)
+      : null;
+  const pool = poolAt ? await Promise.all(poolAt.map((at) => read(rpc, at))) : null;
   const [clock, epochSchedule] = await Promise.all([readChainTime(rpc), readEpochSchedule(rpc)]);
   const bound = openingBound({
     config: decoded,
@@ -124,6 +140,7 @@ export async function prepareOpenCampaign(a: {
     voteStake: a.voteStake ?? null,
     curveConfigAddress: curve?.at,
     curveConfig: curve?.account ?? null,
+    poolAccounts: pool?.map((p) => p.account ?? { address: p.at, owner: SYSTEM_PROGRAM_ID, data: new Uint8Array() }),
   });
   if (!check.ok) return { ok: false, stage: "check", id, check };
   if (!bound.quoted) throw new Error("the quote refused an opening the checks accept: nothing was built");
@@ -137,6 +154,7 @@ export async function prepareOpenCampaign(a: {
     args,
     metricAccount: metricAddress,
     curveConfig: curve?.at,
+    poolAccounts: poolAt ?? undefined,
     questionGridSecs: grid,
   };
   const ix = await buildOpenCampaign({ ...built, usdc, coCreator: coCreatorSlot(co) });

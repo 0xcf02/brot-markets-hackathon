@@ -8,14 +8,16 @@
  *          the campaign's pot as its account holds it, and for its creator what opening cost and the next moment a
  *          live campaign waits for (clock.ts), for "My campaigns" (features/my-campaigns).
  *          Since Sprint 34 the sides carry the part a voucher paid; a closed row's currency comes from the history (F1c).
- * Version: 0.3.3 (USDC on devnet: a closed USDC row in USDC; 0.3.2, Sprint 34: the voucher's part; 0.3.1, the team
- *          flag against the config's team; 0.3.0, the opening's cost and the countdown; 0.2.0, the pot and the team flag)
- * Sprint:  12 (site: my entries and campaign states); the sixth kind's site; 23; 34
+ * Version: 0.3.4 (Sprint 43: a graduation row's token; 0.3.3, USDC on devnet: a closed USDC row in USDC; 0.3.2,
+ *          Sprint 34: the voucher's part; 0.3.1, the team flag against the config's team; 0.3.0, the opening's cost
+ *          and the countdown; 0.2.0, the pot and the team flag)
+ * Sprint:  12 (site: my entries and campaign states); the sixth kind's site; 23; 34; 43
  */
 import { bytesToHex, Currency, Direction, openedByTeam, ReaderKind, type DecodedEvent } from "@brot/sdk/read";
 import { moneyOf, type Money } from "../usdc/money";
 
 import { sentenceOf, type SentenceInput } from "../campaigns/sentence";
+import type { TokenRef } from "../tokens/token-ref";
 import { stateChip, type ChipState } from "../campaign-page/format";
 import { openerViewOf, pageStateOf, yourPayoutOf, type OpenerView, type YourPayout } from "../campaign-page/states";
 import { clockOf, type Clock } from "./clock";
@@ -31,6 +33,8 @@ export type Row = {
   title: string;
   /** The fields `title` is written from, so the screen can name a graduation curve once it is read. */
   sentence: SentenceInput | null;
+  /** Sprint 43: a graduation row's token (icon, ticker, mint), set by the screen once its pool is read. */
+  token?: TokenRef | null;
   /** The chip, or `closedAccount` once the program closed the campaign after every payout. */
   state: ChipState | "closedAccount";
   sides: Put;
@@ -58,7 +62,13 @@ export type Pot = { yes: bigint; no: bigint; prize: bigint; shareBps: number };
 
 /** `now` is the chain's Unix time at the read (A-7), for countdowns and the periods of "My campaigns". */
 /** `received` and `waiting` are SOL's alone; a USDC campaign's are `usdc`'s, never summed with them (37b, FD 2026-10-31). */
-export type Summary = { rows: Row[]; received: bigint; waiting: bigint; usdc: { received: bigint; waiting: bigint }; now: bigint };
+export type Summary = {
+  rows: Row[];
+  received: bigint;
+  waiting: bigint;
+  usdc: { received: bigint; waiting: bigint };
+  now: bigint;
+};
 
 type Opened = Extract<DecodedEvent, { name: "CampaignOpened" }>;
 
@@ -102,7 +112,15 @@ function rowOf(
   const sentence = sentenceInputOf(read, opened);
   // The row's currency (37b); once closed, a baker's history alone says it (F1c: usdc-in-tx.ts).
   const money = moneyOf(c?.currency ?? opened?.data.currency ?? (inUsdc ? Currency.Usdc : Currency.Sol));
-  const base = { campaign: read.address, title: titleOf(read.address, sentence), sentence, sides, received, isCreator, money };
+  const base = {
+    campaign: read.address,
+    title: titleOf(read.address, sentence),
+    sentence,
+    sides,
+    received,
+    isCreator,
+    money,
+  };
   if (!c || !read.view) {
     const payout: YourPayout = received.entrySettled
       ? { kind: "received", amount: received.asBaker }

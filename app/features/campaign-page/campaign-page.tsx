@@ -2,10 +2,11 @@
  * Purpose: the campaign page at /c/[id] (Sprint 11; spec 3.5 of Sprint -1): the header, the proof, the pot, the recent
  *          entries, the re-check panel, and the entry panel, or the state card once entries close or when the site takes
  *          none (K-11). Two columns on a wide screen, the panel sticky on the right; under 860 px one column in the
- *          spec's phone order. Everything reads the chain through the SDK; a curve is named by its ticker (curve-names).
- * Version: 0.4.3 (36 s36f1: the side column plain once taller than the window; 0.4.2, 37c: a missing or closed
- *          campaign; 0.4.1, 37b: USDC; 0.4.0, 34: added prizes, flags, cancel, voucher, old ids)
- * Sprint:  11 (site: campaign page and entry); 12 (site: my entries and campaign states); 13; 34; 37b; 37c
+ *          spec's phone order. Everything reads the chain through the SDK; a curve is named by its ticker (curve-names),
+ *          and since Sprint 43 the header shows its token: icon, ticker and mint.
+ * Version: 0.4.4 (43: the curve's token in the header; 0.4.3, 36 s36f1: the side column plain once taller than the
+ *          window; 0.4.2, 37c: a missing or closed campaign; 0.4.1, 37b: USDC; 0.4.0, 34: added prizes, flags)
+ * Sprint:  11 (site: campaign page and entry); 12 (site: my entries and campaign states); 13; 34; 37b; 37c; 43
  */
 "use client";
 
@@ -15,7 +16,7 @@ import { useWallet } from "@solana/wallet-adapter-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { bytesToHex, Direction, ReaderKind } from "@/lib/brot";
-import { useCurveNames } from "@/features/campaigns/curve-names";
+import { useCurveTokens } from "@/features/campaigns/curve-names";
 import { questionOf, sentenceOf, type SentenceInput } from "@/features/campaigns/sentence";
 import type { Prefill } from "@/features/entry/entry-panel";
 import { SolBalance } from "@/features/wallet/sol-balance-provider";
@@ -81,8 +82,9 @@ export function CampaignPage({
   // After a landing the split, the pot, the entries and the wallet's balance show it at once (Ronaldo, 2026-10-11).
   const { round, landed } = useSettle(reload, useContext(SolBalance).refresh);
   const pool = curvePoolOf(state);
-  const nameOf = useCurveNames(pool ? [pool] : []);
-  const curve = pool ? nameOf(pool) : null;
+  const curves = useCurveTokens(pool ? [pool] : []);
+  const curve = pool ? curves.nameOf(pool) : null;
+  const token = pool ? curves.tokenOf(pool) : null;
   const sponsorRead = useSponsorList(state.status === "ready" ? state.data.address : null, round);
   const sponsors = readyList(sponsorRead.state);
 
@@ -116,7 +118,7 @@ export function CampaignPage({
       )
     : null;
   const blocks = {
-    head: <CampaignHeader key="head" data={data} proof={proof} sentence={question} accountName={curve} />,
+    head: <CampaignHeader key="head" data={data} proof={proof} sentence={question} accountName={curve} token={token} />,
     proof: <ProofPanel key="proof" data={data} proof={proof} />,
     pot: <PotPanel key="pot" data={data} />,
     activity: (

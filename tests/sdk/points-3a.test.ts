@@ -4,8 +4,8 @@
  *          side too small to pay the fees), whether a live account says so or its finalization did, scores nothing;
  *          the wallet that opened a burn, lock or stake campaign never scores on it, while the creator's other wallets
  *          cannot be told apart on-chain and still do. Filter: `bun test tests/ -t "leaderboard points rule"`.
- * Version: 0.1.0
- * Sprint:  13 (site: ranking, notices and copy)
+ * Version: 0.1.1 (Sprint 43: the pool-price kind, which a creator can move, in the list of kinds)
+ * Sprint:  13 (site: ranking, notices and copy); 43
  */
 import { describe, expect, test } from "bun:test";
 
@@ -49,12 +49,12 @@ describe("leaderboard points rule, the founder's answer 3a", () => {
     expect(finalResults(events, new Map()).get("gone#0")?.oneSided).toBe(true);
   });
 
-  test("the creator's own wallet never scores on a burn, lock, stake, graduation or check-in campaign; on a price one it does (3a)", () => {
+  test("the creator's own wallet never scores on a burn, lock, stake, graduation, check-in or pool-price campaign; on a price one it does (3a)", () => {
     expect(
       [...Object.values(ReaderKind)]
         .filter((k) => typeof k === "number")
         .map((k) => creatorCanControl(k as ReaderKind)),
-    ).toEqual([false, true, true, true, true, true, true]);
+    ).toEqual([false, true, true, true, true, true, true, true]);
     const events = [
       opened("burn", "maker", ReaderKind.SupplyAtMost),
       entry("burn", "maker", Side.Yes),

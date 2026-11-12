@@ -3,9 +3,10 @@
  *          address derived here: opening (`user_open_campaign`), joining (`user_join_campaign`) and
  *          resolving (`resolve_campaign`); and the random campaign id the retry guard needs (T17). The two free
  *          openings are in ./free-openings.ts, and the accounts all three share in ./opening-accounts.ts.
- * Version: 0.4.0 (Sprint 29: the currency, the co-creator and the token tail; 0.3.2, Sprint 28: the join's Turbo bound;
+ * Version: 0.4.1 (Sprint 43: the pool-price kind's four accounts; 0.4.0, Sprint 29: the currency, the co-creator and
+ *          the token tail; 0.3.2, Sprint 28: the join's Turbo bound;
  *          0.3.1, Sprint 27: the join's SOL/USD account; 0.3.0, Sprint 25: a paid tier only; 0.2.0, Sprint 24: the tier)
- * Sprint:  05 (SDK); 24; 25; 27; 28; 29
+ * Sprint:  05 (SDK); 24; 25; 27; 28; 29; 43
  *
  * A builder checks nothing a program rule decides: ../../read/validate/open-campaign.ts mirrors the
  * opening's rules for the preview, and the program decides (A-10).
@@ -20,7 +21,14 @@ import {
 } from "../../idl/generated/instructions";
 import { SOL_USD_ACCOUNT, Side, Tier } from "../../read/constants";
 import { configAddress, entryAddress, joinAddress, vaultAddress } from "../../read/pdas";
-import { coCreatorArgs, openingAccounts, openingExtras, type CoCreator, type QuestionArgs } from "./opening-accounts";
+import {
+  coCreatorArgs,
+  openingAccounts,
+  openingExtras,
+  type CoCreator,
+  type PoolAccounts,
+  type QuestionArgs,
+} from "./opening-accounts";
 import { campaignTail, ataAddress, withAccounts, type Usdc } from "./token-tail";
 
 export { DEFAULT_QUESTION_GRID_SECS } from "./opening-accounts";
@@ -46,8 +54,8 @@ type V1Opening = { coCreator?: CoCreator; usdc?: Usdc };
  * to the feed's sponsored account for the price kind, the only one the program accepts there; the other kinds must
  * name theirs. The question marker is the PDA of the key the program computes (V5-PROGRAM-SPEC section 5.9) at the
  * config's `question_deadline_grid_secs` (`questionGridSecs`, 300 by default; a marker at any other address is
- * `PdaMismatch`). `DbcGraduated` also passes its pool's `PoolConfig`, read-only, after the ten listed accounts; no
- * other kind does.
+ * `PdaMismatch`). `DbcGraduated` also passes its pool's `PoolConfig`, read-only, after the ten listed accounts, and
+ * `PoolPriceAverage` the pool's record, its token's mint and its two vaults (Sprint 43); no other kind does.
  */
 export async function buildOpenCampaign(
   a: {
@@ -55,6 +63,7 @@ export async function buildOpenCampaign(
     args: OpenCampaignArgs;
     metricAccount?: Address;
     curveConfig?: Address;
+    poolAccounts?: PoolAccounts;
     questionGridSecs?: number;
   } & V1Opening,
 ): Promise<Instruction> {
@@ -81,7 +90,13 @@ export async function buildOpenCampaign(
     ...coCreatorArgs(a.coCreator),
   });
   const payer = a.creator.address;
-  const extras = { curveConfig: a.curveConfig, coCreator: a.coCreator, usdc: a.usdc, payer };
+  const extras = {
+    curveConfig: a.curveConfig,
+    poolAccounts: a.poolAccounts,
+    coCreator: a.coCreator,
+    usdc: a.usdc,
+    payer,
+  };
   return openingExtras(ix, { campaign: at.campaign, ...extras });
 }
 

@@ -4,9 +4,10 @@
  *          how far back its history was read, with "Read older transactions", and what is missing when a read fails.
  *          Everything is read from the chain in the browser; the read API only lists which campaigns exist now. A
  *          graduation campaign's row names its curve by its token's ticker (curve-names.tsx). Under the intro, the way
- *          to "My campaigns", which shares this page's reads and its named rows (`useNamedRows`).
- * Version: 0.1.3 (the fast first read, with its note; 0.1.2, the way to My campaigns; 0.1.1, the curves named)
- * Sprint:  12 (site: my entries and campaign states); the sixth kind's site
+ *          to "My campaigns", which shares this page's reads and its named rows (`useNamedRows`), each with its token
+ *          since Sprint 43 (icon, ticker, mint).
+ * Version: 0.1.4 (Sprint 43: the rows' tokens; 0.1.3, the fast first read; 0.1.2, the way to My campaigns)
+ * Sprint:  12 (site: my entries and campaign states); the sixth kind's site; 43
  */
 "use client";
 
@@ -19,7 +20,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { exactSol } from "@/features/campaign-page/copy-states";
 import { usdcText } from "@/features/usdc/money";
-import { useCurveNames } from "@/features/campaigns/curve-names";
+import { useCurveTokens } from "@/features/campaigns/curve-names";
 import { sentenceOf } from "@/features/campaigns/sentence";
 import { MINE } from "./copy";
 import { EntryRow } from "./entry-row";
@@ -30,18 +31,21 @@ const NO_ROWS: Row[] = [];
 const curvePool = (row: Row): string | null =>
   row.sentence?.kind === "DbcGraduated" ? (row.sentence.metricAccount ?? null) : null;
 
-/** The rows with each graduation campaign's sentence naming its curve (curve-names.tsx); "My campaigns" uses it too. */
+/**
+ * The rows with each graduation campaign's sentence naming its curve, and its token once read (curve-names.tsx);
+ * "My campaigns" uses it too.
+ */
 export function useNamedRows(rows: readonly Row[]): readonly Row[] {
-  const nameOf = useCurveNames(rows.flatMap((row) => curvePool(row) ?? []));
+  const { nameOf, tokenOf } = useCurveTokens(rows.flatMap((row) => curvePool(row) ?? []));
   return useMemo(
     () =>
       rows.map((row) => {
         const pool = curvePool(row);
         return pool && row.sentence
-          ? { ...row, title: sentenceOf({ ...row.sentence, accountName: nameOf(pool) }) }
+          ? { ...row, title: sentenceOf({ ...row.sentence, accountName: nameOf(pool) }), token: tokenOf(pool) }
           : row;
       }),
-    [rows, nameOf],
+    [rows, nameOf, tokenOf],
   );
 }
 

@@ -12,10 +12,11 @@
  *          wherever a loopback caller is not the tunnel (anyone could then name any address in that header). The tunnel
  *          secret (`API_TUNNEL_SECRET_FILE`, a systemd credential, or `API_TUNNEL_SECRET` on a development machine; the
  *          file wins; 32 characters at least) is the value Cloudflare sets as `x-brot-tunnel`: with it, a Crumbs
- *          request without that header is refused, so a local process cannot pose as a visitor.
- * Version: 0.7.0 (the review round: the tunnel secret; 0.6.0, Sprint 34: the ledger's URL, the Cloudflare switch;
+ *          request without that header is refused, so a local process cannot pose as a visitor. Since Sprint 43, the
+ *          icon service the icons route forwards to (`API_ICONS_URL`): loopback only, `off` (the default) to answer 503.
+ * Version: 0.8.0 (Sprint 43: the icon service's URL; 0.7.0, the review round: the tunnel secret; 0.6.0, Sprint 34: the ledger's URL, the Cloudflare switch;
  *          0.5.0, the indexer's URL; 0.4.0, the entries switch; 0.3.1, 2b: no CoinGecko settings)
- * Sprint:  08 (indexer and API, hackathon MVP); 34
+ * Sprint:  08 (indexer and API, hackathon MVP); 34; 43
  */
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -47,6 +48,8 @@ export type ApiConfig = {
   trustCfConnectingIp: boolean;
   /** The review round: the value Cloudflare sets as `x-brot-tunnel`; null: the loopback rule alone. */
   tunnelSecret: string | null;
+  /** Sprint 43: the icon service the icons route forwards to, on loopback; null (`off`, the default): 503. */
+  iconsUrl: string | null;
 };
 
 type Env = Record<string, string | undefined>;
@@ -85,6 +88,7 @@ export function loadApiConfig(
     ledgerUrl: loopbackUrl(env.API_LEDGER_URL, "API_LEDGER_URL", "off"),
     trustCfConnectingIp: onOff(env.API_TRUST_CF_CONNECTING_IP, "API_TRUST_CF_CONNECTING_IP", "off"),
     tunnelSecret: tunnelSecret(env, read),
+    iconsUrl: loopbackUrl(env.API_ICONS_URL, "API_ICONS_URL", "off"),
   };
 }
 

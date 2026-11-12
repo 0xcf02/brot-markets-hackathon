@@ -5,8 +5,8 @@
  *          and the indexer's URL (loopback http only, or off; a refusal never quotes it). Moved from api.test.ts. Since
  *          Sprint 34, the ledger's URL (the same rules, off by default) and the Cloudflare switch (off by default);
  *          since the review round, the tunnel secret (its file first, 32 characters at least).
- * Version: 0.6.0 (the review round: the tunnel secret; 0.5.0, Sprint 34: the ledger, the Cloudflare switch; 0.4.0, the indexer's URL; 0.3.0, the entries switch)
- * Sprint:  08 (indexer and API); 34
+ * Version: 0.7.0 (Sprint 43: the icon service's URL; 0.6.0, the review round: the tunnel secret; 0.5.0, Sprint 34: the ledger, the Cloudflare switch; 0.4.0, the indexer's URL; 0.3.0, the entries switch)
+ * Sprint:  08 (indexer and API); 34; 43
  */
 import { describe, expect, test } from "bun:test";
 
@@ -43,6 +43,8 @@ describe("config", () => {
       // Sprint 34: the Crumbs routes are off until the operator names the ledger; Cloudflare's header is not trusted.
       ledgerUrl: null,
       trustCfConnectingIp: false,
+      // Sprint 43: the icons route is off until the operator names the icon service.
+      iconsUrl: null,
       // The review round: no tunnel secret unless one is named.
       tunnelSecret: null,
     });
@@ -84,6 +86,14 @@ describe("config", () => {
     const cf = (value: string) => loadApiConfig({ ...base, API_TRUST_CF_CONNECTING_IP: value }).trustCfConnectingIp;
     expect([cf("on"), cf("off")]).toEqual([true, false]);
     expect(() => cf("yes")).toThrow("API_TRUST_CF_CONNECTING_IP");
+  });
+
+  test("Sprint 43: the icon service's URL is loopback http only, or off (the default)", () => {
+    const at = (value: string) =>
+      loadApiConfig({ API_RPC_URL: "https://rpc.example.test", API_ICONS_URL: value }).iconsUrl;
+    expect([at("off"), at("http://127.0.0.1:4204")]).toEqual([null, "http://127.0.0.1:4204"]);
+    for (const bad of ["http://10.0.0.5:4204", "https://127.0.0.1:4204", "nope"])
+      expect(() => at(bad)).toThrow("API_ICONS_URL");
   });
 
   test("the review round: the tunnel secret from its file, which wins, or the variable; a short one stops the start", () => {

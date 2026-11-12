@@ -23,6 +23,7 @@ const FIELD = {
   stake: "Stake",
   curve: "Raised now",
   checkins: "Checked in that day",
+  average: "Average so far",
 };
 const short = (address: string) => `${address.slice(0, 4)}…${address.slice(-4)}`;
 

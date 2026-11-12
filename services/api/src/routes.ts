@@ -18,12 +18,14 @@
  *          proxy keeps only that key, for its minute's limit, and nothing here logs a wallet, an address or a body.
  *          Since Sprint 38, the keyed API under `/api/v1/keyed` (keyed/routes.ts), matched first and only when given
  *          (API_KEYS_ENABLED=on); off, those paths fall through to the answers below, byte for byte an unknown path's.
- * Version: 0.8.0 (Sprint 38: the keyed API, mounted when on; 0.7.1, the review round: the Crumbs routes' own CORS;
+ *          Since Sprint 43, a token's picture at `/api/v1/icons/:mint`, forwarded to the icon service (icons-proxy.ts).
+ * Version: 0.9.0 (Sprint 43: the icons route; 0.8.0, Sprint 38: the keyed API, mounted when on; 0.7.1, the Crumbs CORS;
  *          0.7.0, Sprint 34: the Crumbs routes, the peer's address; 0.6.0, Sprint 31: the v5 fields)
- * Sprint:  08 (indexer and API, hackathon MVP; the third part); 13; 23; 31; 34; 38
+ * Sprint:  08 (indexer and API, hackathon MVP; the third part); 13; 23; 31; 34; 38; 43
  */
 import { CRUMBS_ROUTE, crumbsFailure, crumbsPreflight, type CrumbsProxy } from "./crumbs-proxy";
 import { healthBody } from "./health";
+import { ICONS_ROUTE, type IconsProxy } from "./icons-proxy";
 import type { Hidden } from "./hidden";
 import type { History } from "./history";
 import { isIndexerRoute, type IndexerProxy } from "./indexer-proxy";
@@ -64,6 +66,8 @@ export type RouteOptions = {
    * its paths, so each answers exactly as any unknown path does, whatever the method.
    */
   keyed?: KeyedHandler;
+  /** Sprint 43: the forwarding to the icon service (icons-proxy.ts); without it, the icons route answers 503. */
+  icons?: IconsProxy;
 };
 
 /** A campaign's JSON: its account, the indexer's label of its opening and its open prizes. */
@@ -181,6 +185,10 @@ function route(store: Store, options: RouteOptions, board: ReturnType<typeof cre
         200,
         cors,
       );
+    }
+    if (ICONS_ROUTE.test(url.pathname)) {
+      if (!options.icons) return fail(503, "icons_unavailable", "icons are not served from here", cors);
+      return options.icons(request, url, peer, cors);
     }
     if (isIndexerRoute(url.pathname)) {
       if (!options.indexer) return fail(503, "indexer_unavailable", "the indexer is not reachable from here", cors);
