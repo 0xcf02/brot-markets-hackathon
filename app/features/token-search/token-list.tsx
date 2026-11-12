@@ -5,12 +5,13 @@
  *          matching tokens under the liquidity floor, so a creator sees why theirs is missing. A listbox; the input
  *          drives the keyboard (the `op-drop` of the opening box's own search). With the live list (0.3.0): a token's
  *          swaps in 24 hours on Most active, and each token that cannot be opened says why.
- * Version: 0.3.0 (the live list; 0.2.0, the feeds and the tabs)
+ *          Since 0.4.0 a feed shows its price now, when the opening box has read it.
+ * Version: 0.4.0 (a feed's price; 0.3.0, the live list; 0.2.0, the feeds and the tabs)
  * Sprint:  43 (finding a token by its ticker)
  */
 import { TokenIcon } from "@/features/tokens/token-icon";
 import { LIVE, SEARCH, TABS } from "./copy";
-import { ageText, usdShort, type Asset, type Token } from "./model";
+import { ageText, priceText, usdShort, type Asset, type Token } from "./model";
 import type { Found, TabId } from "./tabs";
 
 function PoolRow({ t, tab, now }: { t: Token; tab: TabId; now: number }) {
@@ -54,6 +55,7 @@ function Row({ a, tab, now }: { a: Asset; tab: TabId; now: number }) {
         <span className="ts-o-h">
           <b>{a.pair}</b>
           <span className="ts-o-usd">
+            {a.price ? `${priceText(a.price)} ` : null}
             <small>{SEARCH.pyth}</small>
           </span>
         </span>
@@ -77,8 +79,9 @@ export function TokenList(props: {
 }) {
   const { id, found, active, tab, now, live } = props;
   const note = live && tab === "trending" ? LIVE.trending : TABS[tab].note;
-  const head =
-    found.mode === "first" ? (tab === "all" ? SEARCH.deepest : TABS[tab].label) : SEARCH.matches(found.hits.length);
+  const kinds = new Set(found.hits.map((a) => a.type));
+  const first = kinds.has("feed") ? (kinds.has("pool") ? SEARCH.deepestAndPrices : SEARCH.prices) : SEARCH.deepest;
+  const head = found.mode === "first" ? (tab === "all" ? first : TABS[tab].label) : SEARCH.matches(found.hits.length);
   const empty = found.hits.length === 0 && found.shallow.length === 0;
   return (
     <div className="op-drop">

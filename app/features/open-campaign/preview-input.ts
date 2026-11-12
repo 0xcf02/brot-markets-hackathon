@@ -2,7 +2,7 @@
  * Purpose: the creation box's sentence from the draft (moved from preview.ts, Sprint 43): the fields `sentenceOf`
  *          writes from, with `null` for each field not filled in yet, so the box shows its gaps; a curve named by its
  *          token, and a pool-average campaign's token and target per token in its pool's quote, once its pool is read.
- * Version: 0.1.0
+ * Version: 0.1.1 (a burn's mint named by its ticker, as a pool average's token)
  * Sprint:  19 (site: open a campaign); the sixth kind's site; 43
  */
 import { ReaderKind } from "@brot/sdk/read";
@@ -58,7 +58,12 @@ export function sentenceInput(a: PreviewInputs): SentenceInput {
     priceExponent: exponent,
     metricAccount: isFeedKind(draft.kind) ? (feed?.address ?? null) : accountOf(draft),
     epoch: t.epoch ? draft.epoch.trim() || null : undefined,
-    accountName: draft.kind === "curve" ? (a.curveName ?? null) : draft.kind === "average" ? (a.tokenName ?? null) : undefined,
+    accountName:
+      draft.kind === "curve"
+        ? (a.curveName ?? null)
+        : draft.kind === "average" || draft.kind === "burn"
+          ? (a.tokenName ?? null)
+          : undefined,
     poolUnit: unit ?? undefined,
   };
 }

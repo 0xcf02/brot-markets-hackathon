@@ -1,8 +1,9 @@
 /**
  * Purpose: the words of the token search (Sprint 43 §7.4), in one place: the label, the help, the groups, the
  *          warning when several tokens print one ticker, the picked token's pools, and the prototype's own banner.
- *          Since 0.3.0, the live list's own words (LIVE): the search inside the pool-average opening.
- * Version: 0.3.0 (the live list; 0.2.0, the tabs and the Pyth feeds)
+ *          Since 0.3.0, the live list's own words (LIVE): the search inside the pool-average opening. Since 0.4.0, the
+ *          opening box's first search (ASSET) and the questions a picked asset can be asked (QUESTION).
+ * Version: 0.4.0 (the box's first search; 0.3.0, the live list; 0.2.0, the tabs and the Pyth feeds)
  * Sprint:  43 (finding a token by its ticker), prototype
  */
 import { FLOOR_USD, usdShort } from "./model";
@@ -13,6 +14,8 @@ export const SEARCH = {
   placeholder: "Search a ticker or a name, or paste a mint or pool address",
   help: "Anyone can copy a ticker and a logo. Pick by the mint address, the token's only identity.",
   deepest: "Deepest pools",
+  deepestAndPrices: "Deepest pools, then Pyth prices",
+  prices: "Pyth prices",
   matches: (n: number) => (n === 1 ? "1 token" : `${n} tokens`),
   openable: "Can be opened",
   tabsLabel: "Kinds of asset",
@@ -43,6 +46,33 @@ export const LIVE = {
     "Tokens whose pool recorded a swap in the last 24 hours, most first. Read from the pools' own records; a token's creator can swap with their own wallets to climb this list.",
   built: (minutes: number) => (minutes < 1 ? "List updated just now." : `List updated ${minutes} min ago.`),
 };
+
+/** The opening box's first search: the Pyth prices and the live list together, before any kind is picked. */
+export const ASSET = {
+  label: "Find the token or the price",
+  placeholder: "Search a ticker, or paste a mint or pool address",
+  help: "The Pyth prices the program reads, and the tokens with a Raydium pool it can read. Anyone can copy a ticker and a logo: pick a token by its mint address, its only identity.",
+  loading: "Loading the tokens… The Pyth prices are already listed.",
+  failed:
+    "The token list could not be loaded. The Pyth prices are listed, and a pool's address can still be pasted under Pool average.",
+  ask: (name: string) => `Ask about ${name}`,
+  change: "Change",
+  pyth: "Pyth price",
+};
+
+/** What can be asked of a picked asset: the kinds that read it, as one line each. */
+export const QUESTION = {
+  price: { title: "Its price touches a target", sub: "At any moment before the deadline, read from Pyth." },
+  close: { title: "Its price at the deadline", sub: "Above or below a target when the campaign ends, read from Pyth." },
+  average: {
+    title: "Its price",
+    sub: "Its average price in its own Raydium pool over the campaign's window (Pool average).",
+  },
+  burn: {
+    title: "Its supply falls",
+    sub: "Burned down to a target (Burn). Only a classic SPL token: the box checks it.",
+  },
+} as const;
 
 export const PICKED = {
   title: "The token",
@@ -78,7 +108,7 @@ export const TABS: Record<TabId, { label: string; note: string }> = {
     note: 'Example tags: mints that end in "pump" or "bonk" (the launchpads\' mark), and five meme feeds of Pyth.',
   },
   bluechip: { label: "Blue chips", note: "Example tags: the largest assets, priced by Pyth, not by a pool." },
-  rwa: { label: "RWA", note: "Example tags: the tokenized funds and the one stock on the program's Pyth list." },
+  rwa: { label: "RWA", note: "Example tags: the tokenized funds, the one stock and gold on the program's Pyth list." },
   perp: {
     label: "Perps",
     note: "A perpetual has no token of its own: a campaign on it reads the asset's price, here from Pyth. Facts of the perpetual itself (funding, open interest) would need a new reader. Example: the three largest assets.",
