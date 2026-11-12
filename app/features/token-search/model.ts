@@ -4,7 +4,9 @@
  *          24-hour volume and opening time, and whether a pool clears the liquidity floor (answer 4); or a Pyth price
  *          feed on the program's list. A ticker is not an identity: every token that matches is listed with how many
  *          share its ticker (the feeds' tickers counted too), and the creator picks by the mint.
- * Version: 0.2.0 (prototype; 0.2.0, the feeds, the volume and the opening time for the tabs)
+ *          Since 0.3.0 a token may also come from the live list (live.ts): its activity counted in swaps, and why it
+ *          cannot be opened.
+ * Version: 0.3.0 (the live list's fields; 0.2.0, the feeds, the volume and the opening time for the tabs)
  * Sprint:  43 (finding a token by its ticker), prototype
  */
 import { tickerOf } from "@brot/sdk/read";
@@ -27,6 +29,10 @@ export type Token = {
   pools: Pool[];
   usd: number;
   vol24: number;
+  /** The live list's activity: entries in its pools' records over the last 24 hours (absent in the sample). */
+  swaps24?: number;
+  /** The live list's reason it cannot be opened, in a few words (absent in the sample). */
+  why?: string | null;
   /** Unix seconds: when its oldest pool opened. */
   opened: number;
   openable: boolean;

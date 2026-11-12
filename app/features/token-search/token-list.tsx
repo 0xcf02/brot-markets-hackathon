@@ -3,19 +3,27 @@
  *          full mint, deepest liquidity and quote (with its 24-hour volume or its age on those tabs) and a warning when
  *          other tokens print the same ticker, or a Pyth feed with its pair; then, apart and never pickable, the
  *          matching tokens under the liquidity floor, so a creator sees why theirs is missing. A listbox; the input
- *          drives the keyboard (the `op-drop` of the opening box's own search).
- * Version: 0.2.0 (prototype; 0.2.0, the feeds and the tabs)
- * Sprint:  43 (finding a token by its ticker), prototype
+ *          drives the keyboard (the `op-drop` of the opening box's own search). With the live list (0.3.0): a token's
+ *          swaps in 24 hours on Most active, and each token that cannot be opened says why.
+ * Version: 0.3.0 (the live list; 0.2.0, the feeds and the tabs)
+ * Sprint:  43 (finding a token by its ticker)
  */
 import { TokenIcon } from "@/features/tokens/token-icon";
-import { SEARCH, TABS } from "./copy";
+import { LIVE, SEARCH, TABS } from "./copy";
 import { ageText, usdShort, type Asset, type Token } from "./model";
 import type { Found, TabId } from "./tabs";
 
 function PoolRow({ t, tab, now }: { t: Token; tab: TabId; now: number }) {
   const quotes = [...new Set(t.pools.map((p) => p.quote))].join(" · ");
-  const extra =
-    tab === "trending" ? SEARCH.vol24(usdShort(t.vol24)) : tab === "new" ? SEARCH.opened(ageText(t.opened, now)) : null;
+  const live = t.swaps24 !== undefined;
+  const active = live ? LIVE.swaps24(t.swaps24 ?? 0) : SEARCH.vol24(usdShort(t.vol24));
+  const extra = t.why
+    ? t.why
+    : tab === "trending"
+      ? active
+      : tab === "new"
+        ? SEARCH.opened(ageText(t.opened, now))
+        : null;
   return (
     <>
       <TokenIcon mint={t.mint} ticker={t.ticker} />
@@ -64,17 +72,20 @@ export function TokenList(props: {
   active: number;
   onPick: (a: Asset) => void;
   onActive: (i: number) => void;
+  /** The live list: its own note for Most active, and the reasons a token cannot be opened. */
+  live?: boolean;
 }) {
-  const { id, found, active, tab, now } = props;
+  const { id, found, active, tab, now, live } = props;
+  const note = live && tab === "trending" ? LIVE.trending : TABS[tab].note;
   const head =
     found.mode === "first" ? (tab === "all" ? SEARCH.deepest : TABS[tab].label) : SEARCH.matches(found.hits.length);
   const empty = found.hits.length === 0 && found.shallow.length === 0;
   return (
     <div className="op-drop">
       <ul className="op-list" id={`${id}-list`} role="listbox" aria-label={SEARCH.label}>
-        {TABS[tab].note && found.mode !== "address" ? (
+        {note && found.mode !== "address" ? (
           <li role="presentation" className="ts-note">
-            {TABS[tab].note}
+            {note}
           </li>
         ) : null}
         {empty ? (
@@ -115,7 +126,7 @@ export function TokenList(props: {
           <li role="presentation">
             <ul role="group" aria-labelledby={`${id}-g-low`}>
               <li role="presentation" className="op-grp-h" id={`${id}-g-low`}>
-                {SEARCH.shallowHead}
+                {live ? LIVE.shallowHead : SEARCH.shallowHead}
                 <em>{SEARCH.shallowWhy}</em>
               </li>
               {found.shallow.map((t) => (

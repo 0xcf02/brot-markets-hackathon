@@ -5,7 +5,7 @@
  *          ticker, then a prefix, then a name, a Pyth feed before a pool at the same rank (the safer kind), then the
  *          tab's own order; the tokens under the floor apart. A pasted address ignores the tab and finds its mint or
  *          pool exactly. The query is never sent or kept (§7.4).
- * Version: 0.1.0 (prototype)
+ * Version: 0.2.0 (the live list: Most active by its swaps in 24 hours; 0.1.0, the prototype)
  * Sprint:  43 (finding a token by its ticker), prototype
  */
 import { FIRST_LOOK, MAX_HITS, rank, type Asset, type Feed, type Tag, type Token } from "./model";
@@ -29,7 +29,8 @@ const ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 
 export function inTab(a: Asset, tab: TabId, now: number): boolean {
   if (tab === "all") return true;
-  if (tab === "trending") return a.type === "pool" && a.vol24 >= TRENDING_MIN_USD;
+  if (tab === "trending")
+    return a.type === "pool" && (a.swaps24 !== undefined ? a.swaps24 > 0 : a.vol24 >= TRENDING_MIN_USD);
   if (tab === "new") return a.type === "pool" && now - a.opened <= NEW_DAYS * 86_400;
   return a.tags.includes(tab);
 }
@@ -37,7 +38,8 @@ export function inTab(a: Asset, tab: TabId, now: number): boolean {
 /** The tab's own order: volume, newest, or a feed first and then the deepest pool. */
 function order(tab: TabId) {
   return (a: Asset, b: Asset): number => {
-    if (tab === "trending" && a.type === "pool" && b.type === "pool") return b.vol24 - a.vol24;
+    if (tab === "trending" && a.type === "pool" && b.type === "pool")
+      return (b.swaps24 ?? b.vol24) - (a.swaps24 ?? a.vol24);
     if (tab === "new" && a.type === "pool" && b.type === "pool") return b.opened - a.opened;
     if (a.type !== b.type) return a.type === "feed" ? -1 : 1;
     return a.type === "pool" && b.type === "pool" ? b.usd - a.usd : 0;

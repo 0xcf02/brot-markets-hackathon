@@ -3,11 +3,14 @@
  *          public bind, a cache directory that is relative or inside the repository, a gateway that is not https, a
  *          campaign list that is not on loopback) and the defaults; then the campaigns' tokens: the graduation pools
  *          read from the read API's pages, and each pool's base mint read from a real DBC pool's bytes, a refused pool
- *          naming none. Filter: `bun test services/icons -t "icon setup"`.
- * Version: 0.1.0
+ *          naming none; the token list's settings and the RPC's credential file (§7.4). Filter: `bun test services/icons -t "icon setup"`.
+ * Version: 0.2.0 (the token list's settings; 0.1.0, the settings and the prefetch)
  * Sprint:  43 (the token beside its ticker)
  */
 import { describe, expect, test } from "bun:test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import type { SolanaRpc } from "@brot/sdk/read";
 
@@ -46,6 +49,25 @@ describe("icon setup", () => {
       REPO,
     );
     expect([named.gateways.ipfs, named.campaignsUrl]).toEqual(["https://gw.example", "http://127.0.0.1:4402"]);
+  });
+
+  test("the token list's settings (§7.4), and the RPC from a credential file", () => {
+    const off = loadIconsConfig(BASE, REPO);
+    expect([off.tokens, off.tokensMs]).toEqual([null, 3_600_000]);
+    const on = loadIconsConfig({ ...BASE, ICONS_TOKENS: "devnet", ICONS_TOKENS_MS: "600000" }, REPO);
+    expect([on.tokens, on.tokensMs]).toEqual(["devnet", 600_000]);
+    expect(() => loadIconsConfig({ ...BASE, ICONS_TOKENS: "testnet" }, REPO)).toThrow("ICONS_TOKENS");
+    const dir = mkdtempSync(join(tmpdir(), "brot-icons-cred-"));
+    const file = join(dir, "rpc-url");
+    writeFileSync(file, "https://rpc.example/?api-key=from-file\n");
+    const { ICONS_RPC_URL: _, ...rest } = BASE;
+    expect(loadIconsConfig({ ...rest, ICONS_RPC_URL_FILE: file }, REPO).rpcUrl).toBe(
+      "https://rpc.example/?api-key=from-file",
+    );
+    expect(() => loadIconsConfig({ ...rest, ICONS_RPC_URL_FILE: join(dir, "missing") }, REPO)).toThrow(
+      "ICONS_RPC_URL_FILE could not be read",
+    );
+    rmSync(dir, { recursive: true, force: true });
   });
 
   test("the graduation pools of every page of the campaign list", async () => {

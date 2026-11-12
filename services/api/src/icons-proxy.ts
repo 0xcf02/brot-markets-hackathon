@@ -10,7 +10,9 @@
  *          `nosniff`, `Content-Security-Policy: default-src 'none'` and its CORS; nothing else of it comes back.
  *          Failures answer in the API's error shape, never with the service's URL: 504 `icons_timeout` after 15 s (a
  *          fetch takes up to 4 s of RPC and 10 s of fetching), 503 `icons_unavailable`, 502 `icons_too_large`.
- * Version: 0.2.0 (the security review: the network key, the tunnel's secret, 15 s; 0.1.0, the proxy)
+ *          Since 0.3.0 (§7.4), `GET /api/v1/tokens` takes the same way: the token list the icon service builds, whole
+ *          (at most 512 KiB), filtered in the browser.
+ * Version: 0.3.0 (the token list's route; 0.2.0, the security review: the network key, the tunnel's secret, 15 s; 0.1.0, the proxy)
  * Sprint:  43 (the token beside its ticker)
  */
 import { randomBytes, timingSafeEqual } from "node:crypto";
@@ -18,7 +20,7 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 import { clientAddressOf, clientKeyOf, networkOf } from "./client-key";
 import { capped, NO_BODY } from "./indexer-proxy";
 
-export const ICONS_ROUTE = /^\/api\/v1\/icons\/[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+export const ICONS_ROUTE = /^\/api\/v1\/(icons\/[1-9A-HJ-NP-Za-km-z]{32,44}|tokens)$/;
 export const ICONS_TIMEOUT_MS = 15_000;
 export const ICONS_MAX_BYTES = 512 * 1_024;
 const KEPT = ["content-type", "cache-control", "etag"] as const;
@@ -69,7 +71,7 @@ export function createIconsProxy(base: string | null, o: IconsProxyOptions = {})
       const head = request.method === "HEAD";
       if (head) await answer.body?.cancel();
       const body = head ? null : await capped(answer, ICONS_MAX_BYTES);
-      if (!head && body === null) return failure(502, "icons_too_large", "the icon is too large", cors);
+      if (!head && body === null) return failure(502, "icons_too_large", "the answer is too large", cors);
       const out = new Headers({
         "access-control-allow-origin": cors,
         "x-content-type-options": "nosniff",
