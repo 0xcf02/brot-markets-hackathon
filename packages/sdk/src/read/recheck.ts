@@ -146,8 +146,11 @@ export async function recheck(campaign: Address | string, rpcUrl: string, search
       }
       return compare(null, "last_epoch_total_lamports", "the pool has written a later epoch's snapshot, or is gone");
     }
+    // The closing-price kind (catalogue V3) is re-read as the price kind is: the update the resolution event names.
+    case ReaderKind.PriceAtClose:
     case ReaderKind.PriceTouch: {
-      const found = await searchResolvedEvent(rpc, at, { ...search, publishTime: c.publishTime });
+      const publishTime = c.kind === ReaderKind.PriceTouch ? c.publishTime : undefined;
+      const found = await searchResolvedEvent(rpc, at, { ...search, publishTime });
       if (found.incomplete) return compare(null, "price", `incomplete: ${found.incomplete}; no older event is used`);
       const event = found.found;
       if (!event)

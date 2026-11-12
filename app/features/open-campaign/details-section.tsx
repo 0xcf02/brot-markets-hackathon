@@ -25,6 +25,7 @@ import { AccountSlot } from "./account-slot";
 import { CurveTarget } from "./curve-target";
 import { DeadlineSlot } from "./deadline-slot";
 import { DirectionSlot } from "./direction-slot";
+import { UpOrDown } from "./up-or-down";
 import { POOL_SLOT } from "./copy-pool";
 import type { PoolRead } from "./pool-check";
 import { PoolFacts } from "./pool-facts";
@@ -35,6 +36,7 @@ import { IssueList } from "./issue-list";
 import { templateOf } from "./kinds";
 import type { KnownName } from "./names";
 import type { FeedOption, SlotRead } from "./preview";
+import { isFeedKind } from "../campaign-page/proof";
 
 type Gap = Exclude<SentencePart, string>["slot"];
 
@@ -71,6 +73,8 @@ export function DetailsSection(p: {
   onCheckAgain: () => void;
   /** Sprint 43: the token of the accepted account (a curve's or a pool's), once read; shown under the slot. */
   token?: TokenRef | null;
+  /** Catalogue V3: the feed's price now as the box takes it, for "up or down" on a closing-price campaign. */
+  priceNowInput?: string | null;
   /** Sprint 43: a pool-average campaign's pool as accepted, its unit, and the distance its target keeps (bps). */
   pool?: { read: PoolRead | null; unit: PoolUnit | null; distanceBps: number | null };
 }) {
@@ -78,7 +82,7 @@ export function DetailsSection(p: {
   const { draft, setDraft, check } = p;
   const t = templateOf(draft.kind);
   const at = (place: Parameters<typeof issuesAt>[1]) => (check ? issuesAt(check, place) : []);
-  const directed = draft.kind === "price" || draft.kind === "average";
+  const directed = isFeedKind(draft.kind) || draft.kind === "average";
   const below = draft.kind === "burn" || (directed && draft.direction === "below");
   const setDirection = (v: Draft["direction"]) => setDraft((d) => ({ ...d, direction: v }));
   const unit = draft.kind === "average" ? (p.pool?.unit ?? null) : null;
@@ -97,7 +101,7 @@ export function DetailsSection(p: {
         <span className="text-xs font-medium text-muted">{SLOTS.sentence}</span>
         <Sentence parts={p.parts} gap={gap} />
       </div>
-      {draft.kind === "price" ? (
+      {isFeedKind(draft.kind) ? (
         <>
           <fieldset>
             <legend className="mb-1.5 text-xs font-medium text-muted">{SLOTS.asset}</legend>
@@ -135,8 +139,8 @@ export function DetailsSection(p: {
           <label htmlFor={`${id}-target`} className="text-xs font-medium text-muted">
             {unit ? POOL_SLOT.target(unit.quote) : SLOTS.target[draft.kind]}
           </label>
-          <div className={draft.kind === "price" ? "op-num pre" : "op-num"}>
-            {draft.kind === "price" ? (
+          <div className={isFeedKind(draft.kind) ? "op-num pre" : "op-num"}>
+            {isFeedKind(draft.kind) ? (
               <span className="op-pre" aria-hidden="true">
                 $
               </span>
@@ -153,6 +157,9 @@ export function DetailsSection(p: {
               className="input"
             />
           </div>
+          {draft.kind === "close" && p.priceNowInput ? (
+            <UpOrDown price={p.priceNowInput} onPick={(target) => setDraft((d) => ({ ...d, target }))} />
+          ) : null}
           {p.pool?.read ? <PoolFacts pool={p.pool.read} distanceBps={p.pool.distanceBps} below={below} /> : null}
           <p id={`${id}-target-help`} className="text-xs text-muted">
             {p.valueNow && draft.kind !== "average" ? `${SLOTS.now(p.valueNow, below)} ` : ""}

@@ -116,6 +116,8 @@ export const ReaderKind = {
   CheckinMirror: 6,
   // Sprint 43: a token's average price in its Raydium CPMM pool.
   PoolPriceAverage: 7,
+  // Catalogue V3: Pyth's first price at or after the deadline.
+  PriceAtClose: 8,
 } as const;
 export const Status = { Open: 0, InReview: 1, Contested: 2, Settling: 3, Settled: 4 } as const;
 export const Outcome = { Unresolved: 0, Yes: 1, No: 2, Void: 3 } as const;

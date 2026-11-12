@@ -121,4 +121,6 @@ export const CODES_V5 = {
   PoolWindowMismatch: 6297,
   PoolWindowInUse: 6298,
   TrackNotTopLevel: 6299,
+  // Catalogue V3 (2026-11-11): the closing-price kind (`PriceAtClose`).
+  CloseProofNotFirst: 6300,
 } as const;

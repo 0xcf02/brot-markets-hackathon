@@ -68,7 +68,7 @@ export function ProofPanel({ data, proof }: { data: PageData; proof: Proof }) {
       ) : null}
       <div className="read-values">
         <div>
-          <small>{proof.kind === "price" ? PRICE.current : PROOF.valueNow}</small>
+          <small>{proof.kind === "price" || proof.kind === "close" ? PRICE.current : PROOF.valueNow}</small>
           <b>{value ?? "—"}</b>
           {value && unit ? <small className="mt-1">{unit}</small> : null}
           {proof.price ? (

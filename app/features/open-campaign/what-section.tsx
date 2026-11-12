@@ -25,6 +25,7 @@ import { IssueList } from "./issue-list";
 import { opensIn, opensText, TEMPLATES } from "./kinds";
 import { search, type SearchSources, type Suggestion } from "./search";
 import { WhatList } from "./what-list";
+import { isFeedKind } from "../campaign-page/proof";
 
 export function WhatSection({
   kind,
@@ -54,7 +55,7 @@ export function WhatSection({
     setOpen(false);
     setActive(-1);
     // As in the prototype, the cursor goes on to what is left to type: the account, or else the target.
-    const next = s.kind !== "price" && !s.account ? "account" : "target";
+    const next = !isFeedKind(s.kind) && !s.account ? "account" : "target";
     requestAnimationFrame(() => document.querySelector<HTMLInputElement>(`[data-op-next="${next}"]`)?.focus());
   };
   const expanded = open && items.length > 0;

@@ -23,6 +23,7 @@ import {
   Currency,
   Direction,
   ReaderKind,
+  readsFeed,
   SOL_USD_ACCOUNT,
   SYSTEM_PROGRAM_ID,
   Tier,
@@ -161,7 +162,7 @@ export async function prepareOpenCampaign(a: {
   const message = a.nonce ? messageOnNonce(a.creator, ix, a.nonce) : await messageFor(rpc, a.creator, ix);
   const transaction = compileTransaction(message);
   const context = {
-    priceExponent: choice.kind === ReaderKind.PriceTouch ? check.priceExponent : undefined,
+    priceExponent: readsFeed(choice.kind) ? check.priceExponent : undefined,
     terms: signedTerms(decoded, choice.tier),
   };
   const summary = summarizeMessage(transaction.messageBytes, {

@@ -83,7 +83,7 @@ export type AccountState =
  * is not typed: its threshold. `curveConfig`: the config the pool names, as read (`null` when it does not exist).
  */
 export function accountState(
-  kind: Exclude<KindName, "price">,
+  kind: Exclude<KindName, "price" | "close">,
   account: FetchedAccount | null,
   epoch: bigint,
   curveConfig: FetchedAccount | null = null,
@@ -170,6 +170,11 @@ export function ifResolvedNow(a: {
 }): "YES" | "NO" | null {
   if (a.target === null) return null;
   if (a.kind === "price") return a.price ? (bandCrossesTarget(a.price, a.direction, a.target) ? "YES" : "NO") : null;
+  // A closing price is decided by the price itself at the deadline: "if it closed now".
+  if (a.kind === "close") {
+    if (!a.price) return null;
+    return (a.direction === Direction.Below ? a.price.price <= a.target : a.price.price >= a.target) ? "YES" : "NO";
+  }
   // A pool's average is the median over the window after entries close: a read now decides nothing.
   if (a.value === null || a.kind === "pool" || a.kind === "stake" || a.kind === "average") return null;
   if (a.kind === "burn") return a.value <= a.target ? "YES" : "NO";
@@ -178,4 +183,4 @@ export function ifResolvedNow(a: {
 
 /** Burn targets fall, price and pool-average targets fall when "below"; every other target rises. */
 export const targetFalls = (kind: KindName, direction: Direction) =>
-  kind === "burn" || ((kind === "price" || kind === "average") && direction === Direction.Below);
+  kind === "burn" || ((kind === "price" || kind === "close" || kind === "average") && direction === Direction.Below);

@@ -24,6 +24,7 @@ export enum ReaderKind {
   DbcGraduated,
   CheckinMirror,
   PoolPriceAverage,
+  PriceAtClose,
 }
 
 export type ReaderKindArgs = ReaderKind;

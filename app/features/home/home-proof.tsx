@@ -24,6 +24,7 @@ const FIELD = {
   curve: "Raised now",
   checkins: "Checked in that day",
   average: "Average so far",
+  close: "price now",
 };
 const short = (address: string) => `${address.slice(0, 4)}…${address.slice(-4)}`;
 
@@ -53,14 +54,14 @@ function IfNow({ card, reading }: { card: Card; reading: Reading | null | undefi
 
 export function HomeProof({ card, reading, now }: { card: Card; reading: Reading | null | undefined; now: bigint }) {
   const kind = kindName(card);
-  const field = kind === "price" ? `${card.asset ?? "The"} ${FIELD.price}` : FIELD[kind];
+  const field = kind === "price" || kind === "close" ? `${card.asset ?? "The"} ${FIELD.price}` : FIELD[kind];
   return (
     <div className="home-proof">
       <p className="home-proof-head">
         <Eye className="size-[15px]" aria-hidden="true" />
         <span>On-chain read</span>
         <span className="home-acct" title={card.metricAccount}>
-          {kind === "price" && card.asset ? `Pyth ${card.asset}, sponsored feed` : short(card.metricAccount)}
+          {(kind === "price" || kind === "close") && card.asset ? `Pyth ${card.asset}, sponsored feed` : short(card.metricAccount)}
         </span>
       </p>
       <div className="read-values">
@@ -116,7 +117,7 @@ export function HomeProof({ card, reading, now }: { card: Card; reading: Reading
           ),
         )}
       </dl>
-      {kind !== "price" ? (
+      {kind !== "price" && kind !== "close" ? (
         <p className="home-creator">
           <AlertTriangle className="size-3.5" aria-hidden="true" />
           <span>{kind === "curve" ? BOUGHT : CREATOR_NOTICE}</span>

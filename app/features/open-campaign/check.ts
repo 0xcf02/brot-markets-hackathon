@@ -34,6 +34,7 @@ import { choiceOf, resolveDeadline, tierOfUsd, type Draft } from "./draft";
 import { debitOf, quoteNow, usdcQuote } from "./quote";
 import { poolUnitOf } from "./pool-check";
 import { exponentOf, FEED_CLUSTER, type BoxWorld, type DraftAccounts } from "./reads";
+import { isFeedKind } from "../campaign-page/proof";
 
 export type { Issue } from "./check-issues";
 
@@ -91,7 +92,7 @@ export async function checkBox(a: BoxInputs): Promise<BoxCheck> {
   if (!config) return { ...none, issues: [issue("box", "block", ISSUES.noConfig)] };
   const words = KIND_WORDS[draft.kind];
   const ctx = { owner: words.owner, kind: KIND_NAME[draft.kind], phrase: words.phrase };
-  const priceExponent = draft.kind === "price" ? exponentOf(world, draft.feedHex) : 0;
+  const priceExponent = isFeedKind(draft.kind) ? exponentOf(world, draft.feedHex) : 0;
   const issues: Issue[] = [];
   if (a.siteAllows === false) issues.push(issue("box", "block", ISSUES.site));
   // A paid opening is priced from its amount alone (the copy and adversarial reviews, M1): never "free" by default.
@@ -119,7 +120,7 @@ export async function checkBox(a: BoxInputs): Promise<BoxCheck> {
   const wallet = () => walletIssues(a.wallet, a.balance, base.maxTotal);
   const feed = world.feeds.find((f) => f.hex === draft.feedHex);
   // A feed the reader refuses before its exponent can be read (row 4) says why, never "reading the price" (M7).
-  const feedRefused = draft.kind === "price" && feed !== undefined && priceExponent === null;
+  const feedRefused = isFeedKind(draft.kind) && feed !== undefined && priceExponent === null;
   if (feedRefused) issues.push(feedIssue(feed, world, ctx));
   const curve = draft.kind === "curve" ? (a.accounts?.curveConfig ?? null) : null;
   const curveThreshold = curveThresholdOf(curve?.account ?? null);
@@ -140,7 +141,7 @@ export async function checkBox(a: BoxInputs): Promise<BoxCheck> {
     return { ...base, issues: [...issues, ...wallet()] };
   }
   // While the slot's account is read, the mirror would read it as absent and flash a false refusal (S-3): wait.
-  if (draft.kind !== "price" && a.accounts === null) {
+  if (!isFeedKind(draft.kind) && a.accounts === null) {
     issues.push(issue("account", "wait", ISSUES.accountWait));
     return { ...base, choice: made.choice, issues: [...issues, ...wallet()] };
   }
@@ -165,7 +166,7 @@ export async function checkBox(a: BoxInputs): Promise<BoxCheck> {
     config,
     clock: world.clock,
     metricAddress: made.choice.metricAccount ?? feed?.address ?? "",
-    metric: draft.kind === "price" ? (feed?.account ?? null) : (a.accounts?.metric ?? null),
+    metric: isFeedKind(draft.kind) ? (feed?.account ?? null) : (a.accounts?.metric ?? null),
     solUsd: world.solUsd,
     campaignAccount: a.accounts?.campaign ?? null,
     vaultAccount: a.accounts?.vault ?? null,
@@ -180,11 +181,11 @@ export async function checkBox(a: BoxInputs): Promise<BoxCheck> {
   if (!verdict.ok) {
     const refused = refusalIssue(verdict.refusal.errorName, ctx);
     // The program reads an address with no account as the System Program's, empty: say there is none, not whose it is.
-    const noAccount = refused.place === "account" && draft.kind !== "price" && a.accounts?.metric === null;
+    const noAccount = refused.place === "account" && !isFeedKind(draft.kind) && a.accounts?.metric === null;
     // The price kind's account is its feed's: a refusal of it shows by the asset, where the box has a field. A curve's
     // target is its threshold, not typed: a refusal of it (completed, too full) is the pool's, shown by its slot.
     const moved = draft.kind === "curve" && refused.place === "target" ? "account" : refused.place;
-    const place = draft.kind === "price" && refused.place === "account" ? "feed" : moved;
+    const place = isFeedKind(draft.kind) && refused.place === "account" ? "feed" : moved;
     issues.push(
       noAccount ? { ...refused, text: ISSUES.noAccount[0], tag: ISSUES.noAccount[1] } : { ...refused, place },
     );

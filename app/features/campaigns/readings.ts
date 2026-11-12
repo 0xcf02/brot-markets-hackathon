@@ -34,6 +34,7 @@ export const KIND_NAME: Record<string, KindName> = {
   DbcGraduated: "curve",
   CheckinMirror: "checkins",
   PoolPriceAverage: "average",
+  PriceAtClose: "close",
 };
 
 export type Reading = {
@@ -48,7 +49,10 @@ export const kindName = (card: Pick<Card, "kind">): KindName => KIND_NAME[card.k
 
 /** "≥" or "≤": the side of the target YES needs. */
 export const comparator = (card: Pick<Card, "kind" | "direction">): "≥" | "≤" =>
-  card.kind === "SupplyAtMost" || (card.kind === "PriceTouch" && card.direction === "Below") ? "≤" : "≥";
+  card.kind === "SupplyAtMost" || (SIDED.includes(card.kind) && card.direction === "Below") ? "≤" : "≥";
+
+/** The kinds whose target has a side: the price touch, the pool average (Sprint 43) and the closing price (V3). */
+const SIDED: readonly string[] = ["PriceTouch", "PoolPriceAverage", "PriceAtClose"];
 
 const verdict = (yes: boolean): "YES" | "NO" => (yes ? "YES" : "NO");
 
@@ -62,6 +66,12 @@ export function readingOf(card: Card, account: FetchedAccount | null): Reading |
         const r = readPriceUpdate(account.owner, account.data, card.feedId);
         const direction = card.direction === "Below" ? Direction.Below : Direction.Above;
         return { value: r.price, exponent: r.exponent, ifReadNow: verdict(bandCrossesTarget(r, direction, target)) };
+      }
+      case "close": {
+        // Decided by the price itself at the deadline: "if it closed now".
+        const r = readPriceUpdate(account.owner, account.data, card.feedId);
+        const yes = card.direction === "Below" ? r.price <= target : r.price >= target;
+        return { value: r.price, exponent: r.exponent, ifReadNow: verdict(yes) };
       }
       case "burn": {
         const supply = readMint(account.owner, account.data).supply;

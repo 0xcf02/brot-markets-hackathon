@@ -14,7 +14,7 @@
 import { AccountRole, type Address, type Instruction, type TransactionSigner } from "@solana/kit";
 
 import { hexToBytes } from "../../read/bytes";
-import { Currency, Direction, POOL_OPENING_ACCOUNTS, ReaderKind } from "../../read/constants";
+import { Currency, Direction, POOL_OPENING_ACCOUNTS, ReaderKind, readsFeed } from "../../read/constants";
 import { questionKey } from "../../read/math/question";
 import { campaignAddress, configAddress, questionAddress, sponsoredPriceAddress, vaultAddress } from "../../read/pdas";
 import { ataAddress, campaignTail, withAccounts, type Usdc } from "./token-tail";
@@ -58,8 +58,7 @@ export async function openingAccounts(a: {
 }) {
   const feedId = feedBytes(a.args.feedId);
   if (feedId.length !== 32) throw new RangeError("feedId must be 32 bytes");
-  const metricAccount =
-    a.metricAccount ?? (a.args.kind === ReaderKind.PriceTouch ? await sponsoredPriceAddress(feedId) : undefined);
+  const metricAccount = a.metricAccount ?? (readsFeed(a.args.kind) ? await sponsoredPriceAddress(feedId) : undefined);
   if (!metricAccount) throw new RangeError("this kind needs its metric account");
   const graduation = a.args.kind === ReaderKind.DbcGraduated;
   if (graduation !== (a.curveConfig !== undefined)) throw new RangeError("only DbcGraduated takes a curve config");

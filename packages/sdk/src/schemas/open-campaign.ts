@@ -53,6 +53,16 @@ export const OpenCampaignParams = z.discriminatedUnion("kind", [
       deadlineAt: UnixSeconds,
     })
     .strict(),
+  /** Catalogue V3 (devnet only): Pyth's first price at or after the deadline, at or above (or below) the target. */
+  z
+    .object({
+      kind: z.literal("PriceAtClose"),
+      feedId: Hex32,
+      direction: z.enum(["above", "below"]),
+      target: I128String,
+      deadlineAt: UnixSeconds,
+    })
+    .strict(),
   z.object({ kind: z.literal("SupplyAtMost"), mint: Base58, target: I128String, deadlineAt: UnixSeconds }).strict(),
   z
     .object({ kind: z.literal("DammV2LockedAtLeast"), pool: Base58, target: I128String, deadlineAt: UnixSeconds })
@@ -134,7 +144,7 @@ export function toOpenArgs(input: OpenCampaignInput, expectedParamsVersion: numb
     tier: input.tier === undefined ? Tier.None : Tier[input.tier],
     kind: ReaderKind[p.kind],
     direction: "direction" in p && p.direction === "below" ? Direction.Below : Direction.Above,
-    feedId: p.kind === "PriceTouch" ? hexToBytes(p.feedId) : new Uint8Array(32),
+    feedId: p.kind === "PriceTouch" || p.kind === "PriceAtClose" ? hexToBytes(p.feedId) : new Uint8Array(32),
     target: p.kind === "DbcGraduated" ? (curveThreshold as bigint) : BigInt(p.target),
     deadlineAt: BigInt(p.deadlineAt),
     maxLamports: BigInt(input.maxLamports ?? "0"),

@@ -20,6 +20,7 @@ import { refusalCopy } from "./copy-refusals";
 import type { Draft } from "./draft";
 import { poolState } from "./pool-check";
 import { FEED_CLUSTER, type BoxWorld, type DraftAccounts } from "./reads";
+import { isFeedKind } from "../campaign-page/proof";
 
 /** A price in US$ with the feed's own exponent, as the page writes a target. */
 export const usd = (price: bigint, exponent: number) => `US$${formatTarget(price, exponent)}`;
@@ -79,7 +80,7 @@ export function slotReadOf(
   epoch: bigint | null,
   world: BoxWorld | null = null,
 ): SlotRead {
-  if (draft.kind === "price" || !read) return { status: "checking" };
+  if (isFeedKind(draft.kind) || !read) return { status: "checking" };
   if (accounts === null) return { status: "failed" };
   if (draft.kind === "average") {
     // Sprint 43: the pool's checks need the config, the clock and SOL/USD, so they wait for the box's first read.

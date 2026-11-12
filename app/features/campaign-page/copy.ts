@@ -24,6 +24,7 @@ export const KIND_NAME: Record<KindName, string> = {
   curve: "Graduation",
   checkins: "Check-ins",
   average: "Pool average",
+  close: "Closing price",
 };
 
 /** BR-26, on burn, lock and stake kinds: factual, not alarming. */
@@ -58,6 +59,7 @@ export function ruleText(a: {
     stake: `YES if the vote account ${a.name} has at least ${a.target} of active stake in epoch ${a.epoch}. NO if less. ${EPOCH}`,
     curve: `YES if the Meteora launch curve ${a.name} raises its full ${a.target} and completes by ${a.deadline}. The program reads the second the pool itself stamped, so a curve completed in time is YES even when it is read later; one completed after the deadline is NO. Entries lock the moment the curve completes. ${BOUGHT}`,
     average: `YES if the median of 11 averages of ${a.name}'s price in its Raydium pool, one per equal part of the time between entries closing and ${a.deadline}, is ${a.target} ${a.below ? "or less" : "or more"}. The program reads the pool's own price record, as Brot's copy keeps it, never a single price, so a spike shorter than half that time moves nothing. NO otherwise. If the pool goes longer than the campaign's gap without a swap, the campaign is voided and every entry refunded. ${AVERAGE_BOUGHT}`,
+    close: `YES if Pyth's first ${a.name} price published at or after ${a.deadline} is ${a.target} ${a.below ? "or less" : "or more"}. Only that one update counts: fully verified, published at or after the deadline, the price before it published before it, so nobody can pick another. NO otherwise. Nothing is read before the deadline, and entries close before it. If Pyth publishes no price within a minute of the deadline (while the asset's exchange is closed), or nobody brings that update on-chain within a day, the campaign is voided and every entry refunded.`,
     checkins: `YES if at least ${a.target} people check in at ${a.name} on the day that ends at ${a.deadline}, as Tabi's events program counts them on mainnet. On devnet the count is a copy: Brot's check-in mirror reads mainnet every 30 seconds and writes each day's count, with a digest anyone can check against mainnet, into the record this campaign reads. Entries lock the moment the count reaches the target, or once the mirror has seen the day end. NO if the day ends short of it. If the copy stops for six hours past the deadline, the campaign is voided and every entry refunded.`,
   };
   return `${rules[a.kind]} ${UNREADABLE}`;
@@ -85,6 +87,7 @@ function condition(a: ShortTerms): string {
     curve: `YES if the Meteora launch curve ${a.name} raises its full ${a.target}`,
     checkins: checkinCondition(a),
     average: `YES if ${a.name}'s average price in its pool is ${a.target} ${a.below ? "or less" : "or more"}`,
+    close: `YES if ${a.name} is at ${a.target} ${a.below ? "or less" : "or more"} at the deadline`,
   };
   return rules[a.kind];
 }

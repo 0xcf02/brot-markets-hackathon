@@ -97,7 +97,8 @@ export const measuredByEpoch = (kind: ReaderKind) =>
 export function canonicalArguments(kind: ReaderKind, args: OpenArgs, cluster: FeedCluster): Direction {
   if (args.direction !== Direction.Above && args.direction !== Direction.Below) refuse("InvalidDirection");
   const direction = args.direction as Direction;
-  const isPrice = kind === ReaderKind.PriceTouch;
+  // The closing-price kind (catalogue V3) names a feed and a direction, as the price kind.
+  const isPrice = kind === ReaderKind.PriceTouch || kind === ReaderKind.PriceAtClose;
   // Sprint 43: the pool-price kind reads a direction too (at or above, at or below), and no feed.
   const readsDirection = isPrice || kind === ReaderKind.PoolPriceAverage;
   if ((!isPrice && !allZero(args.feedId)) || (!readsDirection && direction !== Direction.Above))

@@ -9,6 +9,9 @@
  * Sprint:  catalogue V2 and P5 (2026-11-11, Ronaldo: "pode seguir com tudo")
  */
 import { poolPriceText, type PoolUnit } from "../campaigns/pool-unit";
+import { priceInput } from "../open-campaign/target-parse";
+
+export { priceInput } from "../open-campaign/target-parse";
 
 export type LadderOf = {
   kind: "price" | "average";
@@ -28,13 +31,6 @@ export type LadderOf = {
 export type Rung = { kind: "further" | "other-way"; above: boolean; text: string; href: string };
 
 const STEPS_BPS = [500n, 1_000n] as const;
-
-/** A price as the box takes it: 2 decimals from 1 up, 6 significant digits below, no grouping. */
-export function priceInput(raw: bigint, exponent: number): string {
-  const value = Number(raw) * 10 ** exponent;
-  const options = value < 1 ? { maximumSignificantDigits: 6 } : { maximumFractionDigits: 2 };
-  return new Intl.NumberFormat("en-US", { ...options, useGrouping: false }).format(value);
-}
 
 function textOf(o: LadderOf, raw: bigint): string | null {
   if (raw <= 0n) return null;
