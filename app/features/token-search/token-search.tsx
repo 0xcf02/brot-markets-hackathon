@@ -5,8 +5,9 @@
  *          as a price campaign (`FeedPicked`). The same combobox as the opening box's own search: arrows, Enter takes
  *          the highlighted asset or the first, Escape closes. The query stays in the browser. Since 0.3.0 the
  *          pool-average opening uses it over the live list (pool-search.tsx): its own tabs and words, and a pick hands
- *          the token's deepest openable pool (or the pasted one) to the box instead of showing it here.
- * Version: 0.3.0 (the live list's pick; 0.2.0, the tabs and the Pyth feeds)
+ *          the token's deepest openable pool (or the pasted one) to the box instead of showing it here. Since 0.4.0 the
+ *          box's first search (asset-search.tsx) hands a picked feed to its caller as well.
+ * Version: 0.4.0 (a feed's pick handed over; 0.3.0, the live list's pick; 0.2.0, the tabs and the Pyth feeds)
  * Sprint:  43 (finding a token by its ticker)
  */
 "use client";
@@ -33,6 +34,7 @@ export function TokenSearch({
   tabIds = TAB_IDS,
   words = SEARCH,
   onPickPool,
+  onPickFeed,
 }: {
   tokens: Token[];
   feeds: Feed[];
@@ -41,6 +43,8 @@ export function TokenSearch({
   words?: Words;
   /** The live list: a pick hands the pool to the caller, and the box clears for another search. */
   onPickPool?: (pool: string, token: Token) => void;
+  /** The opening box: a feed's pick goes to the caller too. */
+  onPickFeed?: (feed: Feed) => void;
 }) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
@@ -57,8 +61,9 @@ export function TokenSearch({
   const items = found.hits;
 
   const pick = (a: Asset) => {
-    if (onPickPool && a.type === "pool") {
-      onPickPool(a.pools.some((p) => p.address === found.pool) ? found.pool! : a.pools[0].address, a);
+    if ((onPickPool && a.type === "pool") || (onPickFeed && a.type === "feed")) {
+      if (a.type === "feed") onPickFeed!(a);
+      else onPickPool!(a.pools.some((p) => p.address === found.pool) ? found.pool! : a.pools[0].address, a);
       setQuery("");
       setOpen(false);
       setActive(-1);
@@ -134,7 +139,7 @@ export function TokenSearch({
             active={active}
             onPick={pick}
             onActive={setActive}
-            live={onPickPool !== undefined}
+            live={onPickPool !== undefined || onPickFeed !== undefined}
           />
         ) : null}
       </div>

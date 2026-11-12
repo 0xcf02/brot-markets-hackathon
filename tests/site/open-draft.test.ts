@@ -6,7 +6,7 @@
  *          what it drops; the typeahead's search; the reviewed names file, the committed one included; the US$ split
  *          of the opening's terms; the sixth kind, whose target is its curve's threshold, never typed nor linked.
  *          Filter: `bun test tests/ -t "open campaign box"`.
- * Version: 0.3.1 (Sprint 34's review: a link's days without v4's 3-to-90 bounds; 0.3.0, the sixth kind; 0.2.0, the
+ * Version: 0.3.2 (a burn's mint named by its caller; 0.3.1, Sprint 34's review: a link's days without v4's 3-to-90 bounds; 0.3.0, the sixth kind; 0.2.0, the
  *          Sprint 19 reviews)
  * Sprint:  19 (site: open a campaign); the sixth kind's site; 34
  */
@@ -50,6 +50,11 @@ describe("open campaign box: templates and slots", () => {
     expect(sentenceOf({ ...ratio, kind: "PriceTouch", feedIdHex: SSOL_RR })).toBe("SSOL/SOL.RR reaches 1.25");
     // Burn and lock targets are raw units, said so (the copy review, M8); the epoch kinds name their epoch (S6).
     expect(at("SupplyAtMost", "812400000000000")).toBe("So11…1112 supply falls to 812,400,000,000,000 raw units");
+    // A burn's mint by the name its caller has (the box's live list), as a curve's token is.
+    const named = { kind: "SupplyAtMost", direction: "Above", feedIdHex: null, target: "5", priceExponent: null };
+    expect(sentenceOf({ ...named, metricAccount: MINT, accountName: "$TTDG (…1112)" })).toBe(
+      "$TTDG (…1112) supply falls to 5 raw units",
+    );
     expect(at("DammV2LockedAtLeast", "340282366920938463463374607431768211455")).toBe(
       "Meteora pool So11…1112 reaches 340,282,366,920,938,463,463,374,607,431,768,211,455 liquidity units locked for good",
     );

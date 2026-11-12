@@ -1,11 +1,11 @@
 /**
  * Purpose: the token search's tabs and what each lists (prototype), pure: All; Most active in 24 hours and New, both
  *          read from the pools themselves (volume at least US$10,000; opened in the last 30 days); and Memes, Blue
- *          chips, RWA and Perps, from example tags. A token may sit in several tabs. A query narrows the tab: exact
+ *          chips, RWA and Perps, from example tags. A token may sit in several tabs. All opens on the deepest pools, then the Pyth prices. A query narrows the tab: exact
  *          ticker, then a prefix, then a name, a Pyth feed before a pool at the same rank (the safer kind), then the
  *          tab's own order; the tokens under the floor apart. A pasted address ignores the tab and finds its mint or
  *          pool exactly. The query is never sent or kept (§7.4).
- * Version: 0.2.0 (the live list: Most active by its swaps in 24 hours; 0.1.0, the prototype)
+ * Version: 0.3.0 (All opens on the deepest pools and then the prices; 0.2.0, Most active by its swaps in 24 hours)
  * Sprint:  43 (finding a token by its ticker), prototype
  */
 import { FIRST_LOOK, MAX_HITS, rank, type Asset, type Feed, type Tag, type Token } from "./model";
@@ -65,8 +65,9 @@ export function findAssets(tokens: readonly Token[], feeds: readonly Feed[], tab
   const all: Asset[] = [...feeds, ...tokens].filter((a) => inTab(a, tab, now));
   if (!q) {
     const listed = all.filter(openable).sort(order(tab));
-    // The first tab opens on the deepest pools; the others on their whole list.
-    const first = tab === "all" ? listed.filter((a) => a.type === "pool").slice(0, FIRST_LOOK) : listed;
+    // The first tab opens on the deepest pools and then the Pyth prices; the others on their whole list.
+    const pools = listed.filter((a) => a.type === "pool").slice(0, FIRST_LOOK);
+    const first = tab === "all" ? [...pools, ...listed.filter((a) => a.type === "feed")] : listed;
     return { mode: "first", hits: first.slice(0, MAX_HITS), shallow: [], pool: null } satisfies Found;
   }
   const needle = q.toLowerCase();

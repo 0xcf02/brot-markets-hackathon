@@ -39,7 +39,8 @@ export type Token = {
   sameTicker: number;
   tags: Tag[];
 };
-export type Feed = { type: "feed"; id: string; pair: string; ticker: string; tags: Tag[] };
+/** `price`: the feed's price now in US$, when the opening box has read it (null when it cannot back a campaign). */
+export type Feed = { type: "feed"; id: string; pair: string; ticker: string; tags: Tag[]; price?: number | null };
 export type Asset = Token | Feed;
 
 export type PoolRow = [
@@ -110,6 +111,12 @@ export function rank(a: Asset, q: string): number | null {
 const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
 /** "$3.5M", "$741.6K", "$50.9K". */
 export const usdShort = (usd: number): string => `$${compact.format(usd)}`;
+
+/** A feed's price: two decimals from $1, four significant digits below ("$71,504.53", "$0.000002679"). */
+export function priceText(usd: number): string {
+  const digits = usd >= 1 ? { maximumFractionDigits: 2 } : { maximumSignificantDigits: 4 };
+  return `$${usd.toLocaleString("en-US", digits)}`;
+}
 
 /** "today", "1 day ago", "12 days ago". */
 export function ageText(opened: number, now: number): string {
