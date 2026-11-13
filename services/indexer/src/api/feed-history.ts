@@ -1,11 +1,14 @@
 /**
  * Purpose: one sponsored price account's recorded updates, for the site's live price chart (2026-11-13, the home
  *          page's price campaigns): the rows of the evidence table `feed_history` (feeds.ts), the account the program
- *          itself reads, over the last 24 hours, 7 days or 30 days before the indexer's chain time, thinned to at most
- *          `MAX_POINTS` by keeping the last update of each equal slice of the range, oldest first, each
- *          `[publish_time, price]` in the account's own exponent. Display only: the program never reads this. An
- *          account the indexer never recorded (no price campaign used it while the indexer ran) answers no points.
- * Version: 0.1.0
+ *          itself reads, over the last 24 hours, 7 days or 30 days, thinned to at most `MAX_POINTS` by keeping the
+ *          last update of each equal slice of the range, oldest first, each `[publish_time, price]` in the account's
+ *          own exponent. The range ends at the later of the indexer's chain time and the account's last recorded
+ *          update: the chain time is the block time of the program's last event, hours old when nobody acts on-chain,
+ *          while the account keeps being recorded every few minutes (on v5, 2026-11-13, it lagged ten hours and cut
+ *          the line there). Display only: the program never reads this. An account the indexer never recorded (no
+ *          price campaign used it while the indexer ran) answers no points.
+ * Version: 0.1.1 (the range ends at the last update when the chain time lags; 0.1.0, the history)
  * Sprint:  outside the roadmap, 2026-11-13
  */
 import type { Store } from "../db/store";
@@ -24,7 +27,7 @@ type Row = { t: number; p: string; e: number };
 export type FeedHistory = {
   account: string;
   range: Range;
-  /** Unix seconds: the range's start and end (the indexer's chain time, or the last update without one). */
+  /** Unix seconds: the range's start and end (the later of the indexer's chain time and the last update). */
   from: number;
   to: number;
   /** The exponent of every point's price; null when there is no point. */
@@ -32,12 +35,12 @@ export type FeedHistory = {
   points: [number, string][];
 };
 
-/** The updates of `account` in the range ending `now`, thinned, oldest first. */
+/** The updates of `account` in the range ending at the later of `now` (the chain time) and its last update. */
 export function feedHistory(store: Store, account: string, range: Range, now: number | null): FeedHistory {
   const last = store.db
     .query("SELECT max(publish_time) AS t FROM feed_history WHERE feed_account = ?")
     .get(account) as { t: number | null };
-  const to = now ?? last.t ?? 0;
+  const to = Math.max(now ?? 0, last.t ?? 0);
   const from = to - RANGES[range];
   const rows = store.db
     .query(
