@@ -5,8 +5,10 @@
  *          the settlements paid and the block time of `CampaignClosed` are theirs; the opening and close of entries are
  *          the house rule (25% of the duration before the deadline) applied to their public opening time, which
  *          reproduces the first one's recorded close (15:38:37 UTC on the 11th). The activity does not carry the added
- *          prize, so it is left at zero here, and the result (NO) is read from who was paid. Test data only.
- * Version: 0.1.0
+ *          prize, so it is left at zero here, and the result (NO) is read from who was paid. The two refunds (2026-11-13)
+ *          are the closed-campaigns route's own items for a JLP/USD campaign with one baker on NO and a campaign nobody
+ *          entered, as devnet's indexer served them that day. Test data only.
+ * Version: 0.2.0
  * Sprint:  10 (site: campaign list); the closed campaigns' history
  */
 import type { ClosedCampaign } from "@brot/sdk/schemas";
@@ -57,4 +59,31 @@ export const EMPTY_CLOSED: ClosedCampaign = {
   ...PRICE_VOID,
   ...{ campaign: "11111111111111111111111111111114", id: "8", pool_yes: "0", entries_count: 0 },
   ...{ paid_total: "0", paid_bakers: "0", closed_slot: "400000001" },
+};
+
+/** One baker, 2 SOL on NO, resolved NO: the program settled it OneSided, a refund (the JLP/USD campaign, 2026-11-13). */
+export const ONE_SIDED: ClosedCampaign = {
+  ...{ campaign: "HDicsfU3UHwC4q5TY9A6UeVshiv3tqbcjnzCoLTRfDvL", opening: 1, id: "16095990736804693647" },
+  ...{ state: "paid", kind: "PriceTouch", direction: "Below", target: "300000000", price_exponent: -8 },
+  ...{ feed_id: "c811abc82b4bad1f9bd711a2773ccaa935b03ecef974236942cec5e0eb845a3a" },
+  ...{ metric_account: "GqzHqMLWNYyYVQWg5V9uxwqc8qCkQzkk85sn6uDVP6Et", currency: "Sol", origin: "Credit" },
+  ...{ creator: "FKbcR3wdvNVdVhzg9S8iWgW4VNdBhnajskh12Mb6jHoK", creator_is_team: false },
+  ...{ outcome: "No", void_reason: null, settle_mode: "OneSided", cancelled: false },
+  ...{ pool_yes: "0", pool_no: "2000000000", prize_lamports: "0", sponsor_prize_lamports: "0" },
+  ...{ entries_count: 1, paid_total: "2000000000", paid_bakers: "2000000000" },
+  ...{ fee_bps: 1000, one_sided_fee_bps: 100, creator_share_bps: 100 },
+  ...{ opens_at: "1793911316", entries_close_at: "1794105764", deadline_at: "1794170580" },
+  ...{ review_ends_at: "1794192251", closed_at: "1794192273", closed_slot: "520235467" },
+};
+
+/** A paid opening nobody entered, resolved NO: settled Refund, its prize back to whoever opened it (2026-11-13). */
+export const NOBODY_ENTERED: ClosedCampaign = {
+  ...ONE_SIDED,
+  ...{ campaign: "5Pvapj1LR6kJHx8RP288CthztcaWjPj6HdierXqpNg73", id: "3037777302318611201", origin: "Paid" },
+  ...{ feed_id: "67be9f519b95cf24338801051f9a808eff0a578ccb388db73b7f6fe1de019ffb", target: "10000000000" },
+  ...{ metric_account: "FvKB6oTnYvhdKxPeygwhVHE3H4EMr6kLwJnMjvGrdVUU", settle_mode: "Refund" },
+  ...{ creator: "2BDm9JPXWeuk8oSiPhTkpF3CU3KAUrUCxHCsHf6E2mvR", pool_no: "0", prize_lamports: "4659551213" },
+  ...{ entries_count: 0, paid_total: "4659551213", paid_bakers: "0" },
+  ...{ opens_at: "1793760967", entries_close_at: "1793777207", deadline_at: "1793782620" },
+  ...{ review_ends_at: "1793804294", closed_at: "1793804301", closed_slot: "518614215" },
 };

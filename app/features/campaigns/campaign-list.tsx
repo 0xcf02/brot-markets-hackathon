@@ -25,7 +25,15 @@ import { KIND_NAME } from "./readings";
 import { getQuery, serverQuery, subscribeQuery } from "./search-store";
 import type { Readings } from "./use-readings";
 
-const STATE_KEYS = ["open", "closed", "in_review", "paid", "void", "saved"] as const satisfies readonly StateFilter[];
+const STATE_KEYS = [
+  "open",
+  "closed",
+  "in_review",
+  "paid",
+  "refunded",
+  "void",
+  "saved",
+] as const satisfies readonly StateFilter[];
 const SORT_KEYS = ["ranking", "pot", "close", "chance"] as const satisfies readonly Sort[];
 const START: Filters = { ...DEFAULT_FILTERS, state: "open" };
 
@@ -122,7 +130,7 @@ export function CampaignList({ cards, now, readings, saved, onToggle, closedFail
         </div>
       </section>
       <div className="home-results">
-        {closedFailed && (filters.state === "paid" || filters.state === "void" || filters.state === "saved") ? (
+        {closedFailed && ["paid", "refunded", "void", "saved"].includes(filters.state) ? (
           <p className="notice warn" role="status" data-testid="closed-failed">
             {TOOLBAR.closedFailed}
           </p>

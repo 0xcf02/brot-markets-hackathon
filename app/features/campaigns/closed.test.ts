@@ -13,7 +13,7 @@ import type { Campaign } from "@/lib/api-client";
 import { arrange, DEFAULT_FILTERS, type Filters } from "./arrange";
 import { cardHref, cardKey, saveKeyOf } from "./card-key";
 import { closedCard, closedCards } from "./closed";
-import { EMPTY_CLOSED, ISLAND_FIRST, ISLAND_SECOND, PRICE_VOID } from "./closed-fixtures";
+import { EMPTY_CLOSED, ISLAND_FIRST, ISLAND_SECOND, NOBODY_ENTERED, ONE_SIDED, PRICE_VOID } from "./closed-fixtures";
 import { toCard } from "./model";
 
 const NOW = 1_794_498_410n; // the read API's chain time when the two IslandDAO campaigns were looked for
@@ -175,5 +175,45 @@ describe("one id, more than one campaign", () => {
       NOW,
     );
     expect(closedCards([PRICE_VOID, later], NOW, [sameOpening]).map((c) => c.opening)).toEqual([2]);
+  });
+});
+
+describe("a refund is never shown as paid (2026-11-13)", () => {
+  test("one baker on one side: the chip says Refunded and the line says every entry was refunded", () => {
+    const card = closedCard(ONE_SIDED, NOW);
+    expect(card).toMatchObject({ state: "paid", chip: "refunded", outcome: "No", entries: 1 });
+    expect(card.stateLine).toBe("Result: NO · every entry refunded");
+    expect(card.title).toBe("JLP/USD falls to $3?");
+  });
+
+  test("a campaign nobody entered says so", () => {
+    expect(closedCard(NOBODY_ENTERED, NOW)).toMatchObject({
+      chip: "refunded",
+      stateLine: "Result: NO · nobody entered",
+    });
+  });
+
+  test("a split stays Paid, and an older indexer without the mode still reads as before", () => {
+    expect(closedCard({ ...ISLAND_SECOND, settle_mode: "Split" }, NOW).chip).toBe("paid");
+    expect(closedCard({ ...ONE_SIDED, settle_mode: undefined }, NOW).chip).toBe("paid");
+    expect(closedCard({ ...ONE_SIDED, settle_mode: null }, NOW).chip).toBe("paid");
+  });
+
+  test("a live campaign settled one-sided is Refunded too, waiting for its payout until it is sent", () => {
+    const settling = toCard(live({ state: "paid", status: "Settling", outcome: "Yes", settle_mode: "OneSided" }), NOW);
+    expect([settling.chip, settling.stateLine]).toEqual([
+      "refunded",
+      "Result: YES · every entry refunded · waiting for payout",
+    ]);
+    const split = toCard(live({ state: "paid", status: "Settling", outcome: "Yes", settle_mode: "Split" }), NOW);
+    expect([split.chip, split.stateLine]).toEqual(["final", "Result: YES · waiting for payout"]);
+  });
+
+  test('"Paid" leaves the refunds out, and "Refunded" lists only them', () => {
+    const cards = [ISLAND_SECOND, ONE_SIDED, NOBODY_ENTERED, PRICE_VOID].map((i) => closedCard(i, NOW));
+    const shown = (state: Filters["state"]) => ids(arrange(cards, f({ state, showUnlisted: true }), NONE));
+    expect(shown("paid")).toEqual([ISLAND_SECOND.id]);
+    expect(shown("refunded").sort()).toEqual([NOBODY_ENTERED.id, ONE_SIDED.id].sort());
+    expect(shown("void")).toEqual([PRICE_VOID.id]);
   });
 });

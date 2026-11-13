@@ -3,15 +3,16 @@
  *          nothing else: the result (YES, NO or Voided) and, for a void, the public reason (the live page's own words,
  *          BR-45), the pot by side with the prize and the added prizes, how many entered, what was paid out in all and
  *          to bakers, and the four dates (opened, entries closed, deadline, closed). Amounts in the campaign's
- *          currency. Pure, so the words are tested without a browser.
- * Version: 0.1.0
+ *          currency. Pure, so the words are tested without a browser. Since 2026-11-13 a YES or NO the program
+ *          settled as a refund (one side only, or nobody entered) is "Refunded" with the live page's rule, not "Paid".
+ * Version: 0.2.0
  * Sprint:  11 (site: campaign page and entry); 12; the closed campaigns' history
  */
 import { VoidReason } from "@brot/sdk/read";
 import type { ClosedCampaign } from "@brot/sdk/schemas";
 
 import { figure, moneyOfApi, type Money } from "../usdc/money";
-import { VOID_REASON } from "./copy-states";
+import { STATES, VOID_REASON } from "./copy-states";
 import { utc } from "./format";
 
 export const CLOSED = {
@@ -19,6 +20,8 @@ export const CLOSED = {
   title: "Result and payouts",
   settled: "Every payout went out and the program closed this campaign's account. What happened stays on-chain.",
   paidOut: "Paid out",
+  /** A YES or NO settled as a refund (2026-11-13): the money went back, it was not won. */
+  paidBack: "Paid back",
   paidTo: (bakers: string, money: Money) => `of which ${bakers} ${money} to bakers`,
   noPayout: "Nothing was paid out: nobody entered.",
   datesTitle: "Dates",
@@ -44,12 +47,35 @@ export function voidWhy(reason: string | null): string | null {
 }
 
 const big = (value: string) => BigInt(value);
+
+/** The chip of a closed campaign: a YES or NO the program settled as a refund is "refunded" (2026-11-13), never "paid". */
+export const closedChip = (i: Pick<ClosedCampaign, "state" | "settle_mode">): "paid" | "refunded" | "void" =>
+  i.state === "paid" && (i.settle_mode === "OneSided" || i.settle_mode === "Refund") ? "refunded" : i.state;
+
+/**
+ * How a refund went, in the live page's words (state-panel.tsx): a one-sided pot's rule, or a pot nobody entered, and
+ * the prize's way back with the opening fee Brot keeps when the opening was paid. Empty for a split or a void.
+ */
+function refundRule(i: ClosedCampaign): string[] {
+  if (closedChip(i) !== "refunded") return [];
+  const paidOpening = big(i.prize_lamports) > 0n;
+  if (i.settle_mode === "Refund") {
+    // With nothing paid out, the page's own line already says nobody entered.
+    return [...(big(i.paid_total) > 0n ? [STATES.empty] : []), ...(paidOpening ? [STATES.emptyPaid] : [])];
+  }
+  return [STATES.oneSided(i.one_sided_fee_bps), ...(paidOpening ? [STATES.prizeBack, STATES.feeKeptOneSided] : [])];
+}
 const at = (value: string | null) => (value === null ? CLOSED.unknownDate : utc(big(value)));
 
 export type ClosedFacts = {
   money: Money;
+  chip: "paid" | "refunded" | "void";
   result: "YES" | "NO" | "Voided";
   why: string | null;
+  /** A refund's rule in the live page's words; empty for a split or a void. */
+  rule: readonly string[];
+  /** The payout row's label: "Paid out", or "Paid back" for a refund. */
+  paidLabel: string;
   yes: string;
   no: string;
   /** The opening's prize and the added prizes' pot parts, `null` when none. */
@@ -74,8 +100,11 @@ export function closedFacts(i: ClosedCampaign): ClosedFacts {
   ];
   return {
     money,
+    chip: closedChip(i),
     result: OUTCOME[i.outcome],
     why: i.outcome === "Void" ? voidWhy(i.void_reason) : null,
+    rule: refundRule(i),
+    paidLabel: closedChip(i) === "refunded" ? CLOSED.paidBack : CLOSED.paidOut,
     yes: f(yes),
     no: f(no),
     prize: prize > 0n ? f(prize) : null,

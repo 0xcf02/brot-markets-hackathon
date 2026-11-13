@@ -52,6 +52,8 @@ export type Campaign = {
   creator_share_bps: number;
   /** Sprint 37b: the campaign's currency, once the read API names it (lane s37a); absent, a SOL campaign. */
   currency?: string | number;
+  /** 2026-11-13: how it was settled once finalized ("Split", "OneSided", "Refund"); null before, absent from an older API. */
+  settle_mode?: string | null;
 };
 
 export type CampaignList = {

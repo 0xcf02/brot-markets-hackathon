@@ -11,7 +11,7 @@
  * Sprint:  10 (site: campaign list); 12; 13; the sixth kind's site; 43
  */
 import Link from "next/link";
-import { AlertTriangle, Bookmark, Check, Clock, X } from "lucide-react";
+import { AlertTriangle, Bookmark, Check, Clock, RotateCcw, X } from "lucide-react";
 
 import { cx } from "@/components/ui/cx";
 import { SplitBar } from "@/components/ui/split-bar";
@@ -64,7 +64,7 @@ function Status({ card }: { card: Card }) {
   const paid = card.chip === "paid" || card.chip === "final";
   const answer = card.outcome === "Yes" ? " yes" : card.outcome === "No" ? " no" : "";
   const tone = paid ? `paid${answer}` : card.chip === "in_review" ? "review" : card.chip;
-  const Icon = paid ? Check : card.chip === "void" ? X : Clock;
+  const Icon = paid ? Check : card.chip === "void" ? X : card.chip === "refunded" ? RotateCcw : Clock;
   return (
     <p className={cx("card-status", tone)} data-testid="card-state">
       <Icon className="size-3.5 shrink-0" aria-hidden="true" />

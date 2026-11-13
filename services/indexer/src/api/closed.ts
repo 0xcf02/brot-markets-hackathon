@@ -3,12 +3,13 @@
  *          `close_campaign` deleted, paid or voided, newest close first, with what a card and a page need once the chain
  *          no longer holds the account: the terms that write its sentence (kind, direction, feed, target, the target's
  *          price exponent, the metric account, the currency), the result (YES, NO or Void and why), the pot by side,
- *          the prize, how many bakers entered, what was paid out in all and to bakers, and its dates (opened, entries
+ *          the prize, how many bakers entered, what was paid out in all and to bakers, how it was settled (a split, or a
+ *          refund: one side only, or nobody entered; 2026-11-13), and its dates (opened, entries
  *          close, deadline, closed). The indexer is the one source: settlement closes each `Entry` and the close removes
  *          the `Campaign`, so only the events still hold them. `?campaign=` (and `?opening=`) narrow it to one address,
  *          which the campaign page uses for a closed id; an address reused after a close has one item per opening.
  *          Paged by `limit` (1 to 100, 100 by default) and `offset`. Reads only; adds to TP §6, changes nothing in it.
- * Version: 0.1.0
+ * Version: 0.2.0 (2026-11-13: `settle_mode`)
  * Sprint:  08 (indexer, API, relay and points), the closed campaigns' history
  *
  * The target's price exponent is not a `campaigns` column (the row keeps the opening price's, which is another
@@ -39,6 +40,7 @@ type Row = {
   currency: string;
   outcome: string;
   void_reason: string | null;
+  settle_mode: string | null;
   cancelled: number;
   pool_yes: string;
   pool_no: string;
@@ -60,7 +62,7 @@ type Row = {
 const CLOSED_EVENT =
   "FROM events x WHERE x.campaign = c.address AND x.opening = c.opening AND x.name = 'CampaignClosed'";
 const COLUMNS = `c.address, c.opening, c.id, c.kind, c.direction, c.feed_id, c.metric_account, c.target, c.creator,
-  c.creator_is_team, c.origin, c.currency, c.outcome, c.void_reason, c.cancelled, c.pool_yes, c.pool_no,
+  c.creator_is_team, c.origin, c.currency, c.outcome, c.void_reason, c.settle_mode, c.cancelled, c.pool_yes, c.pool_no,
   c.prize_lamports, c.sponsor_prize_lamports, c.fee_bps, c.one_sided_fee_bps, c.creator_share_bps, c.opens_at,
   c.entries_close_at, c.deadline_at, c.review_ends_at,
   (SELECT json_extract(o.data, '$.priceExponent') FROM events o
@@ -89,6 +91,8 @@ function paidOf(store: Store, addresses: readonly string[]): Map<string, { all: 
 }
 
 const time = (t: number | null) => (t === null ? null : String(t));
+/** The settle modes a finalized opening records; `Unset` (never finalized) and anything else are null. */
+const SETTLED = ["Split", "OneSided", "Refund"] as const;
 
 /** One page of the closed openings, newest close first, and how many match. */
 export function closedPage(store: Store, q: ClosedQuery): { total: number; items: ClosedCampaign[] } {
@@ -116,7 +120,7 @@ export function closedPage(store: Store, q: ClosedQuery): { total: number; items
         ...{ creator: r.creator, creator_is_team: r.creator_is_team === 1 },
         // A resolved YES or NO stores `None`; only a void has a reason to show.
         ...{ outcome: r.outcome, void_reason: r.outcome === "Void" ? r.void_reason : null },
-        ...{ cancelled: r.cancelled === 1 },
+        ...{ settle_mode: SETTLED.find((m) => m === r.settle_mode) ?? null, cancelled: r.cancelled === 1 },
         ...{ pool_yes: r.pool_yes, pool_no: r.pool_no, prize_lamports: r.prize_lamports },
         ...{ sponsor_prize_lamports: r.sponsor_prize_lamports, entries_count: r.entries_count },
         ...{ paid_total: sum.all.toString(), paid_bakers: sum.bakers.toString() },
