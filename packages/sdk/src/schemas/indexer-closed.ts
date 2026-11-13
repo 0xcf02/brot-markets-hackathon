@@ -6,7 +6,7 @@
  *          (`currency`), token units; times are Unix seconds. `GET /api/v1/closed-campaigns?campaign=&opening=&limit=&offset=`
  *          on the indexer, forwarded unchanged by the read API; newest close first. It only adds to TP §6. The
  *          conventions are indexer.ts's.
- * Version: 0.0.1
+ * Version: 0.0.2 (2026-11-13: `settle_mode`, so a refund is never shown as paid out)
  * Sprint:  08 (indexer, API, relay and points), the closed campaigns' history
  */
 import { z } from "zod";
@@ -38,6 +38,12 @@ export const ClosedCampaignSchema = z.object({
   outcome: z.enum(["Yes", "No", "Void"]),
   /** The program's `VoidReason` name for a void, null otherwise. */
   void_reason: z.string().nullable(),
+  /**
+   * How the program settled it (`CampaignFinalized`): "Split" pays the winners from the losing side; "OneSided"
+   * refunds every entry (one side only, or a losing side too small for the fees); "Refund" is a void's, or a YES or NO
+   * nobody entered. Null when the indexer has none; absent from an indexer older than 2026-11-13.
+   */
+  settle_mode: z.enum(["Split", "OneSided", "Refund"]).nullable().optional(),
   /** A creator's cancel before the first entry. */
   cancelled: z.boolean(),
   pool_yes: Count,

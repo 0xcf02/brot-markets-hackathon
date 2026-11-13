@@ -10,10 +10,17 @@
 import { describe, expect, test } from "bun:test";
 import { VoidReason } from "@brot/sdk/read";
 
-import { EMPTY_CLOSED, ISLAND_FIRST, ISLAND_SECOND, PRICE_VOID } from "../campaigns/closed-fixtures";
+import {
+  EMPTY_CLOSED,
+  ISLAND_FIRST,
+  ISLAND_SECOND,
+  NOBODY_ENTERED,
+  ONE_SIDED,
+  PRICE_VOID,
+} from "../campaigns/closed-fixtures";
 import { openingParam, pickClosed } from "./closed-pick";
 import { CLOSED, closedFacts, voidWhy } from "./closed-view";
-import { VOID_REASON } from "./copy-states";
+import { STATES, VOID_REASON } from "./copy-states";
 
 describe("what the page says of a closed campaign", () => {
   test("the IslandDAO campaign that ended NO: result, pot by side, bakers, payout and dates", () => {
@@ -82,5 +89,26 @@ describe("which closed campaign a link means", () => {
     expect([openingParam("2"), openingParam(["3", "4"]), openingParam("999999")]).toEqual([2, 3, 999_999]);
     for (const bad of [undefined, "", "0", "-1", "1.5", "01", "abc", "1000000", "2 "])
       expect(openingParam(bad)).toBeNull();
+  });
+});
+
+describe("a refund on a closed campaign's page (2026-11-13)", () => {
+  test("one baker on one side: Refunded, the one-sided rule, and what went back", () => {
+    const f = closedFacts(ONE_SIDED);
+    expect(f).toMatchObject({ chip: "refunded", result: "NO", paidLabel: CLOSED.paidBack, paid: "2.0000" });
+    expect(f.rule).toEqual([STATES.oneSided(100)]);
+  });
+
+  test("a paid opening nobody entered: its prize back, the opening fee Brot keeps", () => {
+    const f = closedFacts(NOBODY_ENTERED);
+    expect(f).toMatchObject({ chip: "refunded", paidLabel: CLOSED.paidBack });
+    expect(f.rule).toEqual([STATES.empty, STATES.emptyPaid]);
+  });
+
+  test("a split stays Paid out with no rule; a void stays a void", () => {
+    expect(closedFacts({ ...ISLAND_SECOND, settle_mode: "Split" })).toMatchObject({
+      ...{ chip: "paid", rule: [], paidLabel: CLOSED.paidOut },
+    });
+    expect(closedFacts({ ...PRICE_VOID, settle_mode: "Refund" })).toMatchObject({ chip: "void", rule: [] });
   });
 });

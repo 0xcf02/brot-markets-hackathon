@@ -44,6 +44,7 @@ const CHIP: Record<CardChip, { cls: string; label: string }> = {
   contested: { cls: "state-contest", label: "Contested" },
   final: { cls: "state-paid", label: "Result final" },
   paid: { cls: "state-paid", label: "Paid" },
+  refunded: { cls: "state-closed", label: "Refunded" },
   void: { cls: "state-void", label: "Void" },
 };
 

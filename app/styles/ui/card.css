@@ -30,6 +30,7 @@
 .card-status { display: flex; align-items: center; gap: 7px; margin: 0; min-height: 40px; padding: 9px 11px; border-radius: var(--r-sm);
   background: var(--raised); color: var(--text); font-size: 12px; font-weight: 600; }
 .card-status.paid { background: var(--st-paid-bg); color: var(--st-paid-fg); } .card-status.void { background: var(--st-void-bg); color: var(--st-void-fg); }
+.card-status.refunded { background: var(--st-closed-bg); color: var(--st-closed-fg); }
 .card-status.paid.yes { background: var(--yes-bg); color: var(--yes-fg); } .card-status.paid.no { background: var(--no-bg); color: var(--no-fg); }
 .card-status.review { background: var(--st-review-bg); color: var(--st-review-fg); } .card-status.contested { background: var(--st-contest-bg); color: var(--st-contest-fg); }
 .card-foot { display: flex; align-items: center; gap: 6px; margin-top: auto; color: var(--muted); font-size: 11.5px; }

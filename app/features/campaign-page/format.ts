@@ -4,11 +4,11 @@
  *          in the visitor's own time zone, an age in seconds and minutes, a countdown to a deadline, and the public
  *          state's chip. Money never passes through a float; a price is shown through Sprint 10's target format so the
  *          page agrees with the list. A pool-average campaign's price per token in its pool's quote (Sprint 43).
- * Version: 0.1.5 (Sprint 43: the pool average's price; 0.1.4, the deadline's countdown; 0.1.3, the UI overhaul: "$" on a price in US$; 0.1.2, Sprint 19: the
+ * Version: 0.1.6 (2026-11-13: the refunded chip; Sprint 43: the pool average's price; 0.1.4, the deadline's countdown; 0.1.3, the UI overhaul: "$" on a price in US$; 0.1.2, Sprint 19: the
  *          grouping is the sentence's; burn and lock values with their unit)
  * Sprint:  11 (site: campaign page and entry); 19; 43
  */
-import { bytesToHex, formatUtc, type PublicView } from "@brot/sdk/read";
+import { bytesToHex, formatUtc, SettleMode, type PublicView } from "@brot/sdk/read";
 
 import { poolValueText } from "../campaigns/pool-unit";
 import { assetOf, groupedDigits as grouped, priceText } from "../campaigns/sentence";
@@ -17,7 +17,7 @@ import { RAW_UNIT } from "./copy";
 import type { KindName } from "./proof";
 
 /** The chip's names (components/ui/state-chip.tsx). */
-export type ChipState = "open" | "closed" | "in_review" | "final" | "paid" | "void" | "contested";
+export type ChipState = "open" | "closed" | "in_review" | "final" | "paid" | "refunded" | "void" | "contested";
 
 /** 1234567n → "1,234,567", exactly (Sprint 19: the sentence's own grouping, so the two always agree). */
 export { grouped };
@@ -84,11 +84,13 @@ export function countdownText(seconds: bigint): string {
 export const isoOf = (unixSeconds: bigint) => new Date(Number(unixSeconds) * 1_000).toISOString();
 
 /**
- * The SDK's public state as the chip names it; a contested review shows as such, and a Paid campaign is "Result final"
- * until its entries are paid out (the founder's answer 3a, Sprint 12).
+ * The SDK's public state as the chip names it; a contested review shows as such, a YES or NO the program settled as a
+ * refund (`mode` OneSided or Refund: one side only, or nobody entered) is "Refunded" (2026-11-13), and a Paid campaign
+ * is "Result final" until its entries are paid out (the founder's answer 3a, Sprint 12).
  */
-export function stateChip(view: PublicView): ChipState {
+export function stateChip(view: PublicView, mode: SettleMode = SettleMode.Unset): ChipState {
   if (view.state === "InReview") return view.contested ? "contested" : "in_review";
+  if (view.state === "Paid" && (mode === SettleMode.OneSided || mode === SettleMode.Refund)) return "refunded";
   if (view.state === "Paid" && !view.settled) return "final";
   return ({ Open: "open", Closed: "closed", Paid: "paid", Void: "void" } as const)[view.state];
 }

@@ -46,7 +46,8 @@ The public routes add each entry's v5 flags and the new settlement roles, never 
 /api/v1/openings?closed=&limit=&offset=` (1 to 1,000, 500 by default) lists each opening with the team label decided at
 its `CampaignOpened` (team-at.ts); the read API reads it to label its campaigns and does not forward it.
 
-Since 2026-11-12, `GET /api/v1/closed-campaigns?campaign=&opening=&limit=&offset=` (1 to 100, 100 by default; `api/closed.ts`)
+Since 2026-11-12, `GET /api/v1/closed-campaigns?campaign=&opening=&limit=&offset=` (1 to 100, 100 by default; `api/closed.ts`;
+each item's `settle_mode` since 2026-11-13)
 lists the openings whose account `close_campaign` deleted, paid or void, newest close first (the `CampaignClosed`
 event's slot), each with what a card and a page need once the chain holds nothing: the sentence's terms, the result,
 the pot by side, the bakers that entered, what the settlements paid and the dates. The target feed's price exponent is

@@ -131,7 +131,10 @@ export const LIVE = {
 
 /** The toolbar: the five states and "Saved", the kinds, the sort, and the switch for unlisted campaigns. */
 export const TOOLBAR = {
-  states: { open: "Open", closed: "Closed", in_review: "In review", paid: "Paid", void: "Voided", saved: "Saved" },
+  states: {
+    ...{ open: "Open", closed: "Closed", in_review: "In review", paid: "Paid", refunded: "Refunded" },
+    ...{ void: "Voided", saved: "Saved" },
+  },
   sorts: { ranking: "Ranked", pot: "Pot", close: "Entries close", chance: "YES chance" },
   sort: "Sort",
   allKinds: "All kinds",
@@ -141,6 +144,6 @@ export const TOOLBAR = {
   empty: "No campaigns here.",
   emptySaved: "Nothing saved yet. The bookmark on a card keeps it here, in this browser.",
   closedFailed:
-    "Finished campaigns (paid and voided, whose accounts are closed) could not be read right now, so only the ones still on-chain are listed here. Reload to try again.",
+    "Finished campaigns (paid, refunded and voided, whose accounts are closed) could not be read right now, so only the ones still on-chain are listed here. Reload to try again.",
   clear: "Clear filters",
 } as const;
