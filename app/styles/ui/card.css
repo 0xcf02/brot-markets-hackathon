@@ -1,5 +1,5 @@
 /* Purpose: the campaign card and the one-line campaign row: kind, state, sentence, live value against the target, each side's share, the pot bar, the per-side return of 1 SOL, the status line past entries, and the footer. The spotlight follows the pointer (js/effects.js). From prototype-lab/campaigns/css/card.css (Sprint -1, approved 2026-10-10), as is, in the `components` layer;
-   colours from app/styles/tokens.css (BRAND.md §5). Version: 0.1.2 (the row's picture, 2026-11-13; 0.1.1, each side's estimate under its button) · Sprint 09 (the UI overhaul) */
+   colours from app/styles/tokens.css (BRAND.md §5). Version: 0.1.4 (the mark stronger on the light face, a twin per theme; 0.1.3, the pot's coin and the token's mark, 2026-11-13; 0.1.2, the row's picture, 2026-11-13; 0.1.1, each side's estimate under its button) · Sprint 09 (the UI overhaul) */
 @layer components {
 .card { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 15px; border: var(--bw) solid var(--line);
   border-radius: var(--r); background: var(--panel); box-shadow: var(--shadow); isolation: isolate; }
@@ -35,6 +35,21 @@
 .card-status.review { background: var(--st-review-bg); color: var(--st-review-fg); } .card-status.contested { background: var(--st-contest-bg); color: var(--st-contest-fg); }
 .card-foot { display: flex; align-items: center; gap: 6px; margin-top: auto; color: var(--muted); font-size: 11.5px; }
 .card-foot b { color: var(--text); font-weight: 600; } .card-foot .soon, .card-row-right em.soon { color: var(--warn); }
+/* The pot's coin (2026-11-13): SOL's or USDC's logo before "Pot", in the footer's left corner. */
+.pot-coin { display: inline-block; width: 14px; height: 14px; margin-right: 5px; border-radius: 999px; vertical-align: -3px; }
+/* The token's mark (card-mark.tsx): its logo large and faint at the top right, only its left half showing (the card cuts
+   the rest). Blended over the card (screen on the dark face, multiply on the light one), so a logo's black or white disc
+   drops out and the read line's box does not cut it; clicks pass through. */
+.card-mark { position: absolute; inset: 0; z-index: 1; overflow: hidden; border-radius: inherit; pointer-events: none;
+  mix-blend-mode: screen; }
+.card-mark img { position: absolute; top: 14px; right: -90px; width: 180px; height: 180px; border-radius: 999px;
+  opacity: 0; transition: opacity 0.4s; }
+.card-mark.on img { opacity: 0.11; }
+/* The light face shows it stronger (Ronaldo, 2026-11-13: it barely showed at 0.08). A logo with a twin per theme
+   (IslandDAO's palm) shows the one of the page's theme. */
+:root[data-theme="light"] .card-mark { mix-blend-mode: multiply; } :root[data-theme="light"] .card-mark.on img { opacity: 0.18; }
+.card-mark img.on-light, :root[data-theme="light"] .card-mark img.on-dark { display: none; }
+:root[data-theme="light"] .card-mark img.on-light { display: block; }
 .save { display: grid; place-items: center; width: 32px; height: 32px; margin-left: auto; border-radius: var(--r-sm); color: var(--muted); }
 .save:hover { color: var(--text); background: var(--row-hover); }
 .save[aria-pressed="true"] { color: var(--crust); } .save[aria-pressed="true"] path { fill: currentColor; }

@@ -6,8 +6,10 @@
  *          line past entries otherwise (Sprint 12), the creator notice on burn, lock and stake campaigns (BR-26, as a
  *          chip with the campaign page's words), the pot, the close and the save. Since Sprint 43 a graduation card
  *          names its token under the kind: icon, ticker and mint, copyable, with its explorer link (TokenLabel).
- *          A closed campaign's card (2026-11-12) has no live line and links its own opening.
- * Version: 0.3.3 (closed cards; 0.3.2, Sprint 43: the token's label; 0.3.1, the estimate under each side's button; 0.3.0, the UI overhaul)
+ *          A closed campaign's card (2026-11-12) has no live line and links its own opening. Since 2026-11-13 (Ronaldo)
+ *          the pot starts with its coin's logo (SOL or USDC) and the token the question is about marks the card, faint
+ *          (card-mark.tsx).
+ * Version: 0.3.4 (the pot's coin and the token's mark; 0.3.3, closed cards; 0.3.2, Sprint 43: the token's label; 0.3.1, the estimate under each side's button; 0.3.0, the UI overhaul)
  * Sprint:  10 (site: campaign list); 12; 13; the sixth kind's site; 43
  */
 import Link from "next/link";
@@ -18,8 +20,10 @@ import { SplitBar } from "@/components/ui/split-bar";
 import { CREATOR_NOTICE } from "@/features/campaign-page/copy";
 import { PANEL } from "@/features/entry/copy";
 import { perOne } from "@/features/entry/estimate";
+import { feedIconUrl } from "@/features/tokens/feed-icons";
 import { TokenLabel } from "@/features/tokens/token-label";
 import { cardHref } from "./card-key";
+import { CardMark } from "./card-mark";
 import { CardChipView, KindTileOf, kindLabel } from "./card-parts";
 import type { Card } from "./model";
 import { ReadLine } from "./read-line";
@@ -88,6 +92,7 @@ export function CampaignCard(props: {
   const open = card.chip === "open";
   return (
     <article className="card" data-perch={`card-${card.id}`} data-perch-x="0.86" data-perch-size="0.74">
+      <CardMark card={card} />
       <div className="card-top">
         <KindTileOf card={card} />
         <div className="card-kind">
@@ -134,7 +139,9 @@ export function CampaignCard(props: {
         </span>
       ) : null}
       <div className="card-foot">
-        <span>
+        <span className="card-pot" data-money={card.money}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- the pot's coin, 14 px from our own origin */}
+          <img className="pot-coin" src={feedIconUrl(card.money) ?? ""} alt="" width={14} height={14} />
           Pot <b className="tabular">{short(card.potLamports + card.prizeLamports, card.money)}</b>
         </span>
         <span aria-hidden="true">·</span>
