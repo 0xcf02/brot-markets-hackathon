@@ -99,6 +99,27 @@
   color-scheme: light;
 }
 
+/* The live price chart and a price campaign's slide (2026-11-13): the colours of the founder's design "2a" from Claude
+   Design, at his word ("pode usar as cores do design do claude"), in dark; in light, the same roles in the cream
+   palette, the target in rust so its words keep their contrast. Read by ui/price-chart.css and ui/home-live.css only. */
+:root {
+  --lc-line: #2962ff; --lc-up: #26a69a; --lc-down: #ef5350; --lc-target: #f5a524; --lc-target-ink: #1a1205;
+  --lc-grid: #1c2331; --lc-axis: #2a3142; --lc-tick: #8e97a6; --lc-cross: #9aa3b2; --lc-cross-tag: #363c4e;
+  --lc-cross-ink: #ffffff; --lc-bracket: #c4cad4; --lc-label-bg: #121826; --lc-label-line: #2e3747; --lc-text: #e6e8ec;
+  --lc-zone: rgba(38, 166, 154, 0.07); --lc-box: rgba(18, 24, 38, 0.9); --lc-dot-ring: #121826;
+  --lc-live: #2ecc71; --lc-live-ink: #5ee6a0; --lc-muted: #8e97a6; --lc-soft: #c4cad4; --lc-line-soft: #1f2735;
+  --lc-entries-bg: #0f1420; --lc-row-line: #1a2130; --lc-yes-bg: #173a2a; --lc-yes-ink: #5ee6a0; --lc-no-bg: #4a1f24;
+  --lc-no-ink: #ff7a5c; --lc-accent: #f5a524; --lc-accent-ink: #1a1205; --lc-tab-line: #2e3747;
+}
+:root[data-theme="light"] {
+  --lc-target: #a8481b; --lc-target-ink: #f7eedb; --lc-grid: #ece2cf; --lc-axis: #cdbb98; --lc-tick: #6b5e4e;
+  --lc-cross: #6b5e4e; --lc-cross-tag: #3d3328; --lc-cross-ink: #fffaf0; --lc-bracket: #3d3328; --lc-label-bg: #fffaf0;
+  --lc-label-line: #cdbb98; --lc-text: #1b1611; --lc-zone: rgba(38, 166, 154, 0.1); --lc-box: rgba(255, 250, 240, 0.94);
+  --lc-dot-ring: #fffaf0; --lc-live: #1e9e57; --lc-live-ink: #146c3b; --lc-muted: #6b5e4e; --lc-soft: #3d3328;
+  --lc-line-soft: #e2d4ba; --lc-entries-bg: #f6eddb; --lc-row-line: #e2d4ba; --lc-yes-bg: #d9efe0; --lc-yes-ink: #146c3b;
+  --lc-no-bg: #f8dcd3; --lc-no-ink: #a32e17; --lc-accent: #a8481b; --lc-accent-ink: #f7eedb; --lc-tab-line: #cdbb98;
+}
+
 @media (max-width: 860px) {
   :root { --gutter: 16px; }
 }

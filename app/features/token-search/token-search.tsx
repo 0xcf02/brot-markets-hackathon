@@ -5,17 +5,17 @@
  *          as a price campaign (`FeedPicked`). The same combobox as the opening box's own search: arrows, Enter takes
  *          the highlighted asset or the first, Escape closes. The query stays in the browser. Since 0.3.0 the
  *          pool-average opening uses it over the live list (pool-search.tsx): its own tabs and words, and a pick hands
- *          the token's deepest openable pool (or the pasted one) to the box instead of showing it here. Since 0.4.0 the
- *          box's first search (asset-search.tsx) hands a picked feed to its caller as well.
- * Version: 0.4.1 (the help in an "i" for the opening box; 0.4.0, a feed's pick handed over; 0.3.0, the live list's pick; 0.2.0, the tabs and the Pyth feeds)
- * Sprint:  43 (finding a token by its ticker)
+ *          the token's deepest openable pool (or the pasted one) to the box instead of showing it here (a burn, its
+ *          mint). The box's first search, which took a feed's pick and its help in an "i" (0.4.0, 0.4.1), went on
+ *          2026-11-13.
+ * Version: 0.5.0 (the first search's feed pick and "i" removed; 0.3.0, the live list's pick; 0.2.0, the tabs and the Pyth feeds)
+ * Sprint:  43 (finding a token by its ticker); outside the roadmap, 2026-11-13
  */
 "use client";
 
 import { Search } from "lucide-react";
 import { useId, useMemo, useRef, useState } from "react";
 
-import { InfoTip } from "@/components/ui/info-tip";
 import { Tabs } from "@/components/ui/tabs";
 import { SEARCH, TABS } from "./copy";
 import { FeedPicked } from "./feed-picked";
@@ -35,20 +35,14 @@ export function TokenSearch({
   tabIds = TAB_IDS,
   words = SEARCH,
   onPickPool,
-  onPickFeed,
-  compact = false,
 }: {
   tokens: Token[];
   feeds: Feed[];
   now: number;
   tabIds?: readonly TabId[];
   words?: Words;
-  /** The opening box's redesign (2026-11-12): the help in the label's "i" instead of a line under the box. */
-  compact?: boolean;
   /** The live list: a pick hands the pool to the caller, and the box clears for another search. */
   onPickPool?: (pool: string, token: Token) => void;
-  /** The opening box: a feed's pick goes to the caller too. */
-  onPickFeed?: (feed: Feed) => void;
 }) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
@@ -65,9 +59,8 @@ export function TokenSearch({
   const items = found.hits;
 
   const pick = (a: Asset) => {
-    if ((onPickPool && a.type === "pool") || (onPickFeed && a.type === "feed")) {
-      if (a.type === "feed") onPickFeed!(a);
-      else onPickPool!(a.pools.some((p) => p.address === found.pool) ? found.pool! : a.pools[0].address, a);
+    if (onPickPool && a.type === "pool") {
+      onPickPool(a.pools.some((p) => p.address === found.pool) ? found.pool! : a.pools[0].address, a);
       setQuery("");
       setOpen(false);
       setActive(-1);
@@ -101,13 +94,9 @@ export function TokenSearch({
         label={SEARCH.tabsLabel}
         onChange={(t) => (setTab(t as TabId), setActive(-1), setOpen(true), input.current?.focus())}
       />
-      {/* The opening box's redesign (2026-11-12): the help one tap away, in the label's "i". */}
-      <span className="mt-2 flex items-center gap-1.5">
-        <label htmlFor={`${id}-q`} className="op-label">
-          {words.label}
-        </label>
-        {compact ? <InfoTip label={`About ${words.label.toLowerCase()}`}>{words.help}</InfoTip> : null}
-      </span>
+      <label htmlFor={`${id}-q`} className="op-label mt-2 block">
+        {words.label}
+      </label>
       <div className="op-qbox mt-1.5">
         <Search className="size-4" aria-hidden="true" />
         <input
@@ -147,11 +136,11 @@ export function TokenSearch({
             active={active}
             onPick={pick}
             onActive={setActive}
-            live={onPickPool !== undefined || onPickFeed !== undefined}
+            live={onPickPool !== undefined}
           />
         ) : null}
       </div>
-      <p id={`${id}-help`} className={compact ? "sr-only" : "help mt-1.5"}>
+      <p id={`${id}-help`} className="help mt-1.5">
         {words.help}
       </p>
       <p className="sr-only" aria-live="polite">

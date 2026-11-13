@@ -1,11 +1,12 @@
 /**
  * Purpose: the home page's "Open now" carousel (the approved prototype's `.home-feature`, home-mosaic.js): the
- *          top-ranked listed campaigns that take entries, up to five, as a scroll-snap track with arrows, dots, the
- *          position and a Pause button. It moves by itself only for a mouse without reduced motion, stops on hover and
- *          focus, and never announces an automatic change; a swipe sets the current slide. Phones get a swipe row of
- *          the standard cards (cards.css).
- * Version: 0.1.0
- * Sprint:  10 (campaign list), in the UI overhaul
+ *          top-ranked listed campaigns that take entries, up to five, as a scroll-snap track with arrows, dots and a
+ *          Pause button (no "1 of 5" since 0.1.1, Ronaldo, 2026-11-13; each dot still names its place for a screen
+ *          reader). It moves by itself only for a mouse without reduced motion, stops on hover and focus, and never
+ *          announces an automatic change; a swipe sets the current slide. Phones get a swipe row of the standard cards
+ *          (cards.css). Baked perches above its middle, beside the subtitle's end, so the top line sits close.
+ * Version: 0.1.1 (the position and its extra headroom gone; 0.1.0, the carousel)
+ * Sprint:  10 (campaign list), in the UI overhaul; outside the roadmap, 2026-11-13
  */
 "use client";
 
@@ -90,7 +91,7 @@ export function HomeFeature({ cards, loading, now, readings, saved, onToggle }: 
       aria-labelledby="home-open-now"
       aria-busy={loading || undefined}
       data-perch="home-feature"
-      data-perch-x="0.9"
+      data-perch-x="0.5"
       data-perch-size="1"
       data-perch-say="Open now."
       onPointerEnter={() => setBusy(true)}
@@ -105,9 +106,6 @@ export function HomeFeature({ cards, loading, now, readings, saved, onToggle }: 
         </h2>
         {n > 1 ? (
           <>
-            <span className="home-pos" aria-hidden="true">
-              {current + 1} of {n}
-            </span>
             <div className="home-pager">
               {auto ? (
                 <button
@@ -150,6 +148,7 @@ export function HomeFeature({ cards, loading, now, readings, saved, onToggle }: 
               card={card}
               index={k}
               total={n}
+              active={k === current}
               now={now}
               reading={readings.get(card.id)}
               saved={saved.has(card.address)}

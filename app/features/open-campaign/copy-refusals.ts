@@ -26,13 +26,13 @@ export type RefusalCopy = { place: RefusalPlace; tag: string; text: (ctx: Refusa
 const fixed = (place: RefusalPlace, tag: string, text: string): RefusalCopy => ({ place, tag, text: () => text });
 const RELOAD = "Reload the page and try again.";
 const SOL_USD_UNUSABLE = `The SOL/USD price account isn't one the program reads. ${RELOAD}`;
-const SOL_USD_SHAKY = "Pyth's SOL/USD price is too uncertain right now. Try again in a minute.";
+const SOL_USD_SHAKY = "The SOL/USD price is too uncertain right now. Try again in a minute.";
 /**
  * Every opening in SOL, a Levain credit's included, waits for a SOL/USD price the program takes (price-wait.ts), with
  * its age and the program's limit when the box knows them; the page turns the button on by itself.
  */
 export const SOL_USD_WAIT = (age: string | null, max: string | null) =>
-  `Pyth's SOL/USD price is older than the program accepts${age && max ? `: it is ${age} old, and the program takes it up to ${max} old` : ""}. Openings wait for its next update (on devnet Pyth posts one ${DEVNET_PRICE_CADENCE}); this page checks again every 15 seconds and turns the button on by itself.`;
+  `The SOL/USD price is older than the program accepts${age && max ? `: it is ${age} old, and the program takes it up to ${max} old` : ""}. Openings wait for its next update (on devnet a new price is posted ${DEVNET_PRICE_CADENCE}); this page checks again every 15 seconds and turns the button on by itself.`;
 /** A graduation campaign's account in words (KIND_WORDS.curve.phrase): its target refusals are its curve's. */
 const CURVE = "DBC pool";
 /** A pool-average campaign's account in words (KIND_WORDS.average.phrase, Sprint 43). */
@@ -67,7 +67,7 @@ export const REFUSALS: Partial<Record<BrotErrorName, RefusalCopy>> = {
     tag: "Account refused",
     text: ({ phrase }) => `Right owner, but this isn't a ${phrase}.`,
   },
-  MetricAccountMismatch: fixed("feed", "Wrong price account", "This isn't the price account Pyth keeps for that feed."),
+  MetricAccountMismatch: fixed("feed", "Wrong price account", "This isn't the price account the program reads for that feed."),
   MintAuthorityLive: fixed(
     "account",
     "Can still be minted",
@@ -125,7 +125,7 @@ export const REFUSALS: Partial<Record<BrotErrorName, RefusalCopy>> = {
         ? "This curve is more than 90% full. Graduation campaigns need at least 10% of the curve still to raise."
         : phrase === RAYDIUM
           ? "Too close. Keep the target at least the kind's distance (10% by default) from both the pool's price now and its average of the last ten minutes."
-          : "Too close to the value now. Keep at least 1% between them; for a price, from the edge of Pyth's confidence band.",
+          : "Too close to the value now. Keep at least 1% between them; for a price, from the edge of the price's confidence band.",
   },
   TargetUnreachable: fixed(
     "target",
@@ -138,18 +138,18 @@ export const REFUSALS: Partial<Record<BrotErrorName, RefusalCopy>> = {
     "A graduation campaign's target is the curve's own graduation threshold, and nothing else.",
   ),
   // Row 4: the price kind's feed.
-  FeedNotOnList: fixed("feed", "Feed not listed", "This feed isn't on the program's list of Pyth feeds."),
-  PriceNotFullyVerified: fixed("feed", "Not verified", "Pyth hasn't fully verified this price right now."),
+  FeedNotOnList: fixed("feed", "Feed not listed", "This feed isn't on the program's list of price feeds."),
+  PriceNotFullyVerified: fixed("feed", "Not verified", "This price isn't fully verified right now."),
   PriceWrongFeed: fixed("feed", "Wrong feed", "This account carries another asset's price."),
   PriceStale: fixed(
     "feed",
     "Not fresh",
-    `No fresh price for this feed right now. On devnet Pyth posts one ${DEVNET_PRICE_CADENCE}; this page checks again every 15 seconds.`,
+    `No fresh price for this feed right now. On devnet a new price is posted ${DEVNET_PRICE_CADENCE}; this page checks again every 15 seconds.`,
   ),
   PriceConfidenceTooWide: fixed(
     "feed",
     "Too uncertain",
-    "Pyth's confidence band for this feed is wider than 0.5% of the price right now. Try again in a minute.",
+    "The confidence band of this feed's price is wider than 0.5% of the price right now. Try again in a minute.",
   ),
   PriceNonPositive: fixed("feed", "No valid price", "This feed reports no valid price right now."),
   InvalidDirection: fixed("feed", "Pick a direction", "Pick a direction: reaches or goes above, or falls to or below."),
@@ -185,17 +185,17 @@ export const REFUSALS: Partial<Record<BrotErrorName, RefusalCopy>> = {
     "SOL/USD moved more than 1% since your quote, so the program refused the opening and took no opening payment.",
   ),
   SolUsdAccountMismatch: fixed("box", "Price unusable", `The SOL/USD price can't be used right now. ${RELOAD}`),
-  SolUsdStale: fixed("box", "Waiting for Pyth's price", SOL_USD_WAIT(null, null)),
+  SolUsdStale: fixed("box", "Waiting for the price", SOL_USD_WAIT(null, null)),
   SolUsdConfidenceTooWide: fixed("box", "Price uncertain", SOL_USD_SHAKY),
   SolUsdPriceNonPositive: fixed(
     "box",
     "Price unusable",
-    "Pyth reports no valid SOL/USD price right now. Try again in a minute.",
+    "There is no valid SOL/USD price right now. Try again in a minute.",
   ),
   PriceExponentOutOfRange: fixed("box", "Price unusable", `The SOL/USD price can't be used right now. ${RELOAD}`),
   SolUsdWrongOwner: fixed("box", "Price unusable", SOL_USD_UNUSABLE),
   SolUsdBadLayout: fixed("box", "Price unusable", SOL_USD_UNUSABLE),
-  SolUsdNotFullyVerified: fixed("box", "Price unusable", "Pyth hasn't fully verified the SOL/USD price right now."),
+  SolUsdNotFullyVerified: fixed("box", "Price unusable", "The SOL/USD price isn't fully verified right now."),
   SolUsdWrongFeed: fixed("box", "Price unusable", SOL_USD_UNUSABLE),
   // Row 8: the pause and the terms the creator read.
   OpenWhilePaused: fixed(

@@ -29,6 +29,9 @@ describe("the read API in USDC", () => {
     expect(isIndexerRoute(`/api/v1/wallets/not-an-address/escrows`)).toBe(false);
     for (const path of ["/api/v1/activity", `/api/v1/wallets/${W}/entries`, `/api/v1/campaigns/${C}/chance`])
       expect(isIndexerRoute(path)).toBe(true);
-    expect(INDEXER_ROUTES.length).toBe(6);
+    // 2026-11-13: a price account's recorded updates, for the site's live chart.
+    expect(isIndexerRoute(`/api/v1/feeds/${C}/history`)).toBe(true);
+    expect(isIndexerRoute("/api/v1/feeds/not-an-address/history")).toBe(false);
+    expect(INDEXER_ROUTES.length).toBe(7);
   });
 });

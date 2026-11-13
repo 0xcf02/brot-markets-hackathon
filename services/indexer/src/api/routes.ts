@@ -12,14 +12,16 @@
  *          openings.ts), which the read API does not forward. Since Sprint 37, a campaign's activity names its
  *          currency, and the USDC answers (escrows.ts): an opening's token payouts, a wallet's escrows and every escrow
  *          still owed (`/api/v1/escrows`, the keeper's; the read API forwards the first two only), paged by offset.
- * Version: 0.5.0 (Sprint 37: USDC; 0.4.0, Sprint 31: the openings; 0.3.0, paged activity, chance and wallet entries; 0.2.0, the ranking)
- * Sprint:  08 (indexer, API, relay and points), slices 2 and 3; 31; 37 (lane s37a)
+ *          Since 2026-11-13, a price account's recorded updates (`/api/v1/feeds/:account/history?range=`, feed-history.ts).
+ * Version: 0.6.0 (2026-11-13: the feed history; 0.5.0, Sprint 37: USDC; 0.4.0, Sprint 31: the openings; 0.3.0, paged lists)
+ * Sprint:  08 (indexer, API, relay and points), slices 2 and 3; 31; 37 (lane s37a); outside the roadmap, 2026-11-13
  */
 import { isAddress } from "@solana/kit";
 
 import type { Store } from "../db/store";
 import { campaignActivityPage, campaignChancePage } from "./campaign-pages";
 import { campaignPayouts, currencyOf, owedEscrows, walletEscrows } from "./escrows";
+import { DEFAULT_RANGE, feedHistory, isRange } from "./feed-history";
 import { OPENINGS_DEFAULT, OPENINGS_MAX, openingsPage } from "./openings";
 import { freshness, latestOpening, recentEntries } from "./queries";
 import { rankingPage } from "./ranking";
@@ -135,6 +137,13 @@ function route(store: Store, url: URL): unknown {
     if (head === "escrows") return { ...freshness(store), items: owedEscrows(store, paging(q)) };
     const wallet = addressOf(id!);
     return { ...freshness(store), wallet, items: walletEscrows(store, wallet, paging(q)) };
+  }
+  if (head === "feeds" && id && tail === "history" && parts.length === 5) {
+    const range = params(url, ["range"]).get("range") ?? DEFAULT_RANGE;
+    if (!isRange(range)) throw new Refusal(400, "bad_parameter", "range must be 24h, 7d or 30d");
+    const fresh = freshness(store);
+    const now = fresh.chain_time === null ? null : Number(fresh.chain_time);
+    return { ...fresh, ...feedHistory(store, addressOf(id), range, now) };
   }
   if (head === "activity" && parts.length === 3) {
     const q = params(url, ["limit"]);
