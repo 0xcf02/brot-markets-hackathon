@@ -4,8 +4,9 @@
  *          mouse wheel zoom in and out around the pointer inside the chart only, the page neither scrolls nor zooms
  *          then (a trackpad's pinch arrives the same way); a plain wheel scrolls the page as ever. A drag moves a
  *          zoomed view, a double-click or "Reset" shows the whole range again, and with the chart focused, + and −
- *          zoom, the arrows move and 0 resets. The pointer shows the crosshair. Display only, never money.
- * Version: 0.1.0
+ *          zoom, the arrows move and 0 resets. The pointer shows the crosshair. `pulse` counts the price's updates:
+ *          each one pings the live dot again. Display only, never money.
+ * Version: 0.1.1 (the dot pings at each update; 0.1.0, the chart)
  * Sprint:  outside the roadmap, 2026-11-13
  */
 "use client";
@@ -28,9 +29,11 @@ type Props = {
   label: string;
   hint: string;
   reset: string;
+  /** Counts the price's updates; a new count pings the live dot. */
+  pulse?: number;
 };
 
-export function PriceChart({ points, target, above, usd, label, hint, reset }: Props) {
+export function PriceChart({ points, target, above, usd, label, hint, reset, pulse = 0 }: Props) {
   const gradient = `pc${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 480, h: 210 });
@@ -147,6 +150,7 @@ export function PriceChart({ points, target, above, usd, label, hint, reset }: P
         above={above}
         now={last ?? null}
         up={up}
+        pulse={pulse}
         hover={hover}
         hoverPoint={hoverPoint}
         gradient={gradient}

@@ -2,9 +2,10 @@
  * Purpose: a price account's recorded updates for the live price chart (2026-11-13, the home page's price
  *          campaigns): the read API's `/api/v1/feeds/:account/history?range=` (the indexer's feed-history.ts: the
  *          account the program itself reads, every update it recorded, thinned to 400 points), parsed by hand so a
- *          malformed answer draws nothing rather than a wrong line; and the price read now appended as the line's live
- *          tip when it is newer than the last recorded update. Prices become numbers here: display only, never money.
- * Version: 0.1.0
+ *          malformed answer draws nothing rather than a wrong line; and the updates the page saw since (the slide's own
+ *          reads, home/live-price.ts) appended as the line's live tip when newer than the last recorded update.
+ *          Prices become numbers here: display only, never money.
+ * Version: 0.1.1 (the tip is every update seen since the last recorded one; 0.1.0, the price read now alone)
  * Sprint:  outside the roadmap, 2026-11-13
  */
 export const RANGES = ["24h", "7d", "30d"] as const;
@@ -54,7 +55,11 @@ export async function fetchHistory(
 
 /** The recorded points with the price read now as their tip, when it is newer than the last one. */
 export function withLive(points: readonly Point[], live: Point | null): Point[] {
+  return withTicks(points, live ? [live] : []);
+}
+
+/** The recorded points followed by the updates the page saw after the last of them (oldest first). */
+export function withTicks(points: readonly Point[], ticks: readonly Point[]): Point[] {
   const last = points[points.length - 1];
-  if (!live || (last && live.t <= last.t)) return [...points];
-  return [...points, live];
+  return [...points, ...(last ? ticks.filter((p) => p.t > last.t) : ticks)];
 }
