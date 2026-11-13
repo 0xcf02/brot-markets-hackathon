@@ -1,5 +1,5 @@
 /* Purpose: the campaign card and the one-line campaign row: kind, state, sentence, live value against the target, each side's share, the pot bar, the per-side return of 1 SOL, the status line past entries, and the footer. The spotlight follows the pointer (js/effects.js). From prototype-lab/campaigns/css/card.css (Sprint -1, approved 2026-10-10), as is, in the `components` layer;
-   colours from app/styles/tokens.css (BRAND.md §5). Version: 0.1.1 (each side's estimate under its button) · Sprint 09 (the UI overhaul) */
+   colours from app/styles/tokens.css (BRAND.md §5). Version: 0.1.2 (the row's picture, 2026-11-13; 0.1.1, each side's estimate under its button) · Sprint 09 (the UI overhaul) */
 @layer components {
 .card { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 15px; border: var(--bw) solid var(--line);
   border-radius: var(--r); background: var(--panel); box-shadow: var(--shadow); isolation: isolate; }
@@ -45,6 +45,10 @@
 .card-row-text span { color: var(--muted); font-size: 11px; }
 .card-row-right { text-align: right; } .card-row-right strong { display: block; font-size: 20px; line-height: 1; color: var(--yes-fg); }
 .card-row-right em { color: var(--muted); font-size: 11px; font-style: normal; white-space: nowrap; }
+/* The row's picture (card-icon.tsx): the asset's or the token's over the kind tile, which shows until it loads. */
+.card-icon { position: relative; display: inline-grid; flex: none; }
+.card-icon img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 999px; object-fit: cover; opacity: 0; }
+.card-icon.has-img img { opacity: 1; } .card-icon.has-img .kind-tile { visibility: hidden; }
 
 /* Partner seal, placement B: a band on top of the card (placement A is the chip next to the state). */
 .card-band { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: -15px -15px 0; padding: 7px 15px;

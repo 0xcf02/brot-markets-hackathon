@@ -42,7 +42,7 @@ const TEXT: Record<FailureKey, (c: FailureContext) => FailureCopy> = {
   }),
   noFreshPrice: (c) => ({
     title: "No fresh price",
-    text: `The ${c.asset ?? "feed's"} price on-chain is older than this campaign allows${c.maxAge ? ` (${c.maxAge} s)` : ""}. Entries wait for the next update; on devnet Pyth posts one ${DEVNET_PRICE_CADENCE}.`,
+    text: `The ${c.asset ?? "feed's"} price on-chain is older than this campaign allows${c.maxAge ? ` (${c.maxAge} s)` : ""}. Entries wait for the next update; on devnet a new price is posted ${DEVNET_PRICE_CADENCE}.`,
     way: "again",
   }),
   priceTooClose: () => ({

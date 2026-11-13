@@ -7,9 +7,10 @@
  *          2026-11-12, which also left the sentence to the preview). A graduation campaign's target is not typed: its
  *          curve's threshold, read-only. Since Sprint 43 the accepted curve's or pool's token under its slot: icon,
  *          ticker and mint (TokenLabel); a pool-average campaign's direction, target per token in its pool's quote, the
- *          pool's facts, and (0.4.1, §7.4) its token found by its ticker above the slot (PoolSearch).
- * Version: 0.5.0 (the redesign; 0.4.1, the search; 0.4.0, the pool average; 0.3.1, the token's label; 0.2.0, S19)
- * Sprint:  19 (site: open a campaign); the sixth kind's site; 43; outside the roadmap, 2026-11-12
+ *          pool's facts, and (0.4.1, §7.4) its token found by its ticker above the slot (PoolSearch); since 0.5.1 a
+ *          burn's too, filling the mint, the only place the box picks a token (Ronaldo, 2026-11-13).
+ * Version: 0.5.1 (the burn's search; 0.5.0, the redesign; 0.4.1, the search; 0.4.0, the pool average; 0.2.0, S19)
+ * Sprint:  19 (site: open a campaign); the sixth kind's site; 43; outside the roadmap, 2026-11-12 and 13
  */
 "use client";
 
@@ -100,6 +101,7 @@ export function DetailsSection(p: {
       ) : (
         <div className="space-y-1.5">
           {draft.kind === "average" ? <PoolSearch onPick={setAccount} /> : null}
+          {draft.kind === "burn" ? <PoolSearch fill="mint" onPick={setAccount} /> : null}
           <AccountSlot
             kind={draft.kind}
             value={draft.account}

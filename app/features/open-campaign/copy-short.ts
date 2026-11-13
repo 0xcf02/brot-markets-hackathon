@@ -12,7 +12,7 @@ export const SHORT = {
   soon: "Soon",
   searchPlaceholder: "What should the chain answer? Try: BTC 120k in 30 days",
   asset: "Asset",
-  assetHint: "Pyth prices, read live",
+  assetHint: "prices read live",
   allFeeds: (n: number) => `All ${n}`,
   fewerFeeds: "Fewer",
   /** The target's "i" names it apart from the field's own label, so the label names one thing only. */

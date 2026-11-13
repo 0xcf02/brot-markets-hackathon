@@ -3,7 +3,8 @@
  *          four sections, the six kinds' words, the fields and their help by unit, the account check's states and the
  *          preview. The money, the notices before paying and what the box stops on its own are in copy-money.ts; the
  *          program's refusals in copy-refusals.ts; the signing steps in copy-sheet.ts.
- * Version: 0.4.2 (the question catalogue: the search's percent and minutes); 0.4.1 (Sprint 34's review: the entry
+ * Version: 0.4.3 ("Pick a kind", first in "What" once its token search left, 2026-11-13); 0.4.2 (the question
+ *          catalogue: the search's percent and minutes); 0.4.1 (Sprint 34's review: the entry
  *          close and the deadline without v4's fixed bounds); 0.4.0 (Sprint 34:
  *          no fixed rate or amount, the tier cards say them; 0.3.0, the sixth kind, a Meteora
  *          launch curve; 0.2.0, the Sprint 19 copy, legal and adversarial reviews)
@@ -41,7 +42,7 @@ export const WHAT = {
   outsideTitle: "We can't check this on-chain.",
   outsideNext: "Campaigns we can check:",
   /** A suggestion's head: the asset and its feed, a reviewed name and its owner, or the kind alone. */
-  feedHead: (symbol: string) => `Pyth ${symbol}`,
+  feedHead: (symbol: string) => symbol,
   stale: "no fresh price now",
   example: "an example target; type your own",
   days: (n: number) => `deadline in ${n} days`,
@@ -53,14 +54,13 @@ export const WHAT = {
     `${pct}% ${direction === "below" ? "below" : "above"} the price now`,
   count: (n: number) => `${plural(n, "suggestion", "suggestions")}.`,
   countOutside: (n: number) => `We can't check this on-chain. ${plural(n, "campaign", "campaigns")} we can check.`,
-  pythPrice: "Pyth price",
-  orPick: "Or pick a kind",
+  pickKind: "Pick a kind",
   opensNow: "Open now",
   opensLater: "Opens after a test YES on devnet",
   opensAfterAudits: "Opens on mainnet after the audits",
   opensOff: "Not open on this network now",
   kindLong: {
-    price: "A Pyth price reaches a target",
+    price: "A price reaches a target",
     burn: "A token's supply falls to a target",
     lock: "A Meteora pool's locked liquidity reaches a target",
     pool: "A stake pool's SOL reaches a target at an epoch's start",
@@ -68,13 +68,13 @@ export const WHAT = {
     curve: "A Meteora launch curve fills and graduates",
     checkins: "People check in at an event on one day",
     average: "A token's average price in its Raydium pool reaches a target",
-    close: "A Pyth price is above or below a target at the deadline: up or down",
+    close: "A price is above or below a target at the deadline: up or down",
   },
 } as const;
 
 /** Each kind's account slot, the program that must own it, and the account named in a sentence of help. */
 export const KIND_WORDS: Record<KindName, { slot: string | null; owner: string; phrase: string; unit: string }> = {
-  price: { slot: null, owner: "the Pyth receiver", phrase: "Pyth price account", unit: "" },
+  price: { slot: null, owner: "the price receiver", phrase: "price account", unit: "" },
   burn: { slot: "Token mint", owner: "the classic SPL Token program", phrase: "token mint", unit: RAW_UNIT.burn ?? "" },
   lock: { slot: "DAMM v2 pool", owner: "Meteora DAMM v2", phrase: "DAMM v2 pool", unit: RAW_UNIT.lock ?? "" },
   pool: { slot: "Stake pool", owner: "the SPL Stake Pool program", phrase: "stake pool", unit: "SOL" },
@@ -87,13 +87,13 @@ export const KIND_WORDS: Record<KindName, { slot: string | null; owner: string; 
     unit: "people",
   },
   average: { slot: "Raydium CPMM pool", owner: "Raydium CPMM", phrase: "Raydium pool", unit: "per token" },
-  close: { slot: null, owner: "the Pyth receiver", phrase: "Pyth price account", unit: "" },
+  close: { slot: null, owner: "the price receiver", phrase: "price account", unit: "" },
 };
 
 export const SLOTS = {
   sentence: "Your sentence",
-  asset: "Asset · Pyth feeds on the program's list",
-  assetHelp: `Each feed is read live; one that isn't fresh or verified right now can't back a campaign. On devnet Pyth posts a new price ${DEVNET_PRICE_CADENCE}.`,
+  asset: "Asset · price feeds on the program's list",
+  assetHelp: `Each feed is read live; one that isn't fresh or verified right now can't back a campaign. On devnet a new price is posted ${DEVNET_PRICE_CADENCE}.`,
   noAccount: "No price account",
   otherFeeds: (n: number) => `${plural(n, "more listed feed", "more listed feeds")}, not usable right now`,
   fresh: (age: string) => `Fresh · ${age} ago`,
@@ -125,7 +125,7 @@ export const SLOTS = {
     checkins: "A whole number of people, from 1 to 65,535, above today's count.",
     average: "A price per token, at least 10% away from both the pool's recent average and its price now.",
     close:
-      "Pyth's first price at or after the deadline decides. The price now asks \"up or down?\"; any price above zero and within ten times the price now opens. Use a dot for decimals: at most 2, or 6 significant digits below US$1.",
+      "The first price published at or after the deadline decides. The price now asks \"up or down?\"; any price above zero and within ten times the price now opens. Use a dot for decimals: at most 2, or 6 significant digits below US$1.",
   },
   upOrDown: (price: string) => `Up or down: use the price now, US$${price}`,
   now: (value: string, below: boolean) => `Now ${value}; the target must be ${below ? "below" : "above"} it.`,
@@ -182,7 +182,7 @@ export const PREVIEW = {
   money: "The money",
   theAsset: "The asset",
   theAccount: "The account",
-  priceAccount: (symbol: string) => `Pyth's ${symbol} price account`,
+  priceAccount: (symbol: string) => `The ${symbol} price account`,
   accountOf: (name: string | null, owner: string) =>
     name ? `${name}, owned by ${owner}` : `Owned by ${owner}, no reviewed name`,
   /** The rule's words for a field not filled in yet. */

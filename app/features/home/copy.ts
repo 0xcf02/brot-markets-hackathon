@@ -3,10 +3,10 @@
  *          home-mosaic.js) where they hold on devnet, and changed where they do not: Brot's service sends the payouts
  *          after the review window, with no time promised (D3 of 2026-11-01), and a reserved creator share has its
  *          "Receive". A copy file, so the vocabulary test reads it. Since Sprint 34 no rate or amount is written here:
- *          the top line takes the config's tiers (use-opening-now.ts), a slide its campaign's own rates, and the steps
- *          name them.
- * Version: 0.2.2 (Sprint 36: the keeper settles, D3; 0.2.1, Sprint 34's review: the entry close and the review window)
- * Sprint:  10 (campaign list), in the UI overhaul; 34; 36
+ *          the top line takes the config's tiers (use-opening-now.ts), and the steps name them. Since 0.3.0 no Pyth in
+ *          the cost line or the principles, and no line under a slide's sides (Ronaldo, 2026-11-13).
+ * Version: 0.3.0 (no Pyth, no slide note; 0.2.2, Sprint 36: the keeper settles, D3; 0.2.1, Sprint 34's review)
+ * Sprint:  10 (campaign list), in the UI overhaul; 34; 36; outside the roadmap, 2026-11-13
  */
 import { pct } from "../entry/copy";
 import type { OpeningTerms } from "./use-opening-now";
@@ -53,8 +53,8 @@ export const HOME = {
       ? `The creator gets ${tierSpans(t).share} of all entries, by tier, when YES or NO wins`
       : "The creator gets its tier's share of all entries when YES or NO wins",
   /** What the first tier, the Loaf, costs now: the quote is the Loaf's (use-opening-now.ts). */
-  now: (sol: string, usd: string) => `A Loaf now ${sol} at Pyth SOL/USD ${usd}`,
-  reading: "Reading Pyth's SOL/USD price…",
+  now: (sol: string, usd: string) => `A Loaf now ${sol} at SOL/USD ${usd}`,
+  reading: "Reading the SOL/USD price…",
   paused: "New campaigns are paused right now.",
   stale: "Paid openings wait for a fresh SOL/USD price.",
   openNow: "Open now",
@@ -91,7 +91,7 @@ export const PRINCIPLES: readonly (readonly ["eye" | "vault" | "wallet", string,
   [
     "eye",
     "The chain answers",
-    "A campaign opens only if a Solana account holds its answer; price campaigns read Pyth's price on-chain. No human picks the winner: the review window can confirm or void a result, never switch it.",
+    "A campaign opens only if a Solana account holds its answer; a price campaign reads its price account on-chain. No human picks the winner: the review window can confirm or void a result, never switch it.",
   ],
   [
     "vault",
@@ -105,16 +105,28 @@ export const PRINCIPLES: readonly (readonly ["eye" | "vault" | "wallet", string,
   ],
 ];
 
-/** A campaign's own rates, from the read API (`fee_bps`, `one_sided_fee_bps`, `creator_share_bps`); `null` unknown. */
-type Rates = { feeBps: number; oneSidedFeeBps: number; creatorShareBps: number } | null;
-
-/** The line under a slide's two sides, by how many sides have entries, in the campaign's own rates. */
-export const SLIDE_NOTE = {
-  empty: "No entries yet. If the pot stays one-sided, the first wallet gets its entry back in full.",
-  lone: (side: string, other: string, r: Rates) =>
-    `Only ${side} has entries so far. If ${other} stays empty, every entry is refunded: the first wallet in full, the others minus ${r ? pct(r.oneSidedFeeBps) : "a one-sided fee"}.`,
-  both: (creator: boolean, r: Rates) =>
-    `Estimates, not promises: what 1 SOL returns if that side wins, prize included, net of Brot's ${r ? `${pct(r.feeBps)} of` : "fee on"} the losing side${creator ? ` and the creator's ${r ? pct(r.creatorShareBps) : "share"}` : ""}. They change with every entry.`,
+/** A price campaign's slide (2026-11-13, the founder's design "2a"): the live chart and the latest entries. */
+export const LIVE = {
+  priceNow: (asset: string) => `${asset} price now`,
+  live: "LIVE",
+  yesIf: (above: boolean) => `YES if at or ${above ? "above" : "below"}`,
+  ranges: "Chart range",
+  chart: (asset: string) => `${asset}: the price the program reads over time, with the target`,
+  hint: "Ctrl + scroll to zoom",
+  help: "Ctrl and the mouse wheel zoom in and out; drag to move; double-click to see it all.",
+  reset: "Reset zoom",
+  noHistory: "No recorded prices for this range yet: the line grows as the price is read.",
+  entriesClose: "Entries close in",
+  deadline: "Deadline in",
+  over: "over",
+  openedBy: "Opened by",
+  account: "Account",
+  lastRead: "Last read",
+  whoReads: "Who reads it",
+  whoReadsValue: "Brot's service · anyone",
+  latest: "Latest entries",
+  all: (n: number) => `All ${n} ${n === 1 ? "baker" : "bakers"} →`,
+  none: "No entries yet. Be the first.",
 } as const;
 
 /** The toolbar: the five states and "Saved", the kinds, the sort, and the switch for unlisted campaigns. */

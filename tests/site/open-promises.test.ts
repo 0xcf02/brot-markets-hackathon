@@ -44,7 +44,7 @@ describe("the creation box keeps its promises", () => {
     expect([price.sentence, price.target, price.account.label]).toEqual([
       "BTC/USD reaches $93,733.57",
       "US$93,733.57",
-      "Pyth's BTC/USD price account",
+      "The BTC/USD price account",
     ]);
     const burn = reviewFacts({
       choice: { ...base, kind: ReaderKind.SupplyAtMost, metricAccount: MINT, target: 900_000n },

@@ -45,8 +45,8 @@ export const MC = {
         [
           "Put up the prize",
           t
-            ? `Opening costs ${t.price} in SOL at Pyth's price, by tier: Loaf, Batch or Bakery. ${t.prize} of it goes into the pot as a prize on neither side; Brot keeps the rest.`
-            : "Opening costs your tier's price in SOL at Pyth's price: Loaf, Batch or Bakery. The tier's prize share goes into the pot as a prize on neither side; Brot keeps the rest.",
+            ? `Opening costs ${t.price} in SOL at the SOL/USD price, by tier: Loaf, Batch or Bakery. ${t.prize} of it goes into the pot as a prize on neither side; Brot keeps the rest.`
+            : "Opening costs your tier's price in SOL at the SOL/USD price: Loaf, Batch or Bakery. The tier's prize share goes into the pot as a prize on neither side; Brot keeps the rest.",
         ],
         [
           "Bakers enter, you keep your share",
