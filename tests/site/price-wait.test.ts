@@ -63,9 +63,9 @@ describe("opening waits for the price", () => {
 
   test("the stale price's words: its age, the limit, the cadence, the page's re-check; other issues unchanged", () => {
     const stale = REFUSALS.SolUsdStale!;
-    expect(stale.tag).toBe("Waiting for Pyth's price");
+    expect(stale.tag).toBe("Waiting for the price");
     const generic = stale.text({ owner: "", kind: "", phrase: "" });
-    expect(generic).toStartWith("Pyth's SOL/USD price is older than the program accepts.");
+    expect(generic).toStartWith("The SOL/USD price is older than the program accepts.");
     expect(generic).toContain(DEVNET_PRICE_CADENCE);
     expect(generic).toContain("turns the button on by itself");
     const wait = solUsdWait(worldAt(234n));
@@ -102,7 +102,7 @@ describe("opening waits for the price: the credit's button", () => {
   const draft = { ...EMPTY_DRAFT, credit: true };
   const waiting = {
     draft,
-    issues: [{ place: "box", level: "block", text: "stale", tag: "Waiting for Pyth's price", refusal: "SolUsdStale" }],
+    issues: [{ place: "box", level: "block", text: "stale", tag: "Waiting for the price", refusal: "SolUsdStale" }],
     priceExponent: null,
     choice: null,
     args: null,
@@ -127,7 +127,7 @@ describe("opening waits for the price: the credit's button", () => {
 
   test("the preview and the phone bar keep the total and a button, leading to the credit's own", () => {
     for (const bar of [false, true]) {
-      expect(action(waiting, bar)).toContain("Waiting for Pyth&#x27;s price");
+      expect(action(waiting, bar)).toContain("Waiting for the price");
       expect(action(waiting, bar)).toContain("0.00756404 SOL");
       expect(action(ready, bar)).toContain(CREDIT.go);
     }

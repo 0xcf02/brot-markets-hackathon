@@ -31,7 +31,7 @@ export const SHEET = {
   closesEpoch: (epoch: string) => `Or when epoch ${epoch} starts, if that comes first.`,
   opening: (usd: string) => `Opening · ${usd}`,
   openingNote: (price: string, published: string, raw: string, exponent: number) =>
-    `At Pyth SOL/USD ${price}, its price minus its confidence band, published ${published} (raw ${raw}, exponent ${exponent})`,
+    `At SOL/USD ${price}, its price minus its confidence band, published ${published} (raw ${raw}, exponent ${exponent})`,
   openingFree: "Opening",
   free: "Free (team key)",
   freeNote: "No prize, no creator share",
@@ -78,7 +78,7 @@ export const DONE = {
     "Its page is ready now. The list of campaigns shows it a little later, unless the team unlists it after a report; it stays open on-chain either way.",
   go: "Go to the campaign",
   charged: (sol: string, price: string) =>
-    `Charged ${sol} SOL at Pyth SOL/USD ${price} (its price minus its confidence band), the price the program read.`,
+    `Charged ${sol} SOL at SOL/USD ${price} (its price minus its confidence band), the price the program read.`,
 } as const;
 
 export const ALREADY = {

@@ -1,10 +1,10 @@
 /**
  * Purpose: the words of the token search (Sprint 43 §7.4), in one place: the label, the help, the groups, the
  *          warning when several tokens print one ticker, the picked token's pools, and the prototype's own banner.
- *          Since 0.3.0, the live list's own words (LIVE): the search inside the pool-average opening. Since 0.4.0, the
- *          opening box's first search (ASSET) and the questions a picked asset can be asked (QUESTION).
- * Version: 0.4.0 (the box's first search; 0.3.0, the live list; 0.2.0, the tabs and the Pyth feeds)
- * Sprint:  43 (finding a token by its ticker), prototype
+ *          Since 0.3.0, the live list's own words (LIVE): the search inside the pool-average opening, and since 0.5.0
+ *          the burn's (its mint filled); the box's first search (ASSET, QUESTION, 0.4.0) went with it on 2026-11-13.
+ * Version: 0.5.0 (the burn's words, the first search's removed; 0.4.0, the box's first search; 0.3.0, the live list)
+ * Sprint:  43 (finding a token by its ticker), prototype; outside the roadmap, 2026-11-13
  */
 import { FLOOR_USD, usdShort } from "./model";
 import { NEW_DAYS, TRENDING_MIN_USD, type TabId } from "./tabs";
@@ -37,8 +37,11 @@ export const LIVE = {
   label: "Find the token",
   placeholder: "Search a ticker, or paste a mint or pool address",
   help: "Anyone can copy a ticker and a logo. Pick by the mint address, the token's only identity. Picking fills the pool below.",
+  helpMint:
+    "Anyone can copy a ticker and a logo. Pick by the mint address, the token's only identity. Picking fills the mint below, and the box checks that the program can read its supply.",
   loading: "Loading the tokens…",
   failed: "The token list could not be loaded. Paste the pool's address below.",
+  failedMint: "The token list could not be loaded. Paste the mint's address below.",
   closed: "Pool-average campaigns are not open yet: the list shows what could be opened once they are.",
   swaps24: (n: number) => (n === 1 ? "1 swap recorded in 24h" : `${n} swaps recorded in 24h`),
   shallowHead: "Can't be opened yet",
@@ -46,33 +49,6 @@ export const LIVE = {
     "Tokens whose pool recorded a swap in the last 24 hours, most first. Read from the pools' own records; a token's creator can swap with their own wallets to climb this list.",
   built: (minutes: number) => (minutes < 1 ? "List updated just now." : `List updated ${minutes} min ago.`),
 };
-
-/** The opening box's first search: the Pyth prices and the live list together, before any kind is picked. */
-export const ASSET = {
-  label: "Find the token or the price",
-  placeholder: "Search a ticker, or paste a mint or pool address",
-  help: "The Pyth prices the program reads, and the tokens with a Raydium pool it can read. Anyone can copy a ticker and a logo: pick a token by its mint address, its only identity.",
-  loading: "Loading the tokens… The Pyth prices are already listed.",
-  failed:
-    "The token list could not be loaded. The Pyth prices are listed, and a pool's address can still be pasted under Pool average.",
-  ask: (name: string) => `Ask about ${name}`,
-  change: "Change",
-  pyth: "Pyth price",
-};
-
-/** What can be asked of a picked asset: the kinds that read it, as one line each. */
-export const QUESTION = {
-  price: { title: "Its price touches a target", sub: "At any moment before the deadline, read from Pyth." },
-  close: { title: "Its price at the deadline", sub: "Above or below a target when the campaign ends, read from Pyth." },
-  average: {
-    title: "Its price",
-    sub: "Its average price in its own Raydium pool over the campaign's window (Pool average).",
-  },
-  burn: {
-    title: "Its supply falls",
-    sub: "Burned down to a target (Burn). Only a classic SPL token: the box checks it.",
-  },
-} as const;
 
 export const PICKED = {
   title: "The token",

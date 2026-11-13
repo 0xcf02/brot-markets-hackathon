@@ -1,0 +1,44 @@
+/* Purpose: the live price chart (app/features/price-chart, 2026-11-13): the founder's design "2a" from Claude Design in
+   its own colours, the `--lc-*` tokens of ../tokens.css: the blue line and its fading area, the YES zone, the grid, the
+   price axis's tags (the target's orange, the price now green or red), the bracket, the crosshair, the pulsing dot, and
+   the zoom's hint and "Reset" in a corner. Version: 0.1.0 · outside the roadmap, 2026-11-13 */
+@layer components {
+.pc { position: relative; flex: 1; min-height: 210px; margin: 0 -6px; overflow: hidden; border-radius: var(--r-sm);
+  cursor: crosshair; outline: none; touch-action: pan-y; }
+.pc:focus-visible { box-shadow: 0 0 0 2px var(--lc-line); }
+.pc.dragging { cursor: grabbing; }
+.pc.skel, .pc.pc-empty { min-height: 210px; }
+.pc-svg { position: absolute; inset: 0; display: block; font-family: var(--body); user-select: none; }
+.pc-fill-top { stop-color: var(--lc-line); stop-opacity: 0.28; } .pc-fill-end { stop-color: var(--lc-line); stop-opacity: 0; }
+.pc-zone { fill: var(--lc-zone); }
+.pc-grid { stroke: var(--lc-grid); stroke-width: 1; } .pc-axis { stroke: var(--lc-axis); stroke-width: 1; }
+.pc-tick { fill: var(--lc-tick); font-size: 11px; font-variant-numeric: tabular-nums; }
+.pc-line { fill: none; stroke: var(--lc-line); stroke-width: 2; stroke-linejoin: round; }
+.pc-target { stroke: var(--lc-target); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.pc-target-words { fill: var(--lc-target); font-size: 11px; font-weight: 700; }
+.pc-target-words.under { opacity: 0; } /* the crosshair's box takes that corner while the pointer is over the chart */
+.pc-now { stroke-width: 1; stroke-dasharray: 1 3; } .pc-now.up { stroke: var(--lc-up); } .pc-now.down { stroke: var(--lc-down); }
+.pc-bracket line, .pc-bracket path { fill: none; stroke: var(--lc-bracket); stroke-width: 1; }
+.pc-bracket rect { fill: var(--lc-label-bg); stroke: var(--lc-label-line); }
+.pc-bracket text { fill: var(--lc-text); font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pc-dot { stroke: var(--lc-dot-ring); stroke-width: 1.5; }
+.pc-dot.up, .pc-ping.up { fill: var(--lc-up); } .pc-dot.down, .pc-ping.down { fill: var(--lc-down); }
+.pc-ping { transform-box: fill-box; transform-origin: center; animation: pc-ping 1.1s ease-out forwards; }
+.pc-tag rect { fill: var(--lc-cross-tag); }
+.pc-tag text { fill: var(--lc-cross-ink); font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pc-tag.target rect { fill: var(--lc-target); } .pc-tag.target text { fill: var(--lc-target-ink); }
+.pc-tag.up rect { fill: var(--lc-up); } .pc-tag.down rect { fill: var(--lc-down); }
+.pc-cross line { stroke: var(--lc-cross); stroke-width: 1; stroke-dasharray: 3 3; }
+.pc-cross circle { fill: var(--lc-line); stroke: var(--lc-cross-ink); stroke-width: 1.5; }
+.pc-cross-time { fill: var(--lc-cross-tag); } .pc-cross-time-text { fill: var(--lc-cross-ink); font-size: 11px; font-weight: 600; }
+.pc-cross-box { fill: var(--lc-box); }
+.pc-cross-box-text { fill: var(--lc-text); font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+/* The zoom: its hint while the pointer is over the chart, then "Reset" once zoomed. */
+.pc-hint, .pc-reset { position: absolute; top: 12px; right: 74px; font-size: 11px; }
+.pc-hint { color: var(--lc-tick); opacity: 0; pointer-events: none; transition: opacity 0.2s var(--ease); }
+.pc:hover .pc-hint, .pc:focus-visible .pc-hint { opacity: 1; }
+.pc-reset { padding: 2px 8px; border: var(--bw) solid var(--lc-tab-line); border-radius: 4px; background: var(--lc-label-bg);
+  color: var(--lc-text); font-weight: 600; cursor: pointer; }
+@keyframes pc-ping { from { opacity: 0.7; transform: scale(1); } to { opacity: 0; transform: scale(3.2); } }
+@media (prefers-reduced-motion: reduce) { .pc-ping { animation: none; opacity: 0; } }
+}

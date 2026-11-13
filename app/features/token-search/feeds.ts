@@ -1,11 +1,12 @@
 /**
- * Purpose: the Pyth price feeds the token search offers beside the pools: in the prototype, the program's mainnet list
- *          (`MAINNET_FEEDS`, the tokens of the sample being mainnet's); in the opening box (`feedsFrom`), the cluster's
- *          list as the box has read it, with each price now. Without the redemption rates (`.RR`, a rate and not a
- *          price), each with its pair, a ticker to search by, and the example tags. The tags are not on-chain
- *          anywhere: who keeps them is the founders' decision, and these are only to fill the tabs.
- * Version: 0.2.0 (the opening box's feeds, gold under RWA; 0.1.0, the prototype)
- * Sprint:  43 (finding a token by its ticker)
+ * Purpose: the Pyth price feeds the token search offers beside the pools, in the prototype: the program's mainnet
+ *          list (`MAINNET_FEEDS`, the tokens of the sample being mainnet's), without the redemption rates (`.RR`, a
+ *          rate and not a price), each with its pair, a ticker to search by, and the example tags. The tags are not
+ *          on-chain anywhere: who keeps them is the founders' decision, and these are only to fill the tabs. The
+ *          opening box's own feeds (`feedsFrom`, 0.2.0) went with its first search on 2026-11-13: /open picks a price
+ *          from its feed tiles.
+ * Version: 0.3.0 (`feedsFrom` removed; 0.2.0, the opening box's feeds, gold under RWA; 0.1.0, the prototype)
+ * Sprint:  43 (finding a token by its ticker); outside the roadmap, 2026-11-13
  */
 import { MAINNET_FEEDS } from "@brot/sdk/read";
 
@@ -43,14 +44,4 @@ export function feedAssets(): Feed[] {
     const { pair, base, ticker } = parts(symbol);
     return { type: "feed", id, pair, ticker, tags: EXAMPLE_TAGS[base] ?? [] };
   });
-}
-
-/** The opening box's feeds (`hex`, the symbol as `feedLabel` prints it, the price now when read) as the search lists them. */
-export function feedsFrom(sources: readonly { hex: string; symbol: string; price?: number | null }[]): Feed[] {
-  return sources
-    .filter((f) => !f.symbol.endsWith(".RR"))
-    .map((f) => {
-      const { pair, base, ticker } = parts(f.symbol);
-      return { type: "feed", id: f.hex, pair, ticker, tags: EXAMPLE_TAGS[base] ?? [], price: f.price };
-    });
 }
