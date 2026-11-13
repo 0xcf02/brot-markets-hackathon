@@ -29,7 +29,12 @@ export function CampaignRoute(props: {
   unlisted: Unlisted | null;
 }) {
   const { publicKey } = useWallet();
-  const history = useClosedCampaign(campaignIdFrom(props.idParam), props.opening, props.opening !== null);
+  const history = useClosedCampaign(
+    campaignIdFrom(props.idParam),
+    props.opening,
+    props.opening !== null,
+    props.unlisted?.opensAt ?? null,
+  );
   if (props.opening !== null && history.status === "loading") {
     return (
       <div className="grid gap-3" aria-busy="true">
