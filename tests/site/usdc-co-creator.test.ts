@@ -1,11 +1,12 @@
 /**
  * Purpose: the site's USDC screens and the co-creator opening stay hidden while their switches are off (Sprint 37b):
  *          the creation box offers SOL alone and no co-creator fields, a stale draft is stopped, a USDC campaign's
- *          entry panel is replaced by a line, and with the switches on both show. Then the pure parts: an amount in
+ *          entry panel is replaced by a line, and with the switches on both show (each currency with its logo since
+ *          2026-11-13). Then the pure parts: an amount in
  *          USDC parsed and written back exactly, the KOL's split (70% by default, 0 to 10,000 bps), the co-creator link
  *          carried in the fragment and read back, the recorder off the co-creator's page, and a payout in the campaign's
  *          currency. Filter: `bun test tests/ -t "site in USDC and co-creators"`. Needs the SBF build.
- * Version: 0.0.1
+ * Version: 0.0.2 (the currencies' logos; 0.0.1, Sprint 37b)
  * Sprint:  37b (the site in USDC and the co-creator opening, switched off)
  *
  * The components are imported by a computed path, so the tests' typecheck does not follow them into the site's TSX.
@@ -110,6 +111,9 @@ describe("site in USDC and co-creators", () => {
     const choice = render(parts.CurrencyChoice, props);
     expect(choice).toContain('data-testid="currency-choice"');
     expect(choice).toContain("USDC");
+    // Each side with its coin's logo (2026-11-13, the founder on the live /open).
+    expect(choice).toContain('src="/img/tokens/sol.png"');
+    expect(choice).toContain('src="/img/tokens/usdc.png"');
     expect(render(parts.CoCreatorFields, props)).toContain('data-testid="co-creator-fields"');
     const kol = (await generateKeyPairSigner()).address;
     const draft = {
