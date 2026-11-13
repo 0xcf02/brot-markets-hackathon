@@ -1,10 +1,11 @@
 /**
  * Purpose: a price account's recorded updates for the site's live chart (2026-11-13), through the read route
- *          `/api/v1/feeds/:account/history`: the range ends at the indexer's chain time (or the last update without
- *          one), keeps the last update of each of 400 slices, oldest first, prices as strings in the feed's exponent;
- *          an account never recorded has no points, and a bad range, parameter or address is a JSON 400.
+ *          `/api/v1/feeds/:account/history`: the range ends at the later of the indexer's chain time and the last
+ *          update (a chain time hours behind the account does not cut the line), keeps the last update of each of 400
+ *          slices, oldest first, prices as strings in the feed's exponent; an account never recorded has no points,
+ *          and a bad range, parameter or address is a JSON 400.
  *          Filter: `bun test services/indexer -t "a price account's history"`.
- * Version: 0.1.0
+ * Version: 0.1.1 (the lagging chain time; 0.1.0, the route)
  * Sprint:  outside the roadmap, 2026-11-13
  */
 import { afterAll, describe, expect, test } from "bun:test";
@@ -12,7 +13,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { MAX_POINTS, RANGES } from "../src/api/feed-history";
+import { feedHistory, MAX_POINTS, RANGES } from "../src/api/feed-history";
 import { handle } from "../src/api/routes";
 import { openStore } from "../src/db/store";
 
@@ -60,6 +61,14 @@ describe("a price account's history", () => {
     // 30 days ask for more than was recorded: the 8 days there are, in 400 slices of 6,480 s.
     const month = (await get(`/api/v1/feeds/${FEED}/history?range=30d`)).body.points as unknown[];
     expect(month.length).toBe(Math.ceil((8 * 86_400) / (RANGES["30d"] / MAX_POINTS)));
+  });
+
+  test("a chain time hours behind the account does not cut the line; one ahead of it ends the range", () => {
+    // v5, 2026-11-13: no program event for ten hours, the account recorded all along.
+    const lagging = feedHistory(store, FEED, "24h", END - 36_000);
+    expect([lagging.to, lagging.points.at(-1)![0]]).toEqual([END, END]);
+    const ahead = feedHistory(store, FEED, "24h", END + 600);
+    expect([ahead.to, ahead.from, ahead.points.at(-1)![0]]).toEqual([END + 600, END + 600 - RANGES["24h"], END]);
   });
 
   test("7 days by default; an account never recorded has no points", async () => {
