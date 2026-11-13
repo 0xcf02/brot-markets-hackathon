@@ -9,7 +9,7 @@
  */
 import { Outcome, ReaderKind, type Campaign } from "@brot/sdk/read";
 
-import type { KindName } from "@/components/ui/kind-tile";
+import type { KindName } from "@/features/campaign-page/proof";
 import { KIND_NAME } from "@/features/campaigns/readings";
 import { figure, moneyOf, type Money } from "@/features/usdc/money";
 import type { CardInput } from "./card-layout";
