@@ -2,10 +2,12 @@
  * Purpose: blocks of the site rendered with its React on the server. The entry panel's sides: each button holds only
  *          "YES" or "NO", and the line under it (the chance, then the estimate per 1, or the refund while alone)
  *          describes it to screen readers. A card's sides: the word alone in the button, what 1 SOL returns under it,
- *          one link for both. A graduation campaign's proof details: the pool and the token's mint (its CA), each linked
- *          to the explorer and copied by its own button, while the title names the curve by its ticker. Filter:
+ *          one link for both. A card's pot starts with its coin's logo, and its asset's mark sits on it, IslandDAO's palm on a
+ *          check-in campaign (2026-11-13). A
+ *          graduation campaign's proof details: the pool and the token's mint (its CA), each linked to the explorer and
+ *          copied by its own button, while the title names the curve by its ticker. Filter:
  *          `bun test tests/ -t "panels render"`. Needs the SBF build.
- * Version: 0.1.1 (a card's sides)
+ * Version: 0.1.2 (the pot's coin and the asset's mark; 0.1.1, a card's sides)
  * Sprint:  the sixth kind's site, after 05
  *
  * The components are imported by a computed path, so the tests' typecheck does not follow them into the site's TSX
@@ -128,6 +130,20 @@ describe("panels render", () => {
     ]);
     expect(empty).not.toContain('class="side-est"');
     expect(empty).toContain("No entries yet");
+  });
+
+  test("a card's pot starts with its coin's logo; a price card carries its asset's mark, a stake pool's none", () => {
+    const card = (over: Partial<Campaign>) =>
+      render(CampaignCard, { card: toCard(listed(over), NOW), now: NOW, reading: null, saved: false });
+    const sol = card({});
+    expect(sol).toContain('<span class="card-pot" data-money="SOL"><img class="pot-coin" src="/img/tokens/sol.png"');
+    expect(sol).toMatch(/<span class="card-mark" aria-hidden="true"[^>]*><img src="\/img\/token-marks\/btc.webp"/);
+    expect(card({ currency: "Usdc" })).toContain('data-money="USDC"><img class="pot-coin" src="/img/tokens/usdc.png"');
+    expect(card({ kind: "StakePoolTvlAtLeast" })).not.toContain("card-mark");
+    // A check-in campaign: IslandDAO's palm, its light logo for the dark theme and its dark one for the light theme.
+    const checkins = card({ kind: "CheckinMirror" });
+    expect(checkins).toContain('<img class="on-dark" src="/img/islanddao/logo-light.webp"');
+    expect(checkins).toContain('<img class="on-light" src="/img/islanddao/logo-dark.webp"');
   });
 
   test("a graduation campaign's proof details: the pool and the token's mint, each linked and copied", async () => {
