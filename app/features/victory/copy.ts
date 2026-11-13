@@ -1,7 +1,9 @@
 /**
- * Purpose: the Victory Screen's texts, in one place: the dialog (hero, facts, campaign link), the share panel (formats,
- *          switches, actions and what each action did), the win notification and Baked's lines in the bubble.
- * Version: 0.1.0
+ * Purpose: the Victory Screen's texts, in one place, in the founder's redesign's words (2026-11-13): the dialog (hero,
+ *          receipt, campaign link), the share panel (formats, chips, actions and what each action did), the win
+ *          notification and Baked's lines in the bubble. The campaign link says "Price campaign", in the site's words
+ *          (`copy-vocabulary.test.ts`), where the design used a word the site never says.
+ * Version: 0.2.0 (the redesign's words; 0.1.0, the first screen)
  * Sprint:  outside the roadmap (the Victory Screen, Brioche card #100)
  */
 import type { Show } from "./card-layout";
@@ -10,17 +12,19 @@ export const LINES = ["called it. not bad.", "fine. you were right.", "the chain
 
 export const WIN = {
   title: "Your win",
+  paid: "Paid to your wallet",
   called: "You called it.",
+  yourEntry: (entered: string) => `your ${entered} entry`,
   whatYouPutIn: "what you put in",
   artAlt: (coin: string) => `Baked, the Brot mascot, in a sack of flour, handing out ${coin} coins to cheering little loaves`,
   putIn: "You put in",
-  on: "on",
-  cameBack: "Came back to you",
+  turbo: (v: string) => `Turbo ${v}`,
+  voucher: (v: string) => `voucher ${v}`,
+  cameBack: "Came back",
+  inclTurbo: (v: string) => `incl. Turbo ${v}`,
   pot: "The pot",
   won: (side: string, day: string) => `${side} won · ${day}`,
-  inclTurbo: (v: string) => `incl. Turbo ${v}`,
-  inclVoucher: (v: string) => `incl. voucher ${v}`,
-  campaignHint: "back to the campaign and its proof",
+  campaignHint: (kind: string) => `${kind} campaign · see how it settled`,
   see: "See your win",
   toastTitle: (net: string) => `You won ${net}`,
   toastText: (multiple: string, question: string) => `${multiple} what you put in · ${question}`,
@@ -33,37 +37,33 @@ export const SHARE = {
     { id: "wide", label: "For X" },
     { id: "square", label: "Square" },
   ],
-  legend: "On the image",
-  fixed: (multiple: string) => `The multiple (${multiple}) is always on it. Your wallet address never is.`,
-  switches: (money: string): { key: keyof Show; title: string; hint: string; solOnly?: boolean }[] => [
-    { key: "question", title: "Campaign question", hint: "The question and its result" },
-    { key: "amount", title: `Amount won in ${money}`, hint: "What came back minus what you put in" },
-    { key: "usd", title: "Value in US$", hint: "Display only, at the SOL price now", solOnly: true },
-    { key: "entry", title: "What you put in", hint: "Your entry, Turbo included" },
+  legend: "On the image — the multiple is always on it, your wallet address never is.",
+  chips: (): { key: keyof Show; label: string; solOnly?: boolean }[] => [
+    { key: "question", label: "Campaign question" },
+    { key: "amount", label: "Amount won" },
+    { key: "usd", label: "Value in US$", solOnly: true },
+    { key: "entry", label: "What you put in" },
   ],
   postText: "The post text",
   postX: "Post on X",
   save: "Save image",
   copyLink: "Copy link",
+  copied: "Copied ✓",
   preview: "Preview of the image",
-  drawing: "Drawing the image…",
   noImage: "This browser could not draw the image.",
   xHint: "The image is on your clipboard: paste it in the post.",
   xSaved: "The image was saved: attach it to the post.",
   shared: "Shared.",
-  linkCopied: "Link copied.",
   linkNotCopied: "The browser did not allow the copy.",
 };
 
-/** The X post: it follows the switches, so nothing hidden on the image is in the text. */
+/** The X post: it follows the chips, so nothing hidden on the image is in the text. */
 export function postText(
   card: { net: string; multiple: string; question: string; outcome: string },
   show: Show,
   url: string,
 ): string {
-  const won = show.amount ? `${card.net}, ${card.multiple} my entry` : `${card.multiple} my entry`;
-  const parts = [`Called it on Brot Markets: ${won}.`];
-  if (show.question) parts.push(`"${card.question}" ${card.outcome}.`);
-  parts.push(url);
-  return parts.join("\n\n");
+  const amount = show.amount ? ` (${card.net})` : "";
+  const on = show.question ? ` on “${card.question}” ${card.outcome}` : "";
+  return `Called it on Brot Markets — ${card.multiple} my entry${amount}${on}.\nSettled by the chain, not by an opinion.\n${url}`;
 }
