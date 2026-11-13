@@ -5,8 +5,9 @@
  *          received are exact to the lamport; estimates say so.
  *          Since Sprint 34 the Turbo rows: what was paid on top, and the Turbo part of what reached the baker; and the
  *          part a voucher paid, which was never the baker's. Since Sprint 43 a graduation row's token under its
- *          sentence (TokenLabel: icon, ticker, mint).
- * Version: 0.2.2 (Sprint 43: the token's label; 0.2.1, Sprint 34's review: the voucher's part; 0.2.0, the Turbo rows)
+ *          sentence (TokenLabel: icon, ticker, mint). On a paid win, "See your win": the campaign's page with the
+ *          Victory Screen open.
+ * Version: 0.2.3 (the Victory Screen's link; 0.2.2, Sprint 43: the token's label; 0.2.1, the voucher's part)
  * Sprint:  12 (site: my entries and campaign states); 34; 43
  */
 "use client";
@@ -22,6 +23,8 @@ import { TURBO } from "@/features/entry/copy-turbo";
 import { exactSol, OPENER, WAITING, YOURS } from "@/features/campaign-page/copy-states";
 import type { YourPayout } from "@/features/campaign-page/states";
 import { TokenLabel } from "@/features/tokens/token-label";
+import { WIN } from "@/features/victory/copy";
+import { winOfRow } from "@/features/victory/model";
 import { MINE } from "./copy";
 import type { Row } from "./model";
 import { totalOf } from "./received";
@@ -97,6 +100,11 @@ export function EntryRow({ row: given, onChange }: { row: Row; onChange: () => v
         </p>
       ) : null}
       {payout ? <p className="m-0 text-sm tabular-nums">{payout}</p> : null}
+      {row.id && winOfRow(row.sides, row.received) ? (
+        <Link href={`/c/${row.id}?win=1`} className="inline-block text-sm font-semibold text-accent-soft hover:underline">
+          {WIN.see} →
+        </Link>
+      ) : null}
       {row.received.turbo > 0n ? (
         <p className="m-0 text-xs text-muted tabular-nums" data-row="turbo-back">
           {TURBO.rowBack(exactOf(row.received.turbo, row.money), row.money)}

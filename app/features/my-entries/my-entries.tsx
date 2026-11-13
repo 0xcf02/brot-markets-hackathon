@@ -5,8 +5,8 @@
  *          Everything is read from the chain in the browser; the read API only lists which campaigns exist now. A
  *          graduation campaign's row names its curve by its token's ticker (curve-names.tsx). Under the intro, the way
  *          to "My campaigns", which shares this page's reads and its named rows (`useNamedRows`), each with its token
- *          since Sprint 43 (icon, ticker, mint).
- * Version: 0.1.4 (Sprint 43: the rows' tokens; 0.1.3, the fast first read; 0.1.2, the way to My campaigns)
+ *          since Sprint 43 (icon, ticker, mint). The win notification for a paid win not yet seen (features/victory).
+ * Version: 0.1.5 (the Victory Screen's notification; 0.1.4, Sprint 43: the rows' tokens; 0.1.3, the fast first read)
  * Sprint:  12 (site: my entries and campaign states); the sixth kind's site; 43
  */
 "use client";
@@ -22,6 +22,7 @@ import { exactSol } from "@/features/campaign-page/copy-states";
 import { usdcText } from "@/features/usdc/money";
 import { TOKEN_KINDS, useCurveTokens } from "@/features/campaigns/curve-names";
 import { sentenceOf } from "@/features/campaigns/sentence";
+import { WinNotices } from "@/features/victory/win-notices";
 import { MINE } from "./copy";
 import { EntryRow } from "./entry-row";
 import type { Row } from "./model";
@@ -162,6 +163,7 @@ export function MyEntries() {
           ))}
         </ul>
       )}
+      <WinNotices rows={rows} wallet={wallet} />
       <div className="flex flex-wrap items-center gap-3 text-xs text-muted">
         {state.historyRead ? <span>{history.before ? MINE.coverage(read) : MINE.complete(read)}</span> : null}
         {state.historyRead && history.before ? (

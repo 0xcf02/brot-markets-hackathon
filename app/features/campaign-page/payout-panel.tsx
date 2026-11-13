@@ -4,8 +4,8 @@
  *          once final, or "Received" from its `EntrySettled` event once the program closed the Entry; and, for the
  *          wallet that opened the campaign, its creator share (with "Receive" only when the share is reserved below
  *          the rent minimum, the one claim on the site) and the prize returned. Amounts are the SDK's mirror of the
- *          program; nothing here computes money.
- * Version: 0.2.1 (Sprint 37b: the campaign's currency, a USDC escrow; 0.2.0, Sprint 12)
+ *          program; nothing here computes money. On a paid win, the way into the Victory Screen (features/victory).
+ * Version: 0.3.0 (the Victory Screen: the settlement read with the joins; 0.2.1, Sprint 37b: the campaign's currency)
  * Sprint:  12 (site: my entries and campaign states)
  */
 "use client";
@@ -19,31 +19,12 @@ import { ClaimButton } from "@/features/claim/claim-button";
 import { exactOf, figure, moneyOf, type Money } from "@/features/usdc/money";
 import { UsdcOwedLines } from "@/features/usdc/escrow-lines";
 import { OPEN_ACCOUNT } from "@/features/usdc/copy-usdc";
-import { readEntrySettlement } from "@/features/my-entries/history";
+import { isWin } from "@/features/victory/model";
+import { useEntryWin } from "@/features/victory/use-win";
+import { WinBox } from "@/features/victory/win-box";
 import { exactSol, OPENER, WAITING, YOURS } from "./copy-states";
 import type { PageData } from "./load";
-import { openerViewOf, pageStateOf, yourPayoutOf, type StateView, type YourPayout } from "./states";
-
-/** The wallet's `EntrySettled` amount once the Entry is gone, and whether its Entry address has any history. */
-function useSettlement(data: PageData, wallet: string | null, state: StateView, round: number) {
-  const [found, setFound] = useState<{ amount: bigint | null; touched: boolean }>({ amount: null, touched: false });
-  const look = wallet !== null && data.mine === null && (state.kind === "paid" || state.kind === "void");
-  useEffect(() => {
-    if (!look || !wallet) return;
-    let live = true;
-    readEntrySettlement(rpc, data.address, wallet)
-      // What reached the baker: the pot's payout and the Turbo's (Sprint 34).
-      .then((r) => {
-        const amount = r.event ? r.event.data.amount + r.event.data.turboAmount : null;
-        if (live) setFound({ amount, touched: r.touched });
-      })
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, [look, wallet, data.address, round]);
-  return look ? found : { amount: null, touched: false };
-}
+import { openerViewOf, pageStateOf, yourPayoutOf, type YourPayout } from "./states";
 
 function PayoutLine({ payout, money }: { payout: YourPayout; money: Money }) {
   const sol4 = (v: bigint) => figure(v, money);
@@ -136,18 +117,22 @@ function OpenerLines({ data, onChange }: { data: PageData; onChange: () => void 
   );
 }
 
-export function PayoutPanel(props: { data: PageData; wallet: string | null; round: number; onChange: () => void }) {
+type PanelProps = { data: PageData; wallet: string | null; round: number; onChange: () => void; question: string };
+
+export function PayoutPanel(props: PanelProps) {
   const { data, wallet } = props;
   const state = pageStateOf(data.campaign, data.view, data.chain);
-  const settled = useSettlement(data, wallet, state, props.round);
+  // What reached the baker once the Entry is gone (the pot's payout and the Turbo's), and what went in.
+  const settled = useEntryWin(data, wallet, state, props.round);
   const mine = data.mine && data.mine.amountYes + data.mine.amountNo > 0n ? data.mine : null;
   const payout = yourPayoutOf({
     campaign: data.campaign,
     state,
     mine,
-    settled: settled.amount,
+    settled: settled.received,
     entered: settled.touched,
   });
+  const won = payout.kind === "received" && wallet !== null && settled.win !== null && isWin(settled.win);
   const isCreator = wallet !== null && wallet === data.campaign.creator;
   // Sprint 37b: a co-creator (path B) has a part of the creator share too, which may be held in its escrow.
   const isCoCreator = wallet !== null && wallet === data.campaign.coCreator;
@@ -175,6 +160,9 @@ export function PayoutPanel(props: { data: PageData; wallet: string | null; roun
       <div className="space-y-1 text-sm">
         <PayoutLine payout={payout} money={money} />
       </div>
+      {won && wallet && settled.win ? (
+        <WinBox data={data} wallet={wallet} win={settled.win} question={props.question} />
+      ) : null}
       {isCreator ? <OpenerLines data={data} onChange={props.onChange} /> : null}
       {money === "USDC" ? (
         <UsdcOwedLines campaign={data.address} wallet={wallet} owed round={props.round} onSent={props.onChange} />

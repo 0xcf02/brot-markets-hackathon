@@ -19,6 +19,8 @@
 @import "../styles/ui/token.css";
 @import "../styles/ui/token-search.css";
 @import "../styles/ui/additions.css";
+/* The Victory Screen (features/victory): the win box, the dialog's hero and facts, the share panel. */
+@import "../styles/ui/victory.css";
 /* One campaign page's event theme (IslandDAO V5's final day); inert on every other page. */
 @import "../styles/ui/event-islanddao.css";
 
