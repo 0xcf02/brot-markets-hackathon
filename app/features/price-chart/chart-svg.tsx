@@ -2,10 +2,11 @@
  * Purpose: the live price chart's drawing (2026-11-13, the founder's design "2a" from Claude Design, in its colours):
  *          the YES zone, the grid, the price axis on the right and the times under the line, the line with its fading
  *          area, the target as a dashed line with its tag and words, the price now as a dotted line with its tag (green
- *          when it rose, red when it fell) and a pulsing dot, the bracket from the price to the target with the
- *          distance, and on hover the crosshair: both lines, the point, its price and time and how far it was from the
- *          target. Every colour is a `--lc-*` token of price-chart.css. Draws only; price-chart.tsx measures and moves.
- * Version: 0.1.0
+ *          when it rose, red when it fell) and a dot that blinks and sends two radar rings at each update (`pulse`), the
+ *          bracket from the price to the target with the distance, and on hover the crosshair: both lines, the point,
+ *          its price and time and how far it was from the target. Every colour is a `--lc-*` token of price-chart.css.
+ *          Draws only; price-chart.tsx measures and moves.
+ * Version: 0.1.1 (the radar at each update; 0.1.0, the design "2a")
  * Sprint:  outside the roadmap, 2026-11-13
  */
 import type { Point } from "./history";
@@ -35,6 +36,8 @@ type Props = {
   above: boolean;
   now: Point | null;
   up: boolean;
+  /** Counts the price's updates: a new count draws the dot afresh, so its blink and rings play again. */
+  pulse: number;
   hover: { x: number; y: number } | null;
   hoverPoint: Point | null;
   gradient: string;
@@ -51,7 +54,7 @@ function Tag({ geo, y, text, kind }: { geo: Geo; y: number; text: string; kind: 
   );
 }
 
-export function ChartSvg({ geo, line, target, above, now, up, hover, hoverPoint, gradient }: Props) {
+export function ChartSvg({ geo, line, target, above, now, up, pulse, hover, hoverPoint, gradient }: Props) {
   const { R, top, bot, x, y, axis, view, usd, decimals } = geo;
   // As the design prints them: the axis and its tags bare, "$" only on the bracket and the crosshair's price.
   const tick = (v: number) => priceLabel(v, decimals, false);
@@ -120,8 +123,11 @@ export function ChartSvg({ geo, line, target, above, now, up, hover, hoverPoint,
               </text>
             </g>
           ) : null}
-          <circle key={`ping${now.v}`} className={`pc-ping ${up ? "up" : "down"}`} cx={x(now.t)} cy={py} r={4} />
-          <circle className={`pc-dot ${up ? "up" : "down"}`} cx={x(now.t)} cy={py} r={4} />
+          <g key={`pulse${pulse}`} className={`pc-pulse ${up ? "up" : "down"}`}>
+            <circle className="pc-ping" cx={x(now.t)} cy={py} r={4} />
+            <circle className="pc-ping late" cx={x(now.t)} cy={py} r={4} />
+            <circle className="pc-dot" cx={x(now.t)} cy={py} r={4} />
+          </g>
         </>
       ) : null}
       <Tag geo={geo} y={ty} text={price(target)} kind="target" />

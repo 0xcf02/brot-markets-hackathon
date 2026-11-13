@@ -1,8 +1,10 @@
 /* Purpose: a price campaign's slide on the home page (app/features/home/home-live.tsx and home-entries.tsx,
    2026-11-13): the founder's design "2a" from Claude Design in its own colours, the `--lc-*` tokens of ../tokens.css:
    the price now with its blinking "LIVE", the target, the range tabs, the countdowns and facts in two columns, the
-   "Latest entries" box with each row's YES or NO chip, and the pot in the accent. The chart is ui/price-chart.css.
-   Version: 0.3.0 (the chips back, at Ronaldo's word; 0.2.0, a larger pot) · outside the roadmap, 2026-11-13 */
+   "Latest entries" box with each row's YES or NO chip, and the pot in the accent. At each update of the price, the
+   price flashes green when it rose and red when it fell, and the "LIVE" dot sends a radar ring. The chart is
+   ui/price-chart.css.
+   Version: 0.4.0 (the flash and the ring at each update; 0.3.0, the chips back) · outside the roadmap, 2026-11-13 */
 @layer components {
 .home-live { gap: 12px; }
 .hl-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
@@ -10,8 +12,13 @@
 .hl-head > .hl-goal { align-items: flex-end; text-align: right; }
 .hl-cap { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; color: var(--lc-soft); font-size: 13px; }
 .hl-live { display: inline-flex; align-items: center; gap: 4px; color: var(--lc-live-ink); font-size: 11px; font-weight: 700; }
-.hl-live i { width: 6px; height: 6px; border-radius: 50%; background: var(--lc-live); animation: hl-blink 2s ease-in-out infinite; }
-.hl-price { font: 700 clamp(30px, 2.6vw, 40px)/1 var(--display); animation: hl-flash 0.9s ease-out; }
+/* The dot blinks on its own; its ring (`b`, drawn afresh at each update) grows and fades like a radar's. */
+.hl-dot { position: relative; width: 6px; height: 6px; }
+.hl-dot i, .hl-dot b { position: absolute; inset: 0; border-radius: 50%; background: var(--lc-live); }
+.hl-dot i { animation: hl-blink 2s ease-in-out infinite; }
+.hl-dot b { opacity: 0; animation: hl-ring 1.1s ease-out; }
+.hl-price { font: 700 clamp(30px, 2.6vw, 40px)/1 var(--display); }
+.hl-price.up { animation: hl-up 0.9s ease-out; } .hl-price.down { animation: hl-down 0.9s ease-out; }
 .hl-goal b { font: 700 clamp(24px, 2vw, 32px)/1 var(--display); }
 .hl-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 12px; }
 .hl-row .home-ifnow { flex: 1 1 14em; min-width: 0; font-size: 13.5px; color: var(--text); }
@@ -45,6 +52,8 @@
 .hl-none { margin: 0; padding: 8px 0 4px; border-top: var(--bw) solid var(--lc-row-line); color: var(--lc-muted); font-size: 12.5px; }
 .home-pot.accent { font-size: 14px; } .home-pot.accent b { margin-right: 4px; color: var(--lc-accent); font: 700 36px/1 var(--display); }
 @keyframes hl-blink { 50% { opacity: 0.35; } }
-@keyframes hl-flash { from { color: var(--lc-live-ink); } }
-@media (prefers-reduced-motion: reduce) { .hl-live i, .hl-price { animation: none; } }
+@keyframes hl-ring { from { opacity: 0.75; transform: scale(1); } to { opacity: 0; transform: scale(3.4); } }
+@keyframes hl-up { from { color: var(--lc-up); } }
+@keyframes hl-down { from { color: var(--lc-down); } }
+@media (prefers-reduced-motion: reduce) { .hl-dot i, .hl-dot b, .hl-price.up, .hl-price.down { animation: none; } }
 }

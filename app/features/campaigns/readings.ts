@@ -5,9 +5,10 @@
  *          on a price campaign, as the program reads it) and the distance in percent for a price. Pure: the fetch is
  *          use-readings.ts. A stake pool shows its total now, not the measured epoch's snapshot, and a validator's
  *          stake shows none (it is a syscall in the measured epoch, not account bytes), as the campaign page does. A
- *          graduation campaign shows the SOL its curve raised, YES once the curve completed in time.
- * Version: 0.2.0 (the sixth kind, a Meteora DBC curve)
- * Sprint:  10 (campaign list), in the UI overhaul; the sixth kind's site
+ *          graduation campaign shows the SOL its curve raised, YES once the curve completed in time. A price carries
+ *          its publish time, so the home slide knows a later read from a repeated one.
+ * Version: 0.2.1 (a price's publish time; 0.2.0, the sixth kind, a Meteora DBC curve)
+ * Sprint:  10 (campaign list), in the UI overhaul; the sixth kind's site; outside the roadmap, 2026-11-13
  */
 import {
   bandCrossesTarget,
@@ -43,6 +44,8 @@ export type Reading = {
   exponent: number;
   /** What the program would read now, or null when a read now decides nothing (a pool before its epoch). */
   ifReadNow: "YES" | "NO" | null;
+  /** A price's publish time (Unix seconds), so a later read is known to be a later update (home live-price.ts). */
+  at?: number;
 };
 
 export const kindName = (card: Pick<Card, "kind">): KindName => KIND_NAME[card.kind] ?? "price";
@@ -65,13 +68,14 @@ export function readingOf(card: Card, account: FetchedAccount | null): Reading |
       case "price": {
         const r = readPriceUpdate(account.owner, account.data, card.feedId);
         const direction = card.direction === "Below" ? Direction.Below : Direction.Above;
-        return { value: r.price, exponent: r.exponent, ifReadNow: verdict(bandCrossesTarget(r, direction, target)) };
+        const ifReadNow = verdict(bandCrossesTarget(r, direction, target));
+        return { value: r.price, exponent: r.exponent, ifReadNow, at: Number(r.publishTime) };
       }
       case "close": {
         // Decided by the price itself at the deadline: "if it closed now".
         const r = readPriceUpdate(account.owner, account.data, card.feedId);
         const yes = card.direction === "Below" ? r.price <= target : r.price >= target;
-        return { value: r.price, exponent: r.exponent, ifReadNow: verdict(yes) };
+        return { value: r.price, exponent: r.exponent, ifReadNow: verdict(yes), at: Number(r.publishTime) };
       }
       case "burn": {
         const supply = readMint(account.owner, account.data).supply;

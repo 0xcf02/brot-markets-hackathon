@@ -3,14 +3,16 @@
  *          out-of-order one draws nothing), the price read now as the line's tip only when newer, the price axis that
  *          always holds the target and rounds to steps, the decimals and labels, the zoom that stays inside the
  *          recorded span and no narrower than 15 minutes around the pointer, the pan, the points in view and the one
- *          nearest the pointer; and the slide's countdown as the design writes it.
+ *          nearest the pointer; and the slide's countdown as the design writes it. Since 0.2.0, the slide's live price:
+ *          each later update by publish time moves it (up, down or flat) and joins the line's tip, an older, repeated
+ *          or missing read changes nothing, and the tip keeps only the updates after the last recorded one.
  *          Filter: `bun test tests/ -t "the live price chart"`.
- * Version: 0.1.0
+ * Version: 0.2.0 (the live price update by update; 0.1.0, the chart)
  * Sprint:  outside the roadmap, 2026-11-13
  */
 import { describe, expect, test } from "bun:test";
 
-import { fetchHistory, parseHistory, withLive } from "../../app/features/price-chart/history";
+import { fetchHistory, parseHistory, withLive, withTicks } from "../../app/features/price-chart/history";
 import {
   decimalsFor,
   inView,
@@ -101,6 +103,35 @@ describe("the live price chart", () => {
     expect(inView(points, { from: 15, to: 25 }).map((p) => p.t)).toEqual([10, 20, 30]);
     expect(inView(points, { from: 50, to: 60 }).map((p) => p.t)).toEqual([40]);
     expect([nearest(points, 14)?.t, nearest(points, 16)?.t, nearest([], 1)]).toEqual([10, 20, null]);
+  });
+
+  test("the live price moves only at a later update, and its updates become the line's tip", async () => {
+    const { see, NOTHING_YET, MAX_TICKS } = await import(site("features/home/live-price.ts"));
+    const at = (t: number, value: bigint) => ({ value, exponent: -8, ifReadNow: "NO" as const, at: t });
+    const first = see(NOTHING_YET, at(100, 8_000_000_000n));
+    expect([first.move, first.seq, first.ticks]).toEqual([null, 0, [{ t: 100, v: 80 }]]);
+    const up = see(first, at(125, 8_010_000_000n));
+    expect([up.move, up.seq, up.ticks.map((p: { t: number }) => p.t)]).toEqual(["up", 1, [100, 125]]);
+    const down = see(up, at(150, 7_990_000_000n));
+    expect([down.move, down.seq, down.reading?.value]).toEqual(["down", 2, 7_990_000_000n]);
+    expect(see(down, at(175, 7_990_000_000n)).move).toBe("flat");
+    // The page's 30 s read arriving after the slide's own: older or the same update, nothing moves.
+    expect(see(down, at(150, 7_990_000_000n))).toBe(down);
+    expect(see(down, at(125, 8_010_000_000n))).toBe(down);
+    expect(see(down, undefined)).toBe(down);
+    expect(see(down, null)).toBe(down);
+    expect(see(NOTHING_YET, null).reading).toBeNull();
+    let long = first;
+    for (let k = 1; k <= MAX_TICKS + 5; k++) long = see(long, at(100 + k * 25, 8_000_000_000n + BigInt(k)));
+    expect([long.ticks.length, long.ticks.at(-1)?.t]).toEqual([MAX_TICKS, 100 + (MAX_TICKS + 5) * 25]);
+    // The tip: only the updates after the last recorded point; with no record, all of them.
+    const recorded = [
+      { t: 90, v: 79 },
+      { t: 125, v: 80.1 },
+    ];
+    expect(withTicks(recorded, up.ticks).map((p) => p.t)).toEqual([90, 125]);
+    expect(withTicks(recorded, down.ticks).map((p) => p.t)).toEqual([90, 125, 150]);
+    expect(withTicks([], down.ticks).map((p) => p.t)).toEqual([100, 125, 150]);
   });
 
   test("the countdown as the design writes it, and nothing once it passed", async () => {
