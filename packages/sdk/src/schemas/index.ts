@@ -7,7 +7,8 @@
  *          team panel's private answers (admin-panel.ts) and the house schedule (house-schedule.ts, Sprint 33). A
  *          separate entry point from `read` and `tx`, which stay free of zod so they bundle with React Native's
  *          default Babel preset.
- * Version: 0.2.0 (admin-panel.ts, house-schedule.ts; 0.1.9, crumbs.ts; 0.1.8, indexer-openings.ts, read-api-v5.ts)
+ *          The closed campaigns' history (indexer-closed.ts) was added on 2026-11-12.
+ * Version: 0.2.1 (indexer-closed.ts; 0.2.0, admin-panel.ts, house-schedule.ts; 0.1.9, crumbs.ts; 0.1.8, indexer-openings.ts, read-api-v5.ts)
  * Sprint:  05 (SDK); 12 (void-log.ts); 08 (account-names.ts, indexer.ts, partners.ts, content.ts, read-api.ts); the
  *          admin panel (admin.ts); 31 (indexer-openings.ts, read-api-v5.ts); 32 (crumbs.ts); 33 (admin-panel.ts,
  *          house-schedule.ts)
@@ -19,6 +20,7 @@ export * from "./content";
 export * from "./crumbs";
 export * from "./house-schedule";
 export * from "./indexer";
+export * from "./indexer-closed";
 export * from "./indexer-usdc";
 export * from "./indexer-openings";
 export * from "./open-campaign";

@@ -43,7 +43,7 @@ import type { Proof } from "./proof";
 import { RuleLine } from "./rule-line";
 
 /** The question, with an event theme's last words set in the event's colour when it ends with them. */
-function titleOf(sentence: string, id: bigint) {
+export function titleOf(sentence: string, id: bigint) {
   const theme = eventThemeOf(id);
   const parts = theme ? accentParts(sentence, theme.accent) : null;
   if (!parts) return sentence;
