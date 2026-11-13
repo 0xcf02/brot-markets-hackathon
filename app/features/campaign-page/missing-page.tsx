@@ -29,8 +29,11 @@ export function MissingCampaign(a: {
   wallet: string | null;
   unlisted?: Unlisted | null;
 }) {
-  const history = useClosedCampaign(a.id, null);
+  const history = useClosedCampaign(a.id, null, true, a.unlisted?.opensAt ?? null);
   // While the history loads, the page shows what it showed before (the notice below), so nothing flashes blank.
+  // A closed campaign the team unlisted is shown as an id that names nothing: not even that it closed (2026-11-13).
+  // An id the team unlisted says nothing while the history loads either.
+  const closed = a.closed && history.status !== "hidden" && !(a.unlisted && history.status === "loading");
   if (history.status === "found") {
     return (
       <ClosedCampaignPage
@@ -43,7 +46,7 @@ export function MissingCampaign(a: {
     );
   }
   const failed = history.status === "error" ? <p className="mt-2">{CLOSED.historyFailed}</p> : null;
-  if (!a.closed) {
+  if (!closed) {
     return (
       <EmptyState title={PAGE.notFound}>
         {PAGE.notFoundText(a.idParam)}

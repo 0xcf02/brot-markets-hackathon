@@ -4,13 +4,15 @@
  *          live list's own `Campaign` (so the card model, its title, its state line and its chip are the live ones, not a
  *          second copy), `closedCards` makes the cards: dropping a closed campaign the live list still shows (the two
  *          reads are a moment apart), keeping its opening (a closed address can carry a new campaign, so a card is one
- *          opening) and giving each a "Saved" key that never mixes two openings of an address.
- * Version: 0.1.0
+ *          opening) and giving each a "Saved" key that never mixes two openings of an address. `withoutUnlisted` drops
+ *          the closed campaigns the team unlisted, for good (2026-11-13).
+ * Version: 0.2.0
  * Sprint:  10 (site: campaign list); the closed campaigns' history
  */
 import type { ClosedCampaign } from "@brot/sdk/schemas";
 
 import type { Campaign } from "@/lib/api-client";
+import { cardKey } from "./card-key";
 import { toCard, type Card } from "./model";
 
 const DIRECTIONS = ["Above", "Below"] as const;
@@ -35,6 +37,15 @@ export const closedCard = (i: ClosedCampaign, nowUnix: bigint): Card => ({
   ...toCard(closedToCampaign(i), nowUnix),
   opening: i.opening,
 });
+
+/**
+ * A closed campaign the team unlisted is never listed (founder, 2026-11-13): not by default and not with the "show
+ * unlisted" switch, which reaches only the live ones. The team's unlisting binds an id to one opening time, as `cardKey`.
+ */
+export function withoutUnlisted(cards: readonly Card[], unlisted: readonly { id: string; opensAt: string }[]): Card[] {
+  const hidden = new Set(unlisted.map((u) => `${u.id}@${u.opensAt}`));
+  return cards.filter((c) => !hidden.has(cardKey(c)));
+}
 
 /**
  * The closed cards, newest close first as the route gave them. A closed campaign whose address and opening time a live

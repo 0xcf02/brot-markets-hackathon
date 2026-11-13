@@ -5,8 +5,8 @@
  *          unlisted after a report (C-10) counts as unlisted everywhere, and only listed campaigns that take entries
  *          lead the carousel, in ranking order. Since 2026-11-12 the closed campaigns (paid and voided, whose accounts are
  *          gone) join the toolbar's list under the same rules, and only there: the carousel, the side boxes and the
- *          live readings stay with the live campaigns.
- * Version: 0.2.0
+ *          live readings stay with the live campaigns; a closed one the team unlisted is not listed at all, switch or not.
+ * Version: 0.2.1
  * Sprint:  10 (campaign list), in the UI overhaul; the closed campaigns' history
  */
 "use client";
@@ -17,6 +17,7 @@ import { AlertTriangle } from "lucide-react";
 import { arrange, DEFAULT_FILTERS } from "@/features/campaigns/arrange";
 import { cardKey } from "@/features/campaigns/card-key";
 import { CampaignList } from "@/features/campaigns/campaign-list";
+import { withoutUnlisted } from "@/features/campaigns/closed";
 import { getSaved, subscribeSaved, toggleSaved } from "@/features/campaigns/saved";
 import { useCampaigns } from "@/features/campaigns/use-campaigns";
 import { useReadings } from "@/features/campaigns/use-readings";
@@ -34,12 +35,13 @@ const NONE: readonly Card[] = [];
 export function HomePage({ unlisted }: { unlisted: readonly { id: string; opensAt: string }[] }) {
   const loaded = useCampaigns();
   const saved = useSyncExternalStore(subscribeSaved, getSaved, serverSaved);
-  // The team's unlisting binds an id to one opening time, so it reaches a closed card the same way (card-key.ts).
+  // The team's unlisting binds an id to one opening time (card-key.ts): a live card is marked unlisted (the switch shows
+  // it), a closed one is dropped for good, switch or not.
   const [cards, closed] = useMemo(() => {
     if (loaded.status !== "ready") return [NONE, NONE] as const;
     const hidden = new Set(unlisted.map((u) => `${u.id}@${u.opensAt}`));
     const mark = (c: Card) => (hidden.has(cardKey(c)) ? { ...c, listed: false } : c);
-    return [loaded.cards.map(mark), loaded.closed.map(mark)] as const;
+    return [loaded.cards.map(mark), withoutUnlisted(loaded.closed, unlisted)] as const;
   }, [loaded, unlisted]);
   const listCards = useMemo(() => [...cards, ...closed], [cards, closed]);
   const now = loaded.status === "ready" ? loaded.chainTime : 0n;
