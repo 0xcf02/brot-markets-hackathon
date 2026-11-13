@@ -5,15 +5,18 @@
  *          12 it also passes the team's void notes, read here on the server from content/void-log/; since Sprint 13,
  *          whether the team unlisted this campaign after a report (content/unlisted.json, C-10), shown only when the
  *          entry's opening time is this campaign's. Either file failing to read never takes the page down. A campaign
- *          with an event theme (event-theme.ts, by id) gets the event's frame and its own link preview.
- * Version: 0.5.0
- * Sprint:  11 (site: campaign page and entry); 12; 13; the IslandDAO theme (2026-11-10)
+ *          with an event theme (event-theme.ts, by id) gets the event's frame and its own link preview. Since 2026-11-12
+ *          a link may name a closed campaign of the id (`?opening=<n>`, as a closed card links it): the route then shows
+ *          that campaign's history (campaign-route.tsx).
+ * Version: 0.6.0
+ * Sprint:  11 (site: campaign page and entry); 12; 13; the IslandDAO theme (2026-11-10); the closed campaigns' history
  */
 import type { Metadata } from "next";
 
-import { CampaignPage } from "@/features/campaign-page/campaign-page";
+import { CampaignRoute } from "@/features/campaign-page/campaign-route";
 import { EventIsland } from "@/features/campaign-page/event-island";
 import { eventThemeOf } from "@/features/campaign-page/event-theme";
+import { openingParam } from "@/features/campaign-page/closed-pick";
 import type { VoidNote } from "@/features/campaign-page/void-note";
 import type { Prefill } from "@/features/entry/entry-panel";
 import { loadVoidLog } from "@/features/record/load-void-log";
@@ -70,6 +73,9 @@ export default async function Page(props: PageProps<"/c/[id]">) {
   );
   const unlisted = readOr("the unlisted list", null, () => loadUnlisted().find((u) => u.id === id) ?? null);
   const theme = eventThemeOf(id);
-  const page = <CampaignPage idParam={id} prefill={prefillOf(query)} notes={notes} unlisted={unlisted} />;
+  const opening = openingParam(query.opening);
+  const page = (
+    <CampaignRoute idParam={id} opening={opening} prefill={prefillOf(query)} notes={notes} unlisted={unlisted} />
+  );
   return <section className="py-2">{theme ? <EventIsland theme={theme}>{page}</EventIsland> : page}</section>;
 }

@@ -140,5 +140,7 @@ export const TOOLBAR = {
   count: (n: number) => `${n || "No"} campaign${n === 1 ? "" : "s"}`,
   empty: "No campaigns here.",
   emptySaved: "Nothing saved yet. The bookmark on a card keeps it here, in this browser.",
+  closedFailed:
+    "Finished campaigns (paid and voided, whose accounts are closed) could not be read right now, so only the ones still on-chain are listed here. Reload to try again.",
   clear: "Clear filters",
 } as const;

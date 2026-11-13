@@ -32,6 +32,9 @@ describe("the read API in USDC", () => {
     // 2026-11-13: a price account's recorded updates, for the site's live chart.
     expect(isIndexerRoute(`/api/v1/feeds/${C}/history`)).toBe(true);
     expect(isIndexerRoute("/api/v1/feeds/not-an-address/history")).toBe(false);
-    expect(INDEXER_ROUTES.length).toBe(7);
+    // 2026-11-12: the closed campaigns, exactly this path.
+    expect(isIndexerRoute("/api/v1/closed-campaigns")).toBe(true);
+    expect(isIndexerRoute("/api/v1/closed-campaigns/extra")).toBe(false);
+    expect(INDEXER_ROUTES.length).toBe(8);
   });
 });

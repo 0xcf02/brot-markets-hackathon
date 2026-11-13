@@ -4,8 +4,10 @@
  *          chips with their tiles, and the switch that shows the unlisted campaigns too (no entry in 24 hours, or
  *          unlisted by the team after a report, C-10), then the cards in the chosen order. The words to search come from
  *          the top bar (search-store.ts). The filters are the page's own state; the saved list is this browser's.
- * Version: 0.3.0 (the UI overhaul: the prototype's toolbar and cards; 0.2.0, Sprint 13's unlisting)
- * Sprint:  10 (site: campaign list); 13
+ *          Since 2026-11-12 the cards include the closed campaigns (closed.ts): each is keyed by its id and opening
+ *          time, saved by its `saveKey`, and the "Paid" and "Voided" chips say so when their read failed.
+ * Version: 0.4.0 (the closed campaigns; 0.3.0, the UI overhaul: the prototype's toolbar and cards; 0.2.0, Sprint 13's unlisting)
+ * Sprint:  10 (site: campaign list); 13; the closed campaigns' history
  */
 "use client";
 
@@ -16,6 +18,7 @@ import { TOOLBAR } from "@/features/home/copy";
 import { HomeEmpty } from "@/features/home/home-empty";
 import { arrange, DEFAULT_FILTERS, type Filters, type Sort, type StateFilter } from "./arrange";
 import { CampaignCard } from "./campaign-card";
+import { cardKey, saveKeyOf } from "./card-key";
 import { KINDS, KindTile } from "./card-parts";
 import type { Card } from "./model";
 import { KIND_NAME } from "./readings";
@@ -31,10 +34,12 @@ type Props = {
   now: bigint;
   readings: Readings;
   saved: ReadonlySet<string>;
-  onToggle: (address: string) => void;
+  onToggle: (saveKey: string) => void;
+  /** The closed campaigns could not be read: "Paid" and "Voided" then show only the live ones, and say so. */
+  closedFailed?: boolean;
 };
 
-export function CampaignList({ cards, now, readings, saved, onToggle }: Props) {
+export function CampaignList({ cards, now, readings, saved, onToggle, closedFailed = false }: Props) {
   const query = useSyncExternalStore(subscribeQuery, getQuery, serverQuery);
   const [filters, setFilters] = useState<Filters>(START);
   const set = (patch: Partial<Filters>) => setFilters((was) => ({ ...was, ...patch }));
@@ -117,16 +122,21 @@ export function CampaignList({ cards, now, readings, saved, onToggle }: Props) {
         </div>
       </section>
       <div className="home-results">
+        {closedFailed && (filters.state === "paid" || filters.state === "void" || filters.state === "saved") ? (
+          <p className="notice warn" role="status" data-testid="closed-failed">
+            {TOOLBAR.closedFailed}
+          </p>
+        ) : null}
         {shown.length ? (
           <div className="grid-cards">
             {shown.map((card) => (
               <CampaignCard
-                key={card.id}
+                key={cardKey(card)}
                 card={card}
                 now={now}
-                reading={readings.get(card.id)}
-                saved={saved.has(card.address)}
-                onToggle={() => onToggle(card.address)}
+                reading={card.opening === undefined ? readings.get(card.id) : undefined}
+                saved={saved.has(saveKeyOf(card))}
+                onToggle={() => onToggle(saveKeyOf(card))}
               />
             ))}
           </div>

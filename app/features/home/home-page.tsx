@@ -3,9 +3,11 @@
  *          mosaic ("Open now" and the two side boxes), how it works, then the toolbar and the grid. One read of the
  *          campaigns (the read API) and one batched read of their accounts feed every part; a campaign the team
  *          unlisted after a report (C-10) counts as unlisted everywhere, and only listed campaigns that take entries
- *          lead the carousel, in ranking order.
- * Version: 0.1.0
- * Sprint:  10 (campaign list), in the UI overhaul
+ *          lead the carousel, in ranking order. Since 2026-11-12 the closed campaigns (paid and voided, whose accounts are
+ *          gone) join the toolbar's list under the same rules, and only there: the carousel, the side boxes and the
+ *          live readings stay with the live campaigns.
+ * Version: 0.2.0
+ * Sprint:  10 (campaign list), in the UI overhaul; the closed campaigns' history
  */
 "use client";
 
@@ -13,6 +15,7 @@ import { useMemo, useSyncExternalStore } from "react";
 import { AlertTriangle } from "lucide-react";
 
 import { arrange, DEFAULT_FILTERS } from "@/features/campaigns/arrange";
+import { cardKey } from "@/features/campaigns/card-key";
 import { CampaignList } from "@/features/campaigns/campaign-list";
 import { getSaved, subscribeSaved, toggleSaved } from "@/features/campaigns/saved";
 import { useCampaigns } from "@/features/campaigns/use-campaigns";
@@ -31,11 +34,14 @@ const NONE: readonly Card[] = [];
 export function HomePage({ unlisted }: { unlisted: readonly { id: string; opensAt: string }[] }) {
   const loaded = useCampaigns();
   const saved = useSyncExternalStore(subscribeSaved, getSaved, serverSaved);
-  const cards = useMemo(() => {
-    if (loaded.status !== "ready") return NONE;
+  // The team's unlisting binds an id to one opening time, so it reaches a closed card the same way (card-key.ts).
+  const [cards, closed] = useMemo(() => {
+    if (loaded.status !== "ready") return [NONE, NONE] as const;
     const hidden = new Set(unlisted.map((u) => `${u.id}@${u.opensAt}`));
-    return loaded.cards.map((c) => (hidden.has(`${c.id}@${c.opensAt ?? ""}`) ? { ...c, listed: false } : c));
+    const mark = (c: Card) => (hidden.has(cardKey(c)) ? { ...c, listed: false } : c);
+    return [loaded.cards.map(mark), loaded.closed.map(mark)] as const;
   }, [loaded, unlisted]);
+  const listCards = useMemo(() => [...cards, ...closed], [cards, closed]);
   const now = loaded.status === "ready" ? loaded.chainTime : 0n;
   const featured = useMemo(
     () => arrange(cards, { ...DEFAULT_FILTERS, state: "open" }, NO_SAVED).filter((c) => c.entriesCloseAt !== null && c.entriesCloseAt > now).slice(0, 5),
@@ -68,7 +74,14 @@ export function HomePage({ unlisted }: { unlisted: readonly { id: string; opensA
       )}
       <HomeHow />
       {loaded.status === "ready" ? (
-        <CampaignList cards={cards} now={now} readings={readings} saved={saved} onToggle={toggleSaved} />
+        <CampaignList
+          cards={listCards}
+          now={now}
+          readings={readings}
+          saved={saved}
+          onToggle={toggleSaved}
+          closedFailed={loaded.closedFailed}
+        />
       ) : null}
     </>
   );

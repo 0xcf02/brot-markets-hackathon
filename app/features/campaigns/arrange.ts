@@ -3,9 +3,12 @@
  *          unlisted switch, and the sort. The default order is the ranking of the sprint's definition of done: two-sided
  *          campaigns first (by entries, then by time left before entries close), then one-sided, then empty ones. A
  *          partner highlight does not exist yet (no partners file), so no card moves up for it.
- * Version: 0.1.0
- * Sprint:  10 (site: campaign list)
+ *          Since 2026-11-12 the list also holds closed campaigns (closed.ts): they are "paid" or "void" cards like the live
+ *          ones, filtered, searched and unlisted the same way, and "saved" by their `saveKey` (card-key.ts).
+ * Version: 0.1.1
+ * Sprint:  10 (site: campaign list); the closed campaigns' history
  */
+import { saveKeyOf } from "./card-key";
 import type { Card } from "./model";
 
 export const STATE_FILTERS = ["all", "open", "closed", "in_review", "paid", "void", "saved"] as const;
@@ -26,7 +29,7 @@ export const DEFAULT_FILTERS: Filters = { state: "all", kind: "all", query: "", 
 const lower = (value: string | null | undefined) => (value ?? "").toLowerCase();
 
 const matches = (card: Card, filters: Filters, saved: ReadonlySet<string>): boolean => {
-  if (filters.state === "saved" && !saved.has(card.address)) return false;
+  if (filters.state === "saved" && !saved.has(saveKeyOf(card))) return false;
   if (filters.state !== "all" && filters.state !== "saved" && card.state !== filters.state) return false;
   if (filters.kind !== "all" && card.kind !== filters.kind) return false;
   if (!filters.showUnlisted && !card.listed) return false;
