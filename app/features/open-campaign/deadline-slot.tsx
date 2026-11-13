@@ -4,7 +4,8 @@
  *          close, from the SDK's mirror of `math/schedule.rs` over the config's schedule. The program checks the duration
  *          again when it opens the campaign. The local fields are
  *          written in the browser only, and a half-typed date or time is kept until both are set.
- * Version: 0.3.0 (Sprint 34: durations from 15 minutes; 0.2.1, the UI overhaul: the chosen chip shows; 0.2.0, the Sprint 19 reviews: no server time zone, a date
+ * Version: 0.3.1 (the founder's redesign, 2026-11-12: the moment and the close in one line, the rest in its "i";
+ *          0.3.0, Sprint 34: durations from 15 minutes; 0.2.1, the UI overhaul: the chosen chip shows; 0.2.0, the Sprint 19 reviews: no server time zone, a date
  *          typed before its time)
  * Sprint:  19 (site: open a campaign); 34
  */
@@ -14,6 +15,8 @@ import { useId, useState } from "react";
 import { formatUtc } from "@brot/sdk/read";
 
 import { Button } from "@/components/ui/button";
+import { InfoTip } from "@/components/ui/info-tip";
+import { SHORT } from "./copy-short";
 import type { Issue } from "./check";
 import { SLOTS } from "./copy";
 import { DURATION } from "./copy-v5";
@@ -69,10 +72,12 @@ export function DeadlineSlot({
       ? deadline.secs === secs
       : "days" in deadline
         ? deadline.days * 86_400 === secs
-        : chainNow !== null && (at as bigint) - chainNow - BigInt(secs) <= 120n && (at as bigint) - chainNow >= BigInt(secs));
+        : chainNow !== null &&
+          (at as bigint) - chainNow - BigInt(secs) <= 120n &&
+          (at as bigint) - chainNow >= BigInt(secs));
   return (
     <fieldset className="space-y-2">
-      <legend className="mb-1.5 text-xs font-medium text-muted">{DURATION.legend}</legend>
+      <legend className="mb-1.5 text-xs font-medium text-muted">{SHORT.duration}</legend>
       <div className="flex flex-wrap gap-1.5">
         {DURATION.chips.map(({ label, secs }) => (
           <Button
@@ -89,37 +94,37 @@ export function DeadlineSlot({
         ))}
       </div>
       <div className="grid grid-cols-1 gap-2 min-[413px]:grid-cols-2">
-        <div className="space-y-1">
-          <label htmlFor={`${id}-day`} className="text-xs text-muted">
-            {SLOTS.date}
-          </label>
-          <input
-            id={`${id}-day`}
-            type="date"
-            value={day}
-            onChange={(e) => setLocal(e.target.value, time)}
-            className="min-h-11 w-full rounded-sm border border-field-line bg-bg px-3 text-base text-text"
-          />
-        </div>
-        <div className="space-y-1">
-          <label htmlFor={`${id}-time`} className="text-xs text-muted">
-            {SLOTS.time}
-          </label>
-          <input
-            id={`${id}-time`}
-            type="time"
-            value={time}
-            onChange={(e) => setLocal(day, e.target.value)}
-            className="min-h-11 w-full rounded-sm border border-field-line bg-bg px-3 text-base text-text"
-          />
-        </div>
+        {/* The redesign (2026-11-12): the fields' labels for screen readers; "your time zone" is in the "i". */}
+        <label htmlFor={`${id}-day`} className="sr-only">
+          {SLOTS.date}
+        </label>
+        <input
+          id={`${id}-day`}
+          type="date"
+          value={day}
+          onChange={(e) => setLocal(e.target.value, time)}
+          className="min-h-11 w-full rounded-sm border border-field-line bg-bg px-3 text-base text-text"
+        />
+        <label htmlFor={`${id}-time`} className="sr-only">
+          {SLOTS.time}
+        </label>
+        <input
+          id={`${id}-time`}
+          type="time"
+          value={time}
+          onChange={(e) => setLocal(day, e.target.value)}
+          className="min-h-11 w-full rounded-sm border border-field-line bg-bg px-3 text-base text-text"
+        />
       </div>
-      {at !== null ? (
-        <p className="text-xs">
-          {SLOTS.inUtc} <b>{formatUtc(at)}</b>
-        </p>
-      ) : null}
-      {entriesClose !== null ? <p className="text-xs text-muted">{SLOTS.closes(formatUtc(entriesClose))}</p> : null}
+      <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted">
+        {at !== null ? (
+          <b className="font-medium text-text">{SHORT.deadline(formatUtc(at).replace(/ UTC$/, ""))}</b>
+        ) : null}
+        {entriesClose !== null ? <span>· {SHORT.closes(formatUtc(entriesClose).replace(/ UTC$/, ""))}</span> : null}
+        <InfoTip label={SHORT.about(SHORT.duration)}>
+          {SHORT.deadlineTip} {entriesClose !== null ? SLOTS.closes(formatUtc(entriesClose)) : null}
+        </InfoTip>
+      </p>
       <IssueList issues={issues} />
     </fieldset>
   );

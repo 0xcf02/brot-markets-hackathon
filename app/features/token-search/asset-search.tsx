@@ -55,17 +55,15 @@ export function AssetSearch(props: { feeds: readonly FeedLike[]; kind: string; o
         feeds={feeds}
         now={now}
         tabIds={tabIds}
-        words={ASSET}
+        words={{ ...ASSET, help: state.status === "ready" ? `${ASSET.help} ${LIVE.built(state.minutes)}` : ASSET.help }}
+        compact
         onPickPool={(pool, token) => choose({ token, pool })}
         onPickFeed={(feed) => choose({ feed })}
       />
-      <p className="help">
-        {state.status === "loading"
-          ? ASSET.loading
-          : state.status === "failed"
-            ? ASSET.failed
-            : LIVE.built(state.minutes)}
-      </p>
+      {/* The redesign (2026-11-12): only a list still loading, or one that failed, is said under the box. */}
+      {state.status === "ready" ? null : (
+        <p className="help">{state.status === "loading" ? ASSET.loading : ASSET.failed}</p>
+      )}
     </div>
   );
 }

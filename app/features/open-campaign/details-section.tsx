@@ -1,26 +1,27 @@
 /**
- * Purpose: section 2 of the creation box, "Details" (spec 3.12): the sentence as it fills (template v1, with its gaps),
- *          then the kind's typed slots, each a labelled field and never an inline blank: for a price, the listed Pyth
- *          feeds with their state read live and the direction; for the other kinds, the account slot; the target in
- *          the kind's unit with the value now; the epoch on the epoch kinds; and the deadline, in the visitor's own time
- *          with its UTC moment and when entries close. Each slot shows its own messages; the help and the gaps are in the
- *          kind's own words and unit. A graduation campaign's target is not typed: its curve's threshold, read-only.
- *          Since Sprint 43 the accepted curve's or pool's token under its slot: icon, ticker and mint (TokenLabel); a
- *          pool-average campaign's direction, target per token in its pool's quote, the pool's facts, and (0.4.1, §7.4)
- *          its token found by its ticker above the slot (PoolSearch).
- * Version: 0.4.1 (the search; 0.4.0, the pool average; 0.3.1, the token's label; 0.3.0, the sixth kind; 0.2.0, S19)
- * Sprint:  19 (site: open a campaign); the sixth kind's site; 43
+ * Purpose: section 2 of the creation box, "Details" (spec 3.12): the kind's typed slots, each a labelled field and
+ *          never an inline blank: for a price, the listed Pyth feeds as tiles with their price read live; for the other
+ *          kinds, the account slot; the direction beside the target in the kind's unit; the epoch on the epoch kinds;
+ *          and the deadline, in the visitor's own time with its UTC moment and when entries close. Each slot shows its
+ *          own messages; the help, in the kind's own words and unit, is in the label's "i" (the founder's redesign,
+ *          2026-11-12, which also left the sentence to the preview). A graduation campaign's target is not typed: its
+ *          curve's threshold, read-only. Since Sprint 43 the accepted curve's or pool's token under its slot: icon,
+ *          ticker and mint (TokenLabel); a pool-average campaign's direction, target per token in its pool's quote, the
+ *          pool's facts, and (0.4.1, §7.4) its token found by its ticker above the slot (PoolSearch).
+ * Version: 0.5.0 (the redesign; 0.4.1, the search; 0.4.0, the pool average; 0.3.1, the token's label; 0.2.0, S19)
+ * Sprint:  19 (site: open a campaign); the sixth kind's site; 43; outside the roadmap, 2026-11-12
  */
 "use client";
 
 import { useId } from "react";
 
 import { Card } from "@/components/ui/card";
-import type { SentencePart } from "../campaigns/sentence";
+import { InfoTip } from "@/components/ui/info-tip";
 import { PoolSearch } from "../token-search/pool-search";
 import { TokenLabel } from "../tokens/token-label";
 import type { TokenRef } from "../tokens/token-ref";
-import { BOX, KIND_WORDS, SLOTS } from "./copy";
+import { BOX, SLOTS } from "./copy";
+import { SHORT } from "./copy-short";
 import { issuesAt, type BoxCheck } from "./check";
 import { AccountSlot } from "./account-slot";
 import { CurveTarget } from "./curve-target";
@@ -39,31 +40,10 @@ import type { KnownName } from "./names";
 import type { FeedOption, SlotRead } from "./preview";
 import { isFeedKind } from "../campaign-page/proof";
 
-type Gap = Exclude<SentencePart, string>["slot"];
-
-const Sentence = ({ parts, gap }: { parts: SentencePart[]; gap: (slot: Gap) => string }) => (
-  <p className="font-display text-xl font-bold leading-snug" aria-live="polite">
-    {parts.map((p, i) =>
-      typeof p === "string" ? (
-        <span key={i}>{p}</span>
-      ) : p.value ? (
-        <b key={i} className="underline decoration-accent underline-offset-4">
-          {p.value}
-        </b>
-      ) : (
-        <span key={i} className="rounded-sm border border-dashed border-line-strong px-1.5 text-base text-muted">
-          {gap(p.slot)}
-        </span>
-      ),
-    )}
-  </p>
-);
-
 export function DetailsSection(p: {
   draft: Draft;
   setDraft: (change: (d: Draft) => Draft) => void;
   check: BoxCheck | null;
-  parts: SentencePart[];
   feeds: FeedOption[];
   slotRead: SlotRead;
   names: KnownName[];
@@ -89,8 +69,13 @@ export function DetailsSection(p: {
   const setAccount = (account: string) => setDraft((d) => ({ ...d, account, target: "" }));
   const unit = draft.kind === "average" ? (p.pool?.unit ?? null) : null;
   const slotSaysWhy = p.slotRead.status === "read" && p.slotRead.state.state !== "ok";
-  // The gaps in the kind's own words: "token mint", "DAMM v2 pool", "stake pool", "vote account" (S19).
-  const gap = (slot: Gap) => (slot === "account" ? KIND_WORDS[draft.kind].phrase : SLOTS.gap[slot]);
+  const targetHelp = [
+    p.valueNow && draft.kind !== "average" ? SLOTS.now(p.valueNow, below) : "",
+    SLOTS.targetHelp[draft.kind],
+    draft.kind === "average" ? POOL_SLOT.window : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
   return (
     <Card as="section" aria-labelledby={`${id}-h`} className="space-y-4 p-4 [grid-area:details]">
       <h2 id={`${id}-h`} className="op-h">
@@ -99,24 +84,19 @@ export function DetailsSection(p: {
         </span>
         {BOX.details}
       </h2>
-      <div className="rounded-sm bg-raised p-3">
-        <span className="text-xs font-medium text-muted">{SLOTS.sentence}</span>
-        <Sentence parts={p.parts} gap={gap} />
-      </div>
       {isFeedKind(draft.kind) ? (
-        <>
-          <fieldset>
-            <legend className="mb-1.5 text-xs font-medium text-muted">{SLOTS.asset}</legend>
-            <FeedPicker
-              feeds={p.feeds}
-              picked={draft.feedHex}
-              onPick={(hex) => setDraft((d) => ({ ...d, feedHex: hex, target: "" }))}
-            />
-            <p className="mt-1.5 text-xs text-muted">{SLOTS.assetHelp}</p>
-            <IssueList issues={at("feed")} className="mt-1.5" />
-          </fieldset>
-          <DirectionSlot value={draft.direction} onChange={setDirection} />
-        </>
+        <fieldset>
+          <legend className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-muted">
+            {SHORT.asset} <span className="font-normal text-dim">· {SHORT.assetHint}</span>
+            <InfoTip label={SHORT.about(SHORT.asset)}>{SLOTS.assetHelp}</InfoTip>
+          </legend>
+          <FeedPicker
+            feeds={p.feeds}
+            picked={draft.feedHex}
+            onPick={(hex) => setDraft((d) => ({ ...d, feedHex: hex, target: "" }))}
+          />
+          <IssueList issues={at("feed")} className="mt-1.5" />
+        </fieldset>
       ) : (
         <div className="space-y-1.5">
           {draft.kind === "average" ? <PoolSearch onPick={setAccount} /> : null}
@@ -134,44 +114,49 @@ export function DetailsSection(p: {
           <IssueList issues={slotSaysWhy ? [] : at("account")} />
         </div>
       )}
-      {draft.kind === "average" ? <DirectionSlot value={draft.direction} onChange={setDirection} /> : null}
-      {draft.kind === "curve" ? (
-        <CurveTarget read={p.slotRead} issues={at("target")} />
-      ) : (
-        <div className="space-y-1.5">
-          <label htmlFor={`${id}-target`} className="text-xs font-medium text-muted">
-            {unit ? POOL_SLOT.target(unit.quote) : SLOTS.target[draft.kind]}
-          </label>
-          <div className={isFeedKind(draft.kind) ? "op-num pre" : "op-num"}>
-            {isFeedKind(draft.kind) ? (
-              <span className="op-pre" aria-hidden="true">
-                $
-              </span>
+      {/* The redesign (2026-11-12): the direction and the target side by side; the target's help in its "i". */}
+      <div className={directed ? "grid grid-cols-1 items-start gap-3 min-[560px]:grid-cols-2" : undefined}>
+        {directed ? <DirectionSlot value={draft.direction} onChange={setDirection} /> : null}
+        {draft.kind === "curve" ? (
+          <CurveTarget read={p.slotRead} issues={at("target")} />
+        ) : (
+          <div className="space-y-1.5">
+            <span className="flex items-center gap-1.5">
+              <label htmlFor={`${id}-target`} className="text-xs font-medium text-muted">
+                {unit ? POOL_SLOT.target(unit.quote) : SLOTS.target[draft.kind]}
+              </label>
+              <InfoTip label={SHORT.about(SHORT.theTarget)}>{targetHelp}</InfoTip>
+            </span>
+            <div className={isFeedKind(draft.kind) ? "op-num pre" : "op-num"}>
+              {isFeedKind(draft.kind) ? (
+                <span className="op-pre" aria-hidden="true">
+                  $
+                </span>
+              ) : null}
+              <input
+                id={`${id}-target`}
+                data-op-next="target"
+                inputMode="decimal"
+                autoComplete="off"
+                value={draft.target}
+                onChange={(e) => setDraft((d) => ({ ...d, target: e.target.value }))}
+                aria-describedby={`${id}-target-help`}
+                aria-invalid={at("target").some((i) => i.level === "refuse")}
+                placeholder={isFeedKind(draft.kind) && p.valueNow ? p.valueNow.replace(/^[^\d]+/, "") : undefined}
+                className="input"
+              />
+            </div>
+            {draft.kind === "close" && p.priceNowInput ? (
+              <UpOrDown price={p.priceNowInput} onPick={(target) => setDraft((d) => ({ ...d, target }))} />
             ) : null}
-            <input
-              id={`${id}-target`}
-              data-op-next="target"
-              inputMode="decimal"
-              autoComplete="off"
-              value={draft.target}
-              onChange={(e) => setDraft((d) => ({ ...d, target: e.target.value }))}
-              aria-describedby={`${id}-target-help`}
-              aria-invalid={at("target").some((i) => i.level === "refuse")}
-              className="input"
-            />
+            {p.pool?.read ? <PoolFacts pool={p.pool.read} distanceBps={p.pool.distanceBps} below={below} /> : null}
+            <p id={`${id}-target-help`} className="sr-only">
+              {targetHelp}
+            </p>
+            <IssueList issues={at("target")} />
           </div>
-          {draft.kind === "close" && p.priceNowInput ? (
-            <UpOrDown price={p.priceNowInput} onPick={(target) => setDraft((d) => ({ ...d, target }))} />
-          ) : null}
-          {p.pool?.read ? <PoolFacts pool={p.pool.read} distanceBps={p.pool.distanceBps} below={below} /> : null}
-          <p id={`${id}-target-help`} className="text-xs text-muted">
-            {p.valueNow && draft.kind !== "average" ? `${SLOTS.now(p.valueNow, below)} ` : ""}
-            {SLOTS.targetHelp[draft.kind]}
-            {draft.kind === "average" ? ` ${POOL_SLOT.window}` : ""}
-          </p>
-          <IssueList issues={at("target")} />
-        </div>
-      )}
+        )}
+      </div>
       {t.epoch ? (
         <div className="space-y-1.5">
           <label htmlFor={`${id}-epoch`} className="text-xs font-medium text-muted">
