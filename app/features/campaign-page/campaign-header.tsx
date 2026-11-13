@@ -125,7 +125,7 @@ export function CampaignHeader({
         </span>
         {token ? <TokenLabel token={token} className="cp-name" /> : <span className="cp-name">{name}</span>}
         <span className="cp-state">
-          <StateChip state={stateChip(data.view)} />
+          <StateChip state={stateChip(data.view, c.settleMode)} />
           {byTeam ? <span className="chip">{PAGE.team}</span> : null}
           {money === "USDC" ? (
             <span className="chip" data-testid="currency-tag">

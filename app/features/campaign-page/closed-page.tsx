@@ -4,8 +4,9 @@
  *          the question (the live page's own sentence), the result and, for a void, its public reason, the pot by side,
  *          how many entered, what was paid out, and the dates; then the parts every campaign page has (the report link,
  *          the connected wallet's USDC still owed in an escrow). An address that carried more than one campaign lists
- *          them all, each its own link by opening, and says which one this page shows.
- * Version: 0.1.0
+ *          them all, each its own link by opening, and says which one this page shows. Since 2026-11-13 a refund
+ *          (one side only, or nobody entered) says so, with the live page's rule, instead of "Paid".
+ * Version: 0.2.0
  * Sprint:  11 (site: campaign page and entry); 12; the closed campaigns' history
  */
 "use client";
@@ -29,7 +30,7 @@ import { TokenLabel } from "@/features/tokens/token-label";
 import { CURRENCY } from "@/features/usdc/copy-usdc";
 import { exactOf } from "@/features/usdc/money";
 import { titleOf } from "./campaign-header";
-import { CLOSED, closedFacts } from "./closed-view";
+import { CLOSED, closedChip, closedFacts } from "./closed-view";
 import { ClosedEscrow } from "./closed-escrow";
 import { KIND_NAME, PAGE, POT } from "./copy";
 import { SPONSOR } from "./copy-v5";
@@ -99,7 +100,7 @@ export function ClosedCampaignPage(props: {
           </span>
           {token ? <TokenLabel token={token} className="cp-name" /> : <span className="cp-name">{name}</span>}
           <span className="cp-state">
-            <StateChip state={item.state} />
+            <StateChip state={f.chip} />
             {item.creator_is_team ? <span className="chip">{PAGE.team}</span> : null}
             {f.money === "USDC" ? <span className="chip">{CURRENCY.tag}</span> : null}
           </span>
@@ -114,7 +115,12 @@ export function ClosedCampaignPage(props: {
         </h2>
         {row(CLOSED.result, f.result, "closed-result")}
         {f.why ? <p className="cp-pot-note">{f.why}</p> : null}
-        {row(CLOSED.paidOut, `${f.paid} ${f.money}`, "closed-paid")}
+        {f.rule.map((line) => (
+          <p className="cp-pot-note" key={line} data-testid="closed-rule">
+            {line}
+          </p>
+        ))}
+        {row(f.paidLabel, `${f.paid} ${f.money}`, "closed-paid")}
         <p className="cp-pot-note">
           {BigInt(item.paid_total) === 0n ? CLOSED.noPayout : CLOSED.paidTo(f.paidBakers, f.money)}
         </p>
@@ -154,7 +160,7 @@ export function ClosedCampaignPage(props: {
             {props.all.map((o) => {
               const text = CLOSED.other(
                 o.opening,
-                o.state === "void" ? "voided" : "paid",
+                { paid: "paid", refunded: "refunded", void: "voided" }[closedChip(o)],
                 o.closed_at === null ? CLOSED.unknownDate : utc(BigInt(o.closed_at)),
               );
               return (

@@ -5,13 +5,14 @@
  *          partner highlight does not exist yet (no partners file), so no card moves up for it.
  *          Since 2026-11-12 the list also holds closed campaigns (closed.ts): they are "paid" or "void" cards like the live
  *          ones, filtered, searched and unlisted the same way, and "saved" by their `saveKey` (card-key.ts).
- * Version: 0.1.1
+ *          Since 2026-11-13 a YES or NO the program settled as a refund is under "refunded", not "paid".
+ * Version: 0.1.2
  * Sprint:  10 (site: campaign list); the closed campaigns' history
  */
 import { saveKeyOf } from "./card-key";
 import type { Card } from "./model";
 
-export const STATE_FILTERS = ["all", "open", "closed", "in_review", "paid", "void", "saved"] as const;
+export const STATE_FILTERS = ["all", "open", "closed", "in_review", "paid", "refunded", "void", "saved"] as const;
 export type StateFilter = (typeof STATE_FILTERS)[number];
 export const SORTS = ["ranking", "pot", "close", "chance"] as const;
 export type Sort = (typeof SORTS)[number];
@@ -28,14 +29,17 @@ export const DEFAULT_FILTERS: Filters = { state: "all", kind: "all", query: "", 
 
 const lower = (value: string | null | undefined) => (value ?? "").toLowerCase();
 
+/** The filter a card falls under: a YES or NO settled as a refund is "refunded", never "paid" (2026-11-13). */
+const stateOf = (card: Card): string => (card.chip === "refunded" ? "refunded" : card.state);
+
 const matches = (card: Card, filters: Filters, saved: ReadonlySet<string>): boolean => {
   if (filters.state === "saved" && !saved.has(saveKeyOf(card))) return false;
-  if (filters.state !== "all" && filters.state !== "saved" && card.state !== filters.state) return false;
+  if (filters.state !== "all" && filters.state !== "saved" && stateOf(card) !== filters.state) return false;
   if (filters.kind !== "all" && card.kind !== filters.kind) return false;
   if (!filters.showUnlisted && !card.listed) return false;
   const q = filters.query.trim().toLowerCase();
   if (q === "") return true;
-  return [card.title, card.asset, card.kind, card.address, card.creator, card.state].some((field) =>
+  return [card.title, card.asset, card.kind, card.address, card.creator, stateOf(card)].some((field) =>
     lower(field).includes(q),
   );
 };

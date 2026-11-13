@@ -141,7 +141,7 @@ function rowOf(
     };
   }
   const state = pageStateOf(c, read.view, chainTime);
-  const chip = stateChip(read.view);
+  const chip = stateChip(read.view, c.settleMode);
   const payout = yourPayoutOf({
     campaign: c,
     state,

@@ -71,6 +71,8 @@ export const PublicCampaignSchema = z.object({
   fee_bps: Bps,
   one_sided_fee_bps: Bps,
   creator_share_bps: Bps,
+  /** 2026-11-13: how it was settled once finalized (Split, OneSided, Refund), null before; absent from an older API. */
+  settle_mode: z.enum(["Split", "OneSided", "Refund"]).nullable().optional(),
   ...CampaignV5Fields,
 });
 

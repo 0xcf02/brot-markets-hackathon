@@ -4,8 +4,9 @@
  *          target's price exponent from its `CampaignOpened`, the result, the pot, how many bakers entered, what was
  *          paid in all and to bakers, its dates), newest close first, paged, and every answer is checked against
  *          `ClosedCampaignsSchema`. A live opening is never listed; an address reused after a close has one item per
- *          opening, each with its own numbers; a bad or unknown parameter is a 400.
- * Version: 0.0.1
+ *          opening, each with its own numbers; a bad or unknown parameter is a 400. Each item names its settle mode
+ *          (2026-11-13), so a refund is never shown as a payout.
+ * Version: 0.0.2
  * Sprint:  08 (indexer, API, relay and points), the closed campaigns' history
  */
 import { describe, expect, test } from "bun:test";
@@ -57,9 +58,9 @@ describe("the closed campaigns' route", () => {
     expect(status).toBe(200);
     const page = ClosedCampaignsSchema.parse(body);
     expect(page).toMatchObject({ total: 2, offset: 0, limit: 100, chain_time: BLOCK(32) });
-    expect(page.items.map((i) => [i.campaign, i.opening, i.state])).toEqual([
-      [C2, 1, "void"],
-      [C1, 1, "paid"],
+    expect(page.items.map((i) => [i.campaign, i.opening, i.state, i.settle_mode])).toEqual([
+      [C2, 1, "void", "Refund"],
+      [C1, 1, "paid", "Split"],
     ]);
   });
 
@@ -89,9 +90,9 @@ describe("the closed campaigns' route", () => {
     ]);
     const { body } = await get(s, `?campaign=${C1}`);
     const items = ClosedCampaignsSchema.parse(body).items;
-    expect(items.map((i) => [i.opening, i.outcome, i.paid_total, i.opens_at])).toEqual([
-      [2, "No", "7", "1800100000"],
-      [1, "Yes", String(3n * SOL + SOL / 2n), "1800000000"],
+    expect(items.map((i) => [i.opening, i.outcome, i.settle_mode, i.paid_total, i.opens_at])).toEqual([
+      [2, "No", "OneSided", "7", "1800100000"],
+      [1, "Yes", "Split", String(3n * SOL + SOL / 2n), "1800000000"],
     ]);
     const one = ClosedCampaignsSchema.parse((await get(s, `?campaign=${C1}&opening=1`)).body);
     expect([one.total, one.items.map((i) => i.opening)]).toEqual([1, [1]]);
