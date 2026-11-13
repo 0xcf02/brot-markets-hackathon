@@ -2,8 +2,8 @@
  * Purpose: the dialog of the design (a bottom sheet on phones): the browser's own modal <dialog>, which keeps focus
  *          inside, puts the page behind it out of reach and closes on Escape. `dismissable` false keeps it open while
  *          something must not be interrupted (a transaction in the wallet). Colour from the tokens only. A `badge` sits
- *          beside the title.
- * Version: 0.1.1 (the badge)
+ *          beside the title. `size="wide"` is 720 px instead of 560 (the Victory Screen's, as its prototype draws it).
+ * Version: 0.1.2 (the wide size; 0.1.1, the badge)
  * Sprint:  11 (site: campaign page and entry)
  */
 "use client";
@@ -19,6 +19,7 @@ export function Dialog({
   badge,
   onClose,
   dismissable = true,
+  size = "default",
   children,
 }: {
   open: boolean;
@@ -27,6 +28,7 @@ export function Dialog({
   badge?: ReactNode;
   onClose: () => void;
   dismissable?: boolean;
+  size?: "default" | "wide";
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -46,7 +48,8 @@ export function Dialog({
         if (dismissable) onClose();
       }}
       className={cx(
-        "m-auto w-[min(560px,calc(100vw-32px))] max-h-[min(88vh,820px)] overflow-y-auto rounded-lg border border-line",
+        size === "wide" ? "w-[min(720px,calc(100vw-32px))]" : "w-[min(560px,calc(100vw-32px))]",
+        "m-auto max-h-[min(88vh,820px)] overflow-y-auto rounded-lg border border-line",
         "bg-panel p-0 text-text shadow-[var(--shadow-pop)] backdrop:bg-[var(--scrim)]",
         "max-sm:mb-0 max-sm:w-full max-sm:max-w-full max-sm:rounded-b-none",
       )}

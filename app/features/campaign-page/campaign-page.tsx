@@ -158,7 +158,7 @@ export function CampaignPage({
         note={noteFor(data.campaign, data.address, notes)}
       />
     ),
-    mine: <PayoutPanel key="mine" data={data} wallet={wallet} round={round} onChange={landed} />,
+    mine: <PayoutPanel key="mine" data={data} wallet={wallet} round={round} onChange={landed} question={question} />,
     report: (
       <ReportCampaign
         key="report"
