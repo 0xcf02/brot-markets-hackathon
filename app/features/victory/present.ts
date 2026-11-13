@@ -16,18 +16,25 @@ import type { CardInput } from "./card-layout";
 import { LINES } from "./copy";
 import { enteredOf, multipleOf, netOf, receivedOf, sidesOf, type Win } from "./model";
 
-/** The kinds' tiles on the card: the letters of `KindTile`, the dark tokens of `styles/tokens.css`. */
-const TILE: Record<KindName, { letter: string; label: string; bg: string; fg: string }> = {
-  price: { letter: "$", label: "Price", bg: "#2f3a4e", fg: "#f7eedb" },
-  burn: { letter: "B", label: "Burn", bg: "#4a2d26", fg: "#f7b778" },
-  lock: { letter: "L", label: "Lock", bg: "#393746", fg: "#c6c0e5" },
-  pool: { letter: "P", label: "Pool", bg: "#3a3424", fg: "#e2c77e" },
-  stake: { letter: "V", label: "Stake", bg: "#383440", fg: "#d0b9dc" },
-  curve: { letter: "G", label: "Graduation", bg: "#3a332e", fg: "#e9cfb3" },
-  checkins: { letter: "C", label: "Check-ins", bg: "#3a3424", fg: "#e2c77e" },
-  average: { letter: "A", label: "Average price", bg: "#2f3a4e", fg: "#f7eedb" },
-  close: { letter: "T", label: "Price at close", bg: "#2f3a4e", fg: "#f7eedb" },
+/** The kinds as the card and the receipt name them: the letters of `KindTile`. */
+export const TILE: Record<KindName, { letter: string; label: string }> = {
+  price: { letter: "$", label: "Price" },
+  burn: { letter: "B", label: "Burn" },
+  lock: { letter: "L", label: "Lock" },
+  pool: { letter: "P", label: "Pool" },
+  stake: { letter: "V", label: "Stake" },
+  curve: { letter: "G", label: "Graduation" },
+  checkins: { letter: "C", label: "Check-ins" },
+  average: { letter: "A", label: "Average price" },
+  close: { letter: "T", label: "Price at close" },
 };
+
+/** The number in an amount as shown, and its decimals, for the count-up: "+3.17 SOL" → 3.17, 2. */
+export function countOf(shown: string): { value: number; decimals: number } {
+  const digits = /[\d,]+(?:\.(\d+))?/.exec(shown);
+  if (!digits) return { value: 0, decimals: 0 };
+  return { value: Number(digits[0].replace(/,/g, "")), decimals: digits[1]?.length ?? 0 };
+}
 
 /** "3.17 SOL", "0.0042 SOL", "12.50 USDC". */
 export function amountOf(value: bigint, money: Money): string {
@@ -43,6 +50,10 @@ export function usdOf(lamports: bigint, price: { price: bigint; exponent: number
   const cents = (lamports * price.price * up * 100n) / down;
   return `≈ US$${(cents / 100n).toLocaleString("en-US")}.${(cents % 100n).toString().padStart(2, "0")}`;
 }
+
+/** "Nov 12" for a time in seconds, in UTC: the receipt's short day. */
+export const shortDayOf = (seconds: bigint): string =>
+  new Date(Number(seconds) * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
 /** "Nov 12, 2026" for a time in seconds, in UTC. */
 export const dayOf = (seconds: bigint): string =>
@@ -69,6 +80,8 @@ export type WinView = {
   receivedTurbo: string | null;
   pot: string;
   resolvedOn: string;
+  /** "Nov 12": the receipt's day. */
+  resolvedShort: string;
   /** Baked's line in the bubble, picked by the campaign's number. */
   line: string;
   card: CardInput;
@@ -89,7 +102,8 @@ export function winView(
   const net = `+${amountOf(netOf(win), money)}`;
   const usd = money === "SOL" ? usdOf(netOf(win), price) : null;
   const pot = campaign.poolYes + campaign.poolNo + campaign.prizeLamports + campaign.sponsorPrizeLamports;
-  const resolvedOn = dayOf(campaign.resolvedAt > 0n ? campaign.resolvedAt : (win.settledAt ?? 0n));
+  const when = campaign.resolvedAt > 0n ? campaign.resolvedAt : (win.settledAt ?? 0n);
+  const resolvedOn = dayOf(when);
   const view = {
     money,
     kind,
@@ -106,9 +120,11 @@ export function winView(
     receivedTurbo: some(win.back.turbo),
     pot: amountOf(pot, money),
     resolvedOn,
+    resolvedShort: shortDayOf(when),
     line: LINES[Number(campaign.id % BigInt(LINES.length))],
   } as const;
   const card: CardInput = {
+    coin: money,
     multiple: view.multiple,
     net,
     entered: view.entered,
@@ -119,6 +135,7 @@ export function winView(
     resolvedOn,
     link,
     devnet,
+    line: view.line,
   };
   return { ...view, card };
 }

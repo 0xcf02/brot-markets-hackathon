@@ -1,21 +1,21 @@
 /**
- * Purpose: "Share your win", inside the Victory Screen: the format (for X, 1200 × 630, or square), a live preview of
- *          the card drawn in the browser, the switches for what goes on it (the multiple always, the wallet never),
- *          the post text, and the actions: Post on X (the phone's share sheet with the picture, or X's composer with
- *          the picture on the clipboard to paste, as the build log does), Save image and Copy link. The switches
- *          decide the picture and the text alike. Nothing is sent to Brot.
- * Version: 0.1.0
+ * Purpose: "Share your win", inside the Victory Screen, as the founder's redesign draws it (2026-11-13): the format
+ *          (for X, 1200 × 630, or square), a live preview of the card drawn in the browser in the site's theme, chips
+ *          for what goes on it (the multiple always, the wallet never), the post text behind a caret, and the actions
+ *          in a bar fixed at the bottom: Post on X (the phone's share sheet with the picture, or X's composer with the
+ *          picture on the clipboard to paste, as the build log does), Save image and Copy link. The chips decide the
+ *          picture and the text alike. Nothing is sent to Brot. The design's referral QR waits for the site's referral
+ *          link (the founder, 2026-11-13).
+ * Version: 0.2.0 (the redesign; 0.1.0, the first panel)
  * Sprint:  outside the roadmap (the Victory Screen, Brioche card #100)
  */
 "use client";
 
 import { useEffect, useRef, useState } from "react";
 
-import { Button } from "@/components/ui/button";
-import { Segmented } from "@/components/ui/segmented";
 import { canShareFile, copyImage, copyText, download, xIntentUrl } from "@/features/admin/build-log/share";
-import { DEFAULT_SHOW, type Format, type Show } from "./card-layout";
-import { canvasFile, drawCard } from "./card-draw";
+import { DEFAULT_SHOW, type Format, type Show, type Theme } from "./card-layout";
+import { canvasFile, drawCard, siteTheme } from "./card-draw";
 import { postText, SHARE } from "./copy";
 import type { WinView } from "./present";
 
@@ -26,10 +26,13 @@ export function VictoryShare({ view, url }: { view: WinView; url: string }) {
   const [show, setShow] = useState<Show>(DEFAULT_SHOW);
   const [made, setMade] = useState<{ key: string; file: File | null } | null>(null);
   const [status, setStatus] = useState("");
+  const [postOpen, setPostOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
   const shown: Show = { ...show, usd: show.usd && view.usd !== null };
   const text = postText(view.card, shown, url);
-  const drawn = `${format}:${shown.question}:${shown.amount}:${shown.usd}:${shown.entry}:${JSON.stringify(view.card)}`;
+  const theme: Theme = typeof document === "undefined" ? "dark" : siteTheme();
+  const drawn = `${format}:${theme}:${shown.question}:${shown.amount}:${shown.usd}:${shown.entry}:${JSON.stringify(view.card)}`;
   // The file of the picture now on screen; while it is redrawn, none.
   const file = made?.key === drawn ? made.file : null;
 
@@ -37,19 +40,19 @@ export function VictoryShare({ view, url }: { view: WinView; url: string }) {
     const el = canvas.current;
     if (!el) return;
     let live = true;
-    const [fmt, q, a, u, e] = drawn.split(":");
+    const [fmt, th, q, a, u, e] = drawn.split(":");
     const want = { question: q === "true", amount: a === "true", usd: u === "true", entry: e === "true" };
-    drawCard(el, view.card, want, fmt as Format, view.money)
+    drawCard(el, view.card, want, fmt as Format, th as Theme)
       .then(() => canvasFile(el, fmt as Format))
       .then((png) => live && setMade({ key: drawn, file: png }))
       .catch(() => live && setStatus(SHARE.noImage));
     return () => {
       live = false;
     };
-  }, [drawn, view.card, view.money]);
+  }, [drawn, view.card]);
 
   const onX = async () => {
-    if (!file) return setStatus(SHARE.drawing);
+    if (!file) return;
     if (onPhone() && canShareFile(file)) {
       try {
         await navigator.share({ files: [file], text });
@@ -58,68 +61,72 @@ export function VictoryShare({ view, url }: { view: WinView; url: string }) {
         if (error instanceof DOMException && error.name === "AbortError") return;
       }
     }
-    const copied = await copyImage(file);
-    if (!copied) download(file);
-    setStatus(copied ? SHARE.xHint : SHARE.xSaved);
+    const done = await copyImage(file);
+    if (!done) download(file);
+    setStatus(done ? SHARE.xHint : SHARE.xSaved);
     window.open(xIntentUrl(text), "_blank", "noopener,noreferrer");
   };
-  const onCopy = async () => setStatus((await copyText(url)) ? SHARE.linkCopied : SHARE.linkNotCopied);
+  const onCopy = async () => {
+    if (!(await copyText(url))) return setStatus(SHARE.linkNotCopied);
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1400);
+  };
 
   return (
     <section className="vs-share" aria-labelledby="vs-share-title">
       <div className="vs-share-head">
         <h3 id="vs-share-title">{SHARE.title}</h3>
-        <Segmented
-          items={SHARE.formats}
-          value={format}
-          onChange={(id) => setFormat(id as Format)}
-          label={SHARE.format}
-        />
+        <div className="vs-seg" role="group" aria-label={SHARE.format}>
+          {SHARE.formats.map((f) => (
+            <button key={f.id} type="button" aria-pressed={format === f.id} onClick={() => setFormat(f.id as Format)}>
+              {f.label}
+            </button>
+          ))}
+        </div>
       </div>
-      <canvas ref={canvas} className="vs-canvas" role="img" aria-label={SHARE.preview} />
-      <fieldset className="vs-switches">
-        <legend>{SHARE.legend}</legend>
-        <p className="vs-fixed">{SHARE.fixed(view.multiple)}</p>
-        <div className="vs-sw-grid">
-          {SHARE.switches(view.money)
-            .filter((s) => !s.solOnly || view.usd !== null)
-            .map((s) => (
-              <label key={s.key} className="vs-sw">
-                <input
-                  type="checkbox"
-                  role="switch"
-                  checked={show[s.key]}
-                  onChange={(event) => setShow({ ...show, [s.key]: event.target.checked })}
-                />
-                <span className="vs-sw-ui" aria-hidden="true" />
-                <span>
-                  <b>{s.title}</b>
-                  <small>{s.hint}</small>
-                </span>
-              </label>
+      <canvas ref={canvas} className={`vs-canvas vs-canvas-${format}`} role="img" aria-label={SHARE.preview} />
+      <div className="vs-chips-box">
+        <p className="vs-fixed">{SHARE.legend}</p>
+        <div className="vs-chips">
+          {SHARE.chips()
+            .filter((chip) => !chip.solOnly || view.usd !== null)
+            .map((chip) => (
+              <button
+                key={chip.key}
+                type="button"
+                className="vs-chip"
+                aria-pressed={show[chip.key]}
+                onClick={() => setShow({ ...show, [chip.key]: !show[chip.key] })}
+              >
+                <span aria-hidden="true">{show[chip.key] ? "✓" : ""}</span>
+                {chip.label}
+              </button>
             ))}
         </div>
-      </fieldset>
-      <details className="vs-post-box">
-        <summary>{SHARE.postText}</summary>
-        <pre className="vs-post">{text}</pre>
-      </details>
-      <div className="vs-actions">
-        <Button onClick={() => void onX()} disabled={!file}>
-          {SHARE.postX}
-        </Button>
-        <Button variant="secondary" onClick={() => file && download(file)} disabled={!file}>
-          {SHARE.save}
-        </Button>
-        <Button variant="quiet" onClick={() => void onCopy()}>
-          {SHARE.copyLink}
-        </Button>
+      </div>
+      <div className="vs-post-box">
+        <button type="button" aria-expanded={postOpen} onClick={() => setPostOpen(!postOpen)}>
+          <span aria-hidden="true">▸</span>
+          {SHARE.postText}
+        </button>
+        {postOpen ? <textarea readOnly value={text} className="vs-post" /> : null}
       </div>
       {status ? (
         <p className="vs-status" role="status">
           {status}
         </p>
       ) : null}
+      <div className="vs-bar">
+        <button type="button" className="vs-x" onClick={() => void onX()} disabled={!file}>
+          {SHARE.postX}
+        </button>
+        <button type="button" className="vs-save" onClick={() => file && download(file)} disabled={!file}>
+          {SHARE.save}
+        </button>
+        <button type="button" className="vs-link" onClick={() => void onCopy()}>
+          {copied ? SHARE.copied : SHARE.copyLink}
+        </button>
+      </div>
     </section>
   );
 }

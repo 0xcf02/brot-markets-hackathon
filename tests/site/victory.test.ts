@@ -118,16 +118,17 @@ describe("victory rules", () => {
   test("the post text follows the switches and names no wallet", () => {
     const card = { net: "+3.17 SOL", multiple: "3.4×", question: "Does SOL touch $200?", outcome: "YES" };
     const all = postText(card, { question: true, amount: true, usd: false, entry: false }, "https://brot.markets/c/1");
-    expect(all).toContain("+3.17 SOL");
-    expect(all).toContain('"Does SOL touch $200?" YES.');
+    expect(all).toContain("3.4× my entry (+3.17 SOL)");
+    expect(all).toContain("on “Does SOL touch $200?” YES.");
+    expect(all.endsWith("https://brot.markets/c/1")).toBe(true);
     const bare = postText(
       card,
       { question: false, amount: false, usd: false, entry: false },
       "https://brot.markets/c/1",
     );
-    expect(bare).not.toContain("SOL,");
+    expect(bare).not.toContain("+3.17 SOL");
     expect(bare).not.toContain("Does SOL");
-    expect(bare).toContain("3.4× my entry");
+    expect(bare).toContain("3.4× my entry.");
     expect(all).not.toContain(B);
   });
 });
