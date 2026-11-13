@@ -1,0 +1,135 @@
+/* Purpose: the token search (Sprint 43 §7.4; app/features/token-search), over the opening box's combobox (open.css):
+   a token per row with its icon, ticker, name, liquidity, its full mint on its own line and the same-ticker warning;
+   the tokens under the floor dimmed and never pickable; the picked token with its pools as cards.
+   Version: 0.2.0 (Sprint 43, prototype; 0.2.0, the tab's note and the row's volume or age) */
+@layer components {
+  .ts-o {
+    align-items: flex-start;
+  }
+  .ts-o > .token-icon {
+    margin-top: 2px;
+  }
+  .ts-o-t {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+    flex: 1;
+    font-size: 12.5px;
+  }
+  .ts-o-h {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+  }
+  .ts-o-h b {
+    font-weight: 700;
+  }
+  .ts-o-name {
+    overflow: hidden;
+    color: var(--muted);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .ts-o-usd {
+    margin-left: auto;
+    flex: none;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+  }
+  .ts-o-usd small {
+    color: var(--dim);
+    font-size: 10.5px;
+    font-weight: 500;
+  }
+  .ts-o-mint {
+    color: var(--muted);
+    font-size: 11px;
+    overflow-wrap: anywhere;
+  }
+  .ts-o-warn {
+    color: var(--st-review-fg);
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .ts-low {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  .op-o.ts-low:hover {
+    background: none;
+  }
+  .ts-o-extra {
+    color: var(--accent-soft);
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .ts-note {
+    padding: 6px 8px 2px;
+    color: var(--muted);
+    font-size: 11.5px;
+    line-height: 1.4;
+  }
+  .ts-none {
+    padding: 10px 8px;
+    color: var(--muted);
+    font-size: 12.5px;
+  }
+
+  .ts-picked {
+    display: grid;
+    gap: 10px;
+  }
+  .ts-picked-h {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .ts-picked-label {
+    font-size: 15px;
+  }
+  .ts-picked-name {
+    margin-top: -6px;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .ts-pools {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .ts-pools > legend {
+    margin-bottom: 8px;
+  }
+  .ts-pool {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 12px;
+    padding: 10px 12px;
+  }
+  .ts-pool-t {
+    display: grid;
+  }
+  .ts-pool-t b {
+    font-size: 13px;
+  }
+  .ts-pool-t small {
+    color: var(--muted);
+    font-size: 11.5px;
+  }
+
+  .ts-page {
+    display: grid;
+    gap: 14px;
+    max-width: 720px;
+  }
+  /* Room for the list that drops over the page, as the opening box's sections below it give. */
+  .ts-page:has(.op-drop) {
+    margin-bottom: 380px;
+  }
+}

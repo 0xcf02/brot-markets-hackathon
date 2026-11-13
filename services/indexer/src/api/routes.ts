@@ -8,21 +8,24 @@
  *          of campaign-pages.ts and wallet-pages.ts. Every answer carries `as_of_slot` and `chain_time`; an unknown
  *          query parameter, a bad address, number or cursor is a 400, an unknown campaign or opening a 404, any throw
  *          a JSON 500; errors are `{ error: { code, message } }`, never a stack trace. Cached a few seconds at the edge.
- *          Since Sprint 31, the openings' labels for the read API (`/api/v1/openings?closed=&limit=&offset=`,
+ *          Since 2026-11-12, the closed campaigns (`/api/v1/closed-campaigns?campaign=&opening=&limit=&offset=`,
+ *          closed.ts), which the read API forwards. Since Sprint 31, the openings' labels for the read API (`/api/v1/openings?closed=&limit=&offset=`,
  *          openings.ts), which the read API does not forward. Since Sprint 37, a campaign's activity names its
  *          currency, and the USDC answers (escrows.ts): an opening's token payouts, a wallet's escrows and every escrow
  *          still owed (`/api/v1/escrows`, the keeper's; the read API forwards the first two only), paged by offset.
- * Version: 0.5.0 (Sprint 37: USDC; 0.4.0, Sprint 31: the openings; 0.3.0, paged activity, chance and wallet entries; 0.2.0, the ranking)
- * Sprint:  08 (indexer, API, relay and points), slices 2 and 3; 31; 37 (lane s37a)
+ *          Since 2026-11-13, a price account's recorded updates (`/api/v1/feeds/:account/history?range=`, feed-history.ts).
+ * Version: 0.7.0 (2026-11-13: the feed history; 0.6.0, 2026-11-12: the closed campaigns; 0.5.0, Sprint 37: USDC; 0.4.0, Sprint 31: the openings; 0.3.0, paged lists)
+ * Sprint:  08 (indexer, API, relay and points), slices 2 and 3; 31; 37 (lane s37a); outside the roadmap, 2026-11-12 and 2026-11-13
  */
-import { isAddress } from "@solana/kit";
-
 import type { Store } from "../db/store";
 import { campaignActivityPage, campaignChancePage } from "./campaign-pages";
+import { CLOSED_PARAMS, closedAnswer } from "./closed";
 import { campaignPayouts, currencyOf, owedEscrows, walletEscrows } from "./escrows";
+import { DEFAULT_RANGE, feedHistory, isRange } from "./feed-history";
 import { OPENINGS_DEFAULT, OPENINGS_MAX, openingsPage } from "./openings";
 import { freshness, latestOpening, recentEntries } from "./queries";
 import { rankingPage } from "./ranking";
+import { addressOf, params, Refusal, whole } from "./refusal";
 import { parseCursor, walletEntriesPage } from "./wallet-pages";
 
 export type RouteOptions = { corsOrigin: string };
@@ -36,16 +39,6 @@ const RANKING_DEFAULT = 50;
 const PAGE_DEFAULT = 100;
 const PAGE_MAX = 500;
 
-class Refusal extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-    message: string,
-  ) {
-    super(message);
-  }
-}
-
 const json = (body: unknown, status: number, o: RouteOptions, cache: boolean) =>
   new Response(JSON.stringify(body), {
     status,
@@ -56,31 +49,12 @@ const json = (body: unknown, status: number, o: RouteOptions, cache: boolean) =>
     },
   });
 
-/** Only the parameters a route knows; anything else is a 400, so a typo is not a silent default. */
-function params(url: URL, known: readonly string[]): Map<string, string> {
-  for (const key of url.searchParams.keys())
-    if (!known.includes(key)) throw new Refusal(400, "unknown_parameter", `Unknown query parameter: ${key}`);
-  return new Map([...url.searchParams.entries()]);
-}
-
-function whole(text: string | undefined, name: string, min: number, max: number): number | undefined {
-  if (text === undefined) return undefined;
-  if (!/^\d{1,9}$/.test(text) || Number(text) < min || Number(text) > max)
-    throw new Refusal(400, "bad_parameter", `${name} must be a whole number from ${min} to ${max}`);
-  return Number(text);
-}
-
 /** A campaign list's cursor: the `seq` of an event of the opening, or nothing. */
 const seqOf = (text: string | undefined): number | null => {
   if (text === undefined) return null;
   if (!/^\d{1,15}$/.test(text)) throw new Refusal(400, "bad_parameter", "before must be a next_before this route gave");
   return Number(text);
 };
-
-function addressOf(text: string): string {
-  if (!isAddress(text)) throw new Refusal(400, "bad_address", "Not a base58 address of 32 bytes");
-  return text;
-}
 
 /** The opening asked for, or the latest; a 404 when the address never had a campaign or not that opening. */
 function openingOf(store: Store, address: string, asked: number | undefined): number {
@@ -136,6 +110,13 @@ function route(store: Store, url: URL): unknown {
     const wallet = addressOf(id!);
     return { ...freshness(store), wallet, items: walletEscrows(store, wallet, paging(q)) };
   }
+  if (head === "feeds" && id && tail === "history" && parts.length === 5) {
+    const range = params(url, ["range"]).get("range") ?? DEFAULT_RANGE;
+    if (!isRange(range)) throw new Refusal(400, "bad_parameter", "range must be 24h, 7d or 30d");
+    const fresh = freshness(store);
+    const now = fresh.chain_time === null ? null : Number(fresh.chain_time);
+    return { ...fresh, ...feedHistory(store, addressOf(id), range, now) };
+  }
   if (head === "activity" && parts.length === 3) {
     const q = params(url, ["limit"]);
     const limit = whole(q.get("limit"), "limit", 1, RECENT_MAX) ?? RECENT_DEFAULT;
@@ -161,6 +142,7 @@ function route(store: Store, url: URL): unknown {
     const page = openingsPage(store, { closed: flag === undefined ? null : flag === "true", limit, offset });
     return { ...freshness(store), total: page.total, offset, limit, items: page.items };
   }
+  if (head === "closed-campaigns" && parts.length === 3) return closedAnswer(store, params(url, CLOSED_PARAMS));
   if (head === "wallets" && id && tail === "entries" && parts.length === 5) {
     const q = params(url, ["limit", "before"]);
     const wallet = addressOf(id);

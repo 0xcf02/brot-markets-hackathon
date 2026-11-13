@@ -6,12 +6,12 @@
  *          Sprint 23's review): `creator_is_team` is the indexer's word when it has the opening; while it lags (the
  *          fix round), a house opening or a creator in the config's current team (`current_team`); with no config read,
  *          the origin alone; and `creator_is_team_from` says which.
- * Version: 0.2.0 (Sprint 31: the v5 fields; the label from the indexer; 0.1.1, Sprint 23: the label against the team)
+ * Version: 0.2.1 (2026-11-13: `settle_mode`; 0.2.0, Sprint 31: the v5 fields; the label from the indexer; 0.1.1, Sprint 23: the label against the team)
  * Sprint:  08 (indexer and API, hackathon MVP); 23; 31 (the API DTOs)
  *
  * Assumption: these field names are a first draft for Lucas's screens; the D6 names (TP §6) are not fixed yet.
  */
-import { Direction, houseOpening, Outcome, ReaderKind, Status, type PrizeSponsor } from "@brot/sdk/read";
+import { Direction, houseOpening, Outcome, ReaderKind, SettleMode, Status, type PrizeSponsor } from "@brot/sdk/read";
 import type { PublicState } from "@brot/sdk/read";
 
 import { v5Fields } from "./dto-v5";
@@ -78,6 +78,8 @@ export function toCampaign(row: Row, extra: CampaignExtra = {}) {
     fee_bps: c.feeBps,
     one_sided_fee_bps: c.oneSidedFeeBps,
     creator_share_bps: c.creatorShareBps,
+    // 2026-11-13: a refund (OneSided, or Refund) is never shown as a payout; null until finalized.
+    settle_mode: c.settleMode === SettleMode.Unset ? null : (SettleMode[c.settleMode] ?? null),
     ...v5Fields(c, extra.sponsors ?? []),
     creator_is_team_from: label.from,
   };

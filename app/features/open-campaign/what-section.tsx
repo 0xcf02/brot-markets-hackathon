@@ -1,13 +1,14 @@
 /**
- * Purpose: section 1 of the creation box, "What" (spec 3.12; TP §3.6): the combobox "What should the chain answer?"
- *          over the templates, the pinned Pyth feeds and the reviewed names, with the keyboard of a listbox (arrows,
- *          Enter, Escape) and a polite count for screen readers; outside the grammar, "we can't check this on-chain"
- *          and the nearest templates. Then the six kinds; one closed in this build says when it opens. What is typed
- *          in the combobox stays in this component's memory and is never sent or stored (D-j); a picked suggestion
- *          fills only what search.ts says, checked like a typed field.
- * Version: 0.2.0 (the UI overhaul: the prototype's list, each suggestion a whole campaign sentence; Enter takes the
- *          first; after a pick the cursor moves to the account or the target; 0.1.1, the Sprint 19 reviews)
- * Sprint:  19 (site: open a campaign)
+ * Purpose: section 1 of the creation box, "What" (spec 3.12; TP §3.6): the eight kinds as compact tiles (the founder's
+ *          redesign: the name, "Soon" when closed, what it reads and when it opens in its "i"), then the combobox "What
+ *          should the chain answer?", its help in an "i", over the templates, the pinned Pyth feeds and the reviewed
+ *          names, with the keyboard of a listbox (arrows, Enter, Escape) and a polite count for screen readers; outside
+ *          the grammar, "we can't check this on-chain" and the nearest templates. What is typed stays in the browser and
+ *          is never sent or stored (D-j); a pick fills only what the search says, checked like a typed field. The token
+ *          and its tabs are picked in "Details" only (0.5.0, Ronaldo, 2026-11-13: no second search here).
+ * Version: 0.5.0 (the token search left to "Details"; 0.4.0, the redesign's tiles; 0.3.0, the token search first;
+ *          0.2.0, the UI overhaul: each suggestion a whole campaign sentence; 0.1.1, the Sprint 19 reviews)
+ * Sprint:  19 (site: open a campaign); 43 (finding a token by its ticker); outside the roadmap, 2026-11-12 and 13
  */
 "use client";
 
@@ -16,11 +17,13 @@ import { Search } from "lucide-react";
 
 import { Card } from "@/components/ui/card";
 import { cx } from "@/components/ui/cx";
+import { InfoTip } from "@/components/ui/info-tip";
 import { KindTile } from "@/components/ui/kind-tile";
 import { KIND_NAME } from "../campaign-page/copy";
 import type { KindName } from "../campaign-page/proof";
 import type { Issue } from "./check";
 import { BOX, WHAT } from "./copy";
+import { SHORT } from "./copy-short";
 import { IssueList } from "./issue-list";
 import { opensIn, opensText, TEMPLATES } from "./kinds";
 import { search, type SearchSources, type Suggestion } from "./search";
@@ -67,10 +70,42 @@ export function WhatSection({
         </span>
         {BOX.what}
       </h2>
+      <fieldset>
+        <legend className="mb-1.5 text-xs font-medium text-muted">{WHAT.pickKind}</legend>
+        {/* The redesign (2026-11-12): a tile is the kind's name; what it reads and when it opens, in its "i". */}
+        <div className="op2-kinds">
+          {TEMPLATES.map((t) => {
+            const now = opensIn(t, kindsEnabled) === "now";
+            return (
+              <div key={t.kind} className={cx("op2-kind", kind === t.kind && "on", !now && "later")}>
+                <label>
+                  <input
+                    type="radio"
+                    name={`${id}-kind`}
+                    value={t.kind}
+                    checked={kind === t.kind}
+                    onChange={() => onKind(t.kind)}
+                    className="sr-only"
+                  />
+                  <KindTile kind={t.kind} small />
+                  <b>{KIND_NAME[t.kind]}</b>
+                  {now ? null : <em className="op2-soon">{SHORT.soon}</em>}
+                </label>
+                <InfoTip label={SHORT.about(KIND_NAME[t.kind])}>
+                  {WHAT.kindLong[t.kind]}. {opensText(t, kindsEnabled)}.
+                </InfoTip>
+              </div>
+            );
+          })}
+        </div>
+      </fieldset>
       <div className="op-combo relative">
-        <label htmlFor={`${id}-q`} className="op-label">
-          {WHAT.search}
-        </label>
+        <span className="flex items-center gap-1.5">
+          <label htmlFor={`${id}-q`} className="op-label">
+            {WHAT.search}
+          </label>
+          <InfoTip label={SHORT.about(WHAT.search)}>{WHAT.searchHelp}</InfoTip>
+        </span>
         <div className="op-qbox mt-1.5">
           <Search className="size-4" aria-hidden="true" />
           <input
@@ -111,49 +146,13 @@ export function WhatSection({
             />
           ) : null}
         </div>
-        <p id={`${id}-help`} className="help mt-1.5">
+        <p id={`${id}-help`} className="sr-only">
           {WHAT.searchHelp}
         </p>
         <p className="sr-only" aria-live="polite">
           {open && query ? (result.outside ? WHAT.countOutside(items.length) : WHAT.count(items.length)) : ""}
         </p>
       </div>
-      <fieldset>
-        <legend className="mb-1.5 text-xs font-medium text-muted">{WHAT.orPick}</legend>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-[repeat(auto-fit,minmax(150px,1fr))]">
-          {TEMPLATES.map((t) => (
-            <label
-              key={t.kind}
-              className={cx(
-                "flex cursor-pointer items-start gap-2.5 rounded-sm border p-2.5 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent",
-                kind === t.kind ? "border-accent bg-row-hover" : "border-line",
-              )}
-            >
-              <input
-                type="radio"
-                name={`${id}-kind`}
-                value={t.kind}
-                checked={kind === t.kind}
-                onChange={() => onKind(t.kind)}
-                className="sr-only"
-              />
-              <KindTile kind={t.kind} small />
-              <span className="min-w-0 text-sm">
-                <b className="block">{KIND_NAME[t.kind]}</b>
-                <small className="block text-xs text-muted">{WHAT.kindLong[t.kind]}</small>
-                <em
-                  className={cx(
-                    "block text-xs not-italic",
-                    opensIn(t, kindsEnabled) === "now" ? "text-dim" : "text-st-review-fg",
-                  )}
-                >
-                  {opensText(t, kindsEnabled)}
-                </em>
-              </span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
       <IssueList issues={issues} />
     </Card>
   );

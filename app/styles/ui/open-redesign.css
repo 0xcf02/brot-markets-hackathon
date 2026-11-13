@@ -1,0 +1,89 @@
+/* Purpose: the founder's /open redesign (2026-11-12, "Open Campaign" mock-up): the "i" and its bubble, the kinds as
+   compact tiles, the Pyth feeds as tiles with their price, the tier cards with their pixel art, the pot's currency as a
+   two-way switch, the preview's cells and one-line rule rows. Tokens only (app/styles/tokens.css, BRAND.md §5), so the
+   site's colours and both themes hold. Version: 0.1.0 · outside the roadmap, 2026-11-12 */
+@layer components {
+/* The "i": a 16 px ring; its bubble fixed in the viewport (info-tip.tsx places it), hidden until opened. */
+.tip { position: relative; display: inline-flex; flex-shrink: 0; vertical-align: middle; }
+.tip-i { display: inline-grid; place-items: center; width: 16px; height: 16px; padding: 0; border: 1px solid var(--field-line);
+  border-radius: 50%; background: transparent; color: var(--dim); font: 600 10px/1 var(--body); cursor: help; }
+.tip-i:hover, .tip-i[aria-expanded="true"] { border-color: var(--accent); color: var(--accent-soft); }
+.tip-i:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tip-b { position: fixed; z-index: 70; display: none; width: max-content; max-width: min(320px, calc(100vw - 24px)); padding: 10px 12px;
+  border: var(--bw) solid var(--line-strong); border-radius: var(--r-sm); background: var(--raised); color: var(--text);
+  box-shadow: var(--shadow-pop); font: 400 12.5px/1.5 var(--body); text-align: left; text-transform: none; letter-spacing: 0; white-space: normal; }
+.tip-b[data-open="true"] { display: block; }
+
+/* 1 · The kinds: a tile each, the name and the "i"; one the program does not open yet says "Soon". */
+.op2-kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.op2-kind { display: flex; align-items: center; gap: 6px; padding: 0 10px 0 0; border: var(--bw) solid var(--line);
+  border-radius: var(--r-sm); background: var(--bg); transition: border-color 0.15s, background-color 0.15s; }
+.op2-kind:hover { border-color: var(--field-line); } .op2-kind.on { border-color: var(--accent); background: var(--spot); }
+.op2-kind:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.op2-kind label { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; min-height: 46px; padding: 8px 0 8px 8px; cursor: pointer; }
+.op2-kind label b { min-width: 0; font-size: 13px; font-weight: 700; line-height: 1.15; overflow-wrap: break-word; }
+.op2-kind.later label b { color: var(--muted); }
+.op2-soon { padding: 2px 6px; border-radius: 4px; background: var(--st-open-bg); color: var(--st-open-fg); font-size: 10.5px; font-style: normal; font-weight: 700; }
+
+/* 2 · The Pyth feeds: a tile each, the ticker and the price now. */
+.op2-assets { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 6px; }
+.op2-asset { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 8px 10px; border: var(--bw) solid var(--line);
+  border-radius: var(--r-sm); background: var(--raised); cursor: pointer; transition: border-color 0.15s; }
+.op2-asset:hover { border-color: var(--field-line); } .op2-asset.on { border-color: var(--accent); background: var(--spot); }
+.op2-asset.bad { opacity: 0.6; } .op2-asset:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.op2-asset .token-icon { width: 26px; height: 26px; }
+.op2-asset-t { display: grid; gap: 1px; min-width: 0; }
+.op2-asset-t b { overflow: hidden; font-size: 13px; font-weight: 700; white-space: nowrap; text-overflow: ellipsis; }
+.op2-asset-t small { overflow: hidden; color: var(--dim); font-size: 11.5px; white-space: nowrap; text-overflow: ellipsis; }
+.op2-asset.bad small { color: var(--error); }
+.op2-more { margin-top: 8px; padding: 0; border: 0; background: none; color: var(--accent-soft); font-size: 12px; font-weight: 600; cursor: pointer; }
+.op2-more:hover { text-decoration: underline; }
+
+/* 4 · The tiers: the pixel art, the name in the brand's gold, the price, the two shares, the credits. */
+.op2-tiers { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.op2-tier { display: grid; gap: 8px; padding: 10px; border: var(--bw) solid var(--line); border-radius: var(--r-sm);
+  background: var(--panel); cursor: pointer; transition: border-color 0.15s, background-color 0.15s; }
+.op2-tier:hover { border-color: var(--field-line); } .op2-tier.on { border-color: var(--accent); background: var(--spot); }
+.op2-tier:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.op2-tier-art { height: 84px; border-radius: 4px; background: var(--bg) no-repeat center 70% / auto 64px; image-rendering: pixelated; }
+.op2-tier-art.loaf { background-image: url("/img/pixel/loaf.png"); }
+.op2-tier-art.batch { background-image: url("/img/pixel/batch.png"); }
+.op2-tier-art.bakery { background-image: url("/img/pixel/bakery.png"); }
+.op2-tier-h { display: flex; align-items: baseline; gap: 6px; }
+.op2-tier-h > span { margin-left: auto; font-size: 14px; font-weight: 700; white-space: nowrap; }
+.op2-tier-name { background: linear-gradient(180deg, var(--accent-hover) 0%, var(--accent) 55%, var(--crust) 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent; font: 700 26px/1 var(--display); letter-spacing: 0.01em; }
+.op2-tier-line { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; } .op2-tier-line b { color: var(--text); }
+.op2-ic { flex-shrink: 0; width: 18px; height: 18px; background: no-repeat center / contain; image-rendering: pixelated; }
+.op2-ic.sack { background-image: url("/img/pixel/flour-sack.png"); } .op2-ic.reward { background-image: url("/img/pixel/reward.png"); }
+.op2-tier-credits { min-height: 15px; color: var(--accent-soft); font-size: 11.5px; font-weight: 600; }
+.op2-q { display: inline-grid; place-items: center; width: 16px; height: 16px; border: 1px solid var(--field-line); border-radius: 50%;
+  color: var(--dim); font: 700 10px/1 var(--body); text-decoration: none; }
+.op2-q:hover { border-color: var(--accent); color: var(--accent-soft); }
+/* On a phone a tier is a row: the art on the left, the words beside it. */
+@media (max-width: 520px) {
+  .op2-tiers { grid-template-columns: 1fr; }
+  .op2-tier { grid-template-columns: 76px minmax(0, 1fr); gap: 4px 12px; }
+  .op2-tier-art { grid-row: span 4; align-self: stretch; height: auto; min-height: 72px; background-position: center; background-size: 60px auto; }
+}
+
+/* The pot's currency: a two-way switch. */
+.op2-seg { display: inline-flex; gap: 2px; padding: 2px; border: var(--bw) solid var(--line-strong); border-radius: var(--r-sm); }
+.op2-seg label { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 12px 0 8px; border-radius: 5px;
+  color: var(--muted); font-size: 12px; font-weight: 700; cursor: pointer; }
+.op2-seg .token-icon { width: 16px; height: 16px; font-size: 9px; }
+.op2-seg label.on { background: var(--accent); color: var(--on-accent); }
+.op2-seg label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* 3 · The preview: three cells, and the rule a line per row with its "i". */
+.op2-cells { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; overflow: hidden; border-radius: var(--r-sm); }
+.op2-cell { display: grid; align-content: start; gap: 2px; padding: 8px 10px; background: var(--raised); }
+.op2-cell small { color: var(--dim); font-size: 11px; } .op2-cell b { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.op2-line { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr) 16px; gap: 10px; align-items: start; padding: 8px 0;
+  border-top: var(--bw) solid var(--line); font-size: 12.5px; }
+.op2-line > b { font-weight: 700; } .op2-line > span { color: var(--muted); line-height: 1.45; } .op2-line > .tip { margin-top: 1px; }
+@media (max-width: 412px) {
+  .op2-cells { grid-template-columns: 1fr 1fr; }
+  .op2-line { grid-template-columns: minmax(0, 1fr) 16px; } .op2-line > b { grid-column: 1 / -1; }
+}
+}

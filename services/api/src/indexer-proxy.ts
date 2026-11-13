@@ -9,8 +9,10 @@
  *          504 `indexer_timeout` after 2.5 s, 503 `indexer_unavailable` when the forwarding is off or the indexer
  *          refuses or fails, 502 `indexer_too_large` over 1 MB.
  *          Since Sprint 37, `/api/v1/campaigns/:address/payouts` and `/api/v1/wallets/:address/escrows` (USDC) too.
- * Version: 0.2.0 (Sprint 37: the USDC routes; 0.1.2, Sprint 34: `capped` and `NO_BODY` exported for the Crumbs routes)
- * Sprint:  08 (indexer, API, relay and points); 34; 37 (lane s37a)
+ *          Since 2026-11-12, `/api/v1/closed-campaigns`: the campaigns `close_campaign` deleted, paid or voided.
+ *          Since 2026-11-13, `/api/v1/feeds/:account/history`, a price account's recorded updates for the live chart.
+ * Version: 0.4.0 (2026-11-12: the closed campaigns; 0.3.0, 2026-11-13: the feed history; 0.2.0, Sprint 37: the USDC routes; 0.1.2, Sprint 34: `capped` and `NO_BODY`)
+ * Sprint:  08 (indexer, API, relay and points); 34; 37 (lane s37a); outside the roadmap, 2026-11-12 and 2026-11-13
  */
 
 const ADDRESS = "[1-9A-HJ-NP-Za-km-z]{32,44}";
@@ -24,6 +26,10 @@ export const INDEXER_ROUTES: readonly RegExp[] = [
   // Sprint 37 (USDC): an opening's token payouts and a wallet's escrows; the keeper's `/api/v1/escrows` stays local.
   new RegExp(`^/api/v1/campaigns/${ADDRESS}/payouts$`),
   new RegExp(`^/api/v1/wallets/${ADDRESS}/escrows$`),
+  // 2026-11-12: the closed campaigns (their accounts are gone; only the indexer's events still hold them).
+  /^\/api\/v1\/closed-campaigns$/,
+  // 2026-11-13: a price account's recorded updates, for the site's live chart.
+  new RegExp(`^/api/v1/feeds/${ADDRESS}/history$`),
 ];
 
 export const isIndexerRoute = (path: string): boolean => INDEXER_ROUTES.some((route) => route.test(path));

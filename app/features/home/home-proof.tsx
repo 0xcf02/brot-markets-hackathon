@@ -1,12 +1,14 @@
 /**
- * Purpose: the "On-chain read" panel of a home slide (the approved prototype's `.home-proof`, where the old chart was):
- *          the value read now against the target, "if read now" with the distance, who opened the campaign, the
- *          account, who reads it, the two moments in UTC, and the creator notice on burn, lock and stake campaigns; on
- *          a graduation campaign, the share of its curve filled and the risk that anyone may pay the rest of it.
- * Version: 0.2.0 (the sixth kind; 0.1.1, a price in US$ with "$")
- * Sprint:  10 (campaign list), in the UI overhaul; the sixth kind's site
+ * Purpose: the read panel of a home slide (the approved prototype's `.home-proof`, where the old chart was): the value
+ *          read now against the target, "if read now" with the distance, who opened the campaign, the account, who
+ *          reads it, the two moments in UTC, and the creator notice on burn, lock and stake campaigns; on a graduation
+ *          campaign, the share of its curve filled and the risk that anyone may pay the rest of it. No head row since
+ *          0.3.0 (Ronaldo, 2026-11-13: no "On-chain read" with its eye, no "Pyth …, sponsored feed"; the account is
+ *          in the facts below).
+ * Version: 0.3.0 (the head row removed; 0.2.0, the sixth kind; 0.1.1, a price in US$ with "$")
+ * Sprint:  10 (campaign list), in the UI overhaul; the sixth kind's site; outside the roadmap, 2026-11-13
  */
-import { AlertTriangle, Eye } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 
 import { BOUGHT, CREATOR_NOTICE } from "@/features/campaign-page/copy";
 import { filledText } from "@/features/campaign-page/curve";
@@ -28,7 +30,8 @@ const FIELD = {
 };
 const short = (address: string) => `${address.slice(0, 4)}…${address.slice(-4)}`;
 
-function IfNow({ card, reading }: { card: Card; reading: Reading | null | undefined }) {
+/** "If read now: NO · $20.16 to go (+25.3%)"; also the live panel's (home-live.tsx). */
+export function IfNow({ card, reading }: { card: Card; reading: Reading | null | undefined }) {
   const kind = kindName(card);
   if (kind === "stake") return <p className="home-ifnow">Read in the measured epoch, by the program itself.</p>;
   if (!reading || card.target === null) return <p className="home-ifnow">No reading yet</p>;
@@ -57,13 +60,6 @@ export function HomeProof({ card, reading, now }: { card: Card; reading: Reading
   const field = kind === "price" || kind === "close" ? `${card.asset ?? "The"} ${FIELD.price}` : FIELD[kind];
   return (
     <div className="home-proof">
-      <p className="home-proof-head">
-        <Eye className="size-[15px]" aria-hidden="true" />
-        <span>On-chain read</span>
-        <span className="home-acct" title={card.metricAccount}>
-          {(kind === "price" || kind === "close") && card.asset ? `Pyth ${card.asset}, sponsored feed` : short(card.metricAccount)}
-        </span>
-      </p>
       <div className="read-values">
         <div>
           <small>{field}</small>

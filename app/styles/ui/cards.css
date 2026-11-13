@@ -1,30 +1,32 @@
 /* Purpose: the home page and the list of all campaigns: the top line, the mosaic (the "Open now" carousel with its proof panel, "Closing soon", "Answered recently"), how it works, the principles, the toolbar and the grid's states, then the dense list with its stacked phone rows. The card itself is css/card.css. Tokens only; see ../README.md for the contract. From prototype-lab/campaigns/css/cards.css (Sprint -1, approved 2026-10-10), as is, in the `components` layer;
-   colours from app/styles/tokens.css (BRAND.md §5). Version: 0.1.2 (the cost as a quiet card; the closable "How it works"; 0.1.1, each side's estimate under its button) · Sprint 09 (the UI overhaul) */
+   colours from app/styles/tokens.css (BRAND.md §5). Version: 0.1.3 (2026-11-13: the top line closer to the mosaic and its cost card higher, Baked over the carousel's middle; no slide position, no line under the sides, no proof head row; a shorter carousel head and a smaller pager); 0.1.2 (the cost as a quiet card; the closable "How it works"; 0.1.1, each side's estimate under its button) · Sprint 09 (the UI overhaul) */
 @layer components {
 /* Top line: what it is, and the opening action with its cost. */
-.home-lead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 18px 40px; margin: 4px 0 88px; } /* Baked perches above the carousel */
+.home-lead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 18px 40px; margin: 4px 0 36px; } /* Baked perches above the carousel's middle, beside the subtitle's end */
 .home-lead > div:first-child { flex: 1 1 360px; }
 .home-lead h1 { max-width: 15em; margin: 0; font: 700 clamp(30px, 3.2vw, 44px)/1 var(--display); letter-spacing: -0.4px; }
 .home-lead > div:first-child > p { margin: 10px 0 0; color: var(--muted); font-size: 15px; } /* the subtitle only, not .home-open's lines */
 /* The opening's cost: a quiet card of small print beside the title, metadata rather than a second headline. */
 .home-open { display: grid; justify-items: end; gap: 2px; margin-left: auto; padding: 7px 11px; border: var(--bw) solid var(--line);
-  border-radius: var(--r-sm); background: color-mix(in srgb, var(--panel) 65%, transparent); text-align: right; }
+  border-radius: var(--r-sm); background: color-mix(in srgb, var(--panel) 65%, transparent); text-align: right; align-self: flex-start; } /* level with the title */
 .home-open .cta { margin-bottom: 7px; } .home-open .cta > span { min-height: 42px; padding-inline: 18px; font-size: 14px; }
 .home-open p { margin: 0; color: var(--dim); font-size: 11.5px; } .home-open p:first-of-type { color: var(--muted); font-weight: 500; }
 .home-open p.creator { color: var(--accent-soft); font-weight: 600; } /* the creator's 1%, what a creator comes for */
 
 /* Mosaic: the carousel on the left, two side boxes on the right. */
 .home-mosaic { display: grid; grid-template-columns: minmax(0, 1.85fr) minmax(300px, 1fr); gap: 14px; }
-.home-feature { display: flex; flex-direction: column; min-width: 0; padding: 18px 20px 20px; border: var(--bw) solid var(--line);
+/* 2026-11-13 (Ronaldo): a shorter head, so the slide starts at once, and a smaller pager. */
+.home-feature { display: flex; flex-direction: column; min-width: 0; padding: 10px 20px 20px; border: var(--bw) solid var(--line);
   border-radius: var(--r-lg); background: var(--feature-bg); box-shadow: var(--shadow); }
-.home-feature-head { display: flex; align-items: center; gap: 10px; min-height: 30px; margin-bottom: 16px; }
+.home-feature-head { display: flex; align-items: center; gap: 10px; min-height: 24px; margin-bottom: 6px; }
 .home-feature-head h2 { display: flex; align-items: center; gap: 7px; margin: 0; color: var(--accent-soft); font-size: 12.5px; font-weight: 600; }
-.home-pos { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
-.home-pager { display: flex; align-items: center; gap: 6px; margin-left: auto; } .home-pager .icon-btn { width: 30px; height: 30px; }
-.home-dots { display: flex; } .home-dots button { display: grid; place-items: center; height: 24px; padding: 0 3px; }
-.home-dots button::before { content: ""; width: 7px; height: 7px; border-radius: 4px; background: var(--line-strong); transition: width 0.2s; }
-.home-dots button[aria-current="true"]::before { width: 20px; background: var(--accent); }
+.home-pager { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+.home-pager .icon-btn { width: 24px; height: 24px; } .home-pager .icon-btn svg { width: 13px; height: 13px; }
+.home-dots { display: flex; } .home-dots button { display: grid; place-items: center; height: 18px; padding: 0 2px; }
+.home-dots button::before { content: ""; width: 6px; height: 6px; border-radius: 3px; background: var(--line-strong); transition: width 0.2s; }
+.home-dots button[aria-current="true"]::before { width: 15px; background: var(--accent); }
 .home-track { position: relative; flex: 1; display: grid; grid-auto-flow: column; grid-auto-columns: 100%; gap: 24px; overflow-x: auto;
+  overflow-y: hidden; /* a vertical wheel over a slide scrolls the page, never the track (2026-11-13) */
   scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
 .home-track::-webkit-scrollbar { display: none; }
 
@@ -46,11 +48,9 @@
 .home-chance.none { color: var(--muted); font: 700 32px/1 var(--display); }
 .home-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .home-sides .side-btn { min-height: 46px; font: 700 19px/1 var(--display); }
-.home-note, .home-pot { margin: 0; color: var(--muted); font-size: 12px; } .home-pot { margin-top: auto; } .home-pot b { margin-right: 2px; color: var(--text); font: 700 24px/1 var(--display); }
+.home-pot { margin: 0; color: var(--muted); font-size: 12px; } .home-pot { margin-top: auto; } .home-pot b { margin-right: 2px; color: var(--text); font: 700 24px/1 var(--display); }
 .home-proof { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 16px 18px; border: var(--bw) solid var(--line);
   border-radius: var(--r); background: var(--panel); box-shadow: var(--shadow); }
-.home-proof-head { display: flex; align-items: center; gap: 7px; margin: 0; font-size: 13px; font-weight: 600; }
-.home-acct { margin-left: auto; overflow: hidden; color: var(--muted); font-size: 11.5px; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
 .home-proof .read-values { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 8px 16px; }
 .home-proof .read-values small { display: block; margin-bottom: 4px; color: var(--dim); font-size: 11px; } .home-proof .read-values > div:last-child { text-align: right; }
 .home-proof .read-values b { font-size: clamp(28px, 2.4vw, 36px); line-height: 1; } .home-proof .read-values b.dim { font-size: clamp(20px, 1.7vw, 25px); color: var(--muted); }
@@ -158,7 +158,7 @@
   .home-steps, .home-principles { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 700px) {
-  .home-lead { gap: 16px; margin: 0 0 60px; } .home-lead > div:first-child > p { font-size: 14px; }
+  .home-lead { gap: 16px; margin: 0 0 52px; } .home-lead > div:first-child > p { font-size: 14px; }
   .home-open { justify-items: start; margin-left: 0; text-align: left; } .home-open .cta { display: block; } .home-open .cta > span { min-height: var(--tap); }
   .home-how-head { padding-right: 52px; } .home-how-close { top: -11px; width: var(--tap); height: var(--tap); }
   .home-side { grid-template-columns: minmax(0, 1fr); }

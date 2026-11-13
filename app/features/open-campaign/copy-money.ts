@@ -12,10 +12,10 @@ import type { TargetUnit } from "./kinds";
 
 export const MONEY = {
   charge: (usd: string, sol: string, price: string, at: string) =>
-    `${usd} = ${sol} SOL at Pyth SOL/USD ${price}, its price minus its confidence band (a slightly lower price, so slightly more SOL), published ${at}`,
+    `${usd} = ${sol} SOL at SOL/USD ${price}, its price minus its confidence band (a slightly lower price, so slightly more SOL), published ${at}`,
   opening: "Opening",
   notPriced: "Not priced yet",
-  notPricedNote: "Priced from Pyth's SOL/USD once the amount is set and the price is fresh",
+  notPricedNote: "Priced from the SOL/USD price once the amount is set and the price is fresh",
   prize: (pct: string) => `Prize in the pot (${pct})`,
   prizeNote:
     "On no side. When the pot splits, it goes to the side that was right. It comes back to you only if nobody enters, the pot is refunded (one side only, or a losing side too small to pay the fees) or the campaign is voided",
@@ -34,7 +34,7 @@ export const MONEY = {
   free: "Free (team key)",
   onEntries: (feePct: string, sharePct: string | null) =>
     `On entries: Brot keeps ${feePct} of the losing side · ${sharePct ? `you get ${sharePct} of the entries when the pot splits` : "no creator share"} · no cap on the pot`,
-  usdSource: "The US$ values are the opening's own amounts; the SOL is what the program charges at Pyth's price.",
+  usdSource: "The US$ values are the opening's own amounts; the SOL is what the program charges at the SOL/USD price.",
   balance: (sol: string) => `Balance ${sol} SOL`,
   balanceOk: (sol: string) => `Balance ${sol} SOL, enough`,
   balanceShort: (need: string, has: string) => `You need up to ${need} SOL; this wallet has ${has} SOL.`,
@@ -48,7 +48,7 @@ export const NO_ENTRY_RULE =
 export const NO_TAKE_BACK = "The opening can't be taken back: the prize stays in the pot until the campaign ends.";
 /** The legal review (M1): the box's own devnet line, said where the price is, and in the sheet before signing. */
 export const OPEN_DEVNET =
-  "Solana devnet: an opening is paid in test SOL, which has no real value. The US$ amounts only set how much test SOL it costs, at Pyth's SOL/USD price. The program is not audited yet.";
+  "Solana devnet: an opening is paid in test SOL, which has no real value. The US$ amounts only set how much test SOL it costs, at the SOL/USD price. The program is not audited yet.";
 /** The coordinator review (S-1): a team key's opening pays no US$ amount, only the rent and the network fee. */
 export const OPEN_DEVNET_TEAM =
   "Solana devnet: the rent and the network fee are paid in test SOL, which has no real value. The program is not audited yet.";
@@ -76,7 +76,7 @@ export const ACTION = {
 /** What the box stops on its own before the program would, each with a short tag for the button. */
 export const ISSUES = {
   connect: ["Connect a wallet to open.", "Connect wallet"],
-  reading: ["Reading the program's settings and Pyth's SOL/USD price…", "Reading Solana"],
+  reading: ["Reading the program's settings and the SOL/USD price…", "Reading Solana"],
   readFailed: ["Couldn't reach Solana right now. This page tries again by itself.", "Can't reach Solana"],
   noConfig: ["The program isn't set up on this network.", "Not set up"],
   feed: ["Pick an asset.", "Pick an asset"],

@@ -101,7 +101,7 @@ export function CampaignPage({
     );
   }
   if (state.status === "missing") {
-    return <MissingCampaign closed={state.closed} idParam={idParam} id={id} wallet={wallet} />;
+    return <MissingCampaign closed={state.closed} idParam={idParam} id={id} wallet={wallet} unlisted={unlisted} />;
   }
   if (state.status === "error") {
     return <EmptyState title={PAGE.loadFailed}>{PAGE.loadFailedText}</EmptyState>;

@@ -51,7 +51,7 @@ function answer(card: Card, now: bigint): ReactNode {
       ? `pays ${relative(card.reviewEndsAt, now)}`
       : card.chip === "contested"
         ? "payout paused"
-        : card.chip === "void" || !result
+        : card.chip === "void" || card.chip === "refunded" || !result
           ? "refunded"
           : "paid";
   return (
@@ -69,7 +69,7 @@ export function HomeSide({ cards, now, loading }: { cards: readonly Card[]; now:
     .slice(0, 4);
   const at = (c: Card) => c.resolvedAt ?? c.deadlineAt ?? 0n;
   const done = cards
-    .filter((c) => ["in_review", "contested", "final", "paid", "void"].includes(c.chip) && c.listed)
+    .filter((c) => ["in_review", "contested", "final", "paid", "refunded", "void"].includes(c.chip) && c.listed)
     .filter((c) => now - at(c) <= 3n * DAY)
     .sort((a, b) => Number(at(b) - at(a)))
     .slice(0, 4);

@@ -8,11 +8,21 @@
  * Sprint:  31 (the API DTOs); 33
  */
 import { describe, expect, test } from "bun:test";
-import { Origin, Outcome, ReaderKind, Status, Tier, type Campaign, type PrizeSponsor } from "@brot/sdk/read";
+import {
+  Origin,
+  Outcome,
+  ReaderKind,
+  SettleMode,
+  Status,
+  Tier,
+  type Campaign,
+  type PrizeSponsor,
+} from "@brot/sdk/read";
 import { CampaignDetailSchema, CampaignListSchema } from "@brot/sdk/schemas";
 
+import { toCampaign } from "../src/dto";
 import { createHandler } from "../src/routes";
-import type { Snapshot } from "../src/snapshot";
+import type { Row, Snapshot } from "../src/snapshot";
 import type { Store } from "../src/store";
 import { ZERO_CAMPAIGN } from "./campaign-kit";
 
@@ -74,5 +84,17 @@ describe("the read API's v5 campaign", () => {
   test("no route takes a wallet: a wallet parameter is refused", async () => {
     expect((await get(`/api/v1/campaigns?wallet=${SPONSOR}`)).status).toBe(400);
     expect((await get(`/api/v1/leaderboard?wallet=${SPONSOR}`)).status).not.toBe(200);
+  });
+});
+
+describe("the read API's settle mode (2026-11-13)", () => {
+  test("null until finalized, then the program's mode, so a refund is never shown as a payout", async () => {
+    const { campaign: open } = CampaignDetailSchema.parse(await (await get(`/api/v1/campaigns/${ADDRESS}`)).json());
+    expect(open.settle_mode).toBeNull();
+    const row = (settleMode: SettleMode) =>
+      ({ address: ADDRESS, campaign: { ...campaign, status: Status.Settling, settleMode }, view }) as unknown as Row;
+    expect(toCampaign(row(SettleMode.OneSided)).settle_mode).toBe("OneSided");
+    expect(toCampaign(row(SettleMode.Refund)).settle_mode).toBe("Refund");
+    expect(toCampaign(row(SettleMode.Split)).settle_mode).toBe("Split");
   });
 });

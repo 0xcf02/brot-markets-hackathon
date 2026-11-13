@@ -65,7 +65,7 @@ export function kindOf(kind: ReaderKind): KindName {
 
 /** Per kind: the owner program the reader checks first, and the field it reads (TP §3.4.8). */
 export const READER: Record<KindName, { owner: string; ownerId: string; field: string }> = {
-  price: { owner: "Pyth receiver", ownerId: PYTH_RECEIVER_ID, field: "price (i64 at byte 73)" },
+  price: { owner: "Price receiver", ownerId: PYTH_RECEIVER_ID, field: "price (i64 at byte 73)" },
   burn: { owner: "SPL Token", ownerId: SPL_TOKEN_PROGRAM_ID, field: "supply (u64 at byte 36)" },
   lock: { owner: "Meteora DAMM v2", ownerId: DAMM_V2_PROGRAM_ID, field: "permanent_lock_liquidity (u128 at byte 552)" },
   pool: { owner: "SPL Stake Pool", ownerId: STAKE_POOL_PROGRAM_ID, field: "last_epoch_total_lamports (u64)" },
@@ -77,7 +77,7 @@ export const READER: Record<KindName, { owner: string; ownerId: string; field: s
     field: "the day's count (u16), copied from Tabi's events program on mainnet",
   },
   close: {
-    owner: "Pyth receiver",
+    owner: "Price receiver",
     ownerId: PYTH_RECEIVER_ID,
     field: "price (i64 at byte 73) of the first update published at or after the deadline, prev_publish_time at byte 101",
   },

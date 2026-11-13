@@ -6,13 +6,18 @@
 @import "../styles/ui/chrome.css";
 @import "../styles/ui/card.css";
 @import "../styles/ui/cards.css";
+/* A price campaign's slide and its live chart (2026-11-13), after cards.css so they refine its home rules. */
+@import "../styles/ui/price-chart.css";
+@import "../styles/ui/home-live.css";
 @import "../styles/ui/campaign.css";
 @import "../styles/ui/entry.css";
 @import "../styles/ui/open.css";
+@import "../styles/ui/open-redesign.css";
 @import "../styles/ui/pages.css";
 @import "../styles/ui/creator.css";
 @import "../styles/ui/mascot.css";
 @import "../styles/ui/token.css";
+@import "../styles/ui/token-search.css";
 @import "../styles/ui/additions.css";
 /* One campaign page's event theme (IslandDAO V5's final day); inert on every other page. */
 @import "../styles/ui/event-islanddao.css";

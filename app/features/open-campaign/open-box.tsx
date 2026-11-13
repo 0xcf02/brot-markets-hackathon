@@ -8,10 +8,10 @@
  *          and the box is inert while the opening is prepared. A curve the slot accepted is named by its token's ticker.
  *          A stale SOL/USD price is said with its age; a credit's opening keeps the button on screen (2026-11-05) and,
  *          once it opened, goes to the campaign's page. Since Sprint 43 the accepted curve's token shows under its slot
- *          as soon as it is read (answer 5).
- * Version: 0.2.8 ("up or down" rounds the price now towards YES; 0.2.7, a search's minutes or hours fill the
- *          deadline; 0.2.6, Sprint 43: the pool average; 0.2.5, the token under the slot; 0.2.4, a credit opening goes
- *          to its page; 0.2.3, the price's wait and the credit's button)
+ *          as soon as it is read (answer 5), and since 0.2.9 a burn's mint too, by its ticker from the live list.
+ * Version: 0.3.0 (the founder's redesign, 2026-11-12: the lede in one line; 0.2.9, a burn's token named; 0.2.8, "up or down" rounds the price now towards YES; 0.2.7, a search's
+ *          minutes or hours fill the deadline; 0.2.6, Sprint 43: the pool average; 0.2.5, the token under the slot;
+ *          0.2.4, a credit opening goes to its page; 0.2.3, the price's wait and the credit's button)
  * Sprint:  19 (site: open a campaign); the sixth kind's site; 37b; outside the roadmap, 2026-11-05; 43
  */
 "use client";
@@ -32,12 +32,13 @@ import { feedSources } from "./feed-sources";
 import { templateOf } from "./kinds";
 import type { KnownName } from "./names";
 import { OpenAction } from "./open-action";
+import { OpenHead } from "./open-head";
 import { OpenSheet } from "./open-sheet";
 import type { Prefilled } from "./prefill";
-import { partsOf, previewFacts } from "./preview";
+import { previewFacts } from "./preview";
 import { feedOptions, priceReading, slotReadOf } from "./preview-parts";
 import { priceInput } from "./target-parse";
-import { poolSlot } from "./pool-slot";
+import { useTokenSlots } from "./burn-slot";
 import { PreviewSection } from "./preview-section";
 import type { Suggestion } from "./search";
 import { useOpenBox } from "./use-open-box";
@@ -70,9 +71,9 @@ export function OpenBox({ prefill, names }: { prefill: Prefilled; names: KnownNa
   // A curve the slot accepted is named by its token's ticker (curve-names.tsx); nothing is read for a refused one.
   const pool = draft.kind === "curve" && slot.status === "read" && slot.state.state === "ok" ? accountOf(draft) : null;
   const curves = useCurveTokens(pool ? [pool] : []);
-  // Sprint 43: a pool-average campaign's pool, its unit (read even when the pool is refused) and its token.
-  const average = poolSlot(draft, slot, box.accounts, world);
-  const inputs = { draft, check, world, slot, names, wallet, curveName: pool ? curves.nameOf(pool) : null, ...average.inputs };
+  // Sprint 43: a pool-average campaign's pool, its unit (read even when the pool is refused) and its token; a burn's.
+  const { average, burn, named } = useTokenSlots(draft, slot, box.accounts, world);
+  const inputs = { draft, check, world, slot, names, wallet, curveName: pool ? curves.nameOf(pool) : null, ...named };
   const facts = previewFacts(inputs);
   const t = templateOf(draft.kind);
   const preparing = flow.flow.step === "preparing";
@@ -111,7 +112,11 @@ export function OpenBox({ prefill, names }: { prefill: Prefilled; names: KnownNa
   const action = (bar: boolean) =>
     draft.coCreator !== null && !draft.credit ? (
       bar ? null : (
-        <CosignPanel check={check} ready={check !== null && readyToReview(check, draft)} config={world?.config ?? null} />
+        <CosignPanel
+          check={check}
+          ready={check !== null && readyToReview(check, draft)}
+          config={world?.config ?? null}
+        />
       )
     ) : (
       <OpenAction
@@ -131,11 +136,7 @@ export function OpenBox({ prefill, names }: { prefill: Prefilled; names: KnownNa
   );
   return (
     <div className="space-y-4 pb-24 min-[861px]:pb-0" data-testid="open-box">
-      <header className="space-y-2">
-        <p className="text-xs font-semibold uppercase tracking-wide text-muted">{BOX.kicker}</p>
-        <h1 className="font-display text-4xl font-bold">{BOX.title}</h1>
-        <p className="max-w-3xl text-sm text-dim">{BOX.lede}</p>
-      </header>
+      <OpenHead />
       {prefill.fromLink ? <Notice tone="info">{BOX.fromLink}</Notice> : null}
       {box.duplicate ? <DuplicateNotice duplicate={box.duplicate} /> : null}
       {boxIssues.map((issue) => (
@@ -159,7 +160,6 @@ export function OpenBox({ prefill, names }: { prefill: Prefilled; names: KnownNa
           draft={draft}
           setDraft={setDraft}
           check={check}
-          parts={partsOf(inputs)}
           feeds={feeds}
           slotRead={slot}
           names={names}
@@ -168,7 +168,7 @@ export function OpenBox({ prefill, names }: { prefill: Prefilled; names: KnownNa
           epochNow={world?.clock.epoch ?? null}
           entriesClose={facts.entriesClose}
           onCheckAgain={box.refresh}
-          token={pool ? curves.tokenOf(pool) : average.token}
+          token={pool ? curves.tokenOf(pool) : (average.token ?? burn.token)}
           pool={average.slot}
           priceNowInput={nowInput(world, draft)}
         />
