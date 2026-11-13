@@ -34,6 +34,9 @@ services/landing/data/
 Thumbs.db
 desktop.ini
 
+# Worktrees of parallel work, each with its own target/ (.claude/rules/worktrees-and-caches.md)
+.claude/worktrees/
+
 # Personal Claude overrides
 CLAUDE.local.md
 .claude/settings.local.json
