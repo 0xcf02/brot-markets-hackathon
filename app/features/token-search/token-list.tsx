@@ -50,7 +50,7 @@ function Row({ a, tab, now }: { a: Asset; tab: TabId; now: number }) {
   if (a.type === "pool") return <PoolRow t={a} tab={tab} now={now} />;
   return (
     <>
-      <TokenIcon mint="" ticker={a.ticker} />
+      <TokenIcon feed mint="" ticker={a.ticker} />
       <span className="ts-o-t">
         <span className="ts-o-h">
           <b>{a.pair}</b>
