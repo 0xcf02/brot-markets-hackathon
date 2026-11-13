@@ -44,7 +44,7 @@ export function AssetAsk(props: {
       </div>
       {"feed" in picked ? (
         <p className="ts-picked-label flex items-center gap-2">
-          <TokenIcon mint="" ticker={picked.feed.ticker} />
+          <TokenIcon feed mint="" ticker={picked.feed.ticker} />
           <b>{picked.feed.pair}</b>
           <small className="text-dim">
             {picked.feed.price ? `${priceText(picked.feed.price)} · ` : ""}

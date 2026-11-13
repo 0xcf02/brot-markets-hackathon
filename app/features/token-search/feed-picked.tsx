@@ -23,7 +23,7 @@ export function FeedPicked({ feed, perp, onChange }: { feed: Feed; perp: boolean
         </Button>
       </div>
       <span className="token-label ts-picked-label">
-        <TokenIcon mint="" ticker={feed.ticker} />
+        <TokenIcon feed mint="" ticker={feed.ticker} />
         <b className="token-label-name">{feed.pair}</b>
       </span>
       <small className="ts-picked-name">{FEED.kind}</small>

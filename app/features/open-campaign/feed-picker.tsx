@@ -1,11 +1,12 @@
 /**
  * Purpose: the asset slot of a price campaign (TP §3.4.10 row 4): the Pyth feeds on the program's compiled list, each
  *          read live from its sponsored account. Since the founder's /open redesign (2026-11-12) a tile per feed, its
- *          letter disc, its base ticker and its price now; its state (fresh, or why it cannot back a campaign) in the
- *          tile's title and, for one that cannot, under the price. The first ten that can back a campaign show, the
- *          best-known first (FIRST, an order of ours, not a ranking read from anywhere); "All" shows the rest, those
- *          that cannot last. The picked feed always shows. No logo: logos wait for the founders' review (A-11).
- * Version: 0.2.0 (the redesign's tiles; 0.1.0, Sprint 19)
+ *          logo (our own file, features/tokens/feed-icons.ts; the letter disc without one), its base ticker and its
+ *          price now; its state (fresh, or why it cannot back a campaign) in the tile's title and, for one that cannot,
+ *          under the price. The first ten that can back a campaign show, the best-known first (FIRST, an order of
+ *          ours, not a ranking read from anywhere); "All" shows the rest, those that cannot last. The picked feed
+ *          always shows.
+ * Version: 0.2.1 (the feeds' logos; 0.2.0, the redesign's tiles; 0.1.0, Sprint 19)
  * Sprint:  19 (site: open a campaign); outside the roadmap, 2026-11-12
  */
 "use client";
@@ -32,7 +33,7 @@ function Tile({ f, picked, name, onPick }: { f: FeedOption; picked: boolean; nam
   return (
     <label className={cx("op2-asset", picked && "on", !f.usable && "bad")} title={`${f.symbol} · ${f.tag}`}>
       <input type="radio" name={name} className="sr-only" checked={picked} onChange={onPick} />
-      <TokenIcon mint="" ticker={ticker} />
+      <TokenIcon feed mint="" ticker={ticker} />
       <span className="op2-asset-t">
         <b>{ticker}</b>
         <small className="tabular-nums">{f.usable ? (f.price?.replace(/^US\$/, "$") ?? "–") : f.tag}</small>
