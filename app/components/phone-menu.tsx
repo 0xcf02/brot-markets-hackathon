@@ -3,7 +3,7 @@
  *          field hides on a phone), every route, "Admin" while a team wallet is connected, the theme switch and the
  *          privacy page, in a dialog that closes on a choice, on Escape or on its close button. Its links form the
  *          "Main" navigation while it is open, as the top bar's do on a wide screen.
- * Version: 0.2.1 (My campaigns; 0.2.0, the team's "Admin"; 0.1.0, the UI overhaul)
+ * Version: 0.2.2 (My wins, 2026-11-14; 0.2.1, My campaigns; 0.2.0, the team's "Admin"; 0.1.0, the UI overhaul)
  * Sprint:  09 (site shell, theme and wallet); the admin panel
  */
 "use client";
@@ -23,6 +23,7 @@ export const ROUTES = [
   { href: "/open", label: "Open a campaign" },
   { href: "/my-entries", label: "My entries" },
   { href: "/my-campaigns", label: "My campaigns" },
+  { href: "/my-wins", label: "My wins" },
   { href: "/leaderboard", label: "Leaderboard" },
   { href: "/sponsored", label: "Sponsored" },
   { href: "/crumbs", label: "Crumbs" },

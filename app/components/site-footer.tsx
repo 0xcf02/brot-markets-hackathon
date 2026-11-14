@@ -3,7 +3,7 @@
  *          then the legal lines the site must carry: BRAND.md's "not an offer" line (Sprint 13), the privacy page
  *          (answer 9a) and the age rule, with the program's explorer link, X and Discord. Baked may perch on it
  *          (data-perch).
- * Version: 0.1.2 (My campaigns; 0.1.1, Discord beside X; 0.1.0, the UI overhaul: the footer lived in app/layout.tsx)
+ * Version: 0.1.3 (My wins, 2026-11-14; 0.1.2, My campaigns; 0.1.1, Discord beside X; 0.1.0, the UI overhaul: the footer lived in app/layout.tsx)
  * Sprint:  09 (site shell, theme and wallet)
  */
 import Link from "next/link";
@@ -19,6 +19,7 @@ const LINKS = [
   { href: "/open", label: "Open a campaign" },
   { href: "/my-entries", label: "My entries" },
   { href: "/my-campaigns", label: "My campaigns" },
+  { href: "/my-wins", label: "My wins" },
   { href: "/leaderboard", label: "Leaderboard" },
   { href: "/sponsored", label: "Sponsored" },
   { href: "/crumbs", label: "Crumbs" },

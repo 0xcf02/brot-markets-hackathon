@@ -6,7 +6,8 @@
  *          graduation campaign's row names its curve by its token's ticker (curve-names.tsx). Under the intro, the way
  *          to "My campaigns", which shares this page's reads and its named rows (`useNamedRows`), each with its token
  *          since Sprint 43 (icon, ticker, mint). The win notification for a paid win not yet seen (features/victory).
- *          Since 2026-11-14 the dashboard (dashboard.ts): filters, orders and the biggest win, never a loss.
+ *          Since 2026-11-14 the dashboard (dashboard.ts): filters, orders and the biggest win, never a loss; and the
+ *          tabs to My campaigns and My wins (mine-tabs.tsx).
  * Version: 0.1.6 (2026-11-14: the dashboard; 0.1.5, the Victory Screen's notification; 0.1.4, Sprint 43: the rows' tokens; 0.1.3, the fast first read)
  * Sprint:  12 (site: my entries and campaign states); the sixth kind's site; 43
  */
@@ -28,6 +29,7 @@ import { MINE } from "./copy";
 import { arrangeRows, bestWinOf, countsOf, type Filter, type Sort } from "./dashboard";
 import { BestWinStat, DashboardBar } from "./dashboard-bar";
 import { EntryRow } from "./entry-row";
+import { MineTabs } from "./mine-tabs";
 import type { Row } from "./model";
 import { useMyEntries } from "./use-my-entries";
 
@@ -91,6 +93,9 @@ export function MyEntries() {
           {MINE.campaignsLink}
         </Link>
       </p>
+      <div className="mt-5">
+        <MineTabs />
+      </div>
     </header>
   );
   if (!wallet || state.status === "idle")

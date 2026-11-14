@@ -7,7 +7,8 @@
  *          offers to try again, never the invitation; when only the read API's list fails, the page says so above
  *          what the wallet's history found. For the dashboard it also puts together the creator's moves (ledger.ts),
  *          the entries by time from the indexer (use-entries-by-time.ts), the all-time figures and the live estimate.
- * Version: 0.3.0 (the note while the history is read, the indexer's moves; 0.2.0, the periods; 0.1.0, the page)
+ *          Since 2026-11-14 the tabs to My entries and My wins under its head (my-entries/mine-tabs.tsx).
+ * Version: 0.3.1 (the wallet's tabs; 0.3.0, the note while the history is read, the indexer's moves; 0.2.0, the periods; 0.1.0, the page)
  * Sprint:  the creator's page (after Sprint 19's creation box)
  */
 "use client";
@@ -19,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MINE } from "@/features/my-entries/copy";
+import { MineTabs } from "@/features/my-entries/mine-tabs";
 import type { Row } from "@/features/my-entries/model";
 import { useNamedRows } from "@/features/my-entries/my-entries";
 import { useMyEntries } from "@/features/my-entries/use-my-entries";
@@ -62,6 +64,9 @@ export function MyCampaigns() {
       <p className="t-kicker">{MC.kicker}</p>
       <h1 className="t-title">{MC.title}</h1>
       <p className="pg-lead">{MC.intro}</p>
+      <div className="mt-5">
+        <MineTabs />
+      </div>
     </header>
   );
   if (!wallet || state.status === "idle") {
