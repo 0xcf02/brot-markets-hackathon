@@ -3,10 +3,12 @@
  *          top-ranked listed campaigns that take entries, up to five, as a scroll-snap track with arrows, dots and a
  *          Pause button (no "1 of 5" since 0.1.1, Ronaldo, 2026-11-13; each dot still names its place for a screen
  *          reader). It moves by itself only for a mouse without reduced motion, stops on hover and focus, and never
- *          announces an automatic change; a swipe sets the current slide. Phones get a swipe row of the standard cards
- *          (cards.css). Baked perches above its middle, beside the subtitle's end, so the top line sits close.
- * Version: 0.1.1 (the position and its extra headroom gone; 0.1.0, the carousel)
- * Sprint:  10 (campaign list), in the UI overhaul; outside the roadmap, 2026-11-13
+ *          announces an automatic change; a swipe sets the current slide. On a phone each slide's two halves follow
+ *          each other in the swipe row (cards.css, 2026-11-14), so the current slide is the one under the track's
+ *          middle. Baked perches above its middle, beside the subtitle's end, so the top line sits close.
+ * Version: 0.1.2 (a phone swipes through the slides' halves; 0.1.1, the position and its extra headroom gone; 0.1.0,
+ *          the carousel)
+ * Sprint:  10 (campaign list), in the UI overhaul; outside the roadmap, 2026-11-13 and 14
  */
 "use client";
 
@@ -38,11 +40,9 @@ type Props = {
   loading: boolean;
   now: bigint;
   readings: Readings;
-  saved: ReadonlySet<string>;
-  onToggle: (address: string) => void;
 };
 
-export function HomeFeature({ cards, loading, now, readings, saved, onToggle }: Props) {
+export function HomeFeature({ cards, loading, now, readings }: Props) {
   const n = cards.length;
   const track = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState(0);
@@ -74,12 +74,11 @@ export function HomeFeature({ cards, loading, now, readings, saved, onToggle }: 
   const onScroll = () => {
     const el = track.current;
     if (!el || performance.now() < steering.current) return;
-    const first = (el.children[0] as HTMLElement | undefined)?.offsetLeft ?? 0;
+    // The slide under the track's middle: on a phone a slide is two panels wide, and its second panel is still it.
+    const middle = el.scrollLeft + el.clientWidth / 2;
     let best = 0;
     [...el.children].forEach((child, k) => {
-      const d = Math.abs((child as HTMLElement).offsetLeft - first - el.scrollLeft);
-      const b = Math.abs((el.children[best] as HTMLElement).offsetLeft - first - el.scrollLeft);
-      if (d < b) best = k;
+      if ((child as HTMLElement).offsetLeft <= middle) best = k;
     });
     if (best !== current) setAt(best);
   };
@@ -151,8 +150,6 @@ export function HomeFeature({ cards, loading, now, readings, saved, onToggle }: 
               active={k === current}
               now={now}
               reading={readings.get(card.id)}
-              saved={saved.has(card.address)}
-              onToggle={() => onToggle(card.address)}
             />
           ))}
         </div>
