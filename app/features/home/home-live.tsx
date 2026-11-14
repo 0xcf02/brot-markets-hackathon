@@ -7,22 +7,22 @@
  *          Since 0.2.0 the slide on screen reads its account every 3 s (use-live-price.ts), and each real update
  *          flashes the price green when it rose and red when it fell, adds the point to the line, and pings the
  *          chart's dot and the "LIVE" dot like a radar (Ronaldo, 2026-11-13).
- * Version: 0.2.0 (the price follows each update; 0.1.0, the design "2a")
+ * Version: 0.2.1 (2026-11-14: the read and the line in use-live-chart.ts, shared with the phone's slide; 0.2.0, the
+ *          price follows each update; 0.1.0, the design "2a")
  * Sprint:  outside the roadmap, 2026-11-13
  */
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 
 import { utc, valueText } from "@/features/campaign-page/format";
 import type { Card } from "@/features/campaigns/model";
-import { comparator, kindName, type Reading } from "@/features/campaigns/readings";
-import { RANGES, withTicks, type Range } from "@/features/price-chart/history";
+import { kindName, type Reading } from "@/features/campaigns/readings";
+import { RANGES } from "@/features/price-chart/history";
 import { PriceChart } from "@/features/price-chart/price-chart";
-import { useFeedHistory } from "@/features/price-chart/use-feed-history";
 import { LIVE } from "./copy";
 import { IfNow } from "./home-proof";
-import { useLivePrice } from "./use-live-price";
+import { useLiveChart } from "./use-live-chart";
 import { countdown, useTicking } from "./use-ticking";
 
 const short = (address: string) => `${address.slice(0, 4)}…${address.slice(-4)}`;
@@ -40,19 +40,10 @@ type Props = { card: Card; reading: Reading | null | undefined; now: bigint; act
 
 export function HomeLive({ card, reading: page, now, active }: Props) {
   const kind = kindName(card);
-  const [range, setRange] = useState<Range>("7d");
-  const history = useFeedHistory(card.metricAccount, range, active);
   const tick = useTicking(now, active);
   const panel = useRef<HTMLDivElement>(null);
-  const price = useLivePrice(card, page, active, panel);
-  const reading = price.reading;
-  const above = comparator(card) === "≥";
-  const asset = card.asset ?? "Price";
-  const target = card.target === null ? null : Number(card.target) * 10 ** card.priceExponent;
-  // A price always carries its publish time; without one, the price read now sits at the chain's time.
-  const tip =
-    reading && reading.at === undefined ? [{ t: Number(now), v: Number(reading.value) * 10 ** reading.exponent }] : price.ticks;
-  const points = history.status === "ready" ? withTicks(history.history.points, tip) : [...tip];
+  const live = useLiveChart(card, page, now, active, panel);
+  const { range, setRange, history, price, reading, above, asset, target, points } = live;
   const moment = (label: string, at: bigint | null) =>
     at === null ? null : (
       <Fact label={label}>

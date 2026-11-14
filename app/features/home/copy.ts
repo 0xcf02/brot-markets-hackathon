@@ -129,6 +129,17 @@ export const LIVE = {
   none: "No entries yet. Be the first.",
 } as const;
 
+/** The phone's "Open now" slide (2026-11-14, the founder's phone design): the wide slide's words, shorter. */
+export const PHONE = {
+  now: (asset: string) => `${asset} now`,
+  yesIf: (comparator: string) => `YES if ${comparator}`,
+  pot: (bakers: number) => `In the pot · ${bakers} ${bakers === 1 ? "baker" : "bakers"}`,
+  noEntries: "No entries yet",
+  lone: "One-sided so far",
+  previous: "Previous campaign",
+  next: "Next campaign",
+} as const;
+
 /** The toolbar: the five states and "Saved", the kinds, the sort, and the switch for unlisted campaigns. */
 export const TOOLBAR = {
   states: {

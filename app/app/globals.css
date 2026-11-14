@@ -9,6 +9,8 @@
 /* A price campaign's slide and its live chart (2026-11-13), after cards.css so they refine its home rules. */
 @import "../styles/ui/price-chart.css";
 @import "../styles/ui/home-live.css";
+/* The phone's "Open now" slide (2026-11-14), after home-live.css so it refines the live pieces it shares. */
+@import "../styles/ui/home-phone.css";
 @import "../styles/ui/campaign.css";
 @import "../styles/ui/entry.css";
 @import "../styles/ui/open.css";

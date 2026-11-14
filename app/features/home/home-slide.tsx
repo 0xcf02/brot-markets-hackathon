@@ -2,20 +2,21 @@
  * Purpose: one slide of the home page's "Open now" carousel (the approved prototype's `.home-slide`): the kind, the
  *          sentence, each side's share in large type, the pot bar with its legend, YES and NO shortcuts (the button holds
  *          only its side; what 1 SOL returns now sits under it, as in the entry panel), the pot and its bakers; the
- *          proof panel beside it; and on a phone the standard card instead (cards.css swaps them). The line under the
+ *          proof panel beside it. A phone gets its own slide instead (home-phone.tsx, since 2026-11-14; until then the
+ *          standard card, hidden here on wider screens). The line under the
  *          sides ("Estimates, not promises…", or the one-sided refund) went on 2026-11-13 (Ronaldo): the buttons keep
  *          their own words, and the campaign page says the rules before signing. A price campaign's slide (0.2.0, the
  *          founder's design "2a") adds the latest entries under the sides, its pot in the accent, and the live panel
  *          with the chart (home-live.tsx) in place of the proof panel; `active` is the slide on screen.
- * Version: 0.2.0 (a price campaign's live slide; 0.1.3, the line under the sides removed; 0.1.2, Sprint 34)
- * Sprint:  10 (campaign list), in the UI overhaul; the sixth kind's site; 34; outside the roadmap, 2026-11-13
+ * Version: 0.2.1 (the phone's slide apart, no hidden card; 0.2.0, a price campaign's live slide; 0.1.3, the line
+ *          under the sides removed; 0.1.2, Sprint 34)
+ * Sprint:  10 (campaign list), in the UI overhaul; the sixth kind's site; 34; outside the roadmap, 2026-11-13 and 14
  */
 import Link from "next/link";
 
 import { SplitBar } from "@/components/ui/split-bar";
 import { PANEL } from "@/features/entry/copy";
 import { perOne } from "@/features/entry/estimate";
-import { CampaignCard } from "@/features/campaigns/campaign-card";
 import { KindTileOf, kindLabel } from "@/features/campaigns/card-parts";
 import type { Card } from "@/features/campaigns/model";
 import { kindName, type Reading } from "@/features/campaigns/readings";
@@ -32,12 +33,11 @@ type Props = {
   active: boolean;
   now: bigint;
   reading: Reading | null | undefined;
-  saved: boolean;
-  onToggle: () => void;
 };
 
-/** What sits under each side's button: what 1 SOL returns now, or the one-sided refund and "be first". */
-function sides(card: Card): { yes: string; no: string } {
+/** What sits under each side's button (inside it, on the phone's slide): what 1 SOL returns now, or the one-sided
+ * refund and "be first". */
+export function sides(card: Card): { yes: string; no: string } {
   const { yesLamports: y, noLamports: n } = card;
   if (y === 0n && n === 0n) return { yes: "", no: "" };
   const est = (bps: bigint | null) => (bps === null ? "" : PANEL.perOne(perOne(bps)));
@@ -46,7 +46,7 @@ function sides(card: Card): { yes: string; no: string } {
   return { yes: est(card.estYesBps), no: est(card.estNoBps) };
 }
 
-export function HomeSlide({ card, index, total, active, now, reading, saved, onToggle }: Props) {
+export function HomeSlide({ card, index, total, active, now, reading }: Props) {
   const priced = ["price", "close"].includes(kindName(card));
   const yes = card.yesShare === null ? null : Math.round(card.yesShare * 100);
   const lone = (card.yesLamports === 0n) !== (card.noLamports === 0n);
@@ -127,9 +127,6 @@ export function HomeSlide({ card, index, total, active, now, reading, saved, onT
       ) : (
         <HomeProof card={card} reading={reading} now={now} />
       )}
-      <div className="home-slide-card">
-        <CampaignCard card={card} now={now} reading={reading} saved={saved} onToggle={onToggle} />
-      </div>
     </article>
   );
 }

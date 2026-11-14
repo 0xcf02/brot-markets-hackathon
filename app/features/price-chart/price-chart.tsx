@@ -5,9 +5,10 @@
  *          then (a trackpad's pinch arrives the same way); a plain wheel scrolls the page as ever. A drag moves a
  *          zoomed view, a double-click or "Reset" shows the whole range again, and with the chart focused, + and −
  *          zoom, the arrows move and 0 resets. The pointer shows the crosshair. `pulse` counts the price's updates:
- *          each one pings the live dot again. Display only, never money.
- * Version: 0.1.1 (the dot pings at each update; 0.1.0, the chart)
- * Sprint:  outside the roadmap, 2026-11-13
+ *          each one pings the live dot again. `minHeight` lets the phone's slide draw it shorter. Display only, never
+ *          money.
+ * Version: 0.1.2 (a shorter chart for the phone, 2026-11-14; 0.1.1, the dot pings at each update; 0.1.0, the chart)
+ * Sprint:  outside the roadmap, 2026-11-13 and 14
  */
 "use client";
 
@@ -31,12 +32,14 @@ type Props = {
   reset: string;
   /** Counts the price's updates; a new count pings the live dot. */
   pulse?: number;
+  /** The least height it draws at, in px (the wide slide's 210 unless a phone asks for less). */
+  minHeight?: number;
 };
 
-export function PriceChart({ points, target, above, usd, label, hint, reset, pulse = 0 }: Props) {
+export function PriceChart({ points, target, above, usd, label, hint, reset, pulse = 0, minHeight = 210 }: Props) {
   const gradient = `pc${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const box = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState({ w: 480, h: 210 });
+  const [size, setSize] = useState({ w: 480, h: minHeight });
   const [zoom, setZoom] = useState<View | null>(null);
   const [hover, setHover] = useState<{ x: number; y: number } | null>(null);
   const [drag, setDrag] = useState<{ x: number; view: View } | null>(null);
@@ -61,7 +64,7 @@ export function PriceChart({ points, target, above, usd, label, hint, reset, pul
     if (!el) return;
     const observer = new ResizeObserver(([entry]) => {
       const w = Math.round(entry.contentRect.width);
-      const h = Math.max(210, Math.round(entry.contentRect.height));
+      const h = Math.max(minHeight, Math.round(entry.contentRect.height));
       if (w > AXIS_W + 40) setSize((s) => (s.w === w && s.h === h ? s : { w, h }));
     });
     observer.observe(el);
@@ -78,7 +81,7 @@ export function PriceChart({ points, target, above, usd, label, hint, reset, pul
       observer.disconnect();
       el.removeEventListener("wheel", wheel);
     };
-  }, []);
+  }, [minHeight]);
 
   if (!view || !domain) return <div ref={box} className="pc pc-empty" aria-label={label} />;
 
