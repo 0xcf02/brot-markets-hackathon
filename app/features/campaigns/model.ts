@@ -3,7 +3,7 @@
  *          chance per side (none for an empty pot, L-05), the estimated return per side from the SDK's estimate, the listing
  *          rule (no entry 24 hours after opening leaves the home page), and the ranking groups (two-sided, one-sided, empty).
  *          Pure: it takes the chain's time as an input, so tests need no clock.
- * Version: 0.3.6 (2026-11-12: a closed card's `opening` and `saveKey`; 0.3.5, Sprint 43: a graduation card's token; 0.3.4, RT-9: the estimate per 1 USDC on a USDC pot; 0.3.3,
+ * Version: 0.3.7 (2026-11-14: a closed card's `closedAt`; 0.3.6, a closed card's `opening` and `saveKey`; 0.3.5, Sprint 43: a graduation card's token; 0.3.4, RT-9: the estimate per 1 USDC on a USDC pot; 0.3.3,
  *          Sprint 34: the campaign's own rates; 0.3.2, a graduation card's title names its curve; 0.3.1, the title as
  *          a question; 0.3.0, the UI overhaul)
  * Sprint:  10 (site: campaign list); 12; 13; 34; 43
@@ -68,6 +68,8 @@ export type Card = {
   rates?: { feeBps: number; oneSidedFeeBps: number; creatorShareBps: number };
   /** 2026-11-12: set only on a closed campaign (its account is gone): which opening of the address it was. */
   opening?: number;
+  /** 2026-11-14: set only on a closed campaign: when its account closed (Unix seconds). */
+  closedAt?: bigint;
   /** What the "Saved" list keeps for this card when it is not the bare address (card-key.ts). */
   saveKey?: string;
 };
