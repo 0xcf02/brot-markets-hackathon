@@ -3,8 +3,10 @@
    the price now with its blinking "LIVE", the target, the range tabs, the countdowns and facts in two columns, the
    "Latest entries" box with each row's YES or NO chip, and the pot in the accent. At each update of the price, the
    price flashes green when it rose and red when it fell, and the "LIVE" dot sends a radar ring. The chart is
-   ui/price-chart.css.
-   Version: 0.4.0 (the flash and the ring at each update; 0.3.0, the chips back) · outside the roadmap, 2026-11-13 */
+   ui/price-chart.css. On a phone each half is a panel about 312 px wide (cards.css), so the entries and the
+   countdowns take tighter measures there.
+   Version: 0.4.1 (the phone's measures, 2026-11-14; 0.4.0, the flash and the ring at each update; 0.3.0, the chips
+   back) · outside the roadmap, 2026-11-13 */
 @layer components {
 .home-live { gap: 12px; }
 .hl-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
@@ -56,4 +58,12 @@
 @keyframes hl-up { from { color: var(--lc-up); } }
 @keyframes hl-down { from { color: var(--lc-down); } }
 @media (prefers-reduced-motion: reduce) { .hl-dot i, .hl-dot b, .hl-price.up, .hl-price.down { animation: none; } }
+/* A phone (2026-11-14): the wallet keeps room for its short form, and each countdown fits one line. */
+@media (max-width: 700px) {
+  .hl-entries { padding: 2px 12px 6px; }
+  .hl-entry { grid-template-columns: 40px minmax(0, 1fr) auto auto; gap: 8px; font-size: 13px; }
+  .hl-entry .mono, .hl-ago { font-size: 12px; }
+  .hl-side { font-size: 13px; }
+  .hl-facts { gap: 0 16px; } .hl-count { font-size: 16.5px; }
+}
 }
