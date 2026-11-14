@@ -55,9 +55,15 @@ export function IfNow({ card, reading }: { card: Card; reading: Reading | null |
   );
 }
 
+/** What the read panel calls the value read now ("SOL/USD price now", "Supply now"); also the phone's read card. */
+export function readField(card: Card): string {
+  const kind = kindName(card);
+  return kind === "price" || kind === "close" ? `${card.asset ?? "The"} ${FIELD.price}` : FIELD[kind];
+}
+
 export function HomeProof({ card, reading, now }: { card: Card; reading: Reading | null | undefined; now: bigint }) {
   const kind = kindName(card);
-  const field = kind === "price" || kind === "close" ? `${card.asset ?? "The"} ${FIELD.price}` : FIELD[kind];
+  const field = readField(card);
   return (
     <div className="home-proof">
       <div className="read-values">

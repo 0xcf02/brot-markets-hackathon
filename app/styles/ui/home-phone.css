@@ -1,0 +1,61 @@
+/* Purpose: the home page's "Open now" slide on a phone (app/features/home/home-phone.tsx and home-phone-read.tsx,
+   2026-11-14): the founder's design "Market Mobile" from Claude Design, in the site's tokens so it follows the theme:
+   the head with the kind tile, the orange "Open now" line, the sentence and the arrows; the read card with the price
+   now and "LIVE", the range tabs, the target, "if read now" and the live chart (ui/price-chart.css, shorter here);
+   each side's share and amount in large type, the pot bar, YES and NO with the estimate inside; then the pot and the
+   entries' countdown as two tiles. The pieces it shares with the wide slide (.hl-cap, .hl-live, .hl-price,
+   .hl-ranges, .home-ifnow) keep ui/home-live.css and ui/cards.css, refined here. Only a phone mounts these classes.
+   Version: 0.1.0 · outside the roadmap, 2026-11-14 */
+@layer components {
+.home-slide.home-phone { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.hp-head { display: flex; align-items: center; gap: 10px; }
+.hp-title { display: flex; flex: 1; flex-direction: column; gap: 3px; min-width: 0; }
+.hp-cap { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--lc-accent); font-size: 11px; font-weight: 600;
+  letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; }
+.hp-cap i { flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.hp-cap span { overflow: hidden; text-overflow: ellipsis; }
+.hp-head .kind-tile { flex: none; width: 34px; height: 34px; font-size: 18px; }
+.hp-q { color: var(--text); font: 700 26px/1.05 var(--display); letter-spacing: 0.01em; }
+.hp-q:hover { color: var(--accent-hover); text-decoration: none; }
+.hp-arrows { display: flex; flex: none; gap: 4px; } .hp-arrows .icon-btn { width: 34px; height: 34px; }
+
+/* The read card. */
+.hp-read { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 10px 12px 8px; border: var(--bw) solid var(--line);
+  border-radius: 14px; background: var(--panel); }
+.hp-read-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; }
+/* Its pieces never shrink, so a long price spills and home-phone-read.tsx moves the tabs down beside "if read now". */
+.hp-read-head > * { flex: none; }
+.hp-read-head > span:first-child, .hp-goal { display: flex; flex-direction: column; gap: 5px; }
+.hp-goal { align-items: flex-end; text-align: right; }
+.hp-read .hl-cap { gap: 6px; font-size: 11px; }
+.hp-read .hl-price, .hp-goal b, .hp-read-head b.num { font: 700 30px/1 var(--display); }
+.hp-read .hl-ranges { margin: 0 0 1px; } .hp-read .hl-ranges button { height: 24px; padding: 0 9px; font-size: 12px; }
+.hp-read .home-ifnow { color: var(--lc-soft); font-size: 12px; }
+.hp-read .pc, .hp-read .pc.skel, .hp-read .pc.pc-empty { flex: none; height: 150px; min-height: 150px; margin-top: 2px; }
+.hp-read .pc { touch-action: pan-x pan-y; } /* a swipe over the chart moves the row; a phone never zooms it */
+.hp-read .home-creator { margin-top: 2px; }
+
+/* Each side's share, the pot bar and the sides. */
+.hp-chance { display: flex; flex-direction: column; gap: 6px; }
+.hp-split { display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; }
+.hp-split > span:not(.chip) { display: flex; align-items: baseline; gap: 6px; }
+.hp-split b { font: 700 38px/0.9 var(--display); } .hp-split .y b { color: var(--yes-fg); } .hp-split .n b { color: var(--no-fg); }
+.hp-split small { color: var(--dim); font-size: 11px; white-space: nowrap; } .hp-split .chip { margin-bottom: 2px; }
+.hp-none { margin: 0; color: var(--muted); font: 700 26px/1 var(--display); }
+.hp-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 2px; }
+.hp-side { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: 50px; border: var(--bw) solid;
+  border-radius: var(--r); text-decoration: none; }
+.hp-side:hover { text-decoration: none; filter: brightness(1.08); }
+.hp-side b { font: 700 20px/1 var(--display); } .hp-side small { font-size: 11px; opacity: 0.8; }
+.hp-side.yes { border-color: color-mix(in srgb, var(--yes-fg) 22%, transparent); background: var(--yes-bg); color: var(--yes-fg); }
+.hp-side.no { border-color: color-mix(in srgb, var(--no-fg) 22%, transparent); background: var(--no-bg); color: var(--no-fg); }
+
+/* The pot and the entries' countdown. */
+.hp-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.hp-tiles > div { min-width: 0; padding: 7px 10px; border: var(--bw) solid var(--line); border-radius: var(--r); background: var(--panel); }
+.hp-tiles small { display: block; overflow: hidden; color: var(--dim); font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase;
+  white-space: nowrap; text-overflow: ellipsis; }
+.hp-tiles b { display: block; font: 700 22px/1.1 var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hp-tiles b.accent { color: var(--lc-accent); }
+@media (max-width: 360px) { .hp-q { font-size: 23px; } .hp-tiles b { font-size: 19px; } .hp-read .hl-price, .hp-goal b { font-size: 26px; } }
+}

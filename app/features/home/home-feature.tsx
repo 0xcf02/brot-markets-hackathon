@@ -3,10 +3,12 @@
  *          top-ranked listed campaigns that take entries, up to five, as a scroll-snap track with arrows, dots and a
  *          Pause button (no "1 of 5" since 0.1.1, Ronaldo, 2026-11-13; each dot still names its place for a screen
  *          reader). It moves by itself only for a mouse without reduced motion, stops on hover and focus, and never
- *          announces an automatic change; a swipe sets the current slide. Phones get a swipe row of the standard cards
- *          (cards.css). Baked perches above its middle, beside the subtitle's end, so the top line sits close.
- * Version: 0.1.1 (the position and its extra headroom gone; 0.1.0, the carousel)
- * Sprint:  10 (campaign list), in the UI overhaul; outside the roadmap, 2026-11-13
+ *          announces an automatic change; a swipe sets the current slide. A phone (use-phone.ts) gets the founder's
+ *          "Market Mobile" slide (home-phone.tsx, 2026-11-14), one to a screen, with "Open now" and the arrows in each
+ *          slide, so this head steps aside once there are slides. Baked perches above its middle, beside the
+ *          subtitle's end, so the top line sits close.
+ * Version: 0.1.2 (the phone's slide; 0.1.1, the position and its extra headroom gone; 0.1.0, the carousel)
+ * Sprint:  10 (campaign list), in the UI overhaul; outside the roadmap, 2026-11-13 and 14
  */
 "use client";
 
@@ -18,7 +20,9 @@ import type { Card } from "@/features/campaigns/model";
 import type { Readings } from "@/features/campaigns/use-readings";
 import { HOME } from "./copy";
 import { HomeEmpty } from "./home-empty";
+import { HomePhone } from "./home-phone";
 import { HomeSlide } from "./home-slide";
+import { usePhone } from "./use-phone";
 
 const INTERVAL_MS = 5_500;
 const MOUSE = "(hover: hover) and (pointer: fine)";
@@ -38,12 +42,11 @@ type Props = {
   loading: boolean;
   now: bigint;
   readings: Readings;
-  saved: ReadonlySet<string>;
-  onToggle: (address: string) => void;
 };
 
-export function HomeFeature({ cards, loading, now, readings, saved, onToggle }: Props) {
+export function HomeFeature({ cards, loading, now, readings }: Props) {
   const n = cards.length;
+  const phone = usePhone();
   const track = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState(0);
   const [held, setHeld] = useState(false);
@@ -99,6 +102,12 @@ export function HomeFeature({ cards, loading, now, readings, saved, onToggle }: 
       onFocus={() => setBusy(true)}
       onBlur={(event) => !event.currentTarget.contains(event.relatedTarget as Node) && setBusy(false)}
     >
+      {phone && n > 0 && !loading ? (
+        // Each phone slide says "Open now" and carries its own arrows; the heading stays for a screen reader.
+        <h2 id="home-open-now" className="sr-only">
+          {HOME.openNow}
+        </h2>
+      ) : (
       <div className="home-feature-head">
         <h2 id="home-open-now">
           <TrendingUp className="size-[15px]" aria-hidden="true" />
@@ -138,23 +147,35 @@ export function HomeFeature({ cards, loading, now, readings, saved, onToggle }: 
           </>
         ) : null}
       </div>
+      )}
       {loading ? (
         <div className="home-skel skel flex-1" aria-hidden="true" />
       ) : n ? (
         <div className="home-track" ref={track} onScroll={onScroll}>
-          {cards.map((card, k) => (
-            <HomeSlide
-              key={card.id}
-              card={card}
-              index={k}
-              total={n}
-              active={k === current}
-              now={now}
-              reading={readings.get(card.id)}
-              saved={saved.has(card.address)}
-              onToggle={() => onToggle(card.address)}
-            />
-          ))}
+          {cards.map((card, k) =>
+            phone ? (
+              <HomePhone
+                key={card.id}
+                card={card}
+                index={k}
+                total={n}
+                active={k === current}
+                now={now}
+                reading={readings.get(card.id)}
+                onGo={go}
+              />
+            ) : (
+              <HomeSlide
+                key={card.id}
+                card={card}
+                index={k}
+                total={n}
+                active={k === current}
+                now={now}
+                reading={readings.get(card.id)}
+              />
+            ),
+          )}
         </div>
       ) : (
         <HomeEmpty
