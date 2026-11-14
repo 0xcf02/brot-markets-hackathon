@@ -63,7 +63,14 @@ export function HomePage({ unlisted }: { unlisted: readonly { id: string; opensA
         </div>
       ) : (
         <div className="home-mosaic">
-          <HomeFeature cards={featured} loading={loading} now={now} readings={readings} />
+          <HomeFeature
+            cards={featured}
+            loading={loading}
+            now={now}
+            readings={readings}
+            saved={saved}
+            onToggle={toggleSaved}
+          />
           <HomeSide cards={cards} now={now} loading={loading} />
         </div>
       )}

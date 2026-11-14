@@ -1,5 +1,5 @@
 /* Purpose: the home page and the list of all campaigns: the top line, the mosaic (the "Open now" carousel with its proof panel, "Closing soon", "Answered recently"), how it works, the principles, the toolbar and the grid's states, then the dense list with its stacked phone rows. The card itself is css/card.css. Tokens only; see ../README.md for the contract. From prototype-lab/campaigns/css/cards.css (Sprint -1, approved 2026-10-10), as is, in the `components` layer;
-   colours from app/styles/tokens.css (BRAND.md §5). Version: 0.1.4 (2026-11-14: a phone swipes through each slide's two halves instead of the standard cards); 0.1.3 (2026-11-13: the top line closer to the mosaic and its cost card higher, Baked over the carousel's middle; no slide position, no line under the sides, no proof head row; a shorter carousel head and a smaller pager); 0.1.2 (the cost as a quiet card; the closable "How it works"; 0.1.1, each side's estimate under its button) · Sprint 09 (the UI overhaul) */
+   colours from app/styles/tokens.css (BRAND.md §5). Version: 0.1.3 (2026-11-13: the top line closer to the mosaic and its cost card higher, Baked over the carousel's middle; no slide position, no line under the sides, no proof head row; a shorter carousel head and a smaller pager); 0.1.2 (the cost as a quiet card; the closable "How it works"; 0.1.1, each side's estimate under its button) · Sprint 09 (the UI overhaul) */
 @layer components {
 /* Top line: what it is, and the opening action with its cost. */
 .home-lead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 18px 40px; margin: 4px 0 36px; } /* Baked perches above the carousel's middle, beside the subtitle's end */
@@ -59,7 +59,7 @@
 .home-bar { height: 6px; border-radius: 4px; background: var(--track); overflow: hidden; } .home-bar span { display: block; height: 100%; background: var(--fill); }
 .home-facts { margin-top: auto; } .home-proof .mono { font-size: 11.5px; } .home-facts + .moments-rows { margin-top: -12px; }
 .home-proof .moments-rows > div:first-child { border-top: var(--bw) solid var(--line); }
-.home-proof .moments-rows dd small { display: block; color: var(--dim); font-size: 11px; font-weight: 400; }
+.home-slide-card { display: none; } .home-proof .moments-rows dd small { display: block; color: var(--dim); font-size: 11px; font-weight: 400; }
 .home-creator { display: flex; gap: 8px; margin: 0; padding: 8px 10px; border-radius: var(--r-sm); background: var(--st-review-bg); color: var(--st-review-fg); font-size: 11.5px; }
 .home-creator svg { flex-shrink: 0; margin-top: 1px; }
 
@@ -164,16 +164,9 @@
   .home-side { grid-template-columns: minmax(0, 1fr); }
   .home-feature { padding: 0; border: 0; background: none; box-shadow: none; }
   .home-feature-head { margin-bottom: 10px; } .home-dots { display: none; } .home-pager .icon-btn { width: var(--tap); height: var(--tap); }
-  /* 2026-11-14 (Ronaldo): the slide itself, not the standard card. Each slide shows its two halves one after the
-     other in the swipe row, the sentence and its sides first and the read panel (the live chart on a price campaign)
-     after, each a little narrower than the screen so the next one peeks in. The track is the container `cqw` reads. */
-  .home-track { grid-auto-columns: max-content; gap: 12px; margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter);
-    scroll-padding-inline: var(--gutter); container-type: inline-size; }
-  .home-slide { grid-template-columns: repeat(2, max(86cqw, min(312px, calc(100cqw - 12px)))); gap: 12px; scroll-snap-align: none; }
-  .home-slide > * { scroll-snap-align: start; }
-  .home-slide-main { padding: 16px; border: var(--bw) solid var(--line); border-radius: var(--r-lg); background: var(--feature-bg); box-shadow: var(--shadow); }
-  .home-slide > .home-proof { border-radius: var(--r-lg); }
-  .home-slide .pc { touch-action: pan-x pan-y; } /* a swipe over the chart moves the row; a phone never zooms it */
+  .home-track { grid-auto-columns: max(86%, min(312px, calc(100% - 12px))); gap: 12px; margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); scroll-padding-inline: var(--gutter); }
+  .home-slide { display: flex; } .home-slide > :not(.home-slide-card) { display: none; } /* a swipe row of the standard cards */
+  .home-slide-card { display: flex; flex: 1; min-width: 0; } .home-slide-card .card { flex: 1; min-width: 0; }
   .home-toolbar { margin-top: 40px; }
   .home-chips { flex-wrap: nowrap; flex: 1 1 100%; overflow-x: auto; scrollbar-width: none; margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter);
     mask-image: linear-gradient(90deg, transparent, var(--text) var(--gutter), var(--text) calc(100% - var(--gutter)), transparent); }
