@@ -29,7 +29,7 @@ export function WinCard({ win }: { win: WinItem }) {
         alt={WINS.artAlt(money)}
         width={56}
         height={56}
-        className="row-span-2 size-12 sm:row-span-1 sm:size-14"
+        className="size-12 sm:size-14"
       />
       <div className="min-w-0 space-y-1">
         {win.answer ? (
@@ -41,10 +41,11 @@ export function WinCard({ win }: { win: WinItem }) {
           {WINS.flow(`${exactOf(win.entered, money)} ${money}`, `${exactOf(win.received, money)} ${money}`)}
         </p>
       </div>
-      <div className="col-start-2 flex items-baseline gap-3 sm:col-start-auto sm:block sm:text-right">
-        <b className="num block text-2xl">+{amountOf(win.net, money)}</b>
+      {/* On a phone the amount takes the card's whole width under the lines; beside them from 640 px. */}
+      <div className="col-span-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 sm:col-span-1 sm:block sm:text-right">
+        <b className="num block whitespace-nowrap text-2xl">+{amountOf(win.net, money)}</b>
         <span className="text-sm font-semibold text-accent-soft">{win.multiple}</span>
-        {row.id ? <span className="text-xs text-muted sm:block">{WINS.open} →</span> : null}
+        {row.id ? <span className="ml-auto text-xs text-muted sm:ml-0 sm:block">{WINS.open} →</span> : null}
       </div>
     </>
   );
