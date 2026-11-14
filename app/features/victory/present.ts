@@ -3,11 +3,12 @@
  *          currency (SOL trimmed to the digits that matter, at least two; USDC to the cent), what was won (net) with
  *          its sign, the US$ value of a SOL win at the price read now (display only, never a price a transaction
  *          used), the day of the result, the kind's tile in the dark palette, and the card's input. Pure, so tests
- *          read it.
- * Version: 0.1.0
+ *          read it. The campaign comes from its account (the live page) or from the read API once it closed.
+ * Version: 0.2.0 (a closed campaign's win; 0.1.0, the first screen)
  * Sprint:  outside the roadmap (the Victory Screen, Brioche card #100)
  */
 import { Outcome, ReaderKind, type Campaign } from "@brot/sdk/read";
+import type { ClosedCampaign } from "@brot/sdk/schemas";
 
 import type { KindName } from "@/features/campaign-page/proof";
 import { KIND_NAME } from "@/features/campaigns/readings";
@@ -87,21 +88,50 @@ export type WinView = {
   card: CardInput;
 };
 
+/** What the screen needs of the campaign, from its account while it lives or from the indexer once closed. */
+export type WinCampaign = {
+  id: bigint;
+  money: Money;
+  /** The reader kind's name, as `ReaderKind` names it ("PriceTouch"). */
+  kind: string;
+  outcome: "YES" | "NO";
+  pot: bigint;
+  /** When the result was recorded (seconds); 0 when unknown, and the settlement's time is shown. */
+  resolvedAt: bigint;
+};
+
+export const winCampaignOf = (c: Campaign): WinCampaign => ({
+  id: c.id,
+  money: moneyOf(c.currency),
+  kind: ReaderKind[c.kind] ?? "",
+  outcome: c.outcome === Outcome.No ? "NO" : "YES",
+  pot: c.poolYes + c.poolNo + c.prizeLamports + c.sponsorPrizeLamports,
+  resolvedAt: c.resolvedAt,
+});
+
+/** A closed campaign as the read API gives it (the account is gone once every payout went out). */
+export const closedWinCampaignOf = (c: ClosedCampaign): WinCampaign => ({
+  id: BigInt(c.id),
+  money: c.currency === "Usdc" ? "USDC" : "SOL",
+  kind: c.kind,
+  outcome: c.outcome === "No" ? "NO" : "YES",
+  pot: BigInt(c.pool_yes) + BigInt(c.pool_no) + BigInt(c.prize_lamports) + BigInt(c.sponsor_prize_lamports),
+  resolvedAt: 0n,
+});
+
 export function winView(
-  campaign: Campaign,
+  campaign: WinCampaign,
   win: Win,
   question: string,
   price: { price: bigint; exponent: number } | null,
   link: string,
   devnet: boolean,
 ): WinView {
-  const money = moneyOf(campaign.currency);
-  const kind = KIND_NAME[ReaderKind[campaign.kind]] ?? "price";
-  const outcome = campaign.outcome === Outcome.No ? "NO" : "YES";
+  const { money, outcome, pot } = campaign;
+  const kind = KIND_NAME[campaign.kind] ?? "price";
   const some = (v: bigint) => (v > 0n ? amountOf(v, money) : null);
   const net = `+${amountOf(netOf(win), money)}`;
   const usd = money === "SOL" ? usdOf(netOf(win), price) : null;
-  const pot = campaign.poolYes + campaign.poolNo + campaign.prizeLamports + campaign.sponsorPrizeLamports;
   const when = campaign.resolvedAt > 0n ? campaign.resolvedAt : (win.settledAt ?? 0n);
   const resolvedOn = dayOf(when);
   const view = {

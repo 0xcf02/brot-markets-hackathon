@@ -104,7 +104,11 @@ export function walkWin(
     }
   }
   if (!settled) return { win: null, complete: false };
-  const win = { put, back: { amount: settled.data.amount, turbo: settled.data.turboAmount }, settledAt: settled.blockTime };
+  const win = {
+    put,
+    back: { amount: settled.data.amount, turbo: settled.data.turboAmount },
+    settledAt: settled.blockTime,
+  };
   return { win, complete };
 }
 

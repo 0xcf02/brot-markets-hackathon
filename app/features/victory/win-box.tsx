@@ -1,9 +1,10 @@
 /**
- * Purpose: the ways into the Victory Screen on a campaign's page, for the connected wallet's paid win only (more came
- *          back than went in): the box in "Your entry" with "See your win", the win notification (a toast that stays
- *          until closed, once per campaign and wallet in this browser) and `?win=1` in the address (My entries' link),
- *          which opens it at once. Opening it or closing the notification marks the win as seen.
- * Version: 0.1.0
+ * Purpose: the ways into the Victory Screen on a campaign's page, live or closed, for the connected wallet's paid win
+ *          only (more came back than went in): the box in "Your entry" with "See your win", the win notification (a
+ *          toast that stays until closed, once per campaign and wallet in this browser, shared with the site-wide
+ *          one, win-watch.tsx) and `?win=1` in the address (that notification's and My entries' link), which opens it
+ *          at once. Opening it or closing the notification marks the win as seen.
+ * Version: 0.2.0 (the closed page too: the campaign as `WinCampaign`, the price read here; 0.1.0, the first screen)
  * Sprint:  outside the roadmap (the Victory Screen, Brioche card #100)
  */
 "use client";
@@ -14,31 +15,30 @@ import { useToast } from "@/components/toast";
 import { Button } from "@/components/ui/button";
 import { asset, BASE_PATH } from "@/lib/base-path";
 import { CLUSTER } from "@/lib/config";
-import type { PageData } from "@/features/campaign-page/load";
-import { useSolUsd } from "@/features/campaign-page/use-sol-usd";
-import { moneyOf } from "@/features/usdc/money";
 import { ART } from "./card-draw";
 import { WIN } from "./copy";
 import type { Win } from "./model";
-import { winView } from "./present";
-import { markSeen, shouldRaise } from "./seen";
+import { winView, type WinCampaign } from "./present";
+import { markSeen, SEE_WIN, shouldRaise } from "./seen";
+import { useSolUsdNow } from "./use-sol-usd-now";
 import { VictoryDialog } from "./victory-dialog";
 
-type Props = { data: PageData; wallet: string; win: Win; question: string };
+/** `address`: the campaign account's address (the seen flag's key); `data`: the campaign as the screen needs it. */
+type Props = { address: string; data: WinCampaign; wallet: string; win: Win; question: string };
 
 const siteHost = () => (typeof window === "undefined" ? "brot.markets" : `${window.location.host}${BASE_PATH}`);
 
-export function WinBox({ data, wallet, win, question }: Props) {
+export function WinBox({ address, data, wallet, win, question }: Props) {
   const [open, setOpen] = useState(false);
   const toast = useToast();
-  const money = moneyOf(data.campaign.currency);
-  const price = useSolUsd(data.chain, data.config, open && money === "SOL");
-  const link = `${siteHost()}/c/${data.campaign.id}`;
+  const money = data.money;
+  const price = useSolUsdNow(open && money === "SOL");
+  const link = `${siteHost()}/c/${data.id}`;
   const view = useMemo(
-    () => winView(data.campaign, win, question, price, link, CLUSTER !== "mainnet-beta"),
-    [data.campaign, win, question, price, link],
+    () => winView(data, win, question, price, link, CLUSTER !== "mainnet-beta"),
+    [data, win, question, price, link],
   );
-  const campaign = data.address;
+  const campaign = address;
   const art = asset(ART[money]);
   const { net, multiple } = view;
 
@@ -49,8 +49,8 @@ export function WinBox({ data, wallet, win, question }: Props) {
     };
     const url = new URL(window.location.href);
     if (url.searchParams.get("win") === "1") {
-      // My entries' link: the screen opens at once (from a promise, so no state is set in the effect itself), and the
-      // address drops the flag so a later render does not open it again.
+      // The site-wide notification's link, or My entries': the screen opens at once (from a promise, so no state is
+      // set in the effect itself), and the address drops the flag so a later render does not open it again.
       url.searchParams.delete("win");
       window.history.replaceState(window.history.state, "", url);
       void Promise.resolve().then(see);
@@ -67,6 +67,18 @@ export function WinBox({ data, wallet, win, question }: Props) {
       onDismiss: () => markSeen(campaign, wallet),
     });
   }, [campaign, wallet, toast, art, net, multiple, question]);
+
+  // The site-wide notification clicked on this page: the screen opens here (seen.ts, `seeHere`).
+  useEffect(() => {
+    const onSee = (event: Event) => {
+      if ((event as CustomEvent<string>).detail !== campaign) return;
+      event.preventDefault();
+      markSeen(campaign, wallet);
+      setOpen(true);
+    };
+    window.addEventListener(SEE_WIN, onSee);
+    return () => window.removeEventListener(SEE_WIN, onSee);
+  }, [campaign, wallet]);
 
   return (
     <>

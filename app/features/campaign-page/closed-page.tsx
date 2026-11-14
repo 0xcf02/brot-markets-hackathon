@@ -5,8 +5,9 @@
  *          how many entered, what was paid out, and the dates; then the parts every campaign page has (the report link,
  *          the connected wallet's USDC still owed in an escrow). An address that carried more than one campaign lists
  *          them all, each its own link by opening, and says which one this page shows. Since 2026-11-13 a refund
- *          (one side only, or nobody entered) says so, with the live page's rule, instead of "Paid".
- * Version: 0.2.0
+ *          (one side only, or nobody entered) says so, with the live page's rule, instead of "Paid". Since 2026-11-14 the
+ *          connected wallet's paid win shows here too, with the Victory Screen (features/victory/closed-win.tsx).
+ * Version: 0.3.0
  * Sprint:  11 (site: campaign page and entry); 12; the closed campaigns' history
  */
 "use client";
@@ -29,6 +30,7 @@ import type { Unlisted } from "@/features/report/unlisted";
 import { TokenLabel } from "@/features/tokens/token-label";
 import { CURRENCY } from "@/features/usdc/copy-usdc";
 import { exactOf } from "@/features/usdc/money";
+import { ClosedWin } from "@/features/victory/closed-win";
 import { titleOf } from "./campaign-header";
 import { CLOSED, closedChip, closedFacts } from "./closed-view";
 import { ClosedEscrow } from "./closed-escrow";
@@ -126,6 +128,7 @@ export function ClosedCampaignPage(props: {
         </p>
         <p className="cp-pot-note">{CLOSED.settled}</p>
       </section>
+      <ClosedWin item={item} wallet={props.wallet} question={question} />
       <section aria-labelledby="closed-pot" className="panel">
         <h2 id="closed-pot" className="panel-head">
           <Vault className="size-[15px]" aria-hidden="true" />
