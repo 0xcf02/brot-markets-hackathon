@@ -4,7 +4,7 @@
  *          in counts every join's amount, a voucher's included [FD 2026-11-13], and the Turbo paid on top; what came
  *          back is `EntrySettled.amount + turbo_amount`, as My entries counts it. A win is strictly more back than in,
  *          so a refund never opens the screen and an entry on both sides that lost money gets none.
- * Version: 0.1.0
+ * Version: 0.1.1 (the joins are whole when they add up to the entry's totals, not at a join marked `is_first`)
  * Sprint:  outside the roadmap (the Victory Screen, Brioche card #100)
  */
 import { Side, type DecodedEvent } from "@brot/sdk/read";
@@ -66,10 +66,12 @@ const isJoin = (e: DecodedEvent): e is Join => e.name === "EntryAdded" || e.name
 
 /**
  * `baker`'s latest settled entry in `campaign`, from events newest first within a slot (as the history is read; slots
- * are sorted here): the newest `EntrySettled`, then the joins
- * older than it, up to the entry's first join or an older settlement (an earlier opening of the same address). Joins
- * newer than the settlement belong to a later opening that is not settled, and are left out. `complete` says the walk
- * reached that first join or older settlement, so the sums are whole; `win` is `null` with no settlement.
+ * are sorted here): the newest `EntrySettled`, then the joins older than it, until their amounts add up to the entry's
+ * totals, which every join reports as they stand after it (`entry_yes`, `entry_no`), or until an older settlement (an
+ * earlier opening of the same address). Joins newer than the settlement belong to a later opening that is not
+ * settled, and are left out. `complete` says the joins read add up to the newest one's totals, so the sums are whole;
+ * `win` is `null` with no settlement. A join's `is_first` is no stop: it marks the campaign's first baker, and every
+ * join of that wallet carries it.
  */
 export function walkWin(
   events: readonly DecodedEvent[],
@@ -81,29 +83,32 @@ export function walkWin(
     .filter((e) => (e.data as { baker?: string }).baker === baker)
     .sort(newestFirst);
   let settled: Settled | null = null;
+  let whole: { yes: bigint; no: bigint } | null = null;
   let complete = false;
   const put = { yes: 0n, no: 0n, turbo: 0n, voucher: 0n };
   for (const event of mine) {
     if (event.name === "EntrySettled") {
-      if (settled) {
-        complete = true;
-        break;
-      }
+      if (settled) break;
       settled = event;
       continue;
     }
     if (!settled || !isJoin(event)) continue;
+    whole ??= { yes: event.data.entryYes, no: event.data.entryNo };
     if (event.data.side === Side.Yes) put.yes += event.data.amount;
     else put.no += event.data.amount;
     put.turbo += event.data.turboAmount;
     if (event.name === "VoucherUsed") put.voucher += event.data.amount;
-    if (event.data.isFirst) {
+    if (put.yes === whole.yes && put.no === whole.no) {
       complete = true;
       break;
     }
   }
   if (!settled) return { win: null, complete: false };
-  const win = { put, back: { amount: settled.data.amount, turbo: settled.data.turboAmount }, settledAt: settled.blockTime };
+  const win = {
+    put,
+    back: { amount: settled.data.amount, turbo: settled.data.turboAmount },
+    settledAt: settled.blockTime,
+  };
   return { win, complete };
 }
 

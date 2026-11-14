@@ -2,7 +2,7 @@
  * Purpose: the amount won counting up when the Victory Screen opens, as the founder's redesign does (1.1 s, easing out):
  *          the number climbs from zero to the amount shown, with the amount's own decimals, and the exact text takes
  *          over at the end. Nothing moves for a visitor who asked the system for reduced motion.
- * Version: 0.1.0
+ * Version: 0.1.1 (never below zero on the first frame)
  * Sprint:  outside the roadmap (the Victory Screen, Brioche card #100)
  */
 "use client";
@@ -21,7 +21,8 @@ export function useCountUp(shown: string): string {
     let frame = 0;
     const t0 = performance.now();
     const step = (now: number) => {
-      const done = still ? 1 : Math.min(1, (now - t0) / DURATION);
+      // A frame's time is when the frame began, which can come before `t0`: never below zero (no "+-0.23 SOL").
+      const done = still ? 1 : Math.min(1, Math.max(0, (now - t0) / DURATION));
       setK(done);
       if (done < 1) frame = requestAnimationFrame(step);
     };

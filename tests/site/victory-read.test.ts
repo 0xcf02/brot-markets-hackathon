@@ -3,9 +3,10 @@
  *          LiteSVM behind the recording RPC: a campaign resolved NO, a YES baker who lost, two NO bakers who won (one
  *          with two joins). What the read says went in equals the wallet's own `EntryAdded` events (putBy, the page's
  *          My entries), and what came back equals its `EntrySettled` (receivedBy); the loser has no win, a wallet that
- *          never entered is not "touched".
+ *          never entered is not "touched". Then the campaign's first baker winning with two joins, both marked
+ *          `is_first` by the program: both are counted.
  *          Filter: `bun test tests/ -t "victory read"`.
- * Version: 0.1.0
+ * Version: 0.1.1
  * Sprint:  outside the roadmap (the Victory Screen, Brioche card #100)
  */
 import { afterEach, describe, expect, test } from "bun:test";
@@ -60,5 +61,27 @@ describe("victory read", () => {
     const never = await readEntryWin(rpc, run.campaign, w.creator.address);
     expect(never.touched).toBe(false);
     expect(never.received).toBeNull();
+  });
+
+  test("the campaign's first baker, two joins that won: both counted", async () => {
+    const w = await openingWorld();
+    run = await runCycle(
+      w,
+      ([ana, bruno]) => [
+        { who: ana, side: Side.No, amount: SOL / 10n },
+        { who: bruno, side: Side.Yes, amount: SOL / 2n },
+        { who: ana, side: Side.No, amount: (3n * SOL) / 10n },
+      ],
+      { how: "no", stopAt: "closed" },
+    );
+    const rpc = createSolanaRpc(run.chain.url);
+    const [ana] = run.bakers;
+    const read = await readEntryWin(rpc, run.campaign, ana.address);
+    const history = await readWalletHistory(rpc, ana.address);
+    const put = putBy(ana.address, history.events).get(run.campaign)!;
+    expect(put.no).toBe((4n * SOL) / 10n);
+    expect(read.win).not.toBeNull();
+    expect(read.win!.put.no).toBe(put.no);
+    expect(isWin(read.win!)).toBe(true);
   });
 });
