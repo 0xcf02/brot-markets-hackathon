@@ -10,8 +10,9 @@
  *          going from one to the other reads only the transactions that are new. And the first read of a wallet comes
  *          in two steps (Ronaldo, 2026-10-20: "precisa ser quase instantâneo"): the campaigns that exist now and this
  *          wallet's accounts in them, about a second, shown at once with `historyRead: false`; then the history, which
- *          adds the settled entries, what was received and the closed campaigns.
- * Version: 0.3.0 (the fast first step; 0.2.2, the history shared by both pages; 0.2.1, the shares paid at close; 0.2.0,
+ *          adds the settled entries, what was received and the closed campaigns, each named from the indexer once read
+ *          (closed-rows.ts, 2026-11-14; the fast step uses only what this tab already read of them).
+ * Version: 0.3.1 (2026-11-14: the closed campaigns named; 0.3.0, the fast first step; 0.2.2, the history shared by both pages; 0.2.1, the shares paid at close; 0.2.0,
  *          the reads wait out the RPC's rate limit; 0.1.0, Sprint 12)
  * Sprint:  12 (site: my entries and campaign states)
  */
@@ -21,6 +22,7 @@ import { api } from "@/lib/api-client";
 import { RPC_URL } from "@/lib/config";
 import { EMPTY_HISTORY, readWalletHistory, type History } from "./history";
 import { sharesPaidAtClose } from "./close-share";
+import { closedAt, closedWanted } from "./closed-rows";
 import { loadMyEntries } from "./load";
 import { myEntries, type Summary } from "./model";
 import { patientRpc } from "./patient-rpc";
@@ -99,8 +101,9 @@ export function useMyEntries(wallet: string | null) {
         campaigns = await listed();
         if (campaigns) {
           const data = await loadMyEntries(rpc, wallet, [...campaigns, ...namedIn(prior.events)]);
+          const known = await closedAt(closedWanted(data.campaigns, prior.events), true);
           if (!live) return;
-          const summary = myEntries(wallet, data, prior.events, new Map(), prior.usdc);
+          const summary = myEntries(wallet, data, prior.events, new Map(), prior.usdc, known);
           const value = { summary, history: prior, paidAtClose: new Map(), apiDown: false, failed: false };
           shown.current = wallet;
           setResult({ wallet, value: { status: "ready", ...value, historyRead: false } });
@@ -117,9 +120,10 @@ export function useMyEntries(wallet: string | null) {
       if (campaigns === undefined) campaigns = await listed();
       const data = await loadMyEntries(rpc, wallet, [...(campaigns ?? []), ...namedIn(read.events)]);
       const paidAtClose = await sharesPaidAtClose(rpc, wallet, read.events);
+      const closed = await closedAt(closedWanted(data.campaigns, read.events));
       if (!live) return;
       setOlder(false);
-      const summary = myEntries(wallet, data, read.events, paidAtClose, read.usdc);
+      const summary = myEntries(wallet, data, read.events, paidAtClose, read.usdc, closed);
       const value = { summary, history: read, paidAtClose, apiDown: campaigns === null, failed: false };
       shown.current = wallet;
       setResult({ wallet, value: { status: "ready", ...value, historyRead: true } });
