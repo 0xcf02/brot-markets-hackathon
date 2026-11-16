@@ -14,8 +14,9 @@
  *          currency, and the USDC answers (escrows.ts): an opening's token payouts, a wallet's escrows and every escrow
  *          still owed (`/api/v1/escrows`, the keeper's; the read API forwards the first two only), paged by offset.
  *          Since 2026-11-13, a price account's recorded updates (`/api/v1/feeds/:account/history?range=`, feed-history.ts).
- * Version: 0.7.0 (2026-11-13: the feed history; 0.6.0, 2026-11-12: the closed campaigns; 0.5.0, Sprint 37: USDC; 0.4.0, Sprint 31: the openings; 0.3.0, paged lists)
- * Sprint:  08 (indexer, API, relay and points), slices 2 and 3; 31; 37 (lane s37a); outside the roadmap, 2026-11-12 and 2026-11-13
+ *          Since 2026-11-16, one shared win (`/api/v1/wins/:key`, shared-win.ts), for the Victory Screen's link preview.
+ * Version: 0.8.0 (2026-11-16: the shared win; 0.7.0, 2026-11-13: the feed history; 0.6.0, 2026-11-12: the closed campaigns; 0.5.0, Sprint 37: USDC; 0.4.0, Sprint 31: the openings; 0.3.0, paged lists)
+ * Sprint:  08 (indexer, API, relay and points), slices 2 and 3; 31; 37 (lane s37a); outside the roadmap, 2026-11-12, -13 and -16
  */
 import type { Store } from "../db/store";
 import { campaignActivityPage, campaignChancePage } from "./campaign-pages";
@@ -26,6 +27,7 @@ import { OPENINGS_DEFAULT, OPENINGS_MAX, openingsPage } from "./openings";
 import { freshness, latestOpening, recentEntries } from "./queries";
 import { rankingPage } from "./ranking";
 import { addressOf, params, Refusal, whole } from "./refusal";
+import { sharedWinAnswer } from "./shared-win";
 import { parseCursor, walletEntriesPage } from "./wallet-pages";
 
 export type RouteOptions = { corsOrigin: string };
@@ -143,6 +145,10 @@ function route(store: Store, url: URL): unknown {
     return { ...freshness(store), total: page.total, offset, limit, items: page.items };
   }
   if (head === "closed-campaigns" && parts.length === 3) return closedAnswer(store, params(url, CLOSED_PARAMS));
+  if (head === "wins" && id && parts.length === 4) {
+    params(url, []);
+    return sharedWinAnswer(store, id);
+  }
   if (head === "wallets" && id && tail === "entries" && parts.length === 5) {
     const q = params(url, ["limit", "before"]);
     const wallet = addressOf(id);

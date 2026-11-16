@@ -3,8 +3,9 @@
  *          currency (SOL trimmed to the digits that matter, at least two; USDC to the cent), what was won (net) with
  *          its sign, the US$ value of a SOL win at the price read now (display only, never a price a transaction
  *          used), the day of the result, the kind's tile in the dark palette, and the card's input. Pure, so tests
- *          read it. The campaign comes from its account (the live page) or from the read API once it closed.
- * Version: 0.2.0 (a closed campaign's win; 0.1.0, the first screen)
+ *          read it. The campaign comes from its account (the live page) or from the read API once it closed. Since
+ *          2026-11-16 the view carries the settlement a shared link names, and the server's card uses it too.
+ * Version: 0.3.0 (the shared link's key; 0.2.0, a closed campaign's win; 0.1.0, the first screen)
  * Sprint:  outside the roadmap (the Victory Screen, Brioche card #100)
  */
 import { Outcome, ReaderKind, type Campaign } from "@brot/sdk/read";
@@ -16,6 +17,7 @@ import { figure, moneyOf, type Money } from "@/features/usdc/money";
 import type { CardInput } from "./card-layout";
 import { LINES } from "./copy";
 import { enteredOf, multipleOf, netOf, receivedOf, sidesOf, type Win } from "./model";
+import { shareKeyOf } from "./share-link";
 
 /** The kinds as the card and the receipt name them: the letters of `KindTile`. */
 export const TILE: Record<KindName, { letter: string; label: string }> = {
@@ -85,6 +87,8 @@ export type WinView = {
   resolvedShort: string;
   /** Baked's line in the bubble, picked by the campaign's number. */
   line: string;
+  /** The settlement a shared link names (share-link.ts), when the win was read from the chain. */
+  shareKey: string | null;
   card: CardInput;
 };
 
@@ -152,6 +156,7 @@ export function winView(
     resolvedOn,
     resolvedShort: shortDayOf(when),
     line: LINES[Number(campaign.id % BigInt(LINES.length))],
+    shareKey: shareKeyOf(win),
   } as const;
   const card: CardInput = {
     coin: money,
