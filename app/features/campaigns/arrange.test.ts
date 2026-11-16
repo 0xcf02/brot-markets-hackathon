@@ -1,8 +1,8 @@
 /**
  * Purpose: the list's rules: the ranking order, the state, kind and search filters, the saved filter, the unlisted switch,
- *          the sorts, and the empty pot's chance (none).
- * Version: 0.1.0
- * Sprint:  10 (site: campaign list)
+ *          the sorts, and the empty pot's chance (none); since 2026-11-14 "closed" as every campaign past entries.
+ * Version: 0.1.1
+ * Sprint:  10 (site: campaign list); outside the roadmap, 2026-11-14
  */
 import { describe, expect, test } from "bun:test";
 
@@ -93,6 +93,23 @@ describe("filters", () => {
   test("the state and kind filters", () => {
     expect(addresses(arrange(cards, f({ state: "paid" }), NONE))).toEqual(["b"]);
     expect(addresses(arrange(cards, f({ kind: "PriceTouch" }), NONE))).toEqual(["a"]);
+  });
+
+  test("'closed' is every campaign that no longer takes entries (2026-11-14), the refunded ones too", () => {
+    const later = [
+      ...cards,
+      card({ address: "d", state: "closed", chip: "closed" }),
+      card({ address: "e", state: "paid", chip: "refunded" }),
+      card({ address: "g", state: "void", chip: "void" }),
+    ];
+    expect(addresses(arrange(later, f({ state: "closed", showUnlisted: true }), NONE)).sort()).toEqual([
+      "b",
+      "c",
+      "d",
+      "e",
+      "g",
+    ]);
+    expect(addresses(arrange(later, f({ state: "closed" }), NONE))).not.toContain("c");
   });
 
   test("search reads the title, the asset and the address", () => {

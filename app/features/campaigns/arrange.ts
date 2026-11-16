@@ -6,8 +6,10 @@
  *          Since 2026-11-12 the list also holds closed campaigns (closed.ts): they are "paid" or "void" cards like the live
  *          ones, filtered, searched and unlisted the same way, and "saved" by their `saveKey` (card-key.ts).
  *          Since 2026-11-13 a YES or NO the program settled as a refund is under "refunded", not "paid".
- * Version: 0.1.2
- * Sprint:  10 (site: campaign list); the closed campaigns' history
+ *          Since 2026-11-14 (Ronaldo) "closed" is every campaign that no longer takes entries, live or closed: waiting for
+ *          its answer, in review, paid, refunded or voided. It held only the first, which lasts minutes to a day.
+ * Version: 0.1.3
+ * Sprint:  10 (site: campaign list); the closed campaigns' history; outside the roadmap, 2026-11-14
  */
 import { saveKeyOf } from "./card-key";
 import type { Card } from "./model";
@@ -32,9 +34,13 @@ const lower = (value: string | null | undefined) => (value ?? "").toLowerCase();
 /** The filter a card falls under: a YES or NO settled as a refund is "refunded", never "paid" (2026-11-13). */
 const stateOf = (card: Card): string => (card.chip === "refunded" ? "refunded" : card.state);
 
+/** Whether a card is under a state filter: "closed" takes every card that no longer takes entries (2026-11-14). */
+const inState = (card: Card, state: StateFilter): boolean =>
+  state === "closed" ? card.state !== "open" : stateOf(card) === state;
+
 const matches = (card: Card, filters: Filters, saved: ReadonlySet<string>): boolean => {
   if (filters.state === "saved" && !saved.has(saveKeyOf(card))) return false;
-  if (filters.state !== "all" && filters.state !== "saved" && stateOf(card) !== filters.state) return false;
+  if (filters.state !== "all" && filters.state !== "saved" && !inState(card, filters.state)) return false;
   if (filters.kind !== "all" && card.kind !== filters.kind) return false;
   if (!filters.showUnlisted && !card.listed) return false;
   const q = filters.query.trim().toLowerCase();

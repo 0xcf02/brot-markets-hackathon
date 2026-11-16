@@ -1,18 +1,18 @@
 /**
- * Purpose: the two boxes beside the home page's carousel (the approved prototype's `.home-side`): "Closing soon", the
- *          four listed campaigns whose entries close first, and "Answered recently", the four most recent answers of the
- *          last 72 hours, each with where its payout is. Loading draws skeleton rows; nothing to show says so.
- * Version: 0.1.0
- * Sprint:  10 (campaign list), in the UI overhaul
+ * Purpose: the two boxes beside the home page's carousel (the approved prototype's `.home-side`): "Closing soon" and
+ *          "Answered recently" (which campaigns each lists: side-lists.ts; since 2026-11-14 the closed ones are
+ *          answers too), each answer with where its payout is. Loading draws skeleton rows; nothing to show says so.
+ * Version: 0.2.0 (2026-11-14: the closed campaigns answer too; the lists in side-lists.ts)
+ * Sprint:  10 (campaign list), in the UI overhaul; outside the roadmap, 2026-11-14
  */
 import type { ReactNode } from "react";
 
+import { cardKey } from "@/features/campaigns/card-key";
 import { CardRow } from "@/features/campaigns/card-row";
 import type { Card } from "@/features/campaigns/model";
 import { relative, soon } from "@/features/campaigns/when";
 import { HOME } from "./copy";
-
-const DAY = 86_400n;
+import { answeredRecently, closingSoon } from "./side-lists";
 
 function Box({ id, title, loading, children }: { id: string; title: string; loading: boolean; children: ReactNode }) {
   return (
@@ -63,16 +63,8 @@ function answer(card: Card, now: bigint): ReactNode {
 }
 
 export function HomeSide({ cards, now, loading }: { cards: readonly Card[]; now: bigint; loading: boolean }) {
-  const open = cards
-    .filter((c) => c.chip === "open" && c.listed && c.entriesCloseAt !== null && c.entriesCloseAt > now)
-    .sort((a, b) => Number((a.entriesCloseAt ?? 0n) - (b.entriesCloseAt ?? 0n)))
-    .slice(0, 4);
-  const at = (c: Card) => c.resolvedAt ?? c.deadlineAt ?? 0n;
-  const done = cards
-    .filter((c) => ["in_review", "contested", "final", "paid", "refunded", "void"].includes(c.chip) && c.listed)
-    .filter((c) => now - at(c) <= 3n * DAY)
-    .sort((a, b) => Number(at(b) - at(a)))
-    .slice(0, 4);
+  const open = closingSoon(cards, now);
+  const done = answeredRecently(cards, now);
   return (
     <div className="home-side">
       <Box id="home-closing" title={HOME.closing} loading={loading}>
@@ -102,7 +94,7 @@ export function HomeSide({ cards, now, loading }: { cards: readonly Card[]; now:
         {loading ? (
           <Skeleton />
         ) : done.length ? (
-          done.map((c) => <CardRow key={c.id} card={c} right={answer(c, now)} />)
+          done.map((c) => <CardRow key={cardKey(c)} card={c} right={answer(c, now)} />)
         ) : (
           <p className="home-none">{HOME.nothingAnswered}</p>
         )}

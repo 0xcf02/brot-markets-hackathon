@@ -1,11 +1,12 @@
 /**
  * Purpose: closed campaigns on the home list (2026-11-12): a closed campaign is a card like a live one (its title, its
  *          chip, its state line), the two IslandDAO check-in campaigns read as their live cards did, "Paid" and
- *          "Voided" list live and closed together while "Open", "Closed" and "In review" stay as they were, the
+ *          "Voided" list live and closed together, "Closed" every campaign past entries (2026-11-14), while "Open" and
+ *          "In review" stay as they were, the
  *          unlisted rules, the kinds, the search and "Saved" treat a closed card as any other, a campaign the live list
  *          still shows is not listed twice, and two campaigns at one address are never mixed (key, link, saved key).
- * Version: 0.1.0
- * Sprint:  10 (site: campaign list); the closed campaigns' history
+ * Version: 0.1.1 (2026-11-14: "Closed" takes every campaign past entries)
+ * Sprint:  10 (site: campaign list); the closed campaigns' history; outside the roadmap, 2026-11-14
  */
 import { describe, expect, test } from "bun:test";
 
@@ -87,7 +88,7 @@ describe("the list's chips with closed campaigns in it", () => {
   const closed = closedCards([ISLAND_FIRST, ISLAND_SECOND, PRICE_VOID, EMPTY_CLOSED], NOW, [open, settling, review]);
   const all = [open, settling, review, ...closed];
 
-  test("'Paid' lists the live paid campaign and the closed paid ones; 'Voided' the closed void; 'Open', 'Closed' and 'In review' do not change", () => {
+  test("'Paid' lists the live paid campaign and the closed paid ones; 'Voided' the closed void; 'Closed' every one past entries; 'Open' and 'In review' do not change", () => {
     const show = { showUnlisted: true };
     expect(ids(arrange(all, f({ state: "paid", ...show }), NONE)).sort()).toEqual(
       ["11", ISLAND_FIRST.id, ISLAND_SECOND.id].sort(),
@@ -97,7 +98,10 @@ describe("the list's chips with closed campaigns in it", () => {
     );
     expect(ids(arrange(all, f({ state: "open", ...show }), NONE))).toEqual(["10"]);
     expect(ids(arrange(all, f({ state: "in_review", ...show }), NONE))).toEqual(["12"]);
-    expect(arrange(all, f({ state: "closed", ...show }), NONE)).toEqual([]);
+    // 2026-11-14 (Ronaldo): "Closed" is every campaign that no longer takes entries, live or closed.
+    expect(ids(arrange(all, f({ state: "closed", ...show }), NONE)).sort()).toEqual(
+      ["11", "12", ISLAND_FIRST.id, ISLAND_SECOND.id, PRICE_VOID.id, EMPTY_CLOSED.id].sort(),
+    );
     expect(arrange([open, settling, review], f({ state: "paid", ...show }), NONE).map((c) => c.id)).toEqual(["11"]);
   });
 

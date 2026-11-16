@@ -4,10 +4,11 @@
  *          campaigns (the read API) and one batched read of their accounts feed every part; a campaign the team
  *          unlisted after a report (C-10) counts as unlisted everywhere, and only listed campaigns that take entries
  *          lead the carousel, in ranking order. Since 2026-11-12 the closed campaigns (paid and voided, whose accounts are
- *          gone) join the toolbar's list under the same rules, and only there: the carousel, the side boxes and the
- *          live readings stay with the live campaigns; a closed one the team unlisted is not listed at all, switch or not.
- * Version: 0.2.1
- * Sprint:  10 (campaign list), in the UI overhaul; the closed campaigns' history
+ *          gone) join the toolbar's list under the same rules, and since 2026-11-14 the side boxes too ("Answered
+ *          recently": the keeper closes a campaign as soon as its review ends); the carousel and the live readings stay
+ *          with the live campaigns; a closed one the team unlisted is not listed at all, switch or not.
+ * Version: 0.2.2 (2026-11-14: the side boxes read the closed campaigns)
+ * Sprint:  10 (campaign list), in the UI overhaul; the closed campaigns' history; outside the roadmap, 2026-11-14
  */
 "use client";
 
@@ -64,7 +65,7 @@ export function HomePage({ unlisted }: { unlisted: readonly { id: string; opensA
       ) : (
         <div className="home-mosaic">
           <HomeFeature cards={featured} loading={loading} now={now} readings={readings} />
-          <HomeSide cards={cards} now={now} loading={loading} />
+          <HomeSide cards={listCards} now={now} loading={loading} />
         </div>
       )}
       <HomeHow />
