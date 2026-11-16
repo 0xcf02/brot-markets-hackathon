@@ -8,12 +8,13 @@
 // Programs come from four lists (scripts/idl-census/sources.ts): the Program Metadata registry (every account, one
 // call), OtterSec's verified builds, Jupiter's DEX labels and Brot's own. For each, the IDL read is the one with the
 // most account types among the registry's canonical one, Anchor's IDL account and a third party's registry upload
-// (in that order on a tie). Raw IDLs land in target/idl-census/<date>/idls (ignored). MAINNET_RPC_URL overrides the
-// public endpoint and is never printed.
+// (in that order on a tie). Raw IDLs land in target/idl-census/<date>/idls (ignored); the catalogue by category
+// (catalogue.md) is written from them last. MAINNET_RPC_URL overrides the public endpoint and is never printed.
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { writeCatalogue } from "./idl-census/catalogue";
 import { classify } from "./idl-census/classify";
 import { writeCensus, type ProgramRow } from "./idl-census/report";
 import { assertMainnet, getAccounts, RPC_LABEL } from "./idl-census/rpc";
@@ -125,4 +126,4 @@ const written = writeCensus(
   { date, slot, rpc: RPC_LABEL, pmpAccounts: headers.length, pmpBuffers: buffers, rows },
   outDir,
 );
-log(`wrote ${written.report} and ${written.json}; raw IDLs in ${rawDir}`);
+log(`wrote ${written.report}, ${written.json} and ${writeCatalogue(outDir, rawDir)}; raw IDLs in ${rawDir}`);
