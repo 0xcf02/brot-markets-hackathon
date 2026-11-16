@@ -6,7 +6,7 @@
  *          reads are a moment apart), keeping its opening (a closed address can carry a new campaign, so a card is one
  *          opening) and giving each a "Saved" key that never mixes two openings of an address. `withoutUnlisted` drops
  *          the closed campaigns the team unlisted, for good (2026-11-13).
- * Version: 0.2.1 (2026-11-13: its settle mode, so a refund is "Refunded")
+ * Version: 0.2.2 (2026-11-14: its `closedAt`, for "Answered recently"; 0.2.1, its settle mode, so a refund is "Refunded")
  * Sprint:  10 (site: campaign list); the closed campaigns' history
  */
 import type { ClosedCampaign } from "@brot/sdk/schemas";
@@ -33,10 +33,11 @@ export function closedToCampaign(i: ClosedCampaign): Campaign {
   };
 }
 
-/** One closed campaign's card, with its opening. */
+/** One closed campaign's card, with its opening and when its account closed. */
 export const closedCard = (i: ClosedCampaign, nowUnix: bigint): Card => ({
   ...toCard(closedToCampaign(i), nowUnix),
   opening: i.opening,
+  ...(i.closed_at === null ? {} : { closedAt: BigInt(i.closed_at) }),
 });
 
 /**

@@ -3,9 +3,9 @@
  *          ui/wallet.js): "Connect" as the primary button connects only from that click, through the
  *          installed wallet the site registered (MWA on Android, or an installed browser wallet). Connected, a chip
  *          shows the short address and the SOL balance, amber when the wallet has no SOL, and opens a menu: the
- *          faucet link on devnet when there is no SOL, copy the address, the explorer, my entries, my campaigns, and
- *          Disconnect.
- * Version: 0.2.1 (My campaigns in the menu; 0.2.0, the UI overhaul: the prototype's chip and menu; 0.1.1 moved the connection to use-installed-wallet.ts)
+ *          faucet link on devnet when there is no SOL, copy the address, the explorer, my entries, my campaigns, my
+ *          wins, and Disconnect.
+ * Version: 0.2.2 (My wins in the menu, 2026-11-14; 0.2.1, My campaigns in the menu; 0.2.0, the UI overhaul: the prototype's chip and menu; 0.1.1 moved the connection to use-installed-wallet.ts)
  * Sprint:  09 (site shell, theme and wallet)
  */
 "use client";
@@ -13,7 +13,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
-import { ChevronDown, Copy, ExternalLink, Megaphone, Receipt, Wallet, X } from "lucide-react";
+import { ChevronDown, Copy, ExternalLink, Megaphone, Receipt, Trophy, Wallet, X } from "lucide-react";
 
 import { cx } from "@/components/ui/cx";
 import { CLUSTER, explorerAddress } from "@/lib/config";
@@ -111,6 +111,10 @@ export function WalletButton() {
           <Link role="menuitem" href="/my-campaigns" onClick={close}>
             <Megaphone className="size-4" aria-hidden="true" />
             My campaigns
+          </Link>
+          <Link role="menuitem" href="/my-wins" onClick={close}>
+            <Trophy className="size-4" aria-hidden="true" />
+            My wins
           </Link>
           <button role="menuitem" type="button" onClick={() => (close(), void disconnect())}>
             <X className="size-4" aria-hidden="true" />

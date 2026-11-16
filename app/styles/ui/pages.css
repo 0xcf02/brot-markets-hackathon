@@ -45,8 +45,8 @@
 .pg-held h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; font-weight: 600; } .pg-held h2 svg { color: var(--warn); } .pg-held h2 .num { font-size: 22px; }
 .pg-held p { margin: 0; max-width: 880px; color: var(--muted); font-size: 13px; } .pg-held .pg-held-from { color: var(--text); } .pg-held-do { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
 .pg-tabs { display: flex; gap: 2px; overflow-x: auto; border-bottom: var(--bw) solid var(--line); scrollbar-width: none; }
-.pg-tabs button { display: inline-flex; align-items: center; gap: 7px; min-height: var(--tap); padding: 0 14px; color: var(--muted); font-size: 13.5px; font-weight: 600; white-space: nowrap; }
-.pg-tabs button:hover { color: var(--text); } .pg-tabs [aria-selected="true"] { color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
+.pg-tabs :is(button, a) { display: inline-flex; align-items: center; gap: 7px; min-height: var(--tap); padding: 0 14px; color: var(--muted); font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+.pg-tabs :is(button, a):hover { color: var(--text); } .pg-tabs :is([aria-selected="true"], [aria-current="page"]) { color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
 .pg-tabs span { min-width: 20px; padding: 1px 6px; border-radius: var(--r-pill); background: var(--raised); color: var(--muted); font-size: 11px; text-align: center; }
 .pg-entries { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .pg-entry { display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(120px, 0.7fr) minmax(170px, 1fr) minmax(220px, 1.15fr); grid-template-areas: "what mine where outs";

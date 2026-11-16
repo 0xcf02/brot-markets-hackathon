@@ -5,8 +5,9 @@
  *          "Receive". A copy file, so the vocabulary test reads it. Since Sprint 34 no rate or amount is written here:
  *          the top line takes the config's tiers (use-opening-now.ts), and the steps name them. Since 0.3.0 no Pyth in
  *          the cost line or the principles, and no line under a slide's sides (Ronaldo, 2026-11-13).
- * Version: 0.3.0 (no Pyth, no slide note; 0.2.2, Sprint 36: the keeper settles, D3; 0.2.1, Sprint 34's review)
- * Sprint:  10 (campaign list), in the UI overhaul; 34; 36; outside the roadmap, 2026-11-13
+ * Version: 0.3.1 (2026-11-14: "Answered recently" empty names its window; 0.3.0, no Pyth, no slide note; 0.2.2,
+ *          Sprint 36: the keeper settles, D3; 0.2.1, Sprint 34's review)
+ * Sprint:  10 (campaign list), in the UI overhaul; 34; 36; outside the roadmap, 2026-11-13 and 2026-11-14
  */
 import { pct } from "../entry/copy";
 import type { OpeningTerms } from "./use-opening-now";
@@ -62,7 +63,7 @@ export const HOME = {
   closing: "Closing soon",
   answered: "Answered recently",
   nothingOpen: "Nothing is open right now.",
-  nothingAnswered: "Nothing answered yet.",
+  nothingAnswered: "Nothing answered in the last three days.",
   how: "How it works",
   howLink: "Every step, fee and refund",
   howClose: "Hide “How it works”",
