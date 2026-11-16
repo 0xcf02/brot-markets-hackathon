@@ -35,6 +35,7 @@ describe("the read API in USDC", () => {
     // 2026-11-12: the closed campaigns, exactly this path.
     expect(isIndexerRoute("/api/v1/closed-campaigns")).toBe(true);
     expect(isIndexerRoute("/api/v1/closed-campaigns/extra")).toBe(false);
-    expect(INDEXER_ROUTES.length).toBe(8);
+    // 2026-11-16: one shared win (shared-win-api.test.ts checks its shape).
+    expect(INDEXER_ROUTES.length).toBe(9);
   });
 });

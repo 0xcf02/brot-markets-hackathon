@@ -15,14 +15,13 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useWallet } from "@solana/wallet-adapter-react";
-import type { ClosedCampaign } from "@brot/sdk/schemas";
 
 import { useToast } from "@/components/toast";
 import { asset } from "@/lib/base-path";
 import { RPC_URL } from "@/lib/config";
-import { questionOf } from "@/features/campaigns/sentence";
 import { patientRpc } from "@/features/my-entries/patient-rpc";
 import { ART } from "./card-draw";
+import { closedQuestionOf } from "./closed-question";
 import { WIN } from "./copy";
 import { closedLookup, findWins, type FoundWin } from "./find-wins";
 import { multipleOf, netOf } from "./model";
@@ -33,15 +32,6 @@ const EVERY_MS = 10 * 60_000;
 /** A look cut short (a refused read, a campaign not in the read API yet) is tried again this soon, this many times. */
 const SOON_MS = 30_000;
 const SOON_TRIES = 4;
-
-/** The closed campaign's question, as its page words it (a graduation curve by its address: no name read here). */
-export const questionFor = (item: ClosedCampaign): string =>
-  questionOf({
-    ...{ kind: item.kind, direction: item.direction, feedIdHex: item.feed_id, target: item.target },
-    ...{ priceExponent: item.price_exponent, metricAccount: item.metric_account, accountName: null },
-    deadlineAt: BigInt(item.deadline_at),
-    poolUnit: null,
-  });
 
 export function WinWatch() {
   const { publicKey } = useWallet();
@@ -60,7 +50,7 @@ export function WinWatch() {
         sticky: true,
         image: asset(ART[money]),
         title: WIN.toastTitle(`+${amountOf(netOf(win), money)}`),
-        description: WIN.toastText(multipleOf(win), questionFor(item)),
+        description: WIN.toastText(multipleOf(win), closedQuestionOf(item)),
         action: { label: WIN.see, onClick: () => seeHere(campaign) || router.push(page) },
         onDismiss: () => markSeen(campaign, wallet),
       });

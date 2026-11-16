@@ -7,9 +7,10 @@
  *          entry's opening time is this campaign's. Either file failing to read never takes the page down. A campaign
  *          with an event theme (event-theme.ts, by id) gets the event's frame and its own link preview. Since 2026-11-12
  *          a link may name a closed campaign of the id (`?opening=<n>`, as a closed card links it): the route then shows
- *          that campaign's history (campaign-route.tsx).
- * Version: 0.6.0
- * Sprint:  11 (site: campaign page and entry); 12; 13; the IslandDAO theme (2026-11-10); the closed campaigns' history
+ *          that campaign's history (campaign-route.tsx). Since 2026-11-16 a link that names a shared win (`?w=&s=`)
+ *          gets that win's card as its link preview (features/victory/win-meta.ts); the page itself is unchanged.
+ * Version: 0.7.0 (the shared win's preview; 0.6.0, the closed campaigns)
+ * Sprint:  11 (site: campaign page and entry); 12; 13; the IslandDAO theme (2026-11-10); the closed campaigns' history; the Victory Screen's link preview (2026-11-16)
  */
 import type { Metadata } from "next";
 
@@ -21,6 +22,7 @@ import type { VoidNote } from "@/features/campaign-page/void-note";
 import type { Prefill } from "@/features/entry/entry-panel";
 import { loadVoidLog } from "@/features/record/load-void-log";
 import { loadUnlisted } from "@/features/report/unlisted";
+import { winMetadata } from "@/features/victory/win-meta";
 
 const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
@@ -42,9 +44,11 @@ function prefillOf(query: Record<string, string | string[] | undefined>): Prefil
   return { side: side === "yes" || side === "no" ? side : undefined, amount: lamports };
 }
 
-/** The link preview of a themed campaign; every other campaign keeps the site's own. */
+/** A shared win's picture when the link names one (win-meta.ts); else a themed campaign's; else the site's own. */
 export async function generateMetadata(props: PageProps<"/c/[id]">): Promise<Metadata> {
   const { id } = await props.params;
+  const win = await winMetadata(id, await props.searchParams);
+  if (win) return win;
   const theme = eventThemeOf(id);
   if (!theme) return {};
   const { title, description, image, width, height } = theme.share;

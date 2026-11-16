@@ -11,8 +11,9 @@
  *          Since Sprint 37, `/api/v1/campaigns/:address/payouts` and `/api/v1/wallets/:address/escrows` (USDC) too.
  *          Since 2026-11-12, `/api/v1/closed-campaigns`: the campaigns `close_campaign` deleted, paid or voided.
  *          Since 2026-11-13, `/api/v1/feeds/:account/history`, a price account's recorded updates for the live chart.
- * Version: 0.4.0 (2026-11-12: the closed campaigns; 0.3.0, 2026-11-13: the feed history; 0.2.0, Sprint 37: the USDC routes; 0.1.2, Sprint 34: `capped` and `NO_BODY`)
- * Sprint:  08 (indexer, API, relay and points); 34; 37 (lane s37a); outside the roadmap, 2026-11-12 and 2026-11-13
+ *          Since 2026-11-16, `/api/v1/wins/:key`, one shared win, for the Victory Screen's link preview.
+ * Version: 0.5.0 (2026-11-16: the shared win; 0.4.0, 2026-11-12: the closed campaigns; 0.3.0, 2026-11-13: the feed history; 0.2.0, Sprint 37: the USDC routes; 0.1.2, Sprint 34: `capped` and `NO_BODY`)
+ * Sprint:  08 (indexer, API, relay and points); 34; 37 (lane s37a); outside the roadmap, 2026-11-12, -13 and -16
  */
 
 const ADDRESS = "[1-9A-HJ-NP-Za-km-z]{32,44}";
@@ -30,6 +31,8 @@ export const INDEXER_ROUTES: readonly RegExp[] = [
   /^\/api\/v1\/closed-campaigns$/,
   // 2026-11-13: a price account's recorded updates, for the site's live chart.
   new RegExp(`^/api/v1/feeds/${ADDRESS}/history$`),
+  // 2026-11-16: one shared win, by its settlement (signature, instruction, inner instruction), for the link preview.
+  /^\/api\/v1\/wins\/[1-9A-HJ-NP-Za-km-z]{64,88}\.\d{1,3}\.\d{1,3}$/,
 ];
 
 export const isIndexerRoute = (path: string): boolean => INDEXER_ROUTES.some((route) => route.test(path));
