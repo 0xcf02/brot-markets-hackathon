@@ -8,12 +8,15 @@
  *          the campaign's pot as its account holds it, and for its creator what opening cost and the next moment a
  *          live campaign waits for (clock.ts), for "My campaigns" (features/my-campaigns).
  *          Since Sprint 34 the sides carry the part a voucher paid; a closed row's currency comes from the history (F1c).
- * Version: 0.3.4 (Sprint 43: a graduation row's token; 0.3.3, USDC on devnet: a closed USDC row in USDC; 0.3.2,
+ *          Since 2026-11-14 a finished row carries its answer, a closed one its sentence, id, chip and pot from the
+ *          indexer (closed-rows.ts), and each row the time of the wallet's latest event in it, for the dashboard.
+ * Version: 0.3.5 (2026-11-14: the answer, the closed campaign's facts, the latest event; 0.3.4, Sprint 43: a graduation row's token; 0.3.3, USDC on devnet: a closed USDC row in USDC; 0.3.2,
  *          Sprint 34: the voucher's part; 0.3.1, the team flag against the config's team; 0.3.0, the opening's cost
  *          and the countdown; 0.2.0, the pot and the team flag)
  * Sprint:  12 (site: my entries and campaign states); the sixth kind's site; 23; 34; 43
  */
-import { bytesToHex, Currency, Direction, openedByTeam, ReaderKind, type DecodedEvent } from "@brot/sdk/read";
+import { bytesToHex, Currency, Direction, openedByTeam, Outcome, ReaderKind, type DecodedEvent } from "@brot/sdk/read";
+import type { ClosedCampaign } from "@brot/sdk/schemas";
 import { moneyOf, type Money } from "../usdc/money";
 
 import { sentenceOf, type SentenceInput } from "../campaigns/sentence";
@@ -22,7 +25,11 @@ import { stateChip, type ChipState } from "../campaign-page/format";
 import { openerViewOf, pageStateOf, yourPayoutOf, type OpenerView, type YourPayout } from "../campaign-page/states";
 import { clockOf, type Clock } from "./clock";
 import type { CampaignRead, MyEntriesData } from "./load";
-import { NOTHING, putBy, receivedBy, totalOf, type Put, type Received } from "./received";
+import { lastByCampaign, pickOpening, withClosed, type Ended } from "./closed-rows";
+import { NOTHING, putBy, receivedBy, type Put, type Received } from "./received";
+import { perCurrency } from "./totals";
+
+export { perCurrency } from "./totals";
 
 export type Row = {
   campaign: string;
@@ -56,6 +63,12 @@ export type Row = {
   clock: Clock | null;
   /** Something is still owed to this wallet here (a payout waiting, a reserve to receive). */
   pending: boolean;
+  /** A finished campaign's answer (Result final, Paid, Refunded, Void, or closed); `null` before. */
+  answer?: "Yes" | "No" | "Void" | null;
+  /** A closed campaign's chip and pot, as the indexer holds them (closed-rows.ts). */
+  ended?: Ended;
+  /** When the wallet's latest event in this campaign landed (seconds), for the dashboard's "Latest". */
+  at?: bigint | null;
 };
 
 export type Pot = { yes: bigint; no: bigint; prize: bigint; shareBps: number };
@@ -165,32 +178,37 @@ function rowOf(
     team: openedByTeam(c, team),
     opening: isCreator ? { paid: c.openingPaidLamports, at: opened?.blockTime ?? c.opensAt } : null,
     clock: clockOf(c, chip, chainTime.unixTimestamp),
+    answer: FINISHED.includes(chip) && c.outcome !== Outcome.Unresolved ? ANSWER[c.outcome] : null,
     pending: payout.kind === "owed" || ownerOwed,
   };
 }
 
-/** What the program still owes this wallet in one row: its entry, its 1% (due or reserved), the prize not yet sent. */
-function waitingIn(r: Row): bigint {
-  const entry = r.payout.kind === "owed" ? r.payout.amount : 0n;
-  const share = r.opener?.share;
-  const shareOwed = share && (share.status === "due" || share.status === "reserved") ? share.amount : 0n;
-  const prize = r.opener && !r.opener.prizeSent ? r.opener.prizeBack + r.opener.openingFeeBack : 0n;
-  return entry + shareOwed + prize;
-}
+const FINISHED: readonly ChipState[] = ["final", "paid", "refunded", "void"];
+const ANSWER = { [Outcome.Yes]: "Yes", [Outcome.No]: "No", [Outcome.Void]: "Void" } as const;
 
-/** The wallet's rows, newest activity first, with the totals received and waiting; `usdc`: the history's (F1c). */
+/**
+ * The wallet's rows, owed first, then live, then finished, with the totals received and waiting; `usdc`: the
+ * history's (F1c); `closed`: each closed address's campaigns from the indexer (closed-rows.ts), when read.
+ */
 export function myEntries(
   wallet: string,
   data: MyEntriesData,
   events: DecodedEvent[],
   paidAtClose: ReadonlyMap<string, bigint> = new Map(),
   usdcCampaigns: readonly string[] = [],
+  closed: ReadonlyMap<string, readonly ClosedCampaign[]> = new Map(),
 ): Summary {
   const involved = new Set(events.map((e) => (e.data as { campaign?: string }).campaign).filter(Boolean) as string[]);
   const inUsdc = new Set(usdcCampaigns);
-  const rows = data.campaigns
+  const shells = data.campaigns
     .filter((r) => r.entry || involved.has(r.address) || r.campaign?.creator === wallet)
     .map((r) => rowOf(r, wallet, events, data.chain, paidAtClose, data.team, inUsdc.has(r.address)));
+  const last = lastByCampaign(events);
+  const rows = shells.map((row) => {
+    const seen = last.get(row.campaign);
+    const named = withClosed(row, pickOpening(closed.get(row.campaign) ?? [], seen?.slot ?? null));
+    return { ...named, at: seen?.at ?? named.ended?.closedAt ?? null };
+  });
   const order = (r: Row) =>
     r.pending
       ? 0
@@ -200,16 +218,4 @@ export function myEntries(
   rows.sort((a, b) => order(a) - order(b));
   const { sol, usdc } = perCurrency(rows, receivedBy(wallet, events, paidAtClose).byCampaign);
   return { rows, received: sol.received, waiting: sol.waiting, usdc, now: data.chain.unixTimestamp };
-}
-
-/** What was received and what waits, per currency: a campaign's units never added to another's lamports (37b, FD 2026-10-31). */
-export function perCurrency(rows: readonly Row[], byCampaign: ReadonlyMap<string, Received>) {
-  const money = new Map(rows.map((r) => [r.campaign, r.money ?? "SOL"]));
-  const received = (m: Money) =>
-    [...byCampaign].filter(([c]) => (money.get(c) ?? "SOL") === m).reduce((sum, [, r]) => sum + totalOf(r), 0n);
-  const waiting = (m: Money) => rows.filter((r) => (r.money ?? "SOL") === m).reduce((sum, r) => sum + waitingIn(r), 0n);
-  return {
-    sol: { received: received("SOL"), waiting: waiting("SOL") },
-    usdc: { received: received("USDC"), waiting: waiting("USDC") },
-  };
 }

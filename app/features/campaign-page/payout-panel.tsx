@@ -10,7 +10,7 @@
  */
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Receipt } from "lucide-react";
 
 import { rentExemptMinimum, tx } from "@/lib/brot";
@@ -20,6 +20,7 @@ import { exactOf, figure, moneyOf, type Money } from "@/features/usdc/money";
 import { UsdcOwedLines } from "@/features/usdc/escrow-lines";
 import { OPEN_ACCOUNT } from "@/features/usdc/copy-usdc";
 import { isWin } from "@/features/victory/model";
+import { winCampaignOf } from "@/features/victory/present";
 import { useEntryWin } from "@/features/victory/use-win";
 import { WinBox } from "@/features/victory/win-box";
 import { exactSol, OPENER, WAITING, YOURS } from "./copy-states";
@@ -124,6 +125,7 @@ export function PayoutPanel(props: PanelProps) {
   const state = pageStateOf(data.campaign, data.view, data.chain);
   // What reached the baker once the Entry is gone (the pot's payout and the Turbo's), and what went in.
   const settled = useEntryWin(data, wallet, state, props.round);
+  const winCampaign = useMemo(() => winCampaignOf(data.campaign), [data.campaign]);
   const mine = data.mine && data.mine.amountYes + data.mine.amountNo > 0n ? data.mine : null;
   const payout = yourPayoutOf({
     campaign: data.campaign,
@@ -161,7 +163,7 @@ export function PayoutPanel(props: PanelProps) {
         <PayoutLine payout={payout} money={money} />
       </div>
       {won && wallet && settled.win ? (
-        <WinBox data={data} wallet={wallet} win={settled.win} question={props.question} />
+        <WinBox address={data.address} data={winCampaign} wallet={wallet} win={settled.win} question={props.question} />
       ) : null}
       {isCreator ? <OpenerLines data={data} onChange={props.onChange} /> : null}
       {money === "USDC" ? (

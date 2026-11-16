@@ -5,14 +5,17 @@
  *          Everything is read from the chain in the browser; the read API only lists which campaigns exist now. A
  *          graduation campaign's row names its curve by its token's ticker (curve-names.tsx). Under the intro, the way
  *          to "My campaigns", which shares this page's reads and its named rows (`useNamedRows`), each with its token
- *          since Sprint 43 (icon, ticker, mint). The win notification for a paid win not yet seen (features/victory).
- * Version: 0.1.5 (the Victory Screen's notification; 0.1.4, Sprint 43: the rows' tokens; 0.1.3, the fast first read)
+ *          since Sprint 43 (icon, ticker, mint). A paid win's notification is the site-wide one (features/victory).
+ *          Since 2026-11-14 the dashboard (dashboard.ts): filters, orders and the biggest win, never a loss; and the
+ *          tabs to My campaigns and My wins (mine-tabs.tsx).
+ * Version: 0.1.7 (2026-11-14: the dashboard and the tabs; 0.1.6, the win notification moved site-wide; 0.1.5, the
+ *          Victory Screen's notification; 0.1.4, Sprint 43: the rows' tokens; 0.1.3, the fast first read)
  * Sprint:  12 (site: my entries and campaign states); the sixth kind's site; 43
  */
 "use client";
 
 import Link from "next/link";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
 
 import { Button } from "@/components/ui/button";
@@ -22,9 +25,11 @@ import { exactSol } from "@/features/campaign-page/copy-states";
 import { usdcText } from "@/features/usdc/money";
 import { TOKEN_KINDS, useCurveTokens } from "@/features/campaigns/curve-names";
 import { sentenceOf } from "@/features/campaigns/sentence";
-import { WinNotices } from "@/features/victory/win-notices";
 import { MINE } from "./copy";
+import { arrangeRows, bestWinOf, countsOf, type Filter, type Sort } from "./dashboard";
+import { BestWinStat, DashboardBar } from "./dashboard-bar";
 import { EntryRow } from "./entry-row";
+import { MineTabs } from "./mine-tabs";
 import type { Row } from "./model";
 import { useMyEntries } from "./use-my-entries";
 
@@ -71,6 +76,11 @@ export function MyEntries() {
   const wallet = publicKey?.toBase58() ?? null;
   const { state, reload, readOlder, readingOlder } = useMyEntries(wallet);
   const rows = useNamedRows(state.status === "ready" ? state.summary.rows : NO_ROWS);
+  const [filter, setFilter] = useState<Filter>("all");
+  const [sort, setSort] = useState<Sort>("latest");
+  const counts = useMemo(() => countsOf(rows), [rows]);
+  const shown = useMemo(() => arrangeRows(rows, filter, sort), [rows, filter, sort]);
+  const best = useMemo(() => bestWinOf(rows), [rows]);
 
   const head = (
     <header>
@@ -83,6 +93,9 @@ export function MyEntries() {
           {MINE.campaignsLink}
         </Link>
       </p>
+      <div className="mt-5">
+        <MineTabs />
+      </div>
     </header>
   );
   if (!wallet || state.status === "idle")
@@ -138,6 +151,7 @@ export function MyEntries() {
             <Total label={MINE.waiting} lamports={summary.usdc.waiting} testId="waiting-usdc" note={MINE.waitingNote} usdc />
           </>
         ) : null}
+        {best ? <BestWinStat best={best} /> : null}
       </div>
       {state.apiDown ? <p className="m-0 text-xs text-warn">{MINE.apiDown}</p> : null}
       {history.unread.length > 0 ? (
@@ -157,13 +171,24 @@ export function MyEntries() {
           </Link>
         </EmptyState>
       ) : (
-        <ul className="pg-entries">
-          {rows.map((row) => (
-            <EntryRow key={row.campaign} row={row} onChange={reload} />
-          ))}
-        </ul>
+        <div className="grid gap-3">
+          <DashboardBar filter={filter} sort={sort} counts={counts} onFilter={setFilter} onSort={setSort} />
+          {shown.length === 0 ? (
+            <p className="m-0 text-sm text-muted">
+              {MINE.noneHere}{" "}
+              <button type="button" className="text-accent-soft hover:underline" onClick={() => setFilter("all")}>
+                {MINE.showAll}
+              </button>
+            </p>
+          ) : (
+            <ul className="pg-entries">
+              {shown.map((row) => (
+                <EntryRow key={row.campaign} row={row} onChange={reload} />
+              ))}
+            </ul>
+          )}
+        </div>
       )}
-      <WinNotices rows={rows} wallet={wallet} />
       <div className="flex flex-wrap items-center gap-3 text-xs text-muted">
         {state.historyRead ? <span>{history.before ? MINE.coverage(read) : MINE.complete(read)}</span> : null}
         {state.historyRead && history.before ? (

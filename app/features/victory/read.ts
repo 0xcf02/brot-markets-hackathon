@@ -2,9 +2,11 @@
  * Purpose: one baker's settled entry in one campaign, read from the chain in the browser (no request to Brot carries
  *          the wallet): the history of that baker's `Entry` address, newest first, whose last write is the settlement
  *          (it closes the Entry) and whose older writes are the joins. Read in pages of 25, four transactions at a
- *          time, and only as far as needed: the joins are read only when something came back, and stop at the
- *          entry's first join. A settled read never changes, so it is kept for the page's life.
- * Version: 0.1.0
+ *          time, and only as far as needed: the joins are read only when something came back, and stop once they add
+ *          up to the entry's totals (model.ts). Joins that never add up, even with the history read to its start,
+ *          give no win: no screen rather than wrong numbers. A settled read never changes, so it is kept for the
+ *          page's life.
+ * Version: 0.1.1
  * Sprint:  outside the roadmap (the Victory Screen, Brioche card #100)
  */
 import { address, signature as toSignature } from "@solana/kit";
@@ -75,8 +77,8 @@ export async function readEntryWin(rpc: SolanaRpc, campaign: string, baker: stri
     if (!unread) kept.set(key, read);
     return read;
   }
-  // The history ended (every join was read) or ran past the pages read (the sums would be short).
-  return keep(key, walk.win, ended, unread);
+  // The joins never added up to the entry's totals: the history ran past the pages read, or did not hold them all.
+  return keep(key, walk.win, walk.complete, unread);
 }
 
 /** Drops the kept reads (tests, which reuse campaign addresses across worlds). */

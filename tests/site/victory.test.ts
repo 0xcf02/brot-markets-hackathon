@@ -1,10 +1,11 @@
 /**
  * Purpose: the Victory Screen's rules on synthetic events: what went in (every join, a voucher's included, the Turbo on
  *          top), what came back (`EntrySettled.amount + turbo_amount`), a win only when more came back; one entry's
- *          joins bounded by its first join or an older settlement; the multiple, the amounts as shown, the US$ line,
- *          a My entries row's win, and the post text following the switches.
+ *          joins whole once they add up to the entry's totals, bounded by an older settlement, and every join of the
+ *          campaign's first baker counted; the multiple, the amounts as shown, the US$ line, a My entries row's win,
+ *          and the post text following the switches.
  *          Filter: `bun test tests/ -t "victory rules"`.
- * Version: 0.1.0
+ * Version: 0.1.1
  * Sprint:  outside the roadmap (the Victory Screen, Brioche card #100)
  */
 import { describe, expect, test } from "bun:test";
@@ -38,8 +39,17 @@ function ev(name: string, data: Record<string, unknown>): DecodedEvent {
     key: { ixIndex: 0, innerIndex: 0 },
   } as unknown as DecodedEvent;
 }
-const join = (side: Side, amount: bigint, turbo = 0n, isFirst = false) =>
-  ev("EntryAdded", { side, amount, turboAmount: turbo, isFirst });
+type J = { side: Side; amount: bigint; turbo?: bigint; voucher?: boolean; first?: boolean };
+/** One opening's joins, oldest first, each with the entry's totals after it (`entry_yes`, `entry_no`), as written. */
+function joins(...list: J[]): DecodedEvent[] {
+  const total = { yes: 0n, no: 0n };
+  return list.map((j) => {
+    if (j.side === Side.Yes) total.yes += j.amount;
+    else total.no += j.amount;
+    const data = { side: j.side, amount: j.amount, turboAmount: j.turbo ?? 0n, isFirst: j.first ?? false };
+    return ev(j.voucher ? "VoucherUsed" : "EntryAdded", { ...data, entryYes: total.yes, entryNo: total.no });
+  });
+}
 const settle = (amount: bigint, turbo = 0n) => ev("EntrySettled", { amount, turboAmount: turbo });
 const win = (put: Partial<Win["put"]>, amount: bigint, turbo = 0n): Win => ({
   put: { yes: 0n, no: 0n, turbo: 0n, voucher: 0n, ...put },
@@ -49,7 +59,7 @@ const win = (put: Partial<Win["put"]>, amount: bigint, turbo = 0n): Win => ({
 
 describe("victory rules", () => {
   test("a join with Turbo that won: entered and received both count the Turbo", () => {
-    const events = [join(Side.Yes, SOL, SOL / 10n, true), settle(3n * SOL, (3n * SOL) / 10n)];
+    const events = [...joins({ side: Side.Yes, amount: SOL, turbo: SOL / 10n }), settle(3n * SOL, (3n * SOL) / 10n)];
     const { win: w, complete } = walkWin(events, C, B);
     expect(complete).toBe(true);
     expect(enteredOf(w!)).toBe((11n * SOL) / 10n);
@@ -60,26 +70,24 @@ describe("victory rules", () => {
   });
 
   test("both sides held and less came back: no win; a refund equal to the entry: no win", () => {
-    const hedged = walkWin([join(Side.Yes, SOL, 0n, true), join(Side.No, SOL), settle((3n * SOL) / 2n)], C, B).win!;
+    const both = joins({ side: Side.Yes, amount: SOL }, { side: Side.No, amount: SOL });
+    const hedged = walkWin([...both, settle((3n * SOL) / 2n)], C, B).win!;
     expect(enteredOf(hedged)).toBe(2n * SOL);
     expect(isWin(hedged)).toBe(false);
     expect(isWin(win({ yes: SOL }, SOL))).toBe(false);
   });
 
   test("a voucher's part counts as put in, and is kept apart to be named", () => {
-    const events = [
-      ev("VoucherUsed", { side: Side.No, amount: SOL, turboAmount: 0n, isFirst: true }),
-      join(Side.No, SOL / 2n),
-    ];
+    const events = joins({ side: Side.No, amount: SOL, voucher: true }, { side: Side.No, amount: SOL / 2n });
     const w = walkWin([...events, settle(2n * SOL)], C, B).win!;
     expect(w.put).toEqual({ yes: 0n, no: (3n * SOL) / 2n, turbo: 0n, voucher: SOL });
     expect(isWin(w)).toBe(true);
   });
 
   test("one entry only: an older opening's joins and settlement, and a newer unsettled join, are left out", () => {
-    const older = [join(Side.Yes, 5n * SOL, 0n, true), settle(9n * SOL)];
-    const entry = [join(Side.No, SOL, 0n, true), join(Side.No, SOL), settle(5n * SOL)];
-    const newer = [join(Side.Yes, 7n * SOL, 0n, true)];
+    const older = [...joins({ side: Side.Yes, amount: 5n * SOL }), settle(9n * SOL)];
+    const entry = [...joins({ side: Side.No, amount: SOL }, { side: Side.No, amount: SOL }), settle(5n * SOL)];
+    const newer = joins({ side: Side.Yes, amount: 7n * SOL });
     const { win: w, complete } = walkWin([...older, ...entry, ...newer].reverse(), C, B);
     expect(complete).toBe(true);
     expect(w!.put.no).toBe(2n * SOL);
@@ -87,9 +95,23 @@ describe("victory rules", () => {
     expect(receivedOf(w!)).toBe(5n * SOL);
   });
 
+  test("the campaign's first baker: every join carries is_first, and every one is counted", () => {
+    // Devnet, 2026-11-14: the BONK campaign's first baker joined YES 0.1 then 0.5 SOL, both joins marked is_first.
+    const first = joins(
+      { side: Side.Yes, amount: SOL / 10n, first: true },
+      { side: Side.Yes, amount: SOL / 2n, first: true },
+    );
+    const { win: w, complete } = walkWin([...first, settle(2n * SOL)], C, B);
+    expect(complete).toBe(true);
+    expect(enteredOf(w!)).toBe((6n * SOL) / 10n);
+    expect(multipleOf(w!)).toBe("3.3×");
+  });
+
   test("joins read only in part: not complete; another baker's or campaign's events: ignored", () => {
-    expect(walkWin([join(Side.Yes, SOL), settle(2n * SOL)], C, B).complete).toBe(false);
-    const stranger = { ...join(Side.Yes, SOL, 0n, true), data: { campaign: C, baker: "Other", side: Side.Yes } };
+    const [, latest] = joins({ side: Side.Yes, amount: SOL }, { side: Side.Yes, amount: SOL });
+    expect(walkWin([latest!, settle(3n * SOL)], C, B).complete).toBe(false);
+    const [one] = joins({ side: Side.Yes, amount: SOL });
+    const stranger = { ...one!, data: { campaign: C, baker: "Other", side: Side.Yes } };
     expect(walkWin([stranger as DecodedEvent], C, B).win).toBeNull();
   });
 

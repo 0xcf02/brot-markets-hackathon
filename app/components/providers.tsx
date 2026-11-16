@@ -11,6 +11,7 @@ import { ToastProvider } from "@/components/toast";
 import { CLUSTER, RPC_URL } from "@/lib/config";
 import { CurveNamesProvider } from "@/features/campaigns/curve-names";
 import { CampaignWalletAdapter } from "@/features/private-mode/campaign-wallet-adapter";
+import { WinWatch } from "@/features/victory/win-watch";
 import { ClusterConnection } from "@/features/wallet/cluster-connection";
 import { registerMwaOnce } from "@/features/wallet/register-mwa";
 import { SolBalanceProvider } from "@/features/wallet/sol-balance-provider";
@@ -60,7 +61,11 @@ export function Providers({ children, curveNames }: { children: ReactNode; curve
             {/* One balance for the whole site, refreshed after a landing, on a timer and on return to the tab. */}
             <SolBalanceProvider>
               <CurveNamesProvider names={curveNames}>
-                <ToastProvider>{children}</ToastProvider>
+                <ToastProvider>
+                  {/* The connected wallet's wins since it was last here, on any page (features/victory). */}
+                  <WinWatch />
+                  {children}
+                </ToastProvider>
               </CurveNamesProvider>
             </SolBalanceProvider>
           </WalletPickerProvider>

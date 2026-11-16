@@ -1,0 +1,117 @@
+/**
+ * Purpose: the connected wallet's recent wins this browser has not shown, for the site-wide notification
+ *          (win-watch.tsx): the wallet's newest transactions (one page of `getSignaturesForAddress`; a settlement
+ *          always names the baker's wallet, SOL or USDC), keeping the program's `EntrySettled` events that paid it;
+ *          then, for the newest unseen ones, the whole win from the Entry address's history (read.ts) and the closed
+ *          campaign from the read API (the newest page of every closed campaign, the same answer for everyone, else
+ *          that campaign's own list). Nothing sent to Brot names the wallet; the chain reads are the browser's own,
+ *          as My entries' are. A transaction that paid nothing is remembered for the tab's life, so a later look
+ *          reads only what is new.
+ * Version: 0.1.0
+ * Sprint:  outside the roadmap (the Victory Screen, Brioche card #100)
+ */
+import { address } from "@solana/kit";
+import type { SolanaRpc } from "@brot/sdk/read";
+import type { ClosedCampaign } from "@brot/sdk/schemas";
+
+import { listClosedCampaigns } from "@/lib/closed-api";
+import { eventsIn } from "@/features/my-entries/events-in";
+import { isWin, type Win } from "./model";
+import { readEntryWin } from "./read";
+import { wasSeen } from "./seen";
+
+const PAGE = 20;
+const AT_ONCE = 4;
+/** Wins announced in one look, newest first. */
+export const AT_MOST = 2;
+
+export type FoundWin = { campaign: string; win: Win; item: ClosedCampaign };
+/** The closed campaign at an address (its newest closed opening), or `null` when none is closed yet. */
+export type Lookup = (campaign: string) => Promise<ClosedCampaign | null>;
+
+const quietKey = (wallet: string) => `brot-win-quiet:${wallet}`;
+const quietOf = (wallet: string): Set<string> => {
+  try {
+    return new Set(JSON.parse(window.sessionStorage.getItem(quietKey(wallet)) ?? "[]") as string[]);
+  } catch {
+    return new Set();
+  }
+};
+const keepQuiet = (wallet: string, quiet: Set<string>) => {
+  try {
+    window.sessionStorage.setItem(quietKey(wallet), JSON.stringify([...quiet].slice(-PAGE * 5)));
+  } catch {
+    // Storage off: the next look reads the page again.
+  }
+};
+
+/** The campaigns whose settlement paid `wallet` something, newest first, from its newest transactions. */
+export async function paidCampaigns(rpc: SolanaRpc, wallet: string): Promise<string[]> {
+  const listed = await rpc.getSignaturesForAddress(address(wallet), { limit: PAGE, commitment: "confirmed" }).send();
+  const quiet = quietOf(wallet);
+  const unread = listed.filter((s) => s.err === null && !quiet.has(s.signature)).map((s) => s.signature as string);
+  const paid: string[] = [];
+  for (let i = 0; i < unread.length; i += AT_ONCE) {
+    const batch = unread.slice(i, i + AT_ONCE);
+    const read = await Promise.all(batch.map((signature) => eventsIn(rpc, signature)));
+    batch.forEach((signature, j) => {
+      const events = read[j];
+      // Not readable now: tried again at the next look, never guessed.
+      if (!events) return;
+      let pays = false;
+      for (const e of events) {
+        if (e.name !== "EntrySettled" || e.data.baker !== wallet) continue;
+        if (e.data.amount + e.data.turboAmount === 0n) continue;
+        pays = true;
+        if (!paid.includes(e.data.campaign)) paid.push(e.data.campaign);
+      }
+      if (!pays) quiet.add(signature);
+    });
+  }
+  keepQuiet(wallet, quiet);
+  return paid;
+}
+
+/** The settlement falls inside this opening's life (an address can carry campaigns one after another). */
+export function settledIn(win: Win, item: ClosedCampaign): boolean {
+  const at = win.settledAt;
+  if (at === null) return true;
+  if (at < BigInt(item.opens_at)) return false;
+  return item.closed_at === null || at <= BigInt(item.closed_at);
+}
+
+/** The newest wins `wallet` has not seen in this browser, at most `AT_MOST`, each with its closed campaign. */
+export async function findWins(rpc: SolanaRpc, wallet: string, lookup: Lookup): Promise<FoundWin[]> {
+  const found: FoundWin[] = [];
+  for (const campaign of await paidCampaigns(rpc, wallet)) {
+    if (found.length >= AT_MOST) break;
+    if (wasSeen(campaign, wallet)) continue;
+    const entry = await readEntryWin(rpc, campaign, wallet);
+    if (!entry.win || !isWin(entry.win)) continue;
+    // Not closed yet (the live page shows it), or the indexer has not caught up: looked at again next time.
+    const item = await lookup(campaign);
+    if (!item || !settledIn(entry.win, item)) continue;
+    found.push({ campaign, win: entry.win, item });
+  }
+  return found;
+}
+
+const newestAt = (items: readonly ClosedCampaign[], campaign: string): ClosedCampaign | null =>
+  items
+    .filter((i) => i.campaign === campaign)
+    .reduce<ClosedCampaign | null>((a, b) => (a && BigInt(a.closed_slot) >= BigInt(b.closed_slot) ? a : b), null);
+
+/** The read API's lookup: one read of the newest closed campaigns for the look, then a campaign's own list if needed. */
+export function closedLookup(): Lookup {
+  let newest: Promise<readonly ClosedCampaign[]> | null = null;
+  return async (campaign) => {
+    newest ??= listClosedCampaigns({ limit: 100 }).then(
+      (page) => page.items,
+      () => [],
+    );
+    const hit = newestAt(await newest, campaign);
+    if (hit) return hit;
+    const own = await listClosedCampaigns({ campaign, limit: 100 }).catch(() => null);
+    return own ? newestAt(own.items, campaign) : null;
+  };
+}
