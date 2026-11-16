@@ -1,8 +1,9 @@
 /* Purpose: the Victory Screen (features/victory), as the founder's redesign draws it (2026-11-13, "Victory Modal"), in
    the site's tokens: the box in "Your entry"; the "Paid to your wallet" chip; the coin-tinted ground; Baked beside the
    amount (above it on a phone) with his pixel bubble; the multiple chip; one receipt with the way back to the campaign;
-   and the share panel (format, preview, chips, post text, the action bar fixed at the bottom). The Dialog itself is
-   components/ui/dialog.tsx at its wide size. Version: 0.2.0 (the redesign; 0.1.0, Lucas's prototype). */
+   and the share panel (format, preview, chips, post text, the action bar fixed at the bottom, with the step before X
+   above its buttons). The Dialog itself is components/ui/dialog.tsx at its wide size.
+   Version: 0.3.0 (the step before X; 0.2.0, the redesign; 0.1.0, Lucas's prototype). */
 .vs-box { display: flex; align-items: center; gap: 12px; margin-top: 4px; padding: 10px 12px; border-radius: var(--r-sm); background: var(--spot); }
 .vs-box img { flex: none; width: 56px; height: 56px; object-fit: contain; }
 .vs-box p { flex: 1; min-width: 0; margin: 0; font-size: 13px; color: var(--muted); }
@@ -85,6 +86,11 @@
 .vs-save:hover { border-color: var(--accent); }
 .vs-link { padding: 0 12px; border: 0; background: none; color: var(--accent); font: 600 13px var(--body); }
 .vs-bar button:disabled { opacity: 0.55; cursor: default; }
+.vs-xstep { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: var(--bw) solid var(--accent); border-radius: 12px; background: var(--raised); }
+.vs-xstep p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--text); }
+.vs-xstep .vs-xstep-head { font: 700 18px/1.2 var(--display); }
+.vs-xstep-img { display: block; width: 100%; max-width: 420px; height: auto; max-height: 38vh; object-fit: contain; border-radius: 8px; }
+.vs-xstep-go { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
 
 @media (max-width: 640px) {
   .vs-hero { display: flex; flex-direction: column; align-items: center; gap: 0; padding: 8px 20px 20px; text-align: center; }

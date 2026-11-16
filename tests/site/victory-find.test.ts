@@ -3,9 +3,10 @@
  *          program in LiteSVM behind the recording RPC, to the campaign's close: the winner's newest transactions name
  *          the campaign that paid it, and its win is found with the closed campaign the lookup gives; the loser's
  *          settlement paid nothing; a campaign not closed yet in the read API, or a win this browser has seen, is not
- *          announced; a settlement outside an opening's life is not that opening's.
+ *          announced; a settlement outside an opening's life is not that opening's; reads the RPC refuses make the
+ *          look incomplete (so it is tried again soon), never a guess.
  *          Filter: `bun test tests/ -t "victory find"`.
- * Version: 0.1.0
+ * Version: 0.2.0 (a look says whether it was whole; 0.1.0, the first search)
  * Sprint:  outside the roadmap (the Victory Screen, Brioche card #100)
  */
 import { afterEach, describe, expect, test } from "bun:test";
@@ -39,7 +40,7 @@ function withStorage<T>(body: () => Promise<T>): Promise<T> {
 }
 
 describe("victory find", () => {
-  test("the winner's paid campaign and win are found; the loser's, a campaign not closed, a seen win are not", async () => {
+  test("the winner's win is found; the loser's, a campaign not closed, a seen win, a refused read's are not", async () => {
     const w = await openingWorld();
     run = await runCycle(
       w,
@@ -54,21 +55,37 @@ describe("victory find", () => {
     const c = run.campaign;
     const lookup = async (at: string) => (at === c ? closed(c) : null);
 
-    expect(await paidCampaigns(rpc, bruno.address)).toEqual([c]);
-    expect(await paidCampaigns(rpc, ana.address)).toEqual([]);
+    expect(await paidCampaigns(rpc, bruno.address)).toEqual({ campaigns: [c], missed: 0 });
+    expect(await paidCampaigns(rpc, ana.address)).toEqual({ campaigns: [], missed: 0 });
     const found = await findWins(rpc, bruno.address, lookup);
-    expect(found.map((f) => f.campaign)).toEqual([c]);
-    expect(found[0]!.item.id).toBe("7");
-    expect(isWin(found[0]!.win)).toBe(true);
-    expect(await findWins(rpc, ana.address, lookup)).toEqual([]);
-    // Not closed yet in the read API (or the indexer behind): nothing now, looked at again later.
-    expect(await findWins(rpc, bruno.address, async () => null)).toEqual([]);
+    expect(found.complete).toBe(true);
+    expect(found.wins.map((f) => f.campaign)).toEqual([c]);
+    expect(found.wins[0]!.item.id).toBe("7");
+    expect(isWin(found.wins[0]!.win)).toBe(true);
+    expect(await findWins(rpc, ana.address, lookup)).toEqual({ wins: [], complete: true });
+    // Not closed yet in the read API (or the indexer behind): nothing now, looked at again soon.
+    expect(await findWins(rpc, bruno.address, async () => null)).toEqual({ wins: [], complete: false });
 
     await withStorage(async () => {
-      expect(await findWins(rpc, bruno.address, lookup)).toHaveLength(1);
+      expect((await findWins(rpc, bruno.address, lookup)).wins).toHaveLength(1);
       markSeen(c, bruno.address);
-      expect(await findWins(rpc, bruno.address, lookup)).toEqual([]);
+      expect(await findWins(rpc, bruno.address, lookup)).toEqual({ wins: [], complete: true });
     });
+
+    // The relay's rate limit refuses the transaction reads (the founder's test of 2026-11-16): nothing is guessed,
+    // and the look says it was cut short, so the notification looks again soon; once reads pass, the win is found.
+    forgetReads();
+    const refused = new Proxy(rpc, {
+      get: (target, name) =>
+        name === "getTransaction"
+          ? () => ({ send: () => Promise.reject(new Error("429 Too Many Requests")) })
+          : Reflect.get(target, name),
+    });
+    const cut = await paidCampaigns(refused, bruno.address);
+    expect(cut.campaigns).toEqual([]);
+    expect(cut.missed).toBeGreaterThan(0);
+    expect(await findWins(refused, bruno.address, lookup)).toEqual({ wins: [], complete: false });
+    expect((await findWins(rpc, bruno.address, lookup)).wins.map((f) => f.campaign)).toEqual([c]);
   });
 
   test("a settlement outside an opening's life is not that opening's", () => {

@@ -4,8 +4,10 @@
  *          minutes while the tab is in view, the wallet's newest unseen wins (find-wins.ts) raise the toast that stays
  *          until closed, bottom right (full width on a phone), with "See your win": the Victory Screen opens on the
  *          page when that win's box is shown there, else the closed campaign's page opens with it (`?win=1`). It
- *          shares the campaign page's flag (seen.ts), so each win is announced once per campaign and wallet.
- * Version: 0.1.0
+ *          shares the campaign page's flag (seen.ts), so each win is announced once per campaign and wallet. Its reads
+ *          wait out the relay's rate limit (patient-rpc.ts), and a look cut short is tried again within minutes: in the
+ *          founder's test of 2026-11-16 the relay refused reads while the page loaded, and no notification came.
+ * Version: 0.2.0 (patient reads and a soon retry; 0.1.0, the first notification)
  * Sprint:  outside the roadmap (the Victory Screen, Brioche card #100)
  */
 "use client";
@@ -17,8 +19,9 @@ import type { ClosedCampaign } from "@brot/sdk/schemas";
 
 import { useToast } from "@/components/toast";
 import { asset } from "@/lib/base-path";
-import { rpc } from "@/lib/rpc";
+import { RPC_URL } from "@/lib/config";
 import { questionOf } from "@/features/campaigns/sentence";
+import { patientRpc } from "@/features/my-entries/patient-rpc";
 import { ART } from "./card-draw";
 import { WIN } from "./copy";
 import { closedLookup, findWins, type FoundWin } from "./find-wins";
@@ -27,6 +30,9 @@ import { amountOf, closedWinCampaignOf } from "./present";
 import { markSeen, seeHere, shouldRaise } from "./seen";
 
 const EVERY_MS = 10 * 60_000;
+/** A look cut short (a refused read, a campaign not in the read API yet) is tried again this soon, this many times. */
+const SOON_MS = 30_000;
+const SOON_TRIES = 4;
 
 /** The closed campaign's question, as its page words it (a graduation curve by its address: no name read here). */
 export const questionFor = (item: ClosedCampaign): string =>
@@ -59,10 +65,25 @@ export function WinWatch() {
         onDismiss: () => markSeen(campaign, wallet),
       });
     };
-    const look = () =>
-      findWins(rpc, wallet, closedLookup()).then(
-        (wins) => live && wins.forEach(raise),
-        () => undefined,
+    // Its reads wait out the relay's rate limit, as My entries' do, and stop when the wallet changes or leaves.
+    const stop = new AbortController();
+    const reader = patientRpc(RPC_URL, stop.signal);
+    let tries = 0;
+    let soon: number | undefined;
+    const again = () => {
+      if (!live || tries >= SOON_TRIES) return;
+      tries += 1;
+      soon = window.setTimeout(() => void look(), SOON_MS);
+    };
+    const look = (): Promise<void> =>
+      findWins(reader, wallet, closedLookup()).then(
+        ({ wins, complete }) => {
+          if (!live) return;
+          wins.forEach(raise);
+          if (complete) tries = 0;
+          else again();
+        },
+        () => again(),
       );
     void look();
     const timer = window.setInterval(() => {
@@ -70,7 +91,9 @@ export function WinWatch() {
     }, EVERY_MS);
     return () => {
       live = false;
+      stop.abort();
       window.clearInterval(timer);
+      window.clearTimeout(soon);
     };
   }, [wallet, toast, router]);
   return null;
