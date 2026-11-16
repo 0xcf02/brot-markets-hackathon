@@ -6,8 +6,9 @@
  *          campaign from the read API (the newest page of every closed campaign, the same answer for everyone, else
  *          that campaign's own list). Nothing sent to Brot names the wallet; the chain reads are the browser's own,
  *          as My entries' are. A transaction that paid nothing is remembered for the tab's life, so a later look
- *          reads only what is new.
- * Version: 0.1.0
+ *          reads only what is new. A look says whether it was whole, so one cut short by the RPC's rate limit is
+ *          tried again soon (the founder's test of 2026-11-16 got no notification while the relay refused reads).
+ * Version: 0.2.0 (a look says whether it was whole; 0.1.0, the first search)
  * Sprint:  outside the roadmap (the Victory Screen, Brioche card #100)
  */
 import { address } from "@solana/kit";
@@ -26,6 +27,8 @@ const AT_ONCE = 4;
 export const AT_MOST = 2;
 
 export type FoundWin = { campaign: string; win: Win; item: ClosedCampaign };
+export type Paid = { campaigns: string[]; missed: number };
+export type Look = { wins: FoundWin[]; complete: boolean };
 /** The closed campaign at an address (its newest closed opening), or `null` when none is closed yet. */
 export type Lookup = (campaign: string) => Promise<ClosedCampaign | null>;
 
@@ -45,19 +48,23 @@ const keepQuiet = (wallet: string, quiet: Set<string>) => {
   }
 };
 
-/** The campaigns whose settlement paid `wallet` something, newest first, from its newest transactions. */
-export async function paidCampaigns(rpc: SolanaRpc, wallet: string): Promise<string[]> {
+/**
+ * The campaigns whose settlement paid `wallet` something, newest first, from its newest transactions, and how many of
+ * those transactions could not be read now.
+ */
+export async function paidCampaigns(rpc: SolanaRpc, wallet: string): Promise<Paid> {
   const listed = await rpc.getSignaturesForAddress(address(wallet), { limit: PAGE, commitment: "confirmed" }).send();
   const quiet = quietOf(wallet);
   const unread = listed.filter((s) => s.err === null && !quiet.has(s.signature)).map((s) => s.signature as string);
   const paid: string[] = [];
+  let missed = 0;
   for (let i = 0; i < unread.length; i += AT_ONCE) {
     const batch = unread.slice(i, i + AT_ONCE);
     const read = await Promise.all(batch.map((signature) => eventsIn(rpc, signature)));
     batch.forEach((signature, j) => {
       const events = read[j];
       // Not readable now: tried again at the next look, never guessed.
-      if (!events) return;
+      if (!events) return void (missed += 1);
       let pays = false;
       for (const e of events) {
         if (e.name !== "EntrySettled" || e.data.baker !== wallet) continue;
@@ -69,7 +76,7 @@ export async function paidCampaigns(rpc: SolanaRpc, wallet: string): Promise<str
     });
   }
   keepQuiet(wallet, quiet);
-  return paid;
+  return { campaigns: paid, missed };
 }
 
 /** The settlement falls inside this opening's life (an address can carry campaigns one after another). */
@@ -80,20 +87,29 @@ export function settledIn(win: Win, item: ClosedCampaign): boolean {
   return item.closed_at === null || at <= BigInt(item.closed_at);
 }
 
-/** The newest wins `wallet` has not seen in this browser, at most `AT_MOST`, each with its closed campaign. */
-export async function findWins(rpc: SolanaRpc, wallet: string, lookup: Lookup): Promise<FoundWin[]> {
-  const found: FoundWin[] = [];
-  for (const campaign of await paidCampaigns(rpc, wallet)) {
-    if (found.length >= AT_MOST) break;
+/**
+ * The newest wins `wallet` has not seen in this browser, at most `AT_MOST`, each with its closed campaign, and whether
+ * the look was whole: `complete` is false when a read was refused (the RPC's rate limit) or a paid campaign is not in
+ * the read API yet, so the caller looks again soon instead of at its next round.
+ */
+export async function findWins(rpc: SolanaRpc, wallet: string, lookup: Lookup): Promise<Look> {
+  const paid = await paidCampaigns(rpc, wallet);
+  const wins: FoundWin[] = [];
+  let complete = paid.missed === 0;
+  for (const campaign of paid.campaigns) {
+    if (wins.length >= AT_MOST) break;
     if (wasSeen(campaign, wallet)) continue;
-    const entry = await readEntryWin(rpc, campaign, wallet);
-    if (!entry.win || !isWin(entry.win)) continue;
-    // Not closed yet (the live page shows it), or the indexer has not caught up: looked at again next time.
+    const entry = await readEntryWin(rpc, campaign, wallet).catch(() => null);
+    // The settlement paid this wallet, so a missing win is a read cut short: looked at again soon.
+    if (!entry?.win) complete = false;
+    if (!entry?.win || !isWin(entry.win)) continue;
+    // Not closed yet (the live page shows it), or the indexer has not caught up: looked at again soon.
     const item = await lookup(campaign);
+    if (!item) complete = false;
     if (!item || !settledIn(entry.win, item)) continue;
-    found.push({ campaign, win: entry.win, item });
+    wins.push({ campaign, win: entry.win, item });
   }
-  return found;
+  return { wins, complete };
 }
 
 const newestAt = (items: readonly ClosedCampaign[], campaign: string): ClosedCampaign | null =>

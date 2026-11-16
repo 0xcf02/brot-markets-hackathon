@@ -3,7 +3,7 @@
  *          receipt, campaign link), the share panel (formats, chips, actions and what each action did), the win
  *          notification and Baked's lines in the bubble. The campaign link says "Price campaign", in the site's words
  *          (`copy-vocabulary.test.ts`), where the design used a word the site never says.
- * Version: 0.2.0 (the redesign's words; 0.1.0, the first screen)
+ * Version: 0.3.0 (the step before X; 0.2.0, the redesign's words; 0.1.0, the first screen)
  * Sprint:  outside the roadmap (the Victory Screen, Brioche card #100)
  */
 import type { Show } from "./card-layout";
@@ -30,6 +30,9 @@ export const WIN = {
   toastText: (multiple: string, question: string) => `${multiple} what you put in · ${question}`,
 };
 
+/** One way's words: `keys` are the paste keys on a computer (`Ctrl+V`, `⌘V`), `null` on a phone. */
+type StepWords = { head: string; body: (keys: string | null) => string };
+
 export const SHARE = {
   title: "Share your win",
   format: "Image format",
@@ -51,8 +54,26 @@ export const SHARE = {
   copied: "Copied ✓",
   preview: "Preview of the image",
   noImage: "This browser could not draw the image.",
-  xHint: "The image is on your clipboard: paste it in the post.",
-  xSaved: "The image was saved: attach it to the post.",
+  /** The step before X opens (x-step.tsx): how the picture gets into the post, by the way it travels. */
+  step: {
+    paste: {
+      head: "Image copied ✓",
+      body: (keys) =>
+        keys
+          ? `X opens in a new tab with your text. Click in the post and press ${keys}: the image goes in, then post.`
+          : "X opens with your text. Touch and hold in the post, then Paste: the image goes in, then post.",
+    },
+    pick: {
+      head: "Image saved to your downloads",
+      body: () => "X opens in a new tab with your text. Click the picture icon in the post and choose the saved image.",
+    },
+    hold: {
+      head: "Save the image first",
+      body: () => "Press and hold the image below and save it. Then open X and add it with the picture icon.",
+    },
+  } satisfies Record<"paste" | "pick" | "hold", StepWords>,
+  openX: "Open X",
+  close: "Close",
   shared: "Shared.",
   linkNotCopied: "The browser did not allow the copy.",
 };
