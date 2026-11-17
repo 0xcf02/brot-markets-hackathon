@@ -4,13 +4,15 @@
  *          interval (a Pyth price every 3 minutes); since the third part, K-11's entries switch (on, off, nothing else)
  *          and the indexer's URL (loopback http only, or off; a refusal never quotes it). Moved from api.test.ts. Since
  *          Sprint 34, the ledger's URL (the same rules, off by default) and the Cloudflare switch (off by default);
- *          since the review round, the tunnel secret (its file first, 32 characters at least).
- * Version: 0.7.0 (Sprint 43: the icon service's URL; 0.6.0, the review round: the tunnel secret; 0.5.0, Sprint 34: the ledger, the Cloudflare switch; 0.4.0, the indexer's URL; 0.3.0, the entries switch)
- * Sprint:  08 (indexer and API); 34; 43
+ *          since the review round, the tunnel secret (its file first, 32 characters at least); since 2026-11-17 the
+ *          rate limit's and the micro-cache's defaults.
+ * Version: 0.8.0 (2026-11-17: the rate limit, the micro-cache; 0.7.0, Sprint 43: the icon service's URL; 0.6.0, the review round: the tunnel secret; 0.5.0, Sprint 34: the ledger, the Cloudflare switch; 0.4.0, the indexer's URL; 0.3.0, the entries switch)
+ * Sprint:  08 (indexer and API); 34; 43; security hardening, 2026-11-17
  */
 import { describe, expect, test } from "bun:test";
 
 import { loadApiConfig } from "../src/config";
+import { GATE } from "../src/visitor-gate";
 
 describe("config", () => {
   test("needs the RPC URL; refuses a non-loopback host and an unknown cluster", () => {
@@ -47,6 +49,9 @@ describe("config", () => {
       iconsUrl: null,
       // The review round: no tunnel secret unless one is named.
       tunnelSecret: null,
+      // The hardening of 2026-11-17: the API's own rate limit and the indexer micro-cache (edge.test.ts).
+      gate: GATE,
+      indexerCacheMs: 2_000,
     });
   });
 

@@ -14,12 +14,19 @@
  *          file wins; 32 characters at least) is the value Cloudflare sets as `x-brot-tunnel`: with it, a Crumbs
  *          request without that header is refused, so a local process cannot pose as a visitor. Since Sprint 43, the
  *          icon service the icons route forwards to (`API_ICONS_URL`): loopback only, `off` (the default) to answer 503.
- * Version: 0.8.0 (Sprint 43: the icon service's URL; 0.7.0, the review round: the tunnel secret; 0.6.0, Sprint 34: the ledger's URL, the Cloudflare switch;
- *          0.5.0, the indexer's URL; 0.4.0, the entries switch; 0.3.1, 2b: no CoinGecko settings)
- * Sprint:  08 (indexer and API, hackathon MVP); 34; 43
+ *          Since the hardening of 2026-11-17, the API's own rate limit (`API_RATE_PER_SECOND`, `API_BURST` per trusted
+ *          client, its network eight clients wide; `API_UNTRUSTED_RATE_PER_SECOND`, `API_UNTRUSTED_BURST` shared by every
+ *          request with no client to trust; visitor-gate.ts) and the indexer micro-cache's life (`API_INDEXER_CACHE_MS`).
+ * Version: 0.9.0 (2026-11-17: the rate limit, the micro-cache; 0.8.0, Sprint 43: the icon service's URL; 0.7.0, the
+ *          review round: the tunnel secret; 0.6.0, Sprint 34: the ledger's URL, the Cloudflare switch; 0.5.0, the
+ *          indexer's URL; 0.4.0, the entries switch; 0.3.1, 2b: no CoinGecko settings)
+ * Sprint:  08 (indexer and API, hackathon MVP); 34; 43; security hardening, 2026-11-17
  */
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+
+import { INDEXER_CACHE } from "./indexer-cache";
+import { GATE, type GateSettings } from "./visitor-gate";
 
 export type ApiConfig = {
   rpcUrl: string;
@@ -50,6 +57,10 @@ export type ApiConfig = {
   tunnelSecret: string | null;
   /** Sprint 43: the icon service the icons route forwards to, on loopback; null (`off`, the default): 503. */
   iconsUrl: string | null;
+  /** 2026-11-17: the API's own rate limit (visitor-gate.ts). */
+  gate: GateSettings;
+  /** 2026-11-17: how long an indexer answer is served from memory, in milliseconds (indexer-cache.ts). */
+  indexerCacheMs: number;
 };
 
 type Env = Record<string, string | undefined>;
@@ -89,6 +100,18 @@ export function loadApiConfig(
     trustCfConnectingIp: onOff(env.API_TRUST_CF_CONNECTING_IP, "API_TRUST_CF_CONNECTING_IP", "off"),
     tunnelSecret: tunnelSecret(env, read),
     iconsUrl: loopbackUrl(env.API_ICONS_URL, "API_ICONS_URL", "off"),
+    gate: {
+      ...GATE,
+      ratePerSecond: positive(env.API_RATE_PER_SECOND, GATE.ratePerSecond, "API_RATE_PER_SECOND"),
+      burst: positive(env.API_BURST, GATE.burst, "API_BURST"),
+      untrustedPerSecond: positive(
+        env.API_UNTRUSTED_RATE_PER_SECOND,
+        GATE.untrustedPerSecond,
+        "API_UNTRUSTED_RATE_PER_SECOND",
+      ),
+      untrustedBurst: positive(env.API_UNTRUSTED_BURST, GATE.untrustedBurst, "API_UNTRUSTED_BURST"),
+    },
+    indexerCacheMs: positive(env.API_INDEXER_CACHE_MS, INDEXER_CACHE.ttlMs, "API_INDEXER_CACHE_MS"),
   };
 }
 
