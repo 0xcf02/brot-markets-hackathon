@@ -8,11 +8,13 @@
  *          client). The key is `base64url(HMAC-SHA256(salt, address))` cut to 32 characters, the salt random per
  *          process: the ledger never sees an address, and the API keeps none. `networkOf` names the address's /24 or
  *          /48 for the coarser limit. With a tunnel secret set, crumbs-proxy.ts trusts the header only on a request
- *          carrying it (`x-brot-tunnel`, set by Cloudflare).
- * Version: 0.2.0 (the review round: the network for the coarser limit; 0.1.0, Sprint 34)
- * Sprint:  34 (the site on v5: Crumbs through the read API)
+ *          carrying it (`x-brot-tunnel`, set by Cloudflare). Since the hardening of 2026-11-17, `trustedClientOf` names
+ *          the client a per-client limit may count (the icons route, the API's own gate), or none: a loopback peer is
+ *          never a client, since behind the tunnel it is every visitor at once.
+ * Version: 0.3.0 (2026-11-17: the trusted client or none; 0.2.0, the review round: the network; 0.1.0, Sprint 34)
+ * Sprint:  34 (the site on v5: Crumbs through the read API); security hardening, 2026-11-17
  */
-import { createHmac } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
 type Parsed = { v: 4; text: string; bytes: number[] } | { v: 6; groups: number[] };
 
@@ -102,6 +104,29 @@ export function clientAddressOf(peer: string | null, cfHeader: string | null, tr
   if (!parsed) return null;
   if (trustCf && isLoopback(parsed)) return cfHeader === null ? null : normaliseAddress(cfHeader);
   return normaliseAddress(peer!);
+}
+
+const digest = (text: string) => createHash("sha256").update(text).digest();
+
+/**
+ * The normalised address a per-client limit may count, or null when there is no client to trust (the hardening of
+ * 2026-11-17): a peer that is not loopback is itself; a loopback peer (behind the tunnel, every visitor) is never a
+ * client, and stands for Cloudflare's `cf-connecting-ip` only when `trustCf` is on and the request carries the tunnel's
+ * secret header (`x-brot-tunnel`, compared by digests) whenever a secret is set. On null a caller applies its global
+ * limits alone, never one per-client bucket shared by every visitor.
+ */
+export function trustedClientOf(
+  request: Request,
+  peer: string | null,
+  o: { trustCf?: boolean; tunnelSecret?: string | null },
+): string | null {
+  const parsed = peer === null ? null : parseAddress(peer);
+  if (!parsed) return null;
+  if (!isLoopback(parsed)) return normaliseAddress(peer!);
+  const secret = o.tunnelSecret ?? null;
+  const tunnel = secret === null || timingSafeEqual(digest(request.headers.get("x-brot-tunnel") ?? ""), digest(secret));
+  const cf = request.headers.get("cf-connecting-ip");
+  return o.trustCf === true && tunnel && cf !== null ? normaliseAddress(cf) : null;
 }
 
 /**
