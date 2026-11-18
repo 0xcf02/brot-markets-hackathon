@@ -1,8 +1,8 @@
 /**
  * Purpose: the slide on screen reads its own price account every 3 s while the tab is in view (2026-11-13), so each
  *          update of the account the program reads shows within seconds of landing, not at the page's next 30 s read.
- *          One getAccountInfo through the site's RPC (the relay holds a Pyth account's answer for 1.5 s for every
- *          visitor, so viewers share it); the other slides, a hidden tab and a panel not drawn (a phone shows the
+ *          One getAccountInfo through the site's RPC (since 2026-11-18 the relay holds a Pyth account's answer for 15 s
+ *          for every visitor, `RELAY_PRICE_CACHE_MS`, so viewers share one upstream read per window); the other slides, a hidden tab and a panel not drawn (a phone shows the
  *          standard card in its place, cards.css) ask nothing. On devnet the sponsored SOL/USD account changes about
  *          every 25 s, and the price moves only then. A failed read waits 15 s. Folded with the page's reading by
  *          live-price.ts.

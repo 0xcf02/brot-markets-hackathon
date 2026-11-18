@@ -97,3 +97,14 @@ export const allCacheable = (result: unknown) => {
   const value = (result as { value?: unknown } | null)?.value;
   return Array.isArray(value) ? value.every((v) => cacheable(v as AccountInfo)) : cacheable(value as AccountInfo);
 };
+
+/**
+ * Whether every account in the answer is a Pyth price account (owned by its receiver). Each open home page reads its
+ * feed every 3 s, while devnet's feeds are rewritten every 75–90 s (deploy/vps/v5-pyth-pusher), so such an answer is
+ * kept longer (`RELAY_PRICE_CACHE_MS`). Every visitor shares one upstream read per window.
+ */
+export const allPriceAccounts = (result: unknown) => {
+  const value = (result as { value?: unknown } | null)?.value;
+  const list = Array.isArray(value) ? value : [value];
+  return list.length > 0 && list.every((v) => (v as AccountInfo)?.owner === PYTH_RECEIVER_ID);
+};

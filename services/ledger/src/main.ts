@@ -14,8 +14,10 @@
  *          which log nothing; and each domain file bound to LEDGER_CLUSTER (store.ts), another cluster's refused.
  *          Since Sprint 33, the team panel's routes and a BD's own statement (panel/mount.ts), which log nothing.
  *          Since Sprint 38, with LEDGER_KEYS_ENABLED=on only, the API keys' file and routes (keys/mount.ts), mounted
- *          ahead of the panel's, and their hourly purge (counts only on the journal).
- * Version: 0.4.0 (Sprint 38: the API keys; 0.3.0, Sprint 33: the panel's routes)
+ *          ahead of the panel's, and their hourly purge (counts only on the journal). Since 2026-11-18, with the chain
+ *          source, a change of the SOL/USD account wakes the recorder (prices/wake.ts), and the timer is a safety net
+ *          (LEDGER_PRICE_SAFETY_MS) while that subscription is live.
+ * Version: 0.5.0 (2026-11-18: the account wake; 0.4.0, Sprint 38: the API keys; 0.3.0, Sprint 33: the panel's routes)
  * Sprint:  31 (the ledger service); 32; 33; 38
  *
  * Run: LEDGER_DATA_DIR=/path/outside/repo LEDGER_PRICE_RPC_URL_FILE=... bun services/ledger/src/main.ts
@@ -30,6 +32,7 @@ import { createCrumbsRoutes } from "./crumbs/routes";
 import { BD, CRUMBS, fileOf, LEVAIN, PRICES, SPONSORS } from "./domains";
 import { createPriceRecorder, PRICE_STALE_SECONDS } from "./prices/recorder";
 import { chainSource, hermesSource, type PriceSource } from "./prices/sources";
+import { priceSubscriber, startPriceWake } from "./prices/wake";
 import { createLedgerHandler, serveLedger } from "./server";
 import { mountKeys } from "./keys/mount";
 import { mountPanel } from "./panel/mount";
@@ -104,10 +107,16 @@ log({
   priceSource: config.priceSource,
   cluster: config.cluster,
   pollMs: config.pricePollMs,
+  priceWake: config.priceWsUrl !== null && recorder !== null,
   crumbs: crumbs !== null,
   keys: config.keysEnabled,
 });
 
+const wake = startPriceWake({
+  subscribe: recorder && config.priceWsUrl ? priceSubscriber(config.priceWsUrl) : null,
+  signal: new AbortController().signal,
+  log,
+});
 if (recorder)
   for (;;) {
     const r = await recorder.record();
@@ -119,5 +128,5 @@ if (recorder)
         lastError: s.lastError,
       });
     }
-    await Bun.sleep(config.pricePollMs);
+    await wake.wait(config.pricePollMs, config.priceSafetyMs);
   }

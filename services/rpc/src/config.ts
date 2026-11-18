@@ -52,6 +52,8 @@ export type RelayConfig = {
   /** Credits one client and one network may spend per UTC day, reads and signing apart (daily-caps.ts). */
   dailyCaps: DailyCapSettings;
   cacheMs: number;
+  /** Pyth's price accounts: rewritten every 75–90 s on devnet, read every 3 s by each open home page (accounts.ts). */
+  priceCacheMs: number;
   upstreamTimeoutMs: number;
   /** Two-letter country codes, upper case, as Cloudflare's CF-IPCountry sends them. */
   geoBlock: ReadonlySet<string>;
@@ -103,6 +105,7 @@ export function loadRelayConfig(
       maxKeys: DAILY_CAPS.maxKeys,
     },
     cacheMs: whole(env.RELAY_CACHE_MS, 1_500, "RELAY_CACHE_MS"),
+    priceCacheMs: whole(env.RELAY_PRICE_CACHE_MS, 15_000, "RELAY_PRICE_CACHE_MS"),
     upstreamTimeoutMs: whole(env.RELAY_UPSTREAM_TIMEOUT_MS, 10_000, "RELAY_UPSTREAM_TIMEOUT_MS"),
     geoBlock: countries(env.GEO_BLOCK_COUNTRIES),
     tunnelSecret: tunnel(secret(env, "RELAY_TUNNEL_SECRET", read)),
