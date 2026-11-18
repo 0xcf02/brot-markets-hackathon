@@ -7,7 +7,7 @@
  *          LiteSVM's), and the program as deployed (its ProgramData account; the ELF's length and SHA-256 recorded): each
  *          a `campaigns-v5-<address>.bin` of tests/fixtures with its entry in index.json, the capture in campaigns-v5.json;
  *          tests/brot/regression-v5.test.ts reads it.
- * Version: 0.1.0
+ * Version: 0.1.1 (the fix round: each campaign's P-1 byte recorded)
  * Sprint:  45 (the regression proof), after scripts/capture-tx-v1.ts
  *
  * Usage: bun scripts/capture-fixtures-campaigns.ts. Reads the public devnet RPC; CAPTURE_RPC_URL overrides it and is
@@ -164,7 +164,9 @@ writeFileSync(join(OUT, "index.json"), `${JSON.stringify(shared, null, 2)}\n`);
 const clock = accounts.get(CLOCK)!.data;
 const statuses = campaigns.map((a) => {
   const c = decodeCampaign(raw(a));
-  return { address: a.address, kind: c.kind, status: c.status, currency: c.currency, deadline: String(c.deadlineAt) };
+  const { kind, status, currency } = c;
+  // P-1's byte (offset 765), recorded so a re-run checks it whatever the deployed program is.
+  return { address: a.address, kind, status, currency, deadline: String(c.deadlineAt), p1Byte: a.data[765] };
 });
 const record = {
   capturedAt: new Date().toISOString(),

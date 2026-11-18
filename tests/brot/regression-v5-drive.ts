@@ -1,156 +1,110 @@
 /**
- * Purpose: drives one captured campaign to its end on both worlds of the regression proof (QUESTION-FORMATS-SPEC 1.0.2
- *          section 15): past the deadline, `resolve_campaign` on its captured metric account (scenario "captured": the
- *          reader's own answer, a stale feed for a campaign due after the capture) or on that account with its publish
- *          time moved just past the deadline (scenario "after": the reader's NO), every baker's joins tallied, the
- *          review left to lapse and `finalize_campaign`, each entry settled, the creator share, `collect_fee`,
- *          `settle_prize`, the sealed fees and added prizes, `close_campaign` and both sweeps. A USDC payout held for a
- *          payee with no account (`PayoutReserved`) is paid once that account exists in both worlds. Every step goes
- *          through `regression-v5-kit.ts`'s `step`, which compares the two worlds after it.
- * Version: 0.1.0
+ * Purpose: the captured layer's drive (QUESTION-FORMATS-SPEC 1.0.2 section 15; Sprint 45's fix round, coordinator M-1):
+ *          any campaign the capture holds, whatever its status and kind, driven from where it stands to its close on
+ *          both worlds. An open one is resolved first:
+ *          - kind 0: past the deadline on its captured sponsored account ("captured": the reader's own answer), or with
+ *            that price account's publish time moved just after the deadline ("after": the reader's NO);
+ *          - kind 8: "captured" past its 24-hour grace with no first update (the reader's `StaleFeed`), or "after" with a
+ *            first update after the deadline posted at a fresh address, a copy of its captured price account;
+ *          - kinds 1 to 7: "captured" only, through a resolution their captured accounts allow, a day and then a week
+ *            after the deadline (and past the measured epoch); a refusal on both binaries then fails the test by name.
+ *          No Pyth offset is ever written into an account that is not a Pyth price account. The rest is `finish`.
+ * Version: 0.2.0 (Sprint 45's fix round: from any status, kinds 0 to 8; 0.1.0, open kind 0 only)
  * Sprint:  45 (the regression proof)
  */
-import { getAddressDecoder, type Address, type Instruction } from "@solana/kit";
+import { generateKeyPairSigner, type Address } from "@solana/kit";
 
-import {
-  Currency,
-  decodeCampaign,
-  decodeEntry,
-  decodePrizeSponsor,
-  decodeSealedFee,
-  decodeGlobalConfig,
-  PROGRAM_ID,
-  vaultTokenAddress,
-} from "@brot/sdk/read";
-import {
-  ataAddress,
-  buildCloseCampaign,
-  buildCollectFee,
-  buildFinalizeCampaign,
-  buildResolveCampaign,
-  buildSettleCreatorShare,
-  buildSettleEntry,
-  buildSettlePrize,
-  buildSettleSealedFee,
-  buildSettleSponsorPrize,
-  buildSweepFees,
-  buildTallyLateJoins,
-} from "@brot/sdk/tx";
+import { ReaderKind, Status } from "@brot/sdk/read";
+import { buildResolveCampaign } from "@brot/sdk/tx";
 
-import { accountBytes, both, clockAt, step, stepOk, type Capture, type Pair } from "./regression-v5-kit";
+import * as P from "./program";
+import { finish, readCampaign } from "./regression-v5-finish";
+import { accountBytes, both, clockAt, now, step, stepOk, type Pair } from "./regression-v5-kit";
 import { PRICE_OFFSETS } from "./setup";
-import { setTokenAccount } from "./usdc-kit";
 
 export type Scenario = "captured" | "after";
+const DAY = 86_400n;
+/** Kind 8's grace: with no first update this long after the deadline, anyone records `StaleFeed` (`constants/close.rs`). */
+const CLOSE_GRACE_SECONDS = 86_400n;
 
-const program = (p: Pair, address: string) => {
-  const a = accountBytes(p, address);
-  if (!a.exists) throw new Error(`${address} does not exist`);
-  return { owner: PROGRAM_ID, data: new Uint8Array(a.data) };
-};
-const now = (p: Pair) => p.deployed.client.svm.getClock().unixTimestamp;
-const exists = (p: Pair, address: string) => accountBytes(p, address).exists;
+/** The scenarios a captured campaign is driven through: "after" for an open price campaign only. */
+export const scenariosOf = (kind: number, status: number): Scenario[] =>
+  status === Status.Open && (kind === ReaderKind.PriceTouch || kind === ReaderKind.PriceAtClose)
+    ? ["captured", "after"]
+    : ["captured"];
 
-/** The captured accounts of `role` that belong to `campaign`, decoded by `decode` (whose `campaign` names it). */
-function owned<T extends { campaign: Address }>(
-  c: Capture,
-  p: Pair,
-  role: string,
-  campaign: string,
-  decode: (account: ReturnType<typeof program>) => T,
-) {
-  return Object.entries(c.accounts)
-    .filter(([, e]) => e.role === role)
-    .map(([address]) => ({ address, value: decode(program(p, address)) }))
-    .filter(({ value }) => value.campaign === campaign);
+/** A copy of the price account at `from`, its publish times moved, written at `to` in both worlds. */
+function priceCopy(p: Pair, from: Address, to: Address, publishTime: bigint, prevPublishTime?: bigint) {
+  both(p, (client) => {
+    const account = client.svm.getAccount(from);
+    if (!account.exists || account.programAddress !== P.PYTH_RECEIVER_ID)
+      throw new Error(`${from}: not a price account`);
+    const data = new Uint8Array(account.data);
+    const view = new DataView(data.buffer);
+    view.setBigInt64(PRICE_OFFSETS.publishTime, publishTime, true);
+    if (prevPublishTime !== undefined) view.setBigInt64(PRICE_OFFSETS.publishTime + 8, prevPublishTime, true);
+    client.svm.setAccount({ ...account, address: to, data });
+  });
 }
 
-/** A payout: sent once; when it is held for a payee with no token account, that account is opened in both worlds and
- * the payout sent again, which must then pay. */
-async function payout(p: Pair, label: string, build: () => Promise<Instruction>, payees: Address[], mint?: Address) {
-  const sent = await stepOk(p, label, await build());
-  if (!mint || !sent.events.some((e) => e.name === "PayoutReserved")) return [label];
-  for (const payee of payees) {
-    const ata = await ataAddress(payee, mint);
-    if (!exists(p, ata)) both(p, (client) => setTokenAccount(client, ata, mint, payee, 0n));
+const at = (p: Pair, unix: bigint) => clockAt(p, now(p) > unix ? now(p) : unix);
+
+/** Resolves an open captured campaign as `scenario` says; returns what it recorded. */
+async function resolveOpen(p: Pair, campaign: Address, scenario: Scenario): Promise<string> {
+  const k = readCampaign(p, campaign);
+  const metricAccount = k.metricAccount;
+  if (k.kind === ReaderKind.PriceTouch) {
+    at(p, k.deadlineAt + 61n);
+    if (scenario === "after") priceCopy(p, metricAccount, metricAccount, k.deadlineAt + 30n);
+    await stepOk(p, "resolve_campaign", buildResolveCampaign({ campaign, metricAccount }));
+  } else if (k.kind === ReaderKind.PriceAtClose) {
+    if (scenario === "after") {
+      const proof = (await generateKeyPairSigner()).address;
+      priceCopy(p, metricAccount, proof, k.deadlineAt + 1n, k.deadlineAt - 1n);
+      at(p, k.deadlineAt + 30n);
+      await stepOk(p, "resolve_campaign", buildResolveCampaign({ campaign, metricAccount, proofAccount: proof }));
+    } else {
+      at(p, k.deadlineAt + CLOSE_GRACE_SECONDS + 1n);
+      const ix = buildResolveCampaign({ campaign, metricAccount, proofAccount: P.PROGRAM_ID as Address });
+      await stepOk(p, "resolve_campaign", ix);
+    }
+  } else {
+    if (scenario !== "captured") throw new Error(`kind ${k.kind}: no "${scenario}" scenario yet`);
+    await resolveOther(p, campaign, k.deadlineAt, k.epoch);
   }
-  const again = await stepOk(p, `${label} (its account opened)`, await build());
-  if (again.events.some((e) => e.name === "PayoutReserved")) throw new Error(`${label}: still held`);
-  return [label, `${label}, paid`];
+  const r = readCampaign(p, campaign);
+  return `resolve_campaign: outcome ${r.outcome}, void reason ${r.voidReason}`;
 }
 
-/** Drives `campaign` to `close_campaign` and both sweeps on both worlds; returns the steps taken, in order. */
-export async function drive(c: Capture, p: Pair, campaign: Address, scenario: Scenario): Promise<string[]> {
-  const read = () => decodeCampaign(program(p, campaign));
-  const trace: string[] = [];
-  let k = read();
-  const vaultToken = k.currency === Currency.Usdc ? accountBytes(p, await vaultTokenAddress(campaign)) : null;
-  const mint = vaultToken?.exists
-    ? getAddressDecoder().decode(new Uint8Array(vaultToken.data).subarray(0, 32))
-    : undefined;
-  const usdc = mint ? { mint } : undefined;
-
-  clockAt(p, now(p) > k.deadlineAt + 61n ? now(p) : k.deadlineAt + 61n);
-  if (scenario === "after") {
-    const publishTime = k.deadlineAt + 30n;
+/** Kinds 1 to 7 on their captured accounts: a day past the deadline, then a week, each past the measured epoch. */
+async function resolveOther(p: Pair, campaign: Address, deadline: bigint, epoch: bigint) {
+  let refusal = "";
+  for (const after of [DAY, 7n * DAY]) {
+    at(p, deadline + after);
     both(p, (client) => {
-      const metric = client.svm.getAccount(k.metricAccount);
-      if (!metric.exists) throw new Error("no metric account");
-      const data = new Uint8Array(metric.data);
-      new DataView(data.buffer).setBigInt64(PRICE_OFFSETS.publishTime, publishTime, true);
-      client.svm.setAccount({ ...metric, address: k.metricAccount, data });
+      const clock = client.svm.getClock();
+      if (clock.epoch <= epoch) clock.epoch = epoch + 1n;
+      client.svm.setClock(clock);
     });
+    const sent = await step(
+      p,
+      "resolve_campaign",
+      buildResolveCampaign({ campaign, metricAccount: metricOf(p, campaign) }),
+    );
+    if (sent.ok) return;
+    refusal = String(sent.code ?? sent.error);
   }
-  await stepOk(p, "resolve_campaign", buildResolveCampaign({ campaign, metricAccount: k.metricAccount }));
-  trace.push(`resolve_campaign: outcome ${read().outcome}, void reason ${read().voidReason}`);
+  throw new Error(`${campaign}: its captured accounts allow no resolution (${refusal}); extend the drive for its kind`);
+}
 
-  const entries = owned(c, p, "entry", campaign, decodeEntry);
-  for (const { value: e } of entries) {
-    if (e.joinsTallied >= e.joinCount) continue;
-    const ix = await buildTallyLateJoins({ campaign, baker: e.baker, from: e.joinsTallied, to: e.joinCount });
-    await stepOk(p, `tally_late_joins ${e.baker}`, ix);
-    trace.push(`tally_late_joins ${e.joinCount - e.joinsTallied}`);
-  }
-  clockAt(p, read().reviewEndsAt + 1n);
-  await stepOk(p, "finalize_campaign", await buildFinalizeCampaign({ campaign }));
-  k = read();
-  trace.push(`finalize_campaign: mode ${k.settleMode}`);
+const metricOf = (p: Pair, campaign: Address) => readCampaign(p, campaign).metricAccount;
 
-  for (const { value: e } of entries) {
-    const build = () => buildSettleEntry({ campaign, baker: e.baker, usdc });
-    trace.push(...(await payout(p, `settle_entry ${e.baker}`, build, [e.baker], mint)));
-  }
-  if (k.creatorShare > 0n && !k.creatorShareSettled) {
-    const co = k.coCreator === "11111111111111111111111111111111" ? undefined : k.coCreator;
-    const build = () => buildSettleCreatorShare({ campaign, creator: k.creator, coCreator: co, usdc });
-    trace.push(...(await payout(p, "settle_creator_share", build, co ? [k.creator, co] : [k.creator], mint)));
-  }
-  await stepOk(p, "collect_fee", await buildCollectFee({ campaign, usdc }));
-  trace.push("collect_fee");
-  const prize = () => buildSettlePrize({ campaign, recipient: k.creator, usdc });
-  trace.push(...(await payout(p, "settle_prize", prize, [k.creator], mint)));
-  for (const { value: s } of owned(c, p, "sealed-fee", campaign, decodeSealedFee)) {
-    const build = () => buildSettleSealedFee({ campaign, sponsor: s.sponsor, usdc });
-    trace.push(...(await payout(p, `settle_sealed_fee ${s.sponsor}`, build, [s.sponsor], mint)));
-  }
-  for (const { value: s } of owned(c, p, "prize-sponsor", campaign, decodePrizeSponsor)) {
-    const build = () => buildSettleSponsorPrize({ campaign, sponsor: s.sponsor, usdc });
-    trace.push(...(await payout(p, `settle_sponsor_prize ${s.sponsor}`, build, [s.sponsor], mint)));
-  }
-  const close = await buildCloseCampaign({ campaign, rentPayer: k.rentPayer, question: k.question, usdc });
-  await stepOk(p, "close_campaign", close);
-  if (exists(p, campaign)) throw new Error("close_campaign left the campaign open");
-  trace.push("close_campaign");
-
-  const config = Object.entries(c.accounts).find(([, e]) => e.role === "config")![0];
-  const feeRecipient = decodeGlobalConfig(program(p, config)).feeRecipient;
-  await step(p, "sweep_fees", await buildSweepFees({ feeRecipient }));
-  trace.push("sweep_fees");
-  if (mint) {
-    const ata = await ataAddress(feeRecipient, mint);
-    if (!exists(p, ata)) both(p, (client) => setTokenAccount(client, ata, mint, feeRecipient, 0n));
-    await step(p, "sweep_fees (USDC)", await buildSweepFees({ feeRecipient, usdc }));
-    trace.push("sweep_fees (USDC)");
-  }
-  return trace;
+/** Drives a captured campaign from where it stands to its close and both sweeps; returns the steps taken. */
+export async function driveCaptured(p: Pair, campaign: Address, scenario: Scenario): Promise<string[]> {
+  if (!accountBytes(p, campaign).exists) throw new Error(`${campaign}: not in the capture`);
+  const status = readCampaign(p, campaign).status;
+  if (status !== Status.Open && scenario !== "captured") throw new Error(`status ${status}: "captured" only`);
+  const first =
+    status === Status.Open ? await resolveOpen(p, campaign, scenario) : `from status ${status}, no resolution`;
+  return [first, ...(await finish(p, campaign))];
 }
