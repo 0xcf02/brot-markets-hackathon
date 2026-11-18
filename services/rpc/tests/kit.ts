@@ -3,9 +3,10 @@
  *          relay wired to an in-process fake upstream that records every call that reaches it and answers per method,
  *          a POST helper with Cloudflare's headers, account answers with a given owner and first byte, and wire
  *          transactions built with the kit's raw builders (the relay's tests may not import the SDK's `tx` half), and
- *          the site's kit client answered by the relay (Sprint 36 lane s36f1).
- * Version: 0.1.1 (the site's kit client through the relay)
- * Sprint:  08 (indexer, API, relay and points); 36
+ *          the site's kit client answered by the relay (Sprint 36 lane s36f1): the SDK's `rpcFor`, as app/lib/rpc.ts
+ *          builds it, or any other client (Kit's bare `createSolanaRpc` in the bug #10 test).
+ * Version: 0.1.2 (the site's client is the SDK's rpcFor; 0.1.1, the site's kit client through the relay)
+ * Sprint:  08 (indexer, API, relay and points); 36; bug #10 (2026-11-17)
  */
 import {
   address,
@@ -13,7 +14,6 @@ import {
   blockhash,
   compileTransaction,
   createNoopSigner,
-  createSolanaRpc,
   createTransactionMessage,
   getBase64Decoder,
   getBase64EncodedWireTransaction,
@@ -22,6 +22,8 @@ import {
   setTransactionMessageLifetimeUsingBlockhash,
   type Instruction,
 } from "@solana/kit";
+
+import { rpcFor, type SolanaRpc } from "@brot/sdk/read";
 
 import { loadRelayConfig, type RelayConfig } from "../src/config";
 import { createBudget, createCache, createLimiter } from "../src/limits";
@@ -106,12 +108,15 @@ export const ix = (program: string, first: number): Instruction => ({
 });
 
 /**
- * The kit client the site builds (`createSolanaRpc`), its HTTP transport answered by `relay` instead of the network:
- * the bytes it posts are the kit's own, bigints written as JSON numbers. `restore()` puts the global fetch back.
+ * The client the site builds (the SDK's `rpcFor`, or `make`), its HTTP transport answered by `relay` instead of the
+ * network: the bytes it posts are the kit's own, bigints written as JSON numbers. `restore()` puts the global fetch back.
  */
-export function siteRpc(relay: (request: Request) => Promise<Response>) {
+export function siteRpc(
+  relay: (request: Request) => Promise<Response>,
+  make: (url: string) => SolanaRpc = rpcFor,
+) {
   const real = globalThis.fetch;
   globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) =>
     relay(new Request(url, init))) as typeof fetch;
-  return { rpc: createSolanaRpc("http://relay.test/rpc"), restore: () => (globalThis.fetch = real) };
+  return { rpc: make("http://relay.test/rpc"), restore: () => (globalThis.fetch = real) };
 }
