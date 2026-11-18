@@ -36,7 +36,7 @@ const listed = (pubkey: Address, data: Uint8Array) => ({
 let restore: (() => void) | null = null;
 afterEach(() => restore?.());
 
-/** The site's kit client (`createSolanaRpc`, as `app/lib/rpc.ts`), its every call posted into the relay. */
+/** The site's kit client (the SDK's `rpcFor`, as `app/lib/rpc.ts` builds it), its every call posted into the relay. */
 function siteThrough(answer: Answer) {
   const relay = setup({ answer });
   const site = siteRpc(relay.relay);

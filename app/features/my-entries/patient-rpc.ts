@@ -6,8 +6,8 @@
  *          (about 1, 2, 4 and 8 seconds, a little random so parallel reads do not come back together) outlast one
  *          window; any other error, or a fifth 429, fails as before. Each read gets its own client tied to a signal, so
  *          a read the page no longer wants (another wallet, the page left) stops instead of spending the limit.
- * Version: 0.1.0
- * Sprint:  the creator's page (after Sprint 19's creation box)
+ * Version: 0.1.1 (bigints as plain numbers, bug #10; 0.1.0, the creator's page)
+ * Sprint:  the creator's page (after Sprint 19's creation box); bug #10 (2026-11-17)
  */
 import {
   createDefaultRpcTransport,
@@ -16,7 +16,7 @@ import {
   SOLANA_ERROR__RPC__TRANSPORT_HTTP_ERROR,
   type RpcTransport,
 } from "@solana/kit";
-import type { SolanaRpc } from "@brot/sdk/read";
+import { withPlainIntegers, type SolanaRpc } from "@brot/sdk/read";
 
 /** The waits before each new try, in milliseconds: a request goes out at most once more than this list is long. */
 export const WAITS_MS = [1_000, 2_000, 4_000, 8_000] as const;
@@ -61,6 +61,9 @@ export function patient(
   };
 }
 
-/** A client for `url` whose requests wait out the rate limit, and stop when `signal` aborts. */
+/**
+ * A client for `url` whose requests wait out the rate limit, and stop when `signal` aborts; its bigints go out as plain
+ * numbers, as the site's main client's do (the SDK's withPlainIntegers: an extension's BigInt toJSON, bug #10).
+ */
 export const patientRpc = (url: string, signal?: AbortSignal): SolanaRpc =>
-  createSolanaRpcFromTransport(patient(createDefaultRpcTransport({ url }), { signal }));
+  createSolanaRpcFromTransport(patient(withPlainIntegers(createDefaultRpcTransport({ url })), { signal }));
