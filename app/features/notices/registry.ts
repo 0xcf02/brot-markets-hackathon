@@ -158,14 +158,14 @@ export const MANDATORY_NOTICES: readonly MandatoryNotice[] = [
   },
   {
     id: "report-result",
-    source: "L-13 (https://x.com/brotmarkets)",
+    source: "L-13; #report-campaign on Discord (https://discord.gg/MdbtVShjN7), Ronaldo 2026-11-17",
     text: REPORT.text,
     screens: "the campaign page, once the result is read",
     drawnBy: [{ file: "features/campaign-page/state-panel.tsx", uses: "REPORT.text" }],
   },
   {
     id: "report-campaign",
-    source: "C-10; [Q] answered 5a (2026-10-10)",
+    source: "C-10; [Q] 5a (2026-10-10), replaced by Ronaldo on 2026-11-17: #report-campaign on Discord",
     text: REPORT_CAMPAIGN.link,
     screens: "every campaign page, in every state",
     drawnBy: [{ file: "features/campaign-page/campaign-page.tsx", uses: "ReportCampaign" }],

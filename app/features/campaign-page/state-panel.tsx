@@ -36,7 +36,8 @@ function ReviewClock({ state }: { state: Extract<StateView, { kind: "review" }> 
   );
 }
 
-/** L-13: where a wrong result is reported, a plain link (no X script, K-10). Also on a settled campaign's page. */
+/** L-13: where a wrong result is reported, #report-campaign on Discord since 2026-11-17: a plain link (no Discord
+ *  script, K-10). Also on a settled campaign's page. */
 export function Report() {
   return (
     <p className="m-0 border-t border-line pt-3 text-xs text-muted">
