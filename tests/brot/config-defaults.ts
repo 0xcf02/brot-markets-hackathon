@@ -48,7 +48,7 @@ export const BATCH = tier(2_500n, 8_000, 120);
 export const BAKERY = tier(10_000n, 7_500, 150);
 export const DEFAULT_TIERS = { count: 3, tiers: [LOAF, BATCH, BAKERY, EMPTY_TIER] };
 
-/** V5-PROGRAM-SPEC section 3.2's schedule. */
+/** V5-PROGRAM-SPEC section 3.2's schedule; since 2026-11-17 the review bounds are 43,200 s each (section 5.4: 12 hours). */
 export const DEFAULT_SCHEDULE = {
   min_duration_secs: 900,
   max_duration_secs: 0,
@@ -57,8 +57,8 @@ export const DEFAULT_SCHEDULE = {
   entry_close_short_bps: 2_500,
   entry_close_cap_secs: 604_800,
   review_multiplier: 6,
-  review_min_secs: 5_400,
-  review_max_secs: 21_600,
+  review_min_secs: 43_200,
+  review_max_secs: 43_200,
   contest_stage1_secs: 86_400,
   contest_stage2_secs: 172_800,
   question_deadline_grid_secs: 300,

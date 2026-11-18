@@ -83,7 +83,7 @@ describe("contest view", () => {
       contestLapsesAt: 180_000n,
       contestLapsed: true,
     });
-    // The six-hour window ended long before; it is the lapse, not the window, that lets finalize run.
+    // The review window ended long before; it is the lapse, not the window, that lets finalize run.
     expect(publicState(stage2, chain(179_999n)).windowEnded).toBe(true);
   });
 

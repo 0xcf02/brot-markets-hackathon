@@ -83,9 +83,9 @@ export async function injectCampaign(client: Pick<Client, "svm">, c: InjectedCam
     entries_untallied: 0,
     one_sided_fees: 0n,
     creator_share_reserved: 0n,
-    // The windows an opening copies (Sprint 24, V5-PROGRAM-SPEC section 5.4): the schedule's defaults for a
-    // campaign of an hour or more, the review window 6 hours and the contest stages 24 and 48 hours.
-    review_window_secs: 21_600,
+    // The windows an opening copies (Sprint 24, V5-PROGRAM-SPEC section 5.4): the schedule's defaults, the review
+    // window 12 hours whatever the duration (both bounds 43,200 s since 2026-11-17), the contest stages 24 and 48 hours.
+    review_window_secs: 43_200,
     contest_stage1_secs: 86_400,
     contest_stage2_secs: 172_800,
     ...c.extra,

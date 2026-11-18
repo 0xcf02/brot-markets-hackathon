@@ -110,7 +110,7 @@ export async function poolWorld(): Promise<OpeningWorld> {
   return w;
 }
 
-/** A paid opening of the kind on the pool, `target` per token, a day long (a six-hour window). */
+/** A paid opening of the kind on the pool, `target` per token, a day long (a 12-hour window). */
 export async function openPool(
   w: OpeningWorld,
   target: bigint,
