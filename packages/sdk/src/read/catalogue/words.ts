@@ -2,7 +2,8 @@
  * Purpose: the site's words of QUESTION-FORMATS-SPEC 1.0.2 section 14, verbatim, in English and Portuguese, as data the
  *          catalogue and the pages share: the manipulable sentences by who can move the number, the house demo's, the
  *          Clock's, the two-answer labels, the race's, the tie's, entering, the Cake, the measured period, the time
- *          weight, the elapsed time, the empty answer and "falls most". Founder decisions: nothing here is reworded.
+ *          weight, the elapsed time, the empty answer and "falls most". Founder decisions, but the time weight's
+ *          second sentence, a proposal G-Q kept (section 14): nothing here is reworded.
  *          No word of a format shows on a page while its switch is off (section 12).
  * Version: 0.1.0
  * Sprint:  44 (lane qw)

@@ -1,7 +1,9 @@
 /**
  * Purpose: the catalogue's 24 blocked rows (class X, QUESTION-EXPANSION-INVENTORY.md sections 1 and 5): in scope, and
  *          kept as a record, but no build opens them: the founders excluded, removed or retired them, or their reader is
- *          refused. Each says why. The first English example is the census's question as written, the rest and every
+ *          refused. Each says why, by the decision and where its reason is written (the inventory), never a claim of
+ *          its own about a project. The first English example is the census's question, reworded to section 14's
+ *          words where it used words the site never shows ("this week", "market", "race"); the rest and every
  *          Portuguese one proposals [PROP].
  * Version: 0.1.0
  * Sprint:  44 (lane qw)
@@ -10,13 +12,13 @@ import { ReaderKind, Unit } from "../../idl/generated/types";
 import { laterRow } from "./rows-mainnet";
 import type { CatalogueRow } from "./types";
 
-const JITO = "excluded by Ronaldo, 2026-11-16 [FD]: Jito's Validator History, a validator posts its own figure";
+const JITO = "excluded: a founder decision, 2026-11-16 [FD] (the reason: inventory section 1, Validator History)";
 const DRIFT = "blocked: reader 38 (Drift's state is open)";
 
 export const BLOCKED_ROWS: readonly CatalogueRow[] = [
   laterRow(
     [25, "X", ReaderKind.CheckinMirror, "F1", ["K6"], Unit.Count, "count", false],
-    "retired with the check-in mirror by Ronaldo, 2026-11-17 [FD]; kind 6 decodes and never opens",
+    "retired with the check-in mirror: a founder decision, 2026-11-17 [FD]; kind 6 decodes and never opens",
     [
       "Will 60 people check in on the final day of IslandDAO V5?",
       "60 check-ins on the final day",
@@ -26,35 +28,35 @@ export const BLOCKED_ROWS: readonly CatalogueRow[] = [
   ),
   laterRow(
     [29, "X", null, "F1", ["GooseFX GAMMA"], Unit.Lamports, "fees", false],
-    "removed by Ronaldo, 2026-11-16 [FD]",
+    "removed: a founder decision, 2026-11-16 [FD]",
     ["Will a GooseFX GAMMA pool pay its partner N SOL by 31 Dec?", "GAMMA partner fees", "GAMMA pays N SOL"],
     ["Uma pool GAMMA da GooseFX paga N SOL ao seu parceiro até 31/12?", "taxas do parceiro GAMMA", "GAMMA paga N SOL"],
   ),
   laterRow(
     [30, "X", null, "F1", ["Eternal", "S2"], Unit.TokenUnits, "fees", false],
-    "excluded by Ronaldo, 2026-11-16 [FD]: its operator can force either answer, closed source",
+    "excluded: a founder decision, 2026-11-16 [FD] (the reason: inventory section 1)",
     [
-      "Will an Eternal order-book market collect N USDC in taker fees this week?",
+      "Will an Eternal order book collect N USDC in taker fees from the opening to day X?",
       "Eternal taker fees",
       "Eternal N USDC",
     ],
     [
-      "Um mercado de livro de ofertas da Eternal arrecada N USDC em taxas de taker?",
+      "Um livro de ofertas da Eternal arrecada N USDC em taxas de taker da abertura até o dia X?",
       "taxas de taker Eternal",
       "Eternal N USDC",
     ],
   ),
   laterRow(
     [36, "X", null, "F1", ["Trench"], Unit.Lamports, "fees", false],
-    "excluded by Ronaldo, 2026-11-16 [FD]: every trade needs Trench's co-signature",
+    "excluded: a founder decision, 2026-11-16 [FD] (the reason: inventory section 1)",
     ["Will a Trench token earn its creator N SOL by 31 Dec?", "Trench creator earnings", "Trench N SOL"],
     ["Um token da Trench rende N SOL ao seu criador até 31/12?", "ganhos do criador Trench", "Trench N SOL"],
   ),
   laterRow(
     [39, "X", null, "F1", ["Drift basket"], Unit.TokenUnits, "fees", false],
     DRIFT,
-    ["Will Drift's perpetual markets together collect N USDC in December?", "Drift perps fees", "Drift N USDC"],
-    ["Os mercados perpétuos da Drift juntos arrecadam N USDC em dezembro?", "taxas perps Drift", "Drift N USDC"],
+    ["Will Drift's perpetuals together collect N USDC in December?", "Drift perps fees", "Drift N USDC"],
+    ["Os perpétuos da Drift juntos arrecadam N USDC em dezembro?", "taxas perps Drift", "Drift N USDC"],
   ),
   laterRow(
     [42, "X", null, "F1", ["Jito Validator History"], Unit.Lamports, "tips", false],
@@ -82,7 +84,7 @@ export const BLOCKED_ROWS: readonly CatalogueRow[] = [
   ),
   laterRow(
     [58, "X", null, "F3", ["Kamino", "marginfi"], Unit.TokenUnits, "compare", false],
-    "removed by Ronaldo, 2026-11-16 [FD]",
+    "removed: a founder decision, 2026-11-16 [FD]",
     ["Will Kamino's lending earn more fees than marginfi's in December?", "Kamino vs marginfi fees", "lending duel"],
     [
       "O empréstimo da Kamino rende mais taxas que o da marginfi em dezembro?",
@@ -118,14 +120,14 @@ export const BLOCKED_ROWS: readonly CatalogueRow[] = [
     [66, "X", null, "F4", ["Drift"], Unit.TokenUnits, "compare", false],
     DRIFT,
     [
-      "Which Drift market collects the most fees this week: SOL-PERP, BTC-PERP or ETH-PERP?",
-      "Drift market fees",
-      "top Drift market",
+      "Which Drift perpetual collects the most fees until day X: SOL-PERP, BTC-PERP or ETH-PERP?",
+      "Drift perpetual fees",
+      "top Drift perpetual",
     ],
     [
-      "Qual mercado da Drift arrecada mais taxas: SOL-PERP, BTC-PERP ou ETH-PERP?",
-      "taxas por mercado Drift",
-      "maior mercado Drift",
+      "Qual perpétuo da Drift arrecada mais taxas até o dia X: SOL-PERP, BTC-PERP ou ETH-PERP?",
+      "taxas por perpétuo Drift",
+      "maior perpétuo Drift",
     ],
   ),
   laterRow(

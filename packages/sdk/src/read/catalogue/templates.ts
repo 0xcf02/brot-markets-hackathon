@@ -7,13 +7,13 @@
  * Version: 0.1.0
  * Sprint:  44 (lane qw)
  *
- * `from` says where each text comes from: "site" (the English of today's public sentence), "spec" (written in the
- * specification, section 6, in Portuguese only, its English this lane's), "prop" (this lane's proposal). Every
- * Portuguese text but the specification's is a proposal [PROP] for the founders, and the English search words are the
- * creation box's own (app/features/open-campaign/kinds.ts). Nothing here is shown on a page yet.
+ * `from` says where each text comes from: "site" (the English of today's public sentence) or "prop" (this lane's
+ * proposal [PROP] for the founders). The format templates are proposals even where section 6 gives a Portuguese
+ * example: they generalize it ("o preço" becomes "o valor", periods and counts become slots). The English search
+ * words are the creation box's own (app/features/open-campaign/kinds.ts). Nothing here is shown on a page yet.
  */
 
-export type Template = { readonly en: string; readonly pt: string; readonly from: "site" | "spec" | "prop" };
+export type Template = { readonly en: string; readonly pt: string; readonly from: "site" | "prop" };
 export type WordList = { readonly en: readonly string[]; readonly pt: readonly string[] };
 
 /** Today's kinds, template v1: the English is the sentence every campaign page shows now. */
@@ -64,38 +64,38 @@ export const FORMAT_TEMPLATES = {
   F3: {
     en: "Does {a} rise more than {b}, in %, by {date}?",
     pt: "{a} sobe mais que {b}, em %, até o dia {date}?",
-    from: "spec",
+    from: "prop",
   },
   F4: {
     en: "Which rises most by {date}: {a}, {b}, {c} or {d}?",
     pt: "Qual sobe mais até o dia {date}: {a}, {b}, {c} ou {d}?",
-    from: "spec",
+    from: "prop",
   },
   F5: {
     en: "Where does {subject} close on {date}: {ranges}?",
     pt: "Onde o {subject} fecha em {date}: {ranges}?",
-    from: "spec",
+    from: "prop",
   },
   F7: {
     en: "Guess {subject}'s closing value on {date}.",
     pt: "Adivinhe o valor de fechamento de {subject} em {date}.",
-    from: "spec",
+    from: "prop",
   },
-  F8: { en: "Which gets there first: {a} or {b}?", pt: "qual chega primeiro: {a} ou {b}?", from: "spec" },
+  F8: { en: "Which gets there first: {a} or {b}?", pt: "qual chega primeiro: {a} ou {b}?", from: "prop" },
   F9: {
     en: "In which period does {event}: {periods}, or not by {date}?",
     pt: "Em que período {event}: {periods}, ou não até {date}?",
-    from: "spec",
+    from: "prop",
   },
   F10: {
     en: "Of {subjects}, how many {condition} by {date}: {ranges}?",
     pt: "Destes {subjects}, quantos {condition} até o dia {date}: {ranges}?",
-    from: "spec",
+    from: "prop",
   },
   F11: {
     en: "The order of {a}, {b} and {c} by their change to {date}.",
     pt: "A ordem de {a}, {b} e {c} pela variação até o dia {date}.",
-    from: "spec",
+    from: "prop",
   },
   F12: { en: "{a}, and {b}: both", pt: "{a} e {b}: as duas", from: "prop" },
 } as const satisfies Record<string, Template>;

@@ -13,6 +13,7 @@
  * for the founders (./templates.ts, the row files); the manipulable sentences and section 14's words are verbatim.
  */
 import type { ReaderKind } from "../../idl/generated/types";
+import { clusterReadsKind } from "../clusters";
 import { BLOCKED_ROWS } from "./rows-blocked";
 import { MORE_BLOCKED_ROWS } from "./rows-blocked-more";
 import { LEDGER_ROWS } from "./rows-ledger";
@@ -47,8 +48,19 @@ export function catalogueCounts(): Record<CatalogueStatus, number> {
   return counts;
 }
 
-/** The rows that open on devnet today (the config's `kinds_enabled` still decides at run time). */
-export const openRows = (): CatalogueRow[] => CATALOGUE.filter((row) => row.opens);
+/**
+ * The rows a devnet client may offer now: built into the devnet build (`devnetBuildOpens`), read by one of its
+ * readers, and switched on in the config's `kinds_enabled`. The rows describe devnet's accounts, so no mainnet list
+ * is derived from them.
+ */
+export const rowsOpenOnDevnet = (kindsEnabled: number): CatalogueRow[] =>
+  CATALOGUE.filter(
+    (row) =>
+      row.devnetBuildOpens &&
+      row.kind !== null &&
+      clusterReadsKind("devnet", row.kind) &&
+      ((kindsEnabled >>> row.kind) & 1) === 1,
+  );
 
 /** The rows asked on a kind. */
 export const rowsOfKind = (kind: ReaderKind): CatalogueRow[] => CATALOGUE.filter((row) => row.kind === kind);

@@ -21,8 +21,11 @@ export type CatalogueRow = {
   /** The census's number (the inventory's `#`). */
   readonly n: number;
   readonly status: CatalogueStatus;
-  /** The program opens it on devnet today (inventory: "Build: none", class D or H). */
-  readonly opens: boolean;
+  /**
+   * The devnet build opens it with no new code (inventory: "Build: none", class D or H): a static fact of the build,
+   * not a switch; the config's `kinds_enabled` decides whether it opens now (`rowsOpenOnDevnet`).
+   */
+  readonly devnetBuildOpens: boolean;
   /** The kind that opens it, when one does or one is planned (kinds 9 to 19); `null` when none is named. */
   readonly kind: ReaderKind | null;
   readonly format: FormatCode;

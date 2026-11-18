@@ -36,7 +36,7 @@ export function laterRow(meta: Meta, why: string, en: string[], pt: string[]): C
   return {
     n,
     status,
-    opens: false,
+    devnetBuildOpens: false,
     kind,
     format,
     reads,
@@ -53,7 +53,8 @@ export function laterRow(meta: Meta, why: string, en: string[], pt: string[]): C
 const K = ReaderKind;
 const NO_DEVNET_FEED =
   "no sponsored account on devnet: mainnet's feed list only (inventory E1); no draft, the reader exists";
-const BAGS = "draft: docs/technical/mainnet-reader-drafts/bags-fee-share.md";
+const BAGS =
+  "draft: docs/technical/mainnet-reader-drafts/bags-fee-share.md; a privacy review before it opens (a question on a creator's earnings)";
 const PERLE = "draft: docs/technical/mainnet-reader-drafts/perle-badge.md; kept with the manipulable flag [FD]";
 const R3_FEES = "draft: docs/technical/mainnet-reader-drafts/r3-fees-by-program.md";
 

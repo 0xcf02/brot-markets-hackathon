@@ -30,7 +30,7 @@ export const openRow = (
   return {
     n,
     status,
-    opens: true,
+    devnetBuildOpens: true,
     kind,
     format,
     reads,
