@@ -1,5 +1,5 @@
 /**
- * Purpose: the seven templates of the creation box (D-k; P1 §4.2; TP §3.4.10 row 1), one per kind: its reader kind, the
+ * Purpose: the eight templates of the creation box (D-k; P1 §4.2; TP §3.4.10 row 1), one per kind: its reader kind, the
  *          template id a link may name, what the account slot is, the program that must own it, the target's unit, and
  *          what the kind waits for while it is switched off. Since Sprint 24 the config's `kinds_enabled` decides at
  *          run time which kinds open (V5-PROGRAM-SPEC section 5.12): `StakeAtLeast` stays off until its devnet YES,
@@ -122,7 +122,7 @@ export const TEMPLATES: readonly Template[] = [
     words: ["close", "closes", "closing", "up", "down", "settle", "settles", "end", "ends", "flash", "minutes", "hour"],
   },
   {
-    // Sprint 43: a token's average price in its Raydium CPMM pool; compiled out of the mainnet build until audited.
+    // Sprint 43: a token's average price in its Raydium CPMM pool; on mainnet its switch stays off until its audit.
     kind: "average",
     readerKind: ReaderKind.PoolPriceAverage,
     id: "pool-average",
