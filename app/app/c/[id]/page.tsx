@@ -8,8 +8,9 @@
  *          with an event theme (event-theme.ts, by id) gets the event's frame and its own link preview. Since 2026-11-12
  *          a link may name a closed campaign of the id (`?opening=<n>`, as a closed card links it): the route then shows
  *          that campaign's history (campaign-route.tsx). Since 2026-11-16 a link that names a shared win (`?w=&s=`)
- *          gets that win's card as its link preview (features/victory/win-meta.ts); the page itself is unchanged.
- * Version: 0.7.0 (the shared win's preview; 0.6.0, the closed campaigns)
+ *          gets that win's card as its link preview (features/victory/win-meta.ts); the page itself is unchanged. Since
+ *          2026-11-17 the unlisting is found by the id's number, as the page reads the chain ("007" is campaign 7).
+ * Version: 0.7.1 (the unlisting by number; 0.7.0, the shared win's preview; 0.6.0, the closed campaigns)
  * Sprint:  11 (site: campaign page and entry); 12; 13; the IslandDAO theme (2026-11-10); the closed campaigns' history; the Victory Screen's link preview (2026-11-16)
  */
 import type { Metadata } from "next";
@@ -75,7 +76,9 @@ export default async function Page(props: PageProps<"/c/[id]">) {
         : [],
     ),
   );
-  const unlisted = readOr("the unlisted list", null, () => loadUnlisted().find((u) => u.id === id) ?? null);
+  // By the id's number, so "/c/007" finds campaign 7's unlisting too (and shows no Share either, 2026-11-17).
+  const key = /^\d{1,20}$/.test(id) ? BigInt(id).toString() : id;
+  const unlisted = readOr("the unlisted list", null, () => loadUnlisted().find((u) => u.id === key) ?? null);
   const theme = eventThemeOf(id);
   const opening = openingParam(query.opening);
   const page = (

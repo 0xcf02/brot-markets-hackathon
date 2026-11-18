@@ -165,7 +165,7 @@ const RESULT = [
 
 /**
  * Resolves `c` (offering `proof`) and checks the record against `row`: `InReview`, the outcome, the
- * void reason, `met_late`, the value read, `resolved_at` now and `review_ends_at` six hours later,
+ * void reason, `met_late`, the value read, `resolved_at` now and `review_ends_at` the campaign's window later,
  * `event_seq` one higher, no other field and no lamport moved, and one `CampaignResolved` that says
  * the same, with the reading's account and publish data and the clock's slot and epoch.
  */

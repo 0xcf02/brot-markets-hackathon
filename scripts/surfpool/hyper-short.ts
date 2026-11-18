@@ -1,8 +1,8 @@
 /**
  * Purpose: Sprint 24's 15-minute PriceTouch market on Surfpool's mainnet fork (V5-PROGRAM-SPEC section 5.4), and since
  *          Sprint 25 the house opening's run (spec 1.0 section 11): the house opener opens a campaign on SOL/USD's
- *          sponsored account with its deadline 15 minutes out, nothing paid, which stores the entry close and the 6:1
- *          review window the schedule computes; a baker joins each side; a join after the entry close is refused; once
+ *          sponsored account with its deadline 15 minutes out, nothing paid, which stores the entry close and the
+ *          review window the schedule computes (12 hours since 2026-11-17); a baker joins each side; a join after the entry close is refused; once
  *          the 60 s proof delay has passed a fresh price below the target records NO; the joins are tallied, a team key
  *          (not the opener) confirms, the NO baker is paid the pot, `collect_fee` moves Brot's fee and the house share to
  *          the fee vault (I12′), and the campaign closes with its question marker, its rents back to the opener

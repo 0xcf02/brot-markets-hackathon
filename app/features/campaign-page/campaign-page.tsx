@@ -3,8 +3,9 @@
  *          entries, the re-check panel, and the entry panel, or the state card once entries close or when the site takes
  *          none (K-11). Two columns on a wide screen, the panel sticky on the right; under 860 px one column in the
  *          spec's phone order. Everything reads the chain through the SDK; a curve is named by its ticker (curve-names),
- *          and since Sprint 43 the header shows its token: icon, ticker and mint.
- * Version: 0.4.5 (43: a pool-average campaign named by its token, its target per token; 0.4.4, the curve's token; 0.4.3, 36 s36f1: the side column plain once taller than the
+ *          and since Sprint 43 the header shows its token: icon, ticker and mint. Since 2026-11-17 the header ends with
+ *          Share, except on a campaign the team unlisted (the same check as the report's line).
+ * Version: 0.4.6 (2026-11-17: Share; 0.4.5, 43: a pool-average campaign named by its token, its target per token; 0.4.4, the curve's token; 0.4.3, 36 s36f1: the side column plain once taller than the
  *          window; 0.4.2, 37c: a missing or closed campaign; 0.4.1, 37b: USDC; 0.4.0, 34: added prizes, flags)
  * Sprint:  11 (site: campaign page and entry); 12 (site: my entries and campaign states); 13; 34; 37b; 37c; 43
  */
@@ -15,10 +16,9 @@ import { useWallet } from "@solana/wallet-adapter-react";
 
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
-import { bytesToHex, Direction, ReaderKind } from "@/lib/brot";
-import { TOKEN_KINDS, useCurveTokens } from "@/features/campaigns/curve-names";
-import type { PoolUnit } from "@/features/campaigns/pool-unit";
-import { questionOf, sentenceOf, type SentenceInput } from "@/features/campaigns/sentence";
+import { useCurveTokens } from "@/features/campaigns/curve-names";
+import { questionOf, sentenceOf } from "@/features/campaigns/sentence";
+import { shareable } from "@/features/campaign-share/share-text";
 import type { Prefill } from "@/features/entry/entry-panel";
 import { SolBalance } from "@/features/wallet/sol-balance-provider";
 import { ReportCampaign } from "@/features/report/report-campaign";
@@ -33,7 +33,8 @@ import { SponsorPanel } from "./sponsor-panel";
 import { readyList, useSponsorList } from "./use-list";
 import { CampaignHeader } from "./campaign-header";
 import { PAGE } from "./copy";
-import { campaignIdFrom, type PageData } from "./load";
+import { campaignIdFrom } from "./load";
+import { curvePoolOf, sentenceInput } from "./page-sentence";
 import { PayoutPanel } from "./payout-panel";
 import { PotPanel } from "./pot-panel";
 import { proofOf } from "./proof";
@@ -41,28 +42,9 @@ import { ProofPanel } from "./proof-panel";
 import { RecheckPanel } from "./recheck-panel";
 import { StatePanel } from "./state-panel";
 import { usePhone } from "./use-phone";
-import { useCampaignPage, useEntriesAllowed, useSettle, type PageState } from "./use-campaign-page";
+import { useCampaignPage, useEntriesAllowed, useSettle } from "./use-campaign-page";
 import { noteFor, type VoidNote } from "./void-note";
 import { withPoolUnit } from "./pool-data";
-
-const sentenceInput = (data: PageData, accountName: string | null, poolUnit: PoolUnit | null): SentenceInput => ({
-  kind: ReaderKind[data.campaign.kind],
-  direction: Direction[data.campaign.direction],
-  feedIdHex: bytesToHex(data.campaign.feedId),
-  target: data.campaign.target.toString(),
-  priceExponent: data.campaign.priceExponent,
-  metricAccount: data.campaign.metricAccount,
-  epoch: data.campaign.epoch.toString(),
-  accountName,
-  deadlineAt: data.campaign.deadlineAt,
-  poolUnit,
-});
-
-/** A graduation or pool-average campaign's pool, whose token names it (curve-names.tsx); `null` for the other kinds. */
-const curvePoolOf = (state: PageState): string | null =>
-  state.status === "ready" && TOKEN_KINDS.includes(ReaderKind[state.data.campaign.kind])
-    ? state.data.campaign.metricAccount
-    : null;
 
 export function CampaignPage({
   idParam,
@@ -121,8 +103,20 @@ export function CampaignPage({
         sponsors.map((s) => String(s.sponsor)),
       )
     : null;
+  // The team unlisted this campaign (its id at this opening time): the report says so, and the header has no Share.
+  const listed = shareable(unlisted, data.campaign.id.toString(), data.campaign.opensAt.toString());
   const blocks = {
-    head: <CampaignHeader key="head" data={data} proof={proof} sentence={question} accountName={curve} token={token} />,
+    head: (
+      <CampaignHeader
+        key="head"
+        data={data}
+        proof={proof}
+        sentence={question}
+        accountName={curve}
+        token={token}
+        listed={listed}
+      />
+    ),
     proof: <ProofPanel key="proof" data={data} proof={proof} />,
     pot: <PotPanel key="pot" data={data} />,
     activity: (
@@ -159,13 +153,7 @@ export function CampaignPage({
       />
     ),
     mine: <PayoutPanel key="mine" data={data} wallet={wallet} round={round} onChange={landed} question={question} />,
-    report: (
-      <ReportCampaign
-        key="report"
-        id={data.campaign.id.toString()}
-        unlisted={unlisted && unlisted.opensAt === data.campaign.opensAt.toString() ? unlisted : null}
-      />
-    ),
+    report: <ReportCampaign key="report" id={data.campaign.id.toString()} unlisted={listed ? null : unlisted} />,
   };
   const stale = state.failed ? <p className="m-0 text-xs text-warn">{PAGE.loadFailedText}</p> : null;
   if (phone) {

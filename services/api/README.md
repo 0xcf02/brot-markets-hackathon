@@ -110,7 +110,7 @@ another key), so its bursts never spend the snapshot's rate limit: the public de
 429 on the snapshot turns health "stale", which hides the entry panel.
 
 The rule is the SDK's `pointsTable`: 1 point per campaign entered on the side that won, once the result is final (the
-6-hour review ended without a contest, or the campaign settled; a YES on a price campaign only once it settles, since
+campaign's review window ended without a contest, or the campaign settled; a YES on a price campaign only once it settles, since
 its late entries are known then). Each `CampaignOpened` starts a new campaign at its address, since a closed
 campaign's id can be opened again.
 
