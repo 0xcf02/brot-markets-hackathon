@@ -2,7 +2,8 @@
  * Purpose: the program's address and the constants compiled into it that a client needs: seeds, other
  *          programs, code ceilings, price and reader bounds, account sizes, and the enums. Mirrors
  *          programs/brot-markets/src/constants.rs; tests/sdk/contract-source.test.ts compares the two.
- * Version: 0.3.1 (Sprint 43: the eighth kind's bit, the pool window's seed; the account tables moved to
+ * Version: 0.3.2 (Sprint 44: the question expansion's seeds, ./constants-questions.ts; 0.3.1, Sprint 43: the eighth
+ *          kind's bit, the pool window's seed; the account tables moved to
  *          ./constants-accounts.ts; 0.3.0, Sprint 23: the v2 sizes, a layout version per type, the v5 event authority,
  *          the sections' bounds; the scaffold's accounts, seeds and features, ./constants-v5.ts)
  * Sprint:  05 (SDK); the sixth kind (`DbcGraduated`); the scaffold of Sprints 14–15 (2026-10-13); 23 (v5); 43
@@ -14,10 +15,12 @@ import { address, type Address } from "@solana/kit";
 
 import idl from "../idl/brot_markets.json";
 import { SEEDS_POOL } from "./constants-pool";
+import { SEEDS_QUESTIONS } from "./constants-questions";
 import { SECTION_LIMITS_V5, SEEDS_V5 } from "./constants-v5";
 export * from "./constants-v5";
 export * from "./constants-pool";
 export * from "./constants-accounts";
+export * from "./constants-questions";
 
 export {
   ConfigChange,
@@ -57,6 +60,8 @@ export const SEEDS = {
   escrow: "escrow",
   // Sprint 43: Brot's copy of a pool-price campaign's pool record, `["pool_window", campaign]`.
   ...SEEDS_POOL,
+  // Sprint 44: the question expansion's accounts (the devnet build's).
+  ...SEEDS_QUESTIONS,
 } as const;
 
 /** The PDA that signs the program's self-CPI events, and its bump (constants.rs, checked by a test). */
