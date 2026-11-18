@@ -1,0 +1,11 @@
+# I28's base (QUESTION-FORMATS-SPEC 1.0.2 section 12): the commit whose mainnet build every later mainnet build must
+# equal byte for byte. It moves only by a named commit outside the question expansion, each built and compared with
+# the previous base, its binary diff reviewed and recorded in the session log.
+#
+# 2980e428 (questions/integration before Sprint 44)     mainnet build 69706b328028c149417c58d7a38b47ee34d6822344ca0181aa551966be4ddc99
+# f95b3e69 T-3b: kind 7 in the mainnet build            mainnet build 4cdb2bb65fd84a066bccdf94ad4ea3c08d0375336ad8561ecebdc7a9e4f7eb67
+# 53878775 kind 6, the check-in mirror, retired         mainnet build 488b651fb65188208694c5da60f1066f9e2d827aaf6ba22174c070af1b380e45
+#
+# The base, the commit after the second named commit (session-log/2026-11-18-sprint-44-questions-scaffold.md). It must
+# stay in the history of every branch this check runs on: merge, never squash or rebase, the branch that carries it.
+538787754055fdc83138e965642bb33fde2fdbd5
