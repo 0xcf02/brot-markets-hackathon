@@ -3,7 +3,7 @@
  *          path a baker's or creator's transaction takes before the wallet signs it: built from
  *          validated inputs, the accounts it depends on re-read, simulated, and summarised by
  *          deterministic code.
- * Version: 0.1.6 (Sprint 43: the pool window's two builders; 0.1.5, Sprint 37b: USDC preparations, the co-signing
+ * Version: 0.1.7 (Sprint 44: `admin_set_formats`; 0.1.6, Sprint 43: the pool window's two builders; 0.1.5, Sprint 37b: USDC preparations, the co-signing
  *          nonce and the co-signer's review; 0.1.4, Sprint 26: the added prizes; 0.1.3, Sprint 27: the seeder, the
  *          vouchers; 0.1.2, Sprint 25: the credits and the two free openings; 0.1.1, Sprint 23: the six section
  *          setters)
@@ -22,6 +22,7 @@ export * from "./builders/pool-window";
 export * from "./builders/prizes";
 export * from "./builders/review";
 export * from "./builders/sections";
+export * from "./builders/formats";
 export * from "./builders/settlement";
 export * from "./builders/vouchers";
 export { ataAddress, buildOpenUsdcAccount, escrowSlots, type Usdc } from "./builders/token-tail";
