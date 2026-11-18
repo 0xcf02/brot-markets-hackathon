@@ -38,7 +38,7 @@ import { checkinDayText, checkinEventOf } from "@/features/campaigns/checkin-day
 import { CampaignShare } from "@/features/campaign-share/campaign-share";
 import { CREATOR_NOTICE, KIND_NAME, PAGE, creatorHasEntry, ruleText } from "./copy";
 import { CHECKIN_COPY } from "./copy-checkins";
-import { manipulableNotice } from "./copy-questions";
+import { ManipulableNote } from "./manipulable-note";
 import { accentParts, eventThemeOf } from "./event-theme";
 import { local, priceAsset, stateChip, utc, valueText } from "./format";
 import type { PageData } from "./load";
@@ -80,8 +80,6 @@ export function CampaignHeader({
   listed?: boolean;
 }) {
   const c = data.campaign;
-  // Sprint 44: who can move the number this campaign reads, by its source (QUESTION-FORMATS-SPEC sections 3.2, 14).
-  const manipulable = manipulableNotice(c.kind);
   const checkins = proof.kind === "checkins";
   const event = checkins ? checkinEventOf(c.metricAccount) : null;
   const name = proof.price?.symbol ?? accountName ?? event ?? shortAddress(c.metricAccount);
@@ -172,14 +170,8 @@ export function CampaignHeader({
           </p>
         </div>
       ) : null}
-      {manipulable ? (
-        <div role="note" className="cp-creator mt-3" data-testid="manipulable">
-          <TriangleAlert className="size-4" aria-hidden="true" />
-          <p>
-            <b>{manipulable}</b>
-          </p>
-        </div>
-      ) : null}
+      {/* Sprint 44: who can move the number this campaign reads, by its source (QUESTION-FORMATS-SPEC 3.2, 14). */}
+      <ManipulableNote kind={c.kind} />
       {checkins ? (
         <div role="note" className="cp-creator mt-3">
           <Info className="size-4" aria-hidden="true" />

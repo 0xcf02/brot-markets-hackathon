@@ -27,6 +27,9 @@ export const V5_NOTICES: readonly MandatoryNotice[] = [
     source: "QUESTION-FORMATS-SPEC 1.0.2 sections 3.2 and 14 [FD 2026-11-17, Q-20a and F-09 option 2]",
     text: MANIPULABLE["anyone-with-money"].en,
     screens: "the page of every stake pool and validator stake campaign (21, 22, 23 and 75), under the creator notice",
-    drawnBy: [{ file: "features/campaign-page/campaign-header.tsx", uses: "manipulableNotice(c.kind)" }],
+    drawnBy: [
+      { file: "features/campaign-page/manipulable-note.tsx", uses: "manipulableNotice(kind)" },
+      { file: "features/campaign-page/campaign-header.tsx", uses: "<ManipulableNote kind={c.kind} />" },
+    ],
   },
 ];
