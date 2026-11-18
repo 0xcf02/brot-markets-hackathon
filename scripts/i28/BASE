@@ -1,11 +1,29 @@
 # I28's base (QUESTION-FORMATS-SPEC 1.0.2 section 12): the commit whose mainnet build every later mainnet build must
-# equal byte for byte. It moves only by a named commit outside the question expansion, each built and compared with
-# the previous base, its binary diff reviewed and recorded in the session log.
+# equal byte for byte, and that build's SHA-256 under the current pins (scripts/ci/pins.sh). compare.sh reads the one
+# data line at the end ('<commit> <sha256>'), asserts the base still builds to that hash (a toolchain change fails
+# there) and compares the head with it. On a pull request CI reads this file and the scripts from the target branch.
 #
-# 2980e428 (questions/integration before Sprint 44)     mainnet build 69706b328028c149417c58d7a38b47ee34d6822344ca0181aa551966be4ddc99
-# f95b3e69 T-3b: kind 7 in the mainnet build            mainnet build 4cdb2bb65fd84a066bccdf94ad4ea3c08d0375336ad8561ecebdc7a9e4f7eb67
-# 53878775 kind 6, the check-in mirror, retired         mainnet build 488b651fb65188208694c5da60f1066f9e2d827aaf6ba22174c070af1b380e45
+# The base moves only by a named commit outside the question expansion, each built and compared with the previous
+# base, its binary diff reviewed and recorded in the session log:
+#   2980e428 (questions/integration before Sprint 44)     69706b328028c149417c58d7a38b47ee34d6822344ca0181aa551966be4ddc99
+#   f95b3e69 T-3b: kind 7 in the mainnet build            4cdb2bb65fd84a066bccdf94ad4ea3c08d0375336ad8561ecebdc7a9e4f7eb67
+#   53878775 kind 6, the check-in mirror, retired         488b651fb65188208694c5da60f1066f9e2d827aaf6ba22174c070af1b380e45
+# Both named commits fail the mainnet cargo test (kind 7's test expected the refusal until e3119888, whose mainnet
+# build is the same): a mainnet release of "T-3b and kind 6 only" takes e3119888 or later.
 #
-# The base, the commit after the second named commit (session-log/2026-11-18-sprint-44-questions-scaffold.md). It must
-# stay in the history of every branch this check runs on: merge, never squash or rebase, the branch that carries it.
-538787754055fdc83138e965642bb33fde2fdbd5
+# Keep the base in the history of every branch this check runs on: merge, never squash or rebase, a branch carrying it.
+#
+# The rule for merging `main` into `questions/integration` when the merge changes the mainnet build (main moved the
+# program, so I28 fails on the merge; that failure is the signal):
+#   1. Build main's tip with the named commits applied, in a scratch tree, and the merge commit, both for mainnet:
+#      `MAINNET_FEATURES=mainnet bash scripts/i28/main-merge.sh <main's tip> <merge commit>`. The two must be byte for
+#      byte the same: the merge brought main's change and nothing of the expansion. A named commit that no longer
+#      applies on main's tip is applied by hand, reviewed, and the build run again.
+#   2. Record the result in the session log: both commits, the scratch commit, the hash, and main's change that moved it.
+#   3. Move the data line to '<merge commit> <its hash>' in a commit of its own, named "chore(i28): move the base to
+#      <merge commit>", that changes nothing else and cites step 2's record. The pull request carrying the merge and
+#      this commit still fails I28, since CI reads the target's BASE, as it must: it is merged on step 2's record, and
+#      the next push and pull request run against the new base.
+#
+# The base:
+538787754055fdc83138e965642bb33fde2fdbd5 488b651fb65188208694c5da60f1066f9e2d827aaf6ba22174c070af1b380e45
