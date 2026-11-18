@@ -13,9 +13,12 @@
  *          service at API_ICONS_URL (icons-proxy.ts), each request with the same kind of salted client key. Since the
  *          hardening of 2026-11-17 every request meets the API's own rate limit first and each route's cache policy
  *          last (edge.ts, visitor-gate.ts, swept every ten seconds), and the indexer's routes go through a short
- *          micro-cache (indexer-cache.ts, API_INDEXER_CACHE_MS).
- * Version: 0.10.0 (2026-11-17: the rate limit, the cache policy, the micro-cache; 0.9.0, Sprint 43: the icons route)
- * Sprint:  08 (indexer and API, hackathon MVP); 13; 31; 34; 38; 43; security hardening, 2026-11-17
+ *          micro-cache (indexer-cache.ts, API_INDEXER_CACHE_MS). Since the RPC credit cut of 2026-11-18 the snapshot
+ *          carries what did not change (snapshot-carry.ts), and the history loop turns after each snapshot and reads the
+ *          chain only when its gate says so (history-gate.ts).
+ * Version: 0.11.0 (2026-11-18: the carried snapshot, the history gate; 0.10.0, 2026-11-17: the rate limit, the cache
+ *          policy, the micro-cache)
+ * Sprint:  08 (indexer and API, hackathon MVP); 13; 31; 34; 38; 43; security hardening, 2026-11-17; RPC credit cut
  *
  * Run: API_RPC_URL=... bun services/api/src/main.ts
  */
@@ -26,6 +29,7 @@ import { createCrumbsProxy } from "./crumbs-proxy";
 import { createEdge } from "./edge";
 import { createHidden } from "./hidden";
 import { createHistory } from "./history";
+import { createHistoryGate, createTicks } from "./history-gate";
 import { createIconsProxy } from "./icons-proxy";
 import { cachedIndexer } from "./indexer-cache";
 import { createIndexerProxy } from "./indexer-proxy";
@@ -37,6 +41,7 @@ import { createNames } from "./names";
 import { createPrice } from "./price";
 import { pythSource } from "./price-source";
 import { createHandler } from "./routes";
+import { createSnapshotter } from "./snapshot-carry";
 import { createStore } from "./store";
 import { createTeamLabels } from "./team-labels";
 import { createVisitorGate } from "./visitor-gate";
@@ -46,12 +51,15 @@ const config = loadApiConfig();
 // tunnel secret, the error naming the missing setting.
 const keyed = loadKeyedConfig(config);
 const rpc = rpcFor(config.rpcUrl);
-const store = createStore(rpc);
+const snapshots = createSnapshotter();
+const store = createStore(rpc, snapshots.take);
 const labels = createTeamLabels(config.indexerUrl);
 // The history can read through its own RPC (API_HISTORY_RPC_URL), so its bursts never spend the snapshot's rate limit.
 const history = createHistory(config.historyRpcUrl ? rpcFor(config.historyRpcUrl) : rpc, {
   perRefresh: config.historyPerRefresh,
 });
+const historyGate = createHistoryGate({ mark: snapshots.mark });
+const ticks = createTicks();
 const hidden = createHidden(config.hiddenFile);
 const names = await createNames(config.namesFile);
 const unixNow = () => BigInt(Math.floor(Date.now() / 1_000));
@@ -122,6 +130,7 @@ const pause = () => new Promise((done) => setTimeout(done, config.refreshMs));
 async function snapshotLoop() {
   for (;;) {
     await store.refresh();
+    ticks.fire(); // the history loop's turn, never awaited
     await labels.refresh();
     const snap = store.current();
     log({
@@ -135,26 +144,30 @@ async function snapshotLoop() {
   }
 }
 
-/** The program's history and the hide list, for the leaderboard only. A failed read keeps what was read; only the
- * error's name is logged (a message can carry the RPC URL), and never a wallet. */
+/** The program's history and the hide list, for the leaderboard only, after each snapshot (or every four refresh
+ * periods if none comes); the chain only when the gate says so. A failed read keeps what was read; only the error's
+ * name is logged (a message can carry the RPC URL), and never a wallet. */
 async function historyLoop() {
   for (;;) {
     hidden.refresh();
     names.refresh();
-    const error = await history.refresh().then(
-      () => null,
-      (caught: unknown) => (caught instanceof Error ? caught.name : "Error"),
-    );
-    log({
-      event: error ? "history-error" : "history",
-      error,
-      events: history.events().length,
-      complete: history.complete(),
-      skipped: history.skipped(),
-      hidden: hidden.current().size,
-      hiddenError: hidden.lastError(),
-    });
-    await pause();
+    if (historyGate.due(history)) {
+      const error = await history.refresh().then(
+        () => null,
+        (caught: unknown) => (caught instanceof Error ? caught.name : "Error"),
+      );
+      historyGate.ran();
+      log({
+        event: error ? "history-error" : "history",
+        error,
+        events: history.events().length,
+        complete: history.complete(),
+        skipped: history.skipped(),
+        hidden: hidden.current().size,
+        hiddenError: hidden.lastError(),
+      });
+    }
+    await ticks.next(config.refreshMs * 4);
   }
 }
 
