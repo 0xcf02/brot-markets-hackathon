@@ -12,10 +12,11 @@ import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { canShareFile, copyImage, copyText, download, xIntentUrl } from "@/lib/share";
 import type { CardModel } from "./card-model";
 import { SHARE } from "./copy";
 import { cardFile, drawCard } from "./draw-card";
-import { canShareFile, copyImage, copyText, download, shareToInstagram, xIntentUrl } from "./share";
+import { shareToInstagram } from "./share";
 
 export function CardPreview({ model, week }: { model: CardModel; week: number }) {
   const canvas = useRef<HTMLCanvasElement>(null);
