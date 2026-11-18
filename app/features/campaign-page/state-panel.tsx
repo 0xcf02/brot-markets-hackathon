@@ -5,7 +5,8 @@
  *          paid, with the split, the one-sided refund rule or the empty pot; voided with the public reason, the team's
  *          note when the void log has one, and what returns to whoever opened. Every state after the result says where to report a wrong one
  *          (L-13). The words are copy-states.ts; the values are states.ts, from the chain's time (A-7).
- * Version: 0.2.6 (Sprint 36 lane s36f1: a house split names Brot's house share, a no-entry void's opening fee follows
+ * Version: 0.2.7 (Sprint 44: a void whose reason has no confirmed sentence says "Voided", nothing new; 0.2.6,
+ *          Sprint 36 lane s36f1: a house split names Brot's house share, a no-entry void's opening fee follows
  *          its cause; 0.2.5, Sprint 34's review: the review rule in the campaign's own window; 0.2.4, Sprint 34: the
  *          campaign's own rates; 0.2.3, Sprint 23: the team read against the config's team; 0.2.0, Sprint 12)
  * Sprint:  12 (site: my entries and campaign states); 23; 34; 36
@@ -78,7 +79,7 @@ function Body({ data, proof, state, note }: { data: PageData; proof: Proof; stat
           <p className="m-0 font-semibold">
             {state.result === "VOID" ? STATES.voidRead : STATES.resultRead(state.result)}
           </p>
-          {state.result === "VOID" ? <Line>{VOID_REASON[state.reason]}</Line> : null}
+          {state.result === "VOID" && VOID_REASON[state.reason] ? <Line>{VOID_REASON[state.reason]}</Line> : null}
           <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
             <dt className="text-muted">{STATES.valueRead}</dt>
             <dd className="m-0 tabular-nums">{valueWithUnit(proof.kind, state.observed, c.priceExponent, asset)}</dd>
@@ -136,7 +137,7 @@ function Body({ data, proof, state, note }: { data: PageData; proof: Proof; stat
     case "void":
       return (
         <>
-          <p className="m-0 font-semibold">{VOID_REASON[state.reason]}</p>
+          <p className="m-0 font-semibold">{VOID_REASON[state.reason] ?? STATES.void}</p>
           {note ? (
             <blockquote className="m-0 border-l-2 border-line pl-3 text-sm">
               <b className="block text-xs text-muted">{STATES.teamNote}</b>

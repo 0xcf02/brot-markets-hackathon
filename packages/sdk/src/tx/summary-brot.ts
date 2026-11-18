@@ -5,10 +5,10 @@
  *          a signer's wallet: a join names its campaign, side, amount, Turbo, guards and rents; an opening names its
  *          target in the feed's units, its deadline, its creator, what it pays, the SOL price below which the
  *          payment is refused, and the terms it binds (review, M3 and L7).
- * Version: 0.3.5 (43: what a campaign reads, in words, moved to ./summary-what.ts; 0.3.4, 37b: a USDC payout's
- *          words; 0.3.3, 30: the Fornada's; 0.3.2, 29b: a payout's escrows; 0.3.1, 29: V1's accounts,
- *          ./summary-usdc.ts, ./summary-usdc-words.ts; 0.2.2, 28: a join's Turbo; 0.2.1, 26: an added prize; 0.2.0, 27: ./summary-vouchers.ts; 0.1.9, 25: ./summary-free.ts)
- * Sprint:  05 (SDK); the scaffold of Sprints 14–15 (2026-10-13); 14 (lane L14B); 15 (lane L15); 23 to 29; 29b; 43
+ * Version: 0.3.7 (44: the per-cluster list, ./summary-cluster.ts, `admin_set_formats`; 0.3.5, 43: ./summary-what.ts;
+ *          0.3.4, 37b: a USDC payout's words; 0.3.3, 30: the Fornada's; 0.3.2, 29b: a payout's escrows; 0.3.1, 29: V1's
+ *          accounts; 0.2.2, 28: a join's Turbo; 0.2.1, 26: an added prize; 0.2.0, 27; 0.1.9, 25: ./summary-free.ts)
+ * Sprint:  05 (SDK); the scaffold of Sprints 14–15 (2026-10-13); 14 (lane L14B); 15 (lane L15); 23 to 29; 29b; 43; 44
  *
  * The context (the campaign a join points at; an opening's price exponent and terms) is what the screen read
  * through its RPC. Without it the summary still says everything the bytes hold, in raw units.
@@ -23,8 +23,11 @@ import {
 } from "../idl/generated/programs";
 import type { Campaign } from "../read/accounts";
 import { bytesToHex } from "../read/bytes";
+import type { Cluster } from "../read/clusters";
 import { NOT_BUILT, ReaderKind, VoidReason } from "../read/constants";
 import { formatUtc } from "../read/format";
+import { clusterProblem } from "./summary-cluster";
+import { describeFormats } from "./summary-formats";
 import { describeCreditOpening, describeHouseOpening } from "./summary-free";
 import { describeOpening, type OpeningTerms } from "./summary-open";
 import { describeRest, extrasOf } from "./summary-fornada";
@@ -49,6 +52,8 @@ export type SummaryContext = {
   priceExponent?: number;
   /** An opening or a sealed entry: the config's terms, shown when their version is the one the bytes bind. */
   terms?: OpeningTerms;
+  /** Sprint 44: the cluster the bytes go to, from configuration; without it only what both builds have is trusted. */
+  cluster?: Cluster;
 };
 
 /** `unitsAtMost` (Sprint 29): the USDC units a USDC move may take from the signer's token account. */
@@ -66,6 +71,9 @@ const ROLES: ReadonlyMap<string, readonly AccountRole[]> = new Map(
 function structureProblem(ix: Instruction, parsed: Parsed, ctx: SummaryContext, payer?: Address): string | null {
   const type = parsed.instructionType;
   if (NOT_BUILT.includes(B[type])) return `the program refuses ${B[type]} until it is built (InstructionNotBuilt)`;
+  // Sprint 44: the per-cluster list (./summary-cluster.ts): instructions, opening kinds and kind masks.
+  const off = clusterProblem(type, parsed.data as Record<string, any>, ctx.cluster);
+  if (off) return off;
   const signed = signedReasonProblem(type, parsed.data as { reason?: unknown; voidReason?: unknown });
   if (signed) return signed;
   const size = DATA_SIZE[type];
@@ -140,6 +148,8 @@ function describe(parsed: Parsed, ctx: SummaryContext, ix: Instruction): { text:
       return V.describeVoucherLoad(d, a);
     case B.VoucherReclaim:
       return V.describeVoucherReclaim(a);
+    case B.AdminSetFormats:
+      return describeFormats(d as never, a.admin.address, ix.data ? Uint8Array.from(ix.data) : new Uint8Array());
     case B.TeamVoidCampaign:
       return {
         text: `Void campaign ${a.campaign.address} (${VoidReason[d.reason]}), note hash ${bytesToHex(d.noteHash)}`,

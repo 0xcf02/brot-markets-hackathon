@@ -1,11 +1,13 @@
 /**
- * Purpose: rows 2 and 3 of TP 3.4.10 (and the epoch kinds' part of row 5) for each of the seven kinds:
+ * Purpose: rows 2 and 3 of TP 3.4.10 (and the epoch kinds' part of row 5) for each kind that opens:
  *          the metric account fits the kind and the target is neither met nor too close, refused with
  *          the program's errors in the program's order. Mirrors each reader's `validate_at_creation`
- *          (programs/brot-markets/src/readers/*.rs).
- * Version: 0.1.3 (Sprint 43: the eighth kind, `PoolPriceAverage`, in ./pool-price.ts; 0.1.2, the seventh,
- *          `CheckinMirror`; 0.1.1: the sixth, `DbcGraduated`, and its curve config)
- * Sprint:  05 (SDK); 43
+ *          (programs/brot-markets/src/readers/*.rs); kind 6, retired, and kinds 9 to 19, not built yet, are refused
+ *          (`ReaderKindNotOpen`) as `readers/mod.rs` refuses them.
+ * Version: 0.1.4 (Sprint 44: kind 6 retired, kinds 9 to 19 not built; 0.1.3, Sprint 43: the eighth kind,
+ *          `PoolPriceAverage`, in ./pool-price.ts; 0.1.2, the seventh, `CheckinMirror`; 0.1.1: the sixth,
+ *          `DbcGraduated`, and its curve config)
+ * Sprint:  05 (SDK); 43; 44
  */
 import { refuse } from "../errors";
 import { Direction, MIN_DISTANCE_BPS, PRICE_RULES, ReaderKind, WSOL_MINT } from "../constants";
@@ -21,7 +23,6 @@ import {
   postedWithin,
 } from "../chain/price-rules";
 import { readPriceUpdate } from "../chain/price-update";
-import { CHECKIN_MIRROR_MAX_LAG_SECONDS, readMirrorDay } from "../chain/checkin-mirror";
 import { validatePoolOpening, type PoolOpening } from "./pool-price";
 
 /** What a reader is handed at opening (`CreationContext`). */
@@ -74,9 +75,9 @@ export function validateKind(ctx: KindContext): number {
     case ReaderKind.DbcGraduated:
       validateGraduation(ctx);
       return 0;
+    // Sprint 44: retired (spec section 7.10); every build refuses it at its reader's step, whatever the switches say.
     case ReaderKind.CheckinMirror:
-      validateMirror(ctx);
-      return 0;
+      return refuse("ReaderKindNotOpen");
     case ReaderKind.PoolPriceAverage:
       if (ctx.pool === null) throw new RangeError("PoolPriceAverage needs its opening's pool context");
       validatePoolOpening({
@@ -89,7 +90,8 @@ export function validateKind(ctx: KindContext): number {
       });
       return 0;
     default:
-      return refuse("UnknownReaderKind");
+      // Kinds 9 to 19 (the devnet build's) have no reader until their sprints: `readers/expansion.rs` refuses them.
+      return refuse(ctx.kind >= 9 && ctx.kind <= 19 ? "ReaderKindNotOpen" : "UnknownReaderKind");
   }
 }
 
@@ -164,16 +166,4 @@ function validateGraduation(ctx: KindContext): void {
   if (curveGraduated(pool)) refuse("TargetAlreadyTouched");
   const missing = config.threshold - pool.quoteReserve;
   if (missing < minDistance(config.threshold, MIN_DISTANCE_BPS.dbc)) refuse("TargetTooClose");
-}
-
-/**
- * `checkin_mirror::validate_at_creation` (devnet only; the mainnet build refuses it with `ReaderKindNotOpen`, which a
- * devnet client never meets): the record and the day the deadline closes, a copy at most 15 minutes old, a target of
- * 1 to 65,535 people, still above the day's count.
- */
-function validateMirror(ctx: KindContext): void {
-  const day = readMirrorDay(ctx.metric.owner, ctx.metric.data, ctx.deadlineAt);
-  if (ctx.clock.unixTimestamp - day.observedUnix > CHECKIN_MIRROR_MAX_LAG_SECONDS) refuse("MirrorStale");
-  if (ctx.target < 1n || ctx.target > 65_535n) refuse("TargetUnreachable");
-  if (BigInt(day.count) >= ctx.target) refuse("TargetAlreadyTouched");
 }

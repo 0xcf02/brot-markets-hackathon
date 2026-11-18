@@ -13,7 +13,7 @@
 import { DEVNET_PRICE_CADENCE } from "@/lib/pyth-cadence";
 
 import { CREATOR_NOTICE, RAW_UNIT } from "../campaign-page/copy";
-import type { KindName } from "../campaign-page/proof";
+import type { OpenKindName } from "./kind-name";
 
 export const BOX = {
   kicker: "Any wallet, inside the rules",
@@ -66,26 +66,19 @@ export const WHAT = {
     pool: "A stake pool's SOL reaches a target at an epoch's start",
     stake: "A validator's stake reaches a target in an epoch",
     curve: "A Meteora launch curve fills and graduates",
-    checkins: "People check in at an event on one day",
     average: "A token's average price in its Raydium pool reaches a target",
     close: "A price is above or below a target at the deadline: up or down",
   },
 } as const;
 
 /** Each kind's account slot, the program that must own it, and the account named in a sentence of help. */
-export const KIND_WORDS: Record<KindName, { slot: string | null; owner: string; phrase: string; unit: string }> = {
+export const KIND_WORDS: Record<OpenKindName, { slot: string | null; owner: string; phrase: string; unit: string }> = {
   price: { slot: null, owner: "the price receiver", phrase: "price account", unit: "" },
   burn: { slot: "Token mint", owner: "the classic SPL Token program", phrase: "token mint", unit: RAW_UNIT.burn ?? "" },
   lock: { slot: "DAMM v2 pool", owner: "Meteora DAMM v2", phrase: "DAMM v2 pool", unit: RAW_UNIT.lock ?? "" },
   pool: { slot: "Stake pool", owner: "the SPL Stake Pool program", phrase: "stake pool", unit: "SOL" },
   stake: { slot: "Vote account", owner: "the Vote program", phrase: "vote account", unit: "SOL" },
   curve: { slot: "Meteora DBC pool", owner: "Meteora DBC", phrase: "DBC pool", unit: "SOL" },
-  checkins: {
-    slot: "Check-in record",
-    owner: "SPL Record, by Brot's mirror",
-    phrase: "check-in record",
-    unit: "people",
-  },
   average: { slot: "Raydium CPMM pool", owner: "Raydium CPMM", phrase: "Raydium pool", unit: "per token" },
   close: { slot: null, owner: "the price receiver", phrase: "price account", unit: "" },
 };
@@ -109,7 +102,6 @@ export const SLOTS = {
     pool: "Target (SOL in the pool)",
     stake: "Target (SOL staked)",
     curve: "Target (the curve's own threshold, in SOL)",
-    checkins: "Target (people who check in that day)",
     average: "Target (the token's average price, in SOL or in USDC, as its pool is quoted)",
     close: "Target (US$, at the deadline)",
   },
@@ -122,10 +114,9 @@ export const SLOTS = {
     stake: "SOL, with a dot for decimals: at most 4 of them. Commas only group thousands.",
     curve:
       "Not typed: a graduation campaign's target is the curve's threshold, read from the pool's config. The curve must be priced in SOL, graduate at 85 SOL or more, and have at least 10% still to raise.",
-    checkins: "A whole number of people, from 1 to 65,535, above today's count.",
     average: "A price per token, at least 10% away from both the pool's recent average and its price now.",
     close:
-      "The first price published at or after the deadline decides. The price now asks \"up or down?\"; any price above zero and within ten times the price now opens. Use a dot for decimals: at most 2, or 6 significant digits below US$1.",
+      'The first price published at or after the deadline decides. The price now asks "up or down?"; any price above zero and within ten times the price now opens. Use a dot for decimals: at most 2, or 6 significant digits below US$1.',
   },
   upOrDown: (price: string) => `Up or down: use the price now, US$${price}`,
   now: (value: string, below: boolean) => `Now ${value}; the target must be ${below ? "below" : "above"} it.`,
@@ -174,8 +165,6 @@ export const PREVIEW = {
       "Anyone can also delegate stake to this validator, and its stakers can take theirs away, before the measured epoch, and the prize you put in goes to the side that was right.",
     curve:
       "YES can be bought by anyone who pays the rest of the curve, and the prize you put in goes to the side that was right.",
-    checkins:
-      "Any approved attendee can check in, and on devnet Brot's mirror key writes the count the program reads, and the prize you put in goes to the side that was right.",
     average:
       "Anyone who keeps the pool's price past the target for more than half the window, with their own money in the pool, can move the average, and the prize you put in goes to the side that was right.",
   },

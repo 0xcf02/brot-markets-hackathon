@@ -3,7 +3,8 @@
  *          after the checks the program makes before it reads a field: the owner, the exact size, the
  *          type tag and the layout version; the filters that list one kind of them; and the config's terms an
  *          opening and a sealed entry read.
- * Version: 0.3.1 (Sprint 43: the pool window, `decodePoolWindow`; 0.3.0, Sprint 24: the terms of the tier an opening
+ * Version: 0.3.2 (Sprint 44: the loader's checks exported, `loaderChecked`, for the question expansion's five; 0.3.1,
+ *          Sprint 43: the pool window, `decodePoolWindow`; 0.3.0, Sprint 24: the terms of the tier an opening
  *          names, `tierTerms`; 0.2.1, Sprint 23: a layout version per type, the sealed entry's own floor and split,
  *          `origin`, the listing filters, `openedByTeam`)
  * Sprint:  05 (SDK); T9: the Codama client is the SDK's codec layer; 23 (v2 layouts); 24; 43
@@ -51,7 +52,8 @@ export { getCampaignDecoder, getEntryDecoder, getGlobalConfigDecoder, getJoinDec
 export type RawAccount = { readonly owner: Address | string; readonly data: Uint8Array };
 
 /** Why an account is not the program's account of the expected type. */
-export type AccountProblem = "WrongOwner" | "WrongLength" | "WrongTag" | "WrongLayoutVersion";
+/** Sprint 44: `BadBool`, a flag byte neither 0 nor 1 in the expansion's accounts (./accounts-questions.ts). */
+export type AccountProblem = "WrongOwner" | "WrongLength" | "WrongTag" | "WrongLayoutVersion" | "BadBool";
 
 /** The account fails the program's loader checks, in the program's order. */
 export class AccountRefused extends Error {
@@ -64,13 +66,15 @@ export class AccountRefused extends Error {
   }
 }
 
-function checked(account: RawAccount, kind: keyof typeof ACCOUNT_TAG): Uint8Array {
+/** The loader's four checks in its order; the bytes when they pass (./accounts-questions.ts uses it too). */
+export function loaderChecked(account: RawAccount, kind: keyof typeof ACCOUNT_TAG): Uint8Array {
   if (account.owner !== PROGRAM_ID) throw new AccountRefused("WrongOwner", kind);
   if (account.data.length !== ACCOUNT_LEN[kind]) throw new AccountRefused("WrongLength", kind);
   if (account.data[0] !== ACCOUNT_TAG[kind]) throw new AccountRefused("WrongTag", kind);
   if (account.data[1] !== LAYOUT_VERSION[kind]) throw new AccountRefused("WrongLayoutVersion", kind);
   return account.data;
 }
+const checked = loaderChecked;
 
 export const decodeGlobalConfig = (account: RawAccount): GlobalConfig =>
   getGlobalConfigDecoder().decode(checked(account, "globalConfig"));

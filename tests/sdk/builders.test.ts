@@ -36,6 +36,7 @@ import { escrowReleaseIx } from "../brot/escrow-kit";
 import { sdkPairs30 } from "../brot/codama-30";
 import { sdkPairs43 } from "../brot/codama-43";
 import { setUsdcIx } from "../brot/usdc-kit";
+import { FORMATS, formatsKit, UNSET } from "./formats-sample";
 
 const shape = (ix: Instruction) => ({
   program: ix.programAddress,
@@ -47,8 +48,8 @@ const shape = (ix: Instruction) => ({
  * `InstructionNotBuilt`, with no SDK builder until their sprints (`NOT_BUILT`). Each sprint deletes its own name when it
  * adds the builder and its pair below.
  */
-// Sprint 44: `AdminSetFormats` (78) is built in the program; its SDK builder comes with lane qw's pass.
-const NO_BUILDER_YET: readonly string[] = [...NOT_BUILT, "AdminSetFormats"];
+// Sprint 44: `AdminSetFormats` (78) has its builder since lane qw's pass (its pair below).
+const NO_BUILDER_YET: readonly string[] = NOT_BUILT;
 /** A campaign's `question` when it stores no marker. */
 const NO_QUESTION = address("11111111111111111111111111111111");
 const params = Object.fromEntries(
@@ -266,6 +267,11 @@ describe("sdk builders match the test kit", () => {
       ...(await sdkPairs30(who)),
       // Sprint 43: the pool window's track and close (tests/brot/codama-43.ts).
       ...(await sdkPairs43(who)),
+      // Sprint 44: the formats section (78), every field away from its default (./formats-sample.ts).
+      [
+        T.buildSetFormats({ admin: who, section: T.formatsSectionFrom(UNSET, FORMATS) }),
+        I.setFormatsIx(who, formatsKit()),
+      ],
     ];
     expect(NO_BUILDER_YET.filter((name) => !IDL.instructions.some((ix) => ix.name === name))).toEqual([]);
     expect(pairs.length).toBe(IDL.instructions.length - NO_BUILDER_YET.length);

@@ -4,8 +4,9 @@
  *          sponsored account, the supply at the target, the locked liquidity at the target, the measured
  *          epoch started, a DBC curve completed) and the proximity buffer of a price campaign. Mirrors
  *          programs/brot-markets/src/readers/*.rs `outcome_knowable` and instructions/entries/join_rules.rs.
- * Version: 0.1.1 (the sixth kind's lock: the curve's stage at 1 or later)
- * Sprint:  05 (SDK)
+ * Version: 0.1.2 (Sprint 44: kind 6, retired, and kinds 9 to 19, not built, refused as the program refuses them;
+ *          0.1.1: the sixth kind's lock: the curve's stage at 1 or later)
+ * Sprint:  05 (SDK); 44
  *
  * An unreadable metric account is a refusal with the reader's error, as at the join.
  */
@@ -15,7 +16,6 @@ import { Direction, PRICE_RULES, ReaderKind } from "./constants";
 import type { Campaign } from "./accounts";
 import { bytesToHex } from "./bytes";
 import { readLockedLiquidity, readMint } from "./chain/accounts";
-import { readMirrorDay } from "./chain/checkin-mirror";
 import { curveGraduated, readCurvePool } from "./chain/dbc";
 import { bandReachesTarget, minDistance, postedWithin, publishedWithin } from "./chain/price-rules";
 import { readPriceUpdate, type PriceReading } from "./chain/price-update";
@@ -57,12 +57,12 @@ export function outcomeKnowable(campaign: Campaign, metric: FetchedAccount, chai
     // Catalogue V3: the price that decides is published after the deadline, and entries close before it.
     case ReaderKind.PriceAtClose:
       return false;
-    case ReaderKind.CheckinMirror: {
-      const day = readMirrorDay(metric.owner, metric.data, campaign.deadlineAt);
-      return BigInt(day.count) >= campaign.target || day.observedUnix >= campaign.deadlineAt;
-    }
+    // Sprint 44: kind 6 is retired (spec section 7.10) and kinds 9 to 19 have no reader yet: the program's join lock
+    // refuses them (`readers/mod.rs`, `readers/expansion.rs`), so every join of them is refused the same way.
+    case ReaderKind.CheckinMirror:
+      return refuse("ReaderKindNotOpen");
     default:
-      return refuse("BadAccountData");
+      return refuse(campaign.kind >= 9 && campaign.kind <= 19 ? "ReaderKindNotOpen" : "BadAccountData");
   }
 }
 

@@ -3,9 +3,9 @@
  *          sections 5.1, 5.4, 5.9, 5.11 and 5.12) for the preview: from the arguments, the config, the chain's clock
  *          and the accounts the opening reads, the first refusal the program would return, in its order, with its
  *          error and row; or what the opening will store and charge. The program decides (A-10).
- * Version: 0.4.0 (Sprint 37b: V1's currency and co-creator, ./open-v1.ts; 0.3.1, 2026-10-26: the admin refused; 0.3.0,
- *          Sprint 25: a team key refused, and `Tier.None` with it; 0.2.0, Sprint 24: the tier, the marker)
- * Sprint:  05 (SDK); 24; 25; 37b
+ * Version: 0.4.1 (Sprint 44: the cluster by `clusterFromName`; 0.4.0, Sprint 37b: V1's currency and co-creator; 0.3.1,
+ *          2026-10-26: the admin refused; 0.3.0, Sprint 25: a team key refused, and `Tier.None`; 0.2.0, Sprint 24)
+ * Sprint:  05 (SDK); 24; 25; 37b; 44
  *
  * Order, as programs/brot-markets/src/instructions/campaigns/open_campaign.rs runs it: the argument sizes (row 9);
  * row 1's byte; the canonical arguments and the feed list; the tier byte and the currency byte; the config: no team
@@ -52,10 +52,9 @@ import { validateKind } from "./kinds";
 import { absent, requireCreatable, requireNewQuestion, type AccountShape } from "./open-accounts";
 import { checkV1Opening, chargeUnits, minEntryUnits, openingCurrency } from "./open-v1";
 import { rowOf } from "./rows";
-import type { FeedCluster } from "../feeds";
+import { clusterFromName, type Cluster } from "../clusters";
 
 export type { OpenArgs } from "./open-rules";
-
 export type { AccountShape } from "./open-accounts";
 
 export type OpenCampaignCheckInput = {
@@ -76,8 +75,8 @@ export type OpenCampaignCheckInput = {
   vaultAccount: AccountShape;
   /** The question marker's PDA as it stands now (section 5.9): an existing marker is a duplicate question. */
   questionAccount: AccountShape;
-  /** The build of the target cluster: its feed list and its floor on a curve's threshold (85 SOL; 1 SOL in a drill). */
-  build?: { feeds?: FeedCluster; dbcMinGraduationLamports?: bigint };
+  /** The target build, devnet's when absent (`clusterFromName`): its feeds, its kinds, its curve floor (85 SOL). */
+  build?: { feeds?: Cluster; dbcMinGraduationLamports?: bigint };
   epochSchedule?: EpochSchedule;
   /** `StakeAtLeast` only: the vote account's stake in the current epoch. */
   voteStake?: bigint | null;
@@ -111,9 +110,10 @@ export type OpenCampaignCheck =
 async function check(input: OpenCampaignCheckInput): Promise<Extract<OpenCampaignCheck, { ok: true }>> {
   const { args, config, clock } = input;
   const build = input.build ?? {};
+  const cluster = clusterFromName(build.feeds);
   checkArgumentSizes(args);
-  const kind = openingKind(args.kind);
-  const direction = canonicalArguments(kind, args, build.feeds ?? "devnet");
+  const kind = openingKind(args.kind, cluster);
+  const direction = canonicalArguments(kind, args, cluster);
   const tier = openingTier(args.tier);
   const currency = openingCurrency(args.currency);
   if (config === null) return refuse("WrongOwner");
@@ -147,7 +147,7 @@ async function check(input: OpenCampaignCheckInput): Promise<Extract<OpenCampaig
     curveConfig:
       input.curveConfigAddress === undefined ? null : (input.curveConfig ?? absent(input.curveConfigAddress)),
     dbcMinGraduationLamports: build.dbcMinGraduationLamports ?? DBC_MIN_GRADUATION_LAMPORTS.real,
-    mainnetBuild: (build.feeds ?? "devnet") === "mainnet",
+    mainnetBuild: cluster === "mainnet",
     pool:
       kind === ReaderKind.PoolPriceAverage
         ? {
@@ -156,7 +156,7 @@ async function check(input: OpenCampaignCheckInput): Promise<Extract<OpenCampaig
             solUsd: () => readSolUsdPrice(input.solUsd ?? absent(SOL_USD_ACCOUNT), clock, config.params),
             usdcMint: config.usdcMint === SYSTEM_PROGRAM_ID ? null : config.usdcMint,
             entriesCloseAt: closeAt,
-            mainnetBuild: (build.feeds ?? "devnet") === "mainnet",
+            mainnetBuild: cluster === "mainnet",
           }
         : null,
   });

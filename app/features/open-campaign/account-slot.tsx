@@ -16,14 +16,14 @@ import { Button } from "@/components/ui/button";
 import { shortAddress } from "@/lib/brot";
 import { explorerAddress } from "@/lib/config";
 import { KIND_NAME } from "../campaign-page/copy";
-import type { KindName } from "../campaign-page/proof";
+import type { OpenKindName } from "./kind-name";
 import { ACCOUNT, KIND_WORDS } from "./copy";
 import { refusalCopy } from "./copy-refusals";
 import { templateOf } from "./kinds";
 import type { KnownName } from "./names";
 import type { SlotRead } from "./preview";
 
-function State({ kind, text, read, names }: { kind: KindName; text: string; read: SlotRead; names: KnownName[] }) {
+function State({ kind, text, read, names }: { kind: OpenKindName; text: string; read: SlotRead; names: KnownName[] }) {
   const t = templateOf(kind);
   if (!text) return <p className="text-xs text-muted">{ACCOUNT.help}</p>;
   if (!isAddress(text)) return <p className="text-xs text-muted">{ACCOUNT.notAddress}</p>;
@@ -92,7 +92,7 @@ export function AccountSlot({
   onChange,
   onCheckAgain,
 }: {
-  kind: KindName;
+  kind: OpenKindName;
   value: string;
   read: SlotRead;
   names: KnownName[];

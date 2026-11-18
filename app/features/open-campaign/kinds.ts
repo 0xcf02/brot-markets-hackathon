@@ -1,5 +1,5 @@
 /**
- * Purpose: the seven templates of the creation box (D-k; P1 §4.2; TP §3.4.10 row 1), one per kind: its reader kind, the
+ * Purpose: the eight templates of the creation box (D-k; P1 §4.2; TP §3.4.10 row 1), one per kind: its reader kind, the
  *          template id a link may name, what the account slot is, the program that must own it, the target's unit, and
  *          what the kind waits for while it is switched off. Since Sprint 24 the config's `kinds_enabled` decides at
  *          run time which kinds open (V5-PROGRAM-SPEC section 5.12): `StakeAtLeast` stays off until its devnet YES,
@@ -11,7 +11,7 @@
  */
 import { creatorCanControl, ReaderKind } from "@brot/sdk/read";
 
-import type { KindName } from "../campaign-page/proof";
+import type { OpenKindName } from "./kind-name";
 import { KIND_WORDS, WHAT } from "./copy";
 
 /**
@@ -21,7 +21,7 @@ import { KIND_WORDS, WHAT } from "./copy";
 export type TargetUnit = "usd" | "raw" | "sol" | "quote";
 
 export type Template = {
-  kind: KindName;
+  kind: OpenKindName;
   readerKind: ReaderKind;
   /** The id a prefill link names (`?t=`); never stored, never sent. */
   id: string;
@@ -122,7 +122,7 @@ export const TEMPLATES: readonly Template[] = [
     words: ["close", "closes", "closing", "up", "down", "settle", "settles", "end", "ends", "flash", "minutes", "hour"],
   },
   {
-    // Sprint 43: a token's average price in its Raydium CPMM pool; compiled out of the mainnet build until audited.
+    // Sprint 43: a token's average price in its Raydium CPMM pool; on mainnet its switch stays off until its audit.
     kind: "average",
     readerKind: ReaderKind.PoolPriceAverage,
     id: "pool-average",
@@ -156,9 +156,9 @@ export const opensText = (t: Template, kindsEnabled: number | null): string =>
     off: WHAT.opensOff,
   })[opensIn(t, kindsEnabled)];
 
-export const templateOf = (kind: KindName): Template => TEMPLATES.find((t) => t.kind === kind) as Template;
+export const templateOf = (kind: OpenKindName): Template => TEMPLATES.find((t) => t.kind === kind) as Template;
 export const templateById = (id: string | null | undefined): Template | null =>
   TEMPLATES.find((t) => t.id === id) ?? null;
 
 /** Every kind but price: whoever opened can push the number (BR-26, BP-14), a curve's by paying the rest of it. */
-export const creatorCanPush = (kind: KindName): boolean => creatorCanControl(templateOf(kind).readerKind);
+export const creatorCanPush = (kind: OpenKindName): boolean => creatorCanControl(templateOf(kind).readerKind);

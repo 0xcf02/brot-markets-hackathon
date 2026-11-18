@@ -11,10 +11,10 @@
  *          the house opener and the voucher authority three different keys, none a team key nor the admin, the admin no
  *          team key (6252 `RoleOverlap`, the program's check, mirrored so a proposal the program would refuse is never
  *          prepared). The program decides in the end; these rules only keep the panel from preparing what it refuses.
- * Version: 0.1.0
- * Sprint:  33 (the team panel for v5)
+ * Version: 0.1.1 (Sprint 44: the cluster by the SDK's one mapper, `clusterFromName`)
+ * Sprint:  33 (the team panel for v5); 44
  */
-import type { GlobalConfig } from "@brot/sdk/read";
+import { clusterFromName, type GlobalConfig } from "@brot/sdk/read";
 
 export type Act = "credits" | "voucherLoad" | "houseOpen" | "houseCancel" | "adminSetter" | "reclaim";
 export type Cluster = "mainnet" | "devnet" | "local";
@@ -26,9 +26,11 @@ export type Signing = { by: "wallet"; signers: readonly string[] } | { by: "prop
 const named = (a: string) => a !== ZERO;
 const teamOf = (c: GlobalConfig) => c.team.slice(0, c.teamLen).map(String);
 
-/** The cluster the site runs on, by its `NEXT_PUBLIC_CLUSTER`. */
-export const clusterOf = (raw: string): Cluster =>
-  raw === "mainnet-beta" || raw === "mainnet" ? "mainnet" : raw === "devnet" ? "devnet" : "local";
+/**
+ * The cluster the site runs on, by its `NEXT_PUBLIC_CLUSTER`, through the SDK's one mapper (`clusterFromName`, Sprint 44):
+ * "mainnet" or "mainnet-beta" is mainnet, "devnet" or a missing name devnet, any other name throws.
+ */
+export const clusterOf = (raw: string | undefined): Cluster => clusterFromName(raw);
 
 /** How `act` is signed on `cluster` under `config`. */
 export function signingOf(act: Act, config: GlobalConfig, cluster: Cluster): Signing {

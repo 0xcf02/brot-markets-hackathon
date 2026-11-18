@@ -3,9 +3,9 @@
  *          the SDK, the site, the app and the preview: what a creator may choose, per kind, as JSON-safe
  *          strings, and its conversion to the SDK's `OpenArgs`. No field carries text (D-j); the fees,
  *          the share, the price and the template are the program's, never the input's.
- * Version: 0.2.1 (Sprint 43: the pool-price kind's pool, direction and Q32.32 target; 0.2.0, Sprint 24: the tier in
- *          place of the US$; 0.1.1, the sixth kind's pool and threshold)
- * Sprint:  05 (SDK); the read API's schemas join in Sprint 08; 24; 43
+ * Version: 0.2.2 (Sprint 44: kind 6 retired, no input opens it; 0.2.1, Sprint 43: the pool-price kind's pool, direction
+ *          and Q32.32 target; 0.2.0, Sprint 24: the tier in place of the US$; 0.1.1, the sixth kind's pool and threshold)
+ * Sprint:  05 (SDK); the read API's schemas join in Sprint 08; 24; 43; 44
  *
  * Its own entry point, `@brot/sdk/schemas`, so `read` and `tx` stay free of zod: zod 4's ESM build uses
  * `export * as`, which React Native 0.87.1's Babel preset does not transform (Expo's preset does, through
@@ -86,8 +86,7 @@ export const OpenCampaignParams = z.discriminatedUnion("kind", [
     })
     .strict(),
   z.object({ kind: z.literal("DbcGraduated"), pool: Base58, deadlineAt: UnixSeconds }).strict(),
-  /** The check-in mirror (devnet only): the record, the end of the day asked about, a count of people. */
-  z.object({ kind: z.literal("CheckinMirror"), record: Base58, target: I128String, deadlineAt: UnixSeconds }).strict(),
+  // Kind 6, the check-in mirror, is retired (QUESTION-FORMATS-SPEC section 7.10, Sprint 44): no input opens it.
   /**
    * Sprint 43 (devnet only): a token's average price in its Raydium CPMM pool, at or above (or below) a target in the
    * pool record's own units, Q32.32 quote atoms per token atom, never negative.
@@ -133,9 +132,7 @@ export function toOpenArgs(input: OpenCampaignInput, expectedParamsVersion: numb
         ? p.pool
         : p.kind === "StakeAtLeast"
           ? p.voteAccount
-          : p.kind === "CheckinMirror"
-            ? p.record
-            : null;
+          : null;
   if (p.kind === "DbcGraduated" && curveThreshold === undefined) {
     throw new RangeError("DbcGraduated takes the curve's threshold as its target");
   }

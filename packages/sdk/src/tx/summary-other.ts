@@ -14,6 +14,7 @@ import { BrotMarketsInstruction as B } from "../idl/generated/programs";
 import { ACCOUNT_LEN, Origin } from "../read/constants";
 import { formatSol, formatUtc } from "../read/format";
 import type { Campaign } from "../read/accounts";
+import type { Cluster } from "../read/clusters";
 import {
   fornadaLimitsText,
   kindParamsText,
@@ -32,6 +33,8 @@ export { paramsText } from "./summary-config";
 
 /** The part of the summary's context these instructions read (`SummaryContext`, ./summary-brot.ts). */
 type OtherContext = {
+  /** Sprint 44: the cluster the bytes go to, for the kind masks' words (read/clusters.ts). */
+  cluster?: Cluster;
   campaigns?: ReadonlyMap<string, Campaign>;
   contestsOpenedEarlier?: ReadonlySet<string>;
   linkRent?: bigint;
@@ -77,7 +80,7 @@ export function describeOther(type: B, a: Slots, d: Record<string, any>, ctx: Ot
   const stored = campaign === undefined ? undefined : ctx.campaigns?.get(campaign);
   switch (type) {
     case B.AdminInitializeConfig:
-      return `Initialise the program's config and fee vault: admin ${d.admin}, fee recipient ${d.feeRecipient}; ${paramsText(d.params)}; tiers: ${tiersText(d.tiers)}; schedule: ${scheduleText(d.schedule)}; limits: ${limitsText(d.limits)}; switches: ${switchesText(d.switches)}; no role and no kind parameter (the upgrade authority pays both rents)`;
+      return `Initialise the program's config and fee vault: admin ${d.admin}, fee recipient ${d.feeRecipient}; ${paramsText(d.params)}; tiers: ${tiersText(d.tiers)}; schedule: ${scheduleText(d.schedule)}; limits: ${limitsText(d.limits, ctx.cluster)}; switches: ${switchesText(d.switches, ctx.cluster)}; no role and no kind parameter (the upgrade authority pays both rents)`;
     case B.AdminSetTeam:
       return `Set the team keys to ${teamText(d.teamLen, d.team)}`;
     case B.AdminSetCreationParams:
@@ -87,11 +90,11 @@ export function describeOther(type: B, a: Slots, d: Record<string, any>, ctx: Ot
     case B.AdminSetSchedule:
       return `Replace the schedule for future campaigns with: ${scheduleText(d.scheduleParams)}`;
     case B.AdminSetLimits:
-      return `Replace the limits with: ${limitsText(d.limits)}; the Fornada's: ${fornadaLimitsText(d.fornada)}`;
+      return `Replace the limits with: ${limitsText(d.limits, ctx.cluster)}; the Fornada's: ${fornadaLimitsText(d.fornada)}`;
     case B.AdminSetRoles:
       return `Replace the roles with: ${rolesText(d.roleKeys)}`;
     case B.AdminSetSwitches:
-      return `Replace the switches with: ${switchesText(d.switches)}`;
+      return `Replace the switches with: ${switchesText(d.switches, ctx.cluster)}`;
     case B.AdminSetKindParams:
       return `Replace the kind parameters with: ${kindParamsText(d.kindParams)}`;
     case B.AdminSetFeeRecipient:

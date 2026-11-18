@@ -13,7 +13,7 @@
 import { isAddress } from "@solana/kit";
 import { feedLabel, feedsOf } from "@brot/sdk/read";
 
-import type { KindName } from "../campaign-page/proof";
+import type { OpenKindName } from "./kind-name";
 import { EMPTY_DRAFT, type Draft } from "./draft";
 import { templateById } from "./kinds";
 import { FEED_CLUSTER } from "./reads";
@@ -33,7 +33,7 @@ export const PREFILL_KEYS = ["t", "template", "kind", "feed", "dir", "target", "
 export const LINK_DAYS = { min: 1, max: 9_999 } as const;
 export const linkDays = (n: number) => Math.min(LINK_DAYS.max, Math.max(LINK_DAYS.min, n));
 
-const KINDS: readonly KindName[] = ["price", "burn", "lock", "pool", "stake", "curve", "average", "close"];
+const KINDS: readonly OpenKindName[] = ["price", "burn", "lock", "pool", "stake", "curve", "average", "close"];
 const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value)?.trim();
 
 /** A listed feed by its symbol ("BTC/USD", "btc") or its hex id, or `null`. */
@@ -50,7 +50,7 @@ export function feedFromLink(text: string | undefined): string | null {
 export function prefillOf(query: Query): Prefilled {
   const fromLink = PREFILL_KEYS.some((key) => one(query[key]) !== undefined && one(query[key]) !== "");
   const template = templateById(one(query.t) ?? one(query.template));
-  const kindParam = one(query.kind) as KindName | undefined;
+  const kindParam = one(query.kind) as OpenKindName | undefined;
   const kind = template?.kind ?? (kindParam && KINDS.includes(kindParam) ? kindParam : EMPTY_DRAFT.kind);
   const draft: Draft = { ...EMPTY_DRAFT, kind };
   if (isFeedKind(kind)) draft.feedHex = feedFromLink(one(query.feed));
