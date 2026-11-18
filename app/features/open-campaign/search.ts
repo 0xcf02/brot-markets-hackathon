@@ -15,13 +15,13 @@
  *          duration, "k", prices)
  * Sprint:  19 (site: open a campaign), in the UI overhaul; the sixth kind's site; 34; the question catalogue
  */
-import type { KindName } from "../campaign-page/proof";
+import type { OpenKindName } from "./kind-name";
 import { TEMPLATES } from "./kinds";
 import type { KnownName } from "./names";
 import { durationIn, numberIn, percentIn, plainPrice } from "./query-parts";
 
 export type Suggestion = {
-  kind: KindName;
+  kind: OpenKindName;
   feedHex?: string;
   feedSymbol?: string;
   account?: string;
@@ -130,7 +130,7 @@ export function search(query: string, sources: SearchSources, limit = 12): Searc
   // A percent names the target from the price: no other number in the query is one.
   const target = pct === undefined ? numberIn(rest) : undefined;
   /** The query's number as a kind's target: a curve's is its threshold, never typed. */
-  const kindTarget = (kind: KindName) => (kind === "curve" ? undefined : target);
+  const kindTarget = (kind: OpenKindName) => (kind === "curve" ? undefined : target);
   const words = rest.split(/[^a-z0-9$]+/).filter((w) => w.length > 1 && !/^\d/.test(w) && !STOP.includes(w));
   const said: Direction | undefined =
     sign === "-" || words.some((w) => BELOW.includes(w))

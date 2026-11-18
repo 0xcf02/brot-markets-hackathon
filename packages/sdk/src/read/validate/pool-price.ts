@@ -4,8 +4,8 @@
  *          mint and vaults, its liquidity in US$, its age, a record reaching back ten minutes, the target far enough
  *          from the recent average and the spot, and the window long enough. Mirrors
  *          programs/brot-markets/src/readers/pool_price/{opening,prices}.rs. Returns the gap cap the campaign keeps.
- * Version: 0.1.0
- * Sprint:  43 (the pool-price kind)
+ * Version: 0.1.1 (Sprint 44's fix round: no build refusal on mainnet since T-3b; the owner gate stays)
+ * Sprint:  43 (the pool-price kind); 44
  */
 import { refuse } from "../errors";
 import { Direction } from "../constants";
@@ -37,6 +37,7 @@ export type PoolOpening = {
   now: bigint;
   entriesCloseAt: bigint;
   deadlineAt: bigint;
+  /** The mainnet build: only Raydium's mainnet CPMM program owns a pool it reads (`pool.rs`, `cfg!(feature = "mainnet")`). */
   mainnetBuild: boolean;
 };
 
@@ -92,7 +93,8 @@ export function poolTargetFarEnough(target: bigint, direction: Direction, spot: 
 
 /** Checks 1 to 9 in order; the gap cap the campaign keeps as `max_age`. */
 export function validatePoolOpening(o: PoolOpening): bigint {
-  if (o.mainnetBuild) refuse("ReaderKindNotOpen");
+  // Sprint 44: T-3b removed the program's `POOL_PRICE_OPENS`; the mainnet build opens kind 7 (its switch decides), and
+  // what it still gates is the pool's owner (`pool.rs`: Raydium's devnet program only off mainnet), as below.
   const p = params(o.kindParams);
   const pool = readCpmmPool(o.pool.owner, o.pool.data, o.mainnetBuild);
   if (!swapsEnabled(pool) || pool.openTime > o.now) refuse("PoolNotTrading");

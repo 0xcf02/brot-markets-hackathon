@@ -146,8 +146,11 @@ describe("powers table", () => {
       "pool_window/track_pool_window": "Resolve, settle and pay",
       "pool_window/close_pool_window": "Resolve, settle and pay",
       "pool_window/window_state": null,
-      // Sprint 44: the formats section's setter, the admin's alone, for questions opened after; its devnet
-      // `ConfigChanged` snapshot and the expansion's argument layouts are helpers.
+      // Sprint 44: the formats section's setter, the admin's alone, for questions opened after, filed as Sprint 23's six
+      // section setters are (lane qw confirmed it against the page: the admin, future openings only, bounds in code);
+      // the page's "next version" section names its two money powers since lane qw's fix round (the pot fee cap, 1%
+      // to 5%, and the Pyth-failure switch). Its devnet `ConfigChanged` snapshot and the expansion's argument layouts
+      // are helpers.
       "admin/set_formats": "Change the creation parameters",
       "admin/formats_event": null,
       "cakes/arguments": null,

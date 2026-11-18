@@ -5,7 +5,8 @@
  *          10% opening fee goes. A house-failure void refunds the fee, entries or none (Sprint 35's fix round, F-02):
  *          the summary states the branch the program will take when it knows the campaign, and the rule when it
  *          does not (review fix F6). A re-read names a proof only when one is offered (F9).
- * Version: 0.3.3 (Sprint 43: the pool-price kind's two silences refused as signed reasons, `PoolTooQuiet` a house
+ * Version: 0.3.4 (Sprint 44: `ExponentChanged` refused as a signed reason; 0.3.3, Sprint 43: the pool-price kind's two
+ *          silences refused as signed reasons, `PoolTooQuiet` a house
  *          failure; 0.3.2, Sprint 35's fix round: a house-failure void refunds the fee with no entry too; 0.3.1, Sprint 23's
  *          scaffold review: `CreatorCancelled` refused as a signed reason; 0.3.0, the act from the signed byte, the
  *          second review's S1; D2: stage 1's 24 hours and the escalation)
@@ -23,11 +24,15 @@ import { TEAM_VOID_REASONS } from "./decide-contest";
 
 type Slots = Record<string, { address: string }>;
 
-/** The reasons only the program records, never a signer: the creator's cancel, and Sprint 43's two pool silences. */
+/**
+ * The reasons only the program records, never a signer: the creator's cancel, Sprint 43's two pool silences, and
+ * Sprint 44's `ExponentChanged` (9: the devnet build refuses it from a signer, the mainnet build has no reason 9).
+ */
 const UNSIGNABLE: readonly VoidReason[] = [
   VoidReason.CreatorCancelled,
   VoidReason.PoolTooQuiet,
   VoidReason.PoolSwapsDisabled,
+  VoidReason.ExponentChanged,
 ];
 
 /**

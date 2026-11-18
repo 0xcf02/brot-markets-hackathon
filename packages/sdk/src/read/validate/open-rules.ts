@@ -4,12 +4,14 @@
  *          list and the tier byte; and the rules on the config: the kind's switch and a paid tier the table offers
  *          (`Tier.None` for nobody since Sprint 25). Mirrors programs/brot-markets/src/instructions/campaigns/
  *          open_campaign/rules.rs and checks/opening.rs.
- * Version: 0.3.1 (Sprint 43: the pool-price kind's direction; 0.3.0, Sprint 25: `Tier.None` refused to every signer, a team key refused before it; 0.2.0, Sprint 24: the
+ * Version: 0.3.2 (Sprint 44: row 1 by the cluster's list of kinds; 0.3.1, Sprint 43: the pool-price kind's direction;
+ *          0.3.0, Sprint 25: `Tier.None` refused to every signer, a team key refused before it; 0.2.0, Sprint 24: the
  *          tier argument; the kinds switched at run time, `kinds_enabled`)
- * Sprint:  05 (SDK); 24; 25; 43
+ * Sprint:  05 (SDK); 24; 25; 43; 44
  */
 import { refuse } from "../errors";
 import { allZero, bytesToHex } from "../bytes";
+import { clusterKnowsKind, type Cluster } from "../clusters";
 import { Direction, ReaderKind, Tier } from "../constants";
 import { feedsOf, type FeedCluster } from "../feeds";
 import { I128_MAX, I128_MIN, I64_MAX, I64_MIN, U64_MAX } from "../math/integers";
@@ -58,9 +60,13 @@ export function checkArgumentSizes(args: OpenArgs): void {
   if (!fits) refuse("BadInstructionData");
 }
 
-/** Row 1's byte (`opening_kind`): a reader's byte (`UnknownReaderKind`), in every build, the mainnet one included. */
-export function openingKind(byte: number): ReaderKind {
-  if (!(byte in ReaderKind) || typeof ReaderKind[byte] !== "string") refuse("UnknownReaderKind");
+/**
+ * Row 1's byte (`opening_kind`): a byte the cluster's build names in `ReaderKind` (`UnknownReaderKind`). Since Sprint 44
+ * the builds differ (../clusters.ts): devnet's names kinds 0 to 19, mainnet's 0 to 8. A named kind that does not open
+ * (kind 6, retired; kinds 9 to 19 before their readers) passes here and is refused at its reader's step.
+ */
+export function openingKind(byte: number, cluster: Cluster): ReaderKind {
+  if (!clusterKnowsKind(cluster, byte)) refuse("UnknownReaderKind");
   return byte as ReaderKind;
 }
 

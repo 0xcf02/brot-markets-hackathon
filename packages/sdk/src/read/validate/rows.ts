@@ -1,8 +1,9 @@
 /**
  * Purpose: which row of the opening's checks (TP 3.4.10) each refusal belongs to, so a preview can say
  *          "row 7: the price moved past your maximum" next to the program's own message.
- * Version: 0.1.1 (Sprint 24: the tier, the run-time schedule rule and the duplicate question; 6053 retired)
- * Sprint:  05 (SDK); 24
+ * Version: 0.1.2 (Sprint 44: the retired check-in mirror's three refusals out; 0.1.1, Sprint 24: the tier, the
+ *          run-time schedule rule and the duplicate question; 6053 retired)
+ * Sprint:  05 (SDK); 24; 44
  *
  * Errors the readers share across kinds (owner, layout, feed) are rows 2 and 4 of the metric account;
  * the SOL/USD slot's are row 7's own codes (Sprint 02 review). An error not listed has no row.
@@ -25,9 +26,7 @@ const ROWS: Partial<Record<BrotErrorName, number>> = {
   TargetTooClose: 3,
   TargetUnreachable: 3,
   TargetNotThreshold: 3,
-  MirrorAuthorityMismatch: 2,
-  MirrorStale: 2,
-  DeadlineNotDayEnd: 5,
+  // Sprint 44: kind 6's three (6285 to 6287) stay numbered, but no opening returns them since its reader went.
   FeedNotOnList: 4,
   PriceNotFullyVerified: 4,
   PriceWrongFeed: 4,

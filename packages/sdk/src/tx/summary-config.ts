@@ -2,7 +2,8 @@
  * Purpose: what the summary says for the config's sections (Sprint 23, V5-PROGRAM-SPEC section 3.2): every value an
  *          admin signs in `admin_initialize_config`, `admin_set_creation_params` and the six section setters, in words,
  *          so the admin sees the whole section the call replaces.
- * Version: 0.0.6 (Sprint 43: the eighth kind's name; the kind parameters' words in ./summary-kind-params.ts;
+ * Version: 0.0.7 (Sprint 44: the kinds by `ReaderKind`'s names, the devnet build's and the retired one said; 0.0.6,
+ *          Sprint 43: the eighth kind's name; the kind parameters' words in ./summary-kind-params.ts;
  *          0.0.5, 2026-10-26: what Sprint 25 made act, and `max_open_campaigns` an alert threshold, no limit;
  *          0.0.4, Sprint 24: the tiers, the schedule, the switches and the minimum entry in US$ are read by every
  *          opening; 0.0.3, Sprint 23's scaffold: the credits ceiling, and the features by name)
@@ -16,7 +17,8 @@
  * value acts that does not, or that one does not act that does.
  */
 import { bytesToHex, type Bytes } from "../read/bytes";
-import { FEATURES, SECTION_LIMITS } from "../read/constants";
+import { clusterKnowsKind, clusterReadsKind, RETIRED_KINDS, type Cluster } from "../read/clusters";
+import { FEATURES, ReaderKind, SECTION_LIMITS } from "../read/constants";
 import { formatBps, formatSol } from "../read/format";
 
 type Params = {
@@ -69,24 +71,24 @@ type Switches = { kindsEnabled: number; featuresEnabled: number };
 
 const ZERO = "11111111111111111111111111111111";
 const TIER_NAMES = ["Loaf", "Batch", "Bakery", "a fourth tier"];
-/** `ReaderKind`'s names, by byte (enums.rs). */
-const KINDS = [
-  "PriceTouch",
-  "SupplyAtMost",
-  "DammV2LockedAtLeast",
-  "StakePoolTvlAtLeast",
-  "StakeAtLeast",
-  "DbcGraduated",
-  "CheckinMirror",
-  "PoolPriceAverage",
-  "PriceAtClose",
-];
 
-/** The kinds of a bitmask, one bit per `ReaderKind`, and any bit past them by number, which the program refuses. */
-function kindsText(mask: number): string {
+/**
+ * The kinds of a bitmask, one bit per `ReaderKind` (enums/kind.rs), by name. Sprint 44: the builds differ
+ * (read/clusters.ts), so a bit only the devnet build accepts says so, the retired kind says no build opens it, and a
+ * bit past every kind is named by number, which the program refuses.
+ */
+function kindsText(mask: number, cluster?: Cluster): string {
   const names: string[] = [];
   for (let bit = 0; bit < 32; bit++) {
-    if ((mask >>> bit) & 1) names.push(KINDS[bit] ?? `kind ${bit} (no such kind: the program refuses it)`);
+    if (!((mask >>> bit) & 1)) continue;
+    const name = ReaderKind[bit] as string | undefined;
+    if (name === undefined) names.push(`kind ${bit} (no such kind: the program refuses it)`);
+    else if (RETIRED_KINDS.includes(bit)) names.push(`${name} (retired: no build opens it)`);
+    else if (cluster === "devnet" && !clusterReadsKind("devnet", bit))
+      names.push(`${name} (no reader in this build yet: it does not open)`);
+    else if (cluster !== "devnet" && !clusterKnowsKind("mainnet", bit))
+      names.push(`${name} (the devnet build's: the mainnet program refuses it)`);
+    else names.push(name);
   }
   return names.length === 0 ? "none" : names.join(", ");
 }
@@ -137,13 +139,13 @@ export function scheduleText(s: Schedule): string {
 }
 
 /** The limits section: the house share and kinds and the credits ceiling act since Sprint 25; the rest from 26 to 28. */
-export function limitsText(l: Limits): string {
+export function limitsText(l: Limits, cluster?: Cluster): string {
   return [
     `sponsor prizes US$${l.sponsorMinUsd} to US$${l.sponsorMaxUsd}, at most ${l.maxSponsors} a campaign`,
     `seeder entries US$${l.seederMinUsd} to US$${l.seederMaxUsd}, in the first ${formatBps(l.seederWindowBps)} of the entry window`,
     `Turbo ${formatBps(l.turboSurchargeBps)} on top, Brot's part ${formatBps(l.turboFeeBps)} of the losing side's Turbo`,
     `vouchers valid ${l.voucherValiditySecs} s`,
-    `house campaigns' share ${formatBps(l.houseShareBps)}, in ${kindsText(l.houseKinds)}`,
+    `house campaigns' share ${formatBps(l.houseShareBps)}, in ${kindsText(l.houseKinds, cluster)}`,
     `at most ${l.creditsMax.map((max, i) => `${max} ${TIER_NAMES[i]}`).join(", ")} credits a record`,
     "the house share, the house kinds and the credits ceiling act; the sponsor, seeder, Turbo and voucher limits are" +
       " read by nothing until Sprints 26 to 28",
@@ -185,8 +187,8 @@ function featuresText(mask: number): string {
 }
 
 /** The switches: the kinds read by every opening after it; CREDITS and HOUSE by their instructions since Sprint 25. */
-export function switchesText(s: Switches): string {
-  return `kinds that may open: ${kindsText(s.kindsEnabled)}, read by every opening after it; features on: ${featuresText(s.featuresEnabled)}; CREDITS and HOUSE act, the others with their instructions`;
+export function switchesText(s: Switches, cluster?: Cluster): string {
+  return `kinds that may open: ${kindsText(s.kindsEnabled, cluster)}, read by every opening after it; features on: ${featuresText(s.featuresEnabled)}; CREDITS and HOUSE act, the others with their instructions`;
 }
 
 export { kindParamsText } from "./summary-kind-params";

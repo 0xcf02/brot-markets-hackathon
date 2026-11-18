@@ -14,7 +14,7 @@ import { isAddress, type Address } from "@solana/kit";
 import { Currency, Direction, hexToBytes } from "@brot/sdk/read";
 import type { OpeningChoice } from "@brot/sdk/tx";
 
-import type { KindName } from "../campaign-page/proof";
+import type { OpenKindName } from "./kind-name";
 import { coCreatorOf } from "../co-creator/co-draft";
 import { templateOf } from "./kinds";
 import { poolTargetOf, type PoolUnit } from "./pool-target";
@@ -31,7 +31,7 @@ export const DAY_SECONDS = 86_400n;
 export type Slot = "kind" | "feed" | "account" | "target" | "epoch" | "deadline" | "usd" | "co";
 
 export type Draft = {
-  kind: KindName;
+  kind: OpenKindName;
   /** Price kind: the feed id in hex (64 characters), from the pinned list. */
   feedHex: string | null;
   direction: "above" | "below";

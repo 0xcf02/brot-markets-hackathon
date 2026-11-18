@@ -42,11 +42,17 @@ import {
   type SolanaRpc,
 } from "@brot/sdk/read";
 
-import type { KindName } from "../campaign-page/proof";
+import { SITE_CLUSTER } from "@/lib/config";
+
+import type { OpenKindName } from "./kind-name";
 import type { PoolAccountsRead } from "./pool-check";
 
-/** The build the site talks to: devnet's feed list on every cluster but mainnet (programs/brot-markets/src/feeds.rs). */
-export const FEED_CLUSTER: FeedCluster = process.env.NEXT_PUBLIC_CLUSTER === "mainnet-beta" ? "mainnet" : "devnet";
+/**
+ * The build the site talks to, from `NEXT_PUBLIC_CLUSTER` through the SDK's one mapper (@/lib/config's `SITE_CLUSTER`:
+ * "mainnet" or "mainnet-beta" is mainnet, "devnet" or a missing name devnet, any other name stops the build): its
+ * feed list (programs/brot-markets/src/feeds.rs) and its kinds (the SDK's per-cluster list).
+ */
+export const FEED_CLUSTER: FeedCluster = SITE_CLUSTER;
 
 export type FeedRead = { hex: string; symbol: string; address: Address; account: FetchedAccount | null };
 
@@ -120,7 +126,7 @@ export type CurveConfigRead = { address: Address; account: FetchedAccount | null
  * The account in the draft's slot, and the campaign's address and vault for `id` as they stand (row 10). For `kind`
  * "curve", also the config the pool names, which the opening passes after the nine slots (`null`: no pool to name one).
  */
-export async function readDraftAccounts(rpc: SolanaRpc, id: bigint, metric: Address | null, kind?: KindName) {
+export async function readDraftAccounts(rpc: SolanaRpc, id: bigint, metric: Address | null, kind?: OpenKindName) {
   const campaign = await campaignAddress(id);
   const vault = await vaultAddress(campaign);
   const [campaignAccount, vaultAccount, metricAccount] = await fetchRawMany(rpc, [

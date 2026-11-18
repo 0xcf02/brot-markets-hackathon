@@ -5,8 +5,8 @@
  *          US$ at the opening's SOL/USD price, its age, a record reaching back ten minutes); then what the box shows
  *          beside the target: the price now, the recent average, the liquidity, the unit and the token. The target and
  *          the window are checked by the whole opening check (validateOpenCampaign). Pure: the box passes what it read.
- * Version: 0.1.0
- * Sprint:  43 (the pool-price kind's site)
+ * Version: 0.1.1 (Sprint 44's fix round: the mainnet build opens the kind since T-3b; the owner gate stays)
+ * Sprint:  43 (the pool-price kind's site); 44
  */
 import type { Address } from "@solana/kit";
 import {
@@ -59,7 +59,8 @@ const RECENT_SPAN = 600n;
 
 function check(pool: FetchedAccount, read: PoolAccountsRead, ctx: Ctx): PoolRead {
   const slots = ctx.config.kindParams.slots;
-  if (ctx.mainnetBuild || [0, 1, 2, 3, 4].some((i) => (slots[i] ?? 0n) === 0n)) refuse("ReaderKindNotOpen");
+  // Sprint 44: no build refusal on mainnet since T-3b (the switch decides); the pool's owner is still gated by build.
+  if ([0, 1, 2, 3, 4].some((i) => (slots[i] ?? 0n) === 0n)) refuse("ReaderKindNotOpen");
   const parsed = readCpmmPool(pool.owner, pool.data, ctx.mainnetBuild);
   const now = ctx.clock.unixTimestamp;
   if (!swapsEnabled(parsed) || parsed.openTime > now) refuse("PoolNotTrading");

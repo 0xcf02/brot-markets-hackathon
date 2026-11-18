@@ -3,13 +3,14 @@
  *          pool, the record and the mints read as the program reads them, the opening's nine checks refusing in the
  *          program's order with its errors (the same cases as programs/brot-markets/tests/readers_pool_opening.rs),
  *          and the window's scan and median (as readers_pool_window.rs). Filter: `bun test tests/ -t "pool price sdk"`.
- * Version: 0.1.0
- * Sprint:  43 (the pool-price kind)
+ * Version: 0.1.1 (Sprint 44: the mainnet build opens the kind since T-3b; only a devnet-owned pool is refused there)
+ * Sprint:  43 (the pool-price kind); 44
  */
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
 import {
+  CPMM_DEVNET_PROGRAM_ID,
   CPMM_PROGRAM_ID,
   Direction,
   SPL_TOKEN_PROGRAM_ID,
@@ -100,9 +101,11 @@ describe("pool price sdk", () => {
   test("a far target opens with the gap cap; each check refuses with the program's error", () => {
     expect(validatePoolOpening(opening())).toBe(120n);
     expect(validatePoolOpening(opening({ direction: Direction.Below, target: spot / 2n }))).toBe(120n);
+    expect(validatePoolOpening(opening({ mainnetBuild: true }))).toBe(120n);
     const cases: [Partial<PoolOpening>, string][] = [
       [{ kindParams: [0n, 1_000n, 21_600n, 259_200n, 120n] }, "ReaderKindNotOpen"],
-      [{ mainnetBuild: true }, "ReaderKindNotOpen"],
+      // Sprint 44 (T-3b): the mainnet build opens kind 7; it refuses only a pool Raydium's devnet program owns.
+      [{ mainnetBuild: true, pool: at(ACTIVE, CPMM_DEVNET_PROGRAM_ID, "pool-cpmm-sol-active") }, "ReaderWrongOwner"],
       [{ target: spot / 2n }, "TargetAlreadyTouched"],
       [{ target: (spot * 105n) / 100n }, "TargetTooClose"],
       [{ direction: Direction.Below, target: 0n }, "TargetUnreachable"],
