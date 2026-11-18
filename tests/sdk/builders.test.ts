@@ -47,7 +47,8 @@ const shape = (ix: Instruction) => ({
  * `InstructionNotBuilt`, with no SDK builder until their sprints (`NOT_BUILT`). Each sprint deletes its own name when it
  * adds the builder and its pair below.
  */
-const NO_BUILDER_YET: readonly string[] = NOT_BUILT;
+// Sprint 44: `AdminSetFormats` (78) is built in the program; its SDK builder comes with lane qw's pass.
+const NO_BUILDER_YET: readonly string[] = [...NOT_BUILT, "AdminSetFormats"];
 /** A campaign's `question` when it stores no marker. */
 const NO_QUESTION = address("11111111111111111111111111111111");
 const params = Object.fromEntries(

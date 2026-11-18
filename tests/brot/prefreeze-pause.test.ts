@@ -32,6 +32,8 @@ import { storedQuestion } from "./question";
 import { sealedEntry } from "./sealed-support";
 import { addPrize, settlePrizeIx } from "./prizes";
 import { STUBS, stubIx } from "./stubs-v5";
+import { defaultFormats } from "./formats-kit";
+import { setFormatsIx } from "./instructions";
 import { reclaimIx, seed, spend } from "./vouchers";
 import { fornadaBeforePause, fornadaUnderPause } from "./prefreeze-pause-fornada";
 import { poolBeforePause, poolUnderPause } from "./prefreeze-pause-pool";
@@ -163,6 +165,8 @@ describe("paused campaign refuses new money, never payouts", () => {
     await run("AdminSetRoles", await B.buildSetRoles({ admin, roles }));
     await run("AdminSetSwitches", await B.buildSetSwitches({ admin, switches: sections.switches }));
     await run("AdminSetKindParams", await B.buildSetKindParams({ admin, kindParams: { slots: Array(8).fill(0n) } }));
+    // Sprint 44: the formats section's setter moves no money, so the pause never stops it (the kit builds it).
+    await run("AdminSetFormats", await setFormatsIx(admin, defaultFormats()));
     // Sprint 29: the USDC mint, set once; a config change moves no money, so the pause never stops it.
     const mint = await createMint(w.client);
     await run("AdminSetUsdc", await B.buildSetUsdc({ admin, mint }));
@@ -237,7 +241,8 @@ describe("paused campaign refuses new money, never payouts", () => {
     await run("AdminResumeEntries", await B.buildResumeEntries({ admin: newAdmin }));
 
     const names = BROT_MARKETS_IDL.instructions.map((ix) => ix.name);
-    expect(names.length).toBe(53);
+    // Sprint 44: 53 to 79, the question expansion's, in the devnet build's IDL.
+    expect(names.length).toBe(80);
     const stubs = Object.fromEntries(STUBS.map((s) => [s.name, "InstructionNotBuilt"]));
     const want = Object.fromEntries(names.map((n) => [n, NEW_MONEY[n] ?? OWN_REASON[n] ?? stubs[n] ?? "ok"]));
     const got = Object.fromEntries(names.map((n) => [n, ran.has(n) ? outcome(ran.get(n)!) : "not run"]));

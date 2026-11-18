@@ -61,7 +61,9 @@ describe("sdk refuses at least what the program refuses", () => {
     const w = await openingWorld();
     const vote = setFixture(w.client, "vote-mainnet-top").address;
     await parity(w, "ReaderKindNotOpen", StakeAtLeast, vote, P.SOL, { epoch: 2n });
-    for (const kind of [9, 255]) await parity(w, "UnknownReaderKind", kind, vote, P.SOL);
+    // A byte past the devnet build's kinds, 0 to 19 (Sprint 44); the SDK's per-cluster list of kinds 9 to 19 comes
+    // with lane qw's pass.
+    for (const kind of [20, 255]) await parity(w, "UnknownReaderKind", kind, vote, P.SOL);
     const wif = setFixture(w.client, "mint-wif").address;
     const half = WIF_SUPPLY / 2n;
     for (const over of [{ feedId: P.BTC_USD_FEED_ID }, { direction: P.Direction.Below }, { epoch: 1n }]) {

@@ -526,6 +526,94 @@ export const BROT_MARKETS_ERROR__POOL_WINDOW_IN_USE = 0x189a; // 6298
 export const BROT_MARKETS_ERROR__TRACK_NOT_TOP_LEVEL = 0x189b; // 6299
 /** CloseProofNotFirst: This price is not Pyth's first one published at or after the deadline */
 export const BROT_MARKETS_ERROR__CLOSE_PROOF_NOT_FIRST = 0x189c; // 6300
+/** FormatNotOpen: This question format is switched off (formats_enabled) */
+export const BROT_MARKETS_ERROR__FORMAT_NOT_OPEN = 0x189d; // 6301
+/** SourceNotPublic: Only the house opens a question on this source or kind (values_public) */
+export const BROT_MARKETS_ERROR__SOURCE_NOT_PUBLIC = 0x189e; // 6302
+/** CakeContentInvalid: The Cake's content is not canonical: a field the format does not read is set, a set is out of order, or a value is out of range */
+export const BROT_MARKETS_ERROR__CAKE_CONTENT_INVALID = 0x189f; // 6303
+/** CakeMismatch: This Cake is not the one the question names */
+export const BROT_MARKETS_ERROR__CAKE_MISMATCH = 0x18a0; // 6304
+/** CakeNotFresh: A kind 19 opening takes only a Cake its signer created in this slot that no campaign holds */
+export const BROT_MARKETS_ERROR__CAKE_NOT_FRESH = 0x18a1; // 6305
+/** CakeNotAttached: This Cake is not attached to the campaign */
+export const BROT_MARKETS_ERROR__CAKE_NOT_ATTACHED = 0x18a2; // 6306
+/** SubjectMismatch: An account passed for a subject is not the one the Cake names, in its order */
+export const BROT_MARKETS_ERROR__SUBJECT_MISMATCH = 0x18a3; // 6307
+/** SubjectsNotComparable: These subjects are not of one unit and, for token units, one mint */
+export const BROT_MARKETS_ERROR__SUBJECTS_NOT_COMPARABLE = 0x18a4; // 6308
+/** AnswerCertainAtBirth: An answer is already certain on the values read at the opening */
+export const BROT_MARKETS_ERROR__ANSWER_CERTAIN_AT_BIRTH = 0x18a5; // 6309
+/** AnswerImpossibleAtBirth: An answer is already impossible on the values read at the opening */
+export const BROT_MARKETS_ERROR__ANSWER_IMPOSSIBLE_AT_BIRTH = 0x18a6; // 6310
+/** WindowOutOfRange: The entry period or the measured window is outside what a Cake accepts */
+export const BROT_MARKETS_ERROR__WINDOW_OUT_OF_RANGE = 0x18a7; // 6311
+/** MarketClosedAtBirth: A price subject's market is closed at the opening or at a moment the question measures */
+export const BROT_MARKETS_ERROR__MARKET_CLOSED_AT_BIRTH = 0x18a8; // 6312
+/** FormatsSectionUnset: The config's formats section is not set: no question of the new formats or kinds opens */
+export const BROT_MARKETS_ERROR__FORMATS_SECTION_UNSET = 0x18a9; // 6313
+/** SubjectBelowFloor: This subject's account is below its source's floor, or its source has none */
+export const BROT_MARKETS_ERROR__SUBJECT_BELOW_FLOOR = 0x18aa; // 6314
+/** CakeReleaseTooSoon: This Cake is released only once its owner is closed or holds another campaign, or its creation slot has passed */
+export const BROT_MARKETS_ERROR__CAKE_RELEASE_TOO_SOON = 0x18ab; // 6315
+/** TooFewEpochTurns: A stake-pool question needs at least three epoch turns between its opening and its date */
+export const BROT_MARKETS_ERROR__TOO_FEW_EPOCH_TURNS = 0x18ac; // 6316
+/** DegenerateQuestion: This question is one an existing kind or format already asks */
+export const BROT_MARKETS_ERROR__DEGENERATE_QUESTION = 0x18ad; // 6317
+/** PriceBasketRefused: A basket of price subjects is refused: summing feeds means nothing */
+export const BROT_MARKETS_ERROR__PRICE_BASKET_REFUSED = 0x18ae; // 6318
+/** SubjectClosable: A party can close this subject's account */
+export const BROT_MARKETS_ERROR__SUBJECT_CLOSABLE = 0x18af; // 6319
+/** StakePoolNotUpdated: The stake pool was not updated in each of its last two epochs */
+export const BROT_MARKETS_ERROR__STAKE_POOL_NOT_UPDATED = 0x18b1; // 6321
+/** OutsideMarketWindow: A price campaign on gold or an equity opens and ends only inside its market's weekday window */
+export const BROT_MARKETS_ERROR__OUTSIDE_MARKET_WINDOW = 0x18b2; // 6322
+/** AnswerOutOfRange: The answer is not one of the question's (a guess pot takes answer 0 only) */
+export const BROT_MARKETS_ERROR__ANSWER_OUT_OF_RANGE = 0x18b6; // 6326
+/** PotLocked: The pot is locked: a recorded event or a lock of its question refuses every join */
+export const BROT_MARKETS_ERROR__POT_LOCKED = 0x18b7; // 6327
+/** GuessOffGrid: The guess is off the question's grid or outside its range */
+export const BROT_MARKETS_ERROR__GUESS_OFF_GRID = 0x18b8; // 6328
+/** GuessAlreadySet: This wallet already placed another guess on this question */
+export const BROT_MARKETS_ERROR__GUESS_ALREADY_SET = 0x18b9; // 6329
+/** OperatorCannotJoin: The house opener, the team, the admin and a demonstration's operators cannot join it */
+export const BROT_MARKETS_ERROR__OPERATOR_CANNOT_JOIN = 0x18bc; // 6332
+/** PotNotOpen: The pot is not open */
+export const BROT_MARKETS_ERROR__POT_NOT_OPEN = 0x18bd; // 6333
+/** RecordOutOfWindow: This record is outside its window */
+export const BROT_MARKETS_ERROR__RECORD_OUT_OF_WINDOW = 0x18ca; // 6346
+/** RecordAlreadyMade: This record is already made */
+export const BROT_MARKETS_ERROR__RECORD_ALREADY_MADE = 0x18cb; // 6347
+/** RecordIncomplete: A record of a race or a basket takes every subject at one slot */
+export const BROT_MARKETS_ERROR__RECORD_INCOMPLETE = 0x18cc; // 6348
+/** TouchNotEarlier: This touch is not earlier than the one the book holds */
+export const BROT_MARKETS_ERROR__TOUCH_NOT_EARLIER = 0x18cd; // 6349
+/** CakeNotOpen: The Cake is not open */
+export const BROT_MARKETS_ERROR__CAKE_NOT_OPEN = 0x18ce; // 6350
+/** CakeNotReady: The Cake is not resolved yet, or its touch book is still open */
+export const BROT_MARKETS_ERROR__CAKE_NOT_READY = 0x18cf; // 6351
+/** PotNotFinal: The pot's question is not final yet */
+export const BROT_MARKETS_ERROR__POT_NOT_FINAL = 0x18d0; // 6352
+/** TouchProofStale: No Pyth update within 60 s after this touch's minute, or another exponent: no touch is proven at that minute */
+export const BROT_MARKETS_ERROR__TOUCH_PROOF_STALE = 0x18d1; // 6353
+/** BaselineNotRecorded: A subject's baseline is not recorded yet */
+export const BROT_MARKETS_ERROR__BASELINE_NOT_RECORDED = 0x18d2; // 6354
+/** RadiusUnconfirmed: The guess's radius is not confirmed yet */
+export const BROT_MARKETS_ERROR__RADIUS_UNCONFIRMED = 0x18d9; // 6361
+/** RadiusRejected: The claimed radius does not select the nearest guesses up to the share */
+export const BROT_MARKETS_ERROR__RADIUS_REJECTED = 0x18da; // 6362
+/** RecountNotAllowed: A recount starts only after a complete, failed pass, and an entry counts once per pass */
+export const BROT_MARKETS_ERROR__RECOUNT_NOT_ALLOWED = 0x18db; // 6363
+/** NotLedgerPoster: Only LedgerRules' poster posts a ledger total */
+export const BROT_MARKETS_ERROR__NOT_LEDGER_POSTER = 0x18fc; // 6396
+/** LedgerRuleNotAllowed: This rule is not on LedgerRules' allowlist */
+export const BROT_MARKETS_ERROR__LEDGER_RULE_NOT_ALLOWED = 0x18fd; // 6397
+/** LedgerRangeMismatch: The post's slot range is not the question's measured range */
+export const BROT_MARKETS_ERROR__LEDGER_RANGE_MISMATCH = 0x18fe; // 6398
+/** LedgerAlreadyPosted: This Cake's ledger total is already posted */
+export const BROT_MARKETS_ERROR__LEDGER_ALREADY_POSTED = 0x18ff; // 6399
+/** LedgerPostOutOfTime: A ledger total is posted only after the question's deadline and inside its grace */
+export const BROT_MARKETS_ERROR__LEDGER_POST_OUT_OF_TIME = 0x1900; // 6400
 
 export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__ACCOUNT_NOT_EMPTY
@@ -534,10 +622,21 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__ALREADY_INITIALIZED
   | typeof BROT_MARKETS_ERROR__ALREADY_PAUSED
   | typeof BROT_MARKETS_ERROR__ALREADY_SETTLED
+  | typeof BROT_MARKETS_ERROR__ANSWER_CERTAIN_AT_BIRTH
+  | typeof BROT_MARKETS_ERROR__ANSWER_IMPOSSIBLE_AT_BIRTH
+  | typeof BROT_MARKETS_ERROR__ANSWER_OUT_OF_RANGE
   | typeof BROT_MARKETS_ERROR__AUTOMATIC_VOID_NOT_INVERTIBLE
   | typeof BROT_MARKETS_ERROR__BAD_ACCOUNT_DATA
   | typeof BROT_MARKETS_ERROR__BAD_INSTRUCTION_DATA
+  | typeof BROT_MARKETS_ERROR__BASELINE_NOT_RECORDED
   | typeof BROT_MARKETS_ERROR__BELOW_CAMPAIGN_MIN_ENTRY
+  | typeof BROT_MARKETS_ERROR__CAKE_CONTENT_INVALID
+  | typeof BROT_MARKETS_ERROR__CAKE_MISMATCH
+  | typeof BROT_MARKETS_ERROR__CAKE_NOT_ATTACHED
+  | typeof BROT_MARKETS_ERROR__CAKE_NOT_FRESH
+  | typeof BROT_MARKETS_ERROR__CAKE_NOT_OPEN
+  | typeof BROT_MARKETS_ERROR__CAKE_NOT_READY
+  | typeof BROT_MARKETS_ERROR__CAKE_RELEASE_TOO_SOON
   | typeof BROT_MARKETS_ERROR__CAMPAIGN_MAX_AGE_OUT_OF_RANGE
   | typeof BROT_MARKETS_ERROR__CAMPAIGN_NOT_IN_REVIEW
   | typeof BROT_MARKETS_ERROR__CAMPAIGN_NOT_OPEN
@@ -569,6 +668,7 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__CUTOFF_NOT_FINAL
   | typeof BROT_MARKETS_ERROR__CUTOFF_NOT_MOVABLE
   | typeof BROT_MARKETS_ERROR__DEADLINE_NOT_DAY_END
+  | typeof BROT_MARKETS_ERROR__DEGENERATE_QUESTION
   | typeof BROT_MARKETS_ERROR__DUPLICATE_ACCOUNT
   | typeof BROT_MARKETS_ERROR__DUPLICATE_QUESTION
   | typeof BROT_MARKETS_ERROR__DUPLICATE_TEAM_KEY
@@ -593,6 +693,8 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__FEE_RECIPIENT_IS_FEE_VAULT
   | typeof BROT_MARKETS_ERROR__FEE_RECIPIENT_MISMATCH
   | typeof BROT_MARKETS_ERROR__FEE_RECIPIENT_NOT_ALLOWED
+  | typeof BROT_MARKETS_ERROR__FORMAT_NOT_OPEN
+  | typeof BROT_MARKETS_ERROR__FORMATS_SECTION_UNSET
   | typeof BROT_MARKETS_ERROR__FORNADA_BOOKS_MISMATCH
   | typeof BROT_MARKETS_ERROR__FORNADA_LEG_COUNT
   | typeof BROT_MARKETS_ERROR__FORNADA_LEG_DUPLICATE
@@ -617,6 +719,8 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__FORNADA_TICKETS_CLOSED
   | typeof BROT_MARKETS_ERROR__FORNADA_TICKETS_OPEN
   | typeof BROT_MARKETS_ERROR__FORNADA_WHILE_PAUSED
+  | typeof BROT_MARKETS_ERROR__GUESS_ALREADY_SET
+  | typeof BROT_MARKETS_ERROR__GUESS_OFF_GRID
   | typeof BROT_MARKETS_ERROR__HOUSE_KIND_NOT_ALLOWED
   | typeof BROT_MARKETS_ERROR__ILLEGAL_TRANSITION
   | typeof BROT_MARKETS_ERROR__INSTRUCTION_NOT_BUILT
@@ -630,7 +734,12 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__JOIN_PRICE_STALE
   | typeof BROT_MARKETS_ERROR__JOIN_WHILE_PAUSED
   | typeof BROT_MARKETS_ERROR__JUDGE_ADDS_NO_PRIZE
+  | typeof BROT_MARKETS_ERROR__LEDGER_ALREADY_POSTED
+  | typeof BROT_MARKETS_ERROR__LEDGER_POST_OUT_OF_TIME
+  | typeof BROT_MARKETS_ERROR__LEDGER_RANGE_MISMATCH
+  | typeof BROT_MARKETS_ERROR__LEDGER_RULE_NOT_ALLOWED
   | typeof BROT_MARKETS_ERROR__LIMIT_OUT_OF_RANGE
+  | typeof BROT_MARKETS_ERROR__MARKET_CLOSED_AT_BIRTH
   | typeof BROT_MARKETS_ERROR__MATH_OVERFLOW
   | typeof BROT_MARKETS_ERROR__MAX_OPEN_CAMPAIGNS_OUT_OF_RANGE
   | typeof BROT_MARKETS_ERROR__MAX_PRICE_AGE_OUT_OF_RANGE
@@ -651,6 +760,7 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__NOT_FINALIZED
   | typeof BROT_MARKETS_ERROR__NOTHING_TO_SWEEP
   | typeof BROT_MARKETS_ERROR__NOT_HOUSE_OPENER
+  | typeof BROT_MARKETS_ERROR__NOT_LEDGER_POSTER
   | typeof BROT_MARKETS_ERROR__NOT_PAUSED
   | typeof BROT_MARKETS_ERROR__NOT_PENDING_ADMIN
   | typeof BROT_MARKETS_ERROR__NOT_RESOLVABLE_YET
@@ -666,7 +776,9 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__OPENING_PRIZE_BPS_OUT_OF_RANGE
   | typeof BROT_MARKETS_ERROR__OPENING_USD_BELOW_FEE
   | typeof BROT_MARKETS_ERROR__OPEN_WHILE_PAUSED
+  | typeof BROT_MARKETS_ERROR__OPERATOR_CANNOT_JOIN
   | typeof BROT_MARKETS_ERROR__OUTCOME_KNOWABLE
+  | typeof BROT_MARKETS_ERROR__OUTSIDE_MARKET_WINDOW
   | typeof BROT_MARKETS_ERROR__OUTSIDE_REVIEW_WINDOW
   | typeof BROT_MARKETS_ERROR__PAID_OUT_ABOVE_SNAPSHOT
   | typeof BROT_MARKETS_ERROR__PAYOUT_EXCEEDS_SNAPSHOT
@@ -681,6 +793,10 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__POOL_TOO_YOUNG
   | typeof BROT_MARKETS_ERROR__POOL_WINDOW_IN_USE
   | typeof BROT_MARKETS_ERROR__POOL_WINDOW_MISMATCH
+  | typeof BROT_MARKETS_ERROR__POT_LOCKED
+  | typeof BROT_MARKETS_ERROR__POT_NOT_FINAL
+  | typeof BROT_MARKETS_ERROR__POT_NOT_OPEN
+  | typeof BROT_MARKETS_ERROR__PRICE_BASKET_REFUSED
   | typeof BROT_MARKETS_ERROR__PRICE_CONFIDENCE_TOO_WIDE
   | typeof BROT_MARKETS_ERROR__PRICE_EXPONENT_CHANGED
   | typeof BROT_MARKETS_ERROR__PRICE_EXPONENT_OUT_OF_RANGE
@@ -693,11 +809,17 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__PROOF_DOES_NOT_TOUCH
   | typeof BROT_MARKETS_ERROR__PROOF_OUTSIDE_WINDOW
   | typeof BROT_MARKETS_ERROR__PROOF_STALE
+  | typeof BROT_MARKETS_ERROR__RADIUS_REJECTED
+  | typeof BROT_MARKETS_ERROR__RADIUS_UNCONFIRMED
   | typeof BROT_MARKETS_ERROR__READER_BAD_LAYOUT
   | typeof BROT_MARKETS_ERROR__READER_KIND_NOT_OPEN
   | typeof BROT_MARKETS_ERROR__READER_NOT_READY
   | typeof BROT_MARKETS_ERROR__READER_WRONG_OWNER
   | typeof BROT_MARKETS_ERROR__RECIPIENT_TOKEN_UNUSABLE
+  | typeof BROT_MARKETS_ERROR__RECORD_ALREADY_MADE
+  | typeof BROT_MARKETS_ERROR__RECORD_INCOMPLETE
+  | typeof BROT_MARKETS_ERROR__RECORD_OUT_OF_WINDOW
+  | typeof BROT_MARKETS_ERROR__RECOUNT_NOT_ALLOWED
   | typeof BROT_MARKETS_ERROR__REFUND_PAYOUT_ABOVE_ENTRY
   | typeof BROT_MARKETS_ERROR__RENT_PAYER_NOT_STORED
   | typeof BROT_MARKETS_ERROR__REREAD_BEFORE_TIMELOCK
@@ -725,11 +847,17 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__SOL_USD_STALE
   | typeof BROT_MARKETS_ERROR__SOL_USD_WRONG_FEED
   | typeof BROT_MARKETS_ERROR__SOL_USD_WRONG_OWNER
+  | typeof BROT_MARKETS_ERROR__SOURCE_NOT_PUBLIC
   | typeof BROT_MARKETS_ERROR__SPONSOR_ABOVE_MAX_LAMPORTS
   | typeof BROT_MARKETS_ERROR__SPONSOR_ALREADY_ADDED
   | typeof BROT_MARKETS_ERROR__SPONSOR_AMOUNT_OUT_OF_RANGE
   | typeof BROT_MARKETS_ERROR__SPONSOR_PRIZES_OPEN
+  | typeof BROT_MARKETS_ERROR__STAKE_POOL_NOT_UPDATED
   | typeof BROT_MARKETS_ERROR__STAKE_POOL_NOT_UPDATING
+  | typeof BROT_MARKETS_ERROR__SUBJECT_BELOW_FLOOR
+  | typeof BROT_MARKETS_ERROR__SUBJECT_CLOSABLE
+  | typeof BROT_MARKETS_ERROR__SUBJECT_MISMATCH
+  | typeof BROT_MARKETS_ERROR__SUBJECTS_NOT_COMPARABLE
   | typeof BROT_MARKETS_ERROR__TALLY_NOT_READY
   | typeof BROT_MARKETS_ERROR__TARGET_ALREADY_TOUCHED
   | typeof BROT_MARKETS_ERROR__TARGET_NOT_THRESHOLD
@@ -748,8 +876,11 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__TOKEN_ACCOUNT_MISMATCH
   | typeof BROT_MARKETS_ERROR__TOKEN_TAIL_MISSING
   | typeof BROT_MARKETS_ERROR__TOKEN_TAIL_NOT_EXPECTED
+  | typeof BROT_MARKETS_ERROR__TOO_FEW_EPOCH_TURNS
   | typeof BROT_MARKETS_ERROR__TOO_MANY_OPEN_CAMPAIGNS
   | typeof BROT_MARKETS_ERROR__TOO_MANY_SPONSORS
+  | typeof BROT_MARKETS_ERROR__TOUCH_NOT_EARLIER
+  | typeof BROT_MARKETS_ERROR__TOUCH_PROOF_STALE
   | typeof BROT_MARKETS_ERROR__TRACK_NOT_TOP_LEVEL
   | typeof BROT_MARKETS_ERROR__TURBO_ABOVE_MAX_LAMPORTS
   | typeof BROT_MARKETS_ERROR__TURBO_PAYOUT_OUTSIDE_SHARE
@@ -770,6 +901,7 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__VOUCHER_MISMATCH
   | typeof BROT_MARKETS_ERROR__VOUCHER_NOT_EXPIRED
   | typeof BROT_MARKETS_ERROR__VOUCHER_TO_FEE_NOT_EXACT
+  | typeof BROT_MARKETS_ERROR__WINDOW_OUT_OF_RANGE
   | typeof BROT_MARKETS_ERROR__WINDOW_TOO_SHORT
   | typeof BROT_MARKETS_ERROR__WRONG_BAKER
   | typeof BROT_MARKETS_ERROR__WRONG_CONTEST_STAGE
@@ -794,10 +926,21 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__ALREADY_INITIALIZED]: `The account already exists; the program never re-initialises one`,
     [BROT_MARKETS_ERROR__ALREADY_PAUSED]: `Entries are already paused`,
     [BROT_MARKETS_ERROR__ALREADY_SETTLED]: `This payout was already made`,
+    [BROT_MARKETS_ERROR__ANSWER_CERTAIN_AT_BIRTH]: `An answer is already certain on the values read at the opening`,
+    [BROT_MARKETS_ERROR__ANSWER_IMPOSSIBLE_AT_BIRTH]: `An answer is already impossible on the values read at the opening`,
+    [BROT_MARKETS_ERROR__ANSWER_OUT_OF_RANGE]: `The answer is not one of the question's (a guess pot takes answer 0 only)`,
     [BROT_MARKETS_ERROR__AUTOMATIC_VOID_NOT_INVERTIBLE]: `A team key may confirm an automatic void, never turn it into YES or NO`,
     [BROT_MARKETS_ERROR__BAD_ACCOUNT_DATA]: `A stored field holds a value no variant of its enum has`,
     [BROT_MARKETS_ERROR__BAD_INSTRUCTION_DATA]: `The instruction data is not exactly the size of the instruction's arguments`,
+    [BROT_MARKETS_ERROR__BASELINE_NOT_RECORDED]: `A subject's baseline is not recorded yet`,
     [BROT_MARKETS_ERROR__BELOW_CAMPAIGN_MIN_ENTRY]: `The entry is below the minimum this campaign opened with`,
+    [BROT_MARKETS_ERROR__CAKE_CONTENT_INVALID]: `The Cake's content is not canonical: a field the format does not read is set, a set is out of order, or a value is out of range`,
+    [BROT_MARKETS_ERROR__CAKE_MISMATCH]: `This Cake is not the one the question names`,
+    [BROT_MARKETS_ERROR__CAKE_NOT_ATTACHED]: `This Cake is not attached to the campaign`,
+    [BROT_MARKETS_ERROR__CAKE_NOT_FRESH]: `A kind 19 opening takes only a Cake its signer created in this slot that no campaign holds`,
+    [BROT_MARKETS_ERROR__CAKE_NOT_OPEN]: `The Cake is not open`,
+    [BROT_MARKETS_ERROR__CAKE_NOT_READY]: `The Cake is not resolved yet, or its touch book is still open`,
+    [BROT_MARKETS_ERROR__CAKE_RELEASE_TOO_SOON]: `This Cake is released only once its owner is closed or holds another campaign, or its creation slot has passed`,
     [BROT_MARKETS_ERROR__CAMPAIGN_MAX_AGE_OUT_OF_RANGE]: `\`campaign_max_age\` is below 30 seconds or above its ceiling`,
     [BROT_MARKETS_ERROR__CAMPAIGN_NOT_IN_REVIEW]: `The campaign is not InReview, so it cannot be finalized`,
     [BROT_MARKETS_ERROR__CAMPAIGN_NOT_OPEN]: `The campaign is not \`Open\``,
@@ -829,6 +972,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__CUTOFF_NOT_FINAL]: `A YES price result is tallied only once its proof is over 60 s old: an earlier proof could still move the cut-off`,
     [BROT_MARKETS_ERROR__CUTOFF_NOT_MOVABLE]: `The proof does not move the cut-off back: not earlier, not a YES price result, or a tally has started`,
     [BROT_MARKETS_ERROR__DEADLINE_NOT_DAY_END]: `A check-in campaign's deadline must be the end of one of the event's days, as the mirror's record counts them`,
+    [BROT_MARKETS_ERROR__DEGENERATE_QUESTION]: `This question is one an existing kind or format already asks`,
     [BROT_MARKETS_ERROR__DUPLICATE_ACCOUNT]: `The same account was passed in two slots that must differ`,
     [BROT_MARKETS_ERROR__DUPLICATE_QUESTION]: `A campaign with this question is already open`,
     [BROT_MARKETS_ERROR__DUPLICATE_TEAM_KEY]: `The same team key appears twice`,
@@ -853,6 +997,8 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__FEE_RECIPIENT_IS_FEE_VAULT]: `The fee recipient is the fee vault itself`,
     [BROT_MARKETS_ERROR__FEE_RECIPIENT_MISMATCH]: `The fee recipient is not the one GlobalConfig stores`,
     [BROT_MARKETS_ERROR__FEE_RECIPIENT_NOT_ALLOWED]: `The fee recipient cannot be the fee vault, the config, the event authority or this program`,
+    [BROT_MARKETS_ERROR__FORMAT_NOT_OPEN]: `This question format is switched off (formats_enabled)`,
+    [BROT_MARKETS_ERROR__FORMATS_SECTION_UNSET]: `The config's formats section is not set: no question of the new formats or kinds opens`,
     [BROT_MARKETS_ERROR__FORNADA_BOOKS_MISMATCH]: `The Fornada's settlement does not add up to what came in`,
     [BROT_MARKETS_ERROR__FORNADA_LEG_COUNT]: `A Fornada takes 3 to 5 legs`,
     [BROT_MARKETS_ERROR__FORNADA_LEG_DUPLICATE]: `A campaign is a leg of a Fornada once`,
@@ -877,6 +1023,8 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__FORNADA_TICKETS_CLOSED]: `The Fornada's tickets have closed, at its legs' earliest entry close`,
     [BROT_MARKETS_ERROR__FORNADA_TICKETS_OPEN]: `A ticket of this Fornada is not settled yet: close waits for every ticket`,
     [BROT_MARKETS_ERROR__FORNADA_WHILE_PAUSED]: `The pause stops new Fornadas and new tickets`,
+    [BROT_MARKETS_ERROR__GUESS_ALREADY_SET]: `This wallet already placed another guess on this question`,
+    [BROT_MARKETS_ERROR__GUESS_OFF_GRID]: `The guess is off the question's grid or outside its range`,
     [BROT_MARKETS_ERROR__HOUSE_KIND_NOT_ALLOWED]: `House campaigns do not open in this kind (house_kinds)`,
     [BROT_MARKETS_ERROR__ILLEGAL_TRANSITION]: `The transition is not in the table of TP 3.4.2`,
     [BROT_MARKETS_ERROR__INSTRUCTION_NOT_BUILT]: `This instruction is not built yet: it refuses every call until its sprint`,
@@ -890,7 +1038,12 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__JOIN_PRICE_STALE]: `Join: the sponsored price is older than \`max_age\`, too far ahead, or too many slots old`,
     [BROT_MARKETS_ERROR__JOIN_WHILE_PAUSED]: `Entries are paused`,
     [BROT_MARKETS_ERROR__JUDGE_ADDS_NO_PRIZE]: `The admin and the team keys judge campaigns, so they add no prize`,
+    [BROT_MARKETS_ERROR__LEDGER_ALREADY_POSTED]: `This Cake's ledger total is already posted`,
+    [BROT_MARKETS_ERROR__LEDGER_POST_OUT_OF_TIME]: `A ledger total is posted only after the question's deadline and inside its grace`,
+    [BROT_MARKETS_ERROR__LEDGER_RANGE_MISMATCH]: `The post's slot range is not the question's measured range`,
+    [BROT_MARKETS_ERROR__LEDGER_RULE_NOT_ALLOWED]: `This rule is not on LedgerRules' allowlist`,
     [BROT_MARKETS_ERROR__LIMIT_OUT_OF_RANGE]: `A limit, a kind bit or a feature bit is outside its code bounds, or a minimum is above its maximum`,
+    [BROT_MARKETS_ERROR__MARKET_CLOSED_AT_BIRTH]: `A price subject's market is closed at the opening or at a moment the question measures`,
     [BROT_MARKETS_ERROR__MATH_OVERFLOW]: `Arithmetic overflow`,
     [BROT_MARKETS_ERROR__MAX_OPEN_CAMPAIGNS_OUT_OF_RANGE]: `\`max_open_campaigns\` is outside its floor and ceiling`,
     [BROT_MARKETS_ERROR__MAX_PRICE_AGE_OUT_OF_RANGE]: `\`max_price_age\` is outside its floor and ceiling`,
@@ -911,6 +1064,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__NOT_FINALIZED]: `The campaign is not finalized yet`,
     [BROT_MARKETS_ERROR__NOTHING_TO_SWEEP]: `The fee vault holds nothing above its rent-exempt minimum`,
     [BROT_MARKETS_ERROR__NOT_HOUSE_OPENER]: `The signer is neither the house opener nor a team key, or it is the only team key, left with no judge`,
+    [BROT_MARKETS_ERROR__NOT_LEDGER_POSTER]: `Only LedgerRules' poster posts a ledger total`,
     [BROT_MARKETS_ERROR__NOT_PAUSED]: `Entries are not paused`,
     [BROT_MARKETS_ERROR__NOT_PENDING_ADMIN]: `The signer is not the admin named by the pending transfer`,
     [BROT_MARKETS_ERROR__NOT_RESOLVABLE_YET]: `Nothing can be recorded yet: no YES is proven and the deadline's window is open`,
@@ -926,7 +1080,9 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__OPENING_PRIZE_BPS_OUT_OF_RANGE]: `\`opening_prize_bps\` is outside its floor and ceiling (v1 only: since Sprint 23 the tier prize, 6185)`,
     [BROT_MARKETS_ERROR__OPENING_USD_BELOW_FEE]: `Retired in Sprint 24, when an opening began to pay its tier's exact price: never returned, never reused`,
     [BROT_MARKETS_ERROR__OPEN_WHILE_PAUSED]: `Row 8: entries are paused, which also stops openings`,
+    [BROT_MARKETS_ERROR__OPERATOR_CANNOT_JOIN]: `The house opener, the team, the admin and a demonstration's operators cannot join it`,
     [BROT_MARKETS_ERROR__OUTCOME_KNOWABLE]: `Entries are locked: the outcome is already knowable (met, touched, or epoch started)`,
+    [BROT_MARKETS_ERROR__OUTSIDE_MARKET_WINDOW]: `A price campaign on gold or an equity opens and ends only inside its market's weekday window`,
     [BROT_MARKETS_ERROR__OUTSIDE_REVIEW_WINDOW]: `The review window is closed, or the act is outside it`,
     [BROT_MARKETS_ERROR__PAID_OUT_ABOVE_SNAPSHOT]: `The payouts would exceed what the snapshot shares out to the entries and the creator`,
     [BROT_MARKETS_ERROR__PAYOUT_EXCEEDS_SNAPSHOT]: `A payout would exceed the snapshot's distributable amount`,
@@ -941,6 +1097,10 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__POOL_TOO_YOUNG]: `The pool opened too recently for a campaign on its price`,
     [BROT_MARKETS_ERROR__POOL_WINDOW_IN_USE]: `The window account is closed only once its campaign is settled or closed`,
     [BROT_MARKETS_ERROR__POOL_WINDOW_MISMATCH]: `This window account is not the campaign's copy of its pool's record, or the campaign is not a pool-price one`,
+    [BROT_MARKETS_ERROR__POT_LOCKED]: `The pot is locked: a recorded event or a lock of its question refuses every join`,
+    [BROT_MARKETS_ERROR__POT_NOT_FINAL]: `The pot's question is not final yet`,
+    [BROT_MARKETS_ERROR__POT_NOT_OPEN]: `The pot is not open`,
+    [BROT_MARKETS_ERROR__PRICE_BASKET_REFUSED]: `A basket of price subjects is refused: summing feeds means nothing`,
     [BROT_MARKETS_ERROR__PRICE_CONFIDENCE_TOO_WIDE]: `Row 4: the confidence interval is wider than 0.5% of the price`,
     [BROT_MARKETS_ERROR__PRICE_EXPONENT_CHANGED]: `The price's exponent is not the one stored at opening`,
     [BROT_MARKETS_ERROR__PRICE_EXPONENT_OUT_OF_RANGE]: `Row 7: the SOL/USD exponent is outside the range the conversion supports`,
@@ -953,11 +1113,17 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__PROOF_DOES_NOT_TOUCH]: `Proof: price minus confidence does not cross the target in the campaign's direction`,
     [BROT_MARKETS_ERROR__PROOF_OUTSIDE_WINDOW]: `Proof: the publish time is outside the campaign's window`,
     [BROT_MARKETS_ERROR__PROOF_STALE]: `Proof: more than 60 s old, too far ahead of the clock, or too many slots old`,
+    [BROT_MARKETS_ERROR__RADIUS_REJECTED]: `The claimed radius does not select the nearest guesses up to the share`,
+    [BROT_MARKETS_ERROR__RADIUS_UNCONFIRMED]: `The guess's radius is not confirmed yet`,
     [BROT_MARKETS_ERROR__READER_BAD_LAYOUT]: `Account data does not match the layout this reader expects`,
     [BROT_MARKETS_ERROR__READER_KIND_NOT_OPEN]: `Row 1: this kind is switched off in the config (kinds_enabled)`,
     [BROT_MARKETS_ERROR__READER_NOT_READY]: `Unused since Sprint 03: the reader methods returned it before they were ported`,
     [BROT_MARKETS_ERROR__READER_WRONG_OWNER]: `Account is not owned by the program this reader trusts`,
     [BROT_MARKETS_ERROR__RECIPIENT_TOKEN_UNUSABLE]: `The recipient's token account cannot take this move (closed, frozen or not its own), and the move has no reserve path`,
+    [BROT_MARKETS_ERROR__RECORD_ALREADY_MADE]: `This record is already made`,
+    [BROT_MARKETS_ERROR__RECORD_INCOMPLETE]: `A record of a race or a basket takes every subject at one slot`,
+    [BROT_MARKETS_ERROR__RECORD_OUT_OF_WINDOW]: `This record is outside its window`,
+    [BROT_MARKETS_ERROR__RECOUNT_NOT_ALLOWED]: `A recount starts only after a complete, failed pass, and an entry counts once per pass`,
     [BROT_MARKETS_ERROR__REFUND_PAYOUT_ABOVE_ENTRY]: `A Refund entry's payout would exceed its own YES plus NO, or take a one-sided fee`,
     [BROT_MARKETS_ERROR__RENT_PAYER_NOT_STORED]: `The rent payer is not the one stored: the campaign's opener, or the first granter of a credits record`,
     [BROT_MARKETS_ERROR__REREAD_BEFORE_TIMELOCK]: `A matching re-read pays only after stage 1's 24-hour wait`,
@@ -985,11 +1151,17 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__SOL_USD_STALE]: `Row 7, a seeder or a sealed entry: the SOL/USD price is older than \`max_price_age\``,
     [BROT_MARKETS_ERROR__SOL_USD_WRONG_FEED]: `Row 7 and every join: the SOL/USD account holds another feed`,
     [BROT_MARKETS_ERROR__SOL_USD_WRONG_OWNER]: `Row 7 and every join: the SOL/USD account is not owned by the Pyth receiver`,
+    [BROT_MARKETS_ERROR__SOURCE_NOT_PUBLIC]: `Only the house opens a question on this source or kind (values_public)`,
     [BROT_MARKETS_ERROR__SPONSOR_ABOVE_MAX_LAMPORTS]: `The added prize would cost more lamports than max_lamports`,
     [BROT_MARKETS_ERROR__SPONSOR_ALREADY_ADDED]: `This wallet has already added a prize to this campaign`,
     [BROT_MARKETS_ERROR__SPONSOR_AMOUNT_OUT_OF_RANGE]: `The added prize is outside its range: a third party's within sponsor_min_usd to sponsor_max_usd, the creator's own from the campaign's minimum entry to US$1,000,000`,
     [BROT_MARKETS_ERROR__SPONSOR_PRIZES_OPEN]: `A prize added to this campaign is not settled yet: close waits for every PrizeSponsor`,
+    [BROT_MARKETS_ERROR__STAKE_POOL_NOT_UPDATED]: `The stake pool was not updated in each of its last two epochs`,
     [BROT_MARKETS_ERROR__STAKE_POOL_NOT_UPDATING]: `Row 2: the stake pool stopped updating and cannot write the epoch's snapshot`,
+    [BROT_MARKETS_ERROR__SUBJECT_BELOW_FLOOR]: `This subject's account is below its source's floor, or its source has none`,
+    [BROT_MARKETS_ERROR__SUBJECT_CLOSABLE]: `A party can close this subject's account`,
+    [BROT_MARKETS_ERROR__SUBJECT_MISMATCH]: `An account passed for a subject is not the one the Cake names, in its order`,
+    [BROT_MARKETS_ERROR__SUBJECTS_NOT_COMPARABLE]: `These subjects are not of one unit and, for token units, one mint`,
     [BROT_MARKETS_ERROR__TALLY_NOT_READY]: `The campaign is not InReview with its publish time recorded, so its joins cannot be tallied`,
     [BROT_MARKETS_ERROR__TARGET_ALREADY_TOUCHED]: `Row 3: the target is already touched or met; the campaign would be decided at birth`,
     [BROT_MARKETS_ERROR__TARGET_NOT_THRESHOLD]: `Row 3: the target is not the curve's graduation threshold (\`migration_quote_threshold\`)`,
@@ -1008,8 +1180,11 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__TOKEN_ACCOUNT_MISMATCH]: `A token account is not the one this USDC move needs`,
     [BROT_MARKETS_ERROR__TOKEN_TAIL_MISSING]: `A USDC campaign's money move lacks its token accounts`,
     [BROT_MARKETS_ERROR__TOKEN_TAIL_NOT_EXPECTED]: `A money move got token accounts it does not take: a SOL move's, or more than a USDC move's tail`,
+    [BROT_MARKETS_ERROR__TOO_FEW_EPOCH_TURNS]: `A stake-pool question needs at least three epoch turns between its opening and its date`,
     [BROT_MARKETS_ERROR__TOO_MANY_OPEN_CAMPAIGNS]: `Retired on 2026-10-26, when the founders removed the limit on open campaigns: never returned, never reused`,
     [BROT_MARKETS_ERROR__TOO_MANY_SPONSORS]: `The campaign already has its most third-party prizes (max_sponsors)`,
+    [BROT_MARKETS_ERROR__TOUCH_NOT_EARLIER]: `This touch is not earlier than the one the book holds`,
+    [BROT_MARKETS_ERROR__TOUCH_PROOF_STALE]: `No Pyth update within 60 s after this touch's minute, or another exponent: no touch is proven at that minute`,
     [BROT_MARKETS_ERROR__TRACK_NOT_TOP_LEVEL]: `track_pool_window must be called at the top level of the transaction`,
     [BROT_MARKETS_ERROR__TURBO_ABOVE_MAX_LAMPORTS]: `The Turbo surcharge would be above max_turbo_lamports`,
     [BROT_MARKETS_ERROR__TURBO_PAYOUT_OUTSIDE_SHARE]: `The Turbo paid to this entry is outside its share of the Turbo pool`,
@@ -1030,6 +1205,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__VOUCHER_MISMATCH]: `The voucher does not belong to this baker, or the loader slot is not its stored loader`,
     [BROT_MARKETS_ERROR__VOUCHER_NOT_EXPIRED]: `The voucher has not expired yet: until expires_at only its baker spends it`,
     [BROT_MARKETS_ERROR__VOUCHER_TO_FEE_NOT_EXACT]: `A settlement does not send the fee vault exactly the voucher principal its refunded parts hold`,
+    [BROT_MARKETS_ERROR__WINDOW_OUT_OF_RANGE]: `The entry period or the measured window is outside what a Cake accepts`,
     [BROT_MARKETS_ERROR__WINDOW_TOO_SHORT]: `The window after entries close is shorter than the kind's minimum`,
     [BROT_MARKETS_ERROR__WRONG_BAKER]: `The entry's stored baker is not the recipient`,
     [BROT_MARKETS_ERROR__WRONG_CONTEST_STAGE]: `The contest is not at the stage this instruction acts on`,

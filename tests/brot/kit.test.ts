@@ -86,6 +86,28 @@ describe("test kit", () => {
       // Sprint 43: the pool window's (events/pool_window.rs `zero_copy!`).
       PoolWindowTracked: 53,
       PoolWindowClosed: 104,
+      // Sprint 44: the question expansion's (programs/brot-markets/tests/layout_questions.rs).
+      CakeCreated: 664,
+      CakeReleased: 72,
+      PotOpened: 351,
+      PotJoined: 142,
+      PotPrizeAdded: 96,
+      CakeRecorded: 447,
+      CakeResolved: 139,
+      PotConfirmed: 72,
+      PotVoided: 105,
+      PotContestOpened: 81,
+      PotReread: 50,
+      PotContestDecided: 106,
+      PotTallied: 396,
+      PotFinalized: 115,
+      PotEntrySettled: 105,
+      PotFeeCollected: 56,
+      PotCreatorShareSettled: 80,
+      PotPrizeSettled: 121,
+      PotClosed: 96,
+      PotCancelled: 72,
+      LedgerRulesSet: 192,
     });
     expect(offsetOf(S.CAMPAIGN, "id")).toBe(16);
   });

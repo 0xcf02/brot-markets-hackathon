@@ -110,10 +110,38 @@ export const SECTION_LIMITS_V5 = {
  * (6189) until their sprints. The signed-bytes summary never trusts one, so no preparation is `ok` for it. Built since:
  * `CreatorCancelCampaign` (Sprint 24); `CreditsSet`, `CreditsClose`, `UserOpenWithCredit` and `HouseOpenCampaign`
  * (Sprint 25); `SponsorAddPrize` and `SettleSponsorPrize` (Sprint 26); `SeederJoinCampaign`, `VoucherLoad`,
- * `UserJoinWithVoucher` and `VoucherReclaim` (Sprint 27); `AdminSetUsdc` (Sprint 29); the Fornada's five (Sprint 30):
- * none is left.
+ * `UserJoinWithVoucher` and `VoucherReclaim` (Sprint 27); `AdminSetUsdc` (Sprint 29); the Fornada's five (Sprint 30).
+ * Sprint 44's scaffold (QUESTION-FORMATS-SPEC section 5.1): instructions 53 to 79 of the devnet build, all but 78,
+ * `AdminSetFormats`, which it builds; each sprint removes the names it builds.
  */
-export const NOT_BUILT: readonly string[] = [];
+export const NOT_BUILT: readonly string[] = [
+  "CakeCreate",
+  "CakeRelease",
+  "PotOpen",
+  "HousePotOpen",
+  "PotJoin",
+  "PotVoucherJoin",
+  "PotAddPrize",
+  "CakeRecord",
+  "CakeResolve",
+  "LedgerPost",
+  "TeamPotConfirm",
+  "TeamPotVoid",
+  "TeamPotOpenContest",
+  "PotReread",
+  "AdminPotDecide",
+  "PotTally",
+  "PotGuessRecount",
+  "PotFinalize",
+  "PotSettleEntry",
+  "PotCollectFee",
+  "PotSettleCreatorShare",
+  "PotSettlePrize",
+  "PotSettleSponsorPrize",
+  "PotClose",
+  "PotCreatorCancel",
+  "AdminSetLedger",
+];
 
 /**
  * The Fornada's numbers (constants/v5.rs and constants/sections.rs; V5-PROGRAM-SPEC 1.0.9 section 5.15, Sprint 30):

@@ -167,6 +167,8 @@ export const SPEC: Record<string, Record<string, Slot>> = {
   AdminSetRoles: CONFIG_ADMIN,
   AdminSetSwitches: CONFIG_ADMIN,
   AdminSetKindParams: CONFIG_ADMIN,
+  // Sprint 44: the formats section's setter (QUESTION-FORMATS-SPEC section 12), the devnet build's.
+  AdminSetFormats: CONFIG_ADMIN,
   // Sprint 24: the creator's cancel; the canceller signs and is compared with the stored creator (`NotCreator`).
   CreatorCancelCampaign: { canceller: { kind: "stored", stored: "NotCreator" }, config: C, campaign: CAMP },
   // Sprint 25: the Levain credits' grant and close, and the two free openings. A first grant creates the record at the

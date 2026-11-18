@@ -10,6 +10,7 @@
  * `#[error("...")]` of each variant, so a code and its message cannot drift apart. The test
  * `tests/sdk/contract-source.test.ts` checks this map against error.rs and the IDL.
  */
+import { CODES_QUESTIONS } from "./codes-questions";
 import { CODES_V5 } from "./codes-v5";
 
 export const BROT_ERROR_CODES = {
@@ -194,6 +195,7 @@ export const BROT_ERROR_CODES = {
   LimitOutOfRange: 6188,
   // The scaffold after gate G0 (V5-PROGRAM-SPEC section 7)
   ...CODES_V5,
+  ...CODES_QUESTIONS,
 } as const;
 
 /** The name of a program error, as error.rs and the IDL spell it. */
