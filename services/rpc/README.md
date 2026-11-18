@@ -47,7 +47,10 @@ identity and its own provider account, so `/rpc` traffic can never starve the ke
    web smoke through the relay saw a cached config keep showing a pause that had ended), a missing account,
    ProgramData, a signature status, the block height or a blockhash, which the retry guard decides on. The one
    exception: the site's two lists for 3 s, keyed by their kind and 32-byte key (`src/program-accounts.ts`), whose
-   misses also take a token from the lists' own buckets, per client and shared (`src/list-gate.ts`) [PROP].
+   misses also take a token from the lists' own buckets, per client and shared (`src/list-gate.ts`) [PROP]. Since
+   2026-11-18, an answer made only of Pyth price accounts (owned by its receiver) is kept for `RELAY_PRICE_CACHE_MS`
+   (15 s by default). Each open home page reads its feed every 3 s, while devnet's feeds are rewritten every 75 to 90 s,
+   so every visitor shares one upstream read per window (`src/accounts.ts`, `allPriceAccounts`).
 8. **The daily caps** (`src/daily-caps.ts`, since the hardening of 2026-11-17): each client (an IPv4 address, an IPv6
    /64) and each network (an IPv4 /24, an IPv6 /48, so one network cannot rotate addresses) may spend at most so many
    credits a UTC day, the reads and the signing path counted apart, so a client's reads never spend its own signing
@@ -72,7 +75,13 @@ identity and its own provider account, so `/rpc` traffic can never starve the ke
 9. **The daily budget:** at most `RELAY_DAILY_BUDGET` credits a UTC day, every client together, a tenth of it kept for
    the signing path (`sendTransaction`, `simulateTransaction`, statuses, heights, blockhashes), so a flood of reads
    still leaves bakers able to sign; a cached answer spends none. The Cloudflare rate rule on `/rpc` is a precondition
-   of the route (`deploy/vps/README.md`, "The relay").
+   of the route (`deploy/vps/README.md`, "The relay"). Since 2026-11-18 the budget counts **billed credits**: one per
+   upstream call, whatever the method's weight (`UPSTREAM_CREDITS`). That is how Helius billed every method on the one
+   devnet key that day, `getProgramAccounts` included. The buckets and the daily caps stay weighted: they measure one
+   client's share. The key is on the Free plan (about 33k credits a day for every unit), so the server sets
+   `RELAY_DAILY_BUDGET=10000`. The caps then scale down with it (`scripts/vps/rpc-cadence.sh --relay`: 4,500 weighted
+   reads a client and 9,000 a network, about a quarter and a half of the day's reads). Otherwise one client could
+   spend the whole day's budget: the key would survive, but the site would read nothing until midnight UTC.
 
 Then the upstream. Account answers are cut by owner (`src/accounts.ts`, D-i: there is no list of accounts): an
 account owned by the program, a reader's program (the Pyth receiver, SPL Token, Meteora DAMM v2, SPL Stake Pool,
