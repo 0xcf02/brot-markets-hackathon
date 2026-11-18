@@ -79,7 +79,7 @@ identity and its own provider account, so `/rpc` traffic can never starve the ke
    upstream call, whatever the method's weight (`UPSTREAM_CREDITS`). That is how Helius billed every method on the one
    devnet key that day, `getProgramAccounts` included. The buckets and the daily caps stay weighted: they measure one
    client's share. The key is on the Free plan (about 33k credits a day for every unit), so the server sets
-   `RELAY_DAILY_BUDGET=10000`. The caps then scale down with it (`scripts/vps/rpc-cadence.sh --relay`: 4,500 weighted
+   `RELAY_DAILY_BUDGET=10000`. The caps then scale down with it (`scripts/vps/rpc-cadence.sh --release`: 4,500 weighted
    reads a client and 9,000 a network, about a quarter and a half of the day's reads). Otherwise one client could
    spend the whole day's budget: the key would survive, but the site would read nothing until midnight UTC.
 
