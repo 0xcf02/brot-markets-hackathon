@@ -6,16 +6,19 @@
  *          report, for /healthz, the counts,
  *          the pending work, `open_campaigns` against `max_open_campaigns`, the SOL in the vaults and the keeper's
  *          balance. A failure on one campaign is logged and does not stop the others. The backoff, the daily claim
- *          clock and the watches' memory live in the context main.ts builds; the chain is re-read every cycle.
- * Version: 0.4.0 (Sprint 43: the pool-price windows tracked and closed; 0.3.0, Sprints 14 and 15: the stage-1
- *          re-read; the lapse and the sealed fees through the settlement)
- * Sprint:  06 (server and primary keeper); 07 carry-over; 14 and 15 (lane L14K); 43
+ *          clock and the watches' memory live in the context main.ts builds; the chain is re-read every cycle. Since
+ *          the RPC audit (2026-11-18) the context keeps the campaign directory (directory.ts), so an idle cycle reads
+ *          one batch; without one, every cycle lists the campaigns, as before.
+ * Version: 0.5.0 (RPC audit: the directory; 0.4.0, Sprint 43: the pool-price windows tracked and closed; 0.3.0,
+ *          Sprints 14 and 15: the stage-1 re-read; the lapse and the sealed fees through the settlement)
+ * Sprint:  06 (server and primary keeper); 07 carry-over; 14 and 15 (lane L14K); 43; RPC audit, 2026-11-18
  */
 import { Status } from "@brot/sdk/read";
 
 import type { ChainWatch } from "./chain-watch";
 import { contestTask, type ContestDeps, type ContestReport } from "./contest";
 import { readChainView, type ChainView } from "./chain";
+import type { Directory } from "./directory";
 import type { LandingContext } from "./landing";
 import { log } from "./log";
 import { worthSimulating } from "./prefilter";
@@ -34,6 +37,8 @@ export type CycleContext = {
   contest?: ContestDeps | null;
   /** Sprint 43: the pool-price windows' memory (the last track of each); absent: the pool task is off. */
   pool?: PoolMemory | null;
+  /** RPC audit: the campaigns kept between cycles; absent: every cycle lists them. */
+  directory?: Directory | null;
 };
 
 export type CycleReport = {
@@ -57,6 +62,8 @@ export type CycleReport = {
   /** Sprint 43: the windows tracked and closed this cycle. */
   pool: { landed: number; failed: number } | { error: string } | null;
   readBatches: number;
+  /** RPC audit: the campaigns were listed this cycle (`getProgramAccounts`), not read from the head batch. */
+  listed: boolean;
   alerts: number;
 };
 
@@ -118,7 +125,7 @@ async function pythReport(ctx: CycleContext, landing: LandingContext): Promise<C
 export async function runCycle(ctx: CycleContext, dryRun: boolean): Promise<CycleReport> {
   const started = Date.now();
   const landing: LandingContext = { ...ctx.landing, dryRun };
-  const view = await readChainView(landing.rpc, landing.payer.address);
+  const view = await readChainView(landing.rpc, landing.payer.address, ctx.directory ?? undefined);
   const { counts, attempts, skipped } = await resolveOpen(landing, view);
   const contest = await contestReport(ctx, landing, view);
   const settle = await settleTask({ ...ctx.settle, landing }, view);
@@ -144,6 +151,7 @@ export async function runCycle(ctx: CycleContext, dryRun: boolean): Promise<Cycl
     pyth,
     pool,
     readBatches: view.batches,
+    listed: view.listed ?? true,
     alerts,
   };
 }
