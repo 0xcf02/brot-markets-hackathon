@@ -18,7 +18,8 @@
  * `outcomeKnowable` by a caller that read it. A contest stays "In review" (TP 3.4.2): at stage 1 the reading
  * is run again (a matching re-read pays only after its 24 hours, during which a team key may send it to stage 2; a
  * stage 1 nobody re-reads lapses 48 hours after it), at stage 2 the admin confirms or voids before the deadline, and
- * from the lapse on the stored result stands and finalize may run: at most 78 hours after the resolution.
+ * from the lapse on the stored result stands and finalize may run: at most the review window and 72 hours after the
+ * resolution (84 hours with the default schedule's 12-hour window).
  */
 import { ContestStage, Outcome, ReaderKind, Status } from "./constants";
 import type { Campaign } from "./accounts";
@@ -33,7 +34,7 @@ export type PublicView = {
   /** In review: a contest pauses the payout until it closes (Sprint 14). */
   contested: boolean;
   /**
-   * In review: when the six-hour window ends, and whether chain time has passed it (finalize may run then, unless
+   * In review: when the campaign's review window ends, and whether chain time has passed it (finalize may run then, unless
    * the campaign is contested: see `contestLapsed`).
    */
   reviewEndsAt: bigint | null;

@@ -77,6 +77,10 @@ describe("phone slide", () => {
     ]);
     expect(html).toContain('<small>In the pot · 2 bakers</small><b class="num accent">2.6 SOL</b>');
     expect(html).toContain('<small>Entries close in</small><b class="num">5d 18h 53m 20s</b>');
+    // The head and the rest are the slide's two rows, lent by the track so every head is as tall as the tallest.
+    expect(html).toMatch(
+      /^<article [^>]*><div class="hp-head">.*?<\/div><div class="hp-body"><div class="hp-read.*<\/div><\/article>$/,
+    );
     // Ronaldo: no latest entries on the phone, and no facts table either.
     for (const absent of ["hl-entries", "Latest entries", "hl-facts", "Opened by"]) expect(html).not.toContain(absent);
   });

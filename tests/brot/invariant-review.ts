@@ -6,7 +6,7 @@
  * Sprint:  04 (contract freeze, lane E); 14 (lane INV14)
  */
 import { BTC_PRICE } from "./flows";
-import { inProofWindow, SIX_HOURS } from "./invariant-model";
+import { inProofWindow, REVIEW_WINDOW } from "./invariant-model";
 import * as I from "./instructions";
 import type { BrotErrorName } from "./errors";
 import { clock, refreshBase, setBtc, type Harness, type Plan } from "./invariant-harness";
@@ -72,7 +72,7 @@ export async function planReview(h: Harness, op: ReviewOp): Promise<Plan> {
           c.phase = "InReview";
           c.outcome = "Yes";
           c.observed = TOUCH;
-          c.reviewEndsAt = t + SIX_HOURS;
+          c.reviewEndsAt = t + REVIEW_WINDOW;
         },
       };
     }
@@ -115,7 +115,7 @@ export async function planReview(h: Harness, op: ReviewOp): Promise<Plan> {
           c.voidReason = stale ? 3 : 0;
           c.observed = BTC_PRICE;
           c.storedPublish = stale ? staleAt : t - 5n;
-          c.reviewEndsAt = t + SIX_HOURS;
+          c.reviewEndsAt = t + REVIEW_WINDOW;
         },
       };
     }

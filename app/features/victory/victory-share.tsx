@@ -15,7 +15,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { copyText, download, xIntentUrl } from "@/features/admin/build-log/share";
+import { copyText, download, xIntentUrl } from "@/lib/share";
 import { DEFAULT_SHOW, type Format, type Show, type Theme } from "./card-layout";
 import { canvasFile, drawCard, siteTheme } from "./card-draw";
 import { postText, SHARE } from "./copy";

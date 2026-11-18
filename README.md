@@ -53,8 +53,8 @@ These are the rules of the program running on devnet today. The next version, v5
 3. **Lock.** The program refuses new entries once the outcome is knowable on-chain. There is no sniping an answer that
    is already sitting in the account, and an entry that lands after the YES proof is refunded whole.
 4. **Resolve.** Any wallet can call `resolve_campaign`. The caller chooses nothing: the program reads the account and
-   records YES, NO or Void. A YES can be recorded as soon as the fact is on-chain, a NO only after the deadline. A
-   six-hour review window opens.
+   records YES, NO or Void. A YES can be recorded as soon as the fact is on-chain, a NO only after the deadline. The
+   campaign's review window opens: 12 hours for a campaign opened since 2026-11-17, whatever its duration.
 5. **Settle.** After the window anyone can crank the settlement. Winners are paid straight to their wallets. There is
    no claim button. Our keeper cranks it anyway, so nobody has to.
 
@@ -102,7 +102,7 @@ What changes for a creator and a baker:
 | Opening price | US$500, 90% prize, 1% creator share | Three tiers: **Loaf** US$500 (85% prize, 1% share), **Batch** US$2,500 (80%, 1.2%), **Bakery** US$10,000 (75%, 1.5%) |
 | Free openings | Team keys, with no prize | Levain credits for partner KOLs, and house campaigns, which Brot opens and whose share goes to Brot |
 | Duration | 3 to 90 days | 15 minutes at least, no maximum |
-| Review window | 6 hours | Duration × 6, from 90 minutes to 6 hours (15 min → 1h30, 30 min → 3 h, 1 h or more → 6 h) |
+| Review window | 6 hours | 12 hours for every campaign, whatever its duration (since 2026-11-17; set in the config, each campaign keeps the window it opened with) |
 | Minimum entry | 0.01 SOL | US$1, converted to SOL at opening |
 | Same question twice | Allowed | Refused: one campaign per question |
 | Changed your mind? | No way out | The creator cancels before the first entry |

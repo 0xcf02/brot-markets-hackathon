@@ -1,7 +1,7 @@
 /**
  * Purpose: what the campaign page says in each public state (Sprint 12; BR-05, BR-10, BR-11, BR-25, BR-45), as pure
  *          values from the stored campaign and the SDK's public view against chain time (A-7), never the device clock:
- *          closed (why), in review (the result read, the six-hour window), contested (payout paused, the new
+ *          closed (why), in review (the result read, the campaign's own window), contested (payout paused, the new
  *          deadline), paid (the result, the mode: split, one-sided, or a pot nobody entered), void (the reason, its
  *          class, what returns to whoever opened). Also what the connected wallet is owed or received, and what the
  *          creator and the opener get. Every amount is the SDK's mirror of the program (math/stored.ts).

@@ -9,8 +9,9 @@
  *          inside its app (open-in-wallet.ts), under "No wallet detected" when the browser has none. One list for the whole site, opened by every Connect. The rows wait for hydration: on
  *          the server every adapter is "Unsupported", so a list built there differed from the browser's first render
  *          (React #418) and made the whole page render again. The list steps aside while a wallet connects, so the
- *          wallet's own prompt is never behind it (picker-shown.ts), and comes back with the reason if it fails.
- * Version: 0.4.1 (tablets in desktop mode too, and "No wallet detected"; 0.4.0, Phantom and Solflare open their apps
+ *          wallet's own prompt is never behind it (picker-shown.ts), and comes back with the reason if it fails; a
+ *          connection closes it until the next "Connect", so Disconnect no longer brings it back by itself.
+ * Version: 0.4.2 (closed by a connection, bug #10; 0.4.1, tablets in desktop mode too, and "No wallet detected"; 0.4.0, Phantom and Solflare open their apps
  *          from an Android browser; 0.3.0, steps aside while connecting;
  *          0.2.0, the remembered wallet reconnects after a page load; 0.1.1, the rows after hydration)
  * Sprint:  09 (site shell, theme and wallet), in the UI overhaul; the 2026-10-13 hydration fix; 2026-11-03 reconnect
@@ -27,7 +28,7 @@ import { CampaignWalletName } from "@/features/private-mode/campaign-wallet-adap
 import { useIsClient } from "@/lib/use-is-client";
 import { PICKER } from "./copy";
 import { openInWalletLink } from "./open-in-wallet";
-import { pickerShown } from "./picker-shown";
+import { pickerOpenAfter, pickerShown } from "./picker-shown";
 import { reconnectPolicy } from "./reconnect";
 import { opensWalletApps } from "./web-shell";
 
@@ -77,6 +78,9 @@ export function WalletPickerProvider({ children }: { children: ReactNode }) {
     wanted.current = name;
     select(name as Parameters<typeof select>[0]);
   };
+
+  // A connection closes the list until the next "Connect": kept open, Disconnect brought it back by itself (bug #10).
+  if (open !== pickerOpenAfter({ open, connected })) setOpen(false);
 
   const client = useIsClient();
   const rows = client

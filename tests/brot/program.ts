@@ -48,7 +48,8 @@ export const SOL = 1_000_000_000n;
 /** constants.rs, Sprint 03: the proof window, the review window and the readers' [AC] values. */
 export const PROOF_DELAY_SECONDS = 60n;
 export const STALE_FEED_MIN_SECONDS = 600n;
-export const REVIEW_WINDOW_SECONDS = 6n * 3_600n;
+/** The window a campaign copies under the default schedule: 12 hours whatever the duration since 2026-11-17. */
+export const REVIEW_WINDOW_SECONDS = 12n * 3_600n;
 export const MAX_PRICE_CLOCK_LEAD_SECONDS = 60n;
 export const MIN_SLOT_MS = 100n;
 export const PRICE_TARGET_MAX_RATIO = 10n;
