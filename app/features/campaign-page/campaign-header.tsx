@@ -8,8 +8,9 @@
  *          one. A graduation curve is named by its ticker, never by its address alone; since Sprint 43 by its token's
  *          label, once read: icon, ticker and mint, copyable, with its explorer link (TokenLabel). A check-in campaign
  *          names its event and day, and says unfolded that the count is Brot's copy. A USDC campaign's header says so
- *          ("Pot in USDC"), since a house campaign's line names no amount (2026-11-11).
- * Version: 0.3.8 (Sprint 43: the token's label; 0.3.7, 2026-11-11: the USDC tag; 0.3.6, 2026-11-10: an event theme's
+ *          ("Pot in USDC"), since a house campaign's line names no amount (2026-11-11). Since 2026-11-17 the top line
+ *          ends with Share (features/campaign-share), unless the team unlisted the campaign (`listed`).
+ * Version: 0.3.9 (2026-11-17: Share; 0.3.8, Sprint 43: the token's label; 0.3.7, 2026-11-11: the USDC tag; 0.3.6, 2026-11-10: an event theme's
  *          accent on the question's last words; 0.3.5, 2026-11-09: the check-in kind's event, day and copy notice;
  *          0.3.4, Sprint 23's scaffold review: the team chip by the creator against the config's team; 0.3.3, the
  *          deadline as a countdown; 0.3.2, the curve's name; 0.3.1, Ronaldo, 2026-10-11: the rule in one line, the
@@ -33,6 +34,7 @@ import { KINDS } from "@/features/campaigns/card-parts";
 import { TokenLabel } from "@/features/tokens/token-label";
 import type { TokenRef } from "@/features/tokens/token-ref";
 import { checkinDayText, checkinEventOf } from "@/features/campaigns/checkin-day";
+import { CampaignShare } from "@/features/campaign-share/campaign-share";
 import { CREATOR_NOTICE, KIND_NAME, PAGE, creatorHasEntry, ruleText } from "./copy";
 import { CHECKIN_COPY } from "./copy-checkins";
 import { accentParts, eventThemeOf } from "./event-theme";
@@ -57,7 +59,8 @@ export function titleOf(sentence: string, id: bigint) {
 
 /**
  * `accountName`: a graduation curve's name (its ticker with the mint's last characters), in place of the address;
- * `token`: its token once read, shown as its label (icon, ticker, mint) in the name's place.
+ * `token`: its token once read, shown as its label (icon, ticker, mint) in the name's place; `listed`: false when the
+ * team unlisted this campaign, which then shows no Share.
  */
 export function CampaignHeader({
   data,
@@ -65,12 +68,14 @@ export function CampaignHeader({
   sentence,
   accountName = null,
   token = null,
+  listed = true,
 }: {
   data: PageData;
   proof: Proof;
   sentence: string;
   accountName?: string | null;
   token?: TokenRef | null;
+  listed?: boolean;
 }) {
   const c = data.campaign;
   const checkins = proof.kind === "checkins";
@@ -133,6 +138,7 @@ export function CampaignHeader({
             </span>
           ) : null}
         </span>
+        {listed ? <CampaignShare id={c.id.toString()} question={sentence} /> : null}
       </div>
       <h1 className="cp-title">{titleOf(sentence, c.id)}</h1>
       <RuleLine terms={terms} deadlineAt={c.deadlineAt} chainNow={data.chain.unixTimestamp} />
