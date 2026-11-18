@@ -12,8 +12,8 @@ import { bytesToHex, Direction, formatScaled, ReaderKind } from "@brot/sdk/read"
 import type { OpeningChoice } from "@brot/sdk/tx";
 
 import { assetOf, groupedDigits, sentenceOf } from "../campaigns/sentence";
-import { kindOf } from "../campaign-page/proof";
 import { KIND_WORDS, PREVIEW } from "./copy";
+import { openKindOf } from "./kind-name";
 import { templateOf } from "./kinds";
 import type { KnownName } from "./names";
 
@@ -37,9 +37,8 @@ export function reviewFacts(a: {
   curveName?: string | null;
 }): ReviewFacts {
   const { choice } = a;
-  const kind = kindOf(choice.kind as ReaderKind);
   // Sprint 44: the box opens no check-in campaign (kind 6, retired), so no choice it prepared names one.
-  if (kind === "checkins") throw new Error("the creation box opens no check-in campaign: the kind is retired");
+  const kind = openKindOf(choice.kind as ReaderKind);
   const feedHex = typeof choice.feedId === "string" ? choice.feedId : bytesToHex(choice.feedId ?? new Uint8Array(32));
   const isPrice = kind === "price";
   const sentence = sentenceOf({

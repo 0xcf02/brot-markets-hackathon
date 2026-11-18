@@ -9,8 +9,9 @@
  *          opening is public, the age line. A team key's free opening drops what it does not have: a prize, a share.
  *          Since Sprint 25 the SDK refuses that opening before this sheet (a team key opens only house campaigns), so
  *          the free variant waits for the site's own house flow. Since Sprint 43 a curve's token beside its account.
- * Version: 0.2.2 (Sprint 43: the curve's token; 0.2.1, Sprint 25: free only by the tier; 0.2.0, the team variant)
- * Sprint:  19 (site: open a campaign); 25; 43
+ * Version: 0.2.3 (Sprint 44: the kinds the box opens, `openKindOf`; 0.2.2, Sprint 43: the curve's token; 0.2.1, Sprint
+ *          25: free only by the tier; 0.2.0, the team variant)
+ * Sprint:  19 (site: open a campaign); 25; 43; 44
  */
 "use client";
 
@@ -23,7 +24,6 @@ import { Button } from "@/components/ui/button";
 import { shortAddress } from "@/lib/brot";
 import { CLUSTER, explorerAddress } from "@/lib/config";
 import { KIND_NAME } from "../campaign-page/copy";
-import { kindOf } from "../campaign-page/proof";
 import { useCurveTokens } from "../campaigns/curve-names";
 import { TokenLabel } from "../tokens/token-label";
 import { local } from "../campaign-page/format";
@@ -40,6 +40,7 @@ import {
   RETURNS_DEVNET_TEAM,
 } from "./copy-money";
 import { SHEET } from "./copy-sheet";
+import { openKindOf } from "./kind-name";
 import { creatorCanPush, templateOf } from "./kinds";
 import type { KnownName } from "./names";
 import { reviewFacts } from "./review-facts";
@@ -72,7 +73,7 @@ export function OpenReview(p: {
     names: p.names,
     curveName: pool ? nameOf(pool) : null,
   });
-  const kind = kindOf(choice.kind as ReaderKind);
+  const kind = openKindOf(choice.kind as ReaderKind);
   const t = templateOf(kind);
   const pay = ready.check.payment;
   const free = choice.tier === Tier.None;
