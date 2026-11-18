@@ -6,8 +6,9 @@
  *          its own, the evidence of the sponsored feeds (feeds.ts). Logs one JSON line per refresh with counts and
  *          named errors only, never the RPC or WebSocket URL; `/healthz` carries the same state. Since Sprint 32 it
  *          first records its RPC's cluster stamp in the file (cluster.ts: the genesis hash, `fork:` before it for a
- *          Surfpool fork; db/store.ts's `stampGenesis`), and refuses to start on a file another cluster built.
- * Version: 0.4.1 (Sprint 37 lane s37c: the switch alert; 0.4.0, Sprint 32: the cluster stamp; 0.3.0, the wake-up, the
+ *          Surfpool fork; db/store.ts's `stampGenesis`), and refuses to start on a file another cluster built. Since
+ *          2026-11-18 a watched feed account's change wakes the feed loop (feed-wake.ts).
+ * Version: 0.4.2 (2026-11-18: the feed wake; 0.4.1, Sprint 37 lane s37c: the switch alert; 0.4.0, Sprint 32: the cluster stamp; 0.3.0, the wake-up, the
  *          feeds, the alert, the partners, the health)
  * Sprint:  08 (indexer, API, relay and points); 32; 37 (lane s37c)
  *
@@ -20,6 +21,7 @@ import { serveApi } from "./api/server";
 import { clusterStampOf } from "./cluster";
 import { loadIndexerConfig } from "./config";
 import { openStore, stampGenesis } from "./db/store";
+import { accountSubscriber, createFeedWake } from "./feed-wake";
 import { createFeedRecorder } from "./feeds";
 import { createIngest } from "./ingest";
 import { createPartners } from "./partners";
@@ -77,17 +79,20 @@ if (config.wsUrl)
     },
   });
 
+// Since 2026-11-18: a watched account's change wakes the feed loop, whose timer is then a safety net (feed-wake.ts).
+const feedWake = createFeedWake({ subscriberOf: config.wsUrl ? accountSubscriber(config.wsUrl) : null, log });
 void (async function feedLoop() {
   for (;;) {
     try {
-      const r = await feeds.record();
+      const { accounts, ...r } = await feeds.record();
+      feedWake.watch(accounts);
       health.feeds_error = null;
       if (r.written > 0 || r.refused.length > 0) log({ event: "feeds", ...r });
     } catch (caught) {
       health.feeds_error = nameOf(caught);
       log({ event: "feeds-error", error: health.feeds_error });
     }
-    await Bun.sleep(config.feedPollMs);
+    await feedWake.wait(config.feedPollMs);
   }
 })();
 
