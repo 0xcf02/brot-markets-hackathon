@@ -94,7 +94,7 @@ async function teamVoid(on: P1Switch, reason: number) {
 /** A NO in review contested: a team key opens stage 1, sends it to the admin, and the admin voids it with `reason`. */
 async function contestVoid(on: P1Switch, reason: number) {
   const { w, campaign, bakers } = await reviewed(on, "no");
-  for (const stage of [ContestStage.Stage1, ContestStage.Stage2])
+  for (const stage of [ContestStage.Stage1, ContestStage.Stage2] as const)
     expectOk(await send(w, [await buildTeamOpenContest({ teamMember: w.team, campaign, stage })]));
   const decision = { admin: w.admin, campaign, decision: ContestDecision.Void, voidReason: reason, noteHash: NOTE };
   expectOk(await send(w, [await buildAdminDecideContest(decision)]));

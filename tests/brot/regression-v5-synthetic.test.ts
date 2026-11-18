@@ -110,7 +110,7 @@ describe("the regression proof, synthetic", () => {
       const { w, p, campaign } = await forked(P.ReaderKind.PriceTouch);
       await resolveBoth(p, campaign, "no");
       await tallyAll(p, campaign);
-      for (const stage of [ContestStage.Stage1, ContestStage.Stage2])
+      for (const stage of [ContestStage.Stage1, ContestStage.Stage2] as const)
         await stepOk(p, `contest stage ${stage}`, await buildTeamOpenContest({ teamMember: w.team, campaign, stage }));
       const voidReason = decision === ContestDecision.Void ? P.VoidReason.StaleFeed : 0;
       const decide = await buildAdminDecideContest({ admin: w.admin, campaign, decision, voidReason, noteHash: NOTE });
