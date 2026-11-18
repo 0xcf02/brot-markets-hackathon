@@ -143,7 +143,9 @@ describe("what the indexer derives over whole cycles (slice 3)", () => {
 
   test("feed_history: the live BTC/USD account of the campaign in review, once per publish time", async () => {
     const recorder = createFeedRecorder(createSolanaRpc(world.chain.url), world.store, 10_000);
-    expect(await recorder.record()).toEqual({ feeds: 1, written: 1, refused: [] });
+    // The sponsored account read is the one the feed wake subscribes to (feed-wake.ts).
+    const accounts = [String(P.BTC_USD_ACCOUNT)];
+    expect(await recorder.record()).toEqual({ feeds: 1, written: 1, refused: [], accounts });
     expect(await recorder.record()).toMatchObject({ written: 0 });
     const live = rawOf(world.w, P.BTC_USD_ACCOUNT);
     const reading = readPriceUpdate(live.owner, live.data, P.BTC_USD_FEED_ID);

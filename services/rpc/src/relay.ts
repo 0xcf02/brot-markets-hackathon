@@ -6,12 +6,12 @@
  *          caps (daily-caps.ts, since 2026-11-17), the daily budget — and only then the upstream, whose account answers
  *          are cut by owner (accounts.ts). Refusals are JSON-RPC errors with no detail of the upstream; no IP, key or
  *          parameter is logged or kept beyond the in-memory limits. GET /healthz, on the server only.
- * Version: 0.3.0 (2026-11-17: the daily caps; 0.2.0, Sprint 36 lane s36f1: the site's lists; 0.1.1, Sprint 37)
+ * Version: 0.4.0 (2026-11-18: the budget in billed credits, a Pyth account's longer cache; 0.3.0, 2026-11-17: the daily caps; 0.2.0, Sprint 36 lane s36f1: the site's lists; 0.1.1, Sprint 37)
  * Sprint:  08 (indexer, API, relay and points); 37 (lane s37c); 36 (lane s36f1); security hardening, 2026-11-17
  */
 import { timingSafeEqual } from "node:crypto";
 
-import { allCacheable, cut, cutList, isProgramDataSlice } from "./accounts";
+import { allCacheable, allPriceAccounts, cut, cutList, isProgramDataSlice } from "./accounts";
 import { checkParams, METHODS } from "./allowlist";
 import type { RelayConfig } from "./config";
 import type { DailyCaps } from "./daily-caps";
@@ -21,6 +21,8 @@ import { LIST_CACHE_MS, LIST_MAX_ITEMS, listKey } from "./program-accounts";
 import { checkTransaction } from "./transaction";
 
 export type Upstream = (body: string) => Promise<{ status: number; text: string }>;
+/** What one upstream call costs on the one devnet key (Helius's dashboard, 2026-11-18): the daily budget's unit. */
+export const UPSTREAM_CREDITS = 1;
 export type RelayDeps = {
   config: RelayConfig;
   /** The program's ProgramData address, derived once at start (A-8). */
@@ -149,7 +151,9 @@ function handler(
       daily.headers.set("retry-after", String(d.caps.resetIn()));
       return daily;
     }
-    if (!d.budget.spend(spec.weight, spec.signing === true))
+    // The budget counts what the provider bills, measured on 2026-11-18: 1 credit a call on the one devnet key,
+    // getProgramAccounts too. The weights stay the clients' fairness measure (the buckets and the daily caps).
+    if (!d.budget.spend(UPSTREAM_CREDITS, spec.signing === true))
       return error(id, REFUSED.budget, "the relay's daily budget is spent", 503, "budget");
     let up: { status: number; text: string };
     try {
@@ -173,8 +177,8 @@ function handler(
       return error(id, CODE.upstream, "the list is longer than the relay carries", 502, "upstream");
     const result =
       spec.kind === "account" ? cut(answer.result, programData) : list ? cutList(answer.result) : answer.result;
-    const ttl =
-      spec.kind === "rent" ? 60_000 : list ? LIST_CACHE_MS : key && allCacheable(result) ? d.config.cacheMs : 0;
+    const short = allPriceAccounts(result) ? d.config.priceCacheMs : d.config.cacheMs;
+    const ttl = spec.kind === "rent" ? 60_000 : list ? LIST_CACHE_MS : key && allCacheable(result) ? short : 0;
     if (key && !programData && ttl > 0) d.cache.set(key, result, ttl);
     d.count?.(call.method);
     return reply({ jsonrpc: "2.0", id, result });
