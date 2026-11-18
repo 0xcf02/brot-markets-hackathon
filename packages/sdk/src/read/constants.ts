@@ -145,7 +145,7 @@ export const SECTION_LIMITS = {
   turboFeeBpsMax: 5_000,
   voucherValidity: { min: 86_400, max: 31_536_000 },
   houseShareBpsMax: 200,
-  /** The bits `house_kinds` and `kinds_enabled` may set: one per `ReaderKind`, the nine kinds (catalogue V3: bit 8). */
+  /** The mainnet build's kind mask (constants/sections.rs): kinds 0 to 8; the devnet build's is in ./clusters.ts. */
   knownKindBits: 0b1_1111_1111,
 } as const;
 
