@@ -9,8 +9,9 @@
  *          (`LimitOutOfRange` refuses any other). Since Sprint 37 (lane s37c's fix round) the change goes through the
  *          command's own planner (switch-panel.ts): FORNADA, CO_CREATOR and the gated kinds cannot be turned on here,
  *          and the config is read again right before the proposal is built.
- * Version: 0.2.0 (Sprint 37 lane s37c: the shared planner and its guards)
- * Sprint:  33 (the team panel for v5); 37 (lane s37c)
+ * Version: 0.2.1 (Sprint 44: only the kinds the planner names, 0 to 8; 0.2.0, Sprint 37 lane s37c: the shared planner
+ *          and its guards)
+ * Sprint:  33 (the team panel for v5); 37 (lane s37c); 44
  */
 "use client";
 
@@ -45,7 +46,9 @@ export const FEATURE_TEXT: Record<keyof typeof FEATURES, { stops: string; never:
   coCreator: { stops: "two creator-share recipients (V1)", never: "the creator's own share" },
   fornada: { stops: "the Fornada (V1)", never: "anything of the MVP" },
 };
-const KINDS = Object.entries(ReaderKind).filter(([, v]) => typeof v === "number") as [string, number][];
+// The kinds the planner names (switch-plan.ts), 0 to 8: kinds 9 to 19 stay hidden while their switches are off.
+const NAMED = new Set<number>(Object.values(KIND_NAMES));
+const KINDS = Object.entries(ReaderKind).filter(([, v]) => typeof v === "number" && NAMED.has(v)) as [string, number][];
 const MAINNET = clusterOf(process.env.NEXT_PUBLIC_CLUSTER ?? "devnet") === "mainnet";
 /** The planner's name of a feature key (`coCreator` is `co-creator`) and of a kind's number. */
 const featureName = (k: keyof typeof FEATURES) =>

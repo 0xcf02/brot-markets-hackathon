@@ -11,7 +11,7 @@
  */
 import { creatorCanControl, ReaderKind } from "@brot/sdk/read";
 
-import type { KindName } from "../campaign-page/proof";
+import type { OpenKindName } from "./kind-name";
 import { KIND_WORDS, WHAT } from "./copy";
 
 /**
@@ -21,7 +21,7 @@ import { KIND_WORDS, WHAT } from "./copy";
 export type TargetUnit = "usd" | "raw" | "sol" | "quote";
 
 export type Template = {
-  kind: KindName;
+  kind: OpenKindName;
   readerKind: ReaderKind;
   /** The id a prefill link names (`?t=`); never stored, never sent. */
   id: string;
@@ -156,9 +156,9 @@ export const opensText = (t: Template, kindsEnabled: number | null): string =>
     off: WHAT.opensOff,
   })[opensIn(t, kindsEnabled)];
 
-export const templateOf = (kind: KindName): Template => TEMPLATES.find((t) => t.kind === kind) as Template;
+export const templateOf = (kind: OpenKindName): Template => TEMPLATES.find((t) => t.kind === kind) as Template;
 export const templateById = (id: string | null | undefined): Template | null =>
   TEMPLATES.find((t) => t.id === id) ?? null;
 
 /** Every kind but price: whoever opened can push the number (BR-26, BP-14), a curve's by paying the rest of it. */
-export const creatorCanPush = (kind: KindName): boolean => creatorCanControl(templateOf(kind).readerKind);
+export const creatorCanPush = (kind: OpenKindName): boolean => creatorCanControl(templateOf(kind).readerKind);

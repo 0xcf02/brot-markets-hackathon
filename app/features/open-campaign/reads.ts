@@ -42,7 +42,7 @@ import {
   type SolanaRpc,
 } from "@brot/sdk/read";
 
-import type { KindName } from "../campaign-page/proof";
+import type { OpenKindName } from "./kind-name";
 import type { PoolAccountsRead } from "./pool-check";
 
 /** The build the site talks to: devnet's feed list on every cluster but mainnet (programs/brot-markets/src/feeds.rs). */
@@ -120,7 +120,7 @@ export type CurveConfigRead = { address: Address; account: FetchedAccount | null
  * The account in the draft's slot, and the campaign's address and vault for `id` as they stand (row 10). For `kind`
  * "curve", also the config the pool names, which the opening passes after the nine slots (`null`: no pool to name one).
  */
-export async function readDraftAccounts(rpc: SolanaRpc, id: bigint, metric: Address | null, kind?: KindName) {
+export async function readDraftAccounts(rpc: SolanaRpc, id: bigint, metric: Address | null, kind?: OpenKindName) {
   const campaign = await campaignAddress(id);
   const vault = await vaultAddress(campaign);
   const [campaignAccount, vaultAccount, metricAccount] = await fetchRawMany(rpc, [

@@ -5,9 +5,10 @@
  *          the program's actual errors. Row 6 has no refusal: the fees and the share are read from the program, never
  *          typed. tests/site/open-refusals.test.ts checks every error with a row has its message here, and sends each
  *          refused case straight to the program.
- * Version: 0.5.4 (Sprint 43: the pool average; 0.5.3, Sprint 34: the tier's price, never US$500; 0.5.2,
- *          2026-10-26: the admin refused, no limit on open campaigns; 0.5.1, Sprint 25: a team key refused; 0.5.0, Sprint 24: the tier, the duplicate question, …)
- * Sprint:  19 (site: open a campaign); the sixth kind (`DbcGraduated`); 24; 25; 34; 43 (the pool average)
+ * Version: 0.5.5 (Sprint 44: the retired check-in mirror's three out; 0.5.4, Sprint 43: the pool average; 0.5.3, Sprint
+ *          34: the tier's price, never US$500; 0.5.2, 2026-10-26: the admin refused, no limit on open campaigns; 0.5.1,
+ *          Sprint 25: a team key refused; 0.5.0, Sprint 24: the tier, the duplicate question, …)
+ * Sprint:  19 (site: open a campaign); the sixth kind (`DbcGraduated`); 24; 25; 34; 43 (the pool average); 44
  */
 import type { BrotErrorName } from "@brot/sdk/read";
 
@@ -67,7 +68,11 @@ export const REFUSALS: Partial<Record<BrotErrorName, RefusalCopy>> = {
     tag: "Account refused",
     text: ({ phrase }) => `Right owner, but this isn't a ${phrase}.`,
   },
-  MetricAccountMismatch: fixed("feed", "Wrong price account", "This isn't the price account the program reads for that feed."),
+  MetricAccountMismatch: fixed(
+    "feed",
+    "Wrong price account",
+    "This isn't the price account the program reads for that feed.",
+  ),
   MintAuthorityLive: fixed(
     "account",
     "Can still be minted",
@@ -94,16 +99,6 @@ export const REFUSALS: Partial<Record<BrotErrorName, RefusalCopy>> = {
     "account",
     "Curve too small",
     "This curve graduates below 85 SOL. Graduation campaigns need a curve of at least 85 SOL.",
-  ),
-  MirrorAuthorityMismatch: fixed(
-    "account",
-    "Not Brot's mirror",
-    "This record was not written by Brot's check-in mirror. Check-in campaigns read the mirror's own record only.",
-  ),
-  MirrorStale: fixed(
-    "account",
-    "Copy stopped",
-    "Brot's check-in mirror has not copied mainnet in the last 15 minutes. Try again once it is writing.",
   ),
   ...POOL_REFUSALS,
   // Row 3: the target.
@@ -154,11 +149,6 @@ export const REFUSALS: Partial<Record<BrotErrorName, RefusalCopy>> = {
   PriceNonPositive: fixed("feed", "No valid price", "This feed reports no valid price right now."),
   InvalidDirection: fixed("feed", "Pick a direction", "Pick a direction: reaches or goes above, or falls to or below."),
   // Row 5: the duration and the epoch.
-  DeadlineNotDayEnd: fixed(
-    "deadline",
-    "Not a day's end",
-    "A check-in campaign ends exactly when one of the event's days ends, as Brot's mirror counts them.",
-  ),
   DurationTooShort: fixed(
     "deadline",
     "Deadline too soon",

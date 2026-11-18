@@ -36,6 +36,7 @@ import {
 } from "@brot/sdk/read";
 
 import type { KindName } from "../campaign-page/proof";
+import type { OpenKindName } from "./kind-name";
 import type { PoolRead } from "./pool-check";
 
 /** Row 4's answer for one feed now. */
@@ -83,7 +84,7 @@ export type AccountState =
  * is not typed: its threshold. `curveConfig`: the config the pool names, as read (`null` when it does not exist).
  */
 export function accountState(
-  kind: Exclude<KindName, "price" | "close">,
+  kind: Exclude<OpenKindName, "price" | "close">,
   account: FetchedAccount | null,
   epoch: bigint,
   curveConfig: FetchedAccount | null = null,
@@ -111,9 +112,6 @@ export function accountState(
         return { state: "ok", value: null, measured: "at-epoch" };
       case "curve":
         return curveState(account, curveConfig);
-      case "checkins":
-        // The check-in mirror opens only as a house campaign, from the team's script: the form never offers it.
-        return { state: "refused", refusal: "ReaderKindNotOpen" };
       case "average":
         // The pool's slot needs the config, the clock and SOL/USD: slotReadOf reads it through pool-check.ts.
         return { state: "refused", refusal: "ReaderKindNotOpen" };
