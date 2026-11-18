@@ -47,6 +47,8 @@ export const VoidReason = {
   // Sprint 43: the pool-price reader's two silences, a house failure and an outside cause; no signer passes them.
   PoolTooQuiet: 7,
   PoolSwapsDisabled: 8,
+  // Sprint 44: a feed's exponent changed between baseline and measure (devnet build only).
+  ExponentChanged: 9,
 } as const;
 export const Currency = { Sol: 0, Usdc: 1 } as const;
 /** The six new account types' tags, and Sprint 43's `PoolWindow`, each at layout version 1. */

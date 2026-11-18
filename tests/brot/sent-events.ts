@@ -12,7 +12,8 @@ import { decodeTransactionEvents, type RpcTransaction } from "@brot/sdk/read";
 
 import { EVENTS } from "./events";
 import { normalized } from "./idl";
-import { decode } from "./layouts";
+import { decode, layoutSize, type Layout } from "./layouts";
+import { CONFIG_CHANGED_DEVNET } from "./structs-questions";
 import * as P from "./program";
 
 export type Event = { name: string; data: Record<string, any> };
@@ -25,6 +26,15 @@ export function decodeEvent(data: Uint8Array): Event | null {
   if (data[0] !== P.IX.EMIT_EVENT) return null;
   const found = Object.entries(EVENTS).find(([, e]) => e.discriminator === data[1]);
   return found ? { name: found[0], data: decode(found[1].layout, data, 2) } : null;
+}
+
+/**
+ * The layout an event's bytes decode with: its own, but the devnet build's `ConfigChanged`, which carries the formats
+ * section after its 735 bytes (Sprint 44, QUESTION-FORMATS-SPEC section 9).
+ */
+function layoutOf(name: string, layout: Layout, bytes: Uint8Array): Layout {
+  const devnet = name === "ConfigChanged" && bytes.length === 2 + layoutSize(CONFIG_CHANGED_DEVNET);
+  return devnet ? CONFIG_CHANGED_DEVNET : layout;
 }
 
 const json = (value: unknown) => JSON.stringify(value, (_, v) => (typeof v === "bigint" ? `${v}n` : v));
@@ -54,9 +64,10 @@ export function sentEvents(signature: string, keys: readonly Address[], inner: I
     },
   };
   return decodeTransactionEvents(tx).map((event) => {
-    const layout = EVENTS[event.name];
-    if (!layout) return { name: event.name, data: event.data as Record<string, any> };
-    const kit = decode(layout.layout, compiled[event.key.ixIndex][event.key.innerIndex].data(), 2);
+    const found = EVENTS[event.name];
+    if (!found) return { name: event.name, data: event.data as Record<string, any> };
+    const bytes = compiled[event.key.ixIndex][event.key.innerIndex].data();
+    const kit = decode(layoutOf(event.name, found.layout, bytes), bytes, 2);
     if (json(normalized(kit)) !== json(normalized(event.data))) {
       throw new Error(`the SDK decodes ${event.name} differently from the kit: ${json(normalized(event.data))}`);
     }

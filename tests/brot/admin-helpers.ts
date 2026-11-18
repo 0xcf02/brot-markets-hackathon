@@ -11,10 +11,11 @@ import { address, generateKeyPairSigner, lamports, type Address, type Instructio
 
 import type { BrotErrorName } from "./errors";
 import { DEFAULT_PARAMS, readConfig } from "./flows";
-import { encode, layoutSize } from "./layouts";
+import { decode, encode, layoutSize } from "./layouts";
 import * as P from "./program";
 import { expectError, send, type Sent, type World } from "./setup";
 import { GLOBAL_CONFIG } from "./structs";
+import { FORMATS_SECTION } from "./structs-questions";
 
 /** The all-zero key: "no key" in `pending_admin` and in every team slot past `team_len`. */
 export const ZERO = address("11111111111111111111111111111111");
@@ -48,7 +49,10 @@ export async function expectSnapshot(w: World, sent: Ok, change: number, signer:
     fee_vault_token_bump: c.fee_vault_token_bump,
     fornada: c.fornada,
   };
-  expect(event).toEqual({ change, signer, ...stored });
+  // Sprint 44: the devnet build's ConfigChanged carries the formats section too, as the reserve stores it
+  // (QUESTION-FORMATS-SPEC section 9; ./admin-formats.test.ts shows it is always there on that build).
+  const formats = "formats" in event ? { formats: decode(FORMATS_SECTION, c._reserved as Uint8Array) } : {};
+  expect(event).toEqual({ change, signer, ...stored, ...formats });
   return event;
 }
 

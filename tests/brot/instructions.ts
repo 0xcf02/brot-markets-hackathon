@@ -21,6 +21,7 @@ import * as P from "./program";
 import { questionKeyOf } from "./question";
 import * as S from "./structs";
 import * as SC from "./structs-config";
+import { FORMATS_SECTION } from "./structs-questions";
 
 type Meta = { address: Address; role: AccountRole; signer?: TransactionSigner };
 export const ro = (address: Address): Meta => ({ address, role: AccountRole.READONLY });
@@ -101,6 +102,9 @@ export const setSwitchesIx = (admin: TransactionSigner, switches: CreationParams
   configIx(admin, P.IX.ADMIN_SET_SWITCHES, encode(SC.SWITCHES, switches));
 export const setKindParamsIx = (admin: TransactionSigner, kindParams: CreationParams) =>
   configIx(admin, P.IX.ADMIN_SET_KIND_PARAMS, encode(SC.KIND_PARAMS, kindParams));
+/** Sprint 44: the formats section (78, QUESTION-FORMATS-SPEC section 12), the devnet build's only. */
+export const setFormatsIx = (admin: TransactionSigner, section: CreationParams) =>
+  configIx(admin, P.IX.ADMIN_SET_FORMATS, encode(FORMATS_SECTION, section));
 
 export type OpenArgs = {
   id: bigint;
