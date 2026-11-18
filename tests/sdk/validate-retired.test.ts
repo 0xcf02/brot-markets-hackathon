@@ -1,0 +1,84 @@
+/**
+ * Purpose: the SDK's validation mirrors since Sprint 44 (QUESTION-FORMATS-SPEC 1.0.2 sections 7.10 and 12; the red
+ *          team's L-7 and the diff audit's I-4 on lane qp): kind 6, retired, and kinds 9 to 19, numbered without a
+ *          reader, refused at their reader's step (`ReaderKindNotOpen`) by `validateOpenCampaign` exactly as the
+ *          program refuses them, switched off and with their bits on; row 1 by the cluster's list (a mainnet client
+ *          names kind 9 unknown); the join lock refusing them as the program's does; and no opening input for kind 6.
+ *          The parity cases need the SBF build.
+ * Version: 0.1.0
+ * Sprint:  44 (lane qw)
+ */
+import { describe, expect, test } from "bun:test";
+
+import * as R from "@brot/sdk/read";
+import { OpenCampaignInput } from "@brot/sdk/schemas";
+
+import { DEFAULT_SWITCHES } from "../brot/config-defaults";
+import * as I from "../brot/instructions";
+import { openArgs, openingWorld, otherKind } from "../brot/opening";
+import * as P from "../brot/program";
+import { setFixture } from "../brot/readers";
+import { expectOk, send } from "../brot/setup";
+import { expectParity, sdkVerdict } from "./open-parity";
+
+const RETIRED = R.ReaderKind.CheckinMirror;
+const EXPANSION = [9, 10, 13, 18, 19];
+const bitsOf = (kinds: number[]) => kinds.reduce((mask, kind) => mask | (1 << kind), 0);
+
+describe("the retired kind and the devnet build's new kinds in the validation mirrors", () => {
+  test("switched off, as by default: ReaderKindNotOpen, the same as the program", async () => {
+    const w = await openingWorld();
+    const record = setFixture(w.client, "checkin-mirror-record-devnet").address;
+    for (const kind of [RETIRED, ...EXPANSION])
+      await expectParity(w, w.creator, "ReaderKindNotOpen", otherKind(kind, 55n), { metric: record });
+  });
+
+  test("their bits on in kinds_enabled: still refused, at the reader's step, the same as the program", async () => {
+    const w = await openingWorld();
+    const switches = {
+      ...DEFAULT_SWITCHES,
+      kinds_enabled: DEFAULT_SWITCHES.kinds_enabled | bitsOf([RETIRED, ...EXPANSION]),
+    };
+    expectOk(await send(w, [await I.setSwitchesIx(w.admin, switches)]));
+    const record = setFixture(w.client, "checkin-mirror-record-devnet").address;
+    for (const kind of [RETIRED, ...EXPANSION])
+      await expectParity(w, w.creator, "ReaderKindNotOpen", otherKind(kind, 55n), { metric: record });
+    // A byte past the devnet build's twenty kinds is unknown at row 1.
+    await expectParity(w, w.creator, "UnknownReaderKind", otherKind(20, 55n), { metric: record });
+  });
+
+  test("row 1 by the cluster: a mainnet client names kinds 9 to 19 unknown, a devnet one does not", async () => {
+    const w = await openingWorld();
+    const record = setFixture(w.client, "checkin-mirror-record-devnet").address;
+    const args = openArgs(w, otherKind(9, 55n));
+    const on = (feeds: R.FeedCluster) => sdkVerdict(w, w.creator, args, { metric: record }, { feeds });
+    const name = (check: R.OpenCampaignCheck) => (check.ok ? "accepted" : check.refusal.errorName);
+    expect([name(await on("mainnet")), name(await on("devnet"))]).toEqual(["UnknownReaderKind", "ReaderKindNotOpen"]);
+    expect(() => R.openingKind(6, "mainnet")).not.toThrow();
+    expect(() => R.openingKind(19, "mainnet")).toThrow(R.BrotRefusal);
+  });
+
+  test("the join lock refuses kind 6 and kinds 9 to 19 as the program's join does", () => {
+    const metric = { address: P.SOL_USD_ACCOUNT, owner: R.SYSTEM_PROGRAM_ID, data: new Uint8Array() };
+    const chain = { unixTimestamp: 1n, slot: 1n, epoch: 1n };
+    for (const kind of [RETIRED, ...EXPANSION]) {
+      const campaign = { kind } as R.Campaign;
+      expect(() => R.outcomeKnowable(campaign, metric, chain)).toThrow("ReaderKindNotOpen");
+    }
+  });
+
+  test("no opening input names kind 6 any more; its campaigns still decode by their kind byte", () => {
+    const input = {
+      id: "1",
+      params: { kind: "CheckinMirror", record: P.SOL_USD_ACCOUNT, target: "50", deadlineAt: "1800000000" },
+      tier: "Loaf",
+      maxLamports: "1",
+    };
+    expect(OpenCampaignInput.safeParse(input).success).toBe(false);
+    expect([R.ReaderKind[6], R.clusterKnowsKind("devnet", 6), R.clusterKnowsKind("mainnet", 6)]).toEqual([
+      "CheckinMirror",
+      true,
+      true,
+    ]);
+  });
+});

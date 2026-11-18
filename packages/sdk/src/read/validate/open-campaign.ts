@@ -76,7 +76,7 @@ export type OpenCampaignCheckInput = {
   vaultAccount: AccountShape;
   /** The question marker's PDA as it stands now (section 5.9): an existing marker is a duplicate question. */
   questionAccount: AccountShape;
-  /** The build of the target cluster: its feed list and its floor on a curve's threshold (85 SOL; 1 SOL in a drill). */
+  /** The target cluster's build: its feeds and kinds (../clusters.ts), its curve floor (85 SOL; 1 SOL in a drill). */
   build?: { feeds?: FeedCluster; dbcMinGraduationLamports?: bigint };
   epochSchedule?: EpochSchedule;
   /** `StakeAtLeast` only: the vote account's stake in the current epoch. */
@@ -112,7 +112,7 @@ async function check(input: OpenCampaignCheckInput): Promise<Extract<OpenCampaig
   const { args, config, clock } = input;
   const build = input.build ?? {};
   checkArgumentSizes(args);
-  const kind = openingKind(args.kind);
+  const kind = openingKind(args.kind, build.feeds ?? "devnet");
   const direction = canonicalArguments(kind, args, build.feeds ?? "devnet");
   const tier = openingTier(args.tier);
   const currency = openingCurrency(args.currency);

@@ -3,9 +3,9 @@
  *          the bytes the wallet signs, each saying what still reads it (nothing until Sprint 24, but the Loaf tier).
  *          A section the program refuses (a fourth tier, a byte past the count, a tenth kind) is said so.
  *          Needs no binary.
- * Version: 0.0.3 (Sprint 43: the eighth kind named, a ninth refused; the pool-price kind's slots by name; 0.0.2,
- *          Sprint 23 review: the refused sections)
- * Sprint:  23 (v5 foundations); 43
+ * Version: 0.0.4 (Sprint 44: kinds 9 to 19 the devnet build's, a twenty-first refused; 0.0.3, Sprint 43: the eighth
+ *          kind named, a ninth refused; the pool-price kind's slots by name; 0.0.2, Sprint 23 review: the refused sections)
+ * Sprint:  23 (v5 foundations); 43; 44
  */
 import { describe, expect, test } from "bun:test";
 import { generateKeyPairSigner, type Instruction } from "@solana/kit";
@@ -69,9 +69,10 @@ describe("the summary of the config's sections", () => {
     expect(await words(T.buildSetTiers({ admin, tiers: hidden }))).toContain(
       "(a slot past the count is not zero: the program refuses it)",
     );
-    const kinds = { kindsEnabled: (1 << 9) | 1, featuresEnabled: 0 };
+    // Sprint 44: kinds 9 to 19 are the devnet build's (read/clusters.ts); a bit past them is no kind at all.
+    const kinds = { kindsEnabled: (1 << 20) | (1 << 9) | 1, featuresEnabled: 0 };
     expect(await words(T.buildSetSwitches({ admin, switches: kinds }))).toContain(
-      "kinds that may open: PriceTouch, kind 9 (no such kind: the program refuses it)",
+      "kinds that may open: PriceTouch, ClockAtLeast (the devnet build's: the mainnet program refuses it), kind 20 (no such kind: the program refuses it)",
     );
   });
 });
