@@ -74,12 +74,14 @@ describe("feed_history, the evidence of each sponsored feed", () => {
     ]);
     const { rpc, calls } = fakeRpc(accounts);
     const recorder = createFeedRecorder(rpc, store, 1_000);
-    expect(await recorder.record()).toEqual({ feeds: 2, written: 1, refused: ["Missing"] });
+    // The accounts read, in the feeds' order: the ones the feed wake subscribes to (feed-wake.ts).
+    const read = (await Promise.all(watchedFeeds(store).map(sponsoredPriceAddress))).map(String);
+    expect(await recorder.record()).toEqual({ feeds: 2, written: 1, refused: ["Missing"], accounts: read });
     expect(await recorder.record()).toMatchObject({ written: 0 });
     accounts.set(SOL_USD_ACCOUNT.toString(), { owner: PYTH_RECEIVER_ID, data: solBytes(1_800_000_063n) });
     // The other feed's account holds SOL/USD's bytes: refused, never stored under the other feed.
     accounts.set(other, { owner: PYTH_RECEIVER_ID, data: solBytes(1_800_000_063n) });
-    expect(await recorder.record()).toEqual({ feeds: 2, written: 1, refused: ["PriceWrongFeed"] });
+    expect(await recorder.record()).toEqual({ feeds: 2, written: 1, refused: ["PriceWrongFeed"], accounts: read });
     accounts.set(other, { owner: AT(9), data: solBytes(1_800_000_063n) });
     expect((await recorder.record()).refused).toEqual(["ReaderWrongOwner"]);
     expect(calls.at(-1)?.sort()).toEqual([SOL_USD_ACCOUNT.toString(), other].sort());
@@ -94,7 +96,7 @@ describe("feed_history, the evidence of each sponsored feed", () => {
     // Every campaign of a feed final: no read at all.
     store.db.run("UPDATE campaigns SET status = 'Settled'");
     const before = calls.length;
-    expect(await recorder.record()).toEqual({ feeds: 0, written: 0, refused: [] });
+    expect(await recorder.record()).toEqual({ feeds: 0, written: 0, refused: [], accounts: [] });
     expect(calls.length).toBe(before);
     store.close();
   });
