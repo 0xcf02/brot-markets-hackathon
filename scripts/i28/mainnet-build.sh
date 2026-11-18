@@ -30,13 +30,13 @@ rm -rf "$src"
 mkdir -p "$src" "$out"
 out="$(cd "$out" && pwd)"
 git archive "$sha" | tar -x -C "$src"
-# `git archive` stamps every file with the commit's time: an older commit extracted where a newer one was built would
-# look fresh to cargo, which would reuse the newer library (measured: the base rebuilt after the head came out as the
-# head's bytes). Every file is stamped now, so the crate is always compiled from these sources.
-find "$src" -type f -exec touch {} +
+# A target folder of its own, inside the scratch tree, whatever CARGO_TARGET_DIR says. Cargo gives this crate the same
+# unit hash wherever its checkout lies, so a shared target folder can hand one build another tree's library: measured
+# twice in Sprint 44 (an older commit extracted after a newer one came out as the newer one's bytes, and a base built
+# after a probe came out as the probe's, though every file had been stamped). Nothing is reused; every build is whole.
 (
   cd "$src"
-  cargo build-sbf --manifest-path programs/brot-markets/Cargo.toml --sbf-out-dir "$out" \
+  env -u CARGO_TARGET_DIR cargo build-sbf --manifest-path programs/brot-markets/Cargo.toml --sbf-out-dir "$out" \
     --no-default-features --features mainnet -- --locked
 )
 rm -rf "$src"
