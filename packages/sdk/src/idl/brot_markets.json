@@ -3384,9 +3384,1969 @@
         "type": "u8",
         "value": 52
       }
+    },
+    {
+      "name": "CakeCreate",
+      "accounts": [
+        {
+          "name": "payer",
+          "isMut": true,
+          "isSigner": true,
+          "docs": [
+            "Any wallet: pays the Cake's rent, stored as Cake.payer and Cake.creator"
+          ]
+        },
+        {
+          "name": "config",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "GlobalConfig: the formats section, the switches and the pause"
+          ]
+        },
+        {
+          "name": "cake",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Cake, PDA [\"cake\", campaign], created"
+          ]
+        },
+        {
+          "name": "campaign",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "The kind 19 campaign the same transaction opens next: its address only"
+          ]
+        },
+        {
+          "name": "systemProgram",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "System Program"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [
+        {
+          "name": "cakeCreateArgs",
+          "type": {
+            "defined": "CakeCreateArgs"
+          }
+        }
+      ],
+      "discriminant": {
+        "type": "u8",
+        "value": 53
+      }
+    },
+    {
+      "name": "CakeRelease",
+      "accounts": [
+        {
+          "name": "cake",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Cake of kind 19, closed"
+          ]
+        },
+        {
+          "name": "owner",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "Cake.owner: a closed account, another campaign, or the campaign that never attached it"
+          ]
+        },
+        {
+          "name": "payer",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Cake.payer: receives the rent"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [],
+      "discriminant": {
+        "type": "u8",
+        "value": 54
+      }
+    },
+    {
+      "name": "PotOpen",
+      "accounts": [
+        {
+          "name": "creator",
+          "isMut": true,
+          "isSigner": true,
+          "docs": [
+            "Any wallet but a team key or the admin; pays the opening and the four rents"
+          ]
+        },
+        {
+          "name": "config",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "GlobalConfig: the open count, the tiers, the switches, the formats section"
+          ]
+        },
+        {
+          "name": "pot",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Pot, PDA [\"pot\", question_key], created; the program computes the key"
+          ]
+        },
+        {
+          "name": "potVault",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "The pot's vault, PDA [\"pot_vault\", pot], created with no data"
+          ]
+        },
+        {
+          "name": "cake",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Cake, PDA [\"cake\", pot], created"
+          ]
+        },
+        {
+          "name": "question",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "QuestionMarker, PDA [\"question\", key], created"
+          ]
+        },
+        {
+          "name": "credits",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "The creator's OpeningCredits, PDA [\"credits\", creator]: one credit consumed by a credit opening; not read by a paid one"
+          ]
+        },
+        {
+          "name": "solUsdPrice",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "The sponsored SOL/USD account: the tier's price and the minimum entry in USD"
+          ]
+        },
+        {
+          "name": "systemProgram",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "System Program"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [
+        {
+          "name": "potOpenArgs",
+          "type": {
+            "defined": "PotOpenArgs"
+          }
+        }
+      ],
+      "discriminant": {
+        "type": "u8",
+        "value": 55
+      }
+    },
+    {
+      "name": "HousePotOpen",
+      "accounts": [
+        {
+          "name": "opener",
+          "isMut": true,
+          "isSigner": true,
+          "docs": [
+            "GlobalConfig.house_opener or a team key; pays the four rents"
+          ]
+        },
+        {
+          "name": "config",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "GlobalConfig: the roles, the team, the house section, the switches, the formats section"
+          ]
+        },
+        {
+          "name": "pot",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Pot, PDA [\"pot\", question_key], created"
+          ]
+        },
+        {
+          "name": "potVault",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "The pot's vault, PDA [\"pot_vault\", pot], created with no data"
+          ]
+        },
+        {
+          "name": "cake",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Cake, PDA [\"cake\", pot], created"
+          ]
+        },
+        {
+          "name": "question",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "QuestionMarker, PDA [\"question\", key], created"
+          ]
+        },
+        {
+          "name": "solUsdPrice",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "The sponsored SOL/USD account: the minimum entry in USD"
+          ]
+        },
+        {
+          "name": "systemProgram",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "System Program"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [
+        {
+          "name": "housePotOpenArgs",
+          "type": {
+            "defined": "HousePotOpenArgs"
+          }
+        }
+      ],
+      "discriminant": {
+        "type": "u8",
+        "value": 56
+      }
+    },
+    {
+      "name": "PotJoin",
+      "accounts": [
+        {
+          "name": "baker",
+          "isMut": true,
+          "isSigner": true,
+          "docs": [
+            "The joining wallet; pays the entry, any Turbo and the rents"
+          ]
+        },
+        {
+          "name": "config",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "GlobalConfig: the pause, the minimum and the price rules"
+          ]
+        },
+        {
+          "name": "pot",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Pot, Open"
+          ]
+        },
+        {
+          "name": "potVault",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "The pot's vault"
+          ]
+        },
+        {
+          "name": "cake",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "Pot.cake: the lock and the guess grid"
+          ]
+        },
+        {
+          "name": "potEntry",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "PotEntry, PDA [\"pot_entry\", pot, baker, answer], created on the first join to that answer"
+          ]
+        },
+        {
+          "name": "potJoin",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "PotJoin, PDA [\"pot_join\", pot_entry, index], created: one per join"
+          ]
+        },
+        {
+          "name": "solUsdPrice",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "The sponsored SOL/USD account: the join's USD value"
+          ]
+        },
+        {
+          "name": "systemProgram",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "System Program"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [
+        {
+          "name": "potJoinArgs",
+          "type": {
+            "defined": "PotJoinArgs"
+          }
+        }
+      ],
+      "discriminant": {
+        "type": "u8",
+        "value": 57
+      }
+    },
+    {
+      "name": "PotVoucherJoin",
+      "accounts": [
+        {
+          "name": "baker",
+          "isMut": true,
+          "isSigner": true,
+          "docs": [
+            "The voucher's baker; pays any Turbo and the rents"
+          ]
+        },
+        {
+          "name": "config",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "GlobalConfig: the pause, the price rules and the switch"
+          ]
+        },
+        {
+          "name": "pot",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Pot, Open"
+          ]
+        },
+        {
+          "name": "potVault",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "The pot's vault"
+          ]
+        },
+        {
+          "name": "cake",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "Pot.cake: the lock and the guess grid"
+          ]
+        },
+        {
+          "name": "potEntry",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "PotEntry, PDA [\"pot_entry\", pot, baker, answer], created on the first join to that answer"
+          ]
+        },
+        {
+          "name": "potJoin",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "PotJoin, PDA [\"pot_join\", pot_entry, index], created: one per join"
+          ]
+        },
+        {
+          "name": "solUsdPrice",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "The sponsored SOL/USD account: the join's USD value"
+          ]
+        },
+        {
+          "name": "voucher",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "The baker's Voucher, closed: its lamports into the pot's vault"
+          ]
+        },
+        {
+          "name": "loader",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Voucher.loaded_by: receives the voucher's rent"
+          ]
+        },
+        {
+          "name": "systemProgram",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "System Program"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [
+        {
+          "name": "potVoucherJoinArgs",
+          "type": {
+            "defined": "PotVoucherJoinArgs"
+          }
+        }
+      ],
+      "discriminant": {
+        "type": "u8",
+        "value": 58
+      }
+    },
+    {
+      "name": "PotAddPrize",
+      "accounts": [
+        {
+          "name": "sponsor",
+          "isMut": true,
+          "isSigner": true,
+          "docs": [
+            "Any wallet but the admin and a team key, the creator included; pays the prize"
+          ]
+        },
+        {
+          "name": "config",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "GlobalConfig: the pause, the judges, the sponsorship limits, the price rules and the switch"
+          ]
+        },
+        {
+          "name": "pot",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Pot, Open, entries not closed"
+          ]
+        },
+        {
+          "name": "potVault",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "The pot's vault: the whole charge"
+          ]
+        },
+        {
+          "name": "solUsdPrice",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "The sponsored SOL/USD account of SOL_USD_FEED_ID"
+          ]
+        },
+        {
+          "name": "systemProgram",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "System Program"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [
+        {
+          "name": "potAddPrizeArgs",
+          "type": {
+            "defined": "PotAddPrizeArgs"
+          }
+        }
+      ],
+      "discriminant": {
+        "type": "u8",
+        "value": 59
+      }
+    },
+    {
+      "name": "CakeRecord",
+      "accounts": [
+        {
+          "name": "cake",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Cake, Open"
+          ]
+        },
+        {
+          "name": "owner",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Cake.owner: a pot (its seq, shared with its Cake) or a kind 19 campaign (not written)"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [
+        {
+          "name": "cakeRecordArgs",
+          "type": {
+            "defined": "CakeRecordArgs"
+          }
+        }
+      ],
+      "discriminant": {
+        "type": "u8",
+        "value": 60
+      }
+    },
+    {
+      "name": "CakeResolve",
+      "accounts": [
+        {
+          "name": "cake",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Cake, Open, its records complete or its window lapsed"
+          ]
+        },
+        {
+          "name": "owner",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Cake.owner: a pot, put in review; or a kind 19 campaign (not written)"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [
+        {
+          "name": "cakeResolveArgs",
+          "type": {
+            "defined": "CakeResolveArgs"
+          }
+        }
+      ],
+      "discriminant": {
+        "type": "u8",
+        "value": 61
+      }
+    },
+    {
+      "name": "LedgerPost",
+      "accounts": [
+        {
+          "name": "poster",
+          "isMut": false,
+          "isSigner": true,
+          "docs": [
+            "LedgerRules.ledger_poster"
+          ]
+        },
+        {
+          "name": "ledgerRules",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "LedgerRules, PDA [\"ledger_rules\"]: the poster and the allowlist"
+          ]
+        },
+        {
+          "name": "cake",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Cake with an R3 subject, Open"
+          ]
+        },
+        {
+          "name": "owner",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Cake.owner: a pot (its seq) or a kind 19 campaign (not written)"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [
+        {
+          "name": "ledgerPostArgs",
+          "type": {
+            "defined": "LedgerPostArgs"
+          }
+        }
+      ],
+      "discriminant": {
+        "type": "u8",
+        "value": 62
+      }
+    },
+    {
+      "name": "TeamPotConfirm",
+      "accounts": [
+        {
+          "name": "teamMember",
+          "isMut": false,
+          "isSigner": true,
+          "docs": [
+            "A key in GlobalConfig.team, not the pot's opener (TeamActOnOwnCampaign)"
+          ]
+        },
+        {
+          "name": "config",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "GlobalConfig: the open count, for a paid pot"
+          ]
+        },
+        {
+          "name": "pot",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Pot, InReview"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [],
+      "discriminant": {
+        "type": "u8",
+        "value": 63
+      }
+    },
+    {
+      "name": "TeamPotVoid",
+      "accounts": [
+        {
+          "name": "teamMember",
+          "isMut": false,
+          "isSigner": true,
+          "docs": [
+            "A key in GlobalConfig.team, not the pot's opener (TeamActOnOwnCampaign)"
+          ]
+        },
+        {
+          "name": "config",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "GlobalConfig: the open count, for a paid pot"
+          ]
+        },
+        {
+          "name": "pot",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Pot, InReview"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [
+        {
+          "name": "potVoidArgs",
+          "type": {
+            "defined": "PotVoidArgs"
+          }
+        }
+      ],
+      "discriminant": {
+        "type": "u8",
+        "value": 64
+      }
+    },
+    {
+      "name": "TeamPotOpenContest",
+      "accounts": [
+        {
+          "name": "teamMember",
+          "isMut": false,
+          "isSigner": true,
+          "docs": [
+            "A key in GlobalConfig.team, not the pot's opener (TeamActOnOwnCampaign)"
+          ]
+        },
+        {
+          "name": "config",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "GlobalConfig, read"
+          ]
+        },
+        {
+          "name": "pot",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Pot: InReview for stage 1; Contested at stage 1 for stage 2"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [
+        {
+          "name": "potOpenContestArgs",
+          "type": {
+            "defined": "PotOpenContestArgs"
+          }
+        }
+      ],
+      "discriminant": {
+        "type": "u8",
+        "value": 65
+      }
+    },
+    {
+      "name": "PotReread",
+      "accounts": [
+        {
+          "name": "pot",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Pot, Contested, stage 1"
+          ]
+        },
+        {
+          "name": "config",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "GlobalConfig: the open count"
+          ]
+        },
+        {
+          "name": "cake",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "Pot.cake"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [],
+      "discriminant": {
+        "type": "u8",
+        "value": 66
+      }
+    },
+    {
+      "name": "AdminPotDecide",
+      "accounts": [
+        {
+          "name": "admin",
+          "isMut": false,
+          "isSigner": true,
+          "docs": [
+            "GlobalConfig.admin"
+          ]
+        },
+        {
+          "name": "config",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "GlobalConfig: the open count"
+          ]
+        },
+        {
+          "name": "pot",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Pot, Contested, stage 2"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [
+        {
+          "name": "potDecideArgs",
+          "type": {
+            "defined": "PotDecideArgs"
+          }
+        }
+      ],
+      "discriminant": {
+        "type": "u8",
+        "value": 67
+      }
+    },
+    {
+      "name": "PotTally",
+      "accounts": [
+        {
+          "name": "pot",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Pot, InReview or Contested, its Cake resolved (CakeNotReady)"
+          ]
+        },
+        {
+          "name": "cake",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "Pot.cake: info_at, the radius"
+          ]
+        },
+        {
+          "name": "potEntry",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "PotEntry of the baker, not yet tallied"
+          ]
+        },
+        {
+          "name": "baker",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "PotEntry.baker: receives the rent of the closed joins"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [],
+      "discriminant": {
+        "type": "u8",
+        "value": 68
+      }
+    },
+    {
+      "name": "PotGuessRecount",
+      "accounts": [
+        {
+          "name": "pot",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Pot of a guess, its last pass complete and failed"
+          ]
+        },
+        {
+          "name": "cake",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "Pot.cake: the guess grid"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [],
+      "discriminant": {
+        "type": "u8",
+        "value": 69
+      }
+    },
+    {
+      "name": "PotFinalize",
+      "accounts": [
+        {
+          "name": "pot",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Pot, its review or contest over, every entry tallied"
+          ]
+        },
+        {
+          "name": "config",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "GlobalConfig: the open count"
+          ]
+        },
+        {
+          "name": "cake",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "Pot.cake: the winners"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [],
+      "discriminant": {
+        "type": "u8",
+        "value": 70
+      }
+    },
+    {
+      "name": "PotSettleEntry",
+      "accounts": [
+        {
+          "name": "potEntry",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "PotEntry, closed"
+          ]
+        },
+        {
+          "name": "pot",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Pot, Settling"
+          ]
+        },
+        {
+          "name": "potVault",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "The pot's vault"
+          ]
+        },
+        {
+          "name": "baker",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "PotEntry.baker"
+          ]
+        },
+        {
+          "name": "feeVault",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "The fee vault, PDA [\"fee_vault\"]: a refunded part's voucher principal"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [],
+      "discriminant": {
+        "type": "u8",
+        "value": 71
+      }
+    },
+    {
+      "name": "PotCollectFee",
+      "accounts": [
+        {
+          "name": "pot",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Pot"
+          ]
+        },
+        {
+          "name": "potVault",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "The pot's vault"
+          ]
+        },
+        {
+          "name": "feeVault",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "The fee vault"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [],
+      "discriminant": {
+        "type": "u8",
+        "value": 72
+      }
+    },
+    {
+      "name": "PotSettleCreatorShare",
+      "accounts": [
+        {
+          "name": "pot",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Pot, Settling"
+          ]
+        },
+        {
+          "name": "potVault",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "The pot's vault"
+          ]
+        },
+        {
+          "name": "creator",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Pot.creator"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [],
+      "discriminant": {
+        "type": "u8",
+        "value": 73
+      }
+    },
+    {
+      "name": "PotSettlePrize",
+      "accounts": [
+        {
+          "name": "pot",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Pot"
+          ]
+        },
+        {
+          "name": "potVault",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "The pot's vault"
+          ]
+        },
+        {
+          "name": "recipient",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Pot.creator, who opened"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [],
+      "discriminant": {
+        "type": "u8",
+        "value": 74
+      }
+    },
+    {
+      "name": "PotSettleSponsorPrize",
+      "accounts": [
+        {
+          "name": "pot",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Pot, Settling or Settled"
+          ]
+        },
+        {
+          "name": "potVault",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "The pot's vault"
+          ]
+        },
+        {
+          "name": "sponsor",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "One of Pot.sponsors: what returns"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [],
+      "discriminant": {
+        "type": "u8",
+        "value": 75
+      }
+    },
+    {
+      "name": "PotClose",
+      "accounts": [
+        {
+          "name": "pot",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Pot, Settled, closed"
+          ]
+        },
+        {
+          "name": "potVault",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "The pot's vault, closed"
+          ]
+        },
+        {
+          "name": "cake",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Pot.cake, closed"
+          ]
+        },
+        {
+          "name": "question",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Pot.question, the QuestionMarker, closed"
+          ]
+        },
+        {
+          "name": "rentPayer",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Pot.payer: the four rents"
+          ]
+        },
+        {
+          "name": "feeVault",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "The fee vault: the dust"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [],
+      "discriminant": {
+        "type": "u8",
+        "value": 76
+      }
+    },
+    {
+      "name": "PotCreatorCancel",
+      "accounts": [
+        {
+          "name": "canceller",
+          "isMut": false,
+          "isSigner": true,
+          "docs": [
+            "Pot.creator; for a house pot, the house opener or a team key"
+          ]
+        },
+        {
+          "name": "config",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "GlobalConfig: the open count, released for a paid or credit pot"
+          ]
+        },
+        {
+          "name": "pot",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "Pot, Open, with no entry"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [],
+      "discriminant": {
+        "type": "u8",
+        "value": 77
+      }
+    },
+    {
+      "name": "AdminSetFormats",
+      "accounts": [
+        {
+          "name": "admin",
+          "isMut": false,
+          "isSigner": true,
+          "docs": [
+            "GlobalConfig.admin"
+          ]
+        },
+        {
+          "name": "config",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "GlobalConfig: the formats section, in its reserve"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [
+        {
+          "name": "formatsSection",
+          "type": {
+            "defined": "FormatsSection"
+          }
+        }
+      ],
+      "discriminant": {
+        "type": "u8",
+        "value": 78
+      }
+    },
+    {
+      "name": "AdminSetLedger",
+      "accounts": [
+        {
+          "name": "admin",
+          "isMut": true,
+          "isSigner": true,
+          "docs": [
+            "GlobalConfig.admin; pays LedgerRules' rent on the first call"
+          ]
+        },
+        {
+          "name": "config",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "GlobalConfig: the admin"
+          ]
+        },
+        {
+          "name": "ledgerRules",
+          "isMut": true,
+          "isSigner": false,
+          "docs": [
+            "LedgerRules, PDA [\"ledger_rules\"], created on the first call"
+          ]
+        },
+        {
+          "name": "systemProgram",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "System Program"
+          ]
+        },
+        {
+          "name": "eventAuthority",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "PDA [\"__event_authority\"]"
+          ]
+        },
+        {
+          "name": "program",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "This program"
+          ]
+        }
+      ],
+      "args": [
+        {
+          "name": "ledgerRulesArgs",
+          "type": {
+            "defined": "LedgerRulesArgs"
+          }
+        }
+      ],
+      "discriminant": {
+        "type": "u8",
+        "value": 79
+      }
     }
   ],
   "accounts": [
+    {
+      "name": "Cake",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "tag",
+            "type": "u8"
+          },
+          {
+            "name": "version",
+            "type": "u8"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "format",
+            "type": {
+              "defined": "Format"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "subjectCount",
+            "type": "u8"
+          },
+          {
+            "name": "answerCount",
+            "type": "u8"
+          },
+          {
+            "name": "state",
+            "type": {
+              "defined": "CakeState"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "voidReason",
+            "type": {
+              "defined": "VoidReason"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "flags",
+            "type": "u8"
+          },
+          {
+            "name": "ownerTag",
+            "type": "u8"
+          },
+          {
+            "name": "owner",
+            "type": "publicKey"
+          },
+          {
+            "name": "content",
+            "type": {
+              "defined": "CakeContent"
+            }
+          },
+          {
+            "name": "subjects",
+            "type": {
+              "array": [
+                {
+                  "defined": "CakeSubject"
+                },
+                10
+              ]
+            }
+          },
+          {
+            "name": "creator",
+            "type": "publicKey"
+          },
+          {
+            "name": "payer",
+            "type": "publicKey"
+          },
+          {
+            "name": "priceGraceSecs",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "counterGraceSecs",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "minEntrySecs",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "minWindowSecs",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "bookHoldSecs",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "operators",
+            "type": {
+              "array": [
+                "publicKey",
+                2
+              ]
+            }
+          },
+          {
+            "name": "createdAt",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "createdSlot",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "records",
+            "type": {
+              "array": [
+                {
+                  "defined": "CakeRecord"
+                },
+                10
+              ]
+            }
+          },
+          {
+            "name": "recorded",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "winners",
+            "type": "u8"
+          },
+          {
+            "name": "infoAt",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "eventAt",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "bookClosesAt",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "measured",
+            "type": "i128",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "radius",
+            "type": "i128",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "resolvedSlot",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "resolvedAt",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "seq",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "reserved",
+            "type": {
+              "array": [
+                "u8",
+                107
+              ]
+            },
+            "attrs": [
+              "padding"
+            ]
+          }
+        ]
+      }
+    },
     {
       "name": "Campaign",
       "type": {
@@ -4907,6 +6867,60 @@
       }
     },
     {
+      "name": "LedgerRules",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "tag",
+            "type": "u8"
+          },
+          {
+            "name": "version",
+            "type": "u8"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "set",
+            "type": "bool",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "ledgerPoster",
+            "type": "publicKey"
+          },
+          {
+            "name": "ruleAllowlist",
+            "type": {
+              "array": [
+                {
+                  "defined": "RuleHash"
+                },
+                4
+              ]
+            }
+          },
+          {
+            "name": "reserved",
+            "type": {
+              "array": [
+                "u8",
+                28
+              ]
+            },
+            "attrs": [
+              "padding"
+            ]
+          }
+        ]
+      }
+    },
+    {
       "name": "PoolWindow",
       "type": {
         "kind": "struct",
@@ -4998,6 +7012,589 @@
               "array": [
                 "u8",
                 31
+              ]
+            },
+            "attrs": [
+              "padding"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "Pot",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "tag",
+            "type": "u8"
+          },
+          {
+            "name": "version",
+            "type": "u8"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "vaultBump",
+            "type": "u8"
+          },
+          {
+            "name": "status",
+            "type": {
+              "defined": "Status"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "settleMode",
+            "type": {
+              "defined": "PotSettleMode"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "voidReason",
+            "type": {
+              "defined": "VoidReason"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "flags",
+            "type": "u8"
+          },
+          {
+            "name": "origin",
+            "type": {
+              "defined": "Origin"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "tier",
+            "type": {
+              "defined": "Tier"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "currency",
+            "type": {
+              "defined": "Currency"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "answerCount",
+            "type": "u8"
+          },
+          {
+            "name": "creator",
+            "type": "publicKey"
+          },
+          {
+            "name": "payer",
+            "type": "publicKey"
+          },
+          {
+            "name": "cake",
+            "type": "publicKey"
+          },
+          {
+            "name": "mint",
+            "type": "publicKey"
+          },
+          {
+            "name": "question",
+            "type": "publicKey"
+          },
+          {
+            "name": "opensAt",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "entriesCloseAt",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "deadlineAt",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "resolvedAt",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "reviewEndsAt",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "contestStageEndsAt",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "books",
+            "type": {
+              "defined": "PotBooks"
+            }
+          },
+          {
+            "name": "prizeLamports",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "openingFee",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "openingBrotPart",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "sponsors",
+            "type": {
+              "array": [
+                {
+                  "defined": "PotSponsor"
+                },
+                3
+              ]
+            }
+          },
+          {
+            "name": "sponsorPrizeReturned",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "sponsorBrotReturned",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "feeBps",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "feeCapBps",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "creatorShareBps",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "oneSidedFeeBps",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "turboSurchargeBps",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "turboFeeBps",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "sponsorPrizeBps",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "reviewWindowSecs",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "minEntryLamports",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "snapshot",
+            "type": {
+              "defined": "PotSnapshot"
+            }
+          },
+          {
+            "name": "entryCount",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "entriesSettled",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "joinCount",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "joinsTallied",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "firstBaker",
+            "type": "publicKey"
+          },
+          {
+            "name": "guess",
+            "type": {
+              "defined": "PotGuess"
+            }
+          },
+          {
+            "name": "seq",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "contestState",
+            "type": {
+              "defined": "ContestStage"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "contestedBy",
+            "type": "publicKey"
+          },
+          {
+            "name": "stageOneResult",
+            "type": "u8"
+          },
+          {
+            "name": "stageOneCursor",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "reserved",
+            "type": {
+              "array": [
+                "u8",
+                300
+              ]
+            },
+            "attrs": [
+              "padding"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "PotEntry",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "tag",
+            "type": "u8"
+          },
+          {
+            "name": "version",
+            "type": "u8"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "answer",
+            "type": "u8"
+          },
+          {
+            "name": "pot",
+            "type": "publicKey"
+          },
+          {
+            "name": "baker",
+            "type": "publicKey"
+          },
+          {
+            "name": "amount",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "late",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "turbo",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "lateTurbo",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "voucher",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "lateVoucher",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "weighted",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "weightedTurbo",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "guess",
+            "type": "i128",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "joinCount",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "joinsTallied",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "pass",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "flags",
+            "type": "u8"
+          },
+          {
+            "name": "reserved",
+            "type": {
+              "array": [
+                "u8",
+                31
+              ]
+            },
+            "attrs": [
+              "padding"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "PotJoin",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "tag",
+            "type": "u8"
+          },
+          {
+            "name": "version",
+            "type": "u8"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "answer",
+            "type": "u8"
+          },
+          {
+            "name": "entry",
+            "type": "publicKey"
+          },
+          {
+            "name": "pot",
+            "type": "publicKey"
+          },
+          {
+            "name": "baker",
+            "type": "publicKey"
+          },
+          {
+            "name": "index",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "joinedAt",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "joinedSlot",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "amount",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "turboAmount",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "flags",
+            "type": "u8"
+          },
+          {
+            "name": "usdMicros",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "pricePublishTime",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "reserved",
+            "type": {
+              "array": [
+                "u8",
+                7
               ]
             },
             "attrs": [
@@ -5493,6 +8090,343 @@
           {
             "name": "signer",
             "type": "publicKey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "CakeSubjectBrief",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "source",
+            "type": {
+              "defined": "SubjectSource"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "field",
+            "type": "u8"
+          },
+          {
+            "name": "key",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "CakeCreated",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "cake",
+            "type": "publicKey"
+          },
+          {
+            "name": "owner",
+            "type": "publicKey"
+          },
+          {
+            "name": "seq",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "contentHash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "format",
+            "type": {
+              "defined": "Format"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "subjectCount",
+            "type": "u8"
+          },
+          {
+            "name": "answerCount",
+            "type": "u8"
+          },
+          {
+            "name": "flags",
+            "type": "u8"
+          },
+          {
+            "name": "payer",
+            "type": "publicKey"
+          },
+          {
+            "name": "opensAt",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "deadlineAt",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "subjects",
+            "type": {
+              "array": [
+                {
+                  "defined": "CakeSubjectBrief"
+                },
+                10
+              ]
+            }
+          },
+          {
+            "name": "birthValues",
+            "type": {
+              "array": [
+                "i128",
+                10
+              ]
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "birthSlot",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "CakeReleased",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "cake",
+            "type": "publicKey"
+          },
+          {
+            "name": "payer",
+            "type": "publicKey"
+          },
+          {
+            "name": "lamports",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "CakeRecorded",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "cake",
+            "type": "publicKey"
+          },
+          {
+            "name": "owner",
+            "type": "publicKey"
+          },
+          {
+            "name": "seq",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "what",
+            "type": "u8"
+          },
+          {
+            "name": "subjects",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "recorded",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "values",
+            "type": {
+              "array": [
+                "i128",
+                10
+              ]
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "slots",
+            "type": {
+              "array": [
+                "u64",
+                10
+              ]
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "times",
+            "type": {
+              "array": [
+                "i64",
+                10
+              ]
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "exponents",
+            "type": {
+              "array": [
+                "i32",
+                10
+              ]
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "infoAt",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "CakeResolved",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "cake",
+            "type": "publicKey"
+          },
+          {
+            "name": "owner",
+            "type": "publicKey"
+          },
+          {
+            "name": "seq",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "state",
+            "type": {
+              "defined": "CakeState"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "winners",
+            "type": "u8"
+          },
+          {
+            "name": "voidReason",
+            "type": {
+              "defined": "VoidReason"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "infoAt",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "eventAt",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "measured",
+            "type": "i128",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "radius",
+            "type": "i128",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "resolvedAt",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "resolvedSlot",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
           }
         ]
       }
@@ -5999,6 +8933,26 @@
             "attrs": [
               "idl-type"
             ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ConfigChangedWithFormats",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "base",
+            "type": {
+              "defined": "ConfigChanged"
+            }
+          },
+          {
+            "name": "formats",
+            "type": {
+              "defined": "FormatsSection"
+            }
           }
         ]
       }
@@ -6763,6 +9717,33 @@
       }
     },
     {
+      "name": "LedgerRulesSet",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "signer",
+            "type": "publicKey"
+          },
+          {
+            "name": "ledgerPoster",
+            "type": "publicKey"
+          },
+          {
+            "name": "ruleAllowlist",
+            "type": {
+              "array": [
+                {
+                  "defined": "RuleHash"
+                },
+                4
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
       "name": "EntrySettled",
       "type": {
         "kind": "struct",
@@ -7044,6 +10025,941 @@
             "attrs": [
               "idl-type"
             ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "PotOpened",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pot",
+            "type": "publicKey"
+          },
+          {
+            "name": "seq",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "cake",
+            "type": "publicKey"
+          },
+          {
+            "name": "contentHash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "format",
+            "type": {
+              "defined": "Format"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "subjectCount",
+            "type": "u8"
+          },
+          {
+            "name": "answerCount",
+            "type": "u8"
+          },
+          {
+            "name": "origin",
+            "type": {
+              "defined": "Origin"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "tier",
+            "type": {
+              "defined": "Tier"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "currency",
+            "type": {
+              "defined": "Currency"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "flags",
+            "type": "u8"
+          },
+          {
+            "name": "opener",
+            "type": "publicKey"
+          },
+          {
+            "name": "prizeLamports",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "openingFee",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "opensAt",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "entriesCloseAt",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "deadlineAt",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "birthValues",
+            "type": {
+              "array": [
+                "i128",
+                10
+              ]
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "birthSlot",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "PotJoined",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pot",
+            "type": "publicKey"
+          },
+          {
+            "name": "seq",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "baker",
+            "type": "publicKey"
+          },
+          {
+            "name": "answer",
+            "type": "u8"
+          },
+          {
+            "name": "flags",
+            "type": "u8"
+          },
+          {
+            "name": "index",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "guess",
+            "type": "i128",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "amount",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "turboAmount",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "usdMicros",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "pricePublishTime",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "joinedAt",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "entryTotal",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "PotPrizeAdded",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pot",
+            "type": "publicKey"
+          },
+          {
+            "name": "seq",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "sponsor",
+            "type": "publicKey"
+          },
+          {
+            "name": "amount",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "brotPart",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "usd",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "PotConfirmed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pot",
+            "type": "publicKey"
+          },
+          {
+            "name": "seq",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "signer",
+            "type": "publicKey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PotVoided",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pot",
+            "type": "publicKey"
+          },
+          {
+            "name": "seq",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "signer",
+            "type": "publicKey"
+          },
+          {
+            "name": "voidReason",
+            "type": {
+              "defined": "VoidReason"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "noteHash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "PotContestOpened",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pot",
+            "type": "publicKey"
+          },
+          {
+            "name": "seq",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "signer",
+            "type": "publicKey"
+          },
+          {
+            "name": "stage",
+            "type": {
+              "defined": "ContestStage"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "stageEndsAt",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "PotReread",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pot",
+            "type": "publicKey"
+          },
+          {
+            "name": "seq",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "from",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "count",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "agreed",
+            "type": "bool",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "contestStage",
+            "type": {
+              "defined": "ContestStage"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "PotContestDecided",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pot",
+            "type": "publicKey"
+          },
+          {
+            "name": "seq",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "signer",
+            "type": "publicKey"
+          },
+          {
+            "name": "decision",
+            "type": {
+              "defined": "ContestDecision"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "voidReason",
+            "type": {
+              "defined": "VoidReason"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "noteHash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "PotTallied",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pot",
+            "type": "publicKey"
+          },
+          {
+            "name": "seq",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "entry",
+            "type": "publicKey"
+          },
+          {
+            "name": "joinsRead",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "entriesTallied",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "late",
+            "type": {
+              "array": [
+                "u64",
+                8
+              ]
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "lateTurbo",
+            "type": {
+              "array": [
+                "u64",
+                8
+              ]
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "weighted",
+            "type": {
+              "array": [
+                "u64",
+                8
+              ]
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "weightedTurbo",
+            "type": {
+              "array": [
+                "u64",
+                8
+              ]
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "pass",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "radius",
+            "type": "i128",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "stakeWithin",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "stakeInside",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "turboWithin",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "weightedWithin",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "weightedTurboWithin",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "PotFinalized",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pot",
+            "type": "publicKey"
+          },
+          {
+            "name": "seq",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "settleMode",
+            "type": {
+              "defined": "PotSettleMode"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "winners",
+            "type": "u8"
+          },
+          {
+            "name": "voidReason",
+            "type": {
+              "defined": "VoidReason"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "earlyRight",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "earlyWrong",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "weightedRight",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "fee",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "share",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "distributable",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "turboFee",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "turboDistributable",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "prizeLamports",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "PotEntrySettled",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pot",
+            "type": "publicKey"
+          },
+          {
+            "name": "seq",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "baker",
+            "type": "publicKey"
+          },
+          {
+            "name": "answer",
+            "type": "u8"
+          },
+          {
+            "name": "paid",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "turboPaid",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "net",
+            "type": "i128",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "PotFeeCollected",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pot",
+            "type": "publicKey"
+          },
+          {
+            "name": "seq",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "fee",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "turboFee",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "PotCreatorShareSettled",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pot",
+            "type": "publicKey"
+          },
+          {
+            "name": "seq",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "creator",
+            "type": "publicKey"
+          },
+          {
+            "name": "share",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "PotPrizeSettled",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pot",
+            "type": "publicKey"
+          },
+          {
+            "name": "seq",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "recipient",
+            "type": "publicKey"
+          },
+          {
+            "name": "sponsor",
+            "type": "publicKey"
+          },
+          {
+            "name": "amount",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "brotPart",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "returned",
+            "type": "bool",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "PotClosed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pot",
+            "type": "publicKey"
+          },
+          {
+            "name": "seq",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "payer",
+            "type": "publicKey"
+          },
+          {
+            "name": "potRent",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "cakeRent",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "dust",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "PotCancelled",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pot",
+            "type": "publicKey"
+          },
+          {
+            "name": "seq",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "canceller",
+            "type": "publicKey"
           }
         ]
       }
@@ -7938,6 +11854,29 @@
       }
     },
     {
+      "name": "LedgerRulesArgs",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "ledgerPoster",
+            "type": "publicKey"
+          },
+          {
+            "name": "ruleAllowlist",
+            "type": {
+              "array": [
+                {
+                  "defined": "RuleHash"
+                },
+                4
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
       "name": "AdminSetLimitsArgs",
       "type": {
         "kind": "struct",
@@ -7986,6 +11925,195 @@
           {
             "name": "newAdmin",
             "type": "publicKey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "SubjectArg",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "source",
+            "type": {
+              "defined": "SubjectSource"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "field",
+            "type": "u8"
+          },
+          {
+            "name": "group",
+            "type": "u8"
+          },
+          {
+            "name": "direction",
+            "type": {
+              "defined": "Direction"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "feedIndex",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "CakeCreateArgs",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "format",
+            "type": {
+              "defined": "Format"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "subjectCount",
+            "type": "u8"
+          },
+          {
+            "name": "answerCount",
+            "type": "u8"
+          },
+          {
+            "name": "content",
+            "type": {
+              "defined": "CakeContent"
+            }
+          },
+          {
+            "name": "subjects",
+            "type": {
+              "array": [
+                {
+                  "defined": "SubjectArg"
+                },
+                10
+              ]
+            }
+          },
+          {
+            "name": "operators",
+            "type": {
+              "array": [
+                "publicKey",
+                2
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "CakeRecordArgs",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "what",
+            "type": "u8"
+          },
+          {
+            "name": "subjects",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "at",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "CakeResolveArgs",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "radius",
+            "type": "i128",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "LedgerPostArgs",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "ruleHash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "fromSlot",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "toSlot",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "total",
+            "type": "i128",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "crossed",
+            "type": "bool",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "crossingSlot",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "crossingTime",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
           }
         ]
       }
@@ -8566,6 +12694,345 @@
       }
     },
     {
+      "name": "PotOpenArgs",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "format",
+            "type": {
+              "defined": "Format"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "subjectCount",
+            "type": "u8"
+          },
+          {
+            "name": "answerCount",
+            "type": "u8"
+          },
+          {
+            "name": "content",
+            "type": {
+              "defined": "CakeContent"
+            }
+          },
+          {
+            "name": "subjects",
+            "type": {
+              "array": [
+                {
+                  "defined": "SubjectArg"
+                },
+                10
+              ]
+            }
+          },
+          {
+            "name": "origin",
+            "type": {
+              "defined": "Origin"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "tier",
+            "type": {
+              "defined": "Tier"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "currency",
+            "type": {
+              "defined": "Currency"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "maxLamports",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "expectedParamsVersion",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "HousePotOpenArgs",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "format",
+            "type": {
+              "defined": "Format"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "subjectCount",
+            "type": "u8"
+          },
+          {
+            "name": "answerCount",
+            "type": "u8"
+          },
+          {
+            "name": "content",
+            "type": {
+              "defined": "CakeContent"
+            }
+          },
+          {
+            "name": "subjects",
+            "type": {
+              "array": [
+                {
+                  "defined": "SubjectArg"
+                },
+                10
+              ]
+            }
+          },
+          {
+            "name": "currency",
+            "type": {
+              "defined": "Currency"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "expectedParamsVersion",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "operators",
+            "type": {
+              "array": [
+                "publicKey",
+                2
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "PotJoinArgs",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "answer",
+            "type": "u8"
+          },
+          {
+            "name": "amount",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "minReturnBps",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "expectedEntryTotal",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "maxTurboLamports",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "guess",
+            "type": "i128",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "PotVoucherJoinArgs",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "answer",
+            "type": "u8"
+          },
+          {
+            "name": "minReturnBps",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "expectedEntryTotal",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "maxTurboLamports",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "guess",
+            "type": "i128",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "PotAddPrizeArgs",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "usd",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "maxLamports",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "expectedParamsVersion",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "PotVoidArgs",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "reason",
+            "type": {
+              "defined": "VoidReason"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "noteHash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "PotOpenContestArgs",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "stage",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PotDecideArgs",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "decision",
+            "type": {
+              "defined": "ContestDecision"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "voidReason",
+            "type": {
+              "defined": "VoidReason"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "noteHash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
       "name": "SponsorAddPrizeArgs",
       "type": {
         "kind": "struct",
@@ -8709,6 +13176,344 @@
             },
             "attrs": [
               "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "CakeContent",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "opensAt",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "deadlineAt",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "epochStart",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "epochEnd",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "currency",
+            "type": {
+              "defined": "Currency"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "orderDesc",
+            "type": "bool",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "line",
+            "type": "i128",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "bounds",
+            "type": {
+              "array": [
+                "i128",
+                7
+              ]
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "targets",
+            "type": {
+              "array": [
+                "i128",
+                4
+              ]
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "threshold",
+            "type": "i128",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "minGap",
+            "type": "i128",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "guessMin",
+            "type": "i128",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "guessMax",
+            "type": "i128",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "guessStep",
+            "type": "i128",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "mint",
+            "type": "publicKey"
+          },
+          {
+            "name": "ruleHash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "CakeSubject",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "source",
+            "type": {
+              "defined": "SubjectSource"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "field",
+            "type": "u8"
+          },
+          {
+            "name": "group",
+            "type": "u8"
+          },
+          {
+            "name": "direction",
+            "type": {
+              "defined": "Direction"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "account",
+            "type": "publicKey"
+          },
+          {
+            "name": "feedId",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "CakeRecord",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "baseline",
+            "type": "i128",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "measure",
+            "type": "i128",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "eventAt",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "baselineSlot",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "measureSlot",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "exponent",
+            "type": "i32",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "FormatsSection",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "sectionSet",
+            "type": "bool",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "formatsEnabled",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "publicKinds",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "publicSources",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "feeCapBps",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "priceGraceSecs",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "counterGraceSecs",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "cakeMinEntrySecs",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "cakeMinWindowSecs",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "subjectFloorsUsd",
+            "type": {
+              "array": [
+                "u64",
+                14
+              ]
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "maxSubjects",
+            "type": "u8"
+          },
+          {
+            "name": "maxAnswers",
+            "type": "u8"
+          },
+          {
+            "name": "priceFailureHouse",
+            "type": "bool",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "reserved",
+            "type": {
+              "array": [
+                "u8",
+                14
+              ]
+            },
+            "attrs": [
+              "padding"
             ]
           }
         ]
@@ -9138,6 +13943,330 @@
       }
     },
     {
+      "name": "RuleHash",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "PotBooks",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool",
+            "type": {
+              "array": [
+                "u64",
+                8
+              ]
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "late",
+            "type": {
+              "array": [
+                "u64",
+                8
+              ]
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "turbo",
+            "type": {
+              "array": [
+                "u64",
+                8
+              ]
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "lateTurbo",
+            "type": {
+              "array": [
+                "u64",
+                8
+              ]
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "voucher",
+            "type": {
+              "array": [
+                "u64",
+                8
+              ]
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "lateVoucher",
+            "type": {
+              "array": [
+                "u64",
+                8
+              ]
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "weighted",
+            "type": {
+              "array": [
+                "u64",
+                8
+              ]
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "weightedTurbo",
+            "type": {
+              "array": [
+                "u64",
+                8
+              ]
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "PotSponsor",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "sponsor",
+            "type": "publicKey"
+          },
+          {
+            "name": "amount",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "brotPart",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "PotSnapshot",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "earlyRight",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "earlyWrong",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "weightedRight",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "distributable",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "fee",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "share",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "turboRight",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "turboWrong",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "turboFee",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "turboDistributable",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "turboPaidOut",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "paidOut",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "bookedIn",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "PotGuess",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pass",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "entriesPassed",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "stakeWithin",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "stakeInside",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "turboWithin",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "weightedWithin",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "weightedTurboWithin",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "radiusLo",
+            "type": "i128",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "radiusHi",
+            "type": "i128",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "radiusConfirmed",
+            "type": "i128",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
       "name": "ReaderKind",
       "type": {
         "kind": "enum",
@@ -9168,6 +14297,39 @@
           },
           {
             "name": "PriceAtClose"
+          },
+          {
+            "name": "ClockAtLeast"
+          },
+          {
+            "name": "StakeShareAtLeast"
+          },
+          {
+            "name": "DammV2FeesAtLeast"
+          },
+          {
+            "name": "AmmLockedLpAtLeast"
+          },
+          {
+            "name": "ClmmFeesAtLeast"
+          },
+          {
+            "name": "DbcGraduatedWithin"
+          },
+          {
+            "name": "PepperGraduated"
+          },
+          {
+            "name": "KaminoReserveFeesAtLeast"
+          },
+          {
+            "name": "KaminoVaultFeesAtLeast"
+          },
+          {
+            "name": "HubBurnedAtLeast"
+          },
+          {
+            "name": "CakeAnswer"
           }
         ]
       }
@@ -9266,6 +14428,9 @@
           },
           {
             "name": "PoolSwapsDisabled"
+          },
+          {
+            "name": "ExponentChanged"
           }
         ]
       }
@@ -9369,6 +14534,9 @@
           },
           {
             "name": "Usdc"
+          },
+          {
+            "name": "Formats"
           }
         ]
       }
@@ -9380,6 +14548,166 @@
         "variants": [
           {
             "name": "Confirm"
+          },
+          {
+            "name": "Void"
+          }
+        ]
+      }
+    },
+    {
+      "name": "SubjectSource",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "PythPrice"
+          },
+          {
+            "name": "StakePoolYield"
+          },
+          {
+            "name": "StakePoolSize"
+          },
+          {
+            "name": "VoteStake"
+          },
+          {
+            "name": "Clock"
+          },
+          {
+            "name": "DbcGraduation"
+          },
+          {
+            "name": "DammV2Fees"
+          },
+          {
+            "name": "AmmLockedLp"
+          },
+          {
+            "name": "ClmmFees"
+          },
+          {
+            "name": "PepperGraduation"
+          },
+          {
+            "name": "KaminoReserveFees"
+          },
+          {
+            "name": "KaminoVaultFees"
+          },
+          {
+            "name": "HubBurns"
+          },
+          {
+            "name": "Ledger"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Format",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "OverUnder"
+          },
+          {
+            "name": "Duel"
+          },
+          {
+            "name": "MultipleChoice"
+          },
+          {
+            "name": "Ranges"
+          },
+          {
+            "name": "Race"
+          },
+          {
+            "name": "When"
+          },
+          {
+            "name": "HowMany"
+          },
+          {
+            "name": "Ranking"
+          },
+          {
+            "name": "Guess"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Unit",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "UsdPrice"
+          },
+          {
+            "name": "Lamports"
+          },
+          {
+            "name": "TokenUnits"
+          },
+          {
+            "name": "Slots"
+          },
+          {
+            "name": "Epochs"
+          },
+          {
+            "name": "UnixSeconds"
+          },
+          {
+            "name": "Count"
+          },
+          {
+            "name": "Milliseconds"
+          },
+          {
+            "name": "Bps"
+          },
+          {
+            "name": "LamportsPerToken"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PotSettleMode",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Split"
+          },
+          {
+            "name": "OneSided"
+          },
+          {
+            "name": "NobodyRight"
+          },
+          {
+            "name": "Refund"
+          }
+        ]
+      }
+    },
+    {
+      "name": "CakeState",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Open"
+          },
+          {
+            "name": "Resolved"
           },
           {
             "name": "Void"
@@ -10776,6 +16104,226 @@
       "code": 6300,
       "name": "CloseProofNotFirst",
       "msg": "This price is not Pyth's first one published at or after the deadline"
+    },
+    {
+      "code": 6301,
+      "name": "FormatNotOpen",
+      "msg": "This question format is switched off (formats_enabled)"
+    },
+    {
+      "code": 6302,
+      "name": "SourceNotPublic",
+      "msg": "Only the house opens a question on this source or kind (values_public)"
+    },
+    {
+      "code": 6303,
+      "name": "CakeContentInvalid",
+      "msg": "The Cake's content is not canonical: a field the format does not read is set, a set is out of order, or a value is out of range"
+    },
+    {
+      "code": 6304,
+      "name": "CakeMismatch",
+      "msg": "This Cake is not the one the question names"
+    },
+    {
+      "code": 6305,
+      "name": "CakeNotFresh",
+      "msg": "A kind 19 opening takes only a Cake its signer created in this slot that no campaign holds"
+    },
+    {
+      "code": 6306,
+      "name": "CakeNotAttached",
+      "msg": "This Cake is not attached to the campaign"
+    },
+    {
+      "code": 6307,
+      "name": "SubjectMismatch",
+      "msg": "An account passed for a subject is not the one the Cake names, in its order"
+    },
+    {
+      "code": 6308,
+      "name": "SubjectsNotComparable",
+      "msg": "These subjects are not of one unit and, for token units, one mint"
+    },
+    {
+      "code": 6309,
+      "name": "AnswerCertainAtBirth",
+      "msg": "An answer is already certain on the values read at the opening"
+    },
+    {
+      "code": 6310,
+      "name": "AnswerImpossibleAtBirth",
+      "msg": "An answer is already impossible on the values read at the opening"
+    },
+    {
+      "code": 6311,
+      "name": "WindowOutOfRange",
+      "msg": "The entry period or the measured window is outside what a Cake accepts"
+    },
+    {
+      "code": 6312,
+      "name": "MarketClosedAtBirth",
+      "msg": "A price subject's market is closed at the opening or at a moment the question measures"
+    },
+    {
+      "code": 6313,
+      "name": "FormatsSectionUnset",
+      "msg": "The config's formats section is not set: no question of the new formats or kinds opens"
+    },
+    {
+      "code": 6314,
+      "name": "SubjectBelowFloor",
+      "msg": "This subject's account is below its source's floor, or its source has none"
+    },
+    {
+      "code": 6315,
+      "name": "CakeReleaseTooSoon",
+      "msg": "This Cake is released only once its owner is closed or holds another campaign, or its creation slot has passed"
+    },
+    {
+      "code": 6316,
+      "name": "TooFewEpochTurns",
+      "msg": "A stake-pool question needs at least three epoch turns between its opening and its date"
+    },
+    {
+      "code": 6317,
+      "name": "DegenerateQuestion",
+      "msg": "This question is one an existing kind or format already asks"
+    },
+    {
+      "code": 6318,
+      "name": "PriceBasketRefused",
+      "msg": "A basket of price subjects is refused: summing feeds means nothing"
+    },
+    {
+      "code": 6319,
+      "name": "SubjectClosable",
+      "msg": "A party can close this subject's account"
+    },
+    {
+      "code": 6321,
+      "name": "StakePoolNotUpdated",
+      "msg": "The stake pool was not updated in each of its last two epochs"
+    },
+    {
+      "code": 6322,
+      "name": "OutsideMarketWindow",
+      "msg": "A price campaign on gold or an equity opens and ends only inside its market's weekday window"
+    },
+    {
+      "code": 6326,
+      "name": "AnswerOutOfRange",
+      "msg": "The answer is not one of the question's (a guess pot takes answer 0 only)"
+    },
+    {
+      "code": 6327,
+      "name": "PotLocked",
+      "msg": "The pot is locked: a recorded event or a lock of its question refuses every join"
+    },
+    {
+      "code": 6328,
+      "name": "GuessOffGrid",
+      "msg": "The guess is off the question's grid or outside its range"
+    },
+    {
+      "code": 6329,
+      "name": "GuessAlreadySet",
+      "msg": "This wallet already placed another guess on this question"
+    },
+    {
+      "code": 6332,
+      "name": "OperatorCannotJoin",
+      "msg": "The house opener, the team, the admin and a demonstration's operators cannot join it"
+    },
+    {
+      "code": 6333,
+      "name": "PotNotOpen",
+      "msg": "The pot is not open"
+    },
+    {
+      "code": 6346,
+      "name": "RecordOutOfWindow",
+      "msg": "This record is outside its window"
+    },
+    {
+      "code": 6347,
+      "name": "RecordAlreadyMade",
+      "msg": "This record is already made"
+    },
+    {
+      "code": 6348,
+      "name": "RecordIncomplete",
+      "msg": "A record of a race or a basket takes every subject at one slot"
+    },
+    {
+      "code": 6349,
+      "name": "TouchNotEarlier",
+      "msg": "This touch is not earlier than the one the book holds"
+    },
+    {
+      "code": 6350,
+      "name": "CakeNotOpen",
+      "msg": "The Cake is not open"
+    },
+    {
+      "code": 6351,
+      "name": "CakeNotReady",
+      "msg": "The Cake is not resolved yet, or its touch book is still open"
+    },
+    {
+      "code": 6352,
+      "name": "PotNotFinal",
+      "msg": "The pot's question is not final yet"
+    },
+    {
+      "code": 6353,
+      "name": "TouchProofStale",
+      "msg": "No Pyth update within 60 s after this touch's minute, or another exponent: no touch is proven at that minute"
+    },
+    {
+      "code": 6354,
+      "name": "BaselineNotRecorded",
+      "msg": "A subject's baseline is not recorded yet"
+    },
+    {
+      "code": 6361,
+      "name": "RadiusUnconfirmed",
+      "msg": "The guess's radius is not confirmed yet"
+    },
+    {
+      "code": 6362,
+      "name": "RadiusRejected",
+      "msg": "The claimed radius does not select the nearest guesses up to the share"
+    },
+    {
+      "code": 6363,
+      "name": "RecountNotAllowed",
+      "msg": "A recount starts only after a complete, failed pass, and an entry counts once per pass"
+    },
+    {
+      "code": 6396,
+      "name": "NotLedgerPoster",
+      "msg": "Only LedgerRules' poster posts a ledger total"
+    },
+    {
+      "code": 6397,
+      "name": "LedgerRuleNotAllowed",
+      "msg": "This rule is not on LedgerRules' allowlist"
+    },
+    {
+      "code": 6398,
+      "name": "LedgerRangeMismatch",
+      "msg": "The post's slot range is not the question's measured range"
+    },
+    {
+      "code": 6399,
+      "name": "LedgerAlreadyPosted",
+      "msg": "This Cake's ledger total is already posted"
+    },
+    {
+      "code": 6400,
+      "name": "LedgerPostOutOfTime",
+      "msg": "A ledger total is posted only after the question's deadline and inside its grace"
     }
   ],
   "metadata": {

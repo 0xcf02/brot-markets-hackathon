@@ -2,7 +2,8 @@
  * Purpose: the program's events: each name with its discriminator and the Codama decoder of its
  *          payload, and the decoding of one event's inner-instruction data `[0xFF, discriminator,
  *          payload]` (TP 3.4.14). Mirrors programs/brot-markets/src/events.rs and events/*.rs.
- * Version: 0.2.4 (Sprint 43: 43 `PoolWindowTracked` and 44 `PoolWindowClosed`, the pool-price kind's window; 0.2.3,
+ * Version: 0.2.5 (Sprint 44: 45 to 65, the question expansion's, and the devnet build's wider `ConfigChanged`; 0.2.4,
+ *          Sprint 43: 43 `PoolWindowTracked` and 44 `PoolWindowClosed`, the pool-price kind's window; 0.2.3,
  *          Sprint 30: 31 to 36, the Fornada, with a `seq` per Fornada (`eventFornada`); 0.2.2, Sprint 29b: 42
  *          `EscrowReleased`; 0.2.1, Sprint 29: 40 `PayoutReserved` and 41 `TokenFeesSwept`; 0.2.0, Sprint 23's scaffold:
  *          23 to 30; 37 to 39 stay with the Fornada, unused)
@@ -21,7 +22,8 @@ import { EVENT_IX_TAG } from "./constants";
 /** Every event's payload type, by name. */
 export type EventPayloads = {
   ConfigInitialized: T.ConfigInitialized;
-  ConfigChanged: T.ConfigChanged;
+  /** The devnet build's carries the formats section after the 735 bytes (Sprint 44); the mainnet build's does not. */
+  ConfigChanged: T.ConfigChanged & { formats?: T.FormatsSection };
   EntriesPaused: T.EntriesPaused;
   EntriesResumed: T.EntriesResumed;
   CampaignOpened: T.CampaignOpened;
@@ -62,6 +64,27 @@ export type EventPayloads = {
   FornadaClosed: T.FornadaClosed;
   PoolWindowTracked: T.PoolWindowTracked;
   PoolWindowClosed: T.PoolWindowClosed;
+  CakeCreated: T.CakeCreated;
+  CakeReleased: T.CakeReleased;
+  PotOpened: T.PotOpened;
+  PotJoined: T.PotJoined;
+  PotPrizeAdded: T.PotPrizeAdded;
+  CakeRecorded: T.CakeRecorded;
+  CakeResolved: T.CakeResolved;
+  PotConfirmed: T.PotConfirmed;
+  PotVoided: T.PotVoided;
+  PotContestOpened: T.PotContestOpened;
+  PotReread: T.PotReread;
+  PotContestDecided: T.PotContestDecided;
+  PotTallied: T.PotTallied;
+  PotFinalized: T.PotFinalized;
+  PotEntrySettled: T.PotEntrySettled;
+  PotFeeCollected: T.PotFeeCollected;
+  PotCreatorShareSettled: T.PotCreatorShareSettled;
+  PotPrizeSettled: T.PotPrizeSettled;
+  PotClosed: T.PotClosed;
+  PotCancelled: T.PotCancelled;
+  LedgerRulesSet: T.LedgerRulesSet;
 };
 
 export type EventName = keyof EventPayloads;
@@ -122,12 +145,42 @@ export const EVENTS: readonly Entry<EventName>[] = [
   // follow `CampaignClosed`).
   entry("PoolWindowTracked", 43, T.getPoolWindowTrackedDecoder()),
   entry("PoolWindowClosed", 44, T.getPoolWindowClosedDecoder()),
+  // Sprint 44: the question expansion's, 45 to 65 (QUESTION-FORMATS-SPEC section 9), the devnet build's only; nothing
+  // emits them until their sprints.
+  entry("CakeCreated", 45, T.getCakeCreatedDecoder()),
+  entry("CakeReleased", 46, T.getCakeReleasedDecoder()),
+  entry("PotOpened", 47, T.getPotOpenedDecoder()),
+  entry("PotJoined", 48, T.getPotJoinedDecoder()),
+  entry("PotPrizeAdded", 49, T.getPotPrizeAddedDecoder()),
+  entry("CakeRecorded", 50, T.getCakeRecordedDecoder()),
+  entry("CakeResolved", 51, T.getCakeResolvedDecoder()),
+  entry("PotConfirmed", 52, T.getPotConfirmedDecoder()),
+  entry("PotVoided", 53, T.getPotVoidedDecoder()),
+  entry("PotContestOpened", 54, T.getPotContestOpenedDecoder()),
+  entry("PotReread", 55, T.getPotRereadDecoder()),
+  entry("PotContestDecided", 56, T.getPotContestDecidedDecoder()),
+  entry("PotTallied", 57, T.getPotTalliedDecoder()),
+  entry("PotFinalized", 58, T.getPotFinalizedDecoder()),
+  entry("PotEntrySettled", 59, T.getPotEntrySettledDecoder()),
+  entry("PotFeeCollected", 60, T.getPotFeeCollectedDecoder()),
+  entry("PotCreatorShareSettled", 61, T.getPotCreatorShareSettledDecoder()),
+  entry("PotPrizeSettled", 62, T.getPotPrizeSettledDecoder()),
+  entry("PotClosed", 63, T.getPotClosedDecoder()),
+  entry("PotCancelled", 64, T.getPotCancelledDecoder()),
+  entry("LedgerRulesSet", 65, T.getLedgerRulesSetDecoder()),
 ];
 
 const BY_DISCRIMINATOR: ReadonlyMap<number, Entry<EventName>> = new Map(EVENTS.map((e) => [e.discriminator, e]));
 
+/**
+ * The devnet build's `ConfigChanged` (Sprint 44, QUESTION-FORMATS-SPEC section 9): the 735 bytes of every build, then
+ * the config's formats section, under the same discriminator. Its size names the build; both decode.
+ */
+const CONFIG_CHANGED_WITH_FORMATS = T.getConfigChangedWithFormatsDecoder();
+
 /** The largest event's inner-instruction data, tag and discriminator included. */
-export const MAX_EVENT_DATA = 2 + Math.max(...EVENTS.map((e) => e.decoder.fixedSize));
+export const MAX_EVENT_DATA =
+  2 + Math.max(CONFIG_CHANGED_WITH_FORMATS.fixedSize, ...EVENTS.map((e) => e.decoder.fixedSize));
 
 /**
  * The event in an inner instruction's data: `[0xFF, discriminator, payload]`, the payload exactly the
@@ -137,6 +190,10 @@ export const MAX_EVENT_DATA = 2 + Math.max(...EVENTS.map((e) => e.decoder.fixedS
 export function decodeEventData(data: Uint8Array): BrotEvent | null {
   if (data.length < 2 || data[0] !== EVENT_IX_TAG) return null;
   const found = BY_DISCRIMINATOR.get(data[1]);
+  if (found?.name === "ConfigChanged" && data.length === 2 + CONFIG_CHANGED_WITH_FORMATS.fixedSize) {
+    const { base, formats } = CONFIG_CHANGED_WITH_FORMATS.decode(data, 2);
+    return { name: "ConfigChanged", discriminator: found.discriminator, data: { ...base, formats } };
+  }
   if (!found || data.length !== 2 + found.decoder.fixedSize) return null;
   return { name: found.name, discriminator: found.discriminator, data: found.decoder.decode(data, 2) } as BrotEvent;
 }

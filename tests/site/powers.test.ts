@@ -146,6 +146,12 @@ describe("powers table", () => {
       "pool_window/track_pool_window": "Resolve, settle and pay",
       "pool_window/close_pool_window": "Resolve, settle and pay",
       "pool_window/window_state": null,
+      // Sprint 44: the formats section's setter, the admin's alone, for questions opened after; its devnet
+      // `ConfigChanged` snapshot and the expansion's argument layouts are helpers.
+      "admin/set_formats": "Change the creation parameters",
+      "admin/formats_event": null,
+      "cakes/arguments": null,
+      "pots/arguments": null,
     };
     // A stub that refuses every call until its lane, which maps it above and names its power in content/powers.md (a
     // new row needs the founders).
@@ -164,6 +170,34 @@ describe("powers table", () => {
       ...["fornada_create", "fornada_buy_ticket", "fornada_settle", "fornada_settle_ticket", "fornada_close"].map(
         (f) => `fornada/${f}`,
       ),
+      // Sprint 44's scaffold: the question expansion's stubs (QUESTION-FORMATS-SPEC section 5.1), refused until their
+      // sprints; the powers table names them when the site shows the new formats.
+      "admin/set_ledger",
+      "cakes/cake_create",
+      "cakes/cake_record",
+      "cakes/cake_release",
+      "cakes/cake_resolve",
+      "cakes/ledger_post",
+      "pots/admin_pot_decide",
+      "pots/house_pot_open",
+      "pots/pot_add_prize",
+      "pots/pot_close",
+      "pots/pot_collect_fee",
+      "pots/pot_creator_cancel",
+      "pots/pot_finalize",
+      "pots/pot_guess_recount",
+      "pots/pot_join",
+      "pots/pot_open",
+      "pots/pot_reread",
+      "pots/pot_settle_creator_share",
+      "pots/pot_settle_entry",
+      "pots/pot_settle_prize",
+      "pots/pot_settle_sponsor_prize",
+      "pots/pot_tally",
+      "pots/pot_voucher_join",
+      "pots/team_pot_confirm",
+      "pots/team_pot_open_contest",
+      "pots/team_pot_void",
     ];
     const dir = `${import.meta.dir}/../../programs/brot-markets/src/instructions`;
     // Every folder of instructions, so a new folder fails here too until its files are mapped or pending.
@@ -172,11 +206,13 @@ describe("powers table", () => {
       .map((e) => e.name);
     expect(folders.sort()).toEqual([
       "admin",
+      "cakes",
       "campaigns",
       "credits",
       "entries",
       "fornada",
       "pool_window",
+      "pots",
       "prizes",
       "referral",
       "resolution",

@@ -43,8 +43,11 @@ export type KindName = "price" | "burn" | "lock" | "pool" | "stake" | "curve" | 
 /** The kinds that read a Pyth feed: the price touch and, since the catalogue's V3, the closing price. */
 export const isFeedKind = (kind: KindName): kind is "price" | "close" => kind === "price" || kind === "close";
 
-/** The site's name for each reader kind; `curve` is the sixth, a Meteora DBC launch curve's graduation. */
-export const KIND_OF: Record<ReaderKind, KindName> = {
+/**
+ * The site's name for each reader kind; `curve` is the sixth, a Meteora DBC launch curve's graduation. Kinds 9 to 19
+ * (Sprint 44, the devnet build's question expansion) have none yet: `kindOf` refuses them until the site names them.
+ */
+export const KIND_OF: Partial<Record<ReaderKind, KindName>> = {
   [ReaderKind.PriceTouch]: "price",
   [ReaderKind.SupplyAtMost]: "burn",
   [ReaderKind.DammV2LockedAtLeast]: "lock",
@@ -79,7 +82,8 @@ export const READER: Record<KindName, { owner: string; ownerId: string; field: s
   close: {
     owner: "Price receiver",
     ownerId: PYTH_RECEIVER_ID,
-    field: "price (i64 at byte 73) of the first update published at or after the deadline, prev_publish_time at byte 101",
+    field:
+      "price (i64 at byte 73) of the first update published at or after the deadline, prev_publish_time at byte 101",
   },
   average: {
     owner: "Raydium CPMM",
@@ -199,7 +203,9 @@ export function proofOf(campaign: Campaign, metric: FetchedAccount | null, chain
     value: null,
     target: campaign.target,
     comparator:
-      kind === "burn" || ((isFeedKind(kind) || kind === "average") && campaign.direction === Direction.Below) ? "≤" : "≥",
+      kind === "burn" || ((isFeedKind(kind) || kind === "average") && campaign.direction === Direction.Below)
+        ? "≤"
+        : "≥",
     ifReadNow: null,
     problem: metric ? null : "missing",
     price: null,

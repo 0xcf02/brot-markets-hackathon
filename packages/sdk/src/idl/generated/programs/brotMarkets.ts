@@ -33,19 +33,26 @@ import {
   type SelfPlanAndSendFunctions,
 } from "@solana/kit/program-client-core";
 import {
+  getCakeCodec,
   getCampaignCodec,
   getEntryCodec,
   getFornadaCodec,
   getGlobalConfigCodec,
   getJoinCodec,
+  getLedgerRulesCodec,
   getOpeningCreditsCodec,
   getPoolWindowCodec,
+  getPotCodec,
+  getPotEntryCodec,
+  getPotJoinCodec,
   getPrizeSponsorCodec,
   getQuestionMarkerCodec,
   getReferralLinkCodec,
   getSealedFeeCodec,
   getTicketCodec,
   getVoucherCodec,
+  type Cake,
+  type CakeArgs,
   type Campaign,
   type CampaignArgs,
   type Entry,
@@ -56,10 +63,18 @@ import {
   type GlobalConfigArgs,
   type Join,
   type JoinArgs,
+  type LedgerRules,
+  type LedgerRulesArgs,
   type OpeningCredits,
   type OpeningCreditsArgs,
   type PoolWindow,
   type PoolWindowArgs,
+  type Pot,
+  type PotArgs,
+  type PotEntry,
+  type PotEntryArgs,
+  type PotJoin,
+  type PotJoinArgs,
   type PrizeSponsor,
   type PrizeSponsorArgs,
   type QuestionMarker,
@@ -77,10 +92,13 @@ import {
   getAdminAcceptAdminInstruction,
   getAdminDecideContestInstruction,
   getAdminInitializeConfigInstruction,
+  getAdminPotDecideInstruction,
   getAdminResumeEntriesInstruction,
   getAdminSetCreationParamsInstruction,
   getAdminSetFeeRecipientInstruction,
+  getAdminSetFormatsInstruction,
   getAdminSetKindParamsInstruction,
+  getAdminSetLedgerInstruction,
   getAdminSetLimitsInstruction,
   getAdminSetRolesInstruction,
   getAdminSetScheduleInstruction,
@@ -89,6 +107,10 @@ import {
   getAdminSetTiersInstruction,
   getAdminSetUsdcInstruction,
   getAdminTransferAdminInstruction,
+  getCakeCreateInstruction,
+  getCakeRecordInstruction,
+  getCakeReleaseInstruction,
+  getCakeResolveInstruction,
   getCloseCampaignInstruction,
   getClosePoolWindowInstruction,
   getCollectFeeInstruction,
@@ -103,6 +125,23 @@ import {
   getFornadaSettleInstruction,
   getFornadaSettleTicketInstruction,
   getHouseOpenCampaignInstruction,
+  getHousePotOpenInstruction,
+  getLedgerPostInstruction,
+  getPotAddPrizeInstruction,
+  getPotCloseInstruction,
+  getPotCollectFeeInstruction,
+  getPotCreatorCancelInstruction,
+  getPotFinalizeInstruction,
+  getPotGuessRecountInstruction,
+  getPotJoinInstruction,
+  getPotOpenInstruction,
+  getPotRereadInstruction,
+  getPotSettleCreatorShareInstruction,
+  getPotSettleEntryInstruction,
+  getPotSettlePrizeInstruction,
+  getPotSettleSponsorPrizeInstruction,
+  getPotTallyInstruction,
+  getPotVoucherJoinInstruction,
   getRereadCampaignInstruction,
   getResolveCampaignInstruction,
   getSeederJoinCampaignInstruction,
@@ -118,6 +157,9 @@ import {
   getTeamConfirmResultInstruction,
   getTeamOpenContestInstruction,
   getTeamPauseEntriesInstruction,
+  getTeamPotConfirmInstruction,
+  getTeamPotOpenContestInstruction,
+  getTeamPotVoidInstruction,
   getTeamVoidCampaignInstruction,
   getTrackPoolWindowInstruction,
   getUserJoinCampaignInstruction,
@@ -130,10 +172,13 @@ import {
   parseAdminAcceptAdminInstruction,
   parseAdminDecideContestInstruction,
   parseAdminInitializeConfigInstruction,
+  parseAdminPotDecideInstruction,
   parseAdminResumeEntriesInstruction,
   parseAdminSetCreationParamsInstruction,
   parseAdminSetFeeRecipientInstruction,
+  parseAdminSetFormatsInstruction,
   parseAdminSetKindParamsInstruction,
+  parseAdminSetLedgerInstruction,
   parseAdminSetLimitsInstruction,
   parseAdminSetRolesInstruction,
   parseAdminSetScheduleInstruction,
@@ -142,6 +187,10 @@ import {
   parseAdminSetTiersInstruction,
   parseAdminSetUsdcInstruction,
   parseAdminTransferAdminInstruction,
+  parseCakeCreateInstruction,
+  parseCakeRecordInstruction,
+  parseCakeReleaseInstruction,
+  parseCakeResolveInstruction,
   parseCloseCampaignInstruction,
   parseClosePoolWindowInstruction,
   parseCollectFeeInstruction,
@@ -156,6 +205,23 @@ import {
   parseFornadaSettleInstruction,
   parseFornadaSettleTicketInstruction,
   parseHouseOpenCampaignInstruction,
+  parseHousePotOpenInstruction,
+  parseLedgerPostInstruction,
+  parsePotAddPrizeInstruction,
+  parsePotCloseInstruction,
+  parsePotCollectFeeInstruction,
+  parsePotCreatorCancelInstruction,
+  parsePotFinalizeInstruction,
+  parsePotGuessRecountInstruction,
+  parsePotJoinInstruction,
+  parsePotOpenInstruction,
+  parsePotRereadInstruction,
+  parsePotSettleCreatorShareInstruction,
+  parsePotSettleEntryInstruction,
+  parsePotSettlePrizeInstruction,
+  parsePotSettleSponsorPrizeInstruction,
+  parsePotTallyInstruction,
+  parsePotVoucherJoinInstruction,
   parseRereadCampaignInstruction,
   parseResolveCampaignInstruction,
   parseSeederJoinCampaignInstruction,
@@ -171,6 +237,9 @@ import {
   parseTeamConfirmResultInstruction,
   parseTeamOpenContestInstruction,
   parseTeamPauseEntriesInstruction,
+  parseTeamPotConfirmInstruction,
+  parseTeamPotOpenContestInstruction,
+  parseTeamPotVoidInstruction,
   parseTeamVoidCampaignInstruction,
   parseTrackPoolWindowInstruction,
   parseUserJoinCampaignInstruction,
@@ -183,10 +252,13 @@ import {
   type AdminAcceptAdminInput,
   type AdminDecideContestInput,
   type AdminInitializeConfigInput,
+  type AdminPotDecideInput,
   type AdminResumeEntriesInput,
   type AdminSetCreationParamsInput,
   type AdminSetFeeRecipientInput,
+  type AdminSetFormatsInput,
   type AdminSetKindParamsInput,
+  type AdminSetLedgerInput,
   type AdminSetLimitsInput,
   type AdminSetRolesInput,
   type AdminSetScheduleInput,
@@ -195,6 +267,10 @@ import {
   type AdminSetTiersInput,
   type AdminSetUsdcInput,
   type AdminTransferAdminInput,
+  type CakeCreateInput,
+  type CakeRecordInput,
+  type CakeReleaseInput,
+  type CakeResolveInput,
   type CloseCampaignInput,
   type ClosePoolWindowInput,
   type CollectFeeInput,
@@ -209,13 +285,18 @@ import {
   type FornadaSettleInput,
   type FornadaSettleTicketInput,
   type HouseOpenCampaignInput,
+  type HousePotOpenInput,
+  type LedgerPostInput,
   type ParsedAdminAcceptAdminInstruction,
   type ParsedAdminDecideContestInstruction,
   type ParsedAdminInitializeConfigInstruction,
+  type ParsedAdminPotDecideInstruction,
   type ParsedAdminResumeEntriesInstruction,
   type ParsedAdminSetCreationParamsInstruction,
   type ParsedAdminSetFeeRecipientInstruction,
+  type ParsedAdminSetFormatsInstruction,
   type ParsedAdminSetKindParamsInstruction,
+  type ParsedAdminSetLedgerInstruction,
   type ParsedAdminSetLimitsInstruction,
   type ParsedAdminSetRolesInstruction,
   type ParsedAdminSetScheduleInstruction,
@@ -224,6 +305,10 @@ import {
   type ParsedAdminSetTiersInstruction,
   type ParsedAdminSetUsdcInstruction,
   type ParsedAdminTransferAdminInstruction,
+  type ParsedCakeCreateInstruction,
+  type ParsedCakeRecordInstruction,
+  type ParsedCakeReleaseInstruction,
+  type ParsedCakeResolveInstruction,
   type ParsedCloseCampaignInstruction,
   type ParsedClosePoolWindowInstruction,
   type ParsedCollectFeeInstruction,
@@ -238,6 +323,23 @@ import {
   type ParsedFornadaSettleInstruction,
   type ParsedFornadaSettleTicketInstruction,
   type ParsedHouseOpenCampaignInstruction,
+  type ParsedHousePotOpenInstruction,
+  type ParsedLedgerPostInstruction,
+  type ParsedPotAddPrizeInstruction,
+  type ParsedPotCloseInstruction,
+  type ParsedPotCollectFeeInstruction,
+  type ParsedPotCreatorCancelInstruction,
+  type ParsedPotFinalizeInstruction,
+  type ParsedPotGuessRecountInstruction,
+  type ParsedPotJoinInstruction,
+  type ParsedPotOpenInstruction,
+  type ParsedPotRereadInstruction,
+  type ParsedPotSettleCreatorShareInstruction,
+  type ParsedPotSettleEntryInstruction,
+  type ParsedPotSettlePrizeInstruction,
+  type ParsedPotSettleSponsorPrizeInstruction,
+  type ParsedPotTallyInstruction,
+  type ParsedPotVoucherJoinInstruction,
   type ParsedRereadCampaignInstruction,
   type ParsedResolveCampaignInstruction,
   type ParsedSeederJoinCampaignInstruction,
@@ -253,6 +355,9 @@ import {
   type ParsedTeamConfirmResultInstruction,
   type ParsedTeamOpenContestInstruction,
   type ParsedTeamPauseEntriesInstruction,
+  type ParsedTeamPotConfirmInstruction,
+  type ParsedTeamPotOpenContestInstruction,
+  type ParsedTeamPotVoidInstruction,
   type ParsedTeamVoidCampaignInstruction,
   type ParsedTrackPoolWindowInstruction,
   type ParsedUserJoinCampaignInstruction,
@@ -262,6 +367,21 @@ import {
   type ParsedUserOpenWithCreditInstruction,
   type ParsedVoucherLoadInstruction,
   type ParsedVoucherReclaimInstruction,
+  type PotAddPrizeInput,
+  type PotCloseInput,
+  type PotCollectFeeInput,
+  type PotCreatorCancelInput,
+  type PotFinalizeInput,
+  type PotGuessRecountInput,
+  type PotJoinInput,
+  type PotOpenInput,
+  type PotRereadInput,
+  type PotSettleCreatorShareInput,
+  type PotSettleEntryInput,
+  type PotSettlePrizeInput,
+  type PotSettleSponsorPrizeInput,
+  type PotTallyInput,
+  type PotVoucherJoinInput,
   type RereadCampaignInput,
   type ResolveCampaignInput,
   type SeederJoinCampaignInput,
@@ -277,6 +397,9 @@ import {
   type TeamConfirmResultInput,
   type TeamOpenContestInput,
   type TeamPauseEntriesInput,
+  type TeamPotConfirmInput,
+  type TeamPotOpenContestInput,
+  type TeamPotVoidInput,
   type TeamVoidCampaignInput,
   type TrackPoolWindowInput,
   type UserJoinCampaignInput,
@@ -292,6 +415,7 @@ export const BROT_MARKETS_PROGRAM_ADDRESS =
   "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt" as Address<"6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt">;
 
 export enum BrotMarketsAccount {
+  Cake,
   Campaign,
   GlobalConfig,
   OpeningCredits,
@@ -299,7 +423,11 @@ export enum BrotMarketsAccount {
   Fornada,
   Ticket,
   Join,
+  LedgerRules,
   PoolWindow,
+  Pot,
+  PotEntry,
+  PotJoin,
   PrizeSponsor,
   QuestionMarker,
   ReferralLink,
@@ -361,6 +489,33 @@ export enum BrotMarketsInstruction {
   EscrowRelease,
   TrackPoolWindow,
   ClosePoolWindow,
+  CakeCreate,
+  CakeRelease,
+  PotOpen,
+  HousePotOpen,
+  PotJoin,
+  PotVoucherJoin,
+  PotAddPrize,
+  CakeRecord,
+  CakeResolve,
+  LedgerPost,
+  TeamPotConfirm,
+  TeamPotVoid,
+  TeamPotOpenContest,
+  PotReread,
+  AdminPotDecide,
+  PotTally,
+  PotGuessRecount,
+  PotFinalize,
+  PotSettleEntry,
+  PotCollectFee,
+  PotSettleCreatorShare,
+  PotSettlePrize,
+  PotSettleSponsorPrize,
+  PotClose,
+  PotCreatorCancel,
+  AdminSetFormats,
+  AdminSetLedger,
 }
 
 export function identifyBrotMarketsInstruction(
@@ -526,6 +681,87 @@ export function identifyBrotMarketsInstruction(
   if (containsBytes(data, getU8Encoder().encode(52), 0)) {
     return BrotMarketsInstruction.ClosePoolWindow;
   }
+  if (containsBytes(data, getU8Encoder().encode(53), 0)) {
+    return BrotMarketsInstruction.CakeCreate;
+  }
+  if (containsBytes(data, getU8Encoder().encode(54), 0)) {
+    return BrotMarketsInstruction.CakeRelease;
+  }
+  if (containsBytes(data, getU8Encoder().encode(55), 0)) {
+    return BrotMarketsInstruction.PotOpen;
+  }
+  if (containsBytes(data, getU8Encoder().encode(56), 0)) {
+    return BrotMarketsInstruction.HousePotOpen;
+  }
+  if (containsBytes(data, getU8Encoder().encode(57), 0)) {
+    return BrotMarketsInstruction.PotJoin;
+  }
+  if (containsBytes(data, getU8Encoder().encode(58), 0)) {
+    return BrotMarketsInstruction.PotVoucherJoin;
+  }
+  if (containsBytes(data, getU8Encoder().encode(59), 0)) {
+    return BrotMarketsInstruction.PotAddPrize;
+  }
+  if (containsBytes(data, getU8Encoder().encode(60), 0)) {
+    return BrotMarketsInstruction.CakeRecord;
+  }
+  if (containsBytes(data, getU8Encoder().encode(61), 0)) {
+    return BrotMarketsInstruction.CakeResolve;
+  }
+  if (containsBytes(data, getU8Encoder().encode(62), 0)) {
+    return BrotMarketsInstruction.LedgerPost;
+  }
+  if (containsBytes(data, getU8Encoder().encode(63), 0)) {
+    return BrotMarketsInstruction.TeamPotConfirm;
+  }
+  if (containsBytes(data, getU8Encoder().encode(64), 0)) {
+    return BrotMarketsInstruction.TeamPotVoid;
+  }
+  if (containsBytes(data, getU8Encoder().encode(65), 0)) {
+    return BrotMarketsInstruction.TeamPotOpenContest;
+  }
+  if (containsBytes(data, getU8Encoder().encode(66), 0)) {
+    return BrotMarketsInstruction.PotReread;
+  }
+  if (containsBytes(data, getU8Encoder().encode(67), 0)) {
+    return BrotMarketsInstruction.AdminPotDecide;
+  }
+  if (containsBytes(data, getU8Encoder().encode(68), 0)) {
+    return BrotMarketsInstruction.PotTally;
+  }
+  if (containsBytes(data, getU8Encoder().encode(69), 0)) {
+    return BrotMarketsInstruction.PotGuessRecount;
+  }
+  if (containsBytes(data, getU8Encoder().encode(70), 0)) {
+    return BrotMarketsInstruction.PotFinalize;
+  }
+  if (containsBytes(data, getU8Encoder().encode(71), 0)) {
+    return BrotMarketsInstruction.PotSettleEntry;
+  }
+  if (containsBytes(data, getU8Encoder().encode(72), 0)) {
+    return BrotMarketsInstruction.PotCollectFee;
+  }
+  if (containsBytes(data, getU8Encoder().encode(73), 0)) {
+    return BrotMarketsInstruction.PotSettleCreatorShare;
+  }
+  if (containsBytes(data, getU8Encoder().encode(74), 0)) {
+    return BrotMarketsInstruction.PotSettlePrize;
+  }
+  if (containsBytes(data, getU8Encoder().encode(75), 0)) {
+    return BrotMarketsInstruction.PotSettleSponsorPrize;
+  }
+  if (containsBytes(data, getU8Encoder().encode(76), 0)) {
+    return BrotMarketsInstruction.PotClose;
+  }
+  if (containsBytes(data, getU8Encoder().encode(77), 0)) {
+    return BrotMarketsInstruction.PotCreatorCancel;
+  }
+  if (containsBytes(data, getU8Encoder().encode(78), 0)) {
+    return BrotMarketsInstruction.AdminSetFormats;
+  }
+  if (containsBytes(data, getU8Encoder().encode(79), 0)) {
+    return BrotMarketsInstruction.AdminSetLedger;
+  }
   throw new SolanaError(SOLANA_ERROR__PROGRAM_CLIENTS__FAILED_TO_IDENTIFY_INSTRUCTION, {
     instructionData: data,
     programName: "brotMarkets",
@@ -591,7 +827,38 @@ export type ParsedBrotMarketsInstruction<TProgram extends string = "6RQ6BrByCa3Y
   | ({ instructionType: BrotMarketsInstruction.FornadaClose } & ParsedFornadaCloseInstruction<TProgram>)
   | ({ instructionType: BrotMarketsInstruction.EscrowRelease } & ParsedEscrowReleaseInstruction<TProgram>)
   | ({ instructionType: BrotMarketsInstruction.TrackPoolWindow } & ParsedTrackPoolWindowInstruction<TProgram>)
-  | ({ instructionType: BrotMarketsInstruction.ClosePoolWindow } & ParsedClosePoolWindowInstruction<TProgram>);
+  | ({ instructionType: BrotMarketsInstruction.ClosePoolWindow } & ParsedClosePoolWindowInstruction<TProgram>)
+  | ({ instructionType: BrotMarketsInstruction.CakeCreate } & ParsedCakeCreateInstruction<TProgram>)
+  | ({ instructionType: BrotMarketsInstruction.CakeRelease } & ParsedCakeReleaseInstruction<TProgram>)
+  | ({ instructionType: BrotMarketsInstruction.PotOpen } & ParsedPotOpenInstruction<TProgram>)
+  | ({ instructionType: BrotMarketsInstruction.HousePotOpen } & ParsedHousePotOpenInstruction<TProgram>)
+  | ({ instructionType: BrotMarketsInstruction.PotJoin } & ParsedPotJoinInstruction<TProgram>)
+  | ({ instructionType: BrotMarketsInstruction.PotVoucherJoin } & ParsedPotVoucherJoinInstruction<TProgram>)
+  | ({ instructionType: BrotMarketsInstruction.PotAddPrize } & ParsedPotAddPrizeInstruction<TProgram>)
+  | ({ instructionType: BrotMarketsInstruction.CakeRecord } & ParsedCakeRecordInstruction<TProgram>)
+  | ({ instructionType: BrotMarketsInstruction.CakeResolve } & ParsedCakeResolveInstruction<TProgram>)
+  | ({ instructionType: BrotMarketsInstruction.LedgerPost } & ParsedLedgerPostInstruction<TProgram>)
+  | ({ instructionType: BrotMarketsInstruction.TeamPotConfirm } & ParsedTeamPotConfirmInstruction<TProgram>)
+  | ({ instructionType: BrotMarketsInstruction.TeamPotVoid } & ParsedTeamPotVoidInstruction<TProgram>)
+  | ({ instructionType: BrotMarketsInstruction.TeamPotOpenContest } & ParsedTeamPotOpenContestInstruction<TProgram>)
+  | ({ instructionType: BrotMarketsInstruction.PotReread } & ParsedPotRereadInstruction<TProgram>)
+  | ({ instructionType: BrotMarketsInstruction.AdminPotDecide } & ParsedAdminPotDecideInstruction<TProgram>)
+  | ({ instructionType: BrotMarketsInstruction.PotTally } & ParsedPotTallyInstruction<TProgram>)
+  | ({ instructionType: BrotMarketsInstruction.PotGuessRecount } & ParsedPotGuessRecountInstruction<TProgram>)
+  | ({ instructionType: BrotMarketsInstruction.PotFinalize } & ParsedPotFinalizeInstruction<TProgram>)
+  | ({ instructionType: BrotMarketsInstruction.PotSettleEntry } & ParsedPotSettleEntryInstruction<TProgram>)
+  | ({ instructionType: BrotMarketsInstruction.PotCollectFee } & ParsedPotCollectFeeInstruction<TProgram>)
+  | ({
+      instructionType: BrotMarketsInstruction.PotSettleCreatorShare;
+    } & ParsedPotSettleCreatorShareInstruction<TProgram>)
+  | ({ instructionType: BrotMarketsInstruction.PotSettlePrize } & ParsedPotSettlePrizeInstruction<TProgram>)
+  | ({
+      instructionType: BrotMarketsInstruction.PotSettleSponsorPrize;
+    } & ParsedPotSettleSponsorPrizeInstruction<TProgram>)
+  | ({ instructionType: BrotMarketsInstruction.PotClose } & ParsedPotCloseInstruction<TProgram>)
+  | ({ instructionType: BrotMarketsInstruction.PotCreatorCancel } & ParsedPotCreatorCancelInstruction<TProgram>)
+  | ({ instructionType: BrotMarketsInstruction.AdminSetFormats } & ParsedAdminSetFormatsInstruction<TProgram>)
+  | ({ instructionType: BrotMarketsInstruction.AdminSetLedger } & ParsedAdminSetLedgerInstruction<TProgram>);
 
 export function parseBrotMarketsInstruction<TProgram extends string>(
   instruction: Instruction<TProgram> & InstructionWithData<ReadonlyUint8Array>,
@@ -909,6 +1176,132 @@ export function parseBrotMarketsInstruction<TProgram extends string>(
         ...parseClosePoolWindowInstruction(instruction),
       };
     }
+    case BrotMarketsInstruction.CakeCreate: {
+      assertIsInstructionWithAccounts(instruction);
+      return { instructionType: BrotMarketsInstruction.CakeCreate, ...parseCakeCreateInstruction(instruction) };
+    }
+    case BrotMarketsInstruction.CakeRelease: {
+      assertIsInstructionWithAccounts(instruction);
+      return { instructionType: BrotMarketsInstruction.CakeRelease, ...parseCakeReleaseInstruction(instruction) };
+    }
+    case BrotMarketsInstruction.PotOpen: {
+      assertIsInstructionWithAccounts(instruction);
+      return { instructionType: BrotMarketsInstruction.PotOpen, ...parsePotOpenInstruction(instruction) };
+    }
+    case BrotMarketsInstruction.HousePotOpen: {
+      assertIsInstructionWithAccounts(instruction);
+      return { instructionType: BrotMarketsInstruction.HousePotOpen, ...parseHousePotOpenInstruction(instruction) };
+    }
+    case BrotMarketsInstruction.PotJoin: {
+      assertIsInstructionWithAccounts(instruction);
+      return { instructionType: BrotMarketsInstruction.PotJoin, ...parsePotJoinInstruction(instruction) };
+    }
+    case BrotMarketsInstruction.PotVoucherJoin: {
+      assertIsInstructionWithAccounts(instruction);
+      return { instructionType: BrotMarketsInstruction.PotVoucherJoin, ...parsePotVoucherJoinInstruction(instruction) };
+    }
+    case BrotMarketsInstruction.PotAddPrize: {
+      assertIsInstructionWithAccounts(instruction);
+      return { instructionType: BrotMarketsInstruction.PotAddPrize, ...parsePotAddPrizeInstruction(instruction) };
+    }
+    case BrotMarketsInstruction.CakeRecord: {
+      assertIsInstructionWithAccounts(instruction);
+      return { instructionType: BrotMarketsInstruction.CakeRecord, ...parseCakeRecordInstruction(instruction) };
+    }
+    case BrotMarketsInstruction.CakeResolve: {
+      assertIsInstructionWithAccounts(instruction);
+      return { instructionType: BrotMarketsInstruction.CakeResolve, ...parseCakeResolveInstruction(instruction) };
+    }
+    case BrotMarketsInstruction.LedgerPost: {
+      assertIsInstructionWithAccounts(instruction);
+      return { instructionType: BrotMarketsInstruction.LedgerPost, ...parseLedgerPostInstruction(instruction) };
+    }
+    case BrotMarketsInstruction.TeamPotConfirm: {
+      assertIsInstructionWithAccounts(instruction);
+      return { instructionType: BrotMarketsInstruction.TeamPotConfirm, ...parseTeamPotConfirmInstruction(instruction) };
+    }
+    case BrotMarketsInstruction.TeamPotVoid: {
+      assertIsInstructionWithAccounts(instruction);
+      return { instructionType: BrotMarketsInstruction.TeamPotVoid, ...parseTeamPotVoidInstruction(instruction) };
+    }
+    case BrotMarketsInstruction.TeamPotOpenContest: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: BrotMarketsInstruction.TeamPotOpenContest,
+        ...parseTeamPotOpenContestInstruction(instruction),
+      };
+    }
+    case BrotMarketsInstruction.PotReread: {
+      assertIsInstructionWithAccounts(instruction);
+      return { instructionType: BrotMarketsInstruction.PotReread, ...parsePotRereadInstruction(instruction) };
+    }
+    case BrotMarketsInstruction.AdminPotDecide: {
+      assertIsInstructionWithAccounts(instruction);
+      return { instructionType: BrotMarketsInstruction.AdminPotDecide, ...parseAdminPotDecideInstruction(instruction) };
+    }
+    case BrotMarketsInstruction.PotTally: {
+      assertIsInstructionWithAccounts(instruction);
+      return { instructionType: BrotMarketsInstruction.PotTally, ...parsePotTallyInstruction(instruction) };
+    }
+    case BrotMarketsInstruction.PotGuessRecount: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: BrotMarketsInstruction.PotGuessRecount,
+        ...parsePotGuessRecountInstruction(instruction),
+      };
+    }
+    case BrotMarketsInstruction.PotFinalize: {
+      assertIsInstructionWithAccounts(instruction);
+      return { instructionType: BrotMarketsInstruction.PotFinalize, ...parsePotFinalizeInstruction(instruction) };
+    }
+    case BrotMarketsInstruction.PotSettleEntry: {
+      assertIsInstructionWithAccounts(instruction);
+      return { instructionType: BrotMarketsInstruction.PotSettleEntry, ...parsePotSettleEntryInstruction(instruction) };
+    }
+    case BrotMarketsInstruction.PotCollectFee: {
+      assertIsInstructionWithAccounts(instruction);
+      return { instructionType: BrotMarketsInstruction.PotCollectFee, ...parsePotCollectFeeInstruction(instruction) };
+    }
+    case BrotMarketsInstruction.PotSettleCreatorShare: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: BrotMarketsInstruction.PotSettleCreatorShare,
+        ...parsePotSettleCreatorShareInstruction(instruction),
+      };
+    }
+    case BrotMarketsInstruction.PotSettlePrize: {
+      assertIsInstructionWithAccounts(instruction);
+      return { instructionType: BrotMarketsInstruction.PotSettlePrize, ...parsePotSettlePrizeInstruction(instruction) };
+    }
+    case BrotMarketsInstruction.PotSettleSponsorPrize: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: BrotMarketsInstruction.PotSettleSponsorPrize,
+        ...parsePotSettleSponsorPrizeInstruction(instruction),
+      };
+    }
+    case BrotMarketsInstruction.PotClose: {
+      assertIsInstructionWithAccounts(instruction);
+      return { instructionType: BrotMarketsInstruction.PotClose, ...parsePotCloseInstruction(instruction) };
+    }
+    case BrotMarketsInstruction.PotCreatorCancel: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: BrotMarketsInstruction.PotCreatorCancel,
+        ...parsePotCreatorCancelInstruction(instruction),
+      };
+    }
+    case BrotMarketsInstruction.AdminSetFormats: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: BrotMarketsInstruction.AdminSetFormats,
+        ...parseAdminSetFormatsInstruction(instruction),
+      };
+    }
+    case BrotMarketsInstruction.AdminSetLedger: {
+      assertIsInstructionWithAccounts(instruction);
+      return { instructionType: BrotMarketsInstruction.AdminSetLedger, ...parseAdminSetLedgerInstruction(instruction) };
+    }
     default:
       throw new SolanaError(SOLANA_ERROR__PROGRAM_CLIENTS__UNRECOGNIZED_INSTRUCTION_TYPE, {
         instructionType: instructionType as string,
@@ -925,6 +1318,7 @@ export type BrotMarketsPlugin = {
 };
 
 export type BrotMarketsPluginAccounts = {
+  cake: ReturnType<typeof getCakeCodec> & SelfFetchFunctions<CakeArgs, Cake>;
   campaign: ReturnType<typeof getCampaignCodec> & SelfFetchFunctions<CampaignArgs, Campaign>;
   globalConfig: ReturnType<typeof getGlobalConfigCodec> & SelfFetchFunctions<GlobalConfigArgs, GlobalConfig>;
   openingCredits: ReturnType<typeof getOpeningCreditsCodec> & SelfFetchFunctions<OpeningCreditsArgs, OpeningCredits>;
@@ -932,7 +1326,11 @@ export type BrotMarketsPluginAccounts = {
   fornada: ReturnType<typeof getFornadaCodec> & SelfFetchFunctions<FornadaArgs, Fornada>;
   ticket: ReturnType<typeof getTicketCodec> & SelfFetchFunctions<TicketArgs, Ticket>;
   join: ReturnType<typeof getJoinCodec> & SelfFetchFunctions<JoinArgs, Join>;
+  ledgerRules: ReturnType<typeof getLedgerRulesCodec> & SelfFetchFunctions<LedgerRulesArgs, LedgerRules>;
   poolWindow: ReturnType<typeof getPoolWindowCodec> & SelfFetchFunctions<PoolWindowArgs, PoolWindow>;
+  pot: ReturnType<typeof getPotCodec> & SelfFetchFunctions<PotArgs, Pot>;
+  potEntry: ReturnType<typeof getPotEntryCodec> & SelfFetchFunctions<PotEntryArgs, PotEntry>;
+  potJoin: ReturnType<typeof getPotJoinCodec> & SelfFetchFunctions<PotJoinArgs, PotJoin>;
   prizeSponsor: ReturnType<typeof getPrizeSponsorCodec> & SelfFetchFunctions<PrizeSponsorArgs, PrizeSponsor>;
   questionMarker: ReturnType<typeof getQuestionMarkerCodec> & SelfFetchFunctions<QuestionMarkerArgs, QuestionMarker>;
   referralLink: ReturnType<typeof getReferralLinkCodec> & SelfFetchFunctions<ReferralLinkArgs, ReferralLink>;
@@ -1080,6 +1478,63 @@ export type BrotMarketsPluginInstructions = {
   closePoolWindow: (
     input: MakeOptional<ClosePoolWindowInput, "payer">,
   ) => ReturnType<typeof getClosePoolWindowInstruction> & SelfPlanAndSendFunctions;
+  cakeCreate: (
+    input: MakeOptional<CakeCreateInput, "payer">,
+  ) => ReturnType<typeof getCakeCreateInstruction> & SelfPlanAndSendFunctions;
+  cakeRelease: (
+    input: MakeOptional<CakeReleaseInput, "payer">,
+  ) => ReturnType<typeof getCakeReleaseInstruction> & SelfPlanAndSendFunctions;
+  potOpen: (input: PotOpenInput) => ReturnType<typeof getPotOpenInstruction> & SelfPlanAndSendFunctions;
+  housePotOpen: (input: HousePotOpenInput) => ReturnType<typeof getHousePotOpenInstruction> & SelfPlanAndSendFunctions;
+  potJoin: (input: PotJoinInput) => ReturnType<typeof getPotJoinInstruction> & SelfPlanAndSendFunctions;
+  potVoucherJoin: (
+    input: PotVoucherJoinInput,
+  ) => ReturnType<typeof getPotVoucherJoinInstruction> & SelfPlanAndSendFunctions;
+  potAddPrize: (input: PotAddPrizeInput) => ReturnType<typeof getPotAddPrizeInstruction> & SelfPlanAndSendFunctions;
+  cakeRecord: (input: CakeRecordInput) => ReturnType<typeof getCakeRecordInstruction> & SelfPlanAndSendFunctions;
+  cakeResolve: (input: CakeResolveInput) => ReturnType<typeof getCakeResolveInstruction> & SelfPlanAndSendFunctions;
+  ledgerPost: (input: LedgerPostInput) => ReturnType<typeof getLedgerPostInstruction> & SelfPlanAndSendFunctions;
+  teamPotConfirm: (
+    input: TeamPotConfirmInput,
+  ) => ReturnType<typeof getTeamPotConfirmInstruction> & SelfPlanAndSendFunctions;
+  teamPotVoid: (input: TeamPotVoidInput) => ReturnType<typeof getTeamPotVoidInstruction> & SelfPlanAndSendFunctions;
+  teamPotOpenContest: (
+    input: TeamPotOpenContestInput,
+  ) => ReturnType<typeof getTeamPotOpenContestInstruction> & SelfPlanAndSendFunctions;
+  potReread: (input: PotRereadInput) => ReturnType<typeof getPotRereadInstruction> & SelfPlanAndSendFunctions;
+  adminPotDecide: (
+    input: AdminPotDecideInput,
+  ) => ReturnType<typeof getAdminPotDecideInstruction> & SelfPlanAndSendFunctions;
+  potTally: (input: PotTallyInput) => ReturnType<typeof getPotTallyInstruction> & SelfPlanAndSendFunctions;
+  potGuessRecount: (
+    input: PotGuessRecountInput,
+  ) => ReturnType<typeof getPotGuessRecountInstruction> & SelfPlanAndSendFunctions;
+  potFinalize: (input: PotFinalizeInput) => ReturnType<typeof getPotFinalizeInstruction> & SelfPlanAndSendFunctions;
+  potSettleEntry: (
+    input: PotSettleEntryInput,
+  ) => ReturnType<typeof getPotSettleEntryInstruction> & SelfPlanAndSendFunctions;
+  potCollectFee: (
+    input: PotCollectFeeInput,
+  ) => ReturnType<typeof getPotCollectFeeInstruction> & SelfPlanAndSendFunctions;
+  potSettleCreatorShare: (
+    input: PotSettleCreatorShareInput,
+  ) => ReturnType<typeof getPotSettleCreatorShareInstruction> & SelfPlanAndSendFunctions;
+  potSettlePrize: (
+    input: PotSettlePrizeInput,
+  ) => ReturnType<typeof getPotSettlePrizeInstruction> & SelfPlanAndSendFunctions;
+  potSettleSponsorPrize: (
+    input: PotSettleSponsorPrizeInput,
+  ) => ReturnType<typeof getPotSettleSponsorPrizeInstruction> & SelfPlanAndSendFunctions;
+  potClose: (input: PotCloseInput) => ReturnType<typeof getPotCloseInstruction> & SelfPlanAndSendFunctions;
+  potCreatorCancel: (
+    input: PotCreatorCancelInput,
+  ) => ReturnType<typeof getPotCreatorCancelInstruction> & SelfPlanAndSendFunctions;
+  adminSetFormats: (
+    input: AdminSetFormatsInput,
+  ) => ReturnType<typeof getAdminSetFormatsInstruction> & SelfPlanAndSendFunctions;
+  adminSetLedger: (
+    input: AdminSetLedgerInput,
+  ) => ReturnType<typeof getAdminSetLedgerInstruction> & SelfPlanAndSendFunctions;
 };
 
 export type BrotMarketsPluginRequirements = ClientWithRpc<GetAccountInfoApi & GetMultipleAccountsApi> &
@@ -1094,6 +1549,7 @@ export function brotMarketsProgram() {
     return extendClient(client, {
       brotMarkets: <BrotMarketsPlugin>{
         accounts: {
+          cake: addSelfFetchFunctions(client, getCakeCodec()),
           campaign: addSelfFetchFunctions(client, getCampaignCodec()),
           globalConfig: addSelfFetchFunctions(client, getGlobalConfigCodec()),
           openingCredits: addSelfFetchFunctions(client, getOpeningCreditsCodec()),
@@ -1101,7 +1557,11 @@ export function brotMarketsProgram() {
           fornada: addSelfFetchFunctions(client, getFornadaCodec()),
           ticket: addSelfFetchFunctions(client, getTicketCodec()),
           join: addSelfFetchFunctions(client, getJoinCodec()),
+          ledgerRules: addSelfFetchFunctions(client, getLedgerRulesCodec()),
           poolWindow: addSelfFetchFunctions(client, getPoolWindowCodec()),
+          pot: addSelfFetchFunctions(client, getPotCodec()),
+          potEntry: addSelfFetchFunctions(client, getPotEntryCodec()),
+          potJoin: addSelfFetchFunctions(client, getPotJoinCodec()),
           prizeSponsor: addSelfFetchFunctions(client, getPrizeSponsorCodec()),
           questionMarker: addSelfFetchFunctions(client, getQuestionMarkerCodec()),
           referralLink: addSelfFetchFunctions(client, getReferralLinkCodec()),
@@ -1174,6 +1634,43 @@ export function brotMarketsProgram() {
               client,
               getClosePoolWindowInstruction({ ...input, payer: input.payer ?? client.payer.address }),
             ),
+          cakeCreate: (input) =>
+            addSelfPlanAndSendFunctions(
+              client,
+              getCakeCreateInstruction({ ...input, payer: input.payer ?? client.payer }),
+            ),
+          cakeRelease: (input) =>
+            addSelfPlanAndSendFunctions(
+              client,
+              getCakeReleaseInstruction({ ...input, payer: input.payer ?? client.payer.address }),
+            ),
+          potOpen: (input) => addSelfPlanAndSendFunctions(client, getPotOpenInstruction(input)),
+          housePotOpen: (input) => addSelfPlanAndSendFunctions(client, getHousePotOpenInstruction(input)),
+          potJoin: (input) => addSelfPlanAndSendFunctions(client, getPotJoinInstruction(input)),
+          potVoucherJoin: (input) => addSelfPlanAndSendFunctions(client, getPotVoucherJoinInstruction(input)),
+          potAddPrize: (input) => addSelfPlanAndSendFunctions(client, getPotAddPrizeInstruction(input)),
+          cakeRecord: (input) => addSelfPlanAndSendFunctions(client, getCakeRecordInstruction(input)),
+          cakeResolve: (input) => addSelfPlanAndSendFunctions(client, getCakeResolveInstruction(input)),
+          ledgerPost: (input) => addSelfPlanAndSendFunctions(client, getLedgerPostInstruction(input)),
+          teamPotConfirm: (input) => addSelfPlanAndSendFunctions(client, getTeamPotConfirmInstruction(input)),
+          teamPotVoid: (input) => addSelfPlanAndSendFunctions(client, getTeamPotVoidInstruction(input)),
+          teamPotOpenContest: (input) => addSelfPlanAndSendFunctions(client, getTeamPotOpenContestInstruction(input)),
+          potReread: (input) => addSelfPlanAndSendFunctions(client, getPotRereadInstruction(input)),
+          adminPotDecide: (input) => addSelfPlanAndSendFunctions(client, getAdminPotDecideInstruction(input)),
+          potTally: (input) => addSelfPlanAndSendFunctions(client, getPotTallyInstruction(input)),
+          potGuessRecount: (input) => addSelfPlanAndSendFunctions(client, getPotGuessRecountInstruction(input)),
+          potFinalize: (input) => addSelfPlanAndSendFunctions(client, getPotFinalizeInstruction(input)),
+          potSettleEntry: (input) => addSelfPlanAndSendFunctions(client, getPotSettleEntryInstruction(input)),
+          potCollectFee: (input) => addSelfPlanAndSendFunctions(client, getPotCollectFeeInstruction(input)),
+          potSettleCreatorShare: (input) =>
+            addSelfPlanAndSendFunctions(client, getPotSettleCreatorShareInstruction(input)),
+          potSettlePrize: (input) => addSelfPlanAndSendFunctions(client, getPotSettlePrizeInstruction(input)),
+          potSettleSponsorPrize: (input) =>
+            addSelfPlanAndSendFunctions(client, getPotSettleSponsorPrizeInstruction(input)),
+          potClose: (input) => addSelfPlanAndSendFunctions(client, getPotCloseInstruction(input)),
+          potCreatorCancel: (input) => addSelfPlanAndSendFunctions(client, getPotCreatorCancelInstruction(input)),
+          adminSetFormats: (input) => addSelfPlanAndSendFunctions(client, getAdminSetFormatsInstruction(input)),
+          adminSetLedger: (input) => addSelfPlanAndSendFunctions(client, getAdminSetLedgerInstruction(input)),
         },
         identifyInstruction: identifyBrotMarketsInstruction,
         parseInstruction: parseBrotMarketsInstruction,

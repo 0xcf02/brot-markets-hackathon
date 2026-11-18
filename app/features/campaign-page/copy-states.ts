@@ -53,6 +53,9 @@ export const VOID_REASON: Record<VoidReason, string> = {
     "The pool went longer than the campaign allows without a swap during the measured window, so its average could not be measured. Brot's own swaps should have prevented that, so the cause was Brot's.",
   [VoidReason.PoolSwapsDisabled]:
     "The pool's swaps were switched off during the measured window, so its average could not be measured. The cause was outside Brot.",
+  // Sprint 44 (QUESTION-FORMATS-SPEC section 3.4): the devnet build's question expansion records it, a house failure.
+  [VoidReason.ExponentChanged]:
+    "The price feed changed its scale between the start and the end of the question, so the two prices can't be compared. The cause is counted as Brot's.",
 };
 
 export const WAITING = "Waiting for payout";

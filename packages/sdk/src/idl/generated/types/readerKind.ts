@@ -25,6 +25,17 @@ export enum ReaderKind {
   CheckinMirror,
   PoolPriceAverage,
   PriceAtClose,
+  ClockAtLeast,
+  StakeShareAtLeast,
+  DammV2FeesAtLeast,
+  AmmLockedLpAtLeast,
+  ClmmFeesAtLeast,
+  DbcGraduatedWithin,
+  PepperGraduated,
+  KaminoReserveFeesAtLeast,
+  KaminoVaultFeesAtLeast,
+  HubBurnedAtLeast,
+  CakeAnswer,
 }
 
 export type ReaderKindArgs = ReaderKind;
