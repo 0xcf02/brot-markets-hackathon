@@ -5,8 +5,11 @@
  *          slot and its upgrade authority; the watch reads both (45 bytes each, one `getMultipleAccounts`, decoded by
  *          the SDK's `readProgramData`) and raises `pyth_program_changed` when either differs from the deploy
  *          recorded for the cluster, then takes the new reading as the reference until the process restarts.
- * Version: 0.1.0
- * Sprint:  07 carry-over
+ *          Since the RPC audit (2026-11-18) the keeper reads it once an hour (`hourly`): it feeds that alert and
+ *          /healthz only, and an upgrade is the team's to review, not a 15 s alarm. It cannot join the cycle's head
+ *          batch: its 45-byte `dataSlice` would cut every other account, and a ProgramData holds the whole program.
+ * Version: 0.2.0 (RPC audit: hourly; 0.1.0, Sprint 07 carry-over)
+ * Sprint:  07 carry-over; RPC audit, 2026-11-18
  *
  * The recorded deploys were read on 2026-10-13 through the public RPCs and equal the table of
  * knowledge-base/tecnologia/pyth-leitor-de-preco.md §1.8 (2026-10-05). A changed program is the team's to review;
@@ -80,6 +83,22 @@ const same = (a: Reading, b: Reading) =>
 const shown = (r: Reading) => ("error" in r ? r : { slot: r.slot.toString(), upgradeAuthority: r.upgradeAuthority });
 
 export type PythWatch = { check(rpc: SolanaRpc): Promise<PythReport> };
+
+/** How often the keeper reads Pyth's two ProgramData accounts. */
+export const PYTH_CHECK_MS = 3_600_000;
+
+/** `watch` read at most once per `everyMs`; between reads, the last report. A read that throws is tried next cycle. */
+export function hourly(watch: PythWatch, everyMs = PYTH_CHECK_MS, now: () => number = Date.now): PythWatch {
+  let last: { at: number; report: PythReport } | null = null;
+  return {
+    async check(rpc) {
+      if (last && now() - last.at < everyMs) return last.report;
+      const report = await watch.check(rpc);
+      last = { at: now(), report };
+      return report;
+    },
+  };
+}
 
 export function createPythWatch(cluster: string, alerter: Alerter): PythWatch {
   const known = cluster === "devnet" || cluster === "mainnet" ? KNOWN_DEPLOYS[cluster] : null;

@@ -2,9 +2,11 @@
  * Purpose: the reads the SDK makes through any Solana RPC (Kit's `createSolanaRpc`, no paid key, A-5):
  *          an account's owner and bytes, several at once, the cluster's clock from the Clock sysvar
  *          (chain time, never the device's: A-7), the epoch schedule, and the rent-exempt minimum. Its client writes
- *          bigints as plain numbers whatever the page has patched (plain-integers.ts, bug #10).
- * Version: 0.1.1 (the client immune to a page's BigInt.prototype.toJSON; 0.1.0, Sprint 05)
- * Sprint:  05 (SDK); bug #10, 2026-11-17
+ *          bigints as plain numbers whatever the page has patched (plain-integers.ts, bug #10). Since the RPC
+ *          audit of 2026-11-18: the Clock decoded from bytes a caller read in its own batch (`chainTimeOf`), and the
+ *          rent minimum asked once per client and size (`rentOnce`).
+ * Version: 0.1.2 (RPC audit: `chainTimeOf`, `rentOnce`; 0.1.1, the client immune to a page's toJSON; 0.1.0, Sprint 05)
+ * Sprint:  05 (SDK); bug #10, 2026-11-17; RPC audit, 2026-11-18
  *
  * Read-only: nothing here signs or sends. The Clock sysvar is decoded here (40 bytes: slot, epoch start,
  * epoch, leader schedule epoch, Unix time) because Kit's root does not re-export its sysvar helpers.
@@ -86,4 +88,22 @@ export async function readEpochSchedule(rpc: SolanaRpc): Promise<EpochSchedule> 
 /** The rent-exempt minimum of an account of `size` bytes on this cluster (devnet: 5,080 lamports a byte). */
 export async function rentExemptMinimum(rpc: SolanaRpc, size: number): Promise<bigint> {
   return BigInt(await rpc.getMinimumBalanceForRentExemption(BigInt(size)).send());
+}
+
+const rents = new WeakMap<SolanaRpc, Map<number, Promise<bigint>>>();
+
+/**
+ * `rentExemptMinimum`, asked once per client and size for the life of the process: the rate is a cluster parameter
+ * that no instruction changes. A failed answer is forgotten, so the next call asks again.
+ */
+export function rentOnce(rpc: SolanaRpc, size: number): Promise<bigint> {
+  const known = rents.get(rpc) ?? rents.set(rpc, new Map()).get(rpc)!;
+  const asked = known.get(size);
+  if (asked) return asked;
+  const answer = rentExemptMinimum(rpc, size).catch((error: unknown) => {
+    known.delete(size);
+    throw error;
+  });
+  known.set(size, answer);
+  return answer;
 }

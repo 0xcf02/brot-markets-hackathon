@@ -5,15 +5,17 @@
  *          above its rent. Since Sprint 37 (lane s37a): a USDC voucher's reclaim with its token tail
  *          (reclaim-usdc.ts), the USDC sweep of the config's mint (sweep-usdc.ts) and the escrow releases
  *          (usdc-escrows.ts), each only where USDC is in use. Each failure is logged and stops nothing else.
- * Version: 0.2.0 (Sprint 37: USDC; 0.1.0, Sprint 31: the voucher reclaims; the sweep moved here)
- * Sprint:  07 carry-over (Sprint 06 DoD); 31 (keeper v5); 37 (lane s37a)
+ *          Since the RPC audit (2026-11-18): the vouchers come from the book (voucher-book.ts, listed every ten
+ *          minutes), the fee vault's balance from the cycle's head batch unless this keeper sent something since
+ *          (chain.ts's `readAgain`), and the rent minimum is asked once per process.
+ * Version: 0.3.0 (RPC audit: the voucher book, the head batch's balance, `rentOnce`; 0.2.0, Sprint 37: USDC)
+ * Sprint:  07 carry-over (Sprint 06 DoD); 31 (keeper v5); 37 (lane s37a); RPC audit, 2026-11-18
  */
-import { address, type Address } from "@solana/kit";
-import { feeVaultAddress, rentExemptMinimum } from "@brot/sdk/read";
+import type { Address } from "@solana/kit";
+import { feeVaultAddress, rentOnce } from "@brot/sdk/read";
 
-import { listVouchers } from "./accounts-v5";
 import { withRetry } from "./backoff";
-import type { ChainView } from "./chain";
+import { readAgain, type ChainView } from "./chain";
 import { landItems } from "./landing";
 import { log as journal } from "./log";
 import { buildStep, record, type SettleContext, type SettleReport } from "./settle";
@@ -22,6 +24,7 @@ import { reclaimItems } from "./settle-v5";
 import { releaseEscrows } from "./usdc-escrows";
 import { reclaimUsdc } from "./reclaim-usdc";
 import { sweepUsdc } from "./sweep-usdc";
+import { vouchersDue } from "./voucher-book";
 
 const failed = (ctx: SettleContext, step: string, error: unknown) =>
   (ctx.log ?? journal)("settle-error", { step, detail: error instanceof Error ? error.message : error });
@@ -32,8 +35,9 @@ export async function reclaim(ctx: SettleContext, view: ChainView, report: Settl
   const now = view.chain.unixTimestamp;
   try {
     const wall = (ctx.now ?? Date.now)();
-    const vouchers = await listVouchers(ctx.landing.rpc);
-    const items = (await reclaimItems(vouchers, ctx.v5, now)).filter((i) => ctx.backoff.ready(i.key, wall));
+    const ready = (key: string) => ctx.backoff.ready(key, wall);
+    const vouchers = await vouchersDue(ctx.landing.rpc, ctx.vouchers, view, wall, ready);
+    const items = (await reclaimItems(vouchers, ctx.v5, now)).filter((i) => ready(i.key));
     if (items.length > 0) record(ctx, report, await landItems(ctx.landing, items));
     record(ctx, report, await reclaimUsdc(ctx, vouchers, view.config, now));
   } catch (error) {
@@ -41,12 +45,13 @@ export async function reclaim(ctx: SettleContext, view: ChainView, report: Settl
   }
 }
 
-export async function sweep(ctx: SettleContext, feeRecipient: Address, report: SettleReport): Promise<void> {
+export async function sweep(ctx: SettleContext, view: ChainView, feeRecipient: Address, report: SettleReport) {
   const rpc = ctx.landing.rpc;
   try {
     const vault = await feeVaultAddress();
-    const { value } = await withRetry(() => rpc.getBalance(address(vault)).send());
-    const step = planSweep(BigInt(value), await rentExemptMinimum(rpc, 0), ctx.sweepMinLamports, feeRecipient);
+    const { accounts } = await withRetry(() => readAgain(rpc, view, [vault]));
+    const lamports = accounts.get(vault)?.lamports ?? 0n; // a fee vault that does not exist holds nothing
+    const step = planSweep(lamports, await rentOnce(rpc, 0), ctx.sweepMinLamports, feeRecipient);
     if (!step || !ctx.backoff.ready(stepKey(step), (ctx.now ?? Date.now)())) return;
     record(ctx, report, await landItems(ctx.landing, [(await buildStep(step))!]));
   } catch (error) {
@@ -58,14 +63,14 @@ export async function sweep(ctx: SettleContext, feeRecipient: Address, report: S
 export async function settleTail(ctx: SettleContext, view: ChainView, report: SettleReport): Promise<void> {
   await reclaim(ctx, view, report);
   if (!view.config) return;
-  await sweep(ctx, view.config.feeRecipient, report);
+  await sweep(ctx, view, view.config.feeRecipient, report);
   try {
-    record(ctx, report, await sweepUsdc(ctx, view.config));
+    record(ctx, report, await sweepUsdc(ctx, view.config, view));
   } catch (error) {
     failed(ctx, "sweepToken", error);
   }
   try {
-    if (ctx.usdc) record(ctx, report, await releaseEscrows(ctx, ctx.usdc));
+    if (ctx.usdc) record(ctx, report, await releaseEscrows(ctx, ctx.usdc, view));
   } catch (error) {
     failed(ctx, "escrowRelease", error);
   }

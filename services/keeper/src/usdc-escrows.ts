@@ -9,19 +9,21 @@
  *          so a restart forgets none; each row's escrow must be the address its source, recipient and mint derive,
  *          and the chain is read before every release, so the indexer's list is a hint, never trusted. A keeper that
  *          settles, on a config with a USDC mint, refuses to start without `KEEPER_INDEXER_URL` (`requireIndexer`).
- *          `EscrowReleased` (event 42) is decoded from the release's simulation, for the log.
- * Version: 0.2.0 (Sprint 37's fix round: paged at 500, rows checked against their derivation, the start's refusal)
- * Sprint:  37 (lane s37a)
+ *          `EscrowReleased` (event 42) is decoded from the release's simulation, for the log. Since the RPC audit
+ *          (2026-11-18) the escrows and their ATAs come from the cycle's head batch unless this keeper sent something
+ *          since (chain.ts's `readAgain`), and the event from the landing's own simulation, not a second one.
+ * Version: 0.3.0 (RPC audit: the head batch, one simulation; 0.2.0, Sprint 37's fix round: paged at 500)
+ * Sprint:  37 (lane s37a); RPC audit, 2026-11-18
  */
 import { isAddress, type Address } from "@solana/kit";
 import { escrowAddress } from "@brot/sdk/read";
 import { buildEscrowRelease, ataAddress } from "@brot/sdk/tx";
 
-import { fetchMany } from "./chain";
+import { readAgain, type ChainView } from "./chain";
 import type { ItemResult } from "./landing";
 import { log as journal } from "./log";
 import type { SettleContext } from "./settle";
-import { landAlone, simulated } from "./usdc-land";
+import { landAlone } from "./usdc-land";
 import type { EscrowRef, UsdcState } from "./usdc-state";
 import { escrowOpen, payeeOf } from "./usdc-token";
 
@@ -76,12 +78,12 @@ export async function seedFromIndexer(state: UsdcState, base: string, log = jour
 }
 
 /** Releases every known escrow whose recipient's ATA is usable now; one result per item sent. */
-export async function releaseEscrows(ctx: SettleContext, state: UsdcState): Promise<ItemResult[]> {
+export async function releaseEscrows(ctx: SettleContext, state: UsdcState, view?: ChainView): Promise<ItemResult[]> {
   const log = ctx.log ?? journal;
   const known = [...state.escrows.entries()];
   if (known.length === 0) return [];
   const atas = await Promise.all(known.map(([, ref]) => ataAddress(ref.recipient, ref.mint)));
-  const { accounts } = await fetchMany(ctx.landing.rpc, [...known.map(([escrow]) => escrow), ...atas]);
+  const { accounts } = await readAgain(ctx.landing.rpc, view, [...known.map(([escrow]) => escrow), ...atas]);
   const results: ItemResult[] = [];
   for (const [i, [escrow, ref]] of known.entries()) {
     const held = accounts.get(escrow) ?? null;
@@ -94,12 +96,11 @@ export async function releaseEscrows(ctx: SettleContext, state: UsdcState): Prom
     const key = `escrowRelease:${escrow}`;
     if (!ctx.backoff.ready(key, (ctx.now ?? Date.now)())) continue;
     const item = { key, kind: "escrowRelease" as const, ix: await buildEscrowRelease(ref) };
-    const sim = await simulated(ctx, [item.ix]);
-    const released = sim.events.find((event) => event.name === "EscrowReleased");
+    const sent = await landAlone(ctx, item, async () => null);
+    const released = sent[0]?.decoded?.find((event) => event.name === "EscrowReleased");
     if (released?.name === "EscrowReleased") {
       log("escrow-release", { escrow, amount: released.data.amount.toString() });
     }
-    const sent = await landAlone(ctx, item, async () => null);
     results.push(...sent);
     if (sent.some((r) => r.outcome === "landed")) state.escrows.delete(escrow);
   }

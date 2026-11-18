@@ -52,6 +52,7 @@ import { buildSettleEntryV5, buildV5Step } from "./settle-v5";
 import { landUsdc } from "./settle-usdc";
 import type { UsdcState } from "./usdc-state";
 import type { V5Builders } from "./v5-builders";
+import type { VoucherBook } from "./voucher-book";
 
 export type SettleContext = {
   landing: LandingContext;
@@ -71,6 +72,8 @@ export type SettleContext = {
   usdc?: UsdcState;
   /** `payout_held` while a USDC payout waits for a missing ATA (RT-2); absent: only the journal line. */
   alerter?: Alerter;
+  /** RPC audit: the vouchers listed every ten minutes (voucher-book.ts); absent: listed every cycle. */
+  vouchers?: VoucherBook;
 };
 
 export type SettleReport = {

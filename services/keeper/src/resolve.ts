@@ -15,7 +15,7 @@ import { buildResolveCampaign, simulate } from "@brot/sdk/tx";
 import type { OpenCampaign } from "./campaigns";
 import { sendPassing, type LandingContext } from "./landing";
 import { isPool, poolResolveIxs } from "./pool-window";
-import { buildMessage } from "./send";
+import { simulationMessage } from "./send";
 
 export type Attempt = "resolved" | "wouldResolve" | "notYet" | "refused" | "failed";
 export type AttemptResult = { attempt: Attempt; campaign: Address; detail: string | null; resolvable?: boolean };
@@ -42,7 +42,7 @@ export async function tryResolve(ctx: LandingContext, open: OpenCampaign): Promi
   const ixs = isPool(open.campaign)
     ? await poolResolveIxs(ctx, open)
     : [buildResolveCampaign({ campaign, metricAccount: open.campaign.metricAccount })];
-  const sim = await simulate(ctx.rpc, await buildMessage(ctx.rpc, ctx.payer, ixs));
+  const sim = await simulate(ctx.rpc, simulationMessage(ctx.payer, ixs));
   const decision = decide(sim, ctx.dryRun);
   if (decision.next === "record") {
     return { attempt: decision.attempt, campaign, detail: decision.detail, resolvable: sim.ok };
