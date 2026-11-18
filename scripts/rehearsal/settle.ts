@@ -7,7 +7,7 @@
  *
  *   bun run scripts/rehearsal/settle.ts <campaign address> status --cluster devnet
  *   bun run scripts/rehearsal/settle.ts <campaign address> tally --cluster devnet --yes
- *   steps, in order: resolve (only if the keeper is down), tally, finalize (after the 6-hour window; or the team's
+ *   steps, in order: resolve (only if the keeper is down), tally, finalize (after the review window; or the team's
  *   scripts/team/confirm.ts inside it), entries, share, prize, fee, close, sweep
  */
 import { parseArgs } from "node:util";

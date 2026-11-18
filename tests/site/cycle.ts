@@ -2,7 +2,7 @@
  * Purpose: a campaign's whole life driven through the site tests' recording RPC (fake-chain.ts), so every transaction
  *          is in the RPC's history and a wallet's page can read its own events back: a paid BTC/USD opening by a
  *          non-team wallet, joins, the resolution (NO after the deadline, or a stale-feed void), each baker's tally,
- *          finalize after the six-hour window, and the permissionless settlement (entries, creator share, prize, fee,
+ *          finalize after the review window, and the permissionless settlement (entries, creator share, prize, fee,
  *          close). Each step is the SDK's builder against the program in LiteSVM; nothing is injected.
  * Version: 0.1.0
  * Sprint:  12 (site: my entries and campaign states)

@@ -16,7 +16,7 @@ import { VoidReason } from "@brot/sdk/read";
 
 import { pct } from "../entry/copy";
 
-/** A review window in words: whole hours as hours ("6 hours"), anything else in minutes, rounded up ("90 minutes"). */
+/** A review window in words: whole hours as hours ("12 hours"), anything else in minutes, rounded up ("90 minutes"). */
 export function reviewSpan(secs: number): string {
   if (secs % 3_600 === 0) return secs === 3_600 ? "1 hour" : `${secs / 3_600} hours`;
   const minutes = Math.ceil(secs / 60);

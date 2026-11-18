@@ -50,7 +50,7 @@ describe("the keeper settles: the money screens say so", () => {
     const lines = [
       LOCK_NOTICE,
       LOCK_LINES[1].join(" "),
-      STATES.reviewRule(21_600),
+      STATES.reviewRule(43_200),
       DONE.paidOut,
       JSON.stringify(PRINCIPLES.find((p) => p[0] === "wallet")),
       FEES.refunds.join(" "),
