@@ -6,7 +6,7 @@
  *          after which the total grows by exactly that share. "My campaigns" invites a visitor with no wallet to open
  *          one, and shows the test wallet's campaign as its creator, with its reserved 1% and "Receive". No page opens a
  *          WebSocket.
- * Version: 0.1.1 (My campaigns)
+ * Version: 0.1.2 (2026-11-17: the report link opens #report-campaign on Discord; 0.1.1, My campaigns)
  * Sprint:  12 (site: my entries and campaign states)
  */
 import { expect, test, type Page } from "@playwright/test";
@@ -48,9 +48,9 @@ test.describe("campaign states", () => {
       await expect(state(page).getByRole("heading", { name: title })).toBeVisible();
       await expect(state(page)).toContainText(body);
       if (name !== "closed") {
-        await expect(state(page).getByRole("link", { name: "x.com/brotmarkets" })).toHaveAttribute(
+        await expect(state(page).getByRole("link", { name: "#report-campaign" })).toHaveAttribute(
           "href",
-          "https://x.com/brotmarkets",
+          "https://discord.gg/MdbtVShjN7",
         );
       }
     }

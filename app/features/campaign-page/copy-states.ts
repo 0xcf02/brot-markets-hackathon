@@ -3,12 +3,13 @@
  *          with the campaign's own review window, contested (L-04, answered "Contested"), paid (a split, a one-sided
  *          pot, a pot nobody entered), voided with its public reason (BR-45, `VoidReason`) and what returns to whoever opened
  *          (P-4), the connected wallet's payout, the creator's share and its reserve, and where to report a wrong result
- *          (L-13, answered: the official X account). Brot's service sends the payouts after the review window (D3 of
- *          2026-11-01: `KEEPER_SETTLE=on`); until it has, the screen says "Waiting for payout" and promises no time.
+ *          (L-13: #report-campaign on Brot's Discord since 2026-11-17, the official X account before). Brot's service
+ *          sends the payouts after the review window (D3 of 2026-11-01: `KEEPER_SETTLE=on`); until it has, the screen
+ *          says "Waiting for payout" and promises no time.
  *          Every rate is the campaign's own (`creatorShareBps`, `oneSidedFeeBps`), passed in (Sprint 34). Since Sprint 36
  *          (lane s36f1): a house campaign's share is said as Brot's, and a no-entry void's opening fee follows its cause.
- * Version: 0.3.1 (Sprint 43: the pool-price kind's two void reasons; 0.3.0, Sprint 36: the house share, the no-entry
- *          void; 0.2.1, Sprint 34's review: the review window)
+ * Version: 0.3.2 (2026-11-17: reports go to #report-campaign on Discord; 0.3.1, Sprint 43: the pool-price kind's two
+ *          void reasons; 0.3.0, Sprint 36: the house share, the no-entry void; 0.2.1, Sprint 34's review: the review window)
  * Sprint:  12 (site: my entries and campaign states); 34; 36; 43
  */
 import { VoidReason } from "@brot/sdk/read";
@@ -22,11 +23,18 @@ export function reviewSpan(secs: number): string {
   return minutes === 1 ? "1 minute" : `${minutes} minutes`;
 }
 
-/** L-13: where a wrong result is reported. A plain link: no X script, widget or API on a campaign page (K-10). */
+/**
+ * L-13: where a wrong result is reported, and (report/copy.ts) where a campaign is reported: #report-campaign on Brot's
+ * Discord, through one permanent invite that lands in it. Ronaldo (CTO) asked for it on 2026-11-17; it replaces the
+ * founder's answer 5a of 2026-10-10 (and L-13's), which sent reports to x.com/brotmarkets as a direct message on X.
+ * The invite is the bot's tracked link "Site · report campaign" (services/discord-bot/scripts/report-campaign/): anyone
+ * reads the channel, and a newcomer posts once verified in #verify. A plain link: no Discord script, widget or API on
+ * a campaign page (K-10).
+ */
 export const REPORT = {
-  url: "https://x.com/brotmarkets",
-  text: "Think a result is wrong? Tell us on X:",
-  link: "x.com/brotmarkets",
+  url: "https://discord.gg/MdbtVShjN7",
+  text: "Think a result is wrong? Tell us on Discord:",
+  link: "#report-campaign",
 } as const;
 
 /** The public reason of each void (BR-45), and who records it. */

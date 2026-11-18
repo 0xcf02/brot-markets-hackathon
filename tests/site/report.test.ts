@@ -1,11 +1,13 @@
 /**
- * Purpose: "Report this campaign" (C-10, Sprint 13 DoD): the link goes where reports go (the founder's [Q], built as
- *          recommended: the same X account as L-13), as a plain link; the remedy is unlisting, and the campaign stays
- *          on-chain with its entries, result and payouts unchanged; content/unlisted.json is checked as strictly as the
- *          void log (a bad entry fails the build, a reason may hold no personal data, each entry names one opening);
- *          and the site finds content/ or refuses to build.
+ * Purpose: "Report this campaign" (C-10, Sprint 13 DoD): the link goes where reports go, the same place as L-13 (since
+ *          2026-11-17, Ronaldo: #report-campaign on Brot's Discord through one permanent invite, replacing the founder's
+ *          answer 5a, a direct message on X), as a plain link, and no word of it or of L-13 sends anyone to X; the
+ *          remedy is unlisting, and the campaign stays on-chain with its entries, result and payouts unchanged;
+ *          content/unlisted.json is checked as strictly as the void log (a bad entry fails the build, a reason may hold
+ *          no personal data, each entry names one opening); and the site finds content/ or refuses to build.
  *          Filter: `bun test tests/ -t "report this campaign"`.
- * Version: 0.2.0 (the Sprint 13 reviews: the opening time, no "pays", a list that parses rather than an empty one)
+ * Version: 0.3.0 (2026-11-17: the Discord channel; 0.2.0, the Sprint 13 reviews: the opening time, no "pays", a list
+ *          that parses rather than an empty one)
  * Sprint:  13 (site: ranking, notices and copy)
  */
 import { beforeAll, describe, expect, test } from "bun:test";
@@ -35,14 +37,23 @@ const entry = (more: Record<string, unknown> = {}) => ({
 });
 
 describe("report this campaign", () => {
-  test("a plain link to the same X account as a wrong result, with the campaign's number and the remedy", () => {
-    expect(REPORT_CAMPAIGN.url).toBe("https://x.com/brotmarkets");
+  test("a plain link to #report-campaign's invite, as a wrong result's, with the campaign's number and the remedy", () => {
+    expect(REPORT_CAMPAIGN.url).toBe("https://discord.gg/MdbtVShjN7");
     expect(REPORT_CAMPAIGN.url).toBe(REPORT.url);
+    expect(REPORT).toEqual({
+      url: "https://discord.gg/MdbtVShjN7",
+      text: "Think a result is wrong? Tell us on Discord:",
+      link: "#report-campaign",
+    });
     const html = render({ id: "42", unlisted: null });
-    expect(html).toContain('href="https://x.com/brotmarkets"');
+    expect(html).toContain('href="https://discord.gg/MdbtVShjN7"');
     expect(html).toContain('rel="noopener noreferrer"');
     expect(html).toContain("Report this campaign");
-    expect(html).toContain("send us a direct message, or mention us, with this page&#x27;s link (campaign 42)");
+    expect(html).toContain(
+      "in #report-campaign on our Discord: paste this page&#x27;s link (campaign 42) and say what&#x27;s wrong.",
+    );
+    expect(html).toContain("New there? Verify first; the pinned guide shows how.");
+    for (const words of [html, REPORT.text, REPORT.link]) expect(words).not.toMatch(/x\.com|\bon X\b|direct message/);
     expect(html).toContain("its entries, result and payouts do not change");
     expect(html).not.toMatch(/pays as usual|resolves and pays/);
     expect(html).not.toContain("<script");

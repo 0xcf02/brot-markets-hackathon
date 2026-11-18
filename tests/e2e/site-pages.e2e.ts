@@ -8,8 +8,9 @@
  *          wallet as "You", from the read API's own route; the site sends its security headers (X2.5), loads no
  *          third-party script (K-10) and serves the PWA manifest with its icons and no service worker; the dot field
  *          behind the page brightens around the pointer, and a campaign page folds what is secondary (the UI overhaul).
- * Version: 0.2.5 (Sprint 34's review: the "Review window" step; 0.2.4, the folds; 0.2.3, the dot field; 0.2.2,
- *          the age line; 0.2.1, answer 9a: the privacy link; 0.2.0, Sprint 13)
+ * Version: 0.2.6 (2026-11-17: the report link opens #report-campaign on Discord; 0.2.5, Sprint 34's review: the
+ *          "Review window" step; 0.2.4, the folds; 0.2.3, the dot field; 0.2.2, the age line; 0.2.1, answer 9a: the
+ *          privacy link; 0.2.0, Sprint 13)
  * Sprint:  13 (site: ranking, notices and copy)
  */
 import { expect, test, type Page } from "@playwright/test";
@@ -90,8 +91,9 @@ test.describe("site pages and notices", () => {
       const report = page.getByTestId("report-campaign");
       await expect(report.getByRole("link", { name: "Report this campaign" })).toHaveAttribute(
         "href",
-        "https://x.com/brotmarkets",
+        "https://discord.gg/MdbtVShjN7",
       );
+      await expect(report).toContainText("in #report-campaign on our Discord");
       await expect(report).toContainText(`(campaign ${made.id})`);
       await expect(report).not.toContainText("pays as usual");
     }
