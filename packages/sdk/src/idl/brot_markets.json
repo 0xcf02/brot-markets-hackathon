@@ -10299,6 +10299,184 @@
       }
     },
     {
+      "name": "PotFeeCollected",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pot",
+            "type": "publicKey"
+          },
+          {
+            "name": "seq",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "fee",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "turboFee",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "PotCreatorShareSettled",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pot",
+            "type": "publicKey"
+          },
+          {
+            "name": "seq",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "creator",
+            "type": "publicKey"
+          },
+          {
+            "name": "share",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "PotPrizeSettled",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pot",
+            "type": "publicKey"
+          },
+          {
+            "name": "seq",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "recipient",
+            "type": "publicKey"
+          },
+          {
+            "name": "sponsor",
+            "type": "publicKey"
+          },
+          {
+            "name": "amount",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "brotPart",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "returned",
+            "type": "bool",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "PotClosed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pot",
+            "type": "publicKey"
+          },
+          {
+            "name": "seq",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "payer",
+            "type": "publicKey"
+          },
+          {
+            "name": "potRent",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "cakeRent",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "dust",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "PotCancelled",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pot",
+            "type": "publicKey"
+          },
+          {
+            "name": "seq",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "canceller",
+            "type": "publicKey"
+          }
+        ]
+      }
+    },
+    {
       "name": "PotConfirmed",
       "type": {
         "kind": "struct",
@@ -10782,184 +10960,6 @@
             "attrs": [
               "idl-type"
             ]
-          }
-        ]
-      }
-    },
-    {
-      "name": "PotFeeCollected",
-      "type": {
-        "kind": "struct",
-        "fields": [
-          {
-            "name": "pot",
-            "type": "publicKey"
-          },
-          {
-            "name": "seq",
-            "type": "u64",
-            "attrs": [
-              "idl-type"
-            ]
-          },
-          {
-            "name": "fee",
-            "type": "u64",
-            "attrs": [
-              "idl-type"
-            ]
-          },
-          {
-            "name": "turboFee",
-            "type": "u64",
-            "attrs": [
-              "idl-type"
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "name": "PotCreatorShareSettled",
-      "type": {
-        "kind": "struct",
-        "fields": [
-          {
-            "name": "pot",
-            "type": "publicKey"
-          },
-          {
-            "name": "seq",
-            "type": "u64",
-            "attrs": [
-              "idl-type"
-            ]
-          },
-          {
-            "name": "creator",
-            "type": "publicKey"
-          },
-          {
-            "name": "share",
-            "type": "u64",
-            "attrs": [
-              "idl-type"
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "name": "PotPrizeSettled",
-      "type": {
-        "kind": "struct",
-        "fields": [
-          {
-            "name": "pot",
-            "type": "publicKey"
-          },
-          {
-            "name": "seq",
-            "type": "u64",
-            "attrs": [
-              "idl-type"
-            ]
-          },
-          {
-            "name": "recipient",
-            "type": "publicKey"
-          },
-          {
-            "name": "sponsor",
-            "type": "publicKey"
-          },
-          {
-            "name": "amount",
-            "type": "u64",
-            "attrs": [
-              "idl-type"
-            ]
-          },
-          {
-            "name": "brotPart",
-            "type": "u64",
-            "attrs": [
-              "idl-type"
-            ]
-          },
-          {
-            "name": "returned",
-            "type": "bool",
-            "attrs": [
-              "idl-type"
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "name": "PotClosed",
-      "type": {
-        "kind": "struct",
-        "fields": [
-          {
-            "name": "pot",
-            "type": "publicKey"
-          },
-          {
-            "name": "seq",
-            "type": "u64",
-            "attrs": [
-              "idl-type"
-            ]
-          },
-          {
-            "name": "payer",
-            "type": "publicKey"
-          },
-          {
-            "name": "potRent",
-            "type": "u64",
-            "attrs": [
-              "idl-type"
-            ]
-          },
-          {
-            "name": "cakeRent",
-            "type": "u64",
-            "attrs": [
-              "idl-type"
-            ]
-          },
-          {
-            "name": "dust",
-            "type": "u64",
-            "attrs": [
-              "idl-type"
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "name": "PotCancelled",
-      "type": {
-        "kind": "struct",
-        "fields": [
-          {
-            "name": "pot",
-            "type": "publicKey"
-          },
-          {
-            "name": "seq",
-            "type": "u64",
-            "attrs": [
-              "idl-type"
-            ]
-          },
-          {
-            "name": "canceller",
-            "type": "publicKey"
           }
         ]
       }
@@ -14267,74 +14267,6 @@
       }
     },
     {
-      "name": "ReaderKind",
-      "type": {
-        "kind": "enum",
-        "variants": [
-          {
-            "name": "PriceTouch"
-          },
-          {
-            "name": "SupplyAtMost"
-          },
-          {
-            "name": "DammV2LockedAtLeast"
-          },
-          {
-            "name": "StakePoolTvlAtLeast"
-          },
-          {
-            "name": "StakeAtLeast"
-          },
-          {
-            "name": "DbcGraduated"
-          },
-          {
-            "name": "CheckinMirror"
-          },
-          {
-            "name": "PoolPriceAverage"
-          },
-          {
-            "name": "PriceAtClose"
-          },
-          {
-            "name": "ClockAtLeast"
-          },
-          {
-            "name": "StakeShareAtLeast"
-          },
-          {
-            "name": "DammV2FeesAtLeast"
-          },
-          {
-            "name": "AmmLockedLpAtLeast"
-          },
-          {
-            "name": "ClmmFeesAtLeast"
-          },
-          {
-            "name": "DbcGraduatedWithin"
-          },
-          {
-            "name": "PepperGraduated"
-          },
-          {
-            "name": "KaminoReserveFeesAtLeast"
-          },
-          {
-            "name": "KaminoVaultFeesAtLeast"
-          },
-          {
-            "name": "HubBurnedAtLeast"
-          },
-          {
-            "name": "CakeAnswer"
-          }
-        ]
-      }
-    },
-    {
       "name": "Status",
       "type": {
         "kind": "enum",
@@ -14551,6 +14483,74 @@
           },
           {
             "name": "Void"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ReaderKind",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "PriceTouch"
+          },
+          {
+            "name": "SupplyAtMost"
+          },
+          {
+            "name": "DammV2LockedAtLeast"
+          },
+          {
+            "name": "StakePoolTvlAtLeast"
+          },
+          {
+            "name": "StakeAtLeast"
+          },
+          {
+            "name": "DbcGraduated"
+          },
+          {
+            "name": "CheckinMirror"
+          },
+          {
+            "name": "PoolPriceAverage"
+          },
+          {
+            "name": "PriceAtClose"
+          },
+          {
+            "name": "ClockAtLeast"
+          },
+          {
+            "name": "StakeShareAtLeast"
+          },
+          {
+            "name": "DammV2FeesAtLeast"
+          },
+          {
+            "name": "AmmLockedLpAtLeast"
+          },
+          {
+            "name": "ClmmFeesAtLeast"
+          },
+          {
+            "name": "DbcGraduatedWithin"
+          },
+          {
+            "name": "PepperGraduated"
+          },
+          {
+            "name": "KaminoReserveFeesAtLeast"
+          },
+          {
+            "name": "KaminoVaultFeesAtLeast"
+          },
+          {
+            "name": "HubBurnedAtLeast"
+          },
+          {
+            "name": "CakeAnswer"
           }
         ]
       }

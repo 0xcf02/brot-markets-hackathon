@@ -2,7 +2,8 @@
  * Purpose: the program's events: each name with its discriminator and the Codama decoder of its
  *          payload, and the decoding of one event's inner-instruction data `[0xFF, discriminator,
  *          payload]` (TP 3.4.14). Mirrors programs/brot-markets/src/events.rs and events/*.rs.
- * Version: 0.2.5 (Sprint 44: 45 to 65, the question expansion's, and the devnet build's wider `ConfigChanged`; 0.2.4,
+ * Version: 0.2.6 (Sprint 44's fix round: 45 to 65 in ./events-questions.ts; 0.2.5, Sprint 44: 45 to 65, the question
+ *          expansion's, and the devnet build's wider `ConfigChanged`; 0.2.4,
  *          Sprint 43: 43 `PoolWindowTracked` and 44 `PoolWindowClosed`, the pool-price kind's window; 0.2.3,
  *          Sprint 30: 31 to 36, the Fornada, with a `seq` per Fornada (`eventFornada`); 0.2.2, Sprint 29b: 42
  *          `EscrowReleased`; 0.2.1, Sprint 29: 40 `PayoutReserved` and 41 `TokenFeesSwept`; 0.2.0, Sprint 23's scaffold:
@@ -18,6 +19,7 @@ import type { FixedSizeDecoder } from "@solana/kit";
 
 import * as T from "../idl/generated/types";
 import { EVENT_IX_TAG } from "./constants";
+import { QUESTION_EVENTS, type QuestionEventPayloads } from "./events-questions";
 
 /** Every event's payload type, by name. */
 export type EventPayloads = {
@@ -64,28 +66,7 @@ export type EventPayloads = {
   FornadaClosed: T.FornadaClosed;
   PoolWindowTracked: T.PoolWindowTracked;
   PoolWindowClosed: T.PoolWindowClosed;
-  CakeCreated: T.CakeCreated;
-  CakeReleased: T.CakeReleased;
-  PotOpened: T.PotOpened;
-  PotJoined: T.PotJoined;
-  PotPrizeAdded: T.PotPrizeAdded;
-  CakeRecorded: T.CakeRecorded;
-  CakeResolved: T.CakeResolved;
-  PotConfirmed: T.PotConfirmed;
-  PotVoided: T.PotVoided;
-  PotContestOpened: T.PotContestOpened;
-  PotReread: T.PotReread;
-  PotContestDecided: T.PotContestDecided;
-  PotTallied: T.PotTallied;
-  PotFinalized: T.PotFinalized;
-  PotEntrySettled: T.PotEntrySettled;
-  PotFeeCollected: T.PotFeeCollected;
-  PotCreatorShareSettled: T.PotCreatorShareSettled;
-  PotPrizeSettled: T.PotPrizeSettled;
-  PotClosed: T.PotClosed;
-  PotCancelled: T.PotCancelled;
-  LedgerRulesSet: T.LedgerRulesSet;
-};
+} & QuestionEventPayloads;
 
 export type EventName = keyof EventPayloads;
 
@@ -145,29 +126,8 @@ export const EVENTS: readonly Entry<EventName>[] = [
   // follow `CampaignClosed`).
   entry("PoolWindowTracked", 43, T.getPoolWindowTrackedDecoder()),
   entry("PoolWindowClosed", 44, T.getPoolWindowClosedDecoder()),
-  // Sprint 44: the question expansion's, 45 to 65 (QUESTION-FORMATS-SPEC section 9), the devnet build's only; nothing
-  // emits them until their sprints.
-  entry("CakeCreated", 45, T.getCakeCreatedDecoder()),
-  entry("CakeReleased", 46, T.getCakeReleasedDecoder()),
-  entry("PotOpened", 47, T.getPotOpenedDecoder()),
-  entry("PotJoined", 48, T.getPotJoinedDecoder()),
-  entry("PotPrizeAdded", 49, T.getPotPrizeAddedDecoder()),
-  entry("CakeRecorded", 50, T.getCakeRecordedDecoder()),
-  entry("CakeResolved", 51, T.getCakeResolvedDecoder()),
-  entry("PotConfirmed", 52, T.getPotConfirmedDecoder()),
-  entry("PotVoided", 53, T.getPotVoidedDecoder()),
-  entry("PotContestOpened", 54, T.getPotContestOpenedDecoder()),
-  entry("PotReread", 55, T.getPotRereadDecoder()),
-  entry("PotContestDecided", 56, T.getPotContestDecidedDecoder()),
-  entry("PotTallied", 57, T.getPotTalliedDecoder()),
-  entry("PotFinalized", 58, T.getPotFinalizedDecoder()),
-  entry("PotEntrySettled", 59, T.getPotEntrySettledDecoder()),
-  entry("PotFeeCollected", 60, T.getPotFeeCollectedDecoder()),
-  entry("PotCreatorShareSettled", 61, T.getPotCreatorShareSettledDecoder()),
-  entry("PotPrizeSettled", 62, T.getPotPrizeSettledDecoder()),
-  entry("PotClosed", 63, T.getPotClosedDecoder()),
-  entry("PotCancelled", 64, T.getPotCancelledDecoder()),
-  entry("LedgerRulesSet", 65, T.getLedgerRulesSetDecoder()),
+  // Sprint 44: the question expansion's, 45 to 65 (./events-questions.ts).
+  ...QUESTION_EVENTS.map(([name, discriminator, decoder]) => ({ name, discriminator, decoder }) as Entry<EventName>),
 ];
 
 const BY_DISCRIMINATOR: ReadonlyMap<number, Entry<EventName>> = new Map(EVENTS.map((e) => [e.discriminator, e]));
