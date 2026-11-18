@@ -4,46 +4,12 @@
  *          it, after the card is put on the clipboard to paste (or downloaded when the browser refuses the copy);
  *          Instagram, which has no web composer, goes through the device's share sheet with the image and the caption
  *          where the browser can share files (phones), else the card is downloaded and the caption copied. Browser only.
- * Version: 0.1.0
+ *          The helpers every sharing feature uses (X's composer, the clipboard, a download) live in lib/share.ts since
+ *          2026-11-17; the Instagram path, the build log's own, stays here.
+ * Version: 0.2.0 (the shared helpers moved to lib/share.ts; 0.1.0, the first)
  * Sprint:  the build log (outside the roadmap; asked by Lucas on 2026-11-06)
  */
-export const xIntentUrl = (caption: string) => `https://x.com/intent/post?text=${encodeURIComponent(caption)}`;
-
-export function download(file: File): void {
-  const url = URL.createObjectURL(file);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = file.name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-}
-
-export async function copyText(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/** The card on the clipboard as an image; false when the browser does not allow it. */
-export async function copyImage(file: File): Promise<boolean> {
-  if (typeof ClipboardItem === "undefined" || !navigator.clipboard?.write) return false;
-  try {
-    await navigator.clipboard.write([new ClipboardItem({ "image/png": file })]);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/** The browser can hand a file to the device's share sheet (phones, some desktops). */
-export function canShareFile(file: File): boolean {
-  return typeof navigator.canShare === "function" && navigator.canShare({ files: [file] });
-}
+import { canShareFile, copyText, download } from "@/lib/share";
 
 export type ShareOutcome = "shared" | "cancelled" | "downloaded";
 

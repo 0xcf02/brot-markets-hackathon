@@ -54,7 +54,7 @@ export async function tallyAll(w: World, campaign: Address, bakers: Address[]) {
   }
 }
 
-/** The snapshot once the six-hour window has ended (`finalize_campaign`, any wallet). */
+/** The snapshot once the review window has ended (`finalize_campaign`, any wallet). */
 export async function finalize(w: World, campaign: Address) {
   setTime(w.client, (readCampaign(w, campaign).review_ends_at as bigint) + 1n);
   return expectOk(await send(w, [S.finalizeCampaignIx(campaign, await P.configPda())]));

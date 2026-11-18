@@ -83,20 +83,21 @@ describe("retried opening fails on its id", () => {
 });
 
 describe("the schedule: when entries close and how long the review lasts", () => {
-  test("V5-PROGRAM-SPEC section 5.4's tables, from 15 minutes to 200 days", async () => {
+  test("V5-PROGRAM-SPEC section 5.4: entries close by the table, and every campaign reviews for 12 hours, from 15 minutes to 200 days", async () => {
     const w = await openingWorld();
     const MIN = 60n;
-    // (duration, entries close this long before the deadline, the review window copied)
+    // (duration, entries close this long before the deadline, the review window copied: 12 hours whatever the
+    // duration, the default schedule's equal bounds since 2026-11-17)
     const rows: [bigint, bigint, number][] = [
-      [15n * MIN, 225n, 5_400],
-      [30n * MIN, 450n, 10_800],
-      [P.HOUR, 15n * MIN, 21_600],
-      [P.DAY, 6n * P.HOUR, 21_600],
-      [3n * P.DAY, 18n * P.HOUR, 21_600],
-      [7n * P.DAY, P.DAY, 21_600],
-      [30n * P.DAY, 36n * P.HOUR, 21_600],
-      [90n * P.DAY, 108n * P.HOUR, 21_600],
-      [200n * P.DAY, 7n * P.DAY, 21_600],
+      [15n * MIN, 225n, 43_200],
+      [30n * MIN, 450n, 43_200],
+      [P.HOUR, 15n * MIN, 43_200],
+      [P.DAY, 6n * P.HOUR, 43_200],
+      [3n * P.DAY, 18n * P.HOUR, 43_200],
+      [7n * P.DAY, P.DAY, 43_200],
+      [30n * P.DAY, 36n * P.HOUR, 43_200],
+      [90n * P.DAY, 108n * P.HOUR, 43_200],
+      [200n * P.DAY, 7n * P.DAY, 43_200],
     ];
     for (const [duration, lead, review] of rows) {
       const opensAt = now(w.client);

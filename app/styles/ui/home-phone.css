@@ -5,11 +5,17 @@
    each side's share and amount in large type, the pot bar, YES and NO with the estimate inside; then the pot and the
    entries' countdown as two tiles. The pieces it shares with the wide slide (.hl-cap, .hl-live, .hl-price,
    .hl-ranges, .home-ifnow) keep ui/home-live.css and ui/cards.css, refined here. Only a phone mounts these classes.
-   Version: 0.1.0 · outside the roadmap, 2026-11-14 */
+   Every slide's head is as tall as the tallest sentence of the row (2026-11-16, Ronaldo: a one-line sentence moved
+   the chart up, and the row jumped between slides): the track's two rows, the head and the rest, are lent to each
+   slide as a subgrid; a short sentence starts at the head's top, and the tile and the arrows keep their place.
+   Version: 0.1.1 (the heads line up) · 0.1.0 · outside the roadmap, 2026-11-14 and 16 */
 @layer components {
-.home-slide.home-phone { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.home-track.hp-track { grid-template-rows: auto auto; row-gap: 10px; }
+.home-slide.home-phone { display: grid; grid-row: span 2; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto;
+  grid-template-rows: subgrid; align-content: start; gap: 10px 0; min-width: 0; } /* a browser without subgrid keeps auto rows */
+.hp-body { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .hp-head { display: flex; align-items: center; gap: 10px; }
-.hp-title { display: flex; flex: 1; flex-direction: column; gap: 3px; min-width: 0; }
+.hp-title { display: flex; flex: 1; flex-direction: column; align-self: stretch; gap: 3px; min-width: 0; }
 .hp-cap { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--lc-accent); font-size: 11px; font-weight: 600;
   letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; }
 .hp-cap i { flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }

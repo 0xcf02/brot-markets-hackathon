@@ -5,9 +5,11 @@
  *          the v4 opening's split ("90%", "90/10", "10% opening fee") or calls a product "Bake-off", nor a creator's
  *          "1%" or an opening's "US$500" outside the constants kept on purpose (KEPT, each with its reason); v4's
  *          fixed schedule is gone too: no "6-hour review" (the review rule says the campaign's own window), no "24 hours
- *          to 7 days" close, no "3 to 90 days" in the box's link and search.
+ *          to 7 days" close, no "3 to 90 days" in the box's link and search; and since 2026-11-17 no typed 12-hour
+ *          window either: the 12 hours come from each campaign's stored window.
  *          Filter: `bun test tests/ -t "copy numbers come from the campaign"`.
- * Version: 0.3.0 (Sprint 34's review: v4's schedule; 0.2.0, the 1% and US$500 guard; 0.1.0)
+ * Version: 0.3.1 (2026-11-17: the 12-hour window, never typed; 0.3.0, Sprint 34's review: v4's schedule; 0.2.0, the
+ *          1% and US$500 guard; 0.1.0)
  * Sprint:  34 (the site for v5)
  */
 import { describe, expect, test } from "bun:test";
@@ -75,19 +77,25 @@ describe("copy numbers come from the campaign", () => {
   });
 
   test("the review window is the campaign's own, and v4's fixed schedule is gone (Sprint 34's review)", () => {
-    // spec §5.4's defaults: 15 minutes → 90 minutes, 30 minutes → 3 hours, an hour or more → 6 hours.
-    expect([5_400, 10_800, 21_600, 3_600, 61].map(reviewSpan)).toEqual([
+    // Any stored window in words: spec 1.0.13 §5.4's 12 hours (since 2026-11-17), and what a campaign opened under
+    // the bounds of 2026-10-25 keeps (90 minutes, 3 hours, 6 hours), an hour, and minutes rounded up.
+    expect([43_200, 5_400, 10_800, 21_600, 3_600, 61].map(reviewSpan)).toEqual([
+      "12 hours",
       "90 minutes",
       "3 hours",
       "6 hours",
       "1 hour",
       "2 minutes",
     ]);
+    expect(STATES.reviewRule(43_200)).toStartWith("For 12 hours the team can confirm");
     expect(STATES.reviewRule(5_400)).toStartWith("For 90 minutes the team can confirm");
     const fixed = [
       /\b6-hour\b/i,
       /\bsix-hour\b/i,
       /\bfor 6 hours\b/i,
+      /\b12-hour\b/i,
+      /\btwelve-hour\b/i,
+      /\bfor (12|twelve) hours\b/i,
       /24 hours (and|or|to) (never more than )?7 days/i,
     ];
     const copyHits = COPY.flatMap((file) =>

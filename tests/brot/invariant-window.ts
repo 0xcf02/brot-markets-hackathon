@@ -44,7 +44,7 @@ export const inWindow = (c: ModelCampaign, t: bigint) => t < c.reviewEndsAt;
 export const cutoffFinal = (c: ModelCampaign, t: bigint) =>
   c.outcome !== "Yes" || c.publish === null || t > c.publish + PROOF_DELAY;
 
-/** Stage 2's 48 hours (constants.rs): from `min(re-read, stage 1's deadline)` (review fix F3, the 78-hour bound). */
+/** Stage 2's 48 hours (constants.rs): from `min(re-read, stage 1's deadline)` (review fix F3: the window plus 72 hours). */
 export const STAGE2_SECONDS = 48n * 3_600n;
 export const stage2EndsAt = (c: ModelCampaign, t: bigint) =>
   (t < c.contestEndsAt ? t : c.contestEndsAt) + STAGE2_SECONDS;

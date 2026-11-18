@@ -2,7 +2,7 @@
  * Purpose: every mandatory notice that holds on devnet (BR-47; P1 §4.6; TP §3.6 "Notices and copy"; Sprint 13 DoD),
  *          each with the screens that must show it and the component that draws it, so one test checks them all
  *          (tests/site/notices.test.ts) and the web smoke looks for them on the real pages. The words come from their
- *          copy files: this list adds none. P1 §4.6's line on an automatic payout at the end of the 6-hour window is
+ *          copy files: this list adds none. P1 §4.6's line on an automatic payout at the end of the review window is
  *          not here: Brot's service pays by itself, at no set time, so the founder replaced it (2026-10-10) with the review
  *          rule and "Waiting for payout", which promise no time.
  * Version: 0.3.1 (the review sheet's redesign: its notices in review-notes.tsx; 0.3.0, Sprint 19: the creation box's
@@ -10,6 +10,8 @@
  *          the Sprint 13 adversarial review)
  * Sprint:  13 (site: ranking, notices and copy); 19
  */
+import { DEFAULT_SCHEDULE } from "@brot/sdk/read";
+
 import { AGE_NOTICE, AUDIT_NOTICE, PRIVACY_LABEL, TEST_NOTICE } from "../../components/copy-site";
 import { CREATOR_NOTICE } from "../campaign-page/copy";
 import { REPORT, STATES, WAITING } from "../campaign-page/copy-states";
@@ -141,7 +143,8 @@ export const MANDATORY_NOTICES: readonly MandatoryNotice[] = [
   {
     id: "review",
     source: "P1 §4.5; the founder's devnet payout wording (2026-10-10), in place of P1 §4.6's",
-    text: STATES.reviewRule(21_600),
+    // As a campaign opened under the default schedule shows it; each page says its own campaign's window.
+    text: STATES.reviewRule(DEFAULT_SCHEDULE.reviewMaxSecs),
     screens: "the campaign page while in review, in the campaign's own review window",
     drawnBy: [{ file: "features/campaign-page/state-panel.tsx", uses: "STATES.reviewRule" }],
   },
@@ -158,14 +161,14 @@ export const MANDATORY_NOTICES: readonly MandatoryNotice[] = [
   },
   {
     id: "report-result",
-    source: "L-13 (https://x.com/brotmarkets)",
+    source: "L-13; #report-campaign on Discord (https://discord.gg/MdbtVShjN7), Ronaldo 2026-11-17",
     text: REPORT.text,
     screens: "the campaign page, once the result is read",
     drawnBy: [{ file: "features/campaign-page/state-panel.tsx", uses: "REPORT.text" }],
   },
   {
     id: "report-campaign",
-    source: "C-10; [Q] answered 5a (2026-10-10)",
+    source: "C-10; [Q] 5a (2026-10-10), replaced by Ronaldo on 2026-11-17: #report-campaign on Discord",
     text: REPORT_CAMPAIGN.link,
     screens: "every campaign page, in every state",
     drawnBy: [{ file: "features/campaign-page/campaign-page.tsx", uses: "ReportCampaign" }],

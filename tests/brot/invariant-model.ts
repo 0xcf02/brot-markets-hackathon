@@ -101,7 +101,7 @@ export type ModelCampaign = {
 };
 
 export const DAY = 86_400n;
-export const SIX_HOURS = 6n * 3_600n;
+export const REVIEW_WINDOW = 12n * 3_600n; // the default schedule's, whatever the duration (2026-11-17)
 export const PROOF_DELAY = 60n;
 export const CREATOR_BPS = 100n;
 export const FEE_BPS = 1_000n;
