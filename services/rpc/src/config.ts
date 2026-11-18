@@ -9,12 +9,16 @@
  *          Since Sprint 37 (lane s37c), the USDC mints whose account a payer may open through the relay
  *          (`RELAY_USDC_MINTS`, base58, comma-separated): none by default, so no such account is opened here until the
  *          USDC switch's runbook sets the config's mint (deploy/vps/runbooks/switch-usdc.md); on mainnet Circle's only.
- * Version: 0.3.0 (Sprint 37 lane s37c: the USDC mints; 0.2.0, the Sprint 08 security review: credentials from files)
- * Sprint:  08 (indexer, API, relay and points); 37 (lane s37c)
+ *          Since the hardening of 2026-11-17, each client's and each network's daily credit caps, reads and signing
+ *          apart (`RELAY_CLIENT_DAILY_READS`, `_SIGNING`, `RELAY_NETWORK_DAILY_READS`, `_SIGNING`; daily-caps.ts).
+ * Version: 0.4.0 (2026-11-17: the daily caps; 0.3.0, Sprint 37 lane s37c: the USDC mints; 0.2.0, credentials from files)
+ * Sprint:  08 (indexer, API, relay and points); 37 (lane s37c); security hardening, 2026-11-17
  */
 import { readFileSync } from "node:fs";
 
 import { USDC_MAINNET_MINT } from "@brot/sdk/read";
+
+import { DAILY_CAPS, type DailyCapSettings } from "./daily-caps";
 
 /** mainnet-beta's genesis hash (`getGenesisHash`; scripts/validator/clusters.ts records the same). */
 export const MAINNET_GENESIS = "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d";
@@ -45,6 +49,8 @@ export type RelayConfig = {
   burst: number;
   /** Credits the relay spends upstream per UTC day, every client together. */
   dailyBudget: number;
+  /** Credits one client and one network may spend per UTC day, reads and signing apart (daily-caps.ts). */
+  dailyCaps: DailyCapSettings;
   cacheMs: number;
   upstreamTimeoutMs: number;
   /** Two-letter country codes, upper case, as Cloudflare's CF-IPCountry sends them. */
@@ -89,6 +95,13 @@ export function loadRelayConfig(
     ratePerSecond: whole(env.RELAY_RATE_PER_SECOND, 20, "RELAY_RATE_PER_SECOND"),
     burst: whole(env.RELAY_BURST, 120, "RELAY_BURST"),
     dailyBudget: whole(env.RELAY_DAILY_BUDGET, 500_000, "RELAY_DAILY_BUDGET"),
+    dailyCaps: {
+      clientReads: whole(env.RELAY_CLIENT_DAILY_READS, DAILY_CAPS.clientReads, "RELAY_CLIENT_DAILY_READS"),
+      clientSigning: whole(env.RELAY_CLIENT_DAILY_SIGNING, DAILY_CAPS.clientSigning, "RELAY_CLIENT_DAILY_SIGNING"),
+      networkReads: whole(env.RELAY_NETWORK_DAILY_READS, DAILY_CAPS.networkReads, "RELAY_NETWORK_DAILY_READS"),
+      networkSigning: whole(env.RELAY_NETWORK_DAILY_SIGNING, DAILY_CAPS.networkSigning, "RELAY_NETWORK_DAILY_SIGNING"),
+      maxKeys: DAILY_CAPS.maxKeys,
+    },
     cacheMs: whole(env.RELAY_CACHE_MS, 1_500, "RELAY_CACHE_MS"),
     upstreamTimeoutMs: whole(env.RELAY_UPSTREAM_TIMEOUT_MS, 10_000, "RELAY_UPSTREAM_TIMEOUT_MS"),
     geoBlock: countries(env.GEO_BLOCK_COUNTRIES),

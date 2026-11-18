@@ -10,9 +10,12 @@
  *          keyed API (keyed/routes.ts): keys checked by the ledger at API_LEDGER_URL, proven both ways by
  *          API_KEYS_SECRET_FILE, joins prepared through API_RPC_URL; on, it refuses to start without its settings
  *          (keyed/config.ts); the start line says `keys` true or false. Since Sprint 43, token pictures go to the icon
- *          service at API_ICONS_URL (icons-proxy.ts), each request with the same kind of salted client key.
- * Version: 0.9.0 (Sprint 43: the icons route; 0.8.1, Sprint 38's fix round: the keyed settings; 0.8.0, the keyed API)
- * Sprint:  08 (indexer and API, hackathon MVP); 13; 31; 34; 38; 43
+ *          service at API_ICONS_URL (icons-proxy.ts), each request with the same kind of salted client key. Since the
+ *          hardening of 2026-11-17 every request meets the API's own rate limit first and each route's cache policy
+ *          last (edge.ts, visitor-gate.ts, swept every ten seconds), and the indexer's routes go through a short
+ *          micro-cache (indexer-cache.ts, API_INDEXER_CACHE_MS).
+ * Version: 0.10.0 (2026-11-17: the rate limit, the cache policy, the micro-cache; 0.9.0, Sprint 43: the icons route)
+ * Sprint:  08 (indexer and API, hackathon MVP); 13; 31; 34; 38; 43; security hardening, 2026-11-17
  *
  * Run: API_RPC_URL=... bun services/api/src/main.ts
  */
@@ -20,9 +23,11 @@ import { rpcFor } from "@brot/sdk/read";
 
 import { loadApiConfig } from "./config";
 import { createCrumbsProxy } from "./crumbs-proxy";
+import { createEdge } from "./edge";
 import { createHidden } from "./hidden";
 import { createHistory } from "./history";
 import { createIconsProxy } from "./icons-proxy";
+import { cachedIndexer } from "./indexer-cache";
 import { createIndexerProxy } from "./indexer-proxy";
 import { loadKeyedConfig } from "./keyed/config";
 import { createKeyLedger } from "./keyed/ledger";
@@ -34,6 +39,7 @@ import { pythSource } from "./price-source";
 import { createHandler } from "./routes";
 import { createStore } from "./store";
 import { createTeamLabels } from "./team-labels";
+import { createVisitorGate } from "./visitor-gate";
 
 const config = loadApiConfig();
 // Sprint 38's fix round: on, the keyed API refuses to start without its secret, the ledger, the client address and the
@@ -59,7 +65,7 @@ const handle = createHandler(store, {
   price,
   now: unixNow,
   entriesSwitch: config.entriesSwitch,
-  indexer: createIndexerProxy(config.indexerUrl),
+  indexer: cachedIndexer(createIndexerProxy(config.indexerUrl), { ttlMs: config.indexerCacheMs }),
   icons: createIconsProxy(config.iconsUrl, { trustCf: config.trustCfConnectingIp, tunnelSecret: config.tunnelSecret }),
   labels,
   crumbs: createCrumbsProxy(config.ledgerUrl, {
@@ -79,11 +85,22 @@ const handle = createHandler(store, {
     : undefined,
 });
 
+// The hardening of 2026-11-17: the rate limit before every route, the cache policy after it.
+const gate = createVisitorGate({
+  settings: config.gate,
+  trustCf: config.trustCfConnectingIp,
+  tunnelSecret: config.tunnelSecret,
+  cors: config.corsOrigin,
+  keyed: keyed.enabled,
+});
+setInterval(() => gate.sweep(), 10_000);
+const serve = createEdge(gate, handle, config.corsOrigin);
+
 // development: false whatever NODE_ENV says, so no error page can ever show a stack trace (the security review, M1/M2).
 Bun.serve({
   hostname: config.host,
   port: config.port,
-  fetch: (request, server) => handle(request, server.requestIP(request)?.address ?? null),
+  fetch: (request, server) => serve(request, server.requestIP(request)?.address ?? null),
   development: false,
 });
 console.log(
