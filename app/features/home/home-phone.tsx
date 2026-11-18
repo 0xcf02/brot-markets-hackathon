@@ -4,9 +4,11 @@
  *          and the asset over the sentence, with the arrows beside it; the read card (home-phone-read.tsx, the live
  *          chart on a price campaign); each side's share with its amount, the pot bar, YES and NO with what 1 SOL
  *          returns now inside the button; then the pot with its bakers and the entries' countdown. No latest entries
- *          (Ronaldo). The wide slide (home-slide.tsx) is unchanged; home-feature.tsx picks one by the width.
- * Version: 0.1.0
- * Sprint:  outside the roadmap, 2026-11-14
+ *          (Ronaldo). The wide slide (home-slide.tsx) is unchanged; home-feature.tsx picks one by the width. The head
+ *          and the rest are the two rows the track lends the slide (ui/home-phone.css), so every head of the row is as
+ *          tall as the tallest sentence (2026-11-16).
+ * Version: 0.1.1 (the body under one wrapper, for the shared rows; 0.1.0)
+ * Sprint:  outside the roadmap, 2026-11-14 and 16
  */
 "use client";
 
@@ -73,42 +75,44 @@ export function HomePhone({ card, index, total, active, now, reading, onGo }: Pr
           </span>
         ) : null}
       </div>
-      <HomePhoneRead card={card} reading={reading} now={now} active={active} />
-      <div className="hp-chance">
-        {yes === null ? (
-          <p className="hp-none">{PHONE.noEntries}</p>
-        ) : (
-          <div className="hp-split">
-            <span className="y">
-              <b className="num">{yes}%</b>
-              <small>YES · {short(card.yesLamports, card.money)}</small>
-            </span>
-            {lone ? <span className="chip">{PHONE.lone}</span> : null}
-            <span className="n">
-              <small>{short(card.noLamports, card.money)} · NO</small>
-              <b className="num">{100 - yes}%</b>
-            </span>
+      <div className="hp-body">
+        <HomePhoneRead card={card} reading={reading} now={now} active={active} />
+        <div className="hp-chance">
+          {yes === null ? (
+            <p className="hp-none">{PHONE.noEntries}</p>
+          ) : (
+            <div className="hp-split">
+              <span className="y">
+                <b className="num">{yes}%</b>
+                <small>YES · {short(card.yesLamports, card.money)}</small>
+              </span>
+              {lone ? <span className="chip">{PHONE.lone}</span> : null}
+              <span className="n">
+                <small>{short(card.noLamports, card.money)} · NO</small>
+                <b className="num">{100 - yes}%</b>
+              </span>
+            </div>
+          )}
+          <SplitBar
+            yes={Number(card.yesLamports)}
+            no={Number(card.noLamports)}
+            prize={Number(card.prizeLamports)}
+            sponsor={Number(card.sponsorLamports ?? 0n)}
+          />
+          <div className="hp-sides">
+            {side("yes", s.yes)}
+            {side("no", s.no)}
           </div>
-        )}
-        <SplitBar
-          yes={Number(card.yesLamports)}
-          no={Number(card.noLamports)}
-          prize={Number(card.prizeLamports)}
-          sponsor={Number(card.sponsorLamports ?? 0n)}
-        />
-        <div className="hp-sides">
-          {side("yes", s.yes)}
-          {side("no", s.no)}
         </div>
-      </div>
-      <div className="hp-tiles">
-        <div>
-          <small>{PHONE.pot(card.entries)}</small>
-          <b className="num accent">{short(card.potLamports + card.prizeLamports, card.money)}</b>
-        </div>
-        <div>
-          <small>{LIVE.entriesClose}</small>
-          <b className="num">{closeAt === null ? "—" : (countdown(closeAt, tick) ?? LIVE.over)}</b>
+        <div className="hp-tiles">
+          <div>
+            <small>{PHONE.pot(card.entries)}</small>
+            <b className="num accent">{short(card.potLamports + card.prizeLamports, card.money)}</b>
+          </div>
+          <div>
+            <small>{LIVE.entriesClose}</small>
+            <b className="num">{closeAt === null ? "—" : (countdown(closeAt, tick) ?? LIVE.over)}</b>
+          </div>
         </div>
       </div>
     </article>
