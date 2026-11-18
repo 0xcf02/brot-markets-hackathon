@@ -63,3 +63,4 @@ export * from "./accounts-questions";
 export * from "./pdas-questions";
 export * from "./questions-constants";
 export * from "./clusters";
+export * from "./catalogue";

@@ -1,0 +1,54 @@
+/**
+ * Purpose: the question catalogue as data (Sprint 44's `qw` pass): one record per question type, the 22 that open on
+ *          devnet today and the 20 mainnet-only and 24 blocked ones marked as not open, from
+ *          docs/product/QUESTION-CATALOGUE.md and docs/technical/QUESTION-EXPANSION-INVENTORY.md (the orchestrator's
+ *          documents, which stay the source of truth: this file follows them). With the SDK's `read` entry point, so the
+ *          site, the app, the services and the scripts read one copy (A-6), checked against the per-cluster list.
+ *          Later sprints add each D and H row of the new formats as its sprint opens it.
+ * Version: 0.1.0
+ * Sprint:  44 (lane qw)
+ *
+ * Nothing here is shown on a page yet: every new kind, format and word stays hidden while its switch is off. Every
+ * Portuguese text, every template but the site's own English and every example after the first is a proposal [PROP]
+ * for the founders (./templates.ts, the row files); the manipulable sentences and section 14's words are verbatim.
+ */
+import type { ReaderKind } from "../../idl/generated/types";
+import { BLOCKED_ROWS } from "./rows-blocked";
+import { MORE_BLOCKED_ROWS } from "./rows-blocked-more";
+import { LEDGER_ROWS } from "./rows-ledger";
+import { MAINNET_ROWS } from "./rows-mainnet";
+import { OTHER_OPEN_ROWS } from "./rows-open";
+import { PRICE_ROWS } from "./rows-price";
+import type { CatalogueRow, CatalogueStatus } from "./types";
+
+export type { CatalogueRow, FormatCode, CatalogueStatus } from "./types";
+export type { Template, WordList } from "./templates";
+export { FORMAT_TEMPLATES, KIND_TEMPLATES, WORDS as CATALOGUE_WORDS } from "./templates";
+export { MANIPULABLE, SITE_WORDS, type Mover, type Words } from "./words";
+export { kindIsManipulable, manipulableSentence, MANIPULABLE_KINDS, type ManipulableKind } from "./manipulable";
+
+/** Every row, by the census's number. */
+export const CATALOGUE: readonly CatalogueRow[] = [
+  ...PRICE_ROWS,
+  ...OTHER_OPEN_ROWS,
+  ...MAINNET_ROWS,
+  ...LEDGER_ROWS,
+  ...BLOCKED_ROWS,
+  ...MORE_BLOCKED_ROWS,
+].sort((a, b) => a.n - b.n);
+
+/** The row of the census's number `n`, or `null`. */
+export const catalogueRow = (n: number): CatalogueRow | null => CATALOGUE.find((row) => row.n === n) ?? null;
+
+/** How many rows of each class the catalogue holds. */
+export function catalogueCounts(): Record<CatalogueStatus, number> {
+  const counts: Record<CatalogueStatus, number> = { D: 0, H: 0, M: 0, X: 0 };
+  for (const row of CATALOGUE) counts[row.status] += 1;
+  return counts;
+}
+
+/** The rows that open on devnet today (the config's `kinds_enabled` still decides at run time). */
+export const openRows = (): CatalogueRow[] => CATALOGUE.filter((row) => row.opens);
+
+/** The rows asked on a kind. */
+export const rowsOfKind = (kind: ReaderKind): CatalogueRow[] => CATALOGUE.filter((row) => row.kind === kind);
