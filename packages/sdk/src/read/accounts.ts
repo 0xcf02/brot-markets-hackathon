@@ -52,7 +52,8 @@ export { getCampaignDecoder, getEntryDecoder, getGlobalConfigDecoder, getJoinDec
 export type RawAccount = { readonly owner: Address | string; readonly data: Uint8Array };
 
 /** Why an account is not the program's account of the expected type. */
-export type AccountProblem = "WrongOwner" | "WrongLength" | "WrongTag" | "WrongLayoutVersion";
+/** Sprint 44: `BadBool`, a flag byte neither 0 nor 1 in the expansion's accounts (./accounts-questions.ts). */
+export type AccountProblem = "WrongOwner" | "WrongLength" | "WrongTag" | "WrongLayoutVersion" | "BadBool";
 
 /** The account fails the program's loader checks, in the program's order. */
 export class AccountRefused extends Error {

@@ -65,7 +65,7 @@ export function checkArgumentSizes(args: OpenArgs): void {
  * the builds differ (../clusters.ts): devnet's names kinds 0 to 19, mainnet's 0 to 8. A named kind that does not open
  * (kind 6, retired; kinds 9 to 19 before their readers) passes here and is refused at its reader's step.
  */
-export function openingKind(byte: number, cluster: Cluster = "devnet"): ReaderKind {
+export function openingKind(byte: number, cluster: Cluster): ReaderKind {
   if (!clusterKnowsKind(cluster, byte)) refuse("UnknownReaderKind");
   return byte as ReaderKind;
 }

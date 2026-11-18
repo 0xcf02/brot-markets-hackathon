@@ -1,9 +1,9 @@
 /**
  * Purpose: what a void, and a pot with no entry, returns to whoever opened and what Brot keeps.
  *          Mirrors programs/brot-markets/src/math/void.rs (TP 3.4.7, P-4, founder answer 8).
- * Version: 0.1.1 (Sprint 43: the pool-price kind's two silences, `PoolTooQuiet` a house failure and
- *          `PoolSwapsDisabled` an outside cause)
- * Sprint:  05 (SDK: the math mirror); 43
+ * Version: 0.1.2 (Sprint 44: `ExponentChanged` a house failure, as math/void.rs classes it; 0.1.1, Sprint 43: the
+ *          pool-price kind's two silences, `PoolTooQuiet` a house failure and `PoolSwapsDisabled` an outside cause)
+ * Sprint:  05 (SDK: the math mirror); 43; 44
  *
  * The 10% opening fee follows the cause: back to the opener on a house failure, kept by Brot on an
  * outside cause. The prize always goes back to the opener. Entries are not here: a void refunds every
@@ -24,6 +24,8 @@ export function voidClassOf(reason: VoidReason): VoidClass | null {
     case VoidReason.TeamHouseFailure:
     // Sprint 43: a pool that went quiet while Brot's heartbeat should have kept it trading.
     case VoidReason.PoolTooQuiet:
+    // Sprint 44: a feed's exponent change, the devnet build's (QUESTION-FORMATS-SPEC section 3.4).
+    case VoidReason.ExponentChanged:
       return "HouseFailure";
     case VoidReason.UnreadableAccount:
     case VoidReason.StaleFeed:

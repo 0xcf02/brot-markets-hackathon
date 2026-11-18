@@ -17,8 +17,11 @@ const derive = (seeds: Parameters<typeof getProgramDerivedAddress>[0]["seeds"]) 
 
 /** `["cake", owner]`: the owner is the pot, or the kind 19 campaign's address, so the seeds name its one owner. */
 export const findCakePda = (owner: Address) => derive([SEEDS.cake, key(owner)]);
-/** `["pot", question_key]`: one pot per question while its marker exists. */
-export const findPotPda = (questionKey: Uint8Array) => derive([SEEDS.pot, questionKey]);
+/** `["pot", question_key]`: one pot per question while its marker exists; the key is a 32-byte hash. */
+export const findPotPda = (questionKey: Uint8Array) => {
+  if (questionKey.length !== 32) throw new RangeError("a question key is 32 bytes");
+  return derive([SEEDS.pot, questionKey]);
+};
 /** `["pot_vault", pot]`: data-less, a SOL pot's lamports (a USDC pot's token vault is today's `["vault_token", pot]`). */
 export const findPotVaultPda = (pot: Address) => derive([SEEDS.potVault, key(pot)]);
 /** `["pot_entry", pot, baker, answer]`: one wallet's money on one answer; a guess pot's entry is answer 0. */

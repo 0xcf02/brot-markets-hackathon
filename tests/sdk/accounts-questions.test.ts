@@ -4,14 +4,14 @@
  *          layout reads (tests/brot/structs-questions.ts, the independent oracle tests/brot/idl.test.ts holds to the
  *          IDL), refuses what the program's loader refuses in its order, and is listed by its size and tag. Needs no
  *          binary.
- * Version: 0.1.0
+ * Version: 0.2.0 (the fix round: bools read strictly, the pot's key length)
  * Sprint:  44 (lane qw)
  */
 import { describe, expect, test } from "bun:test";
 
 import * as R from "@brot/sdk/read";
 
-import { decode, type Layout } from "../brot/layouts";
+import { decode, offsetOf, type Layout } from "../brot/layouts";
 import { normalized, sampleBytes } from "../brot/idl";
 import * as SQ from "../brot/structs-questions";
 
@@ -79,6 +79,28 @@ describe("the question expansion's account decoders", () => {
       expect(size.dataSize).toBe(BigInt(R.ACCOUNT_LEN[kind]));
       expect(tag.memcmp.offset).toBe(0n);
     }
+  });
+
+  test("a bool byte reads 0 or 1, as the program's `bool` does; any other byte is refused (the diff audit's L-4)", () => {
+    // The two bools of the new accounts: `LedgerRules.set` (byte 3) and a Cake's `content.order_desc` (byte 75).
+    for (const [name, kind, decodeIt, layout, field] of [
+      ["Cake", "cake", R.decodeCake, SQ.CAKE, "content"],
+      ["LedgerRules", "ledgerRules", R.decodeLedgerRules, SQ.LEDGER_RULES, "set"],
+    ] as const) {
+      const at = offsetOf(layout, field) + (name === "Cake" ? offsetOf(SQ.CAKE_CONTENT, "order_desc") : 0);
+      const ok = sample(name, kind);
+      for (const byte of [0, 1]) {
+        ok[at] = byte;
+        expect([name, byte, problem(decodeIt, { owner: R.PROGRAM_ID, data: ok })]).toEqual([name, byte, "decoded"]);
+      }
+      ok[at] = 2;
+      expect([name, problem(decodeIt, { owner: R.PROGRAM_ID, data: ok })]).toEqual([name, "BadBool"]);
+    }
+  });
+
+  test("a pot's address takes a 32-byte question key, nothing shorter or longer", async () => {
+    for (const length of [0, 31, 33]) expect(() => R.findPotPda(new Uint8Array(length))).toThrow("32 bytes");
+    expect((await R.findPotPda(new Uint8Array(32)))[0]).toBeTypeOf("string");
   });
 
   test("the flags and the winners' bitmask", () => {

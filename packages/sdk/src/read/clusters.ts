@@ -2,15 +2,17 @@
  * Purpose: the per-cluster list (QUESTION-FORMATS-SPEC 1.0.2 section 12: "the SDK learns which instructions, accounts
  *          and enum values each cluster has from a per-cluster list, never from the IDL alone"). The IDL is the devnet
  *          build's, written by Shank with every `question-formats` variant; the mainnet build compiles none of them. So
- *          each cluster names here its reader kinds, its kind mask, its instructions, its account tags, its events, its
- *          void reasons and config changes, its error codes and whether it has the expansion's enums. Kind 6, the
- *          retired check-in mirror, is in both builds' enum and in neither list of kinds: it decodes and never opens.
- * Version: 0.1.0
+ *          each cluster names here the kinds its enum knows, the kinds a reader of its build opens, its kind mask, its
+ *          instructions, its account tags, its events, its void reasons and config changes, its error codes and whether
+ *          it has the expansion's enums. Kind 6, the retired check-in mirror, is known to both builds and read by
+ *          neither: it decodes and never opens. Kinds 9 to 19 are known to the devnet build and read by no reader yet.
+ * Version: 0.2.0 (Sprint 44's fix round: one mapper that refuses an unknown name; "known" and "read" kinds apart;
+ *          the error blocks by range; instructions by name)
  * Sprint:  44 (the question expansion's scaffold, lane qw; the red team's L-7 and the diff audit's I-4 on lane qp)
  *
  * A client picks its cluster from its own configuration (the site's `NEXT_PUBLIC_CLUSTER`, a service's cluster
- * setting), the same name it passes as `FeedCluster` today, never from the RPC's answers: `clusterFromName`.
- * tests/sdk/clusters.test.ts holds every list to the program's source and its `cfg(feature)` lines.
+ * setting), never from the RPC's answers, through the one mapper, `clusterFromName`. tests/sdk/clusters.test.ts holds
+ * every list to the program's source: its `cfg(feature)` lines and its readers' dispatch.
  */
 import idl from "../idl/brot_markets.json";
 import { ConfigChange, ReaderKind, VoidReason } from "../idl/generated/types";
@@ -40,14 +42,23 @@ export const FIRST_EXPANSION = {
   configChange: ConfigChange.Formats,
 } as const;
 
+/** The expansion's error blocks (spec section 10): 6301 to 6405, the devnet build's only, named or reserved. */
+export const EXPANSION_ERROR_RANGE = { first: 6_301, last: 6_405 } as const;
+/** The codes those blocks name today, in error.rs's order (each sprint names the rest of its block). */
+export const EXPANSION_ERROR_CODES: readonly number[] = Object.values(CODES_QUESTIONS);
+
 export type ClusterList = {
   /** Every kind byte the build's `ReaderKind` names: any other is `UnknownReaderKind` at row 1. */
   knownKinds: readonly ReaderKind[];
-  /** The kinds whose opening the build compiles: the known ones but the retired, and on mainnet `PriceAtClose`. */
-  kinds: readonly ReaderKind[];
+  /**
+   * The kinds a reader of this build opens (`readers/mod.rs`): every known kind but the retired one, kinds 9 to 19
+   * until their readers' sprints append them, and on mainnet `PriceAtClose` (`PRICE_AT_CLOSE_OPENS`). The config's
+   * `kinds_enabled` still decides whether one opens now.
+   */
+  readerKinds: readonly ReaderKind[];
   /** The bits `kinds_enabled` and `house_kinds` accept (`KNOWN_KIND_BITS`): 511 on mainnet, 1,048,575 on devnet. */
   kindBits: number;
-  /** Instruction numbers (`BrotMarketsInstruction`, the data's first byte). */
+  /** Instruction numbers (`discriminant.value`, the data's first byte). */
   instructions: readonly number[];
   accountTags: readonly number[];
   events: readonly number[];
@@ -62,12 +73,13 @@ const numbers = (e: object) => Object.values(e).filter((v): v is number => typeo
 const KINDS = numbers(ReaderKind) as ReaderKind[];
 const TAGS = Object.values(ACCOUNT_TAG).sort((a, b) => a - b);
 const EVENT_NUMBERS = EVENTS.map((e) => e.discriminator);
-const opens = (known: readonly ReaderKind[], refused: readonly ReaderKind[]) =>
-  known.filter((k) => !RETIRED_KINDS.includes(k) && !refused.includes(k));
+const K = ReaderKind;
+/** The kinds with a reader in every build today; each new reader's sprint appends its kind on devnet. */
+const READ_EVERYWHERE = [K.PriceTouch, K.SupplyAtMost, K.DammV2LockedAtLeast, K.StakePoolTvlAtLeast, K.StakeAtLeast];
 
 const DEVNET: ClusterList = {
   knownKinds: KINDS,
-  kinds: opens(KINDS, []),
+  readerKinds: [...READ_EVERYWHERE, K.DbcGraduated, K.PoolPriceAverage, K.PriceAtClose],
   kindBits: QUESTION_CONSTANTS.KNOWN_KIND_BITS,
   instructions: INSTRUCTIONS,
   accountTags: TAGS,
@@ -77,12 +89,10 @@ const DEVNET: ClusterList = {
   questionEnums: true,
 };
 
-const MAINNET_KINDS = below(KINDS, FIRST_EXPANSION.kind);
 const MAINNET: ClusterList = {
-  knownKinds: MAINNET_KINDS,
-  // `PRICE_AT_CLOSE_OPENS` (readers/price_close.rs) refuses kind 8 in the mainnet build; kind 7 opens there since T-3b
-  // (spec section 12), closed by `kinds_enabled` until the audit.
-  kinds: opens(MAINNET_KINDS, [ReaderKind.PriceAtClose]),
+  knownKinds: below(KINDS, FIRST_EXPANSION.kind),
+  // Kind 7 opens there since T-3b (spec section 12), closed by `kinds_enabled` until the audit; kind 8 does not.
+  readerKinds: [...READ_EVERYWHERE, K.DbcGraduated, K.PoolPriceAverage],
   kindBits: 2 ** FIRST_EXPANSION.kind - 1,
   instructions: below(INSTRUCTIONS, FIRST_EXPANSION.instruction),
   accountTags: below(TAGS, FIRST_EXPANSION.accountTag),
@@ -95,28 +105,39 @@ const MAINNET: ClusterList = {
 /** The two lists. */
 export const CLUSTERS: Readonly<Record<Cluster, ClusterList>> = { devnet: DEVNET, mainnet: MAINNET };
 
-/** A cluster from a configured name: "mainnet-beta" and "mainnet" are the mainnet build, anything else devnet's. */
-export const clusterFromName = (name: string | null | undefined): Cluster =>
-  name === "mainnet-beta" || name === "mainnet" ? "mainnet" : "devnet";
+/** The names a configuration may give: the RPC's cluster names, as the site's builds write them. */
+const NAMES: Readonly<Record<string, Cluster>> = { devnet: "devnet", mainnet: "mainnet", "mainnet-beta": "mainnet" };
+
+/**
+ * The one mapper from a configured name to a build: "mainnet" and "mainnet-beta" are the mainnet build, "devnet" the
+ * devnet one. A missing or empty name keeps the default every client had before, devnet (each caller documents it
+ * where it reads the variable); any other name throws, so a mistyped build stops instead of offering another
+ * cluster's kinds and instructions.
+ */
+export function clusterFromName(name: string | null | undefined): Cluster {
+  if (name === undefined || name === null || name === "") return "devnet";
+  const cluster = NAMES[name];
+  if (cluster === undefined) throw new Error(`unknown cluster "${name}": one of ${Object.keys(NAMES).join(", ")}`);
+  return cluster;
+}
 
 export const clusterKnowsKind = (cluster: Cluster, kind: number): boolean =>
   (CLUSTERS[cluster].knownKinds as readonly number[]).includes(kind);
-/** The build compiles the kind's opening (the config's `kinds_enabled` still decides whether it opens now). */
-export const clusterOpensKind = (cluster: Cluster, kind: number): boolean =>
-  (CLUSTERS[cluster].kinds as readonly number[]).includes(kind);
-export const clusterHasInstruction = (cluster: Cluster, instruction: number): boolean =>
-  CLUSTERS[cluster].instructions.includes(instruction);
+/** A reader of the cluster's build opens the kind (the config's `kinds_enabled` still decides whether it opens now). */
+export const clusterReadsKind = (cluster: Cluster, kind: number): boolean =>
+  (CLUSTERS[cluster].readerKinds as readonly number[]).includes(kind);
+/** The cluster's build has the instruction named `name` (`B[type]`, the IDL's name), compared by name, not ordinal. */
+export const clusterHasInstruction = (cluster: Cluster, name: string): boolean =>
+  CLUSTERS[cluster].instructions.includes(numberOf(name));
 export const clusterHasAccountTag = (cluster: Cluster, tag: number): boolean =>
   CLUSTERS[cluster].accountTags.includes(tag);
 export const clusterHasEvent = (cluster: Cluster, discriminator: number): boolean =>
   CLUSTERS[cluster].events.includes(discriminator);
 export const clusterHasVoidReason = (cluster: Cluster, reason: number): boolean =>
   (CLUSTERS[cluster].voidReasons as readonly number[]).includes(reason);
-/** The error codes of the expansion's blocks (6301 to 6400, spec section 10), the devnet build's only. */
-export const EXPANSION_ERROR_CODES: readonly number[] = Object.values(CODES_QUESTIONS);
-/** The mainnet build defines no code of the expansion's blocks. */
+/** The mainnet build defines no code of the expansion's blocks, named or not (6301 to 6405). */
 export const clusterHasErrorCode = (cluster: Cluster, code: number): boolean =>
-  cluster === "devnet" || !EXPANSION_ERROR_CODES.includes(code);
+  cluster === "devnet" || code < EXPANSION_ERROR_RANGE.first || code > EXPANSION_ERROR_RANGE.last;
 /** A mask `kinds_enabled` or `house_kinds` may hold on the cluster (`LimitOutOfRange` for any other bit). */
 export const kindMaskFits = (cluster: Cluster, mask: number): boolean =>
   ((mask >>> 0) & ~CLUSTERS[cluster].kindBits) === 0;

@@ -64,6 +64,13 @@ export const QUESTION_CONSTANTS = {
 const C = QUESTION_CONSTANTS;
 
 /**
+ * Whether an instruction of this build reads the formats section: not yet. Sprint 44 stores it (`admin_set_formats`)
+ * and only `ConfigChanged` carries it; the sprint that adds the first reader (the pots, the Cakes, P-1's copy at
+ * opening) turns this on in the same commit, so the signed-bytes summary never promises an effect the build lacks.
+ */
+export const FORMATS_READ: boolean = false;
+
+/**
  * The formats section's code bounds (`FormatsSection::validate`, state/config/formats/bounds.rs), in its field order:
  * each is its own check, refused with `LimitOutOfRange`. The section is 160 bytes, its last 14 a reserve that must be
  * zero (`formats_section_reserve`).

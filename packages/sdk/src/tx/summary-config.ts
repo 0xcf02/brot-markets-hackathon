@@ -17,7 +17,7 @@
  * value acts that does not, or that one does not act that does.
  */
 import { bytesToHex, type Bytes } from "../read/bytes";
-import { clusterKnowsKind, RETIRED_KINDS } from "../read/clusters";
+import { clusterKnowsKind, clusterReadsKind, RETIRED_KINDS, type Cluster } from "../read/clusters";
 import { FEATURES, ReaderKind, SECTION_LIMITS } from "../read/constants";
 import { formatBps, formatSol } from "../read/format";
 
@@ -77,14 +77,16 @@ const TIER_NAMES = ["Loaf", "Batch", "Bakery", "a fourth tier"];
  * (read/clusters.ts), so a bit only the devnet build accepts says so, the retired kind says no build opens it, and a
  * bit past every kind is named by number, which the program refuses.
  */
-function kindsText(mask: number): string {
+function kindsText(mask: number, cluster?: Cluster): string {
   const names: string[] = [];
   for (let bit = 0; bit < 32; bit++) {
     if (!((mask >>> bit) & 1)) continue;
     const name = ReaderKind[bit] as string | undefined;
     if (name === undefined) names.push(`kind ${bit} (no such kind: the program refuses it)`);
     else if (RETIRED_KINDS.includes(bit)) names.push(`${name} (retired: no build opens it)`);
-    else if (!clusterKnowsKind("mainnet", bit))
+    else if (cluster === "devnet" && !clusterReadsKind("devnet", bit))
+      names.push(`${name} (no reader in this build yet: it does not open)`);
+    else if (cluster !== "devnet" && !clusterKnowsKind("mainnet", bit))
       names.push(`${name} (the devnet build's: the mainnet program refuses it)`);
     else names.push(name);
   }
@@ -137,13 +139,13 @@ export function scheduleText(s: Schedule): string {
 }
 
 /** The limits section: the house share and kinds and the credits ceiling act since Sprint 25; the rest from 26 to 28. */
-export function limitsText(l: Limits): string {
+export function limitsText(l: Limits, cluster?: Cluster): string {
   return [
     `sponsor prizes US$${l.sponsorMinUsd} to US$${l.sponsorMaxUsd}, at most ${l.maxSponsors} a campaign`,
     `seeder entries US$${l.seederMinUsd} to US$${l.seederMaxUsd}, in the first ${formatBps(l.seederWindowBps)} of the entry window`,
     `Turbo ${formatBps(l.turboSurchargeBps)} on top, Brot's part ${formatBps(l.turboFeeBps)} of the losing side's Turbo`,
     `vouchers valid ${l.voucherValiditySecs} s`,
-    `house campaigns' share ${formatBps(l.houseShareBps)}, in ${kindsText(l.houseKinds)}`,
+    `house campaigns' share ${formatBps(l.houseShareBps)}, in ${kindsText(l.houseKinds, cluster)}`,
     `at most ${l.creditsMax.map((max, i) => `${max} ${TIER_NAMES[i]}`).join(", ")} credits a record`,
     "the house share, the house kinds and the credits ceiling act; the sponsor, seeder, Turbo and voucher limits are" +
       " read by nothing until Sprints 26 to 28",
@@ -185,8 +187,8 @@ function featuresText(mask: number): string {
 }
 
 /** The switches: the kinds read by every opening after it; CREDITS and HOUSE by their instructions since Sprint 25. */
-export function switchesText(s: Switches): string {
-  return `kinds that may open: ${kindsText(s.kindsEnabled)}, read by every opening after it; features on: ${featuresText(s.featuresEnabled)}; CREDITS and HOUSE act, the others with their instructions`;
+export function switchesText(s: Switches, cluster?: Cluster): string {
+  return `kinds that may open: ${kindsText(s.kindsEnabled, cluster)}, read by every opening after it; features on: ${featuresText(s.featuresEnabled)}; CREDITS and HOUSE act, the others with their instructions`;
 }
 
 export { kindParamsText } from "./summary-kind-params";

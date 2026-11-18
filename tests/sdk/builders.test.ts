@@ -36,7 +36,7 @@ import { escrowReleaseIx } from "../brot/escrow-kit";
 import { sdkPairs30 } from "../brot/codama-30";
 import { sdkPairs43 } from "../brot/codama-43";
 import { setUsdcIx } from "../brot/usdc-kit";
-import { FORMATS, formatsKit } from "./formats-sample";
+import { FORMATS, formatsKit, UNSET } from "./formats-sample";
 
 const shape = (ix: Instruction) => ({
   program: ix.programAddress,
@@ -268,7 +268,10 @@ describe("sdk builders match the test kit", () => {
       // Sprint 43: the pool window's track and close (tests/brot/codama-43.ts).
       ...(await sdkPairs43(who)),
       // Sprint 44: the formats section (78), every field away from its default (./formats-sample.ts).
-      [T.buildSetFormats({ admin: who, section: T.formatsSection(FORMATS) }), I.setFormatsIx(who, formatsKit())],
+      [
+        T.buildSetFormats({ admin: who, section: T.formatsSectionFrom(UNSET, FORMATS) }),
+        I.setFormatsIx(who, formatsKit()),
+      ],
     ];
     expect(NO_BUILDER_YET.filter((name) => !IDL.instructions.some((ix) => ix.name === name))).toEqual([]);
     expect(pairs.length).toBe(IDL.instructions.length - NO_BUILDER_YET.length);

@@ -79,7 +79,8 @@ function createsSealedFee(input: SealedEntryCheckInput): boolean {
   try {
     stored = decodeSealedFee(account);
   } catch (error) {
-    if (error instanceof AccountRefused) refuse(error.problem);
+    // A SealedFee has no bool, so `BadBool` (the expansion's accounts only, Sprint 44) never comes here: it rethrows.
+    if (error instanceof AccountRefused && error.problem !== "BadBool") refuse(error.problem);
     throw error;
   }
   if (stored.campaign !== input.campaignAddress || stored.sponsor !== input.sponsor) refuse("SealedFeeMismatch");

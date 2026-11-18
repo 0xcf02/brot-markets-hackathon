@@ -5,7 +5,7 @@
  *          program refuses them, switched off and with their bits on; row 1 by the cluster's list (a mainnet client
  *          names kind 9 unknown); the join lock refusing them as the program's does; and no opening input for kind 6.
  *          The parity cases need the SBF build.
- * Version: 0.1.0
+ * Version: 0.2.0 (the fix round: a kind 6 campaign and its opening event decode from the layout)
  * Sprint:  44 (lane qw)
  */
 import { describe, expect, test } from "bun:test";
@@ -14,10 +14,14 @@ import * as R from "@brot/sdk/read";
 import { OpenCampaignInput } from "@brot/sdk/schemas";
 
 import { DEFAULT_SWITCHES } from "../brot/config-defaults";
+import { CAMPAIGN_OPENED } from "../brot/events-v5";
+import { sampleBytes } from "../brot/idl";
+import { offsetOf } from "../brot/layouts";
 import * as I from "../brot/instructions";
 import { openArgs, openingWorld, otherKind } from "../brot/opening";
 import * as P from "../brot/program";
 import { setFixture } from "../brot/readers";
+import * as S from "../brot/structs";
 import { expectOk, send } from "../brot/setup";
 import { expectParity, sdkVerdict } from "./open-parity";
 
@@ -80,5 +84,14 @@ describe("the retired kind and the devnet build's new kinds in the validation mi
       true,
       true,
     ]);
+    // A kind 6 campaign and its opening event, built from the layout (tests/brot/structs.ts, events-v5.ts).
+    const campaign = sampleBytes("Campaign");
+    campaign.set([R.ACCOUNT_TAG.campaign, R.LAYOUT_VERSION.campaign], 0);
+    campaign[offsetOf(S.CAMPAIGN, "kind")] = RETIRED;
+    expect(R.decodeCampaign({ owner: R.PROGRAM_ID, data: campaign }).kind).toBe(RETIRED);
+    const opened = sampleBytes("CampaignOpened");
+    opened[offsetOf(CAMPAIGN_OPENED, "kind")] = RETIRED;
+    const event = R.decodeEventData(Uint8Array.of(R.EVENT_IX_TAG, 4, ...opened));
+    expect([event?.name, (event?.data as { kind: number }).kind]).toEqual(["CampaignOpened", RETIRED]);
   });
 });

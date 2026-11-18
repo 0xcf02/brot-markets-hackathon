@@ -69,10 +69,11 @@ describe("the summary of the config's sections", () => {
     expect(await words(T.buildSetTiers({ admin, tiers: hidden }))).toContain(
       "(a slot past the count is not zero: the program refuses it)",
     );
-    // Sprint 44: kinds 9 to 19 are the devnet build's (read/clusters.ts); a bit past them is no kind at all.
+    // Sprint 44: a mask with a bit past the cluster's kinds is refused before it is said (read/clusters.ts); with no
+    // cluster named, the mainnet build's mask (kinds 0 to 8) is the one checked.
     const kinds = { kindsEnabled: (1 << 20) | (1 << 9) | 1, featuresEnabled: 0 };
     expect(await words(T.buildSetSwitches({ admin, switches: kinds }))).toContain(
-      "kinds that may open: PriceTouch, ClockAtLeast (the devnet build's: the mainnet program refuses it), kind 20 (no such kind: the program refuses it)",
+      "the kind mask sets bits 1049088 that the mainnet build refuses (LimitOutOfRange)",
     );
   });
 });
