@@ -19,7 +19,6 @@ import { balance, createWorld, expectOk, fundedWallet, now, rentFor, send, setTi
 import { ENTRY, JOIN } from "./structs";
 
 const SOL = P.SOL;
-const SIX_HOURS = 6n * 3_600n;
 /** The touch: the target crossed by 1%, so the YES proof reads a touch. */
 const TOUCH = (BTC_PRICE * 11n * 101n) / (10n * 100n);
 
@@ -49,7 +48,7 @@ describe("late-entry refund on the program", () => {
       const join = await P.joinPda(campaign, baker.address, 0);
       expectOk(await send(w, [tallyLateJoinsIx(baker.address, campaign, entry, [join])]));
     }
-    setTime(w.client, now(w.client) + SIX_HOURS + 1n);
+    setTime(w.client, now(w.client) + P.REVIEW_WINDOW_SECONDS + 1n);
     expectOk(await send(w, [finalizeCampaignIx(campaign, await P.configPda())]));
 
     // The Entry returns its own rent and the rent of its one Join (the tally moves it into the Entry).

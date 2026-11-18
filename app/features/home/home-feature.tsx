@@ -2,18 +2,20 @@
  * Purpose: the home page's "Open now" carousel (the approved prototype's `.home-feature`, home-mosaic.js): the
  *          top-ranked listed campaigns that take entries, up to five, as a scroll-snap track with arrows, dots and a
  *          Pause button (no "1 of 5" since 0.1.1, Ronaldo, 2026-11-13; each dot still names its place for a screen
- *          reader). It moves by itself only for a mouse without reduced motion, stops on hover and focus, and never
- *          announces an automatic change; a swipe sets the current slide. A phone (use-phone.ts) gets the founder's
- *          "Market Mobile" slide (home-phone.tsx, 2026-11-14), one to a screen, with "Open now" and the arrows in each
- *          slide, so this head steps aside once there are slides. Baked perches above its middle, beside the
+ *          reader). It moves by itself as use-carousel-motion.ts says (a phone too since 0.1.3; a touch rests it)
+ *          and a swipe sets the current slide. A phone (use-phone.ts) gets the founder's "Market Mobile" slide
+ *          (home-phone.tsx, 2026-11-14), one to a screen, with "Open now" and the arrows in each slide, so this head
+ *          steps aside once there are slides; its track lends the slides its rows, so every slide's head is as tall
+ *          as the tallest sentence and nothing jumps between slides. Baked perches above its middle, beside the
  *          subtitle's end, so the top line sits close.
- * Version: 0.1.2 (the phone's slide; 0.1.1, the position and its extra headroom gone; 0.1.0, the carousel)
- * Sprint:  10 (campaign list), in the UI overhaul; outside the roadmap, 2026-11-13 and 14
+ * Version: 0.1.3 (a phone's carousel moves, and its heads line up; 0.1.2, the phone's slide; 0.1.1, the position
+ *          and its extra headroom gone; 0.1.0, the carousel)
+ * Sprint:  10 (campaign list), in the UI overhaul; outside the roadmap, 2026-11-13, 14 and 16
  */
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Pause, Play, Plus, TrendingUp } from "lucide-react";
 
 import type { Card } from "@/features/campaigns/model";
@@ -22,20 +24,8 @@ import { HOME } from "./copy";
 import { HomeEmpty } from "./home-empty";
 import { HomePhone } from "./home-phone";
 import { HomeSlide } from "./home-slide";
+import { useCarouselMotion } from "./use-carousel-motion";
 import { usePhone } from "./use-phone";
-
-const INTERVAL_MS = 5_500;
-const MOUSE = "(hover: hover) and (pointer: fine)";
-const REDUCE = "(prefers-reduced-motion: reduce)";
-
-/** It moves by itself only for a mouse without reduced motion: both media queries, followed as they change. */
-const subscribeMedia = (notify: () => void) => {
-  const queries = [matchMedia(MOUSE), matchMedia(REDUCE)];
-  queries.forEach((q) => q.addEventListener("change", notify));
-  return () => queries.forEach((q) => q.removeEventListener("change", notify));
-};
-const mayMove = () => matchMedia(MOUSE).matches && !matchMedia(REDUCE).matches;
-const serverMove = () => false;
 
 type Props = {
   cards: readonly Card[];
@@ -49,9 +39,6 @@ export function HomeFeature({ cards, loading, now, readings }: Props) {
   const phone = usePhone();
   const track = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState(0);
-  const [held, setHeld] = useState(false);
-  const [busy, setBusy] = useState(false); // hovered or focused
-  const auto = useSyncExternalStore(subscribeMedia, mayMove, serverMove) && n > 1;
   const steering = useRef(0);
   const current = Math.min(at, Math.max(0, n - 1));
 
@@ -68,11 +55,8 @@ export function HomeFeature({ cards, loading, now, readings }: Props) {
     [n],
   );
 
-  useEffect(() => {
-    if (!auto || held || busy) return;
-    const timer = setInterval(() => go(current + 1), INTERVAL_MS);
-    return () => clearInterval(timer);
-  }, [auto, held, busy, current, go]);
+  const forward = useCallback(() => go(current + 1), [go, current]);
+  const { root, auto, held, toggle, handlers } = useCarouselMotion(n, forward);
 
   const onScroll = () => {
     const el = track.current;
@@ -89,6 +73,7 @@ export function HomeFeature({ cards, loading, now, readings }: Props) {
 
   return (
     <section
+      ref={root}
       className="home-feature"
       aria-roledescription="carousel"
       aria-labelledby="home-open-now"
@@ -97,10 +82,7 @@ export function HomeFeature({ cards, loading, now, readings }: Props) {
       data-perch-x="0.5"
       data-perch-size="1"
       data-perch-say="Open now."
-      onPointerEnter={() => setBusy(true)}
-      onPointerLeave={() => setBusy(false)}
-      onFocus={() => setBusy(true)}
-      onBlur={(event) => !event.currentTarget.contains(event.relatedTarget as Node) && setBusy(false)}
+      {...handlers}
     >
       {phone && n > 0 && !loading ? (
         // Each phone slide says "Open now" and carries its own arrows; the heading stays for a screen reader.
@@ -121,7 +103,7 @@ export function HomeFeature({ cards, loading, now, readings }: Props) {
                   type="button"
                   className="icon-btn home-play"
                   aria-label={held ? "Play the slides" : "Pause the slides"}
-                  onClick={() => setHeld((was) => !was)}
+                  onClick={toggle}
                 >
                   {held ? <Play className="size-3.5" aria-hidden="true" /> : <Pause className="size-3.5" aria-hidden="true" />}
                 </button>
@@ -151,7 +133,7 @@ export function HomeFeature({ cards, loading, now, readings }: Props) {
       {loading ? (
         <div className="home-skel skel flex-1" aria-hidden="true" />
       ) : n ? (
-        <div className="home-track" ref={track} onScroll={onScroll}>
+        <div className={phone ? "home-track hp-track" : "home-track"} ref={track} onScroll={onScroll}>
           {cards.map((card, k) =>
             phone ? (
               <HomePhone

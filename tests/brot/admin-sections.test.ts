@@ -142,7 +142,7 @@ describe("the v2 section setters", () => {
     );
     const open = { ...DEFAULT_SCHEDULE, entry_close_bps: 0 };
     await expectRefused(w, "entries open to the deadline", await I.setScheduleIx(admin, open), "ScheduleOutOfRange");
-    const order = { ...DEFAULT_SCHEDULE, review_min_secs: 21_601 };
+    const order = { ...DEFAULT_SCHEDULE, review_min_secs: 43_201 };
     await expectRefused(
       w,
       "a review minimum above its maximum",

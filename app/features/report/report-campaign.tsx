@@ -1,9 +1,9 @@
 /**
  * Purpose: "Report this campaign" on every campaign page (C-10, Sprint 13 DoD), in every state: a plain link to where
- *          reports go (no X script, widget or API, K-10), what the team can do (unlist it from the home page; the
- *          campaign stays on-chain with its entries, result and payouts unchanged), and, for a campaign the team
- *          unlisted, that fact and its reason.
- * Version: 0.1.1
+ *          reports go, #report-campaign on Brot's Discord since 2026-11-17 (no Discord script, widget or API, K-10), what
+ *          the team can do (unlist it from the home page; the campaign stays on-chain with its entries, result and
+ *          payouts unchanged), and, for a campaign the team unlisted, that fact and its reason.
+ * Version: 0.1.2 (2026-11-17: the Discord channel replaces X)
  * Sprint:  13 (site: ranking, notices and copy)
  */
 import { REPORT_CAMPAIGN } from "./copy";
