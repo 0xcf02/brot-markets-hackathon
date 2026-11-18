@@ -27,7 +27,7 @@ import { QUESTION_MARKER } from "./structs-v5";
 
 const HOUR = 3_600;
 const COPIED = {
-  review_window_secs: 6 * HOUR,
+  review_window_secs: 12 * HOUR,
   contest_stage1_secs: 24 * HOUR,
   contest_stage2_secs: 48 * HOUR,
   turbo_surcharge_bps: DEFAULT_LIMITS.turbo_surcharge_bps,
@@ -116,7 +116,12 @@ describe("the fields an opening copies", () => {
     const w = await openingWorld();
     const first = await tryOpen(w, w.creator);
     expectOk(first.sent);
-    const schedule = { ...DEFAULT_SCHEDULE, review_max_secs: 2 * HOUR, contest_stage1_secs: 2 * HOUR };
+    const schedule = {
+      ...DEFAULT_SCHEDULE,
+      review_min_secs: 2 * HOUR,
+      review_max_secs: 2 * HOUR,
+      contest_stage1_secs: 2 * HOUR,
+    };
     expectOk(await send(w, [await I.setScheduleIx(w.admin, schedule)]));
     const limits = { ...DEFAULT_LIMITS, turbo_fee_bps: 1_000, seeder_window_bps: 2_500 };
     expectOk(await send(w, [await I.setLimitsIx(w.admin, limits)]));

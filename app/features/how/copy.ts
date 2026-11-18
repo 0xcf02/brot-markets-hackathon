@@ -42,7 +42,7 @@ export const HOW = {
     ],
     [
       "Review window",
-      "For a review window set at the opening from the campaign's length (shorter for a short campaign; each campaign's page shows its own), the team can confirm the result. Nobody can change a YES into a NO or a NO into a YES. The team cannot void a YES or a NO; it can only record the cause of a void the program made first.",
+      "For a review window each campaign copies when it opens (its page shows its own), the team can confirm the result. Nobody can change a YES into a NO or a NO into a YES. The team cannot void a YES or a NO; it can only record the cause of a void the program made first.",
     ],
     [
       "Payout",

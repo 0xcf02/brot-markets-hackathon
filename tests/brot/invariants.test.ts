@@ -6,13 +6,12 @@
  *          Sprints 14 and 15 share a branch, the run carries both; the default seed must draw every kind of operation
  *          and reach each case of the sealed entry, and since Sprint 25 of the house and credit openings, the Levain
  *          credits and a team act on its own campaign (`MUST_REACH`: I7′, I10′, I12′, I14′, I18).
- * Version: 0.2.6 (Sprint 28: the Turbo, I16 and its dust, invariant-turbo.ts; 0.2.5, Sprint 26: the added prizes, I3′
- *          and I17, and the reclaim's destination; 0.2.4, Sprint 27: the
- *          vouchers and the seeders, I20 and I21, 5,000 operations; 0.2.3, Sprint 25: house
- *          campaigns and Levain credits; 0.2.2, Sprint 24: I19, the duplicate question and the
- *          creator's cancel; 0.2.1, Sprint 23's scaffold review; 0.2.0, Sprint 14: the contest, the re-read, the
- *          admin's decision, the lapse, the tally, the links; D2; Sprint 15: the sealed entry, its held fee, SOL sent
- *          by hand to a SealedFee, the close that waits for it)
+ * Version: 0.2.7 (2026-11-17: the default seed 0x5eed0001 for the 12-hour window; 0.2.6, Sprint 28: the Turbo, I16;
+ *          0.2.5, Sprint 26: the added prizes, I3′ and I17, and the reclaim's destination; 0.2.4, Sprint 27: the
+ *          vouchers and the seeders, I20 and I21, 5,000 operations; 0.2.3, Sprint 25: house campaigns and Levain
+ *          credits; 0.2.2, Sprint 24: I19, the duplicate question and the creator's cancel; 0.2.1, Sprint 23's scaffold
+ *          review; 0.2.0, Sprint 14: the contest, the re-read, the admin's decision, the lapse, the tally, the links; D2;
+ *          Sprint 15: the sealed entry, its held fee, SOL sent by hand to a SealedFee, the close that waits for it)
  * Sprint:  04 (contract freeze, lane E); 14 (lane INV14); 15 (lane INV15, with Sprint 14 in one branch); 24; 25; 27; 28
  */
 import { describe, expect, test } from "bun:test";
@@ -27,16 +26,18 @@ import { windDown } from "./invariant-winddown";
 import { chainView } from "./invariant-view";
 import { balance } from "./setup";
 
-/** The seed of the run; the report and the test output name it, so a failure can be replayed. */
-export const SEED = Number(process.env.INVARIANT_SEED ?? 0x0b_ad_c0de);
+/** The default seed, named in the report so a failure can be replayed: 0x0badc0de until 2026-11-17, whose 12-hour
+ * review window changed its walk (from 7,000 to 13,000 operations it no longer drew `sponsorAdd SponsorAlreadyAdded`,
+ * no invariant broken); 0x5eed0001 reaches every case at 7,000. */
+export const DEFAULT_SEED = 0x5e_ed_00_01;
+export const SEED = Number(process.env.INVARIANT_SEED ?? DEFAULT_SEED);
 /**
- * The number of operations drawn from the seed: 1,200 until Sprint 14, 2,000 since, because a contest adds three
- * steps to a campaign's life and the fixed seed should take every exit from it (a same re-read once stage 1's 24 hours
- * are over, the team's escalation, the admin's confirm and void, the lapse) within one run; 5,000 since Sprint 27,
- * whose five kinds share the join band: the fixed seed then reaches every earlier case and each of theirs (at 3,000
- * and 4,000 it missed Sprint 25's `creditsClose RentPayerNotStored`, a rare draw); 7,000 since Sprint 35's fix
- * round, whose contests open whatever the tally (F-01) and so change the walk: at 5,000 and 6,000 it missed
- * `seederJoin SeederWindowClosed`. About two minutes on one core.
+ * The number of operations drawn from the seed: 1,200 until Sprint 14, 2,000 since, because a contest adds three steps
+ * to a campaign's life and the fixed seed should take every exit from it (a same re-read once stage 1's 24 hours are
+ * over, the team's escalation, the admin's confirm and void, the lapse) within one run; 5,000 since Sprint 27, whose
+ * five kinds share the join band: the fixed seed then reaches every earlier case and each of theirs (at 3,000 and 4,000
+ * it missed Sprint 25's `creditsClose RentPayerNotStored`, a rare draw); 7,000 since Sprint 35's fix round, whose
+ * contests open whatever the tally (F-01): at 5,000 and 6,000 it missed `seederJoin SeederWindowClosed`. Two minutes.
  */
 export const DEFAULT_OPERATIONS = 7_000;
 export const OPERATIONS = Number(process.env.INVARIANT_OPERATIONS ?? DEFAULT_OPERATIONS);
@@ -181,7 +182,7 @@ describe("money invariants", () => {
     const undrawn = KINDS.filter((k) => !kinds.has(k));
     console.log(`kinds not drawn: ${undrawn.length > 0 ? undrawn.join(", ") : "none"}`);
     expect(h.camps.length).toBeGreaterThan(0);
-    if (SEED === 0x0b_ad_c0de && OPERATIONS === DEFAULT_OPERATIONS) {
+    if (SEED === DEFAULT_SEED && OPERATIONS === DEFAULT_OPERATIONS) {
       const missed = MUST_REACH.filter((want) => !h.trace.some((line) => want.test(line))).map(String);
       const pausedSettle = [...h.pausedOk.keys()].some((label) => label.startsWith("sealedSettle-"));
       // Sprint 25: a credit and a house campaign with entries each reach a snapshot exit (I7′), and a grant runs while

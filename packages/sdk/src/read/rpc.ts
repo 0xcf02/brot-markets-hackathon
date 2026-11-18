@@ -1,18 +1,27 @@
 /**
  * Purpose: the reads the SDK makes through any Solana RPC (Kit's `createSolanaRpc`, no paid key, A-5):
  *          an account's owner and bytes, several at once, the cluster's clock from the Clock sysvar
- *          (chain time, never the device's: A-7), the epoch schedule, and the rent-exempt minimum.
- * Version: 0.1.0
- * Sprint:  05 (SDK)
+ *          (chain time, never the device's: A-7), the epoch schedule, and the rent-exempt minimum. Its client writes
+ *          bigints as plain numbers whatever the page has patched (plain-integers.ts, bug #10).
+ * Version: 0.1.1 (the client immune to a page's BigInt.prototype.toJSON; 0.1.0, Sprint 05)
+ * Sprint:  05 (SDK); bug #10, 2026-11-17
  *
  * Read-only: nothing here signs or sends. The Clock sysvar is decoded here (40 bytes: slot, epoch start,
  * epoch, leader schedule epoch, Unix time) because Kit's root does not re-export its sysvar helpers.
  */
-import { address, createSolanaRpc, getBase64Encoder, type Address } from "@solana/kit";
+import {
+  address,
+  createDefaultRpcTransport,
+  createSolanaRpcFromTransport,
+  getBase64Encoder,
+  type Address,
+  type createSolanaRpc,
+} from "@solana/kit";
 
 import { CLOCK_SYSVAR_ID, EPOCH_SCHEDULE_SYSVAR_ID } from "./constants";
 import { Cursor } from "./chain/cursor";
 import { epochScheduleFromBytes, type EpochSchedule } from "./chain/epoch";
+import { withPlainIntegers } from "./plain-integers";
 import type { FetchedAccount } from "./quote";
 
 /** Kit's RPC client, as `createSolanaRpc` returns it. */
@@ -21,8 +30,12 @@ export type SolanaRpc = ReturnType<typeof createSolanaRpc>;
 /** The cluster's clock, as the program's `Clock::get()` sees it. */
 export type ChainTime = { slot: bigint; epoch: bigint; unixTimestamp: bigint };
 
-/** A client for `rpcUrl` (any provider: the point of `recheck` is that it need not be ours). */
-export const rpcFor = (rpcUrl: string): SolanaRpc => createSolanaRpc(rpcUrl);
+/**
+ * A client for `rpcUrl` (any provider: the point of `recheck` is that it need not be ours): Kit's default transport,
+ * its bigint parameters handed over as plain numbers (withPlainIntegers), so an extension's toJSON cannot reach them.
+ */
+export const rpcFor = (rpcUrl: string): SolanaRpc =>
+  createSolanaRpcFromTransport(withPlainIntegers(createDefaultRpcTransport({ url: rpcUrl })));
 
 const base64Bytes = (data: readonly [string, string] | string) =>
   new Uint8Array(getBase64Encoder().encode(Array.isArray(data) ? data[0] : (data as string)));

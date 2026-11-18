@@ -99,9 +99,9 @@ describe("every public state renders", () => {
   test("in review: the result, the value read, the target, the account, the clock, the rule and the report link", async () => {
     const html = text(panel(await pageIn("review")));
     const words = [STATES.review, STATES.resultRead("YES"), STATES.valueRead, STATES.target, P.BTC_USD_ACCOUNT];
-    // The fixture's campaign records a review window of 6 hours (tests/brot/campaigns.ts); the rule says its own.
-    for (const w of [...words, "03:00:00 left", STATES.reviewRule(21_600), REPORT.link]) expect(html).toContain(w);
-    expect(html).toContain("For 6 hours the team can confirm");
+    // The fixture's campaign records the default 12-hour window (tests/brot/campaigns.ts); the rule says its own.
+    for (const w of [...words, "03:00:00 left", STATES.reviewRule(43_200), REPORT.link]) expect(html).toContain(w);
+    expect(html).toContain("For 12 hours the team can confirm");
     expect(html).not.toMatch(/minutes|automatically/i);
   });
 

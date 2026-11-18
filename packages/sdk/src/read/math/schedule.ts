@@ -2,7 +2,8 @@
  * Purpose: which durations a campaign may have, when its entries close, how long its review window lasts and when its
  *          seeder window ends, from the config's schedule and limits sections (V5-PROGRAM-SPEC sections 5.4 and 5.6).
  *          Mirrors programs/brot-markets/src/math/schedule.rs.
- * Version: 0.3.0 (Sprint 27: `seederUntil`; 0.2.0, Sprint 24: the schedule section at run time)
+ * Version: 0.3.1 (2026-11-17: the default review bounds, 43,200 s each; 0.3.0, Sprint 27: `seederUntil`; 0.2.0,
+ *          Sprint 24: the schedule section at run time)
  * Sprint:  05 (SDK: the math mirror); 24; 27
  *
  * ```text
@@ -13,6 +14,8 @@
  *
  * Each share is rounded down before the clamp. The schedule is the config's (`GlobalConfig.schedule`), so a preview
  * computes with the section the opening will read; the campaign then keeps its own entry close and review window.
+ * Since 2026-11-17 the default review bounds are equal (V5-PROGRAM-SPEC 1.0.13 section 5.4 [FD 2026-11-17]), so the
+ * clamp gives 12 hours whatever the duration; the rule is unchanged and still scales when the bounds differ.
  */
 import { refuse } from "../errors";
 import { argI64, i128, maxBig, minBig, toI64 } from "./integers";
@@ -30,7 +33,11 @@ export type Schedule = {
   readonly reviewMaxSecs: number;
 };
 
-/** V5-PROGRAM-SPEC section 3.2's defaults, the values both initialization files set. */
+/**
+ * The values both initialization files set (V5-PROGRAM-SPEC section 3.2), with the review bounds of 2026-11-17: 43,200 s
+ * each, so the review window is 12 hours whatever the duration (section 5.4 [FD 2026-11-17]). The multiplier stays 6 and
+ * has no effect while the bounds are equal. tests/sdk/contract-source.test.ts pins both files to this object.
+ */
 export const DEFAULT_SCHEDULE: Schedule = Object.freeze({
   minDurationSecs: 900,
   maxDurationSecs: 0,
@@ -39,8 +46,8 @@ export const DEFAULT_SCHEDULE: Schedule = Object.freeze({
   entryCloseShortBps: 2_500,
   entryCloseCapSecs: 604_800,
   reviewMultiplier: 6,
-  reviewMinSecs: 5_400,
-  reviewMaxSecs: 21_600,
+  reviewMinSecs: 43_200,
+  reviewMaxSecs: 43_200,
 });
 
 /**

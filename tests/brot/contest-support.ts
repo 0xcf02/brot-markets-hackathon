@@ -27,9 +27,9 @@ export const STAGE2_SECONDS = 48n * HOUR;
 /** The mint stays above its target: after the deadline the reading is NO, not met late. */
 export const SUPPLY = 2_000_000n;
 export const TARGET = 1_000_000n;
-/** Resolved an hour after the deadline; the clock starts an hour later, inside the six-hour window. */
+/** Resolved an hour after the deadline; the clock starts an hour later, inside the 12-hour window. */
 export const RESOLVED_AT = DEADLINE + HOUR;
-export const REVIEW_ENDS = RESOLVED_AT + 6n * HOUR;
+export const REVIEW_ENDS = RESOLVED_AT + 12n * HOUR;
 export const NOW = RESOLVED_AT + HOUR;
 export const SEQ = 4n;
 export const NOTE = new Uint8Array(32).fill(7);

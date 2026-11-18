@@ -6,8 +6,9 @@
  *          the connected wallet's USDC still owed in an escrow). An address that carried more than one campaign lists
  *          them all, each its own link by opening, and says which one this page shows. Since 2026-11-13 a refund
  *          (one side only, or nobody entered) says so, with the live page's rule, instead of "Paid". Since 2026-11-14 the
- *          connected wallet's paid win shows here too, with the Victory Screen (features/victory/closed-win.tsx).
- * Version: 0.3.0
+ *          connected wallet's paid win shows here too, with the Victory Screen (features/victory/closed-win.tsx). Since
+ *          2026-11-17 the header ends with Share, its link naming this opening; none when the team unlisted it.
+ * Version: 0.4.0 (Share; 0.3.0, the win)
  * Sprint:  11 (site: campaign page and entry); 12; the closed campaigns' history
  */
 "use client";
@@ -24,6 +25,8 @@ import { checkinEventOf } from "@/features/campaigns/checkin-day";
 import { TOKEN_KINDS, useCurveTokens } from "@/features/campaigns/curve-names";
 import { kindName } from "@/features/campaigns/readings";
 import { assetOf, questionOf } from "@/features/campaigns/sentence";
+import { CampaignShare } from "@/features/campaign-share/campaign-share";
+import { shareable } from "@/features/campaign-share/share-text";
 import { chance } from "@/features/entry/estimate";
 import { ReportCampaign } from "@/features/report/report-campaign";
 import type { Unlisted } from "@/features/report/unlisted";
@@ -87,7 +90,7 @@ export function ClosedCampaignPage(props: {
       ? PAGE.openedByTeam
       : PAGE.openedBy(shortAddress(item.creator), exactOf(BigInt(item.prize_lamports), f.money), f.money)
   } · ${utc(BigInt(item.opens_at))}`;
-  const unlisted = props.unlisted && props.unlisted.opensAt === item.opens_at ? props.unlisted : null;
+  const unlisted = shareable(props.unlisted, item.id, item.opens_at) ? null : props.unlisted;
   return (
     <div className="cp-main" data-testid="closed-page">
       <header className="cp-head">
@@ -106,6 +109,7 @@ export function ClosedCampaignPage(props: {
             {item.creator_is_team ? <span className="chip">{PAGE.team}</span> : null}
             {f.money === "USDC" ? <span className="chip">{CURRENCY.tag}</span> : null}
           </span>
+          {unlisted ? null : <CampaignShare id={item.id} question={question} opening={item.opening} />}
         </div>
         <h1 className="cp-title">{titleOf(question, BigInt(item.id))}</h1>
         <p className="cp-by">{opened}</p>
