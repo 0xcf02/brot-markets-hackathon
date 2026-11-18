@@ -3,7 +3,8 @@
  *          events and their decoder, public state, the creation checks, the opening quote, recheck
  *          and the error messages. It never builds or signs a transaction: the indexer and the relay
  *          import only this half, and a dependency-cruiser rule keeps it from importing `tx`.
- * Version: 0.1.4 (bug #10: the RPC transport that writes bigints as plain numbers, ./plain-integers.ts; 0.1.3, Sprint 29:
+ * Version: 0.1.5 (Sprint 44: the question expansion's accounts, PDAs, numbers, the per-cluster list and the catalogue;
+ *          0.1.4, bug #10: the RPC transport that writes bigints as plain numbers, ./plain-integers.ts; 0.1.3, Sprint 29:
  *          USDC's and the co-creator's constants, ./constants-v1.ts; 0.1.2, Sprint 26: an added prize's quote and check;
  *          0.1.1, Sprint 27: a join's USD value, ./chain/entry-price.ts)
  * Sprint:  05 (SDK); 26; 27; 29; bug #10 (2026-11-17)
@@ -36,7 +37,7 @@ export * from "./chain/token-mint";
 export * from "./chain/epoch";
 export * from "./chain/token-account";
 export * from "./validate/open-campaign";
-export { measuredByEpoch } from "./validate/open-rules";
+export { measuredByEpoch, openingKind } from "./validate/open-rules";
 export { chargeUnits, minEntryUnits, openingCurrency, type OpenArgsV1 } from "./validate/open-v1";
 export { rowOf } from "./validate/rows";
 export * from "./rpc";
@@ -57,3 +58,8 @@ export * from "./prize-quote";
 export * from "./validate/sponsor-prize";
 export * from "./tx-version";
 export * from "./resolved-event";
+// Sprint 44: the question expansion's accounts, PDAs and numbers, and the per-cluster list (section 12).
+export * from "./accounts-questions";
+export * from "./pdas-questions";
+export * from "./questions-constants";
+export * from "./clusters";
