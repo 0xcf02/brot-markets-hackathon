@@ -1,13 +1,12 @@
 /**
  * Purpose: the question expansion's account layouts (QUESTION-FORMATS-SPEC 1.0.2 sections 4 and 12), each in the
- *          field order of its Rust struct: the Cake and its parts, the pot and its parts, a pot entry, a pot join,
- *          R3's rules, and the config's formats section with the devnet build's wider `ConfigChanged`. The
+ *          field order of its Rust struct: the Cake and its parts, the pot and its parts, a pot entry and a pot join
+ *          (R3's rules and the config's formats section: ./structs-questions-config.ts, re-exported here). The
  *          independent oracle tests/brot/idl.test.ts holds to the IDL.
- * Version: 0.1.0
+ * Version: 0.1.1 (the fix round: the rules and the formats section moved out)
  * Sprint:  44 (the question expansion's scaffold)
  */
 import type { Layout } from "./layouts";
-import { CONFIG_CHANGED } from "./structs-config";
 
 export const CAKE_CONTENT: Layout = [
   ["opens_at", "i64"],
@@ -174,32 +173,11 @@ export const POT_JOIN: Layout = [
   ["_reserved", { bytes: 7 }],
 ];
 
-export const RULE_HASH: Layout = [["hash", { bytes: 32 }]];
-export const LEDGER_RULES: Layout = [
-  ...["tag", "version", "bump"].map((name) => [name, "u8"] as const),
-  ["set", "bool"],
-  ["ledger_poster", "pubkey"],
-  ["rule_allowlist", { array: { struct: RULE_HASH }, len: 4 }],
-  ["_reserved", { bytes: 28 }],
-];
-
-export const FORMATS_SECTION: Layout = [
-  ["section_set", "bool"],
-  ...["formats_enabled", "public_kinds", "public_sources"].map((name) => [name, "u32"] as const),
-  ["fee_cap_bps", "u16"],
-  ...["price_grace_secs", "counter_grace_secs", "cake_min_entry_secs", "cake_min_window_secs"].map(
-    (name) => [name, "u32"] as const,
-  ),
-  ["subject_floors_usd", { array: "u64", len: 14 }],
-  ["max_subjects", "u8"],
-  ["max_answers", "u8"],
-  ["price_failure_house", "bool"],
-  ["_reserved", { bytes: 14 }],
-];
-
-/** The devnet build's `ConfigChanged` as the IDL types it, and as an event decodes it: the formats section last. */
-export const CONFIG_CHANGED_WITH_FORMATS: Layout = [
-  ["base", { struct: CONFIG_CHANGED }],
-  ["formats", { struct: FORMATS_SECTION }],
-];
-export const CONFIG_CHANGED_DEVNET: Layout = [...CONFIG_CHANGED, ["formats", { struct: FORMATS_SECTION }]];
+// R3's rules, the config's formats section and the devnet build's wider `ConfigChanged`: ./structs-questions-config.ts.
+export {
+  CONFIG_CHANGED_DEVNET,
+  CONFIG_CHANGED_WITH_FORMATS,
+  FORMATS_SECTION,
+  LEDGER_RULES,
+  RULE_HASH,
+} from "./structs-questions-config";
