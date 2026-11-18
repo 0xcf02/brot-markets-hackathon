@@ -1,19 +1,23 @@
 /**
  * Purpose: the site's kinds since Sprint 44 (QUESTION-FORMATS-SPEC 1.0.2 sections 3.3 and 7.10): `KIND_OF` names every
- *          `ReaderKind`, kinds 9 to 19 by code name, which `kindOf` refuses and `shownKind` hides while their switch is
- *          off; kind 6, the retired check-in mirror, still renders as `checkins`, and the creation box opens it no more:
- *          no template, no words, no account check, no refusal of its own.
- * Version: 0.1.0
+ *          `ReaderKind`, kinds 9 to 19 by code name, which `kindOf` refuses (no page renders them before their
+ *          sprints); kind 6, the retired check-in mirror, still renders as `checkins`, and the creation box opens it no
+ *          more: no template, no words, no account check, no refusal of its own. The site's cluster comes from the SDK's
+ *          one mapper.
+ * Version: 0.2.0 (the fix round: `shownKind` gone; the site's cluster)
  * Sprint:  44 (lane qw)
  */
 import { describe, expect, test } from "bun:test";
-import { ReaderKind } from "@brot/sdk/read";
+import { clusterFromName, ReaderKind } from "@brot/sdk/read";
 
 import { kindOf, KIND_OF } from "../../app/features/campaign-page/proof";
-import { QUESTION_KIND_OF, shownKind } from "../../app/features/campaign-page/kind-names";
+import { QUESTION_KIND_OF } from "../../app/features/campaign-page/kind-names";
 import { KIND_WORDS, PREVIEW, SLOTS, WHAT } from "../../app/features/open-campaign/copy";
 import { REFUSALS } from "../../app/features/open-campaign/copy-refusals";
 import { TEMPLATES } from "../../app/features/open-campaign/kinds";
+import { FEED_CLUSTER } from "../../app/features/open-campaign/reads";
+import { clusterOf } from "../../app/features/admin/ops/roles";
+import { SITE_CLUSTER } from "../../app/lib/config";
 
 const kinds = Object.values(ReaderKind).filter((k): k is ReaderKind => typeof k === "number");
 
@@ -39,10 +43,15 @@ describe("the site's kinds since Sprint 44", () => {
     expect(Object.keys(QUESTION_KIND_OF)).toHaveLength(11);
   });
 
-  test("a new kind's name stays hidden while its switch is off", () => {
-    expect(shownKind(ReaderKind.ClockAtLeast, 0b1_1111_1111)).toBeNull();
-    expect(shownKind(ReaderKind.ClockAtLeast, 1 << 9)).toBe("clock");
-    expect(shownKind(ReaderKind.CakeAnswer, (1 << 20) - 1)).toBe("cake");
+  test("the site's cluster: the SDK's one mapper, devnet when unset; the admin tool and the creation box read it", () => {
+    expect(SITE_CLUSTER).toBe(clusterFromName(process.env.NEXT_PUBLIC_CLUSTER));
+    expect([clusterOf(undefined), clusterOf("mainnet-beta"), clusterOf("devnet")]).toEqual([
+      "devnet",
+      "mainnet",
+      "devnet",
+    ]);
+    expect(() => clusterOf("testnet")).toThrow("unknown cluster");
+    expect(FEED_CLUSTER).toBe(SITE_CLUSTER);
   });
 
   test("the creation box opens no check-in campaign: no template, word, help or refusal of the retired kind", () => {

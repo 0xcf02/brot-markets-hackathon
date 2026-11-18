@@ -8,9 +8,10 @@
  *          waiting rollover: deploy/vps/runbooks/switch-fornada.md, docs/audit/THREAT-MODEL.md §7), USDC with no mint
  *          set or, on mainnet, a mint other than Circle's, and the founders' gates, each by its own flag: PriceTouch
  *          before D4 (the Hermes key), CO_CREATOR before the co-creator judge question, StakeAtLeast before its devnet
- *          YES, DbcGraduated before Q7; and CheckinMirror on mainnet, ever (a devnet demo: Brot's copy of a mainnet
- *          count), and PoolPriceAverage and PriceAtClose on mainnet until their audit. These guards live in the off-chain tools only: `admin_set_switches` itself takes any known bit.
- * Version: 0.4.0 (2026-11-11: the eighth and ninth kinds, `pool-price-average` and `price-at-close`, devnet only;
+ *          YES, DbcGraduated before Q7; CheckinMirror on any cluster since Sprint 44 (retired: no build opens it;
+ *          turning it off stays allowed), and PoolPriceAverage and PriceAtClose on mainnet until their audit. These guards live in the off-chain tools only: `admin_set_switches` itself takes any known bit.
+ * Version: 0.5.0 (Sprint 44: CheckinMirror retired, refused on; kind 7's mainnet gate is its switch since T-3b;
+ *          0.4.0, 2026-11-11: the eighth and ninth kinds, `pool-price-average` and `price-at-close`, devnet only;
  *          0.3.0, the seventh kind, `checkin-mirror`; 0.2.0, the fix round: the gates' flags named after what they
  *          gate, the mainnet USDC mint, the panel's request from two masks)
  * Sprint:  37 (V1 switch-on), lane s37c
@@ -43,6 +44,15 @@ export const KIND_NAMES: Readonly<Record<string, ReaderKind>> = {
   "pool-price-average": ReaderKind.PoolPriceAverage,
   "price-at-close": ReaderKind.PriceAtClose,
 };
+
+/** The bits of a kind mask no name above covers (kinds 9 to 19, or an unknown bit), by `ReaderKind`'s name or number:
+ *  the switches page lists them read-only, so a bit set by script is never hidden (Sprint 44). */
+export function kindsWithoutToggle(mask: number): string[] {
+  const named = new Set<number>(Object.values(KIND_NAMES));
+  return Array.from({ length: 32 }, (_, bit) => bit)
+    .filter((bit) => ((mask >>> bit) & 1) === 1 && !named.has(bit))
+    .map((bit) => (ReaderKind[bit] as string | undefined) ?? `bit ${bit}`);
+}
 
 /** A switch's runbook, from the repository's root. */
 export const runbookOf = (feature: string | null) =>
@@ -103,10 +113,10 @@ export function gateProblem(name: string, gates: Gates, chain: ChainFacts): stri
     return "StakeAtLeast (bit 4) opens only after its devnet YES is recorded: pass --stake-at-least-yes-recorded with the record";
   if (name === "dbc-graduated" && !gates.dbcGraduatedApproved)
     return "DbcGraduated (bit 5) waits for the founders' Q7 (deploy/mainnet/HOUSE-SCHEDULE-DRAFT.md): pass --dbc-graduated-approved once answered";
-  if (name === "checkin-mirror" && chain.mainnet)
-    return "CheckinMirror (bit 6) is devnet only: it reads Brot's copy of a mainnet count, and the mainnet build refuses to open it";
+  if (name === "checkin-mirror")
+    return "CheckinMirror (bit 6) is retired (Sprint 44): no build opens it, whatever its bit says; it can only be turned off";
   if (name === "pool-price-average" && chain.mainnet)
-    return "PoolPriceAverage (bit 7) is devnet only until its audit: the mainnet build refuses to open it";
+    return "PoolPriceAverage (bit 7) stays off on mainnet until its audit: since T-3b the mainnet build opens it, so its switch is the gate";
   if (name === "price-at-close" && chain.mainnet)
     return "PriceAtClose (bit 8) is devnet only until its audit: the mainnet build refuses to open it";
   return null;

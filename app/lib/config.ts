@@ -1,3 +1,5 @@
+import { clusterFromName } from "@brot/sdk/read";
+
 export const RPC_URL = process.env.NEXT_PUBLIC_RPC_URL ?? "https://api.devnet.solana.com";
 
 /**
@@ -6,8 +8,13 @@ export const RPC_URL = process.env.NEXT_PUBLIC_RPC_URL ?? "https://api.devnet.so
  */
 export const PRIVACY_URL = "https://brot.markets/privacy";
 
-/** Cluster name for explorer links (`devnet`, `testnet` or `mainnet-beta`). */
-export const CLUSTER = process.env.NEXT_PUBLIC_CLUSTER ?? "devnet";
+/**
+ * The cluster's name, for explorer links (`devnet` or `mainnet-beta`, as the site's builds write it); missing, devnet,
+ * today's default. Sprint 44: the SDK's one mapper (`clusterFromName`) reads it as the build the site talks to,
+ * `SITE_CLUSTER`, and refuses any other name, so a mistyped build stops here instead of offering another cluster's kinds.
+ */
+export const CLUSTER = process.env.NEXT_PUBLIC_CLUSTER || "devnet";
+export const SITE_CLUSTER = clusterFromName(CLUSTER);
 
 const explorer = (path: string) =>
   `https://explorer.solana.com/${path}${CLUSTER === "mainnet-beta" ? "" : `?cluster=${CLUSTER}`}`;

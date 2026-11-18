@@ -9,24 +9,25 @@
  *          (`LimitOutOfRange` refuses any other). Since Sprint 37 (lane s37c's fix round) the change goes through the
  *          command's own planner (switch-panel.ts): FORNADA, CO_CREATOR and the gated kinds cannot be turned on here,
  *          and the config is read again right before the proposal is built.
- * Version: 0.2.1 (Sprint 44: only the kinds the planner names, 0 to 8; 0.2.0, Sprint 37 lane s37c: the shared planner
- *          and its guards)
+ * Version: 0.2.2 (Sprint 44's fix round: a toggle for the kinds the planner names, 0 to 8, kind 6 marked retired,
+ *          any other live bit listed read-only; the cluster by the SDK's one mapper; 0.2.0, Sprint 37 lane s37c: the
+ *          shared planner and its guards)
  * Sprint:  33 (the team panel for v5); 37 (lane s37c); 44
  */
 "use client";
 
 import { useState } from "react";
 import { createNoopSigner, address } from "@solana/kit";
-import { FEATURES, ReaderKind, type GlobalConfig } from "@brot/sdk/read";
+import { FEATURES, ReaderKind, RETIRED_KINDS, type GlobalConfig } from "@brot/sdk/read";
 
 import { Card } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { Toggle } from "../discord/form-bits";
 import { ActPanel } from "../ops/act-panel";
-import { clusterOf } from "../ops/roles";
+import { SITE_CLUSTER } from "@/lib/config";
 import { readConfig, useConfig } from "../ops/use-config";
 import { buildPanelFlip, panelPlan } from "./switch-panel";
-import { FEATURE_NAMES, KIND_NAMES, panelMayTurnOn } from "./switch-plan";
+import { FEATURE_NAMES, KIND_NAMES, kindsWithoutToggle, panelMayTurnOn } from "./switch-plan";
 
 /** What each feature stops when off, and what it never stops (spec §6.1). */
 export const FEATURE_TEXT: Record<keyof typeof FEATURES, { stops: string; never: string }> = {
@@ -46,10 +47,10 @@ export const FEATURE_TEXT: Record<keyof typeof FEATURES, { stops: string; never:
   coCreator: { stops: "two creator-share recipients (V1)", never: "the creator's own share" },
   fornada: { stops: "the Fornada (V1)", never: "anything of the MVP" },
 };
-// The kinds the planner names (switch-plan.ts), 0 to 8: kinds 9 to 19 stay hidden while their switches are off.
+// The kinds the planner names (switch-plan.ts), 0 to 8, with a toggle; any other bit on is listed read-only below.
 const NAMED = new Set<number>(Object.values(KIND_NAMES));
 const KINDS = Object.entries(ReaderKind).filter(([, v]) => typeof v === "number" && NAMED.has(v)) as [string, number][];
-const MAINNET = clusterOf(process.env.NEXT_PUBLIC_CLUSTER ?? "devnet") === "mainnet";
+const MAINNET = SITE_CLUSTER === "mainnet";
 /** The planner's name of a feature key (`coCreator` is `co-creator`) and of a kind's number. */
 const featureName = (k: keyof typeof FEATURES) =>
   Object.keys(FEATURE_NAMES).find((n) => FEATURE_NAMES[n] === FEATURES[k])!;
@@ -108,6 +109,9 @@ function SwitchesForm({ config }: { config: GlobalConfig }) {
           <div key={name} className="flex items-center justify-between gap-2 border-t border-line pt-2 text-sm">
             <span>
               {name} {(now.kindsEnabled & (1 << kind)) !== 0 ? "on" : "off"} now
+              {RETIRED_KINDS.includes(kind) ? (
+                <span className="text-xs text-dim"> · retired: no build opens it</span>
+              ) : null}
               {(config.limits.houseKinds & (1 << kind)) !== 0 ? (
                 <span className="text-xs text-dim"> · a house kind</span>
               ) : null}
@@ -121,6 +125,11 @@ function SwitchesForm({ config }: { config: GlobalConfig }) {
             />
           </div>
         ))}
+        {kindsWithoutToggle(now.kindsEnabled).length > 0 ? (
+          <p className="border-t border-line pt-2 text-sm" data-testid="unnamed-kinds">
+            Also on, changed by script only (no toggle here): {kindsWithoutToggle(now.kindsEnabled).join(", ")}
+          </p>
+        ) : null}
       </Card>
       <ActPanel
         act="adminSetter"

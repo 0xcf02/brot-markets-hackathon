@@ -8,9 +8,10 @@
  *          says "Waiting for payout" and promises no time.
  *          Every rate is the campaign's own (`creatorShareBps`, `oneSidedFeeBps`), passed in (Sprint 34). Since Sprint 36
  *          (lane s36f1): a house campaign's share is said as Brot's, and a no-entry void's opening fee follows its cause.
- * Version: 0.3.3 (Sprint 44: `ExponentChanged`, a proposal, from ./copy-questions.ts; 0.3.2, 2026-11-17: reports go to
- *          #report-campaign on Discord; 0.3.1, Sprint 43: the pool-price kind's two void reasons; 0.3.0, Sprint 36: the
- *          house share, the no-entry void; 0.2.1, Sprint 34's review: the review window)
+ * Version: 0.3.4 (Sprint 44's fix round: `ExponentChanged`, a proposal, null until confirmed; 0.3.3, Sprint 44: from
+ *          ./copy-questions.ts; 0.3.2, 2026-11-17: reports go to #report-campaign on Discord; 0.3.1, Sprint 43: the
+ *          pool-price kind's two void reasons; 0.3.0, Sprint 36: the house share, the no-entry void; 0.2.1, Sprint 34's
+ *          review: the review window)
  * Sprint:  12 (site: my entries and campaign states); 34; 36; 43; 44
  */
 import { VoidReason } from "@brot/sdk/read";
@@ -39,8 +40,11 @@ export const REPORT = {
   link: "#report-campaign",
 } as const;
 
-/** The public reason of each void (BR-45), and who records it. */
-export const VOID_REASON: Record<VoidReason, string> = {
+/**
+ * The public reason of each void (BR-45), and who records it; `null` for a reason whose sentence waits for the
+ * founders (Sprint 44: the page then says "Voided" and the refund lines alone, nothing new).
+ */
+export const VOID_REASON: Record<VoidReason, string | null> = {
   [VoidReason.None]: "No reason recorded.",
   [VoidReason.MissedWindow]: "Brot's service missed the moment the program had to read the account.",
   [VoidReason.UnreadableAccount]: "The account this campaign reads could no longer be read.",
@@ -56,8 +60,9 @@ export const VOID_REASON: Record<VoidReason, string> = {
   [VoidReason.PoolSwapsDisabled]:
     "The pool's swaps were switched off during the measured window, so its average could not be measured. The cause was outside Brot.",
   // Sprint 44 (QUESTION-FORMATS-SPEC section 3.4): only the devnet build's pots and kind 19 record it, a house failure.
-  // A proposal [PROP] for the founders: the specification words none (./copy-questions.ts, with its Portuguese).
-  [VoidReason.ExponentChanged]: EXPONENT_CHANGED.en,
+  // A proposal [PROP] for the founders: the specification words none (./copy-questions.ts, with its Portuguese);
+  // shown only once confirmed.
+  [VoidReason.ExponentChanged]: EXPONENT_CHANGED.confirmed ? EXPONENT_CHANGED.en : null,
 };
 
 export const WAITING = "Waiting for payout";

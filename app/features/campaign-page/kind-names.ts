@@ -1,13 +1,55 @@
 /**
- * Purpose: the site's names for kinds 9 to 19, the devnet build's question expansion (QUESTION-FORMATS-SPEC 1.0.2
- *          section 3.3; Sprint 44): code names only, never shown as words, so `KIND_OF` (./proof.ts) names every
- *          `ReaderKind` and a missing kind fails the typecheck. Each stays hidden while its switch is off:
- *          `shownKind` names one only once its bit is on in `kinds_enabled`, and no page renders one until the sprint
- *          that builds its reader gives it its words (`kindOf` refuses them until then).
- * Version: 0.1.0
+ * Purpose: the site's kinds (moved out of ./proof.ts, which re-exports them): `KindName`, the feed kinds, each kind's
+ *          owner program and field (`READER`), and the name of every reader kind (`KIND_OF`, `kindOf`): today's kinds
+ *          by the names the pages use, and kinds 9 to 19, the devnet build's question expansion (QUESTION-FORMATS-SPEC
+ *          1.0.2 section 3.3), by code names only, never shown as words, so a missing kind fails the typecheck.
+ *          `kindOf` refuses kinds 9 to 19 until the sprint that builds a kind's reader gives it a page: they stay
+ *          hidden while no reader exists, whatever a switch says.
+ * Version: 0.2.0 (Sprint 44's fix round: `KindName`, `isFeedKind`, `READER`, `KIND_OF` and `kindOf` here; `shownKind`
+ *          gone, the switch was not the gate)
  * Sprint:  44 (lane qw)
  */
-import { ReaderKind } from "@brot/sdk/read";
+import {
+  CPMM_PROGRAM_ID,
+  DAMM_V2_PROGRAM_ID,
+  DBC_PROGRAM_ID,
+  PYTH_RECEIVER_ID,
+  ReaderKind,
+  SPL_TOKEN_PROGRAM_ID,
+  STAKE_POOL_PROGRAM_ID,
+  VOTE_PROGRAM_ID,
+} from "@brot/sdk/read";
+
+export type KindName = "price" | "burn" | "lock" | "pool" | "stake" | "curve" | "checkins" | "average" | "close";
+
+/** The kinds that read a Pyth feed: the price touch and, since the catalogue's V3, the closing price. */
+export const isFeedKind = (kind: KindName): kind is "price" | "close" => kind === "price" || kind === "close";
+
+/** Per kind: the owner program the reader checks first, and the field it reads (TP §3.4.8). */
+export const READER: Record<KindName, { owner: string; ownerId: string; field: string }> = {
+  price: { owner: "Price receiver", ownerId: PYTH_RECEIVER_ID, field: "price (i64 at byte 73)" },
+  burn: { owner: "SPL Token", ownerId: SPL_TOKEN_PROGRAM_ID, field: "supply (u64 at byte 36)" },
+  lock: { owner: "Meteora DAMM v2", ownerId: DAMM_V2_PROGRAM_ID, field: "permanent_lock_liquidity (u128 at byte 552)" },
+  pool: { owner: "SPL Stake Pool", ownerId: STAKE_POOL_PROGRAM_ID, field: "last_epoch_total_lamports (u64)" },
+  stake: { owner: "Vote program", ownerId: VOTE_PROGRAM_ID, field: "epoch stake (read by sol_get_epoch_stake)" },
+  curve: { owner: "Meteora DBC", ownerId: DBC_PROGRAM_ID, field: "quote_reserve (u64 at byte 240), stage at byte 308" },
+  checkins: {
+    owner: "SPL Record, written by Brot's check-in mirror",
+    ownerId: "recr1L3PCGKLbckBqMNcJhuuyU1zgo8nBhfLVsJNwr5",
+    field: "the day's count (u16), copied from Tabi's events program on mainnet",
+  },
+  close: {
+    owner: "Price receiver",
+    ownerId: PYTH_RECEIVER_ID,
+    field:
+      "price (i64 at byte 73) of the first update published at or after the deadline, prev_publish_time at byte 101",
+  },
+  average: {
+    owner: "Raydium CPMM",
+    ownerId: CPMM_PROGRAM_ID,
+    field: "the pool's price record (ObservationState), as Brot's PoolWindow copies its 12 edges",
+  },
+};
 
 export type QuestionKindName =
   | "clock"
@@ -53,7 +95,24 @@ export const QUESTION_KIND_OF: Record<QuestionKind, QuestionKindName> = {
 export const isQuestionKindName = (name: string): name is QuestionKindName =>
   (Object.values(QUESTION_KIND_OF) as string[]).includes(name);
 
-/** A new kind's code name only while its bit is on in `kinds_enabled`; `null` (hidden) while it is off. */
-export function shownKind(kind: QuestionKind, kindsEnabled: number): QuestionKindName | null {
-  return ((kindsEnabled >>> kind) & 1) === 1 ? QUESTION_KIND_OF[kind] : null;
+/** The site's name for each reader kind; `curve` is the sixth, a Meteora DBC launch curve's graduation. */
+export const KIND_OF: Record<ReaderKind, KindName | QuestionKindName> = {
+  ...QUESTION_KIND_OF,
+  [ReaderKind.PriceTouch]: "price",
+  [ReaderKind.SupplyAtMost]: "burn",
+  [ReaderKind.DammV2LockedAtLeast]: "lock",
+  [ReaderKind.StakePoolTvlAtLeast]: "pool",
+  [ReaderKind.StakeAtLeast]: "stake",
+  [ReaderKind.DbcGraduated]: "curve",
+  [ReaderKind.CheckinMirror]: "checkins",
+  [ReaderKind.PoolPriceAverage]: "average",
+  [ReaderKind.PriceAtClose]: "close",
+};
+
+/** The site's name for `kind`; throws for a byte no reader has, or a kind 9 to 19 the site does not render yet. */
+export function kindOf(kind: ReaderKind): KindName {
+  const name = KIND_OF[kind] as KindName | QuestionKindName | undefined;
+  if (name === undefined || isQuestionKindName(name))
+    throw new Error(`the site does not render the campaign kind ${kind}`);
+  return name;
 }
