@@ -59,16 +59,21 @@ export async function fetchRawMany(rpc: SolanaRpc, at: readonly (Address | strin
   ) as (FetchedAccount | null)[];
 }
 
-/** The Clock sysvar's slot, epoch and Unix time: the time every public state is computed against. */
-export async function readChainTime(rpc: SolanaRpc): Promise<ChainTime> {
-  const clock = await fetchRaw(rpc, CLOCK_SYSVAR_ID);
-  if (!clock) throw new Error("the Clock sysvar is missing");
-  const c = new Cursor(clock.data);
+/** The Clock sysvar's bytes as chain time, for a caller that read them in a batch (`getMultipleAccounts`). */
+export function chainTimeOf(data: Uint8Array): ChainTime {
+  const c = new Cursor(data);
   const slot = c.u64();
   c.skip(8); // epoch_start_timestamp
   const epoch = c.u64();
   c.skip(8); // leader_schedule_epoch
   return { slot, epoch, unixTimestamp: c.i64() };
+}
+
+/** The Clock sysvar's slot, epoch and Unix time: the time every public state is computed against. */
+export async function readChainTime(rpc: SolanaRpc): Promise<ChainTime> {
+  const clock = await fetchRaw(rpc, CLOCK_SYSVAR_ID);
+  if (!clock) throw new Error("the Clock sysvar is missing");
+  return chainTimeOf(clock.data);
 }
 
 /** The EpochSchedule sysvar, which the epoch kinds' opening rule reads. */
