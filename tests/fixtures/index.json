@@ -1249,5 +1249,41 @@
     "slot": 523645911,
     "note": "Sprint 45's regression proof: campaign (scripts/capture-fixtures-campaigns.ts)",
     "cluster": "devnet"
+  },
+  "sysvar-clock-mainnet": {
+    "address": "SysvarC1ock11111111111111111111111111111111",
+    "owner": "Sysvar1111111111111111111111111111111111111",
+    "length": 40,
+    "sha256": "cd3de4d5978d0f7e7464848e273cf8408d52077794a2a987989974e23fdee39e",
+    "slot": 471436524,
+    "note": "The Clock sysvar, 40 bytes",
+    "cluster": "mainnet"
+  },
+  "sysvar-epoch-schedule-mainnet": {
+    "address": "SysvarEpochSchedu1e111111111111111111111111",
+    "owner": "Sysvar1111111111111111111111111111111111111",
+    "length": 33,
+    "sha256": "bc8e8d8331213d875b89f7e267acd9e983e47331fb7136c35eb50cab4f3030a3",
+    "slot": 471436524,
+    "note": "The EpochSchedule sysvar, 33 bytes",
+    "cluster": "mainnet"
+  },
+  "sysvar-clock-devnet": {
+    "address": "SysvarC1ock11111111111111111111111111111111",
+    "owner": "Sysvar1111111111111111111111111111111111111",
+    "length": 40,
+    "sha256": "1483f69b31a88ec4b3a44800664a7f9c734e84087627bc32a81bd3866f5421a7",
+    "slot": 524081759,
+    "note": "The Clock sysvar, 40 bytes",
+    "cluster": "devnet"
+  },
+  "sysvar-epoch-schedule-devnet": {
+    "address": "SysvarEpochSchedu1e111111111111111111111111",
+    "owner": "Sysvar1111111111111111111111111111111111111",
+    "length": 33,
+    "sha256": "b7e6cf7fad9112294879337a69869151558babef629ea557eebe52daf6f7f383",
+    "slot": 524081759,
+    "note": "The EpochSchedule sysvar, 33 bytes",
+    "cluster": "devnet"
   }
 }
