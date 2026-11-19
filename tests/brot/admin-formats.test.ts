@@ -6,7 +6,7 @@
  *          known to both kind masks, and those without a reader (11 to 19 since Sprint 46) stay closed at opening.
  *          Needs the SBF build (the devnet one).
  *          Filter: `bun test tests/ -t "the formats section"`.
- * Version: 0.1.1 (Sprint 46: kinds 9 and 10 have their readers; the section set before the openings)
+ * Version: 0.1.1 (Sprint 46: kinds 9 and 10 have their readers)
  * Sprint:  44 (the question expansion's scaffold); 46
  */
 import { describe, expect, test } from "bun:test";
@@ -75,15 +75,11 @@ describe("the formats section", () => {
     expectOk(await send(w, [await I.setLimitsIx(w.admin, house)]));
     const read = await readConfig(w);
     expect([read.switches.kinds_enabled & bits, read.limits.house_kinds & bits]).toEqual([bits, bits]);
-    // With the formats section set, so the refusal is the reader's own (unset, kinds 9 to 19 stop there first).
-    expectOk(await send(w, [await I.setFormatsIx(w.admin, defaultFormats())]));
-    const expectedParamsVersion = Number((await readConfig(w)).params_version);
     const metric = setFixture(w.client, "checkin-mirror-record-devnet").address;
     // Sprint 46 built kinds 9 and 10 (./questions-clock.test.ts); 11 to 19 still wait for their readers.
     for (const kind of [P.ReaderKind.DammV2FeesAtLeast, P.ReaderKind.HubBurnedAtLeast, P.ReaderKind.CakeAnswer]) {
       const deadlineAt = now(w.client) + 7n * P.DAY;
-      const asked = { id: newId(), feedId: new Uint8Array(32), deadlineAt, maxLamports: 0n, expectedParamsVersion };
-      const args = { ...asked, ...otherKind(kind, 55n) };
+      const args = { id: newId(), feedId: new Uint8Array(32), deadlineAt, maxLamports: 0n, ...otherKind(kind, 55n) };
       const sent = await send(w, [await I25.houseOpenIx(w.team, args as I.OpenArgs, { metric })]);
       expectError(sent, "ReaderKindNotOpen");
     }
