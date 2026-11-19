@@ -5,10 +5,11 @@
  *          deadline), paid (the result, the mode: split, one-sided, or a pot nobody entered), void (the reason, its
  *          class, what returns to whoever opened). Also what the connected wallet is owed or received, and what the
  *          creator and the opener get. Every amount is the SDK's mirror of the program (math/stored.ts).
- * Version: 0.1.0
- * Sprint:  12 (site: my entries and campaign states)
+ * Version: 0.2.0 (Sprint 45: a void's class read with the campaign on the site's cluster, P-1's byte included)
+ * Sprint:  12 (site: my entries and campaign states); 45
  */
 import {
+  campaignVoidClass,
   ContestStage,
   creatorShareStatus,
   entryIfFinalized,
@@ -19,14 +20,16 @@ import {
   prizeReturnOf,
   SettleMode,
   storedVerdict,
-  voidClassOf,
   VoidReason,
   type Campaign,
   type ChainTime,
+  type Cluster,
   type CreatorShareStatus,
   type Entry,
   type PublicView,
 } from "@brot/sdk/read";
+
+import { SITE_CLUSTER } from "@/lib/config";
 
 export type Result = "YES" | "NO" | "VOID";
 
@@ -57,8 +60,17 @@ export type StateView =
       allPaid: boolean;
     };
 
-/** The page's state for `c` under the SDK's public view (computed against chain time). */
-export function pageStateOf(c: Campaign, view: PublicView, chain: ChainTime): StateView {
+/**
+ * The page's state for `c` under the SDK's public view (computed against chain time). A void's class is the program's
+ * `campaign_void_class` on the site's build (Sprint 45, P-1: a Pyth failure on a price campaign holding the byte is
+ * Brot's, so the opening fee goes back).
+ */
+export function pageStateOf(
+  c: Campaign,
+  view: PublicView,
+  chain: ChainTime,
+  cluster: Cluster = SITE_CLUSTER,
+): StateView {
   switch (view.state) {
     case "Open":
       return { kind: "open" };
@@ -90,7 +102,7 @@ export function pageStateOf(c: Campaign, view: PublicView, chain: ChainTime): St
       return {
         kind: "void",
         reason: c.voidReason,
-        house: voidClassOf(c.voidReason) === "HouseFailure",
+        house: campaignVoidClass(c, cluster) === "HouseFailure",
         empty: noEntryEver(c),
         allPaid: view.settled,
       };
@@ -120,13 +132,15 @@ export function yourPayoutOf(a: {
   settled: bigint | null;
   /** Whether the wallet ever entered (its Entry, or an `EntrySettled` found). */
   entered: boolean;
+  /** Sprint 45: the build whose void classes apply; the site's own when not named. */
+  cluster?: Cluster;
 }): YourPayout {
   const { campaign: c, state, mine } = a;
   if (a.settled !== null) return { kind: "received", amount: a.settled };
   if (!mine) return a.entered ? { kind: "settledUnread" } : { kind: "none" };
   if (state.kind === "paid" || state.kind === "void")
     return { kind: "owed", amount: entryOwed(c, mine).amount + turboOwedOrZero(c, mine) };
-  const verdict = storedVerdict(c);
+  const verdict = storedVerdict(c, a.cluster ?? SITE_CLUSTER);
   if (verdict) {
     const amount = entryIfFinalized(c, mine, verdict).amount;
     const estimate = c.entriesUntallied > 0 || mine.joinsTallied < mine.joinCount;
@@ -157,10 +171,10 @@ export type OpenerView = {
   prizeSent: boolean;
 };
 
-/** `null` before finalize: nothing is due to the creator or the opener yet. */
-export function openerViewOf(c: Campaign): OpenerView | null {
+/** `null` before finalize: nothing is due to the creator or the opener yet. The fee's class on the site's build. */
+export function openerViewOf(c: Campaign, cluster: Cluster = SITE_CLUSTER): OpenerView | null {
   if (c.settleMode === SettleMode.Unset) return null;
-  const back = prizeReturnOf(c);
+  const back = prizeReturnOf(c, cluster);
   return {
     share: creatorShareStatus(c),
     prizeBack: back.prize,

@@ -5,15 +5,16 @@
  *          the program's actual errors. Row 6 has no refusal: the fees and the share are read from the program, never
  *          typed. tests/site/open-refusals.test.ts checks every error with a row has its message here, and sends each
  *          refused case straight to the program.
- * Version: 0.5.5 (Sprint 44: the retired check-in mirror's three out; 0.5.4, Sprint 43: the pool average; 0.5.3, Sprint
+ * Version: 0.5.6 (Sprint 45: gold's and stocks' hours; 0.5.5, Sprint 44: the retired check-in mirror's three out; 0.5.4, Sprint 43: the pool average; 0.5.3, Sprint
  *          34: the tier's price, never US$500; 0.5.2, 2026-10-26: the admin refused, no limit on open campaigns; 0.5.1,
  *          Sprint 25: a team key refused; 0.5.0, Sprint 24: the tier, the duplicate question, …)
- * Sprint:  19 (site: open a campaign); the sixth kind (`DbcGraduated`); 24; 25; 34; 43 (the pool average); 44
+ * Sprint:  19 (site: open a campaign); the sixth kind (`DbcGraduated`); 24; 25; 34; 43 (the pool average); 44; 45
  */
 import type { BrotErrorName } from "@brot/sdk/read";
 
 import { DEVNET_PRICE_CADENCE } from "@/lib/pyth-cadence";
 
+import { OUTSIDE_HOURS } from "../feed-hours/copy";
 import { POOL_REFUSALS } from "./copy-refusals-pool";
 import type { Slot } from "./draft";
 
@@ -160,6 +161,8 @@ export const REFUSALS: Partial<Record<BrotErrorName, RefusalCopy>> = {
     "Deadline too soon",
     "Entries would close before the campaign opens. Pick a later deadline.",
   ),
+  // Sprint 45 (P-1c): gold and stocks inside their weekday hours (the box first says which end, hours-check.ts).
+  OutsideMarketWindow: fixed("deadline", ...OUTSIDE_HOURS),
   EpochAlreadyStarted: fixed("epoch", "Epoch started", "That epoch has already started. Pick a later one."),
   EpochAfterDeadline: fixed(
     "epoch",

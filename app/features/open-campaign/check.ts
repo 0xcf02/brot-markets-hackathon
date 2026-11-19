@@ -8,10 +8,11 @@
  *          names the draft it is for, so a click acts only on the verdict of what is on screen. Pure: the program
  *          decides, the box only mirrors it. A graduation campaign's target is its curve's threshold, never typed.
  *          Since Sprint 34: v5's own stops (check-v5.ts), the duration from the program's minimum, no team variant;
- *          since Sprint 43, a pool-average campaign's target per token in its pool's quote, and its pool's accounts.
- * Version: 0.5.0 (Sprint 43: the pool average; 0.4.1, Sprint 37b: USDC and a co-creator; 0.4.0, Sprint 34; 0.3.0,
- *          the sixth kind; 0.2.0, the Sprint 19 reviews)
- * Sprint:  19 (site: open a campaign); the sixth kind's site; 43
+ *          since Sprint 43, a pool-average campaign's target per token in its pool's quote, and its pool's accounts;
+ *          since Sprint 45, gold's and stocks' hours and the site's calendar (hours-check.ts).
+ * Version: 0.6.0 (Sprint 45: the hours; 0.5.0, Sprint 43: the pool average; 0.4.1, Sprint 37b: USDC and a co-creator;
+ *          0.4.0, Sprint 34; 0.3.0, the sixth kind; 0.2.0, the Sprint 19 reviews)
+ * Sprint:  19 (site: open a campaign); the sixth kind's site; 43; 45
  */
 import {
   SYSTEM_PROGRAM_ID,
@@ -26,10 +27,11 @@ import type { OpeningChoice } from "@brot/sdk/tx";
 
 import { KIND_NAME } from "../campaign-page/copy";
 import { curveThresholdOf } from "./account-check";
-import { earlyIssues, feedIssue, issue, missingIssue, refusalIssue, walletIssues, type Issue } from "./check-issues";
+import { earlyIssues, feedIssue, issue, missingIssue, verdictIssue, walletIssues, type Issue } from "./check-issues";
 import { KIND_WORDS } from "./copy";
 import { ISSUES } from "./copy-money";
 import { v5Issues, type Duplicate } from "./check-v5";
+import { hoursIssues } from "./hours-check";
 import { choiceOf, resolveDeadline, tierOfUsd, type Draft } from "./draft";
 import { debitOf, quoteNow, usdcQuote } from "./quote";
 import { poolUnitOf } from "./pool-check";
@@ -102,8 +104,14 @@ export async function checkBox(a: BoxInputs): Promise<BoxCheck> {
   const [duplicate, credits] = [a.duplicate ?? null, a.credits ?? null];
   const now = world.clock.unixTimestamp;
   issues.push(...v5Issues({ draft, config, wallet: a.wallet, now, tier, deadlineAt, duplicate, credits }));
+  issues.push(...hoursIssues({ cluster: FEED_CLUSTER, draft, now, deadlineAt })); // Sprint 45: gold's and stocks' hours
   const usdc = draft.currency === "usdc";
-  const quoted = tier === null ? null : usdc ? usdcQuote(config, tier) : quoteNow({ config, tier, solUsd: world.solUsd, clock: world.clock });
+  const quoted =
+    tier === null
+      ? null
+      : usdc
+        ? usdcQuote(config, tier)
+        : quoteNow({ config, tier, solUsd: world.solUsd, clock: world.clock });
   const quote = quoted?.ok ? quoted.quote : null;
   // An opening with a credit pays nothing but the rents and the network fee; a USDC one pays its units apart.
   const rents = usdc ? { ...world.rents, vault: world.rents.vault + (world.rents.tokenVault ?? 0n) } : world.rents;
@@ -137,7 +145,8 @@ export async function checkBox(a: BoxInputs): Promise<BoxCheck> {
   if (!made.ok) {
     issues.push(...earlyIssues({ config, isTeam: false, quoted, ctx }));
     for (const slot of made.missing)
-      if (!((feedRefused || (draft.kind === "average" && !poolUnit)) && slot === "target")) issues.push(missingIssue(slot, draft, priceExponent));
+      if (!((feedRefused || (draft.kind === "average" && !poolUnit)) && slot === "target"))
+        issues.push(missingIssue(slot, draft, priceExponent));
     return { ...base, issues: [...issues, ...wallet()] };
   }
   // While the slot's account is read, the mirror would read it as absent and flash a false refusal (S-3): wait.
@@ -178,18 +187,9 @@ export async function checkBox(a: BoxInputs): Promise<BoxCheck> {
     ...(curve ? { curveConfigAddress: curve.address, curveConfig: curve.account } : {}),
     ...(pool ? { poolAccounts: pool.accounts } : {}),
   });
-  if (!verdict.ok) {
-    const refused = refusalIssue(verdict.refusal.errorName, ctx);
-    // The program reads an address with no account as the System Program's, empty: say there is none, not whose it is.
-    const noAccount = refused.place === "account" && !isFeedKind(draft.kind) && a.accounts?.metric === null;
-    // The price kind's account is its feed's: a refusal of it shows by the asset, where the box has a field. A curve's
-    // target is its threshold, not typed: a refusal of it (completed, too full) is the pool's, shown by its slot.
-    const moved = draft.kind === "curve" && refused.place === "target" ? "account" : refused.place;
-    const place = isFeedKind(draft.kind) && refused.place === "account" ? "feed" : moved;
-    issues.push(
-      noAccount ? { ...refused, text: ISSUES.noAccount[0], tag: ISSUES.noAccount[1] } : { ...refused, place },
-    );
-  }
+  // The SDK's first refusal, unless the box already says it in its own words (Sprint 45: a gold or stock feed's hours).
+  if (!verdict.ok && !issues.some((i) => i.refusal === verdict.refusal.errorName))
+    issues.push(verdictIssue(verdict.refusal.errorName, ctx, draft, a.accounts?.metric === null));
   return { ...base, choice: made.choice, args, verdict, issues: [...issues, ...wallet()] };
 }
 
