@@ -1,11 +1,11 @@
 /**
- * Purpose: the ledger service's routes (Sprint 31), no cluster: served on 127.0.0.1:4241 (the lane's test port), its
+ * Purpose: the ledger service's routes (Sprint 31), no cluster: served on a free loopback port, its
  *          health names each domain file by name and the recorder's state, never a path, and answers 503 `stale` once
  *          the recorder has written no new row for 120 s (the fix round); the private price routes are off without a
  *          token, refuse a request without it or with another (401), answer the latest price and the price near a time
  *          within the config's limits the caller passes (`max_age`, `conf_bps`), refuse a bad, missing or extra
  *          parameter (400) and a write (405); no answer is a stack trace.
- * Version: 0.1.0 (the fix round)
+ * Version: 0.1.1 (a free port, 2026-11-19; 0.1.0 the fix round)
  * Sprint:  31 (the ledger service)
  */
 import { afterAll, describe, expect, test } from "bun:test";
@@ -34,9 +34,11 @@ const routes = (adminToken: string | null) =>
     recorder: () => recorder,
     adminToken,
   });
-const server = serveLedger(routes(TOKEN), { hostname: "127.0.0.1", port: 4241 });
+// Port 0: the system picks a free one, so the test never collides with a process already on the machine (it did
+// with a local helper on 4241, on the self-hosted CI runner, 2026-11-19).
+const server = serveLedger(routes(TOKEN), { hostname: "127.0.0.1", port: 0 });
 afterAll(() => server.stop(true));
-const get = (path: string, init: RequestInit = {}) => fetch(`http://127.0.0.1:4241${path}`, init);
+const get = (path: string, init: RequestInit = {}) => fetch(`http://127.0.0.1:${server.port}${path}`, init);
 const bearer = (token: string) => ({ headers: { authorization: `Bearer ${token}` } });
 const at = (query: string) => get(`/internal/v1/prices/at?${query}`, bearer(TOKEN));
 
