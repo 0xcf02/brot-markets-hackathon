@@ -3,17 +3,17 @@
  *          sections 5.1, 5.4, 5.9, 5.11 and 5.12) for the preview: from the arguments, the config, the chain's clock
  *          and the accounts the opening reads, the first refusal the program would return, in its order, with its
  *          error and row; or what the opening will store and charge. The program decides (A-10).
- * Version: 0.4.1 (Sprint 44: the cluster by `clusterFromName`; 0.4.0, Sprint 37b: V1's currency and co-creator; 0.3.1,
- *          2026-10-26: the admin refused; 0.3.0, Sprint 25: a team key refused, and `Tier.None`; 0.2.0, Sprint 24)
- * Sprint:  05 (SDK); 24; 25; 37b; 44
+ * Version: 0.5.0 (Sprint 45: P-1c's window, ./open-schedule.ts; 0.4.1, Sprint 44: the cluster by `clusterFromName`;
+ *          0.4.0, Sprint 37b: V1's currency and co-creator; 0.3.1, 2026-10-26: the admin refused; 0.3.0, Sprint 25)
+ * Sprint:  05 (SDK); 24; 25; 37b; 44; 45
  *
  * Order, as programs/brot-markets/src/instructions/campaigns/open_campaign.rs runs it: the argument sizes (row 9);
  * row 1's byte; the canonical arguments and the feed list; the tier byte and the currency byte; the config: no team
  * key (a team key opens only house campaigns), not the admin, row 8's pause, the kind's switch; a paid tier the table
  * offers; the terms the creator saw; V1's co-creator and currency; row 5 from the schedule, entries closing after
- * now; rows 2 to 4 in the kind's reader; row 7, the SOL/USD price (none for USDC), the payment and the minimum
- * entry; row 10, the new campaign and vault; the question marker. tests/sdk/validate-open-*.test.ts feed the program's
- * own refused cases to both, the slot and data-format ones aside (the SDK's builders cannot produce them).
+ * now, gold and equities inside their weekday window (Sprint 45, the devnet build's); rows 2 to 4 in the kind's
+ * reader; row 7, the SOL/USD price (none for USDC), the payment and the minimum entry; row 10, the new campaign and
+ * vault; the question marker. tests/sdk/validate-open-*.test.ts feed the program's own refused cases to both.
  */
 import { BrotRefusal, isRefusal, refuse } from "../errors";
 import {
@@ -30,7 +30,7 @@ import { isTeamKey, tierTerms, type GlobalConfig } from "../accounts";
 import { questionAddress, sponsoredPriceAddress } from "../pdas";
 import { MAINNET_EPOCH_SCHEDULE, type EpochSchedule } from "../chain/epoch";
 import { questionKey } from "../math/question";
-import { checkDuration, entriesCloseAt, reviewWindowSecs } from "../math/schedule";
+import { checkOpeningTime } from "./open-schedule";
 import {
   chargeAt,
   minEntryLamports,
@@ -126,11 +126,7 @@ async function check(input: OpenCampaignCheckInput): Promise<Extract<OpenCampaig
   requireTierOffered(tier, config.tiers.count);
   if (args.expectedParamsVersion !== config.paramsVersion) refuse("CreationParamsChanged");
   checkV1Opening(config, input.signer, args, currency, input.coCreatorSigns);
-  const now = clock.unixTimestamp;
-  checkDuration(now, args.deadlineAt, config.schedule);
-  const closeAt = entriesCloseAt(now, args.deadlineAt, config.schedule);
-  if (closeAt <= now) refuse("ScheduleOutOfRange");
-  const review = reviewWindowSecs(now, args.deadlineAt, config.schedule);
+  const { closeAt, review } = checkOpeningTime(cluster, kind, args, config.schedule, clock.unixTimestamp);
   const priceExponent = validateKind({
     kind,
     metric: input.metric ?? absent(input.metricAddress),
