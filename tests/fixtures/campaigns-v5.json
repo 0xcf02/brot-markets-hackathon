@@ -1,11 +1,11 @@
 {
-  "capturedAt": "2026-11-18T13:31:49.863Z",
+  "capturedAt": "2026-11-19T19:09:48.255Z",
   "cluster": "devnet",
   "rpc": "public",
-  "slot": 523645911,
+  "slot": 524091817,
   "clock": {
-    "slot": "523645912",
-    "unixTimestamp": "1795008708"
+    "slot": "524091820",
+    "unixTimestamp": "1795115387"
   },
   "program": {
     "id": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
@@ -72,7 +72,7 @@
     "2qqfb42aNyoUHLfKLmSCXL8QQ2jZHk8PMDA9LTpimvGt": {
       "role": "vault",
       "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
-      "lamports": "8799968639",
+      "lamports": "8999968639",
       "executable": false,
       "length": 0,
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
@@ -123,7 +123,7 @@
       "lamports": "5852160",
       "executable": false,
       "length": 1024,
-      "sha256": "169fcd578a93d1af8bccf321e5e44a670e0ea483ce43754dae0d2b090370a7c9"
+      "sha256": "25528c6c9c538e469c4b5ff44ec384bfe1b27dc082c473196468ff41ab54c9d0"
     },
     "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU": {
       "role": "mint",
@@ -131,7 +131,15 @@
       "lamports": "492025905289",
       "executable": false,
       "length": 82,
-      "sha256": "69774dfbbdea04755f32a041e946b8dc22a3693736d9bc3078f5c16de5209273"
+      "sha256": "e242e5ea65fe0f2753130bd33e64eb0dc4e0e29638ee43307b675aaa787e1b2a"
+    },
+    "5juo1Yjps1ZBuFHQpgr6DsxrmP4pATaqod7WACdFHjRX": {
+      "role": "join",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "1463040",
+      "executable": false,
+      "length": 160,
+      "sha256": "88af3b7f958fa9a475cb44ead732dfee087a9102be12c9c5bb8c334ac9f6f320"
     },
     "5rDXSaTWFhX7C1cNbjdxzEdsMWTLso8JnDWjqLitWh9o": {
       "role": "vault",
@@ -219,7 +227,7 @@
       "lamports": "1823520",
       "executable": false,
       "length": 134,
-      "sha256": "2c28e2c65142dea4132026ae17fb9682e756ff67a917b4a6d51b0ae5bbe848ee"
+      "sha256": "28038c5f2cdb695b347eda304502a784f0cfcae9bd64d33108aa05d2f732381c"
     },
     "7jjjsvWCxDN8seCrumREZBJfz7YNzfvAxbnxz9Sq4rVY": {
       "role": "entry",
@@ -243,7 +251,7 @@
       "lamports": "1823520",
       "executable": false,
       "length": 134,
-      "sha256": "2a8f2c55e83ec621d05d0fa939231edd000b89863e38546266449e82d3b42111"
+      "sha256": "b862143d597941edaa02a1921e6ab2c9212f4e39a4d83e50395aa0d8fdc529bb"
     },
     "7SPq66M6U5YhDVKXvBM3cU5E2FaGFPQWKXPKhCZNAAwF": {
       "role": "entry",
@@ -403,7 +411,7 @@
       "lamports": "1823520",
       "executable": false,
       "length": 134,
-      "sha256": "6ac11d74dcefe42adb7b7abab3a674d7abca102a0178165c3ffa076386232f0d"
+      "sha256": "7b67de6f4fc64dbd95584ccfab54af0dd1f5cb450abdc1e64a123508338ccbf0"
     },
     "At8FmityhyiC2x22bEG6rwgwwRiearBwPsoQRuWKbeb7": {
       "role": "entry",
@@ -412,6 +420,14 @@
       "executable": false,
       "length": 192,
       "sha256": "e5148c4e861f58c6aa0c3c33b9eef8bae9458c44430847093f1c8f14c5ac5e87"
+    },
+    "B1DGCiuGhEAGbehYYNfDX3LvvRqwjDsQHu7SzyFaEhwY": {
+      "role": "entry",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "1625600",
+      "executable": false,
+      "length": 192,
+      "sha256": "76b1e384fa1af9c0284fb54dc7b34b0d4550d848f345ce8d20beadc9fa2da2ca"
     },
     "B6AZk8KQJQXmfsfQg5aWh5SoFWgkwAfn4vgnsxoRjwFn": {
       "role": "credits",
@@ -433,6 +449,14 @@
       "role": "vault",
       "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
       "lamports": "21043040",
+      "executable": false,
+      "length": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "C3e58QbYxmVtRB2SEJSEmbswbrcSF7ptLyxFecrXJd8q": {
+      "role": "baker",
+      "owner": "11111111111111111111111111111111",
+      "lamports": "9795288320",
       "executable": false,
       "length": 0,
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
@@ -653,6 +677,14 @@
       "length": 538341,
       "sha256": "7192fdee594b15c48bff7e860cd63027fbce81f9cd7cca1107f3bfff06e4bfdf"
     },
+    "HAjwxUJVNjM4PQ5R2Ceb1xkWLcfX2fQ55sX2VeWGQ5q4": {
+      "role": "join",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "1463040",
+      "executable": false,
+      "length": 160,
+      "sha256": "51ef4ec232f65e4923fb2663b07d2f619684166df609ae86d012435915829bff"
+    },
     "HDrxmYRP1KR31D3TU7XvKGVBiuYfBiWe3xhTpzk4CaK5": {
       "role": "entry",
       "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
@@ -723,7 +755,7 @@
       "lamports": "1169280",
       "executable": false,
       "length": 40,
-      "sha256": "494dc0997a15c8b9adf16e2fb6c2a36afbb89fdda911d8cea53cbfc543f6ff12"
+      "sha256": "a91dcc8611d6be3fc291950e6fd0ec1080db202437adb7911e91132473be927d"
     },
     "SysvarRent111111111111111111111111111111111": {
       "role": "rent",
