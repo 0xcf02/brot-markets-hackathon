@@ -6,14 +6,16 @@
  *          header or a parameter.
  *          Since Sprint 37 (lane s37c's fix round), refuses to start when `RELAY_USDC_MINTS` names a mint its upstream's
  *          cluster does not allow (config.ts `mintsProblem`: Circle's USDC only on mainnet).
- * Version: 0.2.1 (Sprint 37 lane s37c: the mints against the cluster; 0.2.0, the Sprint 08 legal review, R1: the sweep)
- * Sprint:  08 (indexer, API, relay and points); 37 (lane s37c)
+ *          Since 2026-11-17, each client's and network's daily caps (daily-caps.ts), renewed at UTC midnight by the sweep.
+ * Version: 0.3.0 (2026-11-17: the daily caps; 0.2.1, Sprint 37 lane s37c: the mints against the cluster)
+ * Sprint:  08 (indexer, API, relay and points); 37 (lane s37c); security hardening, 2026-11-17
  *
  * Run: RELAY_UPSTREAM_URL=... bun services/rpc/src/main.ts
  */
 import { programDataAddress } from "@brot/sdk/read";
 
 import { loadRelayConfig, mintsProblem } from "./config";
+import { createDailyCaps } from "./daily-caps";
 import { createBudget, createCache, createLimiter } from "./limits";
 import { createListGate } from "./list-gate";
 import { createRelay, type Upstream } from "./relay";
@@ -51,6 +53,7 @@ const limiter = createLimiter({ ratePerSecond: config.ratePerSecond, burst: conf
 const area = createLimiter({ ratePerSecond: config.ratePerSecond * 8, burst: config.burst * 8, now });
 const cache = createCache(now);
 const lists = createListGate(now);
+const caps = createDailyCaps({ caps: config.dailyCaps, now });
 const relay = createRelay({
   config,
   programData: (await programDataAddress()).toString(),
@@ -58,6 +61,7 @@ const relay = createRelay({
   limiter,
   area,
   budget,
+  caps,
   cache,
   lists,
   count: (outcome) => counts.set(outcome, (counts.get(outcome) ?? 0) + 1),
@@ -88,6 +92,7 @@ setInterval(() => {
   area.sweep();
   lists.sweep();
   cache.sweep();
+  caps.sweep();
 }, 10_000);
 
 setInterval(() => {

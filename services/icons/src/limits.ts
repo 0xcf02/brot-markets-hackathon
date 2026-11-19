@@ -5,10 +5,13 @@
  *          or IPv4 /24 cannot spread over many client keys. The client and its network are the read API's opaque keys
  *          (`x-brot-client` and `x-brot-network`, salted HMACs of the address and of its /24 or /48,
  *          services/api/src/client-key.ts), counted in memory for the current minute and dropped with it, never
- *          written; a request without them counts in one shared bucket, and so does a new key once 10,000 are counted
- *          in a minute. Over a limit the caller answers with no icon. Pure, with the clock passed in.
- * Version: 0.2.0 (the security review: the network's own limit; 0.1.0, the limits)
- * Sprint:  43 (the token beside its ticker)
+ *          written; a new key counts in one shared bucket once 10,000 are counted in a minute. Since the hardening of
+ *          2026-11-17 a request without a key (the read API trusts no client for it: a loopback caller without the
+ *          tunnel's header) counts in the global limits alone: before, it counted in one shared bucket of six a minute,
+ *          and since every public visitor came that way, one loop over uncached mints starved every visitor's icons.
+ *          Over a limit the caller answers with no icon. Pure, with the clock passed in.
+ * Version: 0.3.0 (2026-11-17: no per-client bucket without a key; 0.2.0, the security review: the network's own limit)
+ * Sprint:  43 (the token beside its ticker); security hardening, 2026-11-17
  */
 
 export type LimitSettings = {
@@ -37,14 +40,16 @@ export type Client = { key: string | null; network: string | null };
 export type Release = () => void;
 export type Limiter = { start(kind: FetchKind, client: Client | null): Release | null; running(): number };
 
-/** A per-minute count by key, a full table sending new keys to the shared bucket. */
+/** A per-minute count by key, a full table sending new keys to the shared bucket; no key is not counted here. */
 function bucket(limit: number, maxKeys: number) {
   let counts = new Map<string, number>();
-  const keyOf = (key: string | null) => (key !== null && (counts.has(key) || counts.size < maxKeys) ? key : SHARED);
+  const keyOf = (key: string) => (counts.has(key) || counts.size < maxKeys ? key : SHARED);
   return {
     reset: () => (counts = new Map()),
-    can: (key: string | null) => (counts.get(keyOf(key)) ?? 0) < limit,
-    take: (key: string | null) => counts.set(keyOf(key), (counts.get(keyOf(key)) ?? 0) + 1),
+    can: (key: string | null) => key === null || (counts.get(keyOf(key)) ?? 0) < limit,
+    take: (key: string | null) => {
+      if (key !== null) counts.set(keyOf(key), (counts.get(keyOf(key)) ?? 0) + 1);
+    },
   };
 }
 
