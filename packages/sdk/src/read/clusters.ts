@@ -5,10 +5,12 @@
  *          each cluster names here the kinds its enum knows, the kinds a reader of its build opens, its kind mask, its
  *          instructions, its account tags, its events, its void reasons and config changes, its error codes and whether
  *          it has the expansion's enums. Kind 6, the retired check-in mirror, is known to both builds and read by
- *          neither: it decodes and never opens. Kinds 9 to 19 are known to the devnet build and read by no reader yet.
- * Version: 0.2.0 (Sprint 44's fix round: one mapper that refuses an unknown name; "known" and "read" kinds apart;
- *          the error blocks by range; instructions by name)
- * Sprint:  44 (the question expansion's scaffold, lane qw; the red team's L-7 and the diff audit's I-4 on lane qp)
+ *          neither: it decodes and never opens. Kinds 9 to 19 are known to the devnet build; since Sprint 46 its readers
+ *          open kinds 9 and 10, and 11 to 19 wait for theirs.
+ * Version: 0.2.1 (Sprint 46, lane qp's shared commit: the devnet build reads kinds 9 and 10; 0.2.0, Sprint 44's fix
+ *          round: one mapper that refuses an unknown name; "known" and "read" kinds apart; the error blocks by range;
+ *          instructions by name)
+ * Sprint:  44 (the question expansion's scaffold, lane qw; the red team's L-7 and the diff audit's I-4 on lane qp); 46
  *
  * A client picks its cluster from its own configuration (the site's `NEXT_PUBLIC_CLUSTER`, a service's cluster
  * setting), never from the RPC's answers, through the one mapper, `clusterFromName`. tests/sdk/clusters.test.ts holds
@@ -79,7 +81,15 @@ const READ_EVERYWHERE = [K.PriceTouch, K.SupplyAtMost, K.DammV2LockedAtLeast, K.
 
 const DEVNET: ClusterList = {
   knownKinds: KINDS,
-  readerKinds: [...READ_EVERYWHERE, K.DbcGraduated, K.PoolPriceAverage, K.PriceAtClose],
+  readerKinds: [
+    ...READ_EVERYWHERE,
+    K.DbcGraduated,
+    K.PoolPriceAverage,
+    K.PriceAtClose,
+    // Sprint 46: the Clock and the stake share (readers/expansion.rs).
+    K.ClockAtLeast,
+    K.StakeShareAtLeast,
+  ],
   kindBits: QUESTION_CONSTANTS.KNOWN_KIND_BITS,
   instructions: INSTRUCTIONS,
   accountTags: TAGS,

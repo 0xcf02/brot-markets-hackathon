@@ -5,8 +5,9 @@
  *          from the bytes; nothing promised while no instruction reads the section; the section built from the stored
  *          one, never from defaults it would reset. An opening of a kind no reader of the cluster opens, a kind mask with a
  *          bit the cluster refuses and a signed `ExponentChanged` are untrusted. Needs no binary.
- * Version: 0.2.0 (the fix round: the words without promises, the stored section, the openings, masks and reason 9)
- * Sprint:  44 (lane qw)
+ * Version: 0.2.1 (Sprint 46, lane qp's shared commit: kind 9 has a reader on devnet; 0.2.0, the fix round: the words
+ *          without promises, the stored section, the openings, masks and reason 9)
+ * Sprint:  44 (lane qw); 46
  */
 import { describe, expect, test } from "bun:test";
 import { generateKeyPairSigner, type Instruction } from "@solana/kit";
@@ -128,16 +129,19 @@ describe("what the summary refuses by the cluster's list", () => {
     return T.buildOpenCampaign({ creator, args: full, metricAccount });
   };
 
-  test("an opening of a kind no reader opens: kind 6 retired, kinds 9 to 19, kind 8 on mainnet", async () => {
+  test("an opening of a kind no reader opens: kind 6 retired, kinds 11 to 19, kind 8 on mainnet", async () => {
     const retired = one(await opening(R.ReaderKind.CheckinMirror));
     expect([retired.trusted, retired.text]).toEqual([
       false,
       expect.stringContaining("CheckinMirror (kind 6) is retired"),
     ]);
+    // Sprint 46: kinds 9 and 10 have their readers on devnet, so kind 11 stands for the kinds still without one.
     for (const options of [devnet, mainnet, {}]) {
-      const clock = one(await opening(R.ReaderKind.ClockAtLeast), options);
-      expect([clock.trusted, clock.text]).toEqual([false, expect.stringContaining("opens ClockAtLeast (kind 9)")]);
+      const fees = one(await opening(R.ReaderKind.DammV2FeesAtLeast), options);
+      expect([fees.trusted, fees.text]).toEqual([false, expect.stringContaining("opens DammV2FeesAtLeast (kind 11)")]);
     }
+    const clock = one(await opening(R.ReaderKind.ClockAtLeast), mainnet);
+    expect([clock.trusted, clock.text]).toEqual([false, expect.stringContaining("opens ClockAtLeast (kind 9)")]);
     const close = await opening(R.ReaderKind.PriceAtClose);
     expect(one(close, mainnet).text).toContain("no reader of the mainnet build opens PriceAtClose");
     for (const options of [devnet, {}]) expect(one(close, options).text).not.toContain("no reader of");
@@ -145,13 +149,13 @@ describe("what the summary refuses by the cluster's list", () => {
 
   test("a kind mask with a bit the cluster refuses, and a signed ExponentChanged, are untrusted", async () => {
     const admin = await generateKeyPairSigner();
-    const nine = await T.buildSetSwitches({ admin, switches: { kindsEnabled: 1 | (1 << 9), featuresEnabled: 0 } });
-    expect(one(nine, mainnet).text).toContain("the kind mask sets bits 512");
-    expect(one(nine, {}).trusted).toBe(false);
-    const onDevnet = one(nine, devnet);
+    const eleven = await T.buildSetSwitches({ admin, switches: { kindsEnabled: 1 | (1 << 11), featuresEnabled: 0 } });
+    expect(one(eleven, mainnet).text).toContain("the kind mask sets bits 2048");
+    expect(one(eleven, {}).trusted).toBe(false);
+    const onDevnet = one(eleven, devnet);
     expect([onDevnet.trusted, onDevnet.text]).toEqual([
       true,
-      expect.stringContaining("ClockAtLeast (no reader in this"),
+      expect.stringContaining("DammV2FeesAtLeast (no reader in this"),
     ]);
     const void9 = await T.buildTeamVoidCampaign({
       teamMember: admin,
@@ -169,7 +173,7 @@ describe("the kind masks' words since the builds differ", () => {
     const kinds = (1 << 0) | (1 << 6) | (1 << 9) | (1 << 19);
     const ix = await T.buildSetSwitches({ admin, switches: { kindsEnabled: kinds, featuresEnabled: 0 } });
     expect(one(ix).text).toContain(
-      "PriceTouch, CheckinMirror (retired: no build opens it), ClockAtLeast (no reader in this build yet: it does not open), CakeAnswer (no reader in this build yet: it does not open)",
+      "PriceTouch, CheckinMirror (retired: no build opens it), ClockAtLeast, CakeAnswer (no reader in this build yet: it does not open)",
     );
     const twenty = await T.buildSetSwitches({ admin, switches: { kindsEnabled: 1 << 20, featuresEnabled: 0 } });
     for (const options of [devnet, mainnet])

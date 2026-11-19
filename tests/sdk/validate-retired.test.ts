@@ -5,8 +5,9 @@
  *          program refuses them, switched off and with their bits on; row 1 by the cluster's list (a mainnet client
  *          names kind 9 unknown); the join lock refusing them as the program's does; and no opening input for kind 6.
  *          The parity cases need the SBF build.
- * Version: 0.2.0 (the fix round: a kind 6 campaign and its opening event decode from the layout)
- * Sprint:  44 (lane qw)
+ * Version: 0.2.1 (Sprint 46, lane qp's shared commit: with their bits on, only the kinds still without a reader;
+ *          0.2.0, the fix round: a kind 6 campaign and its opening event decode from the layout)
+ * Sprint:  44 (lane qw); 46
  */
 import { describe, expect, test } from "bun:test";
 
@@ -27,6 +28,8 @@ import { expectParity, sdkVerdict } from "./open-parity";
 
 const RETIRED = R.ReaderKind.CheckinMirror;
 const EXPANSION = [9, 10, 13, 18, 19];
+/** Sprint 46: kinds 9 and 10 have their readers on the devnet build (their SDK mirror is lane qw's next pass). */
+const NO_READER = [13, 18, 19];
 const bitsOf = (kinds: number[]) => kinds.reduce((mask, kind) => mask | (1 << kind), 0);
 
 describe("the retired kind and the devnet build's new kinds in the validation mirrors", () => {
@@ -41,11 +44,11 @@ describe("the retired kind and the devnet build's new kinds in the validation mi
     const w = await openingWorld();
     const switches = {
       ...DEFAULT_SWITCHES,
-      kinds_enabled: DEFAULT_SWITCHES.kinds_enabled | bitsOf([RETIRED, ...EXPANSION]),
+      kinds_enabled: DEFAULT_SWITCHES.kinds_enabled | bitsOf([RETIRED, ...NO_READER]),
     };
     expectOk(await send(w, [await I.setSwitchesIx(w.admin, switches)]));
     const record = setFixture(w.client, "checkin-mirror-record-devnet").address;
-    for (const kind of [RETIRED, ...EXPANSION])
+    for (const kind of [RETIRED, ...NO_READER])
       await expectParity(w, w.creator, "ReaderKindNotOpen", otherKind(kind, 55n), { metric: record });
     // A byte past the devnet build's twenty kinds is unknown at row 1.
     await expectParity(w, w.creator, "UnknownReaderKind", otherKind(20, 55n), { metric: record });
