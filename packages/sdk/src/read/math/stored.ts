@@ -5,23 +5,26 @@
  *          finalized now on a given verdict (the snapshot's own input). Mirrors pot_rule in
  *          settlement/settle_entry.rs, opener_return and prize_return in settlement/collect_fee/amount.rs, the
  *          due check of settlement/settle_creator_share.rs, and input_of in settlement/snapshot.rs.
- * Version: 0.1.5 (Sprint 43: the pool-price kind's two automatic voids; 0.1.4, Sprint 35's fix round: a
- *          house-failure void returns the opening fee with no entry too; 0.1.3,
- *          Sprint 26: the added prizes' pot parts in the snapshot's input; 0.1.2, Sprint 27: an entry's
- *          voucher principal, which a refund sends to the fee vault; 0.1.1, Sprint 25: a house campaign's share
- *          computed like any other, and never its creator's)
- * Sprint:  12 (site: my entries and campaign states); 25; 26; 27; 43
+ * Version: 0.1.6 (Sprint 45: a void's class read with the campaign, P-1's byte included; 0.1.5, Sprint 43: the
+ *          pool-price kind's two automatic voids; 0.1.4, Sprint 35's fix round: a house-failure void returns the
+ *          opening fee with no entry too; 0.1.3, Sprint 26: the added prizes' pot parts in the snapshot's input; 0.1.2,
+ *          Sprint 27: an entry's voucher principal, which a refund sends to the fee vault; 0.1.1, Sprint 25: a house
+ *          campaign's share computed like any other, and never its creator's)
+ * Sprint:  12 (site: my entries and campaign states); 25; 26; 27; 43; 45
  *
  * Nothing here decides money: the program does. These functions say on screen what it will do, from the same
- * stored fields, and tests/sdk/stored.test.ts checks each against the program's own payouts in LiteSVM.
+ * stored fields, and tests/sdk/stored.test.ts checks each against the program's own payouts in LiteSVM. A void's
+ * class is `campaign_void_class`'s (./campaign-void.ts) on the build of the `cluster` a caller names, devnet's when it
+ * names none (the mainnet build never writes P-1's byte, so that reading is the mainnet build's answer too).
  */
 import type { Campaign, Entry } from "../../idl/generated/accounts";
 import { Origin, Outcome, SettleMode, Side, VoidReason } from "../../idl/generated/types";
+import type { Cluster } from "../clusters";
 import { refuse } from "../errors";
+import { campaignVoidClass } from "./campaign-void";
 import { toU64 } from "./integers";
 import { entryPayout, type EntryAmounts, type EntryPayout, type PotRule } from "./settle";
 import { snapshot, type Snapshot, type Verdict } from "./snapshot";
-import { voidClassOf } from "./void";
 
 /** `first_baker` before the first join: the zero address. */
 const NO_BAKER = "11111111111111111111111111111111";
@@ -58,11 +61,12 @@ export const entryOwed = (c: Campaign, entry: Entry): EntryPayout =>
   entryPayout(potRuleOf(c), amountsOf(entry), entry.isFirst);
 
 /** What `settle_prize` returns to whoever opened (`prize_return`): nothing in a `Split`, whose prize is inside the
- * winners' pot; otherwise the prize, and the opening fee too on a house-failure void, entries or none (Sprint 35). */
-export function prizeReturnOf(c: Campaign): { prize: bigint; openingFee: bigint } {
+ * winners' pot; otherwise the prize, and the opening fee too on a house-failure void, entries or none (Sprint 35), the
+ * class read with the campaign (Sprint 45: `opener_return`'s gated call of `campaign_void_class`). */
+export function prizeReturnOf(c: Campaign, cluster?: Cluster): { prize: bigint; openingFee: bigint } {
   if (c.settleMode === SettleMode.Unset) refuse("NotFinalized");
   if (c.settleMode === SettleMode.Split) return { prize: 0n, openingFee: 0n };
-  const houseVoid = c.settleMode === SettleMode.Refund && voidClassOf(c.voidReason) === "HouseFailure";
+  const houseVoid = c.settleMode === SettleMode.Refund && campaignVoidClass(c, cluster) === "HouseFailure";
   return { prize: c.prizeLamports, openingFee: houseVoid ? c.openingFeeLamports : 0n };
 }
 
@@ -87,15 +91,15 @@ export function creatorShareStatus(c: Campaign): CreatorShareStatus {
   return { status: "paid", amount: c.creatorShare };
 }
 
-/** The verdict a stored outcome gives the snapshot (`verdict`); `null` while unresolved. */
-export function storedVerdict(c: Campaign): Verdict | null {
+/** The verdict a stored outcome gives the snapshot (`verdict`, its class `snapshot_class`'s); `null` while unresolved. */
+export function storedVerdict(c: Campaign, cluster?: Cluster): Verdict | null {
   switch (c.outcome) {
     case Outcome.Yes:
       return { kind: "Yes" };
     case Outcome.No:
       return { kind: "No" };
     case Outcome.Void: {
-      const voidClass = voidClassOf(c.voidReason);
+      const voidClass = campaignVoidClass(c, cluster);
       return voidClass ? { kind: "Void", voidClass } : null;
     }
     default:

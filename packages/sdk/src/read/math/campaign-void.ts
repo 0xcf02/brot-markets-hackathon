@@ -1,0 +1,52 @@
+/**
+ * Purpose: P-1's byte and the class of a stored void read with the campaign that holds it (QUESTION-FORMATS-SPEC 1.0.2
+ *          section 7.10, "Where the byte is read"). Mirrors programs/brot-markets/src/state/campaign/question_reserve.rs
+ *          (`price_failure_house`: the first byte of `Campaign`'s 259-byte reserve, offset 765, read as on only at 1)
+ *          and state/campaign/void_class.rs (`is_pyth_failure`, `campaign_void_class`): on a campaign whose opening
+ *          copied P-1's switch at 1, a Pyth failure is a house failure, `StaleFeed` on kinds 0 and 8 and
+ *          `UnreadableAccount` on kind 0, so Brot's opening fee goes back; any other reason, and a campaign holding 0,
+ *          keeps `VoidClass::of` (./void.ts).
+ * Version: 0.1.0
+ * Sprint:  45 (lane qw: P-1 in the SDK [FD 2026-10-26; FD 2026-11-17, page 4 option 2])
+ *
+ * Per cluster, as the program's `cfg` lines build it (../clusters.ts, `readsPriceFailureByte`): the devnet build
+ * compiles both files under `question-formats`; the mainnet build compiles neither, so it classes by the reason alone
+ * and never reads the byte. No mainnet-build instruction writes offset 765 (the reserve is zeroed at creation and only
+ * P-1's copy writes it), so a caller that names no cluster reads it as the devnet build does, which is the mainnet
+ * build's answer there too. tests/sdk/contract-p1.test.ts holds each line to the program's source.
+ */
+import type { Campaign } from "../../idl/generated/accounts";
+import { ReaderKind, VoidReason } from "../../idl/generated/types";
+import { CLUSTERS, type Cluster } from "../clusters";
+import { voidClassOf, type VoidClass } from "./void";
+
+/** Where P-1's byte lies in the 1,024-byte account: the first byte of the reserve (`PRICE_FAILURE_HOUSE_OFFSET`). */
+export const PRICE_FAILURE_HOUSE_OFFSET = 765;
+
+/** What the class reads of a campaign: its kind, its stored reason and its reserve. */
+export type VoidClassInput = Pick<Campaign, "kind" | "voidReason" | "reserved">;
+
+/** P-1: a Pyth failure is a house failure on this campaign (its opening copied the switch at 1), where the build reads it. */
+export const priceFailureHouse = (c: Pick<Campaign, "reserved">, cluster: Cluster = "devnet"): boolean =>
+  CLUSTERS[cluster].readsPriceFailureByte && c.reserved[0] === 1;
+
+/**
+ * Whether `reason` is Pyth's failure on a campaign of `kind` (`is_pyth_failure`): Pyth's sponsored account stale at the
+ * deadline (`StaleFeed`, kinds 0 and 8), and on kind 0 that account unreadable or carrying another exponent
+ * (`UnreadableAccount`); kind 8 records no `UnreadableAccount`.
+ */
+export function isPythFailure(kind: number, reason: VoidReason): boolean {
+  if (kind === ReaderKind.PriceTouch) return reason === VoidReason.StaleFeed || reason === VoidReason.UnreadableAccount;
+  if (kind === ReaderKind.PriceAtClose) return reason === VoidReason.StaleFeed;
+  return false;
+}
+
+/**
+ * The class of the campaign's stored void reason (`campaign_void_class`); `null` for `None`, which is not a void. A
+ * campaign holding 1 turns a Pyth failure into a house failure (P-1); any other reason, or a campaign holding 0, is
+ * `voidClassOf`'s, which throws on a reason no variant names, as the program's `try_from` refuses it.
+ */
+export function campaignVoidClass(c: VoidClassInput, cluster: Cluster = "devnet"): VoidClass | null {
+  if (priceFailureHouse(c, cluster) && isPythFailure(c.kind, c.voidReason)) return "HouseFailure";
+  return voidClassOf(c.voidReason);
+}
