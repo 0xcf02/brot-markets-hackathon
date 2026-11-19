@@ -2,9 +2,9 @@
  * Purpose: a LiteSVM world for the program's tests: the binary loaded, the clock set next to the
  *          captured Pyth prices, the upgrade authority recorded, funded wallets, and one `send`
  *          that returns the custom error code and the decoded events.
- * Version: 0.0.3
+ * Version: 0.0.4 (Sprint 45's fix round: other bytes, recorded, inside `withProgram`, ./setup-program.ts)
  * Sprint:  02 (pot core on Pinocchio); Sprint 03 lets a test set a price's posted slot; Sprint 05
- *          decodes the events through the SDK (tests/brot/sent-events.ts)
+ *          decodes the events through the SDK (tests/brot/sent-events.ts); 45
  */
 import { readFileSync } from "node:fs";
 
@@ -30,6 +30,7 @@ import { generatedSigner } from "@solana/kit-plugin-signer";
 import { BrotError, type BrotErrorName } from "./errors";
 import * as P from "./program";
 import { sentEvents, type Event } from "./sent-events";
+import { loadOverride } from "./setup-program";
 
 /** Unix time the captured SOL/USD and BTC/USD devnet accounts were published (fixture index). */
 export const FIXTURE_PUBLISH_TIME = 1_791_216_173n;
@@ -42,7 +43,7 @@ export type World = { client: Client; upgradeAuthority: KeyPairSigner };
 
 export async function createWorld(): Promise<World> {
   const client = await makeClient();
-  client.svm.addProgramFromFile(P.PROGRAM_ID, P.PROGRAM_SO);
+  if (!loadOverride(client)) client.svm.addProgramFromFile(P.PROGRAM_ID, P.PROGRAM_SO);
   client.svm.warpToSlot(1n);
   setTime(client, START_TIME);
   client.svm.airdrop(client.payer.address, lamports(1_000n * P.SOL));
