@@ -3,14 +3,15 @@
  *          size, in the Sprint 03 "Measurements" table's shape (T3). Runs in LiteSVM against
  *          target/deploy/brot_markets.so, so it needs the built binary (integration, not now).
  * Usage:   bun scripts/measure-cu.ts
- * Version: 0.0.1
- * Sprint:  04 (lane F)
+ * Version: 0.0.2 (Sprint 46: `resolve_campaign` of kinds 9 and 10 on every path, QUESTION-FORMATS-SPEC section 13)
+ * Sprint:  04 (lane F); 46
  */
 import { statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { PROGRAM_SO } from "../tests/brot/program";
+import { RESOLVES } from "../tests/brot/questions-clock-cu";
 import { send } from "../tests/brot/setup";
 import { BASELINES } from "../tests/brot/slot-matrix-fixtures";
 
@@ -20,10 +21,12 @@ const snake = (name: string) => name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLo
 const bytes = statSync(join(ROOT, PROGRAM_SO)).size;
 
 const rows: string[] = ["| Instruction (LiteSVM, integrated binary) | Compute units | Binary size |", "|---|---|---|"];
-for (const [name, make] of Object.entries(BASELINES)) {
+// Sprint 46: kinds 9 and 10's resolutions, against section 13's 60,000 CU (tests/brot/questions-clock-cu.ts).
+for (const [name, make] of [...Object.entries(BASELINES), ...Object.entries(RESOLVES)]) {
   const { w, ix } = await make();
   const sent = await send(w, [ix]);
   const cu = sent.ok ? sent.computeUnits.toLocaleString("en-US") : `refused (${sent.error})`;
-  rows.push(`| \`${snake(name)}\` | ${cu} | ${bytes.toLocaleString("en-US")} bytes |`);
+  const label = name.startsWith("resolve_campaign (") ? name : snake(name);
+  rows.push(`| \`${label}\` | ${cu} | ${bytes.toLocaleString("en-US")} bytes |`);
 }
 console.log(rows.join("\n"));

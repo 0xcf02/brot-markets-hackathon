@@ -4,14 +4,24 @@
  *          A case over the limit and not named fails; a named case that now fits fails, so its name comes off the
  *          list. Each counter subject costs 33 bytes (its key and its index), operators cost nothing (fixed-width
  *          arguments), and a level format's four live prices cost what four counters do.
- * Version: 0.1.0
- * Sprint:  44 (the fix round; it replaces scripts/measure-tx-size.ts). Needs no binary. BROT_PRINT_SIZES=1 prints the
- *          table the session log carries.
+ * Version: 0.1.1 (Sprint 46: kinds 9 and 10 through today's three openings, in SOL and USDC)
+ * Sprint:  44 (the fix round; it replaces scripts/measure-tx-size.ts); 46. Needs no binary. BROT_PRINT_SIZES=1 prints
+ *          the table the session log carries.
  */
 import { describe, expect, test } from "bun:test";
 import { generateKeyPairSigner } from "@solana/kit";
 
-import { build, caseName, cases, LIMIT, size, type Case, type Currency, type Path } from "./tx-size-kit";
+import {
+  build,
+  caseName,
+  cases,
+  clockStakeOpenings,
+  LIMIT,
+  size,
+  type Case,
+  type Currency,
+  type Path,
+} from "./tx-size-kit";
 
 const WAITS = "waits for the opening route (§8.2), Sprint 47/49";
 
@@ -86,6 +96,20 @@ describe("the opening transactions' sizes (section 8.2)", () => {
     expect(at("pot_open paid", "USDC") - at("pot_open paid", "SOL")).toBe(4 * 33);
     expect(at("kind 19 + user_open_campaign", "USDC") - at("kind 19 + user_open_campaign", "SOL")).toBe(4 * 33);
     expect(at("kind 19 + house_open_campaign", "USDC") - at("kind 19 + house_open_campaign", "SOL")).toBe(3 * 33);
+  });
+});
+
+describe("kinds 9 and 10's openings (Sprint 46)", () => {
+  test("each of today's three openings of kinds 9 and 10, in SOL and USDC, fits 1,232 bytes", async () => {
+    const who = await generateKeyPairSigner();
+    const sizes = await Promise.all(
+      (await clockStakeOpenings(who)).map(async (o) => ({ ...o, bytes: await size([o.ix], who) })),
+    );
+    expect(sizes).toHaveLength(12);
+    expect(sizes.filter((s) => s.bytes > LIMIT).map((s) => s.name)).toEqual([]);
+    if (process.env.BROT_PRINT_SIZES === "1")
+      for (const s of sizes)
+        console.log(`${String(s.bytes).padStart(5)} ${String(LIMIT - s.bytes).padStart(5)}  ${s.name}`);
   });
 });
 
