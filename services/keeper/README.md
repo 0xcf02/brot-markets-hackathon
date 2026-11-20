@@ -65,12 +65,20 @@ USDC (tested in Sprint 29's LiteSVM world, `tests/usdc-settle.test.ts`). A SOL c
   the fee vault up [FD 2026-10-31, Ronaldo; to review with the partners].
 Watches the devnet program, resolves an open campaign when the program's reader says it can, and, when settlement is
 switched on, carries every campaign through to its close. It keeps no state of its own beyond retry timers, alert
-memory and, since Sprint 37, its USDC recipients' readings, held payouts and known escrows, re-reads the chain every
-cycle, and never creates an account for anyone. Every 60 seconds it:
+memory, since Sprint 37 its USDC recipients' readings, held payouts and known escrows, and since the RPC audit which
+campaigns and vouchers exist between two listings; it re-reads the chain every cycle, and never creates an account
+for anyone. Every 60 seconds it:
 
-1. **reads in batches** (`chain.ts`): every campaign in one `getProgramAccounts`; the config, the fee vault, Pyth's
-   SOL/USD account, each open campaign's metric account (each address once) and every vault through
-   `getMultipleAccounts`, 100 per call; the clock from the Clock sysvar;
+1. **reads in batches** (`chain.ts`): one head batch (`getMultipleAccounts`, 100 per call) of the config, the Clock
+   sysvar, the fee vault, Pyth's SOL/USD account, the keeper's wallet, and what the campaign directory
+   (`directory.ts`) hints: the house opener and the team keys, the campaigns it knows, their vaults, each open
+   campaign's metric account (each address once) and what the last cycle's steps read (the USDC sweep's accounts, the
+   escrows). The balances come from that batch. The campaigns are listed (`getProgramAccounts`) only at start, when the
+   config account's bytes move (an opening or a finalize moves `open_campaigns`), when the house opener's or a team
+   key's lamports move (a house opening pays the rent from one of them and moves no count), when a known campaign reads
+   back closed, and at least every 5 minutes; the vouchers every 10 minutes (`voucher-book.ts`); the rent minimums once
+   per process; Pyth's programs hourly. An idle cycle is one `getMultipleAccounts` (RPC audit, 2026-11-18: the shared
+   key must fit Helius's Free plan);
 2. **resolves** (`resolve.ts`): simulates `resolve_campaign` for the open campaigns worth it (`prefilter.ts`: past
    the deadline, or whose outcome the SDK's mirror says is knowable) and sends what the program accepts;
 3. **settles**, only with `KEEPER_SETTLE=on` (`settle-plan.ts`, `settle.ts`): tallies the joins (a YES price result

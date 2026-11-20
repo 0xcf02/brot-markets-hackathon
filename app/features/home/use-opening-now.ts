@@ -3,8 +3,9 @@
  *          `.home-open`): the creation box's own reads (open-campaign/reads.ts) and quote (quote.ts) at Pyth's SOL/USD
  *          price minus its confidence band, again every 30 s; or why there is no quote (paused, no fresh price). With
  *          it, the config's terms the page's words state (Sprint 34): each offered tier's price, prize share and creator
- *          share, Brot's fee and the one-sided fee, so no copy writes a rate of its own.
- * Version: 0.2.0 (Sprint 34: the config's terms; 0.1.0, the quote)
+ *          share, Brot's fee and the one-sided fee, so no copy writes a rate of its own. A hidden tab asks nothing; it
+ *          reads again when it comes back into view (2026-11-18: the one devnet key on Helius's Free plan).
+ * Version: 0.2.1 (2026-11-18: no reads while hidden; 0.2.0, Sprint 34: the config's terms; 0.1.0, the quote)
  * Sprint:  10 (campaign list), in the UI overhaul; 19 (the quote); 34
  */
 "use client";
@@ -58,10 +59,15 @@ export function useOpeningNow(): OpeningNow {
       setNow(q.ok ? { status: "ready", quote: q.quote, terms } : { status: "stale", terms });
     };
     void load().catch(() => undefined); // the line keeps what it last said
-    const timer = setInterval(() => void load().catch(() => undefined), EVERY_MS);
+    const tick = () => {
+      if (!document.hidden) void load().catch(() => undefined);
+    };
+    const timer = setInterval(tick, EVERY_MS);
+    document.addEventListener("visibilitychange", tick);
     return () => {
       live = false;
       clearInterval(timer);
+      document.removeEventListener("visibilitychange", tick);
     };
   }, []);
   return now;

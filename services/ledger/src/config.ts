@@ -66,6 +66,11 @@ export type LedgerConfig = {
   keysEnabled: boolean;
   /** The fix round: the keys' shared secret with the read API (LEDGER_KEYS_SECRET_FILE); null: the keys stay off. */
   keysSecret: string | null;
+  /** The WebSocket twin of the chain source's RPC, whose account notifications wake the recorder (prices/wake.ts);
+   *  null when the source is not `chain` or LEDGER_PRICE_WS is `off`. A secret: it carries the provider's key. */
+  priceWsUrl: string | null;
+  /** The recorder's safety-net cadence while the subscription is live (LEDGER_PRICE_SAFETY_MS, 120 s). */
+  priceSafetyMs: number;
 };
 
 type Env = Record<string, string | undefined>;
@@ -157,6 +162,8 @@ export function loadLedgerConfig(
     voucherAuthority: addresses(env.LEDGER_VOUCHER_AUTHORITY, "LEDGER_VOUCHER_AUTHORITY")[0] ?? null,
     keysEnabled: env.LEDGER_KEYS_ENABLED === "on",
     keysSecret: keysSecret(env, read),
+    priceWsUrl: rpc === null || env.LEDGER_PRICE_WS?.trim() === "off" ? null : rpc.replace(/^https:/i, "wss:"),
+    priceSafetyMs: whole(env.LEDGER_PRICE_SAFETY_MS, 120_000, 1_000, "LEDGER_PRICE_SAFETY_MS"),
   };
 }
 

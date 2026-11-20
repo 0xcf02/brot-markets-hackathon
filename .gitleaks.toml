@@ -143,6 +143,16 @@ condition = "AND"
 paths = ['''^services/socio/tests/helpers\.ts$''']
 regexes = ['''^test-key-0123456789abcdefghijklmnop$''']
 
+# The Pyth pusher's feed list says why one feed is missing: "the Hermes key is entitled to it: FARTCOIN/USD is not",
+# which the generic rule reads as an API key whose value is `FARTCOIN/USD`. A public Pyth feed's name, never a
+# credential (PR #174, 2026-11-20). Exempt that one value, in that one file, for that one rule.
+[[allowlists]]
+description = "A public Pyth feed name in the pusher's feed list, not a key"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^deploy/vps/v5-pyth-pusher/price-config\.yaml$''']
+regexes = ['''^FARTCOIN/USD$''']
+
 # The commit hook's own test file holds one fake sample per pattern; scripts/ci-secret-scan.js exempts it the
 # same way. Nothing else is exempt.
 [[allowlists]]

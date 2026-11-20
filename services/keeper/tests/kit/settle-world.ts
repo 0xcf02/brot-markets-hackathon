@@ -34,6 +34,7 @@ import {
 } from "../../../../tests/brot/setup";
 import { Backoff, DailyClock } from "../../src/backoff";
 import type { CycleContext } from "../../src/cycle";
+import { createDirectory } from "../../src/directory";
 import { createUsdcState } from "../../src/usdc-state";
 import { chainRpc, type ChainRpc } from "./litesvm-rpc";
 
@@ -58,7 +59,10 @@ export async function keeperWorld(params: Record<string, unknown> = {}): Promise
 
 export type Log = (event: string, fields: Record<string, unknown>) => void;
 
-/** The keeper's context: settlement on, every retry allowed at once, sends confirmed without waiting. */
+/**
+ * The keeper's context: settlement on, every retry allowed at once, sends confirmed without waiting; the campaign
+ * directory kept for as long as the context is (main.ts's), so a test that keeps one context runs the head batch.
+ */
 export function keeperContext(kw: KeeperWorld, opts: { keeper?: KeyPairSigner; chain?: ChainRpc; log?: Log } = {}) {
   const chain = opts.chain ?? kw.chain;
   const context: CycleContext = {
@@ -79,6 +83,7 @@ export function keeperContext(kw: KeeperWorld, opts: { keeper?: KeyPairSigner; c
     },
     watch: null,
     pyth: null,
+    directory: createDirectory(),
   };
   return context;
 }

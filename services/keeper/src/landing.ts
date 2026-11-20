@@ -5,8 +5,10 @@
  *          program's refusal is recorded against it by name) and simulates the rest again, so one failing instruction
  *          never sinks the others; then sets the compute limit from the simulation and the priority fee from
  *          `getRecentPrioritizationFees`, and sends through the gated path of send.ts. A dry run stops after the
- *          simulation. Each instruction gets one result.
- * Version: 0.1.2 (Sprint 37: each landed item carries its simulated events; 0.1.1, Sprint 16: the error code)
+ *          simulation. Each instruction gets one result. Since the RPC audit of 2026-11-18, a simulation fetches no
+ *          blockhash (send.ts's `SIMULATION_LIFETIME`), and a landed item carries its events decoded, so a caller
+ *          that logs an event's amount need not simulate the same instruction first.
+ * Version: 0.2.0 (RPC audit: no blockhash to simulate, the decoded events; 0.1.2, Sprint 37: the events by name)
  * Sprint:  07 carry-over (Sprint 06 DoD: transaction landing, "drop the failing instruction"); 16 (lane L16P)
  *
  * The keeper chooses no destination: every instruction comes from the SDK's builders with the addresses stored on
@@ -26,7 +28,7 @@ import {
   type FeePolicy,
   type TaskKind,
 } from "./budget";
-import { latestLifetime, messageWith, signAndSend, type Landed, type Lifetime, type SendTiming } from "./send";
+import { latestLifetime, messageWith, signAndSend, SIMULATION_LIFETIME, type Landed, type SendTiming } from "./send";
 
 export type LandingContext = {
   rpc: SolanaRpc;
@@ -50,19 +52,17 @@ export type ItemResult = {
   code?: number | null;
   /** Sprint 37: a landed or would-send item's events in its passing simulation, by name (a reserve says `PayoutReserved`). */
   events?: string[];
+  /** The same events with their data (an amount for the log), so the caller does not simulate the item twice. */
+  decoded?: Simulation["events"];
 };
 
 /** The wire limit of a version-0 transaction. */
 export const TX_BYTES = 1_232;
-const PLACEHOLDER: Lifetime = {
-  blockhash: "11111111111111111111111111111111" as Lifetime["blockhash"],
-  lastValidBlockHeight: 0n,
-};
 const plain = (_: string, value: unknown) => (typeof value === "bigint" ? value.toString() : value);
 
 /** The bytes a transaction of `ixs` takes on the wire with the two budget instructions (sizes do not vary). */
 export function wireSize(payer: TransactionSigner, ixs: Instruction[]): number {
-  const message = messageWith(payer, [...budgetInstructions(1n, 1n), ...ixs], PLACEHOLDER);
+  const message = messageWith(payer, [...budgetInstructions(1n, 1n), ...ixs], SIMULATION_LIFETIME);
   return getTransactionSize(compileTransaction(message));
 }
 
@@ -94,21 +94,10 @@ function failure(landed: Extract<Landed, { ok: false }>): string {
 const why = (sim: Simulation) => sim.errorName ?? `simulation failed: ${JSON.stringify(sim.err ?? null, plain)}`;
 
 /** Simulates `live` and drops failing instructions until the rest passes; returns the passing simulation. */
-async function settleOnPassing(
-  ctx: LandingContext,
-  live: Item[],
-  lifetime: Lifetime,
-  results: ItemResult[],
-): Promise<Simulation | null> {
+async function settleOnPassing(ctx: LandingContext, live: Item[], results: ItemResult[]): Promise<Simulation | null> {
   while (live.length > 0) {
-    const sim = await simulate(
-      ctx.rpc,
-      messageWith(
-        ctx.payer,
-        live.map((item) => item.ix),
-        lifetime,
-      ),
-    );
+    const ixs = live.map((item) => item.ix);
+    const sim = await simulate(ctx.rpc, messageWith(ctx.payer, ixs, SIMULATION_LIFETIME));
     if (sim.ok) return sim;
     const index = failedIndex(sim.err);
     if (index === null || index >= live.length) {
@@ -125,9 +114,11 @@ async function settleOnPassing(
 }
 
 const meta = (item: Item) => ({ key: item.key, kind: item.kind });
-/** The names of the events instruction `i` emitted in `sim` (simulated without the budget instructions). */
-const eventsAt = (sim: Simulation, i: number) =>
-  sim.events.filter((e) => Number(e.key.ixIndex) === i).map((e) => e.name as string);
+/** The events instruction `i` emitted in `sim` (simulated without the budget instructions), by name and decoded. */
+function eventsAt(sim: Simulation, i: number): Pick<ItemResult, "events" | "decoded"> {
+  const decoded = sim.events.filter((e) => Number(e.key.ixIndex) === i);
+  return { events: decoded.map((e) => e.name as string), decoded };
+}
 
 /** A landed item whose only effect was to hold its payout back (`PayoutReserved`): no progress (Sprint 37). */
 export const reservedOnly = (r: ItemResult) =>
@@ -164,18 +155,18 @@ export async function landItems(ctx: LandingContext, items: readonly Item[]): Pr
   while (queue.length > 0) {
     const live = queue.slice(0, packCount(ctx.payer, queue, ctx.batchMax));
     queue = queue.slice(live.length);
-    const sim = await settleOnPassing(ctx, live, await latestLifetime(ctx.rpc), results);
+    const sim = await settleOnPassing(ctx, live, results);
     if (!sim || live.length === 0) continue;
     if (ctx.dryRun) {
       for (const [i, item] of live.entries())
-        results.push({ ...meta(item), outcome: "wouldSend", detail: null, events: eventsAt(sim, i) });
+        results.push({ ...meta(item), outcome: "wouldSend", detail: null, ...eventsAt(sim, i) });
       continue;
     }
     const landed = await sendPassing(ctx, live, sim);
     for (const [i, item] of live.entries()) {
       results.push(
         landed.ok
-          ? { ...meta(item), outcome: "landed", detail: null, signature: landed.signature, events: eventsAt(sim, i) }
+          ? { ...meta(item), outcome: "landed", detail: null, signature: landed.signature, ...eventsAt(sim, i) }
           : {
               ...meta(item),
               outcome: "failed",
