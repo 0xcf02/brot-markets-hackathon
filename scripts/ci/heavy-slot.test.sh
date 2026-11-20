@@ -9,7 +9,11 @@
 set -uo pipefail
 SLOT="$(cd "$(dirname "$0")" && pwd)/heavy-slot.sh"
 T=$(mktemp -d)
-trap 'for j in "$T"/job-*; do RUNNER_TEMP=$j BROT_HEAVY_SLOT=$T/lock bash "$SLOT" release >/dev/null 2>&1; done; rm -rf "$T"' EXIT
+cleanup() {
+  for j in "$T"/job-*; do RUNNER_TEMP=$j BROT_HEAVY_SLOT=$T/lock bash "$SLOT" release >/dev/null 2>&1; done
+  rm -rf "$T"
+}
+trap cleanup EXIT
 export BROT_HEAVY_SLOT=$T/lock
 unset RUNNER_ENVIRONMENT
 fails=0
@@ -63,7 +67,8 @@ check "release leaves no holder" "holder_gone f"
 # 3. A wait past its limit goes on without the slot and leaves no holder that could take it later.
 slot g take exclusive >/dev/null
 BROT_HEAVY_SLOT_WAIT=2 slot h take shared >"$T/h.out" 2>&1
-check "a wait past its limit returns with a warning" "grep -q 'no slot after 2 s' $T/h.out && ! taken h && holder_gone h"
+check "a wait past its limit returns with a warning" \
+  "grep -q 'no slot after 2 s' $T/h.out && ! taken h && holder_gone h"
 slot g release >/dev/null
 slot i take exclusive >"$T/i.out" 2>&1
 check "after that, the slot is free at once" "grep -qE 'after [01] s' $T/i.out"
