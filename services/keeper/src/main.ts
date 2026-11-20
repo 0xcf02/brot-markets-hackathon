@@ -10,9 +10,11 @@
  *          Since Sprint 33's fix round, the watch reads the house schedule (KEEPER_HOUSE_SCHEDULE) once at start, so
  *          only the house opener's scheduled openings stay silent. Since Sprint 37, the settlement keeps its USDC
  *          memory (usdc-state.ts) and, with KEEPER_INDEXER_URL, reads the indexer's owed escrows at start and hourly.
- * Version: 0.6.0 (Sprint 37: USDC; 0.5.1, Sprint 33: the schedule in the watch; 0.5.0, Sprint 31: keeper v5; 0.4.1,
- *          Sprint 16: `settle_invariant`; Sprints 14 and 15: the stage-1 re-read)
- * Sprint:  07 (standby keeper and watchdog); 31 (keeper v5); 37 (lane s37a)
+ *          Since the RPC audit (2026-11-18, the Helius Free plan): the cycle keeps its campaign directory
+ *          (directory.ts) and its voucher book (voucher-book.ts), and reads Pyth's programs hourly.
+ * Version: 0.7.0 (RPC audit: the directory, the voucher book, the hourly Pyth watch; 0.6.0, Sprint 37: USDC; 0.5.1,
+ *          Sprint 33: the schedule in the watch; 0.5.0, Sprint 31: keeper v5; 0.4.1, Sprint 16: `settle_invariant`)
+ * Sprint:  07 (standby keeper and watchdog); 31 (keeper v5); 37 (lane s37a); RPC audit, 2026-11-18
  *
  * Run: KEEPER_RPC_URL=... KEEPER_KEYPAIR=/path/outside/repo.json bun services/keeper/src/main.ts
  *      KEEPER_DRY_RUN=1 simulates and never sends. KEEPER_SETTLE=on also finalizes, settles and pays.
@@ -26,9 +28,10 @@ import { scheduledFrom } from "./house-expected";
 import { loadConfig } from "./config";
 import { loadOpsConfig } from "./config-ops";
 import { runCycle, errorText, type CycleContext } from "./cycle";
+import { createDirectory } from "./directory";
 import { startHealth, type KeeperState } from "./health";
 import { log } from "./log";
-import { createPythWatch } from "./pyth-watch";
+import { createPythWatch, hourly } from "./pyth-watch";
 import { handleRestart } from "./restart";
 import { setSendGate } from "./send";
 import { loadKeeperSigner } from "./signer";
@@ -40,6 +43,7 @@ import { runHouse } from "./house-main";
 import { requireIndexer, seedFromIndexer } from "./usdc-escrows";
 import { createUsdcState } from "./usdc-state";
 import { SDK_V5_BUILDERS, stepsOff } from "./v5-builders";
+import { newVoucherBook } from "./voucher-book";
 
 const config = loadConfig();
 const ops = loadOpsConfig();
@@ -75,9 +79,11 @@ const cycle: CycleContext = {
     v5: SDK_V5_BUILDERS,
     usdc: createUsdcState(),
     alerter,
+    vouchers: newVoucherBook(),
   },
   watch: createChainWatch(alerter, ops.thresholds, ops.idle, Date.now, scheduledFrom(config.houseSchedulePath)),
-  pyth: createPythWatch(config.cluster, alerter),
+  pyth: hourly(createPythWatch(config.cluster, alerter)),
+  directory: createDirectory(),
   // Sprint 14: the stage-1 re-read, simulated through RPC B first; a keeper without RPC B re-reads nothing.
   contest: rpcB ? { rpcB, alerter, waits: new Map() } : null,
   // Sprint 43: the pool-price windows; it acts only on campaigns of that kind, so it stays on unless said off.

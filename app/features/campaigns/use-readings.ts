@@ -2,8 +2,10 @@
  * Purpose: the live reading of every campaign a page shows (the UI overhaul; the approved prototype's "Now … / YES ≥ …"
  *          line on each card): their metric accounts in batches of 100 through the site's RPC (one getMultipleAccounts
  *          per batch, the relay's allowlist), decoded by readings.ts, again every 30 s while the page is open. A card
- *          whose account is missing or refused reads "No reading"; one not read yet waits without a number.
- * Version: 0.1.0
+ *          whose account is missing or refused reads "No reading"; one not read yet waits without a number. A hidden
+ *          tab asks nothing; it reads again when it comes back into view (2026-11-18: the one devnet key on Helius's
+ *          Free plan).
+ * Version: 0.1.1 (2026-11-18: no reads while hidden)
  * Sprint:  10 (campaign list), in the UI overhaul
  */
 "use client";
@@ -38,10 +40,15 @@ export function useReadings(cards: readonly Card[]): Readings {
       if (live) setAccounts(next);
     };
     void load().catch(() => undefined); // a failed refresh keeps the last readings
-    const timer = setInterval(() => void load().catch(() => undefined), EVERY_MS);
+    const tick = () => {
+      if (!document.hidden) void load().catch(() => undefined);
+    };
+    const timer = setInterval(tick, EVERY_MS);
+    document.addEventListener("visibilitychange", tick);
     return () => {
       live = false;
       clearInterval(timer);
+      document.removeEventListener("visibilitychange", tick);
     };
     // `key` stands for `wanted`: the same addresses do not restart the loop.
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -14,7 +14,7 @@ import { simulate, type Simulation } from "@brot/sdk/tx";
 
 import { landItems, type Item, type ItemResult } from "./landing";
 import type { SettleContext } from "./settle";
-import { buildMessage } from "./send";
+import { simulationMessage } from "./send";
 
 /** `EscrowRequired` and `TokenTailNotExpected`: the refusals a second try with the other slots can answer. */
 export const ESCROW_REQUIRED = 6270;
@@ -28,8 +28,7 @@ export const slotRefusal = (r: ItemResult): number | null =>
 
 /** `ixs` simulated as the keeper would send them, events decoded by the SDK. */
 export async function simulated(ctx: SettleContext, ixs: Instruction[]): Promise<Simulation> {
-  const rpc = ctx.landing.rpc;
-  return simulate(rpc, await buildMessage(rpc, ctx.landing.payer, ixs));
+  return simulate(ctx.landing.rpc, simulationMessage(ctx.landing.payer, ixs));
 }
 
 /** The wallets a simulated payout held back (`PayoutReserved`): its recipient, and a co-creator owed a part. */

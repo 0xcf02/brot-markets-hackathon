@@ -3,16 +3,19 @@
  *          opening the events do not show closed, through `getMultipleAccounts` at `finalized`, 100 a call, and the
  *          chain's own clock. Each account is decoded by the SDK (owner, length, tag and version checked; anything
  *          else is left out) and judged by `campaignNow` at chain time, exactly as the read API's leaderboard judges
- *          its snapshot, so the two give the same points. Every call has a timeout.
- * Version: 0.1.0
- * Sprint:  08 (indexer, API, relay and points)
+ *          its snapshot, so the two give the same points. Every call has a timeout. Since the RPC credit cut of
+ *          2026-11-18 the Clock sysvar is the first key of the first call, not a call of its own: an idle tick is one
+ *          call, and the clock is read at `finalized` with the accounts it judges, at their slot.
+ * Version: 0.2.0 (2026-11-18: the Clock in the batch)
+ * Sprint:  08 (indexer, API, relay and points); RPC credit cut, 2026-11-18
  */
-import { address, getBase64Encoder } from "@solana/kit";
+import { address, getBase64Encoder, type Address } from "@solana/kit";
 import {
   campaignNow,
+  chainTimeOf,
+  CLOCK_SYSVAR_ID,
   decodeCampaign,
   publicState,
-  readChainTime,
   type Campaign,
   type CampaignNow,
   type ChainTime,
@@ -26,38 +29,36 @@ export type ReadLive = (addresses: readonly string[]) => Promise<Live>;
 
 const BATCH = 100;
 
-/** A promise that rejects with `TimeoutError` after `ms`. */
-function within<T>(work: Promise<T>, ms: number): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(Object.assign(new Error("timed out"), { name: "TimeoutError" })), ms);
-  });
-  return Promise.race([work, late]).finally(() => clearTimeout(timer));
-}
-
-/** Reads the live accounts and the clock through `rpc`. */
+/** Reads the clock and the live accounts through `rpc`, the Clock sysvar first. */
 export function liveReader(rpc: SolanaRpc, timeoutMs: number): ReadLive {
   return async (addresses) => {
-    const chain = await within(readChainTime(rpc), timeoutMs);
-    const accounts = new Map<string, Campaign>();
-    for (let i = 0; i < addresses.length; i += BATCH) {
-      const slice = addresses.slice(i, i + BATCH);
+    const keys = [CLOCK_SYSVAR_ID, ...addresses];
+    const read: ({ owner: Address; data: Uint8Array } | null)[] = [];
+    for (let i = 0; i < keys.length; i += BATCH) {
+      const slice = keys.slice(i, i + BATCH);
       const { value } = await rpc
         .getMultipleAccounts(
           slice.map((a) => address(a)),
           { encoding: "base64", commitment: "finalized" },
         )
         .send({ abortSignal: AbortSignal.timeout(timeoutMs) });
-      value.forEach((account, j) => {
-        if (!account) return;
-        try {
-          const data = new Uint8Array(getBase64Encoder().encode(account.data[0]));
-          accounts.set(slice[j], decodeCampaign({ owner: account.owner, data }));
-        } catch {
-          // not a campaign of this program: left out, never read further
-        }
-      });
+      for (const account of value)
+        read.push(
+          account && { owner: account.owner, data: new Uint8Array(getBase64Encoder().encode(account.data[0])) },
+        );
     }
+    const [clock, ...campaigns] = read;
+    if (!clock) throw new Error("the Clock sysvar is missing");
+    const chain = chainTimeOf(clock.data);
+    const accounts = new Map<string, Campaign>();
+    campaigns.forEach((account, i) => {
+      if (!account) return;
+      try {
+        accounts.set(addresses[i], decodeCampaign(account));
+      } catch {
+        // not a campaign of this program: left out, never read further
+      }
+    });
     const now = new Map([...accounts].map(([at, c]) => [at, campaignNow(c, publicState(c, chain))] as const));
     return { chain, accounts, now };
   };

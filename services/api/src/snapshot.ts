@@ -6,10 +6,12 @@
  *          halted entries (`GlobalConfig.operating_level`) and the slot of its last deploy (ProgramData), each read on
  *          its own: a failure leaves it unknown (null) and never fails the snapshot. Keeps no state; the store holds the
  *          last snapshot. The team label is the indexer's (team-labels.ts); the config's current team is read only for
- *          its fallback while the indexer has no label for an opening (the fix round).
- * Version: 0.3.0 (Sprint 31: the prize sponsors; the config's team only as the label's fallback; 0.2.2, Sprint 23's
- *          review: the config's team; 0.2.1, the tag byte in the filter; 0.2.0, the operating level and the deploy slot)
- * Sprint:  08 (indexer and API, hackathon MVP; the third part); 23; 31 (the API DTOs)
+ *          its fallback while the indexer has no label for an opening (the fix round). Since the RPC credit cut of
+ *          2026-11-18 the service reads through snapshot-carry.ts, which shares the helpers below; `takeSnapshot`
+ *          stays the whole read it is tested against.
+ * Version: 0.4.0 (2026-11-18: the shared helpers, `listedAt`; 0.3.0, Sprint 31: the prize sponsors; the config's team
+ *          only as the label's fallback; 0.2.2, the config's team; 0.2.1, the tag byte; 0.2.0, the deploy slot)
+ * Sprint:  08 (indexer and API, hackathon MVP; the third part); 23; 31 (the API DTOs); RPC credit cut, 2026-11-18
  *
  * Not in this slice: the "Closed because the outcome is knowable" state, which needs the metric account for each
  * campaign. Campaigns show Open until their entries close by time or epoch.
@@ -74,11 +76,10 @@ export async function readDeploySlot(rpc: SolanaRpc): Promise<bigint | null> {
   }
 }
 
-/** The program's accounts of one kind, each decoded by the SDK's loader; one it refuses is skipped. */
-async function listed<T>(rpc: SolanaRpc, kind: "campaign" | "prizeSponsor", decode: (a: never) => T) {
-  const accounts = await rpc
-    .getProgramAccounts(PROGRAM_ID, { encoding: "base64", filters: [...accountFilters(kind)] })
-    .send();
+type ListedAccount = { pubkey: Address; account: { owner: Address; data: readonly [string, string] } };
+
+/** Each listed account decoded by the SDK's loader; one it refuses is skipped. */
+function decodedList<T>(accounts: readonly ListedAccount[], decode: (a: never) => T) {
   const out: { pubkey: Address; value: T }[] = [];
   for (const { pubkey, account } of accounts) {
     const data = new Uint8Array(getBase64Encoder().encode(account.data[0]));
@@ -91,28 +92,61 @@ async function listed<T>(rpc: SolanaRpc, kind: "campaign" | "prizeSponsor", deco
   return out;
 }
 
-export async function takeSnapshot(rpc: SolanaRpc): Promise<Snapshot> {
-  const chain = await readChainTime(rpc);
-  const rows: Row[] = (await listed(rpc, "campaign", decodeCampaign)).map(({ pubkey, value }) => ({
+type Kind = "campaign" | "prizeSponsor";
+const filtersOf = (kind: Kind) => [...accountFilters(kind)];
+
+/** The program's accounts of one kind, each decoded by the SDK's loader; one it refuses is skipped. */
+async function listed<T>(rpc: SolanaRpc, kind: Kind, decode: (a: never) => T) {
+  const accounts = await rpc.getProgramAccounts(PROGRAM_ID, { encoding: "base64", filters: filtersOf(kind) }).send();
+  return decodedList(accounts, decode);
+}
+
+/** The same listing with the slot the node answered at, which snapshot-carry.ts compares with its batch's. */
+export async function listedAt<T>(rpc: SolanaRpc, kind: Kind, decode: (a: never) => T) {
+  const { context, value } = await rpc
+    .getProgramAccounts(PROGRAM_ID, { encoding: "base64", filters: filtersOf(kind), withContext: true })
+    .send();
+  return { slot: context.slot, list: decodedList(value, decode) };
+}
+
+/** The rows of the decoded campaigns, each judged at `chain`, by campaign id. */
+export function rowsOf(campaigns: readonly { pubkey: Address; value: Campaign }[], chain: ChainTime): Row[] {
+  const rows: Row[] = campaigns.map(({ pubkey, value }) => ({
     address: pubkey,
     campaign: value,
     view: publicState(value, chain),
   }));
   rows.sort((a, b) => (a.campaign.id < b.campaign.id ? -1 : a.campaign.id > b.campaign.id ? 1 : 0));
+  return rows;
+}
+
+/** The decoded `PrizeSponsor` accounts, by their campaign's address. */
+export function sponsorsOf(list: readonly { value: PrizeSponsor }[]): Map<string, PrizeSponsor[]> {
   const sponsors = new Map<string, PrizeSponsor[]>();
-  for (const { value } of await listed(rpc, "prizeSponsor", decodePrizeSponsor))
+  for (const { value } of list)
     (sponsors.get(value.campaign) ?? sponsors.set(value.campaign, []).get(value.campaign)!).push(value);
+  return sponsors;
+}
+
+/** What the snapshot takes from the config: whether entries are halted, and the team keys; null when unread. */
+export const configFields = (config: GlobalConfig | null) => ({
+  entriesHalted: config ? config.operatingLevel !== OperatingLevel.Normal : null,
+  team: config ? teamOf(config) : null,
+});
+
+/** Everything read again, each listing and account: the reference snapshot-carry.ts's output is tested against. */
+export async function takeSnapshot(rpc: SolanaRpc): Promise<Snapshot> {
+  const chain = await readChainTime(rpc);
+  const rows = rowsOf(await listed(rpc, "campaign", decodeCampaign), chain);
+  const sponsors = sponsorsOf(await listed(rpc, "prizeSponsor", decodePrizeSponsor));
   const [config, deploySlot] = await Promise.all([readConfig(rpc), readDeploySlot(rpc)]);
-  const entriesHalted = config ? config.operatingLevel !== OperatingLevel.Normal : null;
-  const team = config ? teamOf(config) : null;
   return {
     takenAt: new Date().toISOString(),
     asOfSlot: chain.slot,
     chain,
     rows,
     sponsors,
-    entriesHalted,
-    team,
+    ...configFields(config),
     deploySlot,
   };
 }

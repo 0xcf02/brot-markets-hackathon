@@ -19,7 +19,7 @@ import type { Alerter } from "./alert";
 import type { ChainView } from "./chain";
 import { landItems, type LandingContext } from "./landing";
 import { log as journal } from "./log";
-import { buildMessage } from "./send";
+import { simulationMessage } from "./send";
 
 export type ContestDeps = {
   rpcB: SolanaRpc;
@@ -51,7 +51,7 @@ export async function contestTask(
       continue;
     }
     const ix = await buildRereadCampaign({ campaign: address, metricAccount: c.metricAccount });
-    const sim = await simulate(deps.rpcB, await buildMessage(deps.rpcB, landing.payer as TransactionSigner, [ix]));
+    const sim = await simulate(deps.rpcB, simulationMessage(landing.payer as TransactionSigner, [ix]));
     report.simulated++;
     if (!sim.ok) {
       if (sim.errorName === "RereadBeforeTimelock") {
