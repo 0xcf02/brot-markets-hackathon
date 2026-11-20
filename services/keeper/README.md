@@ -80,7 +80,14 @@ for anyone. Every 60 seconds it:
    per process; Pyth's programs hourly. An idle cycle is one `getMultipleAccounts` (RPC audit, 2026-11-18: the shared
    key must fit Helius's Free plan);
 2. **resolves** (`resolve.ts`): simulates `resolve_campaign` for the open campaigns worth it (`prefilter.ts`: past
-   the deadline, or whose outcome the SDK's mirror says is knowable) and sends what the program accepts;
+   the deadline, or whose outcome the SDK's mirror says is knowable) and sends what the program accepts.
+
+   Since round 2 (2026-11-20), the refusal hold (`refusal-hold.ts`) holds back a stable refusal of a price campaign's
+   proof, such as `ProofStale` from a sponsored account longer than 60 s old. That proof is simulated again only when
+   one of these changes: the account's bytes, the campaign's `eventSeq`, or the proof window. Otherwise it waits 30 s,
+   doubled each time, up to 10 min. Before that, one devnet campaign on the FARTCOIN feed (which Pyth stopped writing on
+   2026-11-17) was simulated every cycle: 5,760 `simulateTransaction` calls a day. `held` in the cycle's report counts
+   the campaigns waiting;
 3. **settles**, only with `KEEPER_SETTLE=on` (`settle-plan.ts`, `settle.ts`): tallies the joins (a YES price result
    once its proof is over 60 s old, as the program requires: until then an earlier proof can still move its cut-off
    back, `CutoffNotFinal`), in review and, since Sprint 37, while contested (the program tallies there since Sprint

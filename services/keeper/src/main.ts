@@ -11,8 +11,10 @@
  *          only the house opener's scheduled openings stay silent. Since Sprint 37, the settlement keeps its USDC
  *          memory (usdc-state.ts) and, with KEEPER_INDEXER_URL, reads the indexer's owed escrows at start and hourly.
  *          Since the RPC audit (2026-11-18, the Helius Free plan): the cycle keeps its campaign directory
- *          (directory.ts) and its voucher book (voucher-book.ts), and reads Pyth's programs hourly.
- * Version: 0.7.0 (RPC audit: the directory, the voucher book, the hourly Pyth watch; 0.6.0, Sprint 37: USDC; 0.5.1,
+ *          (directory.ts) and its voucher book (voucher-book.ts), and reads Pyth's programs hourly. Since round 2
+ *          (2026-11-20) it also holds back a price campaign's stable proof refusal (refusal-hold.ts).
+ * Version: 0.7.1 (round 2: the refusal hold; 0.7.0, RPC audit: the directory, the voucher book, the hourly Pyth watch;
+ *          0.6.0, Sprint 37: USDC; 0.5.1,
  *          Sprint 33: the schedule in the watch; 0.5.0, Sprint 31: keeper v5; 0.4.1, Sprint 16: `settle_invariant`)
  * Sprint:  07 (standby keeper and watchdog); 31 (keeper v5); 37 (lane s37a); RPC audit, 2026-11-18
  *
@@ -32,6 +34,7 @@ import { createDirectory } from "./directory";
 import { startHealth, type KeeperState } from "./health";
 import { log } from "./log";
 import { createPythWatch, hourly } from "./pyth-watch";
+import { RefusalHold } from "./refusal-hold";
 import { handleRestart } from "./restart";
 import { setSendGate } from "./send";
 import { loadKeeperSigner } from "./signer";
@@ -84,6 +87,7 @@ const cycle: CycleContext = {
   watch: createChainWatch(alerter, ops.thresholds, ops.idle, Date.now, scheduledFrom(config.houseSchedulePath)),
   pyth: hourly(createPythWatch(config.cluster, alerter)),
   directory: createDirectory(),
+  refusals: new RefusalHold(),
   // Sprint 14: the stage-1 re-read, simulated through RPC B first; a keeper without RPC B re-reads nothing.
   contest: rpcB ? { rpcB, alerter, waits: new Map() } : null,
   // Sprint 43: the pool-price windows; it acts only on campaigns of that kind, so it stays on unless said off.
