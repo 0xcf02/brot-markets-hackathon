@@ -17,7 +17,7 @@ import type { OpeningChoice } from "@brot/sdk/tx";
 
 import { BUILT_FOR } from "@/lib/deploy";
 import { rpc } from "@/lib/rpc";
-import { failure as plain, fromError, fromRefusal, fromSimulation } from "../entry/failures";
+import { failure as plain, fromError, fromRefusal, fromSimulation, shortUsdc } from "../entry/failures";
 import type { KeyValueStore } from "../entry/retry-guard";
 import { deployConfirmed } from "../entry/upgrade-pause";
 import { advance, CHECKING, FRESH_BLOCKS, isCurrent, movedFunds, stepAfter } from "./flow-state";
@@ -115,7 +115,7 @@ export function useOpenFlow(a: {
           prepared.stage === "check"
             ? fromRefusal(prepared.check.refusal.errorName)
             : prepared.stage === "funds"
-              ? plain("notEnoughUsdc")
+              ? shortUsdc(prepared.funds)
               : fromSimulation(prepared.simulation);
         if (failure.name === "AlreadyInitialized") {
           // A campaign already sits at this id: this wallet's (another tab, an answer lost before the record was

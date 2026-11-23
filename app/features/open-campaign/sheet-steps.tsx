@@ -17,7 +17,9 @@ import { FAUCET_URL } from "@/features/wallet/wallet-state";
 import { ACTIONS, COST, programLine } from "../entry/copy-failures";
 import { reloadForUpgrade } from "../entry/upgrade-pause";
 import { refusalCopy, type RefusalContext } from "./copy-refusals";
-import { FAIL, STEPS } from "./copy-sheet";
+import { USDC_FAUCET } from "../usdc/copy-usdc";
+import { USDC_FAUCET_URL } from "../usdc/faucet";
+import { failText, STEPS } from "./copy-sheet";
 import type { OpenFlow } from "./flow-state";
 import { exactSol } from "./quote";
 
@@ -63,7 +65,7 @@ export function Failed(p: {
   onClose: () => void;
 }) {
   const { failure, cost, resume } = p.flow;
-  const text = failure.name ? refusalCopy(failure.name).text(p.context) : FAIL[failure.key]?.text;
+  const text = failure.name ? refusalCopy(failure.name).text(p.context) : failText(failure);
   const way = resume
     ? { label: ACTIONS.check, act: p.onCheck }
     : failure.key === "programUpgraded"
@@ -85,6 +87,11 @@ export function Failed(p: {
         {failure.key === "notEnoughSol" && CLUSTER === "devnet" ? (
           <a href={FAUCET_URL} target="_blank" rel="noreferrer" className="text-sm underline">
             {ACTIONS.faucet}
+          </a>
+        ) : null}
+        {failure.key === "notEnoughUsdc" && CLUSTER === "devnet" ? (
+          <a href={USDC_FAUCET_URL} target="_blank" rel="noreferrer" className="text-sm underline">
+            {USDC_FAUCET.link}
           </a>
         ) : null}
         <Button variant="secondary" onClick={p.onClose}>
