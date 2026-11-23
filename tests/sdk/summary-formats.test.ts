@@ -45,8 +45,11 @@ describe("the summary of admin_set_formats", () => {
     expect([item.name, item.trusted, item.lamportsAtMost]).toEqual(["AdminSetFormats", true, 0n]);
     for (const words of [
       `As the admin ${admin.address}`,
-      "of it, this build reads only the Pyth-failure switch, which the three openings copy into each price campaign (kinds 0 and 8) opened after it",
-      "a campaign opened before keeps what it holds; the pots and the Cakes, which read the rest, come with later sprints",
+      "of it, this build reads the Pyth-failure switch, which the three openings copy into each price campaign (kinds 0 and 8) opened after it",
+      "whether the section is set, which every opening of kinds 9 and 10 needs",
+      "the public bits of kinds 9 and 10 and of their sources (Clock, VoteStake), which a paid or credit opening of them needs",
+      "a campaign opened before keeps what it holds;",
+      "the pots and the Cakes, which read the rest, come with later sprints",
       "formats switched on: OverUnder, MultipleChoice, Guess",
       "public kinds (a clear bit opens only through the house paths): ClockAtLeast",
       "public sources (likewise): PythPrice, StakePoolYield",
