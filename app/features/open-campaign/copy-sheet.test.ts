@@ -18,7 +18,7 @@ describe("failText", () => {
 
   test("a wallet with no USDC account says so, with the amount", () => {
     const text = failText(shortUsdc({ problem: "NoTokenAccount", need: 5_000_000n, have: 0n }));
-    expect(text).toBe("This opening takes 5 USDC. This wallet has no USDC yet. Nothing was sent.");
+    expect(text).toBe("This opening takes 5 USDC. This wallet has no USDC account yet. Nothing was sent.");
   });
 
   test("a problem with no line of its own still names the amount", () => {

@@ -34,7 +34,7 @@ export const USDC_OPEN = {
   /** Why a USDC account cannot pay this opening (the SDK's `funds` stop), with the figures when they say it. */
   funds: (problem: string, need: string, have: string): string =>
     ({
-      NoTokenAccount: `This opening takes ${need} USDC. This wallet has no USDC yet.`,
+      NoTokenAccount: `This opening takes ${need} USDC. This wallet has no USDC account yet.`,
       TokenAccountFrozen: "Your USDC account is frozen by its issuer. No opening can be paid from it.",
       WrongMint: "That account holds another token, not the USDC a campaign is opened in.",
       NotEnoughUnits: `This opening takes ${need} USDC. Your USDC account holds ${have} USDC.`,
