@@ -4,7 +4,7 @@
  *          measure; scripts/measure-cu.ts prints them and ./questions-clock-cu.test.ts holds them under the budget.
  *          Kind 10's YES needs injected epoch stake, so it is measured on Mollusk (`stake_share_mollusk.rs`); LiteSVM
  *          runs its NO, which reads the same two stakes.
- * Version: 0.1.0
+ * Version: 0.2.0 (the fix round: kind 10's closed vote account, which now resolves on the stakes alone)
  * Sprint:  46 (the Clock and stake-share kinds)
  */
 import type { Address, Instruction } from "@solana/kit";
@@ -25,7 +25,7 @@ import {
   type Clock,
   type QuestionsWorld,
 } from "./questions-clock-kit";
-import { fixtureBytes, setRawAccount } from "./readers";
+import { setRawAccount } from "./readers";
 import { now } from "./setup";
 
 /** Section 13: `resolve_campaign` for kinds 9 to 18. */
@@ -68,13 +68,13 @@ const CASES: Record<string, Case> = {
     epoch: E0 + 1n,
     at: (d) => ({ slot: firstSlot(E0 + 1n) + 1n, epoch: E0 + 1n, unix: d - P.DAY }),
   },
-  "kind 10, unreadable after the deadline": {
+  "kind 10, its vote account closed, after the deadline": {
     kind: 10,
     metric: VOTE,
     target: 300n,
     epoch: E0 + 1n,
     at: (d) => ({ slot: firstSlot(E0 + 1n) + 1n, epoch: E0 + 1n, unix: d + 1n }),
-    edit: (w) => setRawAccount(w.client, VOTE, fixtureBytes("vote-mainnet-top"), P.SYSTEM_PROGRAM_ID),
+    edit: (w) => setRawAccount(w.client, VOTE, new Uint8Array(0), P.SYSTEM_PROGRAM_ID),
   },
 };
 

@@ -3,10 +3,11 @@
  *          validator V pass 3% of the stake in epoch E?", through the binary in LiteSVM on the captured vote account, in
  *          SOL and in USDC: opened by a paid opening, joined on both sides, resolved NO in E (LiteSVM's epoch stake reads
  *          zero: its YES is Mollusk's, `stake_share_mollusk.rs`), voided `MissedWindow` past E and when the deadline
- *          passes before E (a house failure: the opening fee back), and `UnreadableAccount` after the deadline (an
- *          outside cause: Brot keeps the opening fee), each settled to the close; the lock at E; and the question key
- *          without the deadline. Needs the SBF build (the devnet one). Filter: `bun test tests/ -t "question 52"`.
- * Version: 0.1.0
+ *          passes before E (a house failure: the opening fee back), and resolved NO in E with its vote account closed
+ *          after the opening (red team F6: resolution reads the two stakes only), each settled to the close; the lock
+ *          at E; and the question key without the deadline. Needs the SBF build (the devnet one). Filter:
+ *          `bun test tests/ -t "question 52"`.
+ * Version: 0.2.0 (the fix round: a closed vote account resolves; no `UnreadableAccount` row any more)
  * Sprint:  46 (the Clock and stake-share kinds)
  */
 import { describe, expect, test } from "bun:test";
@@ -15,25 +16,15 @@ import { buildResolveCampaign } from "@brot/sdk/tx";
 
 import { join, readCampaign } from "./flows";
 import * as P from "./program";
-import {
-  bake,
-  clockAt,
-  E0,
-  firstSlot,
-  openQuestion,
-  opened,
-  questionsWorld,
-  S0,
-  settleAll,
-  VOTE,
-} from "./questions-clock-kit";
-import { fixtureBytes, setRawAccount } from "./readers";
+import { clockAt, E0, firstSlot, openQuestion, opened, questionsWorld, S0, VOTE } from "./questions-clock-kit";
+import { bake, settleAll } from "./questions-clock-settle";
+import { setRawAccount } from "./readers";
 import { expectError, expectOk, fundedWallet, now, send } from "./setup";
 
 const WEEK = 7n * P.DAY;
 const E = E0 + 1n;
 const { No, Void } = P.Outcome;
-const { None, MissedWindow, UnreadableAccount } = P.VoidReason;
+const { None, MissedWindow } = P.VoidReason;
 /** 3% of the cluster's stake, in bps. */
 const TARGET = 300n;
 
@@ -46,18 +37,18 @@ const ask = (deadlineAt: bigint, usdc = false) => ({
   usdc,
 });
 
-type Scenario = { name: string; epoch: bigint; late: boolean; unreadable?: boolean; outcome: number; reason: number };
+type Scenario = { name: string; epoch: bigint; late: boolean; closed?: boolean; outcome: number; reason: number };
 const scenarios: Scenario[] = [
   { name: "NO in E, its share zero on LiteSVM", epoch: E, late: false, outcome: No, reason: None },
   { name: "past E the window is missed", epoch: E + 1n, late: false, outcome: Void, reason: MissedWindow },
   { name: "the deadline passed before E: missed", epoch: E0, late: true, outcome: Void, reason: MissedWindow },
   {
-    name: "unreadable after the deadline",
+    name: "the vote account closed after the opening: the stakes still answer, NO",
     epoch: E,
     late: true,
-    unreadable: true,
-    outcome: Void,
-    reason: UnreadableAccount,
+    closed: true,
+    outcome: No,
+    reason: None,
   },
 ];
 
@@ -71,7 +62,7 @@ describe("question 52: a validator above 3% of the stake in epoch E (kind 10)", 
         const { bakers, stake, spent } = await bake(w, o.campaign, usdc);
         const unix = s.late ? deadlineAt + 1n : deadlineAt - P.DAY;
         clockAt(w, { slot: firstSlot(s.epoch) + 1_000n, epoch: s.epoch, unix });
-        if (s.unreadable) setRawAccount(w.client, VOTE, fixtureBytes("vote-mainnet-top"), P.SYSTEM_PROGRAM_ID);
+        if (s.closed) setRawAccount(w.client, VOTE, new Uint8Array(0), P.SYSTEM_PROGRAM_ID);
         expectOk(await send(w, [buildResolveCampaign({ campaign: o.campaign, metricAccount: VOTE })]));
         const c = readCampaign(w, o.campaign);
         expect([c.outcome, c.void_reason, c.observed_value]).toEqual([s.outcome, s.reason, 0n]);
@@ -84,10 +75,9 @@ describe("question 52: a validator above 3% of the stake in epoch E (kind 10)", 
           return;
         }
         expect(settled.paid).toEqual(spent);
-        // MissedWindow is the house's failure: the opening fee comes back with the prize; an unreadable account is
-        // an outside cause: Brot keeps it.
-        const fee = s.reason === MissedWindow ? (c.opening_fee_lamports as bigint) : 0n;
-        expect(settled.toOpener).toBe((c.prize_lamports as bigint) + fee);
+        // MissedWindow is the house's failure: the opening fee comes back with the prize.
+        expect(s.reason).toBe(MissedWindow);
+        expect(settled.toOpener).toBe((c.prize_lamports as bigint) + (c.opening_fee_lamports as bigint));
       });
 
   test("joins lock at E's start, and the question's key leaves the deadline out", async () => {

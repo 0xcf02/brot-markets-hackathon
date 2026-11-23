@@ -17,7 +17,6 @@ import { buildResolveCampaign } from "@brot/sdk/tx";
 import { readCampaign } from "./flows";
 import * as P from "./program";
 import {
-  bake,
   CLOCK_SYSVAR,
   clockAt,
   E0,
@@ -26,9 +25,9 @@ import {
   opened,
   questionsWorld,
   S0,
-  settleAll,
   type Clock,
 } from "./questions-clock-kit";
+import { bake, settleAll } from "./questions-clock-settle";
 import { expectOk, now, send } from "./setup";
 
 const WEEK = 7n * P.DAY;
@@ -95,11 +94,23 @@ const slotScenarios: Scenario[] = [
     reason: MissedWindow,
   },
   {
-    name: "a late read clear of the deadline is NO, flagged met late",
+    name: "a late read past the Clock's 300 s grace voids MissedWindow",
     at: (d) => ({ slot: N + 151n, epoch: E0, unix: d + 303n }),
+    outcome: Void,
+    reason: MissedWindow,
+  },
+  {
+    name: "150 slots past it, 151 s after the deadline, inside the grace: NO, flagged met late",
+    at: (d) => ({ slot: N + 150n, epoch: E0, unix: d + 151n }),
     outcome: No,
     reason: None,
     late: true,
+  },
+  {
+    name: "a two-hour halt: the first slot after it, two hours past the deadline, voids MissedWindow",
+    at: (d) => ({ slot: N + 1n, epoch: E0, unix: d + 7_200n }),
+    outcome: Void,
+    reason: MissedWindow,
   },
 ];
 

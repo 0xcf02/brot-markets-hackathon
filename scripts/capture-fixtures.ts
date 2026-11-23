@@ -1,6 +1,6 @@
 // Purpose: capture real on-chain accounts into tests/fixtures, so the reader tests decode the bytes third-party
 //          programs actually write instead of a layout someone typed from memory.
-// Version: 0.4.1 (Sprint 46: the Clock and EpochSchedule sysvars, both clusters)
+// Version: 0.4.1 (Sprint 46: the Clock and EpochSchedule sysvars, both clusters, in ./capture-fixtures-sysvars.ts)
 // Sprint:  01 (price reader proof); the mainnet set came from upstream pred-provable; mints, a vote account and the
 //          mainnet price accounts added in Sprint 03; the Meteora DBC set (./capture-fixtures-dbc.ts) for the sixth kind;
 //          the Raydium set (./capture-fixtures-pool.ts) for the pool-price kind (Sprint 43)
@@ -19,6 +19,7 @@ import { Connection, PublicKey } from "@solana/web3.js";
 
 import { DBC_FIXTURES } from "./capture-fixtures-dbc";
 import { POOL_FIXTURES } from "./capture-fixtures-pool";
+import { SYSVAR_FIXTURES } from "./capture-fixtures-sysvars";
 
 type Cluster = "mainnet" | "devnet";
 type Entry = {
@@ -136,21 +137,9 @@ const FIXTURES: Record<string, [string, string, Cluster]> = {
     "Vote account with the most active stake on 2026-10-09, 3,762 bytes, version tag 3",
     "mainnet",
   ],
-  // Sprint 46: the two sysvars a Clock subject names (kind 9, QUESTION-FORMATS-SPEC section 3.2), on both clusters.
-  "sysvar-clock-mainnet": ["SysvarC1ock11111111111111111111111111111111", "The Clock sysvar, 40 bytes", "mainnet"],
-  "sysvar-clock-devnet": ["SysvarC1ock11111111111111111111111111111111", "The Clock sysvar, 40 bytes", "devnet"],
-  "sysvar-epoch-schedule-mainnet": [
-    "SysvarEpochSchedu1e111111111111111111111111",
-    "The EpochSchedule sysvar, 33 bytes",
-    "mainnet",
-  ],
-  "sysvar-epoch-schedule-devnet": [
-    "SysvarEpochSchedu1e111111111111111111111111",
-    "The EpochSchedule sysvar, 33 bytes",
-    "devnet",
-  ],
   ...DBC_FIXTURES,
   ...POOL_FIXTURES,
+  ...SYSVAR_FIXTURES,
 };
 
 const prefix = process.argv[2] ?? "";

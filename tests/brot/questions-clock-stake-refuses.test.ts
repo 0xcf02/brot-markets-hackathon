@@ -1,11 +1,12 @@
 /**
  * Purpose: what kinds 9 and 10 refuse, through the binary in LiteSVM (QUESTION-FORMATS-SPEC 1.0.2 sections 3.3, 3.4 and
  *          12): every opening path while the formats section is unset (fail closed) or the kind is off; a Clock target
- *          certain or impossible at birth, at both paces to the slot, or already reached; an account no sysvar program
- *          owns; a share no vote account passes or already reached; joins at the target; the credit and house paths
- *          opening both kinds; and, on devnet's own EpochSchedule sysvar (8,192 slots an epoch), no epoch target and no
- *          kind 10 opening at all. Needs the SBF build (the devnet one). Filter: `bun test tests/ -t "kinds 9 and 10"`.
- * Version: 0.1.0
+ *          certain or impossible at birth, at both paces to the slot, already reached, or past a u64; an account no
+ *          sysvar program owns; a share no vote account passes or already reached; joins at the target and joins the
+ *          paces decide (red team F5); the credit and house paths opening both kinds. `values_public` and devnet's
+ *          EpochSchedule sysvar: ./questions-clock-stake-gate.test.ts. Needs the SBF build (the devnet one). Filter:
+ *          `bun test tests/ -t "kinds 9 and 10"`.
+ * Version: 0.2.0 (the fix round)
  * Sprint:  46 (the Clock and stake-share kinds)
  */
 import { describe, expect, test } from "bun:test";
@@ -86,6 +87,12 @@ describe("kinds 9 and 10: the openings", () => {
     expectError((await openQuestion(w, clockKind(deadlineAt, S0 + 3_024_001n))).sent, "AnswerImpossibleAtBirth");
   });
 
+  test("clock_target_fits: a slot target past a u64, which no Clock reaches", async () => {
+    const w = await questionsWorld();
+    const pastU64 = 2n ** 64n;
+    expectError((await openQuestion(w, clockKind(now(w.client) + WEEK, pastU64))).sent, "AnswerImpossibleAtBirth");
+  });
+
   test("clock_target_ahead: a target the Clock has reached, a negative one included", async () => {
     const w = await questionsWorld();
     const deadlineAt = now(w.client) + WEEK;
@@ -118,19 +125,6 @@ describe("kinds 9 and 10: the openings", () => {
     expectOk((await openQuestion(w, shareKind(deadlineAt, 10_000n))).sent);
     expectError((await openQuestion(w, { ...shareKind(deadlineAt, 300n), epoch: E0 })).sent, "EpochAlreadyStarted");
   });
-
-  test("on devnet's EpochSchedule sysvar no epoch target and no kind 10 opening passes", async () => {
-    const w = await questionsWorld();
-    const schedule = w.client.svm.getEpochSchedule();
-    schedule.slotsPerEpoch = 8_192n;
-    schedule.leaderScheduleSlotOffset = 8_192n;
-    w.client.svm.setEpochSchedule(schedule);
-    const deadlineAt = now(w.client) + WEEK;
-    const epoch = { ...clockKind(deadlineAt, E0 + 2n), metric: EPOCH_SCHEDULE_SYSVAR };
-    expectError((await openQuestion(w, epoch)).sent, "TargetAlreadyTouched");
-    expectError((await openQuestion(w, shareKind(deadlineAt, 300n))).sent, "EpochAlreadyStarted");
-    expectOk((await openQuestion(w, clockKind(deadlineAt, S0 + 2_000_000n))).sent);
-  });
 });
 
 describe("kinds 9 and 10: joins and the free paths", () => {
@@ -147,6 +141,18 @@ describe("kinds 9 and 10: joins and the free paths", () => {
     expectError(await join(w, await fundedWallet(w), slot.campaign, { side: P.Side.No, amount }), "OutcomeKnowable");
     clockAt(w, { slot: firstSlot(E0 + 2n), epoch: E0 + 2n, unix: now(w.client) });
     expectError(await join(w, await fundedWallet(w), epoch.campaign, { side: P.Side.No, amount }), "OutcomeKnowable");
+  });
+
+  test("a one-day slot target 86,401 slots ahead locks joins two slots later, decided by the paces (F5)", async () => {
+    const w = await questionsWorld();
+    const t0 = now(w.client);
+    const o = await openQuestion(w, clockKind(t0 + P.DAY, S0 + 86_401n));
+    expectOk(o.sent);
+    const amount = P.SOL;
+    expectOk(await join(w, await fundedWallet(w), o.campaign, { side: P.Side.Yes, amount }));
+    // Two slots later in the same second, 86,399 slots in 86,400 s: certain even at 1,000 ms a slot.
+    clockAt(w, { slot: S0 + 2n, epoch: E0, unix: t0 });
+    expectError(await join(w, await fundedWallet(w), o.campaign, { side: P.Side.No, amount }), "OutcomeKnowable");
   });
 
   test("the credit and house openings of kind 9 resolve like the paid one", async () => {

@@ -2,30 +2,21 @@
  * Purpose: what the LiteSVM tests of kinds 9 and 10 share (QUESTION-FORMATS-SPEC 1.0.2 sections 3.3, 3.4, 6.1 and 12;
  *          questions 50, 51 and 52): a USDC world with both kinds switched on for every origin, the formats section
  *          set, mainnet's epoch schedule and the captured vote account; the clock at a slot, an epoch and the epoch's
- *          start, with SOL/USD republished there; an opening of either kind by any of the three paths, in SOL or USDC;
- *          and every settlement step to the close, with what each payee received.
- * Version: 0.1.0
+ *          start, with SOL/USD republished there; and an opening of either kind by any of the three paths, in SOL or
+ *          USDC. The bakers and the settlement to the close: ./questions-clock-settle.ts.
+ * Version: 0.2.0 (the fix round: both kinds public by default, `values_public` being checked at a wallet's opening)
  * Sprint:  46 (the Clock and stake-share kinds)
  *
  * The SDK's question key leaves the deadline in for kind 10 until lane qw's pass, so an opening here takes the
  * marker from the kit's own key (./question.ts), which the program agrees with; for kind 9 the two keys are equal.
  */
-import { address, type Address, type Instruction, type KeyPairSigner } from "@solana/kit";
+import { address, type Address, type Instruction } from "@solana/kit";
 
 import { Currency } from "@brot/sdk/read";
-import {
-  buildCloseCampaign,
-  buildCollectFee,
-  buildHouseOpenCampaign,
-  buildOpenCampaign,
-  buildOpenWithCredit,
-  buildSettleCreatorShare,
-  buildSettleEntry,
-  buildSettlePrize,
-} from "@brot/sdk/tx";
+import { buildHouseOpenCampaign, buildOpenCampaign, buildOpenWithCredit } from "@brot/sdk/tx";
 
 import { DEFAULT_LIMITS, DEFAULT_SWITCHES } from "./config-defaults";
-import { join, newId, readCampaign } from "./flows";
+import { newId } from "./flows";
 import { defaultFormats } from "./formats-kit";
 import { grant } from "./free-openings";
 import * as I from "./instructions";
@@ -33,10 +24,8 @@ import { version } from "./p1-support";
 import * as P from "./program";
 import { questionMarkerOf } from "./question";
 import { FIXTURES, setFixture, setMainnetEpochSchedule } from "./readers";
-import { balance, expectOk, fundedWallet, now, send, setPriceAccount, type World } from "./setup";
-import { ataOf, tokenBalance } from "./usdc-kit";
-import { joinUsdc, USD, usdcBaker, usdcWorld, V1_ON, type UsdcWorld } from "./usdc-support";
-import { tallyAndFinalize } from "./vouchers";
+import { expectOk, now, send, setPriceAccount, type World } from "./setup";
+import { USD, usdcWorld, V1_ON, type UsdcWorld } from "./usdc-support";
 
 export const CLOCK_SYSVAR = address("SysvarC1ock11111111111111111111111111111111");
 export const EPOCH_SCHEDULE_SYSVAR = address("SysvarEpochSchedu1e111111111111111111111111");
@@ -65,15 +54,24 @@ export function clockAt(w: World, c: Clock) {
   setPriceAccount(w.client, P.SOL_USD_ACCOUNT, "pyth-sol-usd-devnet", { publishTime: c.unix - 5n, postedSlot: c.slot });
 }
 
-/** The USDC world with kinds 9 and 10 on for every origin, the formats section set unless `formats` is false, a
- * KOL's Loaf credits, mainnet's schedule, the vote account, and the clock at slot `S0` of epoch `E0`. */
-export async function questionsWorld(o: { formats?: boolean } = {}): Promise<QuestionsWorld> {
+/** `values_public`'s bits that let any wallet open kinds 9 and 10: the kinds' own, and their sources' (the Clock 4,
+ * the vote stake 3). */
+export const PUBLIC = {
+  public_kinds: (1 << P.ReaderKind.ClockAtLeast) | (1 << P.ReaderKind.StakeShareAtLeast),
+  public_sources: (1 << 4) | (1 << 3),
+};
+
+/** The USDC world with kinds 9 and 10 on for every origin, the formats section set unless `formats` is false (both
+ * kinds public unless `public` is false), a KOL's Loaf credits, mainnet's schedule, the vote account, and the clock at
+ * slot `S0` of epoch `E0`. */
+export async function questionsWorld(o: { formats?: boolean; public?: boolean } = {}): Promise<QuestionsWorld> {
   const w = await usdcWorld();
   const switches = { kinds_enabled: DEFAULT_SWITCHES.kinds_enabled | KIND_BITS, features_enabled: V1_ON };
   expectOk(await send(w, [await I.setSwitchesIx(w.admin, switches)]));
   const limits = { ...DEFAULT_LIMITS, house_kinds: DEFAULT_LIMITS.house_kinds | KIND_BITS };
   expectOk(await send(w, [await I.setLimitsIx(w.admin, limits)]));
-  if (o.formats !== false) expectOk(await send(w, [await I.setFormatsIx(w.admin, defaultFormats())]));
+  const section = o.public === false ? defaultFormats() : { ...defaultFormats(), ...PUBLIC };
+  if (o.formats !== false) expectOk(await send(w, [await I.setFormatsIx(w.admin, section)]));
   expectOk(await grant(w, w.authority, w.kol.address, { loaf: 10 }));
   setMainnetEpochSchedule(w.client);
   setFixture(w.client, "vote-mainnet-top");
@@ -137,62 +135,4 @@ export async function opened(w: QuestionsWorld, a: Ask) {
   const o = await openQuestion(w, a);
   expectOk(o.sent);
   return o;
-}
-
-/**
- * Two bakers, YES then NO, `stake` each in the campaign's currency; `spent` is what each paid in (a SOL join also pays
- * its Entry's and its Join's rent, which settlement returns).
- */
-export async function bake(w: QuestionsWorld, campaign: Address, usdc: boolean) {
-  const stake = usdc ? 10n * USD : P.SOL;
-  const bakers: KeyPairSigner[] = [];
-  const spent: bigint[] = [];
-  for (const side of [P.Side.Yes, P.Side.No]) {
-    const baker = usdc ? await usdcBaker(w) : await fundedWallet(w);
-    const before = balance(w, baker.address);
-    const joined = usdc
-      ? await joinUsdc(w, baker, campaign, side, stake)
-      : await join(w, baker, campaign, { side, amount: stake });
-    expectOk(joined);
-    spent.push(usdc ? stake : before - balance(w, baker.address));
-    bakers.push(baker);
-  }
-  return { bakers, stake, spent };
-}
-
-/** What `who` holds: lamports for a SOL campaign, units in its ATA for a USDC one. */
-async function holding(w: QuestionsWorld, who: Address, usdc: boolean) {
-  return usdc ? tokenBalance(w, await ataOf(who, w.mint)) : balance(w, who);
-}
-
-/**
- * From a resolved campaign to its close: every baker tallied and the snapshot after the review, each entry settled,
- * the creator share, the fee, the prize, the close. Returns what each baker and the opener received, and the fee.
- */
-export async function settleAll(w: QuestionsWorld, campaign: Address, bakers: KeyPairSigner[]) {
-  const k0 = readCampaign(w, campaign);
-  const isUsdc = k0.currency === Currency.Usdc;
-  const usdc = isUsdc ? w.usdc : undefined;
-  await tallyAndFinalize(
-    w,
-    campaign,
-    bakers.map((b) => b.address),
-  );
-  const k = readCampaign(w, campaign);
-  const creator = k.creator as Address;
-  const paid: bigint[] = [];
-  for (const baker of bakers) {
-    const before = await holding(w, baker.address, isUsdc);
-    expectOk(await send(w, [await buildSettleEntry({ campaign, baker: baker.address, usdc })]));
-    paid.push((await holding(w, baker.address, isUsdc)) - before);
-  }
-  if (!k.creator_share_settled) expectOk(await send(w, [await buildSettleCreatorShare({ campaign, creator, usdc })]));
-  if (!k.fee_collected) expectOk(await send(w, [await buildCollectFee({ campaign, usdc })]));
-  const before = await holding(w, creator, isUsdc);
-  if (!k.prize_settled) expectOk(await send(w, [await buildSettlePrize({ campaign, recipient: creator, usdc })]));
-  const toOpener = (await holding(w, creator, isUsdc)) - before;
-  const close = { campaign, rentPayer: k.rent_payer as Address, question: k.question as Address, usdc };
-  expectOk(await send(w, [await buildCloseCampaign(close)]));
-  const gone = !w.client.svm.getAccount(campaign).exists;
-  return { mode: k.settle_mode as number, paid, toOpener, gone, fee: k.fee_total as bigint, k };
 }
