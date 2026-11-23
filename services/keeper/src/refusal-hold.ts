@@ -7,12 +7,17 @@
  *          - `ProofDoesNotTouch`, `ProofOutsideWindow`, `PriceExponentChanged` and `PriceNonPositive`.
  *          Such a refusal is simulated again only when something it depends on changes, or when its wait is over.
  *          Things that count as a change: new account bytes, a new `eventSeq`, the window closing, or another
- *          refusal reason. The waits are 30 s, then doubled, up to 10 min (`REFUSAL_CAP_MS`).
+ *          refusal reason. The first refusal of a state holds nothing; the same refusal again waits 30 s, then
+ *          doubled, up to 10 min (`REFUSAL_CAP_MS`). The state comes from the cycle's head batch, but the refusal
+ *          from `simulateTransaction`, which may be served by a node a slot behind that still holds the previous
+ *          write: a touch the head batch saw is therefore simulated again at the next cycle before anything waits
+ *          (review of PR #181). A wait ends `REFUSAL_SLACK_MS` early, so a cycle started late (the indexer's seed
+ *          runs before every tenth) does not push the retry one cycle further.
  *          Any write to the sponsored account changes its bytes, so a touch it shows is simulated at the next cycle.
  *          That is within the 60 s a proof stays valid. The cap only bounds how late a change this file cannot see
  *          is noticed. Once the window closes (deadline + 60 s), the NO or the void is offered at the next cycle.
  *          Every other refusal, `NotResolvableYet` and every other kind are simulated each cycle, as before.
- * Version: 0.1.0
+ * Version: 0.2.0 (the first refusal of a state holds nothing; the slack; 0.1.0, round 2)
  * Sprint:  outside the roadmap (the one devnet key on Helius's Free plan, round 2, 2026-11-20)
  */
 import {
@@ -28,6 +33,8 @@ import {
 const PROOF_DELAY_SECONDS = 60n;
 export const REFUSAL_BASE_MS = 30_000;
 export const REFUSAL_CAP_MS = 600_000;
+/** How early a wait ends: the indexer's seed, before every tenth cycle, has a 5 s timeout (usdc-escrows.ts). */
+export const REFUSAL_SLACK_MS = 5_000;
 
 /** The proof refusals that hold while the account's bytes, the campaign and the window do not change. */
 const STABLE = new Set([
@@ -74,16 +81,20 @@ export class RefusalHold {
   constructor(
     private readonly baseMs = REFUSAL_BASE_MS,
     private readonly capMs = REFUSAL_CAP_MS,
+    private readonly slackMs = REFUSAL_SLACK_MS,
   ) {}
 
-  /** True when `campaign` should be simulated now: never held, its state changed, or its wait is over. */
+  /** True when `campaign` should be simulated now: never held, its state changed, or its wait is (nearly) over. */
   ready(campaign: string, state: string | null, now: number): boolean {
     const held = this.held.get(campaign);
     if (!held || state === null || held.state !== state) return true;
-    return now >= held.until;
+    return now + this.slackMs >= held.until;
   }
 
-  /** After a simulation: hold a stable refusal (longer each time it repeats unchanged); clear anything else. */
+  /**
+   * After a simulation: a stable refusal seen for the first time is only remembered (simulated again at the next
+   * cycle); repeated unchanged, it waits longer each time. Anything else clears the campaign.
+   */
   record(campaign: string, state: string | null, reason: string | null, stable: boolean, now: number): void {
     if (state === null || !stable || reason === null) {
       this.held.delete(campaign);
@@ -91,7 +102,7 @@ export class RefusalHold {
     }
     const last = this.held.get(campaign);
     const failures = last && last.state === state && last.reason === reason ? last.failures + 1 : 1;
-    const wait = Math.min(this.baseMs * 2 ** (failures - 1), this.capMs);
+    const wait = failures === 1 ? 0 : Math.min(this.baseMs * 2 ** (failures - 2), this.capMs);
     this.held.set(campaign, { state, reason, failures, until: now + wait });
   }
 
