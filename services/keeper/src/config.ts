@@ -8,10 +8,11 @@
  *          the file wins. The settings beyond these are config-ops.ts's. Since Sprint 31 (keeper v5): the `mainnet`
  *          cluster, which the start checks against the RPC's genesis hash (cluster-check.ts), and the `house` mode, the
  *          house opener's own process (house-open.ts) with its schedule file and the file it persists each id in.
- *          Since Sprint 37, the indexer on loopback (`KEEPER_INDEXER_URL`), for the owed USDC escrows.
- * Version: 0.5.0 (Sprint 37: the indexer's URL; 0.4.0, Sprint 31: mainnet and the house mode; 0.3.0, Sprint 07
- *          carry-over: the RPC URLs as credentials)
- * Sprint:  07 (standby keeper and watchdog); 31 (keeper v5); 37 (lane s37a)
+ *          Since Sprint 37, the indexer on loopback (`KEEPER_INDEXER_URL`), for the owed USDC escrows. Since RPC round 3
+ *          (2026-11-23), the pace (`KEEPER_PACE`, off by default; `KEEPER_IDLE_MS`), for the primary only.
+ * Version: 0.6.0 (round 3: the pace; 0.5.0, Sprint 37: the indexer's URL; 0.4.0, Sprint 31: mainnet and the house
+ *          mode; 0.3.0, Sprint 07 carry-over: the RPC URLs as credentials)
+ * Sprint:  07 (standby keeper and watchdog); 31 (keeper v5); 37 (lane s37a); RPC round 3
  */
 import { readFileSync } from "node:fs";
 
@@ -52,6 +53,9 @@ export type KeeperConfig = {
   solFloorLamports: bigint;
   /** Sprint 37: the indexer on loopback, whose owed USDC escrows the keeper releases (usdc-escrows.ts); absent: none. */
   indexerUrl?: string;
+  /** Round 3: KEEPER_PACE=on (primary only): a quiet cycle waits for a price write or a turn on the clock, at most
+   *  `idleMs` (KEEPER_IDLE_MS, 90 s by default, never under the cycle), never less than the cycle (pace.ts). */
+  pace?: { idleMs: number };
 };
 
 type Env = Record<string, string | undefined>;
@@ -139,5 +143,12 @@ export function loadConfig(
     if (!config.restartSecretFile) throw new Error("KEEPER_RESTART_SECRET_FILE is not set (standby mode)");
   }
   if (mode === "house" && !config.houseSchedulePath) throw new Error("KEEPER_HOUSE_SCHEDULE is not set (house mode)");
+  const pace = env.KEEPER_PACE?.trim() || "off";
+  if (pace !== "on" && pace !== "off") throw new Error("KEEPER_PACE must be on or off");
+  if (pace === "on" && mode === "primary") {
+    const idleMs = positiveInt(env, "KEEPER_IDLE_MS", 90_000);
+    if (idleMs < config.cycleMs) throw new Error("KEEPER_IDLE_MS must be at least KEEPER_CYCLE_MS");
+    config.pace = { idleMs };
+  }
   return config;
 }

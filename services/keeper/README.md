@@ -101,6 +101,18 @@ for anyone. Every 60 seconds it:
    pending settlement work, `open_campaigns` against `max_open_campaigns`, the SOL held in the vaults, Pyth's
    programs, the keeper's balance, the mode and the settlement switch.
 
+**The pace** (`pace.ts`, RPC round 3, 2026-11-23; `KEEPER_PACE=on`, off by default, the primary only). A cycle at
+15 s reads one `getMultipleAccounts` (5,760 a day), and most find nothing: a price campaign's account changes only when
+a price is written, about every 75 s. With the pace on, after a quiet cycle the keeper waits for the Pyth pusher's
+`POST /wake` (sent after each landed write, `deploy/vps/v5-pyth-pusher/run.cjs`), or for the next turn on the clock (an
+open campaign's deadline + 60 s, an in-review campaign's review end), at most `KEEPER_IDLE_MS` (90 s). It never runs
+sooner than `KEEPER_CYCLE_MS` after the last cycle began. It keeps the 15 s cadence while a cycle tried a resolution,
+the settlement has work or sent anything, the stage-1 re-read is configured, the pool task acted, an open campaign is
+not a price campaign, one is past its deadline, or one is contested or settling. `pace` in the `cycle` line says which
+(`quiet` when none). With the three devnet price campaigns of 2026-11-23, cycles drop from 5,760 to about 1,200 a day.
+A write the pusher did not signal (Pyth's own hourly SOL/USD push, a lost signal) is read at the next signal or within
+90 s. `scripts/vps/rpc-cadence.sh --pace` turns it on; it needs a pusher of round 3 or later.
+
 **Landing** (`budget.ts`, `landing.ts`, `send.ts`): instructions are packed into transactions that fit 1,232 bytes;
 a failing instruction is dropped from its batch by the simulation and recorded by the program's error name, the rest
 go on; the compute-unit limit comes from the simulation with a margin, the priority fee from

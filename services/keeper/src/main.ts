@@ -43,6 +43,7 @@ import { loadKeeperSigner } from "./signer";
 import { loadRestartSecret } from "./secret";
 import { startStandby } from "./standby-loop";
 import { checkCluster } from "./cluster-check";
+import { createPokeWait, waitMs } from "./pace";
 import { newPoolMemory } from "./pool-window";
 import { runHouse } from "./house-main";
 import { requireIndexer, seedFromIndexer } from "./usdc-escrows";
@@ -106,7 +107,9 @@ const restart =
   secret && config.mode === "primary"
     ? (request: Request) => handleRestart(request, { secret, flagPath: config.restartFlagPath, now: Date.now })
     : undefined;
-startHealth(config.healthHost, config.healthPort, () => state, restart);
+// Round 3: with KEEPER_PACE=on, a quiet cycle waits for our pusher's POST /wake or a turn on the clock (pace.ts).
+const pokes = createPokeWait();
+startHealth(config.healthHost, config.healthPort, () => state, restart, config.pace ? () => pokes.poke() : undefined);
 log("start", {
   cluster: config.cluster,
   mode: config.mode,
@@ -146,7 +149,8 @@ for (;;) {
     state.lastError = null;
     state.cycles++;
     const { counts, settle, skipped, durationMs } = state.last;
-    log("cycle", { openCampaigns: state.last.openCampaigns, counts, skipped, settle, ms: durationMs });
+    const pace = config.pace ? (state.last.pace.hot ?? "quiet") : undefined;
+    log("cycle", { openCampaigns: state.last.openCampaigns, counts, skipped, settle, ms: durationMs, pace });
     if (BigInt(state.last.keeperLamports) < config.solFloorLamports) {
       alerter.alert("keeper_sol_low", "keeper", { lamports: Number(state.last.keeperLamports) });
     }
@@ -154,5 +158,8 @@ for (;;) {
     state.lastError = errorText(error);
     log("cycle-error", { detail: state.lastError });
   }
-  await new Promise((done) => setTimeout(done, Math.max(0, config.cycleMs - (Date.now() - started))));
+  const floor = Math.max(0, config.cycleMs - (Date.now() - started));
+  const paced = config.pace && state.last && state.lastError === null && allowed();
+  const target = paced ? waitMs(state.last!.pace, config.cycleMs, config.pace!.idleMs) : config.cycleMs;
+  await pokes.wait(floor, Math.max(floor, target - (Date.now() - started)));
 }
