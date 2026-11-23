@@ -16,14 +16,16 @@
  *          Since Sprint 38, with LEDGER_KEYS_ENABLED=on only, the API keys' file and routes (keys/mount.ts), mounted
  *          ahead of the panel's, and their hourly purge (counts only on the journal). Since 2026-11-18, with the chain
  *          source, a change of the SOL/USD account wakes the recorder (prices/wake.ts), and the timer is a safety net
- *          (LEDGER_PRICE_SAFETY_MS) while that subscription is live.
- * Version: 0.5.0 (2026-11-18: the account wake; 0.4.0, Sprint 38: the API keys; 0.3.0, Sprint 33: the panel's routes)
+ *          (LEDGER_PRICE_SAFETY_MS) while that subscription is live. Since round 3 (2026-11-23) one `rpc-minute` line a
+ *          minute counts its RPC calls by method.
+ * Version: 0.5.1 (round 3: the call count; 0.5.0, 2026-11-18: the account wake; 0.4.0, Sprint 38: the API keys; 0.3.0,
+ *          Sprint 33: the panel's routes)
  * Sprint:  31 (the ledger service); 32; 33; 38
  *
  * Run: LEDGER_DATA_DIR=/path/outside/repo LEDGER_PRICE_RPC_URL_FILE=... bun services/ledger/src/main.ts
  */
 import { mkdirSync } from "node:fs";
-import { rpcFor } from "@brot/sdk/read";
+import { createRpcCalls, rpcFor } from "@brot/sdk/read";
 
 import { createAlerter } from "../../keeper/src/alert";
 import { checkCluster } from "../../keeper/src/cluster-check";
@@ -43,9 +45,16 @@ const config = loadLedgerConfig();
 const log = (fields: Record<string, unknown>) =>
   console.log(JSON.stringify({ ts: new Date().toISOString(), ...fields }));
 
+// Round 3: the chain source's calls by method, one `rpc-minute` line a minute.
+const calls = createRpcCalls();
+setInterval(() => {
+  const counts = calls.take();
+  if (counts) log({ event: "rpc-minute", counts });
+}, 60_000).unref();
+
 let source: PriceSource | null = null;
 if (config.priceSource === "chain") {
-  const rpc = rpcFor(config.priceRpcUrl!);
+  const rpc = rpcFor(config.priceRpcUrl!, calls);
   try {
     await checkCluster(rpc, config.cluster, config.timeoutMs, "LEDGER_CLUSTER");
   } catch (caught) {
@@ -117,9 +126,12 @@ const wake = startPriceWake({
   signal: new AbortController().signal,
   log,
 });
+let woke = "start";
 if (recorder)
   for (;;) {
-    const r = await recorder.record();
+    // Round 3: after a notification, its bytes are stored and nothing is read (prices/wake.ts); otherwise one read.
+    const given = wake.take();
+    const r = await recorder.record(woke === "logs" ? given : []);
     if (r.written || r.error) log({ event: r.error ? "price-error" : "price", error: r.error });
     if (r.stale) {
       const s = recorder.state();
@@ -128,5 +140,5 @@ if (recorder)
         lastError: s.lastError,
       });
     }
-    await wake.wait(config.pricePollMs, config.priceSafetyMs);
+    woke = await wake.wait(config.pricePollMs, config.priceSafetyMs);
   }

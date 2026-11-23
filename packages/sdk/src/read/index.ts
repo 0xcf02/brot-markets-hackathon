@@ -3,10 +3,11 @@
  *          events and their decoder, public state, the creation checks, the opening quote, recheck
  *          and the error messages. It never builds or signs a transaction: the indexer and the relay
  *          import only this half, and a dependency-cruiser rule keeps it from importing `tx`.
- * Version: 0.1.4 (bug #10: the RPC transport that writes bigints as plain numbers, ./plain-integers.ts; 0.1.3, Sprint 29:
+ * Version: 0.1.5 (RPC round 3: the call count, ./rpc-calls.ts; 0.1.4, bug #10: the RPC transport that writes bigints as
+ *          plain numbers, ./plain-integers.ts; 0.1.3, Sprint 29:
  *          USDC's and the co-creator's constants, ./constants-v1.ts; 0.1.2, Sprint 26: an added prize's quote and check;
  *          0.1.1, Sprint 27: a join's USD value, ./chain/entry-price.ts)
- * Sprint:  05 (SDK); 26; 27; 29; bug #10 (2026-11-17)
+ * Sprint:  05 (SDK); 26; 27; 29; bug #10 (2026-11-17); RPC round 3 (2026-11-23)
  *
  * Framework-free: no React, Next.js, Node built-in or DOM API (proposal 3.2), so the same code runs
  * in the site, the services, the scripts, the tests and the Android app.
@@ -40,6 +41,7 @@ export { measuredByEpoch } from "./validate/open-rules";
 export { chargeUnits, minEntryUnits, openingCurrency, type OpenArgsV1 } from "./validate/open-v1";
 export { rowOf } from "./validate/rows";
 export * from "./rpc";
+export * from "./rpc-calls";
 export * from "./plain-integers";
 export * from "./knowable";
 export * from "./view";

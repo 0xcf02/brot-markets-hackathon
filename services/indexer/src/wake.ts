@@ -8,8 +8,11 @@
  *          backoff, 1 s doubling to 60 s (back to 1 s once one has lasted a minute or delivered a notification); a
  *          quiet one is renewed every `quietMs` (5 minutes), because Kit 8.4 never reports a socket the node closed
  *          cleanly (code 1000) and its subscription would wait forever. While it is down, the timer still polls.
- * Version: 0.1.0
- * Sprint:  08 (indexer, API, relay and points)
+ *          Since RPC round 3 (2026-11-23) `followLogs` can hand each notification to `onNote` before its poke: the
+ *          program's logs here still only wake the ingest; an account's notification carries its bytes, which the feed
+ *          recorder and the price ledger store instead of reading them again (feed-wake.ts).
+ * Version: 0.1.1 (round 3: `onNote`; 0.1.0)
+ * Sprint:  08 (indexer, API, relay and points); RPC round 3
  */
 import { createSolanaRpcSubscriptions } from "@solana/kit";
 import { PROGRAM_ID } from "@brot/sdk/read";
@@ -71,6 +74,8 @@ export type FollowOptions = {
   maxBackoffMs?: number;
   /** A subscription silent this long is renewed (a cleanly closed socket says nothing). */
   quietMs?: number;
+  /** Round 3: each notification as it arrives, before its poke (an account's bytes: feed-wake.ts, the ledger). */
+  onNote?: (note: unknown) => void;
 };
 
 const nameOf = (caught: unknown) => (caught instanceof Error ? caught.name : "Error");
@@ -105,9 +110,10 @@ export async function followLogs(subscribe: Subscribe, waker: Waker, o: FollowOp
       arm();
       if (announce) o.log({ event: "logs-subscribed" });
       announce = false;
-      for await (const _ of notes) {
+      for await (const note of notes) {
         heard = true;
         arm();
+        o.onNote?.(note);
         waker.poke();
       }
       if (!sub.signal.aborted) throw Object.assign(new Error("the subscription ended"), { name: "LogsEnded" });

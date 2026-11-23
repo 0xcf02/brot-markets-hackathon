@@ -7,14 +7,15 @@
  *          named errors only, never the RPC or WebSocket URL; `/healthz` carries the same state. Since Sprint 32 it
  *          first records its RPC's cluster stamp in the file (cluster.ts: the genesis hash, `fork:` before it for a
  *          Surfpool fork; db/store.ts's `stampGenesis`), and refuses to start on a file another cluster built. Since
- *          2026-11-18 a watched feed account's change wakes the feed loop (feed-wake.ts).
- * Version: 0.4.2 (2026-11-18: the feed wake; 0.4.1, Sprint 37 lane s37c: the switch alert; 0.4.0, Sprint 32: the cluster stamp; 0.3.0, the wake-up, the
+ *          2026-11-18 a watched feed account's change wakes the feed loop (feed-wake.ts). Since round 3 (2026-11-23) one
+ *          `rpc-minute` line a minute counts its RPC calls by method.
+ * Version: 0.4.3 (round 3: the call count; 0.4.2, 2026-11-18: the feed wake; 0.4.1, Sprint 37 lane s37c: the switch alert; 0.4.0, Sprint 32: the cluster stamp; 0.3.0, the wake-up, the
  *          feeds, the alert, the partners, the health)
  * Sprint:  08 (indexer, API, relay and points); 32; 37 (lane s37c)
  *
  * Run: INDEXER_RPC_URL=... INDEXER_DB_PATH=/path/outside/repo/indexer.sqlite bun services/indexer/src/main.ts
  */
-import { rpcFor } from "@brot/sdk/read";
+import { createRpcCalls, rpcFor } from "@brot/sdk/read";
 
 import { createAlerter, creatorEntryWatch } from "./alerts";
 import { serveApi } from "./api/server";
@@ -34,7 +35,8 @@ const MIN_GAP_MS = 2_000;
 
 const config = loadIndexerConfig();
 const store = openStore(config.dbPath);
-const rpc = rpcFor(config.rpcUrl);
+const calls = createRpcCalls(); // round 3: one `rpc-minute` line a minute, the calls by method
+const rpc = rpcFor(config.rpcUrl, calls);
 stampGenesis(store, await clusterStampOf(rpc, config.timeoutMs));
 const partners = createPartners(config.partnersFile);
 const ingest = createIngest(rpc, store, { timeoutMs: config.timeoutMs, partners: () => partners.current() });
@@ -47,6 +49,10 @@ const waker = createWaker(MIN_GAP_MS);
 const nameOf = (caught: unknown) => (caught instanceof Error ? caught.name : "Error");
 const log = (fields: Record<string, unknown>) =>
   console.log(JSON.stringify({ ts: new Date().toISOString(), ...fields }));
+setInterval(() => {
+  const counts = calls.take();
+  if (counts) log({ event: "rpc-minute", counts });
+}, 60_000).unref();
 const health = {
   last_refresh_at: null as string | null,
   last_refresh_error: null as string | null,
@@ -82,17 +88,21 @@ if (config.wsUrl)
 // Since 2026-11-18: a watched account's change wakes the feed loop, whose timer is then a safety net (feed-wake.ts).
 const feedWake = createFeedWake({ subscriberOf: config.wsUrl ? accountSubscriber(config.wsUrl) : null, log });
 void (async function feedLoop() {
+  let woke = "start";
   for (;;) {
     try {
-      const { accounts, ...r } = await feeds.record();
+      // Round 3: a notification's bytes are stored as they came; only what is due is read (feed-wake.ts).
+      const given = feedWake.take();
+      const { accounts, read, ...r } = await feeds.record({ given, mustRead: (at) => feedWake.mustRead(at, woke) });
+      feedWake.read(read);
       feedWake.watch(accounts);
       health.feeds_error = null;
-      if (r.written > 0 || r.refused.length > 0) log({ event: "feeds", ...r });
+      if (r.written > 0 || r.refused.length > 0) log({ event: "feeds", ...r, read: read.length });
     } catch (caught) {
       health.feeds_error = nameOf(caught);
       log({ event: "feeds-error", error: health.feeds_error });
     }
-    await feedWake.wait(config.feedPollMs);
+    woke = await feedWake.wait(config.feedPollMs);
   }
 })();
 

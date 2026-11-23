@@ -12,8 +12,10 @@
  *          memory (usdc-state.ts) and, with KEEPER_INDEXER_URL, reads the indexer's owed escrows at start and hourly.
  *          Since the RPC audit (2026-11-18, the Helius Free plan): the cycle keeps its campaign directory
  *          (directory.ts) and its voucher book (voucher-book.ts), and reads Pyth's programs hourly. Since round 2
- *          (2026-11-20) it also holds back a price campaign's stable proof refusal (refusal-hold.ts).
- * Version: 0.7.1 (round 2: the refusal hold; 0.7.0, RPC audit: the directory, the voucher book, the hourly Pyth watch;
+ *          (2026-11-20) it also holds back a price campaign's stable proof refusal (refusal-hold.ts). Since round 3
+ *          (2026-11-23) it logs its RPC calls by method once a minute (`rpc-minute`, the SDK's rpc-calls.ts).
+ * Version: 0.7.2 (round 3: the call count; 0.7.1, round 2: the refusal hold; 0.7.0, RPC audit: the directory, the
+ *          voucher book, the hourly Pyth watch;
  *          0.6.0, Sprint 37: USDC; 0.5.1,
  *          Sprint 33: the schedule in the watch; 0.5.0, Sprint 31: keeper v5; 0.4.1, Sprint 16: `settle_invariant`)
  * Sprint:  07 (standby keeper and watchdog); 31 (keeper v5); 37 (lane s37a); RPC audit, 2026-11-18
@@ -21,7 +23,7 @@
  * Run: KEEPER_RPC_URL=... KEEPER_KEYPAIR=/path/outside/repo.json bun services/keeper/src/main.ts
  *      KEEPER_DRY_RUN=1 simulates and never sends. KEEPER_SETTLE=on also finalizes, settles and pays.
  */
-import { configAddress, decodeGlobalConfig, fetchRaw, rpcFor } from "@brot/sdk/read";
+import { configAddress, createRpcCalls, decodeGlobalConfig, fetchRaw, rpcFor } from "@brot/sdk/read";
 
 import { createAlerter } from "./alert";
 import { Backoff, DailyClock } from "./backoff";
@@ -51,8 +53,14 @@ import { newVoucherBook } from "./voucher-book";
 const config = loadConfig();
 const ops = loadOpsConfig();
 const payer = await loadKeeperSigner(config.keypairPath);
-const rpc = rpcFor(config.rpcUrl);
-const rpcB = config.rpcUrlB ? rpcFor(config.rpcUrlB) : null;
+// Round 3: the calls by method, one line a minute (the house opener's included); RPC B's, another provider's, apart.
+const [calls, callsB] = [createRpcCalls(), createRpcCalls()];
+const rpc = rpcFor(config.rpcUrl, calls);
+const rpcB = config.rpcUrlB ? rpcFor(config.rpcUrlB, callsB) : null;
+setInterval(() => {
+  const [counts, countsB] = [calls.take(), callsB.take()];
+  if (counts || countsB) log("rpc-minute", { counts: counts ?? {}, ...(countsB ? { rpcB: countsB } : {}) });
+}, 60_000).unref();
 const alerter = createAlerter();
 await checkCluster(rpc, config.cluster);
 log("v5-steps", { off: stepsOff(SDK_V5_BUILDERS) });
