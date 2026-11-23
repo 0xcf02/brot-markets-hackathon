@@ -81,10 +81,7 @@ async function vaultOf(campaign: Address): Promise<Address> {
   return vault;
 }
 
-/**
- * `addresses` (duplicates read once), 100 per call; the map answers every address asked, `null` if missing. With
- * `minContextSlot` (round 3's review: the slot our pusher's write landed in), a node behind it refuses (wake-slot.ts).
- */
+/** `addresses` (duplicates read once), 100 per call, at `minContextSlot` or later when given (wake-slot.ts). */
 export async function fetchMany(
   rpc: SolanaRpc,
   addresses: readonly string[],
@@ -104,8 +101,7 @@ export async function fetchMany(
       )
       .send();
     calls++;
-    const at = context?.slot === undefined ? null : BigInt(context.slot);
-    if (at !== null && (slot === null || at > slot)) slot = at;
+    if (context?.slot !== undefined && (slot === null || BigInt(context.slot) > slot)) slot = BigInt(context.slot);
     chunk.forEach((at, i) => {
       const account = value[i];
       accounts.set(
@@ -154,10 +150,7 @@ async function readsOf(campaigns: readonly OpenCampaign[]) {
   return { metricOf, vaults: await Promise.all(campaigns.map((c) => vaultOf(c.address))) };
 }
 
-/**
- * One cycle's view of the chain; without a directory kept between cycles (a test, a one-off read), a listing. With
- * `minContextSlot`, the head batch is read at that slot or later, or marked `behind` (wake-slot.ts).
- */
+/** One cycle's view of the chain (no directory kept between cycles: a listing); its head batch at `minContextSlot`. */
 export async function readChainView(
   rpc: SolanaRpc,
   keeper: Address,
