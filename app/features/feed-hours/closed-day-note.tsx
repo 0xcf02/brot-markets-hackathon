@@ -1,9 +1,10 @@
 /**
- * Purpose: the campaign page's flag on a gold or stock price campaign whose deadline falls when its price is not
- *          updated (QUESTION-FORMATS-SPEC 1.0.2 section 7.10, P-1c: "the site flags any campaign on such a day that it
- *          did not open"), drawn under the creator notice in the page's header. Its sentence is a proposal: nothing is
- *          drawn until the founders confirm it (./copy.ts, `confirmed: false`).
- * Version: 0.1.0
+ * Purpose: the campaign page's flag on a gold or stock price campaign whose deadline is known to fall when its price is
+ *          not updated, or that the site's list cannot tell (QUESTION-FORMATS-SPEC 1.0.2 section 7.10, P-1c: "the site
+ *          flags any campaign on such a day that it did not open"), drawn under the creator notice in the page's
+ *          header, on every cluster, and only while the outcome is not recorded. Its sentences are proposals: nothing is
+ *          drawn until the founders confirm them (./copy-flag.ts, `confirmed: false`).
+ * Version: 0.2.0 (Sprint 45's fix round: known-closed time only, "cannot tell" apart, nothing once resolved)
  * Sprint:  45 (lane qw)
  */
 import { TriangleAlert } from "lucide-react";
@@ -12,19 +13,24 @@ import type { Campaign, Cluster } from "@brot/sdk/read";
 import { SITE_CLUSTER } from "@/lib/config";
 
 import { closedDeadlineOf } from "./closed-days";
-import { CLOSED_DAY_FLAG } from "./copy";
+import { CANNOT_TELL_FLAG, CLOSED_DAY_FLAG, type FlagWords } from "./copy-flag";
 
-/** The flag's sentence for `c`, or `null`: no closed deadline, or a sentence the founders have not confirmed. */
+type Flagged = Pick<Campaign, "kind" | "feedId" | "deadlineAt" | "outcome">;
+
+/** The flag's sentence for `c`, or `null`: nothing to flag, or a sentence the founders have not confirmed. */
 export function closedDayNotice(
-  c: Pick<Campaign, "kind" | "feedId" | "deadlineAt">,
+  c: Flagged,
   cluster: Cluster = SITE_CLUSTER,
-  words: { en: string; confirmed: boolean } = CLOSED_DAY_FLAG,
+  words: { closed: FlagWords; cannotTell: FlagWords } = { closed: CLOSED_DAY_FLAG, cannotTell: CANNOT_TELL_FLAG },
 ): string | null {
-  if (!words.confirmed || closedDeadlineOf(c, cluster) === null) return null;
-  return words.en;
+  if (!words.closed.confirmed && !words.cannotTell.confirmed) return null;
+  const flag = closedDeadlineOf(c, cluster);
+  if (flag === null) return null;
+  const chosen = flag.closed.why === "cannotTell" ? words.cannotTell : words.closed;
+  return chosen.confirmed ? chosen.en : null;
 }
 
-export function ClosedDayNote({ campaign }: { campaign: Pick<Campaign, "kind" | "feedId" | "deadlineAt"> }) {
+export function ClosedDayNote({ campaign }: { campaign: Flagged }) {
   const sentence = closedDayNotice(campaign);
   if (!sentence) return null;
   return (

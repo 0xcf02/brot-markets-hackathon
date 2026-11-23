@@ -5,15 +5,16 @@
  *          the very bytes summarised and simulated; the whole debit), with the retry guard's saved id and the program
  *          deploy the site was built for (A-8). `handToWallet` saves the record first, gives the wallet those exact
  *          bytes, and watches the result by polling (watch.ts). The site never holds a key.
- * Version: 0.1.0
- * Sprint:  19 (site: open a campaign)
+ * Version: 0.2.0 (Sprint 45's fix round: the failure of a preparation, `failureOf`, here; the hours again at the
+ *          preparation are ./hours-check.ts's `hoursFailure`)
+ * Sprint:  19 (site: open a campaign); 45
  */
 import { address, createNoopSigner } from "@solana/kit";
 import { VersionedMessage, VersionedTransaction } from "@solana/web3.js";
 import type { SolanaRpc } from "@brot/sdk/read";
 import { prepareOpenCampaign, type OpeningChoice, type PreparedOpening } from "@brot/sdk/tx";
 
-import { fromError, nothingSent, type Failure } from "../entry/failures";
+import { failure as plain, fromError, fromRefusal, fromSimulation, nothingSent, type Failure } from "../entry/failures";
 import { BLOCKHASH_LIFE } from "../entry/submit";
 import type { KeyValueStore } from "../entry/retry-guard";
 import { MARGIN_BPS } from "./quote";
@@ -41,6 +42,12 @@ export function prepareOpening(a: {
     build: { feeds: FEED_CLUSTER },
     deploySlot: a.deploySlot,
   });
+}
+
+/** A preparation that did not reach the wallet, as the failure the sheet tells. */
+export function failureOf(p: Exclude<PreparedOpening, { ok: true }>): Failure {
+  if (p.stage === "check") return fromRefusal(p.check.refusal.errorName);
+  return p.stage === "funds" ? plain("notEnoughUsdc") : fromSimulation(p.simulation);
 }
 
 /** The transaction the wallet receives: exactly the message bytes `summarizeMessage` read, still unsigned. */

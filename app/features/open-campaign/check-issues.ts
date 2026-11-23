@@ -4,7 +4,8 @@
  *          the program's own message), the message of a field still missing or not readable (by the kind's unit), a
  *          listed feed the price reader refuses before its exponent is known, and the wallet's (not connected, or
  *          holding less than the most the opening can take).
- * Version: 0.1.1 (Sprint 45: the verdict's refusal as an issue, moved from check.ts)
+ * Version: 0.1.2 (Sprint 45's fix round: `issuesAt` and `readyToReview` moved here from check.ts, re-exported there;
+ *          0.1.1, Sprint 45: the verdict's refusal as an issue, moved from check.ts)
  * Sprint:  19 (site: open a campaign); 45
  */
 import { OperatingLevel, rowOf, type BrotErrorName, type GlobalConfig } from "@brot/sdk/read";
@@ -20,6 +21,7 @@ import { templateOf } from "./kinds";
 import type { QuoteResult } from "./quote";
 import type { BoxWorld } from "./reads";
 import { isFeedKind } from "../campaign-page/proof";
+import type { BoxCheck } from "./check";
 
 export type Issue = {
   place: RefusalPlace | "wallet";
@@ -111,3 +113,10 @@ export function walletIssues(wallet: string | null, balance: bigint | null, maxT
   }
   return [];
 }
+
+/** The issues of one place, for the slot that shows them. */
+export const issuesAt = (check: BoxCheck, place: Issue["place"]) => check.issues.filter((i) => i.place === place);
+
+/** The box can go to "Review and sign": the program's mirror accepts this very draft and nothing else stops it. */
+export const readyToReview = (check: BoxCheck, draft: Draft) =>
+  check.draft === draft && check.verdict?.ok === true && check.issues.length === 0;

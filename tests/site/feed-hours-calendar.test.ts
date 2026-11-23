@@ -1,12 +1,15 @@
 /**
  * Purpose: the site's calendar of US closures (app/features/feed-hours/calendar.ts; QUESTION-FORMATS-SPEC 1.0.2 section
- *          7.10, P-1c) held to its sources: Pyth's own schedule for gold and for equities, read 2026-11-19 and kept here
- *          verbatim, evaluated in New York time at every quarter hour of every weekday window from the calendar's first
- *          date to its last, must say "updated" exactly where the site's `hoursProblem` finds no problem; every entry is
- *          one of Pyth's overrides, and Pyth lists none the calendar lacks; equities agree with the NYSE's own table; past
- *          the last date the site refuses (fail closed); 27/11/2026's early closes as the brief names them. Needs no
- *          binary, no network. Filter: `bun test tests/ -t "the site's calendar"`.
- * Version: 0.1.0
+ *          7.10, P-1c) and the box's rule over it held to its sources: Pyth's own schedule for gold and for equities
+ *          (./pyth-schedule.ts), evaluated in New York time at every quarter hour of every weekday window from the
+ *          calendar's first date to its last, must say "updated" exactly where the box's `hoursProblem` finds no
+ *          problem; every entry is one of Pyth's overrides, and Pyth lists none the calendar lacks; equities agree with
+ *          the NYSE's own table; a deadline in the margin before an early close is refused; outside the calendar's
+ *          dates the box refuses (fail closed), at any size of time, without writing a date it cannot; and the list
+ *          must be refreshed 60 days before its last date. Needs no binary, no network.
+ *          Filter: `bun test tests/ -t "the site's calendar"`.
+ * Version: 0.2.0 (Sprint 45's fix round: the margin (L-2), day numbers and sizes past year 9999 (L-1), the dated
+ *          refresh (L-7), the helpers in ./pyth-schedule.ts)
  * Sprint:  45 (lane qw)
  */
 import { describe, expect, test } from "bun:test";
@@ -18,85 +21,14 @@ import {
   CALENDAR_FIRST_DAY,
   CALENDAR_LAST_DAY,
   CALENDAR_SOURCES,
-  type ClosedHours,
 } from "../../app/features/feed-hours/calendar";
-import { hoursProblem } from "../../app/features/feed-hours/closed-days";
+import { EARLY_CLOSE_MARGIN_SECONDS, hoursProblem, LAST_DAY_NUMBER } from "../../app/features/feed-hours/closed-days";
+import { at, dayOf, NYSE, parse, PYTH, pythOpen } from "./pyth-schedule";
 
-/** Each feed's `schedule` in Pyth's Benchmarks metadata, verbatim, read 2026-11-19 (CALENDAR_SOURCES). */
-const PYTH: Record<ClosedHours, string> = {
-  Gold: "America/New_York;0000-1700&1800-2400,0000-1700&1800-2400,0000-1700&1800-2400,0000-1700&1800-2400,0000-1700,C,1800-2400;0907/0000-1430&1800-2400,1126/0000-1430&1800-2400,1127/0000-1445,1224/0000-1345,1225/C,1231/0000-1700,0101/C,0118/0000-1430&1800-2400,0215/0000-1430&1800-2400,0325/0000-1700,0326/C,0531/0000-1430&1800-2400,0618/0000-1300,0705/0000-1430&1800-2400",
-  Equities:
-    "America/New_York;0930-1600,0930-1600,0930-1600,0930-1600,0930-1600,C,C;0907/C,1126/C,1127/0930-1300,1224/0930-1300,1225/C,0101/C,0118/C,0215/C,0326/C,0531/C,0618/C,0705/C",
-};
-
-/** The NYSE's table (CALENDAR_SOURCES.nyse, read 2026-11-19) between the calendar's dates: holidays, 13:00 closes. */
-const NYSE = {
-  holidays: [
-    "2026-09-07",
-    "2026-11-26",
-    "2026-12-25",
-    "2027-01-01",
-    "2027-01-18",
-    "2027-02-15",
-    "2027-03-26",
-    "2027-05-31",
-    "2027-06-18",
-    "2027-07-05",
-  ],
-  earlyCloses: ["2026-11-27", "2026-12-24"],
-};
-
-type Parsed = { weekly: string[]; overrides: Map<string, string>; order: string[] };
-
-/** A schedule's weekly days (Monday first) and its overrides by date, the year rolling from 2026 when MMDD goes back. */
-function parse(schedule: string): Parsed {
-  const [zone, weekly, holidays] = schedule.split(";");
-  expect(zone).toBe("America/New_York");
-  const overrides = new Map<string, string>();
-  const order: string[] = [];
-  let [year, last] = [2026, 0];
-  for (const item of holidays.split(",")) {
-    const [mmdd, spec] = item.split("/");
-    if (Number(mmdd) < last) year += 1;
-    last = Number(mmdd);
-    const date = `${year}-${mmdd.slice(0, 2)}-${mmdd.slice(2)}`;
-    overrides.set(date, spec);
-    order.push(item);
-  }
-  return { weekly: weekly.split(","), overrides, order };
-}
-
-const NY = new Intl.DateTimeFormat("en-US", {
-  timeZone: "America/New_York",
-  hourCycle: "h23",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  weekday: "short",
-});
-const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-
-/** Whether Pyth's schedule has the price updated at `unix` (seconds), read in New York time. */
-function pythOpen(p: Parsed, unix: bigint): boolean {
-  const parts = Object.fromEntries(NY.formatToParts(new Date(Number(unix) * 1000)).map((x) => [x.type, x.value]));
-  const date = `${parts.year}-${parts.month}-${parts.day}`;
-  const spec = p.overrides.get(date) ?? p.weekly[DAYS.indexOf(parts.weekday)];
-  if (spec === "C") return false;
-  if (spec === "O") return true;
-  const minute = Number(parts.hour) * 60 + Number(parts.minute);
-  return spec.split("&").some((range) => {
-    const [from, to] = range.split("-").map((t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(2)));
-    return from <= minute && minute < to;
-  });
-}
-
-const dayOf = (iso: string) => BigInt(Date.parse(`${iso}T00:00:00Z`) / 1000);
-const at = (iso: string, hhmmss: string) => BigInt(Date.parse(`${iso}T${hhmmss}Z`) / 1000);
+const OFF = { why: "offCalendar", first: CALENDAR_FIRST_DAY, last: CALENDAR_LAST_DAY } as const;
 
 describe("the site's calendar", () => {
-  test("every quarter hour of every weekday window, first date to last: updated exactly where the site says so", () => {
+  test("every quarter hour of every weekday window, first date to last: updated exactly where the box says so", () => {
     for (const hours of ["Gold", "Equities"] as const) {
       const p = parse(PYTH[hours]);
       const window = FEED_WINDOWS[hours];
@@ -159,13 +91,41 @@ describe("the site's calendar", () => {
     expect(hoursProblem("Gold", at("2026-12-31", "20:00:00"))).toEqual({ why: "window" });
   });
 
-  test("past the last date the site refuses (fail closed); the window refuses first", () => {
+  test("a deadline in the margin before an early close is refused (kind 8's 60 s and five minutes)", () => {
+    const m = EARLY_CLOSE_MARGIN_SECONDS;
+    expect(m).toBe(360n);
+    const close = at("2026-11-27", "18:00:00");
+    expect(hoursProblem("Equities", close - m - 1n, m)).toBeNull();
+    expect(hoursProblem("Equities", close - m, m)?.why).toBe("earlyClose");
+    expect(hoursProblem("Gold", at("2026-11-26", "19:23:59"), m)).toBeNull();
+    expect(hoursProblem("Gold", at("2026-11-26", "19:24:00"), m)?.why).toBe("earlyClose");
+    // An ordinary day has no margin of its own: the window's end is the program's.
+    expect(hoursProblem("Gold", at("2026-11-25", "19:59:59"), m)).toBeNull();
+  });
+
+  test("outside the calendar's dates the box refuses, at any size, writing no date it cannot", () => {
     for (const hours of ["Gold", "Equities"] as const) {
-      expect(hoursProblem(hours, at("2027-07-06", "15:00:00"))).toEqual({ why: "pastCalendar", last: "2027-07-05" });
-      expect(hoursProblem(hours, at("2028-01-04", "15:00:00"))).toEqual({ why: "pastCalendar", last: "2027-07-05" });
+      expect(hoursProblem(hours, at("2027-07-06", "15:00:00"))).toEqual(OFF);
+      expect(hoursProblem(hours, at("2028-01-04", "15:00:00"))).toEqual(OFF);
       expect(hoursProblem(hours, at("2027-07-10", "15:00:00"))).toEqual({ why: "window" }); // a Saturday
+      // Monday 10000-01-03 17:00 UTC (12 digits, as /open's prefill takes it): past the list, not a string compare.
+      expect(hoursProblem(hours, 253_402_534_800n)).toEqual(OFF);
+      // 9e12 s, past what a JavaScript date can name: refused, never thrown.
+      expect(() => hoursProblem(hours, 9_000_000_000_000n)).not.toThrow();
+      expect(hoursProblem(hours, 9_000_000_000_000n)).not.toBeNull();
+      expect(hoursProblem(hours, -9_000_000_000_000n)).not.toBeNull();
     }
     expect(hoursProblem("Gold", at("2027-07-05", "18:29:59"))).toBeNull();
     expect(hoursProblem("Equities", at("2027-07-05", "15:00:00"))).toEqual({ why: "holiday", date: "2027-07-05" });
+    expect(LAST_DAY_NUMBER).toBe(BigInt(Date.parse(`${CALENDAR_LAST_DAY}T00:00:00Z`) / 86_400_000));
+  });
+
+  test("the list is refreshed in time: this fails 60 days before its last date", () => {
+    const deadline = Date.parse(`${CALENDAR_LAST_DAY}T00:00:00Z`) - 60 * 86_400_000;
+    const days = Math.floor((deadline - Date.now()) / 86_400_000);
+    expect([`refresh the calendar (app/features/feed-hours/calendar.ts) within ${days} days`, days > 0]).toEqual([
+      `refresh the calendar (app/features/feed-hours/calendar.ts) within ${days} days`,
+      true,
+    ]);
   });
 });

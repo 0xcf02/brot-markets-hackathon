@@ -6,7 +6,8 @@
  *          early close or past the site's list, the box alone refuses, before the wallet is asked, and the program would
  *          accept; inside, and for a crypto feed on a Saturday night, nothing stops the draft. Needs the SBF build.
  *          Filter: `bun test tests/ -t "the box on gold's hours"`.
- * Version: 0.1.0
+ * Version: 0.2.0 (Sprint 45's fix round: the words as objects, US exchange holidays, the last minute's own words, the
+ *          early close's margin)
  * Sprint:  45 (lane qw)
  */
 import { afterEach, describe, expect, test } from "bun:test";
@@ -25,7 +26,7 @@ import { boxThenProgram, BTC, closeChains, PRICE_DRAFT } from "./open-cases";
 afterEach(closeChains);
 
 const GOLD = bytesToHex(XAU_FEED_ID);
-const TAGS = ["Outside hours", "US holiday", "Early close", "Past the list"];
+const TAGS = ["Outside hours", "Too late today", "US exchange holiday", "Early close", "Off the list"];
 const at = (date: string, time: string) => BigInt(Date.parse(`${date}T${time}Z`) / 1000);
 
 /** The world's clock at `t`, with SOL/USD, BTC/USD and gold (BTC/USD's bytes under gold's id) published 5 s before. */
@@ -52,7 +53,7 @@ const shape = (i: Issue) => ({ place: i.place, level: i.level, text: i.text, tag
 describe("the box on gold's hours", () => {
   test("a Saturday deadline: the box says it once, at the deadline, and the program refuses the same", async () => {
     const r = await boxAt(utc(0, 12), utc(5, 12));
-    const [text, tag] = HOURS_REFUSALS.deadlineOutside("Gold");
+    const { en: text, tag } = HOURS_REFUSALS.deadlineOutside("Gold");
     expect(r.hours.map(shape)).toEqual([
       { place: "deadline", level: "refuse", text, tag, refusal: "OutsideMarketWindow" },
     ]);
@@ -65,7 +66,7 @@ describe("the box on gold's hours", () => {
 
   test("an opening at night: refused at the asset, and by the program", async () => {
     const r = await boxAt(utc(1, 22), utc(2, 13));
-    const [text, tag] = HOURS_REFUSALS.openingOutside("Gold");
+    const { en: text, tag } = HOURS_REFUSALS.openingOutside("Gold");
     expect(r.hours.map(shape)).toEqual([{ place: "feed", level: "refuse", text, tag, refusal: "OutsideMarketWindow" }]);
     expectError(await r.program(), "OutsideMarketWindow");
   });
@@ -73,18 +74,22 @@ describe("the box on gold's hours", () => {
   test("the window's last minute: the box waits for the next day, which the program would not", async () => {
     const r = await boxAt(utc(1, 19, 59, 30), utc(2, 12));
     expect(r.check.verdict?.ok).toBe(true);
-    expect(r.hours.map((i) => [i.place, i.tag, i.refusal])).toEqual([["feed", "Outside hours", "OutsideMarketWindow"]]);
+    const { en: text, tag } = HOURS_REFUSALS.lastMinute("Gold", "20:00");
+    expect(r.hours.map(shape)).toEqual([{ place: "feed", level: "refuse", text, tag, refusal: "OutsideMarketWindow" }]);
     expect(readyToReview(r.check, r.draft)).toBe(false);
     expectOk(await r.program());
   });
 
   test("after Thanksgiving's early close (gold to 19:30 UTC): the site refuses, the program would accept", async () => {
     const late = await boxAt(at("2026-11-23", "12:00:00"), at("2026-11-26", "19:45:00"));
-    const [text, tag] = HOURS_REFUSALS.earlyClose("Gold", "2026-11-26", "19:30", false);
+    const { en: text, tag } = HOURS_REFUSALS.earlyClose("Gold", "2026-11-26", "19:30", false);
     expect(late.hours.map(shape)).toEqual([{ place: "deadline", level: "refuse", text, tag, refusal: undefined }]);
     expect([late.check.verdict?.ok, readyToReview(late.check, late.draft)]).toEqual([true, false]);
     expectOk(await late.program());
-    const before = await boxAt(at("2026-11-23", "12:00:00"), at("2026-11-26", "19:29:00"));
+    // The margin (kind 8's 60 s and five minutes): 19:24 refused, 19:23:59 accepted.
+    const margin = await boxAt(at("2026-11-23", "12:00:00"), at("2026-11-26", "19:24:00"));
+    expect(margin.hours.map((i) => [i.place, i.tag])).toEqual([["deadline", "Early close"]]);
+    const before = await boxAt(at("2026-11-23", "12:00:00"), at("2026-11-26", "19:23:59"));
     expect(before.hours).toEqual([]);
     expect(readyToReview(before.check, before.draft)).toBe(true);
   });
@@ -95,19 +100,19 @@ describe("the box on gold's hours", () => {
       {
         place: "deadline",
         level: "refuse",
-        text: HOURS_REFUSALS.holiday("Gold", "2026-12-25", false)[0],
-        tag: "US holiday",
+        text: HOURS_REFUSALS.holiday("Gold", "2026-12-25", false).en,
+        tag: "US exchange holiday",
         refusal: undefined,
       },
     ]);
     const opening = await boxAt(at("2026-12-25", "12:00:00"), at("2026-12-28", "12:00:00"));
     expect(opening.hours.map((i) => [i.place, i.text])).toEqual([
-      ["feed", HOURS_REFUSALS.holiday("Gold", "2026-12-25", true)[0]],
+      ["feed", HOURS_REFUSALS.holiday("Gold", "2026-12-25", true).en],
     ]);
     expect(opening.check.verdict?.ok).toBe(true);
     const past = await boxAt(utc(0, 12), at("2027-07-06", "12:00:00"));
     expect(past.hours.map((i) => [i.place, i.text, i.tag])).toEqual([
-      ["deadline", HOURS_REFUSALS.pastCalendar("2027-07-05", false)[0], "Past the list"],
+      ["deadline", HOURS_REFUSALS.offCalendar("2026-09-07", "2027-07-05", false).en, "Off the list"],
     ]);
     expect(readyToReview(past.check, past.draft)).toBe(false);
   });

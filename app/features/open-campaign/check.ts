@@ -38,7 +38,7 @@ import { poolUnitOf } from "./pool-check";
 import { exponentOf, FEED_CLUSTER, type BoxWorld, type DraftAccounts } from "./reads";
 import { isFeedKind } from "../campaign-page/proof";
 
-export type { Issue } from "./check-issues";
+export { issuesAt, readyToReview, type Issue } from "./check-issues";
 
 export type BoxCheck = {
   /** The draft this verdict is for: a verdict computed for an earlier draft never reaches "Review and sign". */
@@ -192,10 +192,3 @@ export async function checkBox(a: BoxInputs): Promise<BoxCheck> {
     issues.push(verdictIssue(verdict.refusal.errorName, ctx, draft, a.accounts?.metric === null));
   return { ...base, choice: made.choice, args, verdict, issues: [...issues, ...wallet()] };
 }
-
-/** The issues of one place, for the slot that shows them. */
-export const issuesAt = (check: BoxCheck, place: Issue["place"]) => check.issues.filter((i) => i.place === place);
-
-/** The box can go to "Review and sign": the program's mirror accepts this very draft and nothing else stops it. */
-export const readyToReview = (check: BoxCheck, draft: Draft) =>
-  check.draft === draft && check.verdict?.ok === true && check.issues.length === 0;
