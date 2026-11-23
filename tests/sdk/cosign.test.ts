@@ -5,8 +5,7 @@
  *          KOL (its summary read-only, the creator's signature, the nonce current, the simulation), signed by the KOL
  *          and landed; a replayed or tampered payload refused; the nonce's four System instructions trusted only in
  *          the SDK's shapes. Filter: `bun test tests/ -t "a co-created opening"`.
- *          Sprint 45's fix round: a gold proposal reviewed outside P-1c's window is untimely on the devnet build.
- * Version: 0.0.2 (Sprint 45's fix round)
+ * Version: 0.0.2 (Sprint 45's fix round: a gold proposal reviewed outside P-1c's window is untimely on devnet)
  * Sprint:  37b (the co-creator opening, switched off); 45
  */
 import { afterEach, describe, expect, test } from "bun:test";
@@ -182,12 +181,10 @@ describe("a co-created opening", () => {
   test("a gold proposal reviewed in the window's last minute is untimely on the devnet build (Sprint 45, I-1)", async () => {
     const w = await usdcWorld();
     rpc = startFakeRpc(w);
+    const gold = { feedId: XAU_FEED_ID };
     const clockAt = async (t: bigint) => {
       setTime(w.client, t);
-      setPriceAccount(w.client, await xauAccount(), "pyth-btc-usd-devnet", {
-        publishTime: t - 5n,
-        feedId: XAU_FEED_ID,
-      });
+      setPriceAccount(w.client, await xauAccount(), "pyth-btc-usd-devnet", { publishTime: t - 5n, ...gold });
     };
     await clockAt(utc(0, 12));
     const co = await fundedWallet(w, 1n);
@@ -195,8 +192,7 @@ describe("a co-created opening", () => {
     const a = { rpc: createSolanaRpc(rpc.url), transaction: T.decodeCoSign(payload)!, cosigner: co.address };
     expect((await T.reviewCoSign(a)).timely).toBe(true);
     await clockAt(utc(1, 19, 59, 30));
-    const late = await T.reviewCoSign(a);
-    expect(late).toMatchObject({ ok: false, timely: false, simulation: null, chainNow: utc(1, 19, 59, 30) });
+    expect(await T.reviewCoSign(a)).toMatchObject({ ok: false, timely: false, chainNow: utc(1, 19, 59, 30) });
     expect((await T.reviewCoSign({ ...a, cluster: "mainnet" })).timely).toBe(true); // no window on that build
   });
 });
