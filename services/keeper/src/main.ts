@@ -44,7 +44,7 @@ import { loadRestartSecret } from "./secret";
 import { startStandby } from "./standby-loop";
 import { checkCluster } from "./cluster-check";
 import { createPokeWait, waitMs } from "./pace";
-import { wakeSlot } from "./wake-slot";
+import { wakeFor } from "./wake-slot";
 import { newPoolMemory } from "./pool-window";
 import { runHouse } from "./house-main";
 import { requireIndexer, seedFromIndexer } from "./usdc-escrows";
@@ -110,9 +110,10 @@ const restart =
     : undefined;
 // Round 3: with KEEPER_PACE=on, a quiet cycle waits for our pusher's POST /wake or a turn on the clock (pace.ts).
 // The signal names the slot the write landed in: the next head batch is read at it or later (wake-slot.ts).
+// /wake is routed only with the pace on (wakeFor); off, it answers 404 like any unknown path.
 const pokes = createPokeWait();
-const wake = (body: string) => pokes.poke(wakeSlot(body, state.last?.pace.slot ?? null));
-startHealth(config.healthHost, config.healthPort, () => state, restart, config.pace ? wake : undefined);
+const wake = wakeFor(config.pace, (slot) => pokes.poke(slot), () => state.last?.pace.slot ?? null);
+startHealth(config.healthHost, config.healthPort, () => state, restart, wake);
 log("start", {
   cluster: config.cluster,
   mode: config.mode,

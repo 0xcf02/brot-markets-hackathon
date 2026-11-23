@@ -7,14 +7,15 @@
  *            end), at most KEEPER_IDLE_MS (40 s), never under the cycle;
  *          - the wait ends early on a poke, never before its floor; a poke made before it is kept for it; the highest
  *            signalled slot is handed over once;
- *          - a /wake body names a slot, or is ignored; the head batch is read at that slot, tried again a second
- *            later while the node is behind it (the node's -32016 answer, through Kit's own client), then read without
- *            it and marked behind;
- *          - KEEPER_PACE: off by default, on for the primary only, its longest wait never under the cycle;
- *          - POST /wake pokes with its short body, only when the pace is on;
+ *          - a /wake body names a slot, or is ignored; the head batch is read once at that slot; a node behind it
+ *            (the node's -32016 answer, through Kit's own client) is read once without it and the cycle marked
+ *            behind: no retry, no pause (the second review);
+ *          - KEEPER_PACE: off by default, on for the primary only, its longest wait from the cycle to 40 s;
+ *          - POST /wake pokes with its slot only when the pace is on; off, it is not routed;
  *          - in a cycle on the program's binary: an open price campaign that does not touch is quiet, with its
  *            deadline + 60 s as the next turn; its touch is an attempt, which keeps the cadence.
- * Version: 0.2.0 (the review: the slot, the 40 s cap; 0.1.0)
+ * Version: 0.3.0 (the second review: one bounded try, the cap enforced, no route when off; 0.2.0, the review: the
+ *          slot, the 40 s cap; 0.1.0)
  * Sprint:  outside the roadmap (RPC round 3, 2026-11-23). The cycle test needs target/deploy/brot_markets.so.
  */
 import { describe, expect, test } from "bun:test";
@@ -27,7 +28,7 @@ import { loadConfig } from "../src/config";
 import { runCycle, type CycleReport } from "../src/cycle";
 import { startHealth, WAKE_PATH, type KeeperState } from "../src/health";
 import { createPokeWait, NO_AFTER_DEADLINE_SECS, paceOf, waitMs } from "../src/pace";
-import { readAtSlot, SLOT_LEAD_MAX, wakeSlot } from "../src/wake-slot";
+import { readAtSlot, SLOT_LEAD_MAX, wakeFor, wakeSlot } from "../src/wake-slot";
 import { keeperContext, keeperWorld, readCampaignOf, touchBtc } from "./kit/settle-world";
 
 const NOW = 1_800_000_000n;
@@ -127,42 +128,33 @@ describe("the keeper's pace", () => {
       expect(wakeSlot(body, 900)).toBeNull();
   });
 
-  test("the head batch at the slot: read at once, retried while the node is behind, then read without it", async () => {
+  test("the head batch at the slot: one bounded read; a node behind it, one plain read and behind", async () => {
     const real = globalThis.fetch;
-    const sleeps: number[] = [];
-    const sleep = async (ms: number) => void sleeps.push(ms);
     try {
       const reached = nodeRpc([READ_AT(501)]);
       globalThis.fetch = reached.fetchStub;
-      const at = await readAtSlot((min) => fetchMany(reached.rpc, [KEY], min), 500n, { sleep });
+      const at = await readAtSlot((min) => fetchMany(reached.rpc, [KEY], min), 500n);
       expect(at).toMatchObject({ behind: false, value: { calls: 1, slot: 501n } });
       expect(reached.bodies[0]!.params[1]).toMatchObject({ commitment: "confirmed", minContextSlot: 500 });
 
-      const late = nodeRpc([BEHIND, BEHIND, READ_AT(502)]);
-      globalThis.fetch = late.fetchStub;
-      expect(await readAtSlot((min) => fetchMany(late.rpc, [KEY], min), 502n, { sleep })).toMatchObject({
-        behind: false,
-        value: { slot: 502n },
-      });
-      expect(sleeps).toEqual([1_000, 1_000]);
-
-      const stuck = nodeRpc([BEHIND, BEHIND, BEHIND, BEHIND, READ_AT(499)]);
-      globalThis.fetch = stuck.fetchStub;
-      expect(await readAtSlot((min) => fetchMany(stuck.rpc, [KEY], min), 600n, { sleep })).toMatchObject({
+      // A forged or early slot costs one refused read and one plain read: no retry, no pause.
+      const behind = nodeRpc([BEHIND, READ_AT(499), READ_AT(600)]);
+      globalThis.fetch = behind.fetchStub;
+      const started = Date.now();
+      expect(await readAtSlot((min) => fetchMany(behind.rpc, [KEY], min), 5_600n)).toMatchObject({
         behind: true,
         value: { slot: 499n },
       });
-      expect(stuck.bodies.map((b) => (b.params[1] as { minContextSlot?: number }).minContextSlot)).toEqual([
-        600,
-        600,
-        600,
-        600,
+      expect(Date.now() - started).toBeLessThan(500);
+      expect(behind.bodies.map((b) => (b.params[1] as { minContextSlot?: number }).minContextSlot)).toEqual([
+        5_600,
         undefined,
       ]);
 
       const broken = nodeRpc([{ error: { code: -32005, message: "Node is unhealthy" } }]);
       globalThis.fetch = broken.fetchStub;
-      await expect(readAtSlot((min) => fetchMany(broken.rpc, [KEY], min), 600n, { sleep })).rejects.toThrow();
+      await expect(readAtSlot((min) => fetchMany(broken.rpc, [KEY], min), 600n)).rejects.toThrow();
+      expect(broken.bodies).toHaveLength(1);
       const plain = nodeRpc([READ_AT(10)]);
       globalThis.fetch = plain.fetchStub;
       expect(await readAtSlot((min) => fetchMany(plain.rpc, [KEY], min), null)).toMatchObject({ behind: false });
@@ -177,32 +169,38 @@ describe("the keeper's pace", () => {
     expect(loadConfig(base).pace).toBeUndefined();
     expect(loadConfig({ ...base, KEEPER_PACE: "on" }).pace).toEqual({ idleMs: 40_000 });
     expect(loadConfig({ ...base, KEEPER_PACE: "on", KEEPER_IDLE_MS: "30000" }).pace).toEqual({ idleMs: 30_000 });
-    expect(() => loadConfig({ ...base, KEEPER_PACE: "on", KEEPER_IDLE_MS: "10000" })).toThrow("KEEPER_IDLE_MS");
+    expect(loadConfig({ ...base, KEEPER_PACE: "on", KEEPER_IDLE_MS: "15000" }).pace).toEqual({ idleMs: 15_000 });
+    for (const idle of ["10000", "40001", "90000"])
+      expect(() => loadConfig({ ...base, KEEPER_PACE: "on", KEEPER_IDLE_MS: idle })).toThrow(
+        "KEEPER_IDLE_MS must be from KEEPER_CYCLE_MS to 40000",
+      );
+    // A cycle over 40 s leaves the pace no wait to take: refused at load.
+    expect(() => loadConfig({ ...base, KEEPER_CYCLE_MS: "60000", KEEPER_PACE: "on" })).toThrow("KEEPER_IDLE_MS");
     expect(() => loadConfig({ ...base, KEEPER_PACE: "yes" })).toThrow("KEEPER_PACE must be on or off");
     const house = { ...base, KEEPER_PACE: "on", KEEPER_MODE: "house", KEEPER_HOUSE_SCHEDULE: "/s.json" };
     expect(loadConfig(house).pace).toBeUndefined();
   });
 
-  test("POST /wake pokes with its short body, only when the pace is on; a GET or a long body does not carry", async () => {
+  test("POST /wake pokes with its slot only when KEEPER_PACE is on; off, it is not routed (404)", async () => {
     const state: KeeperState = { cluster: "devnet", startedAt: "t0", cycles: 0, last: null, lastError: null };
-    const bodies: string[] = [];
-    const paced = startHealth(
-      "127.0.0.1",
-      0,
-      () => state,
-      undefined,
-      (body) => void bodies.push(body),
-    );
-    const plain = startHealth("127.0.0.1", 0, () => state);
+    const base = { KEEPER_RPC_URL: "https://rpc.test", KEEPER_KEYPAIR: "/k.json", KEEPER_CYCLE_MS: "15000" };
+    const slots: (number | null)[] = [];
+    const poke = (slot: number | null) => void slots.push(slot);
+    const on = wakeFor(loadConfig({ ...base, KEEPER_PACE: "on" }).pace, poke, () => 1_000);
+    const off = wakeFor(loadConfig(base).pace, poke, () => 1_000);
+    expect(off).toBeUndefined();
+    const paced = startHealth("127.0.0.1", 0, () => state, undefined, on);
+    const plain = startHealth("127.0.0.1", 0, () => state, undefined, off);
     try {
       const at = (s: { port?: number }, method = "POST", body?: string) =>
         fetch(`http://127.0.0.1:${s.port}${WAKE_PATH}`, { method, ...(body === undefined ? {} : { body }) });
-      expect((await at(paced, "POST", "123456")).status).toBe(202);
+      expect((await at(paced, "POST", "1200")).status).toBe(202);
       expect((await at(paced)).status).toBe(202);
       expect((await at(paced, "POST", "9".repeat(100))).status).toBe(202);
+      expect((await at(paced, "POST", String(1_000 + SLOT_LEAD_MAX + 1))).status).toBe(202);
       expect((await at(paced, "GET")).status).toBe(404);
-      expect((await at(plain, "POST", "1")).status).toBe(404);
-      expect(bodies).toEqual(["123456", "", ""]);
+      expect((await at(plain, "POST", "1200")).status).toBe(404);
+      expect(slots).toEqual([1_200, null, null, null]);
     } finally {
       paced.stop(true);
       plain.stop(true);

@@ -54,11 +54,14 @@ export type KeeperConfig = {
   /** Sprint 37: the indexer on loopback, whose owed USDC escrows the keeper releases (usdc-escrows.ts); absent: none. */
   indexerUrl?: string;
   /** Round 3: KEEPER_PACE=on (primary only): a quiet cycle waits for a price write or a turn on the clock, at most
-   *  `idleMs` (KEEPER_IDLE_MS, 40 s by default, never under the cycle), never less than the cycle (pace.ts). */
+   *  `idleMs` (KEEPER_IDLE_MS: 40 s by default, refused under the cycle or over 40 s), never less than the cycle. */
   pace?: { idleMs: number };
 };
 
 type Env = Record<string, string | undefined>;
+
+/** The pace's longest wait (KEEPER_IDLE_MS): an unsignalled write is read under about 45 s old (pace.ts). */
+export const IDLE_MAX_MS = 40_000;
 
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "::1"]);
 
@@ -147,7 +150,9 @@ export function loadConfig(
   if (pace !== "on" && pace !== "off") throw new Error("KEEPER_PACE must be on or off");
   if (pace === "on" && mode === "primary") {
     const idleMs = positiveInt(env, "KEEPER_IDLE_MS", 40_000);
-    if (idleMs < config.cycleMs) throw new Error("KEEPER_IDLE_MS must be at least KEEPER_CYCLE_MS");
+    // The review: above 40 s an unsignalled write can be read past its 60 s proof life (pace.ts).
+    if (idleMs < config.cycleMs || idleMs > IDLE_MAX_MS)
+      throw new Error(`KEEPER_IDLE_MS must be from KEEPER_CYCLE_MS to ${IDLE_MAX_MS}`);
     config.pace = { idleMs };
   }
   return config;
