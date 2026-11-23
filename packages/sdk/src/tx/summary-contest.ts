@@ -5,7 +5,8 @@
  *          10% opening fee goes. A house-failure void refunds the fee, entries or none (Sprint 35's fix round, F-02):
  *          the summary states the branch the program will take when it knows the campaign, and the rule when it
  *          does not (review fix F6). A re-read names a proof only when one is offered (F9).
- * Version: 0.4.0 (Sprint 45: the fee's way from `campaign_void_class`, P-1's byte included, and `ExponentChanged` a
+ * Version: 0.4.1 (Sprint 45's fix round: the fee's words in ./summary-void.ts, shared with the team void; 0.4.0,
+ *          Sprint 45: the fee's way from `campaign_void_class`, P-1's byte included, and `ExponentChanged` a
  *          house failure; 0.3.4, Sprint 44: `ExponentChanged` refused as a signed reason; 0.3.3, Sprint 43: the
  *          pool-price kind's two silences refused as signed reasons, `PoolTooQuiet` a house failure; 0.3.2, Sprint 35's
  *          fix round: a house-failure void refunds the fee with no entry too; 0.3.1, Sprint 23's scaffold review:
@@ -18,19 +19,13 @@ import { TEAM_OPEN_CONTEST_DISCRIMINATOR } from "../idl/generated/instructions";
 import { BrotMarketsInstruction as B } from "../idl/generated/programs";
 import type { Campaign } from "../read/accounts";
 import { bytesToHex } from "../read/bytes";
-import { CLUSTERS, type Cluster } from "../read/clusters";
-import {
-  ContestDecision,
-  ContestStage,
-  PROGRAM_ID,
-  ReaderKind,
-  Status,
-  SYSTEM_PROGRAM_ID,
-  VoidReason,
-} from "../read/constants";
+import type { Cluster } from "../read/clusters";
+import { ContestDecision, ContestStage, PROGRAM_ID, Status, VoidReason } from "../read/constants";
 import { formatUtc } from "../read/format";
-import { campaignVoidClass, isPythFailure } from "../read/math/campaign-void";
 import { TEAM_VOID_REASONS } from "./decide-contest";
+import { voidReturns } from "./summary-void";
+
+export { HOUSE_FAILURES } from "./summary-void";
 
 type Slots = Record<string, { address: string }>;
 
@@ -55,41 +50,6 @@ export function signedReasonProblem(type: B, data: { reason?: unknown; voidReaso
   const reason = type === B.TeamVoidCampaign ? data.reason : type === B.AdminDecideContest ? data.voidReason : null;
   if (!UNSIGNABLE.includes(reason as VoidReason)) return null;
   return `the program refuses ${VoidReason[reason as VoidReason]} as a team's or the admin's void reason (BadInstructionData)`;
-}
-
-/**
- * A void reason's class decides the 10% opening fee: the program's `is_house_failure` (`void_reason.rs`), Sprint 44's
- * `ExponentChanged` (9) included, which no signer passes (tests/sdk/contract-p1.test.ts holds the list to its source).
- */
-export const HOUSE_FAILURES: readonly VoidReason[] = [
-  VoidReason.MissedWindow,
-  VoidReason.TeamHouseFailure,
-  VoidReason.PoolTooQuiet,
-  VoidReason.ExponentChanged,
-];
-
-/** Sprint 45 (P-1): the rule, when the campaign was not read and its build reads P-1's byte, for a Pyth failure. */
-const P1_RULE =
-  " (unless it is a price campaign opened while the Pyth-failure switch was on: a Pyth failure is then Brot's, and the fee goes back too)";
-
-/**
- * What a void with `reason` returns, as the program's `opener_return` decides it: an outside cause keeps the fee; a
- * house failure refunds it, whether an entry landed or not (Sprint 35's fix round, F-02; spec I5′). Sprint 45 (P-1): the
- * class is `campaign_void_class`'s, read with the campaign when the screen read it, on the build of `cluster`; unread,
- * a reason P-1 can turn (`StaleFeed`) names both branches where the build reads the byte (devnet, or no cluster named).
- */
-function voidReturns(reason: VoidReason, stored: Campaign | undefined, cluster: Cluster | undefined): string {
-  const all = "every entry and the prize go back";
-  const house =
-    stored === undefined
-      ? HOUSE_FAILURES.includes(reason)
-      : campaignVoidClass({ ...stored, voidReason: reason }, cluster) === "HouseFailure";
-  const turns = cluster === undefined || CLUSTERS[cluster].readsPriceFailureByte;
-  const rule = stored === undefined && turns && isPythFailure(ReaderKind.PriceTouch, reason) ? P1_RULE : "";
-  if (!house) return `${all}, and the 10% opening fee stays with Brot${rule}`;
-  if (stored !== undefined && stored.firstBaker === SYSTEM_PROGRAM_ID)
-    return "the prize and the 10% opening fee go back to whoever opened (no entry is in the pot)";
-  return `${all}, and the 10% opening fee goes back to whoever opened`;
 }
 
 /** The admin's decision at stage 2 of a contest, in words, from the bytes signed, the campaign as read and its cluster. */

@@ -56,12 +56,47 @@ describe("P-1 in the summary", () => {
     // Another kind keeps today's rule at 1: a Pyth failure is P-1's only on the price kinds.
     const other = new Map([[campaign, stored({ kind: R.ReaderKind.SupplyAtMost, firstBaker: baker }, 1)]]);
     expect(text({ campaigns: other, cluster: "devnet" })).toContain(`${stays};`);
-    // The campaign not read: the rule, with P-1's branch where the build reads the byte.
-    const rule = "(unless it is a price campaign opened while the Pyth-failure switch was on";
+    // The campaign not read: the rule, with P-1's branch on a devnet build only, the one that reads the byte (I-2).
+    const rule = "(unless it is a price campaign, kinds 0 and 8, opened while the Pyth-failure switch was on";
     expect(text({ cluster: "devnet" })).toContain(`${stays} ${rule}`);
-    expect(text({})).toContain(rule);
+    expect(text({})).toContain(`${stays};`);
     expect(text({ cluster: "mainnet" })).toContain(`${stays};`);
-    expect(text({ cluster: "mainnet" })).not.toContain(rule);
+  });
+
+  test("a team key's void: where the fee goes, and a relabel that changes the stored class (red team L-4)", async () => {
+    const team = await generateKeyPairSigner();
+    const campaign = await R.campaignAddress(47n);
+    const baker = (await generateKeyPairSigner()).address;
+    const voidAs = (reason: R.VoidReason) =>
+      T.buildTeamVoidCampaign({ teamMember: team, campaign, reason, noteHash: NOTE });
+    const text = async (reason: R.VoidReason, context: T.SummaryContext) =>
+      T.summarizeInstructions([await voidAs(reason)], { context }).items[0].text;
+    const stale = (byte: number) =>
+      stored({ kind: R.ReaderKind.PriceTouch, firstBaker: baker, voidReason: R.VoidReason.StaleFeed }, byte);
+    const at1 = new Map([[campaign, stale(1)]]);
+    // At byte 1 a stale feed is Brot's: relabelled an outside cause, Brot keeps the fee, and the summary says so.
+    const outside = await text(R.VoidReason.TeamOutsideCause, { campaigns: at1, cluster: "devnet" });
+    expect(outside).toContain("(TeamOutsideCause), note hash");
+    expect(outside).toContain("the 10% opening fee stays with Brot");
+    expect(outside).toContain(
+      "this changes the stored StaleFeed (a house failure, the opening fee back to whoever opened) into an outside cause, the opening fee kept by Brot",
+    );
+    // At byte 0 the same relabel changes no class: nothing more is said.
+    const at0 = await text(R.VoidReason.TeamOutsideCause, {
+      campaigns: new Map([[campaign, stale(0)]]),
+      cluster: "devnet",
+    });
+    expect(at0).not.toContain("this changes");
+    // Confirming the stale feed as the team's own StaleFeed keeps the class; the house failure reason turns it.
+    expect(await text(R.VoidReason.StaleFeed, { campaigns: at1, cluster: "devnet" })).toContain(
+      "goes back to whoever opened",
+    );
+    expect(
+      await text(R.VoidReason.TeamHouseFailure, { campaigns: new Map([[campaign, stale(0)]]), cluster: "devnet" }),
+    ).toContain("into a house failure, the opening fee back to whoever opened");
+    // Not read: the reason's own class; a reason the program refuses from a team key adds nothing.
+    expect(await text(R.VoidReason.TeamHouseFailure, {})).toContain("goes back to whoever opened");
+    expect(await text(R.VoidReason.None, {})).toBe(`Void campaign ${campaign} (None), note hash ${"03".repeat(32)}`);
   });
 
   test("a house failure's reason is unchanged, and ExponentChanged is one", async () => {

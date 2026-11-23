@@ -30,6 +30,8 @@ export type CoOpening = {
   id: bigint;
   tier: number;
   kind: number;
+  /** The price kinds' feed id (32 bytes; zero for any other kind): Sprint 45, for P-1c's window at the review. */
+  feedId: Uint8Array;
   currency: number;
   deadlineAt: bigint;
   coCreatorShareBps: number;
@@ -86,6 +88,7 @@ export function cosignShape(
     id: BigInt(d.id),
     tier: Number(d.tier),
     kind: Number(d.kind),
+    feedId: Uint8Array.from(d.feedId as ArrayLike<number>),
     currency: Number(d.currency),
     deadlineAt: BigInt(d.deadlineAt),
     coCreatorShareBps: Number(d.coCreatorShareBps),
