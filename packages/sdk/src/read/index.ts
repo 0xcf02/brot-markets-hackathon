@@ -3,8 +3,8 @@
  *          events and their decoder, public state, the creation checks, the opening quote, recheck
  *          and the error messages. It never builds or signs a transaction: the indexer and the relay
  *          import only this half, and a dependency-cruiser rule keeps it from importing `tx`.
- * Version: 0.1.5 (Sprint 44: the question expansion's accounts, PDAs, numbers, the per-cluster list and the catalogue;
- *          0.1.4, bug #10: the RPC transport that writes bigints as plain numbers, ./plain-integers.ts; 0.1.3, Sprint 29:
+ * Version: 0.1.6 (Sprint 45: the feeds' hours, ./feed-hours.ts; 0.1.5, Sprint 44: the question expansion's accounts,
+ *          PDAs, numbers, the per-cluster list and the catalogue; 0.1.4, bug #10: the RPC transport that writes bigints as plain numbers, ./plain-integers.ts; 0.1.3, Sprint 29:
  *          USDC's and the co-creator's constants, ./constants-v1.ts; 0.1.2, Sprint 26: an added prize's quote and check;
  *          0.1.1, Sprint 27: a join's USD value, ./chain/entry-price.ts)
  * Sprint:  05 (SDK); 26; 27; 29; bug #10 (2026-11-17)
@@ -64,3 +64,5 @@ export * from "./pdas-questions";
 export * from "./questions-constants";
 export * from "./clusters";
 export * from "./catalogue";
+// Sprint 45 (P-1c): each listed feed's hours per cluster and the weekday windows.
+export * from "./feed-hours";

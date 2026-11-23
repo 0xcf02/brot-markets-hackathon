@@ -2,12 +2,13 @@
  * Purpose: the signed-bytes summary of `admin_set_formats` (78, QUESTION-FORMATS-SPEC 1.0.2 section 12) and what the
  *          summary refuses by the per-cluster list (read/clusters.ts): trusted on devnet only; every field said as the
  *          spec defines it, a value past a bound, a flag byte past 1 or a reserve byte that is not zero said refused, read
- *          from the bytes; nothing promised while no instruction reads the section; the section built from the stored
- *          one, never from defaults it would reset. An opening of a kind no reader of the cluster opens, a kind mask with a
- *          bit the cluster refuses and a signed `ExponentChanged` are untrusted. Needs no binary.
- * Version: 0.2.1 (Sprint 46, lane qp's shared commit: kind 9 has a reader on devnet; 0.2.0, the fix round: the words
- *          without promises, the stored section, the openings, masks and reason 9)
- * Sprint:  44 (lane qw); 46
+ *          from the bytes; only what reads the section named (since Sprint 45, P-1's copy at opening); the section built
+ *          from the stored one, never from defaults it would reset. An opening of a kind no reader of the cluster opens, a
+ *          kind mask with a bit the cluster refuses and a signed `ExponentChanged` are untrusted. Needs no binary.
+ * Version: 0.3.1 (Sprint 46, lane qp's shared commit: kind 9 has a reader on devnet, kind 11 stands for a kind without
+ *          one; 0.3.0, Sprint 45: P-1's copy reads the switch; 0.2.0, the fix round: the words without promises, the
+ *          stored section, the openings, masks and reason 9)
+ * Sprint:  44 (lane qw); 45; 46
  */
 import { describe, expect, test } from "bun:test";
 import { generateKeyPairSigner, type Instruction } from "@solana/kit";
@@ -44,8 +45,8 @@ describe("the summary of admin_set_formats", () => {
     expect([item.name, item.trusted, item.lamportsAtMost]).toEqual(["AdminSetFormats", true, 0n]);
     for (const words of [
       `As the admin ${admin.address}`,
-      "no instruction of this build reads it yet",
-      "a campaign opened before them never carries it",
+      "of it, this build reads only the Pyth-failure switch, which the three openings copy into each price campaign (kinds 0 and 8) opened after it",
+      "a campaign opened before keeps what it holds; the pots and the Cakes, which read the rest, come with later sprints",
       "formats switched on: OverUnder, MultipleChoice, Guess",
       "public kinds (a clear bit opens only through the house paths): ClockAtLeast",
       "public sources (likewise): PythPrice, StakePoolYield",
@@ -59,7 +60,8 @@ describe("the summary of admin_set_formats", () => {
       "raises params_version",
     ])
       expect(item.text).toContain(words);
-    expect(R.FORMATS_READ).toBe(false);
+    expect(R.FORMATS_READ).toBe(true);
+    expect(item.text).not.toContain("no instruction of this build reads it yet");
     expect(item.text).not.toContain("refuses it");
     expect(item.text).not.toContain("from now on");
   });

@@ -7,10 +7,11 @@
  *          it has the expansion's enums. Kind 6, the retired check-in mirror, is known to both builds and read by
  *          neither: it decodes and never opens. Kinds 9 to 19 are known to the devnet build; since Sprint 46 its readers
  *          open kinds 9 and 10, and 11 to 19 wait for theirs.
- * Version: 0.2.1 (Sprint 46, lane qp's shared commit: the devnet build reads kinds 9 and 10; 0.2.0, Sprint 44's fix
- *          round: one mapper that refuses an unknown name; "known" and "read" kinds apart; the error blocks by range;
- *          instructions by name)
- * Sprint:  44 (the question expansion's scaffold, lane qw; the red team's L-7 and the diff audit's I-4 on lane qp); 46
+ * Version: 0.3.1 (Sprint 46, lane qp's shared commit: the devnet build reads kinds 9 and 10; 0.3.0, Sprint 45: P-1's
+ *          byte and P-1c's windows, the devnet build's only; 0.2.0, Sprint 44's fix round: one mapper that refuses an
+ *          unknown name; "known" and "read" kinds apart; the error blocks by range; instructions by name)
+ * Sprint:  44 (the question expansion's scaffold, lane qw; the red team's L-7 and the diff audit's I-4 on lane qp); 45;
+ *          46
  *
  * A client picks its cluster from its own configuration (the site's `NEXT_PUBLIC_CLUSTER`, a service's cluster
  * setting), never from the RPC's answers, through the one mapper, `clusterFromName`. tests/sdk/clusters.test.ts holds
@@ -68,6 +69,13 @@ export type ClusterList = {
   configChanges: readonly ConfigChange[];
   /** `SubjectSource`, `Format`, `Unit`, `PotSettleMode` and `CakeState` (spec section 11). */
   questionEnums: boolean;
+  /**
+   * Sprint 45, P-1 (spec section 7.10): the build reads a campaign's `price_failure_house` byte (offset 765) where it
+   * classes a void (state/campaign/question_reserve.rs and void_class.rs, `question-formats` only).
+   */
+  readsPriceFailureByte: boolean;
+  /** Sprint 45, P-1c: the openings refuse gold and equities outside their weekday window (feeds_hours.rs, likewise). */
+  feedWindows: boolean;
 };
 
 const below = <T extends number>(values: readonly T[], first: number) => values.filter((v) => v < first);
@@ -97,6 +105,8 @@ const DEVNET: ClusterList = {
   voidReasons: numbers(VoidReason) as VoidReason[],
   configChanges: numbers(ConfigChange) as ConfigChange[],
   questionEnums: true,
+  readsPriceFailureByte: true,
+  feedWindows: true,
 };
 
 const MAINNET: ClusterList = {
@@ -110,6 +120,8 @@ const MAINNET: ClusterList = {
   voidReasons: below(numbers(VoidReason) as VoidReason[], FIRST_EXPANSION.voidReason),
   configChanges: below(numbers(ConfigChange) as ConfigChange[], FIRST_EXPANSION.configChange),
   questionEnums: false,
+  readsPriceFailureByte: false,
+  feedWindows: false,
 };
 
 /** The two lists. */

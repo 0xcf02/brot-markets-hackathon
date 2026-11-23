@@ -9,16 +9,19 @@
  *          box reuses the saved id, so a second try is refused by the program (the campaign exists) and a credit is
  *          never spent twice; the paid flow resumes the watch of a handed record when the box loads.
  *          Since 2026-11-11 a credit opens in USDC too, with the config's mint and its token vault's rent.
- * Version: 0.2.0 (USDC credit openings; 0.1.0, Sprint 34's review)
- * Sprint:  34 (the review's fix round); USDC on devnet
+ * Version: 0.2.1 (Sprint 45's fix round: Brot's hours and the site's calendar again at the preparation; 0.2.0, USDC
+ *          credit openings; 0.1.0, Sprint 34's review)
+ * Sprint:  34 (the review's fix round); USDC on devnet; 45
  */
 import type { Address } from "@solana/kit";
 import {
   ACCOUNT_LEN,
+  bytesToHex,
   configAddress,
   Currency,
   decodeGlobalConfig,
   fetchRaw,
+  readChainTime,
   SYSTEM_PROGRAM_ID,
   TOKEN_ACCOUNT_LEN,
   type SolanaRpc,
@@ -28,6 +31,9 @@ import { buildOpenWithCredit } from "@brot/sdk/tx";
 import { prepareSiteAct, type PreparedAct } from "../act/site-act";
 import type { KeyValueStore } from "../entry/retry-guard";
 import type { BoxCheck } from "./check";
+import { windowedHours } from "../feed-hours/closed-days";
+import { hoursAt } from "./hours-check";
+import { FEED_CLUSTER } from "./reads";
 import {
   clearAttemptOpening,
   handedRecord,
@@ -80,6 +86,19 @@ export async function prepareCreditOpening(a: {
         usdc,
       }),
   });
+}
+
+/**
+ * Sprint 45's fix round: a gold or stock credit opening held again to Brot's hours and the site's calendar, at the
+ * chain's clock read when the wallet is about to be asked; the refusal's words, or `null` when nothing stops it.
+ */
+export async function creditHoursRefusal(rpc: SolanaRpc, args: CreditArgs): Promise<string | null> {
+  const feedHex = bytesToHex(args.feedId);
+  if (windowedHours(FEED_CLUSTER, args.kind, feedHex) === null) return null;
+  const now = (await readChainTime(rpc)).unixTimestamp;
+  return (
+    hoursAt({ cluster: FEED_CLUSTER, kind: args.kind, feedHex, now, deadlineAt: args.deadlineAt })[0]?.text ?? null
+  );
 }
 
 /**
