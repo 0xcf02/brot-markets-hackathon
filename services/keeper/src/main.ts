@@ -44,6 +44,7 @@ import { loadRestartSecret } from "./secret";
 import { startStandby } from "./standby-loop";
 import { checkCluster } from "./cluster-check";
 import { createPokeWait, waitMs } from "./pace";
+import { wakeSlot } from "./wake-slot";
 import { newPoolMemory } from "./pool-window";
 import { runHouse } from "./house-main";
 import { requireIndexer, seedFromIndexer } from "./usdc-escrows";
@@ -108,8 +109,10 @@ const restart =
     ? (request: Request) => handleRestart(request, { secret, flagPath: config.restartFlagPath, now: Date.now })
     : undefined;
 // Round 3: with KEEPER_PACE=on, a quiet cycle waits for our pusher's POST /wake or a turn on the clock (pace.ts).
+// The signal names the slot the write landed in: the next head batch is read at it or later (wake-slot.ts).
 const pokes = createPokeWait();
-startHealth(config.healthHost, config.healthPort, () => state, restart, config.pace ? () => pokes.poke() : undefined);
+const wake = (body: string) => pokes.poke(wakeSlot(body, state.last?.pace.slot ?? null));
+startHealth(config.healthHost, config.healthPort, () => state, restart, config.pace ? wake : undefined);
 log("start", {
   cluster: config.cluster,
   mode: config.mode,
@@ -142,6 +145,8 @@ process.on("SIGINT", stop);
 
 for (;;) {
   const started = Date.now();
+  const slot = pokes.takeSlot();
+  cycle.minContextSlot = slot === null ? null : BigInt(slot);
   // Sprint 37: the indexer's owed USDC escrows, at start and every 10 cycles, hints the release reads again on chain.
   if (config.indexerUrl && state.cycles % 10 === 0) await seedFromIndexer(cycle.settle.usdc!, config.indexerUrl);
   try {

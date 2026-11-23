@@ -3,9 +3,11 @@
  *          plan). Each cycle reads one `getMultipleAccounts` (5,760 a day at 15 s), and most cycles find nothing:
  *          a price campaign's account changes only when a price is written, about every 75 s. With KEEPER_PACE=on,
  *          after a cycle with nothing to do the keeper waits for the next price write (our pusher's loopback signal,
- *          POST /wake) or for the next time a rule turns on the clock, whichever is first, at most KEEPER_IDLE_MS,
- *          and never sooner than KEEPER_CYCLE_MS after the last cycle began (the old cadence stays the floor).
+ *          POST /wake, which carries the slot the write landed in: wake-slot.ts) or for the next time a rule turns on
+ *          the clock, whichever is first, at most KEEPER_IDLE_MS (40 s), and never sooner than KEEPER_CYCLE_MS after
+ *          the last cycle began (the old cadence stays the floor).
  *          It stays at KEEPER_CYCLE_MS, as before, while any of these holds (`hot`, the first one named):
+ *          - the head batch was read below the slot signalled (the node was behind it: wake-slot.ts);
  *          - this cycle tried a resolution, whatever its answer (a held refusal is not tried: refusal-hold.ts);
  *          - the settlement has pending work or sent anything; the stage-1 re-read is configured (RPC B); the pool
  *            task acted or failed;
@@ -14,12 +16,13 @@
  *            settling.
  *          The clock's turns (`dueInSecs`, chain time): an open campaign's deadline + 60 s, when a NO can be recorded,
  *          and an in-review campaign's review end, when it can be finalized.
- *          Why a price write is never missed: our pusher writes every feed with an open campaign and signals each
- *          landed write, so the cycle reads the written account while it is current, as the 15 s cadence did; a
- *          signal within 15 s of the last cycle waits for the floor, as the old cadence would have. A write it did not
- *          signal (Pyth's own hourly SOL/USD push, a lost signal) is read at the next signal or within KEEPER_IDLE_MS.
+ *          A signalled write is read at its slot or later while it is current, as the 15 s cadence did; a signal within
+ *          15 s of the last cycle waits for the floor, as the old cadence would have. A write the pusher does not
+ *          signal (Pyth's own hourly SOL/USD push, another wallet using the permissionless push oracle, a feed outside
+ *          the pusher's set, a push that landed after the pusher gave up on it) is read within 40 s, at most about
+ *          45 s old: inside the 60 s a proof lives. The residual risk is in services/keeper/README.md ("The pace").
  *          A new campaign moves the config's bytes, so the next cycle, at the latest at the next signal, lists it.
- * Version: 0.1.0
+ * Version: 0.2.0 (the review: the signalled slot, the 40 s cap; 0.1.0)
  * Sprint:  outside the roadmap (RPC round 3, 2026-11-23)
  */
 import { ReaderKind, Status } from "@brot/sdk/read";
@@ -35,6 +38,8 @@ export type Pace = {
   hot: string | null;
   /** Chain seconds until the next turn of a rule on the clock; null when none is ahead. */
   dueInSecs: number | null;
+  /** The slot the head batch was read at (the bound on the next signalled slot: wake-slot.ts); null when unknown. */
+  slot: number | null;
 };
 
 type Acts = Pick<CycleReport, "counts" | "settle" | "contest" | "pool">;
@@ -45,31 +50,31 @@ const settling = (r: Acts) =>
   r.settle.landed + r.settle.wouldSend + r.settle.refused + r.settle.failed > 0;
 const pooled = (r: Acts) => r.pool !== null && ("error" in r.pool || r.pool.landed + r.pool.failed > 0);
 
-export function paceOf(view: Pick<ChainView, "campaigns" | "chain">, report: Acts): Pace {
+export function paceOf(view: Pick<ChainView, "campaigns" | "chain" | "behind" | "contextSlot">, report: Acts): Pace {
   const now = view.chain.unixTimestamp;
   const statuses = view.campaigns.map((c) => c.campaign);
   const open = statuses.filter((c) => c.status === Status.Open);
-  const hot = tried(report)
-    ? "attempt"
-    : settling(report)
-      ? "settlement"
-      : report.contest !== null
-        ? "contest"
-        : pooled(report)
-          ? "pool"
-          : open.some((c) => c.kind !== ReaderKind.PriceTouch)
-            ? "kind"
-            : open.some((c) => now >= c.deadlineAt)
-              ? "deadline"
-              : statuses.some((c) => c.status === Status.Contested || c.status === Status.Settling)
-                ? "status"
-                : null;
+  const rules: [boolean, string][] = [
+    [view.behind === true, "slot"],
+    [tried(report), "attempt"],
+    [settling(report), "settlement"],
+    [report.contest !== null, "contest"],
+    [pooled(report), "pool"],
+    [open.some((c) => c.kind !== ReaderKind.PriceTouch), "kind"],
+    [open.some((c) => now >= c.deadlineAt), "deadline"],
+    [statuses.some((c) => c.status === Status.Contested || c.status === Status.Settling), "status"],
+  ];
   const turns = [
     ...open.map((c) => c.deadlineAt + NO_AFTER_DEADLINE_SECS),
     ...statuses.filter((c) => c.status === Status.InReview).map((c) => c.reviewEndsAt),
   ].filter((at) => at > now);
   const next = turns.length > 0 ? turns.reduce((a, b) => (b < a ? b : a)) : null;
-  return { hot, dueInSecs: next === null ? null : Number(next - now) };
+  const slot = view.contextSlot ?? view.chain.slot;
+  return {
+    hot: rules.find(([on]) => on)?.[1] ?? null,
+    dueInSecs: next === null ? null : Number(next - now),
+    slot: slot === null || slot === undefined ? null : Number(slot),
+  };
 }
 
 /**
@@ -82,14 +87,24 @@ export function waitMs(pace: Pace, cycleMs: number, idleMs: number): number {
   return Math.max(cycleMs, Math.min(idleMs, due));
 }
 
-/** A wait that a poke ends early, never before its floor; pokes before a wait begins are kept for it. */
+/**
+ * A wait that a poke ends early, never before its floor; pokes before a wait begins are kept for it. Each poke may
+ * carry a slot: `takeSlot` hands over the highest one since the last take (null when none came).
+ */
 export function createPokeWait() {
   let pending = false;
   let onPoke: (() => void) | null = null;
+  let slot: number | null = null;
   return {
-    poke() {
+    poke(at: number | null = null) {
+      if (at !== null && (slot === null || at > slot)) slot = at;
       pending = true;
       onPoke?.();
+    },
+    takeSlot(): number | null {
+      const out = slot;
+      slot = null;
+      return out;
     },
     /** Resolves after `maxMs`, or on a poke once `floorMs` has passed (a poke before the floor ends it at the floor). */
     wait(floorMs: number, maxMs: number): Promise<"timer" | "poke"> {

@@ -48,6 +48,8 @@ export type CycleContext = {
   directory?: Directory | null;
   /** Round 2: stable proof refusals held back; absent: every refused campaign is simulated each cycle. */
   refusals?: RefusalHold | null;
+  /** Round 3's review: the head batch is read at this slot or later (the pusher's signal, wake-slot.ts). */
+  minContextSlot?: bigint | null;
 };
 
 export type CycleReport = {
@@ -148,7 +150,7 @@ async function pythReport(ctx: CycleContext, landing: LandingContext): Promise<C
 export async function runCycle(ctx: CycleContext, dryRun: boolean): Promise<CycleReport> {
   const started = Date.now();
   const landing: LandingContext = { ...ctx.landing, dryRun };
-  const view = await readChainView(landing.rpc, landing.payer.address, ctx.directory ?? undefined);
+  const view = await readChainView(landing.rpc, landing.payer.address, ctx.directory ?? undefined, ctx.minContextSlot);
   const { counts, attempts, skipped, held } = await resolveOpen(landing, view, ctx.refusals ?? null, started);
   const contest = await contestReport(ctx, landing, view);
   const settle = await settleTask({ ...ctx.settle, landing }, view);

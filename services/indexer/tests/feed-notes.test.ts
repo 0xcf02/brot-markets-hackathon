@@ -3,7 +3,8 @@
  *          - a notification's bytes are kept per account and handed over once; a note the recorder cannot read is
  *            not kept, and its account is read instead;
  *          - after a notification wake, only an account unseen for the safety net (or never seen, or reopened after a
- *            failure) is due a read; after a timer or with a subscription down, every account, as before;
+ *            failure or a routine renewal), or a live feed that did not notify with it (the review), is due a read;
+ *            after a timer or with a subscription down, every account, as before;
  *          - the recorder stores what it is handed with the same decoder and the same once-per-publish-time rule as a
  *            read, ignores an account it does not watch, names a refusal, and reads only the accounts due.
  *          Captured devnet bytes and fake subscriptions; no network.
@@ -132,6 +133,38 @@ describe("the evidence from notifications", () => {
     clock += 120_000;
     expect(wake.mustRead(["A", "B", "C"], "logs")).toEqual(["A", "B", "C"]);
     for (const woke of ["start", "timer"]) expect(wake.mustRead(["A", "C"], woke)).toEqual(["A", "C"]);
+    wake.stop();
+  });
+
+  test("a note wake also reads a live feed that did not notify with it; a dead feed waits for the safety net", async () => {
+    let clock = 1_800_000_000_000;
+    const good = noteOf(PYTH_RECEIVER_ID, solBytes(5n));
+    const wake = createFeedWake({
+      subscriberOf: fakes({ A: [good], L: [], D: [] }),
+      log: () => undefined,
+      now: () => clock,
+    });
+    wake.watch(["A", "L", "D"]);
+    await Bun.sleep(20);
+    wake.take();
+    wake.read(["L", "D"]);
+    wake.published("A", 1_800_000_000);
+    wake.published("L", 1_799_999_900); // written 100 s ago: live
+    wake.published("D", 1_799_000_000); // written days ago: dead (the FARTCOIN feed)
+    expect(wake.mustRead(["A", "L", "D"], "logs")).toEqual(["L"]);
+    clock += 10_000; // A's note is now 10 s old too: both live feeds are read at this wake
+    expect(wake.mustRead(["A", "L", "D"], "logs")).toEqual(["A", "L"]);
+    wake.stop();
+  });
+
+  test("a quiet subscription's routine renewal marks its account for a read", async () => {
+    const wake = createFeedWake({ subscriberOf: fakes({ R: [] }), log: () => undefined, quietMs: 15 });
+    wake.watch(["R"]);
+    await Bun.sleep(5);
+    wake.read(["R"]);
+    expect(wake.mustRead(["R"], "logs")).toEqual([]);
+    await Bun.sleep(40);
+    expect(wake.mustRead(["R"], "logs")).toEqual(["R"]);
     wake.stop();
   });
 

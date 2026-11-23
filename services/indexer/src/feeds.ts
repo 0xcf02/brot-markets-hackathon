@@ -44,6 +44,8 @@ export type RecordOptions = {
   given?: ReadonlyMap<string, readonly GivenAccount[]>;
   /** Round 3: which of the watched accounts to read; absent, all of them. */
   mustRead?: (accounts: readonly string[]) => readonly string[];
+  /** Round 3's review: each account's publish time, as each update is decoded (feed-wake.ts tells live feeds). */
+  published?: (account: string, publishTime: number) => void;
 };
 
 const BATCH = 100;
@@ -85,6 +87,7 @@ export function createFeedRecorder(rpc: SolanaRpc, store: Store, timeoutMs: numb
           const time = Number(r.publishTime);
           const [price, conf, slot] = [r.price.toString(), r.conf.toString(), Number(r.postedSlot)];
           report.written += insert.run(account, time, price, conf, r.exponent, slot).changes;
+          o.published?.(account, time);
         } catch (caught) {
           report.refused.push(isRefusal(caught) ? caught.errorName : "Undecodable");
         }

@@ -54,7 +54,7 @@ export type KeeperConfig = {
   /** Sprint 37: the indexer on loopback, whose owed USDC escrows the keeper releases (usdc-escrows.ts); absent: none. */
   indexerUrl?: string;
   /** Round 3: KEEPER_PACE=on (primary only): a quiet cycle waits for a price write or a turn on the clock, at most
-   *  `idleMs` (KEEPER_IDLE_MS, 90 s by default, never under the cycle), never less than the cycle (pace.ts). */
+   *  `idleMs` (KEEPER_IDLE_MS, 40 s by default, never under the cycle), never less than the cycle (pace.ts). */
   pace?: { idleMs: number };
 };
 
@@ -146,7 +146,7 @@ export function loadConfig(
   const pace = env.KEEPER_PACE?.trim() || "off";
   if (pace !== "on" && pace !== "off") throw new Error("KEEPER_PACE must be on or off");
   if (pace === "on" && mode === "primary") {
-    const idleMs = positiveInt(env, "KEEPER_IDLE_MS", 90_000);
+    const idleMs = positiveInt(env, "KEEPER_IDLE_MS", 40_000);
     if (idleMs < config.cycleMs) throw new Error("KEEPER_IDLE_MS must be at least KEEPER_CYCLE_MS");
     config.pace = { idleMs };
   }

@@ -93,7 +93,11 @@ void (async function feedLoop() {
     try {
       // Round 3: a notification's bytes are stored as they came; only what is due is read (feed-wake.ts).
       const given = feedWake.take();
-      const { accounts, read, ...r } = await feeds.record({ given, mustRead: (at) => feedWake.mustRead(at, woke) });
+      const { accounts, read, ...r } = await feeds.record({
+        given,
+        mustRead: (at) => feedWake.mustRead(at, woke),
+        published: (account, time) => feedWake.published(account, time),
+      });
       feedWake.read(read);
       feedWake.watch(accounts);
       health.feeds_error = null;

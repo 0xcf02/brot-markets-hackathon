@@ -8,7 +8,8 @@
  *          back an account's past bytes, so a gap the recorder missed stays a gap unless Hermes, with its key, gives
  *          that time (backfill.ts), or a person adds a price (manual.ts); valuation.ts holds what it cannot price.
  *          Since RPC round 3 (2026-11-23) a turn can be handed the account's bytes from a notification, stored through
- *          the source's own checks with no read (`record(given)`).
+ *          the source's own checks with no read (`record(given)`). Since the review each note is decoded on its own:
+ *          a refused one is named (`noteRefused`) and the account read instead; the others are still stored.
  * Version: 0.2.0 (round 3: the bytes in hand; 0.1.0, the fix round: the stale state; the manual price moved to manual.ts)
  * Sprint:  31 (the price ledger); RPC round 3
  */
@@ -81,9 +82,20 @@ export function createPriceRecorder(
      */
     async record(
       given: readonly GivenBytes[] = [],
-    ): Promise<{ written: boolean; error: string | null; stale: boolean }> {
+    ): Promise<{ written: boolean; error: string | null; stale: boolean; noteRefused?: string }> {
+      // The review: each note on its own; a refused one is named, and the account is read instead.
+      const rows: PriceRow[] = [];
+      let noteRefused: string | null = null;
+      if (source.fromAccount)
+        for (const held of given)
+          try {
+            rows.push(source.fromAccount(held));
+          } catch (caught) {
+            noteRefused = failureName(caught);
+          }
+      const named = noteRefused === null ? {} : { noteRefused };
       try {
-        const rows = given.length > 0 && source.fromAccount ? given.map(source.fromAccount) : [await source.latest()];
+        if (rows.length === 0 || noteRefused !== null) rows.push(await source.latest());
         let written = false;
         for (const row of rows) {
           const fresh = storePrice(ledger, row, now());
@@ -91,10 +103,10 @@ export function createPriceRecorder(
           if (fresh) Object.assign(state, { written: state.written + 1, lastWrittenAt: now() });
           written ||= fresh;
         }
-        return { written, error: null, stale: stale() };
+        return { written, error: null, stale: stale(), ...named };
       } catch (caught) {
         state.lastError = failureName(caught);
-        return { written: false, error: state.lastError, stale: stale() };
+        return { written: false, error: state.lastError, stale: stale(), ...named };
       }
     },
   };

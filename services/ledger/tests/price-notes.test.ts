@@ -2,7 +2,8 @@
  * Purpose: RPC round 3 in the price ledger (src/prices/wake.ts, recorder.ts, sources.ts), no cluster:
  *          - a notification's owner and bytes are kept and handed over once; one the recorder cannot read is dropped;
  *          - the recorder stores bytes in hand through the chain source's own checks with no read, one row per
- *            publish time, and names a refusal; with nothing in hand, or a source that cannot read bytes, it reads.
+ *            publish time; a refused note is named and the account read instead, the others still stored (the
+ *            review); with nothing in hand, or a source that cannot read bytes, it reads.
  *          Captured fixtures and fake subscriptions; no network.
  * Version: 0.1.0
  * Sprint:  outside the roadmap (the one devnet key on Helius's Free plan, round 3, 2026-11-23)
@@ -74,16 +75,19 @@ describe("the price ledger's notifications", () => {
     expect(await recorder.record([withTime(f, 1_800_000_063n)])).toMatchObject({ written: false, error: null });
     expect(c.reads()).toBe(0);
     expect(recorder.state()).toMatchObject({ written: 2, lastPublishTime: "1800000063" });
+    // The review: a refused note is named and the account read instead; the good note beside it is still stored.
     const btc = fixture("pyth-btc-usd-mainnet");
-    expect((await recorder.record([btc])).error).toBe("PriceWrongFeed");
-    expect(c.reads()).toBe(0);
-    await recorder.record();
+    const mixed = await recorder.record([btc, withTime(f, 1_800_000_100n)]);
+    expect(mixed).toMatchObject({ noteRefused: "PriceWrongFeed", error: null, written: true });
     expect(c.reads()).toBe(1);
+    expect(await recorder.record()).not.toHaveProperty("noteRefused");
+    expect(c.reads()).toBe(2);
     // A source that cannot read bytes (Hermes) reads, whatever is in hand.
     const hermesLike: PriceSource = { name: "hermes", latest: c.source.latest };
     await createPriceRecorder(prices, hermesLike, () => 10).record(given);
-    expect(c.reads()).toBe(2);
-    const n = (prices.db.query("SELECT count(*) AS n FROM sol_usd").get() as { n: number }).n;
-    expect(n).toBe(3);
+    expect(c.reads()).toBe(3);
+    const times = prices.db.query("SELECT publish_time FROM sol_usd ORDER BY publish_time").all();
+    expect(times).toContainEqual({ publish_time: 1_800_000_100 });
+    expect(times).toHaveLength(4);
   });
 });

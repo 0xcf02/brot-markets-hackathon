@@ -132,6 +132,7 @@ if (recorder)
     // Round 3: after a notification, its bytes are stored and nothing is read (prices/wake.ts); otherwise one read.
     const given = wake.take();
     const r = await recorder.record(woke === "logs" ? given : []);
+    if (r.noteRefused) log({ event: "price-note-refused", error: r.noteRefused });
     if (r.written || r.error) log({ event: r.error ? "price-error" : "price", error: r.error });
     if (r.stale) {
       const s = recorder.state();

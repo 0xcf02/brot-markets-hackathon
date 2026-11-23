@@ -11,7 +11,7 @@
  *          Since RPC round 3 (2026-11-23) `followLogs` can hand each notification to `onNote` before its poke: the
  *          program's logs here still only wake the ingest; an account's notification carries its bytes, which the feed
  *          recorder and the price ledger store instead of reading them again (feed-wake.ts).
- * Version: 0.1.1 (round 3: `onNote`; 0.1.0)
+ * Version: 0.1.2 (round 3's review: `onRenewed`; 0.1.1, round 3: `onNote`; 0.1.0)
  * Sprint:  08 (indexer, API, relay and points); RPC round 3
  */
 import { createSolanaRpcSubscriptions } from "@solana/kit";
@@ -76,6 +76,8 @@ export type FollowOptions = {
   quietMs?: number;
   /** Round 3: each notification as it arrives, before its poke (an account's bytes: feed-wake.ts, the ledger). */
   onNote?: (note: unknown) => void;
+  /** Round 3's review: a quiet subscription was renewed (closed and opened again with no failure). */
+  onRenewed?: () => void;
 };
 
 const nameOf = (caught: unknown) => (caught instanceof Error ? caught.name : "Error");
@@ -129,7 +131,10 @@ export async function followLogs(subscribe: Subscribe, waker: Waker, o: FollowOp
     }
     if (o.signal.aborted) return;
     if (heard || (renewed && live) || Date.now() - opened >= max) backoff = min;
-    if (renewed && live) continue; // a routine renewal: no pause
+    if (renewed && live) {
+      o.onRenewed?.(); // a routine renewal: no pause; a note may have passed in the gap (feed-wake.ts reads again)
+      continue;
+    }
     await pause(backoff, o.signal);
     backoff = Math.min(backoff * 2, max);
   }

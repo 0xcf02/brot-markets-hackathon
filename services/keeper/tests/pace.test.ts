@@ -1,33 +1,40 @@
 /**
- * Purpose: the keeper's pace (src/pace.ts, RPC round 3):
- *          - a cycle that tried a resolution, has settlement work, re-reads contests, ran the pool task, holds a
- *            campaign of another kind, one past its deadline, or a contested or settling one, keeps the old cadence;
+ * Purpose: the keeper's pace (src/pace.ts, src/wake-slot.ts, RPC round 3 and its review):
+ *          - a cycle read below the signalled slot, or that tried a resolution, has settlement work, re-reads contests,
+ *            ran the pool task, holds a campaign of another kind, one past its deadline, or a contested or settling
+ *            one, keeps the old cadence;
  *          - otherwise the next cycle waits for a price write or the next turn on the clock (a deadline + 60 s, a review
- *            end), at most KEEPER_IDLE_MS, never under the cycle;
- *          - the wait ends early on a poke, never before its floor, and a poke made before it is kept for it;
+ *            end), at most KEEPER_IDLE_MS (40 s), never under the cycle;
+ *          - the wait ends early on a poke, never before its floor; a poke made before it is kept for it; the highest
+ *            signalled slot is handed over once;
+ *          - a /wake body names a slot, or is ignored; the head batch is read at that slot, tried again a second
+ *            later while the node is behind it (the node's -32016 answer, through Kit's own client), then read without
+ *            it and marked behind;
  *          - KEEPER_PACE: off by default, on for the primary only, its longest wait never under the cycle;
- *          - POST /wake pokes, only when the pace is on; nothing else does;
+ *          - POST /wake pokes with its short body, only when the pace is on;
  *          - in a cycle on the program's binary: an open price campaign that does not touch is quiet, with its
  *            deadline + 60 s as the next turn; its touch is an attempt, which keeps the cadence.
- * Version: 0.1.0
+ * Version: 0.2.0 (the review: the slot, the 40 s cap; 0.1.0)
  * Sprint:  outside the roadmap (RPC round 3, 2026-11-23). The cycle test needs target/deploy/brot_markets.so.
  */
 import { describe, expect, test } from "bun:test";
-import { ReaderKind, Status } from "@brot/sdk/read";
+import { ReaderKind, rpcFor, Status } from "@brot/sdk/read";
 
 import { openedCampaign } from "../../../tests/brot/flows";
 import { now } from "../../../tests/brot/setup";
+import { fetchMany } from "../src/chain";
 import { loadConfig } from "../src/config";
 import { runCycle, type CycleReport } from "../src/cycle";
 import { startHealth, WAKE_PATH, type KeeperState } from "../src/health";
 import { createPokeWait, NO_AFTER_DEADLINE_SECS, paceOf, waitMs } from "../src/pace";
+import { readAtSlot, SLOT_LEAD_MAX, wakeSlot } from "../src/wake-slot";
 import { keeperContext, keeperWorld, readCampaignOf, touchBtc } from "./kit/settle-world";
 
 const NOW = 1_800_000_000n;
 type Shape = { status: Status; kind?: ReaderKind; deadlineAt?: bigint; reviewEndsAt?: bigint };
 const viewOf = (...campaigns: Shape[]) =>
   ({
-    chain: { slot: 1n, epoch: 0n, unixTimestamp: NOW },
+    chain: { slot: 7n, epoch: 0n, unixTimestamp: NOW },
     campaigns: campaigns.map((c, i) => ({
       address: `c${i}`,
       campaign: { kind: ReaderKind.PriceTouch, deadlineAt: NOW + 3_600n, reviewEndsAt: 0n, ...c },
@@ -40,16 +47,35 @@ const QUIET = {
   pool: { landed: 0, failed: 0 },
 } as unknown as Pick<CycleReport, "counts" | "settle" | "contest" | "pool">;
 const open = (o: Partial<Shape> = {}): Shape => ({ status: Status.Open, ...o });
+const quiet = (dueInSecs: number | null) => ({ hot: null, dueInSecs, slot: 7 });
+
+/** Kit's own client over a stand-in node: `answers` in order, each a result or a JSON-RPC error, as the node writes. */
+function nodeRpc(answers: ({ result: unknown } | { error: { code: number; message: string } })[]) {
+  const bodies: { method: string; params: unknown[] }[] = [];
+  const fetchStub = (async (_url: unknown, init?: { body?: unknown }) => {
+    const request = JSON.parse(String(init?.body)) as { id: unknown; method: string; params: unknown[] };
+    bodies.push(request);
+    const answer = answers.shift() ?? { error: { code: -32603, message: "no more answers" } };
+    return new Response(JSON.stringify({ jsonrpc: "2.0", id: request.id, ...answer }), {
+      headers: { "content-type": "application/json" },
+    });
+  }) as unknown as typeof fetch;
+  return { rpc: rpcFor("http://127.0.0.1:9"), bodies, fetchStub };
+}
+const BEHIND = { error: { code: -32016, message: "Minimum context slot has not been reached" } };
+const READ_AT = (slot: number) => ({ result: { context: { slot }, value: [null] } });
+const KEY = "11111111111111111111111111111111";
 
 describe("the keeper's pace", () => {
   test("quiet price campaigns wait for their next turn; any work, kind or state keeps the cadence", () => {
-    expect(paceOf(viewOf(open(), open({ deadlineAt: NOW + 100n })), QUIET)).toEqual({
-      hot: null,
-      dueInSecs: 100 + Number(NO_AFTER_DEADLINE_SECS),
-    });
+    expect(paceOf(viewOf(open(), open({ deadlineAt: NOW + 100n })), QUIET)).toEqual(
+      quiet(100 + Number(NO_AFTER_DEADLINE_SECS)),
+    );
     const review = { status: Status.InReview, reviewEndsAt: NOW + 30n };
     expect(paceOf(viewOf(open(), review), QUIET).dueInSecs).toBe(30);
-    expect(paceOf(viewOf(), QUIET)).toEqual({ hot: null, dueInSecs: null });
+    expect(paceOf(viewOf(), QUIET)).toEqual(quiet(null));
+    const behind = { ...viewOf(open()), behind: true, contextSlot: 99n };
+    expect(paceOf(behind, QUIET)).toMatchObject({ hot: "slot", slot: 99 });
     const cases: [string, ReturnType<typeof viewOf>, object][] = [
       ["attempt", viewOf(open()), { counts: { ...QUIET.counts, refused: 1 } }],
       ["attempt", viewOf(open()), { counts: { ...QUIET.counts, failed: 1 } }],
@@ -65,58 +91,118 @@ describe("the keeper's pace", () => {
     for (const [why, view, change] of cases) expect(paceOf(view, { ...QUIET, ...change }).hot).toBe(why);
   });
 
-  test("the wait: the cycle while hot; else the next turn plus a second, between the cycle and the idle cap", () => {
-    expect(waitMs({ hot: "attempt", dueInSecs: 5 }, 15_000, 90_000)).toBe(15_000);
-    expect(waitMs({ hot: null, dueInSecs: null }, 15_000, 90_000)).toBe(90_000);
-    expect(waitMs({ hot: null, dueInSecs: 40 }, 15_000, 90_000)).toBe(41_000);
-    expect(waitMs({ hot: null, dueInSecs: 2 }, 15_000, 90_000)).toBe(15_000);
-    expect(waitMs({ hot: null, dueInSecs: 4_000 }, 15_000, 90_000)).toBe(90_000);
+  test("the wait: the cycle while hot; else the next turn plus a second, between the cycle and the 40 s cap", () => {
+    expect(waitMs({ hot: "attempt", dueInSecs: 5, slot: 1 }, 15_000, 40_000)).toBe(15_000);
+    expect(waitMs(quiet(null), 15_000, 40_000)).toBe(40_000);
+    expect(waitMs(quiet(30), 15_000, 40_000)).toBe(31_000);
+    expect(waitMs(quiet(2), 15_000, 40_000)).toBe(15_000);
+    expect(waitMs(quiet(4_000), 15_000, 40_000)).toBe(40_000);
   });
 
-  test("a poke ends the wait early, never before its floor; one made before the wait is kept for it", async () => {
+  test("a poke ends the wait early, never before its floor; one made before is kept; the highest slot once", async () => {
     const pokes = createPokeWait();
     let t = Date.now();
     expect(await pokes.wait(0, 30)).toBe("timer");
     expect(Date.now() - t).toBeGreaterThanOrEqual(25);
     t = Date.now();
-    setTimeout(() => pokes.poke(), 5);
+    setTimeout(() => pokes.poke(500), 5);
     expect(await pokes.wait(40, 5_000)).toBe("poke");
     expect(Date.now() - t).toBeGreaterThanOrEqual(35);
-    pokes.poke();
+    pokes.poke(700);
+    pokes.poke(null);
+    pokes.poke(600);
     t = Date.now();
     expect(await pokes.wait(0, 5_000)).toBe("poke");
     expect(Date.now() - t).toBeLessThan(1_000);
-    expect(await pokes.wait(0, 20)).toBe("timer"); // that poke was used
+    expect(pokes.takeSlot()).toBe(700);
+    expect(pokes.takeSlot()).toBeNull();
+    expect(await pokes.wait(0, 20)).toBe("timer"); // those pokes were used
+  });
+
+  test("a /wake body names a slot, or is ignored", () => {
+    expect(wakeSlot("123456", null)).toBe(123_456);
+    expect(wakeSlot(" 1000 \n", 900)).toBe(1_000);
+    expect(wakeSlot(String(900 + SLOT_LEAD_MAX), 900)).toBe(900 + SLOT_LEAD_MAX);
+    for (const body of ["", "0", "-5", "12a", "1e9", "99999999999999999", String(901 + SLOT_LEAD_MAX)])
+      expect(wakeSlot(body, 900)).toBeNull();
+  });
+
+  test("the head batch at the slot: read at once, retried while the node is behind, then read without it", async () => {
+    const real = globalThis.fetch;
+    const sleeps: number[] = [];
+    const sleep = async (ms: number) => void sleeps.push(ms);
+    try {
+      const reached = nodeRpc([READ_AT(501)]);
+      globalThis.fetch = reached.fetchStub;
+      const at = await readAtSlot((min) => fetchMany(reached.rpc, [KEY], min), 500n, { sleep });
+      expect(at).toMatchObject({ behind: false, value: { calls: 1, slot: 501n } });
+      expect(reached.bodies[0]!.params[1]).toMatchObject({ commitment: "confirmed", minContextSlot: 500 });
+
+      const late = nodeRpc([BEHIND, BEHIND, READ_AT(502)]);
+      globalThis.fetch = late.fetchStub;
+      expect(await readAtSlot((min) => fetchMany(late.rpc, [KEY], min), 502n, { sleep })).toMatchObject({
+        behind: false,
+        value: { slot: 502n },
+      });
+      expect(sleeps).toEqual([1_000, 1_000]);
+
+      const stuck = nodeRpc([BEHIND, BEHIND, BEHIND, BEHIND, READ_AT(499)]);
+      globalThis.fetch = stuck.fetchStub;
+      expect(await readAtSlot((min) => fetchMany(stuck.rpc, [KEY], min), 600n, { sleep })).toMatchObject({
+        behind: true,
+        value: { slot: 499n },
+      });
+      expect(stuck.bodies.map((b) => (b.params[1] as { minContextSlot?: number }).minContextSlot)).toEqual([
+        600,
+        600,
+        600,
+        600,
+        undefined,
+      ]);
+
+      const broken = nodeRpc([{ error: { code: -32005, message: "Node is unhealthy" } }]);
+      globalThis.fetch = broken.fetchStub;
+      await expect(readAtSlot((min) => fetchMany(broken.rpc, [KEY], min), 600n, { sleep })).rejects.toThrow();
+      const plain = nodeRpc([READ_AT(10)]);
+      globalThis.fetch = plain.fetchStub;
+      expect(await readAtSlot((min) => fetchMany(plain.rpc, [KEY], min), null)).toMatchObject({ behind: false });
+      expect(plain.bodies[0]!.params[1]).not.toHaveProperty("minContextSlot");
+    } finally {
+      globalThis.fetch = real;
+    }
   });
 
   test("KEEPER_PACE: off by default, on for the primary only, its longest wait never under the cycle", () => {
     const base = { KEEPER_RPC_URL: "https://rpc.test", KEEPER_KEYPAIR: "/k.json", KEEPER_CYCLE_MS: "15000" };
     expect(loadConfig(base).pace).toBeUndefined();
-    expect(loadConfig({ ...base, KEEPER_PACE: "on" }).pace).toEqual({ idleMs: 90_000 });
-    expect(loadConfig({ ...base, KEEPER_PACE: "on", KEEPER_IDLE_MS: "60000" }).pace).toEqual({ idleMs: 60_000 });
+    expect(loadConfig({ ...base, KEEPER_PACE: "on" }).pace).toEqual({ idleMs: 40_000 });
+    expect(loadConfig({ ...base, KEEPER_PACE: "on", KEEPER_IDLE_MS: "30000" }).pace).toEqual({ idleMs: 30_000 });
     expect(() => loadConfig({ ...base, KEEPER_PACE: "on", KEEPER_IDLE_MS: "10000" })).toThrow("KEEPER_IDLE_MS");
     expect(() => loadConfig({ ...base, KEEPER_PACE: "yes" })).toThrow("KEEPER_PACE must be on or off");
     const house = { ...base, KEEPER_PACE: "on", KEEPER_MODE: "house", KEEPER_HOUSE_SCHEDULE: "/s.json" };
     expect(loadConfig(house).pace).toBeUndefined();
   });
 
-  test("POST /wake pokes, only when the pace is on; a GET or another path does not", async () => {
+  test("POST /wake pokes with its short body, only when the pace is on; a GET or a long body does not carry", async () => {
     const state: KeeperState = { cluster: "devnet", startedAt: "t0", cycles: 0, last: null, lastError: null };
-    let pokes = 0;
+    const bodies: string[] = [];
     const paced = startHealth(
       "127.0.0.1",
       0,
       () => state,
       undefined,
-      () => pokes++,
+      (body) => void bodies.push(body),
     );
     const plain = startHealth("127.0.0.1", 0, () => state);
     try {
-      const at = (s: { port?: number }, method = "POST") => fetch(`http://127.0.0.1:${s.port}${WAKE_PATH}`, { method });
+      const at = (s: { port?: number }, method = "POST", body?: string) =>
+        fetch(`http://127.0.0.1:${s.port}${WAKE_PATH}`, { method, ...(body === undefined ? {} : { body }) });
+      expect((await at(paced, "POST", "123456")).status).toBe(202);
       expect((await at(paced)).status).toBe(202);
+      expect((await at(paced, "POST", "9".repeat(100))).status).toBe(202);
       expect((await at(paced, "GET")).status).toBe(404);
-      expect((await at(plain)).status).toBe(404);
-      expect(pokes).toBe(1);
+      expect((await at(plain, "POST", "1")).status).toBe(404);
+      expect(bodies).toEqual(["123456", "", ""]);
     } finally {
       paced.stop(true);
       plain.stop(true);
@@ -127,10 +213,11 @@ describe("the keeper's pace", () => {
     const kw = await keeperWorld();
     const { campaign } = await openedCampaign(kw, kw.creator);
     const ctx = keeperContext(kw);
-    const quiet = await runCycle(ctx, false);
-    expect(quiet.counts).toMatchObject({ resolved: 0, refused: 0, failed: 0 });
+    const calm = await runCycle(ctx, false);
+    expect(calm.counts).toMatchObject({ resolved: 0, refused: 0, failed: 0 });
     const { deadlineAt } = readCampaignOf(kw, campaign);
-    expect(quiet.pace).toEqual({ hot: null, dueInSecs: Number(deadlineAt + NO_AFTER_DEADLINE_SECS - now(kw.client)) });
+    const due = Number(deadlineAt + NO_AFTER_DEADLINE_SECS - now(kw.client));
+    expect(calm.pace).toMatchObject({ hot: null, dueInSecs: due });
     touchBtc(kw);
     const touched = await runCycle(ctx, false);
     expect(touched.counts.resolved).toBe(1);
