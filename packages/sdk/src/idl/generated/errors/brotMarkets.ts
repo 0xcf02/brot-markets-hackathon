@@ -566,7 +566,7 @@ export const BROT_MARKETS_ERROR__PRICE_BASKET_REFUSED = 0x18ae; // 6318
 export const BROT_MARKETS_ERROR__SUBJECT_CLOSABLE = 0x18af; // 6319
 /** StakePoolNotUpdated: The stake pool was not updated in each of its last two epochs */
 export const BROT_MARKETS_ERROR__STAKE_POOL_NOT_UPDATED = 0x18b1; // 6321
-/** OutsideMarketWindow: A price campaign on gold or an equity opens and ends only inside its market's weekday window */
+/** OutsideMarketWindow: A price campaign on gold or an equity opens and ends only inside its feed's weekday hours */
 export const BROT_MARKETS_ERROR__OUTSIDE_MARKET_WINDOW = 0x18b2; // 6322
 /** AnswerOutOfRange: The answer is not one of the question's (a guess pot takes answer 0 only) */
 export const BROT_MARKETS_ERROR__ANSWER_OUT_OF_RANGE = 0x18b6; // 6326
@@ -604,6 +604,8 @@ export const BROT_MARKETS_ERROR__RADIUS_UNCONFIRMED = 0x18d9; // 6361
 export const BROT_MARKETS_ERROR__RADIUS_REJECTED = 0x18da; // 6362
 /** RecountNotAllowed: A recount starts only after a complete, failed pass, and an entry counts once per pass */
 export const BROT_MARKETS_ERROR__RECOUNT_NOT_ALLOWED = 0x18db; // 6363
+/** ClockScheduleUnknown: Neither the EpochSchedule sysvar nor the compiled schedule places the Clock's slot in its epoch */
+export const BROT_MARKETS_ERROR__CLOCK_SCHEDULE_UNKNOWN = 0x18e8; // 6376
 /** NotLedgerPoster: Only LedgerRules' poster posts a ledger total */
 export const BROT_MARKETS_ERROR__NOT_LEDGER_POSTER = 0x18fc; // 6396
 /** LedgerRuleNotAllowed: This rule is not on LedgerRules' allowlist */
@@ -642,6 +644,7 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__CAMPAIGN_NOT_OPEN
   | typeof BROT_MARKETS_ERROR__CAMPAIGN_NOT_SETTLED
   | typeof BROT_MARKETS_ERROR__CANCEL_AFTER_ENTRY
+  | typeof BROT_MARKETS_ERROR__CLOCK_SCHEDULE_UNKNOWN
   | typeof BROT_MARKETS_ERROR__CLOSE_PROOF_NOT_FIRST
   | typeof BROT_MARKETS_ERROR__CO_CREATOR_NOT_ALLOWED
   | typeof BROT_MARKETS_ERROR__CO_CREATOR_NOT_SIGNER
@@ -946,6 +949,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__CAMPAIGN_NOT_OPEN]: `The campaign is not \`Open\``,
     [BROT_MARKETS_ERROR__CAMPAIGN_NOT_SETTLED]: `The campaign's fee, prize and creator share are not all settled`,
     [BROT_MARKETS_ERROR__CANCEL_AFTER_ENTRY]: `The campaign cannot be cancelled: it has an entry or a sealed fee, or it is not open`,
+    [BROT_MARKETS_ERROR__CLOCK_SCHEDULE_UNKNOWN]: `Neither the EpochSchedule sysvar nor the compiled schedule places the Clock's slot in its epoch`,
     [BROT_MARKETS_ERROR__CLOSE_PROOF_NOT_FIRST]: `This price is not Pyth's first one published at or after the deadline`,
     [BROT_MARKETS_ERROR__CO_CREATOR_NOT_ALLOWED]: `The co-creator cannot be the creator, a team key or the admin`,
     [BROT_MARKETS_ERROR__CO_CREATOR_NOT_SIGNER]: `The co-creator did not sign the opening`,
@@ -1082,7 +1086,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__OPEN_WHILE_PAUSED]: `Row 8: entries are paused, which also stops openings`,
     [BROT_MARKETS_ERROR__OPERATOR_CANNOT_JOIN]: `The house opener, the team, the admin and a demonstration's operators cannot join it`,
     [BROT_MARKETS_ERROR__OUTCOME_KNOWABLE]: `Entries are locked: the outcome is already knowable (met, touched, or epoch started)`,
-    [BROT_MARKETS_ERROR__OUTSIDE_MARKET_WINDOW]: `A price campaign on gold or an equity opens and ends only inside its market's weekday window`,
+    [BROT_MARKETS_ERROR__OUTSIDE_MARKET_WINDOW]: `A price campaign on gold or an equity opens and ends only inside its feed's weekday hours`,
     [BROT_MARKETS_ERROR__OUTSIDE_REVIEW_WINDOW]: `The review window is closed, or the act is outside it`,
     [BROT_MARKETS_ERROR__PAID_OUT_ABOVE_SNAPSHOT]: `The payouts would exceed what the snapshot shares out to the entries and the creator`,
     [BROT_MARKETS_ERROR__PAYOUT_EXCEEDS_SNAPSHOT]: `A payout would exceed the snapshot's distributable amount`,

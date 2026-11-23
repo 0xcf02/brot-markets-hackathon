@@ -16208,7 +16208,7 @@
     {
       "code": 6322,
       "name": "OutsideMarketWindow",
-      "msg": "A price campaign on gold or an equity opens and ends only inside its market's weekday window"
+      "msg": "A price campaign on gold or an equity opens and ends only inside its feed's weekday hours"
     },
     {
       "code": 6326,
@@ -16299,6 +16299,11 @@
       "code": 6363,
       "name": "RecountNotAllowed",
       "msg": "A recount starts only after a complete, failed pass, and an entry counts once per pass"
+    },
+    {
+      "code": 6376,
+      "name": "ClockScheduleUnknown",
+      "msg": "Neither the EpochSchedule sysvar nor the compiled schedule places the Clock's slot in its epoch"
     },
     {
       "code": 6396,
