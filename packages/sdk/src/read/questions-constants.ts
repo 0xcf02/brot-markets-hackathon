@@ -5,8 +5,8 @@
  *          constants of the Cake, the pot and the curve. tests/sdk/contract-questions.test.ts compares every one with
  *          the program's source, so neither moves alone. The devnet build's numbers: the mainnet build compiles none
  *          of them (./clusters.ts).
- * Version: 0.1.0
- * Sprint:  44 (the question expansion's scaffold, lane qw)
+ * Version: 0.1.1 (Sprint 45: `FORMATS_READ` on, P-1's copy at opening reading the section's switch)
+ * Sprint:  44 (the question expansion's scaffold, lane qw); 45
  */
 
 /** Every integer of constants/questions.rs, by its Rust name ([FD], [PROP] and [AC] as that file labels them). */
@@ -64,11 +64,12 @@ export const QUESTION_CONSTANTS = {
 const C = QUESTION_CONSTANTS;
 
 /**
- * Whether an instruction of this build reads the formats section: not yet. Sprint 44 stores it (`admin_set_formats`)
- * and only `ConfigChanged` carries it; the sprint that adds the first reader (the pots, the Cakes, P-1's copy at
- * opening) turns this on in the same commit, so the signed-bytes summary never promises an effect the build lacks.
+ * Whether an instruction of this build reads the formats section: since Sprint 45, P-1's copy at the three openings
+ * (`open_campaign/price_failure.rs`, `switch_of`) reads its Pyth-failure switch, and nothing else reads the section yet
+ * (the pots and the Cakes come with their sprints). Sprint 44 stored it (`admin_set_formats`); the signed-bytes summary
+ * says what reads it (tx/summary-formats.ts), so it never promises an effect the build lacks.
  */
-export const FORMATS_READ: boolean = false;
+export const FORMATS_READ: boolean = true;
 
 /**
  * The formats section's code bounds (`FormatsSection::validate`, state/config/formats/bounds.rs), in its field order:

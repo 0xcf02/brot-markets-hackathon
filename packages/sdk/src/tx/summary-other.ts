@@ -33,7 +33,7 @@ export { paramsText } from "./summary-config";
 
 /** The part of the summary's context these instructions read (`SummaryContext`, ./summary-brot.ts). */
 type OtherContext = {
-  /** Sprint 44: the cluster the bytes go to, for the kind masks' words (read/clusters.ts). */
+  /** Sprint 44: the cluster the bytes go to, for the kind masks' words; Sprint 45: a void's class (read/clusters.ts). */
   cluster?: Cluster;
   campaigns?: ReadonlyMap<string, Campaign>;
   contestsOpenedEarlier?: ReadonlySet<string>;
@@ -120,7 +120,7 @@ export function describeOther(type: B, a: Slots, d: Record<string, any>, ctx: Ot
     case B.RereadCampaign:
       return rereadText(campaign, a, stored);
     case B.AdminDecideContest:
-      return decisionText(campaign, d, stored);
+      return decisionText(campaign, d, stored, ctx.cluster);
     case B.FinalizeCampaign:
       return `Finalize campaign ${campaign} after its review window`;
     case B.SettleEntry:

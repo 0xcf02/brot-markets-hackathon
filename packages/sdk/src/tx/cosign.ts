@@ -8,8 +8,9 @@
  *          The fix round: the bytes must be path B's one shape for this co-signer (./summary-cosign.ts), the tier's
  *          terms are named from the config, and an opening that would land too close to its deadline or entry close is
  *          refused, since a signed proposal lives until the creator renews its nonce (red team 3).
- * Version: 0.1.0 (the fix round)
- * Sprint:  37b (the co-creator opening, switched off)
+ * Version: 0.2.0 (Sprint 45's fix round: P-1c's window in `fitsSchedule`, on the named build; the chain's clock kept
+ *          for the site's calendar; 0.1.0, Sprint 37b's fix round)
+ * Sprint:  37b (the co-creator opening, switched off); 45
  */
 import {
   getBase64Decoder,
@@ -25,8 +26,10 @@ import {
 } from "@solana/kit";
 
 import { decodeGlobalConfig, signedTerms, type GlobalConfig } from "../read/accounts";
+import { clusterFromName, type Cluster } from "../read/clusters";
 import { Tier } from "../read/constants";
 import { isRefusal } from "../read/errors";
+import { requireFeedWindow } from "../read/feed-hours";
 import { checkDuration, entriesCloseAt } from "../read/math/schedule";
 import { configAddress } from "../read/pdas";
 import { fetchRaw, readChainTime, type SolanaRpc } from "../read/rpc";
@@ -67,8 +70,10 @@ export type CoSignReview = {
   creatorSigned: boolean;
   /** The creator's nonce still holds the value these bytes carry: they can still land. */
   nonceCurrent: boolean;
-  /** The opening would still open inside the program's schedule if it landed a minute from now (red team 3). */
+  /** The opening would still open inside the program's schedule, and its build's window, a minute from now. */
   timely: boolean;
+  /** Sprint 45: the chain's clock the review read, for a site's own calendar (`null` when nothing was read). */
+  chainNow: bigint | null;
   simulation: Simulation | null;
 };
 
@@ -97,11 +102,15 @@ async function nonceHolds(
   return nonce !== null && nonce.authority === payer && nonce.value === read.compiled.lifetimeToken;
 }
 
-/** The opening still fits the program's schedule (`checkDuration`, entries closing after it opens) a minute from now. */
-function fitsSchedule(opening: CoOpening, now: bigint, config: GlobalConfig): boolean {
+/**
+ * The opening still fits the program's schedule (`checkDuration`, entries closing after it opens) and, where the build
+ * has it, P-1c's weekday window (`requireFeedWindow`, Sprint 45's fix round, red team I-1) a minute from now.
+ */
+function fitsSchedule(opening: CoOpening, now: bigint, config: GlobalConfig, cluster: Cluster): boolean {
   const at = now + COSIGN_LAND_SECONDS;
   try {
     checkDuration(at, opening.deadlineAt, config.schedule);
+    requireFeedWindow(cluster, opening.kind, opening.feedId, at, opening.deadlineAt);
     return entriesCloseAt(at, opening.deadlineAt, config.schedule) > at;
   } catch (error) {
     if (isRefusal(error)) return false;
@@ -114,6 +123,8 @@ export async function reviewCoSign(a: {
   rpc: SolanaRpc;
   transaction: Transaction;
   cosigner: Address;
+  /** The build the bytes go to, devnet's when absent (`clusterFromName`): its window applies at the review. */
+  cluster?: Cluster;
 }): Promise<CoSignReview> {
   const bytes = a.transaction.messageBytes;
   const read = readMessage(bytes);
@@ -131,8 +142,10 @@ export async function reviewCoSign(a: {
     creatorSigned = await verifySignature(await getPublicKeyFromAddress(payer), signature, bytes).catch(() => false);
   }
   const nonceCurrent = opening !== null && (await nonceHolds(a.rpc, read, payer));
-  const timely = opening !== null && config !== null && fitsSchedule(opening, chain.unixTimestamp, config);
+  const cluster = a.cluster ?? clusterFromName(undefined);
+  const timely = opening !== null && config !== null && fitsSchedule(opening, chain.unixTimestamp, config, cluster);
   const passed = summary.trusted && opening !== null && creatorSigned && nonceCurrent && timely;
   const simulation = passed ? await simulateCompiled(a.rpc, a.transaction) : null;
-  return { ok: passed && simulation?.ok === true, summary, opening, creatorSigned, nonceCurrent, timely, simulation };
+  const ok = passed && simulation?.ok === true;
+  return { ok, summary, opening, creatorSigned, nonceCurrent, timely, chainNow: chain.unixTimestamp, simulation };
 }

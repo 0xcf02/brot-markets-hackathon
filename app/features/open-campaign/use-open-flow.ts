@@ -6,9 +6,8 @@
  *          new one is prepared: the box watches it. With no attempt in flight, a paid opening first looks for this
  *          wallet's opening of the last half hour on-chain (recent.ts) and, found or not known, asks before paying.
  *          Each step belongs to one generation: a watch a newer step superseded never overwrites it.
- * Version: 0.3.0 (the Sprint 19 adversarial review: generations, the recent check closed, the id spent at once; the
- *          states and the step after an outcome in flow-state.ts)
- * Sprint:  19 (site: open a campaign)
+ * Version: 0.3.1 (Sprint 45's fix round: the hours again once prepared; 0.3.0, the Sprint 19 adversarial review)
+ * Sprint:  19 (site: open a campaign); 45
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
@@ -17,14 +16,15 @@ import type { OpeningChoice } from "@brot/sdk/tx";
 
 import { BUILT_FOR } from "@/lib/deploy";
 import { rpc } from "@/lib/rpc";
-import { failure as plain, fromError, fromRefusal, fromSimulation } from "../entry/failures";
+import { failure as plain, fromError } from "../entry/failures";
 import type { KeyValueStore } from "../entry/retry-guard";
 import { deployConfirmed } from "../entry/upgrade-pause";
 import { advance, CHECKING, FRESH_BLOCKS, isCurrent, movedFunds, stepAfter } from "./flow-state";
 import type { OpenFlow, Receipt } from "./flow-state";
 import { recentOpening } from "./recent";
 import { idFor, loadOpening, type PendingOpening } from "./retry-guard";
-import { handToWallet, lastValidOf, prepareOpening, settleOpening, type OpenOutcome } from "./submit";
+import { hoursFailure } from "./hours-check";
+import { failureOf, handToWallet, lastValidOf, prepareOpening, settleOpening, type OpenOutcome } from "./submit";
 
 export function useOpenFlow(a: {
   wallet: string | null;
@@ -103,20 +103,17 @@ export function useOpenFlow(a: {
       setFlow({ step: "preparing" });
       const record = idFor(store, wallet, () => draw(wallet)); // saved only at the hand-off (T17)
       try {
-        const [prepared, metric] = await Promise.all([
+        const [prepared, metric, hours] = await Promise.all([
           prepareOpening({ rpc, creator: wallet, choice, id: BigInt(record.id), deploySlot: BUILT_FOR }),
           choice.metricAccount ? Promise.resolve(choice.metricAccount) : sponsoredPriceAddress(choice.feedId ?? ""),
+          hoursFailure(rpc, choice), // Sprint 45: Brot's hours and the calendar again, at the chain's clock
         ]);
         deployConfirmed(); // the SDK checked the deploy before anything else
         if (!mine(g)) return;
+        if (prepared.ok && hours) return setFlow({ step: "failed", failure: hours, cost: "nothing" });
         if (prepared.ok)
           return setFlow({ step: "review", choice, ready: prepared, refreshed, creator: wallet, metric, record });
-        const failure =
-          prepared.stage === "check"
-            ? fromRefusal(prepared.check.refusal.errorName)
-            : prepared.stage === "funds"
-              ? plain("notEnoughUsdc")
-              : fromSimulation(prepared.simulation);
+        const failure = failureOf(prepared);
         if (failure.name === "AlreadyInitialized") {
           // A campaign already sits at this id: this wallet's (another tab, an answer lost before the record was
           // saved) or another wallet's. The guard's rule says which; nothing is sent either way.
@@ -177,7 +174,10 @@ export function useOpenFlow(a: {
     if (!mine(g)) return;
     if (left < FRESH_BLOCKS) return prepare(choice, true, g);
     const pay = ready.check.payment;
-    paying.current = pay.paid > 0n ? { paid: pay.paid, price: pay.price, exponent: pay.exponent, usdc: ready.debit.usdc !== undefined } : null;
+    paying.current =
+      pay.paid > 0n
+        ? { paid: pay.paid, price: pay.price, exponent: pay.exponent, usdc: ready.debit.usdc !== undefined }
+        : null;
     const outcome = await handToWallet({
       rpc,
       ready,

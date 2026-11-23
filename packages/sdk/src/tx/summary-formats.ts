@@ -4,9 +4,11 @@
  *          (`FormatsSection::validate`, state/config/formats/bounds.rs) and "the program refuses it" when outside, read
  *          from the very bytes (a flag byte that is neither 0 nor 1, a reserve byte that is not zero), so the admin
  *          sees the whole section the call replaces and what each field is (spec sections 7.10 and 12). It promises no
- *          effect this build does not have: while no instruction reads the section (`FORMATS_READ`), it says so.
- * Version: 0.2.0 (Sprint 44's fix round: each field said as the spec defines it; nothing promised that nothing reads)
- * Sprint:  44 (lane qw; the diff audit's L-1)
+ *          effect this build does not have: it names what reads the section (`FORMATS_READ`; since Sprint 45, P-1's
+ *          copy of the Pyth-failure switch at the three openings, nothing else yet).
+ * Version: 0.3.0 (Sprint 45: P-1's copy at opening reads the switch; 0.2.0, Sprint 44's fix round: each field said as
+ *          the spec defines it; nothing promised that nothing reads)
+ * Sprint:  44 (lane qw; the diff audit's L-1); 45
  */
 import { Format, ReaderKind, SubjectSource, type FormatsSection } from "../idl/generated/types";
 import { formatBps } from "../read/format";
@@ -60,15 +62,14 @@ export function formatsText(s: FormatsSection, data: Uint8Array): string {
   ].join("; ");
 }
 
-/** What reads the section in this build: nothing yet (`FORMATS_READ`), and the summary says so. */
-const NOTHING_READS =
-  "stored in the config, and no instruction of this build reads it yet: the pots, the Cakes and P-1's copy at opening come with later sprints, and a campaign opened before them never carries it";
+/** What reads the section in this build (`FORMATS_READ`): since Sprint 45, P-1's copy at opening, nothing else yet. */
+const READS_NOW =
+  "stored in the config; of it, this build reads only the Pyth-failure switch, which the three openings copy into each price campaign (kinds 0 and 8) opened after it, while a campaign opened before keeps what it holds; the pots and the Cakes, which read the rest, come with later sprints";
+const NOTHING_READS = "stored in the config, and no instruction of this build reads it yet";
 
 /** The whole line for the instruction (the devnet build's only; read/clusters.ts). */
 export function describeFormats(d: { formatsSection: FormatsSection }, admin: string, data: Uint8Array) {
-  const reads = FORMATS_READ
-    ? "read by the instructions that open pots, Cakes and price campaigns after it"
-    : NOTHING_READS;
+  const reads = FORMATS_READ ? READS_NOW : NOTHING_READS;
   const text = `As the admin ${admin}, replace the formats section of the devnet build (${reads}; it raises params_version, so an opening signed before it is refused and signed again): ${formatsText(d.formatsSection, data)}`;
   return { text, lamports: 0n };
 }

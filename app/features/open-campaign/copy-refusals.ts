@@ -5,15 +5,18 @@
  *          the program's actual errors. Row 6 has no refusal: the fees and the share are read from the program, never
  *          typed. tests/site/open-refusals.test.ts checks every error with a row has its message here, and sends each
  *          refused case straight to the program.
- * Version: 0.5.5 (Sprint 44: the retired check-in mirror's three out; 0.5.4, Sprint 43: the pool average; 0.5.3, Sprint
+ * Version: 0.5.7 (Sprint 45's fix round: rows 7 to 10 in ./copy-refusals-late.ts; 0.5.6, Sprint 45: gold's and stocks'
+ *          hours; 0.5.5, Sprint 44: the retired check-in mirror's three out; 0.5.4, Sprint 43: the pool average; 0.5.3, Sprint
  *          34: the tier's price, never US$500; 0.5.2, 2026-10-26: the admin refused, no limit on open campaigns; 0.5.1,
  *          Sprint 25: a team key refused; 0.5.0, Sprint 24: the tier, the duplicate question, …)
- * Sprint:  19 (site: open a campaign); the sixth kind (`DbcGraduated`); 24; 25; 34; 43 (the pool average); 44
+ * Sprint:  19 (site: open a campaign); the sixth kind (`DbcGraduated`); 24; 25; 34; 43 (the pool average); 44; 45
  */
 import type { BrotErrorName } from "@brot/sdk/read";
 
 import { DEVNET_PRICE_CADENCE } from "@/lib/pyth-cadence";
 
+import { OUTSIDE_HOURS } from "../feed-hours/copy";
+import { LATE_REFUSALS, RELOAD } from "./copy-refusals-late";
 import { POOL_REFUSALS } from "./copy-refusals-pool";
 import type { Slot } from "./draft";
 
@@ -25,19 +28,13 @@ export type RefusalContext = { owner: string; kind: string; phrase: string };
 export type RefusalCopy = { place: RefusalPlace; tag: string; text: (ctx: RefusalContext) => string };
 
 const fixed = (place: RefusalPlace, tag: string, text: string): RefusalCopy => ({ place, tag, text: () => text });
-const RELOAD = "Reload the page and try again.";
-const SOL_USD_UNUSABLE = `The SOL/USD price account isn't one the program reads. ${RELOAD}`;
-const SOL_USD_SHAKY = "The SOL/USD price is too uncertain right now. Try again in a minute.";
-/**
- * Every opening in SOL, a Levain credit's included, waits for a SOL/USD price the program takes (price-wait.ts), with
- * its age and the program's limit when the box knows them; the page turns the button on by itself.
- */
-export const SOL_USD_WAIT = (age: string | null, max: string | null) =>
-  `The SOL/USD price is older than the program accepts${age && max ? `: it is ${age} old, and the program takes it up to ${max} old` : ""}. Openings wait for its next update (on devnet a new price is posted ${DEVNET_PRICE_CADENCE}); this page checks again every 15 seconds and turns the button on by itself.`;
 /** A graduation campaign's account in words (KIND_WORDS.curve.phrase): its target refusals are its curve's. */
 const CURVE = "DBC pool";
 /** A pool-average campaign's account in words (KIND_WORDS.average.phrase, Sprint 43). */
 const RAYDIUM = "Raydium pool";
+
+/** SOL/USD's wait, now in ./copy-refusals-late.ts with the payment's row. */
+export { SOL_USD_WAIT } from "./copy-refusals-late";
 
 export const REFUSALS: Partial<Record<BrotErrorName, RefusalCopy>> = {
   // Section 5.9: one campaign per question (Sprint 24).
@@ -160,66 +157,15 @@ export const REFUSALS: Partial<Record<BrotErrorName, RefusalCopy>> = {
     "Deadline too soon",
     "Entries would close before the campaign opens. Pick a later deadline.",
   ),
+  // Sprint 45 (P-1c): gold and stocks inside Brot's weekday hours (the box first says which end, hours-check.ts).
+  OutsideMarketWindow: fixed("deadline", OUTSIDE_HOURS.tag, OUTSIDE_HOURS.en),
   EpochAlreadyStarted: fixed("epoch", "Epoch started", "That epoch has already started. Pick a later one."),
   EpochAfterDeadline: fixed(
     "epoch",
     "Epoch after the deadline",
     "That epoch may start after the deadline. Pick an earlier one, or a later deadline.",
   ),
-  // Row 7: the payment.
-  OpeningUsdBelowFee: fixed("usd", "Below the tier's price", "Opening costs at least the tier's price in SOL."),
-  TierUnknown: fixed("usd", "Not a tier", "Pick one of the tiers: an opening pays its tier's exact price."),
-  OpeningAboveMaxLamports: fixed(
-    "after",
-    "Price moved",
-    "SOL/USD moved more than 1% since your quote, so the program refused the opening and took no opening payment.",
-  ),
-  SolUsdAccountMismatch: fixed("box", "Price unusable", `The SOL/USD price can't be used right now. ${RELOAD}`),
-  SolUsdStale: fixed("box", "Waiting for the price", SOL_USD_WAIT(null, null)),
-  SolUsdConfidenceTooWide: fixed("box", "Price uncertain", SOL_USD_SHAKY),
-  SolUsdPriceNonPositive: fixed(
-    "box",
-    "Price unusable",
-    "There is no valid SOL/USD price right now. Try again in a minute.",
-  ),
-  PriceExponentOutOfRange: fixed("box", "Price unusable", `The SOL/USD price can't be used right now. ${RELOAD}`),
-  SolUsdWrongOwner: fixed("box", "Price unusable", SOL_USD_UNUSABLE),
-  SolUsdBadLayout: fixed("box", "Price unusable", SOL_USD_UNUSABLE),
-  SolUsdNotFullyVerified: fixed("box", "Price unusable", "The SOL/USD price isn't fully verified right now."),
-  SolUsdWrongFeed: fixed("box", "Price unusable", SOL_USD_UNUSABLE),
-  // Row 8: the pause and the terms the creator read.
-  OpenWhilePaused: fixed(
-    "box",
-    "Paused",
-    "The team paused entries and new campaigns. Payouts and refunds continue. Try again when they resume.",
-  ),
-  // Sprint 25: a team key opens only house campaigns (`house_open_campaign`), refused before the pause.
-  TeamKeyOpensHouse: fixed(
-    "box",
-    "Team key",
-    "A team key opens only house campaigns, never from this box. Connect another wallet to open one here.",
-  ),
-  // 2026-10-26: the admin opens no campaign, so the key that decides a contest never created what it decides.
-  AdminOpensNoCampaign: fixed(
-    "box",
-    "Admin key",
-    "The admin key opens no campaign. Connect another wallet to open one here.",
-  ),
-  CreationParamsChanged: fixed(
-    "after",
-    "Rules changed",
-    "Brot's creation rules changed since this preview: the fees, the split or the price rules. Review the new ones before you sign.",
-  ),
-  // Row 9: no free text, a fixed layout.
-  BadInstructionData: fixed("after", "Malformed", `This transaction is malformed. ${RELOAD}`),
-  UnusedArgumentNotZero: fixed(
-    "after",
-    "Malformed",
-    `This transaction carries a field its kind doesn't use. ${RELOAD}`,
-  ),
-  // Row 10: the campaign's id is new.
-  AlreadyInitialized: fixed("after", "Already open", "A campaign with this id is already open."),
-  WrongOwner: fixed("after", "Address taken", `Another account sits at this campaign's address. ${RELOAD}`),
+  ...LATE_REFUSALS,
 };
 
 /** The message of a refusal, or a plain one naming the program's error when no row covers it. */
