@@ -30,7 +30,8 @@ import { expectParity, sdkVerdict } from "./open-parity";
 const RETIRED = R.ReaderKind.CheckinMirror;
 const EXPANSION = [9, 10, 13, 18, 19];
 /** Sprint 46: kinds 9 and 10 have their readers on the devnet build, mirrored by the SDK (./kinds-questions.ts). */
-const NO_READER = [13, 18, 19];
+// Sprint 47: kind 19 has its reader too; the SDK's validation of it is lane qw's pass, so it is left out here.
+const NO_READER = [13, 18];
 const READ = [9, 10];
 const bitsOf = (kinds: number[]) => kinds.reduce((mask, kind) => mask | (1 << kind), 0);
 

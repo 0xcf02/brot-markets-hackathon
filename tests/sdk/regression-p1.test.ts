@@ -6,8 +6,8 @@
  *          layer reaches (`StaleFeed`, a refund: Brot keeps it), and puts its feed in no window (each is a feed priced
  *          around the clock), so neither the box's hours nor the page's flag touch it. tests/brot/regression-v5.test.ts
  *          is the on-chain half. Needs no binary. Filter: `bun test tests/ -t "the regression proof, in the SDK"`.
- * Version: 0.1.0
- * Sprint:  45 (lane qw)
+ * Version: 0.1.1 (Sprint 47, lane qp's shared commit: the feed's hours checked for the kinds that read a feed)
+ * Sprint:  45 (lane qw); 47
  */
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -46,7 +46,9 @@ describe("the regression proof, in the SDK", () => {
         };
         expect(R.storedVerdict(voided, cluster)).toEqual({ kind: "Void", voidClass: "OutsideCause" });
         expect(R.prizeReturnOf(voided, cluster)).toEqual({ prize: c.prizeLamports, openingFee: 0n });
-        expect(R.feedHoursOf(cluster, R.bytesToHex(c.feedId))).toBe("AroundTheClock");
+        // A price campaign's feed is priced around the clock; another kind names no feed (Sprint 47's capture holds
+        // two kind 1 campaigns).
+        if (R.readsFeed(c.kind)) expect(R.feedHoursOf(cluster, R.bytesToHex(c.feedId))).toBe("AroundTheClock");
       }
       expect(closedDeadlineOf(c, "devnet")).toBeNull();
     }

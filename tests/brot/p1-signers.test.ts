@@ -2,11 +2,13 @@
  * Purpose: P-1 through the binary on a campaign opened with the switch at 1, against the same at 0 (QUESTION-FORMATS-SPEC
  *          1.0.2 section 7.10; Sprint 45's fix round, red team L-5, coordinator L-3 and L-6, audit L-3): the two signer
  *          paths that can name a reason, a team void and the admin's contest decision, each naming `StaleFeed`, refund
- *          Brot's opening fee at 1 and keep it at 0; a team relabel to `TeamOutsideCause` keeps it at 1; and a Split and
- *          a OneSided pot pay exactly the same at 0 and at 1. Kind 0, BTC/USD, in SOL; USDC: `p1-usdc.test.ts`. Needs
- *          the SBF build (devnet). Filter: `bun test tests/ -t "P-1's signers"`.
- * Version: 0.1.0
- * Sprint:  45 (the fix round)
+ *          Brot's opening fee at 1 and keep it at 0; a relabel to `TeamOutsideCause`, by the team in review or by the
+ *          admin at stage 2, is refused at 1 (`HouseFailureRelabel`, Sprint 47) and keeps it at 0; and a Split and a
+ *          OneSided pot pay exactly the same at 0 and at 1. Kind 0, BTC/USD, in SOL; USDC: `p1-usdc.test.ts`; kind 19:
+ *          `questions-cake-relabel.test.ts`. Needs the SBF build (devnet). Filter: `bun test tests/ -t "P-1's signers"`.
+ * Version: 0.1.2 (Sprint 47's fix round: the admin's relabel, decision 13; 0.1.1, Sprint 47: the relabel refused at 1,
+ *          ORCH 2026-11-24)
+ * Sprint:  45 (the fix round); 47
  */
 import { describe, expect, test } from "bun:test";
 import type { Address, KeyPairSigner } from "@solana/kit";
@@ -29,7 +31,7 @@ import {
   settlePrize,
   tallyAll,
 } from "./sealed-flows";
-import { accountData, expectOk, fundedWallet, send } from "./setup";
+import { accountData, expectError, expectOk, fundedWallet, send } from "./setup";
 
 const NOTE = new Uint8Array(32).fill(45);
 type How = "stale" | "no";
@@ -110,9 +112,37 @@ describe("P-1's signers and modes through the binary", () => {
     expect(one.paid).toEqual(zero.paid);
   });
 
-  test("a team relabel to TeamOutsideCause keeps the opening fee at 1", async () => {
-    const one = await teamVoid(1, P.VoidReason.TeamOutsideCause);
-    expect([one.kept, one.back]).toEqual([one.fee, one.prize]);
+  test("a team relabel to TeamOutsideCause: HouseFailureRelabel at 1 (Sprint 47), and it keeps the fee at 0", async () => {
+    // Sprint 47 (section 7.10, ORCH 2026-11-24): the relabel would keep the fee P-1 returns, so it is refused at 1.
+    const { w, campaign } = await reviewed(1, "stale");
+    const ix = await buildTeamVoidCampaign({
+      teamMember: w.team,
+      campaign,
+      reason: P.VoidReason.TeamOutsideCause,
+      noteHash: NOTE,
+    });
+    expectError(await send(w, [ix]), "HouseFailureRelabel");
+    const zero = await teamVoid(0, P.VoidReason.TeamOutsideCause);
+    expect([zero.kept, zero.back]).toEqual([zero.fee, zero.prize]);
+  });
+
+  test("the admin's stage-2 relabel to TeamOutsideCause: HouseFailureRelabel at 1, and it keeps the fee at 0", async () => {
+    // Sprint 47's fix round (section 7.10, ORCH 2026-11-24 decision 13): the admin takes the team's rule.
+    for (const on of [1, 0] as const) {
+      const { w, campaign, bakers } = await reviewed(on, "stale");
+      for (const stage of [ContestStage.Stage1, ContestStage.Stage2] as const)
+        expectOk(await send(w, [await buildTeamOpenContest({ teamMember: w.team, campaign, stage })]));
+      const voidReason = P.VoidReason.TeamOutsideCause;
+      const decision = { admin: w.admin, campaign, decision: ContestDecision.Void, voidReason, noteHash: NOTE };
+      const sent = await send(w, [await buildAdminDecideContest(decision)]);
+      if (on === 1) {
+        expectError(sent, "HouseFailureRelabel");
+        continue;
+      }
+      expectOk(sent);
+      const zero = await settled(w, campaign, bakers);
+      expect([zero.kept, zero.back]).toEqual([zero.fee, zero.prize]);
+    }
   });
 
   test("the admin's contest void naming StaleFeed: the opening fee goes back at 1, Brot keeps it at 0", async () => {

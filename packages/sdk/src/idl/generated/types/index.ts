@@ -22,6 +22,7 @@ export * from "./campaignOpened";
 export * from "./campaignReread";
 export * from "./campaignResolved";
 export * from "./campaignVoided";
+export * from "./compactContent";
 export * from "./configChange";
 export * from "./configChanged";
 export * from "./configChangedWithFormats";

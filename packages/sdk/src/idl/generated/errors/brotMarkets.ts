@@ -548,7 +548,7 @@ export const BROT_MARKETS_ERROR__ANSWER_CERTAIN_AT_BIRTH = 0x18a5; // 6309
 export const BROT_MARKETS_ERROR__ANSWER_IMPOSSIBLE_AT_BIRTH = 0x18a6; // 6310
 /** WindowOutOfRange: The entry period or the measured window is outside what a Cake accepts */
 export const BROT_MARKETS_ERROR__WINDOW_OUT_OF_RANGE = 0x18a7; // 6311
-/** MarketClosedAtBirth: A price subject's market is closed at the opening or at a moment the question measures */
+/** MarketClosedAtBirth: A price subject's feed is outside its weekday hours at the opening or at a moment the question measures */
 export const BROT_MARKETS_ERROR__MARKET_CLOSED_AT_BIRTH = 0x18a8; // 6312
 /** FormatsSectionUnset: The config's formats section is not set: no question of the new formats or kinds opens */
 export const BROT_MARKETS_ERROR__FORMATS_SECTION_UNSET = 0x18a9; // 6313
@@ -606,6 +606,12 @@ export const BROT_MARKETS_ERROR__RADIUS_REJECTED = 0x18da; // 6362
 export const BROT_MARKETS_ERROR__RECOUNT_NOT_ALLOWED = 0x18db; // 6363
 /** ClockScheduleUnknown: Neither the EpochSchedule sysvar nor the compiled schedule places the Clock's slot in its epoch */
 export const BROT_MARKETS_ERROR__CLOCK_SCHEDULE_UNKNOWN = 0x18e8; // 6376
+/** HouseFailureRelabel: Under the Pyth-failure rule, a void that is Brot's failure cannot be relabelled as an outside cause */
+export const BROT_MARKETS_ERROR__HOUSE_FAILURE_RELABEL = 0x18e9; // 6377
+/** CakeNotTopLevel: cake_record and cake_resolve must be called at the top level of the transaction */
+export const BROT_MARKETS_ERROR__CAKE_NOT_TOP_LEVEL = 0x18ea; // 6378
+/** RecordProofNotFirst: This price is not Pyth's first one published at or after the moment the record measures */
+export const BROT_MARKETS_ERROR__RECORD_PROOF_NOT_FIRST = 0x18eb; // 6379
 /** NotLedgerPoster: Only LedgerRules' poster posts a ledger total */
 export const BROT_MARKETS_ERROR__NOT_LEDGER_POSTER = 0x18fc; // 6396
 /** LedgerRuleNotAllowed: This rule is not on LedgerRules' allowlist */
@@ -638,6 +644,7 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__CAKE_NOT_FRESH
   | typeof BROT_MARKETS_ERROR__CAKE_NOT_OPEN
   | typeof BROT_MARKETS_ERROR__CAKE_NOT_READY
+  | typeof BROT_MARKETS_ERROR__CAKE_NOT_TOP_LEVEL
   | typeof BROT_MARKETS_ERROR__CAKE_RELEASE_TOO_SOON
   | typeof BROT_MARKETS_ERROR__CAMPAIGN_MAX_AGE_OUT_OF_RANGE
   | typeof BROT_MARKETS_ERROR__CAMPAIGN_NOT_IN_REVIEW
@@ -724,6 +731,7 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__FORNADA_WHILE_PAUSED
   | typeof BROT_MARKETS_ERROR__GUESS_ALREADY_SET
   | typeof BROT_MARKETS_ERROR__GUESS_OFF_GRID
+  | typeof BROT_MARKETS_ERROR__HOUSE_FAILURE_RELABEL
   | typeof BROT_MARKETS_ERROR__HOUSE_KIND_NOT_ALLOWED
   | typeof BROT_MARKETS_ERROR__ILLEGAL_TRANSITION
   | typeof BROT_MARKETS_ERROR__INSTRUCTION_NOT_BUILT
@@ -822,6 +830,7 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__RECORD_ALREADY_MADE
   | typeof BROT_MARKETS_ERROR__RECORD_INCOMPLETE
   | typeof BROT_MARKETS_ERROR__RECORD_OUT_OF_WINDOW
+  | typeof BROT_MARKETS_ERROR__RECORD_PROOF_NOT_FIRST
   | typeof BROT_MARKETS_ERROR__RECOUNT_NOT_ALLOWED
   | typeof BROT_MARKETS_ERROR__REFUND_PAYOUT_ABOVE_ENTRY
   | typeof BROT_MARKETS_ERROR__RENT_PAYER_NOT_STORED
@@ -943,6 +952,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__CAKE_NOT_FRESH]: `A kind 19 opening takes only a Cake its signer created in this slot that no campaign holds`,
     [BROT_MARKETS_ERROR__CAKE_NOT_OPEN]: `The Cake is not open`,
     [BROT_MARKETS_ERROR__CAKE_NOT_READY]: `The Cake is not resolved yet, or its touch book is still open`,
+    [BROT_MARKETS_ERROR__CAKE_NOT_TOP_LEVEL]: `cake_record and cake_resolve must be called at the top level of the transaction`,
     [BROT_MARKETS_ERROR__CAKE_RELEASE_TOO_SOON]: `This Cake is released only once its owner is closed or holds another campaign, or its creation slot has passed`,
     [BROT_MARKETS_ERROR__CAMPAIGN_MAX_AGE_OUT_OF_RANGE]: `\`campaign_max_age\` is below 30 seconds or above its ceiling`,
     [BROT_MARKETS_ERROR__CAMPAIGN_NOT_IN_REVIEW]: `The campaign is not InReview, so it cannot be finalized`,
@@ -1029,6 +1039,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__FORNADA_WHILE_PAUSED]: `The pause stops new Fornadas and new tickets`,
     [BROT_MARKETS_ERROR__GUESS_ALREADY_SET]: `This wallet already placed another guess on this question`,
     [BROT_MARKETS_ERROR__GUESS_OFF_GRID]: `The guess is off the question's grid or outside its range`,
+    [BROT_MARKETS_ERROR__HOUSE_FAILURE_RELABEL]: `Under the Pyth-failure rule, a void that is Brot's failure cannot be relabelled as an outside cause`,
     [BROT_MARKETS_ERROR__HOUSE_KIND_NOT_ALLOWED]: `House campaigns do not open in this kind (house_kinds)`,
     [BROT_MARKETS_ERROR__ILLEGAL_TRANSITION]: `The transition is not in the table of TP 3.4.2`,
     [BROT_MARKETS_ERROR__INSTRUCTION_NOT_BUILT]: `This instruction is not built yet: it refuses every call until its sprint`,
@@ -1047,7 +1058,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__LEDGER_RANGE_MISMATCH]: `The post's slot range is not the question's measured range`,
     [BROT_MARKETS_ERROR__LEDGER_RULE_NOT_ALLOWED]: `This rule is not on LedgerRules' allowlist`,
     [BROT_MARKETS_ERROR__LIMIT_OUT_OF_RANGE]: `A limit, a kind bit or a feature bit is outside its code bounds, or a minimum is above its maximum`,
-    [BROT_MARKETS_ERROR__MARKET_CLOSED_AT_BIRTH]: `A price subject's market is closed at the opening or at a moment the question measures`,
+    [BROT_MARKETS_ERROR__MARKET_CLOSED_AT_BIRTH]: `A price subject's feed is outside its weekday hours at the opening or at a moment the question measures`,
     [BROT_MARKETS_ERROR__MATH_OVERFLOW]: `Arithmetic overflow`,
     [BROT_MARKETS_ERROR__MAX_OPEN_CAMPAIGNS_OUT_OF_RANGE]: `\`max_open_campaigns\` is outside its floor and ceiling`,
     [BROT_MARKETS_ERROR__MAX_PRICE_AGE_OUT_OF_RANGE]: `\`max_price_age\` is outside its floor and ceiling`,
@@ -1127,6 +1138,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__RECORD_ALREADY_MADE]: `This record is already made`,
     [BROT_MARKETS_ERROR__RECORD_INCOMPLETE]: `A record of a race or a basket takes every subject at one slot`,
     [BROT_MARKETS_ERROR__RECORD_OUT_OF_WINDOW]: `This record is outside its window`,
+    [BROT_MARKETS_ERROR__RECORD_PROOF_NOT_FIRST]: `This price is not Pyth's first one published at or after the moment the record measures`,
     [BROT_MARKETS_ERROR__RECOUNT_NOT_ALLOWED]: `A recount starts only after a complete, failed pass, and an entry counts once per pass`,
     [BROT_MARKETS_ERROR__REFUND_PAYOUT_ABOVE_ENTRY]: `A Refund entry's payout would exceed its own YES plus NO, or take a one-sided fee`,
     [BROT_MARKETS_ERROR__RENT_PAYER_NOT_STORED]: `The rent payer is not the one stored: the campaign's opener, or the first granter of a credits record`,

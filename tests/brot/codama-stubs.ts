@@ -11,7 +11,7 @@ import { address, type Instruction, type TransactionSigner } from "@solana/kit";
 import * as C from "../../packages/sdk/src/idl/generated";
 import { camel } from "./idl";
 import type { FieldType, ItemType } from "./layouts";
-import { STUBS, stubAddresses, stubIx, type Stub } from "./stubs-v5";
+import { SCAFFOLD as STUBS, stubAddresses, stubIx, type Stub } from "./stubs-v5";
 
 const ZERO = address("11111111111111111111111111111111");
 

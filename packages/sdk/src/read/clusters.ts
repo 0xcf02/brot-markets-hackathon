@@ -97,6 +97,8 @@ const DEVNET: ClusterList = {
     // Sprint 46: the Clock and the stake share (readers/expansion.rs).
     K.ClockAtLeast,
     K.StakeShareAtLeast,
+    // Sprint 47: the Cake's two answers (readers/expansion.rs).
+    K.CakeAnswer,
   ],
   kindBits: QUESTION_CONSTANTS.KNOWN_KIND_BITS,
   instructions: INSTRUCTIONS,

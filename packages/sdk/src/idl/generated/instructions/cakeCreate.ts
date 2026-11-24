@@ -43,14 +43,14 @@ import {
 } from "@solana/kit/program-client-core";
 import { BROT_MARKETS_PROGRAM_ADDRESS } from "../programs";
 import {
-  getCakeContentDecoder,
-  getCakeContentEncoder,
+  getCompactContentDecoder,
+  getCompactContentEncoder,
   getFormatDecoder,
   getFormatEncoder,
   getSubjectArgDecoder,
   getSubjectArgEncoder,
-  type CakeContent,
-  type CakeContentArgs,
+  type CompactContent,
+  type CompactContentArgs,
   type Format,
   type FormatArgs,
   type SubjectArg,
@@ -95,7 +95,7 @@ export type CakeCreateInstructionData = {
   format: Format;
   subjectCount: number;
   answerCount: number;
-  content: CakeContent;
+  content: CompactContent;
   subjects: Array<SubjectArg>;
   operators: Array<Address>;
 };
@@ -104,7 +104,7 @@ export type CakeCreateInstructionDataArgs = {
   format: FormatArgs;
   subjectCount: number;
   answerCount: number;
-  content: CakeContentArgs;
+  content: CompactContentArgs;
   subjects: Array<SubjectArgArgs>;
   operators: Array<Address>;
 };
@@ -116,7 +116,7 @@ export function getCakeCreateInstructionDataEncoder(): FixedSizeEncoder<CakeCrea
       ["format", getFormatEncoder()],
       ["subjectCount", getU8Encoder()],
       ["answerCount", getU8Encoder()],
-      ["content", getCakeContentEncoder()],
+      ["content", getCompactContentEncoder()],
       ["subjects", getArrayEncoder(getSubjectArgEncoder(), { size: 10 })],
       ["operators", getArrayEncoder(getAddressEncoder(), { size: 2 })],
     ]),
@@ -130,7 +130,7 @@ export function getCakeCreateInstructionDataDecoder(): FixedSizeDecoder<CakeCrea
     ["format", getFormatDecoder()],
     ["subjectCount", getU8Decoder()],
     ["answerCount", getU8Decoder()],
-    ["content", getCakeContentDecoder()],
+    ["content", getCompactContentDecoder()],
     ["subjects", getArrayDecoder(getSubjectArgDecoder(), { size: 10 })],
     ["operators", getArrayDecoder(getAddressDecoder(), { size: 2 })],
   ]);

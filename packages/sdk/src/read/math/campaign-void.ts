@@ -38,6 +38,8 @@ export const priceFailureHouse = (c: Pick<Campaign, "reserved">, cluster: Cluste
 export function isPythFailure(kind: number, reason: VoidReason): boolean {
   if (kind === ReaderKind.PriceTouch) return reason === VoidReason.StaleFeed || reason === VoidReason.UnreadableAccount;
   if (kind === ReaderKind.PriceAtClose) return reason === VoidReason.StaleFeed;
+  // Sprint 47: kind 19, whose campaigns all hold 1: a stale price record and a changed exponent.
+  if (kind === ReaderKind.CakeAnswer) return reason === VoidReason.StaleFeed || reason === VoidReason.ExponentChanged;
   return false;
 }
 

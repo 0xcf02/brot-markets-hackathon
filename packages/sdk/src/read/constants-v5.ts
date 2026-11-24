@@ -115,15 +115,11 @@ export const SECTION_LIMITS_V5 = {
  * `AdminSetFormats`, which it builds; each sprint removes the names it builds.
  */
 export const NOT_BUILT: readonly string[] = [
-  "CakeCreate",
-  "CakeRelease",
   "PotOpen",
   "HousePotOpen",
   "PotJoin",
   "PotVoucherJoin",
   "PotAddPrize",
-  "CakeRecord",
-  "CakeResolve",
   "LedgerPost",
   "TeamPotConfirm",
   "TeamPotVoid",

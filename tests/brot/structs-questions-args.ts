@@ -1,9 +1,9 @@
 /**
- * Purpose: the argument layouts of instructions 53 to 79 (QUESTION-FORMATS-SPEC 1.0.2 sections 5.1 and 8.2), each in
+ * Purpose: the argument layouts of instructions 53 to 79 (QUESTION-FORMATS-SPEC 1.0.3 sections 5.1 and 8.2), each in
  *          the field order of its Rust struct (instructions/cakes/arguments.rs, instructions/pots/arguments.rs,
  *          admin/set_ledger.rs; 78's is the formats section), for the stub table and the IDL check.
- * Version: 0.1.0
- * Sprint:  44 (the question expansion's scaffold)
+ * Version: 0.2.0 (Sprint 47: `cake_create` takes the compact content, section 8.2's route; 0.1.0, Sprint 44)
+ * Sprint:  44 (the question expansion's scaffold); 47
  */
 import type { Layout } from "./layouts";
 import { CAKE_CONTENT, RULE_HASH } from "./structs-questions";
@@ -20,7 +20,27 @@ const question: Layout = [
   ["subjects", { array: { struct: SUBJECT_ARG }, len: 10 }],
 ];
 
-export const CAKE_CREATE_ARGS: Layout = [...question, ["operators", { pubkeys: 2 }]];
+/** A two-answer question's compact content (`CompactContent`, 122 bytes): the program adds `opens_at`. */
+export const COMPACT_CONTENT: Layout = [
+  ["deadline_at", "i64"],
+  ["epoch_start", "u64"],
+  ["epoch_end", "u64"],
+  ["currency", "u8"],
+  ["order_desc", "bool"],
+  ["line", "i128"],
+  ["min_gap", "i128"],
+  ["mint", "pubkey"],
+  ["rule_hash", { bytes: 32 }],
+];
+
+export const CAKE_CREATE_ARGS: Layout = [
+  ["format", "u8"],
+  ["subject_count", "u8"],
+  ["answer_count", "u8"],
+  ["content", { struct: COMPACT_CONTENT }],
+  ["subjects", { array: { struct: SUBJECT_ARG }, len: 10 }],
+  ["operators", { pubkeys: 2 }],
+];
 export const CAKE_RECORD_ARGS: Layout = [
   ["what", "u8"],
   ["subjects", "u16"],
