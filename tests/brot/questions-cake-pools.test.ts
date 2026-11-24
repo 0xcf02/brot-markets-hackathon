@@ -4,9 +4,10 @@
  *          epoch after the opening, E1 two later (three epoch turns); the baselines read in E0 and the measures in E1,
  *          once each pool's update of that epoch has run; joins locked from E1 − 1's start by the Clock alone; then
  *          resolution, settlement to the close and the Cake's release. Also F2 on one pool's yield, F2 on a basket of
- *          sizes (R2), and the births and records the rules refuse. Needs the SBF build (the devnet one). Filter:
- *          `bun test tests/ -t "kind 19 stake pools"`.
- * Version: 0.1.0
+ *          sizes (R2), and the births and records the rules refuse. The fix round's bounds and locks:
+ *          ./questions-cake-bounds.test.ts, ./questions-cake-locks.test.ts. Needs the SBF build (the devnet one).
+ *          Filter: `bun test tests/ -t "kind 19 stake pools"`.
+ * Version: 0.1.1 (Sprint 47's fix round: deadlines on the grid; a record after the result is CakeNotOpen)
  * Sprint:  47 (the Cake and kind 19)
  */
 import { describe, expect, test } from "bun:test";
@@ -16,7 +17,7 @@ import { buildResolveCampaign } from "@brot/sdk/tx";
 import { join, readCampaign } from "./flows";
 import * as P from "./program";
 import { cakeRecordIx, cakeReleaseIx, cakeResolveIx, laterSlot, openCake } from "./questions-cake-flow";
-import { addressBytes, cakeWorld, CakeState, Format, Source, type CakeAsk } from "./questions-cake-kit";
+import { addressBytes, CakeState, cakeWorld, Format, onGrid, Source, type CakeAsk } from "./questions-cake-kit";
 import { capturedTotals, clockInEpoch, E, POOL_A, POOL_B, setPool, startOf } from "./questions-cake-pools";
 import { readCake } from "./questions-cake-read";
 import { bake, settleAll } from "./questions-clock-settle";
@@ -41,7 +42,7 @@ async function start(o: { usdc?: boolean; e1?: bigint; format?: number } = {}) {
       { source: Source.StakePoolYield, group: 0, pool: first.at },
       { source: Source.StakePoolYield, group: 1, pool: second.at },
     ],
-    deadlineAt: T + 650_000n,
+    deadlineAt: onGrid(T + 650_000n),
     epochStart: E + 1n,
     epochEnd: o.e1 ?? E + 3n,
     usdc: o.usdc,
@@ -134,7 +135,7 @@ describe("kind 19 stake pools (question 55)", () => {
     expectError((await openCake(stale.w, stale.ask)).sent, "StakePoolNotUpdated");
     const last = await start();
     expectError(
-      (await openCake(last.w, { ...last.ask, deadlineAt: startOf(E + 4n, last.T) + 1n })).sent,
+      (await openCake(last.w, { ...last.ask, deadlineAt: onGrid(startOf(E + 4n, last.T)) + 300n })).sent,
       "WindowOutOfRange",
     );
   });
@@ -165,6 +166,19 @@ describe("kind 19 stake pools (question 55)", () => {
     const cake = readCake(w, o.cake);
     expect([cake.state, cake.void_reason]).toEqual([CakeState.Void, P.VoidReason.MissedWindow]);
     expectError(await send(w, [cakeResolveIx(o.cake, o.campaign)]), "CakeNotOpen");
+    // Its records stop with its result (I24): a record now is CakeNotOpen.
+    expectError(
+      await send(w, [
+        cakeRecordIx(
+          o.cake,
+          o.campaign,
+          0,
+          0b11,
+          ask.subjects.map((s) => s.pool!),
+        ),
+      ]),
+      "CakeNotOpen",
+    );
     expectOk(await send(w, [buildResolveCampaign({ campaign: o.campaign, metricAccount: o.cake })]));
     const c = readCampaign(w, o.campaign);
     expect([c.outcome, c.void_reason]).toEqual([P.Outcome.Void, P.VoidReason.MissedWindow]);

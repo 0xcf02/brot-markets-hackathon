@@ -3,7 +3,7 @@
  *          5.2): `cake_create` and the opening in one transaction by any of the three paths, in SOL or USDC, the marker
  *          from the kit's own key; `cake_record` with its proofs or pools, `cake_resolve`, `cake_release`; and a price
  *          proof written at any address, as anyone can post one through the receiver.
- * Version: 0.1.0
+ * Version: 0.1.1 (Sprint 47's fix round: an opening on another ask's Cake, a target)
  * Sprint:  47 (the Cake and kind 19)
  */
 import { generateKeyPairSigner, type Address, type Instruction, type TransactionSigner } from "@solana/kit";
@@ -29,13 +29,13 @@ export const openerOf = (w: UsdcWorld, path: Path) =>
   path === "paid" ? w.creator : path === "credit" ? w.kol : w.opener;
 
 /** Today's opening of a kind 19 campaign on `cake`, by `path`. */
-async function openingIx(w: UsdcWorld, a: CakeAsk, id: bigint, cake: Address, path: Path): Promise<Instruction> {
+async function openingIx(w: UsdcWorld, a: CakeAsk, id: bigint, cake: Address, path: Path, target = 0n) {
   const question = {
     id,
     kind: CAKE_KIND,
     direction: P.Direction.Above,
     feedId: new Uint8Array(32),
-    target: 0n,
+    target,
     deadlineAt: a.deadlineAt,
     epoch: 0n,
     expectedParamsVersion: await version(w),
@@ -56,21 +56,23 @@ async function openingIx(w: UsdcWorld, a: CakeAsk, id: bigint, cake: Address, pa
 /**
  * `cake_create` and the opening in one transaction (section 5.2), the marker from the kit's own kind 19 key. `o.payer`
  * signs the Cake instead of the opener (a stale or foreign Cake); `o.create` false sends the opening alone on a Cake
- * already there; `o.id` reuses a campaign id.
+ * already there; `o.id` reuses a campaign id; `o.cake` creates the Cake from another ask than the opening's (its
+ * currency or deadline), the marker the Cake's; `o.target` puts a target in the opening.
  */
 export async function openCake(
   w: UsdcWorld,
   a: CakeAsk,
   path: Path = "paid",
-  o: { payer?: TransactionSigner; create?: boolean; id?: bigint } = {},
+  o: { payer?: TransactionSigner; create?: boolean; id?: bigint; cake?: CakeAsk; target?: bigint } = {},
 ) {
   const id = o.id ?? newId();
   const campaign = await P.campaignPda(id);
   const cake = await P.cakePda(campaign);
   const opener = openerOf(w, path);
-  const marker = await P.questionPda(cakeKeyOf(a, now(w.client)));
-  const opening = I.withSlot(await openingIx(w, a, id, cake, path), path === "credit" ? 5 : 4, { address: marker });
-  const create = await cakeCreateIx(o.payer ?? opener, campaign, a);
+  const marker = await P.questionPda(cakeKeyOf(o.cake ?? a, now(w.client)));
+  const built = await openingIx(w, a, id, cake, path, o.target);
+  const opening = I.withSlot(built, path === "credit" ? 5 : 4, { address: marker });
+  const create = await cakeCreateIx(o.payer ?? opener, campaign, o.cake ?? a);
   const sent = await send(w, o.create === false ? [opening] : [create, opening]);
   return { sent, campaign, cake, marker, id };
 }

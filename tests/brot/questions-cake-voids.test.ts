@@ -20,7 +20,7 @@ import { anyAddress } from "./resolve-support";
 import { readCampaign } from "./flows";
 import * as P from "./program";
 import { cakeRecordIx, cakeResolveIx, minuteOf, openCake, postPrice, proofsAt } from "./questions-cake-flow";
-import { cakeWorld, CakeState, Format, Source, type CakeAsk } from "./questions-cake-kit";
+import { CakeState, cakeWorld, Format, onGrid, Source, type CakeAsk } from "./questions-cake-kit";
 import { cakeMarks, readCake } from "./questions-cake-read";
 import { bake, settleAll } from "./questions-clock-settle";
 import { expectError, expectOk, now, send, setTime, type World } from "./setup";
@@ -41,7 +41,7 @@ async function opened(usdc = false) {
       { source: Source.PythPrice, group: 0, feed: "SOL" },
       { source: Source.PythPrice, group: 1, feed: "ETH" },
     ],
-    deadlineAt: t0 + WEEK,
+    deadlineAt: onGrid(t0 + WEEK),
     usdc,
   };
   const o = await openCake(w, ask);

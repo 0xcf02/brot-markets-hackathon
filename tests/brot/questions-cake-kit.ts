@@ -5,7 +5,8 @@
  *          `cake_create`'s instruction from its compact content, and the kit's own oracle of the content hash and of
  *          kind 19's question key (node's SHA-256), independent of the program's `content.rs`. The openings, records and
  *          releases: ./questions-cake-flow.ts.
- * Version: 0.1.0
+ * Version: 0.2.0 (Sprint 47's fix round: the question grid, a pool Cake's hash without its opening and deadline, a
+ *          raw feed index)
  * Sprint:  47 (the Cake and kind 19)
  */
 import { createHash } from "node:crypto";
@@ -36,6 +37,7 @@ export const CakeState = { Open: 0, Resolved: 1, Void: 2 } as const;
 export const FEEDS = {
   BTC: { index: 0, id: "e62df6c8b4a85fe1a67db44dc12de5db330f7ac66b72dc658afedf0f4a415b43" },
   ETH: { index: 1, id: "ff61491a931112ddf1bd8147cd1b641375f79f5825126d665480874634fd0ace" },
+  PYTH: { index: 2, id: "0bbf28e9a841a1cc788f6a361b17ca072d0ea3098a1e5df1c3922d06719579ff" },
   SOL: { index: 3, id: "ef0d8b6fda2ceba41da15d4095d1da392a0d2f8ed0c6c7bc0f4cfac8c280b56d" },
   BONK: { index: 6, id: "72b021217ca3fe68922a19aaf990109cb9d84e9ad004b4d2025ad6f529314419" },
   WIF: { index: 7, id: "4ca4beeca86f0d164160323817a4e42b10010a724c2217c6ee41b54cd4cc61fc" },
@@ -63,8 +65,8 @@ export async function cakeWorld(o: { public?: boolean; formats?: number } = {}):
   return w;
 }
 
-/** One subject as a test names it: a price by its feed, a pool by its account. */
-export type Subject = { source: number; group?: number; feed?: keyof typeof FEEDS; pool?: Address };
+/** One subject as a test names it: a price by its feed (or a raw list `index`), a pool by its account. */
+export type Subject = { source: number; group?: number; feed?: keyof typeof FEEDS; index?: number; pool?: Address };
 /** A two-answer question as a test names it (section 8.2's compact content). */
 export type CakeAsk = {
   format: number;
@@ -85,7 +87,7 @@ const argSubject = (s: Subject) => ({
   field: 0,
   group: s.group ?? 0,
   direction: 0,
-  feed_index: s.feed ? FEEDS[s.feed].index : 0,
+  feed_index: s.index ?? (s.feed ? FEEDS[s.feed].index : 0),
 });
 
 /** `cake_create`'s arguments (`CakeCreateArgs`, 239 bytes). */
@@ -125,9 +127,16 @@ const storedSubject = (s: Subject) =>
     feed_id: s.feed ? feedBytes(FEEDS[s.feed].id) : new Uint8Array(32),
   });
 
-/** The kit's oracle of `content.rs`'s hash: the head, `opens_at` on the 300 s grid, the content's rest, ten subjects. */
+/** `t` rounded down to the question grid (300 s), where a Cake's deadline must lie. */
+export const onGrid = (t: bigint) => t - (((t % 300n) + 300n) % 300n);
+
+/**
+ * The kit's oracle of `content.rs`'s hash: the head, `opens_at` on the 300 s grid, the deadline, the content's rest,
+ * ten subjects; a Cake on stake pools hashes zero for both the opening and the deadline (amended PROP 2).
+ */
 export function contentHashOf(a: CakeAsk, now: bigint): Uint8Array {
   const opensAt = now - (((now % 60n) + 60n) % 60n);
+  const pool = a.subjects[0]?.source === Source.StakePoolYield || a.subjects[0]?.source === Source.StakePoolSize;
   const content = encode(CAKE_CONTENT, {
     opens_at: opensAt,
     deadline_at: a.deadlineAt,
@@ -137,13 +146,14 @@ export function contentHashOf(a: CakeAsk, now: bigint): Uint8Array {
     order_desc: a.orderDesc ?? 0,
     line: a.line ?? 0n,
   });
-  const grid = opensAt - (((opensAt % 300n) + 300n) % 300n);
-  const opens = new Uint8Array(8);
-  new DataView(opens.buffer).setBigInt64(0, grid, true);
+  const head = new Uint8Array(16);
+  const view = new DataView(head.buffer);
+  view.setBigInt64(0, pool ? 0n : onGrid(opensAt), true);
+  view.setBigInt64(8, pool ? 0n : a.deadlineAt, true);
   const hash = createHash("sha256")
     .update(Uint8Array.of(a.format, a.subjects.length, a.answerCount ?? 2))
-    .update(opens)
-    .update(content.subarray(8));
+    .update(head)
+    .update(content.subarray(16));
   for (let i = 0; i < 10; i++) hash.update(a.subjects[i] ? storedSubject(a.subjects[i]!) : new Uint8Array(68));
   return new Uint8Array(hash.digest());
 }

@@ -3,10 +3,13 @@
  *          duels by % change, through the binary in LiteSVM, in SOL and in USDC: `cake_create` and a paid opening in
  *          one transaction, two bakers, both baselines at the opening's minute and both measures at the deadline (K8's
  *          proofs), `cake_resolve`, `resolve_campaign`, the snapshot, every settlement to the close, and `cake_release`
- *          returning the Cake's rent to its payer. Question 53 (SOL against ETH) on devnet's price bytes; 54 (BONK
- *          against WIF) on captured mainnet bytes only, since BONK and WIF are not offered on devnet [FD 2026-11-24].
- *          Needs the SBF build (the devnet one). Filter: `bun test tests/ -t "kind 19 price duel"`.
- * Version: 0.1.0
+ *          returning the Cake's rent to its payer. Question 53 (SOL against ETH) on devnet's price bytes. Question 54
+ *          (BONK against WIF) stays a test on captured mainnet bytes, through VP and the verdict on the host
+ *          (programs/brot-markets/tests/values_cake_bounds.rs): the devnet build names only the feeds Brot records,
+ *          and refuses BONK and WIF (`FeedNotOnList`, ./questions-cake-guards.test.ts) [FD 2026-11-24; ORCH
+ *          2026-11-24, decision 16]. Needs the SBF build (the devnet one). Filter: `bun test tests/ -t "kind 19 price
+ *          duel"`.
+ * Version: 0.1.1 (Sprint 47's fix round: 54 leaves LiteSVM for the host, decision 16; deadlines on the grid)
  * Sprint:  47 (the Cake and kind 19)
  */
 import { describe, expect, test } from "bun:test";
@@ -24,7 +27,7 @@ import {
   openCake,
   proofsAt,
 } from "./questions-cake-flow";
-import { cakeWorld, CakeState, Format, Source, type CakeAsk } from "./questions-cake-kit";
+import { CakeState, cakeWorld, Format, onGrid, Source, type CakeAsk } from "./questions-cake-kit";
 import { bake, settleAll } from "./questions-clock-settle";
 import { readCake } from "./questions-cake-read";
 import { accountData, balance, expectOk, now, send, setTime } from "./setup";
@@ -35,8 +38,8 @@ const E8 = 100_000_000n;
 type Duel = {
   name: string;
   /** Group 0 and group 1 (group 0's feed id the lower), their fixtures, and whether YES is group 0 rising more. */
-  a: { feed: "SOL" | "WIF"; fixture: string; from: bigint; to: bigint };
-  b: { feed: "ETH" | "BONK"; fixture: string; from: bigint; to: bigint };
+  a: { feed: "SOL"; fixture: string; from: bigint; to: bigint };
+  b: { feed: "ETH"; fixture: string; from: bigint; to: bigint };
   orderDesc: number;
   outcome: number;
 };
@@ -50,7 +53,7 @@ async function run(d: Duel, usdc: boolean) {
       { source: Source.PythPrice, group: 0, feed: d.a.feed },
       { source: Source.PythPrice, group: 1, feed: d.b.feed },
     ],
-    deadlineAt: t0 + WEEK,
+    deadlineAt: onGrid(t0 + WEEK),
     orderDesc: d.orderDesc,
     usdc,
   };
@@ -118,24 +121,9 @@ const duels: Duel[] = [
     orderDesc: 0,
     outcome: P.Outcome.No,
   },
-  {
-    // WIF's feed id is the lower, so it is group 0, and "BONK rises more" is group 0 lower (`order_desc` 1).
-    name: "54, BONK rises 20% and WIF 10% (mainnet bytes): BONK rises more, YES",
-    a: { feed: "WIF", fixture: "pyth-wif-usd-mainnet", from: 2n * E8, to: 22n * (E8 / 10n) },
-    b: { feed: "BONK", fixture: "pyth-bonk-usd-mainnet", from: 2_000n, to: 2_400n },
-    orderDesc: 1,
-    outcome: P.Outcome.Yes,
-  },
-  {
-    name: "54, WIF falls and BONK falls more (mainnet bytes): NO",
-    a: { feed: "WIF", fixture: "pyth-wif-usd-mainnet", from: 2n * E8, to: 19n * (E8 / 10n) },
-    b: { feed: "BONK", fixture: "pyth-bonk-usd-mainnet", from: 2_000n, to: 1_600n },
-    orderDesc: 1,
-    outcome: P.Outcome.No,
-  },
 ];
 
-describe("kind 19 price duel (questions 53 and 54)", () => {
+describe("kind 19 price duel (question 53; 54 on the host)", () => {
   for (const d of duels) {
     for (const usdc of [false, true]) {
       test(`${d.name}, ${usdc ? "USDC" : "SOL"}: opens, resolves, settles and releases its Cake`, async () => {
