@@ -91,6 +91,7 @@ export {
   campaignVoidClass,
   isPythFailure,
   priceFailureHouse,
+  relabelRefused,
   PRICE_FAILURE_HOUSE_OFFSET,
   type VoidClassInput,
 } from "./campaign-void";

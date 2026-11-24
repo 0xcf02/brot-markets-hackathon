@@ -49,6 +49,9 @@ import { checkV1Opening, chargeUnits, minEntryUnits, openingCurrency } from "./o
 import { rowOf } from "./rows";
 import { clusterFromName } from "../clusters";
 import { requireFormatsForOpening } from "../formats";
+import { viewCake } from "../cake";
+import { cakeOfOpening, storedContentHash } from "./cake-open";
+import { cakeOpening } from "./cake-opening";
 import type { OpenCampaignCheck, OpenCampaignCheckInput } from "./open-types";
 
 export type { OpenArgs } from "./open-rules";
@@ -65,6 +68,8 @@ async function check(input: OpenCampaignCheckInput): Promise<Extract<OpenCampaig
   const tier = openingTier(args.tier);
   const currency = openingCurrency(args.currency);
   if (config === null) return refuse("WrongOwner");
+  // Sprint 47: kind 19's `cake_create` runs first in its transaction, so its refusals come first (./cake-open.ts).
+  const cake = args.kind === ReaderKind.CakeAnswer ? await cakeOfOpening(input, config, cluster) : null;
   // A team key opens only house campaigns (Sprint 25, P-3): `house_open_campaign`, never this opening.
   if (isTeamKey(config, input.signer)) refuse("TeamKeyOpensHouse");
   // The admin opens no campaign (2026-10-26): the key that decides a contest never created what it decides.
@@ -79,7 +84,7 @@ async function check(input: OpenCampaignCheckInput): Promise<Extract<OpenCampaig
   const { closeAt, review } = checkOpeningTime(cluster, kind, args, config.schedule, clock.unixTimestamp);
   const priceExponent = validateKind({
     kind,
-    metric: input.metric ?? absent(input.metricAddress),
+    metric: cake?.metric ?? input.metric ?? absent(input.metricAddress),
     sponsoredAddress: readsFeed(kind) ? await sponsoredPriceAddress(args.feedId) : null,
     feedId: args.feedId,
     direction,
@@ -107,6 +112,10 @@ async function check(input: OpenCampaignCheckInput): Promise<Extract<OpenCampaig
           }
         : null,
   });
+  // Sprint 47: kind 19's Cake, the would-be one or the metric account given, read as `cake_opening.rs` reads it.
+  const cakeNow =
+    cake?.cake ?? (kind === ReaderKind.CakeAnswer ? viewCake(input.metric ?? absent(input.metricAddress)) : null);
+  if (cakeNow) cakeOpening(cakeNow, { currency, house: false, opener: input.signer, config });
   // Sprint 37b: a USDC opening reads no SOL/USD price; its charge and minimum are in units (`usdc_payment`).
   const usdc = currency === Currency.Usdc;
   const price = usdc ? null : readSolUsdPrice(input.solUsd ?? absent(SOL_USD_ACCOUNT), clock, config.params);
@@ -120,7 +129,10 @@ async function check(input: OpenCampaignCheckInput): Promise<Extract<OpenCampaig
   requireCreatable(input.campaignAccount);
   requireCreatable(input.vaultAccount);
   const key = questionKey(
-    { ...args, kind, direction, metricAccount: input.metricAddress, currency },
+    {
+      ...{ ...args, kind, direction, metricAccount: input.metricAddress, currency },
+      contentHash: cake?.contentHash ?? (cakeNow ? storedContentHash(cakeNow) : undefined),
+    },
     config.schedule.questionDeadlineGridSecs,
   );
   requireNewQuestion(input.questionAccount);

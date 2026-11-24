@@ -74,6 +74,25 @@ export function cakeExtras(type: B, d: Record<string, any>, a: Slots, extra: rea
   }
 }
 
+/**
+ * Whether a slot's role in the signed message fits the IDL's: the fee payer may fill any slot as a writable signer;
+ * and in a kind 19 opening's one transaction (section 5.2), a message makes an account writable for every instruction
+ * once one writes it, so `cake_create`'s config and campaign (the opening writes both) and the opening's metric account (the Cake,
+ * which `cake_create` writes) may read writable where the IDL lists them read-only. Neither moves a lamport.
+ */
+export function roleFits(
+  type: B,
+  d: Record<string, any>,
+  a: Slots,
+  slot: { address: string; role: AccountRole; expected: AccountRole; payer?: Address },
+): boolean {
+  if (slot.address === slot.payer && slot.role === AccountRole.WRITABLE_SIGNER) return true;
+  if (slot.role !== AccountRole.WRITABLE || slot.expected !== AccountRole.READONLY) return false;
+  if (type === B.CakeCreate) return slot.address === a.config?.address || slot.address === a.campaign?.address;
+  const opening = type === B.UserOpenCampaign || type === B.UserOpenWithCredit || type === B.HouseOpenCampaign;
+  return opening && d.kind === ReaderKind.CakeAnswer && slot.address === a.metricAccount?.address;
+}
+
 /** A price subject's feed by its index in the cluster's list, or the index alone when the cluster is not known. */
 function feedName(index: number, cluster: Cluster | undefined): string {
   if (!cluster) return `feed ${index} of the cluster's compiled list`;

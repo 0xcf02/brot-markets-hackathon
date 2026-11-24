@@ -75,3 +75,7 @@ export * from "./knowable-questions";
 export * from "./validate/kinds-questions";
 // Sprint 47: kind 19's Cake, as the program reads it (its lock, its result, its marks, a demonstration's operators).
 export * from "./cake";
+export * from "./cake-key";
+export * from "./validate/cake-create";
+export * from "./validate/cake-opening";
+export { storedContentHash } from "./validate/cake-open";

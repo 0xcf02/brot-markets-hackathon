@@ -44,6 +44,16 @@ export function isPythFailure(kind: number, reason: VoidReason): boolean {
 }
 
 /**
+ * `relabel_allowed` (state/campaign/void_class.rs, Sprint 47's fix round [ORCH 2026-11-24, decision 13]): on a campaign
+ * holding P-1's byte at 1, a team key's void in review or the admin's at stage 2 may not record `TeamOutsideCause`
+ * over a stored void classed as a house failure (`HouseFailureRelabel`); a stored YES or NO, or byte 0, passes.
+ */
+export const relabelRefused = (c: VoidClassInput, reason: VoidReason, cluster: Cluster = "devnet"): boolean =>
+  priceFailureHouse(c, cluster) &&
+  campaignVoidClass(c, cluster) === "HouseFailure" &&
+  reason === VoidReason.TeamOutsideCause;
+
+/**
  * The class of the campaign's stored void reason (`campaign_void_class`); `null` for `None`, which is not a void. A
  * campaign holding 1 turns a Pyth failure into a house failure (P-1); any other reason, or a campaign holding 0, is
  * `voidClassOf`'s, which throws on a reason no variant names, as the program's `try_from` refuses it.

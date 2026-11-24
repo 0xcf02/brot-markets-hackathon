@@ -60,7 +60,7 @@ const duel = (deadlineAt: bigint, operators?: Address[]): CakeAsk => ({
     { source: Source.PythPrice, group: 0, feed: "SOL" },
     { source: Source.PythPrice, group: 1, feed: "ETH" },
   ],
-  deadlineAt,
+  deadlineAt: deadlineAt - (deadlineAt % 300n),
   operators,
 });
 
@@ -95,7 +95,7 @@ describe("kind 19 in the SDK's mirror", () => {
         { source: Source.StakePoolYield, group: 0, pool: first.at },
         { source: Source.StakePoolYield, group: 1, pool: second.at },
       ],
-      deadlineAt: T + 650_000n,
+      deadlineAt: T + 650_000n - ((T + 650_000n) % 300n),
       epochStart: E + 1n,
       epochEnd: E + 3n,
       orderDesc: aFirst ? 0 : 1,

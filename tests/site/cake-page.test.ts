@@ -64,6 +64,8 @@ const text = (html: string) =>
     .replace(/\s+/g, " ");
 const BARRED = /\b(YES|NO|market|markets|bet|bets|odds|over\/under)\b|this week/;
 
+/** The question grid (300 s): a Cake's deadline sits on it (`fields.rs`, the program lane's fix round). */
+const onGrid = (t: bigint) => t - (t % 300n);
 /** Each question its own deadline, an hour apart: the same content opened twice in five minutes is one question. */
 let asked = 0n;
 const duel = (operators?: Address[]): CakeAsk => ({
@@ -72,7 +74,7 @@ const duel = (operators?: Address[]): CakeAsk => ({
     { source: Source.PythPrice, group: 0, feed: "SOL" },
     { source: Source.PythPrice, group: 1, feed: "ETH" },
   ],
-  deadlineAt: now(w.client) + 7n * P.DAY + 3_600n * asked++,
+  deadlineAt: onGrid(now(w.client) + 7n * P.DAY + 3_600n * asked++),
   operators,
 });
 

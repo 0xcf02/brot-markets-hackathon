@@ -61,10 +61,20 @@ const sideOf = (cake: Cake, group: number) =>
     .map(subjectName)
     .join(" + ");
 
+/**
+ * A duel's sides in the order its question reads: the side whose greater change is YES first. YES is group 0's greater
+ * change, or with `order_desc` group 0's lower one, so then group 1's greater (outcome.rs); a tie is the other side.
+ */
+const duelSides = (cake: Cake): [string, string] =>
+  cake.content.orderDesc ? [sideOf(cake, 1), sideOf(cake, 0)] : [sideOf(cake, 0), sideOf(cake, 1)];
+
 /** The two answers' names: F2's "Above" and "Below", a duel's two sides, or the neutral pair when unread. */
 export function answerNamesOf(cake: Cake | null): AnswerNames {
   if (cake?.format === Format.OverUnder) return { yes: SITE_WORDS.above.en, no: SITE_WORDS.below.en };
-  if (cake?.format === Format.Duel) return { yes: sideOf(cake, 0), no: sideOf(cake, 1) };
+  if (cake?.format === Format.Duel) {
+    const [yes, no] = duelSides(cake);
+    return { yes, no };
+  }
   return CAKE_COPY.neutral;
 }
 
@@ -79,10 +89,10 @@ export function cakeSentence(cake: Cake | null): string {
   if (!cake) return CAKE_COPY.unread;
   const all = usedSubjects(cake).map(subjectName).join(" + ");
   if (cake.format === Format.Duel) {
-    const [a, b] = [sideOf(cake, 0), sideOf(cake, 1)];
-    if (reads(cake, SubjectSource.StakePoolSize)) return CAKE_COPY.duelSize(a, b, cake.content.orderDesc);
-    if (reads(cake, SubjectSource.StakePoolYield)) return CAKE_COPY.duelYield(a, b, cake.content.orderDesc);
-    return CAKE_COPY.duelPrice(a, b, cake.content.orderDesc);
+    const [a, b] = duelSides(cake);
+    if (reads(cake, SubjectSource.StakePoolSize)) return CAKE_COPY.duelSize(a, b);
+    if (reads(cake, SubjectSource.StakePoolYield)) return CAKE_COPY.duelYield(a, b);
+    return CAKE_COPY.duelPrice(a, b);
   }
   if (cake.format === Format.OverUnder) {
     const line = cake.content.line;

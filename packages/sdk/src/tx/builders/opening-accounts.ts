@@ -14,7 +14,7 @@
 import { AccountRole, type Address, type Instruction, type TransactionSigner } from "@solana/kit";
 
 import { hexToBytes } from "../../read/bytes";
-import { Currency, Direction, POOL_OPENING_ACCOUNTS, ReaderKind, readsFeed } from "../../read/constants";
+import { Currency, Direction, POOL_OPENING_ACCOUNTS, PROGRAM_ID, ReaderKind, readsFeed } from "../../read/constants";
 import { questionKey } from "../../read/math/question";
 import { campaignAddress, configAddress, questionAddress, sponsoredPriceAddress, vaultAddress } from "../../read/pdas";
 import { ataAddress, campaignTail, withAccounts, type Usdc } from "./token-tail";
@@ -38,6 +38,8 @@ export type QuestionArgs = {
   epoch?: bigint;
   /** Sprint 29 (V1): the campaign's currency, `Sol` unless set; part of the question's key. */
   currency?: Currency;
+  /** Sprint 47, kind 19: its Cake's content hash (read/cake-key.ts), which its key hashes. */
+  contentHash?: Uint8Array;
 };
 
 const feedBytes = (feedId: Uint8Array | string | undefined) =>
@@ -70,12 +72,15 @@ export async function openingAccounts(a: {
   const epoch = a.args.epoch ?? 0n;
   const currency = a.args.currency ?? Currency.Sol;
   const question = { ...a.args, direction, epoch, metricAccount, currency };
-  const key = questionKey(question, a.questionGridSecs ?? DEFAULT_QUESTION_GRID_SECS);
+  // Sprint 47: kind 19's marker is its Cake's key; with no content hash the slot holds the program's own address, which
+  // the program refuses (`PdaMismatch`), never another question's marker.
+  const cakeless = a.args.kind === ReaderKind.CakeAnswer && a.args.contentHash === undefined;
+  const key = cakeless ? null : questionKey(question, a.questionGridSecs ?? DEFAULT_QUESTION_GRID_SECS);
   return {
     config: await configAddress(),
     campaign,
     vault: await vaultAddress(campaign),
-    question: await questionAddress(key),
+    question: key ? await questionAddress(key) : PROGRAM_ID,
     metricAccount,
     feedId,
     direction,

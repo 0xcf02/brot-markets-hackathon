@@ -21,10 +21,9 @@ export const CAKE_COPY = {
   unread: "A two-answer question",
   unknownFeed: "an unlisted feed",
   /** [PROP] The question's sentence; the period is shown beside it. */
-  duelPrice: (a: string, b: string, lower: boolean) => `${a} ${lower ? "changes less" : "rises more"} than ${b}, in %`,
-  duelYield: (a: string, b: string, lower: boolean) =>
-    `${a}'s SOL per token ${lower ? "grows less" : "grows more"} than ${b}'s, in %`,
-  duelSize: (a: string, b: string, lower: boolean) => `${a} ${lower ? "grows less" : "grows more"} than ${b}, in SOL`,
+  duelPrice: (a: string, b: string) => `${a} rises more than ${b}, in %`,
+  duelYield: (a: string, b: string) => `${a}'s SOL per token grows more than ${b}'s, in %`,
+  duelSize: (a: string, b: string) => `${a} grows more than ${b}, in SOL`,
   lineYield: (pools: string, line: bigint) =>
     `${pools}'s SOL per token, its change: ${SITE_WORDS.above.en} or ${SITE_WORDS.below.en} ${pct(line)}`,
   lineSize: (pools: string, line: bigint) =>

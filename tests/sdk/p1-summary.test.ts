@@ -74,13 +74,27 @@ describe("P-1 in the summary", () => {
     const stale = (byte: number) =>
       stored({ kind: R.ReaderKind.PriceTouch, firstBaker: baker, voidReason: R.VoidReason.StaleFeed }, byte);
     const at1 = new Map([[campaign, stale(1)]]);
-    // At byte 1 a stale feed is Brot's: relabelled an outside cause, Brot keeps the fee, and the summary says so.
-    const outside = await text(R.VoidReason.TeamOutsideCause, { campaigns: at1, cluster: "devnet" });
-    expect(outside).toContain("(TeamOutsideCause), note hash");
-    expect(outside).toContain("the 10% opening fee stays with Brot");
-    expect(outside).toContain(
-      "this changes the stored StaleFeed (a house failure, the opening fee back to whoever opened) into an outside cause, the opening fee kept by Brot",
-    );
+    // At byte 1 a stale feed is a house failure: since Sprint 47 the program refuses its outside-cause relabel
+    // (HouseFailureRelabel), so the summary flags it and never says the fee stays (ORCH 2026-11-24, decision 13).
+    const outside = T.summarizeInstructions([await voidAs(R.VoidReason.TeamOutsideCause)], {
+      context: { campaigns: at1, cluster: "devnet" },
+    });
+    expect(outside.trusted).toBe(false);
+    expect(outside.items[0].text).toContain("HouseFailureRelabel");
+    expect(outside.items[0].text).not.toContain("the 10% opening fee stays with Brot");
+    // A kind 19 MissedWindow at byte 1 is refused the same way; on mainnet's build no byte is read.
+    const missed = new Map([
+      [
+        campaign,
+        stored({ kind: R.ReaderKind.CakeAnswer, firstBaker: baker, voidReason: R.VoidReason.MissedWindow }, 1),
+      ],
+    ]);
+    expect(
+      T.summarizeInstructions([await voidAs(R.VoidReason.TeamOutsideCause)], {
+        context: { campaigns: missed, cluster: "devnet" },
+      }).trusted,
+    ).toBe(false);
+    expect(R.relabelRefused(stale(1), R.VoidReason.TeamOutsideCause, "mainnet")).toBe(false);
     // At byte 0 the same relabel changes no class: nothing more is said.
     const at0 = await text(R.VoidReason.TeamOutsideCause, {
       campaigns: new Map([[campaign, stale(0)]]),

@@ -110,6 +110,11 @@ describe("the question key", () => {
         currency: Number(next(2n)),
       };
       const grid = [1, 60, 300, 86_400, Number(next(86_400n)) + 1][i % 5];
+      // Sprint 47: kind 19 is keyed by its Cake's content (./cake-key.test.ts), never by these fields.
+      if (question.kind === 19) {
+        expect(() => questionKey(question, grid)).toThrow("content hash");
+        continue;
+      }
       const kit = questionKeyOf({ ...question, metric: question.metricAccount }, grid);
       expect([i, bytesToHex(questionKey(question, grid))]).toEqual([i, bytesToHex(kit)]);
     }

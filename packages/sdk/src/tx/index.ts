@@ -34,6 +34,7 @@ export * from "./summary-budget";
 export * from "./message";
 export * from "./prepare";
 export * from "./prepare-open";
+export * from "./prepare-open-cake";
 export * from "./prepare-claim";
 export * from "./prepare-prize";
 export * from "./link-referrer";

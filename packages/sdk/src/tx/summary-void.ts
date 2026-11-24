@@ -4,15 +4,18 @@
  *          review window (`team_void_campaign`). The class is `campaign_void_class`'s (read/math/campaign-void.ts) when
  *          the screen read the campaign, P-1's byte included; the rule when it did not. A team void that relabels the
  *          stored reason says when the new reason changes the class, and so the fee's way.
- * Version: 0.1.0 (Sprint 45's fix round: moved out of ./summary-contest.ts; the team void's line (red team L-4); P-1's
- *          rule named on a devnet build only, for kinds 0 and 8 (I-2))
- * Sprint:  45 (lane qw)
+ * Version: 0.2.0 (Sprint 47: an outside-cause relabel of a house failure at P-1's byte 1 is the program's refusal,
+ *          `relabelProblem`, by the team and by the admin; 0.1.0, Sprint 45's fix round: moved out of
+ *          ./summary-contest.ts; the team void's line (red team L-4); P-1's rule named on a devnet build only)
+ * Sprint:  45 (lane qw); 47
  */
 import type { Campaign } from "../read/accounts";
 import { bytesToHex } from "../read/bytes";
 import { CLUSTERS, type Cluster } from "../read/clusters";
 import { ReaderKind, SYSTEM_PROGRAM_ID, VoidReason } from "../read/constants";
-import { campaignVoidClass, isPythFailure } from "../read/math/campaign-void";
+import { campaignVoidClass, isPythFailure, relabelRefused } from "../read/math/campaign-void";
+import { BrotMarketsInstruction as B } from "../idl/generated/programs";
+import { ContestDecision } from "../idl/generated/types";
 import type { VoidClass } from "../read/math/void";
 import { TEAM_VOID_REASONS } from "./decide-contest";
 
@@ -55,6 +58,30 @@ export function voidReturns(reason: VoidReason, stored: Campaign | undefined, cl
   return `${all}, and the 10% opening fee goes back to whoever opened`;
 }
 
+/**
+ * Sprint 47's fix round: why the program refuses a signer's void of a campaign the screen read (`relabel_allowed`): an
+ * outside cause over a house failure at P-1's byte 1, by a team key in review or by the admin at stage 2; `null`
+ * otherwise, and when the campaign was not read (the program decides).
+ */
+export function relabelProblem(
+  type: B,
+  d: Record<string, any>,
+  campaign: string | undefined,
+  ctx: { campaigns?: ReadonlyMap<string, Campaign>; cluster?: Cluster },
+): string | null {
+  const reason =
+    type === B.TeamVoidCampaign
+      ? d.reason
+      : type === B.AdminDecideContest && d.decision === ContestDecision.Void
+        ? d.voidReason
+        : undefined;
+  const stored = campaign === undefined ? undefined : ctx.campaigns?.get(campaign);
+  if (reason === undefined || stored === undefined || stored.voidReason === VoidReason.None) return null;
+  return relabelRefused(stored, reason, ctx.cluster)
+    ? `the program refuses an outside cause over this ${VoidReason[stored.voidReason]}, a house failure at P-1's byte 1 (HouseFailureRelabel): its opening fee goes back to whoever opened`
+    : null;
+}
+
 const CLASS_WORDS: Record<VoidClass, string> = {
   HouseFailure: "a house failure, the opening fee back to whoever opened",
   OutsideCause: "an outside cause, the opening fee kept by Brot",
@@ -63,7 +90,8 @@ const CLASS_WORDS: Record<VoidClass, string> = {
 /**
  * A team key's void (`team_void_campaign`), from its bytes and, when the screen read the campaign, its stored reason:
  * where the fee goes, and whether the signed reason changes the stored one's class (the program records the new reason
- * over the automatic one; whether it should refuse such a relabel is lane qp's and the spec's question).
+ * over the automatic one; since Sprint 47 the program refuses an outside cause over a house failure at byte 1, which
+ * `relabelProblem` flags before this line is drawn).
  */
 export function teamVoidItem(
   campaign: string,

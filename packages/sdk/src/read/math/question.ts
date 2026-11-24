@@ -5,9 +5,9 @@
  *          kinds (StakePoolTvlAtLeast, StakeAtLeast and, on the devnet build, StakeShareAtLeast) `sha256(kind,
  *          direction, metric_account, target, epoch, currency)`, without the deadline (a founder decision, 2026-10-25,
  *          the audit's F-2; V5 spec 1.0.2 section 5.9; QUESTION-FORMATS-SPEC 1.0.2 section 5.3 for kind 10).
- * Version: 0.0.3 (Sprint 46: kind 10 is measured by its epoch, `measured_by_epoch`; 0.0.2, Sprint 24's review: the
- *          epoch kinds' key leaves out the deadline)
- * Sprint:  24 (one campaign per question); 46
+ * Version: 0.0.4 (Sprint 47: kind 19's key, its Cake's content hash; 0.0.3, Sprint 46: kind 10 is measured by its
+ *          epoch, `measured_by_epoch`; 0.0.2, Sprint 24's review: the epoch kinds' key leaves out the deadline)
+ * Sprint:  24 (one campaign per question); 46; 47
  *
  * The bytes, in order [PROP: the specification names the fields, not their encoding]: the kind, the direction and the
  * currency as their enum bytes, the metric account's 32 bytes, the target as i128 little-endian, the deadline on the
@@ -21,6 +21,7 @@ import { ReaderKind } from "../constants";
 import { refuse } from "../errors";
 import { argI128, argI64, argU32, argU64 } from "./integers";
 import { sha256 } from "./sha256";
+import { cakeQuestionKey } from "../cake-key";
 
 /** What a question is made of: the fields of an opening that decide its answer. */
 export type Question = {
@@ -32,6 +33,8 @@ export type Question = {
   epoch: bigint;
   /** `Currency`: 0 `Sol` until V1. */
   currency: number;
+  /** Sprint 47, kind 19: its Cake's content hash (../cake-key.ts), which its key hashes in place of the rest. */
+  contentHash?: Uint8Array;
 };
 
 /** `deadline − deadline mod grid`, rounded down (Euclid, as `rem_euclid`); `MathOverflow` for a zero grid. */
@@ -75,6 +78,11 @@ export const measuredByEpoch = (kind: number): boolean => EPOCH_KINDS.includes(k
 
 /** The question key: 32 bytes, the marker's seed. */
 export function questionKey(question: Question, gridSecs: number): Uint8Array {
+  // Sprint 47 (section 5.3): kind 19's key is `sha256(19, content_hash, currency)`, read from its Cake.
+  if (question.kind === ReaderKind.CakeAnswer) {
+    if (!question.contentHash) throw new RangeError("a kind 19 question names its Cake's content hash");
+    return cakeQuestionKey(question.contentHash, question.currency);
+  }
   const byEpoch = measuredByEpoch(question.kind);
   const deadline = byEpoch ? [] : [littleEndian(deadlineOnGrid(question.deadlineAt, gridSecs), 8)];
   const parts = [
