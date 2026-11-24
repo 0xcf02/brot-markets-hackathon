@@ -65,8 +65,9 @@ const C = QUESTION_CONSTANTS;
 
 /**
  * Whether an instruction of this build reads the formats section: since Sprint 45, P-1's copy at the three openings
- * (`open_campaign/price_failure.rs`, `switch_of`) reads its Pyth-failure switch, and nothing else reads the section yet
- * (the pots and the Cakes come with their sprints). Sprint 44 stored it (`admin_set_formats`); the signed-bytes summary
+ * (`open_campaign/price_failure.rs`, `switch_of`) reads its Pyth-failure switch; since Sprint 46 the openings of kinds 9
+ * and 10 read whether it is set and their public bits (`open_campaign/flow.rs`, `readers/expansion.rs`); the pots and
+ * the Cakes come with their sprints. Sprint 44 stored it (`admin_set_formats`); the signed-bytes summary
  * says what reads it (tx/summary-formats.ts), so it never promises an effect the build lacks.
  */
 export const FORMATS_READ: boolean = true;

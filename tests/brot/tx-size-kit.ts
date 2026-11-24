@@ -4,8 +4,8 @@
  *          `SetComputeUnitPrice`, and the opening as the stub table and today's Codama client shape it, with the
  *          accounts after the listed slots that section 5.1 adds. Every path: `house_pot_open`, `pot_open` paid and by
  *          credit, and kind 19's pair (`cake_create` and today's paid, credit or house opening in one transaction).
- * Version: 0.1.0
- * Sprint:  44 (the fix round: the measurement script became ./tx-size.test.ts and this kit). Needs no binary.
+ * Version: 0.1.1 (Sprint 46: kinds 9 and 10 through today's three openings, `clockStakeOpenings`)
+ * Sprint:  44 (the fix round: the measurement script became ./tx-size.test.ts and this kit); 46. Needs no binary.
  */
 import {
   appendTransactionMessageInstructions,
@@ -20,6 +20,9 @@ import {
   type Instruction,
   type KeyPairSigner,
 } from "@solana/kit";
+
+import { Currency as Coin } from "@brot/sdk/read";
+import { buildHouseOpenCampaign, buildOpenCampaign, buildOpenWithCredit } from "@brot/sdk/tx";
 
 import { getHouseOpenCampaignInstructionDataEncoder } from "../../packages/sdk/src/idl/generated/instructions/houseOpenCampaign";
 import { getUserOpenCampaignInstructionDataEncoder } from "../../packages/sdk/src/idl/generated/instructions/userOpenCampaign";
@@ -140,4 +143,46 @@ export function cases(): Case[] {
       for (const operators of path.startsWith("pot_open") ? [false] : [false, true])
         for (const s of subjects) all.push({ path, currency, subjects: s, operators });
   return all;
+}
+
+/**
+ * Sprint 46: kinds 9 and 10 through today's three openings, as the SDK builds them (its token tail for USDC): kind 9 on
+ * the Clock sysvar, kind 10 on a vote account with its epoch. A question marker is 32 bytes whatever its key.
+ */
+export async function clockStakeOpenings(who: KeyPairSigner): Promise<{ name: string; ix: Instruction }[]> {
+  const out: { name: string; ix: Instruction }[] = [];
+  const metrics = {
+    9: "SysvarC1ock11111111111111111111111111111111" as Address,
+    10: "CcaHc2L43ZWjwCHART3oZoJvHLAe9hzT2DJNUpBzoTN1" as Address,
+  };
+  for (const kind of [9, 10] as const)
+    for (const currency of ["SOL", "USDC"] as Currency[]) {
+      const args = {
+        id: 1n << 60n,
+        kind,
+        target: kind === 9 ? 530_000_000n : 300n,
+        deadlineAt: 1_800_000_000n,
+        epoch: kind === 10 ? 1_214n : 0n,
+        expectedParamsVersion: 7,
+        currency: currency === "USDC" ? Coin.Usdc : Coin.Sol,
+      };
+      const usdc = currency === "USDC" ? { mint: USDC_MINT } : undefined;
+      const metricAccount = metrics[kind];
+      const paid = { ...args, tier: P.Tier.Loaf, maxLamports: 10n ** 9n };
+      const at = (path: Today) => `kind ${kind} + ${path}, ${currency}`;
+      out.push({
+        name: at("user_open_campaign"),
+        ix: await buildOpenCampaign({ creator: who, args: paid, metricAccount, usdc }),
+      });
+      const credit = { ...args, tier: P.Tier.Loaf };
+      out.push({
+        name: at("user_open_with_credit"),
+        ix: await buildOpenWithCredit({ creator: who, args: credit, metricAccount, usdc }),
+      });
+      out.push({
+        name: at("house_open_campaign"),
+        ix: await buildHouseOpenCampaign({ opener: who, args, metricAccount, usdc }),
+      });
+    }
+  return out;
 }

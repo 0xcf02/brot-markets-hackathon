@@ -5,10 +5,12 @@
  *          from the very bytes (a flag byte that is neither 0 nor 1, a reserve byte that is not zero), so the admin
  *          sees the whole section the call replaces and what each field is (spec sections 7.10 and 12). It promises no
  *          effect this build does not have: it names what reads the section (`FORMATS_READ`; since Sprint 45, P-1's
- *          copy of the Pyth-failure switch at the three openings, nothing else yet).
- * Version: 0.3.0 (Sprint 45: P-1's copy at opening reads the switch; 0.2.0, Sprint 44's fix round: each field said as
- *          the spec defines it; nothing promised that nothing reads)
- * Sprint:  44 (lane qw; the diff audit's L-1); 45
+ *          copy of the Pyth-failure switch at the three openings; since Sprint 46, the set flag and the public bits of
+ *          kinds 9 and 10 and their sources, at their openings).
+ * Version: 0.3.1 (Sprint 46, lane qp's shared commit: the openings of kinds 9 and 10 read the set flag and the public
+ *          bits; 0.3.0, Sprint 45: P-1's copy at opening reads the switch; 0.2.0, Sprint 44's fix round: each field said
+ *          as the spec defines it; nothing promised that nothing reads)
+ * Sprint:  44 (lane qw; the diff audit's L-1); 45; 46
  */
 import { Format, ReaderKind, SubjectSource, type FormatsSection } from "../idl/generated/types";
 import { formatBps } from "../read/format";
@@ -62,9 +64,10 @@ export function formatsText(s: FormatsSection, data: Uint8Array): string {
   ].join("; ");
 }
 
-/** What reads the section in this build (`FORMATS_READ`): since Sprint 45, P-1's copy at opening, nothing else yet. */
+/** What reads the section in this build (`FORMATS_READ`): since Sprint 45, P-1's copy at opening; since Sprint 46, the
+ * openings of kinds 9 and 10 (`readers/expansion.rs`, `formats_for_opening`). */
 const READS_NOW =
-  "stored in the config; of it, this build reads only the Pyth-failure switch, which the three openings copy into each price campaign (kinds 0 and 8) opened after it, while a campaign opened before keeps what it holds; the pots and the Cakes, which read the rest, come with later sprints";
+  "stored in the config; of it, this build reads the Pyth-failure switch, which the three openings copy into each price campaign (kinds 0 and 8) opened after it, while a campaign opened before keeps what it holds; whether the section is set, which every opening of kinds 9 and 10 needs; and the public bits of kinds 9 and 10 and of their sources (Clock, VoteStake), which a paid or credit opening of them needs while the house opens them without; the pots and the Cakes, which read the rest, come with later sprints";
 const NOTHING_READS = "stored in the config, and no instruction of this build reads it yet";
 
 /** The whole line for the instruction (the devnet build's only; read/clusters.ts). */
