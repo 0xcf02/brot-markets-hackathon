@@ -4,8 +4,8 @@
  *          nobody is), the creator share, the distributable, what Brot keeps and what goes back to the opener, on
  *          today's parts (`creatorShare`, `distributable`, the void and no-entry returns). Mirrors
  *          programs/brot-markets/src/math/pot_snapshot.rs; pinned by tests/sdk/rust-bodies-pinned-48.ts.
- * Version: 0.2.0 (Sprint 48's second pass: aligned to lane qp's Rust, over the pot's sums; 0.1.0, the first pass, from
- *          the specification, over the books and a winners mask, with a team flag and the Turbo inside)
+ * Version: 0.2.1 (lane qp's fix round: the winners' weighted Turbo checked with V_w; 0.2.0, Sprint 48's second pass:
+ *          aligned to lane qp's Rust; 0.1.0, the first pass, from the specification)
  * Sprint:  48 (lane qw: the pot's math in the SDK)
  *
  * | Case (early money, unweighted) | Mode |
@@ -18,7 +18,8 @@
  * | otherwise | `Split`: distributable = V + L − fee − share from the pot + the prize + the sponsors' pot parts |
  *
  * The share is computed on every pot, a house pot's too (the settlement pays it to Brot by the pot's flags, lane qp's
- * [PROP]). Early winning money with no weight, or a weight with none, is `InvariantViolated` (I25).
+ * [PROP]). Early winning money or Turbo with no weight, or a weight with none, is `InvariantViolated` (I25): a decided
+ * snapshot refuses books `pot_tally` has not read; a void reads no weight (the backstop passes `refundSums`).
  */
 import { PotSettleMode } from "../../idl/generated/types";
 import { refuse } from "../errors";
@@ -124,7 +125,8 @@ export function potSnapshot(input: PotInput): PotSnap {
   }
   const kept = keptOpeningReturn(i.prize, i.openingFee);
   if (early === 0n && s.late === 0n) return returned(PotSettleMode.Refund, s, kept);
-  if ((s.right === 0n) !== (s.weightedRight === 0n)) refuse("InvariantViolated");
+  const unweighted = (s.right === 0n) !== (s.weightedRight === 0n);
+  if (unweighted || (s.turboRight === 0n) !== (s.weightedTurboRight === 0n)) refuse("InvariantViolated");
   const books: PotSnap = {
     ...returned(PotSettleMode.OneSided, s, kept),
     right: s.right,

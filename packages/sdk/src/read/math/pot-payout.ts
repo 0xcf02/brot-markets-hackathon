@@ -2,21 +2,20 @@
  * Purpose: what one pot entry is paid (QUESTION-FORMATS-SPEC 1.0.4 sections 4.3, 7.2 to 7.5 and 7.7): an entry is one
  *          baker's money on one answer, each paid on its own floor (I25). A winning entry of a `Split` by its weighted
  *          early money, `floor(weighted × distributable ÷ V_w)`; a `NobodyRight` entry pro rata by money,
- *          `floor(early × back ÷ L)`; `OneSided` and `Refund` as today; its late part whole in every mode, the voucher
+ *          `floor(early × back ÷ L)`; `OneSided` as today; a `Refund` whole before any weight is read (`refunded`, so
+ *          an entry `pot_tally` never read is refunded as one it did); its late part whole in every mode, the voucher
  *          principal split by today's `apportion` (./voucher-split.ts, I20; a `NobodyRight` return shared with the fee
- *          vault as `OneSided`'s is, lane qp's [PROP]); the Turbo's snapshot and each entry's Turbo by the same
- *          weights (section 7.5). Mirrors programs/brot-markets/src/math/pot_payout.rs; pinned by
- *          tests/sdk/rust-bodies-pinned-48.ts.
- * Version: 0.1.0
- * Sprint:  48 (lane qw: the pot's math in the SDK, second pass)
+ *          vault as `OneSided`'s is, lane qp's [PROP]). The Turbo's twin is ./pot-turbo.ts. Mirrors
+ *          programs/brot-markets/src/math/pot_payout.rs; pinned by tests/sdk/rust-bodies-pinned-48.ts.
+ * Version: 0.2.0 (lane qp's fix round: a `Refund` reads no weight, `refunded`; the Turbo moved to ./pot-turbo.ts; 0.1.0)
+ * Sprint:  48 (lane qw: the pot's math in the SDK, second and third passes)
  */
 import { PotSettleMode, SettleMode } from "../../idl/generated/types";
 import { refuse } from "../errors";
-import { argU16, argU64, toU64 } from "./integers";
+import { argU64 } from "./integers";
 import { oneSidedRefund } from "./payout";
-import { nests, potSub, type PotSums } from "./pot-sums";
+import { nests, potSub } from "./pot-sums";
 import { mulDivFloor } from "./rounding";
-import { turboSnapshot, type TurboSnapshot } from "./turbo";
 import { apportion } from "./voucher-split";
 
 /** The part of a pot's snapshot an entry is paid from (`PotRule`; renamed here, as ./settle.ts holds today's). */
@@ -42,6 +41,8 @@ export type PotEntryAmounts = {
 /** What one entry pays its baker, the one-sided fee Brot keeps, and the voucher principal to the fee vault. */
 export type PotEntryPayout = { amount: bigint; oneSidedFee: bigint; voucherToFee: bigint };
 
+const ZERO_SIDE = { no: 0n, lateNo: 0n, voucherNo: 0n, lateVoucherNo: 0n };
+
 /** `floor(weighted × distributable ÷ V_w)` in u128: one winning entry's share of a `Split` (`weighted_share`). */
 export function weightedShare(weighted: bigint, distributable: bigint, weightedRight: bigint): bigint {
   [weighted, distributable, weightedRight].forEach((x) => argU64(x, "amount"));
@@ -49,19 +50,23 @@ export function weightedShare(weighted: bigint, distributable: bigint, weightedR
   return mulDivFloor(weighted, distributable, weightedRight);
 }
 
+/** One entry back whole, its voucher principal to the fee vault; it reads the money and the voucher only (`refunded`). */
+function refunded(entry: PotEntryAmounts): PotEntryPayout {
+  const todayEntry = { ...ZERO_SIDE, yes: entry.amount, lateYes: 0n, voucherYes: entry.voucher, lateVoucherYes: 0n };
+  const parts = apportion(SettleMode.Refund, todayEntry, { onTime: entry.amount, late: 0n });
+  return { amount: parts.baker, oneSidedFee: 0n, voucherToFee: parts.toFee };
+}
+
 /** What one entry is paid under `rule` (`pot_entry_payout`). `MathOverflow` for fields that do not nest. */
 export function potEntryPayout(rule: PotEntryRule, entry: PotEntryAmounts, isFirst: boolean): PotEntryPayout {
   [entry.amount, entry.late, entry.voucher, entry.lateVoucher, entry.weighted].forEach((x) => argU64(x, "amount"));
+  if (rule.mode === PotSettleMode.Refund) return refunded(entry);
   const early = potSub(entry.amount, entry.late);
   nests(early, entry.weighted);
   let today: SettleMode;
   let onTime: bigint;
-  let late = entry.late;
   let oneSidedFee = 0n;
   switch (rule.mode) {
-    case PotSettleMode.Refund:
-      [today, onTime, late] = [SettleMode.Refund, entry.amount, 0n];
-      break;
     case PotSettleMode.OneSided: {
       const refund = oneSidedRefund(early, rule.oneSidedFeeBps, isFirst);
       [today, onTime, oneSidedFee] = [SettleMode.OneSided, refund.payout, refund.fee];
@@ -79,50 +84,13 @@ export function potEntryPayout(rule: PotEntryRule, entry: PotEntryAmounts, isFir
     default:
       throw new RangeError(`a pot settle mode is 0 to 3, not ${String(rule.mode)}`);
   }
-  const zero = { no: 0n, lateNo: 0n, voucherNo: 0n, lateVoucherNo: 0n };
   const todayEntry = {
-    ...zero,
+    ...ZERO_SIDE,
     yes: entry.amount,
     lateYes: entry.late,
     voucherYes: entry.voucher,
     lateVoucherYes: entry.lateVoucher,
   };
-  const parts = apportion(today, todayEntry, { onTime, late });
+  const parts = apportion(today, todayEntry, { onTime, late: entry.late });
   return { amount: parts.baker, oneSidedFee, voucherToFee: parts.toFee };
-}
-
-/** The Turbo's snapshot (`pot_turbo_snapshot`): `NobodyRight` as a `Split` with no winning Turbo. */
-export function potTurboSnapshot(mode: PotSettleMode, sums: PotSums, turboFeeBps: number): TurboSnapshot {
-  const today =
-    mode === PotSettleMode.Split || mode === PotSettleMode.NobodyRight
-      ? SettleMode.Split
-      : mode === PotSettleMode.OneSided
-        ? SettleMode.OneSided
-        : SettleMode.Refund;
-  return turboSnapshot(today, sums.turboRight, sums.turboWrong, argU16(turboFeeBps, "turboFeeBps"));
-}
-
-/** One entry's Turbo (`PotEntryTurbo`): its whole Turbo (late part inside), the late part, its weighted early Turbo. */
-export type PotEntryTurbo = { turbo: bigint; lateTurbo: bigint; weightedTurbo: bigint };
-
-/** What one entry's Turbo returns (`pot_entry_turbo`); its late Turbo whole in every mode. */
-export function potEntryTurbo(
-  mode: PotSettleMode,
-  won: boolean,
-  snap: TurboSnapshot,
-  weightedTurboRight: bigint,
-  entry: PotEntryTurbo,
-): bigint {
-  [entry.turbo, entry.lateTurbo, entry.weightedTurbo, weightedTurboRight].forEach((x) => argU64(x, "turbo"));
-  const onTime = potSub(entry.turbo, entry.lateTurbo);
-  nests(onTime, entry.weightedTurbo);
-  if (mode === PotSettleMode.OneSided || mode === PotSettleMode.Refund) return entry.turbo;
-  let shared = 0n;
-  if (snap.winning > 0n) {
-    shared = !won || onTime === 0n ? 0n : weightedShare(entry.weightedTurbo, snap.distributable, weightedTurboRight);
-  } else if (snap.losing > 0n && onTime > 0n) {
-    if (onTime > snap.losing) return refuse("MathOverflow");
-    shared = mulDivFloor(onTime, snap.distributable, snap.losing);
-  }
-  return toU64(shared + entry.lateTurbo);
 }
