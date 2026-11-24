@@ -19,8 +19,10 @@ QUESTION-FORMATS-SPEC 1.0.2 sections 9, 15 and 18. The leaderboard's history kee
 (`API_CLUSTER` through the SDK's `clusterFromName`: devnet's for both of its names, since a local cluster runs the
 default build [PROP]); any other event of the program is skipped and raises `unknown_event` through the keeper's alerter
 (`deploy/vps/runbooks/unknown-event.md`), and the history goes on. A known event whose enum value no variant names never
-reaches the board (its transaction is skipped after its tries). The snapshot decodes kinds 9 and 10 by name and never
-lists an account whose enum byte no variant names. No campaign's JSON carries `observed` (a kind 9 tie stores the
+reaches the board: since the fix round it is named and raises `undecodable_event` (with its campaign and `seq`), and
+its transaction's other events are kept. The snapshot decodes kinds 9 and 10 by name and never lists an account whose
+enum byte no variant names; such an account raises `undecodable_event` too (keyed by its address, with its kind and the
+refusal's name; `deploy/vps/runbooks/undecodable-event.md`). No campaign's JSON carries `observed` (a kind 9 tie stores the
 Clock's slot there): `tests/questions-dto.test.ts` holds it, with every captured devnet campaign decoded byte for byte.
 
 ## USDC (Sprint 37, behind the switch)

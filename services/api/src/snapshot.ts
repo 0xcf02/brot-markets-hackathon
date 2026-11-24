@@ -7,9 +7,12 @@
  *          its own: a failure leaves it unknown (null) and never fails the snapshot. Keeps no state; the store holds the
  *          last snapshot. The team label is the indexer's (team-labels.ts); the config's current team is read only for
  *          its fallback while the indexer has no label for an opening (the fix round).
- * Version: 0.3.0 (Sprint 31: the prize sponsors; the config's team only as the label's fallback; 0.2.2, Sprint 23's
- *          review: the config's team; 0.2.1, the tag byte in the filter; 0.2.0, the operating level and the deploy slot)
- * Sprint:  08 (indexer and API, hackathon MVP; the third part); 23; 31 (the API DTOs)
+ *          Since Sprint 46's fix round, an account listed with the program's size and tag that the SDK refuses (an enum
+ *          value no variant names, a layout version it does not know) is still never shown, and is handed to
+ *          `onUndecodable` for the `undecodable_event` alert (red team L3).
+ * Version: 0.3.1 (Sprint 46: the refusal alerted; 0.3.0, Sprint 31: the prize sponsors; the config's team only as the
+ *          label's fallback; 0.2.2, the config's team; 0.2.1, the tag byte in the filter; 0.2.0, the operating level)
+ * Sprint:  08 (indexer and API, hackathon MVP; the third part); 23; 31 (the API DTOs); 46
  *
  * Not in this slice: the "Closed because the outcome is knowable" state, which needs the metric account for each
  * campaign. Campaigns show Open until their entries close by time or epoch.
@@ -74,8 +77,16 @@ export async function readDeploySlot(rpc: SolanaRpc): Promise<bigint | null> {
   }
 }
 
-/** The program's accounts of one kind, each decoded by the SDK's loader; one it refuses is skipped. */
-async function listed<T>(rpc: SolanaRpc, kind: "campaign" | "prizeSponsor", decode: (a: never) => T) {
+/** An account of the program's size and tag that the SDK refused: its address, its kind and the refusal's name. */
+export type OnUndecodable = (address: string, kind: string, error: string) => void;
+
+/** The program's accounts of one kind, each decoded by the SDK's loader; one it refuses is skipped, and named. */
+async function listed<T>(
+  rpc: SolanaRpc,
+  kind: "campaign" | "prizeSponsor",
+  decode: (a: never) => T,
+  onUndecodable?: OnUndecodable,
+) {
   const accounts = await rpc
     .getProgramAccounts(PROGRAM_ID, { encoding: "base64", filters: [...accountFilters(kind)] })
     .send();
@@ -84,23 +95,25 @@ async function listed<T>(rpc: SolanaRpc, kind: "campaign" | "prizeSponsor", deco
     const data = new Uint8Array(getBase64Encoder().encode(account.data[0]));
     try {
       out.push({ pubkey, value: decode({ owner: account.owner, data } as never) });
-    } catch {
-      continue; // not an account of this program (wrong owner, tag or version): skipped, never read further
+    } catch (error) {
+      // Not an account this build reads (an owner, a version, an enum value): skipped, never read further, named.
+      onUndecodable?.(pubkey, kind, error instanceof Error ? error.name : "Error");
+      continue;
     }
   }
   return out;
 }
 
-export async function takeSnapshot(rpc: SolanaRpc): Promise<Snapshot> {
+export async function takeSnapshot(rpc: SolanaRpc, onUndecodable?: OnUndecodable): Promise<Snapshot> {
   const chain = await readChainTime(rpc);
-  const rows: Row[] = (await listed(rpc, "campaign", decodeCampaign)).map(({ pubkey, value }) => ({
+  const rows: Row[] = (await listed(rpc, "campaign", decodeCampaign, onUndecodable)).map(({ pubkey, value }) => ({
     address: pubkey,
     campaign: value,
     view: publicState(value, chain),
   }));
   rows.sort((a, b) => (a.campaign.id < b.campaign.id ? -1 : a.campaign.id > b.campaign.id ? 1 : 0));
   const sponsors = new Map<string, PrizeSponsor[]>();
-  for (const { value } of await listed(rpc, "prizeSponsor", decodePrizeSponsor))
+  for (const { value } of await listed(rpc, "prizeSponsor", decodePrizeSponsor, onUndecodable))
     (sponsors.get(value.campaign) ?? sponsors.set(value.campaign, []).get(value.campaign)!).push(value);
   const [config, deploySlot] = await Promise.all([readConfig(rpc), readDeploySlot(rpc)]);
   const entriesHalted = config ? config.operatingLevel !== OperatingLevel.Normal : null;

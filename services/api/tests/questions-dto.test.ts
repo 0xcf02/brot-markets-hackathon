@@ -3,9 +3,10 @@
  *          lane qs), through its own snapshot over a scripted RPC: every campaign of the v5 devnet capture
  *          (tests/fixtures/campaigns-v5.json) decodes byte for byte (the decoded account encodes back to its captured
  *          bytes) with P-1's byte at 0 and its JSON as the account says; kinds 9 and 10 decode by name; a campaign whose
- *          enum byte no variant names is a hard error, never listed with a guess; and no campaign's JSON exposes a
- *          void's `observed` (red team F8: a kind 9 tie carries the Clock's slot there). No cluster.
- * Version: 0.1.0
+ *          enum byte no variant names is a hard error, never listed with a guess, and named for the alert (the fix
+ *          round); and no campaign's JSON exposes a void's `observed` (red team F8: a kind 9 tie carries the Clock's
+ *          slot there). No cluster.
+ * Version: 0.1.1 (the fix round: the refusal named)
  * Sprint:  46 (lane qs)
  */
 import { describe, expect, test } from "bun:test";
@@ -91,10 +92,14 @@ describe("the read API and the question expansion's campaigns", () => {
     const unknown = asKind(ReaderKind.ClockAtLeast);
     unknown[kindOffset()] = 20;
     expect(() => decodeCampaign({ owner: PROGRAM_ID, data: unknown })).toThrow();
+    const refused: string[][] = [];
     const snap = await takeSnapshot(
       rpcOf([...accounts, { address: "Kind2011111111111111111111111111111111111111", data: unknown }]),
+      (address, kind, error) => void refused.push([address, kind, error]),
     );
     expect(snap.rows.map((r) => toCampaign(r).kind).sort()).toEqual(["ClockAtLeast", "StakeShareAtLeast"]);
+    // The fix round (red team L3): the refused account is named for the `undecodable_event` alert.
+    expect(refused).toEqual([["Kind2011111111111111111111111111111111111111", "campaign", expect.any(String)]]);
   });
 
   test("no campaign's JSON exposes a void's observed value, a kind 9 tie's Clock slot included", async () => {

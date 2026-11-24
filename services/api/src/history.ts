@@ -5,10 +5,10 @@
  *          decoder rules. Only the events the points rule reads are kept, each once. In memory: a restart reads the
  *          history again, and nothing about a visitor is ever stored.
  *          Since Sprint 46 (lane qs; QUESTION-FORMATS-SPEC 1.0.2 sections 9, 18), only the events the API's build knows
- *          (`cluster`) are kept; an unknown one is skipped and handed to `onUnknown`, the alert, and the read goes on.
- * Version: 0.5.0 (Sprint 46: unknown events; 0.4.1, Sprint 34: `VoucherUsed`; 0.4.0, Sprint 16, the review's F1: every
- *          transaction version the cluster serves, and one it cannot return in a version this client reads skipped at
- *          once and counted; 0.3.0, a 429 spends no try)
+ *          (`cluster`) are kept; an unknown one, or one whose enum value no variant names, is skipped and handed to
+ *          `onUnknown` (its `why` tells them apart for the alert), and the read goes on.
+ * Version: 0.5.1 (the fix round: the undecodable alerted; 0.5.0, Sprint 46: unknown events; 0.4.1, Sprint 34:
+ *          `VoucherUsed`; 0.4.0, Sprint 16, the review's F1: every transaction version; 0.3.0, a 429 spends no try)
  * Sprint:  13 (site: ranking, notices and copy); the 429 fix after the 2026-10-13 release; 16; 34; 46
  *
  * Incremental: a refresh asks only for signatures newer than the newest one listed (`until`), paging back until a page
@@ -131,9 +131,10 @@ export function createHistory(rpc: SolanaRpc, options: HistoryOptions = {}): His
     try {
       const tx = await rpc.getTransaction(toSignature(sig), TX).send(send());
       if (!tx) return null;
-      // A known event with an enum value its decoder does not list throws here: not read back, never guessed.
-      const { events: known, unknown } = readEvents(tx as unknown as RpcTransaction, cluster);
-      for (const event of unknown) options.onUnknown?.(event);
+      // A known event with an enum value its decoder does not list is named (`undecodable`) and alerted, never guessed;
+      // the transaction's other events are kept.
+      const { events: known, unknown, undecodable } = readEvents(tx as unknown as RpcTransaction, cluster);
+      for (const event of [...unknown, ...undecodable]) options.onUnknown?.(event);
       return known.filter((e) => KEPT.has(e.name));
     } catch (error) {
       return throttled(error) ? "throttled" : isUnsupportedVersion(error) ? "unreadable" : null;
