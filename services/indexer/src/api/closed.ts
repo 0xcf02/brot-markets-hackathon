@@ -10,7 +10,8 @@
  *          which the campaign page uses for a closed id; an address reused after a close has one item per opening.
  *          Paged by `limit` (1 to 100, 100 by default) and `offset`. Reads only; adds to TP §6, changes nothing in it.
  *          Since Sprint 48 (lane qs), `house_demo`: a kind 19 opening whose Cake is a house demonstration (section
- *          7.9, cakes.ts), so the site keeps a closed demonstration off its win surfaces; false on every other kind.
+ *          7.9, cakes.ts), so the site keeps a closed demonstration off its win surfaces; false on every other kind;
+ *          since its second fix round `null` when the indexer cannot tell (no `CakeCreated` found for the opening).
  *          The shared-win route (`/api/v1/wins/:key`, shared-win.ts) embeds one item, so it carries the field too.
  * Version: 0.3.0 (Sprint 48: `house_demo`; 0.2.0, 2026-11-13: `settle_mode`)
  * Sprint:  08 (indexer, API, relay and points), the closed campaigns' history; 48 (lane qs)
@@ -20,7 +21,7 @@
  */
 import type { ClosedCampaign } from "@brot/sdk/schemas";
 
-import { houseDemoAt, openedPlace } from "../cakes";
+import { houseDemoOf, openedPlace } from "../cakes";
 import type { Store } from "../db/store";
 import { freshness } from "./queries";
 import { addressOf, Refusal, whole } from "./refusal";
@@ -77,12 +78,13 @@ const COLUMNS = `c.address, c.opening, c.id, c.kind, c.direction, c.feed_id, c.m
 
 export type ClosedQuery = { campaign: string | null; opening: number | null; limit: number; offset: number };
 /** One closed opening: the SDK's schema's fields and, since Sprint 48, `house_demo` (lane qw's schema adds it). */
-export type ClosedItem = ClosedCampaign & { house_demo: boolean };
+export type ClosedItem = ClosedCampaign & { house_demo: boolean | null };
 
-/** Whether the opening is a kind 19 house demonstration (cakes.ts), from its Cake's `CakeCreated`. */
+/** Whether the opening is a kind 19 house demonstration (cakes.ts); `null` when the indexer cannot tell. */
 const demoOf = (store: Store, r: Row) =>
-  r.kind === "CakeAnswer" &&
-  houseDemoAt(store, r.kind, r.metric_account, openedPlace(store, r.address, r.opening), r.address);
+  r.kind !== "CakeAnswer"
+    ? false
+    : houseDemoOf(store, r.kind, r.metric_account, openedPlace(store, r.address, r.opening), r.address);
 
 /** What was paid per (address, opening): in all, and to bakers; sums in bigint, since a USDC or SOL total is a string. */
 function paidOf(store: Store, addresses: readonly string[]): Map<string, { all: bigint; bakers: bigint }> {

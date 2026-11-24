@@ -4,9 +4,10 @@
  *          `campaignsOf` reads the flag from the indexer's file (a kind 19 opening whose Cake's `CakeCreated` carries
  *          it; not another kind 19 opening, not another kind), and `countedOf`, the one function behind the BD bands,
  *          the US$1M test and the Levain goals, counts nothing of a demonstration's Split while it counts the very same
- *          joins of any other opening. The seeders' rebate leaves a demonstration out [FD 2026-11-24]: the same seeder
- *          join earns 0.05% on any other kind 19 opening.
- * Version: 0.2.0 (Sprint 48's fix round: the seeders' rebate; 0.1.0)
+ *          joins of any other opening. A kind 19 opening whose `CakeCreated` the file lacks counts as a demonstration
+ *          when the house opened it (the safe side), as none otherwise. The seeders' rebate leaves a demonstration out
+ *          [FD 2026-11-24]: the same seeder join earns 0.05% on any other kind 19 opening.
+ * Version: 0.2.0 (Sprint 48's fix round: the unknown Cake, the seeders' rebate; 0.1.0)
  * Sprint:  48 (lane qs)
  */
 import { describe, expect, test } from "bun:test";
@@ -26,6 +27,8 @@ import { openDomain } from "../src/store";
 import { addr, Chain, configWith, DAY, FEB } from "./statement-kit";
 
 const [DEMO, OTHER, PLAIN, CAKE_A, CAKE_B] = [ADDR(2), ADDR(7), ADDR(4), ADDR(5), ADDR(6)];
+/** Two kind 19 openings whose `CakeCreated` the file lacks: one the house opened, one paid. */
+const [LOST_HOUSE, LOST_PAID] = [ADDR(8), ADDR(9)];
 const HOUSE = 2; // Origin::House
 const SOL = 1_000_000_000n;
 const USD = 1_000_000n;
@@ -38,6 +41,8 @@ async function file() {
     K.txWith("a", 10, [K.cakeCreated(CAKE_A, DEMO, { flags: 1 }), K.openedCake(DEMO, CAKE_A)], [CAKE_A, DEMO]),
     K.txWith("b", 11, [K.cakeCreated(CAKE_B, OTHER), K.openedCake(OTHER, CAKE_B)], [CAKE_B, OTHER]),
     txOf("c", 12, [opened(PLAIN)]),
+    K.txWith("d", 13, [K.openedCake(LOST_HOUSE, CAKE_A, { origin: HOUSE })], [LOST_HOUSE]),
+    K.txWith("e", 14, [K.openedCake(LOST_PAID, CAKE_B)], [LOST_PAID]),
   ];
   await createIngest(scripted({ txs }).rpc, store, { readLive: noLive }).refresh();
   return store;
@@ -55,6 +60,11 @@ describe("the ledger's counted volume and house demonstrations", () => {
   test("campaignsOf names a kind 19 demonstration, and no other opening", async () => {
     const of = new Map(campaignsOf(await file()).map((c) => [c.address, c.houseDemo]));
     expect([of.get(DEMO), of.get(OTHER), of.get(PLAIN)]).toEqual([true, false, false]);
+  });
+
+  test("a kind 19 opening whose CakeCreated the file lacks: a demonstration if the house opened it, else none", async () => {
+    const of = new Map(campaignsOf(await file()).map((c) => [c.address, c.houseDemo]));
+    expect([of.get(LOST_HOUSE), of.get(LOST_PAID)]).toEqual([true, false]);
   });
 
   test("countedOf counts nothing of a demonstration's Split, and the same joins of any other opening", async () => {

@@ -6,8 +6,8 @@
  *          event's content hash, or none kept, serve `null`; `cake_create`'s discriminator and argument layout are the
  *          Codama client's; the kept instructions' table is additive (an older schema-5 file gains it at a writable
  *          open, a reader of one without it finds none); and a closed kind 19 house demonstration's item says
- *          `house_demo`, every other `false`.
- * Version: 0.1.0
+ *          `house_demo`, every other `false`, and `null` a kind 19 opening whose `CakeCreated` the file lacks.
+ * Version: 0.2.0 (Sprint 48's fix round: `house_demo` null when the indexer cannot tell; 0.1.0)
  * Sprint:  48 (lane qs)
  */
 import { describe, expect, test } from "bun:test";
@@ -171,5 +171,11 @@ describe("the closed list's house_demo", () => {
       const of = (at: string) => body.items.find((i: { campaign: string }) => i.campaign === at)?.house_demo;
       expect([of(C), of(C0)]).toEqual([demo, false]);
     }
+  });
+
+  test("null for a closed kind 19 opening whose CakeCreated the file lacks: the indexer cannot tell", async () => {
+    const lost = K.txWith("a", 10, [K.openedCake(C, CAKE)], [CAKE, C]);
+    const body = await get(await indexed(toTheClose(lost)), `/api/v1/closed-campaigns?campaign=${C}`);
+    expect(body.items.map((i: { house_demo: boolean | null }) => i.house_demo)).toEqual([null]);
   });
 });
