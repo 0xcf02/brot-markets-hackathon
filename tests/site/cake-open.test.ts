@@ -20,13 +20,14 @@ import { prepareCakeOpening } from "@brot/sdk/tx";
 import { cakeBoxOpen, cakeRefusal, shapesOpen } from "../../app/features/cake-open/reads";
 import {
   draftGap,
+  epochsFor,
   FIRST_DRAFT,
   lineOf,
   questionOf,
   SHAPES,
   type CakeDraft,
 } from "../../app/features/cake-open/question";
-import { draftAnswers, draftSentence, feedName } from "../../app/features/cake-open/words";
+import { draftAnswers, draftSentence, earliestPoolEnd, feedName } from "../../app/features/cake-open/words";
 import * as P from "../brot/program";
 import { cakeWorld } from "../brot/questions-cake-kit";
 import { E, morePools, POOL_A, POOL_B, poolWorld } from "../brot/questions-cake-pools";
@@ -137,6 +138,11 @@ describe("kind 19's creation box", () => {
       expect([d.shape, built.epochs]).toEqual([d.shape, { e0: E + 1n, e1: E + 3n }]);
       expect([d.shape, cakeRefusal(built.question, world, read(built.question))]).toEqual([d.shape, null]);
     }
+    // The earliest end the box shows (coordinator L3): the first grid time that lets E1 be E0 + 2, and not a step less.
+    const earliest = earliestPoolEnd(world.chain, world.pace!)!;
+    expect(earliest % 300n).toBe(0n);
+    expect(epochsFor(earliest, world.chain, world.pace!)).toEqual({ e0: E + 1n, e1: E + 3n });
+    expect(epochsFor(earliest - 300n, world.chain, world.pace!)).toEqual({ e0: E + 1n, e1: E + 2n });
     // Too soon for three epoch turns: the box says what the program refuses.
     const soon = questionOf(
       draft({ shape: "rate-duel", a: [POOL_B.at], b: [POOL_A.at], days: "2" }),
