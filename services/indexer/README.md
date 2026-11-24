@@ -82,6 +82,52 @@ pending fees, the KPIs, the partners' totals and the referral's joins leave a US
 (`usdc` in the admin metrics and the KPIs, `volume_usdc` in a partner's totals) once one exists. The ledger's BD
 statement holds a USDC campaign apart, in no volume and no commission (`USDC_HELD`).
 
+## The question expansion (Sprint 46, lane qs)
+
+QUESTION-FORMATS-SPEC 1.0.2 sections 7.6, 7.10, 9, 15 and 18. The schema stays at 5: the one new table,
+`skipped_events`, is additive, created at the first writable open of an existing file [PROP], so the release needs no
+rebuild.
+
+- **Unknown events** (`src/ingest-write.ts`, the reader in `services/keeper/src/unknown-events.ts`): only the events
+  that the build named by `INDEXER_CLUSTER` knows are stored (the SDK's `clusterFromName`, devnet unless set, `local`
+  the devnet build; a mistyped name stops the start). Any other event of the program (a discriminator the SDK does not
+  list, a size it does not know, a devnet event on a mainnet indexer) is skipped, recorded in `skipped_events` (where,
+  its discriminator and size, and the campaign and `seq` it names at the place every campaign event opens with),
+  counted in the refresh line (`unknown`) and alerted (`unknown_event`, below), and the ingest goes on. A hole in a
+  campaign's `seq`s that a recorded skipped event fills is explained, not a gap, and never listed again; any other gap
+  whose listing queued nothing is listed again on a back-off, 15 s doubling to 6 hours [PROP] (`src/gaps.ts`). At its
+  first refresh, the indexer reads again every signature whose skipped events its build now reads (a release that
+  knows them), so no rebuild is needed.
+- **Undecodable events** (`src/parking.ts`): a known event whose enum value no variant names never stops the indexer.
+  Its signature is parked and nothing of it is written; only the campaigns it touches freeze (`frozen` in the refresh
+  line; such a campaign reads as a gap, so its bakers' statements are held), a later signature that touches one waits
+  behind it, every other campaign keeps ingesting, and `undecodable_event` is raised once. The parked signature is read
+  again after 1 minute, doubling to 6 hours [PROP]; once it decodes, the campaign thaws and the signatures behind it
+  are written in order, in the same refresh. A restart keeps the campaign frozen from the file.
+- **P-1's byte against the chain** (`src/p1-check.ts`): the live read of each refresh already holds every live
+  campaign's byte 765; one that differs from the rebuilt byte raises `void_class_mismatch`. No RPC call.
+- **Decoding:** both sizes of `ConfigChanged` (the formats section's and the mainnet build's), campaigns of kinds 9 and
+  10, `VoidReason` 9 `ExponentChanged`, all by name.
+- **P-1** (`src/void-class.ts`): a void's class in the admin panel's pending fees and in the KPIs is the SDK's
+  `campaignVoidClass` with P-1's byte as the opening copied it, rebuilt from the last `ConfigChanged` before its
+  `CampaignOpened` (the formats section's `price_failure_house`, for kinds 0 and 8), for the build `INDEXER_CLUSTER`
+  names (the admin route and the KPI export read it too). The KPIs' house failures now also count `PoolTooQuiet` and
+  `ExponentChanged`, which the file's own two-reason set left out: a reporting change, the program's rule
+  (`math/void.rs`). A stored kind or reason no variant names is left out of the pending fees and logged
+  (`admin-pending-refused`), never swallowed.
+- **No measured value on a void:** no route serves a campaign's `observed` value (a kind 9 tie carries the Clock's slot
+  there); `tests/questions-decode.test.ts` holds it.
+- **Crumbs on the net loss** (`src/crumbs-net.ts`, Q-17 [FD 2026-11-16, applied]): from `INDEXER_CRUMBS_NET_FROM`
+  (Unix seconds, unset by default [PROP]), a question resolved at or after it caps each baker's count (today's: its
+  on-time own losing joins) at its net loss: what it put in of its own (every stake on either side, seeder and late
+  joins included, a voucher-funded stake not, and all its Turbo) minus everything it received (its `EntrySettled`: the
+  payout, the winning seeder and voucher-funded joins' included, the late refunds and the Turbo). A wallet that made
+  money keeps a row of zero; a baker who may have received something waits for its settlement; a row the cap cuts that
+  holds an unpriced join is held. Unset, and before it, every row is today's, byte for byte. The cutoff is pinned to the
+  file at the first start that sets it (`src/db/cutoff.ts`): a start or a rebuild whose environment names another, or
+  none, is refused, and a first cutoff at or before the newest stored resolution is refused too. Choosing it is
+  Ronaldo's, at the release. The ranking point (one per question, only when every entry won) is today's rule.
+
 ## What it does
 
 - **Lists** the program's signatures at `finalized`, newest first, back to its checkpoint (the newest signature listed),
@@ -181,6 +227,19 @@ planned is an incident within the hour.
 Both config alerts judge only events the file did not hold when the indexer started; on a new or rebuilt file, only
 events at most 15 minutes older than the start (`src/config-watch.ts`), so a rebuild raises no past flip again.
 
+**`unknown_event`: an event the indexer's build does not know was skipped** (Sprint 46, lane qs; `src/ingest.ts`).
+The line names the `cluster`, the event's `discriminator`, its size in `bytes`, `why` (`not-decoded` or
+`not-on-cluster`) and where the first one was seen; one line per kind of it in each 15-minute window. _Who acts, how,
+by when:_ `deploy/vps/runbooks/unknown-event.md` (the keeper and the read API raise it too).
+
+**`undecodable_event`: a known event did not decode** (Sprint 46's fix round; `src/parking.ts`). The same fields, `why`
+`undecodable`, and the campaign and `seq` it names; its signature is parked and its campaigns frozen. _Who acts, how, by
+when:_ `deploy/vps/runbooks/undecodable-event.md`.
+
+**`void_class_mismatch`: a live campaign's P-1 byte differs from the rebuilt one** (Sprint 46's fix round;
+`src/p1-check.ts`). The key is the campaign; the line names the `opening`, the `live` byte and the `rebuilt` one. _Who
+acts, how, by when:_ `deploy/vps/runbooks/void-class-mismatch.md`.
+
 ## Tables
 
 | Table              | Holds                                                                                                                                     |
@@ -196,6 +255,7 @@ events at most 15 minutes older than the start (`src/config-watch.ts`), so a reb
 | `referrals`        | One row per `ReferralLinked`: the link, its status against the referee's first entry, the window, the rebate, what it earned its referrer |
 | `referral_entries` | One row per opening an active referee entered: the basis of its winning entry, checked against the snapshot, and its state                |
 | `tx_positions`     | A transaction's index in its block, read only for a slot where a referee's link and first entry share a slot                              |
+| `skipped_events`   | Sprint 46: each event skipped (unknown, or undecodable with the campaigns it froze), where it sits and what it names; additive, no rebuild |
 
 A file carries its schema version in `PRAGMA user_version`; a file of another version is refused, never migrated:
 rebuild it. **Points and the faucet:** many wallets can inflate the ranking, and the brake is the devnet faucet. Read
@@ -259,8 +319,11 @@ the batch, a 5,000-lamport fee per transfer and its own minimum. Only `--new-led
 ```bash
 cp services/indexer/.env.example /path/outside/repo/indexer.env   # fill it there, never in the repository
 INDEXER_RPC_URL=... INDEXER_DB_PATH=/path/outside/repo/indexer.sqlite bun services/indexer/src/main.ts
-INDEXER_RPC_URL=... bun services/indexer/src/rebuild.ts /path/outside/repo/rebuilt.sqlite   # a new file only
+INDEXER_RPC_URL=... bun services/indexer/src/rebuild.ts /path/outside/repo/rebuilt.sqlite [live.sqlite]   # a new file only
 ```
+
+A rebuild reads the live indexer's `INDEXER_CLUSTER` and `INDEXER_CRUMBS_NET_FROM` and pins that cutoff to the new file;
+given the live file as its second argument, it refuses an environment whose cutoff differs from the live file's stamp.
 
 `INDEXER_RPC_URL` (or the credential file `INDEXER_RPC_URL_FILE`) carries the provider's key: keep it out of the
 repository and the logs (the indexer logs counts and named errors only). The settings are in `.env.example`; the unit

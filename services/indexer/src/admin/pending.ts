@@ -6,17 +6,21 @@
  *          (in review, contested, paying out) has one figure; an open one has two, if YES won now and if NO won now,
  *          and the totals add up the lesser and the greater of them. The ten with the most at stake, for the panel's list.
  *          A house campaign's creator share is Brot's, moved with the fee (Sprint 25, I12′).
- * Version: 0.1.1 (Sprint 25: a house campaign's share)
- * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19); 25
+ *          Since Sprint 46 (lane qs), a recorded void's class is the SDK's `campaignVoidClass` with P-1's byte as the
+ *          opening copied it (void-class.ts): a Pyth failure under the byte returns the opening fee, so it is no
+ *          revenue on the way (QUESTION-FORMATS-SPEC 1.0.2 section 7.10).
+ * Version: 0.2.0 (Sprint 46: the void's class with P-1's byte; 0.1.1, Sprint 25: a house campaign's share)
+ * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19); 25; 46
  *
  * "If it ended now": an open campaign can still take entries, and a void is left out of its range (it keeps the
  * opening fee on an outside cause and nothing on a house failure). The opening fee is Brot's at collection in every
  * case but a house-failure void, so a paid opening counts even with no entry.
  */
 import { ADMIN_RANKING_SIZE, type AdminMetrics } from "@brot/sdk/schemas";
-import { oneSidedFee, SettleMode, snapshot, voidClassOf, VoidReason, type Verdict } from "@brot/sdk/read";
+import { oneSidedFee, SettleMode, snapshot, type Cluster, type Verdict } from "@brot/sdk/read";
 
 import type { Store } from "../db/store";
+import { storedVoidClass, switchTimeline, type SwitchStep } from "../void-class";
 import { lamportSum, many } from "./sql";
 
 type Pending = AdminMetrics["pending"];
@@ -24,6 +28,7 @@ type Row = {
   address: string;
   opening: number;
   id: string;
+  kind: string;
   status: string;
   outcome: string;
   void_reason: string | null;
@@ -43,7 +48,7 @@ const LATE = (field: string) => `(SELECT ${lamportSum(`json_extract(l.data, '$.$
   WHERE l.name = 'LateTallied' AND l.campaign = c.address AND l.opening = c.opening)`;
 
 /** Every opening still holding money whose fee was not collected yet, with its late totals. */
-const WAITING = `SELECT c.address, c.opening, c.id, c.status, c.outcome, c.void_reason, c.pool_yes, c.pool_no,
+const WAITING = `SELECT c.address, c.opening, c.id, c.kind, c.status, c.outcome, c.void_reason, c.pool_yes, c.pool_no,
     c.prize_lamports, c.opening_fee_lamports, c.fee_bps, c.one_sided_fee_bps, c.creator_share_bps, c.creator_is_team,
     ${LATE("lateYesAdded")} AS late_yes, ${LATE("lateNoAdded")} AS late_no
   FROM campaigns c WHERE c.closed = 0 AND c.currency != 'Usdc' AND NOT EXISTS (SELECT 1 FROM events f
@@ -83,17 +88,20 @@ function brotPart(store: Store, c: Row, verdict: Verdict, late: boolean): bigint
   return (snap.mode === SettleMode.OneSided ? snap.brotKeeps + oneSidedFees(store, c) : snap.brotKeeps) + house;
 }
 
+/** What a pass reads once: P-1's switch over time, and the build. */
+type Pass = { timeline: readonly SwitchStep[]; cluster: Cluster };
+
 /** The recorded result as the snapshot's verdict; null for an open campaign, or a void with no class. */
-function recorded(c: Row): Verdict | null {
+function recorded(store: Store, c: Row, pass: Pass): Verdict | null {
   if (c.outcome === "Yes" || c.outcome === "No") return { kind: c.outcome };
   if (c.outcome !== "Void") return null;
-  const voidClass = voidClassOf(VoidReason[(c.void_reason ?? "None") as keyof typeof VoidReason]);
+  const voidClass = storedVoidClass(store, pass.timeline, c, pass.cluster);
   return voidClass ? { kind: "Void", voidClass } : null;
 }
 
 /** Brot's part from `c` with a YES and with a NO: the same figure twice for a recorded result. */
-function outcomes(store: Store, c: Row): [bigint, bigint] {
-  const verdict = recorded(c);
+function outcomes(store: Store, c: Row, pass: Pass): [bigint, bigint] {
+  const verdict = recorded(store, c, pass);
   if (verdict !== null) {
     const part = brotPart(store, c, verdict, true);
     return [part, part];
@@ -104,16 +112,25 @@ function outcomes(store: Store, c: Row): [bigint, bigint] {
 
 const most = (a: bigint, b: bigint) => (a > b ? a : b);
 
-export function pending(store: Store): Pending {
+/** A campaign left out of the pending fees: a stored kind or reason no variant names, never a guessed class. */
+export type PendingRefused = (campaign: string, error: string) => void;
+
+const logRefused: PendingRefused = (campaign, error) =>
+  console.error(JSON.stringify({ ts: new Date().toISOString(), event: "admin-pending-refused", campaign, error }));
+
+export function pending(store: Store, cluster: Cluster = "devnet", refused: PendingRefused = logRefused): Pending {
   let [known, low, high, knownCount, openCount] = [0n, 0n, 0n, 0, 0];
   const rows: Pending["campaigns"] = [];
+  const pass: Pass = { timeline: switchTimeline(store), cluster };
   for (const c of many<Row>(store, WAITING)) {
     let yes: bigint;
     let no: bigint;
     try {
-      [yes, no] = outcomes(store, c);
-    } catch {
-      // Books the snapshot refuses (a late total above its pool) would be a projection bug: left out, not a 500.
+      [yes, no] = outcomes(store, c, pass);
+    } catch (error) {
+      // A void class's hard error (an unknown name) is named, never swallowed (diff audit L-2); books the snapshot
+      // refuses (a late total above its pool) would be a projection bug: left out too, not a 500.
+      if (error instanceof RangeError) refused(c.address, error.message);
       continue;
     }
     const [lo, hi] = yes < no ? [yes, no] : [no, yes];

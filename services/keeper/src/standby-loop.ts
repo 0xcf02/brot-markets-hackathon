@@ -15,6 +15,7 @@ import type { Alerter } from "./alert";
 import type { KeeperConfig } from "./config";
 import type { LandingContext } from "./landing";
 import { listCampaignsWithStatus, listOpenCampaigns } from "./campaigns";
+import { keeperBuild } from "./event-watch";
 import { log } from "./log";
 import { secondReadPass } from "./second-read-pass";
 import { startWatcher } from "./watcher";
@@ -66,6 +67,8 @@ export function startStandby(deps: StandbyDeps): Standby {
   const memory = { done: new Set<string>(), unchecked: new Set<string>() };
 
   const watcher = startWatcher({
+    // Sprint 46 (P-1c): the build's feed lists, so gold and equities past their deadline are left to the cycle.
+    cluster: keeperBuild(config.cluster),
     intervalMs: config.watchMs,
     listOpen: () => listOpenCampaigns(rpc),
     mayResolve: mayTakeOver,

@@ -4,8 +4,9 @@
  *          the metric account of every open campaign (each address once, however many campaigns share it: "price per
  *          feed, not per campaign") and the vault of every campaign, all through `getMultipleAccounts` in chunks of
  *          100; the chain's clock from the Clock sysvar (never this machine's, A-7); the keeper's balance.
- * Version: 0.1.0
- * Sprint:  07 carry-over (Sprint 06 DoD: batched reads)
+ *          Since Sprint 46, the machine's time of the Clock's read (`chainReadAt`), for the Clock duties' timers.
+ * Version: 0.1.1 (Sprint 46: `chainReadAt`)
+ * Sprint:  07 carry-over (Sprint 06 DoD: batched reads); 46
  */
 import { address, getBase64Encoder, type Address } from "@solana/kit";
 import {
@@ -30,6 +31,8 @@ export type Held = FetchedAccount & { lamports: bigint };
 
 export type ChainView = {
   chain: ChainTime;
+  /** Sprint 46: this machine's clock (ms) when the Clock sysvar was read, so a duty's timer counts from that read. */
+  chainReadAt?: number;
   campaigns: OpenCampaign[];
   config: GlobalConfig | null;
   feeVault: Held | null;
@@ -98,7 +101,9 @@ export async function fetchMany(
 /** One cycle's view of the chain. */
 export async function readChainView(rpc: SolanaRpc, keeper: Address): Promise<ChainView> {
   const campaigns = await listAllCampaigns(rpc);
+  const asked = Date.now();
   const chain = await readChainTime(rpc);
+  const chainReadAt = Math.round((asked + Date.now()) / 2);
   const [config, feeVault] = [await configAddress(), await feeVaultAddress()];
   const metricOf = campaigns.filter((c) => c.campaign.status === Status.Open).map((c) => c.campaign.metricAccount);
   const vaults = await Promise.all(campaigns.map((c) => vaultOf(c.address)));
@@ -116,6 +121,7 @@ export async function readChainView(rpc: SolanaRpc, keeper: Address): Promise<Ch
   return {
     ...(rents ? { rents } : {}),
     chain,
+    chainReadAt,
     campaigns,
     config: decoded,
     feeVault: accounts.get(feeVault) ?? null,

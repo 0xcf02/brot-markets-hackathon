@@ -25,7 +25,9 @@
  * parts, a cancel). `entries` gains each join's flags, Turbo, USD value and price, the flags of who joined (creator,
  * sponsor, house) and whether the join was late; a `VoucherUsed` is an entry too. `settlements` gains the Turbo and the
  * voucher principal sent to the fee vault, and the sponsor's and co-creator's payouts, keyed by role as well.
+ * Since Sprint 46's fix round, the skipped events (db/skipped.ts), additive: schema 5 stays.
  */
+import { REBUILDABLE_SKIPPED, SCHEMA_SKIPPED } from "./skipped";
 import { REBUILDABLE_USDC, SCHEMA_USDC } from "./schema-usdc";
 import { SCHEMA_V5 } from "./schema-v5";
 
@@ -116,6 +118,7 @@ export const SCHEMA: readonly string[] = [
   `CREATE TABLE tx_positions (signature TEXT PRIMARY KEY, slot INTEGER NOT NULL, position INTEGER NOT NULL)`,
   ...SCHEMA_V5,
   ...SCHEMA_USDC,
+  ...SCHEMA_SKIPPED,
 ];
 
 /**
@@ -139,4 +142,5 @@ export const REBUILDABLE: readonly { table: string; columns: string; order: stri
   { table: "crumbs_inputs", columns: "*", order: "campaign, opening, baker" },
   { table: "meta", columns: "*", order: "key" },
   ...REBUILDABLE_USDC,
+  ...REBUILDABLE_SKIPPED,
 ];

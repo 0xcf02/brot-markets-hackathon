@@ -30,6 +30,8 @@ describe("config", () => {
       refreshMs: 15_000,
       corsOrigin: "*",
       cluster: "devnet",
+      // Sprint 46: the build read, by the SDK's one mapper; a local cluster runs the default (devnet) build.
+      build: "devnet",
       historyPerRefresh: 200,
       hiddenFile: null,
       historyRpcUrl: null,

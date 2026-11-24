@@ -6,13 +6,15 @@
  *          header (no browser reads it: the site's server does, for a signed-in team wallet), errors as
  *          `{ error: { code, message } }` and never a stack trace. Since Sprint 33, `GET /internal/v1/admin/panel`
  *          too: the v5 facts of the team panel's pages (panel.ts), behind the same token.
- * Version: 0.4.0 (Sprint 33: the panel's facts)
- * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19); 33
+ *          Since Sprint 46's fix round, the indexer's build (`cluster`) reaches the pending fees' void classes.
+ * Version: 0.4.1 (Sprint 46: the build; 0.4.0, Sprint 33: the panel's facts)
+ * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19); 33; 46
  *
  * The read API forwards only the five public routes it names (services/api/src/indexer-proxy.ts), and none starts
  * with `/internal/`; the token stands for the rest, since every user of a shared server can reach a loopback port.
  */
 import { createHash, timingSafeEqual } from "node:crypto";
+import type { Cluster } from "@brot/sdk/read";
 import type { AdminMetrics } from "@brot/sdk/schemas";
 
 import { freshness } from "../api/queries";
@@ -44,6 +46,7 @@ const usdcApart = (store: Store) => {
 export function computeAdminMetrics(
   store: Store,
   now: number,
+  cluster: Cluster = "devnet",
 ): AdminMetrics & { usdc?: ReturnType<typeof usdcTotals> } {
   return {
     ...freshness(store),
@@ -51,7 +54,7 @@ export function computeAdminMetrics(
     volume: volume(store, now),
     reserve: reserve(store),
     fees: fees(store, now),
-    pending: pending(store),
+    pending: pending(store, cluster),
     campaigns: campaigns(store),
     wallets: wallets(store, now),
     series: series(store, now),
@@ -73,6 +76,7 @@ export function handleAdmin(
   request: Request,
   token: string | null,
   now: () => number = () => Math.floor(Date.now() / 1_000),
+  cluster: Cluster = "devnet",
 ): Response {
   if (token === null) return refusal(404, "not_found", "No such route");
   if (!bearerMatches(request.headers.get("authorization"), token))
@@ -86,7 +90,7 @@ export function handleAdmin(
   try {
     const at = now();
     return answer(
-      url.pathname === ADMIN_PANEL_PATH ? computeAdminPanel(store, at) : computeAdminMetrics(store, at),
+      url.pathname === ADMIN_PANEL_PATH ? computeAdminPanel(store, at) : computeAdminMetrics(store, at, cluster),
       200,
     );
   } catch {

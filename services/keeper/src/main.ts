@@ -10,18 +10,25 @@
  *          Since Sprint 33's fix round, the watch reads the house schedule (KEEPER_HOUSE_SCHEDULE) once at start, so
  *          only the house opener's scheduled openings stay silent. Since Sprint 37, the settlement keeps its USDC
  *          memory (usdc-state.ts) and, with KEEPER_INDEXER_URL, reads the indexer's owed escrows at start and hourly.
- * Version: 0.6.0 (Sprint 37: USDC; 0.5.1, Sprint 33: the schedule in the watch; 0.5.0, Sprint 31: keeper v5; 0.4.1,
- *          Sprint 16: `settle_invariant`; Sprints 14 and 15: the stage-1 re-read)
- * Sprint:  07 (standby keeper and watchdog); 31 (keeper v5); 37 (lane s37a)
+ *          Since Sprint 46, both RPCs are watched for events the build does not know (event-watch.ts), and the cycle
+ *          resolves kinds 9 and 10 on time (clock-duty.ts) and waits out P-1c's closed hours (feed-wait.ts).
+ * Version: 0.7.0 (Sprint 46: unknown events, the Clock's duties; 0.6.0, Sprint 37: USDC; 0.5.1, Sprint 33: the
+ *          schedule in the watch; 0.5.0, Sprint 31: keeper v5; 0.4.1, Sprint 16: `settle_invariant`; 14 and 15)
+ * Sprint:  07 (standby keeper and watchdog); 31 (keeper v5); 37 (lane s37a); 46 (lane qs)
  *
  * Run: KEEPER_RPC_URL=... KEEPER_KEYPAIR=/path/outside/repo.json bun services/keeper/src/main.ts
  *      KEEPER_DRY_RUN=1 simulates and never sends. KEEPER_SETTLE=on also finalizes, settles and pays.
  */
-import { configAddress, decodeGlobalConfig, fetchRaw, rpcFor } from "@brot/sdk/read";
+import { configAddress, decodeGlobalConfig, fetchRaw, readChainTime, rpcFor } from "@brot/sdk/read";
 
 import { createAlerter } from "./alert";
 import { Backoff, DailyClock } from "./backoff";
 import { createChainWatch } from "./chain-watch";
+import { createClockDuties, DUTY_HORIZON_MS } from "./clock-duty";
+import { keeperBuild, watchEvents } from "./event-watch";
+import { createPaceCache, measurePace } from "./pace";
+import { tryResolve } from "./resolve";
+import { unknownDetail, unknownKey, type UnknownEvent } from "./unknown-events";
 import { scheduledFrom } from "./house-expected";
 import { loadConfig } from "./config";
 import { loadOpsConfig } from "./config-ops";
@@ -44,9 +51,17 @@ import { SDK_V5_BUILDERS, stepsOff } from "./v5-builders";
 const config = loadConfig();
 const ops = loadOpsConfig();
 const payer = await loadKeeperSigner(config.keypairPath);
-const rpc = rpcFor(config.rpcUrl);
-const rpcB = config.rpcUrlB ? rpcFor(config.rpcUrlB) : null;
 const alerter = createAlerter();
+// Sprint 46: every answer the keeper reads events from is watched for events its build does not know; the keeper goes on.
+const build = keeperBuild(config.cluster);
+const unknown = (u: UnknownEvent) =>
+  void alerter.alert(
+    u.why === "undecodable" ? "undecodable_event" : "unknown_event",
+    unknownKey(u),
+    unknownDetail(u, build),
+  );
+const rpc = watchEvents(rpcFor(config.rpcUrl), build, unknown);
+const rpcB = config.rpcUrlB ? watchEvents(rpcFor(config.rpcUrlB), build, unknown) : null;
 await checkCluster(rpc, config.cluster);
 log("v5-steps", { off: stepsOff(SDK_V5_BUILDERS) });
 // Sprint 37's fix round: a keeper that settles on a config with a USDC mint needs the indexer's owed escrows.
@@ -88,7 +103,8 @@ const restart =
   secret && config.mode === "primary"
     ? (request: Request) => handleRestart(request, { secret, flagPath: config.restartFlagPath, now: Date.now })
     : undefined;
-startHealth(config.healthHost, config.healthPort, () => state, restart);
+// Sprint 46's fix round: /healthz also names the armed Clock duties (red team L4).
+startHealth(config.healthHost, config.healthPort, () => ({ ...state, duties: cycle.clock?.status() ?? null }), restart);
 log("start", {
   cluster: config.cluster,
   mode: config.mode,
@@ -111,6 +127,25 @@ const standby =
     : null;
 const allowed = () => (standby ? standby.mayTakeOver() : true);
 setSendGate(allowed);
+// Sprint 46: the Clock duties of kinds 9 and 10, through the cycle's landing (its dry run and the send gate apply);
+// planned first in every cycle, the first one included, five minutes ahead; a standby with its gate closed reads nothing.
+const degraded = (reason: string, key: string, detail: Record<string, string | number>) =>
+  void alerter.alert("clock_duty_degraded", `${reason}:${key}`, { reason, ...detail });
+const pace = createPaceCache(
+  () => measurePace(rpc),
+  Date.now,
+  (problem, detail) => degraded(problem, "pace", detail),
+);
+cycle.build = build;
+cycle.clock = createClockDuties({
+  resolve: (open) => tryResolve({ ...landing, dryRun: config.dryRun || !allowed() }, open),
+  readClock: () => readChainTime(rpc),
+  pace: (maxAgeMs) => pace.get(maxAgeMs),
+  horizonMs: DUTY_HORIZON_MS,
+  active: () => config.mode === "primary" || (standby !== null && standby.mayTakeOver()),
+  log,
+  alert: (reason, campaign, detail) => degraded(reason, campaign, { campaign, ...detail }),
+});
 
 const stop = () => {
   log("stop");

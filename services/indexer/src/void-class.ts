@@ -1,0 +1,100 @@
+/**
+ * Purpose: the class of a stored void as the indexer reads it (QUESTION-FORMATS-SPEC 1.0.2 section 7.10, "Where the
+ *          byte is read"; Sprint 46, lane qs), through the SDK's `campaignVoidClass(campaign, cluster)`, which reads
+ *          P-1's byte (the campaign's offset 765): at 1 a Pyth failure on kinds 0 and 8 is a house failure, and
+ *          `ExponentChanged` is one at any byte. The indexer keeps no campaign account, so the byte is the one the
+ *          opening copied, rebuilt from the events: the formats section's `price_failure_house` in the last
+ *          `ConfigChanged` stored before the opening's `CampaignOpened` (chain order), for the kinds that read a Pyth
+ *          feed (`price_failure.rs`: `switch_of`, then `copy` for `reads_feed`); 0 with no section, an unset one, or any
+ *          other kind. The admin panel's pending fees (admin/pending.ts) and the KPIs (kpis.ts) class voids here.
+ * Version: 0.1.0
+ * Sprint:  46 (the question expansion's services, lane qs)
+ *
+ * The mainnet build's `ConfigChanged` carries no formats section, so its openings rebuild as 0, as that build writes
+ * them; and its `campaignVoidClass` never reads the byte. A stored kind or reason that no variant names is a hard error
+ * (`RangeError`), never a guessed class. tests/void-class.test.ts holds the rule to the program's source.
+ */
+import {
+  campaignVoidClass,
+  ReaderKind,
+  readsFeed,
+  VoidReason,
+  type Cluster,
+  type DecodedEvent,
+  type VoidClass,
+} from "@brot/sdk/read";
+
+import { revive, STORED_EVENT, type StoredEvent } from "./codec";
+import type { Store } from "./db/store";
+import type { Place } from "./team-at";
+
+/** The switch each `ConfigChanged` left: set only when the section is set and its byte is 1 (`switch_of`). */
+export type SwitchStep = { place: Place; on: boolean };
+
+function switchOf(event: DecodedEvent): boolean {
+  if (event.name !== "ConfigChanged") return false;
+  const formats = (event.data as { formats?: { sectionSet: boolean; priceFailureHouse: boolean } }).formats;
+  return formats !== undefined && formats.sectionSet && formats.priceFailureHouse;
+}
+
+/** Every `ConfigChanged`, with P-1's switch it left, in chain order. */
+export function switchTimeline(store: Store): SwitchStep[] {
+  const rows = store.db
+    .query(
+      `SELECT ${STORED_EVENT}, ord FROM events WHERE name = 'ConfigChanged' ORDER BY slot, ord, ix_index, inner_index`,
+    )
+    .all() as (StoredEvent & { ord: number })[];
+  return rows.map((row) => ({ place: [row.slot, row.ord, row.ix_index, row.inner_index], on: switchOf(revive(row)) }));
+}
+
+const before = (a: Place, b: Place) => {
+  for (let i = 0; i < 4; i++) if (a[i] !== b[i]) return a[i]! < b[i]!;
+  return false;
+};
+
+/** A stored enum name as its number; a name no variant has is a hard error. */
+function numberOf<E extends Record<string, string | number>>(names: E, name: string, what: string): number {
+  const value = (names as Record<string, string | number>)[name];
+  if (typeof value !== "number") throw new RangeError(`no ${what} named "${name}"`);
+  return value;
+}
+
+/** P-1's byte of `address`'s opening `opening`, as the opening copied it. */
+export function priceFailureByte(store: Store, timeline: readonly SwitchStep[], address: string, opening: number) {
+  const row = store.db
+    .query(
+      `SELECT slot, ord, ix_index, inner_index, data FROM events
+       WHERE campaign = ? AND opening = ? AND name = 'CampaignOpened'`,
+    )
+    .get(address, opening) as { slot: number; ord: number; ix_index: number; inner_index: number; data: string } | null;
+  if (row === null) return 0;
+  const kind = Number((JSON.parse(row.data) as { kind: number }).kind);
+  if (!readsFeed(kind as ReaderKind)) return 0;
+  const at: Place = [row.slot, row.ord, row.ix_index, row.inner_index];
+  let on = false;
+  for (const step of timeline) {
+    if (!before(step.place, at)) break;
+    on = step.on;
+  }
+  return on ? 1 : 0;
+}
+
+/** What the class reads of a stored opening: its address and opening, its kind's and reason's names. */
+export type StoredVoid = { address: string; opening: number; kind: string; void_reason: string | null };
+
+/**
+ * The class of the opening's stored reason, through the SDK's `campaignVoidClass` with the byte its opening copied;
+ * null for `None`, which is not a void. `timeline` is `switchTimeline(store)`, read once per pass.
+ */
+export function storedVoidClass(
+  store: Store,
+  timeline: readonly SwitchStep[],
+  row: StoredVoid,
+  cluster: Cluster = "devnet",
+): VoidClass | null {
+  const reserved = new Uint8Array(259);
+  reserved[0] = priceFailureByte(store, timeline, row.address, row.opening);
+  const kind = numberOf(ReaderKind, row.kind, "ReaderKind");
+  const voidReason = numberOf(VoidReason, row.void_reason ?? "None", "VoidReason");
+  return campaignVoidClass({ kind, voidReason, reserved }, cluster);
+}

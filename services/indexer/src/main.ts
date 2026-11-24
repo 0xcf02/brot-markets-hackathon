@@ -15,10 +15,12 @@
  */
 import { rpcFor } from "@brot/sdk/read";
 
+import { unknownDetail, unknownKey } from "../../keeper/src/unknown-events";
 import { createAlerter, creatorEntryWatch } from "./alerts";
 import { serveApi } from "./api/server";
 import { clusterStampOf } from "./cluster";
 import { loadIndexerConfig } from "./config";
+import { stampCutoff } from "./db/cutoff";
 import { openStore, stampGenesis } from "./db/store";
 import { createFeedRecorder } from "./feeds";
 import { createIngest } from "./ingest";
@@ -34,10 +36,23 @@ const config = loadIndexerConfig();
 const store = openStore(config.dbPath);
 const rpc = rpcFor(config.rpcUrl);
 stampGenesis(store, await clusterStampOf(rpc, config.timeoutMs));
+// Sprint 46's fix round: the Crumbs cutoff is pinned to the file; an environment that disagrees stops the start.
+stampCutoff(store, config.crumbsNetFrom);
 const partners = createPartners(config.partnersFile);
-const ingest = createIngest(rpc, store, { timeoutMs: config.timeoutMs, partners: () => partners.current() });
-const feeds = createFeedRecorder(rpc, store, config.timeoutMs);
 const alerter = createAlerter();
+// Sprint 46 (lane qs): an event the cluster's build does not know is skipped, alerted once per kind of it, and the
+// ingest goes on; an undecodable one parks its signature and freezes its campaigns; the Crumbs netting applies from
+// its cutoff only; a live campaign's P-1 byte that the events did not rebuild is alerted.
+const ingest = createIngest(rpc, store, {
+  ...{ timeoutMs: config.timeoutMs, partners: () => partners.current(), cluster: config.cluster },
+  crumbsNetFrom: config.crumbsNetFrom,
+  onUnknown: (u) =>
+    void alerter.alert(u.why === "undecodable" ? "undecodable_event" : "unknown_event", unknownKey(u), {
+      ...unknownDetail(u, config.cluster),
+    }),
+  onP1Mismatch: (m) => void alerter.alert("void_class_mismatch", m.address, { ...m }),
+});
+const feeds = createFeedRecorder(rpc, store, config.timeoutMs);
 const watch = creatorEntryWatch(store, alerter);
 const switches = switchWatch(store, alerter);
 const vouchers = voucherWatch(store, alerter);
@@ -59,10 +74,13 @@ serveApi(
     corsOrigin: config.corsOrigin,
     health: () => ({ ...health, partners_error: partners.lastError() }),
     adminToken: config.adminToken,
+    cluster: config.cluster,
   },
 );
 log({
   event: "start",
+  cluster: config.cluster,
+  crumbsNetFrom: config.crumbsNetFrom,
   pollMs: config.pollMs,
   feedPollMs: config.feedPollMs,
   api: `${config.apiHost}:${config.apiPort}`,
@@ -99,7 +117,8 @@ for (;;) {
     const alerts = watch.check() + switches.check() + vouchers.check();
     health.last_refresh_at = new Date().toISOString();
     health.last_refresh_error = r.readError ?? r.pointsError ?? r.referralError;
-    log({ event: "refresh", woken, ...r, gaps: r.gaps.length, alerts, partnersError: partners.lastError() });
+    const counts = { gaps: r.gaps.length, frozen: r.frozen.length };
+    log({ event: "refresh", woken, ...r, ...counts, alerts, partnersError: partners.lastError() });
   } catch (caught) {
     health.last_refresh_error = nameOf(caught);
     log({ event: "refresh-error", error: health.last_refresh_error });
