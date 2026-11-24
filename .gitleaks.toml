@@ -143,6 +143,16 @@ condition = "AND"
 paths = ['''^services/socio/tests/helpers\.ts$''']
 regexes = ['''^test-key-0123456789abcdefghijklmnop$''']
 
+# The Cake's question-key vectors pin `"key": "<64 hex>"`, a SHA-256 digest of each question's public content, which
+# the generic rule reads as an API key. A digest of public data is never a credential (Sprint 47 lane qp; Ronaldo,
+# 2026-11-24). Exempt that one value shape, in that one file, for that one rule.
+[[allowlists]]
+description = "SHA-256 digests in the Cake's question-key vectors, not keys"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^tests/vectors/cake-question-keys\.json$''']
+regexes = ['''^[0-9a-f]{64}$''']
+
 # The commit hook's own test file holds one fake sample per pattern; scripts/ci-secret-scan.js exempts it the
 # same way. Nothing else is exempt.
 [[allowlists]]
