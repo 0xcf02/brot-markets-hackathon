@@ -286,6 +286,13 @@ export const SPEC: Record<string, Record<string, Slot>> = {
     rentPayer: { kind: "stored", stored: "RentPayerNotStored" },
     feeVault: FEE,
   },
+  // Sprint 47: the Cake's four of kind 19. Any wallet creates a Cake, at its campaign's PDA; a record and a
+  // resolution write the Cake, whose PDA names its owner, writable for a pot's `seq`; a release pays the rent to the
+  // payer the Cake stores.
+  CakeCreate: { payer: { kind: "payer", stranger: "accept" }, cake: { kind: "scaffold", create: true } },
+  CakeRecord: { cake: { kind: "scaffold" }, owner: { kind: "stored", stored: "PdaMismatch" } },
+  CakeResolve: { cake: { kind: "scaffold" }, owner: { kind: "stored", stored: "PdaMismatch" } },
+  CakeRelease: { cake: { kind: "scaffold" }, payer: { kind: "stored", stored: "CakeMismatch" } },
   // Sprint 23's scaffold: each stub's signers pay, its program accounts are their kinds, any other slot is the
   // scaffold's own (the new accounts and the destinations); every case is refused before any check (`DISABLED`).
   ...Object.fromEntries(STUBS.map((s) => [s.name, stubSlots(s.slots)])),
@@ -380,6 +387,10 @@ export const DISTINCT: Record<string, [string, string][]> = {
   // Sprint 43: the track keeps the campaign apart from its window; the close keeps the window apart from its payer.
   TrackPoolWindow: [["campaign", "window"]],
   ClosePoolWindow: [["window", "payer"]],
+  // Sprint 47: a record and a resolution keep the Cake apart from its owner; a release, apart from its payer.
+  CakeRecord: [["cake", "owner"]],
+  CakeResolve: [["cake", "owner"]],
+  CakeRelease: [["cake", "payer"]],
   VoucherReclaim: [
     ["voucher", "loader"],
     ["voucher", "feeVault"],

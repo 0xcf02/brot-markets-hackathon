@@ -154,6 +154,13 @@ describe("powers table", () => {
       "admin/set_formats": "Change the creation parameters",
       "admin/formats_event": null,
       "cakes/arguments": null,
+      // Sprint 47: the Cake's helpers (its content, subjects, records by source, outcome, the creation's writes).
+      "cakes/content": null,
+      "cakes/create_write": null,
+      "cakes/outcome": null,
+      "cakes/record_sources": null,
+      "cakes/shape": null,
+      "cakes/subjects": null,
       "pots/arguments": null,
     };
     // A stub that refuses every call until its lane, which maps it above and names its power in content/powers.md (a

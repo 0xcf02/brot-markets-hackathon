@@ -49,7 +49,8 @@ describe("the summary of admin_set_formats", () => {
       "whether the section is set, which every opening of kinds 9 and 10 needs",
       "the public bits of kinds 9 and 10 and of their sources (Clock, VoteStake), which a paid or credit opening of them needs",
       "a campaign opened before keeps what it holds;",
-      "the pots and the Cakes, which read the rest, come with later sprints",
+      "since Sprint 47, a two-answer Cake's creation reads the format bits, the subject limit, and the graces and minimums it copies",
+      "the pots, which read the rest, come with later sprints",
       "formats switched on: OverUnder, MultipleChoice, Guess",
       "public kinds (a clear bit opens only through the house paths): ClockAtLeast",
       "public sources (likewise): PythPrice, StakePoolYield",
@@ -180,7 +181,7 @@ describe("the kind masks' words since the builds differ", () => {
     const kinds = (1 << 0) | (1 << 6) | (1 << 9) | (1 << 19);
     const ix = await T.buildSetSwitches({ admin, switches: { kindsEnabled: kinds, featuresEnabled: 0 } });
     expect(one(ix).text).toContain(
-      "PriceTouch, CheckinMirror (retired: no build opens it), ClockAtLeast, CakeAnswer (no reader in this build yet: it does not open)",
+      "PriceTouch, CheckinMirror (retired: no build opens it), ClockAtLeast, CakeAnswer, read by every opening after it",
     );
     const twenty = await T.buildSetSwitches({ admin, switches: { kindsEnabled: 1 << 20, featuresEnabled: 0 } });
     for (const options of [devnet, mainnet])
