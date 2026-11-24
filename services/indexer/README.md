@@ -82,6 +82,33 @@ pending fees, the KPIs, the partners' totals and the referral's joins leave a US
 (`usdc` in the admin metrics and the KPIs, `volume_usdc` in a partner's totals) once one exists. The ledger's BD
 statement holds a USDC campaign apart, in no volume and no commission (`USDC_HELD`).
 
+## The question expansion (Sprint 46, lane qs)
+
+QUESTION-FORMATS-SPEC 1.0.2 sections 7.6, 7.10, 9, 15 and 18. No schema change: a schema-5 file stays as it is.
+
+- **Unknown events** (`src/ingest-write.ts`, the reader in `services/keeper/src/unknown-events.ts`): only the events
+  that the build named by `INDEXER_CLUSTER` knows are stored (the SDK's `clusterFromName`, devnet unless set; a
+  mistyped name stops the start). Any other event of the program (a discriminator the SDK does not list, a size it does
+  not know, a devnet event on a mainnet indexer) is skipped, counted in the refresh line (`unknown`) and alerted
+  (`unknown_event`, below), and the ingest goes on. A known event whose enum value no variant names is a hard error: the
+  refresh stops on it (`refresh-error`) and writes nothing, until a release that knows the value. A skipped event may
+  hold a campaign's `seq`: a gap whose own listing queued nothing new is listed again only when the campaign is touched
+  or after 6 hours [PROP], never once per refresh, so it never spends the RPC's budget every 15 s.
+- **Decoding:** both sizes of `ConfigChanged` (the formats section's and the mainnet build's), campaigns of kinds 9 and
+  10, `VoidReason` 9 `ExponentChanged`, all by name.
+- **P-1** (`src/void-class.ts`): a void's class in the admin panel's pending fees and in the KPIs is the SDK's
+  `campaignVoidClass` with P-1's byte as the opening copied it, rebuilt from the last `ConfigChanged` before its
+  `CampaignOpened` (the formats section's `price_failure_house`, for kinds 0 and 8). The KPIs' house failures now also
+  count `PoolTooQuiet` and `ExponentChanged`, which the file's own two-reason set left out.
+- **No measured value on a void:** no route serves a campaign's `observed` value (a kind 9 tie carries the Clock's slot
+  there); `tests/questions-decode.test.ts` holds it.
+- **Crumbs on the net loss** (`src/crumbs-net.ts`, Q-17 [FD 2026-11-16]): from `INDEXER_CRUMBS_NET_FROM` (Unix seconds,
+  unset by default [PROP]), a question resolved at or after it counts each wallet's losing joins less what its winning
+  joins gained; a wallet that made money keeps a row of zero; a netted wallet with a join the program did not price is
+  held. Unset, and before it, every row is today's. Choosing the cutoff is Ronaldo's, at the release; set it before
+  the first resolution it should cover (a rebuild, which reads the same variables, applies a changed cutoff to every
+  opening). The ranking point (one per question, only when every entry won) is today's rule, unchanged.
+
 ## What it does
 
 - **Lists** the program's signatures at `finalized`, newest first, back to its checkpoint (the newest signature listed),
@@ -180,6 +207,11 @@ planned is an incident within the hour.
 
 Both config alerts judge only events the file did not hold when the indexer started; on a new or rebuilt file, only
 events at most 15 minutes older than the start (`src/config-watch.ts`), so a rebuild raises no past flip again.
+
+**`unknown_event`: an event the indexer's build does not know was skipped** (Sprint 46, lane qs; `src/ingest.ts`).
+The line names the `cluster`, the event's `discriminator`, its size in `bytes`, `why` (`not-decoded` or
+`not-on-cluster`) and where the first one was seen; one line per kind of it in each 15-minute window. _Who acts, how,
+by when:_ `deploy/vps/runbooks/unknown-event.md` (the keeper and the read API raise it too).
 
 ## Tables
 

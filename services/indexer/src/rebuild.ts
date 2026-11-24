@@ -5,15 +5,17 @@
  *          the operator. It refreshes until nothing is pending, or gives up after `maxRefreshes` and says so. Since
  *          Sprint 32 it stamps the new file with `stamp` before anything is read (the command: its RPC's cluster stamp,
  *          cluster.ts; db/store.ts's `stampGenesis`).
- * Version: 0.2.0 (Sprint 32: the cluster stamp)
- * Sprint:  08 (indexer, API, relay and points); 32
+ *          Since Sprint 46 the command reads the live indexer's `INDEXER_CLUSTER` and `INDEXER_CRUMBS_NET_FROM` too.
+ * Version: 0.3.0 (Sprint 46: the build and the Crumbs cutoff; 0.2.0, Sprint 32: the cluster stamp)
+ * Sprint:  08 (indexer, API, relay and points); 32; 46
  *
  * Run: INDEXER_RPC_URL=... bun services/indexer/src/rebuild.ts <new file>
  */
 import { existsSync } from "node:fs";
-import { rpcFor, type SolanaRpc } from "@brot/sdk/read";
+import { clusterFromName, rpcFor, type SolanaRpc } from "@brot/sdk/read";
 
 import { clusterStampOf } from "./cluster";
+import { netCutoffOf } from "./crumbs-net";
 import { openStore, stampGenesis, type Store } from "./db/store";
 import { createIngest, type IngestOptions, type IngestReport } from "./ingest";
 
@@ -46,7 +48,11 @@ if (import.meta.main) {
   const path = process.argv[2];
   if (!rpcUrl || !path) throw new Error("usage: INDEXER_RPC_URL=... bun services/indexer/src/rebuild.ts <new file>");
   const rpc = rpcFor(rpcUrl);
-  const { store, refreshes, complete, last } = await rebuild(rpc, path, { stamp: await clusterStampOf(rpc) });
+  // Sprint 46: the live indexer's build and Crumbs cutoff, so the rebuilt file equals it.
+  const cluster = clusterFromName(process.env.INDEXER_CLUSTER?.trim());
+  const crumbsNetFrom = netCutoffOf(process.env.INDEXER_CRUMBS_NET_FROM);
+  const stamp = await clusterStampOf(rpc);
+  const { store, refreshes, complete, last } = await rebuild(rpc, path, { stamp, cluster, crumbsNetFrom });
   console.log(JSON.stringify({ event: "rebuilt", refreshes, complete, skipped: last.skipped, gaps: last.gaps.length }));
   store.close();
 }

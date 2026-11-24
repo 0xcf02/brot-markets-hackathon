@@ -8,11 +8,16 @@
  *          touches (project.ts) and of every record (project-records.ts), campaigns first, so a `VoucherUsed` knows its
  *          opening.
  *          Since the fix round, a payout's `reserved` row is replaced by the latest one, and removed once it lands.
- * Version: 0.2.1 (Sprint 37's fix round: one reserve row a payout; 0.2.0, Sprint 37: the USDC rows; 0.1.0, Sprint 31)
- * Sprint:  08 (indexer, API, relay and points); 31 (indexer v3); 37 (lane s37a)
+ *          Since Sprint 46 (lane qs), only the events the indexer's cluster knows are written: an event it does not
+ *          know is skipped, never stored, and returned for the ingest to count and alert (keeper/src/unknown-events.ts;
+ *          QUESTION-FORMATS-SPEC 1.0.2 sections 9 and 18).
+ * Version: 0.3.0 (Sprint 46: unknown events skipped; 0.2.1, Sprint 37's fix round: one reserve row a payout; 0.2.0,
+ *          Sprint 37: the USDC rows; 0.1.0, Sprint 31)
+ * Sprint:  08 (indexer, API, relay and points); 31 (indexer v3); 37 (lane s37a); 46 (lane qs)
  */
-import { decodeTransactionEvents, eventCampaign, eventSeq, type RpcTransaction } from "@brot/sdk/read";
+import { eventCampaign, eventSeq, type Cluster, type RpcTransaction } from "@brot/sdk/read";
 
+import { readEvents, type UnknownEvent } from "../../keeper/src/unknown-events";
 import { jsonOf, rawOf } from "./codec";
 import type { Store } from "./db/store";
 import { projectAddress } from "./project";
@@ -68,15 +73,18 @@ function tokenWriter(store: Store) {
   };
 }
 
-/** A writer over `store`; each call writes one signature and returns the campaigns it touched. */
-export function signatureWriter(store: Store) {
+/** What one signature's write did: the campaigns it touched and the events it skipped as unknown. */
+export type Written = { touched: Set<string>; unknown: UnknownEvent[] };
+
+/** A writer over `store` for `cluster`'s build, with the Crumbs cutoff `netFrom`; each call writes one signature. */
+export function signatureWriter(store: Store, cluster: Cluster = "devnet", netFrom: number | null = null) {
   const insertEvent = store.db.prepare(
     `INSERT OR IGNORE INTO events (signature, ix_index, inner_index, slot, ord, block_time, name, campaign, seq, subject,
        data, raw) VALUES ($signature, $ix, $inner, $slot, $ord, $time, $name, $campaign, $seq, $subject, $data, $raw)`,
   );
   const writeTokens = tokenWriter(store);
-  return async function write(p: Pending, tx: RpcTransaction): Promise<Set<string>> {
-    const events = decodeTransactionEvents(tx);
+  return async function write(p: Pending, tx: RpcTransaction): Promise<Written> {
+    const { events, unknown } = readEvents(tx, cluster);
     const tokens = await tokenRows(tx, events);
     const touched = new Set<string>();
     const subjects = new Map<string, Subject>();
@@ -95,9 +103,9 @@ export function signatureWriter(store: Store) {
       const time = tx.blockTime === null || tx.blockTime === undefined ? null : Number(tx.blockTime);
       writeTokens(p, time, tokens);
       store.db.run("UPDATE signatures SET state = 'done', tries = ? WHERE signature = ?", [p.tries, p.signature]);
-      for (const at of touched) projectAddress(store, at);
+      for (const at of touched) projectAddress(store, at, netFrom);
       for (const subject of subjects.values()) projectSubject(store, subject);
     });
-    return touched;
+    return { touched, unknown };
   };
 }

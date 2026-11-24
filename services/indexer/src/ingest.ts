@@ -15,13 +15,20 @@
  *          read (derived.ts). Nothing about a visitor is ever stored. Since Sprint 14, the referral tables are
  *          rewritten after each refresh (referral/project.ts); a failure there is named and stops nothing else. Since
  *          Sprint 31, one signature's write is ingest-write.ts's, which also projects the v5 records.
- * Version: 0.5.0 (Sprint 31: the v5 records; 0.4.0, Sprint 16: every transaction version; an unreadable one skipped)
- * Sprint:  08 (indexer, API, relay and points); 14 (referral, lane L14R); 16 (the review's F1); 31 (indexer v3)
+ *          Since Sprint 46 (lane qs): an event the indexer's cluster does not know is skipped, counted (`unknown`) and
+ *          handed to `onUnknown` (the alert), and the ingest goes on (QUESTION-FORMATS-SPEC 1.0.2 sections 9, 18). Such
+ *          an event may hold a campaign's `seq`, leaving a gap no listing closes: a gap whose listing queued nothing new
+ *          is listed again only when the campaign is touched, or after `stuckRetryMs` (6 hours [PROP]), never once per
+ *          refresh, so a skipped event never spends the RPC's budget every 15 s.
+ * Version: 0.6.0 (Sprint 46: unknown events; a stuck gap; 0.5.0, Sprint 31: the v5 records; 0.4.0, Sprint 16: every
+ *          transaction version; an unreadable one skipped)
+ * Sprint:  08 (indexer, API, relay and points); 14 (referral, lane L14R); 16 (the review's F1); 31 (indexer v3); 46
  */
-import { PROGRAM_ID, type SolanaRpc } from "@brot/sdk/read";
+import { PROGRAM_ID, type Cluster, type SolanaRpc } from "@brot/sdk/read";
 
 import type { Partner } from "@brot/sdk/schemas";
 
+import type { UnknownEvent } from "../../keeper/src/unknown-events";
 import type { Store } from "./db/store";
 import { signatureWriter, type Pending } from "./ingest-write";
 import { checkpointOf, keepListed, listNewer, type ListOptions } from "./listing";
@@ -37,6 +44,15 @@ export type IngestOptions = Partial<ListOptions> & {
   readLive?: ReadLive;
   /** The launch partners the ranking highlights (content/partners.json), read before each ranking. */
   partners?: () => readonly Partner[];
+  /** The build the indexer reads (`INDEXER_CLUSTER`, the SDK's `clusterFromName`); devnet's by default. */
+  cluster?: Cluster;
+  /** Each event skipped as unknown, for the alert. */
+  onUnknown?: (event: UnknownEvent) => void;
+  /** The Crumbs netting's cutoff, Unix seconds (`INDEXER_CRUMBS_NET_FROM`, crumbs-net.ts); unset: today's rule. */
+  crumbsNetFrom?: number | null;
+  /** How long a gap whose listing found nothing waits before it is listed again (6 hours [PROP]). */
+  stuckRetryMs?: number;
+  now?: () => number;
 };
 export type IngestReport = {
   listed: number;
@@ -46,6 +62,8 @@ export type IngestReport = {
   skipped: number;
   /** Transactions the node cannot return in a version this client reads (-32015): skipped and counted (F1). */
   unreadable: number;
+  /** Sprint 46: events the cluster does not know, skipped and alerted. */
+  unknown: number;
   /** Campaign addresses whose `seq` still has a gap after this refresh. */
   gaps: string[];
   /** The name of a read or a gap's listing that failed in this refresh (a timeout, a node error). */
@@ -64,9 +82,12 @@ export function createIngest(rpc: SolanaRpc, store: Store, options: IngestOption
   const atOnce = options.atOnce ?? 4;
   const readLive = options.readLive ?? liveReader(rpc, list.timeoutMs);
   const partners = options.partners ?? (() => []);
+  const [stuckRetryMs, now] = [options.stuckRetryMs ?? 6 * 3_600_000, options.now ?? Date.now];
   /** One signature's events, projections and state, together (ingest-write.ts). Returns the campaigns it touched. */
-  const write = signatureWriter(store);
+  const write = signatureWriter(store, options.cluster ?? "devnet", options.crumbsNetFrom ?? null);
   const read = (sig: string) => readTransaction(rpc, sig, list.timeoutMs);
+  /** Gapped addresses whose last listing queued nothing, with when it ran: listed again only when touched or due. */
+  const stuck = new Map<string, number>();
 
   /** Reads and writes the pending signatures in chain order, `atOnce` reads in flight. */
   async function processPending(report: IngestReport, touched: Set<string>): Promise<void> {
@@ -89,7 +110,10 @@ export function createIngest(rpc: SolanaRpc, store: Store, options: IngestOption
           return;
         }
         if (tx !== null) {
-          for (const at of await write(p, tx)) touched.add(at);
+          const written = await write(p, tx);
+          for (const at of written.touched) touched.add(at);
+          for (const event of written.unknown) options.onUnknown?.(event);
+          report.unknown += written.unknown.length;
           report.processed += 1;
           continue;
         }
@@ -106,15 +130,22 @@ export function createIngest(rpc: SolanaRpc, store: Store, options: IngestOption
     }
   }
 
-  /** A gap: the address's own signatures, listed whole; new ones are kept, skipped ones get one more read. */
+  /**
+   * A gap: the address's own signatures, listed whole; new ones are kept, skipped ones get one more read. A listing
+   * that queues nothing marks the address stuck (an unknown event's `seq`, Sprint 46).
+   */
   async function refetch(at: string): Promise<void> {
     const found = await listNewer(rpc, at, null, list);
-    keepListed(store, found, null);
+    let queued = keepListed(store, found, null);
     const retry = store.db.prepare("UPDATE signatures SET state = 'pending' WHERE signature = ? AND state = 'skipped'");
     store.tx(() => {
-      for (const s of found) retry.run(s.signature);
+      for (const s of found) queued += retry.run(s.signature).changes;
     });
+    if (queued === 0) stuck.set(at, now());
+    else stuck.delete(at);
   }
+  /** A stuck address waits until it is touched (the caller drops it from `stuck`) or its retry is due. */
+  const due = (at: string) => !stuck.has(at) || now() - stuck.get(at)! >= stuckRetryMs;
 
   /** Addresses with a gap, kept across refreshes; on the first refresh, every address the file holds is checked. */
   let gapped: Set<string> | null = null;
@@ -123,7 +154,7 @@ export function createIngest(rpc: SolanaRpc, store: Store, options: IngestOption
   return {
     async refresh(): Promise<IngestReport> {
       const report: IngestReport = {
-        ...{ listed: 0, processed: 0, waiting: false, skipped: 0, unreadable: 0, gaps: [] },
+        ...{ listed: 0, processed: 0, waiting: false, skipped: 0, unreadable: 0, unknown: 0, gaps: [] },
         ...{ readError: null, pointsError: null, referralError: null },
       };
       gapped ??= withGap(
@@ -137,12 +168,13 @@ export function createIngest(rpc: SolanaRpc, store: Store, options: IngestOption
       report.listed = keepListed(store, fresh, "program");
       const touched = new Set<string>();
       await processPending(report, touched);
-      const toFix = withGap([...touched, ...gapped]);
+      for (const at of touched) stuck.delete(at);
+      const toFix = new Set([...withGap([...touched, ...gapped])].filter(due));
       if (toFix.size > 0 && !report.waiting) {
         for (const at of toFix) await refetch(at).catch((caught: unknown) => void (report.readError = nameOf(caught)));
         await processPending(report, touched);
       }
-      gapped = withGap([...touched, ...toFix]);
+      gapped = withGap([...touched, ...gapped]);
       report.gaps = [...gapped].sort();
       report.referralError = await refreshReferrals(rpc, store, list.timeoutMs);
       try {

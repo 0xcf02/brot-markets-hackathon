@@ -15,6 +15,7 @@
  */
 import { rpcFor } from "@brot/sdk/read";
 
+import { unknownDetail, unknownKey } from "../../keeper/src/unknown-events";
 import { createAlerter, creatorEntryWatch } from "./alerts";
 import { serveApi } from "./api/server";
 import { clusterStampOf } from "./cluster";
@@ -35,9 +36,15 @@ const store = openStore(config.dbPath);
 const rpc = rpcFor(config.rpcUrl);
 stampGenesis(store, await clusterStampOf(rpc, config.timeoutMs));
 const partners = createPartners(config.partnersFile);
-const ingest = createIngest(rpc, store, { timeoutMs: config.timeoutMs, partners: () => partners.current() });
-const feeds = createFeedRecorder(rpc, store, config.timeoutMs);
 const alerter = createAlerter();
+// Sprint 46 (lane qs): an event the cluster's build does not know is skipped, alerted once per kind of it, and the
+// ingest goes on; the Crumbs netting applies from its cutoff only.
+const ingest = createIngest(rpc, store, {
+  ...{ timeoutMs: config.timeoutMs, partners: () => partners.current(), cluster: config.cluster },
+  crumbsNetFrom: config.crumbsNetFrom,
+  onUnknown: (u) => void alerter.alert("unknown_event", unknownKey(u), unknownDetail(u, config.cluster)),
+});
+const feeds = createFeedRecorder(rpc, store, config.timeoutMs);
 const watch = creatorEntryWatch(store, alerter);
 const switches = switchWatch(store, alerter);
 const vouchers = voucherWatch(store, alerter);
@@ -63,6 +70,8 @@ serveApi(
 );
 log({
   event: "start",
+  cluster: config.cluster,
+  crumbsNetFrom: config.crumbsNetFrom,
   pollMs: config.pollMs,
   feedPollMs: config.feedPollMs,
   api: `${config.apiHost}:${config.apiPort}`,
