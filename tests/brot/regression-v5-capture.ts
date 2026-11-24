@@ -53,8 +53,13 @@ export const capture = (set: CaptureSet = LATEST): Capture => ({
   ...JSON.parse(readFileSync(`${DIR}/${set.record}`, "utf8")),
   set,
 });
-/** Every capture set on disk, newest first. */
-export const captures = (): Capture[] => CAPTURE_SETS.filter((s) => existsSync(`${DIR}/${s.record}`)).map(capture);
+/** Every capture set on disk, newest first. A previous set without the latest is a capture stopped half-way: it fails
+ *  loudly rather than run the older set alone (diff audit I-5). */
+export function captures(): Capture[] {
+  const sets = CAPTURE_SETS.filter((s) => existsSync(`${DIR}/${s.record}`));
+  if (sets.length > 0 && sets[0] !== LATEST) throw new Error("a previous capture set without the latest one");
+  return sets.map((s) => capture(s));
+}
 /** An account's bytes in `set`. A file the previous set shares byte for byte with the latest is kept once, under the
  *  latest's name; `unverified` still holds it to the previous record's hash. */
 export function bytesOf(address: string, set: CaptureSet = LATEST) {
