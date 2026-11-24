@@ -38,6 +38,8 @@ export type ChainRpc = {
    */
   answer(method: string, handler: Handler): void;
   beforeSend?: (signature: string) => Promise<void>;
+  /** The JSON-RPC transport itself, for a test that serves it over HTTP to a client that takes a URL (Sprint 48). */
+  transport: (request: { payload: unknown }) => Promise<unknown>;
 };
 
 const big = (_: string, v: unknown) => {
@@ -188,7 +190,7 @@ export function chainRpc(w: World): ChainRpc {
 
   Object.assign(self, {
     rpc: createSolanaRpcFromTransport(transport as never) as unknown as SolanaRpc,
-    calls,
+    ...{ calls, transport },
     setFees: (next: bigint[]) => void (fees = next),
     answer: (method: string, handler: Handler) => void extra.set(method, handler),
   });
