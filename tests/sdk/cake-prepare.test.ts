@@ -57,7 +57,8 @@ describe("kind 19 through the SDK", () => {
     };
     const c = R.decodeCampaign(raw(campaign)!);
     const cake = R.viewCake(raw(c.metricAccount)!);
-    expect([c.kind, cake.owner, c.question]).toEqual([19, campaign, done.check.ok ? done.check.question : null]);
+    expect([c.kind, cake.owner]).toEqual([19, campaign]);
+    expect(c.question as string).toBe(done.check.ok ? (done.check.question as string) : "");
     const join = await prepareJoin({ rpc: client, baker: w.creator, campaign, side: R.Side.No, amount: P.SOL });
     expect(ready(join).summary.trusted).toBe(true);
   });

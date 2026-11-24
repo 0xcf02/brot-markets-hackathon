@@ -14,8 +14,8 @@
 import { AccountRole, type Address, type Instruction, type TransactionSigner } from "@solana/kit";
 
 import { hexToBytes } from "../../read/bytes";
-import { Currency, Direction, POOL_OPENING_ACCOUNTS, PROGRAM_ID, ReaderKind, readsFeed } from "../../read/constants";
-import { questionKey } from "../../read/math/question";
+import { Currency, Direction, POOL_OPENING_ACCOUNTS, ReaderKind, readsFeed } from "../../read/constants";
+import { fieldsQuestionKey, questionKey } from "../../read/math/question";
 import { campaignAddress, configAddress, questionAddress, sponsoredPriceAddress, vaultAddress } from "../../read/pdas";
 import { ataAddress, campaignTail, withAccounts, type Usdc } from "./token-tail";
 
@@ -72,15 +72,16 @@ export async function openingAccounts(a: {
   const epoch = a.args.epoch ?? 0n;
   const currency = a.args.currency ?? Currency.Sol;
   const question = { ...a.args, direction, epoch, metricAccount, currency };
-  // Sprint 47: kind 19's marker is its Cake's key; with no content hash the slot holds the program's own address, which
-  // the program refuses (`PdaMismatch`), never another question's marker.
+  // Sprint 47: kind 19's marker is its Cake's key; with no content hash the slot holds the fields' key, an address the
+  // program refuses for kind 19 (`PdaMismatch`), never another question's marker (math/question.ts).
   const cakeless = a.args.kind === ReaderKind.CakeAnswer && a.args.contentHash === undefined;
-  const key = cakeless ? null : questionKey(question, a.questionGridSecs ?? DEFAULT_QUESTION_GRID_SECS);
+  const grid = a.questionGridSecs ?? DEFAULT_QUESTION_GRID_SECS;
+  const key = cakeless ? fieldsQuestionKey(question, grid) : questionKey(question, grid);
   return {
     config: await configAddress(),
     campaign,
     vault: await vaultAddress(campaign),
-    question: key ? await questionAddress(key) : PROGRAM_ID,
+    question: await questionAddress(key),
     metricAccount,
     feedId,
     direction,

@@ -83,6 +83,15 @@ export function questionKey(question: Question, gridSecs: number): Uint8Array {
     if (!question.contentHash) throw new RangeError("a kind 19 question names its Cake's content hash");
     return cakeQuestionKey(question.contentHash, question.currency);
   }
+  return fieldsQuestionKey(question, gridSecs);
+}
+
+/**
+ * The key of `question_key` over the opening's fields, every kind but 19. On kind 19 it names an address the program
+ * never accepts as its marker (`PdaMismatch`; the Cake's address makes it unique): an opening built without its Cake's
+ * content hash puts it there.
+ */
+export function fieldsQuestionKey(question: Question, gridSecs: number): Uint8Array {
   const byEpoch = measuredByEpoch(question.kind);
   const deadline = byEpoch ? [] : [littleEndian(deadlineOnGrid(question.deadlineAt, gridSecs), 8)];
   const parts = [
