@@ -4,18 +4,18 @@
  *          `max_lamports`; check every rule of the opening with `validateOpenCampaign`, in the program's order; then
  *          build, summarise the very bytes the wallet signs, simulate, and show the whole debit (the payment, the
  *          rents, the network fee) before the wallet. `ok` only when all of it passed.
- * Version: 0.5.1 (Sprint 46: kinds 9 and 10, the cluster's stake for kind 10; the kind's accounts read in
+ * Version: 0.5.2 (Sprint 46's fix round: where kind 10's stakes come from; 0.5.1: kinds 9 and 10; the kind's accounts in
  *          ./prepare-open-reads.ts; 0.5.0, Sprint 37b: USDC and a co-creator, ./prepare-open-v1.ts, and the durable nonce;
  *          0.4.1, Sprint 25: `Tier.None` and a team key refused at the check; 0.4.0, Sprint 24: the tier, the marker)
  * Sprint:  05 (SDK); 24; 25; 37b; 46
  *
- * The opening's id is drawn here when not given and returned: the client saves it before signing and reuses
- * it on a retry (T17, A-9). A quote the price refuses (a stale SOL/USD account, say) does not stop the checks:
- * they run with no payment bound and return the program's first refusal, which may come from an earlier row.
- * A USDC opening (Sprint 37b) reads no price: its bound is the tier's exact units, the creator's USDC account is read
- * before anything is built (`funds`), and the debit's `usdc` holds the units while `total` stays the lamports. A
- * co-created opening's co-creator signs later (`nonce`: the creator's co-signing nonce, so the bytes outlive a
- * blockhash); the creator's preparation simulates it, unsigned, as any other.
+ * The id is drawn here when not given and returned: the client saves it before signing and reuses it on a retry (T17,
+ * A-9). A quote the price refuses (a stale SOL/USD account) does not stop the checks: they return the program's first
+ * refusal. A USDC opening (37b) reads no price: its bound is the tier's units, the creator's USDC account is read first
+ * (`funds`), the debit's `usdc` holds the units. A co-creator signs later (`nonce`, so the bytes outlive a blockhash).
+ * Kind 10's two stakes come from the caller (the program reads both by syscall in the epoch the transaction lands in):
+ * one `getVoteAccounts` read at the Clock's epoch, the vote account's `activatedStake` and the sum over `current` and
+ * `delinquent` [INF: what `sol_get_epoch_stake` gives; a few bps either side is the simulation's to settle].
  */
 import { compileTransaction, type TransactionSigner } from "@solana/kit";
 

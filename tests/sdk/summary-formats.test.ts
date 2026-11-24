@@ -56,6 +56,8 @@ describe("the summary of admin_set_formats", () => {
       "the pot fee cap, Brot's fee when someone is right at most 3.00% of the entries, copied by each pot at opening",
       "the grace for price and stamp records 7200 s",
       "the grace for counter and Clock records 600 s",
+      // Sprint 46's fix round (red team I4): kind 9's grace is compiled.
+      "(this build's Clock campaigns, kind 9, use the compiled 300 s, which this field does not change)",
       "PythPrice US$1000",
       "Ledger US$14000",
       "at most 6 subjects and 5 answers",

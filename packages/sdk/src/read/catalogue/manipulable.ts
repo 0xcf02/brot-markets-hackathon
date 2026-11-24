@@ -9,8 +9,8 @@
  * The specification names the sentence for a stake pool's size and a validator's stake ("Anyone with money": a
  * deposit, a delegation; questions 21, 22, 23, 52 and 75), so kinds 3, 4 and 10 carry it as section 14 words it. For
  * K1 (burning), K2 (locking LP), K5 (buying out the curve) and K7 (trading in the pool) it left the choice to the
- * catalogue; the founder chose the same sentence for all four [FD 2026-11-24: "ok para a sua recomendacao de k frases,
- * tudo A"], since in each anyone who spends money can move the number.
+ * catalogue; the founder chose the same sentence for all four [FD 2026-11-24: the recommendation for the K sentences,
+ * "all A", in translation], since in each anyone who spends money can move the number.
  */
 import { ReaderKind } from "../../idl/generated/types";
 import { MANIPULABLE, type Mover, type Words } from "./words";

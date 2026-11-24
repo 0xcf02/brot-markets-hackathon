@@ -6,8 +6,8 @@
  *          the kind's bit in `public_kinds` and its source's in `public_sources` (`SourceNotPublic`); the house opens
  *          without them. tests/sdk/contract-clock-stake.test.ts holds each to the program's source.
  * Version: 0.1.0 (`storedFormats` moved here from tx/builders/formats.ts, which re-exports it, so `read` checks openings;
- *          `pythFailureSwitchOn`, P-1's switch as the openings read it, for the fee page)
- * Sprint:  44 (lane qw: `storedFormats`); 46 (lane qw: the gate of kinds 9 and 10, the switch)
+ *          the fix round removed `pythFailureSwitchOn`, which the fee page no longer reads, FD 2026-11-24)
+ * Sprint:  44 (lane qw: `storedFormats`); 46 (lane qw: the gate of kinds 9 and 10)
  */
 import type { GlobalConfig } from "../idl/generated/accounts";
 import { getFormatsSectionDecoder, ReaderKind, SubjectSource, type FormatsSection } from "../idl/generated/types";
@@ -26,17 +26,6 @@ export function storedFormats(config: Pick<GlobalConfig, "reserved">): FormatsSe
   if (bytes.length !== FORMATS_SECTION_LEN || bytes[0] !== 1) return null;
   if (bytes.slice(FORMATS_SECTION_LEN - FORMATS_BOUNDS.reserveBytes).some((byte) => byte !== 0)) return null;
   return getFormatsSectionDecoder().decode(bytes);
-}
-
-/** The Pyth-failure switch's offset inside the section (`price_failure_house`, after the floors and the two maxima). */
-const PRICE_FAILURE_HOUSE_AT = 145;
-
-/**
- * P-1's switch as the openings read it (open_campaign/price_failure.rs `switch_of`): on only when the section is set,
- * its reserve zero, and the byte is exactly 1. The fee page says what a price campaign opened now gets (Sprint 46).
- */
-export function pythFailureSwitchOn(config: Pick<GlobalConfig, "reserved">): boolean {
-  return storedFormats(config) !== null && config.reserved[PRICE_FAILURE_HOUSE_AT] === 1;
 }
 
 /**

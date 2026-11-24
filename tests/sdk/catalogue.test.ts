@@ -126,7 +126,7 @@ describe("the question catalogue as data", () => {
     const K = R.ReaderKind;
     const all = [K.SupplyAtMost, K.DammV2LockedAtLeast, K.StakePoolTvlAtLeast, K.StakeAtLeast, K.DbcGraduated];
     expect(confirmed).toEqual([...all, K.PoolPriceAverage, K.StakeShareAtLeast]);
-    // FD 2026-11-24 ("ok para a sua recomendacao de k frases, tudo A"): K1, K2, K5 and K7 carry section 14's sentence A.
+    // FD 2026-11-24 (the K sentences, "all A"): K1, K2, K5 and K7 carry section 14's sentence A.
     for (const kind of [K.SupplyAtMost, K.DammV2LockedAtLeast, K.DbcGraduated, K.PoolPriceAverage]) {
       expect([kind, R.MANIPULABLE_KINDS[kind]?.mover]).toEqual([kind, "anyone-with-money"]);
       expect([kind, R.manipulableSentence(kind)]).toEqual([kind, R.MANIPULABLE["anyone-with-money"]]);

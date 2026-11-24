@@ -15,7 +15,7 @@
 import { Format, ReaderKind, SubjectSource, type FormatsSection } from "../idl/generated/types";
 import { formatBps } from "../read/format";
 import { EXPANSION_READERS } from "../read/formats";
-import { FORMATS_BOUNDS as B, FORMATS_READ } from "../read/questions-constants";
+import { FORMATS_BOUNDS as B, FORMATS_READ, QUESTION_CONSTANTS } from "../read/questions-constants";
 
 const REFUSED = " (outside its bound: the program refuses it, LimitOutOfRange)";
 /** The section's offsets in the instruction's data, the discriminator first (161 bytes in all). */
@@ -34,6 +34,12 @@ function bitsText(mask: number, names: Record<number, string>, known: number): s
   }
   return out.join(", ") || "none";
 }
+
+/**
+ * The fix round (red team I4): kind 9 reads no config at resolution, so its grace is the compiled default
+ * (values/clock/crossing.rs `place_read`, `COUNTER_GRACE_SECS_DEFAULT`), whatever this field holds.
+ */
+const CLOCK_GRACE = `this build's Clock campaigns, kind 9, use the compiled ${QUESTION_CONSTANTS.COUNTER_GRACE_SECS_DEFAULT} s, which this field does not change`;
 
 /** `ReaderKind`'s names by byte; `public_kinds` may hold kinds 9 to 19 only. */
 const KIND_NAMES = ReaderKind as unknown as Record<number, string>;
@@ -57,7 +63,7 @@ export function formatsText(s: FormatsSection, data: Uint8Array): string {
     `public sources (likewise): ${bitsText(s.publicSources, SubjectSource as unknown as Record<number, string>, B.knownSourceBits)}`,
     `the pot fee cap, Brot's fee when someone is right at most ${formatBps(s.feeCapBps)} of the entries, copied by each pot at opening${within(s.feeCapBps, B.feeCapBps.min, B.feeCapBps.max)}`,
     `the grace for price and stamp records ${s.priceGraceSecs} s${within(s.priceGraceSecs, B.priceGraceSecs.min, B.priceGraceSecs.max)}`,
-    `the grace for counter and Clock records ${s.counterGraceSecs} s${within(s.counterGraceSecs, B.counterGraceSecs.min, B.counterGraceSecs.max)}`,
+    `the grace for counter and Clock records ${s.counterGraceSecs} s${within(s.counterGraceSecs, B.counterGraceSecs.min, B.counterGraceSecs.max)} (${CLOCK_GRACE})`,
     `the shortest entry period a Cake accepts ${s.cakeMinEntrySecs} s${within(s.cakeMinEntrySecs, B.cakeMinSecs.min, B.cakeMinSecs.max)} and the shortest measured window ${s.cakeMinWindowSecs} s${within(s.cakeMinWindowSecs, B.cakeMinSecs.min, B.cakeMinSecs.max)}`,
     `the subject floors: ${floors.join(", ")}`,
     `at most ${s.maxSubjects} subjects${within(s.maxSubjects, B.maxSubjects.min, B.maxSubjects.max)} and ${s.maxAnswers} answers${within(s.maxAnswers, B.maxAnswers.min, B.maxAnswers.max)}`,
