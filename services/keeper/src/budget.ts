@@ -4,7 +4,8 @@
  *          the recent fees on the accounts every instruction of the batch writes, clamped between the configured floor
  *          and the lower of the configured ceiling and the kind's own, and cut so the whole fee stays under a lamport
  *          cap; and the two ComputeBudget instructions that carry them. Pure: no RPC call here.
- * Version: 0.1.3 (Sprint 37: the USDC ATA opening and the escrow release, priced as settlement; 0.1.2, Sprint 31: the
+ * Version: 0.1.4 (Sprint 47: the Cake's duties, priced as settlement; 0.1.3, Sprint 37: the USDC ATA opening and the
+ *          escrow release, priced as settlement; 0.1.2, Sprint 31: the
  *          sponsor prizes, the voucher reclaims and the house openings, priced as settlement; 0.1.1, Sprints 14 and
  *          15: the sealed fee and the re-read, priced as settlement: neither has a deadline)
  * Sprint:  07 carry-over (Sprint 06 DoD: transaction landing); 31 (keeper v5); 37 (lane s37a)
@@ -33,7 +34,13 @@ export type TaskKind =
   | "voucherReclaim"
   | "houseOpen"
   | "ataCreate"
-  | "escrowRelease";
+  | "escrowRelease"
+  | "pythPost"
+  | "cakeRecord"
+  | "cakeResolve"
+  | "poolUpdate"
+  | "cakeRelease"
+  | "priceReclaim";
 
 /**
  * Per kind: the highest priority fee it may pay (micro-lamports per compute unit). A resolve races the 60 s proof
@@ -57,6 +64,13 @@ export const KIND_FEE_CEILING: Record<TaskKind, bigint> = {
   houseOpen: 100_000n,
   ataCreate: 100_000n,
   escrowRelease: 100_000n,
+  // Sprint 47: the Cake's duties race no proof window (a price record's grace is 24 hours, a pool's its epoch).
+  pythPost: 100_000n,
+  cakeRecord: 100_000n,
+  cakeResolve: 100_000n,
+  poolUpdate: 100_000n,
+  cakeRelease: 100_000n,
+  priceReclaim: 100_000n,
 };
 
 /** The kind with the highest fee ceiling among `kinds`: a batch that mixes kinds is priced as its most urgent. */

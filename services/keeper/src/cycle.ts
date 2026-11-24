@@ -10,12 +10,16 @@
  *          Since Sprint 46 (lane qs): the prefilter reads the keeper's build (kinds 9 and 10, P-1c's wait), and the
  *          Clock duties plan first, right after the chain read and before the resolve loop (clock-duty.ts); the loop
  *          leaves the campaigns they hold alone, and reports P-1c's wait reaching its bound (`feed_wait_ended`).
- * Version: 0.5.1 (the fix round: the duties planned first, red team M1; 0.5.0, Sprint 46: the build and the Clock
- *          duties; 0.4.0, Sprint 43: the pool-price windows; 0.3.0, Sprints 14 and 15: the stage-1 re-read)
- * Sprint:  06 (server and primary keeper); 07 carry-over; 14 and 15 (lane L14K); 43; 46
+ *          Since Sprint 47 (lane qs): after the resolve loop, kind 19's Cake duties and their hourly scan (cake-duty.ts,
+ *          cake-scan.ts).
+ * Version: 0.6.0 (Sprint 47: the Cake duties; 0.5.1, the fix round: the duties planned first, red team M1; 0.5.0,
+ *          Sprint 46: the build and the Clock duties; 0.4.0, Sprint 43: the pool-price windows; 0.3.0, Sprints 14, 15)
+ * Sprint:  06 (server and primary keeper); 07 carry-over; 14 and 15 (lane L14K); 43; 46; 47
  */
 import { Status, type Cluster } from "@brot/sdk/read";
 
+import { cakeDuties, type CakeDutyDeps, type CakeReport } from "./cake-duty";
+import { cakeScan, type ScanReport } from "./cake-scan";
 import type { ChainWatch } from "./chain-watch";
 import type { ClockDuties } from "./clock-duty";
 import { contestTask, type ContestDeps, type ContestReport } from "./contest";
@@ -42,6 +46,8 @@ export type CycleContext = {
   build?: Cluster;
   /** Sprint 46: the Clock duties of kinds 9 and 10; absent: only the cycle resolves them, up to a cycle late. */
   clock?: ClockDuties | null;
+  /** Sprint 47: kind 19's Cake duties (records, pools, resolution) and their hourly scan; absent: none. */
+  cake?: CakeDutyDeps | null;
 };
 
 export type CycleReport = {
@@ -64,6 +70,8 @@ export type CycleReport = {
   pyth: PythReport | { error: string } | null;
   /** Sprint 43: the windows tracked and closed this cycle. */
   pool: { landed: number; failed: number } | { error: string } | null;
+  /** Sprint 47: the Cake duties' work this cycle, and the hourly scan's when it ran. */
+  cake?: { duties: CakeReport; scan: ScanReport } | { error: string } | null;
   readBatches: number;
   alerts: number;
 };
@@ -139,6 +147,7 @@ export async function runCycle(ctx: CycleContext, dryRun: boolean): Promise<Cycl
   }
   const held = new Set(ctx.clock?.armed() ?? []);
   const { counts, attempts, skipped } = await resolveOpen(ctx, landing, view, held);
+  const cake = ctx.cake ? await cakeReport(ctx.cake, landing, view) : null;
   const contest = await contestReport(ctx, landing, view);
   const settle = await settleTask({ ...ctx.settle, landing }, view);
   const pyth = await pythReport(ctx, landing);
@@ -162,6 +171,7 @@ export async function runCycle(ctx: CycleContext, dryRun: boolean): Promise<Cycl
     contest,
     pyth,
     pool,
+    cake,
     readBatches: view.batches,
     alerts,
   };
@@ -171,6 +181,15 @@ async function contestReport(ctx: CycleContext, landing: LandingContext, view: C
   if (!ctx.contest) return null;
   try {
     return await contestTask(ctx.contest, landing, view, ctx.settle.enabled);
+  } catch (error) {
+    return { error: errorText(error) };
+  }
+}
+
+async function cakeReport(deps: CakeDutyDeps, landing: LandingContext, view: ChainView): Promise<CycleReport["cake"]> {
+  try {
+    const duties = await cakeDuties(deps, landing, view);
+    return { duties, scan: await cakeScan(deps.memory, landing, view, (deps.nowMs ?? Date.now)(), deps.log) };
   } catch (error) {
     return { error: errorText(error) };
   }

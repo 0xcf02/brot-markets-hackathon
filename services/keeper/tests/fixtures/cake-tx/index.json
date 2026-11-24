@@ -1,0 +1,22 @@
+{
+  "capturedAt": "2026-11-24T09:45:15.375Z",
+  "cluster": "devnet",
+  "rpcOrigin": "https://api.devnet.solana.com",
+  "encodedVaa": "3Ls1bg6YafMapNLwZMmNn63sEAiwWYjskJqyaddMsBTZ",
+  "pool": "azFVdHtAJN8BX3sbGAYkXvtdjdrT5U6rj9rovvUFos9",
+  "validatorList": "aEP3DRe8ssFXDFokXiNMo4UXLhpL7LEPVbneUsfqeaJ",
+  "signatures": {
+    "vaaPost": "CZeYRjwwKNrLApGSLJwu13iaJ55eYBt1XGE33iyWtmh6pvrwQYX5hLzorDkUswcaz19xfgCNn3x7zht977YZG4C",
+    "close": "3i9SKPMno89BuGeZedsR8Tyhsx2EWJdUpSQ8sGYB2RLiuTRZXpAKPYH7ujBAp5pgNL72vcAJNDPfyGHBK4Bweaw4",
+    "poolList": "2zH3ghwjTSAGx6scWMk9SrUxCF2ZUq4AXNyK5zEA6BaLHqtR9jGcPHvfg61F8BfoBoCW5zFGwnEceDakgTUtGuwQ",
+    "poolBalance": "4f98JStyXsHroi7cXuPuAgmnH23qcuRqk2WYKhi2cnrzvxq8p2xegzsFNuurgbA7CELCKU3QmDmQfgs4FcHvmwCA"
+  },
+  "sha256": {
+    "vaa-post.json": "19a1054e19d49e7a59d444df83d17e8c51deed84d876e3ece1c40de3b54846f0",
+    "close.json": "45cb54fec75b15ae9795bc4a0109c2bbb45b6566b7d331ce8c8b74a1e6f72be0",
+    "pool-list.json": "b2297a105f0ee723636d05663de1ae7d2cb35ca67af350515baf406a64ddc0d1",
+    "pool-balance.json": "fcf0c17d60566f839cc052f2156f2f77909f7b0c1ff68505052874603ca111b5",
+    "pool.json": "1d50609175e7aa0e7b7edb1844fa18318c19cb7ceb891ed99e7d24c6009023de",
+    "validator-list.json": "c41fd0245d7cc00b0dc37f201bbbb801f52731346b7a695c77baa53729e9625b"
+  }
+}

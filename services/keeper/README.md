@@ -73,6 +73,47 @@ devnet until Ronaldo switches each on.
   program decides and the keeper raises `feed_wait_ended`. The standby's watcher keeps the proof window's YES and then
   leaves such a campaign to the cycle.
 
+## Kind 19, the Cake (Sprint 47, lane qs)
+
+Kind 19 (`CakeAnswer`: over or under, and duels, on today's YES/NO pot) resolves from its Cake, which the keeper fills
+(QUESTION-FORMATS-SPEC 1.0.3 section 3.4). Off with `KEEPER_CAKE=off`; the program's switch keeps kind 19 off anyway.
+
+- **Price records** (`src/cake-price.ts`): 5 s after a moment (the opening's minute for a baseline, the deadline for a
+  measure) the keeper asks Pyth's service for the first update at or after it, for every feed due there in one request;
+  posts the VAA and verifies it (Wormhole's encoded VAA, one transaction), then each subject's update with its
+  `cake_record` in one transaction, then closes the VAA. A proof published more than 60 s after the moment is still
+  recorded: the Cake marks it and voids `StaleFeed`. The layouts are held to a devnet poster's transactions
+  (`tests/fixtures/cake-tx/`, `scripts/capture-cake-tx.ts`, read-only).
+- **Pools** (`src/cake-pool-duty.ts`): from E0 − 1 to E1 the keeper reads each pool once an epoch and runs its
+  permissionless update when nobody has 1,000 slots into the epoch; in E0 and E1 it records the pool's value once the
+  update ran. The update is the keeper's own fee-paid transaction: no new key.
+- **Resolution**: once the program would decide the Cake, `cake_resolve` and `resolve_campaign` in one transaction.
+- **Release and reclaim** (`src/cake-scan.ts`, hourly, and only while kind 19 exists): Cakes nobody holds are
+  released to their payer; the price accounts the keeper posted are kept while a campaign open, in review or contested
+  may re-prove with them (stage 1, `src/contest.ts`), then reclaimed.
+- **Alerts**: `cake_grace_ending`, `cake_backstop_near`, `cake_feed_unfetchable`, `cake_pool_update_failed` (runbooks
+  in `deploy/vps/runbooks/`).
+- **Setting**: `KEEPER_HERMES_API_KEY_FILE` (a credential file holding Pyth's service key; never the environment file
+  or a log) and `KEEPER_HERMES_URL` (default `https://pyth.dourolabs.app/hermes`). No key: no price record, one alert.
+
+**The published record script** (no record button, no relay [FD 2026-11-18]): anyone with their own Pyth service key
+records a Cake's due records with `HERMES_API_KEY=<key> bun services/keeper/scripts/cake-record.ts --campaign <address>
+[--keypair <wallet.json>] [--rpc <url>] [--send]`. It simulates unless `--send`, and never prints the key.
+
+**Checking Hermes' history** (section 19, [AC]; not measured: it needs a key). The price grace lets a record come 24
+hours late only if the service still serves the first update at or after a moment a day old. With a key, outside the
+repository and with the key never pasted into a file or a log:
+
+    T=$(( $(date +%s) - 86400 - 3600 ))   # 25 hours ago
+    curl -s -H "Authorization: Bearer $HERMES_API_KEY" \
+      "https://pyth.dourolabs.app/hermes/v2/updates/price/$T?ids[]=ef0d8b6fda2ceba41da15d4095d1da392a0d2f8ed0c6c7bc0f4cfac8c280b56d&parsed=true" \
+      | jq '.parsed[0].price.publish_time, .parsed[0].metadata.prev_publish_time, (.binary.data[0] | length)'
+
+It passes when the answer is 200 with a `publish_time` at or just after `T` (within a few seconds), a
+`prev_publish_time` before `T`, and a non-empty binary update; repeat at 24, 26 and 48 hours, and for each feed a Cake
+may name on devnet. A 404 or an update far from `T` means the service keeps less: the grace must then shrink, which is
+the founder's decision.
+
 ## USDC (Sprint 37, behind the switch)
 
 The USDC switch is off in every build that ships: these paths run only for a campaign or voucher whose `currency` is

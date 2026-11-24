@@ -12,7 +12,9 @@
  *          memory (usdc-state.ts) and, with KEEPER_INDEXER_URL, reads the indexer's owed escrows at start and hourly.
  *          Since Sprint 46, both RPCs are watched for events the build does not know (event-watch.ts), and the cycle
  *          resolves kinds 9 and 10 on time (clock-duty.ts) and waits out P-1c's closed hours (feed-wait.ts).
- * Version: 0.7.0 (Sprint 46: unknown events, the Clock's duties; 0.6.0, Sprint 37: USDC; 0.5.1, Sprint 33: the
+ *          Since Sprint 47, kind 19's Cake duties (cake-setup.ts), with Pyth's service key from its credential file.
+ * Version: 0.8.0 (Sprint 47: the Cake duties; 0.7.0, Sprint 46: unknown events, the Clock's duties; 0.6.0, Sprint 37:
+ *          USDC; 0.5.1, Sprint 33: the
  *          schedule in the watch; 0.5.0, Sprint 31: keeper v5; 0.4.1, Sprint 16: `settle_invariant`; 14 and 15)
  * Sprint:  07 (standby keeper and watchdog); 31 (keeper v5); 37 (lane s37a); 46 (lane qs)
  *
@@ -22,6 +24,7 @@
 import { configAddress, decodeGlobalConfig, fetchRaw, readChainTime, rpcFor } from "@brot/sdk/read";
 
 import { createAlerter } from "./alert";
+import { cakeSetup } from "./cake-setup";
 import { Backoff, DailyClock } from "./backoff";
 import { createChainWatch } from "./chain-watch";
 import { createClockDuties, DUTY_HORIZON_MS } from "./clock-duty";
@@ -79,6 +82,9 @@ const state: KeeperState = {
   settle: ops.settle ? "on" : "off",
 };
 const landing = { rpc, payer, fees: ops.fees, batchMax: ops.batchMax };
+// Sprint 47: kind 19's Cake duties; KEEPER_CAKE=off turns them off (the program's switch keeps kind 19 off anyway).
+const landingNow = () => ({ ...landing, dryRun: config.dryRun || !allowed() });
+const cake = cakeSetup({ rpc, payer, alerter, log, landingFor: landingNow });
 const cycle: CycleContext = {
   landing,
   settle: {
@@ -94,9 +100,10 @@ const cycle: CycleContext = {
   watch: createChainWatch(alerter, ops.thresholds, ops.idle, Date.now, scheduledFrom(config.houseSchedulePath)),
   pyth: createPythWatch(config.cluster, alerter),
   // Sprint 14: the stage-1 re-read, simulated through RPC B first; a keeper without RPC B re-reads nothing.
-  contest: rpcB ? { rpcB, alerter, waits: new Map() } : null,
+  contest: rpcB ? { rpcB, alerter, waits: new Map(), cakeProofs: cake.cakeProofs } : null,
   // Sprint 43: the pool-price windows; it acts only on campaigns of that kind, so it stays on unless said off.
   pool: process.env.KEEPER_POOL === "off" ? null : newPoolMemory(),
+  cake: process.env.KEEPER_CAKE === "off" ? null : cake.duty,
 };
 
 const restart =
@@ -119,6 +126,7 @@ log("start", {
   restartEndpoint: restart !== undefined,
   secondRead: rpcB !== null,
   secondReadOrigin: config.rpcUrlB ? new URL(config.rpcUrlB).origin : null,
+  hermesOrigin: cake.hermesOrigin,
 });
 
 const standby =
