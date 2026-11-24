@@ -5,7 +5,8 @@
  *          step with the real component, still says the prepared question (SOL first), shows the signed bytes' summary
  *          and the rule to reject anything else, and no longer renders the form; the bytes landed in LiteSVM back the
  *          review's first answer with YES; `sameQuestion`, which "Sign in wallet" checks, tells an edit or a boundary
- *          from the prepared question; and while preparing, the form is inert. Needs the SBF build (the devnet one).
+ *          from the prepared question; while preparing, the form is inert; the timing step has Back and Try again, and
+ *          stays on screen when a refresh closes the box mid-step. Needs the SBF build (the devnet one).
  *          Filter: `bun test tests/ -t "kind 19's review signs what it shows"`.
  * Version: 0.1.0
  * Sprint:  48 (lane qw, the fix round)
@@ -16,6 +17,7 @@ import { createSolanaRpc, signTransactionMessageWithSigners } from "@solana/kit"
 import * as R from "@brot/sdk/read";
 import { prepareCakeOpening } from "@brot/sdk/tx";
 
+import { CAKE_OPEN } from "../../app/features/cake-open/copy";
 import { sameQuestion } from "../../app/features/cake-open/flow";
 import { FIRST_DRAFT, questionOf, SHAPES } from "../../app/features/cake-open/question";
 import { shapesOpen } from "../../app/features/cake-open/reads";
@@ -104,5 +106,12 @@ describe("kind 19's review signs what it shows", () => {
     // While preparing, the form is inert.
     box = { ...box, flow: { step: "preparing" } };
     expect(render()).toMatch(/<div[^>]*\binert\b[^>]*data-testid="cake-open-form"/);
+    // The timing step has its way out (item 4), and a refresh that closes the box mid-step keeps the step (L8).
+    box = { ...box, open: false, flow: { step: "timing" } };
+    const timing = render();
+    expect(timing).toContain('data-testid="cake-open-timing"');
+    for (const word of [CAKE_OPEN.timing[0], CAKE_OPEN.back, CAKE_OPEN.tryAgain]) expect(text(timing)).toContain(word);
+    box = { ...box, flow: { step: "idle" } };
+    expect(render()).toBe("");
   });
 });
