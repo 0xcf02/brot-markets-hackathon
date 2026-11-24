@@ -68,6 +68,10 @@ describe("recheck's kind 19 arm", () => {
       const r = recheckCake(voided(reason), base, cake, yes);
       expect([R.VoidReason[reason], r.consistent, r.matches]).toEqual([R.VoidReason[reason], null, null]);
       expect(r.note).toContain("by a signer, not by the Cake: the Cake gives its first answer");
+      // Sprint 48's fix round (red team L6): with no Cake read, nothing was checked, and the note says so.
+      const none = recheckCake(voided(reason), base, cake, null);
+      expect([none.consistent, none.note.includes("by a signer")]).toEqual([null, false]);
+      expect(none.note).toContain(`voided (${R.VoidReason[reason]}): not checked, no Cake reads here`);
     }
   });
 

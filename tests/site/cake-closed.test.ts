@@ -6,17 +6,19 @@
  *          "Above" and "Below", each sentence from the live page's templates (prices, a rate or size duel, a line in bps
  *          or in lamports, by epoch); a null or absent field gives `null`, so the page keeps the neutral pair and "A
  *          two-answer question"; the closed page's result word by those names; `closedWinCampaignOf` by `house_demo`,
- *          with Sprint 47's [PROP] only when the flag is absent. Needs no binary. Filter:
- *          `bun test tests/ -t "a closed kind 19 campaign"`.
- * Version: 0.1.0
- * Sprint:  48 (lane qw, second pass)
+ *          with Sprint 47's [PROP] only when the flag is absent. Sprint 48's fix round: an unknown flag (null) hidden on
+ *          a House opening; the kind named by its format; the item's own route only; a group past 1 or an unknown unit
+ *          names nothing; a rate's void sentence. Needs no binary.
+ *          Filter: `bun test tests/ -t "a closed kind 19 campaign"`.
+ * Version: 0.1.1 (Sprint 48's fix round)
+ * Sprint:  48 (lane qw, second pass; the fix round)
  */
 import { describe, expect, test } from "bun:test";
 
 import { CakeRouteSchema, ClosedCampaignSchema, type CakeRoute } from "@brot/sdk/schemas";
 
 import { closedCakeOf, routeAnswers, routeFits, routeSentence } from "../../app/features/cake/route-names";
-import { CAKE_COPY } from "../../app/features/cake/copy";
+import { CAKE_COPY, cakeRule } from "../../app/features/cake/copy";
 import { closedFacts } from "../../app/features/campaign-page/closed-view";
 import { ISLAND_FIRST } from "../../app/features/campaigns/closed-fixtures";
 import { closedWinCampaignOf } from "../../app/features/victory/present";
@@ -142,5 +144,9 @@ describe("a closed kind 19 campaign", () => {
       ...{ order_desc: false, line: { value: "250", unit: "percent" }, epochs: { start: "700", end: "702" } },
     });
     expect([odd.line?.unit, routeSentence(odd)]).toEqual(["percent", null]);
+    // A rate question voids on a pool with no tokens at the start (decision 18: only the end decides as -100%).
+    const epochs = { from: 700n, to: 702n };
+    expect(cakeRule({ source: "rate", epochs })).toContain("in its epoch, or a pool has no tokens at the start, the");
+    expect(cakeRule({ source: "size", epochs })).not.toContain("no tokens");
   });
 });
