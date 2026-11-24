@@ -87,10 +87,11 @@ describe("the standby's second read of kind 19, through the SDK's arm", () => {
   });
 
   test("a recorded Void(ExponentChanged) with no Cake read, still in review: a mismatch, the arm null or false", async () => {
+    // The SDK's arm answers false here since its narrowing (a finding only the Cake records); null was its answer before.
     const today = noCake(said(Outcome.Void, VoidReason.ExponentChanged));
-    expect(today.consistent).toBeNull();
-    const narrowed = { ...today, consistent: false } as Recheck;
-    for (const r of [today, narrowed]) {
+    expect(today.consistent).toBe(false);
+    const before = { ...today, consistent: null } as Recheck;
+    for (const r of [today, before]) {
       expect(await check(r)).toMatchObject({ match: false });
       const run = await pass(async () => r);
       expect([run.tally.mismatches, run.alerts, run.done]).toEqual([1, ["second_read_mismatch"], [KEY(1)]]);

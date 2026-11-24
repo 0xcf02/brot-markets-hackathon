@@ -28,9 +28,9 @@ beforeAll(async () => {
 const text = (html: string) => html.replace(/<[^>]+>/g, "").replace(/&#x27;/g, "'");
 
 const OUTSIDE =
-  "Brot keeps the opening fee when the cause was outside Brot: an account that can no longer be read, or a void the team records as an outside cause. The exception is a price campaign opened while the Pyth-failure rule is on: if its price feed stops updating or can no longer be read, everything comes back, the opening fee included.";
+  "Brot keeps the opening fee when the void was not a technical failure: an account that can no longer be read, or a void the team records as an outside cause. The exception is a price campaign opened while the Pyth-failure rule is on: if its price feed stops updating or can no longer be read, everything comes back, the opening fee included.";
 const HOUSE =
-  "The opening fee comes back too when Brot's service missed a reading, or when the team records a void as a failure of Brot's.";
+  "The opening fee comes back too when a reading was missed through a technical failure, or when the team records a void as a technical failure.";
 
 describe("the fee page's void lines", () => {
   test("the founder's two sentences, exactly, in English only", () => {

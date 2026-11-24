@@ -88,7 +88,7 @@ describe("fee truth: the pages say what the program does", () => {
   });
 
   test("a no-entry void follows its cause (F-02); no sentence keeps the opening fee whatever the cause", () => {
-    expect(FEES.voidEmpty).toContain("the opening fee comes back when the void was Brot's");
+    expect(FEES.voidEmpty).toContain("the opening fee comes back when the void was a technical failure");
     expect(FEES.voidEmpty).toContain("Brot keeps it when the creator cancels");
     const every = JSON.stringify({ FEES: { ...FEES }, STATES: { ...STATES } });
     expect(every).not.toMatch(/whatever the cause|whenever nobody enters|with no creator share/);

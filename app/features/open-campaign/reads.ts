@@ -44,6 +44,7 @@ import {
 
 import { SITE_CLUSTER } from "@/lib/config";
 
+import { publishConfig } from "./config-feed";
 import type { OpenKindName } from "./kind-name";
 import type { PoolAccountsRead } from "./pool-check";
 
@@ -106,8 +107,10 @@ export async function readWorld(rpc: SolanaRpc): Promise<BoxWorld> {
     rents,
   ]);
   const [config, solUsd, ...feedAccounts] = accounts;
+  const decoded = config ? decodeGlobalConfig(config) : null;
+  publishConfig(decoded); // Sprint 48: kind 19's box reads the config from here (config-feed.ts)
   return {
-    config: config ? decodeGlobalConfig(config) : null,
+    config: decoded,
     clock,
     epochSchedule,
     solUsd,

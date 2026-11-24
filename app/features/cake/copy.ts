@@ -5,10 +5,12 @@
  *          for what section 14 leaves to the page: the kind's name, a pool question's sentence, its rules in full and in
  *          one line, the Cake's line, a void's lines, the entry close by epoch, and the cancel line. English only (FD
  *          2026-11-24). Shown only on a kind 19 campaign, which the program opens only while bit 19 is on.
- * Version: 0.2.0 (the fix round: rules and sentences by source, pools by epoch, who wins in one line, records' words)
- * Sprint:  47 (lane qw: the Cake and kind 19)
+ * Version: 0.3.0 (Sprint 48's fix round: the kind named by its format [FD 2026-11-24], "Head to head" and "Above or
+ *          below", "A two-answer question" where the format is unknown [ORCH 2026-11-24]; a rate's empty pool at the
+ *          start in the void sentence; 0.2.0, the fix round: rules and sentences by source, pools by epoch)
+ * Sprint:  47 (lane qw: the Cake and kind 19); 48
  */
-import { FORMAT_TEMPLATES, SITE_WORDS, VoidReason } from "@brot/sdk/read";
+import { Format, FORMAT_TEMPLATES, SITE_WORDS, VoidReason } from "@brot/sdk/read";
 
 /** A pool question's period: "from epoch E0 to epoch E1". */
 const epochs = (e: Epochs) => `from epoch ${e.from} to epoch ${e.to}`;
@@ -22,9 +24,19 @@ export type Epochs = { from: bigint; to: bigint };
 export type CakeSource = "price" | "rate" | "size";
 
 export const CAKE_COPY = {
-  /** [PROP] The kind's name on its chip and tile (alternatives in the session log). */
-  kind: "Two answers",
-  kindLong: "Two answers, read from a Cake",
+  /**
+   * The kind's name on its chip and tile, by the Cake's format [FD 2026-11-24: "ok para head to head e above or
+   * below"]: a duel (F3) "Head to head", a line (F2) "Above or below"; where the format is unknown (a list without a
+   * Cake route), "A two-answer question" [ORCH 2026-11-24].
+   */
+  kind: "A two-answer question",
+  kindOf: (format: number | string | null | undefined): string =>
+    format === Format.Duel || format === "Duel"
+      ? "Head to head"
+      : format === Format.OverUnder || format === "OverUnder"
+        ? "Above or below"
+        : "A two-answer question",
+  kindLong: "A two-answer question, read from a Cake",
   tile: "2",
   /** [PROP] A Cake the site cannot read names its answers neutrally, never YES and NO. */
   neutral: { yes: "First answer", no: "Second answer" },
@@ -107,7 +119,7 @@ const endsOf = (a: CakeTerms) =>
     : "The start is each price at the opening's minute and the end at the deadline, both recorded in the Cake.";
 const voidOf = (a: CakeTerms) =>
   a.epochs
-    ? "If a value is not recorded in its epoch, the campaign is voided and every entry comes back."
+    ? `If a value is not recorded in its epoch${a.source === "rate" ? ", or a pool has no tokens at the start" : ""}, the campaign is voided and every entry comes back.`
     : "If a value is not recorded in time, or a price feed changes its scale, the campaign is voided and every entry comes back.";
 
 /** [PROP] Who wins, by format and source: the first clause of the rule and the whole of the one-line rule. */

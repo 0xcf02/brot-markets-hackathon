@@ -4,9 +4,11 @@
  *          change in % from the opening to a date; 54, BONK against WIF, not offered on devnet [FD 2026-11-24]; 55, two
  *          devnet stake pools' yield, with the manipulable sentence by rule (a donation to a pool's reserve moves it).
  *          The devnet build reads kind 19 since Sprint 47, so 53 and 55 are built in; the config's `kinds_enabled`
- *          keeps them closed (`rowsOpenOnDevnet`) until bit 19 is on.
- * Version: 0.1.0
- * Sprint:  47 (lane qw)
+ *          keeps them closed (`rowsOpenOnDevnet`) until bit 19 is on. Sprint 48: 137, F2 on one devnet stake pool's SOL
+ *          per token from epoch E0 to epoch E1, Above or Below a line in % (the inventory's row 137, not a census
+ *          question; spec section 6.2's yield line), with the same manipulable sentence.
+ * Version: 0.2.0 (Sprint 48: row 137, F2)
+ * Sprint:  47 (lane qw); 48
  *
  * A two-answer question's opening is a Cake plus a kind 19 campaign; who can move its number is the Cake's source's,
  * not the kind's, so these rows carry their own manipulable flag (a price is not cheap; a pool's yield is, section
@@ -95,4 +97,25 @@ export const CAKE_ROWS: readonly CatalogueRow[] = [
       "stake pool A contra B, pelo SOL por token",
     ],
   }),
+  // Sprint 48: F2 on one pool's yield, its line in % of the change (section 6.2); a donation to the reserve moves it.
+  {
+    ...cakeRow(137, "D", ["VSP", "S2"], Unit.LamportsPerToken, true, {
+      en: [
+        "A devnet stake pool's SOL per token, from epoch E0 to epoch E1: Above or Below N%",
+        "JitoSOL's SOL per token, from epoch 1098 to epoch 1100: Above or Below +0.05%?",
+        "a stake pool's SOL per token against a line",
+      ],
+      pt: [
+        "O SOL por token de uma stake pool da devnet, da época E0 à época E1: acima ou abaixo de N%",
+        "O SOL por token da JitoSOL, da época 1098 à época 1100: acima ou abaixo de +0,05%?",
+        "o SOL por token de uma stake pool contra uma linha",
+      ],
+    }),
+    format: "F2",
+    template: F.F2,
+    words: {
+      en: ["above", "below", "line", "stake", "pool", "SOL per token", "epoch", "change", "percent"],
+      pt: ["acima", "abaixo", "linha", "stake", "pool", "SOL por token", "época", "variação", "porcentagem"],
+    },
+  },
 ];

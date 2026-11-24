@@ -103,7 +103,7 @@ export function CampaignCard(props: {
       <div className="card-top">
         <KindTileOf card={card} />
         <div className="card-kind">
-          <b>{kindLabel(card)}</b>
+          <b>{props.reading?.cake?.kindName ?? kindLabel(card)}</b>
           {card.token ? (
             <TokenLabel token={card.token} />
           ) : (
