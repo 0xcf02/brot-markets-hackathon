@@ -7,11 +7,11 @@
  *          the pending work, `open_campaigns` against `max_open_campaigns`, the SOL in the vaults and the keeper's
  *          balance. A failure on one campaign is logged and does not stop the others. The backoff, the daily claim
  *          clock and the watches' memory live in the context main.ts builds; the chain is re-read every cycle.
- *          Since Sprint 46 (lane qs): the prefilter reads the keeper's build (kinds 9 and 10, P-1c's wait), and after
- *          the resolve task the Clock duties arm a timer for each kind 9 or 10 campaign the program decides before
- *          the next cycle (clock-duty.ts), through the same landing (its dry run and send gate).
- * Version: 0.5.0 (Sprint 46: the build and the Clock duties; 0.4.0, Sprint 43: the pool-price windows tracked and
- *          closed; 0.3.0, Sprints 14 and 15: the stage-1 re-read; the lapse and the sealed fees through the settlement)
+ *          Since Sprint 46 (lane qs): the prefilter reads the keeper's build (kinds 9 and 10, P-1c's wait), and the
+ *          Clock duties plan first, right after the chain read and before the resolve loop (clock-duty.ts); the loop
+ *          leaves the campaigns they hold alone, and reports P-1c's wait reaching its bound (`feed_wait_ended`).
+ * Version: 0.5.1 (the fix round: the duties planned first, red team M1; 0.5.0, Sprint 46: the build and the Clock
+ *          duties; 0.4.0, Sprint 43: the pool-price windows; 0.3.0, Sprints 14 and 15: the stage-1 re-read)
  * Sprint:  06 (server and primary keeper); 07 carry-over; 14 and 15 (lane L14K); 43; 46
  */
 import { Status, type Cluster } from "@brot/sdk/read";
@@ -70,13 +70,16 @@ export type CycleReport = {
 
 const ACTIONS: readonly Attempt[] = ["resolved", "wouldResolve", "refused", "failed"];
 
-async function resolveOpen(landing: LandingContext, view: ChainView, build: Cluster) {
+/** The resolve loop; `held` are the campaigns the Clock duties hold, left to them. */
+async function resolveOpen(ctx: CycleContext, landing: LandingContext, view: ChainView, held: ReadonlySet<string>) {
   const counts: Record<Attempt, number> = { resolved: 0, wouldResolve: 0, notYet: 0, refused: 0, failed: 0 };
   const attempts: AttemptResult[] = [];
   let skipped = 0;
   for (const open of view.campaigns.filter((item) => item.campaign.status === Status.Open)) {
     const metric = view.metrics.get(open.campaign.metricAccount) ?? null;
-    if (!worthSimulating(open.campaign, metric, view.chain, build).simulate) {
+    const verdict = worthSimulating(open.campaign, metric, view.chain, ctx.build ?? "devnet");
+    if (verdict.feedWaitEnded) ctx.settle.alerter?.alert("feed_wait_ended", open.address, { why: verdict.why });
+    if (!verdict.simulate || held.has(open.address)) {
       skipped++;
       continue;
     }
@@ -127,13 +130,15 @@ export async function runCycle(ctx: CycleContext, dryRun: boolean): Promise<Cycl
   const started = Date.now();
   const landing: LandingContext = { ...ctx.landing, dryRun };
   const view = await readChainView(landing.rpc, landing.payer.address);
-  const { counts, attempts, skipped } = await resolveOpen(landing, view, ctx.build ?? "devnet");
   if (ctx.clock) {
+    // The duties plan first: a long resolve loop never delays an armed moment (red team M1).
     const open = view.campaigns.filter((item) => item.campaign.status === Status.Open);
     await ctx.clock.plan(open, view.chain, view.chainReadAt ?? started).catch((error: unknown) => {
       log("clock-duty-error", { detail: errorText(error) });
     });
   }
+  const held = new Set(ctx.clock?.armed() ?? []);
+  const { counts, attempts, skipped } = await resolveOpen(ctx, landing, view, held);
   const contest = await contestReport(ctx, landing, view);
   const settle = await settleTask({ ...ctx.settle, landing }, view);
   const pyth = await pythReport(ctx, landing);

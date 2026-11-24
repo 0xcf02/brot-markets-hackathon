@@ -2,19 +2,21 @@
  * Purpose: unknown events (QUESTION-FORMATS-SPEC 1.0.2 sections 9 and 18, item 10; Sprint 46, lane qs): the shared
  *          reader (src/unknown-events.ts) names an event its cluster does not know (a discriminator no list has, a
  *          known one at a size the SDK does not know, one past the size bound, a devnet event on mainnet) and keeps
- *          the rest; a failed transaction carries none; a known event with an enum value no variant names is a hard
- *          error. The keeper's watch (src/event-watch.ts) alerts once and hands the answer back unchanged, so the next
- *          known event is read: the second read's search finds its `CampaignResolved` past an unknown one.
- * Version: 0.1.0
+ *          the rest; a failed transaction carries none; a known event with an enum value no variant names is named
+ *          `undecodable` with its conventional campaign and seq, its transaction's other events read (the fix round,
+ *          red team H2), and the convention holds for every campaign event the SDK lists. The keeper's watch
+ *          (src/event-watch.ts) alerts once and hands the answer back unchanged, so the next known event is read: the
+ *          second read's search finds its `CampaignResolved` past an unknown one.
+ * Version: 0.2.0 (the fix round: the undecodable named; the convention)
  * Sprint:  46 (lane qs)
  */
 import { describe, expect, test } from "bun:test";
-import { getBase58Encoder, type Address } from "@solana/kit";
+import { getAddressEncoder, getBase58Encoder, type Address } from "@solana/kit";
 import { EVENTS, searchResolvedEvent, type SolanaRpc } from "@brot/sdk/read";
 
 import { createAlerter } from "../src/alert";
 import { keeperBuild, watchEvents } from "../src/event-watch";
-import { readEvents, unknownDetail, unknownKey, type UnknownEvent } from "../src/unknown-events";
+import { OFF_CONVENTION, readEvents, unknownDetail, unknownKey, type UnknownEvent } from "../src/unknown-events";
 import { AT, knownEvent, landedTx, rawEvent, resolvedData, SIGNATURE, simulatedInner } from "./kit/events";
 
 const C = AT(2);
@@ -49,14 +51,43 @@ describe("the shared reader of unknown events", () => {
   });
 
   test("a failed transaction carries no event, known or not (the decoder's rule 1)", () => {
-    expect(readEvents(landedTx("c", [UNKNOWN, RESOLVED], true), "devnet")).toEqual({ events: [], unknown: [] });
+    expect(readEvents(landedTx("c", [UNKNOWN, RESOLVED], true), "devnet")).toEqual({
+      ...{ events: [], unknown: [], undecodable: [] },
+    });
   });
 
-  test("a known event with an enum value no variant names is a hard error, never a skip or a guess", () => {
+  test("a known event with an enum value no variant names is named undecodable, never guessed; the rest is read", () => {
     const bytes = new Uint8Array(getBase58Encoder().encode(RESOLVED));
     bytes[2 + 40] = 99; // the payload's `kind` byte, after the campaign (32) and `seq` (8)
     const bad = rawEvent(bytes[1]!, [...bytes.slice(2)]);
-    expect(() => readEvents(landedTx("d", [bad]), "devnet")).toThrow();
+    const read = readEvents(landedTx("d", [bad, RESOLVED]), "devnet");
+    expect(read.events.map((e) => [e.name, e.key.innerIndex])).toEqual([["CampaignResolved", 1]]);
+    expect(read.unknown).toEqual([]);
+    expect(read.undecodable.map((u) => [u.innerIndex, u.why, u.campaign, u.seq])).toEqual([[0, "undecodable", C, 3n]]);
+    expect(unknownDetail(read.undecodable[0]!, "devnet")).toMatchObject({ campaign: C, seq: "3" });
+  });
+
+  test("every campaign event the SDK lists opens with its campaign, then its seq: the place the candidates read", () => {
+    const campaign = AT(7);
+    const seq = new Uint8Array(8);
+    new DataView(seq.buffer).setBigUint64(0, 41n, true);
+    const head = [...getAddressEncoder().encode(campaign as Address), ...seq];
+    const [checked, off] = [[] as string[], [] as string[]];
+    for (const e of EVENTS) {
+      const size = "fixedSize" in e.decoder ? (e.decoder.fixedSize as number) : 400;
+      const bytes = new Uint8Array([...head, ...new Array(Math.max(0, size - 40)).fill(0)]);
+      const data = e.decoder.decode(bytes) as Record<string, unknown>;
+      const keys = Object.keys(data);
+      if (!keys.includes("campaign")) continue;
+      const holds = keys[0] === "campaign" && keys[1] === "seq" && String(data["campaign"]) === campaign;
+      (holds && data["seq"] === 41n ? checked : off).push(e.name);
+    }
+    expect(checked.length).toBeGreaterThan(20);
+    expect(off).toEqual([...OFF_CONVENTION]);
+    // The exception's candidates are never read: its first bytes are the pool window, not the campaign.
+    const closed = EVENTS.find((e) => e.name === "PoolWindowClosed")!;
+    const grown = rawEvent(closed.discriminator, new Array(closed.decoder.fixedSize + 8).fill(1));
+    expect(readEvents(landedTx("w", [grown]), "devnet").unknown[0]).toMatchObject({ campaign: null, seq: null });
   });
 
   test("the alert's key is one per kind of unknown event, and its detail names no byte of it", () => {

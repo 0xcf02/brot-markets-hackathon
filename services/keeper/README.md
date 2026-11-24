@@ -39,24 +39,38 @@ devnet until Ronaldo switches each on.
 - **Unknown events** (`event-watch.ts`, `unknown-events.ts`): both RPCs are wrapped so every simulation and every
   transaction the keeper reads (the landing, the contest's re-read, the sweep, the second read's search) is read for
   events its build does not know (`KEEPER_CLUSTER` through the SDK's `clusterFromName`: `local` reads the devnet
-  build [PROP]); each raises `unknown_event` (its runbook in `deploy/vps/runbooks/`), and the answer goes back unchanged,
-  so the keeper goes on exactly as before.
-- **Kinds 9 and 10** (`clock-rules.ts`, `clock-duty.ts`, `pace.ts`): the prefilter simulates them only once the program
-  decides them (kind 9: its target reached, or past the deadline; kind 10: in or after its epoch, or past the deadline),
-  never by the SDK's join lock. Kind 9's two duties are timed between cycles, each a tested requirement: **YES** at the
-  first slot at or past N before the deadline, **NO** at the deadline's first second before the Clock reaches N
-  (a late read becomes a NO flagged `met_late`, or `MissedWindow`, everything back [FD 2026-11-23, D2]). Each cycle
-  computes, from its own batched Clock read and the slot time measured by `getRecentPerformanceSamples` (about 235 ms on
-  devnet; never assumed), when the program will decide, and arms one timer for any campaign whose moment falls before
-  the next cycle, aimed 10% early [PROP]; at it the keeper reads the Clock once and resolves at once, or re-arms (never
-  within 400 ms of its last read; at most 120 reads, then the cycle takes it back). An epoch target counts on the
-  432,000-slot schedule [FD 2026-11-23, D1]. Kind 10 resolves inside its epoch, from its first slot.
-- **The RPC budget:** outside the minute before a moment nothing is read for these duties; the pace is read at most once
-  every 6 hours while a kind 9 or 10 campaign is open, and every 10 minutes within an hour of a moment. Each moment
-  costs one to about five Clock reads plus the resolution itself (`tests/clock-duty.test.ts`).
-- **P-1c** (`feed-wait.ts`): a kind 0 or 8 campaign on gold or an equity, past its deadline, waits for its feed's first
-  update after the deadline (a weekend, a US holiday, an early close), read from the sponsored account the cycle already
-  reads; no holiday calendar. The wait is bounded at 96 hours [PROP], then the program decides. The standby's watcher
+  build [PROP]); each raises `unknown_event`, or `undecodable_event` for a known event whose enum value no variant
+  names (its runbooks in `deploy/vps/runbooks/`), and the answer goes back unchanged, so the keeper goes on as before.
+- **Kinds 9 and 10** (`clock-rules.ts`, `clock-duty.ts`, `clock-aim.ts`, `pace.ts`): the prefilter simulates them only
+  once the program decides them (kind 9: its target reached, or past the deadline; kind 10: in or after its epoch, or
+  past the deadline), never by the SDK's join lock. Kind 9's two duties are tested requirements: **YES** at a slot at or
+  past N before the deadline, **NO** at the deadline's first second before the Clock reaches N (a late read becomes a NO
+  flagged `met_late`, or `MissedWindow`, everything back [FD 2026-11-23, D2]). Each cycle plans first, before its
+  resolve loop: from its own batched Clock read and the slot time measured by `getRecentPerformanceSamples` (clamped to
+  the program's 200 to 1,000 ms; unreadable, the fast bound, alerted as `clock_duty_degraded`), it arms every campaign
+  whose moment falls within five minutes [PROP], and one already decided at once. One timer serves every duty: it reads
+  the Clock once for all those due, lands the decided ones in turn (nearest deadline first), and re-aims the rest,
+  earlier the nearer the crossing is to the deadline (10% early far from it, half the wait within 30 s [PROP]), taking
+  the faster of the measured pace and the one its own reads show. A failed read (a 429), a failed send or a `notYet`
+  is retried while the duty matters: at the moment within a second, before it after half the time left (at most a
+  minute). Every read counts against one budget per campaign per moment (40 [PROP]), kept across cycles; a Clock that
+  does not move backs off to one read a minute. Spent, the moment goes back to the cycle (`clock_duty_degraded`). A
+  standby whose gate is closed reads nothing; `/healthz` lists the armed duties (`duties`). An epoch target counts on
+  the 432,000-slot schedule [FD 2026-11-23, D1]. Kind 10 resolves inside its epoch, from its first slot.
+- **The RPC budget:** beyond five minutes of a moment nothing is read for these duties; the pace is read at most once
+  every 6 hours to plan and every 10 minutes while a duty fires (a failure kept 10 minutes). A moment costs 7 to 13
+  Clock reads in the tests (0.8× to 1.25× the real pace, armed 1 to 4.5 minutes ahead) plus the resolution; campaigns
+  of one moment share them (`tests/clock-duty.test.ts`, `tests/clock-duty-retry.test.ts`).
+- **The second read** (`second-check-clock.ts`, `clock-place.ts`): kind 10 is final with nothing compared, as kind 4
+  is; kind 9 on a slot target re-derives its verdict from its own `CampaignResolved` (the Clock's slot and time at the
+  read) by the program's placement rule, a final match or mismatch; an epoch target is final. Neither ever goes to the
+  queue as `second_read_unchecked`.
+- **P-1c** (`feed-wait.ts`): a kind 0 campaign on gold or an equity is held only while resolving it now would void it
+  `StaleFeed` (its sponsored account published at or before the deadline and older than `deadline − max(max_age,
+  600 s)`), and never inside the 60 s YES-proof window: a touch before the deadline is recorded as YES, a NO at once.
+  It waits for the feed's first update after the deadline (a weekend, a US holiday, an early close), read from the
+  sponsored account the cycle already reads; no holiday calendar. The wait is bounded at 96 hours [PROP], then the
+  program decides and the keeper raises `feed_wait_ended`. The standby's watcher keeps the proof window's YES and then
   leaves such a campaign to the cycle.
 
 ## USDC (Sprint 37, behind the switch)

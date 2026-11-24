@@ -41,9 +41,12 @@ export function watchEvents(rpc: SolanaRpc, cluster: Cluster, onUnknown: (event:
   const look = (tx: RpcTransaction | null) => {
     if (!tx) return;
     try {
-      for (const event of readEvents(tx, cluster).unknown) onUnknown(event);
+      // An undecodable event (an enum value no variant names) is named too, `why` telling it apart; the SDK's own
+      // decoding of the answer still refuses it to the caller, which never sees a guess.
+      const read = readEvents(tx, cluster);
+      for (const event of [...read.unknown, ...read.undecodable]) onUnknown(event);
     } catch {
-      // A known event that does not decode is the caller's error to meet, through the SDK, not the watch's.
+      // The watch is best effort: its own error never reaches the caller.
     }
   };
   return new Proxy(rpc, {

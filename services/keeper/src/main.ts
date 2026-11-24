@@ -24,7 +24,7 @@ import { configAddress, decodeGlobalConfig, fetchRaw, readChainTime, rpcFor } fr
 import { createAlerter } from "./alert";
 import { Backoff, DailyClock } from "./backoff";
 import { createChainWatch } from "./chain-watch";
-import { createClockDuties } from "./clock-duty";
+import { createClockDuties, DUTY_HORIZON_MS } from "./clock-duty";
 import { keeperBuild, watchEvents } from "./event-watch";
 import { createPaceCache, measurePace } from "./pace";
 import { tryResolve } from "./resolve";
@@ -54,7 +54,12 @@ const payer = await loadKeeperSigner(config.keypairPath);
 const alerter = createAlerter();
 // Sprint 46: every answer the keeper reads events from is watched for events its build does not know; the keeper goes on.
 const build = keeperBuild(config.cluster);
-const unknown = (u: UnknownEvent) => void alerter.alert("unknown_event", unknownKey(u), unknownDetail(u, build));
+const unknown = (u: UnknownEvent) =>
+  void alerter.alert(
+    u.why === "undecodable" ? "undecodable_event" : "unknown_event",
+    unknownKey(u),
+    unknownDetail(u, build),
+  );
 const rpc = watchEvents(rpcFor(config.rpcUrl), build, unknown);
 const rpcB = config.rpcUrlB ? watchEvents(rpcFor(config.rpcUrlB), build, unknown) : null;
 await checkCluster(rpc, config.cluster);
@@ -98,7 +103,8 @@ const restart =
   secret && config.mode === "primary"
     ? (request: Request) => handleRestart(request, { secret, flagPath: config.restartFlagPath, now: Date.now })
     : undefined;
-startHealth(config.healthHost, config.healthPort, () => state, restart);
+// Sprint 46's fix round: /healthz also names the armed Clock duties (red team L4).
+startHealth(config.healthHost, config.healthPort, () => ({ ...state, duties: cycle.clock?.status() ?? null }), restart);
 log("start", {
   cluster: config.cluster,
   mode: config.mode,
@@ -121,15 +127,24 @@ const standby =
     : null;
 const allowed = () => (standby ? standby.mayTakeOver() : true);
 setSendGate(allowed);
-// Sprint 46: the Clock duties of kinds 9 and 10, through the cycle's landing (its dry run and the send gate apply).
-const pace = createPaceCache(() => measurePace(rpc));
+// Sprint 46: the Clock duties of kinds 9 and 10, through the cycle's landing (its dry run and the send gate apply);
+// planned first in every cycle, the first one included, five minutes ahead; a standby with its gate closed reads nothing.
+const degraded = (reason: string, key: string, detail: Record<string, string | number>) =>
+  void alerter.alert("clock_duty_degraded", `${reason}:${key}`, { reason, ...detail });
+const pace = createPaceCache(
+  () => measurePace(rpc),
+  Date.now,
+  (problem, detail) => degraded(problem, "pace", detail),
+);
 cycle.build = build;
 cycle.clock = createClockDuties({
   resolve: (open) => tryResolve({ ...landing, dryRun: config.dryRun || !allowed() }, open),
   readClock: () => readChainTime(rpc),
   pace: (maxAgeMs) => pace.get(maxAgeMs),
-  horizonMs: config.cycleMs + 5_000,
+  horizonMs: DUTY_HORIZON_MS,
+  active: () => config.mode === "primary" || (standby !== null && standby.mayTakeOver()),
   log,
+  alert: (reason, campaign, detail) => degraded(reason, campaign, { campaign, ...detail }),
 });
 
 const stop = () => {

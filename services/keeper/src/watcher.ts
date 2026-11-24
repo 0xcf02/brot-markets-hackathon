@@ -4,14 +4,16 @@
  *          seconds), and tries the resolve task on each. It sends only while `mayResolve()` is true: the standby
  *          gate, which the lead's standby code decides. Overlapping ticks are skipped; errors are reported, never
  *          thrown, and the loop goes on.
- *          Since Sprint 46 (P-1c), a price campaign on gold or an equity past its deadline is left to the cycle, which
- *          reads its feed and waits for its first update after the deadline (feed-wait.ts): the watcher would void it.
- * Version: 0.2.0 (Sprint 46: P-1c's campaigns left to the cycle)
+ *          Since Sprint 46 (P-1c), a price campaign on gold or an equity whose YES-proof window has closed (60 s after
+ *          its deadline) is left to the cycle, which reads its feed and holds it while it would void `StaleFeed`
+ *          (feed-wait.ts); inside the window the watcher still offers its proof.
+ * Version: 0.2.1 (the fix round: left to the cycle only after the proof window, red team H1; 0.2.0, Sprint 46)
  * Sprint:  07 (standby keeper and watchdog); 46 (lane qs)
  */
-import { bytesToHex, feedHoursOf, ReaderKind, type Cluster } from "@brot/sdk/read";
+import { ReaderKind, type Cluster } from "@brot/sdk/read";
 
 import type { OpenCampaign } from "./campaigns";
+import { leftToCycle } from "./feed-wait";
 import type { AttemptResult } from "./resolve";
 
 export type WatcherOptions = {
@@ -27,15 +29,9 @@ export type WatcherOptions = {
 
 export type Watcher = { stop(): void; tick(): Promise<void>; ticks(): number };
 
-/** A feed that is not priced around the clock on `cluster`'s lists (gold, an equity). */
-const windowed = (cluster: Cluster, open: OpenCampaign) => {
-  const hours = feedHoursOf(cluster, bytesToHex(open.campaign.feedId));
-  return hours === "Gold" || hours === "Equities";
-};
-
 /**
  * Only price campaigns: the other kinds are read by the primary's cycle, not by the watcher; so is, since Sprint 46, a
- * price campaign on gold or an equity once its deadline has passed (`nowSecs`, this machine's clock).
+ * price campaign on gold or an equity once its proof window has closed (`nowSecs`, this machine's clock).
  */
 export function priceCampaigns(
   open: OpenCampaign[],
@@ -43,8 +39,7 @@ export function priceCampaigns(
   nowSecs: bigint = BigInt(Math.floor(Date.now() / 1_000)),
 ): OpenCampaign[] {
   return open.filter(
-    (item) =>
-      item.campaign.kind === ReaderKind.PriceTouch && !(nowSecs > item.campaign.deadlineAt && windowed(cluster, item)),
+    (item) => item.campaign.kind === ReaderKind.PriceTouch && !leftToCycle(item.campaign, cluster, nowSecs),
   );
 }
 

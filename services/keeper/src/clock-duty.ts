@@ -1,25 +1,26 @@
 /**
- * Purpose: the keeper's two timing duties for kind 9 (`ClockAtLeast`), and kind 10's epoch, as tested requirements
+ * Purpose: the keeper's timing duties for kind 9 (`ClockAtLeast`), and kind 10's epoch, as tested requirements
  *          (QUESTION-FORMATS-SPEC 1.0.2 section 3.4; Sprint 46, lane qs). The program reads the Clock at resolution:
- *          - YES: resolve at the first slot at or past N before the deadline D. A read after D cannot always place the
- *            crossing: inside the Clock's 300 s grace it records NO flagged `met_late`, and a tie, a late read across D
- *            or a read past the grace voids `MissedWindow`, everything back [FD 2026-11-23, D2];
- *          - NO: resolve at the deadline's first second, before the Clock reaches N after D;
- *          - kind 10: resolve while the cluster is in epoch E (after E the read voids `MissedWindow`).
- *          A 60 s cycle alone would be up to a minute late on either side, and polling every slot would spend the
- *          RPC's budget, so each cycle computes from its own batched Clock read and the measured pace (pace.ts) when
- *          the program will decide (clock-rules.ts), and arms one timer for any campaign whose moment falls before the
- *          next cycle, aimed 10% early. At the timer it reads the Clock once: decided, it resolves at once
- *          (resolve.ts); not yet, it re-arms at the new estimate, again early, never within 400 ms of its last read,
- *          and gives up after `maxReads` reads (the cycle still simulates it once decided). Outside the last minute
- *          before a moment it reads nothing.
- * Version: 0.1.0
+ *          YES at the first slot at or past N before the deadline D (a read after D is a tie or a NO, a tie returning
+ *          everything [FD 2026-11-23, D2]); NO at the deadline's first second, before the Clock reaches N after D;
+ *          kind 10 inside epoch E. Each cycle plans first (before its resolve loop): from its own batched Clock read
+ *          and the pace (pace.ts, clock-aim.ts) it arms every campaign whose moment falls within the horizon (five
+ *          minutes [PROP]: a duty costs nothing until it fires). One timer serves every duty: it reads the Clock once
+ *          for all those due, resolves the decided ones in turn (the nearest deadline first, in a queue that never
+ *          blocks the reads), and re-aims the rest from what it read. A failed read or landing, or a `notYet`, retries
+ *          while the duty matters (clock-aim.ts's `retryIn`); a Clock that did not move backs off to a minute. Every
+ *          read counts against one budget per campaign per moment, kept across cycles; spent, the campaign goes back
+ *          to the cycle. A standby whose gate is closed reads nothing.
+ * Version: 0.2.0 (the fix round: one Clock read for every due duty, retries, the budget per moment, the planning
+ *          first with a longer horizon, the pace's fast bound, the status; red team H3, M1, M2, M5, M6, L4, L6;
+ *          coordinator L-1, L-2; diff audit M-3)
  * Sprint:  46 (the question expansion's services, lane qs)
  */
 import type { ChainTime } from "@brot/sdk/read";
 
 import type { OpenCampaign } from "./campaigns";
-import { isClockKind, untilDecidable } from "./clock-rules";
+import { aimAt, aimPace, marginMs, momentKey, retryIn, stallDelay, stillMatters } from "./clock-aim";
+import { decidable, isClockKind, untilDecidable } from "./clock-rules";
 import type { AttemptResult } from "./resolve";
 
 export type DutyDeps = {
@@ -27,38 +28,38 @@ export type DutyDeps = {
   resolve: (open: OpenCampaign) => Promise<AttemptResult>;
   /** One read of the cluster's Clock (the Clock sysvar). */
   readClock: () => Promise<ChainTime>;
-  /** The measured slot time in ms, read no older than `maxAgeMs`; null when unknown. */
+  /** The measured slot time in ms, no older than `maxAgeMs`; null when unknown (the duties then aim by 200 ms). */
   pace: (maxAgeMs: number) => Promise<number | null>;
-  /** A duty is armed when its moment falls within this many ms of the cycle's read (the cycle's length and a margin). */
+  /** How far ahead of a moment a duty is armed (five minutes [PROP], longer than any cycle). */
   horizonMs: number;
-  /** The shortest wait between two reads of one duty (400 ms, about two slots, in the last second before it). */
+  /** Whether this keeper may act: false on a standby whose gate is closed, which then reads nothing. */
+  active?: () => boolean;
   minGapMs?: number;
-  /** The most reads of one duty before it gives the campaign back to the cycle. */
+  /** The read budget of one campaign for one moment (40 [PROP]). */
   maxReads?: number;
   now?: () => number;
   setTimer?: (run: () => void, ms: number) => unknown;
   clearTimer?: (timer: unknown) => void;
   log?: (event: string, fields: Record<string, unknown>) => void;
+  /** A degraded duty (a Clock that does not move, a budget spent), reported once per campaign and moment. */
+  alert?: (reason: "stalled" | "budget_spent", campaign: string, detail: Record<string, string | number>) => void;
 };
 
-/** How fresh the pace must be: within an hour of a moment, 10 minutes; otherwise 6 hours. */
-export const PACE_FRESH_MS = 10 * 60_000;
-export const PACE_STALE_MS = 6 * 3_600_000;
-const NEAR_MS = 3_600_000;
-/**
- * [PROP] Each timer aims this share early, so a pace measured slower than the cluster's never makes a duty late: the
- * read lands before the moment, and the next one aims again from the Clock it read, converging in a few reads.
- */
-export const AIM_EARLY = 0.1;
+/** [PROP] How far ahead of a moment a duty is armed: five minutes, longer than any cycle. */
+export const DUTY_HORIZON_MS = 5 * 60_000;
+/** How fresh the pace must be: 10 minutes when a duty fires; 6 hours to plan. */
+export const [PACE_FRESH_MS, PACE_STALE_MS] = [10 * 60_000, 6 * 3_600_000];
 
-/** When to read again, `wait` ms before the moment: early by `AIM_EARLY`, never sooner than `minGapMs`. */
-export const aimAt = (wait: number, minGapMs: number): number => Math.max(minGapMs, Math.floor(wait * (1 - AIM_EARLY)));
+/** `targetAt`: when the moment is expected, from the last read and pace; a retry before it waits half the time left. */
+type Duty = { open: OpenCampaign; moment: string; dueAt: number; targetAt: number; retries: number; stalls: number };
+export type DutyStatus = { campaign: string; dueInMs: number; reads: number };
 
 export type ClockDuties = {
-  /** Each cycle: arms a timer for every open kind 9 or 10 campaign the program will decide before the next cycle. */
+  /** Each cycle, before its resolve loop: arms every open kind 9 or 10 campaign whose moment is within the horizon. */
   plan(open: readonly OpenCampaign[], chain: ChainTime, readAtMs: number): Promise<number>;
-  /** The campaigns armed now, and the Clock reads the duties made. */
+  /** The campaigns the duties hold now (armed or landing): the cycle leaves them alone. */
   armed(): string[];
+  status(): { armed: DutyStatus[]; reads: number; landing: number };
   reads(): number;
   stop(): void;
 };
@@ -67,70 +68,132 @@ export function createClockDuties(deps: DutyDeps): ClockDuties {
   const now = deps.now ?? Date.now;
   const setTimer = deps.setTimer ?? ((run, ms) => setTimeout(run, ms));
   const clearTimer = deps.clearTimer ?? ((timer) => clearTimeout(timer as ReturnType<typeof setTimeout>));
-  const [minGapMs, maxReads] = [deps.minGapMs ?? 400, deps.maxReads ?? 120];
-  const timers = new Map<string, { timer: unknown; reads: number }>();
+  const [minGapMs, maxReads, active] = [deps.minGapMs ?? 400, deps.maxReads ?? 40, deps.active ?? (() => true)];
+  const duties = new Map<string, Duty>();
+  /** Reads spent per campaign on its current moment, kept across re-arms and cycles. */
+  const spent = new Map<string, { moment: string; reads: number; alerted: boolean }>();
+  const landing = new Set<string>();
+  let lands: Promise<void> = Promise.resolve();
+  let timer: { handle: unknown; at: number } | null = null;
+  let last: { slot: bigint; at: number } | null = null;
   let totalReads = 0;
 
-  const arm = (open: OpenCampaign, ms: number, reads: number) => {
-    const timer = setTimer(() => void fire(open), Math.max(0, ms));
-    timers.set(open.address, { timer, reads });
+  const spend = (d: Duty) => {
+    const s = spent.get(d.open.address);
+    if (s && s.moment === d.moment) s.reads += 1;
+    else spent.set(d.open.address, { moment: d.moment, reads: 1, alerted: false });
   };
-
-  async function fire(open: OpenCampaign): Promise<void> {
-    const reads = (timers.get(open.address)?.reads ?? 0) + 1;
+  const left = (address: string, moment: string) => {
+    const s = spent.get(address);
+    return s && s.moment === moment ? maxReads - s.reads : maxReads;
+  };
+  const giveUp = (d: Duty, reason: "stalled" | "budget_spent", detail: Record<string, string | number>) => {
+    duties.delete(d.open.address);
+    const s = spent.get(d.open.address);
+    if (s && !s.alerted) deps.alert?.(reason, d.open.address, detail);
+    if (s) s.alerted = true;
+  };
+  function schedule() {
+    const next = Math.min(...[...duties.values()].map((d) => d.dueAt));
+    if (!Number.isFinite(next)) return;
+    if (timer !== null && timer.at <= next) return;
+    if (timer !== null) clearTimer(timer.handle);
+    timer = { handle: setTimer(() => void tick(), Math.max(0, next - now())), at: next };
+  }
+  const retry = (d: Duty, chain: ChainTime | null) => {
+    if (left(d.open.address, d.moment) <= 0) return giveUp(d, "budget_spent", { reads: maxReads });
+    if (!stillMatters(d.open.campaign, chain)) return void duties.delete(d.open.address);
+    d.dueAt = now() + retryIn(d.retries++, d.targetAt - now());
+    duties.set(d.open.address, d);
+  };
+  /** Lands one decided campaign, in turn behind the others; a landing that did not hold retries. */
+  function land(d: Duty, chain: ChainTime) {
+    duties.delete(d.open.address);
+    landing.add(d.open.address);
+    lands = lands.then(async () => {
+      let result: AttemptResult;
+      try {
+        result = await deps.resolve(d.open);
+      } catch (error) {
+        result = { attempt: "failed", campaign: d.open.address as never, detail: String(error) };
+      }
+      landing.delete(d.open.address);
+      deps.log?.("clock-duty", { campaign: d.open.address, slot: chain.slot, attempt: result.attempt });
+      if (result.attempt === "notYet" || result.attempt === "failed") retry(d, chain);
+      schedule();
+    });
+  }
+  async function tick(): Promise<void> {
+    timer = null;
+    if (!active()) return void duties.clear();
+    const due = [...duties.values()].filter((d) => d.dueAt <= now() + 50);
+    due.sort((a, b) => (a.open.campaign.deadlineAt < b.open.campaign.deadlineAt ? -1 : 1));
+    if (due.length === 0) return schedule();
     totalReads += 1;
+    due.forEach(spend);
+    let chain: ChainTime;
     try {
-      const chain = await deps.readClock();
-      // The pace only places the next read; whether the program decides now is the Clock's alone.
-      const pace = (await deps.pace(PACE_FRESH_MS)) ?? 1_000;
-      const wait = untilDecidable(open.campaign, chain, pace);
-      if (wait === 0 || wait === null) {
-        timers.delete(open.address);
-        const result = await deps.resolve(open);
-        deps.log?.("clock-duty", { campaign: open.address, slot: chain.slot, attempt: result.attempt, reads });
-        // The program disagreed (its Clock had not moved yet): one more read after the gap, bounded.
-        if (result.attempt === "notYet" && reads < maxReads) arm(open, minGapMs, reads);
-        return;
-      }
-      if (reads >= maxReads) {
-        timers.delete(open.address);
-        deps.log?.("clock-duty-gave-up", { campaign: open.address, reads });
-        return;
-      }
-      arm(open, aimAt(wait, minGapMs), reads);
-    } catch (error) {
-      timers.delete(open.address);
-      deps.log?.("clock-duty-error", { campaign: open.address, detail: error instanceof Error ? error.name : "Error" });
+      chain = await deps.readClock();
+    } catch {
+      due.forEach((d) => retry(d, null));
+      return schedule();
     }
+    const stalled = last !== null && chain.slot === last.slot && now() - last.at >= 900;
+    const observed =
+      last !== null && chain.slot > last.slot ? (now() - last.at) / Number(chain.slot - last.slot) : null;
+    if (last === null || chain.slot !== last.slot) last = { slot: chain.slot, at: now() };
+    const pace = aimPace(await deps.pace(PACE_FRESH_MS).catch(() => null), observed);
+    for (const d of due) {
+      if (decidable(d.open.campaign, chain)) land(d, chain);
+      else if (left(d.open.address, d.moment) <= 0) giveUp(d, "budget_spent", { reads: maxReads });
+      else if (stalled) {
+        d.dueAt = now() + stallDelay(d.stalls++);
+        if (d.stalls === 3) deps.alert?.("stalled", d.open.address, { slot: chain.slot.toString() });
+      } else {
+        d.stalls = 0;
+        const wait = untilDecidable(d.open.campaign, chain, pace) ?? 0;
+        [d.targetAt, d.dueAt] = [now() + wait, now() + aimAt(wait, marginMs(d.open.campaign, chain, pace), minGapMs)];
+      }
+    }
+    schedule();
   }
 
   return {
     async plan(open, chain, readAtMs) {
-      const clock = open.filter((o) => isClockKind(o.campaign.kind) && !timers.has(o.address));
+      if (!active()) return 0;
+      const ids = new Set<string>(open.map((o) => o.address));
+      for (const at of spent.keys()) if (!ids.has(at)) spent.delete(at);
+      const free = (at: string) => !duties.has(at) && !landing.has(at);
+      const clock = open.filter((o) => isClockKind(o.campaign.kind) && free(o.address));
       if (clock.length === 0) return 0;
-      const stale = await deps.pace(PACE_STALE_MS);
-      if (stale === null) return 0;
-      const waits = clock.map((o) => ({ o, wait: untilDecidable(o.campaign, chain, stale) }));
-      const near = waits.some(({ wait }) => wait !== null && wait > 0 && wait <= NEAR_MS);
-      const pace = near ? await deps.pace(PACE_FRESH_MS) : stale;
-      if (pace === null) return 0;
+      const pace = aimPace(await deps.pace(PACE_STALE_MS).catch(() => null), null);
       let armedNow = 0;
-      for (const { o } of waits) {
-        const wait = untilDecidable(o.campaign, chain, pace);
-        // Zero: the program decides now, and this cycle's own simulation resolves it.
-        if (wait === null || wait === 0) continue;
-        const left = wait - (now() - readAtMs);
-        if (left > deps.horizonMs) continue;
-        arm(o, aimAt(left, 0), 0);
+      for (const o of clock) {
+        const [moment, wait] = [momentKey(o.campaign), untilDecidable(o.campaign, chain, pace)];
+        if (moment === null || wait === null || left(o.address, moment) <= 0) continue;
+        const ahead = wait - (now() - readAtMs);
+        if (ahead > deps.horizonMs) continue;
+        const dueAt = now() + (wait === 0 ? 0 : aimAt(Math.max(0, ahead), marginMs(o.campaign, chain, pace), 0));
+        duties.set(o.address, { open: o, moment, dueAt, targetAt: now() + Math.max(0, ahead), retries: 0, stalls: 0 });
         armedNow += 1;
       }
+      schedule();
       return armedNow;
     },
-    armed: () => [...timers.keys()].sort(),
+    armed: () => [...new Set([...duties.keys(), ...landing])].sort(),
+    status: () => ({
+      armed: [...duties.values()].map((d) => ({
+        ...{ campaign: d.open.address, dueInMs: Math.max(0, d.dueAt - now()) },
+        reads: maxReads - left(d.open.address, d.moment),
+      })),
+      reads: totalReads,
+      landing: landing.size,
+    }),
     reads: () => totalReads,
     stop() {
-      for (const { timer } of timers.values()) clearTimer(timer);
-      timers.clear();
+      if (timer !== null) clearTimer(timer.handle);
+      timer = null;
+      duties.clear();
     },
   };
 }

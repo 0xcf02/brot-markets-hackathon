@@ -21,6 +21,8 @@ export type KeeperState = {
   mode?: string;
   /** KEEPER_SETTLE: whether this keeper settles and pays (off by default; on for devnet v5 from day one, D3). */
   settle?: "on" | "off";
+  /** Sprint 46's fix round: the armed Clock duties (clock-duty.ts), each with its next read and its reads so far. */
+  duties?: unknown;
 };
 
 export function startHealth(

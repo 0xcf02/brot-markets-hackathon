@@ -8,8 +8,10 @@
  *          field can move. A disagreement is a mismatch; a read that could not be made is "not checked", final when
  *          nothing can ever be compared (a void that read nothing, the epoch stake read by syscall). An event search that
  *          could not read every newer transaction is "not checked" too, never a mismatch (Sprint 16, the review's F2).
- * Version: 0.1.1 (an incomplete event search retries)
- * Sprint:  07 carry-over (the second read: the proof transaction and the other kinds)
+ *          Since Sprint 46's fix round, kinds 9 and 10 are the keeper's own (second-check-clock.ts): kind 10 final with
+ *          nothing compared, kind 9 from its `CampaignResolved` by the program's rule; never left unchecked.
+ * Version: 0.2.0 (Sprint 46: kinds 9 and 10; 0.1.1, an incomplete event search retries)
+ * Sprint:  07 carry-over (the second read: the proof transaction and the other kinds); 46 (lane qs)
  */
 import type { Address } from "@solana/kit";
 import {
@@ -25,6 +27,7 @@ import {
 } from "@brot/sdk/read";
 
 import { findProofUpdate } from "./proof-tx";
+import { checkClock, checkStakeShare } from "./second-check-clock";
 
 export type Check =
   | { match: true; detail: string; postedSlot?: bigint }
@@ -76,11 +79,13 @@ export async function checkOther(recheck: (at: Address) => Promise<Recheck>, at:
   return { match: null, detail: `${values}: ${r.note}`, final };
 }
 
-/** The check of a campaign of `kind`. */
+/** The check of a campaign of `kind`; since Sprint 46, kinds 9 and 10 the keeper's own (second-check-clock.ts). */
 export function checkCampaign(
   kind: ReaderKind,
   at: Address,
   deps: { rpcB: SolanaRpc; recheck: (at: Address) => Promise<Recheck> },
 ): Promise<Check> {
+  if (kind === ReaderKind.StakeShareAtLeast) return checkStakeShare();
+  if (kind === ReaderKind.ClockAtLeast) return checkClock(deps.rpcB, at);
   return kind === ReaderKind.PriceTouch ? checkPrice(deps.rpcB, at) : checkOther(deps.recheck, at);
 }

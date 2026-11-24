@@ -1,29 +1,32 @@
 /**
- * Purpose: the program's events a service's cluster does not know (QUESTION-FORMATS-SPEC 1.0.2 sections 9 and 18, item
- *          10: "the indexer, the API and the keeper skip an unknown event and alert, and ship before the program"). Pure:
- *          one landed or simulated transaction in, the events the cluster's build knows out, and the others named. A
- *          known event is one the SDK decodes (`decodeTransactionEvents`, its four decoder rules) whose discriminator
- *          the cluster's list holds (`clusterHasEvent`); an unknown one is an inner instruction of this program whose
- *          one account is its event authority and whose data starts with the event tag, but which the SDK does not
- *          decode (a discriminator it does not list, or a size it does not know: an event the upgrade grew), or one
- *          the SDK decodes and the cluster's build does not have. The indexer, the API and the keeper import it, as the
- *          ledger imports the keeper's alerter, so the three skip the same events.
- * Version: 0.1.0
+ * Purpose: the program's events a service's cluster does not know, or cannot decode (QUESTION-FORMATS-SPEC 1.0.2
+ *          sections 9, 15 and 18, item 10: "the indexer, the API and the keeper skip an unknown event and alert, and ship
+ *          before the program"; an unknown enum value is a hard error, never a guess). Pure: one landed or simulated
+ *          transaction in, read inner instruction by inner instruction under the SDK's decoder rules
+ *          (`innerInstructionEvent`, `accountKeysOf`): the events the cluster's build knows (`clusterHasEvent`) out, and
+ *          every other event of the program named: one the SDK does not decode (a discriminator it does not list, a
+ *          size it does not know), one it decodes but the cluster's build does not have, and one whose discriminator
+ *          and size it knows but whose enum value no variant names (`undecodable`: the hard error, which each service
+ *          confines to what it touches). The indexer, the API and the keeper import it, as the ledger imports the
+ *          keeper's alerter, so the three read the same events.
+ * Version: 0.2.0 (the fix round: per inner instruction, the undecodable named instead of thrown, the conventional
+ *          campaign and `seq`; red team H2, L3, M4)
  * Sprint:  46 (the question expansion's services, lane qs)
  *
- * An unknown event is never read further: only its discriminator and size are named. A known event that carries an
- * enum value its decoder does not list still throws (the SDK's codecs refuse it): that is a hard error, never a skip
- * (section 15). Only this program can sign for its event authority, so an event-shaped inner instruction of a successful
- * transaction is the program's own `emit`; its data is at most `EVENT_BUFFER_LEN` (1,026 bytes, events/self_cpi.rs),
- * and a longer string is named without being decoded, since base58 decoding costs the square of the length.
+ * A skipped event is never read further than its discriminator, its size and, at the conventional place every
+ * campaign event of the program opens with (its campaign, then its `seq`: tests/unknown-events.test.ts holds it for
+ * every event the SDK lists, `OFF_CONVENTION` the one exception), a candidate campaign and `seq`, which the indexer
+ * trusts only when they fill a gap of a campaign it knows, or freeze one its transaction names. Only this program can sign for its event authority, so an event-shaped inner instruction of a
+ * successful transaction is its own `emit`; its data is at most 1,026 bytes, and a longer string is named undecoded.
  */
-import { getBase58Encoder } from "@solana/kit";
+import { getAddressDecoder, getBase58Encoder } from "@solana/kit";
 import {
   accountKeysOf,
   clusterHasEvent,
-  decodeTransactionEvents,
   EVENT_AUTHORITY,
   EVENT_IX_TAG,
+  EVENTS,
+  innerInstructionEvent,
   PROGRAM_ID,
   type Cluster,
   type DecodedEvent,
@@ -33,26 +36,31 @@ import {
 
 /** The program's largest event data: the tag, the discriminator and `MAX_EVENT_LEN` (1,024) bytes of payload. */
 export const EVENT_BUFFER_LEN = 1_026;
-/** The longest base58 string `EVENT_BUFFER_LEN` bytes can be, plus one character for the rounding. */
 const MAX_BASE58 = Math.ceil((EVENT_BUFFER_LEN * 8) / Math.log2(58)) + 1;
 
-/** Why an event was skipped: the SDK does not decode it, or the cluster's build has no such event. */
-export type UnknownWhy = "not-decoded" | "not-on-cluster";
+/** The campaign events whose campaign is not at the conventional place (a pool window's comes after the window). */
+export const OFF_CONVENTION: readonly string[] = ["PoolWindowClosed"];
+const offConvention = new Set(EVENTS.filter((e) => OFF_CONVENTION.includes(e.name)).map((e) => e.discriminator));
 
-/** An event skipped: where it sits (the decoder's rule 4), its discriminator (null past the size bound), its size. */
+/** Why an event was skipped: not decoded, not on the cluster, or an enum value no variant names. */
+export type UnknownWhy = "not-decoded" | "not-on-cluster" | "undecodable";
+
 export type UnknownEvent = {
   signature: string;
   ixIndex: number;
   innerIndex: number;
+  /** Null past the size bound. */
   discriminator: number | null;
   /** The data's length in bytes, the tag and the discriminator included; null past the size bound. */
   length: number | null;
   why: UnknownWhy;
+  /** The conventional campaign and `seq` (bytes 2 to 41), when the data is that long: candidates, never facts. */
+  campaign: string | null;
+  seq: bigint | null;
 };
 
-export type ReadEvents = { events: DecodedEvent[]; unknown: UnknownEvent[] };
+export type ReadEvents = { events: DecodedEvent[]; unknown: UnknownEvent[]; undecodable: UnknownEvent[] };
 
-/** The program and accounts of `ix`, as addresses, whichever way the node wrote them (the decoder's rule 3). */
 function addressesOf(ix: RpcInnerInstruction, keys: readonly string[]): { program: unknown; accounts: unknown[] } {
   if ("programIdIndex" in ix) {
     const accounts = Array.isArray(ix.accounts) ? ix.accounts.map((i) => keys[Number(i)]) : [];
@@ -62,12 +70,14 @@ function addressesOf(ix: RpcInnerInstruction, keys: readonly string[]): { progra
   return { program: ix.programId, accounts };
 }
 
-/** An event-shaped inner instruction's discriminator and size, or null when `ix` is not one of the program's events. */
-function shapeOf(ix: RpcInnerInstruction, keys: readonly string[]) {
+type Shape = { discriminator: number | null; length: number | null; campaign: string | null; seq: bigint | null };
+
+/** An event-shaped inner instruction's discriminator, size and candidates, or null when it is not one. */
+function shapeOf(ix: RpcInnerInstruction, keys: readonly string[]): Shape | null {
   if (typeof ix !== "object" || ix === null || !("data" in ix) || typeof ix.data !== "string") return null;
   const { program, accounts } = addressesOf(ix, keys);
   if (program !== PROGRAM_ID || accounts.length !== 1 || accounts[0] !== EVENT_AUTHORITY) return null;
-  if (ix.data.length > MAX_BASE58) return { discriminator: null, length: null };
+  if (ix.data.length > MAX_BASE58) return { discriminator: null, length: null, campaign: null, seq: null };
   let bytes: Uint8Array;
   try {
     bytes = new Uint8Array(getBase58Encoder().encode(ix.data));
@@ -75,7 +85,12 @@ function shapeOf(ix: RpcInnerInstruction, keys: readonly string[]) {
     return null;
   }
   if (bytes.length < 2 || bytes[0] !== EVENT_IX_TAG) return null;
-  return { discriminator: bytes[1]!, length: bytes.length };
+  const long = bytes.length >= 42 && !offConvention.has(bytes[1]!);
+  return {
+    ...{ discriminator: bytes[1]!, length: bytes.length },
+    campaign: long ? getAddressDecoder().decode(bytes.subarray(2, 34)) : null,
+    seq: long ? new DataView(bytes.buffer, bytes.byteOffset + 34, 8).getBigUint64(0, true) : null,
+  };
 }
 
 /**
@@ -83,35 +98,43 @@ function shapeOf(ix: RpcInnerInstruction, keys: readonly string[]) {
  * the program in it, named. A failed transaction (or one without `meta`) carries none, as the decoder's rule 1 says.
  */
 export function readEvents(tx: RpcTransaction, cluster: Cluster): ReadEvents {
-  const decoded = decodeTransactionEvents(tx);
-  const events = decoded.filter((e) => clusterHasEvent(cluster, e.discriminator));
-  const unknown: UnknownEvent[] = decoded
-    .filter((e) => !clusterHasEvent(cluster, e.discriminator))
-    .map((e) => ({
-      ...{ signature: e.key.signature, ixIndex: Number(e.key.ixIndex), innerIndex: Number(e.key.innerIndex) },
-      ...{ discriminator: e.discriminator, length: null, why: "not-on-cluster" as const },
-    }));
+  const out: ReadEvents = { events: [], unknown: [], undecodable: [] };
   const meta = tx.meta;
-  if (!meta || meta.err !== null) return { events, unknown };
-  const seen = new Set(decoded.map((e) => `${Number(e.key.ixIndex)}:${Number(e.key.innerIndex)}`));
+  if (!meta || meta.err !== null) return out;
   const keys = accountKeysOf(tx);
   const signature = tx.transaction.signatures[0] ?? "";
+  const slot = BigInt(tx.slot);
+  const blockTime = tx.blockTime === null || tx.blockTime === undefined ? null : BigInt(tx.blockTime);
   for (const group of meta.innerInstructions ?? []) {
     const ixIndex = Number(group.index);
     group.instructions.forEach((ix, innerIndex) => {
-      if (seen.has(`${ixIndex}:${innerIndex}`)) return;
+      const where = { signature, ixIndex, innerIndex };
+      let event: ReturnType<typeof innerInstructionEvent>;
+      try {
+        event = innerInstructionEvent(ix, keys);
+      } catch {
+        const shape = shapeOf(ix, keys);
+        if (shape) out.undecodable.push({ ...where, ...shape, why: "undecodable" });
+        return;
+      }
+      if (event && clusterHasEvent(cluster, event.discriminator)) {
+        out.events.push({ ...event, key: { signature, ixIndex: group.index, innerIndex }, slot, blockTime });
+        return;
+      }
       const shape = shapeOf(ix, keys);
-      if (shape) unknown.push({ signature, ixIndex, innerIndex, ...shape, why: "not-decoded" });
+      if (shape) out.unknown.push({ ...where, ...shape, why: event ? "not-on-cluster" : "not-decoded" });
     });
   }
-  unknown.sort((a, b) => a.ixIndex - b.ixIndex || a.innerIndex - b.innerIndex);
-  return { events, unknown };
+  return out;
 }
 
 /** The key an unknown event's alert is de-duplicated by: one alert per discriminator and size, not per occurrence. */
 export const unknownKey = (u: UnknownEvent): string => `${u.discriminator ?? "long"}:${u.length ?? "long"}:${u.why}`;
 
-/** The alert's detail: where the first one was seen and what it was; never its bytes. */
+/**
+ * The alert's detail: where the first one was seen and what it was; never its bytes. An undecodable one also names its
+ * conventional campaign and `seq` (candidates: the event's own decoder refused it), for the runbook's first step.
+ */
 export const unknownDetail = (u: UnknownEvent, cluster: Cluster) => ({
   cluster,
   discriminator: u.discriminator,
@@ -120,4 +143,5 @@ export const unknownDetail = (u: UnknownEvent, cluster: Cluster) => ({
   signature: u.signature,
   ix_index: u.ixIndex,
   inner_index: u.innerIndex,
+  ...(u.why === "undecodable" ? { campaign: u.campaign, seq: u.seq === null ? null : String(u.seq) } : {}),
 });
