@@ -8,8 +8,11 @@
  *          Screen's rule, features/victory/model.ts); anything else is a 404, as is a campaign not closed yet. The
  *          answer never names the wallet; the settlement it is asked about is public on the chain. Since Sprint 47, a
  *          settlement of a house demonstration (QUESTION-FORMATS-SPEC 1.0.3 section 7.9, "no My wins") is a 404 too.
- * Version: 0.1.1 (Sprint 47: no house demonstration)
- * Sprint:  outside the roadmap (the Victory Screen's link preview, 2026-11-16); 47 (lane qs)
+ *          Since Sprint 48 its `campaign`, a closed-campaigns item (closed.ts), carries `house_demo` too: `false`, or
+ *          `null` when the indexer cannot tell (no `CakeCreated` found), since a known demonstration's settlement is a
+ *          404 (Sprint 48's fix rounds, diff audit I1 and lane qw's red team M1).
+ * Version: 0.1.2 (Sprint 48: `campaign.house_demo`, named; 0.1.1, Sprint 47: no house demonstration)
+ * Sprint:  outside the roadmap (the Victory Screen's link preview, 2026-11-16); 47 (lane qs); 48
  */
 import { isHouseDemoOpening } from "../cakes";
 import type { Store } from "../db/store";

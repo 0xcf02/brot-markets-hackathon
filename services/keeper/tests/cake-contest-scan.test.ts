@@ -3,13 +3,14 @@
  *          and L7, diff audit L1) [ORCH 2026-11-24, decisions 21 and 22], on a fake RPC: a kind 0 contest listed after
  *          a kind 19 one whose proofs throw is still re-read, and the failing one backs off; a kind 19 contest without
  *          its proofs re-reads with none (stage 2) and alerts once; the scan runs only with kind 19 in view, or once
- *          after a start with bit 19 on; it releases at most three unheld Cakes, oldest first; it reclaims nothing in an
- *          hour when a Cake does not decode; a failed scan backs off.
- * Version: 0.1.0
- * Sprint:  47 (lane qs)
+ *          after a start with bit 19 on; it releases at most three unheld Cakes, oldest first, and a Cake the SDK's
+ *          builder refuses (not at its owner's address) stops no other (Sprint 48); it reclaims nothing in an hour
+ *          when a Cake does not decode; a failed scan backs off.
+ * Version: 0.1.1 (Sprint 48: the Cakes at their owners' addresses, a refused build)
+ * Sprint:  47 (lane qs); 48
  */
 import { describe, expect, test } from "bun:test";
-import { ContestStage, PROGRAM_ID, PYTH_RECEIVER_ID, Status, type Cake } from "@brot/sdk/read";
+import { cakeAddress, ContestStage, PROGRAM_ID, PYTH_RECEIVER_ID, Status, type Cake } from "@brot/sdk/read";
 
 import { createCakeMemory, SCAN_EVERY_MS } from "../src/cake-memory";
 import { releaseCakes } from "../src/cake-release";
@@ -59,8 +60,9 @@ describe("stage 1 never stops on a kind 19 contest", () => {
   });
 });
 
-const cakeAt = (n: number, createdSlot: bigint) => ({
-  address: KEY(n),
+/** A Cake at its owner's address (`["cake", owner]`), as the program creates every one. */
+const cakeAt = async (n: number, createdSlot: bigint) => ({
+  address: await cakeAddress(KEY(20 + n)),
   cake: { ownerTag: 2, owner: KEY(20 + n), payer: KEY(30), createdAt: 1n, createdSlot } as unknown as Cake,
 });
 
@@ -73,12 +75,15 @@ describe("the hourly scan", () => {
     expect(scanWanted(viewOf([at(1, { kind: 19 })]), true)).toBe(true);
   });
 
-  test("releases at most three unheld Cakes a scan, oldest first", async () => {
+  test("releases at most three unheld Cakes a scan, oldest first; one the SDK refuses stops no other", async () => {
     const fake = fakeLanding();
-    const cakes = [50n, 10n, 40n, 20n, 30n].map((slot, i) => cakeAt(i, slot));
+    const cakes = await Promise.all([50n, 10n, 40n, 20n, 30n].map((slot, i) => cakeAt(i, slot)));
     const out = await releaseCakes(await fake.landing(), cakes, [], 1_000n, RELEASE_PER_SCAN);
-    expect(out.released).toEqual([KEY(1), KEY(3), KEY(4)]);
+    expect(out.released).toEqual([cakes[1]!.address, cakes[3]!.address, cakes[4]!.address]);
     expect(fake.sent.length).toBe(3);
+    const stray = { ...cakes[1]!, address: KEY(9) };
+    const next = await releaseCakes(await fake.landing(), [stray, cakes[3]!], [], 1_000n, RELEASE_PER_SCAN);
+    expect([next.refused.map((r) => r.cake), next.released]).toEqual([[KEY(9)], [cakes[3]!.address]]);
   });
 
   test("a Cake that does not decode holds the reclaim; a failed scan backs off", async () => {

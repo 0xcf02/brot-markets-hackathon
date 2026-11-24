@@ -8,8 +8,9 @@
  *          campaign address, so an opening's Cake is the generation in force at its `CampaignOpened`, from the last
  *          `CakeCreated` at or before it up to the next one. A house demonstration (section 7.9) is read from that
  *          `CakeCreated`'s flags, for the Crumbs (project.ts) and a shared win (api/shared-win.ts).
- * Version: 0.2.0 (the fix round: a generation only in its opening's slot and for its owner, red team L4; 0.1.0)
- * Sprint:  47 (the Cake and kind 19, lane qs)
+ * Version: 0.3.0 (Sprint 48's fix round: `houseDemoOf`, `null` when the file cannot tell; 0.2.0, the fix round: a
+ *          generation only in its opening's slot and for its owner, red team L4; 0.1.0)
+ * Sprint:  47 (the Cake and kind 19, lane qs); 48
  */
 import { ReaderKind } from "@brot/sdk/read";
 
@@ -65,12 +66,20 @@ export function openedPlace(store: Store, address: string, opening: number): Pla
   return row === null ? null : [row.slot, row.ord, row.ix_index, row.inner_index];
 }
 
-/** Whether an opening of `kind` reading `metric` from `place` is a house demonstration (section 7.9). */
-export function houseDemoAt(store: Store, kind: string, metric: string, place: Place | null, owner: string): boolean {
-  if (kind !== ReaderKind[ReaderKind.CakeAnswer] || place === null) return false;
-  const generation = cakeAt(store, metric, place, owner);
-  return generation !== null && isHouseDemo(generation.created.data.flags);
+/**
+ * Whether an opening of `kind` reading `metric` from `place` is a house demonstration (section 7.9): `false` on any
+ * other kind, and on kind 19 the flag of its Cake's `CakeCreated`, or `null` when the file holds no such generation
+ * (Sprint 48's fix round, lane qw's red team M1: the indexer cannot tell, and says so).
+ */
+export function houseDemoOf(store: Store, kind: string, metric: string, place: Place | null, owner: string) {
+  if (kind !== ReaderKind[ReaderKind.CakeAnswer]) return false;
+  const generation = place === null ? null : cakeAt(store, metric, place, owner);
+  return generation === null ? null : isHouseDemo(generation.created.data.flags);
 }
+
+/** `houseDemoOf`, an opening the file cannot tell about read as none (the Crumbs, the points, the shared win). */
+export const houseDemoAt = (store: Store, kind: string, metric: string, place: Place | null, owner: string) =>
+  houseDemoOf(store, kind, metric, place, owner) === true;
 
 /** Whether the stored opening `(address, opening)` is a house demonstration. */
 export function isHouseDemoOpening(store: Store, address: string, opening: number): boolean {

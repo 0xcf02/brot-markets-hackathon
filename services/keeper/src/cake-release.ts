@@ -5,9 +5,12 @@
  *          another campaign, or never attached once its creation slot has passed (a front-runner's Cake, a client's
  *          `cake_create` sent alone). A Cake its campaign holds is never offered; the program decides the rest
  *          (`CakeReleaseTooSoon`). A pot's Cake closes with its pot, never here. Since the fix round, a few a scan,
- *          oldest first [ORCH 2026-11-24, decision 22], and the Cakes that do not decode counted.
- * Version: 0.2.0 (the fix round: the cap, oldest first, the undecodable count; 0.1.0, the first pass)
- * Sprint:  47 (lane qs: the Cake and kind 19)
+ *          oldest first [ORCH 2026-11-24, decision 22], and the Cakes that do not decode counted. Since Sprint 48 the
+ *          SDK builds each release (cake-ix.ts); a Cake it refuses (not at `["cake", owner]`) is listed as refused and
+ *          never stops the others.
+ * Version: 0.2.1 (Sprint 48: a refused build is one Cake's; 0.2.0, the fix round: the cap, oldest first, the
+ *          undecodable count; 0.1.0, the first pass)
+ * Sprint:  47 (lane qs: the Cake and kind 19); 48
  */
 import { address, type Address } from "@solana/kit";
 import { PROGRAM_ID, accountFilters, decodeCake, type Cake, type SolanaRpc } from "@brot/sdk/read";
@@ -67,7 +70,11 @@ export async function releaseCakes(
     .sort((a, b) => (a.cake.createdSlot < b.cake.createdSlot ? -1 : a.cake.createdSlot > b.cake.createdSlot ? 1 : 0))
     .slice(0, cap);
   for (const at of due) {
-    const ix = await cakeReleaseIx(at.address, address(at.cake.owner), address(at.cake.payer));
+    const ix = await cakeReleaseIx(at.address, address(at.cake.owner), address(at.cake.payer)).catch((e: Error) => e);
+    if (ix instanceof Error) {
+      out.refused.push({ cake: at.address, why: ix.message });
+      continue;
+    }
     const landed = await landSteps(ctx, "cakeRelease", `release:${at.address}`, [[ix]]);
     if (landed.ok === true) out.released.push(at.address);
     else if (landed.ok === false) out.refused.push({ cake: at.address, why: landed.refusal ?? landed.detail });

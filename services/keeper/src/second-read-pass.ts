@@ -4,9 +4,10 @@
  *          RPC that answered and whether it is the primary's own (on devnet RPC B may point anywhere, so the line says
  *          plainly when the check is not independent). A mismatch goes to the review queue and raises
  *          `second_read_mismatch`; a check that cannot be made is tried again on the next pass, and if the review
- *          window then has less than an hour left it goes to the queue as `second_read_unchecked`, once.
- * Version: 0.1.0
- * Sprint:  07 carry-over (the second read: the proof transaction and the other kinds)
+ *          window then has less than an hour left it goes to the queue as `second_read_unchecked`, once. Since Sprint
+ *          48's fix round each check also gets RPC A's listed campaign (kind 19 weighs a void by its status).
+ * Version: 0.1.1 (Sprint 48's fix round: the listed campaign passed on)
+ * Sprint:  07 carry-over (the second read: the proof transaction and the other kinds); 48
  */
 import type { Address } from "@solana/kit";
 import { ReaderKind, type Recheck, type SolanaRpc } from "@brot/sdk/read";
@@ -44,7 +45,7 @@ export async function secondReadPass(deps: SecondReadDeps) {
     if (deps.memory.done.has(address)) continue;
     let check: Check;
     try {
-      check = await checkCampaign(campaign.kind, address, deps);
+      check = await checkCampaign(campaign.kind, address, deps, campaign);
     } catch (error) {
       check = { match: null, detail: error instanceof Error ? error.message : String(error), final: false };
     }

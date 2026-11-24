@@ -15,8 +15,12 @@
  *          (prices/frozen.ts). A join that cannot be valued makes the count a lower bound, named in `held`. Distinct
  *          counted wallets come with it. A join without a block time carries the known times around it (the second
  *          review). Reads the indexer only.
- * Version: 0.2.0 (the second review: `within`; 0.1.0, the BD's wallets from their time, frozen values, the lower bound)
- * Sprint:  32 (BD commissions, Levain goals and Crumbs)
+ *          Since Sprint 48, a kind 19 house demonstration counts nothing, whoever asks (QUESTION-FORMATS-SPEC 1.0.4
+ *          section 7.9 rule 6, "out of every beta and pitch metric" [ORCH 2026-11-24, 25]): the BD bands, the US$1M test
+ *          and the Levain goals already skipped every house opening, and this keeps the rule in the one counting
+ *          function. The seeders' rebate leaves it out too [FD 2026-11-24] (seeders/rebate.ts).
+ * Version: 0.3.0 (Sprint 48: house demonstrations; 0.2.0, the second review: `within`; 0.1.0)
+ * Sprint:  32 (BD commissions, Levain goals and Crumbs); 48 (lane qs)
  */
 import type { Store } from "../store";
 import { valueJoinFrozen } from "../prices/frozen";
@@ -136,7 +140,7 @@ export function countedOf(
   prices: Store,
   params: ValuationParams,
 ): Counted {
-  if (c.finalized?.snapshot.mode !== "Split") return { usdMicros: 0n, wallets: new Set(), held: null };
+  if (c.houseDemo || c.finalized?.snapshot.mode !== "Split") return { usdMicros: 0n, wallets: new Set(), held: null };
   const problem = earlyCheck(c, joins);
   if (problem !== null) return { usdMicros: 0n, wallets: new Set(), held: problem };
   let usdMicros = 0n;

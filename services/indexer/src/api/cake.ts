@@ -1,6 +1,6 @@
 /**
  * Purpose: a kind 19 campaign's Cake as a read route (`/api/v1/campaigns/:address/cake?opening=`; QUESTION-FORMATS-SPEC
- *          1.0.3 sections 3.4, 4.1 and 9; Sprint 47, lane qs [PROP: the route's name and shape]), read only from the
+ *          1.0.4 sections 3.4, 4.1 and 9; Sprint 47, lane qs [PROP: the route's name and shape]), read only from the
  *          stored Cake events (cakes.ts), no RPC: what the Cake reads (its format, its subjects: source, field and key),
  *          its flags (a house demonstration, the manipulable sentence, an R3 subject), its opening and its deadline, and
  *          each subject's baseline and measure as recorded (value, slot, time, exponent), each with two marks the
@@ -12,8 +12,14 @@
  *          (answer n for bit n: on kind 19 answer 0 is YES and answer 1 is NO; none on a void) and its void reason.
  *          `complete` is false while the Cake's own `seq` is not 0, 1, 2… JSON, integers as decimal strings. An
  *          opening of another kind, or one whose `CakeCreated` is not stored, is a 404.
- * Version: 0.1.0
- * Sprint:  47 (the Cake and kind 19, lane qs)
+ *          Since Sprint 48 (the site's open items of Sprint 47), what the creating `cake_create` signed and the event
+ *          does not carry, served only when it rebuilds the event's content hash (../cake-content.ts), `null`
+ *          otherwise: each subject's `group` (a duel's side, 0 for A and 1 for B; 0 on F2), `order_desc` (F3: group
+ *          0's change must be the lower one), F2's `line` with its unit (`bps` of a rate's change, or `lamports` of
+ *          summed growth on pool sizes; `null` on a duel, which reads no line) and a pool question's `epochs` (E0, E1;
+ *          `null` on prices) [PROP]. The house-demonstration flag is `flags.house_demo` (Sprint 47).
+ * Version: 0.2.0 (Sprint 48: the groups, `order_desc`, the line and its unit, the epochs; 0.1.0)
+ * Sprint:  47 (the Cake and kind 19, lane qs); 48 (lane qs)
  *
  * The campaign's `CampaignResolved.observed` (kind 19's winners' bits, zero on a void) is never served, here or by any
  * other route, as a measured value: the winners come from the Cake's own `CakeResolved`.
@@ -21,6 +27,7 @@
 import { getAddressDecoder, type ReadonlyUint8Array } from "@solana/kit";
 import { CAKE_FLAGS, CakeState, cakeWinners, Format, SubjectSource, VoidReason } from "@brot/sdk/read";
 
+import { contentOf, storedCakeCreate, type CakeContentFacts } from "../cake-content";
 import { cakeAt, openedPlace } from "../cakes";
 import type { CakeEvent } from "../cake-events";
 import type { Store } from "../db/store";
@@ -72,6 +79,8 @@ export function cakeAnswer(store: Store, campaign: string, opening: number) {
   const events = generation.events.map((p) => p.event);
   const count = Math.min(c.subjectCount, c.subjects.length);
   const records = recordsOf(events, count);
+  const kept = storedCakeCreate(store.db, generation.created.key.signature, Number(generation.created.key.ixIndex));
+  const facts = kept === null ? null : contentOf(c, kept);
   const resolved = events.find((e) => e.name === "CakeResolved");
   const seqs = [c.seq, ...events.flatMap((e) => (e.name === "CakeReleased" ? [] : [e.data.seq]))];
   const subjects = c.subjects.slice(0, count).map((s, i) => {
@@ -86,6 +95,7 @@ export function cakeAnswer(store: Store, campaign: string, opening: number) {
       source: SubjectSource[s.source] ?? "unknown",
       field: s.field,
       key: keyOf(s.source, s.key),
+      group: facts?.groups[i] ?? null,
       baseline,
       measure,
     };
@@ -101,10 +111,27 @@ export function cakeAnswer(store: Store, campaign: string, opening: number) {
       ledger: (c.flags & CAKE_FLAGS.ledger) !== 0,
     },
     ...{ opens_at: c.opensAt.toString(), deadline_at: c.deadlineAt.toString() },
+    ...contentFields(facts, c.format, c.subjects[0]?.source),
     created_slot: generation.created.slot.toString(),
     subjects,
     result: resolved?.name === "CakeResolved" ? resultOf(resolved.data, c.answerCount) : null,
     released: events.some((e) => e.name === "CakeReleased"),
+  };
+}
+
+const POOLS: readonly number[] = [SubjectSource.StakePoolYield, SubjectSource.StakePoolSize];
+
+/** `order_desc`, F2's line in its unit and a pool question's epochs, from the verified content; all null without it. */
+function contentFields(facts: CakeContentFacts | null, format: Format, source: SubjectSource | undefined) {
+  if (facts === null) return { order_desc: null, line: null, epochs: null };
+  const unit = source === SubjectSource.StakePoolSize ? "lamports" : "bps";
+  return {
+    order_desc: facts.orderDesc,
+    line: format === Format.OverUnder ? { value: facts.line.toString(), unit } : null,
+    epochs:
+      source !== undefined && POOLS.includes(source)
+        ? { start: facts.epochStart.toString(), end: facts.epochEnd.toString() }
+        : null,
   };
 }
 
