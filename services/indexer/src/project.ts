@@ -179,7 +179,7 @@ export function projectAddress(store: Store, address: string, netFrom: number | 
     for (const { event } of events) for (const s of settlementRows(event, base(event))) settlement(s);
     for (const p of sponsorPrizeRows(address, opening, events)) prize(p);
     // Sprint 47 (section 7.9): a house demonstration earns no Crumbs.
-    const demo = row !== null && houseDemoAt(store, row.kind, row.metric_account, opened?.place ?? null);
+    const demo = row !== null && houseDemoAt(store, row.kind, row.metric_account, opened?.place ?? null, address);
     for (const c of demo ? [] : crumbsInputs(row, entries, events, netFrom)) crumbs(c);
   }
 }

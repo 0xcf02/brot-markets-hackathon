@@ -8,7 +8,7 @@
  *          too: the v5 facts of the team panel's pages (panel.ts), behind the same token.
  *          Since Sprint 46's fix round, the indexer's build (`cluster`) reaches the pending fees' void classes.
  * Version: 0.4.1 (Sprint 46: the build; 0.4.0, Sprint 33: the panel's facts)
- * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19); 33; 46
+ * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19); 33; 46; 47 (lane qs)
  *
  * The read API forwards only the five public routes it names (services/api/src/indexer-proxy.ts), and none starts
  * with `/internal/`; the token stands for the rest, since every user of a shared server can reach a loopback port.
@@ -19,6 +19,7 @@ import type { AdminMetrics } from "@brot/sdk/schemas";
 
 import { freshness } from "../api/queries";
 import type { Store } from "../db/store";
+import { refreshMetricViews } from "../metric-views";
 import { campaigns } from "./campaigns";
 import { fees, reserve, usdcTotals, volume } from "./money";
 import { computeAdminPanel } from "./panel";
@@ -48,6 +49,7 @@ export function computeAdminMetrics(
   now: number,
   cluster: Cluster = "devnet",
 ): AdminMetrics & { usdc?: ReturnType<typeof usdcTotals> } {
+  refreshMetricViews(store); // Sprint 47's fix round: house demonstrations out (section 7.9, rule 6)
   return {
     ...freshness(store),
     judged_at: String(now),

@@ -122,6 +122,9 @@ export function signatureWriter(store: Store, cluster: Cluster = "devnet", netFr
         if (campaign !== null) touched.add(campaign);
         // Sprint 47: a Cake's birth may make its campaign's opening a house demonstration (its Crumbs, project.ts).
         if (e.name === "CakeCreated") touched.add(e.data.owner);
+        // Sprint 47's fix round (coordinator L7): the Cake itself, so a hole in its own events is re-listed.
+        if (e.name === "CakeCreated" || e.name === "CakeRecorded" || e.name === "CakeResolved")
+          touched.add(e.data.cake);
         if (subject !== null) subjects.set(`${subject.kind}:${subject.key}`, subject);
       }
       const time = tx.blockTime === null || tx.blockTime === undefined ? null : Number(tx.blockTime);

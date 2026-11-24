@@ -39,8 +39,10 @@ const RULE = [
   ...(BOTH_SIDES_SCORE ? [] : ["none for a wallet with entries on both sides"]),
   "none for the creator's own wallet where the creator can control the result",
   "seeder entries are left out; an entry paid with a voucher counts as the baker's",
-  "house demonstrations never count",
 ].join("; ");
+/** Sprint 47's fix round (coordinator L6): the clause on a hidden format, said only once kind 19 is switched on. */
+const DEMOS = "house demonstrations never count";
+export const ruleOf = (kind19On: boolean | undefined) => (kind19On ? `${RULE}; ${DEMOS}` : RULE);
 
 /**
  * The events the points rule reads, as D20 counts them: a voucher join is its baker's `EntryAdded` (the same fields,
@@ -94,7 +96,7 @@ export function leaderboardOf(history: History, snap: Snapshot, query: Leaderboa
     as_of_slot: snap.asOfSlot,
     chain_time: snap.chain.unixTimestamp,
     complete: history.complete(),
-    rule: RULE,
+    rule: ruleOf(snap.kind19On),
     both_sides_score: BOTH_SIDES_SCORE,
     total: lines.length,
     offset: query.offset,

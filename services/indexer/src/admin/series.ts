@@ -3,8 +3,9 @@
  *          each bucket with its volume and entries (`EntryAdded` by block time), its active wallets (an entry or an
  *          opening, as wallets.ts counts them) and Brot's fees (`FeeCollected` by block time). The current bucket is
  *          last and still running; a bucket without activity is there with zeros, so the chart's axis has no holes.
+ *          Since Sprint 47's fix round, read through the metric views: house demonstrations out (metric-views.ts).
  * Version: 0.1.0
- * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19)
+ * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19); 47 (lane qs)
  *
  * UTC, not São Paulo: a bucket is grouped in SQL, which knows no time zones, and the rolling 24-hour and 7-day figures
  * (DAU, WAU, the fees of the last day) already answer "today" in any zone. Entries and fees the node gave no block
@@ -46,7 +47,7 @@ function seriesOf(store: Store, period: AdminPeriod, now: number): AdminBucket[]
   const entries = many<{ b: number; volume: string; entries: number }>(
     store,
     `SELECT ${bucketOf(period, "block_time")} AS b, ${lamportSum("amount")} AS volume, COUNT(*) AS entries
-     FROM entries x WHERE block_time >= $from AND ${notUsdc("x")} GROUP BY b`,
+     FROM metric_entries x WHERE block_time >= $from AND ${notUsdc("x")} GROUP BY b`,
     from,
   );
   const wallets = many<{ b: number; wallets: number }>(
@@ -58,7 +59,7 @@ function seriesOf(store: Store, period: AdminPeriod, now: number): AdminBucket[]
   const fees = many<{ b: number; revenue: string }>(
     store,
     `SELECT ${bucketOf(period, "block_time")} AS b, ${lamportSum("json_extract(data, '$.amount')")} AS revenue
-     FROM events x WHERE name = 'FeeCollected' AND block_time >= $from AND ${notUsdc("x")} GROUP BY b`,
+     FROM metric_events x WHERE name = 'FeeCollected' AND block_time >= $from AND ${notUsdc("x")} GROUP BY b`,
     from,
   );
   const byStart = <T extends { b: number }>(rows: T[]) => new Map(rows.map((r) => [r.b, r]));

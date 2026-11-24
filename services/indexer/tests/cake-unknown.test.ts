@@ -72,7 +72,9 @@ describe("a Cake's seq and its campaign's", () => {
       K.txWith("b", 11, [K.cakeRecorded(CAKE, C, 1n, 0, [{ i: 0, value: 1n, time: K.OPENS }])], [CAKE, C]),
       txOf("c", 12, [entry(C, 2n, A, 0, SOL, [SOL, 0n])]),
     ];
-    for (const cluster of ["devnet", "mainnet"] as const) expect((await ingest(txs, cluster)).report.gaps).toEqual([C]);
+    // The Cake's own hole (no CakeCreated stored) is a gap of its own on devnet (the fix round, coordinator L7).
+    expect((await ingest(txs, "devnet")).report.gaps).toEqual([C, CAKE].sort());
+    expect((await ingest(txs, "mainnet")).report.gaps).toEqual([C]);
   });
 
   test("never opens one either: Cake seqs past the campaign's leave it complete", async () => {

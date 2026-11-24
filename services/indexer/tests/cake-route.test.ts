@@ -56,10 +56,10 @@ const LIFE = {
   ),
 };
 
-async function indexed(txs: RpcTransaction[]) {
+async function indexed(txs: RpcTransaction[], gaps: string[] = []) {
   const store = openStore(":memory:");
   const report = await createIngest(scripted({ txs }).rpc, store, { readLive: noLive }).refresh();
-  expect([report.gaps, report.unknown]).toEqual([[], 0]);
+  expect([report.gaps, report.unknown]).toEqual([gaps, 0]);
   return store;
 }
 
@@ -150,7 +150,9 @@ describe("the Cake route", () => {
   });
 
   test("a record the file misses makes the Cake incomplete", async () => {
-    const { body } = await get(await indexed([LIFE.born, LIFE.joins, LIFE.measures]), `/api/v1/campaigns/${C}/cake`);
+    // Since the fix round (coordinator L7) the Cake's hole is a gap the ingest lists again.
+    const store = await indexed([LIFE.born, LIFE.joins, LIFE.measures], [CAKE]);
+    const { body } = await get(store, `/api/v1/campaigns/${C}/cake`);
     expect([body.complete, body.subjects[0].baseline, body.subjects[0].measure.value]).toEqual([false, null, "110"]);
     expect(body.subjects[1].measure.exponent_changed).toBe(false); // no baseline to compare with
   });

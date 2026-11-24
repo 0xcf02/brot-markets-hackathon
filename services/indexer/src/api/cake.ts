@@ -66,7 +66,7 @@ export function cakeAnswer(store: Store, campaign: string, opening: number) {
     .get(campaign, opening) as { kind: string; metric_account: string } | null;
   if (row === null || row.kind !== "CakeAnswer") throw new Refusal(404, "not_found", "This opening reads no Cake");
   const place = openedPlace(store, campaign, opening);
-  const generation = place === null ? null : cakeAt(store, row.metric_account, place);
+  const generation = place === null ? null : cakeAt(store, row.metric_account, place, campaign);
   if (generation === null) throw new Refusal(404, "not_found", "This opening's Cake is not indexed yet");
   const c = generation.created.data;
   const events = generation.events.map((p) => p.event);

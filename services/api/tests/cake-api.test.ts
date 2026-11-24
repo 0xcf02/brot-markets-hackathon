@@ -70,7 +70,7 @@ describe("the read API and the Cake", () => {
     ]);
     // Without the filter the demonstration would score: A twice.
     expect(pointsTable(rankedEvents(history.events()), new Map()).find((r) => r.wallet === A)?.points).toBe(2);
-    expect(leaderboardOf(history, SNAP, { limit: 10, offset: 0 }, lines).rule).toContain("house demonstrations");
+    expect(leaderboardOf(history, SNAP, { limit: 10, offset: 0 }, lines).rule).not.toContain("house demonstrations"); // bit 19 off (the fix round, L6)
   });
 
   test("the mainnet build skips the Cake's events and alerts each", async () => {

@@ -8,7 +8,7 @@
  *          campaign address, so an opening's Cake is the generation in force at its `CampaignOpened`, from the last
  *          `CakeCreated` at or before it up to the next one. A house demonstration (section 7.9) is read from that
  *          `CakeCreated`'s flags, for the Crumbs (project.ts) and a shared win (api/shared-win.ts).
- * Version: 0.1.0
+ * Version: 0.2.0 (the fix round: a generation only in its opening's slot and for its owner, red team L4; 0.1.0)
  * Sprint:  47 (the Cake and kind 19, lane qs)
  */
 import { ReaderKind } from "@brot/sdk/read";
@@ -28,8 +28,12 @@ const after = (a: Place, b: Place) => {
 
 const NAMES = CAKE_EVENTS.map((n) => `'${n}'`).join(", ");
 
-/** The generation of `cake` in force at `place` (an opening's `CampaignOpened`); null when no `CakeCreated` is stored. */
-export function cakeAt(store: Store, cake: string, place: Place): CakeGeneration | null {
+/**
+ * The generation of `cake` attached by the opening at `place` (its `CampaignOpened`) of `owner`: its `CakeCreated` must
+ * be in that opening's slot (the program's fresh-Cake rule: created and attached in one slot) and name `owner`, so a
+ * reused address never mixes two generations (Sprint 47's fix round, red team L4); null otherwise.
+ */
+export function cakeAt(store: Store, cake: string, place: Place, owner: string): CakeGeneration | null {
   const rows = store.db
     .query(
       `SELECT ${STORED_EVENT}, ord, name FROM events WHERE subject = ? AND name IN (${NAMES})
@@ -46,7 +50,8 @@ export function cakeAt(store: Store, cake: string, place: Place): CakeGeneration
     return isCakeEvent(event) ? [{ event, place: at }] : [];
   });
   const created = events[0]?.event;
-  return created?.name === "CakeCreated" ? { created, events: events.slice(1) } : null;
+  if (created?.name !== "CakeCreated" || created.data.owner !== owner || events[0]!.place[0] !== place[0]) return null;
+  return { created, events: events.slice(1) };
 }
 
 /** The place of an opening's `CampaignOpened`; null when it is not stored. */
@@ -61,9 +66,9 @@ export function openedPlace(store: Store, address: string, opening: number): Pla
 }
 
 /** Whether an opening of `kind` reading `metric` from `place` is a house demonstration (section 7.9). */
-export function houseDemoAt(store: Store, kind: string, metric: string, place: Place | null): boolean {
+export function houseDemoAt(store: Store, kind: string, metric: string, place: Place | null, owner: string): boolean {
   if (kind !== ReaderKind[ReaderKind.CakeAnswer] || place === null) return false;
-  const generation = cakeAt(store, metric, place);
+  const generation = cakeAt(store, metric, place, owner);
   return generation !== null && isHouseDemo(generation.created.data.flags);
 }
 
@@ -72,5 +77,7 @@ export function isHouseDemoOpening(store: Store, address: string, opening: numbe
   const row = store.db
     .query("SELECT kind, metric_account FROM campaigns WHERE address = ? AND opening = ?")
     .get(address, opening) as { kind: string; metric_account: string } | null;
-  return row !== null && houseDemoAt(store, row.kind, row.metric_account, openedPlace(store, address, opening));
+  return (
+    row !== null && houseDemoAt(store, row.kind, row.metric_account, openedPlace(store, address, opening), address)
+  );
 }
