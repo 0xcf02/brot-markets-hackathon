@@ -9,10 +9,11 @@
  *          §5.6): each `EntryAdded` flagged `JOIN_FLAGS.seeder` is dropped before the rule; a voucher join is the baker's entry
  *          (its `VoucherUsed` read as the `EntryAdded` it carries). Wallets whose owner asked to be left out
  *          (hidden.ts) are dropped before ranking. The route takes no wallet: a visitor's page finds its own line in
- *          the list, so a request to Brot never carries a wallet (TP §8.2).
- * Version: 0.4.0 (Sprint 34, D20: every wallet, seeders out, vouchers in, no `entered`; 0.3.1, Sprint 08: the SDK's `campaignNow`;
- *          0.3.0, the founder's answer 3a; 0.2.0, the Sprint 13 reviews)
- * Sprint:  13 (site: ranking, notices and copy); 08; 34
+ *          the list, so a request to Brot never carries a wallet (TP §8.2). Since Sprint 47, a house demonstration
+ *          (QUESTION-FORMATS-SPEC 1.0.3 section 7.9) never enters it, by the indexer's own filter (cake-events.ts).
+ * Version: 0.4.1 (Sprint 47: house demonstrations out; 0.4.0, Sprint 34, D20: every wallet, seeders out, vouchers in, no
+ *          `entered`; 0.3.1, Sprint 08: the SDK's `campaignNow`; 0.3.0, the founder's answer 3a; 0.2.0, Sprint 13)
+ * Sprint:  13 (site: ranking, notices and copy); 08; 34; 47 (lane qs)
  */
 import {
   BOTH_SIDES_SCORE,
@@ -24,6 +25,7 @@ import {
   type DecodedEvent,
 } from "@brot/sdk/read";
 
+import { withoutHouseDemos } from "../../indexer/src/cake-events";
 import type { Hidden } from "./hidden";
 import type { History } from "./history";
 import { BadQuery, integer } from "./query";
@@ -37,6 +39,7 @@ const RULE = [
   ...(BOTH_SIDES_SCORE ? [] : ["none for a wallet with entries on both sides"]),
   "none for the creator's own wallet where the creator can control the result",
   "seeder entries are left out; an entry paid with a voucher counts as the baker's",
+  "house demonstrations never count",
 ].join("; ");
 
 /**
@@ -77,7 +80,8 @@ export function createBoard(history: History, hidden?: Hidden) {
     if (next === key) return lines;
     const now = new Map(snap.rows.map((row) => [row.address.toString(), nowOf(row)] as const));
     const left = hidden?.current() ?? new Set<string>();
-    const all = pointsTable(rankedEvents(history.events()), now).filter((row) => !left.has(row.wallet));
+    const events = rankedEvents(withoutHouseDemos(history.events()));
+    const all = pointsTable(events, now).filter((row) => !left.has(row.wallet));
     const ranks = ranksOf(all);
     lines = all.map((row, i) => ({ rank: ranks[i], wallet: row.wallet, points: row.points }));
     key = next;

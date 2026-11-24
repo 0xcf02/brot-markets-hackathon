@@ -6,9 +6,10 @@
  *          `undecodable` with its conventional campaign and seq, its transaction's other events read (the fix round,
  *          red team H2), and the convention holds for every campaign event the SDK lists. The keeper's watch
  *          (src/event-watch.ts) alerts once and hands the answer back unchanged, so the next known event is read: the
- *          second read's search finds its `CampaignResolved` past an unknown one.
- * Version: 0.2.0 (the fix round: the undecodable named; the convention)
- * Sprint:  46 (lane qs)
+ *          second read's search finds its `CampaignResolved` past an unknown one. Since Sprint 47, the Cake's events:
+ *          their campaign is the owner after the Cake, never with a seq, and `CakeReleased` names none.
+ * Version: 0.3.0 (Sprint 47: the Cake's events; 0.2.0, the fix round: the undecodable named; the convention)
+ * Sprint:  46 (lane qs); 47 (lane qs)
  */
 import { describe, expect, test } from "bun:test";
 import { getAddressEncoder, getBase58Encoder, type Address } from "@solana/kit";
@@ -88,6 +89,32 @@ describe("the shared reader of unknown events", () => {
     const closed = EVENTS.find((e) => e.name === "PoolWindowClosed")!;
     const grown = rawEvent(closed.discriminator, new Array(closed.decoder.fixedSize + 8).fill(1));
     expect(readEvents(landedTx("w", [grown]), "devnet").unknown[0]).toMatchObject({ campaign: null, seq: null });
+  });
+
+  test("the Cake's events name the owner after the Cake and never a seq; CakeReleased names none (Sprint 47)", () => {
+    const [cake, owner] = [AT(4), AT(5)];
+    const resolved = knownEvent("CakeResolved", {
+      ...{ cake, owner, seq: 41n, state: 1, winners: 1, voidReason: 0, infoAt: 0n, eventAt: 0n, measured: 0n },
+      ...{ radius: 0n, resolvedAt: 0n, resolvedSlot: 0n },
+    });
+    const bytes = new Uint8Array(getBase58Encoder().encode(resolved));
+    expect(readEvents(landedTx("k", [resolved]), "devnet").events.map((e) => e.name)).toEqual(["CakeResolved"]);
+    // On mainnet, which has none of the Cake's events: each skipped with the owner as its campaign, no seq.
+    const zeroed = (name: string) =>
+      rawEvent(disc(name).discriminator, new Array(disc(name).decoder.fixedSize).fill(0));
+    const [created, recorded, released] = ["CakeCreated", "CakeRecorded", "CakeReleased"].map(zeroed);
+    const mainnet = readEvents(landedTx("l", [resolved, created!, recorded!, released!]), "mainnet").unknown;
+    // The zeroed ones' owner is the zero address (AT(1)); `CakeReleased` has none.
+    expect(mainnet.map((u) => [u.discriminator, u.why, u.campaign, u.seq])).toEqual([
+      [51, "not-on-cluster", owner, null],
+      [45, "not-on-cluster", AT(1), null],
+      [50, "not-on-cluster", AT(1), null],
+      [46, "not-on-cluster", null, null],
+    ]);
+    // An undecodable one (a `CakeState` of 9): named with its owner, never the Cake, and no seq.
+    bytes[2 + 32 + 32 + 8] = 9;
+    const bad = readEvents(landedTx("m", [rawEvent(bytes[1]!, [...bytes.slice(2)])]), "devnet").undecodable;
+    expect(bad.map((u) => [u.discriminator, u.campaign, u.seq])).toEqual([[51, owner, null]]);
   });
 
   test("the alert's key is one per kind of unknown event, and its detail names no byte of it", () => {

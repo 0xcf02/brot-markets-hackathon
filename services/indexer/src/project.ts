@@ -8,12 +8,15 @@
  *          the creator and a co-creator, `PrizeSettled` to whoever opened it, `SponsorPrizeSettled` to a sponsor), its
  *          `sponsor_prizes` (what a settlement returned split into the pot part and Brot's part, Sprint 33) and its Crumbs
  *          inputs (crumbs-inputs.ts). `gapIn` says whether an opening's `seq` is not contiguous from 0, which makes the
- *          ingest refetch the address's signatures. Since Sprint 46, the Crumbs cutoff (`netFrom`, crumbs-net.ts).
- * Version: 0.2.2 (Sprint 46: the cutoff; 0.2.1, Sprint 33: the split return; 0.2.0, Sprint 31: the v5 rows)
- * Sprint:  08 (indexer, API, relay and points); 23; 31 (indexer v3); 33; 46
+ *          ingest refetch the address's signatures. Since Sprint 46, the Crumbs cutoff (`netFrom`, crumbs-net.ts). Since
+ *          Sprint 47, a house demonstration's opening (cakes.ts) has no Crumbs inputs.
+ * Version: 0.2.3 (Sprint 47: no Crumbs on a house demonstration; 0.2.2, Sprint 46: the cutoff; 0.2.1, Sprint 33: the
+ *          split return; 0.2.0, Sprint 31: the v5 rows)
+ * Sprint:  08 (indexer, API, relay and points); 23; 31 (indexer v3); 33; 46; 47
  */
 import { SettleMode, type DecodedEvent } from "@brot/sdk/read";
 
+import { houseDemoAt } from "./cakes";
 import { campaignRow } from "./campaign-row";
 import { partsOfRow, splitReturned } from "./campaign-row-v5";
 import { revive, STORED_EVENT, type StoredEvent } from "./codec";
@@ -175,7 +178,9 @@ export function projectAddress(store: Store, address: string, netFrom: number | 
     for (const e of entries) entry(e);
     for (const { event } of events) for (const s of settlementRows(event, base(event))) settlement(s);
     for (const p of sponsorPrizeRows(address, opening, events)) prize(p);
-    for (const c of crumbsInputs(row, entries, events, netFrom)) crumbs(c);
+    // Sprint 47 (section 7.9): a house demonstration earns no Crumbs.
+    const demo = row !== null && houseDemoAt(store, row.kind, row.metric_account, opened?.place ?? null);
+    for (const c of demo ? [] : crumbsInputs(row, entries, events, netFrom)) crumbs(c);
   }
 }
 

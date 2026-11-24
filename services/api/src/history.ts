@@ -7,9 +7,9 @@
  *          Since Sprint 46 (lane qs; QUESTION-FORMATS-SPEC 1.0.2 sections 9, 18), only the events the API's build knows
  *          (`cluster`) are kept; an unknown one, or one whose enum value no variant names, is skipped and handed to
  *          `onUnknown` (its `why` tells them apart for the alert), and the read goes on.
- * Version: 0.5.1 (the fix round: the undecodable alerted; 0.5.0, Sprint 46: unknown events; 0.4.1, Sprint 34:
- *          `VoucherUsed`; 0.4.0, Sprint 16, the review's F1: every transaction version; 0.3.0, a 429 spends no try)
- * Sprint:  13 (site: ranking, notices and copy); the 429 fix after the 2026-10-13 release; 16; 34; 46
+ * Version: 0.5.2 (Sprint 47: `CakeCreated` kept; 0.5.1, the fix round: the undecodable alerted; 0.5.0, Sprint 46:
+ *          unknown events; 0.4.1, Sprint 34: `VoucherUsed`; 0.4.0, Sprint 16: every version; 0.3.0, a 429 spends no try)
+ * Sprint:  13 (site: ranking, notices and copy); the 429 fix after the 2026-10-13 release; 16; 34; 46; 47
  *
  * Incremental: a refresh asks only for signatures newer than the newest one listed (`until`), paging back until a page
  * comes back empty, and remembers every signature listed, so a node that ignores `until` costs a re-listing but never a
@@ -42,16 +42,12 @@ import { readEvents, type UnknownEvent } from "../../keeper/src/unknown-events";
 
 /**
  * The events the points rule reads (`pointsTable`, `finalResults`); `CampaignOpened` splits a reused address. Since
- * Sprint 34 `VoucherUsed` too: the leaderboard reads a voucher join as its baker's entry (leaderboard.ts).
+ * Sprint 34 `VoucherUsed` (a voucher join is its baker's entry), since Sprint 47 `CakeCreated` (its flags name a house
+ * demonstration, which scores nothing): leaderboard.ts.
  */
 const KEPT = new Set([
-  "CampaignOpened",
-  "EntryAdded",
-  "VoucherUsed",
-  "LateTallied",
-  "CampaignResolved",
-  "CampaignVoided",
-  "CampaignFinalized",
+  ...["CampaignOpened", "EntryAdded", "VoucherUsed", "LateTallied"],
+  ...["CampaignResolved", "CampaignVoided", "CampaignFinalized", "CakeCreated"],
 ]);
 const PAGE = 1_000;
 const AT_ONCE = 4;
