@@ -80,6 +80,7 @@ export type ClosedItem = ClosedCampaign & { house_demo: boolean };
 
 /** Whether the opening is a kind 19 house demonstration (cakes.ts), from its Cake's `CakeCreated`. */
 const demoOf = (store: Store, r: Row) =>
+  r.kind === "CakeAnswer" &&
   houseDemoAt(store, r.kind, r.metric_account, openedPlace(store, r.address, r.opening), r.address);
 
 /** What was paid per (address, opening): in all, and to bakers; sums in bigint, since a USDC or SOL total is a string. */
