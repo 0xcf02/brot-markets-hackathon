@@ -37,20 +37,15 @@ import { sdkPairs30 } from "../brot/codama-30";
 import { sdkPairs43 } from "../brot/codama-43";
 import { setUsdcIx } from "../brot/usdc-kit";
 import { FORMATS, formatsKit, UNSET } from "./formats-sample";
+import { sdkPairs47, shape } from "./cake-pairs";
 
-const shape = (ix: Instruction) => ({
-  program: ix.programAddress,
-  data: Array.from(ix.data ?? []),
-  accounts: (ix.accounts ?? []).map((a) => [a.address, a.role]),
-});
 /**
  * The scaffold's stubs (Sprint 23, after gate G0; before it, Sprints 14–15's): in the IDL, refused by the program with
  * `InstructionNotBuilt`, with no SDK builder until their sprints (`NOT_BUILT`). Each sprint deletes its own name when it
  * adds the builder and its pair below.
  */
-// Sprint 44: `AdminSetFormats` (78) has its builder since lane qw's pass (its pair below). Sprint 47: lane qp built the
-// Cake's four in the program (out of `NOT_BUILT`); their SDK builders come with lane qw's pass of the same sprint.
-const NO_BUILDER_YET: readonly string[] = [...NOT_BUILT, "CakeCreate", "CakeRelease", "CakeRecord", "CakeResolve"];
+// `AdminSetFormats` (78) has its builder since Sprint 44; the Cake's four (53, 54, 60, 61) since 47 (./cake-pairs.ts).
+const NO_BUILDER_YET: readonly string[] = [...NOT_BUILT];
 /** A campaign's `question` when it stores no marker. */
 const NO_QUESTION = address("11111111111111111111111111111111");
 const params = Object.fromEntries(
@@ -268,6 +263,7 @@ describe("sdk builders match the test kit", () => {
       ...(await sdkPairs30(who)),
       // Sprint 43: the pool window's track and close (tests/brot/codama-43.ts).
       ...(await sdkPairs43(who)),
+      ...(await sdkPairs47(who, other, campaign)),
       // Sprint 44: the formats section (78), every field away from its default (./formats-sample.ts).
       [
         T.buildSetFormats({ admin: who, section: T.formatsSectionFrom(UNSET, FORMATS) }),

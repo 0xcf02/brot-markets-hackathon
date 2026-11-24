@@ -8,8 +8,9 @@
  * Version: 0.1.2 (Sprint 23: the split is the sealed entry's own `sealed_prize_bps`, never a tier's)
  * Sprint:  15 (lane L15); 23
  */
-import { LIMITS, Side } from "../read/constants";
+import { LIMITS } from "../read/constants";
 import { formatBps, formatSol, formatUsdCents } from "../read/format";
+import { sideWord } from "./summary-sides";
 
 /** The config's terms as the screen read them (`SummaryContext.terms`): their version and the sealed entry's split. */
 export type SealedTerms = { version: number; sealedPrizeBps?: number };
@@ -46,7 +47,7 @@ export function describeSealedEntry(
       ? "the rents of the entry, of the join's record and of the sponsor's SealedFee"
       : "the rent of the join's record, and of the sponsor's SealedFee on its first sealed entry here";
   return {
-    text: `Sealed entry in campaign ${a.campaign.address}${about} on ${Side[d.side].toUpperCase()} from ${a.sponsor.address} under creation rules version ${version}: US$${usd}, at most ${formatSol(most)} SOL in all${price}; ${feeShare(version, terms)}, held in the sponsor's SealedFee until the outcome and back to the sponsor only on a void the house caused; the rest is the entry, which joins the pot; refused if the return estimate, in bps of the entry part (not of what is paid), is below ${formatBps(d.minReturnBps)}, or if the entry total is not ${formatSol(d.expectedEntryTotal)} SOL; plus ${rents} (returned to the sponsor when the campaign settles)`,
+    text: `Sealed entry in campaign ${a.campaign.address}${about} on ${sideWord(d)} from ${a.sponsor.address} under creation rules version ${version}: US$${usd}, at most ${formatSol(most)} SOL in all${price}; ${feeShare(version, terms)}, held in the sponsor's SealedFee until the outcome and back to the sponsor only on a void the house caused; the rest is the entry, which joins the pot; refused if the return estimate, in bps of the entry part (not of what is paid), is below ${formatBps(d.minReturnBps)}, or if the entry total is not ${formatSol(d.expectedEntryTotal)} SOL; plus ${rents} (returned to the sponsor when the campaign settles)`,
     lamports: most,
   };
 }

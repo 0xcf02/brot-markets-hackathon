@@ -11,6 +11,7 @@
  */
 "use client";
 
+import { useSideName } from "@/features/cake/answer-names";
 import { useState } from "react";
 import { formatUtc } from "@brot/sdk/read";
 
@@ -35,6 +36,7 @@ export function VoucherEntry({ data, wallet, onSent }: { data: PageData; wallet:
   const [picked, setPicked] = useState<string | null>(null);
   const [side, setSide] = useState<EntrySide>("yes");
   const [turbo, setTurbo] = useState(false);
+  const sideName = useSideName();
   const c = data.campaign;
   const now = data.chain.unixTimestamp;
   const fit = (readyList(vouchers.state) ?? []).filter(
@@ -74,7 +76,7 @@ export function VoucherEntry({ data, wallet, onSent }: { data: PageData; wallet:
         {(["yes", "no"] as const).map((s) => (
           <label key={s} className="flex items-center gap-1">
             <input type="radio" checked={side === s} onChange={() => setSide(s)} />
-            {s.toUpperCase()}
+            {sideName(s)}
           </label>
         ))}
       </div>
@@ -86,7 +88,7 @@ export function VoucherEntry({ data, wallet, onSent }: { data: PageData; wallet:
       ) : null}
       <ActSheet
         key={actKey(data.address, chosen.address, side, turbo)}
-        label={VOUCHER.button(side.toUpperCase())}
+        label={VOUCHER.button(sideName(side))}
         onSent={onSent}
         onMaybeSent={onSent}
         prepare={(signer) =>

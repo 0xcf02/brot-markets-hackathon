@@ -140,7 +140,7 @@ export function questionBox(input: CardInput, c: Colors, x: number, w: number, s
     const yes = input.outcome === "YES";
     const colour = yes ? c.yes : c.no;
     const big = s * 0.94;
-    const sw = Math.max(m(input.outcome, big, "display", 700), m("WON", big * 0.43, "display", 700) * 1.6) + s * 0.75 + 6;
+    const sw = Math.max(m(input.outcomeWord ?? input.outcome, big, "display", 700), m("WON", big * 0.43, "display", 700) * 1.6) + s * 0.75 + 6;
     const sh = big * 0.95 + big * 0.43 + s * 0.35 + 6;
     const sx = x + w + s * 0.44 - sw;
     const sy = y - s * 0.56;
@@ -148,7 +148,7 @@ export function questionBox(input: CardInput, c: Colors, x: number, w: number, s
       t: "rotate", cx: sx + sw / 2, cy: sy + sh / 2, deg: -8,
       ops: [
         { t: "rect", x: sx, y: sy, w: sw, h: sh, r: 10, fill: c.bg, stroke: colour, line: 3 },
-        text(sx + sw / 2, sy + 3 + s * 0.19 + big * 0.8, input.outcome, big, "display", 700, colour, big * 0.06, "center"),
+        text(sx + sw / 2, sy + 3 + s * 0.19 + big * 0.8, input.outcomeWord ?? input.outcome, big, "display", 700, colour, big * 0.06, "center"),
         text(sx + sw / 2, sy + sh - 3 - s * 0.16, "WON", big * 0.43, "display", 700, colour, big * 0.43 * 0.2, "center"),
       ],
     });

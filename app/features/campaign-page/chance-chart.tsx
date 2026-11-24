@@ -12,6 +12,7 @@
 import { useState } from "react";
 
 import { ACTIVITY } from "./copy";
+import { useAnswerNames } from "@/features/cake/answer-names";
 
 const W = 600;
 const H = 170;
@@ -27,6 +28,7 @@ export function ChanceChart({
   /** Sprint 34: the entries flagged (creator, sponsor, seeder, house), ringed on the line; the list names them. */
   marks?: readonly boolean[];
 }) {
+  const names = useAnswerNames();
   const [at, setAt] = useState<number | null>(null);
   if (points.length === 0) return null;
   const span = W - PAD.left - PAD.right;
@@ -94,7 +96,7 @@ export function ChanceChart({
         ) : null}
         <circle cx={x(shown)} cy={y(points[shown])} r={4} fill="var(--yes-bar)" stroke="var(--panel)" strokeWidth={2} />
         <text x={x(last) + 8} y={y(points[last]) + 4} fontSize={12} fontWeight={600} fill="var(--text)">
-          {ACTIVITY.endLabel(points[last])}
+          {ACTIVITY.endLabel(points[last], names.yes)}
         </text>
         <text x={PAD.left} y={H - 6} fontSize={11} fill="var(--muted)">
           {ACTIVITY.firstEntry}
@@ -104,7 +106,7 @@ export function ChanceChart({
         </text>
       </svg>
       <figcaption aria-live="polite" className="mt-1 text-xs text-muted">
-        <b className="text-text">{ACTIVITY.endLabel(points[shown])}</b> · NO{" "}
+        <b className="text-text">{ACTIVITY.endLabel(points[shown], names.yes)}</b> · {names.no}{" "}
         {Math.round((100 - points[shown]) * 10) / 10}%{ACTIVITY.readout(shown + 1)}
       </figcaption>
     </figure>

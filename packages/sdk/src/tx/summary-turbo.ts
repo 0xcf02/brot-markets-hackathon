@@ -10,9 +10,9 @@
  * entry (none for a voucher's) plus the signed bound.
  */
 import type { Campaign } from "../read/accounts";
-import { Side } from "../read/constants";
 import { formatBps, formatSol } from "../read/format";
 import { turboSurcharge } from "../read/math/turbo";
+import { sideWord } from "./summary-sides";
 
 type Said = { text: string; lamports: bigint };
 type Slots = Record<string, { address: string }>;
@@ -38,7 +38,7 @@ export function describeJoin(d: Record<string, any>, a: Slots, about: string, ca
     d.expectedEntryTotal === 0n ? "the rents of the entry and of the join's record" : "the rent of the join's record";
   const turbo = turboPhrase(d.amount, d.maxTurboLamports, campaign);
   return {
-    text: `Join campaign ${a.campaign.address}${about} on ${Side[d.side].toUpperCase()} with ${formatSol(d.amount)} SOL from ${a.baker.address}, with ${turbo}, its USD value recorded at Pyth's SOL/USD price; refused if the return estimate is below ${formatBps(d.minReturnBps)} or the entry total is not ${formatSol(d.expectedEntryTotal)} SOL; plus ${rents} (returned to the baker when the campaign settles)`,
+    text: `Join campaign ${a.campaign.address}${about} on ${sideWord(d)} with ${formatSol(d.amount)} SOL from ${a.baker.address}, with ${turbo}, its USD value recorded at Pyth's SOL/USD price; refused if the return estimate is below ${formatBps(d.minReturnBps)} or the entry total is not ${formatSol(d.expectedEntryTotal)} SOL; plus ${rents} (returned to the baker when the campaign settles)`,
     lamports: d.amount + d.maxTurboLamports,
   };
 }

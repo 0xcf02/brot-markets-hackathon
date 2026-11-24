@@ -20,6 +20,7 @@ import { comparator, kindName, type Reading } from "@/features/campaigns/reading
 import { RANGES } from "@/features/price-chart/history";
 import { PriceChart } from "@/features/price-chart/price-chart";
 import { LIVE, PHONE } from "./copy";
+import { kindAnswers } from "@/features/cake/view";
 import { IfNow, readField } from "./home-proof";
 import { useLiveChart } from "./use-live-chart";
 
@@ -28,7 +29,16 @@ const CHART_H = 150;
 
 type Props = { card: Card; reading: Reading | null | undefined; now: bigint; active: boolean };
 
-function Goal({ card }: { card: Card }) {
+function Goal({ card, reading }: { card: Card; reading?: Reading | null }) {
+  // Sprint 47's fix round: kind 19 has no target; its two answers stand in the goal's place, never YES.
+  if (kindName(card) === "cake") {
+    const names = kindAnswers(card.kind, reading?.cake);
+    return (
+      <span className="hp-goal">
+        <b className="num">{`${names.yes} or ${names.no}`}</b>
+      </span>
+    );
+  }
   return (
     <span className="hp-goal">
       <span className="hl-cap">{PHONE.yesIf(comparator(card))}</span>
@@ -91,7 +101,7 @@ function Live({ card, reading: page, now, active }: Props) {
           </b>
         </span>
         {fits ? ranges : null}
-        <Goal card={card} />
+        <Goal card={card} reading={reading} />
       </div>
       {fits ? (
         <IfNow card={card} reading={reading} />
@@ -129,13 +139,13 @@ function Proof({ card, reading }: Props) {
       <div className="hp-read-head">
         <span>
           <span className="hl-cap">{readField(card)}</span>
-          <b className="num">{reading ? valueText(kind, reading.value, reading.exponent, card.asset) : "—"}</b>
+          <b className="num">{reading && kind !== "cake" ? valueText(kind, reading.value, reading.exponent, card.asset) : "—"}</b>
         </span>
-        <Goal card={card} />
+        <Goal card={card} reading={reading} />
       </div>
       <IfNow card={card} reading={reading} />
       {/* Sprint 46: nobody moves the Clock, so a Clock campaign's opener controls nothing. */}
-      {kind === "clock" ? null : (
+      {kind === "clock" || kind === "cake" ? null : (
         <p className="home-creator">
           <AlertTriangle className="size-3.5" aria-hidden="true" />
           <span>{kind === "curve" ? BOUGHT : CREATOR_NOTICE}</span>

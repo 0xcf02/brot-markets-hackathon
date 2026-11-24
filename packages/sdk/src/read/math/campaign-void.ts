@@ -6,8 +6,8 @@
  *          copied P-1's switch at 1, a Pyth failure is a house failure, `StaleFeed` on kinds 0 and 8 and
  *          `UnreadableAccount` on kind 0, so Brot's opening fee goes back; any other reason, and a campaign holding 0,
  *          keeps `VoidClass::of` (./void.ts).
- * Version: 0.1.0
- * Sprint:  45 (lane qw: P-1 in the SDK [FD 2026-10-26; FD 2026-11-17, page 4 option 2])
+ * Version: 0.2.0 (Sprint 47: kind 19's arm and `relabelRefused`; 0.1.0, Sprint 45)
+ * Sprint:  45 (lane qw: P-1 in the SDK [FD 2026-10-26; FD 2026-11-17, page 4 option 2]); 47
  *
  * Per cluster, as the program's `cfg` lines build it (../clusters.ts, `readsPriceFailureByte`): the devnet build
  * compiles both files under `question-formats`; the mainnet build compiles neither, so it classes by the reason alone
@@ -42,6 +42,16 @@ export function isPythFailure(kind: number, reason: VoidReason): boolean {
   if (kind === ReaderKind.CakeAnswer) return reason === VoidReason.StaleFeed || reason === VoidReason.ExponentChanged;
   return false;
 }
+
+/**
+ * `relabel_allowed` (state/campaign/void_class.rs, Sprint 47's fix round [ORCH 2026-11-24, decision 13]): on a campaign
+ * holding P-1's byte at 1, a team key's void in review or the admin's at stage 2 may not record `TeamOutsideCause`
+ * over a stored void classed as a house failure (`HouseFailureRelabel`); a stored YES or NO, or byte 0, passes.
+ */
+export const relabelRefused = (c: VoidClassInput, reason: VoidReason, cluster: Cluster = "devnet"): boolean =>
+  priceFailureHouse(c, cluster) &&
+  campaignVoidClass(c, cluster) === "HouseFailure" &&
+  reason === VoidReason.TeamOutsideCause;
 
 /**
  * The class of the campaign's stored void reason (`campaign_void_class`); `null` for `None`, which is not a void. A

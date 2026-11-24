@@ -12,12 +12,13 @@ import type { ReaderKind } from "@brot/sdk/read";
 
 import { kindOf, type KindName } from "../campaign-page/proof";
 
-export type OpenKindName = Exclude<KindName, "checkins" | "clock" | "stake-share">;
+export type OpenKindName = Exclude<KindName, "checkins" | "clock" | "stake-share" | "cake">;
 
 /** The box's name for the kind of an opening it prepared; it prepares no check-in, Clock or stake-share campaign. */
 export function openKindOf(kind: ReaderKind): OpenKindName {
   const name = kindOf(kind);
   if (name === "checkins") throw new Error("the creation box opens no check-in campaign: the kind is retired");
-  if (name === "clock" || name === "stake-share") throw new Error(`the creation box opens no ${name} campaign`);
+  if (name === "clock" || name === "stake-share" || name === "cake")
+    throw new Error(`the creation box opens no ${name} campaign`);
   return name;
 }

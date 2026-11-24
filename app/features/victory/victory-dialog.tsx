@@ -84,7 +84,7 @@ function Body({ view, url, onClose }: Omit<Props, "open">) {
           <div>
             <dt>{WIN.pot}</dt>
             <dd>{view.pot}</dd>
-            <small>{WIN.won(view.outcome, view.resolvedShort)}</small>
+            <small>{WIN.won(view.outcomeWord ?? view.outcome, view.resolvedShort)}</small>
           </div>
         </dl>
         <button

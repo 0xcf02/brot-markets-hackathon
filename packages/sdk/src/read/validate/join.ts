@@ -3,20 +3,22 @@
  *          campaign, the config, the baker's entry, the metric account and the chain's clock, the first
  *          refusal the program would return, or the return estimate the join will be checked against.
  *          Mirrors programs/brot-markets/src/instructions/entries/join_campaign.rs and join_lock.rs.
- * Version: 0.2.2 (Sprint 46: kinds 9 and 10's lock, the schedule for kind 9's epoch target; 0.2.1, Sprint 28's review:
- *          a Turbo asked for at a surcharge of 0 is refused; 0.2.0, Sprint 28: the Turbo, `turbo_of` in join_rules.rs;
- *          0.1.1, Sprint 26: the estimate counts the added prizes' pot parts in R, as join_core.rs does)
- * Sprint:  05 (SDK); 26; 28; 46
+ * Version: 0.2.3 (Sprint 47: kind 19's lock and a house demonstration's operators, `OperatorCannotJoin`; 0.2.2, Sprint
+ *          46: kinds 9 and 10's lock, the schedule for kind 9's epoch target; 0.2.1, Sprint 28's review: a Turbo asked for
+ *          at a surcharge of 0 is refused; 0.2.0, Sprint 28: the Turbo, `turbo_of` in join_rules.rs; 0.1.1, Sprint 26:
+ *          the estimate counts the added prizes' pot parts in R, as join_core.rs does)
+ * Sprint:  05 (SDK); 26; 28; 46; 47
  *
  * Order, as the handler runs it after its slot checks: the metric account is the campaign's; `Open`;
- * before the entry close; the join lock (the reader's errors, `OutcomeKnowable`, then the price buffer);
- * the pause; the campaign's minimum entry; the Turbo the client signs for (the TURBO switch, `TurboTooSmall`,
+ * before the entry close; the join lock (the reader's errors, `OutcomeKnowable`, then the price buffer); on kind 19,
+ * a house demonstration's operators (`OperatorCannotJoin`, join_core.rs's gated call, which needs `baker`); the pause; the campaign's minimum entry; the Turbo the client signs for (the TURBO switch, `TurboTooSmall`,
  * `TurboAboveMaxLamports`); the entry total the client signs; the estimate, which leaves the Turbo out.
  */
 import { BrotRefusal, isRefusal, refuse } from "../errors";
 import { OperatingLevel, ReaderKind, Side, Status } from "../constants";
 import type { Campaign, Entry, GlobalConfig } from "../accounts";
 import { entryTotal } from "../accounts";
+import { cakeIsDemo, operatorRefused, viewCake } from "../cake";
 import { joinBufferRefuses, joinPriceReading, outcomeKnowable } from "../knowable";
 import { estimateReturnBps } from "../math/payout";
 import { maxBig } from "../math/integers";
@@ -50,6 +52,11 @@ export type JoinCheckInput = {
    * metric account, which for such a campaign is that sysvar.
    */
   epochSchedule?: EpochSchedule;
+  /**
+   * Sprint 47: the joining wallet, which kind 19's house demonstration refuses when it is an operator (section 7.9).
+   * Left out, that one check is not made, and a demonstration's preview says so (`operatorUnchecked`).
+   */
+  baker?: string;
 };
 
 export type JoinCheck =
@@ -61,6 +68,8 @@ export type JoinCheck =
       joinIndex: number;
       /** The Turbo surcharge the join pays on top of the amount, at the campaign's rate (0: none). */
       turbo: bigint;
+      /** Sprint 47: a kind 19 house demonstration previewed with no `baker`, so its operator check was not made. */
+      operatorUnchecked?: boolean;
     }
   | { ok: false; refusal: BrotRefusal };
 
@@ -73,6 +82,7 @@ function check(input: JoinCheckInput): Extract<JoinCheck, { ok: true }> {
   if (campaign.kind === ReaderKind.PriceTouch) {
     if (joinBufferRefuses(campaign, joinPriceReading(campaign, input.metric, chain))) refuse("JoinBufferRefused");
   }
+  const unchecked = demoOperators(input);
   if (input.config.operatingLevel !== OperatingLevel.Normal) refuse("JoinWhilePaused");
   if (input.amount < campaign.minEntryLamports) refuse("BelowCampaignMinEntry");
   const features = input.config.switches.featuresEnabled;
@@ -97,7 +107,20 @@ function check(input: JoinCheckInput): Extract<JoinCheck, { ok: true }> {
   });
   if (estimateBps < BigInt(input.minReturnBps ?? 0)) refuse("ReturnBelowMinimum");
   const joinIndex = input.entry?.joinCount ?? 0;
-  return { ok: true, estimateBps, isFirst, expectedEntryTotal: total, joinIndex, turbo };
+  const done = { ok: true as const, estimateBps, isFirst, expectedEntryTotal: total, joinIndex, turbo };
+  return unchecked ? { ...done, operatorUnchecked: true } : done;
+}
+
+/**
+ * Kind 19's house demonstration at a join (`operators_cannot_join`): `OperatorCannotJoin` for an operator; `true` when
+ * the campaign is a demonstration and no `baker` was given, so the check could not be made.
+ */
+function demoOperators(input: JoinCheckInput): boolean {
+  if (input.campaign.kind !== ReaderKind.CakeAnswer) return false;
+  const cake = viewCake(input.metric);
+  if (input.baker === undefined) return cakeIsDemo(cake);
+  if (operatorRefused(input.campaign, cake, input.config, input.baker)) refuse("OperatorCannotJoin");
+  return false;
 }
 
 /** The preview's verdict on a join: the estimate it will be checked against, or the program's refusal. */

@@ -9,6 +9,7 @@ import { cx } from "@/components/ui/cx";
 import type { KindName } from "@/features/campaign-page/proof";
 import type { Card } from "./model";
 import { kindName } from "./readings";
+import { CAKE_COPY } from "@/features/cake/copy";
 import type { CardChip } from "./state-line";
 
 export const KINDS: Record<KindName, { label: string; long: string; tile: string }> = {
@@ -24,6 +25,8 @@ export const KINDS: Record<KindName, { label: string; long: string; tile: string
   // Sprint 46 [PROP]: kinds 9 and 10, shown only on their campaigns (opened only while their switches are on).
   clock: { label: "Clock", long: "The network reaches a slot or an epoch", tile: "K" },
   "stake-share": { label: "Stake share", long: "A validator's share of the stake", tile: "S" },
+  // Sprint 47 [PROP]: kind 19, shown only on its campaigns (opened only while bit 19 is on).
+  cake: { label: CAKE_COPY.kind, long: CAKE_COPY.kindLong, tile: CAKE_COPY.tile },
 };
 
 export const kindLabel = (card: Pick<Card, "kind">): string => KINDS[kindName(card)].label;

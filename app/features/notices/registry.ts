@@ -136,7 +136,7 @@ export const MANDATORY_NOTICES: readonly MandatoryNotice[] = [
     text: CREATOR_NOTICE,
     screens: "the page and the card of every burn, lock and stake campaign",
     drawnBy: [
-      { file: "features/campaign-page/campaign-header.tsx", uses: "CREATOR_NOTICE" },
+      { file: "features/campaign-page/creator-note.tsx", uses: "CREATOR_NOTICE" },
       { file: "features/campaigns/campaign-card.tsx", uses: "CREATOR_NOTICE" },
     ],
   },

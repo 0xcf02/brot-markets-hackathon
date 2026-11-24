@@ -4,8 +4,8 @@
  *          words of section 14"): one template per kind that opens today, the English being the site's template v1
  *          as it is public now (app/features/campaigns/sentence.ts), and one per format; and the words a search
  *          matches, per family. `{slot}` marks what a page fills in.
- * Version: 0.1.1 (Sprint 46: kinds 9 and 10's templates and words, proposals)
- * Sprint:  44 (lane qw); 46
+ * Version: 0.1.2 (Sprint 47: F3 measured from the opening; 0.1.1, Sprint 46: kinds 9 and 10's templates and words)
+ * Sprint:  44 (lane qw); 46; 47
  *
  * `from` says where each text comes from: "site" (the English of today's public sentence) or "prop" (this lane's
  * proposal [PROP] for the founders). The format templates are proposals even where section 6 gives a Portuguese
@@ -71,9 +71,10 @@ export const FORMAT_TEMPLATES = {
     pt: "{subject}, da abertura até {date}: acima ou abaixo de {line}?",
     from: "prop",
   },
+  // Sprint 47: the measured period of section 14, "from the opening to <date>".
   F3: {
-    en: "Does {a} rise more than {b}, in %, by {date}?",
-    pt: "{a} sobe mais que {b}, em %, até o dia {date}?",
+    en: "Does {a} rise more than {b}, in %, from the opening to {date}?",
+    pt: "{a} sobe mais que {b}, em %, da abertura até o dia {date}?",
     from: "prop",
   },
   F4: {

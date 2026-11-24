@@ -195,7 +195,7 @@ export const PREVIEW = {
   oneSidedTeam:
     "One side only, or a losing side too small to pay the fees: every entry back, the first wallet's in full and the others less Brot's one-sided fee, whichever side was right.",
   voided:
-    "Every entry is refunded in full and the prize returns to whoever opened; the opening fee too, only if the void is Brot's fault.",
+    "Every entry is refunded in full and the prize returns to whoever opened; on some voids the opening fee comes back too, as the fees page lists.",
   voidedTeam: "Every entry is refunded in full.",
   who: (principle: string, team = false) =>
     `${principle} The program reads the account. During the review window a team key can confirm a YES or a NO, never change it; when the program voided a campaign by itself, the team records the cause${team ? "" : ", which decides whether the opening fee comes back"}. On devnet one key can still replace the program at any time.`,

@@ -3,10 +3,10 @@
  *          chain's clock through the RPC; check them with the SDK's mirror of the program's rules; build the
  *          instruction from the checked inputs; summarise the very bytes the wallet signs; simulate; and show
  *          the whole debit (amount, rents, network fee) before the wallet. `ok` only when all of it passed.
- * Version: 0.5.0 (Sprint 37b: a USDC campaign's join, its mint read from its token vault, the baker's USDC account read
+ * Version: 0.5.1 (Sprint 47: the baker checked against a kind 19 house demonstration's operators; 0.5.0, Sprint 37b: a USDC campaign's join, its mint read from its token vault, the baker's USDC account read
  *          first, the units apart in the debit; 0.4.1, Sprint 28's review: a Turbo of 0 refused at the check; 0.4.0,
  *          Sprint 28: the Turbo; 0.3.0, Sprint 11: A-8)
- * Sprint:  05 (SDK); 28; 37b
+ * Sprint:  05 (SDK); 28; 37b; 47
  *
  * A refusal stops here, named as the program names it. The retry guard (A-9): the join is signed against the
  * baker's entry total, returned as `expectedEntryTotal`. Save it before signing; when the answer never comes,
@@ -29,6 +29,7 @@ import { messageFor } from "./message";
 import { usdcFunds, type FundsShort } from "./prepare-open-v1";
 import { simulate, type ReadyMessage, type Simulation } from "./simulate";
 import { summarizeMessage, type MessageSummary } from "./summary";
+import { cakesFor } from "./summary-sides";
 
 /** The most slippage a join accepts: the program refuses it if its return estimate falls 20% or more. */
 export const MAX_SLIPPAGE_BPS = 2_000;
@@ -105,7 +106,8 @@ export async function prepareJoin(a: {
   if (!metric) throw new Error(`the metric account ${campaign.metricAccount} does not exist`);
   const chain = await readChainTime(a.rpc);
   const config = decodeGlobalConfig(configRaw);
-  const input = { campaign, config, entry, metric, chain, side: a.side, amount: a.amount };
+  // Sprint 47: the baker, so a kind 19 house demonstration refuses its operators here as the join would.
+  const input = { campaign, config, entry, metric, chain, side: a.side, amount: a.amount, baker: a.baker.address };
   // The campaign's rate never changes after its opening, so the exact surcharge is the bound the baker signs; a Turbo
   // asked for whose surcharge would be 0 stops here (`TurboTooSmall`), never signed as a bound of 0.
   const check = checkJoin({ ...input, expectedEntryTotal: a.expectedEntryTotal, turbo: a.turbo ?? false });
@@ -131,7 +133,8 @@ export async function prepareJoin(a: {
   });
   const message = await messageFor(a.rpc, a.baker, ix);
   const transaction = compileTransaction(message);
-  const context = { campaigns: new Map([[a.campaign as string, campaign]]) };
+  // Sprint 47's fix round: a kind 19 join names the answer its side backs, from the Cake read above.
+  const context = { campaigns: new Map([[a.campaign as string, campaign]]), cakes: cakesFor(campaign, metric) };
   const summary = summarizeMessage(transaction.messageBytes, { signer: a.baker.address, context });
   if (!summary.trusted)
     throw new Error(`the SDK built a join its summary does not trust: ${summary.lines.join(" | ")}`);

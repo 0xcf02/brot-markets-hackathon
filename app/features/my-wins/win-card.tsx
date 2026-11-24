@@ -17,6 +17,7 @@ import { amountOf, shortDayOf } from "@/features/victory/present";
 import { exactOf } from "@/features/usdc/money";
 import { WINS } from "./copy";
 import type { WinItem } from "./model";
+import { kindAnswers } from "@/features/cake/view";
 
 export function WinCard({ win }: { win: WinItem }) {
   const { row, money } = win;
@@ -33,7 +34,9 @@ export function WinCard({ win }: { win: WinItem }) {
       />
       <div className="min-w-0 space-y-1">
         {win.answer ? (
-          <p className="m-0 text-xs font-semibold text-muted">{WINS.answered(win.answer.toUpperCase(), day)}</p>
+          <p className="m-0 text-xs font-semibold text-muted">
+            {WINS.answered(kindAnswers(win.row.sentence?.kind ?? "")[win.answer === "Yes" ? "yes" : "no"], day)}
+          </p>
         ) : null}
         <p className="m-0 font-semibold text-accent-soft">{row.title}</p>
         <p className="m-0 text-xs text-muted tabular-nums">

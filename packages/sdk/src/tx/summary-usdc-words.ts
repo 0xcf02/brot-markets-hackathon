@@ -9,11 +9,12 @@
  */
 import { BrotMarketsInstruction as B } from "../idl/generated/programs";
 import type { Campaign } from "../read/accounts";
-import { Side, SPL_TOKEN_PROGRAM_ID, Tier } from "../read/constants";
+import { SPL_TOKEN_PROGRAM_ID, Tier } from "../read/constants";
 import { USDC_PER_USD } from "../read/constants-v1";
 import { formatBps, formatSol } from "../read/format";
 import { coCreatorText } from "./summary-free";
 import { DEFAULT_PRIZE_SPONSOR_RENT, splitText } from "./summary-prizes";
+import { sideWord } from "./summary-sides";
 
 type Slots = Record<string, { address: string }>;
 
@@ -26,7 +27,7 @@ export function formatUsdc(units: bigint): string {
 
 const most = (units: bigint) => `at most ${formatUsdc(units)} USDC`;
 const usd = (value: bigint) => `US$${value} = ${formatUsdc(value * USDC_PER_USD)} USDC`;
-const side = (d: Record<string, any>) => Side[d.side]?.toUpperCase() ?? `side byte ${d.side}`;
+const side = sideWord;
 const guards = (d: Record<string, any>) =>
   `refused if the return estimate is below ${formatBps(d.minReturnBps)} or the entry total is not ${formatUsdc(d.expectedEntryTotal)} USDC`;
 const rents = (d: Record<string, any>, who: string) =>

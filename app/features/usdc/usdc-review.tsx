@@ -9,6 +9,7 @@
  */
 "use client";
 
+import { useSideName } from "@/features/cake/answer-names";
 import { Button } from "@/components/ui/button";
 import { exactSol } from "@/features/campaign-page/copy-states";
 import { SHEET } from "@/features/entry/copy";
@@ -40,6 +41,7 @@ export function UsdcReview({
   onBack: () => void;
   onSign: () => void;
 }) {
+  const sideName = useSideName();
   const units = ready.debit.usdc;
   if (!units) return null;
   const sol = ready.debit.rents + ready.debit.networkFee;
@@ -52,7 +54,7 @@ export function UsdcReview({
         </div>
         <div className="er-side">
           <small>{SHEET.yourSide}</small>
-          <b data-side={choice.side}>{choice.side.toUpperCase()}</b>
+          <b data-side={choice.side}>{sideName(choice.side)}</b>
         </div>
       </div>
       <div className="er-box-body" data-testid="usdc-cost">

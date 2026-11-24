@@ -32,9 +32,9 @@ import { turboOpen } from "./turbo";
 import { TurboOption } from "./turbo-option";
 import { useEntryFlow } from "./use-entry-flow";
 import { BASE_FEE, useRents } from "./use-rents";
+import { earlierClose } from "@/features/cake/view";
 
 export type Prefill = { side?: EntrySide; amount?: bigint };
-
 const safely = (inputs: JoinInputs | null, side: EntrySide, amount: bigint) => {
   try {
     return inputs ? estimateEntry(inputs, side, amount) : null;
@@ -135,7 +135,7 @@ export function EntryPanel({
     <section aria-labelledby="entry-title" className="panel en-panel">
       <h2 id="entry-title" className="panel-head">
         {PANEL.title}
-        <span className="hint">{PANEL.closes(formatUtc(c.entriesCloseAt))}</span>
+        <span className="hint">{PANEL.closes(formatUtc(c.entriesCloseAt)) + earlierClose(c, data.metric)}</span>
       </h2>
       <SidePicker value={side} views={views} onChange={(next) => (setSide(next), setFromLink(false))} />
       <AmountField

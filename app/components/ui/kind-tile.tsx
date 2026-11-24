@@ -16,7 +16,8 @@ export type KindName =
   | "average"
   | "close"
   | "clock"
-  | "stake-share";
+  | "stake-share"
+  | "cake";
 
 const TONE: Record<KindName, string> = {
   price: "bg-k-price-bg text-k-price-fg",
@@ -30,6 +31,8 @@ const TONE: Record<KindName, string> = {
   close: "bg-k-price-bg text-k-price-fg",
   clock: "bg-k-pool-bg text-k-pool-fg",
   "stake-share": "bg-k-stake-bg text-k-stake-fg",
+  // Sprint 47: kind 19, two answers read from a Cake.
+  cake: "bg-k-price-bg text-k-price-fg",
 };
 
 // The approved prototype's letters (prototype-lab/campaigns, ui/parts.js): $ for a price, P for a pool, V for a validator.
@@ -45,6 +48,7 @@ const LETTER: Record<KindName, string> = {
   close: "T",
   clock: "K",
   "stake-share": "S",
+  cake: "2",
 };
 
 export function KindTile({ kind, small, className }: { kind: KindName; small?: boolean; className?: string }) {

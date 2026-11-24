@@ -39,7 +39,7 @@ export const EXPANSION_READERS: Readonly<Partial<Record<ReaderKind, SubjectSourc
 
 /** `has_reader`. */
 export const expansionHasReader = (kind: number): boolean =>
-  (EXPANSION_READERS as Partial<Record<number, SubjectSource>>)[kind] !== undefined;
+  (EXPANSION_READERS as Partial<Record<number, SubjectSource>>)[kind] !== undefined || kind === ReaderKind.CakeAnswer;
 
 /**
  * `formats_for_opening`: a kind with a reader of the expansion opens only with the section set, and a paid or credit
@@ -52,6 +52,8 @@ export function requireFormatsForOpening(kind: number, config: Pick<GlobalConfig
   if (section === null) return refuse("FormatsSectionUnset");
   if (house) return;
   if ((section.publicKinds & (1 << kind)) === 0) refuse("SourceNotPublic");
+  // Sprint 47: kind 19's sources are its Cake's subjects, each checked by the opening (validate/cake-opening.ts).
+  if (kind === ReaderKind.CakeAnswer) return;
   const source = (EXPANSION_READERS as Partial<Record<number, SubjectSource>>)[kind];
   const bit = source === undefined ? 0 : 1 << source;
   if ((section.publicSources & bit) === 0) refuse("SourceNotPublic");

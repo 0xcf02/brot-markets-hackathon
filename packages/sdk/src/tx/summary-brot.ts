@@ -5,7 +5,7 @@
  *          a signer's wallet: a join names its campaign, side, amount, Turbo, guards and rents; an opening names its
  *          target in the feed's units, its deadline, its creator, what it pays, the SOL price below which the
  *          payment is refused, and the terms it binds (review, M3 and L7).
- * Version: 0.3.8 (45's fix round: a team void's fee and relabel, ./summary-void.ts; 0.3.7, 44: the per-cluster list, ./summary-cluster.ts, `admin_set_formats`; 0.3.5, 43: ./summary-what.ts;
+ * Version: 0.3.9 (47: a refused relabel, ./summary-void.ts; 0.3.8, 45's fix round: a team void's fee and relabel, ./summary-void.ts; 0.3.7, 44: the per-cluster list, ./summary-cluster.ts, `admin_set_formats`; 0.3.5, 43: ./summary-what.ts;
  *          0.3.4, 37b: a USDC payout's words; 0.3.3, 30: the Fornada's; 0.3.2, 29b: a payout's escrows; 0.3.1, 29: V1's
  *          accounts; 0.2.2, 28: a join's Turbo; 0.2.1, 26: an added prize; 0.2.0, 27; 0.1.9, 25: ./summary-free.ts)
  * Sprint:  05 (SDK); the scaffold of Sprints 14–15 (2026-10-13); 14 (lane L14B); 15 (lane L15); 23 to 29; 29b; 43; 44
@@ -21,40 +21,27 @@ import {
   identifyBrotMarketsInstruction,
   parseBrotMarketsInstruction,
 } from "../idl/generated/programs";
-import type { Campaign } from "../read/accounts";
-import type { Cluster } from "../read/clusters";
 import { NOT_BUILT, ReaderKind } from "../read/constants";
 import { formatUtc } from "../read/format";
 import { clusterProblem } from "./summary-cluster";
 import { describeFormats } from "./summary-formats";
 import { describeCreditOpening, describeHouseOpening } from "./summary-free";
-import { describeOpening, type OpeningTerms } from "./summary-open";
+import { describeOpening } from "./summary-open";
 import { describeRest, extrasOf } from "./summary-fornada";
 import { DATA_SIZE, signedReasonProblem } from "./summary-other";
 import { describeSponsorAddPrize } from "./summary-prizes";
 import { describeSealedEntry } from "./summary-sealed";
 import { describeJoin } from "./summary-turbo";
 import { usdcMove, v1Note } from "./summary-usdc";
-import { teamVoidItem } from "./summary-void";
+import { relabelProblem, teamVoidItem } from "./summary-void";
+import { roleFits } from "./summary-cake";
+import type { SummaryContext } from "./summary-context";
+import { withSide } from "./summary-sides";
 import { describeUsdc, describeUsdcPayout } from "./summary-usdc-words";
 import * as V from "./summary-vouchers";
 import { what, type Target } from "./summary-what";
 
-/** What the screen read, so the summary can name it in words. */
-export type SummaryContext = {
-  /** The campaign at each address a join or a contest's act (its opening or escalation, re-read, decision) names. */
-  campaigns?: ReadonlyMap<string, Campaign>;
-  /** Set by the summary itself: the campaigns an earlier instruction of the same transaction opens a contest on. */
-  contestsOpenedEarlier?: ReadonlySet<string>;
-  /** A referral link: the cluster's rent for its 96-byte account (`rentExemptMinimum`), which the referee pays. */
-  linkRent?: bigint;
-  /** An opening on the price kind: the price account's exponent (`validateOpenCampaign`'s `priceExponent`). */
-  priceExponent?: number;
-  /** An opening or a sealed entry: the config's terms, shown when their version is the one the bytes bind. */
-  terms?: OpeningTerms;
-  /** Sprint 44: the cluster the bytes go to, from configuration; without it only what both builds have is trusted. */
-  cluster?: Cluster;
-};
+export type { SummaryContext } from "./summary-context";
 
 /** `unitsAtMost` (Sprint 29): the USDC units a USDC move may take from the signer's token account. */
 export type BrotItem = { name: string; text: string; trusted: boolean; lamportsAtMost: bigint; unitsAtMost?: bigint };
@@ -71,11 +58,13 @@ const ROLES: ReadonlyMap<string, readonly AccountRole[]> = new Map(
 function structureProblem(ix: Instruction, parsed: Parsed, ctx: SummaryContext, payer?: Address): string | null {
   const type = parsed.instructionType;
   if (NOT_BUILT.includes(B[type])) return `the program refuses ${B[type]} until it is built (InstructionNotBuilt)`;
-  // Sprint 44: the per-cluster list (./summary-cluster.ts): instructions, opening kinds and kind masks.
   const off = clusterProblem(type, parsed.data as Record<string, any>, ctx.cluster);
   if (off) return off;
   const signed = signedReasonProblem(type, parsed.data as { reason?: unknown; voidReason?: unknown });
   if (signed) return signed;
+  const campaign = (parsed.accounts as Slots).campaign?.address;
+  const relabel = relabelProblem(type, parsed.data as Record<string, any>, campaign, ctx);
+  if (relabel) return relabel;
   const size = DATA_SIZE[type];
   if (size === undefined) return "the summary does not describe this instruction yet";
   if (ix.data?.length !== size) return "the data is not the instruction's size";
@@ -87,7 +76,7 @@ function structureProblem(ix: Instruction, parsed: Parsed, ctx: SummaryContext, 
   if (extra) return extra;
   for (let i = 0; i < expected.length; i++) {
     const { address, role } = accounts[i];
-    if (role === expected[i] || (address === payer && role === AccountRole.WRITABLE_SIGNER)) continue;
+    if (role === expected[i] || roleFits(type, d, a, { address, role, expected: expected[i]!, payer })) continue;
     return `account ${i + 1} is ${ROLE_NAMES[role]}, not ${ROLE_NAMES[expected[i]]}`;
   }
   return null;
@@ -123,8 +112,8 @@ function openingTarget(type: B, d: Record<string, any>, a: Slots, ctx: SummaryCo
 }
 
 function describe(parsed: Parsed, ctx: SummaryContext, ix: Instruction): { text: string; lamports: bigint } {
-  const d = parsed.data as Record<string, any>;
   const a = parsed.accounts as Record<string, { address: string }>;
+  const d = withSide(parsed.data as Record<string, any>, ctx, a);
   switch (parsed.instructionType) {
     case B.UserOpenCampaign:
     case B.UserOpenWithCredit:
@@ -161,7 +150,8 @@ function describe(parsed: Parsed, ctx: SummaryContext, ix: Instruction): { text:
 export function summarizeBrot(ix: Instruction, ctx: SummaryContext, feePayer?: Address): BrotItem {
   const refused = (why: string): BrotItem => ({
     name: "unknown",
-    text: `Malformed Brot Markets instruction (${why}): do not sign`,
+    // Diff audit I-3: a refusal by the stored state (a relabel) is no malformed instruction.
+    text: `${why.includes("(HouseFailureRelabel)") ? "Refused" : "Malformed"} Brot Markets instruction (${why}): do not sign`,
     trusted: false,
     lamportsAtMost: 0n,
   });

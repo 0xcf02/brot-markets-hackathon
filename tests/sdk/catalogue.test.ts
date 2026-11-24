@@ -6,8 +6,9 @@
  *          QUESTION-FORMATS-SPEC section 14 (the manipulable sentences and the rest) verbatim. The manipulable rule:
  *          the kinds the spec names (3, 4 and 10) and the four the founder chose for (1, 2, 5 and 7, FD 2026-11-24),
  *          all "Anyone with money". Needs no binary.
- * Version: 0.3.0 (Sprint 46: rows 50 to 52 behind their switches; K1, K2, K5 and K7 confirmed; 0.2.0, the fix round)
- * Sprint:  44 (lane qw); 46
+ * Version: 0.4.0 (Sprint 47: rows 53 to 55, 54 not offered on devnet, 55 manipulable by its source; 0.3.0, Sprint 46:
+ *          rows 50 to 52 behind their switches; K1, K2, K5 and K7 confirmed; 0.2.0, the fix round)
+ * Sprint:  44 (lane qw); 46; 47
  */
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -41,7 +42,7 @@ describe("the question catalogue as data", () => {
     }
   });
 
-  test("the 22 that open today and the 3 a new reader opens, then the M and X rows: D 21, H 4, M 20, X 24", () => {
+  test("the 22 that open today, the 3 a new reader and the 2 a new format opens, then M and X: D 24, H 4, M 20, X 24", () => {
     const inventory = inventoryRows();
     const opens = [...inventory].filter(
       ([, r]) => (r.status === "D" || r.status === "H") && r.build.startsWith("none"),
@@ -51,18 +52,34 @@ describe("the question catalogue as data", () => {
       .filter(([n, r]) => r.status === "D" && r.build.startsWith("reader") && R.catalogueRow(n) !== null)
       .filter(([n]) => R.clusterReadsKind("devnet", R.catalogueRow(n)!.kind!));
     expect(readNow.map(([n]) => n)).toEqual([50, 51, 52]);
+    // Sprint 47: "Build: format" rows on kind 19, which the devnet build reads: 53 and 55; 54 is not offered on devnet
+    // [FD 2026-11-24].
+    const formatNow = [...inventory]
+      .filter(([n, r]) => r.status === "D" && r.build.startsWith("format") && R.catalogueRow(n) !== null)
+      .filter(([n]) => R.clusterReadsKind("devnet", R.catalogueRow(n)!.kind!) && n !== 54);
+    expect(formatNow.map(([n]) => n)).toEqual([53, 55]);
     const built = R.CATALOGUE.filter((row) => row.devnetBuildOpens);
-    expect(built.map((row) => row.n)).toEqual([...opens, ...readNow].map(([n]) => n).sort((a, b) => a - b));
-    expect(built).toHaveLength(25);
+    const offered = [...opens, ...readNow, ...formatNow].map(([n]) => n).sort((a, b) => a - b);
+    expect(built.map((row) => row.n)).toEqual(offered);
+    expect(built).toHaveLength(27);
     const later = [...inventory].filter(([, r]) => r.status === "M" || r.status === "X").map(([n]) => n);
-    expect(R.CATALOGUE.filter((row) => !row.devnetBuildOpens).map((row) => row.n)).toEqual(later.sort((a, b) => a - b));
-    expect(R.catalogueCounts()).toEqual({ D: 21, H: 4, M: 20, X: 24 });
+    const notOffered = R.CATALOGUE.filter((row) => !row.devnetBuildOpens).map((row) => row.n);
+    expect(notOffered).toEqual([...later, 54].sort((a, b) => a - b));
+    expect(R.catalogueRow(54)?.why).toContain("[FD 2026-11-24]");
+    expect(R.catalogueCounts()).toEqual({ D: 24, H: 4, M: 20, X: 24 });
     expect(new Set(R.CATALOGUE.map((row) => row.n)).size).toBe(R.CATALOGUE.length);
   });
 
   test("the rows a devnet client may offer: built in, read by a reader, and switched on (the red team's L-6)", () => {
     const all = R.rowsOpenOnDevnet((1 << 20) - 1);
-    expect(all).toHaveLength(25);
+    expect(all).toHaveLength(27);
+    // Sprint 47: bit 19 offers 53 and 55, never 54; with it off (devnet's switches), none of them.
+    expect(
+      R.rowsOpenOnDevnet(447 | (1 << 19))
+        .filter((row) => row.n >= 53 && row.n <= 55)
+        .map((row) => row.n),
+    ).toEqual([53, 55]);
+    expect(R.rowsOpenOnDevnet(447).some((row) => row.kind === R.ReaderKind.CakeAnswer)).toBe(false);
     for (const row of all) expect([row.n, R.clusterReadsKind("devnet", row.kind!)]).toEqual([row.n, true]);
     // Devnet's live switches on 2026-11-17 (447: kind 6 off, 9 and 10 off): the 22 of today, none of 50, 51 or 52.
     expect(R.rowsOpenOnDevnet(447)).toHaveLength(22);
@@ -136,11 +153,12 @@ describe("the question catalogue as data", () => {
     // The Clock does not move (section 3.2); a Pyth price is not cheap; kind 6 is retired.
     for (const kind of [K.PriceTouch, K.PriceAtClose, K.CheckinMirror, K.ClockAtLeast])
       expect([kind, R.kindIsManipulable(kind), R.manipulableSentence(kind)]).toEqual([kind, false, null]);
-    // The rows carry it by their kind: 21, 22, 23, 52 and 75 (section 3.2), and 18, 19, 20 and 24.
+    // The rows carry it by their kind: 21, 22, 23, 52 and 75 (section 3.2), and 18, 19, 20 and 24; kind 19's by its
+    // Cake's source (Sprint 47): 55, a stake pool's yield, which a donation to its reserve moves; 53, two prices, not.
     const flagged = R.CATALOGUE.filter((row) => row.devnetBuildOpens)
       .filter((row) => row.manipulable)
       .map((row) => row.n);
-    expect(flagged).toEqual([18, 19, 20, 21, 22, 23, 24, 52, 75]);
+    expect(flagged).toEqual([18, 19, 20, 21, 22, 23, 24, 52, 55, 75]);
     expect(
       R.CATALOGUE.filter((row) => row.manipulable && row.devnetBuildOpens).every(
         (row) => row.mover === "anyone-with-money",

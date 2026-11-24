@@ -28,7 +28,8 @@ export const RECORD = {
 } as const;
 
 export const TEAM_REASON: Record<string, string> = {
-  TeamHouseFailure: "Brot's fault: the opening fee goes back to whoever opened it.",
+  // Sprint 47 [FD 2026-11-24, the no-cause rule]: what the void does, with no cause named.
+  TeamHouseFailure: "The opening fee goes back to whoever opened it.",
   TeamOutsideCause: "A cause outside Brot: Brot keeps the opening fee.",
 };
 

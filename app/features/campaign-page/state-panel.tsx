@@ -19,6 +19,7 @@ import { houseOpening, openedByTeam, teamOf, VoidReason } from "@brot/sdk/read";
 import { SettleMode } from "@/lib/brot";
 import { explorerAddress } from "@/lib/config";
 import { PANEL } from "@/features/entry/copy";
+import { useResultWord } from "@/features/cake/answer-names";
 import { metLateOf, voidReasonOf } from "./copy-clock-stake";
 import { clockText, REPORT, STATES } from "./copy-states";
 import { utc, valueWithUnit } from "./format";
@@ -27,6 +28,7 @@ import type { Proof } from "./proof";
 import { observedShown, pageStateOf, type StateView } from "./states";
 import { useCountdown } from "./use-countdown";
 import type { VoidNote } from "./void-note";
+import { cakeClosedLine } from "@/features/cake/view";
 
 function ReviewClock({ state }: { state: Extract<StateView, { kind: "review" }> }) {
   const left = useCountdown(state.secondsLeft);
@@ -57,6 +59,7 @@ const Line = ({ children }: { children: React.ReactNode }) => <p className="m-0 
 
 function Body({ data, proof, state, note }: { data: PageData; proof: Proof; state: StateView; note: VoidNote | null }) {
   const c = data.campaign;
+  const word = useResultWord();
   // Sprint 43: a pool-average campaign's prices per token, once the page read its pool.
   const asset = proof.kind === "average" ? (data.poolAsset ?? null) : null;
   const paidOpening = c.prizeLamports > 0n;
@@ -70,7 +73,7 @@ function Body({ data, proof, state, note }: { data: PageData; proof: Proof; stat
             {state.because === "outcomeKnowable"
               ? STATES.closedKnowable
               : state.because === "epochStarted"
-                ? STATES.closedEpoch
+                ? (cakeClosedLine(c, data.metric) ?? STATES.closedEpoch)
                 : STATES.closedOnTime(utc(c.entriesCloseAt))}
           </Line>
           <Line>{STATES.closedNext(utc(c.deadlineAt))}</Line>
@@ -80,7 +83,7 @@ function Body({ data, proof, state, note }: { data: PageData; proof: Proof; stat
       return (
         <>
           <p className="m-0 font-semibold">
-            {state.result === "VOID" ? STATES.voidRead : STATES.resultRead(state.result)}
+            {state.result === "VOID" ? STATES.voidRead : STATES.resultRead(word(state.result))}
           </p>
           {state.result === "VOID" && voidReasonOf(proof.kind, state.reason) ? (
             <Line>{voidReasonOf(proof.kind, state.reason)}</Line>
@@ -136,8 +139,8 @@ function Body({ data, proof, state, note }: { data: PageData; proof: Proof; stat
           ) : (
             <Line>
               {houseOpening(c)
-                ? STATES.splitHouse(state.result, c.creatorShareBps)
-                : STATES.split(state.result, openedByTeam(c, teamOf(data.config)) ? 0 : c.creatorShareBps)}
+                ? STATES.splitHouse(word(state.result), c.creatorShareBps)
+                : STATES.split(word(state.result), openedByTeam(c, teamOf(data.config)) ? 0 : c.creatorShareBps)}
             </Line>
           )}
           {state.empty ? null : <Line>{state.allPaid ? STATES.allPaid : STATES.waiting}</Line>}
@@ -170,22 +173,23 @@ function Body({ data, proof, state, note }: { data: PageData; proof: Proof; stat
   }
 }
 
-const TITLE: Record<StateView["kind"], (s: StateView) => string> = {
+const TITLE: Record<StateView["kind"], (s: StateView, word: (r: string) => string) => string> = {
   open: () => PANEL.title,
   closed: () => STATES.closed,
   review: () => STATES.review,
   contested: () => STATES.contested,
-  paid: (s) => STATES.paid((s as Extract<StateView, { kind: "paid" }>).result),
+  paid: (s, word) => STATES.paid(word((s as Extract<StateView, { kind: "paid" }>).result)),
   void: () => STATES.void,
 };
 
 export function StatePanel(props: { data: PageData; proof: Proof; entriesTaken: boolean; note: VoidNote | null }) {
   const state = pageStateOf(props.data.campaign, props.data.view, props.data.chain);
   const resolved = state.kind !== "open" && state.kind !== "closed";
+  const word = useResultWord();
   return (
     <section aria-labelledby="state-title" className={`panel cp-card-state is-${state.kind}`} data-state={state.kind}>
       <h2 id="state-title" className="panel-head">
-        {TITLE[state.kind](state)}
+        {TITLE[state.kind](state, word)}
       </h2>
       {state.kind === "open" && !props.entriesTaken ? <Line>{PANEL.notTaken}</Line> : null}
       <Body data={props.data} proof={props.proof} state={state} note={props.note} />

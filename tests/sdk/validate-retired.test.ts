@@ -1,14 +1,15 @@
 /**
  * Purpose: the SDK's validation mirrors since Sprint 44 (QUESTION-FORMATS-SPEC 1.0.2 sections 7.10 and 12; the red
- *          team's L-7 and the diff audit's I-4 on lane qp): kind 6, retired, and kinds 9 to 19, numbered without a
+ *          team's L-7 and the diff audit's I-4 on lane qp): kind 6, retired, and kinds 11 to 18, numbered without a
  *          reader, refused at their reader's step (`ReaderKindNotOpen`) by `validateOpenCampaign` exactly as the
  *          program refuses them, switched off and with their bits on; row 1 by the cluster's list (a mainnet client
  *          names kind 9 unknown); the join lock refusing them as the program's does; and no opening input for kind 6.
- *          The parity cases need the SBF build.
- * Version: 0.3.0 (Sprint 46, lane qw: kinds 9 and 10 back in the parity with their bits on, refused for the unset
- *          formats section by both, ./questions-open-parity.test.ts for the rest; 0.2.1, lane qp's shared commit: with
+ *          The parity cases need the SBF build. Kinds 9, 10 and 19 read their lock (kind 19's: ./cake-read.test.ts and
+ *          ./cake-parity.test.ts).
+ * Version: 0.3.1 (Sprint 47's fix round: 19 out of the unread kinds); 0.3.0 (Sprint 46, lane qw: kinds 9 and 10
+ *          back in the parity with their bits on, refused for the unset formats section by both, ./questions-open-parity.test.ts for the rest; 0.2.1, lane qp's shared commit: with
  *          their bits on, only the kinds still without a reader; 0.2.0, the fix round: a kind 6 campaign decodes)
- * Sprint:  44 (lane qw); 46
+ * Sprint:  44 (lane qw); 46; 47
  */
 import { describe, expect, test } from "bun:test";
 
@@ -30,9 +31,9 @@ import { expectParity, sdkVerdict } from "./open-parity";
 const RETIRED = R.ReaderKind.CheckinMirror;
 const EXPANSION = [9, 10, 13, 18, 19];
 /** Sprint 46: kinds 9 and 10 have their readers on the devnet build, mirrored by the SDK (./kinds-questions.ts). */
-// Sprint 47: kind 19 has its reader too; the SDK's validation of it is lane qw's pass, so it is left out here.
+// Sprint 47: kind 19 has its reader too, mirrored by the SDK since lane qw's pass (./cake-open-parity.test.ts).
 const NO_READER = [13, 18];
-const READ = [9, 10];
+const READ = [9, 10, 19];
 const bitsOf = (kinds: number[]) => kinds.reduce((mask, kind) => mask | (1 << kind), 0);
 
 describe("the retired kind and the devnet build's new kinds in the validation mirrors", () => {
@@ -53,7 +54,7 @@ describe("the retired kind and the devnet build's new kinds in the validation mi
     const record = setFixture(w.client, "checkin-mirror-record-devnet").address;
     for (const kind of [RETIRED, ...NO_READER])
       await expectParity(w, w.creator, "ReaderKindNotOpen", otherKind(kind, 55n), { metric: record });
-    // Kinds 9 and 10 reach their gate: the formats section is unset in this world, so both refuse it (fail closed).
+    // Kinds 9, 10 and 19 reach their gate: the formats section is unset in this world, so each refuses it (fail closed).
     for (const kind of READ)
       await expectParity(w, w.creator, "FormatsSectionUnset", otherKind(kind, 55n, { epoch: kind === 10 ? 9n : 0n }), {
         metric: record,
@@ -73,7 +74,7 @@ describe("the retired kind and the devnet build's new kinds in the validation mi
     expect(() => R.openingKind(19, "mainnet")).toThrow(R.BrotRefusal);
   });
 
-  test("the join lock refuses kind 6 and kinds 11 to 19 as the program's join does; kinds 9 and 10 read their lock", () => {
+  test("the join lock refuses kind 6 and kinds 11 to 18 as the program's join does; kinds 9, 10 and 19 read their lock", () => {
     const metric = { address: P.SOL_USD_ACCOUNT, owner: R.SYSTEM_PROGRAM_ID, data: new Uint8Array() };
     const chain = { unixTimestamp: 1n, slot: 1n, epoch: 1n };
     for (const kind of [RETIRED, ...NO_READER]) {

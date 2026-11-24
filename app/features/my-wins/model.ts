@@ -5,12 +5,17 @@
  *          counts them (victory/model.ts: strictly more back than in); and the page's figures: how many, the amount
  *          won per currency (never USDC units added to lamports) and the biggest win, the one "My entries" names.
  *          A win still waiting for its payout is not here yet: the Victory Screen opens on a paid win only.
- * Version: 0.1.0
- * Sprint:  12 (site: my entries and campaign states), outside the roadmap, 2026-11-14
+ * Version: 0.2.0 (Sprint 47: a house demonstration never appears, QUESTION-FORMATS-SPEC section 7.9 rule 3)
+ * Sprint:  12 (site: my entries and campaign states), outside the roadmap, 2026-11-14; 47
+ *
+ * A demonstration is a kind 19 campaign whose Cake carries the house-demonstration flag; the page reads each kind 19
+ * win's flag from the read API's Cake route (./demo-flags.ts) [ORCH 2026-11-24], and a kind 19 win is listed only once
+ * its flag says it is none.
  */
 import { bestWinOf, winOf, type BestWin } from "@/features/my-entries/dashboard";
 import type { Row } from "@/features/my-entries/model";
 import type { Money } from "@/features/usdc/money";
+import { kindAnswers } from "@/features/cake/view";
 import { enteredOf, multipleOf, netOf, receivedOf, sidesOf } from "@/features/victory/model";
 
 export type WinItem = {
@@ -33,9 +38,23 @@ export type WinFigures = { count: number; won: Record<Money, bigint>; best: Best
 const newestFirst = (a: WinItem, b: WinItem) =>
   a.at === b.at ? 0 : a.at === null ? 1 : b.at === null ? -1 : a.at > b.at ? -1 : 1;
 
-/** The wallet's paid wins, newest first. */
-export function winsOf(rows: readonly Row[]): WinItem[] {
+/** Each kind 19 campaign's house-demonstration flag, from its Cake; absent while unknown. */
+export type DemoFlags = ReadonlyMap<string, boolean>;
+
+/**
+ * A row not known to be anything but a house demonstration: a kind 19 row, or one whose kind is not known (no sentence),
+ * until the Cake route says otherwise (section 7.9, rule 3; red team M1: a null sentence does not escape).
+ */
+export const hiddenDemo = (row: Pick<Row, "sentence" | "campaign">, demos?: DemoFlags): boolean => {
+  // Without the page's flags (`demos` absent), every kind 19 row is hidden and a row of no known kind shown.
+  if (!demos) return row.sentence?.kind === "CakeAnswer";
+  return (row.sentence === null || row.sentence?.kind === "CakeAnswer") && demos.get(row.campaign) !== false;
+};
+
+/** The wallet's paid wins, newest first; never a house demonstration. */
+export function winsOf(rows: readonly Row[], demos?: DemoFlags): WinItem[] {
   return rows
+    .filter((row) => !hiddenDemo(row, demos))
     .flatMap((row): WinItem[] => {
       const win = winOf(row);
       if (!win) return [];
@@ -44,7 +63,7 @@ export function winsOf(rows: readonly Row[]): WinItem[] {
         {
           row,
           money: row.money ?? "SOL",
-          sides: sidesOf(win),
+          sides: sidesOf(win, kindAnswers(row.sentence?.kind ?? "")),
           answer: answer === "Void" ? null : answer,
           entered: enteredOf(win),
           received: receivedOf(win),
@@ -58,8 +77,8 @@ export function winsOf(rows: readonly Row[]): WinItem[] {
 }
 
 /** How many wins, the amount won in each currency, and the biggest win. */
-export function figuresOf(rows: readonly Row[], wins: readonly WinItem[]): WinFigures {
+export function figuresOf(rows: readonly Row[], wins: readonly WinItem[], demos?: DemoFlags): WinFigures {
   const won: Record<Money, bigint> = { SOL: 0n, USDC: 0n };
   for (const w of wins) won[w.money] += w.net;
-  return { count: wins.length, won, best: bestWinOf(rows) };
+  return { count: wins.length, won, best: bestWinOf(rows.filter((row) => !hiddenDemo(row, demos))) };
 }

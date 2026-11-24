@@ -11,9 +11,10 @@
  * Sprint:  27 (seeders, USD at entry and vouchers); 26; 28
  */
 import type { Campaign } from "../read/accounts";
-import { ACCOUNT_LEN, Side } from "../read/constants";
+import { ACCOUNT_LEN } from "../read/constants";
 import { formatBps, formatSol, formatUsdCents } from "../read/format";
 import { turboPhrase } from "./summary-turbo";
+import { sideWord } from "./summary-sides";
 
 /** The runtime's default rent of a 96-byte `Voucher`, 6,960 lamports a byte with the 128-byte header (1,559,040). */
 export const DEFAULT_VOUCHER_RENT = (BigInt(ACCOUNT_LEN.voucher) + 128n) * 6_960n;
@@ -36,7 +37,7 @@ export function describeSeederJoin(d: Record<string, any>, a: Slots, about: stri
       ? ""
       : ` (refused if Pyth's SOL/USD price less its confidence is below ${formatUsdCents((usd * 100_000_000_000n) / most)} when it lands)`;
   return {
-    text: `Seeder entry in campaign ${a.campaign.address}${about} on ${Side[d.side].toUpperCase()} from ${a.seeder.address} under creation rules version ${d.expectedParamsVersion}: US$${usd}, at most ${formatSol(most)} SOL${price}, all of it the entry, flagged SEEDER, with no Turbo; refused outside the config's seeder range, after the campaign's seeder window or with a stale price; ${guards(d)}; plus ${rents(d)} (returned to the seeder when the campaign settles)`,
+    text: `Seeder entry in campaign ${a.campaign.address}${about} on ${sideWord(d)} from ${a.seeder.address} under creation rules version ${d.expectedParamsVersion}: US$${usd}, at most ${formatSol(most)} SOL${price}, all of it the entry, flagged SEEDER, with no Turbo; refused outside the config's seeder range, after the campaign's seeder window or with a stale price; ${guards(d)}; plus ${rents(d)} (returned to the seeder when the campaign settles)`,
     lamports: most,
   };
 }
@@ -54,7 +55,7 @@ export function describeVoucherLoad(d: Record<string, any>, a: Slots): Said {
 export function describeVoucherJoin(d: Record<string, any>, a: Slots, about: string, campaign?: Campaign): Said {
   const turbo = turboPhrase(null, d.maxTurboLamports, campaign);
   return {
-    text: `Spend voucher ${a.voucher.address} as ${a.baker.address}'s entry in campaign ${a.campaign.address}${about} on ${Side[d.side].toUpperCase()}: the whole voucher joins the pot from the voucher, not from the baker's wallet, flagged VOUCHER, with ${turbo}; refused unless the voucher is the baker's, unexpired and at least the campaign's minimum entry; its rent goes back to its loader ${a.loader.address}; if the entry is refunded, its voucher principal goes to Brot's fee vault, never to the baker; ${guards(d)}; plus ${rents(d)} (returned to the baker when the campaign settles)`,
+    text: `Spend voucher ${a.voucher.address} as ${a.baker.address}'s entry in campaign ${a.campaign.address}${about} on ${sideWord(d)}: the whole voucher joins the pot from the voucher, not from the baker's wallet, flagged VOUCHER, with ${turbo}; refused unless the voucher is the baker's, unexpired and at least the campaign's minimum entry; its rent goes back to its loader ${a.loader.address}; if the entry is refunded, its voucher principal goes to Brot's fee vault, never to the baker; ${guards(d)}; plus ${rents(d)} (returned to the baker when the campaign settles)`,
     lamports: d.maxTurboLamports,
   };
 }

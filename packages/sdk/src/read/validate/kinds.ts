@@ -24,6 +24,8 @@ import {
 } from "../chain/price-rules";
 import { readPriceUpdate } from "../chain/price-update";
 import { validateClockAtLeast, validateStakeShare } from "./kinds-questions";
+import { viewCake } from "../cake";
+import { cakeFresh } from "./cake-opening";
 import { validatePoolOpening, type PoolOpening } from "./pool-price";
 
 /** What a reader is handed at opening (`CreationContext`). */
@@ -99,9 +101,13 @@ export function validateKind(ctx: KindContext): number {
     case ReaderKind.StakeShareAtLeast:
       validateStakeShare(ctx);
       return 0;
+    // Sprint 47: kind 19 reads its Cake, fresh from the same transaction (./cake-opening.ts).
+    case ReaderKind.CakeAnswer:
+      cakeFresh(viewCake(ctx.metric), ctx.clock.slot, ctx.deadlineAt, ctx.target);
+      return 0;
     default:
-      // Kinds 11 to 19 (the devnet build's) have no reader until their sprints: `readers/expansion.rs` refuses them.
-      return refuse(ctx.kind >= 9 && ctx.kind <= 19 ? "ReaderKindNotOpen" : "UnknownReaderKind");
+      // Kinds 11 to 18 (the devnet build's) have no reader until their sprints: `readers/expansion.rs` refuses them.
+      return refuse(ctx.kind >= 9 && ctx.kind <= 18 ? "ReaderKindNotOpen" : "UnknownReaderKind");
   }
 }
 

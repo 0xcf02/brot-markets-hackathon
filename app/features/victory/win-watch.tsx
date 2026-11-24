@@ -43,6 +43,8 @@ export function WinWatch() {
     let live = true;
     const raise = ({ campaign, win, item }: FoundWin) => {
       if (!shouldRaise(campaign, wallet)) return;
+      // Sprint 47 (red team M1): no site-wide toast for a house demonstration's win.
+      if (closedWinCampaignOf(item).demo) return;
       const money = closedWinCampaignOf(item).money;
       const page = `/c/${item.id}?opening=${item.opening}&win=1`;
       toast({

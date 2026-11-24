@@ -2,9 +2,9 @@
  * Purpose: `recheck(campaign, rpcUrl)` (BR-23, "Anyone can re-check. Same account, same answer"): through
  *          any RPC the caller chooses, read the campaign, then the very account and field the program read
  *          to resolve it, and return that value beside the value the program recorded (`observed_value`).
- * Version: 0.2.1 (Sprint 46: kinds 9 and 10 named, nothing compared; 0.2.0, Sprint 16, the review's F2: the event
+ * Version: 0.2.2 (Sprint 47: kind 19, its Cake's winners; 0.2.1, Sprint 46: kinds 9 and 10 named, nothing compared; 0.2.0, Sprint 16, the review's F2: the event
  *          search moved to resolved-event.ts; an incomplete search or an event of another publish time is never compared)
- * Sprint:  05 (SDK); 16 (lane L16P, the keeper lane's note; the red-team review's F2); 46
+ * Sprint:  05 (SDK); 16 (lane L16P, the keeper lane's note; the red-team review's F2); 46; 47
  *
  * What a later read can show depends on the kind (TP 3.4.6, 3.4.8): a burn only lowers a revoked mint's
  * supply and locked liquidity only grows, so a later read may move past the recorded value with the
@@ -27,6 +27,7 @@ import { address, type Address } from "@solana/kit";
 
 import { decodeCampaign, decodePoolWindow, type Campaign } from "./accounts";
 import { poolMedian, windowStateOf } from "./chain/pool-window";
+import { recheckCake } from "./recheck-cake";
 import { poolWindowAddress } from "./pdas";
 import { bytesToHex } from "./bytes";
 import { EPOCH_SCHEDULE_SYSVAR_ID, Outcome, ReaderKind, VoidReason } from "./constants";
@@ -85,6 +86,8 @@ export async function recheck(campaign: Address | string, rpcUrl: string, search
   const chain = await readChainTime(rpc);
   const base = result(c, at, chain);
   const metric = c.metricAccount;
+  // Sprint 47: kind 19 is re-read from its Cake, whatever its outcome; a signer's void as every kind's (red team M6).
+  if (c.kind === ReaderKind.CakeAnswer) return recheckCake(c, base, metric, await fetchRaw(rpc, metric));
   if (c.outcome === Outcome.Void && c.voidReason !== VoidReason.StaleFeed) {
     const note = `voided (${VoidReason[c.voidReason]}): nothing was read to record a value`;
     return { ...base, account: metric, field: "none", reread: null, matches: null, consistent: null, note };

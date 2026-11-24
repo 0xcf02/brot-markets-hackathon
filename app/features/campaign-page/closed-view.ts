@@ -16,6 +16,7 @@ import { figure, moneyOfApi, type Money } from "../usdc/money";
 import { voidReasonOf } from "./copy-clock-stake";
 import { STATES, VOID_REASON } from "./copy-states";
 import { utc } from "./format";
+import { kindAnswers } from "@/features/cake/view";
 
 export const CLOSED = {
   result: "Result",
@@ -39,7 +40,9 @@ export const CLOSED = {
   historyFailed: "This campaign's history could not be read right now.",
 } as const;
 
-const OUTCOME: Record<ClosedCampaign["outcome"], "YES" | "NO" | "Voided"> = { Yes: "YES", No: "NO", Void: "Voided" };
+/** A closed campaign's result word: kind 19's by the neutral pair, its Cake being released (red team H1). */
+const outcomeOf = (outcome: ClosedCampaign["outcome"], kind: string): string =>
+  outcome === "Void" ? "Voided" : kindAnswers(kind)[outcome === "Yes" ? "yes" : "no"];
 
 /**
  * A void's public reason in the live page's words; `null` for a YES or NO, or a reason this site does not know. Since
@@ -76,7 +79,8 @@ const at = (value: string | null) => (value === null ? CLOSED.unknownDate : utc(
 export type ClosedFacts = {
   money: Money;
   chip: "paid" | "refunded" | "void";
-  result: "YES" | "NO" | "Voided";
+  /** "YES", "NO" or "Voided"; on kind 19 its answers' names. */
+  result: string;
   why: string | null;
   /** A refund's rule in the live page's words; empty for a split or a void. */
   rule: readonly string[];
@@ -107,7 +111,7 @@ export function closedFacts(i: ClosedCampaign): ClosedFacts {
   return {
     money,
     chip: closedChip(i),
-    result: OUTCOME[i.outcome],
+    result: outcomeOf(i.outcome, i.kind),
     why: i.outcome === "Void" ? voidWhy(i.void_reason, i.kind) : null,
     rule: refundRule(i),
     paidLabel: closedChip(i) === "refunded" ? CLOSED.paidBack : CLOSED.paidOut,

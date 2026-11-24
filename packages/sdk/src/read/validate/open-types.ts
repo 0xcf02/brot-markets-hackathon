@@ -5,7 +5,11 @@
  * Version: 0.1.0 (moved out of ./open-campaign.ts, which passed 200 lines; the types unchanged)
  * Sprint:  45 (lane qw's fix round); the types are Sprints 05 to 37b's
  */
-import type { GlobalConfig } from "../accounts";
+import type { Address } from "@solana/kit";
+
+import type { GlobalConfig, RawAccount } from "../accounts";
+import type { CakeQuestion } from "../cake-key";
+import type { EpochPace } from "./cake-create";
 import type { EpochSchedule } from "../chain/epoch";
 import type { Cluster } from "../clusters";
 import type { Currency, Tier } from "../constants";
@@ -46,6 +50,16 @@ export type OpenCampaignCheckInput = {
   poolAccounts?: readonly FetchedAccount[];
   /** Sprint 37b: whether a named co-creator signs in its slot (`CoCreatorNotSigner`); true unless said. */
   coCreatorSigns?: boolean;
+  /**
+   * Sprint 47, kind 19: the Cake the same transaction creates first (`cake_create`, ./cake-create.ts): its question,
+   * each stake pool read, a pool question's pace, a house demonstration's operators.
+   */
+  cake?: {
+    question: CakeQuestion;
+    pools: readonly (RawAccount | null)[];
+    pace?: EpochPace;
+    operators?: readonly Address[];
+  };
 };
 
 /** What the opening will store and charge, or the first refusal with its row of TP 3.4.10. */

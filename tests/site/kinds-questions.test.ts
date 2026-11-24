@@ -45,8 +45,11 @@ describe("the site's kinds since Sprint 44", () => {
     for (const kind of [ReaderKind.ClockAtLeast, ReaderKind.StakeShareAtLeast])
       expect(() => openKindOf(kind)).toThrow("the creation box opens no");
     expect(TEMPLATES.some((t) => t.readerKind === 9 || t.readerKind === 10)).toBe(false);
-    for (const kind of kinds.filter((k) => k >= 11)) expect(() => kindOf(kind)).toThrow("does not render");
-    expect(Object.keys(QUESTION_KIND_OF)).toHaveLength(9);
+    // Sprint 47: kind 19 has its reader and its page (`cake`); the creation box does not offer it.
+    expect(kindOf(ReaderKind.CakeAnswer)).toBe("cake");
+    expect(() => openKindOf(ReaderKind.CakeAnswer)).toThrow("the creation box opens no");
+    for (const kind of kinds.filter((k) => k >= 11 && k <= 18)) expect(() => kindOf(kind)).toThrow("does not render");
+    expect(Object.keys(QUESTION_KIND_OF)).toHaveLength(8);
   });
 
   test("the site's cluster: the SDK's one mapper, devnet when unset; the admin tool and the creation box read it", () => {
