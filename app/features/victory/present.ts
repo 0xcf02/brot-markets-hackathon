@@ -128,8 +128,8 @@ export const winCampaignOf = (c: Campaign): WinCampaign => ({
 
 /** A closed campaign as the read API gives it (the account is gone once every payout went out). */
 export const closedWinCampaignOf = (c: ClosedCampaign): WinCampaign => ({
-  // Sprint 47 (red team M1) [PROP]: no flag on a closed item, so a house kind 19 win shares no link.
-  demo: c.kind === "CakeAnswer" && c.origin === "House",
+  // Sprint 48: the indexer's `house_demo`; absent (an older indexer), Sprint 47's [PROP]: every house kind 19 win.
+  demo: c.house_demo ?? (c.kind === "CakeAnswer" && c.origin === "House"),
   id: BigInt(c.id),
   money: c.currency === "Usdc" ? "USDC" : "SOL",
   kind: c.kind,
