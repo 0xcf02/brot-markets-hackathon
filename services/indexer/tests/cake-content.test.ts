@@ -38,7 +38,8 @@ import { createIngest } from "../src/ingest";
 import * as K from "./cake-chain";
 import { ADDR, closed, finalized, noLive, opened, resolved, scripted, txOf } from "./fake-chain";
 
-const [C, C0, CAKE, POOL_A, POOL_B] = [ADDR(2), ADDR(4), ADDR(5), ADDR(6), ADDR(7)];
+const [C, C0, CAKE] = [ADDR(2), ADDR(4), ADDR(5)];
+const [POOL_A, POOL_B] = [ADDR(6), ADDR(7)] as Address[];
 const ZERO = "11111111111111111111111111111111" as Address;
 const NOTHING = { order_desc: null, line: null, epochs: null };
 
