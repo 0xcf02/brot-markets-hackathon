@@ -11,6 +11,7 @@
 import { Vault } from "lucide-react";
 
 import { SplitBar } from "@/components/ui/split-bar";
+import { useSideName } from "@/features/cake/answer-names";
 import { figure, moneyOf } from "@/features/usdc/money";
 import { chance } from "@/features/entry/estimate";
 import { POT } from "./copy";
@@ -19,6 +20,7 @@ import type { PageData } from "./load";
 
 export function PotPanel({ data }: { data: PageData }) {
   const c = data.campaign;
+  const sideName = useSideName();
   const money = moneyOf(c.currency);
   const sol4 = (v: bigint) => figure(v, money);
   const odds = chance(c.poolYes, c.poolNo);
@@ -30,13 +32,13 @@ export function PotPanel({ data }: { data: PageData }) {
     : c.poolYes + c.poolNo === 0n
       ? POT.empty
       : c.poolYes === 0n || c.poolNo === 0n
-        ? POT.oneSided(c.poolYes > 0n ? "YES" : "NO", c.poolYes > 0n ? "NO" : "YES")
+        ? POT.oneSided(sideName(c.poolYes > 0n ? "yes" : "no"), sideName(c.poolYes > 0n ? "no" : "yes"))
         : null;
   const side = (name: "yes" | "no", lamports: bigint) => (
     <div key={name} className={name === "yes" ? "cp-side-yes" : "cp-side-no"}>
-      <small>{name.toUpperCase()}</small>
+      <small>{sideName(name)}</small>
       <strong className="num">{odds ? `${odds[name]}%` : "–"}</strong>
-      <span>{POT.onSide(sol4(lamports), name.toUpperCase(), money)}</span>
+      <span>{POT.onSide(sol4(lamports), sideName(name), money)}</span>
     </div>
   );
   return (

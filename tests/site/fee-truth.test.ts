@@ -6,8 +6,9 @@
  *          added prize and a refunded voucher's principal; a no-entry void follows its cause (Sprint 35's F-02) and no
  *          sentence says Brot keeps the opening fee "whatever the cause", in any copy module under app/ (the fix
  *          round: the creation box and the record page). Filter: `bun test tests/site -t "fee truth"`.
- * Version: 0.2.0 (the fix round: every copy module scanned)
- * Sprint:  36 (pre-beta verification), fix lane s36f1
+ * Version: 0.2.1 (Sprint 47: no copy module names Brot as a void's cause; 0.2.0, the fix round: every copy module
+ *          scanned)
+ * Sprint:  36 (pre-beta verification), fix lane s36f1; 47
  */
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -102,9 +103,13 @@ describe("fee truth: the pages say what the program does", () => {
     const old =
       /whatever the cause|whenever nobody enters|never on a campaign with no entry|even when Brot's service caused a void|unless nobody had entered/i;
     expect(matching(old)).toEqual([]);
-    expect(NO_ENTRY_RULE).toContain("unless the campaign was voided for Brot's fault, when it comes back too");
+    expect(NO_ENTRY_RULE).toContain("the opening fee comes back too only on the voids that return it");
     expect(MONEY.feeNote).toContain("whether or not anyone entered");
-    expect(TEAM_REASON.TeamHouseFailure).toBe("Brot's fault: the opening fee goes back to whoever opened it.");
+    expect(TEAM_REASON.TeamHouseFailure).toBe("The opening fee goes back to whoever opened it.");
+  });
+
+  test("Sprint 47, the no-cause rule [FD 2026-11-24]: no copy module names Brot as a void's cause", () => {
+    expect(matching(/Brot's fault|the cause was Brot's|caused by Brot/i)).toEqual([]);
   });
 
   test("the entry panel and the campaign header say a house campaign's share is Brot's, never a creator's", () => {

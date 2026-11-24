@@ -16,6 +16,8 @@ import { useWallet } from "@solana/wallet-adapter-react";
 
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
+import { AnswerNamesProvider } from "@/features/cake/answer-names";
+import { answersFor, cakeOf, cakeSentence } from "@/features/cake/view";
 import { useCurveTokens } from "@/features/campaigns/curve-names";
 import { questionOf, sentenceOf } from "@/features/campaigns/sentence";
 import { shareable } from "@/features/campaign-share/share-text";
@@ -91,11 +93,14 @@ export function CampaignPage({
 
   const data = unit ? withPoolUnit(state.data, unit, token?.ticker ?? null) : state.data;
   const proof = proofOf(data.campaign, data.metric, data.chain);
+  // Sprint 47: kind 19 is named by its Cake's sentence, and its two answers by the Cake's names (features/cake).
+  const cake = cakeOf(data.campaign, data.metric);
+  const named = curve ?? (cake ? cakeSentence(cake) : null);
   // The heading asks it ("…$150?"); the entry's sheet states it, as the summary of what is signed.
-  const title = sentenceOf(sentenceInput(data, curve, unit));
+  const title = sentenceOf(sentenceInput(data, named, unit));
   // While an entry is under way the panel stays, so its result shows even if entries close meanwhile.
   const taking = (data.view.state === "Open" && allowed === true) || busy;
-  const question = questionOf(sentenceInput(data, curve, unit));
+  const question = questionOf(sentenceInput(data, named, unit));
   const flags = sponsors
     ? flagContextOf(
         data.campaign,
@@ -156,8 +161,10 @@ export function CampaignPage({
     report: <ReportCampaign key="report" id={data.campaign.id.toString()} unlisted={listed ? null : unlisted} />,
   };
   const stale = state.failed ? <p className="m-0 text-xs text-warn">{PAGE.loadFailedText}</p> : null;
+  const names = answersFor(data.campaign, cake);
   if (phone) {
     return (
+      <AnswerNamesProvider value={names}>
       <div className="cp-main">
         {stale}
         {[
@@ -173,9 +180,11 @@ export function CampaignPage({
           blocks.report,
         ]}
       </div>
+      </AnswerNamesProvider>
     );
   }
   return (
+    <AnswerNamesProvider value={names}>
     <div className="cp-cols">
       <div className="cp-main">
         {stale}
@@ -183,5 +192,6 @@ export function CampaignPage({
       </div>
       <SideColumn>{[blocks.panel, blocks.cancel, blocks.mine]}</SideColumn>
     </div>
+    </AnswerNamesProvider>
   );
 }

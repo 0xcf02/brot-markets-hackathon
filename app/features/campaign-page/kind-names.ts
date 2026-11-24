@@ -2,13 +2,13 @@
  * Purpose: the site's kinds (moved out of ./proof.ts, which re-exports them): `KindName`, the feed kinds, each kind's
  *          owner program and field (`READER`), and the name of every reader kind (`KIND_OF`, `kindOf`): today's kinds
  *          by the names the pages use, kinds 9 and 10 (`clock`, `stake-share`) since Sprint 46 gave them their readers
- *          and pages, and kinds 11 to 19, the devnet build's question expansion (QUESTION-FORMATS-SPEC 1.0.2 section
- *          3.3), by code names only, never shown as words, so a missing kind fails the typecheck. `kindOf` refuses kinds
- *          11 to 19 until the sprint that builds a kind's reader gives it a page: they stay hidden while no reader
- *          exists, whatever a switch says.
- * Version: 0.3.0 (Sprint 46: kinds 9 and 10 rendered; 0.2.0, Sprint 44's fix round: `KindName`, `isFeedKind`,
- *          `READER`, `KIND_OF` and `kindOf` here; `shownKind` gone, the switch was not the gate)
- * Sprint:  44 (lane qw); 46
+ *          and pages, kind 19 (`cake`, two answers read from a Cake) since Sprint 47, and kinds 11 to 18, the devnet
+ *          build's question expansion (QUESTION-FORMATS-SPEC 1.0.3 section 3.3), by code names only, never shown as
+ *          words, so a missing kind fails the typecheck. `kindOf` refuses kinds 11 to 18 until the sprint that builds a
+ *          kind's reader gives it a page: they stay hidden while no reader exists, whatever a switch says.
+ * Version: 0.4.0 (Sprint 47: kind 19 rendered; 0.3.0, Sprint 46: kinds 9 and 10 rendered; 0.2.0, Sprint 44's fix
+ *          round: `KindName`, `isFeedKind`, `READER`, `KIND_OF` and `kindOf` here)
+ * Sprint:  44 (lane qw); 46; 47
  *
  * [REC] A page of kind 9 or 10 exists only for a campaign of it, and the program opens one only while the kind's bit
  * of `kinds_enabled` is on (every opening path checks it): with bits 9 and 10 off, as on devnet today, no such page,
@@ -18,6 +18,7 @@ import {
   CPMM_PROGRAM_ID,
   DAMM_V2_PROGRAM_ID,
   DBC_PROGRAM_ID,
+  PROGRAM_ID,
   PYTH_RECEIVER_ID,
   ReaderKind,
   SPL_TOKEN_PROGRAM_ID,
@@ -37,7 +38,8 @@ export type KindName =
   | "average"
   | "close"
   | "clock"
-  | "stake-share";
+  | "stake-share"
+  | "cake";
 
 /** The kinds that read a Pyth feed: the price touch and, since the catalogue's V3, the closing price. */
 export const isFeedKind = (kind: KindName): kind is "price" | "close" => kind === "price" || kind === "close";
@@ -73,6 +75,8 @@ export const READER: Record<KindName, { owner: string; ownerId: string; field: s
     ownerId: VOTE_PROGRAM_ID,
     field: "epoch stake and the cluster's total (read by sol_get_epoch_stake)",
   },
+  // Sprint 47: kind 19 reads its Cake, this program's account: its records and its result.
+  cake: { owner: "Brot Markets (the Cake)", ownerId: PROGRAM_ID, field: "the Cake's records and its result" },
 };
 
 export type QuestionKindName =
@@ -83,8 +87,7 @@ export type QuestionKindName =
   | "pepper-curve"
   | "kamino-reserve-fees"
   | "kamino-vault-fees"
-  | "hub-burns"
-  | "cake";
+  | "hub-burns";
 
 type QuestionKind =
   | ReaderKind.DammV2FeesAtLeast
@@ -94,10 +97,9 @@ type QuestionKind =
   | ReaderKind.PepperGraduated
   | ReaderKind.KaminoReserveFeesAtLeast
   | ReaderKind.KaminoVaultFeesAtLeast
-  | ReaderKind.HubBurnedAtLeast
-  | ReaderKind.CakeAnswer;
+  | ReaderKind.HubBurnedAtLeast;
 
-/** Kinds 11 to 19 by the site's code name (section 3.3's table; 19 reads a Cake). */
+/** Kinds 11 to 18 by the site's code name (section 3.3's table). */
 export const QUESTION_KIND_OF: Record<QuestionKind, QuestionKindName> = {
   [ReaderKind.DammV2FeesAtLeast]: "damm-fees",
   [ReaderKind.AmmLockedLpAtLeast]: "amm-locked-lp",
@@ -107,7 +109,6 @@ export const QUESTION_KIND_OF: Record<QuestionKind, QuestionKindName> = {
   [ReaderKind.KaminoReserveFeesAtLeast]: "kamino-reserve-fees",
   [ReaderKind.KaminoVaultFeesAtLeast]: "kamino-vault-fees",
   [ReaderKind.HubBurnedAtLeast]: "hub-burns",
-  [ReaderKind.CakeAnswer]: "cake",
 };
 
 export const isQuestionKindName = (name: string): name is QuestionKindName =>
@@ -127,6 +128,7 @@ export const KIND_OF: Record<ReaderKind, KindName | QuestionKindName> = {
   [ReaderKind.PriceAtClose]: "close",
   [ReaderKind.ClockAtLeast]: "clock",
   [ReaderKind.StakeShareAtLeast]: "stake-share",
+  [ReaderKind.CakeAnswer]: "cake",
 };
 
 /** The site's name for `kind`; throws for a byte no reader has, or a kind 11 to 19 the site does not render yet. */

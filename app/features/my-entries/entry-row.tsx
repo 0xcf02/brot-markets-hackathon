@@ -23,6 +23,7 @@ import { exactOf, figure, type Money } from "@/features/usdc/money";
 import { UsdcOwedLines } from "@/features/usdc/escrow-lines";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { TURBO } from "@/features/entry/copy-turbo";
+import { CAKE_COPY } from "@/features/cake/copy";
 import { exactSol, OPENER, WAITING, YOURS } from "@/features/campaign-page/copy-states";
 import type { YourPayout } from "@/features/campaign-page/states";
 import { TokenLabel } from "@/features/tokens/token-label";
@@ -33,8 +34,10 @@ import { placeOf, potOf } from "./dashboard";
 import type { Row } from "./model";
 import { totalOf } from "./received";
 
-function payoutText(p: YourPayout, money: Money): string | null {
+function payoutText(p: YourPayout, money: Money, kind?: string): string | null {
   const sol4 = (v: bigint) => figure(v, money);
+  // Sprint 47: a kind 19 row names its answers neutrally, never YES or NO (its page names them by its Cake).
+  const names = kind === "CakeAnswer" ? CAKE_COPY.neutral : { yes: "YES", no: "NO" };
   const exactSol = (v: bigint) => exactOf(v, money);
   // Nothing back is a loss, and the page names none (2026-11-14).
   if ((p.kind === "ifConfirmed" || p.kind === "owed" || p.kind === "received") && p.amount === 0n) return null;
@@ -43,8 +46,8 @@ function payoutText(p: YourPayout, money: Money): string | null {
       return null;
     case "estimate":
       return [
-        p.ifYes !== null && YOURS.ifWins("YES", sol4(p.ifYes), money),
-        p.ifNo !== null && YOURS.ifWins("NO", sol4(p.ifNo), money),
+        p.ifYes !== null && YOURS.ifWins(names.yes, sol4(p.ifYes), money),
+        p.ifNo !== null && YOURS.ifWins(names.no, sol4(p.ifNo), money),
       ]
         .filter(Boolean)
         .join(" · ");
@@ -69,7 +72,7 @@ export function EntryRow({ row: given, onChange }: { row: Row; onChange: () => v
   ]
     .filter(Boolean)
     .join(" and ");
-  const payout = payoutText(row.payout, row.money);
+  const payout = payoutText(row.payout, row.money, row.sentence?.kind);
   const win = winOfRow(row.sides, row.received);
   const answer = row.answer ?? row.ended?.outcome ?? null;
   const pot = potOf(row);

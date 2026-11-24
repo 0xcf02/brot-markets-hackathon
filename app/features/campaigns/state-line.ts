@@ -10,6 +10,8 @@
  */
 import { formatUtc } from "@brot/sdk/read";
 
+import { CAKE_COPY } from "@/features/cake/copy";
+
 import type { Campaign } from "../../lib/api-client";
 
 export type CardChip = "open" | "closed" | "in_review" | "contested" | "final" | "paid" | "refunded" | "void";
@@ -24,7 +26,11 @@ export const CARD_STATE = {
   void: (waiting: boolean) => `Voided · every entry gets its full amount back${waiting ? " · waiting for payout" : ""}`,
 } as const;
 
-const resultWord = (outcome: string) => (outcome === "Yes" ? "YES" : outcome === "No" ? "NO" : "voided");
+/** Sprint 47: a kind 19 card names its answers neutrally here, never YES or NO (its Cake's names are the page's). */
+const resultWord = (outcome: string, kind?: string) => {
+  const names = kind === "CakeAnswer" ? CAKE_COPY.neutral : { yes: "YES", no: "NO" };
+  return outcome === "Yes" ? names.yes : outcome === "No" ? names.no : "voided";
+};
 
 type ChipFields = Pick<Campaign, "state" | "status" | "settle_mode">;
 
@@ -47,7 +53,9 @@ export const chipOf = (c: ChipFields): CardChip =>
 
 /** The card's state line; `null` while the campaign is open. */
 export function stateLine(
-  c: Pick<Campaign, "state" | "status" | "settle_mode" | "outcome" | "deadline_at" | "review_ends_at">,
+  c: Pick<Campaign, "state" | "status" | "settle_mode" | "outcome" | "deadline_at" | "review_ends_at"> & {
+    kind?: string;
+  },
 ): string | null {
   const at = (value: string | null) => (value === null ? "—" : formatUtc(BigInt(value)));
   switch (chipOf(c)) {
@@ -56,14 +64,14 @@ export function stateLine(
     case "closed":
       return CARD_STATE.closed(at(c.deadline_at));
     case "in_review":
-      return CARD_STATE.review(resultWord(c.outcome), at(c.review_ends_at));
+      return CARD_STATE.review(resultWord(c.outcome, c.kind), at(c.review_ends_at));
     case "contested":
       return CARD_STATE.contested;
     case "final":
     case "paid":
-      return CARD_STATE.paid(resultWord(c.outcome), c.status === "Settling");
+      return CARD_STATE.paid(resultWord(c.outcome, c.kind), c.status === "Settling");
     case "refunded":
-      return CARD_STATE.refunded(resultWord(c.outcome), c.settle_mode === "Refund", c.status === "Settling");
+      return CARD_STATE.refunded(resultWord(c.outcome, c.kind), c.settle_mode === "Refund", c.status === "Settling");
     case "void":
       return CARD_STATE.void(c.status === "Settling");
   }

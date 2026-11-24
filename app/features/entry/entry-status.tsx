@@ -10,6 +10,7 @@
  */
 "use client";
 
+import { useSideName } from "@/features/cake/answer-names";
 import { Check, CircleAlert, LoaderCircle } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -63,11 +64,12 @@ export function SigningSteps({ state }: { state: Signing }) {
 }
 
 export function Receipt({ state, onClose }: { state: Done; onClose: () => void }) {
+  const sideName = useSideName();
   return (
     <div className="space-y-3 text-sm">
       <p className="m-0 flex items-start gap-2 rounded-sm bg-st-paid-bg px-3 py-2 text-st-paid-fg">
         <Check className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-        <span>{DONE.text(state.choice.side.toUpperCase(), sol4(state.choice.amount))}</span>
+        <span>{DONE.text(sideName(state.choice.side), sol4(state.choice.amount))}</span>
       </p>
       {state.signature ? (
         <p className="m-0">
@@ -83,7 +85,7 @@ export function Receipt({ state, onClose }: { state: Done; onClose: () => void }
         </p>
       ) : (
         <p className="m-0 text-muted">
-          {DONE.landedNoSignature} {DONE.holdsNow(sol4(state.sides.yes), sol4(state.sides.no))}
+          {DONE.landedNoSignature} {DONE.holdsNow(sol4(state.sides.yes), sol4(state.sides.no), { yes: sideName("yes"), no: sideName("no") })}
         </p>
       )}
       <p className="m-0 text-xs text-muted">{DONE.paidOut}</p>

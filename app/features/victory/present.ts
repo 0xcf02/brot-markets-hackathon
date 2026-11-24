@@ -17,6 +17,7 @@ import { figure, moneyOf, type Money } from "@/features/usdc/money";
 import type { CardInput } from "./card-layout";
 import { LINES } from "./copy";
 import { enteredOf, multipleOf, netOf, receivedOf, sidesOf, type Win } from "./model";
+import { CAKE_COPY } from "@/features/cake/copy";
 import { shareKeyOf } from "./share-link";
 
 /** The kinds as the card and the receipt name them: the letters of `KindTile`. */
@@ -32,6 +33,7 @@ export const TILE: Record<KindName, { letter: string; label: string }> = {
   close: { letter: "T", label: "Price at close" },
   clock: { letter: "K", label: "Clock" },
   "stake-share": { letter: "S", label: "Stake share" },
+  cake: { letter: CAKE_COPY.tile, label: CAKE_COPY.kind },
 };
 
 /** The number in an amount as shown, and its decimals, for the count-up: "+3.17 SOL" → 3.17, 2. */

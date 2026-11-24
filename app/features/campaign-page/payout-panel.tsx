@@ -18,6 +18,7 @@ import { rpc } from "@/lib/rpc";
 import { ClaimButton } from "@/features/claim/claim-button";
 import { exactOf, figure, moneyOf, type Money } from "@/features/usdc/money";
 import { UsdcOwedLines } from "@/features/usdc/escrow-lines";
+import { useSideName } from "@/features/cake/answer-names";
 import { OPEN_ACCOUNT } from "@/features/usdc/copy-usdc";
 import { isWin } from "@/features/victory/model";
 import { winCampaignOf } from "@/features/victory/present";
@@ -28,6 +29,7 @@ import type { PageData } from "./load";
 import { openerViewOf, pageStateOf, yourPayoutOf, type YourPayout } from "./states";
 
 function PayoutLine({ payout, money }: { payout: YourPayout; money: Money }) {
+  const sideName = useSideName();
   const sol4 = (v: bigint) => figure(v, money);
   const exactSol = (v: bigint) => exactOf(v, money);
   switch (payout.kind) {
@@ -36,8 +38,8 @@ function PayoutLine({ payout, money }: { payout: YourPayout; money: Money }) {
     case "estimate":
       return (
         <>
-          {payout.ifYes !== null ? <p className="m-0 tabular-nums">{YOURS.ifWins("YES", sol4(payout.ifYes), money)}</p> : null}
-          {payout.ifNo !== null ? <p className="m-0 tabular-nums">{YOURS.ifWins("NO", sol4(payout.ifNo), money)}</p> : null}
+          {payout.ifYes !== null ? <p className="m-0 tabular-nums">{YOURS.ifWins(sideName("yes"), sol4(payout.ifYes), money)}</p> : null}
+          {payout.ifNo !== null ? <p className="m-0 tabular-nums">{YOURS.ifWins(sideName("no"), sol4(payout.ifNo), money)}</p> : null}
           <p className="m-0 text-xs text-muted">{YOURS.estimateNote}</p>
         </>
       );

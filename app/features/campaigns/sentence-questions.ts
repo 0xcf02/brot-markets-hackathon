@@ -4,13 +4,15 @@
  *          starts" (kind 9, by the sysvar its metric account names) and "Validator V holds at least P% of the stake in
  *          epoch E" (kind 10: YES at exactly the target, so "at least", never "pass"). Called by ./sentence.ts for
  *          those kinds; also the measured epoch's words both files share, and what kind 9 counts.
- * Version: 0.1.0
- * Sprint:  46 (lane qw)
+ * Version: 0.2.0 (Sprint 47: kind 19, its Cake's sentence)
+ * Sprint:  46 (lane qw); 47
  *
  * [PROP] Every sentence here is this lane's proposal for the founders. A page shows one only for a campaign of its
  * kind, which the program opens only while the kind's switch is on (bits 9 and 10 are off on devnet).
  */
 import { ReaderKind, sysvarAt } from "@brot/sdk/read";
+
+import { CAKE_COPY } from "@/features/cake/copy";
 
 import type { SentenceInput, SentencePart } from "./sentence";
 
@@ -40,6 +42,7 @@ export function epochOf(input: SentenceInput): SentencePart[] {
 export const QUESTION_KIND_LABEL: Record<string, string> = {
   ClockAtLeast: "Clock",
   StakeShareAtLeast: "Stake share",
+  CakeAnswer: CAKE_COPY.kind,
 };
 
 /** Template v1's parts for kinds 9 and 10; `null` for any other kind, or a Clock campaign on no Clock sysvar. */
@@ -57,5 +60,8 @@ export function questionParts(input: SentenceInput, account: SentencePart): Sent
   }
   if (input.kind === ReaderKind[ReaderKind.StakeShareAtLeast])
     return ["Validator ", account, " holds at least ", target(percentOfBps), "% of the stake in ", ...epochOf(input)];
+  // Sprint 47: kind 19's sentence is its Cake's (@/features/cake/view.ts), passed as `accountName` once read.
+  if (input.kind === ReaderKind[ReaderKind.CakeAnswer])
+    return [{ slot: "target", value: input.accountName ?? CAKE_COPY.unread }];
   return null;
 }

@@ -29,6 +29,7 @@ export const SLICE: Record<KindName, readonly [number, number] | null> = {
   close: [73, 36], // price i64 · confidence u64 · exponent i32 · publish time i64 · previous publish time i64
   clock: null,
   "stake-share": null,
+  cake: null,
 };
 
 /** How to read the fetched bytes, per kind. */
@@ -51,6 +52,8 @@ export const DECODE: Record<KindName, string> = {
   clock:
     "absoluteSlot is the network's slot and epoch its epoch, from the Clock the program reads; a slot target is compared with the slot, an epoch target with the epoch.",
   // The fix round (coordinator L5, red team L5): every vote account is fetched, so the total can be summed.
+  // Sprint 47 [PROP]: kind 19 records its Cake's winning answers, never a measured value.
+  cake: "The Cake (2,048 bytes): byte 6 its state (0 open, 1 resolved, 2 void), byte 7 its void reason; its records follow its subjects, and the SDK's viewCake decodes them all.",
   "stake-share":
     "The entry whose votePubkey is this account holds its stake this epoch in activatedStake, in lamports; the network's total is activatedStake summed over every entry, current and delinquent, as whole numbers (a float loses lamports past 2^53). The program reads both with sol_get_epoch_stake and compares stake × 10,000 with the target in bps × the total.",
 };

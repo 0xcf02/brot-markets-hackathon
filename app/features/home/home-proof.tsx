@@ -31,6 +31,7 @@ const FIELD = {
   // Sprint 46 [PROP]: kinds 9 and 10, whose cards carry no reading.
   clock: "The network's Clock",
   "stake-share": "Share of the stake",
+  cake: "The Cake",
 };
 const short = (address: string) => `${address.slice(0, 4)}…${address.slice(-4)}`;
 
@@ -41,6 +42,8 @@ export function IfNow({ card, reading }: { card: Card; reading: Reading | null |
     return <p className="home-ifnow">Read in the measured epoch, by the program itself.</p>;
   // Sprint 46 [PROP]: the Clock is no account's bytes; the program reads it itself.
   if (kind === "clock") return <p className="home-ifnow">Read from the network&apos;s Clock, by the program itself.</p>;
+  // Sprint 47 [PROP]: kind 19's answer is its Cake's, recorded at its moments; nothing is read now.
+  if (kind === "cake") return <p className="home-ifnow">Recorded in its Cake at the opening and at the deadline.</p>;
   if (!reading || card.target === null) return <p className="home-ifnow">No reading yet</p>;
   if (reading.ifReadNow === null) return <p className="home-ifnow">A read now decides nothing yet.</p>;
   const met = reading.ifReadNow === "YES";

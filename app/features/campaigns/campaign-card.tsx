@@ -10,7 +10,8 @@
  *          the pot starts with its coin's logo (SOL or USDC) and the token the question is about marks the card, faint
  *          (card-mark.tsx).
  * Version: 0.3.5 (Sprint 46: no creator chip on a Clock campaign; 0.3.4, the pot's coin and the token's mark; 0.3.3, closed cards; 0.3.2, Sprint 43: the token's label; 0.3.1, the estimate under each side's button; 0.3.0, the UI overhaul)
- * Sprint:  10 (site: campaign list); 12; 13; the sixth kind's site; 43
+ * Sprint:  10 (site: campaign list); 12; 13; the sixth kind's site; 43; 47 (kind 19: its answers' names and its
+ *          sentence from its Cake, no read line, no creator chip)
  */
 import Link from "next/link";
 import { AlertTriangle, Bookmark, Check, Clock, RotateCcw, X } from "lucide-react";
@@ -25,20 +26,22 @@ import { TokenLabel } from "@/features/tokens/token-label";
 import { cardHref } from "./card-key";
 import { CardMark } from "./card-mark";
 import { CardChipView, KindTileOf, kindLabel } from "./card-parts";
+import { CAKE_COPY } from "@/features/cake/copy";
+import { YES_NO, type AnswerNames } from "@/features/cake/view";
 import type { Card } from "./model";
 import { ReadLine } from "./read-line";
 import type { Reading } from "./readings";
 import { relative, soon } from "./when";
 import { short } from "../usdc/money";
 
-function Sides({ card }: { card: Card }) {
+function Sides({ card, names }: { card: Card; names: AnswerNames }) {
   const empty = card.yesLamports === 0n && card.noLamports === 0n;
   const per = (side: "yes" | "no") => {
     if (empty) return "";
     const mine = side === "yes" ? card.yesLamports : card.noLamports;
     const other = side === "yes" ? card.noLamports : card.yesLamports;
     if (mine === 0n) return "be first";
-    if (other === 0n) return `refund if ${side === "yes" ? "NO" : "YES"} stays empty`;
+    if (other === 0n) return `refund if ${side === "yes" ? names.no : names.yes} stays empty`;
     const bps = side === "yes" ? card.estYesBps : card.estNoBps;
     return bps === null ? "" : PANEL.perOne(perOne(bps));
   };
@@ -47,7 +50,7 @@ function Sides({ card }: { card: Card }) {
     const line = per(side);
     return (
       <Link className="side-cell" href={cardHref(card, side)}>
-        <span className={`side-btn ${side}`}>{side.toUpperCase()}</span>
+        <span className={`side-btn ${side}`}>{names[side]}</span>
         {line ? <span className="side-est">{line}</span> : null}
       </Link>
     );
@@ -87,6 +90,10 @@ export function CampaignCard(props: {
   onToggle: () => void;
 }) {
   const { card, now } = props;
+  // Sprint 47: kind 19 names its answers and asks its question from its Cake, once read; never YES and NO.
+  const cake = card.kind === "CakeAnswer";
+  const names = cake ? (props.reading?.cake?.answers ?? CAKE_COPY.neutral) : YES_NO;
+  const title = cake && props.reading?.cake ? `${props.reading.cake.sentence}?` : card.title;
   const yes = card.yesShare === null ? null : Math.round(card.yesShare * 100);
   const share = (n: number | null) => (n === null ? "–" : `${n}%`);
   const open = card.chip === "open";
@@ -108,19 +115,19 @@ export function CampaignCard(props: {
         </div>
       </div>
       <Link className="card-title" href={cardHref(card)}>
-        {card.title}
+        {title}
       </Link>
-      {props.preview || card.opening !== undefined ? null : <ReadLine card={card} reading={props.reading} />}
+      {props.preview || card.opening !== undefined || cake ? null : <ReadLine card={card} reading={props.reading} />}
       <div
         className="card-chance"
-        aria-label={`Share of the entries: YES ${yes === null ? "none yet" : `${yes}%`}, NO ${yes === null ? "none yet" : `${100 - yes}%`}`}
+        aria-label={`Share of the entries: ${names.yes} ${yes === null ? "none yet" : `${yes}%`}, ${names.no} ${yes === null ? "none yet" : `${100 - yes}%`}`}
       >
         <span className="y">
-          <small>YES</small>
+          <small>{names.yes}</small>
           <strong className="num">{share(yes)}</strong>
         </span>
         <span className="n">
-          <small>NO</small>
+          <small>{names.no}</small>
           <strong className="num">{share(yes === null ? null : 100 - yes)}</strong>
         </span>
       </div>
@@ -131,8 +138,8 @@ export function CampaignCard(props: {
         prize={Number(card.prizeLamports)}
         sponsor={Number(card.sponsorLamports ?? 0n)}
       />
-      {open ? <Sides card={card} /> : <Status card={card} />}
-      {card.kind !== "PriceTouch" && card.kind !== "ClockAtLeast" ? (
+      {open ? <Sides card={card} names={names} /> : <Status card={card} />}
+      {card.kind !== "PriceTouch" && card.kind !== "ClockAtLeast" && !cake ? (
         <span className="chip card-creator" title={CREATOR_NOTICE}>
           <AlertTriangle className="size-3" aria-hidden="true" />
           Creator may control the result

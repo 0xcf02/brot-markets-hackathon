@@ -24,6 +24,17 @@ function row(campaign: string, change: Partial<Row> = {}): Row {
   };
 }
 
+describe("my wins: never a house demonstration (Sprint 47)", () => {
+  test("a kind 19 win the team opened is left out of the list and the best win; any other kind 19 win stays", () => {
+    const cake = { kind: "CakeAnswer" } as Row["sentence"];
+    const demo = row("demo", { received: settled(9n * SOL), at: 1n, team: true, sentence: cake });
+    const mine = row("mine", { received: settled(SOL), at: 2n, sentence: cake });
+    const wins = winsOf([demo, mine]);
+    expect(wins.map((w) => w.row.campaign)).toEqual(["mine"]);
+    expect(figuresOf([demo, mine], wins).best?.row.campaign).toBe("mine");
+  });
+});
+
 describe("my wins", () => {
   const rows = [
     row("bonk", { received: settled(6_531_805_991n), answer: "No", at: 200n }),

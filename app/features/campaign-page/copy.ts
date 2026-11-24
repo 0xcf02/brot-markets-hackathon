@@ -11,6 +11,7 @@
 import { DEVNET_PRICE_CADENCE } from "@/lib/pyth-cadence";
 import { checkinAround, checkinCondition, checkinShort } from "./copy-checkins";
 import { QUESTION_KIND_NAMES, questionConditions, questionRules } from "./copy-clock-stake";
+import type { CakeTerms } from "@/features/cake/copy";
 import type { KindName } from "./proof";
 
 /** The unit a burn or a lock number is read in (the Sprint 19 copy review, M8): the program compares raw values. */
@@ -53,7 +54,7 @@ export function ruleText(a: {
   deadline: string;
   epoch: string;
   counts?: "slot" | "epoch";
-}): string {
+} & CakeTerms): string {
   const rules: Record<KindName, string> = {
     ...questionRules(a),
     price: `YES if the ${a.name} price on-chain reaches ${a.target} ${a.below ? "or less" : "or more"}, with its whole confidence band past it, at any moment before ${a.deadline}; that resolves YES at once and locks entries. It counts once a signed price update showing it is posted on-chain within 60 seconds of publication, so a touch of a few seconds may not count. NO if the deadline passes without one; a touch after it does not count. If the price feed stops updating before the deadline, the campaign is voided and every entry is refunded.`,
@@ -66,7 +67,7 @@ export function ruleText(a: {
     close: `YES if the first ${a.name} price published at or after ${a.deadline} is ${a.target} ${a.below ? "or less" : "or more"}. Only that one update counts: fully verified, published at or after the deadline, the price before it published before it, so nobody can pick another. NO otherwise. Nothing is read before the deadline, and entries close before it. If no price is published within a minute of the deadline (while the asset's exchange is closed), or nobody brings that update on-chain within a day, the campaign is voided and every entry refunded.`,
     checkins: `YES if at least ${a.target} people check in at ${a.name} on the day that ends at ${a.deadline}, as Tabi's events program counts them on mainnet. On devnet the count is a copy: Brot's check-in mirror reads mainnet every 30 seconds and writes each day's count, with a digest anyone can check against mainnet, into the record this campaign reads. Entries lock the moment the count reaches the target, or once the mirror has seen the day end. NO if the day ends short of it. If the copy stops for six hours past the deadline, the campaign is voided and every entry refunded.`,
   };
-  return a.kind === "clock" || a.kind === "stake-share" ? rules[a.kind] : `${rules[a.kind]} ${UNREADABLE}`;
+  return ["clock", "stake-share", "cake"].includes(a.kind) ? rules[a.kind] : `${rules[a.kind]} ${UNREADABLE}`;
 }
 
 export type ShortTerms = {
@@ -80,7 +81,7 @@ export type ShortTerms = {
   day?: string;
   /** Sprint 46, the Clock kind: what its target counts. */
   counts?: "slot" | "epoch";
-};
+} & CakeTerms;
 
 /** What decides YES, without the deadline; the epoch kinds name their epoch instead of a deadline. */
 function condition(a: ShortTerms): string {
@@ -116,6 +117,7 @@ const OTHERWISE = ". Otherwise NO.";
  */
 export function ruleShort(a: ShortTerms): string {
   if (a.kind === "checkins") return checkinShort(a);
+  if (a.kind === "cake") return `${condition(a)}.`;
   return `${condition(a)}${BY[a.kind] ? ` ${BY[a.kind]} ${a.deadline}` : ""}${OTHERWISE}`;
 }
 

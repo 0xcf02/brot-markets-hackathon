@@ -194,4 +194,4 @@ export const isStaleFeed = (reason: VoidReason) => reason === VoidReason.StaleFe
  * kind's is shown as before.
  */
 export const observedShown = (kind: string, result: string) =>
-  !(result === "VOID" && (kind === "clock" || kind === "stake-share"));
+  kind !== "cake" && !(result === "VOID" && (kind === "clock" || kind === "stake-share"));
