@@ -1,11 +1,11 @@
 /**
  * Purpose: the site's kinds since Sprint 44 (QUESTION-FORMATS-SPEC 1.0.2 sections 3.3 and 7.10): `KIND_OF` names every
- *          `ReaderKind`, kinds 9 to 19 by code name, which `kindOf` refuses (no page renders them before their
- *          sprints); kind 6, the retired check-in mirror, still renders as `checkins`, and the creation box opens it no
- *          more: no template, no words, no account check, no refusal of its own. The site's cluster comes from the SDK's
- *          one mapper.
- * Version: 0.2.0 (the fix round: `shownKind` gone; the site's cluster)
- * Sprint:  44 (lane qw)
+ *          `ReaderKind`; kinds 9 and 10 render as `clock` and `stake-share` since Sprint 46 and the creation box offers
+ *          neither; kinds 11 to 19 by code name, which `kindOf` refuses (no page renders them before their sprints);
+ *          kind 6, the retired check-in mirror, still renders as `checkins`, and the creation box opens it no more: no
+ *          template, no words, no account check, no refusal of its own. The site's cluster comes from the SDK's mapper.
+ * Version: 0.3.0 (Sprint 46: kinds 9 and 10 rendered; 0.2.0, the fix round: `shownKind` gone; the site's cluster)
+ * Sprint:  44 (lane qw); 46
  */
 import { describe, expect, test } from "bun:test";
 import { clusterFromName, ReaderKind } from "@brot/sdk/read";
@@ -14,6 +14,7 @@ import { kindOf, KIND_OF } from "../../app/features/campaign-page/proof";
 import { QUESTION_KIND_OF } from "../../app/features/campaign-page/kind-names";
 import { KIND_WORDS, PREVIEW, SLOTS, WHAT } from "../../app/features/open-campaign/copy";
 import { REFUSALS } from "../../app/features/open-campaign/copy-refusals";
+import { openKindOf } from "../../app/features/open-campaign/kind-name";
 import { TEMPLATES } from "../../app/features/open-campaign/kinds";
 import { FEED_CLUSTER } from "../../app/features/open-campaign/reads";
 import { clusterOf } from "../../app/features/admin/ops/roles";
@@ -22,7 +23,7 @@ import { SITE_CLUSTER } from "../../app/lib/config";
 const kinds = Object.values(ReaderKind).filter((k): k is ReaderKind => typeof k === "number");
 
 describe("the site's kinds since Sprint 44", () => {
-  test("KIND_OF names every kind; kindOf renders 0 to 8 and refuses 9 to 19", () => {
+  test("KIND_OF names every kind; kindOf renders 0 to 10 and refuses 11 to 19", () => {
     expect(
       Object.keys(KIND_OF)
         .map(Number)
@@ -39,8 +40,13 @@ describe("the site's kinds since Sprint 44", () => {
       "average",
       "close",
     ]);
-    for (const kind of kinds.filter((k) => k >= 9)) expect(() => kindOf(kind)).toThrow("does not render");
-    expect(Object.keys(QUESTION_KIND_OF)).toHaveLength(11);
+    // Sprint 46: kinds 9 and 10 have their readers and their pages; the creation box offers neither.
+    expect([kindOf(ReaderKind.ClockAtLeast), kindOf(ReaderKind.StakeShareAtLeast)]).toEqual(["clock", "stake-share"]);
+    for (const kind of [ReaderKind.ClockAtLeast, ReaderKind.StakeShareAtLeast])
+      expect(() => openKindOf(kind)).toThrow("the creation box opens no");
+    expect(TEMPLATES.some((t) => t.readerKind === 9 || t.readerKind === 10)).toBe(false);
+    for (const kind of kinds.filter((k) => k >= 11)) expect(() => kindOf(kind)).toThrow("does not render");
+    expect(Object.keys(QUESTION_KIND_OF)).toHaveLength(9);
   });
 
   test("the site's cluster: the SDK's one mapper, devnet when unset; the admin tool and the creation box read it", () => {

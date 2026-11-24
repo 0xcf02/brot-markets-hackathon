@@ -6,8 +6,9 @@
  *          the top bar (search-store.ts). The filters are the page's own state; the saved list is this browser's.
  *          Since 2026-11-12 the cards include the closed campaigns (closed.ts): each is keyed by its id and opening
  *          time, saved by its `saveKey`, and the "Paid" and "Voided" chips say so when their read failed.
- * Version: 0.4.0 (the closed campaigns; 0.3.0, the UI overhaul: the prototype's toolbar and cards; 0.2.0, Sprint 13's unlisting)
- * Sprint:  10 (site: campaign list); 13; the closed campaigns' history
+ * Version: 0.4.1 (Sprint 46's fix round: a kind's chip only with a campaign of it; 0.4.0, the closed campaigns; 0.3.0,
+ *          the UI overhaul: the prototype's toolbar and cards; 0.2.0, Sprint 13's unlisting)
+ * Sprint:  10 (site: campaign list); 13; the closed campaigns' history; 46
  */
 "use client";
 
@@ -37,6 +38,14 @@ const STATE_KEYS = [
 const SORT_KEYS = ["ranking", "pot", "close", "chance"] as const satisfies readonly Sort[];
 const START: Filters = { ...DEFAULT_FILTERS, state: "open" };
 
+/**
+ * Sprint 46's fix round (red team H1, coordinator M1): a kind's chip only for a kind with a campaign in the list (the
+ * chosen one stays), so a kind no campaign has, such as the Clock or a stake share while their switches are off, is
+ * never named on the home page.
+ */
+export const kindChips = (cards: readonly Pick<Card, "kind">[], chosen: string) =>
+  Object.entries(KIND_NAME).filter(([api]) => api === chosen || cards.some((c) => c.kind === api));
+
 type Props = {
   cards: readonly Card[];
   now: bigint;
@@ -52,7 +61,7 @@ export function CampaignList({ cards, now, readings, saved, onToggle, closedFail
   const [filters, setFilters] = useState<Filters>(START);
   const set = (patch: Partial<Filters>) => setFilters((was) => ({ ...was, ...patch }));
   const shown = arrange(cards, { ...filters, query }, saved);
-  const kinds = Object.entries(KIND_NAME);
+  const kinds = kindChips(cards, filters.kind);
   const chip = (pressed: boolean, onClick: () => void, children: React.ReactNode, key: string) => (
     <button key={key} type="button" aria-pressed={pressed} onClick={onClick}>
       {children}

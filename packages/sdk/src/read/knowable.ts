@@ -4,13 +4,17 @@
  *          sponsored account, the supply at the target, the locked liquidity at the target, the measured
  *          epoch started, a DBC curve completed) and the proximity buffer of a price campaign. Mirrors
  *          programs/brot-markets/src/readers/*.rs `outcome_knowable` and instructions/entries/join_rules.rs.
- * Version: 0.1.2 (Sprint 44: kind 6, retired, and kinds 9 to 19, not built, refused as the program refuses them;
- *          0.1.1: the sixth kind's lock: the curve's stage at 1 or later)
- * Sprint:  05 (SDK); 44
+ * Version: 0.1.3 (Sprint 46: kinds 9 and 10, ./knowable-questions.ts; 0.1.2, Sprint 44: kind 6, retired, and kinds
+ *          11 to 19, not built, refused as the program refuses them; 0.1.1: the sixth kind's lock)
+ * Sprint:  05 (SDK); 44; 46
  *
- * An unreadable metric account is a refusal with the reader's error, as at the join.
+ * An unreadable metric account is a refusal with the reader's error, as at the join. Kind 9's epoch target counts on
+ * the cluster's schedule: `epochSchedule` is the EpochSchedule sysvar the program reads, and left out it is read from
+ * the metric account, which for an epoch target is that sysvar itself.
  */
+import type { EpochSchedule } from "./chain/epoch";
 import { readCpmmPool, swapsEnabled } from "./chain/pool-price";
+import { clockLocked } from "./knowable-questions";
 import { refuse } from "./errors";
 import { Direction, PRICE_RULES, ReaderKind } from "./constants";
 import type { Campaign } from "./accounts";
@@ -38,7 +42,12 @@ export function joinPriceReading(campaign: Campaign, metric: FetchedAccount, cha
  * True once the campaign's outcome can no longer change, or is already decided: the join refuses then
  * (`OutcomeKnowable`). The epoch kinds read nothing: the measured epoch has started or not.
  */
-export function outcomeKnowable(campaign: Campaign, metric: FetchedAccount, chain: ChainTime): boolean {
+export function outcomeKnowable(
+  campaign: Campaign,
+  metric: FetchedAccount,
+  chain: ChainTime,
+  epochSchedule?: EpochSchedule,
+): boolean {
   switch (campaign.kind) {
     case ReaderKind.PriceTouch:
       return bandReachesTarget(joinPriceReading(campaign, metric, chain), campaign.direction, campaign.target);
@@ -57,7 +66,12 @@ export function outcomeKnowable(campaign: Campaign, metric: FetchedAccount, chai
     // Catalogue V3: the price that decides is published after the deadline, and entries close before it.
     case ReaderKind.PriceAtClose:
       return false;
-    // Sprint 44: kind 6 is retired (spec section 7.10) and kinds 9 to 19 have no reader yet: the program's join lock
+    // Sprint 46: the Clock at or past the target, or the answer decided by the paces; the stake share at E's start.
+    case ReaderKind.ClockAtLeast:
+      return clockLocked(campaign, metric, chain, epochSchedule);
+    case ReaderKind.StakeShareAtLeast:
+      return chain.epoch >= campaign.epoch;
+    // Sprint 44: kind 6 is retired (spec section 7.10) and kinds 11 to 19 have no reader yet: the program's join lock
     // refuses them (`readers/mod.rs`, `readers/expansion.rs`), so every join of them is refused the same way.
     case ReaderKind.CheckinMirror:
       return refuse("ReaderKindNotOpen");

@@ -2,10 +2,12 @@
  * Purpose: the fee page (BR-32; spec 3.10 of Sprint -1, prototype-lab/campaigns/js/screens/fees.js): what Brot keeps
  *          and what the creator gets, the worked example of P1 §1.2 with every number from the SDK's math
  *          (example.ts), the one-sided pot, the void and its opening fee, the opening's tier split, the refund policy,
- *          and rent and network fees, the Economic Viability Rule's refund included. Drawn on the server; no script
- *          runs here. The example's rates are passed to its words, never written in them.
- * Version: 0.1.4 (Sprint 37b: the USDC line, shown with its switch on; 0.1.3, Sprint 34: the example's rates passed in; 0.1.2, Sprint 19: the opening links the creation box)
- * Sprint:  13 (site: ranking, notices and copy); 19; 34
+ *          and rent and network fees, the Economic Viability Rule's refund included. Drawn on the server, the void's
+ *          words with it (one sentence on its outside causes, P-1's exception in it: FD 2026-11-24); one script runs
+ *          here, the USDC line's (../usdc/usdc-fee-note.tsx), the page's only read of the config. The example's rates
+ *          are passed to its words, never written in them.
+ * Version: 0.1.6 (Sprint 46's fix round: the void's line drawn with the page, no switch read; 0.1.4, Sprint 37b: the USDC line, shown with its switch on; 0.1.3, Sprint 34: the example's rates passed in; 0.1.2, Sprint 19: the opening links the creation box)
+ * Sprint:  13 (site: ranking, notices and copy); 19; 34; 46
  */
 import Link from "next/link";
 import type { ReactNode } from "react";

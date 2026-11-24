@@ -11,7 +11,7 @@
  *          ("Pot in USDC"), since a house campaign's line names no amount (2026-11-11). Since 2026-11-17 the top line
  *          ends with Share (features/campaign-share), unless the team unlisted the campaign (`listed`). Since Sprint 44
  *          a campaign whose source a third party or its operator moves cheaply says who can (./copy-questions.ts).
- * Version: 0.4.1 (Sprint 45: the closed-day flag, drawn once confirmed; 0.4.0, Sprint 44: the manipulable sentence by rule; 0.3.9, 2026-11-17: Share; 0.3.8, Sprint 43: the token's label; 0.3.7, 2026-11-11: the USDC tag; 0.3.6, 2026-11-10: an event theme's
+ * Version: 0.4.2 (Sprint 46: kind 9's rule by what it counts, no creator notice on the Clock; 0.4.1, Sprint 45: the closed-day flag, drawn once confirmed; 0.4.0, Sprint 44: the manipulable sentence by rule; 0.3.9, 2026-11-17: Share; 0.3.8, Sprint 43: the token's label; 0.3.7, 2026-11-11: the USDC tag; 0.3.6, 2026-11-10: an event theme's
  *          accent on the question's last words; 0.3.5, 2026-11-09: the check-in kind's event, day and copy notice;
  *          0.3.4, Sprint 23's scaffold review: the team chip by the creator against the config's team; 0.3.3, the
  *          deadline as a countdown; 0.3.2, the curve's name; 0.3.1, Ronaldo, 2026-10-11: the rule in one line, the
@@ -35,6 +35,7 @@ import { KINDS } from "@/features/campaigns/card-parts";
 import { TokenLabel } from "@/features/tokens/token-label";
 import type { TokenRef } from "@/features/tokens/token-ref";
 import { checkinDayText, checkinEventOf } from "@/features/campaigns/checkin-day";
+import { clockCounts } from "@/features/campaigns/sentence-questions";
 import { CampaignShare } from "@/features/campaign-share/campaign-share";
 import { ClosedDayNote } from "@/features/feed-hours/closed-day-note";
 import { CREATOR_NOTICE, KIND_NAME, PAGE, creatorHasEntry, ruleText } from "./copy";
@@ -92,6 +93,7 @@ export function CampaignHeader({
     deadline: `${utc(c.deadlineAt)} (${local(c.deadlineAt)})`,
     epoch: c.epoch.toString(),
     day: checkins ? (checkinDayText(c.deadlineAt) ?? undefined) : undefined,
+    counts: proof.kind === "clock" ? (clockCounts(c.metricAccount) ?? undefined) : undefined,
   };
   // The line links the transaction that opened the campaign, once its history names it (opening.ts).
   const [opening, setOpening] = useState<string | null>(null);
@@ -162,7 +164,7 @@ export function CampaignHeader({
           opened
         )}
       </p>
-      {proof.kind !== "price" && proof.kind !== "close" ? (
+      {!["price", "close", "clock"].includes(proof.kind) ? (
         <div role="note" className="cp-creator mt-3">
           <TriangleAlert className="size-4" aria-hidden="true" />
           <p>

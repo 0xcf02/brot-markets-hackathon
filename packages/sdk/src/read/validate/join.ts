@@ -3,10 +3,10 @@
  *          campaign, the config, the baker's entry, the metric account and the chain's clock, the first
  *          refusal the program would return, or the return estimate the join will be checked against.
  *          Mirrors programs/brot-markets/src/instructions/entries/join_campaign.rs and join_lock.rs.
- * Version: 0.2.1 (Sprint 28's review: a Turbo asked for at a surcharge of 0 is refused; 0.2.0, Sprint 28: the Turbo,
- *          `turbo_of` in join_rules.rs; 0.1.1, Sprint 26: the estimate counts the added
- *          prizes' pot parts in R, as join_core.rs does)
- * Sprint:  05 (SDK); 26; 28
+ * Version: 0.2.2 (Sprint 46: kinds 9 and 10's lock, the schedule for kind 9's epoch target; 0.2.1, Sprint 28's review:
+ *          a Turbo asked for at a surcharge of 0 is refused; 0.2.0, Sprint 28: the Turbo, `turbo_of` in join_rules.rs;
+ *          0.1.1, Sprint 26: the estimate counts the added prizes' pot parts in R, as join_core.rs does)
+ * Sprint:  05 (SDK); 26; 28; 46
  *
  * Order, as the handler runs it after its slot checks: the metric account is the campaign's; `Open`;
  * before the entry close; the join lock (the reader's errors, `OutcomeKnowable`, then the price buffer);
@@ -21,6 +21,7 @@ import { joinBufferRefuses, joinPriceReading, outcomeKnowable } from "../knowabl
 import { estimateReturnBps } from "../math/payout";
 import { maxBig } from "../math/integers";
 import { turboOf, turboSurcharge } from "../math/turbo";
+import type { EpochSchedule } from "../chain/epoch";
 import type { FetchedAccount } from "../quote";
 import type { ChainTime } from "../rpc";
 
@@ -44,6 +45,11 @@ export type JoinCheckInput = {
    * `maxTurboLamports`.
    */
   turbo?: boolean;
+  /**
+   * Sprint 46, kind 9 on an epoch: the EpochSchedule sysvar the program's lock reads; left out, it is read from the
+   * metric account, which for such a campaign is that sysvar.
+   */
+  epochSchedule?: EpochSchedule;
 };
 
 export type JoinCheck =
@@ -63,7 +69,7 @@ function check(input: JoinCheckInput): Extract<JoinCheck, { ok: true }> {
   if (input.metric.address !== campaign.metricAccount) refuse("MetricAccountMismatch");
   if (campaign.status !== Status.Open) refuse("CampaignNotOpen");
   if (chain.unixTimestamp >= campaign.entriesCloseAt) refuse("EntriesClosed");
-  if (outcomeKnowable(campaign, input.metric, chain)) refuse("OutcomeKnowable");
+  if (outcomeKnowable(campaign, input.metric, chain, input.epochSchedule)) refuse("OutcomeKnowable");
   if (campaign.kind === ReaderKind.PriceTouch) {
     if (joinBufferRefuses(campaign, joinPriceReading(campaign, input.metric, chain))) refuse("JoinBufferRefused");
   }

@@ -7,14 +7,15 @@
  *          effect this build does not have: it names what reads the section (`FORMATS_READ`; since Sprint 45, P-1's
  *          copy of the Pyth-failure switch at the three openings; since Sprint 46, the set flag and the public bits of
  *          kinds 9 and 10 and their sources, at their openings).
- * Version: 0.3.1 (Sprint 46, lane qp's shared commit: the openings of kinds 9 and 10 read the set flag and the public
- *          bits; 0.3.0, Sprint 45: P-1's copy at opening reads the switch; 0.2.0, Sprint 44's fix round: each field said
- *          as the spec defines it; nothing promised that nothing reads)
+ * Version: 0.3.2 (Sprint 46, lane qw: `READS_NOW`'s kinds and sources from the SDK's mirror of the dispatch; 0.3.1,
+ *          Sprint 46, lane qp's shared commit: the openings of kinds 9 and 10 read the set flag and the public bits;
+ *          0.3.0, Sprint 45: P-1's copy at opening reads the switch; 0.2.0, Sprint 44's fix round)
  * Sprint:  44 (lane qw; the diff audit's L-1); 45; 46
  */
 import { Format, ReaderKind, SubjectSource, type FormatsSection } from "../idl/generated/types";
 import { formatBps } from "../read/format";
-import { FORMATS_BOUNDS as B, FORMATS_READ } from "../read/questions-constants";
+import { EXPANSION_READERS } from "../read/formats";
+import { FORMATS_BOUNDS as B, FORMATS_READ, QUESTION_CONSTANTS } from "../read/questions-constants";
 
 const REFUSED = " (outside its bound: the program refuses it, LimitOutOfRange)";
 /** The section's offsets in the instruction's data, the discriminator first (161 bytes in all). */
@@ -33,6 +34,12 @@ function bitsText(mask: number, names: Record<number, string>, known: number): s
   }
   return out.join(", ") || "none";
 }
+
+/**
+ * The fix round (red team I4): kind 9 reads no config at resolution, so its grace is the compiled default
+ * (values/clock/crossing.rs `place_read`, `COUNTER_GRACE_SECS_DEFAULT`), whatever this field holds.
+ */
+const CLOCK_GRACE = `this build's Clock campaigns, kind 9, use the compiled ${QUESTION_CONSTANTS.COUNTER_GRACE_SECS_DEFAULT} s, which this field does not change`;
 
 /** `ReaderKind`'s names by byte; `public_kinds` may hold kinds 9 to 19 only. */
 const KIND_NAMES = ReaderKind as unknown as Record<number, string>;
@@ -56,7 +63,7 @@ export function formatsText(s: FormatsSection, data: Uint8Array): string {
     `public sources (likewise): ${bitsText(s.publicSources, SubjectSource as unknown as Record<number, string>, B.knownSourceBits)}`,
     `the pot fee cap, Brot's fee when someone is right at most ${formatBps(s.feeCapBps)} of the entries, copied by each pot at opening${within(s.feeCapBps, B.feeCapBps.min, B.feeCapBps.max)}`,
     `the grace for price and stamp records ${s.priceGraceSecs} s${within(s.priceGraceSecs, B.priceGraceSecs.min, B.priceGraceSecs.max)}`,
-    `the grace for counter and Clock records ${s.counterGraceSecs} s${within(s.counterGraceSecs, B.counterGraceSecs.min, B.counterGraceSecs.max)}`,
+    `the grace for counter and Clock records ${s.counterGraceSecs} s${within(s.counterGraceSecs, B.counterGraceSecs.min, B.counterGraceSecs.max)} (${CLOCK_GRACE})`,
     `the shortest entry period a Cake accepts ${s.cakeMinEntrySecs} s${within(s.cakeMinEntrySecs, B.cakeMinSecs.min, B.cakeMinSecs.max)} and the shortest measured window ${s.cakeMinWindowSecs} s${within(s.cakeMinWindowSecs, B.cakeMinSecs.min, B.cakeMinSecs.max)}`,
     `the subject floors: ${floors.join(", ")}`,
     `at most ${s.maxSubjects} subjects${within(s.maxSubjects, B.maxSubjects.min, B.maxSubjects.max)} and ${s.maxAnswers} answers${within(s.maxAnswers, B.maxAnswers.min, B.maxAnswers.max)}`,
@@ -64,10 +71,19 @@ export function formatsText(s: FormatsSection, data: Uint8Array): string {
   ].join("; ");
 }
 
-/** What reads the section in this build (`FORMATS_READ`): since Sprint 45, P-1's copy at opening; since Sprint 46, the
- * openings of kinds 9 and 10 (`readers/expansion.rs`, `formats_for_opening`). */
-const READS_NOW =
-  "stored in the config; of it, this build reads the Pyth-failure switch, which the three openings copy into each price campaign (kinds 0 and 8) opened after it, while a campaign opened before keeps what it holds; whether the section is set, which every opening of kinds 9 and 10 needs; and the public bits of kinds 9 and 10 and of their sources (Clock, VoteStake), which a paid or credit opening of them needs while the house opens them without; the pots and the Cakes, which read the rest, come with later sprints";
+/** The expansion's kinds with a reader and their sources, from the SDK's mirror of the dispatch (read/formats.ts, held
+ * to `has_reader` and `source_of` by tests/sdk/contract-clock-stake.test.ts). */
+const READERS = Object.entries(EXPANSION_READERS).map(([kind, source]) => ({ kind, source: source as SubjectSource }));
+const both = (items: string[]) =>
+  items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
+const KINDS_READ = both(READERS.map((r) => r.kind));
+const SOURCES_READ = READERS.map((r) => SubjectSource[r.source]).join(", ");
+
+/**
+ * [PROP] What reads the section in this build (`FORMATS_READ`): since Sprint 45, P-1's copy at opening; since Sprint 46,
+ * the openings of the kinds with a reader (`readers/expansion.rs`, `formats_for_opening`): today kinds 9 and 10.
+ */
+const READS_NOW = `stored in the config; of it, this build reads the Pyth-failure switch, which the three openings copy into each price campaign (kinds 0 and 8) opened after it, while a campaign opened before keeps what it holds; whether the section is set, which every opening of kinds ${KINDS_READ} needs; and the public bits of kinds ${KINDS_READ} and of their sources (${SOURCES_READ}), which a paid or credit opening of them needs while the house opens them without; the pots and the Cakes, which read the rest, come with later sprints`;
 const NOTHING_READS = "stored in the config, and no instruction of this build reads it yet";
 
 /** The whole line for the instruction (the devnet build's only; read/clusters.ts). */

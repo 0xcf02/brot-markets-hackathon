@@ -1,11 +1,13 @@
 /**
  * Purpose: the question key of V5-PROGRAM-SPEC section 5.9, as the program computes it
  *          (programs/brot-markets/src/math/question.rs): `sha256(kind, direction, metric_account, target,
- *          deadline − deadline mod grid, epoch, currency)`, the seed of the campaign's `QuestionMarker`; for the two
- *          epoch kinds (StakePoolTvlAtLeast, StakeAtLeast) `sha256(kind, direction, metric_account, target, epoch,
- *          currency)`, without the deadline (Ronaldo, 2026-10-25, the audit's F-2; spec 1.0.2 section 5.9).
- * Version: 0.0.2 (Sprint 24's review: the epoch kinds' key leaves out the deadline)
- * Sprint:  24 (one campaign per question)
+ *          deadline − deadline mod grid, epoch, currency)`, the seed of the campaign's `QuestionMarker`; for the epoch
+ *          kinds (StakePoolTvlAtLeast, StakeAtLeast and, on the devnet build, StakeShareAtLeast) `sha256(kind,
+ *          direction, metric_account, target, epoch, currency)`, without the deadline (a founder decision, 2026-10-25,
+ *          the audit's F-2; V5 spec 1.0.2 section 5.9; QUESTION-FORMATS-SPEC 1.0.2 section 5.3 for kind 10).
+ * Version: 0.0.3 (Sprint 46: kind 10 is measured by its epoch, `measured_by_epoch`; 0.0.2, Sprint 24's review: the
+ *          epoch kinds' key leaves out the deadline)
+ * Sprint:  24 (one campaign per question); 46
  *
  * The bytes, in order [PROP: the specification names the fields, not their encoding]: the kind, the direction and the
  * currency as their enum bytes, the metric account's 32 bytes, the target as i128 little-endian, the deadline on the
@@ -57,12 +59,23 @@ const byte = (value: number, what: string) => {
   return Uint8Array.of(value);
 };
 
-/** The two kinds read in a named epoch (`ReaderKind::measured_by_epoch`): their key leaves out the deadline. */
-const EPOCH_KINDS: readonly number[] = [ReaderKind.StakePoolTvlAtLeast, ReaderKind.StakeAtLeast];
+/**
+ * The kinds read in a named epoch (`ReaderKind::measured_by_epoch`): they take an `epoch` argument, their entries lock
+ * when it starts, and their key leaves out the deadline. Today's two, and kind 10 (the devnet build's, a gated early
+ * return in state/enums/kind.rs: the mainnet build has no kind 10, refused at row 1 first).
+ */
+const EPOCH_KINDS: readonly number[] = [
+  ReaderKind.StakePoolTvlAtLeast,
+  ReaderKind.StakeAtLeast,
+  ReaderKind.StakeShareAtLeast,
+];
+
+/** `ReaderKind::measured_by_epoch`. */
+export const measuredByEpoch = (kind: number): boolean => EPOCH_KINDS.includes(kind);
 
 /** The question key: 32 bytes, the marker's seed. */
 export function questionKey(question: Question, gridSecs: number): Uint8Array {
-  const byEpoch = EPOCH_KINDS.includes(question.kind);
+  const byEpoch = measuredByEpoch(question.kind);
   const deadline = byEpoch ? [] : [littleEndian(deadlineOnGrid(question.deadlineAt, gridSecs), 8)];
   const parts = [
     byte(question.kind, "kind"),

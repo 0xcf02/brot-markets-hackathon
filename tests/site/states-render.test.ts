@@ -4,9 +4,9 @@
  *          through the recording RPC, and the state panel and the wallet's payout panel are rendered with the site's
  *          React on the server. The words are copy-states.ts; the amounts are the SDK's mirror of the program.
  *          Filter: `bun test tests/ -t "every public state renders"`.
- * Version: 0.1.3 (Sprint 44: an unconfirmed void reason says "Voided"; 0.1.2, Sprint 34's review: the review rule in
- *          the campaign's own window; 0.1.1, Sprint 34: the split and the one-sided refund in the campaign's own rates)
- * Sprint:  12 (site: my entries and campaign states); 34; 44
+ * Version: 0.1.4 (Sprint 46: `ExponentChanged`'s case moved to ./void-words.test.ts; 0.1.3, Sprint 44; 0.1.2, Sprint
+ *          34's review: the review rule in the campaign's own window; 0.1.1, Sprint 34: the campaign's own rates)
+ * Sprint:  12 (site: my entries and campaign states); 34; 44; 46
  *
  * The components are imported by a computed path, so the tests' typecheck does not follow them into the site's TSX
  * (the site typechecks them with its own configuration).
@@ -17,7 +17,6 @@ import { createSolanaRpc, type Address } from "@solana/kit";
 import { entryOwed, Origin, VoidReason } from "@brot/sdk/read";
 
 import { exactSol, REPORT, STATES, VOID_REASON, WAITING } from "../../app/features/campaign-page/copy-states";
-import { EXPONENT_CHANGED } from "../../app/features/campaign-page/copy-questions";
 import { stateChip } from "../../app/features/campaign-page/format";
 import { loadCampaignPage, type PageData } from "../../app/features/campaign-page/load";
 import { chipOf } from "../../app/features/campaigns/state-line";
@@ -155,13 +154,7 @@ describe("every public state renders", () => {
     const cancelled = text(panel(await pageIn("void-empty", cancel)));
     expect(cancelled).toContain(STATES.feeKeptCancel);
     expect(cancelled).not.toContain(STATES.feeRefunded);
-    // Sprint 44: `ExponentChanged`'s sentence is a proposal (copy-questions.ts); until the founders confirm it the
-    // page says "Voided" and the refund lines, and nothing new.
-    expect([EXPONENT_CHANGED.confirmed, VOID_REASON[VoidReason.ExponentChanged]]).toEqual([false, null]);
-    const exponent = text(panel(await pageIn("void-stale", { void_reason: VoidReason.ExponentChanged })));
-    expect(exponent).toContain(STATES.void);
-    expect(exponent).not.toContain(EXPONENT_CHANGED.en);
-    expect(exponent).not.toContain("price feed stopped updating");
+    // Since Sprint 46, `ExponentChanged`'s void and the house-failure refund line: ./void-words.test.ts.
   });
 
   test("a house campaign's split names Brot's house share, never a creator's (Sprint 36, s36f1)", async () => {

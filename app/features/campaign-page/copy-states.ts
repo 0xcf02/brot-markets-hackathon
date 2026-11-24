@@ -8,11 +8,11 @@
  *          says "Waiting for payout" and promises no time.
  *          Every rate is the campaign's own (`creatorShareBps`, `oneSidedFeeBps`), passed in (Sprint 34). Since Sprint 36
  *          (lane s36f1): a house campaign's share is said as Brot's, and a no-entry void's opening fee follows its cause.
- * Version: 0.3.4 (Sprint 44's fix round: `ExponentChanged`, a proposal, null until confirmed; 0.3.3, Sprint 44: from
- *          ./copy-questions.ts; 0.3.2, 2026-11-17: reports go to #report-campaign on Discord; 0.3.1, Sprint 43: the
- *          pool-price kind's two void reasons; 0.3.0, Sprint 36: the house share, the no-entry void; 0.2.1, Sprint 34's
- *          review: the review window)
- * Sprint:  12 (site: my entries and campaign states); 34; 36; 43; 44
+ * Version: 0.3.5 (Sprint 46's fix round, FD 2026-11-24: the house-failure refund line, the team's house-failure void and
+ *          a quiet pool name no cause; 0.3.4, Sprint 44's
+ *          fix round: `ExponentChanged`, null until confirmed; 0.3.3, Sprint 44: from ./copy-questions.ts; 0.3.2,
+ *          2026-11-17: reports go to #report-campaign on Discord; 0.3.1, Sprint 43: the pool-price kind's two reasons)
+ * Sprint:  12 (site: my entries and campaign states); 34; 36; 43; 44; 46
  */
 import { VoidReason } from "@brot/sdk/read";
 
@@ -50,18 +50,19 @@ export const VOID_REASON: Record<VoidReason, string | null> = {
   [VoidReason.UnreadableAccount]: "The account this campaign reads could no longer be read.",
   [VoidReason.StaleFeed]:
     "The price feed stopped updating before the deadline, so the result can't be proven either way. Every entry is refunded rather than the campaign resolving NO.",
-  [VoidReason.TeamHouseFailure]: "The team recorded this void in review: the cause was Brot's.",
+  // [FD 2026-11-24, wording by the orchestrator] No cause named; the money rule is unchanged (a house failure).
+  [VoidReason.TeamHouseFailure]: "The team recorded this void in review.",
   [VoidReason.TeamOutsideCause]: "The team recorded this void in review: the cause was outside Brot.",
   // V5 (Sprint 25): recorded only by the creator's cancel, which no campaign can reach yet.
   [VoidReason.CreatorCancelled]: "The creator cancelled this campaign before its first entry.",
   // Sprint 43: the pool-price reader's two silences, recorded by the program alone.
+  // [FD 2026-11-24, wording by the orchestrator] No cause named; still a house failure.
   [VoidReason.PoolTooQuiet]:
-    "The pool went longer than the campaign allows without a swap during the measured window, so its average could not be measured. Brot's own swaps should have prevented that, so the cause was Brot's.",
+    "The pool went longer than the campaign allows without a swap during the measured window, so its average could not be measured.",
   [VoidReason.PoolSwapsDisabled]:
     "The pool's swaps were switched off during the measured window, so its average could not be measured. The cause was outside Brot.",
   // Sprint 44 (QUESTION-FORMATS-SPEC section 3.4): only the devnet build's pots and kind 19 record it, a house failure.
-  // A proposal [PROP] for the founders: the specification words none (./copy-questions.ts, with its Portuguese);
-  // shown only once confirmed.
+  // Confirmed without naming a cause [FD 2026-11-24] (./copy-questions.ts, with its Portuguese), shown since.
   [VoidReason.ExponentChanged]: EXPONENT_CHANGED.confirmed ? EXPONENT_CHANGED.en : null,
 };
 
@@ -116,7 +117,8 @@ export const STATES = {
   void: "Voided",
   refunded:
     "Every entry gets its full amount back, with no fee. What a voucher paid goes back to Brot's fee vault, not to the baker.",
-  feeRefunded: "The opening fee goes back too, because the cause was Brot's.",
+  /** [FD 2026-11-24] On every house-failure void, today's campaigns included: no cause named. */
+  feeRefunded: "The opening fee goes back too.",
   feeKept: "Brot keeps the opening fee, because the cause was outside Brot.",
   /** A creator's cancel keeps the opening fee for Brot (spec §5.10); a no-entry void follows its cause (F-02). */
   feeKeptCancel: "Brot keeps the opening fee, because the creator cancelled.",

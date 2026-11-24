@@ -9,7 +9,7 @@
  *          A closed campaign's card (2026-11-12) has no live line and links its own opening. Since 2026-11-13 (Ronaldo)
  *          the pot starts with its coin's logo (SOL or USDC) and the token the question is about marks the card, faint
  *          (card-mark.tsx).
- * Version: 0.3.4 (the pot's coin and the token's mark; 0.3.3, closed cards; 0.3.2, Sprint 43: the token's label; 0.3.1, the estimate under each side's button; 0.3.0, the UI overhaul)
+ * Version: 0.3.5 (Sprint 46: no creator chip on a Clock campaign; 0.3.4, the pot's coin and the token's mark; 0.3.3, closed cards; 0.3.2, Sprint 43: the token's label; 0.3.1, the estimate under each side's button; 0.3.0, the UI overhaul)
  * Sprint:  10 (site: campaign list); 12; 13; the sixth kind's site; 43
  */
 import Link from "next/link";
@@ -132,7 +132,7 @@ export function CampaignCard(props: {
         sponsor={Number(card.sponsorLamports ?? 0n)}
       />
       {open ? <Sides card={card} /> : <Status card={card} />}
-      {card.kind !== "PriceTouch" ? (
+      {card.kind !== "PriceTouch" && card.kind !== "ClockAtLeast" ? (
         <span className="chip card-creator" title={CREATOR_NOTICE}>
           <AlertTriangle className="size-3" aria-hidden="true" />
           Creator may control the result

@@ -2,11 +2,12 @@
  * Purpose: what a campaign reads, in words, for the summary of an opening and of anything that names a campaign the
  *          screen read: each kind's question from its bytes, a price target scaled by the feed's exponent when it is
  *          known, Sprint 43's pool-price target in its own Q32.32 units. Moved out of ./summary-brot.ts.
- * Version: 0.0.3 (Sprint 44: kind 6 worded as retired; 0.0.2, catalogue V3: the closing-price kind's words; 0.0.1,
- *          Sprint 43: moved here, with the pool-price kind's)
- * Sprint:  05 (SDK); the sixth kind; the check-in mirror; 43 (the pool-price kind); 44
+ * Version: 0.0.4 (Sprint 46: kinds 9 and 10's words, a Clock target by its sysvar, a share in bps; 0.0.3, Sprint 44:
+ *          kind 6 worded as retired; 0.0.2, catalogue V3: the closing-price kind's words; 0.0.1, Sprint 43: moved here)
+ * Sprint:  05 (SDK); the sixth kind; the check-in mirror; 43 (the pool-price kind); 44; 46
  */
 import { bytesToHex, type Bytes } from "../read/bytes";
+import { sysvarAt } from "../read/chain/clock";
 import { Direction, ReaderKind } from "../read/constants";
 import { feedSymbol } from "../read/feeds";
 import { formatScaled, formatSol } from "../read/format";
@@ -28,6 +29,15 @@ export function what(t: Target, metric: string, exponent: number | undefined): s
   }
   if (t.kind === ReaderKind.PriceAtClose) {
     return `PriceAtClose: YES if Pyth's first price of ${feedWords(t)}, published at or after the deadline, is ${side} ${targetWords(t, exponent)}`;
+  }
+  // Sprint 46: the metric account names what the Clock counts; the share is in bps of the cluster's stake.
+  if (t.kind === ReaderKind.ClockAtLeast) {
+    const on = sysvarAt(metric);
+    const what = on === "Clock" ? `slot ${t.target}` : on === "EpochSchedule" ? `the start of epoch ${t.target}` : null;
+    if (what) return `ClockAtLeast: YES if the cluster's Clock reaches ${what} by the deadline (${metric})`;
+  }
+  if (t.kind === ReaderKind.StakeShareAtLeast) {
+    return `StakeShareAtLeast of vote account ${metric}: YES if its share of the cluster's stake in epoch ${t.epoch} is at least ${t.target} bps`;
   }
   if (t.kind !== ReaderKind.PriceTouch) {
     const epoch =
