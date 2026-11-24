@@ -14,12 +14,15 @@
  *          file wins; 32 characters at least) is the value Cloudflare sets as `x-brot-tunnel`: with it, a Crumbs
  *          request without that header is refused, so a local process cannot pose as a visitor. Since Sprint 43, the
  *          icon service the icons route forwards to (`API_ICONS_URL`): loopback only, `off` (the default) to answer 503.
- * Version: 0.8.0 (Sprint 43: the icon service's URL; 0.7.0, the review round: the tunnel secret; 0.6.0, Sprint 34: the ledger's URL, the Cloudflare switch;
- *          0.5.0, the indexer's URL; 0.4.0, the entries switch; 0.3.1, 2b: no CoinGecko settings)
- * Sprint:  08 (indexer and API, hackathon MVP); 34; 43
+ *          Since Sprint 46, the program build read (`build`, from API_CLUSTER through the SDK's `clusterFromName`).
+ * Version: 0.9.0 (Sprint 46: the build; 0.8.0, Sprint 43: the icon service's URL; 0.7.0, the review round: the tunnel
+ *          secret; 0.6.0, Sprint 34: the ledger's URL, the Cloudflare switch; 0.5.0, the indexer's URL; 0.4.0, the
+ *          entries switch; 0.3.1, 2b: no CoinGecko settings)
+ * Sprint:  08 (indexer and API, hackathon MVP); 34; 43; 46
  */
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { clusterFromName, type Cluster } from "@brot/sdk/read";
 
 export type ApiConfig = {
   rpcUrl: string;
@@ -28,6 +31,11 @@ export type ApiConfig = {
   refreshMs: number;
   corsOrigin: string;
   cluster: "devnet" | "local";
+  /**
+   * Sprint 46: the program build the API reads, by the SDK's one mapper (`clusterFromName`): devnet's for both names,
+   * since a local cluster runs the default build (`bun run build:program`) [PROP]; its events are the ones kept.
+   */
+  build: Cluster;
   /** At most this many program transactions read per refresh for the leaderboard (Sprint 13). */
   historyPerRefresh: number;
   /** The file listing wallets left out of the leaderboard at their owner's request, outside the repository. */
@@ -77,6 +85,7 @@ export function loadApiConfig(
     refreshMs: positive(env.API_REFRESH_MS, 15_000, "API_REFRESH_MS"),
     corsOrigin: env.API_CORS_ORIGIN?.trim() || "*",
     cluster: cluster(env.API_CLUSTER),
+    build: clusterFromName(cluster(env.API_CLUSTER) === "local" ? undefined : cluster(env.API_CLUSTER)),
     historyPerRefresh: positive(env.API_HISTORY_PER_REFRESH, 200, "API_HISTORY_PER_REFRESH"),
     hiddenFile: env.API_LEADERBOARD_HIDDEN?.trim() || null,
     historyRpcUrl: url(env.API_HISTORY_RPC_URL, "API_HISTORY_RPC_URL"),

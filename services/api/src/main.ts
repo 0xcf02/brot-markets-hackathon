@@ -11,13 +11,17 @@
  *          API_KEYS_SECRET_FILE, joins prepared through API_RPC_URL; on, it refuses to start without its settings
  *          (keyed/config.ts); the start line says `keys` true or false. Since Sprint 43, token pictures go to the icon
  *          service at API_ICONS_URL (icons-proxy.ts), each request with the same kind of salted client key.
- * Version: 0.9.0 (Sprint 43: the icons route; 0.8.1, Sprint 38's fix round: the keyed settings; 0.8.0, the keyed API)
- * Sprint:  08 (indexer and API, hackathon MVP); 13; 31; 34; 38; 43
+ *          Since Sprint 46, an event the build does not know is skipped by the history and alerted (`unknown_event`).
+ * Version: 0.10.0 (Sprint 46: unknown events; 0.9.0, Sprint 43: the icons route; 0.8.1, Sprint 38's fix round: the
+ *          keyed settings; 0.8.0, the keyed API)
+ * Sprint:  08 (indexer and API, hackathon MVP); 13; 31; 34; 38; 43; 46
  *
  * Run: API_RPC_URL=... bun services/api/src/main.ts
  */
 import { rpcFor } from "@brot/sdk/read";
 
+import { createAlerter } from "../../keeper/src/alert";
+import { unknownDetail, unknownKey } from "../../keeper/src/unknown-events";
 import { loadApiConfig } from "./config";
 import { createCrumbsProxy } from "./crumbs-proxy";
 import { createHidden } from "./hidden";
@@ -42,9 +46,14 @@ const keyed = loadKeyedConfig(config);
 const rpc = rpcFor(config.rpcUrl);
 const store = createStore(rpc);
 const labels = createTeamLabels(config.indexerUrl);
+// Sprint 46: the keeper's alerter (as the ledger's), for an event the API's build does not know: skipped, alerted once
+// per kind of it in a window, and the history goes on.
+const alerter = createAlerter();
 // The history can read through its own RPC (API_HISTORY_RPC_URL), so its bursts never spend the snapshot's rate limit.
 const history = createHistory(config.historyRpcUrl ? rpcFor(config.historyRpcUrl) : rpc, {
   perRefresh: config.historyPerRefresh,
+  cluster: config.build,
+  onUnknown: (u) => void alerter.alert("unknown_event", unknownKey(u), unknownDetail(u, config.build)),
 });
 const hidden = createHidden(config.hiddenFile);
 const names = await createNames(config.namesFile);

@@ -13,6 +13,16 @@ counted by the ledger (`services/ledger/src/keys/`, `LEDGER_KEYS_ENABLED`) throu
 the API fails closed when the ledger cannot say. The keyless routes below do not change. Reference: `docs/api/`;
 operations: `deploy/vps/runbooks/api-keys.md`; the limits' measurement: `bench/keyed-load.ts`.
 
+## The question expansion (Sprint 46, lane qs)
+
+QUESTION-FORMATS-SPEC 1.0.2 sections 9, 15 and 18. The leaderboard's history keeps only the events of the build it reads
+(`API_CLUSTER` through the SDK's `clusterFromName`: devnet's for both of its names, since a local cluster runs the
+default build [PROP]); any other event of the program is skipped and raises `unknown_event` through the keeper's alerter
+(`deploy/vps/runbooks/unknown-event.md`), and the history goes on. A known event whose enum value no variant names never
+reaches the board (its transaction is skipped after its tries). The snapshot decodes kinds 9 and 10 by name and never
+lists an account whose enum byte no variant names. No campaign's JSON carries `observed` (a kind 9 tie stores the
+Clock's slot there): `tests/questions-dto.test.ts` holds it, with every captured devnet campaign decoded byte for byte.
+
 ## USDC (Sprint 37, behind the switch)
 
 A campaign's `currency` (`Sol` or `Usdc`, from its account, since Sprint 31) says what its amounts count: lamports, or
