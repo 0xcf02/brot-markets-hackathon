@@ -92,13 +92,16 @@ delay a kind 0 YES proof or the Clock duties' plan. A run starts no new Cake or 
   runs its permissionless update when nobody has 1,000 slots in, for a pool of at most 16 validators; in E0 and E1 the
   value is recorded once the update ran. Every failed update alerts with the transaction's own error.
 - **Resolution**: once the program would decide the Cake, `cake_resolve` and `resolve_campaign` in one transaction.
+  Every Cake instruction is the SDK's builder (`buildCakeRecord`, `buildCakeResolve`, `buildCakeRelease`,
+  `buildResolveCampaign`, `buildRereadCampaign` with its extra proofs) since Sprint 48 (`src/cake-ix.ts`).
 - **Stage 1** (`src/contest.ts`, `src/stage1-proofs.ts`): kind 19 contests go last, each in its own try with a
   back-off; the proofs come from the keeper's posted accounts, then from the Cake's own record transactions (any
   poster's), then a new posting; without every proof the re-read goes with none (stage 2) and the team is told once.
 - **The hourly scan** (`src/cake-scan.ts`): only while a kind 19 campaign is in view, or once after a start with bit 19
   on: at most 3 unheld Cakes released a scan, oldest first; the keeper's posted price accounts reclaimed once no open,
   reviewed or contested Cake needs them (none in an hour when a Cake does not decode); its stranded VAAs closed.
-- **The standby's second read** (`src/second-check-cake.ts`): a kind 19 campaign against its Cake, final either way.
+- **The standby's second read** (`src/second-check.ts`, since Sprint 48 the SDK's `recheck` arm): a kind 19 campaign
+  against its Cake, a match or a mismatch; a signer's void, which nothing read, is final.
 - **Alerts**: `cake_grace_ending` (early, ending, spent), `cake_backstop_near`, `cake_feed_unfetchable` (per Cake and
   moment; `config` for a refused setting), `cake_pool_update_failed`. Runbooks in `deploy/vps/runbooks/`.
 - **Setting**: `KEEPER_HERMES_API_KEY_FILE` only (a credential file: the bare key or Pyth's `Authorization: Bearer`

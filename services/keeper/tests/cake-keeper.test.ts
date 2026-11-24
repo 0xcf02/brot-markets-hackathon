@@ -8,12 +8,17 @@
  *          Cake and moment, and past the grace the Cake voids `MissedWindow`; 55 (two devnet pools) has its pools' values
  *          recorded in E0 and E1 once their updates ran, then resolves. Two Cakes due at one moment share one posting
  *          (the fix round, red team M3). The prefilter simulates no open Cake. Pyth's posting is the one stand-in.
+ *          A pool at zero supply at E1 is recorded (zero) and resolved like any other: the keeper holds no rule of
+ *          its own on it, and the campaign records what the Cake decided, whichever way the program rules (decision
+ *          18, reversed by lane qp in Sprint 48: a −100% change that decides; before it, `UnreadableAccount`).
  *          Needs the SBF build (the devnet one).
- * Version: 0.2.0 (the fix round: the shared harness, the moment shared by two Cakes, the alert per Cake and moment)
- * Sprint:  47 (lane qs)
+ * Version: 0.3.0 (Sprint 48: a pool at zero supply; 0.2.0, the fix round: the shared harness, the moment shared by
+ *          two Cakes, the alert per Cake and moment)
+ * Sprint:  47 (lane qs); 48
  */
 import { describe, expect, test } from "bun:test";
 import type { Address } from "@solana/kit";
+import { cakeAgrees, decodeCampaign, fetchRaw, viewCake } from "@brot/sdk/read";
 
 import { readCampaign } from "../../../tests/brot/flows";
 import * as P from "../../../tests/brot/program";
@@ -120,7 +125,13 @@ describe("the keeper's Cake duties and the program agree", () => {
     const aFirst = Buffer.compare(Buffer.from(addressBytes(POOL_A.at)), Buffer.from(addressBytes(POOL_B.at))) < 0;
     const [first, second] = aFirst ? [POOL_A, POOL_B] : [POOL_B, POOL_A];
     const subjects = [first, second].map((p, group) => ({ source: Source.StakePoolYield, group, pool: p.at }));
-    const ask = { format: Format.Duel, subjects, deadlineAt: onGrid(T + 650_000n), epochStart: E + 1n, epochEnd: E + 3n };
+    const ask = {
+      format: Format.Duel,
+      subjects,
+      deadlineAt: onGrid(T + 650_000n),
+      epochStart: E + 1n,
+      epochEnd: E + 3n,
+    };
     const o = await openCake(w, { ...ask, orderDesc: 0 });
     expectOk(o.sent);
     const k = await cakeKeeperOn(w);
@@ -135,5 +146,39 @@ describe("the keeper's Cake duties and the program agree", () => {
     expect((await k.cycle()).report.recorded).toBe(2);
     expect((await k.cycle()).report.resolved).toBe(1);
     expect(readCampaign(w, o.campaign).outcome).toBe(P.Outcome.Yes);
+  });
+
+  test("a pool at zero supply at E1: recorded and resolved; the campaign records what the Cake decided", async () => {
+    const w = await cakeWorld();
+    const T = now(w.client) - 40_000n;
+    const [A, B] = [capturedTotals(POOL_A), capturedTotals(POOL_B)];
+    clockInEpoch(w, E, 100_000n, T);
+    setPool(w, POOL_A, E, A.total, A.supply);
+    setPool(w, POOL_B, E, B.total, B.supply);
+    const aFirst = Buffer.compare(Buffer.from(addressBytes(POOL_A.at)), Buffer.from(addressBytes(POOL_B.at))) < 0;
+    const order = aFirst ? [POOL_A, POOL_B] : [POOL_B, POOL_A];
+    const subjects = order.map((p, group) => ({ source: Source.StakePoolYield, group, pool: p.at }));
+    const ask = {
+      format: Format.Duel,
+      subjects,
+      deadlineAt: onGrid(T + 650_000n),
+      epochStart: E + 1n,
+      epochEnd: E + 3n,
+    };
+    const o = await openCake(w, { ...ask, orderDesc: 0 });
+    expectOk(o.sent);
+    const k = await cakeKeeperOn(w);
+    for (const epoch of [E + 1n, E + 3n]) {
+      clockInEpoch(w, epoch, 10n, T);
+      // Group 0's last holder withdrew every token by E1: a dust total over no supply (lane qp's RT2).
+      const [total, supply] = epoch === E + 3n ? [2_282_880n, 0n] : [capturedTotals(order[0]!).total, null];
+      setPool(w, order[0]!, epoch, total, supply ?? capturedTotals(order[0]!).supply);
+      setPool(w, order[1]!, epoch, capturedTotals(order[1]!).total, capturedTotals(order[1]!).supply);
+      expect((await k.cycle()).report.recorded).toBe(2);
+    }
+    expect((await k.cycle()).report.resolved).toBe(1);
+    const cake = viewCake((await fetchRaw(k.chain.rpc, o.cake))!);
+    const campaign = decodeCampaign((await fetchRaw(k.chain.rpc, o.campaign))!);
+    expect([cake.state === CakeState.Open, cakeAgrees(campaign, cake)]).toEqual([false, true]);
   });
 });

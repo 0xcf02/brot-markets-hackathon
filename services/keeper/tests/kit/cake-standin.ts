@@ -4,10 +4,14 @@
  *          that writes each missing feed's K8 proof at a new address (as anyone can post one, `postPrice`), `gap`
  *          seconds after the moment, and keeps it in the store; a dry run posts nothing. Every other part, the keeper's
  *          own `cake_record` included, runs as on the cluster; tests/pyth-post.test.ts holds the real posting to a
- *          devnet poster's bytes. `hold` makes it wait (a hanging service) until the test releases it.
- * Version: 0.2.0 (the fix round: the moment's posting, the hold)
- * Sprint:  47 (lane qs)
+ *          devnet poster's bytes. `hold` makes it wait (a hanging service) until the test releases it. `own` writes
+ *          the keeper as each posted account's write authority, as its own `post_update` does, so stage 1 finds its
+ *          proofs among the keeper's posted accounts (Sprint 48).
+ * Version: 0.3.0 (Sprint 48: `own`; 0.2.0, the fix round: the moment's posting, the hold)
+ * Sprint:  47 (lane qs); 48
  */
+import { getAddressEncoder, type Address } from "@solana/kit";
+
 import { FEEDS } from "../../../../tests/brot/questions-cake-kit";
 import { postPrice } from "../../../../tests/brot/questions-cake-flow";
 import type { World } from "../../../../tests/brot/setup";
@@ -19,10 +23,25 @@ const FIXTURE: Record<string, string> = {
   [FEEDS.ETH.id]: "pyth-eth-usd-devnet",
 };
 
+/** The posted account at `at` with `writer` as its write authority (PriceUpdateV2: bytes 8 to 40). */
+function ownedBy(w: World, at: Address, writer: Address) {
+  const account = w.client.svm.getAccount(at);
+  if (!account.exists) throw new Error(`no posted account at ${at}`);
+  const data = new Uint8Array(account.data);
+  data.set(getAddressEncoder().encode(writer), 8);
+  w.client.svm.setAccount({ ...account, address: at, data, space: BigInt(data.length) } as never);
+}
+
 /** The stand-in, each moment it was asked for with its feeds, and the release of a hold. */
 export function standInPoster(
   w: World,
-  o: { gap?: bigint; prices?: Record<string, [bigint, bigint]>; what?: (at: bigint) => 0 | 1; hold?: boolean } = {},
+  o: {
+    gap?: bigint;
+    prices?: Record<string, [bigint, bigint]>;
+    what?: (at: bigint) => 0 | 1;
+    hold?: boolean;
+    own?: boolean;
+  } = {},
 ) {
   const asked: { at: bigint; feeds: string[] }[] = [];
   let release: () => void = () => {};
@@ -36,10 +55,9 @@ export function standInPoster(
       const fixture = FIXTURE[feed]!;
       const what = o.what?.(at) ?? 0;
       const price = o.prices?.[fixture]?.[what] ?? 100n * E8;
-      store.proofs.set(
-        proofKey(feed, at),
-        await postPrice(w, fixture, { price, publishTime: at + (o.gap ?? 2n), prev: at - 1n }),
-      );
+      const posted = await postPrice(w, fixture, { price, publishTime: at + (o.gap ?? 2n), prev: at - 1n });
+      if (o.own) ownedBy(w, posted, deps.landing.payer.address);
+      store.proofs.set(proofKey(feed, at), posted);
     }
     return { unproven: [], failed: null, wouldSend: false };
   };

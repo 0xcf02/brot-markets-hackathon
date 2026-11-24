@@ -1,37 +1,54 @@
 /**
- * Purpose: the Cake's three instructions the keeper sends (QUESTION-FORMATS-SPEC 1.0.3 sections 4.1 and 5.1), built
- *          from the interface the program lists (`instructions/interface.rs`, the Shank IDL): `cake_record` (60) with
- *          its proofs or pools after the four slots, `cake_resolve` (61) with no radius, `cake_release` (54) with the
- *          Cake's stored payer; and kind 19's `resolve_campaign` and `reread_campaign` with the Cake as the metric
- *          account, the re-read carrying up to four price proofs after its six slots (section 7.8).
- * Version: 0.1.0
- * Sprint:  47 (lane qs: the Cake and kind 19)
+ * Purpose: the Cake's instructions the keeper sends (QUESTION-FORMATS-SPEC 1.0.4 sections 4.1, 5.1 and 7.8), built by
+ *          the SDK's builders (`buildCakeRecord`, `buildCakeResolve`, `buildCakeRelease`, `buildResolveCampaign`,
+ *          `buildRereadCampaign` with kind 19's extra proofs): `cake_record` (60) with its proofs or pools after the
+ *          four slots, `cake_resolve` (61) with no radius, `cake_release` (54) with the Cake's stored payer; and kind
+ *          19's `resolve_campaign` and `reread_campaign` with the Cake as the metric account, the re-read carrying up
+ *          to four extra price proofs after its six slots (section 7.8).
+ * Version: 0.2.1 (Sprint 48's fix round: `what` mapped exhaustively; 0.2.0, Sprint 48: the SDK's builders; 0.1.0)
+ * Sprint:  47 (lane qs: the Cake and kind 19); 48 (lane qs)
  *
- * The SDK's transaction half has no Cake builder yet (lane qw's open item), so these are written here and held byte
- * for byte to the Codama client in tests/cake-ix.test.ts. `cake_record` and `cake_resolve` take the owner slot
- * writable and apart from the Cake, as the interface lists it; `at` is zero (this build takes no other).
+ * The keeper's duties keep naming a Cake by its address and its owner, a record by `what` (0 the baseline, 1 the
+ * measure) and its subjects by a u16 mask; this file turns them into the SDK's words. The SDK derives the Cake from
+ * its owner (`["cake", owner]`, `state/cake.rs`'s `load`), so a Cake that is not at that address is refused here, as
+ * the program would refuse it. tests/sdk/cake-keeper-bytes.test.ts (lane qw) holds these to the SDK's builders byte
+ * for byte, and tests/cake-ix.test.ts to the Codama client.
  */
-import { AccountRole, type Address, type Instruction } from "@solana/kit";
-import { PROGRAM_ID, findEventAuthorityPda } from "@brot/sdk/read";
-import { buildRereadCampaign, buildResolveCampaign } from "@brot/sdk/tx";
+import type { Address, Instruction } from "@solana/kit";
+import {
+  buildCakeRecord,
+  buildCakeRelease,
+  buildCakeResolve,
+  buildRereadCampaign,
+  buildResolveCampaign,
+  CAKE_MAX_SUBJECTS,
+  type CakeRecordWhat,
+} from "@brot/sdk/tx";
 
 import type { What } from "./cake-rules";
 
-const CAKE_RELEASE = 54;
-const CAKE_RECORD = 60;
-const CAKE_RESOLVE = 61;
-
-let eventAuthority: Address | null = null;
-async function eventSlots() {
-  eventAuthority ??= (await findEventAuthorityPda())[0];
-  return [
-    { address: eventAuthority, role: AccountRole.READONLY },
-    { address: PROGRAM_ID, role: AccountRole.READONLY },
-  ];
+/** A record's `what` in the SDK's words; any other value throws, never sent as a measure (diff audit I2). */
+function whatWord(what: What): CakeRecordWhat {
+  switch (what) {
+    case 0:
+      return "baseline";
+    case 1:
+      return "measure";
+    default:
+      throw new RangeError(`a record's what is 0 or 1, not ${String(what satisfies never)}`);
+  }
 }
 
-const w = (address: Address) => ({ address, role: AccountRole.WRITABLE });
-const r = (address: Address) => ({ address, role: AccountRole.READONLY });
+/** The subjects a u16 mask names, in ascending order. */
+export const subjectsOf = (mask: number): number[] =>
+  Array.from({ length: CAKE_MAX_SUBJECTS }, (_, i) => i).filter((i) => ((mask >>> i) & 1) === 1);
+
+/** The built instruction, once its first account is the Cake the caller named. */
+function onCake(ix: Instruction, cake: Address, owner: Address): Instruction {
+  const at = ix.accounts?.[0]?.address;
+  if (at !== cake) throw new Error(`the Cake ${cake} is not owner ${owner}'s Cake (${at ?? "none"})`);
+  return ix;
+}
 
 /** `cake_record`: `what` for the subjects named in `mask`, one proof (a price) or pool per named subject, in order. */
 export async function cakeRecordIx(
@@ -41,33 +58,19 @@ export async function cakeRecordIx(
   mask: number,
   proofs: readonly Address[],
 ): Promise<Instruction> {
-  const data = new Uint8Array(12);
-  const view = new DataView(data.buffer);
-  data[0] = CAKE_RECORD;
-  data[1] = what;
-  view.setUint16(2, mask, true);
-  view.setBigInt64(4, 0n, true);
-  return {
-    programAddress: PROGRAM_ID,
-    accounts: [w(cake), w(owner), ...(await eventSlots()), ...proofs.map(r)],
-    data,
-  };
+  const subjects = subjectsOf(mask);
+  const ix = await buildCakeRecord({ owner, what: whatWord(what), subjects, accounts: proofs });
+  return onCake(ix, cake, owner);
 }
 
 /** `cake_resolve`: a two-answer Cake claims no radius. */
 export async function cakeResolveIx(cake: Address, owner: Address): Promise<Instruction> {
-  const data = new Uint8Array(17);
-  data[0] = CAKE_RESOLVE;
-  return { programAddress: PROGRAM_ID, accounts: [w(cake), w(owner), ...(await eventSlots())], data };
+  return onCake(await buildCakeResolve({ owner }), cake, owner);
 }
 
 /** `cake_release`: the rent to the Cake's stored payer. */
 export async function cakeReleaseIx(cake: Address, owner: Address, payer: Address): Promise<Instruction> {
-  return {
-    programAddress: PROGRAM_ID,
-    accounts: [w(cake), r(owner), w(payer), ...(await eventSlots())],
-    data: Uint8Array.of(CAKE_RELEASE),
-  };
+  return onCake(await buildCakeRelease({ owner, payer }), cake, owner);
 }
 
 /** Kind 19's resolution: `cake_resolve`, then the campaign's `resolve_campaign` reading the Cake it just resolved. */
@@ -77,7 +80,6 @@ export async function cakeResolutionIxs(cake: Address, campaign: Address): Promi
 
 /** Stage 1 of a kind 19 contest: the first proof in the proof slot, the rest after the six slots (at most four). */
 export async function cakeRereadIx(campaign: Address, cake: Address, proofs: readonly Address[]): Promise<Instruction> {
-  const [first, ...rest] = proofs;
-  const ix = await buildRereadCampaign({ campaign, metricAccount: cake, ...(first ? { proofAccount: first } : {}) });
-  return { ...ix, accounts: [...(ix.accounts ?? []), ...rest.map(r)] };
+  const [first, ...extraProofs] = proofs;
+  return buildRereadCampaign({ campaign, metricAccount: cake, ...(first ? { proofAccount: first } : {}), extraProofs });
 }

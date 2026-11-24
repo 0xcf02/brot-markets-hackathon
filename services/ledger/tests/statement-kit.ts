@@ -7,8 +7,7 @@
  *          collected); a config change carrying the price limits; unique addresses; and the registries' records,
  *          signed by a generated team key at their own time. Never hand-written bytes. Each indexer file records a
  *          local cluster's genesis hash, as the indexer's start does (the second review).
- * Version: 0.1.0 (the second review: the genesis hash)
- * Sprint:  32 (BD commissions, Levain goals and Crumbs)
+ * Version: 0.1.1 (Sprint 48: a kind 19 opening with its Cake); Sprint: 32 (BD commissions, Levain goals, Crumbs); 48
  */
 import { generateKeyPairSigner, getBase58Decoder, signBytes, type KeyPairSigner } from "@solana/kit";
 import { EVENT_AUTHORITY, EVENT_IX_TAG, EVENTS, PROGRAM_ID, type RpcTransaction } from "@brot/sdk/read";
@@ -80,6 +79,9 @@ export type CampaignSpec = {
   feeOffset?: bigint;
   /** Sprint 37: the opening's currency (1, USDC); SOL unless set. */
   currency?: number;
+  /** Sprint 48: more fields of the `CampaignOpened` (a kind 19's), and a `CakeCreated` landed with it, before it. */
+  opening?: Record<string, unknown>;
+  cake?: FakeEvent;
 };
 
 /** A chain of landed transactions at chosen block times, and the indexer's file built from it. */
@@ -121,12 +123,10 @@ export class Chain {
   campaign(c: CampaignSpec): bigint {
     let seq = 0n;
     this.add(c.openedAt, [
+      ...(c.cake ? [c.cake] : []),
       opened(c.address, {
-        creator: c.creator,
-        id: c.id ?? 7n,
-        origin: c.origin ?? 0,
-        tier: 1,
-        currency: c.currency ?? 0,
+        ...{ creator: c.creator, id: c.id ?? 7n, origin: c.origin ?? 0, tier: 1, currency: c.currency ?? 0 },
+        ...c.opening,
       }),
     ]);
     const [pools, late] = [

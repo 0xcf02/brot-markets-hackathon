@@ -14,14 +14,17 @@
  *          (db/skipped.ts), and a signature with an undecodable event writes nothing and freezes the campaigns it
  *          touches, the rest of the ingest going on (red team H2). Since Sprint 47, a kind 19 Cake's events are stored
  *          with no campaign and under their Cake (cakes.ts); a Cake event's campaign, for a freeze, is its `owner`.
- * Version: 0.5.0 (Sprint 47: the Cake's events; 0.4.0, the fix round: skipped events recorded, the undecodable parked;
+ *          Since Sprint 48, a `CakeCreated`'s creating `cake_create` is kept beside it (cake-content.ts).
+ * Version: 0.5.1 (Sprint 48: the Cake's creating instruction; 0.5.0, Sprint 47: the Cake's events; 0.4.0, the fix
+ *          round: skipped events recorded, the undecodable parked;
  *          0.3.0, Sprint 46: unknown events skipped; 0.2.1, Sprint 37's fix round: one reserve row a payout; 0.2.0,
  *          Sprint 37: the USDC rows)
- * Sprint:  08 (indexer, API, relay and points); 31 (indexer v3); 37 (lane s37a); 46 (lane qs); 47 (lane qs)
+ * Sprint:  08 (indexer, API, relay and points); 31 (indexer v3); 37 (lane s37a); 46 (lane qs); 47 (lane qs); 48
  */
 import { accountKeysOf, eventCampaign, eventSeq, type Cluster, type RpcTransaction } from "@brot/sdk/read";
 
 import { readEvents, type UnknownEvent } from "../../keeper/src/unknown-events";
+import { cakeCreateData } from "./cake-content";
 import { campaignOf } from "./cake-events";
 import { jsonOf, rawOf } from "./codec";
 import { forgetSignature, recordSkipped } from "./db/skipped";
@@ -91,6 +94,9 @@ export function signatureWriter(store: Store, cluster: Cluster = "devnet", netFr
     `INSERT OR IGNORE INTO events (signature, ix_index, inner_index, slot, ord, block_time, name, campaign, seq, subject,
        data, raw) VALUES ($signature, $ix, $inner, $slot, $ord, $time, $name, $campaign, $seq, $subject, $data, $raw)`,
   );
+  const keepCakeCreate = store.db.prepare(
+    "INSERT OR IGNORE INTO cake_contents (signature, ix_index, cake, data) VALUES (?, ?, ?, ?)",
+  );
   const writeTokens = tokenWriter(store);
   return async function write(p: Pending, tx: RpcTransaction): Promise<Written> {
     const { events, unknown, undecodable } = readEvents(tx, cluster);
@@ -122,6 +128,9 @@ export function signatureWriter(store: Store, cluster: Cluster = "devnet", netFr
         if (campaign !== null) touched.add(campaign);
         // Sprint 47: a Cake's birth may make its campaign's opening a house demonstration (its Crumbs, project.ts).
         if (e.name === "CakeCreated") touched.add(e.data.owner);
+        // Sprint 48: and its creating instruction is kept for the Cake route's content (cake-content.ts).
+        const created = e.name === "CakeCreated" ? cakeCreateData(tx, ix) : null;
+        if (created !== null) keepCakeCreate.run(p.signature, ix, (e.data as { cake: string }).cake, created);
         // Sprint 47's fix round (coordinator L7): the Cake itself, so a hole in its own events is re-listed.
         if (e.name === "CakeCreated" || e.name === "CakeRecorded" || e.name === "CakeResolved")
           touched.add(e.data.cake);

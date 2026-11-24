@@ -6,9 +6,11 @@
  *          other than `RecordAlreadyMade` (someone else recorded it) backs off; a dry run counts as a try. Alerts, once
  *          each: `cake_grace_ending` after the third failed try (`early`), in the last eighth of the grace (`ending`)
  *          and when the budget is spent (`spent`); `cake_feed_unfetchable` per Cake and moment, at once on a 403, on a
- *          404 only once the moment is ten minutes old, and for a feed the devnet build does not record.
- * Version: 0.1.0
- * Sprint:  47 (lane qs: the fix round)
+ *          404 only once the moment is ten minutes old, and for a feed the devnet build does not record. Since Sprint
+ *          48's fix round a record whose build throws (the SDK refuses a Cake not at `["cake", owner]`) is that
+ *          record's failed try: it never ends the run nor skips its other records and the scan after it.
+ * Version: 0.1.1 (Sprint 48's fix round: a build error is one record's; 0.1.0)
+ * Sprint:  47 (lane qs: the fix round); 48
  */
 import type { CakeTask } from "./cake-duty";
 import { postProofs, proofKey, recordItem, type MomentItem } from "./cake-price";
@@ -93,7 +95,11 @@ export async function recordMoments(r: Run, moments: Map<bigint, Moment>): Promi
         failedTry(r, item, moment, "Pyth's answer did not prove its feed at the moment");
         continue;
       }
-      const landed = await recordItem(r.landing, item, proof);
+      const landed = await recordItem(r.landing, item, proof).catch((e: Error) => e);
+      if (landed instanceof Error) {
+        failedTry(r, item, moment, landed.message);
+        continue;
+      }
       if (landed.ok === true || (landed.ok === false && landed.refusal === "RecordAlreadyMade")) {
         recorded += landed.ok === true ? 1 : 0;
         r.deps.memory.done(itemKey(item));

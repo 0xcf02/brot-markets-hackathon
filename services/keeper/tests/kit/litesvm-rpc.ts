@@ -3,18 +3,18 @@
  *          simulations, its sends, its status checks) runs against the program's binary with no port and no cluster.
  *          Answers are written as a node writes them (integers as JSON numbers, which Kit upcasts; errors as
  *          `{ InstructionError: [index, { Custom: code }] }`), then go through Kit's own response transformers.
- *          Landed transactions are recorded in the RPC's shape for `getSignaturesForAddress` and `getTransaction`; a
- *          `beforeSend` hook lets a test hold a send (two keepers at once); every method called is counted.
- * Version: 0.1.0
- * Sprint:  07 carry-over (the keeper's settlement, tested on LiteSVM)
+ *          Landed transactions are recorded in the RPC's shape for `getSignaturesForAddress` and `getTransaction`
+ *          (kit/landed-view.ts: since Sprint 48's fix round with their top-level instructions, as a node answers); a
+ *          `beforeSend` hook lets a test hold a send (two keepers at once); every method called is counted; the
+ *          transport itself is exposed, for a client that takes a URL (Sprint 48).
+ * Version: 0.2.0 (Sprint 48: the transport, the top-level instructions; 0.1.0)
+ * Sprint:  07 carry-over (the keeper's settlement, tested on LiteSVM); 48
  */
 import {
   createSolanaRpcFromTransport,
-  getBase58Decoder,
   getBase58Encoder,
   getBase64Decoder,
   getBase64Encoder,
-  getCompiledTransactionMessageDecoder,
   getSignatureFromTransaction,
   getTransactionDecoder,
   type Address,
@@ -24,6 +24,7 @@ import { accountKeysOf, type RpcTransaction, type SolanaRpc } from "@brot/sdk/re
 
 import type { World } from "../../../../tests/brot/setup";
 import { simulationHandlers } from "../../../../tests/sdk/fake-simulate";
+import { landedView } from "./landed-view";
 
 type Handler = (params: any[]) => unknown;
 export type ChainRpc = {
@@ -38,6 +39,8 @@ export type ChainRpc = {
    */
   answer(method: string, handler: Handler): void;
   beforeSend?: (signature: string) => Promise<void>;
+  /** The JSON-RPC transport itself, for a test that serves it over HTTP to a client that takes a URL (Sprint 48). */
+  transport: (request: { payload: unknown }) => Promise<unknown>;
 };
 
 const big = (_: string, v: unknown) => {
@@ -148,31 +151,10 @@ export function chainRpc(w: World): ChainRpc {
     const failed = isFailedTransaction(result as never);
     const err = failed ? nodeError((result as unknown as { err(): unknown }).err()) : null;
     statuses.set(signature, { slot: slot(), err });
-    const compiled = getCompiledTransactionMessageDecoder().decode(tx.messageBytes);
-    if (!failed) recorded.push(landedView(signature, compiled, result));
+    if (!failed) recorded.push(landedView(signature, tx.messageBytes, result, { slot: slot() }));
     // The blockhash is kept, as a cluster keeps one valid for ~150 blocks: a transaction another keeper prepared
     // before this one landed still lands, or fails on the program's own checks (tests/site/fake-chain.ts does the same).
     return signature;
-  }
-
-  function landedView(signature: string, compiled: any, result: unknown): RpcTransaction {
-    type Inner = { instruction(): { programIdIndex(): number; accounts(): Uint8Array; data(): Uint8Array } };
-    const inner = (result as { innerInstructions(): Inner[][] }).innerInstructions();
-    const innerInstructions = inner
-      .map((list, index) => ({
-        index,
-        instructions: list.map((item) => {
-          const ix = item.instruction();
-          const data = getBase58Decoder().decode(ix.data());
-          return { programIdIndex: ix.programIdIndex(), accounts: Array.from(ix.accounts()), data };
-        }),
-      }))
-      .filter((group) => group.instructions.length > 0);
-    return {
-      slot: slot(),
-      transaction: { signatures: [signature], message: { accountKeys: compiled.staticAccounts } },
-      meta: { err: null, innerInstructions },
-    } as RpcTransaction;
   }
 
   const transport = async ({ payload }: { payload: unknown }) => {
@@ -188,7 +170,7 @@ export function chainRpc(w: World): ChainRpc {
 
   Object.assign(self, {
     rpc: createSolanaRpcFromTransport(transport as never) as unknown as SolanaRpc,
-    calls,
+    ...{ calls, transport },
     setFees: (next: bigint[]) => void (fees = next),
     answer: (method: string, handler: Handler) => void extra.set(method, handler),
   });
