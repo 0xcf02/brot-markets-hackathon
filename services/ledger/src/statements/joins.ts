@@ -18,7 +18,7 @@
  *          Since Sprint 48, a kind 19 house demonstration counts nothing, whoever asks (QUESTION-FORMATS-SPEC 1.0.4
  *          section 7.9 rule 6, "out of every beta and pitch metric" [ORCH 2026-11-24, 25]): the BD bands, the US$1M test
  *          and the Levain goals already skipped every house opening, and this keeps the rule in the one counting
- *          function. Brot's books and payouts (the seeders' rebate) are money, not a metric, and keep it [PROP].
+ *          function. The seeders' rebate leaves it out too [FD 2026-11-24] (seeders/rebate.ts).
  * Version: 0.3.0 (Sprint 48: house demonstrations; 0.2.0, the second review: `within`; 0.1.0)
  * Sprint:  32 (BD commissions, Levain goals and Crumbs); 48 (lane qs)
  */

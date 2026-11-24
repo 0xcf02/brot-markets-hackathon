@@ -4,11 +4,13 @@
  *          `campaignsOf` reads the flag from the indexer's file (a kind 19 opening whose Cake's `CakeCreated` carries
  *          it; not another kind 19 opening, not another kind), and `countedOf`, the one function behind the BD bands,
  *          the US$1M test and the Levain goals, counts nothing of a demonstration's Split while it counts the very same
- *          joins of any other opening.
- * Version: 0.1.0
+ *          joins of any other opening. The seeders' rebate leaves a demonstration out [FD 2026-11-24]: the same seeder
+ *          join earns 0.05% on any other kind 19 opening.
+ * Version: 0.2.0 (Sprint 48's fix round: the seeders' rebate; 0.1.0)
  * Sprint:  48 (lane qs)
  */
 import { describe, expect, test } from "bun:test";
+import { ReaderKind } from "@brot/sdk/read";
 
 import { openStore } from "../../indexer/src/db/store";
 import { createIngest } from "../../indexer/src/ingest";
@@ -16,11 +18,15 @@ import * as K from "../../indexer/tests/cake-chain";
 import { ADDR, noLive, opened, scripted, txOf } from "../../indexer/tests/fake-chain";
 import { PRICES } from "../src/domains";
 import { paramsFromConfig } from "../src/prices/valuation";
+import { seederRebateStatement } from "../src/seeders/rebate";
 import { campaignsOf, type Campaign } from "../src/statements/campaigns";
+import { asOfIndexer } from "../src/statements/facts";
 import { countedOf, type Join } from "../src/statements/joins";
 import { openDomain } from "../src/store";
+import { addr, Chain, configWith, DAY, FEB } from "./statement-kit";
 
 const [DEMO, OTHER, PLAIN, CAKE_A, CAKE_B] = [ADDR(2), ADDR(7), ADDR(4), ADDR(5), ADDR(6)];
+const HOUSE = 2; // Origin::House
 const SOL = 1_000_000_000n;
 const USD = 1_000_000n;
 const PARAMS = paramsFromConfig({ entryPriceMaxAge: 120, maxPriceConfBps: 50 });
@@ -59,5 +65,36 @@ describe("the ledger's counted volume and house demonstrations", () => {
     expect([none.usdMicros, none.wallets.size, none.held]).toEqual([0n, 0, null]);
     const counted = countedOf({ ...finalized, houseDemo: false }, joins, new Map(), prices, PARAMS);
     expect([counted.usdMicros, [...counted.wallets].sort(), counted.held]).toEqual([200n * USD, ["w1", "w2"], null]);
+  });
+});
+
+describe("the seeders' rebate and house demonstrations [FD 2026-11-24]", () => {
+  test("a demonstration's seeder join earns nothing; the same join on another kind 19 opening earns 0.05%", async () => {
+    const chain = new Chain();
+    chain.add(FEB, [configWith()]);
+    const [seeder, cakes] = [addr(50), [addr(60), addr(61)]];
+    for (const [n, flags] of [
+      [0, 1],
+      [1, 0],
+    ] as const) {
+      const [address, t] = [addr(20 + n), FEB + (n + 1) * DAY];
+      chain.campaign({
+        ...{ address, creator: addr(40), openedAt: t, id: BigInt(n + 1), origin: HOUSE, finalizedAt: t + 3_600 },
+        opening: { kind: ReaderKind.CakeAnswer, metricAccount: cakes[n], target: 0n, feedId: new Uint8Array(32) },
+        cake: K.cakeCreated(cakes[n]!, address, { flags }),
+        joins: [
+          { baker: seeder, side: 0, amount: 2n * SOL, t: t + 1, usd: 300n * USD, flags: 2 },
+          { baker: addr(30), side: 1, amount: SOL, t: t + 2, usd: 150n * USD },
+        ],
+      });
+    }
+    const indexer = await chain.indexer();
+    expect(campaignsOf(indexer).map((c) => [c.address, c.houseDemo])).toEqual([
+      [addr(20), true],
+      [addr(21), false],
+    ]);
+    const s = seederRebateStatement({ indexer, asOf: asOfIndexer(indexer) });
+    expect(s.lines.map((l) => [l.campaign, l.rebate])).toEqual([[`${addr(21)}:1`, "1000000"]]);
+    expect(s.held).toEqual([]);
   });
 });
