@@ -1,0 +1,66 @@
+/**
+ * Purpose: the keeper's watch for events its build does not know (QUESTION-FORMATS-SPEC 1.0.2 sections 9 and 18, item
+ *          10). The keeper reads events only through the SDK: its simulations (`simulate`, the landing, the contest's
+ *          re-read, the sweep) and the second read's transactions (`searchResolvedEvent`); the SDK drops an event it
+ *          does not decode in silence, so the keeper never stops on one. This RPC wrapper reads the same answers on the
+ *          way back, `simulateTransaction` and `getTransaction`, names every event its cluster does not know
+ *          (unknown-events.ts) and hands each to `onUnknown` (the `unknown_event` alert); the answer itself goes to the
+ *          caller unchanged, so the keeper goes on exactly as before. Every other method passes through untouched.
+ * Version: 0.1.0
+ * Sprint:  46 (the question expansion's services, lane qs)
+ *
+ * [PROP] The keeper's build follows `KEEPER_CLUSTER` through the SDK's one mapper: `mainnet` the mainnet build, `devnet`
+ * and `local` the default (devnet) build, which a local cluster runs. A simulation's inner instructions come with
+ * addresses (the node writes them so); one written with indexes cannot be placed without the message's keys and is
+ * not named. A watch that throws never reaches the caller: the answer is returned first, the watch is best effort.
+ */
+import { clusterFromName, type Cluster, type RpcTransaction, type SolanaRpc } from "@brot/sdk/read";
+
+import type { KeeperCluster } from "./config";
+import { readEvents, type UnknownEvent } from "./unknown-events";
+
+/** The program build a keeper of `cluster` reads, by the SDK's one mapper. */
+export const keeperBuild = (cluster: KeeperCluster): Cluster => clusterFromName(cluster === "local" ? "" : cluster);
+
+type Pending = { send(options?: unknown): Promise<unknown> };
+type Answer = { context?: { slot?: unknown }; value?: { err?: unknown; innerInstructions?: unknown } } | null;
+
+/** A simulation's answer in the shape the decoder reads: its inner instructions, no static keys. */
+function simulated(answer: Answer): RpcTransaction | null {
+  const value = answer?.value;
+  if (!value) return null;
+  return {
+    slot: (answer?.context?.slot as bigint | number | undefined) ?? 0,
+    transaction: { signatures: ["simulation"], message: { accountKeys: [] } },
+    meta: { err: value.err ?? null, innerInstructions: (value.innerInstructions ?? []) as never },
+  };
+}
+
+/** `rpc`, with its simulations and transactions read for unknown events on the way back. */
+export function watchEvents(rpc: SolanaRpc, cluster: Cluster, onUnknown: (event: UnknownEvent) => void): SolanaRpc {
+  const look = (tx: RpcTransaction | null) => {
+    if (!tx) return;
+    try {
+      for (const event of readEvents(tx, cluster).unknown) onUnknown(event);
+    } catch {
+      // A known event that does not decode is the caller's error to meet, through the SDK, not the watch's.
+    }
+  };
+  return new Proxy(rpc, {
+    get(target, property, receiver) {
+      const value = Reflect.get(target, property, receiver) as unknown;
+      if (property !== "simulateTransaction" && property !== "getTransaction") return value;
+      return (...args: unknown[]) => {
+        const pending = (value as (...a: unknown[]) => Pending).apply(target, args);
+        return {
+          ...pending,
+          async send(options?: unknown) {
+            const answer = await pending.send(options);
+            look(property === "simulateTransaction" ? simulated(answer as Answer) : (answer as RpcTransaction | null));
+            return answer;
+          },
+        };
+      };
+    },
+  });
+}

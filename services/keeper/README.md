@@ -31,6 +31,34 @@
   other opening by that key raises it, and every opening counts in `openings_per_hour` [PROP]; a
   `DbcGraduated` item cannot be scheduled yet (the schedule carries no pool config, which that kind's opening needs).
 
+## The question expansion (Sprint 46, lane qs)
+
+QUESTION-FORMATS-SPEC 1.0.2 sections 3.4, 7.10, 9 and 18. Bits 9 and 10 and P-1's switch are off: nothing here acts on
+devnet until Ronaldo switches each on.
+
+- **Unknown events** (`event-watch.ts`, `unknown-events.ts`): both RPCs are wrapped so every simulation and every
+  transaction the keeper reads (the landing, the contest's re-read, the sweep, the second read's search) is read for
+  events its build does not know (`KEEPER_CLUSTER` through the SDK's `clusterFromName`: `local` reads the devnet
+  build [PROP]); each raises `unknown_event` (its runbook in `deploy/vps/runbooks/`), and the answer goes back unchanged,
+  so the keeper goes on exactly as before.
+- **Kinds 9 and 10** (`clock-rules.ts`, `clock-duty.ts`, `pace.ts`): the prefilter simulates them only once the program
+  decides them (kind 9: its target reached, or past the deadline; kind 10: in or after its epoch, or past the deadline),
+  never by the SDK's join lock. Kind 9's two duties are timed between cycles, each a tested requirement: **YES** at the
+  first slot at or past N before the deadline, **NO** at the deadline's first second before the Clock reaches N
+  (a late read becomes a NO flagged `met_late`, or `MissedWindow`, everything back [FD 2026-11-23, D2]). Each cycle
+  computes, from its own batched Clock read and the slot time measured by `getRecentPerformanceSamples` (about 235 ms on
+  devnet; never assumed), when the program will decide, and arms one timer for any campaign whose moment falls before
+  the next cycle, aimed 10% early [PROP]; at it the keeper reads the Clock once and resolves at once, or re-arms (never
+  within 400 ms of its last read; at most 120 reads, then the cycle takes it back). An epoch target counts on the
+  432,000-slot schedule [FD 2026-11-23, D1]. Kind 10 resolves inside its epoch, from its first slot.
+- **The RPC budget:** outside the minute before a moment nothing is read for these duties; the pace is read at most once
+  every 6 hours while a kind 9 or 10 campaign is open, and every 10 minutes within an hour of a moment. Each moment
+  costs one to about five Clock reads plus the resolution itself (`tests/clock-duty.test.ts`).
+- **P-1c** (`feed-wait.ts`): a kind 0 or 8 campaign on gold or an equity, past its deadline, waits for its feed's first
+  update after the deadline (a weekend, a US holiday, an early close), read from the sponsored account the cycle already
+  reads; no holiday calendar. The wait is bounded at 96 hours [PROP], then the program decides. The standby's watcher
+  leaves such a campaign to the cycle.
+
 ## USDC (Sprint 37, behind the switch)
 
 The USDC switch is off in every build that ships: these paths run only for a campaign or voucher whose `currency` is

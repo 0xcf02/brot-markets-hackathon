@@ -7,13 +7,17 @@
  *          the pending work, `open_campaigns` against `max_open_campaigns`, the SOL in the vaults and the keeper's
  *          balance. A failure on one campaign is logged and does not stop the others. The backoff, the daily claim
  *          clock and the watches' memory live in the context main.ts builds; the chain is re-read every cycle.
- * Version: 0.4.0 (Sprint 43: the pool-price windows tracked and closed; 0.3.0, Sprints 14 and 15: the stage-1
- *          re-read; the lapse and the sealed fees through the settlement)
- * Sprint:  06 (server and primary keeper); 07 carry-over; 14 and 15 (lane L14K); 43
+ *          Since Sprint 46 (lane qs): the prefilter reads the keeper's build (kinds 9 and 10, P-1c's wait), and after
+ *          the resolve task the Clock duties arm a timer for each kind 9 or 10 campaign the program decides before
+ *          the next cycle (clock-duty.ts), through the same landing (its dry run and send gate).
+ * Version: 0.5.0 (Sprint 46: the build and the Clock duties; 0.4.0, Sprint 43: the pool-price windows tracked and
+ *          closed; 0.3.0, Sprints 14 and 15: the stage-1 re-read; the lapse and the sealed fees through the settlement)
+ * Sprint:  06 (server and primary keeper); 07 carry-over; 14 and 15 (lane L14K); 43; 46
  */
-import { Status } from "@brot/sdk/read";
+import { Status, type Cluster } from "@brot/sdk/read";
 
 import type { ChainWatch } from "./chain-watch";
+import type { ClockDuties } from "./clock-duty";
 import { contestTask, type ContestDeps, type ContestReport } from "./contest";
 import { readChainView, type ChainView } from "./chain";
 import type { LandingContext } from "./landing";
@@ -34,6 +38,10 @@ export type CycleContext = {
   contest?: ContestDeps | null;
   /** Sprint 43: the pool-price windows' memory (the last track of each); absent: the pool task is off. */
   pool?: PoolMemory | null;
+  /** Sprint 46: the program build the keeper reads (event-watch.ts's `keeperBuild`); devnet's when absent. */
+  build?: Cluster;
+  /** Sprint 46: the Clock duties of kinds 9 and 10; absent: only the cycle resolves them, up to a cycle late. */
+  clock?: ClockDuties | null;
 };
 
 export type CycleReport = {
@@ -62,13 +70,13 @@ export type CycleReport = {
 
 const ACTIONS: readonly Attempt[] = ["resolved", "wouldResolve", "refused", "failed"];
 
-async function resolveOpen(landing: LandingContext, view: ChainView) {
+async function resolveOpen(landing: LandingContext, view: ChainView, build: Cluster) {
   const counts: Record<Attempt, number> = { resolved: 0, wouldResolve: 0, notYet: 0, refused: 0, failed: 0 };
   const attempts: AttemptResult[] = [];
   let skipped = 0;
   for (const open of view.campaigns.filter((item) => item.campaign.status === Status.Open)) {
     const metric = view.metrics.get(open.campaign.metricAccount) ?? null;
-    if (!worthSimulating(open.campaign, metric, view.chain).simulate) {
+    if (!worthSimulating(open.campaign, metric, view.chain, build).simulate) {
       skipped++;
       continue;
     }
@@ -119,7 +127,13 @@ export async function runCycle(ctx: CycleContext, dryRun: boolean): Promise<Cycl
   const started = Date.now();
   const landing: LandingContext = { ...ctx.landing, dryRun };
   const view = await readChainView(landing.rpc, landing.payer.address);
-  const { counts, attempts, skipped } = await resolveOpen(landing, view);
+  const { counts, attempts, skipped } = await resolveOpen(landing, view, ctx.build ?? "devnet");
+  if (ctx.clock) {
+    const open = view.campaigns.filter((item) => item.campaign.status === Status.Open);
+    await ctx.clock.plan(open, view.chain, view.chainReadAt ?? started).catch((error: unknown) => {
+      log("clock-duty-error", { detail: errorText(error) });
+    });
+  }
   const contest = await contestReport(ctx, landing, view);
   const settle = await settleTask({ ...ctx.settle, landing }, view);
   const pyth = await pythReport(ctx, landing);
