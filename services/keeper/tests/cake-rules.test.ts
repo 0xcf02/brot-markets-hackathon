@@ -4,10 +4,8 @@
  *          baseline, a pool's epoch); `cake_resolve`'s decision (the backstop, the stale and exponent marks, a lapsed
  *          record, every record made); the pools' epochs E0 − 1 to E1; the retry budget and back-off; the pool
  *          update's wait; `cake_release`'s test; which posted price accounts a Cake still needs; and Pyth's service
- *          client (its request, the key only in its header, a refusal never carrying it) and settings. The standby's
- *          second read of kind 19 moved to second-read-cake.test.ts (Sprint 48).
- * Version: 0.1.1 (Sprint 48: the second read's test moved out)
- * Sprint:  47 (lane qs); 48
+ *          client (its request, the key only in its header, a refusal never carrying it) and settings.
+ * Version: 0.1.1 (Sprint 48: the second read's test moved to second-read-cake.test.ts); Sprint: 47 (lane qs); 48
  */
 import { describe, expect, test } from "bun:test";
 import { CakeState, SubjectSource, type Cake } from "@brot/sdk/read";

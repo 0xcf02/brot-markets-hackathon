@@ -11,6 +11,7 @@
  *          Paged by `limit` (1 to 100, 100 by default) and `offset`. Reads only; adds to TP §6, changes nothing in it.
  *          Since Sprint 48 (lane qs), `house_demo`: a kind 19 opening whose Cake is a house demonstration (section
  *          7.9, cakes.ts), so the site keeps a closed demonstration off its win surfaces; false on every other kind.
+ *          The shared-win route (`/api/v1/wins/:key`, shared-win.ts) embeds one item, so it carries the field too.
  * Version: 0.3.0 (Sprint 48: `house_demo`; 0.2.0, 2026-11-13: `settle_mode`)
  * Sprint:  08 (indexer, API, relay and points), the closed campaigns' history; 48 (lane qs)
  *

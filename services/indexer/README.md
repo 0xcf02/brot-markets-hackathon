@@ -60,7 +60,8 @@ the pot by side, the bakers that entered, what the settlements paid and the date
 not a column (`opening_price_exponent` is the payment price's); the route reads it from the opening's `CampaignOpened`
 row in `events.data`, so it needs no schema change and no rebuild. The read API forwards it. Since Sprint 48 each item
 carries `house_demo`: true only for a kind 19 house demonstration (its Cake's flag), so the site keeps one off its win
-surfaces.
+surfaces; the shared-win route (`/api/v1/wins/:key`) embeds one such item as its `campaign`, where it is always false
+(a demonstration's shared win is a 404).
 
 ## Schema 5: USDC (Sprint 37, behind the switch)
 

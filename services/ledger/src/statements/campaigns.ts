@@ -13,7 +13,7 @@
  *          review). Reads the indexer's file only.
  *          Since Sprint 37's fix round a USDC opening's fee base is held (`USDC_HELD`): BD commissions count SOL only.
  *          Since Sprint 48, whether the opening is a kind 19 house demonstration (`houseDemo`, the indexer's cakes.ts),
- *          which no counted volume takes (statements/joins.ts; QUESTION-FORMATS-SPEC 1.0.3 section 7.9 rule 6).
+ *          which no counted volume takes (statements/joins.ts; QUESTION-FORMATS-SPEC 1.0.4 section 7.9 rule 6).
  * Version: 0.3.0 (Sprint 48: `houseDemo`; 0.2.0, Sprint 37's fix round: USDC held; 0.1.0, the second review)
  * Sprint:  32 (BD commissions, Levain goals and Crumbs); 48 (lane qs)
  */

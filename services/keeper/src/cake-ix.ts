@@ -1,11 +1,11 @@
 /**
- * Purpose: the Cake's instructions the keeper sends (QUESTION-FORMATS-SPEC 1.0.3 sections 4.1, 5.1 and 7.8), built by
+ * Purpose: the Cake's instructions the keeper sends (QUESTION-FORMATS-SPEC 1.0.4 sections 4.1, 5.1 and 7.8), built by
  *          the SDK's builders (`buildCakeRecord`, `buildCakeResolve`, `buildCakeRelease`, `buildResolveCampaign`,
  *          `buildRereadCampaign` with kind 19's extra proofs): `cake_record` (60) with its proofs or pools after the
  *          four slots, `cake_resolve` (61) with no radius, `cake_release` (54) with the Cake's stored payer; and kind
  *          19's `resolve_campaign` and `reread_campaign` with the Cake as the metric account, the re-read carrying up
  *          to four extra price proofs after its six slots (section 7.8).
- * Version: 0.2.0 (Sprint 48: the SDK's builders in place of the keeper's own; 0.1.0, Sprint 47)
+ * Version: 0.2.1 (Sprint 48's fix round: `what` mapped exhaustively; 0.2.0, Sprint 48: the SDK's builders; 0.1.0)
  * Sprint:  47 (lane qs: the Cake and kind 19); 48 (lane qs)
  *
  * The keeper's duties keep naming a Cake by its address and its owner, a record by `what` (0 the baseline, 1 the
@@ -22,9 +22,22 @@ import {
   buildRereadCampaign,
   buildResolveCampaign,
   CAKE_MAX_SUBJECTS,
+  type CakeRecordWhat,
 } from "@brot/sdk/tx";
 
 import type { What } from "./cake-rules";
+
+/** A record's `what` in the SDK's words; any other value throws, never sent as a measure (diff audit I2). */
+function whatWord(what: What): CakeRecordWhat {
+  switch (what) {
+    case 0:
+      return "baseline";
+    case 1:
+      return "measure";
+    default:
+      throw new RangeError(`a record's what is 0 or 1, not ${String(what satisfies never)}`);
+  }
+}
 
 /** The subjects a u16 mask names, in ascending order. */
 export const subjectsOf = (mask: number): number[] =>
@@ -46,7 +59,7 @@ export async function cakeRecordIx(
   proofs: readonly Address[],
 ): Promise<Instruction> {
   const subjects = subjectsOf(mask);
-  const ix = await buildCakeRecord({ owner, what: what === 0 ? "baseline" : "measure", subjects, accounts: proofs });
+  const ix = await buildCakeRecord({ owner, what: whatWord(what), subjects, accounts: proofs });
   return onCake(ix, cake, owner);
 }
 

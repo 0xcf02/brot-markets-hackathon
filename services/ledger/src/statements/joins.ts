@@ -15,7 +15,7 @@
  *          (prices/frozen.ts). A join that cannot be valued makes the count a lower bound, named in `held`. Distinct
  *          counted wallets come with it. A join without a block time carries the known times around it (the second
  *          review). Reads the indexer only.
- *          Since Sprint 48, a kind 19 house demonstration counts nothing, whoever asks (QUESTION-FORMATS-SPEC 1.0.3
+ *          Since Sprint 48, a kind 19 house demonstration counts nothing, whoever asks (QUESTION-FORMATS-SPEC 1.0.4
  *          section 7.9 rule 6, "out of every beta and pitch metric" [ORCH 2026-11-24, 25]): the BD bands, the US$1M test
  *          and the Levain goals already skipped every house opening, and this keeps the rule in the one counting
  *          function. Brot's books and payouts (the seeders' rebate) are money, not a metric, and keep it [PROP].

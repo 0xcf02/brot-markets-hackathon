@@ -1,6 +1,6 @@
 /**
  * Purpose: a kind 19 campaign's Cake as a read route (`/api/v1/campaigns/:address/cake?opening=`; QUESTION-FORMATS-SPEC
- *          1.0.3 sections 3.4, 4.1 and 9; Sprint 47, lane qs [PROP: the route's name and shape]), read only from the
+ *          1.0.4 sections 3.4, 4.1 and 9; Sprint 47, lane qs [PROP: the route's name and shape]), read only from the
  *          stored Cake events (cakes.ts), no RPC: what the Cake reads (its format, its subjects: source, field and key),
  *          its flags (a house demonstration, the manipulable sentence, an R3 subject), its opening and its deadline, and
  *          each subject's baseline and measure as recorded (value, slot, time, exponent), each with two marks the

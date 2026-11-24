@@ -1,6 +1,6 @@
 /**
  * Purpose: the ledger's counted volume leaves kind 19 house demonstrations out (Sprint 48, lane qs; QUESTION-FORMATS-SPEC
- *          1.0.3 section 7.9 rule 6, "out of every beta and pitch metric" [ORCH 2026-11-24, 25]), no cluster:
+ *          1.0.4 section 7.9 rule 6, "out of every beta and pitch metric" [ORCH 2026-11-24, 25]), no cluster:
  *          `campaignsOf` reads the flag from the indexer's file (a kind 19 opening whose Cake's `CakeCreated` carries
  *          it; not another kind 19 opening, not another kind), and `countedOf`, the one function behind the BD bands,
  *          the US$1M test and the Levain goals, counts nothing of a demonstration's Split while it counts the very same

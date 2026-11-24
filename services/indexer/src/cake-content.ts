@@ -1,5 +1,5 @@
 /**
- * Purpose: a kind 19 Cake's content as its `cake_create` signed it (QUESTION-FORMATS-SPEC 1.0.3 sections 4.1, 6.2, 6.3
+ * Purpose: a kind 19 Cake's content as its `cake_create` signed it (QUESTION-FORMATS-SPEC 1.0.4 sections 4.1, 6.2, 6.3
  *          and 8.2; Sprint 48, lane qs), for what `CakeCreated` does not carry: each subject's duel group, `order_desc`,
  *          F2's line and a pool question's two epochs, so the Cake route names a closed duel once its Cake is released.
  *          The ingest keeps the creating instruction's bytes (base58) beside its `CakeCreated`, keyed by the event's
