@@ -8,8 +8,13 @@
  *          balance. A failure on one campaign is logged and does not stop the others. The backoff, the daily claim
  *          clock and the watches' memory live in the context main.ts builds; the chain is re-read every cycle. Since
  *          the RPC audit (2026-11-18) the context keeps the campaign directory (directory.ts), so an idle cycle reads
- *          one batch; without one, every cycle lists the campaigns, as before.
- * Version: 0.5.0 (RPC audit: the directory; 0.4.0, Sprint 43: the pool-price windows tracked and closed; 0.3.0,
+ *          one batch; without one, every cycle lists the campaigns, as before. Since round 2 (2026-11-20) it also
+ *          keeps the refusal hold (refusal-hold.ts): a price campaign's stable proof refusal is not simulated again
+ *          until something it depends on changes or its wait ends. Since round 3 (2026-11-23) the report says how
+ *          soon the next cycle must run (pace.ts).
+ * Version: 0.5.2 (round 3: the pace; 0.5.1, round 2: the refusal hold; 0.5.0, RPC audit: the directory; 0.4.0,
+ *          Sprint 43: the pool-price windows
+ *          tracked and closed; 0.3.0,
  *          Sprints 14 and 15: the stage-1 re-read; the lapse and the sealed fees through the settlement)
  * Sprint:  06 (server and primary keeper); 07 carry-over; 14 and 15 (lane L14K); 43; RPC audit, 2026-11-18
  */
@@ -24,6 +29,8 @@ import { log } from "./log";
 import { worthSimulating } from "./prefilter";
 import { poolTask, type PoolMemory } from "./pool-window";
 import type { PythReport, PythWatch } from "./pyth-watch";
+import { paceOf, type Pace } from "./pace";
+import { holdable, holdState, type RefusalHold } from "./refusal-hold";
 import { tryResolve, type Attempt, type AttemptResult } from "./resolve";
 import { settleTask, type SettleContext, type SettleReport } from "./settle";
 import { exposureOf, openCampaignsUsage } from "./watch-rules";
@@ -39,6 +46,10 @@ export type CycleContext = {
   pool?: PoolMemory | null;
   /** RPC audit: the campaigns kept between cycles; absent: every cycle lists them. */
   directory?: Directory | null;
+  /** Round 2: stable proof refusals held back; absent: every refused campaign is simulated each cycle. */
+  refusals?: RefusalHold | null;
+  /** Round 3's review: the head batch is read at this slot or later (the pusher's signal, wake-slot.ts). */
+  minContextSlot?: bigint | null;
 };
 
 export type CycleReport = {
@@ -50,6 +61,8 @@ export type CycleReport = {
   counts: Record<Attempt, number>;
   /** Open campaigns not simulated: the batched read showed nothing to resolve yet. */
   skipped: number;
+  /** Round 2: open campaigns not simulated because a stable refusal waits (refusal-hold.ts). */
+  held: number;
   keeperLamports: string;
   campaigns: Record<string, number>;
   /** The program's own count of paid openings against its ceiling (the 80% alert's numbers). */
@@ -65,18 +78,28 @@ export type CycleReport = {
   /** RPC audit: the campaigns were listed this cycle (`getProgramAccounts`), not read from the head batch. */
   listed: boolean;
   alerts: number;
+  /** Round 3: how soon the next cycle must run (pace.ts); followed only with KEEPER_PACE=on. */
+  pace: Pace;
 };
 
 const ACTIONS: readonly Attempt[] = ["resolved", "wouldResolve", "refused", "failed"];
 
-async function resolveOpen(landing: LandingContext, view: ChainView) {
+async function resolveOpen(landing: LandingContext, view: ChainView, hold: RefusalHold | null, now: number) {
   const counts: Record<Attempt, number> = { resolved: 0, wouldResolve: 0, notYet: 0, refused: 0, failed: 0 };
   const attempts: AttemptResult[] = [];
   let skipped = 0;
-  for (const open of view.campaigns.filter((item) => item.campaign.status === Status.Open)) {
+  let held = 0;
+  const opens = view.campaigns.filter((item) => item.campaign.status === Status.Open);
+  hold?.keepOnly(new Set(opens.map((open) => String(open.address))));
+  for (const open of opens) {
     const metric = view.metrics.get(open.campaign.metricAccount) ?? null;
     if (!worthSimulating(open.campaign, metric, view.chain).simulate) {
       skipped++;
+      continue;
+    }
+    const state = hold ? holdState(open.campaign, metric, view.chain) : null;
+    if (hold && !hold.ready(open.address, state, now)) {
+      held++;
       continue;
     }
     let result: AttemptResult;
@@ -88,8 +111,10 @@ async function resolveOpen(landing: LandingContext, view: ChainView) {
     counts[result.attempt]++;
     attempts.push(result);
     if (ACTIONS.includes(result.attempt)) log(result.attempt, { campaign: result.campaign, detail: result.detail });
+    const reason = result.attempt === "refused" ? result.detail : null;
+    hold?.record(open.address, state, reason, holdable(reason, open.campaign, metric, view.chain), now);
   }
-  return { counts, attempts, skipped };
+  return { counts, attempts, skipped, held };
 }
 
 /** Sprint 43: the windows' lead is the gap cap's ceiling, 600 s, so the heartbeat and the first track precede it. */
@@ -125,8 +150,8 @@ async function pythReport(ctx: CycleContext, landing: LandingContext): Promise<C
 export async function runCycle(ctx: CycleContext, dryRun: boolean): Promise<CycleReport> {
   const started = Date.now();
   const landing: LandingContext = { ...ctx.landing, dryRun };
-  const view = await readChainView(landing.rpc, landing.payer.address, ctx.directory ?? undefined);
-  const { counts, attempts, skipped } = await resolveOpen(landing, view);
+  const view = await readChainView(landing.rpc, landing.payer.address, ctx.directory ?? undefined, ctx.minContextSlot);
+  const { counts, attempts, skipped, held } = await resolveOpen(landing, view, ctx.refusals ?? null, started);
   const contest = await contestReport(ctx, landing, view);
   const settle = await settleTask({ ...ctx.settle, landing }, view);
   const pyth = await pythReport(ctx, landing);
@@ -142,6 +167,7 @@ export async function runCycle(ctx: CycleContext, dryRun: boolean): Promise<Cycl
     openCampaigns: byStatus.Open ?? 0,
     counts,
     skipped,
+    held,
     keeperLamports: view.keeperLamports.toString(),
     campaigns: byStatus,
     maxOpenCampaigns: openCampaignsUsage(view.config),
@@ -153,6 +179,7 @@ export async function runCycle(ctx: CycleContext, dryRun: boolean): Promise<Cycl
     readBatches: view.batches,
     listed: view.listed ?? true,
     alerts,
+    pace: paceOf(view, { counts, settle, contest, pool }),
   };
 }
 

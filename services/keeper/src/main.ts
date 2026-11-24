@@ -11,15 +11,19 @@
  *          only the house opener's scheduled openings stay silent. Since Sprint 37, the settlement keeps its USDC
  *          memory (usdc-state.ts) and, with KEEPER_INDEXER_URL, reads the indexer's owed escrows at start and hourly.
  *          Since the RPC audit (2026-11-18, the Helius Free plan): the cycle keeps its campaign directory
- *          (directory.ts) and its voucher book (voucher-book.ts), and reads Pyth's programs hourly.
- * Version: 0.7.0 (RPC audit: the directory, the voucher book, the hourly Pyth watch; 0.6.0, Sprint 37: USDC; 0.5.1,
+ *          (directory.ts) and its voucher book (voucher-book.ts), and reads Pyth's programs hourly. Since round 2
+ *          (2026-11-20) it also holds back a price campaign's stable proof refusal (refusal-hold.ts). Since round 3
+ *          (2026-11-23) it logs its RPC calls by method once a minute (`rpc-minute`, the SDK's rpc-calls.ts).
+ * Version: 0.7.2 (round 3: the call count; 0.7.1, round 2: the refusal hold; 0.7.0, RPC audit: the directory, the
+ *          voucher book, the hourly Pyth watch;
+ *          0.6.0, Sprint 37: USDC; 0.5.1,
  *          Sprint 33: the schedule in the watch; 0.5.0, Sprint 31: keeper v5; 0.4.1, Sprint 16: `settle_invariant`)
  * Sprint:  07 (standby keeper and watchdog); 31 (keeper v5); 37 (lane s37a); RPC audit, 2026-11-18
  *
  * Run: KEEPER_RPC_URL=... KEEPER_KEYPAIR=/path/outside/repo.json bun services/keeper/src/main.ts
  *      KEEPER_DRY_RUN=1 simulates and never sends. KEEPER_SETTLE=on also finalizes, settles and pays.
  */
-import { configAddress, decodeGlobalConfig, fetchRaw, rpcFor } from "@brot/sdk/read";
+import { configAddress, createRpcCalls, decodeGlobalConfig, fetchRaw, rpcFor } from "@brot/sdk/read";
 
 import { createAlerter } from "./alert";
 import { Backoff, DailyClock } from "./backoff";
@@ -32,12 +36,15 @@ import { createDirectory } from "./directory";
 import { startHealth, type KeeperState } from "./health";
 import { log } from "./log";
 import { createPythWatch, hourly } from "./pyth-watch";
+import { RefusalHold } from "./refusal-hold";
 import { handleRestart } from "./restart";
 import { setSendGate } from "./send";
 import { loadKeeperSigner } from "./signer";
 import { loadRestartSecret } from "./secret";
 import { startStandby } from "./standby-loop";
 import { checkCluster } from "./cluster-check";
+import { createPokeWait, waitMs } from "./pace";
+import { wakeFor } from "./wake-slot";
 import { newPoolMemory } from "./pool-window";
 import { runHouse } from "./house-main";
 import { requireIndexer, seedFromIndexer } from "./usdc-escrows";
@@ -48,8 +55,14 @@ import { newVoucherBook } from "./voucher-book";
 const config = loadConfig();
 const ops = loadOpsConfig();
 const payer = await loadKeeperSigner(config.keypairPath);
-const rpc = rpcFor(config.rpcUrl);
-const rpcB = config.rpcUrlB ? rpcFor(config.rpcUrlB) : null;
+// Round 3: the calls by method, one line a minute (the house opener's included); RPC B's, another provider's, apart.
+const [calls, callsB] = [createRpcCalls(), createRpcCalls()];
+const rpc = rpcFor(config.rpcUrl, calls);
+const rpcB = config.rpcUrlB ? rpcFor(config.rpcUrlB, callsB) : null;
+setInterval(() => {
+  const [counts, countsB] = [calls.take(), callsB.take()];
+  if (counts || countsB) log("rpc-minute", { counts: counts ?? {}, ...(countsB ? { rpcB: countsB } : {}) });
+}, 60_000).unref();
 const alerter = createAlerter();
 await checkCluster(rpc, config.cluster);
 log("v5-steps", { off: stepsOff(SDK_V5_BUILDERS) });
@@ -84,6 +97,7 @@ const cycle: CycleContext = {
   watch: createChainWatch(alerter, ops.thresholds, ops.idle, Date.now, scheduledFrom(config.houseSchedulePath)),
   pyth: hourly(createPythWatch(config.cluster, alerter)),
   directory: createDirectory(),
+  refusals: new RefusalHold(),
   // Sprint 14: the stage-1 re-read, simulated through RPC B first; a keeper without RPC B re-reads nothing.
   contest: rpcB ? { rpcB, alerter, waits: new Map() } : null,
   // Sprint 43: the pool-price windows; it acts only on campaigns of that kind, so it stays on unless said off.
@@ -94,7 +108,12 @@ const restart =
   secret && config.mode === "primary"
     ? (request: Request) => handleRestart(request, { secret, flagPath: config.restartFlagPath, now: Date.now })
     : undefined;
-startHealth(config.healthHost, config.healthPort, () => state, restart);
+// Round 3: with KEEPER_PACE=on, a quiet cycle waits for our pusher's POST /wake or a turn on the clock (pace.ts).
+// The signal names the slot the write landed in: the next head batch is read at it or later (wake-slot.ts).
+// /wake is routed only with the pace on (wakeFor); off, it answers 404 like any unknown path.
+const pokes = createPokeWait();
+const wake = wakeFor(config.pace, (slot) => pokes.poke(slot), () => state.last?.pace.slot ?? null);
+startHealth(config.healthHost, config.healthPort, () => state, restart, wake);
 log("start", {
   cluster: config.cluster,
   mode: config.mode,
@@ -127,6 +146,8 @@ process.on("SIGINT", stop);
 
 for (;;) {
   const started = Date.now();
+  const slot = pokes.takeSlot();
+  cycle.minContextSlot = slot === null ? null : BigInt(slot);
   // Sprint 37: the indexer's owed USDC escrows, at start and every 10 cycles, hints the release reads again on chain.
   if (config.indexerUrl && state.cycles % 10 === 0) await seedFromIndexer(cycle.settle.usdc!, config.indexerUrl);
   try {
@@ -134,7 +155,8 @@ for (;;) {
     state.lastError = null;
     state.cycles++;
     const { counts, settle, skipped, durationMs } = state.last;
-    log("cycle", { openCampaigns: state.last.openCampaigns, counts, skipped, settle, ms: durationMs });
+    const pace = config.pace ? (state.last.pace.hot ?? "quiet") : undefined;
+    log("cycle", { openCampaigns: state.last.openCampaigns, counts, skipped, settle, ms: durationMs, pace });
     if (BigInt(state.last.keeperLamports) < config.solFloorLamports) {
       alerter.alert("keeper_sol_low", "keeper", { lamports: Number(state.last.keeperLamports) });
     }
@@ -142,5 +164,8 @@ for (;;) {
     state.lastError = errorText(error);
     log("cycle-error", { detail: state.lastError });
   }
-  await new Promise((done) => setTimeout(done, Math.max(0, config.cycleMs - (Date.now() - started))));
+  const floor = Math.max(0, config.cycleMs - (Date.now() - started));
+  const paced = config.pace && state.last && state.lastError === null && allowed();
+  const target = paced ? waitMs(state.last!.pace, config.cycleMs, config.pace!.idleMs) : config.cycleMs;
+  await pokes.wait(floor, Math.max(floor, target - (Date.now() - started)));
 }
