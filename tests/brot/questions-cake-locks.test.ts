@@ -2,11 +2,12 @@
  * Purpose: a kind 19 Cake on stake pools after its birth (QUESTION-FORMATS-SPEC 1.0.3 sections 3.2, 3.4 and 6.3),
  *          through the binary in LiteSVM on the captured devnet pools: the join locks by the Clock at their edges, a
  *          yield taking joins in E1 − 2 and locked from E1 − 1, a size taking them in E1 − 1 and locked from E1, in SOL
- *          and in USDC; and a pool with no supply at E1 or at E0, which records no value, so the Cake voids
- *          `UnreadableAccount` instead of reading a −100% change (red team RT2 and RT2b). Needs the SBF build (the
- *          devnet one). Filter: `bun test tests/ -t "kind 19 pool locks"`.
- * Version: 0.1.0
- * Sprint:  47 (the fix round: ORCH 2026-11-24, decision 18; coordinator L-1, red team M2)
+ *          and in USDC; and a pool with no supply at E1, which records zero, a −100% change that decides the duel (red
+ *          team RT2, decision 18 reversed [FD 2026-11-24]), or at E0, which leaves no starting value, so the Cake voids
+ *          `UnreadableAccount` (RT2b). Needs the SBF build (the devnet one). Filter:
+ *          `bun test tests/ -t "kind 19 pool locks"`.
+ * Version: 0.2.0 (Sprint 48: RT2 decides, RT2b still voids; 0.1.0)
+ * Sprint:  47 (the fix round: ORCH 2026-11-24, decision 18; coordinator L-1, red team M2); 48
  */
 import { describe, expect, test } from "bun:test";
 
@@ -41,7 +42,7 @@ describe("kind 19 pool locks", () => {
     });
   }
 
-  test("a pool with no supply at E1 or at E0 records no value: the Cake voids UnreadableAccount (RT2, RT2b)", async () => {
+  test("a pool with no supply at E1 is a −100% change that decides (RT2); at E0 the Cake voids UnreadableAccount (RT2b)", async () => {
     for (const empty of [E + 3n, E + 1n]) {
       const { w, T, order, ask } = await poolWorld();
       const subjects = order.map((p, group): Subject => ({ source: Source.StakePoolYield, group, pool: p.at }));
@@ -71,7 +72,12 @@ describe("kind 19 pool locks", () => {
       }
       expectOk(await send(w, [cakeResolveIx(o.cake, o.campaign)]));
       const cake = readCake(w, o.cake);
-      expect([cake.state, cake.void_reason]).toEqual([CakeState.Void, P.VoidReason.UnreadableAccount]);
+      if (empty === E + 3n) {
+        // Group 0 at −100% against group 1's +5 bps: YES is "group 0 grew more", so NO (bit 1).
+        expect([cake.state, cake.void_reason, cake.winners]).toEqual([CakeState.Resolved, P.VoidReason.None, 2]);
+      } else {
+        expect([cake.state, cake.void_reason]).toEqual([CakeState.Void, P.VoidReason.UnreadableAccount]);
+      }
     }
   });
 });
