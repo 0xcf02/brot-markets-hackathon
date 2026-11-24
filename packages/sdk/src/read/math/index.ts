@@ -4,10 +4,11 @@
  *          finalize snapshot, the void returns, the entry close (TP 3.4.16); and, since Sprint 12, what a
  *          stored campaign owes (stored.ts: the pot rule, the opener's return, the creator share's status); and, since
  *          Sprint 13, the return a screen shows (shown.ts: the split only when the pot would split).
- * Version: 0.1.7 (Sprint 45: a void's class with P-1's byte, campaign-void.ts; 0.1.6, Sprint 30: the Fornada, fornada.ts;
- *          0.1.5, Sprint 28: the Turbo pool, turbo.ts; 0.1.4, Sprint 26: the added prizes' rules, prize.ts; 0.1.3,
- *          Sprint 24: the schedule from the config's section, the question key and its SHA-256)
- * Sprint:  05 (SDK: the math mirror); 12 (stored.ts); 13 (shown.ts); 24; 26; 28; 30; 45
+ * Version: 0.1.8 (Sprint 48: the pot of N answers, pot-curve.ts, pot-snapshot.ts and pot-settle.ts, from the
+ *          specification until lane qp's Rust lands; 0.1.7, Sprint 45: a void's class with P-1's byte, campaign-void.ts;
+ *          0.1.6, Sprint 30: the Fornada, fornada.ts; 0.1.5, Sprint 28: the Turbo pool, turbo.ts; 0.1.4, Sprint 26: the
+ *          added prizes' rules, prize.ts; 0.1.3, Sprint 24: the schedule from the config's section, the question key)
+ * Sprint:  05 (SDK: the math mirror); 12 (stored.ts); 13 (shown.ts); 24; 26; 28; 30; 45; 48
  *
  * Every function mirrors one Rust function of programs/brot-markets/src/math/ (or settlement/rules.rs),
  * with the same rounding and the same refusals, thrown as `BrotRefusal`. The data contract (TP 3.1):
@@ -15,6 +16,20 @@
  * replays every one of them here (X0.3). Amounts are bigint lamports; rates and exponents are numbers.
  */
 export { houseFee, oneSidedFee } from "./fees";
+export { POT_WEIGHT, potWeightBps, weightedAmount } from "./pot-curve";
+export { potFee, potTotals, type GuessSums, type PotBooksInput, type PotTotals } from "./pot-totals";
+export { potSnapshot, type PotSnapshotInput, type PotSnapshotOf, type PotVerdict } from "./pot-snapshot";
+export {
+  guessDistance,
+  guessRadiusConfirmed,
+  guessShareReached,
+  guessSums,
+  potEntryTurbo,
+  potNobodyRightRefund,
+  potSplitPayout,
+  type GuessEntry,
+  type PotEntryTurbo,
+} from "./pot-settle";
 export {
   MIN_PRICE_EXPONENT,
   MAX_PRICE_EXPONENT,
