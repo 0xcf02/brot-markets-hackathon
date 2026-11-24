@@ -606,7 +606,7 @@ export const BROT_MARKETS_ERROR__RADIUS_REJECTED = 0x18da; // 6362
 export const BROT_MARKETS_ERROR__RECOUNT_NOT_ALLOWED = 0x18db; // 6363
 /** ClockScheduleUnknown: Neither the EpochSchedule sysvar nor the compiled schedule places the Clock's slot in its epoch */
 export const BROT_MARKETS_ERROR__CLOCK_SCHEDULE_UNKNOWN = 0x18e8; // 6376
-/** HouseFailureRelabel: Under the Pyth-failure rule, a void that is Brot's failure cannot be relabelled as an outside cause */
+/** HouseFailureRelabel: Under the Pyth-failure rule, this void returns everything and cannot be relabelled as an outside cause */
 export const BROT_MARKETS_ERROR__HOUSE_FAILURE_RELABEL = 0x18e9; // 6377
 /** CakeNotTopLevel: cake_record and cake_resolve must be called at the top level of the transaction */
 export const BROT_MARKETS_ERROR__CAKE_NOT_TOP_LEVEL = 0x18ea; // 6378
@@ -1039,7 +1039,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__FORNADA_WHILE_PAUSED]: `The pause stops new Fornadas and new tickets`,
     [BROT_MARKETS_ERROR__GUESS_ALREADY_SET]: `This wallet already placed another guess on this question`,
     [BROT_MARKETS_ERROR__GUESS_OFF_GRID]: `The guess is off the question's grid or outside its range`,
-    [BROT_MARKETS_ERROR__HOUSE_FAILURE_RELABEL]: `Under the Pyth-failure rule, a void that is Brot's failure cannot be relabelled as an outside cause`,
+    [BROT_MARKETS_ERROR__HOUSE_FAILURE_RELABEL]: `Under the Pyth-failure rule, this void returns everything and cannot be relabelled as an outside cause`,
     [BROT_MARKETS_ERROR__HOUSE_KIND_NOT_ALLOWED]: `House campaigns do not open in this kind (house_kinds)`,
     [BROT_MARKETS_ERROR__ILLEGAL_TRANSITION]: `The transition is not in the table of TP 3.4.2`,
     [BROT_MARKETS_ERROR__INSTRUCTION_NOT_BUILT]: `This instruction is not built yet: it refuses every call until its sprint`,

@@ -6,15 +6,16 @@
  *          recipient, a USDC campaign's mint and token accounts), the Clock and Rent sysvars (devnet's rent is not
  *          LiteSVM's), and the program as deployed (its ProgramData account; the ELF's length and SHA-256 recorded): each
  *          a `campaigns-v5-<address>.bin` of tests/fixtures with its entry in index.json, the capture in campaigns-v5.json;
- *          tests/brot/regression-v5.test.ts reads it.
- * Version: 0.1.1 (the fix round: each campaign's P-1 byte recorded)
- * Sprint:  45 (the regression proof), after scripts/capture-tx-v1.ts
+ *          tests/brot/regression-v5.test.ts reads it. Since Sprint 48 the capture before it is kept as the previous set
+ *          (./capture-fixtures-campaigns-sets.ts), and the proof runs on both.
+ * Version: 0.2.0 (Sprint 48: the previous set kept; 0.1.1, the fix round: each campaign's P-1 byte recorded)
+ * Sprint:  45 (the regression proof), after scripts/capture-tx-v1.ts; 48
  *
  * Usage: bun scripts/capture-fixtures-campaigns.ts. Reads the public devnet RPC; CAPTURE_RPC_URL overrides it and is
  *        never printed or written (the index says "public" or "keyed"). Five calls; a lasting rate limit stops it.
  */
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { getAddressDecoder, type Address } from "@solana/kit";
 
@@ -34,11 +35,12 @@ import {
 import { ataAddress } from "@brot/sdk/tx";
 
 import { elfLength, rpcCaller } from "./capture-fixtures-campaigns-io";
+import { keepLatestAsPrevious, LATEST, shareIdentical } from "./capture-fixtures-campaigns-sets";
 
 const KEYED = process.env.CAPTURE_RPC_URL !== undefined;
 const RPC = process.env.CAPTURE_RPC_URL ?? "https://api.devnet.solana.com";
 const OUT = join(import.meta.dir, "../tests/fixtures");
-const [PREFIX, RECORD] = ["campaigns-v5-", "campaigns-v5.json"];
+const [PREFIX, RECORD] = [LATEST.prefix, LATEST.record];
 const DEVNET_GENESIS = "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG";
 const [CLOCK, RENT] = ["SysvarC1ock11111111111111111111111111111111", "SysvarRent111111111111111111111111111111111"];
 const TAG: Record<number, string> = { 1: "config", 2: "campaign", 3: "entry", 5: "join", 6: "sealed-fee" };
@@ -145,11 +147,10 @@ const elf = elfAll.subarray(0, elfLength(elfAll));
 if (elfAll.subarray(elf.length).some((byte) => byte !== 0)) throw new Error("bytes after the ELF are not zero");
 
 // Each account a `.bin` of tests/fixtures beside the others, its entry in their index.json (tests/fixtures.test.ts
-// checks both); this capture's own record in campaigns-v5.json. A new capture replaces the last one whole.
+// checks both); this capture's own record in campaigns-v5.json. The last capture becomes the previous set (Sprint 48).
 const sha = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
-const shared: Record<string, unknown> = JSON.parse(readFileSync(join(OUT, "index.json"), "utf8"));
-for (const name of Object.keys(shared).filter((n) => n.startsWith(PREFIX))) delete shared[name];
-for (const file of readdirSync(OUT).filter((f) => f.startsWith(PREFIX) && f.endsWith(".bin"))) rmSync(join(OUT, file));
+const shared = JSON.parse(readFileSync(join(OUT, "index.json"), "utf8"));
+keepLatestAsPrevious(OUT, shared);
 const index: Record<string, unknown> = {};
 for (const a of [...accounts.values()].sort((x, y) => x.address.localeCompare(y.address))) {
   writeFileSync(join(OUT, `${PREFIX}${a.address}.bin`), a.data);
@@ -159,6 +160,8 @@ for (const a of [...accounts.values()].sort((x, y) => x.address.localeCompare(y.
   const entry = { address, owner, length: data.length, sha256: sha(data), slot, note };
   shared[`${PREFIX}${address}`] = { ...entry, cluster: "devnet" };
 }
+// A previous file the new capture holds byte for byte is kept once, under the new name.
+shareIdentical(OUT, shared);
 // The other fixtures keep their order; this capture's entries follow them, sorted by address.
 writeFileSync(join(OUT, "index.json"), `${JSON.stringify(shared, null, 2)}\n`);
 const clock = accounts.get(CLOCK)!.data;
