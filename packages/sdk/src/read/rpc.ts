@@ -5,8 +5,10 @@
  *          bigints as plain numbers whatever the page has patched (plain-integers.ts, bug #10). Since the RPC
  *          audit of 2026-11-18: the Clock decoded from bytes a caller read in its own batch (`chainTimeOf`), and the
  *          rent minimum asked once per client and size (`rentOnce`).
- * Version: 0.1.2 (RPC audit: `chainTimeOf`, `rentOnce`; 0.1.1, the client immune to a page's toJSON; 0.1.0, Sprint 05)
- * Sprint:  05 (SDK); bug #10, 2026-11-17; RPC audit, 2026-11-18
+ *          Since round 3 (2026-11-23), `rpcFor` can count the methods it sends (rpc-calls.ts).
+ * Version: 0.1.3 (round 3: the call count; 0.1.2, RPC audit: `chainTimeOf`, `rentOnce`; 0.1.1, the client immune to a
+ *          page's toJSON; 0.1.0, Sprint 05)
+ * Sprint:  05 (SDK); bug #10, 2026-11-17; RPC audit, 2026-11-18; RPC round 3, 2026-11-23
  *
  * Read-only: nothing here signs or sends. The Clock sysvar is decoded here (40 bytes: slot, epoch start,
  * epoch, leader schedule epoch, Unix time) because Kit's root does not re-export its sysvar helpers.
@@ -25,6 +27,7 @@ import { Cursor } from "./chain/cursor";
 import { epochScheduleFromBytes, type EpochSchedule } from "./chain/epoch";
 import { withPlainIntegers } from "./plain-integers";
 import type { FetchedAccount } from "./quote";
+import { withCallCount, type RpcCalls } from "./rpc-calls";
 
 /** Kit's RPC client, as `createSolanaRpc` returns it. */
 export type SolanaRpc = ReturnType<typeof createSolanaRpc>;
@@ -35,9 +38,12 @@ export type ChainTime = { slot: bigint; epoch: bigint; unixTimestamp: bigint };
 /**
  * A client for `rpcUrl` (any provider: the point of `recheck` is that it need not be ours): Kit's default transport,
  * its bigint parameters handed over as plain numbers (withPlainIntegers), so an extension's toJSON cannot reach them.
+ * With `calls`, every method it sends is counted there (rpc-calls.ts, RPC round 3).
  */
-export const rpcFor = (rpcUrl: string): SolanaRpc =>
-  createSolanaRpcFromTransport(withPlainIntegers(createDefaultRpcTransport({ url: rpcUrl })));
+export const rpcFor = (rpcUrl: string, calls?: RpcCalls): SolanaRpc => {
+  const base = createDefaultRpcTransport({ url: rpcUrl });
+  return createSolanaRpcFromTransport(withPlainIntegers(calls ? withCallCount(base, calls) : base));
+};
 
 const base64Bytes = (data: readonly [string, string] | string) =>
   new Uint8Array(getBase64Encoder().encode(Array.isArray(data) ? data[0] : (data as string)));

@@ -15,14 +15,15 @@
  *          last (edge.ts, visitor-gate.ts, swept every ten seconds), and the indexer's routes go through a short
  *          micro-cache (indexer-cache.ts, API_INDEXER_CACHE_MS). Since the RPC credit cut of 2026-11-18 the snapshot
  *          carries what did not change (snapshot-carry.ts), and the history loop turns after each snapshot and reads the
- *          chain only when its gate says so (history-gate.ts).
- * Version: 0.11.0 (2026-11-18: the carried snapshot, the history gate; 0.10.0, 2026-11-17: the rate limit, the cache
- *          policy, the micro-cache)
+ *          chain only when its gate says so (history-gate.ts). Since round 3 (2026-11-23), one `rpc-minute` line a
+ *          minute counts its RPC calls by method.
+ * Version: 0.11.1 (round 3: the call count; 0.11.0, 2026-11-18: the carried snapshot, the history gate; 0.10.0,
+ *          2026-11-17: the rate limit, the cache policy, the micro-cache)
  * Sprint:  08 (indexer and API, hackathon MVP); 13; 31; 34; 38; 43; security hardening, 2026-11-17; RPC credit cut
  *
  * Run: API_RPC_URL=... bun services/api/src/main.ts
  */
-import { rpcFor } from "@brot/sdk/read";
+import { createRpcCalls, rpcFor } from "@brot/sdk/read";
 
 import { loadApiConfig } from "./config";
 import { createCrumbsProxy } from "./crumbs-proxy";
@@ -50,12 +51,14 @@ const config = loadApiConfig();
 // Sprint 38's fix round: on, the keyed API refuses to start without its secret, the ledger, the client address and the
 // tunnel secret, the error naming the missing setting.
 const keyed = loadKeyedConfig(config);
-const rpc = rpcFor(config.rpcUrl);
+// Round 3: the calls by method, one `rpc-minute` line a minute (the history's own RPC, when set, apart).
+const [calls, historyCalls] = [createRpcCalls(), createRpcCalls()];
+const rpc = rpcFor(config.rpcUrl, calls);
 const snapshots = createSnapshotter();
 const store = createStore(rpc, snapshots.take);
 const labels = createTeamLabels(config.indexerUrl);
 // The history can read through its own RPC (API_HISTORY_RPC_URL), so its bursts never spend the snapshot's rate limit.
-const history = createHistory(config.historyRpcUrl ? rpcFor(config.historyRpcUrl) : rpc, {
+const history = createHistory(config.historyRpcUrl ? rpcFor(config.historyRpcUrl, historyCalls) : rpc, {
   perRefresh: config.historyPerRefresh,
 });
 const historyGate = createHistoryGate({ mark: snapshots.mark });
@@ -85,7 +88,7 @@ const handle = createHandler(store, {
     ? createKeyedHandler({
         ...{ store, labels, ledger: createKeyLedger(config.ledgerUrl, keyed.secret) },
         ...{
-          prepare: sdkPrepare(config.rpcUrl),
+          prepare: sdkPrepare(config.rpcUrl, calls),
           trustCf: config.trustCfConnectingIp,
           tunnelSecret: config.tunnelSecret,
         },
@@ -125,6 +128,10 @@ console.log(
 const log = (fields: Record<string, unknown>) =>
   console.log(JSON.stringify({ ts: new Date().toISOString(), ...fields }));
 const pause = () => new Promise((done) => setTimeout(done, config.refreshMs));
+setInterval(() => {
+  const [counts, own] = [calls.take(), historyCalls.take()];
+  if (counts || own) log({ event: "rpc-minute", counts: counts ?? {}, ...(own ? { history: own } : {}) });
+}, 60_000).unref();
 
 /** The campaign snapshot, which the site's lists and entry panel depend on: never waits for the history. */
 async function snapshotLoop() {

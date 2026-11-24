@@ -10,8 +10,10 @@
  *          the RPC audit (2026-11-18) the context keeps the campaign directory (directory.ts), so an idle cycle reads
  *          one batch; without one, every cycle lists the campaigns, as before. Since round 2 (2026-11-20) it also
  *          keeps the refusal hold (refusal-hold.ts): a price campaign's stable proof refusal is not simulated again
- *          until something it depends on changes or its wait ends.
- * Version: 0.5.1 (round 2: the refusal hold; 0.5.0, RPC audit: the directory; 0.4.0, Sprint 43: the pool-price windows
+ *          until something it depends on changes or its wait ends. Since round 3 (2026-11-23) the report says how
+ *          soon the next cycle must run (pace.ts).
+ * Version: 0.5.2 (round 3: the pace; 0.5.1, round 2: the refusal hold; 0.5.0, RPC audit: the directory; 0.4.0,
+ *          Sprint 43: the pool-price windows
  *          tracked and closed; 0.3.0,
  *          Sprints 14 and 15: the stage-1 re-read; the lapse and the sealed fees through the settlement)
  * Sprint:  06 (server and primary keeper); 07 carry-over; 14 and 15 (lane L14K); 43; RPC audit, 2026-11-18
@@ -27,6 +29,7 @@ import { log } from "./log";
 import { worthSimulating } from "./prefilter";
 import { poolTask, type PoolMemory } from "./pool-window";
 import type { PythReport, PythWatch } from "./pyth-watch";
+import { paceOf, type Pace } from "./pace";
 import { holdable, holdState, type RefusalHold } from "./refusal-hold";
 import { tryResolve, type Attempt, type AttemptResult } from "./resolve";
 import { settleTask, type SettleContext, type SettleReport } from "./settle";
@@ -45,6 +48,8 @@ export type CycleContext = {
   directory?: Directory | null;
   /** Round 2: stable proof refusals held back; absent: every refused campaign is simulated each cycle. */
   refusals?: RefusalHold | null;
+  /** Round 3's review: the head batch is read at this slot or later (the pusher's signal, wake-slot.ts). */
+  minContextSlot?: bigint | null;
 };
 
 export type CycleReport = {
@@ -73,6 +78,8 @@ export type CycleReport = {
   /** RPC audit: the campaigns were listed this cycle (`getProgramAccounts`), not read from the head batch. */
   listed: boolean;
   alerts: number;
+  /** Round 3: how soon the next cycle must run (pace.ts); followed only with KEEPER_PACE=on. */
+  pace: Pace;
 };
 
 const ACTIONS: readonly Attempt[] = ["resolved", "wouldResolve", "refused", "failed"];
@@ -143,7 +150,7 @@ async function pythReport(ctx: CycleContext, landing: LandingContext): Promise<C
 export async function runCycle(ctx: CycleContext, dryRun: boolean): Promise<CycleReport> {
   const started = Date.now();
   const landing: LandingContext = { ...ctx.landing, dryRun };
-  const view = await readChainView(landing.rpc, landing.payer.address, ctx.directory ?? undefined);
+  const view = await readChainView(landing.rpc, landing.payer.address, ctx.directory ?? undefined, ctx.minContextSlot);
   const { counts, attempts, skipped, held } = await resolveOpen(landing, view, ctx.refusals ?? null, started);
   const contest = await contestReport(ctx, landing, view);
   const settle = await settleTask({ ...ctx.settle, landing }, view);
@@ -172,6 +179,7 @@ export async function runCycle(ctx: CycleContext, dryRun: boolean): Promise<Cycl
     readBatches: view.batches,
     listed: view.listed ?? true,
     alerts,
+    pace: paceOf(view, { counts, settle, contest, pool }),
   };
 }
 

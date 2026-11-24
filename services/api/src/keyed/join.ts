@@ -11,11 +11,12 @@
  *          chain through the API's own RPC setting (API_RPC_URL), nothing else, each call aborted at the time bound,
  *          against the snapshot's program deploy when known (A-8). A refusal is an answer, `ok: false` with its stage
  *          (`check`, `funds` or `simulation`), as the SDK names it.
- * Version: 0.2.0 (the fix round: no field name echoed, the abortable RPC, the deploy slot)
- * Sprint:  38 (the open API with keys, built switched off)
+ * Version: 0.2.1 (round 3, 2026-11-23: the calls counted; 0.2.0, the fix round: no field name echoed, the abortable
+ *          RPC, the deploy slot)
+ * Sprint:  38 (the open API with keys, built switched off); RPC round 3
  */
 import { prepareJoin, type PreparedJoin } from "@brot/sdk/tx";
-import { Side, type SolanaRpc } from "@brot/sdk/read";
+import { Side, withCallCount, type RpcCalls, type SolanaRpc } from "@brot/sdk/read";
 import {
   address,
   createDefaultRpcTransport,
@@ -92,9 +93,13 @@ export function parseJoinTerms(text: string): JoinTerms {
  */
 export type Prepare = (terms: JoinTerms, o: { signal: AbortSignal; deploySlot?: bigint }) => Promise<PreparedJoin>;
 
-/** Kit's RPC on `rpcUrl` whose every call also ends with `signal` (the fix round: the time bound aborts them). */
-export function abortableRpc(rpcUrl: string, signal: AbortSignal): SolanaRpc {
-  const base = createDefaultRpcTransport({ url: rpcUrl });
+/**
+ * Kit's RPC on `rpcUrl` whose every call also ends with `signal` (the fix round: the time bound aborts them); with
+ * `calls`, each method is counted there (round 3, the API's `rpc-minute` line).
+ */
+export function abortableRpc(rpcUrl: string, signal: AbortSignal, calls?: RpcCalls): SolanaRpc {
+  const plain = createDefaultRpcTransport({ url: rpcUrl });
+  const base = calls ? (withCallCount(plain, calls) as typeof plain) : plain;
   const transport = ((config: Parameters<typeof base>[0]) =>
     base({ ...config, signal: config.signal ? AbortSignal.any([config.signal, signal]) : signal })) as typeof base;
   return createSolanaRpcFromTransport(transport) as unknown as SolanaRpc;
@@ -102,10 +107,10 @@ export function abortableRpc(rpcUrl: string, signal: AbortSignal): SolanaRpc {
 
 /** The SDK's preparation through the API's own RPC (API_RPC_URL), the wallet a no-op signer: nothing here can sign. */
 export const sdkPrepare =
-  (rpcUrl: string): Prepare =>
+  (rpcUrl: string, calls?: RpcCalls): Prepare =>
   (t, o) =>
     prepareJoin({
-      ...{ rpc: abortableRpc(rpcUrl, o.signal), baker: createNoopSigner(t.wallet), campaign: t.campaign },
+      ...{ rpc: abortableRpc(rpcUrl, o.signal, calls), baker: createNoopSigner(t.wallet), campaign: t.campaign },
       ...{ side: t.side === "yes" ? Side.Yes : Side.No, amount: t.amount, turbo: t.turbo },
       ...{ slippageBps: t.slippageBps, expectedEntryTotal: t.expectedEntryTotal },
       ...(o.deploySlot === undefined ? {} : { deploySlot: o.deploySlot }),

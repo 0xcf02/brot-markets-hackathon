@@ -33,6 +33,7 @@ import {
 import type { OpenCampaign } from "./campaigns";
 import { createDirectory, type Directory } from "./directory";
 import { sendCount } from "./send";
+import { readAtSlot } from "./wake-slot";
 
 /** An account as `getMultipleAccounts` returns it: the owner, the bytes and the lamports. */
 export type Held = FetchedAccount & { lamports: bigint };
@@ -61,6 +62,9 @@ export type ChainView = {
   sentAtRead?: number;
   /** RPC audit: addresses for the next cycle's head batch (the directory's). */
   want?: (addresses: readonly string[]) => void;
+  /** Round 3's review: the head batch's context slot, and whether it was read below the slot asked (wake-slot.ts). */
+  contextSlot?: bigint | null;
+  behind?: boolean;
 };
 
 const NO_MINT = "11111111111111111111111111111111";
@@ -77,23 +81,27 @@ async function vaultOf(campaign: Address): Promise<Address> {
   return vault;
 }
 
-/** `addresses` (duplicates read once), 100 per call; the map answers every address asked, `null` if missing. */
+/** `addresses` (duplicates read once), 100 per call, at `minContextSlot` or later when given (wake-slot.ts). */
 export async function fetchMany(
   rpc: SolanaRpc,
   addresses: readonly string[],
-): Promise<{ accounts: Map<string, Held | null>; calls: number }> {
+  minContextSlot?: bigint,
+): Promise<{ accounts: Map<string, Held | null>; calls: number; slot: bigint | null }> {
   const unique = [...new Set(addresses)];
   const accounts = new Map<string, Held | null>();
   let calls = 0;
+  let slot: bigint | null = null;
+  const bound = minContextSlot === undefined ? {} : { minContextSlot };
   for (let from = 0; from < unique.length; from += BATCH) {
     const chunk = unique.slice(from, from + BATCH);
-    const { value } = await rpc
+    const { context, value } = await rpc
       .getMultipleAccounts(
         chunk.map((at) => address(at)),
-        { encoding: "base64", commitment: "confirmed" },
+        { encoding: "base64", commitment: "confirmed", ...bound },
       )
       .send();
     calls++;
+    if (context?.slot !== undefined && (slot === null || BigInt(context.slot) > slot)) slot = BigInt(context.slot);
     chunk.forEach((at, i) => {
       const account = value[i];
       accounts.set(
@@ -109,7 +117,7 @@ export async function fetchMany(
       );
     });
   }
-  return { accounts, calls };
+  return { accounts, calls, slot };
 }
 
 /**
@@ -142,17 +150,19 @@ async function readsOf(campaigns: readonly OpenCampaign[]) {
   return { metricOf, vaults: await Promise.all(campaigns.map((c) => vaultOf(c.address))) };
 }
 
-/** One cycle's view of the chain; without a directory kept between cycles (a test, a one-off read), a listing. */
+/** One cycle's view of the chain (no directory kept between cycles: a listing); its head batch at `minContextSlot`. */
 export async function readChainView(
   rpc: SolanaRpc,
   keeper: Address,
   directory: Directory = createDirectory(),
+  minContextSlot?: bigint | null,
 ): Promise<ChainView> {
   const [config, feeVault] = [await configAddress(), await feeVaultAddress()];
   const start = await directory.startCycle(rpc);
   const first = start.first ? await readsOf(start.first) : { metricOf: [], vaults: [] };
   const fixed = [config, CLOCK_SYSVAR_ID, feeVault, SOL_USD_ACCOUNT, keeper];
-  const head = await fetchMany(rpc, [...fixed, ...start.hints, ...first.metricOf, ...first.vaults]);
+  const reads = [...fixed, ...start.hints, ...first.metricOf, ...first.vaults];
+  const { value: head, behind } = await readAtSlot((min) => fetchMany(rpc, reads, min), minContextSlot);
   const clock = head.accounts.get(CLOCK_SYSVAR_ID);
   if (!clock) throw new Error("the Clock sysvar is missing");
   const configRaw = head.accounts.get(config) ?? null;
@@ -183,5 +193,7 @@ export async function readChainView(
     listed,
     sentAtRead: sendCount(),
     want: (addresses) => directory.want(addresses),
+    contextSlot: head.slot,
+    behind,
   };
 }

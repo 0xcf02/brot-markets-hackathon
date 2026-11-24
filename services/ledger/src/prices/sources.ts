@@ -7,8 +7,8 @@
  *          positive price), the latest or the one at a publish time. Hermes's answer is trusted as Pyth's service gives
  *          it (its signed update is not verified here), so a row says which source it came from. Neither key nor URL is
  *          ever logged, written or quoted in an error.
- * Version: 0.0.1
- * Sprint:  31 (the price ledger)
+ * Version: 0.0.2 (RPC round 3, 2026-11-23: the chain source's row from bytes in hand, `fromAccount`; 0.0.1)
+ * Sprint:  31 (the price ledger); RPC round 3
  *
  * Hermes has needed an API key since 2026-08-26; the upgraded generation's service is `pyth.dourolabs.app/hermes`,
  * with the key in the `Authorization` header (knowledge-base/tecnologia/pyth-leitor-de-preco.md §1.5). Its exact header
@@ -30,6 +30,8 @@ export type PriceRow = {
 export type PriceSource = {
   readonly name: "chain" | "hermes";
   latest(): Promise<PriceRow>;
+  /** Round 3 (chain only): the row of the account's owner and bytes already in hand, checked as `latest` checks a read. */
+  fromAccount?(held: { owner: string; data: Uint8Array }): PriceRow;
   /** The price published at `publishTime` (Hermes only); null when the source keeps no history. */
   at?(publishTime: bigint): Promise<PriceRow | null>;
 };
@@ -39,7 +41,21 @@ export class PriceRefused extends Error {
   override name = "PriceRefused";
 }
 
-/** The sponsored SOL/USD account, read on-chain at `finalized`. */
+/** The sponsored SOL/USD account's row from its owner and bytes: the SDK's checks, then a positive price. */
+function chainRow(owner: string, data: Uint8Array): PriceRow {
+  const r = readPriceUpdate(owner, data, SOL_USD_FEED_HEX);
+  if (r.price <= 0n) throw new PriceRefused("a price that is not positive");
+  return {
+    publishTime: r.publishTime,
+    price: r.price,
+    conf: r.conf,
+    exponent: r.exponent,
+    postedSlot: r.postedSlot,
+    source: "chain",
+  };
+}
+
+/** The sponsored SOL/USD account, read on-chain at `finalized`, or handed over from a notification (round 3). */
 export function chainSource(rpc: SolanaRpc, timeoutMs = 20_000): PriceSource {
   return {
     name: "chain",
@@ -48,18 +64,9 @@ export function chainSource(rpc: SolanaRpc, timeoutMs = 20_000): PriceSource {
         .getAccountInfo(address(SOL_USD_ACCOUNT), { encoding: "base64", commitment: "finalized" })
         .send({ abortSignal: AbortSignal.timeout(timeoutMs) });
       if (!value) throw new PriceRefused("the sponsored SOL/USD account does not exist on this cluster");
-      const data = new Uint8Array(getBase64Encoder().encode(value.data[0]));
-      const r = readPriceUpdate(value.owner, data, SOL_USD_FEED_HEX);
-      if (r.price <= 0n) throw new PriceRefused("a price that is not positive");
-      return {
-        publishTime: r.publishTime,
-        price: r.price,
-        conf: r.conf,
-        exponent: r.exponent,
-        postedSlot: r.postedSlot,
-        source: "chain",
-      };
+      return chainRow(value.owner, new Uint8Array(getBase64Encoder().encode(value.data[0])));
     },
+    fromAccount: (held) => chainRow(held.owner, held.data),
   };
 }
 
