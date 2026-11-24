@@ -1,114 +1,143 @@
 /**
- * Purpose: the snapshot of a pot with N answers (QUESTION-FORMATS-SPEC 1.0.4 sections 7.2 to 7.5): today's pure parts
- *          (`creatorShare`, `distributable`, the OneSided and Refund returns, the Turbo snapshot) with the answers added
- *          up. W is the winning answers (a tie: their union), V their early money and L every other answer's; V_w the
- *          winners' weighted early money; late amounts stay out and come back whole. Brot's fee is capped when someone
- *          is right and uncapped when nobody is (`NobodyRight`). Built from the specification ahead of lane qp's
- *          `math/pot_snapshot.rs`, which it will be pinned to.
- * Version: 0.1.0
+ * Purpose: `potSnapshot`, what `pot_finalize` will store from a pot's sums and its verdict (QUESTION-FORMATS-SPEC 1.0.4
+ *          sections 7.2 to 7.5): the mode, V, L and V_w, Brot's fee (capped when someone is right, uncapped when
+ *          nobody is), the creator share, the distributable, what Brot keeps and what goes back to the opener, on
+ *          today's parts (`creatorShare`, `distributable`, the void and no-entry returns). Mirrors
+ *          programs/brot-markets/src/math/pot_snapshot.rs; pinned by tests/sdk/rust-bodies-pinned-48.ts.
+ * Version: 0.2.0 (Sprint 48's second pass: aligned to lane qp's Rust, over the pot's sums; 0.1.0, the first pass, from
+ *          the specification, over the books and a winners mask, with a team flag and the Turbo inside)
  * Sprint:  48 (lane qw: the pot's math in the SDK)
  *
- * ```text
- * fee, someone right  = min(ceil(L × fee_bps ÷ 10,000), floor((V + L) × fee_cap_bps ÷ 10,000))
- * fee, NobodyRight    = ceil(L × fee_bps ÷ 10,000)                      L is every early entry
- * share               = floor((V + L) × creator_share_bps ÷ 10,000); from_pot = min(share, L − fee); the rest from the fee
- * Split               = V > 0, L > fee + share: distributable = V + L − fee − from_pot + the prize + the sponsors' parts
- * OneSided            = V > 0 with L = 0 or L ≤ fee + share (on the capped fee); or one answer alone holds money
- * NobodyRight         = V = 0 with two or more answers holding money: distributable = L − fee − from_pot, back pro rata
- * Refund              = a void (the opening fee by its class), or no entry at all (Brot keeps the opening fee)
- * ```
- * A guess pot (F7) passes its pass's sums (`guess`): V = `stake_within`, V_w = `weighted_within`, its Turbo twins, L the
- * rest; it is never `NobodyRight`, and the one-answer row does not apply (section 7.2's guess row).
+ * | Case (early money, unweighted) | Mode |
+ * |---|---|
+ * | a void | `Refund`: every entry whole; the opening fee by the void's class |
+ * | no entry at all, late ones included | `Refund`: the prize back; Brot keeps the opening fee |
+ * | at most one answer holds money (not a guess), or a guess with nobody within the radius | `OneSided` |
+ * | V = 0, two or more answers hold money (not a guess) | `NobodyRight`: the uncapped fee, the share, the rest back |
+ * | V > 0, L = 0, or L ≤ fee + share (the capped fee) | `OneSided` |
+ * | otherwise | `Split`: distributable = V + L − fee − share from the pot + the prize + the sponsors' pot parts |
+ *
+ * The share is computed on every pot, a house pot's too (the settlement pays it to Brot by the pot's flags, lane qp's
+ * [PROP]). Early winning money with no weight, or a weight with none, is `InvariantViolated` (I25).
  */
-import { PotSettleMode, SettleMode } from "../../idl/generated/types";
-import { argU16, argU64, minBig, toU64, u128 } from "./integers";
-import { creatorShare, distributable } from "./payout";
-import { bpsFloorWide, checkedBps } from "./rounding";
-import { potFee, potTotals, type GuessSums, type PotBooksInput, type PotTotals } from "./pot-totals";
-import { turboSnapshot, type TurboSnapshot } from "./turbo";
+import { PotSettleMode } from "../../idl/generated/types";
+import { refuse } from "../errors";
+import { argU16, argU64 } from "./integers";
+import { creatorShare, distributable, type CreatorShare } from "./payout";
+import { nobodyRightShare, potFee, potViable } from "./pot-fee";
+import { potAdd, potSub, type PotSums } from "./pot-sums";
+import { checkedBps } from "./rounding";
 import { keptOpeningReturn, voidReturn, type OpenerReturn, type VoidClass } from "./void";
 
-export type PotVerdict = { kind: "Answers"; winners: number } | { kind: "Void"; voidClass: VoidClass };
+/** The verdict the snapshot is taken on: the Cake's winners are already in the sums (`PotVerdict`). */
+export type PotVerdict = { kind: "Decided" } | { kind: "Void"; voidClass: VoidClass };
 
-export type PotSnapshotInput = {
+/** Everything the snapshot needs (`PotInput`): amounts in lamports or USDC units, rates in bps as copied at opening. */
+export type PotInput = {
   verdict: PotVerdict;
-  answers: number;
-  books: PotBooksInput;
-  guess?: GuessSums;
+  sums: PotSums;
+  /** A guess pot (section 6.7). */
+  guess: boolean;
   prize: bigint;
   openingFee: bigint;
-  /** The sponsors' pot parts: inside the distributable on a Split, back to their payers otherwise. */
+  /** The sponsors' pot parts: inside the distributable on a `Split`, back to their payers otherwise. */
   sponsorPrize: bigint;
   feeBps: number;
   feeCapBps: number;
   oneSidedFeeBps: number;
   creatorShareBps: number;
-  turboFeeBps: number;
-  /** A team pot has no creator share (I12). */
-  creatorIsTeam: boolean;
 };
 
-export type PotSnapshotOf = PotTotals & {
+/** What `pot_finalize` stores (`PotSnap`); V, L and V_w are reported in every mode but a `Refund`. */
+export type PotSnap = {
   mode: PotSettleMode;
+  right: bigint;
+  wrong: bigint;
+  weightedRight: bigint;
+  refundedLate: bigint;
   fee: bigint;
+  /** `fromPot + shareFromFee`. */
   share: bigint;
   shareFromFee: bigint;
   fromPot: bigint;
   distributable: bigint;
   brotKeeps: bigint;
   toOpener: bigint;
-  turbo: TurboSnapshot;
 };
 
-/** The creator's share on a pot (today's split by source); `NobodyRight` has V = 0, which `creatorShare` refuses. */
-function shareOf(input: PotSnapshotInput, v: bigint, l: bigint, fee: bigint) {
-  if (input.creatorIsTeam) return { fromPot: 0n, fromFee: 0n };
-  if (v > 0n) return creatorShare(v, l, input.prize, fee, input.creatorShareBps);
-  const share = bpsFloorWide(l, input.creatorShareBps);
-  const fromPot = minBig(share, toU64(l - fee));
-  return { fromPot, fromFee: minBig(toU64(share - fromPot), fee) };
-}
+/** `returned`: a mode with nothing split, its opener's return, the late parts refunded. */
+const returned = (mode: PotSettleMode, s: PotSums, ret: OpenerReturn): PotSnap => ({
+  mode,
+  right: 0n,
+  wrong: 0n,
+  weightedRight: 0n,
+  refundedLate: s.late,
+  fee: 0n,
+  share: 0n,
+  shareFromFee: 0n,
+  fromPot: 0n,
+  distributable: 0n,
+  brotKeeps: ret.brotKeeps,
+  toOpener: ret.toOpener,
+});
 
-function settled(mode: PotSettleMode, t: PotTotals, ret: OpenerReturn, turbo: TurboSnapshot): PotSnapshotOf {
-  return { ...t, mode, fee: 0n, share: 0n, shareFromFee: 0n, fromPot: 0n, distributable: 0n, ...ret, turbo };
-}
-
-/** The snapshot `pot_finalize` stores. `MathOverflow` for a rate above 100% or an amount that does not fit. */
-export function potSnapshot(input: PotSnapshotInput): PotSnapshotOf {
-  [input.prize, input.openingFee, input.sponsorPrize].forEach((x) => argU64(x, "amount"));
-  for (const bps of [input.feeBps, input.feeCapBps, input.oneSidedFeeBps, input.creatorShareBps, input.turboFeeBps])
-    checkedBps(argU16(bps, "bps"));
-  const winners = input.verdict.kind === "Answers" ? input.verdict.winners : 0;
-  const t = potTotals(input.books, winners, input.answers, input.guess);
-  const none = (mode: SettleMode) => turboSnapshot(mode, t.turboRight, t.turboWrong, input.turboFeeBps);
-  if (input.verdict.kind === "Void") {
-    const ret = voidReturn(input.verdict.voidClass, input.prize, input.openingFee);
-    return { ...settled(PotSettleMode.Refund, t, ret, none(SettleMode.Refund)), earlyRight: 0n, earlyWrong: 0n };
-  }
-  const kept = keptOpeningReturn(input.prize, input.openingFee);
-  const [v, l] = [t.earlyRight, t.earlyWrong];
-  if (v === 0n && l === 0n && t.late === 0n) return settled(PotSettleMode.Refund, t, kept, none(SettleMode.Refund));
-  const nobody = v === 0n && !input.guess && t.held >= 2;
-  if (!nobody && (v === 0n || l === 0n)) return settled(PotSettleMode.OneSided, t, kept, none(SettleMode.OneSided));
-  const fee = potFee(v, l, input.feeBps, input.feeCapBps, nobody);
-  const viable = input.creatorIsTeam ? 0n : bpsFloorWide(u128(v + l), input.creatorShareBps);
-  if (!nobody && l <= u128(fee + viable)) return settled(PotSettleMode.OneSided, t, kept, none(SettleMode.OneSided));
-  const share = shareOf(input, v, l, fee);
-  const brotKeeps = toU64(toU64(fee - share.fromFee) + input.openingFee);
-  const prize = toU64(input.prize + input.sponsorPrize);
-  const pool = nobody ? toU64(toU64(l - fee) - share.fromPot) : distributable(v, l, prize, fee, share.fromPot);
-  // NobodyRight's Turbo is today's empty-winner rule: a Split with T_W = 0 (section 7.4).
-  const turbo = turboSnapshot(SettleMode.Split, nobody ? 0n : t.turboRight, t.turboWrong, input.turboFeeBps);
+/** `finish`: the fee, the share and the pool written in, what Brot keeps from them, what goes back to the opener. */
+function finish(
+  mode: PotSettleMode,
+  books: PotSnap,
+  [fee, share, pool]: [bigint, CreatorShare, bigint],
+  openingFee: bigint,
+  toOpener: bigint,
+): PotSnap {
   return {
-    ...t,
-    mode: nobody ? PotSettleMode.NobodyRight : PotSettleMode.Split,
+    ...books,
+    mode,
     fee,
-    share: toU64(share.fromPot + share.fromFee),
+    share: potAdd(share.fromPot, share.fromFee),
     shareFromFee: share.fromFee,
     fromPot: share.fromPot,
     distributable: pool,
-    brotKeeps,
-    toOpener: nobody ? input.prize : 0n,
-    turbo,
+    brotKeeps: potAdd(potSub(fee, share.fromFee), openingFee),
+    toOpener,
   };
+}
+
+/** `nobody_right`: the uncapped fee, the share, the rest of the early money back; the prize back to its payer. */
+function nobodyRight(i: PotInput, books: PotSnap): PotSnap {
+  const entries = books.wrong;
+  const fee = potFee(0n, entries, i.feeBps, i.feeCapBps, true);
+  const share = nobodyRightShare(entries, fee, i.creatorShareBps);
+  const back = potSub(potSub(entries, fee), share.fromPot);
+  return finish(PotSettleMode.NobodyRight, books, [fee, share, back], i.openingFee, i.prize);
+}
+
+/** The snapshot (`pot_snapshot`). `MathOverflow` for a rate above 100% or an amount that does not fit. */
+export function potSnapshot(input: PotInput): PotSnap {
+  const i = input;
+  [i.prize, i.openingFee, i.sponsorPrize].forEach((x) => argU64(x, "amount"));
+  for (const rate of [i.feeBps, i.feeCapBps, i.oneSidedFeeBps, i.creatorShareBps]) checkedBps(argU16(rate, "bps"));
+  const s = i.sums;
+  // Summed before the void, as today's snapshot sums its sides first.
+  const early = potAdd(s.right, s.wrong);
+  if (i.verdict.kind === "Void") {
+    return returned(PotSettleMode.Refund, s, voidReturn(i.verdict.voidClass, i.prize, i.openingFee));
+  }
+  const kept = keptOpeningReturn(i.prize, i.openingFee);
+  if (early === 0n && s.late === 0n) return returned(PotSettleMode.Refund, s, kept);
+  if ((s.right === 0n) !== (s.weightedRight === 0n)) refuse("InvariantViolated");
+  const books: PotSnap = {
+    ...returned(PotSettleMode.OneSided, s, kept),
+    right: s.right,
+    wrong: s.wrong,
+    weightedRight: s.weightedRight,
+  };
+  const lone = !i.guess && s.holders <= 1;
+  if (lone || (i.guess && s.right === 0n)) return books;
+  if (s.right === 0n) return nobodyRight(i, books);
+  const fee = potFee(s.right, s.wrong, i.feeBps, i.feeCapBps, false);
+  if (s.wrong === 0n || !potViable(s.right, s.wrong, fee, i.creatorShareBps)) return books;
+  const share = creatorShare(s.right, s.wrong, i.prize, fee, i.creatorShareBps);
+  const prizes = potAdd(i.prize, i.sponsorPrize);
+  const pool = distributable(s.right, s.wrong, prizes, fee, share.fromPot);
+  return finish(PotSettleMode.Split, books, [fee, share, pool], i.openingFee, 0n);
 }
