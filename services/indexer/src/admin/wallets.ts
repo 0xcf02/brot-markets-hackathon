@@ -4,8 +4,9 @@
  *          active in the last 24 hours and 7 days (an entry by its block time, an opening by its `opens_at`), the 7-day
  *          retention (of the wallets active 14 to 7 days ago, those active again since), the ten wallets that entered
  *          the most SOL, and the ten largest single entries.
+ *          Since Sprint 47's fix round, read through the metric views: house demonstrations out (metric-views.ts).
  * Version: 0.2.0
- * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19)
+ * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19); 47 (lane qs)
  *
  * These rows carry addresses, which no public route does (the privacy review, TP §8.2). An entry the node gave no block
  * time is counted in the totals and never as active.
@@ -18,15 +19,15 @@ import { DAY, lamportSum, many, notUsdc, one } from "./sql";
 type Wallets = AdminMetrics["wallets"];
 
 /** Every act of a wallet with its time: its entries, and the campaigns it opened (series.ts groups them too). */
-export const ACTS = `SELECT baker AS wallet, block_time AS t FROM entries UNION ALL SELECT creator AS wallet, opens_at AS t
-  FROM campaigns`;
+export const ACTS = `SELECT baker AS wallet, block_time AS t FROM metric_entries UNION ALL SELECT creator AS wallet, opens_at AS t
+  FROM metric_campaigns`;
 
 function topByVolume(store: Store): Wallets["top_by_volume"] {
   const rows = many<{ wallet: string; volume: string; entries: number; campaigns: number }>(
     store,
     `SELECT baker AS wallet, ${lamportSum("amount")} AS volume, COUNT(*) AS entries,
        COUNT(DISTINCT campaign || '#' || opening) AS campaigns
-     FROM entries x WHERE ${notUsdc("x")} GROUP BY baker ORDER BY SUM(CAST(amount AS INTEGER)) DESC, baker LIMIT $limit`,
+     FROM metric_entries x WHERE ${notUsdc("x")} GROUP BY baker ORDER BY SUM(CAST(amount AS INTEGER)) DESC, baker LIMIT $limit`,
     { limit: ADMIN_RANKING_SIZE },
   );
   return rows.map((r) => ({ ...r, entries: String(r.entries), campaigns: String(r.campaigns) }));
@@ -43,7 +44,7 @@ function largestEntries(store: Store): Wallets["largest_entries"] {
     block_time: number | null;
   }>(
     store,
-    `SELECT baker AS wallet, amount, side, campaign, opening, signature, block_time FROM entries x
+    `SELECT baker AS wallet, amount, side, campaign, opening, signature, block_time FROM metric_entries x
      WHERE ${notUsdc("x")} ORDER BY CAST(amount AS INTEGER) DESC, slot, signature, ix_index, inner_index LIMIT $limit`,
     { limit: ADMIN_RANKING_SIZE },
   );
@@ -74,11 +75,11 @@ export function wallets(store: Store, now: number): Wallets {
      FROM (${ACTS})`,
     { day: now - DAY, week: now - 7 * DAY },
   );
-  const bakers = one<{ n: number }>(store, "SELECT COUNT(DISTINCT baker) AS n FROM entries").n;
+  const bakers = one<{ n: number }>(store, "SELECT COUNT(DISTINCT baker) AS n FROM metric_entries").n;
   const creators = one<{ all: number; outside: number }>(
     store,
     `SELECT COUNT(DISTINCT creator) AS "all",
-       COUNT(DISTINCT CASE WHEN creator_is_team = 0 THEN creator END) AS outside FROM campaigns`,
+       COUNT(DISTINCT CASE WHEN creator_is_team = 0 THEN creator END) AS outside FROM metric_campaigns`,
   );
   return {
     total: String(acts.total),

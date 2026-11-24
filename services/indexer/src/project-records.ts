@@ -8,8 +8,9 @@
  *          event belongs to, stored in `events.subject`. A spend or reclaim with no load before it (a gap) writes no
  *          row. Runs inside the ingest's transaction, after the campaigns, so a `VoucherUsed` knows its opening.
  *          Since Sprint 37, a voucher's currency and mint, from the token transfer of its load (voucher_tokens).
- * Version: 0.0.2 (Sprint 37: a voucher's currency)
- * Sprint:  31 (indexer v3); 37 (lane s37a)
+ *          Since Sprint 47, a kind 19 Cake's events are stored under the Cake (`events.subject`), with no table.
+ * Version: 0.0.3 (Sprint 47: the Cake's events; 0.0.2, Sprint 37: a voucher's currency)
+ * Sprint:  31 (indexer v3); 37 (lane s37a); 47 (lane qs)
  */
 import type { BrotEvent } from "@brot/sdk/read";
 
@@ -18,7 +19,7 @@ import type { Store } from "./db/store";
 import { inserter } from "./project";
 import type { Row } from "./project-entries";
 
-export type Subject = { kind: "credits" | "voucher"; key: string };
+export type Subject = { kind: "credits" | "voucher" | "cake"; key: string };
 
 /** The record a campaign-less event, or a `VoucherUsed`, belongs to; null for any other. */
 export function subjectOf(event: BrotEvent): Subject | null {
@@ -30,6 +31,12 @@ export function subjectOf(event: BrotEvent): Subject | null {
     case "VoucherUsed":
     case "VoucherReclaimed":
       return { kind: "voucher", key: event.data.voucher };
+    // Sprint 47: a kind 19 Cake's events, read whole by its route (cakes.ts, api/cake.ts); no table of their own.
+    case "CakeCreated":
+    case "CakeReleased":
+    case "CakeRecorded":
+    case "CakeResolved":
+      return { kind: "cake", key: event.data.cake };
     default:
       return null;
   }
@@ -104,8 +111,8 @@ function projectVoucher(store: Store, voucher: string): void {
 const currencyOf = (loaded: { mint: string } | null) =>
   loaded ? { currency: "Usdc", mint: loaded.mint } : { currency: "Sol", mint: null };
 
-/** Rewrites the record's row(s). */
+/** Rewrites the record's row(s); a Cake has none (its events are its record). */
 export function projectSubject(store: Store, subject: Subject): void {
   if (subject.kind === "credits") projectCredits(store, subject.key);
-  else projectVoucher(store, subject.key);
+  else if (subject.kind === "voucher") projectVoucher(store, subject.key);
 }

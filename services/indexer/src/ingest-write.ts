@@ -12,14 +12,17 @@
  *          know is skipped, never stored, and returned for the ingest to count and alert (keeper/src/unknown-events.ts;
  *          QUESTION-FORMATS-SPEC 1.0.2 sections 9 and 18). Since its fix round, every skipped event is recorded
  *          (db/skipped.ts), and a signature with an undecodable event writes nothing and freezes the campaigns it
- *          touches, the rest of the ingest going on (red team H2).
- * Version: 0.4.0 (the fix round: skipped events recorded, the undecodable parked; 0.3.0, Sprint 46: unknown events
- *          skipped; 0.2.1, Sprint 37's fix round: one reserve row a payout; 0.2.0, Sprint 37: the USDC rows)
- * Sprint:  08 (indexer, API, relay and points); 31 (indexer v3); 37 (lane s37a); 46 (lane qs)
+ *          touches, the rest of the ingest going on (red team H2). Since Sprint 47, a kind 19 Cake's events are stored
+ *          with no campaign and under their Cake (cakes.ts); a Cake event's campaign, for a freeze, is its `owner`.
+ * Version: 0.5.0 (Sprint 47: the Cake's events; 0.4.0, the fix round: skipped events recorded, the undecodable parked;
+ *          0.3.0, Sprint 46: unknown events skipped; 0.2.1, Sprint 37's fix round: one reserve row a payout; 0.2.0,
+ *          Sprint 37: the USDC rows)
+ * Sprint:  08 (indexer, API, relay and points); 31 (indexer v3); 37 (lane s37a); 46 (lane qs); 47 (lane qs)
  */
 import { accountKeysOf, eventCampaign, eventSeq, type Cluster, type RpcTransaction } from "@brot/sdk/read";
 
 import { readEvents, type UnknownEvent } from "../../keeper/src/unknown-events";
+import { campaignOf } from "./cake-events";
 import { jsonOf, rawOf } from "./codec";
 import { forgetSignature, recordSkipped } from "./db/skipped";
 import type { Store } from "./db/store";
@@ -96,7 +99,7 @@ export function signatureWriter(store: Store, cluster: Cluster = "devnet", netFr
       // touches are frozen, its own events' and the undecodable ones' (their conventional campaign, trusted only when
       // it is an account of the transaction: an event that is not a campaign's freezes nothing).
       const keys = new Set(accountKeysOf(tx).map(String));
-      const frozen = [...new Set([...events.map(eventCampaign), ...undecodable.map((u) => u.campaign)])].filter(
+      const frozen = [...new Set([...events.map(campaignOf), ...undecodable.map((u) => u.campaign)])].filter(
         (c): c is string => c !== null && keys.has(c),
       );
       store.tx(() => recordSkipped(store.db, p, undecodable, frozen));
@@ -117,6 +120,11 @@ export function signatureWriter(store: Store, cluster: Cluster = "devnet", netFr
           ...{ subject: subject?.key ?? null, data: jsonOf(e.data), raw: rawOf(tx, ix, inner) },
         } as never);
         if (campaign !== null) touched.add(campaign);
+        // Sprint 47: a Cake's birth may make its campaign's opening a house demonstration (its Crumbs, project.ts).
+        if (e.name === "CakeCreated") touched.add(e.data.owner);
+        // Sprint 47's fix round (coordinator L7): the Cake itself, so a hole in its own events is re-listed.
+        if (e.name === "CakeCreated" || e.name === "CakeRecorded" || e.name === "CakeResolved")
+          touched.add(e.data.cake);
         if (subject !== null) subjects.set(`${subject.kind}:${subject.key}`, subject);
       }
       const time = tx.blockTime === null || tx.blockTime === undefined ? null : Number(tx.blockTime);

@@ -5,9 +5,10 @@
  *          bytes) with P-1's byte at 0 and its JSON as the account says; kinds 9 and 10 decode by name; a campaign whose
  *          enum byte no variant names is a hard error, never listed with a guess, and named for the alert (the fix
  *          round); and no campaign's JSON exposes a void's `observed` (red team F8: a kind 9 tie carries the Clock's
- *          slot there). No cluster.
- * Version: 0.1.1 (the fix round: the refusal named)
- * Sprint:  46 (lane qs)
+ *          slot there). Since Sprint 47, kind 19 (its metric account the Cake, its `observed` the winners' bits) decodes,
+ *          lists, and shows a kind 0's fields and no `observed`, on a YES, a NO and a void. No cluster.
+ * Version: 0.2.0 (Sprint 47: kind 19; 0.1.1, the fix round: the refusal named)
+ * Sprint:  46 (lane qs); 47 (lane qs)
  */
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -112,6 +113,30 @@ describe("the read API and the question expansion's campaigns", () => {
     const text = JSON.stringify(toCampaign(snap.rows[0]!));
     expect(text).not.toMatch(/observed/i);
     expect(text).not.toContain(String(SLOT));
+  });
+
+  // Sprint 47: kind 19, whose metric account is its Cake and whose `observed` is the Cake's winners' bits.
+  test("kind 19 decodes and lists with its Cake; its JSON has a kind 0's fields and no observed", async () => {
+    const CAKE = `${"1".repeat(31)}5`;
+    const at = (name: string) => `${name}${"1".repeat(44 - name.length)}`;
+    const kind19 = [
+      { outcome: Outcome.Yes, observedValue: 98_761n },
+      { outcome: Outcome.No, observedValue: 98_762n },
+      { outcome: Outcome.Void, voidReason: VoidReason.StaleFeed, observedValue: 98_763n },
+    ].map((over, i) => ({
+      address: at(`KindCake${"abc"[i]}`),
+      data: asKind(ReaderKind.CakeAnswer, { status: Status.InReview, metricAccount: CAKE, target: 0n, ...over }),
+    }));
+    const price = { address: at("KindPrice"), data: asKind(ReaderKind.PriceTouch) };
+    const snap = await takeSnapshot(rpcOf([...kind19, price]));
+    const json = new Map(snap.rows.map((r) => [String(r.address), toCampaign(r)]));
+    const fields = Object.keys(json.get(price.address)!).sort();
+    for (const { address } of kind19) {
+      const c = json.get(address)!;
+      expect([c.kind, c.metric_account]).toEqual(["CakeAnswer", CAKE]);
+      expect(Object.keys(c).sort()).toEqual(fields);
+      expect(JSON.stringify(c)).not.toMatch(/observed|9876/i);
+    }
   });
 });
 

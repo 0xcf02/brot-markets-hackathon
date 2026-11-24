@@ -40,7 +40,10 @@ from the chain:
   summed apart; the joins with PRICE_MISSING counted apart, for the ledger service's price ledger to value
   (`services/ledger`). A baker whose late joins, read from block times, differ from the program's `LateTallied` totals
   is held with the reason. No route serves these rows, and no Crumbs balance lives here: a balance is shown to its owner
-  only (Sprint 32, in the ledger service).
+  only (Sprint 32, in the ledger service). A house demonstration's opening (a kind 19 Cake flagged so, section 7.9 of
+  QUESTION-FORMATS-SPEC) has no row, no point and no shared win (Sprint 47, `src/cake-events.ts`, `src/cakes.ts`).
+- **The Cake's events** (45, 46, 50, 51; Sprint 47) are stored in `events` with no campaign, under their Cake
+  (`events.subject`), so their `seq`, the Cake's own, never enters a campaign's; no table of their own.
 
 The public routes add each entry's v5 flags and the new settlement roles, never a USD value. `GET
 /api/v1/openings?closed=&limit=&offset=` (1 to 1,000, 500 by default) lists each opening with the team label decided at
@@ -168,6 +171,7 @@ On `INDEXER_API_HOST:INDEXER_API_PORT` (loopback only, port 4201; TP §3.5), all
 | `/api/v1/activity?limit=`                            | The newest entries across campaigns (20, or 1 to 100)                                        |
 | `/api/v1/wallets/:address/entries?limit=&before=`    | One wallet's entries, one row per opening, with what reached it as a baker, a page at a time |
 | `/api/v1/ranking?listed=&limit=&offset=`             | The live openings in the home page's order: address, opening, id, rank, listed               |
+| `/api/v1/campaigns/:address/cake?opening=`           | Sprint 47: a kind 19 opening's Cake, its records with their derived marks, and its result    |
 
 A campaign route takes the latest opening at the address unless `?opening=` names one. The three paged lists answer at
 most `limit` items (100 by default, 1 to 500, well under the read API's 1 MB cap), the newest first: a campaign's by

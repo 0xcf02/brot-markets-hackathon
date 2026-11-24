@@ -9,9 +9,10 @@
  *          nothing can ever be compared (a void that read nothing, the epoch stake read by syscall). An event search that
  *          could not read every newer transaction is "not checked" too, never a mismatch (Sprint 16, the review's F2).
  *          Since Sprint 46's fix round, kinds 9 and 10 are the keeper's own (second-check-clock.ts): kind 10 final with
- *          nothing compared, kind 9 from its `CampaignResolved` by the program's rule; never left unchecked.
- * Version: 0.2.0 (Sprint 46: kinds 9 and 10; 0.1.1, an incomplete event search retries)
- * Sprint:  07 carry-over (the second read: the proof transaction and the other kinds); 46 (lane qs)
+ *          nothing compared, kind 9 from its `CampaignResolved` by the program's rule; never left unchecked. Since
+ *          Sprint 47's fix round, kind 19 against its Cake (second-check-cake.ts), final either way.
+ * Version: 0.3.0 (Sprint 47: kind 19; 0.2.0, Sprint 46: kinds 9 and 10; 0.1.1, an incomplete event search retries)
+ * Sprint:  07 carry-over (the second read: the proof transaction and the other kinds); 46 (lane qs); 47 (lane qs)
  */
 import type { Address } from "@solana/kit";
 import {
@@ -27,6 +28,7 @@ import {
 } from "@brot/sdk/read";
 
 import { findProofUpdate } from "./proof-tx";
+import { checkCake } from "./second-check-cake";
 import { checkClock, checkStakeShare } from "./second-check-clock";
 
 export type Check =
@@ -87,5 +89,6 @@ export function checkCampaign(
 ): Promise<Check> {
   if (kind === ReaderKind.StakeShareAtLeast) return checkStakeShare();
   if (kind === ReaderKind.ClockAtLeast) return checkClock(deps.rpcB, at);
+  if (kind === ReaderKind.CakeAnswer) return checkCake(deps.rpcB, at);
   return kind === ReaderKind.PriceTouch ? checkPrice(deps.rpcB, at) : checkOther(deps.recheck, at);
 }

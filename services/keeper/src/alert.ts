@@ -5,7 +5,8 @@
  *          the caller's to choose; a detail key that names a secret, a token or a URL is refused by name, never echoed.
  *          The line's own fields (ts, event, kind, key, transports) always win: a detail key with one of those names
  *          is written as `detail_<name>` instead, so a caller can never relabel an alert, and nothing is lost.
- * Version: 0.3.7 (Sprint 46: `unknown_event`, an event the build does not know, skipped; 0.3.6, USDC on devnet,
+ * Version: 0.3.8 (Sprint 47: the Cake duties' four kinds; 0.3.7, Sprint 46: `unknown_event`, an event the build does
+ *          not know, skipped; 0.3.6, USDC on devnet,
  *          2026-11-11: `payout_held`, a USDC payout waiting for its recipient's missing ATA,
  *          red team RT-2; `ledger_usdc_held`, a ledger statement that held a USDC item rather than pay units as
  *          lamports, RT-1, raised by the statement command through this alerter;
@@ -14,7 +15,7 @@
  *          service's price recorder without a new row, and `ledger_records_broken`, a record log whose chain or
  *          published head does not hold at a backup, which the ledger raises through this alerter; 0.3.1, Sprint 16:
  *          `settle_invariant`, a settlement refused for a money invariant)
- * Sprint:  07 (standby keeper and watchdog); 16 (lane L16P); 31 (keeper v5); 37 (lane s37a); 46 (lane qs)
+ * Sprint:  07 (standby keeper and watchdog); 16 (lane L16P); 31 (keeper v5); 37 (lane s37a); 46 (lane qs); 47 (lane qs)
  */
 
 /** Each kind has its runbook in deploy/vps/runbooks/, the kind's name with dashes (tests/runbooks.test.ts checks). */
@@ -54,6 +55,12 @@ export const ALERT_KINDS = [
   "undecodable_event",
   "clock_duty_degraded",
   "feed_wait_ended",
+  // Sprint 47 (lane qs): kind 19's Cake duties (cake-duty.ts): a record still missing as its grace ends, a Cake a day
+  // before its 30-day backstop, a feed Pyth's service refuses (or no service key), a pool update the program refuses.
+  "cake_grace_ending",
+  "cake_backstop_near",
+  "cake_feed_unfetchable",
+  "cake_pool_update_failed",
 ] as const;
 
 export type AlertKind = (typeof ALERT_KINDS)[number];

@@ -4,8 +4,9 @@
  *          outcome; by their pools now (both sides, one side, empty); the entries per side; and the ten campaigns with
  *          the most volume, with their entries and distinct bakers. A campaign is an opening of an address: a closed
  *          campaign's address can carry a new one, so every count is per (address, opening).
+ *          Since Sprint 47's fix round, read through the metric views: house demonstrations out (metric-views.ts).
  * Version: 0.1.0
- * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19)
+ * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19); 47 (lane qs)
  *
  * Volume here is the sum of the campaign's entries, as in money.ts, so the kinds and the top list add up to the total.
  */
@@ -17,7 +18,7 @@ import { lamportSum, many, one } from "./sql";
 type Campaigns = AdminMetrics["campaigns"];
 
 /** The campaign's volume: its entries' lamports, summed in SQL. */
-const CAMPAIGN_VOLUME = `(SELECT SUM(CAST(e.amount AS INTEGER)) FROM entries e
+const CAMPAIGN_VOLUME = `(SELECT SUM(CAST(e.amount AS INTEGER)) FROM metric_entries e
   WHERE e.campaign = c.address AND e.opening = c.opening)`;
 
 function counts(store: Store) {
@@ -37,7 +38,7 @@ function counts(store: Store) {
        SUM(pool_yes != '0' AND pool_no != '0') AS two,
        SUM((pool_yes = '0') != (pool_no = '0')) AS one_side,
        SUM(pool_yes = '0' AND pool_no = '0') AS empty
-     FROM campaigns`,
+     FROM metric_campaigns`,
   );
 }
 
@@ -58,7 +59,7 @@ function topByVolume(store: Store): Campaigns["top_by_volume"] {
     store,
     `SELECT c.address, c.opening, c.id, c.kind, c.status, c.creator_is_team, c.pool_yes, c.pool_no,
        ${lamportSum("e.amount")} AS volume, COUNT(*) AS entries, COUNT(DISTINCT e.baker) AS bakers
-     FROM entries e JOIN campaigns c ON c.address = e.campaign AND c.opening = e.opening
+     FROM metric_entries e JOIN metric_campaigns c ON c.address = e.campaign AND c.opening = e.opening
      WHERE c.currency != 'Usdc' GROUP BY e.campaign, e.opening
      ORDER BY SUM(CAST(e.amount AS INTEGER)) DESC, c.opens_at DESC, c.address
      LIMIT $limit`,
@@ -78,16 +79,16 @@ export function campaigns(store: Store): Campaigns {
   const byKind = many<{ kind: string; campaigns: number; volume: string }>(
     store,
     `SELECT kind, COUNT(*) AS campaigns, ${lamportSum("v")} AS volume
-     FROM (SELECT c.kind, ${CAMPAIGN_VOLUME} AS v FROM campaigns c WHERE c.currency != 'Usdc')
+     FROM (SELECT c.kind, ${CAMPAIGN_VOLUME} AS v FROM metric_campaigns c WHERE c.currency != 'Usdc')
      GROUP BY kind ORDER BY campaigns DESC, kind`,
   );
   const byStatus = many<{ status: string; campaigns: number }>(
     store,
-    "SELECT status, COUNT(*) AS campaigns FROM campaigns GROUP BY status ORDER BY campaigns DESC, status",
+    "SELECT status, COUNT(*) AS campaigns FROM metric_campaigns GROUP BY status ORDER BY campaigns DESC, status",
   );
   const sides = one<{ yes: number | null; no: number | null }>(
     store,
-    "SELECT SUM(side = 'Yes') AS yes, SUM(side = 'No') AS no FROM entries",
+    "SELECT SUM(side = 'Yes') AS yes, SUM(side = 'No') AS no FROM metric_entries",
   );
   const decided = (c.yes ?? 0) + (c.no ?? 0) + (c.void ?? 0);
   return {

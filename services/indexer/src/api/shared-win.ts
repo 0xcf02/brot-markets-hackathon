@@ -6,10 +6,12 @@
  *          on top, the voucher's part), and the closed campaign, so the site draws the card on the server from the
  *          chain's record and never from numbers a link claims. Only a win answers (more back than in, the Victory
  *          Screen's rule, features/victory/model.ts); anything else is a 404, as is a campaign not closed yet. The
- *          answer never names the wallet; the settlement it is asked about is public on the chain.
- * Version: 0.1.0
- * Sprint:  outside the roadmap (the Victory Screen's link preview, 2026-11-16)
+ *          answer never names the wallet; the settlement it is asked about is public on the chain. Since Sprint 47, a
+ *          settlement of a house demonstration (QUESTION-FORMATS-SPEC 1.0.3 section 7.9, "no My wins") is a 404 too.
+ * Version: 0.1.1 (Sprint 47: no house demonstration)
+ * Sprint:  outside the roadmap (the Victory Screen's link preview, 2026-11-16); 47 (lane qs)
  */
+import { isHouseDemoOpening } from "../cakes";
 import type { Store } from "../db/store";
 import { closedPage } from "./closed";
 import { freshness } from "./queries";
@@ -44,7 +46,8 @@ export function sharedWinAnswer(store: Store, text: string) {
        WHERE signature = ? AND ix_index = ? AND inner_index = ? AND role = 'baker'`,
     )
     .get(key.signature, key.ix, key.inner) as Settlement | null;
-  if (!settled) throw notFound();
+  // Sprint 47 (section 7.9: no "My wins" on a house demonstration): never a shared win either.
+  if (!settled || isHouseDemoOpening(store, settled.campaign, settled.opening)) throw notFound();
   const joins = store.db
     .query(`SELECT side, amount, turbo_amount, voucher FROM entries WHERE campaign = ? AND opening = ? AND baker = ?`)
     .all(settled.campaign, settled.opening, settled.recipient) as Join[];
