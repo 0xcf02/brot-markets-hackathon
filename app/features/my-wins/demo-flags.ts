@@ -7,22 +7,24 @@
  * Version: 0.2.0 (the fix round: rows of no known kind, and `useBestWin`)
  * Sprint:  47 (lane qw)
  *
- * One request to the read API per such campaign, not per row; a row's opening is not known to the page, so the route
- * answers for the address's latest opening (open item: a reused address).
+ * One request to the read API per such campaign won, not per row (privacy review 6: never for a campaign the wallet
+ * did not win); a row's opening is not known to the page, so the route answers for the address's latest opening (open
+ * item: a reused address).
  */
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
 
 import { fetchCakeRoute } from "@/features/cake/route";
-import { bestWinOf } from "@/features/my-entries/dashboard";
+import { bestWinOf, winOf } from "@/features/my-entries/dashboard";
 import type { Row } from "@/features/my-entries/model";
 import { hiddenDemo } from "./model";
 
 /** The campaigns whose rows may be demonstrations, each a house demonstration or not; absent while unknown. */
 export function useDemoFlags(rows: readonly Row[]): ReadonlyMap<string, boolean> {
   const wanted = useMemo(() => {
-    const asked = rows.filter((r) => r.sentence === null || r.sentence?.kind === "CakeAnswer");
+    // Privacy review 6: only the wins (the rows My wins and "Biggest win" can show) are asked about.
+    const asked = rows.filter((r) => (r.sentence === null || r.sentence?.kind === "CakeAnswer") && winOf(r) !== null);
     const kind19 = new Set(asked.filter((r) => r.sentence?.kind === "CakeAnswer").map((r) => r.campaign));
     return [...new Set(asked.map((r) => r.campaign))].sort().map((c) => [c, kind19.has(c)] as const);
   }, [rows]);
