@@ -9,7 +9,7 @@
  * Version: 0.1.0
  * Sprint:  47 (lane qs: the Cake and kind 19)
  */
-import { CakeState, QUESTION_CONSTANTS, SubjectSource, type Cake } from "@brot/sdk/read";
+import { CakeState, DEVNET_FEEDS, QUESTION_CONSTANTS, SubjectSource, type Cake } from "@brot/sdk/read";
 
 /** A record's kind, as `cake_record`'s `what`: the baseline (0) or the measure (1). */
 export type What = 0 | 1;
@@ -125,3 +125,12 @@ export const isHouseDemo = (cake: Pick<Cake, "flags">) => (cake.flags & QUESTION
 /** Hex of a feed id, lower case, no prefix (Hermes' and the SDK's form). */
 export const feedHex = (feedId: ArrayLike<number>) =>
   Array.from(feedId, (b) => b.toString(16).padStart(2, "0")).join("");
+
+/**
+ * The devnet build's recordable price feeds (`feeds/index.rs`'s `RECORDABLE`, lane qp's fix round at `27c3e70f`): the
+ * devnet list's indexes 0, 1, 2, 3, 4, 5, 9, 12 and 17 (BTC, ETH, PYTH, SOL, USDC, USDT, WBTC, JITOSOL, XAU), the
+ * feeds Brot's key fetches from Pyth's service. The keeper names no other.
+ */
+export const RECORDABLE_DEVNET_INDEXES = [0, 1, 2, 3, 4, 5, 9, 12, 17] as const;
+export const recordableDevnetFeeds = (): ReadonlySet<string> =>
+  new Set(RECORDABLE_DEVNET_INDEXES.map((i) => DEVNET_FEEDS[i]![0].replace(/^0x/, "").toLowerCase()));

@@ -8,7 +8,7 @@
  *          escrow release, priced as settlement; 0.1.2, Sprint 31: the
  *          sponsor prizes, the voucher reclaims and the house openings, priced as settlement; 0.1.1, Sprints 14 and
  *          15: the sealed fee and the re-read, priced as settlement: neither has a deadline)
- * Sprint:  07 carry-over (Sprint 06 DoD: transaction landing); 31 (keeper v5); 37 (lane s37a)
+ * Sprint:  07 carry-over (Sprint 06 DoD: transaction landing); 31 (keeper v5); 37 (lane s37a); 47 (lane qs)
  *
  * The runtime charges `ceil(price × limit / 10^6)` lamports before it runs anything, whether the transaction then
  * succeeds or not (the SDK's `priorityFeeAtMost` computes the same bound), so the cap is applied to that product.

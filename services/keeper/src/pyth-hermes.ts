@@ -4,7 +4,7 @@
  *          request), its binary answer parsed: the accumulator update (`PNAU`), its one Wormhole VAA and, per feed, the
  *          price message and its Merkle proof. The key goes in the `Authorization` header and nowhere else; it is never
  *          logged, and no error carries it or the URL's query.
- * Version: 0.1.0
+ * Version: 0.2.0 (the fix round: no redirect, an 8 s timeout, the VAA cap, a 404 left to the caller; 0.1.0)
  * Sprint:  47 (lane qs: the Cake's price records; the record script)
  *
  * The accumulator layout (Pyth's `wormhole_merkle` update data, read against a devnet poster's transactions in
@@ -18,7 +18,13 @@ import { parsePriceMessage, type PostedMessage } from "./proof-tx";
 export type MerkleUpdate = { message: Uint8Array; proof: Uint8Array[]; parsed: PostedMessage };
 export type AccumulatorUpdate = { vaa: Uint8Array; updates: MerkleUpdate[] };
 
-/** Why a fetch failed: the feed is refused for this key (403, 404), or the service is down or limiting (retry). */
+/** The longest VAA the keeper posts (the fix round, red team M1): a devnet VAA is 292 bytes, a 13-signature one 952. */
+export const MAX_VAA_BYTES = 2_048;
+
+/**
+ * Why a fetch failed: the key is refused the feed (403, `unfetchable`), the service has no update yet or does not know
+ * the feed (404: the caller decides by the moment's age), or the service is down or limiting (retry).
+ */
 export class HermesRefused extends Error {
   constructor(
     readonly status: number,
@@ -48,6 +54,7 @@ export function parseAccumulator(bytes: Uint8Array): AccumulatorUpdate {
   need(3);
   if (bytes[at] !== 0) throw new Error(`accumulator update: type ${bytes[at]} is not Wormhole Merkle`);
   const vaaLength = view.getUint16(at + 1, false);
+  if (vaaLength > MAX_VAA_BYTES) throw new Error(`accumulator update: a VAA of ${vaaLength} bytes`);
   at += 3;
   need(vaaLength + 1);
   const vaa = bytes.slice(at, at + vaaLength);
@@ -101,11 +108,13 @@ export function hermesClient(o: {
   return {
     async updateAt(feedsHex, at) {
       const ids = feedsHex.map((f) => `ids[]=${f.replace(/^0x/, "")}`).join("&");
+      // A redirect is refused outright: the key never follows one (the fix round, red team L2). 8 s at most [PROP].
       const answer = await get(`${base}/v2/updates/price/${at}?${ids}&encoding=base64&parsed=false`, {
         headers: { accept: "application/json", authorization: `Bearer ${o.apiKey}` },
-        signal: AbortSignal.timeout(o.timeoutMs ?? 20_000),
+        redirect: "error",
+        signal: AbortSignal.timeout(o.timeoutMs ?? 8_000),
       });
-      if (!answer.ok) throw new HermesRefused(answer.status, answer.status === 403 || answer.status === 404);
+      if (!answer.ok) throw new HermesRefused(answer.status, answer.status === 403);
       const body = (await answer.json()) as { binary?: { encoding?: string; data?: string[] } };
       const data = body.binary?.data?.[0];
       if (body.binary?.encoding !== "base64" || typeof data !== "string")

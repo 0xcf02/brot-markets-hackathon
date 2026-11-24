@@ -1,14 +1,13 @@
 /**
- * Purpose: the keeper's duties for each open kind 19 campaign (QUESTION-FORMATS-SPEC 1.0.3 sections 3.4, 4.1 and 6.2 to
- *          6.3), every cycle, from the Cake the cycle's batched read already holds (no read of its own): the price
- *          records a moment has made due (cake-price.ts) `SETTLE_SECS` after it, within the price grace; the pools'
- *          updates and records in their epochs (cake-pool-duty.ts); and, once the program would decide the Cake
- *          (cake-rules.ts), `cake_resolve` then `resolve_campaign` in one transaction. A missed task is retried inside
- *          its budget (cake-memory.ts). It alerts once: a record still missing as its grace ends
- *          (`cake_grace_ending`), a Cake a day before its 30-day backstop (`cake_backstop_near`), a feed Pyth's
- *          service will not serve or no service key (`cake_feed_unfetchable`), a pool update the program refuses
- *          (`cake_pool_update_failed`).
- * Version: 0.1.0
+ * Purpose: one run of the keeper's duties for the open kind 19 campaigns (QUESTION-FORMATS-SPEC 1.0.3 sections 3.4, 4.1
+ *          and 6.2 to 6.3), from the Cakes the last cycle's batched read holds (no read of its own). Since the fix round
+ *          [ORCH 2026-11-24] it runs off the cycle (cake-runner.ts), within a time budget: no new Cake or moment starts
+ *          once it is spent. Per Cake, in its own try (one Cake's error never skips another, with its own back-off):
+ *          the backstop alert; once the program would decide the Cake, `cake_resolve` then `resolve_campaign` in one
+ *          transaction; its due price records gathered by moment for every Cake at once (cake-moments.ts); its pools
+ *          (cake-pool-duty.ts). With `backstopOnly` (KEEPER_CAKE=off) only a Cake past its 30-day backstop is resolved.
+ * Version: 0.2.0 (the fix round: the time budget, a try per Cake, the moments, the backstop-only mode, dry runs as
+ *          tries, the spent resolution's alert; 0.1.0, the first pass)
  * Sprint:  47 (lane qs: the Cake and kind 19)
  */
 import { address, type Address } from "@solana/kit";
@@ -18,45 +17,42 @@ import type { AlertKind, Alerter } from "./alert";
 import { cakeResolutionIxs } from "./cake-ix";
 import { landSteps } from "./cake-land";
 import type { CakeMemory } from "./cake-memory";
+import { gather, recordMoments, type Moment } from "./cake-moments";
 import { poolTasks } from "./cake-pool-duty";
-import { recordPricesAt, type PriceDeps } from "./cake-price";
-import {
-  CAKE_KIND,
-  cakeDecidable,
-  feedHex,
-  isPoolSource,
-  isPriceSource,
-  missingRecords,
-  type Missing,
-} from "./cake-rules";
+import type { postProofs, PriceDeps } from "./cake-price";
+import { CAKE_KIND, cakeDecidable, isPoolSource, isPriceSource, missingRecords, type Missing } from "./cake-rules";
 import type { ChainView } from "./chain";
 import { firstSlotOf, SLOTS_PER_EPOCH } from "./clock-rules";
 import type { LandingContext } from "./landing";
-import { HermesRefused } from "./pyth-hermes";
 
 /** Seconds after a price moment before Pyth's service is asked for its first update [PROP]. */
 export const SETTLE_SECS = 5n;
-/** A price record still missing this close to its grace's end is alerted [PROP: one hour]. */
-export const GRACE_WARN_SECS = 3_600n;
 /** A pool record still missing with less than this share of its epoch left is alerted [PROP: a tenth]. */
 export const POOL_WARN_SLOTS = SLOTS_PER_EPOCH / 10n;
 /** A day before the 30-day backstop. */
 export const BACKSTOP_WARN_SECS = 86_400n;
+/** One run's time budget: no new Cake or moment starts after it [PROP: 40 s]. */
+export const RUN_BUDGET_MS = 40_000;
 
 export type CakeDutyDeps = {
   memory: CakeMemory;
   alerter: Pick<Alerter, "alert"> | null;
-  /** The price records' dependencies but the landing (the cycle's, with its dry run); `null` without a service key. */
+  /** The price records' dependencies but the landing (the run's, with its dry run); `null` without a service key. */
   price: Omit<PriceDeps, "landing"> | null;
   log: (event: string, fields: Record<string, unknown>) => void;
   nowMs?: () => number;
-  /** The price records' path (cake-price.ts's `recordPricesAt`); a test without Pyth's programs injects its own. */
-  recordPrices?: typeof recordPricesAt;
+  /** The proofs' posting (cake-price.ts's `postProofs`); a test without Pyth's programs injects its own. */
+  postProofs?: typeof postProofs;
+  budgetMs?: number;
+  /** KEEPER_CAKE=off: only a Cake past its 30-day backstop is resolved, so it never waits on another wallet. */
+  backstopOnly?: boolean;
+  /** The feeds (hex) the devnet build records (`feeds/index.rs`'s `RECORDABLE`); `null` names none refused. */
+  recordable?: ReadonlySet<string> | null;
 };
 
 export type CakeReport = { cakes: number; recorded: number; resolved: number; poolsUpdated: number; failed: number };
 
-/** One open Cake's cycle: what its tasks share. */
+/** One open Cake's run: what its tasks share. */
 export type CakeTask = {
   deps: CakeDutyDeps;
   landing: LandingContext;
@@ -90,30 +86,50 @@ export function openCakes(view: ChainView, log: CakeDutyDeps["log"]) {
 
 export async function cakeDuties(deps: CakeDutyDeps, landing: LandingContext, view: ChainView): Promise<CakeReport> {
   const report: CakeReport = { cakes: 0, recorded: 0, resolved: 0, poolsUpdated: 0, failed: 0 };
-  const nowMs = (deps.nowMs ?? Date.now)();
+  const clock = deps.nowMs ?? Date.now;
+  const nowMs = clock();
+  const inBudget = () => clock() - nowMs < (deps.budgetMs ?? RUN_BUDGET_MS);
   const { unixTimestamp: now, epoch } = view.chain;
   const alert: CakeTask["alert"] = (kind, key, detail) => {
     if (deps.memory.firstAlert(`${kind}:${key}`)) deps.alerter?.alert(kind, key, detail);
   };
+  const moments = new Map<bigint, Moment>();
   for (const { campaign, cake, cakeAt } of openCakes(view, deps.log)) {
     if (cake.state !== CakeState.Open) continue; // the cycle's prefilter resolves the campaign itself
+    if (!inBudget()) break;
+    const key = `cake:${cakeAt}`;
+    if (!deps.memory.mayTry(key, nowMs)) continue;
     report.cakes++;
-    const limit = cake.content.deadlineAt + BigInt(QUESTION_CONSTANTS.CAKE_RESOLVE_LIMIT_SECS);
-    if (now > limit - BACKSTOP_WARN_SECS) alert("cake_backstop_near", cakeAt, { campaign, backstopAt: Number(limit) });
-    if (cakeDecidable(cake, now, epoch)) {
-      await resolve(deps, landing, campaign, cakeAt, nowMs, report);
-      continue;
+    try {
+      const limit = cake.content.deadlineAt + BigInt(QUESTION_CONSTANTS.CAKE_RESOLVE_LIMIT_SECS);
+      if (now > limit - BACKSTOP_WARN_SECS)
+        alert("cake_backstop_near", cakeAt, { campaign, backstopAt: Number(limit) });
+      if (deps.backstopOnly ? now > limit : cakeDecidable(cake, now, epoch)) {
+        await resolve(deps, landing, campaign, cakeAt, nowMs, report, alert);
+        continue;
+      }
+      if (deps.backstopOnly) continue;
+      const missing = missingRecords(cake, now, epoch);
+      const task: CakeTask = { deps, landing, view, campaign, cakeAt, cake, missing, nowMs, report, alert };
+      warnPools(task);
+      const due = missing.filter((m) => isPriceSource(m.source) && m.window === "due" && now >= m.at! + SETTLE_SECS);
+      if (due.length > 0 && !deps.price)
+        alert("cake_feed_unfetchable", `${cakeAt}:${due[0]!.at}`, { campaign, why: "no Pyth service key" });
+      else gather(moments, task, due, deps.recordable ?? null);
+      report.recorded += await poolTasks(task);
+      deps.memory.done(key);
+    } catch (error) {
+      report.failed++;
+      deps.memory.failed(key, nowMs);
+      deps.log("cake-error", { campaign, tries: deps.memory.tries(key), detail: text(error) });
     }
-    const missing = missingRecords(cake, now, epoch);
-    const task: CakeTask = { deps, landing, view, campaign, cakeAt, cake, missing, nowMs, report, alert };
-    warnGraces(task);
-    report.recorded += await prices(task);
-    report.recorded += await poolTasks(task);
   }
+  if (deps.price && moments.size > 0)
+    report.recorded += await recordMoments({ deps, landing, nowMs, report, alert, now, inBudget }, moments);
   return report;
 }
 
-/** `cake_resolve` and `resolve_campaign` in one transaction, inside the resolution's budget. */
+/** `cake_resolve` and `resolve_campaign` in one transaction; a dry run counts as a try; spent, a long retry. */
 async function resolve(
   deps: CakeDutyDeps,
   landing: LandingContext,
@@ -121,6 +137,7 @@ async function resolve(
   cakeAt: Address,
   nowMs: number,
   report: CakeReport,
+  alert: CakeTask["alert"],
 ) {
   const key = `resolve:${cakeAt}`;
   if (!deps.memory.mayTry(key, nowMs)) return;
@@ -128,56 +145,23 @@ async function resolve(
   if (landed.ok === true) {
     report.resolved++;
     deps.memory.done(key);
-  } else if (landed.ok === false) {
-    report.failed++;
-    deps.memory.failed(key, nowMs);
-    deps.log("cake-resolve", { campaign, tries: deps.memory.tries(key), detail: landed.detail });
+    return;
   }
+  report.failed++;
+  if (deps.memory.failed(key, nowMs))
+    alert("cake_backstop_near", `${cakeAt}:spent`, { campaign, why: "the resolution's tries are spent" });
+  const detail = landed.ok === "wouldSend" ? "a dry run" : landed.detail;
+  deps.log("cake-resolve", { campaign, tries: deps.memory.tries(key), detail });
 }
 
-/** A due record still missing near its grace's end: a price an hour before, a pool in its epoch's last tenth. */
-function warnGraces(t: CakeTask) {
-  const { unixTimestamp: now, epoch, slot } = t.view.chain;
-  for (const m of t.missing.filter((x) => x.window === "due")) {
-    const key = `${t.cakeAt}:${m.subject}:${m.what}`;
-    if (isPriceSource(m.source) && m.lastAt! - now < GRACE_WARN_SECS)
-      t.alert("cake_grace_ending", key, { campaign: t.campaign, subject: m.subject, lastAt: Number(m.lastAt) });
-    if (isPoolSource(m.source) && firstSlotOf(epoch + 1n) - slot < POOL_WARN_SLOTS)
-      t.alert("cake_grace_ending", key, { campaign: t.campaign, subject: m.subject, epoch: Number(epoch) });
-  }
-}
-
-/** The price records due at each moment, one request to Pyth's service per moment. */
-async function prices(t: CakeTask): Promise<number> {
-  const { deps, campaign, cakeAt, nowMs } = t;
-  const now = t.view.chain.unixTimestamp;
-  let recorded = 0;
-  for (const what of [0, 1] as const) {
-    const due = t.missing.filter(
-      (m) => isPriceSource(m.source) && m.window === "due" && m.what === what && now >= m.at! + SETTLE_SECS,
-    );
-    if (due.length === 0) continue;
-    if (!deps.price) {
-      t.alert("cake_feed_unfetchable", `${cakeAt}:nokey`, { campaign, why: "no Pyth service key" });
-      continue;
-    }
-    const key = `price:${cakeAt}:${what}`;
-    if (!deps.memory.mayTry(key, nowMs)) continue;
-    try {
-      const record = deps.recordPrices ?? recordPricesAt;
-      const r = await record({ ...deps.price, landing: t.landing }, cakeAt, campaign, due[0]!.at!, due);
-      recorded += r.recorded.length;
-      for (const s of r.unproven) deps.log("cake-unproven", { campaign, subject: s, at: Number(due[0]!.at) });
-      if (r.failed) throw new Error(r.failed);
-      if (r.unproven.length > 0) deps.memory.failed(key, nowMs);
-      else deps.memory.done(key);
-    } catch (error) {
-      deps.memory.failed(key, nowMs);
-      t.report.failed++;
-      if (error instanceof HermesRefused && error.unfetchable)
-        for (const m of due) t.alert("cake_feed_unfetchable", feedHex(m.feedId!), { campaign, status: error.status });
-      deps.log("cake-price", { campaign, what, tries: deps.memory.tries(key), detail: text(error) });
-    }
-  }
-  return recorded;
+/** A due pool record still missing in its epoch's last tenth. */
+function warnPools(t: CakeTask) {
+  const { epoch, slot } = t.view.chain;
+  if (firstSlotOf(epoch + 1n) - slot >= POOL_WARN_SLOTS) return;
+  for (const m of t.missing.filter((x) => x.window === "due" && isPoolSource(x.source)))
+    t.alert("cake_grace_ending", `${t.cakeAt}:${m.subject}:${m.what}:ending`, {
+      campaign: t.campaign,
+      subject: m.subject,
+      epoch: Number(epoch),
+    });
 }

@@ -15,7 +15,7 @@
  *          service's price recorder without a new row, and `ledger_records_broken`, a record log whose chain or
  *          published head does not hold at a backup, which the ledger raises through this alerter; 0.3.1, Sprint 16:
  *          `settle_invariant`, a settlement refused for a money invariant)
- * Sprint:  07 (standby keeper and watchdog); 16 (lane L16P); 31 (keeper v5); 37 (lane s37a); 46 (lane qs)
+ * Sprint:  07 (standby keeper and watchdog); 16 (lane L16P); 31 (keeper v5); 37 (lane s37a); 46 (lane qs); 47 (lane qs)
  */
 
 /** Each kind has its runbook in deploy/vps/runbooks/, the kind's name with dashes (tests/runbooks.test.ts checks). */

@@ -3,7 +3,7 @@
  *          1.0.3 section 3.4) on LiteSVM with the binary: any wallet records 53's two baselines with `--send`; without
  *          it nothing changes on chain; with price records due and no key it stops and names the variable, never a
  *          key; a campaign of another kind is refused. Pyth's posting is the test kit's stand-in (kit/cake-standin.ts).
- * Version: 0.1.0
+ * Version: 0.2.0 (the fix round: the moment's posting stand-in)
  * Sprint:  47 (lane qs)
  */
 import { describe, expect, test } from "bun:test";
@@ -14,7 +14,7 @@ import { cakeWorld, Format, Source } from "../../../tests/brot/questions-cake-ki
 import { readCake } from "../../../tests/brot/questions-cake-read";
 import { expectOk, fundedWallet, now } from "../../../tests/brot/setup";
 import { runRecord } from "../scripts/cake-record";
-import { standInRecorder } from "./kit/cake-standin";
+import { standInPoster } from "./kit/cake-standin";
 import { chainRpc } from "./kit/litesvm-rpc";
 
 async function world() {
@@ -33,8 +33,8 @@ async function world() {
 describe("the published record script", () => {
   test("any wallet records the due baselines with --send; without it nothing changes", async () => {
     const { w, o, wallet, rpc } = await world();
-    const standIn = standInRecorder(w);
-    const base = { rpc, payer: wallet, campaign: o.campaign, hermes: {} as never, recordPrices: standIn.recordPrices };
+    const stand = standInPoster(w);
+    const base = { rpc, payer: wallet, campaign: o.campaign, hermes: {} as never, postProofs: stand.post };
     const dry = await runRecord({ ...base, send: false });
     expect(dry.due).toEqual([
       { subject: 0, what: 0 },
@@ -42,7 +42,7 @@ describe("the published record script", () => {
     ]);
     expect(readCake(w, o.cake).recorded).toBe(0);
     const sent = await runRecord({ ...base, send: true });
-    expect(sent.results).toEqual([{ what: 0, recorded: [0, 1], refused: [], unproven: [], failed: null }]);
+    expect(sent.results).toEqual([{ what: 0, recorded: [0, 1], unproven: [], failed: null, wouldSend: false }]);
     expect(readCake(w, o.cake).recorded).toBe(0b0101);
   });
 
@@ -51,7 +51,7 @@ describe("the published record script", () => {
     const error = await runRecord({ rpc, payer: wallet, campaign: o.campaign, send: true, hermes: null }).catch(
       (e) => e,
     );
-    expect(String(error.message)).toContain("set HERMES_API_KEY");
+    expect(String(error.message)).toContain("set HERMES_API_KEY_FILE");
     const vault = await runRecord({ rpc, payer: wallet, campaign: wallet.address, send: false, hermes: null }).catch(
       (e) => e,
     );

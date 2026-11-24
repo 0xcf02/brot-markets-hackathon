@@ -1,10 +1,12 @@
 /**
  * Purpose: the keeper's kind 19 Cake duties assembled at start (Sprint 47, lane qs), so main.ts only wires them: Pyth's
- *          service from its settings (config-hermes.ts; none without a key), the rent of a new account read once per
- *          size, a new keypair per posted account, a random receiver treasury as Pyth's own clients pick one, the
- *          duties' memory, and the contest's proofs for a kind 19 stage-1 re-read (price-accounts.ts), posted through
- *          the landing the caller gives at that moment (its dry run and send gate).
- * Version: 0.1.0
+ *          service from its settings (config-hermes.ts), which never stop the keeper: a refused setting turns the price
+ *          records off with one alert [ORCH 2026-11-24, decision 23]; the rent of a new account read once per size; a
+ *          new keypair per posted account; a random receiver treasury, as Pyth's own clients pick one; the devnet
+ *          build's recordable feeds; the duties' runner (cake-runner.ts), backstop-only with KEEPER_CAKE=off, which
+ *          reads no setting; and the contest's proofs for a kind 19 stage-1 re-read (stage1-proofs.ts), posted only
+ *          when the contest may send, through the landing the caller gives at that moment.
+ * Version: 0.2.0 (the fix round: never a throw, the runner, the backstop-only mode, the recordable feeds; 0.1.0)
  * Sprint:  47 (lane qs)
  */
 import { generateKeyPairSigner, type Address, type TransactionSigner } from "@solana/kit";
@@ -14,38 +16,59 @@ import type { Alerter } from "./alert";
 import type { CakeDutyDeps } from "./cake-duty";
 import { createCakeMemory } from "./cake-memory";
 import type { PriceDeps } from "./cake-price";
-import { loadHermesSettings, type HermesSettings } from "./config-hermes";
+import { recordableDevnetFeeds } from "./cake-rules";
+import { createCakeRunner } from "./cake-runner";
+import { loadHermesSettings, type HermesSetup } from "./config-hermes";
 import type { LandingContext } from "./landing";
-import { rereadProofs } from "./price-accounts";
 import { hermesClient } from "./pyth-hermes";
+import { rereadProofs } from "./stage1-proofs";
 
 export function cakeSetup(o: {
   rpc: SolanaRpc;
   payer: TransactionSigner;
-  alerter: Alerter;
+  alerter: Pick<Alerter, "alert">;
   log: CakeDutyDeps["log"];
   landingFor: () => LandingContext;
-  settings?: HermesSettings;
+  /** KEEPER_CAKE: `off` keeps only the 30-day backstop's resolution. */
+  off: boolean;
+  /** The keeper's cluster: devnet's build records only its `RECORDABLE` feeds. */
+  cluster: string;
+  setup?: HermesSetup;
 }) {
-  const settings = o.settings === undefined ? loadHermesSettings() : o.settings;
+  const setup: HermesSetup = o.off ? { off: true } : (o.setup ?? loadHermesSettings());
+  if ("refused" in setup) o.alerter.alert("cake_feed_unfetchable", "config", { why: setup.refused });
   const rents = new Map<number, bigint>();
-  const price: Omit<PriceDeps, "landing"> | null = settings
-    ? {
-        hermes: hermesClient(settings),
-        async rent(space) {
-          if (!rents.has(space)) rents.set(space, await rentExemptMinimum(o.rpc, space));
-          return rents.get(space)!;
-        },
-        newSigner: () => generateKeyPairSigner(),
-        treasuryId: () => crypto.getRandomValues(new Uint8Array(1))[0]!,
-      }
-    : null;
-  const duty: CakeDutyDeps = { memory: createCakeMemory(), alerter: o.alerter, price, log: o.log };
-  const cakeProofs = async (cakeAt: Address) => {
+  const price: Omit<PriceDeps, "landing"> | null =
+    "settings" in setup
+      ? {
+          hermes: hermesClient(setup.settings),
+          async rent(space) {
+            if (!rents.has(space)) rents.set(space, await rentExemptMinimum(o.rpc, space));
+            return rents.get(space)!;
+          },
+          newSigner: () => generateKeyPairSigner(),
+          treasuryId: () => crypto.getRandomValues(new Uint8Array(1))[0]!,
+        }
+      : null;
+  const duty: CakeDutyDeps = {
+    memory: createCakeMemory(),
+    alerter: o.alerter,
+    price,
+    log: o.log,
+    backstopOnly: o.off,
+    recordable: o.cluster === "mainnet" ? null : recordableDevnetFeeds(),
+  };
+  const cakeProofs = async (cakeAt: Address, mayPost: boolean) => {
     const raw = await fetchRaw(o.rpc, cakeAt);
     if (!raw) return null;
     const deps = price ? { ...price, landing: o.landingFor() } : null;
-    return rereadProofs(deps, o.rpc, o.payer.address, decodeCake(raw));
+    return rereadProofs(deps, o.rpc, o.payer.address, cakeAt, decodeCake(raw), mayPost);
   };
-  return { duty, cakeProofs, hermesOrigin: settings ? new URL(settings.url).origin : null };
+  const prices = o.off ? "off (KEEPER_CAKE)" : "settings" in setup ? "on" : "refused" in setup ? setup.refused : "off";
+  return {
+    runner: createCakeRunner(duty),
+    cakeProofs,
+    hermesOrigin: "settings" in setup ? new URL(setup.settings.url).origin : null,
+    prices,
+  };
 }

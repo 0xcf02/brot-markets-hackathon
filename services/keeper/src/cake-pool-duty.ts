@@ -4,8 +4,9 @@
  *          Cake's pools in one batched read), remembered once updated, and updated by the keeper once the epoch's
  *          wait has passed with nobody's update (cake-pool.ts); then each pool record due in E0 or E1 whose pool was
  *          updated is recorded. A refused update alerts once (`cake_pool_update_failed`); every failure backs off
- *          inside its budget (cake-memory.ts).
- * Version: 0.1.0
+ *          inside its budget (cake-memory.ts). Since the fix round: every failed update alerts, unreadable bytes back
+ *          off, and a dry run counts as a try.
+ * Version: 0.2.0 (the fix round; 0.1.0, the first pass)
  * Sprint:  47 (lane qs: the Cake and kind 19)
  */
 import type { Address } from "@solana/kit";
@@ -33,9 +34,15 @@ export async function poolTasks(t: CakeTask): Promise<number> {
   const toRead = poolsToRead(t, cake, epoch);
   const read = toRead.length > 0 ? (await fetchMany(landing.rpc, toRead)).accounts : new Map();
   for (const pool of toRead) {
+    const key = `pool:${pool}:${epoch}`;
     const data = read.get(pool)?.data as Uint8Array | undefined;
     const last = data ? lastUpdateOf(data) : null;
-    if (last === null) continue;
+    if (last === null) {
+      // Gone, or a layout the keeper does not read: backed off, never read every cycle (the fix round).
+      deps.memory.failed(key, t.nowMs);
+      deps.log("cake-pool-unreadable", { campaign, pool, tries: deps.memory.tries(key) });
+      continue;
+    }
     if (last >= epoch) {
       deps.memory.poolUpdated(pool, epoch);
       continue;
@@ -49,12 +56,13 @@ export async function poolTasks(t: CakeTask): Promise<number> {
     if (landed.ok === true) {
       report.poolsUpdated++;
       deps.memory.poolUpdated(pool, epoch);
-    } else if (landed.ok === false) {
-      deps.memory.failed(`pool:${pool}:${epoch}`, t.nowMs);
-      if (landed.refusal)
-        t.alert("cake_pool_update_failed", `${pool}:${epoch}`, { campaign, pool, refusal: landed.refusal });
-      deps.log("cake-pool-update", { campaign, pool, detail: landed.detail });
+      continue;
     }
+    // Any failure alerts, with the transaction's own error (the SDK names only Brot's): the fix round, coordinator M4.
+    deps.memory.failed(key, t.nowMs);
+    const detail = landed.ok === "wouldSend" ? "a dry run" : landed.detail.slice(0, 300);
+    if (landed.ok === false) t.alert("cake_pool_update_failed", `${pool}:${epoch}`, { campaign, pool, error: detail });
+    deps.log("cake-pool-update", { campaign, pool, tries: deps.memory.tries(key), detail });
   }
   let recorded = 0;
   const due = t.missing.filter(
@@ -67,10 +75,11 @@ export async function poolTasks(t: CakeTask): Promise<number> {
     if (landed.ok === true) {
       recorded++;
       deps.memory.done(key);
-    } else if (landed.ok === false) {
+    } else {
       deps.memory.failed(key, t.nowMs);
       report.failed++;
-      deps.log("cake-pool-record", { campaign, subject: m.subject, detail: landed.detail });
+      const detail = landed.ok === "wouldSend" ? "a dry run" : landed.detail;
+      deps.log("cake-pool-record", { campaign, subject: m.subject, detail });
     }
   }
   return recorded;

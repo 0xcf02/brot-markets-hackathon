@@ -9,15 +9,17 @@
  * Sprint:  47 (lane qs)
  */
 import { describe, expect, test } from "bun:test";
-import { CakeState, SubjectSource, type Cake } from "@brot/sdk/read";
+import { CakeState, Outcome, ReaderKind, SubjectSource, VoidReason, type Cake } from "@brot/sdk/read";
 
-import { createCakeMemory, RETRY_FIRST_MS, TASK_BUDGET } from "../src/cake-memory";
+import { createCakeMemory, LONG_RETRY_MS, RETRY_FIRST_MS, SCAN_EVERY_MS, TASK_BUDGET } from "../src/cake-memory";
 import { UPDATE_WAIT_SLOTS, updateDue } from "../src/cake-pool";
 import { releasable } from "../src/cake-release";
 import { bit, cakeDecidable, isHouseDemo, missingRecords, poolEpochs } from "../src/cake-rules";
 import { loadHermesSettings } from "../src/config-hermes";
 import { needsOf, proves, reclaimable, RECLAIM_MIN_SLOTS } from "../src/price-accounts";
 import { hermesClient, HermesRefused } from "../src/pyth-hermes";
+import { checkCampaign } from "../src/second-check";
+import { cakeDecision } from "../src/second-check-cake";
 
 const D = 2_000_000n;
 const O = 1_000_000n;
@@ -85,13 +87,22 @@ describe("a Cake's missing records and its decision", () => {
 });
 
 describe("the duties' small rules", () => {
-  test("a task retries after 1 minute doubling to 30, inside its budget", () => {
+  test("a task retries after 1 minute doubling to 30; its budget spans the grace; spent, every 6 hours", () => {
     const m = createCakeMemory();
     expect(m.mayTry("k", 0)).toBe(true);
-    m.failed("k", 0);
+    expect(m.failed("k", 0)).toBe(false);
     expect([m.mayTry("k", RETRY_FIRST_MS - 1), m.mayTry("k", RETRY_FIRST_MS)]).toEqual([false, true]);
-    for (let i = 1; i < TASK_BUDGET; i++) m.failed("k", 0);
-    expect(m.mayTry("k", 10 ** 12)).toBe(false);
+    let at = 0;
+    let spentAt = 0;
+    for (let i = 1; i < TASK_BUDGET; i++) {
+      at += Math.min(RETRY_FIRST_MS * 2 ** (i - 1), 30 * 60_000);
+      if (m.failed("k", at)) spentAt = at;
+    }
+    expect(spentAt).toBeGreaterThan(24 * 3_600_000); // the tries span a 24-hour price grace
+    expect([m.mayTry("k", spentAt + LONG_RETRY_MS - 1), m.mayTry("k", spentAt + LONG_RETRY_MS)]).toEqual([false, true]);
+    expect(m.mayScan(0)).toBe(true);
+    m.scanned(0, false);
+    expect([m.mayScan(SCAN_EVERY_MS), m.mayScan(2 * SCAN_EVERY_MS), m.scannedOnce]).toEqual([false, true, true]);
     m.done("k");
     expect(m.mayTry("k", 0)).toBe(true);
     expect([m.firstAlert("a"), m.firstAlert("a")]).toEqual([true, false]);
@@ -153,7 +164,7 @@ describe("Pyth's service", () => {
     });
     for (const [status, unfetchable] of [
       [403, true],
-      [404, true],
+      [404, false],
       [429, false],
       [503, false],
     ] as const) {
@@ -167,13 +178,53 @@ describe("Pyth's service", () => {
     }
   });
 
-  test("its settings: the key from its credential file, https only, none without a key", () => {
-    expect(loadHermesSettings({}, () => "")).toBeNull();
+  test("its settings: the file only, Pyth's hosts over https, never a throw", () => {
+    const key = "k".repeat(24);
+    expect(loadHermesSettings({ KEEPER_HERMES_API_KEY: key }, () => key)).toEqual({ off: true });
     const file = { KEEPER_HERMES_API_KEY_FILE: "/run/credentials/k" };
-    expect(loadHermesSettings(file, () => " key \n")).toEqual({
-      url: "https://pyth.dourolabs.app/hermes",
-      apiKey: "key",
+    expect(loadHermesSettings(file, () => ` ${key} \n`)).toEqual({
+      settings: { url: "https://hermes.pyth.network", apiKey: key },
     });
-    expect(() => loadHermesSettings({ ...file, KEEPER_HERMES_URL: "http://x" }, () => "k")).toThrow("https");
+    const curl = `curl -H "Authorization: Bearer ${key}" https://hermes.pyth.network`;
+    expect(loadHermesSettings(file, () => curl)).toMatchObject({ settings: { apiKey: key } });
+    const refused = (env: Record<string, string>, read: () => string) =>
+      (loadHermesSettings({ ...file, ...env }, read) as { refused: string }).refused;
+    expect(refused({ KEEPER_HERMES_URL: "http://hermes.pyth.network" }, () => key)).toContain("https");
+    expect(refused({ KEEPER_HERMES_URL: "https://evil.example" }, () => key)).toContain("host");
+    expect(refused({ KEEPER_HERMES_URL: "pyth.dourolabs.app/hermes" }, () => key)).toContain("not a URL");
+    expect(
+      refused({}, () => {
+        throw new Error("EACCES");
+      }),
+    ).toContain("cannot be read");
+    expect(refused({}, () => "")).toContain("holds no key");
+  });
+});
+
+describe("the standby's second read of kind 19 (the fix round, coordinator M6)", () => {
+  test("the Cake's verdict, final either way; kind 19 never reaches the SDK's default branch", async () => {
+    expect(cakeDecision({ state: CakeState.Open, winners: 0, voidReason: VoidReason.None })).toBeNull();
+    expect(cakeDecision({ state: CakeState.Resolved, winners: 1, voidReason: VoidReason.None })).toEqual({
+      outcome: Outcome.Yes,
+      voidReason: VoidReason.None,
+      observed: 1n,
+    });
+    expect(cakeDecision({ state: CakeState.Resolved, winners: 2, voidReason: VoidReason.None })?.outcome).toBe(
+      Outcome.No,
+    );
+    expect(cakeDecision({ state: CakeState.Void, winners: 0, voidReason: VoidReason.StaleFeed })).toEqual({
+      outcome: Outcome.Void,
+      voidReason: VoidReason.StaleFeed,
+      observed: 0n,
+    });
+    const rpcB = { getAccountInfo: () => ({ send: async () => ({ value: null }) }) } as never;
+    const recheck = async () => {
+      throw new Error("the default branch");
+    };
+    const at = "8hVuTo69CRiKdbbMDTKhymnXXAVi6zqCikLz4EuDZbjo" as never;
+    expect(await checkCampaign(ReaderKind.CakeAnswer, at, { rpcB, recheck })).toMatchObject({
+      match: null,
+      final: false,
+    });
   });
 });

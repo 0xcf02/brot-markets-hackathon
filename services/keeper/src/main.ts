@@ -16,7 +16,7 @@
  * Version: 0.8.0 (Sprint 47: the Cake duties; 0.7.0, Sprint 46: unknown events, the Clock's duties; 0.6.0, Sprint 37:
  *          USDC; 0.5.1, Sprint 33: the
  *          schedule in the watch; 0.5.0, Sprint 31: keeper v5; 0.4.1, Sprint 16: `settle_invariant`; 14 and 15)
- * Sprint:  07 (standby keeper and watchdog); 31 (keeper v5); 37 (lane s37a); 46 (lane qs)
+ * Sprint:  07 (standby keeper and watchdog); 31 (keeper v5); 37 (lane s37a); 46 (lane qs); 47 (lane qs)
  *
  * Run: KEEPER_RPC_URL=... KEEPER_KEYPAIR=/path/outside/repo.json bun services/keeper/src/main.ts
  *      KEEPER_DRY_RUN=1 simulates and never sends. KEEPER_SETTLE=on also finalizes, settles and pays.
@@ -82,9 +82,10 @@ const state: KeeperState = {
   settle: ops.settle ? "on" : "off",
 };
 const landing = { rpc, payer, fees: ops.fees, batchMax: ops.batchMax };
-// Sprint 47: kind 19's Cake duties; KEEPER_CAKE=off turns them off (the program's switch keeps kind 19 off anyway).
+// Sprint 47: kind 19's Cake duties in their own loop; KEEPER_CAKE=off keeps only the 30-day backstop's resolution.
 const landingNow = () => ({ ...landing, dryRun: config.dryRun || !allowed() });
-const cake = cakeSetup({ rpc, payer, alerter, log, landingFor: landingNow });
+const cakeOff = process.env.KEEPER_CAKE === "off";
+const cake = cakeSetup({ rpc, payer, alerter, log, landingFor: landingNow, off: cakeOff, cluster: config.cluster });
 const cycle: CycleContext = {
   landing,
   settle: {
@@ -100,10 +101,10 @@ const cycle: CycleContext = {
   watch: createChainWatch(alerter, ops.thresholds, ops.idle, Date.now, scheduledFrom(config.houseSchedulePath)),
   pyth: createPythWatch(config.cluster, alerter),
   // Sprint 14: the stage-1 re-read, simulated through RPC B first; a keeper without RPC B re-reads nothing.
-  contest: rpcB ? { rpcB, alerter, waits: new Map(), cakeProofs: cake.cakeProofs } : null,
+  contest: rpcB ? { rpcB, alerter, waits: new Map(), failures: new Map(), cakeProofs: cake.cakeProofs } : null,
   // Sprint 43: the pool-price windows; it acts only on campaigns of that kind, so it stays on unless said off.
   pool: process.env.KEEPER_POOL === "off" ? null : newPoolMemory(),
-  cake: process.env.KEEPER_CAKE === "off" ? null : cake.duty,
+  cake: cake.runner,
 };
 
 const restart =
@@ -127,6 +128,7 @@ log("start", {
   secondRead: rpcB !== null,
   secondReadOrigin: config.rpcUrlB ? new URL(config.rpcUrlB).origin : null,
   hermesOrigin: cake.hermesOrigin,
+  cakePrices: cake.prices,
 });
 
 const standby =

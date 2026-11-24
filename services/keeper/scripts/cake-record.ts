@@ -2,22 +2,27 @@
  * Purpose: the published record script (QUESTION-FORMATS-SPEC 1.0.3 section 3.4: "the record script is published so
  *          that anyone with their own Hermes key can post"): any wallet records a kind 19 Cake's due records itself,
  *          the price records with its own key to Pyth's service (K8's proof: the first update at or after the moment,
- *          posted and fully verified through Pyth's own programs, then `cake_record`) and the stake pools' values in
- *          their epochs once each pool's update ran. The same code the keeper runs (src/cake-price.ts,
- *          src/cake-pool.ts). There is no record button and no record relay [FD 2026-11-18, "sem botão, opção 1"].
- * Version: 0.1.0
+ *          posted and fully verified through Pyth's own programs, the encoded VAA closed whatever fails, then
+ *          `cake_record`) and the stake pools' values in their epochs once each pool's update ran. The same code the
+ *          keeper runs (src/cake-price.ts, src/cake-pool.ts). `--reclaim` returns the wallet's rent: its posted price
+ *          accounts no open, reviewed or contested Cake needs, and its encoded VAAs. There is no record button and no
+ *          record relay [FD 2026-11-18, "sem botão, opção 1"].
+ * Version: 0.2.0 (Sprint 47's fix round: the moment's path, `--reclaim`, the key from a file, Pyth's hosts only)
  * Sprint:  47 (lane qs)
  *
- * Usage: HERMES_API_KEY=<your key> bun services/keeper/scripts/cake-record.ts --campaign <kind 19 campaign>
- *          [--keypair <wallet.json>] [--rpc <url>] [--hermes <url>] [--send]
- *        It simulates and sends nothing unless --send. The key is read from HERMES_API_KEY and never printed; the RPC
- *        and the service are printed by their origin only. The wallet pays the network fees and the rent of the
- *        posted accounts (returned to it by `reclaim_rent`; this script leaves them open for a stage-1 re-read).
+ * Usage: bun services/keeper/scripts/cake-record.ts --campaign <kind 19 campaign> [--keypair <wallet.json>]
+ *          [--rpc <url>] [--hermes <https URL on Pyth's hosts>] [--send]
+ *        bun services/keeper/scripts/cake-record.ts --reclaim [--keypair <wallet.json>] [--rpc <url>] [--send]
+ *        The key: `HERMES_API_KEY_FILE=<a file holding it>`, or `read -rs HERMES_API_KEY; export HERMES_API_KEY` first,
+ *        so it never reaches argv or the shell's history. It is never printed; the RPC and the service are printed by
+ *        their origin only. It simulates and sends nothing unless --send.
  */
+import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { address, generateKeyPairSigner, type TransactionSigner } from "@solana/kit";
 import {
+  Status,
   decodeCake,
   decodeCampaign,
   fetchRaw,
@@ -27,11 +32,14 @@ import {
   type SolanaRpc,
 } from "@brot/sdk/read";
 
+import { listCakes } from "../src/cake-release";
 import { recordPool } from "../src/cake-pool";
-import { recordPricesAt } from "../src/cake-price";
-import { CAKE_KIND, isPoolSource, isPriceSource, missingRecords } from "../src/cake-rules";
-import { DEFAULT_HERMES_URL } from "../src/config-hermes";
+import { postProofs, proofKey, recordItem } from "../src/cake-price";
+import { CAKE_KIND, feedHex, isPoolSource, isPriceSource, missingRecords } from "../src/cake-rules";
+import { listAllCampaigns } from "../src/campaigns";
+import { hermesUrl, keyFromText } from "../src/config-hermes";
 import type { LandingContext } from "../src/landing";
+import { closeStrandedVaas, listPosted, needsOf, reclaim, reclaimable } from "../src/price-accounts";
 import { hermesClient, type HermesClient } from "../src/pyth-hermes";
 import { loadKeeperSigner } from "../src/signer";
 
@@ -41,9 +49,17 @@ export type RecordRun = {
   campaign: string;
   send: boolean;
   hermes: HermesClient | null;
-  /** The price path; a test without Pyth's programs injects its own. */
-  recordPrices?: typeof recordPricesAt;
+  /** The proofs' posting; a test without Pyth's programs injects its own. */
+  postProofs?: typeof postProofs;
 };
+
+const landingOf = (rpc: SolanaRpc, payer: TransactionSigner, send: boolean): LandingContext => ({
+  rpc,
+  payer,
+  dryRun: !send,
+  fees: { floor: 0n, ceiling: 50_000n, maxLamports: 50_000n },
+  batchMax: 10,
+});
 
 /** Records every due record of the campaign's Cake; the summary names what was due and what landed. */
 export async function runRecord(o: RecordRun) {
@@ -54,16 +70,10 @@ export async function runRecord(o: RecordRun) {
   const cakeAt = address(campaign.metricAccount);
   const cakeRaw = await fetchRaw(o.rpc, cakeAt);
   if (!cakeRaw) throw new Error(`no Cake at ${cakeAt}`);
-  const cake = decodeCake(cakeRaw);
   const chain = await readChainTime(o.rpc);
-  const due = missingRecords(cake, chain.unixTimestamp, chain.epoch).filter((m) => m.window === "due");
-  const landing: LandingContext = {
-    rpc: o.rpc,
-    payer: o.payer,
-    dryRun: !o.send,
-    fees: { floor: 0n, ceiling: 50_000n, maxLamports: 50_000n },
-    batchMax: 10,
-  };
+  const due = missingRecords(decodeCake(cakeRaw), chain.unixTimestamp, chain.epoch).filter((m) => m.window === "due");
+  const landing = landingOf(o.rpc, o.payer, o.send);
+  const owner = address(o.campaign);
   const summary = {
     campaign: o.campaign,
     cake: cakeAt,
@@ -73,7 +83,7 @@ export async function runRecord(o: RecordRun) {
   for (const what of [0, 1] as const) {
     const prices = due.filter((d) => isPriceSource(d.source) && d.what === what);
     if (prices.length === 0) continue;
-    if (!o.hermes) throw new Error("price records are due: set HERMES_API_KEY (your own key to Pyth's service)");
+    if (!o.hermes) throw new Error("price records are due: set HERMES_API_KEY_FILE (or HERMES_API_KEY, read silently)");
     const deps = {
       landing,
       hermes: o.hermes,
@@ -81,14 +91,53 @@ export async function runRecord(o: RecordRun) {
       treasuryId: () => crypto.getRandomValues(new Uint8Array(1))[0]!,
       rent: (n: number) => rentExemptMinimum(o.rpc, n),
     };
-    const r = await (o.recordPrices ?? recordPricesAt)(deps, cakeAt, address(o.campaign), prices[0]!.at!, prices);
-    summary.results.push({ what, recorded: r.recorded, refused: r.refused, unproven: r.unproven, failed: r.failed });
+    const store = { updates: new Map(), proofs: new Map() };
+    const at = prices[0]!.at!;
+    const posted = await (o.postProofs ?? postProofs)(deps, store, at, [
+      ...new Set(prices.map((p) => feedHex(p.feedId!))),
+    ]);
+    const recorded: number[] = [];
+    for (const p of prices) {
+      const proof = store.proofs.get(proofKey(feedHex(p.feedId!), at));
+      const landed = proof
+        ? await recordItem(landing, { cake: cakeAt, owner, subject: p.subject, what, feed: feedHex(p.feedId!) }, proof)
+        : null;
+      if (landed?.ok === true) recorded.push(p.subject);
+    }
+    summary.results.push({
+      what,
+      recorded,
+      unproven: posted.unproven,
+      failed: posted.failed,
+      wouldSend: posted.wouldSend,
+    });
   }
   for (const d of due.filter((x) => isPoolSource(x.source))) {
-    const r = await recordPool(landing, cakeAt, address(o.campaign), d.subject, d.what, d.pool!);
+    const r = await recordPool(landing, cakeAt, owner, d.subject, d.what, d.pool!);
     summary.results.push({ subject: d.subject, what: d.what, pool: d.pool, ...r });
   }
   return summary;
+}
+
+/** The wallet's rent back: its posted price accounts no live Cake needs, and its encoded VAAs. */
+export async function runReclaim(o: { rpc: SolanaRpc; payer: TransactionSigner; send: boolean }) {
+  const landing = landingOf(o.rpc, o.payer, o.send);
+  const chain = await readChainTime(o.rpc);
+  const live = new Map((await listAllCampaigns(o.rpc)).map((c) => [String(c.address), c.campaign.status]));
+  const { cakes, undecodable } = await listCakes(o.rpc);
+  if (undecodable > 0)
+    throw new Error(`${undecodable} Cake(s) do not decode: nothing reclaimed (any may need a proof)`);
+  const keep = new Set([Status.Open, Status.InReview, Status.Contested]);
+  const needed = cakes
+    .filter((c) => keep.has(live.get(c.cake.owner) ?? Status.Settled))
+    .flatMap((c) => needsOf(c.cake));
+  const stale = reclaimable(await listPosted(o.rpc, o.payer.address), needed, chain.slot);
+  const reclaimed = await reclaim({ landing }, stale);
+  return {
+    reclaimable: stale.length,
+    reclaimed: reclaimed?.ok ?? null,
+    vaasClosed: o.send ? await closeStrandedVaas(landing) : 0,
+  };
 }
 
 if (import.meta.main) {
@@ -96,27 +145,23 @@ if (import.meta.main) {
     const at = process.argv.indexOf(`--${name}`);
     return at > 0 ? process.argv[at + 1] : undefined;
   };
-  const campaign = arg("campaign");
-  if (!campaign)
-    throw new Error("usage: --campaign <kind 19 campaign> [--keypair <path>] [--rpc <url>] [--hermes <url>] [--send]");
+  const send = process.argv.includes("--send");
   const rpcUrl = arg("rpc") ?? "https://api.devnet.solana.com";
-  const hermesUrl = arg("hermes") ?? DEFAULT_HERMES_URL;
-  const apiKey = process.env.HERMES_API_KEY?.trim() ?? "";
   const payer = await loadKeeperSigner(arg("keypair") ?? join(homedir(), ".config/solana/id.json"));
-  console.log(
-    JSON.stringify({
-      rpc: new URL(rpcUrl).origin,
-      hermes: new URL(hermesUrl).origin,
-      wallet: payer.address,
-      send: process.argv.includes("--send"),
-    }),
-  );
-  const summary = await runRecord({
-    rpc: rpcFor(rpcUrl),
-    payer,
-    campaign,
-    send: process.argv.includes("--send"),
-    hermes: apiKey ? hermesClient({ url: hermesUrl, apiKey }) : null,
-  });
-  console.log(JSON.stringify(summary, (_, v) => (typeof v === "bigint" ? v.toString() : v), 2));
+  const rpc = rpcFor(rpcUrl);
+  const show = (v: unknown) => console.log(JSON.stringify(v, (_, x) => (typeof x === "bigint" ? x.toString() : x), 2));
+  if (process.argv.includes("--reclaim")) {
+    show({ rpc: new URL(rpcUrl).origin, wallet: payer.address, send, ...(await runReclaim({ rpc, payer, send })) });
+  } else {
+    const campaign = arg("campaign");
+    if (!campaign) throw new Error("usage: --campaign <kind 19 campaign> | --reclaim; see the header");
+    const url = hermesUrl(arg("hermes"));
+    if ("refused" in url) throw new Error(url.refused.replace("KEEPER_HERMES_URL", "--hermes"));
+    const file = process.env.HERMES_API_KEY_FILE?.trim();
+    const apiKey = file ? keyFromText(readFileSync(file, "utf8")) : (process.env.HERMES_API_KEY?.trim() ?? null);
+    show({ rpc: new URL(rpcUrl).origin, hermes: new URL(url.url).origin, wallet: payer.address, send });
+    show(
+      await runRecord({ rpc, payer, campaign, send, hermes: apiKey ? hermesClient({ url: url.url, apiKey }) : null }),
+    );
+  }
 }

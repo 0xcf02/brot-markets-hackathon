@@ -5,8 +5,8 @@
  *          and the keeper pays only when nobody did) [PROP]; and in E0 and E1, once the pool's update of that epoch has
  *          run, it records the subject's baseline or measure (`cake_record` with the pool after the four slots, the
  *          program's `RecordOutOfWindow` until then). Reads: the pools in one batched read when one is due, and a
- *          pool's validator list only when the keeper updates it.
- * Version: 0.1.0
+ *          pool's validator list only when the keeper updates it, up to `MAX_CRANK_VALIDATORS` (the fix round).
+ * Version: 0.2.0 (the fix round: the validators' cap; 0.1.0, the first pass)
  * Sprint:  47 (lane qs: the Cake and kind 19)
  */
 import { address, getBase64Encoder, type Address } from "@solana/kit";
@@ -21,8 +21,12 @@ import { listBytes, listedValidators, poolKeys, poolUpdateGroups } from "./stake
 
 /** How far into an epoch the keeper waits for anyone else's update: about 4 minutes at devnet's pace [PROP]. */
 export const UPDATE_WAIT_SLOTS = 1_000n;
-/** The validators a first read of a list covers; a longer list is read again whole [PROP]. */
-export const LIST_FIRST_READ = 64;
+/**
+ * The most validators a pool may list for the keeper to crank it [ORCH 2026-11-24, decision 24: the number is the
+ * lane's to pick]: 16, four list transactions of five; a devnet pool lists four. Past it the keeper alerts and does not
+ * crank (`cake_pool_update_failed`), and anyone's cranker still may.
+ */
+export const MAX_CRANK_VALIDATORS = 16;
 
 /** Whether the pool's update of the epoch at `slot` is the keeper's to run now. */
 export function updateDue(lastUpdateEpoch: bigint, epoch: bigint, slot: bigint): boolean {
@@ -37,14 +41,10 @@ async function readSlice(rpc: SolanaRpc, at: Address, length: number): Promise<U
   return new Uint8Array(getBase64Encoder().encode(value.data[0]));
 }
 
-/** The pool's validator list, its header and every entry (one read, two for a list above `LIST_FIRST_READ`). */
-export async function readList(rpc: SolanaRpc, list: Address): Promise<Uint8Array> {
-  const first = await readSlice(rpc, list, listBytes(LIST_FIRST_READ));
-  const count = new DataView(first.buffer, first.byteOffset).getUint32(5, true);
-  return count <= LIST_FIRST_READ ? first : readSlice(rpc, list, listBytes(count));
-}
+/** The pool's validator list: its header and up to `MAX_CRANK_VALIDATORS` entries, in one read. */
+export const readList = (rpc: SolanaRpc, list: Address) => readSlice(rpc, list, listBytes(MAX_CRANK_VALIDATORS));
 
-/** Runs `pool`'s update from its bytes `data` (the keeper's own transactions, simulated first). */
+/** Runs `pool`'s update from its bytes `data` (the keeper's own transactions, simulated first); above the cap, none. */
 export async function updatePool(
   ctx: LandingContext,
   pool: string,
@@ -52,7 +52,13 @@ export async function updatePool(
 ): Promise<StepsResult | { ok: "wouldSend"; refusal: null }> {
   const keys = poolKeys(data);
   if (!keys) throw new Error(`${pool} is not a stake pool's layout`);
-  const listed = listedValidators(await readList(ctx.rpc, keys.validatorList));
+  const list = await readList(ctx.rpc, keys.validatorList);
+  const count = list.length >= 9 ? new DataView(list.buffer, list.byteOffset).getUint32(5, true) : 0;
+  if (count > MAX_CRANK_VALIDATORS) {
+    const detail = `${count} validators, above the keeper's cap of ${MAX_CRANK_VALIDATORS}`;
+    return { ok: false, landed: 0, signatures: [], at: 0, refusal: null, detail };
+  }
+  const listed = listedValidators(list);
   const groups = await poolUpdateGroups(address(pool), keys, listed);
   return landSteps(ctx, "poolUpdate", `pool:${pool}`, groups);
 }
