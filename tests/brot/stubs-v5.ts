@@ -75,7 +75,7 @@ const TABLE: readonly (readonly [string, number, string, Layout | null])[] = [
   ["AdminSetLedger", 79, "admin:ws config ledgerRules:w systemProgram", A.LEDGER_RULES_ARGS],
 ];
 
-export const STUBS: readonly Stub[] = TABLE.map(([name, discriminator, slots, args]) => ({
+export const SCAFFOLD: readonly Stub[] = TABLE.map(([name, discriminator, slots, args]) => ({
   name,
   discriminator,
   slots: [
@@ -88,6 +88,11 @@ export const STUBS: readonly Stub[] = TABLE.map(([name, discriminator, slots, ar
   ],
   args,
 }));
+
+/** Sprint 47 built the Cake's four of kind 19 (`cake_create`, `cake_release`, `cake_record`, `cake_resolve`). */
+export const BUILT_47: readonly string[] = ["CakeCreate", "CakeRelease", "CakeRecord", "CakeResolve"];
+/** The stubs the program still refuses with `InstructionNotBuilt`; `SCAFFOLD` keeps the layouts of every one. */
+export const STUBS: readonly Stub[] = SCAFFOLD.filter((s) => !BUILT_47.includes(s.name));
 
 /** Where a test's builder points each named slot: the signer, and the accounts its fixtures derive from it. */
 export async function stubAddresses(who: Address, campaignId = 7n): Promise<Record<string, Address>> {
@@ -148,7 +153,7 @@ export async function stubIx(
 
 /** The stub named `name`. */
 export const stub = (name: string): Stub => {
-  const found = STUBS.find((s) => s.name === name);
+  const found = SCAFFOLD.find((s) => s.name === name);
   if (!found) throw new Error(`no stub ${name}`);
   return found;
 };

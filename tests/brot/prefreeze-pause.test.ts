@@ -31,7 +31,7 @@ import { ataOf, createMint, setTokenAccount } from "./usdc-kit";
 import { storedQuestion } from "./question";
 import { sealedEntry } from "./sealed-support";
 import { addPrize, settlePrizeIx } from "./prizes";
-import { STUBS, stubIx } from "./stubs-v5";
+import { BUILT_47, SCAFFOLD, STUBS, stubIx } from "./stubs-v5";
 import { defaultFormats } from "./formats-kit";
 import { setFormatsIx } from "./instructions";
 import { reclaimIx, seed, spend } from "./vouchers";
@@ -41,6 +41,8 @@ import { balance, createWorld, expectOk, fundedWallet, send, setTime, type Sent 
 
 /** The pause refuses exactly these, each with its own error (Sprint 25: the credit and the house openings too, I10′). */
 const NEW_MONEY: Record<string, string> = {
+  // Sprint 47: a Cake's creation is the first half of a kind 19 opening.
+  CakeCreate: "OpenWhilePaused",
   UserOpenCampaign: "OpenWhilePaused",
   UserJoinCampaign: "JoinWhilePaused",
   SponsorJoinCampaign: "JoinWhilePaused",
@@ -57,6 +59,10 @@ const NEW_MONEY: Record<string, string> = {
 };
 /** Refused under the pause for a reason of their own: the config exists already; the pause is on already. */
 const OWN_REASON: Record<string, string> = {
+  // Sprint 47: never paused; the scaffold's Cake does not exist, so each refuses its load.
+  CakeRecord: "WrongOwner",
+  CakeResolve: "WrongOwner",
+  CakeRelease: "WrongOwner",
   AdminInitializeConfig: "AlreadyInitialized",
   TeamPauseEntries: "AlreadyPaused",
 };
@@ -178,6 +184,9 @@ describe("paused campaign refuses new money, never payouts", () => {
     await run("CreatorCancelCampaign", await B.buildCreatorCancelCampaign({ canceller: creator, campaign: e }));
     // Sprint 23's scaffold: each stub refuses every call, under the pause too, with its own error until its sprint.
     for (const s of STUBS) await run(s.name, await stubIx(s, referee));
+    // Sprint 47: the Cake's four, on the scaffold's accounts: its creation is an opening's (OpenWhilePaused); a record,
+    // a resolution and a release never stop, and refuse the scaffold's missing Cake on their own (WrongOwner).
+    for (const s of SCAFFOLD.filter((x) => BUILT_47.includes(x.name))) await run(s.name, await stubIx(s, referee));
     await fornadaUnderPause(w, admin, fornada, keep);
     await poolUnderPause(w, run, pooled, referee);
 

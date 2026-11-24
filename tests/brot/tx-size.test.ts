@@ -4,9 +4,9 @@
  *          A case over the limit and not named fails; a named case that now fits fails, so its name comes off the
  *          list. Each counter subject costs 33 bytes (its key and its index), operators cost nothing (fixed-width
  *          arguments), and a level format's four live prices cost what four counters do.
- * Version: 0.1.1 (Sprint 46: kinds 9 and 10 through today's three openings, in SOL and USDC)
- * Sprint:  44 (the fix round; it replaces scripts/measure-tx-size.ts); 46. Needs no binary. BROT_PRINT_SIZES=1 prints
- *          the table the session log carries.
+ * Version: 0.1.2 (Sprint 47: kind 19's pair with the compact content; 0.1.1, Sprint 46: kinds 9 and 10)
+ * Sprint:  44 (the fix round; it replaces scripts/measure-tx-size.ts); 46; 47. Needs no binary. BROT_PRINT_SIZES=1
+ *          prints the table the session log carries.
  */
 import { describe, expect, test } from "bun:test";
 import { generateKeyPairSigner } from "@solana/kit";
@@ -40,12 +40,11 @@ const OVER_LIMIT: ReadonlyMap<string, string> = new Map([
   ...over("pot_open paid", "USDC", range(5)),
   ...over("pot_open credit", "SOL", range(9)),
   ...over("pot_open credit", "USDC", range(6)),
-  ...over("kind 19 + user_open_campaign", "SOL", range(4), true),
-  ...over("kind 19 + user_open_campaign", "USDC", range(0), true),
-  ...over("kind 19 + user_open_with_credit", "SOL", range(3), true),
-  ...over("kind 19 + user_open_with_credit", "USDC", range(0), true),
-  ...over("kind 19 + house_open_campaign", "SOL", range(6)),
-  ...over("kind 19 + house_open_campaign", "USDC", range(3), true),
+  // Sprint 47: `cake_create`'s compact content (FD 2026-11-24) saves 248 bytes; what stays over is a wallet's USDC
+  // pair with 8 counters or more and the house's with 10, which no Cake of Sprint 47 opens (it reads no counter).
+  ...over("kind 19 + user_open_campaign", "USDC", range(8)),
+  ...over("kind 19 + user_open_with_credit", "USDC", range(8)),
+  ...over("kind 19 + house_open_campaign", "USDC", range(10)),
 ]);
 
 type Measured = Case & { name: string; bytes: number };

@@ -1,0 +1,161 @@
+/**
+ * Purpose: what the LiteSVM tests of kind 19 (`CakeAnswer`) share (QUESTION-FORMATS-SPEC 1.0.3 sections 4.1, 5.2, 5.3
+ *          and 8.2; questions 53, 54 and 55): a USDC world with kind 19 switched on for every origin and F2 and F3 on
+ *          (its sources public unless asked), the devnet feed list's indexes, a two-answer question as a test names it,
+ *          `cake_create`'s instruction from its compact content, and the kit's own oracle of the content hash and of
+ *          kind 19's question key (node's SHA-256), independent of the program's `content.rs`. The openings, records and
+ *          releases: ./questions-cake-flow.ts.
+ * Version: 0.1.0
+ * Sprint:  47 (the Cake and kind 19)
+ */
+import { createHash } from "node:crypto";
+
+import { address, getAddressEncoder, type Address, type TransactionSigner } from "@solana/kit";
+
+import { DEFAULT_LIMITS, DEFAULT_SWITCHES } from "./config-defaults";
+import { defaultFormats } from "./formats-kit";
+import { grant } from "./free-openings";
+import * as I from "./instructions";
+import { data, eventSlots, ix, ro, rw, signer } from "./instructions";
+import { encode } from "./layouts";
+import * as P from "./program";
+import { CAKE_CREATE_ARGS } from "./structs-questions-args";
+import { CAKE_CONTENT, CAKE_SUBJECT } from "./structs-questions";
+import { expectOk, send } from "./setup";
+import { usdcWorld, V1_ON, type UsdcWorld } from "./usdc-support";
+
+export const CAKE_KIND = 19;
+export const KIND_BIT = 1 << CAKE_KIND;
+export const SYSTEM_PROGRAM = address("11111111111111111111111111111111");
+/** `Format`: F2 and F3. `SubjectSource`: the three this build's Cakes read. */
+export const Format = { OverUnder: 0, Duel: 1, MultipleChoice: 2 } as const;
+export const Source = { PythPrice: 0, StakePoolYield: 1, StakePoolSize: 2, Clock: 4, DammV2Fees: 6 } as const;
+export const CakeState = { Open: 0, Resolved: 1, Void: 2 } as const;
+
+/** The devnet build's feed list (`feeds.rs`), the indexes a price subject names. */
+export const FEEDS = {
+  BTC: { index: 0, id: "e62df6c8b4a85fe1a67db44dc12de5db330f7ac66b72dc658afedf0f4a415b43" },
+  ETH: { index: 1, id: "ff61491a931112ddf1bd8147cd1b641375f79f5825126d665480874634fd0ace" },
+  SOL: { index: 3, id: "ef0d8b6fda2ceba41da15d4095d1da392a0d2f8ed0c6c7bc0f4cfac8c280b56d" },
+  BONK: { index: 6, id: "72b021217ca3fe68922a19aaf990109cb9d84e9ad004b4d2025ad6f529314419" },
+  WIF: { index: 7, id: "4ca4beeca86f0d164160323817a4e42b10010a724c2217c6ee41b54cd4cc61fc" },
+  XAU: { index: 17, id: "765d2ba906dbc32ca17cc11f5310a89e9ee1f6420508c63861f2f8ba4ee34bb2" },
+} as const;
+export const feedBytes = (hex: string) => Uint8Array.from(Buffer.from(hex, "hex"));
+
+/** `values_public`: kind 19 and the three sources public, so any wallet opens them (the tests of the gate clear them). */
+export const PUBLIC_CAKE = {
+  public_kinds: KIND_BIT,
+  public_sources: (1 << Source.PythPrice) | (1 << Source.StakePoolYield) | (1 << Source.StakePoolSize),
+};
+
+/** The USDC world with kind 19 on for every origin, F2 and F3 on, its sources public unless `public` is false. */
+export async function cakeWorld(o: { public?: boolean; formats?: number } = {}): Promise<UsdcWorld> {
+  const w = await usdcWorld();
+  const switches = { kinds_enabled: DEFAULT_SWITCHES.kinds_enabled | KIND_BIT, features_enabled: V1_ON };
+  expectOk(await send(w, [await I.setSwitchesIx(w.admin, switches)]));
+  const limits = { ...DEFAULT_LIMITS, house_kinds: DEFAULT_LIMITS.house_kinds | KIND_BIT };
+  expectOk(await send(w, [await I.setLimitsIx(w.admin, limits)]));
+  const formats_enabled = o.formats ?? (1 << Format.OverUnder) | (1 << Format.Duel);
+  const section = { ...defaultFormats(), formats_enabled, ...(o.public === false ? {} : PUBLIC_CAKE) };
+  expectOk(await send(w, [await I.setFormatsIx(w.admin, section)]));
+  expectOk(await grant(w, w.authority, w.kol.address, { loaf: 10 }));
+  return w;
+}
+
+/** One subject as a test names it: a price by its feed, a pool by its account. */
+export type Subject = { source: number; group?: number; feed?: keyof typeof FEEDS; pool?: Address };
+/** A two-answer question as a test names it (section 8.2's compact content). */
+export type CakeAsk = {
+  format: number;
+  subjects: Subject[];
+  deadlineAt: bigint;
+  epochStart?: bigint;
+  epochEnd?: bigint;
+  usdc?: boolean;
+  orderDesc?: number;
+  line?: bigint;
+  operators?: Address[];
+  answerCount?: number;
+};
+
+const ZERO = address("11111111111111111111111111111111");
+const argSubject = (s: Subject) => ({
+  source: s.source,
+  field: 0,
+  group: s.group ?? 0,
+  direction: 0,
+  feed_index: s.feed ? FEEDS[s.feed].index : 0,
+});
+
+/** `cake_create`'s arguments (`CakeCreateArgs`, 239 bytes). */
+export function cakeCreateArgs(a: CakeAsk): Uint8Array {
+  const subjects = Array.from({ length: 10 }, (_, i) => (a.subjects[i] ? argSubject(a.subjects[i]!) : {}));
+  return encode(CAKE_CREATE_ARGS, {
+    format: a.format,
+    subject_count: a.subjects.length,
+    answer_count: a.answerCount ?? 2,
+    content: {
+      deadline_at: a.deadlineAt,
+      epoch_start: a.epochStart ?? 0n,
+      epoch_end: a.epochEnd ?? 0n,
+      currency: a.usdc ? 1 : 0,
+      order_desc: a.orderDesc ?? 0,
+      line: a.line ?? 0n,
+    },
+    subjects,
+    operators: a.operators ?? [ZERO, ZERO],
+  });
+}
+
+/** `cake_create` (53): the payer signs, the Cake at `["cake", campaign]`, the pools after the event slots. */
+export async function cakeCreateIx(payer: TransactionSigner, campaign: Address, a: CakeAsk) {
+  const cake = await P.cakePda(campaign);
+  const pools = a.subjects.flatMap((s) => (s.pool ? [ro(s.pool)] : []));
+  const accounts = [signer(payer, true), ro(await P.configPda()), rw(cake), ro(campaign), ro(SYSTEM_PROGRAM)];
+  return ix([...accounts, ...eventSlots(), ...pools], data(53, cakeCreateArgs(a)));
+}
+
+/** The stored subject of `s`, as `subjects.rs` writes it. */
+const storedSubject = (s: Subject) =>
+  encode(CAKE_SUBJECT, {
+    source: s.source,
+    group: s.group ?? 0,
+    account: s.pool ?? ZERO,
+    feed_id: s.feed ? feedBytes(FEEDS[s.feed].id) : new Uint8Array(32),
+  });
+
+/** The kit's oracle of `content.rs`'s hash: the head, `opens_at` on the 300 s grid, the content's rest, ten subjects. */
+export function contentHashOf(a: CakeAsk, now: bigint): Uint8Array {
+  const opensAt = now - (((now % 60n) + 60n) % 60n);
+  const content = encode(CAKE_CONTENT, {
+    opens_at: opensAt,
+    deadline_at: a.deadlineAt,
+    epoch_start: a.epochStart ?? 0n,
+    epoch_end: a.epochEnd ?? 0n,
+    currency: a.usdc ? 1 : 0,
+    order_desc: a.orderDesc ?? 0,
+    line: a.line ?? 0n,
+  });
+  const grid = opensAt - (((opensAt % 300n) + 300n) % 300n);
+  const opens = new Uint8Array(8);
+  new DataView(opens.buffer).setBigInt64(0, grid, true);
+  const hash = createHash("sha256")
+    .update(Uint8Array.of(a.format, a.subjects.length, a.answerCount ?? 2))
+    .update(opens)
+    .update(content.subarray(8));
+  for (let i = 0; i < 10; i++) hash.update(a.subjects[i] ? storedSubject(a.subjects[i]!) : new Uint8Array(68));
+  return new Uint8Array(hash.digest());
+}
+
+/** Kind 19's question key: `sha256(19, content_hash, currency)` (section 5.3). */
+export const cakeKeyOf = (a: CakeAsk, now: bigint) =>
+  new Uint8Array(
+    createHash("sha256")
+      .update(Uint8Array.of(CAKE_KIND))
+      .update(contentHashOf(a, now))
+      .update(Uint8Array.of(a.usdc ? 1 : 0))
+      .digest(),
+  );
+
+export const addressBytes = (a: Address) => getAddressEncoder().encode(a) as Uint8Array;

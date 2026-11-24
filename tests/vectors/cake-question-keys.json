@@ -1,0 +1,32 @@
+[
+  {
+    "name": "53 SOL against ETH, SOL",
+    "now": "1800000123",
+    "content_hash": "e1b09fc1d06903e524f23ea134b15bd6e59d5ed05dcf1c8ef10c07fa2025e158",
+    "key": "823e1244d7f85d4290471cb9ff49c643f1beb3c86c5137cdd3589ed30787bef6"
+  },
+  {
+    "name": "53 SOL against ETH, USDC",
+    "now": "1800000123",
+    "content_hash": "091dd13b7c0d7e810c4a23f166cd76f51687e78710e07ad615ac306e06932a15",
+    "key": "f68526cdb01c35ec98e9af7e642d3bd1fb718375a3f832cf79c497f8525c9ad0"
+  },
+  {
+    "name": "54 BONK against WIF",
+    "now": "1800000123",
+    "content_hash": "813126982f5280261d46958db57f5db90c5320b97f52d723d8b7ccebcf5d0531",
+    "key": "a54c8bdb2004e4942a379f317f84f7441bc1f660c3d68d00cbc43db25862d527"
+  },
+  {
+    "name": "55 two pools' yield",
+    "now": "1800000123",
+    "content_hash": "33c5ee8c01b0dea0cb7e1aff619648a1372d1d3f62283890e27a08e4e9bf215e",
+    "key": "a087c8b10ddaeab15cb48ffed1b5ad637f47b58c69f8c39c038dfbb98c68d8a5"
+  },
+  {
+    "name": "F2 on a yield, 15 bps",
+    "now": "1800000123",
+    "content_hash": "49d669c54192a43a1354fb531649d4c582366db966039bc50b8eab96b1ceb6e3",
+    "key": "dd43b052b410bebca27451b99591f9a566ae1d68560605de124aa779d537bd51"
+  }
+]

@@ -11968,6 +11968,78 @@
       }
     },
     {
+      "name": "CompactContent",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "deadlineAt",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "epochStart",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "epochEnd",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "currency",
+            "type": {
+              "defined": "Currency"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "orderDesc",
+            "type": "bool",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "line",
+            "type": "i128",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "minGap",
+            "type": "i128",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "mint",
+            "type": "publicKey"
+          },
+          {
+            "name": "ruleHash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
       "name": "CakeCreateArgs",
       "type": {
         "kind": "struct",
@@ -11992,7 +12064,7 @@
           {
             "name": "content",
             "type": {
-              "defined": "CakeContent"
+              "defined": "CompactContent"
             }
           },
           {
@@ -16163,7 +16235,7 @@
     {
       "code": 6312,
       "name": "MarketClosedAtBirth",
-      "msg": "A price subject's market is closed at the opening or at a moment the question measures"
+      "msg": "A price subject's feed is outside its weekday hours at the opening or at a moment the question measures"
     },
     {
       "code": 6313,
@@ -16304,6 +16376,21 @@
       "code": 6376,
       "name": "ClockScheduleUnknown",
       "msg": "Neither the EpochSchedule sysvar nor the compiled schedule places the Clock's slot in its epoch"
+    },
+    {
+      "code": 6377,
+      "name": "HouseFailureRelabel",
+      "msg": "A void the Pyth-failure rule makes Brot's failure cannot be relabelled as an outside cause"
+    },
+    {
+      "code": 6378,
+      "name": "CakeNotTopLevel",
+      "msg": "cake_record and cake_resolve must be called at the top level of the transaction"
+    },
+    {
+      "code": 6379,
+      "name": "RecordProofNotFirst",
+      "msg": "This price is not Pyth's first one published at or after the moment the record measures"
     },
     {
       "code": 6396,

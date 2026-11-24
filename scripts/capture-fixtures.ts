@@ -1,6 +1,6 @@
 // Purpose: capture real on-chain accounts into tests/fixtures, so the reader tests decode the bytes third-party
 //          programs actually write instead of a layout someone typed from memory.
-// Version: 0.4.1 (Sprint 46: the Clock and EpochSchedule sysvars, both clusters, in ./capture-fixtures-sysvars.ts)
+// Version: 0.4.2 (Sprint 47: kind 19's sources, ./capture-fixtures-cake.ts; 0.4.1, Sprint 46: the sysvars)
 // Sprint:  01 (price reader proof); the mainnet set came from upstream pred-provable; mints, a vote account and the
 //          mainnet price accounts added in Sprint 03; the Meteora DBC set (./capture-fixtures-dbc.ts) for the sixth kind;
 //          the Raydium set (./capture-fixtures-pool.ts) for the pool-price kind (Sprint 43)
@@ -17,6 +17,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Connection, PublicKey } from "@solana/web3.js";
 
+import { CAKE_FIXTURES } from "./capture-fixtures-cake";
 import { DBC_FIXTURES } from "./capture-fixtures-dbc";
 import { POOL_FIXTURES } from "./capture-fixtures-pool";
 import { SYSVAR_FIXTURES } from "./capture-fixtures-sysvars";
@@ -140,6 +141,7 @@ const FIXTURES: Record<string, [string, string, Cluster]> = {
   ...DBC_FIXTURES,
   ...POOL_FIXTURES,
   ...SYSVAR_FIXTURES,
+  ...CAKE_FIXTURES,
 };
 
 const prefix = process.argv[2] ?? "";

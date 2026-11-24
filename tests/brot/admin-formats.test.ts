@@ -76,12 +76,13 @@ describe("the formats section", () => {
     const read = await readConfig(w);
     expect([read.switches.kinds_enabled & bits, read.limits.house_kinds & bits]).toEqual([bits, bits]);
     const metric = setFixture(w.client, "checkin-mirror-record-devnet").address;
-    // Sprint 46 built kinds 9 and 10 (./questions-clock.test.ts); 11 to 19 still wait for their readers.
+    // Sprint 46 built kinds 9 and 10 (./questions-clock.test.ts), Sprint 47 kind 19 (./questions-cake-*.test.ts);
+    // 11 to 18 still wait for their readers, and kind 19 here meets the formats gate, the section unset (fail closed).
     for (const kind of [P.ReaderKind.DammV2FeesAtLeast, P.ReaderKind.HubBurnedAtLeast, P.ReaderKind.CakeAnswer]) {
       const deadlineAt = now(w.client) + 7n * P.DAY;
       const args = { id: newId(), feedId: new Uint8Array(32), deadlineAt, maxLamports: 0n, ...otherKind(kind, 55n) };
       const sent = await send(w, [await I25.houseOpenIx(w.team, args as I.OpenArgs, { metric })]);
-      expectError(sent, "ReaderKindNotOpen");
+      expectError(sent, kind === P.ReaderKind.CakeAnswer ? "FormatsSectionUnset" : "ReaderKindNotOpen");
     }
   });
 });
