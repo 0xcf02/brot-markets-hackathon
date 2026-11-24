@@ -46,7 +46,12 @@ function entriesOf(joins, period) {
     const key = Number(wallet) * 256 + Number(answer);
     if (!map.has(key)) {
       const amounts = { amount: 0n, late: 0n, voucher: 0n, lateVoucher: 0n, weighted: 0n, won: false };
-      map.set(key, { wallet: Number(wallet), answer: Number(answer), amounts, turbo: { turbo: 0n, lateTurbo: 0n, weightedTurbo: 0n } });
+      map.set(key, {
+        wallet: Number(wallet),
+        answer: Number(answer),
+        amounts,
+        turbo: { turbo: 0n, lateTurbo: 0n, weightedTurbo: 0n },
+      });
     }
     const e = map.get(key);
     const [a, tb] = [BigInt(amount), BigInt(turbo)];

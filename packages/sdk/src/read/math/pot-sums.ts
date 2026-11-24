@@ -4,7 +4,8 @@
  *          with the Turbo's twins (a guess pot's come from ./pot-guess.ts); and the 30-day backstop's sums, which read
  *          no weight (`refundSums`). Mirrors programs/brot-markets/src/math/pot_sums.rs; pinned by
  *          tests/sdk/rust-bodies-pinned-48.ts.
- * Version: 0.2.0 (lane qp's fix round: untallied books pass `answerSums`, `within`; `refundSums`; 0.1.0)
+ * Version: 0.2.1 (the fix round: the holders count bounded as a u8; 0.2.0, lane qp's fix round: `within`,
+ *          `refundSums`; 0.1.0)
  * Sprint:  48 (lane qw: the pot's math in the SDK, second and third passes)
  *
  * Every sum is checked; fields that do not nest (a late part above its pool, a weighted sum above its early money, a
@@ -51,6 +52,9 @@ function within(early: bigint, weighted: bigint): void {
   if (weighted > early) refuse("MathOverflow");
 }
 
+/** The holders count as the Rust's u8 `checked_add` (red team L2): 255 is its last value. */
+const holderAdd = (holders: number): number => (holders >= 255 ? refuse("MathOverflow") : holders + 1);
+
 /** Bit `i`, for answer `i` (0 to 7; `answer_bit`). */
 export function answerBit(i: number): number {
   if (!Number.isInteger(i) || i < 0) throw new RangeError("an answer is a usize");
@@ -81,7 +85,7 @@ export function answerSums(books: readonly AnswerBook[], winners: number): PotSu
     within(earlyTurbo, b.weightedTurbo);
     s.late = potAdd(s.late, b.late);
     s.lateTurbo = potAdd(s.lateTurbo, b.lateTurbo);
-    if (early > 0n) s.holders += 1;
+    if (early > 0n) s.holders = holderAdd(s.holders);
     if ((winners & answerBit(i)) !== 0) {
       s.right = potAdd(s.right, early);
       s.weightedRight = potAdd(s.weightedRight, b.weighted);
@@ -115,7 +119,7 @@ export function refundSums(books: readonly AnswerBook[]): PotSums {
     s.turboWrong = potAdd(s.turboWrong, potSub(b.turbo, b.lateTurbo));
     s.late = potAdd(s.late, b.late);
     s.lateTurbo = potAdd(s.lateTurbo, b.lateTurbo);
-    if (early > 0n) s.holders += 1;
+    if (early > 0n) s.holders = holderAdd(s.holders);
   }
   return s;
 }

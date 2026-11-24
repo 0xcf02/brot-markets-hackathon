@@ -1,7 +1,8 @@
 /**
  * Purpose: `recheck`'s kind 19 arm (BR-23): the Cake its campaign read, re-read through the caller's RPC. Kind 19
  *          records the Cake's winning answers (bit 0 the first, bit 1 the second), never a measured value.
- * Version: 0.2.0 (Sprint 48, lane qs's reviews: a signer's void narrowed to the reasons a signer can record; 0.1.0)
+ * Version: 0.2.1 (the fix round: "not checked" when no Cake reads; 0.2.0, Sprint 48, lane qs's reviews: a signer's
+ *          void narrowed to the reasons a signer can record; 0.1.0)
  * Sprint:  47 (lane qw; the fix round, red team M6); 48
  *
  * `consistent` is definite when the Cake decides: `true` only when it gives exactly the outcome, reason, `observed` and
@@ -53,7 +54,10 @@ export function recheckCake<B extends object>(
   const disagrees = c.outcome === Outcome.Void && !cakeAgrees(c, cake);
   // A void the Cake does not give, of a reason a signer can record (team, admin or creator): nothing was read for it.
   if (disagrees && SIGNER_VOID_REASONS.includes(c.voidReason)) {
-    const note = `voided (${VoidReason[c.voidReason]}) by a signer, not by the Cake: ${gave}`;
+    // With no Cake read, nothing was checked (red team L6): the note says so rather than naming a signer.
+    const note = d
+      ? `voided (${VoidReason[c.voidReason]}) by a signer, not by the Cake: ${gave}`
+      : `voided (${VoidReason[c.voidReason]}): not checked, ${gave}`;
     return { ...same, matches: null, consistent: null, note };
   }
   const note = disagrees
