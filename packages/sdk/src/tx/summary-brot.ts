@@ -21,14 +21,12 @@ import {
   identifyBrotMarketsInstruction,
   parseBrotMarketsInstruction,
 } from "../idl/generated/programs";
-import type { Campaign } from "../read/accounts";
-import type { Cluster } from "../read/clusters";
 import { NOT_BUILT, ReaderKind } from "../read/constants";
 import { formatUtc } from "../read/format";
 import { clusterProblem } from "./summary-cluster";
 import { describeFormats } from "./summary-formats";
 import { describeCreditOpening, describeHouseOpening } from "./summary-free";
-import { describeOpening, type OpeningTerms } from "./summary-open";
+import { describeOpening } from "./summary-open";
 import { describeRest, extrasOf } from "./summary-fornada";
 import { DATA_SIZE, signedReasonProblem } from "./summary-other";
 import { describeSponsorAddPrize } from "./summary-prizes";
@@ -37,25 +35,13 @@ import { describeJoin } from "./summary-turbo";
 import { usdcMove, v1Note } from "./summary-usdc";
 import { relabelProblem, teamVoidItem } from "./summary-void";
 import { roleFits } from "./summary-cake";
+import type { SummaryContext } from "./summary-context";
+import { withSide } from "./summary-sides";
 import { describeUsdc, describeUsdcPayout } from "./summary-usdc-words";
 import * as V from "./summary-vouchers";
 import { what, type Target } from "./summary-what";
 
-/** What the screen read, so the summary can name it in words. */
-export type SummaryContext = {
-  /** The campaign at each address a join or a contest's act (its opening or escalation, re-read, decision) names. */
-  campaigns?: ReadonlyMap<string, Campaign>;
-  /** Set by the summary itself: the campaigns an earlier instruction of the same transaction opens a contest on. */
-  contestsOpenedEarlier?: ReadonlySet<string>;
-  /** A referral link: the cluster's rent for its 96-byte account (`rentExemptMinimum`), which the referee pays. */
-  linkRent?: bigint;
-  /** An opening on the price kind: the price account's exponent (`validateOpenCampaign`'s `priceExponent`). */
-  priceExponent?: number;
-  /** An opening or a sealed entry: the config's terms, shown when their version is the one the bytes bind. */
-  terms?: OpeningTerms;
-  /** Sprint 44: the cluster the bytes go to, from configuration; without it only what both builds have is trusted. */
-  cluster?: Cluster;
-};
+export type { SummaryContext } from "./summary-context";
 
 /** `unitsAtMost` (Sprint 29): the USDC units a USDC move may take from the signer's token account. */
 export type BrotItem = { name: string; text: string; trusted: boolean; lamportsAtMost: bigint; unitsAtMost?: bigint };
@@ -126,8 +112,8 @@ function openingTarget(type: B, d: Record<string, any>, a: Slots, ctx: SummaryCo
 }
 
 function describe(parsed: Parsed, ctx: SummaryContext, ix: Instruction): { text: string; lamports: bigint } {
-  const d = parsed.data as Record<string, any>;
   const a = parsed.accounts as Record<string, { address: string }>;
+  const d = withSide(parsed.data as Record<string, any>, ctx, a);
   switch (parsed.instructionType) {
     case B.UserOpenCampaign:
     case B.UserOpenWithCredit:
@@ -164,7 +150,8 @@ function describe(parsed: Parsed, ctx: SummaryContext, ix: Instruction): { text:
 export function summarizeBrot(ix: Instruction, ctx: SummaryContext, feePayer?: Address): BrotItem {
   const refused = (why: string): BrotItem => ({
     name: "unknown",
-    text: `Malformed Brot Markets instruction (${why}): do not sign`,
+    // Diff audit I-3: a refusal by the stored state (a relabel) is no malformed instruction.
+    text: `${why.includes("(HouseFailureRelabel)") ? "Refused" : "Malformed"} Brot Markets instruction (${why}): do not sign`,
     trusted: false,
     lamportsAtMost: 0n,
   });

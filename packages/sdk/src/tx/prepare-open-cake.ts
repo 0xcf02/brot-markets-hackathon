@@ -28,11 +28,11 @@ import { readChainTime, rentExemptMinimum, type SolanaRpc } from "../read/rpc";
 import { validateOpenCampaign } from "../read/validate/open-campaign";
 import { EPOCH_SCHEDULE_SYSVAR_ID } from "../read/constants";
 import { buildCakeCreate } from "./builders/cake";
+import { cakeLandingProblem, type PreparedCakeOpening } from "./cake-landing";
 import { buildOpenCampaign, randomCampaignId } from "./builders/campaign";
 import { messageFor } from "./message";
 import { readAt as read } from "./prepare-open-reads";
 import { openingBound, openingDebitOf, usdcFunds } from "./prepare-open-v1";
-import type { PreparedOpening } from "./prepare-open-types";
 import { simulate, type ReadyMessage } from "./simulate";
 import { summarizeMessage } from "./summary";
 
@@ -63,7 +63,7 @@ export async function prepareCakeOpening(a: {
   marginBps?: number;
   /** A-8: the program deploy this client was built for; checked first when given. */
   deploySlot?: bigint | null;
-}): Promise<PreparedOpening & { cake?: Address }> {
+}): Promise<PreparedCakeOpening> {
   if (a.deploySlot !== undefined) await assertDeploy(a.rpc, a.deploySlot);
   const { rpc, question: q } = a;
   const id = a.id ?? randomCampaignId();
@@ -131,6 +131,17 @@ export async function prepareCakeOpening(a: {
     cake: { question: q, pools: poolReads.map((p) => p.account), pace },
   });
   if (!check.ok) return { ok: false, stage: "check", id, check };
+  // Red team M3: an opening that could land past its question's time moving on (60 s) is not prepared.
+  const pools0 = poolReads.map((p) => p.account);
+  const retry = cakeLandingProblem({
+    question: q,
+    config: decoded,
+    chain: clock,
+    cluster: "devnet",
+    pools: pools0,
+    pace,
+  });
+  if (retry) return { ok: false, stage: "timing", id, check, retry };
   if (!bound.quoted) throw new Error("the quote refused an opening the checks accept: nothing was built");
   const usdc = currency === Currency.Usdc ? { mint: decoded.usdcMint } : undefined;
   if (usdc) {

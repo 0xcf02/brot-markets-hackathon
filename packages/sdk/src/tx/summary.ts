@@ -38,7 +38,7 @@ import {
   type ComputeBudget,
 } from "./summary-budget";
 import { summarizeBrot, type SummaryContext } from "./summary-brot";
-import { contestsOpened } from "./summary-contest";
+import { contextAt } from "./summary-context";
 import { cosignerLine, cosignShape } from "./summary-cosign";
 import { allowProblem, describeAllowed, type Allow } from "./summary-extra";
 
@@ -121,8 +121,7 @@ export function summarizeInstructions(
   const budget = readComputeBudget(instructions);
   // A contest opened by an earlier instruction of the same transaction is contested for the ones after it (S1).
   const items = instructions.map((ix, index) => {
-    const opened = contestsOpened(instructions.slice(0, index));
-    const context = opened.size === 0 ? options.context : { ...options.context, contestsOpenedEarlier: opened };
+    const context = contextAt(instructions, index, options.context);
     return itemOf(ix, index, budget, { ...options, context });
   });
   const mixed = allowProblem(

@@ -37,21 +37,14 @@ import { sdkPairs30 } from "../brot/codama-30";
 import { sdkPairs43 } from "../brot/codama-43";
 import { setUsdcIx } from "../brot/usdc-kit";
 import { FORMATS, formatsKit, UNSET } from "./formats-sample";
-import { poolLine, sdkPairs47 } from "./cake-pairs";
-import { cakeCreateIx } from "../brot/questions-cake-kit";
+import { sdkPairs47, shape } from "./cake-pairs";
 
-const shape = (ix: Instruction) => ({
-  program: ix.programAddress,
-  data: Array.from(ix.data ?? []),
-  accounts: (ix.accounts ?? []).map((a) => [a.address, a.role]),
-});
 /**
  * The scaffold's stubs (Sprint 23, after gate G0; before it, Sprints 14–15's): in the IDL, refused by the program with
  * `InstructionNotBuilt`, with no SDK builder until their sprints (`NOT_BUILT`). Each sprint deletes its own name when it
  * adds the builder and its pair below.
  */
-// Sprint 44: `AdminSetFormats` (78) has its builder since lane qw's pass (its pair below). Sprint 47: the Cake's four
-// (53, 54, 60 and 61) have theirs since lane qw's pass (./cake-pairs.ts).
+// `AdminSetFormats` (78) has its builder since Sprint 44; the Cake's four (53, 54, 60, 61) since 47 (./cake-pairs.ts).
 const NO_BUILDER_YET: readonly string[] = [...NOT_BUILT];
 /** A campaign's `question` when it stores no marker. */
 const NO_QUESTION = address("11111111111111111111111111111111");
@@ -270,13 +263,12 @@ describe("sdk builders match the test kit", () => {
       ...(await sdkPairs30(who)),
       // Sprint 43: the pool window's track and close (tests/brot/codama-43.ts).
       ...(await sdkPairs43(who)),
+      ...(await sdkPairs47(who, other, campaign)),
       // Sprint 44: the formats section (78), every field away from its default (./formats-sample.ts).
       [
         T.buildSetFormats({ admin: who, section: T.formatsSectionFrom(UNSET, FORMATS) }),
         I.setFormatsIx(who, formatsKit()),
       ],
-      // Sprint 47: the Cake's four (./cake-pairs.ts).
-      ...(await sdkPairs47(who, other, campaign)),
     ];
     expect(NO_BUILDER_YET.filter((name) => !IDL.instructions.some((ix) => ix.name === name))).toEqual([]);
     expect(pairs.length).toBe(IDL.instructions.length - NO_BUILDER_YET.length);
@@ -284,29 +276,6 @@ describe("sdk builders match the test kit", () => {
     const none = await T.buildCloseCampaign({ campaign, rentPayer: other, question: NO_QUESTION });
     expect(none.accounts?.[2]?.address).toBe(campaign);
     for (const [sdk, kit] of pairs) expect(shape(await sdk)).toEqual(shape(await kit));
-  });
-
-  test("Sprint 47: a Cake on stake pools passes them after the listed slots; a kind 19 re-read its extra proofs", async () => {
-    const who = await generateKeyPairSigner();
-    const [a, b] = [(await generateKeyPairSigner()).address, (await generateKeyPairSigner()).address];
-    const campaign = await P.campaignPda(47n);
-    const pools = poolLine(a, b);
-    const sdk = await T.buildCakeCreate({ payer: who, campaign, ask: pools.sdk });
-    expect(shape(sdk)).toEqual(shape(await cakeCreateIx(who, campaign, pools.kit)));
-    const cake = await P.cakePda(campaign);
-    const reread = await T.buildRereadCampaign({ campaign, metricAccount: cake, proofAccount: a, extraProofs: [b, a] });
-    const config = await P.configPda();
-    const kit = IL.rereadCampaignIx(campaign, config, cake, a);
-    expect(shape(reread)).toEqual({ ...shape(kit), accounts: [...shape(kit).accounts, [b, 0], [a, 0]] });
-    await expect(
-      T.buildRereadCampaign({ campaign, metricAccount: cake, extraProofs: [a, a, a, a, a] }),
-    ).rejects.toThrow("at most 4");
-    await expect(
-      T.buildCakeCreate({ payer: who, campaign, ask: { ...pools.sdk, subjects: [{ source: 1 }] } }),
-    ).rejects.toThrow("names its pool");
-    await expect(
-      T.buildCakeRecord({ owner: campaign, what: "baseline", subjects: [1, 0], accounts: [a, b] }),
-    ).rejects.toThrow("ascending");
   });
 
   test("an opening of another kind names its metric account; the team gets five slots; ids are random u64", async () => {

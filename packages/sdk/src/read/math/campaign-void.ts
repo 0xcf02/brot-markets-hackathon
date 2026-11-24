@@ -6,8 +6,8 @@
  *          copied P-1's switch at 1, a Pyth failure is a house failure, `StaleFeed` on kinds 0 and 8 and
  *          `UnreadableAccount` on kind 0, so Brot's opening fee goes back; any other reason, and a campaign holding 0,
  *          keeps `VoidClass::of` (./void.ts).
- * Version: 0.1.0
- * Sprint:  45 (lane qw: P-1 in the SDK [FD 2026-10-26; FD 2026-11-17, page 4 option 2])
+ * Version: 0.2.0 (Sprint 47: kind 19's arm and `relabelRefused`; 0.1.0, Sprint 45)
+ * Sprint:  45 (lane qw: P-1 in the SDK [FD 2026-10-26; FD 2026-11-17, page 4 option 2]); 47
  *
  * Per cluster, as the program's `cfg` lines build it (../clusters.ts, `readsPriceFailureByte`): the devnet build
  * compiles both files under `question-formats`; the mainnet build compiles neither, so it classes by the reason alone

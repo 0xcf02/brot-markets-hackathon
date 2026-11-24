@@ -5,11 +5,12 @@
  *          failure is Brot's) on the devnet build, keeps it at 0 and on the mainnet build; not read: the rule, with
  *          both branches where the build reads the byte. Also the formats section's words now that P-1's copy at
  *          opening reads its switch. Needs no binary. Filter: `bun test tests/ -t "P-1 in the summary"`.
- * Version: 0.1.0
- * Sprint:  45 (lane qw)
+ *          Sprint 47's fix round: the relabel check (`relabel_allowed`) on each arm, with the class-change sentence.
+ * Version: 0.1.1
+ * Sprint:  45 (lane qw); 47
  */
 import { describe, expect, test } from "bun:test";
-import { generateKeyPairSigner } from "@solana/kit";
+import { generateKeyPairSigner, type Instruction } from "@solana/kit";
 
 import * as R from "@brot/sdk/read";
 import * as T from "@brot/sdk/tx";
@@ -125,5 +126,35 @@ describe("P-1 in the summary", () => {
     expect((await item(R.VoidReason.MissedWindow)).text).toContain("goes back to whoever opened; note hash");
     // `ExponentChanged` (9): no signer passes it, but its class is a house failure, as math/void.rs has it.
     expect(R.voidClassOf(R.VoidReason.ExponentChanged)).toBe("HouseFailure");
+  });
+
+  test("the relabel check on every arm (diff audit L-1): the class change at byte 0, the admin's stage 2, a stored YES", async () => {
+    const [team, admin] = [await generateKeyPairSigner(), await generateKeyPairSigner()];
+    const campaign = await R.campaignAddress(47n);
+    const baker = (await generateKeyPairSigner()).address;
+    const said = async (ix: Promise<Instruction>, c: R.Campaign) =>
+      T.summarizeInstructions([await ix], { context: { campaigns: new Map([[campaign, c]]), cluster: "devnet" } });
+    const outside = () =>
+      T.buildTeamVoidCampaign({ teamMember: team, campaign, reason: R.VoidReason.TeamOutsideCause, noteHash: NOTE });
+    // A kind 2 MissedWindow (it always holds 0): the team's outside cause passes, and the class change is said.
+    const missed = stored({ kind: 2, firstBaker: baker, voidReason: R.VoidReason.MissedWindow }, 0);
+    const changed = await said(outside(), missed);
+    expect(changed.trusted).toBe(true);
+    expect(changed.items[0].text).toContain(
+      "; this changes the stored MissedWindow (a house failure, the opening fee back to whoever opened) into an outside cause, the opening fee kept by Brot",
+    );
+    // The admin's stage-2 void, outside cause, over a byte-1 stale feed: HouseFailureRelabel, never "stays with Brot".
+    const stale = stored({ kind: R.ReaderKind.PriceTouch, firstBaker: baker, voidReason: R.VoidReason.StaleFeed }, 1);
+    const decide = T.buildAdminDecideContest({
+      ...{ admin, campaign, decision: R.ContestDecision.Void },
+      ...{ voidReason: R.VoidReason.TeamOutsideCause, noteHash: NOTE },
+    });
+    const refused = await said(decide, stale);
+    expect([refused.trusted, refused.items[0].text]).toEqual([false, expect.stringContaining("HouseFailureRelabel")]);
+    expect(refused.items[0].text).not.toContain("stays with Brot");
+    // A stored YES at byte 1 is no house failure: the outside cause passes, trusted.
+    const yes = stored({ kind: R.ReaderKind.PriceTouch, firstBaker: baker, outcome: R.Outcome.Yes }, 1);
+    expect((await said(outside(), yes)).trusted).toBe(true);
+    expect(R.relabelRefused(yes, R.VoidReason.TeamOutsideCause)).toBe(false);
   });
 });

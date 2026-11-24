@@ -9,7 +9,7 @@
  *          market open at the opening and the deadline; a pool's owner and layout, updated in this or the last epoch;
  *          E0 the next epoch, E1 at least two later and the last that starts before the deadline at the epoch's pace);
  *          and the canonical order (`check_order`). Returns the content and subjects the Cake would store.
- * Version: 0.1.0
+ * Version: 0.1.1 (the fix round: the constants named and pinned, a missing pool and a feed past the list refused)
  * Sprint:  47 (lane qw; the program lane's fix round, ORCH 2026-11-24)
  */
 import { getAddressEncoder } from "@solana/kit";
@@ -32,14 +32,26 @@ import type { ChainTime } from "../rpc";
 /** `feeds/index.rs` `RECORDABLE`: the devnet feeds Brot records (the others' prices are not posted there). */
 export const RECORDABLE_FEEDS_DEVNET: readonly number[] = [0, 1, 2, 3, 4, 5, 9, 12, 17];
 const U64_MAX = (1n << 64n) - 1n;
+/** The program's constants these rules read, each held to its Rust source by contract-cake-constants (red team M7). */
+export const CAKE_LIMITS = {
+  groupMax: 5,
+  poolSizeMax: 7,
+  lineBpsFloor: -10_000n,
+  lineBpsCeil: 1_000_000n,
+  firstSlotPaceMs: 400n,
+  clockMinSlotMs: 200n,
+  clockMaxSlotMs: 1_000n,
+  questionGridSecs: 300n,
+} as const;
+const L = CAKE_LIMITS;
 const S = SubjectSource;
 const POOLS: readonly SubjectSource[] = [S.StakePoolYield, S.StakePoolSize];
 const addressBytes = (a: string) => Uint8Array.from(getAddressEncoder().encode(a as never));
 
 /** `group_limits`: each group's most subjects by format and source; `CakeContentInvalid` for any other pair. */
-function groupLimits(format: Format, source: SubjectSource): [number, number] {
+export function cakeGroupLimits(format: Format, source: SubjectSource): [number, number] {
   if (format === Format.Duel && (source === S.PythPrice || source === S.StakePoolYield)) return [1, 1];
-  if (format === Format.Duel && source === S.StakePoolSize) return [5, 5];
+  if (format === Format.Duel && source === S.StakePoolSize) return [L.groupMax, L.groupMax];
   if (format === Format.OverUnder && source === S.StakePoolYield) return [1, 0];
   if (format === Format.OverUnder && source === S.StakePoolSize) return [10, 0];
   return refuse("CakeContentInvalid");
@@ -56,8 +68,8 @@ function checkShape(q: CakeQuestion, maxSubjects: number): SubjectSource {
   if (source === S.PythPrice && (a > 1 || b > 1)) refuse("PriceBasketRefused");
   const asked = [S.PythPrice, S.Clock, S.VoteStake, S.DbcGraduation].includes(source);
   if (q.format === Format.OverUnder && count === 1 && asked) refuse("DegenerateQuestion");
-  const [maxA, maxB] = groupLimits(q.format, source);
-  if (source === S.StakePoolSize && count > 7) refuse("CakeContentInvalid");
+  const [maxA, maxB] = cakeGroupLimits(q.format, source);
+  if (source === S.StakePoolSize && count > L.poolSizeMax) refuse("CakeContentInvalid");
   const groupsOk = a >= 1 && a <= maxA && b <= maxB && (maxB === 0 || b >= 1) && a + b === count;
   const fieldsOk = q.subjects.every((s) => source === S.PythPrice || (s.feedIndex ?? 0) === 0);
   if (!groupsOk || !fieldsOk) refuse("CakeContentInvalid");
@@ -74,12 +86,13 @@ function checkFields(q: CakeQuestion, source: SubjectSource) {
   const line = q.line ?? 0n;
   const ok = (duel || !q.orderDesc) && (!duel || line === 0n) && (q.minGap ?? 0n) === 0n && mintZero;
   if (!ok || !zero(q.ruleHash) || !epochsOk) refuse("CakeContentInvalid");
-  if (((q.deadlineAt % 300n) + 300n) % 300n !== 0n) refuse("CakeContentInvalid");
+  const grid = L.questionGridSecs;
+  if (((q.deadlineAt % grid) + grid) % grid !== 0n) refuse("CakeContentInvalid");
   if (duel) return;
   const most = U64_MAX * BigInt(q.subjects.length);
-  const certain = source === S.StakePoolYield ? line <= -10_000n : line <= -most || line > most;
+  const certain = source === S.StakePoolYield ? line <= L.lineBpsFloor : line <= -most || line > most;
   if (certain) refuse("AnswerCertainAtBirth");
-  if (source === S.StakePoolYield && line > 1_000_000n) refuse("CakeContentInvalid");
+  if (source === S.StakePoolYield && line > L.lineBpsCeil) refuse("CakeContentInvalid");
 }
 
 /** `market_open`: a feed outside the around-the-clock class is open at both moments, inside its window. */
@@ -101,8 +114,9 @@ export function projectedStart(epoch: bigint, chain: ChainTime, pace: EpochPace)
   const elapsedSlots = chain.slot > currentFirst ? chain.slot - currentFirst : 0n;
   const elapsed = chain.unixTimestamp - pace.epochStartTimestamp;
   const elapsedMs = (elapsed > 0n ? elapsed : 0n) * 1_000n;
-  const raw = elapsedSlots === 0n ? 400n : elapsedMs / elapsedSlots;
-  const ms = elapsedSlots === 0n ? raw : raw < 200n ? 200n : raw > 1_000n ? 1_000n : raw;
+  const raw = elapsedSlots === 0n ? L.firstSlotPaceMs : elapsedMs / elapsedSlots;
+  const clamped = raw < L.clockMinSlotMs ? L.clockMinSlotMs : raw > L.clockMaxSlotMs ? L.clockMaxSlotMs : raw;
+  const ms = elapsedSlots === 0n ? raw : clamped;
   const ahead = firstSlotOfEpoch(schedule, epoch) - currentFirst;
   if (ahead < 0n) refuse("WindowOutOfRange");
   return pace.epochStartTimestamp + (ahead * ms) / 1_000n;
@@ -150,22 +164,27 @@ export function checkCakeCreate(input: CakeCreateCheckInput) {
   const source = checkShape(q, formats.maxSubjects);
   const content = expandedContent(q, chain.unixTimestamp);
   checkFields(q, source);
+  // `Currency::from_arg` (red team L4): 0 SOL or 1 USDC.
+  if (q.currency !== undefined && q.currency !== 0 && q.currency !== 1) refuse("CurrencyUnknown");
   const opens = BigInt(content.opensAt);
   const close = entriesCloseAt(opens, q.deadlineAt, config.schedule);
   const windowOk = q.deadlineAt - opens >= BigInt(formats.cakeMinWindowSecs);
   if (!windowOk || close - opens < BigInt(formats.cakeMinEntrySecs)) refuse("WindowOutOfRange");
+  // Red team L7: a feed past the list is the program's refusal, before the stored subjects are written.
+  for (const s of q.subjects.filter((s) => s.source === S.PythPrice)) {
+    const index = s.feedIndex ?? 0;
+    if (index >= feedsOf(cluster).length) refuse("FeedNotOnList");
+    if (cluster === "devnet" && !RECORDABLE_FEEDS_DEVNET.includes(index)) refuse("FeedNotOnList");
+  }
   const subjects = storedSubjects(q, cluster);
   let pool = 0;
   for (const [i, s] of q.subjects.entries()) {
     if (s.source === S.PythPrice) {
-      const index = s.feedIndex ?? 0;
-      if (index >= feedsOf(cluster).length) refuse("FeedNotOnList");
-      if (cluster === "devnet" && !RECORDABLE_FEEDS_DEVNET.includes(index)) refuse("FeedNotOnList");
       marketOpen(cluster, bytesToHex(subjects[i]!.feedId), opens, q.deadlineAt);
     } else {
       const account = input.pools[pool++];
-      if (!account) throw new RangeError("each stake-pool subject's pool is read before its preview");
-      const read = readStakePool(account.owner as string, account.data);
+      // A pool not read, or missing, is refused as the program refuses an account it cannot own (red team L4).
+      const read = readStakePool((account?.owner as string) ?? "", account?.data ?? new Uint8Array());
       if (read.lastUpdateEpoch + 1n < chain.epoch) refuse("StakePoolNotUpdated");
     }
   }

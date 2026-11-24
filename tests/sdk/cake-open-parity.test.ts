@@ -4,14 +4,14 @@
  *          SDK's verdict (with `cake_create`'s checks first, read/validate/cake-create.ts) against `cake_create` and the
  *          opening sent together by the test kit: an accepted duel and every refusal the fix round added that a wallet
  *          can reach (the deadline off the 300 s grid, a feed Brot cannot record, a price basket, F2 on a price, a
- *          stake-pool question with too few epoch turns), the duplicate question by the SDK's own key, and a demo's
- *          Cake refused off the house path. Needs the SBF build (the devnet one). Filter:
+ *          stake-pool question with too few epoch turns; since the qw fix round, the Cake's window, mixed sources and
+ *          eight pool sizes), and the duplicate question by the SDK's own key. Needs the SBF build (the devnet one). Filter:
  *          `bun test tests/ -t "kind 19's opening in the SDK's mirror"`.
- * Version: 0.1.0
+ * Version: 0.1.1
  * Sprint:  47 (lane qw)
  */
 import { describe, expect, test } from "bun:test";
-import type { Address } from "@solana/kit";
+import { generateKeyPairSigner, type Address } from "@solana/kit";
 
 import * as R from "@brot/sdk/read";
 
@@ -114,6 +114,7 @@ const duel = (w: World, deadlineAt?: bigint): CakeAsk => ({
 describe("kind 19's opening in the SDK's mirror", () => {
   test("a duel opens; the same question again is DuplicateQuestion; the fix round's refusals, each as the program's", async () => {
     const w = await cakeWorld();
+    const eight = await Promise.all(Array.from({ length: 8 }, async () => (await generateKeyPairSigner()).address));
     let id = 4_700n;
     const ask = duel(w);
     expect(await both(w, ask, id++)).toEqual({ sdk: "accepted", program: "accepted" });
@@ -142,6 +143,27 @@ describe("kind 19's opening in the SDK's mirror", () => {
           line: 1n,
         },
         "DegenerateQuestion",
+      ],
+      // The fix round (coordinator L9): the Cake's window, mixed sources, and the cap of seven pool sizes.
+      [duel(w, onGrid(now(w.client) + 1_200n)), "WindowOutOfRange"],
+      [
+        {
+          ...duel(w),
+          subjects: [
+            { source: Source.PythPrice, group: 0, feed: "SOL" },
+            { source: Source.StakePoolYield, group: 1, pool: POOL_A.at },
+          ],
+        },
+        "SubjectsNotComparable",
+      ],
+      [
+        {
+          format: Format.OverUnder,
+          subjects: eight.map((pool) => ({ source: Source.StakePoolSize, pool })),
+          deadlineAt: duel(w).deadlineAt,
+          line: P.SOL,
+        },
+        "CakeContentInvalid",
       ],
     ];
     for (const [a, error] of cases) expect(await both(w, a, id++)).toEqual({ sdk: error, program: error });

@@ -29,6 +29,7 @@ import { messageFor } from "./message";
 import { usdcFunds, type FundsShort } from "./prepare-open-v1";
 import { simulate, type ReadyMessage, type Simulation } from "./simulate";
 import { summarizeMessage, type MessageSummary } from "./summary";
+import { cakesFor } from "./summary-sides";
 
 /** The most slippage a join accepts: the program refuses it if its return estimate falls 20% or more. */
 export const MAX_SLIPPAGE_BPS = 2_000;
@@ -132,7 +133,8 @@ export async function prepareJoin(a: {
   });
   const message = await messageFor(a.rpc, a.baker, ix);
   const transaction = compileTransaction(message);
-  const context = { campaigns: new Map([[a.campaign as string, campaign]]) };
+  // Sprint 47's fix round: a kind 19 join names the answer its side backs, from the Cake read above.
+  const context = { campaigns: new Map([[a.campaign as string, campaign]]), cakes: cakesFor(campaign, metric) };
   const summary = summarizeMessage(transaction.messageBytes, { signer: a.baker.address, context });
   if (!summary.trusted)
     throw new Error(`the SDK built a join its summary does not trust: ${summary.lines.join(" | ")}`);

@@ -26,8 +26,8 @@
 import { address, type Address } from "@solana/kit";
 
 import { decodeCampaign, decodePoolWindow, type Campaign } from "./accounts";
-import { cakeAgrees, cakeDecision, viewCake } from "./cake";
 import { poolMedian, windowStateOf } from "./chain/pool-window";
+import { recheckCake } from "./recheck-cake";
 import { poolWindowAddress } from "./pdas";
 import { bytesToHex } from "./bytes";
 import { EPOCH_SCHEDULE_SYSVAR_ID, Outcome, ReaderKind, VoidReason } from "./constants";
@@ -63,26 +63,6 @@ const STALE =
 const result = (c: Campaign, at: Address, chain: ChainTime) =>
   ({ campaign: at, kind: c.kind, outcome: c.outcome, recorded: c.observedValue, asOf: chain }) as const;
 
-/**
- * Sprint 47: kind 19 records its Cake's winning answers (bit 0 the first, bit 1 the second), never a measured value.
- * A Cake lives as long as its campaign (`cake_release` needs the campaign gone), so one not read here is a disagreement.
- */
-function recheckCake(
-  c: Campaign,
-  base: ReturnType<typeof result>,
-  metric: string,
-  raw: { owner: string; data: Uint8Array } | null,
-): Recheck {
-  const cake = raw ? attempt(() => viewCake(raw)) : null;
-  const d = cake ? cakeDecision(cake) : null;
-  const reread = d?.decided ? d.observed : null;
-  const note = cake
-    ? "the Cake's winning answers, one bit each: no measured value"
-    : "the Cake does not read as one here";
-  const matches = reread === null ? null : reread === c.observedValue;
-  return { ...base, account: metric, field: "winners", reread, matches, consistent: cakeAgrees(c, cake), note };
-}
-
 /** Sprint 43: a pool-price campaign's window account is closed once the campaign is settled. */
 const CLOSED_WINDOW = "the window account is closed (after settlement): the median is in the CampaignResolved event";
 
@@ -106,7 +86,7 @@ export async function recheck(campaign: Address | string, rpcUrl: string, search
   const chain = await readChainTime(rpc);
   const base = result(c, at, chain);
   const metric = c.metricAccount;
-  // Sprint 47: kind 19 is re-read from its Cake whatever its outcome, with a definite `consistent` [ORCH 2026-11-24].
+  // Sprint 47: kind 19 is re-read from its Cake, whatever its outcome; a signer's void as every kind's (red team M6).
   if (c.kind === ReaderKind.CakeAnswer) return recheckCake(c, base, metric, await fetchRaw(rpc, metric));
   if (c.outcome === Outcome.Void && c.voidReason !== VoidReason.StaleFeed) {
     const note = `voided (${VoidReason[c.voidReason]}): nothing was read to record a value`;

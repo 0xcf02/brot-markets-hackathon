@@ -85,14 +85,14 @@ export const CAKE_ROWS: readonly CatalogueRow[] = [
   ),
   cakeRow(55, "D", ["VSP", "S2"], Unit.LamportsPerToken, true, {
     en: [
-      "Devnet's JitoSOL pool or azFVdHtA…: whose yield (SOL per token) grows more, in %, from the opening to a date",
-      "JitoSOL or bSOL: which stake pool grows more, in %, by epoch 1100?",
-      "stake pool A against B, by yield",
+      "Devnet's JitoSOL pool or azFVdHtA…: whose SOL per token rises more, in %, from one epoch to a later one",
+      "JitoSOL or bSOL: whose SOL per token rises more, in %, from epoch 1098 to epoch 1100?",
+      "stake pool A against B, by SOL per token",
     ],
     pt: [
-      "A pool JitoSOL da devnet ou azFVdHtA…: qual rende mais (SOL por token), em %, da abertura até uma data",
-      "JitoSOL ou bSOL: qual stake pool cresce mais, em %, até a época 1100?",
-      "stake pool A contra B, pelo rendimento",
+      "A pool JitoSOL da devnet ou azFVdHtA…: o SOL por token de qual sobe mais, em %, de uma época a outra mais adiante",
+      "JitoSOL ou bSOL: o SOL por token de qual sobe mais, em %, da época 1098 à época 1100?",
+      "stake pool A contra B, pelo SOL por token",
     ],
   }),
 ];

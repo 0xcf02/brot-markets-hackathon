@@ -15,6 +15,13 @@ import * as P from "../brot/program";
 import { cakeRecordIx, cakeReleaseIx, cakeResolveIx } from "../brot/questions-cake-flow";
 import { cakeCreateIx, FEEDS, Source, type CakeAsk } from "../brot/questions-cake-kit";
 
+/** An instruction as the pair tests compare it: its program, its bytes, each account with its role. */
+export const shape = (ix: Instruction) => ({
+  program: ix.programAddress,
+  data: Array.from(ix.data ?? []),
+  accounts: (ix.accounts ?? []).map((a) => [a.address, a.role]),
+});
+
 const DEADLINE = 1_800_000_000n;
 
 /** A SOL-against-ETH duel in USDC, B's change the lower (`order_desc`), a demonstration's two operators. */

@@ -150,6 +150,7 @@ describe("kind 19 in the SDK's mirror", () => {
     }
     expect(R.cakeAgrees({ ...c, observedValue: 1n }, R.viewCake(raw(w, o.cake)!))).toBe(false);
     expect(R.cakeAgrees(c, null)).toBe(false);
-    expect(R.cakeAgrees({ ...c, voidReason: R.VoidReason.TeamHouseFailure }, null)).toBe(true);
+    // The fix round (red team M6): a signer's void agrees with no Cake by construction no more; recheck says null.
+    expect(R.cakeAgrees({ ...c, voidReason: R.VoidReason.TeamHouseFailure }, null)).toBe(false);
   });
 });

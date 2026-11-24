@@ -106,7 +106,7 @@ export function validateKind(ctx: KindContext): number {
       cakeFresh(viewCake(ctx.metric), ctx.clock.slot, ctx.deadlineAt, ctx.target);
       return 0;
     default:
-      // Kinds 11 to 19 (the devnet build's) have no reader until their sprints: `readers/expansion.rs` refuses them.
+      // Kinds 11 to 18 (the devnet build's) have no reader until their sprints: `readers/expansion.rs` refuses them.
       return refuse(ctx.kind >= 9 && ctx.kind <= 18 ? "ReaderKindNotOpen" : "UnknownReaderKind");
   }
 }

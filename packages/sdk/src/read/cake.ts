@@ -4,7 +4,7 @@
  *          record marks the program keeps in its reserve (`stale`, `exponent_changed`); the join lock (`locked`), the
  *          result `resolve_campaign` records (`decision_of`), `LateRule::of`'s kind 19 arm (`late_arm`), and the house
  *          demonstration's refusal at the four joins (`operators_cannot_join`). Mirrors
- *          programs/brot-markets/src/readers/cake_answer.rs; tests/sdk/contract-cake.test.ts pins each body.
+ *          programs/brot-markets/src/readers/cake_answer.rs; tests/sdk/rust-bodies-pinned-47.ts pins each body (contract-mirrors).
  * Version: 0.1.0
  * Sprint:  47 (lane qw: the Cake and kind 19)
  *
@@ -33,6 +33,9 @@ export function viewCake(account: RawAccount): Cake {
   return getCakeDecoder().decode(account.data);
 }
 
+/** Where the two marks lie in the reserve (`STALE_AT`, `EXPONENT_CHANGED_AT`), held to access.rs by a contract test. */
+export const CAKE_MARK_AT = { stale: 0, exponentChanged: 4 } as const;
+
 /** The reserve's u32 at `at`, little-endian; zero past its end (`mask_at`). */
 function maskAt(reserved: Uint8Array | ArrayLike<number>, at: number): number {
   if (reserved.length < at + 4) return 0;
@@ -45,8 +48,8 @@ function maskAt(reserved: Uint8Array | ArrayLike<number>, at: number): number {
  * baseline. `cake_resolve` voids on either (`StaleFeed`, `ExponentChanged`).
  */
 export const cakeMarks = (cake: Pick<Cake, "reserved">) => ({
-  stale: maskAt(cake.reserved, 0),
-  exponentChanged: maskAt(cake.reserved, 4),
+  stale: maskAt(cake.reserved, CAKE_MARK_AT.stale),
+  exponentChanged: maskAt(cake.reserved, CAKE_MARK_AT.exponentChanged),
 });
 
 /** A record's bit in `recorded` and in the marks (`record_sources::bit`): zero past bit 31, as `checked_shl`. */
@@ -118,23 +121,16 @@ export function cakeDecision(cake: Pick<Cake, "state" | "winners" | "voidReason"
 export const cakeLateArm = (outcome: Outcome, kind: number, publishTime: bigint): boolean =>
   outcome === Outcome.Yes && kind === ReaderKind.CakeAnswer && publishTime !== 0n;
 
-/** The voids a signer records over the reading (the team's two, the creator's cancel): nothing was read from the Cake. */
-const SIGNED_VOIDS: readonly VoidReason[] = [
-  VoidReason.TeamHouseFailure,
-  VoidReason.TeamOutsideCause,
-  VoidReason.CreatorCancelled,
-];
-
 /**
  * Whether a resolved kind 19 campaign agrees with its Cake, as `recheck` and the keeper's standby read it (a definite
- * answer [ORCH 2026-11-24]): a void a signer recorded agrees by construction (nothing was read); any other outcome
- * agrees only when the Cake is decided and gives exactly the outcome, reason, `observed` and `publish_time` stored.
+ * answer [ORCH 2026-11-24]): only when the Cake is decided and gives exactly the outcome, reason, `observed` and
+ * `publish_time` stored; a Cake not read never agrees. `recheck` treats a signer's void as every kind does, before this
+ * (red team M6).
  */
 export function cakeAgrees(
   campaign: Pick<Campaign, "outcome" | "voidReason" | "observedValue" | "publishTime">,
   cake: Pick<Cake, "state" | "winners" | "voidReason" | "infoAt"> | null,
 ): boolean {
-  if (campaign.outcome === Outcome.Void && SIGNED_VOIDS.includes(campaign.voidReason)) return true;
   const d = cake === null ? null : cakeDecision(cake);
   if (!d?.decided) return false;
   return (

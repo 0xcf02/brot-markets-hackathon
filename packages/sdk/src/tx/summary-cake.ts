@@ -19,16 +19,17 @@ import type { Campaign } from "../read/accounts";
 import type { Cluster } from "../read/clusters";
 import { ACCOUNT_LEN_QUESTIONS } from "../read/constants-questions";
 import { feedLabel, feedsOf } from "../read/feeds";
-import { formatSol, formatUtc } from "../read/format";
+import { formatBps, formatSol, formatUtc } from "../read/format";
+import { REREAD_EXTRA_PROOFS_MAX } from "./reread";
 
 type Meta = { address: Address; role: AccountRole };
 type Slots = Record<string, { address: string }>;
-type Ctx = { campaigns?: ReadonlyMap<string, Campaign>; cluster?: Cluster };
+type Ctx = { campaigns?: ReadonlyMap<string, Campaign>; cluster?: Cluster; cakeOpenedNext?: ReadonlySet<string> };
 
 /** The Cake's rent at the runtime's default rate, (2,048 + 128) × 6,960 lamports: 15,144,960. */
 export const DEFAULT_CAKE_RENT = (BigInt(ACCOUNT_LEN_QUESTIONS.cake) + 128n) * 6_960n;
-/** The most extra proofs a kind 19 re-read takes after its six listed slots (section 5.3). */
-export const CAKE_REREAD_PROOFS_MAX = 4;
+/** The most extra proofs a kind 19 re-read takes after its six listed slots (section 5.3): the builder's one rule. */
+export const CAKE_REREAD_PROOFS_MAX = REREAD_EXTRA_PROOFS_MAX;
 
 export const CAKE_INSTRUCTIONS: readonly B[] = [B.CakeCreate, B.CakeRecord, B.CakeResolve, B.CakeRelease];
 
@@ -118,17 +119,31 @@ function subjectsText(d: Record<string, any>, extra: readonly Meta[], cluster: C
   return used(d).map(one).join(", ");
 }
 
-/** The question a Cake's creation names, in words: its format, line or order, epochs and currency. */
+/** F2's line in its unit: a rate's change in % (bps), or SOL gained. */
+const lineWords = (source: number, line: bigint) =>
+  source === SubjectSource.StakePoolSize
+    ? `a gain of ${formatSol(line)} SOL`
+    : `a change of ${line < 0n ? "-" : "+"}${formatBps(line < 0n ? -line : line)} in SOL per pool token`;
+
+/** The question a Cake's creation names, in words: its format, what it compares, its line or order, period, currency. */
 function questionText(d: Record<string, any>): string {
   const c = d.content;
-  const epochs = c.epochEnd > 0n ? `, measured from epoch ${c.epochStart} to epoch ${c.epochEnd}` : "";
+  const source = used(d)[0]?.source ?? SubjectSource.PythPrice;
+  const pools = POOLS.includes(source);
+  const period = pools ? `from epoch ${c.epochStart} to epoch ${c.epochEnd}` : "from the opening to the deadline";
+  const change =
+    source === SubjectSource.StakePoolSize
+      ? "growth in SOL"
+      : pools
+        ? "SOL per pool token's change in %"
+        : "change in %";
   const shape =
     d.format === Format.OverUnder
-      ? `Above or Below a line of ${c.line} (Above at or over it)`
+      ? `Above or Below ${lineWords(source, c.line)}, ${period} (Above at or over it)`
       : d.format === Format.Duel
-        ? `side A's change in % against side B's (${c.orderDesc ? "the smaller" : "the greater"} change wins for side A; a tie is side B's)`
+        ? `side A's ${change} against side B's, ${period} (${c.orderDesc ? "the smaller" : "the greater"} wins for side A; a tie is side B's)`
         : `format ${Format[d.format] ?? d.format}`;
-  return `${shape}, deadline ${formatUtc(c.deadlineAt)}${epochs}, in ${c.currency === 1 ? "USDC" : "SOL"}`;
+  return `${shape}, deadline ${formatUtc(c.deadlineAt)}, in ${c.currency === 1 ? "USDC" : "SOL"}`;
 }
 
 /** The words of a Cake instruction; nothing leaves a signer's wallet but a creation's rent, said apart. */
@@ -138,7 +153,11 @@ export function describeCake(type: B, a: Slots, d: Record<string, any>, extra: r
     case B.CakeCreate: {
       const ops = (d.operators as string[]).filter((k) => k !== ZERO);
       const demo = ops.length > 0 ? `; a house demonstration whose operators ${ops.join(" and ")} may not join` : "";
-      const text = `Create the Cake ${cake} for the kind 19 campaign ${a.campaign.address} that this transaction opens next, reading ${subjectsText(d, extra, ctx.cluster)}: ${questionText(d)}${demo}; only an opening by ${a.payer.address} in this same slot attaches it; ${a.payer.address} pays its rent, at most ${formatSol(DEFAULT_CAKE_RENT)} SOL, back when the Cake is released after its campaign closes`;
+      // Red team L2: "opens next" only when a later instruction of this transaction opens that campaign on kind 19.
+      const next = ctx.cakeOpenedNext?.has(a.campaign.address)
+        ? "that this transaction opens next"
+        : "that no later instruction of this transaction opens (the Cake stays unattached until it is released)";
+      const text = `Create the Cake ${cake} for the kind 19 campaign ${a.campaign.address} ${next}, reading ${subjectsText(d, extra, ctx.cluster)}: ${questionText(d)}${demo}; only an opening by ${a.payer.address} in this same slot attaches it; ${a.payer.address} pays its rent, at most ${formatSol(DEFAULT_CAKE_RENT)} SOL, back when the Cake is released after its campaign closes`;
       return { text, lamports: 0n };
     }
     case B.CakeRecord: {
