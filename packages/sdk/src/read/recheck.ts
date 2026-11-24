@@ -2,9 +2,9 @@
  * Purpose: `recheck(campaign, rpcUrl)` (BR-23, "Anyone can re-check. Same account, same answer"): through
  *          any RPC the caller chooses, read the campaign, then the very account and field the program read
  *          to resolve it, and return that value beside the value the program recorded (`observed_value`).
- * Version: 0.2.0 (Sprint 16, the review's F2: the event search moved to resolved-event.ts; an incomplete search or an
- *          event of another publish time is never compared)
- * Sprint:  05 (SDK); 16 (lane L16P, the keeper lane's note; the red-team review's F2)
+ * Version: 0.2.1 (Sprint 46: kinds 9 and 10 named, nothing compared; 0.2.0, Sprint 16, the review's F2: the event
+ *          search moved to resolved-event.ts; an incomplete search or an event of another publish time is never compared)
+ * Sprint:  05 (SDK); 16 (lane L16P, the keeper lane's note; the red-team review's F2); 46
  *
  * What a later read can show depends on the kind (TP 3.4.6, 3.4.8): a burn only lowers a revoked mint's
  * supply and locked liquidity only grows, so a later read may move past the recorded value with the
@@ -29,7 +29,7 @@ import { decodeCampaign, decodePoolWindow, type Campaign } from "./accounts";
 import { poolMedian, windowStateOf } from "./chain/pool-window";
 import { poolWindowAddress } from "./pdas";
 import { bytesToHex } from "./bytes";
-import { Outcome, ReaderKind, VoidReason } from "./constants";
+import { EPOCH_SCHEDULE_SYSVAR_ID, Outcome, ReaderKind, VoidReason } from "./constants";
 import { readLockedLiquidity, readMint, readStakePool } from "./chain/accounts";
 import { readMirrorDay } from "./chain/checkin-mirror";
 import { curveGraduated, readCurvePool } from "./chain/dbc";
@@ -161,6 +161,13 @@ export async function recheck(campaign: Address | string, rpcUrl: string, search
       const note = same ? "the update the program read" : "the account now holds a later update, or is gone";
       return compare(same ? reading.price : null, "price", note, event.readAccount);
     }
+    // Sprint 46: the Clock is its own reading and only moves forward; a read now shows a later slot or epoch.
+    case ReaderKind.ClockAtLeast: {
+      const field = c.metricAccount === EPOCH_SCHEDULE_SYSVAR_ID ? "epoch" : "slot";
+      return compare(null, field, `the Clock's ${field} at the resolution; a read now shows a later one`);
+    }
+    case ReaderKind.StakeShareAtLeast:
+      return compare(null, "share (bps)", "both stakes are read by syscall in the measured epoch only");
     default:
       return compare(null, "epoch stake", "the epoch stake is read by syscall in the measured epoch only");
   }

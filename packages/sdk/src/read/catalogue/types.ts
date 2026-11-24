@@ -22,8 +22,9 @@ export type CatalogueRow = {
   readonly n: number;
   readonly status: CatalogueStatus;
   /**
-   * The devnet build opens it with no new code (inventory: "Build: none", class D or H): a static fact of the build,
-   * not a switch; the config's `kinds_enabled` decides whether it opens now (`rowsOpenOnDevnet`).
+   * The devnet build opens it (inventory class D or H: "Build: none", or "reader" once its reader is in the build, as
+   * kinds 9 and 10's are since Sprint 46): a static fact of the build, not a switch; the config's `kinds_enabled`
+   * decides whether it opens now (`rowsOpenOnDevnet`).
    */
   readonly devnetBuildOpens: boolean;
   /** The kind that opens it, when one does or one is planned (kinds 9 to 19); `null` when none is named. */

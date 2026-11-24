@@ -1,12 +1,13 @@
 /**
  * Purpose: the question catalogue as data (`CATALOGUE`, packages/sdk/src/read/catalogue) held to its sources: every row's
  *          class, format and number against docs/technical/QUESTION-EXPANSION-INVENTORY.md's own table, the 22 that open
- *          today on a kind the devnet build opens, the counts (D 18, H 4, M 20, X 24), every record whole (template,
- *          words and three examples in both languages), and the words of QUESTION-FORMATS-SPEC section 14 (the
- *          manipulable sentences and the rest) verbatim. The manipulable rule: the two kinds the spec names, confirmed;
- *          the four it leaves to the catalogue, proposals no page shows. Needs no binary.
- * Version: 0.2.0 (the fix round: the rows a devnet client may offer, K7 among the proposals, the strings' rules)
- * Sprint:  44 (lane qw)
+ *          today on a kind the devnet build opens and the three of kinds 9 and 10 (Sprint 46), the counts (D 21, H 4,
+ *          M 20, X 24), every record whole (template, words and three examples in both languages), and the words of
+ *          QUESTION-FORMATS-SPEC section 14 (the manipulable sentences and the rest) verbatim. The manipulable rule:
+ *          the kinds the spec names (3, 4 and 10) and the four the founder chose for (1, 2, 5 and 7, FD 2026-11-24),
+ *          all "Anyone with money". Needs no binary.
+ * Version: 0.3.0 (Sprint 46: rows 50 to 52 behind their switches; K1, K2, K5 and K7 confirmed; 0.2.0, the fix round)
+ * Sprint:  44 (lane qw); 46
  */
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -40,26 +41,37 @@ describe("the question catalogue as data", () => {
     }
   });
 
-  test("the 22 that open today, then the M and X rows: D 18, H 4, M 20, X 24", () => {
+  test("the 22 that open today and the 3 a new reader opens, then the M and X rows: D 21, H 4, M 20, X 24", () => {
     const inventory = inventoryRows();
     const opens = [...inventory].filter(
       ([, r]) => (r.status === "D" || r.status === "H") && r.build.startsWith("none"),
     );
+    // Sprint 46: "Build: reader" rows whose kind the devnet build now reads (kinds 9 and 10: 50, 51 and 52).
+    const readNow = [...inventory]
+      .filter(([n, r]) => r.status === "D" && r.build.startsWith("reader") && R.catalogueRow(n) !== null)
+      .filter(([n]) => R.clusterReadsKind("devnet", R.catalogueRow(n)!.kind!));
+    expect(readNow.map(([n]) => n)).toEqual([50, 51, 52]);
     const built = R.CATALOGUE.filter((row) => row.devnetBuildOpens);
-    expect(built.map((row) => row.n)).toEqual(opens.map(([n]) => n).sort((a, b) => a - b));
-    expect(built).toHaveLength(22);
+    expect(built.map((row) => row.n)).toEqual([...opens, ...readNow].map(([n]) => n).sort((a, b) => a - b));
+    expect(built).toHaveLength(25);
     const later = [...inventory].filter(([, r]) => r.status === "M" || r.status === "X").map(([n]) => n);
     expect(R.CATALOGUE.filter((row) => !row.devnetBuildOpens).map((row) => row.n)).toEqual(later.sort((a, b) => a - b));
-    expect(R.catalogueCounts()).toEqual({ D: 18, H: 4, M: 20, X: 24 });
+    expect(R.catalogueCounts()).toEqual({ D: 21, H: 4, M: 20, X: 24 });
     expect(new Set(R.CATALOGUE.map((row) => row.n)).size).toBe(R.CATALOGUE.length);
   });
 
   test("the rows a devnet client may offer: built in, read by a reader, and switched on (the red team's L-6)", () => {
     const all = R.rowsOpenOnDevnet((1 << 20) - 1);
-    expect(all).toHaveLength(22);
+    expect(all).toHaveLength(25);
     for (const row of all) expect([row.n, R.clusterReadsKind("devnet", row.kind!)]).toEqual([row.n, true]);
-    // Devnet's live switches on 2026-11-17 (447: kind 6 off): every built row; only kinds 1 to 3 (14): six rows.
+    // Devnet's live switches on 2026-11-17 (447: kind 6 off, 9 and 10 off): the 22 of today, none of 50, 51 or 52.
     expect(R.rowsOpenOnDevnet(447)).toHaveLength(22);
+    expect(R.rowsOpenOnDevnet(447 | (1 << 9)).map((row) => row.n)).toContain(51);
+    expect(
+      R.rowsOpenOnDevnet(447 | (1 << 10))
+        .filter((row) => row.n >= 50 && row.n <= 52)
+        .map((row) => row.n),
+    ).toEqual([52]);
     expect(R.rowsOpenOnDevnet(14).map((row) => row.n)).toEqual([19, 20, 21, 22, 75]);
     expect(R.rowsOpenOnDevnet(0)).toEqual([]);
     expect(R.catalogueRow(25)).toMatchObject({
@@ -82,6 +94,18 @@ describe("the question catalogue as data", () => {
     const site = readFileSync("app/features/campaigns/sentence.ts", "utf8");
     for (const words of [" reaches ", " supply falls to ", " liquidity units locked for good", " SOL staked in "])
       expect(site).toContain(words);
+    // Sprint 46: kinds 9 and 10's English, as the site writes it (app/features/campaigns/sentence-questions.ts).
+    const questions = readFileSync("app/features/campaigns/sentence-questions.ts", "utf8");
+    for (const words of [
+      '"The network reaches slot "',
+      '"Epoch "',
+      '" starts"',
+      '" holds at least "',
+      '"% of the stake in "',
+    ])
+      expect(questions).toContain(words);
+    for (const t of [R.KIND_TEMPLATES.clockSlot, R.KIND_TEMPLATES.clockEpoch, R.KIND_TEMPLATES.stakeShare])
+      expect(t.from).toBe("prop");
   });
 
   test("section 14's words, verbatim: the two manipulable sentences and the rest", () => {
@@ -95,24 +119,33 @@ describe("the question catalogue as data", () => {
       expect([quoted(words.en), quoted(words.pt)]).toEqual([true, true]);
   });
 
-  test("the manipulable rule: a stake pool's size and a validator's stake, confirmed; K1, K2, K5 and K7 proposed", () => {
+  test("the manipulable rule: every cheap source carries 'Anyone with money', K1, K2, K5 and K7 by the founder", () => {
     const confirmed = Object.entries(R.MANIPULABLE_KINDS)
       .filter(([, rule]) => rule!.confirmed)
       .map(([k]) => Number(k));
-    expect(confirmed).toEqual([R.ReaderKind.StakePoolTvlAtLeast, R.ReaderKind.StakeAtLeast]);
-    expect(R.manipulableSentence(R.ReaderKind.StakePoolTvlAtLeast)).toEqual(R.MANIPULABLE["anyone-with-money"]);
-    expect(R.manipulableSentence(R.ReaderKind.StakeAtLeast)?.en).toBe("Anyone with money can move this number");
-    const proposed = [R.ReaderKind.SupplyAtMost, R.ReaderKind.DammV2LockedAtLeast, R.ReaderKind.DbcGraduated];
-    for (const kind of [...proposed, R.ReaderKind.PoolPriceAverage]) {
-      expect([kind, R.kindIsManipulable(kind), R.manipulableSentence(kind)]).toEqual([kind, true, null]);
+    const K = R.ReaderKind;
+    const all = [K.SupplyAtMost, K.DammV2LockedAtLeast, K.StakePoolTvlAtLeast, K.StakeAtLeast, K.DbcGraduated];
+    expect(confirmed).toEqual([...all, K.PoolPriceAverage, K.StakeShareAtLeast]);
+    // FD 2026-11-24 ("ok para a sua recomendacao de k frases, tudo A"): K1, K2, K5 and K7 carry section 14's sentence A.
+    for (const kind of [K.SupplyAtMost, K.DammV2LockedAtLeast, K.DbcGraduated, K.PoolPriceAverage]) {
+      expect([kind, R.MANIPULABLE_KINDS[kind]?.mover]).toEqual([kind, "anyone-with-money"]);
+      expect([kind, R.manipulableSentence(kind)]).toEqual([kind, R.MANIPULABLE["anyone-with-money"]]);
     }
-    for (const kind of [R.ReaderKind.PriceTouch, R.ReaderKind.PriceAtClose, R.ReaderKind.CheckinMirror])
-      expect([kind, R.kindIsManipulable(kind)]).toEqual([kind, false]);
-    // The rows carry it by their kind: 21, 22, 23 and 75 (section 3.2), and the four proposals.
+    expect(R.manipulableSentence(K.StakeAtLeast)?.en).toBe("Anyone with money can move this number");
+    expect(R.manipulableSentence(K.StakeShareAtLeast)?.pt).toBe("Qualquer pessoa com dinheiro pode mover este número");
+    // The Clock does not move (section 3.2); a Pyth price is not cheap; kind 6 is retired.
+    for (const kind of [K.PriceTouch, K.PriceAtClose, K.CheckinMirror, K.ClockAtLeast])
+      expect([kind, R.kindIsManipulable(kind), R.manipulableSentence(kind)]).toEqual([kind, false, null]);
+    // The rows carry it by their kind: 21, 22, 23, 52 and 75 (section 3.2), and 18, 19, 20 and 24.
     const flagged = R.CATALOGUE.filter((row) => row.devnetBuildOpens)
       .filter((row) => row.manipulable)
       .map((row) => row.n);
-    expect(flagged).toEqual([18, 19, 20, 21, 22, 23, 24, 75]);
+    expect(flagged).toEqual([18, 19, 20, 21, 22, 23, 24, 52, 75]);
+    expect(
+      R.CATALOGUE.filter((row) => row.manipulable && row.devnetBuildOpens).every(
+        (row) => row.mover === "anyone-with-money",
+      ),
+    ).toBe(true);
   });
   test("the catalogue's strings: no barred word, no founder's name, no claim of its own, Bags behind a privacy review", () => {
     // Section 14 and D-m: never "market", "bet", "odds", "race", "over/under", "dead heat"; Q-6: never "this week".

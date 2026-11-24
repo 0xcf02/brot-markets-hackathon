@@ -35,8 +35,10 @@ export type OpenCampaignCheckInput = {
   /** The target build, devnet's when absent (`clusterFromName`): its feeds, its kinds, its curve floor (85 SOL). */
   build?: { feeds?: Cluster; dbcMinGraduationLamports?: bigint };
   epochSchedule?: EpochSchedule;
-  /** `StakeAtLeast` only: the vote account's stake in the current epoch. */
+  /** `StakeAtLeast` and `StakeShareAtLeast`: the vote account's stake in the current epoch. */
   voteStake?: bigint | null;
+  /** `StakeShareAtLeast` (Sprint 46): the cluster's total stake in the current epoch (`sol_get_epoch_stake` of null). */
+  clusterStake?: bigint | null;
   /** `DbcGraduated` only: the account placed after the ten slots (the pool's config), as fetched (`null`: absent). */
   curveConfigAddress?: string;
   curveConfig?: FetchedAccount | null;

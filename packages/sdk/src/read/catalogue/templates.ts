@@ -4,8 +4,8 @@
  *          words of section 14"): one template per kind that opens today, the English being the site's template v1
  *          as it is public now (app/features/campaigns/sentence.ts), and one per format; and the words a search
  *          matches, per family. `{slot}` marks what a page fills in.
- * Version: 0.1.0
- * Sprint:  44 (lane qw)
+ * Version: 0.1.1 (Sprint 46: kinds 9 and 10's templates and words, proposals)
+ * Sprint:  44 (lane qw); 46
  *
  * `from` says where each text comes from: "site" (the English of today's public sentence) or "prop" (this lane's
  * proposal [PROP] for the founders). The format templates are proposals even where section 6 gives a Portuguese
@@ -50,6 +50,16 @@ export const KIND_TEMPLATES = {
     en: "{token} averages at or above {target} per token in its Raydium pool",
     pt: "{token} fica em média em {target} por token ou mais na sua pool Raydium",
     from: "site",
+  },
+  // Sprint 46 [PROP]: kinds 9 and 10, the English the site writes for them (sentence-questions.ts), shown only on a
+  // campaign of theirs, which the program opens only while the kind's switch is on. YES at the target itself ("at
+  // least"), and by the deadline, which the page shows beside the sentence as for every kind.
+  clockSlot: { en: "The network reaches slot {target}", pt: "a rede chega ao slot {target}", from: "prop" },
+  clockEpoch: { en: "Epoch {target} starts", pt: "a época {target} começa", from: "prop" },
+  stakeShare: {
+    en: "Validator {vote} holds at least {target}% of the stake in epoch {epoch}",
+    pt: "o validador {vote} tem pelo menos {target}% do stake na época {epoch}",
+    from: "prop",
   },
 } as const satisfies Record<string, Template>;
 
@@ -133,6 +143,15 @@ export const WORDS = {
   average: {
     en: ["average", "raydium", "cpmm", "token", "memecoin", "meme", "sustained", "holds", "stays", "twap"],
     pt: ["média", "raydium", "cpmm", "token", "memecoin", "sustentado", "mantém"],
+  },
+  // Sprint 46 [PROP]: the Clock (kind 9) and a validator's share (kind 10).
+  clock: {
+    en: ["slot", "slots", "epoch", "clock", "network", "starts"],
+    pt: ["slot", "slots", "época", "relógio", "rede", "começa"],
+  },
+  share: {
+    en: ["validator", "share", "percent", "stake", "delegation", "epoch"],
+    pt: ["validador", "fatia", "porcentagem", "stake", "delegação", "época"],
   },
   fees: { en: ["fees", "earn", "earns", "revenue", "pays"], pt: ["taxas", "rende", "ganha", "receita", "paga"] },
   tips: { en: ["jito", "tips", "mev", "validator", "epoch"], pt: ["jito", "gorjetas", "mev", "validador", "época"] },

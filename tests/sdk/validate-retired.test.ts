@@ -5,8 +5,9 @@
  *          program refuses them, switched off and with their bits on; row 1 by the cluster's list (a mainnet client
  *          names kind 9 unknown); the join lock refusing them as the program's does; and no opening input for kind 6.
  *          The parity cases need the SBF build.
- * Version: 0.2.1 (Sprint 46, lane qp's shared commit: with their bits on, only the kinds still without a reader;
- *          0.2.0, the fix round: a kind 6 campaign and its opening event decode from the layout)
+ * Version: 0.3.0 (Sprint 46, lane qw: kinds 9 and 10 back in the parity with their bits on, refused for the unset
+ *          formats section by both, ./questions-open-parity.test.ts for the rest; 0.2.1, lane qp's shared commit: with
+ *          their bits on, only the kinds still without a reader; 0.2.0, the fix round: a kind 6 campaign decodes)
  * Sprint:  44 (lane qw); 46
  */
 import { describe, expect, test } from "bun:test";
@@ -28,8 +29,9 @@ import { expectParity, sdkVerdict } from "./open-parity";
 
 const RETIRED = R.ReaderKind.CheckinMirror;
 const EXPANSION = [9, 10, 13, 18, 19];
-/** Sprint 46: kinds 9 and 10 have their readers on the devnet build (their SDK mirror is lane qw's next pass). */
+/** Sprint 46: kinds 9 and 10 have their readers on the devnet build, mirrored by the SDK (./kinds-questions.ts). */
 const NO_READER = [13, 18, 19];
+const READ = [9, 10];
 const bitsOf = (kinds: number[]) => kinds.reduce((mask, kind) => mask | (1 << kind), 0);
 
 describe("the retired kind and the devnet build's new kinds in the validation mirrors", () => {
@@ -44,12 +46,17 @@ describe("the retired kind and the devnet build's new kinds in the validation mi
     const w = await openingWorld();
     const switches = {
       ...DEFAULT_SWITCHES,
-      kinds_enabled: DEFAULT_SWITCHES.kinds_enabled | bitsOf([RETIRED, ...NO_READER]),
+      kinds_enabled: DEFAULT_SWITCHES.kinds_enabled | bitsOf([RETIRED, ...NO_READER, ...READ]),
     };
     expectOk(await send(w, [await I.setSwitchesIx(w.admin, switches)]));
     const record = setFixture(w.client, "checkin-mirror-record-devnet").address;
     for (const kind of [RETIRED, ...NO_READER])
       await expectParity(w, w.creator, "ReaderKindNotOpen", otherKind(kind, 55n), { metric: record });
+    // Kinds 9 and 10 reach their gate: the formats section is unset in this world, so both refuse it (fail closed).
+    for (const kind of READ)
+      await expectParity(w, w.creator, "FormatsSectionUnset", otherKind(kind, 55n, { epoch: kind === 10 ? 9n : 0n }), {
+        metric: record,
+      });
     // A byte past the devnet build's twenty kinds is unknown at row 1.
     await expectParity(w, w.creator, "UnknownReaderKind", otherKind(20, 55n), { metric: record });
   });
@@ -65,13 +72,19 @@ describe("the retired kind and the devnet build's new kinds in the validation mi
     expect(() => R.openingKind(19, "mainnet")).toThrow(R.BrotRefusal);
   });
 
-  test("the join lock refuses kind 6 and kinds 9 to 19 as the program's join does", () => {
+  test("the join lock refuses kind 6 and kinds 11 to 19 as the program's join does; kinds 9 and 10 read their lock", () => {
     const metric = { address: P.SOL_USD_ACCOUNT, owner: R.SYSTEM_PROGRAM_ID, data: new Uint8Array() };
     const chain = { unixTimestamp: 1n, slot: 1n, epoch: 1n };
-    for (const kind of [RETIRED, ...EXPANSION]) {
+    for (const kind of [RETIRED, ...NO_READER]) {
       const campaign = { kind } as R.Campaign;
       expect(() => R.outcomeKnowable(campaign, metric, chain)).toThrow("ReaderKindNotOpen");
     }
+    // Sprint 46: a Clock campaign whose metric account is no Clock sysvar is bad data (`stored_target`); a stake share
+    // locks at its epoch (./questions-join-parity.test.ts holds both to the program).
+    const clock = { kind: 9, target: 5n, metricAccount: P.SOL_USD_ACCOUNT, deadlineAt: 9n } as R.Campaign;
+    expect(() => R.outcomeKnowable(clock, metric, chain)).toThrow("BadAccountData");
+    expect(R.outcomeKnowable({ kind: 10, epoch: 2n } as R.Campaign, metric, chain)).toBe(false);
+    expect(R.outcomeKnowable({ kind: 10, epoch: 1n } as R.Campaign, metric, chain)).toBe(true);
   });
 
   test("no opening input names kind 6 any more; its campaigns still decode by their kind byte", () => {

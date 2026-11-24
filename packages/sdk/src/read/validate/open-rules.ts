@@ -4,10 +4,10 @@
  *          list and the tier byte; and the rules on the config: the kind's switch and a paid tier the table offers
  *          (`Tier.None` for nobody since Sprint 25). Mirrors programs/brot-markets/src/instructions/campaigns/
  *          open_campaign/rules.rs and checks/opening.rs.
- * Version: 0.3.2 (Sprint 44: row 1 by the cluster's list of kinds; 0.3.1, Sprint 43: the pool-price kind's direction;
- *          0.3.0, Sprint 25: `Tier.None` refused to every signer, a team key refused before it; 0.2.0, Sprint 24: the
- *          tier argument; the kinds switched at run time, `kinds_enabled`)
- * Sprint:  05 (SDK); 24; 25; 43; 44
+ * Version: 0.3.3 (Sprint 46: kind 10 takes an epoch, `measuredByEpoch` from ../math/question.ts; 0.3.2, Sprint 44: row 1
+ *          by the cluster's list of kinds; 0.3.1, Sprint 43: the pool-price kind's direction; 0.3.0, Sprint 25:
+ *          `Tier.None` refused to every signer, a team key refused before it; 0.2.0, Sprint 24: the tier argument)
+ * Sprint:  05 (SDK); 24; 25; 43; 44; 46
  */
 import { refuse } from "../errors";
 import { allZero, bytesToHex } from "../bytes";
@@ -15,6 +15,7 @@ import { clusterKnowsKind, type Cluster } from "../clusters";
 import { Direction, ReaderKind, Tier } from "../constants";
 import { feedsOf, type FeedCluster } from "../feeds";
 import { I128_MAX, I128_MIN, I64_MAX, I64_MIN, U64_MAX } from "../math/integers";
+import { measuredByEpoch } from "../math/question";
 import type { OpenArgsV1 } from "./open-v1";
 
 /** The opening's arguments as the program receives them (`OpenCampaignArgs`); V1's three optional (Sprint 37b). */
@@ -91,9 +92,8 @@ export function requireTierOffered(tier: Tier, count: number): void {
   if (tier > count) refuse("TierUnknown");
 }
 
-/** The two kinds read in a named epoch (`ReaderKind::measured_by_epoch`). */
-export const measuredByEpoch = (kind: ReaderKind) =>
-  kind === ReaderKind.StakePoolTvlAtLeast || kind === ReaderKind.StakeAtLeast;
+/** The kinds read in a named epoch (`ReaderKind::measured_by_epoch`): today's two, and kind 10 since Sprint 46. */
+export { measuredByEpoch };
 
 /**
  * The canonical arguments (`canonical_direction`) and the feed list (`require_listed_feed`): a valid

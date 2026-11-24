@@ -5,6 +5,10 @@
  *          out; 0.1.1, Sprint 24: the tier, the run-time schedule rule and the duplicate question; 6053 retired)
  * Sprint:  05 (SDK); 24; 44; 45
  *
+ * Kinds 9 and 10's refusals (`FormatsSectionUnset`, `SourceNotPublic`, `ClockScheduleUnknown`, `AnswerCertainAtBirth`,
+ * `AnswerImpossibleAtBirth`) have no row yet [REC, Sprint 46]: a row is what the creation box words a refusal by, and
+ * the box offers neither kind; the sprint that opens them there gives them rows and words together.
+ *
  * Errors the readers share across kinds (owner, layout, feed) are rows 2 and 4 of the metric account;
  * the SOL/USD slot's are row 7's own codes (Sprint 02 review). An error not listed has no row.
  */

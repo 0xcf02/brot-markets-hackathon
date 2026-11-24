@@ -1,17 +1,16 @@
 /**
- * Purpose: the manipulable sentence by rule on today's kinds (QUESTION-FORMATS-SPEC 1.0.2 sections 3.2 and 14; FD
- *          2026-11-17, Q-20a and F-09 option 2): each kind whose source section 3.2 marks "Yes" (moved cheaply), with
- *          who can move its number, and the sentence a page shows for it, chosen by that source. A Pyth price (kinds
- *          0 and 8) is not moved cheaply, and kind 6 is retired: they carry none.
- * Version: 0.1.0
- * Sprint:  44 (lane qw)
+ * Purpose: the manipulable sentence by rule (QUESTION-FORMATS-SPEC 1.0.2 sections 3.2 and 14; FD 2026-11-17, Q-20a and
+ *          F-09 option 2): each kind whose source section 3.2 marks "Yes" (moved cheaply), with who can move its number,
+ *          and the sentence a page shows for it, chosen by that source. A Pyth price (kinds 0 and 8) and the Clock
+ *          (kind 9: "does not move") are not moved cheaply, and kind 6 is retired: they carry none.
+ * Version: 0.2.0 (Sprint 46: K1, K2, K5 and K7 confirmed, FD 2026-11-24; kind 10, a validator's share, by section 14)
+ * Sprint:  44 (lane qw); 46
  *
  * The specification names the sentence for a stake pool's size and a validator's stake ("Anyone with money": a
- * deposit, a delegation; questions 21, 22, 23 and 75). For K1 (burning), K2 (locking LP), K5 (buying out the curve)
- * and K7 (trading in the pool) it says the sentence is "chosen by its source in the catalogue" and gives the owner's
- * sentence for "a project's own goal, such as 'we will burn 10% of the supply'", but assigns neither sentence to those
- * four kinds. Their rows below are this lane's proposal [PROP], `confirmed: false`, so no page shows them until the
- * founders confirm the source's sentence; flipping `confirmed` is the whole change then.
+ * deposit, a delegation; questions 21, 22, 23, 52 and 75), so kinds 3, 4 and 10 carry it as section 14 words it. For
+ * K1 (burning), K2 (locking LP), K5 (buying out the curve) and K7 (trading in the pool) it left the choice to the
+ * catalogue; the founder chose the same sentence for all four [FD 2026-11-24: "ok para a sua recomendacao de k frases,
+ * tudo A"], since in each anyone who spends money can move the number.
  */
 import { ReaderKind } from "../../idl/generated/types";
 import { MANIPULABLE, type Mover, type Words } from "./words";
@@ -27,14 +26,18 @@ export type ManipulableKind = {
 export const MANIPULABLE_KINDS: Readonly<Partial<Record<ReaderKind, ManipulableKind>>> = {
   [ReaderKind.StakePoolTvlAtLeast]: { mover: "anyone-with-money", confirmed: true, how: "a deposit moves it" },
   [ReaderKind.StakeAtLeast]: { mover: "anyone-with-money", confirmed: true, how: "delegations move it" },
-  // [PROP] The owner's sentence: section 14's own example of it is a burn ("we will burn 10% of the supply").
-  [ReaderKind.SupplyAtMost]: { mover: "operator", confirmed: false, how: "burning" },
-  // [PROP] The owner's sentence: locking a pool's LP is a project's own goal, as a burn is.
-  [ReaderKind.DammV2LockedAtLeast]: { mover: "operator", confirmed: false, how: "locking LP" },
-  // [PROP] A third party's money: anyone who pays the rest of the curve completes it.
-  [ReaderKind.DbcGraduated]: { mover: "anyone-with-money", confirmed: false, how: "buying out the curve" },
-  // [PROP] A third party's money: anyone trading in the pool moves its price.
-  [ReaderKind.PoolPriceAverage]: { mover: "anyone-with-money", confirmed: false, how: "trading in the pool" },
+  // [FD 2026-11-24] The mint authority is revoked at opening, so the supply only falls by burning, and any holder can
+  // burn its own tokens.
+  [ReaderKind.SupplyAtMost]: { mover: "anyone-with-money", confirmed: true, how: "burning" },
+  // [FD 2026-11-24] Anyone can add liquidity to the DAMM v2 pool and lock it permanently.
+  [ReaderKind.DammV2LockedAtLeast]: { mover: "anyone-with-money", confirmed: true, how: "locking LP" },
+  // [FD 2026-11-24] Anyone who buys the rest of the curve completes it.
+  [ReaderKind.DbcGraduated]: { mover: "anyone-with-money", confirmed: true, how: "buying out the curve" },
+  // [FD 2026-11-24] Anyone trading in the pool moves its price.
+  [ReaderKind.PoolPriceAverage]: { mover: "anyone-with-money", confirmed: true, how: "trading in the pool" },
+  // Sprint 46: a validator's share of the stake, which delegations move (section 3.2 names question 52; section 14's
+  // sentence for "a delegation").
+  [ReaderKind.StakeShareAtLeast]: { mover: "anyone-with-money", confirmed: true, how: "delegations move it" },
 };
 
 /** Whether section 3.2 marks the kind's source "Yes" (moved cheaply), confirmed sentence or not. */
