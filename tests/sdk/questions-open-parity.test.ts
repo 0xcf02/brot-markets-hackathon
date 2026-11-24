@@ -8,8 +8,8 @@
  *          EpochSchedule sysvar, the compiled schedule counting and a Clock neither schedule places. An accepted opening's
  *          question marker is the SDK's key's (an SDK-built kind 10 opening was `PdaMismatch` before Sprint 46). Needs
  *          the SBF build (the devnet one). Filter: `bun test tests/ -t "kinds 9 and 10 in the opening mirror"`.
- * Version: 0.1.0
- * Sprint:  46 (lane qw)
+ * Version: 0.1.1 (Sprint 47's fix round, lane qp's shared commit: each public bit alone, so X0.9's two rows fail)
+ * Sprint:  46 (lane qw); 47
  */
 import { describe, expect, test } from "bun:test";
 import { address, type Address } from "@solana/kit";
@@ -66,6 +66,14 @@ describe("kinds 9 and 10 in the opening mirror", () => {
     expectOk(await send(closed, [await I.setFormatsIx(closed.admin, bits)]));
     await both(closed, "accepted", clock(closed, S0 + 2_000_001n));
     await both(closed, "SourceNotPublic", share(closed, 301n));
+    // Each public bit alone (Sprint 47's fix round, diff audit L-2): kind 10 public but VoteStake's source not, then
+    // VoteStake's source public but kind 10 not.
+    const kindOnly = { ...defaultFormats(), public_kinds: (1 << 9) | (1 << 10), public_sources: 1 << 4 };
+    expectOk(await send(closed, [await I.setFormatsIx(closed.admin, kindOnly)]));
+    await both(closed, "SourceNotPublic", share(closed, 302n));
+    const sourceOnly = { ...defaultFormats(), public_kinds: 1 << 9, public_sources: (1 << 4) | (1 << 3) };
+    expectOk(await send(closed, [await I.setFormatsIx(closed.admin, sourceOnly)]));
+    await both(closed, "SourceNotPublic", share(closed, 303n));
   });
 
   test("a Clock target at both paces to the slot, reached, and out of range", async () => {

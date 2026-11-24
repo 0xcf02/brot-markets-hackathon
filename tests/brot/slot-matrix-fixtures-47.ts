@@ -18,7 +18,7 @@ import {
   openCake,
   proofsAt,
 } from "./questions-cake-flow";
-import { cakeCreateIx, cakeWorld, Format, Source, type CakeAsk } from "./questions-cake-kit";
+import { cakeCreateIx, cakeWorld, Format, onGrid, Source, type CakeAsk } from "./questions-cake-kit";
 import { expectOk, now, send, setTime, type World } from "./setup";
 
 type Baseline = { w: World; ix: Instruction };
@@ -29,7 +29,7 @@ const duel = (deadlineAt: bigint): CakeAsk => ({
     { source: Source.PythPrice, group: 0, feed: "SOL" },
     { source: Source.PythPrice, group: 1, feed: "ETH" },
   ],
-  deadlineAt,
+  deadlineAt: onGrid(deadlineAt),
 });
 const prices = (sol: bigint, eth: bigint): [string, bigint][] => [
   ["pyth-sol-usd-devnet", sol * E8],

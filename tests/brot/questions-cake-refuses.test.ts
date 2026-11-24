@@ -16,7 +16,7 @@ import { defaultFormats } from "./formats-kit";
 import * as I from "./instructions";
 import * as P from "./program";
 import { cakeReleaseIx, later, laterSlot, openCake, type Path } from "./questions-cake-flow";
-import { cakeCreateIx, cakeWorld, Format, Source, type CakeAsk } from "./questions-cake-kit";
+import { cakeCreateIx, cakeWorld, Format, onGrid, Source, type CakeAsk } from "./questions-cake-kit";
 import { accountData, expectError, expectOk, fundedWallet, now, send } from "./setup";
 
 const WEEK = 7n * P.DAY;
@@ -24,7 +24,7 @@ const price = (feed: "SOL" | "ETH" | "BTC" | "XAU", group: number) => ({ source:
 const duel = (deadlineAt: bigint, over: Partial<CakeAsk> = {}): CakeAsk => ({
   format: Format.Duel,
   subjects: [price("SOL", 0), price("ETH", 1)],
-  deadlineAt,
+  deadlineAt: onGrid(deadlineAt),
   ...over,
 });
 
@@ -74,7 +74,7 @@ describe("kind 19 opening refuses", () => {
 
   test("the shape: a basket of prices, F2 on a lone price, an unsorted duel, three answers, a line on a duel", async () => {
     const w = await cakeWorld();
-    const d = now(w.client) + WEEK;
+    const d = onGrid(now(w.client) + WEEK);
     const basket = duel(d, { subjects: [price("BTC", 0), price("SOL", 0), price("ETH", 1)] });
     expectError((await openCake(w, basket)).sent, "PriceBasketRefused");
     const lone = { format: Format.OverUnder, subjects: [price("SOL", 0)], deadlineAt: d, line: 1n };
@@ -111,8 +111,11 @@ describe("kind 19 opening refuses", () => {
 
   test("an entry period under cake_min_entry_secs is WindowOutOfRange at the Cake's creation", async () => {
     const w = await cakeWorld();
-    // 1,000 s to the deadline: entries close 250 s before it, so the entry period is 750 s, under 900.
-    expectError((await openCake(w, duel(now(w.client) + 1_000n))).sent, "WindowOutOfRange");
+    // A deadline on the grid and the clock 1,000 s before it: the opening's minute is 1,020 s before it, entries
+    // close 255 s before it, so the entry period is 765 s, under 900.
+    const deadline = onGrid(now(w.client) + 2_000n);
+    later(w, deadline - 1_000n - now(w.client));
+    expectError((await openCake(w, duel(deadline))).sent, "WindowOutOfRange");
   });
 
   test("cake_release: never while its campaign holds it; a Cake never attached once its slot has passed", async () => {

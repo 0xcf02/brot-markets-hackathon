@@ -157,6 +157,8 @@ describe("powers table", () => {
       // Sprint 47: the Cake's helpers (its content, subjects, records by source, outcome, the creation's writes).
       "cakes/content": null,
       "cakes/create_write": null,
+      // Sprint 47's fix round: the content's fields, out of `shape.rs`.
+      "cakes/fields": null,
       "cakes/outcome": null,
       "cakes/record_sources": null,
       "cakes/shape": null,
