@@ -27,6 +27,8 @@ export type CardInput = {
   /** "≈ US$594.06" for a SOL campaign whose price was read, else `null`. */
   usd: string | null;
   outcome: "YES" | "NO";
+  /** Sprint 47: the result's word drawn (kind 19's answer name); `outcome` keeps the colour. */
+  outcomeWord?: string;
   question: string;
   kind: { letter: string; label: string };
   /** "Nov 12, 2026" */
@@ -63,7 +65,7 @@ export function cardLayout(input: CardInput, show: Show, format: Format, theme: 
   const boxH = box ? (wide ? 22 : 26) + box.h : 0;
   const top = wide ? 124 : H - 118 - (kickH + 4 + rowH + boxH);
 
-  ops.push(text(PX, top + kickH / 2 + kick * 0.36, `CALLED IT · ON ${input.outcome}`, kick, "display", 700, c.acc, kick * 0.08));
+  ops.push(text(PX, top + kickH / 2 + kick * 0.36, `CALLED IT · ON ${input.outcomeWord ?? input.outcome}`, kick, "display", 700, c.acc, kick * 0.08));
   const rowTop = top + kickH + 4;
   const rowBottom = rowTop + rowH;
   ops.push(text(PX, rowTop + rowH / 2 + mult * 0.36, input.multiple, mult, "display", 700, c.acc, -mult * 0.02));

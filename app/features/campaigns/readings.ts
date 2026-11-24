@@ -23,7 +23,8 @@ import {
   type FetchedAccount,
 } from "@brot/sdk/read";
 
-import { answerNamesOf, cakeOf, cakeSentence, type AnswerNames } from "@/features/cake/view";
+import type { Epochs } from "@/features/cake/copy";
+import { answerNamesOf, cakeEpochs, cakeOf, cakeSentence, type AnswerNames } from "@/features/cake/view";
 import { curveFacts } from "@/features/campaign-page/curve";
 import type { KindName } from "@/features/campaign-page/proof";
 import type { Card } from "./model";
@@ -54,7 +55,7 @@ export type Reading = {
   /** A price's publish time (Unix seconds), so a later read is known to be a later update (home live-price.ts). */
   at?: number;
   /** Sprint 47, kind 19: its two answers' names and its sentence, from its Cake (features/cake); no value is read. */
-  cake?: { answers: AnswerNames; sentence: string };
+  cake?: { answers: AnswerNames; sentence: string; epochs?: Epochs };
 };
 
 export const kindName = (card: Pick<Card, "kind">): KindName => KIND_NAME[card.kind] ?? "price";
@@ -72,7 +73,8 @@ const verdict = (yes: boolean): "YES" | "NO" => (yes ? "YES" : "NO");
 export function readingOf(card: Card, account: FetchedAccount | null): Reading | null {
   if (card.kind === "CakeAnswer") {
     const cake = cakeOf({ kind: ReaderKind.CakeAnswer }, account);
-    return { value: 0n, exponent: 0, ifReadNow: null, cake: { answers: answerNamesOf(cake), sentence: cakeSentence(cake) } };
+    const named = { answers: answerNamesOf(cake), sentence: cakeSentence(cake), epochs: cake ? cakeEpochs(cake) : undefined };
+    return { value: 0n, exponent: 0, ifReadNow: null, cake: named };
   }
   if (!account || card.target === null) return null;
   const target = card.target;

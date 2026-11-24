@@ -165,33 +165,33 @@ export function CampaignPage({
   if (phone) {
     return (
       <AnswerNamesProvider value={names}>
-      <div className="cp-main">
-        {stale}
-        {[
-          blocks.head,
-          blocks.pot,
-          blocks.sponsors,
-          blocks.panel,
-          blocks.cancel,
-          blocks.mine,
-          blocks.proof,
-          blocks.activity,
-          blocks.recheck,
-          blocks.report,
-        ]}
-      </div>
+        <div className="cp-main">
+          {stale}
+          {[
+            blocks.head,
+            blocks.pot,
+            blocks.sponsors,
+            blocks.panel,
+            blocks.cancel,
+            blocks.mine,
+            blocks.proof,
+            blocks.activity,
+            blocks.recheck,
+            blocks.report,
+          ]}
+        </div>
       </AnswerNamesProvider>
     );
   }
   return (
     <AnswerNamesProvider value={names}>
-    <div className="cp-cols">
-      <div className="cp-main">
-        {stale}
-        {[blocks.head, blocks.proof, blocks.pot, blocks.sponsors, blocks.activity, blocks.recheck, blocks.report]}
+      <div className="cp-cols">
+        <div className="cp-main">
+          {stale}
+          {[blocks.head, blocks.proof, blocks.pot, blocks.sponsors, blocks.activity, blocks.recheck, blocks.report]}
+        </div>
+        <SideColumn>{[blocks.panel, blocks.cancel, blocks.mine]}</SideColumn>
       </div>
-      <SideColumn>{[blocks.panel, blocks.cancel, blocks.mine]}</SideColumn>
-    </div>
     </AnswerNamesProvider>
   );
 }

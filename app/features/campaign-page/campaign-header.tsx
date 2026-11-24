@@ -33,7 +33,7 @@ import { rpc } from "@/lib/rpc";
 import { CURRENCY } from "@/features/usdc/copy-usdc";
 import { exactOf, moneyOf } from "@/features/usdc/money";
 import { CakeNotes } from "@/features/cake/cake-notes";
-import { cakeOf, cakeTermsOf } from "@/features/cake/view";
+import { cakeFlags, cakeOf, cakeTermsOf } from "@/features/cake/view";
 import { KINDS } from "@/features/campaigns/card-parts";
 import { TokenLabel } from "@/features/tokens/token-label";
 import type { TokenRef } from "@/features/tokens/token-ref";
@@ -161,11 +161,15 @@ export function CampaignHeader({
           opened
         )}
       </p>
-      <CreatorNote kind={proof.kind} entry={data.creatorEntry} money={money} />
+      <CreatorNote kind={proof.kind} entry={data.creatorEntry} money={money} demo={cakeFlags(cake).demo} />
       {/* Sprint 44: who can move the number this campaign reads, by its source (QUESTION-FORMATS-SPEC 3.2, 14). */}
       <ManipulableNote kind={c.kind} />
       {/* Sprint 47: kind 19's period, elapsed time, Cake, demonstration and manipulable lines (features/cake). */}
-      <CakeNotes cake={cake} cakeAddress={c.metricAccount} open={data.view.state === "Open"} chainNow={data.chain.unixTimestamp} />
+      <CakeNotes cake={cake} cakeAddress={c.metricAccount} 
+        open={data.view.state === "Open"}
+        chainNow={data.chain.unixTimestamp}
+        chainEpoch={data.chain.epoch}
+      />
       {/* Sprint 45 (P-1c): a gold or stock deadline when its price is not updated; drawn once its words are confirmed. */}
       <ClosedDayNote campaign={c} />
       {checkins ? (

@@ -18,6 +18,7 @@ import type { CardInput } from "./card-layout";
 import { LINES } from "./copy";
 import { enteredOf, multipleOf, netOf, receivedOf, sidesOf, type Win } from "./model";
 import { CAKE_COPY } from "@/features/cake/copy";
+import { kindAnswers } from "@/features/cake/view";
 import { shareKeyOf } from "./share-link";
 
 /** The kinds as the card and the receipt name them: the letters of `KindTile`. */
@@ -75,6 +76,8 @@ export type WinView = {
   money: Money;
   kind: KindName;
   outcome: "YES" | "NO";
+  /** The result's word as shown: YES or NO, or kind 19's answer name. */
+  outcomeWord?: string;
   question: string;
   multiple: string;
   net: string;
@@ -103,11 +106,15 @@ export type WinCampaign = {
   /** The reader kind's name, as `ReaderKind` names it ("PriceTouch"). */
   kind: string;
   outcome: "YES" | "NO";
+  /** The result's word as shown: YES or NO, or kind 19's answer name. */
+  outcomeWord?: string;
   pot: bigint;
   /** When the result was recorded (seconds); 0 when unknown, and the settlement's time is shown. */
   resolvedAt: bigint;
   /** Sprint 47: a kind 19 house demonstration, by its Cake's flag: no win-share link (section 7.9). */
   demo?: boolean;
+  /** Sprint 47: kind 19's answers' names, from its Cake (the neutral pair when it is not read). */
+  answers?: { yes: string; no: string };
 };
 
 export const winCampaignOf = (c: Campaign): WinCampaign => ({
@@ -121,6 +128,8 @@ export const winCampaignOf = (c: Campaign): WinCampaign => ({
 
 /** A closed campaign as the read API gives it (the account is gone once every payout went out). */
 export const closedWinCampaignOf = (c: ClosedCampaign): WinCampaign => ({
+  // Sprint 47 (red team M1) [PROP]: no flag on a closed item, so a house kind 19 win shares no link.
+  demo: c.kind === "CakeAnswer" && c.origin === "House",
   id: BigInt(c.id),
   money: c.currency === "Usdc" ? "USDC" : "SOL",
   kind: c.kind,
@@ -139,6 +148,9 @@ export function winView(
 ): WinView {
   const { money, outcome, pot } = campaign;
   const kind = KIND_NAME[campaign.kind] ?? "price";
+  // Sprint 47 (red team H1): kind 19's result and sides by its answers' names, never YES or NO.
+  const names = kindAnswers(campaign.kind, campaign.answers ? { answers: campaign.answers } : null);
+  const outcomeWord = outcome === "YES" ? names.yes : names.no;
   const some = (v: bigint) => (v > 0n ? amountOf(v, money) : null);
   const net = `+${amountOf(netOf(win), money)}`;
   const usd = money === "SOL" ? usdOf(netOf(win), price) : null;
@@ -152,7 +164,8 @@ export function winView(
     multiple: multipleOf(win),
     net,
     usd,
-    sides: sidesOf(win),
+    sides: sidesOf(win, names),
+    outcomeWord,
     entered: amountOf(enteredOf(win), money),
     enteredTurbo: some(win.put.turbo),
     enteredVoucher: some(win.put.voucher),
@@ -171,6 +184,7 @@ export function winView(
     entered: view.entered,
     usd,
     outcome,
+    outcomeWord,
     question,
     kind: TILE[kind],
     resolvedOn,

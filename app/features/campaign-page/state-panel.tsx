@@ -28,6 +28,7 @@ import type { Proof } from "./proof";
 import { observedShown, pageStateOf, type StateView } from "./states";
 import { useCountdown } from "./use-countdown";
 import type { VoidNote } from "./void-note";
+import { cakeClosedLine } from "@/features/cake/view";
 
 function ReviewClock({ state }: { state: Extract<StateView, { kind: "review" }> }) {
   const left = useCountdown(state.secondsLeft);
@@ -72,7 +73,7 @@ function Body({ data, proof, state, note }: { data: PageData; proof: Proof; stat
             {state.because === "outcomeKnowable"
               ? STATES.closedKnowable
               : state.because === "epochStarted"
-                ? STATES.closedEpoch
+                ? (cakeClosedLine(c, data.metric) ?? STATES.closedEpoch)
                 : STATES.closedOnTime(utc(c.entriesCloseAt))}
           </Line>
           <Line>{STATES.closedNext(utc(c.deadlineAt))}</Line>

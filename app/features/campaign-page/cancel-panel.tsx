@@ -36,7 +36,7 @@ export function CancelPanel({ data, wallet, onSent }: { data: PageData; wallet: 
         <div className="space-y-2 text-sm">
           <p className="m-0">{CANCEL.lead}</p>
           <p className="m-0 text-xs text-muted">{CANCEL.what(state.credit)}</p>
-          {cancelKeepsReturnedFee(data.campaign, cakeOf(data.campaign, data.metric)) ? (
+          {cancelKeepsReturnedFee(data.campaign, cakeOf(data.campaign, data.metric), data.chain) ? (
             <p role="note" className="m-0 text-sm font-semibold" data-testid="cake-cancel-fee">
               {CAKE_COPY.cancelKeepsFee} <InfoTip label={CAKE_COPY.cancelTipLabel}>{CAKE_COPY.cancelKeepsFeeTip}</InfoTip>
             </p>

@@ -12,12 +12,15 @@ export function SplitBar({
   prize,
   sponsor = 0,
   thin,
+  names = { yes: "YES", no: "NO" },
 }: {
   yes: number;
   no: number;
   prize: number;
   sponsor?: number;
   thin?: boolean;
+  /** Sprint 47: the two sides' names (kind 19's answers), YES and NO otherwise. */
+  names?: { yes: string; no: string };
 }) {
   const total = yes + no + prize + sponsor;
   const share = (part: number) => (total > 0 ? `${(part / total) * 100}%` : "0%");
@@ -25,7 +28,7 @@ export function SplitBar({
     <div>
       <div
         role="img"
-        aria-label={`YES ${share(yes)}, NO ${share(no)}, prize ${share(prize)}${sponsor > 0 ? `, sponsors ${share(sponsor)}` : ""}`}
+        aria-label={`${names.yes} ${share(yes)}, ${names.no} ${share(no)}, prize ${share(prize)}${sponsor > 0 ? `, sponsors ${share(sponsor)}` : ""}`}
         className={cx("flex overflow-hidden rounded-full bg-track", thin ? "h-1.5" : "h-2.5")}
       >
         <span className="h-full bg-yes-bar" style={{ width: share(yes) }} />

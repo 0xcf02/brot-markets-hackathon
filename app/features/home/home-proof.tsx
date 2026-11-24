@@ -17,6 +17,8 @@ import { utc, valueText } from "@/features/campaign-page/format";
 import type { Card } from "@/features/campaigns/model";
 import { comparator, kindName, type Reading } from "@/features/campaigns/readings";
 import { relative } from "@/features/campaigns/when";
+import { CAKE_COPY } from "@/features/cake/copy";
+import { kindAnswers } from "@/features/cake/view";
 
 const FIELD = {
   price: "price now",
@@ -43,7 +45,7 @@ export function IfNow({ card, reading }: { card: Card; reading: Reading | null |
   // Sprint 46 [PROP]: the Clock is no account's bytes; the program reads it itself.
   if (kind === "clock") return <p className="home-ifnow">Read from the network&apos;s Clock, by the program itself.</p>;
   // Sprint 47 [PROP]: kind 19's answer is its Cake's, recorded at its moments; nothing is read now.
-  if (kind === "cake") return <p className="home-ifnow">Recorded in its Cake at the opening and at the deadline.</p>;
+  if (kind === "cake") return <p className="home-ifnow">{CAKE_COPY.recordedAt(reading?.cake?.epochs)}</p>;
   if (!reading || card.target === null) return <p className="home-ifnow">No reading yet</p>;
   if (reading.ifReadNow === null) return <p className="home-ifnow">A read now decides nothing yet.</p>;
   const met = reading.ifReadNow === "YES";
@@ -79,12 +81,16 @@ export function HomeProof({ card, reading, now }: { card: Card; reading: Reading
       <div className="read-values">
         <div>
           <small>{field}</small>
-          <b className="num">{reading ? valueText(kind, reading.value, reading.exponent, card.asset) : "—"}</b>
+          <b className="num">{reading && kind !== "cake" ? valueText(kind, reading.value, reading.exponent, card.asset) : "—"}</b>
         </div>
         <div>
-          <small>YES if {comparator(card) === "≥" ? "at or above" : "at or below"}</small>
+          <small>{kind === "cake" ? CAKE_COPY.kind : `YES if ${comparator(card) === "≥" ? "at or above" : "at or below"}`}</small>
           <b className="num dim">
-            {card.target === null ? "—" : valueText(kind, card.target, card.priceExponent, card.asset)}
+            {kind === "cake"
+              ? `${kindAnswers(card.kind, reading?.cake).yes} or ${kindAnswers(card.kind, reading?.cake).no}`
+              : card.target === null
+                ? "—"
+                : valueText(kind, card.target, card.priceExponent, card.asset)}
           </b>
         </div>
       </div>
@@ -129,7 +135,7 @@ export function HomeProof({ card, reading, now }: { card: Card; reading: Reading
           ),
         )}
       </dl>
-      {kind !== "price" && kind !== "close" && kind !== "clock" ? (
+      {kind !== "price" && kind !== "close" && kind !== "clock" && kind !== "cake" ? (
         <p className="home-creator">
           <AlertTriangle className="size-3.5" aria-hidden="true" />
           <span>{kind === "curve" ? BOUGHT : CREATOR_NOTICE}</span>

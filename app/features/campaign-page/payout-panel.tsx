@@ -19,7 +19,7 @@ import { ClaimButton } from "@/features/claim/claim-button";
 import { exactOf, figure, moneyOf, type Money } from "@/features/usdc/money";
 import { UsdcOwedLines } from "@/features/usdc/escrow-lines";
 import { useSideName } from "@/features/cake/answer-names";
-import { cakeFlags, cakeOf } from "@/features/cake/view";
+import { answersFor, cakeFlags, cakeOf } from "@/features/cake/view";
 import { OPEN_ACCOUNT } from "@/features/usdc/copy-usdc";
 import { isWin } from "@/features/victory/model";
 import { winCampaignOf } from "@/features/victory/present";
@@ -124,13 +124,17 @@ function OpenerLines({ data, onChange }: { data: PageData; onChange: () => void 
 type PanelProps = { data: PageData; wallet: string | null; round: number; onChange: () => void; question: string };
 
 export function PayoutPanel(props: PanelProps) {
+  const sideName = useSideName();
   const { data, wallet } = props;
   const state = pageStateOf(data.campaign, data.view, data.chain);
   // What reached the baker once the Entry is gone (the pot's payout and the Turbo's), and what went in.
   const settled = useEntryWin(data, wallet, state, props.round);
   // Sprint 47: a kind 19 house demonstration has no win-share link (features/cake).
   const winCampaign = useMemo(
-    () => ({ ...winCampaignOf(data.campaign), demo: cakeFlags(cakeOf(data.campaign, data.metric)).demo }),
+    () => {
+      const cake = cakeOf(data.campaign, data.metric);
+      return { ...winCampaignOf(data.campaign), demo: cakeFlags(cake).demo, answers: answersFor(data.campaign, cake) };
+    },
     [data.campaign, data.metric],
   );
   const mine = data.mine && data.mine.amountYes + data.mine.amountNo > 0n ? data.mine : null;
@@ -149,8 +153,8 @@ export function PayoutPanel(props: PanelProps) {
   const money = moneyOf(data.campaign.currency);
   const sides = mine
     ? [
-        mine.amountYes > 0n && `YES ${exactOf(mine.amountYes, money)} ${money}`,
-        mine.amountNo > 0n && `NO ${exactOf(mine.amountNo, money)} ${money}`,
+        mine.amountYes > 0n && `${sideName("yes")} ${exactOf(mine.amountYes, money)} ${money}`,
+        mine.amountNo > 0n && `${sideName("no")} ${exactOf(mine.amountNo, money)} ${money}`,
       ]
         .filter(Boolean)
         .join(" and ")

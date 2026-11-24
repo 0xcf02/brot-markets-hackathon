@@ -14,8 +14,15 @@ import { API_BASE } from "@/lib/api-client";
 type Fetch = (url: string) => Promise<{ status: number; json: () => Promise<unknown> }>;
 
 /** The Cake of the latest opening at `address`, or `null` when the API knows none (a 404). Throws on anything else. */
-export async function fetchCakeRoute(address: string, fetcher: Fetch = fetch, base = API_BASE): Promise<CakeRoute | null> {
-  const response = await fetcher(`${base}/api/v1/campaigns/${encodeURIComponent(address)}/cake`);
+export async function fetchCakeRoute(
+  address: string,
+  fetcher: Fetch = fetch,
+  base = API_BASE,
+  /** The row's opening at a reused address (red team L5); the latest when left out. */
+  opening?: number,
+): Promise<CakeRoute | null> {
+  const query = opening === undefined ? "" : `?opening=${opening}`;
+  const response = await fetcher(`${base}/api/v1/campaigns/${encodeURIComponent(address)}/cake${query}`);
   if (response.status === 404) return null;
   if (response.status !== 200) throw new Error(`the read API answered ${response.status} for this campaign's Cake`);
   return CakeRouteSchema.parse(await response.json());

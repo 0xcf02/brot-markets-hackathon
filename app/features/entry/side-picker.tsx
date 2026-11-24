@@ -13,7 +13,7 @@
 import { useId } from "react";
 
 import { cx } from "@/components/ui/cx";
-import { useSideName } from "@/features/cake/answer-names";
+import { useJoinLabel } from "@/features/cake/answer-names";
 import { PANEL } from "./copy";
 import type { EntrySide } from "./estimate";
 
@@ -35,7 +35,7 @@ export function SidePicker({
   disabled?: boolean;
 }) {
   const id = useId();
-  const sideName = useSideName();
+  const joinLabel = useJoinLabel();
   return (
     <div role="group" aria-label={PANEL.sideGroup} className="en-sides">
       {views.map((view) => {
@@ -51,7 +51,7 @@ export function SidePicker({
               onClick={() => onChange(view.side)}
               className={cx("side-btn", view.side, "disabled:opacity-60")}
             >
-              {sideName(view.side)}
+              {joinLabel(view.side)}
             </button>
             <p id={line} className="side-est">
               {view.chance !== null ? <b>{view.chance}%</b> : null}

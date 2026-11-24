@@ -15,6 +15,7 @@
 import { bestWinOf, winOf, type BestWin } from "@/features/my-entries/dashboard";
 import type { Row } from "@/features/my-entries/model";
 import type { Money } from "@/features/usdc/money";
+import { kindAnswers } from "@/features/cake/view";
 import { enteredOf, multipleOf, netOf, receivedOf, sidesOf } from "@/features/victory/model";
 
 export type WinItem = {
@@ -40,12 +41,18 @@ const newestFirst = (a: WinItem, b: WinItem) =>
 /** Each kind 19 campaign's house-demonstration flag, from its Cake; absent while unknown. */
 export type DemoFlags = ReadonlyMap<string, boolean>;
 
-/** A kind 19 row not known to be anything but a house demonstration: not listed (section 7.9, rule 3). */
-export const hiddenDemo = (row: Pick<Row, "sentence" | "campaign">, demos: DemoFlags): boolean =>
-  row.sentence?.kind === "CakeAnswer" && demos.get(row.campaign) !== false;
+/**
+ * A row not known to be anything but a house demonstration: a kind 19 row, or one whose kind is not known (no sentence),
+ * until the Cake route says otherwise (section 7.9, rule 3; red team M1: a null sentence does not escape).
+ */
+export const hiddenDemo = (row: Pick<Row, "sentence" | "campaign">, demos?: DemoFlags): boolean => {
+  // Without the page's flags (`demos` absent), every kind 19 row is hidden and a row of no known kind shown.
+  if (!demos) return row.sentence?.kind === "CakeAnswer";
+  return (row.sentence === null || row.sentence?.kind === "CakeAnswer") && demos.get(row.campaign) !== false;
+};
 
 /** The wallet's paid wins, newest first; never a house demonstration. */
-export function winsOf(rows: readonly Row[], demos: DemoFlags = new Map()): WinItem[] {
+export function winsOf(rows: readonly Row[], demos?: DemoFlags): WinItem[] {
   return rows
     .filter((row) => !hiddenDemo(row, demos))
     .flatMap((row): WinItem[] => {
@@ -56,7 +63,7 @@ export function winsOf(rows: readonly Row[], demos: DemoFlags = new Map()): WinI
         {
           row,
           money: row.money ?? "SOL",
-          sides: sidesOf(win),
+          sides: sidesOf(win, kindAnswers(row.sentence?.kind ?? "")),
           answer: answer === "Void" ? null : answer,
           entered: enteredOf(win),
           received: receivedOf(win),
@@ -70,7 +77,7 @@ export function winsOf(rows: readonly Row[], demos: DemoFlags = new Map()): WinI
 }
 
 /** How many wins, the amount won in each currency, and the biggest win. */
-export function figuresOf(rows: readonly Row[], wins: readonly WinItem[], demos: DemoFlags = new Map()): WinFigures {
+export function figuresOf(rows: readonly Row[], wins: readonly WinItem[], demos?: DemoFlags): WinFigures {
   const won: Record<Money, bigint> = { SOL: 0n, USDC: 0n };
   for (const w of wins) won[w.money] += w.net;
   return { count: wins.length, won, best: bestWinOf(rows.filter((row) => !hiddenDemo(row, demos))) };

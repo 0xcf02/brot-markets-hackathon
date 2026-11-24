@@ -10,63 +10,37 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { bytesToHex, feedLabel, feedSymbol, formatScaled, formatSol, hexToBytes } from "@brot/sdk/read";
 import type { CakeRoute } from "@brot/sdk/schemas";
 
 import { useAnswerNames } from "./answer-names";
 import { CAKE_COPY } from "./copy";
-import { cakeRouteView, fetchCakeRoute, type CakeRouteView } from "./route";
+import { nameOf, recordsHeadline, recordText } from "./records";
+import { cakeRouteView, fetchCakeRoute } from "./route";
 
-const nameOf = (key: string): string => {
-  if (!/^[0-9a-f]{64}$/.test(key)) return `${key.slice(0, 4)}…${key.slice(-4)}`;
-  const symbol = feedSymbol(bytesToHex(hexToBytes(key)));
-  return symbol ? feedLabel(symbol) : `${key.slice(0, 8)}…`;
-};
-
-const valueOf = (source: string, value: string, exponent: number) => {
-  const v = BigInt(value);
-  if (source === "StakePoolYield") return `${formatScaled(v, -12)} SOL per token`;
-  if (source === "StakePoolSize") return `${formatSol(v)} SOL`;
-  return formatScaled(v, exponent);
-};
-
-type Rec = CakeRoute["subjects"][number]["baseline"];
-const recordText = (source: string, r: Rec) =>
-  r === null
-    ? CAKE_COPY.records.none
-    : `${valueOf(source, r.value, r.exponent)}${r.stale ? ` ${CAKE_COPY.records.late}` : ""}${r.exponent_changed ? ` ${CAKE_COPY.records.scale}` : ""}`;
-
-function headline(view: CakeRouteView, names: { yes: string; no: string }): string {
-  if (view.outcome.kind === "pending") return CAKE_COPY.records.pending;
-  if (view.outcome.kind === "voided") return CAKE_COPY.records.voided(view.outcome.reason);
-  const won = view.outcome.winners.map((i) => (i === 0 ? names.yes : i === 1 ? names.no : `answer ${i + 1}`));
-  return CAKE_COPY.records.final(won.join(" and "));
-}
-
-export function CakeRecords({ address }: { address: string }) {
+export function CakeRecords({ address, final, opening }: { address: string; final: boolean; opening?: number }) {
   const names = useAnswerNames();
   const [route, setRoute] = useState<CakeRoute | null>(null);
   useEffect(() => {
     let live = true;
-    fetchCakeRoute(address).then(
+    fetchCakeRoute(address, undefined, undefined, opening).then(
       (r) => live && setRoute(r),
       () => undefined,
     );
     return () => {
       live = false;
     };
-  }, [address]);
+  }, [address, opening]);
   if (!route) return null;
   const view = cakeRouteView(route);
   return (
     <div className="mt-3 space-y-1 text-sm" data-testid="cake-records">
       <p className="m-0 font-semibold">{CAKE_COPY.records.title}</p>
-      <p className="m-0">{headline(view, names)}</p>
+      <p className="m-0">{recordsHeadline(view, names, final)}</p>
       {view.incomplete ? <p className="m-0 text-warn">{CAKE_COPY.records.incomplete}</p> : null}
       {route.subjects.map((s) => (
         <p key={s.key} className="m-0 text-xs text-muted tabular-nums">
-          {nameOf(s.key)}: {CAKE_COPY.records.start} {recordText(s.source, s.baseline)} · {CAKE_COPY.records.end}{" "}
-          {recordText(s.source, s.measure)}
+          {nameOf(s.key)}: {CAKE_COPY.records.start} {recordText(s.source, s.baseline, view.incomplete)} · {CAKE_COPY.records.end}{" "}
+          {recordText(s.source, s.measure, view.incomplete)}
         </p>
       ))}
     </div>

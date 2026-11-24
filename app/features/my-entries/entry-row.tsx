@@ -33,6 +33,7 @@ import { MINE } from "./copy";
 import { placeOf, potOf } from "./dashboard";
 import type { Row } from "./model";
 import { totalOf } from "./received";
+import { kindAnswers } from "@/features/cake/view";
 
 function payoutText(p: YourPayout, money: Money, kind?: string): string | null {
   const sol4 = (v: bigint) => figure(v, money);
@@ -63,12 +64,13 @@ function payoutText(p: YourPayout, money: Money, kind?: string): string | null {
 }
 
 export function EntryRow({ row: given, onChange }: { row: Row; onChange: () => void }) {
+  const names = kindAnswers(given.sentence?.kind ?? "");
   const row = { ...given, money: given.money ?? ("SOL" as const) };
   const wallet = useWallet().publicKey?.toBase58() ?? null;
   const owed = given.payout.kind === "owed" || given.opener?.share.status === "due" || given.opener?.share.status === "reserved";
   const sides = [
-    row.sides.yes > 0n && `YES ${exactOf(row.sides.yes, row.money)} ${row.money}`,
-    row.sides.no > 0n && `NO ${exactOf(row.sides.no, row.money)} ${row.money}`,
+    row.sides.yes > 0n && `${names.yes} ${exactOf(row.sides.yes, row.money)} ${row.money}`,
+    row.sides.no > 0n && `${names.no} ${exactOf(row.sides.no, row.money)} ${row.money}`,
   ]
     .filter(Boolean)
     .join(" and ");

@@ -13,6 +13,8 @@ export type CardInput = {
   /** The pot's currency (2026-11-11): "SOL" unless a USDC campaign's. */
   unit?: "SOL" | "USDC";
   yesPct: number | null;
+  /** Sprint 47: kind 19's answers' names, in place of YES and NO. */
+  answers?: { yes: string; no: string };
   sponsors: readonly { who: string; usd: bigint }[];
   url: string;
 };
@@ -49,7 +51,8 @@ export function shareCardSvg(c: CardInput): string {
         `<text x="64" y="${452 + i * 34}" font-size="26">${escape(s.who)} · US$${s.usd.toLocaleString("en-US")}</text>`,
     )
     .join("");
-  const chance = c.yesPct === null ? "" : ` · YES ${c.yesPct}% / NO ${100 - c.yesPct}%`;
+  const [yes, no] = c.answers ? [c.answers.yes, c.answers.no] : ["YES", "NO"];
+  const chance = c.yesPct === null ? "" : ` · ${yes} ${c.yesPct}% / ${no} ${100 - c.yesPct}%`;
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">`,
     `<rect width="1200" height="630" fill="#f6efe3"/>`,

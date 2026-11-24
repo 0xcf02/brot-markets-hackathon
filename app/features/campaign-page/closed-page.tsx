@@ -40,6 +40,7 @@ import { ClosedEscrow } from "./closed-escrow";
 import { KIND_NAME, PAGE, POT } from "./copy";
 import { SPONSOR } from "./copy-v5";
 import { utc } from "./format";
+import { kindAnswers } from "@/features/cake/view";
 
 const row = (label: string, value: string, testid?: string) => (
   <p className="cp-total" key={label}>
@@ -78,11 +79,13 @@ export function ClosedCampaignPage(props: {
       shortAddress(item.metric_account));
   const f = closedFacts(item);
   const odds = chance(BigInt(item.pool_yes), BigInt(item.pool_no));
+  // Sprint 47 (red team H1): kind 19's sides by the neutral pair, its Cake being released once the campaign closes.
+  const names = kindAnswers(item.kind);
   const side = (key: "yes" | "no", amount: string) => (
     <div key={key} className={key === "yes" ? "cp-side-yes" : "cp-side-no"}>
-      <small>{key.toUpperCase()}</small>
+      <small>{names[key]}</small>
       <strong className="num">{odds ? `${odds[key]}%` : "–"}</strong>
-      <span>{POT.onSide(amount, key.toUpperCase(), f.money)}</span>
+      <span>{POT.onSide(amount, names[key], f.money)}</span>
     </div>
   );
   const opened = `${
@@ -145,6 +148,7 @@ export function ClosedCampaignPage(props: {
           no={Number(item.pool_no)}
           prize={Number(item.prize_lamports)}
           sponsor={Number(item.sponsor_prize_lamports)}
+          names={names}
         />
         {f.prize ? <p className="cp-prize">{POT.prize(f.prize, f.money)}</p> : null}
         {f.sponsor ? <p className="cp-prize">{SPONSOR.added(f.sponsor, f.money)}</p> : null}

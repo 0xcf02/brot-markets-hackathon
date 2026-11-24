@@ -27,6 +27,7 @@ import { actKey } from "@/features/act/sign-check";
 import { refusalWords, sponsorAct } from "@/features/act/site-act";
 import { chance } from "@/features/entry/estimate";
 import { Button } from "@/components/ui/button";
+import { useAnswerNames } from "@/features/cake/answer-names";
 import { LISTS, SEEDED, SPONSOR } from "./copy-v5";
 import { ListFailed } from "./list-failed";
 import type { PageData } from "./load";
@@ -46,6 +47,7 @@ export function SponsorPanel(props: {
   const sponsors = readyList(read.state);
   const c = data.campaign;
   const [text, setText] = useState("");
+  const names = useAnswerNames();
   const wallets = new Set((sponsors ?? []).map((s) => String(s.sponsor)));
   const price = useSolUsd(data.chain, data.config, props.wallet === c.creator);
   const room = prizeWindowOf({
@@ -68,6 +70,7 @@ export function SponsorPanel(props: {
       potSol: figure(c.poolYes + c.poolNo + c.prizeLamports + c.sponsorPrizeLamports, money),
       unit: money,
       yesPct: odds?.yes ?? null,
+      answers: names,
       sponsors: third.map((s) => ({ who: shortAddress(s.sponsor), usd: s.usd })),
       url: pageUrl(),
     });

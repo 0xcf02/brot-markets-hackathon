@@ -17,7 +17,6 @@ import { fromRefusal } from "./failures";
 import { SidesTinted } from "./sides-tinted";
 import { useSideName } from "@/features/cake/answer-names";
 
-
 export function EstimateBlock({
   estimate,
   side,

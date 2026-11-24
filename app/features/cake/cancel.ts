@@ -4,37 +4,24 @@
  *          says that resolving returns the opening fee and cancelling does not. A creator's cancel records
  *          `CreatorCancelled`, an outside cause that keeps the fee (`creator_cancel_campaign`); a house-failure void
  *          returns it (P-1: every kind 19 campaign holds byte 1).
- * Version: 0.1.0
+ * Version: 0.1.1 (the fix round: a lapsed record window, through the SDK's mirror of `judge`)
  * Sprint:  47 (lane qw: the Cake and kind 19)
  *
- * "Would void" is what the Cake already shows [PROP]: a Cake voided with its reason, or a Cake still open whose records
- * carry a mark `cake_resolve` voids on (a stale price record, `StaleFeed`; a changed exponent, `ExponentChanged`). A
- * record still to be missed (`MissedWindow` once its window lapses) is not foreseen: the line shows once it is.
+ * "Would void" is what `cake_resolve` would record now (the SDK's `cakeVoidNow`, a mirror of outcome.rs `judge`): a
+ * Cake voided with its reason; on one still open, the 30-day backstop, a stale price record (`StaleFeed`), a changed
+ * exponent (`ExponentChanged`), or a record whose window has lapsed (`MissedWindow`, the fix round's item 8).
  */
-import {
-  CakeState,
-  cakeMarks,
-  campaignVoidClass,
-  ReaderKind,
-  VoidReason,
-  type Cake,
-  type Campaign,
-} from "@brot/sdk/read";
-
-/** The void the Cake gives its campaign if it is resolved now, or `null` when it gives none it can tell yet. */
-export function cakeVoidNow(cake: Pick<Cake, "state" | "voidReason" | "reserved">): VoidReason | null {
-  if (cake.state === CakeState.Void) return cake.voidReason;
-  if (cake.state !== CakeState.Open) return null;
-  const marks = cakeMarks(cake);
-  if (marks.stale !== 0) return VoidReason.StaleFeed;
-  if (marks.exponentChanged !== 0) return VoidReason.ExponentChanged;
-  return null;
-}
+import { cakeVoidNow, campaignVoidClass, ReaderKind, type Cake, type Campaign } from "@brot/sdk/read";
 
 /** Whether a kind 19 campaign's cancel would keep a fee its resolution returns (the line's condition). */
-export function cancelKeepsReturnedFee(campaign: Pick<Campaign, "kind" | "reserved">, cake: Cake | null): boolean {
+export function cancelKeepsReturnedFee(
+  campaign: Pick<Campaign, "kind" | "reserved">,
+  cake: Cake | null,
+  /** The chain's time: a record window lapsed by now is a void already certain (item 8); without it, marks only. */
+  chain?: { unixTimestamp: bigint; epoch: bigint },
+): boolean {
   if (campaign.kind !== ReaderKind.CakeAnswer || cake === null) return false;
-  const reason = cakeVoidNow(cake);
+  const reason = chain ? cakeVoidNow(cake, chain.unixTimestamp, chain.epoch) : cakeVoidNow(cake, 0n, 0n);
   if (reason === null) return false;
   return campaignVoidClass({ kind: campaign.kind, voidReason: reason, reserved: campaign.reserved }) === "HouseFailure";
 }

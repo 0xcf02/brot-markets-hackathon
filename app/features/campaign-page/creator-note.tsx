@@ -18,9 +18,12 @@ import { figure, type Money } from "@/features/usdc/money";
 import { CREATOR_NOTICE, creatorHasEntry } from "./copy";
 import type { KindName } from "./proof";
 
-export function CreatorNote({ kind, entry, money }: { kind: KindName; entry: Entry | null; money: Money }) {
+export function CreatorNote(props: { kind: KindName; entry: Entry | null; money: Money; demo?: boolean }) {
+  const { kind, entry, money } = props;
   const sideName = useSideName();
   if (kind === "price" || kind === "close" || kind === "clock") return null;
+  // Sprint 47's fix round (coordinator L1): a house demonstration's opener cannot join it, so no creator lead.
+  if (props.demo) return null;
   const sides = entry
     ? [
         entry.amountYes > 0n && `${sideName("yes")} ${figure(entry.amountYes, money)} ${money}`,

@@ -58,6 +58,7 @@ export function PotPanel({ data }: { data: PageData }) {
         no={Number(c.poolNo)}
         prize={Number(c.prizeLamports)}
         sponsor={Number(c.sponsorPrizeLamports)}
+        names={{ yes: sideName("yes"), no: sideName("no") }}
       />
       <p className="cp-prize">
         {c.prizeLamports > 0n ? <span className="cp-swatch" aria-hidden="true" /> : null}

@@ -46,7 +46,8 @@ export const REPORT = {
  */
 export const VOID_REASON: Record<VoidReason, string | null> = {
   [VoidReason.None]: "No reason recorded.",
-  [VoidReason.MissedWindow]: "Brot's service missed the moment the program had to read the account.",
+  // [ORCH 2026-11-24, decision 30] What happens, with no cause named.
+  [VoidReason.MissedWindow]: "The account was not read at the moment the program had to read it.",
   [VoidReason.UnreadableAccount]: "The account this campaign reads could no longer be read.",
   [VoidReason.StaleFeed]:
     "The price feed stopped updating before the deadline, so the result can't be proven either way. Every entry is refunded rather than the campaign resolving NO.",

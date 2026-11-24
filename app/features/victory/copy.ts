@@ -56,11 +56,11 @@ export const SHARE = {
 
 /** The X post: it follows the chips, so nothing hidden on the image is in the text. */
 export function postText(
-  card: { net: string; multiple: string; question: string; outcome: string },
+  card: { net: string; multiple: string; question: string; outcome: string; outcomeWord?: string },
   show: Show,
   url: string,
 ): string {
   const amount = show.amount ? ` (${card.net})` : "";
-  const on = show.question ? ` on “${card.question}” ${card.outcome}` : "";
+  const on = show.question ? ` on “${card.question}” ${card.outcomeWord ?? card.outcome}` : "";
   return `Called it on Brot Markets — ${card.multiple} my entry${amount}${on}.\nSettled by the chain, not by an opinion.\n${url}`;
 }

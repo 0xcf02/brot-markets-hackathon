@@ -43,7 +43,7 @@ export const AVERAGE_BOUGHT =
 /** The graduation kind's risk, said on every page that states its rule (the Meteora plan, M-6). */
 export const BOUGHT = "YES can be bought by anyone who pays the rest of the curve.";
 const EPOCH =
-  "Entries close when that epoch starts, or earlier on the campaign's schedule. If Brot's service misses its reading, the campaign is voided and every entry refunded.";
+  "Entries close when that epoch starts, or earlier on the campaign's schedule. If its reading is not made in that epoch, the campaign is voided and every entry refunded.";
 
 /** The rule in plain words, from the kind's template (spec 3.5): names come only from the pinned lists (A-11). */
 export function ruleText(a: {

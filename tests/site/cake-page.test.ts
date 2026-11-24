@@ -3,7 +3,7 @@
  *          with the site's React on the server from a Cake and a campaign the binary opened in LiteSVM and the page's own
  *          loader read: the two answers by their names, never YES or NO (a duel's sides, F2's "Above" and "Below");
  *          the measured period "From the opening (date, time) to <date>" and the elapsed-time sentence; the Cake's
- *          line; a house demonstration's sentence; the manipulable sentence on question 55's pools and not on prices;
+ *          line; a house demonstration's sentence; no manipulable sentence on a price duel (the flag's sentence: ./cake-fixround.test.ts);
  *          its rules; its own void lines; the cancel line only when its Cake already shows a house-failure void; a
  *          card's names and question from its Cake; and no barred word. Needs the SBF build (the devnet one).
  *          Filter: `bun test tests/ -t "kind 19's pages"`.
@@ -15,9 +15,9 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { createSolanaRpc, type Address } from "@solana/kit";
 
-import { MANIPULABLE, ReaderKind, SITE_WORDS, VoidReason } from "@brot/sdk/read";
+import { formatUtc, MANIPULABLE, ReaderKind, SITE_WORDS, VoidReason } from "@brot/sdk/read";
 
-import { CAKE_COPY, CAKE_VOID } from "../../app/features/cake/copy";
+import { CAKE_COPY, CAKE_VOID, cakeCondition, cakeRule } from "../../app/features/cake/copy";
 import { cancelKeepsReturnedFee } from "../../app/features/cake/cancel";
 import { answerNamesOf, cakeOf, cakeSentence, elapsedLine, elapsedPercent } from "../../app/features/cake/view";
 import { voidReasonOf } from "../../app/features/campaign-page/copy-clock-stake";
@@ -28,7 +28,8 @@ import { readingOf } from "../../app/features/campaigns/readings";
 import * as P from "../brot/program";
 import { cakeRecordIx, minuteOf, openCake, proofsAt } from "../brot/questions-cake-flow";
 import { cakeWorld, Format, Source, type CakeAsk } from "../brot/questions-cake-kit";
-import { now, send } from "../brot/setup";
+import { join } from "../brot/flows";
+import { fundedWallet, now, send } from "../brot/setup";
 import type { UsdcWorld } from "../brot/usdc-support";
 import { startFakeChain, type FakeChain } from "./fake-chain";
 
@@ -36,7 +37,7 @@ const site = (path: string) => `${import.meta.dir}/../../app/${path}`;
 type Render = (component: unknown, props: Record<string, unknown>) => string;
 let render: Render;
 let wrap: (names: unknown, component: unknown, props: Record<string, unknown>) => string;
-let [CampaignHeader, StatePanel, Provider, CancelPanel]: any[] = [];
+let [CampaignHeader, StatePanel, Provider, CancelPanel, PayoutPanel]: any[] = [];
 let w: UsdcWorld;
 let chain: FakeChain;
 
@@ -49,6 +50,7 @@ beforeAll(async () => {
   CampaignHeader = (await import(site("features/campaign-page/campaign-header.tsx"))).CampaignHeader;
   StatePanel = (await import(site("features/campaign-page/state-panel.tsx"))).StatePanel;
   CancelPanel = (await import(site("features/campaign-page/cancel-panel.tsx"))).CancelPanel;
+  PayoutPanel = (await import(site("features/campaign-page/payout-panel.tsx"))).PayoutPanel;
   Provider = (await import(site("features/cake/answer-names.tsx"))).AnswerNamesProvider;
   w = await cakeWorld();
   chain = startFakeChain(w);
@@ -97,13 +99,20 @@ describe("kind 19's pages", () => {
     const p = await page(duel());
     expect(p.proof.kind).toBe("cake");
     expect(p.names).toEqual({ yes: "SOL", no: "ETH" });
-    expect(cakeSentence(p.cake)).toBe("SOL rises more than ETH, in %");
+    // Section 6.0: the catalogue's F3 template, its date the deadline's (the page adds the question mark).
+    expect(cakeSentence(p.cake)).toBe(
+      `Does SOL rise more than ETH, in %, from the opening to ${formatUtc(p.cake!.content.deadlineAt)}`,
+    );
     expect(p.head).toContain("From the opening (");
     expect(p.head).toContain(elapsedLine(0));
     expect(elapsedLine(37)).toBe("37% of the period has passed: joining now, you have seen part of it");
     expect(p.head).toContain(`${SITE_WORDS.cake.en} `);
-    expect(p.head).toContain("SOL or ETH, by the change from the opening to the deadline.");
-    expect(p.head).toContain(CAKE_COPY.ruleDuel("SOL", "ETH"));
+    const terms = { answers: p.names, source: "price" as const };
+    expect(cakeCondition(terms)).toBe(
+      "SOL if it rises more than ETH, in %, from the opening to the deadline; ETH otherwise, a tie included",
+    );
+    expect(p.head).toContain(cakeCondition(terms));
+    expect(p.head).toContain(cakeRule(terms));
     expect(p.head).toContain(CAKE_COPY.creator);
     expect(p.head).not.toContain(SITE_WORDS.houseDemo.en);
     expect(p.head).not.toContain(MANIPULABLE["anyone-with-money"].en);
@@ -156,8 +165,19 @@ describe("kind 19's pages", () => {
     const p = await page(duel());
     const card = { kind: "CakeAnswer", target: null } as never;
     const reading = readingOf(card, p.data.metric);
-    expect(reading?.cake).toEqual({ answers: { yes: "SOL", no: "ETH" }, sentence: "SOL rises more than ETH, in %" });
+    expect(reading?.cake).toMatchObject({ answers: { yes: "SOL", no: "ETH" }, sentence: cakeSentence(p.cake) });
     expect(reading?.ifReadNow).toBe(null);
     expect(readingOf(card, null)?.cake?.answers).toEqual(CAKE_COPY.neutral);
+  });
+
+  test("a baker's own entry line names the answer it backs (the fix round's item 1)", async () => {
+    const p = await page(duel());
+    const baker = await fundedWallet(w);
+    expect((await join(w, baker, p.o.campaign, { side: P.Side.Yes, amount: P.SOL })).ok).toBe(true);
+    const data = (await loadCampaignPage(createSolanaRpc(chain.url), p.o.id, baker.address))!;
+    const props = { data, wallet: baker.address, round: 0, onChange: () => {}, question: "q" };
+    const panel = text(wrap(p.names, PayoutPanel, props));
+    expect(panel).toContain("SOL 1 SOL");
+    expect([panel.match(BARRED)?.[0] ?? null]).toEqual([null]);
   });
 });

@@ -131,7 +131,7 @@ export const KIND_OF: Record<ReaderKind, KindName | QuestionKindName> = {
   [ReaderKind.CakeAnswer]: "cake",
 };
 
-/** The site's name for `kind`; throws for a byte no reader has, or a kind 11 to 19 the site does not render yet. */
+/** The site's name for `kind`; throws for a byte no reader has, or a kind 11 to 18 the site does not render yet. */
 export function kindOf(kind: ReaderKind): KindName {
   const name = KIND_OF[kind] as KindName | QuestionKindName | undefined;
   if (name === undefined || isQuestionKindName(name))

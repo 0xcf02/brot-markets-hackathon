@@ -103,13 +103,16 @@ describe("fee truth: the pages say what the program does", () => {
     const old =
       /whatever the cause|whenever nobody enters|never on a campaign with no entry|even when Brot's service caused a void|unless nobody had entered/i;
     expect(matching(old)).toEqual([]);
-    expect(NO_ENTRY_RULE).toContain("the opening fee comes back too only on the voids that return it");
+    expect(NO_ENTRY_RULE).toContain("the opening fee comes back too on the voids the fees page lists");
     expect(MONEY.feeNote).toContain("whether or not anyone entered");
     expect(TEAM_REASON.TeamHouseFailure).toBe("The opening fee goes back to whoever opened it.");
   });
 
   test("Sprint 47, the no-cause rule [FD 2026-11-24]: no copy module names Brot as a void's cause", () => {
     expect(matching(/Brot's fault|the cause was Brot's|caused by Brot/i)).toEqual([]);
+    // [ORCH 2026-11-24, decision 30] Nor "Brot's service" in a void line, outside the fees page Ronaldo approved.
+    const service = matching(/Brot's service (missed|misses)/i).filter((hit) => !hit.startsWith("app/features/fees/"));
+    expect(service).toEqual([]);
   });
 
   test("the entry panel and the campaign header say a house campaign's share is Brot's, never a creator's", () => {

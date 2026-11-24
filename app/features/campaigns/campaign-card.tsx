@@ -137,6 +137,7 @@ export function CampaignCard(props: {
         no={Number(card.noLamports)}
         prize={Number(card.prizeLamports)}
         sponsor={Number(card.sponsorLamports ?? 0n)}
+        names={names}
       />
       {open ? <Sides card={card} names={names} /> : <Status card={card} />}
       {card.kind !== "PriceTouch" && card.kind !== "ClockAtLeast" && !cake ? (

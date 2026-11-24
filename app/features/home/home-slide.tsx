@@ -24,6 +24,7 @@ import { short } from "@/features/usdc/money";
 import { HomeEntries } from "./home-entries";
 import { HomeLive } from "./home-live";
 import { HomeProof } from "./home-proof";
+import { kindAnswers, YES_NO, type AnswerNames } from "@/features/cake/view";
 
 type Props = {
   card: Card;
@@ -37,12 +38,12 @@ type Props = {
 
 /** What sits under each side's button (inside it, on the phone's slide): what 1 SOL returns now, or the one-sided
  * refund and "be first". */
-export function sides(card: Card): { yes: string; no: string } {
+export function sides(card: Card, names: AnswerNames = YES_NO): { yes: string; no: string } {
   const { yesLamports: y, noLamports: n } = card;
   if (y === 0n && n === 0n) return { yes: "", no: "" };
   const est = (bps: bigint | null) => (bps === null ? "" : PANEL.perOne(perOne(bps)));
-  if (n === 0n) return { yes: "refund if NO stays empty", no: "be first" };
-  if (y === 0n) return { yes: "be first", no: "refund if YES stays empty" };
+  if (n === 0n) return { yes: `refund if ${names.no} stays empty`, no: "be first" };
+  if (y === 0n) return { yes: "be first", no: `refund if ${names.yes} stays empty` };
   return { yes: est(card.estYesBps), no: est(card.estNoBps) };
 }
 
@@ -50,12 +51,13 @@ export function HomeSlide({ card, index, total, active, now, reading }: Props) {
   const priced = ["price", "close"].includes(kindName(card));
   const yes = card.yesShare === null ? null : Math.round(card.yesShare * 100);
   const lone = (card.yesLamports === 0n) !== (card.noLamports === 0n);
-  const s = sides(card);
+  const names = kindAnswers(card.kind, reading?.cake);
+  const s = sides(card, names);
   const empty = yes === null;
   // As in the entry panel: the button holds only its side, and what 1 SOL returns sits under it; one link takes both.
   const side = (key: "yes" | "no", sub: string) => (
     <Link className="side-cell" href={`/c/${card.id}?side=${key}`}>
-      <span className={`side-btn ${key}`}>{key.toUpperCase()}</span>
+      <span className={`side-btn ${key}`}>{names[key]}</span>
       {sub ? <span className="side-est">{sub}</span> : null}
     </Link>
   );
@@ -77,12 +79,12 @@ export function HomeSlide({ card, index, total, active, now, reading }: Props) {
         ) : (
           <div className="home-chance">
             <span className="y">
-              <small>YES</small>
+              <small>{names.yes}</small>
               <strong className="num">{yes}%</strong>
             </span>
             {lone ? <span className="chip">One-sided so far</span> : null}
             <span className="n">
-              <small>NO</small>
+              <small>{names.no}</small>
               <strong className="num">{100 - (yes ?? 0)}%</strong>
             </span>
           </div>
@@ -93,14 +95,15 @@ export function HomeSlide({ card, index, total, active, now, reading }: Props) {
             no={Number(card.noLamports)}
             prize={Number(card.prizeLamports)}
             sponsor={Number(card.sponsorLamports ?? 0n)}
+            names={names}
           />
           {empty ? null : (
             <div className="split-legend">
               <span className="y">
-                YES <b>{yes}%</b> · {short(card.yesLamports, card.money)}
+                {names.yes} <b>{yes}%</b> · {short(card.yesLamports, card.money)}
               </span>
               <span className="n">
-                NO <b>{100 - (yes ?? 0)}%</b> · {short(card.noLamports, card.money)}
+                {names.no} <b>{100 - (yes ?? 0)}%</b> · {short(card.noLamports, card.money)}
               </span>
             </div>
           )}

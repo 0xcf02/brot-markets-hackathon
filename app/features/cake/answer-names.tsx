@@ -10,6 +10,8 @@
 
 import { createContext, useContext } from "react";
 
+import { SITE_WORDS } from "@brot/sdk/read";
+
 import { YES_NO, type AnswerNames } from "./view";
 
 const Names = createContext<AnswerNames>(YES_NO);
@@ -24,6 +26,12 @@ export const useAnswerNames = (): AnswerNames => useContext(Names);
 export function useResultWord(): (result: string) => string {
   const names = useContext(Names);
   return (result) => (result === "YES" ? names.yes : result === "NO" ? names.no : result);
+}
+
+/** A side button's word: YES or NO, or on kind 19 section 14's "Join <answer>" ("Join SOL"). */
+export function useJoinLabel(): (side: "yes" | "no") => string {
+  const names = useContext(Names);
+  return (side) => (names === YES_NO ? names[side] : SITE_WORDS.join.en.replace("<answer>", names[side]));
 }
 
 /** A side's name ("yes" or "no") under the nearest provider. */

@@ -85,7 +85,8 @@ export function Receipt({ state, onClose }: { state: Done; onClose: () => void }
         </p>
       ) : (
         <p className="m-0 text-muted">
-          {DONE.landedNoSignature} {DONE.holdsNow(sol4(state.sides.yes), sol4(state.sides.no), { yes: sideName("yes"), no: sideName("no") })}
+          {DONE.landedNoSignature}{" "}
+          {DONE.holdsNow(sol4(state.sides.yes), sol4(state.sides.no), { yes: sideName("yes"), no: sideName("no") })}
         </p>
       )}
       <p className="m-0 text-xs text-muted">{DONE.paidOut}</p>

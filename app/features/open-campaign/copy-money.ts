@@ -44,7 +44,7 @@ export const MONEY = {
 
 /** Before paying (Sprint 12's copy review; TP §3.4.10 "A campaign with no entries"): said next to the price. */
 export const NO_ENTRY_RULE =
-  "If the campaign ends with no entry at all, the prize comes back to you; the opening fee comes back too only on the voids that return it, which the fees page lists.";
+  "If the campaign ends with no entry at all, the prize comes back to you; the opening fee comes back too on the voids the fees page lists.";
 /** The opening is a commitment: there is no early exit for a prize either (P1 §3.10). */
 export const NO_TAKE_BACK = "The opening can't be taken back: the prize stays in the pot until the campaign ends.";
 /** The legal review (M1): the box's own devnet line, said where the price is, and in the sheet before signing. */

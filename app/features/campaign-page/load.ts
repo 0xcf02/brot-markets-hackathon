@@ -33,6 +33,7 @@ import {
 } from "@brot/sdk/read";
 
 import { eventsIn } from "../my-entries/events-in";
+import { cakeOf } from "@/features/cake/view";
 
 export type PageData = {
   address: Address;
@@ -125,7 +126,8 @@ export async function loadCampaignPage(rpc: SolanaRpc, id: bigint, wallet: strin
     metric,
     mine: mineAt ? entryOf(mineRaw) : null,
     creatorEntry: entryOf(creatorRaw),
-    view: publicState(campaign, chain, { outcomeKnowable: knowable === true }),
+    // Sprint 47's fix round (red team L3): kind 19's lock is its Cake's, so the state says why entries closed.
+    view: publicState(campaign, chain, { outcomeKnowable: knowable === true, cake: cakeOf(campaign, metric) ?? undefined }),
     knowable,
     readProblem,
   };
