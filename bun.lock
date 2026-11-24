@@ -83,13 +83,6 @@
         "@electric-sql/pglite": "0.5.8",
       },
     },
-    "services/checkin-mirror": {
-      "name": "@brot/checkin-mirror",
-      "version": "0.1.0",
-      "dependencies": {
-        "@solana/kit": "~8.4.0",
-      },
-    },
     "services/discord-bot": {
       "name": "@brot/discord-bot",
       "version": "0.4.0",
@@ -209,8 +202,6 @@
     "@brot/api": ["@brot/api@workspace:services/api"],
 
     "@brot/brioche": ["@brot/brioche@workspace:services/brioche"],
-
-    "@brot/checkin-mirror": ["@brot/checkin-mirror@workspace:services/checkin-mirror"],
 
     "@brot/discord-bot": ["@brot/discord-bot@workspace:services/discord-bot"],
 
