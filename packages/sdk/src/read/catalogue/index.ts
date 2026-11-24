@@ -5,9 +5,10 @@
  *          documents, which stay the source of truth: this file follows them). With the SDK's `read` entry point, so the
  *          site, the app, the services and the scripts read one copy (A-6), checked against the per-cluster list.
  *          Later sprints add each D and H row of the new formats as its sprint opens it: Sprint 46 the three of kinds 9
- *          and 10 (50, 51 and 52, ./rows-clock-stake.ts).
- * Version: 0.1.1 (Sprint 46: rows 50 to 52)
- * Sprint:  44 (lane qw); 46
+ *          and 10 (50, 51 and 52, ./rows-clock-stake.ts); Sprint 47 the three of kind 19 (53, 54 and 55,
+ *          ./rows-cake.ts), 54 not offered on devnet [FD 2026-11-24].
+ * Version: 0.1.2 (Sprint 47: rows 53 to 55; 0.1.1, Sprint 46: rows 50 to 52)
+ * Sprint:  44 (lane qw); 46; 47
  *
  * Nothing here is shown on a page yet: every new kind, format and word stays hidden while its switch is off. Every
  * Portuguese text, every template but the site's own English and every example after the first is a proposal [PROP]
@@ -16,6 +17,7 @@
 import type { ReaderKind } from "../../idl/generated/types";
 import { clusterReadsKind } from "../clusters";
 import { BLOCKED_ROWS } from "./rows-blocked";
+import { CAKE_ROWS } from "./rows-cake";
 import { CLOCK_STAKE_ROWS } from "./rows-clock-stake";
 import { MORE_BLOCKED_ROWS } from "./rows-blocked-more";
 import { LEDGER_ROWS } from "./rows-ledger";
@@ -35,6 +37,7 @@ export const CATALOGUE: readonly CatalogueRow[] = [
   ...PRICE_ROWS,
   ...OTHER_OPEN_ROWS,
   ...CLOCK_STAKE_ROWS,
+  ...CAKE_ROWS,
   ...MAINNET_ROWS,
   ...LEDGER_ROWS,
   ...BLOCKED_ROWS,

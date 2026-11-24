@@ -2,9 +2,9 @@
  * Purpose: what a campaign reads, in words, for the summary of an opening and of anything that names a campaign the
  *          screen read: each kind's question from its bytes, a price target scaled by the feed's exponent when it is
  *          known, Sprint 43's pool-price target in its own Q32.32 units. Moved out of ./summary-brot.ts.
- * Version: 0.0.4 (Sprint 46: kinds 9 and 10's words, a Clock target by its sysvar, a share in bps; 0.0.3, Sprint 44:
+ * Version: 0.0.5 (Sprint 47: kind 19, its Cake; 0.0.4, Sprint 46: kinds 9 and 10's words, a Clock target by its sysvar, a share in bps; 0.0.3, Sprint 44:
  *          kind 6 worded as retired; 0.0.2, catalogue V3: the closing-price kind's words; 0.0.1, Sprint 43: moved here)
- * Sprint:  05 (SDK); the sixth kind; the check-in mirror; 43 (the pool-price kind); 44; 46
+ * Sprint:  05 (SDK); the sixth kind; the check-in mirror; 43 (the pool-price kind); 44; 46; 47
  */
 import { bytesToHex, type Bytes } from "../read/bytes";
 import { sysvarAt } from "../read/chain/clock";
@@ -35,6 +35,10 @@ export function what(t: Target, metric: string, exponent: number | undefined): s
     const on = sysvarAt(metric);
     const what = on === "Clock" ? `slot ${t.target}` : on === "EpochSchedule" ? `the start of epoch ${t.target}` : null;
     if (what) return `ClockAtLeast: YES if the cluster's Clock reaches ${what} by the deadline (${metric})`;
+  }
+  // Sprint 47: kind 19 reads its Cake, created just before in the same transaction (./summary-cake.ts says what).
+  if (t.kind === ReaderKind.CakeAnswer) {
+    return `CakeAnswer of Cake ${metric}: two answers, the first if the Cake resolves for it, else the second; the Cake's own creation says what it reads`;
   }
   if (t.kind === ReaderKind.StakeShareAtLeast) {
     return `StakeShareAtLeast of vote account ${metric}: YES if its share of the cluster's stake in epoch ${t.epoch} is at least ${t.target} bps`;

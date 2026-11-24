@@ -73,3 +73,5 @@ export * from "./chain/vote-share";
 export * from "./formats";
 export * from "./knowable-questions";
 export * from "./validate/kinds-questions";
+// Sprint 47: kind 19's Cake, as the program reads it (its lock, its result, its marks, a demonstration's operators).
+export * from "./cake";

@@ -2,9 +2,9 @@
  * Purpose: `recheck(campaign, rpcUrl)` (BR-23, "Anyone can re-check. Same account, same answer"): through
  *          any RPC the caller chooses, read the campaign, then the very account and field the program read
  *          to resolve it, and return that value beside the value the program recorded (`observed_value`).
- * Version: 0.2.1 (Sprint 46: kinds 9 and 10 named, nothing compared; 0.2.0, Sprint 16, the review's F2: the event
+ * Version: 0.2.2 (Sprint 47: kind 19, its Cake's winners; 0.2.1, Sprint 46: kinds 9 and 10 named, nothing compared; 0.2.0, Sprint 16, the review's F2: the event
  *          search moved to resolved-event.ts; an incomplete search or an event of another publish time is never compared)
- * Sprint:  05 (SDK); 16 (lane L16P, the keeper lane's note; the red-team review's F2); 46
+ * Sprint:  05 (SDK); 16 (lane L16P, the keeper lane's note; the red-team review's F2); 46; 47
  *
  * What a later read can show depends on the kind (TP 3.4.6, 3.4.8): a burn only lowers a revoked mint's
  * supply and locked liquidity only grows, so a later read may move past the recorded value with the
@@ -26,6 +26,7 @@
 import { address, type Address } from "@solana/kit";
 
 import { decodeCampaign, decodePoolWindow, type Campaign } from "./accounts";
+import { cakeDecision, viewCake } from "./cake";
 import { poolMedian, windowStateOf } from "./chain/pool-window";
 import { poolWindowAddress } from "./pdas";
 import { bytesToHex } from "./bytes";
@@ -61,6 +62,9 @@ const STALE =
 
 const result = (c: Campaign, at: Address, chain: ChainTime) =>
   ({ campaign: at, kind: c.kind, outcome: c.outcome, recorded: c.observedValue, asOf: chain }) as const;
+
+/** Sprint 47: a kind 19 campaign's Cake is released once the campaign closes, or is not resolved yet. */
+const CAKE_GONE = "the Cake is released (its campaign closed) or not resolved: its result is in its CakeResolved event";
 
 /** Sprint 43: a pool-price campaign's window account is closed once the campaign is settled. */
 const CLOSED_WINDOW = "the window account is closed (after settlement): the median is in the CampaignResolved event";
@@ -168,6 +172,13 @@ export async function recheck(campaign: Address | string, rpcUrl: string, search
     }
     case ReaderKind.StakeShareAtLeast:
       return compare(null, "share (bps)", "both stakes are read by syscall in the measured epoch only");
+    // Sprint 47: kind 19 records its Cake's winning answers (bit 0 the first, bit 1 the second), never a measured
+    // value; the Cake keeps its records and result until it is released after the campaign closes.
+    case ReaderKind.CakeAnswer: {
+      const cake = read ? attempt(() => cakeDecision(viewCake(read))) : null;
+      if (!cake?.decided) return compare(null, "winners", CAKE_GONE);
+      return compare(cake.observed, "winners", "the Cake's winning answers, one bit each: no measured value");
+    }
     default:
       return compare(null, "epoch stake", "the epoch stake is read by syscall in the measured epoch only");
   }

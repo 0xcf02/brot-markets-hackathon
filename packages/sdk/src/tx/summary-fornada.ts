@@ -3,8 +3,9 @@
  *          V1): the accounts each takes after its listed ones (the legs, the next Fornada of a rollover), checked in
  *          their shape, and each said in words from its bytes; a ticket names its picks, its stake (what leaves the
  *          baker's wallet) and the Fornada's vault it moves into.
- * Version: 0.1.1 (the review round: a creation's legs as pairs; the close's admin route)
- * Sprint:  30 (the Fornada)
+ * Version: 0.1.2 (Sprint 47: the Cake's four and a kind 19 re-read's proofs routed to ./summary-cake.ts; 0.1.1, the
+ *          review round: a creation's legs as pairs; the close's admin route)
+ * Sprint:  30 (the Fornada); 47
  *
  * The other instructions go on to ./summary-usdc.ts (their extra accounts) and ./summary-other.ts (their words), so
  * ./summary-brot.ts calls this module for both. A leg is never trusted by its address alone: the program loads each
@@ -16,6 +17,7 @@ import { BrotMarketsInstruction as B } from "../idl/generated/programs";
 import type { Campaign } from "../read/accounts";
 import { Side } from "../read/constants";
 import { formatSol } from "../read/format";
+import { cakeExtras, CAKE_INSTRUCTIONS, describeCake, rereadProofsText } from "./summary-cake";
 import { describeOther, otherLamports } from "./summary-other";
 import { extrasProblem } from "./summary-usdc";
 
@@ -25,6 +27,7 @@ type Ctx = {
   campaigns?: ReadonlyMap<string, Campaign>;
   contestsOpenedEarlier?: ReadonlySet<string>;
   linkRent?: bigint;
+  cluster?: "devnet" | "mainnet";
 };
 
 const all = (extra: readonly Meta[], role: AccountRole) => extra.every((m) => m.role === role);
@@ -64,16 +67,21 @@ function fornadaExtras(type: B, extra: readonly Meta[]): string | null | undefin
   }
 }
 
-/** The extra accounts' problem for any instruction: the Fornada's here, the others' in ./summary-usdc.ts. */
+/**
+ * The extra accounts' problem for any instruction: the Fornada's here, the Cake's and a kind 19 re-read's in
+ * ./summary-cake.ts (Sprint 47), the others' in ./summary-usdc.ts.
+ */
 export function extrasOf(
   type: B,
   d: Record<string, any>,
   a: Slots,
   extra: readonly Meta[],
-  ctx: { campaigns?: ReadonlyMap<string, Campaign> },
+  ctx: { campaigns?: ReadonlyMap<string, Campaign>; cluster?: "devnet" | "mainnet" },
 ): string | null {
   const fornada = fornadaExtras(type, extra);
-  return fornada !== undefined ? fornada : extrasProblem(type, d, a, extra, ctx);
+  if (fornada !== undefined) return fornada;
+  const cake = cakeExtras(type, d, a, extra, ctx);
+  return cake !== undefined ? cake : extrasProblem(type, d, a, extra, ctx);
 }
 
 const pickText = (pick: number) => (pick === Side.Yes ? "YES" : pick === Side.No ? "NO" : `byte ${pick}`);
@@ -132,6 +140,9 @@ export function describeRest(
   ix: Instruction,
   listed: number,
 ): { text: string; lamports: bigint } {
-  if (FORNADA.includes(type)) return describeFornada(type, a, d, (ix.accounts ?? []).slice(listed));
-  return { text: describeOther(type, a, d, ctx), lamports: otherLamports(type, ctx) };
+  const extra = (ix.accounts ?? []).slice(listed);
+  if (FORNADA.includes(type)) return describeFornada(type, a, d, extra);
+  if (CAKE_INSTRUCTIONS.includes(type)) return describeCake(type, a, d, extra, ctx);
+  const proofs = type === B.RereadCampaign ? rereadProofsText(extra) : "";
+  return { text: describeOther(type, a, d, ctx) + proofs, lamports: otherLamports(type, ctx) };
 }

@@ -4,9 +4,10 @@
  *          sponsored account, the supply at the target, the locked liquidity at the target, the measured
  *          epoch started, a DBC curve completed) and the proximity buffer of a price campaign. Mirrors
  *          programs/brot-markets/src/readers/*.rs `outcome_knowable` and instructions/entries/join_rules.rs.
- * Version: 0.1.3 (Sprint 46: kinds 9 and 10, ./knowable-questions.ts; 0.1.2, Sprint 44: kind 6, retired, and kinds
- *          11 to 19, not built, refused as the program refuses them; 0.1.1: the sixth kind's lock)
- * Sprint:  05 (SDK); 44; 46
+ * Version: 0.1.4 (Sprint 47: kind 19, its Cake's lock, ./cake.ts; 0.1.3, Sprint 46: kinds 9 and 10,
+ *          ./knowable-questions.ts; 0.1.2, Sprint 44: kind 6, retired, and kinds 11 to 19, not built, refused as the
+ *          program refuses them; 0.1.1: the sixth kind's lock)
+ * Sprint:  05 (SDK); 44; 46; 47
  *
  * An unreadable metric account is a refusal with the reader's error, as at the join. Kind 9's epoch target counts on
  * the cluster's schedule: `epochSchedule` is the EpochSchedule sysvar the program reads, and left out it is read from
@@ -14,6 +15,7 @@
  */
 import type { EpochSchedule } from "./chain/epoch";
 import { readCpmmPool, swapsEnabled } from "./chain/pool-price";
+import { cakeLocked, viewCake } from "./cake";
 import { clockLocked } from "./knowable-questions";
 import { refuse } from "./errors";
 import { Direction, PRICE_RULES, ReaderKind } from "./constants";
@@ -71,12 +73,15 @@ export function outcomeKnowable(
       return clockLocked(campaign, metric, chain, epochSchedule);
     case ReaderKind.StakeShareAtLeast:
       return chain.epoch >= campaign.epoch;
-    // Sprint 44: kind 6 is retired (spec section 7.10) and kinds 11 to 19 have no reader yet: the program's join lock
+    // Sprint 47: kind 19 reads its Cake (cake_answer.rs `outcome_knowable`): no longer open, or a pool's epoch lock.
+    case ReaderKind.CakeAnswer:
+      return cakeLocked(viewCake(metric), chain.epoch);
+    // Sprint 44: kind 6 is retired (spec section 7.10) and kinds 11 to 18 have no reader yet: the program's join lock
     // refuses them (`readers/mod.rs`, `readers/expansion.rs`), so every join of them is refused the same way.
     case ReaderKind.CheckinMirror:
       return refuse("ReaderKindNotOpen");
     default:
-      return refuse(campaign.kind >= 9 && campaign.kind <= 19 ? "ReaderKindNotOpen" : "BadAccountData");
+      return refuse(campaign.kind >= 9 && campaign.kind <= 18 ? "ReaderKindNotOpen" : "BadAccountData");
   }
 }
 

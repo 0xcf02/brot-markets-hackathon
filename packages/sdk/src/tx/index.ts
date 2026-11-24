@@ -23,6 +23,7 @@ export * from "./builders/prizes";
 export * from "./builders/review";
 export * from "./builders/sections";
 export * from "./builders/formats";
+export * from "./builders/cake";
 export * from "./builders/settlement";
 export * from "./builders/vouchers";
 export { ataAddress, buildOpenUsdcAccount, escrowSlots, type Usdc } from "./builders/token-tail";
