@@ -8,11 +8,11 @@
  * Version: 0.2.0 (Sprint 48's fix round: nothing read while hidden or frozen, the config shared, the public bits; 0.1.0)
  * Sprint:  48 (lane qw)
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { FetchedAccount } from "@brot/sdk/read";
 
 import { rpc } from "@/lib/rpc";
-import { useSharedConfig } from "../open-campaign/config-feed";
+import { sharedConfig, subscribeConfig } from "../open-campaign/config-feed";
 import { cakeReader, cakeReading } from "./poll";
 import { FIRST_DRAFT, questionOf, SHAPES, withShape, type CakeDraft } from "./question";
 import { cakeBoxOpen, cakeRefusal, readCakeChain, readPools, shapesOpen, type CakeChain } from "./reads";
@@ -20,7 +20,7 @@ import { cakeBoxOpen, cakeRefusal, readCakeChain, readPools, shapesOpen, type Ca
 const POOL_DEBOUNCE_MS = 400;
 
 export function useCakeWorld(wallet: string | null, frozen: boolean) {
-  const config = useSharedConfig();
+  const config = useSyncExternalStore(subscribeConfig, sharedConfig, () => null);
   const [chain, setChain] = useState<CakeChain | null>(null);
   const [tick, setTick] = useState(0);
   const [draft, setDraft] = useState<CakeDraft>(FIRST_DRAFT);
