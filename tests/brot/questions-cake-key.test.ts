@@ -5,7 +5,8 @@
  *          which programs/brot-markets/tests/cake_question_key.rs replays against `content.rs`. The SDK's `questionKey`
  *          has no kind 19 arm yet (lane qw's pass): its test replays this file when it has. Needs no binary.
  *          `BROT_WRITE_VECTORS=1` rewrites the file. Filter: `bun test tests/ -t "kind 19 question key"`.
- * Version: 0.1.0
+ * Version: 0.2.0 (Sprint 47's fix round: the deadline on the question grid; a pool Cake's key ignores its opening and
+ *          its deadline, amended PROP 2, ORCH 2026-11-24; the vectors rewritten)
  * Sprint:  47 (the Cake and kind 19)
  */
 import { describe, expect, test } from "bun:test";
@@ -17,7 +18,8 @@ import { cakeKeyOf, contentHashOf, Format, Source, type CakeAsk } from "./questi
 
 const FILE = "tests/vectors/cake-question-keys.json";
 const NOW = 1_800_000_123n;
-const DEADLINE = NOW + 604_800n;
+/** A week after `NOW`, on the question grid (300 s). */
+const DEADLINE = 1_800_604_800n;
 const POOL_A = address("TT3BWSFsMqkbJQ3YTCmmJjCysv2sqStxRgs3wKcuT4P");
 const POOL_B = address("azFVdHtAJN8BX3sbGAYkXvtdjdrT5U6rj9rovvUFos9");
 
@@ -102,5 +104,12 @@ describe("kind 19 question key", () => {
     const grid = NOW - (NOW % 300n);
     expect(hex(cakeKeyOf(ask, grid + 299n))).toBe(hex(cakeKeyOf(ask, grid)));
     expect(hex(cakeKeyOf(ask, grid + 300n))).not.toBe(hex(cakeKeyOf(ask, grid)));
+  });
+
+  test("a pool Cake is one question whatever its opening and its deadline inside E1", () => {
+    const pools = VECTORS[3]!.ask;
+    const key = hex(cakeKeyOf(pools, NOW));
+    expect(hex(cakeKeyOf({ ...pools, deadlineAt: DEADLINE + 3_600n }, NOW + 86_400n))).toBe(key);
+    expect(hex(cakeKeyOf({ ...pools, epochEnd: 1_220n }, NOW))).not.toBe(key);
   });
 });
