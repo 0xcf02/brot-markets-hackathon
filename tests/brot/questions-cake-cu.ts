@@ -1,10 +1,12 @@
 /**
  * Purpose: section 13's budgets for kind 19 and the Cake (QUESTION-FORMATS-SPEC 1.0.3): `resolve_campaign` of kind 19
  *          (40k CU), `reread_campaign` with four price proofs (320k CU, at most 1,232 bytes), `cake_record` with one
- *          Pyth proof (80k CU), `cake_resolve` (120k CU for ten subjects; this build's Cakes hold two prices or pools),
- *          and `cake_create`; each a world brought to the instruction to measure. scripts/measure-cu.ts prints them and
- *          ./questions-cake-cu.test.ts holds them under their lines, with the transactions' sizes.
- * Version: 0.1.0
+ *          Pyth proof (80k CU), `cake_record` with ten counters' line (150k CU) and `cake_resolve` (120k CU for ten
+ *          subjects), both also at this build's largest shape, seven pool sizes (`shape.rs`, decision 15), and
+ *          `cake_create` (`pot_open`'s 220k CU) on two prices and on seven pool sizes; each a world brought to the
+ *          instruction to measure. scripts/measure-cu.ts prints them and ./questions-cake-cu.test.ts holds them under
+ *          their lines, with the transactions' sizes.
+ * Version: 0.2.0 (Sprint 47's fix round: the largest shape, seven pool sizes, coordinator L-2)
  * Sprint:  47 (the Cake and kind 19)
  */
 import { AccountRole, type Address, type Instruction } from "@solana/kit";
@@ -15,7 +17,8 @@ import { buildRereadCampaign, buildResolveCampaign, buildTeamOpenContest } from 
 import { join, readCampaign } from "./flows";
 import * as P from "./program";
 import { cakeRecordIx, cakeResolveIx, minuteOf, openCake, proofsAt } from "./questions-cake-flow";
-import { cakeCreateIx, cakeWorld, Format, Source, type CakeAsk } from "./questions-cake-kit";
+import { cakeCreateIx, cakeWorld, Format, onGrid, Source, type CakeAsk } from "./questions-cake-kit";
+import { capturedTotals, clockInEpoch, E, morePools, POOL_A, poolWorld, setPool } from "./questions-cake-pools";
 import { tallyAll } from "./sealed-flows";
 import { expectOk, fundedWallet, now, send, setTime, type World } from "./setup";
 
@@ -25,9 +28,37 @@ export const CAKE_BUDGETS = {
   "reread_campaign (kind 19, four price proofs)": 320_000,
   "cake_record (one Pyth proof)": 80_000,
   "cake_record (two Pyth proofs)": 150_000,
+  "cake_record (seven pools)": 150_000,
   "cake_resolve (two price subjects)": 120_000,
+  "cake_resolve (seven pool sizes)": 120_000,
   "cake_create (two price subjects)": 220_000,
+  "cake_create (seven pool sizes)": 220_000,
 } as const;
+
+/** F2 on seven pool sizes, this build's largest shape, opened in E; its records made up to `upTo` (0, 1 or 2). */
+async function sevenPools(upTo: number) {
+  const { w, T, ask } = await poolWorld();
+  const pools = await morePools(w, 7, E);
+  const sizes = ask(
+    pools.map((p) => ({ source: Source.StakePoolSize, pool: p.at })),
+    { format: Format.OverUnder, line: 1n },
+  );
+  const o = await openCake(w, sizes);
+  expectOk(o.sent);
+  const at = pools.map((p) => p.at);
+  const { total, supply } = capturedTotals(POOL_A);
+  const epochOf = (epoch: bigint) => {
+    clockInEpoch(w, epoch, 10n, T);
+    for (const p of pools) setPool(w, p, epoch, total, supply);
+  };
+  epochOf(E + 1n);
+  if (upTo >= 1) expectOk(await send(w, [cakeRecordIx(o.cake, o.campaign, 0, 0x7f, at)]));
+  if (upTo >= 2) {
+    epochOf(E + 3n);
+    expectOk(await send(w, [cakeRecordIx(o.cake, o.campaign, 1, 0x7f, at)]));
+  }
+  return { w, o, at, sizes };
+}
 
 const E8 = 100_000_000n;
 const prices = (sol: bigint, eth: bigint): [string, bigint][] => [
@@ -44,7 +75,7 @@ async function duel() {
       { source: Source.PythPrice, group: 0, feed: "SOL" },
       { source: Source.PythPrice, group: 1, feed: "ETH" },
     ],
-    deadlineAt: t0 + 7n * P.DAY,
+    deadlineAt: onGrid(t0 + 7n * P.DAY),
   };
   return { w, t0, ask };
 }
@@ -92,13 +123,30 @@ export const CAKE_CU: Record<keyof typeof CAKE_BUDGETS, Make> = {
     const r = await recorded(1);
     return { w: r.w, ix: cakeRecordIx(r.o.cake, r.o.campaign, 1, 0b11, r.meas) };
   },
+  "cake_record (seven pools)": async () => {
+    const s = await sevenPools(0);
+    return { w: s.w, ix: cakeRecordIx(s.o.cake, s.o.campaign, 0, 0x7f, s.at) };
+  },
   "cake_resolve (two price subjects)": async () => {
     const r = await recorded(2);
     return { w: r.w, ix: cakeResolveIx(r.o.cake, r.o.campaign) };
   },
+  "cake_resolve (seven pool sizes)": async () => {
+    const s = await sevenPools(2);
+    return { w: s.w, ix: cakeResolveIx(s.o.cake, s.o.campaign) };
+  },
   "cake_create (two price subjects)": async () => {
     const d = await duel();
     return { w: d.w, ix: await cakeCreateIx(d.w.creator, await P.campaignPda(424_242n), d.ask) };
+  },
+  "cake_create (seven pool sizes)": async () => {
+    const { w, ask } = await poolWorld();
+    const pools = await morePools(w, 7, E);
+    const sizes = ask(
+      pools.map((p) => ({ source: Source.StakePoolSize, pool: p.at })),
+      { format: Format.OverUnder, line: 1n },
+    );
+    return { w, ix: await cakeCreateIx(w.creator, await P.campaignPda(424_243n), sizes) };
   },
 };
 

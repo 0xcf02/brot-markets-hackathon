@@ -4,7 +4,8 @@
  *          A case over the limit and not named fails; a named case that now fits fails, so its name comes off the
  *          list. Each counter subject costs 33 bytes (its key and its index), operators cost nothing (fixed-width
  *          arguments), and a level format's four live prices cost what four counters do.
- * Version: 0.1.2 (Sprint 47: kind 19's pair with the compact content; 0.1.1, Sprint 46: kinds 9 and 10)
+ * Version: 0.1.3 (Sprint 47's fix round: kind 19's closed list fits, an eighth pool does not; 0.1.2, Sprint 47: kind
+ *          19's pair with the compact content; 0.1.1, Sprint 46: kinds 9 and 10)
  * Sprint:  44 (the fix round; it replaces scripts/measure-tx-size.ts); 46; 47. Needs no binary. BROT_PRINT_SIZES=1
  *          prints the table the session log carries.
  */
@@ -41,7 +42,8 @@ const OVER_LIMIT: ReadonlyMap<string, string> = new Map([
   ...over("pot_open credit", "SOL", range(9)),
   ...over("pot_open credit", "USDC", range(6)),
   // Sprint 47: `cake_create`'s compact content (FD 2026-11-24) saves 248 bytes; what stays over is a wallet's USDC
-  // pair with 8 counters or more and the house's with 10, which no Cake of Sprint 47 opens (it reads no counter).
+  // pair with 8 accounts after `cake_create`'s slots or more and the house's with 10. A Cake of this build passes one
+  // there per stake pool, so its closed list stops pool sizes at 7 in all (`shape.rs`, decision 15): see below.
   ...over("kind 19 + user_open_campaign", "USDC", range(8)),
   ...over("kind 19 + user_open_with_credit", "USDC", range(8)),
   ...over("kind 19 + house_open_campaign", "USDC", range(10)),
@@ -95,6 +97,24 @@ describe("the opening transactions' sizes (section 8.2)", () => {
     expect(at("pot_open paid", "USDC") - at("pot_open paid", "SOL")).toBe(4 * 33);
     expect(at("kind 19 + user_open_campaign", "USDC") - at("kind 19 + user_open_campaign", "SOL")).toBe(4 * 33);
     expect(at("kind 19 + house_open_campaign", "USDC") - at("kind 19 + house_open_campaign", "SOL")).toBe(3 * 33);
+  });
+});
+
+/** `shape.rs`'s `POOL_SIZE_MAX`, the most pools a Cake of this build passes (ORCH 2026-11-24, decision 15). */
+const CAKE_POOLS_MAX = 7;
+
+describe("kind 19's closed list (Sprint 47's fix round, decision 15)", () => {
+  test("every kind 19 pair up to seven pools fits 1,232 bytes on every path; an eighth puts a wallet's USDC pair over", () => {
+    const pools = (m: Measured) => ("counters" in m.subjects ? m.subjects.counters : 4);
+    const pairs = measured.filter((m) => m.path.startsWith("kind 19") && "counters" in m.subjects);
+    const allowed = pairs.filter((m) => pools(m) <= CAKE_POOLS_MAX);
+    expect(allowed.filter((m) => m.bytes > LIMIT).map((m) => m.name)).toEqual([]);
+    expect(Math.max(...allowed.map((m) => m.bytes))).toBe(1_224);
+    const wallet = (m: Measured) => m.currency === "USDC" && !m.path.endsWith("house_open_campaign");
+    const past = pairs.filter((m) => pools(m) === CAKE_POOLS_MAX + 1 && wallet(m));
+    // Paid and credit, each with and without operators (fixed-width arguments: the same bytes).
+    expect(past.length).toBe(4);
+    expect(past.every((m) => m.bytes > LIMIT)).toBe(true);
   });
 });
 

@@ -3,23 +3,24 @@
  *          through the binary in LiteSVM: stage 1's `reread_campaign` re-proving the Cake's four price records (the
  *          proof slot and three extra proofs): the same proofs pay after stage 1's 24 hours, another price at a moment
  *          or too few proofs send it to stage 2, a proof of another feed refuses the re-read, and a Cake on stake pools
- *          goes to stage 2 at once; the team's relabel of a Pyth failure P-1 makes a house failure
- *          (`HouseFailureRelabel`, ORCH 2026-11-24); and `LateRule::of`'s kind 19 arm, which returns whole every join at
- *          or after the Cake's `info_at` and none when it is zero. Needs the SBF build (the devnet one). Filter:
+ *          goes to stage 2 at once, since an epoch's value read again later proves nothing; and `LateRule::of`'s kind 19
+ *          arm, which returns whole every join at or after the Cake's `info_at` and none when it is zero. The relabel
+ *          refusal: ./questions-cake-relabel.test.ts. Needs the SBF build (the devnet one). Filter:
  *          `bun test tests/ -t "kind 19 review"`.
- * Version: 0.1.0
+ * Version: 0.1.1 (Sprint 47's fix round: the pool Cake's stage 2, the relabel moved out, coordinator L-6(c))
  * Sprint:  47 (the Cake and kind 19)
  */
 import { describe, expect, test } from "bun:test";
 import { AccountRole, type Address, type Instruction } from "@solana/kit";
 
 import { ContestStage } from "@brot/sdk/read";
-import { buildRereadCampaign, buildResolveCampaign, buildTeamOpenContest, buildTeamVoidCampaign } from "@brot/sdk/tx";
+import { buildRereadCampaign, buildResolveCampaign, buildTeamOpenContest } from "@brot/sdk/tx";
 
 import { join, readCampaign } from "./flows";
 import * as P from "./program";
 import { cakeRecordIx, cakeResolveIx, later, minuteOf, openCake, proofsAt } from "./questions-cake-flow";
-import { cakeWorld, Format, Source, type CakeAsk } from "./questions-cake-kit";
+import { cakeWorld, Format, onGrid, Source, type CakeAsk, type Subject } from "./questions-cake-kit";
+import { capturedTotals, clockInEpoch, E, poolWorld, setPool } from "./questions-cake-pools";
 import { patchCake } from "./questions-cake-read";
 import { expectError, expectOk, fundedWallet, now, send, setTime } from "./setup";
 import { tallyAll } from "./sealed-flows";
@@ -27,7 +28,6 @@ import { tallyAll } from "./sealed-flows";
 const E8 = 100_000_000n;
 const SOL = "pyth-sol-usd-devnet";
 const ETH = "pyth-eth-usd-devnet";
-const NOTE = new Uint8Array(32).fill(47);
 
 /** A paid SOL-against-ETH duel with every price recorded (SOL +10%, ETH +5%), resolved YES, in review. */
 async function inReview() {
@@ -39,7 +39,7 @@ async function inReview() {
       { source: Source.PythPrice, group: 0, feed: "SOL" },
       { source: Source.PythPrice, group: 1, feed: "ETH" },
     ],
-    deadlineAt: t0 + 7n * P.DAY,
+    deadlineAt: onGrid(t0 + 7n * P.DAY),
   };
   const o = await openCake(w, ask);
   expectOk(o.sent);
@@ -108,40 +108,35 @@ describe("kind 19 review", () => {
     expect(readCampaign(t.w, t.o.campaign).contest_stage).toBe(ContestStage.Stage2);
   });
 
-  test("P-1: a team relabel of kind 19's StaleFeed void as an outside cause is HouseFailureRelabel; a house one passes", async () => {
-    for (const [reason, refused] of [
-      [P.VoidReason.TeamOutsideCause, true],
-      [P.VoidReason.TeamHouseFailure, false],
+  test("a Cake on stake pools goes to stage 2 at once: an epoch's value read again later proves nothing", async () => {
+    const { w, T, order, ask } = await poolWorld();
+    const subjects = order.map((p, group): Subject => ({ source: Source.StakePoolYield, group, pool: p.at }));
+    const o = await openCake(w, ask(subjects));
+    expectOk(o.sent);
+    for (const [epoch, what] of [
+      [E + 1n, 0],
+      [E + 3n, 1],
     ] as const) {
-      const w = await cakeWorld();
-      const t0 = now(w.client);
-      const ask: CakeAsk = {
-        format: Format.Duel,
-        subjects: [
-          { source: Source.PythPrice, group: 0, feed: "SOL" },
-          { source: Source.PythPrice, group: 1, feed: "ETH" },
-        ],
-        deadlineAt: t0 + 7n * P.DAY,
-      };
-      const o = await openCake(w, ask);
-      expectOk(o.sent);
-      const stale = await proofsAt(
-        w,
-        minuteOf(t0),
-        [
-          [SOL, 100n * E8],
-          [ETH, 3_000n * E8],
-        ],
-        90n,
+      clockInEpoch(w, epoch, 10n, T);
+      for (const p of order) setPool(w, p, epoch, capturedTotals(p).total, capturedTotals(p).supply);
+      expectOk(
+        await send(w, [
+          cakeRecordIx(
+            o.cake,
+            o.campaign,
+            what,
+            0b11,
+            order.map((p) => p.at),
+          ),
+        ]),
       );
-      expectOk(await send(w, [cakeRecordIx(o.cake, o.campaign, 0, 0b11, stale)]));
-      expectOk(await send(w, [cakeResolveIx(o.cake, o.campaign)]));
-      expectOk(await send(w, [buildResolveCampaign({ campaign: o.campaign, metricAccount: o.cake })]));
-      const ix = await buildTeamVoidCampaign({ teamMember: w.team, campaign: o.campaign, reason, noteHash: NOTE });
-      const sent = await send(w, [ix]);
-      if (refused) expectError(sent, "HouseFailureRelabel");
-      else expectOk(sent);
     }
+    expectOk(await send(w, [cakeResolveIx(o.cake, o.campaign)]));
+    expectOk(await send(w, [buildResolveCampaign({ campaign: o.campaign, metricAccount: o.cake })]));
+    const open = { teamMember: w.team, campaign: o.campaign, stage: ContestStage.Stage1 as const };
+    expectOk(await send(w, [await buildTeamOpenContest(open)]));
+    expectOk(await send(w, [await rereadIx(o.campaign, o.cake, [])]));
+    expect(readCampaign(w, o.campaign).contest_stage).toBe(ContestStage.Stage2);
   });
 
   test("the late arm: a YES whose Cake gives info_at returns whole every join at or after it; info_at zero none", async () => {
@@ -154,7 +149,7 @@ describe("kind 19 review", () => {
           { source: Source.PythPrice, group: 0, feed: "SOL" },
           { source: Source.PythPrice, group: 1, feed: "ETH" },
         ],
-        deadlineAt: t0 + 7n * P.DAY,
+        deadlineAt: onGrid(t0 + 7n * P.DAY),
       };
       const o = await openCake(w, ask);
       expectOk(o.sent);

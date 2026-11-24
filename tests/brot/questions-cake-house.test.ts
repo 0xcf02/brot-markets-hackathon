@@ -15,7 +15,7 @@ import { join } from "./flows";
 import { version } from "./p1-support";
 import * as P from "./program";
 import { openCake } from "./questions-cake-flow";
-import { cakeWorld, Format, Source, type CakeAsk } from "./questions-cake-kit";
+import { cakeWorld, Format, onGrid, Source, type CakeAsk } from "./questions-cake-kit";
 import { sealedEntry } from "./sealed-support";
 import { expectError, expectOk, fundedWallet, now, type Sent } from "./setup";
 import type { UsdcWorld } from "./usdc-support";
@@ -27,7 +27,7 @@ const ask = (deadlineAt: bigint, operators?: Address[]): CakeAsk => ({
     { source: Source.PythPrice, group: 0, feed: "SOL" },
     { source: Source.PythPrice, group: 1, feed: "ETH" },
   ],
-  deadlineAt,
+  deadlineAt: onGrid(deadlineAt),
   operators,
 });
 
