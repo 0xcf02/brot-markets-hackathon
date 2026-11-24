@@ -6,8 +6,9 @@
  *          that ended with a result; the 30-day return (retention.ts); campaigns resolved without error; and each
  *          partner's volume and wallets (partner-report.ts). Counts and lamports only: no address in the output.
  *          Since Sprint 37's fix round a volume counts SOL only, USDC listed apart (`usdc`).
+ *          Since Sprint 47's fix round, read through the metric views: house demonstrations out (metric-views.ts).
  * Version: 0.3.0 (Sprint 46: the void's class with P-1's byte; 0.2.0, Sprint 37's fix round: SOL only, USDC apart)
- * Sprint:  08 (indexer, API, relay and points); 37; 46
+ * Sprint:  08 (indexer, API, relay and points); 37; 46; 47 (lane qs)
  *
  * The readings: volume is every entry's lamports (both pools, late joins included); "ended" is a finalized opening,
  * empty when it had no entry, else by the mode finalize stored; the one-sided share is OneSided over Split plus
@@ -22,6 +23,7 @@ import type { Partner } from "@brot/sdk/schemas";
 
 import { freshness } from "./api/queries";
 import type { Store } from "./db/store";
+import { refreshMetricViews } from "./metric-views";
 import { partnerFigures, type PartnerTotals } from "./partner-report";
 import { return30, type Return30 } from "./retention";
 import { storedVoidClass, switchTimeline } from "./void-class";
@@ -107,7 +109,8 @@ export function computeKpis(
   now: number,
   cluster: Cluster = "devnet",
 ): Kpis {
-  const rows = store.db.query("SELECT * FROM campaigns").all() as Row[];
+  refreshMetricViews(store); // Sprint 47's fix round: house demonstrations out (section 7.9, rule 6)
+  const rows = store.db.query("SELECT * FROM metric_campaigns").all() as Row[];
   const timeline = switchTimeline(store);
   const houseFailure = (r: Row) =>
     r.outcome === "Void" && storedVoidClass(store, timeline, r, cluster) === "HouseFailure";
@@ -125,7 +128,7 @@ export function computeKpis(
   const keyed = (name: string) =>
     new Set(
       (
-        store.db.query("SELECT DISTINCT campaign, opening FROM events WHERE name = ?").all(name) as {
+        store.db.query("SELECT DISTINCT campaign, opening FROM metric_events WHERE name = ?").all(name) as {
           campaign: string;
           opening: number;
         }[]

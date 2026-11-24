@@ -10,12 +10,16 @@
  *          Since Sprint 46 (lane qs): the prefilter reads the keeper's build (kinds 9 and 10, P-1c's wait), and the
  *          Clock duties plan first, right after the chain read and before the resolve loop (clock-duty.ts); the loop
  *          leaves the campaigns they hold alone, and reports P-1c's wait reaching its bound (`feed_wait_ended`).
- * Version: 0.5.1 (the fix round: the duties planned first, red team M1; 0.5.0, Sprint 46: the build and the Clock
- *          duties; 0.4.0, Sprint 43: the pool-price windows; 0.3.0, Sprints 14 and 15: the stage-1 re-read)
- * Sprint:  06 (server and primary keeper); 07 carry-over; 14 and 15 (lane L14K); 43; 46
+ *          Since Sprint 47 (lane qs): last, the cycle kicks kind 19's Cake duties in their own loop (cake-runner.ts) and
+ *          reports the last finished run; they never hold the cycle (its fix round, diff audit H1).
+ * Version: 0.6.1 (Sprint 47's fix round: the Cake duties kicked off the cycle; 0.6.0, Sprint 47: the Cake duties;
+ *          0.5.1, the fix round: the duties planned first, red team M1; 0.5.0, Sprint 46: the build and the Clock
+ *          duties; 0.4.0, Sprint 43: the pool-price windows; 0.3.0, Sprints 14, 15)
+ * Sprint:  06 (server and primary keeper); 07 carry-over; 14 and 15 (lane L14K); 43; 46; 47
  */
 import { Status, type Cluster } from "@brot/sdk/read";
 
+import type { CakeRunReport, CakeRunner } from "./cake-runner";
 import type { ChainWatch } from "./chain-watch";
 import type { ClockDuties } from "./clock-duty";
 import { contestTask, type ContestDeps, type ContestReport } from "./contest";
@@ -42,6 +46,8 @@ export type CycleContext = {
   build?: Cluster;
   /** Sprint 46: the Clock duties of kinds 9 and 10; absent: only the cycle resolves them, up to a cycle late. */
   clock?: ClockDuties | null;
+  /** Sprint 47: kind 19's Cake duties (records, pools, resolution) and their hourly scan, in their own loop. */
+  cake?: CakeRunner | null;
 };
 
 export type CycleReport = {
@@ -64,6 +70,8 @@ export type CycleReport = {
   pyth: PythReport | { error: string } | null;
   /** Sprint 43: the windows tracked and closed this cycle. */
   pool: { landed: number; failed: number } | { error: string } | null;
+  /** Sprint 47: the Cake duties' last finished run (they run in their own loop, cake-runner.ts). */
+  cake?: CakeRunReport | null;
   readBatches: number;
   alerts: number;
 };
@@ -143,6 +151,8 @@ export async function runCycle(ctx: CycleContext, dryRun: boolean): Promise<Cycl
   const settle = await settleTask({ ...ctx.settle, landing }, view);
   const pyth = await pythReport(ctx, landing);
   const pool = await poolReport(ctx, landing, view);
+  ctx.cake?.kick(view, landing);
+  const cake = ctx.cake?.last() ?? null;
   const alerts = ctx.watch ? ctx.watch.observe(view, attempts, ctx.settle.enabled).length : 0;
   const byStatus: Record<string, number> = { Open: 0, InReview: 0, Contested: 0, Settling: 0, Settled: 0 };
   for (const { campaign } of view.campaigns)
@@ -162,6 +172,7 @@ export async function runCycle(ctx: CycleContext, dryRun: boolean): Promise<Cycl
     contest,
     pyth,
     pool,
+    cake,
     readBatches: view.batches,
     alerts,
   };

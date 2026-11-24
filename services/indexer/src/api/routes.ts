@@ -15,10 +15,12 @@
  *          still owed (`/api/v1/escrows`, the keeper's; the read API forwards the first two only), paged by offset.
  *          Since 2026-11-13, a price account's recorded updates (`/api/v1/feeds/:account/history?range=`, feed-history.ts).
  *          Since 2026-11-16, one shared win (`/api/v1/wins/:key`, shared-win.ts), for the Victory Screen's link preview.
- * Version: 0.8.0 (2026-11-16: the shared win; 0.7.0, 2026-11-13: the feed history; 0.6.0, 2026-11-12: the closed campaigns; 0.5.0, Sprint 37: USDC; 0.4.0, Sprint 31: the openings; 0.3.0, paged lists)
- * Sprint:  08 (indexer, API, relay and points), slices 2 and 3; 31; 37 (lane s37a); outside the roadmap, 2026-11-12, -13 and -16
+ *          Since Sprint 47, a kind 19 opening's Cake (`/api/v1/campaigns/:address/cake?opening=`, cake.ts).
+ * Version: 0.9.0 (Sprint 47: the Cake; 0.8.0, 2026-11-16: the shared win; 0.7.0, 2026-11-13: the feed history; 0.6.0, 2026-11-12: the closed campaigns; 0.5.0, Sprint 37: USDC; 0.4.0, Sprint 31: the openings; 0.3.0, paged lists)
+ * Sprint:  08 (indexer, API, relay and points), slices 2 and 3; 31; 37 (lane s37a); outside the roadmap, 2026-11-12, -13 and -16; 47 (lane qs)
  */
 import type { Store } from "../db/store";
+import { cakeAnswer } from "./cake";
 import { campaignActivityPage, campaignChancePage } from "./campaign-pages";
 import { CLOSED_PARAMS, closedAnswer } from "./closed";
 import { campaignPayouts, currencyOf, owedEscrows, walletEscrows } from "./escrows";
@@ -94,6 +96,12 @@ function route(store: Store, url: URL): unknown {
     }
     const { points, next_before } = campaignChancePage(store, campaign, opening, page);
     return { ...freshness(store), campaign, opening, points, next_before };
+  }
+  // Sprint 47: a kind 19 opening's Cake (cake.ts), from its stored events.
+  if (head === "campaigns" && id && tail === "cake" && parts.length === 5) {
+    const q = params(url, ["opening"]);
+    const campaign = addressOf(id);
+    return cakeAnswer(store, campaign, openingOf(store, campaign, whole(q.get("opening"), "opening", 1, 1_000_000)));
   }
   // Sprint 37: the USDC answers (escrows.ts); the campaign's amounts are units of its currency.
   if (head === "campaigns" && id && tail === "payouts" && parts.length === 5) {

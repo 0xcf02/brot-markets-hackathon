@@ -7,8 +7,11 @@
  *          `ConfigChanged` stored before the opening's `CampaignOpened` (chain order), for the kinds that read a Pyth
  *          feed (`price_failure.rs`: `switch_of`, then `copy` for `reads_feed`); 0 with no section, an unset one, or any
  *          other kind. The admin panel's pending fees (admin/pending.ts) and the KPIs (kpis.ts) class voids here.
- * Version: 0.1.0
- * Sprint:  46 (the question expansion's services, lane qs)
+ *          Since Sprint 47, a kind 19 opening holds 1 whatever the switch (`copy` writes it), so its `StaleFeed` and
+ *          `ExponentChanged` are house failures; the team's void refuses a `TeamOutsideCause` over such a void
+ *          (`HouseFailureRelabel`, 6377), and any stored reason is classed as `campaign_void_class` classes it.
+ * Version: 0.2.0 (Sprint 47: kind 19 holds 1; 0.1.0, Sprint 46)
+ * Sprint:  46 (the question expansion's services, lane qs); 47 (lane qs)
  *
  * The mainnet build's `ConfigChanged` carries no formats section, so its openings rebuild as 0, as that build writes
  * them; and its `campaignVoidClass` never reads the byte. A stored kind or reason that no variant names is a hard error
@@ -69,6 +72,8 @@ export function priceFailureByte(store: Store, timeline: readonly SwitchStep[], 
     .get(address, opening) as { slot: number; ord: number; ix_index: number; inner_index: number; data: string } | null;
   if (row === null) return 0;
   const kind = Number((JSON.parse(row.data) as { kind: number }).kind);
+  // Sprint 47: every kind 19 opening writes 1, whatever the switch (`copy`, price_failure.rs).
+  if (kind === ReaderKind.CakeAnswer) return 1;
   if (!readsFeed(kind as ReaderKind)) return 0;
   const at: Place = [row.slot, row.ord, row.ix_index, row.inner_index];
   let on = false;

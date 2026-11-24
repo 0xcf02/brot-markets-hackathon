@@ -3,9 +3,11 @@
  *          46, lane qs): both sizes of `ConfigChanged` (the formats section's and the mainnet build's), campaigns of
  *          kinds 9 and 10, `VoidReason` 9 `ExponentChanged`; and no route exposes a void's `observed` as a measured
  *          value (red team F8 of Sprint 46 `qp`): a kind 9 `MissedWindow` carries the Clock's slot there, and neither
- *          the activity page nor the closed list shows it, on any kind. No cluster.
- * Version: 0.1.0
- * Sprint:  46 (lane qs)
+ *          the activity page nor the closed list shows it, on any kind. Since Sprint 47, kind 19's `observed` (the Cake's
+ *          winners' bits) on a YES, a NO and a void: no route shows it, the Cake route's winners come from the Cake.
+ *          No cluster.
+ * Version: 0.2.0 (Sprint 47: kind 19; 0.1.0, Sprint 46)
+ * Sprint:  46 (lane qs); 47 (lane qs)
  */
 import { describe, expect, test } from "bun:test";
 import { ReaderKind, SettleMode, VoidReason } from "@brot/sdk/read";
@@ -15,6 +17,7 @@ import { handle } from "../src/api/routes";
 import { openStore } from "../src/db/store";
 import { createIngest } from "../src/ingest";
 import { switchTimeline } from "../src/void-class";
+import * as K from "./cake-chain";
 import { ADDR, closed, finalized, noLive, opened, resolved, scripted, teamSet, txOf } from "./fake-chain";
 import { formatsChanged, rawTx, withData } from "./raw-events";
 
@@ -89,5 +92,45 @@ describe("no route exposes a void's observed value as a measured value", () => {
       expect(text).not.toContain(String(SLOT));
       expect(text).not.toContain("98765");
     }
+  });
+
+  // Sprint 47: kind 19's `observed` is the Cake's winners' bits (zero on a void), never a measured value. Each is given
+  // a value of its own here, so a route that served it would show it.
+  test("a kind 19 YES, NO or void: no route carries its observed, the Cake route included", async () => {
+    const [Y, N, V] = [ADDR(2), ADDR(4), ADDR(6)];
+    const [KY, KN, KV] = [ADDR(3), ADDR(5), ADDR(7)];
+    const life = (n: string, slot: number, at: string, cake: string, outcome: 1 | 2 | 3, observed: bigint) => {
+      const [bits, reason] = [[0, 1, 2, 0][outcome]!, outcome === 3 ? VoidReason.StaleFeed : undefined];
+      const verdict = [
+        K.cakeResolved(cake, at, 1n, bits, reason),
+        K.resolvedCake(at, 1n, outcome, { observed, reason }),
+      ];
+      return [
+        K.txWith(n[0]!, slot, [K.cakeCreated(cake, at), K.openedCake(at, cake, { id: BigInt(slot) })], [cake, at]),
+        K.txWith(n[1]!, slot + 1, verdict, [cake, at]),
+        txOf(n[2]!, slot + 2, [finalized(at, 2n, SettleMode.Refund), closed(at, 3n)]),
+      ];
+    };
+    const txs = [
+      ...life("abc", 10, Y, KY, 1, 98_761n),
+      ...life("def", 20, N, KN, 2, 98_762n),
+      ...life("ghi", 30, V, KV, 3, 98_763n),
+    ];
+    const store = openStore(":memory:");
+    expect((await createIngest(scripted({ txs }).rpc, store, { readLive: noLive }).refresh()).gaps).toEqual([]);
+    const pages = [await get(store, "/api/v1/closed-campaigns"), await get(store, "/api/v1/activity")];
+    for (const at of [Y, N, V])
+      pages.push(
+        await get(store, `/api/v1/campaigns/${at}/activity`),
+        await get(store, `/api/v1/campaigns/${at}/cake`),
+      );
+    expect(
+      ClosedCampaignsSchema.parse(pages[0])
+        .items.map((i) => i.campaign)
+        .sort(),
+    ).toEqual([Y, N, V].sort());
+    for (const page of pages) expect(JSON.stringify(page)).not.toMatch(/observed|9876/i);
+    const cakes = pages.slice(2).filter((_, i) => i % 2 === 1) as { result: { winners: number[] } }[];
+    expect(cakes.map((c) => c.result.winners)).toEqual([[0], [1], []]);
   });
 });

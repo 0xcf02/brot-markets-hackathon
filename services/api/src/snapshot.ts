@@ -12,7 +12,7 @@
  *          `onUndecodable` for the `undecodable_event` alert (red team L3).
  * Version: 0.3.1 (Sprint 46: the refusal alerted; 0.3.0, Sprint 31: the prize sponsors; the config's team only as the
  *          label's fallback; 0.2.2, the config's team; 0.2.1, the tag byte in the filter; 0.2.0, the operating level)
- * Sprint:  08 (indexer and API, hackathon MVP; the third part); 23; 31 (the API DTOs); 46
+ * Sprint:  08 (indexer and API, hackathon MVP; the third part); 23; 31 (the API DTOs); 46; 47 (lane qs)
  *
  * Not in this slice: the "Closed because the outcome is knowable" state, which needs the metric account for each
  * campaign. Campaigns show Open until their entries close by time or epoch.
@@ -56,6 +56,8 @@ export type Snapshot = {
   team?: readonly Address[] | null;
   /** The slot of the program's last deploy (ProgramData); null or absent when it was not read. */
   deploySlot?: bigint | null;
+  /** Sprint 47's fix round: kind 19's switch bit is on (the leaderboard names house demonstrations only then). */
+  kind19On?: boolean;
 };
 
 /** The program's GlobalConfig (owner, length, tag and version checked); null if unread. */
@@ -117,6 +119,7 @@ export async function takeSnapshot(rpc: SolanaRpc, onUndecodable?: OnUndecodable
     (sponsors.get(value.campaign) ?? sponsors.set(value.campaign, []).get(value.campaign)!).push(value);
   const [config, deploySlot] = await Promise.all([readConfig(rpc), readDeploySlot(rpc)]);
   const entriesHalted = config ? config.operatingLevel !== OperatingLevel.Normal : null;
+  const kind19On = config ? Math.floor(config.switches.kindsEnabled / 2 ** 19) % 2 === 1 : false;
   const team = config ? teamOf(config) : null;
   return {
     takenAt: new Date().toISOString(),
@@ -125,6 +128,7 @@ export async function takeSnapshot(rpc: SolanaRpc, onUndecodable?: OnUndecodable
     rows,
     sponsors,
     entriesHalted,
+    kind19On,
     team,
     deploySlot,
   };

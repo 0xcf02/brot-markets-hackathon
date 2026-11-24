@@ -3,8 +3,9 @@
  *          dias"; TP §3.5 KPIs; Sprint 08), from the indexer's entries: of the wallets whose first entry is at least
  *          30 days old at chain time, how many entered another campaign in the 30 days after it. A wallet whose first
  *          entry is younger cannot be judged yet and is counted apart. Counts only: no address leaves this function.
+ *          Since Sprint 47's fix round, read through the metric views: house demonstrations out (metric-views.ts).
  * Version: 0.1.0
- * Sprint:  08 (indexer, API, relay and points)
+ * Sprint:  08 (indexer, API, relay and points); 47 (lane qs)
  *
  * The reading, written down because the plan does not define it: "again" is an entry in another campaign (another
  * address, or another opening of it) after the first entry's block time; a second entry in the same campaign is not
@@ -29,7 +30,7 @@ type Row = { baker: string; campaign: string; opening: number; block_time: numbe
 export function return30(store: Store, now: number): Return30 {
   const rows = store.db
     .query(
-      `SELECT baker, campaign, opening, block_time FROM entries WHERE block_time IS NOT NULL
+      `SELECT baker, campaign, opening, block_time FROM metric_entries WHERE block_time IS NOT NULL
        ORDER BY baker, block_time, slot, signature, ix_index, inner_index`,
     )
     .all() as Row[];

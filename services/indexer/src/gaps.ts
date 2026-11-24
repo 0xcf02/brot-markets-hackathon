@@ -8,8 +8,10 @@
  *          (the ledger's `NotComplete`), but it is not re-listed either: `relistable` says which gaps a listing can help.
  *          A gap's listing that finds nothing to queue is repeated on a back-off (`createRelist`: 15 s, doubling to
  *          6 hours [PROP]), never once per refresh; one that queued something is repeated at the next refresh.
- * Version: 0.1.0
- * Sprint:  08 (indexer, API, relay and points); 46 (lane qs, the fix round; red team M4, H2)
+ *          Since Sprint 47's fix round (coordinator L7), a kind 19 Cake's own events are checked the same way, per
+ *          generation (each from its `CakeCreated`, `seq` 0): a hole lists the Cake's own signatures again.
+ * Version: 0.2.0 (Sprint 47's fix round: the Cake's holes; 0.1.0, Sprint 46)
+ * Sprint:  08 (indexer, API, relay and points); 46 (lane qs, the fix round; red team M4, H2); 47 (lane qs)
  */
 import type { Store } from "./db/store";
 import { isFrozen, skippedSeqs } from "./db/skipped";
@@ -18,12 +20,34 @@ type Row = { opening: number; seq: number; name: string; slot: number; ord: numb
 const before = (a: { slot: number; ord: number }, b: { slot: number; ord: number }) =>
   a.slot < b.slot || (a.slot === b.slot && a.ord < b.ord);
 
-/** Whether some opening of `address` has a hole no skipped event explains. */
+/** Whether a Cake's stored events (`subject` the Cake) miss a `seq` in a generation; false for any other address. */
+function cakeHole(store: Store, cake: string): boolean {
+  const rows = store.db
+    .query(
+      `SELECT name, seq FROM events WHERE subject = ? AND name IN ('CakeCreated', 'CakeRecorded', 'CakeResolved')
+       ORDER BY slot, ord, ix_index, inner_index`,
+    )
+    .all(cake) as { name: string; seq: number | null }[];
+  if (rows.length === 0) return false;
+  if (rows[0]!.name !== "CakeCreated") return true;
+  let seqs = new Set<number>();
+  const holed = () => [...seqs].some((_, i) => !seqs.has(i)) || (seqs.size > 0 && !seqs.has(0));
+  for (const r of rows) {
+    if (r.name === "CakeCreated") {
+      if (holed()) return true;
+      seqs = new Set();
+    }
+    if (r.seq !== null) seqs.add(r.seq);
+  }
+  return holed();
+}
+
+/** Whether some opening of `address` has a hole no skipped event explains (or, for a Cake, a hole in its own events). */
 function unexplained(store: Store, address: string): boolean {
   const rows = store.db
     .query("SELECT opening, seq, name, slot, ord FROM events WHERE campaign = ? ORDER BY opening, seq")
     .all(address) as Row[];
-  if (rows.length === 0) return false;
+  if (rows.length === 0) return cakeHole(store, address);
   if (rows[0]!.opening === 0) return true;
   const skipped = skippedSeqs(store.db, address);
   const openings = [...new Set(rows.map((r) => r.opening))];

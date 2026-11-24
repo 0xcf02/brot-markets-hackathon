@@ -73,6 +73,61 @@ devnet until Ronaldo switches each on.
   program decides and the keeper raises `feed_wait_ended`. The standby's watcher keeps the proof window's YES and then
   leaves such a campaign to the cycle.
 
+## Kind 19, the Cake (Sprint 47, lane qs, and its fix round)
+
+Kind 19 (`CakeAnswer`: over or under, and duels, on today's YES/NO pot) resolves from its Cake, which the keeper fills
+(QUESTION-FORMATS-SPEC 1.0.3 section 3.4). The duties run in their own loop (`src/cake-runner.ts`): the cycle kicks a
+run after its resolve, contest, settlement, Pyth and pool tasks and goes on at once, one run at a time, so they never
+delay a kind 0 YES proof or the Clock duties' plan. A run starts no new Cake or moment after 40 s [PROP].
+`KEEPER_CAKE=off` keeps only the 30-day backstop's resolution (no setting is read then).
+
+- **Price records** (`src/cake-moments.ts`, `src/cake-price.ts`): 5 s after a moment, every Cake due there at once:
+  one request to Pyth's service for the feeds the keeper does not hold yet, one VAA (posted and verified, closed in a
+  `finally` whatever fails after it, at most 2,048 bytes), one posted account per feed shared by every Cake, then each
+  Cake's own `cake_record`. The fetched update and the posted accounts are kept, so a retry never asks the service
+  again. Tries back off from 1 minute to 30 and span the 24-hour grace; past 60 tries, every 6 hours. A stale proof is
+  recorded: the Cake marks it and voids `StaleFeed`. On devnet only the build's recordable feeds are named (indexes 0,
+  1, 2, 3, 4, 5, 9, 12, 17). Layouts held to a devnet poster's transactions (`tests/fixtures/cake-tx/`).
+- **Pools** (`src/cake-pool-duty.ts`): from E0 − 1 to E1 each pool is read until seen updated in the epoch; the keeper
+  runs its permissionless update when nobody has 1,000 slots in, for a pool of at most 16 validators; in E0 and E1 the
+  value is recorded once the update ran. Every failed update alerts with the transaction's own error.
+- **Resolution**: once the program would decide the Cake, `cake_resolve` and `resolve_campaign` in one transaction.
+- **Stage 1** (`src/contest.ts`, `src/stage1-proofs.ts`): kind 19 contests go last, each in its own try with a
+  back-off; the proofs come from the keeper's posted accounts, then from the Cake's own record transactions (any
+  poster's), then a new posting; without every proof the re-read goes with none (stage 2) and the team is told once.
+- **The hourly scan** (`src/cake-scan.ts`): only while a kind 19 campaign is in view, or once after a start with bit 19
+  on: at most 3 unheld Cakes released a scan, oldest first; the keeper's posted price accounts reclaimed once no open,
+  reviewed or contested Cake needs them (none in an hour when a Cake does not decode); its stranded VAAs closed.
+- **The standby's second read** (`src/second-check-cake.ts`): a kind 19 campaign against its Cake, final either way.
+- **Alerts**: `cake_grace_ending` (early, ending, spent), `cake_backstop_near`, `cake_feed_unfetchable` (per Cake and
+  moment; `config` for a refused setting), `cake_pool_update_failed`. Runbooks in `deploy/vps/runbooks/`.
+- **Setting**: `KEEPER_HERMES_API_KEY_FILE` only (a credential file: the bare key or Pyth's `Authorization: Bearer`
+  line; never the environment), and `KEEPER_HERMES_URL`, https on `hermes.pyth.network` (the default, the pusher's) or
+  `pyth.dourolabs.app`. A refused setting turns the price records off with one alert; the keeper never stops for it.
+- **Switching it on**, in this order: install the key file; ship the unit's `LoadCredential=` and
+  `KEEPER_HERMES_API_KEY_FILE` lines (the deploy owners'); restart. The runbook `cake-feed-unfetchable.md` has the steps.
+
+**The published record script** (no record button, no relay [FD 2026-11-18]): anyone with their own Pyth service key
+records a Cake's due records with `HERMES_API_KEY_FILE=<file> bun services/keeper/scripts/cake-record.ts --campaign
+<address> [--keypair <wallet.json>] [--rpc <url>] [--send]`, and `--reclaim` returns the wallet's rent. It simulates
+unless `--send`. The key is never printed, and never belongs on a command line: a file, or `read -rs HERMES_API_KEY;
+export HERMES_API_KEY` first.
+
+**Checking Hermes' history** (section 19, [AC]; not measured: it needs a key). The keeper keeps what it fetched, but the
+published script and a restarted keeper fetch again, so the price grace still rests on the service serving the first
+update at or after a day-old moment. With a key, outside the repository, never in argv or history:
+
+    read -rs K; printf 'Authorization: Bearer %s\n' "$K" > "$XDG_RUNTIME_DIR/h"; unset K
+    T=$(( $(date +%s) - 90000 ))   # 25 hours ago
+    curl -s -H @"$XDG_RUNTIME_DIR/h" \
+      "https://hermes.pyth.network/v2/updates/price/$T?ids[]=ef0d8b6fda2ceba41da15d4095d1da392a0d2f8ed0c6c7bc0f4cfac8c280b56d&parsed=true" \
+      | jq '.parsed[0].price.publish_time, .parsed[0].metadata.prev_publish_time, (.binary.data[0] | length)'
+    shred -u "$XDG_RUNTIME_DIR/h"
+
+It passes when the answer is 200 with a `publish_time` at or just after `T`, a `prev_publish_time` before `T`, and a
+non-empty binary update; repeat at 24, 26 and 48 hours, for each recordable feed. A 404 or an update far from `T` means
+the service keeps less: the grace must then shrink, which is the founder's decision.
+
 ## USDC (Sprint 37, behind the switch)
 
 The USDC switch is off in every build that ships: these paths run only for a campaign or voucher whose `currency` is
