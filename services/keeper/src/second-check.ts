@@ -9,10 +9,13 @@
  *          nothing can ever be compared (a void that read nothing, the epoch stake read by syscall). An event search that
  *          could not read every newer transaction is "not checked" too, never a mismatch (Sprint 16, the review's F2).
  *          Since Sprint 46's fix round, kinds 9 and 10 are the keeper's own (second-check-clock.ts): kind 10 final with
- *          nothing compared, kind 9 from its `CampaignResolved` by the program's rule; never left unchecked. Since
- *          Sprint 47's fix round, kind 19 against its Cake (second-check-cake.ts), final either way.
- * Version: 0.3.0 (Sprint 47: kind 19; 0.2.0, Sprint 46: kinds 9 and 10; 0.1.1, an incomplete event search retries)
- * Sprint:  07 carry-over (the second read: the proof transaction and the other kinds); 46 (lane qs); 47 (lane qs)
+ *          nothing compared, kind 9 from its `CampaignResolved` by the program's rule; never left unchecked. Kind 19
+ *          (since Sprint 48) through the SDK's `recheck` arm (read/recheck-cake.ts), which answers definitely from the
+ *          Cake: agreeing or not; its only `null` is a signer's void (the team's, the admin's, the creator's), which
+ *          nothing was read to record, so it is final, never re-read every pass (Sprint 47's coordinator M6).
+ * Version: 0.4.0 (Sprint 48: kind 19 through the SDK's arm, the keeper's own second-check-cake.ts removed; 0.3.0,
+ *          Sprint 47: kind 19; 0.2.0, Sprint 46: kinds 9 and 10; 0.1.1, an incomplete event search retries)
+ * Sprint:  07 carry-over (the second read: the proof transaction and the other kinds); 46 (lane qs); 47 (lane qs); 48
  */
 import type { Address } from "@solana/kit";
 import {
@@ -28,7 +31,6 @@ import {
 } from "@brot/sdk/read";
 
 import { findProofUpdate } from "./proof-tx";
-import { checkCake } from "./second-check-cake";
 import { checkClock, checkStakeShare } from "./second-check-clock";
 
 export type Check =
@@ -77,7 +79,8 @@ export async function checkOther(recheck: (at: Address) => Promise<Recheck>, at:
   const values = `${r.field} recorded ${r.recorded}, re-read ${r.reread ?? "nothing"} at ${r.account}`;
   if (r.consistent === true) return { match: true, detail: `${values}: ${r.note}` };
   if (r.consistent === false) return { match: false, detail: `${values}: ${r.note}` };
-  const final = r.field === "none" || r.kind === ReaderKind.StakeAtLeast;
+  // Kind 19's arm answers `null` only for a signer's void, which nothing was read to record: final (Sprint 48).
+  const final = r.field === "none" || r.kind === ReaderKind.StakeAtLeast || r.kind === ReaderKind.CakeAnswer;
   return { match: null, detail: `${values}: ${r.note}`, final };
 }
 
@@ -89,6 +92,5 @@ export function checkCampaign(
 ): Promise<Check> {
   if (kind === ReaderKind.StakeShareAtLeast) return checkStakeShare();
   if (kind === ReaderKind.ClockAtLeast) return checkClock(deps.rpcB, at);
-  if (kind === ReaderKind.CakeAnswer) return checkCake(deps.rpcB, at);
   return kind === ReaderKind.PriceTouch ? checkPrice(deps.rpcB, at) : checkOther(deps.recheck, at);
 }

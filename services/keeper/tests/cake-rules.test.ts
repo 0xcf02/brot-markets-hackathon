@@ -4,12 +4,13 @@
  *          baseline, a pool's epoch); `cake_resolve`'s decision (the backstop, the stale and exponent marks, a lapsed
  *          record, every record made); the pools' epochs E0 − 1 to E1; the retry budget and back-off; the pool
  *          update's wait; `cake_release`'s test; which posted price accounts a Cake still needs; and Pyth's service
- *          client (its request, the key only in its header, a refusal never carrying it) and settings.
- * Version: 0.1.0
- * Sprint:  47 (lane qs)
+ *          client (its request, the key only in its header, a refusal never carrying it) and settings. The standby's
+ *          second read of kind 19 moved to second-read-cake.test.ts (Sprint 48).
+ * Version: 0.1.1 (Sprint 48: the second read's test moved out)
+ * Sprint:  47 (lane qs); 48
  */
 import { describe, expect, test } from "bun:test";
-import { CakeState, Outcome, ReaderKind, SubjectSource, VoidReason, type Cake } from "@brot/sdk/read";
+import { CakeState, SubjectSource, type Cake } from "@brot/sdk/read";
 
 import { createCakeMemory, LONG_RETRY_MS, RETRY_FIRST_MS, SCAN_EVERY_MS, TASK_BUDGET } from "../src/cake-memory";
 import { UPDATE_WAIT_SLOTS, updateDue } from "../src/cake-pool";
@@ -18,8 +19,6 @@ import { bit, cakeDecidable, isHouseDemo, missingRecords, poolEpochs } from "../
 import { loadHermesSettings } from "../src/config-hermes";
 import { needsOf, proves, reclaimable, RECLAIM_MIN_SLOTS } from "../src/price-accounts";
 import { hermesClient, HermesRefused } from "../src/pyth-hermes";
-import { checkCampaign } from "../src/second-check";
-import { cakeDecision } from "../src/second-check-cake";
 
 const D = 2_000_000n;
 const O = 1_000_000n;
@@ -198,33 +197,5 @@ describe("Pyth's service", () => {
       }),
     ).toContain("cannot be read");
     expect(refused({}, () => "")).toContain("holds no key");
-  });
-});
-
-describe("the standby's second read of kind 19 (the fix round, coordinator M6)", () => {
-  test("the Cake's verdict, final either way; kind 19 never reaches the SDK's default branch", async () => {
-    expect(cakeDecision({ state: CakeState.Open, winners: 0, voidReason: VoidReason.None })).toBeNull();
-    expect(cakeDecision({ state: CakeState.Resolved, winners: 1, voidReason: VoidReason.None })).toEqual({
-      outcome: Outcome.Yes,
-      voidReason: VoidReason.None,
-      observed: 1n,
-    });
-    expect(cakeDecision({ state: CakeState.Resolved, winners: 2, voidReason: VoidReason.None })?.outcome).toBe(
-      Outcome.No,
-    );
-    expect(cakeDecision({ state: CakeState.Void, winners: 0, voidReason: VoidReason.StaleFeed })).toEqual({
-      outcome: Outcome.Void,
-      voidReason: VoidReason.StaleFeed,
-      observed: 0n,
-    });
-    const rpcB = { getAccountInfo: () => ({ send: async () => ({ value: null }) }) } as never;
-    const recheck = async () => {
-      throw new Error("the default branch");
-    };
-    const at = "8hVuTo69CRiKdbbMDTKhymnXXAVi6zqCikLz4EuDZbjo" as never;
-    expect(await checkCampaign(ReaderKind.CakeAnswer, at, { rpcB, recheck })).toMatchObject({
-      match: null,
-      final: false,
-    });
   });
 });
