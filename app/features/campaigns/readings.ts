@@ -36,6 +36,9 @@ export const KIND_NAME: Record<string, KindName> = {
   CheckinMirror: "checkins",
   PoolPriceAverage: "average",
   PriceAtClose: "close",
+  // Sprint 46: kinds 9 and 10 carry no reading on a card (the Clock is no account's bytes; a share is two syscalls).
+  ClockAtLeast: "clock",
+  StakeShareAtLeast: "stake-share",
 };
 
 export type Reading = {

@@ -1,34 +1,42 @@
 /**
  * Purpose: the campaign page's flag on a gold or stock price campaign (QUESTION-FORMATS-SPEC 1.0.2 section 7.10, P-1c:
- *          "the site flags any campaign on such a day that it did not open"), in English with the Portuguese beside it:
- *          a deadline known to fall when its price is not updated, or minutes before it stops (./closed-days.ts,
- *          `knownClosed`), and a deadline outside the site's list, which it cannot tell.
- * Version: 0.1.0 (Sprint 45's fix round: out of ./copy.ts; the second sentence dropped, false for campaigns the site
- *          opened before the calendar (red team M-1, privacy 2); the "cannot tell" variant (L-7))
- * Sprint:  45 (lane qw)
+ *          "the site flags any campaign on such a day that it did not open"): one short line and a tip the reader opens
+ *          (the site's `InfoTip`), for a deadline known to fall while the price is paused, or minutes before
+ *          (./closed-days.ts, `knownClosed`), and for a deadline past the site's list, which it cannot tell. English on
+ *          the page.
+ * Version: 0.3.0 (Sprint 46's fix round: one short line and a tip, FD 2026-11-24, wording by the orchestrator; 0.2.0,
+ *          Sprint 46: confirmed; 0.1.0, Sprint 45's fix round: the "cannot tell" variant)
+ * Sprint:  45 (lane qw); 46
  *
- * Both sentences are proposals [PROP], public once shown: `confirmed: false`, so no page draws either until the
- * founders confirm it (./closed-day-note.tsx gates on it), as Sprint 44 did for `ExponentChanged`'s sentence. Their
- * confirmation is a precondition of P-1's switch (session log, open items). In D-m's words: the exchanges' holidays.
+ * [FD 2026-11-24, wording by the orchestrator] The founder found the two confirmed sentences too long and asked for one
+ * short line and a shorter tip, all in English. The page draws them where `knownClosed` says so (./closed-day-note.tsx
+ * gates on `confirmed`). The line keeps the `Words` type, so its Portuguese stays beside it, shown nowhere; the tip is
+ * English only. In D-m's words: the exchanges' holidays.
  */
 import type { Words } from "@brot/sdk/read";
 
-import { CALENDAR_FIRST_DAY, CALENDAR_LAST_DAY } from "./calendar";
+import { CALENDAR_LAST_DAY } from "./calendar";
 
-export type FlagWords = Words & { proposed: true; confirmed: boolean };
+/** A flag's line (both languages, as `Words` asks) and its tip, in English. */
+export type FlagWords = Words & { tip: string; proposed: true; confirmed: boolean };
 
-/** [PROP] A deadline known closed: a weekend span, a US exchange holiday, after an early close or minutes before it. */
+/** A deadline known closed: at night, on a weekend, on a US exchange holiday, after an early close or minutes before. */
 export const CLOSED_DAY_FLAG: FlagWords = {
-  en: "This campaign's deadline falls when its price is not updated, or minutes before it stops (a weekend, a US exchange holiday, an early close), so it may end voided.",
-  pt: "O prazo desta campanha cai num horário em que o preço dela não é atualizado, ou minutos antes de parar (fim de semana, feriado das bolsas dos EUA, fechamento antecipado), então ela pode terminar anulada.",
+  en: "This deadline may fall while the price is paused.",
+  pt: "Este prazo pode cair enquanto o preço está pausado.",
+  tip: "Gold and stock prices pause at night, on weekends, on US exchange holidays and after early closes. A deadline in a pause, or minutes before one, may end the campaign voided.",
   proposed: true,
-  confirmed: false,
+  confirmed: true,
 };
 
-/** [PROP] A deadline outside the site's list of closures: the site cannot tell. */
+/** A deadline past the site's list of closures: the site cannot tell. */
 export const CANNOT_TELL_FLAG: FlagWords = {
-  en: `This campaign's deadline falls outside the site's list of US exchange holidays (${CALENDAR_FIRST_DAY} to ${CALENDAR_LAST_DAY}), so the site cannot tell whether its price is updated then.`,
-  pt: `O prazo desta campanha cai fora da lista de feriados das bolsas dos EUA do site (${CALENDAR_FIRST_DAY} a ${CALENDAR_LAST_DAY}), então o site não sabe se o preço dela é atualizado nessa data.`,
+  en: "We can't tell if the price is live at this deadline.",
+  pt: "Não sabemos dizer se o preço está ativo neste prazo.",
+  tip: `This deadline is past our list of US exchange holidays, which ends on ${CALENDAR_LAST_DAY}.`,
   proposed: true,
-  confirmed: false,
+  confirmed: true,
 };
+
+/** What the tip's "i" says to a screen reader. */
+export const FLAG_TIP_LABEL = "About this deadline";

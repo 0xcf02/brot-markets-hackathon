@@ -3,8 +3,8 @@
  *          campaign and the CHAIN's time alone; chain times decades from the machine's clock show the device
  *          clock plays no part. One test per state, then a real campaign in LiteSVM read through the SDK.
  *          Filter: `bun test tests/ -t "public state follows chain time"`.
- * Version: 0.1.0
- * Sprint:  05 (SDK)
+ * Version: 0.1.1 (Sprint 46's fix round: kind 10 closes at its epoch's start, as the program's `measured_by_epoch`)
+ * Sprint:  05 (SDK); 46
  */
 import { describe, expect, test } from "bun:test";
 
@@ -57,6 +57,17 @@ describe("public state follows chain time", () => {
     const pool = campaign({ ...open, kind: ReaderKind.StakePoolTvlAtLeast, epoch: 900n });
     expect(publicState(pool, chain(1n, 899n)).state).toBe("Open");
     expect(publicState(pool, chain(1n, 900n)).closedBecause).toBe("epochStarted");
+  });
+
+  test("Closed: kind 10 too, the program's `measured_by_epoch`, and never the Clock (Sprint 46's fix round)", () => {
+    // The services read publicState as the site does, so a stake share closes for them at its epoch's start as well.
+    const share = campaign({ ...open, kind: ReaderKind.StakeShareAtLeast, epoch: 1_214n });
+    expect(publicState(share, chain(1n, 1_213n)).state).toBe("Open");
+    expect(publicState(share, chain(1n, 1_214n))).toMatchObject({ state: "Closed", closedBecause: "epochStarted" });
+    const clock = campaign({ ...open, kind: ReaderKind.ClockAtLeast, epoch: 1_214n });
+    expect(publicState(clock, chain(1n, 1_300n)).state).toBe("Open");
+    for (const kind of [ReaderKind.StakePoolTvlAtLeast, ReaderKind.StakeAtLeast, ReaderKind.StakeShareAtLeast])
+      expect(publicState(campaign({ ...open, kind, epoch: 5n }), chain(1n, 5n)).closedBecause).toBe("epochStarted");
   });
 
   test("Closed: the outcome knowable from the metric account the caller read", () => {

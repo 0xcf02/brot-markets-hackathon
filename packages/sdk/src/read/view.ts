@@ -2,8 +2,9 @@
  * Purpose: a campaign's public state (BR-05; TP 3.4.2): Open, Closed, In review, Paid or Void, computed
  *          by one function from what the program recorded and the CHAIN's time (the Clock sysvar, read
  *          with `readChainTime`), never the device's clock (A-7). Site, app and API all call it.
- * Version: 0.1.4 (Sprint 24: an unread stage 1 lapses the campaign's own `contest_stage2_secs` after its deadline)
- * Sprint:  05 (SDK); 14 (lane L14B); 24
+ * Version: 0.1.5 (Sprint 46's fix round: the epoch kinds from `measuredByEpoch`, kind 10 with them; 0.1.4, Sprint 24: an
+ *          unread stage 1 lapses the campaign's own `contest_stage2_secs` after its deadline)
+ * Sprint:  05 (SDK); 14 (lane L14B); 24; 46
  *
  * | Public state | In the program |
  * |---|---|
@@ -23,6 +24,7 @@
  */
 import { ContestStage, Outcome, ReaderKind, Status } from "./constants";
 import type { Campaign } from "./accounts";
+import { measuredByEpoch } from "./math/question";
 import type { ChainTime } from "./rpc";
 
 export type PublicState = "Open" | "Closed" | "InReview" | "Paid" | "Void";
@@ -60,7 +62,8 @@ export type PublicView = {
   asOf: ChainTime;
 };
 
-const epochKind = (kind: ReaderKind) => kind === ReaderKind.StakePoolTvlAtLeast || kind === ReaderKind.StakeAtLeast;
+/** The kinds read in a named epoch (`measured_by_epoch`): kinds 3, 4 and, since Sprint 46, 10, Closed once it starts. */
+const epochKind = (kind: ReaderKind) => measuredByEpoch(kind);
 
 /** A contested campaign's stage, its deadline, when it lapses and whether it has at chain time `chain`. */
 function contestOf(campaign: Campaign, chain: ChainTime) {

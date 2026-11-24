@@ -12,9 +12,9 @@
  *          it, the campaign is named, not asked. A burn's mint takes the caller's `accountName` the same way (0.7.1:
  *          the creation box names it "$TICKER (…mint)" from the live token list). The creation box at /open writes
  *          its preview with this same function, so the sentence a creator reads is the one every page shows.
- * Version: 0.7.1 (a burn's mint named by the caller; 0.7.0, Sprint 43: the pool average; 0.6.1, 2026-11-09: a check-in campaign's final-day question; 0.6.0, the curve named by its ticker, never by its address alone; 0.5.0, the sixth template: a Meteora
+ * Version: 0.8.0 (Sprint 46: kinds 9 and 10, ./sentence-questions.ts; 0.7.1, a burn's mint named by the caller; 0.7.0, Sprint 43: the pool average; 0.6.1, 2026-11-09: a check-in campaign's final-day question; 0.6.0, the curve named by its ticker; 0.5.0, the sixth template: a Meteora
  *          launch curve's graduation; 0.4.0, the UI overhaul: "$" before a price in US$, the title as a question)
- * Sprint:  10 (site: campaign list); 19; the sixth kind's site; 43
+ * Sprint:  10 (site: campaign list); 19; the sixth kind's site; 43; 46
  */
 import { feedLabel, feedSymbol, ReaderKind, shortAddress } from "@brot/sdk/read";
 
@@ -22,6 +22,7 @@ import { sol4 } from "../entry/amount";
 import { checkinDayText, checkinEventOf, checkinFinalDayQuestion } from "./checkin-day";
 import { curveName } from "./curve-name";
 import { poolPriceWithUnit, type PoolUnit } from "./pool-unit";
+import { epochOf, QUESTION_KIND_LABEL, questionParts } from "./sentence-questions";
 
 export const KIND_LABEL: Record<string, string> = {
   PriceTouch: "Price",
@@ -33,6 +34,7 @@ export const KIND_LABEL: Record<string, string> = {
   CheckinMirror: "Check-ins",
   PoolPriceAverage: "Pool average",
   PriceAtClose: "Closing price",
+  ...QUESTION_KIND_LABEL,
 };
 
 /** The feed's short name ("BTC/USD") from its hex id, or null when the id is not in the pinned list. */
@@ -167,14 +169,9 @@ export function sentenceParts(input: SentenceInput): SentencePart[] {
       return [token, verb, target((v) => poolPriceWithUnit(v, unit)), " per token in its Raydium pool"];
     }
     default:
-      return [`${KIND_LABEL[input.kind] ?? input.kind} campaign `, account];
+      // Sprint 46: kinds 9 and 10 (./sentence-questions.ts); any other kind is named, not asked.
+      return questionParts(input, account) ?? [`${KIND_LABEL[input.kind] ?? input.kind} campaign `, account];
   }
-}
-
-/** "epoch 812", or "its measured epoch" where the caller does not have it (the list's cards). */
-function epochOf(input: SentenceInput): SentencePart[] {
-  if (input.epoch === undefined) return ["its measured epoch"];
-  return ["epoch ", { slot: "epoch", value: input.epoch }];
 }
 
 const joined = (parts: SentencePart[]) =>

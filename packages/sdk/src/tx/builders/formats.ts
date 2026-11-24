@@ -4,8 +4,9 @@
  *          the whole section at once, and the program checks every code bound (`LimitOutOfRange`) and raises
  *          `params_version`. The devnet build's instruction only: the mainnet build has no instruction 78
  *          (read/clusters.ts), and the summary trusts it only when told the cluster is devnet.
- * Version: 0.2.0 (Sprint 44's fix round: the section starts from the stored one, never from defaults it would reset)
- * Sprint:  44 (lane qw; the red team's L-5)
+ * Version: 0.2.1 (Sprint 46: `storedFormats` moved to read/formats.ts, re-exported here; 0.2.0, Sprint 44's fix round:
+ *          the section starts from the stored one, never from defaults it would reset)
+ * Sprint:  44 (lane qw; the red team's L-5); 46
  *
  * Since the setter writes the whole section, a section built from defaults would turn off every field the caller did
  * not name. `formatsSectionFrom` starts from the section the config holds when it is set (the first 160 bytes of its
@@ -17,14 +18,13 @@ import type { Instruction, TransactionSigner } from "@solana/kit";
 
 import type { GlobalConfig } from "../../idl/generated/accounts";
 import { getAdminSetFormatsInstruction } from "../../idl/generated/instructions";
-import { getFormatsSectionDecoder, type FormatsSection, type FormatsSectionArgs } from "../../idl/generated/types";
+import type { FormatsSectionArgs } from "../../idl/generated/types";
+import { storedFormats } from "../../read/formats";
 import { configAddress } from "../../read/pdas";
 import { FORMATS_BOUNDS, FORMATS_DEFAULTS } from "../../read/questions-constants";
 
 export type { FormatsSection, FormatsSectionArgs } from "../../idl/generated/types";
-
-/** The section's length inside the config's reserve, its reserve the last 14 bytes. */
-const SECTION_LEN = 160;
+export { storedFormats } from "../../read/formats";
 
 /** Section 12's start, for the first set: set, every format off, nothing public, the defaults, no floor, P-1 off. */
 const FAIL_CLOSED_START: FormatsSectionArgs = {
@@ -43,17 +43,6 @@ const FAIL_CLOSED_START: FormatsSectionArgs = {
   priceFailureHouse: false,
   reserved: new Uint8Array(FORMATS_BOUNDS.reserveBytes),
 };
-
-/**
- * The section the config holds, as the program reads it (`GlobalConfig::formats`): `null` while unset (its first
- * byte not 1, its reserve not zero), the program's fail-closed state.
- */
-export function storedFormats(config: Pick<GlobalConfig, "reserved">): FormatsSection | null {
-  const bytes = Uint8Array.from(config.reserved.slice(0, SECTION_LEN));
-  if (bytes.length !== SECTION_LEN || bytes[0] !== 1) return null;
-  if (bytes.slice(SECTION_LEN - FORMATS_BOUNDS.reserveBytes).some((byte) => byte !== 0)) return null;
-  return getFormatsSectionDecoder().decode(bytes);
-}
 
 /** The section to sign: the stored one (or section 12's start while unset) with only `changes` changed. */
 export function formatsSectionFrom(

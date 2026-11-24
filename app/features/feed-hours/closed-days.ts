@@ -3,12 +3,14 @@
  *          P-1c). For the opening box: outside its class's weekday window (the program's own rule, through the SDK's
  *          windows), on a US exchange holiday, after an early close (a deadline also in the margin before one), or
  *          outside the calendar's dates, where the box fails closed (./calendar.ts). For the campaign page's flag: only
- *          time known to be closed (a listed holiday, a listed early close until its evening reopen, less the same
- *          margin, and the weekly spans closed in every season), or "cannot tell" outside the calendar's dates; never a
- *          weekday time that is merely outside Brot's window. Pure; on every cluster [Sprint 45's fix round, M-2].
- * Version: 0.2.0 (Sprint 45's fix round: day numbers before any date is written (L-1), the early-close margin (L-2),
- *          every cluster (M-2), the flag's known-closed rule and its "cannot tell" (M-1, L-7, privacy 2))
- * Sprint:  45 (lane qw: the calendar)
+ *          time known to be closed, read in New York time as Pyth's schedule reads it (./ny-hours.ts): its weekly
+ *          schedule, a listed holiday, a listed early close less the same margin; "cannot tell" outside the calendar's
+ *          dates for a time the weekly schedule has open; never a weekday time that is merely outside Brot's window.
+ *          Pure; on every cluster [Sprint 45's fix round, M-2].
+ * Version: 0.4.0 (Sprint 46's fix round: the flag in New York time, the weekly schedule before "cannot tell"; 0.3.0,
+ *          Sprint 46: the every-season spans; the margin confirmed, FD 2026-11-24; 0.2.0, Sprint 45's fix round: day
+ *          numbers before any date is written (L-1), the early-close margin (L-2), every cluster (M-2))
+ * Sprint:  45 (lane qw: the calendar); 46
  */
 import {
   bytesToHex,
@@ -18,16 +20,17 @@ import {
   Outcome,
   readsFeed,
   utcDayOf,
-  weekdayOf,
   type Campaign,
   type Cluster,
 } from "@brot/sdk/read";
 
 import { CALENDAR, CALENDAR_FIRST_DAY, CALENDAR_LAST_DAY, type ClosedHours, type Closure } from "./calendar";
+import { newYorkOf, openAt, PYTH_WEEKLY, secondsToClose } from "./ny-hours";
 
 /**
- * [PROP] A deadline this close before an early close is refused too, and flagged: kind 8's measuring gap
- * (`CLOSE_MAX_GAP_SECONDS`, 60 s) plus five minutes, so the last price before the close is not the only one left.
+ * [FD 2026-11-24: the new site words and the 6 min margin approved] A deadline this close before an early close is
+ * refused too, and flagged: kind 8's measuring gap (`CLOSE_MAX_GAP_SECONDS`, 60 s) plus five minutes, so the last price
+ * before the close is not the only one left.
  */
 export const EARLY_CLOSE_MARGIN_SECONDS = 360n;
 
@@ -85,22 +88,6 @@ export function windowedHours(cluster: Cluster, kind: number, feedHex: string | 
   return hours === "Equities" || hours === "Gold" ? hours : null;
 }
 
-/**
- * The weekly spans Pyth's published schedules close in every season, as [weekday (Monday 0), from, to) in seconds of
- * the UTC day: Saturday for both, Sunday for equities, Sunday before 22:00 UTC for gold (its session opens at 18:00 New
- * York time, 22:00 UTC in summer and 23:00 in winter). tests/site/feed-hours-calendar.test.ts holds each to Pyth.
- */
-export const WEEKLY_CLOSED: Readonly<Record<ClosedHours, readonly (readonly [number, number, number])[]>> = {
-  Gold: [
-    [5, 0, 86_400],
-    [6, 0, 79_200],
-  ],
-  Equities: [
-    [5, 0, 86_400],
-    [6, 0, 86_400],
-  ],
-};
-
 /** Time known to be closed, for the page's flag; or `cannotTell` outside the calendar's dates. */
 export type KnownClosed =
   | { why: "weekly" }
@@ -108,19 +95,30 @@ export type KnownClosed =
   | { why: "earlyClose"; date: string; closesAt: string }
   | { why: "cannotTell"; first: string; last: string };
 
-/** Whether `hours`' price is known not to be updated at `unix` (an early close's margin counted as closed). */
+const CANNOT_TELL = { why: "cannotTell", first: CALENDAR_FIRST_DAY, last: CALENDAR_LAST_DAY } as const;
+
+/**
+ * Whether `hours`' price is known not to be updated at `unix`, read as Pyth's schedule reads it, in New York time
+ * (Sprint 46's fix round, red team M3 and L4): the weekly schedule closed, every season's daylight saving and gold's
+ * daily break included, wherever the date is; on a New York date of the calendar, its holiday (the whole day) or its
+ * early close (Pyth's override, from `EARLY_CLOSE_MARGIN_SECONDS` before its close); outside the calendar's dates, a
+ * time the weekly schedule has open cannot be told (an unlisted holiday may close it).
+ */
 export function knownClosed(hours: ClosedHours, unix: bigint): KnownClosed | null {
-  const { day, second } = utcDayOf(unix);
-  if (!inCalendar(day)) return { why: "cannotTell", first: CALENDAR_FIRST_DAY, last: CALENDAR_LAST_DAY };
-  const weekday = weekdayOf(day);
-  const s = Number(second);
-  if (WEEKLY_CLOSED[hours].some(([d, from, to]) => d === weekday && from <= s && s < to)) return { why: "weekly" };
-  const { date, closure } = closureOn(hours, day);
-  if (closure?.kind === "holiday") return { why: "holiday", date };
-  if (closure?.closesAt === undefined) return null;
-  const from = secondsOf(closure.closesAt) - EARLY_CLOSE_MARGIN_SECONDS;
-  const to = closure.reopensAt === undefined ? 86_400n : secondsOf(closure.reopensAt);
-  return second >= from && second < to ? { why: "earlyClose", date, closesAt: closure.closesAt } : null;
+  const ny = newYorkOf(unix);
+  if (ny === null) return CANNOT_TELL;
+  const weeklyOpen = openAt(PYTH_WEEKLY[hours][ny.weekday], ny.second);
+  const listed = ny.date.length === 10 && ny.date >= CALENDAR_FIRST_DAY && ny.date <= CALENDAR_LAST_DAY;
+  if (!listed) return weeklyOpen ? CANNOT_TELL : { why: "weekly" };
+  const closure = CALENDAR.find((c) => c.hours === hours && c.date === ny.date);
+  if (closure?.kind === "holiday") return { why: "holiday", date: closure.date };
+  if (closure?.closesAt !== undefined) {
+    const spec = closure.pyth.slice(closure.pyth.indexOf("/") + 1);
+    const left = secondsToClose(spec, ny.second);
+    const early = !openAt(spec, ny.second) || (left !== null && left <= Number(EARLY_CLOSE_MARGIN_SECONDS));
+    return early ? { why: "earlyClose", date: closure.date, closesAt: closure.closesAt } : null;
+  }
+  return weeklyOpen ? null : { why: "weekly" };
 }
 
 /**

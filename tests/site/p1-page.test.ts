@@ -3,10 +3,10 @@
  *          refund lines follow `campaign_void_class`, the byte at 0 (Brot keeps the opening fee, as today) and at 1 (a
  *          Pyth failure is Brot's: the fee goes back), rendered from the account the page's own loader reads; the class
  *          per kind and reason, and on the mainnet build, which never reads the byte; what the opener gets back; and the
- *          flag on a gold deadline when its price is not updated, computed but drawn nowhere until its proposed sentence
- *          is confirmed. Filter: `bun test tests/ -t "P-1 on the campaign page"`.
- * Version: 0.2.0 (Sprint 45's fix round: the flag's gate and its two sentences here, its rule in feed-hours-flag)
- * Sprint:  45 (lane qw)
+ *          flag on a gold deadline when its price is not updated, drawn since its sentences were confirmed (FD
+ *          2026-11-24) exactly where the rule knows the price closed. Filter: `bun test tests/ -t "P-1 on the campaign page"`.
+ * Version: 0.3.0 (Sprint 46: the flag drawn; 0.2.0, Sprint 45's fix round: the flag's gate and its two sentences here)
+ * Sprint:  45 (lane qw); 46
  *
  * The components are imported by a computed path, as tests/site/states-render.test.ts does.
  */
@@ -19,6 +19,7 @@ import { STATES } from "../../app/features/campaign-page/copy-states";
 import { loadCampaignPage, type PageData } from "../../app/features/campaign-page/load";
 import { proofOf } from "../../app/features/campaign-page/proof";
 import { openerViewOf, pageStateOf } from "../../app/features/campaign-page/states";
+import { closedDeadlineOf } from "../../app/features/feed-hours/closed-days";
 import { CANNOT_TELL_FLAG, CLOSED_DAY_FLAG } from "../../app/features/feed-hours/copy-flag";
 import { openingWorld, type OpeningWorld } from "../brot/opening";
 import { startFakeChain, type FakeChain } from "./fake-chain";
@@ -29,7 +30,7 @@ type Render = (component: unknown, props: Record<string, unknown>) => string;
 let render: Render;
 let StatePanel: unknown;
 let ClosedDayNote: unknown;
-let closedDayNotice: (c: unknown, cluster?: string, words?: unknown) => string | null;
+let closedDayNotice: (c: unknown, cluster?: string, words?: unknown) => { line: string; tip: string } | null;
 let w: OpeningWorld;
 let chain: FakeChain;
 
@@ -106,7 +107,7 @@ describe("P-1 on the campaign page", () => {
     expect(panel(team)).toContain(STATES.feeKept);
   });
 
-  test("the flag: drawn nowhere until confirmed; once confirmed, its two sentences, nothing once resolved", () => {
+  test("the flag: one line and its tip, drawn exactly where knownClosed says so, nothing once resolved", () => {
     const gold = hexToBytes("765d2ba906dbc32ca17cc11f5310a89e9ee1f6420508c63861f2f8ba4ee34bb2");
     const thanksgiving = BigInt(Date.parse("2026-11-26T19:45:00Z") / 1000);
     const at = (deadlineAt: bigint, outcome = Outcome.Unresolved) =>
@@ -114,23 +115,40 @@ describe("P-1 on the campaign page", () => {
         Campaign,
         "kind" | "feedId" | "deadlineAt" | "outcome"
       >;
-    // Unconfirmed: no sentence, nothing drawn, whatever the deadline (one past what a date can name included).
-    expect([CLOSED_DAY_FLAG.confirmed, CANNOT_TELL_FLAG.confirmed]).toEqual([false, false]);
-    for (const deadline of [thanksgiving, 9_000_000_000_000n]) {
-      expect(closedDayNotice(at(deadline), "devnet")).toBeNull();
-      expect(render(ClosedDayNote, { campaign: at(deadline) })).toBe("");
+    // Sprint 46 [FD 2026-11-24, wording by the orchestrator]: one short line and a tip, the site's InfoTip.
+    expect([CLOSED_DAY_FLAG.en, CLOSED_DAY_FLAG.tip]).toEqual([
+      "This deadline may fall while the price is paused.",
+      "Gold and stock prices pause at night, on weekends, on US exchange holidays and after early closes. A deadline in a pause, or minutes before one, may end the campaign voided.",
+    ]);
+    expect([CANNOT_TELL_FLAG.en, CANNOT_TELL_FLAG.tip]).toEqual([
+      "We can't tell if the price is live at this deadline.",
+      "This deadline is past our list of US exchange holidays, which ends on 2027-07-05.",
+    ]);
+    expect([CLOSED_DAY_FLAG.confirmed, CANNOT_TELL_FLAG.confirmed]).toEqual([true, true]);
+    const drawn = (deadline: bigint, outcome = Outcome.Unresolved) =>
+      text(render(ClosedDayNote, { campaign: at(deadline, outcome) })).trim();
+    const closed = `${CLOSED_DAY_FLAG.en} i ${CLOSED_DAY_FLAG.tip}`;
+    expect(drawn(thanksgiving)).toBe(closed);
+    expect(render(ClosedDayNote, { campaign: at(thanksgiving) })).toContain('aria-label="About this deadline"');
+    expect(closedDayNotice(at(thanksgiving), "mainnet")).toEqual({
+      line: CLOSED_DAY_FLAG.en,
+      tip: CLOSED_DAY_FLAG.tip,
+    });
+    expect(drawn(9_000_000_000_000n)).toBe(`${CANNOT_TELL_FLAG.en} i ${CANNOT_TELL_FLAG.tip}`);
+    for (const outcome of [Outcome.Yes, Outcome.No, Outcome.Void]) expect(drawn(thanksgiving, outcome)).toBe("");
+    expect(drawn(thanksgiving - 3_600n)).toBe("");
+    // Gold's Friday evening, and a Friday 16:30 New York when it is still updated.
+    expect(drawn(BigInt(Date.parse("2026-12-04T22:00:00Z") / 1000))).toBe(closed);
+    expect(drawn(BigInt(Date.parse("2027-01-08T21:30:00Z") / 1000))).toBe("");
+    // A week of quarter hours, both seasons: drawn exactly where the rule knows the price closed.
+    for (const week of ["2026-11-30", "2027-06-07"]) {
+      const start = BigInt(Date.parse(`${week}T00:00:00Z`) / 1000);
+      for (let t = start; t < start + 7n * 86_400n; t += 900n) {
+        const expected = closedDeadlineOf(at(t), "devnet") === null ? "" : closed;
+        expect([Number(t), drawn(t)]).toEqual([Number(t), expected]);
+      }
     }
-    // Confirmed, as the founders would: the closed sentence, the "cannot tell" one, and nothing once resolved.
-    const words = {
-      closed: { ...CLOSED_DAY_FLAG, confirmed: true },
-      cannotTell: { ...CANNOT_TELL_FLAG, confirmed: true },
-    };
-    expect(closedDayNotice(at(thanksgiving), "devnet", words)).toBe(CLOSED_DAY_FLAG.en);
-    expect(closedDayNotice(at(thanksgiving), "mainnet", words)).toBe(CLOSED_DAY_FLAG.en);
-    expect(closedDayNotice(at(9_000_000_000_000n), "devnet", words)).toBe(CANNOT_TELL_FLAG.en);
-    expect(closedDayNotice(at(thanksgiving, Outcome.Void), "devnet", words)).toBeNull();
-    expect(closedDayNotice(at(thanksgiving - 3_600n), "devnet", words)).toBeNull();
-    // The sentence no longer says the site opens no such campaign (red team M-1): false for one opened before.
-    expect(CLOSED_DAY_FLAG.en).not.toContain("does not open");
+    for (const words of [CLOSED_DAY_FLAG, CANNOT_TELL_FLAG])
+      expect(/\b(market|bet)s?\b/i.test(`${words.en} ${words.tip}`)).toBe(false);
   });
 });

@@ -3,8 +3,9 @@
  *          its owner, the field the reader reads, the raw value and the slot it was read at, and commands that fetch the
  *          same bytes through any RPC, to copy. Once a result is recorded, the SDK's `recheck(campaign, rpcUrl)` runs on
  *          request through this site's RPC and shows the recorded value beside the one read again.
- * Version: 0.1.0
- * Sprint:  11 (site: campaign page and entry)
+ * Version: 0.2.0 (Sprint 46's fix round: a kind 9 or 10 void's `observed` never shown as recorded, `observedShown`, and
+ *          a share's values in percent; diff audit L-1, red team M1 and I6)
+ * Sprint:  11 (site: campaign page and entry); 46
  */
 "use client";
 
@@ -17,10 +18,11 @@ import { Outcome, recheck, type Recheck } from "@/lib/brot";
 import { CLUSTER, RPC_URL } from "@/lib/config";
 import { RECHECK } from "./copy";
 import { CopyButton } from "./copy-button";
-import { grouped, rawText } from "./format";
+import { grouped, rawText, valueWithUnit } from "./format";
 import type { PageData } from "./load";
 import { READER, type Proof } from "./proof";
 import { DECODE, recheckCommands } from "./recheck-commands";
+import { observedShown } from "./states";
 
 export function RecheckPanel({ data, proof }: { data: PageData; proof: Proof }) {
   const c = data.campaign;
@@ -96,13 +98,25 @@ export function RecheckPanel({ data, proof }: { data: PageData; proof: Proof }) 
         <p className="m-0 text-xs text-muted">{DECODE[proof.kind]}</p>
         <p className="m-0 text-xs text-muted">{RECHECK.anyRpc}</p>
       </div>
-      {resolved ? <RecheckResult result={result} onRun={run} /> : null}
+      {resolved ? <RecheckResult result={result} onRun={run} kind={proof.kind} outcome={c.outcome} /> : null}
     </details>
   );
 }
 
-function RecheckResult({ result, onRun }: { result: Recheck | "running" | "failed" | null; onRun: () => void }) {
+/** A value the re-check shows: kinds 9 and 10 in their units (a share in percent), every other kind as before. */
+const shownValue = (kind: Proof["kind"], value: bigint) =>
+  kind === "clock" || kind === "stake-share" ? valueWithUnit(kind, value, 0) : grouped(value);
+
+export function RecheckResult(a: {
+  result: Recheck | "running" | "failed" | null;
+  onRun: () => void;
+  kind: Proof["kind"];
+  outcome: Outcome;
+}) {
+  const { result, onRun } = a;
   const done = result !== null && result !== "running" && result !== "failed" ? result : null;
+  // A kind 9 or 10 void's `observed` is no value the program recorded (the state card hides it too).
+  const recorded = observedShown(a.kind, a.outcome === Outcome.Void ? "VOID" : "READ");
   const verdict = done
     ? done.matches === null
       ? RECHECK.cannot(done.note)
@@ -120,10 +134,12 @@ function RecheckResult({ result, onRun }: { result: Recheck | "running" | "faile
       {result === "failed" ? <p className="m-0 text-warn">{RECHECK.failed}</p> : null}
       {done ? (
         <div aria-live="polite" className="space-y-1">
-          <p className="m-0 font-mono text-xs">
-            {RECHECK.recorded}: {grouped(done.recorded)} · {RECHECK.reread}:{" "}
-            {done.reread === null ? "—" : grouped(done.reread)}
-          </p>
+          {recorded ? (
+            <p className="m-0 font-mono text-xs">
+              {RECHECK.recorded}: {shownValue(a.kind, done.recorded)} · {RECHECK.reread}:{" "}
+              {done.reread === null ? "—" : shownValue(a.kind, done.reread)}
+            </p>
+          ) : null}
           <p className="m-0">{verdict}</p>
         </div>
       ) : null}

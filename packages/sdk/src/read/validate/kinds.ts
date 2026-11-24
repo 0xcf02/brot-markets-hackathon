@@ -2,12 +2,12 @@
  * Purpose: rows 2 and 3 of TP 3.4.10 (and the epoch kinds' part of row 5) for each kind that opens:
  *          the metric account fits the kind and the target is neither met nor too close, refused with
  *          the program's errors in the program's order. Mirrors each reader's `validate_at_creation`
- *          (programs/brot-markets/src/readers/*.rs); kind 6, retired, and kinds 9 to 19, not built yet, are refused
- *          (`ReaderKindNotOpen`) as `readers/mod.rs` refuses them.
- * Version: 0.1.4 (Sprint 44: kind 6 retired, kinds 9 to 19 not built; 0.1.3, Sprint 43: the eighth kind,
- *          `PoolPriceAverage`, in ./pool-price.ts; 0.1.2, the seventh, `CheckinMirror`; 0.1.1: the sixth,
- *          `DbcGraduated`, and its curve config)
- * Sprint:  05 (SDK); 43; 44
+ *          (programs/brot-markets/src/readers/*.rs); kinds 9 and 10 in ./kinds-questions.ts; kind 6, retired, and
+ *          kinds 11 to 19, not built yet, are refused (`ReaderKindNotOpen`) as `readers/expansion.rs` refuses them.
+ * Version: 0.1.5 (Sprint 46: kinds 9 and 10; 0.1.4, Sprint 44: kind 6 retired, kinds 9 to 19 not built; 0.1.3,
+ *          Sprint 43: the eighth kind, `PoolPriceAverage`, in ./pool-price.ts; 0.1.2, the seventh, `CheckinMirror`;
+ *          0.1.1: the sixth, `DbcGraduated`, and its curve config)
+ * Sprint:  05 (SDK); 43; 44; 46
  */
 import { refuse } from "../errors";
 import { Direction, MIN_DISTANCE_BPS, PRICE_RULES, ReaderKind, WSOL_MINT } from "../constants";
@@ -23,6 +23,7 @@ import {
   postedWithin,
 } from "../chain/price-rules";
 import { readPriceUpdate } from "../chain/price-update";
+import { validateClockAtLeast, validateStakeShare } from "./kinds-questions";
 import { validatePoolOpening, type PoolOpening } from "./pool-price";
 
 /** What a reader is handed at opening (`CreationContext`). */
@@ -41,8 +42,10 @@ export type KindContext = {
   deadlineAt: bigint;
   clock: { unixTimestamp: bigint; slot: bigint; epoch: bigint };
   epochSchedule: EpochSchedule;
-  /** `StakeAtLeast`: the vote account's stake in the current epoch (RPC `getVoteAccounts`), when known. */
+  /** `StakeAtLeast`, `StakeShareAtLeast`: the vote account's stake in the current epoch (RPC `getVoteAccounts`). */
   voteStake: bigint | null;
+  /** `StakeShareAtLeast` (Sprint 46): the cluster's total stake in the current epoch, when known. */
+  clusterStake: bigint | null;
   /** `DbcGraduated`: the account after the nine slots (the pool's `PoolConfig`) as fetched, or `null` when none. */
   curveConfig: { address: string; owner: string; data: Uint8Array } | null;
   /** `DbcGraduated`: the build's floor on the curve's threshold (`DBC_MIN_GRADUATION_LAMPORTS`). */
@@ -89,8 +92,15 @@ export function validateKind(ctx: KindContext): number {
         deadlineAt: ctx.deadlineAt,
       });
       return 0;
+    // Sprint 46: the Clock and the stake share (readers/expansion.rs), the devnet build's.
+    case ReaderKind.ClockAtLeast:
+      validateClockAtLeast(ctx);
+      return 0;
+    case ReaderKind.StakeShareAtLeast:
+      validateStakeShare(ctx);
+      return 0;
     default:
-      // Kinds 9 to 19 (the devnet build's) have no reader until their sprints: `readers/expansion.rs` refuses them.
+      // Kinds 11 to 19 (the devnet build's) have no reader until their sprints: `readers/expansion.rs` refuses them.
       return refuse(ctx.kind >= 9 && ctx.kind <= 19 ? "ReaderKindNotOpen" : "UnknownReaderKind");
   }
 }
