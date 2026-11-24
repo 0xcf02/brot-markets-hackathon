@@ -30,6 +30,8 @@ export const TILE: Record<KindName, { letter: string; label: string }> = {
   checkins: { letter: "C", label: "Check-ins" },
   average: { letter: "A", label: "Average price" },
   close: { letter: "T", label: "Price at close" },
+  clock: { letter: "K", label: "Clock" },
+  "stake-share": { letter: "S", label: "Stake share" },
 };
 
 /** The number in an amount as shown, and its decimals, for the count-up: "+3.17 SOL" → 3.17, 2. */

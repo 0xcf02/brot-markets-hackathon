@@ -5,8 +5,9 @@
  *          campaign, the share of its curve filled and the risk that anyone may pay the rest of it. No head row since
  *          0.3.0 (Ronaldo, 2026-11-13: no "On-chain read" with its eye, no "Pyth …, sponsored feed"; the account is
  *          in the facts below).
- * Version: 0.3.0 (the head row removed; 0.2.0, the sixth kind; 0.1.1, a price in US$ with "$")
- * Sprint:  10 (campaign list), in the UI overhaul; the sixth kind's site; outside the roadmap, 2026-11-13
+ * Version: 0.3.1 (Sprint 46: kinds 9 and 10, read by the program itself; 0.3.0, the head row removed; 0.2.0, the sixth
+ *          kind; 0.1.1, a price in US$ with "$")
+ * Sprint:  10 (campaign list), in the UI overhaul; the sixth kind's site; outside the roadmap, 2026-11-13; 46
  */
 import { AlertTriangle } from "lucide-react";
 
@@ -27,13 +28,19 @@ const FIELD = {
   checkins: "Checked in that day",
   average: "Average so far",
   close: "price now",
+  // Sprint 46 [PROP]: kinds 9 and 10, whose cards carry no reading.
+  clock: "The network's Clock",
+  "stake-share": "Share of the stake",
 };
 const short = (address: string) => `${address.slice(0, 4)}…${address.slice(-4)}`;
 
 /** "If read now: NO · $20.16 to go (+25.3%)"; also the live panel's (home-live.tsx). */
 export function IfNow({ card, reading }: { card: Card; reading: Reading | null | undefined }) {
   const kind = kindName(card);
-  if (kind === "stake") return <p className="home-ifnow">Read in the measured epoch, by the program itself.</p>;
+  if (kind === "stake" || kind === "stake-share")
+    return <p className="home-ifnow">Read in the measured epoch, by the program itself.</p>;
+  // Sprint 46 [PROP]: the Clock is no account's bytes; the program reads it itself.
+  if (kind === "clock") return <p className="home-ifnow">Read from the network&apos;s Clock, by the program itself.</p>;
   if (!reading || card.target === null) return <p className="home-ifnow">No reading yet</p>;
   if (reading.ifReadNow === null) return <p className="home-ifnow">A read now decides nothing yet.</p>;
   const met = reading.ifReadNow === "YES";
@@ -119,7 +126,7 @@ export function HomeProof({ card, reading, now }: { card: Card; reading: Reading
           ),
         )}
       </dl>
-      {kind !== "price" && kind !== "close" ? (
+      {kind !== "price" && kind !== "close" && kind !== "clock" ? (
         <p className="home-creator">
           <AlertTriangle className="size-3.5" aria-hidden="true" />
           <span>{kind === "curve" ? BOUGHT : CREATOR_NOTICE}</span>

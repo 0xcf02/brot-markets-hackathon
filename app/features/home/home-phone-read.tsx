@@ -134,10 +134,13 @@ function Proof({ card, reading }: Props) {
         <Goal card={card} />
       </div>
       <IfNow card={card} reading={reading} />
-      <p className="home-creator">
-        <AlertTriangle className="size-3.5" aria-hidden="true" />
-        <span>{kind === "curve" ? BOUGHT : CREATOR_NOTICE}</span>
-      </p>
+      {/* Sprint 46: nobody moves the Clock, so a Clock campaign's opener controls nothing. */}
+      {kind === "clock" ? null : (
+        <p className="home-creator">
+          <AlertTriangle className="size-3.5" aria-hidden="true" />
+          <span>{kind === "curve" ? BOUGHT : CREATOR_NOTICE}</span>
+        </p>
+      )}
     </div>
   );
 }

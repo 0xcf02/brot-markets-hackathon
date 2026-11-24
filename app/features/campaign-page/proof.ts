@@ -4,7 +4,7 @@
  *          "if read now". On a price campaign, the price facts the join applies: the price and its confidence, its
  *          publish time and posted slot, its age against the campaign's maximum age (30 s floor, Q4), whether a join
  *          would take it (fresh by time and by slot), and the 1% buffer near the target (question 7).
- * Version: 0.2.3 (Sprint 44's fix round: the kinds' names, `isFeedKind` and `READER` moved to ./kind-names.ts and
+ * Version: 0.2.4 (Sprint 46: the Clock's slot or epoch now, a stake share's measured epoch; 0.2.3, Sprint 44's fix round: the kinds' names, `isFeedKind` and `READER` moved to ./kind-names.ts and
  *          re-exported, the file back under 200 lines; 0.2.2, Sprint 44: every kind named, 9 to 19 by code name and
  *          refused by `kindOf`; 0.2.1, 2026-11-09: the seventh kind, a day's check-in count in Brot's copy; 0.2.0, the
  *          sixth kind: a Meteora DBC curve's raise against its threshold, ./curve.ts)
@@ -32,6 +32,7 @@ import {
   publishedWithin,
 } from "@brot/sdk/read";
 
+import { clockCounts } from "../campaigns/sentence-questions";
 import { curveFacts, curveIfReadNow, type CurveFacts } from "./curve";
 import { isFeedKind, kindOf, type KindName } from "./kind-names";
 
@@ -134,6 +135,13 @@ function read(c: Campaign, kind: KindName, metric: FetchedAccount, chain: ChainT
       const decided = count >= c.target || day.observedUnix >= c.deadlineAt;
       return { value: count, ifReadNow: decided ? verdict(count >= c.target) : null };
     }
+    case "clock": {
+      // Sprint 46: the Clock is its own reading. YES once reached by the deadline, NO once past it unreached; a target
+      // reached and read after it is placed against the deadline by the program alone, so "if read now" says nothing.
+      const now = clockCounts(c.metricAccount) === "epoch" ? chain.epoch : chain.slot;
+      const [reached, after] = [now >= c.target, chain.unixTimestamp > c.deadlineAt];
+      return { value: now, ifReadNow: reached && !after ? "YES" : !reached && after ? "NO" : null };
+    }
     default:
       // The epoch stake is read by a syscall in the measured epoch, not from the vote account's bytes.
       return { value: null, ifReadNow: null };
@@ -155,7 +163,7 @@ export function proofOf(campaign: Campaign, metric: FetchedAccount | null, chain
     ifReadNow: null,
     problem: metric ? null : "missing",
     price: null,
-    measuredEpoch: kind === "pool" || kind === "stake" ? campaign.epoch : null,
+    measuredEpoch: kind === "pool" || kind === "stake" || kind === "stake-share" ? campaign.epoch : null,
     curve: null,
   };
   if (!metric) return base;

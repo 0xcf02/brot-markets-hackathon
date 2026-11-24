@@ -4,8 +4,8 @@
  *          (example.ts), the one-sided pot, the void and its opening fee, the opening's tier split, the refund policy,
  *          and rent and network fees, the Economic Viability Rule's refund included. Drawn on the server; no script
  *          runs here. The example's rates are passed to its words, never written in them.
- * Version: 0.1.4 (Sprint 37b: the USDC line, shown with its switch on; 0.1.3, Sprint 34: the example's rates passed in; 0.1.2, Sprint 19: the opening links the creation box)
- * Sprint:  13 (site: ranking, notices and copy); 19; 34
+ * Version: 0.1.5 (Sprint 46: the void's outside causes by P-1's switch; 0.1.4, Sprint 37b: the USDC line, shown with its switch on; 0.1.3, Sprint 34: the example's rates passed in; 0.1.2, Sprint 19: the opening links the creation box)
+ * Sprint:  13 (site: ranking, notices and copy); 19; 34; 46
  */
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -13,6 +13,7 @@ import type { ReactNode } from "react";
 import { Card } from "@/components/ui/card";
 import { FEES } from "./copy";
 import { UsdcFeeNote } from "../usdc/usdc-fee-note";
+import { VoidOutsideLine } from "./void-outside-line";
 import { EXAMPLE, oneSidedExample, perOne, RATES, solText, splitExamples } from "./example";
 
 const sol = (lamports: bigint) => `${solText(lamports)} SOL`;
@@ -112,7 +113,12 @@ export function FeePage() {
         <OneSided />
         <Box title={FEES.voidTitle}>
           <p className="m-0 text-sm">{FEES.voidText}</p>
-          <List items={[FEES.voidHouse, FEES.voidOutside, FEES.voidEmpty]} />
+          <ul className="m-0 list-disc space-y-1.5 pl-5 text-sm">
+            <li>{FEES.voidHouse}</li>
+            {/* Sprint 46: today's words, or P-1's while its switch is on (read in the browser from the config). */}
+            <VoidOutsideLine />
+            <li>{FEES.voidEmpty}</li>
+          </ul>
         </Box>
       </div>
       <Box title={FEES.openingTitle}>

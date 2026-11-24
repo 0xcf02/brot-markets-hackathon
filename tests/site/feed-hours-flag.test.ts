@@ -6,8 +6,8 @@
  *          time the price is updated, a weekday outside Brot's hours included (privacy 2); the weekly spans it uses;
  *          "cannot tell" outside the dates, at any size; nothing once the outcome is recorded; on every cluster (M-2).
  *          Needs no binary, no network. Filter: `bun test tests/ -t "the page's flag rule"`.
- * Version: 0.1.0
- * Sprint:  45 (lane qw's fix round: red team M-1, M-2, L-7; privacy 2)
+ * Version: 0.2.0 (Sprint 46: gold's Friday evening and the equities' weekday edges, Sprint 45's open item)
+ * Sprint:  45 (lane qw's fix round: red team M-1, M-2, L-7; privacy 2); 46
  */
 import { describe, expect, test } from "bun:test";
 
@@ -68,15 +68,14 @@ describe("the page's flag rule", () => {
   });
 
   test("the weekly spans: Saturday for both, Sunday for equities, Sunday before 22:00 UTC for gold", () => {
+    const weekdays = (from: number, to: number) => [0, 1, 2, 3, 4].map((d) => [d, from, to] as const);
     expect(WEEKLY_CLOSED).toEqual({
       Gold: [
+        [4, 79_200, 86_400],
         [5, 0, 86_400],
         [6, 0, 79_200],
       ],
-      Equities: [
-        [5, 0, 86_400],
-        [6, 0, 86_400],
-      ],
+      Equities: [...weekdays(0, 48_600), ...weekdays(75_600, 86_400), [5, 0, 86_400], [6, 0, 86_400]],
     });
     // Saturday 2026-11-21, Sunday 2026-11-22 (winter) and Sunday 2027-06-06 (summer: gold opens at 22:00 UTC).
     expect(knownClosed("Gold", at("2026-11-21", "12:00:00"))).toEqual({ why: "weekly" });
@@ -90,6 +89,30 @@ describe("the page's flag rule", () => {
     expect(knownClosed("Equities", at("2026-11-24", "20:30:00"))).toBeNull();
   });
 
+  test("Sprint 46: gold's Friday from 22:00 UTC and the equities' weekday edges, closed in both seasons", () => {
+    const gold = parse(PYTH.Gold);
+    const equities = parse(PYTH.Equities);
+    // Fridays 2026-12-04 (winter) and 2027-06-11 (summer): gold's week ends at 22:00 or 21:00 UTC.
+    for (const day of ["2026-12-04", "2027-06-11"]) {
+      expect(knownClosed("Gold", at(day, "22:00:00"))).toEqual({ why: "weekly" });
+      expect(pythOpen(gold, at(day, "22:00:00"))).toBe(false);
+    }
+    expect(knownClosed("Gold", at("2026-12-04", "21:59:59"))).toBeNull();
+    expect(pythOpen(gold, at("2026-12-04", "21:30:00"))).toBe(true);
+    // Weekdays 2026-12-02 (winter: 14:30 to 21:00 UTC) and 2027-06-09 (summer: 13:30 to 20:00 UTC).
+    for (const day of ["2026-12-02", "2027-06-09"]) {
+      for (const t of ["13:29:59", "21:00:00", "23:59:59", "00:00:00"]) {
+        expect([day, t, knownClosed("Equities", at(day, t))]).toEqual([day, t, { why: "weekly" }]);
+        expect([day, t, pythOpen(equities, at(day, t))]).toEqual([day, t, false]);
+      }
+    }
+    // Not in every season: 13:30 opens in summer, 20:30 is open in winter.
+    expect(knownClosed("Equities", at("2026-12-02", "13:30:00"))).toBeNull();
+    expect(pythOpen(equities, at("2027-06-09", "13:30:00"))).toBe(true);
+    expect(knownClosed("Equities", at("2026-12-02", "20:59:59"))).toBeNull();
+    expect(pythOpen(equities, at("2026-12-02", "20:30:00"))).toBe(true);
+  });
+
   test("a listed holiday's whole UTC day, and an early close from its margin to its evening reopen", () => {
     expect(knownClosed("Gold", at("2026-12-25", "00:00:00"))).toEqual({ why: "holiday", date: "2026-12-25" });
     expect(knownClosed("Equities", at("2027-03-26", "23:59:59"))).toEqual({ why: "holiday", date: "2027-03-26" });
@@ -98,7 +121,9 @@ describe("the page's flag rule", () => {
     expect(knownClosed("Gold", at("2026-11-26", "19:24:00"))).toEqual(early);
     expect(knownClosed("Gold", at("2026-11-26", "22:59:59"))).toEqual(early);
     expect(knownClosed("Gold", at("2026-11-26", "23:00:00"))).toBeNull();
-    expect(knownClosed("Equities", at("2026-11-27", "23:59:59"))?.why).toBe("earlyClose");
+    // 2026-11-27, a Friday: the early close from 17:54 UTC; from 21:00 the weekday's every-season edge says it first.
+    expect(knownClosed("Equities", at("2026-11-27", "20:30:00"))?.why).toBe("earlyClose");
+    expect(knownClosed("Equities", at("2026-11-27", "23:59:59"))?.why).toBe("weekly");
   });
 
   test("outside the calendar's dates it cannot tell, at any size, and never throws", () => {

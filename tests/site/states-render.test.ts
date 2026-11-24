@@ -4,9 +4,9 @@
  *          through the recording RPC, and the state panel and the wallet's payout panel are rendered with the site's
  *          React on the server. The words are copy-states.ts; the amounts are the SDK's mirror of the program.
  *          Filter: `bun test tests/ -t "every public state renders"`.
- * Version: 0.1.3 (Sprint 44: an unconfirmed void reason says "Voided"; 0.1.2, Sprint 34's review: the review rule in
- *          the campaign's own window; 0.1.1, Sprint 34: the split and the one-sided refund in the campaign's own rates)
- * Sprint:  12 (site: my entries and campaign states); 34; 44
+ * Version: 0.1.4 (Sprint 46: `ExponentChanged`'s sentence, confirmed, on its void; 0.1.3, Sprint 44: an unconfirmed
+ *          void reason says "Voided"; 0.1.2, Sprint 34's review: the review rule in the campaign's own window)
+ * Sprint:  12 (site: my entries and campaign states); 34; 44; 46
  *
  * The components are imported by a computed path, so the tests' typecheck does not follow them into the site's TSX
  * (the site typechecks them with its own configuration).
@@ -155,13 +155,20 @@ describe("every public state renders", () => {
     const cancelled = text(panel(await pageIn("void-empty", cancel)));
     expect(cancelled).toContain(STATES.feeKeptCancel);
     expect(cancelled).not.toContain(STATES.feeRefunded);
-    // Sprint 44: `ExponentChanged`'s sentence is a proposal (copy-questions.ts); until the founders confirm it the
-    // page says "Voided" and the refund lines, and nothing new.
-    expect([EXPONENT_CHANGED.confirmed, VOID_REASON[VoidReason.ExponentChanged]]).toEqual([false, null]);
+    // Sprint 46: `ExponentChanged`'s confirmed sentence (its exact words: ./clock-stake-page.test.ts) names no cause;
+    // then the refund lines and the opening fee back, still a house failure. Nothing else new.
     const exponent = text(panel(await pageIn("void-stale", { void_reason: VoidReason.ExponentChanged })));
-    expect(exponent).toContain(STATES.void);
-    expect(exponent).not.toContain(EXPONENT_CHANGED.en);
-    expect(exponent).not.toContain("price feed stopped updating");
+    const reason = exponent.slice(0, exponent.indexOf(STATES.refunded));
+    expect([EXPONENT_CHANGED.confirmed, reason.includes(EXPONENT_CHANGED.en), /cause|Brot's/.test(reason)]).toEqual([
+      true,
+      true,
+      false,
+    ]);
+    for (const line of [STATES.refunded, STATES.prizeBack, STATES.feeRefunded]) expect(exponent).toContain(line);
+    expect([exponent.includes(STATES.feeKept), exponent.includes("price feed stopped updating")]).toEqual([
+      false,
+      false,
+    ]);
   });
 
   test("a house campaign's split names Brot's house share, never a creator's (Sprint 36, s36f1)", async () => {

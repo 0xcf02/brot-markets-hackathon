@@ -4,14 +4,15 @@
  *          accepts, a US exchange holiday, an early close, too near the end of today's hours to land, outside the site's
  *          list), in English, the site's language (W-1), with the Portuguese kept beside it. The page's flag is in
  *          ./copy-flag.ts.
- * Version: 0.2.0 (Sprint 45's fix round: Brot's rule, never a claim about when prices are updated (coordinator 1,
- *          red team L-6, privacy 1); "US exchange holiday" (privacy 3); the last-minute refusal (coordinator 9); the
- *          early close's margin; outside the list on both ends)
- * Sprint:  45 (lane qw)
+ * Version: 0.2.1 (Sprint 46: confirmed, FD 2026-11-24, the words unchanged; 0.2.0, Sprint 45's fix round: Brot's rule,
+ *          never a claim about when prices are updated; "US exchange holiday"; the last-minute refusal; the early
+ *          close's margin; outside the list on both ends)
+ * Sprint:  45 (lane qw); 46
  *
- * The specification words none of these. Each is a proposal [PROP] for the founders, listed in the session log; they
- * show, as every refusal of the box does, since the box must say why it stops. D-m's words are ruled out here as in
- * all the site's copy (tests/site/copy-vocabulary.test.ts), so a holiday is the exchanges' and a session theirs.
+ * The specification words none of these. This lane proposed them and the founder confirmed them [FD 2026-11-24: "ok
+ * para os textos noos no site"]; they show, as every refusal of the box does, since the box must say why it stops.
+ * D-m's words are ruled out here as in all the site's copy (tests/site/copy-vocabulary.test.ts), so a holiday is the
+ * exchanges' and a session theirs.
  */
 import { FEED_WINDOWS, type Words } from "@brot/sdk/read";
 
@@ -35,14 +36,14 @@ const PT: Record<ClosedHours, { campaign: string; price: string }> = {
 /** A refusal's words and its short tag. */
 export type HoursWords = Words & { tag: string };
 
-/** [PROP] The program's own refusal (`OutsideMarketWindow`) in general words, for any place that shows it. */
+/** [FD 2026-11-24] The program's own refusal (`OutsideMarketWindow`) in general words, for any place that shows it. */
 export const OUTSIDE_HOURS: HoursWords = {
   tag: "Outside hours",
   en: `Brot opens gold and stock campaigns only Monday to Friday, inside fixed UTC hours that fall within their exchanges' sessions in every season (gold ${span("Gold", "to")}, stocks ${span("Equities", "to")}), and not on US exchange holidays or after early closes: such a campaign opens and ends inside them.`,
   pt: `A Brot só abre campanhas de ouro e de ações de segunda a sexta, dentro de horários fixos em UTC que caem dentro das sessões das bolsas em todas as estações do ano (ouro das ${span("Gold", "às")}, ações das ${span("Equities", "às")}), e não em feriados das bolsas dos EUA nem depois de um fechamento antecipado: uma campanha assim abre e termina dentro deles.`,
 };
 
-/** [PROP] Each refusal of the box, for the opening (now) or the deadline. */
+/** [FD 2026-11-24] Each refusal of the box, for the opening (now) or the deadline. */
 export const HOURS_REFUSALS = {
   openingOutside: (h: ClosedHours): HoursWords => ({
     tag: "Outside hours",

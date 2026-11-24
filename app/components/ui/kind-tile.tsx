@@ -1,11 +1,22 @@
 /**
  * Purpose: the campaign's kind as a letter tile on the kind's own colour, with its name beside it in the screens. The six kinds (P1 §4.2, and the Meteora graduation) map from the program's reader kinds in the SDK's TP table.
- * Version: 0.1.0
- * Sprint:  09 (site shell, theme and wallet; the design of Sprint -1)
+ * Version: 0.1.1 (Sprint 46: the Clock and a stake share, K and S, in the pool's and the stake's colours)
+ * Sprint:  09 (site shell, theme and wallet; the design of Sprint -1); 46
  */
 import { cx } from "./cx";
 
-export type KindName = "price" | "burn" | "lock" | "pool" | "stake" | "curve" | "checkins" | "average" | "close";
+export type KindName =
+  | "price"
+  | "burn"
+  | "lock"
+  | "pool"
+  | "stake"
+  | "curve"
+  | "checkins"
+  | "average"
+  | "close"
+  | "clock"
+  | "stake-share";
 
 const TONE: Record<KindName, string> = {
   price: "bg-k-price-bg text-k-price-fg",
@@ -17,6 +28,8 @@ const TONE: Record<KindName, string> = {
   checkins: "bg-k-pool-bg text-k-pool-fg",
   average: "bg-k-price-bg text-k-price-fg",
   close: "bg-k-price-bg text-k-price-fg",
+  clock: "bg-k-pool-bg text-k-pool-fg",
+  "stake-share": "bg-k-stake-bg text-k-stake-fg",
 };
 
 // The approved prototype's letters (prototype-lab/campaigns, ui/parts.js): $ for a price, P for a pool, V for a validator.
@@ -30,6 +43,8 @@ const LETTER: Record<KindName, string> = {
   checkins: "C",
   average: "A",
   close: "T",
+  clock: "K",
+  "stake-share": "S",
 };
 
 export function KindTile({ kind, small, className }: { kind: KindName; small?: boolean; className?: string }) {

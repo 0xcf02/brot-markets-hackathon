@@ -9,8 +9,9 @@
  *          rates it uses, passed in (example.ts), never as every campaign's. Since Sprint 36 (lane s36f1) it says what
  *          the program does: a house campaign's share is Brot's, the Turbo fee, Brot's part of an added prize and a
  *          refunded voucher's principal are kept, and a no-entry void for Brot's cause returns the opening fee.
- * Version: 0.4.0 (Sprint 36: what the program keeps; 0.3.0, Sprint 34: the tiers, no fixed rate or amount)
- * Sprint:  13 (site: ranking, notices and copy); 19; 34; 36
+ * Version: 0.4.1 (Sprint 46: the void's outside causes while P-1's switch is on, FD 2026-11-24; 0.4.0, Sprint 36: what
+ *          the program keeps; 0.3.0, Sprint 34: the tiers, no fixed rate or amount)
+ * Sprint:  13 (site: ranking, notices and copy); 19; 34; 36; 46
  */
 import { pct } from "../entry/copy";
 
@@ -74,6 +75,13 @@ export const FEES = {
     "The opening fee comes back too when the cause was Brot's: a reading Brot's service missed, or a void the team records as Brot's fault.",
   voidOutside:
     "Brot keeps the opening fee when the cause was outside Brot: an account that can no longer be read, a price feed that stopped updating, or a void the team records as an outside cause.",
+  // [FD 2026-11-24: "ok para a versão nova da página de taxas"] In voidOutside's place while the config's Pyth-failure
+  // switch (P-1, QUESTION-FORMATS-SPEC 1.0.2 section 7.10) is on: a Pyth failure on a price campaign opened then
+  // returns everything (./void-outside-line.tsx).
+  voidOutsidePythFailure:
+    "Brot keeps the opening fee when the cause was outside Brot: an account that can no longer be read, or a void the team records as an outside cause. If a price feed stops updating in a price campaign opened while this rule is on, everything comes back, the opening fee included.",
+  voidOutsidePythFailurePt:
+    "A Brot fica com a taxa de abertura quando a causa foi externa: uma conta que não pode mais ser lida, ou uma anulação que a equipe registra como causa externa. Se um feed de preço parar de atualizar numa campanha de preço aberta com esta regra ligada, tudo volta, inclusive a taxa de abertura.",
   voidEmpty:
     "With no entry at all, the cause decides the same way: the opening fee comes back when the void was Brot's. Brot keeps it when the creator cancels, and when a campaign nobody entered resolves YES or NO.",
 

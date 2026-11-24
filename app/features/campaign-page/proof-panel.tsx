@@ -9,7 +9,7 @@
  *          (./curve-progress.tsx), and in the details the token's mint (its CA) beside the pool: the title names the
  *          curve by its ticker, so its addresses live here.
  *          On a pool-average campaign, its window as Brot's copy holds it (./pool-window-panel.tsx).
- * Version: 0.4.3 (Sprint 43: the pool's window; 0.4.2, the address links moved to features/tokens; 0.4.1, the token's mint and the copy buttons; 0.4.0, the sixth kind's curve; 0.3.0, the details folded)
+ * Version: 0.4.4 (Sprint 46: a stake share's note; 0.4.3, Sprint 43: the pool's window; 0.4.2, the address links moved to features/tokens; 0.4.1, the token's mint and the copy buttons; 0.4.0, the sixth kind's curve; 0.3.0, the details folded)
  * Sprint:  11 (site: campaign page and entry)
  */
 "use client";
@@ -21,6 +21,7 @@ import { cx } from "@/components/ui/cx";
 import { Outcome, shortAddress } from "@/lib/brot";
 import { AddressLinks } from "@/features/tokens/address-links";
 import { PRICE, PROOF, RAW_UNIT } from "./copy";
+import { shareNote } from "./copy-clock-stake";
 import { curveMintOf } from "./curve";
 import { CurveProgress } from "./curve-progress";
 import { PoolWindowPanel } from "./pool-window-panel";
@@ -100,6 +101,9 @@ export function ProofPanel({ data, proof }: { data: PageData; proof: Proof }) {
       ) : null}
       {proof.kind === "stake" && proof.measuredEpoch !== null ? (
         <p className="m-0 mt-3 text-sm text-muted">{PROOF.stakeNote(proof.measuredEpoch.toString())}</p>
+      ) : null}
+      {proof.kind === "stake-share" && proof.measuredEpoch !== null ? (
+        <p className="m-0 mt-3 text-sm text-muted">{shareNote(proof.measuredEpoch.toString())}</p>
       ) : null}
       {before && proof.price ? <PriceWarning proof={proof} maxAge={c.maxAge} /> : null}
       <details className="fold cp-proof-more">

@@ -6,9 +6,10 @@
  *          time known to be closed (a listed holiday, a listed early close until its evening reopen, less the same
  *          margin, and the weekly spans closed in every season), or "cannot tell" outside the calendar's dates; never a
  *          weekday time that is merely outside Brot's window. Pure; on every cluster [Sprint 45's fix round, M-2].
- * Version: 0.2.0 (Sprint 45's fix round: day numbers before any date is written (L-1), the early-close margin (L-2),
- *          every cluster (M-2), the flag's known-closed rule and its "cannot tell" (M-1, L-7, privacy 2))
- * Sprint:  45 (lane qw: the calendar)
+ * Version: 0.3.0 (Sprint 46: the every-season spans gold's Friday evening and the equities' weekday edges; the margin
+ *          confirmed, FD 2026-11-24; 0.2.0, Sprint 45's fix round: day numbers before any date is written (L-1), the
+ *          early-close margin (L-2), every cluster (M-2), the flag's known-closed rule and its "cannot tell")
+ * Sprint:  45 (lane qw: the calendar); 46
  */
 import {
   bytesToHex,
@@ -26,8 +27,9 @@ import {
 import { CALENDAR, CALENDAR_FIRST_DAY, CALENDAR_LAST_DAY, type ClosedHours, type Closure } from "./calendar";
 
 /**
- * [PROP] A deadline this close before an early close is refused too, and flagged: kind 8's measuring gap
- * (`CLOSE_MAX_GAP_SECONDS`, 60 s) plus five minutes, so the last price before the close is not the only one left.
+ * [FD 2026-11-24: "ok para os textos noos no site e a margem de 6 min"] A deadline this close before an early close is
+ * refused too, and flagged: kind 8's measuring gap (`CLOSE_MAX_GAP_SECONDS`, 60 s) plus five minutes, so the last price
+ * before the close is not the only one left.
  */
 export const EARLY_CLOSE_MARGIN_SECONDS = 360n;
 
@@ -85,20 +87,25 @@ export function windowedHours(cluster: Cluster, kind: number, feedHex: string | 
   return hours === "Equities" || hours === "Gold" ? hours : null;
 }
 
+/** Monday to Friday, a span on each (Sprint 46: the equities' every-season edges of each session). */
+const WEEKDAYS = (from: number, to: number) => [0, 1, 2, 3, 4].map((d) => [d, from, to] as const);
+
 /**
  * The weekly spans Pyth's published schedules close in every season, as [weekday (Monday 0), from, to) in seconds of
- * the UTC day: Saturday for both, Sunday for equities, Sunday before 22:00 UTC for gold (its session opens at 18:00 New
- * York time, 22:00 UTC in summer and 23:00 in winter). tests/site/feed-hours-calendar.test.ts holds each to Pyth.
+ * the UTC day, New York at UTC−4 in summer and UTC−5 in winter: for gold, Friday from 22:00 UTC (its week ends at 17:00
+ * New York time, 21:00 or 22:00 UTC), Saturday, and Sunday before 22:00 UTC (it opens at 18:00 New York time, 22:00 or
+ * 23:00 UTC); for equities, every weekday before 13:30 UTC and from 21:00 UTC (the session runs 09:30 to 16:00 New York
+ * time, 13:30 to 20:00 UTC in summer and 14:30 to 21:00 in winter), Saturday and Sunday. Sprint 46 added Friday's
+ * evening and the weekday edges, Sprint 45's open item once the flag is drawn. tests/site/feed-hours-flag.test.ts holds
+ * every quarter hour of each to Pyth's schedules over the calendar's dates, both seasons.
  */
 export const WEEKLY_CLOSED: Readonly<Record<ClosedHours, readonly (readonly [number, number, number])[]>> = {
   Gold: [
+    [4, 79_200, 86_400],
     [5, 0, 86_400],
     [6, 0, 79_200],
   ],
-  Equities: [
-    [5, 0, 86_400],
-    [6, 0, 86_400],
-  ],
+  Equities: [...WEEKDAYS(0, 48_600), ...WEEKDAYS(75_600, 86_400), [5, 0, 86_400], [6, 0, 86_400]],
 };
 
 /** Time known to be closed, for the page's flag; or `cannotTell` outside the calendar's dates. */
@@ -112,11 +119,12 @@ export type KnownClosed =
 export function knownClosed(hours: ClosedHours, unix: bigint): KnownClosed | null {
   const { day, second } = utcDayOf(unix);
   if (!inCalendar(day)) return { why: "cannotTell", first: CALENDAR_FIRST_DAY, last: CALENDAR_LAST_DAY };
+  // A listed holiday is named on its whole day, before the weekly spans that also cover parts of it (Sprint 46).
+  const { date, closure } = closureOn(hours, day);
+  if (closure?.kind === "holiday") return { why: "holiday", date };
   const weekday = weekdayOf(day);
   const s = Number(second);
   if (WEEKLY_CLOSED[hours].some(([d, from, to]) => d === weekday && from <= s && s < to)) return { why: "weekly" };
-  const { date, closure } = closureOn(hours, day);
-  if (closure?.kind === "holiday") return { why: "holiday", date };
   if (closure?.closesAt === undefined) return null;
   const from = secondsOf(closure.closesAt) - EARLY_CLOSE_MARGIN_SECONDS;
   const to = closure.reopensAt === undefined ? 86_400n : secondsOf(closure.reopensAt);

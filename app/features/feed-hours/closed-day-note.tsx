@@ -2,10 +2,10 @@
  * Purpose: the campaign page's flag on a gold or stock price campaign whose deadline is known to fall when its price is
  *          not updated, or that the site's list cannot tell (QUESTION-FORMATS-SPEC 1.0.2 section 7.10, P-1c: "the site
  *          flags any campaign on such a day that it did not open"), drawn under the creator notice in the page's
- *          header, on every cluster, and only while the outcome is not recorded. Its sentences are proposals: nothing is
- *          drawn until the founders confirm them (./copy-flag.ts, `confirmed: false`).
- * Version: 0.2.0 (Sprint 45's fix round: known-closed time only, "cannot tell" apart, nothing once resolved)
- * Sprint:  45 (lane qw)
+ *          header, on every cluster, and only while the outcome is not recorded. A sentence is drawn only once confirmed
+ *          (./copy-flag.ts, `confirmed`): both are since the founder's answer of 2026-11-24.
+ * Version: 0.2.1 (Sprint 46: drawn, both sentences confirmed; 0.2.0, Sprint 45's fix round: known-closed time only)
+ * Sprint:  45 (lane qw); 46
  */
 import { TriangleAlert } from "lucide-react";
 import type { Campaign, Cluster } from "@brot/sdk/read";
