@@ -2,8 +2,8 @@
  * Purpose: the feed watcher's rules: only price campaigns are resolved, nothing is sent while the standby gate is
  *          closed, an error is reported and the next tick still runs, overlapping ticks are skipped, and stop()
  *          ends the loop. No network: the campaigns and the resolve task are fakes; ticks are driven by hand.
- * Version: 0.1.0
- * Sprint:  07 (standby keeper and watchdog)
+ * Version: 0.1.1 (Sprint 46: the fake campaigns carry a deadline)
+ * Sprint:  07 (standby keeper and watchdog); 46
  */
 import { describe, expect, test } from "bun:test";
 
@@ -14,8 +14,9 @@ import type { OpenCampaign } from "../src/campaigns";
 import type { AttemptResult } from "../src/resolve";
 import { priceCampaigns, shouldSkipTick, startWatcher } from "../src/watcher";
 
+/** A campaign of `kind` whose deadline is far ahead (since Sprint 46 the watcher reads it: P-1c's proof window). */
 const open = (name: string, kind: number): OpenCampaign =>
-  ({ address: name as Address, campaign: { kind } }) as unknown as OpenCampaign;
+  ({ address: name as Address, campaign: { kind, deadlineAt: 10n ** 12n } }) as unknown as OpenCampaign;
 const PRICE = open("price", ReaderKind.PriceTouch);
 const OTHER = open("other", ReaderKind.SupplyAtMost);
 const resolved = (item: OpenCampaign): AttemptResult => ({

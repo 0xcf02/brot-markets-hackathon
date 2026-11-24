@@ -3,8 +3,9 @@
  *          version; it opens again as it is; a file of another version, or one that is not the indexer's, is refused
  *          and never changed; a read-only open refuses an empty file and every write; `tx` rolls back on a throw; the
  *          dump lists the rebuildable tables. Filter: `bun test services/indexer`.
- * Version: 0.1.2 (schema 5, Sprint 37: the USDC tables; 0.1.1, schema 2: the referral tables, rebuildable)
- * Sprint:  08 (indexer, API, relay and points); 14 (referral, lane L14R); 37
+ * Version: 0.1.3 (Sprint 46: the additive `skipped_events`; 0.1.2, schema 5, Sprint 37: the USDC tables; 0.1.1,
+ *          schema 2: the referral tables, rebuildable)
+ * Sprint:  08 (indexer, API, relay and points); 14 (referral, lane L14R); 37; 46
  */
 import { afterAll, describe, expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
@@ -40,6 +41,7 @@ describe("the indexer's SQLite file", () => {
       "referrals",
       "settlements",
       "signatures",
+      "skipped_events",
       "sponsor_prizes",
       "token_payouts",
       "tx_positions",
@@ -69,6 +71,7 @@ describe("the indexer's SQLite file", () => {
       "token_payouts",
       "escrow_releases",
       "voucher_tokens",
+      "skipped_events",
     ]);
     again.close();
   });
