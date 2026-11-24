@@ -6,7 +6,7 @@
  *          (`currency`), token units; times are Unix seconds. `GET /api/v1/closed-campaigns?campaign=&opening=&limit=&offset=`
  *          on the indexer, forwarded unchanged by the read API; newest close first. It only adds to TP §6. The
  *          conventions are indexer.ts's.
- * Version: 0.0.3 (Sprint 48: `house_demo`; 0.0.2, 2026-11-13: `settle_mode`, so a refund is never shown as paid out)
+ * Version: 0.0.4 (Sprint 48's fix round: `house_demo` nullable; 0.0.3, Sprint 48: `house_demo`; 0.0.2, 2026-11-13: `settle_mode`, so a refund is never shown as paid out)
  * Sprint:  08 (indexer, API, relay and points), the closed campaigns' history; 48
  */
 import { z } from "zod";
@@ -48,9 +48,10 @@ export const ClosedCampaignSchema = z.object({
   cancelled: z.boolean(),
   /**
    * Sprint 48 (lane qs): a kind 19 opening whose Cake is a house demonstration (QUESTION-FORMATS-SPEC section 7.9);
-   * false on every other kind. Absent from an indexer older than Sprint 48.
+   * false on every other kind; null when the indexer cannot tell (its `CakeCreated` not placed). Absent from an
+   * indexer older than Sprint 48.
    */
-  house_demo: z.boolean().optional(),
+  house_demo: z.boolean().nullable().optional(),
   pool_yes: Count,
   pool_no: Count,
   prize_lamports: Count,

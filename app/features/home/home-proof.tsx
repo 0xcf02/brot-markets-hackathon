@@ -84,7 +84,7 @@ export function HomeProof({ card, reading, now }: { card: Card; reading: Reading
           <b className="num">{reading && kind !== "cake" ? valueText(kind, reading.value, reading.exponent, card.asset) : "—"}</b>
         </div>
         <div>
-          <small>{kind === "cake" ? CAKE_COPY.kind : `YES if ${comparator(card) === "≥" ? "at or above" : "at or below"}`}</small>
+          <small>{kind === "cake" ? (reading?.cake?.kindName ?? CAKE_COPY.kind) : `YES if ${comparator(card) === "≥" ? "at or above" : "at or below"}`}</small>
           <b className="num dim">
             {kind === "cake"
               ? `${kindAnswers(card.kind, reading?.cake).yes} or ${kindAnswers(card.kind, reading?.cake).no}`

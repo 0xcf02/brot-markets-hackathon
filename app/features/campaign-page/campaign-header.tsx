@@ -33,6 +33,7 @@ import { rpc } from "@/lib/rpc";
 import { CURRENCY } from "@/features/usdc/copy-usdc";
 import { exactOf, moneyOf } from "@/features/usdc/money";
 import { CakeNotes } from "@/features/cake/cake-notes";
+import { CAKE_COPY } from "@/features/cake/copy";
 import { cakeFlags, cakeOf, cakeTermsOf } from "@/features/cake/view";
 import { KINDS } from "@/features/campaigns/card-parts";
 import { TokenLabel } from "@/features/tokens/token-label";
@@ -128,7 +129,7 @@ export function CampaignHeader({
       <div className="cp-eyebrow">
         <span className={`chip cp-kind kind-${proof.kind}`}>
           <span aria-hidden="true">{KINDS[proof.kind].tile}</span>
-          {KIND_NAME[proof.kind]}
+          {proof.kind === "cake" ? CAKE_COPY.kindOf(cake?.format) : KIND_NAME[proof.kind]}
         </span>
         {token ? <TokenLabel token={token} className="cp-name" /> : <span className="cp-name">{name}</span>}
         <span className="cp-state">

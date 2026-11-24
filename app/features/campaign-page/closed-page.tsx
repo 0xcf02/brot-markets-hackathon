@@ -106,7 +106,7 @@ export function ClosedCampaignPage(props: {
         <div className="cp-eyebrow">
           <span className={`chip cp-kind kind-${kind}`}>
             <span aria-hidden="true">{KINDS[kind].tile}</span>
-            {KIND_NAME[kind]}
+            {cake?.kindName ?? KIND_NAME[kind]}
           </span>
           {token ? <TokenLabel token={token} className="cp-name" /> : <span className="cp-name">{name}</span>}
           <span className="cp-state">

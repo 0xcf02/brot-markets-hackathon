@@ -6,8 +6,9 @@
  *          subject named as the live page names it (a price by its ticker, a pool by its address shortened). `null`
  *          whenever a field it needs is null or absent (an older indexer, content not rebuilt): the page then keeps the
  *          neutral pair and "A two-answer question". Pure, and the hook that reads the route for a closed page.
- * Version: 0.1.0
- * Sprint:  48 (lane qw, second pass)
+ * Version: 0.2.0 (Sprint 48's fix round: the read keyed by campaign and opening, the route checked to be the item's,
+ *          an unknown group or unit gives nothing, the kind named by the route's format; 0.1.0)
+ * Sprint:  48 (lane qw, second pass; the fix round)
  */
 import { useEffect, useState } from "react";
 import { bytesToHex, feedLabel, feedSymbol, formatSol, formatUtc, hexToBytes, SITE_WORDS } from "@brot/sdk/read";
@@ -24,9 +25,9 @@ function subjectName(key: string): string {
   return symbol ? feedLabel(symbol).replace(/\/USD$/, "") : CAKE_COPY.unknownFeed;
 }
 
-/** One side's subjects, joined; `null` when a subject's group is not known. */
+/** One side's subjects, joined; `null` when a subject's group is not known, or not a duel's 0 or 1. */
 function sideOf(route: CakeRoute, group: number): string | null {
-  if (route.subjects.some((s) => s.group === null || s.group === undefined)) return null;
+  if (route.subjects.some((s) => s.group !== 0 && s.group !== 1)) return null;
   return route.subjects
     .filter((s) => s.group === group)
     .map((s) => subjectName(s.key))
@@ -42,10 +43,11 @@ export function routeAnswers(route: CakeRoute): AnswerNames | null {
   return yes && no ? { yes, no } : null;
 }
 
-/** F2's line in its unit, as the live page shows it. */
-function lineText(line: { value: string; unit: "bps" | "lamports" }): string {
+/** F2's line in its unit, as the live page shows it; `null` for a unit the site does not know. */
+function lineText(line: { value: string; unit: string }): string | null {
   const v = BigInt(line.value);
   if (line.unit === "lamports") return `${formatSol(v)} SOL`;
+  if (line.unit !== "bps") return null;
   return `${v < 0n ? "−" : "+"}${(Number(v < 0n ? -v : v) / 100).toFixed(2)}%`;
 }
 
@@ -61,25 +63,43 @@ export function routeSentence(route: CakeRoute): string | null {
     if (source === "StakePoolYield") return CAKE_COPY.duelYield(names.yes, names.no, e);
     return source === "StakePoolSize" ? CAKE_COPY.duelSize(names.yes, names.no, e) : null;
   }
-  if (route.format !== "OverUnder" || !route.line || !e) return null;
+  const line = route.line ? lineText(route.line) : null;
+  if (route.format !== "OverUnder" || line === null || !e) return null;
   const all = route.subjects.map((s) => subjectName(s.key)).join(" + ");
-  if (source === "StakePoolYield") return CAKE_COPY.lineYield(all, lineText(route.line), e);
-  return source === "StakePoolSize" ? CAKE_COPY.lineSize(all, lineText(route.line), e) : null;
+  if (source === "StakePoolYield") return CAKE_COPY.lineYield(all, line, e);
+  return source === "StakePoolSize" ? CAKE_COPY.lineSize(all, line, e) : null;
 }
 
-/** A closed kind 19 campaign's answers and sentence from its Cake route, once read; `null` before or without one. */
+/** What a closed page takes from its Cake route: the answers, the sentence and the kind's name by its format. */
+export const closedCakeOf = (route: CakeRoute) => ({
+  names: routeAnswers(route),
+  sentence: routeSentence(route),
+  kindName: CAKE_COPY.kindOf(route.format),
+});
+
+/**
+ * A closed kind 19 campaign's answers, sentence and kind name from its Cake route, once read; `null` before, without
+ * one, for another kind, or when the route is another opening's (the diff audit's L1, the red team's L5): the read is
+ * keyed by `campaign#opening`, so a new item never shows the previous one's route.
+ */
 export function useClosedCake(item: { kind: string; campaign: string; opening: number }) {
-  const [route, setRoute] = useState<CakeRoute | null>(null);
+  const key = `${item.campaign}#${item.opening}`;
+  const [read, setRead] = useState<{ key: string; route: CakeRoute } | null>(null);
   useEffect(() => {
     if (item.kind !== "CakeAnswer") return;
     let live = true;
     fetchCakeRoute(item.campaign, fetch, undefined, item.opening).then(
-      (r) => live && setRoute(r),
+      (route) => live && route && setRead({ key: `${item.campaign}#${item.opening}`, route }),
       () => undefined,
     );
     return () => {
       live = false;
     };
   }, [item.kind, item.campaign, item.opening]);
-  return route ? { names: routeAnswers(route), sentence: routeSentence(route) } : null;
+  if (item.kind !== "CakeAnswer" || read === null || read.key !== key) return null;
+  return routeFits(read.route, item) ? closedCakeOf(read.route) : null;
 }
+
+/** The route is the item's own: its campaign and its opening. */
+export const routeFits = (route: CakeRoute, item: { campaign: string; opening: number }): boolean =>
+  route.campaign === item.campaign && route.opening === item.opening;

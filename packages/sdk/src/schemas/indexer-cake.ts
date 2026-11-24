@@ -8,8 +8,10 @@
  *          (lane qs's `47a3fcd1`), what the creating `cake_create` signed, served only when it rebuilds the Cake's content
  *          hash and `null` otherwise: each subject's duel `group`, `order_desc`, F2's `line` with its unit (`bps` of a
  *          rate's change, `lamports` of pool sizes' growth; `null` on a duel) and a pool question's `epochs` (E0, E1;
- *          `null` on prices). Each is optional too, so an indexer older than Sprint 48 still parses.
- * Version: 0.2.0 (Sprint 48: `group`, `order_desc`, `line`, `epochs`; 0.1.0)
+ *          `null` on prices). Each is optional too, so an indexer older than Sprint 48 still parses; a group past 1 or
+ *          a unit the site does not know parses, and the site names nothing from it (the diff audit's L3).
+ * Version: 0.2.1 (Sprint 48's fix round: any group, any unit; 0.2.0, Sprint 48: `group`, `order_desc`, `line`,
+ *          `epochs`; 0.1.0)
  * Sprint:  47 (lane qw, from the reviews of lane qs's pass [ORCH 2026-11-24]); 48
  *
  * The site's rules for it (app/features/cake/route.ts): nothing is final until the route says `final`; a voided
@@ -39,7 +41,7 @@ export const CakeSubjectRouteSchema = z.object({
   field: z.number().int(),
   key: z.union([Hex32, Address]),
   /** A duel's side, 0 for A and 1 for B (0 on F2); null when the content was not rebuilt, absent before Sprint 48. */
-  group: z.number().int().min(0).max(1).nullable().optional(),
+  group: z.number().int().nonnegative().nullable().optional(),
   baseline: CakeRouteRecordSchema.nullable(),
   measure: CakeRouteRecordSchema.nullable(),
 });
@@ -69,10 +71,7 @@ export const CakeRouteSchema = z.object({
   /** F3: group 0's change must be the lower one. Null when the content was not rebuilt; absent before Sprint 48. */
   order_desc: z.boolean().nullable().optional(),
   /** F2's line in its unit: bps of a rate's change, or lamports of summed growth. Null on a duel. */
-  line: z
-    .object({ value: Signed, unit: z.enum(["bps", "lamports"]) })
-    .nullable()
-    .optional(),
+  line: z.object({ value: Signed, unit: z.string() }).nullable().optional(),
   /** A pool question's E0 and E1. Null on prices. */
   epochs: z.object({ start: Count, end: Count }).nullable().optional(),
   created_slot: Count,

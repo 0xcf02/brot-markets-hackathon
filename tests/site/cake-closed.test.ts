@@ -15,7 +15,7 @@ import { describe, expect, test } from "bun:test";
 
 import { CakeRouteSchema, ClosedCampaignSchema, type CakeRoute } from "@brot/sdk/schemas";
 
-import { routeAnswers, routeSentence } from "../../app/features/cake/route-names";
+import { closedCakeOf, routeAnswers, routeFits, routeSentence } from "../../app/features/cake/route-names";
 import { CAKE_COPY } from "../../app/features/cake/copy";
 import { closedFacts } from "../../app/features/campaign-page/closed-view";
 import { ISLAND_FIRST } from "../../app/features/campaigns/closed-fixtures";
@@ -62,7 +62,6 @@ describe("a closed kind 19 campaign", () => {
       undefined,
     ]);
     expect(() => route("OverUnder", [], { line: { value: "1.5", unit: "bps" } })).toThrow();
-    expect(() => route("OverUnder", [], { line: { value: "150", unit: "percent" } })).toThrow();
     expect(ClosedCampaignSchema.parse({ ...ISLAND_FIRST, house_demo: true }).house_demo).toBe(true);
     expect(ClosedCampaignSchema.parse(ISLAND_FIRST).house_demo).toBeUndefined();
   });
@@ -119,5 +118,29 @@ describe("a closed kind 19 campaign", () => {
     expect(closedWinCampaignOf({ ...house, house_demo: false }).demo).toBe(false);
     expect(closedWinCampaignOf(house).demo).toBe(true);
     expect(closedWinCampaignOf({ ...house, origin: "Wallet" }).demo).toBe(false);
+    // Sprint 48's fix round (red team M1): unknown (null) is hidden on a House opening; never on another kind.
+    expect(ClosedCampaignSchema.parse({ ...ISLAND_FIRST, house_demo: null }).house_demo).toBeNull();
+    expect(closedWinCampaignOf({ ...house, house_demo: null }).demo).toBe(true);
+    expect(closedWinCampaignOf({ ...house, origin: "Wallet", house_demo: null }).demo).toBe(false);
+    expect(closedWinCampaignOf({ ...ISLAND_FIRST, origin: "House", house_demo: true }).demo).toBe(false);
+  });
+
+  test("the fix round: named by format, the item's own route only, an unknown group or unit names nothing", () => {
+    // [FD 2026-11-24] "Head to head" (F3), "Above or below" (F2); "A two-answer question" when unknown [ORCH].
+    expect([CAKE_COPY.kindOf(1), CAKE_COPY.kindOf("OverUnder"), CAKE_COPY.kindOf(null)]).toEqual([
+      "Head to head",
+      "Above or below",
+      "A two-answer question",
+    ]);
+    expect(closedCakeOf(duel(false)).kindName).toBe("Head to head");
+    const item = { campaign: P2, opening: 1 };
+    expect([routeFits(duel(false), item), routeFits(duel(false), { ...item, opening: 2 })]).toEqual([true, false]);
+    expect(routeFits(duel(false), { ...item, campaign: P1 })).toBe(false);
+    const wide = route("Duel", [{ source: "PythPrice", key: SOL, group: 2 }], { order_desc: false });
+    expect([wide.subjects[0]!.group, routeAnswers(wide)]).toEqual([2, null]);
+    const odd = route("OverUnder", [{ source: "StakePoolYield", key: P1, group: 0 }], {
+      ...{ order_desc: false, line: { value: "250", unit: "percent" }, epochs: { start: "700", end: "702" } },
+    });
+    expect([odd.line?.unit, routeSentence(odd)]).toEqual(["percent", null]);
   });
 });
