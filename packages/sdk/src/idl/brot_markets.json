@@ -16380,7 +16380,7 @@
     {
       "code": 6377,
       "name": "HouseFailureRelabel",
-      "msg": "A void the Pyth-failure rule makes Brot's failure cannot be relabelled as an outside cause"
+      "msg": "Under the Pyth-failure rule, a void that is Brot's failure cannot be relabelled as an outside cause"
     },
     {
       "code": 6378,
