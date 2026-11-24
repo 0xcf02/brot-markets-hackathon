@@ -26,7 +26,7 @@
 import { address, type Address } from "@solana/kit";
 
 import { decodeCampaign, decodePoolWindow, type Campaign } from "./accounts";
-import { cakeDecision, viewCake } from "./cake";
+import { cakeAgrees, cakeDecision, viewCake } from "./cake";
 import { poolMedian, windowStateOf } from "./chain/pool-window";
 import { poolWindowAddress } from "./pdas";
 import { bytesToHex } from "./bytes";
@@ -63,8 +63,25 @@ const STALE =
 const result = (c: Campaign, at: Address, chain: ChainTime) =>
   ({ campaign: at, kind: c.kind, outcome: c.outcome, recorded: c.observedValue, asOf: chain }) as const;
 
-/** Sprint 47: a kind 19 campaign's Cake is released once the campaign closes, or is not resolved yet. */
-const CAKE_GONE = "the Cake is released (its campaign closed) or not resolved: its result is in its CakeResolved event";
+/**
+ * Sprint 47: kind 19 records its Cake's winning answers (bit 0 the first, bit 1 the second), never a measured value.
+ * A Cake lives as long as its campaign (`cake_release` needs the campaign gone), so one not read here is a disagreement.
+ */
+function recheckCake(
+  c: Campaign,
+  base: ReturnType<typeof result>,
+  metric: string,
+  raw: { owner: string; data: Uint8Array } | null,
+): Recheck {
+  const cake = raw ? attempt(() => viewCake(raw)) : null;
+  const d = cake ? cakeDecision(cake) : null;
+  const reread = d?.decided ? d.observed : null;
+  const note = cake
+    ? "the Cake's winning answers, one bit each: no measured value"
+    : "the Cake does not read as one here";
+  const matches = reread === null ? null : reread === c.observedValue;
+  return { ...base, account: metric, field: "winners", reread, matches, consistent: cakeAgrees(c, cake), note };
+}
 
 /** Sprint 43: a pool-price campaign's window account is closed once the campaign is settled. */
 const CLOSED_WINDOW = "the window account is closed (after settlement): the median is in the CampaignResolved event";
@@ -89,6 +106,8 @@ export async function recheck(campaign: Address | string, rpcUrl: string, search
   const chain = await readChainTime(rpc);
   const base = result(c, at, chain);
   const metric = c.metricAccount;
+  // Sprint 47: kind 19 is re-read from its Cake whatever its outcome, with a definite `consistent` [ORCH 2026-11-24].
+  if (c.kind === ReaderKind.CakeAnswer) return recheckCake(c, base, metric, await fetchRaw(rpc, metric));
   if (c.outcome === Outcome.Void && c.voidReason !== VoidReason.StaleFeed) {
     const note = `voided (${VoidReason[c.voidReason]}): nothing was read to record a value`;
     return { ...base, account: metric, field: "none", reread: null, matches: null, consistent: null, note };
@@ -172,13 +191,6 @@ export async function recheck(campaign: Address | string, rpcUrl: string, search
     }
     case ReaderKind.StakeShareAtLeast:
       return compare(null, "share (bps)", "both stakes are read by syscall in the measured epoch only");
-    // Sprint 47: kind 19 records its Cake's winning answers (bit 0 the first, bit 1 the second), never a measured
-    // value; the Cake keeps its records and result until it is released after the campaign closes.
-    case ReaderKind.CakeAnswer: {
-      const cake = read ? attempt(() => cakeDecision(viewCake(read))) : null;
-      if (!cake?.decided) return compare(null, "winners", CAKE_GONE);
-      return compare(cake.observed, "winners", "the Cake's winning answers, one bit each: no measured value");
-    }
     default:
       return compare(null, "epoch stake", "the epoch stake is read by syscall in the measured epoch only");
   }

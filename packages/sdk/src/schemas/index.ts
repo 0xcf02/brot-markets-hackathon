@@ -22,6 +22,7 @@ export * from "./house-schedule";
 export * from "./indexer";
 export * from "./indexer-closed";
 export * from "./indexer-usdc";
+export * from "./indexer-cake";
 export * from "./indexer-openings";
 export * from "./open-campaign";
 export * from "./partners";

@@ -25,13 +25,19 @@ function row(campaign: string, change: Partial<Row> = {}): Row {
 }
 
 describe("my wins: never a house demonstration (Sprint 47)", () => {
-  test("a kind 19 win the team opened is left out of the list and the best win; any other kind 19 win stays", () => {
+  test("a kind 19 win is listed once its Cake's flag says it is no demonstration; a demonstration never is", () => {
     const cake = { kind: "CakeAnswer" } as Row["sentence"];
     const demo = row("demo", { received: settled(9n * SOL), at: 1n, team: true, sentence: cake });
     const mine = row("mine", { received: settled(SOL), at: 2n, sentence: cake });
-    const wins = winsOf([demo, mine]);
+    const unknown = row("unknown", { received: settled(2n * SOL), at: 3n, sentence: cake });
+    const flags = new Map([
+      ["demo", true],
+      ["mine", false],
+    ]);
+    const wins = winsOf([demo, mine, unknown], flags);
     expect(wins.map((w) => w.row.campaign)).toEqual(["mine"]);
-    expect(figuresOf([demo, mine], wins).best?.row.campaign).toBe("mine");
+    expect(figuresOf([demo, mine, unknown], wins, flags).best?.row.campaign).toBe("mine");
+    expect(winsOf([demo, mine])).toEqual([]);
   });
 });
 

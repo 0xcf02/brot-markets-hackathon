@@ -4,7 +4,8 @@
  *          demonstration (its operators, the house opener, a team key and the admin refused with `OperatorCannotJoin`,
  *          anyone else accepted) and on question 55's pools (open in E0, locked from E1 − 1's start by the Clock), with
  *          `publicState` reading the same Cake; and the Cake's marks and result as the program wrote them, against the
- *          campaign `resolve_campaign` recorded from it. Needs the SBF build (the devnet one). Filter:
+ *          campaign `resolve_campaign` recorded from it, and `recheck`'s definite answer on it through an RPC. Needs the SBF
+ *          build (the devnet one). Filter:
  *          `bun test tests/ -t "kind 19 in the SDK's mirror"`.
  * Version: 0.1.0
  * Sprint:  47 (lane qw: the Cake and kind 19)
@@ -23,6 +24,7 @@ import { addressBytes, cakeWorld, Format, Source, type CakeAsk } from "../brot/q
 import { capturedTotals, clockInEpoch, E, POOL_A, POOL_B, setPool } from "../brot/questions-cake-pools";
 import { cakeMarks } from "../brot/questions-cake-read";
 import { expectOk, fundedWallet, now, send, type World } from "../brot/setup";
+import { startFakeChain } from "../site/fake-chain";
 
 const raw = (w: World, at: Address) => {
   const a = w.client.svm.getAccount(at);
@@ -138,5 +140,16 @@ describe("kind 19 in the SDK's mirror", () => {
       publishTime: c.publishTime,
     });
     expect([c.outcome, c.voidReason]).toEqual([R.Outcome.Void, R.VoidReason.StaleFeed]);
+    // `recheck` through an RPC: the Cake's winners, never a value, and a definite `consistent` [ORCH 2026-11-24].
+    const chain = startFakeChain(w);
+    try {
+      const r = await R.recheck(o.campaign, chain.url);
+      expect([r.field, r.reread, r.consistent]).toEqual(["winners", 0n, true]);
+    } finally {
+      chain.close();
+    }
+    expect(R.cakeAgrees({ ...c, observedValue: 1n }, R.viewCake(raw(w, o.cake)!))).toBe(false);
+    expect(R.cakeAgrees(c, null)).toBe(false);
+    expect(R.cakeAgrees({ ...c, voidReason: R.VoidReason.TeamHouseFailure }, null)).toBe(true);
   });
 });

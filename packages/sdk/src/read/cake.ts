@@ -118,6 +118,33 @@ export function cakeDecision(cake: Pick<Cake, "state" | "winners" | "voidReason"
 export const cakeLateArm = (outcome: Outcome, kind: number, publishTime: bigint): boolean =>
   outcome === Outcome.Yes && kind === ReaderKind.CakeAnswer && publishTime !== 0n;
 
+/** The voids a signer records over the reading (the team's two, the creator's cancel): nothing was read from the Cake. */
+const SIGNED_VOIDS: readonly VoidReason[] = [
+  VoidReason.TeamHouseFailure,
+  VoidReason.TeamOutsideCause,
+  VoidReason.CreatorCancelled,
+];
+
+/**
+ * Whether a resolved kind 19 campaign agrees with its Cake, as `recheck` and the keeper's standby read it (a definite
+ * answer [ORCH 2026-11-24]): a void a signer recorded agrees by construction (nothing was read); any other outcome
+ * agrees only when the Cake is decided and gives exactly the outcome, reason, `observed` and `publish_time` stored.
+ */
+export function cakeAgrees(
+  campaign: Pick<Campaign, "outcome" | "voidReason" | "observedValue" | "publishTime">,
+  cake: Pick<Cake, "state" | "winners" | "voidReason" | "infoAt"> | null,
+): boolean {
+  if (campaign.outcome === Outcome.Void && SIGNED_VOIDS.includes(campaign.voidReason)) return true;
+  const d = cake === null ? null : cakeDecision(cake);
+  if (!d?.decided) return false;
+  return (
+    d.outcome === campaign.outcome &&
+    d.voidReason === campaign.voidReason &&
+    d.observed === campaign.observedValue &&
+    d.publishTime === campaign.publishTime
+  );
+}
+
 const ZERO = "11111111111111111111111111111111";
 
 /**

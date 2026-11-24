@@ -20,6 +20,7 @@ import { ChevronDown, Eye } from "lucide-react";
 import { cx } from "@/components/ui/cx";
 import { Outcome, shortAddress } from "@/lib/brot";
 import { AddressLinks } from "@/features/tokens/address-links";
+import { CakeRecords } from "@/features/cake/cake-records";
 import { PRICE, PROOF, RAW_UNIT } from "./copy";
 import { shareNote } from "./copy-clock-stake";
 import { curveMintOf } from "./curve";
@@ -86,6 +87,7 @@ export function ProofPanel({ data, proof }: { data: PageData; proof: Proof }) {
       </div>
       {proof.curve ? <CurveProgress curve={proof.curve} /> : null}
       {proof.kind === "average" ? <PoolWindowPanel data={data} /> : null}
+      {proof.kind === "cake" ? <CakeRecords address={data.address} /> : null}
       {proof.problem ? (
         <p className="cp-gap is-off">{proof.problem === "missing" ? PROOF.missing : PROOF.problem(proof.problem)}</p>
       ) : null}

@@ -25,6 +25,7 @@ import { useNamedRows } from "@/features/my-entries/my-entries";
 import { useMyEntries } from "@/features/my-entries/use-my-entries";
 import { exactOf, type Money } from "@/features/usdc/money";
 import { WINS } from "./copy";
+import { useDemoFlags } from "./demo-flags";
 import { figuresOf, winsOf } from "./model";
 import { WinCard } from "./win-card";
 
@@ -45,8 +46,10 @@ export function MyWins() {
   const wallet = publicKey?.toBase58() ?? null;
   const { state, reload, readOlder, readingOlder } = useMyEntries(wallet);
   const rows = useNamedRows(state.status === "ready" ? state.summary.rows : NO_ROWS);
-  const wins = useMemo(() => winsOf(rows), [rows]);
-  const figures = useMemo(() => figuresOf(rows, wins), [rows, wins]);
+  // Sprint 47: a house demonstration never appears, by its Cake's flag (./demo-flags.ts).
+  const demos = useDemoFlags(rows);
+  const wins = useMemo(() => winsOf(rows, demos), [rows, demos]);
+  const figures = useMemo(() => figuresOf(rows, wins, demos), [rows, wins, demos]);
 
   const head = (
     <header className="space-y-4">

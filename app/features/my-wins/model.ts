@@ -8,9 +8,9 @@
  * Version: 0.2.0 (Sprint 47: a house demonstration never appears, QUESTION-FORMATS-SPEC section 7.9 rule 3)
  * Sprint:  12 (site: my entries and campaign states), outside the roadmap, 2026-11-14; 47
  *
- * [PROP] A demonstration is a kind 19 campaign whose Cake names operators, and only the house opens one; the rows here
- * carry no Cake, so every kind 19 campaign the team opened is left out, a demonstration or not. A wallet's other kind
- * 19 wins show as any win.
+ * A demonstration is a kind 19 campaign whose Cake carries the house-demonstration flag; the page reads each kind 19
+ * win's flag from the read API's Cake route (./demo-flags.ts) [ORCH 2026-11-24], and a kind 19 win is listed only once
+ * its flag says it is none.
  */
 import { bestWinOf, winOf, type BestWin } from "@/features/my-entries/dashboard";
 import type { Row } from "@/features/my-entries/model";
@@ -37,14 +37,17 @@ export type WinFigures = { count: number; won: Record<Money, bigint>; best: Best
 const newestFirst = (a: WinItem, b: WinItem) =>
   a.at === b.at ? 0 : a.at === null ? 1 : b.at === null ? -1 : a.at > b.at ? -1 : 1;
 
-/** A row that may be a house demonstration (the [PROP] above): a kind 19 campaign the team opened. */
-export const mayBeDemo = (row: Pick<Row, "sentence" | "team">): boolean =>
-  row.team && row.sentence?.kind === "CakeAnswer";
+/** Each kind 19 campaign's house-demonstration flag, from its Cake; absent while unknown. */
+export type DemoFlags = ReadonlyMap<string, boolean>;
+
+/** A kind 19 row not known to be anything but a house demonstration: not listed (section 7.9, rule 3). */
+export const hiddenDemo = (row: Pick<Row, "sentence" | "campaign">, demos: DemoFlags): boolean =>
+  row.sentence?.kind === "CakeAnswer" && demos.get(row.campaign) !== false;
 
 /** The wallet's paid wins, newest first; never a house demonstration. */
-export function winsOf(rows: readonly Row[]): WinItem[] {
+export function winsOf(rows: readonly Row[], demos: DemoFlags = new Map()): WinItem[] {
   return rows
-    .filter((row) => !mayBeDemo(row))
+    .filter((row) => !hiddenDemo(row, demos))
     .flatMap((row): WinItem[] => {
       const win = winOf(row);
       if (!win) return [];
@@ -67,8 +70,8 @@ export function winsOf(rows: readonly Row[]): WinItem[] {
 }
 
 /** How many wins, the amount won in each currency, and the biggest win. */
-export function figuresOf(rows: readonly Row[], wins: readonly WinItem[]): WinFigures {
+export function figuresOf(rows: readonly Row[], wins: readonly WinItem[], demos: DemoFlags = new Map()): WinFigures {
   const won: Record<Money, bigint> = { SOL: 0n, USDC: 0n };
   for (const w of wins) won[w.money] += w.net;
-  return { count: wins.length, won, best: bestWinOf(rows.filter((row) => !mayBeDemo(row))) };
+  return { count: wins.length, won, best: bestWinOf(rows.filter((row) => !hiddenDemo(row, demos))) };
 }

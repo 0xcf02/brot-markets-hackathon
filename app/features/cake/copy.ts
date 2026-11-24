@@ -52,6 +52,19 @@ export const CAKE_COPY = {
    */
   cancelKeepsFee: "Resolving this campaign returns the opening fee; cancelling it does not.",
   cancelTipLabel: "About the opening fee",
+  /** [PROP] The Cake's records from the read API (./cake-records.tsx), under the route's three rules. */
+  records: {
+    title: "The Cake's records",
+    pending: "Not final yet.",
+    final: (won: string) => `Final: ${won}.`,
+    voided: (reason: string) => `Voided (${reason}): the values below are what was recorded, not a result.`,
+    incomplete: "Incomplete: some of this Cake's records are not indexed yet.",
+    start: "start",
+    end: "end",
+    none: "not recorded",
+    late: "(published late)",
+    scale: "(scale changed)",
+  },
   cancelKeepsFeeTip: "Its Cake already shows a void that returns the opening fee with the prize once the campaign resolves.",
 } as const;
 

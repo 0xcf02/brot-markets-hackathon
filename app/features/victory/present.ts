@@ -106,6 +106,8 @@ export type WinCampaign = {
   pot: bigint;
   /** When the result was recorded (seconds); 0 when unknown, and the settlement's time is shown. */
   resolvedAt: bigint;
+  /** Sprint 47: a kind 19 house demonstration, by its Cake's flag: no win-share link (section 7.9). */
+  demo?: boolean;
 };
 
 export const winCampaignOf = (c: Campaign): WinCampaign => ({
@@ -160,7 +162,7 @@ export function winView(
     resolvedOn,
     resolvedShort: shortDayOf(when),
     line: LINES[Number(campaign.id % BigInt(LINES.length))],
-    shareKey: shareKeyOf(win),
+    shareKey: campaign.demo ? null : shareKeyOf(win),
   } as const;
   const card: CardInput = {
     coin: money,
