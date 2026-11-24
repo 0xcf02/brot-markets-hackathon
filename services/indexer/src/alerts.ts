@@ -20,9 +20,17 @@ import type { Store } from "./db/store";
 /**
  * The creator's own entry (below); since Sprint 37 lane s37c, a switch flip (switch-alerts.ts) and a voucher reclaimed
  * while VOUCHER is off (voucher-alerts.ts); since Sprint 46 lane qs, an event the indexer's cluster does not know,
- * skipped (ingest.ts, keeper/src/unknown-events.ts).
+ * skipped (ingest.ts, keeper/src/unknown-events.ts), and since its fix round an undecodable one, which parks its
+ * signature and freezes its campaigns (parking.ts), and a live campaign whose P-1 byte the events did not rebuild
+ * (p1-check.ts).
  */
-export type AlertKind = "creator_own_entry" | "switch_changed" | "voucher_reclaimed_off" | "unknown_event";
+export type AlertKind =
+  | "creator_own_entry"
+  | "switch_changed"
+  | "voucher_reclaimed_off"
+  | "unknown_event"
+  | "undecodable_event"
+  | "void_class_mismatch";
 export type AlertDetail = Record<string, string | number | boolean | null>;
 export type Alerter = { alert(kind: AlertKind, key: string, detail: AlertDetail): boolean };
 

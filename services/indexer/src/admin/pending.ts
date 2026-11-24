@@ -112,7 +112,13 @@ function outcomes(store: Store, c: Row, pass: Pass): [bigint, bigint] {
 
 const most = (a: bigint, b: bigint) => (a > b ? a : b);
 
-export function pending(store: Store, cluster: Cluster = "devnet"): Pending {
+/** A campaign left out of the pending fees: a stored kind or reason no variant names, never a guessed class. */
+export type PendingRefused = (campaign: string, error: string) => void;
+
+const logRefused: PendingRefused = (campaign, error) =>
+  console.error(JSON.stringify({ ts: new Date().toISOString(), event: "admin-pending-refused", campaign, error }));
+
+export function pending(store: Store, cluster: Cluster = "devnet", refused: PendingRefused = logRefused): Pending {
   let [known, low, high, knownCount, openCount] = [0n, 0n, 0n, 0, 0];
   const rows: Pending["campaigns"] = [];
   const pass: Pass = { timeline: switchTimeline(store), cluster };
@@ -121,8 +127,10 @@ export function pending(store: Store, cluster: Cluster = "devnet"): Pending {
     let no: bigint;
     try {
       [yes, no] = outcomes(store, c, pass);
-    } catch {
-      // Books the snapshot refuses (a late total above its pool) would be a projection bug: left out, not a 500.
+    } catch (error) {
+      // A void class's hard error (an unknown name) is named, never swallowed (diff audit L-2); books the snapshot
+      // refuses (a late total above its pool) would be a projection bug: left out too, not a 500.
+      if (error instanceof RangeError) refused(c.address, error.message);
       continue;
     }
     const [lo, hi] = yes < no ? [yes, no] : [no, yes];

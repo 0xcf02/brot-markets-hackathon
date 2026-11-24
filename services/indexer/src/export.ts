@@ -4,8 +4,9 @@
  *          text file per partner campaign of content/partners.json (partner-report.ts). The file is opened read-only,
  *          so an export runs beside the live ingest (WAL) and never writes it. The 30-day return is judged at the
  *          file's own chain time (the last finalized block it read), or the machine's clock for a file with none.
- * Version: 0.1.0
- * Sprint:  08 (indexer, API, relay and points)
+ *          Since Sprint 46's fix round, the KPIs class voids for the build `INDEXER_CLUSTER` names (config.ts).
+ * Version: 0.1.1 (Sprint 46: the build)
+ * Sprint:  08 (indexer, API, relay and points); 46
  *
  * Run (on the server, as the indexer's user):
  *   bun services/indexer/src/export.ts kpis <indexer.sqlite> [partners.json]
@@ -17,6 +18,7 @@ import { fileURLToPath } from "node:url";
 import { parsePartners, type Partner } from "@brot/sdk/schemas";
 
 import { freshness } from "./api/queries";
+import { indexerBuild } from "./config";
 import { openStore, type Store } from "./db/store";
 import { computeKpis } from "./kpis";
 import { partnerFigures, reportFileName, reportText } from "./partner-report";
@@ -47,7 +49,8 @@ if (import.meta.main) {
   const partners = parsePartners(readFileSync((what === "kpis" ? third : fourth) ?? DEFAULT_PARTNERS, "utf8"));
   const store = openStore(db, { readonly: true });
   try {
-    if (what === "kpis") console.log(JSON.stringify(computeKpis(store, partners, fileTime(store)), null, 2));
+    const cluster = indexerBuild(process.env.INDEXER_CLUSTER);
+    if (what === "kpis") console.log(JSON.stringify(computeKpis(store, partners, fileTime(store), cluster), null, 2));
     else
       console.log(
         JSON.stringify({ event: "partner-reports", files: writePartnerReports(store, partners, third).length }),

@@ -10,15 +10,18 @@
  *          Since the fix round, a payout's `reserved` row is replaced by the latest one, and removed once it lands.
  *          Since Sprint 46 (lane qs), only the events the indexer's cluster knows are written: an event it does not
  *          know is skipped, never stored, and returned for the ingest to count and alert (keeper/src/unknown-events.ts;
- *          QUESTION-FORMATS-SPEC 1.0.2 sections 9 and 18).
- * Version: 0.3.0 (Sprint 46: unknown events skipped; 0.2.1, Sprint 37's fix round: one reserve row a payout; 0.2.0,
- *          Sprint 37: the USDC rows; 0.1.0, Sprint 31)
+ *          QUESTION-FORMATS-SPEC 1.0.2 sections 9 and 18). Since its fix round, every skipped event is recorded
+ *          (db/skipped.ts), and a signature with an undecodable event writes nothing and freezes the campaigns it
+ *          touches, the rest of the ingest going on (red team H2).
+ * Version: 0.4.0 (the fix round: skipped events recorded, the undecodable parked; 0.3.0, Sprint 46: unknown events
+ *          skipped; 0.2.1, Sprint 37's fix round: one reserve row a payout; 0.2.0, Sprint 37: the USDC rows)
  * Sprint:  08 (indexer, API, relay and points); 31 (indexer v3); 37 (lane s37a); 46 (lane qs)
  */
-import { eventCampaign, eventSeq, type Cluster, type RpcTransaction } from "@brot/sdk/read";
+import { accountKeysOf, eventCampaign, eventSeq, type Cluster, type RpcTransaction } from "@brot/sdk/read";
 
 import { readEvents, type UnknownEvent } from "../../keeper/src/unknown-events";
 import { jsonOf, rawOf } from "./codec";
+import { forgetSignature, recordSkipped } from "./db/skipped";
 import type { Store } from "./db/store";
 import { projectAddress } from "./project";
 import { projectSubject, subjectOf, type Subject } from "./project-records";
@@ -73,8 +76,11 @@ function tokenWriter(store: Store) {
   };
 }
 
-/** What one signature's write did: the campaigns it touched and the events it skipped as unknown. */
-export type Written = { touched: Set<string>; unknown: UnknownEvent[] };
+/**
+ * What one signature's write did: the campaigns it touched and the events it skipped as unknown; or, when an event of
+ * it is undecodable (an enum value no variant names), nothing written and the campaigns it freezes (`frozen`).
+ */
+export type Written = { touched: Set<string>; unknown: UnknownEvent[]; undecodable: UnknownEvent[]; frozen: string[] };
 
 /** A writer over `store` for `cluster`'s build, with the Crumbs cutoff `netFrom`; each call writes one signature. */
 export function signatureWriter(store: Store, cluster: Cluster = "devnet", netFrom: number | null = null) {
@@ -84,11 +90,24 @@ export function signatureWriter(store: Store, cluster: Cluster = "devnet", netFr
   );
   const writeTokens = tokenWriter(store);
   return async function write(p: Pending, tx: RpcTransaction): Promise<Written> {
-    const { events, unknown } = readEvents(tx, cluster);
+    const { events, unknown, undecodable } = readEvents(tx, cluster);
+    if (undecodable.length > 0) {
+      // The hard error stays the data's (section 15): nothing of this signature is written, and only the campaigns it
+      // touches are frozen, its own events' and the undecodable ones' (their conventional campaign, trusted only when
+      // it is an account of the transaction: an event that is not a campaign's freezes nothing).
+      const keys = new Set(accountKeysOf(tx).map(String));
+      const frozen = [...new Set([...events.map(eventCampaign), ...undecodable.map((u) => u.campaign)])].filter(
+        (c): c is string => c !== null && keys.has(c),
+      );
+      store.tx(() => recordSkipped(store.db, p, undecodable, frozen));
+      return { touched: new Set(), unknown, undecodable, frozen };
+    }
     const tokens = await tokenRows(tx, events);
     const touched = new Set<string>();
     const subjects = new Map<string, Subject>();
     store.tx(() => {
+      forgetSignature(store.db, p.signature);
+      recordSkipped(store.db, p, unknown);
       for (const e of events) {
         const [campaign, seq, subject] = [eventCampaign(e), eventSeq(e), subjectOf(e)];
         const [ix, inner] = [Number(e.key.ixIndex), Number(e.key.innerIndex)];
@@ -106,6 +125,6 @@ export function signatureWriter(store: Store, cluster: Cluster = "devnet", netFr
       for (const at of touched) projectAddress(store, at, netFrom);
       for (const subject of subjects.values()) projectSubject(store, subject);
     });
-    return { touched, unknown };
+    return { touched, unknown, undecodable, frozen: [] };
   };
 }

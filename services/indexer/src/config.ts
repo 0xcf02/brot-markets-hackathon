@@ -8,10 +8,11 @@
  *          is the RPC URL with ws(s) unless set; `off` turns the wake-up off (the timer still polls). Since the admin
  *          panel, the team's token for `/internal/v1/admin/metrics` (a secret, `INDEXER_ADMIN_TOKEN_FILE` on the
  *          server; unset, the route is off; at least 32 characters). Since Sprint 46 (lane qs), the build it reads
- *          (`INDEXER_CLUSTER`, through the SDK's one mapper `clusterFromName`: devnet unless set; a mistyped name stops
- *          the start), whose events it knows, and the Crumbs netting's cutoff (`INDEXER_CRUMBS_NET_FROM`, crumbs-net.ts).
- * Version: 0.5.0 (Sprint 46: the cluster and the cutoff; 0.4.0, the admin token; 0.3.0, slice 3: credential files, the
- *          WebSocket URL, partners, a loopback-only bind)
+ *          (`INDEXER_CLUSTER`, through the SDK's one mapper `clusterFromName`: devnet unless set, `local` the default
+ *          build as the keeper and the API read it; a mistyped name stops the start), whose events it knows, and the
+ *          Crumbs netting's cutoff (`INDEXER_CRUMBS_NET_FROM`, crumbs-net.ts; pinned to the file, db/cutoff.ts).
+ * Version: 0.5.1 (the fix round: `local`; 0.5.0, Sprint 46: the cluster and the cutoff; 0.4.0, the admin token; 0.3.0,
+ *          slice 3: credential files, the WebSocket URL, partners, a loopback-only bind)
  * Sprint:  08 (indexer, API, relay and points); the admin panel; 46 (lane qs)
  */
 import { readFileSync } from "node:fs";
@@ -19,6 +20,10 @@ import { fileURLToPath } from "node:url";
 import { clusterFromName, type Cluster } from "@brot/sdk/read";
 
 import { netCutoffOf } from "./crumbs-net";
+
+/** The build `INDEXER_CLUSTER` names, by the SDK's one mapper; `local` runs the default (devnet) build [PROP]. */
+export const indexerBuild = (raw: string | undefined): Cluster =>
+  clusterFromName(raw?.trim() === "local" ? undefined : raw?.trim());
 
 export type IndexerConfig = {
   /** The program build the indexer reads (Sprint 46): the events its cluster's list knows. */
@@ -92,7 +97,7 @@ export function loadIndexerConfig(
   if (adminToken !== null && (adminToken.length < ADMIN_TOKEN_MIN || /\s/.test(adminToken)))
     throw new Error(`INDEXER_ADMIN_TOKEN must be at least ${ADMIN_TOKEN_MIN} characters, without spaces`);
   return {
-    cluster: clusterFromName(env.INDEXER_CLUSTER?.trim()),
+    cluster: indexerBuild(env.INDEXER_CLUSTER),
     crumbsNetFrom: netCutoffOf(env.INDEXER_CRUMBS_NET_FROM),
     rpcUrl,
     wsUrl,

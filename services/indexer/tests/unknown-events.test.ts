@@ -2,10 +2,10 @@
  * Purpose: the indexer skips an event its cluster does not know (QUESTION-FORMATS-SPEC 1.0.2 sections 9 and 18, item
  *          10; Sprint 46, lane qs): an unknown discriminator is skipped and never stored, the alert fires once in its
  *          window, and the next known event is ingested; the campaign's `seq` gap it leaves is listed once, then only
- *          when the campaign is touched again or its retry is due, never once per refresh; a devnet event is skipped
- *          by a mainnet indexer; a known event whose enum value no variant names stops the refresh (a hard error) and
- *          writes nothing, refresh after refresh, never skipped. No cluster.
- * Version: 0.1.0
+ *          on a back-off (15 s, doubling), never once per refresh; a devnet event is skipped by a mainnet indexer; a known
+ *          event whose enum value no variant names writes nothing of its signature and freezes its campaign, while the
+ *          refresh goes on (the fix round; tests/undecodable.test.ts). No cluster.
+ * Version: 0.2.0 (the fix round: the gap's back-off; the undecodable parked, not thrown)
  * Sprint:  46 (lane qs)
  */
 import { describe, expect, test } from "bun:test";
@@ -30,7 +30,7 @@ function setup(script: Script, o: { cluster?: "devnet" | "mainnet"; now?: () => 
   const alerter = createAlerter({ now: o.now ?? (() => 0), emit: (line) => lines.push(line) });
   const cluster = o.cluster ?? "devnet";
   const ingest = createIngest(rpc, store, {
-    ...{ readLive: noLive, pageSize: 1_000, cluster, now: o.now, stuckRetryMs: 3_600_000 },
+    ...{ readLive: noLive, pageSize: 1_000, cluster, now: o.now },
     onUnknown: (u) => void alerter.alert("unknown_event", unknownKey(u), unknownDetail(u, cluster)),
   });
   const names = () =>
@@ -59,7 +59,7 @@ describe("an event the indexer's cluster does not know", () => {
     expect(JSON.parse(lines[0]!)).toMatchObject({ kind: "unknown_event", discriminator: 250, signature: SIG("b") });
   });
 
-  test("the gap it leaves is listed once, then only when the campaign is touched or its retry is due", async () => {
+  test("the gap it leaves unexplained is listed once, then on a back-off of 15 s doubling, touched or not", async () => {
     let clock = 0;
     const script: Script = {
       txs: [
@@ -75,15 +75,19 @@ describe("an event the indexer's cluster does not know", () => {
     const one = calls();
     expect(one).toBeGreaterThan(0);
     for (let i = 0; i < 5; i++) expect((await ingest.refresh()).gaps).toEqual([C]);
-    expect(calls()).toBe(one);
     script.txs.push(txOf("e", 14, [entry(C, 3n, A, 0, SOL, [2n * SOL, 0n])]));
     await ingest.refresh();
-    expect(calls()).toBe(2 * one);
-    await ingest.refresh();
-    expect(calls()).toBe(2 * one);
-    clock = 3_600_000;
-    await ingest.refresh();
-    expect(calls()).toBe(3 * one);
+    expect(calls()).toBe(one);
+    for (const [at, lists] of [
+      [15_000, 2],
+      [44_999, 2],
+      [45_000, 3],
+      [105_000, 4],
+    ] as const) {
+      clock = at;
+      await ingest.refresh();
+      expect(calls()).toBe(lists * one);
+    }
   });
 
   test("a mainnet indexer skips a devnet build's event (64 `PotCancelled`) and keeps the rest", async () => {
@@ -96,13 +100,13 @@ describe("an event the indexer's cluster does not know", () => {
     expect(mainnet.names()).toEqual(["CampaignOpened"]);
   });
 
-  test("a known event with an enum value no variant names stops the refresh and writes nothing, every time", async () => {
+  test("a known event with an enum value no variant names writes nothing and never stops the refresh", async () => {
     const ix = txOf("a", 10, [opened(C)]).meta!.innerInstructions![0]!.instructions[0] as { data: string };
     const good = new Uint8Array(getBase58Encoder().encode(ix.data));
     good[2 + 32 + 8 + 8 + 32 + 1] = 77; // `kind`, after the campaign, `seq`, `id`, the creator and `origin`
     const bad = rawEvent(good[1]!, [...good.slice(2)]);
-    const { ingest, names } = setup({ txs: [rawTx("a", 10, [bad], [C])] });
-    for (let i = 0; i < 2; i++) await expect(ingest.refresh()).rejects.toThrow();
-    expect(names()).toEqual([]);
+    const { ingest, names } = setup({ txs: [rawTx("a", 10, [bad], [C]), txOf("b", 11, [opened(ADDR(3))])] });
+    for (let i = 0; i < 2; i++) expect((await ingest.refresh()).frozen).toEqual([C]);
+    expect(names()).toEqual(["CampaignOpened"]);
   });
 });

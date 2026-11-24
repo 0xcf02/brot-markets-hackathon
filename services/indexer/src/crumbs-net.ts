@@ -2,27 +2,25 @@
  * Purpose: Crumbs on a wallet's net loss over a question (QUESTION-FORMATS-SPEC 1.0.2 section 7.6, Q-17 [FD 2026-11-16]:
  *          "per wallet per question, summed over all its entries, on the wallet's net loss over the question (what it
  *          put in minus what it received), at each join's USD rate; a wallet that made money earns none. A wallet on
- *          both sides of a YES/NO campaign ... is netted the same way"). Since Sprint 46 (lane qs) crumbs-inputs.ts nets a
- *          baker's on-time losing joins against what its on-time winning joins gained, for a question resolved at or
- *          after the indexer's cutoff (`INDEXER_CRUMBS_NET_FROM`); before it, and while it is unset, today's gross count
- *          stands: past results do not move. Choosing the cutoff is Ronaldo's, at the release. Pure.
- * Version: 0.1.0
+ *          both sides of a YES/NO campaign ... is netted the same way"). For a question resolved at or after the cutoff
+ *          (`INDEXER_CRUMBS_NET_FROM`, pinned to the file: db/cutoff.ts), crumbs-inputs.ts caps each baker's gross count
+ *          (today's: its on-time own losing joins, seeder and voucher-funded ones earning none [FD 2026-10-25]) at its
+ *          net loss; before it, and while it is unset, today's gross count stands: past results do not move. Pure.
+ * Version: 0.2.0 (the fix round: the FD's words applied, every receipt counted, red team M7)
  * Sprint:  46 (the question expansion's services, lane qs)
  *
- * [PROP] The cutoff's shape: Unix seconds, compared with the opening's first `CampaignResolved`'s `resolved_at` (the
- * chain's own clock at the resolution, never a block time, which may be missing); set it before the first resolution it
- * should cover (a changed cutoff reaches an opening when its rows are next rewritten; a rebuild reaches every one).
- * [PROP] The joins that count are today's: on time, the baker's own, neither seeder nor voucher-funded [FD 2026-10-25;
- * decision B]; excluded joins neither earn nor offset. What a winning join received is its share of the pot as finalize
- * fixed it, `splitPayout(w, distributable, winning_total)` (the program's `split_payout`), so a row is ready at finalize,
- * as before; Turbo stays out, as before. [PROP] At each join's USD rate: the gain is valued at the winning joins' own
- * recorded `usd_micros`, `floor(usd_w × (D − V) ÷ V)`, and taken from the losing joins' recorded value. [PROP] A baker on
- * both sides with a join the program did not price (PRICE_MISSING), or whose lateness is not known, is held with the
- * reason: the ledger values missing prices only on the losing side, so a netted row is never filled at a guess.
+ * [FD 2026-11-16, Q-17, applied] What it put in: only the wallet's own money, every own stake on either side (seeder
+ * joins and late joins included; a voucher-funded stake is not its money) and every Turbo it paid. What it
+ * received: every receipt, its `EntrySettled` as the program paid it (`amount`, which carries the winning seeder and
+ * voucher-funded joins' payouts and the late refunds, and `turbo_amount`, the Turbo paid or refunded to it). So a wallet
+ * that made money earns none, and netting can only lower today's count, never raise it. A baker who may have received
+ * something (a stake on the winning side, a late join, Turbo) is held until its `EntrySettled` lands, then counted.
+ * [PROP] The cutoff's shape: Unix seconds against the opening's first `CampaignResolved`'s `resolved_at`. [PROP] The USD
+ * at each join's rate: the gross count's recorded USD scaled by the share of it the net loss keeps. [PROP] A row cut by
+ * netting that holds a join the program did not price (PRICE_MISSING) is held with the reason, since the ledger fills
+ * missing prices on the gross losing side only.
  */
-import { splitPayout } from "@brot/sdk/read";
-
-import type { Placed } from "./project-entries";
+import type { Placed, Row } from "./project-entries";
 
 /** The cutoff from its variable: unset or empty is null (today's rule everywhere); else whole Unix seconds. */
 export function netCutoffOf(raw: string | undefined): number | null {
@@ -41,29 +39,52 @@ export function netted(events: readonly Placed[], cutoff: number | null): boolea
   return first?.event.name === "CampaignResolved" && first.event.data.resolvedAt >= BigInt(cutoff);
 }
 
-/** One baker's countable joins on one side: lamports, their recorded USD, and the joins the program did not price. */
-export type SideSums = { lamports: bigint; usd: bigint; missing: number; unknown: number };
-
-/** What finalize fixed for a Split: the on-time winning total (V) and what the winners share (D). */
-export type SplitTotals = { winningTotal: bigint; distributable: bigint };
-
-export type Netted = { lamports: bigint; usd: bigint } | { held: string };
+/** Each baker's receipt, as its `EntrySettled` says: the payout and the Turbo paid or refunded to it. */
+export function receiptsOf(events: readonly Placed[]): Map<string, bigint> {
+  const out = new Map<string, bigint>();
+  for (const { event } of events)
+    if (event.name === "EntrySettled") {
+      const baker = String(event.data.baker);
+      out.set(baker, (out.get(baker) ?? 0n) + event.data.amount + event.data.turboAmount);
+    }
+  return out;
+}
 
 /**
- * The baker's net loss, in lamports and in USD micros, never below zero: its losing joins less what its winning joins
- * gained. Held when a winning join or a losing one cannot be valued or placed on time.
+ * What the baker put in of its own: every stake not voucher-funded, on either side, and all its Turbo (a voucher join's
+ * surcharge comes from the baker's wallet: join_with_voucher.rs).
  */
-export function netLoss(losing: SideSums, winning: SideSums, totals: SplitTotals): Netted {
-  if (winning.lamports === 0n && winning.unknown === 0) return { lamports: losing.lamports, usd: losing.usd };
-  if (losing.missing + winning.missing > 0)
-    return { held: `netting needs the price of ${losing.missing + winning.missing} join(s) the program did not value` };
-  if (losing.unknown + winning.unknown > 0)
-    return { held: `${losing.unknown + winning.unknown} join(s) whose lateness is not known (no block time)` };
-  const { winningTotal: v, distributable: d } = totals;
-  if (v <= 0n || d < v || winning.lamports > v) return { held: "the finalized totals do not cover the winning joins" };
-  const gain = splitPayout(winning.lamports, d, v) - winning.lamports;
-  const gainUsd = (winning.usd * (d - v)) / v;
-  const lamports = losing.lamports - gain;
-  const usd = losing.usd - gainUsd;
-  return lamports <= 0n || usd <= 0n ? { lamports: 0n, usd: 0n } : { lamports, usd };
+export function putInOf(entries: readonly Row[], baker: string): bigint {
+  let sum = 0n;
+  for (const e of entries) {
+    if (String(e.baker) !== baker) continue;
+    if (e.is_voucher !== 1) sum += BigInt(String(e.amount));
+    sum += BigInt(String(e.turbo_amount ?? "0"));
+  }
+  return sum;
+}
+
+/** Whether the baker may have received something: a stake on the winning side, a late join, or Turbo. */
+export const mayReceive = (entries: readonly Row[], baker: string, winning: string): boolean =>
+  entries.some(
+    (e) =>
+      String(e.baker) === baker && (e.side === winning || e.late !== 0 || BigInt(String(e.turbo_amount ?? "0")) > 0n),
+  );
+
+/** Today's gross count of a baker: its on-time own losing lamports, their recorded USD, the joins left unpriced. */
+export type Gross = { lamports: bigint; usd: bigint; missing: number };
+
+export type Netted = { lamports: bigint; usd: bigint; cut: boolean } | { held: string };
+
+/**
+ * The gross count capped at the net loss (`putIn − received`, never below zero); `cut` when the cap bit. A cut row
+ * with an unpriced join is held, never valued at a guess.
+ */
+export function netLoss(gross: Gross, putIn: bigint, received: bigint): Netted {
+  const net = putIn > received ? putIn - received : 0n;
+  if (net >= gross.lamports) return { ...gross, cut: false };
+  if (gross.missing > 0)
+    return { held: `netting needs the price of ${gross.missing} join(s) the program did not value` };
+  const usd = gross.lamports === 0n ? 0n : (gross.usd * net) / gross.lamports;
+  return { lamports: net, usd, cut: true };
 }

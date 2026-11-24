@@ -179,21 +179,5 @@ export function projectAddress(store: Store, address: string, netFrom: number | 
   }
 }
 
-/** Whether an opening of the address misses an event: its `seq`s are not 0, 1, 2…, or it has no `CampaignOpened`. */
-export function gapIn(store: Store, address: string): boolean {
-  const rows = store.db
-    .query("SELECT opening, seq, name FROM events WHERE campaign = ? ORDER BY opening, seq")
-    .all(address) as { opening: number; seq: number; name: string }[];
-  let opening = -1;
-  let next = 0;
-  for (const row of rows) {
-    if (row.opening !== opening) {
-      if (row.opening === 0 || row.name !== "CampaignOpened") return true;
-      opening = row.opening;
-      next = 0;
-    }
-    if (row.seq !== next) return true;
-    next += 1;
-  }
-  return false;
-}
+/** Whether an opening of the address misses an event (gaps.ts since Sprint 46's fix round: skipped events explain). */
+export { gapIn } from "./gaps";
