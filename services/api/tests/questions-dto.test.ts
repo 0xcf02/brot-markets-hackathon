@@ -69,7 +69,7 @@ describe("the read API and the question expansion's campaigns", () => {
   test("every captured campaign decodes byte for byte, holds P-1's byte at 0, and its JSON is the account's", async () => {
     const accounts = capture.campaigns.map((k) => ({ address: k.address, data: bytesOf(k.address) }));
     const snap = await takeSnapshot(rpcOf(accounts));
-    expect(snap.rows.map((r) => r.address).sort()).toEqual(capture.campaigns.map((k) => k.address).sort());
+    expect(snap.rows.map((r) => String(r.address)).sort()).toEqual(capture.campaigns.map((k) => k.address).sort());
     for (const r of snap.rows) {
       const data = bytesOf(r.address);
       expect(new Uint8Array(getCampaignEncoder().encode(r.campaign))).toEqual(data);

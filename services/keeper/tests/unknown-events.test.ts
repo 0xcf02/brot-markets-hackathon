@@ -101,7 +101,7 @@ describe("the keeper's watch", () => {
     await watched.simulateTransaction("AA" as never, {} as never).send();
     expect(first).toBe(simulation as never);
     const search = await searchResolvedEvent(watched, C as Address);
-    expect(search.found?.campaign).toBe(C);
+    expect(String(search.found?.campaign)).toBe(C);
     expect(await watched.getSlot().send()).toBe(7n);
     expect(seen.map((u) => u.discriminator)).toEqual([250, 250, 250]);
     expect(lines.length).toBe(1);

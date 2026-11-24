@@ -92,7 +92,7 @@ describe("P-1c: gold and equities wait for their feed's first update after the d
       why: "past the deadline",
     });
     const open = (feed: string): OpenCampaign => ({ address: feed, campaign: campaign(feed, D) }) as OpenCampaign;
-    const listed = (at: bigint) => priceCampaigns([open(GOLD), open(SOL)], "devnet", at).map((o) => o.address);
+    const listed = (at: bigint) => priceCampaigns([open(GOLD), open(SOL)], "devnet", at).map((o) => String(o.address));
     expect(listed(D - 1n)).toEqual([GOLD, SOL]);
     expect(listed(D + 1n)).toEqual([SOL]);
   });
