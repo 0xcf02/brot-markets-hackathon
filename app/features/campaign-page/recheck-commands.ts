@@ -3,7 +3,8 @@
  *          JSON-RPC request that fetches the bytes the reader reads, at the reader's offsets, through any RPC; the
  *          Solana CLI's dump of the same account; and the SDK's `recheck(campaign, rpcUrl)` for a recorded result.
  *          Each command names only public data: the account, the campaign and an RPC URL with no key.
- * Version: 0.2.0 (Sprint 46: the Clock by `getEpochInfo`, a stake share by `getVoteAccounts`)
+ * Version: 0.2.1 (Sprint 46's fix round: a share's request unfiltered, for the total; 0.2.0, Sprint 46: the Clock by
+ *          `getEpochInfo`, a stake share by `getVoteAccounts`)
  * Sprint:  11 (site: campaign page and entry); 46
  *
  * Offsets follow the program's readers (programs/brot-markets/src/readers/*.rs) and the SDK's copies of them: a
@@ -49,8 +50,9 @@ export const DECODE: Record<KindName, string> = {
   // Sprint 46 [PROP]: the Clock and a stake share read nothing from account bytes to resolve.
   clock:
     "absoluteSlot is the network's slot and epoch its epoch, from the Clock the program reads; a slot target is compared with the slot, an epoch target with the epoch.",
+  // The fix round (coordinator L5, red team L5): every vote account is fetched, so the total can be summed.
   "stake-share":
-    "activatedStake is the vote account's stake this epoch, in lamports, and the network's total is the sum over every vote account; the program reads both with sol_get_epoch_stake and compares stake × 10,000 with the target in bps × the total.",
+    "The entry whose votePubkey is this account holds its stake this epoch in activatedStake, in lamports; the network's total is activatedStake summed over every entry, current and delinquent, as whole numbers (a float loses lamports past 2^53). The program reads both with sol_get_epoch_stake and compares stake × 10,000 with the target in bps × the total.",
 };
 
 const cliUrl = (rpcUrl: string, cluster: string) =>
@@ -66,8 +68,10 @@ export function recheckCommands(a: {
 }): Command[] {
   const slice = SLICE[a.kind];
   const stake = a.kind === "stake" || a.kind === "stake-share";
+  // A share needs the network's total too, so its request names no vote account.
+  const filter = a.kind === "stake-share" ? "" : `"votePubkey":"${a.account}",`;
   const body = stake
-    ? `{"jsonrpc":"2.0","id":1,"method":"getVoteAccounts","params":[{"votePubkey":"${a.account}","commitment":"confirmed"}]}`
+    ? `{"jsonrpc":"2.0","id":1,"method":"getVoteAccounts","params":[{${filter}"commitment":"confirmed"}]}`
     : a.kind === "clock"
       ? `{"jsonrpc":"2.0","id":1,"method":"getEpochInfo","params":[{"commitment":"confirmed"}]}`
       : `{"jsonrpc":"2.0","id":1,"method":"getAccountInfo","params":["${a.account}",{"encoding":"base64","commitment":"confirmed"${slice ? `,"dataSlice":{"offset":${slice[0]},"length":${slice[1]}}` : ""}}]}`;

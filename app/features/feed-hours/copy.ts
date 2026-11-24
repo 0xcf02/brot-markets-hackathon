@@ -9,8 +9,8 @@
  *          close's margin; outside the list on both ends)
  * Sprint:  45 (lane qw); 46
  *
- * The specification words none of these. This lane proposed them and the founder confirmed them [FD 2026-11-24: "ok
- * para os textos noos no site"]; they show, as every refusal of the box does, since the box must say why it stops.
+ * The specification words none of these. This lane proposed them and the founder confirmed them [FD 2026-11-24: the
+ * new site words approved]; they show, as every refusal of the box does, since the box must say why it stops.
  * D-m's words are ruled out here as in all the site's copy (tests/site/copy-vocabulary.test.ts), so a holiday is the
  * exchanges' and a session theirs.
  */

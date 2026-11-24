@@ -124,7 +124,7 @@ describe("every mandatory notice is on its screen", () => {
     const price = await page((await injectState(w, "closed")).id);
     expect(header(price)).not.toContain(notice("creator"));
     // Sprint 44: the manipulable sentence by source, on a stake pool's kind; since Sprint 46 on a burn's too, by the
-    // founder's answer for K1 [FD 2026-11-24, "tudo A"]; never on a price campaign's.
+    // founder's answer for K1 [FD 2026-11-24, "all A"]; never on a price campaign's.
     const pool = { ...burn, campaign: { ...burn.campaign, kind: P.ReaderKind.StakePoolTvlAtLeast } } as PageData;
     const shows = (data: PageData) => header(data).includes(notice("manipulable"));
     expect([shows(pool), shows(burn), shows(price)]).toEqual([true, true, false]);

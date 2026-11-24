@@ -5,7 +5,8 @@
  *          paid, with the split, the one-sided refund rule or the empty pot; voided with the public reason, the team's
  *          note when the void log has one, and what returns to whoever opened. Every state after the result says where to report a wrong one
  *          (L-13). The words are copy-states.ts; the values are states.ts, from the chain's time (A-7).
- * Version: 0.2.8 (Sprint 46: a kind 9 or 10 void's `observed` not shown as a value read; 0.2.7, Sprint 44: a void
+ * Version: 0.2.9 (Sprint 46's fix round: kinds 9 and 10's own void and met-late lines; 0.2.8, Sprint 46: a kind 9 or 10
+ *          void's `observed` not shown as a value read (`observedShown`, ./states.ts); 0.2.7, Sprint 44: a void
  *          whose reason has no confirmed sentence says "Voided", nothing new; 0.2.6,
  *          Sprint 36 lane s36f1: a house split names Brot's house share, a no-entry void's opening fee follows
  *          its cause; 0.2.5, Sprint 34's review: the review rule in the campaign's own window; 0.2.4, Sprint 34: the
@@ -18,11 +19,12 @@ import { houseOpening, openedByTeam, teamOf, VoidReason } from "@brot/sdk/read";
 import { SettleMode } from "@/lib/brot";
 import { explorerAddress } from "@/lib/config";
 import { PANEL } from "@/features/entry/copy";
-import { clockText, REPORT, STATES, VOID_REASON } from "./copy-states";
+import { metLateOf, voidReasonOf } from "./copy-clock-stake";
+import { clockText, REPORT, STATES } from "./copy-states";
 import { utc, valueWithUnit } from "./format";
 import type { PageData } from "./load";
 import type { Proof } from "./proof";
-import { pageStateOf, type StateView } from "./states";
+import { observedShown, pageStateOf, type StateView } from "./states";
 import { useCountdown } from "./use-countdown";
 import type { VoidNote } from "./void-note";
 
@@ -53,13 +55,6 @@ export function Report() {
 
 const Line = ({ children }: { children: React.ReactNode }) => <p className="m-0 text-sm text-muted">{children}</p>;
 
-/**
- * Sprint 46: a kind 9 or 10 void's `observed` is no measured value (a Clock tie, late or stale read carries the Clock's
- * slot; a share's void, zero), so the card does not show it as the value read. Every other kind's card is unchanged.
- */
-export const observedShown = (kind: Proof["kind"], result: string) =>
-  !(result === "VOID" && (kind === "clock" || kind === "stake-share"));
-
 function Body({ data, proof, state, note }: { data: PageData; proof: Proof; state: StateView; note: VoidNote | null }) {
   const c = data.campaign;
   // Sprint 43: a pool-average campaign's prices per token, once the page read its pool.
@@ -87,7 +82,9 @@ function Body({ data, proof, state, note }: { data: PageData; proof: Proof; stat
           <p className="m-0 font-semibold">
             {state.result === "VOID" ? STATES.voidRead : STATES.resultRead(state.result)}
           </p>
-          {state.result === "VOID" && VOID_REASON[state.reason] ? <Line>{VOID_REASON[state.reason]}</Line> : null}
+          {state.result === "VOID" && voidReasonOf(proof.kind, state.reason) ? (
+            <Line>{voidReasonOf(proof.kind, state.reason)}</Line>
+          ) : null}
           <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
             {observedShown(proof.kind, state.result) ? (
               <>
@@ -111,7 +108,7 @@ function Body({ data, proof, state, note }: { data: PageData; proof: Proof; stat
               </a>
             </dd>
           </dl>
-          {state.metLate ? <Line>{STATES.metLate}</Line> : null}
+          {state.metLate ? <Line>{metLateOf(proof.kind)}</Line> : null}
           <ReviewClock state={state} />
           <Line>{STATES.reviewRule(c.reviewWindowSecs)}</Line>
         </>
@@ -149,7 +146,7 @@ function Body({ data, proof, state, note }: { data: PageData; proof: Proof; stat
     case "void":
       return (
         <>
-          <p className="m-0 font-semibold">{VOID_REASON[state.reason] ?? STATES.void}</p>
+          <p className="m-0 font-semibold">{voidReasonOf(proof.kind, state.reason) ?? STATES.void}</p>
           {note ? (
             <blockquote className="m-0 border-l-2 border-line pl-3 text-sm">
               <b className="block text-xs text-muted">{STATES.teamNote}</b>

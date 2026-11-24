@@ -5,13 +5,15 @@
  *          to bakers, and the four dates (opened, entries closed, deadline, closed). Amounts in the campaign's
  *          currency. Pure, so the words are tested without a browser. Since 2026-11-13 a YES or NO the program
  *          settled as a refund (one side only, or nobody entered) is "Refunded" with the live page's rule, not "Paid".
- * Version: 0.2.0
- * Sprint:  11 (site: campaign page and entry); 12; the closed campaigns' history
+ * Version: 0.2.1 (Sprint 46's fix round: the void's reason by the campaign's kind)
+ * Sprint:  11 (site: campaign page and entry); 12; the closed campaigns' history; 46
  */
 import { VoidReason } from "@brot/sdk/read";
 import type { ClosedCampaign } from "@brot/sdk/schemas";
 
+import { KIND_NAME } from "../campaigns/readings";
 import { figure, moneyOfApi, type Money } from "../usdc/money";
+import { voidReasonOf } from "./copy-clock-stake";
 import { STATES, VOID_REASON } from "./copy-states";
 import { utc } from "./format";
 
@@ -39,11 +41,15 @@ export const CLOSED = {
 
 const OUTCOME: Record<ClosedCampaign["outcome"], "YES" | "NO" | "Voided"> = { Yes: "YES", No: "NO", Void: "Voided" };
 
-/** A void's public reason in the live page's words; `null` for a YES or NO, or a reason this site does not know. */
-export function voidWhy(reason: string | null): string | null {
+/**
+ * A void's public reason in the live page's words; `null` for a YES or NO, or a reason this site does not know. Since
+ * Sprint 46's fix round by the campaign's kind (the API's name), so kinds 9 and 10 carry their own `MissedWindow`.
+ */
+export function voidWhy(reason: string | null, kind?: string): string | null {
   if (reason === null) return null;
   const code = (VoidReason as unknown as Record<string, number | undefined>)[reason];
-  return code === undefined ? null : (VOID_REASON[code as VoidReason] ?? null);
+  if (code === undefined) return null;
+  return kind === undefined ? (VOID_REASON[code as VoidReason] ?? null) : voidReasonOf(KIND_NAME[kind] ?? kind, code);
 }
 
 const big = (value: string) => BigInt(value);
@@ -102,7 +108,7 @@ export function closedFacts(i: ClosedCampaign): ClosedFacts {
     money,
     chip: closedChip(i),
     result: OUTCOME[i.outcome],
-    why: i.outcome === "Void" ? voidWhy(i.void_reason) : null,
+    why: i.outcome === "Void" ? voidWhy(i.void_reason, i.kind) : null,
     rule: refundRule(i),
     paidLabel: closedChip(i) === "refunded" ? CLOSED.paidBack : CLOSED.paidOut,
     yes: f(yes),

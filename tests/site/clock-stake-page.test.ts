@@ -4,7 +4,7 @@
  *          what it counts, section 14's Clock sentence verbatim and no creator notice (nobody moves the Clock); kind
  *          10's "at least P%" and the manipulable sentence; a kind 9 void's `observed` (the Clock's slot) never shown as
  *          the value read, a kind 0 void's still shown; the re-check commands. And the founder's answers of 2026-11-24:
- *          the manipulable notice on K1, K2, K5 and K7 ("tudo A"), and `ExponentChanged`'s void sentence, exactly, with
+ *          the manipulable notice on K1, K2, K5 and K7 ("all A"), and `ExponentChanged`'s void sentence, exactly, with
  *          no cause. Filter: `bun test tests/ -t "kinds 9 and 10's pages"`.
  * Version: 0.1.0
  * Sprint:  46 (lane qw)
@@ -77,7 +77,8 @@ describe("kinds 9 and 10's pages", () => {
     const slot = await page("closed", { kind: ReaderKind.ClockAtLeast, metric_account: CLOCK, target: 530_000_000n });
     expect(slot.proof.kind).toBe("clock");
     expect(slot.head).toContain(SITE_WORDS.clock.en);
-    expect(slot.head).toContain("YES if the network reaches slot 530,000,000");
+    expect(slot.head).toContain("YES if a reading finds the network at slot 530,000,000 or past it");
+    expect(slot.head).toContain("gives NO only if it shows the slot was reached after the deadline");
     expect(slot.head).not.toContain(CREATOR_NOTICE);
     expect(slot.head).not.toContain(MANIPULABLE["anyone-with-money"].en);
     expect(slot.proof.value).toBe(slot.data.chain.slot);
@@ -153,7 +154,7 @@ describe("kinds 9 and 10's pages", () => {
   });
 
   test("ExponentChanged's void sentence, exactly as the founder confirmed it, without a cause", () => {
-    // FD 2026-11-24: "sobre essa frase de preco mudou de escala, nao precisamos dizer que a causa eh da brot. ponto."
+    // FD 2026-11-24: no need to say the cause is Brot's (the founder's words, in translation).
     const en =
       "The price feed changed its scale between the start and the end of the question, so the two prices can't be compared.";
     const pt =

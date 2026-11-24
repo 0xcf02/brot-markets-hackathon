@@ -187,3 +187,11 @@ export function openerViewOf(c: Campaign, cluster: Cluster = SITE_CLUSTER): Open
 export const oneSidedRule = (c: Campaign) => ({ feeBps: c.oneSidedFeeBps, firstBaker: c.firstBaker });
 
 export const isStaleFeed = (reason: VoidReason) => reason === VoidReason.StaleFeed;
+
+/**
+ * Sprint 46: a kind 9 or 10 void's `observed` is no measured value (a Clock tie, late or stale read carries the Clock's
+ * slot; a share's void, zero), so neither the state card nor the re-check panel shows it as a value. Every other
+ * kind's is shown as before.
+ */
+export const observedShown = (kind: string, result: string) =>
+  !(result === "VOID" && (kind === "clock" || kind === "stake-share"));

@@ -7,9 +7,9 @@
  * Sprint:  44 (lane qw); 46
  *
  * The specification words no sentence for `ExponentChanged`: lane qp wrote the English below and this lane the
- * Portuguese, and the founder confirmed both without their last sentence, which named the cause [FD 2026-11-24: "ok
- * para a frase de preco mudou de escala"; then "sobre essa frase de preco mudou de escala, nao precisamos dizer que a
- * causa eh da brot. ponto."]. The money rule is unchanged: a house failure, everything back (the refund lines under it
+ * Portuguese, and the founder confirmed both without their last sentence, which named the cause [FD 2026-11-24: the
+ * sentence approved, then "we don't need to say the cause is Brot's", in translation]. The money rule is unchanged: a
+ * house failure, everything back (the refund lines under it
  * say so). Only the devnet build's pots and kind 19 record that reason, and both stay switched off.
  */
 import { manipulableSentence, type ReaderKind, type Words } from "@brot/sdk/read";
