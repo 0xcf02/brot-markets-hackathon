@@ -23,6 +23,7 @@ import {
   cakeWorld,
   CakeState,
   Format,
+  onGrid,
   Source,
   type CakeAsk,
 } from "../../../tests/brot/questions-cake-kit";
@@ -42,7 +43,7 @@ const duel = (t0: bigint, shift = 0n): CakeAsk => ({
     { source: Source.PythPrice, group: 0, feed: "SOL" },
     { source: Source.PythPrice, group: 1, feed: "ETH" },
   ],
-  deadlineAt: t0 + WEEK + shift,
+  deadlineAt: onGrid(t0 + WEEK) + shift, // the question grid (lane qp's fix round)
   orderDesc: 0,
 });
 
@@ -119,7 +120,7 @@ describe("the keeper's Cake duties and the program agree", () => {
     const aFirst = Buffer.compare(Buffer.from(addressBytes(POOL_A.at)), Buffer.from(addressBytes(POOL_B.at))) < 0;
     const [first, second] = aFirst ? [POOL_A, POOL_B] : [POOL_B, POOL_A];
     const subjects = [first, second].map((p, group) => ({ source: Source.StakePoolYield, group, pool: p.at }));
-    const ask = { format: Format.Duel, subjects, deadlineAt: T + 650_000n, epochStart: E + 1n, epochEnd: E + 3n };
+    const ask = { format: Format.Duel, subjects, deadlineAt: onGrid(T + 650_000n), epochStart: E + 1n, epochEnd: E + 3n };
     const o = await openCake(w, { ...ask, orderDesc: 0 });
     expectOk(o.sent);
     const k = await cakeKeeperOn(w);

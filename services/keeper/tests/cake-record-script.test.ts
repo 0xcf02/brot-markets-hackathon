@@ -10,7 +10,7 @@ import { describe, expect, test } from "bun:test";
 
 import * as P from "../../../tests/brot/program";
 import { later, openCake } from "../../../tests/brot/questions-cake-flow";
-import { cakeWorld, Format, Source } from "../../../tests/brot/questions-cake-kit";
+import { cakeWorld, Format, onGrid, Source } from "../../../tests/brot/questions-cake-kit";
 import { readCake } from "../../../tests/brot/questions-cake-read";
 import { expectOk, fundedWallet, now } from "../../../tests/brot/setup";
 import { runRecord } from "../scripts/cake-record";
@@ -23,7 +23,7 @@ async function world() {
     { source: Source.PythPrice, group: 0, feed: "SOL" as const },
     { source: Source.PythPrice, group: 1, feed: "ETH" as const },
   ];
-  const o = await openCake(w, { format: Format.Duel, subjects, deadlineAt: now(w.client) + 7n * P.DAY, orderDesc: 0 });
+  const o = await openCake(w, { format: Format.Duel, subjects, deadlineAt: onGrid(now(w.client) + 7n * P.DAY), orderDesc: 0 });
   expectOk(o.sent);
   later(w, 10n);
   const wallet = await fundedWallet(w, 5n);

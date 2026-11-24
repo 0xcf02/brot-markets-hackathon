@@ -14,7 +14,7 @@ import { openedCampaign, readCampaign } from "../../../tests/brot/flows";
 import * as P from "../../../tests/brot/program";
 import { version } from "../../../tests/brot/p1-support";
 import { later, openCake } from "../../../tests/brot/questions-cake-flow";
-import { cakeWorld, Format, Source } from "../../../tests/brot/questions-cake-kit";
+import { cakeWorld, Format, onGrid, Source } from "../../../tests/brot/questions-cake-kit";
 import { expectOk, fundedWallet, now, setPriceAccount } from "../../../tests/brot/setup";
 import { createCakeMemory } from "../src/cake-memory";
 import { createCakeRunner } from "../src/cake-runner";
@@ -33,7 +33,7 @@ describe("the Cake duties never hold the cycle", () => {
       { source: Source.PythPrice, group: 1, feed: "ETH" as const },
     ];
     for (let i = 0n; i < 16n; i++) {
-      const ask = { format: Format.Duel, subjects, deadlineAt: t0 + 7n * P.DAY + i * 300n, orderDesc: 0 };
+      const ask = { format: Format.Duel, subjects, deadlineAt: onGrid(t0 + 7n * P.DAY) + i * 300n, orderDesc: 0 };
       expectOk((await openCake(w, ask)).sent);
     }
     const slot = w.client.svm.getClock().slot;

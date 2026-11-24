@@ -14,7 +14,7 @@ import type { Address } from "@solana/kit";
 import { readCampaign } from "../../../tests/brot/flows";
 import * as P from "../../../tests/brot/program";
 import { later, minuteOf, openCake } from "../../../tests/brot/questions-cake-flow";
-import { addressBytes, cakeWorld, Format, Source } from "../../../tests/brot/questions-cake-kit";
+import { addressBytes, cakeWorld, Format, onGrid, Source } from "../../../tests/brot/questions-cake-kit";
 import {
   capturedTotals,
   clockInEpoch,
@@ -38,7 +38,7 @@ const priceDuel = (t0: bigint) => ({
     { source: Source.PythPrice, group: 0, feed: "SOL" as const },
     { source: Source.PythPrice, group: 1, feed: "ETH" as const },
   ],
-  deadlineAt: t0 + WEEK,
+  deadlineAt: onGrid(t0 + WEEK), // the question grid (lane qp's fix round)
   orderDesc: 0,
 });
 
@@ -60,7 +60,7 @@ describe("the Cake duties' alerts and failure paths", () => {
     const pools = aFirst ? [POOL_A, POOL_B] : [POOL_B, POOL_A];
     const subjects = pools.map((p, group) => ({ source: Source.StakePoolYield, group, pool: p.at }));
     const o = await openCake(w, {
-      ...{ format: Format.Duel, subjects, deadlineAt: T + 650_000n, epochStart: E + 1n, epochEnd: E + 3n },
+      ...{ format: Format.Duel, subjects, deadlineAt: onGrid(T + 650_000n), epochStart: E + 1n, epochEnd: E + 3n },
       orderDesc: 0,
     });
     expectOk(o.sent);
