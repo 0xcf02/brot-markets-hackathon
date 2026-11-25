@@ -14,7 +14,7 @@ import { BASELINES_50 } from "./slot-matrix-fixtures-50";
 import { BASELINES } from "./slot-matrix-fixtures";
 import { send } from "./setup";
 
-const RUNS = 12;
+const RUNS = 24;
 
 async function least(make: () => Promise<{ w: Parameters<typeof send>[0]; ix: Parameters<typeof send>[1][number] }>) {
   const units: number[] = [];
