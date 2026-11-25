@@ -9,7 +9,11 @@
  * Version: 0.1.0
  * Sprint:  49 (lane qw: the pot's builders)
  */
-import { Direction, SubjectSource, type PotQuestionArgs } from "../../idl/generated/types";
+import type { Address } from "@solana/kit";
+
+import { Direction, Format, SubjectSource, type PotQuestionArgs } from "../../idl/generated/types";
+import { feedsOf } from "../../read/feeds";
+import { sponsoredPriceAddress } from "../../read/pdas";
 import { POT_VALUES, type PotAsk } from "../../read/pot-ask";
 import { CAKE_MAX_SUBJECTS } from "./cake";
 
@@ -39,6 +43,19 @@ export function potQuestionArgs(ask: PotAsk): PotQuestionArgs {
       };
     }),
   };
+}
+
+/**
+ * F5 on a price is a level format: the opening passes the feed's own sponsored price account after the listed slots and before
+ * a USDC tail (`opening.rs`: `live_len`), which it checks and reads at birth (`opening_level.rs`). `null` for any other
+ * question (a Clock question reads no account). The devnet build's feed list, the only build with a pot.
+ */
+export async function levelAccountOf(ask: PotAsk): Promise<Address | null> {
+  const first = ask.subjects[0];
+  if (ask.format !== Format.Ranges || first?.source !== SubjectSource.PythPrice) return null;
+  const entry = feedsOf("devnet")[first.feedIndex ?? 0];
+  if (!entry) throw new RangeError(`feed ${first.feedIndex} is past the devnet list (FeedNotOnList)`);
+  return (await sponsoredPriceAddress(entry[0])) as Address;
 }
 
 /** The shape a builder refuses: the counts and the key's size; the program decides everything else. */

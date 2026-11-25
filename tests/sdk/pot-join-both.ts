@@ -39,6 +39,7 @@ export async function inputOf(
     config: R.decodeGlobalConfig(raw(w, await P.configPda())!),
     entry: entryRaw && entryRaw.data.length > 0 ? R.decodePotEntry(entryRaw) : null,
     now: clock.unixTimestamp,
+    epoch: clock.epoch,
     baker: baker.address,
     answer,
     amount,

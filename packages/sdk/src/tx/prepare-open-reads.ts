@@ -10,8 +10,11 @@ import type { Address } from "@solana/kit";
 import { ReaderKind } from "../read/constants";
 import { curveConfigOf } from "../read/chain/dbc";
 import { poolOpeningAccounts } from "../read/chain/pool-price";
+import { epochScheduleFromBytes } from "../read/chain/epoch";
+import { CLOCK_SYSVAR_ID, EPOCH_SCHEDULE_SYSVAR_ID } from "../read/constants";
 import type { FetchedAccount } from "../read/quote";
 import { fetchRaw, type SolanaRpc } from "../read/rpc";
+import type { EpochPace } from "../read/validate/cake-create";
 
 /** One account as A-3 reads it: its address, and what it holds (`null`: it does not exist). */
 export type ReadAt = { at: Address; account: FetchedAccount | null };
@@ -20,6 +23,17 @@ export const readAt = async (rpc: SolanaRpc, at: Address): Promise<ReadAt> => ({
   at,
   account: await fetchRaw(rpc, at),
 });
+
+/** The pace `projected_start` reads: the Clock sysvar's epoch start (byte 8) and the EpochSchedule; `null` if either is missing. */
+export async function readPace(rpc: SolanaRpc): Promise<EpochPace | null> {
+  const [clock, schedule] = await Promise.all([
+    fetchRaw(rpc, CLOCK_SYSVAR_ID),
+    fetchRaw(rpc, EPOCH_SCHEDULE_SYSVAR_ID),
+  ]);
+  if (!clock || !schedule) return null;
+  const view = new DataView(clock.data.buffer, clock.data.byteOffset, clock.data.byteLength);
+  return { epochStartTimestamp: view.getBigInt64(8, true), epochSchedule: epochScheduleFromBytes(schedule.data) };
+}
 
 /** The kind's accounts after the listed ones: the curve config, or the pool's four; neither for the other kinds. */
 export async function kindAccountsOf(

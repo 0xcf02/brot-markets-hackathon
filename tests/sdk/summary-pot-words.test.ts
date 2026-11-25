@@ -129,7 +129,7 @@ describe("the pot's sentences", () => {
     expect(one(stage1, lengths(90, 7_200)).text).toContain("stage 2 (2 hours)");
     expect(one(stage1).text).toContain("the length the pot copied at opening");
     const empty = one(await T.buildPotReread({ pot: at })).text;
-    expect(empty).toContain("no proof offered, which sends the question to the admin while a record remains");
+    expect(empty).toContain("no proof offered, which sends the question to the admin while a price record remains");
     expect(empty).toContain("a short page while records remain sends the question to the admin");
     expect(empty).toContain("(PotAlreadyFinal)");
     // A page is one proof per record after the cursor: a baseline and a measure for each of ten subjects, twenty at most.

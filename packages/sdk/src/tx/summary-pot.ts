@@ -18,16 +18,18 @@
 import { AccountRole, getAddressEncoder, type Address } from "@solana/kit";
 
 import type { Pot } from "../idl/generated/accounts";
+import type { Cluster } from "../read/clusters";
+import { feedsOf } from "../read/feeds";
 import { BrotMarketsInstruction as B } from "../idl/generated/programs";
-import { Origin } from "../idl/generated/types";
-import { Currency, SEEDS, SPL_TOKEN_PROGRAM_ID } from "../read/constants";
+import { Format, Origin, SubjectSource } from "../idl/generated/types";
+import { Currency, PYTH_PUSH_ORACLE_ID, PYTH_SHARD, SEEDS, SPL_TOKEN_PROGRAM_ID } from "../read/constants";
 import { ATA_PROGRAM_ID } from "../read/constants-v1";
 import { POT_SETTLE, settleExtras } from "./summary-pot-settle";
 import { findPdaSync, tailShapeProblem } from "./summary-vault";
 
 type Meta = { address: Address; role: AccountRole };
 type Slots = Record<string, { address: string }>;
-export type PotCtx = { pots?: ReadonlyMap<string, Pot> };
+export type PotCtx = { pots?: ReadonlyMap<string, Pot>; cluster?: Cluster };
 
 export const POT_OPENINGS: readonly B[] = [B.PotOpen, B.HousePotOpen];
 export const POT_JOINS: readonly B[] = [B.PotJoin, B.PotVoucherJoin];
@@ -104,12 +106,48 @@ function tailProblem(type: B, a: Slots, tail: readonly Meta[], length: number): 
     : `the token tail's fifth account is not the voucher's own token account (${held ?? "none derivable"})`;
 }
 
-/** An opening's accounts after its own: the tail of a USDC opening, and nothing else (no subject is read at opening). */
-function openingExtras(type: B, d: Record<string, any>, a: Slots, extra: readonly Meta[]): string | null {
+/**
+ * The live price account an opening of F5 on a price passes first after its listed accounts: the feed's own sponsored
+ * account, derived here from the feed index in the cluster's list (`opening.rs` `live_len`); `undefined` for any other opening,
+ * `null` for a feed off the list.
+ */
+export function liveAccountOf(d: Record<string, any>, cluster: Cluster | undefined): string | null | undefined {
+  const first = askedSubjects(d)[0];
+  if (d.asked.format !== Format.Ranges || first?.source !== SubjectSource.PythPrice) return undefined;
+  const entry = feedsOf(cluster ?? "devnet")[first.feedIndex];
+  if (!entry) return null;
+  const shard = Uint8Array.of(PYTH_SHARD & 0xff, (PYTH_SHARD >> 8) & 0xff);
+  const feed = Uint8Array.from(entry[0].match(/../g)!.map((b) => Number.parseInt(b, 16)));
+  return findPdaSync([shard, feed], PYTH_PUSH_ORACLE_ID);
+}
+
+/**
+ * An opening's accounts after its own: a ranges question on a price takes its feed's own price account first, read-only (the
+ * one account the summary trusts, for that pair only), then the tail of a USDC opening, and nothing else.
+ */
+function openingExtras(
+  type: B,
+  d: Record<string, any>,
+  a: Slots,
+  extra: readonly Meta[],
+  cluster: Cluster | undefined,
+): string | null {
+  const live = liveAccountOf(d, cluster);
+  if (live !== undefined) {
+    const [first, ...rest] = extra;
+    if (first === undefined || live === null || first.address !== live || first.role !== AccountRole.READONLY)
+      return `a ranges question on a price takes its feed's own price account (${live ?? "none derivable"}), read-only, first after the listed accounts`;
+    return openingTail(type, d, a, rest, " after the price account");
+  }
+  return openingTail(type, d, a, extra, " after the listed accounts");
+}
+
+/** An opening's token tail, and nothing else (no subject is read at opening). */
+function openingTail(type: B, d: Record<string, any>, a: Slots, extra: readonly Meta[], where: string): string | null {
   const usdc = d.currency === Currency.Usdc;
   const length = usdc ? tailLength(type, d) : 0;
   if (extra.length !== length)
-    return `a pot's opening takes ${usdc ? `a token tail of ${length} accounts` : "no account"} after the listed accounts, and nothing else`;
+    return `a pot's opening takes ${usdc ? `a token tail of ${length} accounts` : "no account"}${where}, and nothing else`;
   return usdc ? tailProblem(type, a, extra, length) : null;
 }
 
@@ -131,7 +169,7 @@ export function potExtras(
   ctx: PotCtx,
 ): string | null | undefined {
   if (!POT_INSTRUCTIONS.includes(type)) return undefined;
-  if (POT_OPENINGS.includes(type)) return openingExtras(type, d, a, extra);
+  if (POT_OPENINGS.includes(type)) return openingExtras(type, d, a, extra, ctx.cluster);
   if (POT_JOINS.includes(type) || type === B.PotAddPrize) return moveExtras(type, a, extra, ctx);
   if (POT_SETTLE.includes(type)) return settleExtras(type, a, extra, ctx);
   if (type === B.PotReread)

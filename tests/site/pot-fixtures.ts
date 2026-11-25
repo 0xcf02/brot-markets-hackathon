@@ -36,6 +36,7 @@ export function cakeOf(o: {
   const symbols = o.symbols ?? ["Crypto.BTC/USD", "Crypto.SOL/USD", "Crypto.ETH/USD"];
   return {
     ...decoded,
+    records: decoded.records.map((r, i) => (i === 0 ? { ...r, exponent: -8 } : r)),
     format: o.format ?? R.Format.MultipleChoice,
     subjectCount: symbols.length,
     answerCount: o.answers ?? symbols.length,

@@ -30,6 +30,7 @@ function cake(format: R.Format, symbols: string[], answers: number, bounds: bigi
   }));
   return {
     ...decoded,
+    records: decoded.records.map((r, i) => (i === 0 ? { ...r, exponent: -8 } : r)),
     format,
     subjectCount: symbols.length,
     answerCount: answers,
@@ -55,13 +56,13 @@ describe("a pot's answers by name", () => {
     const five = cake(R.Format.Ranges, ["Crypto.SOL/USD"], 5, [60n * e8, 70n * e8, 80n * e8, 90n * e8]);
     expect(R.potAnswerNames(five)).toEqual([
       "Below US$60",
-      "US$60 to US$70",
-      "US$70 to US$80",
-      "US$80 to US$90",
-      "Above US$90",
+      "US$60 to under US$70",
+      "US$70 to under US$80",
+      "US$80 to under US$90",
+      "US$90 or more",
     ]);
     const cents = cake(R.Format.Ranges, ["Crypto.SOL/USD"], 3, [(1_250n * e8) / 10n, (1_350n * e8) / 10n]);
-    expect(R.potAnswerNames(cents)).toEqual(["Below US$125", "US$125 to US$135", "Above US$135"]);
+    expect(R.potAnswerNames(cents)).toEqual(["Below US$125", "US$125 to under US$135", "US$135 or more"]);
     expect(R.potAnswerNames(cake(R.Format.Ranges, ["Crypto.SOL/USD"], 3, [(12_345n * e8) / 100n, 130n * e8]))![0]).toBe(
       "Below US$123.45",
     );

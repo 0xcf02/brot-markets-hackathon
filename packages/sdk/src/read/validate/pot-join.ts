@@ -16,7 +16,7 @@
  * The voucher join (58) has its own rules and no preparation here, as a campaign's has none.
  */
 import type { Cake, Pot, PotEntry } from "../../idl/generated/accounts";
-import { CakeState } from "../../idl/generated/types";
+import { CakeState, SubjectSource } from "../../idl/generated/types";
 import { isTeamKey, type GlobalConfig } from "../accounts";
 import { POT_FLAGS } from "../accounts-questions";
 import { OperatingLevel, Status } from "../constants";
@@ -37,6 +37,11 @@ export type PotJoinCheckInput = {
   entry: PotEntry | null;
   /** Chain time, never the device's (A-7). */
   now: bigint;
+  /**
+   * The Clock's epoch: a Clock question (F5) locks when the epoch it measures is over, at E + 1's start
+   * (`join_slots.rs` `clock_unlocked`: `PotLocked`). Left out, the check is not made (the program makes it).
+   */
+  epoch?: bigint;
   baker: string;
   answer: number;
   amount: bigint;
@@ -80,6 +85,8 @@ function check(i: PotJoinCheckInput): Extract<PotJoinCheck, { ok: true }> {
   if ((i.guess ?? 0n) !== 0n) refuse("BadInstructionData");
   if (i.now >= pot.entriesCloseAt) refuse("EntriesClosed");
   if (cake.state !== CakeState.Open || cake.infoAt !== 0n) refuse("PotLocked");
+  const clock = cake.subjects.slice(0, cake.subjectCount)[0]?.source === SubjectSource.Clock;
+  if (clock && i.epoch !== undefined && i.epoch >= cake.content.epochEnd) refuse("PotLocked");
   const named = (key: string) => key !== ZERO && key === baker;
   const houseKey = named(config.roles.houseOpener) || named(config.admin) || isTeamKey(config, baker);
   if (

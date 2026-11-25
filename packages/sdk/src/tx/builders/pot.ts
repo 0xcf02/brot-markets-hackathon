@@ -14,7 +14,7 @@
  * (section 8.2); this build's one pair reads nothing at an opening, so a USDC opening's token tail is all that follows
  * the listed slots: three accounts for a credit or a house opening, four for a paid one.
  */
-import { type Address, type Instruction, type TransactionSigner } from "@solana/kit";
+import { AccountRole, type Address, type Instruction, type TransactionSigner } from "@solana/kit";
 
 import {
   getHousePotOpenInstruction,
@@ -26,7 +26,7 @@ import { Currency, Origin } from "../../idl/generated/types";
 import { SOL_USD_ACCOUNT, Tier } from "../../read/constants";
 import { configAddress, creditsAddress, questionAddress } from "../../read/pdas";
 import { potAddress, potCakeAddress, potVaultAddress } from "../../read/pdas-questions";
-import { potAskShape, potQuestionArgs, type PotAsk } from "./pot-question";
+import { levelAccountOf, potAskShape, potQuestionArgs, type PotAsk } from "./pot-question";
 import { ataAddress, campaignTail, withAccounts, type Usdc } from "./token-tail";
 
 const ZERO = "11111111111111111111111111111111" as Address;
@@ -51,6 +51,13 @@ async function openingSlots(questionKey: Uint8Array) {
 async function openingTail(pot: Address, payer: Address | null, usdc?: Usdc) {
   if (!usdc) return [];
   return campaignTail(usdc, pot, payer === null ? [] : [await ataAddress(payer, usdc.mint)]);
+}
+
+/** What follows an opening's listed slots: a level question's live price account (read-only), then the USDC tail. */
+async function openingExtras(ask: PotAsk, pot: Address, payer: Address | null, usdc?: Usdc) {
+  const live = await levelAccountOf(ask);
+  const first = live === null ? [] : [{ address: live, role: AccountRole.READONLY }];
+  return [...first, ...(await openingTail(pot, payer, usdc))];
 }
 
 /**
@@ -86,7 +93,7 @@ export async function buildPotOpen(a: {
     maxLamports: a.maxLamports,
     expectedParamsVersion: a.expectedParamsVersion,
   });
-  return withAccounts(ix, await openingTail(at.pot, a.credit ? null : a.creator.address, a.usdc));
+  return withAccounts(ix, await openingExtras(a.ask, at.pot, a.credit ? null : a.creator.address, a.usdc));
 }
 
 /**
@@ -114,7 +121,7 @@ export async function buildHousePotOpen(a: {
     operators: [...(a.operators ?? []), ZERO, ZERO].slice(0, 2),
   });
   // A house pot pays nothing at opening: its token tail names no payer's account.
-  return withAccounts(ix, await openingTail(at.pot, null, a.usdc));
+  return withAccounts(ix, await openingExtras(a.ask, at.pot, null, a.usdc));
 }
 
 /** `pot_add_prize`: `sponsor` adds US$`usd` to `pot`, charged at the sponsored SOL/USD account, or in USDC units. */

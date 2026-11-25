@@ -103,6 +103,7 @@ export async function preparePotJoin(a: {
     config,
     entry,
     now: chain.unixTimestamp,
+    epoch: chain.epoch,
     baker: a.baker.address,
     answer: a.answer,
     amount: a.amount,

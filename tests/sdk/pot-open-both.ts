@@ -10,8 +10,10 @@ import type { Address, KeyPairSigner } from "@solana/kit";
 
 import * as R from "@brot/sdk/read";
 import { Format, SubjectSource } from "@brot/sdk/read";
+import { levelAccountOf } from "@brot/sdk/tx";
 
 import * as P from "../brot/program";
+import { FEEDS } from "../brot/questions-cake-kit";
 import { ask as defaultAsk, openerOf, openPot, type Path, type PotAsk as KitAsk } from "../brot/questions-pot-kit";
 import type { World } from "../brot/setup";
 import type { UsdcWorld } from "../brot/usdc-support";
@@ -37,7 +39,16 @@ export const base = (w: World, over: Partial<R.PotAsk> = {}): R.PotAsk => ({
   ...over,
 });
 /** The kit's ask for the same question: raw subjects, every field a test can name. */
+/** The kit names a price pot's subjects by ticker (it hashes them so) and a Clock one by a flag. */
+const feedsOf = (a: R.PotAsk): KitAsk["feeds"] => {
+  const names = a.subjects.map((s) => Object.entries(FEEDS).find(([, f]) => f.index === s.feedIndex)?.[0]);
+  return a.subjects.every((s) => s.source === SubjectSource.PythPrice) && names.every((n) => n !== undefined)
+    ? (names as (keyof typeof FEEDS)[])
+    : undefined;
+};
 export const toKit = (a: R.PotAsk, usdc = false): KitAsk => ({
+  ...(feedsOf(a) ? { feeds: feedsOf(a) } : {}),
+  ...(a.subjects[0]?.source === SubjectSource.Clock ? { clock: true } : {}),
   format: a.format,
   deadlineAt: a.deadlineAt,
   answerCount: a.answerCount,
@@ -46,6 +57,7 @@ export const toKit = (a: R.PotAsk, usdc = false): KitAsk => ({
   orderDesc: a.orderDesc ? 1 : 0,
   values: [...(a.values ?? [])],
   epochStart: a.epochStart,
+  epochEnd: a.epochEnd,
   subjects: a.subjects.map((s) => ({
     source: s.source,
     feed_index: s.feedIndex ?? 0,
@@ -54,7 +66,15 @@ export const toKit = (a: R.PotAsk, usdc = false): KitAsk => ({
   })),
 });
 
-export type Over = { opener?: KeyPairSigner; tier?: number; currency?: number; version?: number; maxLamports?: bigint };
+export type Over = {
+  opener?: KeyPairSigner;
+  tier?: number;
+  currency?: number;
+  version?: number;
+  maxLamports?: bigint;
+  /** F5 on a price: the live account passed (the feed's own by default); `null` passes none, another address another. */
+  liveAt?: Address | null;
+};
 
 /** The SDK's verdict on an opening of `a`, then the program's, from the same world. */
 export async function both(w: UsdcWorld, a: R.PotAsk, path: Path = "paid", o: Over = {}) {
@@ -71,7 +91,23 @@ export async function both(w: UsdcWorld, a: R.PotAsk, path: Path = "paid", o: Ov
   const pot = await R.potAddress(key);
   const signer = (o.opener ?? openerOf(w, path)).address;
   const creditsRaw = raw(w, await R.creditsAddress(signer));
+  // F5: the live price account (a missing one reads as no account) and, on the Clock, the pace `projected_start` reads.
+  const liveAt = o.liveAt === undefined ? await levelAccountOf(a) : o.liveAt;
+  const live = liveAt
+    ? (raw(w, liveAt) ?? { address: liveAt, owner: R.SYSTEM_PROGRAM_ID, data: new Uint8Array(0) })
+    : null;
+  const sysvar = raw(w, R.CLOCK_SYSVAR_ID);
+  const schedule = raw(w, R.EPOCH_SCHEDULE_SYSVAR_ID);
+  const pace =
+    sysvar && schedule
+      ? {
+          epochStartTimestamp: new DataView(sysvar.data.buffer, sysvar.data.byteOffset).getBigInt64(8, true),
+          epochSchedule: R.epochScheduleFromBytes(schedule.data),
+        }
+      : null;
   const sdk = await R.validatePotOpen({
+    live,
+    pace,
     signer,
     path,
     ask: a,
@@ -91,7 +127,7 @@ export async function both(w: UsdcWorld, a: R.PotAsk, path: Path = "paid", o: Ov
       question: shape(raw(w, await R.questionAddress(key))),
     },
   });
-  const sent = (await openPot(w, toKit(a, currency === 1), path, o)).sent;
+  const sent = (await openPot(w, toKit(a, currency === 1), path, { ...o, extra: liveAt ? [liveAt] : [] })).sent;
   const program = sent.ok ? "accepted" : (R.errorName(sent.code ?? -1) ?? `code ${sent.code}`);
   return { sdk: sdk.ok ? "accepted" : sdk.refusal.errorName, program };
 }

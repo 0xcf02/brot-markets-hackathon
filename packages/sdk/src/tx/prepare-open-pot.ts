@@ -17,7 +17,8 @@
 import { compileTransaction, type Address, type Transaction, type TransactionSigner } from "@solana/kit";
 
 import { decodeGlobalConfig, decodeOpeningCredits, signedTerms } from "../read/accounts";
-import { ACCOUNT_LEN, Currency, PROGRAM_ID, SOL_USD_ACCOUNT, Tier } from "../read/constants";
+import { ACCOUNT_LEN, Currency, PROGRAM_ID, SOL_USD_ACCOUNT, SYSTEM_PROGRAM_ID, Tier } from "../read/constants";
+import { Format, SubjectSource } from "../idl/generated/types";
 import { ACCOUNT_LEN_QUESTIONS } from "../read/constants-questions";
 import { bytesToHex } from "../read/bytes";
 import { configAddress, creditsAddress, questionAddress } from "../read/pdas";
@@ -34,10 +35,11 @@ import {
   type PotOpenPath,
 } from "../read/validate/pot-open";
 import { buildHousePotOpen, buildPotOpen } from "./builders/pot";
-import { CAKE_LANDING_MARGIN_SECS, CAKE_TRY_AGAIN } from "./cake-landing";
+import { levelAccountOf } from "./builders/pot-question";
+import { CAKE_LANDING_MARGIN_SECS, CAKE_TRY_AGAIN, laterChain } from "./cake-landing";
 import { messageFor } from "./message";
 import { PotPreparationError } from "./prepare-pot-error";
-import { readAt as read } from "./prepare-open-reads";
+import { readAt as read, readPace } from "./prepare-open-reads";
 import { openingBound, openingDebitOf, usdcFunds, type FundsShort, type UsdcDebit } from "./prepare-open-v1";
 import { simulate, type ReadyMessage, type Simulation } from "./simulate";
 import { summarizeMessage, type MessageSummary } from "./summary";
@@ -78,12 +80,9 @@ function keyAt(ask: PotAsk, currency: Currency, now: bigint): Uint8Array | null 
 
 /** `CAKE_TRY_AGAIN` when an opening that passed now would not land as prepared a margin later, else `null`. */
 async function landingProblem(input: PotOpenCheckInput, now: Checked): Promise<string | null> {
-  const chain = { ...input.chain, unixTimestamp: input.chain.unixTimestamp + CAKE_LANDING_MARGIN_SECS };
-  const later = await validatePotOpen({
-    ...input,
-    chain: { ...chain, slot: input.chain.slot + 300n },
-    readPriceAt: input.chain,
-  });
+  // The later time at the fastest pace the program assumes, the epoch the next one when the slot reaches its first (a Clock question).
+  const chain = laterChain(input.chain, input.pace ?? undefined);
+  const later = await validatePotOpen({ ...input, chain, readPriceAt: input.chain });
   return later.ok && bytesToHex(later.questionKey) === bytesToHex(now.questionKey) ? null : CAKE_TRY_AGAIN;
 }
 
@@ -130,6 +129,15 @@ export async function preparePotOpening(a: {
     marginBps: a.marginBps,
   });
   const maxLamports = path === "paid" ? bound.maxLamports : 0n;
+  // F5: a price question passes its feed's own price account (read as it stands; a missing one reads as no account), a Clock
+  // question reads the pace; neither is read for any other question.
+  const liveAt = await levelAccountOf(ask).catch(() => null);
+  const liveRead = liveAt ? await read(rpc, liveAt) : null;
+  const live = liveAt
+    ? (liveRead?.account ?? { address: liveAt, owner: SYSTEM_PROGRAM_ID, data: new Uint8Array(0) })
+    : null;
+  const pace =
+    ask.format === Format.Ranges && ask.subjects[0]?.source === SubjectSource.Clock ? await readPace(rpc) : null;
   const input: PotOpenCheckInput = {
     signer: a.opener.address,
     path,
@@ -140,6 +148,8 @@ export async function preparePotOpening(a: {
     expectedParamsVersion: decoded.paramsVersion,
     config: decoded,
     chain,
+    live,
+    pace,
     solUsd: solUsd.account,
     credits: credits.account && credits.account.owner === PROGRAM_ID ? decodeOpeningCredits(credits.account) : null,
     accounts: { pot: shape(made[0]!), vault: shape(made[1]!), cake: shape(made[2]!), question: shape(made[3]!) },

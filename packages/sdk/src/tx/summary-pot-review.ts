@@ -84,7 +84,7 @@ export function reviewText(type: B, a: Slots, d: Record<string, any>, extra: rea
     case B.PotReread: {
       const proofs =
         extra.length === 0
-          ? "no proof offered, which sends the question to the admin while a record remains"
+          ? "no proof offered, which sends the question to the admin while a price record remains (a Clock question's one measure needs none: it is read again while its epoch E + 1 lasts)"
           : `the proofs ${extra.map((m) => m.address).join(", ")}, in record order`;
       return `Prove again the next page of the records of pot ${pot}'s Cake ${a.cake.address}, from the pot's cursor, with ${proofs}: the same values keep the stored result; a different value, a record no later read can prove, or a short page while records remain sends the question to the admin; the page that proves the last record ends the question, only from stage 1's deadline on; after the contest lapsed the program refuses a page (PotAlreadyFinal)`;
     }
