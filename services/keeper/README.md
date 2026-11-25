@@ -145,6 +145,12 @@ the Cake's records and its resolution do not. `KEEPER_POTS=off` reads no pot.
   no call at all.
 - **Records and resolution**: a pot's Cake is recorded by the same duties as kind 19's (`src/cake-duty.ts`, `cake-ix.ts`
   derives `["pot_cake", owner]` for a pot); its resolution is `cake_resolve` alone, which puts the pot in review.
+  F5 (QUESTION-FORMATS-SPEC 1.0.5 section 6.5, `src/cake-rules.ts`): a price question is a level, so its baseline is never
+  missing (the program refuses one) and its measure is due at the deadline, never waiting for a baseline; a Clock
+  question's baseline is due in epoch E and its measure in E + 1, each with the Clock sysvar as the record's one proof
+  account (`src/cake-clock-duty.ts`: one transaction a record, bounded and retried like the other duties), only inside its
+  epoch (the program refuses a record outside it), and a baseline nobody recorded in E is resolved as a missed window,
+  never recorded late. A counter or a curve (`what` 2 to 4) is still never due and waits for the 30-day limit.
 - **The plan** (`src/pot-plan.ts`, pure): after the Cake is resolved, `pot_tally` over every join in pages of 20; then
   `pot_finalize` once the question is final (an act wrote `final_at`, the window ended, or a contest lapsed) and every
   join is tallied (a void reads no weight and needs none), or, 30 days after it became final, the backstop as a `Refund`

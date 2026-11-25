@@ -155,6 +155,10 @@ has tables and routes of its own, all additive (a schema-5 file gains them at it
   (`src/gaps.ts`, split at each `PotOpened`: a closed pot's address is opened again). An unknown pot event is skipped and
   alerted as any other; an undecodable one freezes its pot (its address is the conventional campaign at bytes 2 to 34);
   the mainnet build skips them all.
+- **A held payout is the pot's** (`src/pot-reserved.ts`): a `PayoutReserved` names the pot in its `campaign` field and takes
+  the pot's next `seq`, so it is stored under the pot (`campaign` null, `events.subject` the pot) once a `PotOpened` is
+  stored for the address or comes in the same transaction, and a reserve stored before its pot's opening is adopted when
+  the opening is written. Left under a campaign, it would make the pot look like a campaign with no opening, for good.
 - **The question's names** (`src/pot-content.ts`, `src/pot-names.ts`): the ingest keeps the top-level `pot_open` or
   `house_pot_open` beside its `PotOpened` (`pot_contents`); the names, the subjects' keys and F5's bounds are served
   only when the SDK's `potContentHash` over those bytes (a subject that reads an account takes it from the window of
