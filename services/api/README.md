@@ -49,7 +49,7 @@ in use at the campaign's `CampaignOpened`, read after each snapshot from the ind
 `/api/v1/openings?closed=false` and matched by address, id and opening time. The config's current team is never read
 for it, so a key added to the team later relabels nothing. While the indexer has no row for an opening (not read yet,
 off, failing), only a house opening is the team's, and `creator_is_team_from` says `origin` instead of `indexer`;
-health's `team_labels_error` names the last failure. **No GET route takes a wallet:** `?wallet=` is an unknown parameter
+health's `team_labels_error` names the last failure. **Kind 19's names** (Sprint 49): from the same answer, with no other request, a kind 19 campaign's `cake` (its format, its subjects by group, `order_desc`, the line and its unit, the epochs; `src/cake-names.ts` checks each field and `services/indexer/src/api/cake-names.ts` says what each means), `null` on every other kind and while the indexer has none for the opening. **No GET route takes a wallet:** `?wallet=` is an unknown parameter
 (400). A Crumbs balance reaches its owner only through the signed POST routes below (V5-PROGRAM-SPEC 1.0 §9.3).
 
 ## Endpoints (`/api/v1`, GET only but the Crumbs routes)
