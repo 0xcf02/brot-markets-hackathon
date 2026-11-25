@@ -4,7 +4,8 @@
  *          and the instructions the program still refuses with `InstructionNotBuilt`. ./constants.ts merges the
  *          account tables into its own. Mirrors programs/brot-markets/src/constants/v5.rs and state/*.rs; the
  *          contract tests compare them.
- * Version: 0.0.5 (Sprint 30: the Fornada built, out of `NOT_BUILT`; its vault's seed, its numbers, its ticket in the
+ * Version: 0.0.6 (Sprint 49: the pot's opening, joins, prize, review, contest and cancel built, out of `NOT_BUILT`;
+ *          0.0.5, Sprint 30: the Fornada built, out of `NOT_BUILT`; its vault's seed, its numbers, its ticket in the
  *          money-in list; 0.0.4, Sprint 26: the added prizes out of `NOT_BUILT`, `sponsor_add_prize` in the money-in list,
  *          `CREATOR_PRIZE_MAX_USD`; 0.0.3, Sprint 27: PRICE_FALLBACK, the one-hour ceiling, the seeder and the vouchers
  *          out of `NOT_BUILT`; 0.0.2, Sprint 25: the credits and the two free openings built)

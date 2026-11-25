@@ -89,7 +89,7 @@ describe("pot opening", () => {
     const second = await openPot(w, a);
     expectOk(second.sent);
     expect(second.pot).not.toBe(first.pot);
-    expect(readPot(w, second.pot).opens_at - readPot(w, first.pot).opens_at).toBe(360n);
+    expect((readPot(w, second.pot).opens_at as bigint) - (readPot(w, first.pot).opens_at as bigint)).toBe(360n);
     // A client that derived another key is told so: the pot's slot is not the key's.
     const third = { ...a, deadlineAt: a.deadlineAt + 600n };
     const wrong = await potAddresses({ ...third, orderDesc: 1 }, now(w.client));
