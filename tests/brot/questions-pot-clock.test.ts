@@ -26,7 +26,7 @@ import { USD, usdcBaker } from "./usdc-support";
 
 const BOUNDS = [400n, 500n, 600n];
 const EPOCH_SECS = 172_800n;
-type Over = { bounds?: bigint[]; start?: bigint; end?: bigint };
+type Over = { bounds?: bigint[]; start?: bigint; end?: bigint; late?: bigint };
 
 /** The pot opened in epoch E0 on the next epoch, E0 + 1: its start at `S + 172,800` on a 400 ms pace. */
 async function opened(usdc: boolean, o: Over = {}) {
@@ -44,7 +44,7 @@ async function opened(usdc: boolean, o: Over = {}) {
     values: o.bounds ?? BOUNDS,
     epochStart: o.start ?? E0 + 1n,
     epochEnd: o.end ?? E0 + 2n,
-    deadlineAt: onGrid(s0 + 3n * EPOCH_SECS),
+    deadlineAt: onGrid(s0 + 3n * EPOCH_SECS + (o.late ?? 0n)),
   });
   const at = await openPot(w, a);
   return { w, at, s0 };
@@ -101,6 +101,7 @@ describe("pot clock", () => {
     ]);
     expectError((await opened(false, { start: E0 + 2n, end: E0 + 3n })).at.sent, "WindowOutOfRange");
     expectError((await opened(false, { start: E0 + 1n, end: E0 + 3n })).at.sent, "CakeContentInvalid");
+    expectError((await opened(false, { late: 5n * EPOCH_SECS })).at.sent, "WindowOutOfRange");
     expectError((await opened(false, { bounds: [200n, 500n, 600n] })).at.sent, "AnswerImpossibleAtBirth");
     expectError((await opened(false, { bounds: [400n, 500n, 1_001n] })).at.sent, "AnswerImpossibleAtBirth");
     expectError((await opened(false, { bounds: [500n, 400n, 600n] })).at.sent, "CakeContentInvalid");

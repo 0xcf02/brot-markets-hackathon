@@ -23,10 +23,22 @@ import { USD, usdcBaker } from "./usdc-support";
 /** Three bounds, four ranges: below US$60, 60 to 120, 120 to 240, 240 and above. */
 const BOUNDS = [60n * E8, 120n * E8, 240n * E8];
 
-async function opened(usdc: boolean, bounds = BOUNDS, over: { live?: boolean } = {}) {
+async function opened(usdc: boolean, bounds = BOUNDS, over: { live?: boolean; account?: string; epoch?: bigint } = {}) {
   const w = await potWorld({ formats: 0b1111 });
-  const a = ask(w, { usdc, feeds: ["SOL"], format: PotFormat.Ranges, answerCount: bounds.length + 1, values: bounds });
-  const at = await openPot(w, a, "paid", over.live === false ? {} : { extra: [P.SOL_USD_ACCOUNT] });
+  const a = ask(w, {
+    usdc,
+    feeds: ["SOL"],
+    format: PotFormat.Ranges,
+    answerCount: bounds.length + 1,
+    values: bounds,
+    ...(over.epoch ? { epochStart: over.epoch, epochEnd: over.epoch + 1n } : {}),
+  });
+  const at = await openPot(
+    w,
+    a,
+    "paid",
+    over.live === false ? {} : { extra: [(over.account as typeof P.SOL_USD_ACCOUNT) ?? P.SOL_USD_ACCOUNT] },
+  );
   return { w, at };
 }
 
@@ -70,6 +82,8 @@ describe("pot ranges", () => {
     // No live account, or another account in its place, is refused; so is a bound no price near this one reaches.
     const none = await opened(false, BOUNDS, { live: false });
     expect(none.at.sent.ok === false && none.at.sent.error.includes("NotEnoughAccountKeys")).toBe(true);
+    expectError((await opened(false, BOUNDS, { account: P.SYSTEM_PROGRAM_ID })).at.sent, "MetricAccountMismatch");
+    expectError((await opened(false, BOUNDS, { epoch: 5n })).at.sent, "CakeContentInvalid");
     const far = await opened(false, [1n, 120n * E8, 240n * E8]);
     expectError(far.at.sent, "AnswerImpossibleAtBirth");
     for (const bad of [
