@@ -13,7 +13,8 @@
 import { BrotMarketsInstruction as B } from "../idl/generated/programs";
 import { bytesToHex } from "../read/bytes";
 import { ContestDecision, ContestStage, VoidReason } from "../read/constants";
-import { potVoidClass } from "../read/math/pot-void";
+import { isRefusal } from "../read/errors";
+import { potRelabelAllowed, potVoidClass } from "../read/math/pot-void";
 import { TEAM_VOID_REASONS } from "./decide-contest";
 import type { PotCtx } from "./summary-pot";
 
@@ -29,6 +30,34 @@ const classOf = (reason: VoidReason) =>
   potVoidClass(reason) === "HouseFailure"
     ? "a house failure, which returns the opening fee"
     : "an outside cause, which leaves the opening fee with Brot";
+
+/**
+ * Why the program refuses a team void or the admin's decision over a pot's stored house failure (`relabel_allowed`:
+ * no outside cause over a house failure, `HouseFailureRelabel`), from the pot the screen read; `null` otherwise, and when
+ * the pot was not read (the program decides). As a campaign's `relabelProblem` does (I1, Sprint 49's audit).
+ */
+export function potRelabelProblem(
+  type: B,
+  d: Record<string, any>,
+  pot: string | undefined,
+  ctx: PotCtx,
+): string | null {
+  const reason =
+    type === B.TeamPotVoid
+      ? d.reason
+      : type === B.AdminPotDecide && d.decision === ContestDecision.Void
+        ? d.voidReason
+        : undefined;
+  const stored = pot === undefined ? undefined : ctx.pots?.get(pot);
+  if (reason === undefined || stored === undefined || stored.voidReason === VoidReason.None) return null;
+  try {
+    potRelabelAllowed(stored.voidReason, reason);
+    return null;
+  } catch (error) {
+    if (!isRefusal(error)) throw error;
+    return `the program refuses an outside cause over this ${VoidReason[stored.voidReason]}, a house failure (HouseFailureRelabel): its opening fee goes back to whoever opened`;
+  }
+}
 
 /** The words of a pot's review or contest instruction. */
 export function reviewText(type: B, a: Slots, d: Record<string, any>, extra: readonly Meta[], ctx: PotCtx): string {

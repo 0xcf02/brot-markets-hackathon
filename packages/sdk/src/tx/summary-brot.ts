@@ -33,6 +33,7 @@ import { describeSponsorAddPrize } from "./summary-prizes";
 import { describeSealedEntry } from "./summary-sealed";
 import { describeJoin } from "./summary-turbo";
 import { usdcMove, v1Note } from "./summary-usdc";
+import { potRelabelProblem } from "./summary-pot-review";
 import { relabelProblem, teamVoidItem } from "./summary-void";
 import { roleFits } from "./summary-cake";
 import type { SummaryContext } from "./summary-context";
@@ -65,6 +66,13 @@ function structureProblem(ix: Instruction, parsed: Parsed, ctx: SummaryContext, 
   const campaign = (parsed.accounts as Slots).campaign?.address;
   const relabel = relabelProblem(type, parsed.data as Record<string, any>, campaign, ctx);
   if (relabel) return relabel;
+  const potRelabel = potRelabelProblem(
+    type,
+    parsed.data as Record<string, any>,
+    (parsed.accounts as Slots).pot?.address,
+    ctx,
+  );
+  if (potRelabel) return potRelabel;
   const size = DATA_SIZE[type];
   if (size === undefined) return "the summary does not describe this instruction yet";
   if (ix.data?.length !== size) return "the data is not the instruction's size";

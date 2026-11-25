@@ -4,7 +4,8 @@
  *          program's rules (`checkPotJoin`); build `pot_join` from the checked inputs; summarise the very bytes the wallet
  *          signs; simulate; and show the whole debit (the amount, the Turbo, the rents of the join's record and, on a
  *          first join to the answer, of the entry, and the network fee). `ok` only when all of it passed.
- * Version: 0.1.1 (the estimate comment says it is weighted; 0.1.0)
+ * Version: 0.2.0 (Sprint 50: the floor is signed for the join as it may land a margin later, I2; the summary's lines stay in
+ *          `PotPreparationError.detail`, L1; 0.1.1, the estimate comment says it is weighted; 0.1.0)
  * Sprint:  49 (lane qw: the pot in the SDK)
  *
  * The retry guard (A-9), as a campaign's: the join is signed against the baker's entry total on the answer, returned as
@@ -28,6 +29,8 @@ import { fetchRaw, readChainTime, rentExemptMinimum, type SolanaRpc } from "../r
 import { checkPotJoin, type PotJoinCheck } from "../read/validate/pot-join";
 import { buildPotJoin } from "./builders/pot-join";
 import { messageFor } from "./message";
+import { PotPreparationError } from "./prepare-pot-error";
+import { CAKE_LANDING_MARGIN_SECS } from "./cake-landing";
 import { MAX_SLIPPAGE_BPS, type PreparedJoin } from "./prepare";
 import { usdcFunds, type FundsShort } from "./prepare-open-v1";
 import { simulate, type ReadyMessage, type Simulation } from "./simulate";
@@ -104,7 +107,9 @@ export async function preparePotJoin(a: {
     answer: a.answer,
     amount: a.amount,
   };
-  const check = checkPotJoin({ ...input, expectedEntryTotal: a.expectedEntryTotal, turbo: a.turbo ?? false });
+  // The floor is signed for the join as it may land a margin later (the opening's 60 s, I2): the weight only falls.
+  const weighAt = chain.unixTimestamp + CAKE_LANDING_MARGIN_SECS;
+  const check = checkPotJoin({ ...input, expectedEntryTotal: a.expectedEntryTotal, turbo: a.turbo ?? false, weighAt });
   if (!check.ok) return { ok: false, stage: "check", check };
   const usdc = pot.currency === Currency.Usdc ? { mint: pot.mint } : undefined;
   if (usdc) {
@@ -128,8 +133,7 @@ export async function preparePotJoin(a: {
   const transaction = compileTransaction(message);
   const context = { cluster: "devnet" as const, pots: new Map([[a.pot as string, pot]]) };
   const summary = summarizeMessage(transaction.messageBytes, { signer: a.baker.address, context });
-  if (!summary.trusted)
-    throw new Error(`the SDK built a pot join its summary does not trust: ${summary.lines.join(" | ")}`);
+  if (!summary.trusted) throw new PotPreparationError("join", summary.lines.join(" | "));
   const said = usdc ? summary.unitsAtMost : summary.lamportsAtMost - summary.priorityFeeAtMost;
   if (said !== a.amount + check.turbo) throw new Error("the summary's bound is not the join's: nothing was signed");
   const simulation = await simulate(rpc, message);

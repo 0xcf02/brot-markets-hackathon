@@ -3,8 +3,9 @@
  *          3.4, 4.3, 7.1, 7.5 and 7.9; programs/brot-markets/src/instructions/pots/{join_core,join_slots}.rs): from the
  *          pot, its Cake, the baker's entry on the answer, the config and the chain's clock, the first refusal the
  *          program would return, or the return estimate the join will be checked against. The program decides (A-10).
- * Version: 0.2.0 (the fix round: the estimate is a floor, weighted by the join's own time; 0.1.0)
- * Sprint:  49 (lane qw: the pot in the SDK)
+ * Version: 0.3.0 (Sprint 50: `weighAt`, the floor at a later landing time; 0.2.0, the fix round: the estimate is a floor,
+ *          weighted by the join's own time; 0.1.0)
+ * Sprint:  49 (lane qw: the pot in the SDK); 50
  *
  * Order, as `join_core.rs` runs it after its slot checks: the pot's own Cake (`CakeMismatch`); `Open` (`PotNotOpen`);
  * the answer one of the question's (`AnswerOutOfRange`; a guess pot's join is Sprint 52's, `InstructionNotBuilt`) and no
@@ -47,6 +48,11 @@ export type PotJoinCheckInput = {
   turbo?: boolean;
   /** A guess pot's guess; any other pot refuses a guess (`BadInstructionData`). */
   guess?: bigint;
+  /**
+   * A preparation signs the floor of the join as it may land a margin later (Sprint 50, I2): the weight is taken at this
+   * time, never before `now` and never past the last second of the entry period, where the program still accepts a join.
+   */
+  weighAt?: bigint;
 };
 
 export type PotJoinCheck =
@@ -99,7 +105,10 @@ function check(i: PotJoinCheckInput): Extract<PotJoinCheck, { ok: true }> {
   const first = pot.firstBaker === ZERO && own + others === i.amount ? baker : pot.firstBaker;
   const isFirst = first === baker;
   // The join weighs by its own time (`curve_weight` at the chain's clock), as the floor `pot_estimate_bps` holds it to.
-  const weight = curveWeight(pot.opensAt, pot.entriesCloseAt, i.now);
+  const lastSecond = pot.entriesCloseAt - 1n;
+  const weighAt =
+    i.weighAt === undefined || i.weighAt <= i.now ? i.now : i.weighAt < lastSecond ? i.weighAt : lastSecond;
+  const weight = curveWeight(pot.opensAt, pot.entriesCloseAt, weighAt);
   const estimateBps = potEstimateBps({
     amount: i.amount,
     weighted: weightedAmount(i.amount, weight),

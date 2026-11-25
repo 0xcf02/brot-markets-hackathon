@@ -21,7 +21,14 @@ export const raw = (w: World, at: Address) => {
 };
 
 /** What `checkPotJoin` is fed for a join, read from the world now. */
-async function inputOf(w: UsdcWorld, o: PotAt, baker: KeyPairSigner, answer: number, amount: bigint, over: JoinOver) {
+export async function inputOf(
+  w: UsdcWorld,
+  o: PotAt,
+  baker: KeyPairSigner,
+  answer: number,
+  amount: bigint,
+  over: JoinOver,
+) {
   const clock = w.client.svm.getClock();
   const entryRaw = raw(w, (await entryOf(w, o.pot, baker.address, answer)).entry);
   return {

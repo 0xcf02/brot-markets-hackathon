@@ -121,4 +121,49 @@ describe("a pot's public state", () => {
       expect(of(R.Status.Settled, reason)).toMatchObject({ state: "Void", settled: true });
     expect(() => R.potPublicState(pot({ status: 9 as R.Status }), at(1n))).toThrow("no pot status 9");
   });
+
+  test("Sprint 50: the tally's progress and the backstop while Final; the snapshot's mode and each payment after", () => {
+    const final = R.potPublicState(
+      pot({
+        status: R.Status.InReview,
+        finalAt: 4_000n,
+        joinCount: 9,
+        joinsTallied: 4,
+        entryCount: 3,
+        entriesSettled: 0,
+      }),
+      at(4_001n),
+    );
+    expect(final).toMatchObject({ state: "Final", settleMode: null, backstopAt: 4_000n + 2_592_000n });
+    expect(final.progress).toMatchObject({ joinsTallied: 4, joinCount: 9, entriesSettled: 0, entryCount: 3 });
+    // Before the snapshot nothing is paid and no mode is taken; an open pot and a pot in review show no progress.
+    expect(R.potPublicState(pot({}), at(1n))).toMatchObject({ progress: null, settleMode: null, backstopAt: null });
+    expect(R.potPublicState(pot({ status: R.Status.InReview }), at(1n)).progress).toBeNull();
+    // After it: a Split, a one-sided or a nobody-right pot is Paid; a refund with no void is Refunded; a void is Void.
+    const settling = (fields: Partial<R.Pot>) =>
+      R.potPublicState(pot({ status: R.Status.Settling, voidReason: R.VoidReason.None, ...fields }), at(1n));
+    for (const mode of [R.PotSettleMode.Split, R.PotSettleMode.OneSided, R.PotSettleMode.NobodyRight])
+      expect(settling({ settleMode: mode })).toMatchObject({ state: "Paid", settleMode: mode });
+    expect(settling({ settleMode: R.PotSettleMode.Refund })).toMatchObject({ state: "Refunded", settled: false });
+    const voided = settling({ settleMode: R.PotSettleMode.Refund, voidReason: R.VoidReason.MissedWindow });
+    expect(voided).toMatchObject({ state: "Void", settleMode: R.PotSettleMode.Refund });
+    const paid = settling({
+      entryCount: 5,
+      entriesSettled: 2,
+      feeCollected: 1,
+      prizeSettled: 0,
+      creatorShareSettled: 1,
+      prizesSettled: 0b101,
+    });
+    expect(paid.progress).toEqual({
+      joinsTallied: paid.progress!.joinsTallied,
+      joinCount: paid.progress!.joinCount,
+      entriesSettled: 2,
+      entryCount: 5,
+      feeCollected: true,
+      openingPrizeSettled: false,
+      creatorShareSettled: true,
+      sponsorPrizesSettled: 0b101,
+    });
+  });
 });

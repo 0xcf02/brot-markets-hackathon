@@ -15,9 +15,10 @@ import * as R from "@brot/sdk/read";
 import * as T from "@brot/sdk/tx";
 
 import * as P from "../brot/program";
-import { stub, stubIx } from "../brot/stubs-v5";
+import { stub } from "../brot/stubs-v5";
 import { shape } from "./cake-pairs";
 import { KEY } from "./pot-pairs";
+import { sdkPairs50 } from "./pot-pairs-50";
 
 const RO = AccountRole.READONLY;
 const RW = AccountRole.WRITABLE;
@@ -28,41 +29,16 @@ const tail = (ix: Instruction, name: string) => shape(ix).accounts.slice(listed(
 describe("the pot's settlement builders", () => {
   test("the eight instructions: data and slots as the kit's", async () => {
     const who = await generateKeyPairSigner();
-    const [other, answer] = [await fresh(), 4];
-    const pot = await P.potPda(KEY);
-    const potEntry = await P.potEntryPda(pot, who.address, answer);
-    const at = {
-      pot,
-      potVault: await P.potVaultPda(pot),
-      cake: await P.potCakePda(pot),
-      question: await P.questionPda(KEY),
-      potEntry,
-      baker: who.address,
-      creator: other,
-      recipient: other,
-      sponsor: other,
-      rentPayer: other,
-    };
-    const kit = (name: string) => stubIx(stub(name), who, {}, at);
-    const pairs: [string, Instruction][] = [
-      ["PotTally", await T.buildPotTally({ pot, baker: who.address, answer, from: 0, to: 1 })],
-      ["PotFinalize", await T.buildPotFinalize({ pot })],
-      ["PotSettleEntry", await T.buildPotSettleEntry({ pot, baker: who.address, answer })],
-      ["PotCollectFee", await T.buildPotCollectFee({ pot })],
-      ["PotSettleCreatorShare", await T.buildPotSettleCreatorShare({ pot, creator: other })],
-      ["PotSettlePrize", await T.buildPotSettlePrize({ pot, recipient: other })],
-      ["PotSettleSponsorPrize", await T.buildPotSettleSponsorPrize({ pot, sponsor: other })],
-      ["PotClose", await T.buildPotClose({ pot, rentPayer: other, question: at.question })],
-    ];
-    for (const [name, sdk] of pairs) {
-      const kitIx = await kit(name);
-      const withJoin =
-        name === "PotTally" ? { ...shape(sdk), accounts: shape(sdk).accounts.slice(0, listed(name)) } : shape(sdk);
-      expect([name, withJoin]).toEqual([name, shape(kitIx)]);
-    }
+    const pairs = await sdkPairs50(who, await fresh());
+    expect(pairs.map(([name]) => name)).toHaveLength(8);
+    for (const [name, sdk, kit] of pairs) expect([name, shape(sdk)]).toEqual([name, shape(kit)]);
     // The marker may be derived from the key instead of passed.
+    const pot = await P.potPda(KEY);
+    const other = await fresh();
     const byKey = await T.buildPotClose({ pot, rentPayer: other, questionKey: KEY });
-    expect(shape(byKey)).toEqual(shape(pairs[7]![1]));
+    expect(shape(byKey)).toEqual(
+      shape(await T.buildPotClose({ pot, rentPayer: other, question: await P.questionPda(KEY) })),
+    );
   });
 
   test("the tally's joins follow the listed slots, writable, in index order", async () => {

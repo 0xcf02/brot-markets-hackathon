@@ -3,8 +3,9 @@
  *          Closed, In review, Final (not paid yet), Paid or Void, computed by one function from what the program recorded in the `Pot` and
  *          the CHAIN's time (the Clock sysvar, `readChainTime`), never the device's clock (A-7), with the same words
  *          and the same contest rules as a campaign's (./view.ts): one review and one contest for the whole question.
- * Version: 0.2.0 (the fix round: a final pot not yet settled is `Final`, never Paid; the lock is the program's; 0.1.0)
- * Sprint:  49 (lane qw: the pot in the SDK)
+ * Version: 0.3.0 (Sprint 50: the snapshot's mode, the tally's and the payments' progress, the backstop's date, `Refunded`;
+ *          0.2.0, the fix round: a final pot not yet settled is `Final`, never Paid; the lock is the program's; 0.1.0)
+ * Sprint:  49 (lane qw: the pot in the SDK); 50
  *
  * | Public state | In the program |
  * |---|---|
@@ -27,12 +28,34 @@
  */
 import type { Pot } from "../idl/generated/accounts";
 import { CakeState } from "../idl/generated/types";
+import { PotSettleMode } from "../idl/generated/types";
 import { ContestStage, Status, VoidReason } from "./constants";
+import { QUESTION_CONSTANTS } from "./questions-constants";
 import type { ChainTime } from "./rpc";
 import type { PublicView } from "./view";
 
+/** Where a pot is on its way to being paid (Sprint 50): the tally of its joins, the snapshot, each payment. */
+export type PotProgress = {
+  /** Joins read and closed by `pot_tally`, of all of them. */
+  joinsTallied: number;
+  joinCount: number;
+  entriesSettled: number;
+  entryCount: number;
+  /** The marks the settlement writes (`fee_collected`, `prize_settled`, `creator_share_settled`; a mask for the prizes). */
+  feeCollected: boolean;
+  openingPrizeSettled: boolean;
+  creatorShareSettled: boolean;
+  sponsorPrizesSettled: number;
+};
+
 export type PotPublicView = Omit<PublicView, "closedBecause" | "state"> & {
-  state: PublicView["state"] | "Final";
+  state: PublicView["state"] | "Final" | "Refunded";
+  /** The mode the snapshot took, once there is one (`Settling` or `Settled`): `Split`, `OneSided`, `NobodyRight`, `Refund`. */
+  settleMode: PotSettleMode | null;
+  /** The pot's progress to payment; `null` while it is open or in review. */
+  progress: PotProgress | null;
+  /** When a final pot nobody finalized may be settled as a refund (`final_at` plus 30 days), else `null`. */
+  backstopAt: bigint | null;
   /** Why a pot that is still `Open` in the program shows as Closed. */
   closedBecause: "entriesClosed" | "locked" | null;
   /** An act of the review or the contest wrote `final_at`, and the snapshot is not taken: the state is `Final`. */
@@ -51,7 +74,27 @@ type PotClock = Pick<
   | "contestState"
   | "contestStageEndsAt"
   | "contestStage2Secs"
+  | "settleMode"
+  | "joinsTallied"
+  | "joinCount"
+  | "entriesSettled"
+  | "entryCount"
+  | "feeCollected"
+  | "prizeSettled"
+  | "creatorShareSettled"
+  | "prizesSettled"
 >;
+
+const progressOf = (pot: PotClock): PotProgress => ({
+  joinsTallied: pot.joinsTallied,
+  joinCount: pot.joinCount,
+  entriesSettled: pot.entriesSettled,
+  entryCount: pot.entryCount,
+  feeCollected: pot.feeCollected !== 0,
+  openingPrizeSettled: pot.prizeSettled !== 0,
+  creatorShareSettled: pot.creatorShareSettled !== 0,
+  sponsorPrizesSettled: pot.prizesSettled,
+});
 
 /** A contested pot's stage, its deadline, when it lapses and whether it has at chain time `chain`. */
 function contestOf(pot: PotClock, chain: ChainTime) {
@@ -83,6 +126,9 @@ export function potPublicState(
     closedBecause: null,
     final: false,
     voidReason: pot.voidReason,
+    settleMode: null,
+    progress: null,
+    backstopAt: null,
     contested: false,
     reviewEndsAt: null,
     windowEnded: false,
@@ -109,7 +155,8 @@ export function potPublicState(
       // An act of the review or the contest (a confirmation, a void, a re-read that matched, the admin's decision)
       // writes `final_at`; a window nobody acted in lapses and stays "In review", with `windowEnded` or `contestLapsed`.
       if (pot.finalAt !== 0n) {
-        return { ...base, state: "Final", final: true, asOf: chain };
+        const backstopAt = pot.finalAt + BigInt(QUESTION_CONSTANTS.POT_FINALIZE_LIMIT_SECS);
+        return { ...base, state: "Final", final: true, progress: progressOf(pot), backstopAt, asOf: chain };
       }
       return {
         ...base,
@@ -123,8 +170,11 @@ export function potPublicState(
     }
     case Status.Settling:
     case Status.Settled: {
-      const state = pot.voidReason === VoidReason.None ? "Paid" : "Void";
-      return { ...base, state, settled: pot.status === Status.Settled, asOf: chain };
+      // After `pot_finalize`: a void is Void, a refund with no void (no entry at all, a cancel) is Refunded, the rest Paid.
+      const state =
+        pot.voidReason !== VoidReason.None ? "Void" : pot.settleMode === PotSettleMode.Refund ? "Refunded" : "Paid";
+      const settled = pot.status === Status.Settled;
+      return { ...base, state, settled, settleMode: pot.settleMode, progress: progressOf(pot), asOf: chain };
     }
     default:
       throw new Error(`no pot status ${pot.status as number}`);

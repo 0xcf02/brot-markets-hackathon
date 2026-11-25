@@ -36,6 +36,7 @@ import {
 import { buildHousePotOpen, buildPotOpen } from "./builders/pot";
 import { CAKE_LANDING_MARGIN_SECS, CAKE_TRY_AGAIN } from "./cake-landing";
 import { messageFor } from "./message";
+import { PotPreparationError } from "./prepare-pot-error";
 import { readAt as read } from "./prepare-open-reads";
 import { openingBound, openingDebitOf, usdcFunds, type FundsShort, type UsdcDebit } from "./prepare-open-v1";
 import { simulate, type ReadyMessage, type Simulation } from "./simulate";
@@ -167,8 +168,7 @@ export async function preparePotOpening(a: {
     signer: a.opener.address,
     context: { cluster: "devnet", terms },
   });
-  if (!summary.trusted)
-    throw new Error(`the SDK built a pot opening its summary does not trust: ${summary.lines.join(" | ")}`);
+  if (!summary.trusted) throw new PotPreparationError("opening", summary.lines.join(" | "));
   const said = usdc ? summary.unitsAtMost : summary.lamportsAtMost - summary.priorityFeeAtMost;
   if (said !== maxLamports) throw new Error("the summary's bound is not the opening's: nothing was signed");
   const simulation = await simulate(rpc, message);

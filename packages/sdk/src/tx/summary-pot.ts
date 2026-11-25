@@ -10,7 +10,8 @@
  *          USDC account, both derived here. A sprint that reads accounts at an opening or a join reopens its allowance with
  *          its words. The words are ./summary-pot-words.ts's. The devnet build's instructions only (./summary-cluster.ts
  *          refuses them elsewhere).
- * Version: 0.2.1 (the payer's account held again on a voucher join's tail of five; 0.2.0, the fix round: no live price or
+ * Version: 0.3.0 (Sprint 50: the settlement's eight, ./summary-pot-settle.ts, and a voucher join's fifth tail account
+ *          derived; 0.2.1, the payer's account held again on a voucher join's tail of five; 0.2.0, the fix round: no live price or
  *          lock account trusted, a credit's tail of three, a page of twenty proofs; 0.1.0)
  * Sprint:  49 (lane qw: the pot's builders)
  */
@@ -21,6 +22,7 @@ import { BrotMarketsInstruction as B } from "../idl/generated/programs";
 import { Origin } from "../idl/generated/types";
 import { Currency, SEEDS, SPL_TOKEN_PROGRAM_ID } from "../read/constants";
 import { ATA_PROGRAM_ID } from "../read/constants-v1";
+import { POT_SETTLE, settleExtras } from "./summary-pot-settle";
 import { findPdaSync, tailShapeProblem } from "./summary-vault";
 
 type Meta = { address: Address; role: AccountRole };
@@ -42,6 +44,7 @@ export const POT_INSTRUCTIONS: readonly B[] = [
   B.PotAddPrize,
   B.PotCreatorCancel,
   ...POT_REVIEW,
+  ...POT_SETTLE,
 ];
 
 /**
@@ -92,9 +95,13 @@ function tailProblem(type: B, a: Slots, tail: readonly Meta[], length: number): 
   const owner = PAYER[type] && !(type === B.PotOpen && length === 3) ? a[PAYER[type]!]?.address : undefined;
   if (!owner) return null;
   const ata = findPdaSync([key(owner), key(SPL_TOKEN_PROGRAM_ID), key(tail[1]!.address)], ATA_PROGRAM_ID);
-  return tail[3]!.address === ata
+  if (tail[3]!.address !== ata) return `the token tail's fourth account is not ${owner}'s own USDC account (${ata})`;
+  // A voucher join's fifth account is the voucher's own held token account, which the program closes (Sprint 50, I-5).
+  if (type !== B.PotVoucherJoin) return null;
+  const held = findPdaSync([utf8(SEEDS.vaultToken), key(a.voucher.address)]);
+  return held !== null && tail[4]!.address === held
     ? null
-    : `the token tail's fourth account is not ${owner}'s own USDC account (${ata})`;
+    : `the token tail's fifth account is not the voucher's own token account (${held ?? "none derivable"})`;
 }
 
 /** An opening's accounts after its own: the tail of a USDC opening, and nothing else (no subject is read at opening). */
@@ -126,6 +133,7 @@ export function potExtras(
   if (!POT_INSTRUCTIONS.includes(type)) return undefined;
   if (POT_OPENINGS.includes(type)) return openingExtras(type, d, a, extra);
   if (POT_JOINS.includes(type) || type === B.PotAddPrize) return moveExtras(type, a, extra, ctx);
+  if (POT_SETTLE.includes(type)) return settleExtras(type, a, extra, ctx);
   if (type === B.PotReread)
     return extra.length <= POT_REREAD_PROOFS_MAX && readOnly(extra)
       ? null

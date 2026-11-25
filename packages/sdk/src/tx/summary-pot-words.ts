@@ -26,6 +26,7 @@ import { formatBps, formatSol, formatUtc } from "../read/format";
 import { POT_FLAGS } from "../read/accounts-questions";
 import { feedName } from "./summary-cake";
 import { reviewText } from "./summary-pot-review";
+import { POT_SETTLE, settleText } from "./summary-pot-settle";
 import { askedSubjects, potInUsdc, type PotCtx } from "./summary-pot";
 import type { OpeningTerms } from "./summary-open";
 import { formatUsdc } from "./summary-usdc-words";
@@ -172,5 +173,6 @@ export function describePot(type: B, a: Slots, d: Record<string, any>, extra: re
     );
   }
   if (type === B.PotCreatorCancel) return { text: cancelText(a, ctx), lamports: 0n };
+  if (POT_SETTLE.includes(type)) return { text: settleText(type, a, extra as never, ctx), lamports: 0n };
   return { text: reviewText(type, a, d, extra, ctx), lamports: 0n };
 }
