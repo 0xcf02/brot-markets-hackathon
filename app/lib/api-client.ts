@@ -7,7 +7,7 @@
  * Sprint:  09 (site shell, theme and wallet); 13
  */
 
-import { CampaignPayoutsSchema, type CampaignPayouts } from "@brot/sdk/schemas";
+import { CampaignPayoutsSchema, type CakeNames, type CampaignPayouts } from "@brot/sdk/schemas";
 
 export type Health = {
   status: "starting" | "ok" | "stale";
@@ -54,6 +54,8 @@ export type Campaign = {
   currency?: string | number;
   /** 2026-11-13: how it was settled once finalized ("Split", "OneSided", "Refund"); null before, absent from an older API. */
   settle_mode?: string | null;
+  /** Sprint 49: what names a kind 19 campaign's answers (the indexer's word); null or absent on any other. */
+  cake?: CakeNames | null;
 };
 
 export type CampaignList = {

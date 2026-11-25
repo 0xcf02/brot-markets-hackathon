@@ -40,7 +40,7 @@ const Skeleton = () => (
 );
 
 function answer(card: Card, now: bigint): ReactNode {
-  const names = kindAnswers(card.kind);
+  const names = card.cake?.names ?? kindAnswers(card.kind); // Sprint 49: kind 19 by its answers' names
   const result = card.outcome === "Yes" ? names.yes : card.outcome === "No" ? names.no : null;
   const tone = card.outcome === "Yes" ? "yes" : "no";
   const reading = card.chip === "in_review" || card.chip === "contested";

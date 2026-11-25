@@ -61,6 +61,8 @@ export const MINE = {
   showAll: "Show all",
   bestWin: "Biggest win",
   bestWinNote: (amount: string, unit: string) => `${amount} ${unit} received on`,
-  answer: (outcome: "Yes" | "No" | "Void") => (outcome === "Void" ? "Voided" : `Answer: ${outcome.toUpperCase()}`),
+  /** Sprint 49: `names`, a kind 19 row's answers (never YES or NO there); YES and NO on every other kind. */
+  answer: (outcome: "Yes" | "No" | "Void", names = { yes: "YES", no: "NO" }) =>
+    outcome === "Void" ? "Voided" : `Answer: ${outcome === "Yes" ? names.yes : names.no}`,
   pot: (amount: string, unit: string) => `Pot ${amount} ${unit}`,
 } as const;

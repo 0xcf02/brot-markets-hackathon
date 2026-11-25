@@ -18,6 +18,7 @@ import type { CardInput } from "./card-layout";
 import { LINES } from "./copy";
 import { enteredOf, multipleOf, netOf, receivedOf, sidesOf, type Win } from "./model";
 import { CAKE_COPY } from "@/features/cake/copy";
+import { itemCakeOf } from "@/features/cake/naming";
 import { kindAnswers } from "@/features/cake/view";
 import { shareKeyOf } from "./share-link";
 
@@ -136,6 +137,8 @@ export const closedWinCampaignOf = (c: ClosedCampaign): WinCampaign => ({
   outcome: c.outcome === "No" ? "NO" : "YES",
   pot: BigInt(c.pool_yes) + BigInt(c.pool_no) + BigInt(c.prize_lamports) + BigInt(c.sponsor_prize_lamports),
   resolvedAt: 0n,
+  // Sprint 49: a closed kind 19 win names its answers from the item's `cake`; the neutral pair without one.
+  answers: itemCakeOf(c)?.names ?? undefined,
 });
 
 export function winView(

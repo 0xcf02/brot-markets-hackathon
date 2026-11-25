@@ -92,7 +92,7 @@ export function CampaignCard(props: {
   const { card, now } = props;
   // Sprint 47: kind 19 names its answers and asks its question from its Cake, once read; never YES and NO.
   const cake = card.kind === "CakeAnswer";
-  const names = cake ? (props.reading?.cake?.answers ?? CAKE_COPY.neutral) : YES_NO;
+  const names = cake ? (props.reading?.cake?.answers ?? card.cake?.names ?? CAKE_COPY.neutral) : YES_NO;
   const title = cake && props.reading?.cake ? `${props.reading.cake.sentence}?` : card.title;
   const yes = card.yesShare === null ? null : Math.round(card.yesShare * 100);
   const share = (n: number | null) => (n === null ? "–" : `${n}%`);

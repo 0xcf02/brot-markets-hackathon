@@ -35,7 +35,7 @@ export function WinCard({ win }: { win: WinItem }) {
       <div className="min-w-0 space-y-1">
         {win.answer ? (
           <p className="m-0 text-xs font-semibold text-muted">
-            {WINS.answered(kindAnswers(win.row.sentence?.kind ?? "")[win.answer === "Yes" ? "yes" : "no"], day)}
+            {WINS.answered((win.row.answers ?? kindAnswers(win.row.sentence?.kind ?? ""))[win.answer === "Yes" ? "yes" : "no"], day)}
           </p>
         ) : null}
         <p className="m-0 font-semibold text-accent-soft">{row.title}</p>

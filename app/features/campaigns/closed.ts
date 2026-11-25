@@ -30,6 +30,7 @@ export function closedToCampaign(i: ClosedCampaign): Campaign {
     ...{ fee_bps: i.fee_bps, one_sided_fee_bps: i.one_sided_fee_bps, creator_share_bps: i.creator_share_bps },
     currency: i.currency,
     settle_mode: i.settle_mode ?? null,
+    cake: i.cake ?? null, // Sprint 49: a closed kind 19 campaign's names
   };
 }
 
