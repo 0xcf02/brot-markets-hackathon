@@ -26,37 +26,10 @@ import {
   recordAll,
   resolvePot,
 } from "./questions-pot-flow";
-import { ask, E8, FIXTURE, openPot, potWorld, readPot, type PotAt } from "./questions-pot-kit";
+import { contested, FROM, reread, stage, STAGE1, STAGE2, TO } from "./questions-pot-contested";
+import { ask, E8, FIXTURE, openPot, potWorld, readPot } from "./questions-pot-kit";
 import { expectError, expectOk, fundedWallet, now, send, setTime, type World } from "./setup";
 import type { UsdcWorld } from "./usdc-support";
-
-const FROM = [60_000n * E8, 100n * E8, 3_000n * E8];
-const TO = [63_000n * E8, 110n * E8, 2_940n * E8];
-const STAGE1 = 86_400n;
-const STAGE2 = 172_800n;
-
-/** A resolved pot contested at stage 1, with its six proofs in the records' order (each baseline, then its measure). */
-async function contested(usdc = false) {
-  const w = await potWorld();
-  const o = await openPot(w, ask(w, { usdc }));
-  expectOk(o.sent);
-  if (!usdc) expectOk(await joinPot(w, await fundedWallet(w), o, 1, P.SOL));
-  const [b0, b1, b2, m0, m1, m2] = (await resolvePot(w, o, FROM, TO)) as Address[];
-  const proofs = [b0!, m0!, b1!, m1!, b2!, m2!];
-  const opened = expectOk(await send(w, [await potContestIx(w.team, o.pot, 1)]));
-  const at = now(w.client);
-  expect(opened.events.map((e) => [e.name, e.data.stage, e.data.stage_ends_at])).toEqual([
-    ["PotContestOpened", 1, at + STAGE1],
-  ]);
-  return { w, o, proofs, endsAt: at + STAGE1 };
-}
-
-const stage = (w: World, o: PotAt) => {
-  const pot = readPot(w, o.pot);
-  return [pot.status, pot.contest_state, pot.stage_one_cursor, pot.stage_one_result, pot.final_at];
-};
-
-const reread = async (w: UsdcWorld, o: PotAt, proofs: Address[]) => send(w, [await potRereadIx(o, proofs)]);
 
 describe("pot contest", () => {
   test("stage 1 in pages: the cursor moves, the last page waits for the 24 hours, then the question is final", async () => {
@@ -152,68 +125,17 @@ describe("pot contest", () => {
     expectError(await send(w, [await potRereadIx({ ...o, cake: fresh.cake }, proofs)]), "CakeMismatch");
   });
 
-  test("the team's escalation and the admin's decision: confirm keeps the winners, void voids the whole question", async () => {
-    const { w, o, endsAt } = await contested();
-    expectError(await send(w, [await potContestIx(w.team, o.pot, 1)]), "ContestAlreadyOpen");
-    expectError(await send(w, [await potContestIx(w.creator, o.pot, 2)]), "NotTeamMember");
-    expectError(await send(w, [await potContestIx(w.team, o.pot, 3)]), "BadInstructionData");
-    expectError(await send(w, [await potDecideIx(w.admin, o.pot, P.ContestDecision.Confirm)]), "WrongContestStage");
-    expectOk(await send(w, [await potContestIx(w.team, o.pot, 2)]));
-    expect(readPot(w, o.pot).contest_stage_ends_at).toBe(now(w.client) + STAGE2);
-    expectError(await send(w, [await potContestIx(w.team, o.pot, 2)]), "WrongContestStage");
-    expect(endsAt > 0n).toBe(true);
-
-    const outside = P.VoidReason.TeamOutsideCause;
-    expectError(await send(w, [await potDecideIx(w.team, o.pot, P.ContestDecision.Confirm)]), "NotAdmin");
-    expectError(await send(w, [await potDecideIx(w.admin, o.pot, 2)]), "InvalidContestDecision");
-    expectError(
-      await send(w, [await potDecideIx(w.admin, o.pot, P.ContestDecision.Confirm, outside)]),
-      "ConfirmWithVoidReason",
-    );
-    expectError(
-      await send(w, [await potDecideIx(w.admin, o.pot, P.ContestDecision.Void, P.VoidReason.None)]),
-      "VoidReasonNotForTeam",
-    );
-    // The admin voids a decided question with any team reason: every entry is voided, no other winner is written.
-    const winners = readCake(w, o.cake).winners;
-    const sent = expectOk(await send(w, [await potDecideIx(w.admin, o.pot, P.ContestDecision.Void, outside)]));
-    expect(sent.events.map((e) => [e.name, e.data.decision, e.data.void_reason])).toEqual([
-      ["PotContestDecided", P.ContestDecision.Void, outside],
-    ]);
-    const pot = readPot(w, o.pot);
-    expect([pot.status, pot.void_reason, pot.final_at]).toEqual([P.Status.Contested, outside, now(w.client)]);
-    expect(readCake(w, o.cake).winners).toBe(winners);
-    expectError(await send(w, [await potDecideIx(w.admin, o.pot, P.ContestDecision.Confirm)]), "PotAlreadyFinal");
-    expect(booksEqualVault(w, o)).toBe(true);
-  });
-
-  test("stage 2 confirms before its deadline and not after; a stored house failure is never relabelled (6377)", async () => {
-    const a = await contested();
-    expectOk(await send(a.w, [await potContestIx(a.w.team, a.o.pot, 2)]));
-    const ends = readPot(a.w, a.o.pot).contest_stage_ends_at as bigint;
-    setTime(a.w.client, ends);
-    expectError(
-      await send(a.w, [await potDecideIx(a.w.admin, a.o.pot, P.ContestDecision.Confirm)]),
-      "ContestDeadlinePassed",
-    );
-    setTime(a.w.client, ends - 1n);
-    expectOk(await send(a.w, [await potDecideIx(a.w.admin, a.o.pot, P.ContestDecision.Confirm)]));
-    expect([readPot(a.w, a.o.pot).void_reason, readPot(a.w, a.o.pot).final_at]).toEqual([P.VoidReason.None, ends - 1n]);
-
-    // A void nobody recorded for: the measures lapse, `MissedWindow`, a house failure by the pot's table.
-    const w = await potWorld();
-    const o = await openPot(w, ask(w));
-    expectOk(o.sent);
-    expectOk((await recordAll(w, o, 0, FROM)).sent);
-    setTime(w.client, (readPot(w, o.pot).deadline_at as bigint) + 86_400n + 1n);
-    expectOk(await send(w, [cakeResolveIx(o.cake, o.pot)]));
-    expect(readPot(w, o.pot).void_reason).toBe(P.VoidReason.MissedWindow);
-    expectOk(await send(w, [await potContestIx(w.team, o.pot, 1)]));
-    expectOk(await send(w, [await potContestIx(w.team, o.pot, 2)]));
-    const relabel = await potDecideIx(w.admin, o.pot, P.ContestDecision.Void, P.VoidReason.TeamOutsideCause);
-    expectError(await send(w, [relabel]), "HouseFailureRelabel");
-    expectOk(await send(w, [await potDecideIx(w.admin, o.pot, P.ContestDecision.Void, P.VoidReason.TeamHouseFailure)]));
-    expectError(await send(w, [await potVoidIx(w.team, o.pot, P.VoidReason.MissedWindow)]), "TeamKeyOutsideReview");
-    expectError(await send(w, [await potConfirmIx(w.team, o.pot)]), "TeamKeyOutsideReview");
+  test("a page sent after stage 1 has lapsed is refused: the lapse is final and final_at is not moved later", async () => {
+    // Nobody re-read: the question is final by the lapse at stage 1's deadline plus stage 2's length.
+    const late = await contested();
+    setTime(late.w.client, late.endsAt + STAGE2);
+    expectError(await reread(late.w, late.o, late.proofs), "PotAlreadyFinal");
+    expectError(await reread(late.w, late.o, []), "PotAlreadyFinal");
+    expect(stage(late.w, late.o)).toEqual([P.Status.Contested, 1, 0, 0, 0n]);
+    // One second before it, a complete page still ends the question, and final_at is that moment.
+    const early = await contested();
+    setTime(early.w.client, early.endsAt + STAGE2 - 1n);
+    expectOk(await reread(early.w, early.o, early.proofs));
+    expect(stage(early.w, early.o)).toEqual([P.Status.Contested, 1, 6, 1, early.endsAt + STAGE2 - 1n]);
   });
 });

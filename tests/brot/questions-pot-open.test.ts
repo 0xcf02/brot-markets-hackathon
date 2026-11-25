@@ -56,7 +56,8 @@ describe("pot opening", () => {
         // The Loaf's share for a wallet; the config's house share for the house, above zero (section 7.1).
         expect(pot.creator_share_bps).toBe(100);
         expect(pot.min_entry_lamports > 0n).toBe(true);
-        expect(readCake(w, o.cake).flags).toBe(path === "house" ? 1 : 0);
+        // A house pot with no operator key is no demonstration (ORCH 2026-11-25); the pot's own flag says house.
+        expect(readCake(w, o.cake).flags).toBe(0);
         pots.push(o.pot);
       }
       expect(new Set(pots).size).toBe(3);
