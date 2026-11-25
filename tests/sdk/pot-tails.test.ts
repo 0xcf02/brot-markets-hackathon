@@ -2,9 +2,9 @@
  * Purpose: every pot move's token tail as the SDK builds it, against the binary (red team M1, coordinator H1; the fix
  *          round's sweep): a join, a voucher join and an added prize on a SOL pot and on a USDC pot, each built by the SDK
  *          and sent to LiteSVM, the summary trusting the very instruction the program accepts (on a pot the screen read as
- *          USDC, or as SOL), and a join or a prize built for the other currency refused by both. Needs the SBF build.
+ *          USDC, or as SOL), and a join built for the other currency refused by both, a prize and a voucher join by the summary. Needs the SBF build.
  *          Filter: `bun test tests/ -t "every pot move's tail"`.
- * Version: 0.1.0
+ * Version: 0.1.1 (a prize's and a voucher join's refusal at the summary)
  * Sprint:  49 (lane qw, the fix round)
  */
 import { describe, expect, test } from "bun:test";
@@ -108,6 +108,18 @@ describe("every pot move's tail", () => {
     expect([trusted(solWithTail), trusted(usdcNoTail)]).toEqual([false, false]);
     expectError(await send(w, [solWithTail]), "TokenTailNotExpected");
     expectError(await send(w, [usdcNoTail]), "TokenTailMissing");
+    // A prize and a voucher join built for the other currency: refused by the summary (the program's refusal of each is
+    // the join's `TokenTailNotExpected` / `TokenTailMissing` above; these two are held at the summary only).
+    const prize = { sponsor: joiner, usd: 500n, maxLamports: 500n * USD, expectedParamsVersion: await version(w) };
+    const voucher = { baker: joiner, minReturnBps: 0, loader: w.voucherAuthority.address, joinIndex: 0, nonce: 0n };
+    expect([
+      trusted(await T.buildPotAddPrize({ ...prize, pot: sol.pot, usdc: w.usdc })),
+      trusted(await T.buildPotAddPrize({ ...prize, pot: usdc.pot })),
+      trusted(
+        await T.buildPotVoucherJoin({ ...voucher, pot: sol.pot, answer: 0, expectedEntryTotal: 0n, usdc: w.usdc }),
+      ),
+      trusted(await T.buildPotVoucherJoin({ ...voucher, pot: usdc.pot, answer: 0, expectedEntryTotal: 0n })),
+    ]).toEqual([false, false, false, false]);
     const stranger = await generateKeyPairSigner();
     expect(trusted(await T.buildPotJoin({ ...guards, baker: stranger, pot: usdc.pot, amount: 1n, usdc: w.usdc }))).toBe(
       true,

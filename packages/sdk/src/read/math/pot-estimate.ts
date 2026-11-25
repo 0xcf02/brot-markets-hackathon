@@ -25,7 +25,7 @@ export type JoinedAnswer = {
   answerAfter: bigint;
   /** Every other answer's pool, summed. */
   others: bigint;
-  /** The opening prize, the sponsors' pot parts and the creator's prize pot part. */
+  /** The opening prize and the sponsors' pot parts: the creator's own prize is left out, as `pools_after` leaves it. */
   prizes: bigint;
   feeBps: number;
   feeCapBps: number;

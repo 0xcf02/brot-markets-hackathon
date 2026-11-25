@@ -10,8 +10,8 @@
  *          USDC account, both derived here. A sprint that reads accounts at an opening or a join reopens its allowance with
  *          its words. The words are ./summary-pot-words.ts's. The devnet build's instructions only (./summary-cluster.ts
  *          refuses them elsewhere).
- * Version: 0.2.0 (the fix round: no live price or lock account trusted, a credit's tail of three, a page of twenty
- *          proofs; 0.1.0)
+ * Version: 0.2.1 (the payer's account held again on a voucher join's tail of five; 0.2.0, the fix round: no live price or
+ *          lock account trusted, a credit's tail of three, a page of twenty proofs; 0.1.0)
  * Sprint:  49 (lane qw: the pot's builders)
  */
 import { AccountRole, getAddressEncoder, type Address } from "@solana/kit";
@@ -88,7 +88,8 @@ function tailProblem(type: B, a: Slots, tail: readonly Meta[], length: number): 
   const vault = findPdaSync([utf8(SEEDS.vaultToken), key(a.pot.address)]);
   if (vault === null || tail[2]!.address !== vault)
     return `the token tail's third account is not the pot's token vault (${vault ?? "none derivable"})`;
-  const owner = PAYER[type] && length === 4 ? a[PAYER[type]!]?.address : undefined;
+  // The payer's own account is held on every USDC move that has one; only a credit or a house opening (tail of three) has none.
+  const owner = PAYER[type] && !(type === B.PotOpen && length === 3) ? a[PAYER[type]!]?.address : undefined;
   if (!owner) return null;
   const ata = findPdaSync([key(owner), key(SPL_TOKEN_PROGRAM_ID), key(tail[1]!.address)], ATA_PROGRAM_ID);
   return tail[3]!.address === ata

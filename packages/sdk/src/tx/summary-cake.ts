@@ -5,22 +5,23 @@
  *          one per subject named, read-only; a re-read's extra proofs, read-only and at most four, only on a campaign the
  *          screen read as kind 19), the argument bytes the program refuses, and each instruction in words from its
  *          bytes. The devnet build's instructions only (./summary-cluster.ts refuses them elsewhere).
- * Version: 0.1.2 (the fix round: the question's words moved to ./summary-cake-question.ts; 0.1.1, Sprint 49: a pot's Cake named as a pot's when the screen read the pot)
+ * Version: 0.1.3 (a pot's Cake told from the bytes, a seat that is neither refused; 0.1.2, the question's words moved to ./summary-cake-question.ts; 0.1.1, Sprint 49: a pot's Cake named as a pot's)
  * Sprint:  47 (lane qw: the Cake and kind 19); 49
  *
  * The Cake's rent (2,048 bytes) is named in words and kept out of `lamportsAtMost`, as an opening's rents are: it comes
  * back to its payer when the Cake is released, after its campaign closes.
  */
-import { AccountRole, type Address } from "@solana/kit";
+import { AccountRole, getAddressEncoder, type Address } from "@solana/kit";
 
 import { BrotMarketsInstruction as B } from "../idl/generated/programs";
 import { ReaderKind } from "../idl/generated/types";
 import type { Campaign } from "../read/accounts";
 import type { Cluster } from "../read/clusters";
-import { ACCOUNT_LEN_QUESTIONS } from "../read/constants-questions";
+import { ACCOUNT_LEN_QUESTIONS, SEEDS_QUESTIONS } from "../read/constants-questions";
 import { formatSol } from "../read/format";
 import { REREAD_EXTRA_PROOFS_MAX } from "./reread";
 import { POOLS, questionText, subjectsText, used } from "./summary-cake-question";
+import { findPdaSync } from "./summary-vault";
 
 export { feedName } from "./summary-cake-question";
 
@@ -30,7 +31,7 @@ type Ctx = {
   campaigns?: ReadonlyMap<string, Campaign>;
   cluster?: Cluster;
   cakeOpenedNext?: ReadonlySet<string>;
-  /** Sprint 49: the pots the screen read, so a record or a resolution of a pot's Cake names its owner a pot. */
+  /** Sprint 49: the pots the screen read; a pot's Cake is told from the bytes now, so this only widens what is trusted elsewhere. */
   pots?: ReadonlyMap<string, unknown>;
 };
 
@@ -43,6 +44,17 @@ export const CAKE_INSTRUCTIONS: readonly B[] = [B.CakeCreate, B.CakeRecord, B.Ca
 
 const ZERO = "11111111111111111111111111111111";
 const allReadOnly = (extra: readonly Meta[]) => extra.every((m) => m.role === AccountRole.READONLY);
+const seatOf = (seed: string, owner: string) =>
+  findPdaSync([
+    Uint8Array.from(seed, (c) => c.charCodeAt(0)),
+    getAddressEncoder().encode(owner as Address) as Uint8Array,
+  ]);
+/** Whose Cake the slot is, from the bytes: `["pot_cake", owner]` a pot's, `["cake", owner]` a campaign's, else `null`. */
+export function cakeOwnerKind(a: Slots): "pot" | "campaign" | null {
+  if (a.cake.address === seatOf(SEEDS_QUESTIONS.potCake, a.owner.address)) return "pot";
+  return a.cake.address === seatOf(SEEDS_QUESTIONS.cake, a.owner.address) ? "campaign" : null;
+}
+const WRONG_SEAT = "the Cake is neither the pot's (`pot_cake`) nor the campaign's (`cake`) of the owner it names";
 const bitsOf = (mask: number) => Array.from({ length: 16 }, (_, i) => i).filter((i) => ((mask >>> i) & 1) === 1);
 
 /** Why the accounts after a Cake instruction's own, or its argument bytes, are not what it takes; `undefined` for others. */
@@ -55,6 +67,7 @@ export function cakeExtras(type: B, d: Record<string, any>, a: Slots, extra: rea
         : "a Cake's creation takes each stake-pool subject's pool, read-only, after the listed accounts, and nothing else";
     }
     case B.CakeRecord:
+      if (cakeOwnerKind(a) === null) return WRONG_SEAT;
       if (d.what >= 2 && d.what <= 4)
         return "a touch, a stamp or a Clock crossing, which the program refuses until a pot's format reads it (InstructionNotBuilt)";
       if (d.what > 4 || d.at !== 0n) return "the program refuses these arguments (BadInstructionData)";
@@ -62,6 +75,7 @@ export function cakeExtras(type: B, d: Record<string, any>, a: Slots, extra: rea
         ? null
         : "a record takes one proof or pool per subject named, read-only, in subject order, after the listed accounts";
     case B.CakeResolve:
+      if (cakeOwnerKind(a) === null) return WRONG_SEAT;
       if (d.radius !== 0n) return "a two-answer Cake claims no radius: the program refuses it (BadInstructionData)";
       return extra.length === 0 ? null : "it carries accounts the instruction does not take";
     case B.CakeRelease:
@@ -117,13 +131,13 @@ export function describeCake(type: B, a: Slots, d: Record<string, any>, extra: r
       const named = bitsOf(d.subjects).join(", ");
       const what = d.what === 0 ? "baseline" : "measure";
       const from = extra.map((m) => m.address).join(", ");
-      const whose = ctx.pots?.has(a.owner.address) ? "pot" : "campaign";
+      const whose = cakeOwnerKind(a) === "pot" ? "pot" : "campaign";
       const text = `Record the ${what} of subject ${named} of the Cake ${cake} (${whose} ${a.owner.address}) from ${from}: each record is written once, inside its window`;
       return { text, lamports: 0n };
     }
     case B.CakeResolve:
-      // Sprint 49: a pot's Cake puts its pot in review (section 5.1), when the screen read the owner as a pot.
-      if (ctx.pots?.has(a.owner.address))
+      // Sprint 49: a pot's Cake puts its pot in review (section 5.1); the Cake's address says whose it is.
+      if (cakeOwnerKind(a) === "pot")
         return {
           text: `Resolve the Cake ${cake} of pot ${a.owner.address} on its records: the winning answers, or a void with its reason, and put the pot in review for the window it copied at opening`,
           lamports: 0n,

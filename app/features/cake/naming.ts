@@ -92,9 +92,9 @@ export const closedCakeOf = (route: CakeNaming): NamedCake => ({
 export const itemCakeOf = (item: {
   kind: string;
   cake?: CakeNames | null;
-  /** The item's own deadline, where it has one: a `cake` of another deadline is another opening's, never used (red team L6). */
+  /** The item's own deadline, a `cake` of another deadline, or an item with none, is never used (red team L6; the diff audit's L4). */
   deadline_at?: string | null;
 }): NamedCake | null =>
-  item.kind === "CakeAnswer" && item.cake && (item.deadline_at == null || item.cake.deadline_at === item.deadline_at)
+  item.kind === "CakeAnswer" && item.cake && item.deadline_at != null && item.cake.deadline_at === item.deadline_at
     ? closedCakeOf(item.cake)
     : null;

@@ -79,7 +79,8 @@ describe("kind 19 on the list surfaces", () => {
     const same = closed({ cake: DUEL });
     expect(itemCakeOf(same)?.names).not.toBeNull();
     expect(itemCakeOf({ ...same, deadline_at: "1764604801" })).toBeNull();
-    expect(itemCakeOf({ kind: "CakeAnswer", cake: DUEL })?.names).not.toBeNull();
+    // An item with no deadline of its own never uses a cake's names (the diff audit's L4).
+    expect(itemCakeOf({ kind: "CakeAnswer", cake: DUEL })).toBeNull();
     expect(closedQuestionOf({ ...same, deadline_at: "1764604801" })).toBe("A two-answer question?");
     expect(closedWinCampaignOf({ ...same, deadline_at: "1764604801" }).answers).toBeUndefined();
   });
@@ -93,7 +94,9 @@ describe("kind 19 on the list surfaces", () => {
     // A group past 1 and a unit the site does not know parse; eleven subjects and a fractional line do not.
     const odd = { ...LINE, line: { value: "1", unit: "percent" }, subjects: [{ ...LINE.subjects[0]!, group: 7 }] };
     expect(CakeNamesSchema.parse(odd).line?.unit).toBe("percent");
-    expect(itemCakeOf({ kind: "CakeAnswer", cake: CakeNamesSchema.parse(odd) })?.sentence).toBeNull();
+    expect(
+      itemCakeOf({ kind: "CakeAnswer", cake: CakeNamesSchema.parse(odd), deadline_at: "1764604800" })?.sentence,
+    ).toBeNull();
     expect(() => CakeNamesSchema.parse({ ...DUEL, subjects: Array(11).fill(DUEL.subjects[0]) })).toThrow();
     expect(() => CakeNamesSchema.parse({ ...LINE, line: { value: "1.5", unit: "bps" } })).toThrow();
     // One odd `cake` never fails its item, so never its page: it reads as none.
@@ -106,12 +109,12 @@ describe("kind 19 on the list surfaces", () => {
   });
 
   test("an item's names: a duel's sides in the order YES backs, a line's Above and Below, the kind by its format", () => {
-    expect(itemCakeOf({ kind: "CakeAnswer", cake: DUEL })).toEqual({
+    expect(itemCakeOf({ kind: "CakeAnswer", cake: DUEL, deadline_at: "1764604800" })).toEqual({
       names: { yes: "ETH", no: "SOL" },
       sentence: expect.stringMatching(/^Does ETH rise more than SOL, in %, from the opening to /),
       kindName: "Head to head",
     });
-    const line = itemCakeOf({ kind: "CakeAnswer", cake: LINE });
+    const line = itemCakeOf({ kind: "CakeAnswer", cake: LINE, deadline_at: "1764604800" });
     expect([line?.names, line?.kindName]).toEqual([{ yes: "Above", no: "Below" }, "Above or below"]);
     expect(line?.sentence).toContain("from epoch 700 to epoch 702: Above or Below +2.50%");
     // Nothing without a `cake`, on another kind, or on a `cake` that is not kind 19's item.
@@ -119,7 +122,7 @@ describe("kind 19 on the list surfaces", () => {
     expect(itemCakeOf({ kind: "CakeAnswer" })).toBeNull();
     expect(itemCakeOf({ kind: "PriceTouch", cake: DUEL })).toBeNull();
     // The content not rebuilt: the format still names the kind; no answer and no sentence.
-    expect(itemCakeOf({ kind: "CakeAnswer", cake: BARE })).toEqual({
+    expect(itemCakeOf({ kind: "CakeAnswer", cake: BARE, deadline_at: "1764604800" })).toEqual({
       names: null,
       sentence: null,
       kindName: "Head to head",

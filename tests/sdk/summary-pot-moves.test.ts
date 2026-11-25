@@ -114,4 +114,35 @@ describe("the summary of a pot's moves", () => {
       expect(one({ ...ix, accounts: [...(ix.accounts ?? []), extra] }).trusted).toBe(false);
     }
   });
+
+  test("a USDC move's fourth tail account is the payer's own USDC account: a voucher join, a join and a prize (diff audit M1)", async () => {
+    const who = await generateKeyPairSigner();
+    const pot = await R.potAddress(KEY);
+    const [mint, loader, other] = [await fresh(), await fresh(), await fresh()];
+    const read = { ...devnet, pots: new Map([[pot as string, potIn(R.Currency.Usdc)]]) };
+    const ask = { baker: who, pot, answer: 1, minReturnBps: 9_500, expectedEntryTotal: 0n, joinIndex: 0 };
+    const moves: [string, Instruction, number][] = [
+      ["join", await T.buildPotJoin({ ...ask, amount: 30_000_000n, usdc: { mint } }), 4],
+      ["voucher join", await T.buildPotVoucherJoin({ ...ask, nonce: 4n, loader, usdc: { mint } }), 5],
+      [
+        "prize",
+        await T.buildPotAddPrize({
+          sponsor: who,
+          pot,
+          usd: 500n,
+          maxLamports: 3n * SOL,
+          expectedParamsVersion: 6,
+          usdc: { mint },
+        }),
+        4,
+      ],
+    ];
+    for (const [name, ix, tail] of moves) {
+      expect([name, one(ix, read).trusted]).toEqual([name, true]);
+      const at = (ix.accounts?.length ?? 0) - tail + 3;
+      const swapped = { ...ix, accounts: (ix.accounts ?? []).map((m, i) => (i === at ? { ...m, address: other } : m)) };
+      const item = one(swapped, read);
+      expect([name, item.trusted, item.text]).toEqual([name, false, expect.stringContaining("own USDC account")]);
+    }
+  });
 });

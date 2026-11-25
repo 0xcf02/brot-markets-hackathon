@@ -4,7 +4,7 @@
  *          program's rules (`checkPotJoin`); build `pot_join` from the checked inputs; summarise the very bytes the wallet
  *          signs; simulate; and show the whole debit (the amount, the Turbo, the rents of the join's record and, on a
  *          first join to the answer, of the entry, and the network fee). `ok` only when all of it passed.
- * Version: 0.1.0
+ * Version: 0.1.1 (the estimate comment says it is weighted; 0.1.0)
  * Sprint:  49 (lane qw: the pot in the SDK)
  *
  * The retry guard (A-9), as a campaign's: the join is signed against the baker's entry total on the answer, returned as
@@ -56,8 +56,9 @@ export type PreparedPotJoin =
 
 /**
  * A pot join, prepared: `minReturnBps` is the current estimate less `slippageBps` of it (default 1%, at most 20%), so the
- * program refuses the join if the pot moves against the baker by more than that. The estimate is by money at full
- * weight (`pot_estimate_bps`); a join in the falling half of the entry period returns less, by its weight.
+ * program refuses the join if the pot moves against the baker by more than that. The estimate is the program's floor (`pot_estimate_bps`): the join is weighed by its own time (`curve_weight` at the
+ * preparation's chain time), so a slow signature in the falling half can land on a lower floor and be refused as
+ * `ReturnBelowMinimum` rather than short-paid.
  */
 export async function preparePotJoin(a: {
   rpc: SolanaRpc;

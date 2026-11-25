@@ -25,7 +25,13 @@ export { closedCakeOf, itemCakeOf, routeAnswers, routeSentence, type CakeNaming,
  * keyed by `campaign#opening`, so a new item never shows the previous one's route. Since Sprint 49 an item that carries
  * its own `cake` is named from it, and no route is read.
  */
-export function useClosedCake(item: { kind: string; campaign: string; opening: number; cake?: CakeNames | null }) {
+export function useClosedCake(item: {
+  kind: string;
+  campaign: string;
+  opening: number;
+  cake?: CakeNames | null;
+  deadline_at?: string | null;
+}) {
   // Sprint 49: the item's own `cake` names it with no second request; the route is read only without one.
   const own = itemCakeOf(item);
   const named = own !== null;
