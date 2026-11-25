@@ -26,7 +26,7 @@ export async function holderMint(ctx: SettleContext, holder: Address): Promise<A
 }
 
 /** Each wallet's payee, read at its ATA of `mint`. */
-export async function payeesOf(ctx: SettleContext, wallets: readonly Address[], mint: Address) {
+export async function payeesOf(ctx: Pick<SettleContext, "landing">, wallets: readonly Address[], mint: Address) {
   const atas = await Promise.all(wallets.map((wallet) => ataAddress(wallet, mint)));
   const { accounts } = await fetchMany(ctx.landing.rpc, atas);
   return new Map<string, Payee>(wallets.map((w, i) => [w, payeeOf(accounts.get(atas[i]!) ?? null, w, mint)]));

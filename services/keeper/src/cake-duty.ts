@@ -6,15 +6,16 @@
  *          the backstop alert; once the program would decide the Cake, `cake_resolve` then `resolve_campaign` in one
  *          transaction; its due price records gathered by moment for every Cake at once (cake-moments.ts); its pools
  *          (cake-pool-duty.ts). With `backstopOnly` (KEEPER_CAKE=off) only a Cake past its 30-day backstop is resolved.
- * Version: 0.2.0 (the fix round: the time budget, a try per Cake, the moments, the backstop-only mode, dry runs as
- *          tries, the spent resolution's alert; 0.1.0, the first pass)
- * Sprint:  47 (lane qs: the Cake and kind 19)
+ *          Since Sprint 50 the open pots' Cakes are in the same run (`openCakes`), a pot's resolution being `cake_resolve`.
+ * Version: 0.3.0 (Sprint 50: the pots' Cakes; 0.2.0, the fix round: the time budget, a try per Cake, the moments, the
+ *          backstop-only mode, dry runs as tries, the spent resolution's alert; 0.1.0, the first pass)
+ * Sprint:  47 (lane qs: the Cake and kind 19); 50
  */
 import { address, type Address } from "@solana/kit";
 import { CakeState, QUESTION_CONSTANTS, Status, decodeCake, type Cake } from "@brot/sdk/read";
 
 import type { AlertKind, Alerter } from "./alert";
-import { cakeResolutionIxs } from "./cake-ix";
+import { cakeResolutionIxs, potResolutionIxs } from "./cake-ix";
 import { landSteps } from "./cake-land";
 import type { CakeMemory } from "./cake-memory";
 import { gather, recordMoments, type Moment } from "./cake-moments";
@@ -24,6 +25,7 @@ import { CAKE_KIND, cakeDecidable, isPoolSource, isPriceSource, missingRecords, 
 import type { ChainView } from "./chain";
 import { firstSlotOf, SLOTS_PER_EPOCH } from "./clock-rules";
 import type { LandingContext } from "./landing";
+import type { PotDutyDeps } from "./pot-duty";
 
 /** Seconds after a price moment before Pyth's service is asked for its first update [PROP]. */
 export const SETTLE_SECS = 5n;
@@ -48,6 +50,8 @@ export type CakeDutyDeps = {
   backstopOnly?: boolean;
   /** The feeds (hex) the devnet build records (`feeds/index.rs`'s `RECORDABLE`); `null` names none refused. */
   recordable?: ReadonlySet<string> | null;
+  /** Sprint 50: the pots' duties after the Cakes' (pot-duty.ts), sent only with KEEPER_SETTLE on; absent: none. */
+  pot?: PotDutyDeps | null;
 };
 
 export type CakeReport = { cakes: number; recorded: number; resolved: number; poolsUpdated: number; failed: number };
@@ -68,15 +72,22 @@ export type CakeTask = {
 
 const text = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-/** The open kind 19 campaigns of `view` with their decoded Cakes (a Cake the loader refuses is logged and skipped). */
+/**
+ * The open kind 19 campaigns of `view` with their decoded Cakes (a Cake the loader refuses is logged and skipped), and,
+ * since Sprint 50, the open pots' Cakes (`pot`, its owner the pot's address): a pot's Cake is recorded and resolved by
+ * the same duties, its resolution being `cake_resolve` alone, which puts the pot in review.
+ */
 export function openCakes(view: ChainView, log: CakeDutyDeps["log"]) {
-  const out: { campaign: Address; cake: Cake; cakeAt: Address }[] = [];
+  const out: { campaign: Address; cake: Cake; cakeAt: Address; pot: boolean }[] = [];
+  for (const at of view.pots ?? [])
+    if (at.pot.status === Status.Open && at.cake !== null)
+      out.push({ campaign: at.address, cake: at.cake, cakeAt: at.cakeAt, pot: true });
   for (const { address: at, campaign } of view.campaigns) {
     if (campaign.kind !== CAKE_KIND || campaign.status !== Status.Open) continue;
     const held = view.metrics.get(campaign.metricAccount);
     if (!held) continue;
     try {
-      out.push({ campaign: at, cake: decodeCake(held), cakeAt: address(campaign.metricAccount) });
+      out.push({ campaign: at, cake: decodeCake(held), cakeAt: address(campaign.metricAccount), pot: false });
     } catch (error) {
       log("cake-unreadable", { campaign: at, detail: text(error) });
     }
@@ -94,7 +105,7 @@ export async function cakeDuties(deps: CakeDutyDeps, landing: LandingContext, vi
     if (deps.memory.firstAlert(`${kind}:${key}`)) deps.alerter?.alert(kind, key, detail);
   };
   const moments = new Map<bigint, Moment>();
-  for (const { campaign, cake, cakeAt } of openCakes(view, deps.log)) {
+  for (const { campaign, cake, cakeAt, pot } of openCakes(view, deps.log)) {
     if (cake.state !== CakeState.Open) continue; // the cycle's prefilter resolves the campaign itself
     if (!inBudget()) break;
     const key = `cake:${cakeAt}`;
@@ -105,7 +116,7 @@ export async function cakeDuties(deps: CakeDutyDeps, landing: LandingContext, vi
       if (now > limit - BACKSTOP_WARN_SECS)
         alert("cake_backstop_near", cakeAt, { campaign, backstopAt: Number(limit) });
       if (deps.backstopOnly ? now > limit : cakeDecidable(cake, now, epoch)) {
-        await resolve(deps, landing, campaign, cakeAt, nowMs, report, alert);
+        await resolve(deps, landing, { campaign, cakeAt, pot }, { nowMs, report, alert });
         continue;
       }
       if (deps.backstopOnly) continue;
@@ -133,15 +144,15 @@ export async function cakeDuties(deps: CakeDutyDeps, landing: LandingContext, vi
 async function resolve(
   deps: CakeDutyDeps,
   landing: LandingContext,
-  campaign: Address,
-  cakeAt: Address,
-  nowMs: number,
-  report: CakeReport,
-  alert: CakeTask["alert"],
+  of: { campaign: Address; cakeAt: Address; pot: boolean },
+  run: { nowMs: number; report: CakeReport; alert: CakeTask["alert"] },
 ) {
+  const { campaign, cakeAt, pot } = of;
+  const { nowMs, report, alert } = run;
   const key = `resolve:${cakeAt}`;
   if (!deps.memory.mayTry(key, nowMs)) return;
-  const landed = await landSteps(landing, "cakeResolve", key, [await cakeResolutionIxs(cakeAt, campaign)]);
+  const ixs = pot ? await potResolutionIxs(cakeAt, campaign) : await cakeResolutionIxs(cakeAt, campaign);
+  const landed = await landSteps(landing, "cakeResolve", key, [ixs]);
   if (landed.ok === true) {
     report.resolved++;
     deps.memory.done(key);

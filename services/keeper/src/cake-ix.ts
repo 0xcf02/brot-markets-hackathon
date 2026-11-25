@@ -15,6 +15,7 @@
  * for byte, and tests/cake-ix.test.ts to the Codama client.
  */
 import type { Address, Instruction } from "@solana/kit";
+import { potCakeAddress } from "@brot/sdk/read";
 import {
   buildCakeRecord,
   buildCakeRelease,
@@ -43,6 +44,9 @@ function whatWord(what: What): CakeRecordWhat {
 export const subjectsOf = (mask: number): number[] =>
   Array.from({ length: CAKE_MAX_SUBJECTS }, (_, i) => i).filter((i) => ((mask >>> i) & 1) === 1);
 
+/** Whether `cake` is `["pot_cake", owner]`, a pot's Cake (Sprint 50), and not a kind 19 campaign's `["cake", owner]`. */
+const isPotCake = async (cake: Address, owner: Address) => (await potCakeAddress(owner)) === cake;
+
 /** The built instruction, once its first account is the Cake the caller named. */
 function onCake(ix: Instruction, cake: Address, owner: Address): Instruction {
   const at = ix.accounts?.[0]?.address;
@@ -59,13 +63,14 @@ export async function cakeRecordIx(
   proofs: readonly Address[],
 ): Promise<Instruction> {
   const subjects = subjectsOf(mask);
-  const ix = await buildCakeRecord({ owner, what: whatWord(what), subjects, accounts: proofs });
+  const pot = await isPotCake(cake, owner);
+  const ix = await buildCakeRecord({ owner, pot, what: whatWord(what), subjects, accounts: proofs });
   return onCake(ix, cake, owner);
 }
 
-/** `cake_resolve`: a two-answer Cake claims no radius. */
+/** `cake_resolve`: a two-answer Cake, or a pot's of N answers (no guess pot yet), claims no radius. */
 export async function cakeResolveIx(cake: Address, owner: Address): Promise<Instruction> {
-  return onCake(await buildCakeResolve({ owner }), cake, owner);
+  return onCake(await buildCakeResolve({ owner, pot: await isPotCake(cake, owner) }), cake, owner);
 }
 
 /** `cake_release`: the rent to the Cake's stored payer. */
@@ -77,6 +82,11 @@ export async function cakeReleaseIx(cake: Address, owner: Address, payer: Addres
 export async function cakeResolutionIxs(cake: Address, campaign: Address): Promise<Instruction[]> {
   return [await cakeResolveIx(cake, campaign), buildResolveCampaign({ campaign, metricAccount: cake })];
 }
+
+/** A pot's resolution: `cake_resolve` alone, which also puts the pot in review (no campaign to resolve). */
+export const potResolutionIxs = async (cake: Address, pot: Address): Promise<Instruction[]> => [
+  await cakeResolveIx(cake, pot),
+];
 
 /** Stage 1 of a kind 19 contest: the first proof in the proof slot, the rest after the six slots (at most four). */
 export async function cakeRereadIx(campaign: Address, cake: Address, proofs: readonly Address[]): Promise<Instruction> {

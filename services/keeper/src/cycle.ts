@@ -12,7 +12,8 @@
  *          leaves the campaigns they hold alone, and reports P-1c's wait reaching its bound (`feed_wait_ended`).
  *          Since Sprint 47 (lane qs): last, the cycle kicks kind 19's Cake duties in their own loop (cake-runner.ts) and
  *          reports the last finished run; they never hold the cycle (its fix round, diff audit H1).
- * Version: 0.6.1 (Sprint 47's fix round: the Cake duties kicked off the cycle; 0.6.0, Sprint 47: the Cake duties;
+ *          Since Sprint 50 the view holds the pots (pot-chain.ts) and the same loop runs their duties (pot-duty.ts).
+ * Version: 0.7.0 (Sprint 50: the pots; 0.6.1, Sprint 47's fix round: the Cake duties kicked off the cycle; 0.6.0, Sprint 47: the Cake duties;
  *          0.5.1, the fix round: the duties planned first, red team M1; 0.5.0, Sprint 46: the build and the Clock
  *          duties; 0.4.0, Sprint 43: the pool-price windows; 0.3.0, Sprints 14, 15)
  * Sprint:  06 (server and primary keeper); 07 carry-over; 14 and 15 (lane L14K); 43; 46; 47
@@ -28,6 +29,7 @@ import type { LandingContext } from "./landing";
 import { log } from "./log";
 import { worthSimulating } from "./prefilter";
 import { poolTask, type PoolMemory } from "./pool-window";
+import { readPots, type PotScan } from "./pot-chain";
 import type { PythReport, PythWatch } from "./pyth-watch";
 import { tryResolve, type Attempt, type AttemptResult } from "./resolve";
 import { settleTask, type SettleContext, type SettleReport } from "./settle";
@@ -48,6 +50,8 @@ export type CycleContext = {
   clock?: ClockDuties | null;
   /** Sprint 47: kind 19's Cake duties (records, pools, resolution) and their hourly scan, in their own loop. */
   cake?: CakeRunner | null;
+  /** Sprint 50: the pots' discovery (pot-chain.ts); absent: no pot is read (KEEPER_POTS=off). */
+  pots?: PotScan | null;
 };
 
 export type CycleReport = {
@@ -138,6 +142,12 @@ export async function runCycle(ctx: CycleContext, dryRun: boolean): Promise<Cycl
   const started = Date.now();
   const landing: LandingContext = { ...ctx.landing, dryRun };
   const view = await readChainView(landing.rpc, landing.payer.address);
+  if (ctx.pots) {
+    // Sprint 50: no pot, no read; a failed read is told and leaves the view without pots, the cycle going on.
+    await readPots(landing.rpc, ctx.pots, view.config, Date.now())
+      .then((pots) => void (view.pots = pots))
+      .catch((error: unknown) => log("pot-read", { detail: errorText(error) }));
+  }
   if (ctx.clock) {
     // The duties plan first: a long resolve loop never delays an armed moment (red team M1).
     const open = view.campaigns.filter((item) => item.campaign.status === Status.Open);
