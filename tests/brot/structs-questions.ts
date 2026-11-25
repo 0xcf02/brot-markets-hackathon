@@ -160,7 +160,7 @@ export const POT: Layout = [
   // Sprint 49's fix round: the creator's own prize, which takes none of the three places.
   ...u64s(["creator_prize_lamports", "creator_prize_brot"]),
   ...POT_SETTLE,
-  ["_reserved", { bytes: 143 }],
+  ["_reserved", { bytes: 135 }],
 ];
 
 export const POT_ENTRY: Layout = [
