@@ -26,7 +26,7 @@ import type { UnknownEvent } from "../../keeper/src/unknown-events";
 import { frozenCampaigns, releaseKnown } from "./db/skipped";
 import type { Store } from "./db/store";
 import { refreshDerived, type OnP1Mismatch } from "./derived";
-import { createRelist, gapIn, relistable } from "./gaps";
+import { createRelist, gapIn, potsIn, relistable } from "./gaps";
 import { signatureWriter, type Pending } from "./ingest-write";
 import { checkpointOf, keepListed, listNewer, type ListOptions } from "./listing";
 import { liveReader, type ReadLive } from "./live";
@@ -172,7 +172,8 @@ export function createIngest(rpc: SolanaRpc, store: Store, options: IngestOption
       if (!started) store.tx(() => void releaseKnown(store.db, cluster));
       started = true;
       const stored = store.db.query("SELECT DISTINCT campaign FROM events WHERE campaign IS NOT NULL").all();
-      gapped ??= withGap([...(stored as { campaign: string }[]).map((r) => r.campaign), ...frozenCampaigns(store.db)]);
+      const known = (stored as { campaign: string }[]).map((r) => r.campaign);
+      gapped ??= withGap([...known, ...frozenCampaigns(store.db), ...potsIn(store)]);
       const fresh = await listNewer(rpc, PROGRAM_ID, checkpointOf(store, "program"), list);
       report.listed = keepListed(store, fresh, "program");
       const touched = new Set<string>();

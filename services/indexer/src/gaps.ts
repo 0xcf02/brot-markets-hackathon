@@ -9,12 +9,14 @@
  *          A gap's listing that finds nothing to queue is repeated on a back-off (`createRelist`: 15 s, doubling to
  *          6 hours [PROP]), never once per refresh; one that queued something is repeated at the next refresh.
  *          Since Sprint 47's fix round (coordinator L7), a kind 19 Cake's own events are checked the same way, per
- *          generation (each from its `CakeCreated`, `seq` 0): a hole lists the Cake's own signatures again.
- * Version: 0.2.0 (Sprint 47's fix round: the Cake's holes; 0.1.0, Sprint 46)
- * Sprint:  08 (indexer, API, relay and points); 46 (lane qs, the fix round; red team M4, H2); 47 (lane qs)
+ *          generation (each from its `CakeCreated`, `seq` 0): a hole lists the Cake's own signatures again. Since Sprint
+ *          50, a pot's events (and its Cake's, which share its `seq`) are checked per opening, from its `PotOpened`.
+ * Version: 0.3.0 (Sprint 50: the pot's holes; 0.2.0, Sprint 47's fix round: the Cake's holes; 0.1.0, Sprint 46)
+ * Sprint:  08 (indexer, API, relay and points); 46 (lane qs, the fix round; red team M4, H2); 47 (lane qs); 50
  */
 import type { Store } from "./db/store";
 import { isFrozen, skippedSeqs } from "./db/skipped";
+import { POT_EVENTS } from "./pot-events";
 
 type Row = { opening: number; seq: number; name: string; slot: number; ord: number };
 const before = (a: { slot: number; ord: number }, b: { slot: number; ord: number }) =>
@@ -42,12 +44,50 @@ function cakeHole(store: Store, cake: string): boolean {
   return holed();
 }
 
-/** Whether some opening of `address` has a hole no skipped event explains (or, for a Cake, a hole in its own events). */
+const POT_NAMES = [...POT_EVENTS, "CakeRecorded", "CakeResolved"].map((n) => `'${n}'`).join(", ");
+
+/**
+ * Whether a pot address's stored events (`subject` the pot: its own and its Cake's, which share its `seq`) miss a
+ * `seq` in an opening, split at each `PotOpened`, a hole a skipped event fills explained; null when the address holds
+ * no pot event of its own (then it may be a kind 19 Cake).
+ */
+function potHole(store: Store, pot: string): boolean | null {
+  const rows = store.db
+    .query(
+      `SELECT name, seq, slot, ord FROM events WHERE subject = ? AND name IN (${POT_NAMES})
+       ORDER BY slot, ord, ix_index, inner_index`,
+    )
+    .all(pot) as { name: string; seq: number | null; slot: number; ord: number }[];
+  if (!rows.some((r) => POT_EVENTS.includes(r.name as never))) return null;
+  if (rows[0]!.name !== "PotOpened") return true;
+  const skipped = skippedSeqs(store.db, pot);
+  const spans: (typeof rows)[] = [];
+  for (const r of rows) r.name === "PotOpened" ? spans.push([r]) : spans[spans.length - 1]!.push(r);
+  return spans.some((span, i) => {
+    const start = span[0]!;
+    const next = spans[i + 1]?.[0];
+    const seqs = new Set(span.map((r) => r.seq));
+    for (const s of skipped) if (!before(s, start) && (!next || before(s, next))) seqs.add(s.seq);
+    const top = Math.max(...[...seqs].map((s) => s ?? -1));
+    for (let seq = 0; seq <= top; seq++) if (!seqs.has(seq)) return true;
+    return false;
+  });
+}
+
+/** Every pot address the file holds an event of, for the ingest's first gap check after a start. */
+export const potsIn = (store: Store): string[] =>
+  (
+    store.db
+      .query(`SELECT DISTINCT subject FROM events WHERE subject IS NOT NULL AND name IN (${POT_NAMES})`)
+      .all() as { subject: string }[]
+  ).map((r) => r.subject);
+
+/** Whether some opening of `address` has a hole no skipped event explains (or, for a Cake or a pot, in its own events). */
 function unexplained(store: Store, address: string): boolean {
   const rows = store.db
     .query("SELECT opening, seq, name, slot, ord FROM events WHERE campaign = ? ORDER BY opening, seq")
     .all(address) as Row[];
-  if (rows.length === 0) return cakeHole(store, address);
+  if (rows.length === 0) return potHole(store, address) ?? cakeHole(store, address);
   if (rows[0]!.opening === 0) return true;
   const skipped = skippedSeqs(store.db, address);
   const openings = [...new Set(rows.map((r) => r.opening))];

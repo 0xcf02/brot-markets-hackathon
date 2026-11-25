@@ -38,6 +38,9 @@ describe("the indexer's SQLite file", () => {
       "feed_history",
       "meta",
       "points",
+      "pot_contents",
+      "pot_entries",
+      "pots",
       "referral_entries",
       "referrals",
       "settlements",
@@ -74,6 +77,9 @@ describe("the indexer's SQLite file", () => {
       "voucher_tokens",
       "skipped_events",
       "cake_contents",
+      "pot_contents",
+      "pots",
+      "pot_entries",
     ]);
     again.close();
   });

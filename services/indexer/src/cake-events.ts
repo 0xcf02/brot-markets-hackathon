@@ -15,6 +15,8 @@
  */
 import { CAKE_FLAGS, eventCampaign, ReaderKind, type DecodedEvent } from "@brot/sdk/read";
 
+import { potOf } from "./pot-events";
+
 export const CAKE_EVENTS = ["CakeCreated", "CakeReleased", "CakeRecorded", "CakeResolved"] as const;
 export type CakeEvent = Extract<DecodedEvent, { name: (typeof CAKE_EVENTS)[number] }>;
 export type CakeCreatedEvent = Extract<DecodedEvent, { name: "CakeCreated" }>;
@@ -28,8 +30,12 @@ export function cakeOf(event: DecodedEvent): { cake: string; owner: string | nul
   return { cake: event.data.cake, owner: event.name === "CakeReleased" ? null : event.data.owner };
 }
 
-/** The campaign an event belongs to: its `campaign`, or a Cake event's `owner`; null for the rest. */
-export const campaignOf = (event: DecodedEvent): string | null => eventCampaign(event) ?? cakeOf(event)?.owner ?? null;
+/**
+ * The campaign an event belongs to: its `campaign`, or a Cake event's `owner` (a pot's Cake's too: its pot); since
+ * Sprint 50 a pot's own events name their pot, so an undecodable one freezes it (pot-events.ts); null for the rest.
+ */
+export const campaignOf = (event: DecodedEvent): string | null =>
+  eventCampaign(event) ?? cakeOf(event)?.owner ?? potOf(event);
 
 /** A Cake's `flags` name a house demonstration (`CAKE_FLAG_HOUSE_DEMO`, set when an operator key is). */
 export const isHouseDemo = (flags: number): boolean => (flags & CAKE_FLAGS.houseDemo) !== 0;

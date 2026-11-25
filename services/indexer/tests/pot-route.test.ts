@@ -1,0 +1,115 @@
+/**
+ * Purpose: a pot's life through the indexer to its routes (QUESTION-FORMATS-SPEC 1.0.5 sections 7.2 to 7.9 and 9; Sprint
+ *          50, lane qs): a pot of three prices and "none" opened by a wallet, two bakers on several answers, the Cake's
+ *          records and resolution under the pot's own `seq`, the review, the snapshot, every settlement and the close,
+ *          each landed as the program writes it on the fake chain. The pot route names the question from the kept opening
+ *          and serves every answer in the question's own order, empty ones included; the open and closed lists, a
+ *          wallet's rows and a shared win answer from the same events; nothing is final before `CakeResolved`; a pot
+ *          with no kept opening names nothing and says `null` for what it cannot tell; the gap check covers the pot and
+ *          its Cake as one. No cluster.
+ * Version: 0.1.0
+ * Sprint:  50 (lane qs)
+ */
+import { describe, expect, test } from "bun:test";
+import { DEVNET_FEEDS } from "@brot/sdk/read";
+
+import { gapIn } from "../src/gaps";
+import { indexed, get } from "./cake-born";
+import { SIG } from "./fake-chain";
+import * as P from "./pot-chain";
+import { CAKE, life } from "./pot-life";
+
+const T = { A: P.BAKER_A, B: P.BAKER_B };
+
+describe("a pot's route", () => {
+  test("names the question, keeps every answer in its own order and says what was paid", async () => {
+    const store = await indexed(life());
+    const body = await get(store, `/api/v1/pots/${P.POT}`);
+    expect(body).toMatchObject({ pot: P.POT, opening: 1, cake: CAKE, complete: true, house_demo: false });
+    expect(body).toMatchObject({ phase: "closed", settle_mode: "Split", winners: [1], wallets: 2, cancelled: false });
+    expect(body.names.format).toBe("MultipleChoice");
+    expect(body.names.subjects.map((s: { key: string }) => s.key)).toEqual(
+      [0, 1, 2].map((i) => DEVNET_FEEDS[i]![0].replace(/^0x/, "").toLowerCase()),
+    );
+    expect(body.names.answers.map((a: { kind: string }) => a.kind)).toEqual(["subject", "subject", "subject", "none"]);
+    // R-2: every answer, the empty one too, in the question's order, never sorted by money.
+    expect(body.pools).toEqual(["1000000000", "2000000000", "0", "500000000"]);
+    expect(body.answer_books.map((a: { joins: number }) => a.joins)).toEqual([1, 2, 0, 1]);
+    expect(body.answer_books[1]).toMatchObject({ pool: "2000000000", wallets: 1 });
+    expect(body.records[0].baseline).toMatchObject({ value: "1000", exponent: -8, stale: false, final: true });
+    expect(body.result).toMatchObject({ state: "Resolved", winners: [1], void_reason: null });
+    expect(body.snapshot).toMatchObject({ mode: "Split", fee: "100000000", backstop: false });
+    expect(body.settled).toMatchObject({ entries: 3, paid: "3200000000", fee_collected: "100000000" });
+    expect(body.settled.closed).toMatchObject({ payer: P.OPENER, dust: "3" });
+    expect(JSON.stringify(body)).not.toContain("observed");
+  });
+
+  test("nothing is final before the Cake is resolved, and the open list holds the pot until it closes", async () => {
+    const store = await indexed(life("open"));
+    const body = await get(store, `/api/v1/pots/${P.POT}`);
+    expect(body).toMatchObject({ phase: "open", winners: null, result: null, snapshot: null, void_reason: null });
+    expect((await get(store, "/api/v1/pots?closed=false")).items.map((i: { pot: string }) => i.pot)).toEqual([P.POT]);
+    expect((await get(store, "/api/v1/pots?closed=true")).items).toEqual([]);
+    const mid = await get(await indexed(life("resolved")), `/api/v1/pots/${P.POT}`);
+    expect(mid).toMatchObject({ phase: "in_review", winners: [1], snapshot: null });
+    expect(mid.records.every((r: { baseline: { final: boolean } }) => r.baseline.final)).toBe(true);
+  });
+
+  test("the closed list, a wallet's rows and a shared win answer from the same events", async () => {
+    const store = await indexed(life());
+    const closed = await get(store, "/api/v1/pots?closed=true");
+    expect([closed.total, closed.items.length, closed.items[0].phase]).toEqual([1, 1, "closed"]);
+    expect((await get(store, "/api/v1/pots?closed=false")).total).toBe(0);
+    const a = await get(store, `/api/v1/wallets/${T.A}/pot-entries`);
+    expect(a.items).toHaveLength(1);
+    expect(a.items[0]).toMatchObject({ pot: P.POT, put_in: "2000000000", received: "3200000000", net: "1200000000" });
+    expect(a.items[0].answers).toEqual([
+      { answer: 1, amount: "2000000000", turbo: "0", joins: 2, paid: "3200000000", turbo_paid: "0", net: "1200000000" },
+    ]);
+    const b = await get(store, `/api/v1/wallets/${T.B}/pot-entries`);
+    expect(b.items[0].answers.map((x: { answer: number }) => x.answer)).toEqual([0, 3]);
+    expect(b.items[0]).toMatchObject({ put_in: "1500000000", received: "0", net: "-1500000000", settled: true });
+    expect(JSON.stringify(a)).not.toMatch(/usd|crumb|point/i);
+    const win = await get(store, `/api/v1/pot-wins/${SIG("j")}.0.0`);
+    expect(win).toMatchObject({ answer: 1, put: { amount: "2000000000" }, back: { amount: "3200000000" } });
+    expect(win.pot).toMatchObject({ pot: P.POT, house_demo: false });
+    // B's settlements paid nothing: no win.
+    expect((await get(store, `/api/v1/pot-wins/${SIG("j")}.0.1`)).error.code).toBe("not_found");
+  });
+
+  test("the gap check covers the pot and its Cake as one, and a missing event is a gap", async () => {
+    const full = life();
+    expect(gapIn(await indexed(full), P.POT)).toBe(false);
+    const hole = full.filter((_, i) => i !== 5); // the Cake's baseline record, seq 5
+    const store = await indexed(hole);
+    expect(gapIn(store, P.POT)).toBe(true);
+    expect((await get(store, `/api/v1/pots/${P.POT}`)).complete).toBe(false);
+  });
+
+  test("a pot whose opening is not kept names nothing; a house pot it cannot tell reads null", async () => {
+    const txs = life("open");
+    txs[0] = P.opening(P.askF4, CAKE, { kept: false, house: true });
+    const body = await get(await indexed(txs), `/api/v1/pots/${P.POT}`);
+    expect(body).toMatchObject({ names: null, house_demo: null, origin: "House" });
+    expect(body.pools).toEqual(["1000000000", "2000000000", "0", "500000000"]);
+    const paid = await get(await indexed([P.opening(P.askF4, CAKE, { kept: false })]), `/api/v1/pots/${P.POT}`);
+    expect(paid).toMatchObject({ names: null, house_demo: false });
+  });
+
+  test("a house pot that names an operator key is a demonstration, a house pot with none is not", async () => {
+    const demo = await get(await indexed(life("open", true)), `/api/v1/pots/${P.POT}`);
+    expect(demo).toMatchObject({ house_demo: true, origin: "House" });
+    const plain = await get(await indexed([P.opening(P.askF4, CAKE, { house: true })]), `/api/v1/pots/${P.POT}`);
+    expect(plain.house_demo).toBe(false);
+    expect(demo.names.answers).toHaveLength(4);
+  });
+
+  test("an unknown pot, a bad address and a bad parameter are refused as every route refuses them", async () => {
+    const store = await indexed(life("open"));
+    expect((await get(store, "/api/v1/pots/11111111111111111111111111111115")).error.code).toBe("not_found");
+    expect((await get(store, `/api/v1/pots/${P.POT}?opening=2`)).error.code).toBe("not_found");
+    expect((await get(store, "/api/v1/pots/nope")).error.code).toBe("bad_address");
+    expect((await get(store, "/api/v1/pots?closed=maybe")).error.code).toBe("bad_parameter");
+    expect((await get(store, "/api/v1/pots?x=1")).error.code).toBe("unknown_parameter");
+  });
+});
