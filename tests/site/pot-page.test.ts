@@ -146,6 +146,16 @@ describe("a pot's page", () => {
     expect(moneyText(0n, false)).toBe("0");
   });
 
+  test("the effective entry close: the clock's time, and the lock's where the question reads the Clock", () => {
+    const pot = potOf({ money: [UNIT, UNIT, 0n] });
+    const prices = potPageModel({ pot, cake: cakeOf({}), chain: at(OPENS + 1n) });
+    expect(prices.closeLine).toMatch(/^Entries close: [^,]+$/);
+    const base = cakeOf({});
+    const clock = { ...base, subjects: base.subjects.map((s) => ({ ...s, source: R.SubjectSource.Clock })) };
+    const locked = potPageModel({ pot, cake: clock, chain: at(OPENS + 1n) });
+    expect(locked.closeLine).toMatch(/^Entries close: .+, or when the question locks, if that comes first$/);
+  });
+
   test("ranges are named by their bounds, in the question's order", () => {
     const e8 = 100_000_000n;
     const cake = cakeOf({

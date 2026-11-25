@@ -21,6 +21,7 @@ import {
   formatSol,
   formatUtc,
   Format,
+  SubjectSource,
   potAnswerNames,
   potPublicState,
   potSitsOnOneAnswer,
@@ -107,6 +108,15 @@ export type PotPageModel = {
 
 const popcount = (n: number) => n.toString(2).replace(/0/g, "").length;
 
+/**
+ * The effective entry close (section 3.4): the pot's own time, and where the question reads the Clock, which locks entries
+ * when the measure becomes knowable (an epoch's start), the lock too, "if that comes first".
+ */
+export function closeOf(cake: Cake, entriesCloseAt: bigint): string {
+  const base = `${POT_COPY.closeLabel}: ${formatUtc(entriesCloseAt)}`;
+  return usedSubjects(cake).some((s) => s.source === SubjectSource.Clock) ? `${base}, ${POT_COPY.closeLock}` : base;
+}
+
 /** The pot's page as data (module documentation). `entries` are the wallet's own, if it is connected. */
 export function potPageModel(a: {
   pot: Pot;
@@ -177,7 +187,7 @@ export function potPageModel(a: {
     usdc,
     standing: POT_COPY.standing(moneyText(total, usdc), answers.length, holding, usdc),
     notes,
-    closeLine: `${POT_COPY.closeLabel}: ${formatUtc(pot.entriesCloseAt)}`,
+    closeLine: closeOf(cake, pot.entriesCloseAt),
     weightLines,
     mineLine: chosen.length === 0 ? null : POT_COPY.mine(chosen),
     demo: cakeIsDemo(cake),
