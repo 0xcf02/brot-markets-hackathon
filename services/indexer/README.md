@@ -47,6 +47,13 @@ from the chain:
   48, a `CakeCreated`'s creating `cake_create` (its base58 data) is kept in `cake_contents`, keyed by the event's
   signature and instruction (`src/cake-content.ts`): additive, as `skipped_events`, so no rebuild; the Cake route
   serves what it names only when it rebuilds the event's content hash.
+- **Kind 19's names on list items** (Sprint 49, `src/api/cake-names.ts`): each item of `/api/v1/closed-campaigns` (and
+  so a shared win's `campaign`), of `/api/v1/wallets/:address/entries` and of `/api/v1/openings` carries `cake`, the
+  naming part of the Cake route under the same names (`format`, `deadline_at`, `subjects` with `source`, `field`, `key`
+  and `group`, `order_desc`, `line`, `epochs`), so a card or a row is named without a second request. `null` on every
+  other kind and when the opening's `CakeCreated` is not found; the content's parts (`group`, `order_desc`, `line`,
+  `epochs`) only when the kept `cake_create` rebuilds the event's content hash. A wallet's row carries `house_demo`
+  too (`true`, `false`, or `null` when the indexer cannot tell). Additive; only kind 19 rows are read for it.
 
 The public routes add each entry's v5 flags and the new settlement roles, never a USD value. `GET
 /api/v1/openings?closed=&limit=&offset=` (1 to 1,000, 500 by default) lists each opening with the team label decided at
@@ -175,12 +182,13 @@ On `INDEXER_API_HOST:INDEXER_API_PORT` (loopback only, port 4201; TP §3.5), all
 | `/api/v1/campaigns/:address/activity?limit=&before=` | Every entry, settlement and other event of one opening, in its `seq` order, a page at a time |
 | `/api/v1/campaigns/:address/chance?limit=&before=`   | The YES/NO split after each entry, in basis points, a page at a time                         |
 | `/api/v1/activity?limit=`                            | The newest entries across campaigns (20, or 1 to 100)                                        |
-| `/api/v1/wallets/:address/entries?limit=&before=`    | One wallet's entries, one row per opening, with what reached it as a baker, a page at a time |
+| `/api/v1/wallets/:address/entries?limit=&before=`    | One wallet's entries, one row per opening, with what reached it as a baker, a page at a time; since Sprint 49 each row's `cake` and `house_demo` |
 | `/api/v1/ranking?listed=&limit=&offset=`             | The live openings in the home page's order: address, opening, id, rank, listed               |
 | `/api/v1/campaigns/:address/cake?opening=`           | Sprint 47: a kind 19 opening's Cake, its records with their derived marks, and its result; since Sprint 48 each subject's `group`, `order_desc`, F2's `line` with its unit and a pool question's `epochs` |
 
 A campaign route takes the latest opening at the address unless `?opening=` names one. The three paged lists answer at
-most `limit` items (100 by default, 1 to 500, well under the read API's 1 MB cap), the newest first: a campaign's by
+most `limit` items (100 by default, 1 to 500; the largest wallet page, 500 rows of ten-subject kind 19 Cakes, is about
+0.8 MB against the read API's 1 MB cap, which `tests/cake-wallet-size.test.ts` holds), the newest first: a campaign's by
 its `seq` (the order the program wrote them, so items of one slot never tie), each page oldest first; a wallet's
 newest first by its first entry in each opening (`<slot>:<signature>:<instruction>:<inner>`). Each answer carries
 `next_before`, the `?before=` of the page before it, or null on the last page. An unknown query parameter, a bad
@@ -249,6 +257,12 @@ when:_ `deploy/vps/runbooks/undecodable-event.md`.
 **`void_class_mismatch`: a live campaign's P-1 byte differs from the rebuilt one** (Sprint 46's fix round;
 `src/p1-check.ts`). The key is the campaign; the line names the `opening`, the `live` byte and the `rebuilt` one. _Who
 acts, how, by when:_ `deploy/vps/runbooks/void-class-mismatch.md`.
+
+**`cake_unreadable`: a kind 19 opening's stored `CakeCreated` does not decode** (Sprint 49's fix round;
+`src/api/cake-names.ts`). Its item on the openings, a wallet's rows, the closed list and the shared win says `cake:
+null` and `house_demo: null` and every page still answers. The key is `<campaign>:<opening>`; the line names the
+`campaign`, the `opening`, the `cake` account and the error's `error` name, never a message or the stored bytes. One
+line per opening for as long as the process runs. _Who acts, how, by when:_ `deploy/vps/runbooks/cake-unreadable.md`.
 
 ## Tables
 

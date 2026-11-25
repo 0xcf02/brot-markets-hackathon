@@ -7,104 +7,25 @@
  *          Codama client's; the kept instructions' table is additive (an older schema-5 file gains it at a writable
  *          open, a reader of one without it finds none); and a closed kind 19 house demonstration's item says
  *          `house_demo`, every other `false`, and `null` a kind 19 opening whose `CakeCreated` the file lacks.
- * Version: 0.2.0 (Sprint 48's fix round: `house_demo` null when the indexer cannot tell; 0.1.0)
- * Sprint:  48 (lane qs)
+ * Version: 0.2.1 (Sprint 49: the opening's kit moved to ./cake-born.ts; 0.2.0, Sprint 48's fix round: `house_demo`
+ *          null when the indexer cannot tell; 0.1.0)
+ * Sprint:  48 (lane qs); 49
  */
 import { describe, expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { getAddressEncoder, getBase58Decoder, type Address } from "@solana/kit";
-import {
-  cakeContentHash,
-  expandedContent,
-  Format,
-  SettleMode,
-  storedSubjects,
-  SubjectSource,
-  type CakeQuestion,
-  type RpcTransaction,
-} from "@brot/sdk/read";
+import { SettleMode, SubjectSource } from "@brot/sdk/read";
 
-import {
-  CAKE_CREATE_DISCRIMINATOR,
-  getCakeCreateInstructionDataEncoder,
-} from "../../../packages/sdk/src/idl/generated/instructions";
-import { handle } from "../src/api/routes";
+import { CAKE_CREATE_DISCRIMINATOR } from "../../../packages/sdk/src/idl/generated/instructions";
 import { CAKE_CREATE, storedCakeCreate } from "../src/cake-content";
 import { openStore } from "../src/db/store";
-import { createIngest } from "../src/ingest";
+import { born, C, C0, CAKE, duel, f2, get, indexed, POOL_A, POOL_B, toTheClose } from "./cake-born";
 import * as K from "./cake-chain";
-import { ADDR, closed, finalized, noLive, opened, resolved, scripted, txOf } from "./fake-chain";
+import { closed, finalized, opened, resolved, txOf } from "./fake-chain";
 
-const [C, C0, CAKE] = [ADDR(2), ADDR(4), ADDR(5)];
-const [POOL_A, POOL_B] = [ADDR(6), ADDR(7)] as Address[];
-const ZERO = "11111111111111111111111111111111" as Address;
 const NOTHING = { order_desc: null, line: null, epochs: null };
-
-/** The opening of `q`'s Cake: its `CakeCreated` with the true content hash, and the `cake_create` that made it. */
-function born(q: CakeQuestion, o: { tamper?: boolean; flags?: number; kept?: boolean } = {}): RpcTransaction {
-  const counts = { format: q.format, subjectCount: q.subjects.length, answerCount: 2 };
-  const stored = storedSubjects(q, "devnet");
-  const key = (i: number) =>
-    q.subjects[i]!.pool ? new Uint8Array(getAddressEncoder().encode(q.subjects[i]!.pool!)) : stored[i]!.feedId;
-  const event = K.cakeCreated(CAKE, C, {
-    ...{ format: q.format, deadlineAt: q.deadlineAt, flags: o.flags ?? 0 },
-    contentHash: cakeContentHash(counts, expandedContent(q, K.OPENS), stored),
-    subjects: q.subjects.map((s, i) => ({ source: s.source, key: key(i) })),
-  });
-  const data = getCakeCreateInstructionDataEncoder().encode({
-    ...counts,
-    content: {
-      ...{ deadlineAt: q.deadlineAt, epochStart: q.epochStart ?? 0n, epochEnd: q.epochEnd ?? 0n, currency: 0 },
-      ...{ orderDesc: (q.orderDesc ?? false) !== (o.tamper ?? false), line: q.line ?? 0n, minGap: 0n, mint: ZERO },
-      ruleHash: new Uint8Array(32),
-    },
-    subjects: Array.from({ length: 10 }, (_, i) => {
-      const s = q.subjects[i];
-      return { source: s?.source ?? 0, field: 0, group: s?.group ?? 0, direction: 0, feedIndex: s?.feedIndex ?? 0 };
-    }),
-    operators: [ZERO, ZERO],
-  });
-  const tx = K.txWith("a", 10, [event, K.openedCake(C, CAKE)], [CAKE, C]);
-  if (o.kept === false) return tx;
-  const instructions = [{ programIdIndex: 1, accounts: [], data: getBase58Decoder().decode(data) }];
-  return { ...tx, transaction: { ...tx.transaction, message: { ...tx.transaction.message, instructions } } } as never;
-}
-
-/** A Cake's life to its close and release, after `first`. */
-const toTheClose = (first: RpcTransaction) => [
-  first,
-  K.txWith("b", 11, [K.cakeResolved(CAKE, C, 1n, 1), K.resolvedCake(C, 1n, 1)], [CAKE, C]),
-  txOf("c", 12, [finalized(C, 2n, SettleMode.Refund), closed(C, 3n)]),
-  K.txWith("d", 13, [K.cakeReleased(CAKE)], [CAKE]),
-];
-
-async function indexed(txs: RpcTransaction[]) {
-  const store = openStore(":memory:");
-  await createIngest(scripted({ txs }).rpc, store, { readLive: noLive }).refresh();
-  return store;
-}
-
-const get = async (store: ReturnType<typeof openStore>, path: string) =>
-  (await handle(store, new Request(`http://127.0.0.1:4201${path}`), { corsOrigin: "*" }).json()) as Record<string, any>;
-
-const duel: CakeQuestion = {
-  format: Format.Duel,
-  subjects: [
-    { source: SubjectSource.PythPrice, group: 0, feedIndex: 0 },
-    { source: SubjectSource.PythPrice, group: 1, feedIndex: 1 },
-  ],
-  deadlineAt: K.DEADLINE,
-  orderDesc: true,
-};
-const f2 = (source: SubjectSource, pools: Address[], line: bigint): CakeQuestion => ({
-  format: Format.OverUnder,
-  subjects: pools.map((pool) => ({ source, group: 0, pool })),
-  deadlineAt: K.DEADLINE,
-  ...{ epochStart: 700n, epochEnd: 702n, line },
-});
 
 describe("the Cake route's content, from the creating cake_create", () => {
   test("a duel's groups and order_desc, no line, no epochs; still served once the Cake is released", async () => {

@@ -16,7 +16,7 @@
 import { rpcFor } from "@brot/sdk/read";
 
 import { unknownDetail, unknownKey } from "../../keeper/src/unknown-events";
-import { createAlerter, creatorEntryWatch } from "./alerts";
+import { cakeUnreadableAlert, createAlerter, creatorEntryWatch } from "./alerts";
 import { serveApi } from "./api/server";
 import { clusterStampOf } from "./cluster";
 import { loadIndexerConfig } from "./config";
@@ -75,6 +75,9 @@ serveApi(
     health: () => ({ ...health, partners_error: partners.lastError() }),
     adminToken: config.adminToken,
     cluster: config.cluster,
+    // Sprint 49's fix round: one alert per kind 19 opening whose stored Cake event does not decode (runbook:
+    // deploy/vps/runbooks/cake-unreadable.md); its item says null and the lists still answer.
+    onCakeUnreadable: cakeUnreadableAlert(alerter),
   },
 );
 log({

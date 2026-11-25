@@ -155,6 +155,17 @@ condition = "AND"
 paths = ['''^tests/vectors/(cake|pot)-question-keys\.json$''']
 regexes = ['''^[0-9a-f]{64}$''']
 
+# The ledger count's fixtures are a public devnet node's `getBlock` answers, fetched with no key. Their account
+# keys and lookup-table addresses are 32-byte base58 values, which the generic rule reads as API keys: 79 matches,
+# each checked to be an address of its own block (Sprint 55's code audit and red team; Ronaldo, 2026-11-25).
+# Exempt that one value shape, in those block files, for that one rule.
+[[allowlists]]
+description = "Public addresses in the ledger count's captured devnet blocks, not keys"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^services/ledger-count/tests/fixtures/block-[0-9]+\.json$''']
+regexes = ['''^[1-9A-HJ-NP-Za-km-z]{32,44}$''']
+
 # The commit hook's own test file holds one fake sample per pattern; scripts/ci-secret-scan.js exempts it the
 # same way. Nothing else is exempt.
 [[allowlists]]

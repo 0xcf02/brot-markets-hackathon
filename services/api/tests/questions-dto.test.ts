@@ -7,11 +7,12 @@
  *          round); and no campaign's JSON exposes a void's `observed` (red team F8: a kind 9 tie carries the Clock's
  *          slot there). Since Sprint 47, kind 19 (its metric account the Cake, its `observed` the winners' bits) decodes,
  *          lists, and shows a kind 0's fields and no `observed`, on a YES, a NO and a void. No cluster.
- * Version: 0.2.0 (Sprint 47: kind 19; 0.1.1, the fix round: the refusal named)
- * Sprint:  46 (lane qs); 47 (lane qs)
+ *          Since Sprint 49 the capture is every set on disk, the latest and the one before it (./capture-kit.ts), each
+ *          under its own Clock and each file held to its record's hash.
+ * Version: 0.3.0 (Sprint 49: both capture sets; 0.2.0, Sprint 47: kind 19; 0.1.1, the fix round: the refusal named)
+ * Sprint:  46 (lane qs); 47 (lane qs); 49 (lane qs)
  */
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
 import { getBase64Decoder, getBase58Encoder } from "@solana/kit";
 import {
   ACCOUNT_TAG,
@@ -28,13 +29,11 @@ import {
 import { getCampaignEncoder } from "../../../packages/sdk/src/idl/generated/accounts";
 import { toCampaign } from "../src/dto";
 import { takeSnapshot } from "../src/snapshot";
+import { captures, type Capture } from "./capture-kit";
 
-const DIR = "tests/fixtures";
-const capture = JSON.parse(readFileSync(`${DIR}/campaigns-v5.json`, "utf8")) as {
-  campaigns: { address: string; kind: number }[];
-  accounts: Record<string, { owner: string }>;
-};
-const bytesOf = (address: string) => new Uint8Array(readFileSync(`${DIR}/campaigns-v5-${address}.bin`));
+const SETS = captures();
+const capture = SETS[0]!;
+const bytesOf = capture.bytesOf;
 const CLOCK = "SysvarC1ock11111111111111111111111111111111";
 const SLOT = 524_000_123n;
 
@@ -44,13 +43,13 @@ function asKind(kind: number, over: Record<string, unknown> = {}): Uint8Array {
   return new Uint8Array(getCampaignEncoder().encode({ ...c, kind, ...over } as never));
 }
 
-/** An RPC whose campaign listing is `accounts`, with the capture's Clock and nothing else. */
-function rpcOf(accounts: { address: string; data: Uint8Array }[]) {
+/** An RPC whose campaign listing is `accounts`, with the Clock of `of` (the latest capture's) and nothing else. */
+function rpcOf(accounts: { address: string; data: Uint8Array }[], of: Capture = capture) {
   const send = <T>(value: T) => ({ send: async () => value });
   const b64 = (bytes: Uint8Array) => getBase64Decoder().decode(bytes);
   const clock = new Uint8Array(40);
-  new DataView(clock.buffer).setBigUint64(0, 524_091_817n, true);
-  new DataView(clock.buffer).setBigInt64(32, 1_795_115_387n, true);
+  new DataView(clock.buffer).setBigUint64(0, BigInt(of.clock.slot), true);
+  new DataView(clock.buffer).setBigInt64(32, BigInt(of.clock.unixTimestamp), true);
   return {
     getProgramAccounts: (_: string, config: { filters: { memcmp?: { bytes: string } }[] }) => {
       const tag = getBase58Encoder().encode(config.filters[1]!.memcmp!.bytes)[0];
@@ -68,22 +67,31 @@ function rpcOf(accounts: { address: string; data: Uint8Array }[]) {
 }
 
 describe("the read API and the question expansion's campaigns", () => {
-  test("every captured campaign decodes byte for byte, holds P-1's byte at 0, and its JSON is the account's", async () => {
-    const accounts = capture.campaigns.map((k) => ({ address: k.address, data: bytesOf(k.address) }));
-    const snap = await takeSnapshot(rpcOf(accounts));
-    expect(snap.rows.map((r) => String(r.address)).sort()).toEqual(capture.campaigns.map((k) => k.address).sort());
-    for (const r of snap.rows) {
-      const data = bytesOf(r.address);
-      expect(new Uint8Array(getCampaignEncoder().encode(r.campaign))).toEqual(data);
-      expect(r.campaign.reserved[0]).toBe(0);
-      const json = toCampaign(r);
-      expect([json.kind, json.target, json.deadline_at]).toEqual([
-        ReaderKind[r.campaign.kind],
-        r.campaign.target.toString(),
-        r.campaign.deadlineAt.toString(),
-      ]);
-    }
+  test("both capture sets are read: the latest and the one before it", () => {
+    expect(SETS.map((c) => c.name)).toEqual(["latest", "previous"]);
+    expect(SETS[0]!.slot).toBeGreaterThan(SETS[1]!.slot);
+    for (const c of SETS) expect(c.campaigns.length).toBeGreaterThan(0);
   });
+
+  for (const set of SETS)
+    test(`${set.name}: every captured campaign decodes byte for byte, P-1's byte at 0, its JSON the account's`, async () => {
+      const accounts = set.campaigns.map((k) => ({ address: k.address, data: set.bytesOf(k.address) }));
+      const snap = await takeSnapshot(rpcOf(accounts, set));
+      expect(snap.chain.slot).toBe(BigInt(set.clock.slot));
+      expect(snap.rows.map((r) => String(r.address)).sort()).toEqual(set.campaigns.map((k) => k.address).sort());
+      for (const r of snap.rows) {
+        const data = set.bytesOf(r.address);
+        expect(new Uint8Array(getCampaignEncoder().encode(r.campaign))).toEqual(data);
+        expect(r.campaign.reserved[0]).toBe(0);
+        const json = toCampaign(r);
+        expect([json.kind, json.target, json.deadline_at, json.cake]).toEqual([
+          ReaderKind[r.campaign.kind],
+          r.campaign.target.toString(),
+          r.campaign.deadlineAt.toString(),
+          null,
+        ]);
+      }
+    });
 
   test("kinds 9 and 10 decode by name; an enum byte no variant names is never listed", async () => {
     const accounts = [
