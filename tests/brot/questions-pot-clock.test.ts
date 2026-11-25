@@ -20,7 +20,7 @@ import { joinPot, potConfirmIx, potContestIx, potRereadIx } from "./questions-po
 import { ask, openPot, PotFormat, potWorld, readPot } from "./questions-pot-kit";
 import { entriesOf, gone, settleAll, total } from "./questions-pot-settle-kit";
 import { setMainnetEpochSchedule } from "./readers";
-import { expectError, expectOk, fundedWallet, now, send } from "./setup";
+import { expectError, expectOk, fundedWallet, now, send, setTime } from "./setup";
 import { tokenBalance } from "./usdc-kit";
 import { USD, usdcBaker } from "./usdc-support";
 
@@ -122,13 +122,23 @@ describe("pot clock", () => {
   });
 
   test("stage 1 re-reads the measure while E + 1 lasts, and sends the question to stage 2 once it is over", async () => {
-    const { w, at, s0 } = await opened(false);
-    expectOk(await joinPot(w, await fundedWallet(w, 100n), at, 1, P.SOL));
-    await play(w, at, s0, 450n * 432n);
-    expectOk(await send(w, [await potContestIx(w.team, at.pot, 1)]));
-    const sent = expectOk(await send(w, [await potRereadIx(at)]));
-    expect(sent.events.map((e) => e.name)).toEqual(["PotReread"]);
-    expect(readPot(w, at.pot).stage_one_result).toBe(0);
+    for (const over of [false, true]) {
+      const { w, at, s0 } = await opened(false);
+      expectOk(await joinPot(w, await fundedWallet(w, 100n), at, 1, P.SOL));
+      await play(w, at, s0, 450n * 432n);
+      expectOk(await send(w, [await potContestIx(w.team, at.pot, 1)]));
+      const ends = readPot(w, at.pot).contest_stage_ends_at as bigint;
+      if (over) {
+        // E + 2 has started: the epoch's start can no longer be read again.
+        const s2 = s0 + EPOCH_SECS + 450n * 432n;
+        clockAt(w, { slot: firstSlot(E0 + 3n) + 10n, epoch: E0 + 3n, unix: ends + 1n, start: s2 + EPOCH_SECS });
+      } else {
+        setTime(w.client, ends + 1n);
+      }
+      expectOk(await send(w, [await potRereadIx(at)]));
+      const pot = readPot(w, at.pot);
+      expect(over ? pot.contest_state : pot.final_at !== 0n).toBe(over ? 2 : true);
+    }
   });
 
   for (const usdc of [false, true]) {
