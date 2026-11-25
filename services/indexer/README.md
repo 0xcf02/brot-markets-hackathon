@@ -144,6 +144,40 @@ rebuild.
   none, is refused, and a first cutoff at or before the newest stored resolution is refused too. Choosing it is
   Ronaldo's, at the release. The ranking point (one per question, only when every entry won) is today's rule.
 
+## The pot (Sprint 50, lane qs)
+
+QUESTION-FORMATS-SPEC 1.0.5 sections 7.2 to 7.9 and 9. A pot has no `campaigns` row and its Cake no `cake_create`, so it
+has tables and routes of its own, all additive (a schema-5 file gains them at its first writable open; no rebuild).
+
+- **Stored under the pot** (`src/pot-events.ts`): events 47 to 49 and 52 to 64, and the `CakeRecorded` and
+  `CakeResolved` of the pot's Cake (`["pot_cake", owner]`, derived by the writer, never searched), share the pot's `seq`
+  and are one record, `events.subject` = the pot (`campaign` null), so the pot and its Cake are one gap check
+  (`src/gaps.ts`, split at each `PotOpened`: a closed pot's address is opened again). An unknown pot event is skipped and
+  alerted as any other; an undecodable one freezes its pot (its address is the conventional campaign at bytes 2 to 34);
+  the mainnet build skips them all.
+- **The question's names** (`src/pot-content.ts`, `src/pot-names.ts`): the ingest keeps the top-level `pot_open` or
+  `house_pot_open` beside its `PotOpened` (`pot_contents`); the names, the subjects' keys and F5's bounds are served
+  only when the SDK's `potContentHash` over those bytes (a subject that reads an account takes it from the window of
+  accounts after the listed slots whose hash is the event's) equals the event's. Otherwise `names` is `null`.
+- **Projections** (`src/project-pot.ts`, folded by `src/pot-fold.ts`): `pots` (one row an opening, its summary, its
+  names and its detail) and `pot_entries` (one row a wallet and answer), rewritten whole each time a pot's event lands.
+  The phase is read from the acts (open, in review, contested, final, settling, closed); a lapse leaves no event, so a
+  lapsed review reads `in_review` until the pot is finalized.
+- **Routes** (`src/api/pot-routes.ts`, shapes in `src/api/pot-shapes.ts` and `pot-shapes-detail.ts`; the read API
+  forwards each): `/api/v1/pots` (the open list, the closed list, "answered recently" its first page),
+  `/api/v1/pots/:address?opening=`, `/api/v1/wallets/:address/pot-entries` and `/api/v1/pot-wins/:key`. Every answer in
+  the question's own order, empty ones included, never sorted by money. No route serves a Crumb, a USD value or a
+  measured value; a house demonstration is no shared win.
+- **House demonstrations**: a house pot is a demonstration only when its kept `house_pot_open` names an operator key
+  (`house_demo` true); `false` on a paid or credit pot, and `null` when no opening is kept: "maybe", which earns nothing.
+  No pot is in a KPI, the partner report, the admin metrics or the ledger's counted volume (their tables hold none).
+- **Crumbs** (`src/crumbs-pot.ts`, Q-17): per wallet per pot, every entry on every answer summed, its own money put in
+  (a voucher-funded stake is not) minus everything it received, at each join's USD rate, into `crumbs_inputs` under the
+  pot's address (`losing_side` "Net"); held while an entry is unsettled or a join was not priced; none for a house
+  demonstration, a one-sided pot or a void; a `NobodyRight` pot's loss counts [PROP].
+- **The ranking point** (`src/pot-points.ts`): one a pot, only when every one of the wallet's entries is on a winning
+  answer of a `Split`; from the events alone, so the `points` table and the read API's leaderboard (`withPotPoints`) agree.
+
 ## What it does
 
 - **Lists** the program's signatures at `finalized`, newest first, back to its checkpoint (the newest signature listed),

@@ -131,6 +131,38 @@ It passes when the answer is 200 with a `publish_time` at or just after `T`, a `
 non-empty binary update; repeat at 24, 26 and 48 hours, for each recordable feed. A 404 or an update far from `T` means
 the service keeps less: the grace must then shrink, which is the founder's decision.
 
+## The pot (Sprint 50, lane qs)
+
+QUESTION-FORMATS-SPEC 1.0.5 sections 3.4, 5.1 and 7.2. The pots' duties run in the Cake runner's loop, after the Cakes'
+(`src/cake-runner.ts`), never holding the cycle; the tally, the snapshot, the payments and the close need `KEEPER_SETTLE=on`,
+the Cake's records and its resolution do not. `KEEPER_POTS=off` reads no pot.
+
+- **No pot, no read** (`src/pot-chain.ts`): pots are found by one `getProgramAccounts` (their size and tag), only while a
+  pot format is on in the config's formats section (a `formatsEnabled` bit past the two of kind 19) or a pot is known,
+  at most once an hour, the wait doubling to a day after a failure [PROP]. Each cycle then reads the known pots with
+  their Cakes (`["pot_cake", pot]`, derived) in one batched call and forgets a pot whose account is closed. A pot's entries
+  are listed (by the entry's pot, offset 4) only when its plan needs them. On a chain with no pot format on and no pot:
+  no call at all.
+- **Records and resolution**: a pot's Cake is recorded by the same duties as kind 19's (`src/cake-duty.ts`, `cake-ix.ts`
+  derives `["pot_cake", owner]` for a pot); its resolution is `cake_resolve` alone, which puts the pot in review.
+- **The plan** (`src/pot-plan.ts`, pure): after the Cake is resolved, `pot_tally` over every join in pages of 20; then
+  `pot_finalize` once the question is final (an act wrote `final_at`, the window ended, or a contest lapsed) and every
+  join is tallied (a void reads no weight and needs none), or, 30 days after it became final, the backstop as a `Refund`
+  with no tally (its joins tallied for their rent after); then, by the pot's own marks, each tallied entry's payment,
+  the fee once every entry is settled, the creator's share when one is due (not a house pot's, which Brot's fee
+  collects), the opening prize, each added prize (a sponsor's place by its bit, the creator's own the fourth), and the
+  close (`pot_close`: `Settled`, every mark set, a share of zero counted settled). A cancelled pot is `Settled` at once
+  and takes the same steps. The review's and the contest's acts (confirm, void, contest, the stage 1 re-read) are the
+  team's.
+- **Bounds per run** (`src/pot-duty.ts`) [PROP]: 20 pots, 6 re-plans of each, 24 steps a round, 30 s; each pot its own
+  try with the Cake duties' back-off (1 minute doubling to 30; every 6 hours once 60 tries are spent), each step its own;
+  a step with its tries spent raises `pot_step_spent`. A read that fails (a 429 that outlasts the retries) is that pot's
+  failed try: it is planned again from the chain next run, never dropped, and no other pot waits for it.
+- **USDC** (`src/pot-usdc.ts`): the pot's mint, the token tail of each instruction (the SDK's), every payee's ATA read
+  first in one batch: a frozen or given-away account's payout goes to its escrow, its step alone, the escrow kept for
+  its release (the settlement's USDC memory, shared); a missing account's payout is held and alerted (`payout_held`),
+  never opened by the keeper [FD 2026-10-31], and a step that owes it nothing goes ahead.
+
 ## USDC (Sprint 37, behind the switch)
 
 The USDC switch is off in every build that ships: these paths run only for a campaign or voucher whose `currency` is

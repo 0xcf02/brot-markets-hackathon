@@ -162,57 +162,6 @@ export const recorded = (cake: string, seq: bigint, what: 0 | 1, recs: K.Rec[]) 
 export const resolvedCake = (cake: string, seq: bigint, winners: number, reason?: VoidReason) =>
   K.cakeResolved(cake, POT, seq, winners, reason);
 
-export const confirmed = (seq: bigint): FakeEvent => ({
-  name: "PotConfirmed",
-  data: { pot: POT, seq, signer: SPONSOR },
-});
-
-export function finalized(seq: bigint, mode: PotSettleMode, winners: number, over: Record<string, unknown> = {}) {
-  return {
-    name: "PotFinalized",
-    data: {
-      ...{ pot: POT, seq, settleMode: mode, winners, voidReason: VoidReason.None, earlyRight: 2n * SOL },
-      ...{ earlyWrong: SOL, weightedRight: 2n * SOL, fee: 100_000_000n, share: 10_000_000n },
-      ...{ distributable: 2_890_000_000n + 4n * SOL, turboFee: 0n, turboDistributable: 0n },
-      ...{ prizeLamports: 4n * SOL, backstop: false },
-      ...over,
-    },
-  } as FakeEvent;
-}
-
-export const entrySettled = (seq: bigint, baker: string, answer: number, paid: bigint, put: bigint) =>
-  ({
-    name: "PotEntrySettled",
-    data: {
-      ...{ pot: POT, seq, baker, answer, paid, turboPaid: 0n, net: paid - put },
-      ...{ voucherToFee: 0n, oneSidedFee: 0n },
-    },
-  }) as FakeEvent;
-
-export const feeCollected = (seq: bigint, fee: bigint): FakeEvent => ({
-  name: "PotFeeCollected",
-  data: { pot: POT, seq, fee, turboFee: 0n, openingFeeKept: 0n, houseShare: 0n },
-});
-
-export const shareSettled = (seq: bigint, share: bigint): FakeEvent => ({
-  name: "PotCreatorShareSettled",
-  data: { pot: POT, seq, creator: OPENER, share },
-});
-
-export const prizeSettled = (seq: bigint, amount: bigint, returned = false): FakeEvent => ({
-  name: "PotPrizeSettled",
-  data: {
-    ...{ pot: POT, seq, recipient: OPENER, sponsor: ZERO, amount, brotPart: 0n, returned },
-    openingFeeReturned: 0n,
-  },
-});
-
-export const closedPot = (seq: bigint): FakeEvent => ({
-  name: "PotClosed",
-  data: {
-    ...{ pot: POT, seq, payer: OPENER, potRent: 11_581_440n, cakeRent: 15_144_960n, dust: 3n },
-    ...{ vaultRent: 890_880n, markerRent: 1_000_000n },
-  },
-});
+export * from "./pot-chain-events";
 
 export { OPENS };

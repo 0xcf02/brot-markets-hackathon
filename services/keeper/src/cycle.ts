@@ -143,7 +143,6 @@ export async function runCycle(ctx: CycleContext, dryRun: boolean): Promise<Cycl
   const landing: LandingContext = { ...ctx.landing, dryRun };
   const view = await readChainView(landing.rpc, landing.payer.address);
   if (ctx.pots) {
-    // Sprint 50: no pot, no read; a failed read is told and leaves the view without pots, the cycle going on.
     await readPots(landing.rpc, ctx.pots, view.config, Date.now())
       .then((pots) => void (view.pots = pots))
       .catch((error: unknown) => log("pot-read", { detail: errorText(error) }));
