@@ -25,6 +25,7 @@ import { campaignActivityPage, campaignChancePage } from "./campaign-pages";
 import { CLOSED_PARAMS, closedAnswer } from "./closed";
 import { campaignPayouts, currencyOf, owedEscrows, walletEscrows } from "./escrows";
 import { DEFAULT_RANGE, feedHistory, isRange } from "./feed-history";
+import type { Unreadable } from "./cake-names";
 import { OPENINGS_DEFAULT, OPENINGS_MAX, openingsPage } from "./openings";
 import { freshness, latestOpening, recentEntries } from "./queries";
 import { rankingPage } from "./ranking";
@@ -32,14 +33,22 @@ import { addressOf, params, Refusal, whole } from "./refusal";
 import { sharedWinAnswer } from "./shared-win";
 import { parseCursor, walletEntriesPage } from "./wallet-pages";
 
-export type RouteOptions = { corsOrigin: string };
+export type RouteOptions = {
+  corsOrigin: string;
+  /** Told of a kind 19 opening whose stored Cake event does not decode (its item says null; the page answers). */
+  onCakeUnreadable?: (u: Unreadable) => void;
+};
 
 /** The recent entries' page size: 20 unless `?limit=` asks for 1 to 100. */
 const RECENT_DEFAULT = 20;
 const RECENT_MAX = 100;
 /** The ranking's page size: 50 unless `?limit=` asks for 1 to 100, as the campaign list's. */
 const RANKING_DEFAULT = 50;
-/** The paged lists' page size: 100 unless `?limit=` asks for 1 to 500 (500 items stay well under 1 MB). */
+/**
+ * The paged lists' page size: 100 unless `?limit=` asks for 1 to 500. The largest page, 500 wallet rows of kind 19
+ * Cakes of ten price subjects at their widest, is about 0.8 MB: under the read API's 1,048,576-byte cap, with a fifth
+ * to spare (tests/cake-wallet-size.test.ts); a new per-row field must keep that test passing or lower this.
+ */
 const PAGE_DEFAULT = 100;
 const PAGE_MAX = 500;
 
@@ -74,7 +83,8 @@ const paging = (q: Map<string, string>) => ({
   offset: whole(q.get("offset"), "offset", 0, 100_000_000) ?? 0,
 });
 
-function route(store: Store, url: URL): unknown {
+function route(store: Store, url: URL, options: RouteOptions): unknown {
+  const told = options.onCakeUnreadable;
   const parts = url.pathname.split("/").filter(Boolean);
   if (parts[0] !== "api" || parts[1] !== "v1") throw new Refusal(404, "not_found", "No such route");
   const [, , head, id, tail] = parts;
@@ -149,13 +159,13 @@ function route(store: Store, url: URL): unknown {
       throw new Refusal(400, "bad_parameter", "closed must be true or false");
     const limit = whole(q.get("limit"), "limit", 1, OPENINGS_MAX) ?? OPENINGS_DEFAULT;
     const offset = whole(q.get("offset"), "offset", 0, 100_000_000) ?? 0;
-    const page = openingsPage(store, { closed: flag === undefined ? null : flag === "true", limit, offset });
+    const page = openingsPage(store, { closed: flag === undefined ? null : flag === "true", limit, offset }, told);
     return { ...freshness(store), total: page.total, offset, limit, items: page.items };
   }
-  if (head === "closed-campaigns" && parts.length === 3) return closedAnswer(store, params(url, CLOSED_PARAMS));
+  if (head === "closed-campaigns" && parts.length === 3) return closedAnswer(store, params(url, CLOSED_PARAMS), told);
   if (head === "wins" && id && parts.length === 4) {
     params(url, []);
-    return sharedWinAnswer(store, id);
+    return sharedWinAnswer(store, id, told);
   }
   if (head === "wallets" && id && tail === "entries" && parts.length === 5) {
     const q = params(url, ["limit", "before"]);
@@ -165,7 +175,7 @@ function route(store: Store, url: URL): unknown {
     if (text !== undefined && before === null)
       throw new Refusal(400, "bad_parameter", "before must be a next_before this route gave");
     const limit = whole(q.get("limit"), "limit", 1, PAGE_MAX) ?? PAGE_DEFAULT;
-    const { items, next_before } = walletEntriesPage(store, wallet, { limit, before });
+    const { items, next_before } = walletEntriesPage(store, wallet, { limit, before }, told);
     return { ...freshness(store), wallet, items, next_before };
   }
   throw new Refusal(404, "not_found", "No such route");
@@ -176,7 +186,7 @@ export function handle(store: Store, request: Request, options: RouteOptions): R
   if (request.method !== "GET" && request.method !== "HEAD")
     return json({ error: { code: "method_not_allowed", message: "Read-only: GET or HEAD" } }, 405, options, false);
   try {
-    return json(route(store, new URL(request.url)), 200, options, true);
+    return json(route(store, new URL(request.url), options), 200, options, true);
   } catch (caught) {
     if (caught instanceof Refusal)
       return json({ error: { code: caught.code, message: caught.message } }, caught.status, options, false);

@@ -15,8 +15,10 @@
  *          The shared-win route (`/api/v1/wins/:key`, shared-win.ts) embeds one item, so it carries the field too.
  *          Since Sprint 49, `cake`: what names a kind 19 opening's answers (its format, its subjects by group,
  *          `order_desc`, the line and its unit, the epochs; cake-names.ts), `null` on every other kind and when the
- *          indexer cannot tell; the shared win's `campaign` carries it too.
- * Version: 0.4.0 (Sprint 49: `cake`; 0.3.0, Sprint 48: `house_demo`; 0.2.0, 2026-11-13: `settle_mode`)
+ *          indexer cannot tell; the shared win's `campaign` carries it too. An item whose Cake event does not decode
+ *          says `null` for `cake` and `house_demo` and the page still answers (the fix round, red team M1).
+ * Version: 0.4.1 (Sprint 49's fix round: an unreadable Cake nulls its item; 0.4.0, Sprint 49: `cake`; 0.3.0, Sprint
+ *          48: `house_demo`; 0.2.0, 2026-11-13: `settle_mode`)
  * Sprint:  08 (indexer, API, relay and points), the closed campaigns' history; 48 (lane qs); 49 (lane qs)
  *
  * The target's price exponent is not a `campaigns` column (the row keeps the opening price's, which is another
@@ -25,7 +27,7 @@
 import type { ClosedCampaign } from "@brot/sdk/schemas";
 
 import type { Store } from "../db/store";
-import { cakeItemFields, type CakeItemFields } from "./cake-names";
+import { cakeItemFields, type CakeItemFields, type Unreadable } from "./cake-names";
 import { freshness } from "./queries";
 import { addressOf, Refusal, whole } from "./refusal";
 
@@ -108,7 +110,11 @@ const time = (t: number | null) => (t === null ? null : String(t));
 const SETTLED = ["Split", "OneSided", "Refund"] as const;
 
 /** One page of the closed openings, newest close first, and how many match. */
-export function closedPage(store: Store, q: ClosedQuery): { total: number; items: ClosedItem[] } {
+export function closedPage(
+  store: Store,
+  q: ClosedQuery,
+  onUnreadable?: (u: Unreadable) => void,
+): { total: number; items: ClosedItem[] } {
   const where = ["c.closed = 1", "c.outcome != 'Unresolved'"];
   const args: (string | number)[] = [];
   if (q.campaign !== null) (where.push("c.address = ?"), args.push(q.campaign));
@@ -141,19 +147,19 @@ export function closedPage(store: Store, q: ClosedQuery): { total: number; items
         ...{ opens_at: String(r.opens_at), entries_close_at: String(r.entries_close_at) },
         ...{ deadline_at: String(r.deadline_at), review_ends_at: time(r.review_ends_at) },
         ...{ closed_at: time(r.closed_at), closed_slot: String(r.closed_slot ?? 0) },
-        ...cakeItemFields(store, r),
+        ...cakeItemFields(store, r, onUnreadable),
       } as ClosedItem;
     }),
   };
 }
 
 /** The route's answer: `?campaign=` and `?opening=` (which needs a campaign), `limit` and `offset`. */
-export function closedAnswer(store: Store, q: Map<string, string>) {
+export function closedAnswer(store: Store, q: Map<string, string>, onUnreadable?: (u: Unreadable) => void) {
   const campaign = q.has("campaign") ? addressOf(q.get("campaign")!) : null;
   const opening = whole(q.get("opening"), "opening", 1, 1_000_000) ?? null;
   if (opening !== null && campaign === null) throw new Refusal(400, "bad_parameter", "opening needs a campaign");
   const limit = whole(q.get("limit"), "limit", 1, CLOSED_MAX) ?? CLOSED_DEFAULT;
   const offset = whole(q.get("offset"), "offset", 0, 100_000_000) ?? 0;
-  const page = closedPage(store, { campaign, opening, limit, offset });
+  const page = closedPage(store, { campaign, opening, limit, offset }, onUnreadable);
   return { ...freshness(store), total: page.total, offset, limit, items: page.items };
 }

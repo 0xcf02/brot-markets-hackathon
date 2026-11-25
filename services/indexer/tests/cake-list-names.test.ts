@@ -12,32 +12,15 @@
  * Sprint:  49 (lane qs)
  */
 import { describe, expect, test } from "bun:test";
-import { SettleMode, SubjectSource, type RpcTransaction } from "@brot/sdk/read";
+import { SubjectSource } from "@brot/sdk/read";
 import { ClosedCampaignsSchema, OpeningsSchema, WalletEntriesSchema } from "@brot/sdk/schemas";
 
 import { cakeItemFields } from "../src/api/cake-names";
 import { born, C, C0, CAKE, duel, f2, get, indexed, POOL_A, POOL_B, type Born } from "./cake-born";
 import * as K from "./cake-chain";
-import { ADDR, closed, finalized, opened, resolved, SIG, SOL, txOf } from "./fake-chain";
+import { B1, OTHER, won } from "./cake-won";
+import { ADDR, SIG, SOL, txOf } from "./fake-chain";
 import * as V from "./fake-chain-v5";
-
-const [B1, B2] = [ADDR(8), ADDR(9)];
-
-/** A kind 19 opening won by B1 (YES 2 SOL against B2's NO 1 SOL), settled, closed and its Cake released. */
-const won = (first: RpcTransaction) => [
-  first,
-  txOf("b", 11, [V.join(C, 1n, B1, 0, 2n * SOL, [2n * SOL, 0n]), V.join(C, 2n, B2, 1, SOL, [2n * SOL, SOL])]),
-  K.txWith("c", 12, [K.cakeResolved(CAKE, C, 1n, 1), K.resolvedCake(C, 3n, 1)], [CAKE, C]),
-  txOf("e", 13, [finalized(C, 4n, SettleMode.Split)]),
-  txOf("d", 14, [V.entrySettled(C, 5n, B1, 29n * (SOL / 10n), SettleMode.Split)]),
-  txOf("f", 15, [closed(C, 6n)]),
-  K.txWith("g", 16, [K.cakeReleased(CAKE)], [CAKE]),
-];
-/** Another kind's opening, entered by B1 and closed. */
-const OTHER = [
-  txOf("h", 20, [opened(C0), V.join(C0, 1n, B1, 0, SOL, [SOL, 0n])]),
-  txOf("i", 21, [resolved(C0, 2n, 1), finalized(C0, 3n, SettleMode.Refund), closed(C0, 4n)]),
-];
 
 /** The naming part of the Cake route's answer: what a list item's `cake` must equal. */
 const named = (route: Record<string, any>) => ({
@@ -139,6 +122,7 @@ describe("kind 19's names on the list items", () => {
     const store = { db: null } as never;
     const row = { kind: "PriceTouch", metric_account: ADDR(9), address: C0, opening: 1 };
     expect(cakeItemFields(store, row)).toEqual({ house_demo: false, cake: null });
-    expect(() => cakeItemFields(store, { ...row, kind: "CakeAnswer" })).toThrow();
+    // A kind 19 row the file cannot read is unknown, never a throw (Sprint 49's fix round, red team M1).
+    expect(cakeItemFields(store, { ...row, kind: "CakeAnswer" })).toEqual({ house_demo: null, cake: null });
   });
 });

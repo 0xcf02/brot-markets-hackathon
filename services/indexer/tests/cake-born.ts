@@ -33,7 +33,8 @@ export const [C, C0, CAKE] = [ADDR(2), ADDR(4), ADDR(5)];
 export const [POOL_A, POOL_B] = [ADDR(6), ADDR(7)] as Address[];
 const ZERO = "11111111111111111111111111111111" as Address;
 
-export type Born = { tamper?: boolean; flags?: number; kept?: boolean };
+/** `sig` and `slot` name the transaction (a reused address's second opening needs its own). */
+export type Born = { tamper?: boolean; flags?: number; kept?: boolean; sig?: string; slot?: number };
 
 /** The opening of `q`'s Cake: its `CakeCreated` with the true content hash, and the `cake_create` that made it. */
 export function born(q: CakeQuestion, o: Born = {}): RpcTransaction {
@@ -59,7 +60,7 @@ export function born(q: CakeQuestion, o: Born = {}): RpcTransaction {
     }),
     operators: [ZERO, ZERO],
   });
-  const tx = K.txWith("a", 10, [event, K.openedCake(C, CAKE)], [CAKE, C]);
+  const tx = K.txWith(o.sig ?? "a", o.slot ?? 10, [event, K.openedCake(C, CAKE)], [CAKE, C]);
   if (o.kept === false) return tx;
   const instructions = [{ programIdIndex: 1, accounts: [], data: getBase58Decoder().decode(data) }];
   return { ...tx, transaction: { ...tx.transaction, message: { ...tx.transaction.message, instructions } } } as never;

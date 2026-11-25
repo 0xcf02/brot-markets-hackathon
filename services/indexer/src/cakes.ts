@@ -8,9 +8,10 @@
  *          campaign address, so an opening's Cake is the generation in force at its `CampaignOpened`, from the last
  *          `CakeCreated` at or before it up to the next one. A house demonstration (section 7.9) is read from that
  *          `CakeCreated`'s flags, for the Crumbs (project.ts) and a shared win (api/shared-win.ts).
- * Version: 0.3.0 (Sprint 48's fix round: `houseDemoOf`, `null` when the file cannot tell; 0.2.0, the fix round: a
- *          generation only in its opening's slot and for its owner, red team L4; 0.1.0)
- * Sprint:  47 (the Cake and kind 19, lane qs); 48
+ * Version: 0.4.0 (Sprint 49's fix round: `createdRowAt`, one event for a list item; 0.3.0, Sprint 48's fix round:
+ *          `houseDemoOf`, `null` when the file cannot tell; 0.2.0, the fix round: a generation only in its opening's
+ *          slot and for its owner, red team L4; 0.1.0)
+ * Sprint:  47 (the Cake and kind 19, lane qs); 48; 49
  */
 import { ReaderKind } from "@brot/sdk/read";
 
@@ -53,6 +54,21 @@ export function cakeAt(store: Store, cake: string, place: Place, owner: string):
   const created = events[0]?.event;
   if (created?.name !== "CakeCreated" || created.data.owner !== owner || events[0]!.place[0] !== place[0]) return null;
   return { created, events: events.slice(1) };
+}
+
+/**
+ * The stored `CakeCreated` of `cake` in force at `place` (the last one at or before it), not yet decoded, so a list
+ * item decodes that one event and not the whole generation (Sprint 49's fix round, red team M2); null when none.
+ */
+export function createdRowAt(store: Store, cake: string, place: Place): StoredEvent | null {
+  const rows = store.db
+    .query(
+      `SELECT ${STORED_EVENT}, ord FROM events WHERE subject = ? AND name = 'CakeCreated'
+       ORDER BY slot, ord, ix_index, inner_index`,
+    )
+    .all(cake) as (StoredEvent & { ord: number })[];
+  const before = rows.filter((r) => !after([r.slot, r.ord, r.ix_index, r.inner_index], place));
+  return before[before.length - 1] ?? null;
 }
 
 /** The place of an opening's `CampaignOpened`; null when it is not stored. */

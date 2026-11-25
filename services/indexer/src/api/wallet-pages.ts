@@ -9,14 +9,16 @@
  *          Since Sprint 49 (lane qs) each row carries `cake`, what names a kind 19 opening's answers, and `house_demo`
  *          (cake-names.ts): `null` and `false` on every other kind, both `null` when the indexer cannot tell, so "My
  *          entries" and "My wins" name a row and leave a demonstration out without a second request. Only the page's
- *          kind 19 rows are read for them.
- * Version: 0.2.0 (Sprint 49: `cake` and `house_demo`; 0.1.0)
+ *          kind 19 rows are read for them, and a row whose Cake event does not decode says `null` for both (the page
+ *          still answers). The limit 500 keeps the largest page, 500 rows of ten-subject Cakes, near 0.8 MB, under the
+ *          read API's 1,048,576 bytes (tests/cake-wallet-size.test.ts measures it).
+ * Version: 0.2.1 (Sprint 49's fix round: an unreadable Cake nulls its row; 0.2.0, Sprint 49: `cake`, `house_demo`; 0.1.0)
  * Sprint:  08 (indexer, API, relay and points); 49 (lane qs)
  */
 import type { WalletEntry } from "@brot/sdk/schemas";
 
 import type { Store } from "../db/store";
-import { cakeItemFields, type CakeItemFields } from "./cake-names";
+import { cakeItemFields, type CakeItemFields, type Unreadable } from "./cake-names";
 
 export type Cursor = { slot: number; signature: string; ix: number; inner: number };
 export type WalletPage = { limit: number; before: Cursor | null };
@@ -47,7 +49,12 @@ export type WalletItem = WalletEntry & CakeItemFields;
 type Group = { row: Row; first: Cursor; yes: bigint; no: bigint; received: bigint; entries: number; last: number };
 
 /** One page of the wallet's rows, newest first, and the cursor of the page before it. */
-export function walletEntriesPage(store: Store, wallet: string, page: WalletPage) {
+export function walletEntriesPage(
+  store: Store,
+  wallet: string,
+  page: WalletPage,
+  onUnreadable?: (u: Unreadable) => void,
+) {
   const rows = store.db
     .query(
       `SELECT e.campaign, e.opening, e.side, e.amount, e.slot, e.signature, e.ix_index, e.inner_index,
@@ -82,7 +89,7 @@ export function walletEntriesPage(store: Store, wallet: string, page: WalletPage
     ...{ campaign: g.row.campaign, opening: g.row.opening, id: g.row.id, kind: g.row.kind, status: g.row.status },
     ...{ outcome: g.row.outcome, yes: g.yes.toString(), no: g.no.toString(), entries: g.entries },
     ...{ received: g.received.toString(), first_slot: String(g.first.slot), last_slot: String(g.last) },
-    ...cakeItemFields(store, { ...g.row, address: g.row.campaign }),
+    ...cakeItemFields(store, { ...g.row, address: g.row.campaign }, onUnreadable),
   }));
   return { items, next_before: older.length > page.limit ? cursorText(kept[kept.length - 1].first) : null };
 }

@@ -77,7 +77,7 @@ export function cakeAnswer(store: Store, campaign: string, opening: number) {
   const events = generation.events.map((p) => p.event);
   const count = Math.min(c.subjectCount, c.subjects.length);
   const records = recordsOf(events, count);
-  const facts = factsOf(store, generation);
+  const facts = factsOf(store, generation.created);
   const resolved = events.find((e) => e.name === "CakeResolved");
   const seqs = [c.seq, ...events.flatMap((e) => (e.name === "CakeReleased" ? [] : [e.data.seq]))];
   const subjects = c.subjects.slice(0, count).map((s, i) => {
