@@ -7,8 +7,12 @@
  *          fix round), a house opening or a creator in the config's current team (`current_team`); with no config read,
  *          the origin alone; and `creator_is_team_from` says which. Since Sprint 49 (lane qs), `cake`: what names a
  *          kind 19 campaign's answers (cake-names.ts), the indexer's word for that opening; `null` on every other kind
- *          and while the indexer has none, and the site then names the campaign as it did before.
- * Version: 0.3.0 (Sprint 49: `cake`; 0.2.1, 2026-11-13: `settle_mode`; 0.2.0, Sprint 31: the v5 fields; the label from the indexer; 0.1.1, Sprint 23: the label against the team)
+ *          and while the indexer has none, and the site then names the campaign as it did before. The fix round (red
+ *          team L1, coordinator L3 and L4): the address keeps its id when it is reused, so `cake` is served only when
+ *          its `deadline_at` is this campaign's own (the program forces the two equal, `CakeMismatch`), on top of the
+ *          match by address, id and opening time; and `house_demo` (the indexer's flag for that opening: `true`,
+ *          `false`, or `null` when it cannot tell or lags), `false` on every other kind and `null` whenever `cake` is.
+ * Version: 0.4.0 (Sprint 49's fix round: the deadline match, `house_demo`; 0.3.0, Sprint 49: `cake`; 0.2.1, 2026-11-13: `settle_mode`; 0.2.0, Sprint 31: the v5 fields; the label from the indexer; 0.1.1, Sprint 23: the label against the team)
  * Sprint:  08 (indexer and API, hackathon MVP); 23; 31 (the API DTOs); 49 (lane qs)
  *
  * Assumption: these field names are a first draft for Lucas's screens; the D6 names (TP §6) are not fixed yet.
@@ -38,6 +42,8 @@ export type CampaignExtra = {
   team?: readonly string[] | null;
   /** Sprint 49: the indexer's `cake` of this opening (kind 19's names); served only on a kind 19 campaign. */
   cake?: CakeNames | null;
+  /** Sprint 49's fix round: the indexer's `house_demo` of this opening; served only with its `cake`. */
+  houseDemo?: boolean | null;
 };
 
 /** The label and what decided it: the indexer's team at the opening; else the origin or the team now; else the origin. */
@@ -53,6 +59,16 @@ const hex = (bytes: ArrayLike<number>): string => Array.from(bytes, (b) => b.toS
 
 const big = (value: bigint | null | undefined): string | null =>
   value === null || value === undefined ? null : value.toString();
+
+/**
+ * The names a kind 19 campaign serves: the indexer's, only when the Cake's deadline is the campaign's (a reused
+ * address keeps its id, so the key alone cannot tell two openings of it apart), else `null`; and the flag with them.
+ */
+function cakeOf(c: Row["campaign"], extra: CampaignExtra) {
+  if (c.kind !== ReaderKind.CakeAnswer) return { cake: null, house_demo: false };
+  const cake = extra.cake?.deadline_at === big(c.deadlineAt) ? extra.cake : null;
+  return { cake, house_demo: cake === null ? null : (extra.houseDemo ?? null) };
+}
 
 export function toCampaign(row: Row, extra: CampaignExtra = {}) {
   const c = row.campaign;
@@ -87,6 +103,6 @@ export function toCampaign(row: Row, extra: CampaignExtra = {}) {
     settle_mode: c.settleMode === SettleMode.Unset ? null : (SettleMode[c.settleMode] ?? null),
     ...v5Fields(c, extra.sponsors ?? []),
     creator_is_team_from: label.from,
-    cake: c.kind === ReaderKind.CakeAnswer ? (extra.cake ?? null) : null,
+    ...cakeOf(c, extra),
   };
 }

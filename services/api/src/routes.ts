@@ -11,16 +11,18 @@
  *          indexer-proxy.ts, matched before the 404 (the founder's routing answer (a), 2026-10-13). Since Sprint 31 a
  *          campaign carries its v5 fields and the team label the indexer decided at its opening (team-labels.ts; while
  *          it lags, the config's team now). The only wallet route is Sprint 08's `/api/v1/wallets/:address/entries`,
- *          forwarded to the indexer: public chain data, unchanged; no v5 field (no Crumbs, no `usd_micros` sum) is
- *          added to it. Since Sprint 34 a wallet's Crumbs reach its owner only through `POST /api/v1/crumbs/challenge`,
+ *          forwarded to the indexer: public chain data, its fields unchanged; no wallet's own v5 data (no Crumbs, no
+ *          `usd_micros` sum) is added to it, only, since Sprint 49, two facts of each row's campaign (`cake`, `house_demo`),
+ *          the indexer's, forwarded as it sends them. Since Sprint 34 a wallet's Crumbs reach its owner only through `POST /api/v1/crumbs/challenge`,
  *          `/balance` and `/redeem` (and their CORS preflight, `OPTIONS`), forwarded to the ledger by crumbs-proxy.ts
  *          with a salted key of the connection's address, never the address, a cookie or the browser's headers; the
  *          proxy keeps only that key, for its minute's limit, and nothing here logs a wallet, an address or a body.
  *          Since Sprint 38, the keyed API under `/api/v1/keyed` (keyed/routes.ts), matched first and only when given
  *          (API_KEYS_ENABLED=on); off, those paths fall through to the answers below, byte for byte an unknown path's.
  *          Since Sprint 43, a token's picture at `/api/v1/icons/:mint`, forwarded to the icon service (icons-proxy.ts).
- *          Since Sprint 49 a kind 19 campaign carries `cake`, what names its answers (cake-names.ts, campaign-of.ts).
- * Version: 0.9.1 (Sprint 49: `cake`; 0.9.0, Sprint 43: the icons route; 0.8.0, Sprint 38: the keyed API, mounted when
+ *          Since Sprint 49 a kind 19 campaign carries `cake`, what names its answers, and `house_demo` (cake-names.ts,
+ *          campaign-of.ts, dto.ts): the indexer's, checked, and served only for the opening and the deadline that match.
+ * Version: 0.9.2 (Sprint 49: `cake`, then `house_demo`; 0.9.1; 0.9.0, Sprint 43: the icons route; 0.8.0, Sprint 38: the keyed API, mounted when
  *          on; 0.7.1, the Crumbs CORS; 0.7.0, Sprint 34: the Crumbs routes, the peer's address; 0.6.0, Sprint 31: v5)
  * Sprint:  08 (indexer and API, hackathon MVP; the third part); 13; 23; 31; 34; 38; 43; 49
  */
