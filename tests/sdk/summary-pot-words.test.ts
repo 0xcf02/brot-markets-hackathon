@@ -59,7 +59,7 @@ describe("the pot's sentences", () => {
     expect(read).toContain(
       `${R.formatBps(8500)} of the payment becomes the pot's prize and the rest is the opening fee`,
     );
-    expect(read).toContain("Brot's unless a house failure voids the question");
+    expect(read).toContain("Brot's unless a technical failure voids the question");
     expect(read).toContain(`the creator's share is ${R.formatBps(100)} of the entries`);
     // Another tier's terms are not shown as this tier's.
     expect(one(paid, { ...devnet, terms: { ...TERMS, tier: R.Tier.Bakery } }).text).toContain("at the tier's rate");

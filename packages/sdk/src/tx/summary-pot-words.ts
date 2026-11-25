@@ -73,10 +73,10 @@ function questionText(d: Record<string, any>, cluster: Cluster | undefined): str
 /** What a paid opening's price becomes, with the terms the screen read when they are the version the bytes bind. */
 function termsText(version: number, tier: number, t: OpeningTerms | undefined): string {
   const split =
-    "the payment splits into the pot's prize and the opening fee, which is Brot's unless a house failure voids the question";
+    "the payment splits into the pot's prize and the opening fee, which is Brot's unless a technical failure voids the question";
   if (!t || t.version !== version || (t.tier !== undefined && t.tier !== tier))
     return `under creation rules version ${version}: ${split}, at the tier's rate`;
-  return `under creation rules version ${version}: ${formatBps(t.openingPrizeBps)} of the payment becomes the pot's prize and the rest is the opening fee, which is Brot's unless a house failure voids the question; the creator's share is ${formatBps(t.creatorShareBps)} of the entries and Brot's fee ${formatBps(t.feeBps)} of the losing answers, capped by the pot's fee cap`;
+  return `under creation rules version ${version}: ${formatBps(t.openingPrizeBps)} of the payment becomes the pot's prize and the rest is the opening fee, which is Brot's unless a technical failure voids the question; the creator's share is ${formatBps(t.creatorShareBps)} of the entries and Brot's fee ${formatBps(t.feeBps)} of the losing answers, capped by the pot's fee cap`;
 }
 
 function describeOpening(type: B, a: Slots, d: Record<string, any>, ctx: Ctx): PotSaid {
