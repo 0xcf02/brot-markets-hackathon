@@ -10,10 +10,18 @@ import {
   combineCodec,
   getAddressDecoder,
   getAddressEncoder,
+  getBooleanDecoder,
+  getBooleanEncoder,
+  getI32Decoder,
+  getI32Encoder,
+  getI64Decoder,
+  getI64Encoder,
   getStructDecoder,
   getStructEncoder,
   getU64Decoder,
   getU64Encoder,
+  getU8Decoder,
+  getU8Encoder,
   type Address,
   type FixedSizeCodec,
   type FixedSizeDecoder,
@@ -27,6 +35,11 @@ export type PotPrizeAdded = {
   amount: bigint;
   brotPart: bigint;
   usd: bigint;
+  isCreator: boolean;
+  sponsorsTaken: number;
+  price: bigint;
+  exponent: number;
+  publishTime: bigint;
 };
 
 export type PotPrizeAddedArgs = {
@@ -36,6 +49,11 @@ export type PotPrizeAddedArgs = {
   amount: number | bigint;
   brotPart: number | bigint;
   usd: number | bigint;
+  isCreator: boolean;
+  sponsorsTaken: number;
+  price: number | bigint;
+  exponent: number;
+  publishTime: number | bigint;
 };
 
 export function getPotPrizeAddedEncoder(): FixedSizeEncoder<PotPrizeAddedArgs> {
@@ -46,6 +64,11 @@ export function getPotPrizeAddedEncoder(): FixedSizeEncoder<PotPrizeAddedArgs> {
     ["amount", getU64Encoder()],
     ["brotPart", getU64Encoder()],
     ["usd", getU64Encoder()],
+    ["isCreator", getBooleanEncoder()],
+    ["sponsorsTaken", getU8Encoder()],
+    ["price", getI64Encoder()],
+    ["exponent", getI32Encoder()],
+    ["publishTime", getI64Encoder()],
   ]);
 }
 
@@ -57,6 +80,11 @@ export function getPotPrizeAddedDecoder(): FixedSizeDecoder<PotPrizeAdded> {
     ["amount", getU64Decoder()],
     ["brotPart", getU64Decoder()],
     ["usd", getU64Decoder()],
+    ["isCreator", getBooleanDecoder()],
+    ["sponsorsTaken", getU8Decoder()],
+    ["price", getI64Decoder()],
+    ["exponent", getI32Decoder()],
+    ["publishTime", getI64Decoder()],
   ]);
 }
 

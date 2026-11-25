@@ -18,10 +18,16 @@ import {
   getBytesEncoder,
   getI128Decoder,
   getI128Encoder,
+  getI32Decoder,
+  getI32Encoder,
   getI64Decoder,
   getI64Encoder,
   getStructDecoder,
   getStructEncoder,
+  getU16Decoder,
+  getU16Encoder,
+  getU32Decoder,
+  getU32Encoder,
   getU64Decoder,
   getU64Encoder,
   getU8Decoder,
@@ -71,6 +77,22 @@ export type PotOpened = {
   deadlineAt: bigint;
   birthValues: Array<bigint>;
   birthSlot: bigint;
+  questionKey: ReadonlyUint8Array;
+  feeBps: number;
+  feeCapBps: number;
+  creatorShareBps: number;
+  oneSidedFeeBps: number;
+  turboSurchargeBps: number;
+  turboFeeBps: number;
+  sponsorPrizeBps: number;
+  reviewWindowSecs: number;
+  contestStage1Secs: number;
+  contestStage2Secs: number;
+  minEntryLamports: bigint;
+  openingUsd: bigint;
+  openingPrice: bigint;
+  openingPriceExponent: number;
+  openingPricePublishTime: bigint;
 };
 
 export type PotOpenedArgs = {
@@ -93,6 +115,22 @@ export type PotOpenedArgs = {
   deadlineAt: number | bigint;
   birthValues: Array<number | bigint>;
   birthSlot: number | bigint;
+  questionKey: ReadonlyUint8Array;
+  feeBps: number;
+  feeCapBps: number;
+  creatorShareBps: number;
+  oneSidedFeeBps: number;
+  turboSurchargeBps: number;
+  turboFeeBps: number;
+  sponsorPrizeBps: number;
+  reviewWindowSecs: number;
+  contestStage1Secs: number;
+  contestStage2Secs: number;
+  minEntryLamports: number | bigint;
+  openingUsd: number | bigint;
+  openingPrice: number | bigint;
+  openingPriceExponent: number;
+  openingPricePublishTime: number | bigint;
 };
 
 export function getPotOpenedEncoder(): FixedSizeEncoder<PotOpenedArgs> {
@@ -116,6 +154,22 @@ export function getPotOpenedEncoder(): FixedSizeEncoder<PotOpenedArgs> {
     ["deadlineAt", getI64Encoder()],
     ["birthValues", getArrayEncoder(getI128Encoder(), { size: 10 })],
     ["birthSlot", getU64Encoder()],
+    ["questionKey", fixEncoderSize(getBytesEncoder(), 32)],
+    ["feeBps", getU16Encoder()],
+    ["feeCapBps", getU16Encoder()],
+    ["creatorShareBps", getU16Encoder()],
+    ["oneSidedFeeBps", getU16Encoder()],
+    ["turboSurchargeBps", getU16Encoder()],
+    ["turboFeeBps", getU16Encoder()],
+    ["sponsorPrizeBps", getU16Encoder()],
+    ["reviewWindowSecs", getU32Encoder()],
+    ["contestStage1Secs", getU32Encoder()],
+    ["contestStage2Secs", getU32Encoder()],
+    ["minEntryLamports", getU64Encoder()],
+    ["openingUsd", getU64Encoder()],
+    ["openingPrice", getI64Encoder()],
+    ["openingPriceExponent", getI32Encoder()],
+    ["openingPricePublishTime", getI64Encoder()],
   ]);
 }
 
@@ -140,6 +194,22 @@ export function getPotOpenedDecoder(): FixedSizeDecoder<PotOpened> {
     ["deadlineAt", getI64Decoder()],
     ["birthValues", getArrayDecoder(getI128Decoder(), { size: 10 })],
     ["birthSlot", getU64Decoder()],
+    ["questionKey", fixDecoderSize(getBytesDecoder(), 32)],
+    ["feeBps", getU16Decoder()],
+    ["feeCapBps", getU16Decoder()],
+    ["creatorShareBps", getU16Decoder()],
+    ["oneSidedFeeBps", getU16Decoder()],
+    ["turboSurchargeBps", getU16Decoder()],
+    ["turboFeeBps", getU16Decoder()],
+    ["sponsorPrizeBps", getU16Decoder()],
+    ["reviewWindowSecs", getU32Decoder()],
+    ["contestStage1Secs", getU32Decoder()],
+    ["contestStage2Secs", getU32Decoder()],
+    ["minEntryLamports", getU64Decoder()],
+    ["openingUsd", getU64Decoder()],
+    ["openingPrice", getI64Decoder()],
+    ["openingPriceExponent", getI32Decoder()],
+    ["openingPricePublishTime", getI64Decoder()],
   ]);
 }
 

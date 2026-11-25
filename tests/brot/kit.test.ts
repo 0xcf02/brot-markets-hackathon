@@ -89,15 +89,15 @@ describe("test kit", () => {
       // Sprint 44: the question expansion's (programs/brot-markets/tests/layout_questions.rs).
       CakeCreated: 664,
       CakeReleased: 72,
-      PotOpened: 351,
-      PotJoined: 142,
-      PotPrizeAdded: 96,
+      PotOpened: 445,
+      PotJoined: 159,
+      PotPrizeAdded: 118,
       CakeRecorded: 447,
       CakeResolved: 139,
       PotConfirmed: 72,
       PotVoided: 105,
       PotContestOpened: 81,
-      PotReread: 50,
+      PotReread: 59,
       PotContestDecided: 106,
       PotTallied: 396,
       PotFinalized: 115,
@@ -106,7 +106,7 @@ describe("test kit", () => {
       PotCreatorShareSettled: 80,
       PotPrizeSettled: 121,
       PotClosed: 96,
-      PotCancelled: 72,
+      PotCancelled: 75,
       LedgerRulesSet: 192,
     });
     expect(offsetOf(S.CAMPAIGN, "id")).toBe(16);

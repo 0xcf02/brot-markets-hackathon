@@ -10,6 +10,8 @@ import {
   combineCodec,
   getAddressDecoder,
   getAddressEncoder,
+  getBooleanDecoder,
+  getBooleanEncoder,
   getI128Decoder,
   getI128Encoder,
   getI64Decoder,
@@ -42,6 +44,9 @@ export type PotJoined = {
   pricePublishTime: bigint;
   joinedAt: bigint;
   entryTotal: bigint;
+  isFirst: boolean;
+  answerPool: bigint;
+  joinedSlot: bigint;
 };
 
 export type PotJoinedArgs = {
@@ -58,6 +63,9 @@ export type PotJoinedArgs = {
   pricePublishTime: number | bigint;
   joinedAt: number | bigint;
   entryTotal: number | bigint;
+  isFirst: boolean;
+  answerPool: number | bigint;
+  joinedSlot: number | bigint;
 };
 
 export function getPotJoinedEncoder(): FixedSizeEncoder<PotJoinedArgs> {
@@ -75,6 +83,9 @@ export function getPotJoinedEncoder(): FixedSizeEncoder<PotJoinedArgs> {
     ["pricePublishTime", getI64Encoder()],
     ["joinedAt", getI64Encoder()],
     ["entryTotal", getU64Encoder()],
+    ["isFirst", getBooleanEncoder()],
+    ["answerPool", getU64Encoder()],
+    ["joinedSlot", getU64Encoder()],
   ]);
 }
 
@@ -93,6 +104,9 @@ export function getPotJoinedDecoder(): FixedSizeDecoder<PotJoined> {
     ["pricePublishTime", getI64Decoder()],
     ["joinedAt", getI64Decoder()],
     ["entryTotal", getU64Decoder()],
+    ["isFirst", getBooleanDecoder()],
+    ["answerPool", getU64Decoder()],
+    ["joinedSlot", getU64Decoder()],
   ]);
 }
 
