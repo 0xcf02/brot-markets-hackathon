@@ -2,10 +2,11 @@
  * Purpose: the question expansion's events, 45 to 65 (QUESTION-FORMATS-SPEC 1.0.2 section 9), as layouts in the
  *          field order of events/cake.rs, events/pot.rs, events/pot_settle.rs and events/ledger.rs. ./events.ts
  *          spreads them into `EVENTS`; tests/brot/idl.test.ts holds each to its IDL type.
- * Version: 0.1.0
+ * Version: 0.2.0 (the settlement events, 57 to 63, in ./events-questions-settle.ts; 0.1.0)
  * Sprint:  44 (the question expansion's scaffold: nothing emits them yet)
  */
 import type { Layout } from "./layouts";
+import { EVENTS_SETTLEMENT } from "./events-questions-settle";
 import { RULE_HASH } from "./structs-questions";
 
 const head: Layout = [
@@ -26,6 +27,7 @@ const BRIEF: Layout = [
 const PER_ANSWER = (name: string) => [name, { array: "u64", len: 8 }] as const;
 
 export const EVENTS_QUESTIONS: Record<string, { discriminator: number; layout: Layout }> = {
+  ...EVENTS_SETTLEMENT,
   CakeCreated: {
     discriminator: 45,
     layout: [
@@ -156,48 +158,6 @@ export const EVENTS_QUESTIONS: Record<string, { discriminator: number; layout: L
   PotContestDecided: {
     discriminator: 56,
     layout: [...head, ["signer", "pubkey"], ["decision", "u8"], ["void_reason", "u8"], ["note_hash", { bytes: 32 }]],
-  },
-  PotTallied: {
-    discriminator: 57,
-    layout: [
-      ...head,
-      ["entry", "pubkey"],
-      ["joins_read", "u32"],
-      ["entries_tallied", "u32"],
-      ...["late", "late_turbo", "weighted", "weighted_turbo"].map(PER_ANSWER),
-      ["pass", "u32"],
-      ["radius", "i128"],
-      ...u64s(["stake_within", "stake_inside", "turbo_within", "weighted_within", "weighted_turbo_within"]),
-    ],
-  },
-  PotFinalized: {
-    discriminator: 58,
-    layout: [
-      ...head,
-      ...["settle_mode", "winners", "void_reason"].map((name) => [name, "u8"] as const),
-      ...u64s(["early_right", "early_wrong", "weighted_right", "fee", "share", "distributable"]),
-      ...u64s(["turbo_fee", "turbo_distributable", "prize_lamports"]),
-    ],
-  },
-  PotEntrySettled: {
-    discriminator: 59,
-    layout: [...head, ["baker", "pubkey"], ["answer", "u8"], ...u64s(["paid", "turbo_paid"]), ["net", "i128"]],
-  },
-  PotFeeCollected: { discriminator: 60, layout: [...head, ...u64s(["fee", "turbo_fee"])] },
-  PotCreatorShareSettled: { discriminator: 61, layout: [...head, ["creator", "pubkey"], ["share", "u64"]] },
-  PotPrizeSettled: {
-    discriminator: 62,
-    layout: [
-      ...head,
-      ["recipient", "pubkey"],
-      ["sponsor", "pubkey"],
-      ...u64s(["amount", "brot_part"]),
-      ["returned", "bool"],
-    ],
-  },
-  PotClosed: {
-    discriminator: 63,
-    layout: [...head, ["payer", "pubkey"], ...u64s(["pot_rent", "cake_rent", "dust"])],
   },
   PotCancelled: {
     discriminator: 64,
