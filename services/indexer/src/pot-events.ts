@@ -12,6 +12,9 @@
  */
 import type { BrotEvent, DecodedEvent } from "@brot/sdk/read";
 
+/** The program's own events a pot shares with the campaigns: a held payout (`PayoutReserved`, pot-reserved.ts). */
+export const POT_SHARED = ["PayoutReserved"] as const;
+
 export const POT_EVENTS = [
   ...["PotOpened", "PotJoined", "PotPrizeAdded", "PotConfirmed", "PotVoided", "PotContestOpened", "PotReread"],
   ...["PotContestDecided", "PotTallied", "PotFinalized", "PotEntrySettled", "PotFeeCollected"],
@@ -23,11 +26,17 @@ export type PotOpenedEvent = Extract<DecodedEvent, { name: "PotOpened" }>;
 export const isPotEvent = (event: BrotEvent): boolean => (POT_EVENTS as readonly string[]).includes(event.name);
 
 /**
- * The pot an event belongs to: its `pot`, or the `owner` of a `CakeRecorded` or `CakeResolved` of a pot's Cake (the
- * Cake address is in `potCakes`); null for any other event.
+ * The pot an event belongs to: its `pot`, the `owner` of a `CakeRecorded` or `CakeResolved` of a pot's Cake (the
+ * Cake address is in `potCakes`), or the `campaign` of a `PayoutReserved` that names a pot (in `reserved`); null
+ * for any other event.
  */
-export function potOf(event: BrotEvent, potCakes: ReadonlySet<string> = new Set()): string | null {
+export function potOf(
+  event: BrotEvent,
+  potCakes: ReadonlySet<string> = new Set(),
+  reserved: ReadonlySet<string> = new Set(),
+): string | null {
   if (isPotEvent(event)) return (event.data as { pot: string }).pot;
+  if (event.name === "PayoutReserved") return reserved.has(event.data.campaign) ? event.data.campaign : null;
   const cakes = event.name === "CakeRecorded" || event.name === "CakeResolved";
   return cakes && potCakes.has(event.data.cake) ? event.data.owner : null;
 }

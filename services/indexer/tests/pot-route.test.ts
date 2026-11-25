@@ -11,7 +11,7 @@
  * Sprint:  50 (lane qs)
  */
 import { describe, expect, test } from "bun:test";
-import { DEVNET_FEEDS, Format, SubjectSource, type PotAsk } from "@brot/sdk/read";
+import { DEVNET_FEEDS, Format, PotSettleMode, SubjectSource, type PotAsk } from "@brot/sdk/read";
 
 import { gapIn } from "../src/gaps";
 import { get, indexed } from "./cake-born";
@@ -75,6 +75,26 @@ describe("a pot's route", () => {
     expect(win.pot).toMatchObject({ pot: P.POT, house_demo: false });
     // B's settlements paid nothing: no win.
     expect((await get(store, `/api/v1/pot-wins/${SIG("j")}.0.1`)).error.code).toBe("not_found");
+  });
+
+  test("a net is the result of the wallet's own money, never the event's: a voucher's principal is not its money", async () => {
+    // A: 1 SOL from a voucher on answer 0 and 0.5 SOL of its own on answer 3, both lose. The program's `net` counts the
+    // voucher's principal as A's money today (-1 SOL on answer 0); the route says what A lost of its own.
+    const txs = [P.opening(P.askF4, CAKE)];
+    const land = (letter: string, slot: number, ...events: Parameters<typeof P.landed>[2]) =>
+      txs.push(P.landed(letter, slot, events, [P.POT, CAKE]));
+    land("b", 11, P.joined(1n, T.A, 0, 1_000_000_000n, { flags: 4, index: 0 }));
+    land("c", 12, P.joined(2n, T.A, 3, 500_000_000n, { flags: 0, index: 1 }));
+    land("d", 40, P.resolvedCake(CAKE, 3n, 0b10));
+    land("e", 41, P.finalized(4n, PotSettleMode.Split, 0b10));
+    land("f", 42, P.entrySettled(5n, T.A, 0, 0n, 1_000_000_000n));
+    land("g", 43, P.entrySettled(6n, T.A, 3, 0n, 500_000_000n));
+    const row = (await get(await indexed(txs), `/api/v1/wallets/${T.A}/pot-entries`)).items[0];
+    expect([row.put_in, row.received, row.net]).toEqual(["500000000", "0", "-500000000"]);
+    expect(row.answers.map((x: { answer: number; net: string }) => [x.answer, x.net])).toEqual([
+      [0, "0"],
+      [3, "-500000000"],
+    ]);
   });
 
   test("the gap check covers the pot and its Cake as one, and a missing event is a gap", async () => {

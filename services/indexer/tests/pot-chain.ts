@@ -23,16 +23,46 @@ import {
   type PotAsk,
   type RpcTransaction,
 } from "@brot/sdk/read";
-import { potQuestionArgs } from "@brot/sdk/tx";
 
 import {
   getHousePotOpenInstructionDataEncoder,
   getPotOpenInstructionDataEncoder,
 } from "../../../packages/sdk/src/idl/generated/instructions";
+import { Direction, type PotQuestionArgs } from "../../../packages/sdk/src/idl/generated/types";
 import * as K from "./cake-chain";
 import { ADDR, type FakeEvent } from "./fake-chain";
 
 const { OPENS } = K;
+const POT_VALUES = 8; // the values a pot's compact content holds (`PotContent`, 153 bytes)
+
+/**
+ * `PotQuestion` as an opening's arguments, written here by hand: the indexer's tests never import the SDK's builders
+ * (`read-services-import-read-only`), and the bytes of a real opening are the oracle of the question's names.
+ */
+function potQuestionArgs(ask: PotAsk): PotQuestionArgs {
+  return {
+    format: ask.format,
+    subjectCount: ask.subjects.length,
+    answerCount: ask.answerCount,
+    content: {
+      deadlineAt: ask.deadlineAt,
+      epochStart: ask.epochStart ?? 0n,
+      epochEnd: ask.epochEnd ?? 0n,
+      orderDesc: ask.orderDesc ?? false,
+      values: [...(ask.values ?? []), ...Array<bigint>(POT_VALUES).fill(0n)].slice(0, POT_VALUES),
+    },
+    subjects: Array.from({ length: 10 }, (_, i) => {
+      const subject = ask.subjects[i];
+      return {
+        source: subject?.source ?? SubjectSource.PythPrice,
+        field: subject?.field ?? 0,
+        group: subject?.group ?? 0,
+        direction: subject?.direction ?? Direction.Above,
+        feedIndex: subject?.feedIndex ?? 0,
+      };
+    }),
+  };
+}
 export const [POT, OPENER, BAKER_A, BAKER_B, SPONSOR] = [ADDR(2), ADDR(3), ADDR(4), ADDR(5), ADDR(6)];
 export const CLOSE = OPENS + 500_000n;
 export const DEADLINE = OPENS + 600_000n;

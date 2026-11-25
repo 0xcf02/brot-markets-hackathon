@@ -52,6 +52,19 @@ const firstOf = (e: EntryRow): Cursor => ({
 });
 
 /** One page of the wallet's pot rows, newest first, and the cursor of the page before it. */
+/**
+ * An answer's net result: what reached the wallet less its own money, never the event's `net` (the program counts a
+ * voucher's principal as the baker's own in it today, which is not its money). `null` until the entry is settled.
+ */
+const ownNet = (e: EntryRow): string | null =>
+  e.settled === 1
+    ? (
+        BigInt(e.paid ?? "0") +
+        BigInt(e.turbo_paid ?? "0") -
+        (BigInt(e.amount) - BigInt(e.voucher) + BigInt(e.turbo))
+      ).toString()
+    : null;
+
 export function walletPotsPage(store: Store, wallet: string, page: WalletPage) {
   if (!hasPots(store.db)) return { items: [] as PotWalletRow[], next_before: null };
   const entries = store.db.query("SELECT * FROM pot_entries WHERE baker = ?").all(wallet) as EntryRow[];
@@ -79,7 +92,7 @@ export function walletPotsPage(store: Store, wallet: string, page: WalletPage) {
       ...{ void_reason: s.void_reason, winners: s.winners, house_demo: s.house_demo, currency: s.currency },
       answers: ordered.map((e) => ({
         ...{ answer: e.answer, amount: e.amount, turbo: e.turbo, joins: e.joins },
-        ...{ paid: e.paid, turbo_paid: e.turbo_paid, net: e.net },
+        ...{ paid: e.paid, turbo_paid: e.turbo_paid, net: ownNet(e) },
       })),
       ...{
         put_in: putIn.toString(),

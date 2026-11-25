@@ -41,6 +41,7 @@ import { jsonOf, rawOf } from "./codec";
 import { forgetSignature, recordSkipped } from "./db/skipped";
 import type { Store } from "./db/store";
 import { potOpenOf } from "./pot-content";
+import { adoptReserved, reservedPots } from "./pot-reserved";
 import { projectAddress } from "./project";
 import { projectSubject, subjectOf, type Subject } from "./project-records";
 import { tokenRows, type TokenRows } from "./token-moves";
@@ -151,13 +152,15 @@ export function signatureWriter(store: Store, cluster: Cluster = "devnet", netFr
     }
     const tokens = await tokenRows(tx, events);
     const potCakes = await potCakesOf(events);
+    const reserved = reservedPots(store.db, events);
     const touched = new Set<string>();
     const subjects = new Map<string, Subject>();
     store.tx(() => {
       forgetSignature(store.db, p.signature);
       recordSkipped(store.db, p, unknown);
       for (const e of events) {
-        const [campaign, seq, subject] = [eventCampaign(e), eventSeq(e), subjectOf(e, potCakes)];
+        const [seq, subject] = [eventSeq(e), subjectOf(e, potCakes, reserved)];
+        const campaign = subject?.kind === "pot" ? null : eventCampaign(e); // a pot's held payout names it as `campaign`
         const [ix, inner] = [Number(e.key.ixIndex), Number(e.key.innerIndex)];
         insertEvent.run({
           ...{ signature: p.signature, ix, inner, slot: Number(e.slot), ord: p.ord, name: e.name, campaign },
@@ -165,6 +168,7 @@ export function signatureWriter(store: Store, cluster: Cluster = "devnet", netFr
           ...{ subject: subject?.key ?? null, data: jsonOf(e.data), raw: rawOf(tx, ix, inner) },
         } as never);
         if (campaign !== null) touched.add(campaign);
+        if (e.name === "PotOpened") adoptReserved(store.db, e.data.pot);
         // Sprint 47: a Cake's birth may make its campaign's opening a house demonstration (its Crumbs, project.ts).
         if (e.name === "CakeCreated") touched.add(e.data.owner);
         // Sprint 48: and its creating instruction is kept for the Cake route's content (cake-content.ts).

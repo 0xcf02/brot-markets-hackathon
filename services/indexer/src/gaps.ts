@@ -16,7 +16,7 @@
  */
 import type { Store } from "./db/store";
 import { isFrozen, skippedSeqs } from "./db/skipped";
-import { POT_EVENTS } from "./pot-events";
+import { POT_EVENTS, POT_SHARED } from "./pot-events";
 
 type Row = { opening: number; seq: number; name: string; slot: number; ord: number };
 const before = (a: { slot: number; ord: number }, b: { slot: number; ord: number }) =>
@@ -44,7 +44,7 @@ function cakeHole(store: Store, cake: string): boolean {
   return holed();
 }
 
-const POT_NAMES = [...POT_EVENTS, "CakeRecorded", "CakeResolved"].map((n) => `'${n}'`).join(", ");
+const POT_NAMES = [...POT_EVENTS, ...POT_SHARED, "CakeRecorded", "CakeResolved"].map((n) => `'${n}'`).join(", ");
 
 /**
  * Whether a pot address's stored events (`subject` the pot: its own and its Cake's, which share its `seq`) miss a

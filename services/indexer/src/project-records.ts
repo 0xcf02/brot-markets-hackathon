@@ -28,8 +28,12 @@ export type Subject = { kind: "credits" | "voucher" | "cake" | "pot"; key: strin
  * and its Cake's `CakeRecorded` and `CakeResolved` (`potCakes`: the Cake addresses the writer found to be a pot's,
  * `["pot_cake", owner]`), belong to the pot: one record, one gap check (pot-events.ts).
  */
-export function subjectOf(event: BrotEvent, potCakes: ReadonlySet<string> = new Set()): Subject | null {
-  const pot = potOf(event, potCakes);
+export function subjectOf(
+  event: BrotEvent,
+  potCakes: ReadonlySet<string> = new Set(),
+  reserved: ReadonlySet<string> = new Set(),
+): Subject | null {
+  const pot = potOf(event, potCakes, reserved);
   if (pot !== null) return { kind: "pot", key: pot };
   switch (event.name) {
     case "CreditsSet":
