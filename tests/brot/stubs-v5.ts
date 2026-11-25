@@ -7,7 +7,7 @@
  *          `:s` signer; the two event slots follow) and argument layout, and a builder that fills every slot and
  *          argument for a test. The program refuses each with `InstructionNotBuilt` until its sprint. Generated
  *          with the Rust stubs from one table.
- * Version: 0.1.0 (Sprint 44: the question expansion's 26 stubs, 53 to 77 and 79, with layouts for arguments; 0.0.7,
+ * Version: 0.1.1 (Sprint 49: `BUILT_49`, the pot's eleven, out of `STUBS`; 0.1.0, Sprint 44: the question expansion's 26 stubs, 53 to 77 and 79, with layouts for arguments; 0.0.7,
  *          Sprint 30: 45 to 49 built, none left; 0.0.6, Sprint 26: instructions 38 and 39 built, out of the table, ./instructions-26.ts; 0.0.5, Sprint 27:
  *          40 to 43, ./instructions-27.ts; 0.0.4, Sprint 25: 33 to 36; 0.0.3, Sprint 24: the cancel)
  * Sprint:  23 (the scaffold after gate G0); 24; 25; 26; 27
@@ -91,8 +91,22 @@ export const SCAFFOLD: readonly Stub[] = TABLE.map(([name, discriminator, slots,
 
 /** Sprint 47 built the Cake's four of kind 19 (`cake_create`, `cake_release`, `cake_record`, `cake_resolve`). */
 export const BUILT_47: readonly string[] = ["CakeCreate", "CakeRelease", "CakeRecord", "CakeResolve"];
+/** Sprint 49 built the pot's opening, joins, prize, review, contest and cancel (55 to 59, 63 to 67 and 77). */
+export const BUILT_49: readonly string[] = [
+  "PotOpen",
+  "HousePotOpen",
+  "PotJoin",
+  "PotVoucherJoin",
+  "PotAddPrize",
+  "TeamPotConfirm",
+  "TeamPotVoid",
+  "TeamPotOpenContest",
+  "PotReread",
+  "AdminPotDecide",
+  "PotCreatorCancel",
+];
 /** The stubs the program still refuses with `InstructionNotBuilt`; `SCAFFOLD` keeps the layouts of every one. */
-export const STUBS: readonly Stub[] = SCAFFOLD.filter((s) => !BUILT_47.includes(s.name));
+export const STUBS: readonly Stub[] = SCAFFOLD.filter((s) => !BUILT_47.includes(s.name) && !BUILT_49.includes(s.name));
 
 /** Where a test's builder points each named slot: the signer, and the accounts its fixtures derive from it. */
 export async function stubAddresses(who: Address, campaignId = 7n): Promise<Record<string, Address>> {
