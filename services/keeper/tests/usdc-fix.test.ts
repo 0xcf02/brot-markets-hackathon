@@ -4,7 +4,8 @@
  *          own route (its limit of 500 enforced), each row checked against its derivation; a refusal of the escrow
  *          slots known by its code, refused or failed on the cluster; a reserve becoming usable is no flip; who a creator
  *          share pays now (the co-creator's part its own); the co-creator's part planned and the close waiting for it;
- *          a landed reserve is no progress. No cluster: the indexer is its own handler on 127.0.0.1:4264.
+ *          a landed reserve is no progress. No cluster: the indexer is its own handler on 127.0.0.1 at a port the system
+ *          gives (port 0, Sprint 49's fix round), and the refused case reads a port that was just freed.
  * Version: 0.1.0
  * Sprint:  37 (lane s37a, the fix round)
  */
@@ -64,18 +65,20 @@ describe("the indexer's owed escrows", () => {
     insert.run("forged", SOURCE, nth(total), MINT, nth(total + 1), total, total); // not the derived escrow
     const server = Bun.serve({
       hostname: "127.0.0.1",
-      port: 4264,
+      port: 0,
       fetch: (request) => handle(store, request, { corsOrigin: "*" }),
     });
+    const base = `http://127.0.0.1:${server.port}`;
     try {
       const state = createUsdcState();
-      expect(await seedFromIndexer(state, "http://127.0.0.1:4264")).toBe(total);
+      expect(await seedFromIndexer(state, base)).toBe(total);
       expect(state.escrows.has(nth(total + 1))).toBe(false);
     } finally {
       server.stop(true);
     }
+    // The server just stopped: nothing listens at its port now, so the read fails as an unreachable indexer does.
     const logged: string[] = [];
-    expect(await seedFromIndexer(createUsdcState(), "http://127.0.0.1:4265", (e) => void logged.push(e))).toBe(0);
+    expect(await seedFromIndexer(createUsdcState(), base, (e) => void logged.push(e))).toBe(0);
     expect(logged).toEqual(["escrows-indexer-failed"]);
   });
 });

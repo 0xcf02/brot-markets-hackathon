@@ -32,7 +32,7 @@ describe("the ledger's API keys", () => {
       now: () => NOW,
     });
     const url = new URL(`http://127.0.0.1${KEYS_PANEL_PREFIX}list?as=${w.team.address}`);
-    expect((await off(new Request(url), url)).status).toBe(404);
+    expect((await off(new Request(url.href), url)).status).toBe(404);
     expect((await w.call(`list?as=${w.team.address}`, undefined, "x".repeat(40))).status).toBe(401);
   });
 

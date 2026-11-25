@@ -4,8 +4,8 @@
  *          entry, the recent entries newest first, a wallet's sums and what reached it, the freshness a pending
  *          signature holds back, and every refusal (an unknown parameter, a bad address or number, an unknown campaign
  *          or opening, a write) as a JSON error that is never cached.
- * Version: 0.1.0
- * Sprint:  08 (indexer, API, relay and points), slice 2
+ * Version: 0.1.1 (Sprint 49: a wallet's row carries `cake` and `house_demo`; 0.1.0)
+ * Sprint:  08 (indexer, API, relay and points), slice 2; 49 (lane qs)
  */
 import { afterAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -150,9 +150,13 @@ describe("the indexer's read routes", () => {
     expect(w.items).toEqual([
       expect.objectContaining({ id: "42", yes: "3000000000", no: "0", entries: 1, received: "3891000000" }),
     ]);
-    // The only wallet route, unchanged since Sprint 08: no Crumbs, no USD value or sum, no v5 flag.
+    // The only wallet route: no Crumbs, no USD value or sum, none of a wallet's own v5 data. Sprint 08's fields and,
+    // since Sprint 49, two facts of the campaign, not of the wallet: kind 19's names and its house-demonstration flag
+    // (`null` and `false` on this kind).
     const sprint08 = ["campaign", "opening", "id", "kind", "status", "outcome", "yes", "no", "entries", "received"];
-    expect(Object.keys(raw.items[0]!).sort()).toEqual([...sprint08, "first_slot", "last_slot"].sort());
+    const sprint49 = ["cake", "house_demo"];
+    expect(Object.keys(raw.items[0]!).sort()).toEqual([...sprint08, "first_slot", "last_slot", ...sprint49].sort());
+    expect([raw.items[0]!.cake, raw.items[0]!.house_demo]).toEqual([null, false]);
     expect(WalletEntriesSchema.parse(await body(`/api/v1/wallets/${NOBODY}/entries`)).items).toEqual([]);
   });
 

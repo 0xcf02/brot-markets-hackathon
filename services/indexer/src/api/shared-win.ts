@@ -10,12 +10,15 @@
  *          settlement of a house demonstration (QUESTION-FORMATS-SPEC 1.0.3 section 7.9, "no My wins") is a 404 too.
  *          Since Sprint 48 its `campaign`, a closed-campaigns item (closed.ts), carries `house_demo` too: `false`, or
  *          `null` when the indexer cannot tell (no `CakeCreated` found), since a known demonstration's settlement is a
- *          404 (Sprint 48's fix rounds, diff audit I1 and lane qw's red team M1).
- * Version: 0.1.2 (Sprint 48: `campaign.house_demo`, named; 0.1.1, Sprint 47: no house demonstration)
- * Sprint:  outside the roadmap (the Victory Screen's link preview, 2026-11-16); 47 (lane qs); 48
+ *          404 (Sprint 48's fix rounds, diff audit I1 and lane qw's red team M1). Since Sprint 49 its `campaign` carries
+ *          `cake` too, the names of a kind 19 opening's answers (cake-names.ts; `null` on every other kind and when the
+ *          indexer cannot tell), so the card names the question without a second request.
+ * Version: 0.1.3 (Sprint 49: `campaign.cake`; 0.1.2, Sprint 48: `campaign.house_demo`, named; 0.1.1, Sprint 47)
+ * Sprint:  outside the roadmap (the Victory Screen's link preview, 2026-11-16); 47 (lane qs); 48; 49
  */
 import { isHouseDemoOpening } from "../cakes";
 import type { Store } from "../db/store";
+import type { Unreadable } from "./cake-names";
 import { closedPage } from "./closed";
 import { freshness } from "./queries";
 import { Refusal } from "./refusal";
@@ -41,7 +44,7 @@ export function winKeyOf(text: string): { signature: string; ix: number; inner: 
 
 const notFound = () => new Refusal(404, "not_found", "No shared win at this key");
 
-export function sharedWinAnswer(store: Store, text: string) {
+export function sharedWinAnswer(store: Store, text: string, onUnreadable?: (u: Unreadable) => void) {
   const key = winKeyOf(text);
   const settled = store.db
     .query(
@@ -64,10 +67,11 @@ export function sharedWinAnswer(store: Store, text: string) {
   const back = { amount: BigInt(settled.paid), turbo: BigInt(settled.turbo_amount) };
   const entered = put.yes + put.no + put.turbo;
   if (entered === 0n || back.amount + back.turbo <= entered) throw notFound();
-  const [campaign] = closedPage(store, {
-    ...{ campaign: settled.campaign, opening: settled.opening },
-    ...{ limit: 1, offset: 0 },
-  }).items;
+  const [campaign] = closedPage(
+    store,
+    { ...{ campaign: settled.campaign, opening: settled.opening }, ...{ limit: 1, offset: 0 } },
+    onUnreadable,
+  ).items;
   if (!campaign) throw notFound();
   return {
     ...freshness(store),

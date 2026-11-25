@@ -1,6 +1,7 @@
 /**
  * Purpose: the Crumbs routes under abuse (Sprint 32's review; crumbs/routes.ts, crumbs/challenges.ts, server.ts), no
- *          cluster, served on 127.0.0.1:4243 (the lane's test port): one client past its limit is refused while another
+ *          cluster, served on 127.0.0.1 at a port the system gives (port 0, Sprint 49's fix round; no two runs collide):
+ *          one client past its limit is refused while another
  *          is still answered, so no single client spends a route for everyone; neither garbage nor throwaway keys from
  *          many clients spend the owners' shared budget, which only verified wallets with Crumbs spend (the second and
  *          third reviews); the limiter checks without counting, forgets each key after its own window and puts new keys
@@ -22,7 +23,6 @@ import { createLedgerHandler, serveLedger } from "../src/server";
 import { openDomain } from "../src/store";
 import { Chain, configWith, DAY, FEB, SOL, USD } from "./statement-kit";
 
-const URL_OF = (path: string) => `http://127.0.0.1:4243${path}`;
 const b58 = getBase58Decoder();
 const owner = await generateKeyPairSigner();
 const chain = new Chain();
@@ -44,8 +44,9 @@ const ledger = createLedgerHandler({
   recorder: () => null,
   adminToken: null,
 });
-const server = serveLedger(ledger, { hostname: "127.0.0.1", port: 4243 }, routes);
+const server = serveLedger(ledger, { hostname: "127.0.0.1", port: 0 }, routes);
 afterAll(() => server.stop(true));
+const URL_OF = (path: string) => `http://127.0.0.1:${server.port}${path}`;
 
 const post = async (path: string, body: string | ReadableStream<Uint8Array>, client: string) => {
   const headers = { "content-type": "application/json", "x-brot-client": client };
