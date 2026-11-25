@@ -8,7 +8,7 @@
  * Version: 0.1.1 (Sprint 48: the second read's test moved to second-read-cake.test.ts); Sprint: 47 (lane qs); 48
  */
 import { describe, expect, test } from "bun:test";
-import { CakeState, SubjectSource, type Cake } from "@brot/sdk/read";
+import { CakeState, Format, SubjectSource, type Cake } from "@brot/sdk/read";
 
 import { createCakeMemory, LONG_RETRY_MS, RETRY_FIRST_MS, SCAN_EVERY_MS, TASK_BUDGET } from "../src/cake-memory";
 import { UPDATE_WAIT_SLOTS, updateDue } from "../src/cake-pool";
@@ -31,13 +31,22 @@ const subject = (source: number, n: number) => ({
   feedId: feed(n),
 });
 
-function cake(o: Partial<{ sources: number[]; recorded: number; stale: number; exp: number; state: CakeState }> = {}) {
+type CakeOver = Partial<{
+  sources: number[];
+  recorded: number;
+  stale: number;
+  exp: number;
+  state: CakeState;
+  format: Format;
+}>;
+function cake(o: CakeOver = {}) {
   const sources = o.sources ?? [SubjectSource.PythPrice, SubjectSource.PythPrice];
   const reserved = new Uint8Array(107);
   new DataView(reserved.buffer).setUint32(0, o.stale ?? 0, true);
   new DataView(reserved.buffer).setUint32(4, o.exp ?? 0, true);
   return {
     state: o.state ?? CakeState.Open,
+    format: o.format ?? Format.OverUnder,
     subjectCount: sources.length,
     subjects: sources.map((s, i) => subject(s, i + 1)),
     recorded: o.recorded ?? 0,
@@ -70,15 +79,61 @@ describe("a Cake's missing records and its decision", () => {
     expect(poolEpochs(cake())).toBeNull();
   });
 
-  test("a source the keeper does not record (a pot's counter, Clock or curve) is never due, and waits for the 30-day limit", () => {
-    const c = cake({ sources: [SubjectSource.PythPrice, SubjectSource.Clock, SubjectSource.DbcGraduation] });
-    // The price is due at its moment; the Clock's and the curve's records are lane qp's `what` 2 to 4, never the keeper's.
-    expect(windows(c, O)).toEqual(["due", "later", "later", "later", "later", "later"]);
-    expect(windows(c, 0n, 10n).slice(2)).toEqual(["later", "later", "later", "later"]);
-    expect(windows(c, 0n, 99n).slice(2)).toEqual(["later", "later", "later", "later"]);
+  test("a source the keeper does not record (a pot's counter or curve) is never due, and waits for the 30-day limit", () => {
+    const c = cake({ sources: [SubjectSource.PythPrice, SubjectSource.DbcGraduation] });
+    // The price is due at its moment; the curve's records are lane qp's `what` 2 to 4, never the keeper's.
+    expect(windows(c, O)).toEqual(["due", "later", "later", "later"]);
+    expect(windows(c, 0n, 10n).slice(2)).toEqual(["later", "later"]);
+    expect(windows(c, 0n, 99n).slice(2)).toEqual(["later", "later"]);
     const priced = cake({ sources: c.subjects.map((x) => x.source), recorded: bit(0, 0) | bit(0, 1) });
     expect(cakeDecidable(priced, D + 10n, 99n)).toBe(false);
     expect(cakeDecidable(priced, D + 2_592_001n, 0n)).toBe(true);
+  });
+
+  test("F5 on a price is a level: no baseline is missing, the measure is due at the deadline and never waits for one", () => {
+    const c = cake({ sources: [SubjectSource.PythPrice], format: Format.Ranges });
+    expect(missingRecords(c, D - 1n, 0n).map((m) => [m.what, m.window])).toEqual([[1, "later"]]);
+    expect(missingRecords(c, D, 0n).map((m) => [m.what, m.window, m.at])).toEqual([[1, "due", D]]);
+    expect(missingRecords(c, D + BigInt(G) + 1n, 0n).map((m) => m.window)).toEqual(["lapsed"]);
+    // The same one-price Cake of another format still has its baseline, and its measure waits for it.
+    expect(windows(cake({ sources: [SubjectSource.PythPrice] }), D, 0n)).toEqual(["lapsed", "later"]);
+    expect(cakeDecidable(c, D + 10n, 0n)).toBe(false);
+    expect(
+      cakeDecidable(
+        cake({ ...{ sources: [SubjectSource.PythPrice], format: Format.Ranges }, recorded: bit(0, 1) }),
+        D + 10n,
+        0n,
+      ),
+    ).toBe(true);
+    expect(cakeDecidable(c, D + BigInt(G) + 1n, 0n)).toBe(true);
+  });
+
+  test("the Clock: the baseline due in E, the measure in E + 1, each lapsing when its epoch is over", () => {
+    const c = cake({ sources: [SubjectSource.Clock], format: Format.Ranges }); // epochs 10 and 12 in this helper
+    const rows = (epoch: bigint) => missingRecords(c, 0n, epoch).map((m) => [m.what, m.window, m.epoch, m.pool]);
+    expect(rows(9n)).toEqual([
+      [0, "later", 10n, undefined],
+      [1, "later", 12n, undefined],
+    ]);
+    expect(rows(10n)).toEqual([
+      [0, "due", 10n, undefined],
+      [1, "later", 12n, undefined],
+    ]);
+    expect(rows(12n)).toEqual([
+      [0, "lapsed", 10n, undefined],
+      [1, "due", 12n, undefined],
+    ]);
+    expect(rows(13n).map((r) => r[1])).toEqual(["lapsed", "lapsed"]);
+    expect(cakeDecidable(c, 0n, 10n)).toBe(false); // the baseline is due, not lapsed
+    expect(cakeDecidable(c, 0n, 12n)).toBe(true); // a baseline nobody recorded: the program voids it as a missed window
+    expect(
+      cakeDecidable(
+        cake({ ...{ sources: [SubjectSource.Clock], format: Format.Ranges }, recorded: bit(0, 0) }),
+        0n,
+        12n,
+      ),
+    ).toBe(false);
+    expect(poolEpochs(c)).toBeNull(); // no pool to update
   });
 
   test("cake_resolve decides on the backstop, a mark, a lapsed record or every record made; never while open", () => {

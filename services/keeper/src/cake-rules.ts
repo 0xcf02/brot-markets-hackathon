@@ -6,10 +6,11 @@
  *          proof, a changed exponent: `state/cake/access.rs`), and whether `cake_resolve` would decide now
  *          (`instructions/cakes/outcome.rs`'s `judge`, without its money: the backstop, a mark, a lapsed record, or
  *          every record made). The keeper's duties (cake-duty.ts) act only on what these say.
- * Version: 0.1.1 (Sprint 50: a source the keeper does not record is never due)
+ * Version: 0.2.0 (Sprint 50, pass 2: a level price has no baseline and the Clock is recorded in its epochs; 0.1.1: a
+ *          source the keeper does not record is never due)
  * Sprint:  47 (lane qs: the Cake and kind 19); 50
  */
-import { CakeState, DEVNET_FEEDS, QUESTION_CONSTANTS, SubjectSource, type Cake } from "@brot/sdk/read";
+import { CakeState, DEVNET_FEEDS, Format, QUESTION_CONSTANTS, SubjectSource, type Cake } from "@brot/sdk/read";
 
 /** A record's kind, as `cake_record`'s `what`: the baseline (0) or the measure (1). */
 export type What = 0 | 1;
@@ -23,6 +24,7 @@ export const CAKE_KIND = 19;
 export const bit = (subject: number, what: What): number => 2 ** (2 * subject + what);
 
 export const isPriceSource = (source: number) => source === SubjectSource.PythPrice;
+export const isClockSource = (source: number) => source === SubjectSource.Clock;
 export const isPoolSource = (source: number) =>
   source === SubjectSource.StakePoolYield || source === SubjectSource.StakePoolSize;
 
@@ -62,10 +64,13 @@ export function missingRecords(cake: Cake, now: bigint, epoch: bigint): Missing[
     const subject = cake.subjects[i]!;
     for (const what of [BASELINE, MEASURE] as const) {
       if (has(cake.recorded, bit(i, what))) continue;
+      // F5 on a price is a level: no baseline is recorded (the program refuses one), only the measure at the deadline.
+      const level = isPriceSource(subject.source) && cake.format === Format.Ranges;
+      if (what === BASELINE && level) continue;
       if (isPriceSource(subject.source)) {
         const at = what === BASELINE ? cake.content.opensAt : cake.content.deadlineAt;
         const lastAt = at + BigInt(cake.priceGraceSecs);
-        const baselineMissing = what === MEASURE && !has(cake.recorded, bit(i, BASELINE));
+        const baselineMissing = what === MEASURE && !level && !has(cake.recorded, bit(i, BASELINE));
         const window: Window = now > lastAt ? "lapsed" : now < at || baselineMissing ? "later" : "due";
         out.push({
           subject: i,
@@ -76,14 +81,16 @@ export function missingRecords(cake: Cake, now: bigint, epoch: bigint): Missing[
           lastAt,
           feedId: subject.feedId as Uint8Array,
         });
-      } else if (!isPoolSource(subject.source)) {
-        // Sprint 50: a pot's Cake may read a counter, the Clock or a curve (its records `what` 2 to 4, lane qp's): the keeper
-        // records prices and stake pools only, so such a record is never due and the Cake waits for its 30-day limit.
+      } else if (!isPoolSource(subject.source) && !isClockSource(subject.source)) {
+        // Sprint 50: a pot's Cake may read a counter or a curve (its records `what` 2 to 4, lane qp's): the keeper records
+        // prices, stake pools and the Clock only, so such a record is never due and the Cake waits for its 30-day limit.
         out.push({ subject: i, what, source: subject.source, window: "later" });
       } else {
+        // A pool's value, or the Clock (F5, spec 6.5): the baseline in epoch E, the measure in E + 1, each inside its epoch.
         const e = what === BASELINE ? cake.content.epochStart : cake.content.epochEnd;
         const window: Window = epoch > e ? "lapsed" : epoch < e ? "later" : "due";
-        out.push({ subject: i, what, source: subject.source, window, epoch: e, pool: subject.account });
+        const pool = isPoolSource(subject.source) ? { pool: subject.account } : {};
+        out.push({ subject: i, what, source: subject.source, window, epoch: e, ...pool });
       }
     }
   }
