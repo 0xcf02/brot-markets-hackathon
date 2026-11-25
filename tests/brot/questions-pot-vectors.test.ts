@@ -13,7 +13,13 @@
 import { readFileSync } from "node:fs";
 
 import { describe, expect, test } from "bun:test";
-import { generateKeyPairSigner, getAddressEncoder, getProgramDerivedAddress, lamports, type Address } from "@solana/kit";
+import {
+  generateKeyPairSigner,
+  getAddressEncoder,
+  getProgramDerivedAddress,
+  lamports,
+  type Address,
+} from "@solana/kit";
 
 import { encode } from "./layouts";
 import * as P from "./program";
@@ -33,7 +39,15 @@ import {
 import { expectOk, now, rentFor, send } from "./setup";
 import { POT, POT_ENTRY } from "./structs-questions";
 
-type Join = { wallet: number; answer: number; t: bigint; amount: bigint; turbo: bigint; voucher: boolean; late: boolean };
+type Join = {
+  wallet: number;
+  answer: number;
+  t: bigint;
+  amount: bigint;
+  turbo: bigint;
+  voucher: boolean;
+  late: boolean;
+};
 
 /** The plateau curve in basis points, written here from the specification and not from the program. */
 function weightAt(period: bigint, t: bigint): bigint {
@@ -42,7 +56,8 @@ function weightAt(period: bigint, t: bigint): bigint {
   const w = 500n + (9_500n * (period - t)) / (period - knee);
   return w < 1n ? 1n : w;
 }
-const weighted = (amount: bigint, w: bigint) => (amount === 0n ? 0n : ((amount * w) / 10_000n < 1n ? 1n : (amount * w) / 10_000n));
+const weighted = (amount: bigint, w: bigint) =>
+  amount === 0n ? 0n : (amount * w) / 10_000n < 1n ? 1n : (amount * w) / 10_000n;
 
 function parse(line: string) {
   const [, inputs, outputs] = line.split(",") as [string, string, string];
@@ -52,7 +67,15 @@ function parse(line: string) {
     .filter(Boolean)
     .map((j) => {
       const [wallet, answer, t, amount, turbo, voucher, late] = j.split(":") as string[];
-      return { wallet: Number(wallet), answer: Number(answer), t: BigInt(t!), amount: BigInt(amount!), turbo: BigInt(turbo!), voucher: voucher === "1", late: late === "1" };
+      return {
+        wallet: Number(wallet),
+        answer: Number(answer),
+        t: BigInt(t!),
+        amount: BigInt(amount!),
+        turbo: BigInt(turbo!),
+        voucher: voucher === "1",
+        late: late === "1",
+      };
     });
   const o = outputs.split(";");
   const entries = (o[14] ?? "")
@@ -74,7 +97,9 @@ function parse(line: string) {
 
 const wallets: Address[] = [];
 const modes = ["Split", "OneSided", "NobodyRight", "Refund"];
-const all = readFileSync("tests/vectors/pot-vectors.csv", "utf8").split("\n").filter((l) => l.startsWith("pot,"));
+const all = readFileSync("tests/vectors/pot-vectors.csv", "utf8")
+  .split("\n")
+  .filter((l) => l.startsWith("pot,"));
 const rows = all.filter((l, i) => !l.includes(",ERR:") && (!l.startsWith("pot,random") || i % 15 === 0));
 
 /** A row whose money no account can hold (the host rows that probe u64's edge) is for the host tests. */
@@ -103,7 +128,10 @@ async function replay(line: string) {
     entries.get(key)!.joins.push(j);
   }
   const books = Object.fromEntries(
-    ["pool", "late", "turbo", "late_turbo", "voucher", "late_voucher", "weighted", "weighted_turbo"].map((c) => [c, Array(8).fill(0n)]),
+    ["pool", "late", "turbo", "late_turbo", "voucher", "late_voucher", "weighted", "weighted_turbo"].map((c) => [
+      c,
+      Array(8).fill(0n),
+    ]),
   ) as Record<string, bigint[]>;
   let booked = prize! + openingFee! + sponsorPart!;
   const written: { key: string; address: Address; wallet: number; answer: number; amount: bigint }[] = [];
@@ -133,35 +161,96 @@ async function replay(line: string) {
       ],
     });
     const data = encode(POT_ENTRY, {
-      tag: 16, version: 1, bump, answer: e.answer, pot: at.pot, baker: baker(e.wallet), ...f, guess: 0n,
-      join_count: e.joins.length, joins_tallied: e.joins.length, pass: 0, flags: e.joins.some((j) => j.voucher) ? 2 : 0,
+      tag: 16,
+      version: 1,
+      bump,
+      answer: e.answer,
+      pot: at.pot,
+      baker: baker(e.wallet),
+      ...f,
+      guess: 0n,
+      join_count: e.joins.length,
+      joins_tallied: e.joins.length,
+      pass: 0,
+      flags: e.joins.some((j) => j.voucher) ? 2 : 0,
       _reserved: new Uint8Array(31),
     });
-    w.client.svm.setAccount({ address, data, executable: false, lamports: lamports(rentFor(w, 192)), programAddress: P.PROGRAM_ID, space: 192n });
+    w.client.svm.setAccount({
+      address,
+      data,
+      executable: false,
+      lamports: lamports(rentFor(w, 192)),
+      programAddress: P.PROGRAM_ID,
+      space: 192n,
+    });
     written.push({ key, address, wallet: e.wallet, answer: e.answer, amount: f.amount });
   }
   const sponsor = (await generateKeyPairSigner()).address;
   const voidReason = row.verdict === "VoidHouse" ? 1 : row.verdict === "VoidOutside" ? 2 : 0;
   const pot = readPot(w, at.pot);
   patchAccount(w, at.pot, POT, {
-    status: P.Status.InReview, answer_count: row.answers, void_reason: voidReason, final_at: now(w.client),
-    books, prize_lamports: prize, opening_fee: openingFee, opening_brot_part: openingFee,
+    status: P.Status.InReview,
+    answer_count: row.answers,
+    void_reason: voidReason,
+    final_at: now(w.client),
+    books,
+    prize_lamports: prize,
+    opening_fee: openingFee,
+    opening_brot_part: openingFee,
     sponsors: [{ sponsor, amount: sponsorPart, brot_part: 0n }, ...pot.sponsors.slice(1)],
-    fee_bps: Number(feeBps), fee_cap_bps: Number(capBps), one_sided_fee_bps: Number(oneSidedBps),
-    creator_share_bps: Number(shareBps), turbo_fee_bps: Number(turboFeeBps),
-    entry_count: written.length, join_count: row.joins.length, joins_tallied: row.joins.length,
+    fee_bps: Number(feeBps),
+    fee_cap_bps: Number(capBps),
+    one_sided_fee_bps: Number(oneSidedBps),
+    creator_share_bps: Number(shareBps),
+    turbo_fee_bps: Number(turboFeeBps),
+    entry_count: written.length,
+    join_count: row.joins.length,
+    joins_tallied: row.joins.length,
     first_baker: row.joins[0] ? baker(row.joins[0].wallet) : pot.first_baker,
     snapshot: { ...pot.snapshot, booked_in: booked },
   });
   patchCake(w, at.cake, { state: 1, winners: Number(winners) });
-  w.client.svm.setAccount({ address: at.vault, data: new Uint8Array(), executable: false, lamports: lamports(booked + rentFor(w, 0)), programAddress: P.PROGRAM_ID, space: 0n });
+  w.client.svm.setAccount({
+    address: at.vault,
+    data: new Uint8Array(),
+    executable: false,
+    lamports: lamports(booked + rentFor(w, 0)),
+    programAddress: P.PROGRAM_ID,
+    space: 0n,
+  });
 
   expectOk(await send(w, [await potFinalizeIx(at)]));
   const done = readPot(w, at.pot);
   const s = done.snapshot;
-  const [fee, share, distributable, tfee, tdist] = [s.fee, s.share, s.distributable, s.turbo_fee, s.turbo_distributable];
-  expect([modes[done.settle_mode], s.early_right, s.early_wrong, s.weighted_right, fee, share, done.share_from_fee, distributable, tfee, tdist]).toEqual([
-    row.mode, row.snap[0], row.snap[1], row.snap[2], row.snap[4], row.snap[5], row.snap[6], row.snap[8], row.snap[11], row.snap[12],
+  const [fee, share, distributable, tfee, tdist] = [
+    s.fee,
+    s.share,
+    s.distributable,
+    s.turbo_fee,
+    s.turbo_distributable,
+  ];
+  expect([
+    modes[done.settle_mode],
+    s.early_right,
+    s.early_wrong,
+    s.weighted_right,
+    fee,
+    share,
+    done.share_from_fee,
+    distributable,
+    tfee,
+    tdist,
+  ]).toEqual([
+    row.mode,
+    row.snap[0],
+    row.snap[1],
+    row.snap[2],
+    row.snap[4],
+    row.snap[5],
+    row.snap[6],
+    row.snap[8],
+    row.snap[11],
+    row.snap[12],
   ]);
   for (const e of written) {
     const sent = expectOk(await send(w, [await settleEntryIx(w, at, baker(e.wallet), e.answer)]));
@@ -187,7 +276,8 @@ describe("pot vectors", () => {
       try {
         replayed += (await replay(line)) ? 1 : 0;
       } catch (error) {
-        console.error((error as Error).stack); throw new Error(`row ${line.slice(0, 80)}: ${(error as Error).message}`);
+        console.error((error as Error).stack);
+        throw new Error(`row ${line.slice(0, 80)}: ${(error as Error).message}`);
       }
     }
     console.log(`pot vectors: ${replayed} of ${rows.length} rows replayed through the binary`);
