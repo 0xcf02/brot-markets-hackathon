@@ -70,25 +70,42 @@ export function questionOf(a: PotAsk) {
   };
 }
 
+/** The formats of the pot's family by their numbers (the Rust `Format`); `Format` of the Cake kit stops at F4. */
+export const PotFormat = { MultipleChoice: 2, Ranges: 3, Race: 4, When: 5, HowMany: 6, Ranking: 7, Guess: 8 } as const;
+/** The pot formats measured from a baseline: their opening enters the hash (section 4.1). */
+const FROM_BASELINE: number[] = [PotFormat.MultipleChoice, PotFormat.HowMany, PotFormat.Ranking];
+
+/** The compact content's `values` as the canonical content holds them: targets for a race, a guess's three, bounds. */
+function valuesOf(format: number, v: bigint[] = []) {
+  const at = (i: number) => v[i] ?? 0n;
+  if (format === PotFormat.Race) return { targets: [0, 1, 2, 3].map(at) };
+  if (format === PotFormat.Guess) return { guess_min: at(0), guess_max: at(1), guess_step: at(2) };
+  return { bounds: [0, 1, 2, 3, 4, 5, 6].map(at), threshold: at(7) };
+}
+
 /**
- * The kit's oracle of the pot's content hash: the head, `opens_at` on the 300 s grid (F4 is measured from a
- * baseline), the deadline, the canonical content's rest, ten stored subjects.
+ * The kit's oracle of the pot's content hash: the head, `opens_at` on the 300 s grid for a format measured from a
+ * baseline (F4, F10, F11) and zero for a level format, the deadline, the canonical content's rest, ten stored
+ * subjects.
  */
 export function potHashOf(a: PotAsk, at: bigint): Uint8Array {
   const feeds = a.feeds ?? CHOICE;
+  const format = a.format ?? Format.MultipleChoice;
   const opensAt = at - (((at % 60n) + 60n) % 60n);
   const content = encode(CAKE_CONTENT, {
     opens_at: opensAt,
     deadline_at: a.deadlineAt,
+    epoch_start: a.epochStart ?? 0n,
     currency: a.usdc ? 1 : 0,
     order_desc: a.orderDesc ?? 0,
+    ...valuesOf(format, a.values),
   });
   const head = new Uint8Array(16);
   const view = new DataView(head.buffer);
-  view.setBigInt64(0, onGrid(opensAt), true);
+  view.setBigInt64(0, FROM_BASELINE.includes(format) ? onGrid(opensAt) : 0n, true);
   view.setBigInt64(8, a.deadlineAt, true);
   const hash = createHash("sha256")
-    .update(Uint8Array.of(a.format ?? Format.MultipleChoice, feeds.length, a.answerCount ?? feeds.length))
+    .update(Uint8Array.of(format, feeds.length, a.answerCount ?? feeds.length))
     .update(head)
     .update(content.subarray(16));
   for (let i = 0; i < 10; i++) {
