@@ -158,7 +158,13 @@ export const POT: Layout = [
   ["opening_price_publish_time", "i64"],
   // Sprint 49's fix round: the creator's own prize, which takes none of the three places.
   ...u64s(["creator_prize_lamports", "creator_prize_brot"]),
-  ["_reserved", { bytes: 175 }],
+  // Sprint 50: the settlement's marks and sums, out of the reserve.
+  ...["winners", "fee_collected", "prize_settled", "creator_share_settled", "prizes_settled", "backstop"].map(
+    (name) => [name, "u8"] as const,
+  ),
+  ["spare", { bytes: 2 }],
+  ...u64s(["share_from_fee", "voucher_to_fee", "one_sided_fees"]),
+  ["_reserved", { bytes: 143 }],
 ];
 
 export const POT_ENTRY: Layout = [

@@ -158,6 +158,16 @@ export type Pot = {
   openingPricePublishTime: bigint;
   creatorPrizeLamports: bigint;
   creatorPrizeBrot: bigint;
+  winners: number;
+  feeCollected: number;
+  prizeSettled: number;
+  creatorShareSettled: number;
+  prizesSettled: number;
+  backstop: number;
+  spare: ReadonlyUint8Array;
+  shareFromFee: bigint;
+  voucherToFee: bigint;
+  oneSidedFees: bigint;
   reserved: ReadonlyUint8Array;
 };
 
@@ -225,6 +235,16 @@ export type PotArgs = {
   openingPricePublishTime: number | bigint;
   creatorPrizeLamports: number | bigint;
   creatorPrizeBrot: number | bigint;
+  winners: number;
+  feeCollected: number;
+  prizeSettled: number;
+  creatorShareSettled: number;
+  prizesSettled: number;
+  backstop: number;
+  spare: ReadonlyUint8Array;
+  shareFromFee: number | bigint;
+  voucherToFee: number | bigint;
+  oneSidedFees: number | bigint;
   reserved: ReadonlyUint8Array;
 };
 
@@ -294,7 +314,17 @@ export function getPotEncoder(): FixedSizeEncoder<PotArgs> {
     ["openingPricePublishTime", getI64Encoder()],
     ["creatorPrizeLamports", getU64Encoder()],
     ["creatorPrizeBrot", getU64Encoder()],
-    ["reserved", fixEncoderSize(getBytesEncoder(), 175)],
+    ["winners", getU8Encoder()],
+    ["feeCollected", getU8Encoder()],
+    ["prizeSettled", getU8Encoder()],
+    ["creatorShareSettled", getU8Encoder()],
+    ["prizesSettled", getU8Encoder()],
+    ["backstop", getU8Encoder()],
+    ["spare", fixEncoderSize(getBytesEncoder(), 2)],
+    ["shareFromFee", getU64Encoder()],
+    ["voucherToFee", getU64Encoder()],
+    ["oneSidedFees", getU64Encoder()],
+    ["reserved", fixEncoderSize(getBytesEncoder(), 143)],
   ]);
 }
 
@@ -364,7 +394,17 @@ export function getPotDecoder(): FixedSizeDecoder<Pot> {
     ["openingPricePublishTime", getI64Decoder()],
     ["creatorPrizeLamports", getU64Decoder()],
     ["creatorPrizeBrot", getU64Decoder()],
-    ["reserved", fixDecoderSize(getBytesDecoder(), 175)],
+    ["winners", getU8Decoder()],
+    ["feeCollected", getU8Decoder()],
+    ["prizeSettled", getU8Decoder()],
+    ["creatorShareSettled", getU8Decoder()],
+    ["prizesSettled", getU8Decoder()],
+    ["backstop", getU8Decoder()],
+    ["spare", fixDecoderSize(getBytesDecoder(), 2)],
+    ["shareFromFee", getU64Decoder()],
+    ["voucherToFee", getU64Decoder()],
+    ["oneSidedFees", getU64Decoder()],
+    ["reserved", fixDecoderSize(getBytesDecoder(), 143)],
   ]);
 }
 
