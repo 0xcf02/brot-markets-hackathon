@@ -53,7 +53,7 @@ export const ClosedCampaignSchema = z.object({
    * false on every other kind; null when the indexer cannot tell (its `CakeCreated` not placed). Absent from an
    * indexer older than Sprint 48.
    */
-  house_demo: z.boolean().nullable().optional(),
+  house_demo: z.boolean().nullable().optional().catch(null),
   /**
    * Sprint 49 (lane qs): what names a kind 19 opening's answers (./indexer-cake.ts `CakeItemSchema`); null on every
    * other kind, when the indexer cannot tell, and for a `cake` this schema does not know (one odd item never fails

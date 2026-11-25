@@ -239,8 +239,11 @@ describe("a closed kind 19 card's label (Sprint 49)", () => {
     epochs: null,
   };
   test("by its format when the item carries a `cake`; \"A two-answer question\" without; another kind as before", () => {
-    const of = (more: object) => kindLabel(closedCard({ ...ISLAND_FIRST, kind: "CakeAnswer", ...more }, NOW));
+    // A `cake` names its item only when the two share a deadline (red team L6): the card's own is the cake's here.
+    const of = (more: object) =>
+      kindLabel(closedCard({ ...ISLAND_FIRST, kind: "CakeAnswer", deadline_at: duel.deadline_at, ...more }, NOW));
     expect(of({ cake: duel })).toBe("Head to head");
+    expect(of({ cake: duel, deadline_at: "1764604801" })).toBe("A two-answer question");
     expect(of({ cake: { ...duel, format: "OverUnder" } })).toBe("Above or below");
     expect([of({}), of({ cake: null })]).toEqual(["A two-answer question", "A two-answer question"]);
     const island = closedCard(ISLAND_FIRST, NOW);

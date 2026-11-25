@@ -43,10 +43,12 @@ describe("a pot's public state", () => {
       state: "Closed",
       closedBecause: "locked",
     });
-    const cake = (state: R.CakeState) => ({ cake: { state } });
+    const cake = (state: R.CakeState, infoAt = 0n) => ({ cake: { state, infoAt } });
     expect(R.potPublicState(pot({}), at(10n), cake(R.CakeState.Open)).state).toBe("Open");
     expect(R.potPublicState(pot({}), at(10n), cake(R.CakeState.Resolved)).closedBecause).toBe("locked");
     expect(R.potPublicState(pot({}), at(10n), cake(R.CakeState.Void)).closedBecause).toBe("locked");
+    // The program's lock is also an event recorded on a Cake still open (`info_at` set): every join is `PotLocked`.
+    expect(R.potPublicState(pot({}), at(10n), cake(R.CakeState.Open, 5n)).closedBecause).toBe("locked");
     // The clock comes first: a locked pot past its entry close says the entries closed.
     expect(R.potPublicState(pot({}), at(1_000n), { locked: true }).closedBecause).toBe("entriesClosed");
   });
@@ -91,13 +93,17 @@ describe("a pot's public state", () => {
     expect(R.potPublicState(stage2, at(300_000n)).contestLapsed).toBe(true);
   });
 
-  test("an act of the review or the contest makes the question final: Paid or Void by the void reason, not settled", () => {
+  test("an act of the review or the contest makes the question Final, never Paid: nothing is paid before a settlement", () => {
     // `final_at` is written by a confirmation, a team void, a matching re-read and the admin's decision; the status stays.
     const done = (status: R.Status, voidReason: R.VoidReason) =>
       R.potPublicState(pot({ status, voidReason, finalAt: 4_000n }), at(4_001n));
-    expect(done(R.Status.InReview, R.VoidReason.None)).toMatchObject({ state: "Paid", final: true, settled: false });
-    expect(done(R.Status.InReview, R.VoidReason.TeamHouseFailure)).toMatchObject({ state: "Void", final: true });
-    expect(done(R.Status.Contested, R.VoidReason.None)).toMatchObject({ state: "Paid", final: true, settled: false });
+    expect(done(R.Status.InReview, R.VoidReason.None)).toMatchObject({ state: "Final", final: true, settled: false });
+    expect(done(R.Status.InReview, R.VoidReason.TeamHouseFailure)).toMatchObject({
+      ...{ state: "Final", final: true, voidReason: R.VoidReason.TeamHouseFailure },
+    });
+    expect(done(R.Status.Contested, R.VoidReason.None)).toMatchObject({ state: "Final", final: true, settled: false });
+    for (const status of [R.Status.InReview, R.Status.Contested])
+      expect(done(status, R.VoidReason.None).state).not.toBe("Paid");
     // A window nobody acted in lapses and stays in review; so does a pot not final.
     expect(R.potPublicState(pot({ status: R.Status.InReview }), at(9_000n))).toMatchObject({
       state: "InReview",

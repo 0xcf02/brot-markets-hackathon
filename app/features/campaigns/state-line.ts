@@ -31,8 +31,8 @@ export const CARD_STATE = {
  * Sprint 47: a kind 19 card never says YES or NO. Sprint 49: it names its answers from the API's `cake` when the
  * item carries one, and neutrally otherwise.
  */
-const resultWord = (outcome: string, kind?: string, cake?: Campaign["cake"]) => {
-  const named = kind === undefined ? null : itemCakeOf({ kind, cake })?.names;
+const resultWord = (outcome: string, kind?: string, cake?: Campaign["cake"], deadline_at?: string | null) => {
+  const named = kind === undefined ? null : itemCakeOf({ kind, cake, deadline_at })?.names;
   const names = kind === "CakeAnswer" ? (named ?? CAKE_COPY.neutral) : { yes: "YES", no: "NO" };
   return outcome === "Yes" ? names.yes : outcome === "No" ? names.no : "voided";
 };
@@ -70,14 +70,14 @@ export function stateLine(
     case "closed":
       return CARD_STATE.closed(at(c.deadline_at));
     case "in_review":
-      return CARD_STATE.review(resultWord(c.outcome, c.kind, c.cake), at(c.review_ends_at));
+      return CARD_STATE.review(resultWord(c.outcome, c.kind, c.cake, c.deadline_at), at(c.review_ends_at));
     case "contested":
       return CARD_STATE.contested;
     case "final":
     case "paid":
-      return CARD_STATE.paid(resultWord(c.outcome, c.kind, c.cake), c.status === "Settling");
+      return CARD_STATE.paid(resultWord(c.outcome, c.kind, c.cake, c.deadline_at), c.status === "Settling");
     case "refunded":
-      return CARD_STATE.refunded(resultWord(c.outcome, c.kind, c.cake), c.settle_mode === "Refund", c.status === "Settling");
+      return CARD_STATE.refunded(resultWord(c.outcome, c.kind, c.cake, c.deadline_at), c.settle_mode === "Refund", c.status === "Settling");
     case "void":
       return CARD_STATE.void(c.status === "Settling");
   }

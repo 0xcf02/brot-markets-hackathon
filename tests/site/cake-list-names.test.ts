@@ -63,11 +63,27 @@ const LINE: CakeNames = {
 /** The content not rebuilt: the event's own fields only. */
 const BARE: CakeNames = { ...DUEL, subjects: DUEL.subjects.map((s) => ({ ...s, group: null })), order_desc: null };
 
+// An item's `cake` names it only when the two share a deadline (red team L6): the fixture's is the cake's own.
 const closed = (more: Partial<ClosedCampaign>): ClosedCampaign =>
-  ClosedCampaignSchema.parse({ ...ISLAND_FIRST, kind: "CakeAnswer", outcome: "Yes", state: "paid", ...more });
+  ClosedCampaignSchema.parse({
+    ...{ ...ISLAND_FIRST, kind: "CakeAnswer", outcome: "Yes", state: "paid" },
+    ...(more.cake && typeof more.cake === "object" && "deadline_at" in more.cake
+      ? { deadline_at: more.cake.deadline_at }
+      : {}),
+    ...more,
+  });
 const shell = { campaign: ISLAND_FIRST.campaign, state: "closedAccount", sentence: null, title: "x" } as unknown as Row;
 
 describe("kind 19 on the list surfaces", () => {
+  test("a `cake` of another deadline is another opening's and names nothing (red team L6)", () => {
+    const same = closed({ cake: DUEL });
+    expect(itemCakeOf(same)?.names).not.toBeNull();
+    expect(itemCakeOf({ ...same, deadline_at: "1764604801" })).toBeNull();
+    expect(itemCakeOf({ kind: "CakeAnswer", cake: DUEL })?.names).not.toBeNull();
+    expect(closedQuestionOf({ ...same, deadline_at: "1764604801" })).toBe("A two-answer question?");
+    expect(closedWinCampaignOf({ ...same, deadline_at: "1764604801" }).answers).toBeUndefined();
+  });
+
   test("the schemas take `cake` on each list item, null, absent, and from an older indexer", () => {
     expect(CakeNamesSchema.parse(DUEL)).toEqual(DUEL);
     expect(closed({ cake: DUEL }).cake).toEqual(DUEL);

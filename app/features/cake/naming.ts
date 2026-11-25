@@ -8,7 +8,7 @@
  *          below"). `null` whenever a field it needs is null or absent (an older indexer, content not rebuilt): the
  *          surface then keeps the neutral pair and "A two-answer question". Pure: no React, so the server's card and
  *          the list models import it (moved out of ./route-names.ts, which keeps the closed page's hook).
- * Version: 0.1.0 (Sprint 49: `itemCakeOf`, a list item's names; the pure half of route-names.ts 0.2.0)
+ * Version: 0.2.0 (the fix round: a `cake` is used only when its deadline is the item's; 0.1.0, Sprint 49: `itemCakeOf`)
  * Sprint:  48 (lane qw); 49
  */
 import { bytesToHex, feedLabel, feedSymbol, formatSol, formatUtc, hexToBytes, SITE_WORDS } from "@brot/sdk/read";
@@ -89,5 +89,12 @@ export const closedCakeOf = (route: CakeNaming): NamedCake => ({
  * on another kind and when the item carries none (an older indexer, or one that cannot tell), and the surface keeps
  * today's neutral pair and "A two-answer question".
  */
-export const itemCakeOf = (item: { kind: string; cake?: CakeNames | null }): NamedCake | null =>
-  item.kind === "CakeAnswer" && item.cake ? closedCakeOf(item.cake) : null;
+export const itemCakeOf = (item: {
+  kind: string;
+  cake?: CakeNames | null;
+  /** The item's own deadline, where it has one: a `cake` of another deadline is another opening's, never used (red team L6). */
+  deadline_at?: string | null;
+}): NamedCake | null =>
+  item.kind === "CakeAnswer" && item.cake && (item.deadline_at == null || item.cake.deadline_at === item.deadline_at)
+    ? closedCakeOf(item.cake)
+    : null;

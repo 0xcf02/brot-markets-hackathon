@@ -114,16 +114,17 @@ describe("a closed kind 19 campaign", () => {
     expect(closedFacts(item, null).result).toBe(CAKE_COPY.neutral.yes);
   });
 
-  test("a closed demonstration off the win surfaces by house_demo; Sprint 47's [PROP] only when it is absent", () => {
+  test("a win shows only on `house_demo: false`: true, null and absent hide it on every opening (the fix round, L8)", () => {
     const house = { ...ISLAND_FIRST, kind: "CakeAnswer", origin: "House" };
     expect(closedWinCampaignOf({ ...house, house_demo: true }).demo).toBe(true);
     expect(closedWinCampaignOf({ ...house, house_demo: false }).demo).toBe(false);
     expect(closedWinCampaignOf(house).demo).toBe(true);
-    expect(closedWinCampaignOf({ ...house, origin: "Wallet" }).demo).toBe(false);
-    // Sprint 48's fix round (red team M1): unknown (null) is hidden on a House opening; never on another kind.
+    expect(closedWinCampaignOf({ ...house, origin: "Wallet" }).demo).toBe(true);
+    // Unknown (null) is "maybe a demonstration": hidden on every opening, as My wins hides it; never on another kind.
     expect(ClosedCampaignSchema.parse({ ...ISLAND_FIRST, house_demo: null }).house_demo).toBeNull();
     expect(closedWinCampaignOf({ ...house, house_demo: null }).demo).toBe(true);
-    expect(closedWinCampaignOf({ ...house, origin: "Wallet", house_demo: null }).demo).toBe(false);
+    expect(closedWinCampaignOf({ ...house, origin: "Wallet", house_demo: null }).demo).toBe(true);
+    expect(closedWinCampaignOf({ ...house, origin: "Wallet", house_demo: false }).demo).toBe(false);
     expect(closedWinCampaignOf({ ...ISLAND_FIRST, origin: "House", house_demo: true }).demo).toBe(false);
   });
 
