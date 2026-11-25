@@ -166,7 +166,10 @@ describe("pot contest", () => {
     const outside = P.VoidReason.TeamOutsideCause;
     expectError(await send(w, [await potDecideIx(w.team, o.pot, P.ContestDecision.Confirm)]), "NotAdmin");
     expectError(await send(w, [await potDecideIx(w.admin, o.pot, 2)]), "InvalidContestDecision");
-    expectError(await send(w, [await potDecideIx(w.admin, o.pot, P.ContestDecision.Confirm, outside)]), "ConfirmWithVoidReason");
+    expectError(
+      await send(w, [await potDecideIx(w.admin, o.pot, P.ContestDecision.Confirm, outside)]),
+      "ConfirmWithVoidReason",
+    );
     expectError(
       await send(w, [await potDecideIx(w.admin, o.pot, P.ContestDecision.Void, P.VoidReason.None)]),
       "VoidReasonNotForTeam",
@@ -189,7 +192,10 @@ describe("pot contest", () => {
     expectOk(await send(a.w, [await potContestIx(a.w.team, a.o.pot, 2)]));
     const ends = readPot(a.w, a.o.pot).contest_stage_ends_at as bigint;
     setTime(a.w.client, ends);
-    expectError(await send(a.w, [await potDecideIx(a.w.admin, a.o.pot, P.ContestDecision.Confirm)]), "ContestDeadlinePassed");
+    expectError(
+      await send(a.w, [await potDecideIx(a.w.admin, a.o.pot, P.ContestDecision.Confirm)]),
+      "ContestDeadlinePassed",
+    );
     setTime(a.w.client, ends - 1n);
     expectOk(await send(a.w, [await potDecideIx(a.w.admin, a.o.pot, P.ContestDecision.Confirm)]));
     expect([readPot(a.w, a.o.pot).void_reason, readPot(a.w, a.o.pot).final_at]).toEqual([P.VoidReason.None, ends - 1n]);

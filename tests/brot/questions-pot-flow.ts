@@ -151,7 +151,7 @@ export async function potAddPrizeIx(
   const usdc = readPot(w, at.pot).currency === 1;
   const args = encode(POT_ADD_PRIZE_ARGS, {
     usd,
-    max_lamports: o.max ?? (1n << 62n),
+    max_lamports: o.max ?? 1n << 62n,
     expected_params_version: o.version ?? (await version(w)),
   });
   const accounts = [
@@ -227,4 +227,5 @@ export function held(w: World, at: PotAt): bigint {
 }
 
 /** I25 after any instruction of this sprint: everything booked in is in the vault, and nothing else. */
-export const booksEqualVault = (w: World, at: PotAt) => held(w, at) === (readPot(w, at.pot).snapshot.booked_in as bigint);
+export const booksEqualVault = (w: World, at: PotAt) =>
+  held(w, at) === (readPot(w, at.pot).snapshot.booked_in as bigint);

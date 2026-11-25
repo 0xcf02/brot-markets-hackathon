@@ -31,7 +31,10 @@ export const FIXTURE = { BTC: "pyth-btc-usd-devnet", SOL: "pyth-sol-usd-devnet",
 
 /** The cake world with F4 on beside F2 and F3 (or the `formats` bits given), Pyth prices public unless asked. */
 export const potWorld = (o: { public?: boolean; formats?: number } = {}) =>
-  cakeWorld({ formats: o.formats ?? (1 << Format.OverUnder) | (1 << Format.Duel) | (1 << Format.MultipleChoice), ...o });
+  cakeWorld({
+    formats: o.formats ?? (1 << Format.OverUnder) | (1 << Format.Duel) | (1 << Format.MultipleChoice),
+    ...o,
+  });
 
 /** A pot question as a test names it: F4 on the three feeds by default. */
 export type PotAsk = {

@@ -65,7 +65,8 @@ describe("pot guards", () => {
     // The house's pot with no operator named refuses the house's keys all the same.
     const plain = await openPot(w, ask(w, { orderDesc: 1 }), "house");
     expectOk(plain.sent);
-    for (const who of [w.opener, w.team, w.admin]) expectError(await joinPot(w, who, plain, 0, P.SOL), "OperatorCannotJoin");
+    for (const who of [w.opener, w.team, w.admin])
+      expectError(await joinPot(w, who, plain, 0, P.SOL), "OperatorCannotJoin");
     expectOk(await joinPot(w, op1, plain, 0, P.SOL));
   });
 
@@ -80,7 +81,11 @@ describe("pot guards", () => {
 
   test("the pause walk: openings, joins and prizes stop; records, the review, the contest and the cancel do not", async () => {
     const w = await potWorld();
-    const [a, b, c] = [await openPot(w, ask(w)), await openPot(w, ask(w, { orderDesc: 1 })), await openPot(w, ask(w, { usdc: true }))];
+    const [a, b, c] = [
+      await openPot(w, ask(w)),
+      await openPot(w, ask(w, { orderDesc: 1 })),
+      await openPot(w, ask(w, { usdc: true })),
+    ];
     for (const o of [a, b, c]) expectOk(o.sent);
     const baker = await fundedWallet(w);
     expectOk(await joinPot(w, baker, a, 0, P.SOL));

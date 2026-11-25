@@ -29,7 +29,11 @@ describe("pot opening", () => {
       const w = await potWorld();
       const before = await openCount(w);
       // Three questions: rises most, falls most, and another deadline.
-      const asks = [ask(w, { usdc }), ask(w, { usdc, orderDesc: 1 }), ask(w, { usdc, deadlineAt: ask(w).deadlineAt + 300n })];
+      const asks = [
+        ask(w, { usdc }),
+        ask(w, { usdc, orderDesc: 1 }),
+        ask(w, { usdc, deadlineAt: ask(w).deadlineAt + 300n }),
+      ];
       const paths: Path[] = ["paid", "credit", "house"];
       const pots = [];
       for (const [i, path] of paths.entries()) {
@@ -39,7 +43,11 @@ describe("pot opening", () => {
         expectOk(o.sent);
         const pot = readPot(w, o.pot);
         const paid = (pot.prize_lamports as bigint) + (pot.opening_fee as bigint);
-        expect([pot.origin, pot.creator, pot.flags]).toEqual([i, opener.address, (i === 2 ? 1 : i === 1 ? 2 : 0) | (usdc ? 4 : 0)]);
+        expect([pot.origin, pot.creator, pot.flags]).toEqual([
+          i,
+          opener.address,
+          (i === 2 ? 1 : i === 1 ? 2 : 0) | (usdc ? 4 : 0),
+        ]);
         expect(paid > 0n).toBe(path === "paid");
         expect(held(w, o)).toBe(paid);
         expect(booksEqualVault(w, o)).toBe(true);
@@ -70,7 +78,11 @@ describe("pot opening", () => {
     later(w, 60n);
     expectError((await openPot(w, a, "paid", { at: first })).sent, "DuplicateQuestion");
     // The other currency, the other direction and another deadline are other questions.
-    const others = [{ ...a, usdc: true }, { ...a, orderDesc: 1 }, { ...a, deadlineAt: a.deadlineAt + 300n }];
+    const others = [
+      { ...a, usdc: true },
+      { ...a, orderDesc: 1 },
+      { ...a, deadlineAt: a.deadlineAt + 300n },
+    ];
     for (const other of others) expectOk((await openPot(w, other, "house")).sent);
     // Six minutes on, F4 measures another period: a second question, at another address.
     later(w, 300n);
@@ -82,7 +94,10 @@ describe("pot opening", () => {
     const third = { ...a, deadlineAt: a.deadlineAt + 600n };
     const wrong = await potAddresses({ ...third, orderDesc: 1 }, now(w.client));
     const right = await potAddresses(third, now(w.client));
-    expectError((await openPot(w, third, "paid", { at: { ...right, pot: wrong.pot, cake: wrong.cake } })).sent, "PdaMismatch");
+    expectError(
+      (await openPot(w, third, "paid", { at: { ...right, pot: wrong.pot, cake: wrong.cake } })).sent,
+      "PdaMismatch",
+    );
     expectError((await openPot(w, third, "paid", { at: { ...right, cake: wrong.cake } })).sent, "PdaMismatch");
     expectError((await openPot(w, third, "paid", { at: { ...right, vault: wrong.vault } })).sent, "PdaMismatch");
     expectError((await openPot(w, third, "paid", { at: { ...right, question: wrong.question } })).sent, "PdaMismatch");
@@ -91,7 +106,11 @@ describe("pot opening", () => {
   test("the shape's refusals: only F4 on prices, three to eight answers, canonical order, nothing unread", async () => {
     const w = await potWorld({ formats: 511 });
     const base = ask(w);
-    const price = (feed_index: number, more: Record<string, number> = {}) => ({ source: Source.PythPrice, feed_index, ...more });
+    const price = (feed_index: number, more: Record<string, number> = {}) => ({
+      source: Source.PythPrice,
+      feed_index,
+      ...more,
+    });
     const sorted = [price(0), price(3), price(1)];
     const refuse = async (over: object, name: Parameters<typeof expectError>[1]) =>
       expectError((await openPot(w, { ...base, ...over })).sent, name);
@@ -100,7 +119,10 @@ describe("pot opening", () => {
     await refuse({ subjects: sorted, answerCount: 4 }, "CakeContentInvalid");
     await refuse({ subjects: [...sorted, price(1)], subjectCount: 3 }, "CakeContentInvalid");
     await refuse({ subjects: [price(0), price(3), { source: Source.Clock }] }, "SubjectsNotComparable");
-    await refuse({ subjects: [Source.Clock, Source.Clock, Source.Clock].map((source) => ({ source })) }, "CakeContentInvalid");
+    await refuse(
+      { subjects: [Source.Clock, Source.Clock, Source.Clock].map((source) => ({ source })) },
+      "CakeContentInvalid",
+    );
     await refuse({ subjects: [price(0), price(3), price(1, { group: 1 })] }, "CakeContentInvalid");
     await refuse({ subjects: [price(0), price(3), price(1, { direction: 1 })] }, "CakeContentInvalid");
     await refuse({ subjects: [price(3), price(0), price(1)] }, "CakeContentInvalid");

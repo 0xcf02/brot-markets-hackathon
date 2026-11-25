@@ -26,11 +26,23 @@ const VECTORS: { name: string; ask: PotAsk }[] = [
   { name: "F4 least, WIF, BONK, SOL", ask: { deadlineAt: DEADLINE, feeds: ["WIF", "BONK", "SOL"], orderDesc: 1 } },
   {
     name: "F5 ranges on SOL, two bounds",
-    ask: { format: PotFormat.Ranges, feeds: ["SOL"], answerCount: 3, deadlineAt: DEADLINE, values: [100n * E8, 200n * E8] },
+    ask: {
+      format: PotFormat.Ranges,
+      feeds: ["SOL"],
+      answerCount: 3,
+      deadlineAt: DEADLINE,
+      values: [100n * E8, 200n * E8],
+    },
   },
   {
     name: "F8 race to two targets on SOL",
-    ask: { format: PotFormat.Race, feeds: ["SOL"], answerCount: 3, deadlineAt: DEADLINE, values: [150n * E8, 90n * E8] },
+    ask: {
+      format: PotFormat.Race,
+      feeds: ["SOL"],
+      answerCount: 3,
+      deadlineAt: DEADLINE,
+      values: [150n * E8, 90n * E8],
+    },
   },
   {
     name: "F7 guess on SOL, USDC",
