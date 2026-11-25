@@ -3,12 +3,12 @@
  *          Sprint 49's 55 to 59, 63 to 67 and 77): each instruction the SDK builds is trusted on devnet, said from its
  *          own bytes, with the most it takes from the signer (lamports, or USDC units and no lamports); it is never
  *          trusted on mainnet nor with no cluster named; exactly the accounts each takes after its listed ones (an
- *          opening's live prices and read subjects, a join's lock accounts, a re-read's proofs, a USDC move's tail with
- *          the pot's own token vault and the payer's own USDC account), and anything else refused: a writable extra, a
- *          missing subject account, a tail on a pot the screen did not read or read as SOL, another vault, another
- *          wallet's token account; and the bytes the program refuses are said so. Needs no binary.
+ *          opening's and a join's none but a USDC tail, a re-read's proofs, a USDC move's tail with the pot's own token
+ *          vault and the payer's own USDC account, three accounts for a credit or a house opening), and anything else
+ *          refused: a live price, a lock account, a writable extra, a tail on a pot the screen did not read or read as
+ *          SOL, another vault, another wallet's token account; and the bytes the program refuses are said so. Needs no binary.
  *          Filter: `bun test tests/ -t "the summary of a pot"`.
- * Version: 0.1.0
+ * Version: 0.2.0 (the fix round: no live price or lock account, a credit's tail of three; 0.1.0)
  * Sprint:  49 (lane qw)
  */
 import { describe, expect, test } from "bun:test";
@@ -78,41 +78,56 @@ describe("the summary of a pot", () => {
     expect(usdc.text).toContain("at most 500 USDC");
   });
 
-  test("an opening's accounts after its own: the live prices and the subjects read, read-only, and nothing else", async () => {
+  test("an opening's accounts after its own: nothing in SOL; a USDC tail of four paid, three for a credit or the house", async () => {
     const who = await generateKeyPairSigner();
-    const [live, counter, other, mint] = [await fresh(), await fresh(), await fresh(), await fresh()];
-    const subjects = [
-      { source: R.SubjectSource.PythPrice, feedIndex: 1 },
-      { source: R.SubjectSource.DammV2Fees, account: counter },
-    ];
-    const ask = { ...ASK, subjects, livePrices: [live] };
-    const base = { creator: who, ask, questionKey: KEY, tier: R.Tier.Loaf, maxLamports: SOL, expectedParamsVersion: 1 };
-    const good = await T.buildPotOpen(base);
+    const [extra, other, mint] = [await fresh(), await fresh(), await fresh()];
+    const open = {
+      creator: who,
+      ask: ASK,
+      questionKey: KEY,
+      tier: R.Tier.Loaf,
+      maxLamports: SOL,
+      expectedParamsVersion: 1,
+    };
+    const good = await T.buildPotOpen(open);
     expect(one(good).trusted).toBe(true);
-    expect(one(good).text).toContain(`1: DammV2Fees of ${counter}`);
-    expect(one(good).text).toContain(`live prices read at opening: ${live}`);
-    const accounts = good.accounts ?? [];
-    const withExtra = (extra: { address: Address; role: AccountRole }[], drop = 0): Instruction => ({
-      ...good,
-      accounts: [...accounts.slice(0, accounts.length - drop), ...extra],
+    const more = (ix: Instruction, address: Address, role = AccountRole.READONLY): Instruction => ({
+      ...ix,
+      accounts: [...(ix.accounts ?? []), { address, role }],
     });
-    // The subject's account missing, five live prices, a writable extra.
-    expect(one(withExtra([], 2)).trusted).toBe(false);
-    const ro = (address: Address) => ({ address, role: AccountRole.READONLY });
-    expect(one(withExtra([ro(other), ro(other), ro(other), ro(other)])).trusted).toBe(false);
-    expect(one(withExtra([{ address: other, role: AccountRole.WRITABLE }])).trusted).toBe(false);
+    // This build's one pair reads nothing at an opening: any account after the listed ones is refused, as the program does.
+    for (const role of [AccountRole.READONLY, AccountRole.WRITABLE])
+      expect(one(more(good, extra, role)).trusted).toBe(false);
     // A USDC opening's tail: the pot's own token vault third, the creator's own USDC account fourth.
-    const usdc = await T.buildPotOpen({ ...base, usdc: { mint } });
+    const usdc = await T.buildPotOpen({ ...open, usdc: { mint } });
     expect(one(usdc).trusted).toBe(true);
-    const swap = (at: number): Instruction => ({
-      ...usdc,
-      accounts: (usdc.accounts ?? []).map((m, i, all) => (i === all.length - at ? { ...m, address: other } : m)),
+    const swap = (ix: Instruction, at: number): Instruction => ({
+      ...ix,
+      accounts: (ix.accounts ?? []).map((m, i, all) => (i === all.length - at ? { ...m, address: other } : m)),
     });
-    expect(one(swap(2)).text).toContain("is not the pot's token vault");
-    expect(one(swap(1)).text).toContain(`is not ${who.address}'s own USDC account`);
+    expect(one(swap(usdc, 2)).text).toContain("is not the pot's token vault");
+    expect(one(swap(usdc, 1)).text).toContain(`is not ${who.address}'s own USDC account`);
     // A token tail on a SOL opening is an account the instruction does not take.
-    const tail = (usdc.accounts ?? []).slice(-4);
-    expect(one({ ...good, accounts: [...accounts, ...tail] }).trusted).toBe(false);
+    expect(one({ ...good, accounts: [...(good.accounts ?? []), ...(usdc.accounts ?? []).slice(-4)] }).trusted).toBe(
+      false,
+    );
+    // A credit opening in USDC takes three: the payer's account is the paid opening's alone (red team M1).
+    const credit = await T.buildPotOpen({ ...open, credit: true, maxLamports: 0n, usdc: { mint } });
+    expect([one(credit).trusted, one(credit).units]).toEqual([true, 0n]);
+    const withPayer = more(credit, await T.ataAddress(who.address, mint), AccountRole.WRITABLE);
+    expect(one(withPayer).trusted).toBe(false);
+    // A paid opening without the payer's account is not what the program takes either.
+    const paidShort: Instruction = { ...usdc, accounts: (usdc.accounts ?? []).slice(0, -1) };
+    expect(one(paidShort).trusted).toBe(false);
+    const house = await T.buildHousePotOpen({
+      opener: who,
+      ask: ASK,
+      questionKey: KEY,
+      expectedParamsVersion: 1,
+      usdc: { mint },
+    });
+    expect(one(house).trusted).toBe(true);
+    expect(one(more(house, await T.ataAddress(who.address, mint), AccountRole.WRITABLE)).trusted).toBe(false);
   });
 
   test("a join: its answer, amount, Turbo bound, guess and guards; a tail only on a pot the screen read as USDC", async () => {
@@ -131,8 +146,10 @@ describe("the summary of a pot", () => {
     expect(guess.text).toContain("the baker's total on that answer is not 1.000000000 SOL");
     expect(one(await T.buildPotJoin({ ...ask, answer: 8, amount: SOL })).text).toContain("AnswerOutOfRange");
     const [lock, mint, loader] = [await fresh(), await fresh(), await fresh()];
-    const locked = one(await T.buildPotJoin({ ...ask, amount: SOL, lockAccounts: [lock] }));
-    expect([locked.trusted, locked.text]).toEqual([true, expect.stringContaining(`the lock reads ${lock}`)]);
+    // No lock account is trusted: this build's one pair reads nothing at a join, and the program refuses one.
+    const plain = await T.buildPotJoin({ ...ask, amount: SOL });
+    const locked = { ...plain, accounts: [...(plain.accounts ?? []), { address: lock, role: AccountRole.READONLY }] };
+    expect(one(locked).trusted).toBe(false);
     const usdcIx = await T.buildPotJoin({ ...ask, amount: 30_000_000n, maxTurboLamports: 1_000_000n, usdc: { mint } });
     // Not read, or read as SOL: the tail is never trusted. Read as USDC: units, no lamports.
     expect(one(usdcIx).trusted).toBe(false);
@@ -170,9 +187,9 @@ describe("the summary of a pot", () => {
     const bad = one(await T.buildTeamPotVoid({ ...team, reason: R.VoidReason.CreatorCancelled, noteHash: NOTE }));
     expect([bad.trusted, bad.text]).toEqual([false, expect.stringContaining("BadInstructionData")]);
     const stage1 = one(await T.buildTeamPotOpenContest({ ...team, stage: R.ContestStage.Stage1 }));
-    expect(stage1.text).toContain(`Contest the result of pot ${pot} (stage 1, 24 hours)`);
+    expect(stage1.text).toContain(`Contest the result of pot ${pot} (stage 1, the length the pot copied at opening)`);
     const stage2 = one(await T.buildTeamPotOpenContest({ ...team, stage: R.ContestStage.Stage2 }));
-    expect(stage2.text).toContain("to the admin (stage 2, 48 hours)");
+    expect(stage2.text).toContain("to the admin (stage 2, the length the pot copied at opening)");
     const [a, b] = [await fresh(), await fresh()];
     const reread = one(await T.buildPotReread({ pot, proofs: [a, b] }));
     expect([reread.trusted, reread.text]).toEqual([true, expect.stringContaining(`the proofs ${a}, ${b}`)]);

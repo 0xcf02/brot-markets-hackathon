@@ -6,14 +6,14 @@
  *          pot formats that hash their opening) and `sha256("pot", content_hash, currency)` (`pot_question_key`), the
  *          seed of the pot's address and of its question marker. tests/sdk/pot-key.test.ts compares it with the test
  *          kit's own oracle and tests/sdk/contract-pot-open.test.ts pins each body to the Rust source.
- * Version: 0.1.0
+ * Version: 0.2.0 (the fix round: a baseline question is one on prices, `hashes_opening(format, source)`; 0.1.0)
  * Sprint:  49 (lane qw: the pot in the SDK)
  *
  * [PROP, lane qp's] the key's tag is the text "pot" (the pot's seed), so it never meets a kind's key (a byte). `opens_at`
- * enters the hash on the 300 s grid for F4, F10 and F11 (measured from a baseline: each opening measures its own period);
- * F5, F7, F8 and F9 are level formats and hash zero; a pot on stake pools hashes zero for both times.
+ * enters the hash on the 300 s grid for F4, F10 and F11 on prices (measured from a baseline: each opening measures its
+ * own period); every other pair is a level question and hashes zero; a pot on stake pools hashes zero for both times.
  */
-import { Format, type CakeContentArgs } from "../idl/generated/types";
+import { Format, SubjectSource, type CakeContentArgs } from "../idl/generated/types";
 import { cakeContentHash, MINUTE_GRID_SECS, onGrid, storedSubjects, type StoredSubject } from "./cake-key";
 import type { Cluster } from "./clusters";
 import { refuse } from "./errors";
@@ -55,9 +55,13 @@ export function potExpandedContent(ask: PotAsk, currency: number, now: bigint): 
   };
 }
 
-/** `hashes_opening`: the pot formats measured from a baseline, whose opening enters the hash. */
-export const potHashesOpening = (format: Format): boolean =>
-  format === Format.MultipleChoice || format === Format.HowMany || format === Format.Ranking;
+/**
+ * `hashes_opening`: a question measured from a baseline, whose opening enters the hash: a format that compares changes,
+ * on prices. A level question on stamps or the Clock hashes none; a source built later is named when its sprint builds it.
+ */
+export const potHashesOpening = (format: Format, source: SubjectSource | undefined): boolean =>
+  source === SubjectSource.PythPrice &&
+  (format === Format.MultipleChoice || format === Format.HowMany || format === Format.Ranking);
 
 /** The subjects as the Cake stores them: a price's feed id from the cluster's list, any other source's account. */
 export function potStoredSubjects(ask: PotAsk, cluster: Cluster): StoredSubject[] {
@@ -73,7 +77,7 @@ export function potStoredSubjects(ask: PotAsk, cluster: Cluster): StoredSubject[
 /** `content_hash` of a pot's canonical content. */
 export function potContentHash(ask: PotAsk, content: CakeContentArgs, subjects: readonly StoredSubject[]): Uint8Array {
   const counts = { format: ask.format, subjectCount: ask.subjects.length, answerCount: ask.answerCount };
-  return cakeContentHash(counts, content, subjects, potHashesOpening);
+  return cakeContentHash(counts, content, subjects, (format) => potHashesOpening(format, subjects[0]?.source));
 }
 
 /** `pot_question_key`: `sha256("pot", content_hash, currency)`. */

@@ -4,10 +4,10 @@
  *          instruction (./pot-pairs.ts; tests/brot/stubs-v5.ts `SCAFFOLD`), data and every slot with its role; the
  *          openings' other paths (a credit, a house pot with no operator); the addresses the builders derive (the pot
  *          from the question's key, an entry per answer, a join per index); what follows the listed slots (a level
- *          format's live prices, the subjects read at opening, a join's lock accounts, a re-read's proofs, a USDC
- *          move's token tail); and the shapes a builder refuses. Needs no binary.
+ *          nothing in SOL, a USDC move's token tail (three accounts for a credit or a house opening, four for a paid
+ *          one), a re-read's proofs); and the shapes a builder refuses, a live price or a lock account among them. Needs no binary.
  *          Filter: `bun test tests/ -t "the pot's builders"`.
- * Version: 0.1.0
+ * Version: 0.2.0 (the fix round: the Cake at its own seed, a credit's tail of three, no live price or lock account; 0.1.0)
  * Sprint:  49 (lane qw)
  */
 import { describe, expect, test } from "bun:test";
@@ -48,41 +48,39 @@ describe("the pot's builders", () => {
     expect(shape(noOps)).toEqual(shape(await stubIx(stub("HousePotOpen"), who, noOpsKit, at)));
   });
 
-  test("after an opening's slots: live prices, the subjects read at opening in subject order, then the token tail", async () => {
+  test("after an opening's slots: nothing in SOL; in USDC a tail of four paid, three for a credit and a house pot", async () => {
     const who = await generateKeyPairSigner();
-    const [live, counter, clock, mint] = [await fresh(), await fresh(), await fresh(), await fresh()];
-    const pot = await P.potPda(KEY);
-    const ask: T.PotAsk = {
-      ...QUESTION.sdk,
-      subjects: [
-        { source: R.SubjectSource.PythPrice, feedIndex: 4 },
-        { source: R.SubjectSource.Clock, account: clock },
-        { source: R.SubjectSource.DammV2Fees, account: counter },
-      ],
-      livePrices: [live],
+    const [mint, pot] = [await fresh(), await P.potPda(KEY)];
+    const base = {
+      creator: who,
+      ask: QUESTION.sdk,
+      questionKey: KEY,
+      tier: R.Tier.Loaf,
+      maxLamports: 5n,
+      expectedParamsVersion: 1,
     };
-    const base = { creator: who, ask, questionKey: KEY, tier: R.Tier.Loaf, maxLamports: 5n, expectedParamsVersion: 1 };
-    const sol = await T.buildPotOpen(base);
-    expect(tail(sol, listed("PotOpen"))).toEqual([
-      [live, RO],
-      [clock, RO],
-      [counter, RO],
-    ]);
+    expect(tail(await T.buildPotOpen(base), listed("PotOpen"))).toEqual([]);
     const usdc = await T.buildPotOpen({ ...base, usdc: { mint } });
-    const usdcKit = await stubIx(stub("PotOpen"), who, { ...kitOf(ask, 1), tier: R.Tier.Loaf, max_lamports: 5n });
+    const usdcKit = await stubIx(stub("PotOpen"), who, {
+      ...kitOf(QUESTION.sdk, 1),
+      tier: R.Tier.Loaf,
+      max_lamports: 5n,
+    });
     expect(shape(usdc).data).toEqual(shape(usdcKit).data);
-    expect(tail(usdc, listed("PotOpen")).slice(3)).toEqual([
+    const vault = [
       [P.SPL_TOKEN_PROGRAM_ID, RO],
       [mint, RO],
       [await R.vaultTokenAddress(pot), RW],
-      [await T.ataAddress(who.address, mint), RW],
-    ]);
-    // A house pot pays nothing: its tail names no payer's token account.
-    const house = { opener: who, ask, questionKey: KEY, expectedParamsVersion: 1, usdc: { mint } };
-    expect(tail(await T.buildHousePotOpen(house), listed("HousePotOpen")).slice(3)).toHaveLength(3);
+    ] as unknown as [never, AccountRole][];
+    // `opening.rs`: a paid opening names the payer's USDC account, a credit or a house opening does not.
+    expect(tail(usdc, listed("PotOpen"))).toEqual([...vault, [await T.ataAddress(who.address, mint), RW]]);
+    const credit = await T.buildPotOpen({ ...base, credit: true, maxLamports: 0n, usdc: { mint } });
+    expect(tail(credit, listed("PotOpen"))).toEqual(vault);
+    const house = { opener: who, ask: QUESTION.sdk, questionKey: KEY, expectedParamsVersion: 1, usdc: { mint } };
+    expect(tail(await T.buildHousePotOpen(house), listed("HousePotOpen"))).toEqual(vault);
   });
 
-  test("the joins: an entry per answer, a join per index, the lock accounts and the token tail after the slots", async () => {
+  test("the joins: an entry per answer, a join per index and the token tail after the slots; a re-read's proofs", async () => {
     const who = await generateKeyPairSigner();
     const pot = await P.potPda(KEY);
     const ask = { baker: who, pot, answer: 5, minReturnBps: 9_500, expectedEntryTotal: 77n, joinIndex: 3 };
@@ -90,11 +88,10 @@ describe("the pot's builders", () => {
     const plain = await T.buildPotJoin({ ...ask, amount: 1n });
     const plainKit = { answer: 5, min_return_bps: 9_500, expected_entry_total: 77n, amount: 1n };
     expect(shape(plain)).toEqual(shape(await stubIx(stub("PotJoin"), who, plainKit, at)));
-    const [lockA, lockB, mint, loader] = [await fresh(), await fresh(), await fresh(), await fresh()];
-    const usdc = await T.buildPotJoin({ ...ask, amount: 1n, lockAccounts: [lockA, lockB], usdc: { mint } });
+    expect(tail(plain, listed("PotJoin"))).toEqual([]);
+    const [mint, loader] = [await fresh(), await fresh()];
+    const usdc = await T.buildPotJoin({ ...ask, amount: 1n, usdc: { mint } });
     expect(tail(usdc, listed("PotJoin"))).toEqual([
-      [lockA, RO],
-      [lockB, RO],
       [P.SPL_TOKEN_PROGRAM_ID, RO],
       [mint, RO],
       [await R.vaultTokenAddress(pot), RW],
@@ -112,6 +109,8 @@ describe("the pot's builders", () => {
       [entry, RW],
       [await P.potJoinPda(entry, 0), RW],
     ]);
+    // The pot's Cake lies at its own seed, `["pot_cake", pot]`, in every instruction that names it.
+    expect(shape(other).accounts[4]![0]).toBe(await P.potCakePda(pot));
     const [a, b] = [await fresh(), await fresh()];
     expect(tail(await T.buildPotReread({ pot, proofs: [a, b] }), listed("PotReread"))).toEqual([
       [a, RO],
@@ -128,9 +127,15 @@ describe("the pot's builders", () => {
     await expect(refused({ ...QUESTION.sdk, subjects: [] })).rejects.toThrow("1 to 10");
     const eleven = Array.from({ length: 11 }, () => QUESTION.sdk.subjects[0]!);
     await expect(refused({ ...QUESTION.sdk, subjects: eleven })).rejects.toThrow("1 to 10");
+    // This build's one pair reads nothing at an opening or a join: the program refuses any account after the listed ones,
+    // so no builder makes a transaction that cannot land (red team L1).
     const priced = [{ source: R.SubjectSource.PythPrice, account: pot }];
-    await expect(refused({ ...QUESTION.sdk, subjects: priced })).rejects.toThrow("passes no account");
-    await expect(refused({ ...QUESTION.sdk, livePrices: Array(5).fill(pot) })).rejects.toThrow("at most 4");
+    await expect(refused({ ...QUESTION.sdk, subjects: priced })).rejects.toThrow(
+      "no live price and no subject account",
+    );
+    await expect(refused({ ...QUESTION.sdk, livePrices: [pot] })).rejects.toThrow(
+      "no live price and no subject account",
+    );
     await expect(refused({ ...QUESTION.sdk, values: Array(9).fill(1n) })).rejects.toThrow("at most 8 values");
     const house = { opener: who, ask: QUESTION.sdk, questionKey: KEY, expectedParamsVersion: 1 };
     await expect(T.buildHousePotOpen({ ...house, operators: [pot, pot, pot] })).rejects.toThrow("two operators");
@@ -140,5 +145,8 @@ describe("the pot's builders", () => {
     await expect(T.buildTeamPotOpenContest(stage)).rejects.toThrow("stage must be");
     const join = { baker: who, pot, minReturnBps: 0, expectedEntryTotal: 0n, joinIndex: 0, amount: 1n };
     await expect(T.buildPotJoin({ ...join, answer: 256 })).rejects.toThrow("one byte");
+    await expect(T.buildPotJoin({ ...join, answer: 1, lockAccounts: [pot] })).rejects.toThrow("no lock account");
+    const voucher = { ...join, answer: 1, nonce: 1n, loader: pot, lockAccounts: [pot] };
+    await expect(T.buildPotVoucherJoin(voucher)).rejects.toThrow("no lock account");
   });
 });

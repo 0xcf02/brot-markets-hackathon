@@ -22,7 +22,7 @@ import {
 } from "../../idl/generated/instructions";
 import { ContestDecision, ContestStage, VoidReason } from "../../read/constants";
 import { configAddress } from "../../read/pdas";
-import { cakeAddress } from "../../read/pdas-questions";
+import { potCakeAddress } from "../../read/pdas-questions";
 import { withAccounts } from "./token-tail";
 
 const noteOf = (noteHash: Uint8Array) => {
@@ -76,7 +76,7 @@ export async function buildTeamPotOpenContest(a: {
  * the pot's cursor; `proofs` follow the listed slots, read-only, one per record of the page, in record order.
  */
 export async function buildPotReread(a: { pot: Address; proofs?: readonly Address[] }): Promise<Instruction> {
-  const ix = getPotRereadInstruction({ pot: a.pot, config: await configAddress(), cake: await cakeAddress(a.pot) });
+  const ix = getPotRereadInstruction({ pot: a.pot, config: await configAddress(), cake: await potCakeAddress(a.pot) });
   return withAccounts(
     ix,
     (a.proofs ?? []).map((address) => ({ address, role: AccountRole.READONLY })),

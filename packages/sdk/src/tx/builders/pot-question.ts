@@ -10,10 +10,10 @@
  * Sprint:  49 (lane qw: the pot's builders)
  */
 import { Direction, SubjectSource, type PotQuestionArgs } from "../../idl/generated/types";
-import { POT_LIVE_PRICES_MAX, POT_VALUES, type PotAsk } from "../../read/pot-ask";
+import { POT_VALUES, type PotAsk } from "../../read/pot-ask";
 import { CAKE_MAX_SUBJECTS } from "./cake";
 
-export { POT_LIVE_PRICES_MAX, POT_VALUES, type PotAsk, type PotSubjectAsk } from "../../read/pot-ask";
+export { POT_VALUES, type PotAsk, type PotSubjectAsk } from "../../read/pot-ask";
 
 /** `PotQuestion` as arguments, every field left out zero (no field is optional, D-j). */
 export function potQuestionArgs(ask: PotAsk): PotQuestionArgs {
@@ -48,10 +48,7 @@ export function potAskShape(ask: PotAsk, questionKey: Uint8Array) {
   if (questionKey.length !== 32) throw new RangeError("a question key is 32 bytes");
   if ((ask.values?.length ?? 0) > POT_VALUES)
     throw new RangeError(`a pot's content holds at most ${POT_VALUES} values`);
-  if ((ask.livePrices?.length ?? 0) > POT_LIVE_PRICES_MAX)
-    throw new RangeError(`a level format passes at most ${POT_LIVE_PRICES_MAX} live price accounts`);
-  for (const s of ask.subjects) {
-    if (s.source === SubjectSource.PythPrice && s.account !== undefined)
-      throw new RangeError("a price subject names its feed by index and passes no account");
-  }
+  // This build's one pair reads nothing at an opening: the program refuses any account after the listed ones.
+  if ((ask.livePrices?.length ?? 0) > 0 || ask.subjects.some((s) => s.account !== undefined))
+    throw new RangeError("this build's program takes no live price and no subject account at an opening");
 }

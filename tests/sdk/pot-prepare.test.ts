@@ -60,6 +60,9 @@ describe("a pot through the SDK", () => {
       { opener: w.kol, path: "credit" as const, ask: askOf(w, { orderDesc: true }) },
       { opener: w.opener, path: "house" as const, ask: askOf(w, { deadlineAt: base.deadlineAt + 300n }) },
       { opener: w.creator, path: "paid" as const, ask: askOf(w, { deadlineAt: base.deadlineAt + 600n }), usdc: true },
+      // A credit and a house opening of a USDC pot take a token tail of three, not four (red team M1, coordinator H1).
+      { opener: w.kol, path: "credit" as const, ask: askOf(w, { deadlineAt: base.deadlineAt + 900n }), usdc: true },
+      { opener: w.opener, path: "house" as const, ask: askOf(w, { deadlineAt: base.deadlineAt + 1_200n }), usdc: true },
     ];
     for (const r of runs) {
       const currency = r.usdc ? R.Currency.Usdc : R.Currency.Sol;

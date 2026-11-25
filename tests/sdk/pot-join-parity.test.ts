@@ -9,7 +9,7 @@
  * Sprint:  49 (lane qw)
  */
 import { describe, expect, test } from "bun:test";
-import type { Address, KeyPairSigner } from "@solana/kit";
+import type { KeyPairSigner } from "@solana/kit";
 
 import * as R from "@brot/sdk/read";
 
@@ -17,48 +17,10 @@ import * as I from "../brot/instructions";
 import * as P from "../brot/program";
 import { later } from "../brot/questions-cake-flow";
 import { patchCake } from "../brot/questions-cake-read";
-import { entryOf, joinPot, type JoinOver } from "../brot/questions-pot-flow";
-import { ask, openPot, potWorld, readPot, type PotAt } from "../brot/questions-pot-kit";
-import { expectOk, fundedWallet, send, setTime, type World } from "../brot/setup";
-import type { UsdcWorld } from "../brot/usdc-support";
-
-const raw = (w: World, at: Address) => {
-  const a = w.client.svm.getAccount(at);
-  return a.exists ? { owner: a.programAddress as string, data: new Uint8Array(a.data) } : null;
-};
-
-/** The SDK's verdict on a join, then the program's, from the same world. */
-async function both(w: UsdcWorld, o: PotAt, baker: KeyPairSigner, answer: number, amount: bigint, over: JoinOver = {}) {
-  const clock = w.client.svm.getClock();
-  const entryRaw = raw(w, (await entryOf(w, o.pot, baker.address, answer)).entry);
-  const sdk = R.checkPotJoin({
-    pot: R.decodePot(raw(w, o.pot)!),
-    potAddress: o.pot,
-    cakeAddress: over.cake ?? o.cake,
-    cake: R.viewCake(raw(w, o.cake)!),
-    config: R.decodeGlobalConfig(raw(w, await P.configPda())!),
-    entry: entryRaw && entryRaw.data.length > 0 ? R.decodePotEntry(entryRaw) : null,
-    now: clock.unixTimestamp,
-    baker: baker.address,
-    answer,
-    amount,
-    minReturnBps: over.minReturnBps,
-    expectedEntryTotal: over.expected,
-    maxTurboLamports: over.turbo,
-    guess: over.guess,
-  });
-  const sent = await joinPot(w, baker, o, answer, amount, over);
-  const program = sent.ok ? "accepted" : (R.errorName(sent.code ?? -1) ?? `code ${sent.code}`);
-  return { sdk: sdk.ok ? "accepted" : sdk.refusal.errorName, program };
-}
-
-async function opened(over = {}) {
-  const w = await potWorld();
-  const o = await openPot(w, ask(w, over));
-  expectOk(o.sent);
-  return { w, o, min: readPot(w, o.pot).min_entry_lamports as bigint };
-}
-
+import { type JoinOver } from "../brot/questions-pot-flow";
+import { ask, openPot, potWorld, readPot } from "../brot/questions-pot-kit";
+import { expectOk, fundedWallet, send, setTime } from "../brot/setup";
+import { both, opened } from "./pot-join-both";
 describe("a pot join in the SDK's mirror", () => {
   test("each refusal and acceptance as the program's, in the join's order", async () => {
     const { w, o, min } = await opened();

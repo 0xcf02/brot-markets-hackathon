@@ -1,24 +1,26 @@
 /**
  * Purpose: the signed-bytes summary's checks of a pot's instructions (QUESTION-FORMATS-SPEC 1.0.5 sections 4.2, 5.1, 7.8
  *          and 8.2; Sprint 49's 55 to 59, 63 to 67 and 77): exactly the accounts each takes after its listed ones, and
- *          nothing else trusted. An opening: a level format's live price accounts (at most four), then one account per
- *          subject read at opening, in subject order, all read-only, then a USDC opening's token tail (its currency is
- *          in the bytes). A join: what the pot's lock reads, read-only, then the token tail, only on a pot the screen
- *          read as USDC. A prize: the token tail alone. A re-read: its proofs, read-only. The review's and the cancel's
- *          take nothing. The tail's third account is the pot's own token vault and its fourth the payer's own USDC
- *          account, both derived here. The words are ./summary-pot-words.ts's. The devnet build's instructions only
- *          (./summary-cluster.ts refuses them elsewhere).
- * Version: 0.1.0
+ *          nothing else trusted. This build's one pair is F4 on prices, which reads no account at an opening or a join, so
+ *          an opening takes only a USDC opening's token tail (its currency is in the bytes; three accounts for a credit
+ *          or a house opening, four for a paid one, whose fourth is the payer's own account), a join only the token tail
+ *          on a pot the screen read as USDC, a prize the token tail alone. A re-read: its proofs, read-only, one per record
+ *          after the cursor (a baseline and a measure a subject, as the program walks them). The review's and the
+ *          cancel's take nothing. The tail's third account is the pot's own token vault and its fourth the payer's own
+ *          USDC account, both derived here. A sprint that reads accounts at an opening or a join reopens its allowance with
+ *          its words. The words are ./summary-pot-words.ts's. The devnet build's instructions only (./summary-cluster.ts
+ *          refuses them elsewhere).
+ * Version: 0.2.0 (the fix round: no live price or lock account trusted, a credit's tail of three, a page of twenty
+ *          proofs; 0.1.0)
  * Sprint:  49 (lane qw: the pot's builders)
  */
 import { AccountRole, getAddressEncoder, type Address } from "@solana/kit";
 
 import type { Pot } from "../idl/generated/accounts";
 import { BrotMarketsInstruction as B } from "../idl/generated/programs";
-import { SubjectSource } from "../idl/generated/types";
+import { Origin } from "../idl/generated/types";
 import { Currency, SEEDS, SPL_TOKEN_PROGRAM_ID } from "../read/constants";
 import { ATA_PROGRAM_ID } from "../read/constants-v1";
-import { POT_LIVE_PRICES_MAX } from "./builders/pot-question";
 import { findPdaSync, tailShapeProblem } from "./summary-vault";
 
 type Meta = { address: Address; role: AccountRole };
@@ -42,14 +44,20 @@ export const POT_INSTRUCTIONS: readonly B[] = [
   ...POT_REVIEW,
 ];
 
-/** The most accounts a join's lock, or a re-read's page, passes: one per subject of the Cake. */
-export const POT_SUBJECT_ACCOUNTS_MAX = 10;
+/**
+ * The most proofs a re-read's page passes: one per record after the cursor, a baseline and a measure for each of a
+ * Cake's ten subjects (`pot_reread.rs` `read_page`; `CAKE_MAX_SUBJECTS`, tests/sdk/contract-pot-open.test.ts).
+ */
+export const POT_REREAD_PROOFS_MAX = 20;
 const TAKES = "it carries accounts the instruction does not take";
 const utf8 = (text: string) => Uint8Array.from(text, (c) => c.charCodeAt(0));
 const key = (at: string) => getAddressEncoder().encode(at as Address) as Uint8Array;
 const readOnly = (metas: readonly Meta[]) => metas.every((m) => m.role === AccountRole.READONLY);
 
-/** The token tail's length, by instruction: the program, the mint, the pot's token vault, then the move's own. */
+/**
+ * The token tail's length, by instruction: the program, the mint, the pot's token vault, then the move's own. An opening
+ * takes the payer's account only when it is paid (`opening.rs`: `tail_len = if origin == Paid { 4 } else { 3 }`).
+ */
 const TAIL: Partial<Record<B, number>> = {
   [B.PotOpen]: 4,
   [B.HousePotOpen]: 3,
@@ -57,6 +65,8 @@ const TAIL: Partial<Record<B, number>> = {
   [B.PotVoucherJoin]: 5,
   [B.PotAddPrize]: 4,
 };
+const tailLength = (type: B, d: Record<string, any>) =>
+  type === B.PotOpen && d.origin !== Origin.Paid ? 3 : TAIL[type]!;
 /** The signer whose own USDC account pays a move, by the slot that names it. */
 const PAYER: Partial<Record<B, string>> = {
   [B.PotOpen]: "creator",
@@ -66,17 +76,19 @@ const PAYER: Partial<Record<B, string>> = {
 };
 
 /** The subjects an opening names (`asked.subject_count` of the ten). */
-export const askedSubjects = (d: Record<string, any>): { source: number; group: number; feedIndex: number }[] =>
+export const askedSubjects = (
+  d: Record<string, any>,
+): { source: number; field: number; group: number; direction: number; feedIndex: number }[] =>
   d.asked.subjects.slice(0, Math.min(d.asked.subjectCount, 10));
 
 /** Why a pot move's token tail is not the pot's own, or `null`: its shape, the pot's token vault, the payer's account. */
-function tailProblem(type: B, a: Slots, tail: readonly Meta[]): string | null {
-  const shape = tailShapeProblem(tail, TAIL[type]!);
+function tailProblem(type: B, a: Slots, tail: readonly Meta[], length: number): string | null {
+  const shape = tailShapeProblem(tail, length);
   if (shape) return shape;
   const vault = findPdaSync([utf8(SEEDS.vaultToken), key(a.pot.address)]);
   if (vault === null || tail[2]!.address !== vault)
     return `the token tail's third account is not the pot's token vault (${vault ?? "none derivable"})`;
-  const owner = PAYER[type] ? a[PAYER[type]!]?.address : undefined;
+  const owner = PAYER[type] && length === 4 ? a[PAYER[type]!]?.address : undefined;
   if (!owner) return null;
   const ata = findPdaSync([key(owner), key(SPL_TOKEN_PROGRAM_ID), key(tail[1]!.address)], ATA_PROGRAM_ID);
   return tail[3]!.address === ata
@@ -84,30 +96,22 @@ function tailProblem(type: B, a: Slots, tail: readonly Meta[]): string | null {
     : `the token tail's fourth account is not ${owner}'s own USDC account (${ata})`;
 }
 
-/** An opening's accounts after its own: the live prices, the subjects read at opening, the tail of a USDC opening. */
+/** An opening's accounts after its own: the tail of a USDC opening, and nothing else (no subject is read at opening). */
 function openingExtras(type: B, d: Record<string, any>, a: Slots, extra: readonly Meta[]): string | null {
   const usdc = d.currency === Currency.Usdc;
-  const tailLength = usdc ? TAIL[type]! : 0;
-  const read = askedSubjects(d).filter((s) => s.source !== SubjectSource.PythPrice).length;
-  const head = extra.slice(0, Math.max(extra.length - tailLength, 0));
-  if (head.length < read || head.length > read + POT_LIVE_PRICES_MAX || !readOnly(head))
-    return `a pot's opening takes at most ${POT_LIVE_PRICES_MAX} live price accounts and one account per subject read at opening, read-only, after the listed accounts${usdc ? ", then its token tail" : ", and nothing else"}`;
-  return usdc ? tailProblem(type, a, extra.slice(head.length)) : null;
+  const length = usdc ? tailLength(type, d) : 0;
+  if (extra.length !== length)
+    return `a pot's opening takes ${usdc ? `a token tail of ${length} accounts` : "no account"} after the listed accounts, and nothing else`;
+  return usdc ? tailProblem(type, a, extra, length) : null;
 }
 
 /** A join's or a prize's accounts after its own: `lead` read-only accounts at most, then the tail of a USDC pot. */
-function moveExtras(type: B, a: Slots, extra: readonly Meta[], ctx: PotCtx, lead: number): string | null {
-  const at = extra.findIndex((m) => m.address === SPL_TOKEN_PROGRAM_ID);
-  const [head, tail] = at < 0 ? [extra, []] : [extra.slice(0, at), extra.slice(at)];
-  if (head.length > lead || !readOnly(head))
-    return lead === 0
-      ? TAKES
-      : `a pot's join takes at most ${lead} lock accounts, read-only, after the listed accounts`;
+function moveExtras(type: B, a: Slots, extra: readonly Meta[], ctx: PotCtx): string | null {
   const read = ctx.pots?.get(a.pot.address);
   if (read === undefined)
-    return tail.length > 0 ? `${TAKES}: a token tail is trusted only on a pot the screen read as USDC` : null;
-  if (read.currency !== Currency.Usdc) return tail.length > 0 ? `${TAKES}: a SOL pot's move takes no token tail` : null;
-  return tailProblem(type, a, tail);
+    return extra.length > 0 ? `${TAKES}: a token tail is trusted only on a pot the screen read as USDC` : null;
+  if (read.currency !== Currency.Usdc) return extra.length > 0 ? `${TAKES}: a SOL pot's move takes no account` : null;
+  return tailProblem(type, a, extra, TAIL[type]!);
 }
 
 /** Why the accounts after a pot instruction's own are not what it takes; `undefined` for any other instruction. */
@@ -120,12 +124,11 @@ export function potExtras(
 ): string | null | undefined {
   if (!POT_INSTRUCTIONS.includes(type)) return undefined;
   if (POT_OPENINGS.includes(type)) return openingExtras(type, d, a, extra);
-  if (POT_JOINS.includes(type)) return moveExtras(type, a, extra, ctx, POT_SUBJECT_ACCOUNTS_MAX);
-  if (type === B.PotAddPrize) return moveExtras(type, a, extra, ctx, 0);
+  if (POT_JOINS.includes(type) || type === B.PotAddPrize) return moveExtras(type, a, extra, ctx);
   if (type === B.PotReread)
-    return extra.length <= POT_SUBJECT_ACCOUNTS_MAX && readOnly(extra)
+    return extra.length <= POT_REREAD_PROOFS_MAX && readOnly(extra)
       ? null
-      : `a pot's re-read takes at most ${POT_SUBJECT_ACCOUNTS_MAX} proofs, read-only, after the listed accounts`;
+      : `a pot's re-read takes at most ${POT_REREAD_PROOFS_MAX} proofs, read-only, after the listed accounts`;
   return extra.length === 0 ? null : TAKES;
 }
 

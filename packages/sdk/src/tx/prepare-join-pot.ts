@@ -22,7 +22,7 @@ import { Currency } from "../read/constants";
 import { ACCOUNT_LEN_QUESTIONS } from "../read/constants-questions";
 import { U32_MAX } from "../read/math/integers";
 import { configAddress } from "../read/pdas";
-import { cakeAddress, potEntryAddress } from "../read/pdas-questions";
+import { potCakeAddress, potEntryAddress } from "../read/pdas-questions";
 import { assertDeploy } from "../read/program-data";
 import { fetchRaw, readChainTime, rentExemptMinimum, type SolanaRpc } from "../read/rpc";
 import { checkPotJoin, type PotJoinCheck } from "../read/validate/pot-join";
@@ -94,7 +94,7 @@ export async function preparePotJoin(a: {
   const input = {
     pot,
     potAddress: a.pot,
-    cakeAddress: await cakeAddress(a.pot),
+    cakeAddress: await potCakeAddress(a.pot),
     cake: viewCake(cakeRaw),
     config,
     entry,

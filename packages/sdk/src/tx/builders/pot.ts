@@ -3,18 +3,18 @@
  *          built by the Codama client from the Shank IDL with every program address derived here: `pot_open` (55), paid
  *          at a tier or with a partner's credit; `house_pot_open` (56), free, the only path of a house demonstration;
  *          `pot_add_prize` (59); `pot_creator_cancel` (77). The pot is `["pot", question_key]`, its vault
- *          `["pot_vault", pot]`, its Cake `["cake", pot]` and its marker `["question", key]`, all created by the opening.
+ *          `["pot_vault", pot]`, its Cake `["pot_cake", pot]` and its marker `["question", key]`, all created by the opening.
  *          The devnet build's instructions only (read/clusters.ts).
  * Version: 0.1.0
  * Sprint:  49 (lane qw: the pot's builders)
  *
  * A builder checks nothing a program rule decides (A-10): the shape of what it is given (./pot-question.ts: ten
- * subjects at most, a key of 32 bytes, an account only for a subject that passes one), and the addresses. A price subject names its feed by
- * its index in the cluster's compiled list and passes no account (section 8.2); a subject read at opening (a counter,
- * the Clock, a stake pool) passes its account after the listed slots, in subject order, after a level format's live
- * price accounts (at most four); a USDC opening's token tail comes last.
+ * subjects at most, a key of 32 bytes, no account after the listed ones that this build's program refuses), and the
+ * addresses. A price subject names its feed by its index in the cluster's compiled list and passes no account
+ * (section 8.2); this build's one pair reads nothing at an opening, so a USDC opening's token tail is all that follows
+ * the listed slots: three accounts for a credit or a house opening, four for a paid one.
  */
-import { AccountRole, type Address, type Instruction, type TransactionSigner } from "@solana/kit";
+import { type Address, type Instruction, type TransactionSigner } from "@solana/kit";
 
 import {
   getHousePotOpenInstruction,
@@ -25,12 +25,11 @@ import {
 import { Currency, Origin } from "../../idl/generated/types";
 import { SOL_USD_ACCOUNT, Tier } from "../../read/constants";
 import { configAddress, creditsAddress, questionAddress } from "../../read/pdas";
-import { cakeAddress, potAddress, potVaultAddress } from "../../read/pdas-questions";
+import { potAddress, potCakeAddress, potVaultAddress } from "../../read/pdas-questions";
 import { potAskShape, potQuestionArgs, type PotAsk } from "./pot-question";
 import { ataAddress, campaignTail, withAccounts, type Usdc } from "./token-tail";
 
 const ZERO = "11111111111111111111111111111111" as Address;
-const ro = (address: Address) => ({ address, role: AccountRole.READONLY });
 
 /** The addresses every opening creates, from the question's key. */
 async function openingSlots(questionKey: Uint8Array) {
@@ -38,17 +37,20 @@ async function openingSlots(questionKey: Uint8Array) {
   const [config, potVault, cake, question] = await Promise.all([
     configAddress(),
     potVaultAddress(pot),
-    cakeAddress(pot),
+    potCakeAddress(pot),
     questionAddress(questionKey),
   ]);
   return { config, pot, potVault, cake, question, solUsdPrice: SOL_USD_ACCOUNT };
 }
 
-/** What follows an opening's listed slots: the live prices, the subjects' accounts in subject order, the token tail. */
-async function openingTail(ask: PotAsk, pot: Address, payer: Address, usdc?: Usdc) {
-  const read = ask.subjects.flatMap((s) => (s.account ? [ro(s.account)] : []));
-  const tail = usdc ? await campaignTail(usdc, pot, [await ataAddress(payer, usdc.mint)]) : [];
-  return [...(ask.livePrices ?? []).map(ro), ...read, ...tail];
+/**
+ * What follows an opening's listed slots: a USDC opening's token tail, whose fourth account is the payer's own USDC
+ * account only when the opening is paid (`opening.rs`: three accounts for a credit or a house opening, four for a paid
+ * one); nothing in SOL. No subject is read at an opening in this build.
+ */
+async function openingTail(pot: Address, payer: Address | null, usdc?: Usdc) {
+  if (!usdc) return [];
+  return campaignTail(usdc, pot, payer === null ? [] : [await ataAddress(payer, usdc.mint)]);
 }
 
 /**
@@ -84,7 +86,7 @@ export async function buildPotOpen(a: {
     maxLamports: a.maxLamports,
     expectedParamsVersion: a.expectedParamsVersion,
   });
-  return withAccounts(ix, await openingTail(a.ask, at.pot, a.creator.address, a.usdc));
+  return withAccounts(ix, await openingTail(at.pot, a.credit ? null : a.creator.address, a.usdc));
 }
 
 /**
@@ -112,9 +114,7 @@ export async function buildHousePotOpen(a: {
     operators: [...(a.operators ?? []), ZERO, ZERO].slice(0, 2),
   });
   // A house pot pays nothing at opening: its token tail names no payer's account.
-  const read = a.ask.subjects.flatMap((s) => (s.account ? [ro(s.account)] : []));
-  const tail = a.usdc ? await campaignTail(a.usdc, at.pot, []) : [];
-  return withAccounts(ix, [...(a.ask.livePrices ?? []).map(ro), ...read, ...tail]);
+  return withAccounts(ix, await openingTail(at.pot, null, a.usdc));
 }
 
 /** `pot_add_prize`: `sponsor` adds US$`usd` to `pot`, charged at the sponsored SOL/USD account, or in USDC units. */

@@ -55,7 +55,7 @@ export async function potSlots(who: Address, answer = 5, joinIndex = 3) {
   return {
     pot,
     potVault: await P.potVaultPda(pot),
-    cake: await P.cakePda(pot),
+    cake: await P.potCakePda(pot),
     question: await P.questionPda(KEY),
     potEntry,
     potJoin: await P.potJoinPda(potEntry, joinIndex),

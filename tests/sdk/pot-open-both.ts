@@ -87,7 +87,7 @@ export async function both(w: UsdcWorld, a: R.PotAsk, path: Path = "paid", o: Ov
     accounts: {
       pot: shape(raw(w, pot)),
       vault: shape(raw(w, await R.potVaultAddress(pot))),
-      cake: shape(raw(w, await R.cakeAddress(pot))),
+      cake: shape(raw(w, await R.potCakeAddress(pot))),
       question: shape(raw(w, await R.questionAddress(key))),
     },
   });

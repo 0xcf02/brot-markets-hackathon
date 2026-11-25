@@ -12,8 +12,6 @@ import type { Address } from "@solana/kit";
 
 import type { Direction, Format, SubjectSource } from "../idl/generated/types";
 
-/** The most live price accounts a level format passes at opening (section 8.2). */
-export const POT_LIVE_PRICES_MAX = 4;
 /** The compact content's values (`PotContent.values`). */
 export const POT_VALUES = 8;
 
@@ -25,7 +23,11 @@ export type PotSubjectAsk = {
   direction?: Direction;
   /** A price subject's index in this cluster's compiled feed list (`feeds.rs`). */
   feedIndex?: number;
-  /** The account a subject read at opening passes after the listed slots; none for a price subject. */
+  /**
+   * The account a subject read at opening passes after the listed slots: none in this build, whose one pair (F4 on
+   * prices) reads nothing at an opening, and a builder refuses one (the program would: `TokenTailNotExpected`). A sprint
+   * that reads a counter or a pool at an opening reopens it with its words.
+   */
   account?: Address;
 };
 
@@ -42,6 +44,6 @@ export type PotAsk = {
   orderDesc?: boolean;
   /** What the format reads, at most eight (module documentation); every value left out is zero. */
   values?: readonly bigint[];
-  /** A level format's live price accounts, in subject order (at most four). */
+  /** A level format's live price accounts: none in this build (a builder refuses any, as `account`). */
   livePrices?: readonly Address[];
 };

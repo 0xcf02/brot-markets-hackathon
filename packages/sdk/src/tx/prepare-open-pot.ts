@@ -16,12 +16,12 @@
  */
 import { compileTransaction, type Address, type Transaction, type TransactionSigner } from "@solana/kit";
 
-import { decodeGlobalConfig, decodeOpeningCredits } from "../read/accounts";
+import { decodeGlobalConfig, decodeOpeningCredits, signedTerms } from "../read/accounts";
 import { ACCOUNT_LEN, Currency, PROGRAM_ID, SOL_USD_ACCOUNT, Tier } from "../read/constants";
 import { ACCOUNT_LEN_QUESTIONS } from "../read/constants-questions";
 import { bytesToHex } from "../read/bytes";
 import { configAddress, creditsAddress, questionAddress } from "../read/pdas";
-import { cakeAddress, potAddress, potVaultAddress } from "../read/pdas-questions";
+import { potAddress, potCakeAddress, potVaultAddress } from "../read/pdas-questions";
 import type { PotAsk } from "../read/pot-ask";
 import { potKeyOf } from "../read/pot-key";
 import { assertDeploy } from "../read/program-data";
@@ -114,7 +114,9 @@ export async function preparePotOpening(a: {
     read(rpc, await configAddress()),
     read(rpc, SOL_USD_ACCOUNT),
     read(rpc, await creditsAddress(a.opener.address)),
-    ...[pot, await potVaultAddress(pot), await cakeAddress(pot), await questionAddress(key)].map((at) => read(rpc, at)),
+    ...[pot, await potVaultAddress(pot), await potCakeAddress(pot), await questionAddress(key)].map((at) =>
+      read(rpc, at),
+    ),
   ]);
   if (!config.account) throw new Error("the program's config does not exist on this cluster");
   const decoded = decodeGlobalConfig(config.account);
@@ -159,9 +161,11 @@ export async function preparePotOpening(a: {
       : await buildPotOpen({ creator: a.opener, tier, credit: path === "credit", maxLamports, ...common });
   const message = await messageFor(rpc, a.opener, ix);
   const transaction = compileTransaction(message);
+  // A wallet's opening says what its price becomes from the terms the config holds now (the version the bytes bind).
+  const terms = path === "house" ? undefined : signedTerms(decoded, tier);
   const summary = summarizeMessage(transaction.messageBytes, {
     signer: a.opener.address,
-    context: { cluster: "devnet" },
+    context: { cluster: "devnet", terms },
   });
   if (!summary.trusted)
     throw new Error(`the SDK built a pot opening its summary does not trust: ${summary.lines.join(" | ")}`);

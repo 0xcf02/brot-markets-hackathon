@@ -3,6 +3,7 @@
  *          Codama client from the Shank IDL: `cake_create` (53) from a two-answer question's compact content, each
  *          stake-pool subject's pool after the listed slots in subject order; `cake_record` (60) with one proof or pool
  *          per subject named, in subject order; `cake_resolve` (61); `cake_release` (54), the rent to the Cake's payer.
+ *          `cake_record` and `cake_resolve` also serve a pot's Cake (`pot: true`), which lies at `["pot_cake", pot]`.
  *          The devnet build's instructions only (read/clusters.ts).
  * Version: 0.1.0
  * Sprint:  47 (lane qw: the Cake and kind 19)
@@ -22,7 +23,7 @@ import {
 } from "../../idl/generated/instructions";
 import { Currency, Direction, Format, SubjectSource } from "../../idl/generated/types";
 import { configAddress } from "../../read/pdas";
-import { cakeAddress } from "../../read/pdas-questions";
+import { cakeAddress, potCakeAddress } from "../../read/pdas-questions";
 import { withAccounts } from "./token-tail";
 
 const ZERO = "11111111111111111111111111111111" as Address;
@@ -142,8 +143,10 @@ export function subjectMask(subjects: readonly number[]): number {
  * account per subject named, in subject order: K8's proof of a price at its moment, or the stake pool in its epoch.
  */
 export async function buildCakeRecord(a: {
-  /** The kind 19 campaign that holds the Cake. */
+  /** The kind 19 campaign that holds the Cake, or the pot (with `pot: true`). */
   owner: Address;
+  /** The owner is a pot: its Cake lies at `["pot_cake", pot]`, a campaign's at `["cake", campaign]`. */
+  pot?: boolean;
   what: CakeRecordWhat;
   /** The subjects recorded, each once, in ascending order. */
   subjects: readonly number[];
@@ -155,7 +158,7 @@ export async function buildCakeRecord(a: {
     throw new RangeError("name each subject once, in ascending order");
   if (a.accounts.length !== a.subjects.length) throw new RangeError("one proof or pool per subject named");
   const ix = getCakeRecordInstruction({
-    cake: await cakeAddress(a.owner),
+    cake: await (a.pot ? potCakeAddress : cakeAddress)(a.owner),
     owner: a.owner,
     what: a.what === "baseline" ? 0 : 1,
     subjects: subjectMask(a.subjects),
@@ -165,8 +168,9 @@ export async function buildCakeRecord(a: {
 }
 
 /** `cake_resolve`: top level only; a two-answer Cake claims no radius. */
-export async function buildCakeResolve(a: { owner: Address }): Promise<Instruction> {
-  return getCakeResolveInstruction({ cake: await cakeAddress(a.owner), owner: a.owner, radius: 0n });
+export async function buildCakeResolve(a: { owner: Address; pot?: boolean }): Promise<Instruction> {
+  const cake = await (a.pot ? potCakeAddress : cakeAddress)(a.owner);
+  return getCakeResolveInstruction({ cake, owner: a.owner, radius: 0n });
 }
 
 /** `cake_release`: a Cake its campaign no longer holds, or never attached once its slot passed; the rent to `payer`. */

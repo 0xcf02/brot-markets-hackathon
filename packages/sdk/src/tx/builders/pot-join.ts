@@ -7,19 +7,18 @@
  * Version: 0.1.0
  * Sprint:  49 (lane qw: the pot's builders)
  *
- * A builder checks nothing a program rule decides (A-10). After the listed slots come the accounts the pot's lock
- * reads (`lockAccounts`: a counter Cake's counter subjects, a race's sponsored price accounts, at most four), read-only,
- * then a USDC pot's token tail.
+ * A builder checks nothing a program rule decides (A-10). After the listed slots comes a USDC pot's token tail (the
+ * program, the mint, the pot's token vault and the baker's own account; a voucher join adds the voucher's held account).
+ * This build's one pair reads nothing at a join, so a lock account is refused here as the program refuses it; a sprint
+ * that reads a counter at a join reopens it.
  */
-import { AccountRole, type Address, type Instruction, type TransactionSigner } from "@solana/kit";
+import { type Address, type Instruction, type TransactionSigner } from "@solana/kit";
 
 import { getPotJoinInstruction, getPotVoucherJoinInstruction } from "../../idl/generated/instructions";
 import { SOL_USD_ACCOUNT } from "../../read/constants";
 import { configAddress, voucherAddress } from "../../read/pdas";
-import { cakeAddress, potEntryAddress, potJoinAddress, potVaultAddress } from "../../read/pdas-questions";
+import { potCakeAddress, potEntryAddress, potJoinAddress, potVaultAddress } from "../../read/pdas-questions";
 import { ataAddress, campaignTail, heldToken, withAccounts, type Usdc } from "./token-tail";
-
-const ro = (address: Address) => ({ address, role: AccountRole.READONLY });
 
 /** What both joins name: the pot, the answer, the guards (A-9) and what the lock reads. */
 export type PotJoinAsk = {
@@ -37,20 +36,22 @@ export type PotJoinAsk = {
   maxTurboLamports?: bigint;
   /** A guess pot's guess (F7); zero on every other pot. */
   guess?: bigint;
-  /** The accounts the pot's lock reads, in the Cake's subject order. */
+  /** The accounts the pot's lock reads: none in this build (F4 on prices), and a builder refuses any. */
   lockAccounts?: readonly Address[];
   /** A USDC pot's mint (the one its token vault holds). */
   usdc?: Usdc;
 };
 
 async function joinSlots(a: PotJoinAsk) {
+  if ((a.lockAccounts ?? []).length > 0)
+    throw new RangeError("this build's program takes no lock account at a join: it would refuse the transaction");
   const potEntry = await potEntryAddress(a.pot, a.baker.address, a.answer);
   return {
     baker: a.baker,
     config: await configAddress(),
     pot: a.pot,
     potVault: await potVaultAddress(a.pot),
-    cake: await cakeAddress(a.pot),
+    cake: await potCakeAddress(a.pot),
     potEntry,
     potJoin: await potJoinAddress(potEntry, a.joinIndex),
     solUsdPrice: SOL_USD_ACCOUNT,
@@ -68,9 +69,8 @@ export async function buildPotJoin(a: PotJoinAsk & { amount: bigint }): Promise<
     maxTurboLamports: a.maxTurboLamports ?? 0n,
     guess: a.guess ?? 0n,
   });
-  const lock = (a.lockAccounts ?? []).map(ro);
   const tail = a.usdc ? await campaignTail(a.usdc, a.pot, [await ataAddress(a.baker.address, a.usdc.mint)]) : [];
-  return withAccounts(ix, [...lock, ...tail]);
+  return withAccounts(ix, tail);
 }
 
 /**
@@ -89,8 +89,6 @@ export async function buildPotVoucherJoin(a: PotJoinAsk & { nonce: bigint; loade
     maxTurboLamports: a.maxTurboLamports ?? 0n,
     guess: a.guess ?? 0n,
   });
-  const lock = (a.lockAccounts ?? []).map(ro);
   const own = a.usdc ? [await ataAddress(a.baker.address, a.usdc.mint), await heldToken(voucher)] : [];
-  const tail = a.usdc ? await campaignTail(a.usdc, a.pot, own) : [];
-  return withAccounts(ix, [...lock, ...tail]);
+  return withAccounts(ix, a.usdc ? await campaignTail(a.usdc, a.pot, own) : []);
 }
