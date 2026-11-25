@@ -115,9 +115,11 @@ export function keptOf(p: Record<string, any>): bigint {
   const opening = p.opening_fee as bigint;
   if (p.settle_mode === 0 || p.settle_mode === 2) {
     const share = p.origin === 2 ? (p.snapshot.share as bigint) : 0n;
-    return p.snapshot.fee - p.share_from_fee + opening + share + p.snapshot.turbo_fee;
+    return (
+      (p.snapshot.fee as bigint) - (p.share_from_fee as bigint) + opening + share + (p.snapshot.turbo_fee as bigint)
+    );
   }
-  if (p.settle_mode === 1) return p.one_sided_fees + opening;
+  if (p.settle_mode === 1) return (p.one_sided_fees as bigint) + opening;
   return HOUSE_FAILURE.has(p.void_reason) ? 0n : opening;
 }
 
@@ -130,15 +132,16 @@ export function openingBack(p: Record<string, any>): bigint {
 
 /** What the books say has left the vault: the entries, the share, the voucher principal, the Turbo, the fee, the prizes. */
 export function booksOut(p: Record<string, any>): bigint {
-  return (
-    p.snapshot.paid_out +
-    p.voucher_to_fee +
-    p.snapshot.turbo_paid_out +
-    (p.fee_collected ? keptOf(p) : 0n) +
-    (p.prize_settled ? openingBack(p) : 0n) +
-    p.sponsor_prize_returned +
-    p.sponsor_brot_returned
-  );
+  const parts = [
+    p.snapshot.paid_out,
+    p.voucher_to_fee,
+    p.snapshot.turbo_paid_out,
+    p.fee_collected ? keptOf(p) : 0n,
+    p.prize_settled ? openingBack(p) : 0n,
+    p.sponsor_prize_returned,
+    p.sponsor_brot_returned,
+  ] as bigint[];
+  return parts.reduce((sum, part) => sum + part, 0n);
 }
 
 /** I25 after any instruction of the settlement: the vault holds exactly `booked_in − booked_out`. */
@@ -147,7 +150,7 @@ export const booksEqualVaultAfter = (w: World, at: PotAt) => {
   return held(w, at) === (p.snapshot.booked_in as bigint) - booksOut(p);
 };
 
-export type Run = { sent: Sent; label: string };
+export type Run = { sent: Extract<Sent, { ok: true }>; label: string };
 
 /** Sends `instructions` one by one, each expected to succeed with the books equal to the vault after it (I25). */
 export async function stepBooks(w: UsdcWorld, at: PotAt, label: string, instruction: Instruction, log: Run[]) {
@@ -165,11 +168,18 @@ export async function settleAll(
   w: UsdcWorld,
   at: PotAt,
   bakers: Address[],
-  o: { page?: number; sponsors?: Address[]; payer: Address; skipTally?: boolean },
+  o: {
+    page?: number;
+    sponsors?: Address[];
+    payer: Address;
+    tally?: "before" | "after" | "never";
+    stopBeforeClose?: boolean;
+    cancelled?: boolean;
+  },
 ) {
   const log: Run[] = [];
   const entries = await entriesOf(w, at, bakers);
-  if (!o.skipTally) {
+  const tally = async () => {
     for (const e of entries) {
       const total = Number(readPotEntry(w, e.entry).join_count);
       for (let from = 0; from < total; from += o.page ?? total) {
@@ -177,22 +187,42 @@ export async function settleAll(
         await stepBooks(w, at, "pot_tally", await potTallyIx(at, e.entry, e.baker, from, count), log);
       }
     }
-  }
-  await stepBooks(w, at, "pot_finalize", await potFinalizeIx(at), log);
-  for (const e of entries) {
-    await stepBooks(w, at, "pot_settle_entry", await settleEntryIx(w, at, e.baker, e.answer), log);
+  };
+  const when = o.tally ?? "before";
+  if (!o.cancelled) {
+    if (when === "before") await tally();
+    await stepBooks(w, at, "pot_finalize", await potFinalizeIx(at), log);
+    if (when === "after") await tally();
+    for (const e of entries) {
+      await stepBooks(w, at, "pot_settle_entry", await settleEntryIx(w, at, e.baker, e.answer), log);
+    }
   }
   await stepBooks(w, at, "pot_collect_fee", await collectFeeIx(w, at), log);
   const pot = readPot(w, at.pot);
-  if (pot.creator_share_settled === 0) {
+  if (pot.creator_share_settled === 0 && (pot.snapshot.share as bigint) > 0n) {
     await stepBooks(w, at, "pot_settle_creator_share", await shareIx(w, at, pot.creator), log);
   }
   await stepBooks(w, at, "pot_settle_prize", await prizeIx(w, at, pot.creator), log);
   for (const sponsor of o.sponsors ?? []) {
     await stepBooks(w, at, "pot_settle_sponsor_prize", await sponsorPrizeIx(w, at, sponsor), log);
   }
-  await stepBooks(w, at, "pot_close", await potCloseIx(w, at, o.payer), log);
+  if (!o.stopBeforeClose) await stepBooks(w, at, "pot_close", await potCloseIx(w, at, o.payer), log);
   return log;
+}
+
+/** A closed account is the System Program's and empty, or never there. */
+export const gone = (w: World, a: Address) => {
+  const account = w.client.svm.getAccount(a);
+  return !account.exists || account.data.length === 0;
+};
+
+/** Everything the wallets, the accounts and the fee vault hold: SOL, and for a USDC pot the units in the ATAs. */
+export async function total(w: UsdcWorld, wallets: Address[], accounts: Address[], usdc: boolean) {
+  const sol = [...wallets, ...accounts, await P.feeVaultPda()].reduce((sum, a) => sum + balance(w, a), 0n);
+  if (!usdc) return { sol, units: 0n };
+  const atas = await Promise.all(wallets.map((a) => ataOf(a, w.mint)));
+  const units = [...atas, await feeVaultTokenPda(w.mint)].reduce((sum, a) => sum + tokenBalance(w, a), 0n);
+  return { sol, units };
 }
 
 export { held, vaultTokenPda };

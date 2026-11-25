@@ -105,8 +105,21 @@ export const BUILT_49: readonly string[] = [
   "AdminPotDecide",
   "PotCreatorCancel",
 ];
+/** Sprint 50 built the pot's tally, snapshot, payments and close (68 and 70 to 76). */
+export const BUILT_50: readonly string[] = [
+  "PotTally",
+  "PotFinalize",
+  "PotSettleEntry",
+  "PotCollectFee",
+  "PotSettleCreatorShare",
+  "PotSettlePrize",
+  "PotSettleSponsorPrize",
+  "PotClose",
+];
 /** The stubs the program still refuses with `InstructionNotBuilt`; `SCAFFOLD` keeps the layouts of every one. */
-export const STUBS: readonly Stub[] = SCAFFOLD.filter((s) => !BUILT_47.includes(s.name) && !BUILT_49.includes(s.name));
+export const STUBS: readonly Stub[] = SCAFFOLD.filter(
+  (s) => !BUILT_47.includes(s.name) && !BUILT_49.includes(s.name) && !BUILT_50.includes(s.name),
+);
 
 /** Where a test's builder points each named slot: the signer, and the accounts its fixtures derive from it. */
 export async function stubAddresses(who: Address, campaignId = 7n): Promise<Record<string, Address>> {

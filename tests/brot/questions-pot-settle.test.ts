@@ -16,27 +16,9 @@ import * as P from "./program";
 import { cakeResolveIx, later } from "./questions-cake-flow";
 import { joinPot, potAddPrizeIx, potConfirmIx, recordAll } from "./questions-pot-flow";
 import { ask, E8, openPot, potWorld, readPot } from "./questions-pot-kit";
-import { entriesOf, settleAll } from "./questions-pot-settle-kit";
-import { balance, expectOk, fundedWallet, now, send, setTime } from "./setup";
-import { ataOf, feeVaultTokenPda, tokenBalance } from "./usdc-kit";
+import { entriesOf, gone, settleAll, total } from "./questions-pot-settle-kit";
+import { expectOk, fundedWallet, now, send, setTime } from "./setup";
 import { USD, usdcBaker } from "./usdc-support";
-
-const gone = (
-  w: { client: { svm: { getAccount(a: Address): { exists: boolean; data: Uint8Array } } } },
-  a: Address,
-) => {
-  const account = w.client.svm.getAccount(a);
-  return !account.exists || account.data.length === 0;
-};
-
-/** Everything the named wallets and the fee vault hold, SOL and (for a USDC pot) units, plus the accounts' rents. */
-async function total(w: any, wallets: Address[], accounts: Address[], mint?: Address) {
-  const sol = [...wallets, ...accounts, await P.feeVaultPda()].reduce((sum, a) => sum + balance(w, a), 0n);
-  if (!mint) return { sol, units: 0n };
-  const atas = await Promise.all(wallets.map((a) => ataOf(a, mint)));
-  const units = [...atas, await feeVaultTokenPda(mint)].reduce((sum, a) => sum + tokenBalance(w, a), 0n);
-  return { sol, units };
-}
 
 async function lifecycle(usdc: boolean, orderDesc: number, page?: number) {
   const w = await potWorld();
@@ -45,7 +27,7 @@ async function lifecycle(usdc: boolean, orderDesc: number, page?: number) {
   const baker = () => (usdc ? usdcBaker(w) : fundedWallet(w, 1_000n));
   const [b0, b1, b2, b3, sponsor] = [await baker(), await baker(), await baker(), await baker(), await baker()];
   const wallets = [w.creator.address, b0.address, b1.address, b2.address, b3.address, sponsor.address];
-  const before = await total(w, wallets, [], usdc ? w.mint : undefined);
+  const before = await total(w, wallets, [], usdc);
   const o = await openPot(w, a);
   expectOk(o.sent);
   const payer = w.creator.address;
@@ -76,7 +58,7 @@ async function lifecycle(usdc: boolean, orderDesc: number, page?: number) {
   expectOk(await send(w, [cakeResolveIx(o.cake, o.pot)]));
   expectOk(await send(w, [await potConfirmIx(w.team, o.pot)]));
   const log = await settleAll(w, o, bakers, { page, sponsors: [sponsor.address, w.creator.address], payer });
-  const after = await total(w, wallets, accounts, usdc ? w.mint : undefined);
+  const after = await total(w, wallets, accounts, usdc);
   return { w, o, log, before, after, entries, joins, bakers, wallets, accounts, lateAt, period };
 }
 
