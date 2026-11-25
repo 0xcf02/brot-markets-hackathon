@@ -2,7 +2,7 @@
  * Purpose: the exact data size of every instruction the summary describes, discriminator included, from the generated
  *          decoders, so a summary never describes bytes the program would refuse as `BadInstructionData`. An
  *          instruction with no size here is never trusted (the stubs, until their sprint writes their summary).
- * Version: 0.1.5 (Sprint 47: the Cake's four; 0.1.4, Sprint 44: `admin_set_formats`; 0.1.3, Sprint 43: the pool window's two; 0.1.2, Sprint 30: the Fornada; 0.1.1, Sprint 26: the added prizes; 0.1.0, Sprint 27: moved out of ./summary-other.ts, which re-exports it;
+ * Version: 0.1.6 (Sprint 49: the pot's eleven; 0.1.5, Sprint 47: the Cake's four; 0.1.4, Sprint 44: `admin_set_formats`; 0.1.3, Sprint 43: the pool window's two; 0.1.2, Sprint 30: the Fornada; 0.1.1, Sprint 26: the added prizes; 0.1.0, Sprint 27: moved out of ./summary-other.ts, which re-exports it;
  *          the seeder and the vouchers)
  * Sprint:  05 (SDK); the scaffold of Sprints 14–15 (2026-10-13); 14 (lane L14B); 15 (lane L15); 23; 24; 25; 26; 27; 43
  */
@@ -81,4 +81,16 @@ export const DATA_SIZE: Partial<Record<B, number>> = {
   [B.CakeRecord]: G.getCakeRecordInstructionDataDecoder().fixedSize,
   [B.CakeResolve]: G.getCakeResolveInstructionDataDecoder().fixedSize,
   [B.CakeRelease]: G.getCakeReleaseInstructionDataDecoder().fixedSize,
+  // Sprint 49: the pot's openings, joins, prize, cancel, review and contest (said by ./summary-pot-words.ts).
+  [B.PotOpen]: G.getPotOpenInstructionDataDecoder().fixedSize,
+  [B.HousePotOpen]: G.getHousePotOpenInstructionDataDecoder().fixedSize,
+  [B.PotJoin]: G.getPotJoinInstructionDataDecoder().fixedSize,
+  [B.PotVoucherJoin]: G.getPotVoucherJoinInstructionDataDecoder().fixedSize,
+  [B.PotAddPrize]: G.getPotAddPrizeInstructionDataDecoder().fixedSize,
+  [B.TeamPotConfirm]: G.getTeamPotConfirmInstructionDataDecoder().fixedSize,
+  [B.TeamPotVoid]: G.getTeamPotVoidInstructionDataDecoder().fixedSize,
+  [B.TeamPotOpenContest]: G.getTeamPotOpenContestInstructionDataDecoder().fixedSize,
+  [B.PotReread]: G.getPotRereadInstructionDataDecoder().fixedSize,
+  [B.AdminPotDecide]: G.getAdminPotDecideInstructionDataDecoder().fixedSize,
+  [B.PotCreatorCancel]: G.getPotCreatorCancelInstructionDataDecoder().fixedSize,
 };

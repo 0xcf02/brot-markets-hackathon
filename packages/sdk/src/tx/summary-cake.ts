@@ -95,7 +95,7 @@ export function roleFits(
 }
 
 /** A price subject's feed by its index in the cluster's list, or the index alone when the cluster is not known. */
-function feedName(index: number, cluster: Cluster | undefined): string {
+export function feedName(index: number, cluster: Cluster | undefined): string {
   if (!cluster) return `feed ${index} of the cluster's compiled list`;
   const entry = feedsOf(cluster)[index];
   return entry

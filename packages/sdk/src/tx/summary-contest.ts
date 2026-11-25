@@ -47,7 +47,10 @@ const UNSIGNABLE: readonly VoidReason[] = [
  * Sprint 43). `null` for any other instruction or reason.
  */
 export function signedReasonProblem(type: B, data: { reason?: unknown; voidReason?: unknown }): string | null {
-  const reason = type === B.TeamVoidCampaign ? data.reason : type === B.AdminDecideContest ? data.voidReason : null;
+  // Sprint 49: a pot's void and decision take the same reasons (`team_pot_void`, `admin_pot_decide`).
+  const team = type === B.TeamVoidCampaign || type === B.TeamPotVoid;
+  const admin = type === B.AdminDecideContest || type === B.AdminPotDecide;
+  const reason = team ? data.reason : admin ? data.voidReason : null;
   if (!UNSIGNABLE.includes(reason as VoidReason)) return null;
   return `the program refuses ${VoidReason[reason as VoidReason]} as a team's or the admin's void reason (BadInstructionData)`;
 }

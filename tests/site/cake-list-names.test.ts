@@ -26,7 +26,6 @@ import {
 
 import { CAKE_COPY } from "../../app/features/cake/copy";
 import { itemCakeOf } from "../../app/features/cake/naming";
-import { kindLabel } from "../../app/features/campaigns/card-parts";
 import { closedCard, closedToCampaign } from "../../app/features/campaigns/closed";
 import { ISLAND_FIRST } from "../../app/features/campaigns/closed-fixtures";
 import { stateLine } from "../../app/features/campaigns/state-line";
@@ -114,8 +113,8 @@ describe("kind 19 on the list surfaces", () => {
     const card = closedCard(closed({ cake: DUEL }), NOW);
     expect(card.title).toMatch(/^Does ETH rise more than SOL, in %, from the opening to .+\?$/);
     expect(card.cake?.names).toEqual({ yes: "ETH", no: "SOL" });
-    expect(kindLabel(card)).toBe("Head to head");
-    expect(kindLabel(closedCard(closed({ cake: LINE }), NOW))).toBe("Above or below");
+    expect(card.cake?.kindName).toBe("Head to head");
+    expect(closedCard(closed({ cake: LINE }), NOW).cake?.kindName).toBe("Above or below");
     expect(card.stateLine).toBe("Result: ETH · paid out");
     expect(stateLine(closedToCampaign(closed({ cake: DUEL, outcome: "No" })))).toBe("Result: SOL · paid out");
     // The fallback: no `cake`, or one that names nothing.
@@ -123,16 +122,14 @@ describe("kind 19 on the list surfaces", () => {
       const plain = closedCard(closed({ cake }), NOW);
       expect([plain.title, plain.cake?.names ?? null]).toEqual(["A two-answer question?", null]);
       expect(plain.stateLine).toBe(`Result: ${CAKE_COPY.neutral.yes} · paid out`);
-      expect(kindLabel(plain)).toBe(cake === BARE ? "Head to head" : "A two-answer question");
+      expect(plain.cake?.kindName).toBe(cake === BARE ? "Head to head" : undefined);
     }
   });
 
   test("a campaign of another kind says what it said, whatever rides on the item", () => {
     const before = closedCard(ClosedCampaignSchema.parse(ISLAND_FIRST), NOW);
     const after = closedCard(ClosedCampaignSchema.parse({ ...ISLAND_FIRST, cake: DUEL, house_demo: false }), NOW);
-    expect([after.title, after.stateLine, kindLabel(after), after.cake]).toEqual([
-      ...[before.title, before.stateLine, kindLabel(before), undefined],
-    ]);
+    expect([after.title, after.stateLine, after.cake]).toEqual([before.title, before.stateLine, undefined]);
     expect(MINE.answer("Yes")).toBe("Answer: YES");
     expect(MINE.answer("No")).toBe("Answer: NO");
     expect(MINE.answer("Void")).toBe("Voided");

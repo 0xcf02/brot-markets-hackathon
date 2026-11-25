@@ -115,17 +115,7 @@ export const SECTION_LIMITS_V5 = {
  * `AdminSetFormats`, which it builds; each sprint removes the names it builds.
  */
 export const NOT_BUILT: readonly string[] = [
-  "PotOpen",
-  "HousePotOpen",
-  "PotJoin",
-  "PotVoucherJoin",
-  "PotAddPrize",
   "LedgerPost",
-  "TeamPotConfirm",
-  "TeamPotVoid",
-  "TeamPotOpenContest",
-  "PotReread",
-  "AdminPotDecide",
   "PotTally",
   "PotGuessRecount",
   "PotFinalize",
@@ -135,7 +125,6 @@ export const NOT_BUILT: readonly string[] = [
   "PotSettlePrize",
   "PotSettleSponsorPrize",
   "PotClose",
-  "PotCreatorCancel",
   "AdminSetLedger",
 ];
 

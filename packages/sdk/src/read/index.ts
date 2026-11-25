@@ -81,3 +81,5 @@ export * from "./cake-names";
 export * from "./validate/cake-create";
 export * from "./validate/cake-opening";
 export { storedContentHash } from "./validate/cake-open";
+// Sprint 49: the pot (its public state from chain time).
+export * from "./pot-view";

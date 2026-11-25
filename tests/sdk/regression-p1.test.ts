@@ -44,37 +44,39 @@ describe("the regression proof, in the SDK", () => {
     expect(read(SETS[1].record).campaigns.filter((k) => !latest.has(k.address)).length).toBeGreaterThan(0);
   });
 
-  test.each(SETS)("the $name set: each campaign decodes, holds 0, and classes every void as before", (set) => {
-    const record = read(set.record);
-    expect(record.campaigns.length).toBeGreaterThan(0);
-    for (const k of record.campaigns) {
-      const data = bytesOf(set, k.address);
-      expect([k.address, createHash("sha256").update(data).digest("hex")]).toEqual([
-        k.address,
-        record.accounts[k.address].sha256,
-      ]);
-      const c = R.decodeCampaign({ owner: record.accounts[k.address].owner, data });
-      expect([k.address, c.kind, c.reserved[0], k.p1Byte ?? 0]).toEqual([k.address, k.kind, 0, 0]);
-      for (const cluster of ["devnet", "mainnet"] as const) {
-        expect(R.priceFailureHouse(c, cluster)).toBe(false);
-        for (const reason of REASONS) {
-          const got = R.campaignVoidClass({ ...c, voidReason: reason }, cluster);
-          expect([k.address, cluster, reason, got]).toEqual([k.address, cluster, reason, R.voidClassOf(reason)]);
+  for (const set of SETS) {
+    test(`the ${set.name} set: each campaign decodes, holds 0, and classes every void as before`, () => {
+      const record = read(set.record);
+      expect(record.campaigns.length).toBeGreaterThan(0);
+      for (const k of record.campaigns) {
+        const data = bytesOf(set, k.address);
+        expect([k.address, createHash("sha256").update(data).digest("hex")]).toEqual([
+          k.address,
+          record.accounts[k.address].sha256,
+        ]);
+        const c = R.decodeCampaign({ owner: record.accounts[k.address].owner, data });
+        expect([k.address, c.kind, c.reserved[0], k.p1Byte ?? 0]).toEqual([k.address, k.kind, 0, 0]);
+        for (const cluster of ["devnet", "mainnet"] as const) {
+          expect(R.priceFailureHouse(c, cluster)).toBe(false);
+          for (const reason of REASONS) {
+            const got = R.campaignVoidClass({ ...c, voidReason: reason }, cluster);
+            expect([k.address, cluster, reason, got]).toEqual([k.address, cluster, reason, R.voidClassOf(reason)]);
+          }
+          // The captured layer's void: a stale feed, settled as a refund. Brot keeps the opening fee, as before.
+          const voided = {
+            ...c,
+            outcome: R.Outcome.Void,
+            voidReason: R.VoidReason.StaleFeed,
+            settleMode: R.SettleMode.Refund,
+          };
+          expect(R.storedVerdict(voided, cluster)).toEqual({ kind: "Void", voidClass: "OutsideCause" });
+          expect(R.prizeReturnOf(voided, cluster)).toEqual({ prize: c.prizeLamports, openingFee: 0n });
+          // A price campaign's feed is priced around the clock; another kind names no feed (Sprint 47's capture holds
+          // two kind 1 campaigns).
+          if (R.readsFeed(c.kind)) expect(R.feedHoursOf(cluster, R.bytesToHex(c.feedId))).toBe("AroundTheClock");
         }
-        // The captured layer's void: a stale feed, settled as a refund. Brot keeps the opening fee, as before.
-        const voided = {
-          ...c,
-          outcome: R.Outcome.Void,
-          voidReason: R.VoidReason.StaleFeed,
-          settleMode: R.SettleMode.Refund,
-        };
-        expect(R.storedVerdict(voided, cluster)).toEqual({ kind: "Void", voidClass: "OutsideCause" });
-        expect(R.prizeReturnOf(voided, cluster)).toEqual({ prize: c.prizeLamports, openingFee: 0n });
-        // A price campaign's feed is priced around the clock; another kind names no feed (Sprint 47's capture holds
-        // two kind 1 campaigns).
-        if (R.readsFeed(c.kind)) expect(R.feedHoursOf(cluster, R.bytesToHex(c.feedId))).toBe("AroundTheClock");
+        expect(closedDeadlineOf(c, "devnet")).toBeNull();
       }
-      expect(closedDeadlineOf(c, "devnet")).toBeNull();
-    }
-  });
+    });
+  }
 });
