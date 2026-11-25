@@ -65,7 +65,10 @@ describe("pot review", () => {
   test("a team key relabels a void inside the window, but never a house failure as an outside cause (6377)", async () => {
     const { w, o } = await staleVoid();
     expectError(await send(w, [await potVoidIx(w.team, o.pot, P.VoidReason.TeamOutsideCause)]), "HouseFailureRelabel");
-    expectError(await send(w, [await potVoidIx(w.team, o.pot, P.VoidReason.UnreadableAccount)]), "VoidReasonNotForTeam");
+    expectError(
+      await send(w, [await potVoidIx(w.team, o.pot, P.VoidReason.UnreadableAccount)]),
+      "VoidReasonNotForTeam",
+    );
     expectError(await send(w, [await potVoidIx(w.team, o.pot, 6)]), "BadInstructionData");
     expectError(await send(w, [await potVoidIx(w.creator, o.pot, P.VoidReason.TeamHouseFailure)]), "NotTeamMember");
     const note = new Uint8Array(32).fill(3);

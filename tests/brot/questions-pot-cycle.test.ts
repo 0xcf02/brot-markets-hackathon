@@ -13,15 +13,7 @@ import { describe, expect, test } from "bun:test";
 import * as P from "./program";
 import { CakeState, Format } from "./questions-cake-kit";
 import { readCake } from "./questions-cake-read";
-import {
-  booksEqualVault,
-  entryOf,
-  held,
-  joinPot,
-  potConfirmIx,
-  recordAll,
-  resolvePot,
-} from "./questions-pot-flow";
+import { booksEqualVault, entryOf, held, joinPot, potConfirmIx, recordAll, resolvePot } from "./questions-pot-flow";
 import { ask, E8, openPot, potWorld, readPot, readPotEntry, readPotJoin, ZERO } from "./questions-pot-kit";
 import { accountData, expectError, expectOk, fundedWallet, now, send, type Sent } from "./setup";
 import { USD, usdcBaker } from "./usdc-support";

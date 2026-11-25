@@ -1,0 +1,38 @@
+[
+  {
+    "name": "F4 BTC, SOL, ETH, SOL",
+    "now": "1800000123",
+    "content_hash": "6827548dc7377f03a71d2aa4ad75646071961e7246132dc9cd7b03dfebaf3340",
+    "key": "fba70647d24b9a7833e1ed6b89ffa004e1a4bcb375201a78c705ed04ca8b4b8b"
+  },
+  {
+    "name": "F4 BTC, SOL, ETH, USDC",
+    "now": "1800000123",
+    "content_hash": "045178b53057b490f4bafa463687ff569d12059d76e8c36720ebc395b1ff0421",
+    "key": "765bf52bbb238b020857e02e11079b080f79a94f459cb4182a9867758f9a067a"
+  },
+  {
+    "name": "F4 least, WIF, BONK, SOL",
+    "now": "1800000123",
+    "content_hash": "cb99eb228fc0933c4ba502721bf10b5c872003d2267a22ccf63179f25284f9b9",
+    "key": "908f9771a099f51c2d51773059e2f8efee1a0ba32a7e74ba32214e1436bd91e4"
+  },
+  {
+    "name": "F5 ranges on SOL, two bounds",
+    "now": "1800000123",
+    "content_hash": "9726f87b10807c6c197b17eae57c0eddc39850cb7c27748c6dc671d150f6c3bb",
+    "key": "b3e396fa652ce2793098b00e4733bb92076623fd04eefad935fff5338d1d2295"
+  },
+  {
+    "name": "F8 race to two targets on SOL",
+    "now": "1800000123",
+    "content_hash": "1ca48ab82d1fc08ea58cc3d22659a012b53b1ac650fc55d1fdd1a1aedddc5aaf",
+    "key": "6e3c9dae2fca704048ba75f0d99ef0e0716ca8071f52f2470dd6aed897af26fd"
+  },
+  {
+    "name": "F7 guess on SOL, USDC",
+    "now": "1800000123",
+    "content_hash": "44cb75ae543dff40bc0d56303246a28162cebf31822af2383dc117d0f5cf5ed6",
+    "key": "e08410c1837b21731b4924cb0f1237ca31188f1fcec6edbbbb10bf97754a0206"
+  }
+]
