@@ -104,7 +104,9 @@ describe("loadKeeperSigner", () => {
     const path = join(await mkdtemp(join(tmpdir(), "keeper-")), "bad.json");
     await writeFile(path, JSON.stringify([1, 2, 3]));
     await expect(loadKeeperSigner(path)).rejects.toThrow("64-byte JSON array");
-  });
+    // A temp directory and a file read: under the shared machine's load the default 5 s was not always enough
+    // (Sprint 49's fix round).
+  }, 30_000);
 });
 
 describe("listOpenCampaigns", () => {
