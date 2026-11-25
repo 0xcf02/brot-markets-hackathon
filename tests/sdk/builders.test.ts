@@ -45,7 +45,22 @@ import { sdkPairs47, shape } from "./cake-pairs";
  * adds the builder and its pair below.
  */
 // `AdminSetFormats` (78) has its builder since Sprint 44; the Cake's four (53, 54, 60, 61) since 47 (./cake-pairs.ts).
-const NO_BUILDER_YET: readonly string[] = [...NOT_BUILT];
+// Sprint 49: lane qp built the pot's eleven in the program (out of `NOT_BUILT`); their SDK builders come with lane
+// qw's pass of the same sprint.
+const NO_BUILDER_YET: readonly string[] = [
+  ...NOT_BUILT,
+  "PotOpen",
+  "HousePotOpen",
+  "PotJoin",
+  "PotVoucherJoin",
+  "PotAddPrize",
+  "TeamPotConfirm",
+  "TeamPotVoid",
+  "TeamPotOpenContest",
+  "PotReread",
+  "AdminPotDecide",
+  "PotCreatorCancel",
+];
 /** A campaign's `question` when it stores no marker. */
 const NO_QUESTION = address("11111111111111111111111111111111");
 const params = Object.fromEntries(
