@@ -81,6 +81,12 @@ export const PublicCampaignSchema = z.object({
    * its page). Absent from an indexer older than Sprint 49.
    */
   cake: CakeItemSchema,
+  /**
+   * Sprint 49's fix round (lane qs): the indexer's `house_demo` of this opening, served only with its `cake`; `false` on
+   * every other kind, `null` when it cannot tell (maybe a demonstration), absent from an older API. Anything else is
+   * `null`, never a failed page.
+   */
+  house_demo: z.boolean().nullable().optional().catch(null),
   ...CampaignV5Fields,
 });
 

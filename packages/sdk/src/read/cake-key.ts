@@ -90,14 +90,18 @@ export function expandedContent(q: CakeQuestion, now: bigint): CakeContentArgs {
 /** `hashes_opening`: every F2 and F3 of this build is measured from a baseline. */
 const hashesOpening = (format: Format) => format === Format.OverUnder || format === Format.Duel;
 
-/** `content_hash` (module documentation). */
+/**
+ * `content_hash` (module documentation); a pot's (`pots/content.rs`) is the same bytes with its own `measured` (the
+ * formats whose opening enters the hash: ./pot-key.ts).
+ */
 export function cakeContentHash(
   counts: { format: Format; subjectCount: number; answerCount: number },
   content: CakeContentArgs,
   subjects: readonly StoredSubject[],
+  measured: (format: Format) => boolean = hashesOpening,
 ): Uint8Array {
   const pool = subjects[0] !== undefined && POOLS.includes(subjects[0].source);
-  const opens = hashesOpening(counts.format) && !pool ? onGrid(BigInt(content.opensAt), QUESTION_GRID_SECS) : 0n;
+  const opens = measured(counts.format) && !pool ? onGrid(BigInt(content.opensAt), QUESTION_GRID_SECS) : 0n;
   const deadline = pool ? 0n : BigInt(content.deadlineAt);
   const time = new Uint8Array(16);
   const view = new DataView(time.buffer);

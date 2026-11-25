@@ -96,7 +96,7 @@ function checkFields(q: CakeQuestion, source: SubjectSource) {
 }
 
 /** `market_open`: a feed outside the around-the-clock class is open at both moments, inside its window. */
-function marketOpen(cluster: Cluster, feedHex: string, opensAt: bigint, deadlineAt: bigint) {
+export function marketOpen(cluster: Cluster, feedHex: string, opensAt: bigint, deadlineAt: bigint) {
   const hours = feedHoursOf(cluster, feedHex);
   if (hours === null) refuse("OutsideMarketWindow");
   if (hours === "AroundTheClock") return;
@@ -133,7 +133,7 @@ function epochsAtBirth(q: CakeQuestion, chain: ChainTime, pace: EpochPace) {
 }
 
 /** `check_order`: ascending by group then key (a feed id or an account), group 0 led by the lower key, all distinct. */
-function checkOrder(subjects: readonly StoredSubject[], keyOf: (s: StoredSubject) => string) {
+export function checkOrder(subjects: readonly StoredSubject[], keyOf: (s: StoredSubject) => string) {
   const k = subjects.map(keyOf);
   const ordered = subjects.every(
     (s, i) => i === 0 || subjects[i - 1]!.group < s.group || (subjects[i - 1]!.group === s.group && k[i - 1]! < k[i]!),

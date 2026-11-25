@@ -21,10 +21,10 @@ import { ACCOUNT_LEN, ContestDecision, ContestStage, SPL_TOKEN_PROGRAM_ID, Tier,
 import { ACCOUNT_LEN_QUESTIONS } from "../read/constants-questions";
 import { formatBps, formatSol, formatUtc } from "../read/format";
 import { TEAM_VOID_REASONS } from "./decide-contest";
+import { potVoidClass } from "../read/math/pot-void";
 import { feedName } from "./summary-cake";
 import { askedSubjects, potInUsdc, type PotCtx } from "./summary-pot";
 import { formatUsdc } from "./summary-usdc-words";
-import { HOUSE_FAILURES } from "./summary-void";
 
 type Slots = Record<string, { address: string }>;
 type Meta = { address: string };
@@ -136,8 +136,9 @@ function describeJoin(type: B, a: Slots, d: Record<string, any>, extra: readonly
   );
 }
 
-/** A void's class by its reason, as the program's `is_house_failure` names it. */
-const classOf = (reason: VoidReason) => (HOUSE_FAILURES.includes(reason) ? "a house failure" : "an outside cause");
+/** A void's class by its reason, as the pot's own table names it (`pot_void_class`: `StaleFeed` is a house failure). */
+const classOf = (reason: VoidReason) =>
+  potVoidClass(reason) === "HouseFailure" ? "a house failure" : "an outside cause";
 
 function reviewText(type: B, a: Slots, d: Record<string, any>, extra: readonly Meta[]): string {
   const pot = a.pot.address;
@@ -147,7 +148,7 @@ function reviewText(type: B, a: Slots, d: Record<string, any>, extra: readonly M
     case B.TeamPotVoid: {
       const base = `Void pot ${pot}, the whole question (${VoidReason[d.reason] ?? `reason byte ${d.reason}`}), note hash ${bytesToHex(d.noteHash)}`;
       return TEAM_VOID_REASONS.includes(d.reason)
-        ? `${base}: ${classOf(d.reason)}; every answer is voided together, none is paid while another is voided`
+        ? `${base}: ${classOf(d.reason)}; only a result the Cake already voided, never one with winners, and never a house failure recorded as an outside cause; every answer is voided together`
         : `${base}, which the program refuses (VoidReasonNotForTeam)`;
     }
     case B.TeamPotOpenContest:

@@ -38,6 +38,8 @@ export {
   type GuessSums,
   type RadiusVerdict,
 } from "./pot-guess";
+export { potEstimateBps, type JoinedAnswer } from "./pot-estimate";
+export { potRelabelAllowed, potVoidClass } from "./pot-void";
 export { apportion, lateVoucher, voucherOnTime, type Back, type Parts, type VoucherEntry } from "./voucher-split";
 export {
   MIN_PRICE_EXPONENT,

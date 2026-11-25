@@ -81,5 +81,10 @@ export * from "./cake-names";
 export * from "./validate/cake-create";
 export * from "./validate/cake-opening";
 export { storedContentHash } from "./validate/cake-open";
-// Sprint 49: the pot (its public state from chain time).
+// Sprint 49: the pot (its public state from chain time, its question key, the rules of its opening and its join).
 export * from "./pot-view";
+export * from "./pot-ask";
+export * from "./pot-key";
+export * from "./validate/pot-open";
+export * from "./validate/pot-join";
+export { checkPotFields, checkPotShape, potPairLimits, POT_MIN_ANSWERS } from "./validate/pot-shape";

@@ -29,6 +29,8 @@ export * from "./builders/pot";
 export * from "./builders/pot-question";
 export * from "./builders/pot-join";
 export * from "./builders/pot-review";
+export * from "./prepare-open-pot";
+export * from "./prepare-join-pot";
 export * from "./builders/settlement";
 export * from "./builders/vouchers";
 export { ataAddress, buildOpenUsdcAccount, escrowSlots, type Usdc } from "./builders/token-tail";

@@ -20,7 +20,7 @@ const started = Date.now();
 for (const [file, text] of Object.entries(vectors)) {
   perFile[file] = 0;
   for (const line of text.split("\n")) {
-    const result = replay(line);
+    const result = replay(line, file);
     if (result === null) continue;
     perFile[file] += 1;
     perKind[result.kind] = (perKind[result.kind] ?? 0) + 1;

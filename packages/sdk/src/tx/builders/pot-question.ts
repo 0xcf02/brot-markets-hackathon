@@ -9,44 +9,11 @@
  * Version: 0.1.0
  * Sprint:  49 (lane qw: the pot's builders)
  */
-import type { Address } from "@solana/kit";
-
-import { Direction, Format, SubjectSource, type PotQuestionArgs } from "../../idl/generated/types";
+import { Direction, SubjectSource, type PotQuestionArgs } from "../../idl/generated/types";
+import { POT_LIVE_PRICES_MAX, POT_VALUES, type PotAsk } from "../../read/pot-ask";
 import { CAKE_MAX_SUBJECTS } from "./cake";
 
-/** The most live price accounts a level format passes at opening (section 8.2). */
-export const POT_LIVE_PRICES_MAX = 4;
-/** The compact content's values (`PotContent.values`). */
-export const POT_VALUES = 8;
-
-/** One subject as a pot's opener names it: a price by its feed index, any other by the account the opening reads. */
-export type PotSubjectAsk = {
-  source: SubjectSource;
-  field?: number;
-  group?: number;
-  direction?: Direction;
-  /** A price subject's index in this cluster's compiled feed list (`feeds.rs`). */
-  feedIndex?: number;
-  /** The account a subject read at opening passes after the listed slots; none for a price subject. */
-  account?: Address;
-};
-
-/** A pot's question: its format, its counts, its subjects and its compact content. */
-export type PotAsk = {
-  format: Format;
-  answerCount: number;
-  subjects: readonly PotSubjectAsk[];
-  deadlineAt: bigint;
-  /** A stake-pool question's E0 and E1; zero or left out for any other source. */
-  epochStart?: bigint;
-  epochEnd?: bigint;
-  /** F4 and F11: false for "most", true for "least". */
-  orderDesc?: boolean;
-  /** What the format reads, at most eight (module documentation); every value left out is zero. */
-  values?: readonly bigint[];
-  /** A level format's live price accounts, in subject order (at most four). */
-  livePrices?: readonly Address[];
-};
+export { POT_LIVE_PRICES_MAX, POT_VALUES, type PotAsk, type PotSubjectAsk } from "../../read/pot-ask";
 
 /** `PotQuestion` as arguments, every field left out zero (no field is optional, D-j). */
 export function potQuestionArgs(ask: PotAsk): PotQuestionArgs {

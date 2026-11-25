@@ -25,6 +25,7 @@ function pot(fields: Partial<R.Pot>): R.Pot {
     ...decoded,
     status: R.Status.Open,
     voidReason: R.VoidReason.None,
+    finalAt: 0n,
     entriesCloseAt: 1_000n,
     reviewEndsAt: 5_000n,
     contestState: R.ContestStage.None,
@@ -88,6 +89,22 @@ describe("a pot's public state", () => {
       contestLapsed: false,
     });
     expect(R.potPublicState(stage2, at(300_000n)).contestLapsed).toBe(true);
+  });
+
+  test("an act of the review or the contest makes the question final: Paid or Void by the void reason, not settled", () => {
+    // `final_at` is written by a confirmation, a team void, a matching re-read and the admin's decision; the status stays.
+    const done = (status: R.Status, voidReason: R.VoidReason) =>
+      R.potPublicState(pot({ status, voidReason, finalAt: 4_000n }), at(4_001n));
+    expect(done(R.Status.InReview, R.VoidReason.None)).toMatchObject({ state: "Paid", final: true, settled: false });
+    expect(done(R.Status.InReview, R.VoidReason.TeamHouseFailure)).toMatchObject({ state: "Void", final: true });
+    expect(done(R.Status.Contested, R.VoidReason.None)).toMatchObject({ state: "Paid", final: true, settled: false });
+    // A window nobody acted in lapses and stays in review; so does a pot not final.
+    expect(R.potPublicState(pot({ status: R.Status.InReview }), at(9_000n))).toMatchObject({
+      state: "InReview",
+      final: false,
+      windowEnded: true,
+    });
+    expect(R.potPublicState(pot({}), at(1n)).final).toBe(false);
   });
 
   test("Paid or Void by the pot's void reason; a status the program never writes is refused", () => {
