@@ -15,14 +15,16 @@
  */
 import { AccountRole, getAddressEncoder, type Address } from "@solana/kit";
 
+import type { Pot } from "../idl/generated/accounts";
 import { BrotMarketsInstruction as B } from "../idl/generated/programs";
 import { Currency, SEEDS, SPL_TOKEN_PROGRAM_ID, SYSTEM_PROGRAM_ID } from "../read/constants";
 import { ATA_PROGRAM_ID } from "../read/constants-v1";
 import { findPdaSync, tailShapeProblem } from "./summary-vault";
-import type { PotCtx } from "./summary-pot";
 
 type Meta = { address: Address; role: AccountRole };
 type Slots = Record<string, { address: string }>;
+/** What the screen read (the same shape as ./summary-pot.ts's `PotCtx`, kept here so the two files do not import each other). */
+type PotCtx = { pots?: ReadonlyMap<string, Pot> };
 
 export const POT_SETTLE: readonly B[] = [
   B.PotTally,
@@ -136,11 +138,11 @@ export function settleText(type: B, a: Slots, extra: readonly Meta[], ctx: PotCt
     case B.PotCollectFee:
       return `Move what Brot keeps from pot ${pot} (its share of the losing answers, a house pot's creator share, the Turbo fee and an opening fee kept) from its ${vault} to Brot's fee vault ${a.feeVault.address}: the program chooses the amount, and nobody else is paid`;
     case B.PotSettleCreatorShare:
-      return `Pay the creator's share of pot ${pot} once, from its ${vault} to the stored creator ${a.creator.address} only (to Brot's fee vault in a house pot)${held(a.creator.address)}`;
+      return `Pay the creator's share of pot ${pot} once, from its ${vault} to the stored creator ${a.creator.address} only (a house pot's share is Brot's and moves with its fee)${held(a.creator.address)}`;
     case B.PotSettlePrize:
-      return `Settle the opening prize of pot ${pot}: into the winners' split, or back from its ${vault} to ${a.recipient.address}, who opened it, when nobody is right or the question is voided (with the opening fee too after a technical failure)${held(a.recipient.address)}`;
+      return `Settle the opening prize of pot ${pot}: nothing moves when it was part of the winners' split; otherwise it goes back from its ${vault} to ${a.recipient.address}, who opened it (with the opening fee too after a technical failure)${held(a.recipient.address)}`;
     case B.PotSettleSponsorPrize:
-      return `Settle the prize ${a.sponsor.address} added to pot ${pot}: into the winners' split, or back from its ${vault} to ${a.sponsor.address}, Brot's part of it with it after a void${held(a.sponsor.address)}`;
+      return `Settle the prize ${a.sponsor.address} added to pot ${pot}: nothing moves when it was part of the winners' split; otherwise it goes back from its ${vault} to ${a.sponsor.address}, with Brot's part of it after a void${held(a.sponsor.address)}`;
     default:
       return `Close pot ${pot}, its ${vault}, its Cake ${a.cake.address} and its question marker ${a.question.address} once everything is settled: the rents go to ${a.rentPayer.address}, the dust to Brot's fee vault ${a.feeVault.address}, and the same question may be asked again`;
   }

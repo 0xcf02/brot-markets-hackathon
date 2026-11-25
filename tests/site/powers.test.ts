@@ -180,6 +180,16 @@ describe("powers table", () => {
       "pots/opening_event": null,
       "pots/reread_rules": null,
       "pots/shape": null,
+      // Sprint 50: the settlement's helpers, no instruction of their own.
+      "pots/tally_join": null,
+      "pots/tally_sums": null,
+      "pots/prize_books": null,
+      "pots/settle_books": null,
+      "pots/settle_common": null,
+      "pots/settle_pay": null,
+      "pots/settle_route": null,
+      "pots/finalize_rules": null,
+      "pots/entry_pay": null,
       "cakes/pot_half": null,
       "cakes/pot_outcome": null,
     };

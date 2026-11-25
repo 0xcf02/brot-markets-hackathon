@@ -4,7 +4,7 @@
  *          the empty answer's sentence, the time weight's two, the house demonstration), and this lane's proposals [PROP]
  *          for what section 14 leaves to the page: the kinds' names, the state words, the F-07 note, the rent, the prize's
  *          return, the standing, the entry close and a preparation's short refusal. English only (FD 2026-11-24). Never
- *          "market", "bet", "devnet", "long", "short", "odds", "race", "over/under" or "dead heat"; no line names Brot as
+ *          a word the brand and section 14 bar (tests/site/pot-page.test.ts lists them); no line names Brot as
  *          the cause of a void ("a technical failure"). Shown only while the pot's format is on (./gate.ts).
  * Version: 0.1.0
  * Sprint:  50 (lane qw)
