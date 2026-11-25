@@ -4,13 +4,13 @@
  *          loop (cake-runner.ts), never holding the cycle. Each pot is its own try with its own back-off
  *          (cake-memory.ts), and each step of it its own: a pot whose read, plan or landing fails is told and left for the
  *          next run, never dropped, and never stops another (Sprint 46's H3, Sprint 47's highs). A pot's turn is bounded:
- *          at most `POTS_PER_RUN` pots, `ROUNDS` re-plans of each (tally pages, the snapshot, each payment, the close),
+ *          at most `POTS_PER_RUN` pots with work, `ROUNDS` re-plans of each (tally pages, the snapshot, each payment, the close),
  *          `STEPS_PER_ROUND` steps in a round, all inside the run's time budget; a pot's entries are listed only when its
  *          plan needs them. The plan is pot-plan.ts's; every instruction is the SDK's (pot-usdc.ts), every wallet a stored
  *          one. A USDC pot goes through pot-usdc.ts (the token tail, the escrow path for a frozen or given-away account).
  *          A step that spent its tries is alerted (`pot_step_spent`) while it goes on every 6 hours.
  *          The review's and the contest's acts (confirm, void, contest, the stage-1 re-read) are the team's and are not here.
- * Version: 0.1.0
+ * Version: 0.1.1 (the bound counts the pots that had work, so a pot waiting on its deadline never starves another)
  * Sprint:  50 (lane qs: the pot)
  */
 import type { Address } from "@solana/kit";
@@ -59,23 +59,32 @@ async function reread(landing: LandingContext, at: PotAt): Promise<PotAt | null>
   return { ...at, pot: decodePot(held), cake: decoded };
 }
 
-/** One pot's rounds: plan, land, read it again while something landed. */
-async function potOne(deps: PotDutyDeps, landing: LandingContext, first: PotAt, chain: ChainTime, report: PotReport) {
+/** One pot's rounds: plan, land, read it again while something landed; whether it had any work (a read or a step). */
+async function potOne(
+  deps: PotDutyDeps,
+  landing: LandingContext,
+  first: PotAt,
+  chain: ChainTime,
+  report: PotReport,
+): Promise<boolean> {
   const nowMs = (deps.nowMs ?? Date.now)();
   let at: PotAt | null = first;
+  let worked = false;
   for (let round = 0; round < ROUNDS && at !== null; round++) {
     const current: PotAt = at;
-    const entries = needsPotEntries(current)
-      ? await withRetry(() => listPotEntries(landing.rpc, current.address))
-      : null;
+    const listed = needsPotEntries(current);
+    worked ||= listed;
+    const entries = listed ? await withRetry(() => listPotEntries(landing.rpc, current.address)) : null;
     const steps = planPot(current, entries, chain).filter((s) => deps.memory.mayTry(potStepKey(s), nowMs));
     const eligible = steps.slice(0, STEPS_PER_ROUND);
-    if (eligible.length === 0) return;
+    if (eligible.length === 0) return worked;
+    worked = true;
     const results = await land(deps, landing, current, eligible);
     for (const r of results) record(deps, current, r, nowMs, report);
-    if (!results.some((r) => r.outcome === "landed")) return;
+    if (!results.some((r) => r.outcome === "landed")) return worked;
     at = await reread(landing, current);
   }
+  return worked;
 }
 
 /** The round's steps landed: a SOL pot through the plain landing, a USDC pot through its token tail. */
@@ -104,16 +113,18 @@ export async function potDuties(deps: PotDutyDeps, landing: LandingContext, view
   const report: PotReport = { pots: 0, landed: 0, refused: 0, failed: 0, wouldSend: 0 };
   const clock = deps.nowMs ?? Date.now;
   const started = clock();
-  for (const at of (view.pots ?? []).slice(0, POTS_PER_RUN)) {
-    if (clock() - started >= (deps.budgetMs ?? POT_BUDGET_MS)) break;
+  let busy = 0;
+  // A pot with nothing to do costs nothing (the plan is pure), so only the pots that read or sent count to the bound.
+  for (const at of view.pots ?? []) {
+    if (busy >= POTS_PER_RUN || clock() - started >= (deps.budgetMs ?? POT_BUDGET_MS)) break;
     const key = `pot:${at.address}`;
     if (!deps.memory.mayTry(key, started)) continue;
-    report.pots++;
     try {
-      await potOne(deps, landing, at, view.chain, report);
+      if (await potOne(deps, landing, at, view.chain, report)) [busy, report.pots] = [busy + 1, report.pots + 1];
       deps.memory.done(key);
     } catch (error) {
       report.failed++;
+      [busy, report.pots] = [busy + 1, report.pots + 1];
       deps.memory.failed(key, started);
       deps.log("pot-error", { pot: at.address as Address, tries: deps.memory.tries(key), detail: text(error) });
     }

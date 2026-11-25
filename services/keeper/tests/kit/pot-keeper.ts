@@ -22,6 +22,9 @@ import { chainRpc } from "./litesvm-rpc";
 
 export type PotKeeperOptions = Parameters<typeof standInPoster>[1] & {
   stepMs?: number;
+  /** No Pyth service key: no price is recorded, and with `backstopOnly` a Cake is resolved only at its 30-day limit. */
+  key?: boolean;
+  backstopOnly?: boolean;
   /** The pots' duties off, as KEEPER_SETTLE=off leaves them: the Cakes are still recorded and resolved. */
   settle?: boolean;
 };
@@ -44,7 +47,8 @@ export async function potKeeperOn(w: World, o: PotKeeperOptions = {}) {
   const log = (event: string, fields: Record<string, unknown>) => void logs.push({ event, fields });
   const pot: PotDutyDeps = { memory, alerter: alerter as never, log, usdc, nowMs: () => ms };
   const deps: CakeDutyDeps = {
-    ...{ memory, alerter: alerter as never, price: {} as NonNullable<CakeDutyDeps["price"]>, log },
+    ...{ memory, alerter: alerter as never, log, backstopOnly: o.backstopOnly ?? false },
+    price: o.key === false ? null : ({} as NonNullable<CakeDutyDeps["price"]>),
     ...{ postProofs: stand.post, nowMs: () => ms, pot: o.settle === false ? null : pot },
   };
   /** One run (the machine clock moved first), on the view it read, with the pots as the cycle finds them. */

@@ -70,6 +70,17 @@ describe("a Cake's missing records and its decision", () => {
     expect(poolEpochs(cake())).toBeNull();
   });
 
+  test("a source the keeper does not record (a pot's counter, Clock or curve) is never due, and waits for the 30-day limit", () => {
+    const c = cake({ sources: [SubjectSource.PythPrice, SubjectSource.Clock, SubjectSource.DbcGraduation] });
+    // The price is due at its moment; the Clock's and the curve's records are lane qp's `what` 2 to 4, never the keeper's.
+    expect(windows(c, O)).toEqual(["due", "later", "later", "later", "later", "later"]);
+    expect(windows(c, 0n, 10n).slice(2)).toEqual(["later", "later", "later", "later"]);
+    expect(windows(c, 0n, 99n).slice(2)).toEqual(["later", "later", "later", "later"]);
+    const priced = cake({ sources: c.subjects.map((x) => x.source), recorded: bit(0, 0) | bit(0, 1) });
+    expect(cakeDecidable(priced, D + 10n, 99n)).toBe(false);
+    expect(cakeDecidable(priced, D + 2_592_001n, 0n)).toBe(true);
+  });
+
   test("cake_resolve decides on the backstop, a mark, a lapsed record or every record made; never while open", () => {
     const all = bit(0, 0) | bit(0, 1) | bit(1, 0) | bit(1, 1);
     expect(cakeDecidable(cake(), O + 10n, 0n)).toBe(false);

@@ -6,8 +6,8 @@
  *          proof, a changed exponent: `state/cake/access.rs`), and whether `cake_resolve` would decide now
  *          (`instructions/cakes/outcome.rs`'s `judge`, without its money: the backstop, a mark, a lapsed record, or
  *          every record made). The keeper's duties (cake-duty.ts) act only on what these say.
- * Version: 0.1.0
- * Sprint:  47 (lane qs: the Cake and kind 19)
+ * Version: 0.1.1 (Sprint 50: a source the keeper does not record is never due)
+ * Sprint:  47 (lane qs: the Cake and kind 19); 50
  */
 import { CakeState, DEVNET_FEEDS, QUESTION_CONSTANTS, SubjectSource, type Cake } from "@brot/sdk/read";
 
@@ -76,6 +76,10 @@ export function missingRecords(cake: Cake, now: bigint, epoch: bigint): Missing[
           lastAt,
           feedId: subject.feedId as Uint8Array,
         });
+      } else if (!isPoolSource(subject.source)) {
+        // Sprint 50: a pot's Cake may read a counter, the Clock or a curve (its records `what` 2 to 4, lane qp's): the keeper
+        // records prices and stake pools only, so such a record is never due and the Cake waits for its 30-day limit.
+        out.push({ subject: i, what, source: subject.source, window: "later" });
       } else {
         const e = what === BASELINE ? cake.content.epochStart : cake.content.epochEnd;
         const window: Window = epoch > e ? "lapsed" : epoch < e ? "later" : "due";

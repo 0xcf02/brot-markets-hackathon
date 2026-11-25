@@ -88,8 +88,8 @@ export function potRowOf(store: Store, pot: string, asked: number | undefined): 
 }
 
 /** `GET /api/v1/pots/:address?opening=`. */
-export function potAnswer(store: Store, text_: string, q: Map<string, string>): PotAnswer {
-  const row = potRowOf(store, addressOf(text_), whole(q.get("opening"), "opening", 1, 1_000_000));
+export function potAnswer(store: Store, address: string, q: Map<string, string>): PotAnswer {
+  const row = potRowOf(store, addressOf(address), whole(q.get("opening"), "opening", 1, 1_000_000));
   return { ...freshness(store), ...summaryOf(row), ...(JSON.parse(row.detail) as object) } as PotAnswer;
 }
 
