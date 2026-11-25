@@ -13,8 +13,22 @@
 import vectors from "../generated/vectors.json";
 import { KINDS, replay } from "./vector-rows";
 
+// Each kind's rows in pot-vectors.csv, as tests/sdk/pot-vectors.test.ts pins them: a generator that stops writing one
+// fails the bundle, not silently.
+const POT_KINDS = {
+  curve: 2010,
+  guess: 1500,
+  guess_sums: 600,
+  pot: 3114,
+  pot_fee: 2500,
+  refund_sums: 600,
+  snapshot: 1500,
+  weighted: 1500,
+  wide: 500,
+};
 const perKind = {};
 const perFile = {};
+const perFileKind = {};
 const mismatches = [];
 const started = Date.now();
 for (const [file, text] of Object.entries(vectors)) {
@@ -24,6 +38,8 @@ for (const [file, text] of Object.entries(vectors)) {
     if (result === null) continue;
     perFile[file] += 1;
     perKind[result.kind] = (perKind[result.kind] ?? 0) + 1;
+    perFileKind[file] = perFileKind[file] ?? {};
+    perFileKind[file][result.kind] = (perFileKind[file][result.kind] ?? 0) + 1;
     if (result.actual !== result.expected) mismatches.push({ file, line, actual: result.actual });
   }
 }
@@ -38,4 +54,12 @@ for (const { file, line, actual } of mismatches.slice(0, 5)) {
 }
 const short = Object.entries(perFile).filter(([, n]) => n < 10000);
 if (short.length > 0) throw new Error(`fewer than 10,000 rows in ${short.map(([file]) => file).join(", ")} (X0.3)`);
+const potFile = Object.keys(perFileKind).find((file) => file.includes("pot-vectors"));
+if (
+  !potFile ||
+  JSON.stringify(Object.entries(perFileKind[potFile]).sort()) !== JSON.stringify(Object.entries(POT_KINDS).sort())
+)
+  throw new Error(
+    `pot-vectors.csv's rows per kind are not ${JSON.stringify(POT_KINDS)}: ${JSON.stringify(perFileKind[potFile])}`,
+  );
 if (mismatches.length > 0) throw new Error(`${mismatches.length} vector rows differ from the Rust output`);

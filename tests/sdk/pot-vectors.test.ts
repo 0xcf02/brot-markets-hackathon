@@ -158,8 +158,21 @@ function replay(kind: string, i: string[]): string {
   }
 }
 
+/** Each kind's rows in pot-vectors.csv (programs/brot-markets/tests/math_vectors_pot.rs); tests/react-native/entries/vectors.js holds the same. */
+const POT_KINDS = {
+  curve: 2010,
+  guess: 1500,
+  guess_sums: 600,
+  pot: 3114,
+  pot_fee: 2500,
+  refund_sums: 600,
+  snapshot: 1500,
+  weighted: 1500,
+  wide: 500,
+};
+
 describe("sdk math matches rust pot vectors", () => {
   test("tests/vectors/pot-vectors.csv: pots, fees, weights, the curve, wide shares, the guess", () => {
-    replayFile("tests/vectors/pot-vectors.csv", replay);
+    replayFile("tests/vectors/pot-vectors.csv", replay, POT_KINDS);
   });
 });
