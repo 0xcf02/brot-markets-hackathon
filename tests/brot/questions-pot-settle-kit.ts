@@ -11,6 +11,7 @@ import type { Address, Instruction, KeyPairSigner } from "@solana/kit";
 import { data, eventSlots, ix, ro, rw } from "./instructions";
 import * as P from "./program";
 import { entryOf, held } from "./questions-pot-flow";
+import { booksEqualVaultAfter } from "./questions-pot-settle-oracle";
 import { readPot, readPotEntry, type PotAt } from "./questions-pot-kit";
 import { balance, expectOk, send, type Sent, type World } from "./setup";
 import { ataOf, feeVaultTokenPda, tokenBalance, vaultTokenPda } from "./usdc-kit";
@@ -107,49 +108,6 @@ export const holds = async (w: UsdcWorld, at: PotAt, wallet: Address) =>
 export const feeHolds = async (w: UsdcWorld, at: PotAt) =>
   isUsdc(w, at) ? tokenBalance(w, await feeVaultTokenPda(w.mint)) : balance(w, await P.feeVaultPda());
 
-/** A void's reasons that are the house's failure (`MissedWindow`, `StaleFeed`, `TeamHouseFailure`, `ExponentChanged`). */
-const HOUSE_FAILURE = new Set([1, 3, 4, 9]);
-
-/** What Brot keeps of a settled pot, by the stored mode (the kit's own oracle, written apart from `settle_books.rs`). */
-export function keptOf(p: Record<string, any>): bigint {
-  const opening = p.opening_fee as bigint;
-  if (p.settle_mode === 0 || p.settle_mode === 2) {
-    const share = p.origin === 2 ? (p.snapshot.share as bigint) : 0n;
-    return (
-      (p.snapshot.fee as bigint) - (p.share_from_fee as bigint) + opening + share + (p.snapshot.turbo_fee as bigint)
-    );
-  }
-  if (p.settle_mode === 1) return (p.one_sided_fees as bigint) + opening;
-  return HOUSE_FAILURE.has(p.void_reason) ? 0n : opening;
-}
-
-/** What the opening prize's settlement returns: the prize, and the opening fee after a house failure. */
-export function openingBack(p: Record<string, any>): bigint {
-  if (p.settle_mode === 0) return 0n;
-  const house = p.settle_mode === 3 && HOUSE_FAILURE.has(p.void_reason);
-  return (p.prize_lamports as bigint) + (house ? (p.opening_fee as bigint) : 0n);
-}
-
-/** What the books say has left the vault: the entries, the share, the voucher principal, the Turbo, the fee, the prizes. */
-export function booksOut(p: Record<string, any>): bigint {
-  const parts = [
-    p.snapshot.paid_out,
-    p.voucher_to_fee,
-    p.snapshot.turbo_paid_out,
-    p.fee_collected ? keptOf(p) : 0n,
-    p.prize_settled ? openingBack(p) : 0n,
-    p.sponsor_prize_returned,
-    p.sponsor_brot_returned,
-  ] as bigint[];
-  return parts.reduce((sum, part) => sum + part, 0n);
-}
-
-/** I25 after any instruction of the settlement: the vault holds exactly `booked_in − booked_out`. */
-export const booksEqualVaultAfter = (w: World, at: PotAt) => {
-  const p = readPot(w, at.pot);
-  return held(w, at) === (p.snapshot.booked_in as bigint) - booksOut(p);
-};
-
 export type Run = { sent: Extract<Sent, { ok: true }>; label: string };
 
 /** Sends `instructions` one by one, each expected to succeed with the books equal to the vault after it (I25). */
@@ -225,4 +183,4 @@ export async function total(w: UsdcWorld, wallets: Address[], accounts: Address[
   return { sol, units };
 }
 
-export { held, vaultTokenPda };
+export { booksEqualVaultAfter, held, vaultTokenPda };
