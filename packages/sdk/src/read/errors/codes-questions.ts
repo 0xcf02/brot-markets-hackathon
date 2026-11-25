@@ -45,6 +45,7 @@ export const CODES_QUESTIONS = {
   PotNotFinal: 6352,
   TouchProofStale: 6353,
   BaselineNotRecorded: 6354,
+  PotAlreadyFinal: 6355,
   RadiusUnconfirmed: 6361,
   RadiusRejected: 6362,
   RecountNotAllowed: 6363,

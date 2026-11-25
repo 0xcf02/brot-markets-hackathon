@@ -10,6 +10,8 @@ import {
   combineCodec,
   getAddressDecoder,
   getAddressEncoder,
+  getBooleanDecoder,
+  getBooleanEncoder,
   getStructDecoder,
   getStructEncoder,
   getU64Decoder,
@@ -19,16 +21,34 @@ import {
   type FixedSizeDecoder,
   type FixedSizeEncoder,
 } from "@solana/kit";
+import { getOriginDecoder, getOriginEncoder, type Origin, type OriginArgs } from ".";
 
-export type PotCancelled = { pot: Address; seq: bigint; canceller: Address };
+export type PotCancelled = {
+  pot: Address;
+  seq: bigint;
+  canceller: Address;
+  origin: Origin;
+  creditBurned: boolean;
+  valveReleased: boolean;
+};
 
-export type PotCancelledArgs = { pot: Address; seq: number | bigint; canceller: Address };
+export type PotCancelledArgs = {
+  pot: Address;
+  seq: number | bigint;
+  canceller: Address;
+  origin: OriginArgs;
+  creditBurned: boolean;
+  valveReleased: boolean;
+};
 
 export function getPotCancelledEncoder(): FixedSizeEncoder<PotCancelledArgs> {
   return getStructEncoder([
     ["pot", getAddressEncoder()],
     ["seq", getU64Encoder()],
     ["canceller", getAddressEncoder()],
+    ["origin", getOriginEncoder()],
+    ["creditBurned", getBooleanEncoder()],
+    ["valveReleased", getBooleanEncoder()],
   ]);
 }
 
@@ -37,6 +57,9 @@ export function getPotCancelledDecoder(): FixedSizeDecoder<PotCancelled> {
     ["pot", getAddressDecoder()],
     ["seq", getU64Decoder()],
     ["canceller", getAddressDecoder()],
+    ["origin", getOriginDecoder()],
+    ["creditBurned", getBooleanDecoder()],
+    ["valveReleased", getBooleanDecoder()],
   ]);
 }
 

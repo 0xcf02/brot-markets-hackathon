@@ -21,6 +21,8 @@ import {
   getArrayEncoder,
   getBytesDecoder,
   getBytesEncoder,
+  getI32Decoder,
+  getI32Encoder,
   getI64Decoder,
   getI64Encoder,
   getStructDecoder,
@@ -144,6 +146,16 @@ export type Pot = {
   contestedBy: Address;
   stageOneResult: number;
   stageOneCursor: number;
+  vaultTokenBump: number;
+  questionKey: ReadonlyUint8Array;
+  contestStage1Secs: number;
+  contestStage2Secs: number;
+  finalAt: bigint;
+  voidNoteHash: ReadonlyUint8Array;
+  openingUsd: bigint;
+  openingPrice: bigint;
+  openingPriceExponent: number;
+  openingPricePublishTime: bigint;
   reserved: ReadonlyUint8Array;
 };
 
@@ -199,6 +211,16 @@ export type PotArgs = {
   contestedBy: Address;
   stageOneResult: number;
   stageOneCursor: number;
+  vaultTokenBump: number;
+  questionKey: ReadonlyUint8Array;
+  contestStage1Secs: number;
+  contestStage2Secs: number;
+  finalAt: number | bigint;
+  voidNoteHash: ReadonlyUint8Array;
+  openingUsd: number | bigint;
+  openingPrice: number | bigint;
+  openingPriceExponent: number;
+  openingPricePublishTime: number | bigint;
   reserved: ReadonlyUint8Array;
 };
 
@@ -256,7 +278,17 @@ export function getPotEncoder(): FixedSizeEncoder<PotArgs> {
     ["contestedBy", getAddressEncoder()],
     ["stageOneResult", getU8Encoder()],
     ["stageOneCursor", getU32Encoder()],
-    ["reserved", fixEncoderSize(getBytesEncoder(), 300)],
+    ["vaultTokenBump", getU8Encoder()],
+    ["questionKey", fixEncoderSize(getBytesEncoder(), 32)],
+    ["contestStage1Secs", getU32Encoder()],
+    ["contestStage2Secs", getU32Encoder()],
+    ["finalAt", getI64Encoder()],
+    ["voidNoteHash", fixEncoderSize(getBytesEncoder(), 32)],
+    ["openingUsd", getU64Encoder()],
+    ["openingPrice", getI64Encoder()],
+    ["openingPriceExponent", getI32Encoder()],
+    ["openingPricePublishTime", getI64Encoder()],
+    ["reserved", fixEncoderSize(getBytesEncoder(), 191)],
   ]);
 }
 
@@ -314,7 +346,17 @@ export function getPotDecoder(): FixedSizeDecoder<Pot> {
     ["contestedBy", getAddressDecoder()],
     ["stageOneResult", getU8Decoder()],
     ["stageOneCursor", getU32Decoder()],
-    ["reserved", fixDecoderSize(getBytesDecoder(), 300)],
+    ["vaultTokenBump", getU8Decoder()],
+    ["questionKey", fixDecoderSize(getBytesDecoder(), 32)],
+    ["contestStage1Secs", getU32Decoder()],
+    ["contestStage2Secs", getU32Decoder()],
+    ["finalAt", getI64Decoder()],
+    ["voidNoteHash", fixDecoderSize(getBytesDecoder(), 32)],
+    ["openingUsd", getU64Decoder()],
+    ["openingPrice", getI64Decoder()],
+    ["openingPriceExponent", getI32Decoder()],
+    ["openingPricePublishTime", getI64Decoder()],
+    ["reserved", fixDecoderSize(getBytesDecoder(), 191)],
   ]);
 }
 

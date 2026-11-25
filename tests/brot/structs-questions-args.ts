@@ -12,13 +12,23 @@ export const SUBJECT_ARG: Layout = ["source", "field", "group", "direction", "fe
   (name) => [name, "u8"] as const,
 );
 
-const question: Layout = [
+/** A pot question's compact content (`PotContent`, 153 bytes): the program adds `opens_at` and the currency. */
+export const POT_CONTENT: Layout = [
+  ["deadline_at", "i64"],
+  ["epoch_start", "u64"],
+  ["epoch_end", "u64"],
+  ["order_desc", "bool"],
+  ["values", { array: "i128", len: 8 }],
+];
+/** `PotQuestion`, 206 bytes: what both pot openings name. */
+export const POT_QUESTION: Layout = [
   ["format", "u8"],
   ["subject_count", "u8"],
   ["answer_count", "u8"],
-  ["content", { struct: CAKE_CONTENT }],
+  ["content", { struct: POT_CONTENT }],
   ["subjects", { array: { struct: SUBJECT_ARG }, len: 10 }],
 ];
+const question: Layout = [["asked", { struct: POT_QUESTION }]];
 
 /** A two-answer question's compact content (`CompactContent`, 122 bytes): the program adds `opens_at`. */
 export const COMPACT_CONTENT: Layout = [

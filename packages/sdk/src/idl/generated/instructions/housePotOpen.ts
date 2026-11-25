@@ -45,22 +45,14 @@ import {
 } from "@solana/kit/program-client-core";
 import { BROT_MARKETS_PROGRAM_ADDRESS } from "../programs";
 import {
-  getCakeContentDecoder,
-  getCakeContentEncoder,
   getCurrencyDecoder,
   getCurrencyEncoder,
-  getFormatDecoder,
-  getFormatEncoder,
-  getSubjectArgDecoder,
-  getSubjectArgEncoder,
-  type CakeContent,
-  type CakeContentArgs,
+  getPotQuestionDecoder,
+  getPotQuestionEncoder,
   type Currency,
   type CurrencyArgs,
-  type Format,
-  type FormatArgs,
-  type SubjectArg,
-  type SubjectArgArgs,
+  type PotQuestion,
+  type PotQuestionArgs,
 } from "../types";
 
 export const HOUSE_POT_OPEN_DISCRIMINATOR = 56;
@@ -104,22 +96,14 @@ export type HousePotOpenInstruction<
 
 export type HousePotOpenInstructionData = {
   discriminator: number;
-  format: Format;
-  subjectCount: number;
-  answerCount: number;
-  content: CakeContent;
-  subjects: Array<SubjectArg>;
+  asked: PotQuestion;
   currency: Currency;
   expectedParamsVersion: number;
   operators: Array<Address>;
 };
 
 export type HousePotOpenInstructionDataArgs = {
-  format: FormatArgs;
-  subjectCount: number;
-  answerCount: number;
-  content: CakeContentArgs;
-  subjects: Array<SubjectArgArgs>;
+  asked: PotQuestionArgs;
   currency: CurrencyArgs;
   expectedParamsVersion: number;
   operators: Array<Address>;
@@ -129,11 +113,7 @@ export function getHousePotOpenInstructionDataEncoder(): FixedSizeEncoder<HouseP
   return transformEncoder(
     getStructEncoder([
       ["discriminator", getU8Encoder()],
-      ["format", getFormatEncoder()],
-      ["subjectCount", getU8Encoder()],
-      ["answerCount", getU8Encoder()],
-      ["content", getCakeContentEncoder()],
-      ["subjects", getArrayEncoder(getSubjectArgEncoder(), { size: 10 })],
+      ["asked", getPotQuestionEncoder()],
       ["currency", getCurrencyEncoder()],
       ["expectedParamsVersion", getU32Encoder()],
       ["operators", getArrayEncoder(getAddressEncoder(), { size: 2 })],
@@ -145,11 +125,7 @@ export function getHousePotOpenInstructionDataEncoder(): FixedSizeEncoder<HouseP
 export function getHousePotOpenInstructionDataDecoder(): FixedSizeDecoder<HousePotOpenInstructionData> {
   return getStructDecoder([
     ["discriminator", getU8Decoder()],
-    ["format", getFormatDecoder()],
-    ["subjectCount", getU8Decoder()],
-    ["answerCount", getU8Decoder()],
-    ["content", getCakeContentDecoder()],
-    ["subjects", getArrayDecoder(getSubjectArgDecoder(), { size: 10 })],
+    ["asked", getPotQuestionDecoder()],
     ["currency", getCurrencyDecoder()],
     ["expectedParamsVersion", getU32Decoder()],
     ["operators", getArrayDecoder(getAddressDecoder(), { size: 2 })],
@@ -195,11 +171,7 @@ export type HousePotOpenInput<
   eventAuthority?: TAccountEventAuthority;
   /** This program */
   program?: TAccountProgram;
-  format: HousePotOpenInstructionDataArgs["format"];
-  subjectCount: HousePotOpenInstructionDataArgs["subjectCount"];
-  answerCount: HousePotOpenInstructionDataArgs["answerCount"];
-  content: HousePotOpenInstructionDataArgs["content"];
-  subjects: HousePotOpenInstructionDataArgs["subjects"];
+  asked: HousePotOpenInstructionDataArgs["asked"];
   currency: HousePotOpenInstructionDataArgs["currency"];
   expectedParamsVersion: HousePotOpenInstructionDataArgs["expectedParamsVersion"];
   operators: HousePotOpenInstructionDataArgs["operators"];

@@ -598,6 +598,8 @@ export const BROT_MARKETS_ERROR__POT_NOT_FINAL = 0x18d0; // 6352
 export const BROT_MARKETS_ERROR__TOUCH_PROOF_STALE = 0x18d1; // 6353
 /** BaselineNotRecorded: A subject's baseline is not recorded yet */
 export const BROT_MARKETS_ERROR__BASELINE_NOT_RECORDED = 0x18d2; // 6354
+/** PotAlreadyFinal: The pot's question is already final */
+export const BROT_MARKETS_ERROR__POT_ALREADY_FINAL = 0x18d3; // 6355
 /** RadiusUnconfirmed: The guess's radius is not confirmed yet */
 export const BROT_MARKETS_ERROR__RADIUS_UNCONFIRMED = 0x18d9; // 6361
 /** RadiusRejected: The claimed radius does not select the nearest guesses up to the share */
@@ -804,6 +806,7 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__POOL_TOO_YOUNG
   | typeof BROT_MARKETS_ERROR__POOL_WINDOW_IN_USE
   | typeof BROT_MARKETS_ERROR__POOL_WINDOW_MISMATCH
+  | typeof BROT_MARKETS_ERROR__POT_ALREADY_FINAL
   | typeof BROT_MARKETS_ERROR__POT_LOCKED
   | typeof BROT_MARKETS_ERROR__POT_NOT_FINAL
   | typeof BROT_MARKETS_ERROR__POT_NOT_OPEN
@@ -1112,6 +1115,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__POOL_TOO_YOUNG]: `The pool opened too recently for a campaign on its price`,
     [BROT_MARKETS_ERROR__POOL_WINDOW_IN_USE]: `The window account is closed only once its campaign is settled or closed`,
     [BROT_MARKETS_ERROR__POOL_WINDOW_MISMATCH]: `This window account is not the campaign's copy of its pool's record, or the campaign is not a pool-price one`,
+    [BROT_MARKETS_ERROR__POT_ALREADY_FINAL]: `The pot's question is already final`,
     [BROT_MARKETS_ERROR__POT_LOCKED]: `The pot is locked: a recorded event or a lock of its question refuses every join`,
     [BROT_MARKETS_ERROR__POT_NOT_FINAL]: `The pot's question is not final yet`,
     [BROT_MARKETS_ERROR__POT_NOT_OPEN]: `The pot is not open`,

@@ -62,6 +62,16 @@ export const EVENTS_QUESTIONS: Record<string, { discriminator: number; layout: L
       ...["opens_at", "entries_close_at", "deadline_at"].map((name) => [name, "i64"] as const),
       ["birth_values", { array: "i128", len: 10 }],
       ["birth_slot", "u64"],
+      ["question_key", { bytes: 32 }],
+      ...["fee_bps", "fee_cap_bps", "creator_share_bps", "one_sided_fee_bps", "turbo_surcharge_bps"].map(
+        (name) => [name, "u16"] as const,
+      ),
+      ...["turbo_fee_bps", "sponsor_prize_bps"].map((name) => [name, "u16"] as const),
+      ...["review_window_secs", "contest_stage1_secs", "contest_stage2_secs"].map((name) => [name, "u32"] as const),
+      ...u64s(["min_entry_lamports", "opening_usd"]),
+      ["opening_price", "i64"],
+      ["opening_price_exponent", "i32"],
+      ["opening_price_publish_time", "i64"],
     ],
   },
   PotJoined: {
@@ -77,11 +87,23 @@ export const EVENTS_QUESTIONS: Record<string, { discriminator: number; layout: L
       ["price_publish_time", "i64"],
       ["joined_at", "i64"],
       ["entry_total", "u64"],
+      ["is_first", "bool"],
+      ["answer_pool", "u64"],
+      ["joined_slot", "u64"],
     ],
   },
   PotPrizeAdded: {
     discriminator: 49,
-    layout: [...head, ["sponsor", "pubkey"], ...u64s(["amount", "brot_part", "usd"])],
+    layout: [
+      ...head,
+      ["sponsor", "pubkey"],
+      ...u64s(["amount", "brot_part", "usd"]),
+      ["is_creator", "bool"],
+      ["sponsors_taken", "u8"],
+      ["price", "i64"],
+      ["exponent", "i32"],
+      ["publish_time", "i64"],
+    ],
   },
   CakeRecorded: {
     discriminator: 50,
@@ -121,7 +143,15 @@ export const EVENTS_QUESTIONS: Record<string, { discriminator: number; layout: L
   },
   PotReread: {
     discriminator: 55,
-    layout: [...head, ["from", "u32"], ["count", "u32"], ["agreed", "bool"], ["contest_stage", "u8"]],
+    layout: [
+      ...head,
+      ["from", "u32"],
+      ["count", "u32"],
+      ["agreed", "bool"],
+      ["contest_stage", "u8"],
+      ["done", "bool"],
+      ["stage_ends_at", "i64"],
+    ],
   },
   PotContestDecided: {
     discriminator: 56,
@@ -169,7 +199,10 @@ export const EVENTS_QUESTIONS: Record<string, { discriminator: number; layout: L
     discriminator: 63,
     layout: [...head, ["payer", "pubkey"], ...u64s(["pot_rent", "cake_rent", "dust"])],
   },
-  PotCancelled: { discriminator: 64, layout: [...head, ["canceller", "pubkey"]] },
+  PotCancelled: {
+    discriminator: 64,
+    layout: [...head, ["canceller", "pubkey"], ["origin", "u8"], ["credit_burned", "bool"], ["valve_released", "bool"]],
+  },
   LedgerRulesSet: {
     discriminator: 65,
     layout: [
