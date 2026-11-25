@@ -20,13 +20,22 @@ import {
   type FixedSizeEncoder,
 } from "@solana/kit";
 
-export type PotFeeCollected = { pot: Address; seq: bigint; fee: bigint; turboFee: bigint };
+export type PotFeeCollected = {
+  pot: Address;
+  seq: bigint;
+  fee: bigint;
+  turboFee: bigint;
+  openingFeeKept: bigint;
+  houseShare: bigint;
+};
 
 export type PotFeeCollectedArgs = {
   pot: Address;
   seq: number | bigint;
   fee: number | bigint;
   turboFee: number | bigint;
+  openingFeeKept: number | bigint;
+  houseShare: number | bigint;
 };
 
 export function getPotFeeCollectedEncoder(): FixedSizeEncoder<PotFeeCollectedArgs> {
@@ -35,6 +44,8 @@ export function getPotFeeCollectedEncoder(): FixedSizeEncoder<PotFeeCollectedArg
     ["seq", getU64Encoder()],
     ["fee", getU64Encoder()],
     ["turboFee", getU64Encoder()],
+    ["openingFeeKept", getU64Encoder()],
+    ["houseShare", getU64Encoder()],
   ]);
 }
 
@@ -44,6 +55,8 @@ export function getPotFeeCollectedDecoder(): FixedSizeDecoder<PotFeeCollected> {
     ["seq", getU64Decoder()],
     ["fee", getU64Decoder()],
     ["turboFee", getU64Decoder()],
+    ["openingFeeKept", getU64Decoder()],
+    ["houseShare", getU64Decoder()],
   ]);
 }
 

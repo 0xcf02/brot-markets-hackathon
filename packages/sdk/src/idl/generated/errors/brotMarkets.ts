@@ -606,6 +606,12 @@ export const BROT_MARKETS_ERROR__RADIUS_UNCONFIRMED = 0x18d9; // 6361
 export const BROT_MARKETS_ERROR__RADIUS_REJECTED = 0x18da; // 6362
 /** RecountNotAllowed: A recount starts only after a complete, failed pass, and an entry counts once per pass */
 export const BROT_MARKETS_ERROR__RECOUNT_NOT_ALLOWED = 0x18db; // 6363
+/** SponsorNotInPot: This wallet holds none of the pot's prizes */
+export const BROT_MARKETS_ERROR__SPONSOR_NOT_IN_POT = 0x18dc; // 6364
+/** SponsorPrizeAlreadySettled: This prize of the pot is already settled */
+export const BROT_MARKETS_ERROR__SPONSOR_PRIZE_ALREADY_SETTLED = 0x18dd; // 6365
+/** PayoutBelowRent: This payout would leave an empty wallet below the rent-exempt minimum: anyone may fund the wallet first */
+export const BROT_MARKETS_ERROR__PAYOUT_BELOW_RENT = 0x18de; // 6366
 /** ClockScheduleUnknown: Neither the EpochSchedule sysvar nor the compiled schedule places the Clock's slot in its epoch */
 export const BROT_MARKETS_ERROR__CLOCK_SCHEDULE_UNKNOWN = 0x18e8; // 6376
 /** HouseFailureRelabel: Under the Pyth-failure rule, this void returns everything and cannot be relabelled as an outside cause */
@@ -794,6 +800,7 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__OUTSIDE_MARKET_WINDOW
   | typeof BROT_MARKETS_ERROR__OUTSIDE_REVIEW_WINDOW
   | typeof BROT_MARKETS_ERROR__PAID_OUT_ABOVE_SNAPSHOT
+  | typeof BROT_MARKETS_ERROR__PAYOUT_BELOW_RENT
   | typeof BROT_MARKETS_ERROR__PAYOUT_EXCEEDS_SNAPSHOT
   | typeof BROT_MARKETS_ERROR__PDA_MISMATCH
   | typeof BROT_MARKETS_ERROR__POOL_MINT_AUTHORITY_LIVE
@@ -866,6 +873,8 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__SPONSOR_ABOVE_MAX_LAMPORTS
   | typeof BROT_MARKETS_ERROR__SPONSOR_ALREADY_ADDED
   | typeof BROT_MARKETS_ERROR__SPONSOR_AMOUNT_OUT_OF_RANGE
+  | typeof BROT_MARKETS_ERROR__SPONSOR_NOT_IN_POT
+  | typeof BROT_MARKETS_ERROR__SPONSOR_PRIZE_ALREADY_SETTLED
   | typeof BROT_MARKETS_ERROR__SPONSOR_PRIZES_OPEN
   | typeof BROT_MARKETS_ERROR__STAKE_POOL_NOT_UPDATED
   | typeof BROT_MARKETS_ERROR__STAKE_POOL_NOT_UPDATING
@@ -1103,6 +1112,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__OUTSIDE_MARKET_WINDOW]: `A price campaign on gold or an equity opens and ends only inside its feed's weekday hours`,
     [BROT_MARKETS_ERROR__OUTSIDE_REVIEW_WINDOW]: `The review window is closed, or the act is outside it`,
     [BROT_MARKETS_ERROR__PAID_OUT_ABOVE_SNAPSHOT]: `The payouts would exceed what the snapshot shares out to the entries and the creator`,
+    [BROT_MARKETS_ERROR__PAYOUT_BELOW_RENT]: `This payout would leave an empty wallet below the rent-exempt minimum: anyone may fund the wallet first`,
     [BROT_MARKETS_ERROR__PAYOUT_EXCEEDS_SNAPSHOT]: `A payout would exceed the snapshot's distributable amount`,
     [BROT_MARKETS_ERROR__PDA_MISMATCH]: `The address is not the program-derived address its seeds and bump give`,
     [BROT_MARKETS_ERROR__POOL_MINT_AUTHORITY_LIVE]: `The pool's token still has a mint or a freeze authority`,
@@ -1175,6 +1185,8 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__SPONSOR_ABOVE_MAX_LAMPORTS]: `The added prize would cost more lamports than max_lamports`,
     [BROT_MARKETS_ERROR__SPONSOR_ALREADY_ADDED]: `This wallet has already added a prize to this campaign`,
     [BROT_MARKETS_ERROR__SPONSOR_AMOUNT_OUT_OF_RANGE]: `The added prize is outside its range: a third party's within sponsor_min_usd to sponsor_max_usd, the creator's own from the campaign's minimum entry to US$1,000,000`,
+    [BROT_MARKETS_ERROR__SPONSOR_NOT_IN_POT]: `This wallet holds none of the pot's prizes`,
+    [BROT_MARKETS_ERROR__SPONSOR_PRIZE_ALREADY_SETTLED]: `This prize of the pot is already settled`,
     [BROT_MARKETS_ERROR__SPONSOR_PRIZES_OPEN]: `A prize added to this campaign is not settled yet: close waits for every PrizeSponsor`,
     [BROT_MARKETS_ERROR__STAKE_POOL_NOT_UPDATED]: `The stake pool was not updated in each of its last two epochs`,
     [BROT_MARKETS_ERROR__STAKE_POOL_NOT_UPDATING]: `Row 2: the stake pool stopped updating and cannot write the epoch's snapshot`,

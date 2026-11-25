@@ -36,13 +36,24 @@ export const EVENTS_SETTLEMENT: Record<string, { discriminator: number; layout: 
       ...["settle_mode", "winners", "void_reason"].map((name) => [name, "u8"] as const),
       ...u64s(["early_right", "early_wrong", "weighted_right", "fee", "share", "distributable"]),
       ...u64s(["turbo_fee", "turbo_distributable", "prize_lamports"]),
+      ["backstop", "bool"],
     ],
   },
   PotEntrySettled: {
     discriminator: 59,
-    layout: [...head, ["baker", "pubkey"], ["answer", "u8"], ...u64s(["paid", "turbo_paid"]), ["net", "i128"]],
+    layout: [
+      ...head,
+      ["baker", "pubkey"],
+      ["answer", "u8"],
+      ...u64s(["paid", "turbo_paid"]),
+      ["net", "i128"],
+      ...u64s(["voucher_to_fee", "one_sided_fee"]),
+    ],
   },
-  PotFeeCollected: { discriminator: 60, layout: [...head, ...u64s(["fee", "turbo_fee"])] },
+  PotFeeCollected: {
+    discriminator: 60,
+    layout: [...head, ...u64s(["fee", "turbo_fee", "opening_fee_kept", "house_share"])],
+  },
   PotCreatorShareSettled: { discriminator: 61, layout: [...head, ["creator", "pubkey"], ["share", "u64"]] },
   PotPrizeSettled: {
     discriminator: 62,
@@ -52,10 +63,11 @@ export const EVENTS_SETTLEMENT: Record<string, { discriminator: number; layout: 
       ["sponsor", "pubkey"],
       ...u64s(["amount", "brot_part"]),
       ["returned", "bool"],
+      ["opening_fee_returned", "u64"],
     ],
   },
   PotClosed: {
     discriminator: 63,
-    layout: [...head, ["payer", "pubkey"], ...u64s(["pot_rent", "cake_rent", "dust"])],
+    layout: [...head, ["payer", "pubkey"], ...u64s(["pot_rent", "cake_rent", "dust", "vault_rent", "marker_rent"])],
   },
 };

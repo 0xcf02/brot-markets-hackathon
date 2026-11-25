@@ -7442,11 +7442,68 @@
             ]
           },
           {
+            "name": "winners",
+            "type": "u8"
+          },
+          {
+            "name": "feeCollected",
+            "type": "u8"
+          },
+          {
+            "name": "prizeSettled",
+            "type": "u8"
+          },
+          {
+            "name": "creatorShareSettled",
+            "type": "u8"
+          },
+          {
+            "name": "prizesSettled",
+            "type": "u8"
+          },
+          {
+            "name": "backstop",
+            "type": "u8"
+          },
+          {
+            "name": "spare",
+            "type": {
+              "array": [
+                "u8",
+                2
+              ]
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "shareFromFee",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "voucherToFee",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "oneSidedFees",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
             "name": "reserved",
             "type": {
               "array": [
                 "u8",
-                175
+                143
               ]
             },
             "attrs": [
@@ -10579,6 +10636,20 @@
             "attrs": [
               "idl-type"
             ]
+          },
+          {
+            "name": "openingFeeKept",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "houseShare",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
           }
         ]
       }
@@ -10657,6 +10728,13 @@
             "attrs": [
               "idl-type"
             ]
+          },
+          {
+            "name": "openingFeeReturned",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
           }
         ]
       }
@@ -10697,6 +10775,20 @@
           },
           {
             "name": "dust",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "vaultRent",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "markerRent",
             "type": "u64",
             "attrs": [
               "idl-type"
@@ -11201,6 +11293,13 @@
             "attrs": [
               "idl-type"
             ]
+          },
+          {
+            "name": "backstop",
+            "type": "bool",
+            "attrs": [
+              "idl-type"
+            ]
           }
         ]
       }
@@ -11246,6 +11345,20 @@
           {
             "name": "net",
             "type": "i128",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "voucherToFee",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "oneSidedFee",
+            "type": "u64",
             "attrs": [
               "idl-type"
             ]
@@ -16699,6 +16812,21 @@
       "code": 6363,
       "name": "RecountNotAllowed",
       "msg": "A recount starts only after a complete, failed pass, and an entry counts once per pass"
+    },
+    {
+      "code": 6364,
+      "name": "SponsorNotInPot",
+      "msg": "This wallet holds none of the pot's prizes"
+    },
+    {
+      "code": 6365,
+      "name": "SponsorPrizeAlreadySettled",
+      "msg": "This prize of the pot is already settled"
+    },
+    {
+      "code": 6366,
+      "name": "PayoutBelowRent",
+      "msg": "This payout would leave an empty wallet below the rent-exempt minimum: anyone may fund the wallet first"
     },
     {
       "code": 6376,

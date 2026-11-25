@@ -10,6 +10,8 @@ import {
   combineCodec,
   getAddressDecoder,
   getAddressEncoder,
+  getBooleanDecoder,
+  getBooleanEncoder,
   getStructDecoder,
   getStructEncoder,
   getU64Decoder,
@@ -47,6 +49,7 @@ export type PotFinalized = {
   turboFee: bigint;
   turboDistributable: bigint;
   prizeLamports: bigint;
+  backstop: boolean;
 };
 
 export type PotFinalizedArgs = {
@@ -64,6 +67,7 @@ export type PotFinalizedArgs = {
   turboFee: number | bigint;
   turboDistributable: number | bigint;
   prizeLamports: number | bigint;
+  backstop: boolean;
 };
 
 export function getPotFinalizedEncoder(): FixedSizeEncoder<PotFinalizedArgs> {
@@ -82,6 +86,7 @@ export function getPotFinalizedEncoder(): FixedSizeEncoder<PotFinalizedArgs> {
     ["turboFee", getU64Encoder()],
     ["turboDistributable", getU64Encoder()],
     ["prizeLamports", getU64Encoder()],
+    ["backstop", getBooleanEncoder()],
   ]);
 }
 
@@ -101,6 +106,7 @@ export function getPotFinalizedDecoder(): FixedSizeDecoder<PotFinalized> {
     ["turboFee", getU64Decoder()],
     ["turboDistributable", getU64Decoder()],
     ["prizeLamports", getU64Decoder()],
+    ["backstop", getBooleanDecoder()],
   ]);
 }
 
