@@ -5,7 +5,7 @@
  *          a signer's wallet: a join names its campaign, side, amount, Turbo, guards and rents; an opening names its
  *          target in the feed's units, its deadline, its creator, what it pays, the SOL price below which the
  *          payment is refused, and the terms it binds (review, M3 and L7).
- * Version: 0.3.9 (47: a refused relabel, ./summary-void.ts; 0.3.8, 45's fix round: a team void's fee and relabel, ./summary-void.ts; 0.3.7, 44: the per-cluster list, ./summary-cluster.ts, `admin_set_formats`; 0.3.5, 43: ./summary-what.ts;
+ * Version: 0.4.0 (49: a pot's instructions, ./summary-pot.ts; 0.3.9, 47: a refused relabel, ./summary-void.ts; 0.3.8, 45's fix round: a team void's fee and relabel, ./summary-void.ts; 0.3.7, 44: the per-cluster list, ./summary-cluster.ts, `admin_set_formats`; 0.3.5, 43: ./summary-what.ts;
  *          0.3.4, 37b: a USDC payout's words; 0.3.3, 30: the Fornada's; 0.3.2, 29b: a payout's escrows; 0.3.1, 29: V1's
  *          accounts; 0.2.2, 28: a join's Turbo; 0.2.1, 26: an added prize; 0.2.0, 27; 0.1.9, 25: ./summary-free.ts)
  * Sprint:  05 (SDK); the scaffold of Sprints 14–15 (2026-10-13); 14 (lane L14B); 15 (lane L15); 23 to 29; 29b; 43; 44
@@ -111,7 +111,9 @@ function openingTarget(type: B, d: Record<string, any>, a: Slots, ctx: SummaryCo
   return { on: what(d as Target, a.metricAccount.address, exponent), curve };
 }
 
-function describe(parsed: Parsed, ctx: SummaryContext, ix: Instruction): { text: string; lamports: bigint } {
+type Said = { text: string; lamports: bigint; units?: bigint };
+
+function describe(parsed: Parsed, ctx: SummaryContext, ix: Instruction): Said {
   const a = parsed.accounts as Record<string, { address: string }>;
   const d = withSide(parsed.data as Record<string, any>, ctx, a);
   switch (parsed.instructionType) {
@@ -160,8 +162,10 @@ export function summarizeBrot(ix: Instruction, ctx: SummaryContext, feePayer?: A
     const parsed = parseBrotMarketsInstruction(ix as never);
     const problem = structureProblem(ix, parsed, ctx, feePayer);
     if (problem) return refused(problem);
-    const { text, lamports } = describe(parsed, ctx, ix);
+    const { text, lamports, units } = describe(parsed, ctx, ix);
     const name = B[parsed.instructionType];
+    // Sprint 49: a USDC pot's move says its own units (./summary-pot-words.ts).
+    if (units !== undefined) return { name, text, trusted: true, lamportsAtMost: lamports, unitsAtMost: units };
     const usdc = usdcItem(parsed.instructionType, parsed, ctx, ix, text);
     if (!usdc) return { name, text, trusted: true, lamportsAtMost: lamports };
     const said = usdc.text + usdc.note;

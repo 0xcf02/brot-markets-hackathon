@@ -5,12 +5,13 @@
  *          or the void. Brot's service pays by itself, at no set time, so no line promises a time (founder, 2026-10-10).
  *          Since 2026-11-13 a YES or NO the program settled as a refund (`settle_mode` OneSided: one side only, or a
  *          losing side too small for the fees; Refund: nobody entered) is "Refunded", never "Paid".
- * Version: 0.2.0 (2026-11-13: the refunded chip)
+ * Version: 0.2.1 (Sprint 49: kind 19's answers by name from the item's `cake`; 0.2.0, 2026-11-13: the refunded chip)
  * Sprint:  12 (site: my entries and campaign states)
  */
 import { formatUtc } from "@brot/sdk/read";
 
 import { CAKE_COPY } from "@/features/cake/copy";
+import { itemCakeOf } from "@/features/cake/naming";
 
 import type { Campaign } from "../../lib/api-client";
 
@@ -26,9 +27,13 @@ export const CARD_STATE = {
   void: (waiting: boolean) => `Voided · every entry gets its full amount back${waiting ? " · waiting for payout" : ""}`,
 } as const;
 
-/** Sprint 47: a kind 19 card names its answers neutrally here, never YES or NO (its Cake's names are the page's). */
-const resultWord = (outcome: string, kind?: string) => {
-  const names = kind === "CakeAnswer" ? CAKE_COPY.neutral : { yes: "YES", no: "NO" };
+/**
+ * Sprint 47: a kind 19 card never says YES or NO. Sprint 49: it names its answers from the API's `cake` when the
+ * item carries one, and neutrally otherwise.
+ */
+const resultWord = (outcome: string, kind?: string, cake?: Campaign["cake"], deadline_at?: string | null) => {
+  const named = kind === undefined ? null : itemCakeOf({ kind, cake, deadline_at })?.names;
+  const names = kind === "CakeAnswer" ? (named ?? CAKE_COPY.neutral) : { yes: "YES", no: "NO" };
   return outcome === "Yes" ? names.yes : outcome === "No" ? names.no : "voided";
 };
 
@@ -55,6 +60,7 @@ export const chipOf = (c: ChipFields): CardChip =>
 export function stateLine(
   c: Pick<Campaign, "state" | "status" | "settle_mode" | "outcome" | "deadline_at" | "review_ends_at"> & {
     kind?: string;
+    cake?: Campaign["cake"];
   },
 ): string | null {
   const at = (value: string | null) => (value === null ? "—" : formatUtc(BigInt(value)));
@@ -64,14 +70,14 @@ export function stateLine(
     case "closed":
       return CARD_STATE.closed(at(c.deadline_at));
     case "in_review":
-      return CARD_STATE.review(resultWord(c.outcome, c.kind), at(c.review_ends_at));
+      return CARD_STATE.review(resultWord(c.outcome, c.kind, c.cake, c.deadline_at), at(c.review_ends_at));
     case "contested":
       return CARD_STATE.contested;
     case "final":
     case "paid":
-      return CARD_STATE.paid(resultWord(c.outcome, c.kind), c.status === "Settling");
+      return CARD_STATE.paid(resultWord(c.outcome, c.kind, c.cake, c.deadline_at), c.status === "Settling");
     case "refunded":
-      return CARD_STATE.refunded(resultWord(c.outcome, c.kind), c.settle_mode === "Refund", c.status === "Settling");
+      return CARD_STATE.refunded(resultWord(c.outcome, c.kind, c.cake, c.deadline_at), c.settle_mode === "Refund", c.status === "Settling");
     case "void":
       return CARD_STATE.void(c.status === "Settling");
   }

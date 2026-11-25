@@ -67,6 +67,10 @@ export type Row = {
   answer?: "Yes" | "No" | "Void" | null;
   /** A closed campaign's chip and pot, as the indexer holds them (closed-rows.ts). */
   ended?: Ended;
+  /** Sprint 49: a closed kind 19 row's answers by name, from the indexer's `cake`; absent, the neutral pair. */
+  answers?: { yes: string; no: string };
+  /** Sprint 49: a closed row's `house_demo` as the indexer gave it (null: it cannot tell); absent on a live row. */
+  houseDemo?: boolean | null;
   /** When the wallet's latest event in this campaign landed (seconds), for the dashboard's "Latest". */
   at?: bigint | null;
 };

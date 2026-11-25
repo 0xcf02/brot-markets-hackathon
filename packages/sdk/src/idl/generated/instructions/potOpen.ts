@@ -8,8 +8,6 @@
 
 import {
   combineCodec,
-  getArrayDecoder,
-  getArrayEncoder,
   getStructDecoder,
   getStructEncoder,
   getU32Decoder,
@@ -45,28 +43,20 @@ import {
 } from "@solana/kit/program-client-core";
 import { BROT_MARKETS_PROGRAM_ADDRESS } from "../programs";
 import {
-  getCakeContentDecoder,
-  getCakeContentEncoder,
   getCurrencyDecoder,
   getCurrencyEncoder,
-  getFormatDecoder,
-  getFormatEncoder,
   getOriginDecoder,
   getOriginEncoder,
-  getSubjectArgDecoder,
-  getSubjectArgEncoder,
+  getPotQuestionDecoder,
+  getPotQuestionEncoder,
   getTierDecoder,
   getTierEncoder,
-  type CakeContent,
-  type CakeContentArgs,
   type Currency,
   type CurrencyArgs,
-  type Format,
-  type FormatArgs,
   type Origin,
   type OriginArgs,
-  type SubjectArg,
-  type SubjectArgArgs,
+  type PotQuestion,
+  type PotQuestionArgs,
   type Tier,
   type TierArgs,
 } from "../types";
@@ -114,11 +104,7 @@ export type PotOpenInstruction<
 
 export type PotOpenInstructionData = {
   discriminator: number;
-  format: Format;
-  subjectCount: number;
-  answerCount: number;
-  content: CakeContent;
-  subjects: Array<SubjectArg>;
+  asked: PotQuestion;
   origin: Origin;
   tier: Tier;
   currency: Currency;
@@ -127,11 +113,7 @@ export type PotOpenInstructionData = {
 };
 
 export type PotOpenInstructionDataArgs = {
-  format: FormatArgs;
-  subjectCount: number;
-  answerCount: number;
-  content: CakeContentArgs;
-  subjects: Array<SubjectArgArgs>;
+  asked: PotQuestionArgs;
   origin: OriginArgs;
   tier: TierArgs;
   currency: CurrencyArgs;
@@ -143,11 +125,7 @@ export function getPotOpenInstructionDataEncoder(): FixedSizeEncoder<PotOpenInst
   return transformEncoder(
     getStructEncoder([
       ["discriminator", getU8Encoder()],
-      ["format", getFormatEncoder()],
-      ["subjectCount", getU8Encoder()],
-      ["answerCount", getU8Encoder()],
-      ["content", getCakeContentEncoder()],
-      ["subjects", getArrayEncoder(getSubjectArgEncoder(), { size: 10 })],
+      ["asked", getPotQuestionEncoder()],
       ["origin", getOriginEncoder()],
       ["tier", getTierEncoder()],
       ["currency", getCurrencyEncoder()],
@@ -161,11 +139,7 @@ export function getPotOpenInstructionDataEncoder(): FixedSizeEncoder<PotOpenInst
 export function getPotOpenInstructionDataDecoder(): FixedSizeDecoder<PotOpenInstructionData> {
   return getStructDecoder([
     ["discriminator", getU8Decoder()],
-    ["format", getFormatDecoder()],
-    ["subjectCount", getU8Decoder()],
-    ["answerCount", getU8Decoder()],
-    ["content", getCakeContentDecoder()],
-    ["subjects", getArrayDecoder(getSubjectArgDecoder(), { size: 10 })],
+    ["asked", getPotQuestionDecoder()],
     ["origin", getOriginDecoder()],
     ["tier", getTierDecoder()],
     ["currency", getCurrencyDecoder()],
@@ -199,7 +173,7 @@ export type PotOpenInput<
   pot: TAccountPot;
   /** The pot's vault, PDA ["pot_vault", pot], created with no data */
   potVault: TAccountPotVault;
-  /** Cake, PDA ["cake", pot], created */
+  /** Cake, PDA ["pot_cake", pot], created */
   cake: TAccountCake;
   /** QuestionMarker, PDA ["question", key], created */
   question: TAccountQuestion;
@@ -213,11 +187,7 @@ export type PotOpenInput<
   eventAuthority?: TAccountEventAuthority;
   /** This program */
   program?: TAccountProgram;
-  format: PotOpenInstructionDataArgs["format"];
-  subjectCount: PotOpenInstructionDataArgs["subjectCount"];
-  answerCount: PotOpenInstructionDataArgs["answerCount"];
-  content: PotOpenInstructionDataArgs["content"];
-  subjects: PotOpenInstructionDataArgs["subjects"];
+  asked: PotOpenInstructionDataArgs["asked"];
   origin: PotOpenInstructionDataArgs["origin"];
   tier: PotOpenInstructionDataArgs["tier"];
   currency: PotOpenInstructionDataArgs["currency"];
@@ -351,7 +321,7 @@ export type ParsedPotOpenInstruction<
     pot: TAccountMetas[2];
     /** The pot's vault, PDA ["pot_vault", pot], created with no data */
     potVault: TAccountMetas[3];
-    /** Cake, PDA ["cake", pot], created */
+    /** Cake, PDA ["pot_cake", pot], created */
     cake: TAccountMetas[4];
     /** QuestionMarker, PDA ["question", key], created */
     question: TAccountMetas[5];

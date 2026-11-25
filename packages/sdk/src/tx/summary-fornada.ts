@@ -19,6 +19,9 @@ import { Side } from "../read/constants";
 import { formatSol } from "../read/format";
 import { cakeExtras, CAKE_INSTRUCTIONS, describeCake, rereadProofsText } from "./summary-cake";
 import { describeOther, otherLamports } from "./summary-other";
+import { POT_INSTRUCTIONS, potExtras, type PotCtx } from "./summary-pot";
+import type { OpeningTerms } from "./summary-open";
+import { describePot } from "./summary-pot-words";
 import { extrasProblem } from "./summary-usdc";
 
 type Meta = { address: Address; role: AccountRole };
@@ -28,7 +31,8 @@ type Ctx = {
   contestsOpenedEarlier?: ReadonlySet<string>;
   linkRent?: bigint;
   cluster?: "devnet" | "mainnet";
-};
+  terms?: OpeningTerms;
+} & PotCtx;
 
 const all = (extra: readonly Meta[], role: AccountRole) => extra.every((m) => m.role === role);
 /** Pairs of a writable campaign and its read-only metric account (a creation's legs). */
@@ -69,17 +73,19 @@ function fornadaExtras(type: B, extra: readonly Meta[]): string | null | undefin
 
 /**
  * The extra accounts' problem for any instruction: the Fornada's here, the Cake's and a kind 19 re-read's in
- * ./summary-cake.ts (Sprint 47), the others' in ./summary-usdc.ts.
+ * ./summary-cake.ts (Sprint 47), a pot's in ./summary-pot.ts (Sprint 49), the others' in ./summary-usdc.ts.
  */
 export function extrasOf(
   type: B,
   d: Record<string, any>,
   a: Slots,
   extra: readonly Meta[],
-  ctx: { campaigns?: ReadonlyMap<string, Campaign>; cluster?: "devnet" | "mainnet" },
+  ctx: { campaigns?: ReadonlyMap<string, Campaign>; cluster?: "devnet" | "mainnet" } & PotCtx,
 ): string | null {
   const fornada = fornadaExtras(type, extra);
   if (fornada !== undefined) return fornada;
+  const pot = potExtras(type, d, a, extra, ctx); // Sprint 49
+  if (pot !== undefined) return pot;
   const cake = cakeExtras(type, d, a, extra, ctx);
   return cake !== undefined ? cake : extrasProblem(type, d, a, extra, ctx);
 }
@@ -139,8 +145,9 @@ export function describeRest(
   ctx: Ctx,
   ix: Instruction,
   listed: number,
-): { text: string; lamports: bigint } {
+): { text: string; lamports: bigint; units?: bigint } {
   const extra = (ix.accounts ?? []).slice(listed);
+  if (POT_INSTRUCTIONS.includes(type)) return describePot(type, a, d, extra, ctx);
   if (FORNADA.includes(type)) return describeFornada(type, a, d, extra);
   if (CAKE_INSTRUCTIONS.includes(type)) return describeCake(type, a, d, extra, ctx);
   const proofs = type === B.RereadCampaign ? rereadProofsText(extra) : "";

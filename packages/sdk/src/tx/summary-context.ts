@@ -8,7 +8,7 @@
  */
 import type { Instruction } from "@solana/kit";
 
-import type { Cake } from "../idl/generated/accounts";
+import type { Cake, Pot } from "../idl/generated/accounts";
 import { BrotMarketsInstruction as B, parseBrotMarketsInstruction } from "../idl/generated/programs";
 import { ReaderKind } from "../idl/generated/types";
 import type { Campaign } from "../read/accounts";
@@ -33,6 +33,8 @@ export type SummaryContext = {
   cluster?: Cluster;
   /** Sprint 47: a kind 19 campaign's Cake at its address, so an entry names the answer its side backs. */
   cakes?: ReadonlyMap<string, Cake>;
+  /** Sprint 49: the pot at each address a join, a prize or an act names, as the screen read it (its currency). */
+  pots?: ReadonlyMap<string, Pot>;
   /** Set by the summary itself: the campaigns a later instruction of the same transaction opens on kind 19. */
   cakeOpenedNext?: ReadonlySet<string>;
 };

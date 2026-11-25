@@ -5,7 +5,7 @@
  *          counts them (victory/model.ts: strictly more back than in); and the page's figures: how many, the amount
  *          won per currency (never USDC units added to lamports) and the biggest win, the one "My entries" names.
  *          A win still waiting for its payout is not here yet: the Victory Screen opens on a paid win only.
- * Version: 0.2.0 (Sprint 47: a house demonstration never appears, QUESTION-FORMATS-SPEC section 7.9 rule 3)
+ * Version: 0.3.0 (Sprint 49: a closed row's answers by name and its `house_demo` from the indexer's item; 0.2.0, Sprint 47: a house demonstration never appears, QUESTION-FORMATS-SPEC section 7.9 rule 3)
  * Sprint:  12 (site: my entries and campaign states), outside the roadmap, 2026-11-14; 47
  *
  * A demonstration is a kind 19 campaign whose Cake carries the house-demonstration flag; the page reads each kind 19
@@ -45,7 +45,12 @@ export type DemoFlags = ReadonlyMap<string, boolean>;
  * A row not known to be anything but a house demonstration: a kind 19 row, or one whose kind is not known (no sentence),
  * until the Cake route says otherwise (section 7.9, rule 3; red team M1: a null sentence does not escape).
  */
-export const hiddenDemo = (row: Pick<Row, "sentence" | "campaign">, demos?: DemoFlags): boolean => {
+export const hiddenDemo = (
+  row: Pick<Row, "sentence" | "campaign"> & Pick<Partial<Row>, "houseDemo">,
+  demos?: DemoFlags,
+): boolean => {
+  // Sprint 49: a closed row whose item says it (`house_demo` true or false, never null) needs no Cake route.
+  if (row.sentence && typeof row.houseDemo === "boolean") return row.houseDemo;
   // Without the page's flags (`demos` absent), every kind 19 row is hidden and a row of no known kind shown.
   if (!demos) return row.sentence?.kind === "CakeAnswer";
   return (row.sentence === null || row.sentence?.kind === "CakeAnswer") && demos.get(row.campaign) !== false;
@@ -63,7 +68,7 @@ export function winsOf(rows: readonly Row[], demos?: DemoFlags): WinItem[] {
         {
           row,
           money: row.money ?? "SOL",
-          sides: sidesOf(win, kindAnswers(row.sentence?.kind ?? "")),
+          sides: sidesOf(win, row.answers ?? kindAnswers(row.sentence?.kind ?? "")),
           answer: answer === "Void" ? null : answer,
           entered: enteredOf(win),
           received: receivedOf(win),

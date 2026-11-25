@@ -3548,7 +3548,7 @@
           "isMut": true,
           "isSigner": false,
           "docs": [
-            "Cake, PDA [\"cake\", pot], created"
+            "Cake, PDA [\"pot_cake\", pot], created"
           ]
         },
         {
@@ -3653,7 +3653,7 @@
           "isMut": true,
           "isSigner": false,
           "docs": [
-            "Cake, PDA [\"cake\", pot], created"
+            "Cake, PDA [\"pot_cake\", pot], created"
           ]
         },
         {
@@ -4193,10 +4193,10 @@
         },
         {
           "name": "config",
-          "isMut": true,
+          "isMut": false,
           "isSigner": false,
           "docs": [
-            "GlobalConfig: the open count, for a paid pot"
+            "GlobalConfig, read: the team keys"
           ]
         },
         {
@@ -4243,10 +4243,10 @@
         },
         {
           "name": "config",
-          "isMut": true,
+          "isMut": false,
           "isSigner": false,
           "docs": [
-            "GlobalConfig: the open count, for a paid pot"
+            "GlobalConfig, read: the team keys"
           ]
         },
         {
@@ -4357,10 +4357,10 @@
         },
         {
           "name": "config",
-          "isMut": true,
+          "isMut": false,
           "isSigner": false,
           "docs": [
-            "GlobalConfig: the open count"
+            "GlobalConfig, read: its owner, length and tag are checked"
           ]
         },
         {
@@ -4407,10 +4407,10 @@
         },
         {
           "name": "config",
-          "isMut": true,
+          "isMut": false,
           "isSigner": false,
           "docs": [
-            "GlobalConfig: the open count"
+            "GlobalConfig, read: the admin"
           ]
         },
         {
@@ -7357,11 +7357,96 @@
             ]
           },
           {
+            "name": "vaultTokenBump",
+            "type": "u8"
+          },
+          {
+            "name": "questionKey",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "contestStage1Secs",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "contestStage2Secs",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "finalAt",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "voidNoteHash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "openingUsd",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "openingPrice",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "openingPriceExponent",
+            "type": "i32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "openingPricePublishTime",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "creatorPrizeLamports",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "creatorPrizeBrot",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
             "name": "reserved",
             "type": {
               "array": [
                 "u8",
-                300
+                175
               ]
             },
             "attrs": [
@@ -10163,6 +10248,120 @@
             "attrs": [
               "idl-type"
             ]
+          },
+          {
+            "name": "questionKey",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "feeBps",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "feeCapBps",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "creatorShareBps",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "oneSidedFeeBps",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "turboSurchargeBps",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "turboFeeBps",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "sponsorPrizeBps",
+            "type": "u16",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "reviewWindowSecs",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "contestStage1Secs",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "contestStage2Secs",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "minEntryLamports",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "openingUsd",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "openingPrice",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "openingPriceExponent",
+            "type": "i32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "openingPricePublishTime",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
           }
         ]
       }
@@ -10250,6 +10449,27 @@
             "attrs": [
               "idl-type"
             ]
+          },
+          {
+            "name": "isFirst",
+            "type": "bool",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "answerPool",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "joinedSlot",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
           }
         ]
       }
@@ -10291,6 +10511,38 @@
           {
             "name": "usd",
             "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "isCreator",
+            "type": "bool",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "sponsorsTaken",
+            "type": "u8"
+          },
+          {
+            "name": "price",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "exponent",
+            "type": "i32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "publishTime",
+            "type": "i64",
             "attrs": [
               "idl-type"
             ]
@@ -10472,6 +10724,29 @@
           {
             "name": "canceller",
             "type": "publicKey"
+          },
+          {
+            "name": "origin",
+            "type": {
+              "defined": "Origin"
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "creditBurned",
+            "type": "bool",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "valveReleased",
+            "type": "bool",
+            "attrs": [
+              "idl-type"
+            ]
           }
         ]
       }
@@ -10621,6 +10896,20 @@
             "type": {
               "defined": "ContestStage"
             },
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "done",
+            "type": "bool",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "stageEndsAt",
+            "type": "i64",
             "attrs": [
               "idl-type"
             ]
@@ -12766,7 +13055,55 @@
       }
     },
     {
-      "name": "PotOpenArgs",
+      "name": "PotContent",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "deadlineAt",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "epochStart",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "epochEnd",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "orderDesc",
+            "type": "bool",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "values",
+            "type": {
+              "array": [
+                "i128",
+                8
+              ]
+            },
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "PotQuestion",
       "type": {
         "kind": "struct",
         "fields": [
@@ -12790,7 +13127,7 @@
           {
             "name": "content",
             "type": {
-              "defined": "CakeContent"
+              "defined": "PotContent"
             }
           },
           {
@@ -12802,6 +13139,20 @@
                 },
                 10
               ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "PotOpenArgs",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "asked",
+            "type": {
+              "defined": "PotQuestion"
             }
           },
           {
@@ -12854,37 +13205,9 @@
         "kind": "struct",
         "fields": [
           {
-            "name": "format",
+            "name": "asked",
             "type": {
-              "defined": "Format"
-            },
-            "attrs": [
-              "idl-type"
-            ]
-          },
-          {
-            "name": "subjectCount",
-            "type": "u8"
-          },
-          {
-            "name": "answerCount",
-            "type": "u8"
-          },
-          {
-            "name": "content",
-            "type": {
-              "defined": "CakeContent"
-            }
-          },
-          {
-            "name": "subjects",
-            "type": {
-              "array": [
-                {
-                  "defined": "SubjectArg"
-                },
-                10
-              ]
+              "defined": "PotQuestion"
             }
           },
           {
@@ -16356,6 +16679,11 @@
       "code": 6354,
       "name": "BaselineNotRecorded",
       "msg": "A subject's baseline is not recorded yet"
+    },
+    {
+      "code": 6355,
+      "name": "PotAlreadyFinal",
+      "msg": "The pot's question is already final"
     },
     {
       "code": 6361,

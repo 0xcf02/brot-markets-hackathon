@@ -65,7 +65,7 @@ export type TeamPotVoidInstruction<
       TAccountTeamMember extends string
         ? ReadonlySignerAccount<TAccountTeamMember> & AccountSignerMeta<TAccountTeamMember>
         : TAccountTeamMember,
-      TAccountConfig extends string ? WritableAccount<TAccountConfig> : TAccountConfig,
+      TAccountConfig extends string ? ReadonlyAccount<TAccountConfig> : TAccountConfig,
       TAccountPot extends string ? WritableAccount<TAccountPot> : TAccountPot,
       TAccountEventAuthority extends string ? ReadonlyAccount<TAccountEventAuthority> : TAccountEventAuthority,
       TAccountProgram extends string ? ReadonlyAccount<TAccountProgram> : TAccountProgram,
@@ -112,7 +112,7 @@ export type TeamPotVoidInput<
 > = {
   /** A key in GlobalConfig.team, not the pot's opener (TeamActOnOwnCampaign) */
   teamMember: TAccountTeamMember;
-  /** GlobalConfig: the open count, for a paid pot */
+  /** GlobalConfig, read: the team keys */
   config: TAccountConfig;
   /** Pot, InReview */
   pot: TAccountPot;
@@ -151,7 +151,7 @@ export function getTeamPotVoidInstruction<
   // Original accounts.
   const originalAccounts = {
     teamMember: { value: input.teamMember ?? null, isSigner: true, isWritable: false },
-    config: { value: input.config ?? null, isSigner: false, isWritable: true },
+    config: { value: input.config ?? null, isSigner: false, isWritable: false },
     pot: { value: input.pot ?? null, isSigner: false, isWritable: true },
     eventAuthority: { value: input.eventAuthority ?? null, isSigner: false, isWritable: false },
     program: { value: input.program ?? null, isSigner: false, isWritable: false },
@@ -199,7 +199,7 @@ export type ParsedTeamPotVoidInstruction<
   accounts: {
     /** A key in GlobalConfig.team, not the pot's opener (TeamActOnOwnCampaign) */
     teamMember: TAccountMetas[0];
-    /** GlobalConfig: the open count, for a paid pot */
+    /** GlobalConfig, read: the team keys */
     config: TAccountMetas[1];
     /** Pot, InReview */
     pot: TAccountMetas[2];

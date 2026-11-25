@@ -145,12 +145,14 @@ regexes = ['''^test-key-0123456789abcdefghijklmnop$''']
 
 # The Cake's question-key vectors pin `"key": "<64 hex>"`, a SHA-256 digest of each question's public content, which
 # the generic rule reads as an API key. A digest of public data is never a credential (Sprint 47 lane qp; Ronaldo,
-# 2026-11-24). Exempt that one value shape, in that one file, for that one rule.
+# 2026-11-24). Exempt that one value shape, in that one file, for that one rule. Sprint 49 lane qp: the pot's
+# question-key vectors have the same fields, the same digests of public content, and the same exemption, for the
+# orchestrator's approval.
 [[allowlists]]
-description = "SHA-256 digests in the Cake's question-key vectors, not keys"
+description = "SHA-256 digests in the Cake's and the pot's question-key vectors, not keys"
 targetRules = ["generic-api-key"]
 condition = "AND"
-paths = ['''^tests/vectors/cake-question-keys\.json$''']
+paths = ['''^tests/vectors/(cake|pot)-question-keys\.json$''']
 regexes = ['''^[0-9a-f]{64}$''']
 
 # The ledger count's fixtures are a public devnet node's `getBlock` answers, fetched with no key. Their account

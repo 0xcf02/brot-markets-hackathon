@@ -293,6 +293,53 @@ export const SPEC: Record<string, Record<string, Slot>> = {
   CakeRecord: { cake: { kind: "scaffold" }, owner: { kind: "stored", stored: "PdaMismatch" } },
   CakeResolve: { cake: { kind: "scaffold" }, owner: { kind: "stored", stored: "PdaMismatch" } },
   CakeRelease: { cake: { kind: "scaffold" }, payer: { kind: "stored", stored: "CakeMismatch" } },
+  // Sprint 49: the pot's eleven. The opening's accounts are created at the PDAs of the question's key; the joins take
+  // the baker's entry and join; a prize has no account of its own (a pot keeps three places); the review's and the
+  // contest's acts load the pot by the key it stores, so a stranger in its slot is no program account.
+  PotOpen: {
+    creator: { kind: "payer", stranger: "PdaMismatch" },
+    config: C,
+    pot: { kind: "scaffold", create: true },
+    potVault: { ...VAULT, create: true },
+    cake: { kind: "scaffold", create: true },
+    question: { kind: "scaffold", create: true },
+    credits: { kind: "scaffold" },
+  },
+  HousePotOpen: {
+    opener: { kind: "payer", stranger: "NotHouseOpener" },
+    pot: { kind: "scaffold", create: true },
+    potVault: { ...VAULT, create: true },
+    cake: { kind: "scaffold", create: true },
+    question: { kind: "scaffold", create: true },
+  },
+  PotJoin: {
+    baker: { kind: "payer", stranger: "PdaMismatch" },
+    pot: { kind: "scaffold" },
+    potVault: VAULT,
+    potEntry: { kind: "scaffold", create: true },
+    potJoin: { kind: "scaffold", create: true },
+  },
+  PotVoucherJoin: {
+    baker: { kind: "payer", stranger: "VoucherMismatch" },
+    pot: { kind: "scaffold" },
+    potVault: VAULT,
+    potEntry: { kind: "scaffold", create: true },
+    potJoin: { kind: "scaffold", create: true },
+    voucher: { kind: "scaffold" },
+    loader: { kind: "stored", stored: "VoucherMismatch" },
+  },
+  PotAddPrize: {
+    sponsor: { kind: "payer", stranger: "accept" },
+    pot: { kind: "scaffold" },
+    potVault: VAULT,
+  },
+  // The config is read-only on 63, 64, 65, 66 and 67 (Sprint 49's fix round): no writable pair to keep apart.
+  TeamPotConfirm: { teamMember: { kind: "team" }, pot: { kind: "scaffold" } },
+  TeamPotVoid: { teamMember: { kind: "team" }, pot: { kind: "scaffold" } },
+  TeamPotOpenContest: { teamMember: { kind: "team" }, pot: { kind: "scaffold" } },
+  PotReread: { pot: { kind: "scaffold" } },
+  AdminPotDecide: { admin: { kind: "admin" }, pot: { kind: "scaffold" } },
+  PotCreatorCancel: { canceller: { kind: "stored", stored: "NotCreator" }, config: C, pot: { kind: "scaffold" } },
   // Sprint 23's scaffold: each stub's signers pay, its program accounts are their kinds, any other slot is the
   // scaffold's own (the new accounts and the destinations); every case is refused before any check (`DISABLED`).
   ...Object.fromEntries(STUBS.map((s) => [s.name, stubSlots(s.slots)])),
@@ -391,6 +438,60 @@ export const DISTINCT: Record<string, [string, string][]> = {
   CakeRecord: [["cake", "owner"]],
   CakeResolve: [["cake", "owner"]],
   CakeRelease: [["cake", "payer"]],
+  // Sprint 49: an opening keeps the pot, its vault, its Cake and its marker apart; a join, the pot, the vault and the
+  // entry, and its join slot from the baker, the vault, the entry and the pot; a voucher's spend, its voucher and loader
+  // from them and from each other; a prize, the sponsor, the pot and the vault; an act, the config and the pot.
+  PotOpen: [
+    ["pot", "potVault"],
+    ["pot", "cake"],
+    ["pot", "question"],
+    ["cake", "potVault"],
+    ["cake", "question"],
+    ["question", "potVault"],
+    ["config", "credits"],
+  ],
+  HousePotOpen: [
+    ["pot", "potVault"],
+    ["pot", "cake"],
+    ["pot", "question"],
+    ["cake", "potVault"],
+    ["cake", "question"],
+    ["question", "potVault"],
+  ],
+  PotJoin: [
+    ["pot", "potVault"],
+    ["potEntry", "potVault"],
+    ["potEntry", "pot"],
+    ["potJoin", "baker"],
+    ["potJoin", "potVault"],
+    ["potJoin", "potEntry"],
+    ["potJoin", "pot"],
+  ],
+  PotVoucherJoin: [
+    ["pot", "potVault"],
+    ["potEntry", "potVault"],
+    ["potEntry", "pot"],
+    ["potJoin", "baker"],
+    ["potJoin", "potVault"],
+    ["potJoin", "potEntry"],
+    ["potJoin", "pot"],
+    ["voucher", "baker"],
+    ["voucher", "pot"],
+    ["voucher", "potVault"],
+    ["voucher", "potEntry"],
+    ["voucher", "potJoin"],
+    ["voucher", "loader"],
+    ["loader", "pot"],
+    ["loader", "potVault"],
+    ["loader", "potEntry"],
+    ["loader", "potJoin"],
+  ],
+  PotAddPrize: [
+    ["pot", "potVault"],
+    ["sponsor", "potVault"],
+    ["sponsor", "pot"],
+  ],
+  PotCreatorCancel: [["pot", "config"]],
   VoucherReclaim: [
     ["voucher", "loader"],
     ["voucher", "feeVault"],
@@ -456,6 +557,56 @@ export const DISTINCT: Record<string, [string, string][]> = {
  * the instruction. Key: `instruction|category|slot|detail`, detail `Type` for a type case, `with<i>` for an alias.
  */
 export const OVERRIDES: Record<string, { expect: string; why: string }> = {
+  // Sprint 49: a pot's join loads an entry the program owns (owner, length, tag) before it creates one.
+  "PotJoin|type|potEntry|Config": {
+    expect: "WrongLength",
+    why: "an entry the program owns is loaded: length, then tag",
+  },
+  "PotJoin|type|potEntry|Campaign": {
+    expect: "WrongLength",
+    why: "an entry the program owns is loaded: length, then tag",
+  },
+  "PotJoin|type|potEntry|Join": { expect: "WrongLength", why: "an entry the program owns is loaded: length, then tag" },
+  "PotJoin|type|potEntry|Entry": { expect: "WrongTag", why: "an entry the program owns is loaded: length, then tag" },
+  "PotVoucherJoin|type|potEntry|Config": {
+    expect: "WrongLength",
+    why: "an entry the program owns is loaded: length, then tag",
+  },
+  "PotVoucherJoin|type|potEntry|Campaign": {
+    expect: "WrongLength",
+    why: "an entry the program owns is loaded: length, then tag",
+  },
+  "PotVoucherJoin|type|potEntry|Join": {
+    expect: "WrongLength",
+    why: "an entry the program owns is loaded: length, then tag",
+  },
+  "PotVoucherJoin|type|potEntry|Entry": {
+    expect: "WrongTag",
+    why: "an entry the program owns is loaded: length, then tag",
+  },
+  // A credit opening reads its record before anything is created: an account the program does not own is no credit.
+  "PotOpen|stranger|credits": { expect: "NoCredit", why: "no record the program owns" },
+  "PotOpen|type|credits|Token": { expect: "NoCredit", why: "no record the program owns" },
+  "PotOpen|alias|credits|with0": {
+    expect: "NoCredit",
+    why: "the aliased account is not a record the program owns yet",
+  },
+  "PotOpen|alias|credits|with2": {
+    expect: "NoCredit",
+    why: "the aliased account is not a record the program owns yet",
+  },
+  "PotOpen|alias|credits|with3": {
+    expect: "NoCredit",
+    why: "the aliased account is not a record the program owns yet",
+  },
+  "PotOpen|alias|credits|with4": {
+    expect: "NoCredit",
+    why: "the aliased account is not a record the program owns yet",
+  },
+  "PotOpen|alias|credits|with5": {
+    expect: "NoCredit",
+    why: "the aliased account is not a record the program owns yet",
+  },
   "AdminSetUsdc|stranger|admin": {
     expect: "NotAdmin",
     why: "the admin pays the token account rent, so its slot is writable; a stranger signing is not the admin (Sprint 29)",

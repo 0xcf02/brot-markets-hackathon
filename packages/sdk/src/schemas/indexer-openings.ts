@@ -24,6 +24,13 @@ export const OpeningLabelSchema = z.object({
   creator_is_team: z.boolean(),
   origin: z.string(),
   closed: z.boolean(),
+  /**
+   * Sprint 49 (lane qs): kind 19's names, which the read API checks from the raw answer (services/api/src/cake-names.ts);
+   * not typed here, so one unknown item never fails the page (lane qs's reviews).
+   */
+  cake: z.unknown().optional(),
+  /** Sprint 49's fix round (lane qs): the opening's `house_demo`; `null` or absent means "maybe a demonstration". */
+  house_demo: z.boolean().nullable().optional().catch(null),
 });
 
 export const OpeningsSchema = z.object({

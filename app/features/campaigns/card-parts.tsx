@@ -29,7 +29,9 @@ export const KINDS: Record<KindName, { label: string; long: string; tile: string
   cake: { label: CAKE_COPY.kind, long: CAKE_COPY.kindLong, tile: CAKE_COPY.tile },
 };
 
-export const kindLabel = (card: Pick<Card, "kind">): string => KINDS[kindName(card)].label;
+/** The kind's label; since Sprint 49 a kind 19 card with the API's `cake` is named by its format. */
+export const kindLabel = (card: Pick<Card, "kind" | "cake">): string =>
+  card.cake?.kindName ?? KINDS[kindName(card)].label;
 
 export function KindTile({ kind, small, className }: { kind: KindName; small?: boolean; className?: string }) {
   return (

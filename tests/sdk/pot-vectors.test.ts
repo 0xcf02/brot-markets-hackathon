@@ -4,15 +4,18 @@
  *          through the SDK's pot math to the lamport, refusals included: each `pot` row's joins made into entries as
  *          `pot_tally` will (`curveWeight`, `weightedAmount`), its books, sums, snapshot, Turbo snapshot and every
  *          entry's payout and Turbo; Brot's fee (`pot_fee`); weighted amounts; the curve; weighted shares near
- *          `u64::MAX` (`wide`); and the guess's radius pass (`guess`). The React Native bundle replays the same rows
- *          (tests/react-native/entries/rows-pot.js). Needs no binary. Filter: `bun test tests/ -t "pot vectors"`.
- * Version: 0.1.0
- * Sprint:  48 (lane qw, second pass)
+ *          `u64::MAX` (`wide`); and the guess's radius pass (`guess`); since Sprint 49 the backstop's sums
+ *          (`refund_sums`), a guess pot's sums (`guess_sums`) and `pot_snapshot` on raw sums (`snapshot`), in
+ *          ./pot-books-rows.ts. The React Native bundle replays the same rows (tests/react-native/entries/rows-pot.js,
+ *          rows-books.js). Needs no binary. Filter: `bun test tests/ -t "pot vectors"`.
+ * Version: 0.2.0 (Sprint 49: the three kinds lane qp added; 0.1.0)
+ * Sprint:  48 (lane qw, second pass); 49
  */
 import { describe, test } from "bun:test";
 
 import * as R from "@brot/sdk/read";
 
+import { guessSumsRow, refundRow, snapshotRow } from "./pot-books-rows";
 import { attempt, replayFile, show } from "./vectors";
 
 type Entry = { wallet: number; answer: number; amounts: R.PotEntryAmounts; turbo: R.PotEntryTurbo };
@@ -144,13 +147,32 @@ function replay(kind: string, i: string[]): string {
       return show(attempt(() => R.weightedShare(big(0), big(1), big(2))));
     case "guess":
       return guessRow(i);
+    case "refund_sums":
+      return refundRow(i);
+    case "guess_sums":
+      return guessSumsRow(i);
+    case "snapshot":
+      return snapshotRow(i);
     default:
       throw new Error(`unknown vector kind ${kind}`);
   }
 }
 
+/** Each kind's rows in pot-vectors.csv (programs/brot-markets/tests/math_vectors_pot.rs); tests/react-native/entries/vectors.js holds the same. */
+const POT_KINDS = {
+  curve: 2010,
+  guess: 1500,
+  guess_sums: 600,
+  pot: 3114,
+  pot_fee: 2500,
+  refund_sums: 600,
+  snapshot: 1500,
+  weighted: 1500,
+  wide: 500,
+};
+
 describe("sdk math matches rust pot vectors", () => {
   test("tests/vectors/pot-vectors.csv: pots, fees, weights, the curve, wide shares, the guess", () => {
-    replayFile("tests/vectors/pot-vectors.csv", replay);
+    replayFile("tests/vectors/pot-vectors.csv", replay, POT_KINDS);
   });
 });

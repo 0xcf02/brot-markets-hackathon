@@ -8,12 +8,13 @@
  *          than one campaign: the first that closed at or after the wallet's last event there, else the latest.
  *          Closed campaigns never change, so a tab reads each address once, again only when the wallet has an event
  *          there newer than every opening read.
- * Version: 0.1.0
+ * Version: 0.2.0 (Sprint 49: a closed kind 19 row's question and answers from the item's `cake`, and its `house_demo`; 0.1.0)
  * Sprint:  12 (site: my entries and campaign states), outside the roadmap, 2026-11-14
  */
 import type { DecodedEvent } from "@brot/sdk/read";
 import type { ClosedCampaign } from "@brot/sdk/schemas";
 
+import { itemCakeOf } from "@/features/cake/naming";
 import { closedToCampaign } from "@/features/campaigns/closed";
 import { sentenceOf, type SentenceInput } from "@/features/campaigns/sentence";
 import { chipOf } from "@/features/campaigns/state-line";
@@ -50,6 +51,8 @@ export const sentenceOfClosed = (i: ClosedCampaign): SentenceInput => ({
   priceExponent: i.price_exponent,
   metricAccount: i.metric_account,
   deadlineAt: BigInt(i.deadline_at),
+  // Sprint 49: a closed kind 19 campaign asks its own question, from the item's `cake` (else "A two-answer question").
+  ...(itemCakeOf(i)?.sentence ? { accountName: itemCakeOf(i)?.sentence ?? undefined } : {}),
 });
 
 /** `row` with what the indexer holds of its closed campaign; a row whose account is still there is left as it is. */
@@ -63,6 +66,8 @@ export function withClosed(row: Row, item: ClosedCampaign | null): Row {
     title: sentenceOf(sentence),
     sentence,
     money: moneyOfApi(item.currency),
+    ...(itemCakeOf(item)?.names ? { answers: itemCakeOf(item)?.names ?? undefined } : {}),
+    ...(item.house_demo === undefined ? {} : { houseDemo: item.house_demo }),
     ended: {
       chip: chip === "refunded" || chip === "void" ? chip : "paid",
       outcome: item.outcome,

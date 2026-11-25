@@ -164,6 +164,24 @@ describe("powers table", () => {
       "cakes/shape": null,
       "cakes/subjects": null,
       "pots/arguments": null,
+      // Sprint 49: the pot's helpers (its content and shape, the opening's steps, the join's rules and effects, the
+      // review's finality and the re-read's pages) and its Cake's half: no instruction of their own.
+      "pots/content": null,
+      "pots/finality": null,
+      "pots/join_accounts": null,
+      "pots/join_core": null,
+      "pots/join_effects": null,
+      "pots/join_limits": null,
+      "pots/join_slots": null,
+      "pots/opening": null,
+      "pots/opening_parts": null,
+      "pots/opening_rules": null,
+      "pots/opening_write": null,
+      "pots/opening_event": null,
+      "pots/reread_rules": null,
+      "pots/shape": null,
+      "cakes/pot_half": null,
+      "cakes/pot_outcome": null,
     };
     // A stub that refuses every call until its lane, which maps it above and names its power in content/powers.md (a
     // new row needs the founders).

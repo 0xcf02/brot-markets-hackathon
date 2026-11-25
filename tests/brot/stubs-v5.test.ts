@@ -23,8 +23,8 @@ beforeAll(async () => {
 });
 
 describe("the scaffold's stubs", () => {
-  test("Sprint 44's stubs: 53 to 79 but 78, which it builds, and 53, 54, 60 and 61, built by Sprint 47", () => {
-    const built = [53, 54, 60, 61, 78];
+  test("Sprint 44's stubs: 53 to 79 but 78 (Sprint 44), 53, 54, 60 and 61 (Sprint 47), and the pot's 55 to 59, 63 to 67 and 77 (Sprint 49)", () => {
+    const built = [53, 54, 60, 61, 78, 55, 56, 57, 58, 59, 63, 64, 65, 66, 67, 77];
     expect(STUBS.map((s) => s.discriminator)).toEqual(
       [...Array(27).keys()].map((i) => 53 + i).filter((n) => !built.includes(n)),
     );

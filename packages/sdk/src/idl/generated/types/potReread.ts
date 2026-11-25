@@ -12,6 +12,8 @@ import {
   getAddressEncoder,
   getBooleanDecoder,
   getBooleanEncoder,
+  getI64Decoder,
+  getI64Encoder,
   getStructDecoder,
   getStructEncoder,
   getU32Decoder,
@@ -32,6 +34,8 @@ export type PotReread = {
   count: number;
   agreed: boolean;
   contestStage: ContestStage;
+  done: boolean;
+  stageEndsAt: bigint;
 };
 
 export type PotRereadArgs = {
@@ -41,6 +45,8 @@ export type PotRereadArgs = {
   count: number;
   agreed: boolean;
   contestStage: ContestStageArgs;
+  done: boolean;
+  stageEndsAt: number | bigint;
 };
 
 export function getPotRereadEncoder(): FixedSizeEncoder<PotRereadArgs> {
@@ -51,6 +57,8 @@ export function getPotRereadEncoder(): FixedSizeEncoder<PotRereadArgs> {
     ["count", getU32Encoder()],
     ["agreed", getBooleanEncoder()],
     ["contestStage", getContestStageEncoder()],
+    ["done", getBooleanEncoder()],
+    ["stageEndsAt", getI64Encoder()],
   ]);
 }
 
@@ -62,6 +70,8 @@ export function getPotRereadDecoder(): FixedSizeDecoder<PotReread> {
     ["count", getU32Decoder()],
     ["agreed", getBooleanDecoder()],
     ["contestStage", getContestStageDecoder()],
+    ["done", getBooleanDecoder()],
+    ["stageEndsAt", getI64Decoder()],
   ]);
 }
 

@@ -35,10 +35,10 @@ import type { Row } from "./model";
 import { totalOf } from "./received";
 import { kindAnswers } from "@/features/cake/view";
 
-function payoutText(p: YourPayout, money: Money, kind?: string): string | null {
+function payoutText(p: YourPayout, money: Money, kind?: string, named?: Row["answers"]): string | null {
   const sol4 = (v: bigint) => figure(v, money);
   // Sprint 47: a kind 19 row names its answers neutrally, never YES or NO (its page names them by its Cake).
-  const names = kind === "CakeAnswer" ? CAKE_COPY.neutral : { yes: "YES", no: "NO" };
+  const names = kind === "CakeAnswer" ? (named ?? CAKE_COPY.neutral) : { yes: "YES", no: "NO" };
   const exactSol = (v: bigint) => exactOf(v, money);
   // Nothing back is a loss, and the page names none (2026-11-14).
   if ((p.kind === "ifConfirmed" || p.kind === "owed" || p.kind === "received") && p.amount === 0n) return null;
@@ -64,7 +64,8 @@ function payoutText(p: YourPayout, money: Money, kind?: string): string | null {
 }
 
 export function EntryRow({ row: given, onChange }: { row: Row; onChange: () => void }) {
-  const names = kindAnswers(given.sentence?.kind ?? "");
+  // Sprint 49: a closed kind 19 row names its answers from the indexer's `cake`; the neutral pair without one.
+  const names = given.answers ?? kindAnswers(given.sentence?.kind ?? "");
   const row = { ...given, money: given.money ?? ("SOL" as const) };
   const wallet = useWallet().publicKey?.toBase58() ?? null;
   const owed = given.payout.kind === "owed" || given.opener?.share.status === "due" || given.opener?.share.status === "reserved";
@@ -74,7 +75,7 @@ export function EntryRow({ row: given, onChange }: { row: Row; onChange: () => v
   ]
     .filter(Boolean)
     .join(" and ");
-  const payout = payoutText(row.payout, row.money, row.sentence?.kind);
+  const payout = payoutText(row.payout, row.money, row.sentence?.kind, row.answers);
   const win = winOfRow(row.sides, row.received);
   const answer = row.answer ?? row.ended?.outcome ?? null;
   const pot = potOf(row);
@@ -95,7 +96,7 @@ export function EntryRow({ row: given, onChange }: { row: Row; onChange: () => v
         ) : (
           <span className="rounded-full bg-raised px-2 py-0.5 text-[11px] font-semibold">{MINE.closedAccount}</span>
         )}
-        {answer ? <span className="text-xs font-semibold">{MINE.answer(answer)}</span> : null}
+        {answer ? <span className="text-xs font-semibold">{MINE.answer(answer, names)}</span> : null}
         {pot !== null && pot > 0n ? (
           <span className="text-xs text-muted tabular-nums">{MINE.pot(figure(pot, row.money), row.money)}</span>
         ) : null}

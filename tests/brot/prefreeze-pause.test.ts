@@ -31,7 +31,7 @@ import { ataOf, createMint, setTokenAccount } from "./usdc-kit";
 import { storedQuestion } from "./question";
 import { sealedEntry } from "./sealed-support";
 import { addPrize, settlePrizeIx } from "./prizes";
-import { BUILT_47, SCAFFOLD, STUBS, stubIx } from "./stubs-v5";
+import { BUILT_47, BUILT_49, SCAFFOLD, STUBS, stubIx } from "./stubs-v5";
 import { defaultFormats } from "./formats-kit";
 import { setFormatsIx } from "./instructions";
 import { reclaimIx, seed, spend } from "./vouchers";
@@ -43,6 +43,10 @@ import { balance, createWorld, expectOk, fundedWallet, send, setTime, type Sent 
 const NEW_MONEY: Record<string, string> = {
   // Sprint 47: a Cake's creation is the first half of a kind 19 opening.
   CakeCreate: "OpenWhilePaused",
+  // Sprint 49: a pot's two openings are openings; its joins and its prize are walked on a real pot in
+  // questions-pot-guards.test.ts (here the scaffold's pot does not exist, so they refuse its load).
+  PotOpen: "OpenWhilePaused",
+  HousePotOpen: "OpenWhilePaused",
   UserOpenCampaign: "OpenWhilePaused",
   UserJoinCampaign: "JoinWhilePaused",
   SponsorJoinCampaign: "JoinWhilePaused",
@@ -63,6 +67,19 @@ const OWN_REASON: Record<string, string> = {
   CakeRecord: "WrongOwner",
   CakeResolve: "WrongOwner",
   CakeRelease: "WrongOwner",
+  // Sprint 49: the pot's joins, prize, review, contest and cancel, on the scaffold's pot, which does not exist:
+  // the load refuses, as it does under no pause. Never paused (the cancel and the review) or paused (the joins and
+  // the prize) on a real pot: questions-pot-guards.test.ts.
+  PotJoin: "WrongOwner",
+  PotVoucherJoin: "WrongOwner",
+  PotAddPrize: "WrongOwner",
+  TeamPotConfirm: "WrongOwner",
+  // The scaffold's zero arguments are refused first: a reason no team key may choose, a contest act of 0.
+  TeamPotVoid: "VoidReasonNotForTeam",
+  TeamPotOpenContest: "BadInstructionData",
+  PotReread: "WrongOwner",
+  AdminPotDecide: "WrongOwner",
+  PotCreatorCancel: "WrongOwner",
   AdminInitializeConfig: "AlreadyInitialized",
   TeamPauseEntries: "AlreadyPaused",
 };
@@ -187,6 +204,12 @@ describe("paused campaign refuses new money, never payouts", () => {
     // Sprint 47: the Cake's four, on the scaffold's accounts: its creation is an opening's (OpenWhilePaused); a record,
     // a resolution and a release never stop, and refuse the scaffold's missing Cake on their own (WrongOwner).
     for (const s of SCAFFOLD.filter((x) => BUILT_47.includes(x.name))) await run(s.name, await stubIx(s, referee));
+    // Sprint 49: the pot's eleven, on the scaffold's accounts, each signed by the key its instruction asks (the house
+    // opening and the team's acts by a team key, the decision by the admin).
+    const signs = (name: string) =>
+      name === "AdminPotDecide" ? admin : /^(HousePot|TeamPot)/.test(name) ? team[0] : referee;
+    for (const s of SCAFFOLD.filter((x) => BUILT_49.includes(x.name)))
+      await run(s.name, await stubIx(s, signs(s.name)));
     await fornadaUnderPause(w, admin, fornada, keep);
     await poolUnderPause(w, run, pooled, referee);
 

@@ -7,12 +7,15 @@
  */
 import type { ClosedCampaign } from "@brot/sdk/schemas";
 
+import { itemCakeOf } from "@/features/cake/naming";
 import { questionOf } from "@/features/campaigns/sentence";
 
 export const closedQuestionOf = (item: ClosedCampaign): string =>
   questionOf({
     ...{ kind: item.kind, direction: item.direction, feedIdHex: item.feed_id, target: item.target },
-    ...{ priceExponent: item.price_exponent, metricAccount: item.metric_account, accountName: null },
+    ...{ priceExponent: item.price_exponent, metricAccount: item.metric_account },
+    // Sprint 49: a closed kind 19 campaign asks its own question, from the item's `cake`.
+    accountName: itemCakeOf(item)?.sentence ?? null,
     deadlineAt: BigInt(item.deadline_at),
     poolUnit: null,
   });

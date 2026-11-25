@@ -13,6 +13,7 @@ import { describe, expect, test } from "bun:test";
 import type { Campaign } from "@/lib/api-client";
 import { arrange, DEFAULT_FILTERS, type Filters } from "./arrange";
 import { cardHref, cardKey, saveKeyOf } from "./card-key";
+import { kindLabel } from "./card-parts";
 import { closedCard, closedCards } from "./closed";
 import { EMPTY_CLOSED, ISLAND_FIRST, ISLAND_SECOND, NOBODY_ENTERED, ONE_SIDED, PRICE_VOID } from "./closed-fixtures";
 import { toCard } from "./model";
@@ -219,5 +220,33 @@ describe("a refund is never shown as paid (2026-11-13)", () => {
     expect(shown("paid")).toEqual([ISLAND_SECOND.id]);
     expect(shown("refunded").sort()).toEqual([NOBODY_ENTERED.id, ONE_SIDED.id].sort());
     expect(shown("void")).toEqual([PRICE_VOID.id]);
+  });
+});
+
+describe("a closed kind 19 card's label (Sprint 49)", () => {
+  // Pyth's SOL/USD and ETH/USD feed ids (public), named so no line pairs the word "key" with a 64-digit value.
+  const SOL = "ef0d8b6fda2ceba41da15d4095d1da392a0d2f8ed0c6c7bc0f4cfac8c280b56d";
+  const ETH = "ff61491a931112ddf1bd8147cd1b641375f79f5825126d665480874634fd0ace";
+  const duel = {
+    format: "Duel",
+    deadline_at: "1764604800",
+    subjects: [
+      { source: "PythPrice", field: 0, key: SOL, group: 0 },
+      { source: "PythPrice", field: 0, key: ETH, group: 1 },
+    ],
+    order_desc: false,
+    line: null,
+    epochs: null,
+  };
+  test("by its format when the item carries a `cake`; \"A two-answer question\" without; another kind as before", () => {
+    // A `cake` names its item only when the two share a deadline (red team L6): the card's own is the cake's here.
+    const of = (more: object) =>
+      kindLabel(closedCard({ ...ISLAND_FIRST, kind: "CakeAnswer", deadline_at: duel.deadline_at, ...more }, NOW));
+    expect(of({ cake: duel })).toBe("Head to head");
+    expect(of({ cake: duel, deadline_at: "1764604801" })).toBe("A two-answer question");
+    expect(of({ cake: { ...duel, format: "OverUnder" } })).toBe("Above or below");
+    expect([of({}), of({ cake: null })]).toEqual(["A two-answer question", "A two-answer question"]);
+    const island = closedCard(ISLAND_FIRST, NOW);
+    expect(kindLabel(closedCard({ ...ISLAND_FIRST, cake: duel }, NOW))).toBe(kindLabel(island));
   });
 });

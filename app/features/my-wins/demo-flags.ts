@@ -4,7 +4,7 @@
  *          after the Cake is released too) [ORCH 2026-11-24]: QUESTION-FORMATS-SPEC section 7.9, rule 3, no
  *          demonstration in My wins nor in My entries' "Biggest win". A kind 19 win whose flag is not known yet is not
  *          listed until it is; a row whose kind is not known (no sentence) is asked too, and a 404 clears it (no Cake).
- * Version: 0.2.0 (the fix round: rows of no known kind, and `useBestWin`)
+ * Version: 0.3.0 (Sprint 49: no request for a closed row whose item carries `house_demo`; 0.2.0, the fix round: rows of no known kind, and `useBestWin`)
  * Sprint:  47 (lane qw)
  *
  * One request to the read API per such campaign won, not per row (privacy review 6: never for a campaign the wallet
@@ -24,7 +24,10 @@ import { hiddenDemo } from "./model";
 export function useDemoFlags(rows: readonly Row[]): ReadonlyMap<string, boolean> {
   const wanted = useMemo(() => {
     // Privacy review 6: only the wins (the rows My wins and "Biggest win" can show) are asked about.
-    const asked = rows.filter((r) => (r.sentence === null || r.sentence?.kind === "CakeAnswer") && winOf(r) !== null);
+    // Sprint 49: a closed row whose item already says it (`house_demo` true or false) is not asked about.
+    const told = (r: Row) => r.sentence !== null && typeof r.houseDemo === "boolean";
+    const maybe = (r: Row) => r.sentence === null || r.sentence?.kind === "CakeAnswer";
+    const asked = rows.filter((r) => maybe(r) && !told(r) && winOf(r) !== null);
     const kind19 = new Set(asked.filter((r) => r.sentence?.kind === "CakeAnswer").map((r) => r.campaign));
     return [...new Set(asked.map((r) => r.campaign))].sort().map((c) => [c, kind19.has(c)] as const);
   }, [rows]);

@@ -122,7 +122,13 @@ describe("kind 19's surfaces", () => {
   });
 
   test("the closed page, the Victory Screen, its drawn card and post; a closed demonstration shares no link", () => {
-    const closed = { ...ISLAND_SECOND, kind: "CakeAnswer", origin: "Paid" as const, outcome: "Yes" as const };
+    const closed = {
+      ...ISLAND_SECOND,
+      kind: "CakeAnswer",
+      origin: "Paid" as const,
+      outcome: "Yes" as const,
+      house_demo: false,
+    };
     expect(closedFacts(closed).result).toBe(CAKE_COPY.neutral.yes);
     const page = shown(
       render(C.ClosedCampaignPage, { item: closed, all: [closed], idParam: closed.id, wallet: null, unlisted: null }),
@@ -155,7 +161,7 @@ describe("kind 19's surfaces", () => {
       "post",
       postText(view.card, { question: true, amount: true, usd: false, entry: true }, "https://brot.markets/c/7"),
     );
-    const demo = closedWinCampaignOf({ ...closed, origin: "House" });
+    const demo = closedWinCampaignOf({ ...closed, origin: "House", house_demo: null });
     expect([demo.demo, winView(demo, win, "q", null, "l", true).shareKey]).toEqual([true, null]);
   });
 
