@@ -47,7 +47,18 @@ import { sdkPairs49 } from "./pot-pairs";
  */
 // `AdminSetFormats` (78) has its builder since Sprint 44; the Cake's four (53, 54, 60, 61) since 47 (./cake-pairs.ts);
 // the pot's eleven (55 to 59, 63 to 67, 77) since 49 (./pot-pairs.ts).
-const NO_BUILDER_YET: readonly string[] = [...NOT_BUILT];
+// Sprint 50 built the pot's settlement (68, 70 to 76); their SDK builders are lane qw's, and leave this list with them.
+const BUILT_50_NO_BUILDER = [
+  "PotTally",
+  "PotFinalize",
+  "PotSettleEntry",
+  "PotCollectFee",
+  "PotSettleCreatorShare",
+  "PotSettlePrize",
+  "PotSettleSponsorPrize",
+  "PotClose",
+];
+const NO_BUILDER_YET: readonly string[] = [...NOT_BUILT, ...BUILT_50_NO_BUILDER];
 /** A campaign's `question` when it stores no marker. */
 const NO_QUESTION = address("11111111111111111111111111111111");
 const params = Object.fromEntries(
