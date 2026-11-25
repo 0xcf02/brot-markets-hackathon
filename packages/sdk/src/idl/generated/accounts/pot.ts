@@ -156,6 +156,8 @@ export type Pot = {
   openingPrice: bigint;
   openingPriceExponent: number;
   openingPricePublishTime: bigint;
+  creatorPrizeLamports: bigint;
+  creatorPrizeBrot: bigint;
   reserved: ReadonlyUint8Array;
 };
 
@@ -221,6 +223,8 @@ export type PotArgs = {
   openingPrice: number | bigint;
   openingPriceExponent: number;
   openingPricePublishTime: number | bigint;
+  creatorPrizeLamports: number | bigint;
+  creatorPrizeBrot: number | bigint;
   reserved: ReadonlyUint8Array;
 };
 
@@ -288,7 +292,9 @@ export function getPotEncoder(): FixedSizeEncoder<PotArgs> {
     ["openingPrice", getI64Encoder()],
     ["openingPriceExponent", getI32Encoder()],
     ["openingPricePublishTime", getI64Encoder()],
-    ["reserved", fixEncoderSize(getBytesEncoder(), 191)],
+    ["creatorPrizeLamports", getU64Encoder()],
+    ["creatorPrizeBrot", getU64Encoder()],
+    ["reserved", fixEncoderSize(getBytesEncoder(), 175)],
   ]);
 }
 
@@ -356,7 +362,9 @@ export function getPotDecoder(): FixedSizeDecoder<Pot> {
     ["openingPrice", getI64Decoder()],
     ["openingPriceExponent", getI32Decoder()],
     ["openingPricePublishTime", getI64Decoder()],
-    ["reserved", fixDecoderSize(getBytesDecoder(), 191)],
+    ["creatorPrizeLamports", getU64Decoder()],
+    ["creatorPrizeBrot", getU64Decoder()],
+    ["reserved", fixDecoderSize(getBytesDecoder(), 175)],
   ]);
 }
 

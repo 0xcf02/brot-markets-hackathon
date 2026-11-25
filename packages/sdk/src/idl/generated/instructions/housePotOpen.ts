@@ -159,7 +159,7 @@ export type HousePotOpenInput<
   pot: TAccountPot;
   /** The pot's vault, PDA ["pot_vault", pot], created with no data */
   potVault: TAccountPotVault;
-  /** Cake, PDA ["cake", pot], created */
+  /** Cake, PDA ["pot_cake", pot], created */
   cake: TAccountCake;
   /** QuestionMarker, PDA ["question", key], created */
   question: TAccountQuestion;
@@ -297,7 +297,7 @@ export type ParsedHousePotOpenInstruction<
     pot: TAccountMetas[2];
     /** The pot's vault, PDA ["pot_vault", pot], created with no data */
     potVault: TAccountMetas[3];
-    /** Cake, PDA ["cake", pot], created */
+    /** Cake, PDA ["pot_cake", pot], created */
     cake: TAccountMetas[4];
     /** QuestionMarker, PDA ["question", key], created */
     question: TAccountMetas[5];

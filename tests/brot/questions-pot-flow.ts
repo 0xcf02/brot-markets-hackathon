@@ -170,11 +170,11 @@ export async function potAddPrizeIx(
 const act = async (who: KeyPairSigner, pot: Address, config: "ro" | "rw", bytes: Uint8Array) =>
   ix([signer(who), (config === "rw" ? rw : ro)(await P.configPda()), rw(pot), ...eventSlots()], bytes);
 
-/** 77, 63, 64, 65 and 67. */
+/** 77, 63, 64, 65 and 67: the config read-only on every one but the cancel's (Sprint 49's fix round). */
 export const potCancelIx = (canceller: KeyPairSigner, pot: Address) => act(canceller, pot, "rw", data(77));
-export const potConfirmIx = (team: KeyPairSigner, pot: Address) => act(team, pot, "rw", data(63));
+export const potConfirmIx = (team: KeyPairSigner, pot: Address) => act(team, pot, "ro", data(63));
 export const potVoidIx = (team: KeyPairSigner, pot: Address, reason: number, note = new Uint8Array(32).fill(7)) =>
-  act(team, pot, "rw", data(64, encode(POT_VOID_ARGS, { reason, note_hash: note })));
+  act(team, pot, "ro", data(64, encode(POT_VOID_ARGS, { reason, note_hash: note })));
 export const potContestIx = (team: KeyPairSigner, pot: Address, stage = 1) =>
   act(team, pot, "ro", data(65, encode(POT_OPEN_CONTEST_ARGS, { stage })));
 export const potDecideIx = (
@@ -183,64 +183,10 @@ export const potDecideIx = (
   decision: number,
   reason: number = P.VoidReason.None,
   note = new Uint8Array(32).fill(9),
-) => act(admin, pot, "rw", data(67, encode(POT_DECIDE_ARGS, { decision, void_reason: reason, note_hash: note })));
+) => act(admin, pot, "ro", data(67, encode(POT_DECIDE_ARGS, { decision, void_reason: reason, note_hash: note })));
 
 /** `pot_reread` (66): a page of proofs. */
 export const potRereadIx = async (at: PotAt, proofs: Address[] = []) =>
-  ix([rw(at.pot), rw(await P.configPda()), ro(at.cake), ...eventSlots(), ...proofs.map(ro)], data(66));
+  ix([rw(at.pot), ro(await P.configPda()), ro(at.cake), ...eventSlots(), ...proofs.map(ro)], data(66));
 
-/** K8's proofs of the three feeds at `t`, in subject order. */
-export const choiceProofs = (w: World, t: bigint, prices: bigint[], gap?: bigint) =>
-  proofsAt(
-    w,
-    t,
-    CHOICE.map((feed, i) => [FIXTURE[feed], prices[i]!] as [string, bigint]),
-    gap,
-  );
-
-/** Records every subject's baseline (at the pot's opening minute) or measure (at its deadline). */
-export async function recordAll(w: World, at: PotAt, what: 0 | 1, prices: bigint[], gap?: bigint) {
-  const pot = readPot(w, at.pot);
-  const t = what === 0 ? minuteOf(pot.opens_at as bigint) : (pot.deadline_at as bigint);
-  const proofs = await choiceProofs(w, t, prices, gap);
-  return { sent: await send(w, [cakeRecordIx(at.cake, at.pot, what, 0b111, proofs)]), proofs };
-}
-
-/**
- * From an open pot to its review: the baselines, the clock past the deadline, the measures, `cake_resolve`. Returns
- * the proofs, for stage 1's re-read.
- */
-export async function resolvePot(w: World, at: PotAt, from: bigint[], to: bigint[]) {
-  const baselines = await recordAll(w, at, 0, from);
-  expectOk(baselines.sent);
-  setTime(w.client, (readPot(w, at.pot).deadline_at as bigint) + 30n);
-  const measures = await recordAll(w, at, 1, to);
-  expectOk(measures.sent);
-  expectOk(await send(w, [cakeResolveIx(at.cake, at.pot)]));
-  return [...baselines.proofs, ...measures.proofs];
-}
-
-/** What the pot's vault holds beyond its rent: lamports, or units in its token vault. */
-export function held(w: World, at: PotAt): bigint {
-  if (readPot(w, at.pot).currency === 1) return tokenBalance(w, at.tokenVault);
-  return balance(w, at.vault) - rentFor(w, 0);
-}
-
-/** I25 after any instruction of this sprint: everything booked in is in the vault, and nothing else. */
-export const booksEqualVault = (w: World, at: PotAt) =>
-  held(w, at) === (readPot(w, at.pot).snapshot.booked_in as bigint);
-
-/** Rewrites the fields named in `changes` of the account at `at` (a Pot or a PotEntry) in place, a state the program would not write. */
-export function patchAccount(w: World, at: Address, layout: Layout, changes: Record<string, unknown>) {
-  const account = w.client.svm.getAccount(at);
-  if (!account.exists) throw new Error("no account there");
-  const data = encode(layout, { ...decode(layout, account.data), ...changes });
-  w.client.svm.setAccount({
-    address: at,
-    data,
-    executable: false,
-    lamports: account.lamports,
-    programAddress: P.PROGRAM_ID,
-    space: BigInt(data.length),
-  });
-}
+export * from "./questions-pot-records";

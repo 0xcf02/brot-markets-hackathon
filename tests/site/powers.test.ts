@@ -177,6 +177,7 @@ describe("powers table", () => {
       "pots/opening_parts": null,
       "pots/opening_rules": null,
       "pots/opening_write": null,
+      "pots/opening_event": null,
       "pots/reread_rules": null,
       "pots/shape": null,
       "cakes/pot_half": null,

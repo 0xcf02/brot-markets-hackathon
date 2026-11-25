@@ -55,7 +55,7 @@ export type PotRereadInstruction<
   InstructionWithAccounts<
     [
       TAccountPot extends string ? WritableAccount<TAccountPot> : TAccountPot,
-      TAccountConfig extends string ? WritableAccount<TAccountConfig> : TAccountConfig,
+      TAccountConfig extends string ? ReadonlyAccount<TAccountConfig> : TAccountConfig,
       TAccountCake extends string ? ReadonlyAccount<TAccountCake> : TAccountCake,
       TAccountEventAuthority extends string ? ReadonlyAccount<TAccountEventAuthority> : TAccountEventAuthority,
       TAccountProgram extends string ? ReadonlyAccount<TAccountProgram> : TAccountProgram,
@@ -94,7 +94,7 @@ export type PotRereadInput<
 > = {
   /** Pot, Contested, stage 1 */
   pot: TAccountPot;
-  /** GlobalConfig: the open count */
+  /** GlobalConfig, read: its owner, length and tag are checked */
   config: TAccountConfig;
   /** Pot.cake */
   cake: TAccountCake;
@@ -131,7 +131,7 @@ export function getPotRereadInstruction<
   // Original accounts.
   const originalAccounts = {
     pot: { value: input.pot ?? null, isSigner: false, isWritable: true },
-    config: { value: input.config ?? null, isSigner: false, isWritable: true },
+    config: { value: input.config ?? null, isSigner: false, isWritable: false },
     cake: { value: input.cake ?? null, isSigner: false, isWritable: false },
     eventAuthority: { value: input.eventAuthority ?? null, isSigner: false, isWritable: false },
     program: { value: input.program ?? null, isSigner: false, isWritable: false },
@@ -176,7 +176,7 @@ export type ParsedPotRereadInstruction<
   accounts: {
     /** Pot, Contested, stage 1 */
     pot: TAccountMetas[0];
-    /** GlobalConfig: the open count */
+    /** GlobalConfig, read: its owner, length and tag are checked */
     config: TAccountMetas[1];
     /** Pot.cake */
     cake: TAccountMetas[2];

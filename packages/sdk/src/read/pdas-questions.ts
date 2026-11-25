@@ -15,8 +15,10 @@ const key = (value: Address) => getAddressEncoder().encode(value);
 const derive = (seeds: Parameters<typeof getProgramDerivedAddress>[0]["seeds"]) =>
   getProgramDerivedAddress({ programAddress: PROGRAM_ID, seeds });
 
-/** `["cake", owner]`: the owner is the pot, or the kind 19 campaign's address, so the seeds name its one owner. */
+/** `["cake", campaign]`: a kind 19 Cake, the seeds naming its one owner, the campaign's address. */
 export const findCakePda = (owner: Address) => derive([SEEDS.cake, key(owner)]);
+/** `["pot_cake", pot]`: a pot's Cake, at a seed of its own that no kind 19 `cake_create` can reach (Sprint 49). */
+export const findPotCakePda = (pot: Address) => derive([SEEDS.potCake, key(pot)]);
 /** `["pot", question_key]`: one pot per question while its marker exists; the key is a 32-byte hash. */
 export const findPotPda = (questionKey: Uint8Array) => {
   if (questionKey.length !== 32) throw new RangeError("a question key is 32 bytes");
@@ -36,6 +38,7 @@ export const findPotJoinPda = (entry: Address, index: number) =>
 export const findLedgerRulesPda = () => derive([SEEDS.ledgerRules]);
 
 export const cakeAddress = async (owner: Address) => (await findCakePda(owner))[0];
+export const potCakeAddress = async (pot: Address) => (await findPotCakePda(pot))[0];
 export const potAddress = async (questionKey: Uint8Array) => (await findPotPda(questionKey))[0];
 export const potVaultAddress = async (pot: Address) => (await findPotVaultPda(pot))[0];
 export const potEntryAddress = async (pot: Address, baker: Address, answer: number) =>

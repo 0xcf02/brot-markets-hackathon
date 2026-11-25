@@ -333,11 +333,12 @@ export const SPEC: Record<string, Record<string, Slot>> = {
     pot: { kind: "scaffold" },
     potVault: VAULT,
   },
-  TeamPotConfirm: { teamMember: { kind: "team" }, config: C, pot: { kind: "scaffold" } },
-  TeamPotVoid: { teamMember: { kind: "team" }, config: C, pot: { kind: "scaffold" } },
+  // The config is read-only on 63, 64, 65, 66 and 67 (Sprint 49's fix round): no writable pair to keep apart.
+  TeamPotConfirm: { teamMember: { kind: "team" }, pot: { kind: "scaffold" } },
+  TeamPotVoid: { teamMember: { kind: "team" }, pot: { kind: "scaffold" } },
   TeamPotOpenContest: { teamMember: { kind: "team" }, pot: { kind: "scaffold" } },
-  PotReread: { pot: { kind: "scaffold" }, config: C },
-  AdminPotDecide: { admin: { kind: "admin" }, config: C, pot: { kind: "scaffold" } },
+  PotReread: { pot: { kind: "scaffold" } },
+  AdminPotDecide: { admin: { kind: "admin" }, pot: { kind: "scaffold" } },
   PotCreatorCancel: { canceller: { kind: "stored", stored: "NotCreator" }, config: C, pot: { kind: "scaffold" } },
   // Sprint 23's scaffold: each stub's signers pay, its program accounts are their kinds, any other slot is the
   // scaffold's own (the new accounts and the destinations); every case is refused before any check (`DISABLED`).
@@ -490,10 +491,6 @@ export const DISTINCT: Record<string, [string, string][]> = {
     ["sponsor", "potVault"],
     ["sponsor", "pot"],
   ],
-  TeamPotConfirm: [["config", "pot"]],
-  TeamPotVoid: [["config", "pot"]],
-  PotReread: [["pot", "config"]],
-  AdminPotDecide: [["config", "pot"]],
   PotCreatorCancel: [["pot", "config"]],
   VoucherReclaim: [
     ["voucher", "loader"],
