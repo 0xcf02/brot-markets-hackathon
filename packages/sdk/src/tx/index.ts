@@ -29,6 +29,7 @@ export * from "./builders/pot";
 export * from "./builders/pot-question";
 export * from "./builders/pot-join";
 export * from "./builders/pot-review";
+export * from "./builders/pot-settle";
 export * from "./prepare-open-pot";
 export * from "./prepare-join-pot";
 export * from "./builders/settlement";
