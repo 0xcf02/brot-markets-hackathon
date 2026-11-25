@@ -9,6 +9,8 @@
 import { describe, test } from "bun:test";
 
 import { withSlot } from "./instructions";
+import { patchAccount } from "./questions-pot-flow";
+import { POT_ENTRY } from "./structs-questions";
 import { later } from "./questions-cake-flow";
 import { readPot } from "./questions-pot-kit";
 import { ready } from "./questions-pot-ready";
@@ -55,6 +57,10 @@ for (const usdc of [false, true]) {
       // a's entry with another baker in the baker's slot.
       const wrong = withSlot(await settleEntryIx(r.w, r.at, a.baker, a.answer), 3, { address: b.baker });
       expectError(await send(r.w, [wrong]), "WrongBaker");
+      // An entry that names another pot is not this pot's.
+      patchAccount(r.w, a.entry, POT_ENTRY, { pot: b.baker });
+      expectError(await send(r.w, [await settleEntryIx(r.w, r.at, a.baker, a.answer)]), "EntryNotOnCampaign");
+      patchAccount(r.w, a.entry, POT_ENTRY, { pot: r.at.pot });
       expectOk(await send(r.w, [await settleEntryIx(r.w, r.at, a.baker, a.answer)]));
       expectError(await send(r.w, [await settleEntryIx(r.w, r.at, a.baker, a.answer)]), "AlreadySettled");
     });
@@ -88,6 +94,7 @@ for (const usdc of [false, true]) {
       expectError(await send(r.w, [await potCloseIx(r.w, r.at, pot.creator)]), "CampaignNotSettled");
       expectOk(await send(r.w, [await shareIx(r.w, r.at, pot.creator)]));
       expectOk(await send(r.w, [await prizeIx(r.w, r.at, pot.creator)]));
+      expectError(await send(r.w, [await potCloseIx(r.w, r.at, pot.creator)]), "SponsorPrizesOpen");
       expectOk(await send(r.w, [await sponsorPrizeIx(r.w, r.at, r.sponsor.address)]));
       expectError(await send(r.w, [await potCloseIx(r.w, r.at, r.b0.address)]), "RentPayerNotStored");
       const close = await potCloseIx(r.w, r.at, pot.creator);

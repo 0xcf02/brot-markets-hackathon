@@ -115,19 +115,7 @@ export const SECTION_LIMITS_V5 = {
  * Sprint 44's scaffold (QUESTION-FORMATS-SPEC section 5.1): instructions 53 to 79 of the devnet build, all but 78,
  * `AdminSetFormats`, which it builds; each sprint removes the names it builds.
  */
-export const NOT_BUILT: readonly string[] = [
-  "LedgerPost",
-  "PotTally",
-  "PotGuessRecount",
-  "PotFinalize",
-  "PotSettleEntry",
-  "PotCollectFee",
-  "PotSettleCreatorShare",
-  "PotSettlePrize",
-  "PotSettleSponsorPrize",
-  "PotClose",
-  "AdminSetLedger",
-];
+export const NOT_BUILT: readonly string[] = ["LedgerPost", "PotGuessRecount", "AdminSetLedger"];
 
 /**
  * The Fornada's numbers (constants/v5.rs and constants/sections.rs; V5-PROGRAM-SPEC 1.0.9 section 5.15, Sprint 30):

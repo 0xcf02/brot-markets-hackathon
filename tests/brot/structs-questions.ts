@@ -7,6 +7,7 @@
  * Sprint:  44 (the question expansion's scaffold)
  */
 import type { Layout } from "./layouts";
+import { POT_SETTLE } from "./structs-questions-settle";
 
 export const CAKE_CONTENT: Layout = [
   ["opens_at", "i64"],
@@ -158,12 +159,7 @@ export const POT: Layout = [
   ["opening_price_publish_time", "i64"],
   // Sprint 49's fix round: the creator's own prize, which takes none of the three places.
   ...u64s(["creator_prize_lamports", "creator_prize_brot"]),
-  // Sprint 50: the settlement's marks and sums, out of the reserve.
-  ...["winners", "fee_collected", "prize_settled", "creator_share_settled", "prizes_settled", "backstop"].map(
-    (name) => [name, "u8"] as const,
-  ),
-  ["spare", { bytes: 2 }],
-  ...u64s(["share_from_fee", "voucher_to_fee", "one_sided_fees"]),
+  ...POT_SETTLE,
   ["_reserved", { bytes: 143 }],
 ];
 
