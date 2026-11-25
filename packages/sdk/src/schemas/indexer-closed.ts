@@ -11,7 +11,7 @@
  */
 import { z } from "zod";
 
-import { CakeNamesSchema } from "./indexer-cake";
+import { CakeItemSchema } from "./indexer-cake";
 
 const Count = z.string().regex(/^\d+$/, "a whole number as a decimal string");
 const Signed = z.string().regex(/^-?\d+$/, "an integer as a decimal string");
@@ -55,10 +55,11 @@ export const ClosedCampaignSchema = z.object({
    */
   house_demo: z.boolean().nullable().optional(),
   /**
-   * Sprint 49 (lane qs): what names a kind 19 opening's answers (./indexer-cake.ts `CakeNamesSchema`); null on every
-   * other kind and when the indexer cannot tell. Absent from an indexer older than Sprint 49.
+   * Sprint 49 (lane qs): what names a kind 19 opening's answers (./indexer-cake.ts `CakeItemSchema`); null on every
+   * other kind, when the indexer cannot tell, and for a `cake` this schema does not know (one odd item never fails
+   * its page). Absent from an indexer older than Sprint 49.
    */
-  cake: CakeNamesSchema.nullable().optional(),
+  cake: CakeItemSchema,
   pool_yes: Count,
   pool_no: Count,
   prize_lamports: Count,

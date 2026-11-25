@@ -11,7 +11,7 @@
  */
 import { z } from "zod";
 
-import { CakeNamesSchema } from "./indexer-cake";
+import { CakeItemSchema } from "./indexer-cake";
 
 import { Direction, Outcome, ReaderKind, Status } from "../read/constants";
 import { CampaignV5Fields } from "./read-api-v5";
@@ -76,10 +76,11 @@ export const PublicCampaignSchema = z.object({
   /** 2026-11-13: how it was settled once finalized (Split, OneSided, Refund), null before; absent from an older API. */
   settle_mode: z.enum(["Split", "OneSided", "Refund"]).nullable().optional(),
   /**
-   * Sprint 49 (lane qs): what names a kind 19 opening's answers (./indexer-cake.ts `CakeNamesSchema`); null on every
-   * other kind and when the indexer cannot tell. Absent from an indexer older than Sprint 49.
+   * Sprint 49 (lane qs): what names a kind 19 opening's answers (./indexer-cake.ts `CakeItemSchema`); null on every
+   * other kind, when the indexer cannot tell, and for a `cake` this schema does not know (one odd item never fails
+   * its page). Absent from an indexer older than Sprint 49.
    */
-  cake: CakeNamesSchema.nullable().optional(),
+  cake: CakeItemSchema,
   ...CampaignV5Fields,
 });
 

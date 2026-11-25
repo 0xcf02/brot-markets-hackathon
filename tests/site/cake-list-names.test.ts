@@ -17,7 +17,6 @@ import { describe, expect, test } from "bun:test";
 import {
   CakeNamesSchema,
   ClosedCampaignSchema,
-  OpeningLabelSchema,
   PublicCampaignSchema,
   WalletEntrySchema,
   type CakeNames,
@@ -81,8 +80,10 @@ describe("kind 19 on the list surfaces", () => {
     expect(itemCakeOf({ kind: "CakeAnswer", cake: CakeNamesSchema.parse(odd) })?.sentence).toBeNull();
     expect(() => CakeNamesSchema.parse({ ...DUEL, subjects: Array(11).fill(DUEL.subjects[0]) })).toThrow();
     expect(() => CakeNamesSchema.parse({ ...LINE, line: { value: "1.5", unit: "bps" } })).toThrow();
-    for (const schema of [WalletEntrySchema, OpeningLabelSchema, PublicCampaignSchema])
-      expect(Object.keys(schema.shape)).toContain("cake");
+    // One odd `cake` never fails its item, so never its page: it reads as none.
+    expect(closed({ cake: { ...DUEL, subjects: Array(11).fill(DUEL.subjects[0]) } as never }).cake).toBeNull();
+    expect(closed({ cake: "x" as never }).cake).toBeNull();
+    for (const schema of [WalletEntrySchema, PublicCampaignSchema]) expect(Object.keys(schema.shape)).toContain("cake");
     expect(Object.keys(WalletEntrySchema.shape)).toContain("house_demo");
     expect(WalletEntrySchema.shape.cake.safeParse(undefined).success).toBe(true);
     expect(PublicCampaignSchema.shape.cake.safeParse(null).success).toBe(true);

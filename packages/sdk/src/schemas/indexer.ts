@@ -16,7 +16,7 @@
  */
 import { z } from "zod";
 
-import { CakeNamesSchema } from "./indexer-cake";
+import { CakeItemSchema } from "./indexer-cake";
 
 import { CurrencyNameSchema } from "./indexer-usdc";
 
@@ -149,10 +149,11 @@ export const WalletEntrySchema = z.object({
   /** Sprint 49 (lane qs): a kind 19 house demonstration; false on another kind, null when the indexer cannot tell. */
   house_demo: z.boolean().nullable().optional(),
   /**
-   * Sprint 49 (lane qs): what names a kind 19 opening's answers (./indexer-cake.ts `CakeNamesSchema`); null on every
-   * other kind and when the indexer cannot tell. Absent from an indexer older than Sprint 49.
+   * Sprint 49 (lane qs): what names a kind 19 opening's answers (./indexer-cake.ts `CakeItemSchema`); null on every
+   * other kind, when the indexer cannot tell, and for a `cake` this schema does not know (one odd item never fails
+   * its page). Absent from an indexer older than Sprint 49.
    */
-  cake: CakeNamesSchema.nullable().optional(),
+  cake: CakeItemSchema,
 });
 
 export const WalletEntriesSchema = z.object({

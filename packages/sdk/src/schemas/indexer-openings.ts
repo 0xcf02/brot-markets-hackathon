@@ -11,8 +11,6 @@
  */
 import { z } from "zod";
 
-import { CakeNamesSchema } from "./indexer-cake";
-
 const Count = z.string().regex(/^\d+$/, "a whole number as a decimal string");
 const Address = z.string().regex(/^[1-9A-HJ-NP-Za-km-z]{32,44}$/, "a base58 address");
 
@@ -27,10 +25,10 @@ export const OpeningLabelSchema = z.object({
   origin: z.string(),
   closed: z.boolean(),
   /**
-   * Sprint 49 (lane qs): what names a kind 19 opening's answers (./indexer-cake.ts `CakeNamesSchema`); null on every
-   * other kind and when the indexer cannot tell. Absent from an indexer older than Sprint 49.
+   * Sprint 49 (lane qs): kind 19's names, which the read API checks from the raw answer (services/api/src/cake-names.ts);
+   * not typed here, so one unknown item never fails the page (lane qs's reviews).
    */
-  cake: CakeNamesSchema.nullable().optional(),
+  cake: z.unknown().optional(),
 });
 
 export const OpeningsSchema = z.object({

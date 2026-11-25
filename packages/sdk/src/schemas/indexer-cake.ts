@@ -107,5 +107,7 @@ export const CakeNamesSchema = z.object({
 });
 
 export type CakeNames = z.infer<typeof CakeNamesSchema>;
+/** A list item's `cake`: optional and nullable, and `null` for a shape this schema does not know, never a failed page. */
+export const CakeItemSchema = CakeNamesSchema.nullable().optional().catch(null);
 export type CakeRouteRecord = z.infer<typeof CakeRouteRecordSchema>;
 export type CakeRoute = z.infer<typeof CakeRouteSchema>;

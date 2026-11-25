@@ -5,8 +5,8 @@
  *          one per subject named, read-only; a re-read's extra proofs, read-only and at most four, only on a campaign the
  *          screen read as kind 19), the argument bytes the program refuses, and each instruction in words from its
  *          bytes. The devnet build's instructions only (./summary-cluster.ts refuses them elsewhere).
- * Version: 0.1.0
- * Sprint:  47 (lane qw: the Cake and kind 19)
+ * Version: 0.1.1 (Sprint 49: a pot's Cake named as a pot's when the screen read the pot)
+ * Sprint:  47 (lane qw: the Cake and kind 19); 49
  *
  * The Cake's rent (2,048 bytes) is named in words and kept out of `lamportsAtMost`, as an opening's rents are: it comes
  * back to its payer when the Cake is released, after its campaign closes.
@@ -24,7 +24,13 @@ import { REREAD_EXTRA_PROOFS_MAX } from "./reread";
 
 type Meta = { address: Address; role: AccountRole };
 type Slots = Record<string, { address: string }>;
-type Ctx = { campaigns?: ReadonlyMap<string, Campaign>; cluster?: Cluster; cakeOpenedNext?: ReadonlySet<string> };
+type Ctx = {
+  campaigns?: ReadonlyMap<string, Campaign>;
+  cluster?: Cluster;
+  cakeOpenedNext?: ReadonlySet<string>;
+  /** Sprint 49: the pots the screen read, so a record or a resolution of a pot's Cake names its owner a pot. */
+  pots?: ReadonlyMap<string, unknown>;
+};
 
 /** The Cake's rent at the runtime's default rate, (2,048 + 128) × 6,960 lamports: 15,144,960. */
 export const DEFAULT_CAKE_RENT = (BigInt(ACCOUNT_LEN_QUESTIONS.cake) + 128n) * 6_960n;
@@ -164,10 +170,17 @@ export function describeCake(type: B, a: Slots, d: Record<string, any>, extra: r
       const named = bitsOf(d.subjects).join(", ");
       const what = d.what === 0 ? "baseline" : "measure";
       const from = extra.map((m) => m.address).join(", ");
-      const text = `Record the ${what} of subject ${named} of the Cake ${cake} (campaign ${a.owner.address}) from ${from}: each record is written once, inside its window`;
+      const whose = ctx.pots?.has(a.owner.address) ? "pot" : "campaign";
+      const text = `Record the ${what} of subject ${named} of the Cake ${cake} (${whose} ${a.owner.address}) from ${from}: each record is written once, inside its window`;
       return { text, lamports: 0n };
     }
     case B.CakeResolve:
+      // Sprint 49: a pot's Cake puts its pot in review (section 5.1), when the screen read the owner as a pot.
+      if (ctx.pots?.has(a.owner.address))
+        return {
+          text: `Resolve the Cake ${cake} of pot ${a.owner.address} on its records: the winning answers, or a void with its reason, and put the pot in review for the window it copied at opening`,
+          lamports: 0n,
+        };
       return {
         text: `Resolve the Cake ${cake} of campaign ${a.owner.address} on its records: the winning answer, or a void with its reason, which the campaign's resolution then records`,
         lamports: 0n,
