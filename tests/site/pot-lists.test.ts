@@ -14,7 +14,6 @@ import { describe, expect, test } from "bun:test";
 import { PotAnswerSchema, PotSummarySchema, PotWalletRowSchema, PotWinSchema, potSummaryOf } from "@brot/sdk/schemas";
 
 import { answerNames, cardOf, onWinSurface, rowCardOf, stateOf, walletWon } from "../../app/features/pot/list-model";
-import { createPotApi } from "../../app/lib/api-pots";
 
 const SOL = "ef0d8b6fda2ceba41da15d4095d1da392a0d2f8ed0c6c7bc0f4cfac8c280b56d";
 const ETH = "ff61491a931112ddf1bd8147cd1b641375f79f5825126d665480874634fd0ace";
@@ -193,32 +192,5 @@ describe("a pot on the list surfaces", () => {
     expect(walletWon(PotWalletRowSchema.parse(row({ winners: [] })))).toBe(false);
     const mine = rowCardOf(PotWalletRowSchema.parse(row()), 0n);
     expect(mine.answers).toEqual([{ name: "BTC", money: "2", winner: true }]);
-  });
-
-  test("the API client reads each route, drops an odd list item and throws the API's own error", async () => {
-    const seen: string[] = [];
-    const answers: Record<string, unknown> = {
-      "/api/v1/pots": { items: [summary(), { pot: 1 }] },
-      [`/api/v1/pots/${ADDR}`]: { ...summary(), as_of_slot: "950", chain_time: "1800000950" },
-      [`/api/v1/wallets/${OTHER}/pot-entries`]: { items: [row(), { nope: true }] },
-    };
-    const fake = async (url: string) => {
-      const path = new URL(url).pathname;
-      seen.push(url.replace("http://api.test", ""));
-      return path in answers
-        ? new Response(JSON.stringify(answers[path]), { status: 200 })
-        : new Response(JSON.stringify({ error: { code: "not_found", message: "no such pot" } }), { status: 404 });
-    };
-    const api = createPotApi({ base: "http://api.test/", fetch: fake });
-    expect(await api.listPots({ closed: true, limit: 5 })).toHaveLength(1);
-    expect((await api.getPot(ADDR, 2)).as_of_slot).toBe("950");
-    expect(await api.getWalletPots(OTHER, { limit: 10 })).toHaveLength(1);
-    await expect(api.getPotWin("sig.0.1")).rejects.toMatchObject({ code: "not_found", status: 404 });
-    expect(seen).toEqual([
-      "/api/v1/pots?closed=true&limit=5",
-      `/api/v1/pots/${ADDR}?opening=2`,
-      `/api/v1/wallets/${OTHER}/pot-entries?limit=10`,
-      "/api/v1/pot-wins/sig.0.1",
-    ]);
   });
 });

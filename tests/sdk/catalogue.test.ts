@@ -64,7 +64,6 @@ describe("the question catalogue as data", () => {
       kind: R.ReaderKind.CakeAnswer,
       template: R.FORMAT_TEMPLATES.F2,
     });
-    // Sprint 50: the pot's F4 and F5, 63, 71, 76 and the house demonstration 68: no kind, a format bit (`potRowsOpen`).
     const potNow = [...inventory]
       .filter(([n, r]) => (r.status === "D" || r.status === "H") && [63, 68, 71, 76].includes(n))
       .map(([n]) => n);

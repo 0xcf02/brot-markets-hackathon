@@ -5,8 +5,8 @@
  *          instruction the mirror says what it will do; the program's event says what it did: `potTake` the stored
  *          snapshot, `potOwed` each entry's payout, Turbo, one-sided fee and voucher principal, `potKept` the fee,
  *          `potOpeningReturn` the opener's return, `potSponsorReturn` each prize, and `potVaultHeld` the vault (I25) after
- *          every step; `potPublicState` follows the pot through Final, Paid and its progress. And `potStandingRow`, the
- *          page's "what this answer would pay", against the payout of a real entry of that size at that time.
+ *          every step; `potPublicState` follows the pot through Final, Paid and its progress (./pot-standing-parity.test.ts
+ *          holds the page's "what this answer would pay" against a real entry's payout).
  *          Needs the SBF build. Filter: `bun test tests/ -t "a pot's settlement against the binary"`.
  * Version: 0.1.0
  * Sprint:  50 (lane qw)
@@ -81,7 +81,6 @@ describe("a pot's settlement against the binary", () => {
         let view = R.potPublicState(potNow(), chainOf(w));
         expect([view.state, view.final, view.progress?.joinsTallied]).toEqual(["Final", true, 0]);
 
-        // The tally, an entry at a time, in pages of two joins at most (the entry's join count comes from the program).
         for (const e of entries) {
           const total = R.decodePotEntry(raw(w, e.entry)!).joinCount;
           for (let from = 0; from < total; from += 2) {
@@ -94,7 +93,6 @@ describe("a pot's settlement against the binary", () => {
         const tallied = potNow();
         expect(tallied.joinsTallied).toBe(tallied.joinCount);
 
-        // The snapshot: the mirror's, before the program writes it.
         const cake = R.viewCake(raw(w, o.cake)!);
         const taken = R.potTake(tallied, cake.winners, false);
         const finalized = await ship(w, o.pot, await T.buildPotFinalize({ pot: o.pot }));
@@ -146,7 +144,6 @@ describe("a pot's settlement against the binary", () => {
         }
         expect(R.potPublicState(potNow(), chainOf(w)).progress?.entriesSettled).toBe(entries.length);
 
-        // The fee, the creator's share, the opening prize, each sponsor's prize.
         const kept = R.potKept(potNow());
         const fee = await ship(w, o.pot, await T.buildPotCollectFee({ pot: o.pot, usdc: mint }));
         expectOk(fee);
@@ -199,59 +196,4 @@ describe("a pot's settlement against the binary", () => {
       });
     }
   }
-
-  test("what an answer would pay: the standing's figure is what a real entry of that size, at that time, is paid", async () => {
-    const stake = 10n ** 9n;
-    // Prices at the baselines, then the end: each answer in turn rises most (BTC, SOL, ETH are answers 0, 1, 2).
-    const ends = [
-      [66_000n, 100n, 3_000n],
-      [60_000n, 120n, 3_000n],
-      [60_000n, 100n, 3_600n],
-    ];
-    for (const answer of [0, 1, 2]) {
-      const w = await potWorld();
-      const o = await openPot(w, ask(w, { orderDesc: 0 }));
-      expectOk(o.sent);
-      expectOk((await recordAll(w, o, 0, [60_000n * E8, 100n * E8, 3_000n * E8])).sent);
-      const [x, y, entrant] = [
-        await fundedWallet(w, 1_000n),
-        await fundedWallet(w, 1_000n),
-        await fundedWallet(w, 1_000n),
-      ];
-      expectOk(await joinPot(w, x, o, 0, 2n * stake));
-      expectOk(await joinPot(w, y, o, 1, stake));
-      // One SOL entered now on `answer`, whether it holds money or not, is what the standing says it pays if it wins.
-      const rows = R.potStanding(R.decodePot(raw(w, o.pot)!), BigInt(now(w.client)), stake);
-      expect(rows.map((r) => r.empty)).toEqual([false, false, true]);
-      expectOk(await joinPot(w, entrant, o, answer, stake));
-      setTime(w.client, (readPot(w, o.pot).deadline_at as bigint) + 30n);
-      expectOk(
-        (
-          await recordAll(
-            w,
-            o,
-            1,
-            ends[answer]!.map((v) => v * E8),
-          )
-        ).sent,
-      );
-      expectOk(await send(w, [cakeResolveIx(o.cake, o.pot)]));
-      expectOk(await send(w, [await potConfirmIx(w.team, o.pot)]));
-      const entries = await entriesOf(w, o, [x.address, y.address, entrant.address]);
-      for (const e of entries) {
-        const total = R.decodePotEntry(raw(w, e.entry)!).joinCount;
-        expectOk(
-          await ship(
-            w,
-            o.pot,
-            await T.buildPotTally({ pot: o.pot, baker: e.baker, answer: e.answer, from: 0, to: total }),
-          ),
-        );
-      }
-      expectOk(await ship(w, o.pot, await T.buildPotFinalize({ pot: o.pot })));
-      const mine = entries.find((e) => e.baker === entrant.address)!;
-      const owed = R.potOwed(R.decodePot(raw(w, o.pot)!), R.decodePotEntry(raw(w, mine.entry)!));
-      expect([answer, mine.answer, owed.payout.amount]).toEqual([answer, answer, rows[answer]!.pays]);
-    }
-  });
 });
