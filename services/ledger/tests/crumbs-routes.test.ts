@@ -1,14 +1,14 @@
 /**
  * Purpose: the Crumbs routes with two users (Sprint 32; crumbs/routes.ts, crumbs/challenges.ts; `.claude/rules/
  *          security-baseline.md`: "Auth and authorization tested with two different users"), no cluster, served on
- *          127.0.0.1:4242 (the lane's test port): wallet A reads its own balance after signing the issued text, and
+ *          127.0.0.1 at a port the system picks (Sprint 49): wallet A reads its own balance after signing the issued text, and
  *          fails to read wallet B's every way it can try (B's challenge signed with A's key, A's signed text with B's
  *          wallet written in, A's answer sent again, an expired answer, another purpose's), each told only
  *          `not_verified`, never a balance; a redemption queued and one too large refused; the route and the wallet
  *          rate-limited; a GET, an unknown route and a body with an extra field refused; no answer carries a stack. The
  *          text is Sign-In With Solana's (the review); the abuse cases are in crumbs-abuse.test.ts.
- * Version: 0.1.0 (the review: Sign-In With Solana's text)
- * Sprint:  32 (BD commissions, Levain goals and Crumbs)
+ * Version: 0.1.1 (Sprint 49: an ephemeral port; 0.1.0, the review: Sign-In With Solana's text)
+ * Sprint:  32 (BD commissions, Levain goals and Crumbs); 49 (lane qs)
  */
 import { afterAll, describe, expect, test } from "bun:test";
 import { generateKeyPairSigner, getBase58Decoder, signBytes, type KeyPairSigner } from "@solana/kit";
@@ -48,11 +48,11 @@ const ledger = createLedgerHandler({
   recorder: () => null,
   adminToken: null,
 });
-const server = serveLedger(ledger, { hostname: "127.0.0.1", port: 4242 }, routes);
+const server = serveLedger(ledger, { hostname: "127.0.0.1", port: 0 }, routes);
 afterAll(() => server.stop(true));
 
 const post = async (path: string, body: unknown, method = "POST") => {
-  const r = await fetch(`http://127.0.0.1:4242${path}`, {
+  const r = await fetch(`http://127.0.0.1:${server.port}${path}`, {
     method,
     body: method === "POST" ? JSON.stringify(body) : undefined,
   });
