@@ -13,16 +13,19 @@
  *          7.9, cakes.ts), so the site keeps a closed demonstration off its win surfaces; false on every other kind;
  *          since its second fix round `null` when the indexer cannot tell (no `CakeCreated` found for the opening).
  *          The shared-win route (`/api/v1/wins/:key`, shared-win.ts) embeds one item, so it carries the field too.
- * Version: 0.3.0 (Sprint 48: `house_demo`; 0.2.0, 2026-11-13: `settle_mode`)
- * Sprint:  08 (indexer, API, relay and points), the closed campaigns' history; 48 (lane qs)
+ *          Since Sprint 49, `cake`: what names a kind 19 opening's answers (its format, its subjects by group,
+ *          `order_desc`, the line and its unit, the epochs; cake-names.ts), `null` on every other kind and when the
+ *          indexer cannot tell; the shared win's `campaign` carries it too.
+ * Version: 0.4.0 (Sprint 49: `cake`; 0.3.0, Sprint 48: `house_demo`; 0.2.0, 2026-11-13: `settle_mode`)
+ * Sprint:  08 (indexer, API, relay and points), the closed campaigns' history; 48 (lane qs); 49 (lane qs)
  *
  * The target's price exponent is not a `campaigns` column (the row keeps the opening price's, which is another
  * feed's): it is read from the opening's own `CampaignOpened` event, so no schema change and no rebuild.
  */
 import type { ClosedCampaign } from "@brot/sdk/schemas";
 
-import { houseDemoOf, openedPlace } from "../cakes";
 import type { Store } from "../db/store";
+import { cakeItemFields, type CakeItemFields } from "./cake-names";
 import { freshness } from "./queries";
 import { addressOf, Refusal, whole } from "./refusal";
 
@@ -77,14 +80,11 @@ const COLUMNS = `c.address, c.opening, c.id, c.kind, c.direction, c.feed_id, c.m
   (SELECT x.block_time ${CLOSED_EVENT} ORDER BY x.slot DESC LIMIT 1) AS closed_at`;
 
 export type ClosedQuery = { campaign: string | null; opening: number | null; limit: number; offset: number };
-/** One closed opening: the SDK's schema's fields and, since Sprint 48, `house_demo` (lane qw's schema adds it). */
-export type ClosedItem = ClosedCampaign & { house_demo: boolean | null };
-
-/** Whether the opening is a kind 19 house demonstration (cakes.ts); `null` when the indexer cannot tell. */
-const demoOf = (store: Store, r: Row) =>
-  r.kind !== "CakeAnswer"
-    ? false
-    : houseDemoOf(store, r.kind, r.metric_account, openedPlace(store, r.address, r.opening), r.address);
+/**
+ * One closed opening: the SDK's schema's fields and, since Sprint 48, `house_demo` (whether it is a kind 19 house
+ * demonstration, `null` when the indexer cannot tell) and, since Sprint 49, `cake` (kind 19's names; cake-names.ts).
+ */
+export type ClosedItem = ClosedCampaign & CakeItemFields;
 
 /** What was paid per (address, opening): in all, and to bakers; sums in bigint, since a USDC or SOL total is a string. */
 function paidOf(store: Store, addresses: readonly string[]): Map<string, { all: bigint; bakers: bigint }> {
@@ -141,7 +141,7 @@ export function closedPage(store: Store, q: ClosedQuery): { total: number; items
         ...{ opens_at: String(r.opens_at), entries_close_at: String(r.entries_close_at) },
         ...{ deadline_at: String(r.deadline_at), review_ends_at: time(r.review_ends_at) },
         ...{ closed_at: time(r.closed_at), closed_slot: String(r.closed_slot ?? 0) },
-        house_demo: demoOf(store, r),
+        ...cakeItemFields(store, r),
       } as ClosedItem;
     }),
   };

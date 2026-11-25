@@ -5,15 +5,18 @@
  *          team label from the indexer's team at the opening, never from the config's current team (carried from
  *          Sprint 23's review): `creator_is_team` is the indexer's word when it has the opening; while it lags (the
  *          fix round), a house opening or a creator in the config's current team (`current_team`); with no config read,
- *          the origin alone; and `creator_is_team_from` says which.
- * Version: 0.2.1 (2026-11-13: `settle_mode`; 0.2.0, Sprint 31: the v5 fields; the label from the indexer; 0.1.1, Sprint 23: the label against the team)
- * Sprint:  08 (indexer and API, hackathon MVP); 23; 31 (the API DTOs)
+ *          the origin alone; and `creator_is_team_from` says which. Since Sprint 49 (lane qs), `cake`: what names a
+ *          kind 19 campaign's answers (cake-names.ts), the indexer's word for that opening; `null` on every other kind
+ *          and while the indexer has none, and the site then names the campaign as it did before.
+ * Version: 0.3.0 (Sprint 49: `cake`; 0.2.1, 2026-11-13: `settle_mode`; 0.2.0, Sprint 31: the v5 fields; the label from the indexer; 0.1.1, Sprint 23: the label against the team)
+ * Sprint:  08 (indexer and API, hackathon MVP); 23; 31 (the API DTOs); 49 (lane qs)
  *
  * Assumption: these field names are a first draft for Lucas's screens; the D6 names (TP §6) are not fixed yet.
  */
 import { Direction, houseOpening, Outcome, ReaderKind, SettleMode, Status, type PrizeSponsor } from "@brot/sdk/read";
 import type { PublicState } from "@brot/sdk/read";
 
+import type { CakeNames } from "./cake-names";
 import { v5Fields } from "./dto-v5";
 import type { Row } from "./snapshot";
 
@@ -33,6 +36,8 @@ export type CampaignExtra = {
   sponsors?: readonly PrizeSponsor[];
   /** The config's team now, the label's fallback while the indexer has none for the opening; null when unread. */
   team?: readonly string[] | null;
+  /** Sprint 49: the indexer's `cake` of this opening (kind 19's names); served only on a kind 19 campaign. */
+  cake?: CakeNames | null;
 };
 
 /** The label and what decided it: the indexer's team at the opening; else the origin or the team now; else the origin. */
@@ -82,5 +87,6 @@ export function toCampaign(row: Row, extra: CampaignExtra = {}) {
     settle_mode: c.settleMode === SettleMode.Unset ? null : (SettleMode[c.settleMode] ?? null),
     ...v5Fields(c, extra.sponsors ?? []),
     creator_is_team_from: label.from,
+    cake: c.kind === ReaderKind.CakeAnswer ? (extra.cake ?? null) : null,
   };
 }

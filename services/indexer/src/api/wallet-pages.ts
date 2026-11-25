@@ -6,12 +6,17 @@
  *          then the signature's text, then the instruction indexes), so rows of one slot or one transaction never tie
  *          and a rebuilt file pages the same way. A page is the newest `limit` rows whose cursor is below `before`
  *          (all of them without it); `next_before` is its last row's cursor when an older row remains, else null.
- * Version: 0.1.0
- * Sprint:  08 (indexer, API, relay and points)
+ *          Since Sprint 49 (lane qs) each row carries `cake`, what names a kind 19 opening's answers, and `house_demo`
+ *          (cake-names.ts): `null` and `false` on every other kind, both `null` when the indexer cannot tell, so "My
+ *          entries" and "My wins" name a row and leave a demonstration out without a second request. Only the page's
+ *          kind 19 rows are read for them.
+ * Version: 0.2.0 (Sprint 49: `cake` and `house_demo`; 0.1.0)
+ * Sprint:  08 (indexer, API, relay and points); 49 (lane qs)
  */
 import type { WalletEntry } from "@brot/sdk/schemas";
 
 import type { Store } from "../db/store";
+import { cakeItemFields, type CakeItemFields } from "./cake-names";
 
 export type Cursor = { slot: number; signature: string; ix: number; inner: number };
 export type WalletPage = { limit: number; before: Cursor | null };
@@ -35,7 +40,10 @@ const compare = (a: Cursor, b: Cursor): number =>
 type Row = { campaign: string; opening: number; side: string; amount: string; slot: number; signature: string } & {
   ix_index: number;
   inner_index: number;
+  metric_account: string;
 } & Pick<WalletEntry, "id" | "kind" | "status" | "outcome">;
+/** One row of the page: the SDK's schema's fields and, since Sprint 49, `house_demo` and `cake` (cake-names.ts). */
+export type WalletItem = WalletEntry & CakeItemFields;
 type Group = { row: Row; first: Cursor; yes: bigint; no: bigint; received: bigint; entries: number; last: number };
 
 /** One page of the wallet's rows, newest first, and the cursor of the page before it. */
@@ -43,7 +51,7 @@ export function walletEntriesPage(store: Store, wallet: string, page: WalletPage
   const rows = store.db
     .query(
       `SELECT e.campaign, e.opening, e.side, e.amount, e.slot, e.signature, e.ix_index, e.inner_index,
-         c.id, c.kind, c.status, c.outcome
+         c.id, c.kind, c.status, c.outcome, c.metric_account
        FROM entries e JOIN campaigns c ON c.address = e.campaign AND c.opening = e.opening WHERE e.baker = ?`,
     )
     .all(wallet) as Row[];
@@ -70,10 +78,11 @@ export function walletEntriesPage(store: Store, wallet: string, page: WalletPage
     .filter((g) => page.before === null || compare(g.first, page.before) < 0)
     .sort((a, b) => compare(b.first, a.first));
   const kept = older.slice(0, page.limit);
-  const items = kept.map((g): WalletEntry => ({
+  const items = kept.map((g): WalletItem => ({
     ...{ campaign: g.row.campaign, opening: g.row.opening, id: g.row.id, kind: g.row.kind, status: g.row.status },
     ...{ outcome: g.row.outcome, yes: g.yes.toString(), no: g.no.toString(), entries: g.entries },
     ...{ received: g.received.toString(), first_slot: String(g.first.slot), last_slot: String(g.last) },
+    ...cakeItemFields(store, { ...g.row, address: g.row.campaign }),
   }));
   return { items, next_before: older.length > page.limit ? cursorText(kept[kept.length - 1].first) : null };
 }

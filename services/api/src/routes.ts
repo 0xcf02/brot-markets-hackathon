@@ -19,9 +19,10 @@
  *          Since Sprint 38, the keyed API under `/api/v1/keyed` (keyed/routes.ts), matched first and only when given
  *          (API_KEYS_ENABLED=on); off, those paths fall through to the answers below, byte for byte an unknown path's.
  *          Since Sprint 43, a token's picture at `/api/v1/icons/:mint`, forwarded to the icon service (icons-proxy.ts).
- * Version: 0.9.0 (Sprint 43: the icons route; 0.8.0, Sprint 38: the keyed API, mounted when on; 0.7.1, the Crumbs CORS;
- *          0.7.0, Sprint 34: the Crumbs routes, the peer's address; 0.6.0, Sprint 31: the v5 fields)
- * Sprint:  08 (indexer and API, hackathon MVP; the third part); 13; 23; 31; 34; 38; 43
+ *          Since Sprint 49 a kind 19 campaign carries `cake`, what names its answers (cake-names.ts, campaign-of.ts).
+ * Version: 0.9.1 (Sprint 49: `cake`; 0.9.0, Sprint 43: the icons route; 0.8.0, Sprint 38: the keyed API, mounted when
+ *          on; 0.7.1, the Crumbs CORS; 0.7.0, Sprint 34: the Crumbs routes, the peer's address; 0.6.0, Sprint 31: v5)
+ * Sprint:  08 (indexer and API, hackathon MVP; the third part); 13; 23; 31; 34; 38; 43; 49
  */
 import { CRUMBS_ROUTE, crumbsFailure, crumbsPreflight, type CrumbsProxy } from "./crumbs-proxy";
 import { healthBody } from "./health";
@@ -35,8 +36,8 @@ import { createBoard, leaderboardOf, parseLeaderboardQuery } from "./leaderboard
 import type { Names } from "./names";
 import { MAX_SERVED_SECONDS, priceBody, type Price } from "./price";
 import { BadQuery, parseListQuery } from "./query";
+import { campaignOf } from "./campaign-of";
 import { toCampaign } from "./dto";
-import type { Row, Snapshot } from "./snapshot";
 import type { Store } from "./store";
 import type { TeamLabels } from "./team-labels";
 
@@ -69,14 +70,6 @@ export type RouteOptions = {
   /** Sprint 43: the forwarding to the icon service (icons-proxy.ts); without it, the icons route answers 503. */
   icons?: IconsProxy;
 };
-
-/** A campaign's JSON: its account, the indexer's label of its opening and its open prizes. */
-const campaignOf = (snap: Snapshot, row: Row, labels: TeamLabels | undefined) =>
-  toCampaign(row, {
-    teamLabel: labels?.labelOf(row.address.toString(), row.campaign.id, row.campaign.opensAt) ?? null,
-    sponsors: snap.sponsors?.get(row.address.toString()) ?? [],
-    team: snap.team?.map(String) ?? null,
-  });
 
 const json = (body: unknown, status: number, cors: string) =>
   new Response(

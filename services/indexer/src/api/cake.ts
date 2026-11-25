@@ -18,19 +18,21 @@
  *          0's change must be the lower one), F2's `line` with its unit (`bps` of a rate's change, or `lamports` of
  *          summed growth on pool sizes; `null` on a duel, which reads no line) and a pool question's `epochs` (E0, E1;
  *          `null` on prices) [PROP]. The house-demonstration flag is `flags.house_demo` (Sprint 47).
- * Version: 0.2.0 (Sprint 48: the groups, `order_desc`, the line and its unit, the epochs; 0.1.0)
- * Sprint:  47 (the Cake and kind 19, lane qs); 48 (lane qs)
+ *          Since Sprint 49 the naming part (a subject's key, the content's fields) is cake-names.ts's, which the list
+ *          items share; this route's answer is unchanged.
+ * Version: 0.2.1 (Sprint 49: the naming part shared with the list items; 0.2.0, Sprint 48: the groups, `order_desc`,
+ *          the line and its unit, the epochs; 0.1.0)
+ * Sprint:  47 (the Cake and kind 19, lane qs); 48 (lane qs); 49 (lane qs)
  *
  * The campaign's `CampaignResolved.observed` (kind 19's winners' bits, zero on a void) is never served, here or by any
  * other route, as a measured value: the winners come from the Cake's own `CakeResolved`.
  */
-import { getAddressDecoder, type ReadonlyUint8Array } from "@solana/kit";
 import { CAKE_FLAGS, CakeState, cakeWinners, Format, SubjectSource, VoidReason } from "@brot/sdk/read";
 
-import { contentOf, storedCakeCreate, type CakeContentFacts } from "../cake-content";
 import { cakeAt, openedPlace } from "../cakes";
 import type { CakeEvent } from "../cake-events";
 import type { Store } from "../db/store";
+import { contentFields, factsOf, keyOf } from "./cake-names";
 import { freshness } from "./queries";
 import { Refusal } from "./refusal";
 
@@ -45,10 +47,6 @@ type Records = { baseline: Recorded | null; measure: Recorded | null };
 const WHAT = ["baseline", "measure"] as const;
 
 const hex = (bytes: ArrayLike<number>) => Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-
-/** The subject's key: a Pyth price's feed id in hex, any other source's account in base58. */
-const keyOf = (source: number, key: ReadonlyUint8Array): string =>
-  source === SubjectSource.PythPrice ? hex(key) : getAddressDecoder().decode(key);
 
 /** The records of `count` subjects folded from the Cake's `CakeRecorded`s, unmarked. */
 function recordsOf(events: readonly CakeEvent[], count: number) {
@@ -79,8 +77,7 @@ export function cakeAnswer(store: Store, campaign: string, opening: number) {
   const events = generation.events.map((p) => p.event);
   const count = Math.min(c.subjectCount, c.subjects.length);
   const records = recordsOf(events, count);
-  const kept = storedCakeCreate(store.db, generation.created.key.signature, Number(generation.created.key.ixIndex));
-  const facts = kept === null ? null : contentOf(c, kept);
+  const facts = factsOf(store, generation);
   const resolved = events.find((e) => e.name === "CakeResolved");
   const seqs = [c.seq, ...events.flatMap((e) => (e.name === "CakeReleased" ? [] : [e.data.seq]))];
   const subjects = c.subjects.slice(0, count).map((s, i) => {
@@ -116,22 +113,6 @@ export function cakeAnswer(store: Store, campaign: string, opening: number) {
     subjects,
     result: resolved?.name === "CakeResolved" ? resultOf(resolved.data, c.answerCount) : null,
     released: events.some((e) => e.name === "CakeReleased"),
-  };
-}
-
-const POOLS: readonly number[] = [SubjectSource.StakePoolYield, SubjectSource.StakePoolSize];
-
-/** `order_desc`, F2's line in its unit and a pool question's epochs, from the verified content; all null without it. */
-function contentFields(facts: CakeContentFacts | null, format: Format, source: SubjectSource | undefined) {
-  if (facts === null) return { order_desc: null, line: null, epochs: null };
-  const unit = source === SubjectSource.StakePoolSize ? "lamports" : "bps";
-  return {
-    order_desc: facts.orderDesc,
-    line: format === Format.OverUnder ? { value: facts.line.toString(), unit } : null,
-    epochs:
-      source !== undefined && POOLS.includes(source)
-        ? { start: facts.epochStart.toString(), end: facts.epochEnd.toString() }
-        : null,
   };
 }
 
