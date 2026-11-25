@@ -8,6 +8,7 @@
  * Sprint:  49 (lane qw)
  */
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 
 import * as R from "@brot/sdk/read";
 import { Format, SubjectSource } from "@brot/sdk/read";
@@ -33,7 +34,51 @@ const kit = (a: R.PotAsk, currency: number, at: bigint) => {
   return hex(kitKey(k, at));
 };
 
+const E8 = 100_000_000n;
+const DEADLINE = 1_800_604_800n;
+const at = (index: number): R.PotSubjectAsk => ({ source: SubjectSource.PythPrice, feedIndex: index });
+/** The six questions of tests/vectors/pot-question-keys.json (lane qp), as the SDK names them: BTC 0, SOL 3, ETH 1, BONK 6, WIF 7. */
+const VECTORS: { ask: R.PotAsk; currency: number }[] = [
+  { ask: askOf({ deadlineAt: DEADLINE }), currency: 0 },
+  { ask: askOf({ deadlineAt: DEADLINE }), currency: 1 },
+  { ask: askOf({ deadlineAt: DEADLINE, subjects: [at(7), at(6), at(3)], orderDesc: true }), currency: 0 },
+  {
+    ask: askOf({ format: Format.Ranges, subjects: [at(3)], deadlineAt: DEADLINE, values: [100n * E8, 200n * E8] }),
+    currency: 0,
+  },
+  {
+    ask: askOf({ format: Format.Race, subjects: [at(3)], deadlineAt: DEADLINE, values: [150n * E8, 90n * E8] }),
+    currency: 0,
+  },
+  {
+    ask: askOf({
+      format: Format.Guess,
+      subjects: [at(3)],
+      answerCount: 0,
+      deadlineAt: DEADLINE,
+      values: [E8, 1_000n * E8, E8 / 100n],
+    }),
+    currency: 1,
+  },
+];
+
 describe("the pot's question key", () => {
+  test("lane qp's six vectors (F4 in SOL and USDC and least, F5, a race, a guess): content hash and key to the byte", () => {
+    const file = JSON.parse(readFileSync("tests/vectors/pot-question-keys.json", "utf8")) as {
+      now: string;
+      content_hash: string;
+      key: string;
+    }[];
+    expect(file).toHaveLength(VECTORS.length);
+    for (const [i, row] of file.entries()) {
+      const { ask, currency } = VECTORS[i]!;
+      const now = BigInt(row.now);
+      const content = R.potExpandedContent(ask, currency, now);
+      const hash = R.potContentHash(ask, content, R.potStoredSubjects(ask, "devnet"));
+      expect([hex(hash), sdk(ask, currency, now)]).toEqual([row.content_hash, row.key]);
+    }
+  });
+
   test("the SDK's key is the kit oracle's, for each currency, order and deadline, at any chain time", () => {
     for (const at of [T0 + 1n, T0 + 59n, T0 + 61n, T0 + 299n, T0 + 300n, T0 + 12_345n])
       for (const currency of [0, 1])
