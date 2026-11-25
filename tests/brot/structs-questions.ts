@@ -145,7 +145,18 @@ export const POT: Layout = [
   ["contested_by", "pubkey"],
   ["stage_one_result", "u8"],
   ["stage_one_cursor", "u32"],
-  ["_reserved", { bytes: 300 }],
+  // Sprint 49: appended in the reserve.
+  ["vault_token_bump", "u8"],
+  ["question_key", { bytes: 32 }],
+  ["contest_stage1_secs", "u32"],
+  ["contest_stage2_secs", "u32"],
+  ["final_at", "i64"],
+  ["void_note_hash", { bytes: 32 }],
+  ["opening_usd", "u64"],
+  ["opening_price", "i64"],
+  ["opening_price_exponent", "i32"],
+  ["opening_price_publish_time", "i64"],
+  ["_reserved", { bytes: 191 }],
 ];
 
 export const POT_ENTRY: Layout = [

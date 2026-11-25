@@ -27,7 +27,7 @@ describe.skipIf(!MAINNET)("the mainnet binary carries no question expansion (I28
     const w = await createWorld();
     await initConfig(w);
     for (const discriminator of EXPANSION) {
-      // The longest argument of the expansion is 492 bytes (house_pot_open): a stub would read past its size.
+      // The longest argument of the expansion was 492 bytes (house_pot_open, 275 since Sprint 49): a stub would read past its size.
       for (const length of [1, 600]) {
         const data = new Uint8Array(length);
         data[0] = discriminator;
