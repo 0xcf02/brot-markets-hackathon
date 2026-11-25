@@ -64,21 +64,31 @@ describe("the question catalogue as data", () => {
       kind: R.ReaderKind.CakeAnswer,
       template: R.FORMAT_TEMPLATES.F2,
     });
+    // Sprint 50: the pot's F4 and F5, 63, 71, 76 and the house demonstration 68: no kind, a format bit (`potRowsOpen`).
+    const potNow = [...inventory]
+      .filter(([n, r]) => (r.status === "D" || r.status === "H") && [63, 68, 71, 76].includes(n))
+      .map(([n]) => n);
+    expect(potNow).toEqual([63, 68, 71, 76]);
     const built = R.CATALOGUE.filter((row) => row.devnetBuildOpens);
-    const offered = [...opens, ...readNow, ...formatNow].map(([n]) => n).sort((a, b) => a - b);
+    const offered = [...[...opens, ...readNow, ...formatNow].map(([n]) => n), ...potNow].sort((a, b) => a - b);
     expect(built.map((row) => row.n)).toEqual(offered);
-    expect(built).toHaveLength(28);
+    expect(built).toHaveLength(32);
     const later = [...inventory].filter(([, r]) => r.status === "M" || r.status === "X").map(([n]) => n);
     const notOffered = R.CATALOGUE.filter((row) => !row.devnetBuildOpens).map((row) => row.n);
     expect(notOffered).toEqual([...later, 54].sort((a, b) => a - b));
     expect(R.catalogueRow(54)?.why).toContain("[FD 2026-11-24]");
-    expect(R.catalogueCounts()).toEqual({ D: 25, H: 4, M: 20, X: 24 });
+    expect(R.catalogueCounts()).toEqual({ D: 28, H: 5, M: 20, X: 24 });
     expect(new Set(R.CATALOGUE.map((row) => row.n)).size).toBe(R.CATALOGUE.length);
   });
 
   test("the rows a devnet client may offer: built in, read by a reader, and switched on (the red team's L-6)", () => {
     const all = R.rowsOpenOnDevnet((1 << 20) - 1);
     expect(all).toHaveLength(28);
+    // Sprint 50: a pot names no kind: its rows open by their format's bit, F4 for 63 and 68, F5 for 71 and 76.
+    expect(R.potRowsOpen(1 << R.Format.MultipleChoice).map((row) => row.n)).toEqual([63, 68]);
+    expect(R.potRowsOpen(1 << R.Format.Ranges).map((row) => row.n)).toEqual([71, 76]);
+    expect(R.potRowsOpen((1 << R.Format.OverUnder) | (1 << R.Format.Duel))).toEqual([]);
+    expect(R.potRowsOpen(0)).toEqual([]);
     // Sprint 47: bit 19 offers 53 and 55, never 54, and since Sprint 48 137; with it off (devnet's switches), none.
     expect(
       R.rowsOpenOnDevnet(447 | (1 << 19))

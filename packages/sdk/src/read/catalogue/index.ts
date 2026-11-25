@@ -7,17 +7,18 @@
  *          Later sprints add each D and H row of the new formats as its sprint opens it: Sprint 46 the three of kinds 9
  *          and 10 (50, 51 and 52, ./rows-clock-stake.ts); Sprint 47 the three of kind 19 (53, 54 and 55,
  *          ./rows-cake.ts), 54 not offered on devnet [FD 2026-11-24]; Sprint 48 kind 19's F2, 137 (the same file).
- * Version: 0.1.3 (Sprint 48: row 137; 0.1.2, Sprint 47: rows 53 to 55; 0.1.1, Sprint 46: rows 50 to 52)
- * Sprint:  44 (lane qw); 46; 47; 48
+ * Version: 0.1.4 (Sprint 50: rows 63, 68, 71 and 76, the pot's F4 and F5, ./rows-pot.ts; 0.1.3, Sprint 48: row 137; 0.1.2, Sprint 47: rows 53 to 55; 0.1.1, Sprint 46: rows 50 to 52)
+ * Sprint:  44 (lane qw); 46; 47; 48; 50
  *
  * Nothing here is shown on a page yet: every new kind, format and word stays hidden while its switch is off. Every
  * Portuguese text, every template but the site's own English and every example after the first is a proposal [PROP]
  * for the founders (./templates.ts, the row files); the manipulable sentences and section 14's words are verbatim.
  */
-import type { ReaderKind } from "../../idl/generated/types";
+import { Format, type ReaderKind } from "../../idl/generated/types";
 import { clusterReadsKind } from "../clusters";
 import { BLOCKED_ROWS } from "./rows-blocked";
 import { CAKE_ROWS } from "./rows-cake";
+import { POT_ROWS } from "./rows-pot";
 import { CLOCK_STAKE_ROWS } from "./rows-clock-stake";
 import { MORE_BLOCKED_ROWS } from "./rows-blocked-more";
 import { LEDGER_ROWS } from "./rows-ledger";
@@ -38,6 +39,7 @@ export const CATALOGUE: readonly CatalogueRow[] = [
   ...OTHER_OPEN_ROWS,
   ...CLOCK_STAKE_ROWS,
   ...CAKE_ROWS,
+  ...POT_ROWS,
   ...MAINNET_ROWS,
   ...LEDGER_ROWS,
   ...BLOCKED_ROWS,
@@ -66,6 +68,19 @@ export const rowsOpenOnDevnet = (kindsEnabled: number): CatalogueRow[] =>
       row.kind !== null &&
       clusterReadsKind("devnet", row.kind) &&
       ((kindsEnabled >>> row.kind) & 1) === 1,
+  );
+
+/**
+ * The pot rows (F4 and F5, Sprint 50) the devnet build opens and the config's `formats_enabled` switches on: a pot names
+ * no kind, so `rowsOpenOnDevnet` never lists them, and no format bit is read from `kinds_enabled`.
+ */
+export const potRowsOpen = (formatsEnabled: number): CatalogueRow[] =>
+  CATALOGUE.filter(
+    (row) =>
+      row.devnetBuildOpens &&
+      row.kind === null &&
+      ((formatsEnabled >>> (row.format === "F4" ? Format.MultipleChoice : Format.Ranges)) & 1) === 1 &&
+      (row.format === "F4" || row.format === "F5"),
   );
 
 /** The rows asked on a kind. */

@@ -12,6 +12,9 @@
  */
 import {
   cakeIsDemo,
+  cakeSubjectName,
+  FORMAT_TEMPLATES,
+  usedSubjects,
   curveWeight,
   formatBps,
   formatScaled,
@@ -56,13 +59,35 @@ export type AnswerCard = {
   payLine: string | null;
   /** "Join <answer>", or `null` once entries are closed. */
   join: string | null;
-  /** The wallet's money on it, when it has any. */
+  /** The wallet's money on it, when it has any, and the same as it is read. */
   mine: bigint | null;
+  mineText: string | null;
   /** The answer won (once the Cake resolved). */
   winner: boolean;
 };
 
+/** "a, b or c". */
+const listed = (names: readonly string[]) =>
+  names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}`;
+
+/** The question's sentence, from the catalogue's template for its format (section 6.0); its "?" stays. */
+export function questionOf(cake: Cake, names: readonly string[]): string {
+  const date = formatUtc(cake.content.deadlineAt);
+  if (cake.format === Format.MultipleChoice) {
+    const verb = cake.content.orderDesc ? "falls" : "rises";
+    return `Which ${verb} most by ${date}: ${listed(names)}?`;
+  }
+  if (cake.format === Format.Ranges) {
+    const subject = usedSubjects(cake)[0];
+    const what = (subject && cakeSubjectName(subject)) ?? "it";
+    return FORMAT_TEMPLATES.F5.en.replace("{subject}", what).replace("{date}", date).replace("{ranges}", listed(names));
+  }
+  return POT_COPY.kindOf(cake.format);
+}
+
 export type PotPageModel = {
+  /** The question, in a sentence. */
+  question: string;
   kind: string;
   state: PotPublicView;
   stateWord: string;
@@ -116,6 +141,7 @@ export function potPageModel(a: {
           : POT_COPY.pays(pays, usdc),
       join: open ? POT_COPY.join(name) : null,
       mine: mine.get(r.answer) ?? null,
+      mineText: mine.has(r.answer) ? moneyText(mine.get(r.answer)!, usdc) : null,
       winner: resolved && (pot.winners & (1 << r.answer)) !== 0,
     };
   });
@@ -142,6 +168,7 @@ export function potPageModel(a: {
   const chosen = [...mine.entries()].filter(([, v]) => v > 0n).map(([i]) => names[i] ?? `Answer ${i + 1}`);
   const word = state.state as keyof typeof POT_COPY.state;
   return {
+    question: questionOf(cake, names),
     kind: POT_COPY.kindOf(cake.format),
     state,
     stateWord: POT_COPY.state[word],

@@ -30,6 +30,9 @@ describe("a pot's page", () => {
     expect(page.answers[0]!.payLine).toMatch(/^If it wins, each SOL entered now receives at least [\d.]+$/);
     expect(page.standing).toBe("901 SOL entered so far, on 2 of 3 answers");
     expect(page.kind).toBe("Multiple choice");
+    expect(page.question).toMatch(/^Which rises most by .+: BTC, SOL or ETH\?$/);
+    const falls = potPageModel({ pot, cake: cakeOf({ orderDesc: true }), chain: at(OPENS + 10n) });
+    expect(falls.question).toMatch(/^Which falls most by /);
     expect(page.demo).toBe(false);
   });
 
@@ -56,8 +59,8 @@ describe("a pot's page", () => {
     });
     expect([final.state.state, final.stateWord, final.stateLine]).toEqual([
       "Final",
-      "Final",
-      "The question is decided. Payments follow.",
+      "Result final",
+      "The result is final. Payments follow.",
     ]);
   });
 
@@ -154,6 +157,7 @@ describe("a pot's page", () => {
     const page = potPageModel({ pot: potOf({ money: [0n, 0n, 0n] }), cake, chain: at(OPENS + 1n) });
     expect(page.answers.map((a) => a.name)).toEqual(["Below US$60", "US$60 to US$70", "Above US$70"]);
     expect(page.kind).toBe("Ranges");
+    expect(page.question).toMatch(/^Where does SOL close on .+: Below US\$60, US\$60 to US\$70 or Above US\$70\?$/);
   });
 
   test("no forbidden word anywhere in the copy, and no line names Brot as the cause of a void", () => {

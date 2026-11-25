@@ -63,7 +63,7 @@ export const POT_COPY = {
     Open: "Open",
     Closed: "Entries closed",
     InReview: "In review",
-    Final: "Final",
+    Final: "Result final",
     Paid: "Paid",
     Void: "Void",
     Refunded: "Refunded",
@@ -73,7 +73,7 @@ export const POT_COPY = {
     Open: "Entries are open.",
     Closed: "No more entries. The answer is read at the deadline.",
     InReview: "The result is read. It can be confirmed or contested before it is final.",
-    Final: "The question is decided. Payments follow.",
+    Final: "The result is final. Payments follow.",
     Paid: "The winners are paid.",
     Void: "This question was voided. Every entry comes back.",
     Refunded: "Nobody entered, or the pot was cancelled: the opening prize comes back.",
@@ -93,4 +93,45 @@ export const POT_COPY = {
   /** [PROP] The house demonstration's line where it cannot be told. */
   maybeDemo: "This may be a demonstration.",
   notFound: "This question is not open here.",
+  /** [PROP] The creation box: its head, its refusals of an unfinished draft, its buttons. */
+  open: {
+    title: "Open a question with several answers",
+    lede: "Ask which of three to eight prices rises or falls most, or where one closes. Anyone can join an answer until entries close.",
+    review: "Review and sign",
+    connect: "Connect a wallet to open one.",
+    landed: "Your question is open.",
+    view: "See it",
+    gaps: {
+      tickers: "Choose three to eight prices (one for ranges).",
+      days: "Enter a whole number of days from 1 to 365.",
+      bounds: "Enter two to seven bounds, each higher than the last.",
+    },
+  },
+  /** [PROP] The list surfaces' titles and a wallet's row. */
+  lists: {
+    open: "Questions with several answers",
+    recent: "Answered recently",
+    mine: "Your questions with several answers",
+    wins: "Your wins in questions with several answers",
+  },
+  result: (putIn: string, received: string) => `Put in ${putIn}, received ${received}`,
+  unsettled: "Not paid yet.",
+  /** [PROP] The page's lines where the reading failed or the pot cannot be drawn. */
+  stale: "Showing the last reading. Trying again.",
+  unread: "The pot could not be read. Trying again.",
+  winner: "Winner",
+  yours: (amount: string) => `Your entry: ${amount}`,
+  /** [PROP] The join panel: its amount, the review's lead and its buttons. */
+  join_: {
+    amount: (usdc: boolean) => `Amount in ${usdc ? "USDC" : "SOL"}`,
+    review: "Review",
+    sign: "Sign in wallet",
+    back: "Back",
+    connect: "Connect a wallet to join.",
+    signing: "Waiting for your wallet. Check what it shows against the lines above.",
+    landed: "Joined. Your entry is in.",
+    lead: "This is what your wallet will show. Reject anything that differs.",
+    preparing: "Preparing your entry.",
+    noAmount: "Enter an amount.",
+  },
 } as const;

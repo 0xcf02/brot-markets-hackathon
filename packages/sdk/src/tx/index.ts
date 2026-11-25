@@ -33,6 +33,7 @@ export * from "./builders/pot-settle";
 export * from "./prepare-open-pot";
 export * from "./prepare-join-pot";
 export * from "./prepare-pot-error";
+export { DEFAULT_POT_OPENING_RENTS } from "./summary-pot-words";
 export * from "./builders/settlement";
 export * from "./builders/vouchers";
 export { ataAddress, buildOpenUsdcAccount, escrowSlots, type Usdc } from "./builders/token-tail";
