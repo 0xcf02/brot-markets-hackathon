@@ -41,7 +41,7 @@ export async function world(store = openDomain(":memory:", KEYS), member?: KeyPa
   const call = (path: string, body?: unknown, token = TOKEN) => {
     const url = new URL(`http://127.0.0.1${KEYS_PANEL_PREFIX}${path}`);
     return panel(
-      new Request(url, {
+      new Request(url.href, {
         method: body === undefined ? "GET" : "POST",
         headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
         body: body === undefined ? undefined : JSON.stringify(body),
@@ -71,7 +71,7 @@ export async function world(store = openDomain(":memory:", KEYS), member?: KeyPa
     const url = new URL("http://127.0.0.1/v1/keys/use");
     const [ts, nonce] = [o.ts ?? now, o.nonce ?? hex(16)];
     const body = o.body ?? { hash, ts, nonce, mac: requestMac(o.secret ?? SECRET, ts, nonce, hash) };
-    return use(new Request(url, { method: "POST", body: JSON.stringify(body) }), url);
+    return use(new Request(url.href, { method: "POST", body: JSON.stringify(body) }), url);
   };
   const issue = (id: string, hash: string, quota = 3, contact: string | null = "@holder on Discord") =>
     act(team, "keys.issue", id, { hash, label: "Example bot", contact, quota_daily: quota });
