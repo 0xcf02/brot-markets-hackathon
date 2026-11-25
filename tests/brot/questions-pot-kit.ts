@@ -24,7 +24,7 @@ import { ataOf, vaultTokenPda } from "./usdc-kit";
 import { USD, type UsdcWorld } from "./usdc-support";
 
 /** The cake world with F4 on beside F2 and F3 (or the `formats` bits given), Pyth prices public unless asked. */
-export const potWorld = (o: { public?: boolean; formats?: number } = {}) =>
+export const potWorld = (o: { public?: boolean; formats?: number; sources?: number } = {}) =>
   cakeWorld({
     formats: o.formats ?? (1 << Format.OverUnder) | (1 << Format.Duel) | (1 << Format.MultipleChoice),
     ...o,
