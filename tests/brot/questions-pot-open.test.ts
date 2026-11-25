@@ -117,7 +117,7 @@ describe("pot opening", () => {
     await refuse({ subjects: sorted.slice(0, 2) }, "DegenerateQuestion");
     await refuse({ subjects: sorted.slice(0, 1) }, "CakeContentInvalid");
     await refuse({ subjects: sorted, answerCount: 4 }, "CakeContentInvalid");
-    await refuse({ subjects: [...sorted, price(1)], subjectCount: 3 }, "CakeContentInvalid");
+    await refuse({ subjects: [...sorted, price(1)], subjectCount: 3, answerCount: 3 }, "CakeContentInvalid");
     await refuse({ subjects: [price(0), price(3), { source: Source.Clock }] }, "SubjectsNotComparable");
     await refuse(
       { subjects: [Source.Clock, Source.Clock, Source.Clock].map((source) => ({ source })) },
