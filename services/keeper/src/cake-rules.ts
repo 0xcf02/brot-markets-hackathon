@@ -83,7 +83,9 @@ export function missingRecords(cake: Cake, now: bigint, epoch: bigint): Missing[
         });
       } else if (!isPoolSource(subject.source) && !isClockSource(subject.source)) {
         // Sprint 50: a pot's Cake may read a counter or a curve (its records `what` 2 to 4, lane qp's): the keeper records
-        // prices, stake pools and the Clock only, so such a record is never due and the Cake waits for its 30-day limit.
+        // prices, stake pools and the Clock only, so such a record is never due. The keeper tries `cake_resolve` past the
+        // 30-day limit, but `judge_pot` answers `InstructionNotBuilt` for a source it does not decide before it reads
+        // that limit (lane qp's, question 68's), so such a Cake is not resolved by anyone yet: its retry is every 6 hours.
         out.push({ subject: i, what, source: subject.source, window: "later" });
       } else {
         // A pool's value, or the Clock (F5, spec 6.5): the baseline in epoch E, the measure in E + 1, each inside its epoch.

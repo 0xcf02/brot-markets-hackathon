@@ -9,7 +9,7 @@
  *          is landed in batches of at most `USDC_SETTLE_BATCH`. The keeper never opens an ATA [FD 2026-10-31, Ronaldo]. A
  *          payout landed into an escrow is remembered for its release (`usdc-escrows.ts`). The steps that pay no wallet
  *          (the tally, the snapshot, the fee, the close) take the token tail and go in the same batches.
- * Version: 0.1.0
+ * Version: 0.2.0 (the fix round: the held keys returned, a paid one dropped; 0.1.0)
  * Sprint:  50 (lane qs: the pot)
  */
 import type { Address, Instruction } from "@solana/kit";
@@ -95,8 +95,12 @@ type Context = {
   alert?: (key: string, detail: Record<string, number | string>) => void;
 };
 
-/** `steps` of the USDC pot `pot` (its `mint`), landed; one result per item sent. */
+/**
+ * `steps` of the USDC pot `pot` (its `mint`), landed: one result per item sent, and the keys of the steps held for a
+ * missing token account (neither simulated nor sent again here; pot-held.ts keeps them out of the next rounds).
+ */
 export async function landPotUsdc(ctx: Context, pot: Address, mint: Address, steps: readonly PotStep[]) {
+  const holding: string[] = [];
   const wallets = [...new Set(steps.flatMap(payeesOfStep))];
   const payees = wallets.length > 0 ? await payeesOf(ctx, wallets, mint) : new Map();
   const batch: Item[] = [];
@@ -114,6 +118,7 @@ export async function landPotUsdc(ctx: Context, pot: Address, mint: Address, ste
       const waiting = ctx.usdc.held.get(item.key);
       if (waiting && waiting.every((w) => payees.get(w as Address) === "reserve")) {
         ctx.alert?.(pot, { step: item.key, recipients: waiting.length });
+        holding.push(item.key);
         continue;
       }
       const reserved = reservedIn(await simulated(ctx, [item.ix]));
@@ -121,6 +126,7 @@ export async function landPotUsdc(ctx: Context, pot: Address, mint: Address, ste
       if (held.length > 0) {
         hold(ctx.usdc, item.key, held);
         ctx.alert?.(pot, { step: item.key, recipients: held.length });
+        holding.push(item.key);
         continue;
       }
     }
@@ -148,7 +154,10 @@ export async function landPotUsdc(ctx: Context, pot: Address, mint: Address, ste
     results.push(...(await landAlone(ctx, item, retry)));
   }
   for (const r of results) {
-    if (r.outcome === "landed" && reservedOnly(r)) hold(ctx.usdc, r.key, dueOf.get(r.key) ?? []);
+    if (r.outcome === "landed" && reservedOnly(r)) {
+      hold(ctx.usdc, r.key, dueOf.get(r.key) ?? []);
+      holding.push(r.key);
+    } else if (r.outcome === "landed") ctx.usdc.held.delete(r.key); // paid: no longer held
     const moved = escrowed.get(r.key);
     if (r.outcome !== "landed" || !moved) continue;
     for (const w of moved)
@@ -158,5 +167,5 @@ export async function landPotUsdc(ctx: Context, pot: Address, mint: Address, ste
         mint,
       });
   }
-  return results;
+  return { results, held: holding };
 }

@@ -5,7 +5,7 @@
  *          the caller's to choose; a detail key that names a secret, a token or a URL is refused by name, never echoed.
  *          The line's own fields (ts, event, kind, key, transports) always win: a detail key with one of those names
  *          is written as `detail_<name>` instead, so a caller can never relabel an alert, and nothing is lost.
- * Version: 0.3.9 (Sprint 50: `pot_step_spent`, a pot's step with its tries spent; 0.3.8, Sprint 47: the Cake duties' four kinds; 0.3.7, Sprint 46: `unknown_event`, an event the build does
+ * Version: 0.3.10 (Sprint 50's fix round: `pot_read_failed`; 0.3.9, Sprint 50: `pot_step_spent`, a pot's step with its tries spent; 0.3.8, Sprint 47: the Cake duties' four kinds; 0.3.7, Sprint 46: `unknown_event`, an event the build does
  *          not know, skipped; 0.3.6, USDC on devnet,
  *          2026-11-11: `payout_held`, a USDC payout waiting for its recipient's missing ATA,
  *          red team RT-2; `ledger_usdc_held`, a ledger statement that held a USDC item rather than pay units as
@@ -63,6 +63,8 @@ export const ALERT_KINDS = [
   "cake_pool_update_failed",
   // Sprint 50 (lane qs): a step of a pot's settlement the program keeps refusing, its tries spent (pot-duty.ts).
   "pot_step_spent",
+  // Sprint 50 (fix round): the discovery of pots, or one pot's read, keeps failing (pot-chain.ts, pot-duty.ts).
+  "pot_read_failed",
 ] as const;
 
 export type AlertKind = (typeof ALERT_KINDS)[number];

@@ -93,7 +93,8 @@ function prizes(at: PotAt): PotStep[] {
     if (s.sponsor !== ZERO && ((p.prizesSettled >> i) & 1) === 0)
       steps.push({ kind: "sponsorPrize", pot: at.address, sponsor: s.sponsor });
   });
-  if (p.creatorPrizeLamports > 0n && ((p.prizesSettled >> p.sponsors.length) & 1) === 0)
+  // The creator's own prize is open while either part is nonzero (`prizes_open`: the pot's part or Brot's), as the program holds it.
+  if ((p.creatorPrizeLamports > 0n || p.creatorPrizeBrot > 0n) && ((p.prizesSettled >> p.sponsors.length) & 1) === 0)
     steps.push({ kind: "sponsorPrize", pot: at.address, sponsor: p.creator });
   return steps;
 }

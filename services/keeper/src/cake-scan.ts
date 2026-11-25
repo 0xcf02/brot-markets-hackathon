@@ -6,7 +6,8 @@
  *          in an hour when a Cake does not decode (it fails closed); the encoded VAAs the keeper still owns closed
  *          (a close that failed earlier). It runs only while a kind 19 campaign is in view, or once after a start when
  *          the config's kind 19 bit is on, so an idle devnet costs nothing more; a failed scan backs off.
- * Version: 0.2.0 (the fix round: the gate, the cap, the VAA sweep, failing closed, the back-off; 0.1.0, the first pass)
+ * Version: 0.2.1 (Sprint 50's fix round: a pot's Cake needs its proofs while the pot is open, in review or contested;
+ *          0.2.0, the fix round: the gate, the cap, the VAA sweep, failing closed, the back-off; 0.1.0, the first pass)
  * Sprint:  47 (lane qs: the Cake and kind 19)
  */
 import { Status } from "@brot/sdk/read";
@@ -46,7 +47,11 @@ export async function cakeScan(
     const { cakes, undecodable } = await listCakes(landing.rpc);
     const released = await releaseCakes(landing, cakes, view.campaigns, view.chain.slot, RELEASE_PER_SCAN);
     for (const r of released.refused) log("cake-release-refused", r);
-    const live = new Map(view.campaigns.map((c) => [String(c.address), c.campaign.status]));
+    // A pot's Cake names the pot as its owner: its price accounts are kept while the pot may still re-read them (RT-7).
+    const live = new Map<string, Status>([
+      ...view.campaigns.map((c): [string, Status] => [String(c.address), c.campaign.status]),
+      ...(view.pots ?? []).map((p): [string, Status] => [String(p.address), p.pot.status]),
+    ]);
     const needed = cakes
       .filter((c) => NEEDS_PROOFS.has(live.get(c.cake.owner) ?? Status.Settled))
       .flatMap((c) => needsOf(c.cake));

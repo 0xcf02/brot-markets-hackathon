@@ -22,7 +22,15 @@ import type { CakeMemory } from "./cake-memory";
 import { gather, recordMoments, type Moment } from "./cake-moments";
 import { poolTasks } from "./cake-pool-duty";
 import type { postProofs, PriceDeps } from "./cake-price";
-import { CAKE_KIND, cakeDecidable, isPoolSource, isPriceSource, missingRecords, type Missing } from "./cake-rules";
+import {
+  CAKE_KIND,
+  cakeDecidable,
+  isClockSource,
+  isPoolSource,
+  isPriceSource,
+  missingRecords,
+  type Missing,
+} from "./cake-rules";
 import type { ChainView } from "./chain";
 import { firstSlotOf, SLOTS_PER_EPOCH } from "./clock-rules";
 import type { LandingContext } from "./landing";
@@ -80,9 +88,7 @@ const text = (e: unknown) => (e instanceof Error ? e.message : String(e));
  */
 export function openCakes(view: ChainView, log: CakeDutyDeps["log"]) {
   const out: { campaign: Address; cake: Cake; cakeAt: Address; pot: boolean }[] = [];
-  for (const at of view.pots ?? [])
-    if (at.pot.status === Status.Open && at.cake !== null)
-      out.push({ campaign: at.address, cake: at.cake, cakeAt: at.cakeAt, pot: true });
+  // The pots' Cakes go after kind 19's, so a crowd of pots never takes the shared budget from a kind 19 Cake.
   for (const { address: at, campaign } of view.campaigns) {
     if (campaign.kind !== CAKE_KIND || campaign.status !== Status.Open) continue;
     const held = view.metrics.get(campaign.metricAccount);
@@ -93,6 +99,9 @@ export function openCakes(view: ChainView, log: CakeDutyDeps["log"]) {
       log("cake-unreadable", { campaign: at, detail: text(error) });
     }
   }
+  for (const at of view.pots ?? [])
+    if (at.pot.status === Status.Open && at.cake !== null)
+      out.push({ campaign: at.address, cake: at.cake, cakeAt: at.cakeAt, pot: true });
   return out;
 }
 
@@ -166,11 +175,11 @@ async function resolve(
   deps.log("cake-resolve", { campaign, tries: deps.memory.tries(key), detail });
 }
 
-/** A due pool record still missing in its epoch's last tenth. */
+/** A due pool or Clock record (a pot's F5) still missing in its epoch's last tenth. */
 function warnPools(t: CakeTask) {
   const { epoch, slot } = t.view.chain;
   if (firstSlotOf(epoch + 1n) - slot >= POOL_WARN_SLOTS) return;
-  for (const m of t.missing.filter((x) => x.window === "due" && isPoolSource(x.source)))
+  for (const m of t.missing.filter((x) => x.window === "due" && (isPoolSource(x.source) || isClockSource(x.source))))
     t.alert("cake_grace_ending", `${t.cakeAt}:${m.subject}:${m.what}:ending`, {
       campaign: t.campaign,
       subject: m.subject,
