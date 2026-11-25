@@ -91,7 +91,9 @@ describe("a live kind 19 campaign's cake on the read API", () => {
       expect(indexerItem!.house_demo).toBe(demo);
       const list = await get<Served>("/api/v1/campaigns");
       expect([itemAt(list, C).house_demo, itemAt(list, C0).house_demo]).toEqual([demo, false]);
-      expect((await get<{ campaign: { house_demo: unknown } }>(`/api/v1/campaigns/${C}`)).campaign.house_demo).toBe(demo);
+      expect((await get<{ campaign: { house_demo: unknown } }>(`/api/v1/campaigns/${C}`)).campaign.house_demo).toBe(
+        demo,
+      );
     }
   });
 

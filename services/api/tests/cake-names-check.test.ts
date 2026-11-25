@@ -40,13 +40,37 @@ describe("the check of the indexer's cake", () => {
     const subject = good.subjects[0]!;
     const bad: unknown[] = [
       ...[null, undefined, "Duel", [], {}],
-      ...[{ ...good, format: 3 }, { ...good, format: "over under", line: null }, { ...good, deadline_at: 1_800_600_000 }],
-      ...[{ ...good, subjects: [] }, { ...good, subjects: Array(11).fill(subject) }, { ...good, subjects: "x" }],
-      ...[{ ...good, subjects: [{ ...subject, key: "0x" }] }, { ...good, subjects: [{ ...subject, group: 256 }] }],
-      ...[{ ...good, subjects: [{ ...subject, field: -1 }] }, { ...good, subjects: [{ ...subject, source: "" }] }],
-      ...[{ ...good, subjects: [{ source: "PythPrice", field: 0, key: POOL_A }] }, { ...good, order_desc: "true" }],
-      ...[{ ...good, line: { value: "1", unit: "sol" } }, { ...good, line: { value: "1.5", unit: "bps" } }],
-      ...[{ ...good, line: undefined }, { ...good, epochs: { start: "700" } }, { ...good, epochs: { start: -1 } }],
+      ...[
+        { ...good, format: 3 },
+        { ...good, format: "over under", line: null },
+        { ...good, deadline_at: 1_800_600_000 },
+      ],
+      ...[
+        { ...good, subjects: [] },
+        { ...good, subjects: Array(11).fill(subject) },
+        { ...good, subjects: "x" },
+      ],
+      ...[
+        { ...good, subjects: [{ ...subject, key: "0x" }] },
+        { ...good, subjects: [{ ...subject, group: 256 }] },
+      ],
+      ...[
+        { ...good, subjects: [{ ...subject, field: -1 }] },
+        { ...good, subjects: [{ ...subject, source: "" }] },
+      ],
+      ...[
+        { ...good, subjects: [{ source: "PythPrice", field: 0, key: POOL_A }] },
+        { ...good, order_desc: "true" },
+      ],
+      ...[
+        { ...good, line: { value: "1", unit: "sol" } },
+        { ...good, line: { value: "1.5", unit: "bps" } },
+      ],
+      ...[
+        { ...good, line: undefined },
+        { ...good, epochs: { start: "700" } },
+        { ...good, epochs: { start: -1 } },
+      ],
     ];
     for (const raw of bad) expect([JSON.stringify(raw), parseCakeNames(raw)]).toEqual([JSON.stringify(raw), null]);
   });
@@ -88,7 +112,11 @@ describe("the parsed items are paired with the raw ones by key", () => {
   const raw = (items: unknown[]) => ({ items });
 
   test("a shorter and reordered parsed list gets each raw item's own extras", () => {
-    const [a, b, c] = [at("1", { cake: duelOf, house_demo: true }), at("2", { cake: good, house_demo: false }), at("3")];
+    const [a, b, c] = [
+      at("1", { cake: duelOf, house_demo: true }),
+      at("2", { cake: good, house_demo: false }),
+      at("3"),
+    ];
     const paired = pairByKey([at("3"), at("2")], raw([a, b, c]));
     expect(paired.map((p) => [p.item.id, p.cake?.format ?? null, p.houseDemo])).toEqual([
       ["3", null, null],

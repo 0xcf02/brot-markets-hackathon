@@ -14,7 +14,8 @@ import { join, relative } from "node:path";
 
 const SERVICES = join(import.meta.dir, "..", "..");
 /** A serving call, then (within the call's first lines) a `port:` or listen argument that is a literal above zero. */
-const FIXED = /(?:Bun\.serve|serveLedger|serveApi|serveHttp)\s*\((?:(?!\);)[\s\S]){0,400}?\bport:\s*[1-9]\d*|\.listen\(\s*[1-9]\d*/g;
+const FIXED =
+  /(?:Bun\.serve|serveLedger|serveApi|serveHttp)\s*\((?:(?!\);)[\s\S]){0,400}?\bport:\s*[1-9]\d*|\.listen\(\s*[1-9]\d*/g;
 
 function testFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {

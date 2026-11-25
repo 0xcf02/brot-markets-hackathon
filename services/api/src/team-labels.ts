@@ -98,7 +98,9 @@ export function createTeamLabels(
         labels = new Map(items.map((i) => [key(i), i.item.creator_is_team]));
         extras = new Map(
           items.flatMap((i) =>
-            i.cake === null && i.houseDemo === null ? [] : [[key(i), { cake: i.cake, houseDemo: i.houseDemo }] as const],
+            i.cake === null && i.houseDemo === null
+              ? []
+              : [[key(i), { cake: i.cake, houseDemo: i.houseDemo }] as const],
           ),
         );
         error = null;

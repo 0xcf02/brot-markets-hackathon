@@ -15,7 +15,11 @@ import type { CakeItemFields } from "./cake-names";
 /** Most entries a map keeps: a full openings page (1,000) several times over, ~1 KB each at the widest. */
 export const CACHE_MAX = 10_000;
 
-export type BoundedMap<V> = { get(key: string): V | undefined; set(key: string, value: V): void; readonly size: number };
+export type BoundedMap<V> = {
+  get(key: string): V | undefined;
+  set(key: string, value: V): void;
+  readonly size: number;
+};
 
 /** A map of at most `max` entries that drops the oldest one to take a new key. */
 export function boundedMap<V>(max: number): BoundedMap<V> {
