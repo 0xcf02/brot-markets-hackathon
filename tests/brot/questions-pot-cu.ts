@@ -93,28 +93,48 @@ export const POT_CU: Record<keyof typeof POT_BUDGETS, Make> = {
   },
 };
 
+/**
+ * How many bakers each join figure is measured over: an account address that takes more bump tries costs more CU
+ * (every failed try is a derivation), so a single run differs from the next by a few thousand; the least of several is
+ * the path's own cost, the same for today's join and the pot's.
+ */
+const RUNS = 24;
+const least = (values: number[]) => Math.min(...values);
+
 /** Today's `join_campaign` of a first-time baker, in SOL and in USDC (the pot's join lines are 115% of these). */
 export async function todaysJoin(): Promise<{ sol: number; usdc: number }> {
-  const sol = await BASELINES.UserJoinCampaign!();
-  const sent = await send(sol.w, [sol.ix]);
-  if (!sent.ok) throw new Error(`today's join: ${sent.error}`);
-  const w = await usdcWorld();
-  const campaign = await openUsdc(w);
-  expectOk(campaign.sent);
-  const joined = await joinUsdc(w, await usdcBaker(w), campaign.campaign, P.Side.Yes, 10n * USD);
-  if (!joined.ok) throw new Error(`today's USDC join: ${joined.error}`);
-  return { sol: Number(sent.computeUnits), usdc: Number(joined.computeUnits) };
+  const sol: number[] = [];
+  const usdc: number[] = [];
+  for (let i = 0; i < RUNS; i++) {
+    const today = await BASELINES.UserJoinCampaign!();
+    const sent = await send(today.w, [today.ix]);
+    if (!sent.ok) throw new Error(`today's join: ${sent.error}`);
+    sol.push(Number(sent.computeUnits));
+    const w = await usdcWorld();
+    const campaign = await openUsdc(w);
+    expectOk(campaign.sent);
+    const joined = await joinUsdc(w, await usdcBaker(w), campaign.campaign, P.Side.Yes, 10n * USD);
+    if (!joined.ok) throw new Error(`today's USDC join: ${joined.error}`);
+    usdc.push(Number(joined.computeUnits));
+  }
+  return { sol: least(sol), usdc: least(usdc) };
 }
 
-/** A first join to an answer of a pot, and a later join to the same answer, in SOL or USDC. */
+/** A first join to an answer of a pot, and a later join to the same answer, in SOL or USDC: the least of `RUNS`. */
 export async function potJoins(usdc: boolean) {
-  const w = await potWorld();
-  const o = await openPot(w, ask(w, { usdc }));
-  expectOk(o.sent);
-  const baker = usdc ? await usdcBaker(w) : await fundedWallet(w);
-  const stake = usdc ? 10n * USD : P.SOL;
-  const first = await send(w, [await potJoinIx(w, baker, o, 1, stake)]);
-  const later = await send(w, [await potJoinIx(w, baker, o, 1, stake)]);
-  if (!first.ok || !later.ok) throw new Error("a pot join was refused");
-  return { first: Number(first.computeUnits), later: Number(later.computeUnits) };
+  const first: number[] = [];
+  const later: number[] = [];
+  for (let i = 0; i < RUNS; i++) {
+    const w = await potWorld();
+    const o = await openPot(w, ask(w, { usdc }));
+    expectOk(o.sent);
+    const baker = usdc ? await usdcBaker(w) : await fundedWallet(w);
+    const stake = usdc ? 10n * USD : P.SOL;
+    const one = await send(w, [await potJoinIx(w, baker, o, 1, stake)]);
+    const two = await send(w, [await potJoinIx(w, baker, o, 1, stake)]);
+    if (!one.ok || !two.ok) throw new Error("a pot join was refused");
+    first.push(Number(one.computeUnits));
+    later.push(Number(two.computeUnits));
+  }
+  return { first: least(first), later: least(later) };
 }

@@ -135,7 +135,7 @@ describe("pot opening", () => {
     await refuse({ deadlineAt: base.deadlineAt + 1n }, "CakeContentInvalid");
     await refuse({ deadlineAt: now(w.client) + 300n - (now(w.client) % 300n) }, "DurationTooShort");
     for (const format of [Format.OverUnder, Format.Duel, 3, 5, 6, 7]) await refuse({ format }, "CakeContentInvalid");
-    // A race reads four targets and a guess three values: any other value set is refused before the pair is.
+    // A race and a guess are refused as pairs here; the host test pins their values (pot_question_key.rs).
     await refuse({ format: 4, values: [0n, 0n, 0n, 0n, 1n] }, "CakeContentInvalid");
     await refuse({ format: 8, values: [0n, 0n, 0n, 1n] }, "CakeContentInvalid");
     await refuse({ format: 9 }, "FormatNotOpen");

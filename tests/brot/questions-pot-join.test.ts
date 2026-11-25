@@ -18,6 +18,7 @@ import {
   entryOf,
   held,
   joinPot,
+  patchAccount,
   potAddPrizeIx,
   potCancelIx,
   potJoinIx,
@@ -26,6 +27,7 @@ import {
 } from "./questions-pot-flow";
 import { ask, E8, openPot, potWorld, readPot, readPotEntry } from "./questions-pot-kit";
 import { balance, expectError, expectOk, fundedWallet, send, setTime } from "./setup";
+import { POT, POT_ENTRY } from "./structs-questions";
 import { fundUsdc, USD, usdcBaker } from "./usdc-support";
 import { load, readVoucher } from "./vouchers";
 
@@ -220,5 +222,24 @@ describe("pot joins", () => {
     expect(cancelled.events[0]!.data.valve_released).toBe(false);
     expect(Number((await readConfig(w)).open_campaigns)).toBe(count - 1);
     expect(await potJoinIx(w, w.baker, o, 0, P.SOL)).toBeDefined();
+  });
+
+  test("a stored entry that names another pot, baker or answer, and a guess pot's join, are refused", async () => {
+    const { w, o } = await opened();
+    const baker = await fundedWallet(w);
+    expectOk(await joinPot(w, baker, o, 1, P.SOL));
+    const mine = await entryOf(w, o.pot, baker.address, 1);
+    const stored = readPotEntry(w, mine.entry);
+    // The address derives from the right keys, so only a rewritten entry names others: the program checks them anyway.
+    for (const wrong of [{ pot: w.opener.address }, { baker: w.opener.address }, { answer: 2 }]) {
+      patchAccount(w, mine.entry, POT_ENTRY, wrong);
+      expectError(await joinPot(w, baker, o, 1, P.SOL), "EntryMismatch");
+      patchAccount(w, mine.entry, POT_ENTRY, { pot: stored.pot, baker: stored.baker, answer: stored.answer });
+    }
+    expectOk(await joinPot(w, baker, o, 1, P.SOL));
+    // A guess pot (answer_count 0) cannot open yet, so a pot rewritten to one: its join is Sprint 52's.
+    patchAccount(w, o.pot, POT, { answer_count: 0 });
+    expectError(await joinPot(w, await fundedWallet(w), o, 0, P.SOL), "InstructionNotBuilt");
+    expectError(await joinPot(w, await fundedWallet(w), o, 1, P.SOL), "AnswerOutOfRange");
   });
 });

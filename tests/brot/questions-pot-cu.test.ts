@@ -38,7 +38,7 @@ describe("pot budgets", () => {
       expect(joins.first).toBeLessThanOrEqual(line);
       expect(joins.later).toBeLessThanOrEqual(line);
     }
-  });
+  }, 120_000);
 
   test("every pot opening, on three prices and on eight, in SOL and USDC, fits 1,232 bytes", async () => {
     const w = await potWorld();

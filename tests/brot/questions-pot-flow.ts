@@ -9,7 +9,7 @@
 import type { Address, Instruction, KeyPairSigner } from "@solana/kit";
 
 import { data, eventSlots, ix, ro, rw, signer } from "./instructions";
-import { encode } from "./layouts";
+import { decode, encode, type Layout } from "./layouts";
 import { version } from "./p1-support";
 import * as P from "./program";
 import { cakeRecordIx, cakeResolveIx, minuteOf, proofsAt } from "./questions-cake-flow";
@@ -229,3 +229,18 @@ export function held(w: World, at: PotAt): bigint {
 /** I25 after any instruction of this sprint: everything booked in is in the vault, and nothing else. */
 export const booksEqualVault = (w: World, at: PotAt) =>
   held(w, at) === (readPot(w, at.pot).snapshot.booked_in as bigint);
+
+/** Rewrites the fields named in `changes` of the account at `at` (a Pot or a PotEntry) in place, a state the program would not write. */
+export function patchAccount(w: World, at: Address, layout: Layout, changes: Record<string, unknown>) {
+  const account = w.client.svm.getAccount(at);
+  if (!account.exists) throw new Error("no account there");
+  const data = encode(layout, { ...decode(layout, account.data), ...changes });
+  w.client.svm.setAccount({
+    address: at,
+    data,
+    executable: false,
+    lamports: account.lamports,
+    programAddress: P.PROGRAM_ID,
+    space: BigInt(data.length),
+  });
+}
