@@ -1,12 +1,16 @@
 /**
  * Purpose: the randomized walk over a pot's whole lifecycle (QUESTION-FORMATS-SPEC 1.0.5 section 15; the sprint's item
  *          4): from a seed, a bounded and reproducible run of random openings, prizes, joins at random times (several
- *          answers a wallet, Turbo), a winner, a tie, nobody right, one answer only, an automatic void of each class, a
- *          cancel, the review's end by a confirm or a lapse, tally pages in any order, settlements in any order, and the
- *          30-day backstop with any part of the tally done; with I25 checked after every operation (the vault holds
- *          exactly `booked_in − booked_out`, an oracle written apart from the program), I27 (a pot finalizes and closes
- *          whatever was tallied), and at the end every account gone and every lamport and unit at a named payee. A
- *          failure names the seed. `BROT_WALK_SEEDS` sets the count (60 a currency by default). Needs the SBF build.
+ *          answers a wallet, Turbo), a winner, a tie, nobody right, one answer only, one automatic void (a stale feed, a
+ *          house failure), a cancel, the review's end by a confirm or a lapse, tally pages in any order, settlements in
+ *          any order, and the 30-day backstop with any part of the tally done. It does NOT take vouchers, house or
+ *          credit pots, a contest, a team's void, an outside-cause void or wrong accounts: the tests of
+ *          `questions-pot-review-*.test.ts` take those through the binary, one by one. I25 is checked after every
+ *          operation (the vault holds exactly `booked_in - booked_out`: the oracle reads the program's own counters,
+ *          so it restates `PotWatch`; only what Brot keeps and what the opener gets back are worked out apart), I27 (a
+ *          pot finalizes and closes whatever was tallied), and at the end every account gone and the lamports and units
+ *          of every wallet, account and the fee vault summed equal before and after (one sum, not a figure a payee).
+ *          A failure names the seed. `BROT_WALK_SEEDS` sets the count (60 a currency by default). Needs the SBF build.
  *          Filter: `bun test tests/ -t "pot walk"`.
  * Version: 0.1.0
  * Sprint:  50 (the pot's tally, snapshot, payments and close)
