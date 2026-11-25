@@ -62,6 +62,8 @@ export type Open = {
   sig?: string;
   slot?: number;
   pot?: string;
+  /** The accounts the instruction passes after its listed slots (a live price, then the subjects' accounts). */
+  extra?: string[];
 };
 
 /** The `PotOpened` of `ask` with its true content hash. */
@@ -99,7 +101,13 @@ export function landed(name: string, slot: number, events: FakeEvent[], accounts
 export function opening(ask: PotAsk, cake: string, o: Open = {}, over: Record<string, unknown> = {}): RpcTransaction {
   const pot = o.pot ?? POT;
   const origin = o.house ? Origin.House : Origin.Paid;
-  const tx = landed(o.sig ?? "a", o.slot ?? 10, [potOpened(ask, { cake, origin, ...over }, pot)], [pot, cake]);
+  const extra = o.extra ?? [];
+  const tx = landed(
+    o.sig ?? "a",
+    o.slot ?? 10,
+    [potOpened(ask, { cake, origin, ...over }, pot)],
+    [pot, cake, ...extra],
+  );
   if (o.kept === false) return tx;
   const asked = potQuestionArgs(ask);
   const data = o.house
@@ -111,8 +119,13 @@ export function opening(ask: PotAsk, cake: string, o: Open = {}, over: Record<st
         ...{ asked, origin: Origin.Paid, tier: Tier.Loaf, currency: Currency.Sol },
         ...{ maxLamports: 0n, expectedParamsVersion: 1 },
       });
+  const keys = tx.transaction.message.accountKeys as string[];
   const instructions = [
-    { programIdIndex: 1, accounts: Array(o.house ? 10 : 11).fill(0), data: getBase58Decoder().decode(data) },
+    {
+      programIdIndex: 1,
+      accounts: [...Array(o.house ? 10 : 11).fill(0), ...extra.map((a) => keys.indexOf(a))],
+      data: getBase58Decoder().decode(data),
+    },
   ];
   return { ...tx, transaction: { ...tx.transaction, message: { ...tx.transaction.message, instructions } } } as never;
 }

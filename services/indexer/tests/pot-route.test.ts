@@ -11,11 +11,11 @@
  * Sprint:  50 (lane qs)
  */
 import { describe, expect, test } from "bun:test";
-import { DEVNET_FEEDS } from "@brot/sdk/read";
+import { DEVNET_FEEDS, Format, SubjectSource, type PotAsk } from "@brot/sdk/read";
 
 import { gapIn } from "../src/gaps";
-import { indexed, get } from "./cake-born";
-import { SIG } from "./fake-chain";
+import { get, indexed } from "./cake-born";
+import { ADDR, SIG } from "./fake-chain";
 import * as P from "./pot-chain";
 import { CAKE, life } from "./pot-life";
 
@@ -102,6 +102,45 @@ describe("a pot's route", () => {
     const plain = await get(await indexed([P.opening(P.askF4, CAKE, { house: true })]), `/api/v1/pots/${P.POT}`);
     expect(plain.house_demo).toBe(false);
     expect(demo.names.answers).toHaveLength(4);
+  });
+
+  test("a house demonstration on curves names its subjects' accounts, found after the listed slots by the hash", async () => {
+    // Question 68: which of five house curves graduates first, and "none": five accounts, six answers.
+    const curves = [6, 7, 8, 9, 5].map((n) => ADDR(n));
+    const ask = {
+      format: Format.MultipleChoice,
+      answerCount: 6,
+      deadlineAt: P.DEADLINE,
+      subjects: curves.map((account) => ({ source: SubjectSource.DbcGraduation, account: account as never })),
+    } as PotAsk;
+    for (const lead of [[], [ADDR(2)]]) {
+      // A level format's live price account may come first: the window of accounts is the one whose hash is the event's.
+      const open = P.opening(ask, CAKE, { house: true, operators: [P.SPONSOR as never], extra: [...lead, ...curves] });
+      const body = await get(await indexed([open]), `/api/v1/pots/${P.POT}`);
+      expect(body.house_demo).toBe(true);
+      expect(body.names.subjects.map((s: { key: string }) => s.key)).toEqual(curves);
+      expect(body.names.answers.map((a: { kind: string }) => a.kind)).toEqual([...Array(5).fill("subject"), "none"]);
+    }
+    // The accounts of another question do not rebuild the hash: nothing is named, the demonstration still known.
+    const wrong = P.opening(ask, CAKE, {
+      house: true,
+      operators: [P.SPONSOR as never],
+      extra: curves.slice().reverse(),
+    });
+    expect(await get(await indexed([wrong]), `/api/v1/pots/${P.POT}`)).toMatchObject({ names: null, house_demo: true });
+  });
+
+  test("a ranges question names its bounds and its unit", async () => {
+    const body = await get(await indexed([P.opening(P.askF5, CAKE)]), `/api/v1/pots/${P.POT}`);
+    expect(body.names).toMatchObject({ format: "Ranges", unit: "price", answer_count: 5 });
+    expect(body.names.answers.map((a: { low: string | null; high: string | null }) => [a.low, a.high])).toEqual([
+      [null, "6000"],
+      ["6000", "7000"],
+      ["7000", "8000"],
+      ["8000", "9000"],
+      ["9000", null],
+    ]);
+    expect(body.names.answers.every((a: { kind: string }) => a.kind === "range")).toBe(true);
   });
 
   test("an unknown pot, a bad address and a bad parameter are refused as every route refuses them", async () => {
