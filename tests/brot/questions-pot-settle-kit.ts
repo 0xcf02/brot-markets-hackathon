@@ -115,7 +115,9 @@ export function keptOf(p: Record<string, any>): bigint {
   const opening = p.opening_fee as bigint;
   if (p.settle_mode === 0 || p.settle_mode === 2) {
     const share = p.origin === 2 ? (p.snapshot.share as bigint) : 0n;
-    return (p.snapshot.fee as bigint) - (p.share_from_fee as bigint) + opening + share + (p.snapshot.turbo_fee as bigint);
+    return (
+      (p.snapshot.fee as bigint) - (p.share_from_fee as bigint) + opening + share + (p.snapshot.turbo_fee as bigint)
+    );
   }
   if (p.settle_mode === 1) return (p.one_sided_fees as bigint) + opening;
   return HOUSE_FAILURE.has(p.void_reason) ? 0n : opening;
@@ -166,7 +168,14 @@ export async function settleAll(
   w: UsdcWorld,
   at: PotAt,
   bakers: Address[],
-  o: { page?: number; sponsors?: Address[]; payer: Address; tally?: "before" | "after" | "never"; stopBeforeClose?: boolean; cancelled?: boolean },
+  o: {
+    page?: number;
+    sponsors?: Address[];
+    payer: Address;
+    tally?: "before" | "after" | "never";
+    stopBeforeClose?: boolean;
+    cancelled?: boolean;
+  },
 ) {
   const log: Run[] = [];
   const entries = await entriesOf(w, at, bakers);
