@@ -44,7 +44,7 @@ function pot(over: Record<string, unknown> = {}, cake: CakeState | null = CakeSt
       ...{ joinsTallied: 3, finalAt: 0n, reviewEndsAt: NOW - 10n, entriesCloseAt: NOW - 1_000n },
       ...{ contestState: ContestStage.None, contestStageEndsAt: 0n, contestStage2Secs: 172_800 },
       ...{ sponsors: sponsors(), creatorPrizeLamports: 0n, feeCollected: 0, prizeSettled: 0, creatorShareSettled: 0 },
-      ...{ prizesSettled: 0, backstop: 0 },
+      ...{ prizesSettled: 0, backstop: 0, snapshot: { share: 10n } },
       ...over,
     } as never,
   };
@@ -135,7 +135,7 @@ describe("a finalized pot", () => {
     const entries = [entry(A, 1, 3, 1)];
     expect(kinds(planPot(settling(), entries, chain()))).toEqual(["creatorShare", "settlePrize"]);
     const refund = settling({ settleMode: PotSettleMode.Refund, joinCount: 3, joinsTallied: 1, backstop: 1 });
-    expect(kinds(planPot(refund, entries, chain()))).toEqual(["tally", "creatorShare", "settlePrize"]);
+    expect(kinds(planPot(refund, entries, chain()))).toEqual(["tally", "settlePrize"]);
   });
 
   test("a house pot's share is Brot's: the creator's share is never planned, and the fee collects it", () => {
@@ -170,8 +170,18 @@ describe("a finalized pot", () => {
     expect(planPot(pot({ status: Status.Settled, ...done }), [], chain())).toEqual([
       { kind: "close", pot: POT, rentPayer: PAYER, question: QUESTION },
     ]);
-    // A cancelled pot is Settled at once with its prize and its fee waiting, and no entry.
-    const cancelled = pot({ status: Status.Settled, entryCount: 0, entriesSettled: 0, joinCount: 0, joinsTallied: 0 });
-    expect(kinds(planPot(cancelled, [], chain()))).toEqual(["collectFee", "creatorShare", "settlePrize"]);
+    // A cancelled pot is Settled at once, a refund with no share, its prize and its fee waiting, and no entry.
+    const refund = { entryCount: 0, entriesSettled: 0, joinCount: 0, joinsTallied: 0, snapshot: { share: 0n } };
+    const cancelled = pot({ status: Status.Settled, settleMode: PotSettleMode.Refund, ...refund });
+    expect(kinds(planPot(cancelled, [], chain()))).toEqual(["collectFee", "settlePrize"]);
+    // A share of zero is due to no one and counts as settled, as `pot_close` counts it.
+    const paid = pot({
+      status: Status.Settled,
+      settleMode: PotSettleMode.Refund,
+      feeCollected: 1,
+      prizeSettled: 1,
+      ...refund,
+    });
+    expect(kinds(planPot(paid, [], chain()))).toEqual(["close"]);
   });
 });

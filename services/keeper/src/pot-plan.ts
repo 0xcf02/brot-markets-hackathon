@@ -120,13 +120,16 @@ export function planPot(at: PotAt, entries: readonly PotEntryAt[] | null, chain:
   const entriesDone = p.entriesSettled >= p.entryCount;
   // The fee waits for every entry (`CampaignNotSettled`); a house pot's share is Brot's and leaves with it.
   if (p.feeCollected === 0 && entriesDone) steps.push({ kind: "collectFee", pot });
-  if (p.creatorShareSettled === 0 && p.origin !== Origin.House)
-    steps.push({ kind: "creatorShare", pot, creator: p.creator });
+  // A share is due in a `Split` and a `NobodyRight` only, and never to a house pot's creator (Brot's, collected with the fee).
+  const pays = p.settleMode === PotSettleMode.Split || p.settleMode === PotSettleMode.NobodyRight;
+  const shareDue = p.snapshot.share !== 0n && p.creatorShareSettled === 0 && p.origin !== Origin.House && pays;
+  if (shareDue) steps.push({ kind: "creatorShare", pot, creator: p.creator });
   if (p.prizeSettled === 0) steps.push({ kind: "settlePrize", pot, recipient: p.creator });
   const open = prizes(at);
   steps.push(...open);
-  const marks =
-    p.feeCollected !== 0 && p.prizeSettled !== 0 && (p.creatorShareSettled !== 0 || p.origin === Origin.House);
+  // A share of zero is due to no one and counts as settled (`pot_close`'s own test).
+  const shareDone = p.creatorShareSettled !== 0 || p.snapshot.share === 0n;
+  const marks = p.feeCollected !== 0 && p.prizeSettled !== 0 && shareDone;
   if (p.status === Status.Settled && entriesDone && marks && open.length === 0)
     steps.push({ kind: "close", pot, rentPayer: p.payer, question: p.question });
   return steps;

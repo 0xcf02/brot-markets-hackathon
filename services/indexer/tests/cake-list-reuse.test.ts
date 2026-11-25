@@ -49,6 +49,24 @@ describe("two openings of one address on the lists", () => {
     expect(at(wallet, 1).cake.epochs).toBeNull();
   });
 
+  test("each opening's house flag is its own on every list: a demonstration, then a plain question (Sprint 50, I3)", async () => {
+    // The first opening's Cake carries the house-demonstration flag (1), the second's does not.
+    const store = await indexed([...won(born(duel, { flags: 1 })), ...second]);
+    for (const path of ["/api/v1/closed-campaigns", "/api/v1/openings", `/api/v1/wallets/${B1}/entries`]) {
+      const body = await get(store, path);
+      expect([path, at(body, 1).house_demo, at(body, 2).house_demo]).toEqual([path, true, false]);
+    }
+    // And the other way round: a plain first opening, then a demonstration at the same address, id and minute.
+    const flipped = await indexed([
+      ...won(born(duel)),
+      ...second.map((tx, i) => (i === 0 ? born(line, { sig: "q", slot: 40, flags: 1 }) : tx)),
+    ]);
+    for (const path of ["/api/v1/closed-campaigns", `/api/v1/wallets/${B1}/entries`]) {
+      const body = await get(flipped, path);
+      expect([path, at(body, 1).house_demo, at(body, 2).house_demo]).toEqual([path, false, true]);
+    }
+  });
+
   test("the second CakeCreated not indexed yet: its item is null on every list, never the first's names", async () => {
     const [create, open] = [second[0]!, K.txWith("Q", 40, [K.openedCake(C, CAKE)], [CAKE, C])];
     void create; // its own transaction: the indexer has read the opening only

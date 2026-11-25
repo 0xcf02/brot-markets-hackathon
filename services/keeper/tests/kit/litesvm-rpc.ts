@@ -7,8 +7,10 @@
  *          (kit/landed-view.ts: since Sprint 48's fix round with their top-level instructions, as a node answers); a
  *          `beforeSend` hook lets a test hold a send (two keepers at once); every method called is counted; the
  *          transport itself is exposed, for a client that takes a URL (Sprint 48).
- * Version: 0.2.0 (Sprint 48: the transport, the top-level instructions; 0.1.0)
- * Sprint:  07 carry-over (the keeper's settlement, tested on LiteSVM); 48
+ *          Since Sprint 50 every transaction the world lands is recorded, not only the keeper's: the world's own
+ *          `sendTransaction` is wrapped when the RPC is made.
+ * Version: 0.3.0 (Sprint 50: every landed transaction; 0.2.0, Sprint 48: the transport, the top-level instructions; 0.1.0)
+ * Sprint:  07 carry-over (the keeper's settlement, tested on LiteSVM); 48; 50
  */
 import {
   createSolanaRpcFromTransport,
@@ -96,6 +98,19 @@ export function chainRpc(w: World): ChainRpc {
   const extra = new Map<string, Handler>();
   const slot = () => w.client.svm.getClock().slot;
   const self: ChainRpc = {} as ChainRpc;
+  // Sprint 50: every transaction the world lands is recorded as a node would answer it, the test's own as well as the
+  // keeper's (a wallet's opening, a join), so the indexer can read the whole chain back through this RPC.
+  const svm = w.client.svm as unknown as { sendTransaction(tx: never): unknown };
+  const landOne = svm.sendTransaction.bind(svm);
+  svm.sendTransaction = (tx: never) => {
+    const result = landOne(tx);
+    if (!isFailedTransaction(result as never)) {
+      const signed = tx as unknown as { messageBytes: Uint8Array };
+      const signature = getSignatureFromTransaction(tx);
+      recorded.push(landedView(signature, signed.messageBytes, result, { slot: slot() }));
+    }
+    return result;
+  };
 
   const handlers: Record<string, Handler> = {
     ...(simulationHandlers(w) as unknown as Record<string, Handler>),
@@ -122,18 +137,23 @@ export function chainRpc(w: World): ChainRpc {
           : null;
       }),
     }),
-    getSignaturesForAddress: ([at]) =>
-      recorded
-        .filter((tx) => accountKeysOf(tx).includes(at))
-        .reverse()
-        .map((tx) => ({
-          signature: tx.transaction.signatures[0],
-          slot: BigInt(tx.slot),
-          err: tx.meta?.err ?? null,
-          memo: null,
-          blockTime: null,
-          confirmationStatus: "finalized",
-        })),
+    // Newest first, paged as a node pages: after `before`, down to (not including) `until`, at most `limit`.
+    getSignaturesForAddress: ([at, config]) => {
+      const sign = (tx: RpcTransaction) => tx.transaction.signatures[0];
+      let list = recorded.filter((tx) => accountKeysOf(tx).includes(at)).reverse();
+      const after = config?.before ? list.findIndex((tx) => sign(tx) === config.before) : -1;
+      if (after >= 0) list = list.slice(after + 1);
+      const stop = config?.until ? list.findIndex((tx) => sign(tx) === config.until) : -1;
+      if (stop >= 0) list = list.slice(0, stop);
+      return list.slice(0, Number(config?.limit ?? 1_000)).map((tx) => ({
+        signature: sign(tx),
+        slot: BigInt(tx.slot),
+        err: tx.meta?.err ?? null,
+        memo: null,
+        blockTime: null,
+        confirmationStatus: "finalized",
+      }));
+    },
     getTransaction: ([signature]) => {
       const tx = recorded.find((t) => t.transaction.signatures[0] === signature);
       return tx
@@ -151,7 +171,6 @@ export function chainRpc(w: World): ChainRpc {
     const failed = isFailedTransaction(result as never);
     const err = failed ? nodeError((result as unknown as { err(): unknown }).err()) : null;
     statuses.set(signature, { slot: slot(), err });
-    if (!failed) recorded.push(landedView(signature, tx.messageBytes, result, { slot: slot() }));
     // The blockhash is kept, as a cluster keeps one valid for ~150 blocks: a transaction another keeper prepared
     // before this one landed still lands, or fails on the program's own checks (tests/site/fake-chain.ts does the same).
     return signature;
