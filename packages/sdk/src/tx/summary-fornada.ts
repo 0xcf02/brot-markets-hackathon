@@ -20,6 +20,7 @@ import { formatSol } from "../read/format";
 import { cakeExtras, CAKE_INSTRUCTIONS, describeCake, rereadProofsText } from "./summary-cake";
 import { describeOther, otherLamports } from "./summary-other";
 import { POT_INSTRUCTIONS, potExtras, type PotCtx } from "./summary-pot";
+import type { OpeningTerms } from "./summary-open";
 import { describePot } from "./summary-pot-words";
 import { extrasProblem } from "./summary-usdc";
 
@@ -30,6 +31,7 @@ type Ctx = {
   contestsOpenedEarlier?: ReadonlySet<string>;
   linkRent?: bigint;
   cluster?: "devnet" | "mainnet";
+  terms?: OpeningTerms;
 } & PotCtx;
 
 const all = (extra: readonly Meta[], role: AccountRole) => extra.every((m) => m.role === role);
