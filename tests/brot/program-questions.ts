@@ -105,8 +105,10 @@ const PROGRAM = "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt" as Address;
 type Seeds = Parameters<typeof getProgramDerivedAddress>[0]["seeds"];
 const pda = async (seeds: Seeds) => (await getProgramDerivedAddress({ programAddress: PROGRAM, seeds }))[0];
 
-/** `["cake", owner]`, the owner a pot or a kind 19 campaign. */
+/** `["cake", campaign]`: a kind 19 campaign's Cake. */
 export const cakePda = (owner: Address) => pda([text("cake"), key(owner)]);
+/** `["pot_cake", pot]`: a pot's Cake, at a seed of its own (Sprint 49's fix round). */
+export const potCakePda = (pot: Address) => pda([text("pot_cake"), key(pot)]);
 /** `["pot", question_key]`. */
 export const potPda = (questionKey: Uint8Array) => pda([text("pot"), questionKey]);
 /** `["pot_vault", pot]`, data-less. */

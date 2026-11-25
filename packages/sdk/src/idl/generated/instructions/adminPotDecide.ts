@@ -74,7 +74,7 @@ export type AdminPotDecideInstruction<
       TAccountAdmin extends string
         ? ReadonlySignerAccount<TAccountAdmin> & AccountSignerMeta<TAccountAdmin>
         : TAccountAdmin,
-      TAccountConfig extends string ? WritableAccount<TAccountConfig> : TAccountConfig,
+      TAccountConfig extends string ? ReadonlyAccount<TAccountConfig> : TAccountConfig,
       TAccountPot extends string ? WritableAccount<TAccountPot> : TAccountPot,
       TAccountEventAuthority extends string ? ReadonlyAccount<TAccountEventAuthority> : TAccountEventAuthority,
       TAccountProgram extends string ? ReadonlyAccount<TAccountProgram> : TAccountProgram,
@@ -132,7 +132,7 @@ export type AdminPotDecideInput<
 > = {
   /** GlobalConfig.admin */
   admin: TAccountAdmin;
-  /** GlobalConfig: the open count */
+  /** GlobalConfig, read: the admin */
   config: TAccountConfig;
   /** Pot, Contested, stage 2 */
   pot: TAccountPot;
@@ -172,7 +172,7 @@ export function getAdminPotDecideInstruction<
   // Original accounts.
   const originalAccounts = {
     admin: { value: input.admin ?? null, isSigner: true, isWritable: false },
-    config: { value: input.config ?? null, isSigner: false, isWritable: true },
+    config: { value: input.config ?? null, isSigner: false, isWritable: false },
     pot: { value: input.pot ?? null, isSigner: false, isWritable: true },
     eventAuthority: { value: input.eventAuthority ?? null, isSigner: false, isWritable: false },
     program: { value: input.program ?? null, isSigner: false, isWritable: false },
@@ -220,7 +220,7 @@ export type ParsedAdminPotDecideInstruction<
   accounts: {
     /** GlobalConfig.admin */
     admin: TAccountMetas[0];
-    /** GlobalConfig: the open count */
+    /** GlobalConfig, read: the admin */
     config: TAccountMetas[1];
     /** Pot, Contested, stage 2 */
     pot: TAccountMetas[2];

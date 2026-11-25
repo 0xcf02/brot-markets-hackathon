@@ -19,11 +19,13 @@ export const ACCOUNT_TAG_QUESTIONS = { cake: 14, pot: 15, potEntry: 16, potJoin:
 export const LAYOUT_VERSION_QUESTIONS = { cake: 1, pot: 1, potEntry: 1, potJoin: 1, ledgerRules: 1 } as const;
 
 /**
- * The seeds of constants/questions.rs: `["cake", owner]`, `["pot", question_key]`, `["pot_vault", pot]`,
+ * The seeds of constants/questions.rs: `["cake", campaign]`, a pot's `["pot_cake", pot]`, `["pot", question_key]`,
+ * `["pot_vault", pot]`,
  * `["pot_entry", pot, baker, answer]`, `["pot_join", entry, index]` and `["ledger_rules"]`.
  */
 export const SEEDS_QUESTIONS = {
   cake: "cake",
+  potCake: "pot_cake",
   pot: "pot",
   potVault: "pot_vault",
   potEntry: "pot_entry",
