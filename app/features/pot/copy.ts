@@ -93,6 +93,12 @@ export const POT_COPY = {
   /** [PROP] The house demonstration's line where it cannot be told. */
   maybeDemo: "This may be a demonstration.",
   notFound: "This question is not open here.",
+  /** [PROP] A Clock question locks its joins when the epoch it measures is over. */
+  slotLock: "Joining stops when the epoch it measures is over: its average slot time is known then.",
+  /** Section 14: a Clock question note. */
+  paceNote: SITE_WORDS.clock.en,
+  /** [PROP] A range includes its lower bound and excludes its upper one, said once under every ranges question. */
+  rangeRule: "A range includes its lower bound and excludes its upper one.",
   /** [PROP] The creation box: its head, its refusals of an unfinished draft, its buttons. */
   open: {
     title: "Open a question with several answers",
@@ -101,10 +107,14 @@ export const POT_COPY = {
     connect: "Connect a wallet to open one.",
     landed: "Your question is open.",
     view: "See it",
+    boundsUsd: "Bounds in US dollars, from low to high, separated by commas",
+    boundsMs: "Bounds in milliseconds, from low to high, separated by commas",
     gaps: {
       tickers: "Choose three to eight prices (one for ranges).",
       days: "Enter a whole number of days from 1 to 365.",
       bounds: "Enter two to seven bounds, each higher than the last.",
+      price: "Reading the price. Try again in a moment.",
+      pace: "Reading the network's pace. Try again in a moment.",
     },
   },
   /** [PROP] The list surfaces' titles and a wallet's row. */
@@ -133,5 +143,7 @@ export const POT_COPY = {
     lead: "This is what your wallet will show. Reject anything that differs.",
     preparing: "Preparing your entry.",
     noAmount: "Enter an amount.",
+    earlier:
+      "An earlier attempt of yours already landed: your entry is on this answer. Look at it below before you add more.",
   },
 } as const;

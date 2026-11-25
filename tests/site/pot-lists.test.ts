@@ -139,7 +139,7 @@ describe("a pot on the list surfaces", () => {
         },
       }),
     ).names;
-    expect(answerNames(ranges, 3)).toEqual(["Below US$60", "US$60 to US$70", "Above US$70"]);
+    expect(answerNames(ranges, 3)).toEqual(["Below US$60", "US$60 to under US$70", "US$70 or more"]);
     const card = cardOf(PotSummarySchema.parse(summary()), 1_800_000_100n);
     expect(card.answers.map((a) => [a.name, a.money])).toEqual([
       ["SOL", "1"],

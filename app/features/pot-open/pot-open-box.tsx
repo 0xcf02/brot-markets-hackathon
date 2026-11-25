@@ -25,12 +25,14 @@ const SHAPES: { shape: PotShape; label: string }[] = [
   { shape: "rises", label: "Which rises most" },
   { shape: "falls", label: "Which falls most" },
   { shape: "ranges", label: "Where a price closes" },
+  { shape: "slot", label: "Where the network's pace lands" },
 ];
 
 const FIELD = "min-h-9 rounded-sm border border-line bg-transparent px-2 text-sm text-text";
 
 function Fields({ draft, set }: { draft: PotDraft; set: (d: PotDraft) => void }) {
   const ranges = draft.shape === "ranges";
+  const slot = draft.shape === "slot";
   const toggle = (symbol: string) =>
     set({
       ...draft,
@@ -51,32 +53,36 @@ function Fields({ draft, set }: { draft: PotDraft; set: (d: PotDraft) => void })
           </label>
         ))}
       </div>
-      <fieldset className="flex flex-wrap gap-x-3 gap-y-1 text-sm">
-        <legend className="text-xs text-muted">{ranges ? "Price" : "Prices (3 to 8)"}</legend>
-        {priceChoices().map((c) => (
-          <label key={c.symbol} className="flex cursor-pointer items-center gap-1">
-            <input
-              type={ranges ? "radio" : "checkbox"}
-              name="pot-ticker"
-              checked={draft.tickers.includes(c.symbol)}
-              onChange={() => (ranges ? set({ ...draft, tickers: [c.symbol] }) : toggle(c.symbol))}
-            />
-            {c.name}
-          </label>
-        ))}
-      </fieldset>
-      <label className="grid gap-1 text-xs text-muted">
-        Days to the deadline
-        <input
-          value={draft.days}
-          inputMode="numeric"
-          onChange={(e) => set({ ...draft, days: e.target.value })}
-          className={`${FIELD} w-24`}
-        />
-      </label>
-      {ranges ? (
+      {slot ? null : (
+        <fieldset className="flex flex-wrap gap-x-3 gap-y-1 text-sm">
+          <legend className="text-xs text-muted">{ranges ? "Price" : "Prices (3 to 8)"}</legend>
+          {priceChoices().map((c) => (
+            <label key={c.symbol} className="flex cursor-pointer items-center gap-1">
+              <input
+                type={ranges ? "radio" : "checkbox"}
+                name="pot-ticker"
+                checked={draft.tickers.includes(c.symbol)}
+                onChange={() => (ranges ? set({ ...draft, tickers: [c.symbol] }) : toggle(c.symbol))}
+              />
+              {c.name}
+            </label>
+          ))}
+        </fieldset>
+      )}
+      {slot ? null : (
         <label className="grid gap-1 text-xs text-muted">
-          Bounds in US dollars, from low to high, separated by commas
+          Days to the deadline
+          <input
+            value={draft.days}
+            inputMode="numeric"
+            onChange={(e) => set({ ...draft, days: e.target.value })}
+            className={`${FIELD} w-24`}
+          />
+        </label>
+      )}
+      {ranges || slot ? (
+        <label className="grid gap-1 text-xs text-muted">
+          {slot ? POT_COPY.open.boundsMs : POT_COPY.open.boundsUsd}
           <input value={draft.bounds} onChange={(e) => set({ ...draft, bounds: e.target.value })} className={FIELD} />
         </label>
       ) : null}
@@ -90,7 +96,12 @@ export function PotOpenBox() {
   const editing = flow.step === "idle" || flow.step === "preparing";
   // An attempt under way keeps its step on the page, the box closed meanwhile or not.
   if (editing && (!box.open || !chain)) return null;
-  const deadline = chain ? deadlineOf(chain.unixTimestamp, draft.days) : null;
+  const deadline =
+    question && "ask" in question
+      ? question.ask.deadlineAt
+      : chain
+        ? deadlineOf(chain.unixTimestamp, draft.days)
+        : null;
   const ready = wallet !== null && question !== null && !("gap" in question) && flow.step === "idle";
   return (
     <section className="mt-8 space-y-4 rounded-md border border-line bg-panel p-4" data-testid="pot-open-box">
@@ -130,6 +141,9 @@ export function PotOpenBox() {
               <p>{POT_COPY.prizeBack}</p>
               <p>{POT_COPY.weight()}</p>
               {draft.shape === "falls" ? <p>{POT_COPY.fallsMost}</p> : null}
+              {draft.shape === "slot" ? <p>{POT_COPY.paceNote}</p> : null}
+              {draft.shape === "slot" ? <p>{POT_COPY.slotLock}</p> : null}
+              {draft.shape === "ranges" || draft.shape === "slot" ? <p>{POT_COPY.rangeRule}</p> : null}
             </div>
           </div>
           {question && "gap" in question ? <Notice tone="info">{POT_COPY.open.gaps[question.gap]}</Notice> : null}

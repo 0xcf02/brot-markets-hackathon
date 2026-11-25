@@ -165,9 +165,11 @@ describe("a pot's page", () => {
       bounds: [60n * e8, 70n * e8],
     });
     const page = potPageModel({ pot: potOf({ money: [0n, 0n, 0n] }), cake, chain: at(OPENS + 1n) });
-    expect(page.answers.map((a) => a.name)).toEqual(["Below US$60", "US$60 to US$70", "Above US$70"]);
+    expect(page.answers.map((a) => a.name)).toEqual(["Below US$60", "US$60 to under US$70", "US$70 or more"]);
     expect(page.kind).toBe("Ranges");
-    expect(page.question).toMatch(/^Where does SOL close on .+: Below US\$60, US\$60 to US\$70 or Above US\$70\?$/);
+    expect(page.question).toMatch(
+      /^Where does SOL close on .+: Below US\$60, US\$60 to under US\$70 or US\$70 or more\?$/,
+    );
   });
 
   test("no forbidden word anywhere in the copy, and no line names Brot as the cause of a void", () => {

@@ -1,23 +1,35 @@
 /**
  * Purpose: a pot's creation draft and the question it names (QUESTION-FORMATS-SPEC 1.0.5 sections 4.1, 6.4, 6.5 and 8.2;
- *          Sprint 50): "which rises most" or "which falls most" over three to eight prices (F4), or "where does a price close"
- *          in two to seven bounds (F5), the deadline on the 300 s grid, written as the program's `PotAsk`: the feeds by their
- *          index in the devnet list, the order, the values. Prices only from the feeds Brot records on devnet. What the draft
- *          lacks is a `Gap`, never a thrown error; the program decides every rule (the SDK's `preparePotOpening` runs them).
- * Version: 0.1.0
+ *          Sprint 50): "which rises most" or "which falls most" over three to eight prices (F4), "where does a price close" in
+ *          two to seven bounds (F5 on a price, question 71) and "where does the next epoch's average slot time land" in two to
+ *          seven bounds in milliseconds (F5 on the Clock, question 76), written as the program's `PotAsk`: the feeds by their
+ *          index in the devnet list, the order, the values. A price bound is typed in US dollars and stored at the exponent the
+ *          feed's live account holds, read first; a Clock question names the next epoch E and E + 1 and a deadline an hour
+ *          before E + 2 starts at the measured pace. What the draft lacks is a `Gap`, never a thrown error; the program decides
+ *          every rule (the SDK's `preparePotOpening` runs them).
+ * Version: 0.2.0 (Sprint 50: F5, the world the draft is read against; 0.1.0)
  * Sprint:  50 (lane qw)
  */
-import { feedLabel, feedsOf, Format, SubjectSource, type PotAsk } from "@brot/sdk/read";
+import {
+  feedLabel,
+  feedsOf,
+  Format,
+  projectedStart,
+  SubjectSource,
+  type ChainTime,
+  type EpochPace,
+  type PotAsk,
+} from "@brot/sdk/read";
 
-export type PotShape = "rises" | "falls" | "ranges";
+export type PotShape = "rises" | "falls" | "ranges" | "slot";
 
 export type PotDraft = {
   shape: PotShape;
-  /** The prices, as the feeds' Pyth symbols; a range question reads the first only. */
+  /** The prices, as the feeds' Pyth symbols; a range question on a price reads the first only. */
   tickers: string[];
-  /** Days to the deadline, a whole number as typed. */
+  /** Days to the deadline, a whole number as typed (a price question; a Clock question's is its epoch's). */
   days: string;
-  /** F5's bounds in US dollars, comma-separated, strictly increasing. */
+  /** F5's bounds, comma-separated, strictly increasing: US dollars on a price, milliseconds on the Clock. */
   bounds: string;
   /** The tier, 1 to 3 (a wallet's opening is always paid here). */
   tier: number;
@@ -32,11 +44,15 @@ export const FIRST_DRAFT: PotDraft = {
 };
 
 /** What a draft still lacks, in the order the form asks for it. */
-export type Gap = "tickers" | "days" | "bounds";
+export type Gap = "tickers" | "days" | "bounds" | "price" | "pace";
+
+/** What the draft is read against: the chain's clock, the feed's live exponent (a price range question) and the pace. */
+export type PotWorld = { chain: ChainTime; exponent: number | null; pace: EpochPace | null };
 
 const DAY = 86_400n;
 const GRID = 300n;
-const E8 = 100_000_000n;
+/** A Clock question's deadline sits this long before E + 2 starts, so a faster pace never passes it (`clock_at_birth`). */
+const CLOCK_MARGIN = 3_600n;
 
 /** The price feeds a question may name: the devnet list, by ticker. */
 export const priceChoices = (): { symbol: string; name: string }[] =>
@@ -49,29 +65,66 @@ export function deadlineOf(now: bigint, days: string): bigint | null {
   return ((at + GRID - 1n) / GRID) * GRID;
 }
 
-/** F5's bounds as the program stores them (US dollars at exponent -8); `null` unless 2 to 7, strictly increasing. */
-export function boundsOf(text: string): bigint[] | null {
-  const parts = text.split(",").map((p) => p.trim());
-  if (parts.length < 2 || parts.length > 7 || parts.some((p) => !/^\d{1,9}(\.\d{1,8})?$/.test(p))) return null;
-  const values = parts.map((p) => {
-    const [whole, fraction = ""] = p.split(".");
-    return BigInt(whole!) * E8 + BigInt(fraction.padEnd(8, "0"));
-  });
-  return values.every((v, i) => i === 0 || v > values[i - 1]!) ? values : null;
+/** A price bound typed in US dollars as the integer at `exponent` (a negative one); `null` for a malformed number. */
+function scaled(text: string, exponent: number): bigint | null {
+  const places = -exponent;
+  const m = /^(\d{1,9})(?:\.(\d{1,12}))?$/.exec(text);
+  if (!m || places < 0 || places > 18) return null;
+  const fraction = m[2] ?? "";
+  if (fraction.length > places) return null;
+  return BigInt(m[1]!) * 10n ** BigInt(places) + BigInt(fraction.padEnd(places, "0") || "0");
 }
 
-/** The question a draft names at chain time `now`, or what it lacks. */
-export function askOf(d: PotDraft, now: bigint): { ask: PotAsk } | { gap: Gap } {
-  const deadlineAt = deadlineOf(now, d.days);
-  if (deadlineAt === null) return { gap: "days" };
+/**
+ * F5's bounds as the program stores them, strictly increasing, two to seven: US dollars at `exponent` on a price, whole
+ * milliseconds on the Clock (`exponent` `null`); `null` for anything else.
+ */
+export function boundsOf(text: string, exponent: number | null = -8): bigint[] | null {
+  const parts = text.split(",").map((p) => p.trim());
+  if (parts.length < 2 || parts.length > 7) return null;
+  const values = parts.map((p) => (exponent === null ? (/^\d{1,5}$/.test(p) ? BigInt(p) : null) : scaled(p, exponent)));
+  if (values.some((v) => v === null)) return null;
+  const ok = values as bigint[];
+  return ok.every((v, i) => i === 0 || v > ok[i - 1]!) ? ok : null;
+}
+
+/** The deadline of a Clock question: an hour before the start of E + 2 at the measured pace, on the 300 s grid. */
+export function clockDeadline(chain: ChainTime, pace: EpochPace): bigint {
+  const end = projectedStart(chain.epoch + 3n, chain, pace) - CLOCK_MARGIN;
+  return end - (((end % GRID) + GRID) % GRID);
+}
+
+/** The question a draft names against `world`, or what it lacks. */
+export function askOf(d: PotDraft, world: PotWorld): { ask: PotAsk } | { gap: Gap } {
+  const now = world.chain.unixTimestamp;
   const list = feedsOf("devnet");
   const indexOf = (symbol: string) => list.findIndex(([, s]) => s === symbol);
   const price = (symbol: string) => ({ source: SubjectSource.PythPrice, feedIndex: indexOf(symbol) });
-  if (d.shape === "ranges") {
-    const bounds = boundsOf(d.bounds);
+  if (d.shape === "slot") {
+    const bounds = boundsOf(d.bounds, null);
     if (!bounds) return { gap: "bounds" };
+    if (!world.pace) return { gap: "pace" };
+    const epoch = world.chain.epoch + 1n;
+    return {
+      ask: {
+        format: Format.Ranges,
+        answerCount: bounds.length + 1,
+        subjects: [{ source: SubjectSource.Clock }],
+        deadlineAt: clockDeadline(world.chain, world.pace),
+        epochStart: epoch,
+        epochEnd: epoch + 1n,
+        values: bounds,
+      },
+    };
+  }
+  const deadlineAt = deadlineOf(now, d.days);
+  if (deadlineAt === null) return { gap: "days" };
+  if (d.shape === "ranges") {
     const first = d.tickers[0];
     if (!first || indexOf(first) < 0) return { gap: "tickers" };
+    if (world.exponent === null) return { gap: "price" };
+    const bounds = boundsOf(d.bounds, world.exponent);
+    if (!bounds) return { gap: "bounds" };
     return {
       ask: {
         format: Format.Ranges,

@@ -43,8 +43,8 @@ export function answerNames(names: Names | undefined, count: number): string[] {
     const [low, high] = [a.low, a.high];
     if (low === null || low === undefined)
       return high === null || high === undefined ? fallback(i) : `Below ${boundOf(high, names)}`;
-    if (high === null || high === undefined) return `Above ${boundOf(low, names)}`;
-    return `${boundOf(low, names)} to ${boundOf(high, names)}`;
+    if (high === null || high === undefined) return `${boundOf(low, names)} or more`;
+    return `${boundOf(low, names)} to under ${boundOf(high, names)}`;
   });
 }
 

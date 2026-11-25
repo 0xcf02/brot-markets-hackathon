@@ -20,6 +20,7 @@ import { BUILT_FOR } from "@/lib/deploy";
 import { rpc } from "@/lib/rpc";
 
 import { POT_COPY } from "./copy";
+import { browserStore, clearTotal, saveTotal, savedTotal } from "./guard";
 import { lastValidOf, walletTransaction, watchSignature } from "./send";
 
 export type ReadyPotJoin = Extract<PreparedPotJoin, { ok: true }>;
@@ -39,7 +40,7 @@ export function usePotJoin(pot: string, reload: () => void) {
   const { publicKey, sendTransaction } = useWallet();
   const { connection } = useConnection();
   const [flow, setFlow] = useState<JoinFlow>({ step: "idle" });
-  // A-9: the entry total a join was signed against, per answer, until a join lands or the page is left.
+  // A-9: the entry total a join was signed against, per answer, kept in the browser until a join lands, so a reload keeps it.
   const guard = useRef(new Map<number, bigint>());
   const wallet = publicKey?.toBase58() ?? null;
 
@@ -55,13 +56,19 @@ export function usePotJoin(pot: string, reload: () => void) {
           answer,
           amount,
           turbo,
-          expectedEntryTotal: guard.current.get(answer),
+          expectedEntryTotal: guard.current.get(answer) ?? savedTotal(browserStore(), wallet, pot, answer),
           deploySlot: BUILT_FOR,
         });
         if (prepared.ok) {
           setFlow({ step: "review", answer, amount, turbo, ready: prepared });
         } else if (prepared.stage === "check") {
-          setFlow({ step: "refused", why: prepared.check.refusal.message });
+          // The saved total no longer matches the entry: the earlier attempt landed (A-9). The record has done its work.
+          const moved = prepared.check.refusal.errorName === "EntryTotalMismatch";
+          if (moved) {
+            guard.current.delete(answer);
+            clearTotal(browserStore(), wallet, pot, answer);
+          }
+          setFlow({ step: "refused", why: moved ? POT_COPY.join_.earlier : prepared.check.refusal.message });
         } else {
           setFlow({ step: "failed" });
         }
@@ -77,11 +84,13 @@ export function usePotJoin(pot: string, reload: () => void) {
     if (flow.step !== "review" || !wallet) return;
     const { ready, answer } = flow;
     guard.current.set(answer, ready.expectedEntryTotal);
+    saveTotal(browserStore(), wallet, pot, answer, ready.expectedEntryTotal);
     setFlow({ step: "sending" });
     try {
       const signature = await sendTransaction(walletTransaction(ready), connection);
       if ((await watchSignature(rpc, signature, lastValidOf(ready))) === "failed") return setFlow({ step: "failed" });
       guard.current.delete(answer);
+      clearTotal(browserStore(), wallet, pot, answer);
       setFlow({ step: "landed", signature });
       reload();
     } catch {

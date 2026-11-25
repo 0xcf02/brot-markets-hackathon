@@ -16,7 +16,6 @@ import {
   FORMAT_TEMPLATES,
   usedSubjects,
   curveWeight,
-  formatBps,
   formatScaled,
   formatSol,
   formatUtc,
@@ -24,7 +23,6 @@ import {
   SubjectSource,
   potAnswerNames,
   potPublicState,
-  potSitsOnOneAnswer,
   potStanding,
   Currency,
   type Cake,
@@ -36,6 +34,7 @@ import {
 } from "@brot/sdk/read";
 
 import { POT_COPY } from "./copy";
+import { potNotes } from "./notes";
 
 const LAMPORTS = 1_000_000_000n;
 const USDC_UNIT = 1_000_000n;
@@ -156,10 +155,7 @@ export function potPageModel(a: {
     };
   });
   const holding = answers.filter((x) => !x.empty).length;
-  const notes: string[] = [];
-  if (open && potSitsOnOneAnswer(pot)) notes.push(POT_COPY.oneAnswer(formatBps(pot.feeBps).replace(".00%", "%")));
-  if (cake.format === Format.MultipleChoice && cake.content.orderDesc) notes.push(POT_COPY.fallsMost);
-  notes.push(POT_COPY.prizeBack);
+  const notes = potNotes(pot, cake, open);
   const weight = open
     ? curveWeight(
         pot.opensAt,
