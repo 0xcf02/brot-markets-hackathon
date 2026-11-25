@@ -179,6 +179,8 @@ describe("powers table", () => {
       "pots/opening_write": null,
       "pots/opening_event": null,
       "pots/reread_rules": null,
+      "pots/opening_level": null,
+      "cakes/record_clock": null,
       // Sprint 50: the settlement's helpers (tally, snapshot, payments, close); their instructions are the program's own.
       "pots/entry_pay": null,
       "pots/finalize_rules": null,
