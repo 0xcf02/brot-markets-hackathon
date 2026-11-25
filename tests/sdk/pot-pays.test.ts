@@ -31,6 +31,8 @@ function pot(money: bigint[], fields: Partial<R.Pot> = {}): R.Pot {
     entriesCloseAt: CLOSES,
     prizeLamports: 425n * UNIT,
     openingFee: 75n * UNIT,
+    creatorPrizeLamports: 0n,
+    creatorPrizeBrot: 0n,
     sponsors: decoded.sponsors.map((s) => ({ ...s, amount: 0n })),
     feeBps: 1_000,
     feeCapBps: 500,

@@ -8,13 +8,15 @@
  * Version: 0.1.0
  * Sprint:  50 (lane qw: the pot's page)
  *
- * A guess pot has no answers to list (Sprint 52). The creator's own prize is left out of the prize as the program's
- * `pools_after` leaves it (a lower figure, still a floor). A pot past its entry close adds no hypothetical entry: the
- * figure is what the books pay as they stand (`unit` entered "now" cannot join), `weight` 0.
+ * A guess pot has no answers to list (Sprint 52). The prizes are the snapshot's: the opening prize and the pot parts of the
+ * sponsors' and the creator's own (`prizesPot`, as `pot_finalize` reads them). A pot past its entry close adds no
+ * hypothetical entry: `pays` is 0 (a unit entered "now" cannot join) and `pot` is what the books would share as they stand.
  */
 import { PotSettleMode } from "../../idl/generated/types";
 import type { Pot } from "../../idl/generated/accounts";
-import { answerBit, answerSums, type AnswerBook } from "./pot-sums";
+import { booksOf } from "./pot-books";
+import { prizesPot } from "./pot-take";
+import { answerBit, answerSums } from "./pot-sums";
 import { potEntryPayout } from "./pot-payout";
 import { potSnapshot } from "./pot-snapshot";
 import { curveWeight, weightedAmount } from "./pot-weight";
@@ -28,33 +30,24 @@ export type PotStandingRow = {
   empty: boolean;
   /** The mode the pot would settle in if this answer won, with a unit entered now on it. */
   mode: PotSettleMode;
-  /** What the unit entered now would receive if the answer won (the entry's whole payout, in the same unit). */
+  /**
+   * What the unit entered now would receive if the answer won (the entry's whole payout, in the same unit): exact on an
+   * empty answer, where a lone winner receives the whole pot whatever its weight; a floor on any other, whose money
+   * already there is taken at full weight (the tally weighs it only once the question resolves).
+   */
   pays: bigint;
   /** The pot the winners share if this answer won, with the unit in (`distributable`; zero when nothing is split). */
   pot: bigint;
 };
-
-const sum = (xs: readonly bigint[]) => xs.reduce((a, b) => a + b, 0n);
-
-/** The pot's books as the snapshot reads them, one per answer. */
-export function booksOf(pot: Pick<Pot, "books" | "answerCount">): AnswerBook[] {
-  const b = pot.books;
-  return Array.from({ length: pot.answerCount }, (_, i) => ({
-    pool: b.pool[i] ?? 0n,
-    late: b.late[i] ?? 0n,
-    turbo: b.turbo[i] ?? 0n,
-    lateTurbo: b.lateTurbo[i] ?? 0n,
-    weighted: b.weighted[i] ?? 0n,
-    weightedTurbo: b.weightedTurbo[i] ?? 0n,
-  }));
-}
 
 /**
  * What `unit` (one SOL in lamports, or one USDC in units) entered on `answer` at chain time `now` would receive if
  * that answer won, the answers' books as they stand; the pot's own snapshot decides the mode.
  */
 export function potStandingRow(pot: Pot, answer: number, now: bigint, unit: bigint): PotStandingRow {
-  const books = booksOf(pot);
+  // `pot_tally` weighs each join only after the question resolves: while the pot is open every `weighted` column is
+  // zero, so the money already there is taken at full weight, which can only lower the figure (it is a floor).
+  const books = booksOf(pot).map((b) => ({ ...b, weighted: b.pool - b.late, weightedTurbo: b.turbo - b.lateTurbo }));
   const mine = books[answer];
   if (mine === undefined) throw new RangeError(`the pot has no answer ${answer}`);
   const open = now < pot.entriesCloseAt;
@@ -72,7 +65,7 @@ export function potStandingRow(pot: Pot, answer: number, now: bigint, unit: bigi
     guess: false,
     prize: pot.prizeLamports,
     openingFee: pot.openingFee,
-    sponsorPrize: sum(pot.sponsors.map((s) => s.amount)),
+    sponsorPrize: prizesPot(pot),
     feeBps: pot.feeBps,
     feeCapBps: pot.feeCapBps,
     oneSidedFeeBps: pot.oneSidedFeeBps,
