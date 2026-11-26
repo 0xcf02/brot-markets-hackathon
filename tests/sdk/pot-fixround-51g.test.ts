@@ -27,60 +27,11 @@ import { ask, openPot, PotFormat, potWorld, readPot, type PotAt } from "../brot/
 import { setMainnetEpochSchedule } from "../brot/readers";
 import { expectOk, fundedWallet, now, send, setTime, type World } from "../brot/setup";
 import type { UsdcWorld } from "../brot/usdc-support";
+import { both, cakeOf, chainOf, resolve, said, stored } from "./pot-fixround-both";
 import { raw } from "./pot-open-both";
 
 const DAY = 86_400n;
 const FORMATS = (1 << Format.MultipleChoice) | (1 << Format.Race) | (1 << Format.When);
-const cakeOf = (w: World, at: PotAt) => R.viewCake(raw(w, at.cake)!);
-const chainOf = (w: World): R.ChainTime => {
-  const c = w.client.svm.getClock();
-  return { slot: c.slot, epoch: c.epoch, unixTimestamp: c.unixTimestamp };
-};
-const said = (v: R.PotJudged) =>
-  v.kind === "Void" ? { void: v.reason as number } : v.kind === "Winners" ? { winners: v.mask } : v;
-const resolve = (w: World, at: PotAt) => send(w, [cakeResolveIx(at.cake, at.pot)]);
-const stored = (w: World, at: PotAt) => {
-  const c = readCake(w, at.cake);
-  return c.state === 2 ? { void: c.void_reason as number } : { winners: c.winners as number };
-};
-
-/** The SDK's verdict on a join, then the program's, with the accounts the join passes. */
-async function both(w: UsdcWorld, at: PotAt, baker: Awaited<ReturnType<typeof fundedWallet>>, live: Address[] = []) {
-  const clock = w.client.svm.getClock();
-  const cake = cakeOf(w, at);
-  let sdk: string;
-  try {
-    const checked = R.checkPotJoin({
-      pot: R.decodePot(raw(w, at.pot)!),
-      potAddress: at.pot,
-      cakeAddress: at.cake,
-      cake,
-      config: R.decodeGlobalConfig(raw(w, await P.configPda())!),
-      entry: null,
-      now: clock.unixTimestamp,
-      epoch: clock.epoch,
-      slot: clock.slot,
-      lives: live.map((a) => raw(w, a)),
-      expectedLives: await R.raceJoinAccounts(cake),
-      baker: baker.address,
-      answer: 0,
-      amount: P.SOL,
-    });
-    sdk = checked.ok ? "accepted" : checked.refusal.errorName;
-  } catch (error) {
-    // A missing account is a program error with no code, which the mirror throws by its own name.
-    if (!(error instanceof Error) || error.name !== "NotEnoughAccountKeys") throw error;
-    sdk = error.name;
-  }
-  const sent = await joinPot(w, baker, at, 0, P.SOL, { live });
-  const program = sent.ok
-    ? "accepted"
-    : sent.error.includes("NotEnoughAccountKeys")
-      ? "NotEnoughAccountKeys"
-      : (R.errorName(sent.code ?? -1) ?? `code ${sent.code}`);
-  return { sdk, program };
-}
-
 /** Question 93: an epoch's start, 100,000 slots into epoch E0, on the start of epoch E0 + 1. */
 async function epochQuestion() {
   const w = await potWorld({ formats: FORMATS, sources: 1 << 4 });
