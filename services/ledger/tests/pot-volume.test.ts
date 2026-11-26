@@ -3,8 +3,9 @@
  *          SPEC 1.0.5 sections 7.6 and 7.9 rule 6; services/ledger/src/statements/pot-joins.ts), on the indexer's file of question
  *          63's life: a finalized Split pot adds its on-time joins valued at the program's `usd_micros`, leaving out the opener's
  *          own joins, voucher-funded and seeder joins and the BD's wallets; a join the program did not price is held (a lower
- *          bound) until the price ledger can value it; a pot with late money is held and counts nothing; a demonstration, a
- *          USDC pot and a refunded pot count nothing; a file with no pots' tables counts none. The Levain goals add a creator's
+ *          bound) until the price ledger can value it; a late join (the program's own rule, join by join) counts nothing and
+ *          the others count; a USDC pot counts at its joins' usd_micros; a demonstration and a refunded pot count nothing; a
+ *          file with no pots' tables counts none. The Levain goals add a creator's
  *          own pots to its volume and wallets, by the same function. No cluster.
  * Version: 0.1.0
  * Sprint:  51 (lane qs)
@@ -71,28 +72,51 @@ describe("a pot's counted volume", () => {
     expect(pots[0]!.counted.held).toContain("join");
   });
 
-  test("a pot with late money is held and counts nothing; a demonstration, a refund and a USDC pot count nothing", async () => {
-    const store = await indexed(life());
-    const detail = JSON.parse((store.db.query("SELECT detail FROM pots").get() as { detail: string }).detail);
-    detail.answer_books[1].late = "1";
-    store.db.run("UPDATE pots SET detail = ?", [JSON.stringify(detail)]);
-    const late = countedPots(store, new Map(), prices(), PARAMS)[0]!.counted;
-    expect([late.usdMicros, late.wallets.size, late.held]).toEqual([
-      0n,
-      0,
-      "a late join is not told apart from an on-time one",
-    ]);
+  test("a demonstration and a refund count nothing, and a file with no pots' tables counts none", async () => {
     for (const txs of [
       life("closed", true),
       life("closed", false, PotSettleMode.OneSided),
       life("closed", false, PotSettleMode.Refund),
     ])
       expect((await count(txs)).pots).toEqual([]);
+    const store = await indexed(life());
+    store.db.run("DROP TABLE pots");
+    expect(countedPots(store, new Map(), prices(), PARAMS)).toEqual([]);
+  });
+
+  /** A `CakeRecorded` of `what` with the Cake's `info_at`, in the opening's slots; joins `seq` moved to `joinedAt`. */
+  async function withInfo(what: number, infoAt: bigint, moved: Record<number, bigint> = {}) {
+    const store = await indexed(life());
+    const slot = (store.db.query("SELECT opened_slot FROM pots").get() as { opened_slot: number }).opened_slot + 1;
+    store.db.run(
+      `INSERT INTO events (signature, ix_index, inner_index, slot, ord, block_time, name, subject, data, raw)
+       VALUES ('rec', 0, 0, ?, 99, 1, 'CakeRecorded', ?, ?, '')`,
+      [slot, P.POT, JSON.stringify({ owner: P.POT, what, infoAt: String(infoAt) })],
+    );
+    for (const [seq, at] of Object.entries(moved))
+      store.db.run(`UPDATE events SET data = json_set(data, '$.joinedAt', ?) WHERE name = 'PotJoined' AND json_extract(data, '$.seq') = ?`, [String(at), String(seq)]);
+    return countedPots(store, new Map(), prices(), PARAMS)[0]!.counted;
+  }
+  const HALF = P.SOL / 2n / 10_000n; // the fourth join's value: US$0.0.. of the half SOL, the one a late join takes off
+
+  test("a late join counts nothing and every other join counts, as a campaign's do: one late join does not hold the pot", async () => {
+    // Touch race: late from 180 s before `info_at`. The fourth join (joined at +500) and the third (+250) are late for a touch at +281 + ...
+    const none = await withInfo(3, P.OPENS + 281n); // late from OPENS + 101: every join (at +100) is on time
+    expect([none.usdMicros, none.held]).toEqual([WHOLE, null]);
+    const one = await withInfo(3, P.OPENS + 281n, { 4: P.OPENS + 500n });
+    expect([one.usdMicros, one.wallets.size]).toEqual([WHOLE - HALF, 2]); // the half-SOL join is returned whole
+    // Any other format: late from `info_at` itself, so a join 30 s before it counts, and one at it does not.
+    const plain = await withInfo(2, P.OPENS + 281n, { 3: P.OPENS + 250n, 4: P.OPENS + 281n });
+    expect(plain.usdMicros).toBe(WHOLE - HALF);
+    const race = await withInfo(3, P.OPENS + 281n, { 3: P.OPENS + 250n, 4: P.OPENS + 281n });
+    expect(race.usdMicros).toBe(WHOLE - HALF - P.SOL / 10_000n); // the third join, 31 s before, is inside the touch race's 180 s
+  });
+
+  test("a USDC pot counts at its joins' usd_micros, the rate a campaign's USDC join counts", async () => {
     const usdc = await indexed(life());
     usdc.db.run("UPDATE pots SET currency = 'Usdc'");
-    expect(countedPots(usdc, new Map(), prices(), PARAMS)).toEqual([]);
-    usdc.db.run("DROP TABLE pots");
-    expect(countedPots(usdc, new Map(), prices(), PARAMS)).toEqual([]);
+    const counted = countedPots(usdc, new Map(), prices(), PARAMS)[0]!.counted;
+    expect([counted.usdMicros, counted.wallets.size]).toEqual([WHOLE, 2]);
   });
 });
 
