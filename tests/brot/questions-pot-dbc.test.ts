@@ -88,11 +88,12 @@ describe("dbc pot: the opening", () => {
     const operators = [(await generateKeyPairSigner()).address, ZERO];
     for (const [over, n, error] of [
       [{ answerCount: 5 }, 5, "CakeContentInvalid"],
+      [{ format: 3 }, 5, "CakeContentInvalid"],
       [{ orderDesc: 1 }, 5, "CakeContentInvalid"],
       [{}, 8, "CakeContentInvalid"],
       [{}, 3, null],
     ] as const) {
-      const w = await potWorld();
+      const w = await potWorld("format" in over ? { formats: 0b1111 } : {});
       const list = await curves(w, n);
       const a = ask(w, { curves: list, operators, ...over });
       const sent = (await openPot(w, a, "house", { extra: list })).sent;
