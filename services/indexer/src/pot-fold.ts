@@ -57,6 +57,8 @@ export type Facts = {
   answers: AnswerBooks[];
   entries: Map<string, EntryFacts>;
   recorded: Data<"CakeRecorded">[];
+  /** Sprint 51: the chain slot each `recorded` event landed at, in the same order (a touch's recording slot). */
+  recordedSlots: bigint[];
   resolved: { data: Data<"CakeResolved">; at: Placed } | null;
   contested: boolean;
   final: boolean;
@@ -87,7 +89,15 @@ export function foldPot(events: readonly Placed[], explained: ReadonlySet<number
   const facts: Facts = {
     ...{ opened, openedEvent: first.event, openedAt: first, entries: new Map() },
     answers: Array.from({ length: opened.answerCount }, zero),
-    ...{ recorded: [], resolved: null, contested: false, final: false, voided: VoidReason.None, finalized: null },
+    ...{
+      recorded: [],
+      recordedSlots: [],
+      resolved: null,
+      contested: false,
+      final: false,
+      voided: VoidReason.None,
+      finalized: null,
+    },
     ...{ finalizedSlot: null, cancelled: false, closed: null, fee: null, share: null, prizes: [], complete: true },
   };
   const seqs = new Set<number>(explained);
@@ -98,7 +108,7 @@ export function foldPot(events: readonly Placed[], explained: ReadonlySet<number
     else if (e.name === "PotTallied") tally(facts, e.data);
     else if (e.name === "PotEntrySettled")
       settle(facts, e.data, `${e.key.signature}.${e.key.ixIndex}.${e.key.innerIndex}`);
-    else if (e.name === "CakeRecorded") facts.recorded.push(e.data);
+    else if (e.name === "CakeRecorded") (facts.recorded.push(e.data), facts.recordedSlots.push(e.slot));
     else if (e.name === "CakeResolved") resolve(facts, p, e.data);
     else if (e.name === "PotContestOpened") facts.contested = true;
     else if (e.name === "PotConfirmed") facts.final = true;

@@ -149,7 +149,7 @@ export function projectPot(store: Store, pot: string, cluster: Cluster = "devnet
         last_slot: Number(events[events.length - 1]!.event.slot),
       },
       ...{ names: names ? json(names) : null, pools: json(f.answers.map((a) => a.pool.toString())) },
-      detail: json(detailOf(f, sources)),
+      detail: json(detailOf(f, sources, verified?.ask ?? null)),
     });
     for (const e of f.entries.values())
       entryRow({

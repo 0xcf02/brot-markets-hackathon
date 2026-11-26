@@ -43,8 +43,19 @@ export function cakeCreated(cake: string, owner: string, over: Record<string, un
 /** One subject's record: its index, value, slot, time and exponent. */
 export type Rec = { i: number; value: bigint; slot?: bigint; time: bigint; exponent?: number };
 
-/** `CakeRecorded`: `what` 0 the baselines, 1 the measures, of the subjects in `recs`. */
-export function cakeRecorded(cake: string, owner: string, seq: bigint, what: 0 | 1, recs: Rec[]): FakeEvent {
+/**
+ * `CakeRecorded`: `what` 0 the baselines, 1 the measures, 2 a curve's stamp, 3 a race's touch, 4 a Clock crossing, of the
+ * subjects in `recs`; since Sprint 51 the event ends with the book's close (`bookClosesAt`, the deadline plus an hour unless
+ * the test says) and carries the Cake's `infoAt` after the record.
+ */
+export function cakeRecorded(
+  cake: string,
+  owner: string,
+  seq: bigint,
+  what: number,
+  recs: Rec[],
+  after: { infoAt?: bigint; bookClosesAt?: bigint } = {},
+): FakeEvent {
   const [values, slots, times] = [Array(10).fill(0n), Array(10).fill(0n), Array(10).fill(0n)];
   const exponents = Array(10).fill(0);
   let subjects = 0;
@@ -54,7 +65,10 @@ export function cakeRecorded(cake: string, owner: string, seq: bigint, what: 0 |
   }
   return {
     name: "CakeRecorded",
-    data: { cake, owner, seq, what, subjects, recorded: 0, values, slots, times, exponents, infoAt: 0n },
+    data: {
+      ...{ cake, owner, seq, what, subjects, recorded: 0, values, slots, times, exponents },
+      ...{ infoAt: after.infoAt ?? 0n, bookClosesAt: after.bookClosesAt ?? DEADLINE + 3_600n },
+    },
   };
 }
 
