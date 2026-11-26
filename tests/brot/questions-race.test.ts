@@ -30,33 +30,7 @@ import {
 import { expectError, expectOk, fundedWallet, send, type Sent } from "./setup";
 import { USD, usdcBaker } from "./usdc-support";
 
-const FORMATS = (1 << 2) | (1 << PotFormat.Race);
-const FEEDS: Feed[] = ["BTC", "SOL"];
-/** BTC to US$100,000 and SOL to US$140: neither is near its live price (US$85,212 and US$119.2). */
-const TARGETS = [100_000n * E8, 140n * E8];
-const BTC_HIT = 100_001n * E8;
-const SOL_HIT = 141n * E8;
-
-async function opened(o: { usdc?: boolean; percent?: boolean; targets?: bigint[]; down?: boolean[] } = {}) {
-  const w = await potWorld({ formats: FORMATS });
-  const live = await installLive(w, FEEDS);
-  const a = raceAsk(ask(w).deadlineAt, {
-    feeds: FEEDS,
-    targets: o.targets ?? (o.percent ? [1_000n, 1_000n] : TARGETS),
-    percent: o.percent,
-    down: o.down,
-    usdc: o.usdc,
-  });
-  const at = await openPot(w, a, "paid", o.percent ? {} : { extra: live });
-  const pot = readPot(w, at.pot);
-  return { w, at, live, opens: minuteOf(pot.opens_at as bigint), deadline: pot.deadline_at as bigint };
-}
-type Opened = Awaited<ReturnType<typeof opened>>;
-
-/** The transaction ran short of accounts (a ProgramError, not a custom code). */
-const expectKeys = (sent: Sent) => expect(!sent.ok && sent.error.includes("NotEnoughAccountKeys")).toBe(true);
-
-const resolveNow = ({ w, at }: Opened) => send(w, [cakeResolveIx(at.cake, at.pot)]);
+import { BTC_HIT, FEEDS, opened, type Opened, resolveNow, SOL_HIT, TARGETS, expectKeys } from "./questions-race-kit";
 
 describe("race", () => {
   for (const usdc of [false, true]) {
@@ -159,80 +133,5 @@ describe("race", () => {
     expectOk(await resolveAtClose(w, at));
     const cake = readCake(w, at.cake);
     expect([cake.winners, cake.event_at]).toEqual([0b100, deadline]);
-  });
-
-  test("the join: the subjects' accounts, the buffer around each target, and the lock a touch makes", async () => {
-    const { w, at, live, opens } = await opened();
-    const baker = await fundedWallet(w, 100n);
-    expectKeys(await joinPot(w, baker, at, 0, P.SOL));
-    expectError(await joinPot(w, baker, at, 0, P.SOL, { live: [live[0]!, live[0]!] }), "MetricAccountMismatch");
-    // SOL at US$139.5, within 1% of its US$140 target: refused; at US$130, accepted.
-    await installLive(w, ["SOL"], { SOL: 139n * E8 + 50_000_000n });
-    expectError(await joinPot(w, baker, at, 0, P.SOL, { live }), "JoinBufferRefused");
-    await installLive(w, ["SOL"], { SOL: 130n * E8 });
-    expectOk(await joinPot(w, baker, at, 0, P.SOL, { live }));
-    // A price whose exponent is not the recorded one.
-    await installLive(w, ["SOL"]);
-    clockAt(w, opens + 900n);
-    expectOk(await touch(w, at, 1, "SOL", opens + 600n, SOL_HIT));
-    expectError(await joinPot(w, baker, at, 0, P.SOL, { live }), "PotLocked");
-  });
-
-  test("a race on percent targets: no join and no touch before its baselines; a baseline stale or never made voids as the house's", async () => {
-    const { w, at, live, opens } = await opened({ percent: true });
-    expectOk(at.sent);
-    const baker = await fundedWallet(w, 100n);
-    expectError(await joinPot(w, baker, at, 0, P.SOL, { live }), "BaselineNotRecorded");
-    expectError(await touch(w, at, 1, "SOL", opens + 600n, 140n * E8), "BaselineNotRecorded");
-    expectOk(await recordPrices(w, at, 0, [LIVE.BTC, LIVE.SOL], FEEDS));
-    expectOk(await joinPot(w, baker, at, 0, P.SOL, { live }));
-    // +10% of US$119.22 is US$131.14: 130 is short of it, 132 is past it.
-    clockAt(w, opens + 900n);
-    expectError(await touch(w, at, 1, "SOL", opens + 600n, 130n * E8), "TouchNotReached");
-    expectOk(await touch(w, at, 1, "SOL", opens + 600n, 132n * E8));
-    expectOk(await resolveAtClose(w, at));
-    expect(readCake(w, at.cake).winners).toBe(0b010);
-
-    // A stale baseline: StaleFeed, the house's failure, without waiting for the book.
-    const stale = await opened({ percent: true });
-    expectOk(await recordPrices(stale.w, stale.at, 0, [LIVE.BTC, LIVE.SOL], FEEDS, 61n));
-    expectOk(await resolveNow(stale));
-    expect([readCake(stale.w, stale.at.cake).state, readCake(stale.w, stale.at.cake).void_reason]).toEqual([
-      2,
-      P.VoidReason.StaleFeed,
-    ]);
-
-    // A baseline nobody made inside its day: MissedWindow.
-    const missed = await opened({ percent: true });
-    expectError(await resolveNow(missed), "NotResolvableYet");
-    clockAt(missed.w, missed.opens + 86_400n + 1n);
-    expectOk(await resolveNow(missed));
-    expect(readCake(missed.w, missed.at.cake).void_reason).toBe(P.VoidReason.MissedWindow);
-  });
-
-  test("the shape: a target of zero, two subjects at least, absolute and percent not mixed, targets in the subjects' order", async () => {
-    const w = await potWorld({ formats: FORMATS });
-    const live = await installLive(w, FEEDS);
-    const deadline = ask(w).deadlineAt;
-    const open = async (a: ReturnType<typeof raceAsk>, extra = live) => (await openPot(w, a, "paid", { extra })).sent;
-    expectError(await open(raceAsk(deadline, { feeds: FEEDS, targets: [0n, 140n * E8] })), "CakeContentInvalid");
-    expectError(await open(raceAsk(deadline, { feeds: ["BTC"], targets: [TARGETS[0]!] })), "CakeContentInvalid");
-    expectError(await open(raceAsk(deadline, { feeds: FEEDS, targets: [...TARGETS, 1n] })), "CakeContentInvalid");
-    const mixed = raceAsk(deadline, { feeds: FEEDS, targets: TARGETS });
-    mixed.marks = [{ field: 0 }, { field: 1 }];
-    expectError(await open(mixed), "CakeContentInvalid");
-    // A target already touched, or beyond the tenfold of the live price, decides or empties an answer.
-    expectError(
-      await open(raceAsk(deadline, { feeds: FEEDS, targets: [TARGETS[0]!, 119n * E8] })),
-      "AnswerCertainAtBirth",
-    );
-    expectError(
-      await open(raceAsk(deadline, { feeds: FEEDS, targets: [TARGETS[0]!, 5_000n * E8] })),
-      "AnswerImpossibleAtBirth",
-    );
-    expectKeys(await open(raceAsk(deadline, { feeds: FEEDS, targets: TARGETS }), []));
-    // A way down: SOL falling to US$100.
-    const down = raceAsk(deadline, { feeds: FEEDS, targets: [TARGETS[0]!, 100n * E8], down: [false, true] });
-    expectOk(await open(down));
   });
 });
