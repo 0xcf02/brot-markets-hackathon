@@ -54,7 +54,7 @@ export function cakeRecorded(cake: string, owner: string, seq: bigint, what: 0 |
   }
   return {
     name: "CakeRecorded",
-    data: { cake, owner, seq, what, subjects, recorded: 0, values, slots, times, exponents, infoAt: 0n },
+    data: { cake, owner, seq, what, subjects, recorded: 0, values, slots, times, exponents, infoAt: 0n, bookClosesAt: 0n },
   };
 }
 

@@ -201,6 +201,19 @@ describe("powers table", () => {
       "cakes/pot_stamp": null,
       "cakes/pot_half": null,
       "cakes/pot_outcome": null,
+      // Sprint 51: a race, when, how many and a ranking: their shapes, opening, records, results, join rules and stage-1 re-read.
+      "pots/shape_new": null,
+      "pots/shape_values": null,
+      "pots/opening_new": null,
+      "pots/join_race": null,
+      "pots/reread_race": null,
+      "cakes/book": null,
+      "cakes/pot_race": null,
+      "cakes/pot_when": null,
+      "cakes/pot_count": null,
+      "cakes/pot_new": null,
+      "cakes/record_new": null,
+      "cakes/record_touch": null,
     };
     // A stub that refuses every call until its lane, which maps it above and names its power in content/powers.md (a
     // new row needs the founders).
