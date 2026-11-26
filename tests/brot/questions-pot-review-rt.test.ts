@@ -6,6 +6,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { place } from "./checks-support";
+import { escrowPda, escrowReleaseIx } from "./escrow-kit";
 import { data, eventSlots, ix, ro, rw, withSlot } from "./instructions";
 import * as P from "./program";
 import { cakeResolveIx } from "./questions-cake-flow";
@@ -59,43 +60,32 @@ const addLamports = (w: any, at: any, extra: bigint) => {
 const text = (value: unknown) => JSON.stringify(value, (_, v) => (typeof v === "bigint" ? v.toString() : v));
 
 describe("red team: griefing", () => {
-  test("G1 USDC: one winner that closed its ATA holds the fee, the close and the marker", async () => {
+  test("G1 USDC: one winner that closed its ATA holds nothing: its payout goes to its escrow, the fee and the close follow", async () => {
     const r = await ready(true, "finalized");
     const pot0 = readPot(r.w, r.at.pot);
     const winner = r.entries.find((e) => e.baker === r.b1.address)!;
     const ata = await ataOf(r.b1.address, r.w.mint);
     closeTokenAccount(r.w, ata);
+    const escrow = await escrowPda(r.at.pot, r.b1.address, r.w.mint);
+    // Without the escrow slots the payout is refused by name, nothing moves (Ronaldo, 2026-11-25: the escrow, not a hold).
+    expectError(await send(r.w, [await settleEntryIx(r.w, r.at, winner.baker, winner.answer)]), "EscrowRequired");
+    const paid = expectOk(await send(r.w, [await settleEntryIx(r.w, r.at, winner.baker, winner.answer, [escrow])]));
+    const owed = paid.events.find((e) => e.name === "PotEntrySettled")!.data.paid as bigint;
+    expect(owed > 0n && tokenBalance(r.w, escrow) === owed).toBe(true);
     for (const e of r.entries.filter((e) => e !== winner)) {
       expectOk(await send(r.w, [await settleEntryIx(r.w, r.at, e.baker, e.answer)]));
     }
-    // Any number of calls: the payout is only held back, the entry never settles.
-    for (let i = 0; i < 3; i++) {
-      const held = expectOk(await send(r.w, [await settleEntryIx(r.w, r.at, winner.baker, winner.answer)]));
-      expect(held.events.map((e) => e.name)).toEqual(["PayoutReserved"]);
-    }
-    expectError(await send(r.w, [await collectFeeIx(r.w, r.at)]), "CampaignNotSettled");
-    // The share, the prize and the sponsor are not held by it...
+    expectOk(await send(r.w, [await collectFeeIx(r.w, r.at)]));
     expectOk(await send(r.w, [await shareIx(r.w, r.at, pot0.creator)]));
     expectOk(await send(r.w, [await prizeIx(r.w, r.at, pot0.creator)]));
     expectOk(await send(r.w, [await sponsorPrizeIx(r.w, r.at, r.sponsor.address)]));
-    // ...but the close is, with Brot's fee, the payer's rents and the question marker.
-    expectError(await send(r.w, [await potCloseIx(r.w, r.at, pot0.creator)]), "CampaignNotSettled");
-    const stuck = readPot(r.w, r.at.pot);
-    expect(stuck.status).toBe(P.Status.Settling);
-    expect(stuck.fee_collected).toBe(0);
-    const locked =
-      balance(r.w, r.at.pot) +
-      balance(r.w, r.at.cake) +
-      balance(r.w, r.at.question) +
-      balance(r.w, r.at.vault) +
-      balance(r.w, r.at.tokenVault);
-    console.log("G1: units held in the token vault:", tokenBalance(r.w, r.at.tokenVault), "lamports locked:", locked);
-    // Whoever unblocks it pays a token account's rent, which the wallet takes back by closing the account again.
-    setTokenAccount(r.w.client, ata, r.w.mint, r.b1.address, 0n);
-    expectOk(await send(r.w, [await settleEntryIx(r.w, r.at, winner.baker, winner.answer)]));
-    expectOk(await send(r.w, [await collectFeeIx(r.w, r.at)]));
     expectOk(await send(r.w, [await potCloseIx(r.w, r.at, pot0.creator)]));
-    expect(gone(r.w, r.at.pot)).toBe(true);
+    // Nothing stays held: the pot, its Cake, its marker, its vaults and its token vault are gone, in units and lamports.
+    for (const a of [r.at.pot, r.at.cake, r.at.question, r.at.vault, r.at.tokenVault]) expect(gone(r.w, a)).toBe(true);
+    // The escrow holds the winner's units until its ATA exists again; then anyone releases them.
+    setTokenAccount(r.w.client, ata, r.w.mint, r.b1.address, 0n);
+    expectOk(await send(r.w, [await escrowReleaseIx(r.at.pot, r.b1.address, r.w.mint)]));
+    expect(tokenBalance(r.w, ata)).toBe(owed);
     expect(TOKEN_RENT).toBe(2_039_280n);
   });
 
@@ -135,7 +125,10 @@ describe("red team: griefing", () => {
     expect(reserved.creator_share_settled).toBe(1);
     expect(booksEqualVaultAfter(w, at)).toBe(true);
     // The share is not paid twice: the share is settled, so a second call finds nothing due.
+    // PayoutReserved is idempotent (addendum 14): the repeated call records and emits nothing, the Pot's bytes are the same.
+    const bytes = Buffer.from(w.client.svm.getAccount(at.pot).data).toString("hex");
     expectError(await send(w, [await shareIx(w, at, pot.creator)]), "AlreadySettled");
+    expect(Buffer.from(w.client.svm.getAccount(at.pot).data).toString("hex")).toBe(bytes);
     // The close pays it with the rents to the creator, who is the payer, and every lamport has a payee.
     const wallets = [pot.creator, ...bakers.map((b) => b.address)];
     const accounts = [at.pot, at.cake, at.question, at.vault, await P.feeVaultPda()];

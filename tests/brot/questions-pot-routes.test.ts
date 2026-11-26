@@ -2,8 +2,7 @@
  * Purpose: where a USDC pot's payouts go when a wallet's token account cannot take them (QUESTION-FORMATS-SPEC 1.0.5
  *          section 5.1; Ronaldo, 2026-10-29: "não podemos travar a campanha por conta de uma wallet"; Sprint 29b's
  *          escrow), through the binary in LiteSVM: an ATA frozen or given away takes the wallet's escrow of the pot and
- *          the pot closes to the unit; a closed ATA holds the payout back (`PayoutReserved`, nothing moves) until it can
- *          take it; and the escrow is released to the wallet once its ATA can. Needs the SBF build. Filter:
+ *          the pot closes to the unit; a closed ATA takes the escrow too (Ronaldo, 2026-11-25); and the escrow is released to the wallet once its ATA can. Needs the SBF build. Filter:
  *          `bun test tests/ -t "pot routes"`.
  * Version: 0.1.0
  * Sprint:  50 (the pot's tally, snapshot, payments and close)
@@ -69,26 +68,29 @@ describe("pot routes", () => {
     expect(tokenBalance(r.w, escrow) > 0n).toBe(true);
   });
 
-  test("a closed ATA holds the payout back and changes no book, until it can take it", async () => {
+  test("a closed ATA takes the escrow too: the entry settles, no book waits, and the wallet takes the units when its ATA exists", async () => {
     const r = await ready(true, "finalized");
     const winner = r.entries.find((e) => e.baker === r.b1.address)!;
     const ata = await ataOf(r.b1.address, r.w.mint);
     closeTokenAccount(r.w, ata);
+    const escrow = await escrowPda(r.at.pot, r.b1.address, r.w.mint);
     const before = readPot(r.w, r.at.pot);
-    const held = expectOk(await send(r.w, [await settleEntryIx(r.w, r.at, winner.baker, winner.answer)]));
-    expect(held.events.map((e) => e.name)).toEqual(["PayoutReserved"]);
-    const after = readPot(r.w, r.at.pot);
-    expect([after.entries_settled, after.snapshot.paid_out]).toEqual([
-      before.entries_settled,
-      before.snapshot.paid_out,
-    ]);
-    expect(after.seq).toBe((before.seq as bigint) + 1n);
-    // The wallet opens its account again: the same instruction pays it, once.
-    setTokenAccount(r.w.client, ata, r.w.mint, r.b1.address, 0n);
-    const paid = expectOk(await send(r.w, [await settleEntryIx(r.w, r.at, winner.baker, winner.answer)]));
-    expect(paid.events[0]!.name).toBe("PotEntrySettled");
-    expect(tokenBalance(r.w, ata) > 0n).toBe(true);
+    expectError(await send(r.w, [await settleEntryIx(r.w, r.at, winner.baker, winner.answer)]), "EscrowRequired");
+    expect(readPot(r.w, r.at.pot).entries_settled).toBe(before.entries_settled);
+    const paid = expectOk(await send(r.w, [await settleEntryIx(r.w, r.at, winner.baker, winner.answer, [escrow])]));
+    expect(paid.events.map((e) => e.name)).toEqual(["PotEntrySettled"]);
+    const owed = paid.events[0]!.data.paid as bigint;
+    expect(owed > 0n && tokenBalance(r.w, escrow) === owed).toBe(true);
     expect(readPot(r.w, r.at.pot).entries_settled).toBe(before.entries_settled + 1);
+    for (const e of r.entries.filter((e) => e !== winner)) {
+      expectOk(await send(r.w, [await settleEntryIx(r.w, r.at, e.baker, e.answer)]));
+    }
+    await finish(r);
+    expect(gone(r.w, r.at.pot) && gone(r.w, r.at.tokenVault)).toBe(true);
+    // The wallet opens its account again: the escrow is released into it.
+    setTokenAccount(r.w.client, ata, r.w.mint, r.b1.address, 0n);
+    expectOk(await send(r.w, [await escrowReleaseIx(r.at.pot, r.b1.address, r.w.mint)]));
+    expect(tokenBalance(r.w, ata)).toBe(owed);
   });
 
   test("the creator's frozen ATA does not hold the pot: its share goes to its escrow, a prize with nothing to return needs none", async () => {
