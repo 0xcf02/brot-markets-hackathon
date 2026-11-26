@@ -207,6 +207,7 @@ describe("powers table", () => {
       "pots/opening_new": null,
       "pots/join_race": null,
       "pots/reread_race": null,
+      "pots/opening_clock": null,
       "cakes/book": null,
       "cakes/pot_race": null,
       "cakes/pot_when": null,
