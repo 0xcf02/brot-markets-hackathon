@@ -1,6 +1,6 @@
 /**
  * Purpose: the site's client of the read API's pot routes (`createPotApi`, QUESTION-FORMATS-SPEC 1.0.5 section 9; Sprint 50):
- *          the open and closed lists, one pot, a wallet's rows and one shared win, each parsed by the shared schemas, a list
+ *          the open and closed lists, one pot and one shared win (no call takes a wallet since Sprint 51), each parsed by the shared schemas, a list
  *          dropping the one odd item, an error answer thrown as the API's own. Needs no binary.
  *          Filter: `bun test tests/ -t "the pot routes' client"`.
  * Version: 0.1.0
@@ -59,36 +59,12 @@ const summary = (more: Record<string, unknown> = {}) => ({
   pools: ["1000000000", "0", "2000000000", "0"],
   ...more,
 });
-const row = (more: Record<string, unknown> = {}) => ({
-  pot: ADDR,
-  opening: 1,
-  phase: "closed",
-  cancelled: false,
-  settle_mode: "Split",
-  void_reason: null,
-  winners: [2],
-  house_demo: false,
-  currency: "Sol",
-  answers: [
-    { answer: 2, amount: "2000000000", turbo: "0", joins: 1, paid: "2890000000", turbo_paid: "0", net: "890000000" },
-  ],
-  put_in: "2000000000",
-  received: "2890000000",
-  net: "890000000",
-  settled: true,
-  first_slot: "11",
-  last_slot: "12",
-  names,
-  ...more,
-});
-
 describe("the pot routes' client", () => {
   test("each route is read, an odd list item dropped, and the API's own error thrown", async () => {
     const seen: string[] = [];
     const answers: Record<string, unknown> = {
       "/api/v1/pots": { items: [summary(), { pot: 1 }] },
       [`/api/v1/pots/${ADDR}`]: { ...summary(), as_of_slot: "950", chain_time: "1800000950" },
-      [`/api/v1/wallets/${OTHER}/pot-entries`]: { items: [row(), { nope: true }] },
     };
     const fake = async (url: string) => {
       const path = new URL(url).pathname;
@@ -100,13 +76,15 @@ describe("the pot routes' client", () => {
     const api = createPotApi({ base: "http://api.test/", fetch: fake });
     expect(await api.listPots({ closed: true, limit: 5 })).toHaveLength(1);
     expect((await api.getPot(ADDR, 2)).as_of_slot).toBe("950");
-    expect(await api.getWalletPots(OTHER, { limit: 10 })).toHaveLength(1);
     await expect(api.getPotWin("sig.0.1")).rejects.toMatchObject({ code: "not_found", status: 404 });
     expect(seen).toEqual([
       "/api/v1/pots?closed=true&limit=5",
       `/api/v1/pots/${ADDR}?opening=2`,
-      `/api/v1/wallets/${OTHER}/pot-entries?limit=10`,
       "/api/v1/pot-wins/sig.0.1",
     ]);
+    // Sprint 51 (the privacy review's M2): the client has no call that takes a wallet, and no URL it builds names one.
+    expect(Object.keys(api).sort()).toEqual(["getPot", "getPotWin", "listPots"]);
+    expect(seen.join(" ")).not.toContain(OTHER);
+    expect(seen.join(" ")).not.toContain("wallets");
   });
 });

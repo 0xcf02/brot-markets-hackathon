@@ -8,66 +8,32 @@
  * Version: 0.1.0
  * Sprint:  50 (lane qw)
  */
-import { feedLabel, feedSymbol, formatScaled, formatSol } from "@brot/sdk/read";
+import { earlyLineShown, formatScaled, formatSol } from "@brot/sdk/read";
 import type { PotSummary, PotWalletRow } from "@brot/sdk/schemas";
 
 import { POT_COPY } from "./copy";
 
-type Names = PotSummary["names"];
+import { answerNames } from "./list-names";
 
-/**
- * One bound of a range as a person reads it (price in US dollars at the route's exponent, a Clock value in ms); `null` where
- * it cannot be said: a price bound with no exponent from the route is never scaled by a guess (the Cake has it from birth,
- * but the route sends `null` until a record carries one).
- */
-function boundOf(value: string | null | undefined, names: NonNullable<Names>): string | null {
-  if (value === null || value === undefined) return "?";
-  const big = BigInt(value);
-  if (names.unit === "price") {
-    if (names.exponent === null || names.exponent === undefined) return null;
-    const [whole, fraction = ""] = formatScaled(big, names.exponent).split(".");
-    const trimmed = fraction.replace(/0+$/, "");
-    return `US$${whole}${trimmed ? `.${trimmed}` : ""}`;
-  }
-  return names.unit === "ms" ? `${value} ms` : value;
-}
-
-/** A pot's answers by name, in the question's own order; "Answer n" for any the route could not name. */
-export function answerNames(names: Names | undefined, count: number): string[] {
-  const fallback = (i: number) => `Answer ${i + 1}`;
-  if (!names) return Array.from({ length: count }, (_, i) => fallback(i));
-  return Array.from({ length: count }, (_, i) => {
-    const a = names.answers.find((x) => x.index === i);
-    if (!a || a.kind === "unknown") return fallback(i);
-    if (a.kind === "range") {
-      const [low, high] = [a.low, a.high];
-      const [lo, hi] = [boundOf(low, names), boundOf(high, names)];
-      if (lo === null || hi === null) return fallback(i);
-      if (low === null || low === undefined) return high === null || high === undefined ? fallback(i) : `Below ${hi}`;
-      if (high === null || high === undefined) return `${lo} or more`;
-      return `${lo} to under ${hi}`;
-    }
-    if (a.kind === "none") return "None";
-    if (a.kind === "subject") {
-      const key = a.subject === null || a.subject === undefined ? null : names.subjects[a.subject]?.key;
-      const symbol = key ? feedSymbol(key) : null;
-      return symbol ? feedLabel(symbol).replace(/\/USD$/, "") : fallback(i);
-    }
-    return fallback(i);
-  });
-}
+export { answerNames };
 
 export type PotStateWord = keyof typeof POT_COPY.state;
 
 /** The public state of a listed pot from its phase and the chain's time (A-7: never the device's clock). */
 export function stateOf(
-  p: Pick<PotSummary, "phase" | "void_reason" | "cancelled" | "settle_mode"> & { entries_close_at?: string | null },
+  p: Pick<PotSummary, "phase" | "void_reason" | "cancelled" | "settle_mode"> & {
+    entries_close_at?: string | null;
+    review_ends_at?: string | null;
+  },
   now: bigint,
 ): PotStateWord {
   switch (p.phase) {
     case "open":
       return p.entries_close_at && now >= BigInt(p.entries_close_at) ? "Closed" : "Open";
     case "in_review":
+      // A review nobody acted in is final when it ends (the live page's `finalSince`); the phase stays `in_review` until
+      // `pot_finalize`, so the chain's time decides. Without the route's `review_ends_at` the line stays as it was.
+      return p.review_ends_at && now >= BigInt(p.review_ends_at) ? "Final" : "InReview";
     case "contested":
       return "InReview";
     case "final":
@@ -91,7 +57,41 @@ export type PotListCard = {
   /** Section 14's sentence, or `null`: a demonstration says so; one the indexer cannot tell about says "maybe". */
   demo: string | null;
   usdc: boolean;
+  /** A race whose book closed before the deadline and whose review runs, nothing paid yet (Sprint 51): "decided early". */
+  early: boolean;
 };
+
+/**
+ * A race decided early, by the page's rule (the SDK's `earlyLineShown`): its book closed at or before the deadline (the book's
+ * close when the list serves it, else a result read before the deadline, which only an early book allows), its review running
+ * uncontested (QUESTION-FORMATS-SPEC 1.0.6 section 6.8).
+ */
+export function decidedEarlyOf(
+  p: Pick<
+    PotSummary,
+    | "phase"
+    | "names"
+    | "resolved_at"
+    | "book_closes_at"
+    | "review_ends_at"
+    | "entries_close_at"
+    | "deadline_at"
+    | "void_reason"
+    | "cancelled"
+    | "settle_mode"
+  >,
+  now: bigint,
+): boolean {
+  if (p.names?.format !== "Race" || p.void_reason || p.cancelled) return false;
+  const deadline = BigInt(p.deadline_at);
+  const book = p.book_closes_at && p.book_closes_at !== "0" ? BigInt(p.book_closes_at) : null;
+  const early = book !== null ? book <= deadline : p.resolved_at != null && BigInt(p.resolved_at) < deadline;
+  return earlyLineShown({
+    early,
+    reviewing: stateOf(p, now) === "InReview",
+    contested: p.phase === "contested",
+  });
+}
 
 /**
  * A link to the pot's page. While the pot exists on chain it is the address alone (the chain's page); a closed pot
@@ -128,6 +128,7 @@ export function cardOf(p: PotSummary, now: bigint): PotListCard {
             : null
           : null,
     usdc,
+    early: decidedEarlyOf(p, now),
   };
 }
 
@@ -156,6 +157,8 @@ export function rowCardOf(row: PotWalletRow, now: bigint): PotListCard {
           ? POT_COPY.maybeDemo
           : null,
     usdc,
+    // A wallet's row carries no review end or result time: it never says "decided early" (the pot's own page does).
+    early: false,
   };
 }
 
@@ -163,13 +166,17 @@ export function rowCardOf(row: PotWalletRow, now: bigint): PotListCard {
 export const onWinSurface = (p: { house_demo?: boolean | null }): boolean => p.house_demo === false;
 
 /**
- * A wallet's row: it won when every answer it is on is a winning one (a hedge never scores, §7.6). A pot that settled one-sided
+ * A wallet's row: it won when every answer it is on is a winning one (a hedge never scores, §7.6) and it came out ahead (the
+ * notification's rule: a late entry on the right answer can be paid less than it put in). A pot that settled one-sided
  * (every entry on one answer, so everyone is paid back less the fee) was nobody's win.
  */
 export function walletWon(row: PotWalletRow): boolean {
   const winners = row.winners ?? [];
   return (
     row.settled &&
+    row.net !== null &&
+    row.net !== undefined &&
+    BigInt(row.net) > 0n &&
     row.settle_mode !== "OneSided" &&
     winners.length > 0 &&
     row.answers.length > 0 &&

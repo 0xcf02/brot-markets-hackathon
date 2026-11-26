@@ -35,6 +35,13 @@ export function potNotes(pot: Pot, cake: Cake, open: boolean): string[] {
   if (open && potSitsOnOneAnswer(pot)) notes.push(oneAnswerNote(pot));
   if (cake.format === Format.MultipleChoice && cake.content.orderDesc) notes.push(POT_COPY.fallsMost);
   if (cake.format === Format.Ranges) notes.push(POT_COPY.rangeRule);
+  // Sprint 51: the rule each of the four formats says once (a stamp question counts no price, so no equal-price rule).
+  if (cake.format === Format.Race)
+    notes.push(usedSubjects(cake)[0]?.source === SubjectSource.DbcGraduation ? POT_COPY.stampRule : POT_COPY.raceRule);
+  if (cake.format === Format.When) notes.push(POT_COPY.periodRule);
+  if (cake.format === Format.HowMany && usedSubjects(cake)[0]?.source === SubjectSource.PythPrice)
+    notes.push(POT_COPY.equalRule);
+  if (cake.format === Format.Ranking) notes.push(POT_COPY.rankRule(cake.content.orderDesc));
   if (usedSubjects(cake).some((s) => s.source === SubjectSource.Clock)) notes.push(POT_COPY.paceNote);
   notes.push(POT_COPY.prizeBack);
   return notes;

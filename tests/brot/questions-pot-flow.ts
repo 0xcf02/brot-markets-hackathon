@@ -137,6 +137,7 @@ export async function potVoucherJoinIx(
     rw(loader),
     ro(P.SYSTEM_PROGRAM_ID),
     ...eventSlots(),
+    ...(o.live ?? []).map(ro),
     ...(await tail(w, at.pot, baker.address, usdc)),
     ...held,
   ];

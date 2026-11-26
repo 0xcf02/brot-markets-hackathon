@@ -21,6 +21,22 @@ export const isLevelOnPrice = (cake: Pick<Cake, "format" | "subjects" | "subject
   cake.format === Format.Ranges && usedSubjects(cake)[0]?.source === SubjectSource.PythPrice;
 
 /**
+ * `record_new::plain_allowed`: a plain price record (a baseline or a measure) is refused (`BadInstructionData`) on a race, except a
+ * percent race's baseline, and on every F9 Cake: a touch is the only measure a race has and a crossing the only one F9 has (lane qp's
+ * fix round, C1). A stamp is its own record and is never plain.
+ */
+export function plainRecordRefused(
+  cake: Pick<Cake, "format" | "subjects" | "subjectCount">,
+  what: "baseline" | "measure",
+): boolean {
+  if (cake.format === Format.When) return true;
+  if (cake.format !== Format.Race) return false;
+  const first = usedSubjects(cake)[0];
+  const percent = first?.source === SubjectSource.PythPrice && first.field === 1;
+  return !(what === "baseline" && percent);
+}
+
+/**
  * `cake_record` for pot `pot` whose Cake is `cake`: `subjects` (default every subject in use, in order) at `what`; `proofs`
  * are the price subjects' proofs in subject order (a Clock subject takes none: the Clock sysvar is passed).
  */
@@ -35,6 +51,10 @@ export async function buildPotRecord(a: {
 }): Promise<Instruction> {
   if (a.what === "baseline" && isLevelOnPrice(a.cake))
     throw new RangeError("a ranges question on a price has no baseline: its exponent is written at its opening");
+  if ((a.what === "baseline" || a.what === "measure") && plainRecordRefused(a.cake, a.what))
+    throw new RangeError(
+      "a plain baseline or measure is refused on a question that records touches or a Clock crossing (BadInstructionData)",
+    );
   const used = usedSubjects(a.cake);
   const named = [...(a.subjects ?? used.map((_, i) => i))];
   const proofs = [...(a.proofs ?? [])];

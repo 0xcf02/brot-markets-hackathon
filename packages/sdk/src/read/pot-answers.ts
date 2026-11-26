@@ -5,9 +5,9 @@
  *          answer than subjects; F5's are its ranges, from the bounds the Cake stores, said exactly at a bound: a range
  *          includes its lower bound and excludes its upper one, so "Below US$60", "US$60 to under US$70", "US$90 or more".
  *          `null` when there is no Cake in hand or its format names no answers here: the caller says "Answer 1", never YES or NO.
- * Version: 0.2.0 (Sprint 50: the bound's exponent is the Cake record's, the ranges say their lower bound is included,
- *          `potRangeOf`; 0.1.0)
- * Sprint:  50 (lane qw: the pot's page for F4 and F5)
+ * Version: 0.3.0 (Sprint 51: a race's, F9's, F10's and F11's answers, ./pot-answers-new.ts; 0.2.0, Sprint 50: the bound's
+ *          exponent is the Cake record's, the ranges say their lower bound is included, `potRangeOf`; 0.1.0)
+ * Sprint:  50 (lane qw: the pot's page for F4 and F5); 51
  *
  * [PROP] A price bound is stored in the feed's own integer, at the exponent the Cake's record holds (written at birth from the
  * live price account) and shown in US dollars with the zeros after the point dropped; a Clock bound in milliseconds; any other
@@ -18,6 +18,7 @@ import { Format, SubjectSource } from "../idl/generated/types";
 import { cakeSubjectName } from "./cake-names";
 import { usedSubjects } from "./cake";
 import { formatScaled } from "./format";
+import { newFormatAnswerNames } from "./pot-answers-new";
 
 /** The exponent a price bound is read at when the Cake holds none (the crypto feeds'). */
 export const PRICE_BOUND_EXPONENT = -8;
@@ -62,5 +63,6 @@ export function potAnswerNames(cake: Cake | null | undefined, unknown = "an unli
           : `${text(bounds[i - 1]!)} to under ${text(bounds[i]!)}`,
     );
   }
-  return null;
+  // Sprint 51: a race, when, how many and a ranking name their answers in ./pot-answers-new.ts.
+  return newFormatAnswerNames(cake, unknown);
 }

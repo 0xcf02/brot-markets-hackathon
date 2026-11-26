@@ -123,4 +123,6 @@ export const POT_LISTS = {
   recent: "Answered recently",
   mine: "Your questions with several answers",
   wins: "Your wins in questions with several answers",
+  /** [PROP, Sprint 51's fix round] Past the bounds of one visit (300 open and 500 closed questions) older rows are left out. */
+  older: "Older rows are not shown.",
 } as const;

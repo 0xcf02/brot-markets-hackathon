@@ -12,7 +12,7 @@
  * This build's one pair reads nothing at a join, so a lock account is refused here as the program refuses it; a sprint
  * that reads a counter at a join reopens it.
  */
-import { type Address, type Instruction, type TransactionSigner } from "@solana/kit";
+import { AccountRole, type Address, type Instruction, type TransactionSigner } from "@solana/kit";
 
 import { getPotJoinInstruction, getPotVoucherJoinInstruction } from "../../idl/generated/instructions";
 import { SOL_USD_ACCOUNT } from "../../read/constants";
@@ -36,15 +36,19 @@ export type PotJoinAsk = {
   maxTurboLamports?: bigint;
   /** A guess pot's guess (F7); zero on every other pot. */
   guess?: bigint;
-  /** The accounts the pot's lock reads: none in this build (F4 on prices), and a builder refuses any. */
+  /**
+   * The accounts the pot's lock reads: none for every format but a race on Pyth prices, which passes each subject's sponsored
+   * price account in subject order (Sprint 51: `join_race::split`); the program refuses a join with another count.
+   */
   lockAccounts?: readonly Address[];
   /** A USDC pot's mint (the one its token vault holds). */
   usdc?: Usdc;
 };
 
+/** A race on Pyth prices passes each subject's sponsored price account after the listed slots, read-only, before the token tail. */
+const lockTail = (a: PotJoinAsk) => (a.lockAccounts ?? []).map((address) => ({ address, role: AccountRole.READONLY }));
+
 async function joinSlots(a: PotJoinAsk) {
-  if ((a.lockAccounts ?? []).length > 0)
-    throw new RangeError("this build's program takes no lock account at a join: it would refuse the transaction");
   const potEntry = await potEntryAddress(a.pot, a.baker.address, a.answer);
   return {
     baker: a.baker,
@@ -70,7 +74,7 @@ export async function buildPotJoin(a: PotJoinAsk & { amount: bigint }): Promise<
     guess: a.guess ?? 0n,
   });
   const tail = a.usdc ? await campaignTail(a.usdc, a.pot, [await ataAddress(a.baker.address, a.usdc.mint)]) : [];
-  return withAccounts(ix, tail);
+  return withAccounts(ix, [...lockTail(a), ...tail]);
 }
 
 /**
@@ -90,5 +94,5 @@ export async function buildPotVoucherJoin(a: PotJoinAsk & { nonce: bigint; loade
     guess: a.guess ?? 0n,
   });
   const own = a.usdc ? [await ataAddress(a.baker.address, a.usdc.mint), await heldToken(voucher)] : [];
-  return withAccounts(ix, a.usdc ? await campaignTail(a.usdc, a.pot, own) : []);
+  return withAccounts(ix, [...lockTail(a), ...(a.usdc ? await campaignTail(a.usdc, a.pot, own) : [])]);
 }

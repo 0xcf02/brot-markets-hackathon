@@ -3,9 +3,10 @@
  *          questions and "Answered recently", My entries' own pot rows, and My wins' won ones, each a card linking to the
  *          pot's page, its answers in the question's own order with their money and never sorted. Each shows nothing, and
  *          reads nothing, while no pot format is on (./use-pot-lists.ts); a demonstration, and a pot the indexer cannot tell
- *          about, is never on My wins (`onWinSurface`); a wallet's rows are its own, from its own connection only.
- * Version: 0.1.0
- * Sprint:  50 (lane qw)
+ *          about, is never on My wins (`onWinSurface`); a wallet's rows are its own, from its own connection only, and built in the
+ *          browser with the wallet in no URL (./use-own-pots.ts, ./own-pots.ts).
+ * Version: 0.2.0 (Sprint 51: the wallet's rows without the wallet in a request path; 0.1.0)
+ * Sprint:  50 (lane qw); 51
  */
 "use client";
 
@@ -17,6 +18,7 @@ import type { PotSummary, PotWalletRow } from "@brot/sdk/schemas";
 import { POT_COPY } from "./copy";
 import { moneyText } from "./model";
 import { cardOf, onWinSurface, rowCardOf, walletWon, type PotListCard } from "./list-model";
+import { useOwnPots } from "./use-own-pots";
 import { usePotLists } from "./use-pot-lists";
 
 function Card({ card, children }: { card: PotListCard; children?: React.ReactNode }) {
@@ -33,6 +35,7 @@ function Card({ card, children }: { card: PotListCard; children?: React.ReactNod
           </li>
         ))}
       </ul>
+      {card.early ? <p className="mt-1 text-xs text-muted">{POT_COPY.decidedEarly}</p> : null}
       {card.demo ? <p className="mt-1 text-xs text-muted">{card.demo}</p> : null}
     </>
   );
@@ -62,7 +65,7 @@ const cardsOf = (items: PotSummary[], now: bigint) =>
 
 /** The home's two lists; nothing at all while every pot format is off or the lists are empty. */
 export function PotsHome() {
-  const { lists, shown } = usePotLists("home", null);
+  const { lists, shown } = usePotLists();
   if (!shown || (lists.open.length === 0 && lists.recent.length === 0)) return null;
   return (
     <>
@@ -81,18 +84,19 @@ const resultLine = (row: PotWalletRow) => {
   return row.settled ? POT_COPY.result(text(row.put_in), text(row.received)) : POT_COPY.unsettled;
 };
 
-/** My entries: the connected wallet's own pot rows, and only those. */
+/** My entries: the connected wallet's own pot rows, and only those (built in the browser: ./use-own-pots.ts). */
 export function PotsMine() {
   const { publicKey } = useWallet();
-  const { lists, shown } = usePotLists("mine", publicKey?.toBase58() ?? null);
-  if (!shown || lists.mine.length === 0) return null;
+  const { rows, now, shown, truncated } = useOwnPots(publicKey?.toBase58() ?? null);
+  if (!shown || rows.length === 0) return null;
   return (
     <Section title={POT_COPY.lists.mine}>
-      {lists.mine.map((row) => (
-        <Card key={`${row.pot}:${row.opening}`} card={rowCardOf(row, lists.now)}>
+      {rows.map((row) => (
+        <Card key={`${row.pot}:${row.opening}`} card={rowCardOf(row, now)}>
           <p className="mt-1 text-sm text-muted">{resultLine(row)}</p>
         </Card>
       ))}
+      {truncated ? <p className="text-sm text-muted">{POT_COPY.lists.older}</p> : null}
     </Section>
   );
 }
@@ -100,16 +104,17 @@ export function PotsMine() {
 /** My wins: the wallet's won pots that the indexer says are no demonstration. */
 export function PotsWins() {
   const { publicKey } = useWallet();
-  const { lists, shown } = usePotLists("mine", publicKey?.toBase58() ?? null);
-  const wins = lists.mine.filter((row) => onWinSurface(row) && walletWon(row));
+  const { rows, now, shown, truncated } = useOwnPots(publicKey?.toBase58() ?? null);
+  const wins = rows.filter((row) => onWinSurface(row) && walletWon(row));
   if (!shown || wins.length === 0) return null;
   return (
     <Section title={POT_COPY.lists.wins}>
       {wins.map((row) => (
-        <Card key={`${row.pot}:${row.opening}`} card={rowCardOf(row, lists.now)}>
+        <Card key={`${row.pot}:${row.opening}`} card={rowCardOf(row, now)}>
           <p className="mt-1 text-sm text-muted">{resultLine(row)}</p>
         </Card>
       ))}
+      {truncated ? <p className="text-sm text-muted">{POT_COPY.lists.older}</p> : null}
     </Section>
   );
 }

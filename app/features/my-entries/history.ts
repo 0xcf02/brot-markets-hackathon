@@ -44,9 +44,18 @@ export function namesWallet(event: DecodedEvent, wallet: string): boolean {
   return field !== undefined && (event.data as Record<string, unknown>)[field] === wallet;
 }
 
+/**
+ * The pots' event a wallet's own surfaces read (Sprint 51): a settled entry, which closes the `PotEntry`, so what a wallet put in
+ * and was paid on a closed pot exists only here. Kept apart from `events`: no campaign surface reads a pot's event.
+ */
+export const namesWalletInPot = (event: DecodedEvent, wallet: string): boolean =>
+  event.name === "PotEntrySettled" && event.data.baker === wallet;
+
 export type History = {
   /** This wallet's events, oldest first, each once. */
   events: DecodedEvent[];
+  /** This wallet's settled entries in pots (`namesWalletInPot`), oldest first, each once; absent in an older history. */
+  pots?: DecodedEvent[];
   /** The transactions read so far, each once; and those that could not be read back, tried again on the next read. */
   seen: string[];
   unread: string[];
@@ -114,7 +123,8 @@ export async function readWalletHistory(
   for (let i = 0; i < toRead.length; i += AT_ONCE) {
     const slice = toRead.slice(i, i + AT_ONCE);
     // Only this wallet's own events are kept and classified (the review's M-1, events-in.ts).
-    const batch = await Promise.all(slice.map((sig) => transactionIn(rpc, sig, (e) => namesWallet(e, wallet))));
+    const mine = (e: DecodedEvent) => namesWallet(e, wallet) || namesWalletInPot(e, wallet);
+    const batch = await Promise.all(slice.map((sig) => transactionIn(rpc, sig, mine)));
     batch.forEach((tx, j) => {
       if (tx === null) return void unread.push(slice[j]);
       seen.add(slice[j]);
@@ -122,8 +132,9 @@ export async function readWalletHistory(
       for (const c of tx.usdc) usdc.add(c);
     });
   }
-  const events = uniqueEvents([...prior.events, ...found]).sort(bySlot);
-  return { events, seen: [...seen], unread, before: read.before, usdc: [...usdc] };
+  const pots = uniqueEvents([...(prior.pots ?? []), ...found.filter((e) => namesWalletInPot(e, wallet))]).sort(bySlot);
+  const events = uniqueEvents([...prior.events, ...found.filter((e) => !namesWalletInPot(e, wallet))]).sort(bySlot);
+  return { events, pots, seen: [...seen], unread, before: read.before, usdc: [...usdc] };
 }
 
 type Settled = Extract<DecodedEvent, { name: "EntrySettled" }>;

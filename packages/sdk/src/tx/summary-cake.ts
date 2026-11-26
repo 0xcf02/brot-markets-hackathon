@@ -14,6 +14,7 @@
 import { AccountRole, getAddressEncoder, type Address } from "@solana/kit";
 
 import { BrotMarketsInstruction as B } from "../idl/generated/programs";
+import type { Cake } from "../idl/generated/accounts";
 import { ReaderKind } from "../idl/generated/types";
 import type { Campaign } from "../read/accounts";
 import type { Cluster } from "../read/clusters";
@@ -34,6 +35,8 @@ type Ctx = {
   cakeOpenedNext?: ReadonlySet<string>;
   /** Sprint 49: the pots the screen read; a pot's Cake is told from the bytes now, so this only widens what is trusted elsewhere. */
   pots?: ReadonlyMap<string, unknown>;
+  /** The Cake at each seat the screen read: a pot's, so a plain record is refused on a question that records touches (Sprint 51). */
+  cakes?: ReadonlyMap<string, Cake>;
 };
 
 /** The Cake's rent at the runtime's default rate, (2,048 + 128) × 6,960 lamports: 15,144,960. */
@@ -56,7 +59,6 @@ export function cakeOwnerKind(a: Slots): "pot" | "campaign" | null {
   return a.cake.address === seatOf(SEEDS_QUESTIONS.cake, a.owner.address) ? "campaign" : null;
 }
 const WRONG_SEAT = "the Cake is neither the pot's (`pot_cake`) nor the campaign's (`cake`) of the owner it names";
-const bitsOf = (mask: number) => Array.from({ length: 16 }, (_, i) => i).filter((i) => ((mask >>> i) & 1) === 1);
 
 /** Why the accounts after a Cake instruction's own, or its argument bytes, are not what it takes; `undefined` for others. */
 export function cakeExtras(type: B, d: Record<string, any>, a: Slots, extra: readonly Meta[], ctx: Ctx) {
@@ -71,7 +73,12 @@ export function cakeExtras(type: B, d: Record<string, any>, a: Slots, extra: rea
       const owner = cakeOwnerKind(a);
       return owner === null
         ? WRONG_SEAT
-        : recordExtras(d as { what: number; subjects: number; at: bigint }, owner, extra);
+        : recordExtras(
+            d as { what: number; subjects: number; at: bigint },
+            owner,
+            extra,
+            ctx.cakes?.get(a.cake.address),
+          );
     }
     case B.CakeResolve:
       if (cakeOwnerKind(a) === null) return WRONG_SEAT;

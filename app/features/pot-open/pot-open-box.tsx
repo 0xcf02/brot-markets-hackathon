@@ -1,7 +1,7 @@
 /**
  * Purpose: the pot's creation box on /open (QUESTION-FORMATS-SPEC 1.0.5 sections 3.4, 6.4, 6.5, 7.1 and 14; Sprint 50): any
  *          wallet opens a question with three to eight answers ("which rises most", "which falls most") or in ranges, paid at
- *          a tier in SOL, through `preparePotOpening`. It offers only the shapes whose format is on and whose source is public
+ *          a tier in SOL, or in USDC while the config's USDC switch is on (./pot-money.tsx), through `preparePotOpening`. It offers only the shapes whose format is on and whose source is public
  *          for the wallet (./plan.ts), and says the question's end and when entries really close, what it locks in rent and
  *          that it comes back, that the opening prize goes back to whoever paid it when nobody is right, the time weight's
  *          sentence and, for "falls most", the smallest change. **Nothing of it is on the page, and it reads nothing, while no
@@ -23,6 +23,7 @@ import { POT_COPY } from "../pot/copy";
 import { POT_FAILED, saidText } from "../pot/copy-open";
 import type { PotShape } from "../pot/gate";
 import { closesOf, isEditing } from "./plan";
+import { PotMoney } from "./pot-money";
 import { priceChoices, type PotDraft } from "./question";
 import { usePotOpen } from "./use-pot-open";
 
@@ -149,6 +150,7 @@ export function PotOpenBox() {
         <>
           <div inert={flow.step === "preparing" || flow.step === "sending"} className="grid gap-3">
             <Fields draft={draft} set={box.setDraft} offered={plan.offered} />
+            <PotMoney config={config} draft={draft} set={box.setDraft} />
             <div className="grid gap-1 text-sm text-muted" data-testid="pot-open-preview">
               {closes ? <p>{closes.ends}</p> : null}
               {closes ? <p>{closes.closes}</p> : null}

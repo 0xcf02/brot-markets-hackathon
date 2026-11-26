@@ -27,7 +27,31 @@ export const POT_COPY = {
       ? "Multiple choice"
       : format === Format.Ranges || format === "Ranges"
         ? "Ranges"
-        : "A question with several answers",
+        : format === Format.Race || format === "Race"
+          ? // Section 14's name of F8, the one public word for it (never "race").
+            "Which gets there first"
+          : format === Format.When || format === "When"
+            ? "When"
+            : format === Format.HowMany || format === "HowMany"
+              ? "How many"
+              : format === Format.Ranking || format === "Ranking"
+                ? "Ranking"
+                : "A question with several answers",
+  /** [PROP, Sprint 51] A race decided early: its touch book closed before the deadline and the review runs; nothing is paid yet. */
+  decidedEarly: "Decided early, paying after the review. It can be confirmed or contested before it is final.",
+  /** [PROP, Sprint 51's fix round] A contested result: not final until the contest is decided. */
+  contested: "The result is contested. It is not final until the contest is decided.",
+  /** [PROP, Sprint 51] The rules the four formats' pages say once, under the answers. */
+  raceRule: "The first to reach its target at a whole minute wins; the same minute is a tie.",
+  /** A race on a house curve reaches no target at a minute: its stamp is the curve's own second. */
+  stampRule: "The first to graduate wins; graduating in the same second is a tie.",
+  /** [PROP, Sprint 51's fix round] What the program does: its boundaries are instants to the second. */
+  periodRule: "A period starts at its first instant and ends just before the next one's.",
+  equalRule: "A price that ends equal does not count.",
+  rankRule: (lowestFirst: boolean) =>
+    lowestFirst
+      ? "Each answer lists the three from the lowest change to the highest."
+      : "Each answer lists the three from the highest change to the lowest.",
   /** Section 14: "Join <answer>" ("Join SOL"). */
   join: (answer: string) => SITE_WORDS.join.en.replace("<answer>", answer),
   /** Section 14: the tied answers. */

@@ -8,6 +8,7 @@
 import { cakeSubjectName, FORMAT_TEMPLATES, Format, formatUtc, usedSubjects, type Cake } from "@brot/sdk/read";
 
 import { POT_COPY } from "./copy";
+import { factsOfCake, newQuestionLine } from "./question-new";
 
 /** "a, b or c". */
 const listed = (names: readonly string[]) =>
@@ -15,6 +16,9 @@ const listed = (names: readonly string[]) =>
 
 /** The question's sentence, from the catalogue's template for its format (section 6.0); its "?" stays. */
 export function questionOf(cake: Cake, names: readonly string[]): string {
+  // Sprint 51: a race, when, how many and a ranking are told by ./question-new.ts.
+  const fresh = factsOfCake(cake, names);
+  if (fresh) return newQuestionLine(fresh);
   const date = formatUtc(cake.content.deadlineAt);
   if (cake.format === Format.MultipleChoice) {
     const verb = cake.content.orderDesc ? "falls" : "rises";

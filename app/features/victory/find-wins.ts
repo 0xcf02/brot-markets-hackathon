@@ -11,7 +11,6 @@
  * Version: 0.2.0 (a look says whether it was whole; 0.1.0, the first search)
  * Sprint:  outside the roadmap (the Victory Screen, Brioche card #100)
  */
-import { address } from "@solana/kit";
 import type { SolanaRpc } from "@brot/sdk/read";
 import type { ClosedCampaign } from "@brot/sdk/schemas";
 
@@ -20,6 +19,7 @@ import { eventsIn } from "@/features/my-entries/events-in";
 import { isWin, type Win } from "./model";
 import { readEntryWin } from "./read";
 import { wasSeen } from "./seen";
+import { listSignatures, type SignaturesOnce } from "./signatures";
 
 const PAGE = 20;
 const AT_ONCE = 4;
@@ -52,8 +52,12 @@ const keepQuiet = (wallet: string, quiet: Set<string>) => {
  * The campaigns whose settlement paid `wallet` something, newest first, from its newest transactions, and how many of
  * those transactions could not be read now.
  */
-export async function paidCampaigns(rpc: SolanaRpc, wallet: string): Promise<Paid> {
-  const listed = await rpc.getSignaturesForAddress(address(wallet), { limit: PAGE, commitment: "confirmed" }).send();
+export async function paidCampaigns(
+  rpc: SolanaRpc,
+  wallet: string,
+  signatures: SignaturesOnce = () => listSignatures(rpc, wallet),
+): Promise<Paid> {
+  const listed = await signatures();
   const quiet = quietOf(wallet);
   const unread = listed.filter((s) => s.err === null && !quiet.has(s.signature)).map((s) => s.signature as string);
   const paid: string[] = [];
@@ -92,8 +96,13 @@ export function settledIn(win: Win, item: ClosedCampaign): boolean {
  * the look was whole: `complete` is false when a read was refused (the RPC's rate limit) or a paid campaign is not in
  * the read API yet, so the caller looks again soon instead of at its next round.
  */
-export async function findWins(rpc: SolanaRpc, wallet: string, lookup: Lookup): Promise<Look> {
-  const paid = await paidCampaigns(rpc, wallet);
+export async function findWins(
+  rpc: SolanaRpc,
+  wallet: string,
+  lookup: Lookup,
+  signatures?: SignaturesOnce,
+): Promise<Look> {
+  const paid = await paidCampaigns(rpc, wallet, signatures);
   const wins: FoundWin[] = [];
   let complete = paid.missed === 0;
   for (const campaign of paid.campaigns) {

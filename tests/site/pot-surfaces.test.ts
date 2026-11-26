@@ -180,8 +180,14 @@ describe("the pot's surfaces, rendered", () => {
     const src = (file: string) => readFileSync(site(`features/${file}`), "utf8");
     expect(src("pot-open/use-pot-open.ts")).toContain("openPlan(config, wallet, draft.shape, flow.step)");
     expect(src("pot-open/use-pot-open.ts")).toContain("reader.set(reading)");
-    expect(src("pot/use-pot-lists.ts")).toContain("listedOf(config, open, wallet)");
+    expect(src("pot/use-pot-lists.ts")).toContain("listedOf(config, open, null)");
     expect(src("pot/use-pot-lists.ts")).toContain("reader.set(reading)");
+    // Sprint 51: the wallet's own rows read nothing while no pot format is on or no wallet is connected, and are filtered the same way.
+    expect(src("pot/use-own-pots.ts")).toContain("potReading(config) && wallet !== null");
+    expect(src("pot/use-own-pots.ts")).toContain("listedOf(config, got.rows, wallet)");
+    expect(src("pot/use-own-pots.ts")).toContain("if (!reading) return;");
+    // The closed page reads nothing before the config and is hidden by the page's own gate.
+    expect(src("pot/closed-load.ts")).toContain("potItemShown(config, answer.names, wallet)");
     expect(src("pot/use-pot.ts")).toContain("potReading(config)");
     expect(src("pot/use-pot.ts")).toContain("reader.set(reading)");
     expect(src("pot/load.ts")).toContain("potVisible(config, { format: cake.format, sources }, wallet)");

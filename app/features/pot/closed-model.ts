@@ -15,6 +15,7 @@ import type { PotAnswer } from "@brot/sdk/schemas";
 import { POT_COPY } from "./copy";
 import { answerNames, stateOf, type PotStateWord } from "./list-model";
 import { moneyText } from "./model-parts";
+import { factsOfRoute, newQuestionLine } from "./question-new";
 
 /** "a, b or c". */
 const listed = (names: readonly string[]) =>
@@ -49,9 +50,12 @@ export type ClosedPotModel = {
 };
 
 /** The question's sentence from the route's names: the live page's own templates, a route that names too little gives the kind. */
-export function closedQuestion(p: PotAnswer, names: readonly string[]): string {
+export function closedQuestion(p: Pick<PotAnswer, "names" | "view">, names: readonly string[]): string {
   const n = p.names;
   if (!n) return POT_COPY.kindOf(undefined);
+  // Sprint 51: a race, when, how many and a ranking are told by ./question-new.ts.
+  const fresh = factsOfRoute(p, names);
+  if (fresh) return newQuestionLine(fresh);
   const date = formatUtc(BigInt(n.deadline_at));
   if (n.format === "MultipleChoice")
     return `Which ${n.order_desc ? "falls" : "rises"} most by ${date}: ${listed(names)}?`;
@@ -66,6 +70,19 @@ export function closedQuestion(p: PotAnswer, names: readonly string[]): string {
       .replace("{ranges}", listed(names));
   }
   return POT_COPY.kindOf(n.format);
+}
+
+/**
+ * Whether the question is measured from its opening's baseline (the live page's `measuredOf`): "rises most" and "falls most", how many and a
+ * ranking on prices, and a race on percent targets; a level question (ranges, an absolute race, when) measures no period.
+ */
+function fromBaseline(p: Pick<PotAnswer, "names">): boolean {
+  const n = p.names;
+  const first = n?.subjects[0];
+  if (!n) return false;
+  if (n.format === "MultipleChoice") return true;
+  if (n.format === "HowMany" || n.format === "Ranking") return first?.source === "PythPrice";
+  return n.format === "Race" && first?.source === "PythPrice" && first.field === 1;
 }
 
 const signed = (bps: bigint) => `${bps > 0n ? "+" : ""}${formatBps(bps)}`;
@@ -127,15 +144,21 @@ export function closedPotModel(p: PotAnswer, now: bigint): ClosedPotModel {
     usdc,
     standing: POT_COPY.standingClosed(moneyText(total, usdc), money.length, money.filter((m) => m > 0n).length, usdc),
     endsLine: `${POT_COPY.endsLabelPast}: ${formatUtc(BigInt(p.deadline_at))}`,
-    measuredLine:
-      format === "MultipleChoice"
-        ? POT_COPY.measured(formatUtc(BigInt(p.opens_at)), formatUtc(BigInt(p.deadline_at)).slice(0, 10))
-        : null,
+    measuredLine: fromBaseline(p)
+      ? POT_COPY.measured(formatUtc(BigInt(p.opens_at)), formatUtc(BigInt(p.deadline_at)).slice(0, 10))
+      : null,
     closedLine: p.closed_at ? POT_COPY.closedOn(formatUtc(BigInt(p.closed_at))) : null,
     paidLine: paid === null || voided ? null : POT_COPY.paidOut(`${moneyText(paid, usdc)} ${unitName}`),
     notes: [
       ...(format === "MultipleChoice" && p.names?.order_desc ? [POT_COPY.fallsMost] : []),
       ...(format === "Ranges" ? [POT_COPY.rangeRule] : []),
+      // The four formats' rules, as the live page says them (./notes.ts): the ranking's own direction too.
+      ...(format === "Race"
+        ? [p.names?.subjects[0]?.source === "DbcGraduation" ? POT_COPY.stampRule : POT_COPY.raceRule]
+        : []),
+      ...(format === "When" ? [POT_COPY.periodRule] : []),
+      ...(format === "HowMany" && p.names?.subjects[0]?.source === "PythPrice" ? [POT_COPY.equalRule] : []),
+      ...(format === "Ranking" ? [POT_COPY.rankRule(p.names?.order_desc === true)] : []),
       ...(p.names?.subjects.some((s) => s.source === "Clock") ? [POT_COPY.paceNote] : []),
     ],
     demo:

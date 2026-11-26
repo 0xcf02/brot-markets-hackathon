@@ -16,8 +16,15 @@ import { Format, storedFormats, SubjectSource, type GlobalConfig } from "@brot/s
 
 import { SITE_CLUSTER } from "@/lib/config";
 
-/** The pot formats this build offers a page for (F4 and F5; the rest come with later sprints). */
-export const POT_FORMATS: readonly Format[] = [Format.MultipleChoice, Format.Ranges];
+/** The pot formats this build offers a page for (F4 and F5, and Sprint 51's race, when, how many and ranking; the rest come later). */
+export const POT_FORMATS: readonly Format[] = [
+  Format.MultipleChoice,
+  Format.Ranges,
+  Format.Race,
+  Format.When,
+  Format.HowMany,
+  Format.Ranking,
+];
 
 type Cluster = typeof SITE_CLUSTER;
 

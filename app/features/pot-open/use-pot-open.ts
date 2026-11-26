@@ -8,15 +8,14 @@
  *          prepared, the very message the wallet signs (Sprint 48's high). A refusal or a failure leaves the form editable (the
  *          way back). "Sign in wallet" hands those bytes over and watches them. A failure shows the page's own short line by
  *          what is known of it, never the preparation's text, which names the signer, the pot and its accounts (L1).
- * Version: 0.3.0 (Sprint 50's fix round: the offered shapes, the way back, a late read never lands, the refusals' words,
- *          the failure after the wallet; 0.2.0, F5's world)
- * Sprint:  50 (lane qw)
+ * Version: 0.4.0 (Sprint 51: SOL or USDC, USDC while the config's switch is on; 0.3.0, Sprint 50's fix round: the offered
+ *          shapes, the way back, a late read never lands, the refusals' words, the failure after the wallet; 0.2.0, F5's world)
+ * Sprint:  50 (lane qw); 51
  */
 import { useEffect, useState } from "react";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { address, createNoopSigner } from "@solana/kit";
 import {
-  Currency,
   feedsOf,
   fetchRaw,
   readChainTime,
@@ -34,7 +33,7 @@ import { loadConfig } from "../pot/load";
 import { potReader } from "../pot/poll";
 import { lastValidOf, walletTransaction, watchSignature } from "../pot/send";
 import { isEditing, openPlan, boundsRead } from "./plan";
-import { askOf, FIRST_DRAFT, type PotDraft, type PotWorld } from "./question";
+import { askOf, FIRST_DRAFT, openCurrency, type PotDraft, type PotWorld } from "./question";
 import { failureOf } from "../pot/join-flow";
 
 export type ReadyOpening = Extract<PreparedPotOpening, { ok: true }>;
@@ -126,7 +125,7 @@ export function usePotOpen() {
         ask: question.ask,
         path: "paid",
         tier: effective.tier,
-        currency: Currency.Sol,
+        currency: openCurrency(config, effective),
         deploySlot: BUILT_FOR,
       });
       if (prepared.ok) {

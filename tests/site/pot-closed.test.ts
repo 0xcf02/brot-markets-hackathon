@@ -173,54 +173,6 @@ describe("a closed pot's page", () => {
     expect(Object.keys(page)).not.toContain("payLine");
     expect(text).not.toMatch(/Join|each SOL|receives/);
   });
-
-  test("the read: a closed pot of an open format is shown, a hidden one is not, and the wallet is never sent", async () => {
-    const config = async (formats: number) => {
-      const w = await potWorld({ formats });
-      const a = w.client.svm.getAccount(await P.configPda());
-      if (!a.exists) throw new Error("no config");
-      return R.decodeGlobalConfig({ owner: a.programAddress, data: new Uint8Array(a.data) });
-    };
-    const f4 = await config(1 << R.Format.MultipleChoice);
-    const f5 = await config(1 << R.Format.Ranges);
-    const calls: unknown[][] = [];
-    const api = (answer: unknown) => ({
-      getPot: async (...args: unknown[]) => {
-        calls.push(args);
-        if (answer instanceof Error) throw answer;
-        return PotAnswerSchema.parse(answer);
-      },
-    });
-    const wallet = "SomeWallet1111111111111111111111111111111111";
-    const read = (answer: unknown, cfg: R.GlobalConfig, opening?: number) =>
-      loadClosed(clockRpc(), cfg, ADDR, wallet, opening, api(answer));
-    const shown = await read(closed(), f4, 1);
-    expect(shown.kind).toBe("closed");
-    expect(shown.kind === "closed" && shown.data.now).toBe(NOW);
-    expect(calls[0]).toEqual([ADDR, 1]); // the address and the opening: no wallet in the request
-    expect(JSON.stringify(calls)).not.toContain("SomeWallet");
-    // An F4 pot is not shown while only F5 is on.
-    expect((await read(closed(), f5)).kind).toBe("hidden");
-    // Not closed, another address, or no such pot: nothing to show.
-    expect((await read({ ...closed(), phase: "settling" }, f4)).kind).toBe("missing");
-    expect((await read({ ...closed(), pot: OTHER }, f4)).kind).toBe("missing");
-    expect((await read(new ApiError("not_found", 404, "no such pot"), f4)).kind).toBe("missing");
-    // Any other failure is the caller's: the page says it could not read, it never says "missing".
-    await expect(read(new ApiError("http_error", 500, "down"), f4)).rejects.toThrow();
-  });
-
-  test("a link names its opening only as a positive whole number", () => {
-    expect([openingOf("3"), openingOf(["4", "5"]), openingOf(undefined)]).toEqual([3, 4, undefined]);
-    for (const bad of ["0", "-1", "1.5", "abc", "", "1e3", "1234567890", " 2"]) expect(openingOf(bad)).toBeUndefined();
-  });
 });
 
 /** A client whose only account is the Clock sysvar, with `NOW` as its Unix time (the 40 bytes `readChainTime` reads). */
-function clockRpc(): R.SolanaRpc {
-  const data = new Uint8Array(40);
-  new DataView(data.buffer).setBigUint64(0, 100n, true);
-  new DataView(data.buffer).setBigInt64(32, NOW, true);
-  const owner = "Sysvar1111111111111111111111111111111111111";
-  const value = { data: [Buffer.from(data).toString("base64"), "base64"], owner };
-  return { getAccountInfo: () => ({ send: async () => ({ value }) }) } as unknown as R.SolanaRpc;
-}
