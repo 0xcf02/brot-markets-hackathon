@@ -191,12 +191,6 @@ describe("powers table", () => {
       "pots/settle_route": null,
       "pots/tally_join": null,
       "pots/tally_sums": null,
-      "pots/entry_bounds": null,
-      "pots/entry_turbo_bounds": null,
-      "pots/pot_cap": null,
-      "pots/shape_stamps": null,
-      "cakes/record_stamp": null,
-      "cakes/pot_stamp": null,
       "pots/shape": null,
       // Sprint 50's fix round and question 68: the payment bounds, and the stamp question's shape, record and verdict.
       "pots/entry_bounds": null,
