@@ -136,7 +136,13 @@ export function hermesByHex(priceAt: (feed: string, minute: bigint) => bigint | 
         const price = priceAt(f, at);
         if (price === null) return [];
         const parsed = { feedId: Uint8Array.from(Buffer.from(f, "hex")), price, conf: 1n, exponent: -8 };
-        return [{ message: new Uint8Array(), proof: [], parsed: { ...parsed, publishTime: at + delay, prevPublishTime: at - 1n } }];
+        return [
+          {
+            message: new Uint8Array(),
+            proof: [],
+            parsed: { ...parsed, publishTime: at + delay, prevPublishTime: at - 1n },
+          },
+        ];
       });
       return { vaa: new Uint8Array(), updates };
     },

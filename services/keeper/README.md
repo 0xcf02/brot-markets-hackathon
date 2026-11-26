@@ -278,3 +278,26 @@ Question 68: from the deadline the keeper records each DBC curve's stamp (`cake_
 decided when every stamp is made or the price grace is over. RPC cost counted by tests: nothing with no pot format on and no pot
 known; with a format on and no pot, 24 `getProgramAccounts` a day (the default grace) or 96 (the 3,600 s floor); one held pot, nothing
 between its rechecks.
+
+## A race, when, how many and a ranking (Sprint 51, lane qs)
+
+QUESTION-FORMATS-SPEC 1.0.5 sections 3.4 and 6.8 to 6.11. Held to lane qp's program (`record_touch.rs`, `book.rs`, `pot_race.rs`,
+`pot_when.rs`); the instructions are the SDK's builders (`buildCakeRecord` `"touch"` with `at`, `"crossing"` with no account).
+
+- **A race's touches** (`src/race-rules.ts`, `src/race-duty.ts`; runs in the Cake duties' run): the keeper scans the whole minutes of a
+  race in order from its opening, ONE request to Pyth's service per minute for the subjects that still want it, at most 30 minutes a
+  Cake a run, a frontier in memory. The first minute whose first update is at or past a target (a percent target by
+  cross-multiplication with the recorded baseline) is posted and recorded, one subject a transaction, ties all; the scan stops at it
+  (a later minute is `TouchNotEarlier`, never sent). A restart rescans from the opening: that finds a touch the book lacked and
+  replaces a later one. A race's records are a percent target's baseline only; the Cake is decidable at its book's close.
+  It needs the Pyth service key (`KEEPER_HERMES_API_KEY_FILE`, the same as kind 19's) and a service that still holds the minutes since
+  the opening. It reads nothing from the RPC (counted by `race-reads.test.ts`). Alerts `race_scan_behind` (`lagging`: more than
+  30 minutes behind with no touch known; `closing`: the book closes within half its hold, 3 hours at most, with more than a run's work
+  unscanned; `touch_unrecorded`: three failed tries), runbook `race-scan-behind.md`.
+- **F9's crossing** (`src/crossing-rules.ts`, `src/crossing-duty.ts`; planned by the Cake runner after its duties): kind 9's timing
+  duty (Sprint 46) on a stand-in subject; armed five minutes ahead, one Clock read for every duty due, `cake_record` `what` 4 in the
+  first slot at or past N (or inside epoch N). Nothing is read or armed for a crossing recorded, lapsed or a pot of another format.
+  A window that lapsed with its target reached and no record is `crossing_missed` (runbook `crossing-missed.md`).
+- **F10 and F11** ride the records of Sprints 47 and 50 (ten price subjects: baselines at the opening, measures at the deadline). The
+  house demonstrations on curves (87, 91, 95) are stamped from the deadline by the stamp duty; 87's book then closes at the deadline
+  plus an hour.

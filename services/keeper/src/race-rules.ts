@@ -98,7 +98,8 @@ export function scanSpan(
   settle: bigint,
   done: bigint | null,
 ): { from: bigint; to: bigint } | null {
-  if (!isRace(cake) || !bookOpen(cake, now) || !targetsKnown(cake)) return null;
+  // A race on curves (question 87) has no minute to scan: its subjects are stamped, not priced (cake-stamp-duty.ts).
+  if (!isRace(cake) || priceSubjects(cake).length === 0 || !bookOpen(cake, now) || !targetsKnown(cake)) return null;
   const first = done === null ? minuteOf(cake.content.opensAt) : done + MINUTE;
   const settled = minuteOf(now - settle);
   const to = [settled, minuteOf(decisiveMinute(cake)), minuteOf(cake.content.deadlineAt)].reduce((a, b) =>

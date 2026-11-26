@@ -95,6 +95,13 @@ describe("the minutes to scan", () => {
     expect(minutesBehind(c, OPEN + 6_000n, SETTLE, OPEN + 300n)).toBe(0);
   });
 
+  test("none on a race of curves: its subjects are stamped, not priced, so no scan is behind", () => {
+    const curves = race();
+    for (const s of curves.subjects) (s as { source: number }).source = SubjectSource.DbcGraduation;
+    expect(scanSpan(curves, OPEN + 600n, SETTLE, null)).toBeNull();
+    expect(minutesBehind(curves, OPEN + 600n, SETTLE, null)).toBe(0);
+  });
+
   test("none while the book is closed, a percent baseline is missing, or the Cake is not a race", () => {
     expect(scanSpan(race({ bookClosesAt: OPEN + 500n }), OPEN + 500n, SETTLE, null)).toBeNull();
     expect(bookOpen(race({ bookClosesAt: OPEN + 500n }), OPEN + 499n)).toBe(true);
