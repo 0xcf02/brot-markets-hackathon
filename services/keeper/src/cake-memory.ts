@@ -14,6 +14,7 @@
 import type { Address } from "@solana/kit";
 
 import type { AccumulatorUpdate } from "./pyth-hermes";
+import type { RaceScans } from "./race-state";
 
 export const RETRY_FIRST_MS = 60_000;
 export const RETRY_MAX_MS = 30 * 60_000;
@@ -43,8 +44,10 @@ export type CakeMemory = {
   updates: Map<string, AccumulatorUpdate>;
   /** The account posted for a `feed:at` proof. */
   proofs: Map<string, Address>;
-  /** Sprint 51: a race's scan frontier, the last whole minute scanned with no touch found, by `race:<cake>` (race-duty.ts). */
-  frontier: Map<string, bigint>;
+  /** Sprint 51: each race's scan, by the Cake's address: frontier, holes, what is stuck or pending (race-state.ts). */
+  race: RaceScans;
+  /** Sprint 51: called after a run that changed a race's frontier or holes; writes them where `KEEPER_RACE_STATE` says. */
+  persistRace: (() => void) | null;
   /** Whether the hourly scan may run at `nowMs`; `scanned` sets the next, later after a failure. */
   mayScan(nowMs: number): boolean;
   scanned(nowMs: number, ok: boolean): void;
@@ -52,7 +55,8 @@ export type CakeMemory = {
   scannedOnce: boolean;
 };
 
-export function createCakeMemory(): CakeMemory {
+/** `race`: the scans a state file held (race-state.ts), so a restart goes on from them. */
+export function createCakeMemory(race?: RaceScans): CakeMemory {
   const tries = new Map<string, Tries>();
   const pools = new Map<string, bigint>();
   const alerted = new Set<string>();
@@ -79,7 +83,8 @@ export function createCakeMemory(): CakeMemory {
     },
     updates: new Map(),
     proofs: new Map(),
-    frontier: new Map(),
+    race: race ?? new Map(),
+    persistRace: null,
     mayScan: (nowMs) => nowMs >= scanAt,
     scanned(nowMs, ok) {
       scanFailures = ok ? 0 : scanFailures + 1;

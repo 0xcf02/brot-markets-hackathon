@@ -37,6 +37,8 @@ export type RaceOver = Partial<{
   state: CakeState;
   /** The reserve's stale-baseline mask (bit `2 * subject` a baseline recorded stale). */
   stale: number;
+  /** A race on DBC curves (question 87): the subjects are curves `KEY(24 + i)`, stamped rather than priced. */
+  curves: boolean;
 }>;
 
 export function race(o: RaceOver = {}): Cake {
@@ -64,11 +66,11 @@ export function race(o: RaceOver = {}): Cake {
     format: Format.Race,
     subjectCount: n,
     subjects: targets.map((_, i) => ({
-      source: SubjectSource.PythPrice,
+      source: o.curves ? SubjectSource.DbcGraduation : SubjectSource.PythPrice,
       field: o.fields?.[i] ?? 0,
       group: 0,
       direction: o.directions?.[i] ?? Direction.Above,
-      account: "11111111111111111111111111111111",
+      account: o.curves ? KEY(24 + i) : "11111111111111111111111111111111",
       feedId: feedId(i + 1),
     })),
     recorded,
@@ -124,6 +126,36 @@ export function hermesOf(
 }
 
 /**
+ * A fake Pyth service that answers like the real one when feeds sit in different Pythnet slots: ONE BLOB PER FEED
+ * (`updatesAt`), `updateAt` giving only the first (red team H1). `omit(feed, minute)` drops a feed from the answer
+ * altogether, also when it is asked for alone.
+ */
+export function hermesBlobs(
+  priceAt: (feed: number, minute: bigint) => bigint | null,
+  omit: (feed: number, minute: bigint) => boolean = () => false,
+) {
+  const asked: { minute: bigint; feeds: number[] }[] = [];
+  const blob = (feed: number, at: bigint) => {
+    const price = priceAt(feed, at);
+    if (price === null || omit(feed, at)) return null;
+    const parsed = { feedId: feedId(feed), price, conf: 1n, exponent: -8, publishTime: at + 1n, prevPublishTime: at - 1n };
+    return { vaa: new Uint8Array([feed]), updates: [{ message: new Uint8Array(), proof: [], parsed }] };
+  };
+  const client: HermesClient = {
+    async updatesAt(feeds, at) {
+      const numbers = feeds.map((f) => Number(`0x${f.slice(0, 2)}`));
+      asked.push({ minute: at, feeds: numbers });
+      return numbers.flatMap((n) => blob(n, at) ?? []);
+    },
+    async updateAt(feeds, at) {
+      const [first] = await client.updatesAt!(feeds, at);
+      return first ?? { vaa: new Uint8Array(), updates: [] };
+    },
+  };
+  return { client, asked };
+}
+
+/**
  * A fake Pyth service for the REAL feeds, by their hex id (the LiteSVM tests': BTC, SOL, ETH): the first update at or after
  * the minute, `priceAt(feed, minute)` null for none, published `delay` seconds after it, in exponent −8.
  */
@@ -155,13 +187,14 @@ export async function taskOf(
   cake: Cake,
   now: bigint,
   hermes: HermesClient | null,
-  extra: { recordable?: Set<string> | null } = {},
+  extra: { recordable?: Set<string> | null; refuse?: Uint8Array[]; code?: bigint } = {},
 ) {
   const owner = KEY(21);
   const cakeAt = await potCakeAddress(owner);
-  const fake = fakeLanding();
+  const fake = fakeLanding(extra.refuse ?? [], undefined, undefined, extra.code);
   const memory = createCakeMemory();
   const alerts: string[] = [];
+  const details: Record<string, string | number>[] = [];
   const logs: Record<string, unknown>[] = [];
   const report = { cakes: 0, recorded: 0, resolved: 0, poolsUpdated: 0, failed: 0 };
   const posted: { at: bigint; feeds: string[] }[] = [];
@@ -180,7 +213,11 @@ export async function taskOf(
   const task = {
     ...{ deps, landing: await fake.landing(), campaign: owner, cakeAt, cake, missing: [], nowMs: Date.now(), report },
     view: { chain: { unixTimestamp: now, slot: 10n, epoch: 0n } },
-    alert: (kind: string, key: string) => void alerts.push(`${kind}:${key}`),
+    reviewSecs: 43_200,
+    alert: (kind: string, key: string, detail: Record<string, string | number> = {}) => {
+      alerts.push(`${kind}:${key}`);
+      details.push({ kind, key, ...detail });
+    },
   } as unknown as CakeTask;
-  return { task, fake, memory, alerts, logs, posted, owner, cakeAt, report };
+  return { task, fake, memory, alerts, details, logs, posted, owner, cakeAt, report };
 }

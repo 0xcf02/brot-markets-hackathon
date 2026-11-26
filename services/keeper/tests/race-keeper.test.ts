@@ -107,12 +107,14 @@ describe("the keeper drives a race", () => {
     expectOk(await touch(w, at, 1, "SOL", o.opens + 1_200n, HIT));
     expect(book(w, at).info).toBe(o.opens + 1_200n);
     // The keeper has no frontier (a restart): it scans from the opening, asks for no minute past the book's, and records minute 15.
-    k.deps.memory.frontier.clear();
+    k.deps.memory.race.clear();
     expect((await k.cycle()).report.recorded).toBe(1);
     const after = book(w, at);
     expect([after.info, after.cake.records[1].event_at]).toEqual([o.opens + 900n, o.opens + 900n]);
     expect(Math.max(...o.service.asked.map(Number))).toBeLessThanOrEqual(Number(o.opens + 1_200n));
-    // It never asks again for what it holds: the next run reads nothing new.
+    // The frontier passes the touch's minute only once the chain shows the touch: the next run reads that one minute for the
+    // other subjects (the chain now shows the touch), and the run after it reads nothing new.
+    await k.cycle();
     const asked = o.service.asked.length;
     await k.cycle();
     expect(o.service.asked.length).toBe(asked);

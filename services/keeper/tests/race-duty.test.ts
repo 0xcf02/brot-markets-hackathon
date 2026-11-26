@@ -6,7 +6,7 @@
  *          touch already on the chain the scan never asks for a minute past it and finds an earlier one for the same or another
  *          subject; a failed request keeps its minute, a young 404 waits, an old one is skipped; no key, a feed the devnet build
  *          does not record, a percent target with no baseline and a closed book ask for nothing; the alerts say a lagging scan, a
- *          closing book and a touch that will not record; and a minute with no touch reads nothing from the chain. The bytes
+ *          closing book and a touch that will not record (race-holes.test.ts has the alerts); and a minute with no touch reads nothing from the chain. The bytes
  *          are the Codama client's `cake_record` of `what` 3 with `at` the minute.
  * Version: 0.1.0
  * Sprint:  51 (lane qs)
@@ -17,7 +17,8 @@ import { Direction, PROGRAM_ID } from "@brot/sdk/read";
 import { getCakeRecordInstruction } from "../../../packages/sdk/src/idl/generated/instructions";
 import { cakeTouchIx } from "../src/cake-ix";
 import { HermesRefused } from "../src/pyth-hermes";
-import { SCAN_MINUTES_PER_RUN, touchTasks } from "../src/race-duty";
+import { CATCH_UP_MINUTES_PER_RUN, CATCH_UP_PARALLEL, SCAN_MINUTES_PER_RUN, touchTasks } from "../src/race-duty";
+import { scanOf } from "../src/race-state";
 import { DEADLINE, hermesOf, hex, OPEN, race, taskOf } from "./kit/race-fixture";
 
 const M = 60n;
@@ -27,7 +28,7 @@ const climb = (feed: number, minute: bigint) => (feed === 1 ? 7_000n + ((minute 
 describe("a race's touches", () => {
   test("the minutes are asked for in order, once each; the first touch is posted and recorded in its own minute", async () => {
     const { client, asked } = hermesOf(climb);
-    const t = await taskOf(race(), OPEN + 30n * M + 10n, client);
+    const t = await taskOf(race(), OPEN + 25n * M + 10n, client);
     expect(await touchTasks(t.task)).toBe(1);
     expect(asked).toEqual(Array.from({ length: 11 }, (_, i) => OPEN + BigInt(i) * M));
     expect(t.posted).toEqual([{ at: OPEN + 10n * M, feeds: [hex(1)] }]);
@@ -37,10 +38,18 @@ describe("a race's touches", () => {
     );
     expect(t.fake.count(t.fake.sent, new Uint8Array(expected.data ?? []))).toBe(1);
     expect(t.fake.sent.length).toBe(1);
-    // The scan is over: a later run asks for nothing, and the minute's update is kept for a retry.
+    // The frontier does not pass the touch's minute on the keeper's own word (red team M1): the next run, whose Cake does
+    // not show the touch yet, reads that one minute again; once the Cake shows it, the minute is read for the others only.
     asked.length = 0;
-    expect(await touchTasks(t.task)).toBe(0);
-    expect(asked).toEqual([]);
+    await touchTasks(t.task);
+    expect(asked).toEqual([OPEN + 10n * M]);
+    const shown = await taskOf(race({ touches: { 0: OPEN + 10n * M } }), OPEN + 25n * M + 10n, client);
+    shown.memory.race.set(shown.cakeAt, scanOf(t.memory.race, t.cakeAt));
+    asked.length = 0;
+    expect(await touchTasks(shown.task)).toBe(0);
+    expect(asked).toEqual([OPEN + 10n * M]); // the other subject's reading of the minute; then nothing past it
+    expect(scanOf(shown.memory.race, shown.cakeAt).frontier).toBe(OPEN + 10n * M);
+    expect(scanOf(shown.memory.race, shown.cakeAt).pending).toBeNull();
   });
 
   test("a touch is the instruction of the Codama client: what 3, the minute as `at`, the proof after the four slots", async () => {
@@ -65,12 +74,27 @@ describe("a race's touches", () => {
 
   test("at most 30 minutes a run, from where the last run stopped", async () => {
     const { client, asked } = hermesOf(() => 1n);
-    const t = await taskOf(race(), OPEN + 90n * M + 10n, client);
+    const inner = client.updateAt;
+    let [live, peak] = [0, 0];
+    client.updateAt = async (f, a) => {
+      peak = Math.max(peak, ++live);
+      await new Promise((r) => setTimeout(r, 1));
+      live--;
+      return inner(f, a);
+    };
+    const long = race();
+    [long.content.deadlineAt, long.bookClosesAt] = [OPEN + 600n * M, OPEN + 600n * M + 3_600n];
+    // Level (fewer than 30 behind): one run reads what is there. Far behind: 120 a run, four requests at a time, in order.
+    const t = await taskOf(long, OPEN + 400n * M + 10n, client);
     await touchTasks(t.task);
-    expect(asked.length).toBe(SCAN_MINUTES_PER_RUN);
-    expect(asked[asked.length - 1]).toBe(OPEN + 29n * M);
+    expect([asked.length, peak]).toEqual([CATCH_UP_MINUTES_PER_RUN, CATCH_UP_PARALLEL]);
+    expect(asked[asked.length - 1]).toBe(OPEN + 119n * M);
     await touchTasks(t.task);
-    expect([asked.length, asked[SCAN_MINUTES_PER_RUN]]).toEqual([60, OPEN + 30n * M]);
+    expect([asked.length, asked[CATCH_UP_MINUTES_PER_RUN]]).toEqual([240, OPEN + 120n * M]);
+    const level = await taskOf(long, OPEN + 20n * M + 10n, client);
+    asked.length = 0;
+    await touchTasks(level.task);
+    expect(asked.length).toBeLessThanOrEqual(SCAN_MINUTES_PER_RUN);
     expect(t.fake.sent.length).toBe(0);
   });
 
@@ -103,16 +127,17 @@ describe("a race's touches", () => {
     const down = hermesOf(climb, () => new HermesRefused(503, false));
     const a = await taskOf(race(), OPEN + 5n * M + 10n, down.client);
     expect(await touchTasks(a.task)).toBe(0);
-    expect([down.asked.length, a.memory.frontier.size, a.fake.sent.length]).toEqual([1, 0, 0]);
+    expect([down.asked.length, scanOf(a.memory.race, a.cakeAt).frontier, a.fake.sent.length]).toEqual([1, null, 0]);
     const young = hermesOf(climb, () => new HermesRefused(404, false));
     const b = await taskOf(race(), OPEN + 2n * M + 10n, young.client);
     await touchTasks(b.task);
-    expect([young.asked.length, b.memory.frontier.size]).toEqual([1, 0]); // minute 0 is not ten minutes old: not yet
+    expect([young.asked.length, scanOf(b.memory.race, b.cakeAt).frontier]).toEqual([1, null]); // not ten minutes old: not yet
     const old = hermesOf(climb, (m) => (m === OPEN ? new HermesRefused(404, false) : null));
     const c = await taskOf(race(), OPEN + 20n * M, old.client);
     await touchTasks(c.task);
-    expect(old.asked[0]).toBe(OPEN); // asked, skipped, and the scan goes on to the next minute
+    expect(old.asked[0]).toBe(OPEN); // asked, kept as a HOLE (unread, alerted: race-holes.test.ts), and the scan goes on
     expect(old.asked.length).toBeGreaterThan(1);
+    expect(scanOf(c.memory.race, c.cakeAt).holes).toEqual([{ from: OPEN, to: OPEN }]);
     const refused = hermesOf(climb, () => new HermesRefused(403, true));
     const d = await taskOf(race(), OPEN + 20n * M, refused.client);
     await touchTasks(d.task);
@@ -153,37 +178,3 @@ describe("a race's touches", () => {
   });
 });
 
-describe("a race's alerts", () => {
-  test("a scan more than half an hour behind with no touch known is said once; a book closing on an unfinished scan too", async () => {
-    const { client } = hermesOf(
-      () => 1n,
-      () => new HermesRefused(500, false),
-    );
-    const lag = await taskOf(race(), OPEN + 50n * M + 10n, client);
-    await touchTasks(lag.task);
-    expect(lag.alerts).toContain(`race_scan_behind:${lag.cakeAt}:lag`);
-    const near = await taskOf(race(), DEADLINE + 3_000n, client); // 600 s before the book closes, 100 minutes unscanned
-    await touchTasks(near.task);
-    expect(near.alerts).toContain(`race_scan_behind:${near.cakeAt}:closing`);
-    const fine = await taskOf(race(), OPEN + 5n * M + 10n, client);
-    await touchTasks(fine.task);
-    expect(fine.alerts.filter((a) => a.startsWith("race_scan_behind"))).toEqual([]);
-  });
-
-  test("a touch that will not record is retried with a back-off and, after three tries, alerted", async () => {
-    const { client } = hermesOf(climb);
-    const t = await taskOf(race(), OPEN + 30n * M, client);
-    (t.task.deps as { postProofs: unknown }).postProofs = async () => ({
-      unproven: [],
-      failed: "the VAA",
-      wouldSend: false,
-    });
-    for (let i = 1; i <= 3; i++) {
-      t.task.nowMs = Date.now() + i * 3_600_000; // past each back-off
-      await touchTasks(t.task);
-    }
-    expect([t.report.failed, t.memory.tries(`touch:${t.cakeAt}:${OPEN + 10n * M}`)]).toEqual([3, 3]);
-    expect(t.alerts).toContain(`race_scan_behind:${t.cakeAt}:touch`);
-    expect(t.fake.sent.length).toBe(0); // nothing was recorded without its proof
-  });
-});

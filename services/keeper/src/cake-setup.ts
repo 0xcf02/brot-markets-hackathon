@@ -24,6 +24,7 @@ import { loadHermesSettings, type HermesSetup } from "./config-hermes";
 import type { LandingContext } from "./landing";
 import type { UsdcState } from "./usdc-state";
 import { hermesClient } from "./pyth-hermes";
+import { loadRaceState, saveRaceState } from "./race-state";
 import { rereadProofs } from "./stage1-proofs";
 
 export function cakeSetup(o: {
@@ -41,6 +42,8 @@ export function cakeSetup(o: {
   settle?: boolean;
   /** Sprint 50: the USDC recipients' memory the settlement shares, so a pot's escrows are released by the same tail. */
   usdc?: UsdcState;
+  /** KEEPER_RACE_STATE: where the races' scan state is kept (default: the environment's; empty: in memory only). */
+  raceState?: string;
 }) {
   const setup: HermesSetup = o.off ? { off: true } : (o.setup ?? loadHermesSettings());
   if ("refused" in setup) o.alerter.alert("cake_feed_unfetchable", "config", { why: setup.refused });
@@ -57,8 +60,12 @@ export function cakeSetup(o: {
           treasuryId: () => crypto.getRandomValues(new Uint8Array(1))[0]!,
         }
       : null;
+  // Sprint 51's fix round: a race's frontier and holes survive a restart in KEEPER_RACE_STATE (race-state.ts), when set.
+  const racePath = o.raceState ?? process.env.KEEPER_RACE_STATE ?? "";
+  const memory = createCakeMemory(racePath ? loadRaceState(racePath, o.log) : undefined);
+  if (racePath) memory.persistRace = () => saveRaceState(racePath, memory.race, o.log);
   const duty: CakeDutyDeps = {
-    memory: createCakeMemory(),
+    memory,
     alerter: o.alerter,
     price,
     log: o.log,

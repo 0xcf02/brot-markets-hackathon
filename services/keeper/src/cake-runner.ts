@@ -10,7 +10,8 @@
  * Version: 0.3.0 (Sprint 51: the crossings; 0.2.0, Sprint 50: the pots; 0.1.0)
  * Sprint:  47 (lane qs: the fix round); 50; 51
  */
-import { cakeDuties, type CakeDutyDeps, type CakeReport } from "./cake-duty";
+import { cakeDuties, openCakes, type CakeDutyDeps, type CakeReport, type CakeTask } from "./cake-duty";
+import { racePass } from "./race-pass";
 import { cakeScan, type ScanReport } from "./cake-scan";
 import type { ChainView } from "./chain";
 import type { LandingContext } from "./landing";
@@ -38,12 +39,15 @@ export function createCakeRunner(deps: CakeDutyDeps): CakeRunner {
       running = (async () => {
         const started = clock();
         try {
-          const duties = await cakeDuties(deps, landing, view);
+          const races: CakeTask[] = [];
+          const duties = await cakeDuties(deps, landing, view, races);
           // Sprint 51: F9's crossings are planned first of what follows: their moment is timed to the slot, not the run.
           if (deps.crossings && !deps.backstopOnly)
             await deps.crossings.plan(view, landing, started).catch((error: unknown) => {
               deps.log("crossing-error", { detail: error instanceof Error ? error.message : String(error) });
             });
+          // Then the races' scans, in their own budget (race-pass.ts): never ahead of a crossing's plan.
+          await racePass(deps, races, view.pots ? new Set(openCakes(view, deps.log).map((c) => c.cakeAt)) : null, duties);
           const scan = deps.backstopOnly ? null : await cakeScan(deps.memory, landing, view, clock(), deps.log);
           const pots = deps.pot ? await potDuties(deps.pot, landing, view) : null;
           last = { duties, scan, pots, ms: clock() - started };
