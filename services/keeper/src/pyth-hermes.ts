@@ -124,7 +124,12 @@ export function hermesClient(o: {
     if (!answer.ok) throw new HermesRefused(answer.status, answer.status === 403);
     const body = (await answer.json()) as { binary?: { encoding?: string; data?: unknown } };
     const data = body.binary?.data;
-    if (body.binary?.encoding !== "base64" || !Array.isArray(data) || data.length === 0 || data.some((d) => typeof d !== "string"))
+    if (
+      body.binary?.encoding !== "base64" ||
+      !Array.isArray(data) ||
+      data.length === 0 ||
+      data.some((d) => typeof d !== "string")
+    )
       throw new Error("Hermes' answer holds no base64 update data");
     return data as string[];
   };

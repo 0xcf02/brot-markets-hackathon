@@ -112,7 +112,8 @@ export function foldPot(events: readonly Placed[], explained: ReadonlySet<number
       settle(facts, e.data, `${e.key.signature}.${e.key.ixIndex}.${e.key.innerIndex}`);
     else if (e.name === "CakeRecorded") (facts.recorded.push(e.data), facts.recordedSlots.push(e.slot));
     else if (e.name === "CakeResolved") resolve(facts, p, e.data);
-    else if (e.name === "PotPrizeAdded") facts.prizeAdded = true; // a sponsor's or the creator's prize: pot-pending.ts holds back
+    else if (e.name === "PotPrizeAdded")
+      facts.prizeAdded = true; // a sponsor's or the creator's prize: pot-pending.ts holds back
     else if (e.name === "PotContestOpened") facts.contested = true;
     else if (e.name === "PotConfirmed") facts.final = true;
     else if (e.name === "PotVoided") Object.assign(facts, { final: true, voided: e.data.voidReason });

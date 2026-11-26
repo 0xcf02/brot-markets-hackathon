@@ -67,7 +67,10 @@ export function countedPots(
   );
   /** The time from which a join of this opening is late, null for none (the Cake's last `info_at`, less 180 s for a touch race). */
   const lateFrom = (p: PotRow, upperSlot: number): bigint | null => {
-    const rows = recordedOf.all(p.pot, p.opened_slot, upperSlot) as { what: number | string; info_at: string | number }[];
+    const rows = recordedOf.all(p.pot, p.opened_slot, upperSlot) as {
+      what: number | string;
+      info_at: string | number;
+    }[];
     const info = rows.reduce((a, r) => (BigInt(r.info_at) > 0n ? BigInt(r.info_at) : a), 0n);
     if (info === 0n) return null;
     return rows.some((r) => Number(r.what) === 3) ? (info - 180n > 1n ? info - 180n : 1n) : info;

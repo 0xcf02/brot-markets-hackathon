@@ -17,12 +17,11 @@ import { address, type Address } from "@solana/kit";
 import { CakeState, QUESTION_CONSTANTS, Status, decodeCake, type Cake } from "@brot/sdk/read";
 
 import type { AlertKind, Alerter } from "./alert";
-import { cakeResolutionIxs, potResolutionIxs } from "./cake-ix";
 import { clockTasks } from "./cake-clock-duty";
 import { stampTasks } from "./cake-stamp-duty";
 import { closedRace, racePass } from "./race-pass";
 import { bookOpen, isRace } from "./race-rules";
-import { landSteps } from "./cake-land";
+import { resolve } from "./cake-resolve";
 import type { CakeMemory } from "./cake-memory";
 import { gather, recordMoments, type Moment } from "./cake-moments";
 import { poolTasks } from "./cake-pool-duty";
@@ -111,7 +110,13 @@ export function openCakes(view: ChainView, log: CakeDutyDeps["log"]) {
   }
   for (const at of view.pots ?? [])
     if (at.pot.status === Status.Open && at.cake !== null)
-      out.push({ campaign: at.address, cake: at.cake, cakeAt: at.cakeAt, pot: true, reviewSecs: at.pot.reviewWindowSecs });
+      out.push({
+        campaign: at.address,
+        cake: at.cake,
+        cakeAt: at.cakeAt,
+        pot: true,
+        reviewSecs: at.pot.reviewWindowSecs,
+      });
   return out;
 }
 
@@ -174,31 +179,6 @@ export async function cakeDuties(
     report.recorded += await recordMoments({ deps, landing, nowMs, report, alert, now, inBudget }, moments);
   if (!races) await racePass(deps, raceTasks, view.pots ? open : null, report);
   return report;
-}
-
-/** `cake_resolve` and `resolve_campaign` in one transaction; a dry run counts as a try; spent, a long retry. */
-async function resolve(
-  deps: CakeDutyDeps,
-  landing: LandingContext,
-  of: { campaign: Address; cakeAt: Address; pot: boolean },
-  run: { nowMs: number; report: CakeReport; alert: CakeTask["alert"] },
-) {
-  const { campaign, cakeAt, pot } = of;
-  const { nowMs, report, alert } = run;
-  const key = `resolve:${cakeAt}`;
-  if (!deps.memory.mayTry(key, nowMs)) return;
-  const ixs = pot ? await potResolutionIxs(cakeAt, campaign) : await cakeResolutionIxs(cakeAt, campaign);
-  const landed = await landSteps(landing, "cakeResolve", key, [ixs]);
-  if (landed.ok === true) {
-    report.resolved++;
-    deps.memory.done(key);
-    return;
-  }
-  report.failed++;
-  if (deps.memory.failed(key, nowMs))
-    alert("cake_backstop_near", `${cakeAt}:spent`, { campaign, why: "the resolution's tries are spent" });
-  const detail = landed.ok === "wouldSend" ? "a dry run" : landed.detail;
-  deps.log("cake-resolve", { campaign, tries: deps.memory.tries(key), detail });
 }
 
 /** A due pool or Clock record (a pot's F5) still missing in its epoch's last tenth. */

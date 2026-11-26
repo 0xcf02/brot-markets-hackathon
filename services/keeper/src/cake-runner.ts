@@ -47,7 +47,12 @@ export function createCakeRunner(deps: CakeDutyDeps): CakeRunner {
               deps.log("crossing-error", { detail: error instanceof Error ? error.message : String(error) });
             });
           // Then the races' scans, in their own budget (race-pass.ts): never ahead of a crossing's plan.
-          await racePass(deps, races, view.pots ? new Set(openCakes(view, deps.log).map((c) => c.cakeAt)) : null, duties);
+          await racePass(
+            deps,
+            races,
+            view.pots ? new Set(openCakes(view, deps.log).map((c) => c.cakeAt)) : null,
+            duties,
+          );
           const scan = deps.backstopOnly ? null : await cakeScan(deps.memory, landing, view, clock(), deps.log);
           const pots = deps.pot ? await potDuties(deps.pot, landing, view) : null;
           last = { duties, scan, pots, ms: clock() - started };

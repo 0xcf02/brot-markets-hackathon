@@ -68,7 +68,12 @@ describe("a minute is read or it is not passed", () => {
     expect(alertsOf(t)).toContain(`race_scan_behind:${t.cakeAt}:hole:${OPEN}`);
     const said = t.details.find((d) => d.stage === "unreadable")!;
     // 31 minutes in the hole and 9 young ones not readable yet.
-    expect([said.unreadMinutes, said.firstHole, said.lastHole, said.runbook]).toEqual([40, Number(OPEN), Number(OPEN + 30n * M), "race-scan-behind"]);
+    expect([said.unreadMinutes, said.firstHole, said.lastHole, said.runbook]).toEqual([
+      40,
+      Number(OPEN),
+      Number(OPEN + 30n * M),
+      "race-scan-behind",
+    ]);
     expect(t.logs.some((l) => l.minutes === 31)).toBe(true);
     down = false;
     expect(await at(t, OPEN + 40n * M)).toBe(1); // the probe reaches minute 10 and records the touch the hole hid
@@ -77,7 +82,10 @@ describe("a minute is read or it is not passed", () => {
 
   test("a hole is not a scanned minute: it counts in the alert until the service answers for it", async () => {
     let down = true;
-    const { client } = hermesOf(() => 1n, (m) => (down && m < OPEN + 20n * M ? new HermesRefused(404, false) : null));
+    const { client } = hermesOf(
+      () => 1n,
+      (m) => (down && m < OPEN + 20n * M ? new HermesRefused(404, false) : null),
+    );
     const t = await taskOf(race(), OPEN + 25n * M, client);
     await touchTasks(t.task);
     const scan = scanOf(t.memory.race, t.cakeAt);
@@ -85,51 +93,6 @@ describe("a minute is read or it is not passed", () => {
     down = false;
     await at(t, OPEN + 25n * M);
     expect(scan.holes).toEqual([]);
-  });
-});
-
-describe("an alert before the book closes", () => {
-  const BOOK = OPEN + 20n * M + 43_200n;
-  const later = () => race({ touches: { 0: OPEN + 20n * M }, bookClosesAt: BOOK, touchPrice: 9_000n });
-
-  test("a later touch in the book, the service failing, under 30 minutes unread: alerted when stuck and at every mark", async () => {
-    const { client } = hermesOf(() => 1n, () => new HermesRefused(503, false));
-    const t = await taskOf(later(), OPEN + 25n * M, client);
-    await at(t, OPEN + 25n * M);
-    expect(alertsOf(t)).toEqual([]); // one failed read is not yet an outage
-    await at(t, OPEN + 25n * M + 300n);
-    expect(alertsOf(t)).toEqual([`race_scan_behind:${t.cakeAt}:stuck:${OPEN + 25n * M}`]);
-    for (const [left, mark] of [[21_000n, 21_600], [3_000n, 3_600], [500n, 600], [30n, 60]] as const) {
-      await at(t, BOOK - left);
-      expect(alertsOf(t)).toContain(`race_scan_behind:${t.cakeAt}:closing:${mark}`);
-    }
-    const last = t.details.filter((d) => d.stage === "closing").pop()!;
-    expect([last.unreadMinutes, last.bookClosesAt, last.reviewEndsAt, last.runbook]).toEqual([21, Number(BOOK), Number(BOOK + 43_200n), "race-scan-behind"]);
-  });
-
-  test("a second outage on the same race alerts again", async () => {
-    let mode: "all" | "late" = "all";
-    const cake = race({ touches: { 0: OPEN + 90n * M }, bookClosesAt: BOOK, touchPrice: 9_000n });
-    const fail = (m: bigint) => (mode === "all" || m >= OPEN + 50n * M ? new HermesRefused(503, false) : null);
-    const { client } = hermesOf(() => 1n, fail);
-    const t = await taskOf(cake, OPEN + 100n * M, client);
-    await at(t, OPEN + 100n * M);
-    await at(t, OPEN + 100n * M + 300n);
-    mode = "late"; // the service answers again for a while: the first outage is over, minutes 0 to 49 are read
-    await at(t, OPEN + 100n * M + 400n);
-    expect(scanOf(t.memory.race, t.cakeAt).frontier).toBe(OPEN + 49n * M);
-    await at(t, OPEN + 100n * M + 700n); // and fails again at minute 50: a second episode, a second alert
-    expect(alertsOf(t).filter((a) => a.includes(":stuck:"))).toEqual([
-      `race_scan_behind:${t.cakeAt}:stuck:${OPEN + 100n * M}`,
-      `race_scan_behind:${t.cakeAt}:stuck:${OPEN + 100n * M + 400n}`,
-    ]);
-  });
-
-  test("a race subject on a feed the build does not record raises an alert at once", async () => {
-    const { client } = hermesOf(() => 1n);
-    const t = await taskOf(race(), OPEN + 20n * M, client, { recordable: new Set([hex(1)]) });
-    await touchTasks(t.task);
-    expect(alertsOf(t)).toContain(`race_scan_behind:${t.cakeAt}:unscannable:1`);
   });
 });
 
@@ -149,7 +112,12 @@ describe("a touch the keeper cannot get into the book", () => {
     await touchTasks(t.task);
     expect(alertsOf(t)).toContain(`race_scan_behind:${t.cakeAt}:late:${OPEN + 10n * M}`);
     const said = t.details.find((d) => d.stage === "touch_refused_late")!;
-    expect([said.subject, said.minute, said.reviewEndsAt, said.runbook]).toEqual([0, Number(OPEN + 10n * M), Number(OPEN + 6_000n + 3_600n + 43_200n), "race-scan-behind"]);
+    expect([said.subject, said.minute, said.reviewEndsAt, said.runbook]).toEqual([
+      0,
+      Number(OPEN + 10n * M),
+      Number(OPEN + 6_000n + 3_600n + 43_200n),
+      "race-scan-behind",
+    ]);
   });
 
   test("a throw under the posting (an RPC 429) is a failed try of the touch on a minute's scale, never the Cake's back-off", async () => {
@@ -173,7 +141,11 @@ describe("a touch the keeper cannot get into the book", () => {
   test("with the book about to close the touch is retried at every run, and alerted at once", async () => {
     const { client } = hermesOf(climb);
     const t = await taskOf(race({ bookClosesAt: OPEN + 30n * M + 300n }), OPEN + 30n * M, client);
-    (t.task.deps as { postProofs: unknown }).postProofs = async () => ({ unproven: [], failed: "the VAA", wouldSend: false });
+    (t.task.deps as { postProofs: unknown }).postProofs = async () => ({
+      unproven: [],
+      failed: "the VAA",
+      wouldSend: false,
+    });
     const start = Date.now();
     await at(t, OPEN + 30n * M, start);
     expect(scanOf(t.memory.race, t.cakeAt).tries.nextAt).toBe(start);
@@ -198,32 +170,5 @@ describe("a touch the keeper cannot get into the book", () => {
     await touchTasks(t.task); // the Cake of this cycle still shows nothing
     expect(asked).toEqual([OPEN + 10n * M]);
     expect(t.fake.sent.length).toBe(2);
-  });
-});
-
-describe("the frontier and the holes survive a restart", () => {
-  test("saved after a run that moved them, loaded into the next process, which goes on from them", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "qs51-race-"));
-    const path = join(dir, "race.json");
-    try {
-      const { client, asked } = hermesOf(() => 1n, (m) => (m < OPEN + 5n * M ? new HermesRefused(404, false) : null));
-      const t = await taskOf(race(), OPEN + 40n * M, client);
-      let saves = 0;
-      t.memory.persistRace = () => (saveRaceState(path, t.memory.race, () => {}), void saves++);
-      await touchTasks(t.task);
-      expect(saves).toBe(1);
-      const loaded = loadRaceState(path, () => {});
-      expect(loaded.get(t.cakeAt)?.frontier).toBe(OPEN + 39n * M);
-      expect(loaded.get(t.cakeAt)?.holes).toEqual([{ from: OPEN, to: OPEN + 4n * M }]);
-      const again = await taskOf(race(), OPEN + 41n * M, client);
-      again.memory.race.set(again.cakeAt, loaded.get(t.cakeAt)!);
-      asked.length = 0;
-      await touchTasks(again.task);
-      // The hole's first minute is probed (the service may hold it now); the minutes 5 to 39 are not read again.
-      expect(asked.filter((m) => m > OPEN + 4n * M && m < OPEN + 40n * M)).toEqual([]);
-      expect(asked).toContain(OPEN + 40n * M);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
   });
 });

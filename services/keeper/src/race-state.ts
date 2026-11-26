@@ -104,7 +104,11 @@ export function loadRaceState(path: string, log: (event: string, f: Record<strin
 }
 
 /** Writes the frontiers and the holes, atomically (a temporary file renamed over it); a failure is logged, never thrown. */
-export function saveRaceState(path: string, scans: RaceScans, log: (event: string, f: Record<string, unknown>) => void) {
+export function saveRaceState(
+  path: string,
+  scans: RaceScans,
+  log: (event: string, f: Record<string, unknown>) => void,
+) {
   const stored: Record<string, Stored> = {};
   for (const [at, s] of scans)
     stored[at] = {

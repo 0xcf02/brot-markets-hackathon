@@ -16,7 +16,15 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { address, generateKeyPairSigner, type TransactionSigner } from "@solana/kit";
-import { decodeCake, fetchRaw, potCakeAddress, readChainTime, rentExemptMinimum, rpcFor, type SolanaRpc } from "@brot/sdk/read";
+import {
+  decodeCake,
+  fetchRaw,
+  potCakeAddress,
+  readChainTime,
+  rentExemptMinimum,
+  rpcFor,
+  type SolanaRpc,
+} from "@brot/sdk/read";
 
 import { cakeTouchIx } from "../src/cake-ix";
 import { landSteps } from "../src/cake-land";
@@ -46,16 +54,24 @@ export async function runRaceRecord(o: RaceRecordRun) {
   const cake = decodeCake(raw);
   const now = (await readChainTime(o.rpc)).unixTimestamp;
   if (!isRace(cake)) throw new Error("this pot is not a race");
-  if (!bookOpen(cake, now)) throw new Error("the book is closed: open the contest at stage 1 instead (runbook race-scan-behind)");
+  if (!bookOpen(cake, now))
+    throw new Error("the book is closed: open the contest at stage 1 instead (runbook race-scan-behind)");
   const { opensAt, deadlineAt } = cake.content;
   const at = o.minute;
   if (at % MINUTE !== 0n || at < opensAt || at > deadlineAt || (cake.infoAt > 0n && at > cake.infoAt))
     throw new Error("the minute is not a whole minute of the race at or before the book's earliest touch");
-  if (!wantsMinute(cake, o.subject, at)) throw new Error("the Cake already holds this subject's touch at or before the minute");
+  if (!wantsMinute(cake, o.subject, at))
+    throw new Error("the Cake already holds this subject's touch at or before the minute");
   const read = await readMinute(cake, [o.subject], o.hermes, at);
   if (read.unread.length > 0) throw new Error("the service's answer does not hold the subject's feed for that minute");
   if (read.hits.length === 0) return { pot: o.pot, subject: o.subject, minute: String(at), touch: false, send: o.send };
-  const landing = { rpc: o.rpc, payer: o.payer, dryRun: !o.send, fees: { floor: 0n, ceiling: 50_000n, maxLamports: 50_000n }, batchMax: 10 };
+  const landing = {
+    rpc: o.rpc,
+    payer: o.payer,
+    dryRun: !o.send,
+    fees: { floor: 0n, ceiling: 50_000n, maxLamports: 50_000n },
+    batchMax: 10,
+  };
   const feed = feedHex(cake.subjects[o.subject]!.feedId);
   const store = { updates: new Map([[String(at), read.byFeed.get(feed)!]]), proofs: new Map() };
   const deps = {
@@ -68,7 +84,9 @@ export async function runRaceRecord(o: RaceRecordRun) {
   const posted = await (o.postProofs ?? postProofs)(deps, store, at, [feed]);
   const proof = store.proofs.get(proofKey(feed, at));
   const landed = proof
-    ? await landSteps(landing, "cakeRecord", `touch:${cakeAt}:${at}`, [[await cakeTouchIx(cakeAt, address(o.pot), o.subject, at, proof)]])
+    ? await landSteps(landing, "cakeRecord", `touch:${cakeAt}:${at}`, [
+        [await cakeTouchIx(cakeAt, address(o.pot), o.subject, at, proof)],
+      ])
     : null;
   return {
     ...{ pot: o.pot, subject: o.subject, minute: String(at), touch: true, send: o.send },
@@ -84,7 +102,8 @@ if (import.meta.main) {
     return i > 0 ? process.argv[i + 1] : undefined;
   };
   const [pot, subject, minute] = [arg("pot"), arg("subject"), arg("minute")];
-  if (!pot || subject === undefined || !minute) throw new Error("usage: --pot <address> --subject <n> --minute <unix>; see the header");
+  if (!pot || subject === undefined || !minute)
+    throw new Error("usage: --pot <address> --subject <n> --minute <unix>; see the header");
   const rpcUrl = arg("rpc") ?? "https://api.devnet.solana.com";
   const url = hermesUrl(arg("hermes"));
   if ("refused" in url) throw new Error(url.refused.replace("KEEPER_HERMES_URL", "--hermes"));
@@ -93,7 +112,9 @@ if (import.meta.main) {
   if (!apiKey) throw new Error("set HERMES_API_KEY_FILE to a file holding your Pyth service key");
   const payer = await loadKeeperSigner(arg("keypair") ?? join(homedir(), ".config/solana/id.json"));
   const send = process.argv.includes("--yes");
-  console.log(JSON.stringify({ rpc: new URL(rpcUrl).origin, hermes: new URL(url.url).origin, wallet: payer.address, send }));
+  console.log(
+    JSON.stringify({ rpc: new URL(rpcUrl).origin, hermes: new URL(url.url).origin, wallet: payer.address, send }),
+  );
   const result = await runRaceRecord({
     ...{ rpc: rpcFor(rpcUrl), payer, pot, subject: Number(subject), minute: BigInt(minute), send },
     hermes: hermesClient({ url: url.url, apiKey }),

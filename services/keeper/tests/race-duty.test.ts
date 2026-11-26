@@ -177,4 +177,3 @@ describe("a race's touches", () => {
     expect([t.fake.simulated.length, t.fake.sent.length]).toEqual([0, 0]);
   });
 });
-

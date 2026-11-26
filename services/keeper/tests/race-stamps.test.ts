@@ -37,7 +37,8 @@ const at = (t: T, now: bigint, ms = Date.now()) => {
   t.task.nowMs = ms;
   return raceStamps(t.task);
 };
-const stampOf = async (t: T, i: number) => new Uint8Array((await cakeStampIx(t.cakeAt, t.owner, 2 ** i, [KEY(24 + i)])).data!);
+const stampOf = async (t: T, i: number) =>
+  new Uint8Array((await cakeStampIx(t.cakeAt, t.owner, 2 ** i, [KEY(24 + i)])).data!);
 const alerts = (t: T) => t.alerts.filter((a) => a.startsWith("race_scan_behind"));
 
 describe("a race on curves is stamped as each curve graduates", () => {
@@ -63,7 +64,9 @@ describe("a race on curves is stamped as each curve graduates", () => {
     put(t, 1, b);
     put(t, 2, c);
     expect(await at(t, OPEN + 70n * M)).toBe(1);
-    expect([t.fake.count(t.fake.sent, await stampOf(t, 0)), t.fake.count(t.fake.sent, await stampOf(t, 2))]).toEqual([1, 0]);
+    expect([t.fake.count(t.fake.sent, await stampOf(t, 0)), t.fake.count(t.fake.sent, await stampOf(t, 2))]).toEqual([
+      1, 0,
+    ]);
     expect(t.fake.sent.length).toBe(1);
   });
 
@@ -71,7 +74,9 @@ describe("a race on curves is stamped as each curve graduates", () => {
     const t0 = await taskOf(race({ curves: true, targets: [0n] }), OPEN, null);
     const refuse = [await stampOf(t0, 0)];
     const close = OPEN + 600n * M; // ten hours after the opening
-    const t = await taskOf(race({ curves: true, targets: [0n], bookClosesAt: close }), OPEN + 70n * M, null, { refuse });
+    const t = await taskOf(race({ curves: true, targets: [0n], bookClosesAt: close }), OPEN + 70n * M, null, {
+      refuse,
+    });
     put(t, 0, OPEN + 50n * M);
     const start = Date.now();
     await at(t, close - 30_000n, start); // more than six hours before the close: a first failed try, nothing alerted yet
@@ -79,7 +84,10 @@ describe("a race on curves is stamped as each curve graduates", () => {
     expect(alerts(t)).toEqual([]);
     await at(t, close - 500n, start + 61_000); // ten minutes left: alerted at once, and at the 10-minute mark
     expect(alerts(t)).toEqual(
-      expect.arrayContaining([`race_scan_behind:${t.cakeAt}:touch:${OPEN + 50n * M}`, `race_scan_behind:${t.cakeAt}:closing:600`]),
+      expect.arrayContaining([
+        `race_scan_behind:${t.cakeAt}:touch:${OPEN + 50n * M}`,
+        `race_scan_behind:${t.cakeAt}:closing:600`,
+      ]),
     );
     expect(t.details.find((d) => d.stage === "touch_unrecorded")?.what).toBe("stamp");
     await at(t, close - 100n, start + 62_000); // within ten minutes the stamp is tried at every run
@@ -100,7 +108,11 @@ describe("a race on curves is stamped as each curve graduates", () => {
   test("a race with every curve stamped, or a closed book, reads nothing", async () => {
     const t = await taskOf(race({ curves: true, targets: [0n], touches: { 0: OPEN + 40n * M } }), OPEN + 70n * M, null);
     expect([await at(t, OPEN + 70n * M), t.fake.reads()]).toEqual([0, 0]);
-    const closed = await taskOf(race({ curves: true, targets: [0n], bookClosesAt: OPEN + 60n * M }), OPEN + 70n * M, null);
+    const closed = await taskOf(
+      race({ curves: true, targets: [0n], bookClosesAt: OPEN + 60n * M }),
+      OPEN + 70n * M,
+      null,
+    );
     expect([await at(closed, OPEN + 70n * M), closed.fake.reads()]).toEqual([0, 0]);
   });
 });

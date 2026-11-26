@@ -22,13 +22,11 @@
  * holds is a hole, alerted, and a person checks it against Pyth's public history before the book closes.
  */
 import type { CakeTask } from "./cake-duty";
-import { cakeTouchIx } from "./cake-ix";
-import { landSteps } from "./cake-land";
 import { NOT_YET_SECS } from "./cake-moments";
-import { postProofs, proofKey } from "./cake-price";
 import { feedHex } from "./cake-rules";
-import { HermesRefused, type AccumulatorUpdate } from "./pyth-hermes";
-import { raceWarn, RACE_SETTLE_SECS, SCAN_MINUTES_PER_RUN, TOUCH_URGENT_SECS } from "./race-alerts";
+import { HermesRefused } from "./pyth-hermes";
+import { land } from "./race-land";
+import { raceWarn, RACE_SETTLE_SECS, SCAN_MINUTES_PER_RUN } from "./race-alerts";
 import { readMinute, type MinuteRead } from "./race-read";
 import { decisiveMinute, isRace, MINUTE, minuteOf, priceSubjects, scanSpan, touchOf } from "./race-rules";
 import { addHole, fillFirstHole, scanOf, type RaceScan } from "./race-state";
@@ -41,7 +39,8 @@ export const CATCH_UP_PARALLEL = 4;
 export const HOLE_PROBE_SECS = 3_600n;
 export const HOLE_PROBES_PER_RUN = 20;
 
-type Outcome = { kind: "read"; read: MinuteRead } | { kind: "young" } | { kind: "gone" } | { kind: "error"; why: string };
+type Outcome =
+  { kind: "read"; read: MinuteRead } | { kind: "young" } | { kind: "gone" } | { kind: "error"; why: string };
 const text = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const mark = (s: RaceScan) => JSON.stringify([String(s.frontier), s.holes.map((h) => [String(h.from), String(h.to)])]);
 
@@ -102,7 +101,12 @@ async function run(t: CakeTask, scan: RaceScan, now: bigint, until: number): Pro
   const all = priceSubjects(cake);
   const subjects = all.filter((i) => !deps.recordable || deps.recordable.has(feedHex(cake.subjects[i]!.feedId)));
   for (const i of all.filter((x) => !subjects.includes(x)))
-    t.alert("race_scan_behind", `${cakeAt}:unscannable:${i}`, { campaign, stage: "unscannable", subject: i, runbook: "race-scan-behind" });
+    t.alert("race_scan_behind", `${cakeAt}:unscannable:${i}`, {
+      campaign,
+      stage: "unscannable",
+      subject: i,
+      runbook: "race-scan-behind",
+    });
   if (subjects.length === 0) return 0;
   const clock = deps.nowMs ?? Date.now;
   // A hole is probed hourly: the service may hold the minute after all (a longer history, a restored key).
@@ -124,93 +128,37 @@ async function run(t: CakeTask, scan: RaceScan, now: bigint, until: number): Pro
   let [scanned, gone] = [0, 0];
   try {
     while (span !== null && scanned < cap && clock() < until) {
-    const chunk: bigint[] = [];
-    for (let m = span.from; m <= span.to && chunk.length < Math.min(width, cap - scanned); m += MINUTE) chunk.push(m);
-    const outs = await Promise.all(chunk.map((m) => fetchMinute(t, subjects, m, now)));
-    for (const [n, out] of outs.entries()) {
-      const m = chunk[n]!;
-      if (out.kind === "young") return 0;
-      if (out.kind === "error") {
-        stick(scan, now, m, out.why);
-        deps.log("race-scan", { campaign, minute: Number(m), detail: out.why });
-        return 0;
+      const chunk: bigint[] = [];
+      for (let m = span.from; m <= span.to && chunk.length < Math.min(width, cap - scanned); m += MINUTE) chunk.push(m);
+      const outs = await Promise.all(chunk.map((m) => fetchMinute(t, subjects, m, now)));
+      for (const [n, out] of outs.entries()) {
+        const m = chunk[n]!;
+        if (out.kind === "young") return 0;
+        if (out.kind === "error") {
+          stick(scan, now, m, out.why);
+          deps.log("race-scan", { campaign, minute: Number(m), detail: out.why });
+          return 0;
+        }
+        if (out.kind === "gone") {
+          addHole(scan, m);
+          [scan.frontier, scanned, gone] = [m, scanned + 1, gone + 1];
+          continue;
+        }
+        if (out.read.hits.length > 0) {
+          if (out.read.unread.length > 0) stick(scan, now, m, "a feed was not read");
+          return land(t, scan, m, out.read, now);
+        }
+        if (out.read.unread.length > 0) {
+          stick(scan, now, m, `no update read for ${out.read.unread.length} feed(s)`);
+          deps.log("race-scan", { campaign, minute: Number(m), detail: "a wanted feed was not in the answer" });
+          return 0;
+        }
+        [scan.frontier, scan.stuck, scanned] = [m, null, scanned + 1];
       }
-      if (out.kind === "gone") {
-        addHole(scan, m);
-        [scan.frontier, scanned, gone] = [m, scanned + 1, gone + 1];
-        continue;
-      }
-      if (out.read.hits.length > 0) {
-        if (out.read.unread.length > 0) stick(scan, now, m, "a feed was not read");
-        return land(t, scan, m, out.read, now);
-      }
-      if (out.read.unread.length > 0) {
-        stick(scan, now, m, `no update read for ${out.read.unread.length} feed(s)`);
-        deps.log("race-scan", { campaign, minute: Number(m), detail: "a wanted feed was not in the answer" });
-        return 0;
-      }
-      [scan.frontier, scan.stuck, scanned] = [m, null, scanned + 1];
-    }
-    span = scanSpan(cake, now, RACE_SETTLE_SECS, scan.frontier);
+      span = scanSpan(cake, now, RACE_SETTLE_SECS, scan.frontier);
     }
   } finally {
     if (gone > 0) deps.log("race-unreadable", { campaign, minutes: gone, holes: scan.holes.length });
   }
   return 0;
-}
-
-/** Posts the proofs of `read.hits` at minute `m` and records each touch; the frontier waits for the chain to show them. */
-async function land(t: CakeTask, scan: RaceScan, m: bigint, read: MinuteRead, now: bigint): Promise<number> {
-  const { deps, cakeAt, campaign } = t;
-  const kept = scan.pending?.minute === m ? scan.pending.subjects : [];
-  const subjects = [...new Set([...kept, ...read.hits.map((h) => h.subject)])];
-  scan.pending = { minute: m, subjects, since: scan.pending?.since ?? now };
-  if (t.nowMs < scan.tries.nextAt) return 0;
-  const key = `touch:${cakeAt}:${m}`;
-  const left = t.cake.bookClosesAt - now;
-  const fail = (detail: string) => {
-    const count = scan.tries.count + 1;
-    const wait = left <= TOUCH_URGENT_SECS ? 0 : Math.min(300_000, 60_000 * 2 ** (count - 1));
-    scan.tries = { count, nextAt: t.nowMs + wait };
-    t.report.failed++;
-    deps.log("race-touch", { campaign, minute: Number(m), tries: count, detail });
-    return 0;
-  };
-  let dry = false;
-  try {
-    const groups = new Map<AccumulatorUpdate, string[]>();
-    for (const h of read.hits) {
-      const blob = read.byFeed.get(h.feed)!;
-      groups.set(blob, [...new Set([...(groups.get(blob) ?? []), h.feed])]);
-    }
-    for (const [blob, feeds] of groups) {
-      deps.memory.updates.set(String(m), blob); // the minute's update is kept: no second request to the service
-      const posted = await (deps.postProofs ?? postProofs)({ ...deps.price!, landing: t.landing }, deps.memory, m, feeds);
-      if (posted.failed) return fail(posted.failed);
-      dry ||= posted.wouldSend;
-    }
-    let [landed, unresolved] = [0, 0];
-    for (const h of dry ? [] : read.hits) {
-      const proof = deps.memory.proofs.get(proofKey(h.feed, m));
-      if (!proof) {
-        unresolved++;
-        continue;
-      }
-      const ix = await cakeTouchIx(cakeAt, campaign, h.subject, m, proof);
-      const result = await landSteps(t.landing, "cakeRecord", `${key}:${h.subject}`, [[ix]]);
-      if (result.ok === true) landed++;
-      else if (result.ok === "wouldSend") dry = true;
-      else if (result.refusal === "RecordOutOfWindow") scan.late = { subject: h.subject, minute: m }; // the book closed first
-      else if (!["RecordAlreadyMade", "TouchNotEarlier"].includes(result.refusal ?? "")) unresolved++;
-    }
-    if (dry) {
-      scan.pending = null; // a dry run (a standby, KEEPER_DRY) is not a failed try and never pages
-      deps.log("race-touch", { campaign, minute: Number(m), detail: "a dry run: nothing sent" });
-    }
-    if (unresolved > 0) return fail(`${unresolved} touch(es) not recorded`);
-    scan.tries = { count: 0, nextAt: 0 };
-    return landed;
-  } catch (error) {
-    return fail(text(error)); // an RPC 429 under the posting is a try of the touch, not the Cake's 30-minute back-off
-  }
 }

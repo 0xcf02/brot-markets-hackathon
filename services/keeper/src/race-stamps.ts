@@ -43,7 +43,10 @@ export async function raceStamps(t: CakeTask): Promise<number> {
   let landed = 0;
   try {
     if (now >= scan.probeAt) {
-      const held = await fetchRawMany(landing.rpc, todo.map((i) => cake.subjects[i]!.account));
+      const held = await fetchRawMany(
+        landing.rpc,
+        todo.map((i) => cake.subjects[i]!.account),
+      );
       for (const [n, account] of held.entries()) {
         try {
           const pool = account ? readCurvePool(account.owner, account.data) : null;
@@ -60,7 +63,10 @@ export async function raceStamps(t: CakeTask): Promise<number> {
       const ts = scan.graduated.get(i);
       return ts !== undefined && ts <= cake.content.deadlineAt && (cake.infoAt === 0n || ts <= cake.infoAt);
     });
-    const first = ok.reduce<bigint | null>((a, i) => (a === null || scan.graduated.get(i)! < a ? scan.graduated.get(i)! : a), null);
+    const first = ok.reduce<bigint | null>(
+      (a, i) => (a === null || scan.graduated.get(i)! < a ? scan.graduated.get(i)! : a),
+      null,
+    );
     const send = ok.filter((i) => scan.graduated.get(i) === first);
     if (send.length > 0 && t.nowMs >= scan.tries.nextAt) {
       scan.pending ??= { minute: first!, subjects: send, since: now };
@@ -72,18 +78,26 @@ export async function raceStamps(t: CakeTask): Promise<number> {
           landed++;
           scan.tries = { count: 0, nextAt: 0 };
           deps.memory.done(`stamprec:${cakeAt}:${i}`);
-        } else if (r.ok === "wouldSend") scan.pending = null; // a dry run is no failed try
+        } else if (r.ok === "wouldSend")
+          scan.pending = null; // a dry run is no failed try
         else if (r.refusal === "RecordOutOfWindow") scan.late = { subject: i, minute: first! };
         else {
           const count = scan.tries.count + 1;
-          scan.tries = { count, nextAt: t.nowMs + (left <= TOUCH_URGENT_SECS ? 0 : Math.min(300_000, 60_000 * 2 ** (count - 1))) };
+          scan.tries = {
+            count,
+            nextAt: t.nowMs + (left <= TOUCH_URGENT_SECS ? 0 : Math.min(300_000, 60_000 * 2 ** (count - 1))),
+          };
           t.report.failed++;
           deps.log("cake-stamp-record", { campaign, subject: i, tries: count, detail: r.detail });
         }
       }
     }
   } catch (error) {
-    scan.stuck = { minute: now, since: scan.stuck?.since ?? now, why: error instanceof Error ? error.message : String(error) };
+    scan.stuck = {
+      minute: now,
+      since: scan.stuck?.since ?? now,
+      why: error instanceof Error ? error.message : String(error),
+    };
     deps.log("cake-stamp-record", { campaign, detail: scan.stuck.why });
   }
   raceWarn(t, scan, now, "stamp");

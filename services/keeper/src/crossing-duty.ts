@@ -138,9 +138,11 @@ export function createCrossings(deps: CrossingDeps): Crossings {
       if (held.has(o.address) || refused.has(o.address)) continue;
       const since = dueSince.get(o.address) ?? readAtMs;
       dueSince.set(o.address, since);
-      const result = await record(o).catch(
-        (e: unknown): AttemptResult => ({ attempt: "failed", campaign: o.address as never, detail: String(e) }),
-      );
+      const result = await record(o).catch((e: unknown): AttemptResult => ({
+        attempt: "failed",
+        campaign: o.address as never,
+        detail: String(e),
+      }));
       deps.log("crossing-fallback", { campaign: o.address, attempt: result.attempt, detail: result.detail ?? null });
       if (result.attempt === "refused") refused.add(o.address);
       const at = known.get(o.address)!;

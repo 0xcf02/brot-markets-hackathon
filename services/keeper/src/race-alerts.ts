@@ -33,7 +33,9 @@ export function unreadOf(t: CakeTask, scan: RaceScan, now: bigint) {
   const holes = unreadHoles(scan, limit);
   // Not `minutesBehind`: that is null-safe for a closed book, and a book closed on an unread span is what this counts.
   const first = scan.frontier === null ? minuteOf(t.cake.content.opensAt) : scan.frontier + MINUTE_SECS;
-  const to = [minuteOf(now - RACE_SETTLE_SECS), limit, minuteOf(t.cake.content.deadlineAt)].reduce((a, b) => (a < b ? a : b));
+  const to = [minuteOf(now - RACE_SETTLE_SECS), limit, minuteOf(t.cake.content.deadlineAt)].reduce((a, b) =>
+    a < b ? a : b,
+  );
   const scanned = priceSubjects(t.cake).length > 0 && targetsKnown(t.cake); // a race on curves has no minute to read
   const behind = scanned && first <= to ? Number((to - first) / MINUTE_SECS) + 1 : 0;
   return { holes, behind, any: holes.count > 0 || scan.stuck !== null || scan.pending !== null || scan.late !== null };
@@ -61,7 +63,8 @@ export function raceWarn(t: CakeTask, scan: RaceScan, now: bigint, what: "touch"
   const say = (key: string, stage: string, extra: Record<string, string | number> = {}) =>
     t.alert("race_scan_behind", `${cakeAt}:${key}`, { ...detailOf(t, scan, now, stage), what, ...extra });
   const u = unreadOf(t, scan, now);
-  if (u.holes.count > 0) say(`hole:${u.holes.first}`, "unreadable", { why: "the price service holds no update for them" });
+  if (u.holes.count > 0)
+    say(`hole:${u.holes.first}`, "unreadable", { why: "the price service holds no update for them" });
   if (scan.stuck && now - scan.stuck.since >= STUCK_ALERT_SECS)
     say(`stuck:${scan.stuck.since}`, "stuck", { minute: Number(scan.stuck.minute), why: scan.stuck.why });
   if (scan.pending && (scan.tries.count >= 3 || left <= TOUCH_URGENT_SECS))

@@ -34,7 +34,12 @@ export const getFrom = async (store: ReturnType<typeof openStore>, path: string)
   (await handle(store, new Request(`http://127.0.0.1:4201${path}`), { corsOrigin: "*" }).json()) as Record<string, any>;
 
 /** The pot's route now, after ingesting the chain, with the checks every step shares. */
-export async function served(k: Keeper, w: Parameters<typeof readPot>[0], pot: string, phase: "open" | "in_review" | "closed") {
+export async function served(
+  k: Keeper,
+  w: Parameters<typeof readPot>[0],
+  pot: string,
+  phase: "open" | "in_review" | "closed",
+) {
   const store = await indexedOn(k);
   const body = await getFrom(store, `/api/v1/pots/${pot}`);
   expect(body).toMatchObject({ pot, complete: true, phase });

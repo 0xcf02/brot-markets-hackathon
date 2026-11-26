@@ -138,7 +138,14 @@ export function hermesBlobs(
   const blob = (feed: number, at: bigint) => {
     const price = priceAt(feed, at);
     if (price === null || omit(feed, at)) return null;
-    const parsed = { feedId: feedId(feed), price, conf: 1n, exponent: -8, publishTime: at + 1n, prevPublishTime: at - 1n };
+    const parsed = {
+      feedId: feedId(feed),
+      price,
+      conf: 1n,
+      exponent: -8,
+      publishTime: at + 1n,
+      prevPublishTime: at - 1n,
+    };
     return { vaa: new Uint8Array([feed]), updates: [{ message: new Uint8Array(), proof: [], parsed }] };
   };
   const client: HermesClient = {

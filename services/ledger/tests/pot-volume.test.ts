@@ -94,7 +94,10 @@ describe("a pot's counted volume", () => {
       [slot, P.POT, JSON.stringify({ owner: P.POT, what, infoAt: String(infoAt) })],
     );
     for (const [seq, at] of Object.entries(moved))
-      store.db.run(`UPDATE events SET data = json_set(data, '$.joinedAt', ?) WHERE name = 'PotJoined' AND json_extract(data, '$.seq') = ?`, [String(at), String(seq)]);
+      store.db.run(
+        `UPDATE events SET data = json_set(data, '$.joinedAt', ?) WHERE name = 'PotJoined' AND json_extract(data, '$.seq') = ?`,
+        [String(at), String(seq)],
+      );
     return countedPots(store, new Map(), prices(), PARAMS)[0]!.counted;
   }
   const HALF = P.SOL / 2n / 10_000n; // the fourth join's value: US$0.0.. of the half SOL, the one a late join takes off
