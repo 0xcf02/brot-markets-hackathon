@@ -20,7 +20,7 @@ import { joinPot, potConfirmIx } from "./questions-pot-flow";
 import { addressBytes, ask, openPot, potWorld, readPot, ZERO } from "./questions-pot-kit";
 import { gone, settleAll } from "./questions-pot-settle-kit";
 import { fixtureBytes, setFixture, setRawAccount } from "./readers";
-import { expectError, expectOk, fundedWallet, now, send, setTime } from "./setup";
+import { accountData, expectError, expectOk, fundedWallet, now, send, setTime } from "./setup";
 import { CAKE } from "./structs-questions";
 import { USD, usdcBaker } from "./usdc-support";
 
@@ -195,7 +195,7 @@ async function lifecycle(usdc: boolean, stamps: Record<number, bigint>, winners:
   return { r, bakers, paid, unit };
 }
 function winnersOf(r: Awaited<ReturnType<typeof opened>>) {
-  const mask = decode(CAKE, r.w.client.svm.getAccount(r.at.cake).data).winners as number;
+  const mask = decode(CAKE, accountData(r.w, r.at.cake)).winners as number;
   return [0, 1, 2, 3, 4, 5, 6, 7].filter((i) => mask & (1 << i));
 }
 

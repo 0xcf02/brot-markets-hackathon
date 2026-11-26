@@ -31,7 +31,7 @@ const BACKSTOP = 2_592_000n;
 async function setOpen(w: Awaited<ReturnType<typeof potWorld>>, open: number) {
   const at = await P.configPda();
   const account = w.client.svm.getAccount(at) as EncodedAccount;
-  const config = decode(GLOBAL_CONFIG, account.data);
+  const config = decode(GLOBAL_CONFIG, new Uint8Array(account.data));
   w.client.svm.setAccount({
     ...account,
     address: at,
