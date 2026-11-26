@@ -5,12 +5,15 @@
  *          for the subject, and only if the first update at or after it reaches the subject's target (and the book is open
  *          and the minute is at or before the book's earliest) does it post the proof and record it. SIMULATES, sends nothing,
  *          unless `--yes`. Never run by the lane that wrote it (no key, no cluster).
- * Version: 0.1.0
- * Sprint:  51 (lane qs: the fix round)
+ * Version: 0.2.0 (the delta round: the RPC URL from a file or the environment; 0.1.0)
+ * Sprint:  51 (lane qs: the fix round, the delta round)
  *
  * Usage: bun services/keeper/scripts/race-record.ts --pot <race pot address> --subject <index> --minute <unix seconds, a whole minute>
- *          [--keypair <wallet.json>] [--rpc <url>] [--hermes <https URL on Pyth's hosts>] [--yes]
- *        The key: `HERMES_API_KEY_FILE=<a file holding it>`, never argv. It is never printed.
+ *          [--keypair <wallet.json>] [--hermes <https URL on Pyth's hosts>] [--yes]
+ *        The keys: `HERMES_API_KEY_FILE=<a file holding it>`, never argv. It is never printed. The RPC URL (it may carry a
+ *        key): `RPC_URL_FILE=<a file holding it>`, or `RPC_URL=<url>` in the environment; `--rpc <url>` still works for a public
+ *        URL but argv is readable by other users of a shared machine, so a keyed one never goes there. No RPC URL is printed, not
+ *        even its host: only where it came from. Without any, the public devnet's.
  */
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -35,6 +38,19 @@ import { hermesClient, type HermesClient } from "../src/pyth-hermes";
 import { readMinute } from "../src/race-read";
 import { bookOpen, isRace, MINUTE, wantsMinute } from "../src/race-rules";
 import { loadKeeperSigner } from "../src/signer";
+
+/** The RPC URL: a file, then the environment, then `--rpc`, then the public devnet's; `from` says which (never the URL itself). */
+export function rpcUrlOf(argv: string | undefined, env: Record<string, string | undefined>) {
+  const file = env.RPC_URL_FILE?.trim();
+  if (file) {
+    const url = readFileSync(file, "utf8").trim();
+    if (!url) throw new Error("RPC_URL_FILE is empty");
+    return { url, from: "RPC_URL_FILE" };
+  }
+  if (env.RPC_URL?.trim()) return { url: env.RPC_URL.trim(), from: "RPC_URL" };
+  if (argv) return { url: argv, from: "--rpc" };
+  return { url: "https://api.devnet.solana.com", from: "the public devnet" };
+}
 
 export type RaceRecordRun = {
   rpc: SolanaRpc;
@@ -104,7 +120,7 @@ if (import.meta.main) {
   const [pot, subject, minute] = [arg("pot"), arg("subject"), arg("minute")];
   if (!pot || subject === undefined || !minute)
     throw new Error("usage: --pot <address> --subject <n> --minute <unix>; see the header");
-  const rpcUrl = arg("rpc") ?? "https://api.devnet.solana.com";
+  const rpc = rpcUrlOf(arg("rpc"), process.env);
   const url = hermesUrl(arg("hermes"));
   if ("refused" in url) throw new Error(url.refused.replace("KEEPER_HERMES_URL", "--hermes"));
   const file = process.env.HERMES_API_KEY_FILE?.trim();
@@ -112,11 +128,9 @@ if (import.meta.main) {
   if (!apiKey) throw new Error("set HERMES_API_KEY_FILE to a file holding your Pyth service key");
   const payer = await loadKeeperSigner(arg("keypair") ?? join(homedir(), ".config/solana/id.json"));
   const send = process.argv.includes("--yes");
-  console.log(
-    JSON.stringify({ rpc: new URL(rpcUrl).origin, hermes: new URL(url.url).origin, wallet: payer.address, send }),
-  );
+  console.log(JSON.stringify({ rpc: rpc.from, hermes: new URL(url.url).origin, wallet: payer.address, send }));
   const result = await runRaceRecord({
-    ...{ rpc: rpcFor(rpcUrl), payer, pot, subject: Number(subject), minute: BigInt(minute), send },
+    ...{ rpc: rpcFor(rpc.url), payer, pot, subject: Number(subject), minute: BigInt(minute), send },
     hermes: hermesClient({ url: url.url, apiKey }),
   });
   console.log(JSON.stringify(result, (_, x) => (typeof x === "bigint" ? x.toString() : x), 2));
