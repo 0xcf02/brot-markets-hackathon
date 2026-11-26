@@ -30,12 +30,35 @@ export async function buildPotRecord(a: {
   what: CakeRecordWhat;
   subjects?: readonly number[];
   proofs?: readonly Address[];
+  /** A touch's minute (Unix seconds, a whole minute). */
+  at?: bigint;
 }): Promise<Instruction> {
   if (a.what === "baseline" && isLevelOnPrice(a.cake))
     throw new RangeError("a ranges question on a price has no baseline: its exponent is written at its opening");
   const used = usedSubjects(a.cake);
   const named = [...(a.subjects ?? used.map((_, i) => i))];
   const proofs = [...(a.proofs ?? [])];
+  if (a.what === "crossing") {
+    // The Clock's crossing reads the cluster's own clock: its one subject is the Clock and no account follows (spec 4).
+    if (named.length !== 1 || used[named[0]!]?.source !== SubjectSource.Clock)
+      throw new RangeError("a Clock crossing names the one Clock subject");
+    if (proofs.length > 0) throw new RangeError("a Clock crossing takes no account");
+    return buildCakeRecord({ owner: a.pot, pot: true, what: a.what, subjects: named, accounts: [] });
+  }
+  if (a.what === "touch") {
+    // A touch is one price subject's proof at a whole minute.
+    if (named.length !== 1 || used[named[0]!]?.source !== SubjectSource.PythPrice)
+      throw new RangeError("a touch names exactly one price subject");
+    if (proofs.length !== 1) throw new RangeError("a touch takes the one proof account of its minute");
+    return buildCakeRecord({
+      owner: a.pot,
+      pot: true,
+      what: a.what,
+      subjects: named,
+      accounts: proofs,
+      ...(a.at === undefined ? {} : { at: a.at }),
+    });
+  }
   const accounts = named.map((i) => {
     const subject = used[i];
     if (subject === undefined) throw new RangeError(`the Cake has no subject ${i}`);

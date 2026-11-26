@@ -5,7 +5,7 @@
  *          one per subject named, read-only; a re-read's extra proofs, read-only and at most four, only on a campaign the
  *          screen read as kind 19), the argument bytes the program refuses, and each instruction in words from its
  *          bytes. The devnet build's instructions only (./summary-cluster.ts refuses them elsewhere).
- * Version: 0.1.3 (a pot's Cake told from the bytes, a seat that is neither refused; 0.1.2, the question's words moved to ./summary-cake-question.ts; 0.1.1, Sprint 49: a pot's Cake named as a pot's)
+ * Version: 0.1.4 (Sprint 51: a record's five `what` bytes, ./summary-cake-record.ts; 0.1.3, a pot's Cake told from the bytes, a seat that is neither refused; 0.1.2, the question's words moved to ./summary-cake-question.ts; 0.1.1, Sprint 49: a pot's Cake named as a pot's)
  * Sprint:  47 (lane qw: the Cake and kind 19); 49
  *
  * The Cake's rent (2,048 bytes) is named in words and kept out of `lamportsAtMost`, as an opening's rents are: it comes
@@ -20,6 +20,7 @@ import type { Cluster } from "../read/clusters";
 import { ACCOUNT_LEN_QUESTIONS, SEEDS_QUESTIONS } from "../read/constants-questions";
 import { formatSol } from "../read/format";
 import { REREAD_EXTRA_PROOFS_MAX } from "./reread";
+import { recordExtras, recordText } from "./summary-cake-record";
 import { POOLS, questionText, subjectsText, used } from "./summary-cake-question";
 import { findPdaSync } from "./summary-vault";
 
@@ -66,14 +67,12 @@ export function cakeExtras(type: B, d: Record<string, any>, a: Slots, extra: rea
         ? null
         : "a Cake's creation takes each stake-pool subject's pool, read-only, after the listed accounts, and nothing else";
     }
-    case B.CakeRecord:
-      if (cakeOwnerKind(a) === null) return WRONG_SEAT;
-      if (d.what >= 2 && d.what <= 4)
-        return "a touch, a stamp or a Clock crossing, which the program refuses until a pot's format reads it (InstructionNotBuilt)";
-      if (d.what > 4 || d.at !== 0n) return "the program refuses these arguments (BadInstructionData)";
-      return extra.length === bitsOf(d.subjects).length && allReadOnly(extra)
-        ? null
-        : "a record takes one proof or pool per subject named, read-only, in subject order, after the listed accounts";
+    case B.CakeRecord: {
+      const owner = cakeOwnerKind(a);
+      return owner === null
+        ? WRONG_SEAT
+        : recordExtras(d as { what: number; subjects: number; at: bigint }, owner, extra);
+    }
     case B.CakeResolve:
       if (cakeOwnerKind(a) === null) return WRONG_SEAT;
       if (d.radius !== 0n) return "a two-answer Cake claims no radius: the program refuses it (BadInstructionData)";
@@ -128,11 +127,8 @@ export function describeCake(type: B, a: Slots, d: Record<string, any>, extra: r
       return { text, lamports: 0n };
     }
     case B.CakeRecord: {
-      const named = bitsOf(d.subjects).join(", ");
-      const what = d.what === 0 ? "baseline" : "measure";
-      const from = extra.map((m) => m.address).join(", ");
       const whose = cakeOwnerKind(a) === "pot" ? "pot" : "campaign";
-      const text = `Record the ${what} of subject ${named} of the Cake ${cake} (${whose} ${a.owner.address}) from ${from}: each record is written once, inside its window`;
+      const text = recordText(d as { what: number; subjects: number; at: bigint }, cake, whose, a.owner.address, extra);
       return { text, lamports: 0n };
     }
     case B.CakeResolve:
