@@ -10,7 +10,7 @@
 import { describe, expect, test } from "bun:test";
 
 import * as P from "./program";
-import { cakeResolveIx } from "./questions-cake-flow";
+import { cakeRecordIx, cakeResolveIx } from "./questions-cake-flow";
 import { readCake } from "./questions-cake-read";
 import { baker, DAY, graduate, opened } from "./questions-new-stamps-kit";
 import { book, closeOut, purse } from "./questions-new-kit";
@@ -66,6 +66,15 @@ describe("new stamp rules", () => {
     expect(readCake(o.w, o.at.cake).winners).toBe(0b010);
     await closeOut(o.w, o.at, bakers, false);
     expect(await purse(o.w, false, late.address)).toBe(start);
+  });
+
+  test("a touch names a Pyth subject and a crossing the Clock: a curve's subject is refused for both", async () => {
+    const race = await opened("race");
+    setTime(race.w.client, race.t + 700n);
+    const touch = cakeRecordIx(race.at.cake, race.at.pot, 3, 0b1, [race.list[0]!], race.t + 600n);
+    expectError(await send(race.w, [touch]), "BadInstructionData");
+    const when = await opened("when");
+    expectError(await send(when.w, [cakeRecordIx(when.at.cake, when.at.pot, 4, 0b1, [], 0n)]), "BadInstructionData");
   });
 
   test("question 91: a first boundary at or before the opening is refused, a later one opens", async () => {

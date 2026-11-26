@@ -38,8 +38,13 @@ async function contested(o: { exact?: boolean } = {}) {
   const [book] = await proofsAt(w, t, [[FIXTURE.SOL, SOL_HIT]]);
   return { ...r, bakers, start, t, book: book!, earlier: o.exact ? t : t - 600n };
 }
-const search = async (c: Awaited<ReturnType<typeof contested>>, minute: bigint, price: bigint, gap = 2n) =>
-  (await proofsAt(c.w, minute, [[FIXTURE.BTC, price]], gap))[0]!;
+const search = async (
+  c: Awaited<ReturnType<typeof contested>>,
+  minute: bigint,
+  price: bigint,
+  gap = 2n,
+  exponent?: number,
+) => (await proofsAt(c.w, minute, [[FIXTURE.BTC, price]], gap, exponent))[0]!;
 const page = async (c: Awaited<ReturnType<typeof contested>>, proofs: Awaited<ReturnType<typeof search>>[]) =>
   send(c.w, [await potRereadIx(c.at, proofs)]);
 
@@ -107,6 +112,7 @@ describe("race review", () => {
     // Short of its target, a minute after the decisive one, a minute outside the question. (A search proof names the minute
     // it was published in, so it is never stale: a proof published late names the next minute.)
     expectError(await page(c, [sol, await search(c, c.earlier, 99_999n * E8)]), "TouchNotReached");
+    expectError(await page(c, [sol, await search(c, c.earlier, BTC_HIT, 2n, -9)]), "PriceExponentChanged");
     expectError(await page(c, [sol, await search(c, c.t + 60n, BTC_HIT)]), "TouchNotEarlier");
     expectError(await page(c, [sol, await search(c, c.opens - 120n, BTC_HIT)]), "RecordOutOfWindow");
     // The book's own subject, not earlier than the book's minute: no new fact.

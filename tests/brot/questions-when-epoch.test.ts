@@ -49,6 +49,11 @@ describe("when: an epoch's start", () => {
     expect([cake.state, cake.void_reason]).toEqual([2, P.VoidReason.MissedWindow]);
   });
 
+  test("the birth: an epoch that has started is no question, and the next one is", async () => {
+    expectError((await opened({ epoch: true, epochStart: E0 })).at.sent, "AnswerCertainAtBirth");
+    expectOk((await opened({ epoch: true })).at.sent);
+  });
+
   test("joins lock when the epoch starts; the pot waits for its start before the deadline", async () => {
     const o = await opened({ epoch: true });
     const baker = await fundedWallet(o.w, 100n);

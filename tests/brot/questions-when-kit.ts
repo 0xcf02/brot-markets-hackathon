@@ -19,7 +19,14 @@ export const DAY = 86_400n;
 /** Slot N lies 300,000 slots ahead: the fastest pace brings it in 16.7 hours, the slowest in 3.5 days. */
 export const AHEAD = 300_000n;
 
-export type Over = { usdc?: boolean; epoch?: boolean; bounds?: bigint[]; ahead?: bigint; days?: bigint };
+export type Over = {
+  usdc?: boolean;
+  epoch?: boolean;
+  epochStart?: bigint;
+  bounds?: bigint[];
+  ahead?: bigint;
+  days?: bigint;
+};
 
 /** The pot opened 100,000 slots into epoch E0, on slot `S0 + ahead` or on the start of epoch E0 + 1. */
 export async function opened(o: Over = {}) {
@@ -36,12 +43,12 @@ export async function opened(o: Over = {}) {
     format: PotFormat.When,
     answerCount: bounds.length + 2,
     values: [...bounds, ...Array<bigint>(7 - bounds.length).fill(0n), o.epoch ? 0n : slot],
-    ...(o.epoch ? { epochStart: E0 + 1n } : {}),
+    ...(o.epoch ? { epochStart: o.epochStart ?? E0 + 1n } : {}),
     marks: [{ field: o.epoch ? 1 : 0 }],
     deadlineAt: onGrid(t + (o.days ?? 3n) * DAY),
   });
   const at = await openPot(w, a);
-  return { w, at, t, s0, slot, bounds, deadline: readPot(w, at.pot).deadline_at as bigint };
+  return { w, at, t, s0, slot, bounds, deadline: at.sent.ok ? (readPot(w, at.pot).deadline_at as bigint) : 0n };
 }
 export type Opened = Awaited<ReturnType<typeof opened>>;
 
