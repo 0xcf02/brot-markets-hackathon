@@ -2,8 +2,8 @@
  * Purpose: the words of a pot's tally, snapshot and settlement, from the very bytes signed (QUESTION-FORMATS-SPEC 1.0.5
  *          sections 5.1 and 7.2 to 7.5; Sprint 50's 68 and 70 to 76), split from ./summary-pot-settle.ts (which holds the
  *          accounts each takes): who is paid from the pot's vault, the program choosing every amount, what a closed or
- *          never-opened USDC account of the recipient does (the payout is held in the pot, nothing paid, the entry stays open),
- *          what a held or frozen account does (its escrow), and what a creator's cancel keeps of a sponsor's prize.
+ *          never-opened or frozen USDC account of the recipient does (the payout is sent to the recipient's escrow of the pot,
+ *          which escrow_release pays out later: nothing stays held, decision C reversed by lane qp), and what a creator's cancel keeps of a sponsor's prize.
  * Version: 0.1.0 (Sprint 50's fix round: the held payout, the rent of a tally's joins, the snapshot's three modes, a cancel's
  *          prize)
  * Sprint:  50 (lane qw: the pot's settlement)
@@ -31,9 +31,9 @@ export const TAIL: Partial<Record<B, number>> = {
 
 const unit = (usdc: boolean) => (usdc ? "USDC" : "SOL");
 
-/** Said where a USDC payout may be held: the recipient's own token account is closed or was never opened. */
+/** Said where a USDC payout may go to the escrow: the recipient's own token account is closed, frozen or was never opened. */
 const HOLD =
-  "; if its USDC account is closed or was never opened, nothing is paid now and the payout is held in the pot, owed";
+  "; if its USDC account is closed, frozen or was never opened, the payout is sent to its escrow of this pot, which escrow_release pays out later";
 
 /** What a sponsor's prize gets back after a void: Brot's part only where the program returns it (never after a paid pot's cancel). */
 function sponsorBack(read: Pot | undefined): string {

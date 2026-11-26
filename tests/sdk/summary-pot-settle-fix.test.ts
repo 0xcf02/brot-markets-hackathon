@@ -77,10 +77,10 @@ describe("the summary of a settlement, after the fix round", () => {
     const usdc = read(pot, potOf({ currency: R.Currency.Usdc, mint }));
     const sol = read(pot, potOf({ currency: R.Currency.Sol }));
     const pay = await T.buildPotSettleEntry({ pot, baker, answer: 2, usdc: { mint } });
-    const held = "closed or was never opened, nothing is paid now and the payout is held in the pot, owed";
+    const held = "closed, frozen or was never opened, the payout is sent to its escrow of this pot";
     expect(one(pay, usdc).text).toContain(held);
     const solPay = await T.buildPotSettleEntry({ pot, baker, answer: 2 });
-    expect(one(solPay, sol).text).not.toContain("held in the pot");
+    expect(one(solPay, sol).text).not.toContain("its escrow of this pot");
     for (const ix of [
       await T.buildPotSettleCreatorShare({ pot, creator, usdc: { mint } }),
       await T.buildPotSettlePrize({ pot, recipient: creator, usdc: { mint } }),
