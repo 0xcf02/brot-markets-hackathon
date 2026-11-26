@@ -74,7 +74,8 @@ describe("the new formats' results in the SDK", () => {
     ];
     for (const [m, down, to] of counts) {
       const { w, at } = await run(count(m, down), to);
-      expect([m, down, to, { winners: R.countWinners(cakeOf(w, at)) }]).toEqual([m, down, to, stored(w, at)]);
+      const got: unknown[] = [m, down, to, { winners: R.countWinners(cakeOf(w, at)) }];
+      expect(got).toEqual([m, down, to, stored(w, at)]);
     }
     const rank = (down: boolean) => (w: World) =>
       ask(w, { format: PotFormat.Ranking, answerCount: 6, orderDesc: down ? 1 : 0 });
@@ -88,7 +89,8 @@ describe("the new formats' results in the SDK", () => {
     ];
     for (const [down, to] of ranks) {
       const { w, at } = await run(rank(down), to);
-      expect([down, to, { winners: R.rankWinners(cakeOf(w, at)) }]).toEqual([down, to, stored(w, at)]);
+      const got: unknown[] = [down, to, { winners: R.rankWinners(cakeOf(w, at)) }];
+      expect(got).toEqual([down, to, stored(w, at)]);
     }
   });
 
