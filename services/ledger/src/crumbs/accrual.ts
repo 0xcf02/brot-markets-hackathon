@@ -33,10 +33,21 @@ export function accrualOf(indexer: IndexerFile, prices: Store, params: Valuation
   const finalized = indexer.db.prepare(
     "SELECT min(block_time) AS t FROM events WHERE campaign = ? AND opening = ? AND name = 'CampaignFinalized'",
   );
+  // A pot's opening (Sprint 50's fix round): its `PotFinalized`, between its `PotOpened` and the address's next one
+  // (a pot's events have no campaign and no opening: they sit under the pot's address, in the order of the chain).
+  const potFinalized = indexer.db.prepare(
+    `SELECT min(e.block_time) AS t FROM events e, pots p WHERE p.pot = ?1 AND p.opening = ?2 AND e.subject = ?1
+       AND e.name = 'PotFinalized' AND e.slot >= p.opened_slot
+       AND e.slot < coalesce((SELECT min(n.opened_slot) FROM pots n WHERE n.pot = ?1 AND n.opening > ?2), 9007199254740991)`,
+  );
+  const hasPots = indexer.db.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'pots'").get() !== null;
+  const finalizedAt = (campaign: string, opening: number): number | null =>
+    (finalized.get(campaign, opening) as { t: number | null }).t ??
+    (hasPots ? ((potFinalized.get(campaign, opening) as { t: number | null } | null)?.t ?? null) : null);
   return fillCrumbsInputs(indexer, prices, params, wallet).map((r) => ({
     ...{ campaign: r.campaign, opening: r.opening, baker: r.baker, usdMicros: r.usdMicros, held: r.held },
     crumbs: r.usdMicros === null ? 0n : r.usdMicros / USD_MICROS_PER_CRUMB,
-    finalizedAt: (finalized.get(r.campaign, r.opening) as { t: number | null }).t,
+    finalizedAt: finalizedAt(r.campaign, r.opening),
   }));
 }
 

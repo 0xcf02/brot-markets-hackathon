@@ -48,6 +48,8 @@ import { readEvents, type UnknownEvent } from "../../keeper/src/unknown-events";
 const KEPT = new Set([
   ...["CampaignOpened", "EntryAdded", "VoucherUsed", "LateTallied"],
   ...["CampaignResolved", "CampaignVoided", "CampaignFinalized", "CakeCreated"],
+  // Sprint 50: what a pot's point reads (the indexer's pot-points.ts): its opening, its joins and its snapshot.
+  ...["PotOpened", "PotJoined", "PotFinalized"],
 ]);
 const PAGE = 1_000;
 const AT_ONCE = 4;

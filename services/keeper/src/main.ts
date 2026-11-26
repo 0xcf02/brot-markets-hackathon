@@ -25,6 +25,7 @@ import { configAddress, decodeGlobalConfig, fetchRaw, readChainTime, rpcFor } fr
 
 import { createAlerter } from "./alert";
 import { cakeSetup } from "./cake-setup";
+import { createPotScan } from "./pot-chain";
 import { Backoff, DailyClock } from "./backoff";
 import { createChainWatch } from "./chain-watch";
 import { createClockDuties, DUTY_HORIZON_MS } from "./clock-duty";
@@ -85,7 +86,12 @@ const landing = { rpc, payer, fees: ops.fees, batchMax: ops.batchMax };
 // Sprint 47: kind 19's Cake duties in their own loop; KEEPER_CAKE=off keeps only the 30-day backstop's resolution.
 const landingNow = () => ({ ...landing, dryRun: config.dryRun || !allowed() });
 const cakeOff = process.env.KEEPER_CAKE === "off";
-const cake = cakeSetup({ rpc, payer, alerter, log, landingFor: landingNow, off: cakeOff, cluster: config.cluster });
+// Sprint 50: the pots' duties share the settlement's USDC memory, so the escrows a pot's payouts move into are released.
+const usdc = createUsdcState();
+const cake = cakeSetup({
+  ...{ rpc, payer, alerter, log, landingFor: landingNow, off: cakeOff, cluster: config.cluster },
+  ...{ settle: ops.settle, usdc },
+});
 const cycle: CycleContext = {
   landing,
   settle: {
@@ -95,7 +101,7 @@ const cycle: CycleContext = {
     sweepMinLamports: ops.sweepMinLamports,
     invariants: { alerter, raised: new Set() },
     v5: SDK_V5_BUILDERS,
-    usdc: createUsdcState(),
+    usdc,
     alerter,
   },
   watch: createChainWatch(alerter, ops.thresholds, ops.idle, Date.now, scheduledFrom(config.houseSchedulePath)),
@@ -105,6 +111,8 @@ const cycle: CycleContext = {
   // Sprint 43: the pool-price windows; it acts only on campaigns of that kind, so it stays on unless said off.
   pool: process.env.KEEPER_POOL === "off" ? null : newPoolMemory(),
   cake: cake.runner,
+  // Sprint 50: the pots, found only while a pot format is on or a pot is known; KEEPER_POTS=off reads none.
+  pots: process.env.KEEPER_POTS === "off" ? null : createPotScan(),
 };
 
 const restart =

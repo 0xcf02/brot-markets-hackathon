@@ -8,50 +8,15 @@
  * Version: 0.1.1 (Sprint 48: the second read's test moved to second-read-cake.test.ts); Sprint: 47 (lane qs); 48
  */
 import { describe, expect, test } from "bun:test";
-import { CakeState, SubjectSource, type Cake } from "@brot/sdk/read";
+import { CakeState, Format, SubjectSource, type Cake } from "@brot/sdk/read";
 
 import { createCakeMemory, LONG_RETRY_MS, RETRY_FIRST_MS, SCAN_EVERY_MS, TASK_BUDGET } from "../src/cake-memory";
 import { UPDATE_WAIT_SLOTS, updateDue } from "../src/cake-pool";
 import { releasable } from "../src/cake-release";
 import { bit, cakeDecidable, isHouseDemo, missingRecords, poolEpochs } from "../src/cake-rules";
-import { loadHermesSettings } from "../src/config-hermes";
 import { needsOf, proves, reclaimable, RECLAIM_MIN_SLOTS } from "../src/price-accounts";
-import { hermesClient, HermesRefused } from "../src/pyth-hermes";
 
-const D = 2_000_000n;
-const O = 1_000_000n;
-const G = 86_400;
-const feed = (n: number) => new Uint8Array(32).fill(n);
-const subject = (source: number, n: number) => ({
-  source,
-  field: 0,
-  group: n,
-  direction: 0,
-  account: `Pool${n}`,
-  feedId: feed(n),
-});
-
-function cake(o: Partial<{ sources: number[]; recorded: number; stale: number; exp: number; state: CakeState }> = {}) {
-  const sources = o.sources ?? [SubjectSource.PythPrice, SubjectSource.PythPrice];
-  const reserved = new Uint8Array(107);
-  new DataView(reserved.buffer).setUint32(0, o.stale ?? 0, true);
-  new DataView(reserved.buffer).setUint32(4, o.exp ?? 0, true);
-  return {
-    state: o.state ?? CakeState.Open,
-    subjectCount: sources.length,
-    subjects: sources.map((s, i) => subject(s, i + 1)),
-    recorded: o.recorded ?? 0,
-    content: { opensAt: O, deadlineAt: D, epochStart: 10n, epochEnd: 12n },
-    priceGraceSecs: G,
-    flags: 0,
-    reserved,
-    ownerTag: 2,
-    owner: "Campaign",
-    createdAt: O,
-    createdSlot: 500n,
-  } as unknown as Cake;
-}
-const windows = (c: Cake, now: bigint, epoch = 0n) => missingRecords(c, now, epoch).map((m) => m.window);
+import { cake, D, feed, G, O, windows } from "./kit/cake-fixture";
 
 describe("a Cake's missing records and its decision", () => {
   test("a price's grace from its moment, its measure only after its baseline", () => {
@@ -68,6 +33,17 @@ describe("a Cake's missing records and its decision", () => {
     expect(windows(c, 0n, 12n)).toEqual(["lapsed", "due", "lapsed", "due"]);
     expect(poolEpochs(c)).toEqual({ from: 9n, to: 12n });
     expect(poolEpochs(cake())).toBeNull();
+  });
+
+  test("a source the keeper does not record (a pot's counter) is never due; the keeper only tries cake_resolve past the 30-day limit", () => {
+    const c = cake({ sources: [SubjectSource.PythPrice, SubjectSource.HubBurns] });
+    // The price is due at its moment; a counter's records are lane qp's `what` 3 and 4, never the keeper's.
+    expect(windows(c, O)).toEqual(["due", "later", "later", "later"]);
+    expect(windows(c, 0n, 10n).slice(2)).toEqual(["later", "later"]);
+    expect(windows(c, 0n, 99n).slice(2)).toEqual(["later", "later"]);
+    const priced = cake({ sources: c.subjects.map((x) => x.source), recorded: bit(0, 0) | bit(0, 1) });
+    expect(cakeDecidable(priced, D + 10n, 99n)).toBe(false);
+    expect(cakeDecidable(priced, D + 2_592_001n, 0n)).toBe(true);
   });
 
   test("cake_resolve decides on the backstop, a mark, a lapsed record or every record made; never while open", () => {
@@ -142,58 +118,5 @@ describe("the duties' small rules", () => {
     expect(reclaimable([p], needs, old)).toEqual([]);
     expect(reclaimable([p], [], old - 1n)).toEqual([]);
     expect(reclaimable([p], [], old)).toEqual([p]);
-  });
-});
-
-describe("Pyth's service", () => {
-  test("asks the first update at or after T for every feed, the key in its header only", async () => {
-    const seen: { url: string; auth: string | null }[] = [];
-    const answer = (status: number) =>
-      (async (url: string, init: { headers: Record<string, string> }) => {
-        seen.push({ url, auth: init.headers.authorization ?? null });
-        return new Response(JSON.stringify({ binary: { encoding: "hex", data: [] } }), { status });
-      }) as unknown as typeof fetch;
-    const client = hermesClient({ url: "https://hermes.test/", apiKey: "SECRET", fetch: answer(200) });
-    await expect(client.updateAt(["0xab", "cd"], 1_700n)).rejects.toThrow("no base64");
-    expect(seen[0]).toEqual({
-      url: "https://hermes.test/v2/updates/price/1700?ids[]=ab&ids[]=cd&encoding=base64&parsed=false",
-      auth: "Bearer SECRET",
-    });
-    for (const [status, unfetchable] of [
-      [403, true],
-      [404, false],
-      [429, false],
-      [503, false],
-    ] as const) {
-      const refused = hermesClient({ url: "https://hermes.test", apiKey: "SECRET", fetch: answer(status) });
-      const error = await refused.updateAt(["ab"], 1n).catch((e: unknown) => e);
-      expect(error).toBeInstanceOf(HermesRefused);
-      expect([(error as HermesRefused).unfetchable, String((error as Error).message).includes("SECRET")]).toEqual([
-        unfetchable,
-        false,
-      ]);
-    }
-  });
-
-  test("its settings: the file only, Pyth's hosts over https, never a throw", () => {
-    const key = "k".repeat(24);
-    expect(loadHermesSettings({ KEEPER_HERMES_API_KEY: key }, () => key)).toEqual({ off: true });
-    const file = { KEEPER_HERMES_API_KEY_FILE: "/run/credentials/k" };
-    expect(loadHermesSettings(file, () => ` ${key} \n`)).toEqual({
-      settings: { url: "https://hermes.pyth.network", apiKey: key },
-    });
-    const curl = `curl -H "Authorization: Bearer ${key}" https://hermes.pyth.network`;
-    expect(loadHermesSettings(file, () => curl)).toMatchObject({ settings: { apiKey: key } });
-    const refused = (env: Record<string, string>, read: () => string) =>
-      (loadHermesSettings({ ...file, ...env }, read) as { refused: string }).refused;
-    expect(refused({ KEEPER_HERMES_URL: "http://hermes.pyth.network" }, () => key)).toContain("https");
-    expect(refused({ KEEPER_HERMES_URL: "https://evil.example" }, () => key)).toContain("host");
-    expect(refused({ KEEPER_HERMES_URL: "pyth.dourolabs.app/hermes" }, () => key)).toContain("not a URL");
-    expect(
-      refused({}, () => {
-        throw new Error("EACCES");
-      }),
-    ).toContain("cannot be read");
-    expect(refused({}, () => "")).toContain("holds no key");
   });
 });

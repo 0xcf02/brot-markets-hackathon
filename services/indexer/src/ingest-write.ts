@@ -15,13 +15,24 @@
  *          touches, the rest of the ingest going on (red team H2). Since Sprint 47, a kind 19 Cake's events are stored
  *          with no campaign and under their Cake (cakes.ts); a Cake event's campaign, for a freeze, is its `owner`.
  *          Since Sprint 48, a `CakeCreated`'s creating `cake_create` is kept beside it (cake-content.ts).
- * Version: 0.5.1 (Sprint 48: the Cake's creating instruction; 0.5.0, Sprint 47: the Cake's events; 0.4.0, the fix
- *          round: skipped events recorded, the undecodable parked;
+ *          Since Sprint 50, a pot's events, and its Cake's records and resolution, are stored under the pot
+ *          (`events.subject`, pot-events.ts) and projected as a record (project-pot.ts), its creating `pot_open` kept beside
+ *          its `PotOpened` (pot-content.ts), and the pot is listed as touched for the gap check (gaps.ts).
+ * Version: 0.6.0 (Sprint 50: the pot; 0.5.1, Sprint 48: the Cake's creating instruction; 0.5.0, Sprint 47: the Cake's
+ *          events; 0.4.0, the fix round: skipped events recorded, the undecodable parked;
  *          0.3.0, Sprint 46: unknown events skipped; 0.2.1, Sprint 37's fix round: one reserve row a payout; 0.2.0,
  *          Sprint 37: the USDC rows)
  * Sprint:  08 (indexer, API, relay and points); 31 (indexer v3); 37 (lane s37a); 46 (lane qs); 47 (lane qs); 48
  */
-import { accountKeysOf, eventCampaign, eventSeq, type Cluster, type RpcTransaction } from "@brot/sdk/read";
+import type { Address } from "@solana/kit";
+import {
+  accountKeysOf,
+  eventCampaign,
+  eventSeq,
+  potCakeAddress,
+  type Cluster,
+  type RpcTransaction,
+} from "@brot/sdk/read";
 
 import { readEvents, type UnknownEvent } from "../../keeper/src/unknown-events";
 import { cakeCreateData } from "./cake-content";
@@ -29,11 +40,36 @@ import { campaignOf } from "./cake-events";
 import { jsonOf, rawOf } from "./codec";
 import { forgetSignature, recordSkipped } from "./db/skipped";
 import type { Store } from "./db/store";
+import { potOpenOf } from "./pot-content";
+import { adoptReserved, reservedPots } from "./pot-reserved";
 import { projectAddress } from "./project";
-import { projectSubject, subjectOf, type Subject } from "./project-records";
+import { earliest, projectSubject, subjectOf, type Subject } from "./project-records";
 import { tokenRows, type TokenRows } from "./token-moves";
 
 export type Pending = { signature: string; slot: number; ord: number; tries: number };
+
+/** `["pot_cake", owner]` of the owners seen, so each is derived once (bounded: a long run never grows it past this). */
+const potCakeOf = new Map<string, string>();
+
+/**
+ * The Cake addresses of `events` that are a pot's Cake: a `CakeRecorded` or `CakeResolved` whose `cake` is
+ * `["pot_cake", owner]` (a kind 19 Cake is `["cake", owner]`, and no address is both). Derived, never guessed.
+ */
+async function potCakesOf(events: readonly { name: string; data: unknown }[]): Promise<Set<string>> {
+  const found = new Set<string>();
+  for (const e of events) {
+    if (e.name !== "CakeRecorded" && e.name !== "CakeResolved") continue;
+    const { cake, owner } = e.data as { cake: string; owner: string };
+    let derived = potCakeOf.get(owner);
+    if (derived === undefined) {
+      derived = await potCakeAddress(owner as Address);
+      if (potCakeOf.size >= 10_000) potCakeOf.clear();
+      potCakeOf.set(owner, derived);
+    }
+    if (derived === cake) found.add(cake);
+  }
+  return found;
+}
 
 /** Writes one transaction's USDC rows (token-moves.ts), each `INSERT OR IGNORE` on its key. */
 function tokenWriter(store: Store) {
@@ -97,6 +133,9 @@ export function signatureWriter(store: Store, cluster: Cluster = "devnet", netFr
   const keepCakeCreate = store.db.prepare(
     "INSERT OR IGNORE INTO cake_contents (signature, ix_index, cake, data) VALUES (?, ?, ?, ?)",
   );
+  const keepPotOpen = store.db.prepare(
+    "INSERT OR IGNORE INTO pot_contents (signature, ix_index, pot, data, accounts) VALUES (?, ?, ?, ?, ?)",
+  );
   const writeTokens = tokenWriter(store);
   return async function write(p: Pending, tx: RpcTransaction): Promise<Written> {
     const { events, unknown, undecodable } = readEvents(tx, cluster);
@@ -112,13 +151,16 @@ export function signatureWriter(store: Store, cluster: Cluster = "devnet", netFr
       return { touched: new Set(), unknown, undecodable, frozen };
     }
     const tokens = await tokenRows(tx, events);
+    const potCakes = await potCakesOf(events);
+    const reserved = reservedPots(store.db, events);
     const touched = new Set<string>();
     const subjects = new Map<string, Subject>();
     store.tx(() => {
       forgetSignature(store.db, p.signature);
       recordSkipped(store.db, p, unknown);
       for (const e of events) {
-        const [campaign, seq, subject] = [eventCampaign(e), eventSeq(e), subjectOf(e)];
+        const [seq, subject] = [eventSeq(e), subjectOf(e, potCakes, reserved)];
+        const campaign = subject?.kind === "pot" ? null : eventCampaign(e); // a pot's held payout names it as `campaign`
         const [ix, inner] = [Number(e.key.ixIndex), Number(e.key.innerIndex)];
         insertEvent.run({
           ...{ signature: p.signature, ix, inner, slot: Number(e.slot), ord: p.ord, name: e.name, campaign },
@@ -126,6 +168,7 @@ export function signatureWriter(store: Store, cluster: Cluster = "devnet", netFr
           ...{ subject: subject?.key ?? null, data: jsonOf(e.data), raw: rawOf(tx, ix, inner) },
         } as never);
         if (campaign !== null) touched.add(campaign);
+        if (e.name === "PotOpened") adoptReserved(store.db, e.data.pot);
         // Sprint 47: a Cake's birth may make its campaign's opening a house demonstration (its Crumbs, project.ts).
         if (e.name === "CakeCreated") touched.add(e.data.owner);
         // Sprint 48: and its creating instruction is kept for the Cake route's content (cake-content.ts).
@@ -134,14 +177,23 @@ export function signatureWriter(store: Store, cluster: Cluster = "devnet", netFr
         // Sprint 47's fix round (coordinator L7): the Cake itself, so a hole in its own events is re-listed.
         if (e.name === "CakeCreated" || e.name === "CakeRecorded" || e.name === "CakeResolved")
           touched.add(e.data.cake);
-        if (subject !== null) subjects.set(`${subject.kind}:${subject.key}`, subject);
+        // Sprint 50: a pot's creating instruction is kept for the pot route's names (pot-content.ts).
+        const opening = e.name === "PotOpened" ? potOpenOf(tx, ix) : null;
+        if (e.name === "PotOpened" && opening !== null)
+          keepPotOpen.run(p.signature, ix, e.data.pot, opening.data, JSON.stringify(opening.accounts));
+        if (subject !== null) {
+          const [key, here] = [`${subject.kind}:${subject.key}`, { slot: Number(e.slot), ord: p.ord }];
+          subjects.set(key, { ...subject, from: earliest(subjects.get(key)?.from, here) });
+        }
       }
       const time = tx.blockTime === null || tx.blockTime === undefined ? null : Number(tx.blockTime);
       writeTokens(p, time, tokens);
       store.db.run("UPDATE signatures SET state = 'done', tries = ? WHERE signature = ?", [p.tries, p.signature]);
       for (const at of touched) projectAddress(store, at, netFrom);
-      for (const subject of subjects.values()) projectSubject(store, subject);
+      for (const subject of subjects.values()) projectSubject(store, subject, cluster);
     });
+    // A pot is no campaign: it is projected as a subject, and only listed as touched for the ingest's gap check.
+    for (const s of subjects.values()) if (s.kind === "pot") touched.add(s.key);
     return { touched, unknown, undecodable, frozen: [] };
   };
 }

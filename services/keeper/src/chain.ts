@@ -5,7 +5,8 @@
  *          feed, not per campaign") and the vault of every campaign, all through `getMultipleAccounts` in chunks of
  *          100; the chain's clock from the Clock sysvar (never this machine's, A-7); the keeper's balance.
  *          Since Sprint 46, the machine's time of the Clock's read (`chainReadAt`), for the Clock duties' timers.
- * Version: 0.1.1 (Sprint 46: `chainReadAt`)
+ *          Since Sprint 50 the view may carry the pots (`pots`, read by cycle.ts through pot-chain.ts).
+ * Version: 0.1.2 (Sprint 50: `pots`; 0.1.1, Sprint 46: `chainReadAt`)
  * Sprint:  07 carry-over (Sprint 06 DoD: batched reads); 46
  */
 import { address, getBase64Encoder, type Address } from "@solana/kit";
@@ -25,6 +26,7 @@ import {
 } from "@brot/sdk/read";
 
 import { listAllCampaigns, type OpenCampaign } from "./campaigns";
+import type { PotAt } from "./pot-chain";
 
 /** An account as `getMultipleAccounts` returns it: the owner, the bytes and the lamports. */
 export type Held = FetchedAccount & { lamports: bigint };
@@ -42,6 +44,8 @@ export type ChainView = {
   /** Each campaign's vault lamports, by campaign address. */
   vaults: Map<string, bigint>;
   keeperLamports: bigint;
+  /** Sprint 50: the pots this cycle works on, with their Cakes (pot-chain.ts); absent when none is read. */
+  pots?: PotAt[];
   /** `getMultipleAccounts` calls this view took, for /healthz and the load test. */
   batches: number;
   /** Sprint 37: the rent minimums the escrows' alert reads (a data-less account, a token account), read from the RPC

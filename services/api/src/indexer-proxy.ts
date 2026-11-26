@@ -12,8 +12,9 @@
  *          Since 2026-11-12, `/api/v1/closed-campaigns`: the campaigns `close_campaign` deleted, paid or voided.
  *          Since 2026-11-13, `/api/v1/feeds/:account/history`, a price account's recorded updates for the live chart.
  *          Since 2026-11-16, `/api/v1/wins/:key`, one shared win, for the Victory Screen's link preview.
- *          Since Sprint 47, `/api/v1/campaigns/:address/cake`, a kind 19 opening's Cake.
- * Version: 0.6.0 (Sprint 47: the Cake; 0.5.0, 2026-11-16: the shared win; 0.4.0, 2026-11-12: the closed campaigns; 0.3.0, 2026-11-13: the feed history; 0.2.0, Sprint 37: the USDC routes; 0.1.2, Sprint 34: `capped` and `NO_BODY`)
+ *          Since Sprint 47, `/api/v1/campaigns/:address/cake`, a kind 19 opening's Cake. Since Sprint 50, a pot's four
+ *          routes: `/api/v1/pots`, `/api/v1/pots/:address`, `/api/v1/wallets/:address/pot-entries` and `/api/v1/pot-wins/:key`.
+ * Version: 0.7.0 (Sprint 50: the pot; 0.6.0, Sprint 47: the Cake; 0.5.0, 2026-11-16: the shared win; 0.4.0, 2026-11-12: the closed campaigns; 0.3.0, 2026-11-13: the feed history; 0.2.0, Sprint 37: the USDC routes; 0.1.2, Sprint 34: `capped` and `NO_BODY`)
  * Sprint:  08 (indexer, API, relay and points); 34; 37 (lane s37a); outside the roadmap, 2026-11-12, -13 and -16; 47 (lane qs)
  */
 
@@ -35,6 +36,11 @@ export const INDEXER_ROUTES: readonly RegExp[] = [
   new RegExp(`^/api/v1/feeds/${ADDRESS}/history$`),
   // 2026-11-16: one shared win, by its settlement (signature, instruction, inner instruction), for the link preview.
   /^\/api\/v1\/wins\/[1-9A-HJ-NP-Za-km-z]{64,88}\.\d{1,3}\.\d{1,3}$/,
+  // Sprint 50: a pot's lists and route, a wallet's pot entries and one shared pot win (the indexer's pot-routes.ts).
+  /^\/api\/v1\/pots$/,
+  new RegExp(`^/api/v1/pots/${ADDRESS}$`),
+  new RegExp(`^/api/v1/wallets/${ADDRESS}/pot-entries$`),
+  /^\/api\/v1\/pot-wins\/[1-9A-HJ-NP-Za-km-z]{64,88}\.\d{1,3}\.\d{1,3}$/,
 ];
 
 export const isIndexerRoute = (path: string): boolean => INDEXER_ROUTES.some((route) => route.test(path));

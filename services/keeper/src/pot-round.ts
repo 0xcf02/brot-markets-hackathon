@@ -1,0 +1,154 @@
+/**
+ * Purpose: one pot's pass of the keeper's duties (QUESTION-FORMATS-SPEC 1.0.5 sections 3.4, 5.1 and 7.2; Sprint 50, lane
+ *          qs, split out of pot-duty.ts in the fix round): up to `ROUNDS` times, list the pot's entries when the plan
+ *          needs them, plan (pot-plan.ts), keep out the steps in their back-off and, in a USDC pot, the steps held for a
+ *          missing token account (pot-held.ts: they take no place in the round and are no progress), cut the round to
+ *          `STEPS_PER_ROUND`, land it in chunks of one transaction's worth with the run's budget checked between chunks,
+ *          and read the pot again while something moved it. A step that was only simulated by a standby (a dry run) is
+ *          no try of the step: it has a key of its own, so a keeper that takes over starts with the real one clean. A
+ *          money invariant the program refuses raises `settle_invariant` at once (settle-alert.ts); a step that spent its
+ *          tries raises `pot_step_spent`. The pass says what it did: the steps it sent (attempted), whether one moved the
+ *          pot (progress) and whether it listed the entries, so the run (pot-duty.ts) counts only a pot that sent a step
+ *          to its bound, and makes a pot that listed and moved nothing wait (pot-state.ts).
+ * Version: 0.1.0
+ * Sprint:  50 (lane qs: the fix round)
+ */
+import { Currency, decodeCake, decodePot, type ChainTime } from "@brot/sdk/read";
+
+import type { Alerter } from "./alert";
+import { withRetry } from "./backoff";
+import { fetchMany } from "./chain";
+import { landItems, reservedOnly, type ItemResult, type LandingContext } from "./landing";
+import { listPotEntries, type PotAt } from "./pot-chain";
+import type { PotDutyDeps, PotReport } from "./pot-duty";
+import { releaseHolds } from "./pot-held";
+import { needsPotEntries, planPot, potStepKey, type PotStep } from "./pot-plan";
+import { dryKey, remember, type PotState } from "./pot-state";
+import { itemOf, landPotUsdc } from "./pot-usdc";
+import { alertInvariants } from "./settle-alert";
+import { createUsdcState } from "./usdc-state";
+
+/** The bounds of one pot's pass [PROP]: re-plans of it, and steps in a round. */
+export const ROUNDS = 6;
+export const STEPS_PER_ROUND = 24;
+
+export type PotPass = { attempted: number; progress: boolean; listed: boolean };
+export type PotRun = {
+  deps: PotDutyDeps;
+  landing: LandingContext;
+  chain: ChainTime;
+  report: PotReport;
+  state: PotState;
+  nowMs: number;
+  inBudget: () => boolean;
+};
+
+/** `at` as the chain holds it now; null once its account is closed. */
+async function reread(landing: LandingContext, at: PotAt): Promise<PotAt | null> {
+  const { accounts } = await withRetry(() => fetchMany(landing.rpc, [at.address, at.cakeAt]));
+  const held = accounts.get(at.address) ?? null;
+  if (held === null) return null;
+  const cake = accounts.get(at.cakeAt) ?? null;
+  let decoded = null;
+  try {
+    decoded = cake === null ? null : decodeCake(cake);
+  } catch {
+    decoded = null;
+  }
+  return { ...at, pot: decodePot(held), cake: decoded };
+}
+
+const chunks = <T>(list: readonly T[], size: number): T[][] =>
+  Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, (i + 1) * size));
+
+/** A chunk of the round's steps landed: a SOL pot through the plain landing, a USDC pot through its token tail. */
+async function land(run: PotRun, at: PotAt, steps: readonly PotStep[]) {
+  const { deps, landing } = run;
+  if (at.pot.currency === Currency.Usdc) {
+    const alert = (pot: string, detail: Record<string, string | number>) =>
+      deps.alerter?.alert("payout_held", pot, detail);
+    const usdc = deps.usdc ?? (deps.usdc = createUsdcState());
+    return landPotUsdc({ landing, usdc, alert }, at.address, at.pot.mint, steps);
+  }
+  return { results: await landItems(landing, await Promise.all(steps.map((s) => itemOf(s, null)))), held: [] };
+}
+
+/** `EscrowRentUnavailable` and `PotNotFinal`: the program's own waits, never a step the keeper keeps getting wrong. */
+export const ESCROW_RENT_UNAVAILABLE = 6271;
+export const POT_NOT_FINAL = 6352;
+
+/** One result: a landed step is done, a refused or failed one backs off (alerted once its tries are spent). */
+function record(run: PotRun, at: PotAt, r: ItemResult) {
+  const { deps, report, nowMs, state } = run;
+  report[r.outcome === "landed" ? "landed" : r.outcome]++;
+  remember(state, at, [r.key, dryKey(r.key)]);
+  if (r.outcome === "landed") return void deps.memory.done(r.key);
+  if (r.outcome === "wouldSend") return void deps.memory.failed(dryKey(r.key), nowMs); // not a try of the step itself
+  if (r.code === ESCROW_RENT_UNAVAILABLE || r.code === POT_NOT_FINAL) {
+    // The fee vault lacks the SOL for an escrow's rent, or the question is not final yet: the step waits (a back-off), is
+    // never a spent step, and the first alerts the team (`escrow_rent_low`, who tops the fee vault up).
+    deps.memory.failed(r.key, nowMs);
+    deps.log("pot-waiting", { pot: at.address, step: r.key, code: r.code });
+    if (r.code === ESCROW_RENT_UNAVAILABLE) deps.alerter?.alert("escrow_rent_low", "fee_vault", { pot: at.address });
+    return;
+  }
+  const spent = deps.memory.failed(r.key, nowMs);
+  deps.log(`pot-${r.outcome}`, { pot: at.address, step: r.key, detail: r.detail, tries: deps.memory.tries(r.key) });
+  if (spent) deps.alerter?.alert("pot_step_spent", at.address, { step: r.key, tries: deps.memory.tries(r.key) });
+}
+
+/** The steps of `planned` that may be tried now: not held, not in back-off (a dry run's included). */
+const mayTry = (run: PotRun, held: ReadonlySet<string>) => (step: PotStep) => {
+  const key = potStepKey(step);
+  return !held.has(key) && run.deps.memory.mayTry(key, run.nowMs) && run.deps.memory.mayTry(dryKey(key), run.nowMs);
+};
+
+/** One pot's rounds: plan, land, read it again while something moved it. */
+export async function potPass(run: PotRun, first: PotAt): Promise<PotPass> {
+  const { deps, landing, chain, state } = run;
+  const usdc = deps.usdc ?? (deps.usdc = createUsdcState());
+  const pass: PotPass = { attempted: 0, progress: false, listed: false };
+  const [held, checked] = [new Set<string>(), new Set<string>()];
+  let at: PotAt | null = first;
+  for (let round = 0; round < ROUNDS && at !== null; round++) {
+    const current: PotAt = at;
+    const listed = needsPotEntries(current, chain);
+    pass.listed ||= listed;
+    const entries = listed ? await withRetry(() => listPotEntries(landing.rpc, current.address)) : null;
+    let steps = planPot(current, entries, chain).filter(mayTry(run, held));
+    if (current.pot.currency === Currency.Usdc && steps.length > 0) {
+      const split = await releaseHolds({ landing, usdc }, current.pot.mint, steps, checked);
+      for (const key of split.still) {
+        held.add(key);
+        deps.alerter?.alert("payout_held", current.address, { step: key, recipients: usdc.held.get(key)?.length ?? 0 });
+      }
+      remember(state, current, split.still);
+      steps = split.ready;
+    }
+    const eligible = steps.slice(0, STEPS_PER_ROUND);
+    if (eligible.length === 0) break;
+    const results: ItemResult[] = [];
+    let newHeld = 0;
+    for (const part of chunks(eligible, Math.max(1, landing.batchMax))) {
+      if (!run.inBudget()) break; // the run's time is checked between transactions, not only between pots
+      const out = await land(run, current, part);
+      results.push(...out.results);
+      for (const key of out.held) {
+        if (!held.has(key)) newHeld++;
+        held.add(key);
+      }
+      remember(state, current, out.held);
+    }
+    for (const r of results) record(run, current, r);
+    if (deps.alerter)
+      alertInvariants({ alerter: deps.alerter as Alerter, raised: state.raised }, current.address, results);
+    // A landed reserve (`PayoutReserved` only) moved nothing: it is no progress and takes no place of the bound.
+    const sent = results.filter((r) => !(r.outcome === "landed" && reservedOnly(r)));
+    pass.attempted += sent.length;
+    if (sent.some((r) => r.outcome === "landed")) {
+      pass.progress = true;
+      at = await reread(landing, current);
+    } else if (newHeld === 0 || steps.length <= eligible.length) break; // else the steps behind the held ones
+  }
+  return pass;
+}

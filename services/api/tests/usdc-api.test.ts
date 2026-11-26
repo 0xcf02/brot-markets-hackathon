@@ -36,6 +36,7 @@ describe("the read API in USDC", () => {
     expect(isIndexerRoute("/api/v1/closed-campaigns")).toBe(true);
     expect(isIndexerRoute("/api/v1/closed-campaigns/extra")).toBe(false);
     // 2026-11-16: one shared win (shared-win-api.test.ts checks its shape).
-    expect(INDEXER_ROUTES.length).toBe(9);
+    // Sprint 50: a pot's four routes (pot-api.test.ts).
+    expect(INDEXER_ROUTES.length).toBe(13);
   });
 });

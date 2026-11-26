@@ -20,6 +20,7 @@ import { recordableDevnetFeeds } from "./cake-rules";
 import { createCakeRunner } from "./cake-runner";
 import { loadHermesSettings, type HermesSetup } from "./config-hermes";
 import type { LandingContext } from "./landing";
+import type { UsdcState } from "./usdc-state";
 import { hermesClient } from "./pyth-hermes";
 import { rereadProofs } from "./stage1-proofs";
 
@@ -34,6 +35,10 @@ export function cakeSetup(o: {
   /** The keeper's cluster: devnet's build records only its `RECORDABLE` feeds. */
   cluster: string;
   setup?: HermesSetup;
+  /** Sprint 50: KEEPER_SETTLE: the pots' tally, snapshot, payments and close are sent only when it is on. */
+  settle?: boolean;
+  /** Sprint 50: the USDC recipients' memory the settlement shares, so a pot's escrows are released by the same tail. */
+  usdc?: UsdcState;
 }) {
   const setup: HermesSetup = o.off ? { off: true } : (o.setup ?? loadHermesSettings());
   if ("refused" in setup) o.alerter.alert("cake_feed_unfetchable", "config", { why: setup.refused });
@@ -58,6 +63,9 @@ export function cakeSetup(o: {
     backstopOnly: o.off,
     recordable: o.cluster === "mainnet" ? null : recordableDevnetFeeds(),
   };
+  duty.pot = o.settle
+    ? { memory: duty.memory, alerter: o.alerter, log: o.log, ...(o.usdc ? { usdc: o.usdc } : {}) }
+    : null;
   const cakeProofs = async (cakeAt: Address, mayPost: boolean) => {
     const raw = await fetchRaw(o.rpc, cakeAt);
     if (!raw) return null;

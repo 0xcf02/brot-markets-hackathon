@@ -10,8 +10,9 @@
  *          A payout held back (`PayoutReserved`, event 40) is recorded as reserved, with the token account it named; a
  *          release (`EscrowReleased`, event 42) as it was emitted; a voucher loaded in USDC by the transfer into its
  *          token vault. Each row is a chain fact of the transaction, so a rebuild writes it again.
- * Version: 0.2.0 (Sprint 37's fix round: the program's own transfers only; the Turbo)
- * Sprint:  37 (lane s37a)
+ *          Since Sprint 50's fix round a pot's three paying events are read the same way (its token vault is the source).
+ * Version: 0.3.0 (Sprint 50's fix round: a pot's payouts; 0.2.0, Sprint 37's fix round: the program's own transfers only)
+ * Sprint:  37 (lane s37a); 50
  */
 import {
   escrowAddress,
@@ -49,6 +50,8 @@ const RESERVED_ROLE: Record<number, string> = {
   [ReserveSource.SealedFee]: "sponsor",
 };
 
+const NONE = "11111111111111111111111111111111";
+
 type Paid = { source: string; vault: string; parts: [string, string, bigint][] };
 
 /** Who a payout event pays: (role, wallet, part) for each part above zero, its escrow's source and its vault. */
@@ -81,6 +84,18 @@ async function paidBy(event: DecodedEvent): Promise<Paid | null> {
     }
     case "VoucherReclaimed":
       return of(event.data.voucher, [["loader", event.data.loadedBy, 1n]]);
+    // A pot's USDC lives in its own token vault (`["vault_token", pot]`) and its payouts name their payee as a campaign's
+    // do, so the same rows say where each went, the escrow route included (Sprint 50's fix round, red team RT-0).
+    case "PotEntrySettled": {
+      const d = event.data;
+      return of(d.pot, [["baker", d.baker, d.paid + d.turboPaid]]);
+    }
+    case "PotCreatorShareSettled":
+      return of(event.data.pot, [["creator", event.data.creator, event.data.share]]);
+    case "PotPrizeSettled": {
+      const d = event.data;
+      return of(d.pot, [[d.sponsor === NONE ? "opener" : "sponsor", d.recipient, 1n]]);
+    }
     default:
       return null;
   }
