@@ -24,7 +24,10 @@ const FORMATS = (1 << 2) | (1 << PotFormat.HowMany) | (1 << PotFormat.Ranking);
 const HUNDRED = [100n * E8, 100n * E8, 100n * E8];
 
 /** F10 on BTC, SOL and ETH: ranges {0}, {1}, {2 or 3}; M in bps; `down` asks the cheaper. */
-const countAsk = (w: Parameters<typeof ask>[0], over: { m?: bigint; down?: boolean; usdc?: boolean; edges?: bigint[] } = {}) => {
+const countAsk = (
+  w: Parameters<typeof ask>[0],
+  over: { m?: bigint; down?: boolean; usdc?: boolean; edges?: bigint[] } = {},
+) => {
   const edges = over.edges ?? [1n, 2n];
   return ask(w, {
     format: PotFormat.HowMany,
@@ -35,7 +38,11 @@ const countAsk = (w: Parameters<typeof ask>[0], over: { m?: bigint; down?: boole
   });
 };
 
-async function outcome(a: (w: Awaited<ReturnType<typeof potWorld>>) => ReturnType<typeof ask>, to: bigint[], from = HUNDRED) {
+async function outcome(
+  a: (w: Awaited<ReturnType<typeof potWorld>>) => ReturnType<typeof ask>,
+  to: bigint[],
+  from = HUNDRED,
+) {
   const w = await potWorld({ formats: FORMATS });
   const at = await openPot(w, a(w), "paid");
   expectOk(at.sent);
@@ -65,7 +72,13 @@ describe("new formats: F10 how many", () => {
   test("the shape: its refusals each with their own error", async () => {
     const w = await potWorld({ formats: FORMATS });
     const open = async (over: Parameters<typeof countAsk>[1]) => (await openPot(w, countAsk(w, over), "paid")).sent;
-    for (const edges of [[2n, 1n], [1n, 1n], [0n, 2n], [1n, 4n]]) expectError(await open({ edges }), "CakeContentInvalid");
+    for (const edges of [
+      [2n, 1n],
+      [1n, 1n],
+      [0n, 2n],
+      [1n, 4n],
+    ])
+      expectError(await open({ edges }), "CakeContentInvalid");
     expectError(await open({ m: 10_000n, down: true }), "CakeContentInvalid");
     expectError(await open({ m: -1n }), "CakeContentInvalid");
     expectOk(await open({ m: 9_999n, down: true }));
@@ -119,8 +132,7 @@ describe("new formats: F11 the ranking", () => {
 
   test("two subjects are F3's, a ranking names exactly six answers and no value", async () => {
     const w = await potWorld({ formats: FORMATS });
-    const open = async (over: Record<string, unknown>) =>
-      (await openPot(w, { ...rankAsk(w), ...over }, "paid")).sent;
+    const open = async (over: Record<string, unknown>) => (await openPot(w, { ...rankAsk(w), ...over }, "paid")).sent;
     expectError(await open({ feeds: ["BTC", "SOL"], answerCount: 6 }), "DegenerateQuestion");
     expectError(await open({ answerCount: 5 }), "CakeContentInvalid");
     expectError(await open({ values: [1n] }), "CakeContentInvalid");

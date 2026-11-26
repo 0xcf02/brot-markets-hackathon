@@ -13,14 +13,7 @@ import { cakeRecordIx, cakeResolveIx, minuteOf, proofsAt } from "./questions-cak
 import { FEEDS, feedBytes } from "./questions-cake-kit";
 import { readCake } from "./questions-cake-read";
 import { potConfirmIx } from "./questions-pot-flow";
-import {
-  CHOICE,
-  FIXTURE,
-  PotFormat,
-  readPot,
-  type PotAsk,
-  type PotAt,
-} from "./questions-pot-kit";
+import { CHOICE, FIXTURE, PotFormat, readPot, type PotAsk, type PotAt } from "./questions-pot-kit";
 import { entriesOf, gone, settleAll, total } from "./questions-pot-settle-kit";
 import { expectOk, send, setPriceAccount, setTime, type World } from "./setup";
 import { tokenBalance } from "./usdc-kit";
@@ -125,7 +118,9 @@ export async function closeOut(w: UsdcWorld, at: PotAt, bakers: KeyPairSigner[],
   const mid = await total(w, wallets, held, usdc);
   const inVault = usdc ? tokenBalance(w, at.tokenVault) : 0n;
   await settleAll(w, at, people, { payer });
-  for (const a of [at.pot, at.vault, at.cake, at.question]) if (!gone(w, a)) throw new Error("an account of the pot is left");
+  for (const a of [at.pot, at.vault, at.cake, at.question])
+    if (!gone(w, a)) throw new Error("an account of the pot is left");
   const after = await total(w, wallets, [], usdc);
-  if (after.sol !== mid.sol || after.units !== mid.units + inVault) throw new Error(`a unit moved: ${JSON.stringify([mid, after])}`);
+  if (after.sol !== mid.sol || after.units !== mid.units + inVault)
+    throw new Error(`a unit moved: ${JSON.stringify([mid, after])}`);
 }

@@ -65,7 +65,10 @@ describe("race", () => {
       const { w, at, live, opens, deadline } = o;
       expectOk(at.sent);
       const unit = usdc ? 10n * USD : P.SOL;
-      const bakers = [usdc ? await usdcBaker(w) : await fundedWallet(w, 1_000n), usdc ? await usdcBaker(w) : await fundedWallet(w, 1_000n)];
+      const bakers = [
+        usdc ? await usdcBaker(w) : await fundedWallet(w, 1_000n),
+        usdc ? await usdcBaker(w) : await fundedWallet(w, 1_000n),
+      ];
       expectOk(await joinPot(w, bakers[0]!, at, 0, unit, { live }));
       expectOk(await joinPot(w, bakers[1]!, at, 1, 2n * unit, { live }));
       const t0 = opens + 1_200n;
@@ -133,7 +136,10 @@ describe("race", () => {
     expectError(await touch(w, at, 1, "SOL", t0 + 1n, SOL_HIT), "BadInstructionData");
     expectError(await touch(w, at, 1, "SOL", opens - 60n, SOL_HIT), "RecordOutOfWindow");
     expectError(await touch(w, at, 1, "SOL", deadline + 60n, SOL_HIT), "RecordOutOfWindow");
-    const proofs = await proofsAt(w, t0, [[FIXTURE.BTC, BTC_HIT], [FIXTURE.SOL, SOL_HIT]]);
+    const proofs = await proofsAt(w, t0, [
+      [FIXTURE.BTC, BTC_HIT],
+      [FIXTURE.SOL, SOL_HIT],
+    ]);
     expectError(await send(w, [cakeRecordIx(at.cake, at.pot, 3, 0b11, proofs, t0)]), "BadInstructionData");
     expectKeys(await send(w, [cakeRecordIx(at.cake, at.pot, 3, 0b10, [], t0)]));
     // A record of the kind a race does not take.
@@ -191,7 +197,10 @@ describe("race", () => {
     const stale = await opened({ percent: true });
     expectOk(await recordPrices(stale.w, stale.at, 0, [LIVE.BTC, LIVE.SOL], FEEDS, 61n));
     expectOk(await resolveNow(stale));
-    expect([readCake(stale.w, stale.at.cake).state, readCake(stale.w, stale.at.cake).void_reason]).toEqual([2, P.VoidReason.StaleFeed]);
+    expect([readCake(stale.w, stale.at.cake).state, readCake(stale.w, stale.at.cake).void_reason]).toEqual([
+      2,
+      P.VoidReason.StaleFeed,
+    ]);
 
     // A baseline nobody made inside its day: MissedWindow.
     const missed = await opened({ percent: true });
@@ -213,8 +222,14 @@ describe("race", () => {
     mixed.marks = [{ field: 0 }, { field: 1 }];
     expectError(await open(mixed), "CakeContentInvalid");
     // A target already touched, or beyond the tenfold of the live price, decides or empties an answer.
-    expectError(await open(raceAsk(deadline, { feeds: FEEDS, targets: [TARGETS[0]!, 119n * E8] })), "AnswerCertainAtBirth");
-    expectError(await open(raceAsk(deadline, { feeds: FEEDS, targets: [TARGETS[0]!, 5_000n * E8] })), "AnswerImpossibleAtBirth");
+    expectError(
+      await open(raceAsk(deadline, { feeds: FEEDS, targets: [TARGETS[0]!, 119n * E8] })),
+      "AnswerCertainAtBirth",
+    );
+    expectError(
+      await open(raceAsk(deadline, { feeds: FEEDS, targets: [TARGETS[0]!, 5_000n * E8] })),
+      "AnswerImpossibleAtBirth",
+    );
     expectKeys(await open(raceAsk(deadline, { feeds: FEEDS, targets: TARGETS }), []));
     // A way down: SOL falling to US$100.
     const down = raceAsk(deadline, { feeds: FEEDS, targets: [TARGETS[0]!, 100n * E8], down: [false, true] });

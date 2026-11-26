@@ -116,11 +116,26 @@ export function potHashOf(a: PotAsk, at: bigint): Uint8Array {
     const feed = feeds[i];
     const stored =
       curves && feed
-        ? encode(CAKE_SUBJECT, { source: Source.DbcGraduation, account: feed as never, feed_id: new Uint8Array(32), ...(a.marks?.[i] ?? {}) })
+        ? encode(CAKE_SUBJECT, {
+            source: Source.DbcGraduation,
+            account: feed as never,
+            feed_id: new Uint8Array(32),
+            ...(a.marks?.[i] ?? {}),
+          })
         : a.clock && feed
-          ? encode(CAKE_SUBJECT, { source: Source.Clock, account: ZERO, feed_id: new Uint8Array(32), ...(a.marks?.[i] ?? {}) })
+          ? encode(CAKE_SUBJECT, {
+              source: Source.Clock,
+              account: ZERO,
+              feed_id: new Uint8Array(32),
+              ...(a.marks?.[i] ?? {}),
+            })
           : feed
-            ? encode(CAKE_SUBJECT, { source: Source.PythPrice, account: ZERO, feed_id: feedBytes(FEEDS[feed].id), ...(a.marks?.[i] ?? {}) })
+            ? encode(CAKE_SUBJECT, {
+                source: Source.PythPrice,
+                account: ZERO,
+                feed_id: feedBytes(FEEDS[feed].id),
+                ...(a.marks?.[i] ?? {}),
+              })
             : new Uint8Array(68);
     hash.update(stored);
   }

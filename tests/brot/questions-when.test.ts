@@ -164,7 +164,12 @@ describe("when", () => {
     expectError(await open(S0 + AHEAD, [t + 3_600n, t + 2n * DAY]), "AnswerImpossibleAtBirth");
     // "Not by the deadline" is impossible when the slowest pace reaches the target before it.
     expectError(await open(S0 + AHEAD, [t + DAY, t + 2n * DAY], 5n), "AnswerImpossibleAtBirth");
-    for (const bounds of [[t + 2n * DAY, t + DAY], [t + DAY, t + DAY], [t + DAY, t + 4n * DAY], [0n, t + DAY]]) {
+    for (const bounds of [
+      [t + 2n * DAY, t + DAY],
+      [t + DAY, t + DAY],
+      [t + DAY, t + 4n * DAY],
+      [0n, t + DAY],
+    ]) {
       expectError(await open(S0 + AHEAD, bounds), "CakeContentInvalid");
     }
     expectOk(await open(S0 + AHEAD, [t + DAY, t + 2n * DAY]));
