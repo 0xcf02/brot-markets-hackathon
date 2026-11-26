@@ -115,14 +115,16 @@ export async function recordPrices(
  * wallets, the pot's accounts and the fee vault hold what they held in all (every unit at a named payee).
  */
 export async function closeOut(w: UsdcWorld, at: PotAt, bakers: KeyPairSigner[], usdc: boolean) {
-  const wallets = [w.creator.address, ...bakers.map((b) => b.address)];
+  const payer = readPot(w, at.pot).payer as Address;
+  const people = bakers.map((b) => b.address);
+  const wallets = [...new Set([payer, w.creator.address, ...people])];
   const held = [at.pot, at.vault, at.cake, at.question];
-  for (const e of await entriesOf(w, at, bakers.map((b) => b.address))) held.push(e.entry, await P.potJoinPda(e.entry, 0));
+  for (const e of await entriesOf(w, at, people)) held.push(e.entry, await P.potJoinPda(e.entry, 0));
   expectOk(await send(w, [await potConfirmIx(w.team, at.pot)]));
   if (usdc) held.push(at.tokenVault);
   const mid = await total(w, wallets, held, usdc);
   const inVault = usdc ? tokenBalance(w, at.tokenVault) : 0n;
-  await settleAll(w, at, wallets.slice(1), { payer: w.creator.address });
+  await settleAll(w, at, people, { payer });
   for (const a of [at.pot, at.vault, at.cake, at.question]) if (!gone(w, a)) throw new Error("an account of the pot is left");
   const after = await total(w, wallets, [], usdc);
   if (after.sol !== mid.sol || after.units !== mid.units + inVault) throw new Error(`a unit moved: ${JSON.stringify([mid, after])}`);
