@@ -11,7 +11,15 @@ import { describe, expect, test } from "bun:test";
 import type { GlobalConfig, SolanaRpc } from "@brot/sdk/read";
 
 import { getFormatsSectionEncoder } from "../../../packages/sdk/src/idl/generated/types";
-import { createPotScan, DISCOVER_EVERY_MS, potFormatsOn, readPots } from "../src/pot-chain";
+import {
+  createPotScan,
+  DISCOVER_EVERY_MS,
+  DISCOVER_FAIL_FIRST_MS,
+  DISCOVER_FAIL_MAX_MS,
+  discoverEveryMs,
+  potFormatsOn,
+  readPots,
+} from "../src/pot-chain";
 
 /** A config whose reserve holds the formats section with `enabled` formats on (`set` false: fail closed). */
 function config(enabled: number, set = true): GlobalConfig {
@@ -25,13 +33,13 @@ function config(enabled: number, set = true): GlobalConfig {
 }
 
 /** An RPC that answers nothing and counts the calls it gets. */
-function counting(o: { fail?: () => boolean } = {}) {
+function counting(o: { fail?: () => boolean; message?: string } = {}) {
   const calls = { program: 0, accounts: 0 };
   const rpc = {
     getProgramAccounts: () => ({
       send: async () => {
         calls.program++;
-        if (o.fail?.()) throw new Error("429 too many requests");
+        if (o.fail?.()) throw new Error(o.message ?? "429 too many requests");
         return [];
       },
     }),
@@ -72,28 +80,36 @@ describe("the pots the keeper reads", () => {
     expect(calls).toEqual({ program: 2, accounts: 0 });
   });
 
-  test("a failed discovery with nothing known is thrown, and the wait doubles to a day, never one a cycle", async () => {
+  test("a failed discovery with nothing known is thrown; its wait never passes a quarter of the smallest grace", async () => {
     let failing = true;
-    const { rpc, calls } = counting({ fail: () => failing });
+    const { rpc, calls } = counting({ fail: () => failing, message: "node is down" });
     const scan = createPotScan();
-    await expect(readPots(rpc, scan, config(F4), 0)).rejects.toThrow("429");
-    for (const at of [1, H, 2 * H - 1]) expect(await readPots(rpc, scan, config(F4), at)).toEqual([]);
-    expect(calls.program).toBe(1);
-    await expect(readPots(rpc, scan, config(F4), 2 * H)).rejects.toThrow("429");
-    expect(scan.nextAt).toBe(2 * H + 4 * H);
+    const quiet = { log: () => {} };
+    await expect(readPots(rpc, scan, config(F4), 0, quiet)).rejects.toThrow("node is down");
+    expect(scan.nextAt).toBe(DISCOVER_FAIL_FIRST_MS);
+    for (const at of [1, DISCOVER_FAIL_FIRST_MS - 1]) expect(await readPots(rpc, scan, config(F4), at)).toEqual([]);
+    expect(calls.program).toBe(1); // nothing is tried between its waits
+    let now = scan.nextAt;
+    for (let i = 0; i < 8; i++) {
+      await expect(readPots(rpc, scan, config(F4), now, quiet)).rejects.toThrow("node is down");
+      expect(scan.nextAt - now).toBeLessThanOrEqual(DISCOVER_FAIL_MAX_MS);
+      now = scan.nextAt;
+    }
     failing = false;
-    expect(await readPots(rpc, scan, config(F4), 6 * H + 2 * H)).toEqual([]);
-    expect(scan.failures).toBe(0);
+    expect(await readPots(rpc, scan, config(F4), now)).toEqual([]);
+    expect([scan.failures, scan.nextAt - now]).toEqual([0, discoverEveryMs(config(F4))]); // back to its cadence
   });
 
-  test("a known pot is read with its Cake in one call a cycle; a pot whose account is gone is forgotten", async () => {
+  test("a known pot is read with its Cake in one call a cycle; its account gone is forgotten after a second read", async () => {
     const { rpc, calls } = counting();
     const scan = createPotScan();
     scan.known.add("11111111111111111111111111111115");
     expect(await readPots(rpc, scan, config(0), 0)).toEqual([]); // a known pot is read whatever the config says
     expect(calls).toEqual({ program: 1, accounts: 1 });
-    expect(scan.known.size).toBe(0); // the fake chain holds no account: it is closed, so forgotten
+    expect(scan.known.size).toBe(1); // the fake chain holds no account, but one read is not enough to forget it
     expect(await readPots(rpc, scan, config(0), 1)).toEqual([]);
-    expect(calls).toEqual({ program: 1, accounts: 1 }); // and nothing is read once none is known
+    expect(scan.known.size).toBe(0); // a second read in a row: closed, so forgotten
+    expect(await readPots(rpc, scan, config(0), 2)).toEqual([]);
+    expect(calls).toEqual({ program: 1, accounts: 2 }); // and nothing is read once none is known
   });
 });

@@ -27,13 +27,14 @@ export const PRICES = {
 } as never;
 
 /** An open pot with three bakers entered (A on answer 0, B on 1, C on 2), and the keeper's harness on it. */
-export async function opened(usdc: boolean, o: { bakers?: boolean; settle?: boolean } = {}) {
+export async function opened(usdc: boolean, o: { bakers?: boolean; settle?: boolean; own?: boolean } = {}) {
   const w = await potWorld();
   // The harness first: its RPC records every transaction the world lands from here on, the opening's and the joins'.
   let opens = 0n;
   const k = await potKeeperOn(w, {
     ...{ prices: PRICES, what: (t: bigint) => (t === opens ? 0 : 1) },
     ...(o.settle === undefined ? {} : { settle: o.settle }),
+    ...(o.own ? { own: true } : {}),
   });
   const unit = usdc ? 10n * USD : 1_000_000_000n;
   const baker = () => (usdc ? usdcBaker(w) : fundedWallet(w, 1_000n));

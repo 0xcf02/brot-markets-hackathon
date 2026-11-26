@@ -32,6 +32,7 @@ import { USDC_SETTLE_BATCH } from "./settle-usdc";
 import { landAlone, reservedIn, simulated, slotRefusal, TAIL_NOT_EXPECTED } from "./usdc-land";
 import { payeesOf } from "./usdc-read";
 import { flipped, hold, observe, type UsdcState } from "./usdc-state";
+import type { Payee } from "./usdc-token";
 
 const KINDS: Record<PotStep["kind"], TaskKind> = {
   tally: "tally",
@@ -109,29 +110,15 @@ export async function landPotUsdc(ctx: Context, pot: Address, mint: Address, ste
   const dueOf = new Map<string, Address[]>();
   for (const step of steps) {
     const due = payeesOfStep(step);
-    const escrow = new Set(due.filter((w) => payees.get(w) === "escrow") as string[]);
+    // A pot's payout to a closed or never-opened account takes the escrow as a frozen or given-away one does (Ronaldo,
+    // 2026-11-25; instructions 71, 73, 74, 75), so no wallet holds an entry, the fee or the close. A program that does
+    // not know the route yet answers `TokenTailNotExpected`: the retry below then holds the payout, as a campaign's.
+    const escrow = new Set(due.filter((w) => payees.get(w) !== "usable") as string[]);
     const item = await itemOf(step, mint, escrow.size > 0);
     dueOf.set(item.key, due);
-    const missing = due.filter((w) => payees.get(w) === "reserve");
-    if (missing.length > 0) {
-      // Held before and still missing: neither simulated nor sent again (the alerter's window spaces the lines).
-      const waiting = ctx.usdc.held.get(item.key);
-      if (waiting && waiting.every((w) => payees.get(w as Address) === "reserve")) {
-        ctx.alert?.(pot, { step: item.key, recipients: waiting.length });
-        holding.push(item.key);
-        continue;
-      }
-      const reserved = reservedIn(await simulated(ctx, [item.ix]));
-      const held = missing.filter((w) => reserved.has(w));
-      if (held.length > 0) {
-        hold(ctx.usdc, item.key, held);
-        ctx.alert?.(pot, { step: item.key, recipients: held.length });
-        holding.push(item.key);
-        continue;
-      }
-    }
     if (escrow.size > 0) escrowed.set(item.key, escrow);
-    const solo = due.map((w) => observe(ctx.usdc, pot, w, payees.get(w)!)).some(Boolean);
+    const route = (w: Address): Payee => (payees.get(w) === "reserve" ? "escrow" : payees.get(w)!); // both go to escrow
+    const solo = due.map((w) => observe(ctx.usdc, pot, w, route(w))).some(Boolean);
     if (solo) alone.push({ step, item, escrow });
     else batch.push(item);
   }
@@ -144,14 +131,26 @@ export async function landPotUsdc(ctx: Context, pot: Address, mint: Address, ste
   for (const { step, item } of alone) {
     const retry = async (code: number): Promise<Item | null> => {
       for (const w of payeesOfStep(step)) flipped(ctx.usdc, pot, w);
-      if (code === TAIL_NOT_EXPECTED) return itemOf(step, mint, false);
+      if (code === TAIL_NOT_EXPECTED) {
+        escrowed.delete(item.key);
+        const plain = await itemOf(step, mint, false);
+        const reserved = reservedIn(await simulated(ctx, [plain.ix]));
+        const missing = payeesOfStep(step).filter((w) => payees.get(w) === "reserve" && reserved.has(w));
+        if (missing.length === 0) return plain;
+        hold(ctx.usdc, item.key, missing); // the program holds it back: waits for the account, takes no place
+        ctx.alert?.(pot, { step: item.key, recipients: missing.length });
+        holding.push(item.key);
+        return null;
+      }
       const fresh = await payeesOf(ctx, payeesOfStep(step), mint);
       const held = payeesOfStep(step).some((w) => fresh.get(w) === "escrow");
       if (!held) return null;
       escrowed.set(item.key, new Set(payeesOfStep(step).filter((w) => fresh.get(w) === "escrow")));
       return itemOf(step, mint, true);
     };
-    results.push(...(await landAlone(ctx, item, retry)));
+    const landed = await landAlone(ctx, item, retry);
+    // The slot refusal that led to a hold is no failed try of the step: it waits for the account instead.
+    results.push(...landed.filter((r) => !(holding.includes(r.key) && r.outcome !== "landed")));
   }
   for (const r of results) {
     if (r.outcome === "landed" && reservedOnly(r)) {

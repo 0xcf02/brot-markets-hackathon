@@ -4,7 +4,7 @@
  *          of those nobody holds released, oldest first [ORCH 2026-11-24, decision 22]; the price accounts the keeper
  *          posted reclaimed once no Cake of an open, reviewed or contested kind 19 campaign needs them, and none at all
  *          in an hour when a Cake does not decode (it fails closed); the encoded VAAs the keeper still owns closed
- *          (a close that failed earlier). It runs only while a kind 19 campaign is in view, or once after a start when
+ *          (a close that failed earlier). It runs only while a kind 19 campaign or a pot is in view, or once after a start when
  *          the config's kind 19 bit is on, so an idle devnet costs nothing more; a failed scan backs off.
  * Version: 0.2.1 (Sprint 50's fix round: a pot's Cake needs its proofs while the pot is open, in review or contested;
  *          0.2.0, the fix round: the gate, the cap, the VAA sweep, failing closed, the back-off; 0.1.0, the first pass)
@@ -28,9 +28,12 @@ export type ScanReport = { cakes: number; released: number; posted: number; recl
 const NEEDS_PROOFS = new Set([Status.Open, Status.InReview, Status.Contested]);
 const KIND_19_BIT = 2 ** CAKE_KIND;
 
-/** Whether the scan is worth its two reads: kind 19 in view, or the first scan after a start with bit 19 on. */
+/**
+ * Whether the scan is worth its two reads: kind 19 or a pot in view (a pot's price accounts are reclaimed here too), or the
+ * first scan after a start with bit 19 on.
+ */
 export function scanWanted(view: ChainView, scannedOnce: boolean): boolean {
-  if (view.campaigns.some((c) => c.campaign.kind === CAKE_KIND)) return true;
+  if (view.campaigns.some((c) => c.campaign.kind === CAKE_KIND) || (view.pots ?? []).length > 0) return true;
   const kinds = (view.config as { switches?: { kindsEnabled?: number } } | null)?.switches?.kindsEnabled ?? 0;
   return !scannedOnce && Math.floor(kinds / KIND_19_BIT) % 2 === 1;
 }
