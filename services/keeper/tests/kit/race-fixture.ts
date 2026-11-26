@@ -123,6 +123,27 @@ export function hermesOf(
   return { client, asked };
 }
 
+/**
+ * A fake Pyth service for the REAL feeds, by their hex id (the LiteSVM tests': BTC, SOL, ETH): the first update at or after
+ * the minute, `priceAt(feed, minute)` null for none, published `delay` seconds after it, in exponent −8.
+ */
+export function hermesByHex(priceAt: (feed: string, minute: bigint) => bigint | null, delay = 2n) {
+  const asked: bigint[] = [];
+  const client: HermesClient = {
+    async updateAt(feeds, at) {
+      asked.push(at);
+      const updates = feeds.flatMap((f) => {
+        const price = priceAt(f, at);
+        if (price === null) return [];
+        const parsed = { feedId: Uint8Array.from(Buffer.from(f, "hex")), price, conf: 1n, exponent: -8 };
+        return [{ message: new Uint8Array(), proof: [], parsed: { ...parsed, publishTime: at + delay, prevPublishTime: at - 1n } }];
+      });
+      return { vaa: new Uint8Array(), updates };
+    },
+  };
+  return { client, asked };
+}
+
 /** The Cake duty's task for `cake` at chain time `now`, with a fake landing and the fake service. */
 export async function taskOf(
   cake: Cake,

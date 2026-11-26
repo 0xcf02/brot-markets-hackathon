@@ -40,6 +40,8 @@ export function standInPoster(
     gap?: bigint;
     prices?: Record<string, [bigint, bigint]>;
     what?: (at: bigint) => 0 | 1;
+    /** Sprint 51: a price by feed fixture and moment (a race's touch minutes), before `prices` and `what`. */
+    priceAt?: (fixture: string, at: bigint) => bigint;
     hold?: boolean;
     own?: boolean;
   } = {},
@@ -55,7 +57,7 @@ export function standInPoster(
       if (store.proofs.has(proofKey(feed, at))) continue;
       const fixture = FIXTURE[feed]!;
       const what = o.what?.(at) ?? 0;
-      const price = o.prices?.[fixture]?.[what] ?? 100n * E8;
+      const price = o.priceAt?.(fixture, at) ?? o.prices?.[fixture]?.[what] ?? 100n * E8;
       const posted = await postPrice(w, fixture, { price, publishTime: at + (o.gap ?? 2n), prev: at - 1n });
       if (o.own) ownedBy(w, posted, deps.landing.payer.address);
       store.proofs.set(proofKey(feed, at), posted);

@@ -5,7 +5,7 @@
  *          four slots, `cake_resolve` (61) with no radius, `cake_release` (54) with the Cake's stored payer; and kind
  *          19's `resolve_campaign` and `reread_campaign` with the Cake as the metric account, the re-read carrying up
  *          to four extra price proofs after its six slots (section 7.8).
- * Version: 0.3.0 (Sprint 51: the stamp by the SDK, a race's touch and a Clock crossing; 0.2.1, Sprint 48's fix round: `what`
+ * Version: 0.4.0 (Sprint 51: the stamp, a race's touch and a Clock crossing, all by the SDK's builder; 0.2.1, Sprint 48's fix round: `what`
  *          mapped exhaustively; 0.2.0, Sprint 48: the SDK's builders; 0.1.0)
  * Sprint:  47 (lane qs: the Cake and kind 19); 48 (lane qs); 51
  *
@@ -88,20 +88,10 @@ export async function cakeStampIx(
   );
 }
 
-/** `cake_record`'s `what` byte and the `at` argument, patched into the SDK's measure instruction (12 data bytes). */
-function patched(ix: Instruction, what: number, at: bigint): Instruction {
-  const data = new Uint8Array(ix.data ?? []);
-  data[1] = what;
-  new DataView(data.buffer).setBigInt64(4, at, true);
-  return { ...ix, data };
-}
-
 /**
  * `cake_record` `what` 3, a race's touch (Sprint 51; lane qp's interface `aa93f908`, section 4): ONE subject, `at` the whole
  * minute T, and ONE account after the listed slots, the posted Pyth price account holding K8's proof of the first update at or
- * after T. The SDK's builder knows "baseline", "measure" and "stamp" only and writes `at` zero (lane qw's to extend, asked in
- * `~/.cache/bt-orch/orch/s51-qs-needs-from-qw.txt`), so this is its measure instruction with the `what` byte (index 1) set to 3
- * and `at` (bytes 4 to 12) to T; tests/keeper hold the bytes to the Codama client's encoder. [PROP, dropped when the builder lands]
+ * after T. The SDK's builder (lane qw's `288a39fd`); tests/keeper hold the bytes to the Codama client's encoder.
  */
 export async function cakeTouchIx(
   cake: Address,
@@ -110,16 +100,22 @@ export async function cakeTouchIx(
   minute: bigint,
   proof: Address,
 ): Promise<Instruction> {
-  return patched(await cakeRecordIx(cake, owner, 1, 2 ** subject, [proof]), 3, minute);
+  const pot = await isPotCake(cake, owner);
+  return onCake(
+    await buildCakeRecord({ owner, pot, what: "touch", subjects: [subject], accounts: [proof], at: minute }),
+    cake,
+    owner,
+  );
 }
 
-/**
- * `cake_record` `what` 4, a Clock crossing (Sprint 51): ONE subject, `at` zero and NO account. Built as the measure instruction
- * of one subject with a stand-in account that is then taken off, `what` byte set to 4. [PROP, dropped when the SDK builds it]
- */
+/** `cake_record` `what` 4, a Clock crossing (Sprint 51): ONE subject, `at` zero and NO account. The SDK's builder (`288a39fd`). */
 export async function cakeCrossingIx(cake: Address, owner: Address, subject: number): Promise<Instruction> {
-  const ix = patched(await cakeRecordIx(cake, owner, 1, 2 ** subject, [owner]), 4, 0n);
-  return { ...ix, accounts: (ix.accounts ?? []).slice(0, -1) };
+  const pot = await isPotCake(cake, owner);
+  return onCake(
+    await buildCakeRecord({ owner, pot, what: "crossing", subjects: [subject], accounts: [] }),
+    cake,
+    owner,
+  );
 }
 
 /** `cake_resolve`: a two-answer Cake, or a pot's of N answers (no guess pot yet), claims no radius. */
