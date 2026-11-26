@@ -17,7 +17,8 @@ export type QuestionEventPayloads = {
   PotOpened: T.PotOpened;
   PotJoined: T.PotJoined;
   PotPrizeAdded: T.PotPrizeAdded;
-  CakeRecorded: T.CakeRecorded;
+  /** Two lengths: 455 bytes (since Sprint 51) with the touch book's close, 447 before it, where `bookClosesAt` is `null`. */
+  CakeRecorded: Omit<T.CakeRecorded, "bookClosesAt"> & { bookClosesAt: bigint | null };
   CakeResolved: T.CakeResolved;
   PotConfirmed: T.PotConfirmed;
   PotVoided: T.PotVoided;
@@ -36,6 +37,27 @@ export type QuestionEventPayloads = {
 };
 
 type Row = { [N in keyof QuestionEventPayloads]: readonly [N, number, FixedSizeDecoder<QuestionEventPayloads[N]>] };
+
+/**
+ * `CakeRecorded` before Sprint 51: the 447 bytes without `book_closes_at` (the Codama decoder is the 455-byte one). Written by hand beside the
+ * table, never in `idl/generated`, as `ConfigChanged`'s two lengths are; a decoded old event has `bookClosesAt: null`. Its fields are the
+ * generated decoder's, read in the same order, so a layout change of the first 447 bytes is caught by the contract test.
+ */
+const CAKE_RECORDED_NEW = T.getCakeRecordedDecoder();
+export const CAKE_RECORDED_OLD_SIZE = CAKE_RECORDED_NEW.fixedSize - 8;
+export const CAKE_RECORDED_OLD: FixedSizeDecoder<QuestionEventPayloads["CakeRecorded"]> = {
+  fixedSize: CAKE_RECORDED_OLD_SIZE,
+  read(bytes, offset) {
+    // The 455-byte decoder over the old bytes plus eight zero bytes: the same fields in the same order, the last unread.
+    const padded = new Uint8Array(CAKE_RECORDED_NEW.fixedSize);
+    padded.set(bytes.subarray(offset, offset + CAKE_RECORDED_OLD_SIZE));
+    const [value] = CAKE_RECORDED_NEW.read(padded, 0);
+    return [{ ...value, bookClosesAt: null }, offset + CAKE_RECORDED_OLD_SIZE];
+  },
+  decode(bytes, offset = 0) {
+    return this.read(bytes, offset)[0];
+  },
+};
 
 /** 45 to 65, in discriminator order. */
 export const QUESTION_EVENTS: readonly Row[keyof QuestionEventPayloads][] = [

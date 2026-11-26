@@ -19,7 +19,7 @@ import type { FixedSizeDecoder } from "@solana/kit";
 
 import * as T from "../idl/generated/types";
 import { EVENT_IX_TAG } from "./constants";
-import { QUESTION_EVENTS, type QuestionEventPayloads } from "./events-questions";
+import { CAKE_RECORDED_OLD, QUESTION_EVENTS, type QuestionEventPayloads } from "./events-questions";
 
 /** Every event's payload type, by name. */
 export type EventPayloads = {
@@ -154,6 +154,9 @@ export function decodeEventData(data: Uint8Array): BrotEvent | null {
     const { base, formats } = CONFIG_CHANGED_WITH_FORMATS.decode(data, 2);
     return { name: "ConfigChanged", discriminator: found.discriminator, data: { ...base, formats } };
   }
+  // Sprint 51: `CakeRecorded` gained `book_closes_at`; an event of the earlier length (447 bytes) still decodes, with it `null`.
+  if (found?.name === "CakeRecorded" && data.length === 2 + CAKE_RECORDED_OLD.fixedSize)
+    return { name: "CakeRecorded", discriminator: found.discriminator, data: CAKE_RECORDED_OLD.decode(data, 2) };
   if (!found || data.length !== 2 + found.decoder.fixedSize) return null;
   return { name: found.name, discriminator: found.discriminator, data: found.decoder.decode(data, 2) } as BrotEvent;
 }

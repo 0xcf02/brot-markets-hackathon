@@ -12,52 +12,41 @@
  * Version: 0.1.0
  * Sprint:  51 (lane qw)
  */
-import type { Cake } from "../../idl/generated/accounts";
 import { Format, SubjectSource, VoidReason } from "../../idl/generated/types";
 import { cakeMarks, hasBit, recordBit, usedSubjects } from "../cake";
 import { CAKE_RESOLVE_LIMIT_SECS } from "../cake-judge";
-import { QUESTION_CONSTANTS } from "../questions-constants";
 import type { ChainTime } from "../rpc";
+import {
+  bit,
+  CLOCK_LATE_SLOTS,
+  measured,
+  NOT_YET,
+  voided,
+  winners,
+  type Judged,
+  type PotJudged,
+} from "./pot-verdicts-base";
+import { stampCountVerdict } from "./pot-verdicts-count";
 
-export type PotJudged = { kind: "NotYet" } | { kind: "Void"; reason: VoidReason } | { kind: "Winners"; mask: number };
-
-/** A Clock read past its target by more than this many slots (about 35 s) is late (`CLOCK_LATE_SLOTS`, section 3.4). */
-export const CLOCK_LATE_SLOTS = BigInt(QUESTION_CONSTANTS.CLOCK_LATE_SLOTS);
-
-const winners = (mask: number): PotJudged => ({ kind: "Winners", mask });
-const voided = (reason: VoidReason): PotJudged => ({ kind: "Void", reason });
-const NOT_YET: PotJudged = { kind: "NotYet" };
-const U8 = 0xff;
-const bit = (n: number) => (n < 8 ? 1 << n : 0) & U8;
-
-type Judged = Pick<
-  Cake,
-  | "format"
-  | "subjects"
-  | "subjectCount"
-  | "answerCount"
-  | "content"
-  | "records"
-  | "recorded"
-  | "reserved"
-  | "infoAt"
-  | "bookClosesAt"
-  | "priceGraceSecs"
-  | "counterGraceSecs"
->;
-
-const measured = (cake: Judged, i: number) => hasBit(cake.recorded, recordBit(i, "measure"));
-
+export { CLOCK_LATE_SLOTS, type PotJudged } from "./pot-verdicts-base";
+export { countWinners, ORDERS, rankWinners, stampCountVerdict } from "./pot-verdicts-count";
 /** `pot_race::percent`: a race on percent targets, whose baselines fix its targets' prices. */
 export const raceIsPercent = (cake: Judged): boolean => {
   const first = usedSubjects(cake)[0];
   return first !== undefined && first.source === SubjectSource.PythPrice && first.field === 1;
 };
 
-/** `pot_race::earliest`: the earliest moment any subject touched or graduated, and the subjects holding it as a mask; `null` for none. */
+/**
+ * `pot_race::earliest`: the earliest moment any subject touched or graduated, and the subjects holding it as a mask; `null` for none.
+ * A subject counts only on a touch (the measure bit AND a non-zero `event_at`): a forged measure, which the program now refuses on a
+ * race, is never a touch (lane qp's fix round, C1).
+ */
 export function raceEarliest(cake: Judged): { at: bigint; mask: number } | null {
   const count = usedSubjects(cake).length;
-  const held = (i: number): bigint | null => (measured(cake, i) ? (cake.records[i]?.eventAt ?? null) : null);
+  const held = (i: number): bigint | null => {
+    const at = cake.records[i]?.eventAt ?? 0n;
+    return measured(cake, i) && at !== 0n ? at : null;
+  };
   const times = Array.from({ length: count }, (_, i) => held(i)).filter((t): t is bigint => t !== null);
   if (times.length === 0) return null;
   const first = times.reduce((a, b) => (a < b ? a : b));
@@ -147,76 +136,6 @@ export function whenVerdict(cake: Judged, time: ChainTime): PotJudged {
   if (subject?.source === SubjectSource.DbcGraduation) return whenStamped(cake, time, recorded);
   const epoch = subject?.field === 1;
   return recorded ? whenCrossed(cake, epoch) : whenUnrecorded(cake, time, epoch);
-}
-
-/** `pot_count::range_of`: the one answer of a count: how many count-range edges are at or below it. */
-function rangeOf(cake: Judged, met: number): number | null {
-  const edges = cake.answerCount - 1;
-  if (edges < 0) return null;
-  const below = cake.content.bounds.slice(0, edges).filter((e) => BigInt(e) <= BigInt(met)).length;
-  return below < 8 ? bit(below) : null;
-}
-
-/** The ratio `measure / baseline` is readable: the baseline above zero (`ratio_readable`). */
-const readable = (baseline: bigint) => baseline > 0n;
-
-/** `pot_count::count_winners`: F10 on prices: the range of the number of subjects past M strictly; `null` for an unreadable record. */
-export function countWinners(cake: Judged): number | null {
-  const down = cake.content.orderDesc;
-  const m = BigInt(cake.content.threshold);
-  const factor = down ? 10_000n - m : 10_000n + m;
-  let met = 0;
-  for (let i = 0; i < usedSubjects(cake).length; i++) {
-    const record = cake.records[i];
-    if (!record || !readable(record.baseline)) return null;
-    const [now, line] = [record.measure * 10_000n, record.baseline * factor];
-    if (down ? now < line : now > line) met += 1;
-  }
-  return rangeOf(cake, met);
-}
-
-/** The six orders of three subjects, in lexicographic order (`pot_count::ORDERS`). */
-export const ORDERS: readonly (readonly [number, number, number])[] = [
-  [0, 1, 2],
-  [0, 2, 1],
-  [1, 0, 2],
-  [1, 2, 0],
-  [2, 0, 1],
-  [2, 1, 0],
-];
-
-/** `pot_count::rank_winners`: F11: every order consistent with the subjects' changes, one bit each; `null` for an unreadable record. */
-export function rankWinners(cake: Judged): number | null {
-  const lowestFirst = cake.content.orderDesc;
-  const change = (i: number): [bigint, bigint] | null => {
-    const r = cake.records[i];
-    return r && readable(r.baseline) ? [r.baseline, r.measure] : null;
-  };
-  const before = (a: number, b: number): boolean | null => {
-    const [ca, cb] = [change(a), change(b)];
-    if (!ca || !cb) return null;
-    const [lhs, rhs] = [ca[1] * cb[0], cb[1] * ca[0]];
-    return lowestFirst ? lhs <= rhs : lhs >= rhs;
-  };
-  let mask = 0;
-  for (const [index, [x, y, z]] of ORDERS.entries()) {
-    const [xy, yz] = [before(x, y), before(y, z)];
-    if (xy === null || yz === null) return null;
-    if (xy && yz) mask |= bit(index);
-  }
-  return mask;
-}
-
-/** `pot_count::judge_stamp_count`: F10 on DBC stamps: the range of the number of curves with a recorded stamp. */
-export function stampCountVerdict(cake: Judged, now: bigint): PotJudged {
-  const deadline = cake.content.deadlineAt;
-  if (now > deadline + BigInt(CAKE_RESOLVE_LIMIT_SECS)) return voided(VoidReason.MissedWindow);
-  const count = usedSubjects(cake).length;
-  const has = (i: number) => measured(cake, i);
-  const over = now > deadline + BigInt(cake.priceGraceSecs);
-  if (!over && !Array.from({ length: count }, (_, i) => has(i)).every(Boolean)) return NOT_YET;
-  const range = rangeOf(cake, Array.from({ length: count }, (_, i) => i).filter(has).length);
-  return range === null ? voided(VoidReason.UnreadableAccount) : winners(range);
 }
 
 /**

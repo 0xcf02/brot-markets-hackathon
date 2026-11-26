@@ -16,8 +16,11 @@ const Count = z.string().regex(/^\d+$/, "a whole number as a decimal string");
 const Signed = z.string().regex(/^-?\d+$/, "an integer as a decimal string");
 const lenient = <T extends z.ZodTypeAny>(schema: T) => schema.nullable().optional().catch(null);
 
+/** A touch's minute is a positive Unix time: a minute of 0 is a forged measure, never a touch (lane qp's fix round, C1). */
+const Minute = Count.refine((v) => BigInt(v) > 0n, "a positive minute");
+
 const Touch = z.object({
-  minute: Count,
+  minute: Minute,
   price: lenient(Signed),
   exponent: lenient(z.number().int()),
   slot: Count,
@@ -35,13 +38,21 @@ export const PotRaceViewSchema = z.object({
   kind: z.literal("race"),
   hold_secs: z.number().int().nonnegative().catch(0),
   book_closes_at: lenient(Count),
-  first_touch_minute: lenient(Count),
+  first_touch_minute: lenient(Minute),
   subjects: z
     .array(
       z.object({
         subject: z.number().int(),
         direction: z.enum(["up", "down"]).catch("up"),
-        target: lenient(z.object({ kind: z.enum(["price", "percent"]), value: Signed, price: lenient(Signed) })),
+        target: lenient(
+          z.object({
+            kind: z.enum(["price", "percent"]),
+            value: Signed,
+            price: lenient(Signed),
+            /** The subject's own feed exponent (feeds differ), when the route says it; else the touch's, else the pot's. */
+            exponent: lenient(z.number().int()),
+          }),
+        ),
         touch: lenient(Touch),
         replaced: z.array(Touch).catch([]),
       }),

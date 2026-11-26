@@ -12,7 +12,9 @@
  */
 import { AccountRole, type Address } from "@solana/kit";
 
+import type { Cake } from "../idl/generated/accounts";
 import { formatUtc } from "../read/format";
+import { plainRecordRefused } from "./builders/pot-record";
 
 type Meta = { address: Address; role: AccountRole };
 
@@ -24,13 +26,18 @@ export function recordExtras(
   d: { what: number; subjects: number; at: bigint },
   owner: "pot" | "campaign",
   extra: readonly Meta[],
+  cake?: Pick<Cake, "format" | "subjects" | "subjectCount">,
 ): string | null {
   if (d.what > 4) return "the program refuses these arguments (BadInstructionData)";
   if (d.what >= 2 && owner === "campaign")
     return "a stamp, a touch or a Clock crossing, which the program refuses on a kind 19 campaign's Cake (InstructionNotBuilt): only a pot's Cake reads them";
+  // Lane qp's fix round (C1): a plain baseline or measure is refused on a race (a percent race's baseline excepted) and on F9. The
+  // bytes do not name the format, so it is refused here only when the screen read the pot's Cake; otherwise the sentence says it.
+  if (d.what <= 1 && owner === "pot" && cake && plainRecordRefused(cake, d.what === 0 ? "baseline" : "measure"))
+    return "the program refuses a plain baseline or measure on a question that records touches or a Clock crossing (BadInstructionData)";
   const named = bitsOf(d.subjects).length;
   if (d.what === 3) {
-    if (named !== 1) return "a touch names exactly one subject: the program refuses more or fewer (RecordIncomplete)";
+    if (named !== 1) return "a touch names exactly one subject: the program refuses more or fewer (BadInstructionData)";
     if (d.at <= 0n || d.at % 60n !== 0n)
       return "a touch's minute is a positive whole minute: the program refuses another (BadInstructionData)";
   } else if (d.at !== 0n) return "the program refuses these arguments (BadInstructionData)";
@@ -64,5 +71,5 @@ export function recordText(
     return `Record the Clock's crossing for subject ${named} ${of}, read from the cluster's own clock (no account is passed): the program accepts it only once the clock has passed the question's target, inside its window, and each record is written once`;
   if (d.what === 2)
     return `Record the stamp of subject ${named} ${of} from the Meteora DBC curve ${from}: the curve's own graduation time, read from its account, which the program records only at or before the question's deadline`;
-  return `Record the ${d.what === 0 ? "baseline" : "measure"} of subject ${named} ${of} from ${from}: each record is written once, inside its window`;
+  return `Record the ${d.what === 0 ? "baseline" : "measure"} of subject ${named} ${of} from ${from}: each record is written once, inside its window${whose === "pot" ? "; the program refuses it on a question that records touches or a Clock crossing (a percent question's baseline excepted)" : ""}`;
 }
