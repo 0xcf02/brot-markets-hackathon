@@ -580,6 +580,10 @@ export const BROT_MARKETS_ERROR__GUESS_ALREADY_SET = 0x18b9; // 6329
 export const BROT_MARKETS_ERROR__OPERATOR_CANNOT_JOIN = 0x18bc; // 6332
 /** PotNotOpen: The pot is not open */
 export const BROT_MARKETS_ERROR__POT_NOT_OPEN = 0x18bd; // 6333
+/** TouchNotReached: The price did not reach this subject's target at that minute */
+export const BROT_MARKETS_ERROR__TOUCH_NOT_REACHED = 0x18be; // 6334
+/** ClockNotCrossed: The cluster has not passed this Clock target yet */
+export const BROT_MARKETS_ERROR__CLOCK_NOT_CROSSED = 0x18bf; // 6335
 /** RecordOutOfWindow: This record is outside its window */
 export const BROT_MARKETS_ERROR__RECORD_OUT_OF_WINDOW = 0x18ca; // 6346
 /** RecordAlreadyMade: This record is already made */
@@ -659,6 +663,7 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__CAMPAIGN_NOT_OPEN
   | typeof BROT_MARKETS_ERROR__CAMPAIGN_NOT_SETTLED
   | typeof BROT_MARKETS_ERROR__CANCEL_AFTER_ENTRY
+  | typeof BROT_MARKETS_ERROR__CLOCK_NOT_CROSSED
   | typeof BROT_MARKETS_ERROR__CLOCK_SCHEDULE_UNKNOWN
   | typeof BROT_MARKETS_ERROR__CLOSE_PROOF_NOT_FIRST
   | typeof BROT_MARKETS_ERROR__CO_CREATOR_NOT_ALLOWED
@@ -904,6 +909,7 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__TOO_MANY_OPEN_CAMPAIGNS
   | typeof BROT_MARKETS_ERROR__TOO_MANY_SPONSORS
   | typeof BROT_MARKETS_ERROR__TOUCH_NOT_EARLIER
+  | typeof BROT_MARKETS_ERROR__TOUCH_NOT_REACHED
   | typeof BROT_MARKETS_ERROR__TOUCH_PROOF_STALE
   | typeof BROT_MARKETS_ERROR__TRACK_NOT_TOP_LEVEL
   | typeof BROT_MARKETS_ERROR__TURBO_ABOVE_MAX_LAMPORTS
@@ -971,6 +977,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__CAMPAIGN_NOT_OPEN]: `The campaign is not \`Open\``,
     [BROT_MARKETS_ERROR__CAMPAIGN_NOT_SETTLED]: `The campaign's fee, prize and creator share are not all settled`,
     [BROT_MARKETS_ERROR__CANCEL_AFTER_ENTRY]: `The campaign cannot be cancelled: it has an entry or a sealed fee, or it is not open`,
+    [BROT_MARKETS_ERROR__CLOCK_NOT_CROSSED]: `The cluster has not passed this Clock target yet`,
     [BROT_MARKETS_ERROR__CLOCK_SCHEDULE_UNKNOWN]: `Neither the EpochSchedule sysvar nor the compiled schedule places the Clock's slot in its epoch`,
     [BROT_MARKETS_ERROR__CLOSE_PROOF_NOT_FIRST]: `This price is not Pyth's first one published at or after the deadline`,
     [BROT_MARKETS_ERROR__CO_CREATOR_NOT_ALLOWED]: `The co-creator cannot be the creator, a team key or the admin`,
@@ -1216,6 +1223,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__TOO_MANY_OPEN_CAMPAIGNS]: `Retired on 2026-10-26, when the founders removed the limit on open campaigns: never returned, never reused`,
     [BROT_MARKETS_ERROR__TOO_MANY_SPONSORS]: `The campaign already has its most third-party prizes (max_sponsors)`,
     [BROT_MARKETS_ERROR__TOUCH_NOT_EARLIER]: `This touch is not earlier than the one the book holds`,
+    [BROT_MARKETS_ERROR__TOUCH_NOT_REACHED]: `The price did not reach this subject's target at that minute`,
     [BROT_MARKETS_ERROR__TOUCH_PROOF_STALE]: `No Pyth update within 60 s after this touch's minute, or another exponent: no touch is proven at that minute`,
     [BROT_MARKETS_ERROR__TRACK_NOT_TOP_LEVEL]: `track_pool_window must be called at the top level of the transaction`,
     [BROT_MARKETS_ERROR__TURBO_ABOVE_MAX_LAMPORTS]: `The Turbo surcharge would be above max_turbo_lamports`,
