@@ -17,6 +17,7 @@ import { potConfirmIx } from "./questions-pot-flow";
 import { purse } from "./questions-new-kit";
 import { f11, f4, f5, f8, f8Stamps, stampBaker, type Built } from "./questions-backstop-kit";
 import { f10Curves, f10Prices, f9, f9Epoch, f9Stamp } from "./questions-backstop-when";
+import { ALL, ascending } from "./questions-budget-kit";
 import { readPot, readPotEntry } from "./questions-pot-kit";
 import {
   collectFeeIx,
@@ -70,6 +71,7 @@ const FOUR = ["WBTC", "BTC", "SOL", "ETH"] as const;
 const SHAPES: [string, () => Promise<Built>][] = [
   ["F4, 3 answers", () => f4(["BTC", "SOL", "ETH"])],
   ["F4, 4 answers", () => f4(FOUR)],
+  ["F4, 8 answers (the pair's limit)", () => f4(ascending(ALL).slice(0, 8))],
   ["F5, 3 answers", () => f5(3)],
   ["F5, 5 answers", () => f5(5)],
   ["F5, 7 answers", () => f5(7)],
