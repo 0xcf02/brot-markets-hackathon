@@ -35,9 +35,10 @@ export function crossingState(cake: Cake, chain: ChainTime): CrossingState {
   const c = crossingOf(cake);
   if (c === null) return "none";
   if (Math.floor(cake.recorded / bit(0, MEASURE)) % 2 === 1) return "done"; // the crossing is the subject's measure record
-  const last = cake.content.deadlineAt + BigInt(cake.counterGraceSecs);
-  if (chain.unixTimestamp > last) return "lapsed";
+  // An epoch's record is taken for the whole of epoch N, with no time bound (`record_clock.rs`, `epoch_window`): the keeper
+  // gives it up only when the epoch is over. A slot's is taken until `deadline_at` plus the counter grace (`slot_window`).
   if (c.kind === "epoch") return chain.epoch > c.n ? "lapsed" : chain.epoch === c.n ? "due" : "later";
+  if (chain.unixTimestamp > cake.content.deadlineAt + BigInt(cake.counterGraceSecs)) return "lapsed";
   return chain.slot >= c.n ? "due" : "later";
 }
 
@@ -54,5 +55,9 @@ export function crossingSubject(
     epoch: c.kind === "epoch" ? c.n : 0n,
     // One second short: kind 9's timers act once the Clock is PAST the deadline, the program says "not by" AT it.
     deadlineAt: cake.content.deadlineAt - 1n,
+    // Where the program stops taking the record (clock-aim.ts's `stillMatters` keeps the short retries until then).
+    ...(c.kind === "epoch"
+      ? { windowEndEpoch: c.n }
+      : { windowEndAt: cake.content.deadlineAt + BigInt(cake.counterGraceSecs) }),
   } as never;
 }

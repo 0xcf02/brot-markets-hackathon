@@ -67,6 +67,11 @@ export function marginMs(c: Campaign, chain: ChainTime, paceMs: number): number 
  */
 export function stillMatters(c: Campaign, chain: ChainTime | null): boolean {
   if (chain === null) return true;
+  // F9's stand-in (crossing-rules.ts) names where the program stops taking its record: the short retries last until then,
+  // for a record that fails near the deadline is a question that voids (Sprint 51 fix round, red team M4).
+  const window = c as Campaign & { windowEndAt?: bigint; windowEndEpoch?: bigint };
+  if (window.windowEndAt !== undefined) return chain.unixTimestamp <= window.windowEndAt;
+  if (window.windowEndEpoch !== undefined) return chain.epoch <= window.windowEndEpoch;
   const target = clockTarget(c);
   return target !== null && (!afterDeadline(c, chain) || !reached(target, chain));
 }

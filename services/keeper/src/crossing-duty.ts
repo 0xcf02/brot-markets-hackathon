@@ -43,6 +43,9 @@ export type Crossings = {
   stop(): void;
 };
 
+/** A target reached and unrecorded for this long, with the armed duty not holding it, is alerted [PROP]: two cycles. */
+export const UNRECORDED_ALERT_MS = 120_000;
+
 export function createCrossings(deps: CrossingDeps): Crossings {
   const known = new Map<
     string,
@@ -50,8 +53,10 @@ export function createCrossings(deps: CrossingDeps): Crossings {
   >();
   let landing: LandingContext | null = null;
   const said = new Set<string>();
+  const [dueSince, refused] = [new Map<string, number>(), new Set<string>()];
 
-  async function record(open: OpenCampaign): Promise<AttemptResult> {
+  /** `seen`: the tick's own read of the Clock, which this uses instead of a second one (a stale one is refused safely). */
+  async function record(open: OpenCampaign, seen?: ChainTime): Promise<AttemptResult> {
     const at = known.get(open.address);
     const result = (attempt: AttemptResult["attempt"], detail: string | null = null): AttemptResult => ({
       ...{ attempt, campaign: open.address },
@@ -61,7 +66,7 @@ export function createCrossings(deps: CrossingDeps): Crossings {
     // L1 and L4 (lane qp's reviews): the one Clock record belongs to its first caller, and once the cluster passes N after the
     // deadline "not by the deadline" can no longer resolve alone (reached and unrecorded is a missed window). So a target not
     // reached at the deadline is resolved at once, here, in the deadline's own second, not left to the run's minute.
-    const chain = await deps.readClock();
+    const chain = seen ?? (await deps.readClock());
     const reached = at.kind === "slot" ? chain.slot >= at.n : chain.epoch >= at.n;
     if (!reached && chain.unixTimestamp >= at.deadline) {
       const ixs = await potResolutionIxs(at.cakeAt, open.address);
@@ -81,7 +86,7 @@ export function createCrossings(deps: CrossingDeps): Crossings {
   }
 
   const duties = createClockDuties({
-    ...{ resolve: record, readClock: deps.readClock, pace: deps.pace, horizonMs: DUTY_HORIZON_MS },
+    ...{ resolve: record, readClock: deps.readClock, pace: deps.pace, horizonMs: DUTY_HORIZON_MS, maxReads: 120 },
     ...(deps.active ? { active: deps.active } : {}),
     ...(deps.now ? { now: deps.now } : {}),
     ...(deps.setTimer ? { setTimer: deps.setTimer } : {}),
@@ -95,12 +100,13 @@ export function createCrossings(deps: CrossingDeps): Crossings {
     stop: () => duties.stop(),
     async plan(view, run, readAtMs) {
       landing = run;
-      const open: OpenCampaign[] = [];
+      const [open, due, seen] = [[] as OpenCampaign[], [] as OpenCampaign[], new Set<string>()];
       for (const at of view.pots ?? []) {
         const cake = at.cake;
         if (cake === null) continue;
         const state = crossingState(cake, view.chain);
         if (state === "none" || state === "done") continue;
+        seen.add(at.address);
         if (state === "lapsed") {
           missed(at.address, cake, view.chain);
           continue;
@@ -110,10 +116,42 @@ export function createCrossings(deps: CrossingDeps): Crossings {
         const c = crossingOf(cake)!;
         known.set(at.address, { cakeAt: at.cakeAt, ...c, deadline: cake.content.deadlineAt });
         open.push({ address: at.address, campaign: subject as never });
+        if (state === "due") due.push(open[open.length - 1]!);
       }
-      return duties.plan(open, view.chain, readAtMs);
+      const armed = await duties.plan(open, view.chain, readAtMs);
+      await fallback(due, run, readAtMs);
+      for (const m of [known, dueSince, said, refused] as { keys(): Iterable<string>; delete(k: string): unknown }[])
+        for (const k of [...m.keys()]) if (!seen.has(k)) m.delete(k); // a pot no longer open is forgotten (diff audit L8)
+      return armed;
     },
   };
+
+  /**
+   * The crossing's own fallback (diff audit H1): a pot whose target is reached and whose record the armed duty does not hold
+   * (never armed, its read budget spent, its retries over, a restart) is recorded from the run itself, every cycle, until the
+   * program's window ends; unrecorded for two cycles it is alerted while there is still time. The standby's gate is honoured.
+   */
+  async function fallback(due: OpenCampaign[], run: LandingContext, readAtMs: number) {
+    if (deps.active && !deps.active()) return;
+    const held = new Set(duties.armed());
+    for (const o of due) {
+      if (held.has(o.address) || refused.has(o.address)) continue;
+      const since = dueSince.get(o.address) ?? readAtMs;
+      dueSince.set(o.address, since);
+      const result = await record(o).catch(
+        (e: unknown): AttemptResult => ({ attempt: "failed", campaign: o.address as never, detail: String(e) }),
+      );
+      deps.log("crossing-fallback", { campaign: o.address, attempt: result.attempt, detail: result.detail ?? null });
+      if (result.attempt === "refused") refused.add(o.address);
+      const at = known.get(o.address)!;
+      const ok = result.attempt === "resolved" || result.attempt === "wouldResolve" || result.attempt === "refused";
+      if (!ok && !run.dryRun && readAtMs - since >= UNRECORDED_ALERT_MS)
+        deps.alerter?.alert("crossing_missed", `${o.address}:due`, {
+          ...{ pot: o.address, stage: "unrecorded", target: at.n.toString(), kind: at.kind },
+          sinceSeconds: Math.floor((readAtMs - since) / 1_000),
+        });
+    }
+  }
 
   /** The window lapsed with the target reached and no record: the keeper's failure, said once. */
   function missed(pot: Address, cake: NonNullable<ChainView["pots"]>[number]["cake"], chain: ChainTime) {

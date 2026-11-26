@@ -11,100 +11,14 @@
  * Sprint:  51 (lane qs)
  */
 import { describe, expect, test } from "bun:test";
-import { address } from "@solana/kit";
-import { CakeState, Format, PROGRAM_ID, SubjectSource, potCakeAddress, type Cake } from "@brot/sdk/read";
+import { PROGRAM_ID } from "@brot/sdk/read";
 
 import { getCakeRecordInstruction } from "../../../packages/sdk/src/idl/generated/instructions";
-import { cakeCrossingIx, potResolutionIxs } from "../src/cake-ix";
+import { cakeCrossingIx } from "../src/cake-ix";
 import { cakeDecidable } from "../src/cake-rules";
-import { createCrossings } from "../src/crossing-duty";
 import { SLOTS_PER_EPOCH } from "../src/clock-rules";
-import { ACTUAL_MS, cluster, deadlineIn, S0, slotAt, T0 } from "./kit/clock-sim";
-import { fakeLanding } from "./kit/fake-landing";
-
-const POT = address("8hVuTo69CRiKdbbMDTKhymnXXAVi6zqCikLz4EuDZbjo");
-
-/** A pot's Cake on the Clock: slot `n` (field 0) or epoch `n` (field 1), deadline `d`. */
-const when = (o: { field: 0 | 1; n: bigint; d: bigint; done?: boolean }): Cake =>
-  ({
-    state: CakeState.Open,
-    format: Format.When,
-    subjectCount: 1,
-    subjects: [
-      { source: SubjectSource.Clock, field: o.field, group: 0, direction: 0, account: POT, feedId: new Uint8Array(32) },
-    ],
-    content: {
-      opensAt: BigInt(T0 / 1_000),
-      deadlineAt: o.d,
-      threshold: o.field === 0 ? o.n : 0n,
-      epochStart: o.field === 1 ? o.n : 0n,
-      epochEnd: 0n,
-    },
-    infoAt: o.done ? 5n : 0n,
-    counterGraceSecs: 300,
-    recorded: o.done ? 2 : 0, // the crossing is the subject's measure record
-  }) as unknown as Cake;
-
-async function harness(measured: number) {
-  const c = cluster();
-  const fake = fakeLanding();
-  const landing = await fake.landing();
-  const rpc = landing.rpc as unknown as Record<string, (...a: unknown[]) => unknown>;
-  const [simulate, send] = [rpc.simulateTransaction!, rpc.sendTransaction!];
-  const refusal: { code: bigint | null } = { code: null };
-  let target = { slot: 0n, epoch: null as bigint | null };
-  const reached = () => (target.epoch === null ? c.chain().slot >= target.slot : c.chain().epoch >= target.epoch);
-  const sentAt: { slot: bigint; epoch: bigint; unix: bigint; resolve: boolean }[] = [];
-  const cakeAt = await potCakeAddress(POT);
-  const resolveData = Buffer.from((await potResolutionIxs(cakeAt, POT))[0]!.data!);
-  /** The wire holds `cake_resolve`'s bytes: the program refuses a record before N, never a resolution. */
-  const isResolve = (wire: unknown) => Buffer.from(String(wire), "base64").includes(resolveData);
-  rpc.simulateTransaction = (wire) => {
-    const code = refusal.code ?? (reached() || isResolve(wire) ? null : 6335n);
-    return code === null
-      ? simulate(wire)
-      : {
-          send: async () => ({
-            context: { slot: 1n },
-            value: {
-              err: { InstructionError: [0n, { Custom: code }] },
-              logs: [],
-              unitsConsumed: 5_000n,
-              innerInstructions: [],
-            },
-          }),
-        };
-  };
-  rpc.sendTransaction = (wire) => {
-    const now = c.chain();
-    sentAt.push({ slot: now.slot, epoch: now.epoch, unix: now.unixTimestamp, resolve: isResolve(wire) });
-    return send(wire);
-  };
-  let reads = 0;
-  const [alerts, logs] = [[] as string[], [] as string[]];
-  const crossings = createCrossings({
-    ...{ readClock: async () => (reads++, c.chain()), pace: async () => measured, now: c.now, setTimer: c.setTimer },
-    ...{
-      alerter: { alert: (kind: string, key: string) => (alerts.push(`${kind}:${key}`), true) },
-      log: (e: string) => void logs.push(e),
-    },
-  });
-  const view = (cake: Cake | null) =>
-    ({ chain: c.chain(), pots: cake === null ? [] : [{ address: POT, pot: {}, cakeAt, cake }] }) as never;
-  return {
-    c,
-    fake,
-    landing,
-    crossings,
-    view,
-    sentAt,
-    reads: () => reads,
-    alerts,
-    refusal,
-    aim: (t: typeof target) => (target = t),
-    cakeAt,
-  };
-}
+import { ACTUAL_MS, deadlineIn, S0, slotAt, T0 } from "./kit/clock-sim";
+import { harness, POT, when } from "./kit/crossing-kit";
 
 describe("F9's slot crossing", () => {
   for (const k of [0.8, 0.95, 1.05, 1.25])
@@ -152,7 +66,7 @@ describe("F9's slot crossing", () => {
     expect(await h.crossings.plan(h.view(when({ field: 0, n: N, d: D })), h.landing, h.c.now())).toBe(1);
     await h.c.runUntil(T0 + 60_000);
     expect(h.sentAt.length).toBe(0);
-    expect(h.reads()).toBe(2); // the duty's read and the record's own (it tells the deadline's resolution from the record): no retry
+    expect(h.reads()).toBe(1); // the duty's one read, which the record uses (red team L2: no second read before the send): no retry
   });
 
   test("a window that lapsed with its target reached and no record is alerted once and never armed", async () => {
