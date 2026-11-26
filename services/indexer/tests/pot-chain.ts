@@ -184,17 +184,9 @@ export function joined(seq: bigint, baker: string, answer: number, amount: bigin
   } as FakeEvent;
 }
 
-/**
- * A record of the pot's Cake of the subjects in `recs`: `what` 0 baseline, 1 measure, and since Sprint 51 2 a stamp, 3 a race's
- * touch, 4 a Clock crossing; `after` the Cake's `infoAt` and the book's close once it is recorded (the deadline plus an hour).
- */
-export const recorded = (
-  cake: string,
-  seq: bigint,
-  what: number,
-  recs: K.Rec[],
-  after: { infoAt?: bigint; bookClosesAt?: bigint } = {},
-) => K.cakeRecorded(cake, POT, seq, what, recs, { bookClosesAt: DEADLINE + 3_600n, ...after });
+/** A record (`what` 0 baseline, 1 measure, 2 stamp, 3 touch, 4 crossing); `after`: the Cake's `infoAt` and the book's close. */
+export const recorded = (cake: string, seq: bigint, what: number, recs: K.Rec[], after: Parameters<typeof K.cakeRecorded>[5] = {}) =>
+  K.cakeRecorded(cake, POT, seq, what, recs, { bookClosesAt: DEADLINE + 3_600n, ...after });
 
 /** `CakeResolved` of the pot's Cake: `winners` the answers' bits; a void names its reason. */
 export const resolvedCake = (cake: string, seq: bigint, winners: number, reason?: VoidReason) =>

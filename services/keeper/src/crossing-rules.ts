@@ -52,6 +52,7 @@ export function crossingSubject(
     metricAccount: c.kind === "epoch" ? EPOCH_SCHEDULE_SYSVAR : CLOCK_SYSVAR,
     target: c.n,
     epoch: c.kind === "epoch" ? c.n : 0n,
-    deadlineAt: cake.content.deadlineAt,
+    // One second short: kind 9's timers act once the Clock is PAST the deadline, the program says "not by" AT it.
+    deadlineAt: cake.content.deadlineAt - 1n,
   } as never;
 }

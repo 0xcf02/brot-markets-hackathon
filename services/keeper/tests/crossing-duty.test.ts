@@ -15,7 +15,7 @@ import { address } from "@solana/kit";
 import { CakeState, Format, PROGRAM_ID, SubjectSource, potCakeAddress, type Cake } from "@brot/sdk/read";
 
 import { getCakeRecordInstruction } from "../../../packages/sdk/src/idl/generated/instructions";
-import { cakeCrossingIx } from "../src/cake-ix";
+import { cakeCrossingIx, potResolutionIxs } from "../src/cake-ix";
 import { cakeDecidable } from "../src/cake-rules";
 import { createCrossings } from "../src/crossing-duty";
 import { SLOTS_PER_EPOCH } from "../src/clock-rules";
@@ -54,9 +54,13 @@ async function harness(measured: number) {
   const refusal: { code: bigint | null } = { code: null };
   let target = { slot: 0n, epoch: null as bigint | null };
   const reached = () => (target.epoch === null ? c.chain().slot >= target.slot : c.chain().epoch >= target.epoch);
-  const sentAt: { slot: bigint; epoch: bigint }[] = [];
+  const sentAt: { slot: bigint; epoch: bigint; unix: bigint; resolve: boolean }[] = [];
+  const cakeAt = await potCakeAddress(POT);
+  const resolveData = Buffer.from((await potResolutionIxs(cakeAt, POT))[0]!.data!);
+  /** The wire holds `cake_resolve`'s bytes: the program refuses a record before N, never a resolution. */
+  const isResolve = (wire: unknown) => Buffer.from(String(wire), "base64").includes(resolveData);
   rpc.simulateTransaction = (wire) => {
-    const code = refusal.code ?? (reached() ? null : 6335n);
+    const code = refusal.code ?? (reached() || isResolve(wire) ? null : 6335n);
     return code === null
       ? simulate(wire)
       : {
@@ -71,7 +75,11 @@ async function harness(measured: number) {
           }),
         };
   };
-  rpc.sendTransaction = (wire) => (sentAt.push({ slot: c.chain().slot, epoch: c.chain().epoch }), send(wire));
+  rpc.sendTransaction = (wire) => {
+    const now = c.chain();
+    sentAt.push({ slot: now.slot, epoch: now.epoch, unix: now.unixTimestamp, resolve: isResolve(wire) });
+    return send(wire);
+  };
   let reads = 0;
   const [alerts, logs] = [[] as string[], [] as string[]];
   const crossings = createCrossings({
@@ -81,7 +89,6 @@ async function harness(measured: number) {
       log: (e: string) => void logs.push(e),
     },
   });
-  const cakeAt = await potCakeAddress(POT);
   const view = (cake: Cake | null) =>
     ({ chain: c.chain(), pots: cake === null ? [] : [{ address: POT, pot: {}, cakeAt, cake }] }) as never;
   return {
@@ -145,7 +152,7 @@ describe("F9's slot crossing", () => {
     expect(await h.crossings.plan(h.view(when({ field: 0, n: N, d: D })), h.landing, h.c.now())).toBe(1);
     await h.c.runUntil(T0 + 60_000);
     expect(h.sentAt.length).toBe(0);
-    expect(h.reads()).toBe(1); // one read, one refused landing, no retry
+    expect(h.reads()).toBe(2); // the duty's read and the record's own (it tells the deadline's resolution from the record): no retry
   });
 
   test("a window that lapsed with its target reached and no record is alerted once and never armed", async () => {
@@ -163,6 +170,52 @@ describe("F9's slot crossing", () => {
       ),
     ).toBe(0);
     expect(never.alerts).toEqual([]);
+  });
+});
+
+describe("a target the cluster has not reached by the deadline is resolved in the deadline's own second", () => {
+  // Lane qp's reviews (L1, L4): once the cluster passes N after the deadline "not by the deadline" can no longer resolve alone
+  // (reached and unrecorded is a missed window), so the duty acts AT the deadline, not at the run's minute.
+  for (const k of [0.8, 1, 1.25])
+    for (const after of [60, 2])
+      // N is 60 s, or 2 s, past the deadline
+      test(`the pace measured at ${k}x, N ${after} s after the deadline: one resolution, in the first second of the deadline, no record`, async () => {
+        const h = await harness(ACTUAL_MS * k);
+        const D = deadlineIn(90);
+        const N = slotAt(D, after);
+        h.aim({ slot: N, epoch: null });
+        expect(await h.crossings.plan(h.view(when({ field: 0, n: N, d: D })), h.landing, h.c.now())).toBe(1);
+        await h.c.runUntil(T0 + 240_000);
+        expect(h.sentAt.map((s) => s.resolve)).toEqual([true]);
+        const sent = h.sentAt[0]!;
+        expect(sent.unix >= D && sent.unix <= D + 1n).toBe(true); // the deadline's second, never the run's minute
+        expect(sent.slot < N).toBe(true); // before the cluster passed N: "not by the deadline" could still be said
+        expect(h.alerts).toEqual([]);
+      });
+
+  test("an epoch not started by the deadline is resolved at it too", async () => {
+    const h = await harness(ACTUAL_MS);
+    const D = deadlineIn(90);
+    const E = S0 / SLOTS_PER_EPOCH + 5n; // days away
+    h.aim({ slot: 0n, epoch: E });
+    expect(await h.crossings.plan(h.view(when({ field: 1, n: E, d: D })), h.landing, h.c.now())).toBe(1);
+    await h.c.runUntil(T0 + 240_000);
+    expect(h.sentAt.map((s) => s.resolve)).toEqual([true]);
+  });
+
+  test("the worst delay of the cycle: a pot the plan first sees after N waits for the next run, a minute at most", async () => {
+    // The default cycle is 60 s (KEEPER_CYCLE_MS): a keeper restarted just after N plans at its first run, and the duty (a
+    // target already reached is due at once) records in that run's own second; the wait is the cycle's, never longer.
+    const h = await harness(ACTUAL_MS);
+    const N = S0 + 10n;
+    h.aim({ slot: N, epoch: null });
+    await h.c.runUntil(T0 + 60_000); // the cluster passed N a minute ago and nothing planned it
+    expect(await h.crossings.plan(h.view(when({ field: 0, n: N, d: deadlineIn(3_600) })), h.landing, h.c.now())).toBe(
+      1,
+    );
+    await h.c.runUntil(T0 + 62_000);
+    expect(h.sentAt.map((s) => s.resolve)).toEqual([false]); // the crossing, in the second the plan ran
+    expect(h.sentAt[0]!.unix - BigInt(T0 / 1_000)).toBeLessThanOrEqual(61n);
   });
 });
 

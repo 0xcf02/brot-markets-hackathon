@@ -65,7 +65,12 @@ function race(f: Facts, ask: PotAsk): PotRaceView {
   return {
     kind: "race",
     hold_secs: f.opened.reviewWindowSecs,
-    book_closes_at: text(last?.d.bookClosesAt ?? f.opened.deadlineAt + BOOK_AFTER_DEADLINE),
+    // An event from before the book (447 bytes, read as a close of 0) says none: null, never the deadline's hour.
+    book_closes_at: !last
+      ? text(f.opened.deadlineAt + BOOK_AFTER_DEADLINE)
+      : (last.d.bookClosesAt ?? 0n) > 0n
+        ? text(last.d.bookClosesAt)
+        : null,
     first_touch_minute: last && (last.d.infoAt ?? 0n) > 0n ? text(last.d.infoAt) : null,
     subjects,
   };

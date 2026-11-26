@@ -9,8 +9,10 @@
  *          N, retrying while the window lasts. A crossing the program says is not reached is `notYet`, one it refuses for good
  *          (already recorded, out of its window) is `refused` and not retried. A pot whose window lapsed with its target
  *          reached and no record is alerted once (`crossing_missed`): the keeper failed, and the question will void as a house
- *          failure. Nothing is read from the chain by the plan: the view of the cycle is the input.
- * Version: 0.1.0
+ *          failure. Nothing is read from the chain by the plan: the view of the cycle is the input. The same duty resolves a
+ *          question whose target the cluster has not reached by the deadline, in the deadline's own second (the duty's moment
+ *          is the deadline, for it is then, not the run's minute, that "not by the deadline" can still be said alone).
+ * Version: 0.2.0 (the deadline's resolution; 0.1.0)
  * Sprint:  51 (lane qs: F9)
  */
 import type { Address } from "@solana/kit";
@@ -18,7 +20,7 @@ import type { ChainTime } from "@brot/sdk/read";
 
 import type { Alerter } from "./alert";
 import type { OpenCampaign } from "./campaigns";
-import { cakeCrossingIx } from "./cake-ix";
+import { cakeCrossingIx, potResolutionIxs } from "./cake-ix";
 import { landSteps } from "./cake-land";
 import type { ChainView } from "./chain";
 import { createClockDuties, DUTY_HORIZON_MS, type ClockDuties, type DutyDeps } from "./clock-duty";
@@ -42,7 +44,10 @@ export type Crossings = {
 };
 
 export function createCrossings(deps: CrossingDeps): Crossings {
-  const known = new Map<string, { cakeAt: Address; subject: number }>();
+  const known = new Map<
+    string,
+    { cakeAt: Address; subject: number; kind: "slot" | "epoch"; n: bigint; deadline: bigint }
+  >();
   let landing: LandingContext | null = null;
   const said = new Set<string>();
 
@@ -53,6 +58,19 @@ export function createCrossings(deps: CrossingDeps): Crossings {
       detail,
     });
     if (!at || !landing) return result("failed", "no plan");
+    // L1 and L4 (lane qp's reviews): the one Clock record belongs to its first caller, and once the cluster passes N after the
+    // deadline "not by the deadline" can no longer resolve alone (reached and unrecorded is a missed window). So a target not
+    // reached at the deadline is resolved at once, here, in the deadline's own second, not left to the run's minute.
+    const chain = await deps.readClock();
+    const reached = at.kind === "slot" ? chain.slot >= at.n : chain.epoch >= at.n;
+    if (!reached && chain.unixTimestamp >= at.deadline) {
+      const ixs = await potResolutionIxs(at.cakeAt, open.address);
+      const done = await landSteps(landing, "cakeResolve", `crossing-none:${at.cakeAt}`, [ixs]);
+      if (done.ok === true) return result("resolved");
+      if (done.ok === "wouldSend") return result("wouldResolve");
+      if (done.refusal === "NotResolvableYet") return result("notYet");
+      return done.refusal === null ? result("failed", done.detail) : result("refused", done.refusal);
+    }
     const ix = await cakeCrossingIx(at.cakeAt, open.address, at.subject);
     const landed = await landSteps(landing, "cakeRecord", `crossing:${at.cakeAt}`, [[ix]]);
     if (landed.ok === true) return result("resolved");
@@ -89,7 +107,8 @@ export function createCrossings(deps: CrossingDeps): Crossings {
         }
         const subject = crossingSubject(cake);
         if (subject === null) continue;
-        known.set(at.address, { cakeAt: at.cakeAt, subject: crossingOf(cake)!.subject });
+        const c = crossingOf(cake)!;
+        known.set(at.address, { cakeAt: at.cakeAt, ...c, deadline: cake.content.deadlineAt });
         open.push({ address: at.address, campaign: subject as never });
       }
       return duties.plan(open, view.chain, readAtMs);

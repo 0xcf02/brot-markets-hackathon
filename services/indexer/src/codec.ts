@@ -9,7 +9,9 @@
  * Sprint:  08 (indexer, API, relay and points); 31 (indexer v3)
  */
 import { getBase58Encoder } from "@solana/kit";
-import { decodeEventData, type DecodedEvent, type RpcTransaction } from "@brot/sdk/read";
+import type { DecodedEvent, RpcTransaction } from "@brot/sdk/read";
+
+import { decodeEventBytes } from "../../keeper/src/unknown-events";
 
 const hex = (bytes: Uint8Array) => Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 
@@ -40,7 +42,7 @@ export type StoredEvent = {
 
 /** The SDK's event again, from its stored bytes. */
 export function revive(row: StoredEvent): DecodedEvent {
-  const event = decodeEventData(new Uint8Array(getBase58Encoder().encode(row.raw)));
+  const event = decodeEventBytes(new Uint8Array(getBase58Encoder().encode(row.raw))); // either length of a CakeRecorded
   if (!event) throw new Error(`the stored event ${row.signature}:${row.ix_index}:${row.inner_index} does not decode`);
   return {
     ...event,
