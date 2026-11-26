@@ -9,7 +9,8 @@
  */
 import { describe, expect, test } from "bun:test";
 
-import { escrowPda, escrowReleaseIx, giveAway } from "./escrow-kit";
+import { escrowPda, escrowReleaseIx, giveAway, lamportsOf } from "./escrow-kit";
+import * as P from "./program";
 import { readPot } from "./questions-pot-kit";
 import { ready } from "./questions-pot-ready";
 import {
@@ -21,8 +22,8 @@ import {
   shareIx,
   sponsorPrizeIx,
 } from "./questions-pot-settle-kit";
-import { expectError, expectOk, send } from "./setup";
-import { ataOf, closeTokenAccount, setTokenAccount, setTokenState, tokenBalance } from "./usdc-kit";
+import { expectError, expectOk, rentFor, send } from "./setup";
+import { ataOf, closeTokenAccount, setTokenAccount, setTokenState, tokenBalance, TOKEN_RENT } from "./usdc-kit";
 
 /** The payments after the entries, then the close. */
 async function finish(r: Awaited<ReturnType<typeof ready>>) {
@@ -106,5 +107,35 @@ describe("pot routes", () => {
     expectOk(await send(r.w, [await sponsorPrizeIx(r.w, r.at, r.sponsor.address)]));
     expectOk(await send(r.w, [await potCloseIx(r.w, r.at, pot.creator)]));
     expect(gone(r.w, r.at.pot)).toBe(true);
+  });
+
+  test("a closed ATA's escrow needs the fee vault's own SOL: one lamport short and the pot waits, one more and it settles", async () => {
+    const r = await ready(true, "finalized");
+    const feeVault = await P.feeVaultPda();
+    const pot = readPot(r.w, r.at.pot);
+    const winner = r.entries.find((e) => e.baker === r.b1.address)!;
+    closeTokenAccount(r.w, await ataOf(r.b1.address, r.w.mint));
+    const escrow = await escrowPda(r.at.pot, r.b1.address, r.w.mint);
+    const floor = BigInt(rentFor(r.w, 0));
+    const setFeeVault = (value: bigint) => {
+      const account = r.w.client.svm.getAccount(feeVault);
+      r.w.client.svm.setAccount({ ...account, address: feeVault, lamports: value });
+    };
+    // The escrow's rent (a token account's, 2,039,280) is advanced from what the fee vault holds above its own minimum.
+    setFeeVault(floor + TOKEN_RENT - 1n);
+    const settle = async () => settleEntryIx(r.w, r.at, winner.baker, winner.answer, [escrow]);
+    expectError(await send(r.w, [await settle()]), "EscrowRentUnavailable");
+    for (const e of r.entries.filter((e) => e !== winner)) {
+      expectOk(await send(r.w, [await settleEntryIx(r.w, r.at, e.baker, e.answer)]));
+    }
+    expectError(await send(r.w, [await collectFeeIx(r.w, r.at)]), "CampaignNotSettled");
+    expectError(await send(r.w, [await potCloseIx(r.w, r.at, pot.creator)]), "CampaignNotSettled");
+    expect(tokenBalance(r.w, r.at.tokenVault) > 0n).toBe(true);
+    // Anyone sends the fee vault the missing lamport and the pot settles; the fee vault ends at its floor.
+    setFeeVault(floor + TOKEN_RENT);
+    expectOk(await send(r.w, [await settle()]));
+    expectOk(await send(r.w, [await collectFeeIx(r.w, r.at)]));
+    expect(lamportsOf(r.w, feeVault)).toBe(floor);
+    expect(lamportsOf(r.w, escrow)).toBe(TOKEN_RENT);
   });
 });

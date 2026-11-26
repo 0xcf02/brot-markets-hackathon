@@ -11,6 +11,7 @@
  * Sprint:  50 (the pot's tally, snapshot, payments and close)
  */
 import { expect } from "bun:test";
+import type { ReadonlyUint8Array } from "@solana/kit";
 import { generateKeyPairSigner, getAddressEncoder, getProgramDerivedAddress, lamports, type Address } from "@solana/kit";
 
 import { encode } from "./layouts";
@@ -46,7 +47,7 @@ async function gain(read: () => Promise<bigint>, act: () => Promise<unknown>) {
 }
 
 /** A program address and its bump from its seeds. */
-const derive = (seeds: Uint8Array[]) => getProgramDerivedAddress({ programAddress: P.PROGRAM_ID, seeds });
+const derive = (seeds: ReadonlyUint8Array[]) => getProgramDerivedAddress({ programAddress: P.PROGRAM_ID, seeds });
 const text = (s: string) => new TextEncoder().encode(s);
 
 const account = (w: World, address: Address, data: Uint8Array, rent: bigint, owner: Address) =>

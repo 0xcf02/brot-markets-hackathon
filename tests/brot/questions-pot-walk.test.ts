@@ -46,7 +46,7 @@ import {
 } from "./questions-pot-settle-kit";
 import { stream } from "./questions-pot-walk-stream";
 import { expected, type Join, type Played } from "./questions-pot-walk-oracle";
-import { balance, expectOk, fundedWallet, now, rentFor, send, setTime } from "./setup";
+import { accountData, balance, expectOk, fundedWallet, now, rentFor, send, setTime } from "./setup";
 import { ataOf, feeVaultTokenPda, setTokenAccount, tokenBalance } from "./usdc-kit";
 import { USD, usdcBaker } from "./usdc-support";
 import { load } from "./vouchers";
@@ -194,7 +194,7 @@ async function walk(seed: number, usdc: boolean): Promise<Walked> {
     for (const [label, build] of r.shuffle(queue)) await run(label, await build());
   } else {
     const entries = await entriesOf(w, at, keys);
-    const joinLen = entries.length ? w.client.svm.getAccount(await P.potJoinPda(entries[0]!.entry, 0)).data.length : 0;
+    const joinLen = entries.length ? accountData(w, await P.potJoinPda(entries[0]!.entry, 0)).length : 0;
     for (const e of entries) {
       const n = BigInt(readPotEntry(w, e.entry).join_count);
       rents.set(e.baker, (rents.get(e.baker) ?? 0n) + BigInt(rentFor(w, 192)) + BigInt(rentFor(w, joinLen)) * n);

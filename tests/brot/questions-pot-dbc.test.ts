@@ -134,10 +134,10 @@ describe("dbc pot: the stamp record", () => {
     expectError(await send(r.w, [cakeRecordIx(r.at.cake, r.at.pot, 1, 1 << 1, [r.list[1]!])]), "BadInstructionData");
     expectOk(await send(r.w, [record(r, [1])]));
     expectError(await send(r.w, [record(r, [1])]), "RecordAlreadyMade");
-    // A stamp read from a price subject is no record either.
+    // A stamp asked of a price subject's Cake is `InstructionNotBuilt`, as it was before question 68.
     const prices = await potWorld();
     const p = await openPot(prices, ask(prices));
-    expectError(await send(prices, [cakeRecordIx(p.cake, p.pot, STAMP, 1, [p.pot])]), "BadInstructionData");
+    expectError(await send(prices, [cakeRecordIx(p.cake, p.pot, STAMP, 1, [p.pot])]), "InstructionNotBuilt");
   });
 
   test("a recorded stamp moves info_at to the earliest and locks the pot; the real stage-1 bytes record as they stand", async () => {
