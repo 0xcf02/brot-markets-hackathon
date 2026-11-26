@@ -45,8 +45,8 @@ describe("a pot's review end", () => {
     const pots = () => ({ pots: dump(store).pots, entries: dump(store).pot_entries });
     const rebuilt = pots();
     // What an upgrade leaves: the new columns NULL on a pot that gets no later event, and no marker yet.
-    store.db.run("UPDATE pots SET review_ends_at = NULL, pending_fee = NULL");
-    store.db.run("DELETE FROM meta WHERE key = 'pots_backfill'");
+    store.db.run("UPDATE pots SET review_ends_at = NULL, pending_fee = NULL, book_closes_at = NULL");
+    store.db.run("DELETE FROM meta WHERE key = 'pots_backfill_2'");
     expect(pots()).not.toEqual(rebuilt);
     expect(backfillPots(store)).toBe(1);
     expect(pots()).toEqual(rebuilt);
@@ -66,7 +66,8 @@ describe("a pot's review end", () => {
     const store = await indexed(life("resolved"));
     const columns = () => (store.db.query("PRAGMA table_info(pots)").all() as { name: string }[]).map((c) => c.name);
     const fresh = columns();
-    expect(fresh.slice(-2)).toEqual(["review_ends_at", "pending_fee"]);
+    expect(fresh.slice(-3)).toEqual(["review_ends_at", "pending_fee", "book_closes_at"]);
+    store.db.run("ALTER TABLE pots DROP COLUMN book_closes_at");
     store.db.run("ALTER TABLE pots DROP COLUMN pending_fee");
     store.db.run("ALTER TABLE pots DROP COLUMN review_ends_at"); // what a Sprint 50 file looks like
     const body = await get(store, `/api/v1/pots/${P.POT}`);

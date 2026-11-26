@@ -33,6 +33,14 @@ const touchOf = (r: Rec, i: number): RaceTouch => ({
   recorded_slot: text(r.slot),
 });
 
+/** A race's book close (the pot lists serve it too): the deadline plus an hour until a touch lowers it; null for an older event or no race. */
+export function bookClosesOf(f: Facts): string | null {
+  if (f.opened.format !== Format.Race) return null;
+  const last = recordsOf(f).at(-1);
+  if (!last) return text(f.opened.deadlineAt + BOOK_AFTER_DEADLINE);
+  return last.d.bookClosesAt != null && last.d.bookClosesAt > 0n ? text(last.d.bookClosesAt) : null;
+}
+
 function race(f: Facts, ask: PotAsk): PotRaceView {
   const [v, recs] = [valuesOf(ask), recordsOf(f)];
   const subjects = Array.from({ length: f.opened.subjectCount }, (_, i): RaceSubjectView => {
@@ -51,6 +59,8 @@ function race(f: Facts, ask: PotAsk): PotRaceView {
             : base === null
               ? null
               : text((base * (up ? 10_000n + v[i]! : 10_000n - v[i]!)) / 10_000n),
+          // The feed's own scale, from the last record of the subject (a closed race's targets are scaled per subject); null before.
+          exponent: recs.filter((r) => has(r.mask, i)).at(-1)?.d.exponents[i] ?? null,
         };
     const touches = recs.filter((r) => (r.what === 3 || r.what === 2) && has(r.mask, i)).map((r) => touchOf(r, i));
     return {
@@ -65,12 +75,8 @@ function race(f: Facts, ask: PotAsk): PotRaceView {
   return {
     kind: "race",
     hold_secs: f.opened.reviewWindowSecs,
-    // An event from before the book (447 bytes, read as a close of 0) says none: null, never the deadline's hour.
-    book_closes_at: !last
-      ? text(f.opened.deadlineAt + BOOK_AFTER_DEADLINE)
-      : (last.d.bookClosesAt ?? 0n) > 0n
-        ? text(last.d.bookClosesAt)
-        : null,
+    // An event from before the book (447 bytes, `bookClosesAt` null in the SDK) says none: null, never the deadline's hour.
+    book_closes_at: bookClosesOf(f),
     first_touch_minute: last && (last.d.infoAt ?? 0n) > 0n ? text(last.d.infoAt) : null,
     subjects,
   };

@@ -30,6 +30,7 @@ import { potSeq } from "./pot-events";
 import { foldPot, modeOf, phaseOf, voidOf, winnersOf, type Facts, type Placed } from "./pot-fold";
 import { namesOf } from "./pot-names";
 import { pendingOf } from "./pot-pending";
+import { bookClosesOf } from "./pot-view";
 import { inserter } from "./project";
 
 type Stored = StoredEvent & { ord: number };
@@ -145,6 +146,7 @@ export function projectPot(store: Store, pot: string, cluster: Cluster = "devnet
       // The window the pot copied at its opening, from the resolution: the program's `review_ends_at` (cakes/pot_half.rs).
       review_ends_at: f.resolved ? Number(f.resolved.data.resolvedAt) + c.reviewWindowSecs : null,
       pending_fee: pendingOf(f), // Brot's fee waiting to move, once the snapshot is taken (pot-pending.ts)
+      book_closes_at: verified ? Number(bookClosesOf(f) ?? 0) || null : null, // a race's book close, for the lists
       ...{
         closed_at: time(closed?.blockTime),
         closed_slot: time(closed?.slot),

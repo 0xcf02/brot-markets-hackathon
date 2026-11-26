@@ -48,7 +48,7 @@ describe("the older CakeRecorded (447 bytes)", () => {
     const stored = store.db.query("SELECT data FROM events WHERE name = 'CakeRecorded' LIMIT 1").get() as {
       data: string;
     };
-    expect(JSON.parse(stored.data).bookClosesAt).toBe("0"); // none, never a guessed hour
+    expect(JSON.parse(stored.data).bookClosesAt).toBeNull(); // none (the SDK's own null), never a guessed hour
   });
 
   test("a race's view says the book's close is none when the last record is the older one, and the longer one's when it is not", async () => {
@@ -81,7 +81,7 @@ describe("the older CakeRecorded (447 bytes)", () => {
       const read = readEvents(t, "devnet");
       expect([read.events.map((e) => e.name), read.unknown, read.undecodable]).toEqual([["CakeRecorded"], [], []]);
     }
-    expect((readEvents(older(tx), "devnet").events[0]!.data as { bookClosesAt: bigint }).bookClosesAt).toBe(0n);
+    expect((readEvents(older(tx), "devnet").events[0]!.data as { bookClosesAt: bigint | null }).bookClosesAt).toBeNull();
     const odd = readEvents(older(tx, 4), "devnet"); // 451 bytes: neither length
     expect([odd.events, odd.unknown.map((u) => [u.discriminator, u.length, u.why])]).toEqual([
       [],

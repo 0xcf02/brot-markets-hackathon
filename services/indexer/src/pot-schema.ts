@@ -21,7 +21,7 @@ export const SCHEMA_POTS: readonly string[] = [
     deadline_at INTEGER NOT NULL, phase TEXT NOT NULL, cancelled INTEGER NOT NULL, void_reason TEXT, settle_mode TEXT,
     winners TEXT, wallets INTEGER NOT NULL, prize_lamports TEXT NOT NULL, resolved_at INTEGER, closed_at INTEGER,
     closed_slot INTEGER, last_slot INTEGER NOT NULL, names TEXT, pools TEXT NOT NULL, detail TEXT NOT NULL,
-    review_ends_at INTEGER, pending_fee TEXT,
+    review_ends_at INTEGER, pending_fee TEXT, book_closes_at INTEGER,
     PRIMARY KEY (pot, opening))`,
   `CREATE INDEX IF NOT EXISTS pots_phase ON pots (phase, closed_slot)`,
   `CREATE TABLE IF NOT EXISTS pot_entries (
@@ -46,6 +46,7 @@ export function upgradePots(db: Database): void {
   for (const [name, type] of [
     ["review_ends_at", "INTEGER"],
     ["pending_fee", "TEXT"],
+    ["book_closes_at", "INTEGER"], // a race's touch book close, for the lists (fix round; lane qw's optional field)
   ] as const)
     if (!columns.some((c) => c.name === name)) db.exec(`ALTER TABLE pots ADD COLUMN ${name} ${type}`);
 }

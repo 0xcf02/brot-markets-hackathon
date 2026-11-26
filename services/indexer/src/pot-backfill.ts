@@ -13,7 +13,7 @@ import type { Cluster } from "@brot/sdk/read";
 import type { Store } from "./db/store";
 import { projectPot } from "./project-pot";
 
-const MARKER = "pots_backfill";
+const MARKER = "pots_backfill_2"; // _2: the book_closes_at column joined the first two
 
 /** Projects every pot again, once per file; returns how many pot addresses it did. */
 export function backfillPots(store: Store, cluster: Cluster = "devnet"): number {

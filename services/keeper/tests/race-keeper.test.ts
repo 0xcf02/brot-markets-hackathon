@@ -22,7 +22,7 @@ import { expectOk, fundedWallet } from "../../../tests/brot/setup";
 import { USD, usdcBaker } from "../../../tests/brot/usdc-support";
 import { potKeeperOn } from "./kit/pot-keeper";
 import { hermesByHex } from "./kit/race-fixture";
-import { served } from "./kit/served";
+import { getFrom, indexedOn, served } from "./kit/served";
 import { readCake } from "../../../tests/brot/questions-cake-read";
 
 const FORMATS = (1 << 2) | (1 << PotFormat.Race);
@@ -126,6 +126,10 @@ describe("the keeper drives a race", () => {
         String(o.opens + t0),
       ]);
       expect(recorded.winners).toBeNull();
+      // Lane qw's two optional fields: the target's own exponent, and the book's close on the lists too.
+      expect(recorded.view.subjects[1].target.exponent).toBe(-8);
+      const listed = (await getFrom(await indexedOn(k), "/api/v1/pots?closed=false")).items[0];
+      expect(listed.book_closes_at).toBe(String(first.closes));
       if (percent)
         expect(recorded.view.subjects.map((s: { target: { kind: string } }) => s.target.kind)).toEqual([
           "percent",

@@ -51,6 +51,8 @@ export type RaceTarget = {
   value: string;
   /** The target as a price: the value itself, or, once the baseline is recorded, `baseline * (10000 +- bps) / 10000`. */
   price: string | null;
+  /** The feed's own scale (`-8` for a price at eight decimals), from the subject's last record; `null` before any (additive, fix round). */
+  exponent: number | null;
 };
 
 /** A touch the Cake holds (or held): the minute proven, the price proven, the proof's slot and the recording's slot. */

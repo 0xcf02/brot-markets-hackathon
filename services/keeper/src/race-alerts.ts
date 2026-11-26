@@ -14,7 +14,7 @@
  * Sprint:  51 (lane qs: the fix round)
  */
 import type { CakeTask } from "./cake-duty";
-import { decisiveMinute, minuteOf, priceSubjects, targetsKnown } from "./race-rules";
+import { decisiveMinute, firstMinute, minuteOf, priceSubjects, targetsKnown } from "./race-rules";
 import { MINUTE_SECS, unreadHoles, type RaceScan } from "./race-state";
 
 /** The scan's settle delay (a minute's update exists this long after it) and a run's most minutes, shared with race-duty.ts. */
@@ -32,7 +32,7 @@ export function unreadOf(t: CakeTask, scan: RaceScan, now: bigint) {
   const limit = minuteOf(decisiveMinute(t.cake));
   const holes = unreadHoles(scan, limit);
   // Not `minutesBehind`: that is null-safe for a closed book, and a book closed on an unread span is what this counts.
-  const first = scan.frontier === null ? minuteOf(t.cake.content.opensAt) : scan.frontier + MINUTE_SECS;
+  const first = scan.frontier === null ? firstMinute(t.cake) : scan.frontier + MINUTE_SECS;
   const to = [minuteOf(now - RACE_SETTLE_SECS), limit, minuteOf(t.cake.content.deadlineAt)].reduce((a, b) =>
     a < b ? a : b,
   );

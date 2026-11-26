@@ -88,6 +88,18 @@ export const decisiveMinute = (cake: Pick<Cake, "infoAt" | "content">): bigint =
   cake.infoAt > 0n ? cake.infoAt : cake.content.deadlineAt;
 
 /**
+ * The first minute a touch may be proved for (lane qp's interface, `record_touch::first_minute`): the first whole minute at or
+ * after the Cake's creation, never before the opening's minute (`opens_at` is the creation floored to its minute, so a pot
+ * created mid-minute starts one minute later).
+ */
+export function firstMinute(cake: Pick<Cake, "content" | "createdAt">): bigint {
+  const created = cake.createdAt;
+  const up = created === undefined ? 0n : created + ((MINUTE - (created % MINUTE)) % MINUTE);
+  const opened = minuteOf(cake.content.opensAt);
+  return up > opened ? up : opened;
+}
+
+/**
  * The minutes to scan, `from` to `to` inclusive, on the whole-minute grid: from the opening, to the earlier of the decisive
  * minute and the last minute whose proof can exist (`settle` seconds past it); null when the book is closed, the targets are
  * not all prices yet, or nothing is left. `done` is the last minute already scanned (the keeper's own frontier).
@@ -100,7 +112,7 @@ export function scanSpan(
 ): { from: bigint; to: bigint } | null {
   // A race on curves (question 87) has no minute to scan: its subjects are stamped, not priced (cake-stamp-duty.ts).
   if (!isRace(cake) || priceSubjects(cake).length === 0 || !bookOpen(cake, now) || !targetsKnown(cake)) return null;
-  const first = done === null ? minuteOf(cake.content.opensAt) : done + MINUTE;
+  const first = done === null ? firstMinute(cake) : done + MINUTE;
   const settled = minuteOf(now - settle);
   const to = [settled, minuteOf(decisiveMinute(cake)), minuteOf(cake.content.deadlineAt)].reduce((a, b) =>
     a < b ? a : b,

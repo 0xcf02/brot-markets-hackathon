@@ -9,7 +9,7 @@
  *          and size it knows but whose enum value no variant names (`undecodable`: the hard error, which each service
  *          confines to what it touches). The indexer, the API and the keeper import it, as the ledger imports the
  *          keeper's alerter, so the three read the same events.
- *          Since Sprint 51 both read a `CakeRecorded` of either length (`decodeEventBytes`, `innerEvent`).
+ *          Since Sprint 51 the SDK's own decoder reads a `CakeRecorded` of either length (`bookClosesAt` null for the older one).
  * Version: 0.4.0 (Sprint 51: the older `CakeRecorded`; 0.3.0, Sprint 47: the Cake's events, their campaign the `owner` after the Cake and no `seq`; 0.2.0, the fix
  *          round: per inner instruction, the undecodable named instead of thrown, the conventional campaign and `seq`;
  *          red team H2, L3, M4)
@@ -37,7 +37,6 @@ import {
   type RpcTransaction,
 } from "@brot/sdk/read";
 
-import { innerEvent } from "./event-either";
 
 /** The program's largest event data: the tag, the discriminator and `MAX_EVENT_LEN` (1,024) bytes of payload. */
 export const EVENT_BUFFER_LEN = 1_026;
@@ -130,7 +129,7 @@ export function readEvents(tx: RpcTransaction, cluster: Cluster): ReadEvents {
       const where = { signature, ixIndex, innerIndex };
       let event: ReturnType<typeof innerInstructionEvent>;
       try {
-        event = innerEvent(ix, keys);
+        event = innerInstructionEvent(ix, keys);
       } catch {
         const shape = shapeOf(ix, keys);
         if (shape) out.undecodable.push({ ...where, ...shape, why: "undecodable" });

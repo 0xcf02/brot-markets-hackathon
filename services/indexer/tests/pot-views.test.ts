@@ -80,8 +80,8 @@ describe("F8, a race", () => {
     };
     const before = await route(pct, []);
     expect(before.view.subjects.map((s: { target: unknown }) => s.target)).toEqual([
-      { kind: "percent", value: "1000", price: null },
-      { kind: "percent", value: "500", price: null },
+      { kind: "percent", value: "1000", price: null, exponent: null },
+      { kind: "percent", value: "500", price: null, exponent: null },
     ]);
     const after = await route(pct, [
       step(0, P.recorded(CAKE, 1n, 0, [rec(0, 100_000n, OPENS), rec(1, 60_000n, OPENS)])),

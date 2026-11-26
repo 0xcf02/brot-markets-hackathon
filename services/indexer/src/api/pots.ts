@@ -51,6 +51,8 @@ export type PotRow = {
   resolved_at: number | null;
   /** Sprint 51: `resolved_at` plus the review window the pot copied; absent in a row read before the upgrade. */
   review_ends_at?: number | null;
+  /** Sprint 51's fix round: a race's book close (the touch book), null for any other pot; absent in a row read before the upgrade. */
+  book_closes_at?: number | null;
   closed_at: number | null;
   closed_slot: number | null;
   names: string | null;
@@ -63,17 +65,18 @@ export type PotRow = {
 export const SUMMARY_COLUMNS =
   "pot, opening, cake, complete, opened_slot, house_demo, origin, tier, currency, creator, answer_count, opens_at, " +
   "entries_close_at, deadline_at, phase, cancelled, void_reason, settle_mode, winners, wallets, prize_lamports, " +
-  "resolved_at, review_ends_at, closed_at, closed_slot, names, pools";
+  "resolved_at, review_ends_at, book_closes_at, closed_at, closed_slot, names, pools";
 
 /**
  * The summary columns for `db`: a pots table an older writer made and no writable open has upgraded yet (a read-only
  * file) lacks `review_ends_at`, which then reads `NULL`, never a failed page.
  */
 export function summaryColumns(db: Database): string {
-  const has = (db.query("PRAGMA table_info(pots)").all() as { name: string }[]).some(
-    (c) => c.name === "review_ends_at",
+  const names = (db.query("PRAGMA table_info(pots)").all() as { name: string }[]).map((c) => c.name);
+  return ["review_ends_at", "book_closes_at"].reduce(
+    (sql, column) => (names.includes(column) ? sql : sql.replace(column, `NULL AS ${column}`)),
+    SUMMARY_COLUMNS,
   );
-  return has ? SUMMARY_COLUMNS : SUMMARY_COLUMNS.replace("review_ends_at", "NULL AS review_ends_at");
 }
 
 /** `fn()`, or `null` when a stored row does not read (one bad row is one null item, never a failed page). */
@@ -103,6 +106,7 @@ export function summaryOf(r: PotRow): PotSummary {
     winners: r.winners === null ? null : (JSON.parse(r.winners) as number[]),
     ...{ wallets: r.wallets, prize_lamports: r.prize_lamports, resolved_at: text(r.resolved_at) },
     review_ends_at: text(r.review_ends_at ?? null),
+    book_closes_at: text(r.book_closes_at ?? null),
     ...{ closed_at: text(r.closed_at), closed_slot: text(r.closed_slot) },
     names: r.names === null ? null : (JSON.parse(r.names) as PotNames),
     pools: JSON.parse(r.pools) as string[],

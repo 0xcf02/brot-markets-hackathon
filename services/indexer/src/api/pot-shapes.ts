@@ -105,6 +105,8 @@ export type PotSummary = {
    * chain's time to say "the review has lapsed".
    */
   review_ends_at: string | null;
+  /** Fix round, additive: a race's book close (`view.book_closes_at`), on the lists too; `null` for any other pot or an older event. */
+  book_closes_at: string | null;
   closed_at: string | null;
   closed_slot: string | null;
   names: PotNames | null;
