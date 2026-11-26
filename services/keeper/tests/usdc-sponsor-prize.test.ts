@@ -4,11 +4,13 @@
  *          own cycles tally, finalize, pay the entries, settle the prize (its record closed, its rent back), collect the
  *          fee and close, with Brot's part of the prize reaching the fee vault's token account and the campaign's token
  *          vault left empty. On LiteSVM with Sprint 29's test mint.
- * Version: 0.1.0
+ * Version: 0.1.1 (the prize's send is checked by the result's type, 2026-11-24: its text carries a random signature,
+ *          which held the letters "err" once, CI run 45234706624; 0.1.0)
  * Sprint:  outside the roadmap (USDC on devnet, 2026-11-11). Needs target/deploy/brot_markets.so.
  */
 import { describe, expect, test } from "bun:test";
 import { createSolanaRpc, signTransactionMessageWithSigners } from "@solana/kit";
+import { isFailedTransaction } from "@solana/kit-plugin-litesvm";
 import { prizeSponsorAddress } from "@brot/sdk/read";
 import { prepareSponsorPrize } from "@brot/sdk/tx";
 
@@ -34,7 +36,8 @@ describe("the keeper settles a USDC campaign with an added USDC prize", () => {
     try {
       const prepared = await prepareSponsorPrize({ rpc: createSolanaRpc(fake.url), sponsor, campaign, usd: 500n });
       if (!prepared.ok) throw new Error(`not ready: ${prepared.stage}`);
-      expect(w.client.svm.sendTransaction(await signTransactionMessageWithSigners(prepared.message)).toString()).not.toContain("err");
+      const sent = w.client.svm.sendTransaction(await signTransactionMessageWithSigners(prepared.message));
+      if (isFailedTransaction(sent)) throw new Error(`the prize was refused: ${sent.toString()}`);
     } finally {
       fake.close();
     }
