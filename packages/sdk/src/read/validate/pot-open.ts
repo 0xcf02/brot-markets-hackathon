@@ -36,54 +36,13 @@ import { checkClockBirth, checkLevelBirth, checkPriceSubjects } from "./pot-leve
 import { requireCreatable, requireNewQuestion, type AccountShape } from "./open-accounts";
 import { openingTier } from "./open-rules";
 import { openingCurrency } from "./open-v1";
-import { charge, checkHandler } from "./pot-open-handler";
+import { charge, checkHandler, type PotOpenCheckInput, type PotOpenPath } from "./pot-open-handler";
+
+export type { PotOpenCheckInput, PotOpenPath };
 import { isAbsoluteRace, checkRaceBirth, checkWhenBirth } from "./pot-birth-new";
 import { checkPotFields, checkPotShape } from "./pot-shape";
 import { isNewPotFormat } from "./pot-shape-new";
 import { checkCurvesBirth, checkPotShapeStamps, isStampsAsk, potStampHouseDemo } from "./pot-shape-stamps";
-
-/** Which instruction opens: `pot_open` paid or with a credit, or the house's `house_pot_open`. */
-export type PotOpenPath = "paid" | "credit" | "house";
-
-export type PotOpenCheckInput = {
-  signer: string;
-  path: PotOpenPath;
-  ask: PotAsk;
-  /** The tier byte (`pot_open` only; the house's is ignored). */
-  tier: number;
-  /** The currency byte: 0 SOL, 1 USDC. */
-  currency: number;
-  /** The most the signer accepts to pay (a paid opening only). */
-  maxLamports: bigint;
-  expectedParamsVersion: number;
-  config: GlobalConfig | null;
-  chain: ChainTime;
-  /** The build's cluster name (`clusterFromName`); devnet's when absent. */
-  cluster?: string;
-  solUsd: FetchedAccount | null;
-  /** The chain time the SOL/USD account is read at, `chain` when left out (the landing check reads it as it was). */
-  readPriceAt?: ChainTime;
-  /** The signer's `["credits", signer]` record, `null` when the program owns none there (a credit opening only). */
-  credits: OpeningCredits | null;
-  /**
-   * F5 on a price (a level format): the feed's own sponsored price account, the live account the opening passes after the
-   * listed slots (`opening_level.rs`); `null` when it was not passed, which the program refuses for that pair.
-   */
-  live?: FetchedAccount | null;
-  /**
-   * A race on absolute targets (Sprint 51): each subject's sponsored price account, the live accounts the opening passes after
-   * the listed slots, in subject order (`opening_new::levels`); a missing one is refused as the program refuses a wrong one.
-   */
-  lives?: readonly (FetchedAccount | null)[];
-  /** F5 on the Clock, and F9: the Clock sysvar's epoch start and the EpochSchedule, the pace `projected_start` reads. */
-  pace?: EpochPace | null;
-  /** F4 on DBC stamps (question 68): each subject's curve, the `VirtualPool` the opening passes first after the listed slots, in subject order. */
-  curves?: readonly (FetchedAccount | null)[];
-  /** A house demonstration's operator keys (`house_pot_open`'s `operators`): a stamp question names one. */
-  operators?: readonly string[];
-  /** The four accounts the opening creates, as they stand now. */
-  accounts: { pot: AccountShape; vault: AccountShape; cake: AccountShape; question: AccountShape };
-};
 
 export type PotOpenCheck =
   | {
