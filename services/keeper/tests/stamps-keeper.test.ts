@@ -11,13 +11,14 @@
 import { describe, expect, test } from "bun:test";
 import { generateKeyPairSigner, type Address } from "@solana/kit";
 
+import { cakeRecordIx } from "../../../tests/brot/questions-cake-flow";
 import { book } from "../../../tests/brot/questions-new-kit";
 import { readCake } from "../../../tests/brot/questions-cake-read";
 import { joinPot } from "../../../tests/brot/questions-pot-flow";
 import { addressBytes, ask, openPot, PotFormat, potWorld, readPot, ZERO } from "../../../tests/brot/questions-pot-kit";
 import { gone, total } from "../../../tests/brot/questions-pot-settle-kit";
 import { setFixture } from "../../../tests/brot/readers";
-import { expectOk, fundedWallet, now, setTime } from "../../../tests/brot/setup";
+import { expectOk, fundedWallet, now, send, setTime } from "../../../tests/brot/setup";
 import { potKeeperOn } from "./kit/pot-keeper";
 
 const FORMATS = (1 << 2) | (1 << PotFormat.Race) | (1 << PotFormat.When) | (1 << PotFormat.HowMany);
@@ -84,15 +85,37 @@ describe("the keeper drives the demonstrations on curves", () => {
     const { w, at, k, list, t } = l;
     curve(w, list[1]!, t + 500n);
     curve(w, list[0]!, t + 200n); // the earliest
-    const deadline = readPot(w, at.pot).deadline_at as bigint;
-    setTime(w.client, deadline + 30n);
-    await k.cycle(); // curve 0's stamp lands; curve 1's, later than the book's earliest, is refused by the book
+    setTime(w.client, t + 600n); // well before the deadline: the stamps are sent as the curves graduate (fix round)
+    await k.cycle(); // curve 0's stamp lands (the earliest); curve 1's, later than it, is never sent
     const held = book(w, at);
-    expect([held.info, held.closes]).toEqual([t + 200n, deadline + 3_600n]);
+    expect(held.info).toBe(t + 200n);
+    expect(readCake(w, at.cake).recorded).toBe(0b10); // subject 0's measure bit alone: curve 1 was never stamped
     expect((await k.cycle()).report.resolved).toBe(0); // the book is open
     setTime(w.client, held.closes);
     expect((await k.cycle()).report.resolved).toBe(1);
     expect(readCake(w, at.cake).winners).toBe(0b001);
+    await close(l);
+  }, 120_000);
+
+  test("87, another wallet records the LATER curve's stamp first: the keeper still stamps the earlier one while the book is open", async () => {
+    const l = await life(
+      (list) => ({ format: PotFormat.Race, answerCount: 3, marks: list.map(() => ({ field: 0 })) }),
+      2,
+      [0, 1],
+    );
+    const { w, at, k, list, t } = l;
+    curve(w, list[0]!, t + 200n); // the earlier curve, not stamped by anyone yet
+    curve(w, list[1]!, t + 500n);
+    setTime(w.client, t + 600n);
+    expectOk(await send(w, [cakeRecordIx(at.cake, at.pot, 2, 1 << 1, [list[1]!])])); // a third party, the later curve
+    expect(book(w, at).info).toBe(t + 500n);
+    await k.cycle(); // the book now closes at the third party's record plus the hold, long before the deadline
+    const held = book(w, at);
+    expect(held.info).toBe(t + 200n); // the earlier stamp was taken while the book was open
+    setTime(w.client, held.closes);
+    expect((await k.cycle()).report.resolved).toBe(1);
+    expect(readCake(w, at.cake).winners).toBe(0b001); // the earlier curve wins, not the one the third party stamped
+    expect(k.alerts.filter((a) => a.startsWith("race_scan_behind"))).toEqual([]);
     await close(l);
   }, 120_000);
 
