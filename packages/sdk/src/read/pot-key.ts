@@ -81,9 +81,12 @@ export function potStoredSubjects(ask: PotAsk, cluster: Cluster): StoredSubject[
     group: s.group ?? 0,
     feedIndex: s.feedIndex ?? 0,
     pool: s.account,
-    ...(marked ? { field: s.field ?? 0, direction: s.direction ?? 0 } : {}),
   }));
-  return storedSubjects({ format: ask.format, subjects, deadlineAt: ask.deadlineAt }, cluster);
+  // A kind 19 Cake stores no marks (its shape refuses any): `storedSubjects` gives none, and only a pot's four formats add them here.
+  const stored = storedSubjects({ format: ask.format, subjects, deadlineAt: ask.deadlineAt }, cluster);
+  return marked
+    ? stored.map((s, i) => ({ ...s, field: ask.subjects[i]!.field ?? 0, direction: ask.subjects[i]!.direction ?? 0 }))
+    : stored;
 }
 
 /** `content_hash` of a pot's canonical content. */

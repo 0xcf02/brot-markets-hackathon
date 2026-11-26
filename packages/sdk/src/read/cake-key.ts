@@ -43,14 +43,7 @@ export type StoredSubject = {
 /** What a two-answer question's opening names (the compact content's fields, and its subjects). */
 export type CakeQuestion = {
   format: Format;
-  subjects: readonly {
-    source: SubjectSource;
-    group?: number;
-    feedIndex?: number;
-    pool?: Address;
-    field?: number;
-    direction?: Direction;
-  }[];
+  subjects: readonly { source: SubjectSource; group?: number; feedIndex?: number; pool?: Address }[];
   deadlineAt: bigint;
   epochStart?: bigint;
   epochEnd?: bigint;
@@ -76,8 +69,6 @@ export function storedSubjects(q: CakeQuestion, cluster: Cluster): StoredSubject
       group: s.group ?? 0,
       account: price ? ZERO_ADDRESS : (s.pool ?? ZERO_ADDRESS),
       feedId: price ? hexToBytes(entry![0]) : new Uint8Array(32),
-      field: s.field ?? 0,
-      direction: s.direction ?? Direction.Above,
     };
   });
 }

@@ -18,25 +18,25 @@
  */
 import { getAddressEncoder } from "@solana/kit";
 
-import { Format, OperatingLevel, SubjectSource } from "../../idl/generated/types";
-import { isTeamKey, tierTerms, type GlobalConfig, type OpeningCredits } from "../accounts";
+import { Format, SubjectSource } from "../../idl/generated/types";
+import type { GlobalConfig, OpeningCredits } from "../accounts";
 import { bytesToHex } from "../bytes";
 import { clusterFromName } from "../clusters";
-import { Currency, FEATURES, PROGRAM_ID, SOL_USD_ACCOUNT, SYSTEM_PROGRAM_ID, Tier } from "../constants";
+import { Currency, PROGRAM_ID, Tier } from "../constants";
 import { isRefusal, refuse, type BrotRefusal } from "../errors";
-import { storedFormats } from "../formats";
 import { checkDuration, entriesCloseAt, reviewWindowSecs } from "../math/schedule";
 import { questionAddress } from "../pdas";
 import { potAddress } from "../pdas-questions";
 import type { PotAsk } from "../pot-ask";
 import { potContentHash, potExpandedContent, potQuestionKey, potStoredSubjects } from "../pot-key";
-import { chargeAt, minEntryLamports, readSolUsdPrice, type FetchedAccount, type Payment } from "../quote";
+import type { FetchedAccount, Payment } from "../quote";
 import type { ChainTime } from "../rpc";
 import { checkOrder, projectedStart, type EpochPace } from "./cake-create";
 import { checkClockBirth, checkLevelBirth, checkPriceSubjects } from "./pot-level";
-import { absent, requireCreatable, requireNewQuestion, type AccountShape } from "./open-accounts";
-import { openingTier, requireTierOffered } from "./open-rules";
-import { chargeUnits, minEntryUnits, openingCurrency } from "./open-v1";
+import { requireCreatable, requireNewQuestion, type AccountShape } from "./open-accounts";
+import { openingTier } from "./open-rules";
+import { openingCurrency } from "./open-v1";
+import { charge, checkHandler } from "./pot-open-handler";
 import { isAbsoluteRace, checkRaceBirth, checkWhenBirth } from "./pot-birth-new";
 import { checkPotFields, checkPotShape } from "./pot-shape";
 import { isNewPotFormat } from "./pot-shape-new";
@@ -101,55 +101,7 @@ export type PotOpenCheck =
     }
   | { ok: false; refusal: BrotRefusal };
 
-const FREE: Payment = { paid: 0n, prize: 0n, fee: 0n, price: 0n, exponent: 0, publishTime: 0n };
-const creditsLeft = (c: OpeningCredits, tier: Tier) =>
-  tier === Tier.Loaf ? c.loaf : tier === Tier.Batch ? c.batch : c.bakery;
 const keyBytes = (a: string) => Uint8Array.from(getAddressEncoder().encode(a as never));
-
-/** Each handler's rules on the signer and the config, in its order; returns the formats section the opening reads. */
-function checkHandler(i: PotOpenCheckInput, config: GlobalConfig, currency: Currency, tier: Tier) {
-  const features = config.switches.featuresEnabled;
-  const house = i.path === "house";
-  if (house) {
-    const named = config.roles.houseOpener === i.signer;
-    if (!named && !isTeamKey(config, i.signer)) refuse("NotHouseOpener");
-    if (!named && !config.team.slice(0, config.teamLen).some((k) => k !== i.signer)) refuse("NotHouseOpener");
-  } else if (isTeamKey(config, i.signer)) refuse("TeamKeyOpensHouse");
-  if (i.signer === config.admin) refuse("AdminOpensNoCampaign");
-  if (house && (features & FEATURES.house) === 0) refuse("FeatureDisabled");
-  if (i.path === "credit" && (features & FEATURES.credits) === 0) refuse("FeatureDisabled");
-  if (config.operatingLevel === OperatingLevel.EntriesHalted) refuse("OpenWhilePaused");
-  const formats = storedFormats(config) ?? refuse("FormatsSectionUnset");
-  const format = i.ask.format;
-  if (format >= 32 || ((formats.formatsEnabled >>> format) & 1) === 0) refuse("FormatNotOpen");
-  if (!house) {
-    requireTierOffered(tier, config.tiers.count);
-    if (tierTerms(config, tier) === null) refuse("TierUnknown");
-    if (i.path === "credit") {
-      if (i.credits === null) refuse("NoCredit");
-      if (i.chain.unixTimestamp > i.credits.expiresAt) refuse("CreditsExpired");
-      if (creditsLeft(i.credits, tier) === 0) refuse("NoCredit");
-    }
-  }
-  if (i.expectedParamsVersion !== config.paramsVersion) refuse("CreationParamsChanged");
-  if (currency === Currency.Usdc) {
-    if ((features & FEATURES.usdc) === 0) refuse("FeatureDisabled");
-    if (config.usdcMint === SYSTEM_PROGRAM_ID) refuse("UsdcNotSet");
-  }
-  return formats;
-}
-
-/** `charge`: what the opening pays and its minimum entry; the SOL/USD price is read for a SOL pot on every path. */
-function charge(i: PotOpenCheckInput, config: GlobalConfig, currency: Currency, tier: Tier) {
-  const terms = i.path === "paid" ? tierTerms(config, tier) : null;
-  const charged = terms ? { usd: BigInt(terms.priceUsd), prizeBps: terms.prizeBps } : null;
-  const minUsd = BigInt(config.params.minEntryUsd);
-  if (currency === Currency.Usdc) {
-    return { payment: charged ? chargeUnits(charged, i.maxLamports) : FREE, minEntry: minEntryUnits(minUsd) };
-  }
-  const price = readSolUsdPrice(i.solUsd ?? absent(SOL_USD_ACCOUNT), i.readPriceAt ?? i.chain, config.params);
-  return { payment: chargeAt(charged, price, i.maxLamports), minEntry: minEntryLamports(minUsd, price) };
-}
 
 async function check(i: PotOpenCheckInput): Promise<Extract<PotOpenCheck, { ok: true }>> {
   const cluster = clusterFromName(i.cluster);
