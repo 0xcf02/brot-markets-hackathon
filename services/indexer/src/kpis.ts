@@ -7,7 +7,7 @@
  *          partner's volume and wallets (partner-report.ts). Counts and lamports only: no address in the output.
  *          Since Sprint 37's fix round a volume counts SOL only, USDC listed apart (`usdc`).
  *          Since Sprint 47's fix round, read through the metric views: house demonstrations out (metric-views.ts).
- * Version: 0.3.0 (Sprint 46: the void's class with P-1's byte; 0.2.0, Sprint 37's fix round: SOL only, USDC apart)
+ * Version: 0.4.0 (Sprint 50's fix round: the pots' block; 0.3.0, Sprint 46: the void's class with P-1's byte; 0.2.0, Sprint 37's fix round: SOL only, USDC apart)
  * Sprint:  08 (indexer, API, relay and points); 37; 46; 47 (lane qs)
  *
  * The readings: volume is every entry's lamports (both pools, late joins included); "ended" is a finalized opening,
@@ -25,6 +25,7 @@ import { freshness } from "./api/queries";
 import type { Store } from "./db/store";
 import { refreshMetricViews } from "./metric-views";
 import { partnerFigures, type PartnerTotals } from "./partner-report";
+import { potsApart, type PotMetrics } from "./pot-metrics";
 import { return30, type Return30 } from "./retention";
 import { storedVoidClass, switchTimeline } from "./void-class";
 
@@ -64,6 +65,8 @@ export type Kpis = {
   partners: PartnerTotals[];
   /** Sprint 37's fix round: USDC listed apart (its campaigns and its entries' units), never in a SOL volume. */
   usdc: { campaigns: number; volume: string };
+  /** Sprint 50's fix round: the pots, counted apart (pot-metrics.ts); absent while the file holds none. */
+  pots?: PotMetrics;
 };
 
 type Row = {
@@ -165,5 +168,6 @@ export function computeKpis(
     },
     partners: partnerFigures(store, partners).totals,
     usdc: { campaigns: usdc.length, volume: usdc.reduce((t, r) => t + pot(r), 0n).toString() },
+    ...potsApart(store),
   };
 }

@@ -30,6 +30,7 @@ export type PotPrizeSettled = {
   amount: bigint;
   brotPart: bigint;
   returned: boolean;
+  openingFeeReturned: bigint;
 };
 
 export type PotPrizeSettledArgs = {
@@ -40,6 +41,7 @@ export type PotPrizeSettledArgs = {
   amount: number | bigint;
   brotPart: number | bigint;
   returned: boolean;
+  openingFeeReturned: number | bigint;
 };
 
 export function getPotPrizeSettledEncoder(): FixedSizeEncoder<PotPrizeSettledArgs> {
@@ -51,6 +53,7 @@ export function getPotPrizeSettledEncoder(): FixedSizeEncoder<PotPrizeSettledArg
     ["amount", getU64Encoder()],
     ["brotPart", getU64Encoder()],
     ["returned", getBooleanEncoder()],
+    ["openingFeeReturned", getU64Encoder()],
   ]);
 }
 
@@ -63,6 +66,7 @@ export function getPotPrizeSettledDecoder(): FixedSizeDecoder<PotPrizeSettled> {
     ["amount", getU64Decoder()],
     ["brotPart", getU64Decoder()],
     ["returned", getBooleanDecoder()],
+    ["openingFeeReturned", getU64Decoder()],
   ]);
 }
 

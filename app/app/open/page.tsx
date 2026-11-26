@@ -10,6 +10,7 @@
 import type { Metadata } from "next";
 
 import { CakeOpenBox } from "@/features/cake-open/cake-open-box";
+import { PotOpenBox } from "@/features/pot-open/pot-open-box";
 import { loadNames, type KnownName } from "@/features/open-campaign/names";
 import { OpenBox } from "@/features/open-campaign/open-box";
 import { prefillOf } from "@/features/open-campaign/prefill";
@@ -33,6 +34,8 @@ export default async function Page(props: PageProps<"/open">) {
       <OpenBox prefill={prefillOf(query)} names={names} />
       {/* Sprint 48: kind 19's box, on the page only while bit 19 is on, on devnet (cake-open/reads.ts). */}
       <CakeOpenBox pools={names.filter((n) => n.kind === "pool")} />
+      {/* Sprint 50: the pot's box (F4 and F5), on the page only while a pot format is on, on devnet (pot/gate.ts). */}
+      <PotOpenBox />
     </section>
   );
 }

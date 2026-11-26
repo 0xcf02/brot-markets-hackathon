@@ -3,8 +3,9 @@
  *          3.4, 4.3, 7.1, 7.5 and 7.9; programs/brot-markets/src/instructions/pots/{join_core,join_slots}.rs): from the
  *          pot, its Cake, the baker's entry on the answer, the config and the chain's clock, the first refusal the
  *          program would return, or the return estimate the join will be checked against. The program decides (A-10).
- * Version: 0.2.0 (the fix round: the estimate is a floor, weighted by the join's own time; 0.1.0)
- * Sprint:  49 (lane qw: the pot in the SDK)
+ * Version: 0.3.0 (Sprint 50: `weighAt`, the floor at a later landing time; 0.2.0, the fix round: the estimate is a floor,
+ *          weighted by the join's own time; 0.1.0)
+ * Sprint:  49 (lane qw: the pot in the SDK); 50
  *
  * Order, as `join_core.rs` runs it after its slot checks: the pot's own Cake (`CakeMismatch`); `Open` (`PotNotOpen`);
  * the answer one of the question's (`AnswerOutOfRange`; a guess pot's join is Sprint 52's, `InstructionNotBuilt`) and no
@@ -15,7 +16,7 @@
  * The voucher join (58) has its own rules and no preparation here, as a campaign's has none.
  */
 import type { Cake, Pot, PotEntry } from "../../idl/generated/accounts";
-import { CakeState } from "../../idl/generated/types";
+import { CakeState, SubjectSource } from "../../idl/generated/types";
 import { isTeamKey, type GlobalConfig } from "../accounts";
 import { POT_FLAGS } from "../accounts-questions";
 import { OperatingLevel, Status } from "../constants";
@@ -36,6 +37,11 @@ export type PotJoinCheckInput = {
   entry: PotEntry | null;
   /** Chain time, never the device's (A-7). */
   now: bigint;
+  /**
+   * The Clock's epoch: a Clock question (F5) locks when the epoch it measures is over, at E + 1's start
+   * (`join_slots.rs` `clock_unlocked`: `PotLocked`). Left out, the check is not made (the program makes it).
+   */
+  epoch?: bigint;
   baker: string;
   answer: number;
   amount: bigint;
@@ -47,6 +53,11 @@ export type PotJoinCheckInput = {
   turbo?: boolean;
   /** A guess pot's guess; any other pot refuses a guess (`BadInstructionData`). */
   guess?: bigint;
+  /**
+   * A preparation signs the floor of the join as it may land a margin later (Sprint 50, I2): the weight is taken at this
+   * time, never before `now` and never past the last second of the entry period, where the program still accepts a join.
+   */
+  weighAt?: bigint;
 };
 
 export type PotJoinCheck =
@@ -74,6 +85,8 @@ function check(i: PotJoinCheckInput): Extract<PotJoinCheck, { ok: true }> {
   if ((i.guess ?? 0n) !== 0n) refuse("BadInstructionData");
   if (i.now >= pot.entriesCloseAt) refuse("EntriesClosed");
   if (cake.state !== CakeState.Open || cake.infoAt !== 0n) refuse("PotLocked");
+  const clock = cake.subjects.slice(0, cake.subjectCount)[0]?.source === SubjectSource.Clock;
+  if (clock && i.epoch !== undefined && i.epoch >= cake.content.epochEnd) refuse("PotLocked");
   const named = (key: string) => key !== ZERO && key === baker;
   const houseKey = named(config.roles.houseOpener) || named(config.admin) || isTeamKey(config, baker);
   if (
@@ -99,7 +112,10 @@ function check(i: PotJoinCheckInput): Extract<PotJoinCheck, { ok: true }> {
   const first = pot.firstBaker === ZERO && own + others === i.amount ? baker : pot.firstBaker;
   const isFirst = first === baker;
   // The join weighs by its own time (`curve_weight` at the chain's clock), as the floor `pot_estimate_bps` holds it to.
-  const weight = curveWeight(pot.opensAt, pot.entriesCloseAt, i.now);
+  const lastSecond = pot.entriesCloseAt - 1n;
+  const weighAt =
+    i.weighAt === undefined || i.weighAt <= i.now ? i.now : i.weighAt < lastSecond ? i.weighAt : lastSecond;
+  const weight = curveWeight(pot.opensAt, pot.entriesCloseAt, weighAt);
   const estimateBps = potEstimateBps({
     amount: i.amount,
     weighted: weightedAmount(i.amount, weight),

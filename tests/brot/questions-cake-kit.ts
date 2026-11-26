@@ -30,7 +30,14 @@ export const KIND_BIT = 1 << CAKE_KIND;
 export const SYSTEM_PROGRAM = address("11111111111111111111111111111111");
 /** `Format`: F2 and F3. `SubjectSource`: the three this build's Cakes read. */
 export const Format = { OverUnder: 0, Duel: 1, MultipleChoice: 2 } as const;
-export const Source = { PythPrice: 0, StakePoolYield: 1, StakePoolSize: 2, Clock: 4, DammV2Fees: 6 } as const;
+export const Source = {
+  PythPrice: 0,
+  StakePoolYield: 1,
+  StakePoolSize: 2,
+  Clock: 4,
+  DbcGraduation: 5,
+  DammV2Fees: 6,
+} as const;
 export const CakeState = { Open: 0, Resolved: 1, Void: 2 } as const;
 
 /** The devnet build's feed list (`feeds.rs`), the indexes a price subject names. */
@@ -55,14 +62,18 @@ export const PUBLIC_CAKE = {
 };
 
 /** The USDC world with kind 19 on for every origin, F2 and F3 on, its sources public unless `public` is false. */
-export async function cakeWorld(o: { public?: boolean; formats?: number } = {}): Promise<UsdcWorld> {
+export async function cakeWorld(o: { public?: boolean; formats?: number; sources?: number } = {}): Promise<UsdcWorld> {
   const w = await usdcWorld();
   const switches = { kinds_enabled: DEFAULT_SWITCHES.kinds_enabled | KIND_BIT, features_enabled: V1_ON };
   expectOk(await send(w, [await I.setSwitchesIx(w.admin, switches)]));
   const limits = { ...DEFAULT_LIMITS, house_kinds: DEFAULT_LIMITS.house_kinds | KIND_BIT };
   expectOk(await send(w, [await I.setLimitsIx(w.admin, limits)]));
   const formats_enabled = o.formats ?? (1 << Format.OverUnder) | (1 << Format.Duel);
-  const section = { ...defaultFormats(), formats_enabled, ...(o.public === false ? {} : PUBLIC_CAKE) };
+  const section = {
+    ...defaultFormats(),
+    formats_enabled,
+    ...(o.public === false ? {} : { ...PUBLIC_CAKE, public_sources: PUBLIC_CAKE.public_sources | (o.sources ?? 0) }),
+  };
   expectOk(await send(w, [await I.setFormatsIx(w.admin, section)]));
   expectOk(await grant(w, w.authority, w.kol.address, { loaf: 10 }));
   return w;

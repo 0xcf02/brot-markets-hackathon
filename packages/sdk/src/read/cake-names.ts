@@ -24,6 +24,8 @@ const POOLS: readonly number[] = [SubjectSource.StakePoolYield, SubjectSource.St
 /** A subject's name: a price by its feed's ticker ("SOL"), a stake pool by its address, shortened; `null` off the list. */
 export function cakeSubjectName(s: Subject): string | null {
   if (POOLS.includes(s.source)) return `${s.account.slice(0, 4)}…${s.account.slice(-4)}`;
+  // A pot's DBC curve (question 68) has no ticker: it is told by its address, shortened.
+  if (s.source === SubjectSource.DbcGraduation) return `Curve ${s.account.slice(0, 4)}…${s.account.slice(-4)}`;
   const symbol = feedSymbol(bytesToHex(Uint8Array.from(s.feedId)));
   return symbol ? feedLabel(symbol).replace(/\/USD$/, "") : null;
 }

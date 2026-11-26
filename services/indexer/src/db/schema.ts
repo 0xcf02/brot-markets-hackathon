@@ -26,9 +26,12 @@
  * sponsor, house) and whether the join was late; a `VoucherUsed` is an entry too. `settlements` gains the Turbo and the
  * voucher principal sent to the fee vault, and the sponsor's and co-creator's payouts, keyed by role as well.
  * Since Sprint 46's fix round, the skipped events (db/skipped.ts), additive: schema 5 stays. Since Sprint 48, a Cake's
- * creating instruction beside its `CakeCreated` (../cake-content.ts), additive the same way.
+ * creating instruction beside its `CakeCreated` (../cake-content.ts), additive the same way. Since Sprint 50, a pot's
+ * creating instruction (../pot-content.ts) and the pots' own tables (../pot-schema.ts), additive too.
  */
 import { REBUILDABLE_CAKE_CONTENTS, SCHEMA_CAKE_CONTENTS } from "../cake-content";
+import { REBUILDABLE_POT_CONTENTS, SCHEMA_POT_CONTENTS } from "../pot-content";
+import { REBUILDABLE_POTS, SCHEMA_POTS } from "../pot-schema";
 import { REBUILDABLE_SKIPPED, SCHEMA_SKIPPED } from "./skipped";
 import { REBUILDABLE_USDC, SCHEMA_USDC } from "./schema-usdc";
 import { SCHEMA_V5 } from "./schema-v5";
@@ -122,6 +125,8 @@ export const SCHEMA: readonly string[] = [
   ...SCHEMA_USDC,
   ...SCHEMA_SKIPPED,
   ...SCHEMA_CAKE_CONTENTS,
+  ...SCHEMA_POT_CONTENTS,
+  ...SCHEMA_POTS,
 ];
 
 /**
@@ -147,4 +152,6 @@ export const REBUILDABLE: readonly { table: string; columns: string; order: stri
   ...REBUILDABLE_USDC,
   ...REBUILDABLE_SKIPPED,
   ...REBUILDABLE_CAKE_CONTENTS,
+  ...REBUILDABLE_POT_CONTENTS,
+  ...REBUILDABLE_POTS,
 ];

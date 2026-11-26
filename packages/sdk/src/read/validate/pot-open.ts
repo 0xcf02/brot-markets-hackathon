@@ -4,8 +4,8 @@
  *          pots/{pot_open,house_pot_open,opening,opening_parts,opening_rules}.rs): from the question, the config, the
  *          chain's clock and the accounts the opening reads, the first refusal the program would return, in its order,
  *          or what the opening will store and charge. The program decides (A-10).
- * Version: 0.1.0
- * Sprint:  49 (lane qw: the pot in the SDK)
+ * Version: 0.2.0 (Sprint 50: F5's level and Clock births, ./pot-level.ts; 0.1.0)
+ * Sprint:  49 (lane qw: the pot in the SDK); 50
  *
  * Order, `pot_open`: the tier and currency bytes; no team key, not the admin; a credit's switch; the pause; the formats
  * section set and the format switched on; a paid tier the table offers, with terms (a credit's too); the credit's
@@ -18,13 +18,12 @@
  */
 import { getAddressEncoder } from "@solana/kit";
 
-import { OperatingLevel, SubjectSource } from "../../idl/generated/types";
+import { Format, OperatingLevel, SubjectSource } from "../../idl/generated/types";
 import { isTeamKey, tierTerms, type GlobalConfig, type OpeningCredits } from "../accounts";
 import { bytesToHex } from "../bytes";
 import { clusterFromName } from "../clusters";
 import { Currency, FEATURES, PROGRAM_ID, SOL_USD_ACCOUNT, SYSTEM_PROGRAM_ID, Tier } from "../constants";
 import { isRefusal, refuse, type BrotRefusal } from "../errors";
-import { feedsOf } from "../feeds";
 import { storedFormats } from "../formats";
 import { checkDuration, entriesCloseAt, reviewWindowSecs } from "../math/schedule";
 import { questionAddress } from "../pdas";
@@ -33,11 +32,13 @@ import type { PotAsk } from "../pot-ask";
 import { potContentHash, potExpandedContent, potQuestionKey, potStoredSubjects } from "../pot-key";
 import { chargeAt, minEntryLamports, readSolUsdPrice, type FetchedAccount, type Payment } from "../quote";
 import type { ChainTime } from "../rpc";
-import { checkOrder, marketOpen, RECORDABLE_FEEDS_DEVNET } from "./cake-create";
+import { checkOrder, projectedStart, type EpochPace } from "./cake-create";
+import { checkClockBirth, checkLevelBirth, checkPriceSubjects } from "./pot-level";
 import { absent, requireCreatable, requireNewQuestion, type AccountShape } from "./open-accounts";
 import { openingTier, requireTierOffered } from "./open-rules";
 import { chargeUnits, minEntryUnits, openingCurrency } from "./open-v1";
 import { checkPotFields, checkPotShape } from "./pot-shape";
+import { checkCurvesBirth, checkPotShapeStamps, isStampsAsk, potStampHouseDemo } from "./pot-shape-stamps";
 
 /** Which instruction opens: `pot_open` paid or with a credit, or the house's `house_pot_open`. */
 export type PotOpenPath = "paid" | "credit" | "house";
@@ -62,6 +63,17 @@ export type PotOpenCheckInput = {
   readPriceAt?: ChainTime;
   /** The signer's `["credits", signer]` record, `null` when the program owns none there (a credit opening only). */
   credits: OpeningCredits | null;
+  /**
+   * F5 on a price (a level format): the feed's own sponsored price account, the live account the opening passes after the
+   * listed slots (`opening_level.rs`); `null` when it was not passed, which the program refuses for that pair.
+   */
+  live?: FetchedAccount | null;
+  /** F5 on the Clock: the Clock sysvar's epoch start and the EpochSchedule, the pace `projected_start` reads. */
+  pace?: EpochPace | null;
+  /** F4 on DBC stamps (question 68): each subject's curve, the `VirtualPool` the opening passes first after the listed slots, in subject order. */
+  curves?: readonly (FetchedAccount | null)[];
+  /** A house demonstration's operator keys (`house_pot_open`'s `operators`): a stamp question names one. */
+  operators?: readonly string[];
   /** The four accounts the opening creates, as they stand now. */
   accounts: { pot: AccountShape; vault: AccountShape; cake: AccountShape; question: AccountShape };
 };
@@ -139,7 +151,10 @@ async function check(i: PotOpenCheckInput): Promise<Extract<PotOpenCheck, { ok: 
   if (i.config === null) return refuse("WrongOwner");
   const { config, chain, ask } = i;
   const formats = checkHandler(i, config, currency, tier);
-  const source = checkPotShape(ask, formats);
+  // A question on DBC curves has its own shape (`shape_stamps.rs`) and opens only as a house demonstration with an operator.
+  const stamps = isStampsAsk(ask);
+  const source = stamps ? checkPotShapeStamps(ask, formats) : checkPotShape(ask, formats);
+  if (stamps) potStampHouseDemo(i.path, i.operators);
   if (i.path !== "house" && ((formats.publicSources >>> source) & 1) === 0) refuse("SourceNotPublic");
   const { payment, minEntry } = charge(i, config, currency, tier);
   if (i.accounts.cake !== null && i.accounts.cake.owner === PROGRAM_ID) refuse("DuplicateQuestion");
@@ -153,16 +168,17 @@ async function check(i: PotOpenCheckInput): Promise<Extract<PotOpenCheck, { ok: 
   const windowOk = deadline - opens >= BigInt(formats.cakeMinWindowSecs);
   if (!windowOk || close - opens < BigInt(formats.cakeMinEntrySecs)) refuse("WindowOutOfRange");
   const review = reviewWindowSecs(now, deadline, config.schedule);
-  for (const s of ask.subjects) {
-    const index = s.feedIndex ?? 0;
-    if (index >= feedsOf(cluster).length) refuse("FeedNotOnList");
-    if (cluster === "devnet" && !RECORDABLE_FEEDS_DEVNET.includes(index)) refuse("FeedNotOnList");
-    marketOpen(cluster, bytesToHex(potStoredSubjects({ ...ask, subjects: [s] }, cluster)[0]!.feedId), opens, deadline);
-  }
+  checkPriceSubjects(ask, cluster, opens, deadline);
   const subjects = potStoredSubjects(ask, cluster);
   const keyOf = (s: (typeof subjects)[number]) =>
     bytesToHex(s.source === SubjectSource.PythPrice ? s.feedId : keyBytes(s.account));
   checkOrder(subjects, keyOf);
+  if (stamps) checkCurvesBirth(ask, i.curves);
+  if (ask.format === Format.Ranges) {
+    if (source === SubjectSource.PythPrice)
+      await checkLevelBirth({ ask, subjects, live: i.live ?? null, config, chain });
+    else checkClockBirth({ ask, content, chain, pace: i.pace ?? null, projected: projectedStart });
+  }
   const questionKey = potQuestionKey(potContentHash(ask, content, subjects), currency);
   requireCreatable(i.accounts.pot);
   requireCreatable(i.accounts.vault);

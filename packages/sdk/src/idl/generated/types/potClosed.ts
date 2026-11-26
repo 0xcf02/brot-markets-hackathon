@@ -20,7 +20,16 @@ import {
   type FixedSizeEncoder,
 } from "@solana/kit";
 
-export type PotClosed = { pot: Address; seq: bigint; payer: Address; potRent: bigint; cakeRent: bigint; dust: bigint };
+export type PotClosed = {
+  pot: Address;
+  seq: bigint;
+  payer: Address;
+  potRent: bigint;
+  cakeRent: bigint;
+  dust: bigint;
+  vaultRent: bigint;
+  markerRent: bigint;
+};
 
 export type PotClosedArgs = {
   pot: Address;
@@ -29,6 +38,8 @@ export type PotClosedArgs = {
   potRent: number | bigint;
   cakeRent: number | bigint;
   dust: number | bigint;
+  vaultRent: number | bigint;
+  markerRent: number | bigint;
 };
 
 export function getPotClosedEncoder(): FixedSizeEncoder<PotClosedArgs> {
@@ -39,6 +50,8 @@ export function getPotClosedEncoder(): FixedSizeEncoder<PotClosedArgs> {
     ["potRent", getU64Encoder()],
     ["cakeRent", getU64Encoder()],
     ["dust", getU64Encoder()],
+    ["vaultRent", getU64Encoder()],
+    ["markerRent", getU64Encoder()],
   ]);
 }
 
@@ -50,6 +63,8 @@ export function getPotClosedDecoder(): FixedSizeDecoder<PotClosed> {
     ["potRent", getU64Decoder()],
     ["cakeRent", getU64Decoder()],
     ["dust", getU64Decoder()],
+    ["vaultRent", getU64Decoder()],
+    ["markerRent", getU64Decoder()],
   ]);
 }
 

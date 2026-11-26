@@ -12,17 +12,34 @@
  * Version: 0.0.3 (Sprint 47: the Cake's events; 0.0.2, Sprint 37: a voucher's currency)
  * Sprint:  31 (indexer v3); 37 (lane s37a); 47 (lane qs)
  */
-import type { BrotEvent } from "@brot/sdk/read";
+import type { BrotEvent, Cluster } from "@brot/sdk/read";
 
 import { revive, STORED_EVENT, type StoredEvent } from "./codec";
 import type { Store } from "./db/store";
+import { potOf } from "./pot-events";
 import { inserter } from "./project";
 import type { Row } from "./project-entries";
+import { projectPot } from "./project-pot";
 
-export type Subject = { kind: "credits" | "voucher" | "cake"; key: string };
+/** A record's address; `from` is the place of the earliest event a write stored for it (a pot's projection starts there). */
+export type Subject = {
+  kind: "credits" | "voucher" | "cake" | "pot";
+  key: string;
+  from?: { slot: number; ord: number };
+};
 
-/** The record a campaign-less event, or a `VoucherUsed`, belongs to; null for any other. */
-export function subjectOf(event: BrotEvent): Subject | null {
+/**
+ * The record a campaign-less event, or a `VoucherUsed`, belongs to; null for any other. Since Sprint 50 a pot's events,
+ * and its Cake's `CakeRecorded` and `CakeResolved` (`potCakes`: the Cake addresses the writer found to be a pot's,
+ * `["pot_cake", owner]`), belong to the pot: one record, one gap check (pot-events.ts).
+ */
+export function subjectOf(
+  event: BrotEvent,
+  potCakes: ReadonlySet<string> = new Set(),
+  reserved: ReadonlySet<string> = new Set(),
+): Subject | null {
+  const pot = potOf(event, potCakes, reserved);
+  if (pot !== null) return { kind: "pot", key: pot };
   switch (event.name) {
     case "CreditsSet":
     case "CreditsClosed":
@@ -41,6 +58,10 @@ export function subjectOf(event: BrotEvent): Subject | null {
       return null;
   }
 }
+
+/** The earlier of two places in the chain (a write's earliest event of a record). */
+export const earliest = (a: { slot: number; ord: number } | undefined, b: { slot: number; ord: number }) =>
+  a !== undefined && (a.slot < b.slot || (a.slot === b.slot && a.ord <= b.ord)) ? a : b;
 
 type Stored = StoredEvent & { opening: number | null };
 
@@ -112,7 +133,8 @@ const currencyOf = (loaded: { mint: string } | null) =>
   loaded ? { currency: "Usdc", mint: loaded.mint } : { currency: "Sol", mint: null };
 
 /** Rewrites the record's row(s); a Cake has none (its events are its record). */
-export function projectSubject(store: Store, subject: Subject): void {
+export function projectSubject(store: Store, subject: Subject, cluster: Cluster = "devnet"): void {
   if (subject.kind === "credits") projectCredits(store, subject.key);
   else if (subject.kind === "voucher") projectVoucher(store, subject.key);
+  else if (subject.kind === "pot") projectPot(store, subject.key, cluster, subject.from);
 }

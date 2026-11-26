@@ -4,16 +4,19 @@
  *          at once; one run at a time (a kick while one runs is skipped), so the duties never hold the cycle, its
  *          kind 0 YES proofs or the Clock duties' plan. A run is the duties (cake-duty.ts, within their time budget)
  *          and then, unless the duties are backstop-only, the hourly scan (cake-scan.ts). The cycle reports the last
- *          finished run.
- * Version: 0.1.0
- * Sprint:  47 (lane qs: the fix round)
+ *          finished run. Since Sprint 50 a run ends with the pots' duties (pot-duty.ts): the tally, the snapshot, the
+ *          payments and the close, each pot its own try.
+ * Version: 0.2.0 (Sprint 50: the pots; 0.1.0)
+ * Sprint:  47 (lane qs: the fix round); 50
  */
 import { cakeDuties, type CakeDutyDeps, type CakeReport } from "./cake-duty";
 import { cakeScan, type ScanReport } from "./cake-scan";
 import type { ChainView } from "./chain";
 import type { LandingContext } from "./landing";
+import { potDuties, type PotReport } from "./pot-duty";
 
-export type CakeRunReport = { duties: CakeReport; scan: ScanReport; ms: number } | { error: string };
+export type CakeRunReport =
+  { duties: CakeReport; scan: ScanReport; pots: PotReport | null; ms: number } | { error: string };
 
 export type CakeRunner = {
   /** Starts a run on `view` unless one is running; whether it started. Never waits for the run. */
@@ -36,7 +39,8 @@ export function createCakeRunner(deps: CakeDutyDeps): CakeRunner {
         try {
           const duties = await cakeDuties(deps, landing, view);
           const scan = deps.backstopOnly ? null : await cakeScan(deps.memory, landing, view, clock(), deps.log);
-          last = { duties, scan, ms: clock() - started };
+          const pots = deps.pot ? await potDuties(deps.pot, landing, view) : null;
+          last = { duties, scan, pots, ms: clock() - started };
         } catch (error) {
           last = { error: error instanceof Error ? error.message : String(error) };
         } finally {

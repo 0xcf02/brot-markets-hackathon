@@ -4,9 +4,11 @@
  *          leaderboard uses, so both give each wallet the same points. Replaced whole in one transaction, with the
  *          slot it was computed at; a failed live read leaves the last table as it was (derived.ts). Volume never
  *          scores. Since Sprint 47, a house demonstration scores nothing and counts as no entry (cake-events.ts,
- *          QUESTION-FORMATS-SPEC 1.0.3 section 7.9), as on the read API's leaderboard.
- * Version: 0.1.2 (Sprint 47: house demonstrations left out; 0.1.1, the live read moved to derived.ts)
- * Sprint:  08 (indexer, API, relay and points); 47 (lane qs)
+ *          QUESTION-FORMATS-SPEC 1.0.3 section 7.9), as on the read API's leaderboard. Since Sprint 50, a pot's point
+ *          (pot-points.ts, section 7.6) is summed into the same table, by the same function the leaderboard calls.
+ * Version: 0.1.3 (Sprint 50: the pot's point; 0.1.2, Sprint 47: house demonstrations left out; 0.1.1, the live read
+ *          moved to derived.ts)
+ * Sprint:  08 (indexer, API, relay and points); 47 (lane qs); 50
  */
 import { pointsTable, type DecodedEvent } from "@brot/sdk/read";
 
@@ -14,6 +16,8 @@ import { withoutHouseDemos } from "./cake-events";
 import { revive, STORED_EVENT, type StoredEvent } from "./codec";
 import type { Store } from "./db/store";
 import type { Live } from "./live";
+import { potContext } from "./pot-context";
+import { potPointsRows, withPotPoints } from "./pot-points";
 
 /** Every stored event in chain order: slot, then the listing's place, then the keys. */
 export const chainEvents = (store: Store): DecodedEvent[] =>
@@ -25,7 +29,11 @@ export const chainEvents = (store: Store): DecodedEvent[] =>
 
 /** Recomputes the table from the events and the live accounts read for this refresh. */
 export function writePoints(store: Store, live: Live): void {
-  const rows = pointsTable(withoutHouseDemos(chainEvents(store)), live.now);
+  const events = chainEvents(store);
+  const rows = withPotPoints(
+    pointsTable(withoutHouseDemos(events), live.now),
+    potPointsRows(events, potContext(store)),
+  );
   const insert = store.db.prepare(
     "INSERT INTO points (wallet, points, entered, decided, updated_slot) VALUES (?, ?, ?, ?, ?)",
   );

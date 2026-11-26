@@ -13,7 +13,8 @@
 import { BrotMarketsInstruction as B } from "../idl/generated/programs";
 import { bytesToHex } from "../read/bytes";
 import { ContestDecision, ContestStage, VoidReason } from "../read/constants";
-import { potVoidClass } from "../read/math/pot-void";
+import { isRefusal } from "../read/errors";
+import { potRelabelAllowed, potVoidClass } from "../read/math/pot-void";
 import { TEAM_VOID_REASONS } from "./decide-contest";
 import type { PotCtx } from "./summary-pot";
 
@@ -29,6 +30,34 @@ const classOf = (reason: VoidReason) =>
   potVoidClass(reason) === "HouseFailure"
     ? "a house failure, which returns the opening fee"
     : "an outside cause, which leaves the opening fee with Brot";
+
+/**
+ * Why the program refuses a team void or the admin's decision over a pot's stored house failure (`relabel_allowed`:
+ * no outside cause over a house failure, `HouseFailureRelabel`), from the pot the screen read; `null` otherwise, and when
+ * the pot was not read (the program decides). As a campaign's `relabelProblem` does (I1, Sprint 49's audit).
+ */
+export function potRelabelProblem(
+  type: B,
+  d: Record<string, any>,
+  pot: string | undefined,
+  ctx: PotCtx,
+): string | null {
+  const reason =
+    type === B.TeamPotVoid
+      ? d.reason
+      : type === B.AdminPotDecide && d.decision === ContestDecision.Void
+        ? d.voidReason
+        : undefined;
+  const stored = pot === undefined ? undefined : ctx.pots?.get(pot);
+  if (reason === undefined || stored === undefined || stored.voidReason === VoidReason.None) return null;
+  try {
+    potRelabelAllowed(stored.voidReason, reason);
+    return null;
+  } catch (error) {
+    if (!isRefusal(error)) throw error;
+    return `the program refuses an outside cause over this ${VoidReason[stored.voidReason]}, a house failure (HouseFailureRelabel): its opening fee goes back to whoever opened`;
+  }
+}
 
 /** The words of a pot's review or contest instruction. */
 export function reviewText(type: B, a: Slots, d: Record<string, any>, extra: readonly Meta[], ctx: PotCtx): string {
@@ -55,7 +84,7 @@ export function reviewText(type: B, a: Slots, d: Record<string, any>, extra: rea
     case B.PotReread: {
       const proofs =
         extra.length === 0
-          ? "no proof offered, which sends the question to the admin while a record remains"
+          ? "no proof offered, which sends the question to the admin while a price record remains (a Clock question's one measure needs none: it is read again while its epoch E + 1 lasts)"
           : `the proofs ${extra.map((m) => m.address).join(", ")}, in record order`;
       return `Prove again the next page of the records of pot ${pot}'s Cake ${a.cake.address}, from the pot's cursor, with ${proofs}: the same values keep the stored result; a different value, a record no later read can prove, or a short page while records remain sends the question to the admin; the page that proves the last record ends the question, only from stage 1's deadline on; after the contest lapsed the program refuses a page (PotAlreadyFinal)`;
     }

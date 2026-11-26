@@ -103,7 +103,12 @@ export async function recordMoments(r: Run, moments: Map<bigint, Moment>): Promi
       if (landed.ok === true || (landed.ok === false && landed.refusal === "RecordAlreadyMade")) {
         recorded += landed.ok === true ? 1 : 0;
         r.deps.memory.done(itemKey(item));
-      } else failedTry(r, item, moment, landed.ok === "wouldSend" ? "a dry run" : landed.detail);
+      } else {
+        // A record the program refused or the cluster dropped is retried with a fresh proof: the posted account may be
+        // reclaimed by the hourly scan before the retry, and a closed account is refused for good (red team RT-7).
+        if (landed.ok === false) store.proofs.delete(proofKey(item.feed, moment.at));
+        failedTry(r, item, moment, landed.ok === "wouldSend" ? "a dry run" : landed.detail);
+      }
     }
   }
   return recorded;

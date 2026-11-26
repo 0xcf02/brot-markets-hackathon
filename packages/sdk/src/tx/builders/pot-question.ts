@@ -9,7 +9,11 @@
  * Version: 0.1.0
  * Sprint:  49 (lane qw: the pot's builders)
  */
-import { Direction, SubjectSource, type PotQuestionArgs } from "../../idl/generated/types";
+import type { Address } from "@solana/kit";
+
+import { Direction, Format, SubjectSource, type PotQuestionArgs } from "../../idl/generated/types";
+import { feedsOf } from "../../read/feeds";
+import { sponsoredPriceAddress } from "../../read/pdas";
 import { POT_VALUES, type PotAsk } from "../../read/pot-ask";
 import { CAKE_MAX_SUBJECTS } from "./cake";
 
@@ -41,6 +45,19 @@ export function potQuestionArgs(ask: PotAsk): PotQuestionArgs {
   };
 }
 
+/**
+ * F5 on a price is a level format: the opening passes the feed's own sponsored price account after the listed slots and before
+ * a USDC tail (`opening.rs`: `live_len`), which it checks and reads at birth (`opening_level.rs`). `null` for any other
+ * question (a Clock question reads no account). The devnet build's feed list, the only build with a pot.
+ */
+export async function levelAccountOf(ask: PotAsk): Promise<Address | null> {
+  const first = ask.subjects[0];
+  if (ask.format !== Format.Ranges || first?.source !== SubjectSource.PythPrice) return null;
+  const entry = feedsOf("devnet")[first.feedIndex ?? 0];
+  if (!entry) throw new RangeError(`feed ${first.feedIndex} is past the devnet list (FeedNotOnList)`);
+  return (await sponsoredPriceAddress(entry[0])) as Address;
+}
+
 /** The shape a builder refuses: the counts and the key's size; the program decides everything else. */
 export function potAskShape(ask: PotAsk, questionKey: Uint8Array) {
   if (ask.subjects.length < 1 || ask.subjects.length > CAKE_MAX_SUBJECTS)
@@ -48,7 +65,19 @@ export function potAskShape(ask: PotAsk, questionKey: Uint8Array) {
   if (questionKey.length !== 32) throw new RangeError("a question key is 32 bytes");
   if ((ask.values?.length ?? 0) > POT_VALUES)
     throw new RangeError(`a pot's content holds at most ${POT_VALUES} values`);
-  // This build's one pair reads nothing at an opening: the program refuses any account after the listed ones.
-  if ((ask.livePrices?.length ?? 0) > 0 || ask.subjects.some((s) => s.account !== undefined))
-    throw new RangeError("this build's program takes no live price and no subject account at an opening");
+  // The program takes no account after the listed ones but a level format's price and a stamp question's curves (below).
+  if ((ask.livePrices?.length ?? 0) > 0)
+    throw new RangeError("this build's program takes no live price list at an opening");
+  const stamps = ask.subjects.every((s) => s.source === SubjectSource.DbcGraduation);
+  if (ask.subjects.some((s) => s.account !== undefined) && !stamps)
+    throw new RangeError("only a question on DBC curves passes a subject account at an opening");
+  if (stamps && ask.subjects.some((s) => s.account === undefined))
+    throw new RangeError("a question on DBC curves names each curve by its account");
 }
+
+/**
+ * A question on DBC stamps (F4, question 68) passes one curve a subject, in subject order, read-only, first after the listed
+ * slots and before a USDC tail (`opening.rs`: `live_len`); empty for any other question.
+ */
+export const curvesOf = (ask: PotAsk): Address[] =>
+  ask.subjects[0]?.source === SubjectSource.DbcGraduation ? ask.subjects.map((s) => s.account!) : [];

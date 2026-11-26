@@ -15,9 +15,10 @@
  *          still owed (`/api/v1/escrows`, the keeper's; the read API forwards the first two only), paged by offset.
  *          Since 2026-11-13, a price account's recorded updates (`/api/v1/feeds/:account/history?range=`, feed-history.ts).
  *          Since 2026-11-16, one shared win (`/api/v1/wins/:key`, shared-win.ts), for the Victory Screen's link preview.
- *          Since Sprint 47, a kind 19 opening's Cake (`/api/v1/campaigns/:address/cake?opening=`, cake.ts).
- * Version: 0.9.0 (Sprint 47: the Cake; 0.8.0, 2026-11-16: the shared win; 0.7.0, 2026-11-13: the feed history; 0.6.0, 2026-11-12: the closed campaigns; 0.5.0, Sprint 37: USDC; 0.4.0, Sprint 31: the openings; 0.3.0, paged lists)
- * Sprint:  08 (indexer, API, relay and points), slices 2 and 3; 31; 37 (lane s37a); outside the roadmap, 2026-11-12, -13 and -16; 47 (lane qs)
+ *          Since Sprint 47, a kind 19 opening's Cake (`/api/v1/campaigns/:address/cake?opening=`, cake.ts). Since Sprint
+ *          50, a pot's four routes (pot-routes.ts).
+ * Version: 0.10.0 (Sprint 50: the pot; 0.9.0, Sprint 47: the Cake; 0.8.0, 2026-11-16: the shared win; 0.7.0: the feed history; 0.6.0: the closed campaigns; 0.5.0, Sprint 37: USDC; 0.4.0, Sprint 31; 0.3.0)
+ * Sprint:  08 (indexer, API, relay and points), slices 2 and 3; 31; 37 (lane s37a); outside the roadmap; 47 (lane qs); 50
  */
 import type { Store } from "../db/store";
 import { cakeAnswer } from "./cake";
@@ -27,6 +28,7 @@ import { campaignPayouts, currencyOf, owedEscrows, walletEscrows } from "./escro
 import { DEFAULT_RANGE, feedHistory, isRange } from "./feed-history";
 import type { Unreadable } from "./cake-names";
 import { OPENINGS_DEFAULT, OPENINGS_MAX, openingsPage } from "./openings";
+import { potRoute } from "./pot-routes";
 import { freshness, latestOpening, recentEntries } from "./queries";
 import { rankingPage } from "./ranking";
 import { addressOf, params, Refusal, whole } from "./refusal";
@@ -178,6 +180,8 @@ function route(store: Store, url: URL, options: RouteOptions): unknown {
     const { items, next_before } = walletEntriesPage(store, wallet, { limit, before }, told);
     return { ...freshness(store), wallet, items, next_before };
   }
+  const pot = potRoute(store, parts, url); // Sprint 50: a pot's routes (pot-routes.ts)
+  if (pot !== undefined) return pot;
   throw new Refusal(404, "not_found", "No such route");
 }
 

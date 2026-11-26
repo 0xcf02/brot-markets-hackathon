@@ -1,0 +1,114 @@
+/**
+ * Purpose: the parts of a pot's page model that are decisions about words (QUESTION-FORMATS-SPEC 1.0.5 sections 3.4, 5.1, 6.4,
+ *          7.4 and 14; Sprint 50's fix round): a pot's money as a person reads it, the state key from the SDK's state, the
+ *          snapshot's mode and the payments' progress ("Paid" only when payments are done and someone was paid), the
+ *          effective entry close (the clock's, or a Clock question's lock when that comes first), the measured period of a
+ *          "rises most" question, each subject's change once both records exist and the winners (the Cake's in review, the
+ *          pot's once the snapshot is taken). Pure, so a test reads it without a page.
+ * Version: 0.1.0
+ * Sprint:  50 (lane qw, the fix round)
+ */
+import {
+  CakeState,
+  Format,
+  formatBps,
+  formatScaled,
+  formatSol,
+  formatUtc,
+  PotSettleMode,
+  projectedStart,
+  Status,
+  SubjectSource,
+  usedSubjects,
+  VoidReason,
+  type Cake,
+  type ChainTime,
+  type EpochPace,
+  type Pot,
+  type PotPublicView,
+} from "@brot/sdk/read";
+
+import { POT_COPY } from "./copy";
+
+/** A pot's money as a person reads it: SOL to nine places trimmed, USDC to six. */
+export function moneyText(units: bigint, usdc: boolean): string {
+  const text = usdc ? formatScaled(units, -6) : formatSol(units);
+  return text.includes(".") ? text.replace(/0+$/, "").replace(/\.$/, "") : text;
+}
+
+export type StateKey = keyof typeof POT_COPY.state;
+
+/**
+ * The page's state word: the SDK's state, but "Paid" only once the payments are done (`Settled`) and the pot was a split; a
+ * pot still paying says so, and one nobody won as a split (one answer only, nobody right) is "Settled".
+ */
+export function stateKeyOf(v: Pick<PotPublicView, "state" | "settled" | "settleMode">): StateKey {
+  if (v.state !== "Paid") return v.state;
+  if (!v.settled) return "Paying";
+  return v.settleMode === PotSettleMode.Split ? "Paid" : "Settled";
+}
+
+/** The state's line: a void by its reason, a one-sided or nobody-right pot by what it paid back. */
+export function stateLineOf(v: PotPublicView, pot: Pick<Pot, "oneSidedFeeBps">): string {
+  if (v.state === "Void") return POT_COPY.voided(v.voidReason);
+  const key = stateKeyOf(v);
+  if (key === "Settled" && v.settleMode === PotSettleMode.OneSided)
+    return POT_COPY.oneSided(formatBps(pot.oneSidedFeeBps).replace(".00%", "%"));
+  if (key === "Settled" && v.settleMode === PotSettleMode.NobodyRight) return POT_COPY.nobodyRight;
+  return POT_COPY.stateLine[key];
+}
+
+const isClock = (cake: Cake) => usedSubjects(cake).some((s) => s.source === SubjectSource.Clock);
+
+/** A Clock question's joins lock when the epoch it measures is over (`epoch >= epoch_end`, section 3.4). */
+export const clockLocked = (cake: Cake, chain: ChainTime): boolean =>
+  isClock(cake) && chain.epoch >= cake.content.epochEnd;
+
+/**
+ * The effective entry close (section 3.4: "the earlier of the two"): the pot's own time, and for a Clock question the lock,
+ * the projected start of the epoch it measures at the measured pace, when that comes first. Without the pace, the pot's time
+ * with the lock named ("or when the question locks, if that comes first"); once locked, one line says so.
+ */
+export function closeOf(cake: Cake, entriesCloseAt: bigint, chain?: ChainTime, pace?: EpochPace | null): string {
+  if (!isClock(cake)) return `${POT_COPY.closeLabel}: ${formatUtc(entriesCloseAt)}`;
+  if (chain && clockLocked(cake, chain)) return POT_COPY.locked;
+  let lock: bigint | null = null;
+  try {
+    lock = chain && pace ? projectedStart(cake.content.epochEnd, chain, pace) : null;
+  } catch {
+    lock = null;
+  }
+  if (lock === null) return `${POT_COPY.closeLabel}: ${formatUtc(entriesCloseAt)}, ${POT_COPY.closeLock}`;
+  return `${POT_COPY.closeLabel}: ${formatUtc(lock < entriesCloseAt ? lock : entriesCloseAt)}`;
+}
+
+/** "From the opening (date, time) to <date>": what a "rises most" or "falls most" question measures. */
+export const measuredOf = (cake: Cake, opensAt: bigint, deadlineAt: bigint): string | null =>
+  cake.format === Format.MultipleChoice
+    ? POT_COPY.measured(formatUtc(opensAt), formatUtc(deadlineAt).slice(0, 10))
+    : null;
+
+/** A change in basis points as a signed percentage: `+1.23%`, `-0.50%`. */
+const signed = (bps: bigint) => `${bps > 0n ? "+" : ""}${formatBps(bps)}`;
+
+/**
+ * Each subject's change once the Cake resolved and both its records exist (section 6.4: "falls most" is the lowest change and
+ * the page shows each one); `null` for a subject without both, and for every subject before the Cake resolves.
+ */
+export function changesOf(cake: Cake): (string | null)[] {
+  if (cake.format !== Format.MultipleChoice || cake.state !== CakeState.Resolved) return [];
+  return usedSubjects(cake).map((_, i) => {
+    const r = cake.records[i];
+    return r && r.baselineSlot !== 0n && r.measureSlot !== 0n && r.baseline > 0n
+      ? signed(((r.measure - r.baseline) * 10_000n) / r.baseline)
+      : null;
+  });
+}
+
+/** The answers that won, as the mask the page marks: the pot's once the snapshot is taken, the Cake's while it is read. */
+export function winnersOf(pot: Pot, cake: Cake, v: PotPublicView): { mask: number; final: boolean } {
+  if (pot.status === Status.Settling || pot.status === Status.Settled)
+    return { mask: v.voidReason === VoidReason.None ? pot.winners : 0, final: true };
+  const read = cake.state === CakeState.Resolved && v.voidReason === VoidReason.None;
+  return { mask: read ? cake.winners : 0, final: v.state === "Final" };
+}

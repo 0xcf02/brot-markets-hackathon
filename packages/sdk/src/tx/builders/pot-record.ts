@@ -1,0 +1,49 @@
+/**
+ * Purpose: a pot's records (QUESTION-FORMATS-SPEC 1.0.5 sections 3.4, 5.1 and 6.5; Sprint 50), built over `buildCakeRecord` with
+ *          the pot's Cake and each subject's proof account chosen from the Cake itself: a price subject takes the proof the
+ *          caller passes (K8's proof of that price at its moment), a Clock subject takes the Clock sysvar (the baseline is the
+ *          start of epoch E read in E, the measure epoch E's average slot time read in E + 1) and nothing else, and a level
+ *          format on a price (F5) has no baseline: the program refuses one (`BadInstructionData`), so the builder refuses it
+ *          first. The keeper and the site build every pot record with this. The devnet build's instructions only.
+ * Version: 0.1.0
+ * Sprint:  50 (lane qw: F5 in the SDK)
+ */
+import type { Address, Instruction } from "@solana/kit";
+
+import type { Cake } from "../../idl/generated/accounts";
+import { Format, SubjectSource } from "../../idl/generated/types";
+import { usedSubjects } from "../../read/cake";
+import { CLOCK_SYSVAR_ID } from "../../read/constants";
+import { buildCakeRecord, type CakeRecordWhat } from "./cake";
+
+/** Whether the Cake is a level format on a price (F5 on a Pyth price): its exponent is written at birth, it has no baseline. */
+export const isLevelOnPrice = (cake: Pick<Cake, "format" | "subjects" | "subjectCount">): boolean =>
+  cake.format === Format.Ranges && usedSubjects(cake)[0]?.source === SubjectSource.PythPrice;
+
+/**
+ * `cake_record` for pot `pot` whose Cake is `cake`: `subjects` (default every subject in use, in order) at `what`; `proofs`
+ * are the price subjects' proofs in subject order (a Clock subject takes none: the Clock sysvar is passed).
+ */
+export async function buildPotRecord(a: {
+  pot: Address;
+  cake: Pick<Cake, "format" | "subjects" | "subjectCount">;
+  what: CakeRecordWhat;
+  subjects?: readonly number[];
+  proofs?: readonly Address[];
+}): Promise<Instruction> {
+  if (a.what === "baseline" && isLevelOnPrice(a.cake))
+    throw new RangeError("a ranges question on a price has no baseline: its exponent is written at its opening");
+  const used = usedSubjects(a.cake);
+  const named = [...(a.subjects ?? used.map((_, i) => i))];
+  const proofs = [...(a.proofs ?? [])];
+  const accounts = named.map((i) => {
+    const subject = used[i];
+    if (subject === undefined) throw new RangeError(`the Cake has no subject ${i}`);
+    if (subject.source === SubjectSource.Clock) return CLOCK_SYSVAR_ID;
+    const proof = proofs.shift();
+    if (proof === undefined) throw new RangeError(`subject ${i} needs its proof account`);
+    return proof;
+  });
+  if (proofs.length > 0) throw new RangeError("a proof was passed for a subject that takes none");
+  return buildCakeRecord({ owner: a.pot, pot: true, what: a.what, subjects: named, accounts });
+}

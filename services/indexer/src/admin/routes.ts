@@ -20,6 +20,7 @@ import type { AdminMetrics } from "@brot/sdk/schemas";
 import { freshness } from "../api/queries";
 import type { Store } from "../db/store";
 import { refreshMetricViews } from "../metric-views";
+import { potsApart, type PotMetrics } from "../pot-metrics";
 import { campaigns } from "./campaigns";
 import { fees, reserve, usdcTotals, volume } from "./money";
 import { computeAdminPanel } from "./panel";
@@ -48,7 +49,7 @@ export function computeAdminMetrics(
   store: Store,
   now: number,
   cluster: Cluster = "devnet",
-): AdminMetrics & { usdc?: ReturnType<typeof usdcTotals> } {
+): AdminMetrics & { usdc?: ReturnType<typeof usdcTotals>; pots?: PotMetrics } {
   refreshMetricViews(store); // Sprint 47's fix round: house demonstrations out (section 7.9, rule 6)
   return {
     ...freshness(store),
@@ -60,6 +61,7 @@ export function computeAdminMetrics(
     campaigns: campaigns(store),
     wallets: wallets(store, now),
     series: series(store, now),
+    ...potsApart(store), // Sprint 50's fix round: the pots, counted apart (pot-metrics.ts), once there is one
     ...usdcApart(store), // Sprint 37's fix round: USDC listed apart, once there is a USDC campaign
   };
 }

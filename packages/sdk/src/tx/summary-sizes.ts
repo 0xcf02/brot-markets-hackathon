@@ -93,4 +93,13 @@ export const DATA_SIZE: Partial<Record<B, number>> = {
   [B.PotReread]: G.getPotRereadInstructionDataDecoder().fixedSize,
   [B.AdminPotDecide]: G.getAdminPotDecideInstructionDataDecoder().fixedSize,
   [B.PotCreatorCancel]: G.getPotCreatorCancelInstructionDataDecoder().fixedSize,
+  // Sprint 50: the pot's tally, snapshot, settlements and close (said by ./summary-pot-settle.ts).
+  [B.PotTally]: G.getPotTallyInstructionDataDecoder().fixedSize,
+  [B.PotFinalize]: G.getPotFinalizeInstructionDataDecoder().fixedSize,
+  [B.PotSettleEntry]: G.getPotSettleEntryInstructionDataDecoder().fixedSize,
+  [B.PotCollectFee]: G.getPotCollectFeeInstructionDataDecoder().fixedSize,
+  [B.PotSettleCreatorShare]: G.getPotSettleCreatorShareInstructionDataDecoder().fixedSize,
+  [B.PotSettlePrize]: G.getPotSettlePrizeInstructionDataDecoder().fixedSize,
+  [B.PotSettleSponsorPrize]: G.getPotSettleSponsorPrizeInstructionDataDecoder().fixedSize,
+  [B.PotClose]: G.getPotCloseInstructionDataDecoder().fixedSize,
 };

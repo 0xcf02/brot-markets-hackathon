@@ -85,6 +85,7 @@ export { storedContentHash } from "./validate/cake-open";
 export * from "./pot-view";
 export * from "./pot-ask";
 export * from "./pot-key";
+export * from "./pot-answers";
 export * from "./validate/pot-open";
 export * from "./validate/pot-join";
 export { checkPotFields, checkPotShape, potPairLimits, POT_MIN_ANSWERS } from "./validate/pot-shape";

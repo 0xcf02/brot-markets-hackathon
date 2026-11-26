@@ -29,3 +29,5 @@ export * from "./partners";
 export * from "./read-api";
 export * from "./read-api-v5";
 export * from "./void-log";
+export * from "./indexer-pots";
+export * from "./indexer-pot-detail";

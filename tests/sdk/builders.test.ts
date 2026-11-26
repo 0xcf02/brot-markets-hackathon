@@ -39,6 +39,7 @@ import { setUsdcIx } from "../brot/usdc-kit";
 import { FORMATS, formatsKit, UNSET } from "./formats-sample";
 import { sdkPairs47, shape } from "./cake-pairs";
 import { sdkPairs49 } from "./pot-pairs";
+import { sdkPairs50 } from "./pot-pairs-50";
 
 /**
  * The scaffold's stubs (Sprint 23, after gate G0; before it, Sprints 14–15's): in the IDL, refused by the program with
@@ -46,7 +47,8 @@ import { sdkPairs49 } from "./pot-pairs";
  * adds the builder and its pair below.
  */
 // `AdminSetFormats` (78) has its builder since Sprint 44; the Cake's four (53, 54, 60, 61) since 47 (./cake-pairs.ts);
-// the pot's eleven (55 to 59, 63 to 67, 77) since 49 (./pot-pairs.ts).
+// the pot's eleven (55 to 59, 63 to 67, 77) since 49 (./pot-pairs.ts); its tally, snapshot, settlements and close (68, 70
+// to 76) since 50 (./pot-pairs-50.ts).
 const NO_BUILDER_YET: readonly string[] = [...NOT_BUILT];
 /** A campaign's `question` when it stores no marker. */
 const NO_QUESTION = address("11111111111111111111111111111111");
@@ -268,6 +270,7 @@ describe("sdk builders match the test kit", () => {
       ...(await sdkPairs47(who, other, campaign)),
       // Sprint 49: the pot's eleven (./pot-pairs.ts), against the kit's scaffold table.
       ...(await sdkPairs49(who, other)).map(([, sdk, kit]): [Instruction, Instruction] => [sdk, kit]),
+      ...(await sdkPairs50(who, other)).map(([, sdk, kit]): [Instruction, Instruction] => [sdk, kit]),
       // Sprint 44: the formats section (78), every field away from its default (./formats-sample.ts).
       [
         T.buildSetFormats({ admin: who, section: T.formatsSectionFrom(UNSET, FORMATS) }),

@@ -32,6 +32,8 @@ export type PotEntrySettled = {
   paid: bigint;
   turboPaid: bigint;
   net: bigint;
+  voucherToFee: bigint;
+  oneSidedFee: bigint;
 };
 
 export type PotEntrySettledArgs = {
@@ -42,6 +44,8 @@ export type PotEntrySettledArgs = {
   paid: number | bigint;
   turboPaid: number | bigint;
   net: number | bigint;
+  voucherToFee: number | bigint;
+  oneSidedFee: number | bigint;
 };
 
 export function getPotEntrySettledEncoder(): FixedSizeEncoder<PotEntrySettledArgs> {
@@ -53,6 +57,8 @@ export function getPotEntrySettledEncoder(): FixedSizeEncoder<PotEntrySettledArg
     ["paid", getU64Encoder()],
     ["turboPaid", getU64Encoder()],
     ["net", getI128Encoder()],
+    ["voucherToFee", getU64Encoder()],
+    ["oneSidedFee", getU64Encoder()],
   ]);
 }
 
@@ -65,6 +71,8 @@ export function getPotEntrySettledDecoder(): FixedSizeDecoder<PotEntrySettled> {
     ["paid", getU64Decoder()],
     ["turboPaid", getU64Decoder()],
     ["net", getI128Decoder()],
+    ["voucherToFee", getU64Decoder()],
+    ["oneSidedFee", getU64Decoder()],
   ]);
 }
 

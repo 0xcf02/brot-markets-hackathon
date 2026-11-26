@@ -32,13 +32,23 @@ export type PotAsk = {
   orderDesc?: number;
   values?: bigint[];
   epochStart?: bigint;
+  epochEnd?: bigint;
+  /** A Clock subject (F5 on an epoch's average slot time) in place of prices. */
+  clock?: boolean;
   answerCount?: number;
   subjectCount?: number;
   operators?: Address[];
+  /** DBC curves (question 68, F4 on stamps), in ascending address order: one subject each, and a last answer "none". */
+  curves?: Address[];
 };
 
 const subjectsOf = (a: PotAsk) =>
-  a.subjects ?? (a.feeds ?? CHOICE).map((f) => ({ source: Source.PythPrice, feed_index: FEEDS[f].index }));
+  a.subjects ??
+  (a.curves
+    ? a.curves.map(() => ({ source: Source.DbcGraduation }))
+    : a.clock
+      ? [{ source: Source.Clock }]
+      : (a.feeds ?? CHOICE).map((f) => ({ source: Source.PythPrice, feed_index: FEEDS[f].index })));
 
 /** `PotQuestion` (206 bytes) of `a`. */
 export function questionOf(a: PotAsk) {
@@ -46,11 +56,11 @@ export function questionOf(a: PotAsk) {
   return {
     format: a.format ?? Format.MultipleChoice,
     subject_count: a.subjectCount ?? named.length,
-    answer_count: a.answerCount ?? named.length,
+    answer_count: a.answerCount ?? named.length + (a.curves ? 1 : 0),
     content: {
       deadline_at: a.deadlineAt,
       epoch_start: a.epochStart ?? 0n,
-      epoch_end: 0n,
+      epoch_end: a.epochEnd ?? 0n,
       order_desc: a.orderDesc ?? 0,
       values: Array.from({ length: 8 }, (_, i) => a.values?.[i] ?? 0n),
     },
@@ -77,30 +87,37 @@ function valuesOf(format: number, v: bigint[] = []) {
  * subjects.
  */
 export function potHashOf(a: PotAsk, at: bigint): Uint8Array {
-  const feeds = a.feeds ?? CHOICE;
+  const curves = a.curves;
+  const feeds = curves ? (curves as never[]) : a.clock ? (["CLOCK"] as never[]) : (a.feeds ?? CHOICE);
   const format = a.format ?? Format.MultipleChoice;
   const opensAt = at - (((at % 60n) + 60n) % 60n);
   const content = encode(CAKE_CONTENT, {
     opens_at: opensAt,
     deadline_at: a.deadlineAt,
     epoch_start: a.epochStart ?? 0n,
+    epoch_end: a.epochEnd ?? 0n,
     currency: a.usdc ? 1 : 0,
     order_desc: a.orderDesc ?? 0,
     ...valuesOf(format, a.values),
   });
   const head = new Uint8Array(16);
   const view = new DataView(head.buffer);
-  view.setBigInt64(0, FROM_BASELINE.includes(format) ? onGrid(opensAt) : 0n, true);
+  view.setBigInt64(0, FROM_BASELINE.includes(format) && !curves ? onGrid(opensAt) : 0n, true);
   view.setBigInt64(8, a.deadlineAt, true);
   const hash = createHash("sha256")
-    .update(Uint8Array.of(format, feeds.length, a.answerCount ?? feeds.length))
+    .update(Uint8Array.of(format, feeds.length, a.answerCount ?? feeds.length + (curves ? 1 : 0)))
     .update(head)
     .update(content.subarray(16));
   for (let i = 0; i < 10; i++) {
     const feed = feeds[i];
-    const stored = feed
-      ? encode(CAKE_SUBJECT, { source: Source.PythPrice, account: ZERO, feed_id: feedBytes(FEEDS[feed].id) })
-      : new Uint8Array(68);
+    const stored =
+      curves && feed
+        ? encode(CAKE_SUBJECT, { source: Source.DbcGraduation, account: feed as never, feed_id: new Uint8Array(32) })
+        : a.clock && feed
+          ? encode(CAKE_SUBJECT, { source: Source.Clock, account: ZERO, feed_id: new Uint8Array(32) })
+          : feed
+            ? encode(CAKE_SUBJECT, { source: Source.PythPrice, account: ZERO, feed_id: feedBytes(FEEDS[feed].id) })
+            : new Uint8Array(68);
     hash.update(stored);
   }
   return new Uint8Array(hash.digest());

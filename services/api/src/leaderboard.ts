@@ -11,7 +11,8 @@
  *          (hidden.ts) are dropped before ranking. The route takes no wallet: a visitor's page finds its own line in
  *          the list, so a request to Brot never carries a wallet (TP §8.2). Since Sprint 47, a house demonstration
  *          (QUESTION-FORMATS-SPEC 1.0.3 section 7.9) never enters it, by the indexer's own filter (cake-events.ts).
- * Version: 0.4.1 (Sprint 47: house demonstrations out; 0.4.0, Sprint 34, D20: every wallet, seeders out, vouchers in, no
+ *          Since Sprint 50, a pot's point (the indexer's pot-points.ts, section 7.6) is summed into the same table.
+ * Version: 0.4.2 (Sprint 50: the pot's point; 0.4.1, Sprint 47: house demonstrations out; 0.4.0, Sprint 34, D20: every wallet, seeders out, vouchers in, no
  *          `entered`; 0.3.1, Sprint 08: the SDK's `campaignNow`; 0.3.0, the founder's answer 3a; 0.2.0, Sprint 13)
  * Sprint:  13 (site: ranking, notices and copy); 08; 34; 47 (lane qs)
  */
@@ -26,6 +27,7 @@ import {
 } from "@brot/sdk/read";
 
 import { withoutHouseDemos } from "../../indexer/src/cake-events";
+import { potPointsRows, withPotPoints } from "../../indexer/src/pot-points";
 import type { Hidden } from "./hidden";
 import type { History } from "./history";
 import { BadQuery, integer } from "./query";
@@ -82,8 +84,9 @@ export function createBoard(history: History, hidden?: Hidden) {
     if (next === key) return lines;
     const now = new Map(snap.rows.map((row) => [row.address.toString(), nowOf(row)] as const));
     const left = hidden?.current() ?? new Set<string>();
-    const events = rankedEvents(withoutHouseDemos(history.events()));
-    const all = pointsTable(events, now).filter((row) => !left.has(row.wallet));
+    const kept = history.events();
+    const events = rankedEvents(withoutHouseDemos(kept));
+    const all = withPotPoints(pointsTable(events, now), potPointsRows(kept)).filter((row) => !left.has(row.wallet));
     const ranks = ranksOf(all);
     lines = all.map((row, i) => ({ rank: ranks[i], wallet: row.wallet, points: row.points }));
     key = next;

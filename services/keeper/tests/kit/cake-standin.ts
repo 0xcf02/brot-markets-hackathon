@@ -19,6 +19,7 @@ import { proofKey, type postProofs } from "../../src/cake-price";
 
 const E8 = 100_000_000n;
 const FIXTURE: Record<string, string> = {
+  [FEEDS.BTC.id]: "pyth-btc-usd-devnet",
   [FEEDS.SOL.id]: "pyth-sol-usd-devnet",
   [FEEDS.ETH.id]: "pyth-eth-usd-devnet",
 };

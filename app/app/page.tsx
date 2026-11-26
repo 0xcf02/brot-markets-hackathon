@@ -7,8 +7,14 @@
  * Sprint:  10 (site: campaign list); 13
  */
 import { HomePage } from "@/features/home/home-page";
+import { PotsHome } from "@/features/pot/pot-lists";
 import { loadUnlisted } from "@/features/report/unlisted";
 
 export default function Home() {
-  return <HomePage unlisted={loadUnlisted().map((u) => ({ id: u.id, opensAt: u.opensAt }))} />;
+  return (
+    <>
+      <HomePage unlisted={loadUnlisted().map((u) => ({ id: u.id, opensAt: u.opensAt }))} />
+      <PotsHome />
+    </>
+  );
 }

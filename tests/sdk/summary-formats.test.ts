@@ -50,7 +50,7 @@ describe("the summary of admin_set_formats", () => {
       "the public bits of kinds 9 and 10 and of their sources (Clock, VoteStake), which a paid or credit opening of them needs",
       "a campaign opened before keeps what it holds;",
       "since Sprint 47, a two-answer Cake's creation reads the format bits, the subject limit, and the graces and minimums it copies",
-      "since Sprint 49, a pot's two openings read the set flag, the format bits, the subject and answer limits, and the graces and minimums and the fee cap they copy, and a wallet's opening of a pot needs each subject's source bit; the rest of the pot comes with later sprints",
+      "since Sprint 49, a pot's two openings read the set flag, the format bits, the subject and answer limits, and the graces and minimums and the fee cap they copy, and a wallet's opening of a pot needs each subject's source bit; since Sprint 50, a pot's tally, snapshot, settlements and close read none of it, only what the pot copied at its opening; the typed guess and the formats after multiple choice and ranges come with later sprints",
       "formats switched on: OverUnder, MultipleChoice, Guess",
       "public kinds (a clear bit opens only through the house paths): ClockAtLeast",
       "public sources (likewise): PythPrice, StakePoolYield",
