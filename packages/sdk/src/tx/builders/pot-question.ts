@@ -65,7 +65,19 @@ export function potAskShape(ask: PotAsk, questionKey: Uint8Array) {
   if (questionKey.length !== 32) throw new RangeError("a question key is 32 bytes");
   if ((ask.values?.length ?? 0) > POT_VALUES)
     throw new RangeError(`a pot's content holds at most ${POT_VALUES} values`);
-  // This build's one pair reads nothing at an opening: the program refuses any account after the listed ones.
-  if ((ask.livePrices?.length ?? 0) > 0 || ask.subjects.some((s) => s.account !== undefined))
-    throw new RangeError("this build's program takes no live price and no subject account at an opening");
+  // The program takes no account after the listed ones but a level format's price and a stamp question's curves (below).
+  if ((ask.livePrices?.length ?? 0) > 0)
+    throw new RangeError("this build's program takes no live price list at an opening");
+  const stamps = ask.subjects.every((s) => s.source === SubjectSource.DbcGraduation);
+  if (ask.subjects.some((s) => s.account !== undefined) && !stamps)
+    throw new RangeError("only a question on DBC curves passes a subject account at an opening");
+  if (stamps && ask.subjects.some((s) => s.account === undefined))
+    throw new RangeError("a question on DBC curves names each curve by its account");
 }
+
+/**
+ * A question on DBC stamps (F4, question 68) passes one curve a subject, in subject order, read-only, first after the listed
+ * slots and before a USDC tail (`opening.rs`: `live_len`); empty for any other question.
+ */
+export const curvesOf = (ask: PotAsk): Address[] =>
+  ask.subjects[0]?.source === SubjectSource.DbcGraduation ? ask.subjects.map((s) => s.account!) : [];

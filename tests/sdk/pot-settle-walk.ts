@@ -34,7 +34,7 @@ const event = (sent: Sent, name: string) => {
 
 /** Walks the pot `o` (its entries by `bakers`) to its close; returns the snapshot's mode and the events seen. */
 export async function walkPot(a: {
-  w: World & { usdc?: Address };
+  w: World;
   o: PotAt;
   bakers: Address[];
   sponsors: Address[];
@@ -42,8 +42,7 @@ export async function walkPot(a: {
   usdc: boolean;
 }) {
   const { w, o } = a;
-  const mint = a.usdc ? (w as { usdc: Address }).usdc : undefined;
-  const tail = mint && { mint };
+  const tail = a.usdc ? (w as unknown as { usdc: { mint: Address } }).usdc : undefined;
   const potNow = () => R.decodePot(raw(w, o.pot)!);
   const books = () => expect(R.potVaultHeld(potNow())).toBe(held(w as never, o));
   const entries = await entriesOf(w, o, a.bakers);

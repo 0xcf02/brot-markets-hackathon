@@ -38,6 +38,7 @@ import { absent, requireCreatable, requireNewQuestion, type AccountShape } from 
 import { openingTier, requireTierOffered } from "./open-rules";
 import { chargeUnits, minEntryUnits, openingCurrency } from "./open-v1";
 import { checkPotFields, checkPotShape } from "./pot-shape";
+import { checkCurvesBirth, checkPotShapeStamps, isStampsAsk, potStampHouseDemo } from "./pot-shape-stamps";
 
 /** Which instruction opens: `pot_open` paid or with a credit, or the house's `house_pot_open`. */
 export type PotOpenPath = "paid" | "credit" | "house";
@@ -69,6 +70,10 @@ export type PotOpenCheckInput = {
   live?: FetchedAccount | null;
   /** F5 on the Clock: the Clock sysvar's epoch start and the EpochSchedule, the pace `projected_start` reads. */
   pace?: EpochPace | null;
+  /** F4 on DBC stamps (question 68): each subject's curve, the `VirtualPool` the opening passes first after the listed slots, in subject order. */
+  curves?: readonly (FetchedAccount | null)[];
+  /** A house demonstration's operator keys (`house_pot_open`'s `operators`): a stamp question names one. */
+  operators?: readonly string[];
   /** The four accounts the opening creates, as they stand now. */
   accounts: { pot: AccountShape; vault: AccountShape; cake: AccountShape; question: AccountShape };
 };
@@ -146,7 +151,10 @@ async function check(i: PotOpenCheckInput): Promise<Extract<PotOpenCheck, { ok: 
   if (i.config === null) return refuse("WrongOwner");
   const { config, chain, ask } = i;
   const formats = checkHandler(i, config, currency, tier);
-  const source = checkPotShape(ask, formats);
+  // A question on DBC curves has its own shape (`shape_stamps.rs`) and opens only as a house demonstration with an operator.
+  const stamps = isStampsAsk(ask);
+  const source = stamps ? checkPotShapeStamps(ask, formats) : checkPotShape(ask, formats);
+  if (stamps) potStampHouseDemo(i.path, i.operators);
   if (i.path !== "house" && ((formats.publicSources >>> source) & 1) === 0) refuse("SourceNotPublic");
   const { payment, minEntry } = charge(i, config, currency, tier);
   if (i.accounts.cake !== null && i.accounts.cake.owner === PROGRAM_ID) refuse("DuplicateQuestion");
@@ -165,6 +173,7 @@ async function check(i: PotOpenCheckInput): Promise<Extract<PotOpenCheck, { ok: 
   const keyOf = (s: (typeof subjects)[number]) =>
     bytesToHex(s.source === SubjectSource.PythPrice ? s.feedId : keyBytes(s.account));
   checkOrder(subjects, keyOf);
+  if (stamps) checkCurvesBirth(ask, i.curves);
   if (ask.format === Format.Ranges) {
     if (source === SubjectSource.PythPrice)
       await checkLevelBirth({ ask, subjects, live: i.live ?? null, config, chain });

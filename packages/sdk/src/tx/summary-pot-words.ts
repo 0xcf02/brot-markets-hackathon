@@ -56,7 +56,11 @@ function questionText(d: Record<string, any>, cluster: Cluster | undefined): str
   const one = (s: (typeof subjects)[number], i: number) => {
     const source = SubjectSource[s.source] ?? `source ${s.source}`;
     const on =
-      s.source === SubjectSource.PythPrice ? feedName(s.feedIndex, cluster) : "an account this build does not read";
+      s.source === SubjectSource.PythPrice
+        ? feedName(s.feedIndex, cluster)
+        : s.source === SubjectSource.DbcGraduation
+          ? `the Meteora DBC curve passed as read-only account ${i + 1} after the listed ones`
+          : "an account this build does not read";
     const field = s.field === 0 ? "" : `, field ${s.field}`;
     const way = s.direction === 0 ? "" : `, direction ${Direction[s.direction] ?? s.direction}`;
     return `${i}: ${source} of ${on} (group ${s.group}${field}${way})`;

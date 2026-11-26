@@ -132,6 +132,17 @@ function openingExtras(
   extra: readonly Meta[],
   cluster: Cluster | undefined,
 ): string | null {
+  // A question on DBC curves (question 68) passes one curve a subject, read-only, in subject order, first after the listed
+  // accounts (`opening_level::live_len`); the bytes name no curve, so the summary says each curve is read and trusts only that.
+  const asked = askedSubjects(d);
+  if (asked[0]?.source === SubjectSource.DbcGraduation) {
+    const curves = extra.slice(0, asked.length);
+    if (curves.length !== asked.length || curves.some((m) => m.role !== AccountRole.READONLY))
+      return `a question on DBC curves takes one curve a subject (${asked.length}), read-only, first after the listed accounts`;
+    if (new Set(curves.map((m) => m.address)).size !== curves.length)
+      return "a question on DBC curves names each curve once";
+    return openingTail(type, d, a, extra.slice(asked.length), " after the curves");
+  }
   const live = liveAccountOf(d, cluster);
   if (live !== undefined) {
     const [first, ...rest] = extra;

@@ -34,6 +34,7 @@ import {
   type PotOpenCheckInput,
   type PotOpenPath,
 } from "../read/validate/pot-open";
+import { isStampsAsk } from "../read/validate/pot-shape-stamps";
 import { buildHousePotOpen, buildPotOpen } from "./builders/pot";
 import { levelAccountOf } from "./builders/pot-question";
 import { CAKE_LANDING_MARGIN_SECS, CAKE_TRY_AGAIN, laterChain } from "./cake-landing";
@@ -138,6 +139,17 @@ export async function preparePotOpening(a: {
     : null;
   const pace =
     ask.format === Format.Ranges && ask.subjects[0]?.source === SubjectSource.Clock ? await readPace(rpc) : null;
+  // F4 on DBC stamps (question 68): each subject's curve is read as it stands; one that is not there reads as an empty
+  // account of the System Program's, which the program refuses as it refuses any account that is not a DBC pool.
+  const curves = isStampsAsk(ask)
+    ? await Promise.all(
+        ask.subjects.map(async (s) => {
+          if (!s.account) return null;
+          const got = (await read(rpc, s.account)).account;
+          return got ?? { address: s.account, owner: SYSTEM_PROGRAM_ID, data: new Uint8Array(0) };
+        }),
+      )
+    : undefined;
   const input: PotOpenCheckInput = {
     signer: a.opener.address,
     path,
@@ -150,6 +162,8 @@ export async function preparePotOpening(a: {
     chain,
     live,
     pace,
+    curves,
+    operators: a.operators,
     solUsd: solUsd.account,
     credits: credits.account && credits.account.owner === PROGRAM_ID ? decodeOpeningCredits(credits.account) : null,
     accounts: { pot: shape(made[0]!), vault: shape(made[1]!), cake: shape(made[2]!), question: shape(made[3]!) },

@@ -48,6 +48,7 @@ export {
   potOpeningReturn,
   potOwed,
   potPrizeParts,
+  potShareReserved,
   potSponsorReturn,
   potVaultHeld,
   type PotKept,
@@ -64,6 +65,7 @@ export {
   type Held,
   type PotTaken,
 } from "./pot-take";
+export { checkPotParts, checkWinners } from "./pot-parts";
 export { potRelabelAllowed, potVoidClass } from "./pot-void";
 export { apportion, lateVoucher, voucherOnTime, type Back, type Parts, type VoucherEntry } from "./voucher-split";
 export {

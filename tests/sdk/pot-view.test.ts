@@ -174,6 +174,7 @@ describe("a pot's public state", () => {
       prizeSettled: 0,
       creatorShareSettled: 1,
       prizesSettled: 0b101,
+      shareReserved: 0n,
     });
     expect(paid.progress).toEqual({
       joinsTallied: paid.progress!.joinsTallied,
