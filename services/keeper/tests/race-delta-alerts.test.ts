@@ -9,13 +9,16 @@
  * Sprint:  51 (lane qs: the delta round)
  */
 import { describe, expect, test } from "bun:test";
-import { potCakeAddress } from "@brot/sdk/read";
+import { potCakeAddress, Status } from "@brot/sdk/read";
 
+import { cakeDuties, type CakeDutyDeps } from "../src/cake-duty";
+import { createCakeMemory } from "../src/cake-memory";
 import { HermesRefused } from "../src/pyth-hermes";
 import { touchTasks } from "../src/race-duty";
 import { racePass, watchRaces } from "../src/race-pass";
 import { scanOf } from "../src/race-state";
 import { KEY } from "./kit/accounts";
+import { fakeLanding } from "./kit/fake-landing";
 import { DEADLINE, HOLD, hermesOf, OPEN, race, taskOf } from "./kit/race-fixture";
 
 const M = 60n;
@@ -113,6 +116,27 @@ describe("D2: every open race is alerted every cycle, apart from the scan pass",
     expect(said).toEqual([]); // 20 minutes behind at an hour to the close is a run's work
     watchRaces(t.task.deps, cakes, close - 500n, alert);
     expect(said).toEqual([`race_scan_behind:${t.cakeAt}:closing:${close}:600`]);
+  });
+});
+
+describe("D2, through the cycle's duties", () => {
+  test("a run whose time budget is spent before any race is reached still alerts the race before its book closes", async () => {
+    const owner = KEY(21);
+    const cakeAt = await potCakeAddress(owner);
+    const cake = spanning(race(), 86_400n);
+    const close = cake.bookClosesAt;
+    const said: string[] = [];
+    const alerter = { alert: (kind: string, key: string) => (said.push(`${kind}:${key}`), true) };
+    const deps = { memory: createCakeMemory(), alerter, price: null, log: () => {}, budgetMs: 0 } as unknown as CakeDutyDeps;
+    const landing = await fakeLanding().landing();
+    const view = {
+      chain: { unixTimestamp: close - 500n, slot: 10n, epoch: 0n },
+      ...{ campaigns: [], metrics: new Map() },
+      pots: [{ address: owner, pot: { status: Status.Open, reviewWindowSecs: 43_200 }, cakeAt, cake }],
+    };
+    await cakeDuties(deps, landing, view as never);
+    expect(scanOf(deps.memory.race, cakeAt).frontier).toBeNull(); // not a minute read: the duties never started
+    expect(said).toContain(`race_scan_behind:${cakeAt}:closing:${close}:600`);
   });
 });
 
