@@ -64,12 +64,21 @@ describe("the summary of a settlement, after the fix round", () => {
     const [sponsor, creator, baker, mint] = await Promise.all([fresh(), fresh(), fresh(), fresh()]);
     const pot = await R.potAddress(KEY);
     const ix = await T.buildPotSettleSponsorPrize({ pot, sponsor });
-    const cancelled = read(pot, potOf({ voidReason: R.VoidReason.CreatorCancelled, origin: R.Origin.Paid }));
+    const cancelled = read(
+      pot,
+      potOf({ currency: R.Currency.Sol, voidReason: R.VoidReason.CreatorCancelled, origin: R.Origin.Paid }),
+    );
     expect(one(ix, cancelled).text).toContain(
       "its pot part only: the creator's cancel of a pot that was paid to open keeps Brot's part",
     );
     expect(
-      one(ix, read(pot, potOf({ voidReason: R.VoidReason.CreatorCancelled, origin: R.Origin.House }))).text,
+      one(
+        ix,
+        read(
+          pot,
+          potOf({ currency: R.Currency.Sol, voidReason: R.VoidReason.CreatorCancelled, origin: R.Origin.House }),
+        ),
+      ).text,
     ).toContain("with Brot's part of it back after a void");
     // Not read: it says the exception rather than promise Brot's part after "a void".
     expect(one(ix).text).toContain("but not after the creator's cancel of a pot that was paid to open");

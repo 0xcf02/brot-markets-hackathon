@@ -184,7 +184,25 @@ describe("a pot's public state", () => {
       feeCollected: true,
       openingPrizeSettled: false,
       creatorShareSettled: true,
+      creatorShareReserved: false,
       sponsorPrizesSettled: 0b101,
     });
+  });
+
+  test("a creator's share its empty wallet could not take is reserved for the close: not settled, and said so", () => {
+    const at = (shareReserved: bigint) =>
+      R.potPublicState(
+        pot({ status: R.Status.Settling, settleMode: R.PotSettleMode.Split, creatorShareSettled: 1, shareReserved }),
+        { slot: 1n, epoch: 700n, unixTimestamp: 1n },
+      ).progress!;
+    expect([at(0n).creatorShareSettled, at(0n).creatorShareReserved]).toEqual([true, false]);
+    expect([at(5n).creatorShareSettled, at(5n).creatorShareReserved]).toEqual([false, true]);
+    // The mirror of `share_for_close`: a SOL pot paid by its creator, to a wallet that holds nothing and would stay below the rent.
+    const sol = { currency: R.Currency.Sol, payer: "a" as never, creator: "a" as never };
+    expect(R.potShareReserved(sol, 0n, 100n, 890_880n)).toBe(true);
+    expect(R.potShareReserved(sol, 1n, 100n, 890_880n)).toBe(false);
+    expect(R.potShareReserved(sol, 0n, 890_880n, 890_880n)).toBe(false);
+    expect(R.potShareReserved({ ...sol, payer: "b" as never }, 0n, 100n, 890_880n)).toBe(false);
+    expect(R.potShareReserved({ ...sol, currency: R.Currency.Usdc }, 0n, 100n, 890_880n)).toBe(false);
   });
 });

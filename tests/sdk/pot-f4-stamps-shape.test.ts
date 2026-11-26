@@ -11,7 +11,8 @@
 import { describe, expect, test } from "bun:test";
 import { AccountRole, createNoopSigner, type Address } from "@solana/kit";
 
-import { Direction, Format, SubjectSource, type FormatsSection } from "@brot/sdk/read";
+import { Direction, Format, SubjectSource } from "@brot/sdk/read";
+import type { FormatsSection } from "../../packages/sdk/src/idl/generated/types";
 import * as R from "@brot/sdk/read";
 import * as T from "@brot/sdk/tx";
 
@@ -81,7 +82,7 @@ describe("question 68's shape", () => {
   });
 
   test("the builder passes one curve a subject, read-only, first after the listed slots; any other question passes none", async () => {
-    expect(curvesOf(ask(5))).toEqual(ask(5).subjects.map((s) => s.account));
+    expect(curvesOf(ask(5))).toEqual(ask(5).subjects.map((s) => s.account!));
     expect(curvesOf({ ...ask(3), subjects: [{ source: SubjectSource.PythPrice, feedIndex: 0 }] })).toEqual([]);
     const key = new Uint8Array(32).fill(7);
     const opener = createNoopSigner(curve(8) as Address);

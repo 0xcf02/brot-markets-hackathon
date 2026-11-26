@@ -15,7 +15,7 @@ import { Direction, SubjectSource, Format, type FormatsSection } from "../../idl
 import { curveGraduated, readCurvePool } from "../chain/dbc";
 import { refuse } from "../errors";
 import type { PotAsk } from "../pot-ask";
-import type { FetchedAccount } from "../rpc";
+import type { FetchedAccount } from "../quote";
 
 /** The fewest and the most curves a question names (`STAMP_SUBJECTS`: eight answers with "none" counting). */
 export const STAMP_SUBJECTS: readonly [number, number] = [3, 7];

@@ -18,6 +18,7 @@ import { joinPot, potAddPrizeIx, potConfirmIx, recordAll } from "../brot/questio
 import { ask, E8, openPot, potWorld, readPot } from "../brot/questions-pot-kit";
 import { expectOk, fundedWallet, send, setTime } from "../brot/setup";
 import { USD, usdcBaker } from "../brot/usdc-support";
+import { raw } from "./pot-join-both";
 import { walkPot } from "./pot-settle-walk";
 
 type Join = { who: number; answer: number; amount: bigint; turbo?: bigint };
@@ -48,10 +49,7 @@ async function scenario(o: { usdc: boolean; joins: Join[]; win: number; end?: En
   expectOk((await recordAll(w, at, 1, measures(o.win), end === "void-house" ? 61n : undefined)).sent);
   expectOk(await send(w, [cakeResolveIx(at.cake, at.pot)]));
   expectOk(await send(w, [await potConfirmIx(w.team, at.pot)]));
-  const creator = R.decodePot({
-    owner: R.PROGRAM_ID,
-    data: new Uint8Array(w.client.svm.getAccount(at.pot).data as never),
-  }).creator;
+  const creator = R.decodePot(raw(w, at.pot)!).creator;
   return walkPot({
     w,
     o: at,

@@ -12,7 +12,7 @@
  * Version: 0.2.0 (Sprint 50's fix round: the flow's steps, the guard's key, the wallet check; 0.1.0)
  * Sprint:  50 (lane qw)
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { address, createNoopSigner } from "@solana/kit";
 import { preparePotJoin } from "@brot/sdk/tx";
@@ -37,10 +37,8 @@ export function usePotJoin(pot: string, opening: string, answer: number, reload:
   const wallet = publicKey?.toBase58() ?? null;
   const keyOf = useCallback((w: string): JoinKey => ({ wallet: w, pot, opening, answer }), [pot, opening, answer]);
 
-  // A wallet change drops the review prepared for the old one.
-  useEffect(() => {
-    setFlow({ step: "idle" });
-  }, [wallet]);
+  // A wallet change drops the review prepared for the old one: the page keys the panel by wallet (./join-flow.ts `panelKey`),
+  // so this hook is new for another wallet, and `reviewOf` refuses a review prepared for any wallet but the connected one.
 
   const review = useCallback(
     async (amount: bigint, turbo: boolean) => {
