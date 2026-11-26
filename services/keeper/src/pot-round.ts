@@ -73,6 +73,10 @@ async function land(run: PotRun, at: PotAt, steps: readonly PotStep[]) {
   return { results: await landItems(landing, await Promise.all(steps.map((s) => itemOf(s, null)))), held: [] };
 }
 
+/** `EscrowRentUnavailable` and `PotNotFinal`: the program's own waits, never a step the keeper keeps getting wrong. */
+export const ESCROW_RENT_UNAVAILABLE = 6271;
+export const POT_NOT_FINAL = 6352;
+
 /** One result: a landed step is done, a refused or failed one backs off (alerted once its tries are spent). */
 function record(run: PotRun, at: PotAt, r: ItemResult) {
   const { deps, report, nowMs, state } = run;
@@ -80,6 +84,14 @@ function record(run: PotRun, at: PotAt, r: ItemResult) {
   remember(state, at, [r.key, dryKey(r.key)]);
   if (r.outcome === "landed") return void deps.memory.done(r.key);
   if (r.outcome === "wouldSend") return void deps.memory.failed(dryKey(r.key), nowMs); // not a try of the step itself
+  if (r.code === ESCROW_RENT_UNAVAILABLE || r.code === POT_NOT_FINAL) {
+    // The fee vault lacks the SOL for an escrow's rent, or the question is not final yet: the step waits (a back-off), is
+    // never a spent step, and the first alerts the team (`escrow_rent_low`, who tops the fee vault up).
+    deps.memory.failed(r.key, nowMs);
+    deps.log("pot-waiting", { pot: at.address, step: r.key, code: r.code });
+    if (r.code === ESCROW_RENT_UNAVAILABLE) deps.alerter?.alert("escrow_rent_low", "fee_vault", { pot: at.address });
+    return;
+  }
   const spent = deps.memory.failed(r.key, nowMs);
   deps.log(`pot-${r.outcome}`, { pot: at.address, step: r.key, detail: r.detail, tries: deps.memory.tries(r.key) });
   if (spent) deps.alerter?.alert("pot_step_spent", at.address, { step: r.key, tries: deps.memory.tries(r.key) });
@@ -100,7 +112,7 @@ export async function potPass(run: PotRun, first: PotAt): Promise<PotPass> {
   let at: PotAt | null = first;
   for (let round = 0; round < ROUNDS && at !== null; round++) {
     const current: PotAt = at;
-    const listed = needsPotEntries(current);
+    const listed = needsPotEntries(current, chain);
     pass.listed ||= listed;
     const entries = listed ? await withRetry(() => listPotEntries(landing.rpc, current.address)) : null;
     let steps = planPot(current, entries, chain).filter(mayTry(run, held));

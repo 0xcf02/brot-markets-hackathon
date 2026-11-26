@@ -26,6 +26,28 @@ describe("the creator's own prize", () => {
 });
 
 describe("alerts of a pot's steps", () => {
+  for (const [name, code, alert] of [
+    ["EscrowRentUnavailable", 6271, "escrow_rent_low:fee_vault"],
+    ["PotNotFinal", 6352, null],
+  ] as const)
+    test(`${name} is the program's wait: a back-off, never a spent step, ${alert ? "and the fee vault alert" : "no alert"}`, async () => {
+      const at = inReview(3);
+      const chain = await fakeChain({ entries: new Map(), refuse: code });
+      const alerts: string[] = [];
+      let ms = 1_000_000;
+      const memory = createCakeMemory();
+      const deps = {
+        ...{ memory, log: () => {}, nowMs: () => ms },
+        alerter: { alert: (kind: string, k: string) => alerts.push(`${kind}:${k}`) > 0 },
+      };
+      for (let i = 0; i < TASK_BUDGET + 2; i++) {
+        ms += 7 * 3_600_000;
+        await potDuties(deps as never, chain.landing, { pots: [at], chain: CHAIN } as never);
+      }
+      expect(alerts.filter((a) => a.startsWith("pot_step_spent"))).toEqual([]);
+      expect([...new Set(alerts)]).toEqual(alert ? [alert] : []);
+    });
+
   test("an InvariantViolated refusal raises settle_invariant at once, once per pot", async () => {
     const at = inReview(1);
     const chain = await fakeChain({ entries: new Map(), refuse: BROT_ERROR_CODES.InvariantViolated });

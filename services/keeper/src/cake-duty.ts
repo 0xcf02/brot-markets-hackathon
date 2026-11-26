@@ -126,12 +126,12 @@ export async function cakeDuties(deps: CakeDutyDeps, landing: LandingContext, vi
       const limit = cake.content.deadlineAt + BigInt(QUESTION_CONSTANTS.CAKE_RESOLVE_LIMIT_SECS);
       if (now > limit - BACKSTOP_WARN_SECS)
         alert("cake_backstop_near", cakeAt, { campaign, backstopAt: Number(limit) });
-      if (deps.backstopOnly ? now > limit : cakeDecidable(cake, now, epoch)) {
+      if (deps.backstopOnly ? now > limit : cakeDecidable(cake, now, epoch, pot)) {
         await resolve(deps, landing, { campaign, cakeAt, pot }, { nowMs, report, alert });
         continue;
       }
       if (deps.backstopOnly) continue;
-      const missing = missingRecords(cake, now, epoch);
+      const missing = missingRecords(cake, now, epoch, pot);
       const task: CakeTask = { deps, landing, view, campaign, cakeAt, cake, missing, nowMs, report, alert };
       warnPools(task);
       const due = missing.filter((m) => isPriceSource(m.source) && m.window === "due" && now >= m.at! + SETTLE_SECS);

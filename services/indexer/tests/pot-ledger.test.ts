@@ -4,10 +4,8 @@
  *          "Net", the pot's address) read by the ledger's `accrualOf` and `balanceOf` as a balance of US$1 a Crumb on the
  *          net loss, SOL and USDC alike; a join the program did not price is held with a reason that says what the ledger
  *          lacks and credits nothing; a wallet that made money earns none; the wallet's own read finds no gap in a pot
- *          that is whole and one in a pot with a hole. What the ledger still lacks, said here: its Crumbs snapshot (the
- *          team's cutoff export, ledger/src/crumbs/snapshot.ts) takes a row only with a `CampaignFinalized` block time, which
- *          a pot has not (`PotFinalized`, under the pot's address): the pot's rows are in the balance and not yet in that
- *          export (nothing is credited wrongly; the three-line fix is in the session log). Fails at 295de9d2 on the held reason.
+ *          that is whole and one in a pot with a hole. The team's cutoff snapshot counts a pot's row from its `PotFinalized` block time
+ *          (ledger/src/crumbs/accrual.ts, Sprint 50's fix round). Fails at 295de9d2 on the held reason.
  * Version: 0.1.0
  * Sprint:  50 (lane qs: the fix round)
  */
@@ -15,7 +13,8 @@ import { describe, expect, test } from "bun:test";
 import { PotSettleMode } from "@brot/sdk/read";
 
 import { accrualOf, balanceOf } from "../../ledger/src/crumbs/accrual";
-import { PRICES } from "../../ledger/src/domains";
+import { crumbsSnapshot } from "../../ledger/src/crumbs/snapshot";
+import { CRUMBS, PRICES } from "../../ledger/src/domains";
 import { paramsFromConfig } from "../../ledger/src/prices/valuation";
 import { walletAsOf } from "../../ledger/src/statements/facts";
 import { openDomain } from "../../ledger/src/store";
@@ -58,6 +57,19 @@ describe("a pot's Crumbs rows in the ledger", () => {
     expect(() => walletAsOf(indexer, B)).toThrow("names no cluster");
     const holed = await indexed(pot(PotSettleMode.Split).filter((_, i) => i !== 3));
     expect(() => walletAsOf(holed, B)).toThrow("has a gap");
+  });
+
+  test("a pot's row carries its PotFinalized time, so the team's cutoff snapshot counts it (and not before it)", async () => {
+    const indexer = await indexed(pot(PotSettleMode.Split));
+    const [row] = accrualOf(indexer, prices(), PARAMS, B);
+    expect(row!.finalizedAt).toBe(1_800_000_016); // the fake chain's block time of its slot: 1,800,000,000 + 16
+    const snap = (at: number) =>
+      crumbsSnapshot({
+        ...{ indexer, prices: prices(), params: PARAMS, crumbs: openDomain(":memory:", CRUMBS), at },
+        asOf: { slot: 100n, chainTime: 1_800_000_500, genesis: "g" },
+      }).wallets;
+    expect(snap(1_800_000_100)).toEqual([{ wallet: B, earned: "150", redeemed: "0", balance: "150", pending: 0 }]);
+    expect(snap(1_800_000_016)).toEqual([]); // before it was final: not counted
   });
 
   test("a NobodyRight pot earns Crumbs on the net loss (Ronaldo, 2026-11-25), a OneSided one and a refund none", async () => {

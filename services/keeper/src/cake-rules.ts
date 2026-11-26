@@ -59,7 +59,7 @@ export function marks(cake: Pick<Cake, "reserved">): { stale: number; exponentCh
 const has = (mask: number, b: number) => Math.floor(mask / b) % 2 === 1;
 
 /** Every record the Cake still lacks, in subject order, each baseline before its measure. */
-export function missingRecords(cake: Cake, now: bigint, epoch: bigint): Missing[] {
+export function missingRecords(cake: Cake, now: bigint, epoch: bigint, pot = false): Missing[] {
   const out: Missing[] = [];
   const count = Math.min(cake.subjectCount, cake.subjects.length);
   for (let i = 0; i < count; i++) {
@@ -68,8 +68,10 @@ export function missingRecords(cake: Cake, now: bigint, epoch: bigint): Missing[
       if (has(cake.recorded, bit(i, what))) continue;
       // F5 on a price is a level: no baseline is recorded (the program refuses one), only the measure at the deadline.
       const level = isPriceSource(subject.source) && cake.format === Format.Ranges;
-      if (what === BASELINE && (level || isStampSource(subject.source))) continue;
-      if (isStampSource(subject.source)) {
+      // A stamp is a pot's: a kind 19 Cake's `cake_record` what 2 is `InstructionNotBuilt`, so a curve there stays never due.
+      const stamp = pot && isStampSource(subject.source);
+      if (what === BASELINE && (level || stamp)) continue;
+      if (stamp) {
         // A stamp is the curve's own `finish_curve_timestamp`, at or before the deadline, posted inside the price grace after
         // it (instructions/interface.rs, 60); a curve that never graduated has none, and the Cake is decided once the grace ends.
         const at = cake.content.deadlineAt;
@@ -114,12 +116,12 @@ export function missingRecords(cake: Cake, now: bigint, epoch: bigint): Missing[
  * Whether `cake_resolve` would decide now (`judge` is not `NotYet`): the 30-day backstop, a stale or changed-exponent
  * mark, a missing record whose window has passed, or every record made. A Cake that is not `Open` is decided already.
  */
-export function cakeDecidable(cake: Cake, now: bigint, epoch: bigint): boolean {
+export function cakeDecidable(cake: Cake, now: bigint, epoch: bigint, pot = false): boolean {
   if (cake.state !== CakeState.Open) return false;
   if (now > cake.content.deadlineAt + BigInt(QUESTION_CONSTANTS.CAKE_RESOLVE_LIMIT_SECS)) return true;
   const m = marks(cake);
   if (m.stale !== 0 || m.exponentChanged !== 0) return true;
-  const missing = missingRecords(cake, now, epoch);
+  const missing = missingRecords(cake, now, epoch, pot);
   return missing.length === 0 || missing.some((r) => r.window === "lapsed");
 }
 

@@ -14,7 +14,7 @@ import type { Address } from "@solana/kit";
 import { CakeState, ContestStage, Origin, PotSettleMode, QUESTION_CONSTANTS, Status, VoidReason } from "@brot/sdk/read";
 
 import type { PotAt, PotEntryAt } from "../src/pot-chain";
-import { JOINS_PER_TALLY, planPot, potStepKey, tallyOpen } from "../src/pot-plan";
+import { JOINS_PER_TALLY, needsPotEntries, planPot, potStepKey, tallyOpen } from "../src/pot-plan";
 
 const at32 = (c: string) => c.repeat(32) as Address;
 const [POT, CAKE, CREATOR, PAYER, QUESTION] = ["P", "C", "R", "Y", "Q"].map(at32) as [
@@ -76,6 +76,23 @@ describe("a pot in review", () => {
     expect(planPot(pot({ joinCount: 47, joinsTallied: 2 }, null), entries, chain())).toEqual([]);
   });
 
+  test("no page is tallied while the review window runs (the program answers PotNotFinal): only once the question is final", () => {
+    const entries = [entry(A, 1, 3, 0)];
+    const running = pot({ joinsTallied: 0, joinCount: 3, reviewEndsAt: NOW + 3_600n });
+    expect(planPot(running, entries, chain())).toEqual([]);
+    expect(needsPotEntries(running, chain())).toBe(false); // and its entries are not even listed
+    expect(
+      kinds(
+        planPot(
+          pot({ joinsTallied: 0, joinCount: 3, reviewEndsAt: NOW + 3_600n, finalAt: NOW - 1n }),
+          entries,
+          chain(),
+        ),
+      ),
+    ).toEqual(["tally"]);
+    expect(kinds(planPot(pot({ joinsTallied: 0, joinCount: 3 }), entries, chain()))).toEqual(["tally"]); // window over
+  });
+
   test("a partly tallied entry resumes at its cursor", () => {
     const steps = planPot(pot({ joinCount: 30, joinsTallied: 12 }), [entry(A, 1, 30, 12)], chain());
     expect(steps).toMatchObject([{ kind: "tally", from: 12, to: 30 }]);
@@ -95,7 +112,7 @@ describe("a pot in review", () => {
 
   test("a void reads no weight: it is finalized with joins untallied, and its joins are not tallied first", () => {
     const void_ = pot({ joinsTallied: 0, voidReason: VoidReason.MissedWindow }, CakeState.Void);
-    expect(tallyOpen(void_)).toBe(false);
+    expect(tallyOpen(void_, chain())).toBe(false);
     expect(kinds(planPot(void_, [entry(A, 1, 3, 0)], chain()))).toEqual(["finalize"]);
   });
 

@@ -65,14 +65,15 @@ const resolved = (at: PotAt) => at.cake !== null && at.cake.state !== CakeState.
  * weights (a void reads none, `needs_tally`), or finalized as a `Refund`, whose joins close for their rent alone and
  * whose entries settle only once tallied (`NotTallied`).
  */
-export const tallyOpen = (at: PotAt): boolean =>
+export const tallyOpen = (at: PotAt, chain: ChainTime): boolean =>
   at.pot.joinsTallied < at.pot.joinCount &&
-  ((inReview(at.pot) && resolved(at) && at.pot.voidReason === VoidReason.None) ||
+  // The program refuses a page with `PotNotFinal` for the whole review window: the keeper tallies once the question is final.
+  ((inReview(at.pot) && resolved(at) && at.pot.voidReason === VoidReason.None && finalMoment(at, chain) !== null) ||
     (at.pot.status === Status.Settling && at.pot.settleMode === PotSettleMode.Refund));
 
 /** The entries the plan needs listed: joins to tally, or entries left to settle. */
-export const needsPotEntries = (at: PotAt): boolean =>
-  tallyOpen(at) || (inSettlement(at.pot) && at.pot.entriesSettled < at.pot.entryCount);
+export const needsPotEntries = (at: PotAt, chain: ChainTime): boolean =>
+  tallyOpen(at, chain) || (inSettlement(at.pot) && at.pot.entriesSettled < at.pot.entryCount);
 
 function tallies(pot: Address, entries: readonly PotEntryAt[]): PotStep[] {
   const steps: PotStep[] = [];
@@ -104,7 +105,7 @@ export function planPot(at: PotAt, entries: readonly PotEntryAt[] | null, chain:
   const [p, pot, now] = [at.pot, at.address, chain.unixTimestamp];
   if (p.status === Status.Open) return []; // the Cake duties' (records, resolution); a cancelled pot is already Settled
   if (inReview(p)) {
-    if (tallyOpen(at)) {
+    if (tallyOpen(at, chain)) {
       const backstop = finalMoment(at, chain);
       const late = backstop !== null && now >= backstop + BigInt(QUESTION_CONSTANTS.POT_FINALIZE_LIMIT_SECS);
       return late ? [{ kind: "finalize", pot }] : entries ? tallies(pot, entries) : [];
@@ -114,7 +115,7 @@ export function planPot(at: PotAt, entries: readonly PotEntryAt[] | null, chain:
     return tallied && resolved(at) && finalMoment(at, chain) !== null ? [{ kind: "finalize", pot }] : [];
   }
   const steps: PotStep[] = [];
-  if (tallyOpen(at)) steps.push(...(entries ? tallies(pot, entries) : []));
+  if (tallyOpen(at, chain)) steps.push(...(entries ? tallies(pot, entries) : []));
   for (const { entry } of entries ?? [])
     if (entry.joinsTallied === entry.joinCount)
       steps.push({ kind: "settleEntry", pot, baker: entry.baker, answer: entry.answer });

@@ -20,7 +20,7 @@ const five = Array.from({ length: 5 }, () => SubjectSource.DbcGraduation);
 describe("a curve's stamp in the keeper's rules", () => {
   test("a measure only, due from the deadline to the end of the price grace, lapsed after", () => {
     const c = cake({ sources: five });
-    const rows = (now: bigint) => missingRecords(c, now, 0n).map((m) => [m.subject, m.what, m.window]);
+    const rows = (now: bigint) => missingRecords(c, now, 0n, true).map((m) => [m.subject, m.what, m.window]);
     expect(rows(D - 1n)).toEqual([0, 1, 2, 3, 4].map((i) => [i, 1, "later"]));
     expect(rows(D)).toEqual([0, 1, 2, 3, 4].map((i) => [i, 1, "due"]));
     expect(rows(D + BigInt(G) + 1n).map((r) => r[2])).toEqual(Array(5).fill("lapsed"));
@@ -28,9 +28,17 @@ describe("a curve's stamp in the keeper's rules", () => {
 
   test("the Cake is decided once every stamp is made or the grace is over, never earlier", () => {
     const stamps = (n: number) => Array.from({ length: n }, (_, i) => bit(i, 1)).reduce((a, b) => a | b, 0);
-    expect(cakeDecidable(cake({ sources: five, recorded: stamps(2) }), D + 10n, 0n)).toBe(false);
-    expect(cakeDecidable(cake({ sources: five, recorded: stamps(5) }), D + 10n, 0n)).toBe(true);
-    expect(cakeDecidable(cake({ sources: five, recorded: stamps(2) }), D + BigInt(G) + 1n, 0n)).toBe(true);
+    expect(cakeDecidable(cake({ sources: five, recorded: stamps(2) }), D + 10n, 0n, true)).toBe(false);
+    expect(cakeDecidable(cake({ sources: five, recorded: stamps(5) }), D + 10n, 0n, true)).toBe(true);
+    expect(cakeDecidable(cake({ sources: five, recorded: stamps(2) }), D + BigInt(G) + 1n, 0n, true)).toBe(true);
+  });
+});
+
+describe("a kind 19 Cake never stamps", () => {
+  test("a curve in a kind 19 Cake stays never due: the program refuses what 2 there", () => {
+    const c = cake({ sources: five });
+    expect(missingRecords(c, D, 0n).every((m) => m.window === "later")).toBe(true);
+    expect(cakeDecidable(c, D + BigInt(G) + 1n, 0n)).toBe(false);
   });
 });
 
