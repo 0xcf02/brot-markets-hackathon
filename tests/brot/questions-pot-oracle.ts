@@ -47,8 +47,8 @@ const subjectsOf = (a: PotAsk) =>
   (a.curves
     ? a.curves.map(() => ({ source: Source.DbcGraduation }))
     : a.clock
-    ? [{ source: Source.Clock }]
-    : (a.feeds ?? CHOICE).map((f) => ({ source: Source.PythPrice, feed_index: FEEDS[f].index })));
+      ? [{ source: Source.Clock }]
+      : (a.feeds ?? CHOICE).map((f) => ({ source: Source.PythPrice, feed_index: FEEDS[f].index })));
 
 /** `PotQuestion` (206 bytes) of `a`. */
 export function questionOf(a: PotAsk) {
@@ -114,10 +114,10 @@ export function potHashOf(a: PotAsk, at: bigint): Uint8Array {
       curves && feed
         ? encode(CAKE_SUBJECT, { source: Source.DbcGraduation, account: feed as never, feed_id: new Uint8Array(32) })
         : a.clock && feed
-        ? encode(CAKE_SUBJECT, { source: Source.Clock, account: ZERO, feed_id: new Uint8Array(32) })
-        : feed
-          ? encode(CAKE_SUBJECT, { source: Source.PythPrice, account: ZERO, feed_id: feedBytes(FEEDS[feed].id) })
-          : new Uint8Array(68);
+          ? encode(CAKE_SUBJECT, { source: Source.Clock, account: ZERO, feed_id: new Uint8Array(32) })
+          : feed
+            ? encode(CAKE_SUBJECT, { source: Source.PythPrice, account: ZERO, feed_id: feedBytes(FEEDS[feed].id) })
+            : new Uint8Array(68);
     hash.update(stored);
   }
   return new Uint8Array(hash.digest());

@@ -36,7 +36,9 @@ describe("pot vectors", () => {
           throw new Error(`row ${line.slice(0, 80)}: ${(error as Error).message}`);
         }
       }
-      console.log(`pot vectors ${usdc ? "USDC" : "SOL"}: ${replayed} of ${rows.length} rows through the binary ${JSON.stringify(seen)}`);
+      console.log(
+        `pot vectors ${usdc ? "USDC" : "SOL"}: ${replayed} of ${rows.length} rows through the binary ${JSON.stringify(seen)}`,
+      );
       expect(replayed > 100).toBe(true);
     }, 1_800_000);
   }

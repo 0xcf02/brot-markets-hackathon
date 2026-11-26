@@ -148,12 +148,16 @@ export function expected(p: Played) {
   if (!p.house) pay(p.creator, snap.share);
   const kept = snap.brotKeeps + turbo.fee + houseShare + (snap.mode === PotSettleMode.OneSided ? oneSidedFees : 0n);
   const booked =
-    sum(p.joins.map((j) => j.amount + j.turbo)) +
-    p.prize +
-    p.openingFee +
-    sum(p.places.map((x) => x.pot + x.brot));
+    sum(p.joins.map((j) => j.amount + j.turbo)) + p.prize + p.openingFee + sum(p.places.map((x) => x.pot + x.brot));
   const paid = sum([...wallets.values()]);
   // The fee vault ends with what is left: at least what Brot keeps and the voucher principal and its prize parts, and the
   // floors' dust beyond that, which the books bound by a unit or two an entry.
-  return { wallets, booked, floor: kept + toFee + brotKept, rest: booked - paid, entries: entries.size, mode: snap.mode };
+  return {
+    wallets,
+    booked,
+    floor: kept + toFee + brotKept,
+    rest: booked - paid,
+    entries: entries.size,
+    mode: snap.mode,
+  };
 }

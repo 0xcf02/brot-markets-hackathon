@@ -46,7 +46,7 @@ import {
 } from "./questions-pot-settle-kit";
 import { stream } from "./questions-pot-walk-stream";
 import { expected, type Join, type Played } from "./questions-pot-walk-oracle";
-import { balance, expectOk, fundedWallet, now, rentFor, send, setTime } from "./setup";
+import { accountData, balance, expectOk, fundedWallet, now, rentFor, send, setTime } from "./setup";
 import { ataOf, feeVaultTokenPda, setTokenAccount, tokenBalance } from "./usdc-kit";
 import { USD, usdcBaker } from "./usdc-support";
 import { load } from "./vouchers";
@@ -79,7 +79,8 @@ async function walk(seed: number, usdc: boolean): Promise<Walked> {
   };
   // An opener's account takes what it pays and what comes back to it (a USDC credit or house opener may hold none yet).
   const openerAta = usdc ? await ataOf(opener.address, w.mint) : null;
-  if (openerAta && !w.client.svm.getAccount(openerAta).exists) setTokenAccount(w.client, openerAta, w.mint, opener.address, 1_000n * USD);
+  if (openerAta && !w.client.svm.getAccount(openerAta).exists)
+    setTokenAccount(w.client, openerAta, w.mint, opener.address, 1_000n * USD);
   const holders = sponsors.filter(() => r.pick(2));
   for (const s of holders) await run("prize", await potAddPrizeIx(w, s, at, 500n));
   const ownPrize = r.pick(3) === 0;
@@ -109,7 +110,14 @@ async function walk(seed: number, usdc: boolean): Promise<Walked> {
     if (voucherWallet && r.pick(2)) {
       const answer = r.pick(3);
       expectOk(await load(w, w.voucherAuthority, voucherWallet.address, 2n * unit));
-      played.push({ baker: voucherWallet.address, answer, amount: 2n * unit, turbo: 0n, voucher: true, at: now(w.client) });
+      played.push({
+        baker: voucherWallet.address,
+        answer,
+        amount: 2n * unit,
+        turbo: 0n,
+        voucher: true,
+        at: now(w.client),
+      });
       await run("voucher join", await potVoucherJoinIx(w, voucherWallet, at, answer, w.voucherAuthority.address));
       keys.push(voucherWallet.address);
     }
@@ -118,7 +126,17 @@ async function walk(seed: number, usdc: boolean): Promise<Walked> {
     if (r.pick(5) === 0) pct[1] = pct[0]!;
     const stale = r.pick(10) === 0;
     const unreadable = baseline !== FROM;
-    expectOk((await recordAll(w, at, 1, FROM.map((v, i) => (v * pct[i]!) / 100n), stale ? 61n : undefined)).sent);
+    expectOk(
+      (
+        await recordAll(
+          w,
+          at,
+          1,
+          FROM.map((v, i) => (v * pct[i]!) / 100n),
+          stale ? 61n : undefined,
+        )
+      ).sent,
+    );
     await run("resolve", cakeResolveIx(at.cake, at.pot));
     // "Rises most" is the highest change, "falls most" the lowest (section 6.4); every answer tied at the best wins.
     const best = pct.reduce((m, p) => (orderDesc ? (p < m ? p : m) : p > m ? p : m), orderDesc ? 1_000n : 0n);
@@ -173,13 +191,22 @@ async function walk(seed: number, usdc: boolean): Promise<Walked> {
   };
   const payees = [...new Set<Address>([...keys, ...holders.map((s) => s.address), creator, payer])];
   const hold = async (a: Address) => (usdc ? tokenBalance(w, await ataOf(a, w.mint)) : balance(w, a));
-  const feeHolds = async () => (usdc ? tokenBalance(w, await feeVaultTokenPda(w.mint)) : balance(w, await P.feeVaultPda()));
+  const feeHolds = async () =>
+    usdc ? tokenBalance(w, await feeVaultTokenPda(w.mint)) : balance(w, await P.feeVaultPda());
   const before = new Map<Address, bigint>();
   for (const a of payees) before.set(a, await hold(a));
   const feeBefore = await feeHolds();
 
   const role = (a: Address) =>
-    a === creator ? "creator" : a === payer ? "payer" : holders.some((s) => s.address === a) ? "sponsor" : a === voucherWallet?.address ? "voucher" : "baker";
+    a === creator
+      ? "creator"
+      : a === payer
+        ? "payer"
+        : holders.some((s) => s.address === a)
+          ? "sponsor"
+          : a === voucherWallet?.address
+            ? "voucher"
+            : "baker";
   const rents = new Map<Address, bigint>();
   const rests = (): Step[] => {
     const now0 = readPot(w, at.pot);
@@ -194,7 +221,7 @@ async function walk(seed: number, usdc: boolean): Promise<Walked> {
     for (const [label, build] of r.shuffle(queue)) await run(label, await build());
   } else {
     const entries = await entriesOf(w, at, keys);
-    const joinLen = entries.length ? w.client.svm.getAccount(await P.potJoinPda(entries[0]!.entry, 0)).data.length : 0;
+    const joinLen = entries.length ? accountData(w, await P.potJoinPda(entries[0]!.entry, 0)).length : 0;
     for (const e of entries) {
       const n = BigInt(readPotEntry(w, e.entry).join_count);
       rents.set(e.baker, (rents.get(e.baker) ?? 0n) + BigInt(rentFor(w, 192)) + BigInt(rentFor(w, joinLen)) * n);
@@ -203,7 +230,7 @@ async function walk(seed: number, usdc: boolean): Promise<Walked> {
     const queues = entries.map((e) => {
       const count = Number(readPotEntry(w, e.entry).join_count);
       const pages: Step[] = [];
-      for (let from = 0; from < count; ) {
+      for (let from = 0; from < count;) {
         const [start, page] = [from, Math.min(1 + r.pick(3), count - from)];
         pages.push(["pot_tally", () => potTallyIx(at, e.entry, e.baker, start, page)]);
         from += page;

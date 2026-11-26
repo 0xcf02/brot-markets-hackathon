@@ -76,7 +76,9 @@ export type PotTaken = { snap: PotSnap; turbo: TurboSnapshot; sums: PotSums; rea
 
 /** The snapshot of `p` on the Cake's `winners`, or of a void; `backstop` is the 30-day `MissedWindow` (`take`). */
 export function potTake(p: Pot, winners: number, backstop: boolean): PotTaken {
-  const books = booksOf(p);
+  // The backstop reads all eight columns whatever `answer_count` says (a guess pot books in column 0; every column past the answers
+  // is zero in any other pot): `all_columns`.
+  const books = backstop ? booksOf({ books: p.books, answerCount: 8 }) : booksOf(p);
   // The 30-day backstop refunds whatever the pot booked (I27), so it comes before the refusal of a pot this build does not decide.
   if (books.length === 0 && !backstop) return refuse("InstructionNotBuilt");
   const held = potHeld(p, books);

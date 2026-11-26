@@ -11,14 +11,7 @@ import { data, eventSlots, ix, ro, rw, withSlot } from "./instructions";
 import * as P from "./program";
 import { cakeResolveIx } from "./questions-cake-flow";
 import { joinPot, potConfirmIx, recordAll } from "./questions-pot-flow";
-import {
-  ask,
-  E8,
-  openPot,
-  potWorld,
-  readPot,
-  readPotEntry,
-} from "./questions-pot-kit";
+import { ask, E8, openPot, potWorld, readPot, readPotEntry } from "./questions-pot-kit";
 import { ready } from "./questions-pot-ready";
 import {
   collectFeeIx,
@@ -32,23 +25,8 @@ import {
   sponsorPrizeIx,
 } from "./questions-pot-settle-kit";
 import { booksEqualVaultAfter } from "./questions-pot-settle-oracle";
-import {
-  balance,
-  expectError,
-  expectOk,
-  fundedWallet,
-  rentFor,
-  send,
-  setTime,
-} from "./setup";
-import {
-  ataOf,
-  closeTokenAccount,
-  feeVaultTokenPda,
-  setTokenAccount,
-  tokenBalance,
-  TOKEN_RENT,
-} from "./usdc-kit";
+import { accountData, balance, expectError, expectOk, fundedWallet, rentFor, send, setTime } from "./setup";
+import { ataOf, closeTokenAccount, feeVaultTokenPda, setTokenAccount, tokenBalance, TOKEN_RENT } from "./usdc-kit";
 
 const FROM = [60_000n * E8, 100n * E8, 3_000n * E8];
 const TO = [(FROM[0]! * 98n) / 100n, (FROM[1]! * 110n) / 100n, (FROM[2]! * 98n) / 100n];
@@ -126,9 +104,9 @@ describe("red team: griefing", () => {
     expect(booksEqualVaultAfter(w, at)).toBe(true);
     // The share is not paid twice: the share is settled, so a second call finds nothing due.
     // PayoutReserved is idempotent (addendum 14): the repeated call records and emits nothing, the Pot's bytes are the same.
-    const bytes = Buffer.from(w.client.svm.getAccount(at.pot).data).toString("hex");
+    const bytes = Buffer.from(accountData(w, at.pot)).toString("hex");
     expectError(await send(w, [await shareIx(w, at, pot.creator)]), "AlreadySettled");
-    expect(Buffer.from(w.client.svm.getAccount(at.pot).data).toString("hex")).toBe(bytes);
+    expect(Buffer.from(accountData(w, at.pot)).toString("hex")).toBe(bytes);
     // The close pays it with the rents to the creator, who is the payer, and every lamport has a payee.
     const wallets = [pot.creator, ...bakers.map((b) => b.address)];
     const accounts = [at.pot, at.cake, at.question, at.vault, await P.feeVaultPda()];
@@ -269,12 +247,7 @@ describe("red team: accounting under hostile input", () => {
     setTime(b.w.client, finalB + 2_592_000n);
     expectOk(await send(b.w, [await potFinalizeIx(b.at)]));
     const pot = readPot(b.w, b.at.pot);
-    expect([pot.settle_mode, pot.backstop, pot.void_reason, pot.winners]).toEqual([
-      3,
-      1,
-      P.VoidReason.MissedWindow,
-      0,
-    ]);
+    expect([pot.settle_mode, pot.backstop, pot.void_reason, pot.winners]).toEqual([3, 1, P.VoidReason.MissedWindow, 0]);
     // The fully tallied winner is refunded like everyone else.
     for (const e of b.entries) {
       const sent = expectOk(await send(b.w, [await settleEntryIx(b.w, b.at, e.baker, e.answer)]));

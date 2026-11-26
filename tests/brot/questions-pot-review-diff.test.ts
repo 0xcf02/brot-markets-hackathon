@@ -18,14 +18,7 @@ import {
   potVoucherJoinIx,
   recordAll,
 } from "./questions-pot-flow";
-import {
-  ask,
-  E8,
-  openPot,
-  potWorld,
-  readPot,
-  readPotEntry,
-} from "./questions-pot-kit";
+import { ask, E8, openPot, potWorld, readPot, readPotEntry } from "./questions-pot-kit";
 import {
   entriesOf,
   gone,
@@ -38,14 +31,7 @@ import {
   stepBooks,
   type Run,
 } from "./questions-pot-settle-kit";
-import {
-  balance,
-  expectOk,
-  fundedWallet,
-  now,
-  send,
-  setTime,
-} from "./setup";
+import { balance, expectOk, fundedWallet, now, send, setTime } from "./setup";
 import { load } from "./vouchers";
 
 const FROM = [60_000n * E8, 100n * E8, 3_000n * E8];
@@ -53,7 +39,10 @@ const measures = (win: number) => FROM.map((v, i) => (i === win ? (v * 110n) / 1
 const ev = (log: Run[], label: string, name: string) =>
   log.filter((l) => l.label === label).flatMap((l) => l.sent.events.filter((e) => e.name === name).map((e) => e.data));
 const show = (label: string, value: unknown) =>
-  console.log(label, JSON.stringify(value, (_, v) => (typeof v === "bigint" ? `${v}` : v)));
+  console.log(
+    label,
+    JSON.stringify(value, (_, v) => (typeof v === "bigint" ? `${v}` : v)),
+  );
 
 describe("diff audit proofs", () => {
   test("P1 a house pot that splits: the share leaves with the fee, never to the opener, and the pot closes", async () => {
