@@ -49,7 +49,7 @@ export type ClosedPotModel = {
 };
 
 /** The question's sentence from the route's names: the live page's own templates, a route that names too little gives the kind. */
-export function closedQuestion(p: PotAnswer, names: readonly string[]): string {
+export function closedQuestion(p: Pick<PotAnswer, "names">, names: readonly string[]): string {
   const n = p.names;
   if (!n) return POT_COPY.kindOf(undefined);
   const date = formatUtc(BigInt(n.deadline_at));

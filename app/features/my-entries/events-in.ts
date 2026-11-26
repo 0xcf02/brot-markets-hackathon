@@ -33,9 +33,25 @@ async function read(rpc: SolanaRpc, signature: string): Promise<RpcTransaction |
   }
 }
 
+/** The events of the landed transactions one client already read: a landed transaction does not change (Sprint 51). */
+const KNOWN = new WeakMap<SolanaRpc, Map<string, DecodedEvent[]>>();
+const KNOWN_MAX = 200;
+
+/**
+ * A landed transaction's events, `null` when it cannot be read back. A client remembers what it read, so the campaigns'
+ * look and the pots' look of the win notification (../victory) read each transaction of the wallet's newest page once.
+ */
 export async function eventsIn(rpc: SolanaRpc, signature: string): Promise<DecodedEvent[] | null> {
+  const known = KNOWN.get(rpc) ?? new Map<string, DecodedEvent[]>();
+  KNOWN.set(rpc, known);
+  const hit = known.get(signature);
+  if (hit) return hit;
   const tx = await read(rpc, signature);
-  return tx ? decodeTransactionEvents(tx) : null;
+  if (!tx) return null;
+  const events = decodeTransactionEvents(tx);
+  if (known.size >= KNOWN_MAX) known.delete(known.keys().next().value as string);
+  known.set(signature, events);
+  return events;
 }
 
 /**

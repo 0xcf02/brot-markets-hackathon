@@ -7,8 +7,10 @@
  *          shares the campaign page's flag (seen.ts), so each win is announced once per campaign and wallet. Its reads
  *          wait out the relay's rate limit (patient-rpc.ts), and a look cut short is tried again within minutes: in the
  *          founder's test of 2026-11-16 the relay refused reads while the page loaded, and no notification came.
- * Version: 0.2.0 (patient reads and a soon retry; 0.1.0, the first notification)
- * Sprint:  outside the roadmap (the Victory Screen, Brioche card #100)
+ *          Since Sprint 51 a pot's win is announced the same way (./pot-wins.ts), only while a pot format is on and only for a
+ *          pot that is no house demonstration.
+ * Version: 0.3.0 (Sprint 51: a pot's win; 0.2.0, patient reads and a soon retry; 0.1.0, the first notification)
+ * Sprint:  outside the roadmap (the Victory Screen, Brioche card #100); 51
  */
 "use client";
 
@@ -23,7 +25,11 @@ import { patientRpc } from "@/features/my-entries/patient-rpc";
 import { ART } from "./card-draw";
 import { closedQuestionOf } from "./closed-question";
 import { WIN } from "./copy";
+import { potItemShown, potSurfaceOpen } from "@/features/pot/gate";
+import { loadConfig } from "@/features/pot/load";
+import type { GlobalConfig } from "@brot/sdk/read";
 import { closedLookup, findWins, type FoundWin } from "./find-wins";
+import { findPotWins, paidPots, potLookup, potToastOf, type PotWin } from "./pot-wins";
 import { multipleOf, netOf } from "./model";
 import { amountOf, closedWinCampaignOf } from "./present";
 import { markSeen, seeHere, shouldRaise } from "./seen";
@@ -67,16 +73,40 @@ export function WinWatch() {
       tries += 1;
       soon = window.setTimeout(() => void look(), SOON_MS);
     };
+    // Sprint 51: a pot's win, announced in the same words. Nothing of a pot is read while no pot format is on: the config
+    // is read once per connection, and only then, and a pot the page would not show the wallet is never announced.
+    let config: GlobalConfig | null | undefined;
+    const raisePot = (win: PotWin) => {
+      if (!shouldRaise(win.pot, wallet)) return;
+      const said = potToastOf(win);
+      toast({
+        kind: "success",
+        sticky: true,
+        image: asset(ART[win.usdc ? "USDC" : "SOL"]),
+        title: said.title,
+        description: said.description,
+        action: { label: WIN.see, onClick: () => router.push(said.page) },
+        onDismiss: () => markSeen(win.pot, wallet),
+      });
+    };
+    const potLook = async (): Promise<boolean> => {
+      config ??= await loadConfig(reader).catch(() => null);
+      if (!potSurfaceOpen(config)) return true;
+      const read = await paidPots(reader, wallet);
+      const got = await findPotWins(read, wallet, potLookup, (p) => potItemShown(config, p.names, wallet));
+      if (live) got.wins.forEach(raisePot);
+      return got.complete;
+    };
     const look = (): Promise<void> =>
-      findWins(reader, wallet, closedLookup()).then(
-        ({ wins, complete }) => {
+      findWins(reader, wallet, closedLookup())
+        .then(async ({ wins, complete }) => {
           if (!live) return;
           wins.forEach(raise);
-          if (complete) tries = 0;
+          const whole = (await potLook().catch(() => false)) && complete;
+          if (whole) tries = 0;
           else again();
-        },
-        () => again(),
-      );
+        })
+        .catch(() => again());
     void look();
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") void look();
