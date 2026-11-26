@@ -49,12 +49,9 @@ const inReview = (p: PotAt["pot"]) => p.status === Status.InReview || p.status =
 
 /** The moment the question became final: an act's `final_at`, the window's end, or the contest's lapse; null while open. */
 export function finalMoment(at: PotAt, chain: ChainTime): bigint | null {
-  const p = at.pot;
-  if (!inReview(p)) return null;
-  if (p.finalAt !== 0n) return p.finalAt;
-  const view = potPublicState(p, chain);
-  if (p.status === Status.InReview) return view.windowEnded ? p.reviewEndsAt : null;
-  return view.contestLapsed ? view.contestLapsesAt : null;
+  if (!inReview(at.pot)) return null;
+  // The SDK's view holds it: an act's `final_at`, else the window's end or the contest's lapse once chain time reached it.
+  return potPublicState(at.pot, chain).finalSince;
 }
 
 /** The Cake is resolved (or void): what `pot_tally` and, before the backstop, `pot_finalize` ask (`CakeNotReady`). */
