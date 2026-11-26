@@ -81,7 +81,9 @@ describe("the older CakeRecorded (447 bytes)", () => {
       const read = readEvents(t, "devnet");
       expect([read.events.map((e) => e.name), read.unknown, read.undecodable]).toEqual([["CakeRecorded"], [], []]);
     }
-    expect((readEvents(older(tx), "devnet").events[0]!.data as { bookClosesAt: bigint | null }).bookClosesAt).toBeNull();
+    expect(
+      (readEvents(older(tx), "devnet").events[0]!.data as { bookClosesAt: bigint | null }).bookClosesAt,
+    ).toBeNull();
     const odd = readEvents(older(tx, 4), "devnet"); // 451 bytes: neither length
     expect([odd.events, odd.unknown.map((u) => [u.discriminator, u.length, u.why])]).toEqual([
       [],

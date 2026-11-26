@@ -37,7 +37,6 @@ import {
   type RpcTransaction,
 } from "@brot/sdk/read";
 
-
 /** The program's largest event data: the tag, the discriminator and `MAX_EVENT_LEN` (1,024) bytes of payload. */
 export const EVENT_BUFFER_LEN = 1_026;
 const MAX_BASE58 = Math.ceil((EVENT_BUFFER_LEN * 8) / Math.log2(58)) + 1;
