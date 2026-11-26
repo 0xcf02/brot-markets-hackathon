@@ -44,7 +44,7 @@ export function potCrumbs(pot: string, opening: number, f: Facts, demo: boolean 
     if (own.length === 0) continue;
     if (entries.some((e) => e.settled === null)) reason = "netted: waiting for its settlement (what it received)";
     else if (gross.missing > 0n)
-      reason = `netting needs the price of ${gross.missing} join(s) the program did not value`;
+      reason = `a pot's netting needs the price of ${gross.missing} join(s) the program did not value, and the ledger fills a missing price only from a campaign's entries (a pot has none): held, never valued at a guess`;
     else {
       const received = sum((e) => e.settled!.paid + e.settled!.turboPaid);
       const loss = netLoss({ ...gross, missing: 0 }, putIn, received);
