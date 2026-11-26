@@ -10,7 +10,16 @@ import { describe, test } from "bun:test";
 import * as P from "./program";
 import { cakeRecordIx, cakeResolveIx, minuteOf, proofsAt } from "./questions-cake-flow";
 import { FEEDS } from "./questions-cake-kit";
-import { clockAt, type Feed, installLive, openRaceOf, resolveAtClose, touch } from "./questions-new-kit";
+import {
+  clockAt,
+  type Feed,
+  installLive,
+  openRaceOf,
+  raceAsk,
+  resolveAtClose,
+  TARGET,
+  touch,
+} from "./questions-new-kit";
 import { potContestIx, potJoinIx, potRereadIx } from "./questions-pot-flow";
 import { ask, E8, FIXTURE, openPot, PotFormat, potOpenIx, potWorld, readPot } from "./questions-pot-kit";
 import { expectOk, fundedWallet, send, setTime } from "./setup";
@@ -67,4 +76,22 @@ export async function tenPrices(usdc: boolean) {
     values: [1n, 4n, 8n, 0n, 0n, 0n, 0n, 0n],
   });
   return { w, a };
+}
+
+/** `pot_open` of a race on `feeds` (paid path, absolute targets: one sponsored account read a subject at birth), `RUNS` worlds. */
+export async function raceOpenings(feeds: readonly Feed[], usdc: boolean) {
+  const cu: number[] = [];
+  let bytes = 0;
+  for (let i = 0; i < RUNS; i++) {
+    const w = await potWorld({ formats: (1 << 2) | (1 << PotFormat.Race) });
+    const live = await installLive(w, feeds);
+    const targets = feeds.map((f) => TARGET[f]);
+    const a = raceAsk(ask(w).deadlineAt, { feeds, targets, usdc });
+    const ix = await potOpenIx(w, a, "paid", { extra: live });
+    bytes = await size([ix], w.creator);
+    const sent = await send(w, [ix]);
+    if (!sent.ok) throw new Error(sent.error);
+    cu.push(Number(sent.computeUnits));
+  }
+  return { cu, bytes };
 }

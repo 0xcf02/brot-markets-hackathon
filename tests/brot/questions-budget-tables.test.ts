@@ -12,7 +12,7 @@
 import { describe, test } from "bun:test";
 
 import { cakeRecordIx, cakeResolveIx, minuteOf, proofsAt } from "./questions-cake-flow";
-import { ALL, ascending, joins, out, RUNS, span, tenPrices, tries } from "./questions-budget-kit";
+import { ALL, ascending, joins, out, raceOpenings, RUNS, span, tenPrices, tries } from "./questions-budget-kit";
 import { clockAt, type Feed, openRaceOf, resolveAtClose, touch } from "./questions-new-kit";
 import { potContestIx, potRereadIx } from "./questions-pot-flow";
 import { E8, FIXTURE, openPot, potOpenIx, readPot } from "./questions-pot-kit";
@@ -44,6 +44,24 @@ describe("budget tables", () => {
         900_000,
       );
     }
+  }
+
+  for (const usdc of [false, true]) {
+    run(
+      `race opening, 2, 3 and 4 subjects and the worst four, paid, ${usdc ? "USDC" : "SOL"}`,
+      async () => {
+        for (const [label, feeds] of [
+          ["2 subjects", ["BTC", "SOL"]],
+          ["3 subjects", ["BTC", "SOL", "ETH"]],
+          ["4 subjects", ["WBTC", "BTC", "SOL", "ETH"]],
+          ["worst four", ["USDT", "BTC", "SOL", "ETH"]],
+        ] as [string, Feed[]][]) {
+          const m = await raceOpenings(feeds, usdc);
+          out("race opening", label, usdc ? "USDC" : "SOL", `${span(m.cu)} CU`, `${m.bytes} bytes`);
+        }
+      },
+      900_000,
+    );
   }
 
   run(
