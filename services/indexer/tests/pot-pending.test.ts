@@ -44,6 +44,7 @@ describe("a pot's pending fee", () => {
     expect((await pendingOf(consistent())).pending).toBeNull(); // collected and closed
     expect(potMetrics(taken.store)!.books.pending).toEqual({
       ...{ fees: (FEE + OPENING_FEE).toString(), fees_usdc: "0", pots: 1, unknown: 0 },
+      demonstrations: { fees: "0", fees_usdc: "0", pots: 0 },
     });
   });
 
@@ -52,6 +53,12 @@ describe("a pot's pending fee", () => {
     const { pending, store } = await pendingOf(house);
     expect(pending).toBe((FEE + OPENING_FEE + SHARE).toString());
     expect(potMetrics(store)!.books.pending.pots).toBe(1);
+    // The demonstration's part is told apart, so a public figure can take it out (diff audit).
+    expect(potMetrics(store)!.books.pending.demonstrations).toEqual({
+      fees: (FEE + OPENING_FEE + SHARE).toString(),
+      fees_usdc: "0",
+      pots: 1,
+    });
     expect(potMetrics(store)!.openings.total).toBe(0); // the demonstration is in no metric but the books
   });
 
@@ -80,7 +87,10 @@ describe("a pot's pending fee", () => {
   test("an older file with no such column answers nothing pending, never a failure", async () => {
     const { store } = await pendingOf(consistent().slice(0, FINALIZED));
     store.db.run("ALTER TABLE pots DROP COLUMN pending_fee");
-    expect(potMetrics(store)!.books.pending).toEqual({ fees: "0", fees_usdc: "0", pots: 0, unknown: 0 });
+    expect(potMetrics(store)!.books.pending).toEqual({
+      ...{ fees: "0", fees_usdc: "0", pots: 0, unknown: 0 },
+      demonstrations: { fees: "0", fees_usdc: "0", pots: 0 },
+    });
     expect(((await get(store, `/api/v1/pots/${P.POT}`)) as { pot: string }).pot).toBe(P.POT);
   });
 });

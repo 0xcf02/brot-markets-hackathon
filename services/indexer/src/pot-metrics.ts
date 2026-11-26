@@ -31,7 +31,14 @@ export type PotMetrics = {
     fees_collected_usdc: string;
     demonstrations: number;
     /** Sprint 51: Brot's fee on finalized pots not yet collected, exact where the books say (SOL; USDC apart), and how many pots. */
-    pending: { fees: string; fees_usdc: string; pots: number; unknown: number };
+    pending: {
+      fees: string;
+      fees_usdc: string;
+      pots: number;
+      unknown: number;
+      /** The part of the above that is a house demonstration's (or maybe one): take it out for a public figure. */
+      demonstrations: { fees: string; fees_usdc: string; pots: number };
+    };
   };
 };
 
@@ -114,15 +121,22 @@ export function potMetrics(store: Store): PotMetrics | null {
 /** Brot's fee on finalized pots, the demonstrations' included: the exact amounts, SOL and USDC apart, and how many are unknown. */
 function pendingOf(rows: readonly Row[]): PotMetrics["books"]["pending"] {
   const waiting = rows.filter((r) => r.pending_fee !== null);
-  const known = (currency: (c: string) => boolean) =>
-    waiting
+  const known = (currency: (c: string) => boolean, of = waiting) =>
+    of
       .filter((r) => currency(r.currency) && r.pending_fee !== "unknown")
       .reduce((n, r) => n + BigInt(r.pending_fee!), 0n);
+  // The part of it that is a house demonstration's (`house_demo` null counts as "maybe"), so a reader can take it out (diff audit).
+  const demo = waiting.filter((r) => r.house_demo !== 0);
   return {
     fees: known((c) => c !== "Usdc").toString(),
     fees_usdc: known((c) => c === "Usdc").toString(),
     pots: waiting.length,
     unknown: waiting.filter((r) => r.pending_fee === "unknown").length,
+    demonstrations: {
+      fees: known((c) => c !== "Usdc", demo).toString(),
+      fees_usdc: known((c) => c === "Usdc", demo).toString(),
+      pots: demo.length,
+    },
   };
 }
 

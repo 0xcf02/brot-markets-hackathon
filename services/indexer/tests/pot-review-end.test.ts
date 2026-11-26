@@ -11,6 +11,8 @@
  */
 import { describe, expect, test } from "bun:test";
 
+import { dump } from "../src/db/store";
+import { backfillPots } from "../src/pot-backfill";
 import { upgradePots } from "../src/pot-schema";
 import { get, indexed } from "./cake-born";
 import * as P from "./pot-chain";
@@ -36,6 +38,20 @@ describe("a pot's review end", () => {
     const closed = await indexed(life());
     const done = (await get(closed, "/api/v1/pots?closed=true")).items[0];
     expect(done.review_ends_at).toBe(String(Number(done.resolved_at) + WINDOW));
+  });
+
+  test("an upgraded file's pots are projected again once, so they equal a rebuilt file's (diff audit L1)", async () => {
+    const store = await indexed(life());
+    const pots = () => ({ pots: dump(store).pots, entries: dump(store).pot_entries });
+    const rebuilt = pots();
+    // What an upgrade leaves: the new columns NULL on a pot that gets no later event, and no marker yet.
+    store.db.run("UPDATE pots SET review_ends_at = NULL, pending_fee = NULL");
+    store.db.run("DELETE FROM meta WHERE key = 'pots_backfill'");
+    expect(pots()).not.toEqual(rebuilt);
+    expect(backfillPots(store)).toBe(1);
+    expect(pots()).toEqual(rebuilt);
+    expect(backfillPots(store)).toBe(0); // once per file
+    expect((await get(store, "/api/v1/pots?closed=true")).items[0].review_ends_at).not.toBeNull();
   });
 
   test("a pot opened again has its own review end", async () => {

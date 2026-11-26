@@ -68,6 +68,8 @@ export type Facts = {
   closed: { data: Data<"PotClosed">; at: Placed } | null;
   fee: Data<"PotFeeCollected"> | null;
   share: Data<"PotCreatorShareSettled"> | null;
+  /** Sprint 51's fix round: a `PotPrizeAdded` landed (the books' prize is more than the opening's). */
+  prizeAdded: boolean;
   prizes: Data<"PotPrizeSettled">[];
   complete: boolean;
 };
@@ -98,6 +100,7 @@ export function foldPot(events: readonly Placed[], explained: ReadonlySet<number
       finalized: null,
     },
     ...{ finalizedSlot: null, cancelled: false, closed: null, fee: null, share: null, prizes: [], complete: true },
+    prizeAdded: false,
   };
   const seqs = new Set<number>(explained);
   for (const p of events) {
@@ -109,6 +112,7 @@ export function foldPot(events: readonly Placed[], explained: ReadonlySet<number
       settle(facts, e.data, `${e.key.signature}.${e.key.ixIndex}.${e.key.innerIndex}`);
     else if (e.name === "CakeRecorded") (facts.recorded.push(e.data), facts.recordedSlots.push(e.slot));
     else if (e.name === "CakeResolved") resolve(facts, p, e.data);
+    else if (e.name === "PotPrizeAdded") facts.prizeAdded = true; // a sponsor's or the creator's prize: pot-pending.ts holds back
     else if (e.name === "PotContestOpened") facts.contested = true;
     else if (e.name === "PotConfirmed") facts.final = true;
     else if (e.name === "PotVoided") Object.assign(facts, { final: true, voided: e.data.voidReason });

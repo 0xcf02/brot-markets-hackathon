@@ -263,7 +263,8 @@ describe("F10, how many", () => {
     const at = async (steps: ReturnType<typeof step>[]) =>
       get(await indexed([open, ...steps]), `/api/v1/pots/${P.POT}`);
     const before = await at(stamps);
-    expect(before.view.subjects.map((s: { met: boolean | null }) => s.met)).toEqual([true, null, true]);
+    // `met` stays null until `CakeResolved` (diff audit L2), whatever the stamps say.
+    expect(before.view.subjects.map((s: { met: boolean | null }) => s.met)).toEqual([null, null, null]);
     expect(before.view.count).toBeNull();
     const done = await at([...stamps, step(2, P.resolvedCake(CAKE, 3n, 0b100))]);
     expect(done.view.subjects.map((s: { met: boolean | null; measure: string | null }) => [s.met, s.measure])).toEqual([

@@ -25,6 +25,7 @@ import { openStore, stampGenesis } from "./db/store";
 import { createFeedRecorder } from "./feeds";
 import { createIngest } from "./ingest";
 import { createPartners } from "./partners";
+import { backfillPots } from "./pot-backfill";
 import { switchWatch } from "./switch-alerts";
 import { voucherWatch } from "./voucher-alerts";
 import { createWaker, followLogs, logsSubscriber } from "./wake";
@@ -38,6 +39,7 @@ const rpc = rpcFor(config.rpcUrl);
 stampGenesis(store, await clusterStampOf(rpc, config.timeoutMs));
 // Sprint 46's fix round: the Crumbs cutoff is pinned to the file; an environment that disagrees stops the start.
 stampCutoff(store, config.crumbsNetFrom);
+backfillPots(store, config.cluster); // Sprint 51's fix round: the columns an upgrade added, filled once from the stored events
 const partners = createPartners(config.partnersFile);
 const alerter = createAlerter();
 // Sprint 46 (lane qs): an event the cluster's build does not know is skipped, alerted once per kind of it, and the

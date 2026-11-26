@@ -24,6 +24,9 @@ export function pendingOf(f: Facts): string | null {
   const fin = f.finalized;
   if (fin === null || f.fee !== null || f.closed !== null) return null;
   const o = f.opened;
+  // Held to the event (red team L5): a prize added after the opening and a void with no reason are books this mirror does not
+  // price (`sponsorPrize` is not in the event stream's totals; `None` is not `Decided`), so they are "unknown", never a figure.
+  if (f.prizeAdded || (fin.settleMode === PotSettleMode.Refund && fin.voidReason === VoidReason.None)) return UNKNOWN;
   try {
     if (fin.settleMode === PotSettleMode.OneSided) {
       const entries = [...f.entries.values()];

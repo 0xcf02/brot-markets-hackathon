@@ -40,7 +40,8 @@ export function count(f: Facts, ask: PotAsk): PotCountView {
   const subjects = changes(f, recs).map((c, i) => {
     const stamp = lastOf(recs, [2], i);
     let met: boolean | null = null;
-    if (stamps) met = stamp !== null ? true : final ? false : null;
+    // `met` stays null until `CakeResolved`, as the shape says (diff audit L2): a stamp recorded early is not yet "the count".
+    if (stamps) met = final ? stamp !== null : null;
     else if (final && c.baseline !== null && c.measure !== null && BigInt(c.baseline) > 0n) {
       const [b, now] = [BigInt(c.baseline), BigInt(c.measure) * 10_000n];
       met = lower ? now < b * (10_000n - m) : now > b * (10_000n + m);
