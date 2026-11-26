@@ -65,23 +65,33 @@ describe("the question catalogue as data", () => {
       template: R.FORMAT_TEMPLATES.F2,
     });
     const potNow = [...inventory]
-      .filter(([n, r]) => (r.status === "D" || r.status === "H") && [63, 68, 71, 76].includes(n))
+      .filter(
+        ([n, r]) =>
+          (r.status === "D" || r.status === "H") && [63, 68, 71, 76, 85, 86, 87, 90, 91, 93, 95, 97, 98].includes(n),
+      )
       .map(([n]) => n);
-    expect(potNow).toEqual([63, 68, 71, 76]);
+    expect(potNow).toEqual([63, 68, 71, 76, 85, 86, 87, 90, 91, 93, 95, 97, 98]);
     // 68 is in the catalogue but no build opens it: the program refuses F4 on anything but a Pyth price (pair_open).
     expect(R.catalogueRow(68)).toMatchObject({ devnetBuildOpens: false });
     expect(R.catalogueRow(68)?.why).toContain("not built yet");
+    // Sprint 51: 87, 91 and 95 are house demonstrations on Brot's DBC curves: no wallet opens them from the site.
+    for (const n of [87, 91, 95]) {
+      expect(R.catalogueRow(n)).toMatchObject({ status: "H", devnetBuildOpens: false, kind: null });
+      expect(R.catalogueRow(n)?.why).toContain("house demonstration");
+    }
+    const demos = [68, 87, 91, 95];
     const built = R.CATALOGUE.filter((row) => row.devnetBuildOpens);
-    const offered = [...[...opens, ...readNow, ...formatNow].map(([n]) => n), ...potNow.filter((n) => n !== 68)].sort(
-      (a, b) => a - b,
-    );
+    const offered = [
+      ...[...opens, ...readNow, ...formatNow].map(([n]) => n),
+      ...potNow.filter((n) => !demos.includes(n)),
+    ].sort((a, b) => a - b);
     expect(built.map((row) => row.n)).toEqual(offered);
-    expect(built).toHaveLength(31);
+    expect(built).toHaveLength(37);
     const later = [...inventory].filter(([, r]) => r.status === "M" || r.status === "X").map(([n]) => n);
     const notOffered = R.CATALOGUE.filter((row) => !row.devnetBuildOpens).map((row) => row.n);
-    expect(notOffered).toEqual([...later, 54, 68].sort((a, b) => a - b));
+    expect(notOffered).toEqual([...later, 54, ...demos].sort((a, b) => a - b));
     expect(R.catalogueRow(54)?.why).toContain("[FD 2026-11-24]");
-    expect(R.catalogueCounts()).toEqual({ D: 28, H: 5, M: 20, X: 24 });
+    expect(R.catalogueCounts()).toEqual({ D: 34, H: 8, M: 20, X: 24 });
     expect(new Set(R.CATALOGUE.map((row) => row.n)).size).toBe(R.CATALOGUE.length);
   });
 
@@ -91,6 +101,12 @@ describe("the question catalogue as data", () => {
     // Sprint 50: a pot names no kind: its rows open by their format's bit, F4 for 63, F5 for 71 and 76.
     expect(R.potRowsOpen(1 << R.Format.MultipleChoice).map((row) => row.n)).toEqual([63]);
     expect(R.potRowsOpen(1 << R.Format.Ranges).map((row) => row.n)).toEqual([71, 76]);
+    // Sprint 51: F8 to F11 open by their own bits; a house demonstration (87, 91, 95) never, whatever the bit.
+    expect(R.potRowsOpen(1 << R.Format.Race).map((row) => row.n)).toEqual([85, 86]);
+    expect(R.potRowsOpen(1 << R.Format.When).map((row) => row.n)).toEqual([90, 93]);
+    expect(R.potRowsOpen(1 << R.Format.HowMany).map((row) => row.n)).toEqual([97]);
+    expect(R.potRowsOpen(1 << R.Format.Ranking).map((row) => row.n)).toEqual([98]);
+    expect(R.potRowsOpen(1 << R.Format.Guess)).toEqual([]);
     expect(R.potRowsOpen((1 << R.Format.OverUnder) | (1 << R.Format.Duel))).toEqual([]);
     expect(R.potRowsOpen(0)).toEqual([]);
     // Sprint 47: bit 19 offers 53 and 55, never 54, and since Sprint 48 137; with it off (devnet's switches), none.
