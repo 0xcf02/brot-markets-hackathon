@@ -66,6 +66,13 @@ export const POT_COPY = {
   /** [PROP] The live standing, one line. */
   standing: (total: string, answers: number, holding: number, usdc: boolean) =>
     `${total} ${unit(usdc)} entered so far, on ${holding} of ${answers} answers`,
+  /** [PROP, Sprint 51: the closed page] What a closed pot says where the live page says it in the present. */
+  oneSidedClosed: "Every entry was on one answer, so each came back, less the fee.",
+  standingClosed: (total: string, answers: number, holding: number, usdc: boolean) =>
+    `${total} ${unit(usdc)} was entered, on ${holding} of ${answers} answers`,
+  endsLabelPast: "The question ended",
+  closedOn: (date: string) => `This pot closed ${date}.`,
+  paidOut: (amount: string) => `Paid out: ${amount}`,
   /** [PROP] The question's end and the effective entry close (section 3.4): the clock's, and the lock's where it is earlier. */
   endsLabel: "The question ends",
   closeLabel: "Entries close",

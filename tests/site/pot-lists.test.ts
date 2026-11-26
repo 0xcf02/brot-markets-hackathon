@@ -78,11 +78,15 @@ describe("a pot on the list surfaces", () => {
       ["None", "0"],
     ]);
     expect(card.link).toBe(`/p/${ADDR}`);
-    // No list links to a dead end: a closed pot's account is gone (the closed page is the next site pass's), and a link never
-    // carries `?opening=` (the page would show a later opening of the same address).
+    // A pot on chain links to its address alone; a closed pot (its account gone) links to the closed page, which names its
+    // opening so a later opening of the same address is never shown in its place (Sprint 51).
     expect(cardOf(PotSummarySchema.parse(summary({ opening: 3 })), 1n).link).toBe(`/p/${ADDR}`);
-    expect(cardOf(PotSummarySchema.parse(summary({ phase: "closed", settle_mode: "Split" })), 1n).link).toBeNull();
-    expect(rowCardOf(PotWalletRowSchema.parse(row({ phase: "closed" })), 1n).link).toBeNull();
+    expect(cardOf(PotSummarySchema.parse(summary({ phase: "closed", settle_mode: "Split" })), 1n).link).toBe(
+      `/p/${ADDR}?opening=1`,
+    );
+    expect(rowCardOf(PotWalletRowSchema.parse(row({ phase: "closed", opening: 4 })), 1n).link).toBe(
+      `/p/${ADDR}?opening=4`,
+    );
     expect(rowCardOf(PotWalletRowSchema.parse(row({ phase: "settling" })), 1n).link).toBe(`/p/${ADDR}`);
     expect(card.kind).toBe("Multiple choice");
   });

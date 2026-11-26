@@ -82,7 +82,7 @@ export function stateOf(
 }
 
 export type PotListCard = {
-  /** The pot's page, or `null` for a closed pot: its account is gone and the closed page is a later site pass's. */
+  /** The pot's page; a closed pot's names its opening (`?opening=`), since its address may have been asked again since. */
   link: string | null;
   kind: string;
   state: PotStateWord;
@@ -94,11 +94,12 @@ export type PotListCard = {
 };
 
 /**
- * A link to the pot's page only while the pot still exists on chain: a closed pot (`pot_close` closed its account) has no page
- * yet, and a link carrying `?opening=` would show a later opening of the same address, so there is none. The closed page is
- * carried to the next site pass.
+ * A link to the pot's page. While the pot exists on chain it is the address alone (the chain's page); a closed pot
+ * (`pot_close` closed its account) is shown from the read API's route, and its link names its opening, so a later opening of the
+ * same address is never shown in its place (Sprint 51's closed page; Sprint 50 had no link for it).
  */
-const linkOf = (p: Pick<PotSummary, "pot" | "phase">): string | null => (p.phase === "closed" ? null : `/p/${p.pot}`);
+const linkOf = (p: Pick<PotSummary, "pot" | "phase" | "opening">): string =>
+  p.phase === "closed" ? `/p/${p.pot}?opening=${p.opening}` : `/p/${p.pot}`;
 
 const money = (units: string, usdc: boolean) =>
   usdc ? formatScaled(BigInt(units), -6).replace(/\.?0+$/, "") : formatSol(BigInt(units)).replace(/\.?0+$/, "");
