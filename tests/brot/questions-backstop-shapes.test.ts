@@ -42,7 +42,7 @@ import {
 } from "./questions-pot-settle-kit";
 import { setMainnetEpochSchedule } from "./readers";
 import { setFixture } from "./readers";
-import { balance, expectOk, fundedWallet, now, send, setTime, type World } from "./setup";
+import { balance, expectOk, fundedWallet, now, send, setTime, type Sent, type World } from "./setup";
 import { readPotEntry } from "./questions-pot-kit";
 import type { UsdcWorld } from "./usdc-support";
 
@@ -60,7 +60,7 @@ type Built = {
   w: UsdcWorld;
   at: PotAt;
   answers: number;
-  join: (who: KeyPairSigner, answer: number, amount: bigint) => Promise<unknown>;
+  join: (who: KeyPairSigner, answer: number, amount: bigint) => Promise<Sent>;
   resolve: () => Promise<void>;
 };
 
