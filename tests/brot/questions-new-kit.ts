@@ -29,7 +29,7 @@ import type { UsdcWorld } from "./usdc-support";
 export const E8 = 100_000_000n;
 export type Feed = (typeof CHOICE)[number];
 /** The feeds' prices as the fixtures hold them (exponent −8): BTC US$85,212, SOL US$119.2, ETH US$1,696. */
-export const LIVE: Record<Feed, bigint> = { BTC: 85_212n * E8, SOL: 119n * E8 + 21_844_516n / 100n, ETH: 1_696n * E8 };
+export const LIVE: Record<Feed, bigint> = { BTC: 8_521_233_806_870n, SOL: 11_921_844_516n, ETH: 169_584_104_951n };
 
 /** A feed's sponsored account: SOL/USD's and BTC/USD's are the world's, ETH/USD's is made here. */
 export async function sponsoredOf(feed: Feed): Promise<Address> {
@@ -91,13 +91,21 @@ export async function resolveAtClose(w: World, at: PotAt) {
 }
 
 /** Records every subject's price proof at `t` (a baseline at the opening's minute, a measure at the deadline). */
-export async function recordPrices(w: World, at: PotAt, what: 0 | 1, prices: bigint[], feeds: readonly Feed[] = CHOICE) {
+export async function recordPrices(
+  w: World,
+  at: PotAt,
+  what: 0 | 1,
+  prices: bigint[],
+  feeds: readonly Feed[] = CHOICE,
+  gap?: bigint,
+) {
   const pot = readPot(w, at.pot);
   const t = what === 0 ? minuteOf(pot.opens_at as bigint) : (pot.deadline_at as bigint);
   const proofs = await proofsAt(
     w,
     t,
     feeds.map((f, i) => [FIXTURE[f], prices[i]!] as [string, bigint]),
+    gap,
   );
   return send(w, [cakeRecordIx(at.cake, at.pot, what, (1 << feeds.length) - 1, proofs)]);
 }
