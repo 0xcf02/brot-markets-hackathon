@@ -168,6 +168,7 @@ export type Pot = {
   shareFromFee: bigint;
   voucherToFee: bigint;
   oneSidedFees: bigint;
+  shareReserved: bigint;
   reserved: ReadonlyUint8Array;
 };
 
@@ -245,6 +246,7 @@ export type PotArgs = {
   shareFromFee: number | bigint;
   voucherToFee: number | bigint;
   oneSidedFees: number | bigint;
+  shareReserved: number | bigint;
   reserved: ReadonlyUint8Array;
 };
 
@@ -324,7 +326,8 @@ export function getPotEncoder(): FixedSizeEncoder<PotArgs> {
     ["shareFromFee", getU64Encoder()],
     ["voucherToFee", getU64Encoder()],
     ["oneSidedFees", getU64Encoder()],
-    ["reserved", fixEncoderSize(getBytesEncoder(), 143)],
+    ["shareReserved", getU64Encoder()],
+    ["reserved", fixEncoderSize(getBytesEncoder(), 135)],
   ]);
 }
 
@@ -404,7 +407,8 @@ export function getPotDecoder(): FixedSizeDecoder<Pot> {
     ["shareFromFee", getU64Decoder()],
     ["voucherToFee", getU64Decoder()],
     ["oneSidedFees", getU64Decoder()],
-    ["reserved", fixDecoderSize(getBytesDecoder(), 143)],
+    ["shareReserved", getU64Decoder()],
+    ["reserved", fixDecoderSize(getBytesDecoder(), 135)],
   ]);
 }
 

@@ -13,5 +13,5 @@ export const POT_SETTLE: Layout = [
     (name) => [name, "u8"] as const,
   ),
   ["spare", { bytes: 2 }],
-  ...u64s(["share_from_fee", "voucher_to_fee", "one_sided_fees"]),
+  ...u64s(["share_from_fee", "voucher_to_fee", "one_sided_fees", "share_reserved"]),
 ];

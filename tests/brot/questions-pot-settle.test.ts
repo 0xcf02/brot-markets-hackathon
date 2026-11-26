@@ -1,7 +1,8 @@
 /**
  * Purpose: a pot from its opening to its close, through the binary in LiteSVM, in SOL and in USDC (QUESTION-FORMATS-SPEC
  *          1.0.5 sections 5.1, 7.1 to 7.5; Sprint 50's definition of done): the four questions' common shape, "which
- *          rises most", opens paid, takes joins on every answer (a wallet on two, one with Turbo, a late one), a third
+ *          rises most", opens paid, takes joins on every answer (a wallet on two, one with Turbo, one past the weight's knee: a lower weight, not a late join in the
+ *          sense of section 3.4, which `questions-pot-review-diff.test.ts` takes with the Cake's `info_at` written), a third
  *          party's prize and the creator's own, records, resolves, is confirmed, tallied, finalized, settled and closed.
  *          The books equal the vault after every instruction (I25), the pot's seven accounts and every `PotEntry` and
  *          `PotJoin` are gone at the end, and every lamport and every unit has a named payee. Needs the SBF build.

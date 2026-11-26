@@ -30,7 +30,7 @@ export const KIND_BIT = 1 << CAKE_KIND;
 export const SYSTEM_PROGRAM = address("11111111111111111111111111111111");
 /** `Format`: F2 and F3. `SubjectSource`: the three this build's Cakes read. */
 export const Format = { OverUnder: 0, Duel: 1, MultipleChoice: 2 } as const;
-export const Source = { PythPrice: 0, StakePoolYield: 1, StakePoolSize: 2, Clock: 4, DammV2Fees: 6 } as const;
+export const Source = { PythPrice: 0, StakePoolYield: 1, StakePoolSize: 2, Clock: 4, DbcGraduation: 5, DammV2Fees: 6 } as const;
 export const CakeState = { Open: 0, Resolved: 1, Void: 2 } as const;
 
 /** The devnet build's feed list (`feeds.rs`), the indexes a price subject names. */

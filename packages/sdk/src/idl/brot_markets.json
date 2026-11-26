@@ -7499,11 +7499,18 @@
             ]
           },
           {
+            "name": "shareReserved",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
             "name": "reserved",
             "type": {
               "array": [
                 "u8",
-                143
+                135
               ]
             },
             "attrs": [
