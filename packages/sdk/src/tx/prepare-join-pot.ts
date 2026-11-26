@@ -149,8 +149,8 @@ export async function preparePotJoin(a: {
   const context = {
     cluster: "devnet" as const,
     pots: new Map([[a.pot as string, pot]]),
-    // A race's join passes its subjects' price accounts first: the Cake this screen read names them, the bytes do not.
-    ...(racers.length > 0 ? { races: new Map([[a.pot as string, racers]]) } : {}),
+    // A race's join passes its subjects' price accounts first: the summary derives them from the Cake this screen read.
+    cakes: new Map([[pot.cake as string, cakeView]]),
   };
   const summary = summarizeMessage(transaction.messageBytes, { signer: a.baker.address, context });
   if (!summary.trusted) throw new PotPreparationError("join", summary.lines.join(" | "));

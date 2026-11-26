@@ -3,16 +3,21 @@
  *          sections 3.4 and 6.8; Sprint 51): an opening of a race on ABSOLUTE targets passes the sponsored price account of each
  *          subject after the listed accounts and before a USDC tail, derived here from the feed indexes the bytes name
  *          (`opening_new::levels`); a join of a race on Pyth prices passes the same accounts, one per subject in subject order,
- *          before its tail (`join_race::split`), which the bytes do not name (the pot's Cake does), so the screen that read the
- *          Cake supplies them (`PotCtx.races`) and nothing else is trusted. Each is read-only. A race on percent targets takes
- *          none at an opening, and neither does any other format.
- * Version: 0.1.0
+ *          before its tail (`join_race::split`), which the bytes do not name (the pot's Cake does): the screen that read the Cake
+ *          supplies the CAKE (`PotCtx.cakes`) and the accounts are derived here from its feeds, never taken from the caller
+ *          (fix round, red team L2). Each is read-only. A race on percent targets takes none at an opening, and neither does any
+ *          other format.
+ * Version: 0.2.0 (the join's accounts derived from the Cake; 0.1.0)
  * Sprint:  51 (lane qw)
  */
 import { AccountRole, type Address } from "@solana/kit";
 
+import type { Cake } from "../idl/generated/accounts";
 import { Format, SubjectSource } from "../idl/generated/types";
+import { bytesToHex } from "../read/bytes";
+import { usedSubjects } from "../read/cake";
 import type { Cluster } from "../read/clusters";
+import { isPriceRace } from "../read/validate/pot-join-race";
 import { feedsOf } from "../read/feeds";
 import { PYTH_PUSH_ORACLE_ID, PYTH_SHARD } from "../read/constants";
 import { findPdaSync } from "./summary-vault";
@@ -24,6 +29,15 @@ export function sponsoredOf(feedIdHex: string): string | null {
   const shard = Uint8Array.of(PYTH_SHARD & 0xff, (PYTH_SHARD >> 8) & 0xff);
   const feed = Uint8Array.from(feedIdHex.match(/../g)!.map((b) => Number.parseInt(b, 16)));
   return findPdaSync([shard, feed], PYTH_PUSH_ORACLE_ID);
+}
+
+/**
+ * The accounts a join of a race on Pyth prices passes first, one a subject in subject order, derived from the Cake's OWN feeds
+ * (the way an opening's are derived from the bytes): the caller supplies the Cake, never the accounts. None for any other Cake.
+ */
+export function raceJoinLead(cake: Pick<Cake, "format" | "subjects" | "subjectCount"> | undefined): (string | null)[] {
+  if (!cake || !isPriceRace(cake)) return [];
+  return usedSubjects(cake).map((s) => sponsoredOf(bytesToHex(Uint8Array.from(s.feedId))));
 }
 
 /**

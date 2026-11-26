@@ -27,6 +27,7 @@ import { POT_FLAGS } from "../read/accounts-questions";
 import { feedName } from "./summary-cake";
 import { reviewText } from "./summary-pot-review";
 import { POT_SETTLE, settleText } from "./summary-pot-settle";
+import { raceJoinLead } from "./summary-pot-race";
 import { askedSubjects, potInUsdc, type PotCtx } from "./summary-pot";
 import type { OpeningTerms } from "./summary-open";
 import { formatUsdc } from "./summary-usdc-words";
@@ -132,7 +133,14 @@ function describeJoin(type: B, a: Slots, d: Record<string, any>, ctx: Ctx): PotS
     d.maxTurboLamports === 0n
       ? "no Turbo"
       : `the Turbo on top from the baker's ${usdc ? "token account" : "wallet"}, at most ${money(d.maxTurboLamports, usdc)} (refused above that bound or if the TURBO switch is off)`;
-  const guards = `refused if the return estimate is below ${formatBps(d.minReturnBps)}, if the baker's total on that answer is not ${money(d.expectedEntryTotal, usdc)}, or once the pot is locked`;
+  // A race on prices reads each subject's own price account (derived from the Cake's feeds, read-only) and refuses a join while any
+  // price is stale, in another scale, or inside the join buffer around its target (fix round, red team L2).
+  const prices = raceJoinLead(ctx.cakes?.get(a.cake.address)).filter((x): x is string => x !== null);
+  const race =
+    prices.length === 0
+      ? ""
+      : `, reading the price accounts ${prices.join(", ")} (refused while any price is stale, in another scale or within the join buffer of its target)`;
+  const guards = `refused if the return estimate is below ${formatBps(d.minReturnBps)}, if the baker's total on that answer is not ${money(d.expectedEntryTotal, usdc)}, or once the pot is locked${race}`;
   if (type === B.PotVoucherJoin)
     return said(
       `Spend voucher ${a.voucher.address} as ${a.baker.address}'s entry in pot ${a.pot.address} on ${answerText(d)}: the whole voucher joins that answer, flagged VOUCHER, with ${turbo}; its rent goes back to its loader ${a.loader.address}; ${guards}; ${rents}`,

@@ -17,14 +17,14 @@
  */
 import { AccountRole, getAddressEncoder, type Address } from "@solana/kit";
 
-import type { Pot } from "../idl/generated/accounts";
+import type { Cake, Pot } from "../idl/generated/accounts";
 import type { Cluster } from "../read/clusters";
 import { feedsOf } from "../read/feeds";
 import { BrotMarketsInstruction as B } from "../idl/generated/programs";
 import { Format, Origin, SubjectSource } from "../idl/generated/types";
 import { Currency, PYTH_PUSH_ORACLE_ID, PYTH_SHARD, SEEDS, SPL_TOKEN_PROGRAM_ID } from "../read/constants";
 import { ATA_PROGRAM_ID } from "../read/constants-v1";
-import { leadingAccounts, raceOpeningAccounts } from "./summary-pot-race";
+import { leadingAccounts, raceJoinLead, raceOpeningAccounts } from "./summary-pot-race";
 import { POT_SETTLE, settleExtras } from "./summary-pot-settle";
 import { findPdaSync, tailShapeProblem } from "./summary-vault";
 
@@ -33,8 +33,11 @@ type Slots = Record<string, { address: string }>;
 export type PotCtx = {
   pots?: ReadonlyMap<string, Pot>;
   cluster?: Cluster;
-  /** Sprint 51: a race on Pyth prices, by pot: each subject's sponsored price account the join passes before its tail. */
-  races?: ReadonlyMap<string, readonly string[]>;
+  /**
+   * Sprint 51: the pot's Cake the screen read, by the Cake's seat: a join of a race on Pyth prices passes each subject's sponsored
+   * price account before its tail, derived here from the Cake's own feeds (`raceJoinLead`), never supplied by the caller.
+   */
+  cakes?: ReadonlyMap<string, Cake>;
 };
 
 export const POT_OPENINGS: readonly B[] = [B.PotOpen, B.HousePotOpen];
@@ -181,8 +184,8 @@ function openingTail(type: B, d: Record<string, any>, a: Slots, extra: readonly 
 /** A join's or a prize's accounts after its own: `lead` read-only accounts at most, then the tail of a USDC pot. */
 function moveExtras(type: B, a: Slots, all: readonly Meta[], ctx: PotCtx): string | null {
   // A join of a race on Pyth prices passes the race's sponsored price accounts first (`join_race::split`): the screen that read
-  // the pot's Cake names them (`ctx.races`), the bytes cannot; an account of them not named there is not trusted.
-  const lead = POT_JOINS.includes(type) ? (ctx.races?.get(a.pot.address) ?? []) : [];
+  // the pot's Cake names them (`ctx.cakes`, derived from its feeds), the bytes cannot; an account of them not derived there is not trusted.
+  const lead = POT_JOINS.includes(type) ? raceJoinLead(ctx.cakes?.get(a.cake.address)) : [];
   const got = leadingAccounts(
     all,
     lead,
