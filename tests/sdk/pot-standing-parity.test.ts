@@ -19,7 +19,7 @@ import { entriesOf } from "../brot/questions-pot-settle-kit";
 import { expectOk, fundedWallet, now, send, setTime, type World } from "../brot/setup";
 import { raw } from "./pot-join-both";
 
-/** Sends `ix` (the pot is only named, as in ./pot-settle-parity.test.ts's `ship`, which also reads the summary). */
+/** Sends `ix` (the pot is only named, as in ./pot-settle-parity.test.ts's `ship`; it does not read the summary: tests/sdk/pot-settle-parity.test.ts checks that). */
 const ship = (w: World, _pot: Address, ix: Instruction) => send(w, [ix]);
 
 describe("a pot's standing against the binary", () => {

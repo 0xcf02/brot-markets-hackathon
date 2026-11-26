@@ -30,8 +30,6 @@ export const POT_COPY = {
         : "A question with several answers",
   /** Section 14: "Join <answer>" ("Join SOL"). */
   join: (answer: string) => SITE_WORDS.join.en.replace("<answer>", answer),
-  /** Section 14: "Join SOL · 2 SOL" where the answer is also the currency. */
-  joinWith: (answer: string, amount: string) => `${SITE_WORDS.join.en.replace("<answer>", answer)} · ${amount}`,
   /** Section 14: the tied answers. */
   tied: SITE_WORDS.tieMany.en,
   /** Section 14: "falls most" is the smallest change. */

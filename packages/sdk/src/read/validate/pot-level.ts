@@ -7,7 +7,7 @@
  *          impossible (`AnswerImpossibleAtBirth`); a ranges question on the Clock (an epoch's average slot time) reads no
  *          account: its epoch E is the next one (`WindowOutOfRange`), its deadline falls after E starts and no later than
  *          E + 2's start at the pace measured now (`WindowOutOfRange`) and every bound lies in (200, 1,000] ms
- *          (`AnswerImpossibleAtBirth`). tests/sdk/contract-pot-level.test.ts pins both bodies to the Rust source.
+ *          (`AnswerImpossibleAtBirth`). tests/sdk/rust-bodies-pinned-50.ts pins both bodies to the Rust source.
  * Version: 0.1.0
  * Sprint:  50 (lane qw: F5 in the SDK)
  */
