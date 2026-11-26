@@ -61,13 +61,19 @@ export type PotStateWord = keyof typeof POT_COPY.state;
 
 /** The public state of a listed pot from its phase and the chain's time (A-7: never the device's clock). */
 export function stateOf(
-  p: Pick<PotSummary, "phase" | "void_reason" | "cancelled" | "settle_mode"> & { entries_close_at?: string | null },
+  p: Pick<PotSummary, "phase" | "void_reason" | "cancelled" | "settle_mode"> & {
+    entries_close_at?: string | null;
+    review_ends_at?: string | null;
+  },
   now: bigint,
 ): PotStateWord {
   switch (p.phase) {
     case "open":
       return p.entries_close_at && now >= BigInt(p.entries_close_at) ? "Closed" : "Open";
     case "in_review":
+      // A review nobody acted in is final when it ends (the live page's `finalSince`); the phase stays `in_review` until
+      // `pot_finalize`, so the chain's time decides. Without the route's `review_ends_at` the line stays as it was.
+      return p.review_ends_at && now >= BigInt(p.review_ends_at) ? "Final" : "InReview";
     case "contested":
       return "InReview";
     case "final":

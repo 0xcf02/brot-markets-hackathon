@@ -99,6 +99,15 @@ describe("a pot on the list surfaces", () => {
     expect(stateOf(s("in_review"), 0n)).toBe("InReview");
     expect(stateOf(s("contested"), 0n)).toBe("InReview");
     expect(stateOf(s("final"), 0n)).toBe("Final");
+    // A lapsed review (Sprint 51): the phase stays `in_review` until `pot_finalize`, so the chain's time and the route's review
+    // end decide; before the end, with no end named (an older indexer) and while contested, the line is as it was.
+    const review = { review_ends_at: "1795843200" };
+    expect(stateOf(s("in_review", review), 1_795_843_199n)).toBe("InReview");
+    expect(stateOf(s("in_review", review), 1_795_843_200n)).toBe("Final");
+    expect(stateOf(s("in_review", { review_ends_at: null }), 1_795_843_200n)).toBe("InReview");
+    expect(stateOf(s("contested", review), 1_795_843_200n)).toBe("InReview");
+    expect(PotSummarySchema.parse(summary({ review_ends_at: "odd" })).review_ends_at).toBeNull();
+    expect(PotSummarySchema.parse(summary()).review_ends_at).toBeUndefined();
     // "Paid" only for a split whose payments are done; "Settled" (approved by Ronaldo, 2026-11-26) for one answer only or none right.
     expect(stateOf(s("settling", { settle_mode: "Split" }), 0n)).toBe("Paying");
     expect(stateOf(s("closed", { settle_mode: "Split" }), 0n)).toBe("Paid");

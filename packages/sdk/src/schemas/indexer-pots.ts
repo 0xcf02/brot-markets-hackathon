@@ -75,6 +75,12 @@ export const PotSummarySchema = z.object({
   wallets: z.number().int().min(0).catch(0),
   prize_lamports: Count,
   resolved_at: lenient(Count),
+  /**
+   * Sprint 51 (lane qs's `c5cd5f1b`): `resolved_at` plus the review window the pot copied at its opening; `null` while the pot
+   * has no result, absent from an older indexer. A review is lapsed when the phase is `in_review` and the chain's time is at
+   * or past it: the phase stays `in_review` until `pot_finalize`, and a lapse leaves no event.
+   */
+  review_ends_at: lenient(Count),
   closed_at: lenient(Count),
   closed_slot: lenient(Count),
   /** Absent from an older indexer, or one that could not rebuild the question: the page names the answers from the Cake. */

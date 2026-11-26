@@ -11,6 +11,7 @@
  * Sprint:  50 (lane qw)
  */
 import {
+  Currency,
   feedLabel,
   feedsOf,
   Format,
@@ -18,11 +19,13 @@ import {
   SubjectSource,
   type ChainTime,
   type EpochPace,
+  type GlobalConfig,
   type PotAsk,
 } from "@brot/sdk/read";
 
 export type { PotShape } from "../pot/gate";
 import type { PotShape } from "../pot/gate";
+import { usdcOn } from "../usdc/switches";
 
 export type PotDraft = {
   shape: PotShape;
@@ -34,6 +37,8 @@ export type PotDraft = {
   bounds: string;
   /** The tier, 1 to 3 (a wallet's opening is always paid here). */
   tier: number;
+  /** The pot's money (Sprint 51): SOL, or USDC where the config's USDC switch is on (`openCurrency`). */
+  currency: "sol" | "usdc";
 };
 
 export const FIRST_DRAFT: PotDraft = {
@@ -42,7 +47,12 @@ export const FIRST_DRAFT: PotDraft = {
   days: "7",
   bounds: "",
   tier: 1,
+  currency: "sol",
 };
+
+/** The currency a draft opens in: USDC only while the config's USDC switch is on, SOL always otherwise (the program refuses it off). */
+export const openCurrency = (config: GlobalConfig | null | undefined, d: Pick<PotDraft, "currency">): Currency =>
+  d.currency === "usdc" && usdcOn(config) ? Currency.Usdc : Currency.Sol;
 
 /** What a draft still lacks, in the order the form asks for it. */
 export type Gap = "tickers" | "days" | "bounds" | "price" | "pace";
