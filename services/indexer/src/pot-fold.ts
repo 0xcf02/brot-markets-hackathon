@@ -103,7 +103,8 @@ export function foldPot(events: readonly Placed[], explained: ReadonlySet<number
     else if (e.name === "PotCancelled") Object.assign(facts, { cancelled: true, voided: VoidReason.CreatorCancelled });
     else if (e.name === "PotClosed") facts.closed = { data: e.data, at: p };
   }
-  const top = Math.max(...seqs);
+  let top = -1;
+  for (const s of seqs) if (s > top) top = s;
   for (let seq = 0; seq <= top; seq++) if (!seqs.has(seq)) facts.complete = false;
   return facts;
 }

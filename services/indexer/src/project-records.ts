@@ -21,7 +21,8 @@ import { inserter } from "./project";
 import type { Row } from "./project-entries";
 import { projectPot } from "./project-pot";
 
-export type Subject = { kind: "credits" | "voucher" | "cake" | "pot"; key: string };
+/** A record's address; `from` is the place of the earliest event a write stored for it (a pot's projection starts there). */
+export type Subject = { kind: "credits" | "voucher" | "cake" | "pot"; key: string; from?: { slot: number; ord: number } };
 
 /**
  * The record a campaign-less event, or a `VoucherUsed`, belongs to; null for any other. Since Sprint 50 a pot's events,
@@ -53,6 +54,10 @@ export function subjectOf(
       return null;
   }
 }
+
+/** The earlier of two places in the chain (a write's earliest event of a record). */
+export const earliest = (a: { slot: number; ord: number } | undefined, b: { slot: number; ord: number }) =>
+  a !== undefined && (a.slot < b.slot || (a.slot === b.slot && a.ord <= b.ord)) ? a : b;
 
 type Stored = StoredEvent & { opening: number | null };
 
@@ -127,5 +132,5 @@ const currencyOf = (loaded: { mint: string } | null) =>
 export function projectSubject(store: Store, subject: Subject, cluster: Cluster = "devnet"): void {
   if (subject.kind === "credits") projectCredits(store, subject.key);
   else if (subject.kind === "voucher") projectVoucher(store, subject.key);
-  else if (subject.kind === "pot") projectPot(store, subject.key, cluster);
+  else if (subject.kind === "pot") projectPot(store, subject.key, cluster, subject.from);
 }

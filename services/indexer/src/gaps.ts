@@ -11,7 +11,7 @@
  *          Since Sprint 47's fix round (coordinator L7), a kind 19 Cake's own events are checked the same way, per
  *          generation (each from its `CakeCreated`, `seq` 0): a hole lists the Cake's own signatures again. Since Sprint
  *          50, a pot's events (and its Cake's, which share its `seq`) are checked per opening, from its `PotOpened`.
- * Version: 0.3.0 (Sprint 50: the pot's holes; 0.2.0, Sprint 47's fix round: the Cake's holes; 0.1.0, Sprint 46)
+ * Version: 0.3.1 (Sprint 50's fix round: an event after a pot's close, or a `seq` twice, is a missing opening; no spread of the `seq`s; 0.3.0, Sprint 50: the pot's holes; 0.2.0, Sprint 47's fix round: the Cake's holes; 0.1.0, Sprint 46)
  * Sprint:  08 (indexer, API, relay and points); 46 (lane qs, the fix round; red team M4, H2); 47 (lane qs); 50
  */
 import type { Store } from "./db/store";
@@ -66,9 +66,14 @@ function potHole(store: Store, pot: string): boolean | null {
   return spans.some((span, i) => {
     const start = span[0]!;
     const next = spans[i + 1]?.[0];
+    // An event after the opening's `PotClosed`, or one `seq` twice, is a later opening whose `PotOpened` is missing.
+    const closed = span.findIndex((r) => r.name === "PotClosed");
+    const own = span.flatMap((r) => (r.seq === null ? [] : [r.seq]));
+    if ((closed >= 0 && closed < span.length - 1) || new Set(own).size !== own.length) return true;
     const seqs = new Set(span.map((r) => r.seq));
     for (const s of skipped) if (!before(s, start) && (!next || before(s, next))) seqs.add(s.seq);
-    const top = Math.max(...[...seqs].map((s) => s ?? -1));
+    let top = -1;
+    for (const s of seqs) if (s !== null && s > top) top = s;
     for (let seq = 0; seq <= top; seq++) if (!seqs.has(seq)) return true;
     return false;
   });
@@ -98,7 +103,8 @@ function unexplained(store: Store, address: string): boolean {
     const next = rows.find((r) => r.opening === openings[i + 1] && r.name === "CampaignOpened");
     const seqs = new Set(own.map((r) => r.seq));
     for (const s of skipped) if (!before(s, start) && (next === undefined || before(s, next))) seqs.add(s.seq);
-    const top = Math.max(...seqs);
+    let top = -1;
+    for (const s of seqs) if (s > top) top = s;
     for (let seq = 0; seq <= top; seq++) if (!seqs.has(seq)) return true;
   }
   return false;

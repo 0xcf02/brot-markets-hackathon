@@ -43,7 +43,7 @@ import type { Store } from "./db/store";
 import { potOpenOf } from "./pot-content";
 import { adoptReserved, reservedPots } from "./pot-reserved";
 import { projectAddress } from "./project";
-import { projectSubject, subjectOf, type Subject } from "./project-records";
+import { earliest, projectSubject, subjectOf, type Subject } from "./project-records";
 import { tokenRows, type TokenRows } from "./token-moves";
 
 export type Pending = { signature: string; slot: number; ord: number; tries: number };
@@ -181,7 +181,10 @@ export function signatureWriter(store: Store, cluster: Cluster = "devnet", netFr
         const opening = e.name === "PotOpened" ? potOpenOf(tx, ix) : null;
         if (e.name === "PotOpened" && opening !== null)
           keepPotOpen.run(p.signature, ix, e.data.pot, opening.data, JSON.stringify(opening.accounts));
-        if (subject !== null) subjects.set(`${subject.kind}:${subject.key}`, subject);
+        if (subject !== null) {
+          const [key, here] = [`${subject.kind}:${subject.key}`, { slot: Number(e.slot), ord: p.ord }];
+          subjects.set(key, { ...subject, from: earliest(subjects.get(key)?.from, here) });
+        }
       }
       const time = tx.blockTime === null || tx.blockTime === undefined ? null : Number(tx.blockTime);
       writeTokens(p, time, tokens);

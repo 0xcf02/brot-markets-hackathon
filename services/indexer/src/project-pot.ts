@@ -1,6 +1,9 @@
 /**
  * Purpose: the projection of one pot address (QUESTION-FORMATS-SPEC 1.0.5 sections 4.2, 7.6, 7.9 and 9; Sprint 50, lane
- *          qs), rebuilt whole from its stored events each time one of them lands, as a campaign's is (project.ts): the
+ *          qs), rebuilt from its stored events each time one of them lands, as a campaign's is (project.ts), but only from
+ *          the opening the new event belongs to (`from`: the place of the earliest event the write stored): the rows of
+ *          the openings before it are left alone and their events are not read again, so a question opened again and again
+ *          at one address pays for its own opening, never for every earlier one (the fix round, red team RT-5). The
  *          events stored under the address (`events.subject`: the pot's own and its Cake's `CakeRecorded` and
  *          `CakeResolved`, pot-events.ts) split into openings at each `PotOpened` (a closed pot's address is opened again
  *          by the same question), each opening's events in `seq` order folded (pot-fold.ts) into its `pots` row (the
@@ -10,7 +13,8 @@
  *          `true` when its kept `house_pot_open` names an operator key (section 7.9: only then is it a demonstration) and
  *          `null` when no opening is kept: "maybe a demonstration", which earns nothing. A hole in an opening's `seq`
  *          that a skipped event fills is explained (db/skipped.ts), as a campaign's. Runs inside the ingest's transaction.
- * Version: 0.1.0
+ * Version: 0.2.0 (the fix round: only the opening the event belongs to; an event after a close with no `PotOpened` is
+ *          never folded into the opening before it, RT-2; 0.1.0)
  * Sprint:  50 (lane qs: the pot)
  */
 import { Currency, Origin, SubjectSource, Tier, type Cluster } from "@brot/sdk/read";
@@ -30,14 +34,24 @@ type Stored = StoredEvent & { ord: number };
 const before = (a: { slot: number; ord: number }, b: { slot: number; ord: number }) =>
   a.slot < b.slot || (a.slot === b.slot && a.ord < b.ord);
 
-/** The address's events split at each `PotOpened`, each opening's in `seq` order; events before the first are dropped. */
+/**
+ * The address's events split at each `PotOpened`, each opening's in `seq` order; events before the first are dropped, and
+ * so are the ones after an opening's `PotClosed` until the next `PotOpened`: they belong to an opening whose `PotOpened`
+ * was never stored (the gap check says so, gaps.ts), and are never folded into the one before it.
+ */
 function openingsOf(rows: readonly Stored[]): { events: Placed[]; start: Stored }[] {
   const out: { events: Placed[]; start: Stored }[] = [];
+  let closed = true;
   for (const row of rows) {
     const event = revive(row);
-    if (event.name === "PotOpened") out.push({ events: [], start: row });
+    if (event.name === "PotOpened") {
+      closed = false;
+      out.push({ events: [], start: row });
+    }
+    if (closed) continue;
     const placed = { event, place: [row.slot, row.ord, row.ix_index, row.inner_index] } as Placed;
     out[out.length - 1]?.events.push(placed);
+    if (event.name === "PotClosed") closed = true;
   }
   for (const o of out)
     o.events.sort((a, b) => (potSeq(a.event) < potSeq(b.event) ? -1 : potSeq(a.event) > potSeq(b.event) ? 1 : 0));
@@ -52,15 +66,37 @@ const exponentOf = (f: Facts): number | null => {
   return first === undefined ? null : first.exponents[0]!;
 };
 
-/** Rewrites every row the pot address's events project to. */
-export function projectPot(store: Store, pot: string, cluster: Cluster = "devnet"): void {
-  const rows = store.db
-    .query(`SELECT ${STORED_EVENT}, ord FROM events WHERE subject = ? ORDER BY slot, ord, ix_index, inner_index`)
-    .all(pot) as Stored[];
+/** Where an event sits in the chain: its slot and the listing's place. */
+export type At = { slot: number; ord: number };
+
+/**
+ * Rewrites the rows the pot address's events project to, from the opening `from` falls in (every opening when it is
+ * absent, or when it precedes the first `PotOpened`); the earlier openings' rows and events are not touched.
+ */
+export function projectPot(store: Store, pot: string, cluster: Cluster = "devnet", from?: At): void {
+  const starts = store.db
+    .query("SELECT slot, ord FROM events WHERE subject = ? AND name = 'PotOpened' ORDER BY slot, ord, ix_index, inner_index")
+    .all(pot) as At[];
+  const after = (a: At, b: At) => a.slot < b.slot || (a.slot === b.slot && a.ord <= b.ord);
+  let base = 0;
+  if (from !== undefined) starts.forEach((st, i) => void (after(st, from) && (base = i)));
+  const first = starts[base];
+  const rows = (
+    first === undefined
+      ? store.db
+          .query(`SELECT ${STORED_EVENT}, ord FROM events WHERE subject = ? ORDER BY slot, ord, ix_index, inner_index`)
+          .all(pot)
+      : store.db
+          .query(
+            `SELECT ${STORED_EVENT}, ord FROM events WHERE subject = ? AND (slot > ? OR (slot = ? AND ord >= ?))
+             ORDER BY slot, ord, ix_index, inner_index`,
+          )
+          .all(pot, first.slot, first.slot, first.ord)
+  ) as Stored[];
   const openings = openingsOf(rows);
   const skipped = skippedSeqs(store.db, pot);
-  for (const t of ["pots", "pot_entries"]) store.db.run(`DELETE FROM ${t} WHERE pot = ?`, [pot]);
-  store.db.run("DELETE FROM crumbs_inputs WHERE campaign = ?", [pot]);
+  for (const t of ["pots", "pot_entries"]) store.db.run(`DELETE FROM ${t} WHERE pot = ? AND opening > ?`, [pot, base]);
+  store.db.run("DELETE FROM crumbs_inputs WHERE campaign = ? AND opening > ?", [pot, base]);
   const [potRow, entryRow, crumbs] = [
     inserter(store, "pots"),
     inserter(store, "pot_entries"),
@@ -71,7 +107,7 @@ export function projectPot(store: Store, pot: string, cluster: Cluster = "devnet
     const explained = new Set(skipped.filter((s) => !before(s, start) && (!next || before(s, next))).map((s) => s.seq));
     const f = foldPot(events, explained);
     if (f === null) return;
-    const opening = i + 1;
+    const opening = base + i + 1;
     const c = f.opened;
     const key = f.openedEvent.key;
     const kept = storedPotOpen(store.db, key.signature, Number(key.ixIndex));

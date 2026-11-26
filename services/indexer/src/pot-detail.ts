@@ -58,7 +58,10 @@ function recordsOf(f: Facts, sources: readonly (SubjectSource | undefined)[]): D
 /** The pot's detail. */
 export function detailOf(f: Facts, sources: readonly (SubjectSource | undefined)[]): Detail {
   const resolved = f.resolved?.data;
-  const voided = resolved?.state === CakeState.Void;
+  // A pot the team or the admin voided, or a backstop refunded, after its Cake named a winner names none: the result
+  // says the pot's final state and its reason, never the Cake's earlier reading (the fix round, RT-6).
+  const reason = f.voided !== VoidReason.None && !f.cancelled ? f.voided : null;
+  const voided = reason !== null || resolved?.state === CakeState.Void;
   const bits = (n: number) =>
     Array.from({ length: f.opened.answerCount }, (_, i) => i).filter((i) => ((n >> i) & 1) === 1);
   const s = f.finalized;
@@ -72,9 +75,9 @@ export function detailOf(f: Facts, sources: readonly (SubjectSource | undefined)
     records: recordsOf(f, sources),
     result: resolved
       ? {
-          state: CakeState[resolved.state] ?? "unknown",
+          state: reason !== null ? "Void" : (CakeState[resolved.state] ?? "unknown"),
           winners: voided ? [] : bits(resolved.winners),
-          void_reason: voided ? (VoidReason[resolved.voidReason] ?? null) : null,
+          void_reason: voided ? (VoidReason[reason ?? resolved.voidReason] ?? null) : null,
           resolved_at: text(resolved.resolvedAt),
           resolved_slot: text(resolved.resolvedSlot),
         }

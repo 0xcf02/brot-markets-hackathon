@@ -16,6 +16,7 @@ import { withoutHouseDemos } from "./cake-events";
 import { revive, STORED_EVENT, type StoredEvent } from "./codec";
 import type { Store } from "./db/store";
 import type { Live } from "./live";
+import { potContext } from "./pot-context";
 import { potPointsRows, withPotPoints } from "./pot-points";
 
 /** Every stored event in chain order: slot, then the listing's place, then the keys. */
@@ -29,7 +30,7 @@ export const chainEvents = (store: Store): DecodedEvent[] =>
 /** Recomputes the table from the events and the live accounts read for this refresh. */
 export function writePoints(store: Store, live: Live): void {
   const events = chainEvents(store);
-  const rows = withPotPoints(pointsTable(withoutHouseDemos(events), live.now), potPointsRows(events));
+  const rows = withPotPoints(pointsTable(withoutHouseDemos(events), live.now), potPointsRows(events, potContext(store)));
   const insert = store.db.prepare(
     "INSERT INTO points (wallet, points, entered, decided, updated_slot) VALUES (?, ?, ?, ?, ?)",
   );
