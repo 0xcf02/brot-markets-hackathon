@@ -34,10 +34,9 @@ export const E8 = 100_000_000n;
 export type Feed = keyof typeof FIXTURE;
 /** The feeds' prices as the fixtures hold them (exponent −8): BTC US$85,212, SOL US$119.2, ETH US$1,696. */
 export const LIVE: Record<Feed, bigint> = {
-  BTC: 8_521_233_806_870n,
+  ...(Object.fromEntries(Object.keys(FIXTURE).map((k) => [k, 8_521_233_806_870n])) as Record<Feed, bigint>),
   SOL: 11_921_844_516n,
   ETH: 169_584_104_951n,
-  WBTC: 8_521_233_806_870n,
 };
 
 /** A feed's sponsored account: SOL/USD's and BTC/USD's are the world's, ETH/USD's is made here. */
@@ -80,10 +79,9 @@ export function raceAsk(
 
 /** The absolute target of a subject of the tests' races (a percent race takes +10% in bps). */
 export const TARGET: Record<Feed, bigint> = {
-  BTC: 100_000n * E8,
+  ...(Object.fromEntries(Object.keys(FIXTURE).map((k) => [k, 100_000n * E8])) as Record<Feed, bigint>),
   SOL: 140n * E8,
   ETH: 2_000n * E8,
-  WBTC: 100_000n * E8,
 };
 
 /** A race on `feeds` (in ascending feed id: WBTC, BTC, SOL, ETH) opened by a wallet, the live accounts fresh. */

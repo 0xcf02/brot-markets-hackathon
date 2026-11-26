@@ -25,7 +25,16 @@ type Inner = { instruction(): Compiled };
 export function decodeEvent(data: Uint8Array): Event | null {
   if (data[0] !== P.IX.EMIT_EVENT) return null;
   const found = Object.entries(EVENTS).find(([, e]) => e.discriminator === data[1]);
-  return found ? { name: found[0], data: decode(found[1].layout, data, 2) } : null;
+  return found ? { name: found[0], data: decode(shortened(found[0], found[1].layout, data), data, 2) } : null;
+}
+
+/**
+ * `CakeRecorded` has two valid lengths: 447 bytes before Sprint 51 (no `book_closes_at`) and 455 since; an event already on a
+ * cluster decodes with the layout it was written in (`ConfigChanged`'s pattern).
+ */
+function shortened(name: string, layout: Layout, bytes: Uint8Array): Layout {
+  const old = name === "CakeRecorded" && bytes.length === 2 + layoutSize(layout) - 8;
+  return old ? layout.slice(0, -1) : layout;
 }
 
 /**
@@ -34,7 +43,7 @@ export function decodeEvent(data: Uint8Array): Event | null {
  */
 function layoutOf(name: string, layout: Layout, bytes: Uint8Array): Layout {
   const devnet = name === "ConfigChanged" && bytes.length === 2 + layoutSize(CONFIG_CHANGED_DEVNET);
-  return devnet ? CONFIG_CHANGED_DEVNET : layout;
+  return devnet ? CONFIG_CHANGED_DEVNET : shortened(name, layout, bytes);
 }
 
 const json = (value: unknown) => JSON.stringify(value, (_, v) => (typeof v === "bigint" ? `${v}n` : v));

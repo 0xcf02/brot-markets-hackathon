@@ -46,6 +46,7 @@ export const FEEDS = {
   ETH: { index: 1, id: "ff61491a931112ddf1bd8147cd1b641375f79f5825126d665480874634fd0ace" },
   PYTH: { index: 2, id: "0bbf28e9a841a1cc788f6a361b17ca072d0ea3098a1e5df1c3922d06719579ff" },
   SOL: { index: 3, id: "ef0d8b6fda2ceba41da15d4095d1da392a0d2f8ed0c6c7bc0f4cfac8c280b56d" },
+  USDC: { index: 4, id: "eaa020c61cc479712813461ce153894a96a6c00b21ed0cfc2798d1f9a9e9c94a" },
   USDT: { index: 5, id: "2b89b9dc8fdf9f34709a5b106b472f0f39bb6ca9ce04b0fd7f2e971688e2e53b" },
   WBTC: { index: 9, id: "c9d8b075a5c69303365ae23633d4e085199bf5c520a3b90fed1322a0342ffc33" },
   JITOSOL: { index: 12, id: "67be9f519b95cf24338801051f9a808eff0a578ccb388db73b7f6fe1de019ffb" },
