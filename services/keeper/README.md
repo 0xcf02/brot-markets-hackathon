@@ -266,3 +266,15 @@ curl -s http://127.0.0.1:4210/healthz
 Tests: `bun test services/keeper` (no cluster). The settlement, two-keepers and second-read tests run the program's
 binary in LiteSVM (`target/deploy/brot_markets.so`) behind an in-process RPC (`tests/kit/litesvm-rpc.ts`); the
 second read's fixtures are devnet answers recorded by `scripts/capture-proof-tx.ts` (read-only).
+
+## Pots, the fix round (Sprint 50)
+
+A pot that only waits (a payout held, a step in its back-off) takes none of a run's 20 places, is walked in rotation and is not read
+again until its wait (1 minute doubling to 30) is over or its account moves; a USDC pot's closed, frozen or given-away account
+takes the wallet's escrow of the pot (nothing waits for a wallet) and the escrow is released once the account is usable, also after
+a restart (the indexer lists it). A discovery that fails is retried, logged and alerted (`pot_read_failed`, runbook
+`pot-read-failed.md`), never longer than a quarter of the smallest price grace; a pot is forgotten after two reads that find it gone.
+Question 68: from the deadline the keeper records each DBC curve's stamp (`cake_record` `what` 2, `cake-stamp-duty.ts`); the Cake is
+decided when every stamp is made or the price grace is over. RPC cost counted by tests: nothing with no pot format on and no pot
+known; with a format on and no pot, 24 `getProgramAccounts` a day (the default grace) or 96 (the 3,600 s floor); one held pot, nothing
+between its rechecks.

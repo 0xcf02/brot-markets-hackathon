@@ -56,7 +56,7 @@ test("a pot's escrowed payout survives the keeper's restart: the indexer lists i
   const realFetch = globalThis.fetch;
   globalThis.fetch = (async (url: URL | string) => {
     const u = new URL(String(url));
-    return handle(store, new Request(u), { corsOrigin: "*" });
+    return handle(store, new Request(u.toString()), { corsOrigin: "*" });
   }) as never;
   const fresh = createUsdcState();
   try {
