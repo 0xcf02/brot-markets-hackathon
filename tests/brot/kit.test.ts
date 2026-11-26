@@ -92,7 +92,7 @@ describe("test kit", () => {
       PotOpened: 445,
       PotJoined: 159,
       PotPrizeAdded: 118,
-      CakeRecorded: 447,
+      CakeRecorded: 455,
       CakeResolved: 139,
       PotConfirmed: 72,
       PotVoided: 105,
