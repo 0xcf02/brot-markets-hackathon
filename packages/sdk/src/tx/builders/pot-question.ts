@@ -58,6 +58,23 @@ export async function levelAccountOf(ask: PotAsk): Promise<Address | null> {
   return (await sponsoredPriceAddress(entry[0])) as Address;
 }
 
+/**
+ * A race on ABSOLUTE targets (F8 on Pyth prices, the subjects' `field` 0) passes each subject's own sponsored price account after
+ * the listed slots, in subject order, read-only, before a USDC tail (`opening_new.rs`: `levels`); empty for any other question,
+ * a race on percent targets included, which has no price at birth. The devnet build's feed list.
+ */
+export async function raceAccountsOf(ask: PotAsk): Promise<Address[]> {
+  const first = ask.subjects[0];
+  if (ask.format !== Format.Race || first?.source !== SubjectSource.PythPrice || (first.field ?? 0) !== 0) return [];
+  return Promise.all(
+    ask.subjects.map(async (s) => {
+      const entry = feedsOf("devnet")[s.feedIndex ?? 0];
+      if (!entry) throw new RangeError(`feed ${s.feedIndex} is past the devnet list (FeedNotOnList)`);
+      return (await sponsoredPriceAddress(entry[0])) as Address;
+    }),
+  );
+}
+
 /** The shape a builder refuses: the counts and the key's size; the program decides everything else. */
 export function potAskShape(ask: PotAsk, questionKey: Uint8Array) {
   if (ask.subjects.length < 1 || ask.subjects.length > CAKE_MAX_SUBJECTS)

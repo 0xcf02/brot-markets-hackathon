@@ -35,6 +35,7 @@ function Card({ card, children }: { card: PotListCard; children?: React.ReactNod
           </li>
         ))}
       </ul>
+      {card.early ? <p className="mt-1 text-xs text-muted">{POT_COPY.decidedEarly}</p> : null}
       {card.demo ? <p className="mt-1 text-xs text-muted">{card.demo}</p> : null}
     </>
   );

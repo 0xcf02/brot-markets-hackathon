@@ -35,6 +35,8 @@ export type SummaryContext = {
   cakes?: ReadonlyMap<string, Cake>;
   /** Sprint 49: the pot at each address a join, a prize or an act names, as the screen read it (its currency). */
   pots?: ReadonlyMap<string, Pot>;
+  /** Sprint 51: a race on Pyth prices, by pot address: each subject's sponsored price account a join passes (from its Cake). */
+  races?: ReadonlyMap<string, readonly string[]>;
   /** Set by the summary itself: the campaigns a later instruction of the same transaction opens on kind 19. */
   cakeOpenedNext?: ReadonlySet<string>;
 };

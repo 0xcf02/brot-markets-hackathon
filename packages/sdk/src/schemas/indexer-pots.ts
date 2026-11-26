@@ -23,10 +23,13 @@ export const PotPhaseSchema = z.enum(["open", "in_review", "contested", "final",
 /** One answer's name as the indexer rebuilt it: a subject, "none", a range between two bounds, or unknown. */
 export const PotAnswerNameSchema = z.object({
   index: z.number().int().min(0).max(7),
-  kind: z.enum(["subject", "none", "range", "unknown"]).catch("unknown"),
+  // Sprint 51 (lane qs's `ed5f21aa`): a ranking's answer is an "order" of its three subjects; a period's `low` and `high` are Unix
+  // seconds and a count range's are counts. An older site that knows no "order" reads it as unknown ("Answer n").
+  kind: z.enum(["subject", "none", "range", "order", "unknown"]).catch("unknown"),
   subject: z.number().int().nullable().optional().catch(null),
   low: lenient(Signed),
   high: lenient(Signed),
+  order: lenient(z.array(z.number().int().min(0).max(9))),
 });
 
 /** What names a pot's question without a second request. */

@@ -51,6 +51,8 @@ export function stateKeyOf(v: Pick<PotPublicView, "state" | "settled" | "settleM
 /** The state's line: a void by its reason, a one-sided or nobody-right pot by what it paid back. */
 export function stateLineOf(v: PotPublicView, pot: Pick<Pot, "oneSidedFeeBps">): string {
   if (v.state === "Void") return POT_COPY.voided(v.voidReason);
+  // A race decided early, its review running or its result final with nothing paid yet (Sprint 51).
+  if (v.decidedEarly && (v.state === "InReview" || v.state === "Final")) return POT_COPY.decidedEarly;
   const key = stateKeyOf(v);
   if (key === "Settled" && v.settleMode === PotSettleMode.OneSided)
     return POT_COPY.oneSided(formatBps(pot.oneSidedFeeBps).replace(".00%", "%"));
@@ -82,11 +84,19 @@ export function closeOf(cake: Cake, entriesCloseAt: bigint, chain?: ChainTime, p
   return `${POT_COPY.closeLabel}: ${formatUtc(lock < entriesCloseAt ? lock : entriesCloseAt)}`;
 }
 
-/** "From the opening (date, time) to <date>": what a "rises most" or "falls most" question measures. */
-export const measuredOf = (cake: Cake, opensAt: bigint, deadlineAt: bigint): string | null =>
-  cake.format === Format.MultipleChoice
-    ? POT_COPY.measured(formatUtc(opensAt), formatUtc(deadlineAt).slice(0, 10))
-    : null;
+/**
+ * "From the opening (date, time) to <date>": what a question measured from its baseline measures: "rises most" and "falls most",
+ * how many and the ranking on prices, and a race on percent targets (Sprint 51); a level question (ranges, an absolute race, when)
+ * measures no period.
+ */
+export const measuredOf = (cake: Cake, opensAt: bigint, deadlineAt: bigint): string | null => {
+  const first = usedSubjects(cake)[0];
+  const fromBaseline =
+    cake.format === Format.MultipleChoice ||
+    ((cake.format === Format.HowMany || cake.format === Format.Ranking) && first?.source === SubjectSource.PythPrice) ||
+    (cake.format === Format.Race && first?.source === SubjectSource.PythPrice && first.field === 1);
+  return fromBaseline ? POT_COPY.measured(formatUtc(opensAt), formatUtc(deadlineAt).slice(0, 10)) : null;
+};
 
 /** A change in basis points as a signed percentage: `+1.23%`, `-0.50%`. */
 const signed = (bps: bigint) => `${bps > 0n ? "+" : ""}${formatBps(bps)}`;

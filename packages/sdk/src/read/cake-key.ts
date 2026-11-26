@@ -30,12 +30,27 @@ const ZERO_ADDRESS = "11111111111111111111111111111111" as Address;
 export const onGrid = (at: bigint, grid: bigint): bigint => at - (((at % grid) + grid) % grid);
 
 /** One subject as a Cake stores it. */
-export type StoredSubject = { source: SubjectSource; group: number; account: Address; feedId: Uint8Array };
+export type StoredSubject = {
+  source: SubjectSource;
+  group: number;
+  account: Address;
+  feedId: Uint8Array;
+  /** Sprint 51: the marks a pot's race, when, how many and ranking store with each subject (`shape_new::mark_subjects`); zero otherwise. */
+  field?: number;
+  direction?: Direction;
+};
 
 /** What a two-answer question's opening names (the compact content's fields, and its subjects). */
 export type CakeQuestion = {
   format: Format;
-  subjects: readonly { source: SubjectSource; group?: number; feedIndex?: number; pool?: Address }[];
+  subjects: readonly {
+    source: SubjectSource;
+    group?: number;
+    feedIndex?: number;
+    pool?: Address;
+    field?: number;
+    direction?: Direction;
+  }[];
   deadlineAt: bigint;
   epochStart?: bigint;
   epochEnd?: bigint;
@@ -61,6 +76,8 @@ export function storedSubjects(q: CakeQuestion, cluster: Cluster): StoredSubject
       group: s.group ?? 0,
       account: price ? ZERO_ADDRESS : (s.pool ?? ZERO_ADDRESS),
       feedId: price ? hexToBytes(entry![0]) : new Uint8Array(32),
+      field: s.field ?? 0,
+      direction: s.direction ?? Direction.Above,
     };
   });
 }
@@ -112,7 +129,13 @@ export function cakeContentHash(
   const ten = Array.from({ length: 10 }, (_, i) => {
     const s = subjects[i];
     if (!s) return new Uint8Array(68);
-    return subject.encode({ ...s, field: 0, direction: Direction.Above, account: s.account, feedId: s.feedId });
+    return subject.encode({
+      ...s,
+      field: s.field ?? 0,
+      direction: s.direction ?? Direction.Above,
+      account: s.account,
+      feedId: s.feedId,
+    });
   });
   const parts = [Uint8Array.of(counts.format, counts.subjectCount, counts.answerCount), time, rest, ...ten];
   const message = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));

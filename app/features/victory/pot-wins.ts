@@ -14,7 +14,6 @@
 import { address } from "@solana/kit";
 import type { DecodedEvent, SolanaRpc } from "@brot/sdk/read";
 import type { PotSummary } from "@brot/sdk/schemas";
-
 import { eventsIn } from "@/features/my-entries/events-in";
 import { closedQuestion } from "@/features/pot/closed-model";
 import { answerNames } from "@/features/pot/list-model";

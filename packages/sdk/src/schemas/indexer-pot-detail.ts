@@ -8,6 +8,7 @@
  */
 import { z } from "zod";
 
+import { PotFormatViewSchema } from "./indexer-pot-view";
 import { PotSummarySchema } from "./indexer-pots";
 
 const Count = z.string().regex(/^\d+$/, "a whole number as a decimal string");
@@ -29,6 +30,8 @@ const Recorded = z.object({
 export const PotAnswerSchema = PotSummarySchema.extend({
   as_of_slot: Count,
   chain_time: lenient(Count),
+  /** Sprint 51: what a race, when, how many or a ranking adds (`null` for any other format, absent from an older indexer). */
+  view: lenient(PotFormatViewSchema),
   answer_books: lenient(
     z.array(
       z.object({

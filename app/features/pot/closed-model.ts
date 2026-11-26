@@ -15,6 +15,7 @@ import type { PotAnswer } from "@brot/sdk/schemas";
 import { POT_COPY } from "./copy";
 import { answerNames, stateOf, type PotStateWord } from "./list-model";
 import { moneyText } from "./model-parts";
+import { factsOfRoute, newQuestionLine } from "./question-new";
 
 /** "a, b or c". */
 const listed = (names: readonly string[]) =>
@@ -49,9 +50,12 @@ export type ClosedPotModel = {
 };
 
 /** The question's sentence from the route's names: the live page's own templates, a route that names too little gives the kind. */
-export function closedQuestion(p: Pick<PotAnswer, "names">, names: readonly string[]): string {
+export function closedQuestion(p: Pick<PotAnswer, "names" | "view">, names: readonly string[]): string {
   const n = p.names;
   if (!n) return POT_COPY.kindOf(undefined);
+  // Sprint 51: a race, when, how many and a ranking are told by ./question-new.ts.
+  const fresh = factsOfRoute(p, names);
+  if (fresh) return newQuestionLine(fresh);
   const date = formatUtc(BigInt(n.deadline_at));
   if (n.format === "MultipleChoice")
     return `Which ${n.order_desc ? "falls" : "rises"} most by ${date}: ${listed(names)}?`;

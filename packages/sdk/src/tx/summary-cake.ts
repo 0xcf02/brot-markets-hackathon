@@ -56,7 +56,6 @@ export function cakeOwnerKind(a: Slots): "pot" | "campaign" | null {
   return a.cake.address === seatOf(SEEDS_QUESTIONS.cake, a.owner.address) ? "campaign" : null;
 }
 const WRONG_SEAT = "the Cake is neither the pot's (`pot_cake`) nor the campaign's (`cake`) of the owner it names";
-const bitsOf = (mask: number) => Array.from({ length: 16 }, (_, i) => i).filter((i) => ((mask >>> i) & 1) === 1);
 
 /** Why the accounts after a Cake instruction's own, or its argument bytes, are not what it takes; `undefined` for others. */
 export function cakeExtras(type: B, d: Record<string, any>, a: Slots, extra: readonly Meta[], ctx: Ctx) {

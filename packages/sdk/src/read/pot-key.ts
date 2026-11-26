@@ -6,8 +6,8 @@
  *          pot formats that hash their opening) and `sha256("pot", content_hash, currency)` (`pot_question_key`), the
  *          seed of the pot's address and of its question marker. tests/sdk/pot-key.test.ts compares it with the test
  *          kit's own oracle and tests/sdk/contract-pot-open.test.ts pins each body to the Rust source.
- * Version: 0.2.0 (the fix round: a baseline question is one on prices, `hashes_opening(format, source)`; 0.1.0)
- * Sprint:  49 (lane qw: the pot in the SDK)
+ * Version: 0.3.0 (Sprint 51: a race on percent targets hashes its opening, the four formats hash their subjects' marks; 0.2.0, the fix round: a baseline question is one on prices, `hashes_opening(format, source)`; 0.1.0)
+ * Sprint:  49 (lane qw: the pot in the SDK); 51
  *
  * [PROP, lane qp's] the key's tag is the text "pot" (the pot's seed), so it never meets a kind's key (a byte). `opens_at`
  * enters the hash on the 300 s grid for F4, F10 and F11 on prices (measured from a baseline: each opening measures its
@@ -57,19 +57,31 @@ export function potExpandedContent(ask: PotAsk, currency: number, now: bigint): 
 
 /**
  * `hashes_opening`: a question measured from a baseline, whose opening enters the hash: a format that compares changes,
- * on prices. A level question on stamps or the Clock hashes none; a source built later is named when its sprint builds it.
+ * on prices. A level question on stamps or the Clock hashes none, and so does a race on absolute targets and F9 (one pot per
+ * question while its marker lives); a race on PERCENT targets (the subjects' `field` 1) is measured from a baseline too, and
+ * hashes its opening (Sprint 51: `percent_race`, pots/content.rs).
  */
-export const potHashesOpening = (format: Format, source: SubjectSource | undefined): boolean =>
+export const potHashesOpening = (format: Format, source: SubjectSource | undefined, field = 0): boolean =>
   source === SubjectSource.PythPrice &&
-  (format === Format.MultipleChoice || format === Format.HowMany || format === Format.Ranking);
+  (format === Format.MultipleChoice ||
+    format === Format.HowMany ||
+    format === Format.Ranking ||
+    (format === Format.Race && field === 1));
 
 /** The subjects as the Cake stores them: a price's feed id from the cluster's list, any other source's account. */
 export function potStoredSubjects(ask: PotAsk, cluster: Cluster): StoredSubject[] {
+  // The four formats of Sprint 51 store each subject's `field` and `direction` and hash them (`shape_new::mark_subjects`).
+  const marked =
+    ask.format === Format.Race ||
+    ask.format === Format.When ||
+    ask.format === Format.HowMany ||
+    ask.format === Format.Ranking;
   const subjects = ask.subjects.map((s) => ({
     source: s.source,
     group: s.group ?? 0,
     feedIndex: s.feedIndex ?? 0,
     pool: s.account,
+    ...(marked ? { field: s.field ?? 0, direction: s.direction ?? 0 } : {}),
   }));
   return storedSubjects({ format: ask.format, subjects, deadlineAt: ask.deadlineAt }, cluster);
 }
@@ -77,7 +89,9 @@ export function potStoredSubjects(ask: PotAsk, cluster: Cluster): StoredSubject[
 /** `content_hash` of a pot's canonical content. */
 export function potContentHash(ask: PotAsk, content: CakeContentArgs, subjects: readonly StoredSubject[]): Uint8Array {
   const counts = { format: ask.format, subjectCount: ask.subjects.length, answerCount: ask.answerCount };
-  return cakeContentHash(counts, content, subjects, (format) => potHashesOpening(format, subjects[0]?.source));
+  return cakeContentHash(counts, content, subjects, (format) =>
+    potHashesOpening(format, subjects[0]?.source, subjects[0]?.field ?? 0),
+  );
 }
 
 /** `pot_question_key`: `sha256("pot", content_hash, currency)`. */

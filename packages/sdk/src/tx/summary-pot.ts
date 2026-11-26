@@ -24,12 +24,18 @@ import { BrotMarketsInstruction as B } from "../idl/generated/programs";
 import { Format, Origin, SubjectSource } from "../idl/generated/types";
 import { Currency, PYTH_PUSH_ORACLE_ID, PYTH_SHARD, SEEDS, SPL_TOKEN_PROGRAM_ID } from "../read/constants";
 import { ATA_PROGRAM_ID } from "../read/constants-v1";
+import { leadingAccounts, raceOpeningAccounts } from "./summary-pot-race";
 import { POT_SETTLE, settleExtras } from "./summary-pot-settle";
 import { findPdaSync, tailShapeProblem } from "./summary-vault";
 
 type Meta = { address: Address; role: AccountRole };
 type Slots = Record<string, { address: string }>;
-export type PotCtx = { pots?: ReadonlyMap<string, Pot>; cluster?: Cluster };
+export type PotCtx = {
+  pots?: ReadonlyMap<string, Pot>;
+  cluster?: Cluster;
+  /** Sprint 51: a race on Pyth prices, by pot: each subject's sponsored price account the join passes before its tail. */
+  races?: ReadonlyMap<string, readonly string[]>;
+};
 
 export const POT_OPENINGS: readonly B[] = [B.PotOpen, B.HousePotOpen];
 export const POT_JOINS: readonly B[] = [B.PotJoin, B.PotVoucherJoin];
@@ -143,6 +149,16 @@ function openingExtras(
       return "a question on DBC curves names each curve once";
     return openingTail(type, d, a, extra.slice(asked.length), " after the curves");
   }
+  // A race on absolute targets passes each subject's own sponsored price account (Sprint 51), read-only, in subject order.
+  const race = raceOpeningAccounts(d, asked, cluster);
+  if (race !== undefined) {
+    const got = leadingAccounts(
+      extra,
+      race,
+      `a race on absolute targets takes each subject's own price account (${race.length}), read-only, in subject order, first after the listed accounts`,
+    );
+    return "problem" in got ? got.problem : openingTail(type, d, a, got.rest, " after the price accounts");
+  }
   const live = liveAccountOf(d, cluster);
   if (live !== undefined) {
     const [first, ...rest] = extra;
@@ -163,7 +179,17 @@ function openingTail(type: B, d: Record<string, any>, a: Slots, extra: readonly 
 }
 
 /** A join's or a prize's accounts after its own: `lead` read-only accounts at most, then the tail of a USDC pot. */
-function moveExtras(type: B, a: Slots, extra: readonly Meta[], ctx: PotCtx): string | null {
+function moveExtras(type: B, a: Slots, all: readonly Meta[], ctx: PotCtx): string | null {
+  // A join of a race on Pyth prices passes the race's sponsored price accounts first (`join_race::split`): the screen that read
+  // the pot's Cake names them (`ctx.races`), the bytes cannot; an account of them not named there is not trusted.
+  const lead = POT_JOINS.includes(type) ? (ctx.races?.get(a.pot.address) ?? []) : [];
+  const got = leadingAccounts(
+    all,
+    lead,
+    `a join of a race takes each subject's own price account (${lead.length}), read-only, in subject order, before its token tail`,
+  );
+  if ("problem" in got) return got.problem;
+  const extra = got.rest;
   const read = ctx.pots?.get(a.pot.address);
   if (read === undefined)
     return extra.length > 0 ? `${TAKES}: a token tail is trusted only on a pot the screen read as USDC` : null;

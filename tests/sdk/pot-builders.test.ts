@@ -143,8 +143,12 @@ describe("the pot's builders", () => {
     await expect(T.buildTeamPotOpenContest(stage)).rejects.toThrow("stage must be");
     const join = { baker: who, pot, minReturnBps: 0, expectedEntryTotal: 0n, joinIndex: 0, amount: 1n };
     await expect(T.buildPotJoin({ ...join, answer: 256 })).rejects.toThrow("one byte");
-    await expect(T.buildPotJoin({ ...join, answer: 1, lockAccounts: [pot] })).rejects.toThrow("no lock account");
+    // Sprint 51: a race's join passes each subject's price account after the listed slots, read-only (`lockAccounts`).
+    const locked = await T.buildPotJoin({ ...join, answer: 1, lockAccounts: [pot] });
+    const plain = await T.buildPotJoin({ ...join, answer: 1 });
+    expect(locked.accounts).toHaveLength((plain.accounts?.length ?? 0) + 1);
+    expect(locked.accounts?.at(-1)).toEqual({ address: pot, role: 0 });
     const voucher = { ...join, answer: 1, nonce: 1n, loader: pot, lockAccounts: [pot] };
-    await expect(T.buildPotVoucherJoin(voucher)).rejects.toThrow("no lock account");
+    expect((await T.buildPotVoucherJoin(voucher)).accounts?.at(-1)).toEqual({ address: pot, role: 0 });
   });
 });

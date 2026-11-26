@@ -27,7 +27,26 @@ export const POT_COPY = {
       ? "Multiple choice"
       : format === Format.Ranges || format === "Ranges"
         ? "Ranges"
-        : "A question with several answers",
+        : format === Format.Race || format === "Race"
+          ? // Section 14's name of F8, the one public word for it (never "race").
+            "Which gets there first"
+          : format === Format.When || format === "When"
+            ? "When"
+            : format === Format.HowMany || format === "HowMany"
+              ? "How many"
+              : format === Format.Ranking || format === "Ranking"
+                ? "Ranking"
+                : "A question with several answers",
+  /** [PROP, Sprint 51] A race decided early: its touch book closed before the deadline and the review runs; nothing is paid yet. */
+  decidedEarly: "Decided early, paying after the review.",
+  /** [PROP, Sprint 51] The rules the four formats' pages say once, under the answers. */
+  raceRule: "The first to reach its target at a whole minute wins; the same minute is a tie.",
+  periodRule: "A period includes its first day and excludes its last.",
+  equalRule: "A price that ends equal does not count.",
+  rankRule: (lowestFirst: boolean) =>
+    lowestFirst
+      ? "Each answer lists the three from the lowest change to the highest."
+      : "Each answer lists the three from the highest change to the lowest.",
   /** Section 14: "Join <answer>" ("Join SOL"). */
   join: (answer: string) => SITE_WORDS.join.en.replace("<answer>", answer),
   /** Section 14: the tied answers. */

@@ -11,6 +11,7 @@
 import { feedLabel, feedSymbol, formatScaled, formatSol } from "@brot/sdk/read";
 import type { PotSummary, PotWalletRow } from "@brot/sdk/schemas";
 
+import { newRouteAnswerName } from "./answer-names-new";
 import { POT_COPY } from "./copy";
 
 type Names = PotSummary["names"];
@@ -36,9 +37,25 @@ function boundOf(value: string | null | undefined, names: NonNullable<Names>): s
 export function answerNames(names: Names | undefined, count: number): string[] {
   const fallback = (i: number) => `Answer ${i + 1}`;
   if (!names) return Array.from({ length: count }, (_, i) => fallback(i));
+  // A subject by its ticker, or a house curve by its address, shortened.
+  const subjectName = (s: number): string | null => {
+    const subject = names.subjects[s];
+    if (!subject) return null;
+    if (subject.source === "DbcGraduation")
+      return subject.key ? `Curve ${subject.key.slice(0, 4)}…${subject.key.slice(-4)}` : null;
+    const symbol = subject.key ? feedSymbol(subject.key) : null;
+    return symbol ? feedLabel(symbol).replace(/\/USD$/, "") : null;
+  };
   return Array.from({ length: count }, (_, i) => {
     const a = names.answers.find((x) => x.index === i);
     if (!a || a.kind === "unknown") return fallback(i);
+    // Sprint 51: a period said as dates, a count range as counts, a ranking's order as its subjects in order.
+    const fresh = newRouteAnswerName(names, a, subjectName);
+    if (fresh !== null) return fresh;
+    if (names.format === "Race" && a.kind === "none") return "None";
+    if (a.kind === "subject" && a.subject !== null && a.subject !== undefined)
+      return subjectName(a.subject) ?? fallback(i);
+    if (a.kind === "order") return fallback(i);
     if (a.kind === "range") {
       const [low, high] = [a.low, a.high];
       const [lo, hi] = [boundOf(low, names), boundOf(high, names)];
@@ -97,7 +114,24 @@ export type PotListCard = {
   /** Section 14's sentence, or `null`: a demonstration says so; one the indexer cannot tell about says "maybe". */
   demo: string | null;
   usdc: boolean;
+  /** A race whose book closed before the deadline and whose review runs, nothing paid yet (Sprint 51): "decided early". */
+  early: boolean;
 };
+
+/**
+ * A race decided early, from what the list serves (`resolved_at`, the book's close, before `deadline_at`) while its review runs or
+ * its result is final and nothing is paid (QUESTION-FORMATS-SPEC 1.0.6 section 6.8).
+ */
+export const decidedEarlyOf = (
+  p: Pick<PotSummary, "phase" | "names" | "resolved_at" | "deadline_at" | "void_reason" | "cancelled">,
+): boolean =>
+  p.names?.format === "Race" &&
+  (p.phase === "in_review" || p.phase === "final") &&
+  !p.void_reason &&
+  !p.cancelled &&
+  p.resolved_at !== null &&
+  p.resolved_at !== undefined &&
+  BigInt(p.resolved_at) < BigInt(p.deadline_at);
 
 /**
  * A link to the pot's page. While the pot exists on chain it is the address alone (the chain's page); a closed pot
@@ -134,6 +168,7 @@ export function cardOf(p: PotSummary, now: bigint): PotListCard {
             : null
           : null,
     usdc,
+    early: decidedEarlyOf(p),
   };
 }
 
@@ -162,6 +197,8 @@ export function rowCardOf(row: PotWalletRow, now: bigint): PotListCard {
           ? POT_COPY.maybeDemo
           : null,
     usdc,
+    // A wallet's row carries no review end or result time: it never says "decided early" (the pot's own page does).
+    early: false,
   };
 }
 

@@ -28,6 +28,7 @@ import { potCakeAddress, potEntryAddress } from "../read/pdas-questions";
 import { assertDeploy } from "../read/program-data";
 import { fetchRaw, readChainTime, rentExemptMinimum, type SolanaRpc } from "../read/rpc";
 import { checkPotJoin, type PotJoinCheck } from "../read/validate/pot-join";
+import { raceJoinAccounts } from "../read/validate/pot-join-race";
 import { buildPotJoin } from "./builders/pot-join";
 import { messageFor } from "./message";
 import { PotPreparationError } from "./prepare-pot-error";
@@ -100,7 +101,14 @@ export async function preparePotJoin(a: {
   const entry = entryRaw && entryRaw.data.length > 0 ? decodePotEntry(entryRaw) : null;
   const chain = await readChainTime(rpc);
   const config = decodeGlobalConfig(configRaw);
+  // Sprint 51: a race on Pyth prices passes each subject's sponsored price account (read as it stands), after the listed slots.
+  const cakeView = viewCake(cakeRaw);
+  const racers = await raceJoinAccounts(cakeView);
+  const lives = await Promise.all(racers.map((at) => fetchRaw(rpc, at as Address)));
   const input = {
+    slot: chain.slot,
+    lives,
+    expectedLives: racers,
     pot,
     potAddress: a.pot,
     cakeAddress: await potCakeAddress(a.pot),
@@ -133,11 +141,17 @@ export async function preparePotJoin(a: {
     expectedEntryTotal: check.expectedEntryTotal,
     joinIndex: check.joinIndex,
     maxTurboLamports: check.turbo,
+    lockAccounts: racers as Address[],
     usdc,
   });
   const message = await messageFor(rpc, a.baker, ix);
   const transaction = compileTransaction(message);
-  const context = { cluster: "devnet" as const, pots: new Map([[a.pot as string, pot]]) };
+  const context = {
+    cluster: "devnet" as const,
+    pots: new Map([[a.pot as string, pot]]),
+    // A race's join passes its subjects' price accounts first: the Cake this screen read names them, the bytes do not.
+    ...(racers.length > 0 ? { races: new Map([[a.pot as string, racers]]) } : {}),
+  };
   const summary = summarizeMessage(transaction.messageBytes, { signer: a.baker.address, context });
   if (!summary.trusted) throw new PotPreparationError("join", summary.lines.join(" | "));
   const said = usdc ? summary.unitsAtMost : summary.lamportsAtMost - summary.priorityFeeAtMost;

@@ -117,7 +117,14 @@ export function potPageModel(a: {
   const usdc = pot.currency === Currency.Usdc;
   const unit = usdc ? USDC_UNIT : LAMPORTS;
   const state = potPublicState(pot, chain, {
-    cake: { state: cake.state, infoAt: cake.infoAt },
+    // Sprint 51: a race's book closing before the deadline says "decided early" (the book's close and the deadline).
+    cake: {
+      state: cake.state,
+      infoAt: cake.infoAt,
+      format: cake.format,
+      bookClosesAt: cake.bookClosesAt,
+      deadlineAt: cake.content.deadlineAt,
+    },
     locked: clockLocked(cake, chain),
   });
   const names = potAnswerNames(cake) ?? Array.from({ length: pot.answerCount }, (_, i) => `Answer ${i + 1}`);

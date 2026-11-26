@@ -4,8 +4,8 @@
  *          pots/{pot_open,house_pot_open,opening,opening_parts,opening_rules}.rs): from the question, the config, the
  *          chain's clock and the accounts the opening reads, the first refusal the program would return, in its order,
  *          or what the opening will store and charge. The program decides (A-10).
- * Version: 0.2.0 (Sprint 50: F5's level and Clock births, ./pot-level.ts; 0.1.0)
- * Sprint:  49 (lane qw: the pot in the SDK); 50
+ * Version: 0.3.0 (Sprint 51: the four new formats' shape and births, ./pot-shape-new.ts and ./pot-birth-new.ts; 0.2.0, Sprint 50: F5's level and Clock births, ./pot-level.ts; 0.1.0)
+ * Sprint:  49 (lane qw: the pot in the SDK); 50; 51
  *
  * Order, `pot_open`: the tier and currency bytes; no team key, not the admin; a credit's switch; the pause; the formats
  * section set and the format switched on; a paid tier the table offers, with terms (a credit's too); the credit's
@@ -37,7 +37,9 @@ import { checkClockBirth, checkLevelBirth, checkPriceSubjects } from "./pot-leve
 import { absent, requireCreatable, requireNewQuestion, type AccountShape } from "./open-accounts";
 import { openingTier, requireTierOffered } from "./open-rules";
 import { chargeUnits, minEntryUnits, openingCurrency } from "./open-v1";
+import { isAbsoluteRace, checkRaceBirth, checkWhenBirth } from "./pot-birth-new";
 import { checkPotFields, checkPotShape } from "./pot-shape";
+import { isNewPotFormat } from "./pot-shape-new";
 import { checkCurvesBirth, checkPotShapeStamps, isStampsAsk, potStampHouseDemo } from "./pot-shape-stamps";
 
 /** Which instruction opens: `pot_open` paid or with a credit, or the house's `house_pot_open`. */
@@ -68,7 +70,12 @@ export type PotOpenCheckInput = {
    * listed slots (`opening_level.rs`); `null` when it was not passed, which the program refuses for that pair.
    */
   live?: FetchedAccount | null;
-  /** F5 on the Clock: the Clock sysvar's epoch start and the EpochSchedule, the pace `projected_start` reads. */
+  /**
+   * A race on absolute targets (Sprint 51): each subject's sponsored price account, the live accounts the opening passes after
+   * the listed slots, in subject order (`opening_new::levels`); a missing one is refused as the program refuses a wrong one.
+   */
+  lives?: readonly (FetchedAccount | null)[];
+  /** F5 on the Clock, and F9: the Clock sysvar's epoch start and the EpochSchedule, the pace `projected_start` reads. */
   pace?: EpochPace | null;
   /** F4 on DBC stamps (question 68): each subject's curve, the `VirtualPool` the opening passes first after the listed slots, in subject order. */
   curves?: readonly (FetchedAccount | null)[];
@@ -153,7 +160,9 @@ async function check(i: PotOpenCheckInput): Promise<Extract<PotOpenCheck, { ok: 
   const formats = checkHandler(i, config, currency, tier);
   // A question on DBC curves has its own shape (`shape_stamps.rs`) and opens only as a house demonstration with an operator.
   const stamps = isStampsAsk(ask);
-  const source = stamps ? checkPotShapeStamps(ask, formats) : checkPotShape(ask, formats);
+  // Sprint 51: the four new formats check their own shape, on stamps too (`opening_new::check_shape`).
+  const source =
+    stamps && !isNewPotFormat(ask.format) ? checkPotShapeStamps(ask, formats) : checkPotShape(ask, formats);
   if (stamps) potStampHouseDemo(i.path, i.operators);
   if (i.path !== "house" && ((formats.publicSources >>> source) & 1) === 0) refuse("SourceNotPublic");
   const { payment, minEntry } = charge(i, config, currency, tier);
@@ -178,6 +187,10 @@ async function check(i: PotOpenCheckInput): Promise<Extract<PotOpenCheck, { ok: 
     if (source === SubjectSource.PythPrice)
       await checkLevelBirth({ ask, subjects, live: i.live ?? null, config, chain });
     else checkClockBirth({ ask, content, chain, pace: i.pace ?? null, projected: projectedStart });
+  } else if (isAbsoluteRace(ask)) {
+    await checkRaceBirth({ ask, subjects, live: i.lives ?? [], config, chain });
+  } else if (ask.format === Format.When && source === SubjectSource.Clock) {
+    checkWhenBirth(ask, chain, i.pace ?? null);
   }
   const questionKey = potQuestionKey(potContentHash(ask, content, subjects), currency);
   requireCreatable(i.accounts.pot);
