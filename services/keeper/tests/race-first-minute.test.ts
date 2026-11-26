@@ -7,7 +7,7 @@
  */
 import { describe, expect, test } from "bun:test";
 
-import { firstMinute, scanSpan } from "../src/race-rules";
+import { firstMinute, reached, scanSpan } from "../src/race-rules";
 import { OPEN, race } from "./kit/race-fixture";
 
 describe("the first minute a touch may be proved for", () => {
@@ -19,5 +19,10 @@ describe("the first minute a touch may be proved for", () => {
     expect(firstMinute(mid)).toBe(OPEN + 60n);
     expect(scanSpan(mid, OPEN + 600n, 5n, null)?.from).toBe(OPEN + 60n);
     expect(scanSpan(on, OPEN + 600n, 5n, null)?.from).toBe(OPEN);
+  });
+
+  test("a percent race whose baseline is zero or below is never touched (the program voids it)", () => {
+    const c = race({ fields: [1], targets: [1_000n], baselines: [0], baseline: 0n });
+    expect(reached(c, 0, 1_000_000n)).toBe(false);
   });
 });

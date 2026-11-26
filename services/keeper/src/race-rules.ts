@@ -57,6 +57,7 @@ export function reached(cake: Cake, i: number, price: bigint): boolean {
   const above = cake.subjects[i]!.direction === Direction.Above;
   if (!isPercent(cake, i)) return above ? price >= stored : price <= stored;
   if (!has(cake.recorded, bit(i, BASELINE))) return false;
+  if (cake.records[i]!.baseline <= 0n) return false; // a baseline at or below zero voids the race (lane qp's fix round): no touch
   const line = cake.records[i]!.baseline * (above ? 10_000n + stored : 10_000n - stored);
   return above ? price * 10_000n >= line : price * 10_000n <= line;
 }

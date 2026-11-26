@@ -18,6 +18,7 @@ import { gone, total } from "../../../tests/brot/questions-pot-settle-kit";
 import { expectOk, fundedWallet, setTime } from "../../../tests/brot/setup";
 import { USD, usdcBaker } from "../../../tests/brot/usdc-support";
 import { potKeeperOn } from "./kit/pot-keeper";
+import { served } from "./kit/served";
 
 const FORMATS = (1 << 2) | (1 << PotFormat.HowMany) | (1 << PotFormat.Ranking);
 /** Question 97's shape: ranges {0}, {1}, {2 or 3}; the minimum change M = 0; the higher. */
@@ -64,12 +65,25 @@ async function drive(l: Awaited<ReturnType<typeof life>>) {
   expect((await k.cycle()).report.recorded).toBe(3);
   setTime(w.client, (readPot(w, at.pot).deadline_at as bigint) + 30n);
   expect((await k.cycle()).report.recorded).toBe(3);
+  // As served from the program's own events, once recorded: the baselines and measures, no verdict yet (`final` only after the result).
+  const recorded = await served(k, w, at.pot, "open");
+  expect(["count", "rank"]).toContain(recorded.view.kind);
+  expect(recorded.view.subjects.every((s: { baseline: string | null }) => s.baseline !== null)).toBe(true);
+  expect(recorded.view.subjects.every((s: { met?: boolean | null }) => s.met === null || s.met === undefined)).toBe(
+    true,
+  );
+  expect(recorded.winners).toBeNull();
   expect((await k.cycle()).report.resolved).toBe(1);
   expect(readPot(w, at.pot).status).toBe(Status.InReview);
   const winners = readCake(w, at.cake).winners;
+  const review = await served(k, w, at.pot, "in_review");
+  expect(review.winners).toEqual(
+    Array.from({ length: 6 }, (_, i) => i).filter((i) => Math.floor(winners / 2 ** i) % 2 === 1),
+  );
   setTime(w.client, (readPot(w, at.pot).review_ends_at as bigint) + 1n);
   for (let run = 0; run < 8 && !gone(w, at.pot); run++) await k.cycle();
   for (const account of l.accounts) expect(gone(w, account)).toBe(true);
+  expect((await served(k, w, at.pot, "closed")).settle_mode).toBe("Split");
   expect(await total(w, l.wallets, l.accounts, l.usdc)).toEqual(l.before);
   expect(k.alerts.filter((a) => a.startsWith("pot_step_spent"))).toEqual([]);
   expect(k.logs.filter((e) => e.event === "pot-error")).toEqual([]);
