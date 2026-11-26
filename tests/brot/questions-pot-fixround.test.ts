@@ -8,6 +8,7 @@
  * Sprint:  50 (the fix round)
  */
 import { describe, expect, test } from "bun:test";
+import type { EncodedAccount } from "@solana/kit";
 
 import { decode, encode } from "./layouts";
 import * as P from "./program";
@@ -18,7 +19,7 @@ import { ask, E8, openPot, potWorld, readPot } from "./questions-pot-kit";
 import { ready } from "./questions-pot-ready";
 import { gone, potFinalizeIx, potTallyIx, settleAll } from "./questions-pot-settle-kit";
 import { pauseEntriesIx } from "./instructions";
-import { expectError, expectOk, fundedWallet, now, send, setTime } from "./setup";
+import { accountData, expectError, expectOk, fundedWallet, now, send, setTime } from "./setup";
 import { GLOBAL_CONFIG } from "./structs";
 import { load } from "./vouchers";
 
@@ -29,9 +30,13 @@ const BACKSTOP = 2_592_000n;
 /** The shared open count, written as a counter that went wrong would leave it. */
 async function setOpen(w: Awaited<ReturnType<typeof potWorld>>, open: number) {
   const at = await P.configPda();
-  const account = w.client.svm.getAccount(at);
-  const config = decode(GLOBAL_CONFIG, account.data);
-  w.client.svm.setAccount({ ...account, address: at, data: encode(GLOBAL_CONFIG, { ...config, open_campaigns: open }) });
+  const account = w.client.svm.getAccount(at) as EncodedAccount;
+  const config = decode(GLOBAL_CONFIG, new Uint8Array(account.data));
+  w.client.svm.setAccount({
+    ...account,
+    address: at,
+    data: encode(GLOBAL_CONFIG, { ...config, open_campaigns: open }),
+  });
 }
 
 describe("item 4: the backstop never waits on the shared open counter", () => {
@@ -49,7 +54,7 @@ describe("item 4: the backstop never waits on the shared open counter", () => {
     const pot = readPot(stuck.w, stuck.at.pot);
     expect([pot.settle_mode, pot.backstop, pot.void_reason]).toEqual([3, 1, P.VoidReason.MissedWindow]);
     expect(done.events.map((e) => e.name)).toEqual(["PotFinalized"]);
-    const config = decode(GLOBAL_CONFIG, stuck.w.client.svm.getAccount(await P.configPda()).data);
+    const config = decode(GLOBAL_CONFIG, accountData(stuck.w, await P.configPda()));
     expect(config.open_campaigns).toBe(0);
   });
 });

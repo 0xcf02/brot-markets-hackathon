@@ -7,13 +7,7 @@ import { describe, expect, test } from "bun:test";
 
 import { readPot, readPotEntry } from "./questions-pot-kit";
 import { ready } from "./questions-pot-ready";
-import {
-  potCloseIx,
-  potTallyIx,
-  prizeIx,
-  shareIx,
-  sponsorPrizeIx,
-} from "./questions-pot-settle-kit";
+import { potCloseIx, potTallyIx, prizeIx, shareIx, sponsorPrizeIx } from "./questions-pot-settle-kit";
 import { balance, expectError, expectOk, send } from "./setup";
 
 describe("diff audit proofs 2", () => {
@@ -36,7 +30,10 @@ describe("diff audit proofs 2", () => {
     expectError(await send(r.w, [await potTallyIx(r.at, mine.entry, mine.baker, 0, 0)]), "JoinAccountsMismatch");
     const before = balance(r.w, mine.entry);
     const long = await send(r.w, [await potTallyIx(r.at, mine.entry, mine.baker, 0, joins + 1)]);
-    console.log("P6 long page", long.ok ? "ok" : JSON.stringify(long, (_, v) => (typeof v === "bigint" ? `${v}` : v)).slice(0, 300));
+    console.log(
+      "P6 long page",
+      long.ok ? "ok" : JSON.stringify(long, (_, v) => (typeof v === "bigint" ? `${v}` : v)).slice(0, 300),
+    );
     expect(long.ok).toBe(false);
     expect(balance(r.w, mine.entry)).toBe(before);
     const split = await ready(false, "finalized");

@@ -65,7 +65,9 @@ for (const usdc of [false, true]) {
       const r = await ready(usdc, "tallied");
       const pot = readPot(r.w, r.at.pot);
       const books = pot.books as Record<string, bigint[]>;
-      patchAccount(r.w, r.at.pot, POT, { books: { ...books, pool: books.pool!.map((v, i) => (i === 0 ? v + 1n : v)) } });
+      patchAccount(r.w, r.at.pot, POT, {
+        books: { ...books, pool: books.pool!.map((v, i) => (i === 0 ? v + 1n : v)) },
+      });
       expectError(await send(r.w, [await potFinalizeIx(r.at)]), "InvariantViolated");
     });
   });

@@ -9,30 +9,12 @@ import { describe, expect, test } from "bun:test";
 
 import * as P from "./program";
 import { cakeResolveIx } from "./questions-cake-flow";
-import {
-  joinPot,
-  potAddPrizeIx,
-  potContestIx,
-  potDecideIx,
-  potVoidIx,
-  recordAll,
-} from "./questions-pot-flow";
+import { joinPot, potAddPrizeIx, potContestIx, potDecideIx, potVoidIx, recordAll } from "./questions-pot-flow";
 import { contested, STAGE1, STAGE2 } from "./questions-pot-contested";
 import { ask, E8, openPot, potWorld, readPot } from "./questions-pot-kit";
 import { ready } from "./questions-pot-ready";
-import {
-  gone,
-  potCloseIx,
-  potFinalizeIx,
-  settleAll,
-} from "./questions-pot-settle-kit";
-import {
-  expectError,
-  expectOk,
-  fundedWallet,
-  send,
-  setTime,
-} from "./setup";
+import { gone, potCloseIx, potFinalizeIx, settleAll } from "./questions-pot-settle-kit";
+import { expectError, expectOk, fundedWallet, send, setTime } from "./setup";
 import { USD, usdcBaker } from "./usdc-support";
 
 type R = Awaited<ReturnType<typeof ready>>;

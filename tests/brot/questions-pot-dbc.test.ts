@@ -20,7 +20,7 @@ import { joinPot, potConfirmIx } from "./questions-pot-flow";
 import { addressBytes, ask, openPot, potWorld, readPot, ZERO } from "./questions-pot-kit";
 import { gone, settleAll } from "./questions-pot-settle-kit";
 import { fixtureBytes, setFixture, setRawAccount } from "./readers";
-import { expectError, expectOk, fundedWallet, now, send, setTime } from "./setup";
+import { accountData, expectError, expectOk, fundedWallet, now, send, setTime } from "./setup";
 import { CAKE } from "./structs-questions";
 import { USD, usdcBaker } from "./usdc-support";
 
@@ -134,10 +134,10 @@ describe("dbc pot: the stamp record", () => {
     expectError(await send(r.w, [cakeRecordIx(r.at.cake, r.at.pot, 1, 1 << 1, [r.list[1]!])]), "BadInstructionData");
     expectOk(await send(r.w, [record(r, [1])]));
     expectError(await send(r.w, [record(r, [1])]), "RecordAlreadyMade");
-    // A stamp read from a price subject is no record either.
+    // A stamp asked of a price subject's Cake is `InstructionNotBuilt`, as it was before question 68.
     const prices = await potWorld();
     const p = await openPot(prices, ask(prices));
-    expectError(await send(prices, [cakeRecordIx(p.cake, p.pot, STAMP, 1, [p.pot])]), "BadInstructionData");
+    expectError(await send(prices, [cakeRecordIx(p.cake, p.pot, STAMP, 1, [p.pot])]), "InstructionNotBuilt");
   });
 
   test("a recorded stamp moves info_at to the earliest and locks the pot; the real stage-1 bytes record as they stand", async () => {
@@ -195,7 +195,7 @@ async function lifecycle(usdc: boolean, stamps: Record<number, bigint>, winners:
   return { r, bakers, paid, unit };
 }
 function winnersOf(r: Awaited<ReturnType<typeof opened>>) {
-  const mask = decode(CAKE, r.w.client.svm.getAccount(r.at.cake).data).winners as number;
+  const mask = decode(CAKE, accountData(r.w, r.at.cake)).winners as number;
   return [0, 1, 2, 3, 4, 5, 6, 7].filter((i) => mask & (1 << i));
 }
 

@@ -11,7 +11,14 @@
  * Sprint:  50 (the pot's tally, snapshot, payments and close)
  */
 import { expect } from "bun:test";
-import { generateKeyPairSigner, getAddressEncoder, getProgramDerivedAddress, lamports, type Address } from "@solana/kit";
+import type { ReadonlyUint8Array } from "@solana/kit";
+import {
+  generateKeyPairSigner,
+  getAddressEncoder,
+  getProgramDerivedAddress,
+  lamports,
+  type Address,
+} from "@solana/kit";
 
 import { encode } from "./layouts";
 import * as P from "./program";
@@ -46,7 +53,7 @@ async function gain(read: () => Promise<bigint>, act: () => Promise<unknown>) {
 }
 
 /** A program address and its bump from its seeds. */
-const derive = (seeds: Uint8Array[]) => getProgramDerivedAddress({ programAddress: P.PROGRAM_ID, seeds });
+const derive = (seeds: ReadonlyUint8Array[]) => getProgramDerivedAddress({ programAddress: P.PROGRAM_ID, seeds });
 const text = (s: string) => new TextEncoder().encode(s);
 
 const account = (w: World, address: Address, data: Uint8Array, rent: bigint, owner: Address) =>
@@ -257,7 +264,12 @@ export async function replay(line: string, usdc = false, index = 0) {
   const after = readPot(w, at.pot);
   // What Brot's fee collection moves: what it keeps, the Turbo's fee and, when one side held the money, the one-sided fees.
   const kept = row.snap[9]! + row.snap[11]! + (row.mode === "OneSided" ? oneSided : 0n);
-  expect(await gain(() => fee(), async () => expectOk(await send(w, [await collectFeeIx(w, at)])))).toBe(kept);
+  expect(
+    await gain(
+      () => fee(),
+      async () => expectOk(await send(w, [await collectFeeIx(w, at)])),
+    ),
+  ).toBe(kept);
   const creator = () => hold(after.creator);
   const shareGot =
     after.creator_share_settled === 0
