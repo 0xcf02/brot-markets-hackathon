@@ -24,6 +24,7 @@ import { refuse } from "../errors";
 import { sponsoredPriceAddress } from "../pdas";
 import { QUESTION_CONSTANTS } from "../questions-constants";
 import type { FetchedAccount } from "../quote";
+import { NotEnoughAccountKeys } from "./missing-accounts";
 import { bufferRefusesAt } from "./pot-birth-new";
 
 /** `join_race::price_race`: whether `cake` is a race on Pyth prices. */
@@ -93,7 +94,10 @@ export function checkRaceJoin(
     for (let i = 0; i < subjects.length; i++)
       if (!hasBit(cake.recorded, recordBit(i, "baseline"))) refuse("BaselineNotRecorded");
   for (const [i, subject] of subjects.entries()) {
-    const account = live[i] ?? null;
+    const account = live[i];
+    // Not passed at all: the program's `NotEnoughAccountKeys` (`join_race::split`); a wrong account, or one not on chain:
+    // `MetricAccountMismatch`.
+    if (account === undefined) throw new NotEnoughAccountKeys();
     if (account === null || account.address !== expected[i]) refuse("MetricAccountMismatch");
     const reading = readPriceUpdate(account.owner, account.data, Uint8Array.from(subject.feedId));
     if (reading.exponent !== (cake.records[i]?.exponent ?? 0)) refuse("PriceExponentChanged");

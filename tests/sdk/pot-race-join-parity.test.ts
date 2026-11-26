@@ -88,8 +88,8 @@ describe("the new formats' join in the SDK", () => {
     const clock = w.client.svm.getClock();
     await installLive(w, ["SOL"]);
     setTime(w.client, clock.unixTimestamp + 100_000n);
-    const stale = await both(w, at, baker, live);
-    expect(stale.sdk).toBe(stale.program);
+    // Both say what it is (a price too old to join on), not only that they agree.
+    expect(await both(w, at, baker, live)).toEqual({ sdk: "JoinPriceStale", program: "JoinPriceStale" });
     // A touch locks the pot (the Cake's `info_at`), whatever the price.
     setTime(w.client, clock.unixTimestamp);
     await installLive(w, ["SOL"]);

@@ -181,12 +181,12 @@ describe("the new formats' opening in the SDK", () => {
       [{ epochStart: 4n, epochEnd: 5n }, "CakeContentInvalid"],
       [{ subjects: [price(BTC), price(SOL), price(SOL)] }, "CakeContentInvalid"],
       [{ orderDesc: true }, "accepted"],
-      [{}, "DuplicateQuestion"],
+      // The same question asked again once the one above was opened: the program's own address, and both say so.
+      [{ orderDesc: true }, "DuplicateQuestion"],
     ];
     for (const [over, error] of checks) {
       const got = await both(w3, rank(over));
-      // A duplicate is asked after the one it repeats was opened; a fresh world checks the others one at a time.
-      if (error !== "DuplicateQuestion") expect([over, got]).toEqual([over, { sdk: error, program: error }]);
+      expect([over, got]).toEqual([over, { sdk: error, program: error }]);
     }
   });
 

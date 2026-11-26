@@ -26,6 +26,7 @@ import type { PotAsk } from "../pot-ask";
 import type { FetchedAccount } from "../quote";
 import type { ChainTime } from "../rpc";
 import { CAKE_LIMITS, type EpochPace } from "./cake-create";
+import { NotEnoughAccountKeys } from "./missing-accounts";
 import type { StoredSubject } from "../cake-key";
 
 /** `join_rules::buffer_refuses`: the band's edge on the target's side is nearer than the buffer (row 3's margin). */
@@ -68,7 +69,10 @@ export async function checkRaceBirth(i: {
   const targets = raceTargets(i.ask);
   const exponents: number[] = [];
   for (const [n, subject] of i.subjects.entries()) {
-    const account = i.live[n] ?? null;
+    const account = i.live[n];
+    // An account not passed at all is the program's `NotEnoughAccountKeys`; a wrong one (or one that is not on chain) is
+    // `MetricAccountMismatch`.
+    if (account === undefined) throw new NotEnoughAccountKeys();
     if (account === null || account.address !== (await sponsoredPriceAddress(bytesToHex(subject.feedId))))
       refuse("MetricAccountMismatch");
     const reading = readPriceUpdate(account.owner, account.data, subject.feedId);
