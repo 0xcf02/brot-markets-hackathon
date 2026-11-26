@@ -619,323 +619,323 @@ export const OVERRIDES: Record<string, { expect: string; why: string }> = {
   // Sprint 50: the settlement instructions read their own accounts before the generic rule's guess.
   "PotClose|alias|cake|with0": {
     expect: "CakeMismatch",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the Cake slot is another account of the call: it must be the pot's stored Cake (`CakeMismatch`), checked before the pairwise rule",
   },
   "PotClose|alias|cake|with1": {
     expect: "CakeMismatch",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the Cake slot is another account of the call: it must be the pot's stored Cake (`CakeMismatch`), checked before the pairwise rule",
   },
   "PotClose|alias|feeVault|with0": {
     expect: "PdaMismatch",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the fee vault slot is another account of the call: it must be the canonical fee vault PDA (`PdaMismatch`), checked before the pairwise rule",
   },
   "PotClose|alias|feeVault|with1": {
     expect: "PdaMismatch",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the fee vault slot is another account of the call: it must be the canonical fee vault PDA (`PdaMismatch`), checked before the pairwise rule",
   },
   "PotClose|alias|feeVault|with2": {
     expect: "PdaMismatch",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the fee vault slot is another account of the call: it must be the canonical fee vault PDA (`PdaMismatch`), checked before the pairwise rule",
   },
   "PotClose|alias|feeVault|with3": {
     expect: "PdaMismatch",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the fee vault slot is another account of the call: it must be the canonical fee vault PDA (`PdaMismatch`), checked before the pairwise rule",
   },
   "PotClose|alias|potVault|with0": {
     expect: "PdaMismatch",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the fee vault slot is another account of the call: it must be the canonical fee vault PDA (`PdaMismatch`), checked before the pairwise rule",
   },
   "PotClose|alias|question|with0": {
     expect: "PdaMismatch",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the fee vault slot is another account of the call: it must be the canonical fee vault PDA (`PdaMismatch`), checked before the pairwise rule",
   },
   "PotClose|alias|question|with1": {
     expect: "PdaMismatch",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the fee vault slot is another account of the call: it must be the canonical fee vault PDA (`PdaMismatch`), checked before the pairwise rule",
   },
   "PotClose|alias|question|with2": {
     expect: "PdaMismatch",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the fee vault slot is another account of the call: it must be the canonical fee vault PDA (`PdaMismatch`), checked before the pairwise rule",
   },
   "PotClose|alias|rentPayer|with0": {
     expect: "RentPayerNotStored",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the rent payer slot is another account of the call: it must be the payer the Pot stores (`RentPayerNotStored`)",
   },
   "PotClose|alias|rentPayer|with1": {
     expect: "RentPayerNotStored",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the rent payer slot is another account of the call: it must be the payer the Pot stores (`RentPayerNotStored`)",
   },
   "PotClose|alias|rentPayer|with2": {
     expect: "RentPayerNotStored",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the rent payer slot is another account of the call: it must be the payer the Pot stores (`RentPayerNotStored`)",
   },
   "PotClose|alias|rentPayer|with3": {
     expect: "RentPayerNotStored",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the rent payer slot is another account of the call: it must be the payer the Pot stores (`RentPayerNotStored`)",
   },
   "PotClose|stranger|cake": {
     expect: "CakeMismatch",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "a stranger in the Cake slot is not the Cake the Pot stores (`CakeMismatch`)",
   },
   "PotClose|stranger|pot": {
     expect: "AlreadyClosed",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "a System-owned empty account in the pot slot reads as a pot already closed, as today's `close_campaign` reads it (`AlreadyClosed`)",
   },
   "PotClose|stranger|question": {
     expect: "PdaMismatch",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "a stranger in the question marker slot is not the marker PDA of the pot's question key (`PdaMismatch`)",
   },
   "PotClose|stranger|rentPayer": {
     expect: "RentPayerNotStored",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "a stranger in the rent payer slot is not the payer the Pot stores (`RentPayerNotStored`)",
   },
   "PotClose|type|cake|Campaign": {
     expect: "CakeMismatch",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "an account of another type in the Cake slot is not the Cake the Pot stores (`CakeMismatch`)",
   },
   "PotClose|type|cake|Config": {
     expect: "CakeMismatch",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "an account of another type in the Cake slot is not the Cake the Pot stores (`CakeMismatch`)",
   },
   "PotClose|type|cake|Entry": {
     expect: "CakeMismatch",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "an account of another type in the Cake slot is not the Cake the Pot stores (`CakeMismatch`)",
   },
   "PotClose|type|cake|Join": {
     expect: "CakeMismatch",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "an account of another type in the Cake slot is not the Cake the Pot stores (`CakeMismatch`)",
   },
   "PotClose|type|cake|Token": {
     expect: "CakeMismatch",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "an account of another type in the Cake slot is not the Cake the Pot stores (`CakeMismatch`)",
   },
   "PotClose|type|question|Campaign": {
     expect: "PdaMismatch",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "an account of another type in the question marker slot is not the marker PDA (`PdaMismatch`)",
   },
   "PotClose|type|question|Config": {
     expect: "PdaMismatch",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "an account of another type in the question marker slot is not the marker PDA (`PdaMismatch`)",
   },
   "PotClose|type|question|Entry": {
     expect: "PdaMismatch",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "an account of another type in the question marker slot is not the marker PDA (`PdaMismatch`)",
   },
   "PotClose|type|question|Join": {
     expect: "PdaMismatch",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "an account of another type in the question marker slot is not the marker PDA (`PdaMismatch`)",
   },
   "PotClose|type|question|Token": {
     expect: "PdaMismatch",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "an account of another type in the question marker slot is not the marker PDA (`PdaMismatch`)",
   },
   "PotClose|type|rentPayer|Campaign": {
     expect: "RentPayerNotStored",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "an account of another type in the rent payer slot is not the payer the Pot stores (`RentPayerNotStored`)",
   },
   "PotClose|type|rentPayer|Config": {
     expect: "RentPayerNotStored",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "an account of another type in the rent payer slot is not the payer the Pot stores (`RentPayerNotStored`)",
   },
   "PotClose|type|rentPayer|Entry": {
     expect: "RentPayerNotStored",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "an account of another type in the rent payer slot is not the payer the Pot stores (`RentPayerNotStored`)",
   },
   "PotClose|type|rentPayer|Join": {
     expect: "RentPayerNotStored",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "an account of another type in the rent payer slot is not the payer the Pot stores (`RentPayerNotStored`)",
   },
   "PotClose|type|rentPayer|Token": {
     expect: "RentPayerNotStored",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "an account of another type in the rent payer slot is not the payer the Pot stores (`RentPayerNotStored`)",
   },
   "PotCollectFee|alias|feeVault|with0": {
     expect: "PdaMismatch",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the fee vault or the pot's vault slot is another account of the call: each must be its own PDA (`PdaMismatch`), checked before the pairwise rule",
   },
   "PotCollectFee|alias|feeVault|with1": {
     expect: "PdaMismatch",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the fee vault or the pot's vault slot is another account of the call: each must be its own PDA (`PdaMismatch`), checked before the pairwise rule",
   },
   "PotCollectFee|alias|potVault|with0": {
     expect: "PdaMismatch",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the fee vault or the pot's vault slot is another account of the call: each must be its own PDA (`PdaMismatch`), checked before the pairwise rule",
   },
   "PotSettleCreatorShare|alias|potVault|with0": {
     expect: "PdaMismatch",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the pot's vault slot is another account of the call: it must be the vault PDA of the pot (`PdaMismatch`)",
   },
   "PotSettleCreatorShare|stranger|creator": {
     expect: "WrongCreator",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the Pot stores its creator and the program compares the slot with it (a stored-key check), before the generic rule's guess",
   },
   "PotSettleCreatorShare|type|creator|Campaign": {
     expect: "WrongCreator",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the Pot stores its creator and the program compares the slot with it (a stored-key check), before the generic rule's guess",
   },
   "PotSettleCreatorShare|type|creator|Config": {
     expect: "WrongCreator",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the Pot stores its creator and the program compares the slot with it (a stored-key check), before the generic rule's guess",
   },
   "PotSettleCreatorShare|type|creator|Entry": {
     expect: "WrongCreator",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the Pot stores its creator and the program compares the slot with it (a stored-key check), before the generic rule's guess",
   },
   "PotSettleCreatorShare|type|creator|Join": {
     expect: "WrongCreator",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the Pot stores its creator and the program compares the slot with it (a stored-key check), before the generic rule's guess",
   },
   "PotSettleCreatorShare|type|creator|Token": {
     expect: "WrongCreator",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the Pot stores its creator and the program compares the slot with it (a stored-key check), before the generic rule's guess",
   },
   "PotSettleEntry|alias|baker|with0": {
     expect: "WrongBaker",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the baker slot is another account of the call: it must be the baker the entry stores (`WrongBaker`)",
   },
   "PotSettleEntry|alias|baker|with1": {
     expect: "WrongBaker",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the baker slot is another account of the call: it must be the baker the entry stores (`WrongBaker`)",
   },
   "PotSettleEntry|stranger|baker": {
     expect: "WrongBaker",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the Pot stores the entry's baker and the program compares the slot with it (a stored-key check), before the generic rule's guess",
   },
   "PotSettleEntry|stranger|potEntry": {
     expect: "AlreadySettled",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "a System-owned empty account in the entry slot reads as an entry already settled and closed (`AlreadySettled`)",
   },
   "PotSettleEntry|type|baker|Campaign": {
     expect: "WrongBaker",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the Pot stores the entry's baker and the program compares the slot with it (a stored-key check), before the generic rule's guess",
   },
   "PotSettleEntry|type|baker|Config": {
     expect: "WrongBaker",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the Pot stores the entry's baker and the program compares the slot with it (a stored-key check), before the generic rule's guess",
   },
   "PotSettleEntry|type|baker|Entry": {
     expect: "WrongBaker",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the Pot stores the entry's baker and the program compares the slot with it (a stored-key check), before the generic rule's guess",
   },
   "PotSettleEntry|type|baker|Join": {
     expect: "WrongBaker",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the Pot stores the entry's baker and the program compares the slot with it (a stored-key check), before the generic rule's guess",
   },
   "PotSettleEntry|type|baker|Token": {
     expect: "WrongBaker",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the Pot stores the entry's baker and the program compares the slot with it (a stored-key check), before the generic rule's guess",
   },
   "PotSettleEntry|type|potEntry|Entry": {
     expect: "EntryNotOnCampaign",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the entry names another pot than the one in the pot slot (`EntryNotOnCampaign`), read from the entry's stored keys before its PDA",
   },
   "PotSettleEntry|type|pot|Campaign": {
     expect: "EntryNotOnCampaign",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the entry names another pot than the one in the pot slot (`EntryNotOnCampaign`), read from the entry's stored keys before its PDA",
   },
   "PotSettleEntry|type|pot|Config": {
     expect: "EntryNotOnCampaign",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the entry names another pot than the one in the pot slot (`EntryNotOnCampaign`), read from the entry's stored keys before its PDA",
   },
   "PotSettleEntry|type|pot|Entry": {
     expect: "EntryNotOnCampaign",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the entry names another pot than the one in the pot slot (`EntryNotOnCampaign`), read from the entry's stored keys before its PDA",
   },
   "PotSettleEntry|type|pot|Join": {
     expect: "EntryNotOnCampaign",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the entry names another pot than the one in the pot slot (`EntryNotOnCampaign`), read from the entry's stored keys before its PDA",
   },
   "PotSettlePrize|alias|potVault|with0": {
     expect: "PdaMismatch",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the pot's vault slot is another account of the call: it must be the vault PDA of the pot (`PdaMismatch`)",
   },
   "PotSettlePrize|alias|recipient|with1": {
     expect: "WrongCreator",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the recipient slot is another account of the call: it must be the opener the Pot stores (`WrongCreator`)",
   },
   "PotSettlePrize|stranger|recipient": {
     expect: "WrongCreator",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the Pot stores its opener and the program compares the slot with it (a stored-key check), before the generic rule's guess",
   },
   "PotSettlePrize|type|recipient|Campaign": {
     expect: "WrongCreator",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the Pot stores its opener and the program compares the slot with it (a stored-key check), before the generic rule's guess",
   },
   "PotSettlePrize|type|recipient|Config": {
     expect: "WrongCreator",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the Pot stores its opener and the program compares the slot with it (a stored-key check), before the generic rule's guess",
   },
   "PotSettlePrize|type|recipient|Entry": {
     expect: "WrongCreator",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the Pot stores its opener and the program compares the slot with it (a stored-key check), before the generic rule's guess",
   },
   "PotSettlePrize|type|recipient|Join": {
     expect: "WrongCreator",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the Pot stores its opener and the program compares the slot with it (a stored-key check), before the generic rule's guess",
   },
   "PotSettlePrize|type|recipient|Token": {
     expect: "WrongCreator",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the Pot stores its opener and the program compares the slot with it (a stored-key check), before the generic rule's guess",
   },
   "PotSettleSponsorPrize|alias|potVault|with0": {
     expect: "PdaMismatch",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the pot's vault slot is another account of the call: it must be the vault PDA of the pot (`PdaMismatch`)",
   },
   "PotSettleSponsorPrize|alias|sponsor|with1": {
     expect: "SponsorNotInPot",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the sponsor slot is another account of the call: it must be one of the three the Pot stores (`SponsorNotInPot`)",
   },
   "PotSettleSponsorPrize|stranger|sponsor": {
     expect: "SponsorNotInPot",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "a stranger in the sponsor slot holds no place in the Pot (`SponsorNotInPot`)",
   },
   "PotSettleSponsorPrize|type|sponsor|Campaign": {
     expect: "SponsorNotInPot",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "an account of another type in the sponsor slot holds no place in the Pot (`SponsorNotInPot`)",
   },
   "PotSettleSponsorPrize|type|sponsor|Config": {
     expect: "SponsorNotInPot",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "an account of another type in the sponsor slot holds no place in the Pot (`SponsorNotInPot`)",
   },
   "PotSettleSponsorPrize|type|sponsor|Entry": {
     expect: "SponsorNotInPot",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "an account of another type in the sponsor slot holds no place in the Pot (`SponsorNotInPot`)",
   },
   "PotSettleSponsorPrize|type|sponsor|Join": {
     expect: "SponsorNotInPot",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "an account of another type in the sponsor slot holds no place in the Pot (`SponsorNotInPot`)",
   },
   "PotSettleSponsorPrize|type|sponsor|Token": {
     expect: "SponsorNotInPot",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "an account of another type in the sponsor slot holds no place in the Pot (`SponsorNotInPot`)",
   },
   "PotTally|stranger|baker": {
     expect: "PdaMismatch",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the baker must derive the entry's PDA (`PdaMismatch`): a stranger does not",
   },
   "PotTally|type|baker|Campaign": {
     expect: "PdaMismatch",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the baker must derive the entry's PDA (`PdaMismatch`): an account of another type does not",
   },
   "PotTally|type|baker|Config": {
     expect: "PdaMismatch",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the baker must derive the entry's PDA (`PdaMismatch`): an account of another type does not",
   },
   "PotTally|type|baker|Entry": {
     expect: "PdaMismatch",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the baker must derive the entry's PDA (`PdaMismatch`): an account of another type does not",
   },
   "PotTally|type|baker|Join": {
     expect: "PdaMismatch",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the baker must derive the entry's PDA (`PdaMismatch`): an account of another type does not",
   },
   "PotTally|type|baker|Token": {
     expect: "PdaMismatch",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "the baker must derive the entry's PDA (`PdaMismatch`): an account of another type does not",
   },
   "PotTally|type|potEntry|Entry": {
     expect: "WrongTag",
-    why: "the pot settlement's own check order (Sprint 50): the entry, the pot and the fee vault are read before the wallet",
+    why: "a campaign's Entry in a pot entry slot carries another tag: the tag is the first refusal (`WrongTag`)",
   },
   // Sprint 49: a pot's join loads an entry the program owns (owner, length, tag) before it creates one.
   "PotJoin|type|potEntry|Config": {
