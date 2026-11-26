@@ -21,7 +21,7 @@ export const SCHEMA_POTS: readonly string[] = [
     deadline_at INTEGER NOT NULL, phase TEXT NOT NULL, cancelled INTEGER NOT NULL, void_reason TEXT, settle_mode TEXT,
     winners TEXT, wallets INTEGER NOT NULL, prize_lamports TEXT NOT NULL, resolved_at INTEGER, closed_at INTEGER,
     closed_slot INTEGER, last_slot INTEGER NOT NULL, names TEXT, pools TEXT NOT NULL, detail TEXT NOT NULL,
-    review_ends_at INTEGER,
+    review_ends_at INTEGER, pending_fee TEXT,
     PRIMARY KEY (pot, opening))`,
   `CREATE INDEX IF NOT EXISTS pots_phase ON pots (phase, closed_slot)`,
   `CREATE TABLE IF NOT EXISTS pot_entries (
@@ -36,14 +36,23 @@ export const SCHEMA_POTS: readonly string[] = [
 
 /**
  * Sprint 51: `pots.review_ends_at` (the end of the review window the pot copied: `resolved_at` plus `review_window_secs`,
- * null before the result) is a column an older pots table lacks, added as the last one so an upgraded file and a new one
- * have the same columns in the same order. A pot projected before the upgrade gains it at its next event.
+ * null before the result) and `pots.pending_fee` (what Brot's fee waits to move once the snapshot is taken: pot-pending.ts) are
+ * columns an older pots table lacks, added as the last ones, in this order, so an upgraded file and a new one have the same
+ * columns in the same order. A pot projected before the upgrade gains them at its next event.
  */
 export function upgradePots(db: Database): void {
   const columns = db.query("PRAGMA table_info(pots)").all() as { name: string }[];
-  if (columns.length > 0 && !columns.some((c) => c.name === "review_ends_at"))
-    db.exec("ALTER TABLE pots ADD COLUMN review_ends_at INTEGER");
+  if (columns.length === 0) return;
+  for (const [name, type] of [
+    ["review_ends_at", "INTEGER"],
+    ["pending_fee", "TEXT"],
+  ] as const)
+    if (!columns.some((c) => c.name === name)) db.exec(`ALTER TABLE pots ADD COLUMN ${name} ${type}`);
 }
+
+/** Whether `pots` has `column` (a read-only file an older writer made may lack the newest). */
+export const hasPotColumn = (db: Database, column: string): boolean =>
+  (db.query("PRAGMA table_info(pots)").all() as { name: string }[]).some((c) => c.name === column);
 
 export const REBUILDABLE_POTS = [
   { table: "pots", columns: "*", order: "pot, opening" },

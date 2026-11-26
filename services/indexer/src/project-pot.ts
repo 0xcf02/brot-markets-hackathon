@@ -29,6 +29,7 @@ import { detailOf } from "./pot-detail";
 import { potSeq } from "./pot-events";
 import { foldPot, modeOf, phaseOf, voidOf, winnersOf, type Facts, type Placed } from "./pot-fold";
 import { namesOf } from "./pot-names";
+import { pendingOf } from "./pot-pending";
 import { inserter } from "./project";
 
 type Stored = StoredEvent & { ord: number };
@@ -143,6 +144,7 @@ export function projectPot(store: Store, pot: string, cluster: Cluster = "devnet
       ...{ wallets, prize_lamports: c.prizeLamports.toString(), resolved_at: time(f.resolved?.data.resolvedAt) },
       // The window the pot copied at its opening, from the resolution: the program's `review_ends_at` (cakes/pot_half.rs).
       review_ends_at: f.resolved ? Number(f.resolved.data.resolvedAt) + c.reviewWindowSecs : null,
+      pending_fee: pendingOf(f), // Brot's fee waiting to move, once the snapshot is taken (pot-pending.ts)
       ...{
         closed_at: time(closed?.blockTime),
         closed_slot: time(closed?.slot),

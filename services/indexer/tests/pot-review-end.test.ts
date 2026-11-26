@@ -46,11 +46,12 @@ describe("a pot's review end", () => {
     expect([typeof one.review_ends_at, two.review_ends_at]).toEqual(["string", null]);
   });
 
-  test("an older file without the column answers null; a writable open adds it last", async () => {
+  test("an older file without the column answers null; a writable open adds the new columns last, in order", async () => {
     const store = await indexed(life("resolved"));
     const columns = () => (store.db.query("PRAGMA table_info(pots)").all() as { name: string }[]).map((c) => c.name);
     const fresh = columns();
-    expect(fresh[fresh.length - 1]).toBe("review_ends_at");
+    expect(fresh.slice(-2)).toEqual(["review_ends_at", "pending_fee"]);
+    store.db.run("ALTER TABLE pots DROP COLUMN pending_fee");
     store.db.run("ALTER TABLE pots DROP COLUMN review_ends_at"); // what a Sprint 50 file looks like
     const body = await get(store, `/api/v1/pots/${P.POT}`);
     expect(body.review_ends_at).toBeNull();
