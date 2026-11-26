@@ -30,7 +30,10 @@ export const chainEvents = (store: Store): DecodedEvent[] =>
 /** Recomputes the table from the events and the live accounts read for this refresh. */
 export function writePoints(store: Store, live: Live): void {
   const events = chainEvents(store);
-  const rows = withPotPoints(pointsTable(withoutHouseDemos(events), live.now), potPointsRows(events, potContext(store)));
+  const rows = withPotPoints(
+    pointsTable(withoutHouseDemos(events), live.now),
+    potPointsRows(events, potContext(store)),
+  );
   const insert = store.db.prepare(
     "INSERT INTO points (wallet, points, entered, decided, updated_slot) VALUES (?, ?, ?, ?, ?)",
   );

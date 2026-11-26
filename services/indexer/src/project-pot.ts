@@ -75,7 +75,9 @@ export type At = { slot: number; ord: number };
  */
 export function projectPot(store: Store, pot: string, cluster: Cluster = "devnet", from?: At): void {
   const starts = store.db
-    .query("SELECT slot, ord FROM events WHERE subject = ? AND name = 'PotOpened' ORDER BY slot, ord, ix_index, inner_index")
+    .query(
+      "SELECT slot, ord FROM events WHERE subject = ? AND name = 'PotOpened' ORDER BY slot, ord, ix_index, inner_index",
+    )
     .all(pot) as At[];
   const after = (a: At, b: At) => a.slot < b.slot || (a.slot === b.slot && a.ord <= b.ord);
   let base = 0;

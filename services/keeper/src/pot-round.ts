@@ -128,7 +128,8 @@ export async function potPass(run: PotRun, first: PotAt): Promise<PotPass> {
       remember(state, current, out.held);
     }
     for (const r of results) record(run, current, r);
-    if (deps.alerter) alertInvariants({ alerter: deps.alerter as Alerter, raised: state.raised }, current.address, results);
+    if (deps.alerter)
+      alertInvariants({ alerter: deps.alerter as Alerter, raised: state.raised }, current.address, results);
     // A landed reserve (`PayoutReserved` only) moved nothing: it is no progress and takes no place of the bound.
     const sent = results.filter((r) => !(r.outcome === "landed" && reservedOnly(r)));
     pass.attempted += sent.length;

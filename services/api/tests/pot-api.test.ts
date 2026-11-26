@@ -101,7 +101,7 @@ describe("the read API forwards a pot's four routes", () => {
       `/api/v1/wallets/${WIN}/pot-entries`,
       `/api/v1/pot-wins/${WIN_KEY}`,
     ])
-      expect(isIndexerRoute(path)).toBe(path.length > 0 && !path.includes("undefined"));
+      expect(isIndexerRoute(path)).toBe(true);
     for (const path of [
       "/api/v1/pots/",
       "/api/v1/pots/short",

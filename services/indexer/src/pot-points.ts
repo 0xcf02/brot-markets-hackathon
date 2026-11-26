@@ -49,7 +49,8 @@ export function potPointsRows(events: readonly DecodedEvent[], ctx: PotContext =
       const o = open.get(`${event.data.pot}#${count.get(event.data.pot) ?? 0}`);
       if (!o || o.closed) continue;
       if (event.name === "PotClosed") o.closed = true;
-      else if (event.name === "PotFinalized") Object.assign(o, { mode: event.data.settleMode, winners: event.data.winners });
+      else if (event.name === "PotFinalized")
+        Object.assign(o, { mode: event.data.settleMode, winners: event.data.winners });
       else if (event.data.amount > 0n)
         (o.wallets.get(event.data.baker) ?? o.wallets.set(event.data.baker, new Set()).get(event.data.baker)!).add(
           event.data.answer,

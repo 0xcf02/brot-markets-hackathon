@@ -96,7 +96,8 @@ export function foldPot(events: readonly Placed[], explained: ReadonlySet<number
     seqs.add(Number(potSeq(e)));
     if (e.name === "PotJoined") join(facts, p, e.data);
     else if (e.name === "PotTallied") tally(facts, e.data);
-    else if (e.name === "PotEntrySettled") settle(facts, e.data, `${e.key.signature}.${e.key.ixIndex}.${e.key.innerIndex}`);
+    else if (e.name === "PotEntrySettled")
+      settle(facts, e.data, `${e.key.signature}.${e.key.ixIndex}.${e.key.innerIndex}`);
     else if (e.name === "CakeRecorded") facts.recorded.push(e.data);
     else if (e.name === "CakeResolved") resolve(facts, p, e.data);
     else if (e.name === "PotContestOpened") facts.contested = true;

@@ -22,7 +22,11 @@ import type { Row } from "./project-entries";
 import { projectPot } from "./project-pot";
 
 /** A record's address; `from` is the place of the earliest event a write stored for it (a pot's projection starts there). */
-export type Subject = { kind: "credits" | "voucher" | "cake" | "pot"; key: string; from?: { slot: number; ord: number } };
+export type Subject = {
+  kind: "credits" | "voucher" | "cake" | "pot";
+  key: string;
+  from?: { slot: number; ord: number };
+};
 
 /**
  * The record a campaign-less event, or a `VoucherUsed`, belongs to; null for any other. Since Sprint 50 a pot's events,

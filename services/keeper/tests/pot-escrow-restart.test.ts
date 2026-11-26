@@ -48,7 +48,9 @@ test("a pot's escrowed payout survives the keeper's restart: the indexer lists i
   expect((await get(`/api/v1/pots/${at.pot}`)).phase).toBe("closed");
   const mine = await get(`/api/v1/wallets/${winner}/escrows`);
   expect(mine.items.map((i: any) => [i.escrow, i.source, i.recipient])).toEqual([[escrow, at.pot, winner]]);
-  expect(store.db.query("SELECT count(*) AS n FROM token_payouts WHERE destination = 'escrow'").get()).toEqual({ n: 1 });
+  expect(store.db.query("SELECT count(*) AS n FROM token_payouts WHERE destination = 'escrow'").get()).toEqual({
+    n: 1,
+  });
 
   // The keeper restarts: a new memory, seeded from the indexer alone (main.ts does it with fetch over HTTP).
   const realFetch = globalThis.fetch;

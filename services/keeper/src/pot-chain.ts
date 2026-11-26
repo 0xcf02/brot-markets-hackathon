@@ -107,8 +107,12 @@ async function discover(rpc: SolanaRpc, scan: PotScan, config: GlobalConfig | nu
   } catch (error) {
     scan.failures += 1;
     scan.nextAt = nowMs + Math.min(DISCOVER_FAIL_MAX_MS, DISCOVER_FAIL_FIRST_MS * 2 ** (scan.failures - 1));
-    o?.log("pot-discovery", { failures: scan.failures, detail: error instanceof Error ? error.message : String(error) });
-    if (scan.failures >= DISCOVER_ALERT_AFTER) o?.alerter?.alert("pot_read_failed", "discovery", { failures: scan.failures });
+    o?.log("pot-discovery", {
+      failures: scan.failures,
+      detail: error instanceof Error ? error.message : String(error),
+    });
+    if (scan.failures >= DISCOVER_ALERT_AFTER)
+      o?.alerter?.alert("pot_read_failed", "discovery", { failures: scan.failures });
     if (scan.known.size === 0) throw error;
   }
 }

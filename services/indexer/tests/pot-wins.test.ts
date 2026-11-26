@@ -45,14 +45,19 @@ describe("a shared win", () => {
     ]);
     let seq = BigInt(next);
     txs.push(at(6, P.confirmed(seq++), P.finalized(seq++, PotSettleMode.Split, 0b10)));
-    txs.push(at(7, P.entrySettled(seq++, A, 1, 3_200_000_000n, 2n * P.SOL), P.entrySettled(seq++, A, 0, 0n, P.SOL / 2n)));
+    txs.push(
+      at(7, P.entrySettled(seq++, A, 1, 3_200_000_000n, 2n * P.SOL), P.entrySettled(seq++, A, 0, 0n, P.SOL / 2n)),
+    );
     txs.push(at(8, P.entrySettled(seq++, B, 3, 0n, P.SOL), P.feeCollected(seq++, 100_000_000n)));
     txs.push(at(9, P.shareSettled(seq++, 10_000_000n), P.prizeSettled(seq++, 4n * P.SOL)));
     txs.push(at(10, P.closedPot(seq++)));
     const store = await indexed(txs);
     const sig = SIG(String.fromCharCode(98 + 7));
     expect((await get(store, `/api/v1/pot-wins/${sig}.0.1`)).error.code).toBe("not_found");
-    expect(await get(store, `/api/v1/pot-wins/${sig}.0.0`)).toMatchObject({ answer: 1, back: { amount: "3200000000" } });
+    expect(await get(store, `/api/v1/pot-wins/${sig}.0.0`)).toMatchObject({
+      answer: 1,
+      back: { amount: "3200000000" },
+    });
     // The key the site needs is on the wallet's row, per answer.
     const row = (await get(store, `/api/v1/wallets/${A}/pot-entries`)).items[0];
     expect(row.answers.map((x: { answer: number; settlement: string }) => [x.answer, x.settlement])).toEqual([
@@ -148,7 +153,9 @@ describe("one bad stored row and the widest page", () => {
         })),
       },
     };
-    const bytes = new TextEncoder().encode(JSON.stringify({ ...one, items: Array.from({ length: 150 }, () => wide) })).length;
+    const bytes = new TextEncoder().encode(
+      JSON.stringify({ ...one, items: Array.from({ length: 150 }, () => wide) }),
+    ).length;
     console.log(`a 150-row page of pot rows: ${bytes} bytes of ${INDEXER_MAX_BYTES}`);
     expect(bytes).toBeLessThan(INDEXER_MAX_BYTES);
     expect((await get(store, `${path}?limit=150`)).items).toHaveLength(1);

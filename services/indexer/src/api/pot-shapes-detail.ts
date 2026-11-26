@@ -64,8 +64,10 @@ export type PotRecorded = {
   slot: string;
   time: string;
   exponent: number;
-  stale: boolean;
-  exponent_changed: boolean;
+  /** `null` when the indexer cannot tell: the subject's source is known only when the kept opening verified. */
+  stale: boolean | null;
+  /** `null` when it cannot tell: a measure with no baseline (a level question's) is not compared with the exponent written at birth. */
+  exponent_changed: boolean | null;
   final: boolean;
 };
 

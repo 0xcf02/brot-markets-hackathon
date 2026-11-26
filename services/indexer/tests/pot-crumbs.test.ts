@@ -67,7 +67,7 @@ describe("Crumbs on a pot", () => {
         ],
       ),
     );
-    // B put in 1.5 SOL (US$150 at the fake rate of 1e-4 US$ per lamport-thousand: 150,000 micros), received nothing.
+    // B put in 1.5 SOL (US$0.15 at the fake rate of 100 micros per 1,000,000 lamports: 150,000 micros), received nothing.
     expect(out).toEqual([
       {
         ...{ baker: B, losing_side: "Net", losing_lamports: "1500000000", usd_micros: "150000", state: "counted" },

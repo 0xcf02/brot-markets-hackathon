@@ -28,7 +28,12 @@ function runner(pots: ReturnType<typeof pot>[], chain: Awaited<ReturnType<typeof
   const logs: { event: string; fields: Record<string, unknown> }[] = [];
   const alerts: string[] = [];
   const deps = {
-    ...{ memory, usdc, nowMs: () => ms, log: (event: string, fields: Record<string, unknown>) => logs.push({ event, fields }) },
+    ...{
+      memory,
+      usdc,
+      nowMs: () => ms,
+      log: (event: string, fields: Record<string, unknown>) => logs.push({ event, fields }),
+    },
     alerter: { alert: (kind: string, k: string) => alerts.push(`${kind}:${k}`) > 0 },
   };
   let ms = 1_000_000;

@@ -6,7 +6,7 @@
  *          `exponent_changed`, a measure whose exponent is not its baseline's; a stake pool's record is never stale),
  *          `final` only once a `CakeResolved` is stored, the Cake's own result (its winners; the campaign's `observed` is
  *          not a pot's and is never served), the snapshot and what the settlement paid.
- * Version: 0.1.0
+ * Version: 0.2.0 (the fix round: `stale` and `exponent_changed` are null when the indexer cannot tell; 0.1.0)
  * Sprint:  50 (lane qs: the pot)
  */
 import { CakeState, SubjectSource, VoidReason } from "@brot/sdk/read";
@@ -41,17 +41,20 @@ function recordsOf(f: Facts, sources: readonly (SubjectSource | undefined)[]): D
     for (const row of out) {
       if (((d.subjects >>> row.subject) & 1) === 0) continue;
       const moment = d.what === 0 ? c.opensAt : c.deadlineAt;
-      const price = sources[row.subject] === SubjectSource.PythPrice;
+      const source = sources[row.subject];
       const time = d.times[row.subject]!;
       row[WHAT[d.what]!] = {
         ...{ value: text(d.values[row.subject]!), slot: text(d.slots[row.subject]!), time: text(time) },
-        ...{ exponent: d.exponents[row.subject]!, stale: price && time - moment > STALE_AFTER },
-        ...{ exponent_changed: false, final: f.resolved !== null },
+        // Staleness is a price's: its source is known only when the kept opening verified, else the indexer cannot tell.
+        ...{ exponent: d.exponents[row.subject]!, final: f.resolved !== null },
+        ...{ stale: source === undefined ? null : source === SubjectSource.PythPrice && time - moment > STALE_AFTER },
+        exponent_changed: d.what === 0 ? false : null, // a measure is compared below, when a baseline is stored
       };
     }
   }
   for (const r of out)
     if (r.baseline && r.measure) r.measure.exponent_changed = r.measure.exponent !== r.baseline.exponent;
+    else if (r.measure && !r.baseline) r.measure.exponent_changed = null; // a level question has no baseline to compare
   return out;
 }
 

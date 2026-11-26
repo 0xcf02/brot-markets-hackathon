@@ -27,7 +27,10 @@ export const PRICES = {
 } as never;
 
 /** An open pot with three bakers entered (A on answer 0, B on 1, C on 2), and the keeper's harness on it. */
-export async function opened(usdc: boolean, o: { bakers?: boolean; settle?: boolean; own?: boolean } = {}) {
+export async function opened(
+  usdc: boolean,
+  o: { bakers?: boolean; settle?: boolean; own?: boolean; ask?: Parameters<typeof ask>[1] } = {},
+) {
   const w = await potWorld();
   // The harness first: its RPC records every transaction the world lands from here on, the opening's and the joins'.
   let opens = 0n;
@@ -41,7 +44,7 @@ export async function opened(usdc: boolean, o: { bakers?: boolean; settle?: bool
   const people = [await baker(), await baker(), await baker()];
   const wallets = [w.creator.address, ...people.map((p) => p.address)];
   const before = await total(w, wallets, [], usdc);
-  const at = await openPot(w, ask(w, { usdc }));
+  const at = await openPot(w, ask(w, { usdc, ...o.ask }));
   expectOk(at.sent);
   if (o.bakers !== false)
     for (const [i, amount] of [2n, 1n, 1n].entries())

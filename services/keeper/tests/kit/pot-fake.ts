@@ -90,7 +90,12 @@ const addressBytes = (a: Address) => new Uint8Array(getAddressEncoder().encode(a
  * A fake chain: `entries` by pot, the wallets whose token account is `usable` (every other is missing), each
  * transaction simulating and landing unless `refuse` is set (a program error at its first instruction).
  */
-export async function fakeChain(o: { entries: Map<string, Address[]>; usable?: Address[]; refuse?: boolean | number; failList?: boolean }) {
+export async function fakeChain(o: {
+  entries: Map<string, Address[]>;
+  usable?: Address[];
+  refuse?: boolean | number;
+  failList?: boolean;
+}) {
   const calls: string[] = [];
   const atas = new Map<string, Address>();
   for (const wallet of o.usable ?? []) atas.set(await ataAddress(wallet, MINT), wallet);
@@ -125,7 +130,8 @@ export async function fakeChain(o: { entries: Map<string, Address[]>; usable?: A
       answer("getLatestBlockhash", { value: { blockhash: ZERO, lastValidBlockHeight: 1_000n } }),
     getRecentPrioritizationFees: () => answer("getRecentPrioritizationFees", []),
     sendTransaction: () => answer("sendTransaction", "sig"),
-    getSignatureStatuses: () => answer("getSignatureStatuses", { value: [{ confirmationStatus: "confirmed", err: null }] }),
+    getSignatureStatuses: () =>
+      answer("getSignatureStatuses", { value: [{ confirmationStatus: "confirmed", err: null }] }),
     getBlockHeight: () => answer("getBlockHeight", 1n),
   };
   const landing = {

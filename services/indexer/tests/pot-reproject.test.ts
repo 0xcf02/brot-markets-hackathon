@@ -132,7 +132,14 @@ describe("a write projects only its own opening", () => {
     const many = Array.from({ length: joins }, (_, i) => P.joined(BigInt(i + 1), T.A, 1, 1_000_000n, { index: i }));
     txs.push(P.landed("b", 101, many, [P.POT, CAKE]));
     for (let i = 0; i < 10; i++)
-      txs.push(P.landed(String.fromCharCode(99 + i), 102 + i, [P.joined(BigInt(joins + 1 + i), T.B, 0, 1_000_000n)], [P.POT, CAKE]));
+      txs.push(
+        P.landed(
+          String.fromCharCode(99 + i),
+          102 + i,
+          [P.joined(BigInt(joins + 1 + i), T.B, 0, 1_000_000n)],
+          [P.POT, CAKE],
+        ),
+      );
     return txs;
   };
 

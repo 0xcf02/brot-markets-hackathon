@@ -39,7 +39,14 @@ type EntryRow = {
   turbo_paid: string | null;
   settlement: string | null;
 };
-type Head = { pot: string; opening: number; first_slot: number; first_signature: string; first_ix: number; first_inner: number };
+type Head = {
+  pot: string;
+  opening: number;
+  first_slot: number;
+  first_signature: string;
+  first_ix: number;
+  first_inner: number;
+};
 
 const ENTRY_COLUMNS = "answer, amount, turbo, voucher, joins, last_slot, settled, paid, turbo_paid, settlement";
 const big = (n: string | null) => BigInt(n ?? "0");
@@ -90,14 +97,21 @@ export function walletPotsPage(store: Store, wallet: string, page: WalletPage) {
        WHERE rn = 1 ${before ? "AND (first_slot, first_signature, first_ix, first_inner) < (?, ?, ?, ?)" : ""}
        ORDER BY first_slot DESC, first_signature DESC, first_ix DESC, first_inner DESC LIMIT ?`,
     )
-    .all(...[wallet, ...(before ? [before.slot, before.signature, before.ix, before.inner] : []), page.limit + 1]) as Head[];
+    .all(
+      ...[wallet, ...(before ? [before.slot, before.signature, before.ix, before.inner] : []), page.limit + 1],
+    ) as Head[];
   const kept = heads.slice(0, page.limit);
   const last = kept[kept.length - 1];
   return {
     items: kept.map((h) => safe(() => rowOf(store, wallet, h))),
     next_before:
       heads.length > page.limit && last
-        ? cursorText({ slot: last.first_slot, signature: last.first_signature, ix: last.first_ix, inner: last.first_inner })
+        ? cursorText({
+            slot: last.first_slot,
+            signature: last.first_signature,
+            ix: last.first_ix,
+            inner: last.first_inner,
+          })
         : null,
   };
 }
@@ -106,17 +120,26 @@ const KEY = /^([1-9A-HJ-NP-Za-km-z]{64,88})\.(\d{1,3})\.(\d{1,3})$/;
 
 /** `GET /api/v1/pot-wins/:key`; a 404 unless the settlement is a win of a closed, complete pot that is no demonstration. */
 export function potWinAnswer(store: Store, key: string): PotWin {
-  if (!KEY.test(key)) throw new Refusal(400, "bad_parameter", "A win is named <signature>.<instruction>.<inner instruction>");
+  if (!KEY.test(key))
+    throw new Refusal(400, "bad_parameter", "A win is named <signature>.<instruction>.<inner instruction>");
   const notFound = () => new Refusal(404, "not_found", "No shared win at this key");
   if (!hasPots(store.db)) throw notFound();
   const entry = store.db
     .query(`SELECT pot, opening, baker, answer, paid, turbo_paid FROM pot_entries WHERE settlement = ?`)
-    .get(key) as { pot: string; opening: number; baker: string; answer: number; paid: string | null; turbo_paid: string | null } | null;
+    .get(key) as {
+    pot: string;
+    opening: number;
+    baker: string;
+    answer: number;
+    paid: string | null;
+    turbo_paid: string | null;
+  } | null;
   if (entry === null) throw notFound();
   const opened = store.db
     .query(`SELECT ${SUMMARY_COLUMNS} FROM pots WHERE pot = ? AND opening = ?`)
     .get(entry.pot, entry.opening) as PotRow | null;
-  if (opened === null || opened.phase !== "closed" || opened.house_demo !== 0 || opened.complete !== 1) throw notFound();
+  if (opened === null || opened.phase !== "closed" || opened.house_demo !== 0 || opened.complete !== 1)
+    throw notFound();
   // The settlement must be of an answer that won and paid: a hedger's losing entry is no win, whatever the wallet's net.
   const winners = opened.winners === null ? [] : (JSON.parse(opened.winners) as number[]);
   if (!winners.includes(entry.answer) || received(entry) === 0n) throw notFound();
@@ -124,12 +147,18 @@ export function potWinAnswer(store: Store, key: string): PotWin {
     .query(`SELECT ${ENTRY_COLUMNS} FROM pot_entries WHERE pot = ? AND opening = ? AND baker = ?`)
     .all(entry.pot, entry.opening, entry.baker) as EntryRow[];
   const sum = (pick: (e: EntryRow) => bigint) => mine.reduce((n, e) => n + pick(e), 0n);
-  const put = { amount: sum((e) => big(e.amount) - big(e.voucher)), turbo: sum((e) => big(e.turbo)), voucher: sum((e) => big(e.voucher)) };
+  const put = {
+    amount: sum((e) => big(e.amount) - big(e.voucher)),
+    turbo: sum((e) => big(e.turbo)),
+    voucher: sum((e) => big(e.voucher)),
+  };
   const back = { amount: sum((e) => big(e.paid)), turbo: sum((e) => big(e.turbo_paid)) };
   if (put.amount + put.turbo === 0n || back.amount + back.turbo <= put.amount + put.turbo) throw notFound();
   const time = store.db
     .query("SELECT block_time FROM events WHERE signature = ? AND ix_index = ? AND inner_index = ?")
-    .get(key.split(".")[0]!, Number(key.split(".")[1]), Number(key.split(".")[2])) as { block_time: number | null } | null;
+    .get(key.split(".")[0]!, Number(key.split(".")[1]), Number(key.split(".")[2])) as {
+    block_time: number | null;
+  } | null;
   return {
     ...freshness(store),
     ...{ key, answer: entry.answer },
