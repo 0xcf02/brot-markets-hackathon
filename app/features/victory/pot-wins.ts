@@ -7,30 +7,38 @@
  *          wallet was paid on is a winning one (a hedge never scores, §7.6), the pot settled as a split (one answer only and
  *          nobody right are nobody's win), the wallet came out ahead (a late entry on the right answer can be paid less than it
  *          put in) and the route says the pot is NO house demonstration: a demonstration, and a pot the route cannot tell about,
- *          is never announced (§7.9). Nothing sent to Brot names the wallet: the route is asked for a pot's address alone.
- * Version: 0.1.0
+ *          is never announced (§7.9). Nothing sent to Brot names the wallet, and nothing sent names a pot the wallet settled in: the
+ *          pots are found in the shared lists everyone asks (./pot-win-lists.ts), each settled entry under its OWN opening (an
+ *          address can be asked again), and a pot judged "no win" is remembered for the tab's life, never asked twice.
+ * Version: 0.2.0 (fix round: the shared lists, the opening of the entry, no `win=1`; 0.1.0)
  * Sprint:  51 (lane qw)
  */
-import { address } from "@solana/kit";
-import type { DecodedEvent, SolanaRpc } from "@brot/sdk/read";
+import { eventKeyString, type DecodedEvent, type SolanaRpc } from "@brot/sdk/read";
 import type { PotSummary } from "@brot/sdk/schemas";
 import { eventsIn } from "@/features/my-entries/events-in";
 import { closedQuestion } from "@/features/pot/closed-model";
 import { answerNames } from "@/features/pot/list-model";
-import { ApiError } from "@/lib/api-client";
-import { potApi } from "@/lib/api-pots";
 import { moneyText } from "@/features/pot/model-parts";
 import { WIN } from "./copy";
 import { multipleOf } from "./model";
 import { wasSeen } from "./seen";
+import { listSignatures, type SignaturesOnce } from "./signatures";
 
-const PAGE = 20;
 const AT_ONCE = 4;
 /** Pot wins announced in one look, newest first. */
 export const POT_AT_MOST = 2;
 
-/** One settled entry of the wallet in a pot: the answer, what it was paid, and what it netted. */
-export type PotPaid = { pot: string; answer: number; back: bigint; net: bigint };
+/** One settled entry of the wallet in a pot: the answer, what it was paid, what it netted, and where and when it landed. */
+export type PotPaid = {
+  /** Where the entry settled (its event's key, pot, slot and answer): what the tab remembers an entry by. */
+  id: string;
+  pot: string;
+  answer: number;
+  back: bigint;
+  net: bigint;
+  slot: bigint;
+  blockTime: bigint | null;
+};
 export type PotWin = {
   pot: string;
   opening: number;
@@ -41,8 +49,20 @@ export type PotWin = {
   question: string;
 };
 export type PotLook = { wins: PotWin[]; complete: boolean };
-/** The pot at an address (its newest opening), or `null` when the read API has none. */
-export type PotLookup = (pot: string) => Promise<PotSummary | null>;
+/** The opening of the pot a settled entry belongs to (found in the shared lists), or `null` when they do not hold it yet. */
+export type PotLookup = (entry: PotPaid) => Promise<PotSummary | null>;
+
+/** The id a pot's win is flagged by in this browser: the pot AND its opening, so a later opening's win is its own. */
+export const potSeenId = (pot: string, opening: number) => `${pot}:${opening}`;
+
+/**
+ * Settled entries judged "nothing to announce" for this wallet (no win, a hedge, a demonstration, a pot the page hides, a win already
+ * seen), for the tab's life (memory only, by wallet): never resolved again, so each look reads only what is new.
+ */
+const NO_WIN = new Set<string>();
+const noWinKey = (wallet: string, e: PotPaid) => `${wallet}:${e.id}`;
+/** Forgets what the tab judged (a test's start). */
+export const forgetNoWins = () => NO_WIN.clear();
 
 const SETTLED = "PotEntrySettled";
 
@@ -50,15 +70,31 @@ const SETTLED = "PotEntrySettled";
 export function potPaidIn(events: readonly DecodedEvent[], wallet: string): PotPaid[] {
   return events.flatMap((e) =>
     e.name === SETTLED && e.data.baker === wallet
-      ? [{ pot: e.data.pot as string, answer: e.data.answer, back: e.data.paid + e.data.turboPaid, net: e.data.net }]
+      ? [
+          {
+            id: `${eventKeyString(e.key)}:${e.data.pot as string}:${e.slot}:${e.data.answer}`,
+            pot: e.data.pot as string,
+            answer: e.data.answer,
+            back: e.data.paid + e.data.turboPaid,
+            net: e.data.net,
+            slot: e.slot,
+            blockTime: e.blockTime,
+          },
+        ]
       : [],
   );
 }
 
-/** The pots the wallet's newest transactions settled an entry in, newest first, and how many could not be read now. */
-export async function paidPots(rpc: SolanaRpc, wallet: string): Promise<{ paid: PotPaid[]; missed: number }> {
-  const listed = await rpc.getSignaturesForAddress(address(wallet), { limit: PAGE, commitment: "confirmed" }).send();
-  const signatures = listed.filter((s) => s.err === null).map((s) => s.signature as string);
+/**
+ * The pots the wallet's newest transactions settled an entry in, newest first, and how many could not be read now. `listed` is the
+ * wallet's newest signatures, listed once per look and shared with the campaigns' look.
+ */
+export async function paidPots(
+  rpc: SolanaRpc,
+  wallet: string,
+  listed: SignaturesOnce = () => listSignatures(rpc, wallet),
+): Promise<{ paid: PotPaid[]; missed: number }> {
+  const signatures = (await listed()).filter((s) => s.err === null).map((s) => s.signature as string);
   const paid: PotPaid[] = [];
   let missed = 0;
   for (let i = 0; i < signatures.length; i += AT_ONCE) {
@@ -94,9 +130,10 @@ export function potWinOf(entries: readonly PotPaid[], p: PotSummary): PotWin | n
 
 /**
  * The newest pot wins `wallet` has not seen in this browser, at most `POT_AT_MOST`, and whether the look was whole (`complete`
- * is false when a transaction could not be read, or a pot is not in the read API yet: the caller looks again soon). `shown` says
- * whether the site shows this pot to the wallet at all (its format on, its sources public: ../pot/gate.ts): a pot that is not
- * shown is neither read for nor announced.
+ * is false when a transaction could not be read, or a settled entry's opening is not in the shared lists yet: the caller looks
+ * again soon). Each settled entry is placed under its own opening by `lookup`; a pot judged "no win" is remembered and never
+ * resolved again in this tab. `shown` says whether the site shows this pot to the wallet at all (its format on, its sources
+ * public: ../pot/gate.ts): a pot that is not shown is not announced.
  */
 export async function findPotWins(
   read: { paid: readonly PotPaid[]; missed: number },
@@ -107,17 +144,25 @@ export async function findPotWins(
   const { paid, missed } = read;
   const wins: PotWin[] = [];
   let complete = missed === 0;
-  for (const pot of [...new Set(paid.map((e) => e.pot))]) {
-    if (wins.length >= POT_AT_MOST) break;
-    if (wasSeen(pot, wallet)) continue;
-    const found = await lookup(pot).catch(() => null);
+  const openings = new Map<string, { summary: PotSummary; entries: PotPaid[] }>();
+  for (const entry of paid) {
+    if (NO_WIN.has(noWinKey(wallet, entry))) continue;
+    const found = await lookup(entry).catch(() => null);
     if (!found) {
       complete = false;
       continue;
     }
-    if (!shown(found)) continue;
-    const win = potWinOf(paid, found);
+    const key = potSeenId(found.pot, found.opening);
+    const held = openings.get(key) ?? { summary: found, entries: [] };
+    held.entries.push(entry);
+    openings.set(key, held);
+  }
+  for (const { summary, entries } of openings.values()) {
+    if (wins.length >= POT_AT_MOST) break;
+    const win =
+      !wasSeen(potSeenId(summary.pot, summary.opening), wallet) && shown(summary) ? potWinOf(entries, summary) : null;
     if (win) wins.push(win);
+    else for (const e of entries) NO_WIN.add(noWinKey(wallet, e));
   }
   return { wins, complete };
 }
@@ -137,16 +182,6 @@ export function potToastOf(win: PotWin): { title: string; description: string; p
   return {
     title: WIN.toastTitle(`+${moneyText(win.net, win.usdc)} ${win.usdc ? "USDC" : "SOL"}`),
     description: WIN.toastText(multiple, win.question),
-    page: `/p/${win.pot}?opening=${win.opening}&win=1`,
+    page: `/p/${win.pot}?opening=${win.opening}`,
   };
 }
-
-/** The read API's lookup: the pot's route (the address alone), `null` for no such pot (a 404); any other failure throws. */
-export const potLookup: PotLookup = async (pot) => {
-  try {
-    return await potApi.getPot(pot);
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 404) return null;
-    throw error;
-  }
-};

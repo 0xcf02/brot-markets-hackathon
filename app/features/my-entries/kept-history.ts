@@ -29,7 +29,8 @@ const FLIGHTS = new Map<string, Promise<History>>();
 
 /**
  * `readWalletHistory`, once at a time per wallet, page and starting point: a second caller with the same arguments while the
- * first is reading gets the first's answer. A read that fails fails for both, and the next call reads again.
+ * first is reading gets the first's answer; if that read fails (the first caller's client was cut), the second caller reads again
+ * once with its own client, so one surface leaving a page never fails the other's read (fix round, diff audit L5).
  */
 export function readOnce(
   rpc: SolanaRpc,
@@ -39,7 +40,9 @@ export function readOnce(
 ): Promise<History> {
   const key = `${wallet}|${prior.seen.length}|${prior.unread.length}|${prior.before ?? ""}|${options.newest ? "n" : "o"}|${options.limit ?? ""}`;
   const flying = FLIGHTS.get(key);
-  if (flying) return flying;
+  // A second caller shares the first's read, but never its fate: the first caller's client may be cut (its tab left the page, its
+  // signal aborted) while this one's is not, so a shared read that fails is read again once with this caller's own client.
+  if (flying) return flying.catch(() => readWalletHistory(rpc, wallet, prior, options));
   const read = readWalletHistory(rpc, wallet, prior, options).finally(() => FLIGHTS.delete(key));
   FLIGHTS.set(key, read);
   return read;

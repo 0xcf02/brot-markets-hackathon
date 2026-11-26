@@ -21,6 +21,7 @@ import { RPC_URL } from "@/lib/config";
 import { rpc } from "@/lib/rpc";
 import { loadConfig } from "./load";
 import { readOwnPots } from "./own-reads";
+import { potItemShown } from "./gate";
 import { potReader, potReading } from "./poll";
 import { listedOf } from "./use-pot-lists";
 
@@ -29,7 +30,12 @@ const EVERY_MS = 60_000;
 /** The connected wallet's own pot rows, newest settled last; `shown` is whether any pot format is on and a wallet is connected. */
 export function useOwnPots(wallet: string | null) {
   const [config, setConfig] = useState<GlobalConfig | null | undefined>(undefined);
-  const [result, setResult] = useState<{ wallet: string; rows: PotWalletRow[]; now: bigint } | null>(null);
+  const [result, setResult] = useState<{
+    wallet: string;
+    rows: PotWalletRow[];
+    now: bigint;
+    truncated: boolean;
+  } | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -51,10 +57,17 @@ export function useOwnPots(wallet: string | null) {
         // The tab's history of this wallet, its newest page again (only unread transactions are fetched).
         const history = await readOnce(client, wallet, keptHistory(wallet) ?? EMPTY_HISTORY, { newest: true });
         keepHistory(wallet, history);
-        const got = await readOwnPots({ rpc: client, api: potApi, wallet, events: history.pots ?? [] });
+        // A pot the page would not show this wallet is filtered BEFORE the chain read: its `PotEntry` accounts are never asked.
+        const got = await readOwnPots({
+          rpc: client,
+          api: potApi,
+          wallet,
+          events: history.pots ?? [],
+          shown: (s) => potItemShown(config, s.names, wallet),
+        });
         if (!live()) return;
         setFailed(false);
-        setResult({ wallet, rows: listedOf(config, got.rows, wallet), now: got.now });
+        setResult({ wallet, rows: listedOf(config, got.rows, wallet), now: got.now, truncated: got.truncated });
       })().catch(() => live() && setFailed(true));
     },
     [config, wallet],
@@ -80,5 +93,5 @@ export function useOwnPots(wallet: string | null) {
   }, [reading, read]);
 
   const mine = result && result.wallet === wallet ? result : null;
-  return { rows: mine?.rows ?? [], now: mine?.now ?? 0n, failed, shown: reading };
+  return { rows: mine?.rows ?? [], now: mine?.now ?? 0n, failed, shown: reading, truncated: mine?.truncated ?? false };
 }

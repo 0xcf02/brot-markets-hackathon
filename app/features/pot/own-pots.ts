@@ -6,8 +6,10 @@
  *          (open and settling), and, for a pot already settled, the wallet's own `PotEntrySettled` events from its transaction
  *          history, which is the only place that remains of an entry the settlement closed. A settled event belongs to the
  *          opening that closed first at or after its slot (an address can be asked again); with none it belongs to the pot still
- *          on chain. What a settled entry put in is what it was paid less what it netted. Pure: ./own-reads.ts reads the inputs.
- * Version: 0.1.0
+ *          on chain only when it landed after that opening's entries closed, else it belongs to no opening on the page and is
+ *          dropped, never put under another opening of the same address (fix round item 4). What a settled entry put in is what
+ *          it was paid less what it netted. Pure: ./own-reads.ts reads the inputs.
+ * Version: 0.2.0 (fix round: openings of one address never mixed; 0.1.0)
  * Sprint:  51 (lane qw)
  */
 import type { DecodedEvent, PotEntry } from "@brot/sdk/read";
@@ -28,12 +30,12 @@ type Part = {
 const SETTLED = "PotEntrySettled";
 
 /** The wallet's settled entries in `events`, each with the slot it landed in. */
-function settledParts(events: readonly DecodedEvent[]): { pot: string; part: Part }[] {
+function settledParts(events: readonly DecodedEvent[]): { event: DecodedEvent; part: Part }[] {
   return events.flatMap((e) =>
     e.name === SETTLED
       ? [
           {
-            pot: e.data.pot as string,
+            event: e,
             part: {
               answer: e.data.answer,
               amount: e.data.paid + e.data.turboPaid - e.data.net,
@@ -50,14 +52,34 @@ function settledParts(events: readonly DecodedEvent[]): { pot: string; part: Par
   );
 }
 
-/** The summary a settled entry at `slot` of `pot` belongs to: the opening that closed first at or after it, else the one on chain. */
-function openingOf(pot: string, slot: bigint, open: ReadonlyMap<string, PotSummary>, closed: readonly PotSummary[]) {
-  const found = closed
+/**
+ * Whether a settled entry belongs to the opening still on chain: only when it landed after that opening's entries closed (a
+ * settlement comes after the close, an older opening's settlements came before the address could be asked again). An event with
+ * no block time cannot be placed, so it never goes under the opening on chain (never mixed, fix round item 4).
+ */
+export function belongsToLive(e: Pick<DecodedEvent, "blockTime">, live: Pick<PotSummary, "entries_close_at">): boolean {
+  return e.blockTime !== null && e.blockTime >= BigInt(live.entries_close_at);
+}
+
+/** The opening that closed first at or after `slot`, among `closed`; `undefined` for none. */
+export function closedOpeningOf(pot: string, slot: bigint, closed: readonly PotSummary[]): PotSummary | undefined {
+  return closed
     .filter(
       (c) => c.pot === pot && c.closed_slot !== null && c.closed_slot !== undefined && BigInt(c.closed_slot) >= slot,
     )
     .sort((a, b) => (BigInt(a.closed_slot!) < BigInt(b.closed_slot!) ? -1 : 1))[0];
-  return found ?? open.get(pot) ?? null;
+}
+
+/**
+ * The summary a settled entry belongs to: the opening that closed first at or after its slot, else the one on chain when the
+ * entry is not older than it; with neither, none (the entry is dropped, never put under another opening of the address).
+ */
+function openingOf(e: DecodedEvent, open: ReadonlyMap<string, PotSummary>, closed: readonly PotSummary[]) {
+  const pot = (e.data as { pot: string }).pot;
+  const found = closedOpeningOf(pot, e.slot, closed);
+  if (found) return found;
+  const live = open.get(pot);
+  return live && belongsToLive(e, live) ? live : null;
 }
 
 const text = (n: bigint) => n.toString();
@@ -132,8 +154,8 @@ export function ownPotRows(a: {
         slot: 0n,
       });
   }
-  for (const { pot, part } of settledParts(a.events)) {
-    const s = openingOf(pot, part.slot, open, a.closed);
+  for (const { event, part } of settledParts(a.events)) {
+    const s = openingOf(event, open, a.closed);
     if (s) put(s, part);
   }
   return [...parts.values()]

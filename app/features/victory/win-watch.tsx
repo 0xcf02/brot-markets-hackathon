@@ -18,18 +18,20 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useWallet } from "@solana/wallet-adapter-react";
 
-import { useToast } from "@/components/toast";
+import { useDismissToast, useToast } from "@/components/toast";
 import { asset } from "@/lib/base-path";
 import { RPC_URL } from "@/lib/config";
 import { patientRpc } from "@/features/my-entries/patient-rpc";
 import { ART } from "./card-draw";
 import { closedQuestionOf } from "./closed-question";
 import { WIN } from "./copy";
-import { potItemShown, potSurfaceOpen } from "@/features/pot/gate";
 import { loadConfig } from "@/features/pot/load";
+import { potApi } from "@/lib/api-pots";
 import type { GlobalConfig } from "@brot/sdk/read";
 import { closedLookup, findWins, type FoundWin } from "./find-wins";
-import { findPotWins, paidPots, potLookup, potToastOf, type PotWin } from "./pot-wins";
+import { potWinLook } from "./pot-look";
+import { potSeenId, potToastOf, type PotWin } from "./pot-wins";
+import { signaturesOnce } from "./signatures";
 import { multipleOf, netOf } from "./model";
 import { amountOf, closedWinCampaignOf } from "./present";
 import { markSeen, seeHere, shouldRaise } from "./seen";
@@ -43,25 +45,30 @@ export function WinWatch() {
   const { publicKey } = useWallet();
   const wallet = publicKey?.toBase58() ?? null;
   const toast = useToast();
+  const dismissToast = useDismissToast();
   const router = useRouter();
   useEffect(() => {
     if (!wallet) return;
     let live = true;
+    // The toasts this wallet's effect raised: they leave the screen when the wallet is switched or disconnected (privacy L2).
+    const raisedToasts: number[] = [];
     const raise = ({ campaign, win, item }: FoundWin) => {
       if (!shouldRaise(campaign, wallet)) return;
       // Sprint 47 (red team M1): no site-wide toast for a house demonstration's win.
       if (closedWinCampaignOf(item).demo) return;
       const money = closedWinCampaignOf(item).money;
       const page = `/c/${item.id}?opening=${item.opening}&win=1`;
-      toast({
-        kind: "success",
-        sticky: true,
-        image: asset(ART[money]),
-        title: WIN.toastTitle(`+${amountOf(netOf(win), money)}`),
-        description: WIN.toastText(multipleOf(win), closedQuestionOf(item)),
-        action: { label: WIN.see, onClick: () => seeHere(campaign) || router.push(page) },
-        onDismiss: () => markSeen(campaign, wallet),
-      });
+      raisedToasts.push(
+        toast({
+          kind: "success",
+          sticky: true,
+          image: asset(ART[money]),
+          title: WIN.toastTitle(`+${amountOf(netOf(win), money)}`),
+          description: WIN.toastText(multipleOf(win), closedQuestionOf(item)),
+          action: { label: WIN.see, onClick: () => seeHere(campaign) || router.push(page) },
+          onDismiss: () => markSeen(campaign, wallet),
+        }),
+      );
     };
     // Its reads wait out the relay's rate limit, as My entries' do, and stop when the wallet changes or leaves.
     const stop = new AbortController();
@@ -76,47 +83,53 @@ export function WinWatch() {
     // Sprint 51: a pot's win, announced in the same words. Nothing of a pot is read while no pot format is on: the config
     // is read once per connection, and only then, and a pot the page would not show the wallet is never announced.
     let config: GlobalConfig | null | undefined;
+    // A pot's win is flagged by its address AND opening (an address can be asked again).
     const raisePot = (win: PotWin) => {
-      if (!shouldRaise(win.pot, wallet)) return;
+      const id = potSeenId(win.pot, win.opening);
+      if (!shouldRaise(id, wallet)) return;
       const said = potToastOf(win);
-      toast({
-        kind: "success",
-        sticky: true,
-        image: asset(ART[win.usdc ? "USDC" : "SOL"]),
-        title: said.title,
-        description: said.description,
-        action: { label: WIN.see, onClick: () => router.push(said.page) },
-        onDismiss: () => markSeen(win.pot, wallet),
-      });
+      raisedToasts.push(
+        toast({
+          kind: "success",
+          sticky: true,
+          image: asset(ART[win.usdc ? "USDC" : "SOL"]),
+          title: said.title,
+          description: said.description,
+          action: { label: WIN.see, onClick: () => router.push(said.page) },
+          onDismiss: () => markSeen(id, wallet),
+        }),
+      );
     };
-    const potLook = async (): Promise<boolean> => {
+    const potLook = async (listed: ReturnType<typeof signaturesOnce>): Promise<boolean> => {
       config ??= await loadConfig(reader).catch(() => null);
-      if (!potSurfaceOpen(config)) return true;
-      const read = await paidPots(reader, wallet);
-      const got = await findPotWins(read, wallet, potLookup, (p) => potItemShown(config, p.names, wallet));
+      const got = await potWinLook({ rpc: reader, wallet, config, api: potApi, listed });
       if (live) got.wins.forEach(raisePot);
       return got.complete;
     };
-    const look = (): Promise<void> =>
-      findWins(reader, wallet, closedLookup())
+    const look = (): Promise<void> => {
+      // The wallet's newest signatures are listed once for both looks.
+      const listed = signaturesOnce(reader, wallet);
+      return findWins(reader, wallet, closedLookup(), listed)
         .then(async ({ wins, complete }) => {
           if (!live) return;
           wins.forEach(raise);
-          const whole = (await potLook().catch(() => false)) && complete;
+          const whole = (await potLook(listed).catch(() => false)) && complete;
           if (whole) tries = 0;
           else again();
         })
         .catch(() => again());
+    };
     void look();
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") void look();
     }, EVERY_MS);
     return () => {
       live = false;
+      raisedToasts.forEach((id) => dismissToast(id));
       stop.abort();
       window.clearInterval(timer);
       window.clearTimeout(soon);
     };
-  }, [wallet, toast, router]);
+  }, [wallet, toast, dismissToast, router]);
   return null;
 }

@@ -21,7 +21,7 @@ import {
 } from "@brot/sdk/read";
 import type { PotSummary, PotWalletRow } from "@brot/sdk/schemas";
 
-import { ownPotRows } from "./own-pots";
+import { belongsToLive, closedOpeningOf, ownPotRows } from "./own-pots";
 
 /** The one route this reads, from `createPotApi`'s client. */
 export type PotListApi = {
@@ -49,6 +49,10 @@ async function paged(api: PotListApi, closed: boolean, max: number, enough: (all
   return { all, pages };
 }
 
+/** Whether a list was read to its bound with a full last page: there are older items that were not read. */
+const cutOff = (read: { all: PotSummary[]; pages: number }, max: number) =>
+  read.pages === max && read.all.length === max * LIST_PAGE;
+
 /** How many answers a listed pot has: its names', else the books'. */
 const answersOf = (s: PotSummary) => Math.max(s.names?.answer_count ?? 0, s.pools.length);
 
@@ -61,18 +65,25 @@ export async function readOwnPots(a: {
   api: PotListApi;
   wallet: string;
   events: readonly DecodedEvent[];
-}): Promise<{ rows: PotWalletRow[]; now: bigint; cost: OwnCost }> {
+  /** Whether the page would show a listed pot to this wallet: a pot it hides is never read (its `PotEntry` accounts included). */
+  shown?: (s: PotSummary) => boolean;
+}): Promise<{ rows: PotWalletRow[]; now: bigint; cost: OwnCost; truncated: boolean }> {
   const cost: OwnCost = { openPages: 0, closedPages: 0, accountCalls: 0, clockReads: 0 };
   const settled = a.events.filter((e) => e.name === "PotEntrySettled");
-  const open = await paged(a.api, false, OPEN_PAGES_MAX, () => false);
+  const fetched = await paged(a.api, false, OPEN_PAGES_MAX, () => false);
+  const shown = a.shown ?? (() => true);
+  const open = { ...fetched, all: fetched.all.filter((s) => s.phase !== "closed" && shown(s)) };
   cost.openPages = open.pages;
-  const onChain = new Set(open.all.map((s) => s.pot));
+  const live = new Map(open.all.map((s) => [s.pot, s] as const));
+  const hidden = new Set(fetched.all.filter((s) => !shown(s)).map((s) => s.pot));
+  // An event needs a closed opening unless it belongs to the opening on chain (it landed after that opening's entries closed),
+  // or its pot is one the page hides.
   const needs = (closed: readonly PotSummary[]) =>
-    settled.some(
-      (e) =>
-        !onChain.has(e.data.pot as string) &&
-        !closed.some((c) => c.pot === e.data.pot && c.closed_slot != null && BigInt(c.closed_slot) >= e.slot),
-    );
+    settled.some((e) => {
+      const pot = e.data.pot as string;
+      const l = live.get(pot);
+      return !hidden.has(pot) && !(l && belongsToLive(e, l)) && !closedOpeningOf(pot, e.slot, closed);
+    });
   // Closed pots are read newest first, and only while a settled event of a pot that is gone is not yet placed.
   const closed = needs([])
     ? await paged(a.api, true, CLOSED_PAGES_MAX, (all) => !needs(all))
@@ -104,5 +115,7 @@ export async function readOwnPots(a: {
   const chain = await readChainTime(a.rpc);
   cost.clockReads = 1;
   const rows = ownPotRows({ open: open.all, closed: closed.all, entries, events: settled });
-  return { rows, now: chain.unixTimestamp, cost };
+  // Past the bounds a wallet's older rows are not read: the page says so (fix round item 6).
+  const truncated = cutOff(fetched, OPEN_PAGES_MAX) || (closed.pages === CLOSED_PAGES_MAX && needs(closed.all));
+  return { rows, now: chain.unixTimestamp, cost, truncated };
 }

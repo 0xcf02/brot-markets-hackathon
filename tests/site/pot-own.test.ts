@@ -33,10 +33,19 @@ const entry = (potAddress: string, answer: number, amount: bigint, turbo = 0n): 
   const base = R.decodePotEntry({ owner: R.PROGRAM_ID, data: bytes });
   return { ...base, pot: address(potAddress), baker: address(WALLET), answer, amount, turbo, joinCount: 2 };
 };
-const settled = (potAddress: string, answer: number, paid: bigint, net: bigint, slot: bigint) =>
+const settled = (
+  potAddress: string,
+  answer: number,
+  paid: bigint,
+  net: bigint,
+  slot: bigint,
+  // After the fixture pot's entries closed (1,800,500,000): a settlement of the opening on chain.
+  blockTime: bigint | null = 1_800_700_000n,
+) =>
   ({
     name: "PotEntrySettled",
     slot,
+    blockTime,
     key: { ixIndex: 0, innerIndex: 0 },
     data: {
       pot: potAddress,

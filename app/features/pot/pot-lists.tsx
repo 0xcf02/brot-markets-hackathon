@@ -87,7 +87,7 @@ const resultLine = (row: PotWalletRow) => {
 /** My entries: the connected wallet's own pot rows, and only those (built in the browser: ./use-own-pots.ts). */
 export function PotsMine() {
   const { publicKey } = useWallet();
-  const { rows, now, shown } = useOwnPots(publicKey?.toBase58() ?? null);
+  const { rows, now, shown, truncated } = useOwnPots(publicKey?.toBase58() ?? null);
   if (!shown || rows.length === 0) return null;
   return (
     <Section title={POT_COPY.lists.mine}>
@@ -96,6 +96,7 @@ export function PotsMine() {
           <p className="mt-1 text-sm text-muted">{resultLine(row)}</p>
         </Card>
       ))}
+      {truncated ? <p className="text-sm text-muted">{POT_COPY.lists.older}</p> : null}
     </Section>
   );
 }
@@ -103,7 +104,7 @@ export function PotsMine() {
 /** My wins: the wallet's won pots that the indexer says are no demonstration. */
 export function PotsWins() {
   const { publicKey } = useWallet();
-  const { rows, now, shown } = useOwnPots(publicKey?.toBase58() ?? null);
+  const { rows, now, shown, truncated } = useOwnPots(publicKey?.toBase58() ?? null);
   const wins = rows.filter((row) => onWinSurface(row) && walletWon(row));
   if (!shown || wins.length === 0) return null;
   return (
@@ -113,6 +114,7 @@ export function PotsWins() {
           <p className="mt-1 text-sm text-muted">{resultLine(row)}</p>
         </Card>
       ))}
+      {truncated ? <p className="text-sm text-muted">{POT_COPY.lists.older}</p> : null}
     </Section>
   );
 }
