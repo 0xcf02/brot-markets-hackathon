@@ -1,13 +1,15 @@
 /**
  * Purpose: a pot's creation box in React (QUESTION-FORMATS-SPEC 1.0.5 sections 5.2, 7.1 and 14; A-3; Sprint 50): the config
- *          first (nothing is read while the box is closed: ../pot/gate.ts `potBoxOpen`, ../pot/poll.ts), then, every 15
- *          seconds while the opener edits, the chain's clock and what the draft's shape reads (a price range question the feed's
- *          live exponent, a Clock question the pace); "Review and sign" prepares the opening with `preparePotOpening` (re-read,
- *          checked by the program's own rules, summarised from the signed bytes and simulated) and freezes the form: from then on
- *          the chain is not read again and the review is drawn from what was prepared, the very message the wallet signs (Sprint
- *          48's high). "Sign in wallet" hands those bytes over and watches them. A failure shows the page's own short line, never
- *          the preparation's text, which names the signer, the pot and its accounts (L1).
- * Version: 0.2.0 (Sprint 50: F5's world, the live exponent and the pace; 0.1.0)
+ *          first (nothing is read while the box is closed: ./plan.ts `openPlan`, ../pot/gate.ts, ../pot/poll.ts), then, every
+ *          15 seconds while the opener edits, the chain's clock and what the draft's shape reads (a price range question the
+ *          feed's live exponent, a Clock question the pace), each only for a shape the wallet is offered; "Review and sign"
+ *          prepares the opening with `preparePotOpening` (re-read, checked by the program's own rules, summarised from the
+ *          signed bytes and simulated) and freezes the form while it is prepared or reviewed: the review is drawn from what was
+ *          prepared, the very message the wallet signs (Sprint 48's high). A refusal or a failure leaves the form editable (the
+ *          way back). "Sign in wallet" hands those bytes over and watches them. A failure shows the page's own short line by
+ *          what is known of it, never the preparation's text, which names the signer, the pot and its accounts (L1).
+ * Version: 0.3.0 (Sprint 50's fix round: the offered shapes, the way back, a late read never lands, the refusals' words,
+ *          the failure after the wallet; 0.2.0, F5's world)
  * Sprint:  50 (lane qw)
  */
 import { useEffect, useState } from "react";
@@ -16,22 +18,24 @@ import { address, createNoopSigner } from "@solana/kit";
 import {
   Currency,
   feedsOf,
-  isRefusal,
   fetchRaw,
   readChainTime,
   readPriceUpdate,
   sponsoredPriceAddress,
+  SubjectSource,
   type GlobalConfig,
 } from "@brot/sdk/read";
 import { preparePotOpening, readPace, type PreparedPotOpening } from "@brot/sdk/tx";
 
 import { BUILT_FOR } from "@/lib/deploy";
 import { rpc } from "@/lib/rpc";
-import { potBoxOpen } from "../pot/gate";
+import { saidText, refusalSaid } from "../pot/copy-open";
 import { loadConfig } from "../pot/load";
 import { potReader } from "../pot/poll";
 import { lastValidOf, walletTransaction, watchSignature } from "../pot/send";
+import { isEditing, openPlan, boundsRead } from "./plan";
 import { askOf, FIRST_DRAFT, type PotDraft, type PotWorld } from "./question";
+import { failureOf } from "../pot/join-flow";
 
 export type ReadyOpening = Extract<PreparedPotOpening, { ok: true }>;
 
@@ -39,10 +43,12 @@ export type OpenFlow =
   | { step: "idle" }
   | { step: "preparing" }
   | { step: "refused"; why: string }
-  | { step: "review"; ready: ReadyOpening; draft: PotDraft }
+  | { step: "review"; ready: ReadyOpening; draft: PotDraft; bounds: string | null }
   | { step: "sending" }
   | { step: "landed"; pot: string }
-  | { step: "failed" };
+  | { step: "failed" }
+  | { step: "declined" }
+  | { step: "unsure" };
 
 /** The live price account's exponent for `symbol` (what a bound is stored at), or `null` while it cannot be read. */
 async function exponentOf(symbol: string | undefined): Promise<number | null> {
@@ -62,7 +68,7 @@ export function usePotOpen() {
   const wallet = publicKey?.toBase58() ?? null;
   const [config, setConfig] = useState<GlobalConfig | null | undefined>(undefined);
   const [world, setWorld] = useState<PotWorld | null>(null);
-  const [draft, setDraft] = useState<PotDraft>(FIRST_DRAFT);
+  const [draft, setDraftState] = useState<PotDraft>(FIRST_DRAFT);
   const [flow, setFlow] = useState<OpenFlow>({ step: "idle" });
 
   useEffect(() => {
@@ -75,29 +81,43 @@ export function usePotOpen() {
     };
   }, []);
 
-  // The box reads the chain only while it is open and the opener is still editing: a prepared question stands still.
-  const open = potBoxOpen(config, wallet);
-  const editing = flow.step === "idle";
-  const [shape, first] = [draft.shape, draft.tickers[0]];
+  // The box offers, and reads, only what the config opens to this wallet; a prepared question stands still.
+  const plan = openPlan(config, wallet, draft.shape, flow.step);
+  const open = plan.offered.length > 0;
+  const effective: PotDraft = plan.shape ? { ...draft, shape: plan.shape } : draft;
+  const [shape, first] = [effective.shape, effective.tickers[0]];
+  const { reading, exponent: readsExponent, pace: readsPace } = plan;
   useEffect(() => {
+    // A read that lands after the draft moved on (another ticker, another shape) is dropped: `live` is this effect's own.
+    let live = true;
     const reader = potReader(() => {
       if (document.visibilityState !== "visible") return;
       Promise.all([
         readChainTime(rpc),
-        shape === "ranges" ? exponentOf(first) : Promise.resolve(null),
-        shape === "slot" ? readPace(rpc) : Promise.resolve(null),
+        readsExponent ? exponentOf(first) : Promise.resolve(null),
+        readsPace ? readPace(rpc) : Promise.resolve(null),
       ])
-        .then(([chain, exponent, pace]) => setWorld({ chain, exponent, pace }))
+        .then(([chain, exponent, pace]) => live && setWorld({ chain, exponent, pace, of: first ?? null }))
         .catch(() => undefined);
     });
-    reader.set(open && editing);
-    return () => reader.stop();
-  }, [open, editing, shape, first]);
+    reader.set(reading);
+    return () => {
+      live = false;
+      reader.stop();
+    };
+  }, [reading, readsExponent, readsPace, shape, first]);
 
-  const question = world ? askOf(draft, world) : null;
+  // The exponent counts only for the ticker it was read for.
+  const fresh: PotWorld | null = world && (readsExponent ? world.of === (first ?? null) : true) ? world : null;
+  const question = fresh ? askOf(effective, fresh) : null;
+
+  const setDraft = (next: PotDraft) => {
+    setDraftState(next);
+    if (flow.step !== "idle" && isEditing(flow.step)) setFlow({ step: "idle" });
+  };
 
   const review = async () => {
-    if (!wallet || !question || "gap" in question) return;
+    if (!wallet || !question || "gap" in question || !fresh) return;
     setFlow({ step: "preparing" });
     try {
       const prepared = await preparePotOpening({
@@ -105,17 +125,22 @@ export function usePotOpen() {
         opener: createNoopSigner(address(wallet)),
         ask: question.ask,
         path: "paid",
-        tier: draft.tier,
+        tier: effective.tier,
         currency: Currency.Sol,
         deploySlot: BUILT_FOR,
       });
-      if (prepared.ok) setFlow({ step: "review", ready: prepared, draft });
-      else if (prepared.stage === "check") setFlow({ step: "refused", why: prepared.check.refusal.message });
-      else if (prepared.stage === "timing") setFlow({ step: "refused", why: prepared.retry });
+      if (prepared.ok) {
+        const clock = question.ask.subjects[0]?.source === SubjectSource.Clock;
+        const bounds = boundsRead(question.ask.values, fresh.exponent, clock);
+        setFlow({ step: "review", ready: prepared, draft: effective, bounds });
+      } else if (prepared.stage === "check") {
+        setFlow({ step: "refused", why: saidText(refusalSaid(prepared.check.refusal.errorName)) });
+      } else if (prepared.stage === "timing") setFlow({ step: "refused", why: prepared.retry });
       else setFlow({ step: "failed" });
     } catch (error) {
       // The preparation's text names the signer, the pot and its accounts: it is never shown or forwarded (L1).
-      setFlow(isRefusal(error) ? { step: "refused", why: error.message } : { step: "failed" });
+      const failed = failureOf(error);
+      setFlow(failed);
     }
   };
 
@@ -123,22 +148,28 @@ export function usePotOpen() {
     if (flow.step !== "review") return;
     const { ready } = flow;
     setFlow({ step: "sending" });
+    let signature: string;
     try {
-      const signature = await sendTransaction(walletTransaction(ready), connection);
-      const end = await watchSignature(rpc, signature, lastValidOf(ready));
-      setFlow(end === "landed" ? { step: "landed", pot: ready.check.pot } : { step: "failed" });
+      signature = await sendTransaction(walletTransaction(ready), connection);
     } catch {
-      setFlow({ step: "failed" });
+      return setFlow({ step: "declined" });
+    }
+    try {
+      const end = await watchSignature(rpc, signature, lastValidOf(ready));
+      setFlow(end === "landed" ? { step: "landed", pot: ready.check.pot } : { step: "unsure" });
+    } catch {
+      setFlow({ step: "unsure" });
     }
   };
 
   return {
     open,
+    plan,
     wallet,
     config,
-    chain: world?.chain ?? null,
-    world,
-    draft,
+    chain: fresh?.chain ?? world?.chain ?? null,
+    world: fresh,
+    draft: effective,
     setDraft,
     question,
     flow,

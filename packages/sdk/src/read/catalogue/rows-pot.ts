@@ -34,11 +34,13 @@ function potRow(
   reads: string[],
   unit: Unit | null,
   examples: WordList,
+  why?: string,
 ): CatalogueRow {
   return {
     n,
     status,
-    devnetBuildOpens: true,
+    devnetBuildOpens: why === undefined,
+    ...(why === undefined ? {} : { why }),
     kind: null,
     format,
     reads,
@@ -64,21 +66,29 @@ export const POT_ROWS: readonly CatalogueRow[] = [
       "qual preço sobe mais",
     ],
   }),
-  potRow(68, "H", "F4", ["VDS", "R2"], null, {
-    en: [
-      "Which of five house curves graduates first",
-      "Which of the five house DBC curves graduates first by Friday 27 Nov, or none?",
-      "which curve graduates first",
-    ],
-    pt: [
-      "Qual de cinco curvas da casa se gradua primeiro",
-      "Qual das cinco curvas DBC da casa se gradua primeiro até sexta 27/11, ou nenhuma?",
-      "qual curva se gradua primeiro",
-    ],
-  }),
+  potRow(
+    68,
+    "H",
+    "F4",
+    ["VDS", "R2"],
+    null,
+    {
+      en: [
+        "Which of five house curves graduates first",
+        "Which of the five house DBC curves graduates first by Friday 27 Nov, or none?",
+        "which curve graduates first",
+      ],
+      pt: [
+        "Qual de cinco curvas da casa se gradua primeiro",
+        "Qual das cinco curvas DBC da casa se gradua primeiro até sexta 27/11, ou nenhuma?",
+        "qual curva se gradua primeiro",
+      ],
+    },
+    "the program's F4 opens on Pyth prices only (pair_open): the DBC subject of question 68 is not built yet",
+  ),
   potRow(71, "D", "F5", ["VP"], Unit.UsdPrice, {
     en: [
-      "Where SOL closes on 31 Dec: below US$60, 60 to 70, 70 to 80, 80 to 90 or above 90",
+      "Where SOL closes on 31 Dec: below US$60, 60 to 70, 70 to 80, 80 to 90 or US$90 or more",
       "Where does SOL close on Friday 27 Nov: five price ranges?",
       "which range SOL closes in",
     ],
@@ -90,12 +100,12 @@ export const POT_ROWS: readonly CatalogueRow[] = [
   }),
   potRow(76, "D", "F5", ["VC"], Unit.Milliseconds, {
     en: [
-      "A devnet epoch's average slot time, in four ranges",
+      "A network epoch's average slot time, in four ranges",
       "Where does epoch 1210's average slot time land: four ranges, in milliseconds?",
       "the network's slot time, by range",
     ],
     pt: [
-      "O tempo médio de slot de uma época da devnet, em quatro faixas",
+      "O tempo médio de slot de uma época da rede, em quatro faixas",
       "Onde cai o tempo médio de slot da época 1210: quatro faixas, em milissegundos?",
       "o tempo de slot da rede, por faixa",
     ],

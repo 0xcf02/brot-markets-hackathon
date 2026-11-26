@@ -21,7 +21,8 @@ import {
   type PotAsk,
 } from "@brot/sdk/read";
 
-export type PotShape = "rises" | "falls" | "ranges" | "slot";
+export type { PotShape } from "../pot/gate";
+import type { PotShape } from "../pot/gate";
 
 export type PotDraft = {
   shape: PotShape;
@@ -47,7 +48,8 @@ export const FIRST_DRAFT: PotDraft = {
 export type Gap = "tickers" | "days" | "bounds" | "price" | "pace";
 
 /** What the draft is read against: the chain's clock, the feed's live exponent (a price range question) and the pace. */
-export type PotWorld = { chain: ChainTime; exponent: number | null; pace: EpochPace | null };
+/** `of` is the ticker the exponent was read for: a read of another ticker never counts. */
+export type PotWorld = { chain: ChainTime; exponent: number | null; pace: EpochPace | null; of?: string | null };
 
 const DAY = 86_400n;
 const GRID = 300n;

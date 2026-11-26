@@ -21,6 +21,7 @@ import { decodePot, decodePotEntry } from "../read/accounts-questions";
 import { viewCake } from "../read/cake";
 import { Currency } from "../read/constants";
 import { ACCOUNT_LEN_QUESTIONS } from "../read/constants-questions";
+import { potAnswerNames } from "../read/pot-answers";
 import { U32_MAX } from "../read/math/integers";
 import { configAddress } from "../read/pdas";
 import { potCakeAddress, potEntryAddress } from "../read/pdas-questions";
@@ -47,6 +48,10 @@ export type PreparedPotJoin =
       check: Checked;
       /** The entry total the join is signed against: save it before signing, pass it back on a retry. */
       expectedEntryTotal: bigint;
+      /** The answer the bytes name and its own text from the Cake the join was prepared on (`null` where it names none), so
+       * a review says "BTC", not only "answer 0 (counted from 0)". */
+      answer: number;
+      answerName: string | null;
       minReturnBps: number;
       message: ReadyMessage;
       transaction: Transaction;
@@ -151,6 +156,8 @@ export async function preparePotJoin(a: {
     stage: "ready",
     check,
     expectedEntryTotal: check.expectedEntryTotal,
+    answer: a.answer,
+    answerName: potAnswerNames(input.cake)?.[a.answer] ?? null,
     minReturnBps,
     message,
     transaction,

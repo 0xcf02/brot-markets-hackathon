@@ -20,22 +20,31 @@ import { cardOf, onWinSurface, rowCardOf, walletWon, type PotListCard } from "./
 import { usePotLists } from "./use-pot-lists";
 
 function Card({ card, children }: { card: PotListCard; children?: React.ReactNode }) {
+  const body = (
+    <>
+      <p className="text-xs uppercase tracking-wide text-muted">
+        {card.kind} · {card.stateWord}
+      </p>
+      <ul className="mt-1 grid gap-0.5 text-sm">
+        {card.answers.map((a) => (
+          <li key={a.name} className="flex justify-between gap-3">
+            <span className={a.winner ? "font-semibold" : ""}>{a.name}</span>
+            <span className="num text-muted">{a.money}</span>
+          </li>
+        ))}
+      </ul>
+      {card.demo ? <p className="mt-1 text-xs text-muted">{card.demo}</p> : null}
+    </>
+  );
   return (
     <li className="rounded-sm border border-line p-3" data-state={card.state}>
-      <Link href={card.link} className="block">
-        <p className="text-xs uppercase tracking-wide text-muted">
-          {card.kind} · {card.stateWord}
-        </p>
-        <ul className="mt-1 grid gap-0.5 text-sm">
-          {card.answers.map((a) => (
-            <li key={a.name} className="flex justify-between gap-3">
-              <span className={a.winner ? "font-semibold" : ""}>{a.name}</span>
-              <span className="num text-muted">{a.money}</span>
-            </li>
-          ))}
-        </ul>
-        {card.demo ? <p className="mt-1 text-xs text-muted">{card.demo}</p> : null}
-      </Link>
+      {card.link === null ? (
+        <div className="block">{body}</div>
+      ) : (
+        <Link href={card.link} className="block">
+          {body}
+        </Link>
+      )}
       {children}
     </li>
   );

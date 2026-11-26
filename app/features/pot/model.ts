@@ -2,48 +2,53 @@
  * Purpose: what a pot's page says, as data (QUESTION-FORMATS-SPEC 1.0.5 sections 3.4, 7.2, 7.7 and 14; Sprint 50): from the
  *          pot, its Cake and the chain's clock, through the SDK's mirrors alone: the question's sentence and kind, every
  *          answer in the question's own order with equal prominence (R-2: never sorted or hidden by money), each with its
- *          money, its share and what a unit entered now would receive if it won, an empty one with section 14's sentence; the
- *          F-07 note when every entry sits on one answer; the state, its words and the payments' progress; the effective
- *          entry close; the time weight's sentences; the "falls most" note (Q-9c); the tied answers; the wallet's several
- *          answers; the demonstration's sentence; and the lines on the rent and the opening prize's return. Pure, so a test
- *          reads it without a page.
- * Version: 0.1.0
+ *          money, its share and what an entry of one unit would receive if it won, as the pot stands (an empty one with its
+ *          own sentence); `potQuote`, the same for the amount typed; the F-07 note when every entry sits on one answer; the
+ *          state, its words and the payments' progress; the effective entry close and the question's end; the measured
+ *          period, each subject's change, the rent and the backstop; the time weight's sentences; the tied answers; the
+ *          wallet's several answers; the demonstration's sentence. Pure, so a test reads it without a page.
+ * Version: 0.2.0 (Sprint 50's fix round: the figures by amount, the state by progress and mode, the Clock's lock, the winners
+ *          in review, the rent, the measured period and the changes; 0.1.0)
  * Sprint:  50 (lane qw)
  */
 import {
   cakeIsDemo,
-  cakeSubjectName,
-  FORMAT_TEMPLATES,
-  usedSubjects,
   curveWeight,
-  formatScaled,
+  Currency,
   formatSol,
   formatUtc,
-  Format,
-  SubjectSource,
   potAnswerNames,
   potPublicState,
   potStanding,
-  Currency,
   type Cake,
   type ChainTime,
+  type EpochPace,
   type Pot,
   type PotEntry,
   type PotPublicView,
   type PotStandingRow,
 } from "@brot/sdk/read";
+import { DEFAULT_POT_OPENING_RENTS } from "@brot/sdk/tx";
 
 import { POT_COPY } from "./copy";
+import {
+  changesOf,
+  clockLocked,
+  closeOf,
+  measuredOf,
+  moneyText,
+  stateKeyOf,
+  stateLineOf,
+  winnersOf,
+} from "./model-parts";
 import { potNotes } from "./notes";
+import { potQuote } from "./quote";
+import { questionOf } from "./question-line";
+
+export { closeOf, moneyText, potQuote, questionOf };
 
 const LAMPORTS = 1_000_000_000n;
 const USDC_UNIT = 1_000_000n;
-
-/** A pot's money as a person reads it: SOL to nine places trimmed, USDC to six. */
-export function moneyText(units: bigint, usdc: boolean): string {
-  const text = usdc ? formatScaled(units, -6) : formatSol(units);
-  return text.includes(".") ? text.replace(/0+$/, "").replace(/\.$/, "") : text;
-}
 
 /** One answer of the page. */
 export type AnswerCard = {
@@ -55,35 +60,20 @@ export type AnswerCard = {
   /** Its share of the early money in whole percent (0 for an empty answer, never hidden). */
   percent: number;
   empty: boolean;
-  /** Section 14's empty-answer sentence, or what a unit entered now would receive at least, if it wins; `null` once nothing can join. */
+  /** What an entry of 1 SOL (1 USDC) made now would receive if the answer won, as the pot stands; `null` once nothing can join. */
   payLine: string | null;
   /** "Join <answer>", or `null` once entries are closed. */
   join: string | null;
   /** The wallet's money on it, when it has any, and the same as it is read. */
   mine: bigint | null;
   mineText: string | null;
-  /** The answer won (once the Cake resolved). */
+  /** The answer won and the result is final (the pot's own winners once the snapshot is taken). */
   winner: boolean;
+  /** The answer is the result as read, while the review can still change it. */
+  leading: boolean;
+  /** The subject's change, once the Cake resolved and both its records exist. */
+  change: string | null;
 };
-
-/** "a, b or c". */
-const listed = (names: readonly string[]) =>
-  names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}`;
-
-/** The question's sentence, from the catalogue's template for its format (section 6.0); its "?" stays. */
-export function questionOf(cake: Cake, names: readonly string[]): string {
-  const date = formatUtc(cake.content.deadlineAt);
-  if (cake.format === Format.MultipleChoice) {
-    const verb = cake.content.orderDesc ? "falls" : "rises";
-    return `Which ${verb} most by ${date}: ${listed(names)}?`;
-  }
-  if (cake.format === Format.Ranges) {
-    const subject = usedSubjects(cake)[0];
-    const what = (subject && cakeSubjectName(subject)) ?? "it";
-    return FORMAT_TEMPLATES.F5.en.replace("{subject}", what).replace("{date}", date).replace("{ranges}", listed(names));
-  }
-  return POT_COPY.kindOf(cake.format);
-}
 
 export type PotPageModel = {
   /** The question, in a sentence. */
@@ -98,6 +88,13 @@ export type PotPageModel = {
   /** The notes under the answers, in order; each is one sentence. */
   notes: string[];
   closeLine: string;
+  endsLine: string;
+  measuredLine: string | null;
+  rentLine: string;
+  reviewLine: string | null;
+  backstopLine: string | null;
+  /** The tip under the answers that says the figures are for 1 SOL, while entries are open. */
+  payTip: string | null;
   weightLines: string[];
   mineLine: string | null;
   demo: boolean;
@@ -106,15 +103,7 @@ export type PotPageModel = {
 };
 
 const popcount = (n: number) => n.toString(2).replace(/0/g, "").length;
-
-/**
- * The effective entry close (section 3.4): the pot's own time, and where the question reads the Clock, which locks entries
- * when the measure becomes knowable (an epoch's start), the lock too, "if that comes first".
- */
-export function closeOf(cake: Cake, entriesCloseAt: bigint): string {
-  const base = `${POT_COPY.closeLabel}: ${formatUtc(entriesCloseAt)}`;
-  return usedSubjects(cake).some((s) => s.source === SubjectSource.Clock) ? `${base}, ${POT_COPY.closeLock}` : base;
-}
+const nameOf = (names: readonly string[], i: number) => names[i] ?? `Answer ${i + 1}`;
 
 /** The pot's page as data (module documentation). `entries` are the wallet's own, if it is connected. */
 export function potPageModel(a: {
@@ -122,20 +111,26 @@ export function potPageModel(a: {
   cake: Cake;
   chain: ChainTime;
   entries?: readonly PotEntry[];
+  pace?: EpochPace | null;
 }): PotPageModel {
   const { pot, cake, chain } = a;
   const usdc = pot.currency === Currency.Usdc;
   const unit = usdc ? USDC_UNIT : LAMPORTS;
-  const state = potPublicState(pot, chain, { cake: { state: cake.state, infoAt: cake.infoAt } });
+  const state = potPublicState(pot, chain, {
+    cake: { state: cake.state, infoAt: cake.infoAt },
+    locked: clockLocked(cake, chain),
+  });
   const names = potAnswerNames(cake) ?? Array.from({ length: pot.answerCount }, (_, i) => `Answer ${i + 1}`);
   const open = state.state === "Open";
   const rows: PotStandingRow[] = potStanding(pot, chain.unixTimestamp, unit);
   const total = rows.reduce((sum, r) => sum + r.money, 0n);
   const mine = new Map((a.entries ?? []).map((e) => [e.answer, e.amount]));
-  const resolved = state.state !== "Open" && state.state !== "Closed" && state.state !== "InReview";
+  const won = winnersOf(pot, cake, state);
+  const changes = changesOf(cake);
   const answers = rows.map((r): AnswerCard => {
-    const name = names[r.answer] ?? `Answer ${r.answer + 1}`;
+    const name = nameOf(names, r.answer);
     const pays = moneyText(r.pays, usdc);
+    const wins = (won.mask & (1 << r.answer)) !== 0;
     return {
       index: r.answer,
       name,
@@ -143,19 +138,15 @@ export function potPageModel(a: {
       moneyText: moneyText(r.money, usdc),
       percent: total === 0n ? 0 : Number((r.money * 100n) / total),
       empty: r.empty,
-      payLine: !open
-        ? null
-        : r.empty
-          ? POT_COPY.empty(`${pays} ${usdc ? "USDC" : "SOL"}`, usdc)
-          : POT_COPY.pays(pays, usdc),
+      payLine: !open ? null : r.empty ? POT_COPY.empty(pays, usdc) : POT_COPY.pays(pays, usdc),
       join: open ? POT_COPY.join(name) : null,
       mine: mine.get(r.answer) ?? null,
       mineText: mine.has(r.answer) ? moneyText(mine.get(r.answer)!, usdc) : null,
-      winner: resolved && (pot.winners & (1 << r.answer)) !== 0,
+      winner: won.final && wins,
+      leading: !won.final && wins,
+      change: changes[r.answer] ?? null,
     };
   });
-  const holding = answers.filter((x) => !x.empty).length;
-  const notes = potNotes(pot, cake, open);
   const weight = open
     ? curveWeight(
         pot.opensAt,
@@ -171,25 +162,34 @@ export function potPageModel(a: {
         ]
       : [POT_COPY.weight(usdc)]
     : [];
-  const chosen = [...mine.entries()].filter(([, v]) => v > 0n).map(([i]) => names[i] ?? `Answer ${i + 1}`);
-  const word = state.state as keyof typeof POT_COPY.state;
+  const chosen = [...mine.entries()].filter(([, v]) => v > 0n).map(([i]) => nameOf(names, i));
+  const key = stateKeyOf(state);
   return {
     question: questionOf(cake, names),
     kind: POT_COPY.kindOf(cake.format),
     state,
-    stateWord: POT_COPY.state[word],
-    stateLine: POT_COPY.stateLine[word],
+    stateWord: POT_COPY.state[key],
+    stateLine: stateLineOf(state, pot),
     answers,
     usdc,
-    standing: POT_COPY.standing(moneyText(total, usdc), answers.length, holding, usdc),
-    notes,
-    closeLine: closeOf(cake, pot.entriesCloseAt),
+    standing: POT_COPY.standing(moneyText(total, usdc), answers.length, answers.filter((x) => !x.empty).length, usdc),
+    notes: potNotes(pot, cake, open),
+    closeLine: closeOf(cake, pot.entriesCloseAt, chain, a.pace),
+    endsLine: `${POT_COPY.endsLabel}: ${formatUtc(pot.deadlineAt)}`,
+    measuredLine: measuredOf(cake, pot.opensAt, pot.deadlineAt),
+    rentLine: POT_COPY.rentPage(formatSol(DEFAULT_POT_OPENING_RENTS)),
+    reviewLine:
+      state.state === "InReview" && state.reviewEndsAt !== null
+        ? POT_COPY.reviewEnds(formatUtc(state.reviewEndsAt))
+        : null,
+    backstopLine: key === "Final" && state.backstopAt !== null ? POT_COPY.backstop(formatUtc(state.backstopAt)) : null,
+    payTip: open ? POT_COPY.payTip : null,
     weightLines,
     mineLine: chosen.length === 0 ? null : POT_COPY.mine(chosen),
     demo: cakeIsDemo(cake),
-    tied: resolved && popcount(pot.winners) > 1,
+    tied: won.final && popcount(won.mask) > 1,
     progress:
-      state.progress && state.state === "Paid"
+      state.progress && (key === "Paying" || key === "Paid" || key === "Settled")
         ? POT_COPY.progress(state.progress.entriesSettled, state.progress.entryCount)
         : null,
   };

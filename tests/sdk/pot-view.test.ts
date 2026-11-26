@@ -62,7 +62,14 @@ describe("a pot's public state", () => {
       windowEnded: false,
       contestStage: null,
     });
-    expect(R.potPublicState(review, at(5_000n)).windowEnded).toBe(true);
+    // At the window's end, with no act, the question is final (`final_since`): Final, from the lapse, 30 days of backstop.
+    expect(R.potPublicState(review, at(5_000n))).toMatchObject({
+      state: "Final",
+      final: true,
+      lapsed: true,
+      finalSince: 5_000n,
+      backstopAt: 5_000n + 2_592_000n,
+    });
     const stage1 = pot({
       status: R.Status.Contested,
       contestState: R.ContestStage.Stage1,
@@ -79,9 +86,14 @@ describe("a pot's public state", () => {
       contestLapsed: false,
     });
     expect(R.potPublicState(stage1, at(90_000n)).contestEscalable).toBe(false);
-    expect(R.potPublicState(stage1, at(262_800n)).contestLapsed).toBe(true);
+    expect(R.potPublicState(stage1, at(262_799n)).state).toBe("InReview");
+    expect(R.potPublicState(stage1, at(262_800n))).toMatchObject({
+      state: "Final",
+      lapsed: true,
+      finalSince: 262_800n,
+    });
     // The lapse is the pot's own copy, not a default.
-    expect(R.potPublicState({ ...stage1, contestStage2Secs: 60 }, at(90_060n)).contestLapsed).toBe(true);
+    expect(R.potPublicState({ ...stage1, contestStage2Secs: 60 }, at(90_060n)).state).toBe("Final");
     const stage2 = { ...stage1, contestState: R.ContestStage.Stage2, contestStageEndsAt: 300_000n };
     expect(R.potPublicState(stage2, at(299_999n))).toMatchObject({
       contestStage: R.ContestStage.Stage2,
@@ -90,7 +102,11 @@ describe("a pot's public state", () => {
       contestLapsesAt: 300_000n,
       contestLapsed: false,
     });
-    expect(R.potPublicState(stage2, at(300_000n)).contestLapsed).toBe(true);
+    expect(R.potPublicState(stage2, at(300_000n))).toMatchObject({
+      state: "Final",
+      lapsed: true,
+      finalSince: 300_000n,
+    });
   });
 
   test("an act of the review or the contest makes the question Final, never Paid: nothing is paid before a settlement", () => {
@@ -104,11 +120,15 @@ describe("a pot's public state", () => {
     expect(done(R.Status.Contested, R.VoidReason.None)).toMatchObject({ state: "Final", final: true, settled: false });
     for (const status of [R.Status.InReview, R.Status.Contested])
       expect(done(status, R.VoidReason.None).state).not.toBe("Paid");
-    // A window nobody acted in lapses and stays in review; so does a pot not final.
-    expect(R.potPublicState(pot({ status: R.Status.InReview }), at(9_000n))).toMatchObject({
+    // An act wins over the lapse (its own time), and a window still running is not final.
+    expect(R.potPublicState(pot({ status: R.Status.InReview, finalAt: 4_000n }), at(9_000n))).toMatchObject({
+      state: "Final",
+      lapsed: false,
+      finalSince: 4_000n,
+    });
+    expect(R.potPublicState(pot({ status: R.Status.InReview }), at(4_999n))).toMatchObject({
       state: "InReview",
       final: false,
-      windowEnded: true,
     });
     expect(R.potPublicState(pot({}), at(1n)).final).toBe(false);
   });

@@ -80,7 +80,7 @@ describe("the summary of a pot's settlement", () => {
     const [baker, creator, sponsor, payer, mint] = await Promise.all([fresh(), fresh(), fresh(), fresh(), fresh()]);
     const pot = await R.potAddress(KEY);
     const usdc = { mint };
-    const ctx = read(pot, potOf(R.Currency.Usdc));
+    const ctx = read(pot, potOf(R.Currency.Usdc, { mint }));
     const sol = read(pot, potOf(R.Currency.Sol));
     const question = await R.questionAddress(KEY);
     const ixs: [string, Instruction, number][] = [
@@ -115,7 +115,7 @@ describe("the summary of a pot's settlement", () => {
   test("a held account: the escrow slots built are trusted; a wrong escrow, fee vault or count is refused", async () => {
     const [baker, creator, mint] = await Promise.all([fresh(), fresh(), fresh()]);
     const pot = await R.potAddress(KEY);
-    const ctx = read(pot, potOf(R.Currency.Usdc));
+    const ctx = read(pot, potOf(R.Currency.Usdc, { mint }));
     const entry = await T.buildPotSettleEntry({ pot, baker, answer: 1, usdc: { mint }, escrow: true });
     const item = one(entry, ctx);
     expect(item.trusted).toBe(true);
@@ -136,7 +136,7 @@ describe("the summary of a pot's settlement", () => {
   test("a voucher join's fifth tail account is the voucher's own token account, derived (Sprint 49's audit)", async () => {
     const [baker, mint, loader] = await Promise.all([generateKeyPairSigner(), fresh(), fresh()]);
     const pot = await R.potAddress(KEY);
-    const ctx = read(pot, potOf(R.Currency.Usdc));
+    const ctx = read(pot, potOf(R.Currency.Usdc, { mint }));
     const ix = await T.buildPotVoucherJoin({
       baker,
       pot,

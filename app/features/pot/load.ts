@@ -1,9 +1,10 @@
 /**
  * Purpose: what a pot's page reads, through the SDK over RPC (Sprint 50): the config first (nothing else is read before
  *          it, and nothing at all while no pot format is on: ./gate.ts), then the pot, its Cake, the chain's clock (A-7) and
- *          the connected wallet's own entry on each answer. A pot of a format that is off, or of sources a public wallet may
- *          not open, is `hidden`, as the page would never have been linked; an address that holds no pot is `missing`.
- * Version: 0.1.0
+ *          the connected wallet's own entry on each answer, and, for a Clock question, the network's pace (the lock's time). A
+ *          pot of a format that is off, or of sources a public wallet may not open (the public view: ./gate.ts), is `hidden`,
+ *          as the page would never have been linked; an address that holds no pot is `missing`.
+ * Version: 0.2.0 (Sprint 50's fix round: the public view, the pace of a Clock question; 0.1.0)
  * Sprint:  50 (lane qw)
  */
 import { address } from "@solana/kit";
@@ -20,12 +21,15 @@ import {
   usedSubjects,
   viewCake,
   type Cake,
+  SubjectSource,
   type ChainTime,
+  type EpochPace,
   type GlobalConfig,
   type Pot,
   type PotEntry,
   type SolanaRpc,
 } from "@brot/sdk/read";
+import { readPace } from "@brot/sdk/tx";
 
 import { potVisible } from "./gate";
 
@@ -34,6 +38,8 @@ export type PotData = {
   pot: Pot;
   cake: Cake;
   chain: ChainTime;
+  /** The network's pace, read for a Clock question only (the time its joins lock at); `null` otherwise or when unread. */
+  pace: EpochPace | null;
   /** The connected wallet's entries, one per answer it is on. */
   mine: PotEntry[];
 };
@@ -72,7 +78,8 @@ export async function loadPot(
   if (!cakeRaw) return { kind: "missing" };
   const cake = viewCake(cakeRaw);
   const sources = usedSubjects(cake).map((s) => s.source);
-  if (!potVisible(config, { format: cake.format, sources }, wallet, "entrant")) return { kind: "hidden" };
+  if (!potVisible(config, { format: cake.format, sources }, wallet)) return { kind: "hidden" };
+  const pace = sources.includes(SubjectSource.Clock) ? await readPace(rpc).catch(() => null) : null;
   const entries =
     wallet === null
       ? []
@@ -83,5 +90,5 @@ export async function loadPot(
           ),
         );
   const mine = entries.flatMap((entry) => (entry && entry.data.length > 0 ? [decodePotEntry(entry)] : []));
-  return { kind: "ready", data: { address: at, pot, cake, chain, mine } };
+  return { kind: "ready", data: { address: at, pot, cake, chain, pace, mine } };
 }

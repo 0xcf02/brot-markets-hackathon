@@ -2,27 +2,31 @@
  * Purpose: the pots on the list surfaces, in React (Sprint 50): the config first; while no pot format is on, nothing else is
  *          asked of the chain or the read API (./gate.ts, ./poll.ts); once one is, the open list, the closed list ("Answered
  *          recently") or the connected wallet's own rows, with the chain's time, at once and every 15 seconds while the tab is
- *          visible. A list never shows a pot whose format its own page would hide, and one odd item never fails a list.
- * Version: 0.1.0
+ *          visible. A list never shows a pot its own page would hide (its format on, its sources public for a public wallet),
+ *          one whose format or sources the route could not name is not listed (`listedOf`), and one odd item never fails a list.
+ * Version: 0.2.0 (Sprint 50's fix round: the list's filter is `listedOf`, by the page's own gate; 0.1.0)
  * Sprint:  50 (lane qw)
  */
 import { useCallback, useEffect, useState } from "react";
 
-import { Format, readChainTime, type GlobalConfig } from "@brot/sdk/read";
+import { readChainTime, type GlobalConfig } from "@brot/sdk/read";
 import type { PotSummary, PotWalletRow } from "@brot/sdk/schemas";
 
 import { potApi } from "@/lib/api-pots";
 import { rpc } from "@/lib/rpc";
-import { potListed } from "./gate";
+import { potItemShown } from "./gate";
 import { loadConfig } from "./load";
 import { potReader, potReading } from "./poll";
 
 export type PotLists = { open: PotSummary[]; recent: PotSummary[]; mine: PotWalletRow[]; now: bigint };
 const EMPTY: PotLists = { open: [], recent: [], mine: [], now: 0n };
 
-/** The format a list item names (`MultipleChoice`, `Ranges`); `null` when the route could not say. */
-export const formatOf = (names: { format: string } | null | undefined): Format | null =>
-  names ? ((Format as unknown as Record<string, Format>)[names.format] ?? null) : null;
+/** The items of a list that its own page would show to `wallet`, by the config; an item that cannot be named is dropped. */
+export const listedOf = <T extends { names?: Parameters<typeof potItemShown>[1] }>(
+  config: GlobalConfig | null | undefined,
+  items: readonly T[],
+  wallet: string | null | undefined,
+): T[] => items.filter((item) => potItemShown(config, item.names, wallet));
 
 /** What `which` of the lists to read: the home's two, or a wallet's own rows. */
 export function usePotLists(which: "home" | "mine", wallet: string | null) {
@@ -42,11 +46,6 @@ export function usePotLists(which: "home" | "mine", wallet: string | null) {
 
   const read = useCallback(() => {
     if (!config) return;
-    const listed = <T extends { names?: { format: string } | null }>(items: T[]) =>
-      items.filter((item) => {
-        const format = formatOf(item.names);
-        return format === null || potListed(config, format);
-      });
     Promise.all([
       readChainTime(rpc),
       which === "home" ? potApi.listPots({ closed: false, limit: 20 }) : Promise.resolve([] as PotSummary[]),
@@ -55,7 +54,12 @@ export function usePotLists(which: "home" | "mine", wallet: string | null) {
     ])
       .then(([chain, open, recent, mine]) => {
         setFailed(false);
-        setLists({ open: listed(open), recent: listed(recent), mine: listed(mine), now: chain.unixTimestamp });
+        setLists({
+          open: listedOf(config, open, wallet),
+          recent: listedOf(config, recent, wallet),
+          mine: listedOf(config, mine, wallet),
+          now: chain.unixTimestamp,
+        });
       })
       .catch(() => setFailed(true));
   }, [config, which, wallet]);

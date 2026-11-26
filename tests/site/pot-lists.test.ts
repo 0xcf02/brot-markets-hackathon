@@ -15,77 +15,7 @@ import { PotAnswerSchema, PotSummarySchema, PotWalletRowSchema, PotWinSchema, po
 
 import { answerNames, cardOf, onWinSurface, rowCardOf, stateOf, walletWon } from "../../app/features/pot/list-model";
 
-const SOL = "ef0d8b6fda2ceba41da15d4095d1da392a0d2f8ed0c6c7bc0f4cfac8c280b56d";
-const ETH = "ff61491a931112ddf1bd8147cd1b641375f79f5825126d665480874634fd0ace";
-const BTC = "e62df6c8b4a85fe1a67db44dc12de5db330f7ac66b72dc658afedf0f4a415b43";
-const ADDR = "5Rx8o5c5frxqF17mZwvTFg36ZcW5xU12ePojqDbj9n8o";
-const OTHER = "6G2dTdHbeKVTyaNMcvgjZvx6c2x4Dq7uAAevsVf1uVNm";
-
-const names = {
-  format: "MultipleChoice",
-  answer_count: 4,
-  deadline_at: "1800600000",
-  subjects: [SOL, ETH, BTC].map((key) => ({ source: "PythPrice", field: 0, key, group: 0 })),
-  order_desc: false,
-  unit: null,
-  exponent: -8,
-  epochs: null,
-  answers: [
-    { index: 0, kind: "subject", subject: 0, low: null, high: null },
-    { index: 1, kind: "subject", subject: 1, low: null, high: null },
-    { index: 2, kind: "subject", subject: 2, low: null, high: null },
-    { index: 3, kind: "none", subject: null, low: null, high: null },
-  ],
-};
-const summary = (more: Record<string, unknown> = {}) => ({
-  pot: ADDR,
-  opening: 1,
-  cake: OTHER,
-  complete: true,
-  house_demo: false,
-  origin: "Paid",
-  tier: "Loaf",
-  currency: "Sol",
-  creator: OTHER,
-  opens_at: "1800000000",
-  entries_close_at: "1800500000",
-  deadline_at: "1800600000",
-  phase: "open",
-  cancelled: false,
-  void_reason: null,
-  settle_mode: null,
-  winners: null,
-  wallets: 3,
-  prize_lamports: "425000000",
-  resolved_at: null,
-  closed_at: null,
-  closed_slot: null,
-  names,
-  pools: ["1000000000", "0", "2000000000", "0"],
-  ...more,
-});
-const row = (more: Record<string, unknown> = {}) => ({
-  pot: ADDR,
-  opening: 1,
-  phase: "closed",
-  cancelled: false,
-  settle_mode: "Split",
-  void_reason: null,
-  winners: [2],
-  house_demo: false,
-  currency: "Sol",
-  answers: [
-    { answer: 2, amount: "2000000000", turbo: "0", joins: 1, paid: "2890000000", turbo_paid: "0", net: "890000000" },
-  ],
-  put_in: "2000000000",
-  received: "2890000000",
-  net: "890000000",
-  settled: true,
-  first_slot: "11",
-  last_slot: "12",
-  names,
-  ...more,
-});
+import { ADDR, row, summary, names } from "./pot-list-fixtures";
 
 describe("a pot on the list surfaces", () => {
   test("the routes parse; an odd field is null, an odd item is dropped, a thin answer still parses", () => {
@@ -148,7 +78,12 @@ describe("a pot on the list surfaces", () => {
       ["None", "0"],
     ]);
     expect(card.link).toBe(`/p/${ADDR}`);
-    expect(cardOf(PotSummarySchema.parse(summary({ opening: 3 })), 1n).link).toBe(`/p/${ADDR}?opening=3`);
+    // No list links to a dead end: a closed pot's account is gone (the closed page is the next site pass's), and a link never
+    // carries `?opening=` (the page would show a later opening of the same address).
+    expect(cardOf(PotSummarySchema.parse(summary({ opening: 3 })), 1n).link).toBe(`/p/${ADDR}`);
+    expect(cardOf(PotSummarySchema.parse(summary({ phase: "closed", settle_mode: "Split" })), 1n).link).toBeNull();
+    expect(rowCardOf(PotWalletRowSchema.parse(row({ phase: "closed" })), 1n).link).toBeNull();
+    expect(rowCardOf(PotWalletRowSchema.parse(row({ phase: "settling" })), 1n).link).toBe(`/p/${ADDR}`);
     expect(card.kind).toBe("Multiple choice");
   });
 
@@ -160,10 +95,15 @@ describe("a pot on the list surfaces", () => {
     expect(stateOf(s("in_review"), 0n)).toBe("InReview");
     expect(stateOf(s("contested"), 0n)).toBe("InReview");
     expect(stateOf(s("final"), 0n)).toBe("Final");
-    expect(stateOf(s("settling", { settle_mode: "Split" }), 0n)).toBe("Paid");
+    // "Paid" only for a split whose payments are done; "Settled" (approved by Ronaldo, 2026-11-26) for one answer only or none right.
+    expect(stateOf(s("settling", { settle_mode: "Split" }), 0n)).toBe("Paying");
+    expect(stateOf(s("closed", { settle_mode: "Split" }), 0n)).toBe("Paid");
+    expect(stateOf(s("closed", { settle_mode: "OneSided" }), 0n)).toBe("Settled");
+    expect(stateOf(s("closed", { settle_mode: "NobodyRight" }), 0n)).toBe("Settled");
     expect(stateOf(s("closed", { void_reason: "MissedWindow", settle_mode: "Refund" }), 0n)).toBe("Void");
     expect(stateOf(s("closed", { settle_mode: "Refund" }), 0n)).toBe("Refunded");
-    expect(stateOf(s("closed", { cancelled: true }), 0n)).toBe("Refunded");
+    // A cancel is a void (its void reason is CreatorCancelled), never "Refunded".
+    expect(stateOf(s("closed", { cancelled: true }), 0n)).toBe("Void");
   });
 
   test("a demonstration, and a pot the indexer cannot tell about, is never on a win surface; a hedge never wins", () => {

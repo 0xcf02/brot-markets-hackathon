@@ -26,7 +26,7 @@ export const PRICE_BOUND_EXPONENT = -8;
 export function boundText(cake: Pick<Cake, "subjects" | "subjectCount" | "records">, value: bigint): string {
   const source = usedSubjects(cake)[0]?.source;
   if (source === SubjectSource.PythPrice) {
-    const exponent = cake.records[0]?.exponent || PRICE_BOUND_EXPONENT;
+    const exponent = cake.records[0]?.exponent ?? PRICE_BOUND_EXPONENT;
     const [whole, fraction = ""] = formatScaled(value, exponent).split(".");
     const trimmed = fraction.replace(/0+$/, "");
     return `US$${whole}${trimmed ? `.${trimmed}` : ""}`;

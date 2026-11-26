@@ -1,36 +1,42 @@
 /**
- * Purpose: the pot's creation box on /open (QUESTION-FORMATS-SPEC 1.0.5 sections 6.4, 6.5, 7.1 and 14; Sprint 50): any wallet
- *          opens a question with three to eight answers ("which rises most", "which falls most") or in ranges, paid at a tier
- *          in SOL, through `preparePotOpening`. It says the question, what it locks in rent and that it comes back, that the
- *          opening prize goes back to whoever paid it when nobody is right, the time weight's sentence and, for "falls
- *          most", the smallest change. **Nothing of it is on the page, and it reads nothing, while no pot format is on**, off
- *          devnet, for a public wallet while no source of a pot is public, or before the config is read (../pot/gate.ts
- *          `potBoxOpen`). Once "Review and sign" is pressed the form is frozen and the review is drawn from the prepared
- *          opening, the very message the wallet signs.
- * Version: 0.1.0
+ * Purpose: the pot's creation box on /open (QUESTION-FORMATS-SPEC 1.0.5 sections 3.4, 6.4, 6.5, 7.1 and 14; Sprint 50): any
+ *          wallet opens a question with three to eight answers ("which rises most", "which falls most") or in ranges, paid at
+ *          a tier in SOL, through `preparePotOpening`. It offers only the shapes whose format is on and whose source is public
+ *          for the wallet (./plan.ts), and says the question's end and when entries really close, what it locks in rent and
+ *          that it comes back, that the opening prize goes back to whoever paid it when nobody is right, the time weight's
+ *          sentence and, for "falls most", the smallest change. **Nothing of it is on the page, and it reads nothing, while no
+ *          shape is offered** (no pot format on, off devnet, no source public for a public wallet, or before the config is
+ *          read). Once "Review and sign" is pressed the form is frozen and the review is drawn from the prepared opening, the
+ *          very message the wallet signs, with the bounds read back in the units typed; after a refusal or a failure the form
+ *          is editable again (the way back).
+ * Version: 0.2.0 (Sprint 50's fix round: the offered shapes, the effective close, the way back, the bounds read back)
  * Sprint:  50 (lane qw)
  */
 "use client";
 
-import { formatSol, formatUtc } from "@brot/sdk/read";
+import { formatSol, SubjectSource } from "@brot/sdk/read";
 import { DEFAULT_POT_OPENING_RENTS } from "@brot/sdk/tx";
 
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { POT_COPY } from "../pot/copy";
-import { deadlineOf, priceChoices, type PotDraft, type PotShape } from "./question";
+import { POT_FAILED, saidText } from "../pot/copy-open";
+import type { PotShape } from "../pot/gate";
+import { closesOf, isEditing } from "./plan";
+import { priceChoices, type PotDraft } from "./question";
 import { usePotOpen } from "./use-pot-open";
 
-const SHAPES: { shape: PotShape; label: string }[] = [
-  { shape: "rises", label: "Which rises most" },
-  { shape: "falls", label: "Which falls most" },
-  { shape: "ranges", label: "Where a price closes" },
-  { shape: "slot", label: "Where the network's pace lands" },
-];
+const SHAPE_LABELS: Record<PotShape, string> = {
+  rises: "Which rises most",
+  falls: "Which falls most",
+  ranges: "Where a price closes",
+  slot: "Where the network's pace lands",
+};
 
 const FIELD = "min-h-9 rounded-sm border border-line bg-transparent px-2 text-sm text-text";
 
-function Fields({ draft, set }: { draft: PotDraft; set: (d: PotDraft) => void }) {
+function Fields(props: { draft: PotDraft; set: (d: PotDraft) => void; offered: PotShape[] }) {
+  const { draft, set } = props;
   const ranges = draft.shape === "ranges";
   const slot = draft.shape === "slot";
   const toggle = (symbol: string) =>
@@ -41,15 +47,15 @@ function Fields({ draft, set }: { draft: PotDraft; set: (d: PotDraft) => void })
   return (
     <div className="grid gap-3">
       <div className="flex flex-wrap gap-3 text-sm">
-        {SHAPES.map((s) => (
-          <label key={s.shape} className="flex cursor-pointer items-center gap-1.5">
+        {props.offered.map((shape) => (
+          <label key={shape} className="flex cursor-pointer items-center gap-1.5">
             <input
               type="radio"
               name="pot-shape"
-              checked={draft.shape === s.shape}
-              onChange={() => set({ ...draft, shape: s.shape })}
+              checked={draft.shape === shape}
+              onChange={() => set({ ...draft, shape })}
             />
-            {s.label}
+            {SHAPE_LABELS[shape]}
           </label>
         ))}
       </div>
@@ -92,17 +98,24 @@ function Fields({ draft, set }: { draft: PotDraft; set: (d: PotDraft) => void })
 
 export function PotOpenBox() {
   const box = usePotOpen();
-  const { flow, draft, question, chain, wallet } = box;
-  const editing = flow.step === "idle" || flow.step === "preparing";
+  const { flow, draft, question, chain, wallet, plan, config } = box;
+  const editing = isEditing(flow.step) || flow.step === "preparing";
   // An attempt under way keeps its step on the page, the box closed meanwhile or not.
-  if (editing && (!box.open || !chain)) return null;
-  const deadline =
-    question && "ask" in question
-      ? question.ask.deadlineAt
-      : chain
-        ? deadlineOf(chain.unixTimestamp, draft.days)
-        : null;
-  const ready = wallet !== null && question !== null && !("gap" in question) && flow.step === "idle";
+  if (editing && (!box.open || !chain || plan.shape === null)) return null;
+  const ask = question && "ask" in question ? question.ask : null;
+  const clock = ask?.subjects[0]?.source === SubjectSource.Clock;
+  const closes = config && chain && ask ? closesOf(config, chain, ask, clock, box.world?.pace ?? null) : null;
+  const ready = wallet !== null && question !== null && !("gap" in question) && isEditing(flow.step);
+  const said =
+    flow.step === "refused"
+      ? flow.why
+      : flow.step === "failed"
+        ? saidText(POT_FAILED.prepared)
+        : flow.step === "declined"
+          ? saidText(POT_FAILED.declined)
+          : flow.step === "unsure"
+            ? saidText(POT_FAILED.unsure)
+            : null;
   return (
     <section className="mt-8 space-y-4 rounded-md border border-line bg-panel p-4" data-testid="pot-open-box">
       <header className="space-y-1">
@@ -112,6 +125,7 @@ export function PotOpenBox() {
       {flow.step === "review" ? (
         <div className="grid gap-2" data-testid="pot-open-review">
           <p className="text-sm">{POT_COPY.join_.lead}</p>
+          {flow.bounds ? <p className="text-sm font-semibold">{POT_COPY.open.boundsAre(flow.bounds)}</p> : null}
           <ul className="grid gap-1 text-sm">
             {flow.ready.summary.lines.map((line) => (
               <li key={line}>{line}</li>
@@ -133,10 +147,11 @@ export function PotOpenBox() {
         </Notice>
       ) : (
         <>
-          <div inert={flow.step !== "idle"} className="grid gap-3">
-            <Fields draft={draft} set={box.setDraft} />
+          <div inert={flow.step === "preparing" || flow.step === "sending"} className="grid gap-3">
+            <Fields draft={draft} set={box.setDraft} offered={plan.offered} />
             <div className="grid gap-1 text-sm text-muted" data-testid="pot-open-preview">
-              {deadline !== null ? <p>{`${POT_COPY.closeLabel}: ${formatUtc(deadline)}`}</p> : null}
+              {closes ? <p>{closes.ends}</p> : null}
+              {closes ? <p>{closes.closes}</p> : null}
               <p>{POT_COPY.rent(formatSol(DEFAULT_POT_OPENING_RENTS))}</p>
               <p>{POT_COPY.prizeBack}</p>
               <p>{POT_COPY.weight()}</p>
@@ -147,8 +162,7 @@ export function PotOpenBox() {
             </div>
           </div>
           {question && "gap" in question ? <Notice tone="info">{POT_COPY.open.gaps[question.gap]}</Notice> : null}
-          {flow.step === "refused" ? <Notice tone="warn">{flow.why}</Notice> : null}
-          {flow.step === "failed" ? <Notice tone="warn">{`${POT_COPY.failed} ${POT_COPY.failedTip}`}</Notice> : null}
+          {said ? <Notice tone="warn">{said}</Notice> : null}
           {flow.step === "sending" ? <p className="text-sm text-muted">{POT_COPY.join_.signing}</p> : null}
           <div className="flex flex-wrap items-center justify-end gap-2">
             {wallet === null ? <span className="text-xs text-muted">{POT_COPY.open.connect}</span> : null}

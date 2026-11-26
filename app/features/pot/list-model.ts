@@ -15,12 +15,17 @@ import { POT_COPY } from "./copy";
 
 type Names = PotSummary["names"];
 
-/** One bound of a range as a person reads it (price in US dollars at the route's exponent, a Clock value in ms). */
-function boundOf(value: string | null | undefined, names: NonNullable<Names>): string {
+/**
+ * One bound of a range as a person reads it (price in US dollars at the route's exponent, a Clock value in ms); `null` where
+ * it cannot be said: a price bound with no exponent from the route is never scaled by a guess (the Cake has it from birth,
+ * but the route sends `null` until a record carries one).
+ */
+function boundOf(value: string | null | undefined, names: NonNullable<Names>): string | null {
   if (value === null || value === undefined) return "?";
   const big = BigInt(value);
   if (names.unit === "price") {
-    const [whole, fraction = ""] = formatScaled(big, names.exponent ?? -8).split(".");
+    if (names.exponent === null || names.exponent === undefined) return null;
+    const [whole, fraction = ""] = formatScaled(big, names.exponent).split(".");
     const trimmed = fraction.replace(/0+$/, "");
     return `US$${whole}${trimmed ? `.${trimmed}` : ""}`;
   }
@@ -34,17 +39,21 @@ export function answerNames(names: Names | undefined, count: number): string[] {
   return Array.from({ length: count }, (_, i) => {
     const a = names.answers.find((x) => x.index === i);
     if (!a || a.kind === "unknown") return fallback(i);
+    if (a.kind === "range") {
+      const [low, high] = [a.low, a.high];
+      const [lo, hi] = [boundOf(low, names), boundOf(high, names)];
+      if (lo === null || hi === null) return fallback(i);
+      if (low === null || low === undefined) return high === null || high === undefined ? fallback(i) : `Below ${hi}`;
+      if (high === null || high === undefined) return `${lo} or more`;
+      return `${lo} to under ${hi}`;
+    }
     if (a.kind === "none") return "None";
     if (a.kind === "subject") {
       const key = a.subject === null || a.subject === undefined ? null : names.subjects[a.subject]?.key;
       const symbol = key ? feedSymbol(key) : null;
       return symbol ? feedLabel(symbol).replace(/\/USD$/, "") : fallback(i);
     }
-    const [low, high] = [a.low, a.high];
-    if (low === null || low === undefined)
-      return high === null || high === undefined ? fallback(i) : `Below ${boundOf(high, names)}`;
-    if (high === null || high === undefined) return `${boundOf(low, names)} or more`;
-    return `${boundOf(low, names)} to under ${boundOf(high, names)}`;
+    return fallback(i);
   });
 }
 
@@ -63,13 +72,18 @@ export function stateOf(
       return "InReview";
     case "final":
       return "Final";
+    case "settling":
+      return p.void_reason || p.cancelled ? "Void" : p.settle_mode === "Refund" ? "Refunded" : "Paying";
     default:
-      return p.void_reason ? "Void" : p.cancelled || p.settle_mode === "Refund" ? "Refunded" : "Paid";
+      // A closed pot: a void (a cancel is one) is Void; paid only for a split, and one answer only or none right is Settled.
+      if (p.void_reason || p.cancelled) return "Void";
+      return p.settle_mode === "Refund" ? "Refunded" : p.settle_mode === "Split" ? "Paid" : "Settled";
   }
 }
 
 export type PotListCard = {
-  link: string;
+  /** The pot's page, or `null` for a closed pot: its account is gone and the closed page is a later site pass's. */
+  link: string | null;
   kind: string;
   state: PotStateWord;
   stateWord: string;
@@ -78,6 +92,13 @@ export type PotListCard = {
   demo: string | null;
   usdc: boolean;
 };
+
+/**
+ * A link to the pot's page only while the pot still exists on chain: a closed pot (`pot_close` closed its account) has no page
+ * yet, and a link carrying `?opening=` would show a later opening of the same address, so there is none. The closed page is
+ * carried to the next site pass.
+ */
+const linkOf = (p: Pick<PotSummary, "pot" | "phase">): string | null => (p.phase === "closed" ? null : `/p/${p.pot}`);
 
 const money = (units: string, usdc: boolean) =>
   usdc ? formatScaled(BigInt(units), -6).replace(/\.?0+$/, "") : formatSol(BigInt(units)).replace(/\.?0+$/, "");
@@ -88,7 +109,7 @@ export function cardOf(p: PotSummary, now: bigint): PotListCard {
   const names = answerNames(p.names, p.pools.length);
   const state = stateOf(p, now);
   return {
-    link: `/p/${p.pot}${p.opening > 1 ? `?opening=${p.opening}` : ""}`,
+    link: linkOf(p),
     kind: POT_COPY.kindOf(p.names?.format),
     state,
     stateWord: POT_COPY.state[state],
@@ -116,7 +137,7 @@ export function rowCardOf(row: PotWalletRow, now: bigint): PotListCard {
   const names = answerNames(row.names, count);
   const state = stateOf(row, now);
   return {
-    link: `/p/${row.pot}${row.opening > 1 ? `?opening=${row.opening}` : ""}`,
+    link: linkOf(row),
     kind: POT_COPY.kindOf(row.names?.format),
     state,
     stateWord: POT_COPY.state[state],
@@ -140,10 +161,17 @@ export function rowCardOf(row: PotWalletRow, now: bigint): PotListCard {
 /** A pot belongs on a win surface only when the indexer says it is no demonstration (§7.9): `false`, never `null`. */
 export const onWinSurface = (p: { house_demo?: boolean | null }): boolean => p.house_demo === false;
 
-/** A wallet's row: it won when every answer it is on is a winning one (a hedge never scores, §7.6). */
+/**
+ * A wallet's row: it won when every answer it is on is a winning one (a hedge never scores, §7.6). A pot that settled one-sided
+ * (every entry on one answer, so everyone is paid back less the fee) was nobody's win.
+ */
 export function walletWon(row: PotWalletRow): boolean {
   const winners = row.winners ?? [];
   return (
-    row.settled && winners.length > 0 && row.answers.length > 0 && row.answers.every((a) => winners.includes(a.answer))
+    row.settled &&
+    row.settle_mode !== "OneSided" &&
+    winners.length > 0 &&
+    row.answers.length > 0 &&
+    row.answers.every((a) => winners.includes(a.answer))
   );
 }

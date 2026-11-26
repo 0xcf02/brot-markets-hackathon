@@ -21,6 +21,9 @@ type Prepared = {
 export const walletTransaction = (ready: Prepared): VersionedTransaction =>
   new VersionedTransaction(VersionedMessage.deserialize(new Uint8Array(ready.transaction.messageBytes)));
 
+/** The wallet the message is for: its fee payer, the first account of the message (the signer of a join or an opening). */
+export const signerOf = (ready: Prepared): string => walletTransaction(ready).message.staticAccountKeys[0]!.toBase58();
+
 /** The last block height the prepared blockhash is good for; `null` for a durable nonce. */
 export function lastValidOf(ready: Prepared): bigint | null {
   const lifetime = ready.message.lifetimeConstraint as { lastValidBlockHeight?: bigint };

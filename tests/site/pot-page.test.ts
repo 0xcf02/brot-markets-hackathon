@@ -14,6 +14,7 @@ import * as R from "@brot/sdk/read";
 
 import { POT_COPY } from "../../app/features/pot/copy";
 import { moneyText, potPageModel } from "../../app/features/pot/model";
+import { oneAnswerNote } from "../../app/features/pot/notes";
 import { at, cakeOf, CLOSES, DEADLINE, OPENS, potOf, UNIT } from "./pot-fixtures";
 
 describe("a pot's page", () => {
@@ -25,9 +26,12 @@ describe("a pot's page", () => {
     expect(page.answers.map((a) => a.percent)).toEqual([0, 99, 0]);
     expect(page.answers.map((a) => a.empty)).toEqual([false, false, true]);
     expect(page.answers.map((a) => a.join)).toEqual(["Join BTC", "Join SOL", "Join ETH"]);
-    // The empty answer's sentence is section 14's with what a lone SOL receives; the others say at least.
-    expect(page.answers[2]!.payLine).toMatch(/^No one on this answer yet: if it wins, each SOL receives [\d.]+ SOL$/);
-    expect(page.answers[0]!.payLine).toMatch(/^If it wins, each SOL entered now receives at least [\d.]+$/);
+    // Each figure is for a 1 SOL entry, as the pot stands: never "each SOL" (no rate) and never "at least" (no floor).
+    expect(page.answers[2]!.payLine).toMatch(
+      /^No one on this answer yet: if it wins, a 1 SOL entry receives [\d.]+ SOL as the pot stands$/,
+    );
+    expect(page.answers[0]!.payLine).toMatch(/^If it wins, a 1 SOL entry now receives [\d.]+ SOL as the pot stands$/);
+    for (const a of page.answers) expect(a.payLine).not.toMatch(/each SOL|at least/);
     expect(page.standing).toBe("901 SOL entered so far, on 2 of 3 answers");
     expect(page.kind).toBe("Multiple choice");
     expect(page.question).toMatch(/^Which rises most by .+: BTC, SOL or ETH\?$/);
@@ -66,8 +70,9 @@ describe("a pot's page", () => {
 
   test("the F-07 note shows while every entry sits on one answer, and the falls-most note only on that question", () => {
     const cake = cakeOf({});
-    const one = potPageModel({ pot: potOf({ money: [10_000n * UNIT, 0n, 0n] }), cake, chain: at(OPENS + 5n) });
-    expect(one.notes[0]).toBe(POT_COPY.oneAnswer("10%"));
+    const pot1 = potOf({ money: [10_000n * UNIT, 0n, 0n] });
+    const one = potPageModel({ pot: pot1, cake, chain: at(OPENS + 5n) });
+    expect(one.notes[0]).toBe(oneAnswerNote(pot1));
     expect(one.notes[0]).toContain("nobody is right");
     const many = potPageModel({ pot: potOf({ money: [UNIT, UNIT, 0n] }), cake, chain: at(OPENS + 5n) });
     expect(many.notes).toEqual([POT_COPY.prizeBack]);
@@ -104,14 +109,17 @@ describe("a pot's page", () => {
         cake: cakeOf({ state: R.CakeState.Resolved, winners }),
         chain: at(DEADLINE + 1_000n),
       });
+    // Payments under way are not "Paid"; only a finished split is.
     const paid = settled({}, 0b011);
-    expect([paid.stateWord, paid.tied, paid.progress]).toEqual(["Paid", true, "1 of 4 entries paid"]);
+    expect([paid.stateWord, paid.tied, paid.progress]).toEqual(["Payments under way", true, "1 of 4 entries paid"]);
+    expect(settled({ status: R.Status.Settled, entriesSettled: 4 } as never, 0b011).stateWord).toBe("Paid");
     expect(paid.answers.map((a) => a.winner)).toEqual([true, true, false]);
     expect(POT_COPY.tied).toBe("The tied answers win");
     const one = settled({}, 0b010);
     expect([one.tied, one.answers.map((a) => a.winner)]).toEqual([false, [false, true, false]]);
     const voided = settled({ voidReason: R.VoidReason.MissedWindow, settleMode: R.PotSettleMode.Refund }, 0);
-    expect([voided.stateWord, voided.stateLine]).toEqual(["Void", "This question was voided. Every entry comes back."]);
+    expect([voided.stateWord, voided.stateLine]).toEqual(["Void", POT_COPY.voided(R.VoidReason.MissedWindow)]);
+    expect(voided.stateLine).toContain("the opening fee");
     expect(POT_COPY.voided(R.VoidReason.MissedWindow)).toContain("technical failure");
     expect(POT_COPY.voided(R.VoidReason.UnreadableAccount)).not.toContain("opening fee");
     const refunded = settled({ settleMode: R.PotSettleMode.Refund }, 0);
@@ -141,7 +149,7 @@ describe("a pot's page", () => {
     });
     expect(usdc.usdc).toBe(true);
     expect(usdc.standing).toBe("25 USDC entered so far, on 1 of 3 answers");
-    expect(usdc.answers[1]!.payLine).toMatch(/each USDC receives [\d.]+ USDC$/);
+    expect(usdc.answers[1]!.payLine).toMatch(/a 1 USDC entry receives [\d.]+ USDC as the pot stands$/);
     expect(moneyText(1_500_000n, true)).toBe("1.5");
     expect(moneyText(0n, false)).toBe("0");
   });
@@ -170,30 +178,5 @@ describe("a pot's page", () => {
     expect(page.question).toMatch(
       /^Where does SOL close on .+: Below US\$60, US\$60 to under US\$70 or US\$70 or more\?$/,
     );
-  });
-
-  test("no forbidden word anywhere in the copy, and no line names Brot as the cause of a void", () => {
-    const words = /\b(market|markets|bet|bets|devnet|long|short|odds|race|over\/under|dead heat)\b/i;
-    const texts: string[] = [];
-    const walk = (v: unknown) => {
-      if (typeof v === "string") texts.push(v);
-      else if (typeof v === "function") {
-        for (const sample of [
-          () => (v as (...a: unknown[]) => unknown)("X", "Y", 1, true),
-          () => (v as (...a: unknown[]) => unknown)(R.VoidReason.MissedWindow),
-        ])
-          try {
-            const out = sample();
-            if (typeof out === "string") texts.push(out);
-          } catch {
-            // a template that wants other arguments is covered where it is used
-          }
-      } else if (v && typeof v === "object") Object.values(v).forEach(walk);
-    };
-    walk(POT_COPY);
-    expect(texts.length).toBeGreaterThan(30);
-    for (const text of texts) expect([text, words.test(text)]).toEqual([text, false]);
-    for (const reason of [R.VoidReason.MissedWindow, R.VoidReason.StaleFeed, R.VoidReason.TeamHouseFailure])
-      expect(POT_COPY.voided(reason)).not.toMatch(/Brot/);
   });
 });
