@@ -13,9 +13,10 @@
  *          `true` when its kept `house_pot_open` names an operator key (section 7.9: only then is it a demonstration) and
  *          `null` when no opening is kept: "maybe a demonstration", which earns nothing. A hole in an opening's `seq`
  *          that a skipped event fills is explained (db/skipped.ts), as a campaign's. Runs inside the ingest's transaction.
- * Version: 0.2.0 (the fix round: only the opening the event belongs to; an event after a close with no `PotOpened` is
- *          never folded into the opening before it, RT-2; 0.1.0)
- * Sprint:  50 (lane qs: the pot)
+ *          Since Sprint 51 the row also holds `review_ends_at`, the end of the review window the pot copied.
+ * Version: 0.3.0 (Sprint 51: `review_ends_at`; 0.2.0, the fix round: only the opening the event belongs to; an event
+ *          after a close with no `PotOpened` is never folded into the opening before it, RT-2; 0.1.0)
+ * Sprint:  50 (lane qs: the pot); 51
  */
 import { Currency, Origin, SubjectSource, Tier, type Cluster } from "@brot/sdk/read";
 
@@ -140,6 +141,8 @@ export function projectPot(store: Store, pot: string, cluster: Cluster = "devnet
         winners: winners ? json(winners) : null,
       },
       ...{ wallets, prize_lamports: c.prizeLamports.toString(), resolved_at: time(f.resolved?.data.resolvedAt) },
+      // The window the pot copied at its opening, from the resolution: the program's `review_ends_at` (cakes/pot_half.rs).
+      review_ends_at: f.resolved ? Number(f.resolved.data.resolvedAt) + c.reviewWindowSecs : null,
       ...{
         closed_at: time(closed?.blockTime),
         closed_slot: time(closed?.slot),

@@ -8,9 +8,11 @@
  *          result (the winners; `observed` is never served as a measured value), the snapshot once finalized and what
  *          was settled. The open list (`closed=false`) is ordered by deadline, the closed list (`closed=true`, "answered
  *          recently") by close, newest first; both paged by `limit` (1 to 100) and `offset`. A file without the tables
- *          (an older one) answers an empty list and a 404 for one pot, never a 500.
- * Version: 0.2.0 (the fix round: the lists read the summary columns only, one bad row is a null item; 0.1.0)
- * Sprint:  50 (lane qs: the pot)
+ *          (an older one) answers an empty list and a 404 for one pot, never a 500. Since Sprint 51 each item carries
+ *          `review_ends_at`, the end of the review window the pot copied (`null` before its result), additive.
+ * Version: 0.3.0 (Sprint 51: `review_ends_at`; 0.2.0, the fix round: the lists read the summary columns only, one bad
+ *          row is a null item; 0.1.0)
+ * Sprint:  50 (lane qs: the pot); 51
  */
 import type { Database } from "bun:sqlite";
 
@@ -47,6 +49,8 @@ export type PotRow = {
   wallets: number;
   prize_lamports: string;
   resolved_at: number | null;
+  /** Sprint 51: `resolved_at` plus the review window the pot copied; absent in a row read before the upgrade. */
+  review_ends_at?: number | null;
   closed_at: number | null;
   closed_slot: number | null;
   names: string | null;
@@ -59,7 +63,18 @@ export type PotRow = {
 export const SUMMARY_COLUMNS =
   "pot, opening, cake, complete, opened_slot, house_demo, origin, tier, currency, creator, answer_count, opens_at, " +
   "entries_close_at, deadline_at, phase, cancelled, void_reason, settle_mode, winners, wallets, prize_lamports, " +
-  "resolved_at, closed_at, closed_slot, names, pools";
+  "resolved_at, review_ends_at, closed_at, closed_slot, names, pools";
+
+/**
+ * The summary columns for `db`: a pots table an older writer made and no writable open has upgraded yet (a read-only
+ * file) lacks `review_ends_at`, which then reads `NULL`, never a failed page.
+ */
+export function summaryColumns(db: Database): string {
+  const has = (db.query("PRAGMA table_info(pots)").all() as { name: string }[]).some(
+    (c) => c.name === "review_ends_at",
+  );
+  return has ? SUMMARY_COLUMNS : SUMMARY_COLUMNS.replace("review_ends_at", "NULL AS review_ends_at");
+}
 
 /** `fn()`, or `null` when a stored row does not read (one bad row is one null item, never a failed page). */
 export function safe<T>(fn: () => T): T | null {
@@ -87,6 +102,7 @@ export function summaryOf(r: PotRow): PotSummary {
     ...{ void_reason: r.void_reason, settle_mode: r.settle_mode },
     winners: r.winners === null ? null : (JSON.parse(r.winners) as number[]),
     ...{ wallets: r.wallets, prize_lamports: r.prize_lamports, resolved_at: text(r.resolved_at) },
+    review_ends_at: text(r.review_ends_at ?? null),
     ...{ closed_at: text(r.closed_at), closed_slot: text(r.closed_slot) },
     names: r.names === null ? null : (JSON.parse(r.names) as PotNames),
     pools: JSON.parse(r.pools) as string[],
@@ -126,7 +142,7 @@ export function potsAnswer(store: Store, q: Map<string, string>) {
         : "pot, opening";
   const { n } = store.db.query(`SELECT count(*) AS n FROM pots WHERE ${where}`).get() as { n: number };
   const rows = store.db
-    .query(`SELECT ${SUMMARY_COLUMNS} FROM pots WHERE ${where} ORDER BY ${order} LIMIT ? OFFSET ?`)
+    .query(`SELECT ${summaryColumns(store.db)} FROM pots WHERE ${where} ORDER BY ${order} LIMIT ? OFFSET ?`)
     .all(limit, offset) as PotRow[];
   return { ...freshness(store), total: n, offset, limit, items: rows.map((r) => safe(() => summaryOf(r))) };
 }

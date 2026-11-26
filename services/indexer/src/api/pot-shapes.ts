@@ -89,6 +89,13 @@ export type PotSummary = {
   wallets: number;
   prize_lamports: string;
   resolved_at: string | null;
+  /**
+   * Sprint 51, additive: when the review window ends, `resolved_at` plus the window the pot copied at its opening (the
+   * program's `review_ends_at`); `null` before the result. A race decided early pays after this moment, before its deadline.
+   * `phase` stays `in_review` after it until the pot is finalized (a lapse leaves no event): a reader compares it with the
+   * chain's time to say "the review has lapsed".
+   */
+  review_ends_at: string | null;
   closed_at: string | null;
   closed_slot: string | null;
   names: PotNames | null;
