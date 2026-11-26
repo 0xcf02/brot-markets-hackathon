@@ -22,47 +22,7 @@ import { setMainnetEpochSchedule } from "./readers";
 import { expectError, expectOk, fundedWallet, now, send } from "./setup";
 import { USD, usdcBaker } from "./usdc-support";
 
-const FORMATS = (1 << 2) | (1 << PotFormat.When);
-const DAY = 86_400n;
-/** Slot N lies 300,000 slots ahead: the fastest pace brings it in 16.7 hours, the slowest in 3.5 days. */
-const AHEAD = 300_000n;
-
-type Over = { usdc?: boolean; epoch?: boolean; bounds?: bigint[]; ahead?: bigint; days?: bigint };
-
-/** The pot opened 100,000 slots into epoch E0, on slot `S0 + ahead` or on the start of epoch E0 + 1. */
-async function opened(o: Over = {}) {
-  const w = await potWorld({ formats: FORMATS, sources: 1 << 4 });
-  setMainnetEpochSchedule(w.client);
-  const t = now(w.client);
-  const s0 = t - 40_000n;
-  clockAt(w, { slot: S0, epoch: E0, unix: t, start: s0 });
-  const bounds = o.bounds ?? [t + DAY, t + 2n * DAY];
-  const slot = S0 + (o.ahead ?? AHEAD);
-  const a = ask(w, {
-    usdc: o.usdc,
-    clock: true,
-    format: PotFormat.When,
-    answerCount: bounds.length + 2,
-    values: [...bounds, ...Array<bigint>(7 - bounds.length).fill(0n), o.epoch ? 0n : slot],
-    ...(o.epoch ? { epochStart: E0 + 1n } : {}),
-    marks: [{ field: o.epoch ? 1 : 0 }],
-    deadlineAt: onGrid(t + (o.days ?? 3n) * DAY),
-  });
-  const at = await openPot(w, a);
-  return { w, at, t, s0, slot, bounds, deadline: readPot(w, at.pot).deadline_at as bigint };
-}
-type Opened = Awaited<ReturnType<typeof opened>>;
-
-/** The cluster at slot `slot` of epoch E0 at time `unix`, and `cake_record` `what` 4. */
-async function crossAt({ w, at, s0 }: Opened, slot: bigint, unix: bigint) {
-  clockAt(w, { slot, epoch: E0, unix, start: s0 });
-  return send(w, [cakeRecordIx(at.cake, at.pot, 4, 0b1, [], 0n)]);
-}
-
-const resolved = async (o: Opened) => {
-  expectOk(await send(o.w, [cakeResolveIx(o.at.cake, o.at.pot)]));
-  return readCake(o.w, o.at.cake);
-};
+import { AHEAD, crossAt, DAY, FORMATS, opened, resolved } from "./questions-when-kit";
 
 describe("when", () => {
   test("a slot's crossing is an interval: every period it touches wins, a boundary exactly at its start does not", async () => {
@@ -183,60 +143,6 @@ describe("when", () => {
       for (let i = 0; i < 3; i++) bakers.push(usdc ? await usdcBaker(o.w) : await fundedWallet(o.w, 1_000n));
       for (const [i, b] of bakers.entries()) expectOk(await joinPot(o.w, b, o.at, i, BigInt(i + 1) * unit));
       expectOk(await crossAt(o, o.slot + 3n, o.t + 100_000n));
-      expect((await resolved(o)).winners).toBe(0b0010);
-      await closeOut(o.w, o.at, bakers, usdc);
-    });
-  }
-});
-
-describe("when: an epoch's start", () => {
-  const start = (o: Opened, after: bigint) => o.t + after;
-  /** The cluster in epoch `epoch` that began at `began`, the read at `began + 2`. */
-  const readAt = async (o: Opened, epoch: bigint, began: bigint) => {
-    clockAt(o.w, { slot: firstSlot(epoch) + 5n, epoch, unix: began + 2n, start: began });
-    return send(o.w, [cakeRecordIx(o.at.cake, o.at.pot, 4, 0b1, [], 0n)]);
-  };
-
-  test("the start is exact: its period wins alone, a boundary at the start belongs to the period after it", async () => {
-    for (const [after, winners] of [
-      [100_000n, 0b0010],
-      [DAY * 2n - 1n, 0b0010],
-      [DAY * 2n, 0b0100],
-      [3_600n * 18n, 0b0001],
-    ] as const) {
-      const o = await opened({ epoch: true });
-      expectOk(await readAt(o, E0 + 1n, start(o, after)));
-      const cake = await resolved(o);
-      expect([after, cake.winners, cake.info_at]).toEqual([after, winners, start(o, after)]);
-    }
-  });
-
-  test("the record: not before the epoch, not after it; a start nobody records is the house's failure", async () => {
-    const early = await opened({ epoch: true });
-    clockAt(early.w, { slot: S0 + 10n, epoch: E0, unix: early.t + 10n, start: early.s0 });
-    expectError(await send(early.w, [cakeRecordIx(early.at.cake, early.at.pot, 4, 0b1, [], 0n)]), "ClockNotCrossed");
-    const past = await opened({ epoch: true });
-    expectError(await readAt(past, E0 + 2n, start(past, 2n * DAY)), "RecordOutOfWindow");
-    const cake = await resolved(past);
-    expect([cake.state, cake.void_reason]).toEqual([2, P.VoidReason.MissedWindow]);
-  });
-
-  test("joins lock when the epoch starts; the pot waits for its start before the deadline", async () => {
-    const o = await opened({ epoch: true });
-    const baker = await fundedWallet(o.w, 100n);
-    expectOk(await joinPot(o.w, baker, o.at, 0, P.SOL));
-    clockAt(o.w, { slot: firstSlot(E0 + 1n), epoch: E0 + 1n, unix: start(o, 100_000n), start: start(o, 100_000n) });
-    expectError(await joinPot(o.w, baker, o.at, 1, P.SOL), "PotLocked");
-  });
-
-  for (const usdc of [false, true]) {
-    test(`${usdc ? "USDC" : "SOL"}: question 93 opens, records the day, resolves, is reviewed, tallied, settled and closed to the last unit`, async () => {
-      const o = await opened({ epoch: true, usdc });
-      const unit = usdc ? 10n * USD : P.SOL;
-      const bakers = [];
-      for (let i = 0; i < 3; i++) bakers.push(usdc ? await usdcBaker(o.w) : await fundedWallet(o.w, 1_000n));
-      for (const [i, b] of bakers.entries()) expectOk(await joinPot(o.w, b, o.at, i, BigInt(i + 1) * unit));
-      expectOk(await readAt(o, E0 + 1n, start(o, 100_000n)));
       expect((await resolved(o)).winners).toBe(0b0010);
       await closeOut(o.w, o.at, bakers, usdc);
     });

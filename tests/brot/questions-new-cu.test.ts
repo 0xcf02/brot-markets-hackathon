@@ -13,7 +13,7 @@ import { generateKeyPairSigner } from "@solana/kit";
 
 import * as P from "./program";
 import { cakeRecordIx, cakeResolveIx } from "./questions-cake-flow";
-import { installLive, openRace } from "./questions-new-kit";
+import { type Feed, installLive, openRaceOf } from "./questions-new-kit";
 import { todaysJoin } from "./questions-pot-cu";
 import { potJoinIx } from "./questions-pot-flow";
 import { addressBytes, ask, openPot, PotFormat, potOpenIx, potWorld, readPot, ZERO } from "./questions-pot-kit";
@@ -88,31 +88,42 @@ describe("new budgets", () => {
     expect(least(cu)).toBeLessThanOrEqual(120_000);
   });
 
+  // [ORCH under delegation 2026-11-26] The race join's line is today's join + 15% plus 1,000 CU a price subject (section 13 says "one read
+  // per price subject" and names no figure): 15,659 CU at two subjects in SOL, 17,659 at four. The sponsored account of each feed comes from a
+  // constant table (`feeds/sponsored.rs`), not a bump search; the shapes are two, three and four subjects and the worst four feeds by tries.
+  const SHAPES: [string, Feed[]][] = [
+    ["two subjects", ["BTC", "SOL"]],
+    ["three subjects", ["BTC", "SOL", "ETH"]],
+    ["four subjects", ["WBTC", "BTC", "SOL", "ETH"]],
+    ["the four feeds with the most tries (USDT, BTC, SOL, ETH)", ["USDT", "BTC", "SOL", "ETH"]],
+  ];
   for (const usdc of [false, true]) {
-    test(`pot_join on a race of two subjects, ${usdc ? "USDC" : "SOL"}: at most today's join + 15%`, async () => {
-      const today = await todaysJoin();
-      const first: number[] = [];
-      const later: number[] = [];
-      for (let i = 0; i < RUNS; i++) {
-        const { w, at, live } = await openRace({ usdc });
-        expectOk(at.sent);
-        await installLive(w, ["BTC", "SOL"]);
-        const baker = usdc ? await usdcBaker(w) : await fundedWallet(w, 1_000n);
-        const stake = usdc ? 10n * USD : P.SOL;
-        const one = await send(w, [await potJoinIx(w, baker, at, 1, stake, { live })]);
-        const two = await send(w, [await potJoinIx(w, baker, at, 1, stake, { live })]);
-        if (!one.ok || !two.ok)
-          throw new Error(`a race join was refused: ${one.ok ? "" : one.error} ${two.ok ? "" : two.error}`);
-        first.push(Number(one.computeUnits));
-        later.push(Number(two.computeUnits));
-      }
-      const line = Math.ceil((usdc ? today.usdc : today.sol) * 1.15);
-      if (print)
-        console.log(
-          `${least(first)} / ${least(later)} CU  pot_join race ${usdc ? "USDC" : "SOL"}, today's ${usdc ? today.usdc : today.sol}, line ${line}`,
-        );
-      expect(least(first)).toBeLessThanOrEqual(line);
-      expect(least(later)).toBeLessThanOrEqual(line);
-    }, 300_000);
+    for (const [label, feeds] of SHAPES) {
+      test(`pot_join on a race of ${label}, ${usdc ? "USDC" : "SOL"}: at most today's join + 15% + 1,000 CU a subject`, async () => {
+        const today = await todaysJoin();
+        const first: number[] = [];
+        const later: number[] = [];
+        for (let i = 0; i < RUNS; i++) {
+          const { w, at, live } = await openRaceOf(feeds, { usdc });
+          expectOk(at.sent);
+          await installLive(w, feeds);
+          const baker = usdc ? await usdcBaker(w) : await fundedWallet(w, 1_000n);
+          const stake = usdc ? 10n * USD : P.SOL;
+          const one = await send(w, [await potJoinIx(w, baker, at, 1, stake, { live })]);
+          const two = await send(w, [await potJoinIx(w, baker, at, 1, stake, { live })]);
+          if (!one.ok || !two.ok)
+            throw new Error(`a race join was refused: ${one.ok ? "" : one.error} ${two.ok ? "" : two.error}`);
+          first.push(Number(one.computeUnits));
+          later.push(Number(two.computeUnits));
+        }
+        const line = Math.ceil((usdc ? today.usdc : today.sol) * 1.15) + 1_000 * feeds.length;
+        if (print)
+          console.log(
+            `${least(first)} / ${least(later)} CU  pot_join race ${label} ${usdc ? "USDC" : "SOL"}, today's ${usdc ? today.usdc : today.sol}, line ${line}`,
+          );
+        expect(least(first)).toBeLessThanOrEqual(line);
+        expect(least(later)).toBeLessThanOrEqual(line);
+      }, 300_000);
+    }
   }
 });
