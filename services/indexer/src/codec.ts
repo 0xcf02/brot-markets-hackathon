@@ -11,7 +11,7 @@
 import { getBase58Encoder } from "@solana/kit";
 import type { DecodedEvent, RpcTransaction } from "@brot/sdk/read";
 
-import { decodeEventBytes } from "../../keeper/src/unknown-events";
+import { decodeEventBytes } from "../../keeper/src/event-either";
 
 const hex = (bytes: Uint8Array) => Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 

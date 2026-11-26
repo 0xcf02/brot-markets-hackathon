@@ -22,11 +22,10 @@
  * one its transaction names. Only this program can sign for its event authority, so an event-shaped inner instruction of a
  * successful transaction is its own `emit`; its data is at most 1,026 bytes, and a longer string is named undecoded.
  */
-import { getAddressDecoder, getBase58Decoder, getBase58Encoder } from "@solana/kit";
+import { getAddressDecoder, getBase58Encoder } from "@solana/kit";
 import {
   accountKeysOf,
   clusterHasEvent,
-  decodeEventData,
   EVENT_AUTHORITY,
   EVENT_IX_TAG,
   EVENTS,
@@ -38,50 +37,7 @@ import {
   type RpcTransaction,
 } from "@brot/sdk/read";
 
-const CAKE_RECORDED = EVENTS.find((e) => e.name === "CakeRecorded")!;
-/** The data length of a `CakeRecorded` Sprint 50's program emitted: without `book_closes_at`, its last 8 bytes (Sprint 51). */
-const OLD_CAKE_RECORDED_LEN = 2 + CAKE_RECORDED.decoder.fixedSize - 8;
-const widen = (bytes: Uint8Array) => {
-  const padded = new Uint8Array(bytes.length + 8);
-  padded.set(bytes);
-  return padded;
-};
-
-/**
- * An event's bytes as the SDK reads them, and, tolerant (Sprint 51; lane qp's review: `CakeRecorded` has TWO valid lengths),
- * a `CakeRecorded` from before the book (no `book_closes_at`) read as one whose book close is 0, which a view serves as none.
- * Never a guess beyond that: any other length is the SDK's rule (null). Deploy order: a service carrying this (or the SDK's
- * own tolerant decoder) must be live before a program that emits the longer event.
- */
-export function decodeEventBytes(bytes: Uint8Array): ReturnType<typeof decodeEventData> {
-  const event = decodeEventData(bytes);
-  if (event || bytes.length !== OLD_CAKE_RECORDED_LEN || bytes[0] !== EVENT_IX_TAG) return event;
-  if (bytes[1] !== CAKE_RECORDED.discriminator) return null;
-  const widened = decodeEventData(widen(bytes));
-  return widened?.name === "CakeRecorded"
-    ? ({ ...widened, data: { ...widened.data, bookClosesAt: 0n } } as typeof widened)
-    : null;
-}
-
-/** `innerInstructionEvent`, tolerant of the older `CakeRecorded` (its program, account and size rules unchanged). */
-export function innerEvent(ix: RpcInnerInstruction, keys: readonly string[]): ReturnType<typeof innerInstructionEvent> {
-  const event = innerInstructionEvent(ix, keys);
-  if (event || typeof ix !== "object" || ix === null || !("data" in ix) || typeof ix.data !== "string") return event;
-  let bytes: Uint8Array;
-  try {
-    bytes = new Uint8Array(getBase58Encoder().encode(ix.data));
-  } catch {
-    return null;
-  }
-  if (bytes.length !== OLD_CAKE_RECORDED_LEN || bytes[1] !== CAKE_RECORDED.discriminator) return null;
-  const widened = innerInstructionEvent(
-    { ...ix, data: getBase58Decoder().decode(widen(bytes)) } as RpcInnerInstruction,
-    keys,
-  );
-  return widened?.name === "CakeRecorded"
-    ? ({ ...widened, data: { ...widened.data, bookClosesAt: 0n } } as typeof widened)
-    : null;
-}
+import { innerEvent } from "./event-either";
 
 /** The program's largest event data: the tag, the discriminator and `MAX_EVENT_LEN` (1,024) bytes of payload. */
 export const EVENT_BUFFER_LEN = 1_026;
