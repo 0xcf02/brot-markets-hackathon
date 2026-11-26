@@ -47,7 +47,12 @@ describe("race review", () => {
   test("a join in the touch's minute and the minute before it, less the margin, comes back whole: both sides of the edge", async () => {
     const r = await openRace();
     const { w, at, opens } = r;
-    const [a, b, c, d] = [await fundedWallet(w, 1_000n), await fundedWallet(w, 1_000n), await fundedWallet(w, 1_000n), await fundedWallet(w, 1_000n)];
+    const [a, b, c, d] = [
+      await fundedWallet(w, 1_000n),
+      await fundedWallet(w, 1_000n),
+      await fundedWallet(w, 1_000n),
+      await fundedWallet(w, 1_000n),
+    ];
     const t = opens + 1_200n;
     // The touch's minute and the one before it are 120 s, and CLOCK_MARGIN 60 s more: late from t - 180.
     for (const [who, answer, at0] of [
@@ -86,7 +91,9 @@ describe("race review", () => {
       expectOk(await page(c, [sol, btc]));
       const pot = readPot(c.w, c.at.pot);
       expect([pot.contest_state, pot.stage_one_result]).toEqual([2, 2]);
-      expectOk(await send(c.w, [await potDecideIx(c.w.admin, c.at.pot, P.ContestDecision.Void, P.VoidReason.MissedWindow)]));
+      expectOk(
+        await send(c.w, [await potDecideIx(c.w.admin, c.at.pot, P.ContestDecision.Void, P.VoidReason.MissedWindow)]),
+      );
       // Everything goes back: the pot is a Refund, and every unit is at a named payee at the close.
       const people = c.bakers.map((b) => b.address);
       await settleAll(c.w, c.at, people, { payer: readPot(c.w, c.at.pot).payer });
