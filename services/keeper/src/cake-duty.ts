@@ -19,7 +19,7 @@ import { CakeState, QUESTION_CONSTANTS, Status, decodeCake, type Cake } from "@b
 import type { AlertKind, Alerter } from "./alert";
 import { clockTasks } from "./cake-clock-duty";
 import { stampTasks } from "./cake-stamp-duty";
-import { closedRace, racePass } from "./race-pass";
+import { closedRace, racePass, watchRaces } from "./race-pass";
 import { bookOpen, isRace } from "./race-rules";
 import { resolve } from "./cake-resolve";
 import type { CakeMemory } from "./cake-memory";
@@ -138,6 +138,7 @@ export async function cakeDuties(
   const moments = new Map<bigint, Moment>();
   const cakes = openCakes(view, deps.log);
   const [open, raceTasks] = [new Set<string>(cakes.map((c) => c.cakeAt)), races ?? []];
+  watchRaces(deps, cakes, now, alert, landing.dryRun); // the races' marks, every cycle, before and apart from the scan pass (red team D2)
   for (const { campaign, cake, cakeAt, pot, reviewSecs } of cakes) {
     if (cake.state !== CakeState.Open) continue; // the cycle's prefilter resolves the campaign itself
     if (!inBudget()) break;

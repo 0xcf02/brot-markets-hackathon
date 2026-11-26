@@ -14,8 +14,11 @@
  *          behind, within the pass's time budget. The frontier and the holes survive a restart in `KEEPER_RACE_STATE`
  *          (race-state.ts); without it a restart reads the race again from its opening (a 7-day race: about 85 runs).
  *          Nothing is read from the chain: the Cake the cycle read is the input.
- * Version: 0.2.0 (the fix round; 0.1.0, the first pass)
- * Sprint:  51 (lane qs: the race)
+ *          Delta round (red team D3 to D5): a loaded scan is checked against the Cake before its first use (race-vet.ts); a 404 is a
+ *          verdict per feed (race-read.ts): every readable feed of a minute is read and its touch recorded, and only the feeds with no
+ *          update make the minute a hole; every range of holes is probed on its own hourly schedule.
+ * Version: 0.3.0 (the delta round; 0.2.0, the fix round; 0.1.0, the first pass)
+ * Sprint:  51 (lane qs: the race, the fix round, the delta round)
  *
  * What the deployed keeper needs [Pyth's service]: a key that reads `/v2/updates/price/{T}` for every feed of the race, with
  * history as long as the longest race plus the book's hold (KEEPER_HERMES_API_KEY_FILE, kind 19's key); a minute it no longer
@@ -29,7 +32,8 @@ import { land } from "./race-land";
 import { raceWarn, RACE_SETTLE_SECS, SCAN_MINUTES_PER_RUN } from "./race-alerts";
 import { readMinute, type MinuteRead } from "./race-read";
 import { decisiveMinute, isRace, MINUTE, minuteOf, priceSubjects, scanSpan, touchOf } from "./race-rules";
-import { addHole, fillFirstHole, scanOf, type RaceScan } from "./race-state";
+import { addHole, scanOf, type RaceScan } from "./race-state";
+import { vetScan } from "./race-vet";
 
 export { RACE_SETTLE_SECS, SCAN_MINUTES_PER_RUN };
 /** Minutes a Cake reads in one run while more than a run's worth is behind, four requests at a time [PROP]. */
@@ -39,10 +43,10 @@ export const CATCH_UP_PARALLEL = 4;
 export const HOLE_PROBE_SECS = 3_600n;
 export const HOLE_PROBES_PER_RUN = 20;
 
-type Outcome =
-  { kind: "read"; read: MinuteRead } | { kind: "young" } | { kind: "gone" } | { kind: "error"; why: string };
+type Outcome = { kind: "read"; read: MinuteRead } | { kind: "error"; why: string };
 const text = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const mark = (s: RaceScan) => JSON.stringify([String(s.frontier), s.holes.map((h) => [String(h.from), String(h.to)])]);
+const mark = (s: RaceScan) =>
+  JSON.stringify([String(s.frontier), String(s.createdAt), s.holes.map((h) => [String(h.from), String(h.to)])]);
 
 /** Reads the race's next minutes and records what it finds; returns how many touches landed. Never throws. */
 export async function touchTasks(t: CakeTask, until = t.nowMs + (t.deps.budgetMs ?? 40_000)): Promise<number> {
@@ -52,6 +56,7 @@ export async function touchTasks(t: CakeTask, until = t.nowMs + (t.deps.budgetMs
   const was = mark(scan);
   let recorded = 0;
   try {
+    vetScan(t, scan, now); // a scan loaded from the file is believed no further than the chain allows (race-vet.ts)
     confirm(t, scan);
     recorded = await run(t, scan, now, until);
   } catch (error) {
@@ -59,7 +64,7 @@ export async function touchTasks(t: CakeTask, until = t.nowMs + (t.deps.budgetMs
     stick(scan, now, scan.frontier === null ? t.cake.content.opensAt : scan.frontier + MINUTE, text(error));
     t.deps.log("race-error", { campaign: t.campaign, detail: text(error) });
   }
-  raceWarn(t, scan, now);
+  raceWarn(t, scan, now, "touch", t.landing.dryRun);
   if (mark(scan) !== was) t.deps.memory.persistRace?.();
   return recorded;
 }
@@ -78,12 +83,10 @@ export function confirm({ cake, deps }: Pick<CakeTask, "cake" | "deps">, scan: R
   deps.memory.updates.delete(String(p.minute));
 }
 
-async function fetchMinute(t: CakeTask, subjects: number[], m: bigint, now: bigint): Promise<Outcome> {
+async function fetchMinute(t: CakeTask, subjects: number[], m: bigint): Promise<Outcome> {
   try {
     return { kind: "read", read: await readMinute(t.cake, subjects, t.deps.price!.hermes, m) };
   } catch (error) {
-    if (error instanceof HermesRefused && error.status === 404)
-      return now - m >= NOT_YET_SECS ? { kind: "gone" } : { kind: "young" };
     if (error instanceof HermesRefused && error.unfetchable)
       t.alert("cake_feed_unfetchable", `${t.cakeAt}:race`, { campaign: t.campaign, status: error.status });
     return { kind: "error", why: text(error) };
@@ -109,18 +112,22 @@ async function run(t: CakeTask, scan: RaceScan, now: bigint, until: number): Pro
     });
   if (subjects.length === 0) return 0;
   const clock = deps.nowMs ?? Date.now;
-  // A hole is probed hourly: the service may hold the minute after all (a longer history, a restored key).
-  for (let k = 0; k < HOLE_PROBES_PER_RUN && scan.holes.length > 0 && now >= scan.probeAt && clock() < until; k++) {
-    const m = scan.holes[0]!.from;
-    if (m > minuteOf(decisiveMinute(cake))) break;
-    const out = await fetchMinute(t, subjects, m, now);
-    if (out.kind !== "read" || (out.read.unread.length > 0 && out.read.hits.length === 0)) {
-      scan.probeAt = now + HOLE_PROBE_SECS;
-      break;
+  // Each range of holes is probed on its own schedule, hourly: the service may hold the minute after all (a longer history).
+  let probes = 0;
+  for (const hole of scan.holes) {
+    while (probes < HOLE_PROBES_PER_RUN && hole.from <= hole.to && now >= (hole.probeAt ?? 0n) && clock() < until) {
+      if (hole.from > minuteOf(decisiveMinute(cake))) break;
+      probes++;
+      const out = await fetchMinute(t, subjects, hole.from);
+      if (out.kind !== "read" || (out.read.unread.length > 0 && out.read.hits.length === 0)) {
+        hole.probeAt = now + HOLE_PROBE_SECS;
+        break;
+      }
+      if (out.read.hits.length > 0) return land(t, scan, hole.from, out.read, now);
+      hole.from += MINUTE;
     }
-    if (out.read.hits.length > 0) return land(t, scan, m, out.read, now);
-    fillFirstHole(scan);
   }
+  scan.holes = scan.holes.filter((h) => h.from <= h.to);
   let span = scanSpan(cake, now, RACE_SETTLE_SECS, scan.frontier);
   const behind = span === null ? 0 : Number((span.to - span.from) / MINUTE) + 1;
   const [cap, width] =
@@ -130,28 +137,32 @@ async function run(t: CakeTask, scan: RaceScan, now: bigint, until: number): Pro
     while (span !== null && scanned < cap && clock() < until) {
       const chunk: bigint[] = [];
       for (let m = span.from; m <= span.to && chunk.length < Math.min(width, cap - scanned); m += MINUTE) chunk.push(m);
-      const outs = await Promise.all(chunk.map((m) => fetchMinute(t, subjects, m, now)));
+      const outs = await Promise.all(chunk.map((m) => fetchMinute(t, subjects, m)));
       for (const [n, out] of outs.entries()) {
         const m = chunk[n]!;
-        if (out.kind === "young") return 0;
         if (out.kind === "error") {
           stick(scan, now, m, out.why);
           deps.log("race-scan", { campaign, minute: Number(m), detail: out.why });
           return 0;
         }
-        if (out.kind === "gone") {
-          addHole(scan, m);
-          [scan.frontier, scanned, gone] = [m, scanned + 1, gone + 1];
-          continue;
+        const { hits, unread, refused } = out.read;
+        // Only 404s unread (the service holds no update for those feeds): a hole once the minute is old, a wait while young.
+        const only404 = unread.length > 0 && unread.every((f) => refused.includes(f));
+        const hole = only404 && now - m >= NOT_YET_SECS;
+        if (hits.length > 0) {
+          if (unread.length > 0 && !hole) stick(scan, now, m, "a feed was not read");
+          if (hole) addHole(scan, m);
+          return land(t, scan, m, out.read, now); // every readable feed's touch is recorded, whatever another feed answered
         }
-        if (out.read.hits.length > 0) {
-          if (out.read.unread.length > 0) stick(scan, now, m, "a feed was not read");
-          return land(t, scan, m, out.read, now);
-        }
-        if (out.read.unread.length > 0) {
-          stick(scan, now, m, `no update read for ${out.read.unread.length} feed(s)`);
+        if (only404 && !hole) return 0; // a young 404 waits
+        if (unread.length > 0 && !hole) {
+          stick(scan, now, m, `no update read for ${unread.length} feed(s)`);
           deps.log("race-scan", { campaign, minute: Number(m), detail: "a wanted feed was not in the answer" });
           return 0;
+        }
+        if (hole) {
+          addHole(scan, m);
+          gone++;
         }
         [scan.frontier, scan.stuck, scanned] = [m, null, scanned + 1];
       }

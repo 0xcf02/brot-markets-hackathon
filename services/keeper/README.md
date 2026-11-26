@@ -320,7 +320,21 @@ QUESTION-FORMATS-SPEC 1.0.5 sections 3.4 and 6.8 to 6.11. Nothing here acts on a
   `closing` at 6 h, 1 h, 10 min and 1 min before the book closes) say so, and the race is decided by whoever else records, which may
   be a later touch or none: **a race must not be opened on a cluster whose keeper has no key.** No key is used or named in this repository.
 - **`KEEPER_RACE_STATE`** (optional, a path the keeper may write, mode 0600): the frontier and the holes of each open race, one atomic write
-  a run that changed them, so a restart does not read a race again from its opening. Absent: in memory only.
+  a run that changed them, so a restart does not read a race again from its opening. Absent: in memory only. **Who may write it: the keeper's
+  own user and nobody else; keep it in the unit's own state directory (systemd `StateDirectory=`), never in a shared one** (the write goes to
+  `<path>.tmp` and is renamed over it). It is a HINT, never a fact (delta round, red team D3): the file names the program and the cluster and
+  each scan's Cake creation, and a file of another program, cluster or format, or one that does not parse, is ignored with a log line
+  (`race-state-ignored`, `race-state-unreadable`); before its first use a loaded frontier is checked against the Cake and discarded, logged
+  (`race-state-discarded`), when it lies before the race's first minute, past what the clock and the book allow, or is of another creation of
+  the Cake's address, and discarded WITH an alert (`race_scan_behind`, stage `state_discarded`) when it is at or past the deadline with no
+  touch on the chain. A doubt is a rescan. A restart inside the hour after a deadline therefore alerts once and reads the race again.
+- **The races' alerts** (`race-alerts.ts`, `race-pass.ts` `watchRaces`): every open race pot is checked for its marks EVERY cycle, before the
+  duties and apart from the scan pass (red team D2), so a race the pass never reaches is still alerted before its book closes. The keys name
+  the book's close (a book that moves says its marks again, D1) and each new range of holes its own episode; a long episode says its alert
+  again every 6 hours (`stuck`, `unreadable`) until it ends (D5, D10). Within ten minutes of the close any unread minute is said (a dry-run
+  keeper excepted). `book_touch_unread`: another hand's touch is in the book and minutes before it are unread here (holes, a read stuck five
+  minutes, or a backlog beyond one run's scan). A 404 is a verdict per feed (D4): a joint 404 asks every feed alone, each readable feed's touch
+  is recorded, and the minute is a hole only for the feeds that have no update. Every range of holes is probed on its own hourly schedule.
 - **The curves** (`race-stamps.ts`): a race on DBC curves is stamped as each curve graduates: one batched read of the unstamped curves every
   10 minutes while the book is open (144 a day for such a pot, nothing for any other or an idle cluster), the earliest graduated curve
   at or before the book's first stamp is stamped. A third party's stamp of a later curve cannot make the keeper pay the wrong winner.
@@ -328,6 +342,6 @@ QUESTION-FORMATS-SPEC 1.0.5 sections 3.4 and 6.8 to 6.11. Nothing here acts on a
   program's for the whole epoch; when the armed duty could not (a spent read budget, a restart) the cycle records it itself every run
   until the window ends and alerts after two cycles (`crossing_missed`, stage `unrecorded`).
 - **By hand**: `services/keeper/scripts/race-record.ts --pot <pot> --subject <n> --minute <unix>` records one touch with your own key to
-  the service (simulates unless `--yes`); the runbooks `race-scan-behind` and `crossing-missed` say when.
+  the service (simulates unless `--yes`; the RPC URL from `RPC_URL_FILE` or `RPC_URL`, never argv for a keyed one; only its source is printed); the runbooks `race-scan-behind` and `crossing-missed` say when.
 - **Alerts** (`race_scan_behind`, `crossing_missed`; runbooks in `deploy/vps/runbooks/`): see the stages there. Every alert says the pot,
   the unread minutes, the book's close, the review's end and the runbook.

@@ -85,8 +85,8 @@ describe("a race on curves is stamped as each curve graduates", () => {
     await at(t, close - 500n, start + 61_000); // ten minutes left: alerted at once, and at the 10-minute mark
     expect(alerts(t)).toEqual(
       expect.arrayContaining([
-        `race_scan_behind:${t.cakeAt}:touch:${OPEN + 50n * M}`,
-        `race_scan_behind:${t.cakeAt}:closing:600`,
+        `race_scan_behind:${t.cakeAt}:touch:${OPEN + 50n * M}:${close}`,
+        `race_scan_behind:${t.cakeAt}:closing:${close}:600`,
       ]),
     );
     expect(t.details.find((d) => d.stage === "touch_unrecorded")?.what).toBe("stamp");

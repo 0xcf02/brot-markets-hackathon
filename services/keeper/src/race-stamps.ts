@@ -9,8 +9,8 @@
  *          refused by the book and never sent). A failed try is retried within the minute scale until the book's close (never
  *          backed off past it) and alerted like a touch (race-alerts.ts, `what` = "stamp"): at three tries, with ten minutes
  *          left, at every closing mark; a stamp the book refused because it closed is alerted at once.
- * Version: 0.1.0
- * Sprint:  51 (lane qs: the fix round)
+ * Version: 0.2.0 (the delta round: an unreadable curve is stuck, logged and alerted; 0.1.0)
+ * Sprint:  51 (lane qs: the fix round, the delta round)
  */
 import { curveGraduated, fetchRawMany, readCurvePool } from "@brot/sdk/read";
 import type { Address } from "@solana/kit";
@@ -47,16 +47,19 @@ export async function raceStamps(t: CakeTask): Promise<number> {
         landing.rpc,
         todo.map((i) => cake.subjects[i]!.account),
       );
+      let unreadable: string | null = null; // a curve the keeper cannot read is NOT a curve that has not graduated (red team D6)
       for (const [n, account] of held.entries()) {
         try {
           const pool = account ? readCurvePool(account.owner, account.data) : null;
-          if (pool && curveGraduated(pool)) scan.graduated.set(todo[n]!, pool.finishCurveTimestamp);
-        } catch {
-          // a curve the reader refuses has no stamp to give
+          if (!pool) unreadable = `the curve of subject ${todo[n]} is missing or no pool the reader takes`;
+          else if (curveGraduated(pool)) scan.graduated.set(todo[n]!, pool.finishCurveTimestamp);
+        } catch (error) {
+          unreadable = `the curve of subject ${todo[n]} is refused by the reader: ${error instanceof Error ? error.message : error}`;
         }
       }
       scan.probeAt = now + STAMP_POLL_SECS;
-      scan.stuck = null;
+      scan.stuck = unreadable === null ? null : { minute: now, since: scan.stuck?.since ?? now, why: unreadable };
+      if (unreadable !== null) deps.log("cake-stamp-curve", { campaign, detail: unreadable });
     }
     // Eligible: graduated at or before the deadline and the book's first stamp; the earliest of them (and its ties) goes.
     const ok = todo.filter((i) => {
@@ -100,6 +103,6 @@ export async function raceStamps(t: CakeTask): Promise<number> {
     };
     deps.log("cake-stamp-record", { campaign, detail: scan.stuck.why });
   }
-  raceWarn(t, scan, now, "stamp");
+  raceWarn(t, scan, now, "stamp", landing.dryRun);
   return landed;
 }
