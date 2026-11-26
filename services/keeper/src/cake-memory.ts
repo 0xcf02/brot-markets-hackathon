@@ -43,6 +43,8 @@ export type CakeMemory = {
   updates: Map<string, AccumulatorUpdate>;
   /** The account posted for a `feed:at` proof. */
   proofs: Map<string, Address>;
+  /** Sprint 51: a race's scan frontier, the last whole minute scanned with no touch found, by `race:<cake>` (race-duty.ts). */
+  frontier: Map<string, bigint>;
   /** Whether the hourly scan may run at `nowMs`; `scanned` sets the next, later after a failure. */
   mayScan(nowMs: number): boolean;
   scanned(nowMs: number, ok: boolean): void;
@@ -77,6 +79,7 @@ export function createCakeMemory(): CakeMemory {
     },
     updates: new Map(),
     proofs: new Map(),
+    frontier: new Map(),
     mayScan: (nowMs) => nowMs >= scanAt,
     scanned(nowMs, ok) {
       scanFailures = ok ? 0 : scanFailures + 1;

@@ -10,11 +10,13 @@
  * Sprint:  47 (lane qs)
  */
 import { generateKeyPairSigner, type Address, type TransactionSigner } from "@solana/kit";
-import { decodeCake, fetchRaw, rentExemptMinimum, type SolanaRpc } from "@brot/sdk/read";
+import { decodeCake, fetchRaw, readChainTime, rentExemptMinimum, type SolanaRpc } from "@brot/sdk/read";
 
 import type { Alerter } from "./alert";
 import type { CakeDutyDeps } from "./cake-duty";
 import { createCakeMemory } from "./cake-memory";
+import { createCrossings } from "./crossing-duty";
+import { createPaceCache, measurePace } from "./pace";
 import type { PriceDeps } from "./cake-price";
 import { recordableDevnetFeeds } from "./cake-rules";
 import { createCakeRunner } from "./cake-runner";
@@ -63,6 +65,20 @@ export function cakeSetup(o: {
     backstopOnly: o.off,
     recordable: o.cluster === "mainnet" ? null : recordableDevnetFeeds(),
   };
+  // Sprint 51: F9's Clock crossings, aimed by the pace the node measures (pace.ts), through the runner's landing.
+  const pace = createPaceCache(
+    () => measurePace(o.rpc),
+    Date.now,
+    (problem, detail) => void o.alerter.alert("clock_duty_degraded", `${problem}:pace`, { reason: problem, ...detail }),
+  );
+  duty.crossings = o.off
+    ? null
+    : createCrossings({
+        ...{ readClock: () => readChainTime(o.rpc), pace: (maxAgeMs) => pace.get(maxAgeMs) },
+        ...{ alerter: o.alerter, log: o.log },
+        alert: (reason, campaign, detail) =>
+          void o.alerter.alert("clock_duty_degraded", `${reason}:${campaign}`, { reason, campaign, ...detail }),
+      });
   duty.pot = o.settle
     ? { memory: duty.memory, alerter: o.alerter, log: o.log, ...(o.usdc ? { usdc: o.usdc } : {}) }
     : null;

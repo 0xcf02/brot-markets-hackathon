@@ -7,7 +7,9 @@
  *          transaction; its due price records gathered by moment for every Cake at once (cake-moments.ts); its pools
  *          (cake-pool-duty.ts). With `backstopOnly` (KEEPER_CAKE=off) only a Cake past its 30-day backstop is resolved.
  *          Since Sprint 50 the open pots' Cakes are in the same run (`openCakes`), a pot's resolution being `cake_resolve`.
- * Version: 0.3.0 (Sprint 50: the pots' Cakes; 0.2.0, the fix round: the time budget, a try per Cake, the moments, the
+ *          Since Sprint 51 a pot's Cake that is a race is also scanned for its touches (race-duty.ts); one that is F9 on the
+ *          Clock has its crossing recorded by crossing-duty.ts, planned by the runner (cake-runner.ts), which times it.
+ * Version: 0.4.0 (Sprint 51: touches; 0.3.0, Sprint 50: the pots' Cakes; 0.2.0, the fix round: the time budget, a try per Cake, the moments, the
  *          backstop-only mode, dry runs as tries, the spent resolution's alert; 0.1.0, the first pass)
  * Sprint:  47 (lane qs: the Cake and kind 19); 50
  */
@@ -18,6 +20,7 @@ import type { AlertKind, Alerter } from "./alert";
 import { cakeResolutionIxs, potResolutionIxs } from "./cake-ix";
 import { clockTasks } from "./cake-clock-duty";
 import { stampTasks } from "./cake-stamp-duty";
+import { touchTasks } from "./race-duty";
 import { landSteps } from "./cake-land";
 import type { CakeMemory } from "./cake-memory";
 import { gather, recordMoments, type Moment } from "./cake-moments";
@@ -35,6 +38,7 @@ import {
 import type { ChainView } from "./chain";
 import { firstSlotOf, SLOTS_PER_EPOCH } from "./clock-rules";
 import type { LandingContext } from "./landing";
+import type { Crossings } from "./crossing-duty";
 import type { PotDutyDeps } from "./pot-duty";
 
 /** Seconds after a price moment before Pyth's service is asked for its first update [PROP]. */
@@ -62,6 +66,8 @@ export type CakeDutyDeps = {
   recordable?: ReadonlySet<string> | null;
   /** Sprint 50: the pots' duties after the Cakes' (pot-duty.ts), sent only with KEEPER_SETTLE on; absent: none. */
   pot?: PotDutyDeps | null;
+  /** Sprint 51: F9's Clock crossings (crossing-duty.ts), planned by the runner after the duties; absent: none. */
+  crossings?: Crossings | null;
 };
 
 export type CakeReport = { cakes: number; recorded: number; resolved: number; poolsUpdated: number; failed: number };
@@ -139,6 +145,7 @@ export async function cakeDuties(deps: CakeDutyDeps, landing: LandingContext, vi
         alert("cake_feed_unfetchable", `${cakeAt}:${due[0]!.at}`, { campaign, why: "no Pyth service key" });
       else gather(moments, task, due, deps.recordable ?? null);
       report.recorded += (await poolTasks(task)) + (await clockTasks(task)) + (await stampTasks(task));
+      report.recorded += await touchTasks(task); // Sprint 51: a race's touches (F9's crossing is planned by the runner)
       deps.memory.done(key);
     } catch (error) {
       report.failed++;

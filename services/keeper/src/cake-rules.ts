@@ -6,9 +6,11 @@
  *          proof, a changed exponent: `state/cake/access.rs`), and whether `cake_resolve` would decide now
  *          (`instructions/cakes/outcome.rs`'s `judge`, without its money: the backstop, a mark, a lapsed record, or
  *          every record made). The keeper's duties (cake-duty.ts) act only on what these say.
- * Version: 0.3.0 (Sprint 50's fix round: a curve's stamp, question 68; 0.2.0, Sprint 50, pass 2: a level price has no baseline and the Clock is recorded in its epochs; 0.1.1: a
+ *          Since Sprint 51, a race's records (a baseline for a percent target, no measure) and its book, and F9's Clock
+ *          crossing (race-rules.ts, crossing-rules.ts) shape what is missing and when the Cake is decidable.
+ * Version: 0.4.0 (Sprint 51: a race, F9; 0.3.0, Sprint 50's fix round: a curve's stamp, question 68; 0.2.0, Sprint 50, pass 2: a level price has no baseline and the Clock is recorded in its epochs; 0.1.1: a
  *          source the keeper does not record is never due)
- * Sprint:  47 (lane qs: the Cake and kind 19); 50
+ * Sprint:  47 (lane qs: the Cake and kind 19); 50; 51
  */
 import { CakeState, DEVNET_FEEDS, Format, QUESTION_CONSTANTS, SubjectSource, type Cake } from "@brot/sdk/read";
 
@@ -66,6 +68,16 @@ export function missingRecords(cake: Cake, now: bigint, epoch: bigint, pot = fal
     const subject = cake.subjects[i]!;
     for (const what of [BASELINE, MEASURE] as const) {
       if (has(cake.recorded, bit(i, what))) continue;
+      // Sprint 51: a race's price has no measure (its touch is optional, found by race-duty.ts) and a baseline only for a
+      // percent target (`field` 1); F9's Clock subject is one crossing record, `crossingDue` below.
+      if (
+        pot &&
+        cake.format === Format.Race &&
+        isPriceSource(subject.source) &&
+        (what === MEASURE || subject.field !== 1)
+      )
+        continue;
+      if (pot && cake.format === Format.When && isClockSource(subject.source)) continue;
       // F5 on a price is a level: no baseline is recorded (the program refuses one), only the measure at the deadline.
       const level = isPriceSource(subject.source) && cake.format === Format.Ranges;
       // A stamp is a pot's: a kind 19 Cake's `cake_record` what 2 is `InstructionNotBuilt`, so a curve there stays never due.
@@ -119,6 +131,12 @@ export function missingRecords(cake: Cake, now: bigint, epoch: bigint, pot = fal
 export function cakeDecidable(cake: Cake, now: bigint, epoch: bigint, pot = false): boolean {
   if (cake.state !== CakeState.Open) return false;
   if (now > cake.content.deadlineAt + BigInt(QUESTION_CONSTANTS.CAKE_RESOLVE_LIMIT_SECS)) return true;
+  // Sprint 51 [PROP, lane qp's interface aa93f908 section 5]: a race waits for its book (`CakeNotReady` before
+  // `book_closes_at`), then resolves on what was proven; F9 on the Clock resolves once the crossing is recorded or the
+  // Clock's grace after the deadline has passed with none ("not by the deadline").
+  if (pot && cake.format === Format.Race) return now >= cake.bookClosesAt;
+  if (pot && cake.format === Format.When && isClockSource(cake.subjects[0]?.source ?? -1))
+    return cake.infoAt > 0n || now > cake.content.deadlineAt + BigInt(cake.counterGraceSecs);
   const m = marks(cake);
   if (m.stale !== 0 || m.exponentChanged !== 0) return true;
   const missing = missingRecords(cake, now, epoch, pot);
