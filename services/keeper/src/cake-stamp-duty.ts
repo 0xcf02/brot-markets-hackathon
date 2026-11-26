@@ -11,15 +11,19 @@
  * Sprint:  50 (lane qs: the fix round)
  */
 import type { Address } from "@solana/kit";
+import { Format } from "@brot/sdk/read";
 
 import type { CakeTask } from "./cake-duty";
 import { cakeStampIx } from "./cake-ix";
 import { landSteps } from "./cake-land";
 import { isStampSource } from "./cake-rules";
+import { raceStamps } from "./race-stamps";
 
 /** Records every curve's stamp of `t`'s Cake that is due; returns how many landed. */
 export async function stampTasks(t: CakeTask): Promise<number> {
-  const { deps, landing, campaign, cakeAt, report } = t;
+  const { deps, landing, campaign, cakeAt } = t;
+  // A race (question 87) is stamped as each curve graduates, not from the deadline (race-stamps.ts; diff audit H2).
+  if (t.cake.format === Format.Race) return raceStamps(t);
   let recorded = 0;
   for (const m of t.missing.filter((x) => isStampSource(x.source) && x.window === "due")) {
     const key = `stamprec:${cakeAt}:${m.subject}`;

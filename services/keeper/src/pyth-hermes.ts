@@ -34,7 +34,15 @@ export class HermesRefused extends Error {
   }
 }
 
-export type HermesClient = { updateAt(feedsHex: readonly string[], at: bigint): Promise<AccumulatorUpdate> };
+export type HermesClient = {
+  updateAt(feedsHex: readonly string[], at: bigint): Promise<AccumulatorUpdate>;
+  /**
+   * Every blob of the answer, parsed (Sprint 51 fix round, red team H1): feeds whose first updates sit in different Pythnet
+   * slots come back as several blobs, each with its own VAA, and `updateAt` reads only the first. Absent, a caller treats
+   * `updateAt`'s one blob as the whole answer.
+   */
+  updatesAt?(feedsHex: readonly string[], at: bigint): Promise<AccumulatorUpdate[]>;
+};
 
 const MAGIC = [0x50, 0x4e, 0x41, 0x55]; // "PNAU"
 
@@ -105,21 +113,29 @@ export function hermesClient(o: {
 }): HermesClient {
   const get = o.fetch ?? fetch;
   const base = o.url.replace(/\/+$/, "");
+  const blobs = async (feedsHex: readonly string[], at: bigint): Promise<string[]> => {
+    const ids = feedsHex.map((f) => `ids[]=${f.replace(/^0x/, "")}`).join("&");
+    // A redirect is refused outright: the key never follows one (the fix round, red team L2). 8 s at most [PROP].
+    const answer = await get(`${base}/v2/updates/price/${at}?${ids}&encoding=base64&parsed=false`, {
+      headers: { accept: "application/json", authorization: `Bearer ${o.apiKey}` },
+      redirect: "error",
+      signal: AbortSignal.timeout(o.timeoutMs ?? 8_000),
+    });
+    if (!answer.ok) throw new HermesRefused(answer.status, answer.status === 403);
+    const body = (await answer.json()) as { binary?: { encoding?: string; data?: unknown } };
+    const data = body.binary?.data;
+    if (
+      body.binary?.encoding !== "base64" ||
+      !Array.isArray(data) ||
+      data.length === 0 ||
+      data.some((d) => typeof d !== "string")
+    )
+      throw new Error("Hermes' answer holds no base64 update data");
+    return data as string[];
+  };
+  const parse = (data: string) => parseAccumulator(Uint8Array.from(Buffer.from(data, "base64")));
   return {
-    async updateAt(feedsHex, at) {
-      const ids = feedsHex.map((f) => `ids[]=${f.replace(/^0x/, "")}`).join("&");
-      // A redirect is refused outright: the key never follows one (the fix round, red team L2). 8 s at most [PROP].
-      const answer = await get(`${base}/v2/updates/price/${at}?${ids}&encoding=base64&parsed=false`, {
-        headers: { accept: "application/json", authorization: `Bearer ${o.apiKey}` },
-        redirect: "error",
-        signal: AbortSignal.timeout(o.timeoutMs ?? 8_000),
-      });
-      if (!answer.ok) throw new HermesRefused(answer.status, answer.status === 403);
-      const body = (await answer.json()) as { binary?: { encoding?: string; data?: string[] } };
-      const data = body.binary?.data?.[0];
-      if (body.binary?.encoding !== "base64" || typeof data !== "string")
-        throw new Error("Hermes' answer holds no base64 update data");
-      return parseAccumulator(Uint8Array.from(Buffer.from(data, "base64")));
-    },
+    updateAt: async (feedsHex, at) => parse((await blobs(feedsHex, at))[0]!),
+    updatesAt: async (feedsHex, at) => (await blobs(feedsHex, at)).map(parse),
   };
 }

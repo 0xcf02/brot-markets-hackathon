@@ -28,11 +28,24 @@ export function fakeLanding(
   refuse: Uint8Array[] = [],
   payer?: TransactionSigner,
   programs: Map<string, ReturnType<typeof row>[] | Error> = new Map(),
+  /** The program error code a refused simulation answers with (6346 is `RecordOutOfWindow`). */
+  code = 1n,
 ) {
   const sent: Uint8Array[] = [];
   const simulated: Uint8Array[] = [];
   const answer = <T>(value: T) => ({ send: async () => value });
+  /** Accounts `getMultipleAccounts` answers (owner and bytes by address); the others are null. `reads` counts its calls. */
+  const held = new Map<string, { owner: string; data: Uint8Array }>();
+  let reads = 0;
   const rpc = {
+    getMultipleAccounts: (addresses: string[]) => {
+      reads++;
+      const value = addresses.map((a) => {
+        const h = held.get(String(a));
+        return h ? { owner: h.owner, data: [Buffer.from(h.data).toString("base64"), "base64"], lamports: 1n } : null;
+      });
+      return answer({ context: { slot: 1n }, value });
+    },
     getProgramAccounts: (program: string) => ({
       send: async () => {
         const listed = programs.get(program) ?? [];
@@ -46,7 +59,7 @@ export function fakeLanding(
       const bytes = Uint8Array.from(Buffer.from(wire, "base64"));
       simulated.push(bytes);
       const refused = refuse.some((p) => has(bytes, p));
-      const err = refused ? { InstructionError: [0n, { Custom: 1n }] } : null;
+      const err = refused ? { InstructionError: [0n, { Custom: code }] } : null;
       return answer({ context: { slot: 1n }, value: { err, logs: [], unitsConsumed: 5_000n, innerInstructions: [] } });
     },
     getRecentPrioritizationFees: () => answer([]),
@@ -67,5 +80,5 @@ export function fakeLanding(
   });
   /** How many sent (or simulated) transactions hold `pattern`. */
   const count = (list: Uint8Array[], pattern: Uint8Array) => list.filter((b) => has(b, pattern)).length;
-  return { landing, sent, simulated, count, noop: createNoopSigner };
+  return { landing, sent, simulated, count, noop: createNoopSigner, held, reads: () => reads };
 }

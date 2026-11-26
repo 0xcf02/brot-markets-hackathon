@@ -10,9 +10,8 @@
  * Version: 0.1.0
  * Sprint:  50 (lane qs: the pot)
  */
-import { CakeState, ContestDecision, JOIN_FLAGS, PotSettleMode, VoidReason, type DecodedEvent } from "@brot/sdk/read";
+import { CakeState, ContestDecision, JOIN_FLAGS, VoidReason, type DecodedEvent } from "@brot/sdk/read";
 
-import type { PotPhase } from "./api/pot-shapes";
 import { potSeq, type PotOpenedEvent } from "./pot-events";
 import type { Place } from "./team-at";
 
@@ -57,6 +56,8 @@ export type Facts = {
   answers: AnswerBooks[];
   entries: Map<string, EntryFacts>;
   recorded: Data<"CakeRecorded">[];
+  /** Sprint 51: the chain slot each `recorded` event landed at, in the same order (a touch's recording slot). */
+  recordedSlots: bigint[];
   resolved: { data: Data<"CakeResolved">; at: Placed } | null;
   contested: boolean;
   final: boolean;
@@ -67,6 +68,8 @@ export type Facts = {
   closed: { data: Data<"PotClosed">; at: Placed } | null;
   fee: Data<"PotFeeCollected"> | null;
   share: Data<"PotCreatorShareSettled"> | null;
+  /** Sprint 51's fix round: a `PotPrizeAdded` landed (the books' prize is more than the opening's). */
+  prizeAdded: boolean;
   prizes: Data<"PotPrizeSettled">[];
   complete: boolean;
 };
@@ -87,8 +90,17 @@ export function foldPot(events: readonly Placed[], explained: ReadonlySet<number
   const facts: Facts = {
     ...{ opened, openedEvent: first.event, openedAt: first, entries: new Map() },
     answers: Array.from({ length: opened.answerCount }, zero),
-    ...{ recorded: [], resolved: null, contested: false, final: false, voided: VoidReason.None, finalized: null },
+    ...{
+      recorded: [],
+      recordedSlots: [],
+      resolved: null,
+      contested: false,
+      final: false,
+      voided: VoidReason.None,
+      finalized: null,
+    },
     ...{ finalizedSlot: null, cancelled: false, closed: null, fee: null, share: null, prizes: [], complete: true },
+    prizeAdded: false,
   };
   const seqs = new Set<number>(explained);
   for (const p of events) {
@@ -98,8 +110,10 @@ export function foldPot(events: readonly Placed[], explained: ReadonlySet<number
     else if (e.name === "PotTallied") tally(facts, e.data);
     else if (e.name === "PotEntrySettled")
       settle(facts, e.data, `${e.key.signature}.${e.key.ixIndex}.${e.key.innerIndex}`);
-    else if (e.name === "CakeRecorded") facts.recorded.push(e.data);
+    else if (e.name === "CakeRecorded") (facts.recorded.push(e.data), facts.recordedSlots.push(e.slot));
     else if (e.name === "CakeResolved") resolve(facts, p, e.data);
+    else if (e.name === "PotPrizeAdded")
+      facts.prizeAdded = true; // a sponsor's or the creator's prize: pot-pending.ts holds back
     else if (e.name === "PotContestOpened") facts.contested = true;
     else if (e.name === "PotConfirmed") facts.final = true;
     else if (e.name === "PotVoided") Object.assign(facts, { final: true, voided: e.data.voidReason });
@@ -173,24 +187,4 @@ function finalize(f: Facts, d: Data<"PotFinalized">, slot: bigint) {
   if (d.voidReason !== VoidReason.None) f.voided = d.voidReason;
 }
 
-/** The phase the acts say. */
-export function phaseOf(f: Facts): PotPhase {
-  if (f.closed) return "closed";
-  if (f.finalized || f.cancelled) return "settling";
-  if (f.final) return "final";
-  if (f.contested) return "contested";
-  return f.resolved ? "in_review" : "open";
-}
-
-/** The winning answers' indexes: the snapshot's once taken, else the Cake's; empty on a void; null before either. */
-export function winnersOf(f: Facts): number[] | null {
-  const bits = f.finalized?.winners ?? (f.resolved?.data.state === CakeState.Resolved ? f.resolved.data.winners : null);
-  if (f.voided !== VoidReason.None && !f.cancelled) return [];
-  if (bits === null) return f.resolved?.data.state === CakeState.Void ? [] : null;
-  return Array.from({ length: f.opened.answerCount }, (_, i) => i).filter((i) => ((bits >> i) & 1) === 1);
-}
-
-export const modeOf = (f: Facts): string | null =>
-  f.finalized ? (PotSettleMode[f.finalized.settleMode] ?? null) : null;
-export const voidOf = (f: Facts): string | null =>
-  f.voided === VoidReason.None ? null : (VoidReason[f.voided] ?? null);
+export { modeOf, phaseOf, voidOf, winnersOf } from "./pot-fold-result";

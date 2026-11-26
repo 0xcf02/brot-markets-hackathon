@@ -9,7 +9,8 @@
  *          and size it knows but whose enum value no variant names (`undecodable`: the hard error, which each service
  *          confines to what it touches). The indexer, the API and the keeper import it, as the ledger imports the
  *          keeper's alerter, so the three read the same events.
- * Version: 0.3.0 (Sprint 47: the Cake's events, their campaign the `owner` after the Cake and no `seq`; 0.2.0, the fix
+ *          Since Sprint 51 the SDK's own decoder reads a `CakeRecorded` of either length (`bookClosesAt` null for the older one).
+ * Version: 0.4.0 (Sprint 51: the older `CakeRecorded`; 0.3.0, Sprint 47: the Cake's events, their campaign the `owner` after the Cake and no `seq`; 0.2.0, the fix
  *          round: per inner instruction, the undecodable named instead of thrown, the conventional campaign and `seq`;
  *          red team H2, L3, M4)
  * Sprint:  46 (the question expansion's services, lane qs); 47 (lane qs)

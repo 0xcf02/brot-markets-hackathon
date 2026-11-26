@@ -21,7 +21,7 @@
  * Sprint:  50 (lane qs: the pot)
  */
 import type { Store } from "../db/store";
-import { hasPots, SUMMARY_COLUMNS, safe, summaryOf, type PotRow } from "./pots";
+import { hasPots, safe, summaryColumns, summaryOf, type PotRow } from "./pots";
 import type { PotWalletRow, PotWin } from "./pot-shapes-detail";
 import { freshness } from "./queries";
 import { Refusal } from "./refusal";
@@ -63,7 +63,7 @@ function rowOf(store: Store, wallet: string, h: Head): PotWalletRow {
     .query(`SELECT ${ENTRY_COLUMNS} FROM pot_entries WHERE baker = ? AND pot = ? AND opening = ? ORDER BY answer`)
     .all(wallet, h.pot, h.opening) as EntryRow[];
   const pot = store.db
-    .query(`SELECT ${SUMMARY_COLUMNS} FROM pots WHERE pot = ? AND opening = ?`)
+    .query(`SELECT ${summaryColumns(store.db)} FROM pots WHERE pot = ? AND opening = ?`)
     .get(h.pot, h.opening) as PotRow;
   const s = summaryOf(pot);
   const putIn = entries.reduce((n, e) => n + own(e), 0n);
@@ -136,7 +136,7 @@ export function potWinAnswer(store: Store, key: string): PotWin {
   } | null;
   if (entry === null) throw notFound();
   const opened = store.db
-    .query(`SELECT ${SUMMARY_COLUMNS} FROM pots WHERE pot = ? AND opening = ?`)
+    .query(`SELECT ${summaryColumns(store.db)} FROM pots WHERE pot = ? AND opening = ?`)
     .get(entry.pot, entry.opening) as PotRow | null;
   if (opened === null || opened.phase !== "closed" || opened.house_demo !== 0 || opened.complete !== 1)
     throw notFound();

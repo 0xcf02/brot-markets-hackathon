@@ -25,7 +25,7 @@ import type { AttemptResult } from "./resolve";
 
 export type DutyDeps = {
   /** The resolve task through the keeper's landing (its dry run and send gate apply). */
-  resolve: (open: OpenCampaign) => Promise<AttemptResult>;
+  resolve: (open: OpenCampaign, seen?: ChainTime) => Promise<AttemptResult>; // `seen`: the tick's own Clock read
   /** One read of the cluster's Clock (the Clock sysvar). */
   readClock: () => Promise<ChainTime>;
   /** The measured slot time in ms, no older than `maxAgeMs`; null when unknown (the duties then aim by 200 ms). */
@@ -113,7 +113,7 @@ export function createClockDuties(deps: DutyDeps): ClockDuties {
     lands = lands.then(async () => {
       let result: AttemptResult;
       try {
-        result = await deps.resolve(d.open);
+        result = await deps.resolve(d.open, chain);
       } catch (error) {
         result = { attempt: "failed", campaign: d.open.address as never, detail: String(error) };
       }

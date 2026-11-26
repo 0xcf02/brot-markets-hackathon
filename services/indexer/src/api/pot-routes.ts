@@ -3,10 +3,12 @@
  *          `/api/v1/pots/:address?opening=` and `/api/v1/pots?closed=&limit=&offset=` (pots.ts), `/api/v1/wallets/:address/
  *          pot-entries?limit=&before=` and `/api/v1/pot-wins/:key` (pot-wallet.ts). All GET, additive, read only; an unknown
  *          parameter, a bad address, number or cursor is a 400, as everywhere else. Returns `undefined` for any other path.
- * Version: 0.1.0
- * Sprint:  50 (lane qs: the pot)
+ *          Since Sprint 51, `/api/v1/pot-openings?limit=&offset=` (pot-openings.ts), the read API's, not forwarded.
+ * Version: 0.2.0 (Sprint 51: `pot-openings`; 0.1.0)
+ * Sprint:  50 (lane qs: the pot); 51
  */
 import type { Store } from "../db/store";
+import { POT_OPENINGS_PARAMS, potOpeningsAnswer } from "./pot-openings";
 import { POTS_PARAMS, potAnswer, potsAnswer } from "./pots";
 import { potWinAnswer, walletPotsPage } from "./pot-wallet";
 import { freshness } from "./queries";
@@ -24,6 +26,8 @@ const PAGE_MAX = 150;
 export function potRoute(store: Store, parts: readonly string[], url: URL): unknown {
   const [, , head, id, tail] = parts;
   if (head === "pots" && parts.length === 3) return potsAnswer(store, params(url, POTS_PARAMS));
+  // Sprint 51: the openings' two facts for the read API's leaderboard (not forwarded to the public).
+  if (head === "pot-openings" && parts.length === 3) return potOpeningsAnswer(store, params(url, POT_OPENINGS_PARAMS));
   if (head === "pots" && id && parts.length === 4) return potAnswer(store, id, params(url, ["opening"]));
   if (head === "pot-wins" && id && parts.length === 4) {
     params(url, []);

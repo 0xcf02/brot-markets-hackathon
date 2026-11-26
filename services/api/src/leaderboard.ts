@@ -12,7 +12,9 @@
  *          the list, so a request to Brot never carries a wallet (TP §8.2). Since Sprint 47, a house demonstration
  *          (QUESTION-FORMATS-SPEC 1.0.3 section 7.9) never enters it, by the indexer's own filter (cake-events.ts).
  *          Since Sprint 50, a pot's point (the indexer's pot-points.ts, section 7.6) is summed into the same table.
- * Version: 0.4.2 (Sprint 50: the pot's point; 0.4.1, Sprint 47: house demonstrations out; 0.4.0, Sprint 34, D20: every wallet, seeders out, vouchers in, no
+ *          Since Sprint 51 (lane qs), through the indexer's context of each pot opening (pot-openings.ts), so a house
+ *          demonstration earns no point here either and the two boards agree on every pot.
+ * Version: 0.4.3 (Sprint 51: the pot context; 0.4.2, Sprint 50: the pot's point; 0.4.1, Sprint 47: house demonstrations out; 0.4.0, Sprint 34, D20: every wallet, seeders out, vouchers in, no
  *          `entered`; 0.3.1, Sprint 08: the SDK's `campaignNow`; 0.3.0, the founder's answer 3a; 0.2.0, Sprint 13)
  * Sprint:  13 (site: ranking, notices and copy); 08; 34; 47 (lane qs)
  */
@@ -30,6 +32,7 @@ import { withoutHouseDemos } from "../../indexer/src/cake-events";
 import { potPointsRows, withPotPoints } from "../../indexer/src/pot-points";
 import type { Hidden } from "./hidden";
 import type { History } from "./history";
+import type { PotOpenings } from "./pot-openings";
 import { BadQuery, integer } from "./query";
 import type { Row, Snapshot } from "./snapshot";
 
@@ -76,17 +79,22 @@ export function parseLeaderboardQuery(url: URL): LeaderboardQuery {
 export const nowOf = (row: Row): CampaignNow => campaignNow(row.campaign, row.view);
 
 /** The ranked lines, computed once per change of the history, the snapshot or the hide list. */
-export function createBoard(history: History, hidden?: Hidden) {
+export function createBoard(history: History, hidden?: Hidden, pots?: PotOpenings) {
   let key = "";
   let lines: Line[] = [];
   return (snap: Snapshot): Line[] => {
-    const next = `${history.version()}|${snap.takenAt}|${hidden?.version() ?? 0}`;
+    const next = `${history.version()}|${snap.takenAt}|${hidden?.version() ?? 0}|${pots?.version() ?? 0}`;
     if (next === key) return lines;
     const now = new Map(snap.rows.map((row) => [row.address.toString(), nowOf(row)] as const));
     const left = hidden?.current() ?? new Set<string>();
     const kept = history.events();
     const events = rankedEvents(withoutHouseDemos(kept));
-    const all = withPotPoints(pointsTable(events, now), potPointsRows(kept)).filter((row) => !left.has(row.wallet));
+    // Sprint 51: the pot's context is the indexer's (pot-openings.ts), so a house demonstration earns no point here
+    // either and the opener's rule is the same; with none read yet, the older rule (no context) stands.
+    const ctx = pots?.current() ?? {};
+    const all = withPotPoints(pointsTable(events, now), potPointsRows(kept, ctx)).filter(
+      (row) => !left.has(row.wallet),
+    );
     const ranks = ranksOf(all);
     lines = all.map((row, i) => ({ rank: ranks[i], wallet: row.wallet, points: row.points }));
     key = next;

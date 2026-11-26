@@ -13,9 +13,10 @@
  *          `true` when its kept `house_pot_open` names an operator key (section 7.9: only then is it a demonstration) and
  *          `null` when no opening is kept: "maybe a demonstration", which earns nothing. A hole in an opening's `seq`
  *          that a skipped event fills is explained (db/skipped.ts), as a campaign's. Runs inside the ingest's transaction.
- * Version: 0.2.0 (the fix round: only the opening the event belongs to; an event after a close with no `PotOpened` is
- *          never folded into the opening before it, RT-2; 0.1.0)
- * Sprint:  50 (lane qs: the pot)
+ *          Since Sprint 51 the row also holds `review_ends_at`, the end of the review window the pot copied.
+ * Version: 0.3.0 (Sprint 51: `review_ends_at`; 0.2.0, the fix round: only the opening the event belongs to; an event
+ *          after a close with no `PotOpened` is never folded into the opening before it, RT-2; 0.1.0)
+ * Sprint:  50 (lane qs: the pot); 51
  */
 import { Currency, Origin, SubjectSource, Tier, type Cluster } from "@brot/sdk/read";
 
@@ -28,6 +29,8 @@ import { detailOf } from "./pot-detail";
 import { potSeq } from "./pot-events";
 import { foldPot, modeOf, phaseOf, voidOf, winnersOf, type Facts, type Placed } from "./pot-fold";
 import { namesOf } from "./pot-names";
+import { pendingOf } from "./pot-pending";
+import { bookClosesOf } from "./pot-view";
 import { inserter } from "./project";
 
 type Stored = StoredEvent & { ord: number };
@@ -140,13 +143,17 @@ export function projectPot(store: Store, pot: string, cluster: Cluster = "devnet
         winners: winners ? json(winners) : null,
       },
       ...{ wallets, prize_lamports: c.prizeLamports.toString(), resolved_at: time(f.resolved?.data.resolvedAt) },
+      // The window the pot copied at its opening, from the resolution: the program's `review_ends_at` (cakes/pot_half.rs).
+      review_ends_at: f.resolved ? Number(f.resolved.data.resolvedAt) + c.reviewWindowSecs : null,
+      pending_fee: pendingOf(f), // Brot's fee waiting to move, once the snapshot is taken (pot-pending.ts)
+      book_closes_at: verified ? Number(bookClosesOf(f) ?? 0) || null : null, // a race's book close, for the lists
       ...{
         closed_at: time(closed?.blockTime),
         closed_slot: time(closed?.slot),
         last_slot: Number(events[events.length - 1]!.event.slot),
       },
       ...{ names: names ? json(names) : null, pools: json(f.answers.map((a) => a.pool.toString())) },
-      detail: json(detailOf(f, sources)),
+      detail: json(detailOf(f, sources, verified?.ask ?? null)),
     });
     for (const e of f.entries.values())
       entryRow({

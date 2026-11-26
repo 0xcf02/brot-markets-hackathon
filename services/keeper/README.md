@@ -67,7 +67,7 @@ devnet until Ronaldo switches each on.
   queue as `second_read_unchecked`.
 - **P-1c** (`feed-wait.ts`): a kind 0 campaign on gold or an equity is held only while resolving it now would void it
   `StaleFeed` (its sponsored account published at or before the deadline and older than `deadline − max(max_age,
-  600 s)`), and never inside the 60 s YES-proof window: a touch before the deadline is recorded as YES, a NO at once.
+600 s)`), and never inside the 60 s YES-proof window: a touch before the deadline is recorded as YES, a NO at once.
   It waits for the feed's first update after the deadline (a weekend, a US holiday, an early close), read from the
   sponsored account the cycle already reads; no holiday calendar. The wait is bounded at 96 hours [PROP], then the
   program decides and the keeper raises `feed_wait_ended`. The standby's watcher keeps the proof window's YES and then
@@ -201,10 +201,10 @@ USDC (tested in Sprint 29's LiteSVM world, `tests/usdc-settle.test.ts`). A SOL c
 - **`escrow_rent_low`** (`usdc-fee-vault-watch.ts`): once the config has a USDC mint, an alert when the fee vault's SOL
   above its minimum is below three escrow rents [PROP], both minimums read from the RPC. The keeper alerts; it never tops
   the fee vault up [FD 2026-10-31, Ronaldo; to review with the partners].
-Watches the devnet program, resolves an open campaign when the program's reader says it can, and, when settlement is
-switched on, carries every campaign through to its close. It keeps no state of its own beyond retry timers, alert
-memory and, since Sprint 37, its USDC recipients' readings, held payouts and known escrows, re-reads the chain every
-cycle, and never creates an account for anyone. Every 60 seconds it:
+  Watches the devnet program, resolves an open campaign when the program's reader says it can, and, when settlement is
+  switched on, carries every campaign through to its close. It keeps no state of its own beyond retry timers, alert
+  memory and, since Sprint 37, its USDC recipients' readings, held payouts and known escrows, re-reads the chain every
+  cycle, and never creates an account for anyone. Every 60 seconds it:
 
 1. **reads in batches** (`chain.ts`): every campaign in one `getProgramAccounts`; the config, the fee vault, Pyth's
    SOL/USD account, each open campaign's metric account (each address once) and every vault through
@@ -278,3 +278,56 @@ Question 68: from the deadline the keeper records each DBC curve's stamp (`cake_
 decided when every stamp is made or the price grace is over. RPC cost counted by tests: nothing with no pot format on and no pot
 known; with a format on and no pot, 24 `getProgramAccounts` a day (the default grace) or 96 (the 3,600 s floor); one held pot, nothing
 between its rechecks.
+
+## A race, when, how many and a ranking (Sprint 51, lane qs)
+
+QUESTION-FORMATS-SPEC 1.0.5 sections 3.4 and 6.8 to 6.11. Held to lane qp's program (`record_touch.rs`, `book.rs`, `pot_race.rs`,
+`pot_when.rs`); the instructions are the SDK's builders (`buildCakeRecord` `"touch"` with `at`, `"crossing"` with no account).
+
+- **A race's touches** (`src/race-rules.ts`, `src/race-duty.ts`; runs in the Cake duties' run): the keeper scans the whole minutes of a
+  race in order from its opening, ONE request to Pyth's service per minute for the subjects that still want it, at most 30 minutes a
+  Cake a run, a frontier in memory. The first minute whose first update is at or past a target (a percent target by
+  cross-multiplication with the recorded baseline) is posted and recorded, one subject a transaction, ties all; the scan stops at it
+  (a later minute is `TouchNotEarlier`, never sent). A restart rescans from the opening: that finds a touch the book lacked and
+  replaces a later one. A race's records are a percent target's baseline only; the Cake is decidable at its book's close.
+  It needs the Pyth service key (`KEEPER_HERMES_API_KEY_FILE`, the same as kind 19's) and a service that still holds the minutes since
+  the opening. It reads nothing from the RPC (counted by `race-reads.test.ts`). Alerts `race_scan_behind` (`lagging`: more than
+  30 minutes behind with no touch known; `closing`: the book closes within half its hold, 3 hours at most, with more than a run's work
+  unscanned; `touch_unrecorded`: three failed tries), runbook `race-scan-behind.md`.
+- **F9's crossing** (`src/crossing-rules.ts`, `src/crossing-duty.ts`; planned by the Cake runner after its duties): kind 9's timing
+  duty (Sprint 46) on a stand-in subject; armed five minutes ahead, one Clock read for every duty due, `cake_record` `what` 4 in the
+  first slot at or past N (or inside epoch N). Nothing is read or armed for a crossing recorded, lapsed or a pot of another format.
+  A window that lapsed with its target reached and no record is `crossing_missed` (runbook `crossing-missed.md`).
+- **F10 and F11** ride the records of Sprints 47 and 50 (ten price subjects: baselines at the opening, measures at the deadline). The
+  house demonstrations on curves (87, 91, 95) are stamped from the deadline by the stamp duty; 87's book then closes at the deadline
+  plus an hour.
+
+## Races, F9 and the curves (Sprint 51, lane qs, and its fix round)
+
+QUESTION-FORMATS-SPEC 1.0.5 sections 3.4 and 6.8 to 6.11. Nothing here acts on a cluster until the question formats are switched on.
+
+- **A race's scan** (`race-duty.ts`, `race-read.ts`, `race-land.ts`, `race-state.ts`, `race-alerts.ts`, `race-pass.ts`): per open race pot, one
+  request a minute to Pyth's service (`/v2/updates/price/{T}`, every blob of the answer, a missing feed asked for alone) from the first
+  whole minute at or after the Cake's creation to the first recorded touch (to the deadline when none is). A minute is passed only when
+  every wanted subject was read; a minute the service no longer holds is a hole (alerted, probed hourly), never "scanned". The frontier
+  moves past a touch only when the chain's own Cake shows it. The races run in their own 15 s pass after the other duties. Catching up:
+  120 minutes a run, four requests at a time, while more than 30 are behind (a 7-day race from cold: about 85 runs, a 30-day race about
+  360 runs, 6 hours; the first version needed 5.8 and 25 hours).
+- **What the deployed keeper needs.** A Pyth service key entitled to EVERY feed of the race (`KEEPER_HERMES_API_KEY_FILE`, the pusher's), with
+  history as long as the longest race plus the book's hold (12 hours), or the public history as a second source for the holes. Its
+  quota: 1,440 requests a day for each open race in step, plus a restart's catch-up (up to 43,200 requests for a 30-day race, unless
+  `KEEPER_RACE_STATE` is set). Without the key the keeper records no touch: `cake_feed_unfetchable` and `race_scan_behind` (`stuck`, then
+  `closing` at 6 h, 1 h, 10 min and 1 min before the book closes) say so, and the race is decided by whoever else records, which may
+  be a later touch or none: **a race must not be opened on a cluster whose keeper has no key.** No key is used or named in this repository.
+- **`KEEPER_RACE_STATE`** (optional, a path the keeper may write, mode 0600): the frontier and the holes of each open race, one atomic write
+  a run that changed them, so a restart does not read a race again from its opening. Absent: in memory only.
+- **The curves** (`race-stamps.ts`): a race on DBC curves is stamped as each curve graduates: one batched read of the unstamped curves every
+  10 minutes while the book is open (144 a day for such a pot, nothing for any other or an idle cluster), the earliest graduated curve
+  at or before the book's first stamp is stamped. A third party's stamp of a later curve cannot make the keeper pay the wrong winner.
+- **F9's crossing** (`crossing-duty.ts`): armed five minutes ahead and recorded in the first slot at or past N; an epoch's record is the
+  program's for the whole epoch; when the armed duty could not (a spent read budget, a restart) the cycle records it itself every run
+  until the window ends and alerts after two cycles (`crossing_missed`, stage `unrecorded`).
+- **By hand**: `services/keeper/scripts/race-record.ts --pot <pot> --subject <n> --minute <unix>` records one touch with your own key to
+  the service (simulates unless `--yes`); the runbooks `race-scan-behind` and `crossing-missed` say when.
+- **Alerts** (`race_scan_behind`, `crossing_missed`; runbooks in `deploy/vps/runbooks/`): see the stages there. Every alert says the pot,
+  the unread minutes, the book's close, the review's end and the runbook.
