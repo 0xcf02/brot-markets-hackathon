@@ -84,6 +84,11 @@ export const PotSummarySchema = z.object({
    * or past it: the phase stays `in_review` until `pot_finalize`, and a lapse leaves no event.
    */
   review_ends_at: lenient(Count),
+  /**
+   * Sprint 51's fix round: a race's touch book close, when the list serves it (optional, nullable): the lists then say "decided
+   * early" by the page's own rule. Without it they fall back to a result read before the deadline.
+   */
+  book_closes_at: lenient(Count),
   closed_at: lenient(Count),
   closed_slot: lenient(Count),
   /** Absent from an older indexer, or one that could not rebuild the question: the page names the answers from the Cake. */

@@ -52,8 +52,10 @@ export function stateKeyOf(v: Pick<PotPublicView, "state" | "settled" | "settleM
 /** The state's line: a void by its reason, a one-sided or nobody-right pot by what it paid back. */
 export function stateLineOf(v: PotPublicView, pot: Pick<Pot, "oneSidedFeeBps">): string {
   if (v.state === "Void") return POT_COPY.voided(v.voidReason);
-  // A race decided early, its review running or its result final with nothing paid yet (Sprint 51).
-  if (v.decidedEarly && (v.state === "InReview" || v.state === "Final")) return POT_COPY.decidedEarly;
+  // A contested result is not final: it says so (a race decided early may still be voided by the contest).
+  if (v.state === "InReview" && v.contested) return POT_COPY.contested;
+  // A race decided early, its review running and nobody having contested it (the SDK's `earlyLineShown`, Sprint 51).
+  if (v.decidedEarly) return POT_COPY.decidedEarly;
   const key = stateKeyOf(v);
   if (key === "Settled" && v.settleMode === PotSettleMode.OneSided)
     return POT_COPY.oneSided(formatBps(pot.oneSidedFeeBps).replace(".00%", "%"));

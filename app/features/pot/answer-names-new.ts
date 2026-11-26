@@ -8,12 +8,19 @@
  * Version: 0.1.0
  * Sprint:  51 (lane qw)
  */
-import { countRangeName, formatUtc } from "@brot/sdk/read";
+import { countRangeName, instantText, periodsAreDays } from "@brot/sdk/read";
 import type { PotNames } from "@brot/sdk/schemas";
 
 type Answer = PotNames["answers"][number];
 
-const dayOf = (seconds: string) => formatUtc(BigInt(seconds)).slice(0, 10);
+/** The period boundaries a route names: every period's low and high and the deadline (the same set the Cake's edges and deadline make). */
+const boundariesOf = (names: PotNames): bigint[] => [
+  ...new Set(
+    [...names.answers.flatMap((x) => [x.low, x.high]), names.deadline_at]
+      .filter((v): v is string => typeof v === "string")
+      .map((v) => BigInt(v)),
+  ),
+];
 
 /** The name of answer `a` of a question of one of the four formats, or `null` to leave it to the caller. */
 export function newRouteAnswerName(
@@ -22,10 +29,12 @@ export function newRouteAnswerName(
   subjectName: (subject: number) => string | null,
 ): string | null {
   if (names.format === "When") {
-    if (a.kind === "none") return `Not by ${dayOf(names.deadline_at)}`;
+    const days = periodsAreDays(boundariesOf(names));
+    const at = (seconds: string) => instantText(BigInt(seconds), days);
+    if (a.kind === "none") return `Not by ${at(names.deadline_at)}`;
     if (a.kind !== "range") return null;
-    if (a.low === null || a.low === undefined) return a.high ? `Before ${dayOf(a.high)}` : null;
-    return `${dayOf(a.low)} to ${dayOf(a.high ?? names.deadline_at)}`;
+    if (a.low === null || a.low === undefined) return a.high ? `Before ${at(a.high)}` : null;
+    return `${at(a.low)} to ${at(a.high ?? names.deadline_at)}`;
   }
   if (names.format === "HowMany" && a.kind === "range") {
     const low = a.low === null || a.low === undefined ? 0 : Number(a.low);

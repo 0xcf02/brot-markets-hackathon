@@ -101,4 +101,4 @@ export {
   whenClockReached,
 } from "./validate/pot-join-race";
 export * from "./math/pot-verdicts";
-export { countRangeName } from "./pot-answers-new";
+export { countRangeName, instantText, periodNames, periodsAreDays } from "./pot-answers-new";

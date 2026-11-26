@@ -1,8 +1,10 @@
 /**
  * Purpose: the answers' names of Sprint 51's four formats (QUESTION-FORMATS-SPEC 1.0.6 sections 6.8 to 6.11 and 14), from the
  *          Cake: a race's answers are its subjects by their tickers (or a curve by its address, shortened) and a last "None"; F9's
- *          are periods said as dates ("Before 2026-12-03", "2026-12-03 to 2026-12-05", the last "Not by 2026-12-09"; a period
- *          includes its lower bound and excludes its upper one, and never a calendar week); F10's are count ranges ("0 or 1",
+ *          are periods said as dates ("Before 2026-12-03", "2026-12-03 to 2026-12-05", the last "Not by 2026-12-09") while every
+ *          boundary is at 00:00:00 UTC on a day of its own, else with each boundary's time ("2026-12-03 12:00 UTC"): the program's
+ *          boundaries are instants to the second, a period starts at its first instant and ends just before the next one's, never a
+ *          calendar week; F10's are count ranges ("0 or 1",
  *          "2 or 3", "4 or 5"); F11's are the six orders of the three subjects, each listing them from the highest change to the
  *          lowest ("SOL, then ETH, then BTC"), or from the lowest to the highest when the question asks for that. Every answer
  *          is named, in the question's own order, never sorted or hidden by money (R-2). English only.
@@ -16,8 +18,32 @@ import { cakeSubjectName } from "./cake-names";
 import { formatUtc } from "./format";
 import { ORDERS } from "./math/pot-verdicts";
 
-/** A time in seconds as the day it falls on, in UTC: "2026-12-03". */
-const dayOf = (seconds: bigint): string => formatUtc(seconds).slice(0, 10);
+const DAY = 86_400n;
+
+/**
+ * Whether F9's boundaries (its edges, then its deadline) can be told by their dates: every one at 00:00:00 UTC and no two on the
+ * same day. The program's boundaries are instants to the second, so any other question names each boundary by date AND time (UTC).
+ */
+export const periodsAreDays = (boundaries: readonly bigint[]): boolean =>
+  boundaries.every((t) => t % DAY === 0n) && new Set(boundaries.map((t) => t / DAY)).size === boundaries.length;
+
+/** A boundary as a person reads it: "2026-12-03" when the periods are whole days, else "2026-12-03 12:00 UTC" (seconds only if not zero). */
+export const instantText = (seconds: bigint, days: boolean): string =>
+  days ? formatUtc(seconds).slice(0, 10) : formatUtc(seconds).replace(/:00 UTC$/, " UTC");
+
+/** F9's answers' names from its boundaries (the edges, then the deadline): the first "Before", the last "Not by", the rest "<from> to <to>". */
+export function periodNames(edges: readonly bigint[], deadline: bigint, count: number): string[] {
+  const all = [...edges, deadline];
+  const days = periodsAreDays(all);
+  const at = (t: bigint) => instantText(t, days);
+  return Array.from({ length: count }, (_, j) =>
+    j === 0
+      ? `Before ${at(all[0]!)}`
+      : j === count - 1
+        ? `Not by ${at(deadline)}`
+        : `${at(all[j - 1]!)} to ${at(all[j]!)}`,
+  );
+}
 
 /** A count range `[low, high)` of `0..=most` as a person reads it: "0", "0 or 1", "2 to 5", "4 or more" for the last. */
 export function countRangeName(low: number, high: number | null, most: number): string {
@@ -33,16 +59,7 @@ export function newFormatAnswerNames(cake: Cake, unknown: string): string[] | nu
   const bounds = cake.content.bounds.map((b) => BigInt(b));
   if (cake.format === Format.Race) return cake.answerCount > subjects.length ? [...subjects, "None"] : subjects;
   if (cake.format === Format.When) {
-    const edges = bounds.slice(0, Math.max(cake.answerCount - 2, 0));
-    const deadline = cake.content.deadlineAt;
-    const all = [...edges, deadline];
-    return Array.from({ length: cake.answerCount }, (_, j) =>
-      j === 0
-        ? `Before ${dayOf(all[0]!)}`
-        : j === cake.answerCount - 1
-          ? `Not by ${dayOf(deadline)}`
-          : `${dayOf(all[j - 1]!)} to ${dayOf(all[j]!)}`,
-    );
+    return periodNames(bounds.slice(0, Math.max(cake.answerCount - 2, 0)), cake.content.deadlineAt, cake.answerCount);
   }
   if (cake.format === Format.HowMany) {
     const edges = bounds.slice(0, Math.max(cake.answerCount - 1, 0)).map(Number);

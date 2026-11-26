@@ -37,12 +37,21 @@ export type NewFacts = {
   targets?: { up: boolean; percent: boolean; text: string | null }[];
   /** F9: what is awaited, and its number. */
   when?: { kind: "slot" | "epoch" | "stamp"; value: string | null };
-  /** F10: the way and the minimum change in bps. */
-  count?: { higher: boolean; mBps: number };
+  /** F10: the way and the minimum change in bps (`null` where the route did not say it). */
+  count?: { higher: boolean; mBps: number | null };
 };
 
-const listed = (names: readonly string[], word = "or") =>
-  names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} ${word} ${names[names.length - 1]}`;
+/** "A, B or C"; with `plain` off a name that holds "or" itself ("0 or 1") makes it "A, B, or C", so the last "or" is plainly the list's. */
+const listed = (names: readonly string[], word = "or", plain = true) => {
+  if (names.length < 2) return names.join("");
+  const comma = !plain && names.some((n) => n.includes(` ${word} `)) ? "," : "";
+  return `${names.slice(0, -1).join(", ")}${comma} ${word} ${names[names.length - 1]}`;
+};
+/** A period's name inside a sentence: "Before 2026-12-03" is "before 2026-12-03" there. */
+const inLine = (name: string) => name.replace(/^(Before|Not by) /, (w) => w.toLowerCase());
+/** A whole number with thousands separators: "530,000,000". */
+const grouped = (digits: string | null) =>
+  digits !== null && /^\d+$/.test(digits) ? BigInt(digits).toLocaleString("en-US") : "?";
 const percent = (bps: number) =>
   formatBps(bps)
     .replace(/(\.\d*?)0+%$/, "$1%")
@@ -77,15 +86,30 @@ export function newQuestionLine(f: NewFacts): string {
   }
   if (f.format === "When") {
     const w = f.when;
-    const periods = listed(f.answers);
-    if (w?.kind === "slot") return `In which period does the network pass slot ${w.value ?? "?"}: ${periods}?`;
-    if (w?.kind === "epoch") return `On which day does epoch ${w.value ?? "?"} start: ${periods}?`;
-    return `In which period does the house curve graduate: ${periods}?`;
+    const periods = listed(f.answers.map(inLine));
+    if (w?.kind === "slot") return `In which period does the network pass slot ${grouped(w.value)}: ${periods}?`;
+    if (w?.kind === "epoch") {
+      // Periods named by date are days; named with their times they are instants, and the question is not about a day.
+      const days = !f.answers.some((a) => a.includes(" UTC"));
+      return `${days ? "On which day" : "In which period"} does epoch ${w.value ?? "?"} start: ${periods}?`;
+    }
+    if (w?.kind === "stamp" || f.stamps) return `In which period does the house curve graduate: ${periods}?`;
+    // The route named no view: the kind's name alone, never a wrong sentence (a Clock question is not about a curve).
+    return `When: ${periods}?`;
   }
   if (f.format === "HowMany") {
-    if (f.stamps) return `How many of ${listed(f.subjects, "and")} graduate by ${date}: ${listed(f.answers)}?`;
+    const ranges = listed(f.answers, "or", false);
+    if (f.stamps) return `How many of ${listed(f.subjects, "and")} graduate by ${date}: ${ranges}?`;
     const c = f.count;
-    return `How many of ${listed(f.subjects, "and")} end ${date} ${c?.higher === false ? "lower" : "higher"} than at the opening, by at least ${percent(c?.mBps ?? 0)}: ${listed(f.answers)}?`;
+    // The program counts a price strictly past M ([ORCH under delegation 2026-11-26]): no clause at M = 0 ("a price that ends equal
+    // does not count" is the page's note), "by more than M%" above it, and the minimum's own name when the route did not say it.
+    const clause =
+      c === undefined || c.mBps === null
+        ? " by more than its minimum change"
+        : c.mBps > 0
+          ? ` by more than ${percent(c.mBps)}`
+          : "";
+    return `How many of ${listed(f.subjects, "and")} end ${date} ${c?.higher === false ? "lower" : "higher"} than at the opening${clause}: ${ranges}?`;
   }
   return FORMAT_TEMPLATES.F11.en
     .replace("{a}", f.subjects[0] ?? "?")
@@ -156,13 +180,14 @@ export function factsOfRoute(p: Pick<PotAnswer, "names" | "view">, answers: read
         ? null
         : s.target.kind === "percent"
           ? percent(Number(s.target.value))
-          : targetText(BigInt(s.target.value), n.exponent ?? null),
+          : // Each subject's own scale (feeds differ): the route's per-target exponent, else the touch's, else the pot's one.
+            targetText(BigInt(s.target.value), s.target.exponent ?? s.touch?.exponent ?? n.exponent ?? null),
     }));
   if (format === "When" && v?.kind === "when") facts.when = { kind: v.target.kind, value: v.target.value ?? null };
   if (format === "HowMany")
     facts.count = {
       higher: v?.kind === "count" ? v.direction === "higher" : !n.order_desc,
-      mBps: v?.kind === "count" ? v.threshold_bps : 0,
+      mBps: v?.kind === "count" ? v.threshold_bps : null,
     };
   return facts;
 }

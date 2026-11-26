@@ -30,7 +30,6 @@ import { names as fixtureNames, summary } from "./pot-list-fixtures";
 
 const E8 = 100_000_000n;
 const BARRED = /\b(race|bet|devnet|long|short|odds|over\/under|dead heat|market)\b/i;
-const day = (s: bigint) => R.formatUtc(s).slice(0, 10);
 
 const nameOf = (cake: R.Cake) => R.potAnswerNames(cake) ?? [];
 
@@ -88,15 +87,34 @@ describe("the new formats' words", () => {
       bounds: edges,
       threshold: 530_000_000n,
     });
+    // The test's boundaries are not at midnight UTC: each is said with its time, to the second the program uses.
+    const t = (x: bigint) => R.instantText(x, false);
     expect(nameOf(slot)).toEqual([
-      `Before ${day(edges[0]!)}`,
-      `${day(edges[0]!)} to ${day(edges[1]!)}`,
-      `${day(edges[1]!)} to ${day(DEADLINE)}`,
-      `Not by ${day(DEADLINE)}`,
+      `Before ${t(edges[0]!)}`,
+      `${t(edges[0]!)} to ${t(edges[1]!)}`,
+      `${t(edges[1]!)} to ${t(DEADLINE)}`,
+      `Not by ${t(DEADLINE)}`,
     ]);
     expect(questionOf(slot, nameOf(slot))).toBe(
-      `In which period does the network pass slot 530000000: ${nameOf(slot).slice(0, 3).join(", ")} or ${nameOf(slot)[3]}?`,
+      `In which period does the network pass slot 530,000,000: before ${t(edges[0]!)}, ${t(edges[0]!)} to ${t(edges[1]!)}, ${t(edges[1]!)} to ${t(DEADLINE)} or not by ${t(DEADLINE)}?`,
     );
+    // Boundaries at 00:00 UTC on days of their own are said as dates.
+    const midnight = [1_800_144_000n, 1_800_316_800n];
+    const days = cakeOfNew({
+      format: R.Format.When,
+      symbols: ["Crypto.SOL/USD"],
+      clock: true,
+      answers: 4,
+      bounds: midnight,
+      threshold: 530_000_000n,
+    });
+    const dated = { ...days, content: { ...days.content, deadlineAt: 1_800_403_200n } };
+    expect(nameOf(dated)).toEqual([
+      "Before 2027-01-17",
+      "2027-01-17 to 2027-01-19",
+      "2027-01-19 to 2027-01-20",
+      "Not by 2027-01-20",
+    ]);
     const epoch = cakeOfNew({
       format: R.Format.When,
       symbols: ["Crypto.SOL/USD"],
@@ -106,7 +124,15 @@ describe("the new formats' words", () => {
       bounds: [edges[0]!],
       epochStart: 1_124n,
     });
-    expect(questionOf(epoch, nameOf(epoch))).toContain("On which day does epoch 1124 start:");
+    // Periods told with their times are instants, not days: the question does not ask for a day.
+    expect(questionOf(epoch, nameOf(epoch))).toContain("In which period does epoch 1124 start:");
+    const epochDays = {
+      ...epoch,
+      content: { ...epoch.content, bounds: [...midnight, 0n, 0n, 0n, 0n, 0n].slice(0, 7) },
+    };
+    expect(questionOf(epochDays, ["Before 2027-01-17", "2027-01-17 to 2027-01-18", "Not by 2027-01-18"])).toContain(
+      "On which day does epoch 1124 start:",
+    );
     // Notes: the period rule and the Clock's own sentence; no week anywhere.
     const page = potPageModel({
       pot: potOf({ money: [0n, 0n, 0n, 0n] }),
@@ -126,7 +152,7 @@ describe("the new formats' words", () => {
     const labels = (cake: R.Cake) => nameOf(cake);
     expect(labels(count)).toEqual(["0 or 1", "2 or 3", "4 or 5"]);
     expect(questionOf(count, labels(count))).toBe(
-      `How many of SOL, ETH, BTC, SOL and ETH end ${R.formatUtc(DEADLINE)} higher than at the opening, by at least 0%: 0 or 1, 2 or 3 or 4 or 5?`,
+      `How many of SOL, ETH, BTC, SOL and ETH end ${R.formatUtc(DEADLINE)} higher than at the opening: 0 or 1, 2 or 3, or 4 or 5?`,
     );
     const m = cakeOfNew({
       format: R.Format.HowMany,
@@ -136,7 +162,10 @@ describe("the new formats' words", () => {
       threshold: 500n,
       orderDesc: true,
     });
-    expect(questionOf(m, labels(m))).toContain("lower than at the opening, by at least 5%");
+    // [ORCH under delegation 2026-11-26] the program counts a change strictly past M: "by more than 5%", never "by at least".
+    expect(questionOf(m, labels(m))).toContain("lower than at the opening by more than 5%: 0 or 1, 2 or 3, or 4 or 5?");
+    expect(questionOf(m, labels(m))).not.toContain("at least");
+    expect(questionOf(count, labels(count))).not.toContain("at least");
     const page = potPageModel({ pot: potOf({ money: [0n, 0n, 0n] }), cake: count, chain: at(OPENS + 100n) });
     expect(page.notes).toContain("A price that ends equal does not count.");
     expect(page.measuredLine).toBe(`From the opening (${R.formatUtc(OPENS)}) to ${R.formatUtc(DEADLINE).slice(0, 10)}`);
@@ -175,7 +204,23 @@ describe("the new formats' words", () => {
       fields: { reviewEndsAt: DEADLINE + 1_000n, finalAt: 0n },
     });
     const early = potPageModel({ pot: inReview, cake: race(DEADLINE - 3_600n), chain: at(DEADLINE - 1_800n) });
-    expect([early.state.decidedEarly, early.stateLine]).toEqual([true, "Decided early, paying after the review."]);
+    expect([early.state.decidedEarly, early.stateLine]).toEqual([true, POT_COPY.decidedEarly]);
+    expect(POT_COPY.decidedEarly).toContain("It can be confirmed or contested before it is final.");
+    // A contested review shows the contest's line, never the promise; a final one its own.
+    const contested = potOf({
+      ...{ money: [1n, 2n, 0n] },
+      status: R.Status.Contested,
+      fields: { reviewEndsAt: DEADLINE + 1_000n },
+    });
+    const argued = potPageModel({ pot: contested, cake: race(DEADLINE - 3_600n), chain: at(DEADLINE - 1_800n) });
+    expect([argued.state.decidedEarly, argued.stateLine]).toEqual([false, POT_COPY.contested]);
+    const finalPot = potOf({
+      money: [1n, 2n, 0n],
+      status: R.Status.InReview,
+      fields: { reviewEndsAt: DEADLINE + 1_000n, finalAt: DEADLINE },
+    });
+    const done = potPageModel({ pot: finalPot, cake: race(DEADLINE - 3_600n), chain: at(DEADLINE + 10n) });
+    expect([done.state.decidedEarly, done.stateLine]).toEqual([false, POT_COPY.stateLine.Final]);
     const late = potPageModel({ pot: inReview, cake: race(DEADLINE + 3_600n), chain: at(DEADLINE - 1_800n) });
     expect([late.state.decidedEarly, late.stateLine]).toEqual([false, POT_COPY.stateLine.InReview]);
     const unopened = potPageModel({ pot: inReview, cake: race(0n), chain: at(DEADLINE - 1_800n) });
@@ -262,7 +307,7 @@ describe("the new formats' words", () => {
       view: { kind: "count", direction: "higher", threshold_bps: 250, range_edges: ["2", "4"], subjects: [], count: 3 },
     });
     expect(answerNames(count.names, 3)).toEqual(["0 or 1", "2 or 3", "4 or 5"]);
-    expect(closedPotModel(count, 1_800_700_000n).question).toContain("higher than at the opening, by at least 2.5%");
+    expect(closedPotModel(count, 1_800_700_000n).question).toContain("higher than at the opening by more than 2.5%");
     const when = route({
       pools: ["1", "2", "3"],
       names: {
@@ -282,13 +327,15 @@ describe("the new formats' words", () => {
       },
       view: { kind: "when", target: { kind: "slot", value: "530000000" }, boundaries: ["1800100000"], crossing: null },
     });
+    // Neither boundary is at midnight UTC: said with their times.
+    const t = (x: bigint) => R.instantText(x, false);
     expect(answerNames(when.names, 3)).toEqual([
-      `Before ${day(1_800_100_000n)}`,
-      `${day(1_800_100_000n)} to ${day(1_800_600_000n)}`,
-      `Not by ${day(1_800_600_000n)}`,
+      `Before ${t(1_800_100_000n)}`,
+      `${t(1_800_100_000n)} to ${t(1_800_600_000n)}`,
+      `Not by ${t(1_800_600_000n)}`,
     ]);
     expect(closedPotModel(when, 1_800_700_000n).question).toContain(
-      "In which period does the network pass slot 530000000",
+      "In which period does the network pass slot 530,000,000",
     );
     const raceRoute = route({
       pools: ["1", "2", "0"],

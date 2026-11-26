@@ -59,9 +59,9 @@ export type PotPublicView = Omit<PublicView, "closedBecause" | "state"> & {
   /** A final pot's void reason (`VoidReason.None` when the result stands), so a page can say what was decided. */
   voidReason: VoidReason;
   /**
-   * A race whose touch book closed at or before the deadline, so its result was decided early and the review is running (or
-   * ran), with nothing paid yet (Sprint 51, QUESTION-FORMATS-SPEC 1.0.6 section 6.8): the page says "decided early, paying
-   * after the review". `false` for every other question, and for a race read without its Cake's book.
+   * A race whose touch book closed at or before the deadline, so its result was decided early, while its review runs and nobody
+   * has contested it (`earlyLineShown`; Sprint 51, QUESTION-FORMATS-SPEC 1.0.6 section 6.8): the page says "decided early, paying
+   * after the review". `false` for every other question, for a contested or a final one, and for a race read without its book.
    */
   decidedEarly: boolean;
 };
@@ -85,6 +85,14 @@ export const raceDecidedEarly = (cake: PotCakeView | undefined): boolean =>
   cake.bookClosesAt !== 0n &&
   cake.deadlineAt !== undefined &&
   cake.bookClosesAt <= cake.deadlineAt;
+
+/**
+ * The one rule of the line "Decided early, paying after the review" (the page and the lists both use it): a race decided early
+ * says it only while its review runs and nobody has contested it. A contested result may still be voided (an earlier touch the
+ * book lacked goes to stage 2), and a final one has its own line, so neither promises a payment.
+ */
+export const earlyLineShown = (a: { early: boolean; reviewing: boolean; contested: boolean }): boolean =>
+  a.early && a.reviewing && !a.contested;
 
 /** The public state of `pot` at chain time `chain`. Throws on a status the program never writes. */
 export function potPublicState(
@@ -142,14 +150,17 @@ export function potPublicState(
           lapsed: pot.finalAt === 0n,
           progress: progressOf(pot),
           backstopAt,
-          decidedEarly: early && pot.voidReason === VoidReason.None,
           asOf: chain,
         };
       }
       return {
         ...base,
         state: "InReview",
-        decidedEarly: early && pot.voidReason === VoidReason.None,
+        decidedEarly: earlyLineShown({
+          early: early && pot.voidReason === VoidReason.None,
+          reviewing: true,
+          contested,
+        }),
         contested,
         reviewEndsAt: pot.reviewEndsAt,
         windowEnded: false,
