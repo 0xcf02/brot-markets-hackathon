@@ -41,6 +41,10 @@ desktop.ini
 CLAUDE.local.md
 .claude/settings.local.json
 
+# The session-cost cycle: /handoff working memory and the Stop hook state (.claude/hooks/session-budget.js)
+.claude/handoff.md
+.claude/.session-budget/
+
 # Environment
 .env.production
 
