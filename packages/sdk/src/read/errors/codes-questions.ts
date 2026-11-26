@@ -36,6 +36,8 @@ export const CODES_QUESTIONS = {
   GuessAlreadySet: 6329,
   OperatorCannotJoin: 6332,
   PotNotOpen: 6333,
+  TouchNotReached: 6334,
+  ClockNotCrossed: 6335,
   RecordOutOfWindow: 6346,
   RecordAlreadyMade: 6347,
   RecordIncomplete: 6348,

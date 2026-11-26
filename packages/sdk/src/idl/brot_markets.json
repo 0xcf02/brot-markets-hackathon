@@ -8489,6 +8489,13 @@
             "attrs": [
               "idl-type"
             ]
+          },
+          {
+            "name": "bookClosesAt",
+            "type": "i64",
+            "attrs": [
+              "idl-type"
+            ]
           }
         ]
       }
@@ -16754,6 +16761,16 @@
       "code": 6333,
       "name": "PotNotOpen",
       "msg": "The pot is not open"
+    },
+    {
+      "code": 6334,
+      "name": "TouchNotReached",
+      "msg": "The price did not reach this subject's target at that minute"
+    },
+    {
+      "code": 6335,
+      "name": "ClockNotCrossed",
+      "msg": "The cluster has not passed this Clock target yet"
     },
     {
       "code": 6346,
