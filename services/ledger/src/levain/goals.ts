@@ -11,8 +11,9 @@
  *          reached; one only an unvalued join could reach is held with the reason. Nothing is signed or sent here: the
  *          package is data, which `scripts/levain/goals.ts` writes for the credits authority, with the cluster's
  *          genesis hash it was computed on. Reads only, but for freezing values.
- * Version: 0.2.0 (the second review: a BD's wallets from the later of its time and the link's; 0.1.0, lower bound)
- * Sprint:  32 (BD commissions, Levain goals and Crumbs)
+ *          Since Sprint 51 the creator's own pots count too (statements/pot-joins.ts), by the same rule.
+ * Version: 0.3.0 (Sprint 51: the pots; 0.2.0, the second review: a BD's wallets from the later of its time and the link's; 0.1.0, lower bound)
+ * Sprint:  32 (BD commissions, Levain goals and Crumbs); 51 (lane qs)
  */
 import { ownWallets, type BdRegistry } from "../bd/registry";
 import type { ValuationParams } from "../prices/valuation";
@@ -20,6 +21,7 @@ import type { Store } from "../store";
 import { campaignsOf } from "../statements/campaigns";
 import type { AsOf, IndexerFile } from "../statements/facts";
 import { countedOf, joinsByOpening } from "../statements/joins";
+import { countedPots } from "../statements/pot-joins";
 
 const USD = 1_000_000n;
 /** The goals and the packages they unlock [FD]; level 1's package is granted on joining the Levain. */
@@ -92,6 +94,14 @@ export function levainGoals(i: {
         if (counted.held !== null) held ??= `${c.address}:${c.opening}: ${counted.held}`;
         volume += counted.usdMicros;
         for (const w of counted.wallets) wallets.add(w);
+      }
+    // Sprint 51: the creator's own pots count by the same rule (statements/pot-joins.ts), demonstrations and refunds out.
+    if (since !== undefined && since !== null)
+      for (const p of countedPots(i.indexer, exclude, i.prices, i.params)) {
+        if (p.creator !== record.creator || p.openedAt < since) continue;
+        if (p.counted.held !== null) held ??= `${p.pot}:${p.opening}: ${p.counted.held}`;
+        volume += p.counted.usdMicros;
+        for (const w of p.counted.wallets) wallets.add(w);
       }
     const reached = [...LEVELS].reverse().find((l) => volume >= l.usdMicros && wallets.size >= l.wallets) ?? null;
     const above = LEVELS.some((l) => l.level > (reached?.level ?? 1) && l.level > record.level);
