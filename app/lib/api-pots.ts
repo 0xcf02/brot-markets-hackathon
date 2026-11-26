@@ -1,20 +1,19 @@
 /**
  * Purpose: the read API's pot routes for the site (QUESTION-FORMATS-SPEC 1.0.5 section 9; Sprint 50, lane qs's routes,
- *          forwarded by the read API with their paths and queries unchanged): the open and closed lists, one pot, a wallet's
- *          pot entries and one shared win, each parsed by the shared zod schemas (`@brot/sdk/schemas`), where one odd item never
- *          fails its list (`potSummaryOf`). Read only; nothing secret is sent, and a wallet's address is sent only for its own
- *          rows. A pot surface calls these only while a pot format is on (`app/features/pot/gate.ts`).
- * Version: 0.1.0
- * Sprint:  50 (lane qw)
+ *          forwarded by the read API with their paths and queries unchanged): the open and closed lists, one pot and one shared
+ *          win, each parsed by the shared zod schemas (`@brot/sdk/schemas`), where one odd item never fails its list
+ *          (`potSummaryOf`). Read only; nothing secret is sent and NO wallet is: a request carries a pot's address and a page, never
+ *          a wallet (Sprint 51 dropped the wallet's own route from the client; its rows are built in the browser). A pot surface
+ *          calls these only while a pot format is on (`app/features/pot/gate.ts`).
+ * Version: 0.2.0 (Sprint 51: no route takes a wallet; 0.1.0)
+ * Sprint:  50 (lane qw); 51
  */
 import {
   PotAnswerSchema,
-  PotWalletRowSchema,
   PotWinSchema,
   potSummaryOf,
   type PotAnswer,
   type PotSummary,
-  type PotWalletRow,
   type PotWin,
 } from "@brot/sdk/schemas";
 import { z } from "zod";
@@ -63,18 +62,8 @@ export function createPotApi(options: { base: string; fetch?: FetchLike }) {
       if (opening !== undefined) params.set("opening", String(opening));
       return PotAnswerSchema.parse(await read(`/api/v1/pots/${encodeURIComponent(address)}`, params));
     },
-    /** A wallet's own rows, newest first: the wallet is its owner's, and only its owner's page asks. */
-    async getWalletPots(wallet: string, query: { limit?: number; before?: string } = {}): Promise<PotWalletRow[]> {
-      const params = new URLSearchParams();
-      if (query.limit !== undefined) params.set("limit", String(query.limit));
-      if (query.before !== undefined) params.set("before", query.before);
-      const body = await read(`/api/v1/wallets/${encodeURIComponent(wallet)}/pot-entries`, params);
-      const rows = z.object({ items: z.array(z.unknown()) }).parse(body).items;
-      return rows.flatMap((row) => {
-        const parsed = PotWalletRowSchema.safeParse(row);
-        return parsed.success ? [parsed.data] : [];
-      });
-    },
+    // No call here takes a wallet (Sprint 51, the privacy review's M2): a wallet's own rows are built in the browser from the
+    // lists above and its own accounts and history (../features/pot/own-pots.ts), so its address is in no path and no query.
     /** One shared win by its key; only a win answers. */
     async getPotWin(key: string): Promise<PotWin> {
       return PotWinSchema.parse(await read(`/api/v1/pot-wins/${encodeURIComponent(key)}`));

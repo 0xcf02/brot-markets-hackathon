@@ -122,6 +122,13 @@ export const PotWalletRowSchema = z.object({
   first_slot: Count,
   last_slot: Count,
   names: lenient(PotNamesSchema),
+  /**
+   * Sprint 51: the pot's own entry close and review end, which the site's own rows carry (built in the browser from the
+   * wallet-free lists, ../../app/features/pot/own-pots.ts, since the wallet is no longer in a route). Absent from the old
+   * `/wallets/:address/pot-entries` route, which the site no longer asks.
+   */
+  entries_close_at: lenient(Count),
+  review_ends_at: lenient(Count),
 });
 export type PotWalletRow = z.infer<typeof PotWalletRowSchema>;
 

@@ -11,21 +11,21 @@
 import type { GlobalConfig } from "@brot/sdk/read";
 
 import { CURRENCY } from "../usdc/copy-usdc";
-import { usdcOn } from "../usdc/switches";
-import type { PotDraft } from "./question";
+import { currencyChoices, type PotDraft } from "./question";
 
 export function PotMoney(props: {
   config: GlobalConfig | null | undefined;
   draft: PotDraft;
   set: (d: PotDraft) => void;
 }) {
-  if (!usdcOn(props.config)) return null;
+  const choices = currencyChoices(props.config);
+  if (choices.length === 0) return null;
   const { draft, set } = props;
   return (
     <fieldset className="grid gap-1 text-sm" data-testid="pot-open-money">
       <legend className="text-xs text-muted">{CURRENCY.legend}</legend>
       <div className="flex flex-wrap gap-3">
-        {(["sol", "usdc"] as const).map((c) => (
+        {choices.map((c) => (
           <label key={c} className="flex cursor-pointer items-center gap-1.5">
             <input
               type="radio"

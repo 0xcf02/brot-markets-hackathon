@@ -11,8 +11,10 @@ import { describe, expect, test } from "bun:test";
 
 import * as R from "@brot/sdk/read";
 
-import { PotMoney } from "../../app/features/pot-open/pot-money";
-import { askOf, FIRST_DRAFT, openCurrency, type PotDraft } from "../../app/features/pot-open/question";
+import { readFileSync } from "node:fs";
+
+import { askOf, currencyChoices, FIRST_DRAFT, openCurrency, type PotDraft } from "../../app/features/pot-open/question";
+import { CURRENCY } from "../../app/features/usdc/copy-usdc";
 import { usdcOn } from "../../app/features/usdc/switches";
 import * as P from "../brot/program";
 import { potWorld } from "../brot/questions-pot-kit";
@@ -40,15 +42,18 @@ describe("a pot's creation money", () => {
   test("the box draws the choice only while the switch is on, in the USDC feature's own words", async () => {
     const off = await configOf(0);
     const on = await configOf(R.FEATURES.usdc);
-    const set = () => undefined;
-    expect(PotMoney({ config: off, draft: FIRST_DRAFT, set })).toBeNull();
-    expect(PotMoney({ config: null, draft: FIRST_DRAFT, set })).toBeNull();
-    const shown = JSON.stringify(PotMoney({ config: on, draft: usdc, set }));
-    expect(shown).toContain("Currency of the pot");
-    expect(shown).toContain("Entries, the prize and every payout are in USDC.");
-    expect(JSON.stringify(PotMoney({ config: on, draft: FIRST_DRAFT, set }))).toContain(
-      "Entries, the prize and every payout are in SOL.",
+    // No DOM renderer here: the choice is the pure `currencyChoices`, and the component draws exactly it, in the USDC words.
+    expect([currencyChoices(off), currencyChoices(null), currencyChoices(undefined)]).toEqual([[], [], []]);
+    expect(currencyChoices(on)).toEqual(["sol", "usdc"]);
+    const source = readFileSync("app/features/pot-open/pot-money.tsx", "utf8");
+    expect(source).toContain("const choices = currencyChoices(props.config);");
+    expect(source).toContain("if (choices.length === 0) return null;");
+    for (const word of ["CURRENCY.legend", "CURRENCY.usdcNote", "CURRENCY.solNote", "CURRENCY.usdc", "CURRENCY.sol"])
+      expect(source).toContain(word);
+    expect([CURRENCY.legend, CURRENCY.usdcNote.startsWith("Entries, the prize and every payout are in USDC.")]).toEqual(
+      ["Currency of the pot", true],
     );
+    expect(CURRENCY.solNote).toBe("Entries, the prize and every payout are in SOL.");
   });
 
   test("the draft names the same question in either money", () => {

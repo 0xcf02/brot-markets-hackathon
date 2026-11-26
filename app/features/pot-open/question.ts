@@ -50,6 +50,10 @@ export const FIRST_DRAFT: PotDraft = {
   currency: "sol",
 };
 
+/** The money the box offers: both while the config's USDC switch is on, none to choose (SOL) otherwise. */
+export const currencyChoices = (config: GlobalConfig | null | undefined): ("sol" | "usdc")[] =>
+  usdcOn(config) ? ["sol", "usdc"] : [];
+
 /** The currency a draft opens in: USDC only while the config's USDC switch is on, SOL always otherwise (the program refuses it off). */
 export const openCurrency = (config: GlobalConfig | null | undefined, d: Pick<PotDraft, "currency">): Currency =>
   d.currency === "usdc" && usdcOn(config) ? Currency.Usdc : Currency.Sol;
