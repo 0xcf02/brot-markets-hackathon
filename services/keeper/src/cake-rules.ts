@@ -6,7 +6,7 @@
  *          proof, a changed exponent: `state/cake/access.rs`), and whether `cake_resolve` would decide now
  *          (`instructions/cakes/outcome.rs`'s `judge`, without its money: the backstop, a mark, a lapsed record, or
  *          every record made). The keeper's duties (cake-duty.ts) act only on what these say.
- * Version: 0.2.0 (Sprint 50, pass 2: a level price has no baseline and the Clock is recorded in its epochs; 0.1.1: a
+ * Version: 0.3.0 (Sprint 50's fix round: a curve's stamp, question 68; 0.2.0, Sprint 50, pass 2: a level price has no baseline and the Clock is recorded in its epochs; 0.1.1: a
  *          source the keeper does not record is never due)
  * Sprint:  47 (lane qs: the Cake and kind 19); 50
  */
@@ -25,6 +25,8 @@ export const bit = (subject: number, what: What): number => 2 ** (2 * subject + 
 
 export const isPriceSource = (source: number) => source === SubjectSource.PythPrice;
 export const isClockSource = (source: number) => source === SubjectSource.Clock;
+/** A DBC curve's graduation (question 68): recorded as a stamp, the measure, `what` 2; it has no baseline. */
+export const isStampSource = (source: number) => source === SubjectSource.DbcGraduation;
 export const isPoolSource = (source: number) =>
   source === SubjectSource.StakePoolYield || source === SubjectSource.StakePoolSize;
 
@@ -66,7 +68,16 @@ export function missingRecords(cake: Cake, now: bigint, epoch: bigint): Missing[
       if (has(cake.recorded, bit(i, what))) continue;
       // F5 on a price is a level: no baseline is recorded (the program refuses one), only the measure at the deadline.
       const level = isPriceSource(subject.source) && cake.format === Format.Ranges;
-      if (what === BASELINE && level) continue;
+      if (what === BASELINE && (level || isStampSource(subject.source))) continue;
+      if (isStampSource(subject.source)) {
+        // A stamp is the curve's own `finish_curve_timestamp`, at or before the deadline, posted inside the price grace after
+        // it (instructions/interface.rs, 60); a curve that never graduated has none, and the Cake is decided once the grace ends.
+        const at = cake.content.deadlineAt;
+        const lastAt = at + BigInt(cake.priceGraceSecs);
+        const window: Window = now > lastAt ? "lapsed" : now < at ? "later" : "due";
+        out.push({ subject: i, what, source: subject.source, window, at, lastAt });
+        continue;
+      }
       if (isPriceSource(subject.source)) {
         const at = what === BASELINE ? cake.content.opensAt : cake.content.deadlineAt;
         const lastAt = at + BigInt(cake.priceGraceSecs);
@@ -82,8 +93,8 @@ export function missingRecords(cake: Cake, now: bigint, epoch: bigint): Missing[
           feedId: subject.feedId as Uint8Array,
         });
       } else if (!isPoolSource(subject.source) && !isClockSource(subject.source)) {
-        // Sprint 50: a pot's Cake may read a counter or a curve (its records `what` 2 to 4, lane qp's): the keeper records
-        // prices, stake pools and the Clock only, so such a record is never due. The keeper tries `cake_resolve` past the
+        // Sprint 50: a pot's Cake may read a counter (lane qp's records `what` 3 and 4, not built): the keeper records
+        // prices, stake pools, the Clock and a curve's stamp only, so such a record is never due. The keeper tries `cake_resolve` past the
         // 30-day limit, but `judge_pot` answers `InstructionNotBuilt` for a source it does not decide before it reads
         // that limit (lane qp's, question 68's), so such a Cake is not resolved by anyone yet: its retry is every 6 hours.
         out.push({ subject: i, what, source: subject.source, window: "later" });

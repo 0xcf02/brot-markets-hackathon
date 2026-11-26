@@ -17,6 +17,7 @@ import { CakeState, QUESTION_CONSTANTS, Status, decodeCake, type Cake } from "@b
 import type { AlertKind, Alerter } from "./alert";
 import { cakeResolutionIxs, potResolutionIxs } from "./cake-ix";
 import { clockTasks } from "./cake-clock-duty";
+import { stampTasks } from "./cake-stamp-duty";
 import { landSteps } from "./cake-land";
 import type { CakeMemory } from "./cake-memory";
 import { gather, recordMoments, type Moment } from "./cake-moments";
@@ -137,7 +138,7 @@ export async function cakeDuties(deps: CakeDutyDeps, landing: LandingContext, vi
       if (due.length > 0 && !deps.price)
         alert("cake_feed_unfetchable", `${cakeAt}:${due[0]!.at}`, { campaign, why: "no Pyth service key" });
       else gather(moments, task, due, deps.recordable ?? null);
-      report.recorded += (await poolTasks(task)) + (await clockTasks(task));
+      report.recorded += (await poolTasks(task)) + (await clockTasks(task)) + (await stampTasks(task));
       deps.memory.done(key);
     } catch (error) {
       report.failed++;

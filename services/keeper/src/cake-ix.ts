@@ -68,6 +68,24 @@ export async function cakeRecordIx(
   return onCake(ix, cake, owner);
 }
 
+/**
+ * `cake_record` `what` 2, a DBC curve's stamp (question 68; the program's own words in interface.rs): the curve's
+ * `VirtualPool`, one per named subject, in subject order. The SDK's builder knows `baseline` and `measure` only (lane qw's
+ * to extend: `CakeRecordWhat` would gain `"stamp"`), so this is the SDK's measure instruction with its `what` byte (the
+ * second, after the discriminator) set to 2; tests/cake-ix.test.ts holds the bytes to the Codama client's encoder. [PROP]
+ */
+export async function cakeStampIx(
+  cake: Address,
+  owner: Address,
+  mask: number,
+  curves: readonly Address[],
+): Promise<Instruction> {
+  const ix = await cakeRecordIx(cake, owner, 1, mask, curves);
+  const data = new Uint8Array(ix.data ?? []);
+  data[1] = 2;
+  return { ...ix, data };
+}
+
 /** `cake_resolve`: a two-answer Cake, or a pot's of N answers (no guess pot yet), claims no radius. */
 export async function cakeResolveIx(cake: Address, owner: Address): Promise<Instruction> {
   return onCake(await buildCakeResolve({ owner, pot: await isPotCake(cake, owner) }), cake, owner);

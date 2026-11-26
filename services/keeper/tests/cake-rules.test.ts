@@ -35,9 +35,9 @@ describe("a Cake's missing records and its decision", () => {
     expect(poolEpochs(cake())).toBeNull();
   });
 
-  test("a source the keeper does not record (a pot's counter or curve) is never due; the keeper only tries cake_resolve past the 30-day limit", () => {
-    const c = cake({ sources: [SubjectSource.PythPrice, SubjectSource.DbcGraduation] });
-    // The price is due at its moment; the curve's records are lane qp's `what` 2 to 4, never the keeper's.
+  test("a source the keeper does not record (a pot's counter) is never due; the keeper only tries cake_resolve past the 30-day limit", () => {
+    const c = cake({ sources: [SubjectSource.PythPrice, SubjectSource.HubBurns] });
+    // The price is due at its moment; a counter's records are lane qp's `what` 3 and 4, never the keeper's.
     expect(windows(c, O)).toEqual(["due", "later", "later", "later"]);
     expect(windows(c, 0n, 10n).slice(2)).toEqual(["later", "later"]);
     expect(windows(c, 0n, 99n).slice(2)).toEqual(["later", "later"]);
