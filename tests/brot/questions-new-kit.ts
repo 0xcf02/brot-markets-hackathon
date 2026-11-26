@@ -13,7 +13,7 @@ import { cakeRecordIx, cakeResolveIx, minuteOf, proofsAt } from "./questions-cak
 import { FEEDS, feedBytes } from "./questions-cake-kit";
 import { readCake } from "./questions-cake-read";
 import { potConfirmIx } from "./questions-pot-flow";
-import { CHOICE, FIXTURE, PotFormat, readPot, type PotAsk, type PotAt } from "./questions-pot-kit";
+import { ask, CHOICE, FIXTURE, openPot, PotFormat, potWorld, readPot, type PotAsk, type PotAt } from "./questions-pot-kit";
 import { entriesOf, gone, settleAll, total } from "./questions-pot-settle-kit";
 import { expectOk, send, setPriceAccount, setTime, type World } from "./setup";
 import { tokenBalance } from "./usdc-kit";
@@ -60,6 +60,18 @@ export function raceAsk(
     values: o.targets,
     marks: feeds.map((_, i) => ({ field: o.percent ? 1 : 0, direction: o.down?.[i] ? 1 : 0 })),
   };
+}
+
+/** A race on BTC and SOL (absolute targets US$100,000 and US$140, or +10% in bps) opened by a wallet, live accounts fresh. */
+export async function openRace(o: { usdc?: boolean; percent?: boolean } = {}) {
+  const w = await potWorld({ formats: (1 << 2) | (1 << PotFormat.Race) });
+  const feeds: Feed[] = ["BTC", "SOL"];
+  const live = await installLive(w, feeds);
+  const targets = o.percent ? [1_000n, 1_000n] : [100_000n * E8, 140n * E8];
+  const a = raceAsk(ask(w).deadlineAt, { feeds, targets, percent: o.percent, usdc: o.usdc });
+  const at = await openPot(w, a, "paid", o.percent ? {} : { extra: live });
+  const pot = readPot(w, at.pot);
+  return { w, at, live, feeds, opens: minuteOf(pot.opens_at as bigint), deadline: pot.deadline_at as bigint };
 }
 
 /** `cake_record` `what` 3: a touch of subject `i` at `minute`, proven by `price` published `gap` seconds after it. */
