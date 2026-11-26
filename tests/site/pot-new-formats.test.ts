@@ -22,7 +22,8 @@ import { closedPotModel } from "../../app/features/pot/closed-model";
 import { potPageModel } from "../../app/features/pot/model";
 import { questionOf } from "../../app/features/pot/question-line";
 import { POT_COPY } from "../../app/features/pot/copy";
-import { cakeOf, potOf, at, DEADLINE, OPENS } from "./pot-fixtures";
+import { potOf, at, DEADLINE, OPENS } from "./pot-fixtures";
+import { cakeOfNew } from "./pot-new-fixtures";
 import * as P from "../brot/program";
 import { potWorld } from "../brot/questions-pot-kit";
 import { names as fixtureNames, summary } from "./pot-list-fixtures";
@@ -31,46 +32,6 @@ const E8 = 100_000_000n;
 const BARRED = /\b(race|bet|devnet|long|short|odds|over\/under|dead heat|market)\b/i;
 const day = (s: bigint) => R.formatUtc(s).slice(0, 10);
 
-/** A Cake of one of the four formats over `symbols`, its content and marks set as the program stores them. */
-function cakeOfNew(o: {
-  format: R.Format;
-  symbols?: string[];
-  answers: number;
-  field?: number;
-  directions?: number[];
-  targets?: bigint[];
-  bounds?: bigint[];
-  threshold?: bigint;
-  orderDesc?: boolean;
-  epochStart?: bigint;
-  clock?: boolean;
-  state?: R.CakeState;
-  bookClosesAt?: bigint;
-}): R.Cake {
-  const base = cakeOf({ format: o.format, symbols: o.symbols, answers: o.answers, state: o.state });
-  const pad = (v: bigint[], n: number) => [...v, ...Array<bigint>(n).fill(0n)].slice(0, n);
-  return {
-    ...base,
-    bookClosesAt: o.bookClosesAt ?? 0n,
-    content: {
-      ...base.content,
-      deadlineAt: DEADLINE,
-      opensAt: OPENS,
-      orderDesc: o.orderDesc ?? false,
-      targets: pad(o.targets ?? [], 4),
-      bounds: pad(o.bounds ?? [], 7),
-      threshold: o.threshold ?? 0n,
-      epochStart: o.epochStart ?? 0n,
-    },
-    subjects: base.subjects.map((s, i) => ({
-      ...s,
-      ...(o.clock ? { source: R.SubjectSource.Clock } : {}),
-      field: o.field ?? 0,
-      direction: o.directions?.[i] ?? 0,
-    })),
-    records: base.records.map((r) => ({ ...r, exponent: -8 })),
-  };
-}
 const nameOf = (cake: R.Cake) => R.potAnswerNames(cake) ?? [];
 
 describe("the new formats' words", () => {

@@ -18,7 +18,7 @@
 import type { Cake, Pot, PotEntry } from "../../idl/generated/accounts";
 import { CakeState, Format, SubjectSource } from "../../idl/generated/types";
 import type { FetchedAccount } from "../quote";
-import { checkRaceJoin, checkWhenUnlocked } from "./pot-join-race";
+import { checkRaceJoin, checkWhenUnlocked, rangesClockReached } from "./pot-join-race";
 import { isTeamKey, type GlobalConfig } from "../accounts";
 import { POT_FLAGS } from "../accounts-questions";
 import { OperatingLevel, Status } from "../constants";
@@ -93,9 +93,7 @@ function check(i: PotJoinCheckInput): Extract<PotJoinCheck, { ok: true }> {
   if (i.now >= pot.entriesCloseAt) refuse("EntriesClosed");
   if (cake.state !== CakeState.Open || cake.infoAt !== 0n) refuse("PotLocked");
   // F5's lock only (`clock_unlocked`): F9's Clock lock reads its own target (`join_race::when_unlocked`).
-  const clock =
-    cake.format === Format.Ranges && cake.subjects.slice(0, cake.subjectCount)[0]?.source === SubjectSource.Clock;
-  if (clock && i.epoch !== undefined && i.epoch >= cake.content.epochEnd) refuse("PotLocked");
+  if (i.epoch !== undefined && rangesClockReached(cake, i.epoch)) refuse("PotLocked");
   // Sprint 51: F9 locks when the Clock reaches its target; a race reads each subject's price (`join_race.rs`, ./pot-join-race.ts).
   if (i.slot !== undefined && i.epoch !== undefined) checkWhenUnlocked(cake, { slot: i.slot, epoch: i.epoch });
   if (i.slot !== undefined && i.lives !== undefined)

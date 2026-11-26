@@ -10,6 +10,7 @@
  */
 import {
   CakeState,
+  clockLockReached,
   Format,
   formatBps,
   formatScaled,
@@ -62,9 +63,11 @@ export function stateLineOf(v: PotPublicView, pot: Pick<Pot, "oneSidedFeeBps">):
 
 const isClock = (cake: Cake) => usedSubjects(cake).some((s) => s.source === SubjectSource.Clock);
 
-/** A Clock question's joins lock when the epoch it measures is over (`epoch >= epoch_end`, section 3.4). */
-export const clockLocked = (cake: Cake, chain: ChainTime): boolean =>
-  isClock(cake) && chain.epoch >= cake.content.epochEnd;
+/**
+ * A Clock question's joins lock by the SDK's one rule (`clockLockReached`, section 3.4): F5's when the epoch it measures is over
+ * (`epoch >= epoch_end`), F9's when the Clock reaches its own target (the slot or the epoch N); any other question never.
+ */
+export const clockLocked = (cake: Cake, chain: ChainTime): boolean => clockLockReached(cake, chain);
 
 /**
  * The effective entry close (section 3.4: "the earlier of the two"): the pot's own time, and for a Clock question the lock,
@@ -74,9 +77,13 @@ export const clockLocked = (cake: Cake, chain: ChainTime): boolean =>
 export function closeOf(cake: Cake, entriesCloseAt: bigint, chain?: ChainTime, pace?: EpochPace | null): string {
   if (!isClock(cake)) return `${POT_COPY.closeLabel}: ${formatUtc(entriesCloseAt)}`;
   if (chain && clockLocked(cake, chain)) return POT_COPY.locked;
+  // F5 projects the end of the epoch it measures, F9 the start of its epoch N; F9 on a slot has no projection (no slot has a date).
+  const first = usedSubjects(cake)[0];
+  const target =
+    cake.format === Format.When ? (first?.field === 1 ? cake.content.epochStart : null) : cake.content.epochEnd;
   let lock: bigint | null = null;
   try {
-    lock = chain && pace ? projectedStart(cake.content.epochEnd, chain, pace) : null;
+    lock = chain && pace && target !== null ? projectedStart(target, chain, pace) : null;
   } catch {
     lock = null;
   }

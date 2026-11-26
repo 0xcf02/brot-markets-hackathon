@@ -51,12 +51,29 @@ export function targetPrice(cake: Pick<Cake, "content" | "subjects" | "records">
   return (scaled + (above ? 9_999n : 0n)) / 10_000n;
 }
 
-/** `join_race::when_unlocked`: F9 on the Clock locks when the Clock reaches its target, by the Clock alone (`PotLocked`). */
-export function checkWhenUnlocked(cake: Cake, time: { slot: bigint; epoch: bigint }): void {
+/** `join_race::when_unlocked`: whether an F9 question on the Clock has reached its target, by the Clock alone. */
+export function whenClockReached(cake: Cake, time: { slot: bigint; epoch: bigint }): boolean {
   const first = usedSubjects(cake)[0];
-  if (cake.format !== Format.When || first?.source !== SubjectSource.Clock) return;
-  const reached = first.field === 1 ? time.epoch >= cake.content.epochStart : time.slot >= cake.content.threshold;
-  if (reached) refuse("PotLocked");
+  if (cake.format !== Format.When || first?.source !== SubjectSource.Clock) return false;
+  return first.field === 1 ? time.epoch >= cake.content.epochStart : time.slot >= cake.content.threshold;
+}
+
+/** `clock_unlocked`: whether an F5 (ranges) question on the Clock has reached the end of the epoch it measures. */
+export function rangesClockReached(cake: Cake, epoch: bigint): boolean {
+  return (
+    cake.format === Format.Ranges &&
+    usedSubjects(cake)[0]?.source === SubjectSource.Clock &&
+    epoch >= cake.content.epochEnd
+  );
+}
+
+/** The one rule of a Clock question's lock, for the SDK's join check and the page: F5's epoch end for ranges, F9's own target for when. */
+export const clockLockReached = (cake: Cake, time: { slot: bigint; epoch: bigint }): boolean =>
+  rangesClockReached(cake, time.epoch) || whenClockReached(cake, time);
+
+/** `join_race::when_unlocked`: F9 on the Clock locks when the Clock reaches its target (`PotLocked`). */
+export function checkWhenUnlocked(cake: Cake, time: { slot: bigint; epoch: bigint }): void {
+  if (whenClockReached(cake, time)) refuse("PotLocked");
 }
 
 /**
