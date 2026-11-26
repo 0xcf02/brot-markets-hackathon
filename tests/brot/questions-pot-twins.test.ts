@@ -83,10 +83,11 @@ for (const usdc of [false, true]) {
         [x.tokenVault, y.tokenVault],
         ...ex.map((e, i): [Address, Address] => [e.entry, ey[i]!.entry]),
       ];
-      const bytes = (at: PotAt) => [at.pot, at.vault, at.cake, at.question, at.tokenVault].map((x) => {
-        const account = w.client.svm.getAccount(x);
-        return account.exists ? `${account.lamports}:${Buffer.from(account.data).toString("hex")}` : "none";
-      });
+      const bytes = (at: PotAt) =>
+        [at.pot, at.vault, at.cake, at.question, at.tokenVault].map((x) => {
+          const account = w.client.svm.getAccount(x);
+          return account.exists ? `${account.lamports}:${Buffer.from(account.data).toString("hex")}` : "none";
+        });
       let refused = 0;
       const mustRefuse = async (instruction: Instruction, from: PotAt, other: PotAt, ex: typeof ea, ey: typeof eb) => {
         for (const s of swaps(instruction, pairsOf(from, other, ex, ey))) {
@@ -108,7 +109,10 @@ for (const usdc of [false, true]) {
         await mustRefuse(await potTallyIx(x, e.entry, e.baker, 0, joins), x, y, ex, ey);
         await mustRefuse(await potFinalizeIx(x), x, y, ex, ey);
       }
-      for (const [x, e] of [[a, ea], [b, eb]] as const) {
+      for (const [x, e] of [
+        [a, ea],
+        [b, eb],
+      ] as const) {
         for (const entry of e) {
           const joins = Number(readPotEntry(w, entry.entry).join_count);
           expectOk(await send(w, [await potTallyIx(x, entry.entry, entry.baker, 0, joins)]));
@@ -127,7 +131,10 @@ for (const usdc of [false, true]) {
       }
       expect(refused > 30).toBe(true);
       // Each pot settles and closes on its own accounts.
-      for (const [x, e] of [[a, ea], [b, eb]] as const) {
+      for (const [x, e] of [
+        [a, ea],
+        [b, eb],
+      ] as const) {
         const pot = readPot(w, x.pot);
         for (const entry of e) expectOk(await send(w, [await settleEntryIx(w, x, entry.baker, entry.answer)]));
         expectOk(await send(w, [await collectFeeIx(w, x)]));

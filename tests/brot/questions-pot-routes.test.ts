@@ -8,6 +8,7 @@
  * Sprint:  50 (the pot's tally, snapshot, payments and close)
  */
 import { describe, expect, test } from "bun:test";
+import { lamports, type EncodedAccount } from "@solana/kit";
 
 import { escrowPda, escrowReleaseIx, giveAway, lamportsOf } from "./escrow-kit";
 import * as P from "./program";
@@ -118,8 +119,8 @@ describe("pot routes", () => {
     const escrow = await escrowPda(r.at.pot, r.b1.address, r.w.mint);
     const floor = BigInt(rentFor(r.w, 0));
     const setFeeVault = (value: bigint) => {
-      const account = r.w.client.svm.getAccount(feeVault);
-      r.w.client.svm.setAccount({ ...account, address: feeVault, lamports: value });
+      const account = r.w.client.svm.getAccount(feeVault) as EncodedAccount;
+      r.w.client.svm.setAccount({ ...account, address: feeVault, lamports: lamports(value) });
     };
     // The escrow's rent (a token account's, 2,039,280) is advanced from what the fee vault holds above its own minimum.
     setFeeVault(floor + TOKEN_RENT - 1n);

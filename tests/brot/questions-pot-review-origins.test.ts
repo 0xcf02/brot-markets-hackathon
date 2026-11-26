@@ -8,29 +8,10 @@ import { describe, expect, test } from "bun:test";
 
 import * as P from "./program";
 import { cakeResolveIx, later } from "./questions-cake-flow";
-import {
-  joinPot,
-  potConfirmIx,
-  potVoucherJoinIx,
-  recordAll,
-} from "./questions-pot-flow";
+import { joinPot, potConfirmIx, potVoucherJoinIx, recordAll } from "./questions-pot-flow";
 import { ask, E8, openPot, potWorld, readPot } from "./questions-pot-kit";
-import {
-  gone,
-  potCloseIx,
-  settleAll,
-  shareIx,
-  stepBooks,
-  total,
-} from "./questions-pot-settle-kit";
-import {
-  balance,
-  expectError,
-  expectOk,
-  fundedWallet,
-  send,
-  setTime,
-} from "./setup";
+import { gone, potCloseIx, settleAll, shareIx, stepBooks, total } from "./questions-pot-settle-kit";
+import { balance, expectError, expectOk, fundedWallet, send, setTime } from "./setup";
 import { load } from "./vouchers";
 
 const FROM = [60_000n * E8, 100n * E8, 3_000n * E8];

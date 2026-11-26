@@ -14,7 +14,15 @@ import { cakeResolveIx } from "./questions-cake-flow";
 import { entryOf, joinPot, potConfirmIx, recordAll } from "./questions-pot-flow";
 import { ask, E8, openPot, potWorld, readPot } from "./questions-pot-kit";
 import { patchAccount } from "./questions-pot-records";
-import { collectFeeIx, gone, potCloseIx, potFinalizeIx, potTallyIx, prizeIx, settleEntryIx } from "./questions-pot-settle-kit";
+import {
+  collectFeeIx,
+  gone,
+  potCloseIx,
+  potFinalizeIx,
+  potTallyIx,
+  prizeIx,
+  settleEntryIx,
+} from "./questions-pot-settle-kit";
 import { balance, expectError, expectOk, fundedWallet, send, setTime } from "./setup";
 import { POT } from "./structs-questions";
 
