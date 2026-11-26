@@ -99,10 +99,7 @@ export const PRICE_OFFSETS = {
   postedSlot: 125,
 };
 
-/**
- * Writes a captured Pyth account at `address`, publish time moved to `START_TIME − 5` unless given,
- * with any field changed in memory (the fixture file itself is never edited).
- */
+/** Writes a captured Pyth account at `address`, publish time `START_TIME − 5` unless given, any field changed in memory. */
 export function setPriceAccount(
   client: Client,
   address: Address,
@@ -120,7 +117,7 @@ export function setPriceAccount(
     prevPublishTime?: bigint;
   } = {},
 ) {
-  // `name@<64 hex>`: the captured account `name` as another feed (a fourth subject of a race has no capture of its own).
+  // `name@<64 hex>`: capture `name` as another feed (a race's fourth subject has none of its own).
   const [name, asFeed] = fixture.split("@");
   const data = new Uint8Array(readFileSync(`tests/fixtures/${name}.bin`));
   if (asFeed) data.set(Buffer.from(asFeed, "hex"), PRICE_OFFSETS.feedId);

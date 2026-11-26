@@ -11,9 +11,10 @@ import type { KeyPairSigner } from "@solana/kit";
 import { E8, type Feed, LIVE } from "./questions-new-kit";
 import type { World } from "./setup";
 
-export const FEEDS: Feed[] = ["BTC", "SOL", "ETH"];
+type Three = "BTC" | "SOL" | "ETH";
+export const FEEDS: Three[] = ["BTC", "SOL", "ETH"];
 /** Absolute targets: BTC up to US$100,000, SOL down to US$100, ETH up to US$2,000; a percent race is 10% each way. */
-export const ABS: Record<Feed, bigint> = { BTC: 100_000n * E8, SOL: 100n * E8, ETH: 2_000n * E8 };
+export const ABS: Record<Three, bigint> = { BTC: 100_000n * E8, SOL: 100n * E8, ETH: 2_000n * E8 };
 export const DOWN = [false, true, false];
 
 /** A small reproducible generator (mulberry32). */

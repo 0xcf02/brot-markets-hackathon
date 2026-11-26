@@ -15,20 +15,8 @@ import { describe, expect, test } from "bun:test";
 import * as P from "./program";
 import { potConfirmIx } from "./questions-pot-flow";
 import { purse } from "./questions-new-kit";
-import {
-  f10Curves,
-  f10Prices,
-  f11,
-  f4,
-  f5,
-  f8,
-  f8Stamps,
-  f9,
-  f9Epoch,
-  f9Stamp,
-  stampBaker,
-  type Built,
-} from "./questions-backstop-kit";
+import { f11, f4, f5, f8, f8Stamps, stampBaker, type Built } from "./questions-backstop-kit";
+import { f10Curves, f10Prices, f9, f9Epoch, f9Stamp } from "./questions-backstop-when";
 import { readPot, readPotEntry } from "./questions-pot-kit";
 import {
   collectFeeIx,

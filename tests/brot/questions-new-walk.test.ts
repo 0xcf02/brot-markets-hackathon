@@ -67,8 +67,9 @@ async function lifecycle(format: Format, seed: number, usdc: boolean) {
       answerCount: count ? 3 : 6,
       ...(count ? { values: [1n, 2n, 0n, 0n, 0n, 0n, 0n, 0n] } : {}),
     });
-    at = await openPot(w, a, "paid");
-    expectOk(at.sent);
+    const made = await openPot(w, a, "paid");
+    expectOk(made.sent);
+    at = made;
     answers = count ? 3 : 6;
     const [ww, aa] = [w, at];
     join = (b, an, n) => joinPot(ww, b, aa, an, n).then(expectOk);
