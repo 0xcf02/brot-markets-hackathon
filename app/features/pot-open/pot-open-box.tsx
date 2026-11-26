@@ -120,7 +120,7 @@ export function PotOpenBox() {
     <section className="mt-8 space-y-4 rounded-md border border-line bg-panel p-4" data-testid="pot-open-box">
       <header className="space-y-1">
         <h2 className="font-display text-2xl font-bold">{POT_COPY.open.title}</h2>
-        <p className="text-sm text-muted">{POT_COPY.open.lede}</p>
+        <p className="text-sm text-muted">{POT_COPY.open.lede(plan.offered)}</p>
       </header>
       {flow.step === "review" ? (
         <div className="grid gap-2" data-testid="pot-open-review">

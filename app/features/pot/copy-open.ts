@@ -14,7 +14,22 @@ export type Said = readonly [line: string, tip: string];
 
 export const POT_OPEN = {
   title: "Open a question with several answers",
-  lede: "Ask which of three to eight prices rises or falls most, or where one closes. Anyone can join an answer until entries close.",
+  /** [PROP] The lede says only what the shapes offered let the opener ask: the ranges only when one of them is offered. */
+  lede: (offered: readonly string[]) => {
+    const choice = offered.some((s) => s === "rises" || s === "falls");
+    const slot = offered.includes("slot");
+    const ranges = offered.includes("ranges");
+    const where =
+      ranges && slot
+        ? "where a price or the network's pace lands"
+        : slot
+          ? "where the network's pace lands"
+          : "where a price closes";
+    const ask = choice
+      ? `which of three to eight prices rises or falls most${ranges || slot ? `, or ${where}` : ""}`
+      : where;
+    return `Ask ${ask}. Anyone can join an answer until entries close.`;
+  },
   review: "Review and sign",
   connect: "Connect a wallet to open one.",
   landed: "Your question is open.",

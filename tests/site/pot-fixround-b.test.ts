@@ -69,7 +69,7 @@ describe("a pot's page, after the fix round, b", () => {
       records: cake.records.map((r, i) => (i === 0 ? { ...r, exponent } : r)),
     });
     expect(R.potAnswerNames(withExponent(0))).toEqual(["Below US$60", "US$60 to under US$70", "US$70 or more"]);
-    expect(R.potAnswerNames(withExponent(-10))![0]).toBe("Below US$0.0000000060");
+    expect(R.potAnswerNames(withExponent(-10))![0]).toBe("Below US$0.000000006");
     const route = (exponent: number | null) => ({
       format: "Ranges",
       answer_count: 3,

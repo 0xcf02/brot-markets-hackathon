@@ -84,6 +84,8 @@ describe("the pot's surfaces, rendered", () => {
     const f4 = text(html(PotOpenBox));
     expect(f4).toContain("Which rises most");
     expect(f4).toContain("Which falls most");
+    expect(f4).toContain("Ask which of three to eight prices rises or falls most. Anyone");
+    expect(f4).not.toContain("or where");
     for (const hidden of [
       "Where a price closes",
       "Where the network's pace lands",
@@ -94,6 +96,7 @@ describe("the pot's surfaces, rendered", () => {
     open = boxOf(["ranges"], "idle", { draft: { ...FIRST, shape: "ranges" } });
     const f5 = text(html(PotOpenBox));
     expect(f5).toContain("Where a price closes");
+    expect(f5).toContain("Ask where a price closes. Anyone");
     expect(f5).not.toContain("Where the network's pace lands");
     expect(f5).not.toContain("Which rises most");
   });
