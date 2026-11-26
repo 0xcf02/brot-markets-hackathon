@@ -19,7 +19,10 @@ export type PotProgress = {
   /** The marks the settlement writes (`fee_collected`, `prize_settled`, `creator_share_settled`; a mask for the prizes). */
   feeCollected: boolean;
   openingPrizeSettled: boolean;
+  /** The share was paid (false while it is only reserved for `pot_close`, decision B). */
   creatorShareSettled: boolean;
+  /** A creator's share its empty SOL wallet could not take is held in the vault; `pot_close` pays it to the payer. */
+  creatorShareReserved: boolean;
   sponsorPrizesSettled: number;
 };
 
@@ -41,6 +44,7 @@ export type PotClock = Pick<
   | "feeCollected"
   | "prizeSettled"
   | "creatorShareSettled"
+  | "shareReserved"
   | "prizesSettled"
 >;
 
@@ -51,7 +55,8 @@ export const progressOf = (pot: PotClock): PotProgress => ({
   entryCount: pot.entryCount,
   feeCollected: pot.feeCollected !== 0,
   openingPrizeSettled: pot.prizeSettled !== 0,
-  creatorShareSettled: pot.creatorShareSettled !== 0,
+  creatorShareSettled: pot.creatorShareSettled !== 0 && pot.shareReserved === 0n,
+  creatorShareReserved: pot.shareReserved !== 0n,
   sponsorPrizesSettled: pot.prizesSettled,
 });
 

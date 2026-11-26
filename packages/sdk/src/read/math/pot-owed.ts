@@ -14,7 +14,7 @@
  * prizes have taken out. What is left at close is the split's dust and Brot's prize parts no void returned.
  */
 import type { Pot, PotEntry } from "../../idl/generated/accounts";
-import { Origin, Outcome, PotSettleMode, SettleMode } from "../../idl/generated/types";
+import { Currency, Origin, Outcome, PotSettleMode, SettleMode } from "../../idl/generated/types";
 import { VoidReason } from "../constants";
 import { refuse } from "../errors";
 import { toU64 } from "./integers";
@@ -29,7 +29,12 @@ const add = (a: bigint, b: bigint): bigint => toU64(a + b);
 const sumOf = (r: { prize: bigint; opening: bigint }) => add(r.prize, r.opening);
 
 /** An entry's payout and its Turbo (`Owed`). */
-export type PotOwed = { payout: PotEntryPayout; turbo: bigint };
+export type PotOwed = {
+  payout: PotEntryPayout;
+  turbo: bigint;
+  /** What the baker receives less what it put in of its own money: a voucher's principal is not its own (section 7.6), so a refunded voucher reports zero (`PotEntrySettled.net`). */
+  net: bigint;
+};
 
 /** What `entry` is paid under the snapshot `p` stores (`owed`): the winners are the Pot's copy of the Cake's. */
 export function potOwed(p: Pot, e: PotEntry): PotOwed {
@@ -61,7 +66,9 @@ export function potOwed(p: Pot, e: PotEntry): PotOwed {
     lateTurbo: e.lateTurbo,
     weightedTurbo: e.weightedTurbo,
   });
-  return { payout, turbo };
+  // `entered`: the baker's own money, a voucher's principal left out (lane qp's fix round).
+  const entered = e.amount - e.voucher + e.turbo;
+  return { payout, turbo, net: payout.amount + turbo - entered };
 }
 
 /**
@@ -130,7 +137,21 @@ export function potSponsorReturn(p: Pot, parts: PrizeParts): PrizeParts {
   return prizeReturn(mode, p.origin, outcome, p.voidReason, parts);
 }
 
-/** What the books say has left the pot's vault (`booked_out`). */
+/**
+ * Whether a creator's SOL share is reserved for `pot_close` instead of paid (`share_for_close`, decision B): a SOL pot whose payer is
+ * its creator, to a wallet that holds nothing and would be left below the rent minimum (`wallet_can_take`). Every other payout
+ * goes to its wallet or, on a USDC pot, to the wallet's ATA or its escrow.
+ */
+export function potShareReserved(
+  p: Pick<Pot, "currency" | "payer" | "creator">,
+  wallet: bigint,
+  amount: bigint,
+  rentMin: bigint,
+): boolean {
+  return p.currency === Currency.Sol && p.payer === p.creator && amount > 0n && wallet === 0n && amount < rentMin;
+}
+
+/** What the books say has left the pot's vault (`booked_out`): a reserved share is not in it, it stays in the vault until `pot_close`. */
 export function potBookedOut(p: Pot): bigint {
   const fee = p.feeCollected !== 0 ? potKept(p).amount : 0n;
   const prize = p.prizeSettled !== 0 ? sumOf(potOpeningReturn(p)) : 0n;

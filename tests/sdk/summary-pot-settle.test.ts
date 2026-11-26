@@ -54,7 +54,7 @@ describe("the summary of a pot's settlement", () => {
       [await T.buildPotSettleSponsorPrize({ pot, sponsor }), [`back from its vault to ${sponsor}`]],
       [
         await T.buildPotClose({ pot, rentPayer: payer, question }),
-        [`the rents go to ${payer}`, `the dust to Brot's fee vault ${fee}`],
+        [`the rents, and a creator's share that was reserved, go to ${payer}`, `the dust to Brot's fee vault ${fee}`],
       ],
     ];
     for (const [ix, words] of said) {

@@ -18,23 +18,14 @@ import { VoidReason } from "../constants";
 import { refuse } from "../errors";
 import { toU64 } from "./integers";
 import { booksOf } from "./pot-books";
+import { checkPotParts, checkWinners, type Held } from "./pot-parts";
 import { potSnapshot, type PotSnap, type PotVerdict } from "./pot-snapshot";
 import { answerSums, refundSums, type AnswerBook, type PotSums } from "./pot-sums";
 import { potTurboSnapshot } from "./pot-turbo";
 import { potVoidClass } from "./pot-void";
 import type { TurboSnapshot } from "./turbo";
 
-/** What the pot's books hold, summed over its answers (`Held`). */
-export type Held = {
-  pool: bigint;
-  turbo: bigint;
-  late: bigint;
-  lateTurbo: bigint;
-  prize: bigint;
-  openingFee: bigint;
-  sponsorPot: bigint;
-  sponsorBrot: bigint;
-};
+export type { Held };
 
 const sum = (xs: readonly bigint[]) => xs.reduce((a, b) => toU64(a + b), 0n);
 
@@ -67,7 +58,7 @@ export function booksEqualBookedIn(p: Pick<Pot, "snapshot">, h: Held): void {
 }
 
 /** In equals out, in every mode (`check_pot_snapshot`); `InvariantViolated` otherwise. */
-export function checkPotSnapshot(h: Held, snap: PotSnap, turbo: TurboSnapshot): void {
+export function checkPotSnapshot(h: Held, snap: PotSnap, turbo: TurboSnapshot, feeBps: number): void {
   const inn = h.pool + h.turbo + h.prize + h.openingFee + h.sponsorPot + h.sponsorBrot;
   const split = snap.mode === PotSettleMode.Split || snap.mode === PotSettleMode.NobodyRight;
   const entries = split
@@ -76,6 +67,8 @@ export function checkPotSnapshot(h: Held, snap: PotSnap, turbo: TurboSnapshot): 
   const back = snap.mode === PotSettleMode.Split ? 0n : h.sponsorPot;
   const out = snap.brotKeeps + snap.toOpener + back + h.sponsorBrot + entries;
   if (inn !== out) refuse("InvariantViolated");
+  // The sums close; each part is then held apart (pot_parts.rs).
+  checkPotParts(h, snap, turbo, feeBps);
 }
 
 /** What the snapshot holds, once it passed the books' check (`Taken`). */
@@ -84,7 +77,8 @@ export type PotTaken = { snap: PotSnap; turbo: TurboSnapshot; sums: PotSums; rea
 /** The snapshot of `p` on the Cake's `winners`, or of a void; `backstop` is the 30-day `MissedWindow` (`take`). */
 export function potTake(p: Pot, winners: number, backstop: boolean): PotTaken {
   const books = booksOf(p);
-  if (books.length === 0) return refuse("InstructionNotBuilt");
+  // The 30-day backstop refunds whatever the pot booked (I27), so it comes before the refusal of a pot this build does not decide.
+  if (books.length === 0 && !backstop) return refuse("InstructionNotBuilt");
   const held = potHeld(p, books);
   booksEqualBookedIn(p, held);
   const reason = backstop ? VoidReason.MissedWindow : (p.voidReason as VoidReason);
@@ -111,9 +105,11 @@ export function potTake(p: Pot, winners: number, backstop: boolean): PotTaken {
     creatorShareBps: p.creatorShareBps,
   });
   const turbo = potTurboSnapshot(snap.mode, sums, p.turboFeeBps);
-  checkPotSnapshot(held, snap, turbo);
   // A void or the backstop carries no winner: the mask is zero.
-  return { snap, turbo, sums, reason, winners: reason === VoidReason.None ? winners : 0 };
+  const mask = reason === VoidReason.None ? winners : 0;
+  checkPotSnapshot(held, snap, turbo, p.feeBps);
+  checkWinners(books, mask, snap);
+  return { snap, turbo, sums, reason, winners: mask };
 }
 
 /** Whether the decided snapshot needs every join tallied: only a decided pot reads weights (`needs_tally`). */

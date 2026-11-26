@@ -59,7 +59,7 @@ export function settleText(type: B, a: Slots, extra: readonly Meta[], ctx: PotCt
       : holds;
   switch (type) {
     case B.PotTally:
-      return `Tally ${extra.length} join record${extra.length === 1 ? "" : "s"} of ${a.baker.address}'s entry ${a.potEntry.address} in pot ${pot}, once its Cake ${a.cake.address} is resolved: each join's amount and its weight are read and added to the pot's books, and each join's account is closed with its rent held by the entry until it is paid; nothing is paid`;
+      return `Tally ${extra.length} join record${extra.length === 1 ? "" : "s"} of ${a.baker.address}'s entry ${a.potEntry.address} in pot ${pot}, once its question is final and its Cake ${a.cake.address} is resolved: each join's amount and its weight are read and added to the pot's books, and each join's account is closed with its rent held by the entry until it is paid; nothing is paid`;
     case B.PotFinalize:
       return `Take the snapshot of pot ${pot} once its question is final and every entry is tallied: the winners are read from its Cake ${a.cake.address}, and the program fixes Brot's fee, the creator's share and each entry's payout (a split of the prize pool by weight; when every entry is on one answer, each entry's money back less the 1% fee; when no entry is on the winning answer, the money back less Brot's fee and the creator's share, with the opening prize going back too); thirty days after the question became final, with no tally, it settles every entry whole instead; nothing is paid yet`;
     case B.PotSettleEntry:
@@ -67,12 +67,12 @@ export function settleText(type: B, a: Slots, extra: readonly Meta[], ctx: PotCt
     case B.PotCollectFee:
       return `Move what Brot keeps from pot ${pot} (its share of the losing answers, a house pot's creator share, the Turbo fee and an opening fee kept) from its ${vault} to Brot's fee vault ${a.feeVault.address}: the program chooses the amount, and nobody else is paid`;
     case B.PotSettleCreatorShare:
-      return `Pay the creator's share of pot ${pot} once, from its ${vault} to the stored creator ${a.creator.address} only (a house pot's share is Brot's and moves with its fee)${held(a.creator.address)}`;
+      return `Pay the creator's share of pot ${pot} once, from its ${vault} to the stored creator ${a.creator.address} only (a house pot's share is Brot's and moves with its fee); on a SOL pot opened by its own creator, a share its empty wallet cannot take is reserved and paid with the rents when the pot closes${held(a.creator.address)}`;
     case B.PotSettlePrize:
       return `Settle the opening prize of pot ${pot}: nothing moves when it was part of the winners' split; otherwise it goes back from its ${vault} to ${a.recipient.address}, who opened it (with the opening fee too after a technical failure)${held(a.recipient.address)}`;
     case B.PotSettleSponsorPrize:
       return `Settle the prize ${a.sponsor.address} added to pot ${pot}: nothing moves when it was part of the winners' split; otherwise it goes back from its ${vault} to ${a.sponsor.address}, ${sponsorBack(read)}${held(a.sponsor.address)}`;
     default:
-      return `Close pot ${pot}, its ${vault}, its Cake ${a.cake.address} and its question marker ${a.question.address} once everything is settled: the rents go to ${a.rentPayer.address}, the dust to Brot's fee vault ${a.feeVault.address}, and the same question may be asked again`;
+      return `Close pot ${pot}, its ${vault}, its Cake ${a.cake.address} and its question marker ${a.question.address} once everything is settled: the rents, and a creator's share that was reserved, go to ${a.rentPayer.address}, the dust to Brot's fee vault ${a.feeVault.address}, and the same question may be asked again`;
   }
 }
