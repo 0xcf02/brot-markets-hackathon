@@ -16,6 +16,7 @@ import { createCakeMemory } from "../src/cake-memory";
 import { bit, missingRecords } from "../src/cake-rules";
 import { KEY } from "./kit/accounts";
 import { fakeLanding } from "./kit/fake-landing";
+import { when } from "./kit/crossing-kit";
 import { DEADLINE, hermesOf, OPEN, race } from "./kit/race-fixture";
 import { potCakeAddress } from "@brot/sdk/read";
 
@@ -26,12 +27,15 @@ const curves = (): Cake => {
   return c;
 };
 const absolute = () => race();
+/** An F9 Clock Cake (a slot far ahead): the crossing is its one record, the duties never send it a baseline or a measure. */
+const f9 = (): Cake => when({ field: 0, n: 10n ** 12n, d: DEADLINE });
 const percent = () => race({ fields: [1, 0], targets: [500n, 70_000n] });
 
 describe("what a race and an F9 Clock Cake miss", () => {
   test("a race misses a percent subject's baseline and no measure, ever; an absolute race and F9 on the Clock miss nothing", () => {
     for (const now of MOMENTS) {
       expect(missingRecords(absolute(), now, 0n, true)).toEqual([]);
+      expect(missingRecords(f9(), now, 0n, true)).toEqual([]); // the F9 Clock Cake's crossing is no baseline and no measure
       expect(missingRecords(percent(), now, 0n, true).map((m) => [m.subject, m.what])).toEqual([[0, 0]]);
       // Curves are stamped (what 2, recorded as a subject's measure): a stamp, never a baseline, and no price measure.
       expect(
@@ -77,7 +81,7 @@ describe("what the Cake duties send to them", () => {
 
   test("an absolute race, a race on curves and an F9 Clock Cake: nothing is sent and no proof posted while their book is open", async () => {
     const open = MOMENTS.filter((m) => m < DEADLINE);
-    for (const cake of [absolute(), curves()]) {
+    for (const cake of [absolute(), curves(), f9()]) {
       const r = await run(cake, open);
       expect([r.sent, r.posted]).toEqual([0, []]);
     }

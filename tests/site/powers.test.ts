@@ -215,6 +215,7 @@ describe("powers table", () => {
       "pots/opening_new": null,
       "pots/join_race": null,
       "pots/reread_race": null,
+      "pots/opening_clock": null, // lane qp's final head: the Clock helper's own file (the merge's resolution)
     };
     // A stub that refuses every call until its lane, which maps it above and names its power in content/powers.md (a
     // new row needs the founders).
