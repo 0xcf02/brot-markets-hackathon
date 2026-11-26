@@ -39,7 +39,15 @@ export type EntryFacts = {
   missing: number;
   first: Placed;
   lastSlot: bigint;
-  settled: { paid: bigint; turboPaid: bigint; net: bigint; voucherToFee: bigint; oneSidedFee: bigint } | null;
+  settled: {
+    paid: bigint;
+    turboPaid: bigint;
+    net: bigint;
+    voucherToFee: bigint;
+    oneSidedFee: bigint;
+    /** The settlement's own key, `<signature>.<instruction>.<inner>`: what a shared win is named by. */
+    key: string;
+  } | null;
 };
 export type Facts = {
   opened: Data<"PotOpened">;
@@ -88,7 +96,7 @@ export function foldPot(events: readonly Placed[], explained: ReadonlySet<number
     seqs.add(Number(potSeq(e)));
     if (e.name === "PotJoined") join(facts, p, e.data);
     else if (e.name === "PotTallied") tally(facts, e.data);
-    else if (e.name === "PotEntrySettled") settle(facts, e.data);
+    else if (e.name === "PotEntrySettled") settle(facts, e.data, `${e.key.signature}.${e.key.ixIndex}.${e.key.innerIndex}`);
     else if (e.name === "CakeRecorded") facts.recorded.push(e.data);
     else if (e.name === "CakeResolved") resolve(facts, p, e.data);
     else if (e.name === "PotContestOpened") facts.contested = true;
@@ -141,9 +149,9 @@ function tally(f: Facts, d: Data<"PotTallied">) {
   });
 }
 
-function settle(f: Facts, d: Data<"PotEntrySettled">) {
+function settle(f: Facts, d: Data<"PotEntrySettled">, key: string) {
   const e = f.entries.get(entryKey(d.baker, d.answer));
-  if (e) e.settled = { ...{ paid: d.paid, turboPaid: d.turboPaid, net: d.net }, ...voucherAndFee(d) };
+  if (e) e.settled = { ...{ paid: d.paid, turboPaid: d.turboPaid, net: d.net, key }, ...voucherAndFee(d) };
 }
 
 const voucherAndFee = (d: Data<"PotEntrySettled">) => ({ voucherToFee: d.voucherToFee, oneSidedFee: d.oneSidedFee });

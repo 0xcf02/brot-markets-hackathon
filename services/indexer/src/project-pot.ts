@@ -157,7 +157,7 @@ export function projectPot(store: Store, pot: string, cluster: Cluster = "devnet
           settled: e.settled ? 1 : 0,
         },
         ...{ paid: e.settled?.paid.toString() ?? null, turbo_paid: e.settled?.turboPaid.toString() ?? null },
-        net: e.settled?.net.toString() ?? null,
+        ...{ net: e.settled?.net.toString() ?? null, settlement: e.settled?.key ?? null },
       });
     for (const row of potCrumbs(pot, opening, f, demo)) crumbs(row);
   });

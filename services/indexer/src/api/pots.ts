@@ -9,7 +9,7 @@
  *          was settled. The open list (`closed=false`) is ordered by deadline, the closed list (`closed=true`, "answered
  *          recently") by close, newest first; both paged by `limit` (1 to 100) and `offset`. A file without the tables
  *          (an older one) answers an empty list and a 404 for one pot, never a 500.
- * Version: 0.1.0
+ * Version: 0.2.0 (the fix round: the lists read the summary columns only, one bad row is a null item; 0.1.0)
  * Sprint:  50 (lane qs: the pot)
  */
 import type { Database } from "bun:sqlite";
@@ -51,8 +51,24 @@ export type PotRow = {
   closed_slot: number | null;
   names: string | null;
   pools: string;
-  detail: string;
+  /** The route's detail JSON: read only by the pot's own route, never by a list or a wallet row. */
+  detail?: string;
 };
+
+/** Every column of a summary, never the `detail` JSON, which a list and a wallet row do not serve. */
+export const SUMMARY_COLUMNS =
+  "pot, opening, cake, complete, opened_slot, house_demo, origin, tier, currency, creator, answer_count, opens_at, " +
+  "entries_close_at, deadline_at, phase, cancelled, void_reason, settle_mode, winners, wallets, prize_lamports, " +
+  "resolved_at, closed_at, closed_slot, names, pools";
+
+/** `fn()`, or `null` when a stored row does not read (one bad row is one null item, never a failed page). */
+export function safe<T>(fn: () => T): T | null {
+  try {
+    return fn();
+  } catch {
+    return null;
+  }
+}
 
 const text = (n: number | null) => (n === null ? null : String(n));
 
@@ -90,7 +106,7 @@ export function potRowOf(store: Store, pot: string, asked: number | undefined): 
 /** `GET /api/v1/pots/:address?opening=`. */
 export function potAnswer(store: Store, address: string, q: Map<string, string>): PotAnswer {
   const row = potRowOf(store, addressOf(address), whole(q.get("opening"), "opening", 1, 1_000_000));
-  return { ...freshness(store), ...summaryOf(row), ...(JSON.parse(row.detail) as object) } as PotAnswer;
+  return { ...freshness(store), ...summaryOf(row), ...(JSON.parse(row.detail ?? "{}") as object) } as PotAnswer;
 }
 
 /** `GET /api/v1/pots?closed=&limit=&offset=`. */
@@ -110,7 +126,7 @@ export function potsAnswer(store: Store, q: Map<string, string>) {
         : "pot, opening";
   const { n } = store.db.query(`SELECT count(*) AS n FROM pots WHERE ${where}`).get() as { n: number };
   const rows = store.db
-    .query(`SELECT * FROM pots WHERE ${where} ORDER BY ${order} LIMIT ? OFFSET ?`)
+    .query(`SELECT ${SUMMARY_COLUMNS} FROM pots WHERE ${where} ORDER BY ${order} LIMIT ? OFFSET ?`)
     .all(limit, offset) as PotRow[];
-  return { ...freshness(store), total: n, offset, limit, items: rows.map(summaryOf) };
+  return { ...freshness(store), total: n, offset, limit, items: rows.map((r) => safe(() => summaryOf(r))) };
 }

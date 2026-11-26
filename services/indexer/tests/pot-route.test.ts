@@ -63,8 +63,12 @@ describe("a pot's route", () => {
     const a = await get(store, `/api/v1/wallets/${T.A}/pot-entries`);
     expect(a.items).toHaveLength(1);
     expect(a.items[0]).toMatchObject({ pot: P.POT, put_in: "2000000000", received: "3200000000", net: "1200000000" });
+    expect(a.items[0].complete).toBe(true);
     expect(a.items[0].answers).toEqual([
-      { answer: 1, amount: "2000000000", turbo: "0", joins: 2, paid: "3200000000", turbo_paid: "0", net: "1200000000" },
+      {
+        ...{ answer: 1, amount: "2000000000", turbo: "0", joins: 2, paid: "3200000000", turbo_paid: "0" },
+        ...{ net: "1200000000", voucher: "0", settlement: `${SIG("j")}.0.0` },
+      },
     ]);
     const b = await get(store, `/api/v1/wallets/${T.B}/pot-entries`);
     expect(b.items[0].answers.map((x: { answer: number }) => x.answer)).toEqual([0, 3]);

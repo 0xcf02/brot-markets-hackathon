@@ -13,8 +13,13 @@ import { freshness } from "./queries";
 import { addressOf, params, Refusal, whole } from "./refusal";
 import { parseCursor } from "./wallet-pages";
 
+/**
+ * A wallet's pot rows carry the question's names (ten subjects, eight answers at the widest): 500 of them at their
+ * widest are 2.6 MB, over the read API's 1,048,576-byte cap (tests/pot-wins.test.ts measures it), so a page is at most 150
+ * (0.78 MB with a fifth to spare); a new per-row field must keep that test passing or lower this.
+ */
 const PAGE_DEFAULT = 100;
-const PAGE_MAX = 500;
+const PAGE_MAX = 150;
 
 export function potRoute(store: Store, parts: readonly string[], url: URL): unknown {
   const [, , head, id, tail] = parts;

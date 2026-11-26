@@ -119,8 +119,12 @@ export type PotWalletAnswer = {
   /** What its settlement paid, `null` until it settles. */
   paid: string | null;
   turbo_paid: string | null;
-  /** Paid plus Turbo paid minus what it put in on this answer, signed; `null` until it settles. */
+  /** Paid plus Turbo paid minus its own money on this answer, signed; `null` until it settles or while the opening is incomplete. */
   net: string | null;
+  /** Of `amount`, the part a voucher funded (not the wallet's own money: `put_in` leaves it out). */
+  voucher: string;
+  /** Its settlement's key, `<signature>.<instruction>.<inner>`, what `/api/v1/pot-wins/` is named by; `null` until it settles. */
+  settlement: string | null;
 };
 
 /** `GET /api/v1/wallets/:address/pot-entries`, one row. */
@@ -134,6 +138,8 @@ export type PotWalletRow = {
   winners: number[] | null;
   house_demo: boolean | null;
   currency: string;
+  /** Every event of this opening is stored: while it is not, `net` is `null` and no win is shared. */
+  complete: boolean;
   answers: PotWalletAnswer[];
   /** Over all its answers: its own money (a voucher-funded stake is not), what reached it and the difference. */
   put_in: string;

@@ -24,9 +24,10 @@ export const SCHEMA_POTS: readonly string[] = [
     pot TEXT NOT NULL, opening INTEGER NOT NULL, baker TEXT NOT NULL, answer INTEGER NOT NULL,
     amount TEXT NOT NULL, turbo TEXT NOT NULL, voucher TEXT NOT NULL, joins INTEGER NOT NULL,
     first_slot INTEGER NOT NULL, first_signature TEXT NOT NULL, first_ix INTEGER NOT NULL, first_inner INTEGER NOT NULL,
-    last_slot INTEGER NOT NULL, settled INTEGER NOT NULL, paid TEXT, turbo_paid TEXT, net TEXT,
+    last_slot INTEGER NOT NULL, settled INTEGER NOT NULL, paid TEXT, turbo_paid TEXT, net TEXT, settlement TEXT,
     PRIMARY KEY (pot, opening, baker, answer))`,
   `CREATE INDEX IF NOT EXISTS pot_entries_baker ON pot_entries (baker)`,
+  `CREATE INDEX IF NOT EXISTS pot_entries_settlement ON pot_entries (settlement)`,
 ];
 
 export const REBUILDABLE_POTS = [
