@@ -68,6 +68,9 @@ export function raceVerdict(cake: Judged, now: bigint): PotJudged {
     for (let i = 0; i < usedSubjects(cake).length; i++) {
       const b = recordBit(i, "baseline");
       if ((stale & b) !== 0) return voided(VoidReason.StaleFeed);
+      // `baseline_readable`: a recorded baseline at or below zero is no price to scale (outside cause, as F10 and F11 read a ratio).
+      if (hasBit(cake.recorded, b) && (cake.records[i]?.baseline ?? 0n) <= 0n)
+        return voided(VoidReason.UnreadableAccount);
       if (!hasBit(cake.recorded, b)) {
         if (now > last) return voided(VoidReason.MissedWindow);
         waiting = true;

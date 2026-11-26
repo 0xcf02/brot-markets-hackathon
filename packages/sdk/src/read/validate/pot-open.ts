@@ -39,7 +39,7 @@ import { openingCurrency } from "./open-v1";
 import { charge, checkHandler, type PotOpenCheckInput, type PotOpenPath } from "./pot-open-handler";
 
 export type { PotOpenCheckInput, PotOpenPath };
-import { isAbsoluteRace, checkRaceBirth, checkWhenBirth } from "./pot-birth-new";
+import { isAbsoluteRace, checkRaceBirth, checkStampBounds, checkWhenBirth } from "./pot-birth-new";
 import { checkPotFields, checkPotShape } from "./pot-shape";
 import { isNewPotFormat } from "./pot-shape-new";
 import { checkCurvesBirth, checkPotShapeStamps, isStampsAsk, potStampHouseDemo } from "./pot-shape-stamps";
@@ -102,6 +102,8 @@ async function check(i: PotOpenCheckInput): Promise<Extract<PotOpenCheck, { ok: 
     await checkRaceBirth({ ask, subjects, live: i.lives ?? [], config, chain });
   } else if (ask.format === Format.When && source === SubjectSource.Clock) {
     checkWhenBirth(ask, chain, i.pace ?? null);
+  } else if (ask.format === Format.When && source === SubjectSource.DbcGraduation) {
+    checkStampBounds(ask, BigInt(content.opensAt));
   }
   const questionKey = potQuestionKey(potContentHash(ask, content, subjects), currency);
   requireCreatable(i.accounts.pot);

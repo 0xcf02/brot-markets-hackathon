@@ -133,3 +133,12 @@ export function checkWhenBirth(ask: PotAsk, chain: ChainTime, pace: EpochPace | 
   }
   if (!possible) refuse("AnswerImpossibleAtBirth");
 }
+
+/**
+ * `opening_clock::stamp_bounds`: F9 on a DBC stamp at birth: the first boundary lies after the opening, so that answer 0 can
+ * happen (`AnswerImpossibleAtBirth`); the stamp's own time is read at a record.
+ */
+export function checkStampBounds(ask: PotAsk, opensAt: bigint): void {
+  const first = (ask.values ?? [])[0] ?? 0n;
+  if (!(first > opensAt)) refuse("AnswerImpossibleAtBirth");
+}

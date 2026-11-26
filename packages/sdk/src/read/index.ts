@@ -92,6 +92,7 @@ export { checkPotFields, checkPotShape, potPairLimits, POT_MIN_ANSWERS } from ".
 // Sprint 51: a race, when, how many and a ranking (their shape, their births, their results).
 export { isNewPotFormat, newPairLimits, newAnswersFor } from "./validate/pot-shape-new";
 export { isAbsoluteRace, raceTargets } from "./validate/pot-birth-new";
+export { firstTouchMinute } from "./first-minute";
 export {
   clockLockReached,
   isPriceRace,

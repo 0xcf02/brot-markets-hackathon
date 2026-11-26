@@ -14,6 +14,7 @@ import type { Cake } from "../../idl/generated/accounts";
 import { Format, SubjectSource } from "../../idl/generated/types";
 import { usedSubjects } from "../../read/cake";
 import { CLOCK_SYSVAR_ID } from "../../read/constants";
+import { firstTouchMinute } from "../../read/first-minute";
 import { buildCakeRecord, type CakeRecordWhat } from "./cake";
 
 /** Whether the Cake is a level format on a price (F5 on a Pyth price): its exponent is written at birth, it has no baseline. */
@@ -42,7 +43,7 @@ export function plainRecordRefused(
  */
 export async function buildPotRecord(a: {
   pot: Address;
-  cake: Pick<Cake, "format" | "subjects" | "subjectCount">;
+  cake: Pick<Cake, "format" | "subjects" | "subjectCount"> & { createdAt?: bigint };
   what: CakeRecordWhat;
   subjects?: readonly number[];
   proofs?: readonly Address[];
@@ -70,6 +71,15 @@ export async function buildPotRecord(a: {
     if (named.length !== 1 || used[named[0]!]?.source !== SubjectSource.PythPrice)
       throw new RangeError("a touch names exactly one price subject");
     if (proofs.length !== 1) throw new RangeError("a touch takes the one proof account of its minute");
+    // The first valid minute is the first whole minute at or after the Cake's creation (`record_touch::first_minute`).
+    if (
+      a.cake.createdAt !== undefined &&
+      a.at !== undefined &&
+      a.at < firstTouchMinute({ createdAt: a.cake.createdAt })
+    )
+      throw new RangeError(
+        "a touch's minute is not before the first whole minute at or after the Cake's creation (RecordOutOfWindow)",
+      );
     return buildCakeRecord({
       owner: a.pot,
       pot: true,
