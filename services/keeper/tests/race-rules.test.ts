@@ -56,6 +56,18 @@ describe("a race's targets", () => {
     expect(reached(race({ fields: [1], targets: [100n] }), 0, 10n ** 9n)).toBe(false); // no price target yet
   });
 
+  test("a percent target is compared by cross-multiplication, as the program does (price * 10000 against baseline * factor)", () => {
+    // Baseline 10, +3.33%: the line is 10.333: 10 is under it (the floor, 10, would have said "reached"), 11 is past it.
+    const up = race({ fields: [1], targets: [333n], baselines: [0], baseline: 10n });
+    expect([reached(up, 0, 10n), reached(up, 0, 11n)]).toEqual([false, true]);
+    // Down 3.33%: the line is 9.667: 9 is past it, 10 is not.
+    const down = race({ fields: [1], directions: [Direction.Below], targets: [333n], baselines: [0], baseline: 10n });
+    expect([reached(down, 0, 10n), reached(down, 0, 9n)]).toEqual([false, true]);
+    // Exactly on the line counts (at or past): +10% of 100,000 is 110,000.
+    const exact = race({ fields: [1], targets: [1_000n], baselines: [0], baseline: 100_000n });
+    expect([reached(exact, 0, 109_999n), reached(exact, 0, 110_000n)]).toEqual([false, true]);
+  });
+
   test("the touch the Cake holds is a subject's measure record: its minute, price and slot", () => {
     const c = race({ touches: { 1: OPEN + 600n }, touchPrice: 70_050n });
     expect(touchOf(c, 0)).toBeNull();
@@ -120,10 +132,18 @@ describe("a race in the keeper's records and its resolution", () => {
     ]);
   });
 
-  test("the Cake is decidable at its book's close, not before, whatever is missing", () => {
-    const c = race({ fields: [1], targets: [500n] }); // its baseline never recorded
-    expect(cakeDecidable(c, DEADLINE + 3_599n, 0n, true)).toBe(false);
-    expect(cakeDecidable(c, DEADLINE + 3_600n, 0n, true)).toBe(true);
+  test("the Cake is decidable at its book's close, not before; a percent race waits for its baselines inside their grace", () => {
+    const absolute = race();
+    expect(cakeDecidable(absolute, DEADLINE + 3_599n, 0n, true)).toBe(false);
+    expect(cakeDecidable(absolute, DEADLINE + 3_600n, 0n, true)).toBe(true);
+    // A percent race whose baseline is not recorded waits inside the price grace (the program's `waiting`), then voids.
+    const c = race({ fields: [1], targets: [500n] });
+    expect(cakeDecidable(c, DEADLINE + 3_600n, 0n, true)).toBe(false);
+    expect(cakeDecidable(c, OPEN + 86_400n, 0n, true)).toBe(false);
+    expect(cakeDecidable(c, OPEN + 86_401n, 0n, true)).toBe(true); // MissedWindow
+    // A baseline recorded stale voids at once (`StaleFeed`), before the book.
+    const stale = race({ fields: [1], targets: [500n], baselines: [0], stale: bit(0, 0) });
+    expect(cakeDecidable(stale, OPEN + 100n, 0n, true)).toBe(true);
     // Decided early: the first touch lowers the book to its record plus the hold, so it resolves before the deadline.
     const early = race({ touches: { 0: OPEN + 300n }, bookClosesAt: OPEN + 400n });
     expect([cakeDecidable(early, OPEN + 399n, 0n, true), cakeDecidable(early, OPEN + 400n, 0n, true)]).toEqual([

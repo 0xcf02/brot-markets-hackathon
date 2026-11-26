@@ -53,7 +53,13 @@ export const alertHeld = (ctx: SettleContext, source: string, detail: Record<str
  * True when `item` must wait for a missing ATA: held before and still missing (no simulation), or its simulation
  * holds a missing ATA's payout back. A step whose missing ATAs are owed nothing goes ahead.
  */
-async function heldBack(ctx: SettleContext, state: UsdcState, p: Planned, payees: Map<string, Payee>, campaign: string) {
+async function heldBack(
+  ctx: SettleContext,
+  state: UsdcState,
+  p: Planned,
+  payees: Map<string, Payee>,
+  campaign: string,
+) {
   const missing = p.due.filter((d) => payees.get(d.wallet) === "reserve").map((d) => d.wallet as string);
   const waiting = state.held.get(p.item.key);
   if (missing.length === 0) {

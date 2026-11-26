@@ -7,12 +7,13 @@
  *          read), or anywhere in epoch N, and only while the Clock is at or before `deadline_at + counter_grace_secs`. A recorded
  *          crossing is the Cake's `info_at` (not zero). `crossingSubject` gives the five facts kind 9's duties read of a
  *          campaign (clock-rules.ts, clock-aim.ts), so the same timers aim this read: that code reads a target, a deadline and a
- *          kind only, which is all this stands in for.
+ *          kind only, which is all this stands in for. A recorded crossing is the subject's measure record (`pot_when.rs`).
  * Version: 0.1.0
  * Sprint:  51 (lane qs: F9)
  */
 import { CakeState, Format, ReaderKind, SubjectSource, type Campaign, type Cake, type ChainTime } from "@brot/sdk/read";
 
+import { bit, MEASURE } from "./cake-rules";
 import { CLOCK_SYSVAR, EPOCH_SCHEDULE_SYSVAR } from "./clock-rules";
 
 export type Crossing = { subject: number; kind: "slot" | "epoch"; n: bigint };
@@ -33,7 +34,7 @@ export function crossingOf(cake: Cake): Crossing | null {
 export function crossingState(cake: Cake, chain: ChainTime): CrossingState {
   const c = crossingOf(cake);
   if (c === null) return "none";
-  if (cake.infoAt > 0n) return "done";
+  if (Math.floor(cake.recorded / bit(0, MEASURE)) % 2 === 1) return "done"; // the crossing is the subject's measure record
   const last = cake.content.deadlineAt + BigInt(cake.counterGraceSecs);
   if (chain.unixTimestamp > last) return "lapsed";
   if (c.kind === "epoch") return chain.epoch > c.n ? "lapsed" : chain.epoch === c.n ? "due" : "later";

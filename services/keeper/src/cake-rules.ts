@@ -128,19 +128,56 @@ export function missingRecords(cake: Cake, now: bigint, epoch: bigint, pot = fal
  * Whether `cake_resolve` would decide now (`judge` is not `NotYet`): the 30-day backstop, a stale or changed-exponent
  * mark, a missing record whose window has passed, or every record made. A Cake that is not `Open` is decided already.
  */
-export function cakeDecidable(cake: Cake, now: bigint, epoch: bigint, pot = false): boolean {
+export function cakeDecidable(
+  cake: Cake,
+  now: bigint,
+  epoch: bigint,
+  pot = false,
+  slot: bigint | null = null,
+): boolean {
   if (cake.state !== CakeState.Open) return false;
   if (now > cake.content.deadlineAt + BigInt(QUESTION_CONSTANTS.CAKE_RESOLVE_LIMIT_SECS)) return true;
-  // Sprint 51 [PROP, lane qp's interface aa93f908 section 5]: a race waits for its book (`CakeNotReady` before
-  // `book_closes_at`), then resolves on what was proven; F9 on the Clock resolves once the crossing is recorded or the
-  // Clock's grace after the deadline has passed with none ("not by the deadline").
-  if (pot && cake.format === Format.Race) return now >= cake.bookClosesAt;
+  // Sprint 51, held to lane qp's `pot_race.rs` and `pot_when.rs` (`bfd1f538`): a race and F9 on the Clock have verdicts of their own.
+  if (pot && cake.format === Format.Race) return raceDecidable(cake, now);
   if (pot && cake.format === Format.When && isClockSource(cake.subjects[0]?.source ?? -1))
-    return cake.infoAt > 0n || now > cake.content.deadlineAt + BigInt(cake.counterGraceSecs);
+    return crossingDecidable(cake, now, epoch, slot);
   const m = marks(cake);
   if (m.stale !== 0 || m.exponentChanged !== 0) return true;
   const missing = missingRecords(cake, now, epoch, pot);
   return missing.length === 0 || missing.some((r) => r.window === "lapsed");
+}
+
+/**
+ * A race's verdict is not "not yet" (`pot_race.rs` `judge`): a stale percent baseline voids at once (`StaleFeed`), a missing one
+ * once its grace has passed (`MissedWindow`) and waits inside it; then the book: `now` before `book_closes_at` is not yet.
+ */
+export function raceDecidable(cake: Cake, now: bigint): boolean {
+  const first = cake.subjects[0];
+  let waiting = false;
+  if (first && isPriceSource(first.source) && first.field === 1) {
+    const last = cake.content.opensAt + BigInt(cake.priceGraceSecs);
+    for (let i = 0; i < Math.min(cake.subjectCount, cake.subjects.length); i++) {
+      if (has(marks(cake).stale, bit(i, BASELINE))) return true;
+      if (has(cake.recorded, bit(i, BASELINE))) continue;
+      if (now > last) return true;
+      waiting = true;
+    }
+  }
+  return !waiting && now >= cake.bookClosesAt;
+}
+
+/**
+ * F9 on the Clock (`pot_when.rs` `judge`): a recorded crossing decides; with none, a target not reached is "not by the deadline"
+ * at the deadline, and one reached is a missed window once its record's window is over (the epoch after, a slot the Clock's grace
+ * after the deadline). The slot is the cycle's; without it, only the end of the grace is certain.
+ */
+export function crossingDecidable(cake: Cake, now: bigint, epoch: bigint, slot: bigint | null): boolean {
+  if (has(cake.recorded, bit(0, MEASURE))) return true;
+  const [deadline, byEpoch] = [cake.content.deadlineAt, cake.subjects[0]?.field === 1];
+  const reached = byEpoch ? epoch >= cake.content.epochStart : slot === null ? null : slot >= cake.content.threshold;
+  if (reached === false) return now >= deadline;
+  if (reached === true && byEpoch) return epoch > cake.content.epochStart;
+  return now > deadline + BigInt(cake.counterGraceSecs);
 }
 
 /** The stake pools a Cake reads, each once, in subject order. */

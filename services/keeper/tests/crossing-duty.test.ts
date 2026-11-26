@@ -16,6 +16,7 @@ import { CakeState, Format, PROGRAM_ID, SubjectSource, potCakeAddress, type Cake
 
 import { getCakeRecordInstruction } from "../../../packages/sdk/src/idl/generated/instructions";
 import { cakeCrossingIx } from "../src/cake-ix";
+import { cakeDecidable } from "../src/cake-rules";
 import { createCrossings } from "../src/crossing-duty";
 import { SLOTS_PER_EPOCH } from "../src/clock-rules";
 import { ACTUAL_MS, cluster, deadlineIn, S0, slotAt, T0 } from "./kit/clock-sim";
@@ -24,7 +25,7 @@ import { fakeLanding } from "./kit/fake-landing";
 const POT = address("8hVuTo69CRiKdbbMDTKhymnXXAVi6zqCikLz4EuDZbjo");
 
 /** A pot's Cake on the Clock: slot `n` (field 0) or epoch `n` (field 1), deadline `d`. */
-const when = (o: { field: 0 | 1; n: bigint; d: bigint; infoAt?: bigint }): Cake =>
+const when = (o: { field: 0 | 1; n: bigint; d: bigint; done?: boolean }): Cake =>
   ({
     state: CakeState.Open,
     format: Format.When,
@@ -39,9 +40,9 @@ const when = (o: { field: 0 | 1; n: bigint; d: bigint; infoAt?: bigint }): Cake 
       epochStart: o.field === 1 ? o.n : 0n,
       epochEnd: 0n,
     },
-    infoAt: o.infoAt ?? 0n,
+    infoAt: o.done ? 5n : 0n,
     counterGraceSecs: 300,
-    recorded: 0,
+    recorded: o.done ? 2 : 0, // the crossing is the subject's measure record
   }) as unknown as Cake;
 
 async function harness(measured: number) {
@@ -130,7 +131,7 @@ describe("F9's slot crossing", () => {
     const far = when({ field: 0, n: S0 + 1_000_000n, d: deadlineIn(86_400) });
     expect(await h.crossings.plan(h.view(far), h.landing, h.c.now())).toBe(0);
     expect(await h.crossings.plan(h.view(null), h.landing, h.c.now())).toBe(0);
-    const done = when({ field: 0, n: S0 - 1n, d: deadlineIn(86_400), infoAt: 5n });
+    const done = when({ field: 0, n: S0 - 1n, d: deadlineIn(86_400), done: true });
     expect(await h.crossings.plan(h.view(done), h.landing, h.c.now())).toBe(0);
     await h.c.runUntil(T0 + 3_600_000);
     expect([h.reads(), h.sentAt.length, h.alerts]).toEqual([0, 0, []]);
@@ -162,6 +163,28 @@ describe("F9's slot crossing", () => {
       ),
     ).toBe(0);
     expect(never.alerts).toEqual([]);
+  });
+});
+
+describe("when the Cake is decidable (`pot_when.rs`'s verdict)", () => {
+  const D = 2_000_000n;
+  const slotQ = (done = false) => when({ field: 0, n: 1_000n, d: D, done });
+  const epochQ = when({ field: 1, n: 7n, d: D });
+  test("a recorded crossing decides at once; a target not reached is 'not by the deadline' at the deadline", () => {
+    expect(cakeDecidable(slotQ(true), 5n, 0n, true, 10n)).toBe(true);
+    expect(cakeDecidable(slotQ(), D - 1n, 0n, true, 999n)).toBe(false);
+    expect(cakeDecidable(slotQ(), D, 0n, true, 999n)).toBe(true);
+    expect(cakeDecidable(epochQ, D - 1n, 6n, true, 0n)).toBe(false);
+    expect(cakeDecidable(epochQ, D, 6n, true, 0n)).toBe(true);
+  });
+
+  test("a target reached and never recorded is a missed window once its record's window is over, not before", () => {
+    expect(cakeDecidable(slotQ(), D + 300n, 0n, true, 1_000n)).toBe(false); // the Clock's grace is not over
+    expect(cakeDecidable(slotQ(), D + 301n, 0n, true, 1_000n)).toBe(true);
+    expect(cakeDecidable(epochQ, D - 5n, 7n, true, 0n)).toBe(false); // inside epoch 7
+    expect(cakeDecidable(epochQ, D - 5n, 8n, true, 0n)).toBe(true); // epoch 7 is over, unrecorded
+    expect(cakeDecidable(slotQ(), D + 301n, 0n, true, null)).toBe(true); // without the slot: only the grace's end is certain
+    expect(cakeDecidable(slotQ(), D, 0n, true, null)).toBe(false);
   });
 });
 

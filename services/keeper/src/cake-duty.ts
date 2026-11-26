@@ -132,7 +132,7 @@ export async function cakeDuties(deps: CakeDutyDeps, landing: LandingContext, vi
       const limit = cake.content.deadlineAt + BigInt(QUESTION_CONSTANTS.CAKE_RESOLVE_LIMIT_SECS);
       if (now > limit - BACKSTOP_WARN_SECS)
         alert("cake_backstop_near", cakeAt, { campaign, backstopAt: Number(limit) });
-      if (deps.backstopOnly ? now > limit : cakeDecidable(cake, now, epoch, pot)) {
+      if (deps.backstopOnly ? now > limit : cakeDecidable(cake, now, epoch, pot, view.chain.slot)) {
         await resolve(deps, landing, { campaign, cakeAt, pot }, { nowMs, report, alert });
         continue;
       }

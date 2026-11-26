@@ -11,8 +11,8 @@
  * Version: 0.1.0
  * Sprint:  51 (lane qs: the race)
  *
- * [PROP] The percent target's rounding: `baseline * (10000 +- bps) / 10000`, floor, as the interface writes it; the
- * program's body is read again when lane qp's touch lands (tests/race-rules.test.ts holds the line to it then).
+ * Held to lane qp's `record_touch.rs` and `book.rs` at `bfd1f538`: a percent target compared by cross-multiplication, a
+ * touch at or before the book's earliest minute for another subject (a tie) and strictly before a subject's own.
  */
 import { CakeState, Direction, Format, type Cake } from "@brot/sdk/read";
 
@@ -30,7 +30,11 @@ const has = (mask: number, b: number) => Math.floor(mask / b) % 2 === 1;
 /** The subject's target is a percent in bps (`field` 1) rather than a price (`field` 0). */
 export const isPercent = (cake: Cake, i: number): boolean => cake.subjects[i]?.field === 1;
 
-/** The target as a price: the stored price, or a percent of the baseline once it is recorded (null before). */
+/**
+ * The target as a price, to show and to know it is a price: the stored price, or a percent of the baseline once it is
+ * recorded (null before), the floor of `baseline * (10000 +- bps) / 10000`. The comparison is NOT made against this number:
+ * see `reached`.
+ */
 export function targetPrice(cake: Cake, i: number): bigint | null {
   const stored = cake.content.targets[i];
   if (stored === undefined) return null;
@@ -41,11 +45,20 @@ export function targetPrice(cake: Cake, i: number): bigint | null {
   return (baseline * (up ? 10_000n + stored : 10_000n - stored)) / 10_000n;
 }
 
-/** Whether `price` is at or past the subject's target in its direction (false while the target is not a price yet). */
+/**
+ * Whether `price` is at or past the subject's target in its direction, as the program compares it (`record_touch.rs`'s
+ * `reached`, lane qp's `bfd1f538`): an absolute target by value, a percent target by cross-multiplication,
+ * `price * 10000` against `baseline * (10000 +- bps)`, so an exact fraction of a unit counts. False while the target is not a
+ * price yet (a percent target with no baseline).
+ */
 export function reached(cake: Cake, i: number, price: bigint): boolean {
-  const target = targetPrice(cake, i);
-  if (target === null) return false;
-  return cake.subjects[i]!.direction === Direction.Above ? price >= target : price <= target;
+  const stored = cake.content.targets[i];
+  if (stored === undefined) return false;
+  const above = cake.subjects[i]!.direction === Direction.Above;
+  if (!isPercent(cake, i)) return above ? price >= stored : price <= stored;
+  if (!has(cake.recorded, bit(i, BASELINE))) return false;
+  const line = cake.records[i]!.baseline * (above ? 10_000n + stored : 10_000n - stored);
+  return above ? price * 10_000n >= line : price * 10_000n <= line;
 }
 
 export type Touch = { minute: bigint; price: bigint; exponent: number; slot: bigint };

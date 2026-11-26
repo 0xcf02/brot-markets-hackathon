@@ -35,6 +35,8 @@ export type RaceOver = Partial<{
   infoAt: bigint;
   bookClosesAt: bigint;
   state: CakeState;
+  /** The reserve's stale-baseline mask (bit `2 * subject` a baseline recorded stale). */
+  stale: number;
 }>;
 
 export function race(o: RaceOver = {}): Cake {
@@ -79,7 +81,11 @@ export function race(o: RaceOver = {}): Cake {
     priceGraceSecs: 86_400,
     counterGraceSecs: 300,
     flags: 0,
-    reserved: new Uint8Array(107),
+    reserved: (() => {
+      const bytes = new Uint8Array(107);
+      new DataView(bytes.buffer).setUint32(0, o.stale ?? 0, true);
+      return bytes;
+    })(),
     ownerTag: 3,
     owner: "Pot",
     createdAt: OPEN,
