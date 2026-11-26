@@ -46,6 +46,7 @@
  *              "back": { "amount": "2890000000", "turbo": "0" }, "settled_at": "1800600200", "pot": { "...": "a summary" } }
  */
 import type { PotNames, PotPhase, PotSummary } from "./pot-shapes";
+import type { PotFormatView } from "./pot-shapes-formats";
 
 /** One answer's books. */
 export type PotAnswerBooks = {
@@ -75,6 +76,8 @@ export type PotRecorded = {
 export type PotAnswer = PotSummary & {
   as_of_slot: string;
   chain_time: string | null;
+  /** Sprint 51, additive: what a race, a period, a count or a ranking adds (./pot-shapes-formats.ts); null on the rest. */
+  view?: PotFormatView | null;
   answer_books: PotAnswerBooks[];
   records: { subject: number; baseline: PotRecorded | null; measure: PotRecorded | null }[];
   result: {
