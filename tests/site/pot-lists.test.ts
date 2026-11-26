@@ -78,11 +78,15 @@ describe("a pot on the list surfaces", () => {
       ["None", "0"],
     ]);
     expect(card.link).toBe(`/p/${ADDR}`);
-    // No list links to a dead end: a closed pot's account is gone (the closed page is the next site pass's), and a link never
-    // carries `?opening=` (the page would show a later opening of the same address).
+    // A pot on chain links to its address alone; a closed pot (its account gone) links to the closed page, which names its
+    // opening so a later opening of the same address is never shown in its place (Sprint 51).
     expect(cardOf(PotSummarySchema.parse(summary({ opening: 3 })), 1n).link).toBe(`/p/${ADDR}`);
-    expect(cardOf(PotSummarySchema.parse(summary({ phase: "closed", settle_mode: "Split" })), 1n).link).toBeNull();
-    expect(rowCardOf(PotWalletRowSchema.parse(row({ phase: "closed" })), 1n).link).toBeNull();
+    expect(cardOf(PotSummarySchema.parse(summary({ phase: "closed", settle_mode: "Split" })), 1n).link).toBe(
+      `/p/${ADDR}?opening=1`,
+    );
+    expect(rowCardOf(PotWalletRowSchema.parse(row({ phase: "closed", opening: 4 })), 1n).link).toBe(
+      `/p/${ADDR}?opening=4`,
+    );
     expect(rowCardOf(PotWalletRowSchema.parse(row({ phase: "settling" })), 1n).link).toBe(`/p/${ADDR}`);
     expect(card.kind).toBe("Multiple choice");
   });
@@ -95,6 +99,15 @@ describe("a pot on the list surfaces", () => {
     expect(stateOf(s("in_review"), 0n)).toBe("InReview");
     expect(stateOf(s("contested"), 0n)).toBe("InReview");
     expect(stateOf(s("final"), 0n)).toBe("Final");
+    // A lapsed review (Sprint 51): the phase stays `in_review` until `pot_finalize`, so the chain's time and the route's review
+    // end decide; before the end, with no end named (an older indexer) and while contested, the line is as it was.
+    const review = { review_ends_at: "1795843200" };
+    expect(stateOf(s("in_review", review), 1_795_843_199n)).toBe("InReview");
+    expect(stateOf(s("in_review", review), 1_795_843_200n)).toBe("Final");
+    expect(stateOf(s("in_review", { review_ends_at: null }), 1_795_843_200n)).toBe("InReview");
+    expect(stateOf(s("contested", review), 1_795_843_200n)).toBe("InReview");
+    expect(PotSummarySchema.parse(summary({ review_ends_at: "odd" })).review_ends_at).toBeNull();
+    expect(PotSummarySchema.parse(summary()).review_ends_at).toBeUndefined();
     // "Paid" only for a split whose payments are done; "Settled" (approved by Ronaldo, 2026-11-26) for one answer only or none right.
     expect(stateOf(s("settling", { settle_mode: "Split" }), 0n)).toBe("Paying");
     expect(stateOf(s("closed", { settle_mode: "Split" }), 0n)).toBe("Paid");

@@ -201,6 +201,21 @@ describe("powers table", () => {
       "cakes/pot_stamp": null,
       "cakes/pot_half": null,
       "cakes/pot_outcome": null,
+      // Sprint 51: the four formats' modules, all helpers of `cake_record`, `cake_resolve`, `pot_open`, `pot_join` and `pot_reread`
+      // (no instruction of their own: each handler's row above says who may call it).
+      "cakes/book": null,
+      "cakes/record_touch": null,
+      "cakes/record_new": null,
+      "cakes/pot_race": null,
+      "cakes/pot_when": null,
+      "cakes/pot_new": null,
+      "cakes/pot_count": null,
+      "pots/shape_new": null,
+      "pots/shape_values": null,
+      "pots/opening_new": null,
+      "pots/join_race": null,
+      "pots/reread_race": null,
+      "pots/opening_clock": null,
     };
     // A stub that refuses every call until its lane, which maps it above and names its power in content/powers.md (a
     // new row needs the founders).

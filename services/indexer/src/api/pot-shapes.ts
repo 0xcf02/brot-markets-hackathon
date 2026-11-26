@@ -40,13 +40,22 @@ export type PotPhase = "open" | "in_review" | "contested" | "final" | "settling"
 /** One subject of the question; `key` and `group` are `null` for a subject the kept opening did not verify. */
 export type PotSubjectName = { source: string; field: number; key: string | null; group: number | null };
 
-/** One answer's name: a subject, "none", a range between two bounds (low inclusive, high exclusive) or unknown. */
+/**
+ * One answer's name: a subject, "none", a range between two bounds (low inclusive, high exclusive), since Sprint 51 an
+ * `order` of a ranking's subjects, or unknown.
+ */
 export type PotAnswerName = {
   index: number;
-  kind: "subject" | "none" | "range" | "unknown";
+  kind: "subject" | "none" | "range" | "order" | "unknown";
   subject: number | null;
   low: string | null;
   high: string | null;
+  /**
+   * Sprint 51, additive: a ranking's answer (kind `order`) lists the subjects' indexes in this order, from the highest change
+   * to the lowest (`order_desc` false) or from the lowest to the highest (true); `null` on every other kind. A period's
+   * `low` and `high` are Unix seconds and a count range's are counts (./pot-shapes-formats.ts).
+   */
+  order?: number[] | null;
 };
 
 /** What names a pot's question without a second request. */
@@ -89,6 +98,15 @@ export type PotSummary = {
   wallets: number;
   prize_lamports: string;
   resolved_at: string | null;
+  /**
+   * Sprint 51, additive: when the review window ends, `resolved_at` plus the window the pot copied at its opening (the
+   * program's `review_ends_at`); `null` before the result. A race decided early pays after this moment, before its deadline.
+   * `phase` stays `in_review` after it until the pot is finalized (a lapse leaves no event): a reader compares it with the
+   * chain's time to say "the review has lapsed".
+   */
+  review_ends_at: string | null;
+  /** Fix round, additive: a race's book close (`view.book_closes_at`), on the lists too; `null` for any other pot or an older event. */
+  book_closes_at: string | null;
   closed_at: string | null;
   closed_slot: string | null;
   names: PotNames | null;

@@ -119,6 +119,7 @@ export const EVENTS_QUESTIONS: Record<string, { discriminator: number; layout: L
       ["times", { array: "i64", len: 10 }],
       ["exponents", { array: "i32", len: 10 }],
       ["info_at", "i64"],
+      ["book_closes_at", "i64"],
     ],
   },
   CakeResolved: {

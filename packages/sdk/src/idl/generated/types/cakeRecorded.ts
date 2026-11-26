@@ -46,6 +46,7 @@ export type CakeRecorded = {
   times: Array<bigint>;
   exponents: Array<number>;
   infoAt: bigint;
+  bookClosesAt: bigint;
 };
 
 export type CakeRecordedArgs = {
@@ -60,6 +61,7 @@ export type CakeRecordedArgs = {
   times: Array<number | bigint>;
   exponents: Array<number>;
   infoAt: number | bigint;
+  bookClosesAt: number | bigint;
 };
 
 export function getCakeRecordedEncoder(): FixedSizeEncoder<CakeRecordedArgs> {
@@ -75,6 +77,7 @@ export function getCakeRecordedEncoder(): FixedSizeEncoder<CakeRecordedArgs> {
     ["times", getArrayEncoder(getI64Encoder(), { size: 10 })],
     ["exponents", getArrayEncoder(getI32Encoder(), { size: 10 })],
     ["infoAt", getI64Encoder()],
+    ["bookClosesAt", getI64Encoder()],
   ]);
 }
 
@@ -91,6 +94,7 @@ export function getCakeRecordedDecoder(): FixedSizeDecoder<CakeRecorded> {
     ["times", getArrayDecoder(getI64Decoder(), { size: 10 })],
     ["exponents", getArrayDecoder(getI32Decoder(), { size: 10 })],
     ["infoAt", getI64Decoder()],
+    ["bookClosesAt", getI64Decoder()],
   ]);
 }
 

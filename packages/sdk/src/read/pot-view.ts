@@ -3,7 +3,7 @@
  *          Closed, In review, Final (not paid yet), Paid or Void, computed by one function from what the program recorded in the `Pot` and
  *          the CHAIN's time (the Clock sysvar, `readChainTime`), never the device's clock (A-7), with the same words
  *          and the same contest rules as a campaign's (./view.ts): one review and one contest for the whole question.
- * Version: 0.4.0 (Sprint 50's fix round: a review or a contest nobody acted in is `Final` at its lapse, as the program's
+ * Version: 0.5.0 (Sprint 51: `decidedEarly`, a race whose book closed before the deadline; 0.4.0, Sprint 50's fix round: a review or a contest nobody acted in is `Final` at its lapse, as the program's
  *          `final_since` says, with the backstop counted from there; 0.3.0, Sprint 50: the snapshot's mode, the tally's and
  *          the payments' progress, the backstop's date, `Refunded`;
  *          0.2.0, the fix round: a final pot not yet settled is `Final`, never Paid; the lock is the program's; 0.1.0)
@@ -31,7 +31,7 @@
  * caller passes as `locked` or by the Cake it read (`state` not `Open`, or `infoAt` set: the program's `PotLocked`). A contest at stage 1 is re-read page by page (`pot_reread`); one nobody
  * finishes lapses the pot's own `contest_stage2_secs` after stage 1's deadline, as a campaign's does.
  */
-import { CakeState } from "../idl/generated/types";
+import { CakeState, Format } from "../idl/generated/types";
 import { PotSettleMode } from "../idl/generated/types";
 import { Status, VoidReason } from "./constants";
 import { contestOf, progressOf, type PotClock, type PotProgress } from "./pot-view-parts";
@@ -58,15 +58,51 @@ export type PotPublicView = Omit<PublicView, "closedBecause" | "state"> & {
   lapsed: boolean;
   /** A final pot's void reason (`VoidReason.None` when the result stands), so a page can say what was decided. */
   voidReason: VoidReason;
+  /**
+   * A race whose touch book closed at or before the deadline, so its result was decided early, while its review runs and nobody
+   * has contested it (`earlyLineShown`; Sprint 51, QUESTION-FORMATS-SPEC 1.0.6 section 6.8): the page says "decided early, paying
+   * after the review". `false` for every other question, for a contested or a final one, and for a race read without its book.
+   */
+  decidedEarly: boolean;
 };
+
+/**
+ * What the Cake adds to a pot's state: its state and `info_at` (the lock), and, for a race (Sprint 51), its format, the book's
+ * close (`book_closes_at`) and the deadline, which say whether the book closed before the deadline.
+ */
+export type PotCakeView = {
+  state: CakeState;
+  infoAt: bigint;
+  format?: Format;
+  bookClosesAt?: bigint;
+  deadlineAt?: bigint;
+};
+
+/** Whether a race's book closed at or before the deadline: the question was decided early. */
+export const raceDecidedEarly = (cake: PotCakeView | undefined): boolean =>
+  cake?.format === Format.Race &&
+  cake.bookClosesAt !== undefined &&
+  cake.bookClosesAt !== 0n &&
+  cake.deadlineAt !== undefined &&
+  cake.bookClosesAt <= cake.deadlineAt;
+
+/**
+ * The one rule of the line "Decided early, paying after the review" (the page and the lists both use it): a race decided early
+ * says it only while its review runs and nobody has contested it. A contested result may still be voided (an earlier touch the
+ * book lacked goes to stage 2), and a final one has its own line, so neither promises a payment.
+ */
+export const earlyLineShown = (a: { early: boolean; reviewing: boolean; contested: boolean }): boolean =>
+  a.early && a.reviewing && !a.contested;
 
 /** The public state of `pot` at chain time `chain`. Throws on a status the program never writes. */
 export function potPublicState(
   pot: PotClock,
   chain: ChainTime,
-  opts: { locked?: boolean; cake?: { state: CakeState; infoAt: bigint } } = {},
+  opts: { locked?: boolean; cake?: PotCakeView } = {},
 ): PotPublicView {
+  const early = raceDecidedEarly(opts.cake);
   const base = {
+    decidedEarly: false,
     closedBecause: null,
     final: false,
     finalSince: null,
@@ -120,6 +156,11 @@ export function potPublicState(
       return {
         ...base,
         state: "InReview",
+        decidedEarly: earlyLineShown({
+          early: early && pot.voidReason === VoidReason.None,
+          reviewing: true,
+          contested,
+        }),
         contested,
         reviewEndsAt: pot.reviewEndsAt,
         windowEnded: false,

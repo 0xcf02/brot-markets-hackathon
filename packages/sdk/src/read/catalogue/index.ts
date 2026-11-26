@@ -7,8 +7,8 @@
  *          Later sprints add each D and H row of the new formats as its sprint opens it: Sprint 46 the three of kinds 9
  *          and 10 (50, 51 and 52, ./rows-clock-stake.ts); Sprint 47 the three of kind 19 (53, 54 and 55,
  *          ./rows-cake.ts), 54 not offered on devnet [FD 2026-11-24]; Sprint 48 kind 19's F2, 137 (the same file).
- * Version: 0.1.4 (Sprint 50: rows 63, 68, 71 and 76, the pot's F4 and F5, ./rows-pot.ts; 0.1.3, Sprint 48: row 137; 0.1.2, Sprint 47: rows 53 to 55; 0.1.1, Sprint 46: rows 50 to 52)
- * Sprint:  44 (lane qw); 46; 47; 48; 50
+ * Version: 0.1.5 (Sprint 51: rows 85 to 87, 90, 91, 93, 95, 97 and 98, the pot's F8 to F11, ./rows-pot-more.ts; 0.1.4, Sprint 50: rows 63, 68, 71 and 76, the pot's F4 and F5, ./rows-pot.ts; 0.1.3, Sprint 48: row 137; 0.1.2, Sprint 47: rows 53 to 55; 0.1.1, Sprint 46: rows 50 to 52)
+ * Sprint:  44 (lane qw); 46; 47; 48; 50; 51
  *
  * Nothing here is shown on a page yet: every new kind, format and word stays hidden while its switch is off. Every
  * Portuguese text, every template but the site's own English and every example after the first is a proposal [PROP]
@@ -19,6 +19,7 @@ import { clusterReadsKind } from "../clusters";
 import { BLOCKED_ROWS } from "./rows-blocked";
 import { CAKE_ROWS } from "./rows-cake";
 import { POT_ROWS } from "./rows-pot";
+import { POT_MORE_ROWS } from "./rows-pot-more";
 import { CLOCK_STAKE_ROWS } from "./rows-clock-stake";
 import { MORE_BLOCKED_ROWS } from "./rows-blocked-more";
 import { LEDGER_ROWS } from "./rows-ledger";
@@ -40,6 +41,7 @@ export const CATALOGUE: readonly CatalogueRow[] = [
   ...CLOCK_STAKE_ROWS,
   ...CAKE_ROWS,
   ...POT_ROWS,
+  ...POT_MORE_ROWS,
   ...MAINNET_ROWS,
   ...LEDGER_ROWS,
   ...BLOCKED_ROWS,
@@ -70,18 +72,25 @@ export const rowsOpenOnDevnet = (kindsEnabled: number): CatalogueRow[] =>
       ((kindsEnabled >>> row.kind) & 1) === 1,
   );
 
+/** The program's format of a pot row's census code (F4 and F5 of Sprint 50; F8 to F11 of Sprint 51). */
+const POT_FORMAT_OF: Partial<Record<CatalogueRow["format"], Format>> = {
+  F4: Format.MultipleChoice,
+  F5: Format.Ranges,
+  F8: Format.Race,
+  F9: Format.When,
+  F10: Format.HowMany,
+  F11: Format.Ranking,
+};
+
 /**
- * The pot rows (F4 and F5, Sprint 50) the devnet build opens and the config's `formats_enabled` switches on: a pot names
- * no kind, so `rowsOpenOnDevnet` never lists them, and no format bit is read from `kinds_enabled`.
+ * The pot rows (F4, F5, F8 to F11) the devnet build opens and the config's `formats_enabled` switches on: a pot names no
+ * kind, so `rowsOpenOnDevnet` never lists them, and no format bit is read from `kinds_enabled`.
  */
 export const potRowsOpen = (formatsEnabled: number): CatalogueRow[] =>
-  CATALOGUE.filter(
-    (row) =>
-      row.devnetBuildOpens &&
-      row.kind === null &&
-      ((formatsEnabled >>> (row.format === "F4" ? Format.MultipleChoice : Format.Ranges)) & 1) === 1 &&
-      (row.format === "F4" || row.format === "F5"),
-  );
+  CATALOGUE.filter((row) => {
+    const format = POT_FORMAT_OF[row.format];
+    return row.devnetBuildOpens && row.kind === null && format !== undefined && ((formatsEnabled >>> format) & 1) === 1;
+  });
 
 /** The rows asked on a kind. */
 export const rowsOfKind = (kind: ReaderKind): CatalogueRow[] => CATALOGUE.filter((row) => row.kind === kind);

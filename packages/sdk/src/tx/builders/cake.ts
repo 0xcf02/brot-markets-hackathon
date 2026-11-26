@@ -17,18 +17,18 @@ import { AccountRole, type Address, type Instruction, type TransactionSigner } f
 
 import {
   getCakeCreateInstruction,
-  getCakeRecordInstruction,
   getCakeReleaseInstruction,
   getCakeResolveInstruction,
 } from "../../idl/generated/instructions";
 import { Currency, Direction, Format, SubjectSource } from "../../idl/generated/types";
 import { configAddress } from "../../read/pdas";
 import { cakeAddress, potCakeAddress } from "../../read/pdas-questions";
+import { CAKE_MAX_SUBJECTS } from "./cake-record";
 import { withAccounts } from "./token-tail";
 
+export * from "./cake-record";
+
 const ZERO = "11111111111111111111111111111111" as Address;
-/** A Cake's subjects and the bits a record names (section 4.1: at most 10; the mask is a u16). */
-export const CAKE_MAX_SUBJECTS = 10;
 
 /** One subject as an opener names it: a price by its feed index, a stake pool by its pool. */
 export type CakeSubjectAsk = {
@@ -123,48 +123,6 @@ export async function buildCakeCreate(a: {
   });
   const pools = ask.subjects.flatMap((s) => (s.pool ? [readonly(s.pool)] : []));
   return withAccounts(ix, pools);
-}
-
-/** What `cake_record` records: a subject's baseline (0) or its measure (1); touches, stamps and the Clock come later. */
-export type CakeRecordWhat = "baseline" | "measure";
-
-/** The u16 mask of the subjects named, bit `i` for subject `i`. */
-export function subjectMask(subjects: readonly number[]): number {
-  let mask = 0;
-  for (const i of subjects) {
-    if (!Number.isInteger(i) || i < 0 || i >= CAKE_MAX_SUBJECTS) throw new RangeError("a subject is 0 to 9");
-    mask |= 1 << i;
-  }
-  return mask;
-}
-
-/**
- * `cake_record`: top level only (`CakeNotTopLevel`); the campaign's Cake, the campaign (writable, not written), and one
- * account per subject named, in subject order: K8's proof of a price at its moment, or the stake pool in its epoch.
- */
-export async function buildCakeRecord(a: {
-  /** The kind 19 campaign that holds the Cake, or the pot (with `pot: true`). */
-  owner: Address;
-  /** The owner is a pot: its Cake lies at `["pot_cake", pot]`, a campaign's at `["cake", campaign]`. */
-  pot?: boolean;
-  what: CakeRecordWhat;
-  /** The subjects recorded, each once, in ascending order. */
-  subjects: readonly number[];
-  /** One proof or pool per subject, in the same order. */
-  accounts: readonly Address[];
-}): Promise<Instruction> {
-  const sorted = [...a.subjects].sort((x, y) => x - y);
-  if (sorted.length === 0 || sorted.some((s, i) => s !== a.subjects[i] || s === sorted[i - 1]))
-    throw new RangeError("name each subject once, in ascending order");
-  if (a.accounts.length !== a.subjects.length) throw new RangeError("one proof or pool per subject named");
-  const ix = getCakeRecordInstruction({
-    cake: await (a.pot ? potCakeAddress : cakeAddress)(a.owner),
-    owner: a.owner,
-    what: a.what === "baseline" ? 0 : 1,
-    subjects: subjectMask(a.subjects),
-    at: 0n,
-  });
-  return withAccounts(ix, a.accounts.map(readonly));
 }
 
 /** `cake_resolve`: top level only; a two-answer Cake claims no radius. */

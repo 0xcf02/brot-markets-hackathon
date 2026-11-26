@@ -19,7 +19,22 @@ export const WEEK = 7n * P.DAY;
 export const E8 = 100_000_000n;
 /** This build's one pair: F4 on Pyth prices. The three devnet feeds with fixtures, in ascending feed id order. */
 export const CHOICE = ["BTC", "SOL", "ETH"] as const;
-export const FIXTURE = { BTC: "pyth-btc-usd-devnet", SOL: "pyth-sol-usd-devnet", ETH: "pyth-eth-usd-devnet" } as const;
+/** BTC's capture under another feed's own id: a subject with no capture of its own (every listed feed but BTC, SOL and ETH). */
+const asFeed = (feed: keyof typeof FEEDS) => `pyth-btc-usd-devnet@${FEEDS[feed].id}`;
+export const FIXTURE = {
+  BTC: "pyth-btc-usd-devnet",
+  SOL: "pyth-sol-usd-devnet",
+  ETH: "pyth-eth-usd-devnet",
+  /** A fourth price subject of a race: WBTC/USD (feed id c9d8..., below BTC's in ascending order). */
+  WBTC: asFeed("WBTC"),
+  PYTH: asFeed("PYTH"),
+  USDC: asFeed("USDC"),
+  USDT: asFeed("USDT"),
+  JITOSOL: asFeed("JITOSOL"),
+  BONK: asFeed("BONK"),
+  WIF: asFeed("WIF"),
+  XAU: asFeed("XAU"),
+} as const;
 
 /** A pot question as a test names it: F4 on the three feeds by default. */
 export type PotAsk = {
@@ -40,6 +55,8 @@ export type PotAsk = {
   operators?: Address[];
   /** DBC curves (question 68, F4 on stamps), in ascending address order: one subject each, and a last answer "none". */
   curves?: Address[];
+  /** Sprint 51: each subject's `field` and `direction` (a race's absolute or percent target and its way; F9's slot or epoch). */
+  marks?: { field?: number; direction?: number }[];
 };
 
 const subjectsOf = (a: PotAsk) =>
@@ -52,7 +69,7 @@ const subjectsOf = (a: PotAsk) =>
 
 /** `PotQuestion` (206 bytes) of `a`. */
 export function questionOf(a: PotAsk) {
-  const named = subjectsOf(a);
+  const named = subjectsOf(a).map((s, i) => ({ ...s, ...(a.marks?.[i] ?? {}) }));
   return {
     format: a.format ?? Format.MultipleChoice,
     subject_count: a.subjectCount ?? named.length,
@@ -70,8 +87,10 @@ export function questionOf(a: PotAsk) {
 
 /** The formats of the pot's family by their numbers (the Rust `Format`); `Format` of the Cake kit stops at F4. */
 export const PotFormat = { MultipleChoice: 2, Ranges: 3, Race: 4, When: 5, HowMany: 6, Ranking: 7, Guess: 8 } as const;
-/** The pot formats measured from a baseline: their opening enters the hash (section 4.1). */
+/** The pot formats measured from a baseline: their opening enters the hash (section 4.1); a race on percent targets too. */
 const FROM_BASELINE: number[] = [PotFormat.MultipleChoice, PotFormat.HowMany, PotFormat.Ranking];
+const fromBaseline = (a: PotAsk, format: number) =>
+  FROM_BASELINE.includes(format) || (format === PotFormat.Race && !a.curves && a.marks?.[0]?.field === 1);
 
 /** The compact content's `values` as the canonical content holds them: targets for a race, a guess's three, bounds. */
 function valuesOf(format: number, v: bigint[] = []) {
@@ -102,7 +121,7 @@ export function potHashOf(a: PotAsk, at: bigint): Uint8Array {
   });
   const head = new Uint8Array(16);
   const view = new DataView(head.buffer);
-  view.setBigInt64(0, FROM_BASELINE.includes(format) && !curves ? onGrid(opensAt) : 0n, true);
+  view.setBigInt64(0, fromBaseline(a, format) && !curves ? onGrid(opensAt) : 0n, true);
   view.setBigInt64(8, a.deadlineAt, true);
   const hash = createHash("sha256")
     .update(Uint8Array.of(format, feeds.length, a.answerCount ?? feeds.length + (curves ? 1 : 0)))
@@ -112,11 +131,26 @@ export function potHashOf(a: PotAsk, at: bigint): Uint8Array {
     const feed = feeds[i];
     const stored =
       curves && feed
-        ? encode(CAKE_SUBJECT, { source: Source.DbcGraduation, account: feed as never, feed_id: new Uint8Array(32) })
+        ? encode(CAKE_SUBJECT, {
+            source: Source.DbcGraduation,
+            account: feed as never,
+            feed_id: new Uint8Array(32),
+            ...(a.marks?.[i] ?? {}),
+          })
         : a.clock && feed
-          ? encode(CAKE_SUBJECT, { source: Source.Clock, account: ZERO, feed_id: new Uint8Array(32) })
+          ? encode(CAKE_SUBJECT, {
+              source: Source.Clock,
+              account: ZERO,
+              feed_id: new Uint8Array(32),
+              ...(a.marks?.[i] ?? {}),
+            })
           : feed
-            ? encode(CAKE_SUBJECT, { source: Source.PythPrice, account: ZERO, feed_id: feedBytes(FEEDS[feed].id) })
+            ? encode(CAKE_SUBJECT, {
+                source: Source.PythPrice,
+                account: ZERO,
+                feed_id: feedBytes(FEEDS[feed].id),
+                ...(a.marks?.[i] ?? {}),
+              })
             : new Uint8Array(68);
     hash.update(stored);
   }

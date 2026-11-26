@@ -5,8 +5,8 @@
  *          (services/keeper/src/cake-ix.ts) live on `sprint-47-qs`, which this branch does not hold, so this test holds
  *          the SDK's to the client both are built on; the keeper switches to the SDK's builders in a later pass. Needs
  *          no binary.
- * Version: 0.1.0
- * Sprint:  47 (lane qw)
+ * Version: 0.2.0 (Sprint 51: a curve's stamp, `what` 2, against the Codama client and the kit's raw builder)
+ * Sprint:  47 (lane qw); 51 (lane qw)
  */
 import { describe, expect, test } from "bun:test";
 import { AccountRole, generateKeyPairSigner, type Instruction } from "@solana/kit";
@@ -16,6 +16,7 @@ import * as T from "@brot/sdk/tx";
 
 import * as C from "../../packages/sdk/src/idl/generated";
 import * as P from "../brot/program";
+import { cakeRecordIx as kitRecordIx } from "../brot/questions-cake-flow";
 
 const shape = (ix: Instruction) => ({
   program: ix.programAddress,
@@ -103,5 +104,31 @@ describe("the Cake's builders against the Codama client", () => {
       ],
     ];
     for (const [sdk, codama] of pairs) expect(shape(sdk)).toEqual(shape(codama));
+  });
+
+  test("a curve's stamp: `what` 2, one VirtualPool per subject, the Codama client's and the kit's bytes", async () => {
+    const [a, b, c] = [await generateKeyPairSigner(), await generateKeyPairSigner(), await generateKeyPairSigner()];
+    const campaign = await P.campaignPda(5_101n);
+    const cake = await P.cakePda(campaign);
+    const curves = [a.address, b.address, c.address];
+    const sdk = await T.buildCakeRecord({ owner: campaign, what: "stamp", subjects: [1, 3, 4], accounts: curves });
+    const codama = C.getCakeRecordInstruction({ cake, owner: campaign, what: 2, subjects: 0b11010, at: 0n });
+    expect(shape(sdk)).toEqual(shape({ ...codama, accounts: [...codama.accounts, ...curves.map(ro)] }));
+    expect(sdk.data?.[1]).toBe(2);
+    expect(T.CAKE_RECORD_WHAT).toEqual({ baseline: 0, measure: 1, stamp: 2, touch: 3, crossing: 4 });
+    // The kit's own raw builder (hand-written layout) writes the same bytes and names the same accounts.
+    const kit = kitRecordIx(cake, campaign, 2, 0b11010, curves);
+    expect(Array.from(kit.data ?? [])).toEqual(Array.from(sdk.data ?? []));
+    expect((kit.accounts ?? []).map((m) => m.address)).toEqual((sdk.accounts ?? []).map((m) => m.address));
+    // A pot's stamp says the same bytes on the pot's own Cake.
+    const pot = await T.buildCakeRecord({
+      owner: campaign,
+      pot: true,
+      what: "stamp",
+      subjects: [1, 3, 4],
+      accounts: curves,
+    });
+    expect(Array.from(pot.data ?? [])).toEqual(Array.from(sdk.data ?? []));
+    expect(pot.accounts?.[0]?.address).not.toBe(cake);
   });
 });

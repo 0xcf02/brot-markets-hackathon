@@ -1,0 +1,159 @@
+/**
+ * Purpose: the three house demonstrations of Sprint 51 on Meteora DBC curves, through the binary in LiteSVM on the real DBC pool
+ *          bytes captured from mainnet (QUESTION-FORMATS-SPEC 1.0.5 sections 3.2, 3.4, 6.8 to 6.10 and 7.9): question 87
+ *          "which of two curves graduates first" (F8: the race's book applies to stamps), 91 "on which day a curve graduates"
+ *          (F9) and 95 "how many of ten graduate within a day" (F10), each taken to its close to the last unit in SOL and in
+ *          USDC. A stamp is the curve's own `finish_curve_timestamp`. Needs the SBF build. Filter:
+ *          `bun test tests/ -t "new stamps"`.
+ * Version: 0.1.0
+ * Sprint:  51 (a race, when, how many and a ranking)
+ */
+import { describe, expect, test } from "bun:test";
+import { generateKeyPairSigner, type Address } from "@solana/kit";
+
+import * as P from "./program";
+import { cakeRecordIx, cakeResolveIx } from "./questions-cake-flow";
+import { readCake } from "./questions-cake-read";
+import { book, closeOut } from "./questions-new-kit";
+import { joinPot } from "./questions-pot-flow";
+import { addressBytes, ask, openPot, PotFormat, potWorld, readPot, ZERO } from "./questions-pot-kit";
+import { setFixture } from "./readers";
+import { expectError, expectOk, fundedWallet, now, send, setTime } from "./setup";
+import { USD, usdcBaker } from "./usdc-support";
+
+import { baker, curves, DAY, FORMATS, graduate, opened } from "./questions-new-stamps-kit";
+
+describe("new stamps: question 87, a race of two curves", () => {
+  test("opens only as the house's demonstration, with two curves and a last answer", async () => {
+    const o = await opened("race");
+    expectOk(o.at.sent);
+    expect([readPot(o.w, o.at.pot).answer_count, book(o.w, o.at).closes - o.deadline]).toEqual([3, 3_600n]);
+    const w = await potWorld({ formats: FORMATS });
+    const list = await curves(w, 2);
+    const a = ask(w, { curves: list, format: PotFormat.Race, answerCount: 3, marks: [{ field: 0 }, { field: 0 }] });
+    expectError((await openPot(w, a, "paid", { extra: list })).sent, "SourceNotPublic");
+    expectError((await openPot(w, a, "house", { extra: list })).sent, "CakeContentInvalid");
+  });
+
+  test("the earliest stamp wins and closes the book one review window later; a later stamp is refused, an earlier one is taken", async () => {
+    const o = await opened("race");
+    const t = o.t + 3_600n;
+    setTime(o.w.client, t + 100n);
+    expectOk(await graduate(o, 1, t));
+    const first = book(o.w, o.at);
+    expect([first.info, first.closes]).toEqual([t, t + 100n + BigInt(first.hold)]);
+    // The other curve graduated earlier than the first recorded: its stamp is taken while the book is open.
+    expectOk(await graduate(o, 0, t - 60n));
+    expect(book(o.w, o.at).closes).toBe(first.closes);
+    expect(book(o.w, o.at).info).toBe(t - 60n);
+    expectError(await send(o.w, [cakeResolveIx(o.at.cake, o.at.pot)]), "NotResolvableYet");
+    setTime(o.w.client, first.closes);
+    expectOk(await send(o.w, [cakeResolveIx(o.at.cake, o.at.pot)]));
+    expect(readCake(o.w, o.at.cake).winners).toBe(0b001);
+  });
+
+  test("a later stamp than the earliest is refused, the same second ties, and after the book's close nothing is taken", async () => {
+    const o = await opened("race");
+    const t = o.t + 3_600n;
+    setTime(o.w.client, t + 100n);
+    expectOk(await graduate(o, 0, t));
+    expectError(await graduate(o, 1, t + 1n), "TouchNotEarlier");
+    expectOk(await graduate(o, 1, t));
+    setTime(o.w.client, book(o.w, o.at).closes);
+    expectOk(await send(o.w, [cakeResolveIx(o.at.cake, o.at.pot)]));
+    expect(readCake(o.w, o.at.cake).winners).toBe(0b011);
+    const late = await opened("race");
+    setTime(late.w.client, late.t + 200n);
+    expectOk(await graduate(late, 0, late.t + 100n));
+    setTime(late.w.client, book(late.w, late.at).closes);
+    expectError(await graduate(late, 1, late.t + 90n), "RecordOutOfWindow");
+  });
+
+  test("none graduating by the deadline is the last answer, decided an hour after it", async () => {
+    const o = await opened("race");
+    setTime(o.w.client, o.deadline + 3_600n);
+    expectOk(await send(o.w, [cakeResolveIx(o.at.cake, o.at.pot)]));
+    expect(readCake(o.w, o.at.cake).winners).toBe(0b100);
+  });
+
+  for (const usdc of [false, true]) {
+    test(`${usdc ? "USDC" : "SOL"}: opens, takes joins, records, resolves, is reviewed, tallied, settled and closed to the last unit`, async () => {
+      const o = await opened("race", { usdc });
+      const unit = usdc ? 10n * USD : P.SOL;
+      const bakers = [await baker(o.w, usdc), await baker(o.w, usdc), await baker(o.w, usdc)];
+      for (const [i, b] of bakers.entries()) expectOk(await joinPot(o.w, b, o.at, i, BigInt(i + 1) * unit));
+      setTime(o.w.client, o.t + 700n);
+      expectOk(await graduate(o, 1, o.t + 600n));
+      setTime(o.w.client, book(o.w, o.at).closes);
+      expectOk(await send(o.w, [cakeResolveIx(o.at.cake, o.at.pot)]));
+      expect(readCake(o.w, o.at.cake).winners).toBe(0b010);
+      await closeOut(o.w, o.at, bakers, usdc);
+    });
+  }
+});
+
+describe("new stamps: question 91, the day a curve graduates", () => {
+  test("the period of the stamp wins; no stamp by the deadline and its grace is the last answer", async () => {
+    const o = await opened("when");
+    setTime(o.w.client, o.t + 3n * DAY);
+    expectOk(await graduate(o, 0, o.t + 3n * DAY));
+    expectOk(await send(o.w, [cakeResolveIx(o.at.cake, o.at.pot)]));
+    expect(readCake(o.w, o.at.cake).winners).toBe(0b0010);
+    const none = await opened("when");
+    setTime(none.w.client, none.deadline + 86_400n + 1n);
+    expectOk(await send(none.w, [cakeResolveIx(none.at.cake, none.at.pot)]));
+    expect(readCake(none.w, none.at.cake).winners).toBe(0b1000);
+  });
+
+  for (const usdc of [false, true]) {
+    test(`${usdc ? "USDC" : "SOL"}: opens, takes joins, records, resolves, is reviewed, tallied, settled and closed to the last unit`, async () => {
+      const o = await opened("when", { usdc });
+      const unit = usdc ? 10n * USD : P.SOL;
+      const bakers = [await baker(o.w, usdc), await baker(o.w, usdc)];
+      for (const [i, b] of bakers.entries()) expectOk(await joinPot(o.w, b, o.at, i, BigInt(i + 1) * unit));
+      setTime(o.w.client, o.t + DAY + 600n);
+      expectOk(await graduate(o, 0, o.t + DAY));
+      expectOk(await send(o.w, [cakeResolveIx(o.at.cake, o.at.pot)]));
+      expect(readCake(o.w, o.at.cake).winners).toBe(0b0001);
+      await closeOut(o.w, o.at, bakers, usdc);
+    });
+  }
+});
+
+describe("new stamps: question 95, how many curves graduate", () => {
+  test("the count of stamps recorded falls in its range, decided once every curve is recorded or the grace has passed", async () => {
+    const o = await opened("count");
+    setTime(o.w.client, o.t + 3_600n);
+    expectOk(await graduate(o, 0, o.t + 600n));
+    expectOk(await graduate(o, 2, o.t + 700n));
+    expectError(await send(o.w, [cakeResolveIx(o.at.cake, o.at.pot)]), "NotResolvableYet");
+    setTime(o.w.client, o.deadline + 86_400n + 1n);
+    expectOk(await send(o.w, [cakeResolveIx(o.at.cake, o.at.pot)]));
+    // Two of four: edges {1, 3} put a count of two in the second range.
+    expect(readCake(o.w, o.at.cake).winners).toBe(0b010);
+  });
+
+  test("ten curves open, and every curve recorded decides without waiting for the grace", async () => {
+    const o = await opened("count", { n: 10, edges: [1n, 4n, 8n] });
+    expectOk(o.at.sent);
+    setTime(o.w.client, o.t + 3_600n);
+    for (let i = 0; i < 10; i++) expectOk(await graduate(o, i, o.t + 600n + BigInt(i)));
+    expectOk(await send(o.w, [cakeResolveIx(o.at.cake, o.at.pot)]));
+    expect(readCake(o.w, o.at.cake).winners).toBe(0b1000);
+  });
+
+  for (const usdc of [false, true]) {
+    test(`${usdc ? "USDC" : "SOL"}: opens, takes joins, records, resolves, is reviewed, tallied, settled and closed to the last unit`, async () => {
+      const o = await opened("count", { usdc });
+      const unit = usdc ? 10n * USD : P.SOL;
+      const bakers = [await baker(o.w, usdc), await baker(o.w, usdc), await baker(o.w, usdc)];
+      for (const [i, b] of bakers.entries()) expectOk(await joinPot(o.w, b, o.at, i, BigInt(i + 1) * unit));
+      setTime(o.w.client, o.t + 3_600n);
+      expectOk(await graduate(o, 1, o.t + 600n));
+      setTime(o.w.client, o.deadline + 86_400n + 1n);
+      expectOk(await send(o.w, [cakeResolveIx(o.at.cake, o.at.pot)]));
+      expect(readCake(o.w, o.at.cake).winners).toBe(0b010);
+      await closeOut(o.w, o.at, bakers, usdc);
+    });
+  }
+});

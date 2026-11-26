@@ -17,19 +17,31 @@
  */
 import { AccountRole, getAddressEncoder, type Address } from "@solana/kit";
 
-import type { Pot } from "../idl/generated/accounts";
+import type { Cake, Pot } from "../idl/generated/accounts";
 import type { Cluster } from "../read/clusters";
 import { feedsOf } from "../read/feeds";
 import { BrotMarketsInstruction as B } from "../idl/generated/programs";
 import { Format, Origin, SubjectSource } from "../idl/generated/types";
 import { Currency, PYTH_PUSH_ORACLE_ID, PYTH_SHARD, SEEDS, SPL_TOKEN_PROGRAM_ID } from "../read/constants";
 import { ATA_PROGRAM_ID } from "../read/constants-v1";
+import { leadingAccounts, raceJoinLead, raceOpeningAccounts } from "./summary-pot-race";
 import { POT_SETTLE, settleExtras } from "./summary-pot-settle";
-import { findPdaSync, tailShapeProblem } from "./summary-vault";
+import { findPdaSync } from "./summary-vault";
+import { askedSubjects, TAIL, tailLength, tailProblem } from "./summary-pot-tail";
+
+export { askedSubjects };
 
 type Meta = { address: Address; role: AccountRole };
 type Slots = Record<string, { address: string }>;
-export type PotCtx = { pots?: ReadonlyMap<string, Pot>; cluster?: Cluster };
+export type PotCtx = {
+  pots?: ReadonlyMap<string, Pot>;
+  cluster?: Cluster;
+  /**
+   * Sprint 51: the pot's Cake the screen read, by the Cake's seat: a join of a race on Pyth prices passes each subject's sponsored
+   * price account before its tail, derived here from the Cake's own feeds (`raceJoinLead`), never supplied by the caller.
+   */
+  cakes?: ReadonlyMap<string, Cake>;
+};
 
 export const POT_OPENINGS: readonly B[] = [B.PotOpen, B.HousePotOpen];
 export const POT_JOINS: readonly B[] = [B.PotJoin, B.PotVoucherJoin];
@@ -55,56 +67,7 @@ export const POT_INSTRUCTIONS: readonly B[] = [
  */
 export const POT_REREAD_PROOFS_MAX = 20;
 const TAKES = "it carries accounts the instruction does not take";
-const utf8 = (text: string) => Uint8Array.from(text, (c) => c.charCodeAt(0));
-const key = (at: string) => getAddressEncoder().encode(at as Address) as Uint8Array;
 const readOnly = (metas: readonly Meta[]) => metas.every((m) => m.role === AccountRole.READONLY);
-
-/**
- * The token tail's length, by instruction: the program, the mint, the pot's token vault, then the move's own. An opening
- * takes the payer's account only when it is paid (`opening.rs`: `tail_len = if origin == Paid { 4 } else { 3 }`).
- */
-const TAIL: Partial<Record<B, number>> = {
-  [B.PotOpen]: 4,
-  [B.HousePotOpen]: 3,
-  [B.PotJoin]: 4,
-  [B.PotVoucherJoin]: 5,
-  [B.PotAddPrize]: 4,
-};
-const tailLength = (type: B, d: Record<string, any>) =>
-  type === B.PotOpen && d.origin !== Origin.Paid ? 3 : TAIL[type]!;
-/** The signer whose own USDC account pays a move, by the slot that names it. */
-const PAYER: Partial<Record<B, string>> = {
-  [B.PotOpen]: "creator",
-  [B.PotJoin]: "baker",
-  [B.PotVoucherJoin]: "baker",
-  [B.PotAddPrize]: "sponsor",
-};
-
-/** The subjects an opening names (`asked.subject_count` of the ten). */
-export const askedSubjects = (
-  d: Record<string, any>,
-): { source: number; field: number; group: number; direction: number; feedIndex: number }[] =>
-  d.asked.subjects.slice(0, Math.min(d.asked.subjectCount, 10));
-
-/** Why a pot move's token tail is not the pot's own, or `null`: its shape, the pot's token vault, the payer's account. */
-function tailProblem(type: B, a: Slots, tail: readonly Meta[], length: number): string | null {
-  const shape = tailShapeProblem(tail, length);
-  if (shape) return shape;
-  const vault = findPdaSync([utf8(SEEDS.vaultToken), key(a.pot.address)]);
-  if (vault === null || tail[2]!.address !== vault)
-    return `the token tail's third account is not the pot's token vault (${vault ?? "none derivable"})`;
-  // The payer's own account is held on every USDC move that has one; only a credit or a house opening (tail of three) has none.
-  const owner = PAYER[type] && !(type === B.PotOpen && length === 3) ? a[PAYER[type]!]?.address : undefined;
-  if (!owner) return null;
-  const ata = findPdaSync([key(owner), key(SPL_TOKEN_PROGRAM_ID), key(tail[1]!.address)], ATA_PROGRAM_ID);
-  if (tail[3]!.address !== ata) return `the token tail's fourth account is not ${owner}'s own USDC account (${ata})`;
-  // A voucher join's fifth account is the voucher's own held token account, which the program closes (Sprint 50, I-5).
-  if (type !== B.PotVoucherJoin) return null;
-  const held = findPdaSync([utf8(SEEDS.vaultToken), key(a.voucher.address)]);
-  return held !== null && tail[4]!.address === held
-    ? null
-    : `the token tail's fifth account is not the voucher's own token account (${held ?? "none derivable"})`;
-}
 
 /**
  * The live price account an opening of F5 on a price passes first after its listed accounts: the feed's own sponsored
@@ -143,6 +106,16 @@ function openingExtras(
       return "a question on DBC curves names each curve once";
     return openingTail(type, d, a, extra.slice(asked.length), " after the curves");
   }
+  // A race on absolute targets passes each subject's own sponsored price account (Sprint 51), read-only, in subject order.
+  const race = raceOpeningAccounts(d, asked, cluster);
+  if (race !== undefined) {
+    const got = leadingAccounts(
+      extra,
+      race,
+      `a race on absolute targets takes each subject's own price account (${race.length}), read-only, in subject order, first after the listed accounts`,
+    );
+    return "problem" in got ? got.problem : openingTail(type, d, a, got.rest, " after the price accounts");
+  }
   const live = liveAccountOf(d, cluster);
   if (live !== undefined) {
     const [first, ...rest] = extra;
@@ -163,7 +136,17 @@ function openingTail(type: B, d: Record<string, any>, a: Slots, extra: readonly 
 }
 
 /** A join's or a prize's accounts after its own: `lead` read-only accounts at most, then the tail of a USDC pot. */
-function moveExtras(type: B, a: Slots, extra: readonly Meta[], ctx: PotCtx): string | null {
+function moveExtras(type: B, a: Slots, all: readonly Meta[], ctx: PotCtx): string | null {
+  // A join of a race on Pyth prices passes the race's sponsored price accounts first (`join_race::split`): the screen that read
+  // the pot's Cake names them (`ctx.cakes`, derived from its feeds), the bytes cannot; an account of them not derived there is not trusted.
+  const lead = POT_JOINS.includes(type) ? raceJoinLead(ctx.cakes?.get(a.cake.address)) : [];
+  const got = leadingAccounts(
+    all,
+    lead,
+    `a join of a race takes each subject's own price account (${lead.length}), read-only, in subject order, before its token tail`,
+  );
+  if ("problem" in got) return got.problem;
+  const extra = got.rest;
   const read = ctx.pots?.get(a.pot.address);
   if (read === undefined)
     return extra.length > 0 ? `${TAKES}: a token tail is trusted only on a pot the screen read as USDC` : null;

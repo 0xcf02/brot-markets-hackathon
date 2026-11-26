@@ -133,6 +133,8 @@ export async function settleAll(
     tally?: "before" | "after" | "never";
     stopBeforeClose?: boolean;
     cancelled?: boolean;
+    /** The question was finalized (and every join tallied) before: skip both. */
+    finalized?: boolean;
   },
 ) {
   const log: Run[] = [];
@@ -148,9 +150,11 @@ export async function settleAll(
   };
   const when = o.tally ?? "before";
   if (!o.cancelled) {
-    if (when === "before") await tally();
-    await stepBooks(w, at, "pot_finalize", await potFinalizeIx(at), log);
-    if (when === "after") await tally();
+    if (!o.finalized) {
+      if (when === "before") await tally();
+      await stepBooks(w, at, "pot_finalize", await potFinalizeIx(at), log);
+      if (when === "after") await tally();
+    }
     for (const e of entries) {
       await stepBooks(w, at, "pot_settle_entry", await settleEntryIx(w, at, e.baker, e.answer), log);
     }

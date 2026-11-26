@@ -9,10 +9,12 @@
  * Version: 0.2.0 (the fix round: `stale` and `exponent_changed` are null when the indexer cannot tell; 0.1.0)
  * Sprint:  50 (lane qs: the pot)
  */
-import { CakeState, SubjectSource, VoidReason } from "@brot/sdk/read";
+import { CakeState, SubjectSource, VoidReason, type PotAsk } from "@brot/sdk/read";
 
 import type { PotAnswerBooks, PotRecorded } from "./api/pot-shapes-detail";
+import type { PotFormatView } from "./api/pot-shapes-formats";
 import type { Facts } from "./pot-fold";
+import { formatView } from "./pot-view";
 
 const ZERO = "11111111111111111111111111111111";
 const STALE_AFTER = 60n;
@@ -21,6 +23,8 @@ const WHAT = ["baseline", "measure"] as const;
 export type Detail = {
   answer_books: PotAnswerBooks[];
   records: { subject: number; baseline: PotRecorded | null; measure: PotRecorded | null }[];
+  /** Sprint 51: what a race, a period, a count or a ranking adds (pot-view.ts); null on every other format. */
+  view: PotFormatView | null;
   result: unknown;
   snapshot: unknown;
   settled: unknown;
@@ -59,7 +63,7 @@ function recordsOf(f: Facts, sources: readonly (SubjectSource | undefined)[]): D
 }
 
 /** The pot's detail. */
-export function detailOf(f: Facts, sources: readonly (SubjectSource | undefined)[]): Detail {
+export function detailOf(f: Facts, sources: readonly (SubjectSource | undefined)[], ask: PotAsk | null = null): Detail {
   const resolved = f.resolved?.data;
   // A pot the team or the admin voided, or a backstop refunded, after its Cake named a winner names none: the result
   // says the pot's final state and its reason, never the Cake's earlier reading (the fix round, RT-6).
@@ -76,6 +80,7 @@ export function detailOf(f: Facts, sources: readonly (SubjectSource | undefined)
       ...{ weighted: text(a.weighted), wallets: a.wallets.size, joins: a.joins },
     })),
     records: recordsOf(f, sources),
+    view: formatView(f, ask),
     result: resolved
       ? {
           state: reason !== null ? "Void" : (CakeState[resolved.state] ?? "unknown"),

@@ -6,11 +6,13 @@
  *          proof, a changed exponent: `state/cake/access.rs`), and whether `cake_resolve` would decide now
  *          (`instructions/cakes/outcome.rs`'s `judge`, without its money: the backstop, a mark, a lapsed record, or
  *          every record made). The keeper's duties (cake-duty.ts) act only on what these say.
- * Version: 0.3.0 (Sprint 50's fix round: a curve's stamp, question 68; 0.2.0, Sprint 50, pass 2: a level price has no baseline and the Clock is recorded in its epochs; 0.1.1: a
+ *          Since Sprint 51, a race's records (a baseline for a percent target, no measure) and its book, and F9's Clock
+ *          crossing (race-rules.ts, crossing-rules.ts) shape what is missing and when the Cake is decidable.
+ * Version: 0.4.0 (Sprint 51: a race, F9; 0.3.0, Sprint 50's fix round: a curve's stamp, question 68; 0.2.0, Sprint 50, pass 2: a level price has no baseline and the Clock is recorded in its epochs; 0.1.1: a
  *          source the keeper does not record is never due)
- * Sprint:  47 (lane qs: the Cake and kind 19); 50
+ * Sprint:  47 (lane qs: the Cake and kind 19); 50; 51
  */
-import { CakeState, DEVNET_FEEDS, Format, QUESTION_CONSTANTS, SubjectSource, type Cake } from "@brot/sdk/read";
+import { CakeState, Format, QUESTION_CONSTANTS, SubjectSource, type Cake } from "@brot/sdk/read";
 
 /** A record's kind, as `cake_record`'s `what`: the baseline (0) or the measure (1). */
 export type What = 0 | 1;
@@ -58,6 +60,11 @@ export function marks(cake: Pick<Cake, "reserved">): { stale: number; exponentCh
 
 const has = (mask: number, b: number) => Math.floor(mask / b) % 2 === 1;
 
+/** In a pot: a race's price has no measure, a baseline only for a percent target; F9's Clock subject is one crossing record. */
+const notARecord = (cake: Cake, s: Cake["subjects"][number], what: What): boolean =>
+  (cake.format === Format.Race && isPriceSource(s.source) && (what === MEASURE || s.field !== 1)) ||
+  (cake.format === Format.When && isClockSource(s.source));
+
 /** Every record the Cake still lacks, in subject order, each baseline before its measure. */
 export function missingRecords(cake: Cake, now: bigint, epoch: bigint, pot = false): Missing[] {
   const out: Missing[] = [];
@@ -66,6 +73,7 @@ export function missingRecords(cake: Cake, now: bigint, epoch: bigint, pot = fal
     const subject = cake.subjects[i]!;
     for (const what of [BASELINE, MEASURE] as const) {
       if (has(cake.recorded, bit(i, what))) continue;
+      if (pot && notARecord(cake, subject, what)) continue;
       // F5 on a price is a level: no baseline is recorded (the program refuses one), only the measure at the deadline.
       const level = isPriceSource(subject.source) && cake.format === Format.Ranges;
       // A stamp is a pot's: a kind 19 Cake's `cake_record` what 2 is `InstructionNotBuilt`, so a curve there stays never due.
@@ -116,13 +124,55 @@ export function missingRecords(cake: Cake, now: bigint, epoch: bigint, pot = fal
  * Whether `cake_resolve` would decide now (`judge` is not `NotYet`): the 30-day backstop, a stale or changed-exponent
  * mark, a missing record whose window has passed, or every record made. A Cake that is not `Open` is decided already.
  */
-export function cakeDecidable(cake: Cake, now: bigint, epoch: bigint, pot = false): boolean {
+export function cakeDecidable(
+  cake: Cake,
+  now: bigint,
+  epoch: bigint,
+  pot = false,
+  slot: bigint | null = null,
+): boolean {
   if (cake.state !== CakeState.Open) return false;
   if (now > cake.content.deadlineAt + BigInt(QUESTION_CONSTANTS.CAKE_RESOLVE_LIMIT_SECS)) return true;
+  // Sprint 51, held to lane qp's `pot_race.rs` and `pot_when.rs` (`bfd1f538`): a race and F9 on the Clock have verdicts of their own.
+  if (pot && cake.format === Format.Race) return raceDecidable(cake, now);
+  if (pot && cake.format === Format.When && isClockSource(cake.subjects[0]?.source ?? -1))
+    return crossingDecidable(cake, now, epoch, slot);
   const m = marks(cake);
   if (m.stale !== 0 || m.exponentChanged !== 0) return true;
   const missing = missingRecords(cake, now, epoch, pot);
   return missing.length === 0 || missing.some((r) => r.window === "lapsed");
+}
+
+/**
+ * A race's verdict (`pot_race.rs` `judge`): a stale percent baseline voids at once, a missing one after its grace and waits
+ * inside it; then the book: before `book_closes_at` it is not yet.
+ */
+export function raceDecidable(cake: Cake, now: bigint): boolean {
+  const first = cake.subjects[0];
+  let waiting = false;
+  if (first && isPriceSource(first.source) && first.field === 1) {
+    const last = cake.content.opensAt + BigInt(cake.priceGraceSecs);
+    for (let i = 0; i < Math.min(cake.subjectCount, cake.subjects.length); i++) {
+      if (has(marks(cake).stale, bit(i, BASELINE))) return true;
+      if (has(cake.recorded, bit(i, BASELINE))) continue;
+      if (now > last) return true;
+      waiting = true;
+    }
+  }
+  return !waiting && now >= cake.bookClosesAt;
+}
+
+/**
+ * F9 on the Clock (`pot_when.rs` `judge`): a recorded crossing decides; none, a target not reached is "not by the deadline" at it,
+ * one reached a missed window once its record's window is over (the epoch, or the Clock's grace). Without the slot, the grace.
+ */
+export function crossingDecidable(cake: Cake, now: bigint, epoch: bigint, slot: bigint | null): boolean {
+  if (has(cake.recorded, bit(0, MEASURE))) return true;
+  const [deadline, byEpoch] = [cake.content.deadlineAt, cake.subjects[0]?.field === 1];
+  const reached = byEpoch ? epoch >= cake.content.epochStart : slot === null ? null : slot >= cake.content.threshold;
+  if (reached === false) return now >= deadline;
+  if (reached === true && byEpoch) return epoch > cake.content.epochStart;
+  return now > deadline + BigInt(cake.counterGraceSecs);
 }
 
 /** The stake pools a Cake reads, each once, in subject order. */
@@ -145,18 +195,4 @@ export function poolEpochs(cake: Cake): { from: bigint; to: bigint } | null {
   return { from: e0 > 0n ? e0 - 1n : 0n, to: cake.content.epochEnd };
 }
 
-/** A house demonstration's Cake (section 7.9): no Crumbs, no ranking, no My wins. */
-export const isHouseDemo = (cake: Pick<Cake, "flags">) => (cake.flags & QUESTION_CONSTANTS.CAKE_FLAG_HOUSE_DEMO) !== 0;
-
-/** Hex of a feed id, lower case, no prefix (Hermes' and the SDK's form). */
-export const feedHex = (feedId: ArrayLike<number>) =>
-  Array.from(feedId, (b) => b.toString(16).padStart(2, "0")).join("");
-
-/**
- * The devnet build's recordable price feeds (`feeds/index.rs`'s `RECORDABLE`, lane qp's fix round at `27c3e70f`): the
- * devnet list's indexes 0, 1, 2, 3, 4, 5, 9, 12 and 17 (BTC, ETH, PYTH, SOL, USDC, USDT, WBTC, JITOSOL, XAU), the
- * feeds Brot's key fetches from Pyth's service. The keeper names no other.
- */
-export const RECORDABLE_DEVNET_INDEXES = [0, 1, 2, 3, 4, 5, 9, 12, 17] as const;
-export const recordableDevnetFeeds = (): ReadonlySet<string> =>
-  new Set(RECORDABLE_DEVNET_INDEXES.map((i) => DEVNET_FEEDS[i]![0].replace(/^0x/, "").toLowerCase()));
+export { feedHex, isHouseDemo, RECORDABLE_DEVNET_INDEXES, recordableDevnetFeeds } from "./cake-feeds";

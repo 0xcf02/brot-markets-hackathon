@@ -89,3 +89,17 @@ export * from "./pot-answers";
 export * from "./validate/pot-open";
 export * from "./validate/pot-join";
 export { checkPotFields, checkPotShape, potPairLimits, POT_MIN_ANSWERS } from "./validate/pot-shape";
+// Sprint 51: a race, when, how many and a ranking (their shape, their births, their results).
+export { isNewPotFormat, newPairLimits, newAnswersFor } from "./validate/pot-shape-new";
+export { isAbsoluteRace, raceTargets } from "./validate/pot-birth-new";
+export { firstTouchMinute } from "./first-minute";
+export {
+  clockLockReached,
+  isPriceRace,
+  lateFrom,
+  raceJoinAccounts,
+  targetPrice,
+  whenClockReached,
+} from "./validate/pot-join-race";
+export * from "./math/pot-verdicts";
+export { countRangeName, instantText, periodNames, periodsAreDays } from "./pot-answers-new";

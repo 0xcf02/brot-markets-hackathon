@@ -10,6 +10,7 @@
  */
 import {
   CakeState,
+  clockLockReached,
   Format,
   formatBps,
   formatScaled,
@@ -51,6 +52,10 @@ export function stateKeyOf(v: Pick<PotPublicView, "state" | "settled" | "settleM
 /** The state's line: a void by its reason, a one-sided or nobody-right pot by what it paid back. */
 export function stateLineOf(v: PotPublicView, pot: Pick<Pot, "oneSidedFeeBps">): string {
   if (v.state === "Void") return POT_COPY.voided(v.voidReason);
+  // A contested result is not final: it says so (a race decided early may still be voided by the contest).
+  if (v.state === "InReview" && v.contested) return POT_COPY.contested;
+  // A race decided early, its review running and nobody having contested it (the SDK's `earlyLineShown`, Sprint 51).
+  if (v.decidedEarly) return POT_COPY.decidedEarly;
   const key = stateKeyOf(v);
   if (key === "Settled" && v.settleMode === PotSettleMode.OneSided)
     return POT_COPY.oneSided(formatBps(pot.oneSidedFeeBps).replace(".00%", "%"));
@@ -60,9 +65,11 @@ export function stateLineOf(v: PotPublicView, pot: Pick<Pot, "oneSidedFeeBps">):
 
 const isClock = (cake: Cake) => usedSubjects(cake).some((s) => s.source === SubjectSource.Clock);
 
-/** A Clock question's joins lock when the epoch it measures is over (`epoch >= epoch_end`, section 3.4). */
-export const clockLocked = (cake: Cake, chain: ChainTime): boolean =>
-  isClock(cake) && chain.epoch >= cake.content.epochEnd;
+/**
+ * A Clock question's joins lock by the SDK's one rule (`clockLockReached`, section 3.4): F5's when the epoch it measures is over
+ * (`epoch >= epoch_end`), F9's when the Clock reaches its own target (the slot or the epoch N); any other question never.
+ */
+export const clockLocked = (cake: Cake, chain: ChainTime): boolean => clockLockReached(cake, chain);
 
 /**
  * The effective entry close (section 3.4: "the earlier of the two"): the pot's own time, and for a Clock question the lock,
@@ -72,9 +79,13 @@ export const clockLocked = (cake: Cake, chain: ChainTime): boolean =>
 export function closeOf(cake: Cake, entriesCloseAt: bigint, chain?: ChainTime, pace?: EpochPace | null): string {
   if (!isClock(cake)) return `${POT_COPY.closeLabel}: ${formatUtc(entriesCloseAt)}`;
   if (chain && clockLocked(cake, chain)) return POT_COPY.locked;
+  // F5 projects the end of the epoch it measures, F9 the start of its epoch N; F9 on a slot has no projection (no slot has a date).
+  const first = usedSubjects(cake)[0];
+  const target =
+    cake.format === Format.When ? (first?.field === 1 ? cake.content.epochStart : null) : cake.content.epochEnd;
   let lock: bigint | null = null;
   try {
-    lock = chain && pace ? projectedStart(cake.content.epochEnd, chain, pace) : null;
+    lock = chain && pace && target !== null ? projectedStart(target, chain, pace) : null;
   } catch {
     lock = null;
   }
@@ -82,11 +93,19 @@ export function closeOf(cake: Cake, entriesCloseAt: bigint, chain?: ChainTime, p
   return `${POT_COPY.closeLabel}: ${formatUtc(lock < entriesCloseAt ? lock : entriesCloseAt)}`;
 }
 
-/** "From the opening (date, time) to <date>": what a "rises most" or "falls most" question measures. */
-export const measuredOf = (cake: Cake, opensAt: bigint, deadlineAt: bigint): string | null =>
-  cake.format === Format.MultipleChoice
-    ? POT_COPY.measured(formatUtc(opensAt), formatUtc(deadlineAt).slice(0, 10))
-    : null;
+/**
+ * "From the opening (date, time) to <date>": what a question measured from its baseline measures: "rises most" and "falls most",
+ * how many and the ranking on prices, and a race on percent targets (Sprint 51); a level question (ranges, an absolute race, when)
+ * measures no period.
+ */
+export const measuredOf = (cake: Cake, opensAt: bigint, deadlineAt: bigint): string | null => {
+  const first = usedSubjects(cake)[0];
+  const fromBaseline =
+    cake.format === Format.MultipleChoice ||
+    ((cake.format === Format.HowMany || cake.format === Format.Ranking) && first?.source === SubjectSource.PythPrice) ||
+    (cake.format === Format.Race && first?.source === SubjectSource.PythPrice && first.field === 1);
+  return fromBaseline ? POT_COPY.measured(formatUtc(opensAt), formatUtc(deadlineAt).slice(0, 10)) : null;
+};
 
 /** A change in basis points as a signed percentage: `+1.23%`, `-0.50%`. */
 const signed = (bps: bigint) => `${bps > 0n ? "+" : ""}${formatBps(bps)}`;

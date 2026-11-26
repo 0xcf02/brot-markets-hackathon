@@ -40,7 +40,7 @@ export type StoredEvent = {
 
 /** The SDK's event again, from its stored bytes. */
 export function revive(row: StoredEvent): DecodedEvent {
-  const event = decodeEventData(new Uint8Array(getBase58Encoder().encode(row.raw)));
+  const event = decodeEventData(new Uint8Array(getBase58Encoder().encode(row.raw))); // either length of a CakeRecorded
   if (!event) throw new Error(`the stored event ${row.signature}:${row.ix_index}:${row.inner_index} does not decode`);
   return {
     ...event,

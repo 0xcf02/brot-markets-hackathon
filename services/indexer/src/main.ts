@@ -25,6 +25,7 @@ import { openStore, stampGenesis } from "./db/store";
 import { createFeedRecorder } from "./feeds";
 import { createIngest } from "./ingest";
 import { createPartners } from "./partners";
+import { backfillPots } from "./pot-backfill";
 import { switchWatch } from "./switch-alerts";
 import { voucherWatch } from "./voucher-alerts";
 import { createWaker, followLogs, logsSubscriber } from "./wake";
@@ -40,6 +41,16 @@ stampGenesis(store, await clusterStampOf(rpc, config.timeoutMs));
 stampCutoff(store, config.crumbsNetFrom);
 const partners = createPartners(config.partnersFile);
 const alerter = createAlerter();
+// Sprint 51's fix round: the columns an upgrade added, filled once from the stored events; a pot that will not project is
+// skipped and alerted, never a stop of the start (the delta round: the marker waits, the next start tries it again).
+backfillPots(
+  store,
+  config.cluster,
+  (pot, error) =>
+    void alerter.alert("cake_unreadable", `${pot}:backfill`, {
+      ...{ pot, stage: "backfill", error: error instanceof Error ? error.name : "error" }, // the name only, never a message
+    }),
+);
 // Sprint 46 (lane qs): an event the cluster's build does not know is skipped, alerted once per kind of it, and the
 // ingest goes on; an undecodable one parks its signature and freezes its campaigns; the Crumbs netting applies from
 // its cutoff only; a live campaign's P-1 byte that the events did not rebuild is alerted.

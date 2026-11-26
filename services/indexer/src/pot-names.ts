@@ -8,7 +8,7 @@
  *          increasing, make the ranges, the lowest below the first bound and the highest from the last, each range's low
  *          bound inclusive and its high bound exclusive [PROP: the program's F5 verdict, `cakes/pot_outcome.rs`, is lane
  *          qp's and is read again when it lands]. A format a later sprint builds names its answers `unknown`, so the page
- *          still lists every one. The unit of F5's measure follows its subject: a price ("price", with its exponent once
+ *          still lists every one (since Sprint 51 a race, a period, a count and a ranking are named: pot-names-formats.ts). The unit of F5's measure follows its subject: a price ("price", with its exponent once
  *          a record carries it), the Clock's average slot time ("ms"), a stake pool's size ("lamports"), else "count".
  * Version: 0.1.0
  * Sprint:  50 (lane qs: the pot)
@@ -17,6 +17,7 @@ import { Format, SubjectSource, type PotAsk, type StoredSubject } from "@brot/sd
 
 import type { PotAnswerName, PotNames } from "./api/pot-shapes";
 import type { PotOpenedEvent } from "./pot-events";
+import { formatAnswers } from "./pot-names-formats";
 
 const hex = (bytes: ArrayLike<number>) => Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 const POOLS: readonly number[] = [SubjectSource.StakePoolYield, SubjectSource.StakePoolSize];
@@ -27,7 +28,15 @@ const answer = (index: number, kind: PotAnswerName["kind"], over: Partial<PotAns
 });
 
 /** Every answer of the question, `count` of them, named by the format's rule; `unknown` where it names none. */
-export function answersOf(format: Format, count: number, subjects: number, values: readonly bigint[]): PotAnswerName[] {
+export function answersOf(
+  format: Format,
+  count: number,
+  subjects: number,
+  values: readonly bigint[],
+  deadline = 0n,
+): PotAnswerName[] {
+  const sprint51 = formatAnswers(format, count, subjects, values, deadline); // a race, a period, a count, a ranking
+  if (sprint51 !== null) return sprint51;
   return Array.from({ length: count }, (_, i): PotAnswerName => {
     if (format === Format.MultipleChoice) {
       if (i < subjects) return answer(i, "subject", { subject: i });
@@ -81,6 +90,6 @@ export function namesOf(
       source !== undefined && POOLS.includes(source)
         ? { start: (ask.epochStart ?? 0n).toString(), end: (ask.epochEnd ?? 0n).toString() }
         : null,
-    answers: answersOf(c.format, c.answerCount, c.subjectCount, ask.values ?? []),
+    answers: answersOf(c.format, c.answerCount, c.subjectCount, ask.values ?? [], c.deadlineAt),
   };
 }

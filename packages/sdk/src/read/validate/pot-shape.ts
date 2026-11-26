@@ -17,6 +17,7 @@ import { Direction, Format, SubjectSource, type CakeContentArgs, type FormatsSec
 import { refuse } from "../errors";
 import { POT_VALUES, type PotAsk } from "../pot-ask";
 import { CAKE_LIMITS } from "./cake-create";
+import { checkNewFields, checkNewShape, isNewPotFormat } from "./pot-shape-new";
 
 /** The fewest answers a pot holds (`POT_MIN_ANSWERS`). */
 export const POT_MIN_ANSWERS = 3;
@@ -70,6 +71,8 @@ export function potEpochsOk(source: SubjectSource, ask: PotAsk): void {
 
 /** `check_shape`: the question before any account is read; returns the subjects' one source. */
 export function checkPotShape(ask: PotAsk, formats: FormatsSection): SubjectSource {
+  // Sprint 51: a race, when, how many and a ranking have their own shape (`shape_new.rs`, ./pot-shape-new.ts).
+  if (isNewPotFormat(ask.format)) return checkNewShape(ask, formats);
   const count = ask.subjects.length;
   if (ask.format === Format.MultipleChoice && count === 2) refuse("DegenerateQuestion");
   if (count > 10) refuse("CakeContentInvalid");
@@ -95,6 +98,7 @@ export function checkPotShape(ask: PotAsk, formats: FormatsSection): SubjectSour
 
 /** `check_fields`: the expanded content against the format, then the deadline's grid. */
 export function checkPotFields(format: Format, c: CakeContentArgs): void {
+  if (isNewPotFormat(format)) return checkNewFields(format, c);
   const read = [...c.bounds, ...c.targets, c.threshold, c.guessMin, c.guessMax, c.guessStep];
   const none = format !== Format.MultipleChoice || read.every((v) => BigInt(v) === 0n);
   // F5 reads bounds and nothing else: neither a threshold nor an order; it may name epochs (a Clock question).

@@ -19,6 +19,7 @@ import { gapIn } from "../../indexer/src/gaps";
 import { createIngest } from "../../indexer/src/ingest";
 import { chainEvents, writePoints } from "../../indexer/src/points";
 import { noLive } from "../../indexer/tests/fake-chain";
+import { readPot } from "../../../tests/brot/questions-pot-kit";
 import { opened, toReview, toTheClose, type Life } from "./kit/pot-life";
 
 const get = async (store: ReturnType<typeof openStore>, path: string) =>
@@ -48,6 +49,7 @@ describe("the indexer serves the pot the keeper drove", () => {
       let pot = await get(store, `/api/v1/pots/${at.pot}`);
       expect(pot).toMatchObject({ pot: at.pot, opening: 1, phase: "open", complete: true, winners: null, wallets: 3 });
       expect(pot).toMatchObject({ currency: usdc ? "Usdc" : "Sol", house_demo: false, result: null, snapshot: null });
+      expect(pot.review_ends_at).toBeNull(); // no result yet: no review window
       expect(pot.names).toMatchObject({ format: "MultipleChoice", answer_count: 3 });
       expect(pot.names.answers.map((a: { kind: string }) => a.kind)).toEqual(["subject", "subject", "subject"]);
       expect(pot.names.subjects.every((s: { key: string | null }) => typeof s.key === "string")).toBe(true);
@@ -64,6 +66,10 @@ describe("the indexer serves the pot the keeper drove", () => {
       expect(pot.records.map((r: { baseline: { final: boolean } }) => r.baseline.final)).toEqual([true, true, true]);
       expect(pot.records.every((r: { measure: { stale: boolean } }) => !r.measure.stale)).toBe(true);
       expect(JSON.stringify(pot)).not.toContain("observed");
+      // Sprint 51: the route's review end is the chain's own (`Pot.review_ends_at`), on the pot and on both lists.
+      const chainEnd = String(readPot(l.w, at.pot).review_ends_at);
+      expect(pot.review_ends_at).toBe(chainEnd);
+      expect((await get(store, "/api/v1/pots?closed=false")).items[0].review_ends_at).toBe(chainEnd);
 
       // Closed: every answer's books, the snapshot and what was settled, and the pot a record that is complete.
       await toTheClose(l);

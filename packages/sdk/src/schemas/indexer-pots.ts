@@ -23,10 +23,13 @@ export const PotPhaseSchema = z.enum(["open", "in_review", "contested", "final",
 /** One answer's name as the indexer rebuilt it: a subject, "none", a range between two bounds, or unknown. */
 export const PotAnswerNameSchema = z.object({
   index: z.number().int().min(0).max(7),
-  kind: z.enum(["subject", "none", "range", "unknown"]).catch("unknown"),
+  // Sprint 51 (lane qs's `ed5f21aa`): a ranking's answer is an "order" of its three subjects; a period's `low` and `high` are Unix
+  // seconds and a count range's are counts. An older site that knows no "order" reads it as unknown ("Answer n").
+  kind: z.enum(["subject", "none", "range", "order", "unknown"]).catch("unknown"),
   subject: z.number().int().nullable().optional().catch(null),
   low: lenient(Signed),
   high: lenient(Signed),
+  order: lenient(z.array(z.number().int().min(0).max(9))),
 });
 
 /** What names a pot's question without a second request. */
@@ -75,6 +78,17 @@ export const PotSummarySchema = z.object({
   wallets: z.number().int().min(0).catch(0),
   prize_lamports: Count,
   resolved_at: lenient(Count),
+  /**
+   * Sprint 51 (lane qs's `c5cd5f1b`): `resolved_at` plus the review window the pot copied at its opening; `null` while the pot
+   * has no result, absent from an older indexer. A review is lapsed when the phase is `in_review` and the chain's time is at
+   * or past it: the phase stays `in_review` until `pot_finalize`, and a lapse leaves no event.
+   */
+  review_ends_at: lenient(Count),
+  /**
+   * Sprint 51's fix round: a race's touch book close, when the list serves it (optional, nullable): the lists then say "decided
+   * early" by the page's own rule. Without it they fall back to a result read before the deadline.
+   */
+  book_closes_at: lenient(Count),
   closed_at: lenient(Count),
   closed_slot: lenient(Count),
   /** Absent from an older indexer, or one that could not rebuild the question: the page names the answers from the Cake. */
@@ -116,6 +130,13 @@ export const PotWalletRowSchema = z.object({
   first_slot: Count,
   last_slot: Count,
   names: lenient(PotNamesSchema),
+  /**
+   * Sprint 51: the pot's own entry close and review end, which the site's own rows carry (built in the browser from the
+   * wallet-free lists, ../../app/features/pot/own-pots.ts, since the wallet is no longer in a route). Absent from the old
+   * `/wallets/:address/pot-entries` route, which the site no longer asks.
+   */
+  entries_close_at: lenient(Count),
+  review_ends_at: lenient(Count),
 });
 export type PotWalletRow = z.infer<typeof PotWalletRowSchema>;
 

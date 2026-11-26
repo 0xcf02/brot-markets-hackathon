@@ -1,0 +1,79 @@
+/**
+ * Purpose: the signed-bytes summary of `cake_record` (QUESTION-FORMATS-SPEC 1.0.6 sections 3.4, 5.1 and 6.8 to 6.9; Sprint 51):
+ *          what each of its five `what` bytes takes after the listed accounts and says from its bytes. A baseline (0) and a
+ *          measure (1): one proof or pool per subject named, read-only, in subject order. A stamp (2): the subject's own DBC
+ *          curve, one per subject, read-only (a pot's only). A touch (3): exactly ONE subject, its minute `at` (a positive
+ *          multiple of 60) and ONE price account, read-only: K8's proof of the first update at or after that minute (a pot's
+ *          only). A Clock crossing (4): exactly ONE subject, `at` zero and NO account: the cluster's own clock is read (a pot's
+ *          only). Any other `what`, and a minute on anything but a touch, is `BadInstructionData`. Each is said from the bytes,
+ *          never from a page: what a record proves is what the program accepts, and nothing else is trusted.
+ * Version: 0.1.0
+ * Sprint:  51 (lane qw)
+ */
+import { AccountRole, type Address } from "@solana/kit";
+
+import type { Cake } from "../idl/generated/accounts";
+import { firstTouchMinute } from "../read/first-minute";
+import { formatUtc } from "../read/format";
+import { plainRecordRefused } from "./builders/pot-record";
+
+type Meta = { address: Address; role: AccountRole };
+
+const bitsOf = (mask: number) => Array.from({ length: 16 }, (_, i) => i).filter((i) => ((mask >>> i) & 1) === 1);
+const allReadOnly = (extra: readonly Meta[]) => extra.every((m) => m.role === AccountRole.READONLY);
+
+/** Why the arguments or the accounts after a `cake_record`'s own are not what its `what` takes; `null` when they are. */
+export function recordExtras(
+  d: { what: number; subjects: number; at: bigint },
+  owner: "pot" | "campaign",
+  extra: readonly Meta[],
+  cake?: Pick<Cake, "format" | "subjects" | "subjectCount"> & { createdAt?: bigint },
+): string | null {
+  if (d.what > 4) return "the program refuses these arguments (BadInstructionData)";
+  if (d.what >= 2 && owner === "campaign")
+    return "a stamp, a touch or a Clock crossing, which the program refuses on a kind 19 campaign's Cake (InstructionNotBuilt): only a pot's Cake reads them";
+  // Lane qp's fix round (C1): a plain baseline or measure is refused on a race (a percent race's baseline excepted) and on F9. The
+  // bytes do not name the format, so it is refused here only when the screen read the pot's Cake; otherwise the sentence says it.
+  if (d.what <= 1 && owner === "pot" && cake && plainRecordRefused(cake, d.what === 0 ? "baseline" : "measure"))
+    return "the program refuses a plain baseline or measure on a question that records touches or a Clock crossing (BadInstructionData)";
+  const named = bitsOf(d.subjects).length;
+  if (d.what === 3) {
+    if (named !== 1) return "a touch names exactly one subject: the program refuses more or fewer (BadInstructionData)";
+    if (d.at <= 0n || d.at % 60n !== 0n)
+      return "a touch's minute is a positive whole minute: the program refuses another (BadInstructionData)";
+    // The first valid minute is the first whole minute at or after the Cake's creation (`record_touch::first_minute`).
+    if (owner === "pot" && cake?.createdAt !== undefined && d.at < firstTouchMinute({ createdAt: cake.createdAt }))
+      return `a touch's minute is not before the first whole minute at or after the Cake's creation (${formatUtc(firstTouchMinute({ createdAt: cake.createdAt }))}): the program refuses an earlier one (RecordOutOfWindow)`;
+  } else if (d.at !== 0n) return "the program refuses these arguments (BadInstructionData)";
+  if (d.what === 4)
+    return named === 1 && extra.length === 0
+      ? null
+      : "a Clock crossing names exactly one subject and takes no account: the cluster's own clock is read";
+  if (d.what === 3)
+    return extra.length === 1 && allReadOnly(extra)
+      ? null
+      : "a touch takes the one price account of its minute, read-only, after the listed accounts";
+  return extra.length === named && allReadOnly(extra)
+    ? null
+    : "a record takes one proof, pool or curve per subject named, read-only, in subject order, after the listed accounts";
+}
+
+/** The record in words, from its bytes; `whose` is "pot" or "campaign", `from` the accounts after the listed ones. */
+export function recordText(
+  d: { what: number; subjects: number; at: bigint },
+  cake: string,
+  whose: string,
+  owner: string,
+  extra: readonly Meta[],
+): string {
+  const named = bitsOf(d.subjects).join(", ");
+  const from = extra.map((m) => m.address).join(", ");
+  const of = `of the Cake ${cake} (${whose} ${owner})`;
+  if (d.what === 3)
+    return `Record that subject ${named} ${of} reached its target at ${formatUtc(d.at)}, proved by the price account ${from}: the program accepts it only as the first price update at or after that minute, fresh within a minute, in the subject's own scale and at or past its target, no earlier than the first whole minute at or after the Cake's creation, while the question's book is open, and refuses a later minute than one already recorded`;
+  if (d.what === 4)
+    return `Record the Clock's crossing for subject ${named} ${of}, read from the cluster's own clock (no account is passed): the program accepts it only once the clock has passed the question's target, inside its window, and each record is written once`;
+  if (d.what === 2)
+    return `Record the stamp of subject ${named} ${of} from the Meteora DBC curve ${from}: the curve's own graduation time, read from its account, which the program records only at or before the question's deadline`;
+  return `Record the ${d.what === 0 ? "baseline" : "measure"} of subject ${named} ${of} from ${from}: each record is written once, inside its window${whose === "pot" ? "; the program refuses it on a question that records touches or a Clock crossing (a percent question's baseline excepted)" : ""}`;
+}

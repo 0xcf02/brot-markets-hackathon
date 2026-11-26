@@ -92,15 +92,21 @@ export const FORMAT_TEMPLATES = {
     pt: "Adivinhe o valor de fechamento de {subject} em {date}.",
     from: "prop",
   },
-  F8: { en: "Which gets there first: {a} or {b}?", pt: "qual chega primeiro: {a} ou {b}?", from: "prop" },
+  // Sprint 51's fix round: F8 to F10 say what the site's own sentence says (L3): the date, the none, the periods named whole, and
+  // F10's minimum change only when it is above 0 ({minimum} is "" or " by more than 5%"; a price that ends equal never counts).
+  F8: {
+    en: "Which gets there first by {date}: {a} or {b}, or none?",
+    pt: "Qual chega primeiro até {date}: {a} ou {b}, ou nenhum?",
+    from: "prop",
+  },
   F9: {
-    en: "In which period does {event}: {periods}, or not by {date}?",
-    pt: "Em que período {event}: {periods}, ou não até {date}?",
+    en: "In which period does {event}: {periods}?",
+    pt: "Em que período {event}: {periods}?",
     from: "prop",
   },
   F10: {
-    en: "Of {subjects}, how many {condition} by {date}: {ranges}?",
-    pt: "Destes {subjects}, quantos {condition} até o dia {date}: {ranges}?",
+    en: "How many of {subjects} end {date} {condition} than at the opening{minimum}: {ranges}?",
+    pt: "Quantos de {subjects} terminam {date} {condition} do que na abertura{minimum}: {ranges}?",
     from: "prop",
   },
   F11: {

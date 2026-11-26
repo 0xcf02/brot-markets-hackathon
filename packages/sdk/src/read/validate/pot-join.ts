@@ -16,7 +16,9 @@
  * The voucher join (58) has its own rules and no preparation here, as a campaign's has none.
  */
 import type { Cake, Pot, PotEntry } from "../../idl/generated/accounts";
-import { CakeState, SubjectSource } from "../../idl/generated/types";
+import { CakeState, Format, SubjectSource } from "../../idl/generated/types";
+import type { FetchedAccount } from "../quote";
+import { checkRaceJoin, checkWhenUnlocked, rangesClockReached } from "./pot-join-race";
 import { isTeamKey, type GlobalConfig } from "../accounts";
 import { POT_FLAGS } from "../accounts-questions";
 import { OperatingLevel, Status } from "../constants";
@@ -42,6 +44,11 @@ export type PotJoinCheckInput = {
    * (`join_slots.rs` `clock_unlocked`: `PotLocked`). Left out, the check is not made (the program makes it).
    */
   epoch?: bigint;
+  /** The Clock's slot (Sprint 51): F9 locks at its slot or epoch target, a race's accounts are fresh by slot. Left out, those checks are not made. */
+  slot?: bigint;
+  /** A race on Pyth prices: each subject's sponsored price account the join passes (read as they stand), and the addresses expected (`raceJoinAccounts`). */
+  lives?: readonly (FetchedAccount | null)[];
+  expectedLives?: readonly string[];
   baker: string;
   answer: number;
   amount: bigint;
@@ -85,8 +92,18 @@ function check(i: PotJoinCheckInput): Extract<PotJoinCheck, { ok: true }> {
   if ((i.guess ?? 0n) !== 0n) refuse("BadInstructionData");
   if (i.now >= pot.entriesCloseAt) refuse("EntriesClosed");
   if (cake.state !== CakeState.Open || cake.infoAt !== 0n) refuse("PotLocked");
-  const clock = cake.subjects.slice(0, cake.subjectCount)[0]?.source === SubjectSource.Clock;
-  if (clock && i.epoch !== undefined && i.epoch >= cake.content.epochEnd) refuse("PotLocked");
+  // F5's lock only (`clock_unlocked`): F9's Clock lock reads its own target (`join_race::when_unlocked`).
+  if (i.epoch !== undefined && rangesClockReached(cake, i.epoch)) refuse("PotLocked");
+  // Sprint 51: F9 locks when the Clock reaches its target; a race reads each subject's price (`join_race.rs`, ./pot-join-race.ts).
+  if (i.slot !== undefined && i.epoch !== undefined) checkWhenUnlocked(cake, { slot: i.slot, epoch: i.epoch });
+  if (i.slot !== undefined && i.lives !== undefined)
+    checkRaceJoin(
+      cake,
+      i.lives,
+      i.expectedLives ?? [],
+      { slot: i.slot, unixTimestamp: i.now },
+      config.params.campaignMaxAge,
+    );
   const named = (key: string) => key !== ZERO && key === baker;
   const houseKey = named(config.roles.houseOpener) || named(config.admin) || isTeamKey(config, baker);
   if (

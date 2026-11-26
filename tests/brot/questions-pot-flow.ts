@@ -49,6 +49,8 @@ export type JoinOver = {
   entry?: Address;
   join?: Address;
   usdc?: boolean;
+  /** A race's sponsored price accounts, one a subject, before the token tail (Sprint 51). */
+  live?: Address[];
 };
 
 /** A USDC pot's join tail: the token program, the mint, the pot's token vault, the baker's token account. */
@@ -87,6 +89,7 @@ export async function potJoinIx(
     ro(P.SOL_USD_ACCOUNT),
     ro(P.SYSTEM_PROGRAM_ID),
     ...eventSlots(),
+    ...(o.live ?? []).map(ro),
     ...(await tail(w, at.pot, baker.address, usdc)),
   ];
   return ix(accounts, data(57, args));
@@ -134,6 +137,7 @@ export async function potVoucherJoinIx(
     rw(loader),
     ro(P.SYSTEM_PROGRAM_ID),
     ...eventSlots(),
+    ...(o.live ?? []).map(ro),
     ...(await tail(w, at.pot, baker.address, usdc)),
     ...held,
   ];

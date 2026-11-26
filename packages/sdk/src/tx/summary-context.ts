@@ -31,7 +31,10 @@ export type SummaryContext = {
   terms?: OpeningTerms;
   /** Sprint 44: the cluster the bytes go to, from configuration; without it only what both builds have is trusted. */
   cluster?: Cluster;
-  /** Sprint 47: a kind 19 campaign's Cake at its address, so an entry names the answer its side backs. */
+  /**
+   * Sprint 47: a kind 19 campaign's Cake at its address, so an entry names the answer its side backs. Sprint 51: a pot's Cake at its
+   * seat, so a race's join names (and is checked against) the price accounts its feeds derive, and a plain record is refused there.
+   */
   cakes?: ReadonlyMap<string, Cake>;
   /** Sprint 49: the pot at each address a join, a prize or an act names, as the screen read it (its currency). */
   pots?: ReadonlyMap<string, Pot>;

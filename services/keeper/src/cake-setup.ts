@@ -10,11 +10,13 @@
  * Sprint:  47 (lane qs)
  */
 import { generateKeyPairSigner, type Address, type TransactionSigner } from "@solana/kit";
-import { decodeCake, fetchRaw, rentExemptMinimum, type SolanaRpc } from "@brot/sdk/read";
+import { decodeCake, fetchRaw, PROGRAM_ID, readChainTime, rentExemptMinimum, type SolanaRpc } from "@brot/sdk/read";
 
 import type { Alerter } from "./alert";
 import type { CakeDutyDeps } from "./cake-duty";
 import { createCakeMemory } from "./cake-memory";
+import { createCrossings } from "./crossing-duty";
+import { createPaceCache, measurePace } from "./pace";
 import type { PriceDeps } from "./cake-price";
 import { recordableDevnetFeeds } from "./cake-rules";
 import { createCakeRunner } from "./cake-runner";
@@ -22,6 +24,7 @@ import { loadHermesSettings, type HermesSetup } from "./config-hermes";
 import type { LandingContext } from "./landing";
 import type { UsdcState } from "./usdc-state";
 import { hermesClient } from "./pyth-hermes";
+import { loadRaceState, saveRaceState } from "./race-state";
 import { rereadProofs } from "./stage1-proofs";
 
 export function cakeSetup(o: {
@@ -39,6 +42,10 @@ export function cakeSetup(o: {
   settle?: boolean;
   /** Sprint 50: the USDC recipients' memory the settlement shares, so a pot's escrows are released by the same tail. */
   usdc?: UsdcState;
+  /** KEEPER_RACE_STATE: where the races' scan state is kept (default: the environment's; empty: in memory only). */
+  raceState?: string;
+  /** The keeper's send gate (main.ts): a standby arms no crossing and reads no Clock for one (red team D9). Absent: always. */
+  active?: () => boolean;
 }) {
   const setup: HermesSetup = o.off ? { off: true } : (o.setup ?? loadHermesSettings());
   if ("refused" in setup) o.alerter.alert("cake_feed_unfetchable", "config", { why: setup.refused });
@@ -55,14 +62,33 @@ export function cakeSetup(o: {
           treasuryId: () => crypto.getRandomValues(new Uint8Array(1))[0]!,
         }
       : null;
+  // Sprint 51's fix round: a race's frontier and holes survive a restart in KEEPER_RACE_STATE (race-state.ts), when set.
+  const racePath = o.raceState ?? process.env.KEEPER_RACE_STATE ?? "";
+  const meta = { program: String(PROGRAM_ID), cluster: o.cluster }; // a file of another program or cluster is ignored
+  const memory = createCakeMemory(racePath ? loadRaceState(racePath, o.log, meta) : undefined);
+  if (racePath) memory.persistRace = () => saveRaceState(racePath, memory.race, o.log, meta);
   const duty: CakeDutyDeps = {
-    memory: createCakeMemory(),
+    memory,
     alerter: o.alerter,
     price,
     log: o.log,
     backstopOnly: o.off,
     recordable: o.cluster === "mainnet" ? null : recordableDevnetFeeds(),
   };
+  // Sprint 51: F9's Clock crossings, aimed by the pace the node measures (pace.ts), through the runner's landing.
+  const pace = createPaceCache(
+    () => measurePace(o.rpc),
+    Date.now,
+    (problem, detail) => void o.alerter.alert("clock_duty_degraded", `${problem}:pace`, { reason: problem, ...detail }),
+  );
+  duty.crossings = o.off
+    ? null
+    : createCrossings({
+        ...{ readClock: () => readChainTime(o.rpc), pace: (maxAgeMs) => pace.get(maxAgeMs) },
+        ...{ alerter: o.alerter, log: o.log, ...(o.active ? { active: o.active } : {}) },
+        alert: (reason, campaign, detail) =>
+          void o.alerter.alert("clock_duty_degraded", `${reason}:${campaign}`, { reason, campaign, ...detail }),
+      });
   duty.pot = o.settle
     ? { memory: duty.memory, alerter: o.alerter, log: o.log, ...(o.usdc ? { usdc: o.usdc } : {}) }
     : null;
@@ -75,6 +101,7 @@ export function cakeSetup(o: {
   const prices = o.off ? "off (KEEPER_CAKE)" : "settings" in setup ? "on" : "refused" in setup ? setup.refused : "off";
   return {
     runner: createCakeRunner(duty),
+    crossings: duty.crossings ?? null,
     cakeProofs,
     hermesOrigin: "settings" in setup ? new URL(setup.settings.url).origin : null,
     prices,
