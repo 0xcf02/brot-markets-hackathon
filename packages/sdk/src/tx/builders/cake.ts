@@ -125,8 +125,14 @@ export async function buildCakeCreate(a: {
   return withAccounts(ix, pools);
 }
 
-/** What `cake_record` records: a subject's baseline (0) or its measure (1); touches, stamps and the Clock come later. */
-export type CakeRecordWhat = "baseline" | "measure";
+/**
+ * What `cake_record` records: a subject's baseline (0), its measure (1) or a DBC curve's stamp (2: the subject's own
+ * `VirtualPool`, its `finish_curve_timestamp` recorded as its measure); touches (3) and the Clock's crossings (4) come later.
+ */
+export type CakeRecordWhat = "baseline" | "measure" | "stamp";
+
+/** The `what` byte of each word, as the program reads it. */
+export const CAKE_RECORD_WHAT: Record<CakeRecordWhat, number> = { baseline: 0, measure: 1, stamp: 2 };
 
 /** The u16 mask of the subjects named, bit `i` for subject `i`. */
 export function subjectMask(subjects: readonly number[]): number {
@@ -160,7 +166,7 @@ export async function buildCakeRecord(a: {
   const ix = getCakeRecordInstruction({
     cake: await (a.pot ? potCakeAddress : cakeAddress)(a.owner),
     owner: a.owner,
-    what: a.what === "baseline" ? 0 : 1,
+    what: CAKE_RECORD_WHAT[a.what],
     subjects: subjectMask(a.subjects),
     at: 0n,
   });
