@@ -131,7 +131,8 @@ describe("a race's touches", () => {
     const young = hermesOf(climb, () => new HermesRefused(404, false));
     const b = await taskOf(race(), OPEN + 2n * M + 10n, young.client);
     await touchTasks(b.task);
-    expect([young.asked.length, scanOf(b.memory.race, b.cakeAt).frontier]).toEqual([1, null]); // not ten minutes old: not yet
+    // Not ten minutes old: not yet. The joint request and each of the two feeds alone were each answered 404 (a verdict per feed).
+    expect([young.asked.length, scanOf(b.memory.race, b.cakeAt).frontier]).toEqual([3, null]);
     const old = hermesOf(climb, (m) => (m === OPEN ? new HermesRefused(404, false) : null));
     const c = await taskOf(race(), OPEN + 20n * M, old.client);
     await touchTasks(c.task);

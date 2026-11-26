@@ -19,6 +19,7 @@ import { loadRaceState, saveRaceState, scanOf } from "../src/race-state";
 import { hermesBlobs, hermesOf, hex, OPEN, race, taskOf } from "./kit/race-fixture";
 
 const M = 60n;
+const META = { program: "program", cluster: "devnet" };
 const at = (t: Awaited<ReturnType<typeof taskOf>>, now: bigint, ms = Date.now()) => {
   (t.task.view.chain as { unixTimestamp: bigint }).unixTimestamp = now;
   t.task.nowMs = ms;
@@ -39,7 +40,11 @@ describe("an alert before the book closes", () => {
     await at(t, OPEN + 25n * M);
     expect(alertsOf(t)).toEqual([]); // one failed read is not yet an outage
     await at(t, OPEN + 25n * M + 300n);
-    expect(alertsOf(t)).toEqual([`race_scan_behind:${t.cakeAt}:stuck:${OPEN + 25n * M}`]);
+    // The read is stuck, and a later touch by another hand is in the book with minutes before it unread: both, at once.
+    expect(alertsOf(t)).toEqual([
+      `race_scan_behind:${t.cakeAt}:stuck:${OPEN + 25n * M}:${BOOK}:0`,
+      `race_scan_behind:${t.cakeAt}:foreign:${BOOK}:${OPEN + 20n * M}`,
+    ]);
     for (const [left, mark] of [
       [21_000n, 21_600],
       [3_000n, 3_600],
@@ -47,7 +52,7 @@ describe("an alert before the book closes", () => {
       [30n, 60],
     ] as const) {
       await at(t, BOOK - left);
-      expect(alertsOf(t)).toContain(`race_scan_behind:${t.cakeAt}:closing:${mark}`);
+      expect(alertsOf(t)).toContain(`race_scan_behind:${t.cakeAt}:closing:${BOOK}:${mark}`);
     }
     const last = t.details.filter((d) => d.stage === "closing").pop()!;
     expect([last.unreadMinutes, last.bookClosesAt, last.reviewEndsAt, last.runbook]).toEqual([
@@ -71,8 +76,8 @@ describe("an alert before the book closes", () => {
     expect(scanOf(t.memory.race, t.cakeAt).frontier).toBe(OPEN + 49n * M);
     await at(t, OPEN + 100n * M + 700n); // and fails again at minute 50: a second episode, a second alert
     expect(alertsOf(t).filter((a) => a.includes(":stuck:"))).toEqual([
-      `race_scan_behind:${t.cakeAt}:stuck:${OPEN + 100n * M}`,
-      `race_scan_behind:${t.cakeAt}:stuck:${OPEN + 100n * M + 400n}`,
+      `race_scan_behind:${t.cakeAt}:stuck:${OPEN + 100n * M}:${BOOK}:0`,
+      `race_scan_behind:${t.cakeAt}:stuck:${OPEN + 100n * M + 400n}:${BOOK}:0`,
     ]);
   });
 
@@ -95,10 +100,10 @@ describe("the frontier and the holes survive a restart", () => {
       );
       const t = await taskOf(race(), OPEN + 40n * M, client);
       let saves = 0;
-      t.memory.persistRace = () => (saveRaceState(path, t.memory.race, () => {}), void saves++);
+      t.memory.persistRace = () => (saveRaceState(path, t.memory.race, () => {}, META), void saves++);
       await touchTasks(t.task);
       expect(saves).toBe(1);
-      const loaded = loadRaceState(path, () => {});
+      const loaded = loadRaceState(path, () => {}, META);
       expect(loaded.get(t.cakeAt)?.frontier).toBe(OPEN + 39n * M);
       expect(loaded.get(t.cakeAt)?.holes).toEqual([{ from: OPEN, to: OPEN + 4n * M }]);
       const again = await taskOf(race(), OPEN + 41n * M, client);

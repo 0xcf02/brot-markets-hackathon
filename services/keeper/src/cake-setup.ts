@@ -10,7 +10,7 @@
  * Sprint:  47 (lane qs)
  */
 import { generateKeyPairSigner, type Address, type TransactionSigner } from "@solana/kit";
-import { decodeCake, fetchRaw, readChainTime, rentExemptMinimum, type SolanaRpc } from "@brot/sdk/read";
+import { decodeCake, fetchRaw, PROGRAM_ID, readChainTime, rentExemptMinimum, type SolanaRpc } from "@brot/sdk/read";
 
 import type { Alerter } from "./alert";
 import type { CakeDutyDeps } from "./cake-duty";
@@ -44,6 +44,8 @@ export function cakeSetup(o: {
   usdc?: UsdcState;
   /** KEEPER_RACE_STATE: where the races' scan state is kept (default: the environment's; empty: in memory only). */
   raceState?: string;
+  /** The keeper's send gate (main.ts): a standby arms no crossing and reads no Clock for one (red team D9). Absent: always. */
+  active?: () => boolean;
 }) {
   const setup: HermesSetup = o.off ? { off: true } : (o.setup ?? loadHermesSettings());
   if ("refused" in setup) o.alerter.alert("cake_feed_unfetchable", "config", { why: setup.refused });
@@ -62,8 +64,9 @@ export function cakeSetup(o: {
       : null;
   // Sprint 51's fix round: a race's frontier and holes survive a restart in KEEPER_RACE_STATE (race-state.ts), when set.
   const racePath = o.raceState ?? process.env.KEEPER_RACE_STATE ?? "";
-  const memory = createCakeMemory(racePath ? loadRaceState(racePath, o.log) : undefined);
-  if (racePath) memory.persistRace = () => saveRaceState(racePath, memory.race, o.log);
+  const meta = { program: String(PROGRAM_ID), cluster: o.cluster }; // a file of another program or cluster is ignored
+  const memory = createCakeMemory(racePath ? loadRaceState(racePath, o.log, meta) : undefined);
+  if (racePath) memory.persistRace = () => saveRaceState(racePath, memory.race, o.log, meta);
   const duty: CakeDutyDeps = {
     memory,
     alerter: o.alerter,
@@ -82,7 +85,7 @@ export function cakeSetup(o: {
     ? null
     : createCrossings({
         ...{ readClock: () => readChainTime(o.rpc), pace: (maxAgeMs) => pace.get(maxAgeMs) },
-        ...{ alerter: o.alerter, log: o.log },
+        ...{ alerter: o.alerter, log: o.log, ...(o.active ? { active: o.active } : {}) },
         alert: (reason, campaign, detail) =>
           void o.alerter.alert("clock_duty_degraded", `${reason}:${campaign}`, { reason, campaign, ...detail }),
       });
@@ -98,6 +101,7 @@ export function cakeSetup(o: {
   const prices = o.off ? "off (KEEPER_CAKE)" : "settings" in setup ? "on" : "refused" in setup ? setup.refused : "off";
   return {
     runner: createCakeRunner(duty),
+    crossings: duty.crossings ?? null,
     cakeProofs,
     hermesOrigin: "settings" in setup ? new URL(setup.settings.url).origin : null,
     prices,

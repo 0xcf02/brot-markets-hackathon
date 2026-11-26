@@ -65,7 +65,9 @@ describe("a minute is read or it is not passed", () => {
     const scan = scanOf(t.memory.race, t.cakeAt);
     // More than 30 behind: the run reads up to 120 minutes (four at a time), so it reaches minute 30, the last one old enough.
     expect([scan.frontier, scan.holes]).toEqual([OPEN + 30n * M, [{ from: OPEN, to: OPEN + 30n * M }]]);
-    expect(alertsOf(t)).toContain(`race_scan_behind:${t.cakeAt}:hole:${OPEN}`);
+    expect(alertsOf(t)).toContain(
+      `race_scan_behind:${t.cakeAt}:hole:${OPEN + 3_600n + 6_000n}:1:${(OPEN + 40n * M) / 21_600n}`,
+    );
     const said = t.details.find((d) => d.stage === "unreadable")!;
     // 31 minutes in the hole and 9 young ones not readable yet.
     expect([said.unreadMinutes, said.firstHole, said.lastHole, said.runbook]).toEqual([
@@ -134,7 +136,7 @@ describe("a touch the keeper cannot get into the book", () => {
     expect(scan.tries.count).toBe(1);
     await at(t, OPEN + 30n * M, start + 61_000);
     await at(t, OPEN + 30n * M, start + 200_000);
-    expect(alertsOf(t)).toContain(`race_scan_behind:${t.cakeAt}:touch:${OPEN + 10n * M}`); // three tries
+    expect(alertsOf(t)).toContain(`race_scan_behind:${t.cakeAt}:touch:${OPEN + 10n * M}:${OPEN + 6_000n + 3_600n}`); // three tries
     expect(t.memory.tries(`cake:${t.cakeAt}`)).toBe(0); // the Cake's own back-off is untouched
   });
 
@@ -149,7 +151,7 @@ describe("a touch the keeper cannot get into the book", () => {
     const start = Date.now();
     await at(t, OPEN + 30n * M, start);
     expect(scanOf(t.memory.race, t.cakeAt).tries.nextAt).toBe(start);
-    expect(alertsOf(t)).toContain(`race_scan_behind:${t.cakeAt}:touch:${OPEN + 10n * M}`);
+    expect(alertsOf(t)).toContain(`race_scan_behind:${t.cakeAt}:touch:${OPEN + 10n * M}:${OPEN + 30n * M + 300n}`);
   });
 
   test("a dry run is no failed try and pages nothing", async () => {

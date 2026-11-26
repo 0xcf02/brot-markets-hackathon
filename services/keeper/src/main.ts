@@ -90,7 +90,7 @@ const cakeOff = process.env.KEEPER_CAKE === "off";
 const usdc = createUsdcState();
 const cake = cakeSetup({
   ...{ rpc, payer, alerter, log, landingFor: landingNow, off: cakeOff, cluster: config.cluster },
-  ...{ settle: ops.settle, usdc },
+  ...{ settle: ops.settle, usdc, active: () => active() }, // `active` is defined with the standby below
 });
 const cycle: CycleContext = {
   landing,
@@ -144,6 +144,7 @@ const standby =
     ? startStandby({ config, rpc, rpcB, payer, secret, alerter, landing: { ...landing, dryRun: false } })
     : null;
 const allowed = () => (standby ? standby.mayTakeOver() : true);
+const active = () => config.mode === "primary" || (standby !== null && standby.mayTakeOver());
 setSendGate(allowed);
 // Sprint 46: the Clock duties of kinds 9 and 10, through the cycle's landing (its dry run and the send gate apply);
 // planned first in every cycle, the first one included, five minutes ahead; a standby with its gate closed reads nothing.
@@ -160,7 +161,7 @@ cycle.clock = createClockDuties({
   readClock: () => readChainTime(rpc),
   pace: (maxAgeMs) => pace.get(maxAgeMs),
   horizonMs: DUTY_HORIZON_MS,
-  active: () => config.mode === "primary" || (standby !== null && standby.mayTakeOver()),
+  active,
   log,
   alert: (reason, campaign, detail) => degraded(reason, campaign, { campaign, ...detail }),
 });

@@ -1,26 +1,36 @@
 /**
- * Purpose: what the keeper knows of each race's scan (Sprint 51 fix round, lane qs; red team H1 to H3 and M3, diff audit M2,
- *          M3 and L5): the frontier (the last whole minute whose every wanted subject was READ, no touch found), the holes
- *          (minutes passed over unread: the service answered 404 for a minute too old to hold, kept as ranges to retry), what
- *          is stuck (a read that fails, with when it began) and what is pending (a touch found whose record the chain does not
- *          show yet), and the touch's own retry. The frontier and the holes are the only part worth keeping across a restart,
- *          so they alone are written to `KEEPER_RACE_STATE` (a small JSON file, one atomic write a run that changed it, as
- *          house-state.ts does; absent, the keeper keeps them in memory and a restart rescans a race from its opening,
- *          which is bounded: see race-duty.ts). A minute is never "scanned" by being skipped: a hole is unread, and counts.
- * Version: 0.1.0
- * Sprint:  51 (lane qs: the fix round)
+ * Purpose: what the keeper knows of each race's scan (Sprint 51 fix round and delta round, lane qs; red team H1 to H3, M3, D3,
+ *          D5; diff audit M2, M3 and L5): the frontier (the last whole minute whose every wanted subject was READ, no touch
+ *          found), the holes (minutes passed over unread: the service answered 404 for a minute too old to hold, kept as ranges,
+ *          each probed again on its own schedule), what is stuck (a read that fails, with when it began) and what is pending (a
+ *          touch found whose record the chain does not show yet), and the touch's own retry. The frontier and the holes are the
+ *          only part worth keeping across a restart, so they alone are written to `KEEPER_RACE_STATE` (a small JSON file, one
+ *          atomic write a run that changed it, as house-state.ts does; absent, the keeper keeps them in memory and a restart
+ *          rescans a race from its opening, which is bounded: see race-duty.ts). The file is a HINT to save requests, never a
+ *          fact: it carries the program, the cluster and each scan's Cake creation, a file of another program or cluster, of an
+ *          older format or that does not parse is ignored with a log line, and what is loaded is checked against the Cake before
+ *          its first use (race-vet.ts). A minute is never "scanned" by being skipped: a hole is unread, and counts.
+ * Version: 0.2.0 (the delta round; 0.1.0, the fix round)
+ * Sprint:  51 (lane qs: the delta round)
  */
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 
 export const MINUTE_SECS = 60n;
 
-export type Range = { from: bigint; to: bigint };
+/** A range of unread minutes; `probeAt` (chain seconds, in memory only) is when it is asked for again. */
+export type Range = { from: bigint; to: bigint; probeAt?: bigint };
 
 export type RaceScan = {
   /** The last whole minute read for every wanted subject; null before the first. */
   frontier: bigint | null;
   /** Minutes passed over unread, ascending and merged. */
   holes: Range[];
+  /** A number that grows with each new range of holes: the alerts' episode, so a filled hole never alerts again (race-alerts.ts). */
+  holeEpisode: number;
+  /** The Cake's creation the frontier and holes belong to (null: not known yet). */
+  createdAt: bigint | null;
+  /** Loaded from the file and not yet checked against the Cake (race-vet.ts). */
+  unvetted: boolean;
   /** A read that keeps failing: the minute, when (chain time) it began and why. */
   stuck: { minute: bigint; since: bigint; why: string } | null;
   /** A touch found and not yet shown on the chain: its minute, its subjects, when found. */
@@ -29,7 +39,7 @@ export type RaceScan = {
   late: { subject: number; minute: bigint } | null;
   /** The touch's own retries: how many and when (ms) the next. */
   tries: { count: number; nextAt: number };
-  /** The next time (chain seconds) a hole is probed again, or a race on curves reads its curves. */
+  /** The next time (chain seconds) a race on curves reads its curves. */
   probeAt: bigint;
   /** A race on curves: the stamp time of each curve seen graduated, by subject (race-stamps.ts; not kept across a restart). */
   graduated: Map<number, bigint>;
@@ -38,14 +48,8 @@ export type RaceScan = {
 export type RaceScans = Map<string, RaceScan>;
 
 export const newScan = (): RaceScan => ({
-  frontier: null,
-  holes: [],
-  stuck: null,
-  pending: null,
-  late: null,
-  tries: { count: 0, nextAt: 0 },
-  probeAt: 0n,
-  graduated: new Map(),
+  ...{ frontier: null, holes: [], holeEpisode: 0, createdAt: null, unvetted: false },
+  ...{ stuck: null, pending: null, late: null, tries: { count: 0, nextAt: 0 }, probeAt: 0n, graduated: new Map() },
 });
 
 export function scanOf(scans: RaceScans, cakeAt: string): RaceScan {
@@ -54,19 +58,14 @@ export function scanOf(scans: RaceScans, cakeAt: string): RaceScan {
   return s;
 }
 
-/** Marks minute `m` (ascending) as passed over unread. */
+/** Marks minute `m` (ascending) as passed over unread; a range that is not the last one's continuation is a new episode. */
 export function addHole(scan: RaceScan, m: bigint) {
   const last = scan.holes[scan.holes.length - 1];
   if (last && last.to + MINUTE_SECS === m) last.to = m;
-  else if (!last || last.to < m) scan.holes.push({ from: m, to: m });
-}
-
-/** The oldest hole's first minute was read after all: it is a hole no more. */
-export function fillFirstHole(scan: RaceScan) {
-  const first = scan.holes[0];
-  if (!first) return;
-  first.from += MINUTE_SECS;
-  if (first.from > first.to) scan.holes.shift();
+  else if (!last || last.to < m) {
+    scan.holes.push({ from: m, to: m });
+    scan.holeEpisode++;
+  }
 }
 
 /** The holes at or before `limit`: how many minutes, and the first and last of them. */
@@ -83,40 +82,50 @@ export function unreadHoles(scan: RaceScan, limit: bigint) {
   return { count: Number(count), first, last };
 }
 
-type Stored = { frontier: string | null; holes: [string, string][] };
+type Stored = { frontier: string | null; holes: [string, string][]; createdAt: string | null };
+type Log = (event: string, f: Record<string, unknown>) => void;
+/** Whose file it is: the program and the cluster the scans were made on. */
+export type RaceStateMeta = { program: string; cluster: string };
+const VERSION = 2;
 
-/** Reads the state file (absent or unreadable: nothing known, never a throw). */
-export function loadRaceState(path: string, log: (event: string, f: Record<string, unknown>) => void): RaceScans {
+/** Reads the state file (absent, of another program or cluster, of an older format or unreadable: nothing known, never a throw). */
+export function loadRaceState(path: string, log: Log, meta: RaceStateMeta): RaceScans {
   const out: RaceScans = new Map();
   if (!existsSync(path)) return out;
   try {
-    const stored = JSON.parse(readFileSync(path, "utf8")) as { scans?: Record<string, Stored> };
+    const stored = JSON.parse(readFileSync(path, "utf8")) as Partial<RaceStateMeta> & {
+      version?: number;
+      scans?: Record<string, Stored>;
+    };
+    if (stored.version !== VERSION || stored.program !== meta.program || stored.cluster !== meta.cluster) {
+      log("race-state-ignored", { why: "a file of another version, program or cluster" });
+      return out;
+    }
     for (const [at, s] of Object.entries(stored.scans ?? {})) {
       const scan = newScan();
       scan.frontier = s.frontier === null ? null : BigInt(s.frontier);
       scan.holes = s.holes.map(([a, b]) => ({ from: BigInt(a), to: BigInt(b) }));
+      [scan.createdAt, scan.unvetted] = [s.createdAt === null ? null : BigInt(s.createdAt), true];
       out.set(at, scan);
     }
   } catch (error) {
     log("race-state-unreadable", { detail: error instanceof Error ? error.message : String(error) });
+    out.clear();
   }
   return out;
 }
 
 /** Writes the frontiers and the holes, atomically (a temporary file renamed over it); a failure is logged, never thrown. */
-export function saveRaceState(
-  path: string,
-  scans: RaceScans,
-  log: (event: string, f: Record<string, unknown>) => void,
-) {
+export function saveRaceState(path: string, scans: RaceScans, log: Log, meta: RaceStateMeta) {
   const stored: Record<string, Stored> = {};
   for (const [at, s] of scans)
     stored[at] = {
       frontier: s.frontier === null ? null : String(s.frontier),
       holes: s.holes.map((h) => [String(h.from), String(h.to)]),
+      createdAt: s.createdAt === null ? null : String(s.createdAt),
     };
   try {
-    writeFileSync(`${path}.tmp`, JSON.stringify({ version: 1, scans: stored }), { mode: 0o600 });
+    writeFileSync(`${path}.tmp`, JSON.stringify({ version: VERSION, ...meta, scans: stored }), { mode: 0o600 });
     renameSync(`${path}.tmp`, path);
   } catch (error) {
     log("race-state-unwritable", { detail: error instanceof Error ? error.message : String(error) });
