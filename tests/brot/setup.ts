@@ -120,7 +120,10 @@ export function setPriceAccount(
     prevPublishTime?: bigint;
   } = {},
 ) {
-  const data = new Uint8Array(readFileSync(`tests/fixtures/${fixture}.bin`));
+  // `name@<64 hex>`: the captured account `name` as another feed (a fourth subject of a race has no capture of its own).
+  const [name, asFeed] = fixture.split("@");
+  const data = new Uint8Array(readFileSync(`tests/fixtures/${name}.bin`));
+  if (asFeed) data.set(Buffer.from(asFeed, "hex"), PRICE_OFFSETS.feedId);
   const view = new DataView(data.buffer);
   view.setBigInt64(PRICE_OFFSETS.publishTime, change.publishTime ?? START_TIME - 5n, true);
   if (change.price !== undefined) view.setBigInt64(PRICE_OFFSETS.price, change.price, true);

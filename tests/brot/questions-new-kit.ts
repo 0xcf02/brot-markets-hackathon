@@ -21,18 +21,24 @@ import {
   PotFormat,
   potWorld,
   readPot,
+  readPotEntry,
   type PotAsk,
   type PotAt,
 } from "./questions-pot-kit";
-import { entriesOf, gone, settleAll, total } from "./questions-pot-settle-kit";
-import { expectOk, send, setPriceAccount, setTime, type World } from "./setup";
-import { tokenBalance } from "./usdc-kit";
+import { entriesOf, gone, potFinalizeIx, potTallyIx, settleAll, total } from "./questions-pot-settle-kit";
+import { balance, expectError, expectOk, send, setPriceAccount, setTime, type World } from "./setup";
+import { ataOf, tokenBalance } from "./usdc-kit";
 import type { UsdcWorld } from "./usdc-support";
 
 export const E8 = 100_000_000n;
-export type Feed = (typeof CHOICE)[number];
+export type Feed = keyof typeof FIXTURE;
 /** The feeds' prices as the fixtures hold them (exponent −8): BTC US$85,212, SOL US$119.2, ETH US$1,696. */
-export const LIVE: Record<Feed, bigint> = { BTC: 8_521_233_806_870n, SOL: 11_921_844_516n, ETH: 169_584_104_951n };
+export const LIVE: Record<Feed, bigint> = {
+  BTC: 8_521_233_806_870n,
+  SOL: 11_921_844_516n,
+  ETH: 169_584_104_951n,
+  WBTC: 8_521_233_806_870n,
+};
 
 /** A feed's sponsored account: SOL/USD's and BTC/USD's are the world's, ETH/USD's is made here. */
 export async function sponsoredOf(feed: Feed): Promise<Address> {
@@ -72,17 +78,27 @@ export function raceAsk(
   };
 }
 
-/** A race on BTC and SOL (absolute targets US$100,000 and US$140, or +10% in bps) opened by a wallet, live accounts fresh. */
-export async function openRace(o: { usdc?: boolean; percent?: boolean } = {}) {
+/** The absolute target of a subject of the tests' races (a percent race takes +10% in bps). */
+export const TARGET: Record<Feed, bigint> = {
+  BTC: 100_000n * E8,
+  SOL: 140n * E8,
+  ETH: 2_000n * E8,
+  WBTC: 100_000n * E8,
+};
+
+/** A race on `feeds` (in ascending feed id: WBTC, BTC, SOL, ETH) opened by a wallet, the live accounts fresh. */
+export async function openRaceOf(feeds: readonly Feed[], o: { usdc?: boolean; percent?: boolean } = {}) {
   const w = await potWorld({ formats: (1 << 2) | (1 << PotFormat.Race) });
-  const feeds: Feed[] = ["BTC", "SOL"];
   const live = await installLive(w, feeds);
-  const targets = o.percent ? [1_000n, 1_000n] : [100_000n * E8, 140n * E8];
+  const targets = feeds.map((f) => (o.percent ? 1_000n : TARGET[f]));
   const a = raceAsk(ask(w).deadlineAt, { feeds, targets, percent: o.percent, usdc: o.usdc });
   const at = await openPot(w, a, "paid", o.percent ? {} : { extra: live });
   const pot = readPot(w, at.pot);
   return { w, at, live, feeds, opens: minuteOf(pot.opens_at as bigint), deadline: pot.deadline_at as bigint };
 }
+
+/** A race on BTC and SOL (absolute targets US$100,000 and US$140, or +10% in bps) opened by a wallet, live accounts fresh. */
+export const openRace = (o: { usdc?: boolean; percent?: boolean } = {}) => openRaceOf(["BTC", "SOL"], o);
 
 /** `cake_record` `what` 3: a touch of subject `i` at `minute`, proven by `price` published `gap` seconds after it. */
 export async function touch(w: World, at: PotAt, i: number, feed: Feed, minute: bigint, price: bigint, gap = 2n) {
@@ -126,23 +142,54 @@ export async function recordPrices(
 }
 
 /**
+ * No team act: every join is tallied, `pot_finalize` is refused one second before the review window ends (`PotNotFinal`) and
+ * taken at its end (a race decided early is paid before its deadline: the caller reads the clock).
+ */
+export async function finalizeByLapse(w: UsdcWorld, at: PotAt, bakers: Address[]) {
+  const ends = readPot(w, at.pot).review_ends_at as bigint;
+  setTime(w.client, ends - 1n);
+  expectError(await send(w, [await potFinalizeIx(at)]), "PotNotFinal");
+  // The lapse made the question final: now its joins are tallied, and the snapshot is taken.
+  setTime(w.client, ends);
+  for (const e of await entriesOf(w, at, bakers)) {
+    const count = Number(readPotEntry(w, e.entry).join_count);
+    expectOk(await send(w, [await potTallyIx(at, e.entry, e.baker, 0, count)]));
+  }
+  expectOk(await send(w, [await potFinalizeIx(at)]));
+}
+
+/** What a wallet holds in the pot's currency (SOL, or USDC in its token account), whether or not the pot still exists. */
+export const purse = async (w: UsdcWorld, usdc: boolean, wallet: Address) =>
+  usdc ? tokenBalance(w, await ataOf(wallet, w.mint)) : balance(w, wallet);
+
+/**
  * A pot from its resolution to its close: the team confirms, every entry is tallied, finalized and settled, and the
  * wallets, the pot's accounts and the fee vault hold what they held in all (every unit at a named payee).
  */
-export async function closeOut(w: UsdcWorld, at: PotAt, bakers: KeyPairSigner[], usdc: boolean) {
+export async function closeOut(
+  w: UsdcWorld,
+  at: PotAt,
+  bakers: KeyPairSigner[],
+  usdc: boolean,
+  o: { lapse?: boolean } = {},
+) {
   const payer = readPot(w, at.pot).payer as Address;
   const people = bakers.map((b) => b.address);
   const wallets = [...new Set([payer, w.creator.address, ...people])];
   const held = [at.pot, at.vault, at.cake, at.question];
-  for (const e of await entriesOf(w, at, people)) held.push(e.entry, await P.potJoinPda(e.entry, 0));
-  expectOk(await send(w, [await potConfirmIx(w.team, at.pot)]));
+  for (const e of await entriesOf(w, at, people)) {
+    held.push(e.entry);
+    for (let j = 0; j < Number(readPotEntry(w, e.entry).join_count); j++) held.push(await P.potJoinPda(e.entry, j));
+  }
+  if (o.lapse) await finalizeByLapse(w, at, people);
+  else expectOk(await send(w, [await potConfirmIx(w.team, at.pot)]));
   if (usdc) held.push(at.tokenVault);
   const mid = await total(w, wallets, held, usdc);
   const inVault = usdc ? tokenBalance(w, at.tokenVault) : 0n;
-  await settleAll(w, at, people, { payer });
+  await settleAll(w, at, people, { payer, finalized: o.lapse });
   for (const a of [at.pot, at.vault, at.cake, at.question])
     if (!gone(w, a)) throw new Error("an account of the pot is left");
   const after = await total(w, wallets, [], usdc);
   if (after.sol !== mid.sol || after.units !== mid.units + inVault)
-    throw new Error(`a unit moved: ${JSON.stringify([mid, after])}`);
+    throw new Error(`a unit moved: ${[mid.sol, mid.units, inVault, after.sol, after.units].join(" ")}`);
 }

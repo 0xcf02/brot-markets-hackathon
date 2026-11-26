@@ -19,7 +19,13 @@ export const WEEK = 7n * P.DAY;
 export const E8 = 100_000_000n;
 /** This build's one pair: F4 on Pyth prices. The three devnet feeds with fixtures, in ascending feed id order. */
 export const CHOICE = ["BTC", "SOL", "ETH"] as const;
-export const FIXTURE = { BTC: "pyth-btc-usd-devnet", SOL: "pyth-sol-usd-devnet", ETH: "pyth-eth-usd-devnet" } as const;
+export const FIXTURE = {
+  BTC: "pyth-btc-usd-devnet",
+  SOL: "pyth-sol-usd-devnet",
+  ETH: "pyth-eth-usd-devnet",
+  /** A fourth price subject of a race: BTC's capture as WBTC/USD (feed id c9d8..., below BTC's in ascending order). */
+  WBTC: "pyth-btc-usd-devnet@c9d8b075a5c69303365ae23633d4e085199bf5c520a3b90fed1322a0342ffc33",
+} as const;
 
 /** A pot question as a test names it: F4 on the three feeds by default. */
 export type PotAsk = {
