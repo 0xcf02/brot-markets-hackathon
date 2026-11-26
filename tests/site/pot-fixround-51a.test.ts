@@ -33,8 +33,7 @@ const whenBase = (field: number) =>
     epochStart: field === 1 ? 1_124n : 0n,
   });
 const chain = (slot: bigint, epoch: bigint): R.ChainTime => ({ slot, epoch, unixTimestamp: OPENS + 100n });
-const pageAt = (cake: R.Cake, c: R.ChainTime) =>
-  potPageModel({ pot: potOf({ money: [0n, 0n, 0n] }), cake, chain: c });
+const pageAt = (cake: R.Cake, c: R.ChainTime) => potPageModel({ pot: potOf({ money: [0n, 0n, 0n] }), cake, chain: c });
 
 describe("an F9 Clock question's page", () => {
   test("a slot question is open before its slot and locked at it (the SDK's rule)", () => {

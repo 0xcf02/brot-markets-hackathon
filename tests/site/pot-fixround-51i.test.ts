@@ -80,8 +80,11 @@ describe("the shared transaction reads", () => {
     const second = (await eventsIn(rpc, SIG))!;
     expect([first.length, second.length, state.calls]).toEqual([1, 1, 1]);
     expect(first).not.toBe(second);
-    first.push(first[0]!);
-    first.length = 0;
+    // A caller that empties or sorts what it was given cannot corrupt the next read.
+    for (const mine of [first, second]) {
+      mine.push(mine[0]!);
+      mine.length = 0;
+    }
     expect((await eventsIn(rpc, SIG))!).toHaveLength(1);
     // Another client reads again: a cache is never shared across clients (wallets).
     const other = client([recorded()]);

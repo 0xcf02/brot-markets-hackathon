@@ -156,6 +156,43 @@ describe("lane qp's fix round in the SDK", () => {
     ] as [Address, number][]);
   });
 
+  test("a race join's price accounts are derived from the Cake the screen read, never trusted from the caller", async () => {
+    const baker = await generateKeyPairSigner();
+    const pot = await P.potPda(Uint8Array.from({ length: 32 }, (_, i) => i + 13));
+    const seat = await P.potCakePda(pot);
+    const cake = race(0);
+    const lock = await R.raceJoinAccounts(cake);
+    expect(lock).toHaveLength(2);
+    const join = (accounts: Address[]) =>
+      T.buildPotJoin({
+        baker,
+        pot,
+        answer: 0,
+        minReturnBps: 0,
+        expectedEntryTotal: 0n,
+        joinIndex: 0,
+        amount: 1_000_000_000n,
+        lockAccounts: accounts,
+      });
+    const said = async (accounts: Address[], context: object) =>
+      T.summarizeInstructions([await join(accounts)], { context }).items[0]!;
+    const withCake = { ...devnet, cakes: new Map([[seat as string, cake]]) };
+    const ok = await said(lock as Address[], withCake);
+    expect(ok.trusted).toBe(true);
+    expect(ok.text).toContain(`reading the price accounts ${lock.join(", ")}`);
+    expect(ok.text).toContain("within the join buffer of its target");
+    // Another account, the right ones swapped, or the Cake not read: not trusted.
+    expect((await said([lock[0]!, await fresh()] as Address[], withCake)).trusted).toBe(false);
+    expect((await said([lock[1]!, lock[0]!] as Address[], withCake)).trusted).toBe(false);
+    expect((await said(lock as Address[], devnet)).trusted).toBe(false);
+    // A pot that is no race names no price account, and one passed is not trusted.
+    const count = {
+      ...devnet,
+      cakes: new Map([[seat as string, cakeOfNew({ format: R.Format.HowMany, answers: 3 })]]),
+    };
+    expect((await said([lock[0]!] as Address[], count)).trusted).toBe(false);
+  });
+
   test("the route's race view refuses a touch of minute 0: a forged measure is never drawn as a touch", () => {
     const view = (minute: string) => ({
       kind: "race",

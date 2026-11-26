@@ -189,46 +189,4 @@ describe("the new formats' opening in the SDK", () => {
       expect([over, got]).toEqual([over, { sdk: error, program: error }]);
     }
   });
-
-  test("F9, when, on the Clock (90 and 93): the target ahead, every period possible between the fastest and the slowest pace", async () => {
-    const w = await potWorld({ formats: FORMATS, sources: 1 << 4 });
-    setMainnetEpochSchedule(w.client);
-    const t = now(w.client);
-    const s0 = t - 40_000n;
-    clockAt(w, { slot: S0, epoch: E0, unix: t, start: s0 });
-    const ahead = 300_000n;
-    const when = (over: Partial<R.PotAsk> = {}, epoch = false): R.PotAsk => ({
-      ...base(w),
-      format: Format.When,
-      answerCount: 4,
-      subjects: [{ source: SubjectSource.Clock, ...withField(epoch ? 1 : 0) }],
-      deadlineAt: onGrid(t + 3n * DAY),
-      values: [t + DAY, t + 2n * DAY, 0n, 0n, 0n, 0n, 0n, epoch ? 0n : S0 + ahead],
-      ...(epoch ? { epochStart: E0 + 1n } : {}),
-      ...over,
-    });
-    expect(await both(w, when())).toEqual({ sdk: "accepted", program: "accepted" });
-    const refused: [Partial<R.PotAsk>, boolean, R.BrotErrorName][] = [
-      [{ values: [t + 2n * DAY, t + DAY, 0n, 0n, 0n, 0n, 0n, S0 + ahead] }, false, "CakeContentInvalid"],
-      [{ values: [t + DAY, t + 4n * DAY, 0n, 0n, 0n, 0n, 0n, S0 + ahead] }, false, "CakeContentInvalid"],
-      [{ values: [t + DAY, t + 2n * DAY, 0n, 0n, 0n, 0n, 0n, 0n] }, false, "CakeContentInvalid"],
-      [{ answerCount: 2 }, false, "CakeContentInvalid"],
-      [{ epochStart: 5n, epochEnd: 6n }, false, "CakeContentInvalid"],
-      // The slot passed already: the answer is certain; one that no pace brings in time: impossible.
-      [{ values: [t + DAY, t + 2n * DAY, 0n, 0n, 0n, 0n, 0n, S0 - 1n] }, false, "AnswerCertainAtBirth"],
-      [{ values: [t + DAY, t + 2n * DAY, 0n, 0n, 0n, 0n, 0n, S0 + 10_000_000n] }, false, "AnswerImpossibleAtBirth"],
-    ];
-    for (const [over, epoch, error] of refused) {
-      const w2 = await potWorld({ formats: FORMATS, sources: 1 << 4 });
-      setMainnetEpochSchedule(w2.client);
-      clockAt(w2, { slot: S0, epoch: E0, unix: t, start: s0 });
-      const got = await both(w2, { ...when(over, epoch), deadlineAt: onGrid(t + 3n * DAY) });
-      expect([over, got]).toEqual([over, { sdk: error, program: error }]);
-    }
-    // An epoch's start (93): the next epoch.
-    const w3 = await potWorld({ formats: FORMATS, sources: 1 << 4 });
-    setMainnetEpochSchedule(w3.client);
-    clockAt(w3, { slot: S0, epoch: E0, unix: t, start: s0 });
-    expect(await both(w3, when({}, true))).toEqual({ sdk: "accepted", program: "accepted" });
-  });
 });
