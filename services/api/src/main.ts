@@ -12,9 +12,10 @@
  *          (keyed/config.ts); the start line says `keys` true or false. Since Sprint 43, token pictures go to the icon
  *          service at API_ICONS_URL (icons-proxy.ts), each request with the same kind of salted client key.
  *          Since Sprint 46, an event the build does not know is skipped by the history and alerted (`unknown_event`).
- * Version: 0.10.0 (Sprint 46: unknown events; 0.9.0, Sprint 43: the icons route; 0.8.1, Sprint 38's fix round: the
- *          keyed settings; 0.8.0, the keyed API)
- * Sprint:  08 (indexer and API, hackathon MVP); 13; 31; 34; 38; 43; 46
+ *          Since Sprint 51, after each snapshot also the indexer's two facts of each pot opening (pot-openings.ts).
+ * Version: 0.11.0 (Sprint 51: the pot openings; 0.10.0, Sprint 46: unknown events; 0.9.0, Sprint 43: the icons route;
+ *          0.8.1, Sprint 38's fix round: the keyed settings; 0.8.0, the keyed API)
+ * Sprint:  08 (indexer and API, hackathon MVP); 13; 31; 34; 38; 43; 46; 51
  *
  * Run: API_RPC_URL=... bun services/api/src/main.ts
  */
@@ -33,6 +34,7 @@ import { createKeyLedger } from "./keyed/ledger";
 import { sdkPrepare } from "./keyed/join";
 import { createKeyedHandler } from "./keyed/routes";
 import { createNames } from "./names";
+import { createPotOpenings } from "./pot-openings";
 import { createPrice } from "./price";
 import { pythSource } from "./price-source";
 import { createHandler } from "./routes";
@@ -52,6 +54,7 @@ const refused = (address: string, kind: string, error: string) =>
   void alerter.alert("undecodable_event", `account:${address}`, { account: address, account_kind: kind, error });
 const store = createStore(rpc, (r) => takeSnapshot(r, refused));
 const labels = createTeamLabels(config.indexerUrl);
+const potOpenings = createPotOpenings(config.indexerUrl);
 // The history can read through its own RPC (API_HISTORY_RPC_URL), so its bursts never spend the snapshot's rate limit.
 const history = createHistory(config.historyRpcUrl ? rpcFor(config.historyRpcUrl) : rpc, {
   perRefresh: config.historyPerRefresh,
@@ -77,6 +80,7 @@ const handle = createHandler(store, {
   indexer: createIndexerProxy(config.indexerUrl),
   icons: createIconsProxy(config.iconsUrl, { trustCf: config.trustCfConnectingIp, tunnelSecret: config.tunnelSecret }),
   labels,
+  potOpenings,
   crumbs: createCrumbsProxy(config.ledgerUrl, {
     trustCf: config.trustCfConnectingIp,
     tunnelSecret: config.tunnelSecret,
@@ -121,6 +125,7 @@ async function snapshotLoop() {
   for (;;) {
     await store.refresh();
     await labels.refresh();
+    await potOpenings.refresh();
     const snap = store.current();
     log({
       event: store.lastError() ? "refresh-error" : "refresh",
@@ -128,6 +133,7 @@ async function snapshotLoop() {
       campaigns: snap?.rows.length ?? null,
       asOfSlot: snap ? snap.asOfSlot.toString() : null,
       labelsError: labels.lastError(),
+      potOpeningsError: potOpenings.lastError(),
     });
     await pause();
   }
