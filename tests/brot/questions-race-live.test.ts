@@ -210,6 +210,20 @@ describe("race liveness", () => {
     expect(cakeLive(w, at.cake)).toMatchObject({ made: 0, stale: 0, exponentChanged: 0 });
   });
 
+  test("a percent race's liveness needs the subject's baseline first: the baseline writes the exponent the proof is held to", async () => {
+    const r = await openRace({ percent: true });
+    clockAt(r.w, r.deadline + 10n);
+    expectError(await alive(r.w, r.at, 0, "BTC"), "BaselineNotRecorded");
+    expect(cakeLive(r.w, r.at.cake).made).toBe(0);
+    // With the baseline made (a late baseline cannot be: its window is the first day) nothing here is refused for it.
+    const early = await openRace({ percent: true });
+    clockAt(early.w, early.opens + 10n);
+    expectOk(await recordPrices(early.w, early.at, 0, [LIVE.BTC, LIVE.SOL], FEEDS));
+    clockAt(early.w, early.deadline + 10n);
+    expectOk(await alive(early.w, early.at, 0, "BTC"));
+    expect(cakeLive(early.w, early.at.cake)).toMatchObject({ made: 1, stale: 0, exponentChanged: 0 });
+  });
+
   test("no other Cake takes it: a kind 19 Cake and F9 are InstructionNotBuilt, a race on curves BadInstructionData, a resolved race CakeNotOpen", async () => {
     // Kind 19.
     const k = await cakeWorld();
