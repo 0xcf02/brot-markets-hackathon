@@ -14,12 +14,11 @@ import type { GlobalConfig } from "@brot/sdk/read";
 import type { PotSummary } from "@brot/sdk/schemas";
 import { useWallet } from "@solana/wallet-adapter-react";
 
-import { RPC_URL } from "@/lib/config";
 import { YOURS } from "@/features/campaign-page/copy-states";
-import { patientRpc } from "@/features/my-entries/patient-rpc";
 import { loadConfig } from "@/features/pot/load";
 import { potPageWin } from "./pot-page-win";
 import type { PotWinScreen } from "./pot-win-view";
+import { listedFor, readerFor } from "./wallet-look";
 import { WinBox } from "./win-box";
 
 export function PotWinBox({ pot }: { pot: PotSummary }) {
@@ -29,18 +28,17 @@ export function PotWinBox({ pot }: { pot: PotSummary }) {
   useEffect(() => {
     if (!wallet) return;
     let live = true;
-    const stop = new AbortController();
-    const reader = patientRpc(RPC_URL, stop.signal);
+    // The wallet's one reader and listing, shared with the site-wide look (./wallet-look.ts): the wallet is listed once.
+    const reader = readerFor(wallet);
     loadConfig(reader)
       .catch((): GlobalConfig | null => null)
-      .then((config) => potPageWin({ rpc: reader, wallet, config, pot }))
+      .then((config) => potPageWin({ rpc: reader, wallet, config, pot, listed: listedFor(wallet) }))
       .then(
         (screen) => live && setFound(screen ? { wallet, screen } : null),
         () => undefined,
       );
     return () => {
       live = false;
-      stop.abort();
     };
   }, [wallet, pot]);
   if (!wallet || !found || found.wallet !== wallet) return null;

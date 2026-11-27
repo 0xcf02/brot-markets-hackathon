@@ -4,7 +4,7 @@
  *          several answers (./pot-wins.ts `potWinOf`: every answer it was paid on a winning one, the pot a split, more back than in, no
  *          house demonstration) in the campaigns' own screen (./present.ts `winView`), with the answers it held for its sides, the winning
  *          answers for the result, the pot's own tile and its page. Nothing here names a wallet. A settlement is shareable by link only when
- *          the wallet has one settled entry in the pot (the link names one settlement, and its card shows that entry's money): with several
+ *          the wallet has one settled entry in the pot (the link names one settlement, and its card shows what the read API sums for the wallet on that answer: its own money and its Turbo, never a voucher part): with several
  *          the dialog and its picture are the wallet's own, and no link says more than the one entry could. Pure, so a test reads it.
  * Version: 0.1.0
  * Sprint:  52 (lane qw)
@@ -17,6 +17,9 @@ import type { WinCampaign, WinView } from "./present";
 import { potSeenId, type PotPaid, type PotWin } from "./pot-wins";
 
 /** [PROP] The pot's tile on the receipt and the card: a letter and a name for "a question with several answers". */
+/** [PROP] One short line in a pot's share panel: a posted picture stays public (privacy L3). */
+export const POT_SHARE_NOTE = "A picture you share stays public.";
+
 export const POT_TILE = { letter: "Q", label: "Question" } as const;
 
 /** "A", "A and B", "A, B and C". */
@@ -82,6 +85,7 @@ export function potWinScreen(win: PotWin, p: PotSummary, entries: readonly PotPa
     refine: (view) => ({
       ...view,
       tile,
+      shareNote: POT_SHARE_NOTE,
       outcomeWord: winning,
       card: { ...view.card, kind: tile, outcomeWord: winning },
     }),

@@ -75,6 +75,7 @@ export function VictoryShare({ view, url }: { view: WinView; url: string }) {
       <canvas ref={canvas} className={`vs-canvas vs-canvas-${format}`} role="img" aria-label={SHARE.preview} />
       <div className="vs-chips-box">
         <p className="vs-fixed">{SHARE.legend}</p>
+        {view.shareNote ? <p className="vs-fixed">{view.shareNote}</p> : null}
         <div className="vs-chips">
           {SHARE.chips()
             .filter((chip) => !chip.solOnly || view.usd !== null)

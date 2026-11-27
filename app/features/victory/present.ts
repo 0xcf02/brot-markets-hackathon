@@ -47,6 +47,8 @@ export type WinView = {
   outcome: "YES" | "NO";
   /** The result's word as shown: YES or NO, or kind 19's answer name. */
   outcomeWord?: string;
+  /** A pot's share panel adds one short line under its legend (Sprint 52, privacy L3): a shared picture cannot be taken back. */
+  shareNote?: string;
   question: string;
   multiple: string;
   net: string;

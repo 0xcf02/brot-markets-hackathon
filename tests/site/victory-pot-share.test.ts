@@ -121,16 +121,16 @@ describe("the Victory Screen for a pot", () => {
   });
 
   test("the shared win's shape: a split that is no demonstration with more back than in; its URL names a settlement and no wallet", async () => {
+    // The body is the route's own shape (services/indexer/src/api/pot-shapes-detail.ts `PotWin`, its header example), never one invented here.
     const body = (over: Record<string, unknown> = {}, pot = {}) => ({
+      as_of_slot: "950",
+      chain_time: "1800000950",
       key: `${SIG}.0.0`,
-      put: "2000000000",
+      answer: 2,
+      put: { amount: "2000000000", turbo: "0", voucher: "0" },
       back: { amount: "2890000000", turbo: "0" },
       settled_at: "1800700000",
-      pot: PotAnswerSchema.parse({
-        as_of_slot: "950",
-        chain_time: "1800000950",
-        ...summary({ phase: "closed", settle_mode: "Split", winners: [2], house_demo: false, ...pot }),
-      }),
+      pot: summary({ phase: "closed", settle_mode: "Split", winners: [2], house_demo: false, ...pot }),
       ...over,
     });
     const got = sharedPotWinOf(body());
@@ -153,7 +153,14 @@ describe("the Victory Screen for a pot", () => {
       ["no winner", { winners: [] }],
     ] as const)
       expect([name, sharedPotWinOf(body({}, more))]).toEqual([name, null]);
-    expect(sharedPotWinOf(body({ put: "2890000000" }))).toBeNull();
+    expect(sharedPotWinOf(body({ put: { amount: "2890000000", turbo: "0", voucher: "0" } }))).toBeNull();
+    // The wallet's own money is the answer's amount and its Turbo; a voucher's part is not its own money.
+    expect(sharedPotWinOf(body({ put: { amount: "1000000000", turbo: "0", voucher: "1000000000" } }))?.win.net).toBe(
+      1_890_000_000n,
+    );
+    expect(sharedPotWinOf(body({ put: { amount: "1000000000", turbo: "1890000000", voucher: "0" } }))).toBeNull();
+    // The card names the ENTRY's answer, never every winner of a tie.
+    expect(sharedPotWinOf(body({ answer: 1 }, { winners: [1, 2] }))?.win.answers).toEqual([1]);
     // The URL carries the settlement only, a 404 is no win, anything else throws.
     const urls: string[] = [];
     const answer = (status: number) => async (url: string) => {

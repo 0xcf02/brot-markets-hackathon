@@ -8,25 +8,26 @@
  * Sprint:  52 (lane qw)
  */
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 
 import { multipleOf } from "./model";
+import { gatedPotWin, type CardGateDeps } from "./pot-card-gate";
+import { potSiteOf } from "./pot-site";
 import { potWinScreen } from "./pot-win-view";
-import { readSharedPotWin } from "./shared-pot-win-api";
 import { isShareKey, potCardPathOf, readFlags } from "./share-link";
-import { siteOf } from "./win-meta";
 
 const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
 export async function potWinMetadata(
   pot: string,
   query: Record<string, string | string[] | undefined>,
+  deps: CardGateDeps = {},
 ): Promise<Metadata | null> {
   const [key, flags] = [one(query.w), one(query.s)];
   if (!isShareKey(key) || !flags || !readFlags(flags)) return null;
-  const shared = await readSharedPotWin(key).catch(() => null);
-  if (!shared || shared.pot.pot !== pot) return null;
-  const { origin } = siteOf(await headers());
+  // The same gate as the card (./pot-card-gate.ts): nothing is asked of the read API before the config says a pot format is on.
+  const shared = await gatedPotWin(key, pot, deps).catch(() => null);
+  if (!shared) return null;
+  const { origin } = potSiteOf();
   const image = `${origin}${potCardPathOf(pot, key, flags)}`;
   const screen = potWinScreen(shared.win, shared.pot, []);
   const title = `Called it: ${multipleOf(screen.win)} on Brot Markets`;

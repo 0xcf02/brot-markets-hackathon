@@ -20,8 +20,6 @@ import { useWallet } from "@solana/wallet-adapter-react";
 
 import { useDismissToast, useToast } from "@/components/toast";
 import { asset } from "@/lib/base-path";
-import { RPC_URL } from "@/lib/config";
-import { patientRpc } from "@/features/my-entries/patient-rpc";
 import { ART } from "./card-draw";
 import { closedQuestionOf } from "./closed-question";
 import { WIN } from "./copy";
@@ -31,7 +29,8 @@ import type { GlobalConfig } from "@brot/sdk/read";
 import { closedLookup, findWins, type FoundWin } from "./find-wins";
 import { potWinLook } from "./pot-look";
 import { potSeenId, potToastOf, type PotWin } from "./pot-wins";
-import { signaturesOnce } from "./signatures";
+import type { SignaturesOnce } from "./signatures";
+import { listedFor, readerFor } from "./wallet-look";
 import { multipleOf, netOf } from "./model";
 import { amountOf, closedWinCampaignOf } from "./present";
 import { markSeen, seeHere, shouldRaise } from "./seen";
@@ -70,9 +69,8 @@ export function WinWatch() {
         }),
       );
     };
-    // Its reads wait out the relay's rate limit, as My entries' do, and stop when the wallet changes or leaves.
-    const stop = new AbortController();
-    const reader = patientRpc(RPC_URL, stop.signal);
+    // Its reads wait out the relay's rate limit, as My entries' do, share the wallet's one reader and listing with the pot page's box (./wallet-look.ts), and stop when another wallet connects.
+    const reader = readerFor(wallet);
     let tries = 0;
     let soon: number | undefined;
     const again = () => {
@@ -100,7 +98,7 @@ export function WinWatch() {
         }),
       );
     };
-    const potLook = async (listed: ReturnType<typeof signaturesOnce>): Promise<boolean> => {
+    const potLook = async (listed: SignaturesOnce): Promise<boolean> => {
       config ??= await loadConfig(reader).catch(() => null);
       const got = await potWinLook({ rpc: reader, wallet, config, api: potApi, listed });
       if (live) got.wins.forEach(raisePot);
@@ -108,7 +106,7 @@ export function WinWatch() {
     };
     const look = (): Promise<void> => {
       // The wallet's newest signatures are listed once for both looks.
-      const listed = signaturesOnce(reader, wallet);
+      const listed = listedFor(wallet);
       return findWins(reader, wallet, closedLookup(), listed)
         .then(async ({ wins, complete }) => {
           if (!live) return;
@@ -126,7 +124,6 @@ export function WinWatch() {
     return () => {
       live = false;
       raisedToasts.forEach((id) => dismissToast(id));
-      stop.abort();
       window.clearInterval(timer);
       window.clearTimeout(soon);
     };
