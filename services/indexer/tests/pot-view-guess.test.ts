@@ -106,6 +106,22 @@ describe("the typed guess's view", () => {
     expect(later.passes).toEqual([{ pass: 1, radius: "300" }]);
   });
 
+  test("a measure at or below zero voids StaleFeed (lane qp's fix round): refunded, no radius, no measured value, no winners", () => {
+    const v = guessView(
+      facts({ joins: JOINS, resolved: resolved(CakeState.Void, { measured: 0n, radius: 0n }), voided: VoidReason.StaleFeed, finalized: refund }),
+      ask,
+    );
+    expect([v.state, v.final, v.measured, v.claimed_radius, v.confirmed_radius, v.winners, v.pass_count]).toEqual(["refunded", false, null, null, null, null, 0]);
+    expect(v.guess_count).toBe(3); // the guesses were made; every wallet gets everything back
+  });
+
+  test("a recount page carries entries_tallied 1 (qp): the passes are counted by their number, never by summing the field", () => {
+    // 100 entries confirmed on the third pass: every page of passes 2 and 3 reports one entry tallied (300 if the field were summed)
+    const pages = (pass: number) => Array.from({ length: 100 }, () => ({ pass, radius: [1_000n, 500n, 250n][pass - 1]!, entriesTallied: 1 }));
+    const v = guessView(facts({ joins: JOINS, resolved: resolved(), tallies: [...pages(1), ...pages(2), ...pages(3)], finalized: split }), ask);
+    expect([v.pass_count, v.passes.map((x) => x.pass), v.state, v.confirmed_radius]).toEqual([3, [1, 2, 3], "confirmed", "250"]);
+  });
+
   test("a pot nobody guessed in, finalized: empty, never confirmed with a null radius", () => {
     const v = guessView(facts({ resolved: resolved(), finalized: split }), ask);
     expect([v.state, v.confirmed_radius, v.winners, v.guess_count, v.guesses]).toEqual(["empty", null, null, 0, []]);
