@@ -40,26 +40,22 @@ describe("addenda: the backstop before InstructionNotBuilt (item 15)", () => {
     expectOk((await recordAll(w, at, 1, TO)).sent);
     expectOk(await send(w, [cakeResolveIx(at.cake, at.pot)]));
     expectOk(await send(w, [await potConfirmIx(w.team, at.pot)]));
-    // The state a guess pot (Sprint 52) is in: no answer to read.
-    patchAccount(w, at.pot, POT, { answer_count: 0 });
-    expectError(await send(w, [await potFinalizeIx(at)]), "InstructionNotBuilt");
-    const finalAt = readPot(w, at.pot).final_at as bigint;
-    setTime(w.client, finalAt + BACKSTOP - 1n);
-    expectError(await send(w, [await potFinalizeIx(at)]), "InstructionNotBuilt");
-    setTime(w.client, finalAt + BACKSTOP);
+    // The state a guess pot (Sprint 52) is in with entries whose radius is not confirmed: no snapshot until the backstop.
+    patchAccount(w, at.pot, POT, { answer_count: 0, entry_count: 1 });
+    expectError(await send(w, [await potFinalizeIx(at)]), "RadiusUnconfirmed");
+    const resolvedAt = readPot(w, at.pot).resolved_at as bigint;
+    setTime(w.client, resolvedAt + BACKSTOP - 1n);
+    expectError(await send(w, [await potFinalizeIx(at)]), "RadiusUnconfirmed");
+    setTime(w.client, resolvedAt + BACKSTOP);
     expectOk(await send(w, [await potFinalizeIx(at)]));
     const pot = readPot(w, at.pot);
     expect([pot.status, pot.settle_mode, pot.backstop, pot.void_reason]).toEqual([
-      P.Status.Settled,
+      P.Status.Settling,
       3,
       1,
       P.VoidReason.MissedWindow,
     ]);
-    // Refunded to the unit: the opening fee returns to its payer (a house failure), nothing is kept, the pot closes.
-    expectOk(await send(w, [await collectFeeIx(w, at)]));
-    expectOk(await send(w, [await prizeIx(w, at, pot.creator)]));
-    expectOk(await send(w, [await potCloseIx(w, at, pot.creator)]));
-    expect(gone(w, at.pot)).toBe(true);
+    // (The pot names an entry that does not exist, so it stays Settling: the next test refunds a real one to the unit.)
   });
 });
 

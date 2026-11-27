@@ -216,6 +216,13 @@ describe("powers table", () => {
       "pots/join_race": null,
       "pots/reread_race": null,
       "pots/opening_clock": null,
+      // Sprint 52: the guess's modules, helpers of `pot_join`, `pot_open`, `cake_resolve`, `pot_tally`, `pot_guess_recount` and `pot_finalize`.
+      "cakes/pot_guess": null,
+      "pots/guess_pass": null,
+      "pots/guess_settle": null,
+      "pots/join_guess": null,
+      "pots/shape_guess": null,
+      "pots/tally_gate": null,
     };
     // A stub that refuses every call until its lane, which maps it above and names its power in content/powers.md (a
     // new row needs the founders).
