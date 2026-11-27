@@ -70,12 +70,17 @@ export function potVisible(
 }
 
 /** The shapes of the creation box, each with the format and the source it needs. */
-export type PotShape = "rises" | "falls" | "ranges" | "slot";
+export type PotShape = "rises" | "falls" | "ranges" | "slot" | "race" | "when" | "count" | "rank";
 const NEEDS: Record<PotShape, { format: Format; source: SubjectSource }> = {
   rises: { format: Format.MultipleChoice, source: SubjectSource.PythPrice },
   falls: { format: Format.MultipleChoice, source: SubjectSource.PythPrice },
   ranges: { format: Format.Ranges, source: SubjectSource.PythPrice },
   slot: { format: Format.Ranges, source: SubjectSource.Clock },
+  // Sprint 52 (carried from 51): the four formats' boxes, each by its own bit and its own public source (hidden while off).
+  race: { format: Format.Race, source: SubjectSource.PythPrice },
+  when: { format: Format.When, source: SubjectSource.Clock },
+  count: { format: Format.HowMany, source: SubjectSource.PythPrice },
+  rank: { format: Format.Ranking, source: SubjectSource.PythPrice },
 };
 
 /**

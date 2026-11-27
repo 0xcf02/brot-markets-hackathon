@@ -15,15 +15,7 @@
 import { useEffect, useState } from "react";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { address, createNoopSigner } from "@solana/kit";
-import {
-  feedsOf,
-  fetchRaw,
-  readChainTime,
-  readPriceUpdate,
-  sponsoredPriceAddress,
-  SubjectSource,
-  type GlobalConfig,
-} from "@brot/sdk/read";
+import { Format, readChainTime, SubjectSource, type GlobalConfig } from "@brot/sdk/read";
 import { preparePotOpening, readPace, type PreparedPotOpening } from "@brot/sdk/tx";
 
 import { BUILT_FOR } from "@/lib/deploy";
@@ -32,8 +24,10 @@ import { saidText, refusalSaid } from "../pot/copy-open";
 import { loadConfig } from "../pot/load";
 import { potReader } from "../pot/poll";
 import { lastValidOf, walletTransaction, watchSignature } from "../pot/send";
+import { exponentOf, exponentsOf } from "./exponents";
 import { isEditing, openPlan, boundsRead } from "./plan";
-import { askOf, FIRST_DRAFT, openCurrency, type PotDraft, type PotWorld } from "./question";
+import { FIRST_DRAFT, openCurrency, type PotDraft, type PotWorld } from "./question";
+import { askOfDraft, targetsRead } from "./question-formats";
 import { failureOf } from "../pot/join-flow";
 
 export type ReadyOpening = Extract<PreparedPotOpening, { ok: true }>;
@@ -42,24 +36,12 @@ export type OpenFlow =
   | { step: "idle" }
   | { step: "preparing" }
   | { step: "refused"; why: string }
-  | { step: "review"; ready: ReadyOpening; draft: PotDraft; bounds: string | null }
+  | { step: "review"; ready: ReadyOpening; draft: PotDraft; bounds: string | null; targets: string | null }
   | { step: "sending" }
   | { step: "landed"; pot: string }
   | { step: "failed" }
   | { step: "declined" }
   | { step: "unsure" };
-
-/** The live price account's exponent for `symbol` (what a bound is stored at), or `null` while it cannot be read. */
-async function exponentOf(symbol: string | undefined): Promise<number | null> {
-  const entry = feedsOf("devnet").find(([, s]) => s === symbol);
-  if (!entry) return null;
-  try {
-    const live = await fetchRaw(rpc, (await sponsoredPriceAddress(entry[0])) as never);
-    return live ? readPriceUpdate(live.owner, live.data, entry[0]).exponent : null;
-  } catch {
-    return null;
-  }
-}
 
 export function usePotOpen() {
   const { publicKey, sendTransaction } = useWallet();
@@ -86,6 +68,10 @@ export function usePotOpen() {
   const effective: PotDraft = plan.shape ? { ...draft, shape: plan.shape } : draft;
   const [shape, first] = [effective.shape, effective.tickers[0]];
   const { reading, exponent: readsExponent, pace: readsPace } = plan;
+  // A "which gets there first" question on prices reads each of its prices' exponents (a target is stored at its own feed's).
+  const raceKey = effective.f.race.map((r) => r.ticker).join(",");
+  const readsExponents = plan.exponents && effective.f.raceMode === "price";
+  const key = readsExponents ? raceKey : (first ?? null);
   useEffect(() => {
     // A read that lands after the draft moved on (another ticker, another shape) is dropped: `live` is this effect's own.
     let live = true;
@@ -95,8 +81,9 @@ export function usePotOpen() {
         readChainTime(rpc),
         readsExponent ? exponentOf(first) : Promise.resolve(null),
         readsPace ? readPace(rpc) : Promise.resolve(null),
+        readsExponents ? exponentsOf(raceKey.split(",")) : Promise.resolve(undefined),
       ])
-        .then(([chain, exponent, pace]) => live && setWorld({ chain, exponent, pace, of: first ?? null }))
+        .then(([chain, exponent, pace, exponents]) => live && setWorld({ chain, exponent, pace, of: key, exponents }))
         .catch(() => undefined);
     });
     reader.set(reading);
@@ -104,11 +91,11 @@ export function usePotOpen() {
       live = false;
       reader.stop();
     };
-  }, [reading, readsExponent, readsPace, shape, first]);
+  }, [reading, readsExponent, readsExponents, readsPace, shape, first, raceKey, key]);
 
-  // The exponent counts only for the ticker it was read for.
-  const fresh: PotWorld | null = world && (readsExponent ? world.of === (first ?? null) : true) ? world : null;
-  const question = fresh ? askOf(effective, fresh) : null;
+  // The exponent counts only for the ticker (or the prices) it was read for.
+  const fresh: PotWorld | null = world && (readsExponent || readsExponents ? world.of === key : true) ? world : null;
+  const question = fresh ? askOfDraft(effective, fresh) : null;
 
   const setDraft = (next: PotDraft) => {
     setDraftState(next);
@@ -130,8 +117,10 @@ export function usePotOpen() {
       });
       if (prepared.ok) {
         const clock = question.ask.subjects[0]?.source === SubjectSource.Clock;
-        const bounds = boundsRead(question.ask.values, fresh.exponent, clock);
-        setFlow({ step: "review", ready: prepared, draft: effective, bounds });
+        const ranges = question.ask.format === Format.Ranges;
+        const bounds = ranges ? boundsRead(question.ask.values, fresh.exponent, clock) : null;
+        const targets = targetsRead(question.ask, effective, fresh);
+        setFlow({ step: "review", ready: prepared, draft: effective, bounds, targets });
       } else if (prepared.stage === "check") {
         setFlow({ step: "refused", why: saidText(refusalSaid(prepared.check.refusal.errorName)) });
       } else if (prepared.stage === "timing") setFlow({ step: "refused", why: prepared.retry });
