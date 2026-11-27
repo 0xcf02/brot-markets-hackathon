@@ -156,7 +156,7 @@ export async function cakeDuties(
         alert("cake_backstop_near", cakeAt, { campaign, backstopAt: Number(limit) });
       if (deps.backstopOnly ? now > limit : cakeDecidable(cake, now, epoch, pot, view.chain.slot)) {
         if (race) closedRace(task); // a book closed on an unread span is alerted before the resolution (red team H3)
-        await resolve(deps, landing, { campaign, cakeAt, pot }, { nowMs, report, alert });
+        await resolve(deps, landing, { campaign, cakeAt, pot, cake }, { nowMs, report, alert });
         continue;
       }
       if (deps.backstopOnly) continue;

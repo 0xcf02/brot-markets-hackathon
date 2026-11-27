@@ -1,0 +1,81 @@
+/**
+ * Purpose: the plan of a typed guess's pot while it is in review (QUESTION-FORMATS-SPEC 1.0.5 sections 6.7 and 7.2; Sprint 52, lane qs;
+ *          lane qp's interface sections 4 to 6), pure, from the pot's stored account and its entries: the keeper claimed a radius in
+ *          `cake_resolve` (cake-resolve.ts) and the pot runs PASSES over its entries. Once the question is final: while the pass runs
+ *          (`guess_state` 1) every entry's joins are tallied in pages, which counts the entry once into the pass, and a LATER pass counts an
+ *          entry already read with a tally of zero joins; when the pass fails (`guess_state` 2) the step is `pot_guess_recount`, which
+ *          starts the next pass at the program's own median radius; once confirmed (`guess_state` 3), or the pot has no entry, the
+ *          ordinary `pot_finalize`. Thirty days after `resolved_at` with the radius still unconfirmed the pot is finalized as a Refund with
+ *          no tally (`pot_finalize` takes the backstop itself), as well as the ordinary backstop of the question's final moment.
+ *          A pot with the Cake's state not resolved, a void, or a question not final yet has nothing here.
+ * Version: 0.1.0
+ * Sprint:  52 (lane qs)
+ */
+import type { Address } from "@solana/kit";
+import { CakeState, Format, QUESTION_CONSTANTS, VoidReason, type Cake } from "@brot/sdk/read";
+
+import type { PotAt, PotEntryAt } from "./pot-chain";
+import type { PotStep } from "./pot-plan";
+
+/** `Pot.guess_state` (interface section 7). */
+export const GUESS_RUNNING = 1;
+export const GUESS_FAILED = 2;
+export const GUESS_CONFIRMED = 3;
+
+export const isGuessCake = (cake: Pick<Cake, "format">): boolean => cake.format === Format.Guess;
+
+/** The grid's points: `(max - min) / step + 1`, 0 when the Cake's grid is not one (the program refuses such an opening). */
+export function gridPoints(cake: Pick<Cake, "content">): bigint {
+  const [min, max, step] = [cake.content.targets[0], cake.content.targets[1], cake.content.targets[2]];
+  if (min === undefined || max === undefined || step === undefined || step <= 0n || max <= min) return 0n;
+  return (max - min) / step + 1n;
+}
+
+/** The most passes after the claimed one: `ceil(log2(points))`, the program's bound (interface section 5). */
+export function passBound(points: bigint): number {
+  let bits = 0;
+  for (let p = 1n; p < points; p *= 2n) bits++;
+  return bits;
+}
+
+/** A pot of the typed guess whose Cake is decided with a winner side (not a void): the passes apply. */
+export const isGuessPot = (at: PotAt): boolean =>
+  at.cake !== null && at.cake.format === Format.Guess && at.cake.state === CakeState.Resolved;
+
+/** Whether the pot is in a pass state the keeper drives: a guess pot, resolved, not voided. */
+export const guessActive = (at: PotAt): boolean => isGuessPot(at) && at.pot.voidReason === VoidReason.None;
+
+/** The radius is confirmed, or there is nothing to count (no entry). */
+export const guessDone = (at: PotAt): boolean => at.pot.guessState === GUESS_CONFIRMED || at.pot.entryCount === 0;
+
+/** Entries read fully whose pass is older than the pot's: each needs a tally of zero joins in a later pass. */
+export function recountEntries(at: PotAt, entries: readonly PotEntryAt[] | null): PotEntryAt[] {
+  if (entries === null || at.pot.guessState !== GUESS_RUNNING) return [];
+  return entries.filter((e) => e.entry.joinsTallied === e.entry.joinCount && e.entry.pass < at.pot.guess.pass);
+}
+
+/** Whether a later pass is running and counting the entries again: they must be listed. */
+export const needsRecountEntries = (at: PotAt): boolean =>
+  guessActive(at) && at.pot.guessState === GUESS_RUNNING && at.pot.guess.pass >= 2;
+
+/** Seconds after `resolved_at` at which an unconfirmed radius is finalized as a Refund. */
+export const guessLimitAt = (at: PotAt): bigint => at.pot.resolvedAt + BigInt(QUESTION_CONSTANTS.GUESS_RADIUS_LIMIT_SECS);
+
+/**
+ * The steps of a guess pot in review once its question is final (`final` true), apart from the pages of the first pass's tally,
+ * which pot-plan.ts keeps. `pages` are those pages, given back with them when the pass runs.
+ */
+export function guessSteps(at: PotAt, entries: readonly PotEntryAt[] | null, now: bigint, pages: PotStep[]): PotStep[] {
+  const pot: Address = at.address;
+  if (!guessActive(at)) return pages;
+  if (!guessDone(at) && now >= guessLimitAt(at)) return [{ kind: "finalize", pot }]; // the backstop: Refund, no tally
+  if (at.pot.guessState === GUESS_FAILED) return [{ kind: "guessRecount", pot }];
+  if (guessDone(at)) return pages; // the tally of every join is the plan's; then the finalize
+  const zero = recountEntries(at, entries).map(
+    ({ entry }): PotStep => ({
+      ...{ kind: "tally", pot, baker: entry.baker, answer: entry.answer },
+      ...{ from: entry.joinCount, to: entry.joinCount },
+    }),
+  );
+  return [...pages, ...zero];
+}

@@ -28,11 +28,13 @@ import {
   type ChainTime,
 } from "@brot/sdk/read";
 
+import { guessActive, guessDone, guessSteps, needsRecountEntries } from "./guess-plan";
 import type { PotAt, PotEntryAt } from "./pot-chain";
 
 export type PotStep =
   | { kind: "tally"; pot: Address; baker: Address; answer: number; from: number; to: number }
   | { kind: "finalize"; pot: Address }
+  | { kind: "guessRecount"; pot: Address }
   | { kind: "settleEntry"; pot: Address; baker: Address; answer: number }
   | { kind: "collectFee"; pot: Address }
   | { kind: "creatorShare"; pot: Address; creator: Address }
@@ -70,7 +72,9 @@ export const tallyOpen = (at: PotAt, chain: ChainTime): boolean =>
 
 /** The entries the plan needs listed: joins to tally, or entries left to settle. */
 export const needsPotEntries = (at: PotAt, chain: ChainTime): boolean =>
-  tallyOpen(at, chain) || (inSettlement(at.pot) && at.pot.entriesSettled < at.pot.entryCount);
+  tallyOpen(at, chain) ||
+  (needsRecountEntries(at) && finalMoment(at, chain) !== null) ||
+  (inSettlement(at.pot) && at.pot.entriesSettled < at.pot.entryCount);
 
 function tallies(pot: Address, entries: readonly PotEntryAt[]): PotStep[] {
   const steps: PotStep[] = [];
@@ -102,6 +106,15 @@ export function planPot(at: PotAt, entries: readonly PotEntryAt[] | null, chain:
   const [p, pot, now] = [at.pot, at.address, chain.unixTimestamp];
   if (p.status === Status.Open) return []; // the Cake duties' (records, resolution); a cancelled pot is already Settled
   if (inReview(p)) {
+    // Sprint 52: a typed guess's pot runs radius passes (guess-plan.ts); its own plan once the question is final.
+    const fm = guessActive(at) ? finalMoment(at, chain) : null;
+    if (fm !== null) {
+      const unconfirmed = !guessDone(at);
+      if (unconfirmed && now >= fm + BigInt(QUESTION_CONSTANTS.POT_FINALIZE_LIMIT_SECS)) return [{ kind: "finalize", pot }];
+      const steps = guessSteps(at, entries, now, entries ? tallies(pot, entries) : []);
+      const tallied = p.joinsTallied === p.joinCount;
+      return steps.length > 0 || !guessDone(at) || !tallied ? steps : [{ kind: "finalize", pot }];
+    }
     if (tallyOpen(at, chain)) {
       const backstop = finalMoment(at, chain);
       const late = backstop !== null && now >= backstop + BigInt(QUESTION_CONSTANTS.POT_FINALIZE_LIMIT_SECS);

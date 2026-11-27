@@ -75,7 +75,7 @@ export function missingRecords(cake: Cake, now: bigint, epoch: bigint, pot = fal
       if (has(cake.recorded, bit(i, what))) continue;
       if (pot && notARecord(cake, subject, what)) continue;
       // F5 on a price is a level: no baseline is recorded (the program refuses one), only the measure at the deadline.
-      const level = isPriceSource(subject.source) && cake.format === Format.Ranges;
+      const level = isPriceSource(subject.source) && (cake.format === Format.Ranges || cake.format === Format.Guess);
       // A stamp is a pot's: a kind 19 Cake's `cake_record` what 2 is `InstructionNotBuilt`, so a curve there stays never due.
       const stamp = pot && isStampSource(subject.source);
       if (what === BASELINE && (level || stamp)) continue;
