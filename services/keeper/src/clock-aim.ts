@@ -12,7 +12,7 @@
 import type { Campaign, ChainTime } from "@brot/sdk/read";
 
 import { afterDeadline, clockTarget, reached } from "./clock-rules";
-import { clampPace, PACE_FAST_MS } from "./pace";
+import { clampPace, PACE_FAST_MS } from "./slot-pace";
 
 /** [PROP] Far from the deadline the first read aims 10% early; within 30 s of it, half way; linear in between. */
 export const AIM_EARLY_FAR = 0.1;
