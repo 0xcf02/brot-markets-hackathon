@@ -28,6 +28,22 @@ export function cakeMarks(w: World, cake: Address) {
   };
 }
 
+/**
+ * A race's three liveness masks (Sprint 52, part B; `state/cake/access.rs`): in the reserve after the two marks, bit `i` for subject
+ * `i`: the liveness record made, its first update after the deadline more than 60 s late, its exponent changed. `bytes` is the
+ * whole reserve, so a test shows that nothing else in it moved.
+ */
+export function cakeLive(w: World, cake: Address) {
+  const data = accountData(w, cake);
+  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  return {
+    made: view.getUint32(CAKE_RESERVE_AT + 8, true),
+    stale: view.getUint32(CAKE_RESERVE_AT + 12, true),
+    exponentChanged: view.getUint32(CAKE_RESERVE_AT + 16, true),
+    bytes: data.slice(CAKE_RESERVE_AT),
+  };
+}
+
 /** Rewrites `cake`'s fields named in `changes` in place, every other byte as stored. */
 export function patchCake(w: World, cake: Address, changes: Record<string, unknown>) {
   const account = w.client.svm.getAccount(cake);
