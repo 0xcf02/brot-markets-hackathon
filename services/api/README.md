@@ -148,6 +148,44 @@ good price and names the error; a price older than ten minutes is served as stal
 Display only; the program never reads it. There is no CoinGecko: Ronaldo dropped it on 2026-10-11 (2b), after the legal
 review of its terms (`docs/legal/2026-10-11-sprint-08-legal-review.md`).
 
+## Rate limits and caching (security hardening, 2026-11-17)
+
+**Who a client is** (`src/client-key.ts`, `trustedClientOf`). Behind the tunnel every connection is loopback, so a
+loopback peer is never a client: the client is Cloudflare's `cf-connecting-ip`, read only with
+`API_TRUST_CF_CONNECTING_IP=on` and, when `API_TUNNEL_SECRET_FILE` is set, only beside the tunnel's `x-brot-tunnel`
+header, which Cloudflare's rule sets on every `/api/v1/` path (`deploy/vps/v5-staging/README.md`, "Cloudflare"). A
+request with no client to trust (no header, or the site's own server on loopback) is never put in a per-client bucket
+that every visitor would share: it meets the global limits alone. The icons route sends the icon service no client key
+for it, and the icon service then counts it in its global limits only.
+
+**The rate limit** (`src/visitor-gate.ts`, `src/edge.ts`), before every route but health, the Crumbs routes and a
+mounted keyed API (which keep their own limits): a token bucket per trusted client and one per its network (an IPv4
+/24, an IPv6 /48, eight clients wide), keyed by salted HMACs, never an address; one bucket for every request with no
+client to trust. Over a bucket: 429 `rate_limited`, `Retry-After` in seconds, `no-store`. The site treats a 429 as no
+data for that read (a list keeps its last rows or shows its error; nothing crashes); it never retries health, which is
+why health is not counted. The defaults, from the site's real use read in `app/` on 2026-11-17:
+
+| Setting | Default | Why |
+|---|---|---|
+| `API_RATE_PER_SECOND` | 5 | the steadiest heavy page asks about 22 a minute (the home page's price history on every carousel move with desktop autoplay), 3 without autoplay, My entries 1 |
+| `API_BURST` | 150 | a home load is about 27 requests (the campaigns, up to 20 pages of closed campaigns, five activity lists), the leaderboard up to 10, a busy wallet's My entries one per closed campaign (about 100) |
+| `API_UNTRUSTED_RATE_PER_SECOND` | 100 | while Cloudflare's rule covers only `/rpc` and the Crumbs routes, every public visitor shares it: room for about 270 visitors at the heaviest steady rate |
+| `API_UNTRUSTED_BURST` | 1,000 | about 35 home loads at once; after the rule's change only the site's server (a shared win's preview) and local callers use it |
+
+**The micro-cache** (`src/indexer-cache.ts`): a forwarded indexer GET answered 200 is served from memory for
+`API_INDEXER_CACHE_MS` (2,000 by default) to the same path and query, and identical requests in flight share one call
+to the indexer, whatever its status; at most 512 answers and 16 MB, the oldest dropped first. HEAD, errors and other
+statuses are never kept. It holds the indexer's public answers only, never a request header or an address.
+
+**Cache-control** (`src/edge.ts`), on a 200: health `no-store`; the snapshot's routes (`/campaigns`,
+`/campaigns/:address`, `/leaderboard`, `/price`) `public, max-age=0, s-maxage=5`, as the indexer's own; `/names`
+`public, max-age=60`; a price account's history `public, max-age=15` (the site polls it every 20 s with the browser's
+default cache, so the poll is always fresh and a carousel move back within 15 s costs nothing); a shared win
+`public, max-age=60`; every other route keeps its own (the indexer's, the icon service's five minutes), and every
+error stays `no-store`. The site fetches every other JSON route with `cache: "no-store"`, and its live features (the
+price ticks, the card readings, the campaign page, the win notification, My entries) read `/rpc` or those routes, so no
+browser cache can make them stale.
+
 ## Run
 
 ```bash

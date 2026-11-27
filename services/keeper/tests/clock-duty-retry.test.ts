@@ -11,7 +11,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { retryIn } from "../src/clock-aim";
-import { createPaceCache, FAILED_TTL_MS } from "../src/pace";
+import { createPaceCache, FAILED_TTL_MS } from "../src/slot-pace";
 import { ACTUAL_MS, deadlineIn, harness, open, slotAt, T0 } from "./kit/clock-sim";
 
 const yesBefore = (before: number) => {

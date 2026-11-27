@@ -8,7 +8,9 @@
  *          legal and adversarial reviews)
  * Sprint:  19 (site: open a campaign); 34
  */
-import type { FailureKey } from "../entry/failures";
+import type { Failure, FailureKey } from "../entry/failures";
+import { USDC_OPEN } from "../usdc/copy-usdc";
+import { usdcText } from "../usdc/money";
 
 export const SHEET = {
   title: "Check before you sign",
@@ -139,6 +141,16 @@ export const FAIL: Partial<Record<FailureKey, { title: string; text: string }>> 
     title: "Not enough SOL",
     text: "Your wallet does not hold enough SOL for the opening, the rent of the three new accounts and the network fee.",
   },
+  notEnoughUsdc: {
+    title: "Not enough USDC",
+    text: "Your USDC account cannot pay this opening. Top it up, or open the campaign in SOL.",
+  },
 };
+
+/** A failure's words when it is not a program refusal: never empty, so a failure with no line here still says so. */
+export const failText = (failure: Failure): string =>
+  failure.funds
+    ? `${USDC_OPEN.funds(failure.funds.problem, usdcText(failure.funds.need), usdcText(failure.funds.have))} Nothing was sent.`
+    : (FAIL[failure.key]?.text ?? "The campaign did not open.");
 
 export const failTitle = (refused: boolean) => (refused ? "The program refused the opening" : "Not opened");

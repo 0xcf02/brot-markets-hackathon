@@ -14,7 +14,7 @@ import { VersionedMessage, VersionedTransaction } from "@solana/web3.js";
 import type { SolanaRpc } from "@brot/sdk/read";
 import { prepareOpenCampaign, type OpeningChoice, type PreparedOpening } from "@brot/sdk/tx";
 
-import { failure as plain, fromError, fromRefusal, fromSimulation, nothingSent, type Failure } from "../entry/failures";
+import { fromError, fromRefusal, fromSimulation, nothingSent, shortUsdc, type Failure } from "../entry/failures";
 import { BLOCKHASH_LIFE } from "../entry/submit";
 import type { KeyValueStore } from "../entry/retry-guard";
 import { MARGIN_BPS } from "./quote";
@@ -47,7 +47,7 @@ export function prepareOpening(a: {
 /** A preparation that did not reach the wallet, as the failure the sheet tells. */
 export function failureOf(p: Exclude<PreparedOpening, { ok: true }>): Failure {
   if (p.stage === "check") return fromRefusal(p.check.refusal.errorName);
-  return p.stage === "funds" ? plain("notEnoughUsdc") : fromSimulation(p.simulation);
+  return p.stage === "funds" ? shortUsdc(p.funds) : fromSimulation(p.simulation); // main's 9c095157: keeps the figures
 }
 
 /** The transaction the wallet receives: exactly the message bytes `summarizeMessage` read, still unsigned. */

@@ -41,7 +41,7 @@ devnet until Ronaldo switches each on.
   events its build does not know (`KEEPER_CLUSTER` through the SDK's `clusterFromName`: `local` reads the devnet
   build [PROP]); each raises `unknown_event`, or `undecodable_event` for a known event whose enum value no variant
   names (its runbooks in `deploy/vps/runbooks/`), and the answer goes back unchanged, so the keeper goes on as before.
-- **Kinds 9 and 10** (`clock-rules.ts`, `clock-duty.ts`, `clock-aim.ts`, `pace.ts`): the prefilter simulates them only
+- **Kinds 9 and 10** (`clock-rules.ts`, `clock-duty.ts`, `clock-aim.ts`, `slot-pace.ts`): the prefilter simulates them only
   once the program decides them (kind 9: its target reached, or past the deadline; kind 10: in or after its epoch, or
   past the deadline), never by the SDK's join lock. Kind 9's two duties are tested requirements: **YES** at a slot at or
   past N before the deadline, **NO** at the deadline's first second before the Clock reaches N (a late read becomes a NO
@@ -203,14 +203,29 @@ USDC (tested in Sprint 29's LiteSVM world, `tests/usdc-settle.test.ts`). A SOL c
   the fee vault up [FD 2026-10-31, Ronaldo; to review with the partners].
   Watches the devnet program, resolves an open campaign when the program's reader says it can, and, when settlement is
   switched on, carries every campaign through to its close. It keeps no state of its own beyond retry timers, alert
-  memory and, since Sprint 37, its USDC recipients' readings, held payouts and known escrows, re-reads the chain every
-  cycle, and never creates an account for anyone. Every 60 seconds it:
+  memory, since Sprint 37 its USDC recipients' readings, held payouts and known escrows, and since the RPC audit which
+  campaigns and vouchers exist between two listings; it re-reads the chain every cycle, and never creates an account
+  for anyone. Every 60 seconds it:
 
-1. **reads in batches** (`chain.ts`): every campaign in one `getProgramAccounts`; the config, the fee vault, Pyth's
-   SOL/USD account, each open campaign's metric account (each address once) and every vault through
-   `getMultipleAccounts`, 100 per call; the clock from the Clock sysvar;
+1. **reads in batches** (`chain.ts`): one head batch (`getMultipleAccounts`, 100 per call) of the config, the Clock
+   sysvar, the fee vault, Pyth's SOL/USD account, the keeper's wallet, and what the campaign directory
+   (`directory.ts`) hints: the house opener and the team keys, the campaigns it knows, their vaults, each open
+   campaign's metric account (each address once) and what the last cycle's steps read (the USDC sweep's accounts, the
+   escrows). The balances come from that batch. The campaigns are listed (`getProgramAccounts`) only at start, when the
+   config account's bytes move (an opening or a finalize moves `open_campaigns`), when the house opener's or a team
+   key's lamports move (a house opening pays the rent from one of them and moves no count), when a known campaign reads
+   back closed, and at least every 5 minutes; the vouchers every 10 minutes (`voucher-book.ts`); the rent minimums once
+   per process; Pyth's programs hourly. An idle cycle is one `getMultipleAccounts` (RPC audit, 2026-11-18: the shared
+   key must fit Helius's Free plan);
 2. **resolves** (`resolve.ts`): simulates `resolve_campaign` for the open campaigns worth it (`prefilter.ts`: past
-   the deadline, or whose outcome the SDK's mirror says is knowable) and sends what the program accepts;
+   the deadline, or whose outcome the SDK's mirror says is knowable) and sends what the program accepts.
+
+   Since round 2 (2026-11-20), the refusal hold (`refusal-hold.ts`) holds back a stable refusal of a price campaign's
+   proof, such as `ProofStale` from a sponsored account longer than 60 s old. That proof is simulated again only when
+   one of these changes: the account's bytes, the campaign's `eventSeq`, or the proof window. Otherwise it waits 30 s,
+   doubled each time, up to 10 min. Before that, one devnet campaign on the FARTCOIN feed (which Pyth stopped writing on
+   2026-11-17) was simulated every cycle: 5,760 `simulateTransaction` calls a day. `held` in the cycle's report counts
+   the campaigns waiting;
 3. **settles**, only with `KEEPER_SETTLE=on` (`settle-plan.ts`, `settle.ts`): tallies the joins (a YES price result
    once its proof is over 60 s old, as the program requires: until then an earlier proof can still move its cut-off
    back, `CutoffNotFinal`), in review and, since Sprint 37, while contested (the program tallies there since Sprint
@@ -223,6 +238,45 @@ USDC (tested in Sprint 29's LiteSVM world, `tests/usdc-settle.test.ts`). A SOL c
 5. logs one JSON line per action and keeps the last cycle for `GET /healthz` on `127.0.0.1:4210`: the counts, the
    pending settlement work, `open_campaigns` against `max_open_campaigns`, the SOL held in the vaults, Pyth's
    programs, the keeper's balance, the mode and the settlement switch.
+
+**The pace** (`pace.ts`, RPC round 3, 2026-11-23; `KEEPER_PACE=on`, off by default, the primary only). A cycle at
+15 s reads one `getMultipleAccounts` (5,760 a day), and most find nothing: a price campaign's account changes only when
+a price is written, about every 75 s. With the pace on, after a quiet cycle the keeper waits for the Pyth pusher's
+`POST /wake` (sent after each landed write, `deploy/vps/v5-pyth-pusher/run.cjs`), or for the next turn on the clock (an
+open campaign's deadline + 60 s, an in-review campaign's review end), at most `KEEPER_IDLE_MS` (40 s). It never runs
+sooner than `KEEPER_CYCLE_MS` after the last cycle began. It keeps the 15 s cadence while a cycle tried a resolution,
+the settlement has work or sent anything, the stage-1 re-read is configured, the pool task acted, an open campaign is
+not a price campaign, one is past its deadline, or one is contested or settling. `pace` in the `cycle` line says which
+(`quiet` when none). `scripts/vps/rpc-cadence.sh --pace` turns it on; it needs a pusher of round 3 or later.
+
+The signal's body is the slot the write landed in (`wake-slot.ts`). The next head batch is read with `minContextSlot` at
+the highest slot signalled since the last cycle, so a node a slot behind cannot answer with the account's previous bytes.
+It is read so once: a node that has not reached the slot is read once without the bound, and the next cycle runs at 15 s
+(`pace: slot`), which reads the write well inside its 60 s. `/wake` has no secret, so a forged slot costs one refused read
+and one 15 s cycle, no more; it is routed only with `KEEPER_PACE=on` (otherwise 404). `KEEPER_IDLE_MS` is refused above
+40000 and under `KEEPER_CYCLE_MS`.
+
+Cycles a day, with our pusher writing about every 75 s (about 1,150 writes a day): each write's signal starts a cycle,
+and the 40 s cap adds one between two writes, so about 2,300 a day instead of 5,760: about 3,460 `getMultipleAccounts` a
+day fewer. Any cap from 37.5 s up to 75 s gives the same count; 40 s keeps an unsignalled write's age at its read under
+about 45 s, inside the 60 s a proof lives.
+
+Residual risk. A write the pusher does not signal is read only by the next cycle, at most 40 s later: Pyth's own hourly
+SOL/USD push, another wallet using the permissionless push oracle, a feed outside the pusher's set, or a push that landed
+after the pusher's lean send gave up on it. If such a write touches a target and a signalled write replaces it within
+those 40 s, before any cycle reads it, that touch is lost. At the 15 s cadence the same loss needed a replacement within
+15 s. The pace never runs hot for a feed the pusher does not write: the dead FARTCOIN feed (no writes since 2026-11-17,
+its campaign void after 2026-12-12) would otherwise keep the keeper at 15 s.
+
+The margin is thin. An unsignalled write is read at about 40 to 45 s of age. If that cycle's simulation fails for a
+passing reason (an RPC error, a busy node), the retry comes 15 s later, at 55 to 60 s or more, and the proof can be past
+its 60 s by then: the touch is lost. At the 15 s cadence the same retry came at about 30 s. A signalled write is not
+affected: it is read within a second or two of landing.
+
+A gap that predates the pace, in the price ledger and the indexer's feed evidence (they share the WebSocket code,
+services/indexer/src/wake.ts): Kit 8.4 never reports a WebSocket the node closed cleanly. If the shared socket closes
+so, every subscription on it goes silent, `live()` stays true, and the feeds fall back to their 120 s safety timer until
+the 5-minute renewal opens them again. The keeper's pace does not use a WebSocket and is not affected.
 
 **Landing** (`budget.ts`, `landing.ts`, `send.ts`): instructions are packed into transactions that fit 1,232 bytes;
 a failing instruction is dropped from its batch by the simulation and recorded by the program's error name, the rest

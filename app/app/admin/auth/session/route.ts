@@ -2,18 +2,19 @@
  * Purpose: /admin/auth/session, the team's session: GET says which team wallet is signed in (401 when none); POST
  *          `{ "signature": "<base64>" }`, the wallet's signature of the challenge's message, opens a session of eight
  *          hours as an HttpOnly cookie and spends the challenge; DELETE signs out. POST and DELETE only from the site's
- *          own origin (features/admin/access/sign-in.ts, session.ts).
- * Version: 0.1.0
- * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19)
+ *          own origin (features/admin/access/sign-in.ts, session.ts). Since the security hardening, POST is limited per
+ *          client and in all, and a body over 4 KB is refused before it is read (features/admin/access/auth-handlers.ts).
+ * Version: 0.2.0 (the rate limit and the body ceiling)
+ * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19); security hardening, 2026-11-17
  */
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 
-import { failure, gate, jsonBody, panelOff, reply } from "@/features/admin/access/respond";
+import { handleSession } from "@/features/admin/access/auth-handlers";
+import { SIGN_IN_LIMITS } from "@/features/admin/access/rate-limit";
+import { failure, gate, panelOff, reply } from "@/features/admin/access/respond";
 import { cookieNames, cookieOptions, readSession } from "@/features/admin/access/session";
 import { adminSettings, nowSeconds } from "@/features/admin/access/settings";
-import { completeSignIn } from "@/features/admin/access/sign-in";
-import { SESSION_SECONDS } from "@/features/admin/access/token";
 
 export async function GET() {
   const settings = adminSettings();
@@ -25,16 +26,11 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const settings = gate(request, adminSettings());
-  if (settings instanceof NextResponse) return settings;
-  const names = cookieNames(settings);
-  const jar = await cookies();
-  const done = completeSignIn(settings, jar.get(names.challenge)?.value, await jsonBody(request), nowSeconds());
-  if (!done.ok) return failure(done.status, done.code, done.message);
-  const response = reply({ wallet: done.wallet, expires_at: String(done.expiresAt) });
-  response.cookies.set(names.session, done.token, cookieOptions(settings, "session", SESSION_SECONDS));
-  response.cookies.set(names.challenge, "", cookieOptions(settings, "challenge", 0));
-  return response;
+  return handleSession(request, {
+    settings: adminSettings,
+    limiter: SIGN_IN_LIMITS.session,
+    challenge: async (name) => (await cookies()).get(name)?.value,
+  });
 }
 
 export async function DELETE(request: Request) {

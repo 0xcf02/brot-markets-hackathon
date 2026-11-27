@@ -6,7 +6,7 @@
  *          second, before the Clock reaches N; kind 10 inside its epoch. A moment beyond the horizon arms nothing and
  *          reads nothing; one already decided at the planning read lands at once through the duty (so a failed send is
  *          retried in a second, not a cycle); a Clock that does not move backs off to a read a minute, alerts once,
- *          and gives the moment up when its budget is spent. The pace's own rule (pace.ts) too.
+ *          and gives the moment up when its budget is spent. The pace's own rule (slot-pace.ts) too.
  * Version: 0.2.0 (the fix round: 0.8× and 1.25×, the stall back-off and the budget; red team H1, M2, M6)
  * Sprint:  46 (lane qs)
  */
@@ -15,7 +15,7 @@ import { ReaderKind } from "@brot/sdk/read";
 
 import { createClockDuties } from "../src/clock-duty";
 import { firstSlotOf, SLOTS_PER_EPOCH } from "../src/clock-rules";
-import { clampPace, createPaceCache, paceOf } from "../src/pace";
+import { clampPace, createPaceCache, paceOf } from "../src/slot-pace";
 import { ACTUAL_MS, cluster, deadlineIn, harness, open, S0, slotAt, T0 } from "./kit/clock-sim";
 
 const PACES = [0.8, 0.95, 1.05, 1.25].map((k) => ACTUAL_MS * k);

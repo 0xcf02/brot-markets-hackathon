@@ -2,9 +2,11 @@
  * Purpose: the two RPC methods the A-3 preparation needs beyond reads, answered by a LiteSVM world:
  *          `getLatestBlockhash`, and `simulateTransaction` of an unsigned transaction (signature checks
  *          off, as `sigVerify: false` asks), returned in the RPC's JSON shape with the program's custom
- *          error, the logs, the compute units and the inner instructions.
- * Version: 0.1.1
- * Sprint:  05 (SDK)
+ *          error, the logs, the compute units and the inner instructions. As a node does, `replaceRecentBlockhash`
+ *          runs the message with the world's latest blockhash, whatever it was compiled with (RPC audit, 2026-11-18:
+ *          the keeper simulates with a placeholder lifetime and fetches no blockhash for it).
+ * Version: 0.1.2 (RPC audit: `replaceRecentBlockhash`; 0.1.1)
+ * Sprint:  05 (SDK); RPC audit, 2026-11-18
  *
  * The inner instructions come the way a node writes them for `simulateTransaction` (Kit's type: "jsonParsed
  * where possible"): the System Program's parsed, any other program's partially decoded, with addresses. The
@@ -15,7 +17,9 @@ import {
   getBase58Decoder,
   getBase64Encoder,
   getCompiledTransactionMessageDecoder,
+  getCompiledTransactionMessageEncoder,
   getTransactionDecoder,
+  type Transaction,
 } from "@solana/kit";
 import { isFailedTransaction } from "@solana/kit-plugin-litesvm";
 
@@ -50,6 +54,13 @@ function written(inner: Inner, keys: readonly string[], shape: InnerShape) {
   return { programId, accounts: Array.from(ix.accounts(), (i) => keys[i]), data, stackHeight: 2 };
 }
 
+/** `tx` with its message's blockhash swapped for `blockhash` (signatures are not checked in a simulation). */
+function withBlockhash(tx: Transaction, blockhash: string): Transaction {
+  const compiled = getCompiledTransactionMessageDecoder().decode(tx.messageBytes);
+  const messageBytes = getCompiledTransactionMessageEncoder().encode({ ...compiled, lifetimeToken: blockhash });
+  return { ...tx, messageBytes: messageBytes as Transaction["messageBytes"] };
+}
+
 export function simulationHandlers(w: World, shape: InnerShape = "node") {
   w.client.svm.withSigverify(false);
   return {
@@ -57,8 +68,9 @@ export function simulationHandlers(w: World, shape: InnerShape = "node") {
       context: { slot: w.client.svm.getClock().slot },
       value: { blockhash: w.client.svm.latestBlockhash(), lastValidBlockHeight: 1_000_000n },
     }),
-    simulateTransaction: ([wire]: [string]) => {
-      const tx = getTransactionDecoder().decode(getBase64Encoder().encode(wire));
+    simulateTransaction: ([wire, config]: [string, { replaceRecentBlockhash?: boolean }?]) => {
+      const sent = getTransactionDecoder().decode(getBase64Encoder().encode(wire));
+      const tx = config?.replaceRecentBlockhash ? withBlockhash(sent, w.client.svm.latestBlockhash()) : sent;
       const keys = getCompiledTransactionMessageDecoder().decode(tx.messageBytes).staticAccounts;
       const result = w.client.svm.simulateTransaction(tx as never);
       const failed = isFailedTransaction(result as never);

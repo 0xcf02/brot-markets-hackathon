@@ -10,10 +10,11 @@
  *          and only as a slice of offset 0 and at most 45 bytes. What may be cached: another program's account and the
  *          sysvars, never the program's own (a page acts on its config, its campaigns and its entries: the web smoke
  *          through the relay saw a reload inside the cache's life keep a pause that had ended), a missing account or
- *          ProgramData. Pure.
- * Version: 0.1.4 (2026-11-12: Raydium CPMM, whose pools came back empty and every pool-average opening on v5 was
- *          refused as ReaderBadLayout; 0.1.3, 2026-11-09: SPL Record, the check-in mirror's record; 0.1.2, a token's symbol: Token Metadata and Token-2022; 0.1.1, the sixth reader's program, Meteora DBC)
- * Sprint:  08 (indexer, API, relay and points); the sixth kind's site
+ *          ProgramData. Since 2026-11-17 the answer-cutting helpers live here (moved unchanged from relay.ts, to keep it
+ *          under 200 lines). Pure.
+ * Version: 0.1.5 (2026-11-17: the cutting helpers moved in; 0.1.4, 2026-11-12: Raydium CPMM, whose pools came back
+ *          empty and every pool-average opening on v5 was refused as ReaderBadLayout; 0.1.3, 2026-11-09: SPL Record, the check-in mirror's record; 0.1.2, a token's symbol: Token Metadata and Token-2022; 0.1.1, the sixth reader's program, Meteora DBC)
+ * Sprint:  08 (indexer, API, relay and points); the sixth kind's site; security hardening, 2026-11-17
  */
 import {
   BPF_LOADER_UPGRADEABLE_ID,
@@ -76,3 +77,34 @@ export function cacheable(info: AccountInfo): boolean {
   if (info === null || typeof info !== "object") return false;
   return typeof info.owner === "string" && info.owner !== PROGRAM_ID;
 }
+
+/** An account answer cut by owner: `value` is one account (getAccountInfo) or a list (getMultipleAccounts). */
+export function cut(result: unknown, programData: boolean): unknown {
+  const r = result as { value?: unknown } | null;
+  if (!r || typeof r !== "object" || !("value" in r)) return result;
+  const one = (info: unknown) => (programData ? servedProgramData : served)(info as AccountInfo);
+  return { ...r, value: Array.isArray(r.value) ? r.value.map(one) : one(r.value) };
+}
+
+/** A list's accounts cut by owner as well (the program's own come back whole); an answer that is no list lists none. */
+export function cutList(result: unknown): unknown {
+  if (!Array.isArray(result)) return [];
+  return result.map((item: { account?: AccountInfo } | null) => ({ ...item, account: served(item?.account ?? null) }));
+}
+
+/** Whether an account answer (one account or a list) may be cached: every account in it cacheable. */
+export const allCacheable = (result: unknown) => {
+  const value = (result as { value?: unknown } | null)?.value;
+  return Array.isArray(value) ? value.every((v) => cacheable(v as AccountInfo)) : cacheable(value as AccountInfo);
+};
+
+/**
+ * Whether every account in the answer is a Pyth price account (owned by its receiver). Each open home page reads its
+ * feed every 3 s, while devnet's feeds are rewritten every 75–90 s (deploy/vps/v5-pyth-pusher), so such an answer is
+ * kept longer (`RELAY_PRICE_CACHE_MS`). Every visitor shares one upstream read per window.
+ */
+export const allPriceAccounts = (result: unknown) => {
+  const value = (result as { value?: unknown } | null)?.value;
+  const list = Array.isArray(value) ? value : [value];
+  return list.length > 0 && list.every((v) => (v as AccountInfo)?.owner === PYTH_RECEIVER_ID);
+};

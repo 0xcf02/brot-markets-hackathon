@@ -14,9 +14,10 @@
  *          config's question grid, which the question marker's address is derived on. Since Sprint 36 (lane s36f1, F2)
  *          a transient refusal (house-retry.ts: a stale price, the pause, the config changed...) keeps the period
  *          `pending` and is tried again with the same id after a doubling wait, at most `MAX_TRIES` times and never
- *          once too late for the minimum duration; it alerts only when the period is finally refused.
- * Version: 0.0.4 (Sprint 36: the transient refusal retried; 0.0.3, Sprint 33: the question grid)
- * Sprint:  31 (keeper v5, the house opener); 33; 36
+ *          once too late for the minimum duration; it alerts only when the period is finally refused. Since the RPC
+ *          credit cut of 2026-11-18 a cycle with no item in the schedule and no opening pending reads nothing.
+ * Version: 0.0.5 (2026-11-18: the idle cycle reads nothing; 0.0.4, Sprint 36: the transient refusal retried)
+ * Sprint:  31 (keeper v5, the house opener); 33; 36; RPC credit cut, 2026-11-18
  */
 import {
   campaignAddress,
@@ -31,8 +32,8 @@ import {
 
 import type { Alerter } from "./alert";
 import { expiredOf, MAX_TRIES, periodEnd, transientRefusal, waitAfter, waiting } from "./house-retry";
-import { dueOf, loadSchedule, type Due } from "./house-schedule";
-import { drawId, loadState, recordOf, saveState, type HouseRecord } from "./house-state";
+import { dueOf, loadSchedule, type Due, type HouseSchedule } from "./house-schedule";
+import { drawId, loadState, recordOf, saveState, type HouseRecord, type HouseState } from "./house-state";
 import { landItems, type LandingContext } from "./landing";
 import type { V5Builders } from "./v5-builders";
 
@@ -70,6 +71,10 @@ export function houseClosedFor(config: GlobalConfig, due: Due, now: bigint): str
   return null;
 }
 
+/** Nothing can be due and nothing waits: no item in the schedule, no opening pending (a pending one may expire). */
+export const houseIdle = (schedule: HouseSchedule, state: HouseState): boolean =>
+  schedule.items.length === 0 && !state.openings.some((r) => r.status === "pending");
+
 export async function houseCycle(ctx: HouseContext): Promise<HouseReport> {
   const report: HouseReport = {
     ...{ off: false, due: 0, opened: 0, wouldOpen: 0, refused: 0, failed: 0, retrying: 0 },
@@ -80,6 +85,7 @@ export async function houseCycle(ctx: HouseContext): Promise<HouseReport> {
   const rpc = ctx.landing.rpc;
   const schedule = loadSchedule(ctx.schedulePath);
   const state = loadState(ctx.statePath);
+  if (houseIdle(schedule, state)) return report; // the same report the reads would end in, with no credit spent
   const chain = await readChainTime(rpc);
   const raw = await fetchRaw(rpc, await configAddress());
   if (!raw) throw new Error("the program's config is not on this cluster");

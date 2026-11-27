@@ -4,12 +4,20 @@
  *          the key salted and 32 base64url characters, Cloudflare's header read only when the switch is on and the
  *          peer is loopback; the limiter's 20 a minute, its cap on keys, and keys forgotten after their window.
  *          Addresses are documentation ranges (RFC 5737, RFC 3849). Filter: `bun test services/api -t "client key"`.
- * Version: 0.1.0
- * Sprint:  34 (the site on v5: Crumbs through the read API)
+ *          Since 2026-11-17, the trusted client of the per-client limits (`trustedClientOf`).
+ * Version: 0.2.0 (2026-11-17: the trusted client; 0.1.0)
+ * Sprint:  34 (the site on v5: Crumbs through the read API); security hardening, 2026-11-17
  */
 import { describe, expect, test } from "bun:test";
 
-import { clientAddressOf, clientKeyOf, normaliseAddress, parseAddress, prefix64 } from "../src/client-key";
+import {
+  clientAddressOf,
+  clientKeyOf,
+  normaliseAddress,
+  parseAddress,
+  prefix64,
+  trustedClientOf,
+} from "../src/client-key";
 import { createClientLimiter } from "../src/client-limit";
 
 const SALT = new Uint8Array(32).fill(7);
@@ -60,6 +68,24 @@ describe("client key", () => {
     expect(clientAddressOf("127.0.0.1", "not an address", true)).toBeNull();
     expect(clientAddressOf("127.0.0.1", null, true)).toBeNull();
     expect(clientAddressOf(null, "198.51.100.1", true)).toBeNull();
+  });
+
+  test("the trusted client (2026-11-17): a loopback peer is never one; Cloudflare's header only beside the tunnel's", () => {
+    const secret = "s".repeat(32);
+    const ask = (peer: string | null, headers: Record<string, string>, o: Parameters<typeof trustedClientOf>[2]) =>
+      trustedClientOf(new Request("http://127.0.0.1/api/v1/campaigns", { headers }), peer, o);
+    const cf = { "cf-connecting-ip": "198.51.100.1" };
+    const tunnelled = { ...cf, "x-brot-tunnel": secret };
+    const strict = { trustCf: true, tunnelSecret: secret };
+    expect(ask("127.0.0.1", tunnelled, strict)).toBe("198.51.100.1");
+    expect(ask("::1", { "cf-connecting-ip": "2001:db8:1:2::5" }, { trustCf: true })).toBe("2001:db8:1:2::/64");
+    expect(ask("127.0.0.1", cf, strict)).toBeNull(); // no tunnel header
+    expect(ask("127.0.0.1", { ...cf, "x-brot-tunnel": "t".repeat(32) }, strict)).toBeNull();
+    expect(ask("127.0.0.1", tunnelled, { trustCf: false, tunnelSecret: secret })).toBeNull(); // switch off
+    expect(ask("127.0.0.1", {}, { trustCf: false })).toBeNull(); // never the loopback address itself
+    expect(ask("127.0.0.1", { "x-brot-tunnel": secret }, strict)).toBeNull();
+    expect(ask("203.0.113.7", tunnelled, strict)).toBe("203.0.113.7");
+    expect(ask(null, tunnelled, strict)).toBeNull();
   });
 });
 
