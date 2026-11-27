@@ -38,8 +38,9 @@ import { sdkPairs43 } from "../brot/codama-43";
 import { setUsdcIx } from "../brot/usdc-kit";
 import { FORMATS, formatsKit, UNSET } from "./formats-sample";
 import { sdkPairs47, shape } from "./cake-pairs";
-import { sdkPairs49 } from "./pot-pairs";
+import { potSlots, sdkPairs49 } from "./pot-pairs";
 import { sdkPairs50 } from "./pot-pairs-50";
+import { stub, stubIx } from "../brot/stubs-v5";
 
 /**
  * The scaffold's stubs (Sprint 23, after gate G0; before it, Sprints 14–15's): in the IDL, refused by the program with
@@ -271,6 +272,11 @@ describe("sdk builders match the test kit", () => {
       // Sprint 49: the pot's eleven (./pot-pairs.ts), against the kit's scaffold table.
       ...(await sdkPairs49(who, other)).map(([, sdk, kit]): [Instruction, Instruction] => [sdk, kit]),
       ...(await sdkPairs50(who, other)).map(([, sdk, kit]): [Instruction, Instruction] => [sdk, kit]),
+      // Sprint 52: the typed guess's recount (69), against the kit's scaffold table.
+      [
+        T.buildPotGuessRecount({ pot: (await potSlots(who.address)).pot }),
+        stubIx(stub("PotGuessRecount"), who, {}, await potSlots(who.address)),
+      ],
       // Sprint 44: the formats section (78), every field away from its default (./formats-sample.ts).
       [
         T.buildSetFormats({ admin: who, section: T.formatsSectionFrom(UNSET, FORMATS) }),

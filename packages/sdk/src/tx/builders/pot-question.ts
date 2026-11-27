@@ -52,7 +52,8 @@ export function potQuestionArgs(ask: PotAsk): PotQuestionArgs {
  */
 export async function levelAccountOf(ask: PotAsk): Promise<Address | null> {
   const first = ask.subjects[0];
-  if (ask.format !== Format.Ranges || first?.source !== SubjectSource.PythPrice) return null;
+  if ((ask.format !== Format.Ranges && ask.format !== Format.Guess) || first?.source !== SubjectSource.PythPrice)
+    return null;
   const entry = feedsOf("devnet")[first.feedIndex ?? 0];
   if (!entry) throw new RangeError(`feed ${first.feedIndex} is past the devnet list (FeedNotOnList)`);
   return (await sponsoredPriceAddress(entry[0])) as Address;

@@ -30,6 +30,7 @@ import { BASELINES_44 } from "./slot-matrix-fixtures-44";
 import { BASELINES_47 } from "./slot-matrix-fixtures-47";
 import { BASELINES_49 } from "./slot-matrix-fixtures-49";
 import { BASELINES_50 } from "./slot-matrix-fixtures-50";
+import { BASELINES_52 } from "./slot-matrix-fixtures-52";
 import { BASELINES_V5 } from "./slot-matrix-fixtures-v5";
 import { openArgs, openingWorld } from "./opening";
 import * as P from "./program";
@@ -288,4 +289,5 @@ export const BASELINES: Record<string, () => Promise<Baseline>> = {
   ...BASELINES_47,
   ...BASELINES_49,
   ...BASELINES_50,
+  ...BASELINES_52,
 };

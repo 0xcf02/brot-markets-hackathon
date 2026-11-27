@@ -3,7 +3,7 @@
  *          the Codama client from the Shank IDL with every program address derived here: `pot_tally` (68), `pot_finalize`
  *          (70), `pot_settle_entry` (71), `pot_collect_fee` (72), `pot_settle_creator_share` (73), `pot_settle_prize`
  *          (74), `pot_settle_sponsor_prize` (75) and `pot_close` (76). Any wallet may send each one; the program chooses
- *          every amount and every destination. `pot_guess_recount` (69) is Sprint 52's and stays unbuilt. The devnet
+ *          every amount and every destination. `pot_guess_recount` (69) is Sprint 52's (the typed guess). The devnet
  *          build's instructions only (read/clusters.ts).
  * Version: 0.1.0
  * Sprint:  50 (lane qw: the pot's settlement builders)
@@ -20,6 +20,7 @@ import {
   getPotCloseInstruction,
   getPotCollectFeeInstruction,
   getPotFinalizeInstruction,
+  getPotGuessRecountInstruction,
   getPotSettleCreatorShareInstruction,
   getPotSettleEntryInstruction,
   getPotSettlePrizeInstruction,
@@ -30,7 +31,11 @@ import { configAddress, feeVaultAddress, questionAddress } from "../../read/pdas
 import { potCakeAddress, potEntryAddress, potJoinAddress, potVaultAddress } from "../../read/pdas-questions";
 import { ataAddress, campaignTail, escrowSlots, feeVaultToken, withAccounts, type Usdc } from "./token-tail";
 
-/** `pot_tally`: closes the joins `from..to` of one entry (a baker's answer), in index order, after the listed slots. */
+/**
+ * `pot_tally`: closes the joins `from..to` of one entry (a baker's answer), in index order, after the listed slots. A guess pot's
+ * RECOUNT pass counts an entry already tallied with no join account (`recount: true`, `from` and `to` zero): any other pot with no
+ * join is `JoinAccountsMismatch`.
+ */
 export async function buildPotTally(a: {
   pot: Address;
   baker: Address;
@@ -38,8 +43,12 @@ export async function buildPotTally(a: {
   /** The entry's `joins_tallied` and the end of the page (`join_count` at most): at least one join per call. */
   from: number;
   to: number;
+  /** A recount pass of a guess pot (Sprint 52): the entry's joins were all read already, so none is passed. */
+  recount?: boolean;
 }): Promise<Instruction> {
-  if (!Number.isInteger(a.from) || !Number.isInteger(a.to) || a.from < 0 || !(a.from < a.to))
+  if (a.recount) {
+    if (a.from !== 0 || a.to !== 0) throw new RangeError("a recount tally passes no join");
+  } else if (!Number.isInteger(a.from) || !Number.isInteger(a.to) || a.from < 0 || !(a.from < a.to))
     throw new RangeError("at least one join per tally");
   const potEntry = await potEntryAddress(a.pot, a.baker, a.answer);
   const ix = getPotTallyInstruction({
@@ -54,6 +63,15 @@ export async function buildPotTally(a: {
     ix,
     joins.map((address) => ({ address, role: AccountRole.WRITABLE })),
   );
+}
+
+/**
+ * `pot_guess_recount` (69): any wallet, after a complete radius pass failed (`Pot.guessState` 2) while the pot is in review or contested:
+ * starts the next pass at the radius the program chooses (the median of the distances still possible), after which every entry is
+ * tallied again with `buildPotTally({ ..., recount: true })`. No argument.
+ */
+export async function buildPotGuessRecount(a: { pot: Address }): Promise<Instruction> {
+  return getPotGuessRecountInstruction({ pot: a.pot, cake: await potCakeAddress(a.pot) });
 }
 
 /** `pot_finalize`: the snapshot, once the question is final and every entry is tallied (or the 30-day backstop). */

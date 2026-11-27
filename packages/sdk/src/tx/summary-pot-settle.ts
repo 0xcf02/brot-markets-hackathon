@@ -31,6 +31,7 @@ type PotCtx = { pots?: ReadonlyMap<string, Pot> };
 
 export const POT_SETTLE: readonly B[] = [
   B.PotTally,
+  B.PotGuessRecount,
   B.PotFinalize,
   B.PotSettleEntry,
   B.PotCollectFee,
@@ -99,6 +100,13 @@ function joinsProblem(entry: string, joins: readonly Meta[], ctx: PotCtx, pot: s
 
 /** Why the accounts after a settlement instruction's own are not what it takes; `null` when they are. */
 export function settleExtras(type: B, a: Slots, extra: readonly Meta[], ctx: PotCtx): string | null {
+  if (type === B.PotTally && extra.length === 0) {
+    // Sprint 52: a guess pot's recount pass counts an entry already tallied with no join account; any other pot is JoinAccountsMismatch.
+    const read = ctx.pots?.get(a.pot.address);
+    return read !== undefined && read.guessState !== 0
+      ? null
+      : "a tally with no join account is a typed guess's recount pass: it is trusted only on a pot the screen read as one";
+  }
   if (type === B.PotTally)
     return extra.length >= 1 &&
       extra.length <= POT_TALLY_JOINS_MAX &&

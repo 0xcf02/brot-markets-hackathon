@@ -19,12 +19,14 @@ import type { Cake, Pot, PotEntry } from "../../idl/generated/accounts";
 import { CakeState, Format, SubjectSource } from "../../idl/generated/types";
 import type { FetchedAccount } from "../quote";
 import { checkRaceJoin, checkWhenUnlocked, rangesClockReached } from "./pot-join-race";
+import { onGuessGrid } from "./pot-guess-grid";
 import { isTeamKey, type GlobalConfig } from "../accounts";
 import { POT_FLAGS } from "../accounts-questions";
 import { OperatingLevel, Status } from "../constants";
 import { isRefusal, refuse, type BrotRefusal } from "../errors";
 import { maxBig } from "../math/integers";
 import { potEstimateBps } from "../math/pot-estimate";
+import { guessEstimateBps } from "../math/pot-guess-estimate";
 import { curveWeight, weightedAmount } from "../math/pot-weight";
 import { turboOf, turboSurcharge } from "../math/turbo";
 
@@ -86,10 +88,11 @@ function check(i: PotJoinCheckInput): Extract<PotJoinCheck, { ok: true }> {
   const { pot, cake, config, baker } = i;
   if (i.cakeAddress !== pot.cake) refuse("CakeMismatch");
   if (pot.status !== Status.Open) refuse("PotNotOpen");
-  const inRange = pot.answerCount === 0 ? i.answer === 0 : i.answer < pot.answerCount;
+  // A guess pot (Sprint 52) holds no answers and takes answer 0 only, with the wallet's guess; any other pot reads no guess.
+  const guessPot = pot.answerCount === 0;
+  const inRange = guessPot ? i.answer === 0 : i.answer < pot.answerCount;
   if (!inRange) refuse("AnswerOutOfRange");
-  if (pot.answerCount === 0) refuse("InstructionNotBuilt");
-  if ((i.guess ?? 0n) !== 0n) refuse("BadInstructionData");
+  if (!guessPot && (i.guess ?? 0n) !== 0n) refuse("BadInstructionData");
   if (i.now >= pot.entriesCloseAt) refuse("EntriesClosed");
   if (cake.state !== CakeState.Open || cake.infoAt !== 0n) refuse("PotLocked");
   // F5's lock only (`clock_unlocked`): F9's Clock lock reads its own target (`join_race::when_unlocked`).
@@ -111,6 +114,9 @@ function check(i: PotJoinCheckInput): Extract<PotJoinCheck, { ok: true }> {
     (houseKey || baker === pot.creator || cake.operators.includes(baker as never))
   )
     refuse("OperatorCannotJoin");
+  // The guess lies on the question's grid, inside its range (`join_guess::grid_ok`, after the house keys and before the pause).
+  const grid = { min: cake.content.guessMin, max: cake.content.guessMax, step: cake.content.guessStep };
+  if (guessPot && !onGuessGrid(grid, i.guess ?? 0n)) refuse("GuessOffGrid");
   if (config.operatingLevel !== OperatingLevel.Normal) refuse("JoinWhilePaused");
   if (i.amount < pot.minEntryLamports) refuse("BelowCampaignMinEntry");
   const asked = i.turbo ? maxBig(turboSurcharge(i.amount, pot.turboSurchargeBps), 1n) : undefined;
@@ -122,6 +128,8 @@ function check(i: PotJoinCheckInput): Extract<PotJoinCheck, { ok: true }> {
   );
   const total = i.entry?.amount ?? 0n;
   if ((i.expectedEntryTotal ?? total) !== total) refuse("EntryTotalMismatch");
+  // The wallet's one guess: set by its first join, the same on every later one (`join_guess::place`).
+  if (guessPot && i.entry !== null && i.entry.guess !== (i.guess ?? 0n)) refuse("GuessAlreadySet");
   const slot = i.answer;
   const own = i.amount + (pot.books.pool[slot] ?? 0n);
   const others = sum(pot.books.pool) - (pot.books.pool[slot] ?? 0n);
@@ -133,18 +141,21 @@ function check(i: PotJoinCheckInput): Extract<PotJoinCheck, { ok: true }> {
   const weighAt =
     i.weighAt === undefined || i.weighAt <= i.now ? i.now : i.weighAt < lastSecond ? i.weighAt : lastSecond;
   const weight = curveWeight(pot.opensAt, pot.entriesCloseAt, weighAt);
-  const estimateBps = potEstimateBps({
-    amount: i.amount,
-    weighted: weightedAmount(i.amount, weight),
-    answerAfter: own,
-    others,
-    prizes,
-    feeBps: pot.feeBps,
-    feeCapBps: pot.feeCapBps,
-    oneSidedFeeBps: pot.oneSidedFeeBps,
-    creatorShareBps: pot.creatorShareBps,
-    isFirst,
-  });
+  const weighted = weightedAmount(i.amount, weight);
+  const estimateBps = guessPot
+    ? guessEstimateBps(i.amount, weighted, pot.oneSidedFeeBps, isFirst)
+    : potEstimateBps({
+        amount: i.amount,
+        weighted: weightedAmount(i.amount, weight),
+        answerAfter: own,
+        others,
+        prizes,
+        feeBps: pot.feeBps,
+        feeCapBps: pot.feeCapBps,
+        oneSidedFeeBps: pot.oneSidedFeeBps,
+        creatorShareBps: pot.creatorShareBps,
+        isFirst,
+      });
   if (estimateBps < BigInt(i.minReturnBps ?? 0)) refuse("ReturnBelowMinimum");
   return { ok: true, estimateBps, isFirst, expectedEntryTotal: total, joinIndex: i.entry?.joinCount ?? 0, turbo };
 }

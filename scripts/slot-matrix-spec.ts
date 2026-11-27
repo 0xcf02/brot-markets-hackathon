@@ -343,6 +343,8 @@ export const SPEC: Record<string, Record<string, Slot>> = {
   // Sprint 50: the tally, the snapshot, the payments and the close; every writable slot, none signs.
   PotTally: { pot: { kind: "scaffold" }, potEntry: { kind: "scaffold" }, baker: { kind: "scaffold" } },
   PotFinalize: { pot: { kind: "scaffold" }, config: C },
+  // Sprint 52: the guess pot's recount; its one writable slot is the pot.
+  PotGuessRecount: { pot: { kind: "scaffold" } },
   PotSettleEntry: {
     potEntry: { kind: "scaffold" },
     pot: { kind: "scaffold" },
@@ -523,6 +525,7 @@ export const DISTINCT: Record<string, [string, string][]> = {
     ["potEntry", "baker"],
   ],
   PotFinalize: [["pot", "config"]],
+  PotGuessRecount: [],
   PotSettleEntry: [
     ["baker", "potVault"],
     ["potEntry", "pot"],
