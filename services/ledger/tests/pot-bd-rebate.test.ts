@@ -37,7 +37,7 @@ const asOfIndexer = (store: Store): AsOf => ({
   genesis: LOCAL_GENESIS,
 });
 /** A registry with bd-1 linked to `creator` before the pot opened. */
-async function registry(store: Store, creator = P.OPENER) {
+async function registry(store: Store, creator = P.OPENER, second?: string) {
   const opensAt = (store.db.query("SELECT opens_at FROM pots").get() as { opens_at: number }).opens_at;
   const at = opensAt - REGISTRY_DELAY - 1_000;
   const team = await teamKey();
@@ -46,12 +46,16 @@ async function registry(store: Store, creator = P.OPENER) {
     appendBdRecord(bd, await team.sign(bd, "bd", kind, subject, body, t), team.options(t));
   await put("bd.register", "bd-1", { payout_wallet: BD_WALLET, referred_by: null }, at - 10);
   await put("bd.link", "bd-1", { creator }, at);
+  if (second) {
+    await put("bd.register", "bd-2", { payout_wallet: addr(12), referred_by: null }, at + 1);
+    await put("bd.link", "bd-2", { creator: second }, at + 2); // each record's time is after its predecessor's
+  }
   return bdRegistryOf(bd);
 }
-const statementOf = async (store: Store, creator?: string) =>
+const statementOf = async (store: Store, creator?: string, second?: string) =>
   bdStatement({
     ...{ indexer: store, prices: openDomain(":memory:", PRICES), params: PARAMS, asOf: asOfIndexer(store) },
-    registry: await registry(store, creator),
+    registry: await registry(store, creator, second),
   });
 
 describe("the BD statement counts a linked creator's pots", () => {
@@ -62,6 +66,13 @@ describe("the BD statement counts a linked creator's pots", () => {
     expect(s.campaigns).toEqual([]);
     expect(s.file.lines).toEqual([]);
     expect(s.held).toEqual([]);
+  });
+
+  test("with two BDs, a pot counts for the one its creator is linked to, and only that one", async () => {
+    const s = await statementOf(await indexed(life()), P.OPENER, addr(88));
+    expect(s.months.map((m) => [m.bd, m.volume_usd_micros])).toEqual([["bd-1", WHOLE.toString()]]);
+    const other = await statementOf(await indexed(life()), addr(88), P.OPENER);
+    expect(other.months.map((m) => [m.bd, m.volume_usd_micros])).toEqual([["bd-2", WHOLE.toString()]]);
   });
 
   test("a creator nobody is linked to, a demonstration, a refund and an open pot add nothing", async () => {
@@ -114,6 +125,21 @@ describe("the seeders' rebate counts a pot's seeder joins", () => {
     expect(r.file.lines).toHaveLength(1);
     expect((await rebateOf(await indexed(seeded(0)))).lines).toEqual([]);
     expect((await rebateOf(await indexed(life()))).lines).toEqual([]);
+  });
+
+  test("a seeder join that is late (the program's own rule, from the Cake's info_at) earns none; one before it earns", async () => {
+    const withInfo = async (infoAt: bigint) => {
+      const store = await indexed(seeded(2));
+      const slot = (store.db.query("SELECT opened_slot FROM pots").get() as { opened_slot: number }).opened_slot + 1;
+      store.db.run(
+        `INSERT INTO events (signature, ix_index, inner_index, slot, ord, block_time, name, subject, data, raw)
+         VALUES ('rec', 0, 0, ?, 99, 1, 'CakeRecorded', ?, ?, '')`,
+        [slot, P.POT, JSON.stringify({ owner: P.POT, what: 2, infoAt: String(infoAt) })],
+      );
+      return (await rebateOf(store)).lines;
+    };
+    expect(await withInfo(P.OPENS + 50n)).toEqual([]); // every join (at +100) is at or after it: late
+    expect(await withInfo(P.OPENS + 500n)).toHaveLength(1);
   });
 
   test("a demonstration, a pot with house_demo null, a refund and an open pot earn none; a USDC pot is held, never lamports", async () => {
