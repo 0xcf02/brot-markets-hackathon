@@ -48,6 +48,8 @@ export type CakeMemory = {
   race: RaceScans;
   /** Sprint 51: called after a run that changed a race's frontier or holes; writes them where `KEEPER_RACE_STATE` says. */
   persistRace: (() => void) | null;
+  /** Sprint 52: cycles in a row the cluster's Clock was seen behind this machine's while a race's book was open (clock-skew.ts). */
+  skewRuns: number;
   /** Whether the hourly scan may run at `nowMs`; `scanned` sets the next, later after a failure. */
   mayScan(nowMs: number): boolean;
   scanned(nowMs: number, ok: boolean): void;
@@ -85,6 +87,7 @@ export function createCakeMemory(race?: RaceScans): CakeMemory {
     proofs: new Map(),
     race: race ?? new Map(),
     persistRace: null,
+    skewRuns: 0,
     mayScan: (nowMs) => nowMs >= scanAt,
     scanned(nowMs, ok) {
       scanFailures = ok ? 0 : scanFailures + 1;

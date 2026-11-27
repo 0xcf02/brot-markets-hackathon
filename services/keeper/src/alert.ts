@@ -69,6 +69,8 @@ export const ALERT_KINDS = [
   // recorded (race-duty.ts); and a Clock crossing the keeper could not record in its window (crossing-duty.ts).
   "race_scan_behind",
   "crossing_missed",
+  // Sprint 52 (lane qs): the cluster's Clock stayed behind this machine's while a race's book was open (clock-skew.ts).
+  "clock_skew",
 ] as const;
 
 export type AlertKind = (typeof ALERT_KINDS)[number];
