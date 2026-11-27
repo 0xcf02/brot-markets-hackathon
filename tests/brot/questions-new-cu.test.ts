@@ -6,18 +6,18 @@
  *          race with one sponsored price read per price subject against today's join + 15% (section 13 names no extra for
  *          the reads: the figures say what they cost). Needs the SBF build. Filter: `bun test tests/ -t "new budgets"`;
  *          `BROT_PRINT_SIZES=1` prints the figures the session log carries.
- * Version: 0.1.0
- * Sprint:  51 (a race, when, how many and a ranking)
+ * Version: 0.1.1 (Sprint 52 fix round: the ten-curve world is `questions-new-cu-rows.ts`'s, shared with scripts/measure-cu.ts; 0.1.0)
+ * Sprint:  51 (a race, when, how many and a ranking); 52
  */
 import { describe, expect, test } from "bun:test";
-import { createKeyPairSignerFromPrivateKeyBytes } from "@solana/kit";
 
 import * as P from "./program";
 import { cakeRecordIx, cakeResolveIx } from "./questions-cake-flow";
 import { type Feed, installLive, openRaceOf } from "./questions-new-kit";
+import { tenCurves } from "./questions-new-cu-rows";
 import { todaysJoin } from "./questions-pot-cu";
 import { potJoinIx } from "./questions-pot-flow";
-import { addressBytes, ask, openPot, PotFormat, potOpenIx, potWorld, readPot, ZERO } from "./questions-pot-kit";
+import { openPot, potOpenIx, readPot } from "./questions-pot-kit";
 import { setFixture } from "./readers";
 import { expectOk, fundedWallet, send, setTime } from "./setup";
 import { LIMIT, size } from "./tx-size-kit";
@@ -28,27 +28,6 @@ const print = process.env.BROT_PRINT_SIZES === "1";
 /** The fixed-address worlds give the same figure each time: two runs show it. */
 const FIXED_RUNS = 2;
 const least = (values: number[]) => Math.min(...values);
-/** A fixed address from a fixed seed: the ten curves and the operator never change, so the question's key, the pot, the Cake and the vault do not either, and the opening's bump searches (1,500 CU a try) are the same in every run (Sprint 52, the delta red team's L3). */
-const fixed = async (n: number) => (await createKeyPairSignerFromPrivateKeyBytes(new Uint8Array(32).fill(n))).address;
-const FORMATS = (1 << 2) | (1 << PotFormat.Race) | (1 << PotFormat.HowMany);
-
-/** F10 on ten house curves, `n` count ranges, in SOL or USDC. */
-async function tenCurves(usdc: boolean) {
-  const w = await potWorld({ formats: FORMATS });
-  const list = await Promise.all(Array.from({ length: 10 }, (_, i) => fixed(i + 1)));
-  list.sort((a, b) => Buffer.compare(addressBytes(a), addressBytes(b)));
-  for (const c of list) setFixture(w.client, "dbc-pool-stage0", { at: c });
-  const operator = await fixed(100);
-  const a = ask(w, {
-    curves: list,
-    usdc,
-    operators: [operator, ZERO],
-    format: PotFormat.HowMany,
-    answerCount: 4,
-    values: [1n, 4n, 8n],
-  });
-  return { w, a, list };
-}
 
 describe("new budgets", () => {
   for (const usdc of [false, true]) {
