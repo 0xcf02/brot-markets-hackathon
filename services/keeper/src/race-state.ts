@@ -45,6 +45,10 @@ export type RaceScan = {
   graduated: Map<number, bigint>;
   /** Sprint 52 (D8): the book's first recorded time (`infoAt`) as the keeper last saw it: a change reads the curves at once. */
   infoSeen: bigint;
+  /** Sprint 52 (fix round, RT M6): since when (chain seconds) the request cap or a 429 pause has kept this race from reading; null when it reads. */
+  deferred: { since: bigint } | null;
+  /** Sprint 52 (fix round, RT L3): cycles in a row a subject's seen touch was not shown by the chain (it is acted on at the second). */
+  gone: Map<number, number>;
   /** Sprint 52 (D11): the touch minute the chain last showed for each subject (race-rollback.ts); one that leaves sets the frontier back. */
   seen: Map<number, bigint>;
 };
@@ -54,7 +58,7 @@ export type RaceScans = Map<string, RaceScan>;
 export const newScan = (): RaceScan => ({
   ...{ frontier: null, holes: [], holeEpisode: 0, createdAt: null, unvetted: false },
   ...{ stuck: null, pending: null, late: null, tries: { count: 0, nextAt: 0 }, probeAt: 0n, graduated: new Map() },
-  ...{ infoSeen: 0n, seen: new Map() },
+  ...{ infoSeen: 0n, seen: new Map(), deferred: null, gone: new Map() },
 });
 
 export function scanOf(scans: RaceScans, cakeAt: string): RaceScan {

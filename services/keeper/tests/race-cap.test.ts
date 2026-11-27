@@ -54,10 +54,10 @@ describe("the races' request cap", () => {
     expect(scanOf(t.memory.race, t.cakeAt).stuck).toBeNull();
   });
 
-  test("the setting: a whole number from 1 to 600, else the default, and never a throw", () => {
+  test("the setting: a whole number from 5 to 600, unset is the default (anything else is refused: race-fixround.test.ts)", () => {
     expect(capFromEnv({ KEEPER_RACE_REQUESTS_PER_MIN: "20" }).perMin).toBe(20);
-    for (const bad of [undefined, "", "0", "-3", "2.5", "abc", "601", "1e9"])
-      expect(capFromEnv({ KEEPER_RACE_REQUESTS_PER_MIN: bad }).perMin).toBe(DEFAULT_RACE_REQUESTS_PER_MIN);
+    for (const unset of [undefined, ""])
+      expect(capFromEnv({ KEEPER_RACE_REQUESTS_PER_MIN: unset }).perMin).toBe(DEFAULT_RACE_REQUESTS_PER_MIN);
   });
 });
 

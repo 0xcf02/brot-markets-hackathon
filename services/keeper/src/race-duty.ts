@@ -103,7 +103,10 @@ async function fetchMinute(t: CakeTask, subjects: number[], m: bigint): Promise<
 
 async function run(t: CakeTask, scan: RaceScan, now: bigint, until: number): Promise<number> {
   const { cake, deps, cakeAt, campaign } = t;
-  if (scanSpan(cake, now, RACE_SETTLE_SECS, null) === null) return 0; // the book is closed or a target is no price yet
+  if (scanSpan(cake, now, RACE_SETTLE_SECS, null) === null) {
+    scan.deferred = null; // the book is closed or a target is no price yet: nothing is held back
+    return 0;
+  }
   if (!deps.price) {
     stick(scan, now, scan.frontier === null ? cake.content.opensAt : scan.frontier + MINUTE, "no Pyth service key");
     t.alert("cake_feed_unfetchable", `${cakeAt}:race`, { campaign, why: "no Pyth service key" });
@@ -127,7 +130,10 @@ async function run(t: CakeTask, scan: RaceScan, now: bigint, until: number): Pro
       if (hole.from > minuteOf(decisiveMinute(cake))) break;
       probes++;
       const out = await fetchMinute(t, subjects, hole.from);
-      if (out.kind === "capped") break; // the cap's or a pause's: probed again next run
+      if (out.kind === "capped") {
+        scan.deferred ??= { since: now }; // the cap's or a pause's: probed again next run, and marked (race-alerts.ts `rate_limited`)
+        break;
+      }
       if (out.kind !== "read" || (out.read.unread.length > 0 && out.read.hits.length === 0)) {
         hole.probeAt = now + HOLE_PROBE_SECS;
         break;
@@ -149,7 +155,10 @@ async function run(t: CakeTask, scan: RaceScan, now: bigint, until: number): Pro
       const outs = await Promise.all(chunk.map((m) => fetchMinute(t, subjects, m)));
       for (const [n, out] of outs.entries()) {
         const m = chunk[n]!;
-        if (out.kind === "capped") return 0; // the frontier stays, nothing is stuck: the next run goes on
+        if (out.kind === "capped") {
+          scan.deferred ??= { since: now }; // the frontier stays, nothing is stuck, but the race is marked: the next run goes on
+          return 0;
+        }
         if (out.kind === "error") {
           stick(scan, now, m, out.why);
           deps.log("race-scan", { campaign, minute: Number(m), detail: out.why });
@@ -175,6 +184,7 @@ async function run(t: CakeTask, scan: RaceScan, now: bigint, until: number): Pro
           gone++;
         }
         [scan.frontier, scan.stuck, scanned] = [m, null, scanned + 1];
+        scan.deferred = null;
       }
       span = scanSpan(cake, now, RACE_SETTLE_SECS, scan.frontier);
     }
