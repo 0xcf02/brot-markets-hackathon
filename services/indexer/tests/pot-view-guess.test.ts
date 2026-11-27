@@ -1,17 +1,18 @@
 /**
  * Purpose: the typed guess's view of a pot (src/pot-view-guess.ts, shape api/pot-shapes-guess.ts; Sprint 52, lane qs), from a folded
- *          opening built field by field: nothing is final or measured before `CakeResolved`; the claimed radius and the measured value
- *          are the Cake's; every pass is listed once with the radius it tried, in order; the confirmed radius is the last pass's and only
- *          once the pot was finalized as a decided pot (a refund, a void and an open pot have none); the winners are the guesses inside it
- *          and each guess's distance and place appear only then; one row per wallet in the order of its first join, never sorted by money,
- *          its amount the sum of its joins; the grid's points; a pot with no tally and no entry is finalized with no radius. And the fold
- *          keeps a guess pot's joins and tallies, and no other format's.
- * Version: 0.1.0
+ *          opening built field by field: nothing is final or measured before `CakeResolved`, nor once the pot is void; the claimed radius and
+ *          the measured value are the Cake's; every pass that ran is listed once with the radius it tried, in order (pass 0 is none); the
+ *          confirmed radius is the last pass's and only once the pot was finalized as a decided pot with a guess (a refund, a void, an empty
+ *          pot and an open pot have none); the winners are the guesses inside it; the guesses are VALUES ONLY (decision 9): ascending decimal
+ *          strings, no wallet, amount, time, distance or flag, at most 2,000 with `guess_count` beside (the nearest the measured value once
+ *          it is final); the grid's points. And the fold keeps a guess pot's joins and tallies, and no other format's.
+ * Version: 0.2.0 (the fix round)
  * Sprint:  52 (lane qs)
  */
 import { describe, expect, test } from "bun:test";
 import { CakeState, Format, PotSettleMode, VoidReason } from "@brot/sdk/read";
 
+import { GUESS_VALUES_MAX } from "../src/api/pot-shapes-guess";
 import { foldPot, type Facts } from "../src/pot-fold";
 import { guessView } from "../src/pot-view-guess";
 
@@ -35,20 +36,30 @@ function facts(o: Partial<Pick<Facts, "resolved" | "finalized" | "voided">> & { 
 const resolved = (state = CakeState.Resolved, over: Record<string, unknown> = {}) =>
   ({ data: { state, measured: 15_000n, radius: 300n, ...over }, at: {} }) as Facts["resolved"];
 const JOINS = [join("a", 15_100n, 5n), join("b", 14_000n, 7n, 120n), join("a", 15_100n, 3n, 130n), join("c", 15_250n, 1n)];
+const split = { settleMode: PotSettleMode.Split } as never;
+const refund = { settleMode: PotSettleMode.Refund } as never;
 
 describe("the typed guess's view", () => {
-  test("before CakeResolved: the grid and the guesses only, nothing final, no distance, no radius", () => {
+  test("before CakeResolved: the grid and the guess values only, nothing final, no radius", () => {
     const v = guessView(facts({ joins: JOINS }), ask);
     expect(v).toMatchObject({
       ...{ kind: "guess", grid: { min: "10000", max: "20000", step: "100", points: "101" }, exponent: -8 },
       ...{ final: false, measured: null, claimed_radius: null, state: "open", passes: [], pass_count: 0 },
-      ...{ confirmed_radius: null, winners: null },
+      ...{ confirmed_radius: null, winners: null, guess_count: 3 },
     });
-    expect(v.guesses.map((g) => [g.baker, g.guess, g.amount, g.distance, g.within])).toEqual([
-      ["a", "15100", "8", null, null],
-      ["b", "14000", "7", null, null],
-      ["c", "15250", "1", null, null],
-    ]);
+    expect(v.guesses).toEqual(["14000", "15100", "15250"]); // ascending, one a wallet, nothing else
+  });
+
+  test("the answer names no wallet, no amount, no time, no distance and no flag anywhere", () => {
+    const answer = guessView(facts({ joins: JOINS, resolved: resolved(), tallies: [tally(1, 300n)], finalized: split }), ask);
+    const json = JSON.stringify(answer, (_k, v) => (typeof v === "bigint" ? v.toString() : v));
+    for (const secret of ['"a"', '"b"', '"c"', "baker", "amount", "joined_at", "distance", "within"]) expect(json).not.toContain(secret);
+    expect(answer.guesses.every((g) => typeof g === "string")).toBe(true);
+    expect(Object.keys(answer).sort()).toEqual(
+      [...["kind", "grid", "exponent", "final", "measured", "claimed_radius", "passes", "pass_count", "state"]]
+        .concat(["confirmed_radius", "winners", "guess_count", "guesses"])
+        .sort(),
+    );
   });
 
   test("resolved and counting: the measured value, the claim, each pass once; no confirmed radius, no winners yet", () => {
@@ -59,36 +70,56 @@ describe("the typed guess's view", () => {
     expect([v.final, v.measured, v.claimed_radius, v.state]).toEqual([true, "15000", "300", "counting"]);
     expect([v.passes, v.pass_count]).toEqual([[{ pass: 1, radius: "300" }, { pass: 2, radius: "250" }], 2]);
     expect([v.confirmed_radius, v.winners]).toEqual([null, null]);
-    expect(v.guesses.map((g) => [g.distance, g.within])).toEqual([["100", null], ["1000", null], ["250", null]]);
   });
 
   test("finalized as a decided pot: the confirmed radius is the last pass's, the guesses inside it win", () => {
-    const v = guessView(
-      facts({
-        joins: JOINS,
-        resolved: resolved(),
-        tallies: [tally(1, 300n), tally(2, 250n)],
-        finalized: { settleMode: PotSettleMode.Split } as never,
-      }),
-      ask,
-    );
-    expect([v.state, v.confirmed_radius, v.winners]).toEqual(["confirmed", "250", 2]);
-    expect(v.guesses.map((g) => g.within)).toEqual([true, false, true]); // 100 and 250 are inside 250, 1,000 is not
+    const v = guessView(facts({ joins: JOINS, resolved: resolved(), tallies: [tally(1, 300n), tally(2, 250n)], finalized: split }), ask);
+    expect([v.state, v.confirmed_radius, v.winners, v.guess_count]).toEqual(["confirmed", "250", 2, 3]); // 100 and 250 are inside 250
+  });
+
+  test("a radius of 0, one off and huge: the winners count the guess exactly at the radius, never the one beyond it", () => {
+    const at = (radius: bigint) =>
+      guessView(facts({ joins: JOINS, resolved: resolved(), tallies: [tally(1, radius)], finalized: split }), ask).winners;
+    // measured 15,000: the guesses are 100, 1,000 and 250 away
+    expect([at(0n), at(99n), at(100n), at(101n), at(249n), at(250n), at(999n), at(1_000n), at(10n ** 30n)]).toEqual([0, 0, 1, 1, 1, 2, 2, 3, 3]);
   });
 
   test("a refund finalization, a void and a Cake that did not decide have no radius", () => {
-    const refund = guessView(
-      facts({ joins: JOINS, resolved: resolved(), tallies: [tally(1, 300n)], finalized: { settleMode: PotSettleMode.Refund } as never }),
-      ask,
-    );
-    expect([refund.state, refund.confirmed_radius, refund.winners]).toEqual(["refunded", null, null]);
+    const refunded = guessView(facts({ joins: JOINS, resolved: resolved(), tallies: [tally(1, 300n)], finalized: refund }), ask);
+    expect([refunded.state, refunded.confirmed_radius, refunded.winners]).toEqual(["refunded", null, null]);
     const voided = guessView(facts({ joins: JOINS, resolved: resolved(CakeState.Void), voided: VoidReason.UnreadableAccount }), ask);
     expect([voided.final, voided.measured, voided.claimed_radius, voided.state]).toEqual([false, null, null, "refunded"]);
   });
 
-  test("a pot with no entry finalized: confirmed with no radius and no winner", () => {
-    const v = guessView(facts({ resolved: resolved(), finalized: { settleMode: PotSettleMode.Split } as never }), ask);
-    expect([v.state, v.confirmed_radius, v.winners, v.guesses]).toEqual(["confirmed", null, null, []]);
+  test("a contest that voids the pot after CakeResolved takes final, the measured value and the claim back", () => {
+    const v = guessView(facts({ joins: JOINS, resolved: resolved(), tallies: [tally(1, 300n)], voided: VoidReason.TeamOutsideCause }), ask);
+    expect([v.final, v.measured, v.claimed_radius, v.state, v.confirmed_radius, v.winners]).toEqual([false, null, null, "refunded", null, null]);
+  });
+
+  test("a refunded pot serves no pass 0: the rent tallies of a refund carry pass 0 and radius 0", () => {
+    const never = guessView(
+      facts({ joins: JOINS, resolved: resolved(CakeState.Void), voided: VoidReason.UnreadableAccount, tallies: [tally(0, 0n), tally(0, 0n)] }),
+      ask,
+    );
+    expect([never.passes, never.pass_count]).toEqual([[], 0]);
+    const later = guessView(facts({ joins: JOINS, resolved: resolved(), tallies: [tally(1, 300n), tally(0, 0n)], finalized: refund }), ask);
+    expect(later.passes).toEqual([{ pass: 1, radius: "300" }]);
+  });
+
+  test("a pot nobody guessed in, finalized: empty, never confirmed with a null radius", () => {
+    const v = guessView(facts({ resolved: resolved(), finalized: split }), ask);
+    expect([v.state, v.confirmed_radius, v.winners, v.guess_count, v.guesses]).toEqual(["empty", null, null, 0, []]);
+  });
+
+  test("more than 2,000 guesses: the smallest 2,000 before the result, the nearest the measured value after, ascending, counted whole", () => {
+    const many = Array.from({ length: GUESS_VALUES_MAX + 50 }, (_, i) => join(`w${i}`, BigInt(10_000 + i * 2), 1n));
+    const before = guessView(facts({ joins: many }), ask);
+    expect([before.guess_count, before.guesses.length, before.guesses[0], before.guesses.at(-1)]).toEqual([2_050, 2_000, "10000", "13998"]);
+    const after = guessView(facts({ joins: many, resolved: resolved(CakeState.Resolved, { measured: 14_000n }) }), ask);
+    const nums = after.guesses.map(BigInt);
+    expect([after.guess_count, nums.length]).toEqual([2_050, 2_000]);
+    expect(nums).toEqual([...nums].sort((a, b) => (a < b ? -1 : 1))); // ascending
+    expect(nums.every((n) => n >= 10_050n && n <= 17_950n)).toBe(true); // the 2,000 nearest 14,000 hold the middle, not the ends
   });
 
   test("the fold keeps a guess pot's joins and tallies, never another format's", () => {

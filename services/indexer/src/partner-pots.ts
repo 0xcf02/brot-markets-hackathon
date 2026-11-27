@@ -19,7 +19,7 @@ import { hasPots } from "./api/pots";
 import type { Store } from "./db/store";
 
 export type PotRef = { pot: string; opening: number };
-export type PartnerWithPots = { partner: string; pots?: readonly PotRef[] };
+export type PartnerWithPots = { partner: string; pots?: readonly PotRef[] | null };
 
 export type PotFigures = {
   partner: string;
