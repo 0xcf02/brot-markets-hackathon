@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 
 import { PROGRAM_SO } from "../tests/brot/program";
 import { CAKE_CU } from "../tests/brot/questions-cake-cu";
+import { GUESS_CU } from "../tests/brot/questions-guess-cu";
 import { RESOLVES } from "../tests/brot/questions-clock-cu";
 import { POT_CU } from "../tests/brot/questions-pot-cu";
 import { send } from "../tests/brot/setup";
@@ -31,6 +32,8 @@ const all = [
   ...Object.entries(RESOLVES),
   ...Object.entries(CAKE_CU),
   ...Object.entries(POT_CU),
+  // Sprint 52: the typed guess (tests/brot/questions-guess-cu.ts); `PotGuessRecount` is in BASELINES.
+  ...Object.entries(GUESS_CU),
 ];
 for (const [name, make] of all) {
   const { w, ix } = await make();
