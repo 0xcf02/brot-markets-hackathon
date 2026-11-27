@@ -1,0 +1,123 @@
+/**
+ * Purpose: the keeper alone drives a typed guess (question 79's shape: the SOL/USD price at the deadline, guesses on a grid of US$100 to US$200
+ *          in steps of US$1) from an opened pot with guesses to a closed one on LiteSVM, in SOL and in USDC (Sprint 52, lane qs;
+ *          QUESTION-FORMATS-SPEC 1.0.5 section 6.7; lane qp's interface), against lane qp's program and lane qw's SDK: the keeper records the
+ *          measure at the deadline, claims the radius it computes from the public joins in `cake_resolve` (ONE pass confirms it), tallies every
+ *          entry once the question is final, finalizes, pays and closes to the last unit; the guesses inside the radius are paid and the
+ *          others lose. With a HOSTILE wrong claim made first by another wallet, the pass fails and the keeper recounts (`pot_guess_recount`,
+ *          then each entry tallied with zero joins) until the program confirms a radius, within its bound, and the pot closes to the last unit
+ *          with the same winners. The indexer and the route serve each step (the claim, the passes, the confirmed radius, the winners).
+ *          A pot nobody guessed in is finalized with no tally. Needs the SBF build (the devnet one).
+ * Version: 0.1.0
+ * Sprint:  52 (lane qs)
+ */
+import { describe, expect, test } from "bun:test";
+import { Status } from "@brot/sdk/read";
+
+import { cakeResolveIx } from "../../../tests/brot/questions-cake-flow";
+import { E8, installLive } from "../../../tests/brot/questions-new-kit";
+import { joinPot } from "../../../tests/brot/questions-pot-flow";
+import { ask, openPot, PotFormat, potWorld, readPot } from "../../../tests/brot/questions-pot-kit";
+import { gone, total } from "../../../tests/brot/questions-pot-settle-kit";
+import { readCake } from "../../../tests/brot/questions-cake-read";
+import { expectOk, fundedWallet, send, setTime } from "../../../tests/brot/setup";
+import { USD, usdcBaker } from "../../../tests/brot/usdc-support";
+import { potKeeperOn } from "./kit/pot-keeper";
+import { served } from "./kit/served";
+
+const FORMATS = (1 << 2) | (1 << PotFormat.Guess);
+const MEASURED = 150n * E8;
+/** Five guesses and their stakes, in units of the pot's unit: the weighted band (a tenth of 13) is reached by the two nearest. */
+const GUESSES: [bigint, bigint][] = [
+  [140n * E8, 1n], // distance 10
+  [150n * E8, 1n], // distance 0
+  [155n * E8, 1n], // distance 5
+  [190n * E8, 5n], // distance 40
+  [100n * E8, 5n], // distance 50
+];
+
+async function opened(usdc: boolean, o: { guessers?: boolean } = {}) {
+  const w = await potWorld({ formats: FORMATS });
+  const k = await potKeeperOn(w, { priceAt: () => MEASURED });
+  const live = await installLive(w, ["SOL"]);
+  const baker = () => (usdc ? usdcBaker(w) : fundedWallet(w, 1_000n));
+  const people = await Promise.all(GUESSES.map(() => baker()));
+  const wallets = [w.creator.address, ...people.map((p) => p.address)];
+  const before = await total(w, wallets, [], usdc);
+  const a = {
+    ...ask(w, { usdc }),
+    ...{ format: PotFormat.Guess, feeds: ["SOL"], answerCount: 0, values: [100n * E8, 200n * E8, E8] },
+    marks: [{ field: 0, direction: 0 }],
+  } as never;
+  const at = await openPot(w, a, "paid", { extra: live });
+  expectOk(at.sent);
+  const unit = usdc ? 10n * USD : 1_000_000_000n;
+  if (o.guessers !== false)
+    for (const [i, [guess, n]] of GUESSES.entries())
+      expectOk(await joinPot(w, people[i]!, at, 0, n * unit, { live, guess }));
+  const accounts = [at.pot, at.vault, at.cake, at.question];
+  return { w, k, at, people, wallets, before, usdc, accounts, deadline: readPot(w, at.pot).deadline_at as bigint };
+}
+
+/** The keeper's runs to the review: the measure at the deadline, then `cake_resolve` with its claim. */
+async function toResolve(l: Awaited<ReturnType<typeof opened>>, hostile?: bigint) {
+  const { w, k, at } = l;
+  setTime(w.client, l.deadline + 30n);
+  expect((await k.cycle()).report.recorded).toBe(1);
+  // Another wallet resolves first with a wrong radius (anyone may): the program takes it as the claim of the first pass.
+  if (hostile !== undefined) expectOk(await send(w, [cakeResolveIx(at.cake, at.pot, hostile)]));
+  else expect((await k.cycle()).report.resolved).toBe(1);
+  expect(readPot(w, at.pot).status).toBe(Status.InReview);
+}
+
+async function toClose(l: Awaited<ReturnType<typeof opened>>, max = 16) {
+  const { w, k, at } = l;
+  setTime(w.client, (readPot(w, at.pot).review_ends_at as bigint) + 1n);
+  let runs = 0;
+  while (!gone(w, at.pot) && runs++ < max) await k.cycle();
+}
+
+describe("the keeper drives a typed guess", () => {
+  for (const usdc of [false, true]) {
+    test(`79 in ${usdc ? "USDC" : "SOL"}: its own right claim confirms in one pass; every pot closes to the last unit`, async () => {
+      const l = await opened(usdc);
+      await toResolve(l);
+      const cake = readCake(l.w, l.at.cake);
+      expect(cake.measured).toBe(MEASURED);
+      expect(cake.radius).toBe(5n * E8); // the two nearest (0 and 5) reach a tenth of the weighted stake
+      expect(readPot(l.w, l.at.pot)).toMatchObject({ guess_state: 1, guess_radius: 5n * E8 });
+      const open = await served(l.k, l.w, l.at.pot, "in_review");
+      expect(open.view).toMatchObject({ kind: "guess", final: true, claimed_radius: String(5n * E8), measured: String(MEASURED) });
+      await toClose(l);
+      for (const account of l.accounts) expect(gone(l.w, account)).toBe(true);
+      expect(await total(l.w, l.wallets, l.accounts, usdc)).toEqual(l.before);
+      const closed = await served(l.k, l.w, l.at.pot, "closed");
+      expect(closed.view).toMatchObject({ state: "confirmed", pass_count: 1, confirmed_radius: String(5n * E8), winners: 2 });
+      expect(closed.view.guesses.map((g: { within: boolean }) => g.within)).toEqual([false, true, true, false, false]);
+      expect(l.k.alerts.filter((a) => a.startsWith("pot_step_spent") || a.startsWith("guess_pass"))).toEqual([]);
+      expect(l.k.logs.filter((e) => e.event === "pot-error" || e.event === "guess-claim")).toEqual([]);
+    }, 240_000);
+  }
+
+  test("a hostile wrong claim made first by another wallet is recounted until the program confirms the right radius", async () => {
+    const l = await opened(false);
+    await toResolve(l, 40n * E8); // a radius that holds far more than a tenth: the first pass says too large
+    expect(readCake(l.w, l.at.cake).radius).toBe(40n * E8);
+    await toClose(l);
+    for (const account of l.accounts) expect(gone(l.w, account)).toBe(true);
+    expect(await total(l.w, l.wallets, l.accounts, false)).toEqual(l.before);
+    const closed = await served(l.k, l.w, l.at.pot, "closed");
+    expect(closed.view.pass_count).toBeGreaterThan(1);
+    expect(closed.view).toMatchObject({ state: "confirmed", confirmed_radius: String(5n * E8), winners: 2 });
+    expect(closed.view.passes[0]).toEqual({ pass: 1, radius: String(40n * E8) });
+    expect(l.k.alerts.filter((a) => a.startsWith("pot_step_spent"))).toEqual([]);
+  }, 240_000);
+
+  test("a pot nobody guessed in is finalized with no tally and closes", async () => {
+    const l = await opened(false, { guessers: false });
+    await toResolve(l);
+    await toClose(l);
+    for (const account of l.accounts) expect(gone(l.w, account)).toBe(true);
+    expect(await total(l.w, l.wallets, l.accounts, false)).toEqual(l.before);
+  }, 120_000);
+});
