@@ -20,6 +20,7 @@ import { Direction, Format, SubjectSource, type PotAsk } from "@brot/sdk/read";
 import type { PotRaceView, PotWhenView, RaceSubjectView, RaceTouch, PotFormatView } from "./api/pot-shapes-formats";
 import type { Facts } from "./pot-fold";
 import { count, rank } from "./pot-view-count";
+import { guessView } from "./pot-view-guess";
 import { has, lastOf, recordsOf, text, valuesOf, type Rec } from "./pot-view-kit";
 
 /** A race's book closes an hour after the deadline until a touch lowers it (section 6.8). */
@@ -131,6 +132,8 @@ export function formatView(f: Facts, ask: PotAsk | null): PotFormatView | null {
       return count(f, ask);
     case Format.Ranking:
       return rank(f, ask);
+    case Format.Guess:
+      return guessView(f, ask);
     default:
       return null;
   }
