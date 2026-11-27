@@ -103,7 +103,7 @@ describe("guess pot", () => {
     test(`${usdc ? "USDC" : "SOL"}: the right claim confirms in one pass, a wrong one is recounted, every pot closes to the last unit with the same result`, async () => {
       const rows = CROWD.map(([g, u]) => ({ guess: g * E8, weighted: u }));
       expect(sortedRadius(rows, MEASURED)).toBe(RIGHT);
-      let reference: unknown = null;
+      let reference: unknown[] | null = null;
       for (const claim of [RIGHT, 0n, 1n, RIGHT - 1n, RIGHT + 1n, 10n ** 12n, 100n * E8, 3n * E8]) {
         const { w, at, bakers, entries, passes, unit } = await toSnapshotWith(usdc, claim);
         const pot = readPot(w, at.pot);
