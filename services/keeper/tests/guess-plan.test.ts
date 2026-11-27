@@ -61,7 +61,7 @@ describe("the plan of a typed guess's pot", () => {
     expect(planPot(early, [entry(1, { joinsTallied: 0 })], chainAt(FINAL - 10n))).toEqual([]);
     const pass1 = potOf({ joinsTallied: 2 });
     const steps = planPot(pass1, [entry(1, { joinsTallied: 0 }), entry(2, { joinsTallied: 2, pass: 1 })], chainAt(FINAL + 5n));
-    expect(steps.map((s) => (s.kind === "tally" ? [s.baker, s.from, s.to] : s.kind))).toEqual([["baker1", 0, 2]]);
+    expect(steps.map((s) => (s.kind === "tally" ? [s.baker, s.from, s.to] : s.kind)) as unknown[]).toEqual([["baker1", 0, 2]]);
   });
 
   test("a failed pass is one recount; the next pass counts each entry once with zero joins", () => {

@@ -21,7 +21,7 @@ const abs = (n: bigint) => (n < 0n ? -n : n);
 /** The pass list: each pass once, in order, with the radius it tried. */
 function passesOf(f: Facts): PotGuessView["passes"] {
   const seen = new Map<number, string>();
-  for (const t of f.guessTallies) if (!seen.has(t.pass)) seen.set(t.pass, text(t.radius));
+  for (const t of f.guessTallies) seen.set(t.pass, text(t.radius)); // every tally of a pass carries the pass's one radius
   return [...seen].sort(([a], [b]) => a - b).map(([pass, radius]) => ({ pass, radius }));
 }
 
