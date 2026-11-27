@@ -55,7 +55,7 @@ async function stage(usdc: boolean, at: Stage) {
   for (const _ of CROWD) bakers.push(usdc ? await usdcBaker(w) : await fundedWallet(w, 1_000n));
   const held = async (a: string) =>
     usdc
-      ? tokenBalance(w, await ataOf(a as never, (w as { mint: never }).mint))
+      ? tokenBalance(w, await ataOf(a as never, (w as unknown as { mint: never }).mint))
       : (await import("./setup")).balance(w, a as never);
   const before = await Promise.all(bakers.map((b) => held(b.address)));
   for (const [i, [g, u, joins]] of CROWD.entries())

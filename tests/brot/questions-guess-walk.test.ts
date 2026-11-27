@@ -13,6 +13,8 @@
  */
 import { describe, expect, test } from "bun:test";
 
+import type { KeyPairSigner } from "@solana/kit";
+
 import * as P from "./program";
 import { cakeRecordIx, cakeResolveIx } from "./questions-cake-flow";
 import { readCake } from "./questions-cake-read";
@@ -61,7 +63,7 @@ async function walk(seed: number, usdc: boolean) {
   const pot0 = readPot(w, at.pot);
   const [opens, close] = [pot0.opens_at as bigint, pot0.entries_close_at as bigint];
   const n = 2 + r(6);
-  const bakers = [];
+  const bakers: KeyPairSigner[] = [];
   for (let i = 0; i < n; i++) bakers.push(usdc ? await usdcBaker(w) : await fundedWallet(w, 1_000n));
   const guess = bakers.map(() => (50n + BigInt(r(3) === 0 ? r(101) : 96 + r(8))) * E8);
   const rows = bakers.map((_, i) => ({ guess: guess[i]!, weighted: 0n }));
