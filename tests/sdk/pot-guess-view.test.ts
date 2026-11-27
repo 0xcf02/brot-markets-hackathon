@@ -33,6 +33,7 @@ const reviewing = (over: Record<string, unknown>) =>
     answerCount: 0,
     status: R.Status.InReview,
     finalAt: 0n,
+    voidReason: R.VoidReason.None,
     reviewEndsAt: chain.unixTimestamp + 3_600n,
     resolvedAt: RESULT,
     entryCount: 40,
@@ -69,8 +70,19 @@ describe("a typed guess pot's public state", () => {
       entryCount: 40,
       radius: 700n,
       confirmed: false,
-      backstopAt: RESULT + 2_592_000n,
+      // Still in review: no pass can run yet, and the backstop is counted from the final moment, which has not come.
+      final: false,
+      backstopAt: null,
     });
+    // An act of the review made the question final: the ordinary 30-day backstop counts from THAT moment, never from the result.
+    const FINAL = chain.unixTimestamp - 100n;
+    const acted = view({
+      guessState: 1,
+      guessRadius: 700n,
+      guess: guessSection({ pass: 1, entriesPassed: 12 }),
+      finalAt: FINAL,
+    });
+    expect([acted.state, acted.guess?.final, acted.guess?.backstopAt]).toEqual(["Final", true, FINAL + 2_592_000n]);
     expect(
       view({ guessState: 2, guessRadius: 700n, guess: guessSection({ pass: 1, entriesPassed: 40 }) }).guess?.phase,
     ).toBe("failed");
@@ -83,5 +95,37 @@ describe("a typed guess pot's public state", () => {
       guess: guessSection({ pass: 2, entriesPassed: 40, radiusConfirmed: 350n }),
     });
     expect(confirmed.guess).toMatchObject({ phase: "confirmed", confirmed: true, radius: 350n, backstopAt: null });
+  });
+
+  test("the backstop follows the review window: a 12-hour and a 30-day window lapse at their own moments", () => {
+    const THIRTY = 2_592_000n;
+    for (const window of [12n * 3_600n, THIRTY]) {
+      const lapsed = chain.unixTimestamp - 10n;
+      const view = R.potPublicState(
+        reviewing({
+          guessState: 1,
+          guessRadius: 700n,
+          guess: guessSection({ pass: 1 }),
+          reviewEndsAt: lapsed,
+          resolvedAt: lapsed - window,
+        }),
+        chain,
+      );
+      expect([view.finalSince, view.guess?.backstopAt]).toEqual([lapsed, lapsed + THIRTY]);
+    }
+  });
+
+  test("a voided guess pot has no radius, no pass and no backstop", () => {
+    const view = R.potPublicState(
+      reviewing({
+        guessState: 1,
+        guessRadius: 700n,
+        guess: guessSection({ pass: 1, entriesPassed: 2 }),
+        voidReason: R.VoidReason.TeamHouseFailure,
+        finalAt: chain.unixTimestamp - 5n,
+      }),
+      chain,
+    );
+    expect(view.guess).toMatchObject({ phase: "none", radius: null, confirmed: false, backstopAt: null, final: true });
   });
 });

@@ -33,6 +33,7 @@ export * from "./builders/pot-settle";
 export * from "./builders/pot-record";
 export * from "./prepare-open-pot";
 export * from "./prepare-join-pot";
+export { guessOfMessage } from "./guess-of-message";
 export * from "./prepare-pot-error";
 export { DEFAULT_POT_OPENING_RENTS } from "./summary-pot-words";
 export * from "./builders/settlement";

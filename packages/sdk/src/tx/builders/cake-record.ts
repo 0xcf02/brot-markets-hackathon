@@ -19,9 +19,11 @@ export const CAKE_MAX_SUBJECTS = 10;
 /**
  * What `cake_record` records: a subject's baseline (0), its measure (1), a DBC curve's stamp (2: the subject's own
  * `VirtualPool`, its `finish_curve_timestamp` recorded as its measure), a race's touch (3: K8's proof of a price at a whole
- * minute, `at`, whose price is at or past the subject's target) or the Clock's crossing (4: the cluster's own clock, no account).
+ * minute, `at`, whose price is at or past the subject's target), the Clock's crossing (4: the cluster's own clock, no account) or a
+ * race's LIVENESS at its deadline (5, Sprint 52 part B: K8's proof of one Pyth price subject's first update at or after the deadline,
+ * `at` zero; it writes three masks in the Cake's reserve and no record, and "none" is paid only when every price subject has one).
  */
-export type CakeRecordWhat = "baseline" | "measure" | "stamp" | "touch" | "crossing";
+export type CakeRecordWhat = "baseline" | "measure" | "stamp" | "touch" | "crossing" | "liveness";
 
 /** The `what` byte of each word, as the program reads it. */
 export const CAKE_RECORD_WHAT: Record<CakeRecordWhat, number> = {
@@ -30,6 +32,7 @@ export const CAKE_RECORD_WHAT: Record<CakeRecordWhat, number> = {
   stamp: 2,
   touch: 3,
   crossing: 4,
+  liveness: 5,
 };
 
 /** The u16 mask of the subjects named, bit `i` for subject `i`. */
@@ -68,6 +71,10 @@ export async function buildCakeRecord(a: {
     if (at <= 0n || at % 60n !== 0n)
       throw new RangeError("a touch's minute is a positive whole minute (a multiple of 60)");
   } else if (at !== 0n) throw new RangeError("only a touch names a minute");
+  if (a.what === "liveness") {
+    if (a.subjects.length !== 1) throw new RangeError("a liveness record names exactly one subject");
+    if (a.accounts.length !== 1) throw new RangeError("a liveness record takes the one price account that proves it");
+  }
   if (a.what === "crossing") {
     if (a.subjects.length !== 1) throw new RangeError("a Clock crossing names exactly one subject");
     if (a.accounts.length !== 0)

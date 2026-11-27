@@ -52,6 +52,21 @@ export const cakeMarks = (cake: Pick<Cake, "reserved">) => ({
   exponentChanged: maskAt(cake.reserved, CAKE_MARK_AT.exponentChanged),
 });
 
+/** Where a race's three liveness masks lie in the reserve (`LIVE_MADE_AT`, `LIVE_STALE_AT`, `LIVE_EXPONENT_AT`; state/cake/access.rs). */
+export const CAKE_LIVE_AT = { made: 8, stale: 12, exponentChanged: 16 } as const;
+
+/**
+ * A race's liveness record at its deadline (Sprint 52, part B; `cake_record` what 5): bit `i` of each mask is subject `i`. `made`, the
+ * subject's first update at or after the deadline was recorded; `stale`, it came more than 60 s late (no price at the deadline);
+ * `exponentChanged`, it came in another exponent than the subject's record. They are not `recorded` bits: a reader of the records,
+ * `infoAt` or the touch book sees nothing of them. `cake_resolve` pays "none" only when every price subject is `made`.
+ */
+export const cakeLiveness = (cake: Pick<Cake, "reserved">) => ({
+  made: maskAt(cake.reserved, CAKE_LIVE_AT.made),
+  stale: maskAt(cake.reserved, CAKE_LIVE_AT.stale),
+  exponentChanged: maskAt(cake.reserved, CAKE_LIVE_AT.exponentChanged),
+});
+
 /** A record's bit in `recorded` and in the marks (`record_sources::bit`): zero past bit 31, as `checked_shl`. */
 export function recordBit(subject: number, what: "baseline" | "measure"): number {
   const index = subject * 2 + (what === "measure" ? 1 : 0);

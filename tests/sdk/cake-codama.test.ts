@@ -115,7 +115,7 @@ describe("the Cake's builders against the Codama client", () => {
     const codama = C.getCakeRecordInstruction({ cake, owner: campaign, what: 2, subjects: 0b11010, at: 0n });
     expect(shape(sdk)).toEqual(shape({ ...codama, accounts: [...codama.accounts, ...curves.map(ro)] }));
     expect(sdk.data?.[1]).toBe(2);
-    expect(T.CAKE_RECORD_WHAT).toEqual({ baseline: 0, measure: 1, stamp: 2, touch: 3, crossing: 4 });
+    expect(T.CAKE_RECORD_WHAT).toEqual({ baseline: 0, measure: 1, stamp: 2, touch: 3, crossing: 4, liveness: 5 });
     // The kit's own raw builder (hand-written layout) writes the same bytes and names the same accounts.
     const kit = kitRecordIx(cake, campaign, 2, 0b11010, curves);
     expect(Array.from(kit.data ?? [])).toEqual(Array.from(sdk.data ?? []));

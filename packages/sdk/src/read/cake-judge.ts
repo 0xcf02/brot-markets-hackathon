@@ -4,15 +4,17 @@
  *          reason; on an open one, in `judge`'s order, the 30-day backstop (`MissedWindow`), a stale price record
  *          (`StaleFeed`), a changed exponent (`ExponentChanged`), and a record whose window has lapsed (a price's grace
  *          after its moment, a pool's epoch passed: `MissedWindow`). `null` when it gives no void it can tell yet.
- * Version: 0.1.0
- * Sprint:  47 (lane qw, the fix round; tests/sdk/rust-bodies-pinned-47.ts pins `judge` and `lapsed`)
+ *          Sprint 52 (part B): a pot's race on prices (`cakes/pot_race.rs` `judge`, `cakes/record_live.rs` `verdict`) and a typed
+ *          guess's measure at or below zero (`cakes/pot_outcome.rs`), each in its own function, `raceVoidNow` and `guessVoidNow`.
+ * Version: 0.2.0 (Sprint 52: the race's liveness rows and the guess's non-positive measure; 0.1.0)
+ * Sprint:  47 (lane qw, the fix round; tests/sdk/rust-bodies-pinned-47.ts pins `judge` and `lapsed`); 52
  *
  * `judge`'s last arm (every record made, a ratio no value: `UnreadableAccount`) is not mirrored: it is an outside cause,
  * which keeps the fee either way, so the cancel line never depends on it.
  */
 import type { Cake } from "../idl/generated/accounts";
-import { CakeState, SubjectSource, VoidReason } from "../idl/generated/types";
-import { cakeMarks, hasBit, recordBit, usedSubjects } from "./cake";
+import { CakeState, Format, SubjectSource, VoidReason } from "../idl/generated/types";
+import { cakeLiveness, cakeMarks, hasBit, recordBit, usedSubjects } from "./cake";
 
 /** `CAKE_RESOLVE_LIMIT_SECS` (constants/questions.rs): 30 days after the deadline, the backstop voids. */
 export const CAKE_RESOLVE_LIMIT_SECS = 2_592_000n;
@@ -20,7 +22,8 @@ export const CAKE_RESOLVE_LIMIT_SECS = 2_592_000n;
 type Judged = Pick<
   Cake,
   "state" | "voidReason" | "reserved" | "content" | "subjects" | "subjectCount" | "recorded" | "priceGraceSecs"
->;
+> &
+  Partial<Pick<Cake, "format" | "records" | "bookClosesAt">>;
 
 /** `lapsed`: whether a missing record's window has passed at `now`, in `epoch`. */
 export function cakeLapsed(cake: Judged, source: number, what: "baseline" | "measure", now: bigint, epoch: bigint) {
@@ -31,11 +34,68 @@ export function cakeLapsed(cake: Judged, source: number, what: "baseline" | "mea
   return epoch > (what === "baseline" ? cake.content.epochStart : cake.content.epochEnd);
 }
 
+/** Whether a race is on percent targets (`pot_race::percent`): its first subject a price read as a percent. */
+const percentRace = (cake: Judged): boolean => {
+  const first = usedSubjects(cake)[0];
+  return first?.source === SubjectSource.PythPrice && first.field === 1;
+};
+
+/**
+ * What a pot's race on prices voids as at `now` (`pot_race::judge`, in its order; `null` for a wait or for "none"/a decided race): the
+ * backstop; a percent race's baseline stale, at or below zero (`StaleFeed`, a technical failure) or missed; then, with the touch book
+ * closed and NO touch recorded, each price subject's liveness at the deadline: a stale record `StaleFeed`, a changed exponent
+ * `ExponentChanged`, one never made once the grace after the deadline has passed `MissedWindow`; a void in any subject outranks a wait in
+ * another. A race with a touch is decided by its book and needs no liveness: "none" is paid only when every price subject is made.
+ */
+export function raceVoidNow(cake: Judged, now: bigint): VoidReason | null {
+  if (cake.format !== Format.Race || cake.state !== CakeState.Open) return null;
+  if (now > cake.content.deadlineAt + CAKE_RESOLVE_LIMIT_SECS) return VoidReason.MissedWindow;
+  const subjects = usedSubjects(cake);
+  let waiting = false;
+  if (percentRace(cake)) {
+    const last = cake.content.opensAt + BigInt(cake.priceGraceSecs);
+    for (const [i] of subjects.entries()) {
+      const bit = recordBit(i, "baseline");
+      if (hasBit(cakeMarks(cake).stale, bit)) return VoidReason.StaleFeed;
+      if (hasBit(cake.recorded, bit)) {
+        if ((cake.records?.[i]?.baseline ?? 0n) <= 0n) return VoidReason.StaleFeed;
+      } else if (now > last) return VoidReason.MissedWindow;
+      else waiting = true;
+    }
+  }
+  if (waiting || now < (cake.bookClosesAt ?? 0n)) return null;
+  const touched = subjects.some(
+    (_, i) => hasBit(cake.recorded, recordBit(i, "measure")) && (cake.records?.[i]?.eventAt ?? 0n) !== 0n,
+  );
+  if (touched || subjects[0]?.source !== SubjectSource.PythPrice) return null;
+  const live = cakeLiveness(cake);
+  const last = cake.content.deadlineAt + BigInt(cake.priceGraceSecs);
+  for (const i of subjects.keys()) {
+    const bit = (1 << i) >>> 0;
+    if (hasBit(live.stale, bit)) return VoidReason.StaleFeed;
+    if (hasBit(live.exponentChanged, bit)) return VoidReason.ExponentChanged;
+    if (!hasBit(live.made, bit) && now > last) return VoidReason.MissedWindow;
+  }
+  return null;
+}
+
+/** A typed guess whose measured price is at or below zero voids `StaleFeed` (`pot_outcome`, Sprint 52): everything back, the fee included. */
+export const guessVoidNow = (cake: Judged): VoidReason | null =>
+  cake.format === Format.Guess &&
+  cake.state === CakeState.Open &&
+  hasBit(cake.recorded, recordBit(0, "measure")) &&
+  (cake.records?.[0]?.measure ?? 1n) <= 0n
+    ? VoidReason.StaleFeed
+    : null;
+
 /** The void the Cake gives its campaign if resolved at `now` in `epoch`, or `null` (`judge`'s void arms). */
 export function cakeVoidNow(cake: Judged, now: bigint, epoch: bigint): VoidReason | null {
   if (cake.state === CakeState.Void) return cake.voidReason;
   if (cake.state !== CakeState.Open) return null;
   if (now > cake.content.deadlineAt + CAKE_RESOLVE_LIMIT_SECS) return VoidReason.MissedWindow;
+  const guess = guessVoidNow(cake);
+  if (guess !== null) return guess;
+  if (cake.format === Format.Race) return raceVoidNow(cake, now);
   const marks = cakeMarks(cake);
   if (marks.stale !== 0) return VoidReason.StaleFeed;
   if (marks.exponentChanged !== 0) return VoidReason.ExponentChanged;

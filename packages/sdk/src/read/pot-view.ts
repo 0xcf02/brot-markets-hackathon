@@ -110,7 +110,7 @@ export function potPublicState(
   opts: { locked?: boolean; cake?: PotCakeView } = {},
 ): PotPublicView {
   const view = stateOf(pot, chain, opts);
-  const guess = guessViewOf(pot);
+  const guess = guessViewOf(pot, { final: view.final, backstopAt: view.backstopAt });
   return guess ? { ...view, guess } : view;
 }
 

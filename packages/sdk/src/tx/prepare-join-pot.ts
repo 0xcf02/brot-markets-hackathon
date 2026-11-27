@@ -33,6 +33,7 @@ import { buildPotJoin } from "./builders/pot-join";
 import { messageFor } from "./message";
 import { PotPreparationError } from "./prepare-pot-error";
 import { CAKE_LANDING_MARGIN_SECS } from "./cake-landing";
+import { guessOfMessage } from "./guess-of-message";
 import { MAX_SLIPPAGE_BPS, type PreparedJoin } from "./prepare";
 import { usdcFunds, type FundsShort } from "./prepare-open-v1";
 import { simulate, type ReadyMessage, type Simulation } from "./simulate";
@@ -53,6 +54,8 @@ export type PreparedPotJoin =
        * a review says "BTC", not only "answer 0 (counted from 0)". */
       answer: number;
       answerName: string | null;
+      /** A typed guess pot's guess, read back from the compiled message the wallet signs (`null` on any other pot): a review says this, never the typed text. */
+      guess: bigint | null;
       minReturnBps: number;
       message: ReadyMessage;
       transaction: Transaction;
@@ -176,6 +179,7 @@ export async function preparePotJoin(a: {
     expectedEntryTotal: check.expectedEntryTotal,
     answer: a.answer,
     answerName: potAnswerNames(input.cake)?.[a.answer] ?? null,
+    guess: pot.answerCount === 0 ? guessOfMessage(transaction.messageBytes) : null,
     minReturnBps,
     message,
     transaction,

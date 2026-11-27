@@ -104,7 +104,7 @@ async function check(i: PotOpenCheckInput): Promise<Extract<PotOpenCheck, { ok: 
   } else if (ask.format === Format.When && source === SubjectSource.Clock) {
     checkWhenBirth(ask, chain, i.pace ?? null);
   } else if (ask.format === Format.When && source === SubjectSource.DbcGraduation) {
-    checkStampBounds(ask, BigInt(content.opensAt));
+    checkStampBounds(ask, chain.unixTimestamp);
   }
   const questionKey = potQuestionKey(potContentHash(ask, content, subjects), currency);
   requireCreatable(i.accounts.pot);

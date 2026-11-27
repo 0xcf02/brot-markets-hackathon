@@ -86,16 +86,28 @@ export const PotRankViewSchema = z.object({
 });
 
 /**
- * A typed guess's view (Sprint 52 [PROP: lane qs serves it; `~/.cache/bt-orch/orch/s52-qw-needs-from-qs.txt`]): the guesses placed so far,
- * each entry's guess once (a decimal string in the feed's own units, public chain data, no wallet and no amount), the measured value and the
- * confirmed radius once there are, and how many entries won. Every part is optional and nullable.
+ * A typed guess's view (Sprint 52, lane qs's final shape: `services/indexer/src/api/pot-shapes-guess.ts`): the grid and the feed's exponent,
+ * whether the result stands (`final`), the measured value, the radius the resolver claimed and the pass radii tried, the state ("open",
+ * "counting", "confirmed", "refunded" or "empty"), the confirmed radius, how many guesses lie inside it (`winners`), how many guesses there
+ * are (`guess_count`, never capped) and the guesses as VALUES ONLY: decimal strings, ascending, at most 2,000, no wallet, no amount, no time.
+ * The reader is tolerant of the earlier shape, whose rows were objects: it takes each row's `guess` and drops the rest (a wallet or an
+ * amount never reaches the page). Every part is optional and nullable.
  */
+const GuessValue = z.union([Signed, z.object({ guess: Signed }).transform((row) => row.guess)]);
 export const PotGuessViewSchema = z.object({
   kind: z.literal("guess"),
-  guesses: lenient(z.array(Signed).max(5_000)),
+  grid: lenient(z.object({ min: Signed, max: Signed, step: Signed, points: lenient(Count) })),
+  exponent: lenient(z.number().int()),
+  final: lenient(z.boolean()),
   measured: lenient(Signed),
-  radius: lenient(Count),
+  claimed_radius: lenient(Count),
+  passes: z.array(z.object({ pass: z.number().int().nonnegative(), radius: Count })).catch([]),
+  pass_count: lenient(z.number().int().nonnegative()),
+  state: lenient(z.enum(["open", "counting", "confirmed", "refunded", "empty"])),
+  confirmed_radius: lenient(Count),
   winners: lenient(z.number().int().nonnegative()),
+  guess_count: lenient(z.number().int().nonnegative()),
+  guesses: lenient(z.array(GuessValue).max(2_000)),
 });
 
 /** The formats' view: a race, when, how many, a ranking or a typed guess. */

@@ -6,8 +6,8 @@
  * Sprint:  50 (lane qw)
  */
 import type { Pot } from "../idl/generated/accounts";
+import { VoidReason } from "../idl/generated/types";
 import { ContestStage } from "./constants";
-import { QUESTION_CONSTANTS } from "./questions-constants";
 import type { ChainTime } from "./rpc";
 
 /** Where a pot is on its way to being paid (Sprint 50): the tally of its joins, the snapshot, each payment. */
@@ -53,8 +53,9 @@ export type PotClock = Pick<
 /**
  * Where a typed guess's radius is (Sprint 52, QUESTION-FORMATS-SPEC 1.0.6 section 6.7): `none` before a result, `counting` while the first pass runs,
  * `failed` once a complete pass missed (waiting for `pot_guess_recount`), `recounting` while a later pass runs, `confirmed` once the program
- * confirmed a radius (the entries within it are the winners). `backstopAt` is the 30-day limit after the result for an unconfirmed radius, when the
- * pot settles whole instead (`MissedWindow`); `null` once confirmed or before a result.
+ * confirmed a radius (the entries within it are the winners). `backstopAt` is the ordinary 30-day backstop of `pot_finalize`, counted from the
+ * question's final moment, for an unconfirmed radius (the pot then settles whole, `MissedWindow`); `null` while the question is not final, once
+ * the radius is confirmed, and on a voided pot (which has no radius at all).
  */
 export type PotGuessView = {
   phase: "none" | "counting" | "failed" | "recounting" | "confirmed";
@@ -64,6 +65,8 @@ export type PotGuessView = {
   /** The confirmed radius, or the one the running pass tries, in the question's own units; `null` before a result. */
   radius: bigint | null;
   confirmed: boolean;
+  /** Whether the question is final: before that no pass can run, so a count is not under way (a pot in review shows the result only). */
+  final: boolean;
   backstopAt: bigint | null;
 };
 
@@ -72,10 +75,19 @@ export type GuessClock = Pick<
   "answerCount" | "guessState" | "guess" | "guessRadius" | "resolvedAt" | "entryCount"
 >;
 
-/** A typed guess pot's radius view; `undefined` for any other pot (it has answers). */
-export function guessViewOf(pot: Partial<GuessClock>): PotGuessView | undefined {
+/**
+ * A typed guess pot's radius view; `undefined` for any other pot (it has answers). `final` is whether the question is final (the review
+ * window lapsed or an act ended it): no pass can start before, so a count shown earlier would be a count that cannot run
+ * (`pot_tally` is `PotNotFinal`). The backstop is the ordinary one of `pot_finalize`, 30 days from the question's FINAL moment
+ * (`final.backstopAt`, `null` while it is not final), never from the result; a void has no radius, no pass and no backstop.
+ */
+export function guessViewOf(
+  pot: Partial<GuessClock> & { voidReason?: Pot["voidReason"] },
+  final: { final: boolean; backstopAt: bigint | null },
+): PotGuessView | undefined {
   if (pot.answerCount !== 0 || pot.guess === undefined || pot.guessState === undefined) return undefined;
-  const state = pot.guessState;
+  const voided = pot.voidReason !== undefined && pot.voidReason !== VoidReason.None;
+  const state = voided ? 0 : pot.guessState;
   const phase =
     state === 1
       ? pot.guess.pass > 1
@@ -95,7 +107,8 @@ export function guessViewOf(pot: Partial<GuessClock>): PotGuessView | undefined 
     entryCount: pot.entryCount ?? 0,
     radius: confirmed ? pot.guess.radiusConfirmed : running ? (pot.guessRadius ?? null) : null,
     confirmed,
-    backstopAt: running ? (pot.resolvedAt ?? 0n) + BigInt(QUESTION_CONSTANTS.GUESS_RADIUS_LIMIT_SECS) : null,
+    final: final.final,
+    backstopAt: running && final.final ? final.backstopAt : null,
   };
 }
 

@@ -43,8 +43,12 @@ describe("the summary of a pot's moves", () => {
     );
     expect(join.text).toContain("at most 0.100000000 SOL");
     expect(join.text).toContain("the rents of the entry and of the join's record");
-    const guess = one(await T.buildPotJoin({ ...ask, answer: 0, amount: SOL, guess: -42n, expectedEntryTotal: SOL }));
-    expect(guess.text).toContain("with the guess -42");
+    const guess = one(await T.buildPotJoin({ ...ask, answer: 0, amount: SOL, guess: 42n, expectedEntryTotal: SOL }));
+    expect(guess.text).toContain("with the guess 42");
+    // A negative guess is a value the program refuses (GuessOffGrid): the summary does not trust it.
+    expect(
+      one(await T.buildPotJoin({ ...ask, answer: 0, amount: SOL, guess: -42n, expectedEntryTotal: SOL })).trusted,
+    ).toBe(false);
     expect(guess.text).toContain("the baker's total on that answer is not 1.000000000 SOL");
     expect(one(await T.buildPotJoin({ ...ask, answer: 8, amount: SOL })).text).toContain("AnswerOutOfRange");
     const [lock, mint, loader] = [await fresh(), await fresh(), await fresh()];

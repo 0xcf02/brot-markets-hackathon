@@ -1,8 +1,8 @@
 /**
  * Purpose: a guess question's grid in the SDK, the mirror of programs/brot-markets/src/math/pot_guess_grid.rs (QUESTION-FORMATS-SPEC 1.0.6
- *          section 6.7; Sprint 52): the grid's point count, whether a guess is a point of it (`GuessOffGrid` when not), and the
- *          sorted distinct distances of its points from a measured value in closed form (a claimed radius can be right only
- *          between the nearest and the farthest of them; a failed pass brackets the next radius). All in bigints, no sorting.
+ *          section 6.7; Sprint 52): the grid's point count and whether a guess is a point of it (`GuessOffGrid` when not; a grid with
+ *          no step has no point, as the program's `on_grid` answers false). All in bigints. The distances a radius is searched
+ *          among are the joins' own (`../math/pot-guess.ts` `rightGuessRadius`), not the grid's.
  * Version: 0.1.0
  * Sprint:  52 (lane qw)
  */
@@ -20,4 +20,4 @@ export function guessPoints(g: GuessGrid): bigint | null {
 
 /** Whether `guess` is a point of the grid: `min + k * step` inside `[min, max]`. */
 export const onGuessGrid = (g: GuessGrid, guess: bigint): boolean =>
-  guess >= g.min && guess <= g.max && (guess - g.min) % g.step === 0n;
+  g.step > 0n && guess >= g.min && guess <= g.max && (guess - g.min) % g.step === 0n;
