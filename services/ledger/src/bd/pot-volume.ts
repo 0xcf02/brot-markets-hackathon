@@ -1,16 +1,20 @@
 /**
- * Purpose: the volume a BD's linked creators' pots add to the BD's month (V5-PROGRAM-SPEC 1.0 §9.4; QUESTION-FORMATS-SPEC 1.0.5 sections
- *          7.6 and 7.9 rule 6; Sprint 52, lane qs, carried from Sprint 51's "what waits"): the BD's band and its US$1M fixed-pay test
- *          count the month's volume, and a creator linked to a BD opens pots as well as campaigns. A finalized `Split` pot counts in
+ * Purpose: the volume a BD's linked creators' pots would add to the BD's month, carried APART and INFORMATIONAL (V5-PROGRAM-SPEC 1.0 §9.4;
+ *          QUESTION-FORMATS-SPEC 1.0.5 sections 7.6 and 7.9 rule 6; Sprint 52, lane qs, carried from Sprint 51's "what waits"; the fix
+ *          round, decision 5, red team M3 and differential D-10/D-11). The first build of this pass added the figure to the month's volume,
+ *          so to the BD's band and the US$1M fixed-pay test; a guess pot lets its creator choose which side loses, so a self-dealt pot of two
+ *          colluding wallets could lift the band and the fixed pay at the cost of an opening fee. Until the founders rule on pots, the
+ *          figure feeds NO band, NO commission, NO fixed pay and NO payout: `bdStatement` lists it in `pots` for the approver, and a month
+ *          holding only pots has no month line. A finalized `Split` pot is listed in
  *          the UTC month it was finalized, for the BD whose link on its creator lived when the pot was opened (bd/links.ts
  *          `attributionOf`, the rule a campaign has), before the BD's end, by the rule of the counted volume (statements/pot-joins.ts:
  *          on-time joins, leaving out the creator's own, voucher-funded and seeder joins and the BD's own wallets from their time, each
  *          valued at its `usd_micros` or the price ledger's frozen price; a join that cannot be valued is a lower bound, named in
  *          `held`). A house demonstration and a pot the indexer cannot tell is not one (`house_demo` null) count nothing.
- *          [PROP] Only the VOLUME counts: a pot gives a BD no commission of its own, since no document sets a fee base for one (a pot's
- *          fee is split with its creator's share); the rule is a founders' call. A pot whose link's life is unknown, or with no block
- *          time, is listed in `held` and counts nothing. USDC pots count at their joins' `usd_micros`, as the Levain goals count them.
- * Version: 0.1.0
+ *          No document sets a fee base or a band rule for a pot (its fee is split with its creator's share): the rule is a founders' call. A pot whose link's life is unknown, or with no block
+ *          time, is listed in `held` and counts nothing. A pot in any currency but SOL is listed in `held` and counted nowhere (the figure of the Levain
+ *          goals, statements/pot-joins.ts, counts USDC; the BD's does not).
+ * Version: 0.2.0 (the fix round: informational only; 0.1.0)
  * Sprint:  52 (lane qs)
  */
 import { USDC_HELD } from "../statements/campaigns";

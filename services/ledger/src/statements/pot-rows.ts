@@ -3,7 +3,7 @@
  *          rule 6; Sprint 51 lane qs, split out and widened in Sprint 52): every opening of a pot with the joins of its own slots,
  *          the program's lateness rule join by join (`join_race.rs` `late_from`: joined at or after the Cake's `info_at`, and for a race
  *          on prices, a touch recorded, 180 s before it) and when `PotFinalized` landed. Shared by the counted volume (pot-joins.ts:
- *          the Levain goals and the BD's bands) and the seeders' rebate (pot-seeded.ts). A house demonstration is `house_demo = 0`
+ *          the Levain goals and the BD's bands) and, until the founders rule on pots, nothing else (the seeders' rebate and the BD's band read none). A house demonstration is `house_demo = 0`
  *          only: a pot the indexer cannot tell about (`null`) is "maybe a demonstration" and is not here. Reads only.
  * Version: 0.1.0
  * Sprint:  52 (lane qs)

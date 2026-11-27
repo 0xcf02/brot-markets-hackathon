@@ -18,9 +18,10 @@
  *          so a weekly statement never pays twice: the pipeline pays what is earned less what landed and what is in
  *          flight. `forBd` cuts a statement's detail to what one BD may see. Reads only, but for freezing values.
  *          Since Sprint 37's fix round a USDC campaign is held apart: in no volume and no commission (`USDC_HELD`).
- *          Since Sprint 52 the finalized pots of the BD's linked creators add their volume to the month, so to the band and the
- *          US$1M test (bd/pot-volume.ts: SOL only, demonstrations out, no commission of a pot's own).
- * Version: 0.3.0 (Sprint 52: pots' volume; 0.2.0, Sprint 37's fix round: USDC apart; 0.1.0, the review: a held month's
+ *          Pots (Sprint 52, the fix round, decision 5): the finalized pots of the BD's linked creators are carried as a SEPARATE
+ *          informational list (`pots`, bd/pot-volume.ts) that feeds no band, no commission, no fixed pay and no payout, until the
+ *          founders rule on pots; a month holding only pots produces no month line and nothing payable.
+ * Version: 0.4.0 (Sprint 52's fix round: pots' volume apart, informational; 0.3.0, Sprint 52: pots' volume in the band; 0.2.0, Sprint 37's fix round: USDC apart; 0.1.0, the review: a held month's
  *          lower bound, the BD's wallets from their time, one BD's detail)
  * Sprint:  32 (BD commissions, Levain goals and Crumbs); 37 (lane s37a, the fix round); 52 (lane qs)
  */
@@ -56,6 +57,8 @@ export type MonthLine = {
   fixed_pay_usdc: string;
   held: string | null;
 };
+/** A pot's month for a BD, INFORMATIONAL: it feeds no band, no commission and no payout (bd/pot-volume.ts). */
+export type PotMonthLine = { bd: string; month: string; volume_usd_micros: string; held: string | null };
 export type CampaignLine = {
   campaign: string;
   bd: string;
@@ -73,6 +76,8 @@ export type BdStatement = {
   file: EarnedFile;
   months: MonthLine[];
   campaigns: CampaignLine[];
+  /** Sprint 52's fix round: finalized pots' counted volume per BD and month, apart and informational. */
+  pots: PotMonthLine[];
   held: Held[];
   waiting: string[];
 };
@@ -110,13 +115,12 @@ export function bdStatement(i: BdInputs): BdStatement {
   const [campaigns, joins] = [campaignsOf(i.indexer), joinsByOpening(i.indexer)];
   const { out, held, allSpans } = attributed(i, campaigns, joins);
   const months = new Map<string, { bd: Bd; month: string; volume: bigint; held: string | null }>();
-  // Sprint 52: the finalized pots of the linked creators add their volume to the month (bd/pot-volume.ts); no commission of their own.
-  const pots = potVolumes(i, allSpans);
-  held.push(...pots.held);
-  for (const r of pots.months.values()) {
-    const row = months.get(`${r.bd.id}:${r.month}`) ?? { bd: r.bd, month: r.month, volume: 0n, held: null };
-    months.set(`${r.bd.id}:${r.month}`, { ...row, volume: row.volume + r.usdMicros, held: row.held ?? r.held });
-  }
+  // Sprint 52 (fix round): the pots' volume is carried apart (bd/pot-volume.ts): it feeds no month's band, no fixed pay and no payout.
+  const potLines = potVolumes(i, allSpans);
+  held.push(...potLines.held);
+  const pots = [...potLines.months.values()]
+    .map((r): PotMonthLine => ({ bd: r.bd.id, month: r.month, volume_usd_micros: r.usdMicros.toString(), held: r.held }))
+    .sort((a, b) => (a.bd === b.bd ? (a.month < b.month ? -1 : 1) : a.bd < b.bd ? -1 : 1));
   for (const { c, bd, at } of out) {
     const k = `${bd.id}:${monthOf(at)}`;
     const row = months.get(k) ?? months.set(k, { bd, month: monthOf(at), volume: 0n, held: null }).get(k)!;
@@ -164,7 +168,7 @@ export function bdStatement(i: BdInputs): BdStatement {
     };
   });
   monthLines.sort((a, b) => (a.bd === b.bd ? (a.month < b.month ? -1 : 1) : a.bd < b.bd ? -1 : 1));
-  return { file: earnedFileOf("bd", i.asOf, sums, BD_RULES), months: monthLines, campaigns: lines, held, waiting };
+  return { file: earnedFileOf("bd", i.asOf, sums, BD_RULES), months: monthLines, campaigns: lines, pots, held, waiting };
 }
 
 /** The part of a statement's detail one BD may see: its months, its own campaigns' lines without its referrer's share
@@ -185,6 +189,7 @@ export function forBd(s: BdStatement, id: string) {
         referral: c.referral,
         wallet: c.referrer_wallet,
       })),
+    pots: s.pots.filter((p) => p.bd === id),
     held: s.held.filter((h) => h.bd === id),
   };
 }
