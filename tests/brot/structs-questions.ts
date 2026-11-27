@@ -160,7 +160,11 @@ export const POT: Layout = [
   // Sprint 49's fix round: the creator's own prize, which takes none of the three places.
   ...u64s(["creator_prize_lamports", "creator_prize_brot"]),
   ...POT_SETTLE,
-  ["_reserved", { bytes: 135 }],
+  // Sprint 52, F7: the radius the guess pass tries, and its phase (0 none, 1 running, 2 failed, 3 confirmed).
+  ["guess_radius", "i128"],
+  ["guess_state", "u8"],
+  ["guess_weighted_inside", "u64"],
+  ["_reserved", { bytes: 110 }],
 ];
 
 export const POT_ENTRY: Layout = [

@@ -21,6 +21,8 @@ import {
   getArrayEncoder,
   getBytesDecoder,
   getBytesEncoder,
+  getI128Decoder,
+  getI128Encoder,
   getI32Decoder,
   getI32Encoder,
   getI64Decoder,
@@ -169,6 +171,9 @@ export type Pot = {
   voucherToFee: bigint;
   oneSidedFees: bigint;
   shareReserved: bigint;
+  guessRadius: bigint;
+  guessState: number;
+  guessWeightedInside: bigint;
   reserved: ReadonlyUint8Array;
 };
 
@@ -247,6 +252,9 @@ export type PotArgs = {
   voucherToFee: number | bigint;
   oneSidedFees: number | bigint;
   shareReserved: number | bigint;
+  guessRadius: number | bigint;
+  guessState: number;
+  guessWeightedInside: number | bigint;
   reserved: ReadonlyUint8Array;
 };
 
@@ -327,7 +335,10 @@ export function getPotEncoder(): FixedSizeEncoder<PotArgs> {
     ["voucherToFee", getU64Encoder()],
     ["oneSidedFees", getU64Encoder()],
     ["shareReserved", getU64Encoder()],
-    ["reserved", fixEncoderSize(getBytesEncoder(), 135)],
+    ["guessRadius", getI128Encoder()],
+    ["guessState", getU8Encoder()],
+    ["guessWeightedInside", getU64Encoder()],
+    ["reserved", fixEncoderSize(getBytesEncoder(), 110)],
   ]);
 }
 
@@ -408,7 +419,10 @@ export function getPotDecoder(): FixedSizeDecoder<Pot> {
     ["voucherToFee", getU64Decoder()],
     ["oneSidedFees", getU64Decoder()],
     ["shareReserved", getU64Decoder()],
-    ["reserved", fixDecoderSize(getBytesDecoder(), 135)],
+    ["guessRadius", getI128Decoder()],
+    ["guessState", getU8Decoder()],
+    ["guessWeightedInside", getU64Decoder()],
+    ["reserved", fixDecoderSize(getBytesDecoder(), 110)],
   ]);
 }
 
