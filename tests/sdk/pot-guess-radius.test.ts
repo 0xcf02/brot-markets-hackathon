@@ -92,18 +92,20 @@ describe("the guess pot's right radius", () => {
     expect(R.guessEntryWeighted([{ amount: 1n, joinedAt: close - 1n }], opens, close)).toBeGreaterThanOrEqual(1n);
   });
 
-  test("the red team's case (RT-2): 100 day-0 guesses of US$20 and a US$223 guess at hour 143 of 168, the nearest, under rule (a)", () => {
-    const [opens, close] = [0n, 168n * 3_600n];
+  test("the red team's case (RT-2): 100 day-0 guesses of US$20 and a US$223 guess at hour 143 of 144, the nearest, under rule (a): 11 winners", () => {
+    // The program's own case (programs/brot-markets/tests/pot_guess_pass.rs, the weighted band): a 6-day pot, 100 day-0 guesses of US$20
+    // one unit apart above the value and the bot exactly on it with US$223 at hour 143 (weight 631).
+    const [opens, close] = [0n, 144n * 3_600n];
+    const measured = 1_000n;
     const day0 = Array.from({ length: 100 }, (_, i) => ({
-      guess: BigInt(10_000 + i * 10),
-      weighted: R.guessEntryWeighted([{ amount: 20_000_000n, joinedAt: 60n }], opens, close),
+      guess: measured + 1n + BigInt(i),
+      weighted: R.guessEntryWeighted([{ amount: 20_000_000n, joinedAt: 0n }], opens, close),
     }));
     const bot = {
-      guess: 10_000n - 1n,
+      guess: measured,
       weighted: R.guessEntryWeighted([{ amount: 223_000_000n, joinedAt: 143n * 3_600n }], opens, close),
     };
     const entries = [bot, ...day0];
-    const measured = 10_000n;
     const total = entries.reduce((a, e) => a + e.weighted, 0n);
     const radius = R.rightGuessRadius(entries, measured);
     const s = R.emptyGuessSums();
@@ -114,9 +116,9 @@ describe("the guess pot's right radius", () => {
         measured,
         radius,
       );
-    // The bot alone no longer fills the band: the day-0 guesses nearest the value win with it.
+    // The bot alone no longer fills the band: the interface pins 11 winners (the bot and the ten day-0 guesses nearest the value).
     const winners = entries.filter((e) => R.guessDistance(e.guess, measured) <= radius).length;
-    expect(winners).toBeGreaterThan(5);
+    expect(winners).toBe(11);
     expect(s.weightedWithin * 10_000n >= total * 1_000n).toBe(true);
     expect(R.radiusVerdict(s, total)).toBe("Confirmed");
   });
