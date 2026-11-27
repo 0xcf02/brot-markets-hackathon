@@ -19,10 +19,10 @@
  * Version: 0.1.0
  * Sprint:  52 (lane qs: the fix round)
  */
-import { CakeState, Format, Status, type ChainTime } from "@brot/sdk/read";
+import { CakeState, Format, Status, type ChainTime, type GlobalConfig } from "@brot/sdk/read";
 
 import { cakeDecidable, isPriceSource, missingRecords } from "./cake-rules";
-import type { PotAt } from "./pot-chain";
+import { readPots, type PotAt, type PotObserve, type PotScan } from "./pot-chain";
 import { finalMoment } from "./pot-plan";
 
 /** A pot's price records are near this many seconds before their moment [PROP]: one cycle's worth, twice over, and the program's own slack. */
@@ -100,4 +100,19 @@ export function potsReadDue(cache: PotsCache, o: { nowMs: number; discoverAtMs: 
   if (cache === null || o.nowMs >= o.discoverAtMs || o.nowMs - cache.atMs >= QUIET_REREAD_MS) return true;
   const { hot, work } = potsPace(cache.pots, o.chain);
   return hot || work || cache.pots.length === 0;
+}
+
+/** The cycle's pots: the cached list while `potsReadDue` says nothing is due, else a read (discovery included) that refreshes it. */
+export async function readPotsCached(
+  rpc: Parameters<typeof readPots>[0],
+  scan: PotScan,
+  config: GlobalConfig | null,
+  nowMs: number,
+  chain: ChainTime,
+  observe?: PotObserve,
+): Promise<PotAt[]> {
+  if (!potsReadDue(scan.quiet ?? null, { nowMs, discoverAtMs: scan.nextAt, chain })) return scan.quiet!.pots;
+  const pots = await readPots(rpc, scan, config, nowMs, observe);
+  scan.quiet = { pots, atMs: nowMs };
+  return pots;
 }

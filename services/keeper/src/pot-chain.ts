@@ -59,13 +59,8 @@ const ENTRY_POT_OFFSET = 4n;
 
 /** What the keeper remembers of the pots across cycles: the ones it knows, when it next looks for new ones, and the
  *  reads in a row that found a known pot gone. */
-export type PotScan = {
-  known: Set<string>;
-  nextAt: number;
-  failures: number;
-  gone: Map<string, number>;
-  /** Sprint 52's fix round: the list the last read produced and when (pot-pace.ts keeps it while every pot is quiet). */
-  quiet?: { pots: PotAt[]; atMs: number } | null;
+export type PotScan = { known: Set<string>; nextAt: number; failures: number; gone: Map<string, number> } & {
+  quiet?: { pots: PotAt[]; atMs: number } | null; // Sprint 52's fix round: the last read's list, kept while every pot is quiet (pot-pace.ts)
 };
 export const createPotScan = (): PotScan => ({ known: new Set(), nextAt: 0, failures: 0, gone: new Map() });
 
@@ -183,8 +178,7 @@ export async function listPotEntries(
     ...accountFilters("potEntry"),
     { memcmp: { offset: ENTRY_POT_OFFSET, bytes, encoding: "base58" as const } },
   ];
-  // The commitment only when asked (the guess claim's read, at confirmed): every other caller keeps the node's default.
-  const base = { encoding: "base64" as const, filters };
+  const base = { encoding: "base64" as const, filters }; // the commitment only when asked (the guess claim's, at confirmed)
   const options = commitment === undefined ? base : { ...base, commitment };
   const raw = (await rpc.getProgramAccounts(PROGRAM_ID, options).send()) as unknown as Raw[];
   const found: PotEntryAt[] = [];

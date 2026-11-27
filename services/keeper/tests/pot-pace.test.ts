@@ -30,7 +30,7 @@ function cakeOf(o: { format?: Format; source?: SubjectSource; state?: CakeState;
     records: [{ baseline: 0n, measure: 0n, eventAt: 0n, baselineSlot: 0n, measureSlot: 0n, exponent: -8 }],
     content: { opensAt: BASE - 100n, deadlineAt: DEADLINE, epochStart: 0n, epochEnd: 0n, targets: [10_000n, 20_000n, 100n], bounds: [], threshold: 0n },
     infoAt: 0n,
-    bookClosesAt: 0n,
+    bookClosesAt: o.format === Format.Race ? DEADLINE + 3_600n : 0n, // a race's book closes an hour after the deadline
     priceGraceSecs: 86_400,
     counterGraceSecs: 300,
     reserved: new Uint8Array(107),

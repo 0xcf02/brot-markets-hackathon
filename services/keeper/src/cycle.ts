@@ -37,8 +37,8 @@ import type { LandingContext } from "./landing";
 import { log } from "./log";
 import { worthSimulating } from "./prefilter";
 import { poolTask, type PoolMemory } from "./pool-window";
-import { readPots, type PotScan } from "./pot-chain";
-import { potsReadDue } from "./pot-pace";
+import type { PotScan } from "./pot-chain";
+import { readPotsCached } from "./pot-pace";
 import type { PythReport, PythWatch } from "./pyth-watch";
 import { paceOf, type Pace } from "./pace";
 import { holdable, holdState, type RefusalHold } from "./refusal-hold";
@@ -190,18 +190,10 @@ export async function runCycle(ctx: CycleContext, dryRun: boolean): Promise<Cycl
     });
   }
   if (ctx.pots) {
-    // Sprint 52's fix round (red team H2): while every known pot is waiting for a moment of its own (pot-pace.ts), the cycle keeps
-    // the list it read at most 10 minutes ago and reads no pot: a pot waiting 7 days for its deadline costs 144 reads a day, not 5,760.
-    const [scan, nowMs] = [ctx.pots, Date.now()];
-    const discoverAtMs = scan.nextAt;
-    if (potsReadDue(scan.quiet ?? null, { nowMs, discoverAtMs, chain: view.chain })) {
-      await readPots(landing.rpc, scan, view.config, nowMs, { log, alerter: ctx.settle.alerter })
-        .then((pots) => {
-          view.pots = pots;
-          scan.quiet = { pots, atMs: nowMs };
-        })
-        .catch((error: unknown) => log("pot-read", { detail: errorText(error) }));
-    } else view.pots = scan.quiet!.pots;
+    // Sprint 52's fix round (red team H2): a quiet list of pots is kept up to 10 minutes and read by no call (pot-pace.ts).
+    await readPotsCached(landing.rpc, ctx.pots, view.config, Date.now(), view.chain, { log, alerter: ctx.settle.alerter })
+      .then((pots) => void (view.pots = pots))
+      .catch((error: unknown) => log("pot-read", { detail: errorText(error) }));
   }
   const clockHeld = new Set(ctx.clock?.armed() ?? []);
   const { counts, attempts, skipped, held } = await resolveOpen(ctx, landing, view, clockHeld, started);
