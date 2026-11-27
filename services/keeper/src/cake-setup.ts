@@ -16,7 +16,7 @@ import type { Alerter } from "./alert";
 import type { CakeDutyDeps } from "./cake-duty";
 import { createCakeMemory } from "./cake-memory";
 import { createCrossings } from "./crossing-duty";
-import { createPaceCache, measurePace } from "./pace";
+import { createPaceCache, measurePace } from "./slot-pace";
 import type { PriceDeps } from "./cake-price";
 import { recordableDevnetFeeds } from "./cake-rules";
 import { createCakeRunner } from "./cake-runner";
@@ -75,7 +75,7 @@ export function cakeSetup(o: {
     backstopOnly: o.off,
     recordable: o.cluster === "mainnet" ? null : recordableDevnetFeeds(),
   };
-  // Sprint 51: F9's Clock crossings, aimed by the pace the node measures (pace.ts), through the runner's landing.
+  // Sprint 51: F9's Clock crossings, aimed by the pace the node measures (slot-pace.ts), through the runner's landing.
   const pace = createPaceCache(
     () => measurePace(o.rpc),
     Date.now,

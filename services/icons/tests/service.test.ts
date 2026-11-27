@@ -4,11 +4,11 @@
  *          304; HEAD with no body; a failure kept a day, an RPC failure and a not-yet mint not kept, no metadata kept
  *          five minutes; a stale picture served while it is fetched again; one fetch however many requests wait; a
  *          hidden mint has no icon and loses its file on the list's re-read; the cache's atomic writes, sweep and quota;
- *          the limits (2 at a time, 20 a minute from visitors, 6 per client, 12 per network, a shared bucket without
- *          keys) answer `no-store`; the route takes GET and HEAD of a mint address only, no query. Filter:
+ *          the limits (2 at a time, 20 a minute from visitors, 6 per client, 12 per network, the global ones alone
+ *          without keys) answer `no-store`; the route takes GET and HEAD of a mint address only, no query. Filter:
  *          `bun test services/icons -t "icon service"`.
- * Version: 0.2.0 (the security review's fixes; 0.1.0, the service)
- * Sprint:  43 (the token beside its ticker)
+ * Version: 0.3.0 (2026-11-17: no per-client bucket without keys; 0.2.0, the security review's fixes; 0.1.0)
+ * Sprint:  43 (the token beside its ticker); security hardening, 2026-11-17
  */
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -177,7 +177,7 @@ describe("icon service", () => {
     expect(existsSync(file)).toBe(true);
   });
 
-  test("limits: six a minute per client, twelve per network, twenty from visitors, a shared bucket without keys; over them, no-store", async () => {
+  test("limits: six a minute per client, twelve per network, twenty from visitors, the global ones alone without keys; over them, no-store", async () => {
     const clock = { t: 5_000 };
     const limiter = createLimiter(LIMITS, () => clock.t * 1_000);
     const one = (key: string | null, network: string | null = key) => {
@@ -186,7 +186,8 @@ describe("icon service", () => {
       return release !== null;
     };
     expect(Array.from({ length: 7 }, () => one(KEY))).toEqual([true, true, true, true, true, true, false]);
-    expect(Array.from({ length: 7 }, () => one(null)).filter(Boolean)).toHaveLength(6);
+    // no key (the read API trusts no client): never one bucket for every visitor, only the twenty from visitors
+    expect(Array.from({ length: 7 }, () => one(null)).filter(Boolean)).toHaveLength(7);
     // many client keys in one network: twelve in all, however the keys are spread (the security review, L1)
     const spread = createLimiter(LIMITS, () => clock.t * 1_000);
     const inNet = (i: number) => {

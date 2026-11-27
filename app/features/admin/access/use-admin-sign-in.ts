@@ -5,9 +5,9 @@
  *          the panel. Both are full page loads, never the client router: Next prefetches the "Admin" link before the
  *          sign-in, keeps the redirect the server answered then, and a soft navigation replayed it (found live on
  *          2026-10-19: the signature went through and the page stayed on the sign-in until a reload). Every step's
- *          failure is said in words (copy.ts), never swallowed.
- * Version: 0.2.0 (full page loads after signing in and out)
- * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19)
+ *          failure is said in words (copy.ts), never swallowed; a rate limit's says how long to wait (its Retry-After).
+ * Version: 0.2.1 (the rate limit's wait in words; 0.2.0, full page loads after signing in and out)
+ * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19); security hardening, 2026-11-17
  */
 "use client";
 
@@ -15,7 +15,7 @@ import { useCallback, useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
 
 import { BASE_PATH } from "@/lib/base-path";
-import { ADMIN, SIGN_IN_FAILURES } from "../copy";
+import { ADMIN, signInFailure } from "../copy";
 
 export type SignInStep = "idle" | "asking" | "signing" | "checking" | "done" | { failed: string };
 
@@ -25,19 +25,20 @@ export const panelPath = (next: string | null | undefined): string =>
 
 const url = (path: string) => `${BASE_PATH}/admin/auth/${path}`;
 
-async function post(path: string, body: unknown): Promise<{ ok: boolean; json: Record<string, unknown> }> {
+type Answer = { ok: boolean; json: Record<string, unknown>; retryAfter: string | null };
+
+async function post(path: string, body: unknown): Promise<Answer> {
   const answer = await fetch(url(path), {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
   });
-  return { ok: answer.ok, json: ((await answer.json().catch(() => ({}))) ?? {}) as Record<string, unknown> };
+  const json = ((await answer.json().catch(() => ({}))) ?? {}) as Record<string, unknown>;
+  return { ok: answer.ok, json, retryAfter: answer.headers.get("retry-after") };
 }
 
-const failureOf = (json: Record<string, unknown>) => {
-  const code = (json.error as { code?: string } | undefined)?.code ?? "";
-  return SIGN_IN_FAILURES[code] ?? ADMIN.signIn.failed;
-};
+const failureOf = ({ json, retryAfter }: Answer) =>
+  signInFailure((json.error as { code?: string } | undefined)?.code ?? "", retryAfter);
 
 const base64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
 
@@ -56,7 +57,7 @@ export function useAdminSignIn() {
       try {
         const challenge = await post("challenge", { wallet: publicKey.toBase58() });
         if (!challenge.ok || typeof challenge.json.message !== "string")
-          return setStep({ failed: failureOf(challenge.json) });
+          return setStep({ failed: failureOf(challenge) });
         setStep("signing");
         let signature: Uint8Array;
         try {
@@ -66,7 +67,7 @@ export function useAdminSignIn() {
         }
         setStep("checking");
         const session = await post("session", { signature: base64(signature) });
-        if (!session.ok) return setStep({ failed: failureOf(session.json) });
+        if (!session.ok) return setStep({ failed: failureOf(session) });
         setStep("done");
         load(panelPath(next));
       } catch {

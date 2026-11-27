@@ -159,6 +159,20 @@ const NAMED_NOT_READ = [
   /^docs\/technical\/mainnet-reader-drafts(\/|$)/,
 ];
 const DOC = '(?:docs|knowledge-base|session-log|prototype-lab|templates|stack-packs|android)';
+// "docs/wiki/x.md" written out, and join(root, "docs", "wiki"): the second argument a path segment, with no spaces or
+// colons, unlike a label such as rule("docs", "docs: no rocket loader") in services/socio/tests/cloudflare-rule.test.ts.
+const literal = new RegExp(`["'\`](?:\\.{1,2}/)*(${DOC}/[^"'\`\\s$]*)`, 'g');
+const joined = new RegExp(`["'\`](${DOC})["'\`]\\s*,\\s*["'\`]([\\w.@-]+(?:/[\\w.@-]+)*)["'\`]`, 'g');
+
+test('the scan sees a document named in full or joined, and not a label that starts like one', () => {
+  const refs = (line) => [
+    ...[...line.matchAll(literal)].map((m) => m[1]),
+    ...[...line.matchAll(joined)].map((m) => `${m[1]}/${m[2]}`),
+  ];
+  assert.deepEqual(refs('const WIKI = join(repo, "docs", "wiki");'), ['docs/wiki']);
+  assert.deepEqual(refs('readFileSync("../../docs/legal/PRIVACY-POLICY.md")'), ['docs/legal/PRIVACY-POLICY.md']);
+  assert.deepEqual(refs('const B = rule("docs", "docs: no rocket loader", { enabled: false });'), []);
+});
 
 test('no file the suite runs reads a document the rules let a change skip', () => {
   const files = execFileSync('git', ['ls-files', 'app', 'services', 'packages', 'tests', 'scripts', 'content', 'deploy'], {
@@ -166,8 +180,6 @@ test('no file the suite runs reads a document the rules let a change skip', () =
   })
     .split('\n')
     .filter((f) => /\.(ts|tsx|js|mjs|cjs)$/.test(f) && !NOT_IN_THE_SUITE.test(f));
-  const literal = new RegExp(`["'\`](?:\\.{1,2}/)*(${DOC}/[^"'\`\\s$]*)`, 'g');
-  const joined = new RegExp(`["'\`](${DOC})["'\`]\\s*,\\s*["'\`]([^"'\`]+)["'\`]`, 'g');
   const skipped = [];
   for (const file of files) {
     fs.readFileSync(file, 'utf8')

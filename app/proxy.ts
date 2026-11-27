@@ -1,11 +1,12 @@
 /**
  * Purpose: the site's Proxy (Next 16's name for middleware): an optimistic gate in front of /admin. A request for any
  *          panel page without a current session cookie sealed by this server, for a wallet on the team's list, is sent
- *          to /admin/sign-in with the page it asked for; the sign-in page and its two routes (/admin/auth/) pass. It
- *          reads the cookie only, never the indexer. The check that counts runs again in every page and loader
- *          (features/admin/access/guard.ts), as Next's guide asks: a Proxy is not an authorization layer by itself.
- * Version: 0.1.0
- * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19)
+ *          to /admin/sign-in with the page it asked for; the sign-in page passes, and its two routes (/admin/auth/) are
+ *          outside the matcher, so their bodies are never buffered here. It reads the cookie only, never the indexer.
+ *          The check that counts runs again in every page and loader (features/admin/access/guard.ts), as Next's guide
+ *          asks: a Proxy is not an authorization layer by itself.
+ * Version: 0.2.0 (the sign-in's routes out of the matcher)
+ * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19); security hardening, 2026-11-17
  */
 import { NextResponse, type NextRequest } from "next/server";
 
@@ -28,4 +29,7 @@ export function proxy(request: NextRequest) {
   return NextResponse.redirect(to);
 }
 
-export const config = { matcher: ["/admin/:path*"] };
+// /admin/auth/ is left out of the matcher, not only let through above: Next buffers the body of every request the Proxy
+// runs on (up to proxyClientMaxBodySize, 26 MB) before the Proxy or the route sees it, and the sign-in's two routes are
+// anonymous; they refuse a body over 4 KB themselves (features/admin/access/auth-handlers.ts).
+export const config = { matcher: ["/admin", "/admin/((?!auth/).*)"] };

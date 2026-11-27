@@ -48,6 +48,7 @@ const ledger = createLedgerHandler({
   recorder: () => null,
   adminToken: null,
 });
+// Port 0: the system picks a free one (a fixed 4242 collided with a local helper on the self-hosted CI runner).
 const server = serveLedger(ledger, { hostname: "127.0.0.1", port: 0 }, routes);
 afterAll(() => server.stop(true));
 

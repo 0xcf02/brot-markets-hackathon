@@ -4,7 +4,7 @@
  *          YES at the first slot at or past N before the deadline D (a read after D is a tie or a NO, a tie returning
  *          everything [FD 2026-11-23, D2]); NO at the deadline's first second, before the Clock reaches N after D;
  *          kind 10 inside epoch E. Each cycle plans first (before its resolve loop): from its own batched Clock read
- *          and the pace (pace.ts, clock-aim.ts) it arms every campaign whose moment falls within the horizon (five
+ *          and the pace (slot-pace.ts, clock-aim.ts) it arms every campaign whose moment falls within the horizon (five
  *          minutes [PROP]: a duty costs nothing until it fires). One timer serves every duty: it reads the Clock once
  *          for all those due, resolves the decided ones in turn (the nearest deadline first, in a queue that never
  *          blocks the reads), and re-aims the rest from what it read. A failed read or landing, or a `notYet`, retries

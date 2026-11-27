@@ -24,7 +24,7 @@ import { CAKE_KIND } from "./cake-rules";
 import type { ChainView } from "./chain";
 import { landItems, type LandingContext } from "./landing";
 import { log as journal } from "./log";
-import { buildMessage } from "./send";
+import { simulationMessage } from "./send";
 
 export type ContestDeps = {
   rpcB: SolanaRpc;
@@ -98,7 +98,7 @@ async function rereadOne(
     // Decision 21: without every proof the re-read goes with none, which the program sends to stage 2; told once.
     deps.alerter.alert("contest_reread_differs", `${address}:proofs`, { stage: 1, why: "a price proof is missing" });
   }
-  const sim = await simulate(deps.rpcB, await buildMessage(deps.rpcB, landing.payer as TransactionSigner, [ix]));
+  const sim = await simulate(deps.rpcB, simulationMessage(landing.payer as TransactionSigner, [ix]));
   report.simulated++;
   if (!sim.ok) {
     if (sim.errorName === "RereadBeforeTimelock") {
