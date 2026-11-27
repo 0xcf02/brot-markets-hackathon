@@ -34,6 +34,13 @@ export const ROW: Record<string, string | null> = {
   "admin/resume_entries": "Resume after a pause",
   "admin/initialize_config": "Replace the program", // once, by the upgrade authority, at deploy
   "admin/shared": null,
+  // Sprint 52 (the typed guess): its helpers, no instruction of their own.
+  "cakes/pot_guess": null,
+  "pots/guess_pass": null,
+  "pots/guess_settle": null,
+  "pots/join_guess": null,
+  "pots/shape_guess": null,
+  "pots/tally_gate": null,
   "campaigns/open_campaign": "Open a campaign, paying",
   "campaigns/open_with_credit": "Open a campaign with a credit",
   "campaigns/house_open_campaign": "Open a house campaign without paying",
