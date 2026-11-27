@@ -17,10 +17,10 @@ import * as P from "../brot/program";
 import { onGrid } from "../brot/questions-cake-kit";
 import { clockAt, E0, S0 } from "../brot/questions-clock-kit";
 import { joinPot } from "../brot/questions-pot-flow";
-import { installLive, raceAsk, touch, E8, type Feed } from "../brot/questions-new-kit";
-import { ask, openPot, potWorld, readPot, type PotAt } from "../brot/questions-pot-kit";
+import { installLive, raceAsk, sponsoredOf, touch, E8, type Feed } from "../brot/questions-new-kit";
+import { ask, FIXTURE, openPot, potWorld, readPot, type PotAt } from "../brot/questions-pot-kit";
 import { setMainnetEpochSchedule } from "../brot/readers";
-import { fundedWallet, now, setTime } from "../brot/setup";
+import { fundedWallet, now, setPriceAccount, setTime } from "../brot/setup";
 import type { UsdcWorld } from "../brot/usdc-support";
 import { raw } from "./pot-open-both";
 
@@ -82,6 +82,19 @@ describe("the new formats' join in the SDK", () => {
     // SOL at US$139.5 is within 1% of its US$140 target: refused; at US$130 it is clear.
     await installLive(w, ["SOL"], { SOL: 139n * E8 + 50_000_000n });
     expect(await both(w, at, baker, live)).toEqual({ sdk: "JoinBufferRefused", program: "JoinBufferRefused" });
+    await installLive(w, ["SOL"], { SOL: 130n * E8 });
+    expect(await both(w, at, baker, live)).toEqual({ sdk: "accepted", program: "accepted" });
+    // A feed that changed its scale since the opening recorded it (`PriceExponentChanged`, Sprint 52's carried parity): both refuse a
+    // join at either side of the recorded exponent, and both accept it again at the recorded one.
+    const [sol, clock0] = [await sponsoredOf("SOL"), w.client.svm.getClock()];
+    const fresh = { publishTime: clock0.unixTimestamp - 5n, postedSlot: clock0.slot };
+    for (const exponent of [-7, -9]) {
+      setPriceAccount(w.client, sol, FIXTURE.SOL, { ...fresh, exponent });
+      expect(await both(w, at, baker, live)).toEqual({
+        sdk: "PriceExponentChanged",
+        program: "PriceExponentChanged",
+      });
+    }
     await installLive(w, ["SOL"], { SOL: 130n * E8 });
     expect(await both(w, at, baker, live)).toEqual({ sdk: "accepted", program: "accepted" });
     // A price that is no longer fresh.
