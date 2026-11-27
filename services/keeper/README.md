@@ -345,3 +345,20 @@ QUESTION-FORMATS-SPEC 1.0.5 sections 3.4 and 6.8 to 6.11. Nothing here acts on a
   the service (simulates unless `--yes`; the RPC URL from `RPC_URL_FILE` or `RPC_URL`, never argv for a keyed one; only its source is printed); the runbooks `race-scan-behind` and `crossing-missed` say when.
 - **Alerts** (`race_scan_behind`, `crossing_missed`; runbooks in `deploy/vps/runbooks/`): see the stages there. Every alert says the pot,
   the unread minutes, the book's close, the review's end and the runbook.
+
+## Races: what Sprint 52 added (lane qs)
+
+- **The standing clock-skew check** (`clock-skew.ts`; alert `clock_skew`, runbook `clock-skew.md`): only while a race pot's book is open, the
+  cycle's Clock against this machine's wall clock at that read; the cluster more than 20 s behind for three cycles in a row alerts, once an
+  hour while it lasts. It reads nothing new and stops nothing. The cluster's skew against Pyth itself is measured by
+  `scripts/clock-skew-sampler.ts` (public RPC, no key, a minute a cycle; `scripts/clock-skew-stats.ts` summarizes it, with the UTC days).
+- **A request cap and a 429 back-off for the scans** (`race-cap.ts`): every request of a race's scan to Pyth's service is counted; past
+  `KEEPER_RACE_REQUESTS_PER_MIN` (default 60) the scan stops quietly and goes on from its frontier; a 429 pauses every scan 30 s, doubling to
+  10 minutes, until the service answers. Only the races' scans: kind 19's records keep their own requests. The key's real quota is not
+  measured (it needs a day of the service's rate-limit headers or its dashboard with the pusher running): lower the setting before raising it.
+- **`KEEPER_RACE_STATE` and the key in the unit** (`deploy/vps/v5-staging/brot-v5-keeper.service`): `KEEPER_RACE_STATE` in the unit's own state
+  directory, and the pusher's key file as a credential (`KEEPER_HERMES_API_KEY_FILE`). The server is Ronaldo's: he installs the unit.
+- **A touch that leaves the chain** (`race-rollback.ts`): the keeper remembers the touch minute the chain showed for each subject; a subject
+  whose touch is gone, or later, sets the frontier back to the minute before it and says `touch_vanished`.
+- **The curves are read at once** when the book's first time (`infoAt`) changed since the last run (`race-stamps.ts`), not at the next
+  ten-minute poll: another wallet's stamp closes the book sooner, and a review window under ten minutes would not wait.

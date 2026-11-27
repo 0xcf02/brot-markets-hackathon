@@ -43,6 +43,10 @@ export type RaceScan = {
   probeAt: bigint;
   /** A race on curves: the stamp time of each curve seen graduated, by subject (race-stamps.ts; not kept across a restart). */
   graduated: Map<number, bigint>;
+  /** Sprint 52 (D8): the book's first recorded time (`infoAt`) as the keeper last saw it: a change reads the curves at once. */
+  infoSeen: bigint;
+  /** Sprint 52 (D11): the touch minute the chain last showed for each subject (race-rollback.ts); one that leaves sets the frontier back. */
+  seen: Map<number, bigint>;
 };
 
 export type RaceScans = Map<string, RaceScan>;
@@ -50,6 +54,7 @@ export type RaceScans = Map<string, RaceScan>;
 export const newScan = (): RaceScan => ({
   ...{ frontier: null, holes: [], holeEpisode: 0, createdAt: null, unvetted: false },
   ...{ stuck: null, pending: null, late: null, tries: { count: 0, nextAt: 0 }, probeAt: 0n, graduated: new Map() },
+  ...{ infoSeen: 0n, seen: new Map() },
 });
 
 export function scanOf(scans: RaceScans, cakeAt: string): RaceScan {

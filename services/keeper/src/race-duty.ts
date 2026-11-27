@@ -17,8 +17,10 @@
  *          Delta round (red team D3 to D5): a loaded scan is checked against the Cake before its first use (race-vet.ts); a 404 is a
  *          verdict per feed (race-read.ts): every readable feed of a minute is read and its touch recorded, and only the feeds with no
  *          update make the minute a hole; every range of holes is probed on its own hourly schedule.
- * Version: 0.3.0 (the delta round; 0.2.0, the fix round; 0.1.0, the first pass)
- * Sprint:  51 (lane qs: the race, the fix round, the delta round)
+ *          Sprint 52: every request goes through the races' cap and 429 pause (race-cap.ts: a capped run stops quietly, nothing is
+ *          stuck), and a touch the chain showed and no longer shows sets the frontier back first (race-rollback.ts, D11).
+ * Version: 0.4.0 (Sprint 52; 0.3.0, the delta round; 0.2.0, the fix round; 0.1.0, the first pass)
+ * Sprint:  51 (lane qs: the race, the fix round, the delta round); 52
  *
  * What the deployed keeper needs [Pyth's service]: a key that reads `/v2/updates/price/{T}` for every feed of the race, with
  * history as long as the longest race plus the book's hold (KEEPER_HERMES_API_KEY_FILE, kind 19's key); a minute it no longer
@@ -28,9 +30,11 @@ import type { CakeTask } from "./cake-duty";
 import { NOT_YET_SECS } from "./cake-moments";
 import { feedHex } from "./cake-rules";
 import { HermesRefused } from "./pyth-hermes";
+import { capped, RateCapped } from "./race-cap";
 import { land } from "./race-land";
 import { raceWarn, RACE_SETTLE_SECS, SCAN_MINUTES_PER_RUN } from "./race-alerts";
 import { readMinute, type MinuteRead } from "./race-read";
+import { checkTouches } from "./race-rollback";
 import { decisiveMinute, isRace, MINUTE, minuteOf, priceSubjects, scanSpan, touchOf } from "./race-rules";
 import { addHole, scanOf, type RaceScan } from "./race-state";
 import { vetScan } from "./race-vet";
@@ -43,7 +47,8 @@ export const CATCH_UP_PARALLEL = 4;
 export const HOLE_PROBE_SECS = 3_600n;
 export const HOLE_PROBES_PER_RUN = 20;
 
-type Outcome = { kind: "read"; read: MinuteRead } | { kind: "error"; why: string };
+/** `capped`: the race scan's request cap or a pause after a 429 (race-cap.ts) refused the request: nothing failed, the run stops. */
+type Outcome = { kind: "read"; read: MinuteRead } | { kind: "error"; why: string } | { kind: "capped" };
 const text = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const mark = (s: RaceScan) =>
   JSON.stringify([String(s.frontier), String(s.createdAt), s.holes.map((h) => [String(h.from), String(h.to)])]);
@@ -57,6 +62,7 @@ export async function touchTasks(t: CakeTask, until = t.nowMs + (t.deps.budgetMs
   let recorded = 0;
   try {
     vetScan(t, scan, now); // a scan loaded from the file is believed no further than the chain allows (race-vet.ts)
+    checkTouches(t, scan); // Sprint 52 (D11): a touch seen and gone sets the frontier back before anything is read (race-rollback.ts)
     confirm(t, scan);
     recorded = await run(t, scan, now, until);
   } catch (error) {
@@ -85,8 +91,10 @@ export function confirm({ cake, deps }: Pick<CakeTask, "cake" | "deps">, scan: R
 
 async function fetchMinute(t: CakeTask, subjects: number[], m: bigint): Promise<Outcome> {
   try {
-    return { kind: "read", read: await readMinute(t.cake, subjects, t.deps.price!.hermes, m) };
+    const hermes = capped(t.deps.price!.hermes, t.deps.memory.raceCap, t.deps.nowMs ?? Date.now);
+    return { kind: "read", read: await readMinute(t.cake, subjects, hermes, m) };
   } catch (error) {
+    if (error instanceof RateCapped) return { kind: "capped" };
     if (error instanceof HermesRefused && error.unfetchable)
       t.alert("cake_feed_unfetchable", `${t.cakeAt}:race`, { campaign: t.campaign, status: error.status });
     return { kind: "error", why: text(error) };
@@ -119,6 +127,7 @@ async function run(t: CakeTask, scan: RaceScan, now: bigint, until: number): Pro
       if (hole.from > minuteOf(decisiveMinute(cake))) break;
       probes++;
       const out = await fetchMinute(t, subjects, hole.from);
+      if (out.kind === "capped") break; // the cap's or a pause's: probed again next run
       if (out.kind !== "read" || (out.read.unread.length > 0 && out.read.hits.length === 0)) {
         hole.probeAt = now + HOLE_PROBE_SECS;
         break;
@@ -140,6 +149,7 @@ async function run(t: CakeTask, scan: RaceScan, now: bigint, until: number): Pro
       const outs = await Promise.all(chunk.map((m) => fetchMinute(t, subjects, m)));
       for (const [n, out] of outs.entries()) {
         const m = chunk[n]!;
+        if (out.kind === "capped") return 0; // the frontier stays, nothing is stuck: the next run goes on
         if (out.kind === "error") {
           stick(scan, now, m, out.why);
           deps.log("race-scan", { campaign, minute: Number(m), detail: out.why });
