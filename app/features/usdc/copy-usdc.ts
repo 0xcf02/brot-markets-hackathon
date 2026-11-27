@@ -31,6 +31,14 @@ export const USDC_OPEN = {
   rentNote:
     "The campaign's accounts and its question marker, in SOL. Their rent comes back to you when the campaign closes.",
   needsUsdc: (need: string, have: string) => `This opening takes ${need} USDC. Your USDC account holds ${have} USDC.`,
+  /** Why a USDC account cannot pay this opening (the SDK's `funds` stop), with the figures when they say it. */
+  funds: (problem: string, need: string, have: string): string =>
+    ({
+      NoTokenAccount: `This opening takes ${need} USDC. This wallet has no USDC account yet.`,
+      TokenAccountFrozen: "Your USDC account is frozen by its issuer. No opening can be paid from it.",
+      WrongMint: "That account holds another token, not the USDC a campaign is opened in.",
+      NotEnoughUnits: `This opening takes ${need} USDC. Your USDC account holds ${have} USDC.`,
+    })[problem] ?? `This opening takes ${need} USDC. Your USDC account cannot pay it.`,
 } as const;
 
 export const USDC_ENTRY = {

@@ -34,6 +34,8 @@ const routes = (adminToken: string | null) =>
     recorder: () => recorder,
     adminToken,
   });
+// Port 0: the system picks a free one, so the test never collides with a process already on the machine (it did
+// with a local helper on 4241, on the self-hosted CI runner, 2026-11-19).
 const server = serveLedger(routes(TOKEN), { hostname: "127.0.0.1", port: 0 });
 afterAll(() => server.stop(true));
 const get = (path: string, init: RequestInit = {}) => fetch(`http://127.0.0.1:${server.port}${path}`, init);

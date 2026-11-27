@@ -4,8 +4,11 @@
  *          confirmed status comes back or the block height passes the blockhash's `lastValidBlockHeight` (TP §3.5,
  *          "Transaction landing"); after that it can never land, and the next cycle builds anew. Nothing is sent
  *          unless the send gate is open: a standby installs one that stays closed while the primary answers.
- * Version: 0.2.0 (Sprint 06 DoD: rebroadcast until the blockhash expires; the timing injectable for tests)
- * Sprint:  07 (standby keeper and watchdog): the send guard, checked here so no caller can skip it
+ *          Since the RPC audit of 2026-11-18: a simulation takes `SIMULATION_LIFETIME` (the SDK's `simulate` replaces
+ *          the blockhash, so fetching one was a wasted call), and the process counts what it sent (`sendCount`),
+ *          so a step can tell whether the accounts the cycle read at its start may have moved since.
+ * Version: 0.3.0 (RPC audit: the simulation's lifetime, the send count; 0.2.0, Sprint 06 DoD: rebroadcast)
+ * Sprint:  07 (standby keeper and watchdog): the send guard, checked here so no caller can skip it; RPC audit
  */
 import {
   appendTransactionMessageInstructions,
@@ -60,6 +63,20 @@ export async function buildMessage(
   return messageWith(payer, instructions, await latestLifetime(rpc));
 }
 
+/** A lifetime for a message that is only simulated: the SDK's `simulate` asks `replaceRecentBlockhash`. */
+export const SIMULATION_LIFETIME: Lifetime = {
+  blockhash: "11111111111111111111111111111111" as Blockhash,
+  lastValidBlockHeight: 0n,
+};
+
+/** A message of `instructions` to simulate, never to send (no RPC call). */
+export const simulationMessage = (payer: TransactionSigner, instructions: Instruction[]): ReadyMessage =>
+  messageWith(payer, instructions, SIMULATION_LIFETIME);
+
+/** Transactions this process sent, landed or not: anything one touched may have moved since it was read. */
+let sentCount = 0;
+export const sendCount = (): number => sentCount;
+
 /** The gate every send passes through. A standby installs one that closes while the primary is alive. */
 let maySend: () => boolean = () => true;
 
@@ -98,6 +115,7 @@ export async function signAndSend(
   timing: SendTiming = DEFAULT_TIMING,
 ): Promise<Landed> {
   if (!maySend()) throw new Error("send refused: this keeper is not taking over (the primary answers)");
+  sentCount++;
   const tx = await signTransactionMessageWithSigners(message);
   const signature = getSignatureFromTransaction(tx);
   const wire = getBase64EncodedWireTransaction(tx);

@@ -113,7 +113,7 @@ export function useOpenFlow(a: {
         if (prepared.ok && hours) return setFlow({ step: "failed", failure: hours, cost: "nothing" });
         if (prepared.ok)
           return setFlow({ step: "review", choice, ready: prepared, refreshed, creator: wallet, metric, record });
-        const failure = failureOf(prepared);
+        const failure = failureOf(prepared); // submit.ts: main's `shortUsdc` (9c095157) is applied there
         if (failure.name === "AlreadyInitialized") {
           // A campaign already sits at this id: this wallet's (another tab, an answer lost before the record was
           // saved) or another wallet's. The guard's rule says which; nothing is sent either way.

@@ -1,91 +1,138 @@
 /**
- * Purpose: the cluster's measured slot time, for the keeper's Clock duties (clock-duty.ts; QUESTION-FORMATS-SPEC 1.0.2
- *          section 3.4): `getRecentPerformanceSamples`, the node's last samples (one a minute each), as the total of
- *          their periods over the total of their slots. Never assumed: devnet runs about 235 ms a slot, not the 400 ms
- *          of the documentation (CLAUDE.md, "Devnet slots"). Clamped to the program's own bounds, `CLOCK_MIN_SLOT_MS`
- *          (200) and `CLOCK_MAX_SLOT_MS` (1,000). Read through a cache: at most one call per `maxAgeMs`, which the
- *          caller names per use; a failed or empty read is cached too, for `FAILED_TTL_MS`, so an unreadable pace is
- *          never asked for every cycle; one read in flight serves every caller.
- * Version: 0.2.0 (the fix round: the clamp, the failure cached and reported, one read in flight; red team M5, diff
- *          audit L-3)
- * Sprint:  46 (the question expansion's services, lane qs)
- *
- * The duties never stop for want of a pace: unknown, they aim by the fast bound (`PACE_FAST_MS`), which only makes a
- * read early. `onProblem` reports an unreadable pace, or one outside the bounds, once per state change.
+ * Purpose: how soon the keeper's next cycle must run (RPC round 3, 2026-11-23; the one devnet key on Helius's Free
+ *          plan). Each cycle reads one `getMultipleAccounts` (5,760 a day at 15 s), and most cycles find nothing:
+ *          a price campaign's account changes only when a price is written, about every 75 s. With KEEPER_PACE=on,
+ *          after a cycle with nothing to do the keeper waits for the next price write (our pusher's loopback signal,
+ *          POST /wake, which carries the slot the write landed in: wake-slot.ts) or for the next time a rule turns on
+ *          the clock, whichever is first, at most KEEPER_IDLE_MS (40 s), and never sooner than KEEPER_CYCLE_MS after
+ *          the last cycle began (the old cadence stays the floor).
+ *          It stays at KEEPER_CYCLE_MS, as before, while any of these holds (`hot`, the first one named):
+ *          - the head batch was read below the slot signalled (the node was behind it: wake-slot.ts);
+ *          - this cycle tried a resolution, whatever its answer (a held refusal is not tried: refusal-hold.ts);
+ *          - the settlement has pending work or sent anything; the stage-1 re-read is configured (RPC B); the pool
+ *            task acted or failed;
+ *          - an open campaign is not a price campaign: its account changes with no signal from our pusher;
+ *          - the keeper knows a pot (Sprint 52's merge with the question expansion): its duties follow no such signal;
+ *          - an open campaign is past its deadline (a NO or a void to record), or any campaign is contested or
+ *            settling.
+ *          The clock's turns (`dueInSecs`, chain time): an open campaign's deadline + 60 s, when a NO can be recorded,
+ *          and an in-review campaign's review end, when it can be finalized.
+ *          A signalled write is read at its slot or later while it is current, as the 15 s cadence did; a signal within
+ *          15 s of the last cycle waits for the floor, as the old cadence would have. A write the pusher does not
+ *          signal (Pyth's own hourly SOL/USD push, another wallet using the permissionless push oracle, a feed outside
+ *          the pusher's set, a push that landed after the pusher gave up on it) is read within 40 s, at most about
+ *          45 s old: inside the 60 s a proof lives. The residual risk is in services/keeper/README.md ("The pace").
+ *          A new campaign moves the config's bytes, so the next cycle, at the latest at the next signal, lists it.
+ * Version: 0.3.0 (Sprint 52's merge: a known pot keeps the cadence; 0.2.0, the review: the signalled slot, the 40 s cap;
+ *          0.1.0)
+ * Sprint:  outside the roadmap (RPC round 3, 2026-11-23)
  */
-import { QUESTION_CONSTANTS, type SolanaRpc } from "@brot/sdk/read";
+import { ReaderKind, Status } from "@brot/sdk/read";
 
-/** The program's pace bounds (constants/questions.rs): the fastest and the slowest slot it accepts. */
-export const PACE_FAST_MS = QUESTION_CONSTANTS.CLOCK_MIN_SLOT_MS;
-export const PACE_SLOW_MS = QUESTION_CONSTANTS.CLOCK_MAX_SLOT_MS;
-/** How long a failed or empty read is kept before the next one is tried. */
-export const FAILED_TTL_MS = 10 * 60_000;
+import type { ChainView } from "./chain";
+import type { CycleReport } from "./cycle";
 
-/** Milliseconds a slot over `samples` (each with its slots and its period in seconds); null with nothing to divide. */
-export function paceOf(samples: readonly { numSlots: bigint | number; samplePeriodSecs: number }[]): number | null {
-  let slots = 0;
-  let seconds = 0;
-  for (const s of samples) {
-    slots += Number(s.numSlots);
-    seconds += s.samplePeriodSecs;
-  }
-  return slots > 0 && seconds > 0 ? (seconds * 1_000) / slots : null;
-}
+/** A NO is recorded only this long after the deadline (the program's rule). */
+export const NO_AFTER_DEADLINE_SECS = 60n;
 
-/** A pace inside the program's bounds. */
-export const clampPace = (ms: number): number => Math.min(PACE_SLOW_MS, Math.max(PACE_FAST_MS, ms));
-
-/** The node's last `limit` samples, read once. */
-export async function measurePace(rpc: SolanaRpc, limit = 10, timeoutMs = 20_000): Promise<number | null> {
-  const samples = await rpc.getRecentPerformanceSamples(limit).send({ abortSignal: AbortSignal.timeout(timeoutMs) });
-  return paceOf(samples);
-}
-
-export type PaceCache = {
-  /** The pace, clamped, read again when the cached answer is older than `maxAgeMs`; null while none is known. */
-  get(maxAgeMs: number): Promise<number | null>;
-  /** RPC calls made so far, for the RPC budget's count. */
-  reads(): number;
+export type Pace = {
+  /** Why the next cycle runs at the old cadence; null when it may wait. */
+  hot: string | null;
+  /** Chain seconds until the next turn of a rule on the clock; null when none is ahead. */
+  dueInSecs: number | null;
+  /** The slot the head batch was read at (the bound on the next signalled slot: wake-slot.ts); null when unknown. */
+  slot: number | null;
 };
 
-export type PaceProblem = "unreadable" | "out_of_bounds";
+type Acts = Pick<CycleReport, "counts" | "settle" | "contest" | "pool">;
 
-export function createPaceCache(
-  read: () => Promise<number | null>,
-  now: () => number = Date.now,
-  onProblem?: (problem: PaceProblem, detail: Record<string, string | number>) => void,
-): PaceCache {
-  let known: { pace: number; at: number } | null = null;
-  let failedAt: number | null = null;
-  let reported: PaceProblem | null = null;
-  let inFlight: Promise<number | null> | null = null;
-  let calls = 0;
-  const report = (problem: PaceProblem | null, detail: Record<string, string | number> = {}) => {
-    if (problem !== null && problem !== reported) onProblem?.(problem, detail);
-    reported = problem;
-  };
-  async function refresh(): Promise<number | null> {
-    calls += 1;
-    try {
-      const measured = await read();
-      if (measured === null) throw new Error("no sample");
-      const pace = clampPace(measured);
-      report(pace === measured ? null : "out_of_bounds", { measured: Math.round(measured), used: pace });
-      known = { pace, at: now() };
-      failedAt = null;
-    } catch (error) {
-      failedAt = now();
-      report("unreadable", { error: error instanceof Error ? error.name : "Error" });
-    }
-    return known?.pace ?? null;
-  }
+const tried = (r: Acts) => r.counts.resolved + r.counts.wouldResolve + r.counts.refused + r.counts.failed > 0;
+const settling = (r: Acts) =>
+  Object.values(r.settle.pending).some((n) => n > 0) ||
+  r.settle.landed + r.settle.wouldSend + r.settle.refused + r.settle.failed > 0;
+const pooled = (r: Acts) => r.pool !== null && ("error" in r.pool || r.pool.landed + r.pool.failed > 0);
+
+export function paceOf(
+  view: Pick<ChainView, "campaigns" | "chain" | "behind" | "contextSlot" | "pots">,
+  report: Acts,
+): Pace {
+  const now = view.chain.unixTimestamp;
+  const statuses = view.campaigns.map((c) => c.campaign);
+  const open = statuses.filter((c) => c.status === Status.Open);
+  const rules: [boolean, string][] = [
+    [view.behind === true, "slot"],
+    [tried(report), "attempt"],
+    [settling(report), "settlement"],
+    [report.contest !== null, "contest"],
+    [pooled(report), "pool"],
+    [open.some((c) => c.kind !== ReaderKind.PriceTouch), "kind"],
+    // Sprint 52's merge: a pot the keeper knows (pot-chain.ts) has duties that follow no signal of our pusher.
+    [(view.pots?.length ?? 0) > 0, "pot"],
+    [open.some((c) => now >= c.deadlineAt), "deadline"],
+    [statuses.some((c) => c.status === Status.Contested || c.status === Status.Settling), "status"],
+  ];
+  const turns = [
+    ...open.map((c) => c.deadlineAt + NO_AFTER_DEADLINE_SECS),
+    ...statuses.filter((c) => c.status === Status.InReview).map((c) => c.reviewEndsAt),
+  ].filter((at) => at > now);
+  const next = turns.length > 0 ? turns.reduce((a, b) => (b < a ? b : a)) : null;
+  const slot = view.contextSlot ?? view.chain.slot;
   return {
-    async get(maxAgeMs) {
-      if (known !== null && now() - known.at < maxAgeMs) return known.pace;
-      if (failedAt !== null && now() - failedAt < FAILED_TTL_MS) return known?.pace ?? null;
-      inFlight ??= refresh().finally(() => (inFlight = null));
-      return inFlight;
+    hot: rules.find(([on]) => on)?.[1] ?? null,
+    dueInSecs: next === null ? null : Number(next - now),
+    slot: slot === null || slot === undefined ? null : Number(slot),
+  };
+}
+
+/**
+ * The milliseconds to wait from the cycle's start: `cycleMs` while hot; otherwise until the next turn on the clock
+ * (one second after it) or `idleMs`, whichever is sooner, never under `cycleMs`.
+ */
+export function waitMs(pace: Pace, cycleMs: number, idleMs: number): number {
+  if (pace.hot !== null) return cycleMs;
+  const due = pace.dueInSecs === null ? idleMs : (pace.dueInSecs + 1) * 1_000;
+  return Math.max(cycleMs, Math.min(idleMs, due));
+}
+
+/**
+ * A wait that a poke ends early, never before its floor; pokes before a wait begins are kept for it. Each poke may
+ * carry a slot: `takeSlot` hands over the highest one since the last take (null when none came).
+ */
+export function createPokeWait() {
+  let pending = false;
+  let onPoke: (() => void) | null = null;
+  let slot: number | null = null;
+  return {
+    poke(at: number | null = null) {
+      if (at !== null && (slot === null || at > slot)) slot = at;
+      pending = true;
+      onPoke?.();
     },
-    reads: () => calls,
+    takeSlot(): number | null {
+      const out = slot;
+      slot = null;
+      return out;
+    },
+    /** Resolves after `maxMs`, or on a poke once `floorMs` has passed (a poke before the floor ends it at the floor). */
+    wait(floorMs: number, maxMs: number): Promise<"timer" | "poke"> {
+      return new Promise((resolve) => {
+        let early: ReturnType<typeof setTimeout> | undefined;
+        const started = Date.now();
+        const finish = (why: "timer" | "poke") => {
+          clearTimeout(timer);
+          clearTimeout(early);
+          onPoke = null;
+          pending = false;
+          resolve(why);
+        };
+        const timer = setTimeout(() => finish("timer"), Math.max(0, maxMs));
+        onPoke = () => {
+          const left = floorMs - (Date.now() - started);
+          if (left <= 0) finish("poke");
+          else early ??= setTimeout(() => finish("poke"), left);
+        };
+        if (pending) onPoke();
+      });
+    },
   };
 }

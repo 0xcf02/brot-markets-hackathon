@@ -1,9 +1,10 @@
 /**
  * Purpose: the powers table on /record (BR-41, Sprint 13 DoD): content/powers.md drawn on the server, block by block
  *          (headings, paragraphs, tables, inline code), with every address in a table linked to the explorer. No HTML
- *          from the file is ever trusted: its text is React text.
- * Version: 0.1.0
- * Sprint:  13 (site: ranking, notices and copy)
+ *          from the file is ever trusted: its text is React text. A row's key is its place, since v5's keys table names
+ *          the team key on three rows.
+ * Version: 0.1.1 (v5: rows that share a first cell)
+ * Sprint:  13 (site: ranking, notices and copy); security hardening, 2026-11-17
  */
 import { explorerAddress } from "@/lib/config";
 import { inline, type Block } from "./markdown";
@@ -44,8 +45,8 @@ function Table({ head, rows }: { head: string[]; rows: string[][] }) {
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => (
-            <tr key={row[0]} className="align-top">
+          {rows.map((row, r) => (
+            <tr key={`${r}-${row[0]}`} className="align-top">
               {row.map((cell, i) => (
                 <td key={i} className={`border-b border-line px-3 py-2 ${i === 0 ? "font-semibold" : ""}`}>
                   <Text text={cell} />

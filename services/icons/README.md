@@ -25,7 +25,9 @@ serves it. The public reaches it only as `GET /api/v1/icons/<mint>` through the 
 8. Served with its detected type, `nosniff`, `default-src 'none'`, an ETag and `Cache-Control: public, max-age=300`.
 
 At most 2 fetches at a time and 60 a minute; fetches a visitor starts at most 20 a minute, 6 per client and 12 per network
-(the read API's salted keys of the address and of its /24 or /48, counted in memory for the minute). Over a limit: no icon for now, and the site draws its letter.
+(the read API's salted keys of the address and of its /24 or /48, counted in memory for the minute). A request without
+those keys (the read API had no client to trust: no tunnel header) counts in the global limits alone since 2026-11-17,
+never in one bucket every visitor shares. Over a limit: no icon for now, and the site draws its letter.
 
 ## The token list (§7.4)
 

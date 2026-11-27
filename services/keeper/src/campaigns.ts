@@ -5,9 +5,11 @@
  *          entry's offset 4). Each account is decoded by the SDK's loader, which refuses a wrong owner, size, tag or
  *          version: those are skipped, never trusted. An entry whose stored campaign is not the one asked for is
  *          skipped too. Since Sprint 15, a campaign's sponsors' `SealedFee`s the same way (the campaign at the
- *          account's offset 3), so a close never waits on a fee nobody listed.
- * Version: 0.4.1 (Sprint 23 review: the tag byte in every filter)
- * Sprint:  07 (standby keeper and watchdog); 15; 23
+ *          account's offset 3), so a close never waits on a fee nobody listed. Since the RPC audit (2026-11-18) the
+ *          campaigns are listed at `confirmed`, as the head batch reads them and the config whose change tells the
+ *          directory (directory.ts) to list again: a finalized-only listing could miss an opening that config shows.
+ * Version: 0.4.2 (RPC audit: the listing at `confirmed`; 0.4.1, Sprint 23 review: the tag byte in every filter)
+ * Sprint:  07 (standby keeper and watchdog); 15; 23; RPC audit, 2026-11-18
  */
 import {
   accountFilters,
@@ -40,6 +42,7 @@ export async function listAllCampaigns(rpc: SolanaRpc): Promise<OpenCampaign[]> 
   const accounts = await rpc
     .getProgramAccounts(PROGRAM_ID, {
       encoding: "base64",
+      commitment: "confirmed",
       filters: [...accountFilters("campaign")],
     })
     .send();
