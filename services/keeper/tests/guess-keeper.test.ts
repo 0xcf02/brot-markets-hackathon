@@ -14,10 +14,10 @@
 import { describe, expect, test } from "bun:test";
 import { Status } from "@brot/sdk/read";
 
+import * as P from "../../../tests/brot/program";
 import { cakeResolveIx } from "../../../tests/brot/questions-cake-flow";
-import { E8, installLive } from "../../../tests/brot/questions-new-kit";
 import { joinPot } from "../../../tests/brot/questions-pot-flow";
-import { ask, openPot, PotFormat, potWorld, readPot } from "../../../tests/brot/questions-pot-kit";
+import { ask, E8, openPot, PotFormat, potWorld, readPot } from "../../../tests/brot/questions-pot-kit";
 import { gone, total } from "../../../tests/brot/questions-pot-settle-kit";
 import { readCake } from "../../../tests/brot/questions-cake-read";
 import { expectOk, fundedWallet, send, setTime } from "../../../tests/brot/setup";
@@ -25,7 +25,7 @@ import { USD, usdcBaker } from "../../../tests/brot/usdc-support";
 import { potKeeperOn } from "./kit/pot-keeper";
 import { served } from "./kit/served";
 
-const FORMATS = (1 << 2) | (1 << PotFormat.Guess);
+const FORMATS = 0b1_0000_1111; // the guess kit's: the formats the world switches on
 const MEASURED = 150n * E8;
 /** Five guesses and their stakes, in units of the pot's unit: the weighted band (a tenth of 13) is reached by the two nearest. */
 const GUESSES: [bigint, bigint][] = [
@@ -39,22 +39,17 @@ const GUESSES: [bigint, bigint][] = [
 async function opened(usdc: boolean, o: { guessers?: boolean } = {}) {
   const w = await potWorld({ formats: FORMATS });
   const k = await potKeeperOn(w, { priceAt: () => MEASURED });
-  const live = await installLive(w, ["SOL"]);
   const baker = () => (usdc ? usdcBaker(w) : fundedWallet(w, 1_000n));
   const people = await Promise.all(GUESSES.map(() => baker()));
   const wallets = [w.creator.address, ...people.map((p) => p.address)];
   const before = await total(w, wallets, [], usdc);
-  const a = {
-    ...ask(w, { usdc }),
-    ...{ format: PotFormat.Guess, feeds: ["SOL"], answerCount: 0, values: [100n * E8, 200n * E8, E8] },
-    marks: [{ field: 0, direction: 0 }],
-  } as never;
-  const at = await openPot(w, a, "paid", { extra: live });
+  const a = ask(w, { usdc, feeds: ["SOL"], format: PotFormat.Guess, answerCount: 0, values: [100n * E8, 200n * E8, E8] });
+  const at = await openPot(w, a, "paid", { extra: [P.SOL_USD_ACCOUNT] });
   expectOk(at.sent);
   const unit = usdc ? 10n * USD : 1_000_000_000n;
   if (o.guessers !== false)
     for (const [i, [guess, n]] of GUESSES.entries())
-      expectOk(await joinPot(w, people[i]!, at, 0, n * unit, { live, guess }));
+      expectOk(await joinPot(w, people[i]!, at, 0, n * unit, { guess }));
   const accounts = [at.pot, at.vault, at.cake, at.question];
   return { w, k, at, people, wallets, before, usdc, accounts, deadline: readPot(w, at.pot).deadline_at as bigint };
 }
@@ -62,11 +57,20 @@ async function opened(usdc: boolean, o: { guessers?: boolean } = {}) {
 /** The keeper's runs to the review: the measure at the deadline, then `cake_resolve` with its claim. */
 async function toResolve(l: Awaited<ReturnType<typeof opened>>, hostile?: bigint) {
   const { w, k, at } = l;
+  const gpa = () => k.chain.calls.filter((m) => m === "getProgramAccounts").length;
   setTime(w.client, l.deadline + 30n);
+  const a = gpa();
   expect((await k.cycle()).report.recorded).toBe(1);
+  const record = gpa() - a; // what a cycle reads with the pot known: the same each cycle
   // Another wallet resolves first with a wrong radius (anyone may): the program takes it as the claim of the first pass.
   if (hostile !== undefined) expectOk(await send(w, [cakeResolveIx(at.cake, at.pot, hostile)]));
-  else expect((await k.cycle()).report.resolved).toBe(1);
+  else {
+    const b = gpa();
+    expect((await k.cycle()).report.resolved).toBe(1);
+    // The claim reads the pot's joins and its entries ONCE (two getProgramAccounts), whatever the number of guesses: a 200-guess pot
+    // is the same two calls (the program accounts are filtered by the pot's own address), and a retry sends the cached claim.
+    expect(gpa() - b - record).toBe(2);
+  }
   expect(readPot(w, at.pot).status).toBe(Status.InReview);
 }
 
@@ -74,7 +78,12 @@ async function toClose(l: Awaited<ReturnType<typeof opened>>, max = 16) {
   const { w, k, at } = l;
   setTime(w.client, (readPot(w, at.pot).review_ends_at as bigint) + 1n);
   let runs = 0;
-  while (!gone(w, at.pot) && runs++ < max) await k.cycle();
+  while (!gone(w, at.pot) && runs++ < max) {
+    await k.cycle();
+    // A later pass sends bytes an earlier one sent (the recount, a tally of zero joins): on a cluster a new slot makes them a new
+    // transaction; here the kept blockhash would make them duplicates the fake RPC drops, so each run starts on a new one.
+    w.client.svm.expireBlockhash();
+  }
 }
 
 describe("the keeper drives a typed guess", () => {

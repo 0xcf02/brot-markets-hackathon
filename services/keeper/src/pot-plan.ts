@@ -32,7 +32,7 @@ import { guessActive, guessDone, guessSteps, needsRecountEntries } from "./guess
 import type { PotAt, PotEntryAt } from "./pot-chain";
 
 export type PotStep =
-  | { kind: "tally"; pot: Address; baker: Address; answer: number; from: number; to: number }
+  | { kind: "tally"; pot: Address; baker: Address; answer: number; from: number; to: number; recount?: boolean }
   | { kind: "finalize"; pot: Address }
   | { kind: "guessRecount"; pot: Address }
   | { kind: "settleEntry"; pot: Address; baker: Address; answer: number }
@@ -151,7 +151,7 @@ export function planPot(at: PotAt, entries: readonly PotEntryAt[] | null, chain:
 export function potStepKey(step: PotStep): string {
   switch (step.kind) {
     case "tally":
-      return `potTally:${step.pot}:${step.baker}:${step.answer}:${step.from}`;
+      return `potTally:${step.pot}:${step.baker}:${step.answer}:${step.recount ? "recount" : step.from}`;
     case "settleEntry":
       return `potEntry:${step.pot}:${step.baker}:${step.answer}`;
     case "sponsorPrize":

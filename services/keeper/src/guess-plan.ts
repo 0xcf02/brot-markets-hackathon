@@ -74,7 +74,7 @@ export function guessSteps(at: PotAt, entries: readonly PotEntryAt[] | null, now
   const zero = recountEntries(at, entries).map(
     ({ entry }): PotStep => ({
       ...{ kind: "tally", pot, baker: entry.baker, answer: entry.answer },
-      ...{ from: entry.joinCount, to: entry.joinCount },
+      ...{ from: 0, to: 0, recount: true }, // the entry's joins were all read: a recount pass passes none (buildPotTally)
     }),
   );
   return [...pages, ...zero];

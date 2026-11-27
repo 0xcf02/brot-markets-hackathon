@@ -71,9 +71,9 @@ describe("the plan of a typed guess's pot", () => {
     // pass 2 running: entries with pass 1 need a zero-join tally, the one already counted in pass 2 does not
     const second = potOf({ state: 1, pass: 2, joinsTallied: 6 });
     const steps = planPot(second, [entry(1, { pass: 1 }), entry(2, { pass: 2 }), entry(3, { pass: 1 })], chainAt(FINAL + 5n));
-    expect(steps.map((s) => (s.kind === "tally" ? [s.baker, s.from, s.to] : s.kind))).toEqual([
-      ["baker1", 2, 2],
-      ["baker3", 2, 2],
+    expect(steps.map((s) => (s.kind === "tally" ? [s.baker, s.recount === true, s.from, s.to] : s.kind))).toEqual([
+      ["baker1", true, 0, 0],
+      ["baker3", true, 0, 0],
     ]);
   });
 
