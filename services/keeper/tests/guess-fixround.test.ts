@@ -245,6 +245,8 @@ describe("the entries of a pass are listed once a run", () => {
   });
 });
 
+const boundFiguresDaysLeftWhenNotFinal = () => boundFigures(potOf({ pass: 2, entries: 200, targets: [0n, 1_048_575n, 1n] }), FINAL, 10, null).days_left;
+
 describe("the later passes are bounded a day", () => {
   test("the first pass is never bounded; from the second on, 200 transactions a day, counted by the pot and the chain's day", () => {
     const memory = createCakeMemory();
@@ -264,6 +266,8 @@ describe("the later passes are bounded a day", () => {
     };
     const small = wide(200);
     expect(small).toMatchObject({ entries: 200, passes_left: 20, worst_sends_left: 20 * (20 + 1), per_day: PASS_SENDS_PER_DAY, fits: "yes" });
+    expect(small.days_left).toBe(29); // 30 days after the FINAL moment, an hour on
+    expect(boundFiguresDaysLeftWhenNotFinal()).toBe(0); // no final moment, no backstop to count to
     expect(small.days_needed).toBe(3); // 420 sends at 200 a day: inside the 7 days of review and the 30 of the backstop
     const big = wide(20_000);
     expect(big).toMatchObject({ entries: 20_000, worst_sends_left: 20 * (2_000 + 1), fits: "no" }); // 40,020 sends: 201 days at the bound

@@ -160,7 +160,7 @@ describe("a typed guess's grid and alerts", () => {
     const notFinal = potOf({ state: 1 });
     (notFinal.pot as { finalAt: bigint; reviewEndsAt: bigint }).finalAt = 0n;
     (notFinal.pot as { reviewEndsAt: bigint }).reviewEndsAt = FINAL + 100_000_000n;
-    expect(said(notFinal, FINAL).out).toEqual([]);
+    expect(said(notFinal, 3_000_000n).out).toEqual([]); // 35 days after the resolution, still nothing near: it is not final
     expect(said(potOf({ state: 3 }), FINAL + 1_000_000n).out).toEqual([]);
     expect(said(potOf({ entries: 0 }), FINAL + 1_000_000n).out).toEqual([]);
     const other = said(potOf({ format: Format.Race }), FINAL + 1_000_000n);
