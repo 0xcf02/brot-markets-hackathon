@@ -100,7 +100,7 @@ function Body({ view, url, onClose }: Omit<Props, "open">) {
           </span>
           <span className="vs-camp-text">
             <b>{view.question}</b>
-            <small>{WIN.campaignHint(tile.label)}</small>
+            <small>{view.tile ? WIN.potHint(tile.label) : WIN.campaignHint(tile.label)}</small>
           </span>
           <span aria-hidden="true">→</span>
         </button>
