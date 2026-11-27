@@ -18,6 +18,7 @@ import {
   buildPotClose,
   buildPotCollectFee,
   buildPotFinalize,
+  buildPotGuessRecount,
   buildPotSettleCreatorShare,
   buildPotSettleEntry,
   buildPotSettlePrize,
@@ -37,6 +38,7 @@ import type { Payee } from "./usdc-token";
 const KINDS: Record<PotStep["kind"], TaskKind> = {
   tally: "tally",
   finalize: "finalize",
+  guessRecount: "tally", // Sprint 52: the same budget as a tally (no deadline, the least a step pays)
   settleEntry: "settleEntry",
   collectFee: "collectFee",
   creatorShare: "creatorShare",
@@ -70,6 +72,8 @@ export async function buildPotStep(step: PotStep, mint: Address | null, escrow =
       return buildPotTally(step);
     case "finalize":
       return buildPotFinalize(step);
+    case "guessRecount":
+      return buildPotGuessRecount(step);
     case "settleEntry":
       return buildPotSettleEntry({ ...step, ...held });
     case "collectFee":

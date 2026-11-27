@@ -28,9 +28,10 @@ import {
 } from "@brot/sdk/tx";
 
 import type { What } from "./cake-rules";
+import { cakeLiveIx, LIVE } from "./race-live";
 
 /** A record's `what` in the SDK's words; any other value throws, never sent as a measure (diff audit I2). */
-function whatWord(what: What): CakeRecordWhat {
+function whatWord(what: Exclude<What, 5>): CakeRecordWhat {
   switch (what) {
     case 0:
       return "baseline";
@@ -65,6 +66,7 @@ export async function cakeRecordIx(
 ): Promise<Instruction> {
   const subjects = subjectsOf(mask);
   const pot = await isPotCake(cake, owner);
+  if (what === LIVE) return cakeLiveIx(cake, owner, subjects[0]!, proofs[0]!); // a race's liveness at its deadline (race-live.ts)
   const ix = await buildCakeRecord({ owner, pot, what: whatWord(what), subjects, accounts: proofs });
   return onCake(ix, cake, owner);
 }
@@ -118,9 +120,9 @@ export async function cakeCrossingIx(cake: Address, owner: Address, subject: num
   );
 }
 
-/** `cake_resolve`: a two-answer Cake, or a pot's of N answers (no guess pot yet), claims no radius. */
-export async function cakeResolveIx(cake: Address, owner: Address): Promise<Instruction> {
-  return onCake(await buildCakeResolve({ owner, pot: await isPotCake(cake, owner) }), cake, owner);
+/** `cake_resolve`: a two-answer Cake, or a pot's of N answers, claims no radius; a guess pot's claims `radius` (Sprint 52). */
+export async function cakeResolveIx(cake: Address, owner: Address, radius = 0n): Promise<Instruction> {
+  return onCake(await buildCakeResolve({ owner, pot: await isPotCake(cake, owner), radius }), cake, owner);
 }
 
 /** `cake_release`: the rent to the Cake's stored payer. */
@@ -134,8 +136,8 @@ export async function cakeResolutionIxs(cake: Address, campaign: Address): Promi
 }
 
 /** A pot's resolution: `cake_resolve` alone, which also puts the pot in review (no campaign to resolve). */
-export const potResolutionIxs = async (cake: Address, pot: Address): Promise<Instruction[]> => [
-  await cakeResolveIx(cake, pot),
+export const potResolutionIxs = async (cake: Address, pot: Address, radius = 0n): Promise<Instruction[]> => [
+  await cakeResolveIx(cake, pot, radius),
 ];
 
 /** Stage 1 of a kind 19 contest: the first proof in the proof slot, the rest after the six slots (at most four). */

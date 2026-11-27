@@ -14,6 +14,7 @@
 import type { Address } from "@solana/kit";
 
 import type { AccumulatorUpdate } from "./pyth-hermes";
+import { RaceCap } from "./race-cap";
 import type { RaceScans } from "./race-state";
 
 export const RETRY_FIRST_MS = 60_000;
@@ -48,6 +49,10 @@ export type CakeMemory = {
   race: RaceScans;
   /** Sprint 51: called after a run that changed a race's frontier or holes; writes them where `KEEPER_RACE_STATE` says. */
   persistRace: (() => void) | null;
+  /** Sprint 52: the races' request cap and 429 pause on Pyth's service (race-cap.ts); unlimited unless the setup gives one. */
+  raceCap: RaceCap;
+  /** Sprint 52: cycles in a row the cluster's Clock was seen behind this machine's while a race's book was open (clock-skew.ts). */
+  skewRuns: number;
   /** Whether the hourly scan may run at `nowMs`; `scanned` sets the next, later after a failure. */
   mayScan(nowMs: number): boolean;
   scanned(nowMs: number, ok: boolean): void;
@@ -56,7 +61,7 @@ export type CakeMemory = {
 };
 
 /** `race`: the scans a state file held (race-state.ts), so a restart goes on from them. */
-export function createCakeMemory(race?: RaceScans): CakeMemory {
+export function createCakeMemory(race?: RaceScans, raceCap = new RaceCap(Infinity)): CakeMemory {
   const tries = new Map<string, Tries>();
   const pools = new Map<string, bigint>();
   const alerted = new Set<string>();
@@ -85,6 +90,8 @@ export function createCakeMemory(race?: RaceScans): CakeMemory {
     proofs: new Map(),
     race: race ?? new Map(),
     persistRace: null,
+    raceCap,
+    skewRuns: 0,
     mayScan: (nowMs) => nowMs >= scanAt,
     scanned(nowMs, ok) {
       scanFailures = ok ? 0 : scanFailures + 1;

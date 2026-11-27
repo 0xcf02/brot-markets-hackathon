@@ -10,7 +10,7 @@
  * Version: 0.1.0
  * Sprint:  50 (lane qs: the pot)
  */
-import { CakeState, ContestDecision, JOIN_FLAGS, VoidReason, type DecodedEvent } from "@brot/sdk/read";
+import { CakeState, ContestDecision, Format, JOIN_FLAGS, VoidReason, type DecodedEvent } from "@brot/sdk/read";
 
 import { potSeq, type PotOpenedEvent } from "./pot-events";
 import type { Place } from "./team-at";
@@ -72,6 +72,9 @@ export type Facts = {
   prizeAdded: boolean;
   prizes: Data<"PotPrizeSettled">[];
   complete: boolean;
+  /** Sprint 52: a typed guess's joins and its `PotTallied` events, in order (kept for no other format): the guess view's inputs. */
+  guessJoins: Data<"PotJoined">[];
+  guessTallies: Data<"PotTallied">[];
 };
 
 const zero = (): AnswerBooks => ({
@@ -101,6 +104,8 @@ export function foldPot(events: readonly Placed[], explained: ReadonlySet<number
     },
     ...{ finalizedSlot: null, cancelled: false, closed: null, fee: null, share: null, prizes: [], complete: true },
     prizeAdded: false,
+    guessJoins: [],
+    guessTallies: [],
   };
   const seqs = new Set<number>(explained);
   for (const p of events) {
@@ -133,6 +138,7 @@ export function foldPot(events: readonly Placed[], explained: ReadonlySet<number
 }
 
 function join(f: Facts, at: Placed, d: Data<"PotJoined">) {
+  if (f.opened.format === Format.Guess) f.guessJoins.push(d);
   const books = f.answers[d.answer];
   const voucher = (d.flags & JOIN_FLAGS.voucher) !== 0;
   if (books) {
@@ -157,6 +163,7 @@ function join(f: Facts, at: Placed, d: Data<"PotJoined">) {
 }
 
 function tally(f: Facts, d: Data<"PotTallied">) {
+  if (f.opened.format === Format.Guess) f.guessTallies.push(d);
   f.answers.forEach((a, i) => {
     a.late += d.late[i] ?? 0n;
     a.lateTurbo += d.lateTurbo[i] ?? 0n;

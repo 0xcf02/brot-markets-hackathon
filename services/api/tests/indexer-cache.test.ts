@@ -90,7 +90,7 @@ describe("indexer cache", () => {
     release();
     const answers = await Promise.all(waiting);
     expect(answers.map((a) => a.status)).toEqual(Array(25).fill(404));
-    expect((await answers[24].json()).error.code).toBe("not_found");
+    expect(((await answers[24].json()) as { error: { code: string } }).error.code).toBe("not_found");
     expect(seen).toHaveLength(1);
     await ask(proxy, path); // a 404 is never kept
     expect([seen.length, proxy.size()]).toEqual([2, 0]);

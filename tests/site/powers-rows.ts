@@ -108,7 +108,7 @@ export const ROW: Record<string, string | null> = {
     ...helpers("pots", ["prize_books", "settle_books", "settle_common", "settle_pay", "settle_route", "tally_join"]),
     ...helpers("pots", ["tally_sums", "shape", "entry_bounds", "entry_turbo_bounds", "pot_cap", "shape_stamps"]),
     ...helpers("pots", ["shape_values", "shape_new", "opening_new", "join_race", "reread_race", "opening_clock"]),
-    // Sprint 52: the typed guess's modules.
+    // Sprint 52: the guess's modules, helpers of `pot_join`, `pot_open`, `cake_resolve`, `pot_tally`, `pot_guess_recount`, `pot_finalize`.
     ...helpers("cakes", ["pot_guess"]),
     ...helpers("pots", ["guess_pass", "guess_settle", "join_guess", "shape_guess", "tally_gate"]),
   ]),

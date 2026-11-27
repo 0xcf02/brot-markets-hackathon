@@ -69,6 +69,12 @@ export const ALERT_KINDS = [
   // recorded (race-duty.ts); and a Clock crossing the keeper could not record in its window (crossing-duty.ts).
   "race_scan_behind",
   "crossing_missed",
+  // Sprint 52 (lane qs): the cluster's Clock stayed behind this machine's while a race's book was open (clock-skew.ts).
+  "clock_skew",
+  // Sprint 52 (lane qs): a typed guess's radius passes: more than one, the bound reached, a claim unread (guess-alerts.ts), and a pot whose
+  // radius is still unconfirmed hours after its question became final, or near the 30-day backstop.
+  "guess_pass",
+  "guess_unconfirmed",
 ] as const;
 
 export type AlertKind = (typeof ALERT_KINDS)[number];

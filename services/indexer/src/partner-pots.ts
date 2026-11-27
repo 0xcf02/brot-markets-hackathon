@@ -9,14 +9,17 @@
  *          an opening time and has no field for a pot yet (`packages/sdk/src/schemas/partners.ts`, lane qw's: asked in
  *          `~/.cache/bt-orch/orch/s51-qs-needs-from-qw.txt`), so until it does the report reads `pots` off a partner only when
  *          one carries it, and a file without any changes nothing.
- * Version: 0.1.0
- * Sprint:  51 (lane qs)
+ *          Sprint 52: the field's shape, for lane qw's schema (`~/.cache/bt-orch/orch/s52-qs-routes.txt`, item 1): on a partner,
+ *          `pots?: { pot: <base58 address of the pot>, opening: <positive integer> }[]`, at most 50, no (pot, opening) twice across
+ *          the file, `.strict()`. This function reads exactly that and nothing else, so the schema may land with no change here.
+ * Version: 0.1.1 (Sprint 52: the field's shape written down; 0.1.0)
+ * Sprint:  51 (lane qs); 52
  */
 import { hasPots } from "./api/pots";
 import type { Store } from "./db/store";
 
 export type PotRef = { pot: string; opening: number };
-export type PartnerWithPots = { partner: string; pots?: readonly PotRef[] };
+export type PartnerWithPots = { partner: string; pots?: readonly PotRef[] | null };
 
 export type PotFigures = {
   partner: string;

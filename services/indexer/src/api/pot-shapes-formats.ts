@@ -44,6 +44,8 @@
  *          (the winning order or orders are `result.winners`: indexes into `orders`).
  */
 
+import type { PotGuessView } from "./pot-shapes-guess";
+
 /** A subject's target in a race: an absolute price, or a percent in basis points that the baseline turns into a price. */
 export type RaceTarget = {
   kind: "price" | "percent";
@@ -131,4 +133,5 @@ export type PotRankView = {
   orders: number[][];
 };
 
-export type PotFormatView = PotRaceView | PotWhenView | PotCountView | PotRankView;
+/** Sprint 52: the typed guess's view joins the four (./pot-shapes-guess.ts). */
+export type PotFormatView = PotRaceView | PotWhenView | PotCountView | PotRankView | PotGuessView;

@@ -57,7 +57,7 @@ describe("visitor gate", () => {
       "no-store",
     ]);
     expect(refused.headers.get("access-control-allow-origin")).toBe(CORS);
-    expect((await refused.json()).error.code).toBe("rate_limited");
+    expect(((await refused.json()) as { error: { code: string } }).error.code).toBe("rate_limited");
     expect(r.passes(5, "198.51.100.7")).toBe(5); // another network, untouched
     r.clock.t += 1_000; // two tokens back
     expect(r.passes(5, "203.0.113.9")).toBe(2);

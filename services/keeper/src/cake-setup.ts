@@ -24,6 +24,7 @@ import { loadHermesSettings, type HermesSetup } from "./config-hermes";
 import type { LandingContext } from "./landing";
 import type { UsdcState } from "./usdc-state";
 import { hermesClient } from "./pyth-hermes";
+import { capFromEnv } from "./race-cap";
 import { loadRaceState, saveRaceState } from "./race-state";
 import { rereadProofs } from "./stage1-proofs";
 
@@ -65,7 +66,8 @@ export function cakeSetup(o: {
   // Sprint 51's fix round: a race's frontier and holes survive a restart in KEEPER_RACE_STATE (race-state.ts), when set.
   const racePath = o.raceState ?? process.env.KEEPER_RACE_STATE ?? "";
   const meta = { program: String(PROGRAM_ID), cluster: o.cluster }; // a file of another program or cluster is ignored
-  const memory = createCakeMemory(racePath ? loadRaceState(racePath, o.log, meta) : undefined);
+  // Sprint 52: the races' scans share a request cap and a 429 pause on the key the pusher shares (KEEPER_RACE_REQUESTS_PER_MIN).
+  const memory = createCakeMemory(racePath ? loadRaceState(racePath, o.log, meta) : undefined, capFromEnv());
   if (racePath) memory.persistRace = () => saveRaceState(racePath, memory.race, o.log, meta);
   const duty: CakeDutyDeps = {
     memory,
