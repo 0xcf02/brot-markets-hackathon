@@ -55,6 +55,22 @@ describe("the wired skew watch", () => {
     expect(sayings.map((s) => s.key)).toEqual([`${NOW / 3_600n}`, `${(NOW + 3_700n) / 3_600n}`]);
   });
 
+  test("a cycle the node itself read behind the signalled slot counts for nothing: a node behind is not a cluster behind", () => {
+    sayings.length = 0;
+    const memory = createCakeMemory();
+    const behind = Number(NOW + SKEW_MARGIN_SECS) + 1;
+    const lagging = { ...view(NOW, behind), behind: true };
+    for (let i = 0; i < 10; i++) expect(watchSkew(memory, racing, lagging, alert as never)).toBeNull();
+    expect([sayings, memory.skewRuns]).toEqual([[], 0]);
+    // and it does not reset a run that is real either: two real cycles, a lagging one, then the third real one says it
+    for (let i = 0; i < SKEW_CYCLES - 1; i++) watchSkew(memory, racing, view(NOW, behind), alert as never);
+    watchSkew(memory, racing, lagging, alert as never);
+    expect(sayings).toEqual([]);
+    watchSkew(memory, racing, view(NOW, behind), alert as never);
+    expect(sayings).toHaveLength(1);
+    expect(String(sayings[0]!.detail.why)).toContain("behind this machine's clock");
+  });
+
   test("a cluster at the margin, ahead or level never alerts", () => {
     sayings.length = 0;
     const memory = createCakeMemory();

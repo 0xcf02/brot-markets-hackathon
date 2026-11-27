@@ -22,15 +22,16 @@ import { potKeeperOn } from "./kit/pot-keeper";
 const FORMATS = 0b1_0000_1111;
 const MEASURED = 150n * E8;
 const N = 200;
+const sendsToday = (k: { chain: { calls: string[] } }) => k.chain.calls.filter((m) => m === "sendTransaction").length;
 
 /** `N` wallets, one guess each on the grid of 101 points (US$100 to US$200), one unit each: the right radius is a few points wide. */
-async function opened() {
+async function opened(step = E8) {
   const w = await potWorld({ formats: FORMATS });
   const k = await potKeeperOn(w, { priceAt: () => MEASURED });
   const people = await Promise.all(Array.from({ length: N }, () => fundedWallet(w, 10n)));
   const wallets = [w.creator.address, ...people.map((p) => p.address)];
   const before = await total(w, wallets, [], false);
-  const a = ask(w, { usdc: false, feeds: ["SOL"], format: PotFormat.Guess, answerCount: 0, values: [100n * E8, 200n * E8, E8] });
+  const a = ask(w, { usdc: false, feeds: ["SOL"], format: PotFormat.Guess, answerCount: 0, values: [100n * E8, 200n * E8, step] });
   const at = await openPot(w, a, "paid", { extra: [P.SOL_USD_ACCOUNT] });
   expectOk(at.sent);
   for (const [i, p] of people.entries())
@@ -83,5 +84,40 @@ describe("a guess pot of 200 guesses, from its resolution to its close", () => {
     expect(l.k.alerts.filter((a) => a.startsWith("guess_pass"))).toHaveLength(1); // one extra_pass, not one a pass
     expect(l.k.alerts.filter((a) => a.includes("daily"))).toEqual([]); // 7 passes of 21 sends: 147 of the day's 200
     expect(PASS_SENDS_PER_DAY).toBe(200);
+    expect(calls.getProgramAccounts ?? 0).toBeLessThanOrEqual(50); // the entries of a pass are listed once a run, not once a round
   }, 900_000);
+
+  test("a grid of a million points and a hostile claim: the passes from the second on stop at the day's bound, say so once, and finish the next day", async () => {
+    const l = await opened(10_000n); // (200 - 100) x 10^8 / 10^4 + 1 = 1,000,001 points: up to 20 passes after the claimed one
+    const { w, k, at } = l;
+    setTime(w.client, l.deadline + 30n);
+    expect((await k.cycle()).report.recorded).toBe(1);
+    expectOk(await send(w, [cakeResolveIx(at.cake, at.pot, 40n * E8)]));
+    setTime(w.client, (readPot(w, at.pot).review_ends_at as bigint) + 1n);
+    const today = (readPot(w, at.pot).review_ends_at as bigint) / 86_400n;
+    for (let run = 0; run < 80 && !gone(w, at.pot) && !k.alerts.some((a) => a.includes(":daily:")); run++) {
+      await k.cycle();
+      w.client.svm.expireBlockhash();
+    }
+    expect(k.alerts.filter((a) => a.includes(":daily:"))).toEqual([`guess_pass:${at.pot}:daily:${today}`]);
+    const sends = k.chain.calls.filter((m) => m === "sendTransaction").length;
+    expect(gone(w, at.pot)).toBe(false);
+    for (let run = 0; run < 6; run++) await k.cycle(); // still the same day: nothing more is sent
+    expect(k.chain.calls.filter((m) => m === "sendTransaction").length).toBe(sends);
+    expect(k.alerts.filter((a) => a.includes(":daily:"))).toHaveLength(1); // said once a day
+    // 20 passes of 21 sends is 420 sends at the worst: two or three days at 200 a day, each said once.
+    const start = readPot(w, at.pot).review_ends_at as bigint;
+    let days = 0;
+    while (!gone(w, at.pot) && days++ < 5) {
+      setTime(w.client, start + BigInt(days) * 86_400n + 1n);
+      for (let run = 0; run < 120 && !gone(w, at.pot) && sendsToday(k) < PASS_SENDS_PER_DAY * 5; run++) {
+        await k.cycle();
+        w.client.svm.expireBlockhash();
+        if (k.alerts.filter((a) => a.includes(":daily:")).length > days) break; // the bound was met again: wait for the next day
+      }
+    }
+    expect(days).toBeLessThanOrEqual(4);
+    for (const account of l.accounts) expect(gone(w, account)).toBe(true);
+    expect(await total(w, l.wallets, l.accounts, false)).toEqual(l.before);
+  }, 1_200_000);
 });
