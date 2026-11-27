@@ -12,7 +12,16 @@ import { describe, expect, test } from "bun:test";
 
 import * as P from "./program";
 import { readCake } from "./questions-cake-read";
-import { guessOpened, GRID, entriesOfGuess, place, recountIx, resolveGuess, sortedRadius, toSnapshot } from "./questions-guess-kit";
+import {
+  guessOpened,
+  GRID,
+  entriesOfGuess,
+  place,
+  recountIx,
+  resolveGuess,
+  sortedRadius,
+  toSnapshot,
+} from "./questions-guess-kit";
 import { readPot } from "./questions-pot-kit";
 import { E8 } from "./questions-pot-kit";
 import { collectFeeIx, gone, potCloseIx, prizeIx, settleEntryIx, shareIx, total } from "./questions-pot-settle-kit";
@@ -22,7 +31,14 @@ import { USD, usdcBaker } from "./usdc-support";
 
 const MEASURED = 99n * E8 + E8 / 2n; // US$99.50: off the grid
 /** Each wallet's guess (in whole US$) and its stake in units: the sort says the two guesses of US$100 are the band. */
-const CROWD: [bigint, bigint][] = [[95n, 3n], [98n, 1n], [100n, 2n], [100n, 2n], [103n, 1n], [120n, 5n]];
+const CROWD: [bigint, bigint][] = [
+  [95n, 3n],
+  [98n, 1n],
+  [100n, 2n],
+  [100n, 2n],
+  [103n, 1n],
+  [120n, 5n],
+];
 const RIGHT = E8 / 2n;
 
 /** Opens, takes the crowd's guesses, resolves with `claim`, and takes the pot to its snapshot; returns it. */
@@ -36,7 +52,11 @@ async function toSnapshotWith(usdc: boolean, claim: bigint) {
     bakers.push(b);
   }
   expectOk(await resolveGuess(w, at, MEASURED, claim));
-  const entries = await entriesOfGuess(w, at, bakers.map((b) => b.address));
+  const entries = await entriesOfGuess(
+    w,
+    at,
+    bakers.map((b) => b.address),
+  );
   const passes = await toSnapshot(w, at, entries);
   return { w, at, bakers, entries, passes, unit };
 }
