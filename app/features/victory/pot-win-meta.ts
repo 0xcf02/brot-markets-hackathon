@@ -4,16 +4,30 @@
  *          (`/p/<pot>/win/<key>/<flags>.png`) as its Open Graph and X large-card image, with the multiple in the title. Anything else
  *          (no win named, not this pot's, a house demonstration, the API down) gives `null`, and the page keeps its usual preview. The
  *          link names a settlement and a pot, public chain data, and no wallet. Server only.
- * Version: 0.1.0
+ * Version: 0.1.1 (the metadata type declared here, not imported from next)
  * Sprint:  52 (lane qw)
  */
-import type { Metadata } from "next";
-
 import { multipleOf } from "./model";
 import { gatedPotWin, type CardGateDeps } from "./pot-card-gate";
 import { potSiteOf } from "./pot-site";
 import { potWinScreen } from "./pot-win-view";
 import { isShareKey, potCardPathOf, readFlags } from "./share-link";
+
+/**
+ * The preview's metadata in the shape Next's `Metadata` takes, declared here instead of imported: a root test imports this file, and a
+ * type import from `next` would pull Next's and @types/node 20's typings into the root typecheck (the campaigns' twin stays out of it too).
+ */
+export type PotWinMetadata = {
+  title: string;
+  description: string;
+  openGraph: {
+    title: string;
+    description: string;
+    images: { url: string; width: number; height: number; alt: string }[];
+    type: "website";
+  };
+  twitter: { card: "summary_large_image"; title: string; description: string; images: string[] };
+};
 
 const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
@@ -21,7 +35,7 @@ export async function potWinMetadata(
   pot: string,
   query: Record<string, string | string[] | undefined>,
   deps: CardGateDeps = {},
-): Promise<Metadata | null> {
+): Promise<PotWinMetadata | null> {
   const [key, flags] = [one(query.w), one(query.s)];
   if (!isShareKey(key) || !flags || !readFlags(flags)) return null;
   // The same gate as the card (./pot-card-gate.ts): nothing is asked of the read API before the config says a pot format is on.
