@@ -101,13 +101,16 @@ export const ROW: Record<string, string | null> = {
     ...helpers("admin", ["formats_event"]),
     ...helpers("cakes", ["arguments", "content", "create_write", "fields", "outcome", "record_sources", "shape"]),
     ...helpers("cakes", ["subjects", "record_clock", "record_stamp", "pot_stamp", "pot_half", "pot_outcome", "book"]),
-    ...helpers("cakes", ["record_touch", "record_new", "pot_race", "pot_when", "pot_new", "pot_count"]),
+    ...helpers("cakes", ["record_touch", "record_new", "record_live", "pot_race", "pot_when", "pot_new", "pot_count"]),
     ...helpers("pots", ["arguments", "content", "finality", "join_accounts", "join_core", "join_effects"]),
     ...helpers("pots", ["join_limits", "join_slots", "opening", "opening_parts", "opening_rules", "opening_write"]),
     ...helpers("pots", ["opening_event", "reread_rules", "opening_level", "entry_pay", "finalize_rules"]),
     ...helpers("pots", ["prize_books", "settle_books", "settle_common", "settle_pay", "settle_route", "tally_join"]),
     ...helpers("pots", ["tally_sums", "shape", "entry_bounds", "entry_turbo_bounds", "pot_cap", "shape_stamps"]),
     ...helpers("pots", ["shape_values", "shape_new", "opening_new", "join_race", "reread_race", "opening_clock"]),
+    // Sprint 52: the typed guess's modules.
+    ...helpers("cakes", ["pot_guess"]),
+    ...helpers("pots", ["guess_pass", "guess_settle", "join_guess", "shape_guess", "tally_gate"]),
   ]),
   // Sprint 44: the formats section's setter, the admin's alone, for questions opened after (filed as Sprint 23's
   // section setters are: the admin, future openings only, bounds in code; the page names its two money powers).

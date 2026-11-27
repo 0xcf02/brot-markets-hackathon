@@ -13,6 +13,7 @@ import { describe, expect, test } from "bun:test";
 import * as P from "./program";
 import { readCake } from "./questions-cake-read";
 import {
+  countAgainIx,
   guessOpened,
   GRID,
   entriesOfGuess,
@@ -22,8 +23,9 @@ import {
   sortedRadius,
   toSnapshot,
 } from "./questions-guess-kit";
-import { readPot } from "./questions-pot-kit";
-import { E8 } from "./questions-pot-kit";
+import { cakeResolveIx } from "./questions-cake-flow";
+import { joinPot, potConfirmIx, potContestIx, potDecideIx, potRereadIx } from "./questions-pot-flow";
+import { ask, E8, openPot, PotFormat, potWorld, readPot } from "./questions-pot-kit";
 import { collectFeeIx, gone, potCloseIx, prizeIx, settleEntryIx, shareIx, total } from "./questions-pot-settle-kit";
 import { expectError, expectOk, fundedWallet, send } from "./setup";
 import { tokenBalance } from "./usdc-kit";
@@ -89,7 +91,6 @@ describe("guess pot", () => {
     expectOk(await place(w, baker, at, 100n * E8, P.SOL));
     expectError(await place(w, baker, at, 101n * E8, P.SOL), "GuessAlreadySet");
     expectOk(await place(w, baker, at, 100n * E8, 2n * P.SOL));
-    const { joinPot } = await import("./questions-pot-flow");
     expectError(await joinPot(w, baker, at, 1, P.SOL, { guess: 100n * E8 }), "AnswerOutOfRange");
     const [e] = await entriesOfGuess(w, at, [baker.address]);
     const { readPotEntry } = await import("./questions-pot-kit");
@@ -102,7 +103,7 @@ describe("guess pot", () => {
     test(`${usdc ? "USDC" : "SOL"}: the right claim confirms in one pass, a wrong one is recounted, every pot closes to the last unit with the same result`, async () => {
       const rows = CROWD.map(([g, u]) => ({ guess: g * E8, weighted: u }));
       expect(sortedRadius(rows, MEASURED)).toBe(RIGHT);
-      let reference: unknown = null;
+      let reference: unknown[] | null = null;
       for (const claim of [RIGHT, 0n, 1n, RIGHT - 1n, RIGHT + 1n, 10n ** 12n, 100n * E8, 3n * E8]) {
         const { w, at, bakers, entries, passes, unit } = await toSnapshotWith(usdc, claim);
         const pot = readPot(w, at.pot);
@@ -134,12 +135,55 @@ describe("guess pot", () => {
     });
   }
 
-  test("a claim on a Cake that is no guess is refused; a recount before a failed pass is refused", async () => {
+  test("a recount before a failed pass is refused, and a call with no join for an entry not yet read is refused", async () => {
     const { w, at } = await guessOpened(false);
     expectError(await send(w, [recountIx(at)]), "RecountNotAllowed");
-    expectOk(await place(w, await fundedWallet(w, 10n), at, 100n * E8, P.SOL));
+    const baker = await fundedWallet(w, 10n);
+    expectOk(await place(w, baker, at, 100n * E8, P.SOL));
     expectOk(await resolveGuess(w, at, MEASURED, 5n));
     expectError(await send(w, [recountIx(at)]), "RecountNotAllowed");
     expect(readPot(w, at.pot).guess_state).toBe(1);
+    expectOk(await send(w, [await potConfirmIx(w.team, at.pot)]));
+    const [e] = await entriesOfGuess(w, at, [baker.address]);
+    expectError(await send(w, [await countAgainIx(at, e!.entry, e!.baker)]), "JoinAccountsMismatch");
+  });
+
+  test("a radius is claimed on a guess Cake only, and a recount belongs to a guess pot", async () => {
+    const w = await potWorld({ formats: 0b1111 });
+    const a = ask(w, { feeds: ["SOL"], format: PotFormat.Ranges, answerCount: 3, values: [60n * E8, 120n * E8] });
+    const at = await openPot(w, a, "paid", { extra: [P.SOL_USD_ACCOUNT] });
+    expectOk(at.sent);
+    expectOk(await joinPot(w, await fundedWallet(w, 10n), at, 0, P.SOL));
+    expectError(await send(w, [cakeResolveIx(at.cake, at.pot, 5n)]), "BadInstructionData");
+    expectError(await send(w, [recountIx(at)]), "RecountNotAllowed");
+  });
+
+  test("a contest cannot change the measured value or the claim: stage 2 confirms the whole question and the radius is the same", async () => {
+    const { w, at } = await guessOpened(false);
+    const bakers = [];
+    for (const [g, u] of CROWD) {
+      const b = await fundedWallet(w, 1_000n);
+      expectOk(await place(w, b, at, g * E8, u * P.SOL));
+      bakers.push(b);
+    }
+    expectOk(await resolveGuess(w, at, MEASURED, RIGHT));
+    expectOk(await send(w, [await potContestIx(w.team, at.pot, 1)]));
+    // An empty page while the one record remains: stage 2, for the admin, who confirms or voids and never recomputes.
+    expectOk(await send(w, [await potRereadIx(at, [])]));
+    expect(readPot(w, at.pot).contest_state).toBe(2);
+    expectOk(await send(w, [await potDecideIx(w.admin, at.pot, P.ContestDecision.Confirm)]));
+    const cake = readCake(w, at.cake);
+    expect([cake.measured, cake.radius]).toEqual([MEASURED, RIGHT]);
+    const entries = await entriesOfGuess(
+      w,
+      at,
+      bakers.map((b) => b.address),
+    );
+    const { tallyAll, untilConfirmed } = await import("./questions-guess-kit");
+    await tallyAll(w, at, entries);
+    expect(await untilConfirmed(w, at, entries)).toBe(0);
+    expect(readPot(w, at.pot).guess.radius_confirmed).toBe(RIGHT);
+    expectOk(await send(w, [await (await import("./questions-pot-settle-kit")).potFinalizeIx(at)]));
+    expect(readPot(w, at.pot).snapshot.early_right).toBe(4n * P.SOL);
   });
 });

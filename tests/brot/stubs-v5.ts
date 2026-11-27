@@ -120,7 +120,11 @@ export const BUILT_50: readonly string[] = [
 ];
 /** The stubs the program still refuses with `InstructionNotBuilt`; `SCAFFOLD` keeps the layouts of every one. */
 export const STUBS: readonly Stub[] = SCAFFOLD.filter(
-  (s) => !BUILT_47.includes(s.name) && !BUILT_49.includes(s.name) && !BUILT_50.includes(s.name) && !BUILT_52.includes(s.name),
+  (s) =>
+    !BUILT_47.includes(s.name) &&
+    !BUILT_49.includes(s.name) &&
+    !BUILT_50.includes(s.name) &&
+    !BUILT_52.includes(s.name),
 );
 
 /** Where a test's builder points each named slot: the signer, and the accounts its fixtures derive from it. */

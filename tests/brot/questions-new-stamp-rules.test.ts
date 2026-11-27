@@ -10,12 +10,12 @@
 import { describe, expect, test } from "bun:test";
 
 import * as P from "./program";
-import { cakeRecordIx, cakeResolveIx } from "./questions-cake-flow";
+import { cakeRecordIx, cakeResolveIx, later } from "./questions-cake-flow";
 import { readCake } from "./questions-cake-read";
 import { baker, DAY, graduate, opened } from "./questions-new-stamps-kit";
 import { book, closeOut, purse } from "./questions-new-kit";
 import { joinPot } from "./questions-pot-flow";
-import { expectError, expectOk, send, setPriceAccount, setTime } from "./setup";
+import { expectError, expectOk, now, send, setPriceAccount, setTime } from "./setup";
 
 type Kind = "race" | "when" | "count";
 const KINDS: [string, Kind][] = [
@@ -84,5 +84,20 @@ describe("new stamp rules", () => {
       expectError(o.at.sent, "AnswerImpossibleAtBirth");
     }
     expectOk((await opened("when", { bounds: [t + 600n, t + 2n * DAY] })).at.sent);
+  });
+
+  test("question 91, the 59 seconds: the first boundary is compared with the opening's own time, not the minute it is floored to", async () => {
+    // The opening is 37 s into a minute: opens_at is the floored minute, 37 s before the pot exists; created_at is the Clock.
+    const into = (w: Parameters<typeof later>[0]) => later(w, (97n - (now(w.client) % 60n)) % 60n || 60n);
+    const probe = (await opened("when", { before: into })).t;
+    const opens = probe - (probe % 60n);
+    expect(probe - opens).toBe(37n);
+    // At or before the floored minute, inside the 59 s (a first answer that could never happen), and the Clock itself: refused.
+    for (const first of [opens - 60n, opens, opens + 1n, probe - 1n, probe]) {
+      const o = await opened("when", { before: into, bounds: [first, probe + 2n * DAY] });
+      expectError(o.at.sent, "AnswerImpossibleAtBirth");
+    }
+    // One second after the opening's own time it opens.
+    expectOk((await opened("when", { before: into, bounds: [probe + 1n, probe + 2n * DAY] })).at.sent);
   });
 });
