@@ -30,6 +30,7 @@ const config = async (o: { formats?: number; public?: boolean }) => {
   if (!a.exists) throw new Error("no config");
   return R.decodeGlobalConfig({ owner: a.programAddress, data: new Uint8Array(a.data) });
 };
+const draw = () => new Response("png", { status: 200 });
 const winOf = (more: Record<string, unknown> = {}): SharedPotWin =>
   sharedPotWinOf({
     as_of_slot: "950",
@@ -49,7 +50,7 @@ describe("the pot's share card gate", () => {
     const closed = await config({ formats: 1 << R.Format.MultipleChoice, public: false });
     const off = await config({ formats: 0 });
     const calls: string[] = [];
-    const deps = (cfg: R.GlobalConfig | null, cluster?: "devnet" | "mainnet-beta") => ({
+    const deps = (cfg: R.GlobalConfig | null, cluster?: R.FeedCluster) => ({
       config: async () => cfg,
       read: async (key: string) => {
         calls.push(key);
@@ -57,7 +58,7 @@ describe("the pot's share card gate", () => {
       },
       ...(cluster ? { cluster } : {}),
     });
-    expect(await gatedPotWin(KEY, ADDR, deps(on, "mainnet-beta" as never))).toBeNull();
+    expect(await gatedPotWin(KEY, ADDR, deps(on, "mainnet"))).toBeNull();
     expect(await gatedPotWin(KEY, ADDR, deps(null))).toBeNull();
     expect(await gatedPotWin(KEY, ADDR, deps(off))).toBeNull();
     expect(calls).toEqual([]);
@@ -78,7 +79,7 @@ describe("the pot's share card gate", () => {
       return winOf();
     };
     const flags = "qa-d.png";
-    const refused = await potCardResponse({ pot: ADDR, key: KEY, flags }, { config: async () => off, read });
+    const refused = await potCardResponse({ pot: ADDR, key: KEY, flags }, { config: async () => off, read }, draw);
     expect([refused.status, refused.headers.get("cache-control"), asked]).toEqual([404, "no-store", 0]);
     const query = { w: KEY, s: "qa-d" };
     expect(await potWinMetadata(ADDR, query, { config: async () => off, read })).toBeNull();
@@ -96,11 +97,12 @@ describe("the pot's share card gate", () => {
           throw new Error("down");
         },
       },
+      draw,
     );
     expect(failing.status).toBe(503);
-    expect((await potCardResponse({ pot: ADDR, key: "nope", flags }, { config: async () => on, read })).status).toBe(
-      404,
-    );
+    expect(
+      (await potCardResponse({ pot: ADDR, key: "nope", flags }, { config: async () => on, read }, draw)).status,
+    ).toBe(404);
   });
 
   test("the address printed on a card is the configured origin, never a forwarded host", () => {

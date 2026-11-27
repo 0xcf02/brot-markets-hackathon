@@ -177,7 +177,7 @@ describe("a typed guess on the closed page, the lists and the win card", () => {
     });
     expect(shared?.win.question).toStartWith("Guess SOL's closing value on ");
     expect(shared?.win.answers).toEqual([0]);
-    expect(ADDR).toBe(shared?.pot.pot);
+    expect(ADDR).toBe(shared!.pot.pot);
     expect(OTHER).toBeDefined();
   });
 });

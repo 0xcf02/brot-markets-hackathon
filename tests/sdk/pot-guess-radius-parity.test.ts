@@ -45,7 +45,7 @@ async function one(seed: number, usdc: boolean, shape: (typeof SHAPES)[number]) 
   const knee = opens + (close - opens) / 2n;
   const min = pot0.min_entry_lamports as bigint;
   const n = 2 + r(9);
-  const bakers = [];
+  const bakers: Awaited<ReturnType<typeof fundedWallet>>[] = [];
   for (let i = 0; i < n; i++) bakers.push(usdc ? await usdcBaker(w) : await fundedWallet(w, 1_000n));
   // Guesses crowded near the value so that distances tie on both sides of it.
   const guess = bakers.map(() => shape.around + BigInt(r(9)) * shape.unit);

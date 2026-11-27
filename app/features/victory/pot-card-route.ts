@@ -12,19 +12,23 @@
  * Sprint:  52 (lane qw, fix round)
  */
 import { CLUSTER } from "@/lib/config";
-import { renderWinCard } from "./card-server";
+import type { Show, Theme } from "./card-layout";
 import { gatedPotWin, type CardGateDeps } from "./pot-card-gate";
 import { potSiteOf } from "./pot-site";
 import { potWinScreen } from "./pot-win-view";
-import { winView } from "./present";
+import { winView, type WinView } from "./present";
 import { isShareKey, readFlags } from "./share-link";
 
 const BASE58 = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const refuse = (status: number) => new Response(null, { status, headers: { "cache-control": "no-store" } });
 
+/** Draws a card as a Response: the route hands in `renderWinCard` (./card-server.tsx), a test a stub, so this file holds no JSX. */
+export type DrawCard = (card: WinView["card"], show: Show, theme: Theme) => Response;
+
 export async function potCardResponse(
   a: { pot: string; key: string; flags: string },
-  deps: CardGateDeps = {},
+  deps: CardGateDeps,
+  draw: DrawCard,
 ): Promise<Response> {
   const { pot, key, flags } = a;
   const choice = flags.endsWith(".png") ? readFlags(flags.slice(0, -4)) : null;
@@ -41,7 +45,7 @@ export async function potCardResponse(
   const view = screen.refine(
     winView(screen.campaign, screen.win, screen.question, null, `${host}${screen.page}`, CLUSTER !== "mainnet-beta"),
   );
-  const card = renderWinCard(view.card, { ...choice.show, usd: false }, choice.theme);
+  const card = draw(view.card, { ...choice.show, usd: false }, choice.theme);
   card.headers.set("cache-control", "public, max-age=86400, s-maxage=604800, immutable");
   return card;
 }
