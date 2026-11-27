@@ -12,7 +12,7 @@
  * Sprint:  52 (lane qs)
  */
 import type { Address } from "@solana/kit";
-import { CakeState, Format, QUESTION_CONSTANTS, VoidReason, type Cake } from "@brot/sdk/read";
+import { CakeState, Format, QUESTION_CONSTANTS, Status, VoidReason, type Cake } from "@brot/sdk/read";
 
 import type { PotAt, PotEntryAt } from "./pot-chain";
 import type { PotStep } from "./pot-plan";
@@ -44,6 +44,25 @@ export const isGuessPot = (at: PotAt): boolean =>
 
 /** Whether the pot is in a pass state the keeper drives: a guess pot, resolved, not voided. */
 export const guessActive = (at: PotAt): boolean => isGuessPot(at) && at.pot.voidReason === VoidReason.None;
+
+/** A guess pot in the stage of its passes (in review or contested, not yet finalized): its entries may be listed once a run. */
+export const isPassStage = (at: PotAt): boolean =>
+  guessActive(at) && (at.pot.status === Status.InReview || at.pot.status === Status.Contested);
+
+/**
+ * The entries as they stand after the tallies that landed (pure; the keeper lists a pass's entries once a run, not once a round: red team H1):
+ * a first-pass page moves the entry's `joinsTallied` to the page's end, a zero-join tally of a later pass sets the entry's pass.
+ */
+export function afterLanded(entries: readonly PotEntryAt[], landed: readonly PotStep[], pass: number): PotEntryAt[] {
+  const tallies = landed.filter((s): s is Extract<PotStep, { kind: "tally" }> => s.kind === "tally");
+  return entries.map((own) => {
+    const mine = tallies.filter((s) => s.baker === own.entry.baker && s.answer === own.entry.answer);
+    if (mine.length === 0) return own;
+    const joinsTallied = Math.max(own.entry.joinsTallied, ...mine.filter((s) => !s.recount).map((s) => s.to));
+    const counted = mine.some((s) => s.recount === true);
+    return { ...own, entry: { ...own.entry, joinsTallied, pass: counted ? Math.max(own.entry.pass, pass) : own.entry.pass } };
+  });
+}
 
 /** The radius is confirmed, or there is nothing to count (no entry). */
 export const guessDone = (at: PotAt): boolean => at.pot.guessState === GUESS_CONFIRMED || at.pot.entryCount === 0;

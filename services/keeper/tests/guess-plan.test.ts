@@ -125,7 +125,7 @@ describe("a typed guess's grid and alerts", () => {
   test("a second pass and the bound are said once; a first pass says nothing", () => {
     expect(said(potOf({ pass: 1 }), FINAL + 10n).out).toEqual([]);
     const second = said(potOf({ pass: 2, state: 1 }), FINAL + 10n);
-    expect(second.out).toEqual([`guess_pass:${POT}:pass:2`]);
+    expect(second.out).toEqual([`guess_pass:${POT}:extra:${(FINAL + 10n) / 86_400n}`]);
     expect(second.details[0]).toMatchObject({ stage: "extra_pass", pass: 2, bound: 7, points: 101, runbook: "guess-pass" });
     const spent = said(potOf({ pass: 8, state: 2 }), FINAL + 10n).out;
     expect(spent).toContain(`guess_pass:${POT}:bound`);

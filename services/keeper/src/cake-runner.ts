@@ -12,6 +12,7 @@
  */
 import { cakeDuties, openCakes, type CakeDutyDeps, type CakeReport, type CakeTask } from "./cake-duty";
 import { watchGuess } from "./guess-alerts";
+import { pruneClaims } from "./guess-radius";
 import { racePass } from "./race-pass";
 import { cakeScan, type ScanReport } from "./cake-scan";
 import type { ChainView } from "./chain";
@@ -41,6 +42,7 @@ export function createCakeRunner(deps: CakeDutyDeps): CakeRunner {
         const started = clock();
         try {
           watchGuess(deps, view); // Sprint 52: a stuck guess pot is heard of in hours, whatever the duties below do (no read)
+          pruneClaims(deps.memory, view.pots); // the claims of pots whose Cake is no longer open are forgotten (no read)
           const races: CakeTask[] = [];
           const duties = await cakeDuties(deps, landing, view, races);
           // Sprint 51: F9's crossings are planned first of what follows: their moment is timed to the slot, not the run.

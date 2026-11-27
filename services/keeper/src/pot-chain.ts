@@ -59,7 +59,14 @@ const ENTRY_POT_OFFSET = 4n;
 
 /** What the keeper remembers of the pots across cycles: the ones it knows, when it next looks for new ones, and the
  *  reads in a row that found a known pot gone. */
-export type PotScan = { known: Set<string>; nextAt: number; failures: number; gone: Map<string, number> };
+export type PotScan = {
+  known: Set<string>;
+  nextAt: number;
+  failures: number;
+  gone: Map<string, number>;
+  /** Sprint 52's fix round: the list the last read produced and when (pot-pace.ts keeps it while every pot is quiet). */
+  quiet?: { pots: PotAt[]; atMs: number } | null;
+};
 export const createPotScan = (): PotScan => ({ known: new Set(), nextAt: 0, failures: 0, gone: new Map() });
 
 /** Where a failed discovery is told: the journal, and an alert once it keeps failing. */
@@ -166,13 +173,20 @@ export async function readPots(
 }
 
 /** The entries of `pot` that still exist (a settled entry is closed), in no particular order. */
-export async function listPotEntries(rpc: SolanaRpc, pot: Address): Promise<PotEntryAt[]> {
+export async function listPotEntries(
+  rpc: SolanaRpc,
+  pot: Address,
+  commitment?: "confirmed" | "finalized",
+): Promise<PotEntryAt[]> {
   const bytes = pot as unknown as Base58EncodedBytes;
   const filters = [
     ...accountFilters("potEntry"),
     { memcmp: { offset: ENTRY_POT_OFFSET, bytes, encoding: "base58" as const } },
   ];
-  const raw = (await rpc.getProgramAccounts(PROGRAM_ID, { encoding: "base64", filters }).send()) as unknown as Raw[];
+  // The commitment only when asked (the guess claim's read, at confirmed): every other caller keeps the node's default.
+  const base = { encoding: "base64" as const, filters };
+  const options = commitment === undefined ? base : { ...base, commitment };
+  const raw = (await rpc.getProgramAccounts(PROGRAM_ID, options).send()) as unknown as Raw[];
   const found: PotEntryAt[] = [];
   for (const r of raw) {
     try {

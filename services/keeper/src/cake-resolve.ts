@@ -2,8 +2,12 @@
  * Purpose: the Cake duties' resolution (Sprint 47, lane qs; split from cake-duty.ts in Sprint 51's fix round to keep it under 200
  *          lines): `cake_resolve` (a pot's) or `cake_resolve` and `resolve_campaign` (kind 19's) in one transaction; a dry run
  *          counts as a try; spent, a long retry and one alert.
- *          Since Sprint 52 a typed guess's pot claims the radius computed from the public joins (guess-radius.ts).
- * Version: 0.2.0 (Sprint 52: the claim; 0.1.0)
+ *          Since Sprint 52 a typed guess's pot claims the radius computed from the public joins (guess-radius.ts). A read that fails
+ *          has a counter of its own (`claim:<cake>`, never the resolution's): `claim_unread` is alerted after `CLAIM_ALERT_TRIES` failed
+ *          reads, but nothing forces the resolution (the limit is 30 days), so the read is retried on the ordinary back-off and the
+ *          resolution goes with the claim 0 only after `CLAIM_WAIT_MS` (an hour) of failed reads: the program takes 0 as no usable claim
+ *          (its own median starts the pass and the recounts find the right radius, which costs up to `ceil(log2(points))` passes).
+ * Version: 0.3.0 (the fix round: the claim's own counter, the hour; 0.2.0, Sprint 52: the claim; 0.1.0)
  * Sprint:  47 (lane qs); 51; 52
  */
 import type { Address } from "@solana/kit";
@@ -13,11 +17,13 @@ import type { CakeDutyDeps, CakeReport, CakeTask } from "./cake-duty";
 import { cakeResolutionIxs, potResolutionIxs } from "./cake-ix";
 import { landSteps } from "./cake-land";
 import { isGuessCake } from "./guess-plan";
-import { guessClaim } from "./guess-radius";
+import { claimKey, forgetClaim, guessClaim, noteUnread } from "./guess-radius";
 import type { LandingContext } from "./landing";
 
-/** Reads of a guess pot's joins that may fail before the resolution goes with no claim [PROP]. */
-export const CLAIM_TRIES = 3;
+/** Failed reads of a guess pot's joins before `claim_unread` is said [PROP]. */
+export const CLAIM_ALERT_TRIES = 3;
+/** How long the reads may fail before the resolution is sent with the claim 0 [PROP, decision 4]: one hour. */
+export const CLAIM_WAIT_MS = 3_600_000;
 
 /** `cake_resolve` and `resolve_campaign` in one transaction; a dry run counts as a try; spent, a long retry. */
 export async function resolve(
@@ -30,21 +36,27 @@ export async function resolve(
   const { nowMs, report, alert } = run;
   const key = `resolve:${cakeAt}`;
   if (!deps.memory.mayTry(key, nowMs)) return;
-  // Sprint 52: a typed guess claims the radius the public joins give (guess-radius.ts). A read that keeps failing is not waited on
-  // for ever: after `CLAIM_TRIES` the resolution is sent with the claim 0, which the program takes as no usable claim (its own median
-  // radius starts the pass, and the recounts find the right one), and the person is told.
   let radius = 0n;
-  if (pot && of.cake && isGuessCake(of.cake)) {
+  const guess = pot && of.cake && isGuessCake(of.cake) ? of.cake : null;
+  const opensAt = guess?.content.opensAt ?? 0n;
+  if (guess) {
+    const own = `claim:${cakeAt}`;
+    if (!deps.memory.mayTry(own, nowMs)) return;
     try {
-      radius = await guessClaim(deps.memory, landing.rpc, { address: campaign, cake: of.cake });
+      radius = await guessClaim(deps.memory, landing.rpc, { address: campaign, cake: guess, opensAt });
+      deps.memory.done(own);
     } catch (error) {
-      if (deps.memory.tries(key) < CLAIM_TRIES) {
+      const unread = noteUnread(deps.memory, claimKey(campaign, opensAt), nowMs);
+      deps.log("guess-claim", { pot: campaign, tries: unread.count, detail: error instanceof Error ? error.message : String(error) });
+      const minutes = Math.floor(unread.forMs / 60_000);
+      if (unread.count >= CLAIM_ALERT_TRIES)
+        alert("guess_pass", `${cakeAt}:claim`, { pot: campaign, stage: "claim_unread", tries: unread.count, minutes, runbook: "guess-pass" });
+      if (unread.forMs < CLAIM_WAIT_MS) {
         report.failed++;
-        deps.memory.failed(key, nowMs);
-        deps.log("guess-claim", { pot: campaign, detail: error instanceof Error ? error.message : String(error) });
+        deps.memory.failed(own, nowMs);
         return;
       }
-      alert("guess_pass", `${cakeAt}:claim`, { pot: campaign, stage: "claim_unread", runbook: "guess-pass" });
+      alert("guess_pass", `${cakeAt}:claim_zero`, { pot: campaign, stage: "claim_zero", tries: unread.count, minutes, runbook: "guess-pass" });
     }
   }
   const ixs = pot ? await potResolutionIxs(cakeAt, campaign, radius) : await cakeResolutionIxs(cakeAt, campaign);
@@ -52,6 +64,7 @@ export async function resolve(
   if (landed.ok === true) {
     report.resolved++;
     deps.memory.done(key);
+    if (guess) forgetClaim(deps.memory, campaign, opensAt);
     return;
   }
   report.failed++;

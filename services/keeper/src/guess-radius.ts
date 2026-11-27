@@ -4,17 +4,24 @@
  *          (`rightGuessRadius` and `guessEntryWeighted`, lane qw's, mirror of `math/pot_guess.rs`): never a second copy of it here. The inputs are the
  *          measured value (the Cake's first record), the pot's opening and entries close, and every join with its entry's guess, amount
  *          and time; a late join (`joined_at` at or after the Cake's `info_at`, which is never set for a guess) is dropped first. Two
- *          reads of the chain per pot, once (`getProgramAccounts` of the pot's joins by the join's pot field, then of its entries),
- *          kept in memory until the pot's Cake is resolved; nothing is read for a pot that is not a guess, one that is resolved, or an
- *          idle cluster. The bounds of the passes: `passBound` is the program's own, `ceil(log2(points))` of the grid.
- * Version: 0.1.0
+ *          reads of the chain per pot, once (`getProgramAccounts` of the pot's joins by the join's pot field, then of its entries), BOTH at
+ *          `confirmed` like the pot's own read (red team M1: the node's default is `finalized`, a minute or more behind), and the answer
+ *          is compared with what the pot says it holds (`join_count`, `entry_count`): a truncated, lagging or empty answer, or a join that
+ *          does not decode, is a FAILED READ, never a claim and never cached. The claim is kept in memory under the pot's address AND its
+ *          opening (`opens_at`), pruned once the Cake is no longer open (`forgetClaims`, called by the Cake duties) and dropped when the
+ *          resolution lands; nothing is read for a pot that is not a guess, one that is resolved, or an idle cluster. Failed reads have a
+ *          counter of their own (`noteUnread`), not the resolution's (cake-resolve.ts). The bounds of the passes: `passBound` is the
+ *          program's own, `ceil(log2(points))` of the grid.
+ * Version: 0.2.0 (the fix round: confirmed reads, the counts, the key, the prune, the unread counter; 0.1.0)
  * Sprint:  52 (lane qs)
  */
 import type { Address, Base58EncodedBytes } from "@solana/kit";
 import {
   accountFilters,
   decodePot,
+  CakeState,
   decodePotJoin,
+  Format,
   guessEntryWeighted,
   PROGRAM_ID,
   rightGuessRadius,
@@ -39,32 +46,40 @@ export type GuessFacts = {
   entries: { guess: bigint; joins: { amount: bigint; joinedAt: bigint }[] }[];
 };
 
-/** The pot's entries with their joins, from the chain; throws when a join's entry is not found (a partial read). */
-export async function readGuessEntries(rpc: SolanaRpc, pot: Address): Promise<GuessFacts["entries"]> {
+/**
+ * The pot's entries with their joins, from the chain at `confirmed`. Throws (a failed read) when a join does not decode, a join's
+ * entry is not found, or, given `expected`, the number of joins or entries read is not the number the pot holds.
+ */
+export async function readGuessEntries(
+  rpc: SolanaRpc,
+  pot: Address,
+  expected?: { joinCount: number; entryCount: number },
+): Promise<GuessFacts["entries"]> {
   const bytes = pot as unknown as Base58EncodedBytes;
   const filters = [
     ...accountFilters("potJoin"),
     { memcmp: { offset: JOIN_POT_OFFSET, bytes, encoding: "base58" as const } },
   ];
   const raw = (await withRetry(() =>
-    rpc.getProgramAccounts(PROGRAM_ID, { encoding: "base64", filters }).send(),
+    rpc.getProgramAccounts(PROGRAM_ID, { encoding: "base64", commitment: "confirmed", filters }).send(),
   )) as unknown as Raw[];
-  const found = await withRetry(() => listPotEntries(rpc, pot));
+  const found = await withRetry(() => listPotEntries(rpc, pot, "confirmed"));
   const byEntry = new Map<string, GuessFacts["entries"][number]>(
     found.map((e) => [String(e.address), { guess: e.entry.guess, joins: [] }]),
   );
+  let joins = 0;
   for (const r of raw) {
-    let join;
-    try {
-      join = decodePotJoin({ owner: r.account.owner, data: bytesOf(r.account.data) });
-    } catch {
-      continue; // not a join of this program: never trusted
-    }
+    const join = decodePotJoin({ owner: r.account.owner, data: bytesOf(r.account.data) }); // a join that does not decode fails the read
     if (join.pot !== pot) continue; // the filter is the RPC's word; the stored field is the program's
     const own = byEntry.get(String(join.entry));
     if (own === undefined) throw new Error(`a join's entry ${String(join.entry)} is not in the pot's entries`);
     own.joins.push({ amount: join.amount, joinedAt: join.joinedAt });
+    joins++;
   }
+  if (expected !== undefined && (joins !== expected.joinCount || found.length !== expected.entryCount))
+    throw new Error(
+      `a partial read: ${joins} of ${expected.joinCount} joins and ${found.length} of ${expected.entryCount} entries`,
+    );
   return [...byEntry.values()];
 }
 
@@ -77,33 +92,81 @@ export function claimOf(facts: GuessFacts, infoAt: bigint): bigint {
   return rightGuessRadius(stakes, facts.measured);
 }
 
+/** A claim's key: the pot AND its opening, so a pot opened again never takes the earlier opening's radius. */
+export const claimKey = (pot: string, opensAt: bigint): string => `${pot}:${opensAt}`;
+
 const claims = new WeakMap<object, Map<string, bigint>>();
+const unread = new WeakMap<object, Map<string, { count: number; sinceMs: number }>>();
+const of = <T>(store: WeakMap<object, Map<string, T>>, holder: object): Map<string, T> =>
+  store.get(holder) ?? store.set(holder, new Map()).get(holder)!;
+
+/** What the claim needs of the chain for one pot: its own times and every entry with its joins (read at `confirmed`, counts checked). */
+export type ClaimReader = (
+  rpc: SolanaRpc,
+  pot: Address,
+) => Promise<{ opensAt: bigint; entriesCloseAt: bigint; entries: GuessFacts["entries"] }>;
+
+/** The chain's own reader: the pot's account, then its joins and entries, held to the counts the pot states. */
+export const readClaimFacts: ClaimReader = async (rpc, address) => {
+  const held = (await withRetry(() => fetchMany(rpc, [address]))).accounts.get(address) ?? null;
+  if (held === null) throw new Error("the pot's account is not there");
+  const pot: Pot = decodePot(held);
+  const entries = await readGuessEntries(rpc, address, { joinCount: pot.joinCount, entryCount: pot.entryCount });
+  return { opensAt: pot.opensAt, entriesCloseAt: pot.entriesCloseAt, entries };
+};
 
 /**
  * The claim for the pot whose Cake is `cake`: read once, remembered while the Cake is open (a retry of the resolution sends the same).
- * `holder` is the keeper's memory, which owns the cache.
+ * `holder` is the keeper's memory, which owns the cache. Throws on a failed read, and caches nothing then. `read` is the chain's reader
+ * unless a test gives its own.
  */
 export async function guessClaim(
   holder: object,
   rpc: SolanaRpc,
-  at: { address: Address; cake: Cake },
+  at: { address: Address; cake: Cake; opensAt: bigint },
+  read: ClaimReader = readClaimFacts,
 ): Promise<bigint> {
-  const cache = claims.get(holder) ?? claims.set(holder, new Map()).get(holder)!;
-  const known = cache.get(at.address);
+  const [cache, key] = [of(claims, holder), claimKey(at.address, at.opensAt)];
+  const known = cache.get(key);
   if (known !== undefined) return known;
-  const measure = at.cake.records[0]?.measure ?? 0n;
-  const held = (await withRetry(() => fetchMany(rpc, [at.address]))).accounts.get(at.address) ?? null;
-  if (held === null) throw new Error("the pot's account is not there");
-  const pot: Pot = decodePot(held);
-  const entries = await readGuessEntries(rpc, at.address);
-  const facts = { measured: measure, opensAt: pot.opensAt, entriesCloseAt: pot.entriesCloseAt, entries };
-  const radius = claimOf(facts, at.cake.infoAt);
-  cache.set(at.address, radius);
+  const facts = await read(rpc, at.address);
+  const radius = claimOf({ measured: at.cake.records[0]?.measure ?? 0n, ...facts }, at.cake.infoAt);
+  cache.set(key, radius);
+  of(unread, holder).delete(key); // the read worked: its failures in a row start again
   return radius;
 }
 
-/** Forgets the claims of pots whose Cake is no longer open. */
+/** Forgets one pot's claim (its resolution landed). */
+export const forgetClaim = (holder: object, pot: string, opensAt: bigint) => {
+  of(claims, holder).delete(claimKey(pot, opensAt));
+  of(unread, holder).delete(claimKey(pot, opensAt));
+};
+
+/** Forgets the claims (and unread counts) of every pot not in `open`, the keys of the guess pots whose Cake is still open. */
 export function forgetClaims(holder: object, open: ReadonlySet<string>) {
-  const cache = claims.get(holder);
-  if (cache) for (const k of [...cache.keys()]) if (!open.has(k)) cache.delete(k);
+  for (const store of [claims, unread] as const) {
+    const cache = store.get(holder);
+    if (cache) for (const k of [...cache.keys()]) if (!open.has(k)) cache.delete(k);
+  }
+}
+
+/** A failed read of the pot's joins at `nowMs`: how many in a row, and since when. */
+export function noteUnread(holder: object, key: string, nowMs: number) {
+  const store = of(unread, holder);
+  const now = store.get(key) ?? { count: 0, sinceMs: nowMs };
+  const next = { count: now.count + 1, sinceMs: now.sinceMs };
+  store.set(key, next);
+  return { count: next.count, forMs: nowMs - next.sinceMs };
+}
+
+/** The claims held (a test's window). */
+export const claimsHeld = (holder: object): string[] => [...of(claims, holder).keys()];
+
+/** Prunes the claims to the guess pots of `pots` whose Cake is still open (a resolved, finalized or closed pot keeps none). */
+export function pruneClaims(
+  holder: object,
+  pots: readonly { address: string; cake: Pick<Cake, "format" | "state" | "content"> | null }[] | null | undefined,
+) {
+  const open = (pots ?? []).filter((p) => p.cake !== null && p.cake.format === Format.Guess && p.cake.state === CakeState.Open);
+  forgetClaims(holder, new Set(open.map((p) => claimKey(p.address, p.cake!.content.opensAt))));
 }

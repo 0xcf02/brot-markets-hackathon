@@ -2,32 +2,40 @@
  * Purpose: a typed guess's alerts (QUESTION-FORMATS-SPEC 1.0.5 section 6.7; Sprint 52, lane qs), from the pots the cycle already read: no
  *          read, no network, nothing on an idle cluster (no guess pot, no check), and apart from the pot duties (which a waiting pot is not
  *          walked by), so a stuck pot is heard of in HOURS, not at the 30-day backstop. `guess_pass`: `extra_pass` when a pot needs more
- *          than one pass (somebody claimed a wrong radius, or resolved first), and `bound_reached` when it has used the program's bound
- *          (`ceil(log2(points))`) of passes after the claimed one without a confirmed radius; `claim_unread` is the resolution's
- *          (cake-resolve.ts). `guess_unconfirmed`: a pot whose radius is still not confirmed 1 h, 6 h, 24 h and 7 d after its question
- *          became final, and 7 d, 1 d and 1 h before the backstop (`GUESS_RADIUS_LIMIT_SECS` after `resolved_at`: the pot is then
- *          finalized as a Refund, everything back). Each alert is said once (the cycle's keys), and says the pot, the pass and the figures.
- * Version: 0.1.0
+ *          than one pass (somebody claimed a wrong radius, or resolved first), said for ANY guess pot at pass 2 or later, confirmed or not
+ *          (a recount that finishes inside one run is still heard of), ONCE a pot a day with the pass number it had then (a hostile claim is
+ *          up to 20 passes, never up to 20 alerts); and `bound_reached` ONLY after the last pass the program allows has completed and
+ *          failed (`ceil(log2(points))` passes after the claimed one: the last allowed pass still running is no alarm).
+ *          `claim_unread` and `claim_zero` are the resolution's (cake-resolve.ts); `daily_bound` is the pass work's (guess-budget.ts).
+ *          `guess_unconfirmed`: a pot whose radius is still not confirmed 1 h, 6 h, 24 h and 7 d after its question became final, and 7 d,
+ *          1 d and 1 h before the backstop (`GUESS_RADIUS_LIMIT_SECS` after `resolved_at`: the pot is then finalized as a Refund, everything
+ *          back). Each alert is said once (the cycle's keys), and says the pot, the pass and the figures.
+ * Version: 0.2.0 (the fix round: extra_pass for a confirmed pot too and once a day; bound_reached only when the last pass failed; 0.1.0)
  * Sprint:  52 (lane qs)
  */
 import type { Alerter } from "./alert";
 import type { CakeMemory } from "./cake-memory";
 import type { ChainView } from "./chain";
-import { GUESS_CONFIRMED, gridPoints, guessActive, guessDone, guessLimitAt, passBound } from "./guess-plan";
+import { GUESS_CONFIRMED, GUESS_FAILED, gridPoints, guessActive, guessDone, guessLimitAt, passBound } from "./guess-plan";
 import { finalMoment } from "./pot-plan";
 
 /** Seconds after the question became final at which an unconfirmed radius is said [PROP]: 1 h, 6 h, 24 h, 7 d. */
 export const FINAL_MARKS_SECS = [3_600n, 21_600n, 86_400n, 604_800n];
 /** Seconds before the backstop at which it is said again [PROP]: 7 d, 1 d, 1 h. */
 export const LEFT_MARKS_SECS = [604_800n, 86_400n, 3_600n];
+const DAY_SECS = 86_400n;
 
 type Deps = { memory: Pick<CakeMemory, "firstAlert">; alerter: Pick<Alerter, "alert"> | null };
+
+/** Whether the last pass the program allows (`1 + bound`) has completed and failed, or the bound is passed. */
+export const boundReached = (pass: number, state: number, bound: number): boolean =>
+  pass - 1 > bound || (pass - 1 >= bound && state === GUESS_FAILED);
 
 /** Every guess pot of the cycle's view, its alerts. Never throws. */
 export function watchGuess(deps: Deps, view: Pick<ChainView, "pots" | "chain">) {
   const now = view.chain.unixTimestamp;
   for (const at of view.pots ?? []) {
-    if (!guessActive(at) || at.cake === null || guessDone(at)) continue;
+    if (!guessActive(at) || at.cake === null) continue;
     try {
       const say = (kind: "guess_pass" | "guess_unconfirmed", key: string, detail: Record<string, string | number>) => {
         if (deps.memory.firstAlert(`${kind}:${key}`)) deps.alerter?.alert(kind, key, detail);
@@ -35,9 +43,11 @@ export function watchGuess(deps: Deps, view: Pick<ChainView, "pots" | "chain">) 
       const [p, points] = [at.pot, gridPoints(at.cake)];
       const bound = passBound(points);
       const base = { pot: at.address, pass: p.guess.pass, state: p.guessState, bound, points: Number(points) };
+      // One a pot a day, with the pass it had then: a pass that confirms inside one run is heard of too (confirmed or not).
       if (p.guess.pass >= 2)
-        say("guess_pass", `${at.address}:pass:${p.guess.pass}`, { ...base, stage: "extra_pass", runbook: "guess-pass" });
-      if (p.guess.pass - 1 >= bound && p.guessState !== GUESS_CONFIRMED)
+        say("guess_pass", `${at.address}:extra:${now / DAY_SECS}`, { ...base, stage: "extra_pass", runbook: "guess-pass" });
+      if (guessDone(at)) continue;
+      if (boundReached(p.guess.pass, p.guessState, bound) && p.guessState !== GUESS_CONFIRMED)
         say("guess_pass", `${at.address}:bound`, { ...base, stage: "bound_reached", runbook: "guess-pass" });
       const final = finalMoment(at, view.chain);
       const left = guessLimitAt(at) - now;

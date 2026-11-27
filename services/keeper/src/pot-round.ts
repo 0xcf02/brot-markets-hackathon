@@ -19,7 +19,9 @@ import type { Alerter } from "./alert";
 import { withRetry } from "./backoff";
 import { fetchMany } from "./chain";
 import { landItems, reservedOnly, type ItemResult, type LandingContext } from "./landing";
-import { listPotEntries, type PotAt } from "./pot-chain";
+import { afterLanded, isPassStage } from "./guess-plan";
+import { bounded, boundFigures, noteSends, sendsLeft } from "./guess-budget";
+import { listPotEntries, type PotAt, type PotEntryAt } from "./pot-chain";
 import type { PotDutyDeps, PotReport } from "./pot-duty";
 import { releaseHolds } from "./pot-held";
 import { needsPotEntries, planPot, potStepKey, type PotStep } from "./pot-plan";
@@ -110,11 +112,17 @@ export async function potPass(run: PotRun, first: PotAt): Promise<PotPass> {
   const pass: PotPass = { attempted: 0, progress: false, listed: false };
   const [held, checked] = [new Set<string>(), new Set<string>()];
   let at: PotAt | null = first;
+  let cached: PotEntryAt[] | null = null; // a guess pot's passes list its entries once a run, not once a round (red team H1)
   for (let round = 0; round < ROUNDS && at !== null; round++) {
     const current: PotAt = at;
     const listed = needsPotEntries(current, chain);
     pass.listed ||= listed;
-    const entries = listed ? await withRetry(() => listPotEntries(landing.rpc, current.address)) : null;
+    const passes = isPassStage(current);
+    let entries: PotEntryAt[] | null = null;
+    if (listed) {
+      entries = passes && cached !== null ? cached : await withRetry(() => listPotEntries(landing.rpc, current.address));
+      if (passes) cached = entries;
+    }
     let steps = planPot(current, entries, chain).filter(mayTry(run, held));
     if (current.pot.currency === Currency.Usdc && steps.length > 0) {
       const split = await releaseHolds({ landing, usdc }, current.pot.mint, steps, checked);
@@ -129,8 +137,18 @@ export async function potPass(run: PotRun, first: PotAt): Promise<PotPass> {
     if (eligible.length === 0) break;
     const results: ItemResult[] = [];
     let newHeld = 0;
+    // The passes from the second on are bounded a day (guess-budget.ts): past it the pot waits for the next day, alerted once a day.
+    const limited = passes && bounded(current);
     for (const part of chunks(eligible, Math.max(1, landing.batchMax))) {
       if (!run.inBudget()) break; // the run's time is checked between transactions, not only between pots
+      if (limited && sendsLeft(deps.memory, current.address, chain.unixTimestamp) === 0) {
+        const detail = boundFigures(current, chain.unixTimestamp, landing.batchMax);
+        const day = chain.unixTimestamp / 86_400n;
+        if (deps.memory.firstAlert(`guess_pass:${current.address}:daily:${day}`))
+          deps.alerter?.alert("guess_pass", `${current.address}:daily:${day}`, { ...detail, stage: "daily_bound", runbook: "guess-pass" });
+        break;
+      }
+      if (limited) noteSends(deps.memory, current.address, chain.unixTimestamp, 1);
       const out = await land(run, current, part);
       results.push(...out.results);
       for (const key of out.held) {
@@ -145,6 +163,10 @@ export async function potPass(run: PotRun, first: PotAt): Promise<PotPass> {
     // A landed reserve (`PayoutReserved` only) moved nothing: it is no progress and takes no place of the bound.
     const sent = results.filter((r) => !(r.outcome === "landed" && reservedOnly(r)));
     pass.attempted += sent.length;
+    if (cached !== null) {
+      const done = new Set(results.filter((r) => r.outcome === "landed").map((r) => r.key));
+      cached = afterLanded(cached, eligible.filter((s) => done.has(potStepKey(s))), current.pot.guess.pass);
+    }
     if (sent.some((r) => r.outcome === "landed")) {
       pass.progress = true;
       at = await reread(landing, current);
