@@ -49,7 +49,8 @@ import { sdkPairs50 } from "./pot-pairs-50";
 // `AdminSetFormats` (78) has its builder since Sprint 44; the Cake's four (53, 54, 60, 61) since 47 (./cake-pairs.ts);
 // the pot's eleven (55 to 59, 63 to 67, 77) since 49 (./pot-pairs.ts); its tally, snapshot, settlements and close (68, 70
 // to 76) since 50 (./pot-pairs-50.ts).
-const NO_BUILDER_YET: readonly string[] = [...NOT_BUILT];
+// Sprint 52: `pot_guess_recount` (69) is built in the program; its SDK builder is lane qw's.
+const NO_BUILDER_YET: readonly string[] = [...NOT_BUILT, "PotGuessRecount"];
 /** A campaign's `question` when it stores no marker. */
 const NO_QUESTION = address("11111111111111111111111111111111");
 const params = Object.fromEntries(
