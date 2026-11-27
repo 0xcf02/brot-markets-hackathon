@@ -7,15 +7,16 @@
  *          (`instructions/cakes/outcome.rs`'s `judge`, without its money: the backstop, a mark, a lapsed record, or
  *          every record made). The keeper's duties (cake-duty.ts) act only on what these say.
  *          Since Sprint 51, a race's records (a baseline for a percent target, no measure) and its book, and F9's Clock
- *          crossing (race-rules.ts, crossing-rules.ts) shape what is missing and when the Cake is decidable.
- * Version: 0.4.0 (Sprint 51: a race, F9; 0.3.0, Sprint 50's fix round: a curve's stamp, question 68; 0.2.0, Sprint 50, pass 2: a level price has no baseline and the Clock is recorded in its epochs; 0.1.1: a
- *          source the keeper does not record is never due)
+ *          crossing (race-rules.ts, crossing-rules.ts) shape what is missing and when the Cake is decidable; since Sprint 52 a
+ *          no-touch race on prices also needs its liveness records (race-live.ts).
+ * Version: 0.5.0 (Sprint 52: liveness; 0.4.0, Sprint 51: a race, F9; 0.3.0, a curve's stamp; 0.2.0, a level price has no baseline; 0.1.1)
  * Sprint:  47 (lane qs: the Cake and kind 19); 50; 51
  */
 import { CakeState, Format, QUESTION_CONSTANTS, SubjectSource, type Cake } from "@brot/sdk/read";
 
-/** A record's kind, as `cake_record`'s `what`: the baseline (0) or the measure (1). */
-export type What = 0 | 1;
+import { liveKnown } from "./race-live";
+/** A record's kind, as `cake_record`'s `what`: the baseline (0), the measure (1) or a race's liveness at its deadline (5, race-live.ts). */
+export type What = 0 | 1 | 5;
 export const BASELINE: What = 0;
 export const MEASURE: What = 1;
 
@@ -159,7 +160,7 @@ export function raceDecidable(cake: Cake, now: bigint): boolean {
       waiting = true;
     }
   }
-  return !waiting && now >= cake.bookClosesAt;
+  return !waiting && now >= cake.bookClosesAt && liveKnown(cake, now); // a no-touch race on prices needs its liveness (race-live.ts)
 }
 
 /**

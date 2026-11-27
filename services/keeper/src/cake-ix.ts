@@ -28,9 +28,10 @@ import {
 } from "@brot/sdk/tx";
 
 import type { What } from "./cake-rules";
+import { cakeLiveIx, LIVE } from "./race-live";
 
 /** A record's `what` in the SDK's words; any other value throws, never sent as a measure (diff audit I2). */
-function whatWord(what: What): CakeRecordWhat {
+function whatWord(what: Exclude<What, 5>): CakeRecordWhat {
   switch (what) {
     case 0:
       return "baseline";
@@ -65,6 +66,7 @@ export async function cakeRecordIx(
 ): Promise<Instruction> {
   const subjects = subjectsOf(mask);
   const pot = await isPotCake(cake, owner);
+  if (what === LIVE) return cakeLiveIx(cake, owner, subjects[0]!, proofs[0]!); // a race's liveness at its deadline (race-live.ts)
   const ix = await buildCakeRecord({ owner, pot, what: whatWord(what), subjects, accounts: proofs });
   return onCake(ix, cake, owner);
 }

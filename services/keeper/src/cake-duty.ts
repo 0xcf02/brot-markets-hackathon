@@ -23,6 +23,7 @@ import { watchSkew } from "./clock-skew";
 import { closedRace, racePass, watchRaces } from "./race-pass";
 import { bookOpen, isRace } from "./race-rules";
 import { resolve } from "./cake-resolve";
+import { liveMissing } from "./race-live";
 import type { CakeMemory } from "./cake-memory";
 import { gather, recordMoments, type Moment } from "./cake-moments";
 import { poolTasks } from "./cake-pool-duty";
@@ -160,7 +161,7 @@ export async function cakeDuties(
         continue;
       }
       if (deps.backstopOnly) continue;
-      task.missing = missingRecords(cake, now, epoch, pot);
+      task.missing = [...missingRecords(cake, now, epoch, pot), ...liveMissing(cake, now, pot)]; // a race's liveness too (race-live.ts)
       const missing = task.missing;
       warnPools(task);
       const due = missing.filter((m) => isPriceSource(m.source) && m.window === "due" && now >= m.at! + SETTLE_SECS);
