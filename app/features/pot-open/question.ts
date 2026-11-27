@@ -26,6 +26,7 @@ import {
 export type { PotShape } from "../pot/gate";
 import type { PotShape } from "../pot/gate";
 import { usdcOn } from "../usdc/switches";
+import { FIRST_FIELDS, type FormatFields } from "./format-fields";
 
 export type PotDraft = {
   shape: PotShape;
@@ -39,6 +40,8 @@ export type PotDraft = {
   tier: number;
   /** The pot's money (Sprint 51): SOL, or USDC where the config's USDC switch is on (`openCurrency`). */
   currency: "sol" | "usdc";
+  /** What the four formats of Sprint 51 add (./format-fields.ts); the other shapes never read it. */
+  f: FormatFields;
 };
 
 export const FIRST_DRAFT: PotDraft = {
@@ -48,6 +51,7 @@ export const FIRST_DRAFT: PotDraft = {
   bounds: "",
   tier: 1,
   currency: "sol",
+  f: FIRST_FIELDS,
 };
 
 /** The money the box offers: both while the config's USDC switch is on, none to choose (SOL) otherwise. */
@@ -59,11 +63,19 @@ export const openCurrency = (config: GlobalConfig | null | undefined, d: Pick<Po
   d.currency === "usdc" && usdcOn(config) ? Currency.Usdc : Currency.Sol;
 
 /** What a draft still lacks, in the order the form asks for it. */
-export type Gap = "tickers" | "days" | "bounds" | "price" | "pace";
+export type Gap =
+  "tickers" | "days" | "bounds" | "price" | "pace" | "targets" | "periods" | "until" | "waits" | "edges" | "change";
 
 /** What the draft is read against: the chain's clock, the feed's live exponent (a price range question) and the pace. */
 /** `of` is the ticker the exponent was read for: a read of another ticker never counts. */
-export type PotWorld = { chain: ChainTime; exponent: number | null; pace: EpochPace | null; of?: string | null };
+export type PotWorld = {
+  chain: ChainTime;
+  exponent: number | null;
+  pace: EpochPace | null;
+  of?: string | null;
+  /** Each price's live exponent, by ticker (a "which gets there first" question on prices: a target is stored at its own feed's). */
+  exponents?: Record<string, number>;
+};
 
 const DAY = 86_400n;
 const GRID = 300n;
@@ -74,6 +86,16 @@ const CLOCK_MARGIN = 3_600n;
 export const priceChoices = (): { symbol: string; name: string }[] =>
   feedsOf("devnet").map(([, symbol]) => ({ symbol, name: feedLabel(symbol).replace(/\/USD$/, "") }));
 
+/**
+ * The tickers in the program's canonical order, ascending by feed id (`checkOrder`: a subject list that is not ascending is
+ * `CakeContentInvalid`), whatever order the opener picked them in; a ticker not on the list sorts last (the draft lacks it).
+ */
+export function inFeedOrder<T>(items: readonly T[], tickerOf: (item: T) => string): T[] {
+  const ids = new Map(feedsOf("devnet").map(([id, symbol]) => [symbol, id]));
+  const key = (item: T) => ids.get(tickerOf(item)) ?? "~";
+  return [...items].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
+}
+
 /** The deadline `days` whole days after `now`, raised to the 300 s grid; `null` for anything but 1 to 365. */
 export function deadlineOf(now: bigint, days: string): bigint | null {
   if (!/^\s*\d{1,3}\s*$/.test(days) || Number(days) < 1 || Number(days) > 365) return null;
@@ -82,7 +104,7 @@ export function deadlineOf(now: bigint, days: string): bigint | null {
 }
 
 /** A price bound typed in US dollars as the integer at `exponent` (a negative one); `null` for a malformed number. */
-function scaled(text: string, exponent: number): bigint | null {
+export function scaled(text: string, exponent: number): bigint | null {
   const places = -exponent;
   const m = /^(\d{1,9})(?:\.(\d{1,12}))?$/.exec(text);
   if (!m || places < 0 || places > 18) return null;
@@ -151,7 +173,7 @@ export function askOf(d: PotDraft, world: PotWorld): { ask: PotAsk } | { gap: Ga
       },
     };
   }
-  const unique = [...new Set(d.tickers)];
+  const unique = inFeedOrder([...new Set(d.tickers)], (s) => s);
   if (unique.length < 3 || unique.length > 8 || unique.some((s) => indexOf(s) < 0)) return { gap: "tickers" };
   return {
     ask: {

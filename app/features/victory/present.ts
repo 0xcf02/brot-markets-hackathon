@@ -65,6 +65,8 @@ export type WinView = {
   line: string;
   /** The settlement a shared link names (share-link.ts), when the win was read from the chain. */
   shareKey: string | null;
+  /** Sprint 52: a pot's own tile (the letter and label of its kind), where the campaign's `kind` has none for it. */
+  tile?: { letter: string; label: string };
   card: CardInput;
 };
 

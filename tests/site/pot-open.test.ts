@@ -40,10 +40,12 @@ describe("a pot's creation draft", () => {
     const rises = asked(draft());
     const list = R.feedsOf("devnet").map(([, symbol]) => symbol);
     expect([rises.format, rises.answerCount, rises.orderDesc]).toEqual([R.Format.MultipleChoice, 3, false]);
+    // The picks (SOL, ETH, BTC) are named in the program's canonical order, ascending by feed id: BTC, SOL, ETH (Sprint 52's fix:
+    // the program refuses a list that is not ascending, tests/sdk/pot-formats-box.test.ts).
     expect(rises.subjects.map((s) => list[s.feedIndex!])).toEqual([
+      "Crypto.BTC/USD",
       "Crypto.SOL/USD",
       "Crypto.ETH/USD",
-      "Crypto.BTC/USD",
     ]);
     expect(asked(draft({ shape: "falls" })).orderDesc).toBe(true);
     const names = (n: number) =>

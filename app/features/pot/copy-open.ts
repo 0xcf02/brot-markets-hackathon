@@ -9,6 +9,8 @@
  */
 import type { BrotErrorName } from "@brot/sdk/read";
 
+import { GAPS_NEW, ledeMore } from "./copy-open-formats";
+
 /** A notice: one short line and its tip. */
 export type Said = readonly [line: string, tip: string];
 
@@ -16,6 +18,7 @@ export const POT_OPEN = {
   title: "Open a question with several answers",
   /** [PROP] The lede says only what the shapes offered let the opener ask: the ranges only when one of them is offered. */
   lede: (offered: readonly string[]) => {
+    if (offered.some((s) => s === "race" || s === "when" || s === "count" || s === "rank")) return ledeMore(offered);
     const choice = offered.some((s) => s === "rises" || s === "falls");
     const slot = offered.includes("slot");
     const ranges = offered.includes("ranges");
@@ -44,6 +47,7 @@ export const POT_OPEN = {
     bounds: "Enter two to seven bounds, each higher than the last.",
     price: "Reading the price. Try again in a moment.",
     pace: "Reading the network's pace. Try again in a moment.",
+    ...GAPS_NEW,
   },
 } as const;
 

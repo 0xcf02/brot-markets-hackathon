@@ -5,10 +5,11 @@
  *          demonstration's sentence. No "Join", no price, no figure of what an entry would receive, and nothing of a wallet: the
  *          route that feeds it names none. The model (./closed-model.ts) decides every word; this file only draws it. Shown only
  *          while the pot's format is on (./closed-load.ts, ./gate.ts).
- * Version: 0.1.0
- * Sprint:  51 (lane qw)
+ * Version: 0.2.0 (Sprint 52: the wallet's own win, the Victory Screen for a pot, ../victory/pot-win-box.tsx; 0.1.0)
+ * Sprint:  51 (lane qw); 52
  */
 import { Notice } from "@/components/ui/notice";
+import { PotWinBox } from "@/features/victory/pot-win-box";
 import { POT_COPY } from "./copy";
 import { closedPotModel, type ClosedAnswer } from "./closed-model";
 import type { ClosedData } from "./closed-load";
@@ -55,6 +56,7 @@ export function ClosedPotPage({ data }: { data: ClosedData }) {
         <p className="mt-2 text-sm text-muted">{page.standing}</p>
         {page.paidLine ? <p className="text-sm">{page.paidLine}</p> : null}
       </section>
+      <PotWinBox pot={data.answer} />
       <section className="panel text-sm text-muted" aria-label="About this pot">
         <p>{page.endsLine}</p>
         {page.measuredLine ? <p>{page.measuredLine}</p> : null}

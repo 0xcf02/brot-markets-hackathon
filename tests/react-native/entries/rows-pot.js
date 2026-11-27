@@ -127,19 +127,27 @@ function potRow(i) {
   return shown(settled);
 }
 
-/** `other_rows.rs` `guess_rows`: the pass over every join, then its verdict on the early money (summed saturating). */
+/** `other_rows.rs` `guess_rows`: the pass over every join, then its verdict on the joins' weighted total (summed saturating; Sprint 52, rule (a)). */
 function guessRow([measured, radius, list]) {
   const joins = list.split("|").map((j) => {
     const [guess, amount, turbo, weighted, weightedTurbo] = j.split(":").map(BigInt);
     return { guess, amount, turbo, weighted, weightedTurbo };
   });
-  const early = joins.reduce((a, j) => (a + j.amount > U64_MAX ? U64_MAX : a + j.amount), 0n);
+  const total = joins.reduce((a, j) => (a + j.weighted > U64_MAX ? U64_MAX : a + j.weighted), 0n);
   return shown(
     attempt(() => {
       const s = emptyGuessSums();
       for (const j of joins) addGuessJoin(s, j, BigInt(measured), BigInt(radius));
-      const v = radiusVerdict(s, early);
-      return [s.stakeWithin, s.stakeInside, s.turboWithin, s.weightedWithin, s.weightedTurboWithin, v].join(";");
+      const v = radiusVerdict(s, total);
+      return [
+        s.stakeWithin,
+        s.stakeInside,
+        s.weightedInside,
+        s.turboWithin,
+        s.weightedWithin,
+        s.weightedTurboWithin,
+        v,
+      ].join(";");
     }),
   );
 }

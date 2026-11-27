@@ -115,19 +115,27 @@ function potRow(i: string[]): string {
   return show(settled);
 }
 
-/** `other_rows.rs` `guess_rows`: the pass over every join, then its verdict on the early money (summed saturating). */
+/** `other_rows.rs` `guess_rows`: the pass over every join, then its verdict on the joins' weighted total (summed saturating; Sprint 52, rule (a)). */
 function guessRow([measured, radius, list]: string[]): string {
   const joins: R.GuessJoin[] = list!.split("|").map((j) => {
     const [guess, amount, turbo, weighted, weightedTurbo] = j.split(":").map(BigInt);
     return { guess: guess!, amount: amount!, turbo: turbo!, weighted: weighted!, weightedTurbo: weightedTurbo! };
   });
-  const early = joins.reduce((a, j) => (a + j.amount > R.U64_MAX ? R.U64_MAX : a + j.amount), 0n);
+  const total = joins.reduce((a, j) => (a + j.weighted > R.U64_MAX ? R.U64_MAX : a + j.weighted), 0n);
   return show(
     attempt(() => {
       const s = R.emptyGuessSums();
       for (const j of joins) R.addGuessJoin(s, j, BigInt(measured!), BigInt(radius!));
-      const v = R.radiusVerdict(s, early);
-      return [s.stakeWithin, s.stakeInside, s.turboWithin, s.weightedWithin, s.weightedTurboWithin, v].join(";");
+      const v = R.radiusVerdict(s, total);
+      return [
+        s.stakeWithin,
+        s.stakeInside,
+        s.weightedInside,
+        s.turboWithin,
+        s.weightedWithin,
+        s.weightedTurboWithin,
+        v,
+      ].join(";");
     }),
   );
 }

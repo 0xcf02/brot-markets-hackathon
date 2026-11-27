@@ -32,6 +32,8 @@ export type OpenPlan = {
   reading: boolean;
   exponent: boolean;
   pace: boolean;
+  /** Sprint 52: a "which gets there first" question reads each of its prices' exponents (when its targets are prices). */
+  exponents: boolean;
 };
 
 /** The steps at which the form can still be edited and "Review and sign" pressed: a refusal or a failure is a way back. */
@@ -48,7 +50,14 @@ export function openPlan(
   const offered = potShapesOffered(config, wallet);
   const own = offered.includes(shape) ? shape : (offered[0] ?? null);
   const reading = own !== null && isEditing(step);
-  return { offered, shape: own, reading, exponent: reading && own === "ranges", pace: reading && own === "slot" };
+  return {
+    offered,
+    shape: own,
+    reading,
+    exponent: reading && own === "ranges",
+    pace: reading && own === "slot",
+    exponents: reading && own === "race",
+  };
 }
 
 /** The question's end and when entries close, as the opener is told (section 3.4); `null` while the draft is not a question. */

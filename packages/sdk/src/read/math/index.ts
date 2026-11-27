@@ -32,9 +32,12 @@ export {
   addGuessJoin,
   emptyGuessSums,
   guessDistance,
+  guessEntryWeighted,
   guessPotSums,
   radiusVerdict,
+  rightGuessRadius,
   type GuessJoin,
+  type GuessStake,
   type GuessSums,
   type RadiusVerdict,
 } from "./pot-guess";
