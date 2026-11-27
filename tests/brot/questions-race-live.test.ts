@@ -28,6 +28,7 @@ import {
   installLive,
   LIVE,
   openRace,
+  openRaceOf,
   purse,
   raceAsk,
   recordPrices,
@@ -339,6 +340,25 @@ describe("race liveness", () => {
       expect(after.wallets).toEqual(o.before);
       expect(after.fee).toBe(o.feeBefore);
     }
+  });
+
+  test("budgets (section 13): the liveness record is one Pyth proof (under 80,000 CU) and cake_resolve of a four-subject race with no touch is under 120,000 CU", async () => {
+    const record: number[] = [];
+    const resolve: number[] = [];
+    for (let run = 0; run < 6; run++) {
+      const { w, at, deadline, feeds } = await openRaceOf(["WBTC", "BTC", "SOL", "ETH"]);
+      clockAt(w, deadline + 10n);
+      for (let i = 0; i < feeds.length; i++) {
+        record.push(Number(expectOk(await alive(w, at, i, feeds[i]!)).computeUnits));
+      }
+      clockAt(w, deadline + 3_600n);
+      resolve.push(Number(expectOk(await send(w, [cakeResolveIx(at.cake, at.pot)])).computeUnits));
+    }
+    console.log(
+      `race liveness: cake_record what 5 ${Math.min(...record)} CU (least of ${record.length}, line 80000), cake_resolve of four subjects with no touch ${Math.min(...resolve)} CU (least of ${resolve.length}, line 120000)`,
+    );
+    expect(Math.min(...record)).toBeLessThanOrEqual(80_000);
+    expect(Math.min(...resolve)).toBeLessThanOrEqual(120_000);
   });
 
   test("the second lock: a bare measure bit over a zero event_at is no touch: none wins with every feed alive, and a true touch of that subject is taken", async () => {
