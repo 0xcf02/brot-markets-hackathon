@@ -416,3 +416,29 @@ QUESTION-FORMATS-SPEC 1.0.5 sections 3.4 and 6.8 to 6.11. Nothing here acts on a
   whose touch is gone, or later, sets the frontier back to the minute before it and says `touch_vanished`.
 - **The curves are read at once** when the book's first time (`infoAt`) changed since the last run (`race-stamps.ts`), not at the next
   ten-minute poll: another wallet's stamp closes the book sooner, and a review window under ten minutes would not wait.
+
+## Sprint 52's fix round (lane qs)
+
+- **The guess claim** (`guess-radius.ts`, `cake-resolve.ts`): the radius is computed from the public joins by the SDK's one rule, read at `confirmed` (both
+  `getProgramAccounts`), held to the pot's own `join_count` and `entry_count` (a truncated, lagging or empty answer, or a join that does not decode, is a
+  failed read, never a claim, never cached), kept under the pot AND its `opens_at` and pruned each run. A failed read has its own counter: `claim_unread` after
+  three, the claim 0 only after an hour of failed reads (`claim_zero`), never the resolution's tries.
+- **What a hostile first claim costs, and the bound.** Anyone may resolve with a wrong radius; the program's recount takes no claim, so a pot then needs up
+  to `ceil(log2(points))` more passes of one zero-join tally per entry. The keeper lists a pass's entries once a run, sends the passes from the second on at
+  most 200 transactions a pot a UTC day (`guess-budget.ts`, `daily_bound`), and says `extra_pass` once a pot a day. The worst cases for 200 and for 20,000
+  entries are in `deploy/vps/runbooks/guess-pass.md`; the program-side fix is carried to Sprint 53 (the finding stays OPEN as a residual).
+- **The pace** (`pot-pace.ts`): a known pot no longer keeps the 15 s cadence for its life. It is hot only while a step is due or near (an open price pot: two
+  minutes before its record's moment; a race, F9, a pool, a curve or a counter: always, as before); an in-review pot waits for its review's end; a final or
+  settling pot holds the cadence while the last run of the pots sent something. A quiet pot's batch is read every 10 minutes. One guess pot waiting 7 days
+  for its deadline: 2,304 reads a day instead of 11,520 (a test walks the day).
+- **The race cap** (`race-cap.ts`): a burst of 429s is one pause (30 s, doubling per burst to 10 minutes); every race the cap or the pause holds back is
+  alerted `rate_limited` after five minutes; `KEEPER_RACE_REQUESTS_PER_MIN` below 5 is refused at start; the cold catch-up of a 30-day race is 43,200 requests,
+  12 hours at the default 60 a minute. The key's quota is still not measured.
+- **A race's liveness** (`race-live.ts`): a Pyth race with no touch needs, for every price subject, `cake_record` what 5 with the first update at or after the
+  deadline, inside the price grace; the keeper makes them with the price records' own pipeline and does not try `cake_resolve` before they are known. The SDK
+  has no builder for it yet (asked of lane qw): the instruction comes from the Codama client.
+- **The keeper's unit and Pyth's key**: the unit loads `/etc/brot-markets/v5/pyth-api-key` (the pusher's file); the install creates it EMPTY when absent
+  (systemd has no optional `LoadCredential=`), so the keeper starts without the key and the price records and the races' scan stay off with one alert. **With
+  the key in that file, installing this unit switches ON what the deployed keeper did not do before: kind 19's price records and the races' scan.**
+  A new key: restart the pusher AND the keeper. The launcher cuts the key in a bare file, a `Bearer` line and Pyth's curl example.
+- **The BD statement and the rebate** do not count pots (the founders have not ruled): the pots' volume is a separate informational list that feeds no band.
