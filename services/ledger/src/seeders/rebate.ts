@@ -11,8 +11,11 @@
  *          A USDC opening's seeder joins are held, never paid as lamports (RT-1, statements/usdc-held.ts).
  *          Since Sprint 48, a kind 19 house demonstration earns no rebate, as the counted volume counts none of it
  *          (statements/campaigns.ts's `houseDemo`) [FD 2026-11-24, Ronaldo: "1 opcao a, pode tirar"].
- * Version: 0.0.3 (Sprint 48: no house demonstration; 0.0.2, USDC held; 0.0.1, Sprint 32)
- * Sprint:  32 (BD commissions, Levain goals and Crumbs); 48 (lane qs)
+ *          Pots (Sprint 52, the fix round, decision 5): a pot earns no rebate until the founders rule on pots. The first build of this
+ *          pass paid a finalized pot's on-time seeder joins; it was taken out again (the program sets no seeder flag on a pot, so no
+ *          statement changes: the same rules, `seeder-rebate/1`, as before the sprint).
+ * Version: 0.0.5 (Sprint 52's fix round: pots earn none; 0.0.4, Sprint 52: pots; 0.0.3, Sprint 48: no house demonstration; 0.0.2, USDC held; 0.0.1, Sprint 32)
+ * Sprint:  32 (BD commissions, Levain goals and Crumbs); 48 (lane qs); 52
  */
 import { partOf, type Rate } from "../bd/rules";
 import type { EarnedFile } from "../payouts/earned";

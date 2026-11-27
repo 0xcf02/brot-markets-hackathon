@@ -11,7 +11,7 @@ import type { Address, KeyPairSigner } from "@solana/kit";
 import * as P from "./program";
 import { cakeRecordIx, cakeResolveIx, minuteOf, proofsAt } from "./questions-cake-flow";
 import { FEEDS, feedBytes } from "./questions-cake-kit";
-import { readCake } from "./questions-cake-read";
+import { cakeLive, readCake } from "./questions-cake-read";
 import { potConfirmIx } from "./questions-pot-flow";
 import {
   ask,
@@ -113,8 +113,51 @@ export const book = (w: World, at: PotAt) => {
   return { closes: c.book_closes_at as bigint, hold: c.book_hold_secs as number, info: c.info_at as bigint, cake: c };
 };
 
-/** The clock at the book's close, and `cake_resolve`. */
+/** The race's price subjects as its Cake holds them, by feed (empty for a race on curves). */
+export function feedsOf(w: World, at: PotAt): Feed[] {
+  const cake = readCake(w, at.cake);
+  const names = Object.keys(FEEDS) as Feed[];
+  const out: Feed[] = [];
+  for (let i = 0; i < Number(cake.subject_count); i++) {
+    const id = Buffer.from(cake.subjects[i].feed_id as Uint8Array).toString("hex");
+    const name = names.find((n) => FEEDS[n].id === id);
+    if (name) out.push(name);
+  }
+  return out;
+}
+
+/**
+ * `cake_record` `what` 5 (Sprint 52, part B): a race's liveness of subject `i`, the first update at or after the DEADLINE as K8's proof,
+ * published `gap` seconds after it (2 s by default), at `price` in `exponent`. `mask` names another subject set than `1 << i`.
+ */
+export async function alive(
+  w: World,
+  at: PotAt,
+  i: number,
+  feed: Feed,
+  o: { gap?: bigint; price?: bigint; exponent?: number; mask?: number; at?: bigint } = {},
+) {
+  const deadline = readPot(w, at.pot).deadline_at as bigint;
+  const [proof] = await proofsAt(w, deadline, [[FIXTURE[feed], o.price ?? LIVE[feed]]], o.gap ?? 2n, o.exponent);
+  return send(w, [cakeRecordIx(at.cake, at.pot, 5, o.mask ?? 1 << i, [proof!], o.at ?? 0n)]);
+}
+
+/** Every price subject of the race not yet recorded proven alive at its deadline (the clock moves to 10 s past it when it is still before it). */
+export async function aliveAll(w: World, at: PotAt) {
+  const deadline = readPot(w, at.pot).deadline_at as bigint;
+  if (w.client.svm.getClock().unixTimestamp < deadline) clockAt(w, deadline + 10n);
+  const feeds = feedsOf(w, at);
+  const made = cakeLive(w, at.cake).made;
+  for (let i = 0; i < feeds.length; i++) if (!(made & (1 << i))) expectOk(await alive(w, at, i, feeds[i]!));
+}
+
+/**
+ * The clock at the book's close, and `cake_resolve`. A race with no touch on Pyth prices pays "none" only with every subject proven alive
+ * at the deadline (Sprint 52): the liveness records are made first.
+ */
 export async function resolveAtClose(w: World, at: PotAt) {
+  const held = book(w, at);
+  if (held.info === 0n && held.cake.format === PotFormat.Race) await aliveAll(w, at);
   clockAt(w, book(w, at).closes);
   return send(w, [cakeResolveIx(at.cake, at.pot)]);
 }

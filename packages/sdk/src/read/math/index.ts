@@ -32,13 +32,17 @@ export {
   addGuessJoin,
   emptyGuessSums,
   guessDistance,
+  guessEntryWeighted,
   guessPotSums,
   radiusVerdict,
+  rightGuessRadius,
   type GuessJoin,
+  type GuessStake,
   type GuessSums,
   type RadiusVerdict,
 } from "./pot-guess";
 export { potEstimateBps, type JoinedAnswer } from "./pot-estimate";
+export { guessEstimateBps } from "./pot-guess-estimate";
 export { booksOf } from "./pot-books";
 export { potSitsOnOneAnswer, potStanding, potStandingRow, type PotStandingRow } from "./pot-pays";
 export {

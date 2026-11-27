@@ -4,8 +4,9 @@
  *          `answer_count` is 0, and a pot past the backstop can always be refunded, I27), and `PayoutReserved` is
  *          idempotent (item 14: see questions-pot-review-rt.test.ts's G2, where a second settlement of the reserved share
  *          leaves the Pot's bytes as they were). Needs the SBF build. Filter: `bun test tests/ -t "addenda"`.
- * Version: 0.1.0
- * Sprint:  50 (the fix round, addenda 14 and 15)
+ * Version: 0.1.1 (Sprint 52 fix round: a guess pot is the pot with no answers to read; the radius case counts from `final_at`,
+ *          and the next describe closes a real entry to the unit)
+ * Sprint:  50 (the fix round, addenda 14 and 15); 52
  */
 import { describe, expect, test } from "bun:test";
 
@@ -30,8 +31,8 @@ const FROM = [60_000n * E8, 100n * E8, 3_000n * E8];
 const TO = [(FROM[0]! * 98n) / 100n, (FROM[1]! * 110n) / 100n, (FROM[2]! * 98n) / 100n];
 const BACKSTOP = 2_592_000n;
 
-describe("addenda: the backstop before InstructionNotBuilt (item 15)", () => {
-  test("a pot with no answers to read is refused by the normal finalize and refunded past the backstop", async () => {
+describe("addenda: the radius backstop of a pot with no answers to read (item 15)", () => {
+  test("a pot with entries and no confirmed radius is refused by the normal finalize and refunded at the one backstop, 30 days after it is final", async () => {
     const w = await potWorld();
     const at = await openPot(w, ask(w));
     expectOk(at.sent);
@@ -40,26 +41,22 @@ describe("addenda: the backstop before InstructionNotBuilt (item 15)", () => {
     expectOk((await recordAll(w, at, 1, TO)).sent);
     expectOk(await send(w, [cakeResolveIx(at.cake, at.pot)]));
     expectOk(await send(w, [await potConfirmIx(w.team, at.pot)]));
-    // The state a guess pot (Sprint 52) is in: no answer to read.
-    patchAccount(w, at.pot, POT, { answer_count: 0 });
-    expectError(await send(w, [await potFinalizeIx(at)]), "InstructionNotBuilt");
+    // The state a guess pot (Sprint 52) is in with entries whose radius is not confirmed: no snapshot until the backstop.
+    patchAccount(w, at.pot, POT, { answer_count: 0, entry_count: 1 });
+    expectError(await send(w, [await potFinalizeIx(at)]), "RadiusUnconfirmed");
     const finalAt = readPot(w, at.pot).final_at as bigint;
     setTime(w.client, finalAt + BACKSTOP - 1n);
-    expectError(await send(w, [await potFinalizeIx(at)]), "InstructionNotBuilt");
+    expectError(await send(w, [await potFinalizeIx(at)]), "RadiusUnconfirmed");
     setTime(w.client, finalAt + BACKSTOP);
     expectOk(await send(w, [await potFinalizeIx(at)]));
     const pot = readPot(w, at.pot);
     expect([pot.status, pot.settle_mode, pot.backstop, pot.void_reason]).toEqual([
-      P.Status.Settled,
+      P.Status.Settling,
       3,
       1,
       P.VoidReason.MissedWindow,
     ]);
-    // Refunded to the unit: the opening fee returns to its payer (a house failure), nothing is kept, the pot closes.
-    expectOk(await send(w, [await collectFeeIx(w, at)]));
-    expectOk(await send(w, [await prizeIx(w, at, pot.creator)]));
-    expectOk(await send(w, [await potCloseIx(w, at, pot.creator)]));
-    expect(gone(w, at.pot)).toBe(true);
+    // (The pot names an entry that does not exist, so it stays Settling: the next test refunds a real one to the unit.)
   });
 });
 

@@ -7,8 +7,8 @@
  *          absolute value of each, the sign, the counts and the UTC hours the samples cover, and whether the largest absolute lag
  *          is under `CLOCK_MARGIN` (60 s).
  * Usage:   bun services/keeper/scripts/clock-skew-stats.ts <samples.jsonl>
- * Version: 0.1.0
- * Sprint:  51 (lane qs)
+ * Version: 0.2.0 (Sprint 52: the distinct UTC days and whether three days with 12 hours each are complete)
+ * Sprint:  51 (lane qs), 52
  */
 import { readFileSync } from "node:fs";
 
@@ -43,10 +43,14 @@ for (const l of ok)
   for (const [feed, f] of Object.entries(l.feeds!))
     if (f.publishTime && typeof f.postedBlockTime === "number") updates.set(`${feed}:${f.publishTime}`, f.postedBlockTime - f.publishTime);
 const hours = new Set(ok.map((l) => new Date(l.wallMs).toISOString().slice(0, 13)));
+const days = new Set([...hours].map((h) => h.slice(0, 10)));
 const lag = stats([...updates.values()]);
 const out = {
   samples: { cycles: ok.length, accountReads: ok.reduce((n, l) => n + Object.keys(l.feeds!).length, 0), failedCycles: lines.length - ok.length },
   hours: { count: hours.size, list: [...hours].sort() },
+  // Sprint 52: the race's bit needs at least three separate UTC days of samples, each with 12 or more distinct hours
+  days: { count: days.size, list: [...days].sort(), hoursPerDay: Object.fromEntries([...days].sort().map((d) => [d, [...hours].filter((h) => h.startsWith(d)).length])) },
+  threeDaysComplete: [...days].filter((d) => [...hours].filter((h) => h.startsWith(d)).length >= 12).length >= 3,
   from: ok[0] ? new Date(ok[0].wallMs).toISOString() : null,
   to: ok.length ? new Date(ok[ok.length - 1]!.wallMs).toISOString() : null,
   // block time of the posting slot minus Pyth's publish time, per distinct update: the posting delay plus the skew

@@ -9,6 +9,8 @@
  */
 import type { BrotErrorName } from "@brot/sdk/read";
 
+import { GAPS_NEW, ledeMore } from "./copy-open-formats";
+
 /** A notice: one short line and its tip. */
 export type Said = readonly [line: string, tip: string];
 
@@ -16,6 +18,7 @@ export const POT_OPEN = {
   title: "Open a question with several answers",
   /** [PROP] The lede says only what the shapes offered let the opener ask: the ranges only when one of them is offered. */
   lede: (offered: readonly string[]) => {
+    if (offered.some((s) => s === "race" || s === "when" || s === "count" || s === "rank")) return ledeMore(offered);
     const choice = offered.some((s) => s === "rises" || s === "falls");
     const slot = offered.includes("slot");
     const ranges = offered.includes("ranges");
@@ -44,6 +47,7 @@ export const POT_OPEN = {
     bounds: "Enter two to seven bounds, each higher than the last.",
     price: "Reading the price. Try again in a moment.",
     pace: "Reading the network's pace. Try again in a moment.",
+    ...GAPS_NEW,
   },
 } as const;
 
@@ -86,6 +90,9 @@ export const POT_REFUSALS: Partial<Record<BrotErrorName, Said>> = {
   PotLocked: ["Entries are closed.", "This question locked when its measure became known."],
   PotNotOpen: ["This pot is not taking entries.", "It may be closed or decided already."],
   AnswerOutOfRange: ["This pot has no such answer.", "Pick one of the answers listed."],
+  // Sprint 52 [PROP]: the typed guess's two refusals a join meets (the page says the grid before it is asked).
+  GuessOffGrid: ["That guess is not on the grid.", "Pick a value from the grid's range, in its steps."],
+  GuessAlreadySet: ["You already have a guess here.", "You can add money to it, not change it."],
   BelowCampaignMinEntry: ["That is below the smallest entry.", "Enter a little more."],
   ReturnBelowMinimum: ["The pot moved while this was prepared.", "Review again: the amount you would receive changed."],
   JoinWhilePaused: ["New entries are paused.", "Entries come back when the pause ends."],

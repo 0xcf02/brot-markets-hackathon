@@ -135,10 +135,11 @@ export function checkWhenBirth(ask: PotAsk, chain: ChainTime, pace: EpochPace | 
 }
 
 /**
- * `opening_clock::stamp_bounds`: F9 on a DBC stamp at birth: the first boundary lies after the opening, so that answer 0 can
- * happen (`AnswerImpossibleAtBirth`); the stamp's own time is read at a record.
+ * `opening_clock::stamp_bounds`: F9 on a DBC stamp at birth: the first boundary lies after the opening's own Clock time (`time`, the
+ * chain's, which is `Cake.created_at`; not the floored `opens_at`, up to 59 s earlier: Sprint 52, lane qp's differential L2), so that
+ * answer 0 can happen (`AnswerImpossibleAtBirth`); the stamp's own time is read at a record.
  */
-export function checkStampBounds(ask: PotAsk, opensAt: bigint): void {
+export function checkStampBounds(ask: PotAsk, time: bigint): void {
   const first = (ask.values ?? [])[0] ?? 0n;
-  if (!(first > opensAt)) refuse("AnswerImpossibleAtBirth");
+  if (!(first > time)) refuse("AnswerImpossibleAtBirth");
 }

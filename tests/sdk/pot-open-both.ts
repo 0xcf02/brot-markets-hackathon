@@ -80,6 +80,10 @@ export type Over = {
   liveAt?: Address | null;
   /** A race on absolute targets: the accounts passed in place of each subject's own sponsored account (Sprint 51). */
   raceAt?: Address[];
+  /** A house demonstration on DBC curves (Sprint 52): its curves in subject order, its operators, and the kit's own ask for it. */
+  curves?: Address[];
+  operators?: Address[];
+  kit?: KitAsk;
 };
 
 /** The SDK's verdict on an opening of `a`, then the program's, from the same world. */
@@ -105,6 +109,9 @@ export async function both(w: UsdcWorld, a: R.PotAsk, path: Path = "paid", o: Ov
   // A race on absolute targets passes one sponsored price account a subject (read as they stand, a missing one as none).
   const raceAt = o.raceAt ?? (await raceAccountsOf(a));
   const lives = raceAt.map((at) => raw(w, at) ?? { address: at, owner: R.SYSTEM_PROGRAM_ID, data: new Uint8Array(0) });
+  const curves = o.curves?.map(
+    (at) => raw(w, at) ?? { address: at, owner: R.SYSTEM_PROGRAM_ID, data: new Uint8Array(0) },
+  );
   const sysvar = raw(w, R.CLOCK_SYSVAR_ID);
   const schedule = raw(w, R.EPOCH_SCHEDULE_SYSVAR_ID);
   const pace =
@@ -117,6 +124,8 @@ export async function both(w: UsdcWorld, a: R.PotAsk, path: Path = "paid", o: Ov
   const sdk = await R.validatePotOpen({
     live,
     lives,
+    curves,
+    operators: o.operators,
     pace,
     signer,
     path,
@@ -137,7 +146,8 @@ export async function both(w: UsdcWorld, a: R.PotAsk, path: Path = "paid", o: Ov
       question: shape(raw(w, await R.questionAddress(key))),
     },
   });
-  const sent = (await openPot(w, toKit(a, currency === 1), path, { ...o, extra: liveAt ? [liveAt] : raceAt })).sent;
+  const extra = o.curves ?? (liveAt ? [liveAt] : raceAt);
+  const sent = (await openPot(w, o.kit ?? toKit(a, currency === 1), path, { ...o, extra })).sent;
   const program = sent.ok ? "accepted" : (R.errorName(sent.code ?? -1) ?? `code ${sent.code}`);
   return { sdk: sdk.ok ? "accepted" : sdk.refusal.errorName, program };
 }

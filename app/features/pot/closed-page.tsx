@@ -5,10 +5,11 @@
  *          demonstration's sentence. No "Join", no price, no figure of what an entry would receive, and nothing of a wallet: the
  *          route that feeds it names none. The model (./closed-model.ts) decides every word; this file only draws it. Shown only
  *          while the pot's format is on (./closed-load.ts, ./gate.ts).
- * Version: 0.1.0
- * Sprint:  51 (lane qw)
+ * Version: 0.2.0 (Sprint 52: the wallet's own win, the Victory Screen for a pot, ../victory/pot-win-box.tsx; 0.1.0)
+ * Sprint:  51 (lane qw); 52
  */
 import { Notice } from "@/components/ui/notice";
+import { PotWinBox } from "@/features/victory/pot-win-box";
 import { POT_COPY } from "./copy";
 import { closedPotModel, type ClosedAnswer } from "./closed-model";
 import type { ClosedData } from "./closed-load";
@@ -46,15 +47,28 @@ export function ClosedPotPage({ data }: { data: ClosedData }) {
         <p className="text-sm text-muted">{page.stateLine}</p>
         {page.demo ? <Notice tone="warn">{page.demo}</Notice> : null}
       </header>
-      <section className="panel" aria-label="Answers">
-        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {page.answers.map((card) => (
-            <Answer key={card.index} card={card} tied={page.tied} />
-          ))}
-        </ul>
+      <section className="panel" aria-label={page.guess ? "Guesses" : "Answers"}>
+        {page.guess ? (
+          <div className="grid gap-1" data-testid="closed-guess">
+            {page.guess.measuredLine ? <p className="text-sm font-semibold">{page.guess.measuredLine}</p> : null}
+            {page.guess.radiusLine ? (
+              <p className="text-sm">
+                {page.guess.radiusLine[0]} <span className="text-muted">{page.guess.radiusLine[1]}</span>
+              </p>
+            ) : null}
+            {page.guess.winnersLine ? <p className="text-sm">{page.guess.winnersLine}</p> : null}
+          </div>
+        ) : (
+          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {page.answers.map((card) => (
+              <Answer key={card.index} card={card} tied={page.tied} />
+            ))}
+          </ul>
+        )}
         <p className="mt-2 text-sm text-muted">{page.standing}</p>
         {page.paidLine ? <p className="text-sm">{page.paidLine}</p> : null}
       </section>
+      <PotWinBox pot={data.answer} />
       <section className="panel text-sm text-muted" aria-label="About this pot">
         <p>{page.endsLine}</p>
         {page.measuredLine ? <p>{page.measuredLine}</p> : null}

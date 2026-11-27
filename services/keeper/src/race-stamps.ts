@@ -9,8 +9,9 @@
  *          refused by the book and never sent). A failed try is retried within the minute scale until the book's close (never
  *          backed off past it) and alerted like a touch (race-alerts.ts, `what` = "stamp"): at three tries, with ten minutes
  *          left, at every closing mark; a stamp the book refused because it closed is alerted at once.
- * Version: 0.2.0 (the delta round: an unreadable curve is stuck, logged and alerted; 0.1.0)
- * Sprint:  51 (lane qs: the fix round, the delta round)
+ *          Sprint 52 (D8): a change of the book's first time (another wallet's stamp) reads the curves at once, not at the next poll.
+ * Version: 0.3.0 (Sprint 52: the poll after a changed book; 0.2.0, the delta round: an unreadable curve is stuck, logged and alerted; 0.1.0)
+ * Sprint:  51 (lane qs: the fix round, the delta round); 52
  */
 import { curveGraduated, fetchRawMany, readCurvePool } from "@brot/sdk/read";
 import type { Address } from "@solana/kit";
@@ -41,6 +42,12 @@ export async function raceStamps(t: CakeTask): Promise<number> {
   const todo = unstamped(t);
   if (todo.length === 0 || !bookOpen(cake, now)) return 0;
   let landed = 0;
+  // D8 (Sprint 52): another hand's stamp moved the book's first time (and so its close): the curves are read at once, not at the
+  // next poll, which a review window under ten minutes would not wait for. At most once per change, and a change is a first stamp.
+  if (cake.infoAt !== scan.infoSeen) {
+    if (cake.infoAt !== 0n) scan.probeAt = 0n;
+    scan.infoSeen = cake.infoAt;
+  }
   try {
     if (now >= scan.probeAt) {
       const held = await fetchRawMany(

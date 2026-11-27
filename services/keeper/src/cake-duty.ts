@@ -19,9 +19,11 @@ import { CakeState, QUESTION_CONSTANTS, Status, decodeCake, type Cake } from "@b
 import type { AlertKind, Alerter } from "./alert";
 import { clockTasks } from "./cake-clock-duty";
 import { stampTasks } from "./cake-stamp-duty";
+import { watchSkew } from "./clock-skew";
 import { closedRace, racePass, watchRaces } from "./race-pass";
 import { bookOpen, isRace } from "./race-rules";
 import { resolve } from "./cake-resolve";
+import { liveMissing } from "./race-live";
 import type { CakeMemory } from "./cake-memory";
 import { gather, recordMoments, type Moment } from "./cake-moments";
 import { poolTasks } from "./cake-pool-duty";
@@ -139,6 +141,7 @@ export async function cakeDuties(
   const cakes = openCakes(view, deps.log);
   const [open, raceTasks] = [new Set<string>(cakes.map((c) => c.cakeAt)), races ?? []];
   watchRaces(deps, cakes, now, alert, landing.dryRun); // the races' marks, every cycle, before and apart from the scan pass (red team D2)
+  watchSkew(deps.memory, cakes, view, alert); // Sprint 52: no race with its book open, no check and no read
   for (const { campaign, cake, cakeAt, pot, reviewSecs } of cakes) {
     if (cake.state !== CakeState.Open) continue; // the cycle's prefilter resolves the campaign itself
     if (!inBudget()) break;
@@ -154,11 +157,11 @@ export async function cakeDuties(
         alert("cake_backstop_near", cakeAt, { campaign, backstopAt: Number(limit) });
       if (deps.backstopOnly ? now > limit : cakeDecidable(cake, now, epoch, pot, view.chain.slot)) {
         if (race) closedRace(task); // a book closed on an unread span is alerted before the resolution (red team H3)
-        await resolve(deps, landing, { campaign, cakeAt, pot }, { nowMs, report, alert });
+        await resolve(deps, landing, { campaign, cakeAt, pot, cake }, { nowMs, report, alert });
         continue;
       }
       if (deps.backstopOnly) continue;
-      task.missing = missingRecords(cake, now, epoch, pot);
+      task.missing = [...missingRecords(cake, now, epoch, pot), ...liveMissing(cake, now, pot)]; // a race's liveness too (race-live.ts)
       const missing = task.missing;
       warnPools(task);
       const due = missing.filter((m) => isPriceSource(m.source) && m.window === "due" && now >= m.at! + SETTLE_SECS);

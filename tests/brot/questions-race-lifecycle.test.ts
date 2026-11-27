@@ -4,7 +4,7 @@
  *          its review window with no team act and before the deadline (`pot_finalize` refused one second before the window
  *          ends, taken at its end); question 86, the percent race, from its baselines (no join and no touch before them) through
  *          a touch, the book, the review and the settlement, the pot closed to the unit; and a baseline at or below zero, which
- *          voids it as an outside cause as F10 and F11 do. Needs the SBF build. Filter: `bun test tests/ -t "race lifecycle"`.
+ *          voids it as a technical failure (`StaleFeed`, Sprint 52; F10 and F11 keep the outside cause until Ronaldo decides). Needs the SBF build. Filter: `bun test tests/ -t "race lifecycle"`.
  * Version: 0.1.0
  * Sprint:  51 (fix round)
  */
@@ -77,7 +77,7 @@ describe("race lifecycle", () => {
     });
   }
 
-  test("a baseline at or below zero voids the percent race as an outside cause, as F10 and F11 do; no touch is taken against it", async () => {
+  test("a baseline at or below zero voids the percent race as a technical failure (StaleFeed, everything back); no touch is taken against it", async () => {
     const r = await openRace({ percent: true });
     const { w, at, opens } = r;
     clockAt(w, opens + 10n);
@@ -88,6 +88,6 @@ describe("race lifecycle", () => {
     expectError(await touch(w, at, 1, "SOL", opens + 600n, 132n * E8), "TouchNotReached");
     expectOk(await resolveAtClose(w, at));
     const cake = readCake(w, at.cake);
-    expect([cake.state, cake.void_reason]).toEqual([2, P.VoidReason.UnreadableAccount]);
+    expect([cake.state, cake.void_reason]).toEqual([2, P.VoidReason.StaleFeed]);
   });
 });

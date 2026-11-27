@@ -168,9 +168,10 @@ describe("pot prizes", () => {
       patchAccount(w, mine.entry, POT_ENTRY, { pot: stored.pot, baker: stored.baker, answer: stored.answer });
     }
     expectOk(await joinPot(w, baker, o, 1, P.SOL));
-    // A guess pot (answer_count 0) cannot open yet, so a pot rewritten to one: its join is Sprint 52's.
+    // A pot rewritten to a guess pot (answer_count 0) whose Cake holds no grid: answer 0 is the only answer, and the guess 0 is off the
+    // grid of a Cake that names none (Sprint 52).
     patchAccount(w, o.pot, POT, { answer_count: 0 });
-    expectError(await joinPot(w, await fundedWallet(w), o, 0, P.SOL), "InstructionNotBuilt");
+    expectError(await joinPot(w, await fundedWallet(w), o, 0, P.SOL), "GuessOffGrid");
     expectError(await joinPot(w, await fundedWallet(w), o, 1, P.SOL), "AnswerOutOfRange");
   });
 });

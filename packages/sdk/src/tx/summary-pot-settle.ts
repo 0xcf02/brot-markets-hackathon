@@ -17,8 +17,11 @@ import { AccountRole, getAddressEncoder, type Address } from "@solana/kit";
 
 import type { Pot } from "../idl/generated/accounts";
 import { BrotMarketsInstruction as B } from "../idl/generated/programs";
+import { Status } from "../idl/generated/types";
 import { Currency, SEEDS, SPL_TOKEN_PROGRAM_ID, SYSTEM_PROGRAM_ID } from "../read/constants";
 import { ATA_PROGRAM_ID } from "../read/constants-v1";
+import { SEEDS_QUESTIONS } from "../read/constants-questions";
+import { QUESTION_CONSTANTS } from "../read/questions-constants";
 import { TAIL } from "./summary-pot-settle-words";
 import { findPdaSync, tailShapeProblem } from "./summary-vault";
 
@@ -31,6 +34,7 @@ type PotCtx = { pots?: ReadonlyMap<string, Pot> };
 
 export const POT_SETTLE: readonly B[] = [
   B.PotTally,
+  B.PotGuessRecount,
   B.PotFinalize,
   B.PotSettleEntry,
   B.PotCollectFee,
@@ -97,8 +101,48 @@ function joinsProblem(entry: string, joins: readonly Meta[], ctx: PotCtx, pot: s
   return off < 0 ? null : `the tally's join account ${off + 1} is not the entry's join record ${start + off}`;
 }
 
+/** The Cake's seat of a pot (`["pot_cake", pot]`) and a guess pot's entry (`["pot_entry", pot, baker, 0]`), derived here. */
+const cakeSeat = (pot: string) => findPdaSync([utf8(SEEDS_QUESTIONS.potCake), key(pot)]);
+const entrySeat = (pot: string, baker: string) =>
+  findPdaSync([utf8(SEEDS_QUESTIONS.potEntry), key(pot), key(baker), Uint8Array.of(0)]);
+
+/**
+ * Sprint 52 (fix round): a recount starts the next radius pass of a guess pot whose last pass is complete and failed, in review or
+ * in contest (`guess_settle::failed_in_review`, `pot_guess_recount.rs`): trusted only on a pot the screen read as one at that
+ * state, with the pot's own Cake (derived), and no other account.
+ */
+function recountProblem(a: Slots, extra: readonly Meta[], ctx: PotCtx): string | null {
+  if (extra.length > 0) return TAKES;
+  const read = ctx.pots?.get(a.pot.address);
+  if (read === undefined || read.answerCount !== 0 || read.guessState !== QUESTION_CONSTANTS.GUESS_STATE_FAILED)
+    return "a recount is trusted only on a typed guess's pot the screen read with its last radius pass failed";
+  if (read.status !== Status.InReview && read.status !== Status.Contested)
+    return "a recount is trusted only on a typed guess's pot still in review or in contest";
+  const cake = cakeSeat(a.pot.address);
+  return a.cake.address === cake ? null : `a recount's Cake is not the pot's own (${cake ?? "none derivable"})`;
+}
+
+/**
+ * Sprint 52 (fix round): a tally with no join account counts an entry already tallied in the running radius pass of a typed guess
+ * (`guess_settle::counts_once`: the state is RUNNING and the entry's pass is behind the pot's). Trusted only on a pot the screen
+ * read as a guess pot in that state, with the pot's own Cake and the entry of that baker on answer 0, both derived.
+ */
+function joinlessTallyProblem(a: Slots, ctx: PotCtx): string | null {
+  const read = ctx.pots?.get(a.pot.address);
+  if (read === undefined || read.answerCount !== 0 || read.guessState !== QUESTION_CONSTANTS.GUESS_STATE_RUNNING)
+    return "a tally with no join account is a typed guess's recount pass: it is trusted only on a pot the screen read as one, with a radius pass running";
+  const cake = cakeSeat(a.pot.address);
+  if (a.cake.address !== cake) return `the tally's Cake is not the pot's own (${cake ?? "none derivable"})`;
+  const entry = entrySeat(a.pot.address, a.baker.address);
+  return a.potEntry.address === entry
+    ? null
+    : `the tally's entry is not ${a.baker.address}'s guess entry in this pot (${entry ?? "none derivable"})`;
+}
+
 /** Why the accounts after a settlement instruction's own are not what it takes; `null` when they are. */
 export function settleExtras(type: B, a: Slots, extra: readonly Meta[], ctx: PotCtx): string | null {
+  if (type === B.PotGuessRecount) return recountProblem(a, extra, ctx);
+  if (type === B.PotTally && extra.length === 0) return joinlessTallyProblem(a, ctx);
   if (type === B.PotTally)
     return extra.length >= 1 &&
       extra.length <= POT_TALLY_JOINS_MAX &&

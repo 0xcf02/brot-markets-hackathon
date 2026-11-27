@@ -27,6 +27,12 @@ function Card({ card, children }: { card: PotListCard; children?: React.ReactNod
       <p className="text-xs uppercase tracking-wide text-muted">
         {card.kind} · {card.stateWord}
       </p>
+      {card.question ? (
+        <p className="mt-1 text-sm" data-testid="guess-card">
+          {card.question}
+          {card.guessLine ? <span className="block text-muted">{card.guessLine}</span> : null}
+        </p>
+      ) : null}
       <ul className="mt-1 grid gap-0.5 text-sm">
         {card.answers.map((a) => (
           <li key={a.name} className="flex justify-between gap-3">

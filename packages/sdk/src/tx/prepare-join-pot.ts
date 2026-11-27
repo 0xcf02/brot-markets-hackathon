@@ -33,6 +33,7 @@ import { buildPotJoin } from "./builders/pot-join";
 import { messageFor } from "./message";
 import { PotPreparationError } from "./prepare-pot-error";
 import { CAKE_LANDING_MARGIN_SECS } from "./cake-landing";
+import { guessOfMessage } from "./guess-of-message";
 import { MAX_SLIPPAGE_BPS, type PreparedJoin } from "./prepare";
 import { usdcFunds, type FundsShort } from "./prepare-open-v1";
 import { simulate, type ReadyMessage, type Simulation } from "./simulate";
@@ -53,6 +54,8 @@ export type PreparedPotJoin =
        * a review says "BTC", not only "answer 0 (counted from 0)". */
       answer: number;
       answerName: string | null;
+      /** A typed guess pot's guess, read back from the compiled message the wallet signs (`null` on any other pot): a review says this, never the typed text. */
+      guess: bigint | null;
       minReturnBps: number;
       message: ReadyMessage;
       transaction: Transaction;
@@ -79,6 +82,8 @@ export async function preparePotJoin(a: {
   slippageBps?: number;
   /** On a retry: the `expectedEntryTotal` saved from the first attempt. */
   expectedEntryTotal?: bigint;
+  /** A guess pot's guess (F7; the grid's point, in the feed's units); the join's answer is then 0. Any other pot takes none. */
+  guess?: bigint;
   /** Add the Turbo; its exact surcharge at the pot's copied rate is signed as `max_turbo_lamports`. */
   turbo?: boolean;
   /** A-8: the program deploy this client was built for; checked first when given. */
@@ -120,6 +125,7 @@ export async function preparePotJoin(a: {
     baker: a.baker.address,
     answer: a.answer,
     amount: a.amount,
+    guess: a.guess,
   };
   // The floor is signed for the join as it may land a margin later (the opening's 60 s, I2): the weight only falls.
   const weighAt = chain.unixTimestamp + CAKE_LANDING_MARGIN_SECS;
@@ -136,6 +142,7 @@ export async function preparePotJoin(a: {
     baker: a.baker,
     pot: a.pot,
     answer: a.answer,
+    guess: a.guess,
     amount: a.amount,
     minReturnBps,
     expectedEntryTotal: check.expectedEntryTotal,
@@ -172,6 +179,7 @@ export async function preparePotJoin(a: {
     expectedEntryTotal: check.expectedEntryTotal,
     answer: a.answer,
     answerName: potAnswerNames(input.cake)?.[a.answer] ?? null,
+    guess: pot.answerCount === 0 ? guessOfMessage(transaction.messageBytes) : null,
     minReturnBps,
     message,
     transaction,

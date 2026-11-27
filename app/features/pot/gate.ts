@@ -16,7 +16,7 @@ import { Format, storedFormats, SubjectSource, type GlobalConfig } from "@brot/s
 
 import { SITE_CLUSTER } from "@/lib/config";
 
-/** The pot formats this build offers a page for (F4 and F5, and Sprint 51's race, when, how many and ranking; the rest come later). */
+/** The pot formats this build offers a page for (F4 and F5, Sprint 51's race, when, how many and ranking, and Sprint 52's typed guess). */
 export const POT_FORMATS: readonly Format[] = [
   Format.MultipleChoice,
   Format.Ranges,
@@ -24,6 +24,8 @@ export const POT_FORMATS: readonly Format[] = [
   Format.When,
   Format.HowMany,
   Format.Ranking,
+  // Sprint 52: the typed guess (F7), hidden while its bit is off like the others.
+  Format.Guess,
 ];
 
 type Cluster = typeof SITE_CLUSTER;
@@ -70,12 +72,17 @@ export function potVisible(
 }
 
 /** The shapes of the creation box, each with the format and the source it needs. */
-export type PotShape = "rises" | "falls" | "ranges" | "slot";
+export type PotShape = "rises" | "falls" | "ranges" | "slot" | "race" | "when" | "count" | "rank";
 const NEEDS: Record<PotShape, { format: Format; source: SubjectSource }> = {
   rises: { format: Format.MultipleChoice, source: SubjectSource.PythPrice },
   falls: { format: Format.MultipleChoice, source: SubjectSource.PythPrice },
   ranges: { format: Format.Ranges, source: SubjectSource.PythPrice },
   slot: { format: Format.Ranges, source: SubjectSource.Clock },
+  // Sprint 52 (carried from 51): the four formats' boxes, each by its own bit and its own public source (hidden while off).
+  race: { format: Format.Race, source: SubjectSource.PythPrice },
+  when: { format: Format.When, source: SubjectSource.Clock },
+  count: { format: Format.HowMany, source: SubjectSource.PythPrice },
+  rank: { format: Format.Ranking, source: SubjectSource.PythPrice },
 };
 
 /**

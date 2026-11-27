@@ -91,8 +91,11 @@ export function checkRaceJoin(
   if (!isPriceRace(cake)) return;
   const subjects = usedSubjects(cake);
   if (subjects[0]!.field === 1)
-    for (let i = 0; i < subjects.length; i++)
+    // One loop, as `join_race.rs`: subject 0's baseline at or below zero is refused before subject 1's missing one (Sprint 52).
+    for (let i = 0; i < subjects.length; i++) {
       if (!hasBit(cake.recorded, recordBit(i, "baseline"))) refuse("BaselineNotRecorded");
+      if ((cake.records[i]?.baseline ?? 0n) <= 0n) refuse("PriceNonPositive");
+    }
   for (const [i, subject] of subjects.entries()) {
     const account = live[i];
     // Not passed at all: the program's `NotEnoughAccountKeys` (`join_race::split`); a wrong account, or one not on chain:

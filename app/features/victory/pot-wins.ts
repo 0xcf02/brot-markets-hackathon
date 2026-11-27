@@ -38,6 +38,8 @@ export type PotPaid = {
   net: bigint;
   slot: bigint;
   blockTime: bigint | null;
+  /** The settlement's event (its transaction and instruction): what a shared link names (Sprint 52). */
+  key: { signature: string; ix: number; inner: number };
 };
 export type PotWin = {
   pot: string;
@@ -79,6 +81,7 @@ export function potPaidIn(events: readonly DecodedEvent[], wallet: string): PotP
             net: e.data.net,
             slot: e.slot,
             blockTime: e.blockTime,
+            key: { signature: e.key.signature, ix: e.key.ixIndex, inner: e.key.innerIndex },
           },
         ]
       : [],

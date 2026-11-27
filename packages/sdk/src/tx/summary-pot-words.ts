@@ -73,7 +73,13 @@ function questionText(d: Record<string, any>, cluster: Cluster | undefined): str
   const epochs = c.epochStart === 0n && c.epochEnd === 0n ? "" : `, epochs ${c.epochStart} to ${c.epochEnd}`;
   const values = (c.values as bigint[]).map(String).join(", ");
   const spare = unused ? "; a subject slot past the count is not zero, which the program refuses" : "";
-  return `a ${Format[q.format] ?? `format ${q.format}`} question with ${q.answerCount === 0 ? "a typed guess" : `${q.answerCount} answers`} over ${q.subjectCount} subject${q.subjectCount === 1 ? "" : "s"} (${subjects.map(one).join("; ")}${spare}), deadline ${formatUtc(c.deadlineAt)}${epochs}, order ${c.orderDesc ? "least first" : "most first"}, values [${values}]`;
+  const head = `a ${Format[q.format] ?? `format ${q.format}`} question with ${q.answerCount === 0 ? "a typed guess" : `${q.answerCount} answers`} over ${q.subjectCount} subject${q.subjectCount === 1 ? "" : "s"} (${subjects.map(one).join("; ")}${spare}), deadline ${formatUtc(c.deadlineAt)}${epochs}`;
+  // A typed guess's first three values are its grid: the least guess, the greatest and the step, in the feed's own scale.
+  if (q.format === Format.Guess) {
+    const [min, max, step] = c.values as bigint[];
+    return `${head}, a grid of guesses from ${min} to ${max} in steps of ${step} (raw integers, in the feed's own scale), values [${values}]`;
+  }
+  return `${head}, order ${c.orderDesc ? "least first" : "most first"}, values [${values}]`;
 }
 
 /** What a paid opening's price becomes, with the terms the screen read when they are the version the bytes bind. */
@@ -122,12 +128,14 @@ function describeOpening(type: B, a: Slots, d: Record<string, any>, ctx: Ctx): P
 }
 
 /** The answer a join names, and its guess: a guess pot's entry is answer 0 with the guess; any other names no guess. */
-const answerText = (d: Record<string, any>) =>
-  `${d.answer > 7 ? `answer byte ${d.answer}, which the program refuses (AnswerOutOfRange)` : `answer ${d.answer} (counted from 0)`}${d.guess === 0n ? "" : `, with the guess ${d.guess} (a guess pot's only)`}`;
+const answerText = (d: Record<string, any>, guessPot = false) =>
+  `${d.answer > 7 ? `answer byte ${d.answer}, which the program refuses (AnswerOutOfRange)` : `answer ${d.answer} (counted from 0)`}${d.guess === 0n && !guessPot ? "" : `, with the guess ${d.guess} (a guess pot's only)`}`;
 
 function describeJoin(type: B, a: Slots, d: Record<string, any>, ctx: Ctx): PotSaid {
   const usdc = potInUsdc(type, d, a, ctx);
   const first = d.expectedEntryTotal === 0n;
+  // A pot the screen read as a typed guess's (no answers) always names the guess, a guess of zero included.
+  const guessPot = ctx.pots?.get(a.pot.address)?.answerCount === 0;
   const rents = `plus ${first ? "the rents of the entry and of the join's record" : "the rent of the join's record"}${usdc ? " in SOL" : ""} (returned to the baker when the pot settles)`;
   const turbo =
     d.maxTurboLamports === 0n
@@ -143,12 +151,12 @@ function describeJoin(type: B, a: Slots, d: Record<string, any>, ctx: Ctx): PotS
   const guards = `refused if the return estimate is below ${formatBps(d.minReturnBps)}, if the baker's total on that answer is not ${money(d.expectedEntryTotal, usdc)}, or once the pot is locked${race}`;
   if (type === B.PotVoucherJoin)
     return said(
-      `Spend voucher ${a.voucher.address} as ${a.baker.address}'s entry in pot ${a.pot.address} on ${answerText(d)}: the whole voucher joins that answer, flagged VOUCHER, with ${turbo}; its rent goes back to its loader ${a.loader.address}; ${guards}; ${rents}`,
+      `Spend voucher ${a.voucher.address} as ${a.baker.address}'s entry in pot ${a.pot.address} on ${answerText(d, guessPot)}: the whole voucher joins that answer, flagged VOUCHER, with ${turbo}; its rent goes back to its loader ${a.loader.address}; ${guards}; ${rents}`,
       d.maxTurboLamports,
       usdc,
     );
   return said(
-    `Join pot ${a.pot.address} on ${answerText(d)} with ${money(d.amount, usdc)} from ${a.baker.address}${usdc ? "'s token account" : ""}, with ${turbo}; ${guards}; ${rents}`,
+    `Join pot ${a.pot.address} on ${answerText(d, guessPot)} with ${money(d.amount, usdc)} from ${a.baker.address}${usdc ? "'s token account" : ""}, with ${turbo}; ${guards}; ${rents}`,
     d.amount + d.maxTurboLamports,
     usdc,
   );

@@ -93,6 +93,8 @@ export * from "./validate/pot-join";
 export { checkPotFields, checkPotShape, potPairLimits, POT_MIN_ANSWERS } from "./validate/pot-shape";
 // Sprint 51: a race, when, how many and a ranking (their shape, their births, their results).
 export { isNewPotFormat, newPairLimits, newAnswersFor } from "./validate/pot-shape-new";
+export { checkGuessShape, isGuessAsk } from "./validate/pot-shape-guess";
+export { GUESS_MAX_POINTS, guessPoints, onGuessGrid, type GuessGrid } from "./validate/pot-guess-grid";
 export { isAbsoluteRace, raceTargets } from "./validate/pot-birth-new";
 export { firstTouchMinute } from "./first-minute";
 export {

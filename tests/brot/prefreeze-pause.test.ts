@@ -31,7 +31,7 @@ import { ataOf, createMint, setTokenAccount } from "./usdc-kit";
 import { storedQuestion } from "./question";
 import { sealedEntry } from "./sealed-support";
 import { addPrize, settlePrizeIx } from "./prizes";
-import { BUILT_47, BUILT_49, BUILT_50, SCAFFOLD, STUBS, stubIx } from "./stubs-v5";
+import { BUILT_47, BUILT_49, BUILT_50, BUILT_52, SCAFFOLD, STUBS, stubIx } from "./stubs-v5";
 import { defaultFormats } from "./formats-kit";
 import { setFormatsIx } from "./instructions";
 import { reclaimIx, seed, spend } from "./vouchers";
@@ -83,6 +83,8 @@ const OWN_REASON: Record<string, string> = {
   // Sprint 50: never paused; the scaffold's pot does not exist, so the pot's load refuses first, and the tally's join
   // slots, the entry's and the fee vault's checks come before it where a slot is the program's.
   PotTally: "JoinAccountsMismatch",
+  // Sprint 52: the recount loads the pot first (the scaffold's does not exist), never paused.
+  PotGuessRecount: "WrongOwner",
   PotFinalize: "WrongOwner",
   PotSettleEntry: "AlreadySettled",
   PotCollectFee: "WrongOwner",
@@ -223,6 +225,8 @@ describe("paused campaign refuses new money, never payouts", () => {
     // Sprint 50: the pot's tally, snapshot, payments and close, on the scaffold's accounts: tally and settlement are never
     // paused (I10′), so each refuses the scaffold's missing pot on its own load, with the pause on.
     for (const s of SCAFFOLD.filter((x) => BUILT_50.includes(x.name))) await run(s.name, await stubIx(s, referee));
+    // Sprint 52: the guess pot's recount, never paused: the scaffold's pot does not exist, so its load refuses.
+    for (const s of SCAFFOLD.filter((x) => BUILT_52.includes(x.name))) await run(s.name, await stubIx(s, referee));
     await fornadaUnderPause(w, admin, fornada, keep);
     await poolUnderPause(w, run, pooled, referee);
 

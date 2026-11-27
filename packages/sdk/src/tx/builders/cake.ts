@@ -2,7 +2,7 @@
  * Purpose: the Cake's four instructions (QUESTION-FORMATS-SPEC 1.0.3 sections 4.1, 5.1, 5.2 and 8.2), built by the
  *          Codama client from the Shank IDL: `cake_create` (53) from a two-answer question's compact content, each
  *          stake-pool subject's pool after the listed slots in subject order; `cake_record` (60) with one proof or pool
- *          per subject named, in subject order; `cake_resolve` (61); `cake_release` (54), the rent to the Cake's payer.
+ *          per subject named, in subject order; `cake_resolve` (61) and `cake_release` (54) (./cake-resolve.ts, split out in Sprint 52).
  *          `cake_record` and `cake_resolve` also serve a pot's Cake (`pot: true`), which lies at `["pot_cake", pot]`.
  *          The devnet build's instructions only (read/clusters.ts).
  * Version: 0.1.0
@@ -15,18 +15,15 @@
  */
 import { AccountRole, type Address, type Instruction, type TransactionSigner } from "@solana/kit";
 
-import {
-  getCakeCreateInstruction,
-  getCakeReleaseInstruction,
-  getCakeResolveInstruction,
-} from "../../idl/generated/instructions";
+import { getCakeCreateInstruction } from "../../idl/generated/instructions";
 import { Currency, Direction, Format, SubjectSource } from "../../idl/generated/types";
 import { configAddress } from "../../read/pdas";
-import { cakeAddress, potCakeAddress } from "../../read/pdas-questions";
+import { cakeAddress } from "../../read/pdas-questions";
 import { CAKE_MAX_SUBJECTS } from "./cake-record";
 import { withAccounts } from "./token-tail";
 
 export * from "./cake-record";
+export * from "./cake-resolve";
 
 const ZERO = "11111111111111111111111111111111" as Address;
 
@@ -123,15 +120,4 @@ export async function buildCakeCreate(a: {
   });
   const pools = ask.subjects.flatMap((s) => (s.pool ? [readonly(s.pool)] : []));
   return withAccounts(ix, pools);
-}
-
-/** `cake_resolve`: top level only; a two-answer Cake claims no radius. */
-export async function buildCakeResolve(a: { owner: Address; pot?: boolean }): Promise<Instruction> {
-  const cake = await (a.pot ? potCakeAddress : cakeAddress)(a.owner);
-  return getCakeResolveInstruction({ cake, owner: a.owner, radius: 0n });
-}
-
-/** `cake_release`: a Cake its campaign no longer holds, or never attached once its slot passed; the rent to `payer`. */
-export async function buildCakeRelease(a: { owner: Address; payer: Address }): Promise<Instruction> {
-  return getCakeReleaseInstruction({ cake: await cakeAddress(a.owner), owner: a.owner, payer: a.payer });
 }

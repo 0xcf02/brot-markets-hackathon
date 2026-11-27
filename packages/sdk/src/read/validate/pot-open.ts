@@ -94,7 +94,8 @@ async function check(i: PotOpenCheckInput): Promise<Extract<PotOpenCheck, { ok: 
     bytesToHex(s.source === SubjectSource.PythPrice ? s.feedId : keyBytes(s.account));
   checkOrder(subjects, keyOf);
   if (stamps) checkCurvesBirth(ask, i.curves);
-  if (ask.format === Format.Ranges) {
+  // Sprint 52: a guess on a price is a level as F5's: the feed's live account at birth, no answer decided (it names no bound).
+  if (ask.format === Format.Ranges || ask.format === Format.Guess) {
     if (source === SubjectSource.PythPrice)
       await checkLevelBirth({ ask, subjects, live: i.live ?? null, config, chain });
     else checkClockBirth({ ask, content, chain, pace: i.pace ?? null, projected: projectedStart });
@@ -103,7 +104,7 @@ async function check(i: PotOpenCheckInput): Promise<Extract<PotOpenCheck, { ok: 
   } else if (ask.format === Format.When && source === SubjectSource.Clock) {
     checkWhenBirth(ask, chain, i.pace ?? null);
   } else if (ask.format === Format.When && source === SubjectSource.DbcGraduation) {
-    checkStampBounds(ask, BigInt(content.opensAt));
+    checkStampBounds(ask, chain.unixTimestamp);
   }
   const questionKey = potQuestionKey(potContentHash(ask, content, subjects), currency);
   requireCreatable(i.accounts.pot);

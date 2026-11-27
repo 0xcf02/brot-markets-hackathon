@@ -55,6 +55,7 @@ export function guessSumsRow(i: string[]): string {
   const pass = {
     stakeWithin: within!,
     stakeInside: inside!,
+    weightedInside: 0n,
     turboWithin: turboWithin!,
     weightedWithin: weightedWithin!,
     weightedTurboWithin: weightedTurboWithin!,

@@ -30,6 +30,8 @@ export const CLOSING_MARKS_SECS = [21_600n, 3_600n, 600n, 60n];
 export const STUCK_ALERT_SECS = 300n;
 /** A found touch not on the chain with this much of the book left is alerted at once [PROP]. */
 export const TOUCH_URGENT_SECS = 600n;
+/** A race the request cap or a 429 pause has kept from reading this long is `rate_limited` [PROP]. */
+export const DEFERRED_ALERT_SECS = 300n;
 /** A long episode (a stuck read, a hole) says its alert again this often until it ends [PROP]. */
 export const REPEAT_SECS = 21_600n;
 
@@ -100,6 +102,11 @@ export function raceWarn(t: Warned, scan: RaceScan, now: bigint, what: "touch" |
     say(`stuck:${scan.stuck.since}:${close}:${(now - scan.stuck.since) / REPEAT_SECS}`, "stuck", {
       ...{ minute: Number(scan.stuck.minute), why: scan.stuck.why },
     });
+  // The cap or a 429 pause delays EVERY race, not only the one that got the 429: each is told once it has waited five minutes.
+  if (scan.deferred && now - scan.deferred.since >= DEFERRED_ALERT_SECS)
+    say(`deferred:${scan.deferred.since}:${close}`, "rate_limited", {
+      ...{ since: Number(scan.deferred.since), why: "the keeper's request cap or a pause after a 429 held the scan back" },
+    });
   if (scan.pending && (scan.tries.count >= 3 || left <= TOUCH_URGENT_SECS))
     say(`touch:${scan.pending.minute}:${close}`, "touch_unrecorded", { minute: Number(scan.pending.minute) });
   if (scan.late)
@@ -113,7 +120,7 @@ export function raceWarn(t: Warned, scan: RaceScan, now: bigint, what: "touch" |
   // Within ten minutes of the close any unread minute is said (not by a dry keeper: it records nothing, so it pages nothing
   // for minutes it leaves unread); earlier, a failure or a backlog beyond one run's scan.
   const near = mark !== undefined && mark <= TOUCH_URGENT_SECS && !dry;
-  const unread = u.any || u.behind > (near ? 0 : SCAN_MINUTES_PER_RUN);
+  const unread = u.any || u.behind > (near ? 0 : SCAN_MINUTES_PER_RUN) || (near && scan.deferred !== null);
   if (mark !== undefined && unread) say(`closing:${close}:${mark}`, "closing");
 }
 

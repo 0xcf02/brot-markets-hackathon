@@ -75,7 +75,7 @@ describe("front door", () => {
     for (let i = 0; i < 5; i += 1) statuses.push((await get(serve, "/api/v1/names", as("203.0.113.9"))).status);
     expect(statuses).toEqual([200, 200, 200, 429, 429]);
     const refused = await get(serve, "/api/v1/names", as("203.0.113.9"));
-    expect([refused.headers.get("retry-after"), (await refused.json()).error.code]).toEqual(["1", "rate_limited"]);
+    expect([refused.headers.get("retry-after"), ((await refused.json()) as { error: { code: string } }).error.code]).toEqual(["1", "rate_limited"]);
     expect((await get(serve, "/api/v1/health", as("203.0.113.9"))).status).not.toBe(429); // never counted
     expect((await get(serve, "/api/v1/names", as("198.51.100.7"))).status).toBe(200);
     const broken = createEdge(

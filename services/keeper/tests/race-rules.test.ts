@@ -142,6 +142,10 @@ describe("a race in the keeper's records and its resolution", () => {
   test("the Cake is decidable at its book's close, not before; a percent race waits for its baselines inside their grace", () => {
     const absolute = race();
     expect(cakeDecidable(absolute, DEADLINE + 3_599n, 0n, true)).toBe(false);
+    // Sprint 52 (liveness, race-live.ts): a no-touch race on prices is not decidable at its book's close without every subject's
+    // liveness record; with them it is.
+    expect(cakeDecidable(absolute, DEADLINE + 3_600n, 0n, true)).toBe(false);
+    (absolute.reserved as Uint8Array)[8] = 0b11; // live_made: both subjects
     expect(cakeDecidable(absolute, DEADLINE + 3_600n, 0n, true)).toBe(true);
     // A percent race whose baseline is not recorded waits inside the price grace (the program's `waiting`), then voids.
     const c = race({ fields: [1], targets: [500n] });

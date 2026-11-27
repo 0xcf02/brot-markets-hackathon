@@ -62,6 +62,39 @@
           "additionalProperties": false
         },
         "description": "The partner's campaigns, each opened by a team key (P-3); empty for a sponsor with no campaign"
+      },
+      "pots": {
+        "description": "The partner's pots (questions with several answers), by address and opening; absent or null for none",
+        "anyOf": [
+          {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "pot": {
+                  "type": "string",
+                  "pattern": "^[1-9A-HJ-NP-Za-km-z]{32,44}$",
+                  "description": "The pot's address (its PDA), public chain data"
+                },
+                "opening": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991,
+                  "description": "Which opening of that address: a positive whole number"
+                }
+              },
+              "required": [
+                "pot",
+                "opening"
+              ],
+              "additionalProperties": false
+            }
+          },
+          {
+            "type": "null"
+          }
+        ]
       }
     },
     "required": [

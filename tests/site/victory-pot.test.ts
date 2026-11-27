@@ -45,6 +45,7 @@ const paid = (answer: number, back: bigint, net: bigint, at = ADDR): PotPaid => 
   net,
   slot: 90n,
   blockTime: 1_800_700_000n,
+  key: { signature: "sig", ix: 0, inner: 0 },
 });
 
 beforeEach(forgetNoWins);
@@ -53,7 +54,11 @@ describe("the Victory Screen's pot card", () => {
   test("only this wallet's settled entries count", () => {
     const events = [settled(WALLET, 2, 2_890_000_000n, 890_000_000n), settled(OTHER, 2, 5n, 1n)];
     expect(potPaidIn(events, WALLET)).toEqual([
-      { ...paid(2, 2_890_000_000n, 890_000_000n), id: `sig:0:0:${ADDR}:90:2` },
+      {
+        ...paid(2, 2_890_000_000n, 890_000_000n),
+        id: `sig:0:0:${ADDR}:90:2`,
+        key: { signature: "sig", ix: 0, inner: 0 },
+      },
     ]);
     expect(potPaidIn([{ name: "PotJoined", data: { baker: WALLET } } as unknown as DecodedEvent], WALLET)).toEqual([]);
     expect(potPaidIn([settled(WALLET, 1, 7n, 2n)], WALLET)[0]).toMatchObject({ back: 7n });

@@ -86,7 +86,10 @@ export async function loadPot(
       : await fetchRawMany(
           rpc,
           await Promise.all(
-            Array.from({ length: pot.answerCount }, (_, i) => potEntryAddress(address(at), address(wallet), i)),
+            // A typed guess has no answers and one entry per wallet, on answer 0 (Sprint 52, differential H2).
+            Array.from({ length: Math.max(1, pot.answerCount) }, (_, i) =>
+              potEntryAddress(address(at), address(wallet), i),
+            ),
           ),
         );
   const mine = entries.flatMap((entry) => (entry && entry.data.length > 0 ? [decodePotEntry(entry)] : []));

@@ -7506,11 +7506,29 @@
             ]
           },
           {
+            "name": "guessRadius",
+            "type": "i128",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "guessState",
+            "type": "u8"
+          },
+          {
+            "name": "guessWeightedInside",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
             "name": "reserved",
             "type": {
               "array": [
                 "u8",
-                135
+                110
               ]
             },
             "attrs": [

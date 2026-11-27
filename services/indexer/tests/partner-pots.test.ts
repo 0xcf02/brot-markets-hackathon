@@ -56,6 +56,16 @@ describe("a partner's pots", () => {
     }
   });
 
+  test("a partner whose pots is null, absent or empty counts nothing and never throws (the SDK schema allows all three)", async () => {
+    const store = await indexed(life());
+    const { figures, totals } = partnerPotFigures(store, [
+      { partner: "a", pots: null },
+      { partner: "b" },
+      { partner: "c", pots: [] },
+    ]);
+    expect([figures.length, totals.length]).toEqual([0, 0]);
+  });
+
   test("an older file with no pots' tables finds none", async () => {
     const store = await indexed(life());
     store.db.run("DROP TABLE pots");
