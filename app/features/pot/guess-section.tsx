@@ -29,8 +29,8 @@ export function GuessSection({ page, read }: { page: GuessPage; read: GuessRead 
       <p className="text-sm text-muted">{said(page.paysLine)}</p>
       <p className="text-sm text-muted">{page.standing}</p>
       {page.mine ? (
-        <p className="text-sm">
-          {said(GUESS.oneEach(page.mine.text))} {page.mine.money}
+        <p className="text-sm" data-testid="guess-mine">
+          {said(GUESS.oneEach(page.mine.text, page.mine.money))}
         </p>
       ) : null}
       {read ? (

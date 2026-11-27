@@ -36,23 +36,34 @@ export function guessGridOf(cake: Cake): GuessGridView | null {
     min: cake.content.guessMin,
     max: cake.content.guessMax,
     step: cake.content.guessStep,
-    exponent: cake.records[0]?.exponent ?? -8,
+    // The program writes the feed exponent into the Cake at the opening: nothing here guesses a scale.
+    exponent: cake.records[0]!.exponent,
   };
 }
 
 /** A value in the feed's scale as people read it ("US$119.2"). */
 export const guessText = (value: bigint, exponent: number): string => targetText(value, exponent) ?? value.toString();
 
-/** What was typed as a point of the grid, or the line and tip that say why not (module documentation). */
+/**
+ * What was typed as a point of the grid, or the line and tip that say why not (module documentation). The typed number is read in the
+ * feed's own scale exactly: trailing zeros past the scale are the same value ("120.000000000" is 120), a value finer than the
+ * scale is off the grid (never rounded), and a positive exponent scales the other way (a typed 1200 on an exponent of 2 is 12 raw units).
+ */
 export function parseGuess(text: string, g: GuessGridView): { value: bigint } | { why: Said } {
   const words = [guessText(g.min, g.exponent), guessText(g.max, g.exponent), guessText(g.step, g.exponent)] as const;
   const m = /^(\d{1,12})(?:\.(\d{1,12}))?$/.exec(text.trim());
-  const places = Math.max(0, -g.exponent);
   if (!m) return { why: GUESS.format };
   const fraction = m[2] ?? "";
-  // A value finer than the feed's scale cannot be a point of any grid: off the grid, not rounded.
-  if (fraction.length > places) return { why: GUESS.off(...words) };
-  const value = BigInt(m[1]!) * 10n ** BigInt(places) + BigInt(fraction.padEnd(places, "0") || "0");
+  const digits = BigInt(`${m[1]}${fraction}`);
+  // raw = typed x 10^(-exponent); the typed digits carry `fraction.length` decimals.
+  const shift = -g.exponent - fraction.length;
+  let value: bigint;
+  if (shift >= 0) value = digits * 10n ** BigInt(shift);
+  else {
+    const unit = 10n ** BigInt(-shift);
+    if (digits % unit !== 0n) return { why: GUESS.off(...words) };
+    value = digits / unit;
+  }
   if (value < g.min || value > g.max) return { why: GUESS.range(words[0], words[1]) };
   return onGuessGrid(g, value) ? { value } : { why: GUESS.off(...words) };
 }
@@ -65,6 +76,8 @@ export type GuessPage = {
   standing: string;
   /** The wallet's one guess and its money, when it has placed it. */
   mine: { guess: bigint; text: string; money: string } | null;
+  /** The question is final, resolved, and nobody guessed. */
+  nobody: boolean;
   /** The measured value and the confirmed radius, in the feed's units, once there are. */
   measured: bigint | null;
   radius: bigint | null;
@@ -96,21 +109,33 @@ export function guessPageModel(a: {
   const measured = view && view.phase !== "none" ? a.cake.measured : null;
   const radius = view?.confirmed ? view.radius : null;
   const low = measured !== null && radius !== null ? (measured > radius ? measured - radius : 0n) : null;
+  const nobody =
+    view !== undefined && view.final && view.entryCount === 0 && view.phase !== "confirmed" && view.phase !== "none";
+  // The value is in, but no count can run before the question is final; a count that missed waits for someone to ask for the next.
   const radiusLine: Said | null =
     view === undefined || view.phase === "none"
       ? null
       : view.phase === "confirmed" && radius !== null && low !== null && measured !== null
         ? GUESS.confirmed(t(radius), t(low), t(measured + radius))
-        : view.phase === "counting"
-          ? GUESS.counting(view.entriesPassed, view.entryCount)
-          : GUESS.recounting(view.pass);
+        : nobody
+          ? GUESS.nobody
+          : !view.final
+            ? GUESS.waiting
+            : view.phase === "failed"
+              ? GUESS.failed(view.pass)
+              : view.phase === "counting"
+                ? GUESS.counting(view.entriesPassed, view.entryCount)
+                : GUESS.recounting(view.pass);
   return {
     grid,
     gridLine: GUESS.grid(t(grid.min), t(grid.max), t(grid.step)),
     publicNote: GUESS.publicNote,
     paysLine: GUESS.pays,
     standing: GUESS.standing(pot.entryCount, `${moneyText(pot.books.pool[0] ?? 0n, usdc)} ${usdc ? "USDC" : "SOL"}`),
-    mine: own ? { guess: own.guess, text: t(own.guess), money: moneyText(own.amount, usdc) } : null,
+    mine: own
+      ? { guess: own.guess, text: t(own.guess), money: `${moneyText(own.amount, usdc)} ${usdc ? "USDC" : "SOL"}` }
+      : null,
+    nobody,
     measured,
     radius,
     measuredLine: measured !== null ? GUESS.measured(t(measured)) : null,

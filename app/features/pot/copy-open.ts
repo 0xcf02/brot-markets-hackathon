@@ -90,6 +90,9 @@ export const POT_REFUSALS: Partial<Record<BrotErrorName, Said>> = {
   PotLocked: ["Entries are closed.", "This question locked when its measure became known."],
   PotNotOpen: ["This pot is not taking entries.", "It may be closed or decided already."],
   AnswerOutOfRange: ["This pot has no such answer.", "Pick one of the answers listed."],
+  // Sprint 52 [PROP]: the typed guess's two refusals a join meets (the page says the grid before it is asked).
+  GuessOffGrid: ["That guess is not on the grid.", "Pick a value from the grid's range, in its steps."],
+  GuessAlreadySet: ["You already have a guess here.", "You can add money to it, not change it."],
   BelowCampaignMinEntry: ["That is below the smallest entry.", "Enter a little more."],
   ReturnBelowMinimum: ["The pot moved while this was prepared.", "Review again: the amount you would receive changed."],
   JoinWhilePaused: ["New entries are paused.", "Entries come back when the pause ends."],

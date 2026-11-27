@@ -21,7 +21,7 @@ import { POT_COPY } from "./copy";
 import { browserStore, prunePotRecords } from "./guard";
 import { panelKey } from "./join-flow";
 import { GuessSection } from "./guess-section";
-import { guessPageModel, parseGuess } from "./guess-model";
+import { guessPageModel, guessText, parseGuess } from "./guess-model";
 import { PotJoinPanel } from "./pot-join-panel";
 import { useGuessView } from "./use-guess-view";
 import { potPageModel, potQuote, type AnswerCard } from "./model";
@@ -128,6 +128,7 @@ export function PotPage({ data, reload, failed }: { data: PotData; reload: () =>
           guess={{
             parse: (text) => parseGuess(text, guess.grid),
             mine: guess.mine ? { guess: guess.mine.guess, text: guess.mine.text } : null,
+            show: (value) => guessText(value, guess.grid.exponent),
           }}
           reload={reload}
           onClose={reload}

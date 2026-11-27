@@ -13,6 +13,7 @@
 import { describe, expect, test } from "bun:test";
 
 import * as R from "@brot/sdk/read";
+import { PotFormatViewSchema } from "@brot/sdk/schemas";
 
 import { GUESS } from "../../app/features/pot/guess-copy";
 import { guessPageModel, parseGuess, type GuessGridView } from "../../app/features/pot/guess-model";
@@ -103,34 +104,65 @@ describe("a typed guess's page", () => {
     ]);
     const entry = { amount: 2n * UNIT, guess: 123n * E8 } as R.PotEntry;
     const mine = guessPageModel({ pot, cake, chain: at(OPENS + 10n), entries: [entry] })!;
-    expect(mine.mine).toEqual({ guess: 123n * E8, text: "US$123", money: "2" });
+    expect(mine.mine).toEqual({ guess: 123n * E8, text: "US$123", money: "2 SOL" });
+    expect(GUESS.oneEach(mine.mine!.text, mine.mine!.money)[1]).toContain("2 SOL");
     // What the money does is said without a figure, and nothing is promised as a floor.
-    expect(page.paysLine.join(" ")).not.toMatch(/\d|floor|at least|guarantee/i);
+    expect(page.paysLine.join(" ")).not.toMatch(/\d|floor|at least|guarantee|up to/i);
     expect(questionOf(cake, [])).toBe(`Guess SOL's closing value on ${R.formatUtc(OPENS + 604_800n)}.`);
   });
 
-  test("the value, the radius and the winners in plain words: a pass running, the same again, the confirmed radius", () => {
+  test("the value, the radius and the winners in plain words: waiting for the result, a pass running, a miss, the same again, the confirmed radius", () => {
     const cake = guessCake({ state: R.CakeState.Resolved, measured: 120n * E8 });
-    const counting = guessPageModel({ pot: resolved(1), cake, chain: at(RESULT + 60n) })!;
-    expect(counting.measuredLine).toBe("The value: US$120");
+    const REVIEW_ENDS = RESULT + 43_200n;
+    const settled = at(REVIEW_ENDS + 60n);
+    // In review the value is in but nothing can be counted yet: no "being counted", no backstop.
+    const waiting = guessPageModel({ pot: resolved(1), cake, chain: at(RESULT + 60n) })!;
+    expect(waiting.measuredLine).toBe("The value: US$120");
+    expect([waiting.radiusLine, waiting.backstopLine]).toEqual([GUESS.waiting, null]);
+    // The question is final (a 12-hour window lapsed): the pass counts, and the backstop is 30 days from THAT moment.
+    const counting = guessPageModel({ pot: resolved(1), cake, chain: settled })!;
     expect(counting.radiusLine).toEqual(["The value is in. The guesses are being counted.", "2 of 3 counted so far."]);
-    expect(counting.backstopLine).toBe(GUESS.backstop(R.formatUtc(RESULT + 2_592_000n)));
-    const again = guessPageModel({ pot: resolved(1, { pass: 2 }), cake, chain: at(RESULT + 60n) })!;
+    expect(counting.backstopLine).toBe(GUESS.backstop(R.formatUtc(REVIEW_ENDS + 2_592_000n)));
+    // A 30-day window lapses at its own moment, and the backstop follows it.
+    const long = resolved(1, {}, { reviewEndsAt: RESULT + 2_592_000n });
+    expect(guessPageModel({ pot: long, cake, chain: at(RESULT + 2_592_000n + 5n) })!.backstopLine).toBe(
+      GUESS.backstop(R.formatUtc(RESULT + 2n * 2_592_000n)),
+    );
+    const again = guessPageModel({ pot: resolved(1, { pass: 2 }), cake, chain: settled })!;
     expect(again.radiusLine?.[0]).toBe("The guesses are being counted again.");
-    expect(guessPageModel({ pot: resolved(2), cake, chain: at(RESULT + 60n) })!.view?.phase).toBe("failed");
-    const done = guessPageModel({
-      pot: resolved(3, { pass: 2, radiusConfirmed: 15n * E8 }),
-      cake,
-      chain: at(RESULT + 60n),
-    })!;
+    // A pass that missed is not "being counted again": the next one waits for someone to ask for it.
+    const missed = guessPageModel({ pot: resolved(2), cake, chain: settled })!;
+    expect([missed.view?.phase, missed.radiusLine]).toEqual(["failed", GUESS.failed(1)]);
+    expect(missed.radiusLine?.join(" ")).not.toMatch(/being counted/);
+    const done = guessPageModel({ pot: resolved(3, { pass: 2, radiusConfirmed: 15n * E8 }), cake, chain: settled })!;
     expect(done.radiusLine).toEqual([
-      "The closest guesses share, up to a tenth of the money entered.",
+      "The closest guesses share the pot.",
       "A guess wins if it is within US$15 of the value: from US$105 to US$135.",
     ]);
     expect([done.backstopLine, done.measured, done.radius]).toEqual([null, 120n * E8, 15n * E8]);
     // A radius wider than the value reaches down to zero, never below it.
-    const wide = guessPageModel({ pot: resolved(3, { radiusConfirmed: 500n * E8 }), cake, chain: at(RESULT + 60n) })!;
+    const wide = guessPageModel({ pot: resolved(3, { radiusConfirmed: 500n * E8 }), cake, chain: settled })!;
     expect(wide.radiusLine?.[1]).toContain("from US$0 to US$620");
+    // A pot with no entry says so; a void has no value, no radius and no count (the header says why).
+    const empty = guessPageModel({ pot: resolved(1, {}, { entryCount: 0 }), cake, chain: settled })!;
+    expect([empty.nobody, empty.radiusLine]).toEqual([true, GUESS.nobody]);
+    const voided = guessPageModel({
+      pot: resolved(1, {}, { voidReason: R.VoidReason.TeamHouseFailure, finalAt: RESULT + 100n }),
+      cake,
+      chain: settled,
+    })!;
+    expect([voided.measuredLine, voided.radiusLine, voided.backstopLine]).toEqual([null, null, null]);
+  });
+
+  test("what may be typed, exactly: trailing zeros past the scale, a positive exponent, never a rounding", () => {
+    expect(parseGuess("120.000000000", grid)).toEqual({ value: 120n * E8 });
+    expect("why" in parseGuess("120.000000001", grid)).toBe(true);
+    // An exponent of 2: the raw unit is 100 dollars. A grid of 1,000 to 2,000, step 100 (raw 10 to 20, step 1).
+    const big: GuessGridView = { min: 10n, max: 20n, step: 1n, exponent: 2 };
+    expect(parseGuess("1200", big)).toEqual({ value: 12n });
+    expect("why" in parseGuess("1250", big)).toBe(true);
+    expect(parseGuess("1200.00", big)).toEqual({ value: 12n });
+    expect("why" in parseGuess("999", big)).toBe(true);
   });
 
   test("the sentences use none of the words the brand bars, and each notice is one short line and a tip", () => {
@@ -149,7 +181,11 @@ describe("a typed guess's page", () => {
       GUESS.label,
       GUESS.grid("US$10", "US$410", "US$1"),
       GUESS.publicNote,
-      GUESS.oneEach("US$1"),
+      GUESS.oneEach("US$1", "1 SOL"),
+      GUESS.reviewNote,
+      GUESS.waiting,
+      GUESS.failed(1),
+      GUESS.nobody,
       GUESS.off("a", "b", "c"),
       GUESS.range("a", "b"),
       GUESS.format,
@@ -172,6 +208,10 @@ describe("a typed guess's page", () => {
       GUESS.format,
       GUESS.grid("a", "b", "c"),
       GUESS.counting(1, 2),
+      GUESS.waiting,
+      GUESS.failed(1),
+      GUESS.nobody,
+      GUESS.reviewNote,
     ]) {
       expect(notice).toHaveLength(2);
       expect(notice[0].length).toBeLessThan(70);
@@ -197,13 +237,49 @@ describe("a typed guess's page", () => {
     expect(await readGuesses("PotAddr", 2, api({ kind: "guess", guesses: ["1200000000", "-5"], winners: 4 }))).toEqual({
       guesses: [1_200_000_000n, -5n],
       winners: 4,
+      guessCount: 2,
+      state: null,
+      confirmedRadius: null,
+      final: null,
     });
+    // Lane qs's final shape (values only, `guess_count`, `confirmed_radius`) through the SDK's own schema, then the page's reader;
+    // the earlier shape's rows (a wallet and an amount beside each guess) are read for the guess alone: no wallet reaches the page.
+    const example = {
+      kind: "guess",
+      grid: { min: "10000000000", max: "20000000000", step: "100000000", points: "101" },
+      exponent: -8,
+      final: true,
+      measured: "14210000000",
+      claimed_radius: "300000000",
+      passes: [{ pass: 1, radius: "300000000" }],
+      pass_count: 1,
+      state: "confirmed",
+      confirmed_radius: "300000000",
+      winners: 2,
+      guess_count: 3,
+      guesses: ["14000000000", "14100000000", "15000000000"],
+    };
+    const parsed = PotFormatViewSchema.parse(example);
+    expect(await readGuesses("PotAddr", undefined, api(parsed))).toEqual({
+      guesses: [14_000_000_000n, 14_100_000_000n, 15_000_000_000n],
+      winners: 2,
+      guessCount: 3,
+      state: "confirmed",
+      confirmedRadius: 300_000_000n,
+      final: true,
+    });
+    const old = PotFormatViewSchema.parse({
+      kind: "guess",
+      guesses: [{ baker: wallet, guess: "14000000000", amount: "5", joined_at: "1", distance: "1", within: true }],
+    });
+    expect(JSON.stringify(old, (_, v) => (typeof v === "bigint" ? String(v) : v))).not.toContain(wallet);
+    expect((await readGuesses("PotAddr", undefined, api(old)))?.guesses).toEqual([14_000_000_000n]);
     expect(await readGuesses("PotAddr", undefined, api({ kind: "race" }))).toBeNull();
     expect(await readGuesses("PotAddr", undefined, api(null))).toBeNull();
     expect(
       await readGuesses("PotAddr", undefined, { getPot: async () => Promise.reject(new Error("down")) }),
     ).toBeNull();
-    expect(urls).toEqual(["PotAddr?2", "PotAddr?", "PotAddr?"]);
+    expect(urls).toEqual(["PotAddr?2", "PotAddr?", "PotAddr?", "PotAddr?", "PotAddr?"]);
     for (const url of urls) expect(url).not.toContain(wallet);
   });
 

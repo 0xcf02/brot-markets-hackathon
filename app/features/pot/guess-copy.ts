@@ -21,7 +21,15 @@ export const GUESS = {
   ],
   /** Guesses are public on-chain, and the page says so. */
   publicNote: ["Guesses are public on-chain.", "Anyone can see each guess with the wallet that placed it."] as Said,
-  oneEach: (text: string): Said => [`Your guess is ${text}.`, "You can add money to it, not change it."],
+  oneEach: (text: string, money: string): Said => [
+    `Your guess is ${text}.`,
+    `You have ${money} on it. You can add money to it, not change it.`,
+  ],
+  /** The join's review step repeats the public note, and that a guess cannot be changed (privacy L4). */
+  reviewNote: [
+    "Your guess is public and permanent.",
+    "Anyone can see it with your wallet, and it cannot be changed.",
+  ] as Said,
   off: (min: string, max: string, step: string): Said => [
     "That value is not on the grid.",
     `Try a step of ${step} from ${min} to ${max}.`,
@@ -30,8 +38,8 @@ export const GUESS = {
   format: ["Enter a number, like 120.5.", "Use a dot for decimals."] as Said,
   /** What the money does: where the value lands decides it. */
   pays: [
-    "A guess close to the value shares the pot.",
-    "Earlier money counts more, and a guess outside the radius is paid nothing.",
+    "The closest guesses win and share the pot.",
+    "Winners are the nearest guesses until they hold a tenth of the pot's time-weighted money. Ties at the edge all win.",
   ] as Said,
   standing: (guesses: number, entered: string): string =>
     `${guesses} guess${guesses === 1 ? "" : "es"}, ${entered} entered so far`,
@@ -44,8 +52,17 @@ export const GUESS = {
     "The guesses are being counted again.",
     `The first count did not settle who is closest: pass ${pass}.`,
   ],
+  /** The value is in but the question is not final: no count can run yet, so nothing is "being counted". */
+  waiting: ["The value is in.", "The guesses are counted once the result is final."] as Said,
+  /** A complete count missed: the next one starts only when someone asks for it. */
+  failed: (pass: number): Said => [
+    "The last count did not settle who is closest.",
+    `Another count is needed before anyone is paid (pass ${pass} missed).`,
+  ],
+  /** A resolved pot with no guess at all. */
+  nobody: ["Nobody placed a guess.", "There is nothing to count and nothing to pay."] as Said,
   confirmed: (radius: string, from: string, to: string): Said => [
-    "The closest guesses share, up to a tenth of the money entered.",
+    "The closest guesses share the pot.",
     `A guess wins if it is within ${radius} of the value: from ${from} to ${to}.`,
   ],
   winners: (n: number): string => `${n} winning guess${n === 1 ? "" : "es"}`,

@@ -69,6 +69,8 @@ export function PotJoinPanel(props: {
   guess?: {
     parse: (text: string) => { value: bigint } | { why: readonly [string, string] };
     mine: { guess: bigint; text: string } | null;
+    /** A guess in the feed's own scale as people read it: the review says the guess read back from the prepared bytes, never the typed text. */
+    show: (value: bigint) => string;
   };
   reload: () => void;
   onClose: () => void;
@@ -97,7 +99,7 @@ export function PotJoinPanel(props: {
   const quote = amount === null || props.guess ? null : props.quote(amount);
   const said = notice(flow);
   return (
-    <section className="panel grid gap-2" aria-label={POT_COPY.join(props.name)}>
+    <section className="panel grid gap-2" aria-label={props.guess ? GUESS.label : POT_COPY.join(props.name)}>
       <h2 className="panel-head">
         {props.guess ? (props.guess.mine ? GUESS.add : GUESS.place) : POT_COPY.join(props.name)}
       </h2>
@@ -110,9 +112,14 @@ export function PotJoinPanel(props: {
         <div className="grid gap-2" data-testid="pot-review">
           <p className="text-sm font-semibold">
             {props.guess
-              ? `${GUESS.label}: ${props.guess.mine ? props.guess.mine.text : guessText.trim()}`
+              ? `${GUESS.label}: ${shown.ready.guess === null ? "unreadable" : props.guess.show(shown.ready.guess)}`
               : J.answerIs(shown.ready.answerName ?? `${shown.answer + 1}`)}
           </p>
+          {props.guess && !props.guess.mine ? (
+            <p className="text-sm text-muted" data-testid="guess-review-note">
+              {GUESS.reviewNote[0]} {GUESS.reviewNote[1]}
+            </p>
+          ) : null}
           <p className="text-sm">{J.lead}</p>
           <ul className="grid gap-1 text-sm">
             {shown.ready.summary.lines.map((line) => (

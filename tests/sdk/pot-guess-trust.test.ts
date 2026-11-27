@@ -18,7 +18,9 @@ import { Format, SubjectSource } from "@brot/sdk/read";
 import * as T from "@brot/sdk/tx";
 
 import * as P from "../brot/program";
+import { guessOpened } from "../brot/questions-guess-kit";
 import { potWorld } from "../brot/questions-pot-kit";
+import { fundedWallet } from "../brot/setup";
 import { startFakeRpc, type FakeRpc } from "./fake-rpc";
 import { base } from "./pot-open-both";
 import { land, must } from "./pot-f5-support";
@@ -165,5 +167,25 @@ describe("the typed guess's trust", () => {
     const done = must(await T.preparePotOpening({ rpc: client, opener: w.creator, ask, path: "paid" }));
     expect(done.summary.trusted).toBe(true);
     expect(isFailedTransaction(await land(w, done))).toBe(false);
+  });
+
+  test("a prepared guess join says the guess read back from the signed bytes, and nothing on a pot with answers", async () => {
+    const { w, at } = await guessOpened(false);
+    const baker = await fundedWallet(w, 100n);
+    rpc = startFakeRpc(w);
+    const client = createSolanaRpc(rpc.url);
+    const ready = await T.preparePotJoin({
+      rpc: client,
+      baker,
+      pot: at.pot,
+      answer: 0,
+      amount: P.SOL,
+      guess: 120n * E8,
+      expectedEntryTotal: 0n,
+    });
+    if (!ready.ok) throw new Error(`the join was not prepared: ${ready.stage}`);
+    expect(ready.guess).toBe(120n * E8);
+    expect(T.guessOfMessage(ready.transaction.messageBytes)).toBe(120n * E8);
+    expect(ready.summary.lines.join(" ")).toContain("with the guess 12000000000");
   });
 });
