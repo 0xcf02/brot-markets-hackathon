@@ -95,7 +95,7 @@ export function guessViewOf(pot: Partial<GuessClock>): PotGuessView | undefined 
     entryCount: pot.entryCount ?? 0,
     radius: confirmed ? pot.guess.radiusConfirmed : running ? (pot.guessRadius ?? null) : null,
     confirmed,
-    backstopAt: running ? (pot.resolvedAt ?? 0n) + BigInt(QUESTION_CONSTANTS.GUESS_RADIUS_LIMIT_SECS) : null,
+    backstopAt: null, // lane qp's fix round: the radius backstop is the ordinary one (potPublicState's `backstopAt`, 30 days after the final moment)
   };
 }
 

@@ -50,11 +50,11 @@ export const noteSends = (holder: object, pot: string, now: bigint, n: number) =
  * The figures a `daily_bound` alert carries: the work left at the worst (every remaining pass counts every entry once, each
  * `batch` tallies a transaction, plus one recount a pass), what that is in days at the bound, and the days before the backstop.
  */
-export function boundFigures(at: PotAt, now: bigint, batch: number) {
+export function boundFigures(at: PotAt, now: bigint, batch: number, final: bigint | null) {
   const left = Math.max(0, passBound(gridPoints(at.cake!)) - (at.pot.guess.pass - 1)) + 1; // the running pass and the ones after it
   const worst = left * (Math.ceil(at.pot.entryCount / Math.max(1, batch)) + 1);
   const days = Math.ceil(worst / PASS_SENDS_PER_DAY);
-  const daysLeft = Number((guessLimitAt(at) - now) / DAY);
+  const daysLeft = Number(((final === null ? now : guessLimitAt(final)) - now) / DAY); // the backstop: 30 days after the question became final
   return {
     ...{ pot: at.address as Address, pass: at.pot.guess.pass, entries: at.pot.entryCount, passes_left: left },
     ...{ worst_sends_left: worst, per_day: PASS_SENDS_PER_DAY, days_needed: days, days_left: daysLeft, fits: days <= daysLeft ? "yes" : "no" },

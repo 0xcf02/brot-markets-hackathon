@@ -25,7 +25,7 @@ import { bounded, boundFigures, noteSends, sendsLeft } from "./guess-budget";
 import { listPotEntries, type PotAt, type PotEntryAt } from "./pot-chain";
 import type { PotDutyDeps, PotReport } from "./pot-duty";
 import { releaseHolds } from "./pot-held";
-import { needsPotEntries, planPot, potStepKey, type PotStep } from "./pot-plan";
+import { finalMoment, needsPotEntries, planPot, potStepKey, type PotStep } from "./pot-plan";
 import { dryKey, remember, type PotState } from "./pot-state";
 import { itemOf, landPotUsdc } from "./pot-usdc";
 import { alertInvariants } from "./settle-alert";
@@ -143,7 +143,7 @@ export async function potPass(run: PotRun, first: PotAt): Promise<PotPass> {
     for (const part of chunks(eligible, Math.max(1, landing.batchMax))) {
       if (!run.inBudget()) break; // the run's time is checked between transactions, not only between pots
       if (limited && sendsLeft(deps.memory, current.address, chain.unixTimestamp) === 0) {
-        const detail = boundFigures(current, chain.unixTimestamp, landing.batchMax);
+        const detail = boundFigures(current, chain.unixTimestamp, landing.batchMax, finalMoment(current, chain));
         const day = chain.unixTimestamp / 86_400n;
         if (deps.memory.firstAlert(`guess_pass:${current.address}:daily:${day}`))
           deps.alerter?.alert("guess_pass", `${current.address}:daily:${day}`, { ...detail, stage: "daily_bound", runbook: "guess-pass" });

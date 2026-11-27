@@ -8,7 +8,7 @@
  *          failed (`ceil(log2(points))` passes after the claimed one: the last allowed pass still running is no alarm).
  *          `claim_unread` and `claim_zero` are the resolution's (cake-resolve.ts); `daily_bound` is the pass work's (guess-budget.ts).
  *          `guess_unconfirmed`: a pot whose radius is still not confirmed 1 h, 6 h, 24 h and 7 d after its question became final, and 7 d,
- *          1 d and 1 h before the backstop (`GUESS_RADIUS_LIMIT_SECS` after `resolved_at`: the pot is then finalized as a Refund, everything
+ *          1 d and 1 h before the backstop (the ordinary 30 days after the question became final: the pot is then finalized as a Refund, everything
  *          back). Each alert is said once (the cycle's keys), and says the pot, the pass and the figures.
  * Version: 0.2.0 (the fix round: extra_pass for a confirmed pot too and once a day; bound_reached only when the last pass failed; 0.1.0)
  * Sprint:  52 (lane qs)
@@ -63,11 +63,12 @@ export function watchGuess(deps: Deps, view: Pick<ChainView, "pots" | "chain">) 
       if (boundReached(p.guess.pass, p.guessState, bound) && p.guessState !== GUESS_CONFIRMED)
         say("guess_pass", `${at.address}:bound`, { ...base, stage: "bound_reached", runbook: "guess-pass" });
       const final = finalMoment(at, view.chain);
-      const left = guessLimitAt(at) - now;
+      const limit = final === null ? null : guessLimitAt(final); // no backstop is near while the question is not final
+      const left = limit === null ? null : limit - now;
       const since = final === null ? null : now - final;
       const after = since === null ? undefined : [...FINAL_MARKS_SECS].reverse().find((m) => since >= m);
-      const before = [...LEFT_MARKS_SECS].reverse().find((m) => left <= m);
-      const more = { ...base, backstopAt: Number(guessLimitAt(at)), runbook: "guess-unconfirmed" };
+      const before = left === null ? undefined : [...LEFT_MARKS_SECS].reverse().find((m) => left <= m);
+      const more = { ...base, backstopAt: limit === null ? 0 : Number(limit), runbook: "guess-unconfirmed" };
       if (after !== undefined) say("guess_unconfirmed", `${at.address}:final:${after}`, { ...more, stage: "after_final" });
       if (before !== undefined) say("guess_unconfirmed", `${at.address}:left:${before}`, { ...more, stage: "backstop_near" });
     } catch {

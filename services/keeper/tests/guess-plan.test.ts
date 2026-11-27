@@ -20,7 +20,7 @@ import type { PotAt, PotEntryAt } from "../src/pot-chain";
 import { planPot } from "../src/pot-plan";
 
 const FINAL = 1_000_000n;
-const LIMIT = BigInt(QUESTION_CONSTANTS.GUESS_RADIUS_LIMIT_SECS);
+const LIMIT = BigInt(QUESTION_CONSTANTS.POT_FINALIZE_LIMIT_SECS); // the ordinary backstop, from the question's FINAL moment
 const chainAt = (t: bigint) => ({ unixTimestamp: t, slot: 1n, epoch: 0n }) as never;
 const POT = "11111111111111111111111111111112" as never;
 
@@ -89,11 +89,21 @@ describe("the plan of a typed guess's pot", () => {
 
   test("an unconfirmed pot is finalized at the backstop and nothing else is planned; before it, the passes", () => {
     const stuck = potOf({ state: 2, joinsTallied: 6 });
-    const resolvedAt = (stuck.pot as { resolvedAt: bigint }).resolvedAt;
-    expect(kinds(planPot(stuck, [entry(1)], chainAt(resolvedAt + LIMIT - 1n)))).toEqual(["guessRecount"]);
-    expect(kinds(planPot(stuck, [entry(1)], chainAt(resolvedAt + LIMIT)))).toEqual(["finalize"]);
+    expect(kinds(planPot(stuck, [entry(1)], chainAt(FINAL + LIMIT - 1n)))).toEqual(["guessRecount"]);
+    expect(kinds(planPot(stuck, [entry(1)], chainAt(FINAL + LIMIT)))).toEqual(["finalize"]);
     const slow = potOf({ state: 1, joinsTallied: 0 });
-    expect(kinds(planPot(slow, [entry(1, { joinsTallied: 0 })], chainAt(resolvedAt + LIMIT)))).toEqual(["finalize"]);
+    expect(kinds(planPot(slow, [entry(1, { joinsTallied: 0 })], chainAt(FINAL + LIMIT)))).toEqual(["finalize"]);
+  });
+
+  test("the backstop counts from the FINAL moment whatever the review window: a 12-hour and a 30-day window (lane qp's fix round)", () => {
+    for (const window of [43_200n, BigInt(QUESTION_CONSTANTS.POT_FINALIZE_LIMIT_SECS)]) {
+      const stuck = potOf({ state: 2, joinsTallied: 6 });
+      (stuck.pot as { resolvedAt: bigint }).resolvedAt = FINAL - window; // the question became final `window` after the resolution
+      // the old rule (30 days after the resolution) would have refunded a 30-day-window pot the moment it became final
+      expect(kinds(planPot(stuck, [entry(1)], chainAt(FINAL + 10n)))).toEqual(["guessRecount"]);
+      expect(kinds(planPot(stuck, [entry(1)], chainAt(FINAL + LIMIT - 1n)))).toEqual(["guessRecount"]);
+      expect(kinds(planPot(stuck, [entry(1)], chainAt(FINAL + LIMIT)))).toEqual(["finalize"]);
+    }
   });
 
   test("a void and a Cake not resolved are the ordinary plan's, never the passes'", () => {
@@ -140,8 +150,17 @@ describe("a typed guess's grid and alerts", () => {
     expect(said(at, FINAL + 3_599n).out).toEqual([]);
     expect(said(at, FINAL + FINAL_MARKS_SECS[0]!).out).toEqual([`guess_unconfirmed:${POT}:final:3600`]);
     expect(said(at, FINAL + FINAL_MARKS_SECS[3]!).out).toEqual([`guess_unconfirmed:${POT}:final:604800`]);
-    const backstop = (at.pot as { resolvedAt: bigint }).resolvedAt + LIMIT;
+    const backstop = FINAL + LIMIT;
     expect(said(at, backstop - LEFT_MARKS_SECS[2]!).out).toContain(`guess_unconfirmed:${POT}:left:3600`);
+    expect(said(at, backstop - LEFT_MARKS_SECS[0]! - 1n).out.filter((k) => k.includes(":left:"))).toEqual([]);
+    // a 30-day review window: the backstop is 30 days after the final moment, never counted from the resolution (nothing "near" while it is not final)
+    const slow = potOf({ state: 1 });
+    (slow.pot as { resolvedAt: bigint }).resolvedAt = FINAL - LIMIT;
+    expect(said(slow, FINAL + 10n).out.filter((k) => k.includes(":left:"))).toEqual([]);
+    const notFinal = potOf({ state: 1 });
+    (notFinal.pot as { finalAt: bigint; reviewEndsAt: bigint }).finalAt = 0n;
+    (notFinal.pot as { reviewEndsAt: bigint }).reviewEndsAt = FINAL + 100_000_000n;
+    expect(said(notFinal, FINAL).out).toEqual([]);
     expect(said(potOf({ state: 3 }), FINAL + 1_000_000n).out).toEqual([]);
     expect(said(potOf({ entries: 0 }), FINAL + 1_000_000n).out).toEqual([]);
     const other = said(potOf({ format: Format.Race }), FINAL + 1_000_000n);

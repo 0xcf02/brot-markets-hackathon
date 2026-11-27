@@ -5,8 +5,9 @@
  *          (`guess_state` 1) every entry's joins are tallied in pages, which counts the entry once into the pass, and a LATER pass counts an
  *          entry already read with a tally of zero joins; when the pass fails (`guess_state` 2) the step is `pot_guess_recount`, which
  *          starts the next pass at the program's own median radius; once confirmed (`guess_state` 3), or the pot has no entry, the
- *          ordinary `pot_finalize`. Thirty days after `resolved_at` with the radius still unconfirmed the pot is finalized as a Refund with
- *          no tally (`pot_finalize` takes the backstop itself), as well as the ordinary backstop of the question's final moment.
+ *          ordinary `pot_finalize`. Thirty days after the question's FINAL moment (the ordinary backstop, lane qp's fix round: no pass can start
+ *          before the question is final, so a limit counted from the resolution would refund a pot under a 30-day review window) with the radius
+ *          still unconfirmed the pot is finalized as a Refund with no tally (`pot_finalize` takes the backstop itself).
  *          A pot with the Cake's state not resolved, a void, or a question not final yet has nothing here.
  * Version: 0.1.0
  * Sprint:  52 (lane qs)
@@ -77,17 +78,23 @@ export function recountEntries(at: PotAt, entries: readonly PotEntryAt[] | null)
 export const needsRecountEntries = (at: PotAt): boolean =>
   guessActive(at) && at.pot.guessState === GUESS_RUNNING && at.pot.guess.pass >= 2;
 
-/** Seconds after `resolved_at` at which an unconfirmed radius is finalized as a Refund. */
-export const guessLimitAt = (at: PotAt): bigint => at.pot.resolvedAt + BigInt(QUESTION_CONSTANTS.GUESS_RADIUS_LIMIT_SECS);
+/** The moment an unconfirmed radius is finalized as a Refund: the ordinary backstop, 30 days after the question became final (`final`). */
+export const guessLimitAt = (final: bigint): bigint => final + BigInt(QUESTION_CONSTANTS.POT_FINALIZE_LIMIT_SECS);
 
 /**
  * The steps of a guess pot in review once its question is final (`final` true), apart from the pages of the first pass's tally,
  * which pot-plan.ts keeps. `pages` are those pages, given back with them when the pass runs.
  */
-export function guessSteps(at: PotAt, entries: readonly PotEntryAt[] | null, now: bigint, pages: PotStep[]): PotStep[] {
+export function guessSteps(
+  at: PotAt,
+  entries: readonly PotEntryAt[] | null,
+  now: bigint,
+  pages: PotStep[],
+  final: bigint,
+): PotStep[] {
   const pot: Address = at.address;
   if (!guessActive(at)) return pages;
-  if (!guessDone(at) && now >= guessLimitAt(at)) return [{ kind: "finalize", pot }]; // the backstop: Refund, no tally
+  if (!guessDone(at) && now >= guessLimitAt(final)) return [{ kind: "finalize", pot }]; // the backstop: Refund, no tally
   if (at.pot.guessState === GUESS_FAILED) return [{ kind: "guessRecount", pot }];
   if (guessDone(at)) return pages; // the tally of every join is the plan's; then the finalize
   const zero = recountEntries(at, entries).map(

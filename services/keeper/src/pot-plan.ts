@@ -109,8 +109,8 @@ export function planPot(at: PotAt, entries: readonly PotEntryAt[] | null, chain:
     // Sprint 52: a typed guess's pot runs radius passes (guess-plan.ts); its own plan once the question is final.
     const fm = guessActive(at) ? finalMoment(at, chain) : null;
     if (fm !== null) {
-      // The backstop (`resolved_at` + 30 days, never later than the question's final moment + 30 days) is guessSteps's.
-      const steps = guessSteps(at, entries, now, entries ? tallies(pot, entries) : []);
+      // The backstop (the question's final moment + 30 days, the ordinary one) is guessSteps's.
+      const steps = guessSteps(at, entries, now, entries ? tallies(pot, entries) : [], fm);
       return steps.length > 0 || !guessDone(at) ? steps : [{ kind: "finalize", pot }]; // a confirmed pot's joins are all read
     }
     if (tallyOpen(at, chain)) {
