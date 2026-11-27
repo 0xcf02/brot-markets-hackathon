@@ -1,8 +1,9 @@
 /**
  * Purpose: the admin panel's words (English, as the site's per L-01; D-m vocabulary: campaign, entry, baker, creator,
- *          pot): the top bar's button, the sign-in page and its failures, the shell, and the planned sections.
- * Version: 0.1.1
- * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19)
+ *          pot): the top bar's button, the sign-in page and its failures, the shell, and the planned sections. Since the
+ *          security hardening, a rate limit's refusal says how long to wait.
+ * Version: 0.1.2 (the sign-in's rate limit and body ceiling in words)
+ * Sprint:  the admin panel (outside the roadmap; asked by Ronaldo on 2026-10-19); security hardening, 2026-11-17
  */
 export const ADMIN = {
   button: "Admin",
@@ -44,4 +45,13 @@ export const SIGN_IN_FAILURES: Record<string, string> = {
   challenge_expired: "The sign-in request expired. Try again.",
   challenge_used: "That sign-in request was already used. Try again.",
   bad_signature: "The signature did not match this wallet. Try again.",
+  body_too_large: "The sign-in request was refused as too large. Reload the page and try again.",
 };
+
+/** A refusal in words: a rate limit says how long to wait (its Retry-After, in seconds), the rest from the table. */
+export function signInFailure(code: string, retryAfter: string | null): string {
+  if (code !== "rate_limited") return SIGN_IN_FAILURES[code] ?? ADMIN.signIn.failed;
+  const seconds = retryAfter !== null && /^\d{1,5}$/.test(retryAfter.trim()) ? Number(retryAfter.trim()) : null;
+  const wait = seconds === null ? "a minute" : seconds === 1 ? "1 second" : `${seconds} seconds`;
+  return `Too many sign-in attempts from here or in all. Wait ${wait} and try again.`;
+}

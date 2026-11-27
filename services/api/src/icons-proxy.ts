@@ -5,19 +5,23 @@
  *          `if-none-match`, and the opaque salted keys of the client's address and of its /24 or /48 (`x-brot-client`,
  *          `x-brot-network`, client-key.ts) that the icon service counts its limits by; no cookie, no address. As on
  *          the Crumbs routes, `cf-connecting-ip` is trusted only on a request carrying the tunnel's secret header when
- *          one is set (the security review, L1); without it, a loopback caller is the loopback address. The answer
+ *          one is set (the security review, L1). Since the hardening of 2026-11-17 a request with no client to trust
+ *          (`trustedClientOf`: a loopback peer without that header, as every visitor was before Cloudflare's rule
+ *          covered `/api/v1/`) sends no key at all, and the icon service counts it by its global limits alone, where
+ *          before every visitor shared the loopback address's one per-client bucket of six a minute. The answer
  *          keeps its status, body (at most 512 KiB), `content-type`, `cache-control` and `etag`, and the API sets
  *          `nosniff`, `Content-Security-Policy: default-src 'none'` and its CORS; nothing else of it comes back.
  *          Failures answer in the API's error shape, never with the service's URL: 504 `icons_timeout` after 15 s (a
  *          fetch takes up to 4 s of RPC and 10 s of fetching), 503 `icons_unavailable`, 502 `icons_too_large`.
  *          Since 0.3.0 (§7.4), `GET /api/v1/tokens` takes the same way: the token list the icon service builds, whole
  *          (at most 512 KiB), filtered in the browser.
- * Version: 0.3.0 (the token list's route; 0.2.0, the security review: the network key, the tunnel's secret, 15 s; 0.1.0, the proxy)
- * Sprint:  43 (the token beside its ticker)
+ * Version: 0.4.0 (2026-11-17: no key without a trusted client; 0.3.0, the token list's route; 0.2.0, the security
+ *          review: the network key, the tunnel's secret, 15 s; 0.1.0, the proxy)
+ * Sprint:  43 (the token beside its ticker); security hardening, 2026-11-17
  */
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { randomBytes } from "node:crypto";
 
-import { clientAddressOf, clientKeyOf, networkOf } from "./client-key";
+import { clientKeyOf, networkOf, trustedClientOf } from "./client-key";
 import { capped, NO_BODY } from "./indexer-proxy";
 
 export const ICONS_ROUTE = /^\/api\/v1\/(icons\/[1-9A-HJ-NP-Za-km-z]{32,44}|tokens)$/;
@@ -34,9 +38,6 @@ export type IconsProxyOptions = {
   timeoutMs?: number;
 };
 
-const same = (a: string, b: string) =>
-  a.length === b.length && timingSafeEqual(new TextEncoder().encode(a), new TextEncoder().encode(b));
-
 const failure = (status: number, code: string, message: string, cors: string) =>
   new Response(JSON.stringify({ error: { code, message } }), {
     status,
@@ -51,8 +52,7 @@ export function createIconsProxy(base: string | null, o: IconsProxyOptions = {})
     if (base === null) return failure(503, "icons_unavailable", "icons are not served from here", cors);
     if (url.search) return failure(400, "bad_query", "this route takes no parameters", cors);
     const headers: Record<string, string> = {};
-    const tunnel = !o.tunnelSecret || same(request.headers.get("x-brot-tunnel") ?? "", o.tunnelSecret);
-    const address = clientAddressOf(peer, request.headers.get("cf-connecting-ip"), (o.trustCf ?? false) && tunnel);
+    const address = trustedClientOf(request, peer, o);
     if (address !== null) {
       headers["x-brot-client"] = clientKeyOf(address, salt);
       headers["x-brot-network"] = clientKeyOf(networkOf(address), salt);

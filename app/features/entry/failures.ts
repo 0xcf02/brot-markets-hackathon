@@ -53,6 +53,8 @@ export type Failure = {
   code: number | null;
   name: BrotErrorName | null;
   programMessage: string | null;
+  /** A USDC account that cannot pay (the SDK's `funds` stop): why, and the units needed and held. */
+  funds?: { problem: string; need: bigint; have: bigint };
 };
 
 /** The program's refusals of a join, by the failure the panel tells. Any other refusal is "transactionFailed". */
@@ -170,3 +172,9 @@ export const nothingSent = (failure: Failure): boolean => failure.notSent === tr
 
 export const notLanded = (): Failure => plain("notLanded");
 export const failure = plain;
+
+/** The SDK's `funds` stop as a failure that keeps its figures, so the screen can say what is needed and held. */
+export const shortUsdc = (funds: { problem: string; need: bigint; have: bigint }): Failure => ({
+  ...plain("notEnoughUsdc"),
+  funds: { problem: funds.problem, need: funds.need, have: funds.have },
+});

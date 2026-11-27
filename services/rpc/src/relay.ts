@@ -2,24 +2,27 @@
  * Purpose: brot-rpc's handler (TP §3.5, §6; proposal §2.6; Sprint 08): one JSON-RPC 2.0 call per POST, in this order —
  *          the body's size (8 KB), its shape (no batch), the method and its arguments (allowlist.ts), the programs a
  *          transaction holds and, for a join or an opening, the visitor's country (CF-IPCountry against the configured
- *          list, empty by default), the client's token bucket, the short cache, the daily budget — and only then the
- *          upstream, whose account answers are cut by owner (accounts.ts). Refusals are JSON-RPC errors with no detail
- *          of the upstream; no IP, key or parameter is logged or kept beyond the in-memory limits. GET /healthz, on the
- *          server only.
- * Version: 0.2.0 (Sprint 36 lane s36f1: the site's lists, their short cache and own buckets; 0.1.1, Sprint 37)
- * Sprint:  08 (indexer, API, relay and points); 37 (lane s37c); 36 (lane s36f1)
+ *          list, empty by default), the client's token bucket, the short cache, the client's and its network's daily
+ *          caps (daily-caps.ts, since 2026-11-17), the daily budget — and only then the upstream, whose account answers
+ *          are cut by owner (accounts.ts). Refusals are JSON-RPC errors with no detail of the upstream; no IP, key or
+ *          parameter is logged or kept beyond the in-memory limits. GET /healthz, on the server only.
+ * Version: 0.4.0 (2026-11-18: the budget in billed credits, a Pyth account's longer cache; 0.3.0, 2026-11-17: the daily caps; 0.2.0, Sprint 36 lane s36f1: the site's lists; 0.1.1, Sprint 37)
+ * Sprint:  08 (indexer, API, relay and points); 37 (lane s37c); 36 (lane s36f1); security hardening, 2026-11-17
  */
 import { timingSafeEqual } from "node:crypto";
 
-import { cacheable, isProgramDataSlice, served, servedProgramData, type AccountInfo } from "./accounts";
+import { allCacheable, allPriceAccounts, cut, cutList, isProgramDataSlice } from "./accounts";
 import { checkParams, METHODS } from "./allowlist";
 import type { RelayConfig } from "./config";
+import type { DailyCaps } from "./daily-caps";
 import { areaKey, clientKey, type Budget, type Cache, type Limiter } from "./limits";
 import type { ListGate } from "./list-gate";
 import { LIST_CACHE_MS, LIST_MAX_ITEMS, listKey } from "./program-accounts";
 import { checkTransaction } from "./transaction";
 
 export type Upstream = (body: string) => Promise<{ status: number; text: string }>;
+/** What one upstream call costs on the one devnet key (Helius's dashboard, 2026-11-18): the daily budget's unit. */
+export const UPSTREAM_CREDITS = 1;
 export type RelayDeps = {
   config: RelayConfig;
   /** The program's ProgramData address, derived once at start (A-8). */
@@ -29,6 +32,8 @@ export type RelayDeps = {
   /** A wider bucket per IPv6 /48, so one customer's many /64s cannot each start full (the security review, M3). */
   area?: Limiter;
   budget: Budget;
+  /** Each client's and network's credits per UTC day, reads and signing apart (daily-caps.ts, 2026-11-17). */
+  caps?: DailyCaps;
   cache: Cache;
   /** The site's two lists' own buckets, taken on a cache miss (list-gate.ts; the fix round, red team M2). */
   lists?: ListGate;
@@ -141,7 +146,14 @@ function handler(
     }
     if (list && d.lists && !d.lists.take(clientKey(ip)))
       return error(id, REFUSED.rate, "too many requests; try again in a moment", 429, "rate");
-    if (!d.budget.spend(spec.weight, spec.signing === true))
+    if (d.caps && !d.caps.spend(ip, spec.weight, spec.signing === true)) {
+      const daily = error(id, REFUSED.rate, "too many requests today; try again later", 429, "daily");
+      daily.headers.set("retry-after", String(d.caps.resetIn()));
+      return daily;
+    }
+    // The budget counts what the provider bills, measured on 2026-11-18: 1 credit a call on the one devnet key,
+    // getProgramAccounts too. The weights stay the clients' fairness measure (the buckets and the daily caps).
+    if (!d.budget.spend(UPSTREAM_CREDITS, spec.signing === true))
       return error(id, REFUSED.budget, "the relay's daily budget is spent", 503, "budget");
     let up: { status: number; text: string };
     try {
@@ -165,29 +177,10 @@ function handler(
       return error(id, CODE.upstream, "the list is longer than the relay carries", 502, "upstream");
     const result =
       spec.kind === "account" ? cut(answer.result, programData) : list ? cutList(answer.result) : answer.result;
-    const ttl =
-      spec.kind === "rent" ? 60_000 : list ? LIST_CACHE_MS : key && allCacheable(result) ? d.config.cacheMs : 0;
+    const short = allPriceAccounts(result) ? d.config.priceCacheMs : d.config.cacheMs;
+    const ttl = spec.kind === "rent" ? 60_000 : list ? LIST_CACHE_MS : key && allCacheable(result) ? short : 0;
     if (key && !programData && ttl > 0) d.cache.set(key, result, ttl);
     d.count?.(call.method);
     return reply({ jsonrpc: "2.0", id, result });
   };
 }
-
-/** An account answer cut by owner: `value` is one account (getAccountInfo) or a list (getMultipleAccounts). */
-function cut(result: unknown, programData: boolean): unknown {
-  const r = result as { value?: unknown } | null;
-  if (!r || typeof r !== "object" || !("value" in r)) return result;
-  const one = (info: unknown) => (programData ? servedProgramData : served)(info as AccountInfo);
-  return { ...r, value: Array.isArray(r.value) ? r.value.map(one) : one(r.value) };
-}
-
-/** A list's accounts cut by owner as well (the program's own come back whole); an answer that is no list lists none. */
-function cutList(result: unknown): unknown {
-  if (!Array.isArray(result)) return [];
-  return result.map((item: { account?: AccountInfo } | null) => ({ ...item, account: served(item?.account ?? null) }));
-}
-
-const allCacheable = (result: unknown) => {
-  const value = (result as { value?: unknown } | null)?.value;
-  return Array.isArray(value) ? value.every((v) => cacheable(v as AccountInfo)) : cacheable(value as AccountInfo);
-};

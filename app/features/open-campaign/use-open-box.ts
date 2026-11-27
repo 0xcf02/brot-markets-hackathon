@@ -28,6 +28,7 @@ import { accountOf, daysFrom, secondsFrom, type Draft } from "./draft";
 import { readDuplicate } from "./duplicate";
 import { readDraftAccounts, readWorld, type BoxWorld } from "./reads";
 import { loadOpening, pruneSettledOpenings } from "./retry-guard";
+import { onOfferedTier } from "./tiers";
 
 const REFRESH_MS = 15_000;
 const ACCOUNT_DEBOUNCE_MS = 400;
@@ -80,6 +81,7 @@ export function useOpenBox(initial: Draft) {
           if (!live) return;
           setWorld(next);
           setReadFailed(false);
+          setDraft((d) => onOfferedTier(d, next.config?.tiers));
           setDraft((d) =>
             d.deadline && "days" in d.deadline
               ? { ...d, deadline: { at: daysFrom(next.clock.unixTimestamp, d.deadline.days) } }
