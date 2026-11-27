@@ -16,7 +16,7 @@ import { Format, storedFormats, SubjectSource, type GlobalConfig } from "@brot/s
 
 import { SITE_CLUSTER } from "@/lib/config";
 
-/** The pot formats this build offers a page for (F4 and F5, and Sprint 51's race, when, how many and ranking; the rest come later). */
+/** The pot formats this build offers a page for (F4 and F5, Sprint 51's race, when, how many and ranking, and Sprint 52's typed guess). */
 export const POT_FORMATS: readonly Format[] = [
   Format.MultipleChoice,
   Format.Ranges,
@@ -24,6 +24,8 @@ export const POT_FORMATS: readonly Format[] = [
   Format.When,
   Format.HowMany,
   Format.Ranking,
+  // Sprint 52: the typed guess (F7), hidden while its bit is off like the others.
+  Format.Guess,
 ];
 
 type Cluster = typeof SITE_CLUSTER;

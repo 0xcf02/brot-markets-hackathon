@@ -85,11 +85,25 @@ export const PotRankViewSchema = z.object({
   orders: z.array(z.array(z.number().int())).catch([]),
 });
 
-/** The four formats' view: a race, when, how many or a ranking. */
+/**
+ * A typed guess's view (Sprint 52 [PROP: lane qs serves it; `~/.cache/bt-orch/orch/s52-qw-needs-from-qs.txt`]): the guesses placed so far,
+ * each entry's guess once (a decimal string in the feed's own units, public chain data, no wallet and no amount), the measured value and the
+ * confirmed radius once there are, and how many entries won. Every part is optional and nullable.
+ */
+export const PotGuessViewSchema = z.object({
+  kind: z.literal("guess"),
+  guesses: lenient(z.array(Signed).max(5_000)),
+  measured: lenient(Signed),
+  radius: lenient(Count),
+  winners: lenient(z.number().int().nonnegative()),
+});
+
+/** The formats' view: a race, when, how many, a ranking or a typed guess. */
 export const PotFormatViewSchema = z.discriminatedUnion("kind", [
   PotRaceViewSchema,
   PotWhenViewSchema,
   PotCountViewSchema,
   PotRankViewSchema,
+  PotGuessViewSchema,
 ]);
 export type PotFormatView = z.infer<typeof PotFormatViewSchema>;

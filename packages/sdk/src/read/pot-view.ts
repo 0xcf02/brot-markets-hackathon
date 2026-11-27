@@ -34,8 +34,15 @@
 import { CakeState, Format } from "../idl/generated/types";
 import { PotSettleMode } from "../idl/generated/types";
 import { Status, VoidReason } from "./constants";
-import { contestOf, progressOf, type PotClock, type PotProgress } from "./pot-view-parts";
-export type { PotProgress } from "./pot-view-parts";
+import {
+  contestOf,
+  guessViewOf,
+  progressOf,
+  type PotClock,
+  type PotGuessView,
+  type PotProgress,
+} from "./pot-view-parts";
+export type { PotGuessView, PotProgress } from "./pot-view-parts";
 import { QUESTION_CONSTANTS } from "./questions-constants";
 import type { ChainTime } from "./rpc";
 import type { PublicView } from "./view";
@@ -64,6 +71,8 @@ export type PotPublicView = Omit<PublicView, "closedBecause" | "state"> & {
    * after the review". `false` for every other question, for a contested or a final one, and for a race read without its book.
    */
   decidedEarly: boolean;
+  /** A typed guess's radius pass (Sprint 52): present only on a pot with no answers; the radius, the pass and the 30-day backstop. */
+  guess?: PotGuessView;
 };
 
 /**
@@ -94,12 +103,18 @@ export const raceDecidedEarly = (cake: PotCakeView | undefined): boolean =>
 export const earlyLineShown = (a: { early: boolean; reviewing: boolean; contested: boolean }): boolean =>
   a.early && a.reviewing && !a.contested;
 
-/** The public state of `pot` at chain time `chain`. Throws on a status the program never writes. */
+/** The public state of `pot` at chain time `chain`; a typed guess's pot also carries its radius view. Throws on a status the program never writes. */
 export function potPublicState(
   pot: PotClock,
   chain: ChainTime,
   opts: { locked?: boolean; cake?: PotCakeView } = {},
 ): PotPublicView {
+  const view = stateOf(pot, chain, opts);
+  const guess = guessViewOf(pot);
+  return guess ? { ...view, guess } : view;
+}
+
+function stateOf(pot: PotClock, chain: ChainTime, opts: { locked?: boolean; cake?: PotCakeView } = {}): PotPublicView {
   const early = raceDecidedEarly(opts.cake);
   const base = {
     decidedEarly: false,

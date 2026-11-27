@@ -36,7 +36,9 @@ export const POT_COPY = {
               ? "How many"
               : format === Format.Ranking || format === "Ranking"
                 ? "Ranking"
-                : "A question with several answers",
+                : format === Format.Guess || format === "Guess"
+                  ? "A guess"
+                  : "A question with several answers",
   /** [PROP, Sprint 51] A race decided early: its touch book closed before the deadline and the review runs; nothing is paid yet. */
   decidedEarly: "Decided early, paying after the review. It can be confirmed or contested before it is final.",
   /** [PROP, Sprint 51's fix round] A contested result: not final until the contest is decided. */
