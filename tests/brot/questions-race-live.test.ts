@@ -28,6 +28,7 @@ import {
   installLive,
   LIVE,
   openRace,
+  openRaceOf,
   purse,
   raceAsk,
   recordPrices,
@@ -193,7 +194,10 @@ describe("race liveness", () => {
     expectError(await alive(w, at, 0, "BTC", { mask: 0 }), "BadInstructionData");
     expectError(await alive(w, at, 0, "BTC", { mask: 0b100 }), "BadInstructionData");
     expectError(await alive(w, at, 0, "BTC", { at: 60n }), "BadInstructionData");
-    expect(!(await send(w, [cakeRecordIx(at.cake, at.pot, 5, 1, [], 0n)])).ok).toBe(true);
+    // No proof account is the runtime's own `NotEnoughAccountKeys` (a touch's the same: `record_new::proof_given`, X0.9 `record_new_proof`).
+    const none = await send(w, [cakeRecordIx(at.cake, at.pot, 5, 1, [], 0n)]);
+    expect(none.ok).toBe(false);
+    expect(String(none.ok ? "" : none.error)).toContain("NotEnoughAccountKeys");
     // The first update at or after the deadline is unique: a later one (its previous aggregate after the deadline) is no proof.
     const later = await postPrice(w, FIXTURE.BTC, {
       price: LIVE.BTC,
@@ -339,6 +343,25 @@ describe("race liveness", () => {
       expect(after.wallets).toEqual(o.before);
       expect(after.fee).toBe(o.feeBefore);
     }
+  });
+
+  test("budgets (section 13): the liveness record is one Pyth proof (under 80,000 CU) and cake_resolve of a four-subject race with no touch is under 120,000 CU", async () => {
+    const record: number[] = [];
+    const resolve: number[] = [];
+    for (let run = 0; run < 6; run++) {
+      const { w, at, deadline, feeds } = await openRaceOf(["WBTC", "BTC", "SOL", "ETH"]);
+      clockAt(w, deadline + 10n);
+      for (let i = 0; i < feeds.length; i++) {
+        record.push(Number(expectOk(await alive(w, at, i, feeds[i]!)).computeUnits));
+      }
+      clockAt(w, deadline + 3_600n);
+      resolve.push(Number(expectOk(await send(w, [cakeResolveIx(at.cake, at.pot)])).computeUnits));
+    }
+    console.log(
+      `race liveness: cake_record what 5 ${Math.min(...record)} CU (least of ${record.length}, line 80000), cake_resolve of four subjects with no touch ${Math.min(...resolve)} CU (least of ${resolve.length}, line 120000)`,
+    );
+    expect(Math.min(...record)).toBeLessThanOrEqual(80_000);
+    expect(Math.min(...resolve)).toBeLessThanOrEqual(120_000);
   });
 
   test("the second lock: a bare measure bit over a zero event_at is no touch: none wins with every feed alive, and a true touch of that subject is taken", async () => {

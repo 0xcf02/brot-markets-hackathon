@@ -1,11 +1,12 @@
 /**
  * Purpose: the guess pot's radius backstop (QUESTION-FORMATS-SPEC 1.0.5 sections 6.7 and 7.2, I27; Sprint 52), through the
- *          binary in LiteSVM, in SOL and in USDC: a pot whose radius is not confirmed 30 days after its resolution is refused
- *          its snapshot one second before and settles as a `Refund` with `MissedWindow` at the limit, whatever the pass has
- *          done (nothing tallied, half tallied, a recount pass half run, a failed pass waiting for its recount), and every
- *          entry comes back whole to the last unit, the pot closing. Needs the SBF build.
+ *          binary in LiteSVM, in SOL and in USDC: a pot whose radius is not confirmed 30 days after the question became final (the
+ *          one backstop of every pot, `pot_finalize`'s; the fix round dropped the second limit counted from the resolution) is
+ *          refused its snapshot one second before and settles as a `Refund` with `MissedWindow` at the limit, whatever the
+ *          pass has done (nothing tallied, half tallied, a recount pass half run, a failed pass waiting for its recount), and
+ *          every entry comes back whole to the last unit, the pot closing. Needs the SBF build.
  *          Filter: `bun test tests/ -t "guess backstop"`.
- * Version: 0.1.0
+ * Version: 0.1.1 (Sprint 52 fix round: the limit counts from `final_at`)
  * Sprint:  52 (the typed guess)
  */
 import { describe, expect, test } from "bun:test";
@@ -87,11 +88,11 @@ describe("guess backstop", () => {
     for (const where of ["untallied", "half", "recount", "between"] as const) {
       test(`${usdc ? "USDC" : "SOL"}, ${where}: refused one second before the limit, a Refund with MissedWindow at it, every unit back`, async () => {
         const { w, at, bakers, entries, before, held } = await stage(usdc, where);
-        const resolvedAt = readPot(w, at.pot).resolved_at as bigint;
-        setTime(w.client, resolvedAt + LIMIT - 1n);
+        const finalAt = readPot(w, at.pot).final_at as bigint;
+        setTime(w.client, finalAt + LIMIT - 1n);
         const tallied = where === "untallied" || where === "half" ? "NotTallied" : "RadiusUnconfirmed";
         expectError(await send(w, [await potFinalizeIx(at)]), tallied);
-        setTime(w.client, resolvedAt + LIMIT);
+        setTime(w.client, finalAt + LIMIT);
         expectOk(await send(w, [await potFinalizeIx(at)]));
         const pot = readPot(w, at.pot);
         expect([pot.settle_mode, pot.backstop, pot.void_reason]).toEqual([3, 1, P.VoidReason.MissedWindow]);
@@ -120,6 +121,6 @@ describe("guess backstop", () => {
     expectError(await send(w, [recountIx(at)]), "RecountNotAllowed");
     expectError(await send(w, [await countAgainIx(at, entries[0]!.entry, entries[0]!.baker)]), "RecountNotAllowed");
     expectOk(await send(w, [await countAgainIx(at, entries[1]!.entry, entries[1]!.baker)]));
-    setTime(w.client, (readPot(w, at.pot).resolved_at as bigint) + 5n);
+    setTime(w.client, (readPot(w, at.pot).final_at as bigint) + 5n);
   });
 });
