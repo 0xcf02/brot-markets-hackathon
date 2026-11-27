@@ -14,6 +14,8 @@ import type { PotAnswer } from "@brot/sdk/schemas";
 
 import { POT_COPY } from "./copy";
 import { answerNames, stateOf, type PotStateWord } from "./list-model";
+import { GUESS } from "./guess-copy";
+import { closedGuess, guessQuestion, type ClosedGuess } from "./guess-question";
 import { moneyText } from "./model-parts";
 import { factsOfRoute, newQuestionLine } from "./question-new";
 
@@ -47,12 +49,16 @@ export type ClosedPotModel = {
   paidLine: string | null;
   notes: string[];
   demo: string | null;
+  /** A typed guess has no answers: its value, radius and the closest guesses stand in their place (./guess-question.ts), else `null`. */
+  guess: ClosedGuess | null;
 };
 
 /** The question's sentence from the route's names: the live page's own templates, a route that names too little gives the kind. */
 export function closedQuestion(p: Pick<PotAnswer, "names" | "view">, names: readonly string[]): string {
   const n = p.names;
   if (!n) return POT_COPY.kindOf(undefined);
+  // Sprint 52: a typed guess is the catalogue's sentence for it, never "A guess".
+  if (n.format === "Guess") return guessQuestion(n);
   // Sprint 51: a race, when, how many and a ranking are told by ./question-new.ts.
   const fresh = factsOfRoute(p, names);
   if (fresh) return newQuestionLine(fresh);
@@ -126,23 +132,30 @@ export function closedPotModel(p: PotAnswer, now: bigint): ClosedPotModel {
         ? POT_COPY.nobodyRight
         : POT_COPY.stateLine[state];
   const format = p.names?.format;
+  const guess = format === "Guess" ? closedGuess(p, voided) : null;
   return {
+    guess,
     question: closedQuestion(p, names),
     kind: POT_COPY.kindOf(format),
     state,
     stateWord: POT_COPY.state[state],
     stateLine: line,
-    answers: money.map((m, i) => ({
-      index: i,
-      name: names[i] ?? `Answer ${i + 1}`,
-      moneyText: moneyText(m, usdc),
-      percent: total === 0n ? 0 : Number((m * 100n) / total),
-      winner: winners.includes(i),
-      change: changeOf(p, i, voided),
-    })),
-    tied: winners.length > 1,
+    // A guess pot has no answers: the pool's columns are not answers, and "Answer 1" is never a winner (red team M1).
+    answers: guess
+      ? []
+      : money.map((m, i) => ({
+          index: i,
+          name: names[i] ?? `Answer ${i + 1}`,
+          moneyText: moneyText(m, usdc),
+          percent: total === 0n ? 0 : Number((m * 100n) / total),
+          winner: winners.includes(i),
+          change: changeOf(p, i, voided),
+        })),
+    tied: !guess && winners.length > 1,
     usdc,
-    standing: POT_COPY.standingClosed(moneyText(total, usdc), money.length, money.filter((m) => m > 0n).length, usdc),
+    standing: guess
+      ? GUESS.standing(p.wallets, `${moneyText(total, usdc)} ${unitName}`)
+      : POT_COPY.standingClosed(moneyText(total, usdc), money.length, money.filter((m) => m > 0n).length, usdc),
     endsLine: `${POT_COPY.endsLabelPast}: ${formatUtc(BigInt(p.deadline_at))}`,
     measuredLine: fromBaseline(p)
       ? POT_COPY.measured(formatUtc(BigInt(p.opens_at)), formatUtc(BigInt(p.deadline_at)).slice(0, 10))

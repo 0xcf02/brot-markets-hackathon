@@ -66,6 +66,10 @@ export const GUESS = {
     `A guess wins if it is within ${radius} of the value: from ${from} to ${to}.`,
   ],
   winners: (n: number): string => `${n} winning guess${n === 1 ? "" : "es"}`,
+  /** A closed pot's winners, as the closest guesses (never an answer marked "Winner"). */
+  closed: (n: number): string => `The closest guesses won: ${n}.`,
+  /** A listed card's line for a guess pot: what the closest guesses did, and what the money is. */
+  card: { open: "The closest guesses win and share the pot.", paid: "The closest guesses won." },
   backstop: (date: string): string => `If the winners are not settled by ${date}, every entry comes back.`,
   pictureTitle: "Where the guesses lie",
   yours: "Your guess",

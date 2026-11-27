@@ -12,10 +12,14 @@ import { earlyLineShown, formatScaled, formatSol } from "@brot/sdk/read";
 import type { PotSummary, PotWalletRow } from "@brot/sdk/schemas";
 
 import { POT_COPY } from "./copy";
+import { GUESS } from "./guess-copy";
+import { guessQuestion } from "./guess-question";
+import { walletWon } from "./list-wins";
 
 import { answerNames } from "./list-names";
 
 export { answerNames };
+export { onWinSurface, walletWon } from "./list-wins";
 
 export type PotStateWord = keyof typeof POT_COPY.state;
 
@@ -54,6 +58,9 @@ export type PotListCard = {
   state: PotStateWord;
   stateWord: string;
   answers: { name: string; money: string; winner: boolean }[];
+  /** A typed guess has no answers: its question in words and one line of what the closest guesses do or did (Sprint 52), else `null`. */
+  question: string | null;
+  guessLine: string | null;
   /** Section 14's sentence, or `null`: a demonstration says so; one the indexer cannot tell about says "maybe". */
   demo: string | null;
   usdc: boolean;
@@ -104,21 +111,34 @@ const linkOf = (p: Pick<PotSummary, "pot" | "phase" | "opening">): string =>
 const money = (units: string, usdc: boolean) =>
   usdc ? formatScaled(BigInt(units), -6).replace(/\.?0+$/, "") : formatSol(BigInt(units)).replace(/\.?0+$/, "");
 
+/** What a listed guess pot says of its winners: the closest guesses, never "Answer 1" (Sprint 52, red team M1). */
+const guessLineOf = (state: PotStateWord, won: boolean): string | null =>
+  state === "Void" || state === "Refunded"
+    ? null
+    : won && (state === "Paid" || state === "Settled")
+      ? GUESS.card.paid
+      : GUESS.card.open;
+
 /** A listed pot as a card: every answer in order with its money, never sorted or hidden by it. */
 export function cardOf(p: PotSummary, now: bigint): PotListCard {
   const usdc = p.currency === "Usdc";
   const names = answerNames(p.names, p.pools.length);
   const state = stateOf(p, now);
+  const guess = p.names?.format === "Guess";
   return {
     link: linkOf(p),
     kind: POT_COPY.kindOf(p.names?.format),
     state,
     stateWord: POT_COPY.state[state],
-    answers: p.pools.map((pool, i) => ({
-      name: names[i]!,
-      money: money(pool, usdc),
-      winner: (p.winners ?? []).includes(i),
-    })),
+    answers: guess
+      ? []
+      : p.pools.map((pool, i) => ({
+          name: names[i]!,
+          money: money(pool, usdc),
+          winner: (p.winners ?? []).includes(i),
+        })),
+    question: guess ? guessQuestion(p.names) : null,
+    guessLine: guess ? guessLineOf(state, (p.winners ?? []).length > 0) : null,
     demo:
       p.house_demo === true
         ? POT_COPY.demo
@@ -138,18 +158,23 @@ export function rowCardOf(row: PotWalletRow, now: bigint): PotListCard {
   const count = Math.max(row.names?.answer_count ?? 0, ...row.answers.map((a) => a.answer + 1));
   const names = answerNames(row.names, count);
   const state = stateOf(row, now);
+  const guess = row.names?.format === "Guess";
   return {
     link: linkOf(row),
     kind: POT_COPY.kindOf(row.names?.format),
     state,
     stateWord: POT_COPY.state[state],
-    answers: [...row.answers]
-      .sort((a, b) => a.answer - b.answer)
-      .map((a) => ({
-        name: names[a.answer]!,
-        money: money(a.amount, usdc),
-        winner: (row.winners ?? []).includes(a.answer),
-      })),
+    answers: guess
+      ? []
+      : [...row.answers]
+          .sort((a, b) => a.answer - b.answer)
+          .map((a) => ({
+            name: names[a.answer]!,
+            money: money(a.amount, usdc),
+            winner: (row.winners ?? []).includes(a.answer),
+          })),
+    question: guess ? guessQuestion(row.names) : null,
+    guessLine: guess ? guessLineOf(state, walletWon(row)) : null,
     demo:
       row.house_demo === true
         ? POT_COPY.demo
@@ -160,26 +185,4 @@ export function rowCardOf(row: PotWalletRow, now: bigint): PotListCard {
     // A wallet's row carries no review end or result time: it never says "decided early" (the pot's own page does).
     early: false,
   };
-}
-
-/** A pot belongs on a win surface only when the indexer says it is no demonstration (§7.9): `false`, never `null`. */
-export const onWinSurface = (p: { house_demo?: boolean | null }): boolean => p.house_demo === false;
-
-/**
- * A wallet's row: it won when every answer it is on is a winning one (a hedge never scores, §7.6) and it came out ahead (the
- * notification's rule: a late entry on the right answer can be paid less than it put in). A pot that settled one-sided
- * (every entry on one answer, so everyone is paid back less the fee) was nobody's win.
- */
-export function walletWon(row: PotWalletRow): boolean {
-  const winners = row.winners ?? [];
-  return (
-    row.settled &&
-    row.net !== null &&
-    row.net !== undefined &&
-    BigInt(row.net) > 0n &&
-    row.settle_mode !== "OneSided" &&
-    winners.length > 0 &&
-    row.answers.length > 0 &&
-    row.answers.every((a) => winners.includes(a.answer))
-  );
 }

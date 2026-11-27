@@ -47,12 +47,24 @@ export function ClosedPotPage({ data }: { data: ClosedData }) {
         <p className="text-sm text-muted">{page.stateLine}</p>
         {page.demo ? <Notice tone="warn">{page.demo}</Notice> : null}
       </header>
-      <section className="panel" aria-label="Answers">
-        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {page.answers.map((card) => (
-            <Answer key={card.index} card={card} tied={page.tied} />
-          ))}
-        </ul>
+      <section className="panel" aria-label={page.guess ? "Guesses" : "Answers"}>
+        {page.guess ? (
+          <div className="grid gap-1" data-testid="closed-guess">
+            {page.guess.measuredLine ? <p className="text-sm font-semibold">{page.guess.measuredLine}</p> : null}
+            {page.guess.radiusLine ? (
+              <p className="text-sm">
+                {page.guess.radiusLine[0]} <span className="text-muted">{page.guess.radiusLine[1]}</span>
+              </p>
+            ) : null}
+            {page.guess.winnersLine ? <p className="text-sm">{page.guess.winnersLine}</p> : null}
+          </div>
+        ) : (
+          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {page.answers.map((card) => (
+              <Answer key={card.index} card={card} tied={page.tied} />
+            ))}
+          </ul>
+        )}
         <p className="mt-2 text-sm text-muted">{page.standing}</p>
         {page.paidLine ? <p className="text-sm">{page.paidLine}</p> : null}
       </section>
