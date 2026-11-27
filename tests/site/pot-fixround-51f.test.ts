@@ -54,6 +54,7 @@ describe("the fix round's notification and gates", () => {
       net: -1n,
       slot: 90n,
       blockTime: 1_800_700_000n,
+      key: { signature: "sig", ix: 0, inner: 0 },
     });
     const others = ["5Rx8o5c5frxqF17mZwvTFg36ZcW5xU12ePojqDbj9n8o", "6G2dTdHbeKVTyaNMcvgjZvx6c2x4Dq7uAAevsVf1uVNm"];
     const lists = [pot({ pot: others[0], phase: "settling" }), pot({ pot: others[1], phase: "settling" })];

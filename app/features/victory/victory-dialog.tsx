@@ -37,7 +37,7 @@ export function VictoryDialog({ open, onClose, view, url }: Props) {
 
 function Body({ view, url, onClose }: Omit<Props, "open">) {
   const amount = useCountUp(view.net);
-  const tile = TILE[view.kind];
+  const tile = view.tile ?? TILE[view.kind];
   // The amount fits the column beside Baked: larger for a short amount, never past 92 px.
   const size = Math.min(92, Math.floor(376 / (Math.max(9, view.net.length) * 0.42)));
   const side = view.enteredTurbo ? WIN.turbo(view.enteredTurbo) : null;

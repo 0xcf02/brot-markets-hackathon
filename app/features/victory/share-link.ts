@@ -36,8 +36,15 @@ export function readFlags(text: string | null | undefined): { show: Show; theme:
   };
 }
 
-/** The campaign's link with the win: `page` is the campaign page's whole URL (scheme included). */
-export const shareUrlOf = (page: string, key: string, flags: string): string => `${page}?w=${key}&s=${flags}`;
+/**
+ * The page's link with the win: `page` is the page's whole URL (scheme included). A pot's page already carries its opening
+ * (`/p/<pot>?opening=2`), so the win joins that query instead of starting a second one.
+ */
+export const shareUrlOf = (page: string, key: string, flags: string): string =>
+  `${page}${page.includes("?") ? "&" : "?"}w=${key}&s=${flags}`;
 
 /** Where the server draws the shared win's picture, from the site's root. */
 export const cardPathOf = (id: string, key: string, flags: string): string => `/c/${id}/win/${key}/${flags}.png`;
+
+/** Where the server draws a pot's shared win, from the site's root (Sprint 52): the pot's address, never a wallet. */
+export const potCardPathOf = (pot: string, key: string, flags: string): string => `/p/${pot}/win/${key}/${flags}.png`;
