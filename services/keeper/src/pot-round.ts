@@ -19,6 +19,7 @@ import type { Alerter } from "./alert";
 import { withRetry } from "./backoff";
 import { fetchMany } from "./chain";
 import { landItems, reservedOnly, type ItemResult, type LandingContext } from "./landing";
+import { sayExtraPass } from "./guess-alerts";
 import { afterLanded, isPassStage } from "./guess-plan";
 import { bounded, boundFigures, noteSends, sendsLeft } from "./guess-budget";
 import { listPotEntries, type PotAt, type PotEntryAt } from "./pot-chain";
@@ -163,8 +164,11 @@ export async function potPass(run: PotRun, first: PotAt): Promise<PotPass> {
     // A landed reserve (`PayoutReserved` only) moved nothing: it is no progress and takes no place of the bound.
     const sent = results.filter((r) => !(r.outcome === "landed" && reservedOnly(r)));
     pass.attempted += sent.length;
+    const done = new Set(results.filter((r) => r.outcome === "landed").map((r) => r.key));
+    // A recount that lands starts the next pass: said now, because a pot that confirms and closes inside one run is never in a later view.
+    if (eligible.some((s) => s.kind === "guessRecount" && done.has(potStepKey(s))))
+      sayExtraPass(deps, current, current.pot.guess.pass + 1, chain.unixTimestamp);
     if (cached !== null) {
-      const done = new Set(results.filter((r) => r.outcome === "landed").map((r) => r.key));
       cached = afterLanded(cached, eligible.filter((s) => done.has(potStepKey(s))), current.pot.guess.pass);
     }
     if (sent.some((r) => r.outcome === "landed")) {

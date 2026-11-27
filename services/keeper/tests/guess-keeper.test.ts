@@ -102,7 +102,12 @@ describe("the keeper drives a typed guess", () => {
       expect(await total(l.w, l.wallets, l.accounts, usdc)).toEqual(l.before);
       const closed = await served(l.k, l.w, l.at.pot, "closed");
       expect(closed.view).toMatchObject({ state: "confirmed", pass_count: 1, confirmed_radius: String(5n * E8), winners: 2 });
-      expect(closed.view.guesses.map((g: { within: boolean }) => g.within)).toEqual([false, true, true, false, false]);
+      // The guesses are served as VALUES only (decision 9): ascending, no wallet, no amount, no time, no distance, no flag.
+      const values = GUESSES.map(([g]) => String(g)).sort((a, b) => (BigInt(a) < BigInt(b) ? -1 : 1));
+      expect([closed.view.guess_count, closed.view.guesses]).toEqual([5, values]);
+      const text = JSON.stringify(closed.view);
+      for (const person of l.people) expect(text).not.toContain(person.address);
+      for (const field of ["baker", "joined_at", "distance", "within"]) expect(text).not.toContain(field);
       expect(l.k.alerts.filter((a) => a.startsWith("pot_step_spent") || a.startsWith("guess_pass"))).toEqual([]);
       expect(l.k.logs.filter((e) => e.event === "pot-error" || e.event === "guess-claim")).toEqual([]);
     }, 240_000);
@@ -120,6 +125,8 @@ describe("the keeper drives a typed guess", () => {
     expect(closed.view).toMatchObject({ state: "confirmed", confirmed_radius: String(5n * E8), winners: 2 });
     expect(closed.view.passes[0]).toEqual({ pass: 1, radius: String(40n * E8) });
     expect(l.k.alerts.filter((a) => a.startsWith("pot_step_spent"))).toEqual([]);
+    // A recount that finishes inside one run is still heard of (coordinator M1): one `extra_pass` a pot a day, whatever the passes.
+    expect(l.k.alerts.filter((a) => a.startsWith("guess_pass"))).toHaveLength(1);
   }, 240_000);
 
   test("a pot nobody guessed in is finalized with no tally and closes", async () => {
@@ -128,5 +135,8 @@ describe("the keeper drives a typed guess", () => {
     await toClose(l);
     for (const account of l.accounts) expect(gone(l.w, account)).toBe(true);
     expect(await total(l.w, l.wallets, l.accounts, false)).toEqual(l.before);
+    // Nothing was counted: the page says so, never "confirmed" with no radius.
+    const closed = await served(l.k, l.w, l.at.pot, "closed");
+    expect(closed.view).toMatchObject({ state: "empty", guess_count: 0, guesses: [], confirmed_radius: null, winners: null });
   }, 120_000);
 });

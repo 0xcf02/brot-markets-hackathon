@@ -61,13 +61,15 @@ export function guessView(f: Facts, ask: PotAsk): PotGuessView {
   const state: GuessState =
     resolved === null
       ? "open"
-      : !final || mode === PotSettleMode.Refund
+      : !final
         ? "refunded"
         : f.finalized === null
           ? "counting"
           : all.length === 0
-            ? "empty"
-            : "confirmed";
+            ? "empty" // nothing to count: the program finalizes such a pot as a refund of nothing, which is no refund to tell
+            : mode === PotSettleMode.Refund
+              ? "refunded"
+              : "confirmed";
   return {
     ...{ kind: "guess", grid: { min: text(min!), max: text(max!), step: text(step!), points: text(points) } },
     exponent: lastOf(recordsOf(f), [1], 0)?.d.exponents[0] ?? null,

@@ -17,6 +17,7 @@ import type { Alerter } from "./alert";
 import type { CakeMemory } from "./cake-memory";
 import type { ChainView } from "./chain";
 import { GUESS_CONFIRMED, GUESS_FAILED, gridPoints, guessActive, guessDone, guessLimitAt, passBound } from "./guess-plan";
+import type { PotAt } from "./pot-chain";
 import { finalMoment } from "./pot-plan";
 
 /** Seconds after the question became final at which an unconfirmed radius is said [PROP]: 1 h, 6 h, 24 h, 7 d. */
@@ -31,6 +32,19 @@ type Deps = { memory: Pick<CakeMemory, "firstAlert">; alerter: Pick<Alerter, "al
 export const boundReached = (pass: number, state: number, bound: number): boolean =>
   pass - 1 > bound || (pass - 1 >= bound && state === GUESS_FAILED);
 
+/** `extra_pass` for `at` (once a pot a day, with the pass it names): from the view's watch and from the recount's own landing (pot-round.ts). */
+export function sayExtraPass(deps: Deps, at: PotAt, pass: number, now: bigint) {
+  try {
+    const [points, p] = [gridPoints(at.cake!), at.pot];
+    const key = `${at.address}:extra:${now / DAY_SECS}`;
+    if (!deps.memory.firstAlert(`guess_pass:${key}`)) return;
+    const detail = { pot: at.address, pass, state: p.guessState, bound: passBound(points), points: Number(points) };
+    deps.alerter?.alert("guess_pass", key, { ...detail, stage: "extra_pass", runbook: "guess-pass" });
+  } catch {
+    // an alert never stops a cycle
+  }
+}
+
 /** Every guess pot of the cycle's view, its alerts. Never throws. */
 export function watchGuess(deps: Deps, view: Pick<ChainView, "pots" | "chain">) {
   const now = view.chain.unixTimestamp;
@@ -44,8 +58,7 @@ export function watchGuess(deps: Deps, view: Pick<ChainView, "pots" | "chain">) 
       const bound = passBound(points);
       const base = { pot: at.address, pass: p.guess.pass, state: p.guessState, bound, points: Number(points) };
       // One a pot a day, with the pass it had then: a pass that confirms inside one run is heard of too (confirmed or not).
-      if (p.guess.pass >= 2)
-        say("guess_pass", `${at.address}:extra:${now / DAY_SECS}`, { ...base, stage: "extra_pass", runbook: "guess-pass" });
+      if (p.guess.pass >= 2) sayExtraPass(deps, at, p.guess.pass, now);
       if (guessDone(at)) continue;
       if (boundReached(p.guess.pass, p.guessState, bound) && p.guessState !== GUESS_CONFIRMED)
         say("guess_pass", `${at.address}:bound`, { ...base, stage: "bound_reached", runbook: "guess-pass" });

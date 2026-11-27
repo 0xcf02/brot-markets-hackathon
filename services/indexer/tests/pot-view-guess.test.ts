@@ -109,6 +109,8 @@ describe("the typed guess's view", () => {
   test("a pot nobody guessed in, finalized: empty, never confirmed with a null radius", () => {
     const v = guessView(facts({ resolved: resolved(), finalized: split }), ask);
     expect([v.state, v.confirmed_radius, v.winners, v.guess_count, v.guesses]).toEqual(["empty", null, null, 0, []]);
+    // The program finalizes a pot with no entry in whatever mode: still empty, never "refunded" (nothing was refunded) nor "confirmed".
+    expect(guessView(facts({ resolved: resolved(), finalized: refund }), ask).state).toBe("empty");
   });
 
   test("more than 2,000 guesses: the smallest 2,000 before the result, the nearest the measured value after, ascending, counted whole", () => {
