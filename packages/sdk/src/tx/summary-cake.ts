@@ -15,7 +15,7 @@ import { AccountRole, getAddressEncoder, type Address } from "@solana/kit";
 
 import { BrotMarketsInstruction as B } from "../idl/generated/programs";
 import type { Cake } from "../idl/generated/accounts";
-import { ReaderKind } from "../idl/generated/types";
+import { Format, ReaderKind } from "../idl/generated/types";
 import type { Campaign } from "../read/accounts";
 import type { Cluster } from "../read/clusters";
 import { ACCOUNT_LEN_QUESTIONS, SEEDS_QUESTIONS } from "../read/constants-questions";
@@ -82,7 +82,14 @@ export function cakeExtras(type: B, d: Record<string, any>, a: Slots, extra: rea
     }
     case B.CakeResolve:
       if (cakeOwnerKind(a) === null) return WRONG_SEAT;
-      if (d.radius !== 0n) return "a two-answer Cake claims no radius: the program refuses it (BadInstructionData)";
+      if (cakeOwnerKind(a) === "pot") {
+        // Sprint 52: a guess pot's resolver claims a radius; any other Cake claims none (BadInstructionData), and a Cake the screen read says which.
+        const format = ctx.cakes?.get(a.cake.address)?.format;
+        if ((d.radius as bigint) < 0n) return "a claimed radius is a distance: zero or more (BadInstructionData)";
+        if (d.radius !== 0n && format !== undefined && format !== Format.Guess)
+          return "this Cake is not a typed guess's, which claims no radius: the program refuses it (BadInstructionData)";
+      } else if (d.radius !== 0n)
+        return "a two-answer Cake claims no radius: the program refuses it (BadInstructionData)";
       return extra.length === 0 ? null : "it carries accounts the instruction does not take";
     case B.CakeRelease:
       return extra.length === 0 ? null : "it carries accounts the instruction does not take";
@@ -140,11 +147,16 @@ export function describeCake(type: B, a: Slots, d: Record<string, any>, extra: r
     }
     case B.CakeResolve:
       // Sprint 49: a pot's Cake puts its pot in review (section 5.1); the Cake's address says whose it is.
-      if (cakeOwnerKind(a) === "pot")
+      if (cakeOwnerKind(a) === "pot") {
+        const claim =
+          (d.radius as bigint) === 0n
+            ? ""
+            : `; it claims the radius ${d.radius} (a distance from the measured value, in the question's own units): the program checks it by a pass over every entry and, when it cannot be the right one, tries its own radius instead`;
         return {
-          text: `Resolve the Cake ${cake} of pot ${a.owner.address} on its records: the winning answers, or a void with its reason, and put the pot in review for the window it copied at opening`,
+          text: `Resolve the Cake ${cake} of pot ${a.owner.address} on its records: the winning answers, or a void with its reason, and put the pot in review for the window it copied at opening${claim}`,
           lamports: 0n,
         };
+      }
       return {
         text: `Resolve the Cake ${cake} of campaign ${a.owner.address} on its records: the winning answer, or a void with its reason, which the campaign's resolution then records`,
         lamports: 0n,
