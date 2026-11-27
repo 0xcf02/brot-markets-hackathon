@@ -59,7 +59,7 @@ export function settleText(type: B, a: Slots, extra: readonly Meta[], ctx: PotCt
       : holds;
   switch (type) {
     case B.PotGuessRecount:
-      return `Start the next radius pass of pot ${pot}, whose last pass of the typed guess failed: the program picks the radius (the middle of the distances still possible), clears the pass's sums, and every entry is then tallied again with no join account; nothing is paid, and a pot whose radius stays unconfirmed 30 days after its result settles every entry whole`;
+      return `Start the next radius pass of pot ${pot}, if its last pass of the typed guess failed: the program picks the radius (the middle of the distances still possible), clears the pass's sums, and every entry is then tallied again with no join account; nothing is paid, and a pot whose radius stays unconfirmed 30 days after its result settles every entry whole`;
     case B.PotTally:
       if (extra.length === 0)
         return `Count the entry ${a.potEntry.address} of pot ${pot} in the typed guess's next radius pass: its early money is added to the pass's sums at its distance from the measured value, with no join record read again; nothing is paid`;

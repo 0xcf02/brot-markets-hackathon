@@ -88,31 +88,5 @@ describe("the typed guess's builders", () => {
     expect(shape(join)).toEqual(shape(kit));
   });
 
-  test("the summary names a recount, trusts a join-less tally only on a pot read as a typed guess's, and says a claimed radius", async () => {
-    const who = await generateKeyPairSigner();
-    const at = await potSlots(who.address, 0);
-    const recount = one(await T.buildPotGuessRecount({ pot: at.pot }));
-    expect([recount.trusted, recount.text]).toEqual([true, expect.stringContaining("next radius pass")]);
-    expect(recount.text).toContain("next radius pass");
-    // The summary reads the pot it is given: a pot whose guess state is zero is no guess pot.
-    const tally = await T.buildPotTally({ pot: at.pot, baker: who.address, answer: 0, from: 0, to: 0, recount: true });
-    expect(one(tally).trusted).toBe(false);
-    expect(one(tally).text).toContain("typed guess's recount pass");
-    const read = (guessState: number) =>
-      ({ pots: new Map([[at.pot, { guessState } as never]]) }) as NonNullable<T.SummaryOptions["context"]>;
-    expect(one(tally, read(0)).trusted).toBe(false);
-    expect(one(tally, read(1)).trusted).toBe(true);
-    expect(one(tally, read(1)).text).toContain("no join record read again");
-    // A resolve names the radius it claims and is refused for a Cake the screen read as another format's.
-    const resolve = await T.buildCakeResolve({ owner: at.pot, pot: true, radius: 777n });
-    expect(one(resolve).trusted).toBe(true);
-    expect(one(resolve).text).toContain("claims the radius 777");
-    const cakes = (format: R.Format) =>
-      ({ cakes: new Map([[at.cake, { format } as never]]) }) as NonNullable<T.SummaryOptions["context"]>;
-    expect(one(resolve, cakes(R.Format.Guess)).trusted).toBe(true);
-    expect(one(resolve, cakes(R.Format.MultipleChoice)).trusted).toBe(false);
-    expect(one(await T.buildCakeResolve({ owner: at.pot, pot: true }), cakes(R.Format.MultipleChoice)).trusted).toBe(
-      true,
-    );
-  });
+  // The trust tests of the fix round (red team H1, M4, L1; differential M4) are in ./pot-guess-trust.test.ts.
 });

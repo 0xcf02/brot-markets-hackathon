@@ -86,8 +86,10 @@ export function cakeExtras(type: B, d: Record<string, any>, a: Slots, extra: rea
         // Sprint 52: a guess pot's resolver claims a radius; any other Cake claims none (BadInstructionData), and a Cake the screen read says which.
         const format = ctx.cakes?.get(a.cake.address)?.format;
         if ((d.radius as bigint) < 0n) return "a claimed radius is a distance: zero or more (BadInstructionData)";
-        if (d.radius !== 0n && format !== undefined && format !== Format.Guess)
-          return "this Cake is not a typed guess's, which claims no radius: the program refuses it (BadInstructionData)";
+        if (d.radius !== 0n && format !== Format.Guess)
+          return format === undefined
+            ? "a claimed radius is trusted only on a Cake the screen read as a typed guess's: any other Cake claims none (BadInstructionData)"
+            : "this Cake is not a typed guess's, which claims no radius: the program refuses it (BadInstructionData)";
       } else if (d.radius !== 0n)
         return "a two-answer Cake claims no radius: the program refuses it (BadInstructionData)";
       return extra.length === 0 ? null : "it carries accounts the instruction does not take";
@@ -148,8 +150,9 @@ export function describeCake(type: B, a: Slots, d: Record<string, any>, extra: r
     case B.CakeResolve:
       // Sprint 49: a pot's Cake puts its pot in review (section 5.1); the Cake's address says whose it is.
       if (cakeOwnerKind(a) === "pot") {
+        const guessCake = ctx.cakes?.get(a.cake.address)?.format === Format.Guess;
         const claim =
-          (d.radius as bigint) === 0n
+          (d.radius as bigint) === 0n && !guessCake
             ? ""
             : `; it claims the radius ${d.radius} (a distance from the measured value, in the question's own units): the program checks it by a pass over every entry and, when it cannot be the right one, tries its own radius instead`;
         return {

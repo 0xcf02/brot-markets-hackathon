@@ -70,13 +70,14 @@ const TAKES = "it carries accounts the instruction does not take";
 const readOnly = (metas: readonly Meta[]) => metas.every((m) => m.role === AccountRole.READONLY);
 
 /**
- * The live price account an opening of F5 on a price passes first after its listed accounts: the feed's own sponsored
+ * The live price account an opening of F5 (ranges) or F7 (a typed guess) on a price passes first after its listed accounts: the feed's own sponsored
  * account, derived here from the feed index in the cluster's list (`opening.rs` `live_len`); `undefined` for any other opening,
  * `null` for a feed off the list.
  */
 export function liveAccountOf(d: Record<string, any>, cluster: Cluster | undefined): string | null | undefined {
   const first = askedSubjects(d)[0];
-  if (d.asked.format !== Format.Ranges || first?.source !== SubjectSource.PythPrice) return undefined;
+  const takesIt = d.asked.format === Format.Ranges || d.asked.format === Format.Guess;
+  if (!takesIt || first?.source !== SubjectSource.PythPrice) return undefined;
   const entry = feedsOf(cluster ?? "devnet")[first.feedIndex];
   if (!entry) return null;
   const shard = Uint8Array.of(PYTH_SHARD & 0xff, (PYTH_SHARD >> 8) & 0xff);
@@ -120,7 +121,7 @@ function openingExtras(
   if (live !== undefined) {
     const [first, ...rest] = extra;
     if (first === undefined || live === null || first.address !== live || first.role !== AccountRole.READONLY)
-      return `a ranges question on a price takes its feed's own price account (${live ?? "none derivable"}), read-only, first after the listed accounts`;
+      return `a ${d.asked.format === Format.Guess ? "typed guess" : "ranges"} question on a price takes its feed's own price account (${live ?? "none derivable"}), read-only, first after the listed accounts`;
     return openingTail(type, d, a, rest, " after the price account");
   }
   return openingTail(type, d, a, extra, " after the listed accounts");
@@ -154,6 +155,22 @@ function moveExtras(type: B, a: Slots, all: readonly Meta[], ctx: PotCtx): strin
   return tailProblem(type, a, extra, TAIL[type]!);
 }
 
+/**
+ * Sprint 52 (fix round): a join's guess is trusted only where the program takes it: on a pot the screen read as a typed guess's
+ * (no answers) it names answer 0; on a pot read with answers it names no guess; and a guess is never negative
+ * (`join_core.rs`: `AnswerOutOfRange`, `BadInstructionData`, `GuessOffGrid`). A pot not read is judged on the sign only.
+ */
+function joinGuessProblem(d: Record<string, any>, a: Slots, ctx: PotCtx): string | null {
+  const read = ctx.pots?.get(a.pot.address);
+  if ((d.guess as bigint) < 0n) return "a guess is zero or more: the program refuses a negative one (GuessOffGrid)";
+  if (read === undefined) return null;
+  if (read.answerCount === 0 && d.answer !== 0)
+    return "a typed guess's entry is answer 0 only: the program refuses any other (AnswerOutOfRange)";
+  if (read.answerCount !== 0 && d.guess !== 0n)
+    return "a join on a pot with answers carries no guess: the program refuses one (BadInstructionData)";
+  return null;
+}
+
 /** Why the accounts after a pot instruction's own are not what it takes; `undefined` for any other instruction. */
 export function potExtras(
   type: B,
@@ -164,7 +181,8 @@ export function potExtras(
 ): string | null | undefined {
   if (!POT_INSTRUCTIONS.includes(type)) return undefined;
   if (POT_OPENINGS.includes(type)) return openingExtras(type, d, a, extra, ctx.cluster);
-  if (POT_JOINS.includes(type) || type === B.PotAddPrize) return moveExtras(type, a, extra, ctx);
+  if (POT_JOINS.includes(type)) return joinGuessProblem(d, a, ctx) ?? moveExtras(type, a, extra, ctx);
+  if (type === B.PotAddPrize) return moveExtras(type, a, extra, ctx);
   if (POT_SETTLE.includes(type)) return settleExtras(type, a, extra, ctx);
   if (type === B.PotReread)
     return extra.length <= POT_REREAD_PROOFS_MAX && readOnly(extra)

@@ -73,7 +73,13 @@ function questionText(d: Record<string, any>, cluster: Cluster | undefined): str
   const epochs = c.epochStart === 0n && c.epochEnd === 0n ? "" : `, epochs ${c.epochStart} to ${c.epochEnd}`;
   const values = (c.values as bigint[]).map(String).join(", ");
   const spare = unused ? "; a subject slot past the count is not zero, which the program refuses" : "";
-  return `a ${Format[q.format] ?? `format ${q.format}`} question with ${q.answerCount === 0 ? "a typed guess" : `${q.answerCount} answers`} over ${q.subjectCount} subject${q.subjectCount === 1 ? "" : "s"} (${subjects.map(one).join("; ")}${spare}), deadline ${formatUtc(c.deadlineAt)}${epochs}, order ${c.orderDesc ? "least first" : "most first"}, values [${values}]`;
+  const head = `a ${Format[q.format] ?? `format ${q.format}`} question with ${q.answerCount === 0 ? "a typed guess" : `${q.answerCount} answers`} over ${q.subjectCount} subject${q.subjectCount === 1 ? "" : "s"} (${subjects.map(one).join("; ")}${spare}), deadline ${formatUtc(c.deadlineAt)}${epochs}`;
+  // A typed guess's first three values are its grid: the least guess, the greatest and the step, in the feed's own scale.
+  if (q.format === Format.Guess) {
+    const [min, max, step] = c.values as bigint[];
+    return `${head}, a grid of guesses from ${min} to ${max} in steps of ${step} (raw integers, in the feed's own scale), values [${values}]`;
+  }
+  return `${head}, order ${c.orderDesc ? "least first" : "most first"}, values [${values}]`;
 }
 
 /** What a paid opening's price becomes, with the terms the screen read when they are the version the bytes bind. */
