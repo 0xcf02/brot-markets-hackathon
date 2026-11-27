@@ -282,4 +282,19 @@ describe("the creation box's four formats", () => {
     expect(gapLine("rises", "tickers", POT_COPY.open.gaps)).toBe(POT_COPY.open.gaps.tickers);
     expect(gapLine("when", "periods", POT_COPY.open.gaps)).toBe(GAPS_NEW.periods);
   });
+
+  test("a price asked twice is a gap that says so; a count needs two prices at least; the legends come from the approval table", () => {
+    const twice = askOfDraft(
+      draft({ shape: "race" }, { race: [row(BTC, true, "100000"), row(BTC, false, "50000")] }),
+      world(),
+    );
+    expect(twice).toEqual({ gap: "duplicate" });
+    expect(gapLine("race", "duplicate", { duplicate: GAPS_NEW.duplicate })).toBe("Choose each price once.");
+    // One price can never be asked of a count: two edges are needed and none may be above the number of prices.
+    expect(askOfDraft(draft({ shape: "count", tickers: [SOL] }, { edges: "1, 2" }), world())).toEqual({
+      gap: "tickers",
+    });
+    expect(gapLine("count", "tickers", {})).toBe("Choose two to ten prices.");
+    expect(FORMATS_OPEN.count.legend).toBe("Prices (2 to 10)");
+  });
 });

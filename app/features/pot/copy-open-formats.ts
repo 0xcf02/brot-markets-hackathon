@@ -26,6 +26,7 @@ export const GAPS_NEW = {
   waits: "Enter the number to wait for, a whole number above zero.",
   edges: "Enter two to seven whole numbers, each higher than the last and no more than the number of prices.",
   change: "Enter a percent from 0, with at most two decimals.",
+  duplicate: "Choose each price once.",
 } as const;
 
 export const FORMATS_OPEN = {
@@ -54,7 +55,7 @@ export const FORMATS_OPEN = {
     ],
   },
   count: {
-    legend: "Prices (1 to 10)",
+    legend: "Prices (2 to 10)",
     way: { higher: "Ends higher than at the opening", lower: "Ends lower than at the opening" },
     edges: "Upper edge of each range of the count, from low to high, separated by commas",
     change: "Smallest change in percent that counts (empty is 0)",
@@ -105,7 +106,7 @@ export function ledeMore(offered: readonly string[]): string {
 /** A gap's line for the shape asked: `tickers` says how many prices that shape takes. */
 export function gapLine(shape: string, gap: string, general: Record<string, string>): string {
   if (gap === "tickers" && shape === "race") return "Choose two to four prices.";
-  if (gap === "tickers" && shape === "count") return "Choose one to ten prices.";
+  if (gap === "tickers" && shape === "count") return "Choose two to ten prices.";
   if (gap === "tickers" && shape === "rank") return "Choose three prices.";
   return general[gap] ?? "";
 }

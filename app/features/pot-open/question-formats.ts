@@ -3,7 +3,7 @@
  *          carried from 51), written as the program's `PotAsk`: "which gets there first" (two to four prices, each with a
  *          target, in US dollars at its own feed's live exponent or as a percent change in basis points, and a way), "when"
  *          (the dates that split the periods, the last date, and a slot of the network or the start of an epoch), "how many"
- *          (one to ten prices, the count's ranges by their upper edges, higher or lower, the minimum change) and "in what
+ *          (two to ten prices, the count's ranges by their upper edges, higher or lower, the minimum change) and "in what
  *          order" (three prices). What the draft lacks is a `Gap`, never a thrown error; `validatePotOpen` decides every rule
  *          (the SDK's `preparePotOpening` runs it). A pure read of the draft: nothing here touches the chain.
  * Version: 0.1.0
@@ -73,6 +73,8 @@ const priceAt = (symbol: string, extra: { field?: number; direction?: Direction 
 function raceAsk(d: PotDraft, world: PotWorld, deadlineAt: bigint): Outcome {
   const rows = raceRowsOf(d.f.race);
   if (rows.length < 2 || rows.length > 4 || rows.some((r) => indexOfTicker(r.ticker) < 0)) return { gap: "tickers" };
+  // A price is asked once: the program refuses a subject list that repeats a feed, and a generic refusal would not say why.
+  if (new Set(rows.map((r) => r.ticker)).size !== rows.length) return { gap: "duplicate" };
   const percent = d.f.raceMode === "percent";
   const values: bigint[] = [];
   for (const row of rows) {
@@ -121,7 +123,8 @@ function whenAsk(d: PotDraft): Outcome {
 
 function countAsk(d: PotDraft, deadlineAt: bigint): Outcome {
   const tickers = inFeedOrder([...new Set(d.tickers)], (s) => s);
-  if (tickers.length < 1 || tickers.length > 10 || tickers.some((s) => indexOfTicker(s) < 0)) return { gap: "tickers" };
+  // Two edges at least, none above the number of prices: one price can never be asked.
+  if (tickers.length < 2 || tickers.length > 10 || tickers.some((s) => indexOfTicker(s) < 0)) return { gap: "tickers" };
   const edges = edgesOf(d.f.edges, tickers.length);
   if (!edges) return { gap: "edges" };
   const change = d.f.minChange.trim() === "" ? 0n : bpsOf(d.f.minChange, d.f.higher ? MAX_BPS : MAX_DOWN_BPS, true);

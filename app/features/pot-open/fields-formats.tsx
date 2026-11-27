@@ -99,7 +99,11 @@ function Race({ draft, set }: Props) {
           <button
             type="button"
             className="justify-self-start text-xs underline"
-            onClick={() => change([...f.race, { ticker: priceChoices()[0]!.symbol, up: true, target: "" }])}
+            onClick={() => {
+              // The first price not already asked: adding the same one again would be a gap, not a question.
+              const free = priceChoices().find((c) => !f.race.some((r) => r.ticker === c.symbol)) ?? priceChoices()[0]!;
+              change([...f.race, { ticker: free.symbol, up: true, target: "" }]);
+            }}
           >
             {words.add}
           </button>

@@ -64,7 +64,18 @@ export const openCurrency = (config: GlobalConfig | null | undefined, d: Pick<Po
 
 /** What a draft still lacks, in the order the form asks for it. */
 export type Gap =
-  "tickers" | "days" | "bounds" | "price" | "pace" | "targets" | "periods" | "until" | "waits" | "edges" | "change";
+  | "tickers"
+  | "days"
+  | "bounds"
+  | "price"
+  | "pace"
+  | "targets"
+  | "periods"
+  | "until"
+  | "waits"
+  | "edges"
+  | "change"
+  | "duplicate";
 
 /** What the draft is read against: the chain's clock, the feed's live exponent (a price range question) and the pace. */
 /** `of` is the ticker the exponent was read for: a read of another ticker never counts. */

@@ -6,7 +6,7 @@
  * Sprint:  50 (lane qw); 52
  */
 import { POT_COPY } from "../pot/copy";
-import { SHAPE_LABELS_NEW } from "../pot/copy-open-formats";
+import { FORMATS_OPEN, SHAPE_LABELS_NEW } from "../pot/copy-open-formats";
 import type { PotShape } from "../pot/gate";
 import { FormatFieldsView } from "./fields-formats";
 import { priceChoices, type PotDraft } from "./question";
@@ -26,8 +26,9 @@ const LEGENDS: Partial<Record<PotShape, string>> = {
   rises: "Prices (3 to 8)",
   falls: "Prices (3 to 8)",
   ranges: "Price",
-  count: "Prices (1 to 10)",
-  rank: "Prices (3)",
+  // The four formats' legends are drawn from the approval table (../pot/copy-open-formats.ts), so a change there is a change here.
+  count: FORMATS_OPEN.count.legend,
+  rank: FORMATS_OPEN.rank.legend,
 };
 
 export function Fields(props: { draft: PotDraft; set: (d: PotDraft) => void; offered: PotShape[] }) {
