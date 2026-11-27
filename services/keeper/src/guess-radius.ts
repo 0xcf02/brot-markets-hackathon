@@ -1,7 +1,7 @@
 /**
  * Purpose: the radius a typed guess's keeper claims in `cake_resolve` (QUESTION-FORMATS-SPEC 1.0.5 sections 6.7 and 7.2; Sprint 52, lane qs;
  *          lane qp's interface section 0, rule (a)): computed from the PUBLIC joins alone, by the SDK's ONE function of the rule
- *          (`guessRightRadius`, lane qw's, mirror of `math/pot_guess.rs`): never a second copy of it here. The inputs are the
+ *          (`rightGuessRadius` and `guessEntryWeighted`, lane qw's, mirror of `math/pot_guess.rs`): never a second copy of it here. The inputs are the
  *          measured value (the Cake's first record), the pot's opening and entries close, and every join with its entry's guess, amount
  *          and time; a late join (`joined_at` at or after the Cake's `info_at`, which is never set for a guess) is dropped first. Two
  *          reads of the chain per pot, once (`getProgramAccounts` of the pot's joins by the join's pot field, then of its entries),
@@ -15,8 +15,9 @@ import {
   accountFilters,
   decodePot,
   decodePotJoin,
-  guessRightRadius,
+  guessEntryWeighted,
   PROGRAM_ID,
+  rightGuessRadius,
   type Cake,
   type Pot,
   type SolanaRpc,
@@ -30,16 +31,16 @@ import { listPotEntries } from "./pot-chain";
 /** The offset of `PotJoin.pot`: tag, version, bump, answer (4 bytes), then the entry's address (32). */
 const JOIN_POT_OFFSET = 36n;
 
-/** What the keeper reads of a guess pot to claim its radius. */
+/** What the keeper reads of a guess pot to claim its radius: each entry's guess with its joins' amounts and times. */
 export type GuessFacts = {
   measured: bigint;
   opensAt: bigint;
   entriesCloseAt: bigint;
-  joins: { guess: bigint; amount: bigint; joinedAt: bigint }[];
+  entries: { guess: bigint; joins: { amount: bigint; joinedAt: bigint }[] }[];
 };
 
-/** The pot's joins with their entries' guesses, from the chain; throws when a join's entry is not found (a partial read). */
-export async function readGuessJoins(rpc: SolanaRpc, pot: Address): Promise<GuessFacts["joins"]> {
+/** The pot's entries with their joins, from the chain; throws when a join's entry is not found (a partial read). */
+export async function readGuessEntries(rpc: SolanaRpc, pot: Address): Promise<GuessFacts["entries"]> {
   const bytes = pot as unknown as Base58EncodedBytes;
   const filters = [
     ...accountFilters("potJoin"),
@@ -48,9 +49,10 @@ export async function readGuessJoins(rpc: SolanaRpc, pot: Address): Promise<Gues
   const raw = (await withRetry(() =>
     rpc.getProgramAccounts(PROGRAM_ID, { encoding: "base64", filters }).send(),
   )) as unknown as Raw[];
-  const entries = await withRetry(() => listPotEntries(rpc, pot));
-  const guessOf = new Map(entries.map((e) => [String(e.address), e.entry.guess]));
-  const joins: GuessFacts["joins"] = [];
+  const found = await withRetry(() => listPotEntries(rpc, pot));
+  const byEntry = new Map<string, GuessFacts["entries"][number]>(
+    found.map((e) => [String(e.address), { guess: e.entry.guess, joins: [] }]),
+  );
   for (const r of raw) {
     let join;
     try {
@@ -59,19 +61,20 @@ export async function readGuessJoins(rpc: SolanaRpc, pot: Address): Promise<Gues
       continue; // not a join of this program: never trusted
     }
     if (join.pot !== pot) continue; // the filter is the RPC's word; the stored field is the program's
-    const guess = guessOf.get(String(join.entry));
-    if (guess === undefined) throw new Error(`a join's entry ${String(join.entry)} is not in the pot's entries`);
-    joins.push({ guess, amount: join.amount, joinedAt: join.joinedAt });
+    const own = byEntry.get(String(join.entry));
+    if (own === undefined) throw new Error(`a join's entry ${String(join.entry)} is not in the pot's entries`);
+    own.joins.push({ amount: join.amount, joinedAt: join.joinedAt });
   }
-  return joins;
+  return [...byEntry.values()];
 }
 
-/** The radius to claim for a guess pot, from the facts: the SDK's rule on the on-time joins. */
+/** The radius to claim for a guess pot, from the facts: the SDK's rule (`rightGuessRadius`) on each entry's weighted early stake. */
 export function claimOf(facts: GuessFacts, infoAt: bigint): bigint {
-  const onTime = facts.joins.filter((j) => infoAt === 0n || j.joinedAt < infoAt);
-  return guessRightRadius({
-    ...{ measured: facts.measured, opensAt: facts.opensAt, entriesCloseAt: facts.entriesCloseAt, joins: onTime },
-  }).radius;
+  const stakes = facts.entries.map((e) => ({
+    guess: e.guess,
+    weighted: guessEntryWeighted(e.joins, facts.opensAt, facts.entriesCloseAt, infoAt),
+  }));
+  return rightGuessRadius(stakes, facts.measured);
 }
 
 const claims = new WeakMap<object, Map<string, bigint>>();
@@ -92,8 +95,8 @@ export async function guessClaim(
   const held = (await withRetry(() => fetchMany(rpc, [at.address]))).accounts.get(at.address) ?? null;
   if (held === null) throw new Error("the pot's account is not there");
   const pot: Pot = decodePot(held);
-  const joins = await readGuessJoins(rpc, at.address);
-  const facts = { measured: measure, opensAt: pot.opensAt, entriesCloseAt: pot.entriesCloseAt, joins };
+  const entries = await readGuessEntries(rpc, at.address);
+  const facts = { measured: measure, opensAt: pot.opensAt, entriesCloseAt: pot.entriesCloseAt, entries };
   const radius = claimOf(facts, at.cake.infoAt);
   cache.set(at.address, radius);
   return radius;
