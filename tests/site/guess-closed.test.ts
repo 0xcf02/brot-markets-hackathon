@@ -98,6 +98,15 @@ describe("a typed guess on the closed page, the lists and the win card", () => {
     expect(voided.state).toBe("Void");
     expect(voided.guess).toEqual({ measuredLine: null, radiusLine: null, winnersLine: null, nobody: false });
     expect(voided.paidLine).toBeNull();
+    // A technical failure says so, and names neither Brot nor the price service as the cause (a stale feed at the deadline reads the same).
+    for (const reason of ["TeamHouseFailure", "StaleFeed", "ExponentChanged", "MissedWindow"]) {
+      const line = closedPotModel(
+        PotAnswerSchema.parse(closed({ void_reason: reason, settle_mode: "Refund", winners: null })),
+        NOW,
+      ).stateLine;
+      expect([reason, line]).toEqual([reason, expect.stringContaining("technical failure")]);
+      expect(line).not.toMatch(/Brot|price service|Pyth/);
+    }
     const empty = closedPotModel(
       PotAnswerSchema.parse(
         closed(

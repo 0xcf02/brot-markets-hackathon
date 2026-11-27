@@ -1,11 +1,11 @@
 /**
  * Purpose: the shape of an F7 guess question, the SDK's mirror of programs/brot-markets/src/instructions/pots/shape_guess.rs
  *          (QUESTION-FORMATS-SPEC 1.0.6 sections 4.1, 6.0 and 6.7; Sprint 52): one subject on a Pyth price (question 79, SOL/USD's
- *          close; 81's DBC curve stays closed until Sprint 53), no answers (`answer_count` 0), the grid the first three values name
+ *          close; 81's source (a house DAMM v2 pool's LP fees, the catalogue and the inventory) stays closed until Sprint 53), no answers (`answer_count` 0), the grid the first three values name
  *          (`guess_min`, `guess_max`, `guess_step`: `0 <= min < max`, `step > 0` dividing the width, at least two points), every
  *          other value zero, no epochs, no order, and a subject field the pair does not read: each refusal `CakeContentInvalid`
- *          (`SubjectsNotComparable` for subjects of two sources), in the program's order. The grid's point count and the claimed
- *          radius's candidates are `./pot-guess-grid.ts`'s. tests/sdk/contract-pot-guess.test.ts pins the Rust body.
+ *          (`SubjectsNotComparable` for subjects of two sources), in the program's order. The grid's point count is `./pot-guess-grid.ts`'s; the claimed
+ *          radius is `../math/pot-guess.ts`'s (`rightGuessRadius`). tests/sdk/rust-bodies-pinned-52.ts pins the Rust bodies (tests/sdk/contract-mirrors.test.ts).
  * Version: 0.1.0
  * Sprint:  52 (lane qw)
  */

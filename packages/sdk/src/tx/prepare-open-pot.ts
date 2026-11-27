@@ -20,11 +20,9 @@ import { decodeGlobalConfig, decodeOpeningCredits, signedTerms } from "../read/a
 import { ACCOUNT_LEN, Currency, PROGRAM_ID, SOL_USD_ACCOUNT, SYSTEM_PROGRAM_ID, Tier } from "../read/constants";
 import { Format, SubjectSource } from "../idl/generated/types";
 import { ACCOUNT_LEN_QUESTIONS } from "../read/constants-questions";
-import { bytesToHex } from "../read/bytes";
 import { configAddress, creditsAddress, questionAddress } from "../read/pdas";
 import { potAddress, potCakeAddress, potVaultAddress } from "../read/pdas-questions";
 import type { PotAsk } from "../read/pot-ask";
-import { potKeyOf } from "../read/pot-key";
 import { assertDeploy } from "../read/program-data";
 import type { OpeningDebit } from "../read/quote";
 import { readChainTime, rentExemptMinimum, type SolanaRpc } from "../read/rpc";
@@ -37,9 +35,10 @@ import {
 import { isStampsAsk } from "../read/validate/pot-shape-stamps";
 import { buildHousePotOpen, buildPotOpen } from "./builders/pot";
 import { levelAccountOf } from "./builders/pot-question";
-import { CAKE_LANDING_MARGIN_SECS, CAKE_TRY_AGAIN, laterChain } from "./cake-landing";
+import { CAKE_LANDING_MARGIN_SECS } from "./cake-landing";
 import { messageFor } from "./message";
 import { PotPreparationError } from "./prepare-pot-error";
+import { keyAt, landingProblem, shape } from "./prepare-open-pot-parts";
 import { readAt as read, readPace } from "./prepare-open-reads";
 import { openingBound, openingDebitOf, usdcFunds, type FundsShort, type UsdcDebit } from "./prepare-open-v1";
 import { simulate, type ReadyMessage, type Simulation } from "./simulate";
@@ -65,27 +64,6 @@ export type PreparedPotOpening =
       summary: MessageSummary;
       debit: OpeningDebit & { usdc?: UsdcDebit };
     };
-
-const shape = (x: { account: { owner: string; data: Uint8Array } | null }) =>
-  x.account ? { owner: x.account.owner, dataLength: x.account.data.length } : null;
-
-/** The opening's key at chain time `now`; `null` when a subject names no listed feed (the checks refuse it). */
-function keyAt(ask: PotAsk, currency: Currency, now: bigint): Uint8Array | null {
-  try {
-    return potKeyOf(ask, currency, now, "devnet");
-  } catch (error) {
-    if (error instanceof RangeError) return null;
-    throw error;
-  }
-}
-
-/** `CAKE_TRY_AGAIN` when an opening that passed now would not land as prepared a margin later, else `null`. */
-async function landingProblem(input: PotOpenCheckInput, now: Checked): Promise<string | null> {
-  // The later time at the fastest pace the program assumes, the epoch the next one when the slot reaches its first (a Clock question).
-  const chain = laterChain(input.chain, input.pace ?? undefined);
-  const later = await validatePotOpen({ ...input, chain, readPriceAt: input.chain });
-  return later.ok && bytesToHex(later.questionKey) === bytesToHex(now.questionKey) ? null : CAKE_TRY_AGAIN;
-}
 
 export async function preparePotOpening(a: {
   rpc: SolanaRpc;

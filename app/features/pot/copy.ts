@@ -44,7 +44,8 @@ export const POT_COPY = {
   /** [PROP, Sprint 51's fix round] A contested result: not final until the contest is decided. */
   contested: "The result is contested. It is not final until the contest is decided.",
   /** [PROP, Sprint 51] The rules the four formats' pages say once, under the answers. */
-  raceRule: "The first to reach its target at a whole minute wins; the same minute is a tie.",
+  raceRule:
+    "The first to reach its target at a whole minute wins; the same minute is a tie. If none does, None wins once every price has been read at the end.",
   /** A race on a house curve reaches no target at a minute: its stamp is the curve's own second. */
   stampRule: "The first to graduate wins; graduating in the same second is a tie.",
   /** [PROP, Sprint 51's fix round] What the program does: its boundaries are instants to the second. */

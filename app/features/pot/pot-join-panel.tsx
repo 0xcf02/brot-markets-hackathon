@@ -22,15 +22,13 @@ import { GUESS } from "./guess-copy";
 import { reviewOf, type JoinFlow } from "./join-flow";
 import { usePotJoin } from "./use-pot-join";
 
-const TEN = 10n;
-
 /** An amount typed in SOL or USDC, in lamports or units; `null` for anything that is not a positive amount. */
 export function unitsOf(text: string, usdc: boolean): bigint | null {
   const match = /^(\d{1,12})(?:\.(\d{1,9}))?$/.exec(text.trim());
   if (!match) return null;
   const places = usdc ? 6 : 9;
   const fraction = (match[2] ?? "").slice(0, places).padEnd(places, "0");
-  const units = BigInt(match[1]!) * TEN ** BigInt(places) + BigInt(fraction === "" ? "0" : fraction);
+  const units = BigInt(match[1]!) * 10n ** BigInt(places) + BigInt(fraction === "" ? "0" : fraction);
   return units > 0n ? units : null;
 }
 
