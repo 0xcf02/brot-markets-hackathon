@@ -79,6 +79,8 @@ export async function preparePotJoin(a: {
   slippageBps?: number;
   /** On a retry: the `expectedEntryTotal` saved from the first attempt. */
   expectedEntryTotal?: bigint;
+  /** A guess pot's guess (F7; the grid's point, in the feed's units); the join's answer is then 0. Any other pot takes none. */
+  guess?: bigint;
   /** Add the Turbo; its exact surcharge at the pot's copied rate is signed as `max_turbo_lamports`. */
   turbo?: boolean;
   /** A-8: the program deploy this client was built for; checked first when given. */
@@ -120,6 +122,7 @@ export async function preparePotJoin(a: {
     baker: a.baker.address,
     answer: a.answer,
     amount: a.amount,
+    guess: a.guess,
   };
   // The floor is signed for the join as it may land a margin later (the opening's 60 s, I2): the weight only falls.
   const weighAt = chain.unixTimestamp + CAKE_LANDING_MARGIN_SECS;
@@ -136,6 +139,7 @@ export async function preparePotJoin(a: {
     baker: a.baker,
     pot: a.pot,
     answer: a.answer,
+    guess: a.guess,
     amount: a.amount,
     minReturnBps,
     expectedEntryTotal: check.expectedEntryTotal,
