@@ -37,11 +37,22 @@ describe("a confirmed touch that later leaves the chain (D11)", () => {
     // The cluster rolls back: the Cake the next cycle reads holds no touch.
     t.task.cake = race();
     asked.length = 0;
+    // ONE read that does not show it is a node behind (red team L3): the touch is still remembered, nothing is said.
+    await touchTasks(t.task);
+    expect([scan.seen.get(0), vanished(t)]).toEqual([OPEN + 10n * M, []]);
+    t.posted.length = 0;
+    t.task.cake = race({ touches: { 0: OPEN + 10n * M } }); // it shows again: the miss is forgotten
+    await touchTasks(t.task);
+    t.task.cake = race();
+    await touchTasks(t.task);
+    expect(vanished(t)).toEqual([]); // a single miss again
+    // The second miss in a row is a rollback.
+    asked.length = 0;
     expect(await touchTasks(t.task)).toBe(1);
     expect(vanished(t)).toEqual([`race_scan_behind:${t.cakeAt}:vanished:0:${OPEN + 10n * M}`]);
     expect(t.details.find((d) => d.stage === "touch_vanished")).toMatchObject({ subject: 0, minute: Number(OPEN + 10n * M) });
     expect(asked[0]).toBe(OPEN + 10n * M); // the scan went on from the minute of the lost touch, not past it
-    expect(t.posted).toEqual([expect.objectContaining({ at: OPEN + 10n * M })]);
+    expect(t.posted).toContainEqual(expect.objectContaining({ at: OPEN + 10n * M }));
     expect(scan.seen.has(0)).toBe(false);
     expect(scan.pending?.minute).toBe(OPEN + 10n * M);
   });
@@ -66,6 +77,8 @@ describe("a confirmed touch that later leaves the chain (D11)", () => {
     await touchTasks(t.task);
     expect(scanOf(t.memory.race, t.cakeAt).frontier).toBe(OPEN + 8n * M);
     t.task.cake = race({ touches: { 1: OPEN + 12n * M } }); // a later one: only a rollback can show that
+    await touchTasks(t.task);
+    expect(vanished(t)).toEqual([]); // once is a node behind
     await touchTasks(t.task);
     expect(vanished(t)).toEqual([`race_scan_behind:${t.cakeAt}:vanished:1:${OPEN + 8n * M}`]);
   });

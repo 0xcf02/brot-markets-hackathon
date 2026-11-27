@@ -9,7 +9,8 @@
  *          minute). An earlier touch than the one seen is the book's normal course and only updates the memory. The memory is not kept
  *          in `KEEPER_RACE_STATE`: a keeper that restarts across a rollback sees no touch it remembers (the file's frontier is vetted
  *          against the Cake by race-vet.ts, which discards a frontier at or past the deadline with nothing on the chain).
- * Version: 0.1.0
+ *          A touch missing from ONE read is not acted on (a lagging node, red team L3): the second cycle in a row is.
+ * Version: 0.2.0 (the fix round: two cycles in a row; 0.1.0)
  * Sprint:  52 (lane qs)
  */
 import type { CakeTask } from "./cake-duty";
@@ -26,9 +27,18 @@ export function checkTouches(t: Checked, scan: RaceScan): boolean {
     const seen = scan.seen.get(i);
     if (seen === undefined || (own !== null && own < seen)) {
       if (own !== null) scan.seen.set(i, own);
+      scan.gone.delete(i);
       continue;
     }
-    if (own !== null && own <= seen) continue; // the same touch
+    if (own !== null && own <= seen) {
+      scan.gone.delete(i); // the same touch
+      continue;
+    }
+    // One read from a node that does not show it yet is a node behind (the pots' batch carries no minimum slot): the second cycle in a row acts.
+    const missed = (scan.gone.get(i) ?? 0) + 1;
+    scan.gone.set(i, missed);
+    if (missed < 2) continue;
+    scan.gone.delete(i);
     scan.seen.delete(i); // it left: nothing the scan passed after it can be trusted
     const before = seen - MINUTE;
     if (scan.frontier !== null && scan.frontier > before) {

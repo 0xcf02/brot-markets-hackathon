@@ -7,10 +7,13 @@
  *          book open (an idle devnet, or no race, makes no check), costs NO read (the cycle's Clock sysvar, already read, against
  *          this machine's wall clock at that read: `view.chainReadAt`, kept by the host's time service; the sampler's own figure
  *          is -1 to 0 s), and says `clock_skew` only after `SKEW_CYCLES` cycles in a row with the cluster behind (one read from a
- *          lagging RPC node is a node behind, not a cluster behind), once an hour while it lasts. It alerts and nothing else: a scan
+ *          lagging RPC node is a node behind, not a cluster behind: a cycle the node itself read behind a signalled slot, `view.behind`, counts
+ *          for nothing either way), once an hour while it lasts. The reference is THIS MACHINE'S clock (a host whose own clock runs slow
+ *          hides a skew of that size: the host's time service is a precondition, `clock-skew.md`), and a cluster AHEAD of it is not watched
+ *          (an honest join stamped after the touch is returned as late: nobody loses money, and the sampler would show it). It alerts and nothing else: a scan
  *          that stopped would not move the cluster's clock, and the stamps are the cluster's, so the runbook's step is a person's
  *          (pause the race openings, `clock-skew.md`).
- * Version: 0.2.0 (Sprint 52: wired; 0.1.0, Sprint 51: the pure check)
+ * Version: 0.3.0 (the fix round: `view.behind`, the wording, the reference said; 0.2.0, Sprint 52: wired; 0.1.0, Sprint 51: the pure check)
  * Sprint:  51 (lane qs: the fix round); 52
  */
 import { CakeState, type Cake } from "@brot/sdk/read";
@@ -24,7 +27,10 @@ import { bookOpen, isRace } from "./race-rules";
  * sampler's largest lag of Sprint 51 was 5 s.
  */
 export const SKEW_MARGIN_SECS = 20n;
-/** Consecutive cycles with the cluster behind before the alert [PROP]: three, about three minutes at a cycle of a minute. */
+/**
+ * Consecutive cycles with the cluster behind before the alert [PROP]: three, which is about 45 s at the unit's 15 s cycle (a race pot keeps
+ * the cadence: pot-pace.ts), so a node 25 s behind for under a minute is told and one answer from a lagging node is not.
+ */
 export const SKEW_CYCLES = 3;
 /** The alert says itself again this often while the skew lasts. */
 export const SKEW_REPEAT_SECS = 3_600n;
@@ -39,7 +45,7 @@ export function skewCheck(chainTime: bigint, referenceTime: bigint, slackSecs = 
   const behind = referenceTime - slackSecs - chainTime;
   const behindSecs = behind > 0n ? behind : 0n;
   return behindSecs > SKEW_MARGIN_SECS
-    ? { ok: false, behindSecs, why: `the cluster's clock is ${behindSecs} s behind the price service's` }
+    ? { ok: false, behindSecs, why: `the cluster's clock is ${behindSecs} s behind this machine's clock` }
     : { ok: true, behindSecs };
 }
 
@@ -53,10 +59,11 @@ type SkewMemory = { skewRuns: number };
 export function watchSkew(
   memory: SkewMemory,
   cakes: Watched[],
-  view: { chain: { unixTimestamp: bigint }; chainReadAt?: number },
+  view: { chain: { unixTimestamp: bigint }; chainReadAt?: number; behind?: boolean },
   alert: CakeTask["alert"],
 ): SkewVerdict | null {
   const now = view.chain.unixTimestamp;
+  if (view.behind === true) return null; // the node read below the slot the pusher signalled: a node behind, not a cluster; nothing counted
   const racing = cakes.some((c) => c.pot && isRace(c.cake) && c.cake.state === CakeState.Open && bookOpen(c.cake, now));
   if (!racing || view.chainReadAt === undefined) {
     memory.skewRuns = 0;
