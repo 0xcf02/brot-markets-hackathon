@@ -49,8 +49,10 @@ export type PotWinScreen = {
 export function potWinScreen(win: PotWin, p: PotSummary, entries: readonly PotPaid[]): PotWinScreen {
   const names = answerNames(p.names, p.pools.length);
   const called = (i: number) => names[i] ?? `Answer ${i + 1}`;
-  const held = listed(win.answers.map(called));
-  const winning = listed((p.winners ?? []).map(called));
+  // A typed guess has no answers (Sprint 52): the wallet held its guess, and the winners are the closest guesses.
+  const guess = p.names?.format === "Guess";
+  const held = guess ? "Your guess" : listed(win.answers.map(called));
+  const winning = guess ? "The closest guesses" : listed((p.winners ?? []).map(called));
   const mine = entries.filter((e) => e.pot === p.pot);
   const times = mine.flatMap((e) => (e.blockTime === null ? [] : [e.blockTime]));
   const shown: Win = {

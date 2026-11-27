@@ -29,5 +29,12 @@ export function questionOf(cake: Cake, names: readonly string[]): string {
     const what = (subject && cakeSubjectName(subject)) ?? "it";
     return FORMAT_TEMPLATES.F5.en.replace("{subject}", what).replace("{date}", date).replace("{ranges}", listed(names));
   }
+  // Sprint 52: a typed guess is the catalogue's own sentence for it (FORMAT_TEMPLATES.F7: "Guess <subject>'s closing value on <date>.").
+  if (cake.format === Format.Guess) {
+    const subject = usedSubjects(cake)[0];
+    return FORMAT_TEMPLATES.F7.en
+      .replace("{subject}", (subject && cakeSubjectName(subject)) ?? "it")
+      .replace("{date}", date);
+  }
   return POT_COPY.kindOf(cake.format);
 }

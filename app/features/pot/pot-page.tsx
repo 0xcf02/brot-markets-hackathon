@@ -20,7 +20,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { POT_COPY } from "./copy";
 import { browserStore, prunePotRecords } from "./guard";
 import { panelKey } from "./join-flow";
+import { GuessSection } from "./guess-section";
+import { guessPageModel, parseGuess } from "./guess-model";
 import { PotJoinPanel } from "./pot-join-panel";
+import { useGuessView } from "./use-guess-view";
 import { potPageModel, potQuote, type AnswerCard } from "./model";
 import type { PotData } from "./load";
 
@@ -70,6 +73,9 @@ export function PotPage({ data, reload, failed }: { data: PotData; reload: () =>
   const { publicKey } = useWallet();
   const wallet = publicKey?.toBase58() ?? null;
   const page = potPageModel({ pot: data.pot, cake: data.cake, chain: data.chain, entries: data.mine, pace: data.pace });
+  // A typed guess (Sprint 52) has no answers: its own section and its one panel stand in their place.
+  const guess = guessPageModel({ pot: data.pot, cake: data.cake, chain: data.chain, entries: data.mine });
+  const read = useGuessView(data.address, undefined, guess !== null, data.pot.entryCount);
   const [chosen, setChosen] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   // A record of a join kept in this browser is dropped a day after it was saved (privacy, the fix round).
@@ -88,24 +94,46 @@ export function PotPage({ data, reload, failed }: { data: PotData; reload: () =>
         {page.demo ? <Notice tone="warn">{POT_COPY.demo}</Notice> : null}
         {failed ? <Notice tone="warn">{POT_COPY.stale}</Notice> : null}
       </header>
-      <section className="panel" aria-label="Answers">
-        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {page.answers.map((card) => (
-            <Answer
-              key={card.index}
-              card={card}
-              tied={page.tied}
-              chosen={chosen === card.index}
-              busy={busy}
-              onJoin={setChosen}
-            />
-          ))}
-        </ul>
-        {page.payTip ? <p className="mt-2 text-sm text-muted">{page.payTip}</p> : null}
-        <p className="mt-2 text-sm text-muted">{page.standing}</p>
-        {page.mineLine ? <p className="text-sm">{page.mineLine}</p> : null}
-        {page.progress ? <p className="text-sm text-muted">{page.progress}</p> : null}
-      </section>
+      {guess ? <GuessSection page={guess} read={read} /> : null}
+      {guess ? null : (
+        <section className="panel" aria-label="Answers">
+          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {page.answers.map((card) => (
+              <Answer
+                key={card.index}
+                card={card}
+                tied={page.tied}
+                chosen={chosen === card.index}
+                busy={busy}
+                onJoin={setChosen}
+              />
+            ))}
+          </ul>
+          {page.payTip ? <p className="mt-2 text-sm text-muted">{page.payTip}</p> : null}
+          <p className="mt-2 text-sm text-muted">{page.standing}</p>
+          {page.mineLine ? <p className="text-sm">{page.mineLine}</p> : null}
+          {page.progress ? <p className="text-sm text-muted">{page.progress}</p> : null}
+        </section>
+      )}
+      {guess && guess.open ? (
+        <PotJoinPanel
+          key={panelKey({ answer: 0, wallet, opening })}
+          pot={data.address}
+          opening={opening}
+          answer={0}
+          name=""
+          usdc={page.usdc}
+          weightLines={page.weightLines}
+          quote={() => null}
+          guess={{
+            parse: (text) => parseGuess(text, guess.grid),
+            mine: guess.mine ? { guess: guess.mine.guess, text: guess.mine.text } : null,
+          }}
+          reload={reload}
+          onClose={reload}
+          onBusy={setBusy}
+        />
+      ) : null}
       {chosen !== null ? (
         <PotJoinPanel
           key={panelKey({ answer: chosen, wallet, opening })}

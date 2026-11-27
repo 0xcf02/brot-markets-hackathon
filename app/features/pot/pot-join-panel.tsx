@@ -7,8 +7,8 @@
  *          review is drawn only for the answer it was prepared for. After a landed join, "Join another answer". A refusal
  *          says the page's own words; any other failure its own short line by what is known of it, never the preparation's
  *          text (the privacy review, L1).
- * Version: 0.2.0 (Sprint 50's fix round: the quote by amount, the keyed panel, the answer named, a way on after a join; 0.1.0)
- * Sprint:  50 (lane qw)
+ * Version: 0.3.0 (Sprint 52: a typed guess's input on its grid; 0.2.0, Sprint 50's fix round: the quote by amount, the keyed panel, the answer named, a way on after a join; 0.1.0)
+ * Sprint:  50 (lane qw); 52
  */
 "use client";
 
@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { POT_COPY } from "./copy";
 import { POT_FAILED, saidText } from "./copy-open";
+import { GUESS } from "./guess-copy";
 import { reviewOf, type JoinFlow } from "./join-flow";
 import { usePotJoin } from "./use-pot-join";
 
@@ -60,6 +61,15 @@ export function PotJoinPanel(props: {
   weightLines: string[];
   /** What the amount typed would receive if this answer won, as the pot stands; `null` for none. */
   quote: (amount: bigint) => { line: string; tip: string } | null;
+  /**
+   * A typed guess (Sprint 52): the panel asks for the guess too. `parse` decides what was typed (a value off the grid is refused, never
+   * rounded); `mine` is the wallet's one guess when it has placed it, which it can only add money to. The quote is not drawn: where the
+   * value lands decides what a guess pays.
+   */
+  guess?: {
+    parse: (text: string) => { value: bigint } | { why: readonly [string, string] };
+    mine: { guess: bigint; text: string } | null;
+  };
   reload: () => void;
   onClose: () => void;
   /** Tells the page a preparation, a review or a send is under way, so the answers' buttons wait. */
@@ -76,11 +86,21 @@ export function PotJoinPanel(props: {
     onBusy(busy);
     return () => onBusy(false);
   }, [busy, onBusy]);
-  const quote = amount === null ? null : props.quote(amount);
+  const [guessText, setGuessText] = useState("");
+  const typed = props.guess
+    ? props.guess.mine
+      ? { value: props.guess.mine.guess }
+      : props.guess.parse(guessText)
+    : null;
+  const guessValue = typed && "value" in typed ? typed.value : undefined;
+  const guessWhy = typed && "why" in typed && guessText.trim() !== "" ? `${typed.why[0]} ${typed.why[1]}` : null;
+  const quote = amount === null || props.guess ? null : props.quote(amount);
   const said = notice(flow);
   return (
     <section className="panel grid gap-2" aria-label={POT_COPY.join(props.name)}>
-      <h2 className="panel-head">{POT_COPY.join(props.name)}</h2>
+      <h2 className="panel-head">
+        {props.guess ? (props.guess.mine ? GUESS.add : GUESS.place) : POT_COPY.join(props.name)}
+      </h2>
       {props.weightLines.map((line) => (
         <p key={line} className="text-sm text-muted">
           {line}
@@ -88,7 +108,11 @@ export function PotJoinPanel(props: {
       ))}
       {shown ? (
         <div className="grid gap-2" data-testid="pot-review">
-          <p className="text-sm font-semibold">{J.answerIs(shown.ready.answerName ?? `${shown.answer + 1}`)}</p>
+          <p className="text-sm font-semibold">
+            {props.guess
+              ? `${GUESS.label}: ${props.guess.mine ? props.guess.mine.text : guessText.trim()}`
+              : J.answerIs(shown.ready.answerName ?? `${shown.answer + 1}`)}
+          </p>
           <p className="text-sm">{J.lead}</p>
           <ul className="grid gap-1 text-sm">
             {shown.ready.summary.lines.map((line) => (
@@ -113,6 +137,19 @@ export function PotJoinPanel(props: {
         </div>
       ) : (
         <div className="grid gap-2">
+          {props.guess ? (
+            <label className="grid gap-1 text-xs font-medium text-muted">
+              {GUESS.label}
+              <input
+                inputMode="decimal"
+                value={props.guess.mine ? props.guess.mine.text : guessText}
+                readOnly={props.guess.mine !== null}
+                onChange={(e) => setGuessText(e.target.value)}
+                className="min-h-9 rounded-sm border border-line bg-transparent px-2 text-sm text-text"
+              />
+            </label>
+          ) : null}
+          {guessWhy ? <Notice tone="info">{guessWhy}</Notice> : null}
           <label className="grid gap-1 text-xs font-medium text-muted">
             {J.amount(props.usdc)}
             <input
@@ -134,8 +171,14 @@ export function PotJoinPanel(props: {
           ) : null}
           <div className="flex gap-2">
             <Button
-              disabled={!wallet || amount === null || flow.step === "preparing" || flow.step === "sending"}
-              onClick={() => amount !== null && void review(amount, false)}
+              disabled={
+                !wallet ||
+                amount === null ||
+                (props.guess !== undefined && guessValue === undefined) ||
+                flow.step === "preparing" ||
+                flow.step === "sending"
+              }
+              onClick={() => amount !== null && void review(amount, false, guessValue)}
             >
               {amount === null ? J.noAmount : J.review}
             </Button>

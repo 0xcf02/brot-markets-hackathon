@@ -7,6 +7,7 @@
  */
 import type { Pot } from "../idl/generated/accounts";
 import { ContestStage } from "./constants";
+import { QUESTION_CONSTANTS } from "./questions-constants";
 import type { ChainTime } from "./rpc";
 
 /** Where a pot is on its way to being paid (Sprint 50): the tally of its joins, the snapshot, each payment. */
@@ -46,7 +47,57 @@ export type PotClock = Pick<
   | "creatorShareSettled"
   | "shareReserved"
   | "prizesSettled"
+> &
+  Partial<GuessClock>;
+
+/**
+ * Where a typed guess's radius is (Sprint 52, QUESTION-FORMATS-SPEC 1.0.6 section 6.7): `none` before a result, `counting` while the first pass runs,
+ * `failed` once a complete pass missed (waiting for `pot_guess_recount`), `recounting` while a later pass runs, `confirmed` once the program
+ * confirmed a radius (the entries within it are the winners). `backstopAt` is the 30-day limit after the result for an unconfirmed radius, when the
+ * pot settles whole instead (`MissedWindow`); `null` once confirmed or before a result.
+ */
+export type PotGuessView = {
+  phase: "none" | "counting" | "failed" | "recounting" | "confirmed";
+  pass: number;
+  entriesPassed: number;
+  entryCount: number;
+  /** The confirmed radius, or the one the running pass tries, in the question's own units; `null` before a result. */
+  radius: bigint | null;
+  confirmed: boolean;
+  backstopAt: bigint | null;
+};
+
+export type GuessClock = Pick<
+  Pot,
+  "answerCount" | "guessState" | "guess" | "guessRadius" | "resolvedAt" | "entryCount"
 >;
+
+/** A typed guess pot's radius view; `undefined` for any other pot (it has answers). */
+export function guessViewOf(pot: Partial<GuessClock>): PotGuessView | undefined {
+  if (pot.answerCount !== 0 || pot.guess === undefined || pot.guessState === undefined) return undefined;
+  const state = pot.guessState;
+  const phase =
+    state === 1
+      ? pot.guess.pass > 1
+        ? "recounting"
+        : "counting"
+      : state === 2
+        ? "failed"
+        : state === 3
+          ? "confirmed"
+          : "none";
+  const confirmed = state === 3;
+  const running = state === 1 || state === 2;
+  return {
+    phase,
+    pass: pot.guess.pass,
+    entriesPassed: pot.guess.entriesPassed,
+    entryCount: pot.entryCount ?? 0,
+    radius: confirmed ? pot.guess.radiusConfirmed : running ? (pot.guessRadius ?? null) : null,
+    confirmed,
+    backstopAt: running ? (pot.resolvedAt ?? 0n) + BigInt(QUESTION_CONSTANTS.GUESS_RADIUS_LIMIT_SECS) : null,
+  };
+}
 
 export const progressOf = (pot: PotClock): PotProgress => ({
   joinsTallied: pot.joinsTallied,

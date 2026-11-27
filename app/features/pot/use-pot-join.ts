@@ -41,7 +41,7 @@ export function usePotJoin(pot: string, opening: string, answer: number, reload:
   // so this hook is new for another wallet, and `reviewOf` refuses a review prepared for any wallet but the connected one.
 
   const review = useCallback(
-    async (amount: bigint, turbo: boolean) => {
+    async (amount: bigint, turbo: boolean, guess?: bigint) => {
       if (!wallet) return;
       const key = keyOf(wallet);
       setFlow({ step: "preparing" });
@@ -53,6 +53,7 @@ export function usePotJoin(pot: string, opening: string, answer: number, reload:
           answer,
           amount,
           turbo,
+          guess,
           expectedEntryTotal: guard.current.get(joinKey(key)) ?? savedTotal(browserStore(), key),
           deploySlot: BUILT_FOR,
         });

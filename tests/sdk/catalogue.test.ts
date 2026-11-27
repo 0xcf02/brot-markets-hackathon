@@ -43,7 +43,7 @@ describe("the question catalogue as data", () => {
     }
   });
 
-  test("the 22 that open today, the 3 a new reader and the 3 a new format opens, then M and X: D 25, H 4, M 20, X 24", () => {
+  test("the 22 that open today, the 3 a new reader and the 3 a new format opens, then M and X: D 35, H 9, M 20, X 24 (with the pots'", () => {
     const inventory = inventoryRows();
     const opens = [...inventory].filter(
       ([, r]) => (r.status === "D" || r.status === "H") && r.build.startsWith("none"),
@@ -57,6 +57,7 @@ describe("the question catalogue as data", () => {
     // [FD 2026-11-24]. Sprint 48: 137, F2 on a pool's yield (the inventory's one row past the census).
     const formatNow = [...inventory]
       .filter(([n, r]) => r.status === "D" && r.build.startsWith("format") && R.catalogueRow(n) !== null)
+      .filter(([n]) => R.catalogueRow(n)!.kind !== null)
       .filter(([n]) => R.clusterReadsKind("devnet", R.catalogueRow(n)!.kind!) && n !== 54);
     expect(formatNow.map(([n]) => n)).toEqual([53, 55, 137]);
     expect(R.catalogueRow(137)).toMatchObject({
@@ -67,10 +68,11 @@ describe("the question catalogue as data", () => {
     const potNow = [...inventory]
       .filter(
         ([n, r]) =>
-          (r.status === "D" || r.status === "H") && [63, 68, 71, 76, 85, 86, 87, 90, 91, 93, 95, 97, 98].includes(n),
+          (r.status === "D" || r.status === "H") &&
+          [63, 68, 71, 76, 79, 81, 85, 86, 87, 90, 91, 93, 95, 97, 98].includes(n),
       )
       .map(([n]) => n);
-    expect(potNow).toEqual([63, 68, 71, 76, 85, 86, 87, 90, 91, 93, 95, 97, 98]);
+    expect(potNow).toEqual([63, 68, 71, 76, 79, 81, 85, 86, 87, 90, 91, 93, 95, 97, 98]);
     // 68 is in the catalogue but no build opens it: the program refuses F4 on anything but a Pyth price (pair_open).
     expect(R.catalogueRow(68)).toMatchObject({ devnetBuildOpens: false });
     expect(R.catalogueRow(68)?.why).toContain("not built yet");
@@ -79,19 +81,23 @@ describe("the question catalogue as data", () => {
       expect(R.catalogueRow(n)).toMatchObject({ status: "H", devnetBuildOpens: false, kind: null });
       expect(R.catalogueRow(n)?.why).toContain("house demonstration");
     }
-    const demos = [68, 87, 91, 95];
+    // Sprint 52: 79, the typed guess on SOL's close, opens from the site; 81, a house guess, waits for Sprint 53's reader.
+    expect(R.catalogueRow(79)).toMatchObject({ status: "D", devnetBuildOpens: true, format: "F7", kind: null });
+    expect(R.catalogueRow(81)).toMatchObject({ status: "H", devnetBuildOpens: false, format: "F7" });
+    expect(R.catalogueRow(81)?.why).toContain("Sprint 53");
+    const demos = [68, 81, 87, 91, 95];
     const built = R.CATALOGUE.filter((row) => row.devnetBuildOpens);
     const offered = [
       ...[...opens, ...readNow, ...formatNow].map(([n]) => n),
       ...potNow.filter((n) => !demos.includes(n)),
     ].sort((a, b) => a - b);
     expect(built.map((row) => row.n)).toEqual(offered);
-    expect(built).toHaveLength(37);
+    expect(built).toHaveLength(38);
     const later = [...inventory].filter(([, r]) => r.status === "M" || r.status === "X").map(([n]) => n);
     const notOffered = R.CATALOGUE.filter((row) => !row.devnetBuildOpens).map((row) => row.n);
     expect(notOffered).toEqual([...later, 54, ...demos].sort((a, b) => a - b));
     expect(R.catalogueRow(54)?.why).toContain("[FD 2026-11-24]");
-    expect(R.catalogueCounts()).toEqual({ D: 34, H: 8, M: 20, X: 24 });
+    expect(R.catalogueCounts()).toEqual({ D: 35, H: 9, M: 20, X: 24 });
     expect(new Set(R.CATALOGUE.map((row) => row.n)).size).toBe(R.CATALOGUE.length);
   });
 
@@ -106,7 +112,7 @@ describe("the question catalogue as data", () => {
     expect(R.potRowsOpen(1 << R.Format.When).map((row) => row.n)).toEqual([90, 93]);
     expect(R.potRowsOpen(1 << R.Format.HowMany).map((row) => row.n)).toEqual([97]);
     expect(R.potRowsOpen(1 << R.Format.Ranking).map((row) => row.n)).toEqual([98]);
-    expect(R.potRowsOpen(1 << R.Format.Guess)).toEqual([]);
+    expect(R.potRowsOpen(1 << R.Format.Guess).map((row) => row.n)).toEqual([79]);
     expect(R.potRowsOpen((1 << R.Format.OverUnder) | (1 << R.Format.Duel))).toEqual([]);
     expect(R.potRowsOpen(0)).toEqual([]);
     // Sprint 47: bit 19 offers 53 and 55, never 54, and since Sprint 48 137; with it off (devnet's switches), none.
