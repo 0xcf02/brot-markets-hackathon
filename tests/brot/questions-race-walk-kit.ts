@@ -73,6 +73,8 @@ export class Model {
     readonly n: number,
     readonly percent: boolean,
     readonly t: { opens: bigint; deadline: bigint; hold: bigint; grace: bigint },
+    /** A race on Pyth prices needs every feed proven alive for "none"; a race on curves reads no price (Sprint 52). */
+    readonly prices = true,
   ) {
     this.closes = t.deadline + 3_600n;
     this.best = Array.from({ length: n }, () => undefined);
@@ -97,6 +99,20 @@ export class Model {
     }
     this.info = this.info === 0n || minute < this.info ? minute : this.info;
     this.best[s] = minute;
+    return true;
+  }
+  /** A curve's stamp (`what` 2) of subject `s`: once per subject, at or before the deadline, inside the grace, while the book is open and not later than the earliest. */
+  offerStamp(s: number, stamp: bigint, clock: bigint): boolean {
+    const { deadline, grace } = this.t;
+    if (stamp > deadline || clock > deadline + grace || this.best[s] !== undefined || clock >= this.closes)
+      return false;
+    if (this.info !== 0n && stamp > this.info) return false;
+    if (this.info === 0n && clock + this.t.hold < this.closes) {
+      this.closes = clock + this.t.hold;
+      this.moved += 1;
+    }
+    this.info = this.info === 0n || stamp < this.info ? stamp : this.info;
+    this.best[s] = stamp;
     return true;
   }
   /** A liveness record of subject `s` (the proof is the first update at the deadline: `fresh`, `normal` exponent): whether it is taken. */
@@ -146,6 +162,7 @@ export class Model {
         eventAt: first,
       };
     }
+    if (!this.prices) return { kind: "winners", winners: 1 << this.n, eventAt: deadline };
     const reasons: string[] = [];
     if (this.live.some((l) => l.stale)) reasons.push("StaleFeed");
     if (this.live.some((l) => l.changed)) reasons.push("ExponentChanged");
