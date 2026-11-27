@@ -194,7 +194,10 @@ describe("race liveness", () => {
     expectError(await alive(w, at, 0, "BTC", { mask: 0 }), "BadInstructionData");
     expectError(await alive(w, at, 0, "BTC", { mask: 0b100 }), "BadInstructionData");
     expectError(await alive(w, at, 0, "BTC", { at: 60n }), "BadInstructionData");
-    expect(!(await send(w, [cakeRecordIx(at.cake, at.pot, 5, 1, [], 0n)])).ok).toBe(true);
+    // No proof account is the runtime's own `NotEnoughAccountKeys` (a touch's the same: `record_new::proof_given`, X0.9 `record_new_proof`).
+    const none = await send(w, [cakeRecordIx(at.cake, at.pot, 5, 1, [], 0n)]);
+    expect(none.ok).toBe(false);
+    expect(String(none.ok ? "" : none.error)).toContain("NotEnoughAccountKeys");
     // The first update at or after the deadline is unique: a later one (its previous aggregate after the deadline) is no proof.
     const later = await postPrice(w, FIXTURE.BTC, {
       price: LIVE.BTC,
