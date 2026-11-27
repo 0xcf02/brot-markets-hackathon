@@ -106,6 +106,8 @@ export const BUILT_49: readonly string[] = [
   "PotCreatorCancel",
 ];
 /** Sprint 50 built the pot's tally, snapshot, payments and close (68 and 70 to 76). */
+/** Sprint 52 built the guess pot's recount (69). */
+export const BUILT_52: readonly string[] = ["PotGuessRecount"];
 export const BUILT_50: readonly string[] = [
   "PotTally",
   "PotFinalize",
@@ -118,7 +120,7 @@ export const BUILT_50: readonly string[] = [
 ];
 /** The stubs the program still refuses with `InstructionNotBuilt`; `SCAFFOLD` keeps the layouts of every one. */
 export const STUBS: readonly Stub[] = SCAFFOLD.filter(
-  (s) => !BUILT_47.includes(s.name) && !BUILT_49.includes(s.name) && !BUILT_50.includes(s.name),
+  (s) => !BUILT_47.includes(s.name) && !BUILT_49.includes(s.name) && !BUILT_50.includes(s.name) && !BUILT_52.includes(s.name),
 );
 
 /** Where a test's builder points each named slot: the signer, and the accounts its fixtures derive from it. */
