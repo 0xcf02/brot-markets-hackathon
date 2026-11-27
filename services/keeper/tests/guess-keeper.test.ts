@@ -12,7 +12,7 @@
  * Sprint:  52 (lane qs)
  */
 import { describe, expect, test } from "bun:test";
-import { Status } from "@brot/sdk/read";
+import { Status, VoidReason } from "@brot/sdk/read";
 
 import * as P from "../../../tests/brot/program";
 import { cakeResolveIx } from "../../../tests/brot/questions-cake-flow";
@@ -36,9 +36,9 @@ const GUESSES: [bigint, bigint][] = [
   [100n * E8, 5n], // distance 50
 ];
 
-async function opened(usdc: boolean, o: { guessers?: boolean } = {}) {
+async function opened(usdc: boolean, o: { guessers?: boolean; measured?: bigint } = {}) {
   const w = await potWorld({ formats: FORMATS });
-  const k = await potKeeperOn(w, { priceAt: () => MEASURED });
+  const k = await potKeeperOn(w, { priceAt: () => o.measured ?? MEASURED });
   const baker = () => (usdc ? usdcBaker(w) : fundedWallet(w, 1_000n));
   const people = await Promise.all(GUESSES.map(() => baker()));
   const wallets = [w.creator.address, ...people.map((p) => p.address)];
@@ -127,6 +127,26 @@ describe("the keeper drives a typed guess", () => {
     expect(l.k.alerts.filter((a) => a.startsWith("pot_step_spent"))).toEqual([]);
     // A recount that finishes inside one run is still heard of (coordinator M1): one `extra_pass` a pot a day, whatever the passes.
     expect(l.k.alerts.filter((a) => a.startsWith("guess_pass"))).toHaveLength(1);
+  }, 240_000);
+
+  test("a measure at or below zero: the keeper reads no join and claims nothing, the program voids StaleFeed, everything comes back", async () => {
+    const l = await opened(false, { measured: 0n });
+    const { w, k, at } = l;
+    setTime(w.client, l.deadline + 30n);
+    const gpa = () => k.chain.calls.filter((m) => m === "getProgramAccounts").length;
+    const start = gpa();
+    expect((await k.cycle()).report.recorded).toBe(1);
+    const cycle = gpa() - start; // what a cycle lists with the pot known: the same each cycle
+    const before = gpa();
+    expect((await k.cycle()).report.resolved).toBe(1);
+    expect(gpa() - before).toBe(cycle); // nothing more: the claim of a right price costs two more (guess-keeper's first test)
+    expect(k.logs.filter((e) => e.event === "guess-claim")).toEqual([]);
+    expect(readPot(w, at.pot)).toMatchObject({ status: Status.InReview, void_reason: VoidReason.StaleFeed });
+    const view = await served(k, w, at.pot, "in_review");
+    expect(view.view).toMatchObject({ kind: "guess", state: "refunded", final: false, measured: null, claimed_radius: null, confirmed_radius: null });
+    await toClose(l);
+    for (const account of l.accounts) expect(gone(w, account)).toBe(true);
+    expect(await total(w, l.wallets, l.accounts, false)).toEqual(l.before); // every wallet whole, the opening fee included
   }, 240_000);
 
   test("a pot nobody guessed in is finalized with no tally and closes", async () => {

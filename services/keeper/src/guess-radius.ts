@@ -12,7 +12,7 @@
  *          resolution lands; nothing is read for a pot that is not a guess, one that is resolved, or an idle cluster. Failed reads have a
  *          counter of their own (`noteUnread`), not the resolution's (cake-resolve.ts). The bounds of the passes: `passBound` is the
  *          program's own, `ceil(log2(points))` of the grid.
- * Version: 0.2.0 (the fix round: confirmed reads, the counts, the key, the prune, the unread counter; 0.1.0)
+ * Version: 0.3.0 (a measure at or below zero claims 0 and reads nothing; 0.2.0, the fix round: confirmed reads, the counts, the key, the prune, the unread counter; 0.1.0)
  * Sprint:  52 (lane qs)
  */
 import type { Address, Base58EncodedBytes } from "@solana/kit";
@@ -129,8 +129,13 @@ export async function guessClaim(
   const [cache, key] = [of(claims, holder), claimKey(at.address, at.opensAt)];
   const known = cache.get(key);
   if (known !== undefined) return known;
+  // A measure at or below zero is no price: the program voids the pot StaleFeed (a technical failure, everything back) and takes no claim, so
+  // the keeper reads nothing and claims 0 (a negative radius is refused outright: BadInstructionData).
+  const measured = at.cake.records[0]?.measure ?? 0n;
+  if (measured <= 0n) return 0n;
   const facts = await read(rpc, at.address);
-  const radius = claimOf({ measured: at.cake.records[0]?.measure ?? 0n, ...facts }, at.cake.infoAt);
+  const claimed = claimOf({ measured, ...facts }, at.cake.infoAt);
+  const radius = claimed < 0n ? 0n : claimed; // a distance is never negative; the program refuses a negative claim
   cache.set(key, radius);
   of(unread, holder).delete(key); // the read worked: its failures in a row start again
   return radius;

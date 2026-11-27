@@ -106,6 +106,23 @@ describe("the claim cache", () => {
   });
 });
 
+describe("a measure at or below zero (lane qp's fix round: the program voids StaleFeed and takes no claim)", () => {
+  test("the keeper reads nothing and claims 0, never a negative radius; a price still reads the pot", async () => {
+    const memory = createCakeMemory();
+    let reads = 0;
+    const read: ClaimReader = async () => {
+      reads++;
+      return { opensAt: 100n, entriesCloseAt: 1_100n, entries: [{ guess: 10n, joins: [{ amount: 10n, joinedAt: 101n }] }] };
+    };
+    const cake = (measure: bigint) => ({ format: Format.Guess, state: CakeState.Open, records: [{ measure }], infoAt: 0n, content: { opensAt: 100n } }) as never;
+    for (const measure of [0n, -1n, -(10n ** 30n)])
+      expect(await guessClaim(memory, {} as never, { address: POT as never, cake: cake(measure), opensAt: 100n }, read)).toBe(0n);
+    expect([reads, claimsHeld(memory)]).toEqual([0, []]); // nothing read, nothing remembered
+    expect(await guessClaim(memory, {} as never, { address: POT as never, cake: cake(15n), opensAt: 100n }, read)).toBe(5n);
+    expect(reads).toBe(1);
+  });
+});
+
 describe("the claim 0 waits an hour, on a counter of its own", () => {
   test("three failed reads alert `claim_unread`, none sends claim 0, and the resolution's tries are untouched until an hour has passed", async () => {
     const memory = createCakeMemory();
@@ -243,7 +260,7 @@ describe("the later passes are bounded a day", () => {
   test("the alert's figures: the worst case of 20 passes over 200 entries fits the backstop, 20,000 entries do not", () => {
     const wide = (entries: number) => {
       const at = potOf({ pass: 2, entries, targets: [0n, 1_048_575n, 1n] }); // 2^20 points: 20 passes after the claimed one
-      return boundFigures(at, (at.pot as { resolvedAt: bigint }).resolvedAt + 3_600n, 10);
+      return boundFigures(at, FINAL + 3_600n, 10, FINAL); // 30 days after the final moment, an hour on
     };
     const small = wide(200);
     expect(small).toMatchObject({ entries: 200, passes_left: 20, worst_sends_left: 20 * (20 + 1), per_day: PASS_SENDS_PER_DAY, fits: "yes" });
