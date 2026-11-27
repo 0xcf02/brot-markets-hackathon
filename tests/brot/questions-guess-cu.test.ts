@@ -1,8 +1,9 @@
 /**
  * Purpose: section 13's budgets for the typed guess (QUESTION-FORMATS-SPEC 1.0.5; Sprint 52), each the least of `RUNS` runs
  *          of the instruction (the greatest moves with random addresses by 1,500 CU a bump try): a guess's `pot_join` against
- *          today's join + 15%, a `pot_tally` page that counts the last entry and takes the verdict against today's tally +
- *          20%, `pot_finalize` of a guess against today's + 20%, `cake_resolve` of a guess and `pot_guess_recount` against the
+ *          today's join + 15%, a `pot_tally` page that counts the last entry and takes the verdict against its OWN line,
+ *          129% of today's tally (3,907 CU; the shared page uses 3,599 of the 120% line's 3,634 and counting plus the
+ *          verdict is 207 CU more) [FD 2026-11-27], `pot_finalize` of a guess against today's + 20%, `cake_resolve` of a guess and `pot_guess_recount` against the
  *          ten-subject line (120,000; the recount has none of its own). Printed so the report can quote them. Needs the SBF
  *          build. The worlds are ./questions-guess-cu.ts's.
  * Version: 0.1.0
@@ -28,9 +29,15 @@ async function least(make: Make) {
   return Math.min(...units);
 }
 
+// The counting page's own line [FD 2026-11-27, Ronaldo: "Vai de opcao 1: cria a linha propria de ~3.900 CU para o palpite
+// no teste de orcamento do pot_tally"]: the non-guess page already uses 3,599 of the 120% line (3,634) and counting an entry
+// plus taking the verdict is 207 CU more, so no saving in the guess's own logic reaches 120%.
+const COUNTING_PAGE = "guess pot_tally (a page that counts the last entry and takes the verdict)";
+const COUNTING_PAGE_OWN_PERCENT = 129;
+
 const AGAINST = [
   ["guess pot_join", "UserJoinCampaign", 115],
-  ["guess pot_tally (a page that counts the last entry and takes the verdict)", "TallyLateJoins", 120],
+  [COUNTING_PAGE, "TallyLateJoins", COUNTING_PAGE_OWN_PERCENT],
   ["guess pot_finalize", "FinalizeCampaign", 120],
 ] as const;
 
@@ -42,6 +49,9 @@ describe("guess budgets", () => {
         `${label}: ${mine} CU (least of ${RUNS}), today's ${theirs} CU, line ${Math.floor((theirs * percent) / 100)} CU`,
       );
       expect(mine * 100 <= theirs * percent).toBe(true);
+      // The own line exists only because the page is above the ordinary 120%: when a saving brings it to 120% or less,
+      // this fails so that the special line is removed (the row goes back to 120).
+      if (label === COUNTING_PAGE) expect(mine * 100 > theirs * 120).toBe(true);
     }, 300_000);
   }
 
