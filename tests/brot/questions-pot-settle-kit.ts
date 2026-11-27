@@ -89,7 +89,8 @@ export async function potCloseIx(w: UsdcWorld, at: PotAt, rentPayer: Address) {
 
 /** Every baker's entry of the pot, found among the wallets given and the answers `0..answers`. */
 export async function entriesOf(w: World, at: PotAt, bakers: Address[]) {
-  const answers = readPot(w, at.pot).answer_count as number;
+  // A guess pot has no answers: its entries all lie on answer 0 (Sprint 52).
+  const answers = Math.max(1, readPot(w, at.pot).answer_count as number);
   const found: { baker: Address; answer: number; entry: Address }[] = [];
   for (const baker of bakers) {
     for (let answer = 0; answer < answers; answer++) {

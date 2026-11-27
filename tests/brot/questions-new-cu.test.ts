@@ -1,6 +1,7 @@
 /**
  * Purpose: section 13's budgets for Sprint 51's formats, each the least of `BROT_CU_RUNS` runs (24 by default; a bump search
- *          costs CU, so one run differs from the next), never extrapolated: the ten-subject `pot_open` (F10 on ten house curves)
+ *          costs CU, so one run differs from the next, except the ten-subject opening and resolution, whose curves and operator are
+ *          fixed addresses (Sprint 52, L3), so their figures are the same in every run), never extrapolated: the ten-subject `pot_open` (F10 on ten house curves)
  *          in SOL and in USDC against 220k CU and 1,232 bytes, `cake_resolve` over ten subjects against 120k CU, and `pot_join` on a
  *          race with one sponsored price read per price subject against today's join + 15% (section 13 names no extra for
  *          the reads: the figures say what they cost). Needs the SBF build. Filter: `bun test tests/ -t "new budgets"`;
@@ -9,7 +10,7 @@
  * Sprint:  51 (a race, when, how many and a ranking)
  */
 import { describe, expect, test } from "bun:test";
-import { generateKeyPairSigner } from "@solana/kit";
+import { createKeyPairSignerFromPrivateKeyBytes } from "@solana/kit";
 
 import * as P from "./program";
 import { cakeRecordIx, cakeResolveIx } from "./questions-cake-flow";
@@ -24,16 +25,20 @@ import { USD, usdcBaker } from "./usdc-support";
 
 const RUNS = Number(process.env.BROT_CU_RUNS ?? 24);
 const print = process.env.BROT_PRINT_SIZES === "1";
+/** The fixed-address worlds give the same figure each time: two runs show it. */
+const FIXED_RUNS = 2;
 const least = (values: number[]) => Math.min(...values);
+/** A fixed address from a fixed seed: the ten curves and the operator never change, so the question's key, the pot, the Cake and the vault do not either, and the opening's bump searches (1,500 CU a try) are the same in every run (Sprint 52, the delta red team's L3). */
+const fixed = async (n: number) => (await createKeyPairSignerFromPrivateKeyBytes(new Uint8Array(32).fill(n))).address;
 const FORMATS = (1 << 2) | (1 << PotFormat.Race) | (1 << PotFormat.HowMany);
 
 /** F10 on ten house curves, `n` count ranges, in SOL or USDC. */
 async function tenCurves(usdc: boolean) {
   const w = await potWorld({ formats: FORMATS });
-  const list = await Promise.all(Array.from({ length: 10 }, async () => (await generateKeyPairSigner()).address));
+  const list = await Promise.all(Array.from({ length: 10 }, (_, i) => fixed(i + 1)));
   list.sort((a, b) => Buffer.compare(addressBytes(a), addressBytes(b)));
   for (const c of list) setFixture(w.client, "dbc-pool-stage0", { at: c });
-  const operator = (await generateKeyPairSigner()).address;
+  const operator = await fixed(100);
   const a = ask(w, {
     curves: list,
     usdc,
@@ -50,7 +55,7 @@ describe("new budgets", () => {
     test(`pot_open on ten subjects, house, ${usdc ? "USDC" : "SOL"}: under 220,000 CU and 1,232 bytes`, async () => {
       const cu: number[] = [];
       let bytes = 0;
-      for (let i = 0; i < RUNS; i++) {
+      for (let i = 0; i < FIXED_RUNS; i++) {
         const { w, a, list } = await tenCurves(usdc);
         const ix = await potOpenIx(w, a, "house", { extra: list });
         bytes = await size([ix], w.opener);
@@ -66,7 +71,7 @@ describe("new budgets", () => {
 
   test("cake_resolve over ten subjects: under 120,000 CU", async () => {
     const cu: number[] = [];
-    for (let i = 0; i < RUNS; i++) {
+    for (let i = 0; i < FIXED_RUNS; i++) {
       const { w, a, list } = await tenCurves(false);
       const at = await openPot(w, a, "house", { extra: list });
       expectOk(at.sent);

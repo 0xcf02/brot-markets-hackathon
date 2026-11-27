@@ -38,8 +38,12 @@ export async function curves(w: World, n: number) {
 }
 
 export type Kind = "race" | "when" | "count";
-export async function opened(kind: Kind, o: { usdc?: boolean; n?: number; bounds?: bigint[]; edges?: bigint[] } = {}) {
+export async function opened(
+  kind: Kind,
+  o: { usdc?: boolean; n?: number; bounds?: bigint[]; edges?: bigint[]; before?: (w: World) => void } = {},
+) {
   const w = await potWorld({ formats: FORMATS });
+  o.before?.(w);
   const n = o.n ?? (kind === "race" ? 2 : kind === "when" ? 1 : 4);
   const list = await curves(w, n);
   const operator = (await generateKeyPairSigner()).address;

@@ -1,152 +1,261 @@
 /**
- * Purpose: the race's walk (QUESTION-FORMATS-SPEC 1.0.5 sections 3.4, 6.8 and 15, I24 and I25; Sprint 51, rewritten in the fix
- *          round): a seeded, bounded and reproducible walk over orders of `cake_record` of a race on BTC, SOL and ETH, absolute
- *          or percent, one subject downward, by any wallet (the record carries no signer): every kind (`what` 0 to 4, a mask
- *          of two), touches that are short of their target, stale, in another exponent or outside the question, in any minute
- *          and at any later time, past the deadline and the book's close. After every operation the book is what the model
- *          (`questions-race-walk-kit.ts`, from the specification's rule) says: `book_closes_at` moved at most once, only down, only
- *          by the first touch (I24); `info_at` is the earliest minute taken; the program took exactly what the model took; the
- *          pot's books equal its vault (I25). At the book's close the winner is the earliest touch taken, the question is never
- *          void, and unless an earlier provable touch came after the close it is the earliest provable one; in that case the
- *          stage-2 outcome is executed (a contest, stage 1's page finding the touch, the admin's void, every wallet back).
- *          Needs the SBF build. Filter: `bun test tests/ -t "race walk"`. `BROT_WALK_SEEDS` sets the seeds (default 40).
- * Version: 0.2.0 (fix round)
- * Sprint:  51 (a race, when, how many and a ranking)
+ * Purpose: the race's walk (QUESTION-FORMATS-SPEC 1.0.5 sections 3.4, 6.8 and 15, I24 and I25; Sprint 51 fix round, rewritten in Sprint 52,
+ *          part B): a seeded, bounded and reproducible walk over orders of `cake_record` and of joins on a race of two, three or four
+ *          subjects on Pyth prices, absolute or percent (SOL downward), by any of four wallets (a record carries no signer): every
+ *          kind (`what` 0 to 5 and an unknown one), a mask of one subject, another, both or none, an `at` that is not zero, touches
+ *          short of their target, late, in another exponent or outside the question, minutes before the opening, at it, on the first
+ *          whole minute, inside the question, at the deadline and past it, liveness records before, at and inside the window and
+ *          past it, percent baselines taken inside the walk, and the Clock jumping to the deadline, past the grace, past the book's
+ *          close. After every operation the Cake is what the model (`questions-race-walk-kit.ts`, from the specification's rule) says: the
+ *          program took exactly what the model took, `recorded` and the three liveness masks equal the model's, `book_closes_at` moved
+ *          at most once and only down (I24), `info_at` is the earliest minute taken, the pot's books equal its vault (I25), and
+ *          `cake_resolve` waits exactly when the model says it waits. The result is the earliest provable touch, or "none" with every feed
+ *          proven alive, or a void by a failure present; a void returns every wallet to its start, and an earlier provable touch that
+ *          came after the book closed goes through stage 2. Needs the SBF build. Filter: `bun test tests/ -t "race walk"`.
+ *          `BROT_WALK_SEEDS` sets the seeds (default 48).
+ * Version: 0.3.0 (Sprint 52, part B)
+ * Sprint:  51 (a race, when, how many and a ranking); 52
  */
 import { describe, expect, test } from "bun:test";
 
 import * as P from "./program";
 import { cakeRecordIx, cakeResolveIx, minuteOf, proofsAt } from "./questions-cake-flow";
-import { readCake } from "./questions-cake-read";
-import { booksEqualVault, joinPot, potContestIx, potDecideIx, potRereadIx } from "./questions-pot-flow";
+import { cakeLive, readCake } from "./questions-cake-read";
+import { booksEqualVault, joinPot } from "./questions-pot-flow";
 import { ask, FIXTURE, openPot, PotFormat, potWorld, readPot } from "./questions-pot-kit";
-import { book, clockAt, installLive, LIVE, raceAsk, recordPrices } from "./questions-new-kit";
-import { settleAll } from "./questions-pot-settle-kit";
-import { as, ABS, DOWN, FEEDS, Model, priceFor, rng } from "./questions-race-walk-kit";
-import { balance, expectOk, fundedWallet, send } from "./setup";
+import { book, clockAt, installLive, LIVE, raceAsk } from "./questions-new-kit";
+import { finish, stageTwo, type Run } from "./questions-race-walk-end";
+import { as, ABS, FEED_SETS, isDown, Model, priceFor, rng } from "./questions-race-walk-kit";
+import { balance, expectError, expectOk, fundedWallet, send } from "./setup";
 
-const SEEDS = Number(process.env.BROT_WALK_SEEDS ?? 40);
-const OPS = 24;
+const SEEDS = Number(process.env.BROT_WALK_SEEDS ?? 48);
+const OPS = 28;
 
 async function walk(seed: number) {
   const next = rng(seed);
   const pick = (n: number) => Math.floor(next() * n);
+  const feeds = FEED_SETS[seed % 3]!;
+  const n = feeds.length;
   const percent = seed % 2 === 0;
   const w = await potWorld({ formats: (1 << 2) | (1 << PotFormat.Race) });
-  const live = await installLive(w, FEEDS);
-  const targets = FEEDS.map((f) => (percent ? 1_000n : ABS[f]));
-  const a = raceAsk(ask(w).deadlineAt, { feeds: FEEDS, targets, percent, down: DOWN });
+  const live = await installLive(w, feeds);
+  const targets = feeds.map((f) => (percent ? 1_000n : ABS[f]!));
+  const a = raceAsk(ask(w).deadlineAt, { feeds, targets, percent, down: feeds.map(isDown) });
   const at = await openPot(w, a, "paid", percent ? {} : { extra: live });
   expectOk(at.sent);
   const pot = readPot(w, at.pot);
+  const cake0 = readCake(w, at.cake);
   const opens = minuteOf(pot.opens_at as bigint);
   const deadline = pot.deadline_at as bigint;
-  // A percent race refuses every join until each baseline is recorded; an absolute one needs none.
-  if (percent)
-    expectOk(
-      await recordPrices(
-        w,
-        at,
-        0,
-        FEEDS.map((f) => LIVE[f]),
-        FEEDS,
-      ),
-    );
-  const baker = await fundedWallet(w, 100n);
+  const entriesClose = pot.entries_close_at as bigint;
+  const grace = BigInt(cake0.price_grace_secs as number);
+  const firstMinute = (((cake0.created_at as bigint) + 59n) / 60n) * 60n;
+  const m = new Model(n, percent, { opens, deadline, hold: BigInt(cake0.book_hold_secs), grace });
+  const bakers = [await fundedWallet(w, 100n), await fundedWallet(w, 100n), await fundedWallet(w, 100n)];
   const senders = [w.client.payer, await fundedWallet(w, 10n), await fundedWallet(w, 10n), await fundedWallet(w, 10n)];
-  const start = balance(w, baker.address);
-  expectOk(await joinPot(w, baker, at, pick(4), P.SOL, { live }));
-  const m = new Model(deadline, BigInt(readCake(w, at.cake).book_hold_secs));
+  const start = bakers.map((b) => balance(w, b.address));
   let clock = opens + 100n;
+  clockAt(w, clock);
+  const record = (what: number, mask: number, proofs: Awaited<ReturnType<typeof proofsAt>>, atArg = 0n) =>
+    send(as(w, senders[pick(4)]!), [cakeRecordIx(at.cake, at.pot, what, mask, proofs, atArg)]);
+  const subjectsOf = (mask: number) => feeds.map((_, i) => i).filter((i) => mask & (1 << i));
+  const proofsOf = (named: number[], t: bigint, gap: bigint, odd: boolean, hit: boolean) =>
+    proofsAt(
+      w,
+      t,
+      named.map((i) => [FIXTURE[feeds[i]!], hit ? priceFor(percent, feeds[i]!, true) : LIVE[feeds[i]!]]),
+      gap,
+      odd ? -9 : undefined,
+    );
+  // What is missing and recordable now (the walk's end): a baseline, then a liveness record, as a wallet would make them.
+  const help = async (c: bigint) => {
+    if (percent && c <= opens + grace && m.base.some((b) => !b)) {
+      const named = m.base.map((b, i) => (b ? -1 : i)).filter((i) => i >= 0);
+      const proofs = await proofsAt(
+        w,
+        opens,
+        named.map((i) => [FIXTURE[feeds[i]!], LIVE[feeds[i]!]]),
+      );
+      expect(m.offerBase(named, c, true)).toBe(true);
+      expectOk(
+        await record(
+          0,
+          named.reduce((x, i) => x | (1 << i), 0),
+          proofs,
+        ),
+      );
+    }
+    const t = c < deadline ? deadline + 10n : c;
+    clockAt(w, t);
+    for (let i = 0; i < n; i++)
+      if (!m.live[i]!.made && t <= deadline + grace) {
+        expect(m.offerLive(i, t, { fresh: true, normal: true })).toBe(true);
+        expectOk(await record(5, 1 << i, await proofsOf([i], deadline, 2n, false, false)));
+      }
+  };
+  // A percent race takes its baselines inside the walk: most seeds start with all of them, the others wait for a draw of what 0.
+  if (percent && next() < 0.8) {
+    const all = feeds.map((_, i) => i);
+    const proofs = await proofsAt(
+      w,
+      opens,
+      all.map((i) => [FIXTURE[feeds[i]!], LIVE[feeds[i]!]]),
+    );
+    expect(m.offerBase(all, clock, true)).toBe(true);
+    expectOk(await record(0, (1 << n) - 1, proofs));
+  }
+  const run: Run = { w, at, m, feeds, percent, opens, deadline, bakers, start, next, help };
+  const entered = new Set<number>();
+  let resolved = false;
   for (let op = 0; op < OPS; op++) {
-    const s = pick(3);
-    const r = next();
-    const what = r < 0.6 ? 3 : r < 0.68 ? 0 : r < 0.76 ? 1 : r < 0.84 ? 2 : r < 0.92 ? 4 : 3;
-    const region = next();
-    const minute =
-      region < 0.7
-        ? opens + 60n * BigInt(1 + pick(40))
-        : region < 0.82
-          ? deadline - 60n * BigInt(pick(5))
-          : region < 0.92
-            ? deadline + 60n * BigInt(1 + pick(5))
-            : opens - 60n * BigInt(1 + pick(3));
-    // Mostly minutes pass; now and then the book's hold (12 hours) does, or the whole day and the hour past the deadline.
-    clock = (clock > minute + 70n ? clock : minute + 70n) + BigInt(pick(2) * 300);
-    if (next() < 0.1) clock += 50_000n;
-    if (next() < 0.06 && clock < deadline + 3_700n) clock = deadline + 3_700n;
+    const j = next();
+    const jump =
+      j < 0.45
+        ? clock + BigInt(pick(300))
+        : j < 0.57
+          ? deadline + BigInt(pick(3) - 1)
+          : j < 0.63
+            ? deadline + grace + BigInt(pick(3) - 1)
+            : j < 0.71
+              ? m.closes + BigInt(pick(3) - 1)
+              : j < 0.82
+                ? clock + 50_000n
+                : clock + BigInt(60 * pick(30));
+    // After the result the Clock stays where it is: the review window runs, and every record is refused.
+    if (!resolved && jump > clock) clock = jump;
     clockAt(w, clock);
-    const hit = next() < 0.7;
-    const stale = next() < 0.2;
-    const odd = next() < 0.1;
-    const two = what === 3 && next() < 0.08;
-    const mask = two ? (1 << s) | (1 << ((s + 1) % 3)) : 1 << s;
-    const feed = FEEDS[s]!;
-    const price = priceFor(percent, s, hit);
-    const proveAt = what === 0 ? opens : what === 1 ? deadline : minute;
-    const proofs =
-      what === 2 || what === 4
-        ? []
-        : await proofsAt(w, proveAt, [[FIXTURE[feed], price]], stale ? 61n : 2n, odd ? -9 : undefined);
-    const ix = cakeRecordIx(at.cake, at.pot, what, mask, proofs, what === 3 ? minute : 0n);
-    const sent = await send(as(w, senders[pick(4)]!), [ix]);
-    const valid = what === 3 && !two && hit && !stale && !odd && minute >= opens && minute <= deadline;
-    const takes = m.offer(s, minute, clock, valid);
-    expect([op, what, sent.ok]).toEqual([op, what, takes]);
+    const s = pick(n);
+    const r = next();
+    const d = next();
+    const minute =
+      d < 0.45
+        ? firstMinute + 60n * BigInt(pick(40))
+        : d < 0.55
+          ? opens
+          : d < 0.65
+            ? firstMinute - 60n * BigInt(pick(2))
+            : d < 0.8
+              ? deadline - 60n * BigInt(pick(5))
+              : d < 0.9
+                ? deadline + 60n * BigInt(1 + pick(5))
+                : opens - 60n * BigInt(1 + pick(3));
+    const bad = { stale: next() < 0.15, odd: next() < 0.08, hit: next() < 0.8, off: next() < 0.04, at: next() < 0.06 };
+    const staleBase = bad.stale && next() < 0.25;
+    const two = next() < 0.15 ? (1 << s) | (1 << ((s + 1 + pick(n - 1)) % n)) : 1 << s;
+    const mask = next() < 0.03 ? 0 : two;
+    const named = subjectsOf(mask);
+    const gap = bad.stale ? 61n : 2n;
+    const what =
+      r < 0.42
+        ? 3
+        : r < 0.52
+          ? 5
+          : r < 0.56
+            ? 0
+            : r < 0.59
+              ? 1
+              : r < 0.62
+                ? 2
+                : r < 0.65
+                  ? 4
+                  : r < 0.68
+                    ? next() < 0.5
+                      ? 6
+                      : 255
+                    : r < 0.9
+                      ? 3
+                      : -1;
+    let sent;
+    let expected: boolean;
+    if (what === -1) {
+      await installLive(w, feeds);
+      const who = pick(3);
+      sent = await joinPot(w, bakers[who]!, at, pick(n + 1), P.SOL, { live });
+      expected = !resolved && m.info === 0n && clock < entriesClose && (!percent || m.base.every(Boolean));
+      if (sent.ok) entered.add(who);
+    } else if (what === 3) {
+      const proofs = await proofsOf(named.length ? named : [s], minute, gap, bad.odd, bad.hit);
+      sent = await record(3, mask, proofs.slice(0, 1), bad.off ? minute + 7n : minute);
+      const provable = named.length === 1 && bad.hit && !bad.stale && !bad.odd && !bad.off;
+      expected =
+        !resolved && m.offer(named[0] ?? s, minute, clock, provable && minute >= firstMinute && minute <= deadline);
+    } else if (what === 5) {
+      const proofs = await proofsOf(named.length ? named : [s], deadline, gap, bad.odd, false);
+      sent = await record(5, mask, proofs.slice(0, 1), bad.at ? 60n : 0n);
+      expected =
+        !resolved &&
+        named.length === 1 &&
+        !bad.at &&
+        m.offerLive(named[0]!, clock, { fresh: !bad.stale, normal: !bad.odd });
+    } else if (what === 0) {
+      const proofs = await proofsAt(
+        w,
+        opens,
+        named.map((i) => [FIXTURE[feeds[i]!], LIVE[feeds[i]!]]),
+        staleBase ? 61n : 2n,
+      );
+      sent = await record(0, mask, proofs);
+      expected = !resolved && percent && named.length > 0 && m.offerBase(named, clock, !staleBase);
+    } else {
+      const proofs = what === 2 || what === 4 ? [] : await proofsOf([s], deadline, 2n, false, false);
+      sent = await record(what, mask || 1 << s, proofs);
+      expected = false;
+    }
+    expect([op, what, sent.ok]).toEqual([op, what, expected]);
     const now = book(w, at);
-    // I24: the close moved at most once, only down, only by the first touch; `info_at` is the earliest minute taken.
-    expect([now.closes, now.info, m.moved <= 1]).toEqual([m.closes, m.info, true]);
-    for (let i = 0; i < 3; i++)
-      if (!percent || m.best[i] !== undefined) expect(now.cake.records[i].event_at).toEqual(m.best[i] ?? 0n);
+    // I24: the close moved at most once, only down, only by the first touch; `info_at` is the earliest minute taken; `recorded` and
+    // the liveness masks are the model's.
+    expect([now.closes, now.info, m.moved <= 1, now.cake.recorded]).toEqual([m.closes, m.info, true, m.recorded]);
+    for (let i = 0; i < n; i++) expect(now.cake.records[i].event_at).toEqual(m.best[i] ?? 0n);
+    const l = cakeLive(w, at.cake);
+    expect([l.made, l.stale, l.exponentChanged]).toEqual([m.masks().made, m.masks().stale, m.masks().changed]);
     expect(booksEqualVault(w, at)).toBe(true);
+    expect(now.cake.state !== 0).toBe(resolved);
+    if (!resolved) {
+      // `cake_resolve` waits exactly when the model says it waits; when it does not, it is taken now now and then.
+      if (m.verdict(clock).kind === "wait")
+        expectError(await send(w, [cakeResolveIx(at.cake, at.pot)]), "NotResolvableYet");
+      else if (next() < 0.3 && op < OPS - 4) {
+        expectOk(await send(w, [cakeResolveIx(at.cake, at.pot)]));
+        resolved = true;
+      }
+    }
   }
-  // The result at the book's close: the earliest taken, never void, never a later touch.
-  clockAt(w, clock > m.closes ? clock : m.closes);
-  expectOk(await send(w, [cakeResolveIx(at.cake, at.pot)]));
-  const cake = readCake(w, at.cake);
-  const want = m.verdict(deadline);
-  expect([cake.state, cake.winners, cake.event_at]).toEqual([1, want.winners, want.eventAt]);
-  if (!m.lacked) {
-    expect(want.winners === 0b1000 ? undefined : want.eventAt).toBe(m.earliestProvable);
-    return { lacked: false, moved: m.moved, taken: m.best.filter((x) => x !== undefined).length };
-  }
-  // The stage-2 case: an earlier provable touch arrived after the book closed. Stage 1 finds it, stage 2 voids the question
-  // as the house's failure, and every wallet gets back what it put in.
-  const { s, minute } = m.lacked;
-  expect(minute < (m.best[s] ?? deadline + 1n)).toBe(true);
-  expectOk(await send(w, [await potContestIx(w.team, at.pot, 1)]));
-  const page: Awaited<ReturnType<typeof proofsAt>> = [];
-  for (let i = 0; i < 3; i++) {
-    if (percent) page.push(...(await proofsAt(w, opens, [[FIXTURE[FEEDS[i]!], LIVE[FEEDS[i]!]]])));
-    if (m.best[i] !== undefined)
-      page.push(...(await proofsAt(w, m.best[i]!, [[FIXTURE[FEEDS[i]!], priceFor(percent, i, true)]])));
-  }
-  page.push(...(await proofsAt(w, minute, [[FIXTURE[FEEDS[s]!], priceFor(percent, s, true)]])));
-  expectOk(await send(w, [await potRereadIx(at, page)]));
-  expect([readPot(w, at.pot).contest_state, readPot(w, at.pot).stage_one_result]).toEqual([2, 2]);
-  expectOk(await send(w, [await potDecideIx(w.admin, at.pot, P.ContestDecision.Void, P.VoidReason.MissedWindow)]));
-  await settleAll(w, at, [baker.address], { payer: readPot(w, at.pot).payer });
-  expect(balance(w, baker.address)).toBe(start);
-  return { lacked: true, moved: m.moved, taken: m.best.filter((x) => x !== undefined).length };
+  const ended = await finish(run, clock, resolved);
+  if (!ended.void && m.lacked) await stageTwo(run);
+  return {
+    lacked: Boolean(m.lacked) && !ended.void,
+    voided: ended.void,
+    moved: m.moved,
+    taken: m.best.filter((x) => x !== undefined).length,
+    joined: entered.size,
+    liveness: m.live.filter((x) => x.made).length,
+    base: m.base.filter(Boolean).length,
+  };
 }
 
 describe("race walk", () => {
-  test(`${SEEDS} seeds of ${OPS} records of every kind: the book is the model's after every one, I24 and I25 hold, the winner is the earliest taken`, async () => {
-    let lacked = 0;
-    let moved = 0;
-    let taken = 0;
+  test(`${SEEDS} seeds of ${OPS} operations of every kind: the Cake is the model's after every one, I24 and I25 hold, the result is the specification's`, async () => {
+    const total = { lacked: 0, voided: 0, moved: 0, taken: 0, joined: 0, liveness: 0, base: 0 };
     for (let seed = 1; seed <= SEEDS; seed++) {
       const r = await walk(seed);
-      lacked += Number(r.lacked);
-      moved += r.moved;
-      taken += r.taken;
+      total.lacked += Number(r.lacked);
+      total.voided += Number(r.voided);
+      total.moved += r.moved;
+      total.taken += r.taken;
+      total.joined += r.joined;
+      total.liveness += r.liveness;
+      total.base += r.base;
     }
-    // The walk reaches what it claims: touches are taken, the book is lowered, and stage-2 cases turn up and are executed.
-    expect(taken).toBeGreaterThanOrEqual(SEEDS / 2);
-    expect(moved).toBeGreaterThan(0);
-    expect(lacked).toBeGreaterThan(0);
-    console.log(
-      `race walk: ${SEEDS} seeds, ${SEEDS * OPS} records, ${taken} touches taken, the book lowered ${moved} times, ${lacked} stage-2 cases executed`,
-    );
-  }, 120_000);
+    // The walk reaches what it claims: touches are taken, the book is lowered, liveness and baselines are recorded, races are void by the
+    // failures, joins are taken between records, and stage-2 cases turn up and are executed.
+    expect(total.taken).toBeGreaterThanOrEqual(SEEDS / 3);
+    expect(total.moved).toBeGreaterThan(0);
+    expect(total.liveness).toBeGreaterThan(0);
+    expect(total.voided).toBeGreaterThan(0);
+    expect(total.joined).toBeGreaterThan(0);
+    expect(total.base).toBeGreaterThan(0);
+    expect(total.lacked).toBeGreaterThan(0);
+    console.log(`race walk: ${SEEDS} seeds, ${SEEDS * OPS} operations, ${JSON.stringify(total)}`);
+  }, 900_000);
 });

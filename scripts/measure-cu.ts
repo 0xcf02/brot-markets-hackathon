@@ -3,7 +3,7 @@
  *          size, in the Sprint 03 "Measurements" table's shape (T3). Runs in LiteSVM against
  *          target/deploy/brot_markets.so, so it needs the built binary (integration, not now).
  * Usage:   bun scripts/measure-cu.ts
- * Version: 0.0.4 (Sprint 49: the pot, section 13; 0.0.3, Sprint 47: kind 19 and the Cake, QUESTION-FORMATS-SPEC section 13; 0.0.2, Sprint 46: kinds 9 and 10)
+ * Version: 0.0.5 (Sprint 52, part B: a race's touch, liveness and resolution; 0.0.4, Sprint 49: the pot, section 13; 0.0.3, Sprint 47: kind 19 and the Cake, QUESTION-FORMATS-SPEC section 13; 0.0.2, Sprint 46: kinds 9 and 10)
  * Sprint:  04 (lane F); 46; 47; 49
  */
 import { statSync } from "node:fs";
@@ -15,6 +15,7 @@ import { CAKE_CU } from "../tests/brot/questions-cake-cu";
 import { GUESS_CU } from "../tests/brot/questions-guess-cu";
 import { RESOLVES } from "../tests/brot/questions-clock-cu";
 import { POT_CU } from "../tests/brot/questions-pot-cu";
+import { RACE_CU } from "../tests/brot/questions-race-cu";
 import { send } from "../tests/brot/setup";
 import { BASELINES } from "../tests/brot/slot-matrix-fixtures";
 
@@ -34,6 +35,8 @@ const all = [
   ...Object.entries(POT_CU),
   // Sprint 52: the typed guess (tests/brot/questions-guess-cu.ts); `PotGuessRecount` is in BASELINES.
   ...Object.entries(GUESS_CU),
+  // Sprint 52, part B: a race's touch, its liveness at the deadline and its resolution (tests/brot/questions-race-cu.ts).
+  ...Object.entries(RACE_CU),
 ];
 for (const [name, make] of all) {
   const { w, ix } = await make();
