@@ -11,8 +11,10 @@
  *          A USDC opening's seeder joins are held, never paid as lamports (RT-1, statements/usdc-held.ts).
  *          Since Sprint 48, a kind 19 house demonstration earns no rebate, as the counted volume counts none of it
  *          (statements/campaigns.ts's `houseDemo`) [FD 2026-11-24, Ronaldo: "1 opcao a, pode tirar"].
- * Version: 0.0.3 (Sprint 48: no house demonstration; 0.0.2, USDC held; 0.0.1, Sprint 32)
- * Sprint:  32 (BD commissions, Levain goals and Crumbs); 48 (lane qs)
+ *          Since Sprint 52 a finalized pot's on-time seeder joins earn the same rebate, a demonstration or a pot the indexer cannot
+ *          tell is not one left out (statements/pot-seeded.ts); the lines name the pot's address and opening.
+ * Version: 0.0.4 (Sprint 52: pots; 0.0.3, Sprint 48: no house demonstration; 0.0.2, USDC held; 0.0.1, Sprint 32)
+ * Sprint:  32 (BD commissions, Levain goals and Crumbs); 48 (lane qs); 52
  */
 import { partOf, type Rate } from "../bd/rules";
 import type { EarnedFile } from "../payouts/earned";
@@ -20,6 +22,7 @@ import { campaignsOf } from "../statements/campaigns";
 import { earnedFileOf, Sums } from "../statements/earned-file";
 import type { AsOf, IndexerFile } from "../statements/facts";
 import { earlyCheck, joinsByOpening } from "../statements/joins";
+import { seededPots } from "../statements/pot-seeded";
 import { USDC_NOT_LAMPORTS } from "../statements/usdc-held";
 
 /** The seeders' rebate: 0.05% of each seeder join's amount [FD]. */
@@ -55,6 +58,19 @@ export function seederRebateStatement(i: { indexer: IndexerFile; asOf: AsOf }): 
         ...{ campaign: key, wallet, seeded: amount.toString(), rebate: rebate.toString() },
         finalized_slot: c.finalized!.slot,
       });
+    }
+  }
+  // Sprint 52: a finalized pot's on-time seeder joins earn the same rebate (a pot takes none today; see statements/pot-seeded.ts).
+  for (const p of seededPots(i.indexer)) {
+    const key = `${p.pot}:${p.opening}`;
+    if (p.currency !== "Sol") {
+      held.push({ what: key, reason: USDC_NOT_LAMPORTS });
+      continue;
+    }
+    for (const [wallet, amount] of p.seeded) {
+      const rebate = partOf(amount, SEEDER_REBATE_RATE);
+      sums.add(wallet, "rebate", rebate);
+      lines.push({ campaign: key, wallet, seeded: amount.toString(), rebate: rebate.toString(), finalized_slot: p.finalizedSlot });
     }
   }
   return { file: earnedFileOf("seeder-rebate", i.asOf, sums, SEEDER_RULES), lines, held };

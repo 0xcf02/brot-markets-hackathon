@@ -18,9 +18,11 @@
  *          so a weekly statement never pays twice: the pipeline pays what is earned less what landed and what is in
  *          flight. `forBd` cuts a statement's detail to what one BD may see. Reads only, but for freezing values.
  *          Since Sprint 37's fix round a USDC campaign is held apart: in no volume and no commission (`USDC_HELD`).
- * Version: 0.2.0 (Sprint 37's fix round: USDC apart; 0.1.0, the review: a held month's lower bound, the BD's wallets
- *          from their time, one BD's detail)
- * Sprint:  32 (BD commissions, Levain goals and Crumbs); 37 (lane s37a, the fix round)
+ *          Since Sprint 52 the finalized pots of the BD's linked creators add their volume to the month, so to the band and the
+ *          US$1M test (bd/pot-volume.ts: SOL only, demonstrations out, no commission of a pot's own).
+ * Version: 0.3.0 (Sprint 52: pots' volume; 0.2.0, Sprint 37's fix round: USDC apart; 0.1.0, the review: a held month's
+ *          lower bound, the BD's wallets from their time, one BD's detail)
+ * Sprint:  32 (BD commissions, Levain goals and Crumbs); 37 (lane s37a, the fix round); 52 (lane qs)
  */
 import type { ValuationParams } from "../prices/valuation";
 import type { EarnedFile } from "../payouts/earned";
@@ -32,7 +34,8 @@ import type { AsOf, IndexerFile } from "../statements/facts";
 import { countedOf, joinsByOpening } from "../statements/joins";
 import { monthEnd, monthOf } from "../statements/time";
 import { creatorView } from "./delivery";
-import { attributionOf, spansOf } from "./links";
+import { attributionOf, spansOf, type LinkSpan } from "./links";
+import { potVolumes } from "./pot-volume";
 import { ownWallets, walletAt, type Bd, type BdRegistry } from "./registry";
 import { bandOf, BD_RULES, campaignShares, FIXED_PAY_THRESHOLD_USD_MICROS, REFERRAL_SECONDS } from "./rules";
 
@@ -80,9 +83,11 @@ const keyOf = (c: Campaign) => `${c.address}:${c.opening}`;
 function attributed(i: BdInputs, campaigns: readonly Campaign[], joins: ReturnType<typeof joinsByOpening>) {
   const out: { c: Campaign; bd: Bd; at: number }[] = [];
   const held: Held[] = [];
+  const allSpans = new Map<string, LinkSpan[]>(); // Sprint 52: the pots of a linked creator are attributed by the same spans
   for (const creator of new Set(i.registry.links.map((l) => l.creator))) {
     const view = creatorView(creator, campaigns, joins);
     const spans = spansOf(i.registry, creator, view, i.asOf, i.prices, i.params);
+    allSpans.set(creator, spans);
     for (const c of view.campaigns) {
       if (c.finalized?.snapshot.mode !== "Split") continue;
       const a = attributionOf(spans, c.openedAt);
@@ -98,13 +103,20 @@ function attributed(i: BdInputs, campaigns: readonly Campaign[], joins: ReturnTy
       }
     }
   }
-  return { out, held };
+  return { out, held, allSpans };
 }
 
 export function bdStatement(i: BdInputs): BdStatement {
   const [campaigns, joins] = [campaignsOf(i.indexer), joinsByOpening(i.indexer)];
-  const { out, held } = attributed(i, campaigns, joins);
+  const { out, held, allSpans } = attributed(i, campaigns, joins);
   const months = new Map<string, { bd: Bd; month: string; volume: bigint; held: string | null }>();
+  // Sprint 52: the finalized pots of the linked creators add their volume to the month (bd/pot-volume.ts); no commission of their own.
+  const pots = potVolumes(i, allSpans);
+  held.push(...pots.held);
+  for (const r of pots.months.values()) {
+    const row = months.get(`${r.bd.id}:${r.month}`) ?? { bd: r.bd, month: r.month, volume: 0n, held: null };
+    months.set(`${r.bd.id}:${r.month}`, { ...row, volume: row.volume + r.usdMicros, held: row.held ?? r.held });
+  }
   for (const { c, bd, at } of out) {
     const k = `${bd.id}:${monthOf(at)}`;
     const row = months.get(k) ?? months.set(k, { bd, month: monthOf(at), volume: 0n, held: null }).get(k)!;
