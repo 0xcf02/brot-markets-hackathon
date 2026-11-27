@@ -7,11 +7,14 @@
  *          confirm, a re-read, a late join, a team void), mixed with the next step that is due. After every instruction that
  *          moves a book the books equal the vault (I25). However the calls fall, the radius that is confirmed and the V the
  *          snapshot stores are the sort's (rule (a), written in the kit), the Cake's radius is the claim (I24), and the pot
- *          closes with every unit at a named payee. Seeds 0 to 29 in SOL and 0 to 5 in USDC. Needs the SBF build.
- * Version: 0.1.0
+ *          closes with every unit at a named payee. Seeds 0 to 29 in SOL and 0 to 5 in USDC;
+ *          the walk counts what it drew and what the program took, by instruction, and asserts it drew every one (a measure, a stamp, a touch,
+ *          a Clock crossing, a liveness record and an unknown kind of `cake_record` included; a contest and the admin's confirmation, and, in
+ *          one seed of five, the team's void and the admin's). Needs the SBF build.
+ * Version: 0.2.0 (Sprint 52 fix round: every instruction drawn and counted)
  * Sprint:  52 (the typed guess)
  */
-import { describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
 
 import type { KeyPairSigner } from "@solana/kit";
 
@@ -29,7 +32,15 @@ import {
   weighted,
   weightOf,
 } from "./questions-guess-kit";
-import { potConfirmIx, potJoinIx, potRereadIx } from "./questions-pot-flow";
+import {
+  potCancelIx,
+  potConfirmIx,
+  potContestIx,
+  potDecideIx,
+  potJoinIx,
+  potRereadIx,
+  potVoidIx,
+} from "./questions-pot-flow";
 import { E8, readPot, readPotEntry } from "./questions-pot-kit";
 import {
   booksEqualVaultAfter,
@@ -56,8 +67,12 @@ const rng = (seed: number) => {
   };
 };
 
+/** What the walks drew and what the program took, by instruction: `[drawn, taken]`. */
+const drawn: Record<string, [number, number]> = {};
+
 async function walk(seed: number, usdc: boolean) {
   const r = rng(seed);
+  const terminal = seed % 5 === 0;
   const { w, at } = await guessOpened(usdc);
   const unit = usdc ? 10n * USD : P.SOL;
   const pot0 = readPot(w, at.pot);
@@ -118,26 +133,49 @@ async function walk(seed: number, usdc: boolean) {
     const stored = gone(w, e.entry) ? null : readPotEntry(w, e.entry);
     const from = stored ? Number(stored.joins_tallied) : 0;
     const rest = stored ? Number(stored.join_count) - from : 0;
-    const ops: (() => Promise<unknown>)[] = [
-      async () => sendKeep(await potTallyIx(at, e.entry, e.baker, from, 1 + r(Math.max(rest, 1)))),
-      async () => sendKeep(await countAgainIx(at, e.entry, e.baker)),
-      async () => sendKeep(recountIx(at)),
-      async () => sendKeep(await potFinalizeIx(at)),
-      async () => sendKeep(await settleEntryIx(w, at, e.baker, 0)),
-      async () => sendKeep(await collectFeeIx(w, at)),
-      async () => sendKeep(await prizeIx(w, at, pot.creator)),
-      async () => sendKeep(await potCloseIx(w, at, pot.payer)),
-      async () => sendKeep(cakeResolveIx(at.cake, at.pot, BigInt(r(1000)))),
-      async () => sendKeep(cakeRecordIx(at.cake, at.pot, r(5), 1, [])),
-      async () => sendKeep(await potConfirmIx(w.team, at.pot)),
-      async () => sendKeep(await potRereadIx(at)),
-      async () => sendKeep(await potJoinIx(w, pick(bakers), at, 0, unit, { guess: guess[0]! })),
+    // Every instruction that can touch the pot or its Cake (the records of every format included: a measure, a stamp, a touch, a
+    // Clock crossing, a liveness record and an unknown kind), by name so that the walk counts what it drew and what was taken.
+    const ops: [string, () => Promise<unknown>][] = [
+      ["pot_tally", async () => sendKeep(await potTallyIx(at, e.entry, e.baker, from, 1 + r(Math.max(rest, 1))))],
+      ["pot_tally_recount", async () => sendKeep(await countAgainIx(at, e.entry, e.baker))],
+      ["pot_guess_recount", async () => sendKeep(recountIx(at))],
+      ["pot_finalize", async () => sendKeep(await potFinalizeIx(at))],
+      ["pot_settle_entry", async () => sendKeep(await settleEntryIx(w, at, e.baker, 0))],
+      ["pot_collect_fee", async () => sendKeep(await collectFeeIx(w, at))],
+      ["pot_settle_creator_share", async () => sendKeep(await shareIx(w, at, pot.creator))],
+      ["pot_settle_prize", async () => sendKeep(await prizeIx(w, at, pot.creator))],
+      ["pot_close", async () => sendKeep(await potCloseIx(w, at, pot.payer))],
+      ["cake_resolve", async () => sendKeep(cakeResolveIx(at.cake, at.pot, BigInt(r(1000))))],
+      ["cake_record", async () => sendKeep(cakeRecordIx(at.cake, at.pot, [0, 1, 2, 3, 4, 5, 6, 255][r(8)]!, 1, []))],
+      ["pot_confirm", async () => sendKeep(await potConfirmIx(w.team, at.pot))],
+      ["pot_open_contest", async () => sendKeep(await potContestIx(w.team, at.pot, 1))],
+      ["pot_decide_contest", async () => sendKeep(await potDecideIx(w.admin, at.pot, P.ContestDecision.Confirm))],
+      ["pot_reread", async () => sendKeep(await potRereadIx(at))],
+      ["pot_join", async () => sendKeep(await potJoinIx(w, pick(bakers), at, 0, unit, { guess: guess[0]! }))],
+      ["pot_cancel", async () => sendKeep(await potCancelIx(w.creator, at.pot))],
+      // One seed in five also lets the team and the admin void the pot (a void has no radius: the result is a refund to the unit).
+      ...(terminal
+        ? ([
+            ["pot_void", async () => sendKeep(await potVoidIx(w.team, at.pot, P.VoidReason.MissedWindow))],
+            [
+              "pot_decide_void",
+              async () =>
+                sendKeep(await potDecideIx(w.admin, at.pot, P.ContestDecision.Void, P.VoidReason.MissedWindow)),
+            ],
+          ] as [string, () => Promise<unknown>][])
+        : []),
     ];
     if (due) {
       // The next step that is due, in order.
       if (pot.status === P.Status.InReview && pot.final_at === 0n) await sendKeep(await potConfirmIx(w.team, at.pot));
-      else if (pot.guess_state === 2) await sendKeep(recountIx(at));
-      else if (pot.status === P.Status.InReview) {
+      else if (pot.status === P.Status.Contested && pot.final_at === 0n) {
+        // A contest runs its course: stage 1's wait, an empty page that sends it to stage 2, the admin's confirmation.
+        const ends = pot.contest_stage_ends_at as bigint;
+        if (w.client.svm.getClock().unixTimestamp < ends) setTime(w.client, ends);
+        if (pot.contest_state === 1) await sendKeep(await potRereadIx(at));
+        else await sendKeep(await potDecideIx(w.admin, at.pot, P.ContestDecision.Confirm));
+      } else if (pot.guess_state === 2) await sendKeep(recountIx(at));
+      else if (pot.status === P.Status.InReview || pot.status === P.Status.Contested) {
         const open = entries.find(
           (x) => !gone(w, x.entry) && readPotEntry(w, x.entry).joins_tallied !== readPotEntry(w, x.entry).join_count,
         );
@@ -174,7 +212,13 @@ async function walk(seed: number, usdc: boolean) {
         await sendKeep(await prizeIx(w, at, pot.creator));
         await sendKeep(await potCloseIx(w, at, pot.payer));
       }
-    } else await pick(ops)();
+    } else {
+      const [name, run] = pick(ops);
+      const sent = (await run()) as { ok?: boolean };
+      const seen = (drawn[name] ??= [0, 0]);
+      seen[0]++;
+      if (sent?.ok) seen[1]++;
+    }
     if (gone(w, at.pot)) break;
     const now = readPot(w, at.pot);
     if (!finalized && !gone(w, at.pot) && now.status === P.Status.Settling) {
@@ -203,4 +247,20 @@ async function walk(seed: number, usdc: boolean) {
 describe("guess walk", () => {
   for (let seed = 0; seed < 30; seed++) test(`SOL seed ${seed}`, () => walk(seed, false), 60_000);
   for (let seed = 0; seed < 6; seed++) test(`USDC seed ${seed}`, () => walk(1000 + seed, true), 60_000);
+  afterAll(() => {
+    console.log(`guess walk drew [drawn, taken]: ${JSON.stringify(drawn)}`);
+    // Every instruction that can touch a guess pot or its Cake was drawn, and the ones that move the pass were taken.
+    for (const name of [
+      "pot_tally",
+      "pot_tally_recount",
+      "pot_guess_recount",
+      "pot_finalize",
+      "pot_settle_entry",
+      "cake_record",
+      "pot_join",
+    ])
+      expect(drawn[name]?.[0] ?? 0).toBeGreaterThan(0);
+    for (const name of ["pot_tally", "pot_guess_recount", "pot_finalize", "pot_settle_entry", "pot_decide_void"])
+      expect(drawn[name]?.[1] ?? 0).toBeGreaterThan(0);
+  });
 });

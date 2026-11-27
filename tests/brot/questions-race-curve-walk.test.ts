@@ -17,6 +17,7 @@ import { clockAt, book } from "./questions-new-kit";
 import { opened, writeCurve } from "./questions-new-stamps-kit";
 import { readPot } from "./questions-pot-kit";
 import { as, Model, rng } from "./questions-race-walk-kit";
+import { clockFor } from "./questions-race-walk-plan";
 import { expectError, expectOk, fundedWallet, send } from "./setup";
 
 const SEEDS = Number(process.env.BROT_WALK_SEEDS ?? 24);
@@ -44,18 +45,11 @@ async function walk(seed: number) {
   let resolved = false;
   let taken = 0;
   for (let op = 0; op < OPS; op++) {
-    const j = next();
-    const jump =
-      j < 0.45
-        ? clock + BigInt(pick(300))
-        : j < 0.6
-          ? deadline + BigInt(pick(3) - 1)
-          : j < 0.68
-            ? deadline + grace + BigInt(pick(3) - 1)
-            : j < 0.78
-              ? m.closes + BigInt(pick(3) - 1)
-              : clock + 50_000n;
-    if (!resolved && jump > clock) clock = jump;
+    // Small steps while the book is open (the first half), hours to days, then the deadline's own edges, in order (the plan's Clock).
+    if (!resolved && op > 0) {
+      const to = clockFor(op, OPS, clock, { opens, deadline, closes: m.closes, grace }, pick);
+      if (to > clock) clock = to;
+    }
     clockAt(w, clock);
     const s = pick(n);
     const r = next();
@@ -96,7 +90,8 @@ describe("race curve walk", () => {
   test(`${SEEDS} seeds of ${OPS} operations: stamps are the model's, every other kind is refused, no liveness is read or needed`, async () => {
     let taken = 0;
     for (let seed = 1; seed <= SEEDS; seed++) taken += await walk(seed);
-    expect(taken).toBeGreaterThanOrEqual(SEEDS / 3);
+    // A curve completes in seven seeds of ten and the Clock is small while the book is open: at least one stamp a seed, as a correct walk gives.
+    expect(taken).toBeGreaterThanOrEqual(SEEDS);
     console.log(`race curve walk: ${SEEDS} seeds, ${SEEDS * OPS} operations, ${taken} stamps taken`);
   }, 600_000);
 });

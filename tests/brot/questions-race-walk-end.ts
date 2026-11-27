@@ -38,7 +38,11 @@ export type Run = {
   next: () => number;
   /** Records what is missing and recordable now, as a wallet would (a baseline, a liveness record); the model is told. */
   help: (clock: bigint) => Promise<void>;
+  /** Whether the walk's end records what is missing (true) or lets the windows lapse (false). */
+  helps: boolean;
 };
+
+const NAME = Object.fromEntries(Object.entries(REASON).map(([k, v]) => [v, k]));
 
 /** The walk's end: the clock to the book's close, waiting resolved by help or by the windows' lapse, then the result. */
 export async function finish(r: Run, clock0: bigint, resolvedAlready: boolean) {
@@ -51,7 +55,7 @@ export async function finish(r: Run, clock0: bigint, resolvedAlready: boolean) {
       const v = m.verdict(clock);
       if (v.kind !== "wait") break;
       expectError(await send(w, [cakeResolveIx(at.cake, at.pot)]), "NotResolvableYet");
-      if (r.next() < 0.6) await r.help(clock);
+      if (r.helps) await r.help(clock);
       else clock = deadline + m.t.grace + 1n;
       if (clock < deadline + 10n) clock = deadline + 10n;
     }
@@ -66,14 +70,14 @@ export async function finish(r: Run, clock0: bigint, resolvedAlready: boolean) {
     // Unless an earlier provable touch came after the book closed, the decisive minute is the earliest provable one, and "none" means
     // that none was ever provable.
     if (!m.lacked) expect(v.winners === 1 << m.n ? undefined : v.eventAt).toBe(m.earliestProvable);
-    return { void: false, lacked: false };
+    return { void: false, lacked: false, outcome: v.winners === 1 << m.n ? "none" : "touch" };
   }
   expect([cake.state, cake.winners]).toEqual([2, 0]);
   expect(v.reasons.map((x) => REASON[x])).toContain(cake.void_reason);
   const people = r.bakers.map((b) => b.address);
   await closeOut(w, at, r.bakers, false, { lapse: true });
   for (let i = 0; i < people.length; i++) expect(balance(w, people[i]!)).toBe(r.start[i]!);
-  return { void: true, lacked: false };
+  return { void: true, lacked: false, outcome: NAME[cake.void_reason as number]! };
 }
 
 /** The stage-2 case: an earlier provable touch came after the book closed; stage 1 finds it, stage 2 voids, every wallet is back. */
