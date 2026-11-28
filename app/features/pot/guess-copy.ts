@@ -4,8 +4,8 @@
  *          can honestly be promised (where the value lands decides it: no figure, never a floor), the radius and the winners in plain words,
  *          the backstop. English only (FD 2026-11-24); **every sentence here is [PROP], for Ronaldo's approval, shown only while the guess
  *          format's bit is on** (./gate.ts). A notice is one short line and a tip. None of the words the brand bars.
- * Version: 0.1.0
- * Sprint:  52 (lane qw)
+ * Version: 0.2.0 (Sprint 53: the one-sided line; 0.1.0)
+ * Sprint:  52 (lane qw); 53
  */
 import type { Said } from "./copy-open";
 
@@ -68,6 +68,8 @@ export const GUESS = {
   winners: (n: number): string => `${n} winning guess${n === 1 ? "" : "es"}`,
   /** A closed pot's winners, as the closest guesses (never an answer marked "Winner"). */
   closed: (n: number): string => `The closest guesses won: ${n}.`,
+  /** [PROP, Sprint 53, red team M1] A guess pot that settled one-sided (every early entry lay within the radius): nobody is paid as a winner. */
+  oneSided: "Every guess was among the closest, so each entry came back, less the fee.",
   /** A listed card's line for a guess pot: what the closest guesses did, and what the money is. */
   card: { open: "The closest guesses win and share the pot.", paid: "The closest guesses won." },
   backstop: (date: string): string => `If the winners are not settled by ${date}, every entry comes back.`,

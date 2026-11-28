@@ -127,7 +127,9 @@ export function closedPotModel(p: PotAnswer, now: bigint): ClosedPotModel {
       ? POT_COPY.stateLine.Void
       : POT_COPY.voided(reason)
     : state === "Settled" && mode === "OneSided"
-      ? POT_COPY.oneSidedClosed
+      ? p.names?.format === "Guess"
+        ? GUESS.oneSided
+        : POT_COPY.oneSidedClosed
       : state === "Settled" && mode === "NobodyRight"
         ? POT_COPY.nobodyRight
         : POT_COPY.stateLine[state];
