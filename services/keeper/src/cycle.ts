@@ -18,7 +18,8 @@
  *          Since Sprint 47 (lane qs): last, the cycle kicks kind 19's Cake duties in their own loop (cake-runner.ts) and
  *          reports the last finished run; they never hold the cycle (its fix round, diff audit H1).
  *          Since Sprint 50 the view holds the pots (pot-chain.ts) and the same loop runs their duties (pot-duty.ts).
- * Version: 0.8.0 (merge of `main`: round 3's pace, round 2's hold and the RPC audit's directory, on Sprint 50's fix
+ *          Sprint 53's fix round: the cycle gives the pace and the pots' read the budget's `calm` (call-budget.ts), so a spent day stops holding it at 15 s.
+ * Version: 0.8.1 (Sprint 53's fix round: `calm`; 0.8.0, merge of `main`: round 3's pace, round 2's hold and the RPC audit's directory, on Sprint 50's fix
  *          round; 0.7.1, the pots read after the Clock duties' plan; 0.7.0, Sprint 50: the pots; 0.6.1, Sprint 47's
  *          fix round: the Cake duties kicked off the cycle; 0.6.0, Sprint 47: the Cake duties; 0.5.1, the fix round:
  *          the duties planned first, red team M1; 0.5.0, Sprint 46: the build and the Clock duties; 0.4.0, Sprint 43:
@@ -117,7 +118,7 @@ export async function runCycle(ctx: CycleContext, dryRun: boolean): Promise<Cycl
   if (ctx.pots) {
     // Sprint 52's fix round (red team H2): a quiet list of pots is kept up to 10 minutes and read by no call (pot-pace.ts).
     const observe = { log, alerter: ctx.settle.alerter };
-    await readPotsCached(landing.rpc, ctx.pots, view.config, Date.now(), view.chain, observe, ctx.cake?.waiting)
+    await readPotsCached(landing.rpc, ctx.pots, view.config, Date.now(), view.chain, observe, ctx.cake?.waiting, ctx.cake?.calm())
       .then((pots) => void (view.pots = pots))
       .catch((error: unknown) => log("pot-read", { detail: errorText(error) }));
   }
@@ -153,7 +154,7 @@ export async function runCycle(ctx: CycleContext, dryRun: boolean): Promise<Cycl
     readBatches: view.batches,
     listed: view.listed ?? true,
     alerts,
-    pace: paceOf(view, { counts, settle, contest, pool, cake }, ctx.cake?.waiting),
+    pace: paceOf(view, { counts, settle, contest, pool, cake }, ctx.cake?.waiting, ctx.cake?.calm()),
   };
 }
 

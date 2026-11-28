@@ -26,7 +26,8 @@
  *          A new campaign moves the config's bytes, so the next cycle, at the latest at the next signal, lists it.
  *          Sprint 53: the cycle gives it the Cake runner's last report and the runner's word on the pots that are waiting (pot-waiting.ts), so a pot
  *          at its daily bound or in its back-off is quiet until its own turn and an open race, F9, pool, curve or counter is not hot for its life.
- * Version: 0.5.0 (Sprint 53: the report and the waiting pots; 0.4.0, Sprint 52's fix round: a pot is hot only while a step is due or near; 0.3.0, the merge: a known pot keeps the cadence; 0.2.0, the review: the signalled slot, the 40 s cap;
+ *          The fix round: `calm` (the day's call budget spent) turns an open pot's hot into a polled one (pot-pace.ts).
+ * Version: 0.5.1 (the fix round: `calm`; 0.5.0, Sprint 53: the report and the waiting pots; 0.4.0, Sprint 52's fix round: a pot is hot only while a step is due or near; 0.3.0, the merge: a known pot keeps the cadence; 0.2.0, the review: the signalled slot, the 40 s cap;
  *          0.1.0)
  * Sprint:  outside the roadmap (RPC round 3, 2026-11-23)
  */
@@ -66,11 +67,12 @@ export function paceOf(
   view: Pick<ChainView, "campaigns" | "chain" | "behind" | "contextSlot" | "pots">,
   report: Acts,
   waiting?: Waiting,
+  calm = false,
 ): Pace {
   const now = view.chain.unixTimestamp;
   const statuses = view.campaigns.map((c) => c.campaign);
   const open = statuses.filter((c) => c.status === Status.Open);
-  const pots = potsPace(view.pots, view.chain, waiting);
+  const pots = potsPace(view.pots, view.chain, waiting, calm);
   const rules: [boolean, string][] = [
     [view.behind === true, "slot"],
     [tried(report), "attempt"],

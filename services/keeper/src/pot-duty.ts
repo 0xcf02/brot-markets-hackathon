@@ -24,8 +24,8 @@ import type { Address } from "@solana/kit";
 import type { Alerter } from "./alert";
 import type { CakeMemory } from "./cake-memory";
 import type { ChainView } from "./chain";
-import { sayDailyBound } from "./guess-alerts";
-import { atBound } from "./guess-budget";
+import { sayCallsSpent, sayDailyBound } from "./guess-alerts";
+import { atBound, heldByCalls, sendsSpent } from "./guess-budget";
 import type { LandingContext } from "./landing";
 import { potPass } from "./pot-round";
 import { clearGone, createPotState, fingerprint, waitKey, type PotState } from "./pot-state";
@@ -72,8 +72,10 @@ export async function potDuties(deps: PotDutyDeps, landing: LandingContext, view
     const key = `pot:${at.address}`;
     if (!deps.memory.mayTry(key, started)) continue;
     if (atBound(deps.memory, at, view.chain)) {
-      // Sprint 53 (red team H1): a guess pot that spent today's bound waits for the next UTC day, with no listing of its entries.
-      sayDailyBound(deps, at, view.chain, landing.batchMax);
+      // Sprint 53 (red team H1): a guess pot that spent today's bound waits for the next UTC day, with no listing of its entries; so does one the
+      // day's call budget holds (call-budget.ts), unless it is on its last count.
+      if (sendsSpent(deps.memory, at, view.chain)) sayDailyBound(deps, at, view.chain, landing.batchMax);
+      if (heldByCalls(deps.memory, at, view.chain)) sayCallsSpent(deps, deps.memory, started);
       continue;
     }
     const print = fingerprint(at);

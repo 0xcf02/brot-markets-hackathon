@@ -41,6 +41,7 @@ export type ChainRpc = {
    */
   answer(method: string, handler: Handler): void;
   beforeSend?: (signature: string) => Promise<void>;
+  onCall?: (method: string) => void; // Sprint 53's fix round: each method as it is called (the call budget is fed from it, as main.ts's transport feeds it)
   /** The JSON-RPC transport itself, for a test that serves it over HTTP to a client that takes a URL (Sprint 48). */
   transport: (request: { payload: unknown }) => Promise<unknown>;
 };
@@ -179,6 +180,7 @@ export function chainRpc(w: World): ChainRpc {
   const transport = async ({ payload }: { payload: unknown }) => {
     const { id, method, params } = payload as { id: number; method: string; params: any[] };
     calls.push(method);
+    self.onCall?.(method);
     const own = extra.get(method);
     const answered = own ? await own(params ?? []) : undefined;
     if (answered !== undefined) return { jsonrpc: "2.0", id, result: wire(answered) };

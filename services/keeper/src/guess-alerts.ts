@@ -5,7 +5,7 @@
  *          than one pass (somebody claimed a wrong radius, or resolved first), said for ANY guess pot at pass 2 or later, confirmed or not
  *          (a recount that finishes inside one run is still heard of), ONCE a pot a day with the pass number it had then (a hostile claim is
  *          up to 20 passes, never up to 20 alerts); and `bound_reached` ONLY after the last pass the program allows has completed and
- *          failed (`ceil(log2(points))` passes after the claimed one: the last allowed pass still running is no alarm).
+ *          failed (`floor(log2(distinct distances))` passes after the first, the program's own bound: the last allowed pass still running is no alarm).
  *          `claim_unread` and `claim_zero` are the resolution's (cake-resolve.ts); `daily_bound` is the pass work's (guess-budget.ts).
  *          `guess_unconfirmed`: a pot whose radius is still not confirmed 1 h, 6 h, 24 h and 7 d after its question became final, and 7 d,
  *          1 d and 1 h before the backstop (the ordinary 30 days after the question became final: the pot is then finalized as a Refund, everything
@@ -18,6 +18,7 @@ import type { ChainTime } from "@brot/sdk/read";
 import type { Alerter } from "./alert";
 import type { CakeMemory } from "./cake-memory";
 import type { ChainView } from "./chain";
+import { callBudgetOf } from "./call-budget";
 import { boundFigures, perDayOf } from "./guess-budget";
 import { GUESS_CONFIRMED, GUESS_FAILED, gridPoints, guessActive, guessDone, guessLimitAt, passBound } from "./guess-plan";
 import type { PotAt } from "./pot-chain";
@@ -55,6 +56,22 @@ export function sayDailyBound(deps: Deps, at: PotAt, chain: ChainTime, batch: nu
     if (!deps.memory.firstAlert(`guess_pass:${at.address}:daily:${day}`)) return;
     const detail = boundFigures(at, chain.unixTimestamp, batch, finalMoment(at, chain), perDayOf(deps.memory));
     deps.alerter?.alert("guess_pass", `${at.address}:daily:${day}`, { ...detail, stage: "daily_bound", runbook: "guess-pass" });
+  } catch {
+    // an alert never stops a cycle
+  }
+}
+
+/**
+ * `calls_spent` (Sprint 53's fix round, decision D27): ONE alert a UTC day, the first time pot work is held because the day's call budget is spent
+ * (call-budget.ts): what was used, the limit and when the hold ends. Nothing it holds is lost: the pots wait for the next UTC midnight.
+ */
+export function sayCallsSpent(deps: Deps, holder: object, nowMs: number) {
+  try {
+    const budget = callBudgetOf(holder);
+    const day = Math.floor(nowMs / 86_400_000);
+    if (!deps.memory.firstAlert(`guess_pass:calls:${day}`)) return;
+    const detail = { used: budget.used(nowMs), limit: budget.limit, resumes_at: Math.floor(budget.resumeAtMs(nowMs) / 1_000) };
+    deps.alerter?.alert("guess_pass", `calls:${day}`, { ...detail, stage: "calls_spent", runbook: "guess-pass" });
   } catch {
     // an alert never stops a cycle
   }

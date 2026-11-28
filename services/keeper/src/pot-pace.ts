@@ -22,7 +22,10 @@
  *          its Cake is decidable or a record is due, and otherwise POLLED, its cached list read again every `OPEN_REREAD_MS` (a minute) and
  *          its duties kicked at the idle cadence, because what it waits for (a race's minutes, a curve's graduation, an epoch) follows no
  *          signal of ours but loses nothing to a minute's delay (the scans read Pyth's history, the crossing's timer is armed by its own plan).
- * Version: 0.2.0 (Sprint 53: the waiting pot, the polled open pot; 0.1.0)
+ *          The fix round (decision D27): a pot whose runner word says it is waiting (a spent bound, a back-off, a due record in its own back-off) is quiet
+ *          until then, an open pot of a format whose duties follow no moment is still looked at once a minute while it waits, and while the day's call
+ *          budget is spent (`calm`, call-budget.ts) an open pot stops holding the cycle at 15 s: it is polled, its records and resolution still tried.
+ * Version: 0.3.0 (the fix round: the calm of a spent budget, the minute's look at a waiting polled pot; 0.2.0, Sprint 53: the waiting pot, the polled open pot; 0.1.0)
  * Sprint:  52 (lane qs: the fix round); 53
  */
 import { CakeState, Format, Status, type ChainTime, type GlobalConfig } from "@brot/sdk/read";
@@ -69,6 +72,16 @@ function polled(at: PotAt, chain: ChainTime): PotTurn {
   return { hot: false, work: false, turn: ahead.length === 0 ? null : ahead.reduce((a, b) => (b < a ? b : a)), rereadMs: OPEN_REREAD_MS };
 }
 
+/**
+ * An open pot while the day's call budget is spent (Sprint 53's fix round, decision D27): its records and its resolution are still tried at the
+ * idle cadence (they are never held: a record missed voids a pot), but it never holds the cycle at 15 s nor makes the cycle read the pots' batch
+ * every cycle: it is polled, its list read again every `OPEN_REREAD_MS`, its turn the next moment that matters.
+ */
+function calmed(at: PotAt, chain: ChainTime): PotTurn {
+  const turn = polled(at, chain).turn;
+  return { hot: false, work: false, turn, rereadMs: OPEN_REREAD_MS };
+}
+
 /** Whether an Open pot's whole question reads Pyth prices and nothing else (so its duties are its records' moments). */
 function pricesOnly(at: PotAt): boolean {
   const cake = at.cake!;
@@ -78,15 +91,20 @@ function pricesOnly(at: PotAt): boolean {
 }
 
 /** One pot's turn at `chain`'s time. Never throws: whatever cannot be told is hot. `waiting`: the runner's word (see `Waiting`). */
-export function potTurn(at: PotAt, chain: ChainTime, waiting?: Waiting): PotTurn {
+export function potTurn(at: PotAt, chain: ChainTime, waiting?: Waiting, calm = false): PotTurn {
   try {
     const now = chain.unixTimestamp;
     const { pot, cake } = at;
     if (cake === null || cake === undefined || pot === undefined) return HOT;
     const until = waiting?.(at, chain) ?? null;
-    if (until !== null && until > now) return { hot: false, work: false, turn: until }; // waiting on its own bound or back-off
+    const open = pot.status === Status.Open && cake.state === CakeState.Open;
+    // Waiting on its own bound or back-off: quiet until then; an open pot whose duties follow no moment (a race's book, a curve's stamp) is still
+    // looked at once a minute, as a polled pot is.
+    if (until !== null && until > now)
+      return { hot: false, work: false, turn: until, ...(open && !pricesOnly(at) ? { rereadMs: OPEN_REREAD_MS } : {}) };
     if (pot.status === Status.Open) {
       if (cake.state !== CakeState.Open) return HOT;
+      if (calm) return calmed(at, chain); // the day's call budget is spent (call-budget.ts): an open pot no longer holds the cycle at 15 s
       if (!pricesOnly(at)) return polled(at, chain);
       if (cakeDecidable(cake, now, chain.epoch, true, chain.slot)) return HOT;
       const missing = missingRecords(cake, now, chain.epoch, true);
@@ -112,8 +130,8 @@ export function potTurn(at: PotAt, chain: ChainTime, waiting?: Waiting): PotTurn
 }
 
 /** What the pots ask of the pace: whether one is hot, whether one has work, and the clock's next turns. */
-export function potsPace(pots: readonly PotAt[] | null | undefined, chain: ChainTime, waiting?: Waiting) {
-  const turns = (pots ?? []).map((at) => potTurn(at, chain, waiting));
+export function potsPace(pots: readonly PotAt[] | null | undefined, chain: ChainTime, waiting?: Waiting, calm = false) {
+  const turns = (pots ?? []).map((at) => potTurn(at, chain, waiting, calm));
   return {
     hot: turns.some((t) => t.hot),
     work: turns.some((t) => t.work),
@@ -130,10 +148,10 @@ export type PotsCache = { pots: PotAt[]; atMs: number } | null;
  */
 export function potsReadDue(
   cache: PotsCache,
-  o: { nowMs: number; discoverAtMs: number; chain: ChainTime; waiting?: Waiting },
+  o: { nowMs: number; discoverAtMs: number; chain: ChainTime; waiting?: Waiting; calm?: boolean },
 ): boolean {
   if (cache === null || o.nowMs >= o.discoverAtMs || o.nowMs - cache.atMs >= QUIET_REREAD_MS) return true;
-  const { hot, work, rereadMs } = potsPace(cache.pots, o.chain, o.waiting);
+  const { hot, work, rereadMs } = potsPace(cache.pots, o.chain, o.waiting, o.calm);
   return hot || work || cache.pots.length === 0 || o.nowMs - cache.atMs >= rereadMs;
 }
 
@@ -146,8 +164,9 @@ export async function readPotsCached(
   chain: ChainTime,
   observe?: PotObserve,
   waiting?: Waiting,
+  calm = false,
 ): Promise<PotAt[]> {
-  if (!potsReadDue(scan.quiet ?? null, { nowMs, discoverAtMs: scan.nextAt, chain, ...(waiting ? { waiting } : {}) }))
+  if (!potsReadDue(scan.quiet ?? null, { nowMs, discoverAtMs: scan.nextAt, chain, calm, ...(waiting ? { waiting } : {}) }))
     return scan.quiet!.pots;
   const pots = await readPots(rpc, scan, config, nowMs, observe);
   scan.quiet = { pots, atMs: nowMs };

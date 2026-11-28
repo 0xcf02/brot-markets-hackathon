@@ -20,6 +20,7 @@ import type { ChainView } from "./chain";
 import type { LandingContext } from "./landing";
 import { potDuties, type PotReport } from "./pot-duty";
 import type { Waiting } from "./pot-pace";
+import { callBudgetOf } from "./call-budget";
 import { potWaiting } from "./pot-waiting";
 
 export type CakeRunReport =
@@ -34,6 +35,8 @@ export type CakeRunner = {
   idle(): Promise<void>;
   /** Sprint 53: the chain second a pot's duties wait until (a spent daily bound, a back-off), for the pace; null: not waiting. */
   waiting: Waiting;
+  /** Sprint 53's fix round (D27): whether the day's call budget is spent, so an open pot no longer holds the cycle hot (call-budget.ts). */
+  calm(): boolean;
 };
 
 export function createCakeRunner(deps: CakeDutyDeps): CakeRunner {
@@ -42,13 +45,14 @@ export function createCakeRunner(deps: CakeDutyDeps): CakeRunner {
   let last: CakeRunReport | null = null;
   return {
     waiting: potWaiting(deps, clock),
+    calm: () => callBudgetOf(deps.memory).spent(clock()),
     kick(view, landing) {
       if (running) return false;
       running = (async () => {
         const started = clock();
         try {
           watchGuess(deps, view); // Sprint 52: a stuck guess pot is heard of in hours, whatever the duties below do (no read)
-          pruneClaims(deps.memory, view.pots); // the claims of pots no longer counting (the Cake not open, the radius confirmed) are forgotten (no read)
+          pruneClaims(deps.memory, view.pots, clock()); // the claims of pots no longer counting (the Cake not open, the radius confirmed) are forgotten (no read)
           const races: CakeTask[] = [];
           const duties = await cakeDuties(deps, landing, view, races);
           // Sprint 51: F9's crossings are planned first of what follows: their moment is timed to the slot, not the run.
