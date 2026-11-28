@@ -16,6 +16,7 @@ import * as R from "@brot/sdk/read";
 import { PotFormatViewSchema } from "@brot/sdk/schemas";
 
 import { GUESS } from "../../app/features/pot/guess-copy";
+import { moneyText } from "../../app/features/pot/model-parts";
 import { guessPageModel, parseGuess, type GuessGridView } from "../../app/features/pot/guess-model";
 import { guessBins } from "../../app/features/pot/guess-bins";
 import { potFormatsOn, potItemShown, potShapesOffered } from "../../app/features/pot/gate";
@@ -47,6 +48,7 @@ const guessPot = (fields: Partial<R.Pot> = {}): R.Pot => {
     ...pot,
     answerCount: 0,
     entryCount: 3,
+    guessCountMin: 10_000_000n,
     books: { ...pot.books, pool: [5n * UNIT, 0n, 0n, 0n, 0n, 0n, 0n, 0n] },
     ...fields,
   };
@@ -107,7 +109,11 @@ describe("a typed guess's page", () => {
     expect(mine.mine).toEqual({ guess: 123n * E8, text: "US$123", money: "2 SOL" });
     expect(GUESS.oneEach(mine.mine!.text, mine.mine!.money)[1]).toContain("2 SOL");
     // What the money does is said without a figure, and nothing is promised as a floor.
-    expect(page.paysLine.join(" ")).not.toMatch(/\d|floor|at least|guarantee|up to/i);
+    // Its one figure is the stake that makes a wallet count (the pot's own minimum), never what a guess would pay: with that figure taken
+    // out, no digit is left (fix round, differential L4: a promised multiple or a percent added to the line would now fail here).
+    const minimum = `${moneyText(pot.guessCountMin, false)} SOL`;
+    expect(page.paysLine[1]).toContain(`staked ${minimum} or more`);
+    expect(page.paysLine.join(" ").replace(minimum, "")).not.toMatch(/\d|floor|at least|guarantee|up to/i);
     expect(questionOf(cake, [])).toBe(`Guess SOL's closing value on ${R.formatUtc(OPENS + 604_800n)}.`);
   });
 
@@ -134,12 +140,28 @@ describe("a typed guess's page", () => {
     const missed = guessPageModel({ pot: resolved(2), cake, chain: settled })!;
     expect([missed.view?.phase, missed.radiusLine]).toEqual(["failed", GUESS.failed(1)]);
     expect(missed.radiusLine?.join(" ")).not.toMatch(/being counted/);
+    // Confirmed but not yet split by the snapshot: the closest guesses are known, and who shares is the snapshot's to say (fix round, red team L2).
     const done = guessPageModel({ pot: resolved(3, { pass: 2, radiusConfirmed: 15n * E8 }), cake, chain: settled })!;
     expect(done.radiusLine).toEqual([
+      "The closest guesses are known.",
+      "A guess is among them if it is within US$15 of the value: from US$105 to US$135.",
+    ]);
+    expect([done.backstopLine, done.measured, done.radius, done.shared]).toEqual([null, 120n * E8, 15n * E8, false]);
+    // After the snapshot split the pot, the closest guesses share it.
+    const split = guessPageModel({
+      pot: resolved(
+        3,
+        { pass: 2, radiusConfirmed: 15n * E8 },
+        { status: R.Status.Settling, settleMode: R.PotSettleMode.Split },
+      ),
+      cake,
+      chain: settled,
+    })!;
+    expect(split.radiusLine).toEqual([
       "The closest guesses share the pot.",
       "A guess wins if it is within US$15 of the value: from US$105 to US$135.",
     ]);
-    expect([done.backstopLine, done.measured, done.radius]).toEqual([null, 120n * E8, 15n * E8]);
+    expect(split.shared).toBe(true);
     // A radius wider than the value reaches down to zero, never below it.
     const wide = guessPageModel({ pot: resolved(3, { radiusConfirmed: 500n * E8 }), cake, chain: settled })!;
     expect(wide.radiusLine?.[1]).toContain("from US$0 to US$620");
@@ -189,7 +211,8 @@ describe("a typed guess's page", () => {
       GUESS.off("a", "b", "c"),
       GUESS.range("a", "b"),
       GUESS.format,
-      GUESS.pays,
+      GUESS.pays("0.1 SOL"),
+      GUESS.pays(null),
       GUESS.standing(1, "1 SOL"),
       GUESS.measured("US$1"),
       GUESS.counting(1, 2),
@@ -204,7 +227,8 @@ describe("a typed guess's page", () => {
     expect(words(sample).filter((w) => barred.test(w))).toEqual([]);
     for (const notice of [
       GUESS.publicNote,
-      GUESS.pays,
+      GUESS.pays("0.1 SOL"),
+      GUESS.pays(null),
       GUESS.format,
       GUESS.grid("a", "b", "c"),
       GUESS.counting(1, 2),

@@ -3,32 +3,94 @@
  *          answers nothing for a pot (the card is a 404, the preview the page's usual one) off the cluster where the formats exist, before
  *          the config is read, while no pot format is on, and, once the read API has named the pot, while ITS format's bit is off or its
  *          source is not public (../pot/gate.ts `potItemShown`, for a wallet that is not the house opener: a link names no wallet). The
- *          config is read on the server through the site's RPC and kept 60 seconds; the API is not asked until the first three hold. Pure
- *          of Next, so a test injects the config and the read and fails when the gate goes. Server only.
- * Version: 0.1.0
- * Sprint:  52 (lane qw, fix round)
+ *          config is read on the server through the site's RPC, one read at a time, with a time limit, kept 60 seconds (5 when it failed);
+ *          the API is not asked until the first three hold. Pure of Next, so a test injects the config and the read and fails when the
+ *          gate goes. Server only.
+ * Version: 0.3.0 (Sprint 53 fix round: one request a read, a failed read throws and is kept from its end; 0.2.0 the time limit, the shared read; 0.1.0)
+ * Sprint:  52 (lane qw, fix round); 53
  */
-import { configAddress, decodeGlobalConfig, fetchRaw, rpcFor, type GlobalConfig } from "@brot/sdk/read";
+import { configAddress, decodeGlobalConfig, fetchRaw, type GlobalConfig } from "@brot/sdk/read";
 
+import { patientRpc } from "@/features/my-entries/patient-rpc";
 import { potItemShown, potSurfaceOpen } from "@/features/pot/gate";
 import { RPC_URL, SITE_CLUSTER } from "@/lib/config";
 import { readSharedPotWin, type SharedPotWin } from "./shared-pot-win-api";
 
 type Cluster = typeof SITE_CLUSTER;
-const KEEP_MS = 60_000;
-let kept: { at: number; config: GlobalConfig | null } | null = null;
+/**
+ * How long a config read is kept (a good one), how long a failed one is kept so a slow RPC is not asked again by every request, and how
+ * long one read may take. A read sends ONE request (no waits for a 429: the failed read's keep is the pause), so a refusing RPC is asked
+ * at most once per read, and a read starts at most once per `FAILED_KEEP_MS` after the last one ENDED: at most 17,280 requests a day (one
+ * per 5 s), fewer in fact since a read takes time; a good read is one request a minute (1,440 a day), for anyone who asks.
+ */
+export const KEEP_MS = 60_000;
+export const FAILED_KEEP_MS = 5_000;
+export const CONFIG_LIMIT_MS = 3_000;
+/** The config could not be read (the RPC refused, failed or did not answer in time): the card is a 503, not a 404 (red team L8a). */
+export class ConfigUnreadable extends Error {}
+let kept: { at: number; config: GlobalConfig | null; failed: boolean } | null = null;
+let reading: Promise<GlobalConfig | null> | null = null;
 
-/** The config as the server reads it (kept a minute; a failed read is `null` and is not kept). */
-export async function serverConfig(now = Date.now()): Promise<GlobalConfig | null> {
-  if (kept && now - kept.at < KEEP_MS) return kept.config;
+/** The config through the site's RPC, one request, which stops when `signal` aborts; `null` is "read, no account"; a failure throws. */
+async function readConfig(signal: AbortSignal): Promise<GlobalConfig | null> {
+  const raw = await fetchRaw(patientRpc(RPC_URL, signal, []), await configAddress());
+  return raw ? decodeGlobalConfig(raw) : null;
+}
+
+/** `read`, abandoned (its request aborted) and failed once `limitMs` has passed. */
+async function limited(read: (signal: AbortSignal) => Promise<GlobalConfig | null>, limitMs: number) {
+  const stop = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      stop.abort();
+      reject(new ConfigUnreadable("the config read took too long"));
+    }, limitMs);
+  });
   try {
-    const raw = await fetchRaw(rpcFor(RPC_URL), await configAddress());
-    const config = raw ? decodeGlobalConfig(raw) : null;
-    kept = config ? { at: now, config } : null;
-    return config;
-  } catch {
-    return null;
+    return await Promise.race([read(stop.signal), late]);
+  } finally {
+    clearTimeout(timer);
   }
+}
+
+/**
+ * The config as the server reads it (Sprint 53, red team L9a; fix round L8, differential M2): a good read is kept `KEEP_MS`, a failed one
+ * `FAILED_KEEP_MS` counted from when the read ENDED, the read under way is shared by every request that asks while it runs, and one read
+ * is abandoned after `CONFIG_LIMIT_MS`. A failure throws `ConfigUnreadable` (the route answers 503); an account that is not there is
+ * `null` (formats off: 404). `ended` is the clock of the read's end (a test hands its own).
+ */
+export async function serverConfig(
+  now = Date.now(),
+  read: (signal: AbortSignal) => Promise<GlobalConfig | null> = readConfig,
+  limitMs = CONFIG_LIMIT_MS,
+  ended: () => number = Date.now,
+): Promise<GlobalConfig | null> {
+  if (kept && now - kept.at < (kept.config ? KEEP_MS : FAILED_KEEP_MS)) {
+    if (kept.failed) throw new ConfigUnreadable("the config read failed a moment ago");
+    return kept.config;
+  }
+  reading ??= limited(read, limitMs)
+    .then(
+      (config) => {
+        kept = { at: ended(), config, failed: false };
+        return config;
+      },
+      () => {
+        kept = { at: ended(), config: null, failed: true };
+        throw new ConfigUnreadable("the config could not be read");
+      },
+    )
+    .finally(() => {
+      reading = null;
+    });
+  return reading;
+}
+
+/** For a test: forget the kept config and the read under way. */
+export function forgetServerConfig(): void {
+  kept = null;
+  reading = null;
 }
 
 export type CardGateDeps = {

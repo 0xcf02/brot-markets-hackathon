@@ -115,22 +115,29 @@ function potRow(i: string[]): string {
   return show(settled);
 }
 
-/** `other_rows.rs` `guess_rows`: the pass over every join, then its verdict on the joins' weighted total (summed saturating; Sprint 52, rule (a)). */
+/** `other_rows.rs` `guess_rows`: the pass over every join, then its verdict on the number of counting wallets (Sprint 53, rule CN: each join is one wallet). */
 function guessRow([measured, radius, list]: string[]): string {
   const joins: R.GuessJoin[] = list!.split("|").map((j) => {
-    const [guess, amount, turbo, weighted, weightedTurbo] = j.split(":").map(BigInt);
-    return { guess: guess!, amount: amount!, turbo: turbo!, weighted: weighted!, weightedTurbo: weightedTurbo! };
+    const [guess, amount, turbo, weighted, weightedTurbo, counts] = j.split(":").map(BigInt);
+    return {
+      guess: guess!,
+      amount: amount!,
+      turbo: turbo!,
+      weighted: weighted!,
+      weightedTurbo: weightedTurbo!,
+      counts: counts === 1n,
+    };
   });
-  const total = joins.reduce((a, j) => (a + j.weighted > R.U64_MAX ? R.U64_MAX : a + j.weighted), 0n);
+  const total = joins.filter((j) => j.counts).length;
   return show(
     attempt(() => {
       const s = R.emptyGuessSums();
       for (const j of joins) R.addGuessJoin(s, j, BigInt(measured!), BigInt(radius!));
       const v = R.radiusVerdict(s, total);
       return [
+        s.countWithin,
+        s.countInside,
         s.stakeWithin,
-        s.stakeInside,
-        s.weightedInside,
         s.turboWithin,
         s.weightedWithin,
         s.weightedTurboWithin,

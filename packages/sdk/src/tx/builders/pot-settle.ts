@@ -74,6 +74,7 @@ export async function buildPotTally(a: {
  * Afterwards every entry is tallied again with `buildPotTally({ ..., recount: true })`.
  */
 export async function buildPotGuessRecount(a: { pot: Address; radius: bigint }): Promise<Instruction> {
+  if (a.radius < 0n) throw new RangeError("a claimed radius is a distance: zero or more");
   return getPotGuessRecountInstruction({ pot: a.pot, cake: await potCakeAddress(a.pot), radius: a.radius });
 }
 

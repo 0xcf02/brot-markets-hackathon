@@ -15,9 +15,9 @@
  */
 import { AccountRole, getAddressEncoder, type Address } from "@solana/kit";
 
-import type { Pot } from "../idl/generated/accounts";
+import type { Cake, Pot } from "../idl/generated/accounts";
 import { BrotMarketsInstruction as B } from "../idl/generated/programs";
-import { Status } from "../idl/generated/types";
+import { CakeState, Status, VoidReason } from "../idl/generated/types";
 import { Currency, SEEDS, SPL_TOKEN_PROGRAM_ID, SYSTEM_PROGRAM_ID } from "../read/constants";
 import { ATA_PROGRAM_ID } from "../read/constants-v1";
 import { SEEDS_QUESTIONS } from "../read/constants-questions";
@@ -30,7 +30,7 @@ export { settleText } from "./summary-pot-settle-words";
 type Meta = { address: Address; role: AccountRole };
 type Slots = Record<string, { address: string }>;
 /** What the screen read (the same shape as ./summary-pot.ts's `PotCtx`, kept here so the two files do not import each other). */
-type PotCtx = { pots?: ReadonlyMap<string, Pot> };
+type PotCtx = { pots?: ReadonlyMap<string, Pot>; cakes?: ReadonlyMap<string, Cake> };
 
 export const POT_SETTLE: readonly B[] = [
   B.PotTally,
@@ -102,7 +102,7 @@ function joinsProblem(entry: string, joins: readonly Meta[], ctx: PotCtx, pot: s
 }
 
 /** The Cake's seat of a pot (`["pot_cake", pot]`) and a guess pot's entry (`["pot_entry", pot, baker, 0]`), derived here. */
-const cakeSeat = (pot: string) => findPdaSync([utf8(SEEDS_QUESTIONS.potCake), key(pot)]);
+export const cakeSeat = (pot: string) => findPdaSync([utf8(SEEDS_QUESTIONS.potCake), key(pot)]);
 const entrySeat = (pot: string, baker: string) =>
   findPdaSync([utf8(SEEDS_QUESTIONS.potEntry), key(pot), key(baker), Uint8Array.of(0)]);
 
@@ -111,8 +111,10 @@ const entrySeat = (pot: string, baker: string) =>
  * in contest (`guess_settle::failed_in_review`, `pot_guess_recount.rs`): trusted only on a pot the screen read as one at that
  * state, with the pot's own Cake (derived), and no other account.
  */
-function recountProblem(a: Slots, extra: readonly Meta[], ctx: PotCtx): string | null {
+function recountProblem(a: Slots, extra: readonly Meta[], ctx: PotCtx, d: Record<string, any>): string | null {
   if (extra.length > 0) return TAKES;
+  if ((d.radius as bigint | undefined) !== undefined && (d.radius as bigint) < 0n)
+    return "a claimed radius is a distance: zero or more, and a negative one is never one of the grid's";
   const read = ctx.pots?.get(a.pot.address);
   if (read === undefined || read.answerCount !== 0 || read.guessState !== QUESTION_CONSTANTS.GUESS_STATE_FAILED)
     return "a recount is trusted only on a typed guess's pot the screen read with its last radius pass failed";
@@ -123,16 +125,28 @@ function recountProblem(a: Slots, extra: readonly Meta[], ctx: PotCtx): string |
 }
 
 /**
- * Sprint 52 (fix round): a tally with no join account counts an entry already tallied in the running radius pass of a typed guess
- * (`guess_settle::counts_once`: the state is RUNNING and the entry's pass is behind the pot's). Trusted only on a pot the screen
- * read as a guess pot in that state, with the pot's own Cake and the entry of that baker on answer 0, both derived.
+ * Sprint 53 (red team M2, fix round L4, differential L2): a tally with no join account counts an entry again in the running radius pass of a
+ * typed guess (`guess_settle::counts_once`, `pot_tally.rs`): the state RUNNING and the pass the SECOND on (in the first, an entry is counted by
+ * the tally that reads its last join), a pot in review or in contest, no void, its Cake `Resolved`. The entry is not read here: whether it is
+ * already counted (`EntryAlreadyTallied`) or not fully tallied (`JoinAccountsMismatch`) is the program's to say. Each refusal names its error.
  */
 function joinlessTallyProblem(a: Slots, ctx: PotCtx): string | null {
   const read = ctx.pots?.get(a.pot.address);
   if (read === undefined || read.answerCount !== 0 || read.guessState !== QUESTION_CONSTANTS.GUESS_STATE_RUNNING)
     return "a tally with no join account is a typed guess's recount pass: it is trusted only on a pot the screen read as one, with a radius pass running";
+  if (read.status !== Status.InReview && read.status !== Status.Contested)
+    return "a tally with no join account counts only in a pot still in review or in contest: the program refuses it on any other (TallyNotReady)";
+  if (read.voidReason !== VoidReason.None)
+    return "a tally with no join account counts only in a pot that is not voided: the program refuses it on a void (EntryAlreadyTallied)";
+  if ((read.guess?.pass ?? 0) <= 1)
+    return "a tally with no join account counts an entry again, which only the second radius pass on can ask: in the first pass the program refuses it (EntryAlreadyTallied or JoinAccountsMismatch)";
   const cake = cakeSeat(a.pot.address);
   if (a.cake.address !== cake) return `the tally's Cake is not the pot's own (${cake ?? "none derivable"})`;
+  const seen = ctx.cakes?.get(a.cake.address);
+  if (seen?.state === CakeState.Open)
+    return "a tally with no join account counts only against a resolved Cake: the program refuses an open one (CakeNotReady)";
+  if (seen !== undefined && seen.state !== CakeState.Resolved)
+    return "a tally with no join account counts only against a resolved Cake: the program refuses a voided one (EntryAlreadyTallied)";
   const entry = entrySeat(a.pot.address, a.baker.address);
   return a.potEntry.address === entry
     ? null
@@ -140,8 +154,14 @@ function joinlessTallyProblem(a: Slots, ctx: PotCtx): string | null {
 }
 
 /** Why the accounts after a settlement instruction's own are not what it takes; `null` when they are. */
-export function settleExtras(type: B, a: Slots, extra: readonly Meta[], ctx: PotCtx): string | null {
-  if (type === B.PotGuessRecount) return recountProblem(a, extra, ctx);
+export function settleExtras(
+  type: B,
+  a: Slots,
+  extra: readonly Meta[],
+  ctx: PotCtx,
+  d: Record<string, any> = {},
+): string | null {
+  if (type === B.PotGuessRecount) return recountProblem(a, extra, ctx, d);
   if (type === B.PotTally && extra.length === 0) return joinlessTallyProblem(a, ctx);
   if (type === B.PotTally)
     return extra.length >= 1 &&

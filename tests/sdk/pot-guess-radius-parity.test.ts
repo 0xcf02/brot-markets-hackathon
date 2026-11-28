@@ -1,14 +1,14 @@
 /**
  * Purpose: the keeper's claim held to the binary (QUESTION-FORMATS-SPEC 1.0.6 section 6.7; Sprint 52's fix round, red team M8, coordinator M5,
  *          differential M3): on random typed-guess pots in LiteSVM the radius the SDK claims (`rightGuessRadius` over each wallet's
- *          `guessEntryWeighted`) is confirmed by the program in ONE pass (`guess_state` 3, pass 1, the radius equal), and each entry's `weighted`
+ *          total stake and the pot's count minimum, rule CN) is confirmed by the program in ONE pass (`guess_state` 3, pass 1, the radius equal), and each entry's `weighted`
  *          on the chain equals the mirror's. The pots: 2 to 10 wallets, joins at the opening, the knee, one second either side of it and the
  *          last seconds, several joins a wallet, odd amounts, Turbo, a voucher's join, guesses crowded so that distances tie on both sides of the
  *          value, in SOL and in USDC, on a 101-point grid and on a 2^20-point one; plus a boundary tie by construction and a pot with no entry
  *          (weighted total zero: radius 0, confirmed at once). A weighted amount of 1 is not reachable in a pot (the entry minimum times the
  *          lowest weight is far above 1), so it is held by the vectors only. Needs the SBF build. Filter: `bun test tests/ -t "the claimed radius"`.
- * Version: 0.1.0 (adopted from the red team's rt-radius-parity.test.ts)
- * Sprint:  52 (lane qw, fix round)
+ * Version: 0.2.0 (Sprint 53: rule CN counts wallets; 0.1.0, adopted from the red team's rt-radius-parity.test.ts)
+ * Sprint:  52 (lane qw, fix round); 53
  */
 import { describe, expect, test } from "bun:test";
 
@@ -88,10 +88,13 @@ async function one(seed: number, usdc: boolean, shape: (typeof SHAPES)[number]) 
   }
   const live = bakers.map((_, i) => i).filter((i) => joins[i]!.length > 0);
   if (live.length === 0) return null;
-  const stakes = live.map((i) => ({ guess: guess[i]!, weighted: R.guessEntryWeighted(joins[i]!, opens, close) }));
+  const weights = live.map((i) => R.guessEntryWeighted(joins[i]!, opens, close));
+  // Rule CN (Sprint 53): the radius counts WALLETS, a wallet counting once its total stake reaches the pot's minimum (written at the opening).
+  const stakes = live.map((i) => ({ guess: guess[i]!, amount: joins[i]!.reduce((a, j) => a + j.amount, 0n) }));
+  const countMin = pot0.guess_count_min as bigint;
   // The measured value on or off the grid, sometimes exactly between two guesses.
   const measured = shape.around + BigInt(r(11)) * shape.unit + (r(2) === 0 ? 0n : shape.unit / 2n);
-  const claim = R.rightGuessRadius(stakes, measured);
+  const claim = R.rightGuessRadius(stakes, measured, countMin);
   expectOk(await resolveGuess(w, at, measured, claim));
   const entries = await entriesOfGuess(
     w,
@@ -114,8 +117,10 @@ async function one(seed: number, usdc: boolean, shape: (typeof SHAPES)[number]) 
     state: pot.guess_state,
     confirmed: pot.guess.radius_confirmed,
     pass: pot.guess.pass,
-    weightedEqual: chainWeighted.every((v, k) => v === stakes[k]!.weighted),
-    mirror: stakes.map((s) => s.weighted),
+    weightedEqual: chainWeighted.every((v, k) => v === weights[k]!),
+    amountEqual: entries.every((e, k) => readPotEntry(w, e.entry).amount === stakes[k]!.amount),
+    countMinEqual: countMin === R.guessCountMinOf(min),
+    mirror: weights,
     chain: chainWeighted,
   };
 }
@@ -139,7 +144,13 @@ describe("the claimed radius against the binary", () => {
         seen.joins += got.joins;
         seen.turbos += got.turbos;
         seen.vouchers += got.vouchers;
-        const ok = got.state === 3 && got.confirmed === got.claim && got.pass === 1 && got.weightedEqual;
+        const ok =
+          got.state === 3 &&
+          got.confirmed === got.claim &&
+          got.pass === 1 &&
+          got.weightedEqual &&
+          got.amountEqual &&
+          got.countMinEqual;
         if (!ok) bad.push(JSON.stringify(got, (_, v) => (typeof v === "bigint" ? String(v) : v)));
       }
     }
@@ -158,13 +169,12 @@ describe("the claimed radius against the binary", () => {
     expectOk(await place(w, a, at, 98n * E8, P.SOL));
     expectOk(await place(w, b, at, 102n * E8, P.SOL));
     expectOk(await place(w, c, at, 140n * E8, P.SOL));
-    const weighted = R.guessEntryWeighted([{ amount: P.SOL, joinedAt: opens + 5n }], opens, close);
     const stakes = [
-      { guess: 98n * E8, weighted },
-      { guess: 102n * E8, weighted },
-      { guess: 140n * E8, weighted },
+      { guess: 98n * E8, amount: P.SOL },
+      { guess: 102n * E8, amount: P.SOL },
+      { guess: 140n * E8, amount: P.SOL },
     ];
-    const claim = R.rightGuessRadius(stakes, 100n * E8);
+    const claim = R.rightGuessRadius(stakes, 100n * E8, pot.guess_count_min as bigint);
     expect(claim).toBe(2n * E8);
     expectOk(await resolveGuess(w, at, 100n * E8, claim));
     const entries = await entriesOfGuess(w, at, [a.address, b.address, c.address]);
@@ -179,7 +189,7 @@ describe("the claimed radius against the binary", () => {
 
   test("a pot with no entry has a zero weighted total: the claim is 0 and the program takes it", async () => {
     const { w, at } = await guessOpened(false);
-    expect(R.rightGuessRadius([], 100n * E8)).toBe(0n);
+    expect(R.rightGuessRadius([], 100n * E8, 0n)).toBe(0n);
     expectOk(await resolveGuess(w, at, 100n * E8, 0n));
   });
 });

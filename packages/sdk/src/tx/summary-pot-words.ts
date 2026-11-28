@@ -193,6 +193,6 @@ export function describePot(type: B, a: Slots, d: Record<string, any>, extra: re
     );
   }
   if (type === B.PotCreatorCancel) return { text: cancelText(a, ctx), lamports: 0n };
-  if (POT_SETTLE.includes(type)) return { text: settleText(type, a, extra as never, ctx), lamports: 0n };
+  if (POT_SETTLE.includes(type)) return { text: settleText(type, a, extra as never, ctx, d), lamports: 0n };
   return { text: reviewText(type, a, d, extra, ctx), lamports: 0n };
 }

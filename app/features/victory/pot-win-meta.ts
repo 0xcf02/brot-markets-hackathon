@@ -4,7 +4,7 @@
  *          (`/p/<pot>/win/<key>/<flags>.png`) as its Open Graph and X large-card image, with the multiple in the title. Anything else
  *          (no win named, not this pot's, a house demonstration, the API down) gives `null`, and the page keeps its usual preview. The
  *          link names a settlement and a pot, public chain data, and no wallet. Server only.
- * Version: 0.1.1 (the metadata type declared here, not imported from next)
+ * Version: 0.2.0 (Sprint 53 fix round: no image without SITE_ORIGIN; 0.1.1 the metadata type declared here, not imported from next)
  * Sprint:  52 (lane qw)
  */
 import { multipleOf } from "./model";
@@ -41,8 +41,10 @@ export async function potWinMetadata(
   // The same gate as the card (./pot-card-gate.ts): nothing is asked of the read API before the config says a pot format is on.
   const shared = await gatedPotWin(key, pot, deps).catch(() => null);
   if (!shared) return null;
-  const { origin } = potSiteOf();
-  const image = `${origin}${potCardPathOf(pot, key, flags)}`;
+  const site = potSiteOf();
+  // No configured address, no preview image (Sprint 53, D21): the page keeps its usual preview.
+  if (!site) return null;
+  const image = `${site.origin}${potCardPathOf(pot, key, flags)}`;
   const screen = potWinScreen(shared.win, shared.pot, []);
   const title = `Called it: ${multipleOf(screen.win)} on Brot Markets`;
   const description = `${shared.win.question} Settled by the chain, not by an opinion.`;

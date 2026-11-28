@@ -16,6 +16,7 @@
 import { eventKeyString, type DecodedEvent, type SolanaRpc } from "@brot/sdk/read";
 import type { PotSummary } from "@brot/sdk/schemas";
 import { eventsIn } from "@/features/my-entries/events-in";
+import { stopped } from "@/features/my-entries/patient-rpc";
 import { closedQuestion } from "@/features/pot/closed-model";
 import { answerNames } from "@/features/pot/list-model";
 import { moneyText } from "@/features/pot/model-parts";
@@ -101,6 +102,8 @@ export async function paidPots(
   const paid: PotPaid[] = [];
   let missed = 0;
   for (let i = 0; i < signatures.length; i += AT_ONCE) {
+    // The wallet let go of the look (Sprint 53, red team L1): the rest of the page is not asked and counts as unread.
+    if (stopped(rpc)) return { paid, missed: missed + signatures.length - i };
     const batch = signatures.slice(i, i + AT_ONCE);
     const read = await Promise.all(batch.map((signature) => eventsIn(rpc, signature)));
     for (const events of read) {
@@ -143,6 +146,8 @@ export async function findPotWins(
   wallet: string,
   lookup: PotLookup,
   shown: (p: PotSummary) => boolean,
+  /** True once the look was let go of: no more lookups (Sprint 53, differential L6). */
+  gone: () => boolean = () => false,
 ): Promise<PotLook> {
   const { paid, missed } = read;
   const wins: PotWin[] = [];
@@ -150,6 +155,7 @@ export async function findPotWins(
   const openings = new Map<string, { summary: PotSummary; entries: PotPaid[] }>();
   for (const entry of paid) {
     if (NO_WIN.has(noWinKey(wallet, entry))) continue;
+    if (gone()) return { wins, complete: false };
     const found = await lookup(entry).catch(() => null);
     if (!found) {
       complete = false;

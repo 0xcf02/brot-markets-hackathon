@@ -67,7 +67,7 @@ describe("a typed guess on the closed page, the lists and the win card", () => {
     expect(page.question).toStartWith("Guess SOL's closing value on ");
     expect(page.answers).toEqual([]);
     expect(page.state).toBe("Paid");
-    expect(page.standing).toBe("3 guesses, 5 SOL entered so far");
+    expect(page.standing).toBe("3 guesses, 5 SOL was entered");
     expect(page.guess?.measuredLine).toBe("The value: US$142.1");
     expect(page.guess?.radiusLine).toEqual([
       "The closest guesses share the pot.",

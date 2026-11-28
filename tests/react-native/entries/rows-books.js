@@ -40,12 +40,12 @@ function refundRow([list]) {
 }
 
 function guessSumsRow(i) {
-  const [within, inside, turboWithin, weightedWithin, weightedTurboWithin, early, earlyTurbo, late, lateTurbo] =
+  const [within, , turboWithin, weightedWithin, weightedTurboWithin, early, earlyTurbo, late, lateTurbo] =
     i.map(BigInt);
   const pass = {
     stakeWithin: within,
-    stakeInside: inside,
-    weightedInside: 0n,
+    countWithin: 0,
+    countInside: 0,
     turboWithin,
     weightedWithin,
     weightedTurboWithin,

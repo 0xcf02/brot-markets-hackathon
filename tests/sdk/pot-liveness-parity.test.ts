@@ -53,10 +53,32 @@ describe("race liveness in the SDK", () => {
     await expect(
       T.buildCakeRecord({ owner: at.pot, pot: true, what: "liveness", subjects: [0], accounts: [proof], at: 60n }),
     ).rejects.toThrow("only a touch names a minute");
-    const read = (format: R.Format) => ({ cakes: new Map([[at.cake, { format } as never]]) }) as Ctx;
+    const pyth = { source: R.SubjectSource.PythPrice };
+    const curve = { source: R.SubjectSource.DbcGraduation };
+    const read = (format: R.Format, subjects: object[] = [pyth, pyth]) =>
+      ({ cakes: new Map([[at.cake, { format, subjectCount: subjects.length, subjects } as never]]) }) as Ctx;
     expect(one(ix, read(R.Format.Race)).trusted).toBe(true);
     expect(one(ix, read(R.Format.Race)).text).toContain("was alive at the deadline");
     expect(one(ix, read(R.Format.Ranges)).trusted).toBe(false);
+    // Sprint 53 (red team L6): trusted only on a Cake the screen read as a race's, for a subject it has whose source is a Pyth price.
+    expect(one(ix).trusted).toBe(false);
+    expect(one(ix).text).toContain("trusted only on a pot's Cake the screen read");
+    expect(one(ix, read(R.Format.Race, [pyth])).trusted).toBe(false); // subject 1 of a Cake of one subject
+    expect(one(ix, read(R.Format.Race, [pyth, curve])).trusted).toBe(false); // a subject on a DBC curve
+    expect(one(ix, read(R.Format.Race, [curve, pyth])).trusted).toBe(true); // subject 1 is the price
+    const nine = await T.buildCakeRecord({
+      owner: at.pot,
+      pot: true,
+      what: "liveness",
+      subjects: [9],
+      accounts: [proof],
+    });
+    expect(one(nine, read(R.Format.Race)).trusted).toBe(false); // subject 9 of a Cake of two
+    // The sentence says when a late first update voids (no touch decides) and that a percent question's baseline comes first.
+    const said = one(ix, read(R.Format.Race)).text;
+    expect(said).toContain("when no touch decides the question");
+    expect(said).toContain("only after the subject's baseline is recorded");
+    expect(said).not.toMatch(/\brace\b/i);
     // A campaign's Cake takes none, and a second account, a writable one or a minute is no liveness record.
     const campaign = await T.buildCakeRecord({ owner: at.pot, what: "liveness", subjects: [0], accounts: [proof] });
     expect(one(campaign).trusted).toBe(false);
@@ -123,6 +145,30 @@ describe("race liveness in the SDK", () => {
       R.guessVoidNow(cake(1n)),
       R.guessVoidNow(cake(0n, 0)),
     ]).toEqual([R.VoidReason.StaleFeed, R.VoidReason.StaleFeed, null, null]);
+    // Fix round (red team L5, coordinator L7): held to the program's reason PER SOURCE (`guess_measure_readable`, pinned): a price at or below
+    // zero is StaleFeed; any other source's zero is a true value (a pool that earned no fees) and only its negative is UnreadableAccount.
+    const sourced = (source: R.SubjectSource, measure: bigint) =>
+      R.guessVoidNow({
+        ...(cake(measure) as object),
+        subjects: [{ source }],
+        subjectCount: 1,
+      } as never);
+    const rows = [
+      [R.SubjectSource.PythPrice, 0n, R.VoidReason.StaleFeed],
+      [R.SubjectSource.PythPrice, -1n, R.VoidReason.StaleFeed],
+      [R.SubjectSource.PythPrice, 1n, null],
+      [R.SubjectSource.DammV2Fees, 0n, null],
+      [R.SubjectSource.DammV2Fees, 7n, null],
+      [R.SubjectSource.DammV2Fees, -1n, R.VoidReason.UnreadableAccount],
+      [R.SubjectSource.StakePoolSize, 0n, null],
+      [R.SubjectSource.StakePoolSize, -1n, R.VoidReason.UnreadableAccount],
+    ] as const;
+    for (const [source, measure, expected] of rows)
+      expect([R.SubjectSource[source], measure, sourced(source, measure)]).toEqual([
+        R.SubjectSource[source],
+        measure,
+        expected,
+      ]);
     // An opening 37 s into a minute whose first boundary is 20 s after the minute: refused (the floored opens_at would have accepted it).
     const ask = (first: bigint) => ({ values: [first] }) as never;
     expect(() => checkStampBounds(ask(1_020n), 1_037n)).toThrow("AnswerImpossibleAtBirth");

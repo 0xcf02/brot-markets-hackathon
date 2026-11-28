@@ -16,6 +16,7 @@ import type { ClosedCampaign } from "@brot/sdk/schemas";
 
 import { listClosedCampaigns } from "@/lib/closed-api";
 import { eventsIn } from "@/features/my-entries/events-in";
+import { stopped } from "@/features/my-entries/patient-rpc";
 import { isWin, type Win } from "./model";
 import { readEntryWin } from "./read";
 import { wasSeen } from "./seen";
@@ -63,6 +64,8 @@ export async function paidCampaigns(
   const paid: string[] = [];
   let missed = 0;
   for (let i = 0; i < unread.length; i += AT_ONCE) {
+    // The wallet let go of the look (Sprint 53, red team L1): the rest of the page is not asked, and the look says it was not whole.
+    if (stopped(rpc)) return { campaigns: paid, missed: missed + unread.length - i };
     const batch = unread.slice(i, i + AT_ONCE);
     const read = await Promise.all(batch.map((signature) => eventsIn(rpc, signature)));
     batch.forEach((signature, j) => {
@@ -108,10 +111,12 @@ export async function findWins(
   for (const campaign of paid.campaigns) {
     if (wins.length >= AT_MOST) break;
     if (wasSeen(campaign, wallet)) continue;
+    if (stopped(rpc)) return { wins, complete: false };
     const entry = await readEntryWin(rpc, campaign, wallet).catch(() => null);
     // The settlement paid this wallet, so a missing win is a read cut short: looked at again soon.
     if (!entry?.win) complete = false;
     if (!entry?.win || !isWin(entry.win)) continue;
+    if (stopped(rpc)) return { wins, complete: false };
     // Not closed yet (the live page shows it), or the indexer has not caught up: looked at again soon.
     const item = await lookup(campaign);
     if (!item) complete = false;

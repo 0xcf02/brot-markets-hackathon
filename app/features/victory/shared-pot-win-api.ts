@@ -1,7 +1,7 @@
 /**
  * Purpose: a shared pot win as the read API gives it (`GET /api/v1/pot-wins/:key`, served since Sprint 50, the pot's twin of
  *          `/api/v1/wins/:key`; the SDK's `PotWinSchema`, lane qs's `services/indexer/src/api/pot-shapes-detail.ts`), read on the site's
- *          server for the link preview and the card: what the wallet put into its entries of the answer (`put.amount` and its Turbo; a
+ *          server for the link preview and the card: what the wallet put into ALL its entries of the opening, on every answer it entered (`put.amount` and its Turbo; a
  *          voucher's part is not the wallet's own money and is not counted) and what came back, and the pot it settled in. The key is a
  *          settlement's `<signature>.<ix>.<inner>`, public chain data, and names no wallet. `answers` is the ENTRY's own answer, never the
  *          pot's winners. `null` for no such win (a 404: not a win, not closed yet, unknown, a house demonstration); a throw for anything
