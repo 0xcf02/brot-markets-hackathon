@@ -50,12 +50,12 @@ export function refundRow([list]: string[]): string {
 
 /** `guess_sum_rows`: `stake_within;stake_inside;turbo_within;weighted_within;weighted_turbo_within;early;early_turbo;late;late_turbo`. */
 export function guessSumsRow(i: string[]): string {
-  const [within, inside, turboWithin, weightedWithin, weightedTurboWithin, early, earlyTurbo, late, lateTurbo] =
+  const [within, , turboWithin, weightedWithin, weightedTurboWithin, early, earlyTurbo, late, lateTurbo] =
     i.map(BigInt);
   const pass = {
     stakeWithin: within!,
-    stakeInside: inside!,
-    weightedInside: 0n,
+    countWithin: 0,
+    countInside: 0,
     turboWithin: turboWithin!,
     weightedWithin: weightedWithin!,
     weightedTurboWithin: weightedTurboWithin!,

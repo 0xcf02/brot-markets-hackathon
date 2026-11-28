@@ -56,11 +56,11 @@ describe("the mirrors of Sprint 53", () => {
     );
   });
 
-  test("L2: radiusVerdict on a zero weighted total is Confirmed, with empty sums; a book that disagrees with itself still refuses", () => {
+  test("L2: radiusVerdict on a zero total of counting wallets is Confirmed, with empty sums; a book that disagrees with itself still refuses", () => {
     const empty = R.emptyGuessSums();
-    expect(R.radiusVerdict(empty, 0n)).toBe("Confirmed");
-    expect(() => R.radiusVerdict({ ...empty, weightedWithin: 1n }, 0n)).toThrow();
-    expect(R.radiusVerdict(empty, 5n)).toBe("TooSmall");
+    expect(R.radiusVerdict(empty, 0)).toBe("Confirmed");
+    expect(() => R.radiusVerdict({ ...empty, countWithin: 1 }, 0)).toThrow();
+    expect(R.radiusVerdict(empty, 5)).toBe("TooSmall");
   });
 
   test("L10: a race Cake passed without its records or its book's close has no void invented for it", () => {
@@ -82,7 +82,7 @@ describe("the mirrors of Sprint 53", () => {
     // The backstop needs neither.
     expect(
       R.raceVoidNow(
-        { ...bare, content: { ...base.content, deadlineAt: DEADLINE } },
+        { ...base, records: undefined, bookClosesAt: undefined } as never,
         DEADLINE + R.CAKE_RESOLVE_LIMIT_SECS + 1n,
       ),
     ).toBe(R.VoidReason.MissedWindow);

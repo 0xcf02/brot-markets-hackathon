@@ -111,7 +111,7 @@ describe("a one-sided typed guess", () => {
         phase: "closed",
         winners: [0],
         answers: [{ answer: 0, amount: "1" }],
-      } as never),
+      }) as never,
       NOW,
     );
     expect(mine.guessLine).toBe(ONE_SIDED);

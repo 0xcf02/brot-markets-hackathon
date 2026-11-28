@@ -1,12 +1,13 @@
 /**
- * Purpose: the guess pot's right radius in the SDK (Sprint 52, rule (a): the band on weighted stake; the function lane qs's keeper claims
- *          in `cake_resolve`): `rightGuessRadius` is the least distance whose cumulative weighted early stake reaches 10% of the total
- *          (everyone at the boundary distance included), against a sort on random entries; `radiusVerdict` Confirmed there, TooSmall just
- *          below and TooLarge above only when the next distance is one more; no early money is radius 0; `guessEntryWeighted` weighs each
- *          join at its own time (the floor, at least 1) and leaves a late one out; the red team's late nearest guess (RT-2) gets the
- *          weighted band's result. Needs no binary. Filter: `bun test tests/ -t "the guess pot's right radius"`.
- * Version: 0.1.0
- * Sprint:  52 (lane qw)
+ * Purpose: the guess pot's right radius in the SDK (Sprint 53, rule CN: the band counts WALLETS; the function the keeper claims in `cake_resolve` and in
+ *          every `pot_guess_recount`): `rightGuessRadius` is the least distance whose counting wallets (total stake at least the pot's minimum;
+ *          every wallet when fewer than two reached it) reach a tenth of the counting wallets, everyone at the boundary distance included,
+ *          against an independent sort on random entries; `radiusVerdict` Confirmed there and TooSmall one distance nearer; no entry is radius 0;
+ *          the floor and the minimum; the sprayer (a bot that arrives last and nearest, among a hundred) wins eleven wallets with it, not
+ *          the pot; `guessEntryWeighted` weighs each join at its own time (the floor, at least 1) and leaves a late one out. Needs no binary.
+ *          Filter: `bun test tests/ -t "the guess pot's right radius"`.
+ * Version: 0.2.0 (Sprint 53: rule CN; 0.1.0, Sprint 52, rule (a))
+ * Sprint:  52 (lane qw); 53
  */
 import { describe, expect, test } from "bun:test";
 
@@ -21,62 +22,85 @@ function lcg(seed: number) {
   };
 }
 
-/** The sort the program's rule is: nearest first, a whole distance at a time, until `weighted * 10,000 >= total * 1,000`. */
-function bySort(entries: readonly R.GuessStake[], measured: bigint): bigint {
-  const total = entries.reduce((a, e) => a + e.weighted, 0n);
+/** The sort rule CN is (the program's own test oracle, tests/brot/questions-guess-kit.ts `sortedRadius`, written again here): nearest first, a whole distance at a time. */
+function bySort(entries: readonly R.GuessStake[], measured: bigint, countMin: bigint): bigint {
+  const reached = entries.filter((e) => e.amount >= countMin).length;
+  const rows = entries
+    .map((e) => ({
+      d: R.guessDistance(e.guess, measured),
+      c: reached < 2 || e.amount >= countMin ? 1n : 0n,
+    }))
+    .sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
+  const total = rows.reduce((a, r) => a + r.c, 0n);
   if (total === 0n) return 0n;
-  const distances = [...new Set(entries.map((e) => R.guessDistance(e.guess, measured)))].sort((a, b) =>
-    a < b ? -1 : 1,
-  );
   let within = 0n;
-  for (const d of distances) {
-    within += entries.filter((e) => R.guessDistance(e.guess, measured) === d).reduce((a, e) => a + e.weighted, 0n);
-    if (within * 10_000n >= total * 1_000n) return d;
+  for (const [i, r] of rows.entries()) {
+    within += r.c;
+    if ((rows[i + 1]?.d ?? -1n) !== r.d && within * 10_000n >= total * 1_000n) return r.d;
   }
   throw new Error("no radius");
 }
 
+/** The pass at `radius` as the program runs it (each entry one wallet, counting as `guessCounting` says), and its verdict. */
+function verdictAt(entries: readonly R.GuessStake[], measured: bigint, countMin: bigint, radius: bigint) {
+  const counts = R.guessCounting(entries, countMin);
+  const s = R.emptyGuessSums();
+  entries.forEach((e, i) =>
+    R.addGuessJoin(
+      s,
+      { guess: e.guess, amount: e.amount, turbo: 0n, weighted: e.amount, weightedTurbo: 0n, counts: counts[i]! },
+      measured,
+      radius,
+    ),
+  );
+  return { sums: s, verdict: R.radiusVerdict(s, counts.filter(Boolean).length) };
+}
+
 describe("the guess pot's right radius", () => {
-  test("the least distance whose weighted stake reaches the share, against a sort, on random pots", () => {
-    const next = lcg(5201);
-    for (let pot = 0; pot < 400; pot++) {
+  test("the least distance whose counting wallets reach the share, against a sort, on random pots", () => {
+    const next = lcg(5301);
+    for (let pot = 0; pot < 600; pot++) {
       const measured = BigInt(next(2_000) + 100);
-      const entries = Array.from({ length: next(30) + 1 }, () => ({
-        guess: BigInt(next(2_000) * 1),
-        weighted: BigInt(next(5) === 0 ? 0 : next(1_000) + 1),
+      const countMin = BigInt(next(300) + 1);
+      const entries = Array.from({ length: next(40) }, () => ({
+        guess: BigInt(next(2_000)),
+        amount: BigInt(next(600)),
       }));
-      const right = R.rightGuessRadius(entries, measured);
-      expect(right).toBe(bySort(entries, measured));
-      const total = entries.reduce((a, e) => a + e.weighted, 0n);
-      if (total === 0n) continue;
-      // The verdict at the radius is Confirmed; one distance nearer is too small (when there is one).
-      const sums = (radius: bigint) => {
-        const s = R.emptyGuessSums();
-        for (const e of entries)
-          R.addGuessJoin(
-            s,
-            { guess: e.guess, amount: e.weighted, turbo: 0n, weighted: e.weighted, weightedTurbo: 0n },
-            measured,
-            radius,
-          );
-        return s;
-      };
-      expect(R.radiusVerdict(sums(right), total)).toBe("Confirmed");
-      if (right > 0n) expect(R.radiusVerdict(sums(right - 1n), total)).toBe("TooSmall");
+      const right = R.rightGuessRadius(entries, measured, countMin);
+      expect(right).toBe(bySort(entries, measured, countMin));
+      if (entries.length === 0) continue;
+      // The verdict at the radius is Confirmed; one distance nearer (when there is one) is too small.
+      expect(verdictAt(entries, measured, countMin, right).verdict).toBe("Confirmed");
+      if (right > 0n) expect(verdictAt(entries, measured, countMin, right - 1n).verdict).toBe("TooSmall");
     }
   });
 
-  test("no early money is radius 0; everyone at the boundary distance is included; a lone guess is the radius", () => {
-    expect(R.rightGuessRadius([], 100n)).toBe(0n);
-    expect(R.rightGuessRadius([{ guess: 90n, weighted: 0n }], 100n)).toBe(0n);
-    // Two at distance 10 (one each side) and one at 50: ten per cent is reached at 10, with both included.
+  test("who counts: a stake at the minimum counts; with fewer than two such wallets every wallet counts", () => {
+    const e = (amount: bigint) => ({ guess: 0n, amount });
+    expect(R.guessCounting([e(10n), e(9n), e(11n)], 10n)).toEqual([true, false, true]);
+    expect(R.guessCounting([e(10n), e(9n), e(8n)], 10n)).toEqual([true, true, true]);
+    expect(R.guessCounting([e(1n), e(2n)], 10n)).toEqual([true, true]);
+    expect(R.guessCounting([], 10n)).toEqual([]);
+    expect(R.guessCountMinOf(1_000_000n)).toBe(10_000_000n);
+  });
+
+  test("no entry is radius 0; everyone at the boundary distance is included; a lone guess is the radius", () => {
+    expect(R.rightGuessRadius([], 100n, 0n)).toBe(0n);
+    // Two at distance 10 (one each side) and one at 50: a tenth of three wallets is one, reached at 10 with both included.
     const three = [
-      { guess: 90n, weighted: 100n },
-      { guess: 110n, weighted: 100n },
-      { guess: 50n, weighted: 800n },
+      { guess: 90n, amount: 100n },
+      { guess: 110n, amount: 100n },
+      { guess: 50n, amount: 800n },
     ];
-    expect(R.rightGuessRadius(three, 100n)).toBe(10n);
-    expect(R.rightGuessRadius([{ guess: 7n, weighted: 5n }], 100n)).toBe(93n);
+    expect(R.rightGuessRadius(three, 100n, 10n)).toBe(10n);
+    expect(R.rightGuessRadius([{ guess: 7n, amount: 5n }], 100n, 10n)).toBe(93n);
+    // Money that does not reach the minimum counts for nothing when two others do: the near wallet below it does not move the radius.
+    const dust = [
+      { guess: 100n, amount: 1n },
+      ...Array.from({ length: 20 }, (_, i) => ({ guess: 101n + BigInt(i), amount: 50n })),
+    ];
+    expect(R.rightGuessRadius(dust, 100n, 10n)).toBe(2n);
+    expect(verdictAt(dust, 100n, 10n, 1n).verdict).toBe("TooSmall");
   });
 
   test("an entry's weighted stake: each join at its own time, the floor, at least 1, a late join left out", () => {
@@ -92,34 +116,14 @@ describe("the guess pot's right radius", () => {
     expect(R.guessEntryWeighted([{ amount: 1n, joinedAt: close - 1n }], opens, close)).toBeGreaterThanOrEqual(1n);
   });
 
-  test("the red team's case (RT-2): 100 day-0 guesses of US$20 and a US$223 guess at hour 143 of 144, the nearest, under rule (a): 11 winners", () => {
-    // The program's own case (programs/brot-markets/tests/pot_guess_pass.rs, the weighted band): a 6-day pot, 100 day-0 guesses of US$20
-    // one unit apart above the value and the bot exactly on it with US$223 at hour 143 (weight 631).
-    const [opens, close] = [0n, 144n * 3_600n];
+  test("the sprayer (the red team's case): a bot that comes last and nearest among a hundred wins eleven wallets, not the pot", () => {
+    // 100 wallets of US$20 one unit apart above the value and the bot exactly on it with US$223 (the weights no longer decide the band).
     const measured = 1_000n;
-    const day0 = Array.from({ length: 100 }, (_, i) => ({
-      guess: measured + 1n + BigInt(i),
-      weighted: R.guessEntryWeighted([{ amount: 20_000_000n, joinedAt: 0n }], opens, close),
-    }));
-    const bot = {
-      guess: measured,
-      weighted: R.guessEntryWeighted([{ amount: 223_000_000n, joinedAt: 143n * 3_600n }], opens, close),
-    };
-    const entries = [bot, ...day0];
-    const total = entries.reduce((a, e) => a + e.weighted, 0n);
-    const radius = R.rightGuessRadius(entries, measured);
-    const s = R.emptyGuessSums();
-    for (const e of entries)
-      R.addGuessJoin(
-        s,
-        { guess: e.guess, amount: e.weighted, turbo: 0n, weighted: e.weighted, weightedTurbo: 0n },
-        measured,
-        radius,
-      );
-    // The bot alone no longer fills the band: the interface pins 11 winners (the bot and the ten day-0 guesses nearest the value).
+    const crowd = Array.from({ length: 100 }, (_, i) => ({ guess: measured + 1n + BigInt(i), amount: 20_000_000n }));
+    const entries = [{ guess: measured, amount: 223_000_000n }, ...crowd];
+    const radius = R.rightGuessRadius(entries, measured, 10_000_000n);
     const winners = entries.filter((e) => R.guessDistance(e.guess, measured) <= radius).length;
-    expect(winners).toBe(11);
-    expect(s.weightedWithin * 10_000n >= total * 1_000n).toBe(true);
-    expect(R.radiusVerdict(s, total)).toBe("Confirmed");
+    expect([radius, winners]).toEqual([10n, 11]);
+    expect(verdictAt(entries, measured, 10_000_000n, radius).verdict).toBe("Confirmed");
   });
 });

@@ -86,7 +86,7 @@ describe("the typed guess after Sprint 53", () => {
     const a = await potSlots(who.address, 0);
     const b = await potSlots((await generateKeyPairSigner()).address, 0);
     const blockhash = { blockhash: "11111111111111111111111111111111" as never, lastValidBlockHeight: 1n };
-    const bytesOf = (ixs: Instruction[]) =>
+    const compiled = (ixs: Instruction[]) =>
       compileTransaction(
         pipe(
           createTransactionMessage({ version: 0 }),
@@ -94,7 +94,8 @@ describe("the typed guess after Sprint 53", () => {
           (m) => setTransactionMessageLifetimeUsingBlockhash(blockhash, m),
           (m) => appendTransactionMessageInstructions(ixs, m),
         ) as never,
-      ).messageBytes;
+      ) as unknown as { messageBytes: Uint8Array };
+    const bytesOf = (ixs: Instruction[]) => compiled(ixs).messageBytes;
     const join = (pot: string, guess: bigint) =>
       T.buildPotJoin({
         baker: who,
@@ -132,7 +133,7 @@ describe("the typed guess after Sprint 53", () => {
   test("L7b: a guess panel whose bytes name no guess draws a failure and a way back, never Sign; a readable one says the guess read back", async () => {
     const react = await import(`${import.meta.dir}/../../app/node_modules/react/index.js`);
     const server = await import(`${import.meta.dir}/../../app/node_modules/react-dom/server.node.js`);
-    const { PotJoinReview } = await import("../../app/features/pot/pot-join-review");
+    const { PotJoinReview } = await import(`${import.meta.dir}/../../app/features/pot/pot-join-review.tsx`);
     const draw = (guess: bigint | null, mine: boolean) =>
       server.renderToStaticMarkup(
         react.createElement(PotJoinReview, {
