@@ -65,4 +65,46 @@ describe("the typed guess's join trust", () => {
     expect(one(await join(0, -7n), read({ answerCount: 0 })).trusted).toBe(false);
     expect(one(await join(0, -7n)).trusted).toBe(false);
   });
+
+  test("a join's Cake slot is the pot's own seat, whatever the pot is: a stranger's or another pot's account is refused (red team L3)", async () => {
+    const who = await generateKeyPairSigner();
+    const stranger = await generateKeyPairSigner();
+    const at = await potSlots(who.address, 0);
+    const join = (answer: number, guess = 0n) =>
+      T.buildPotJoin({
+        baker: who,
+        pot: at.pot,
+        answer,
+        amount: 1_000_000n,
+        minReturnBps: 9_000,
+        expectedEntryTotal: 0n,
+        joinIndex: 0,
+        guess,
+      });
+    const swapCake = (ix: Instruction): Instruction => ({
+      ...ix,
+      accounts: ix.accounts!.map((m) => (m.address === at.cake ? ({ ...m, address: stranger.address } as never) : m)),
+    });
+    const wide = { format: Format.Guess, content: { guessMin: 0n, guessMax: 1_000_000n * E8, guessStep: 1n } };
+    const own = { format: Format.Guess, content: { guessMin: 10n * E8, guessMax: 410n * E8, guessStep: E8 } };
+    const guessPot = { pots: new Map([[at.pot, { currency: 0, answerCount: 0 } as never]]) };
+    // The control: the pot's own Cake read with its grid refuses guess 7 (off the grid).
+    const honest = one(await join(0, 7n), { ...guessPot, cakes: new Map([[at.cake, own as never]]) } as Ctx);
+    expect([honest.trusted, honest.text]).toEqual([false, expect.stringContaining("GuessOffGrid")]);
+    // A stranger's account in the slot (S1a), and another pot's Cake whose grid holds 7 (S1b): both refused as the program does.
+    for (const cakes of [new Map(), new Map([[stranger.address, wide as never]])]) {
+      const said = one(swapCake(await join(0, 7n)), { ...guessPot, cakes } as Ctx);
+      expect([said.trusted, said.text]).toEqual([false, expect.stringContaining("(CakeMismatch)")]);
+    }
+    // A plain join on a pot with answers (S2), and with no pot read at all: the slot is held the same.
+    const plain = swapCake(await join(1));
+    const answers = { pots: new Map([[at.pot, { currency: 0, answerCount: 3 } as never]]) } as Ctx;
+    for (const ctx of [answers, {}]) expect(one(plain, ctx).trusted).toBe(false);
+    expect(one(await join(1), answers).trusted).toBe(true);
+    // The program's order: the answer is checked before the guess, so a guess on an answer the pot does not have is AnswerOutOfRange, and
+    // on one it has (a pot with answers takes no guess) BadInstructionData; a bare nonzero guess on answer 3 names both honestly.
+    expect(one(await join(5, 7n), answers).text).toContain("(AnswerOutOfRange)");
+    expect(one(await join(1, 7n), answers).text).toContain("(BadInstructionData)");
+    expect(one(await join(3, 7n)).text).toContain("BadInstructionData on a pot with answers");
+  });
 });

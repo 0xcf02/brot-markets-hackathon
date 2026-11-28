@@ -97,6 +97,13 @@ describe("the typed guess's trust", () => {
     expect(one(claim, read(good)).trusted).toBe(true);
     expect(one(claim, read(good)).text).toContain("(777, a distance from the measured value");
     expect(one(ix, read(good)).text).toContain("(0, a distance from the measured value");
+    // Fix round (red team I2): a negative claim is no distance: the builder refuses it, and bytes that carry one are not trusted.
+    await expect(T.buildPotGuessRecount({ pot: at.pot, radius: -5n })).rejects.toThrow("zero or more");
+    const negative = { ...claim, data: Uint8Array.from(claim.data!) };
+    new DataView(negative.data.buffer).setBigInt64(negative.data.length - 16, -5n, true);
+    new DataView(negative.data.buffer).setBigInt64(negative.data.length - 8, -1n, true);
+    const said = one(negative as never, read(good));
+    expect([said.trusted, said.text]).toEqual([false, expect.stringContaining("zero or more")]);
   });
 
   test("a join-less pot_tally: only on a pot read as a guess's with a pass running, and the Cake and entry derived", async () => {
@@ -111,6 +118,7 @@ describe("the typed guess's trust", () => {
       guessState: R.QUESTION_CONSTANTS.GUESS_STATE_RUNNING,
       status: R.Status.InReview,
       voidReason: R.VoidReason.None,
+      guess: { pass: 2 },
     };
     expect(one(ix).trusted).toBe(false);
     expect(one(ix, read(running)).trusted).toBe(true);
@@ -124,11 +132,24 @@ describe("the typed guess's trust", () => {
     for (const status of [R.Status.Open, R.Status.Settling, R.Status.Settled])
       expect([status, refused({ status }).trusted]).toEqual([status, false]);
     expect(refused({ status: R.Status.Settled }).text).toContain("in review or in contest");
+    // Fix round (red team L4, I3; differential L2): each refusal names the error the program gives, and the FIRST pass is refused (an entry
+    // is counted there by the tally that reads its last join, so a call with no join finds it untallied or already counted).
+    expect(refused({ status: R.Status.Settled }).text).toContain("(TallyNotReady)");
+    expect(refused({ voidReason: R.VoidReason.MissedWindow }).text).toContain("(EntryAlreadyTallied)");
+    for (const guess of [{ pass: 1 }, { pass: 0 }, undefined]) {
+      const first = refused({ guess });
+      expect([guess, first.trusted]).toEqual([guess, false]);
+      expect(first.text).toContain("second radius pass");
+    }
+    expect(one(ix, read({ ...running, guess: { pass: 3 } })).trusted).toBe(true);
+    expect(one(ix, read(running)).text).toContain("nothing is paid");
     // The Cake, when the screen read it, is a resolved one.
     const cakeRead = (state: R.CakeState) =>
       ({ ...read(running), cakes: new Map([[at.cake, { state } as never]]) }) as Ctx;
     expect(one(ix, cakeRead(R.CakeState.Resolved)).trusted).toBe(true);
     expect(one(ix, cakeRead(R.CakeState.Open)).trusted).toBe(false);
+    expect(one(ix, cakeRead(R.CakeState.Open)).text).toContain("(CakeNotReady)");
+    expect(one(ix, cakeRead(R.CakeState.Void)).text).toContain("(EntryAlreadyTallied)");
     // The Cake, the entry and the baker: a look-alike in any is refused (the Cake and the entry are derived).
     for (let i = 1; i <= 3; i++)
       expect([i, one(swap(ix, i, { address: other.address }), read(running)).trusted]).toEqual([i, false]);

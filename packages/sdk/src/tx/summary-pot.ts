@@ -168,7 +168,7 @@ export function potExtras(
   if (POT_OPENINGS.includes(type)) return openingExtras(type, d, a, extra, ctx.cluster);
   if (POT_JOINS.includes(type)) return joinGuessProblem(d, a, ctx) ?? moveExtras(type, a, extra, ctx);
   if (type === B.PotAddPrize) return moveExtras(type, a, extra, ctx);
-  if (POT_SETTLE.includes(type)) return settleExtras(type, a, extra, ctx);
+  if (POT_SETTLE.includes(type)) return settleExtras(type, a, extra, ctx, d);
   if (type === B.PotReread)
     return extra.length <= POT_REREAD_PROOFS_MAX && readOnly(extra)
       ? null

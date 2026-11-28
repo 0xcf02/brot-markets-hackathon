@@ -71,7 +71,7 @@ export async function buildPotTally(a: {
  * tallied again with `buildPotTally({ ..., recount: true })`. One argument since Sprint 53, the claim `radius`.
  */
 export async function buildPotGuessRecount(a: { pot: Address; radius?: bigint }): Promise<Instruction> {
-  // Sprint 53 (the pair pass): the claim goes beside the program's median; zero is a claim the nearest distance may make or not.
+  if ((a.radius ?? 0n) < 0n) throw new RangeError("a claimed radius is a distance: zero or more");
   return getPotGuessRecountInstruction({ pot: a.pot, cake: await potCakeAddress(a.pot), radius: a.radius ?? 0n });
 }
 
