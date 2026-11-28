@@ -84,14 +84,20 @@ export function raceVoidNow(cake: Judged, now: bigint): VoidReason | null {
 /** Whether the Cake's format reads a level, not a change (`judge_pot`'s `level`): F5 and F7 have no baseline on a price. */
 const levelFormat = (cake: Judged): boolean => cake.format === Format.Ranges || cake.format === Format.Guess;
 
-/** A typed guess whose measured price is at or below zero voids `StaleFeed` (`pot_outcome`, Sprint 52): everything back, the fee included. */
-export const guessVoidNow = (cake: Judged): VoidReason | null =>
-  cake.format === Format.Guess &&
-  cake.state === CakeState.Open &&
-  hasBit(cake.recorded, recordBit(0, "measure")) &&
-  (cake.records?.[0]?.measure ?? 1n) <= 0n
-    ? VoidReason.StaleFeed
-    : null;
+/**
+ * A typed guess's measure is read by its subject's own source (`guess_measure_readable`, Sprint 53 delta red team L4): a price at or below
+ * zero is `StaleFeed` (everything back, the fee included); any other source's value is a quantity, zero is a true one (a pool that earned
+ * no fees) and only a negative one is `UnreadableAccount` (the outside cause). A Cake with no used subject reads as a price, as the program does.
+ */
+export function guessVoidNow(cake: Judged): VoidReason | null {
+  if (cake.format !== Format.Guess || cake.state !== CakeState.Open) return null;
+  if (!hasBit(cake.recorded, recordBit(0, "measure"))) return null;
+  const measure = cake.records?.[0]?.measure ?? 1n;
+  const first = usedSubjects(cake)[0];
+  const priced = first === undefined || first.source === SubjectSource.PythPrice;
+  if (priced && measure <= 0n) return VoidReason.StaleFeed;
+  return measure < 0n ? VoidReason.UnreadableAccount : null;
+}
 
 /** The void the Cake gives its campaign if resolved at `now` in `epoch`, or `null` (`judge`'s void arms). */
 export function cakeVoidNow(cake: Judged, now: bigint, epoch: bigint): VoidReason | null {

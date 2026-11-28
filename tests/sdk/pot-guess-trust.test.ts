@@ -92,6 +92,8 @@ describe("the typed guess's trust", () => {
     const more = { ...ix, accounts: [...ix.accounts!, { address: other.address, role: AccountRole.WRITABLE }] };
     expect(one(more as never, read(good)).trusted).toBe(false);
     expect(one(ix, read(good)).text).toContain("if its last pass of the typed guess failed");
+    // The backstop is counted from when the question BECAME final, not from its result (coordinator L7; Sprint 52 L4).
+    expect(one(ix, read(good)).text).toContain("30 days after its question became final settles every entry whole");
     // Sprint 53 (the pair pass): the call carries a claimed radius, and the summary says it from the bytes.
     const claim = await T.buildPotGuessRecount({ pot: at.pot, radius: 777n });
     expect(one(claim, read(good)).trusted).toBe(true);
@@ -153,7 +155,6 @@ describe("the typed guess's trust", () => {
     // The Cake, the entry and the baker: a look-alike in any is refused (the Cake and the entry are derived).
     for (let i = 1; i <= 3; i++)
       expect([i, one(swap(ix, i, { address: other.address }), read(running)).trusted]).toEqual([i, false]);
-    expect(at.pot).toBeDefined();
   });
 
   test("cake_resolve: a nonzero claim only on a Cake read as a guess's; a zero claim on a guess Cake is said", async () => {

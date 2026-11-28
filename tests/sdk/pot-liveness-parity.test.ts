@@ -145,6 +145,30 @@ describe("race liveness in the SDK", () => {
       R.guessVoidNow(cake(1n)),
       R.guessVoidNow(cake(0n, 0)),
     ]).toEqual([R.VoidReason.StaleFeed, R.VoidReason.StaleFeed, null, null]);
+    // Fix round (red team L5, coordinator L7): held to the program's reason PER SOURCE (`guess_measure_readable`, pinned): a price at or below
+    // zero is StaleFeed; any other source's zero is a true value (a pool that earned no fees) and only its negative is UnreadableAccount.
+    const sourced = (source: R.SubjectSource, measure: bigint) =>
+      R.guessVoidNow({
+        ...(cake(measure) as object),
+        subjects: [{ source }],
+        subjectCount: 1,
+      } as never);
+    const rows = [
+      [R.SubjectSource.PythPrice, 0n, R.VoidReason.StaleFeed],
+      [R.SubjectSource.PythPrice, -1n, R.VoidReason.StaleFeed],
+      [R.SubjectSource.PythPrice, 1n, null],
+      [R.SubjectSource.DammV2Fees, 0n, null],
+      [R.SubjectSource.DammV2Fees, 7n, null],
+      [R.SubjectSource.DammV2Fees, -1n, R.VoidReason.UnreadableAccount],
+      [R.SubjectSource.StakePoolSize, 0n, null],
+      [R.SubjectSource.StakePoolSize, -1n, R.VoidReason.UnreadableAccount],
+    ] as const;
+    for (const [source, measure, expected] of rows)
+      expect([R.SubjectSource[source], measure, sourced(source, measure)]).toEqual([
+        R.SubjectSource[source],
+        measure,
+        expected,
+      ]);
     // An opening 37 s into a minute whose first boundary is 20 s after the minute: refused (the floored opens_at would have accepted it).
     const ask = (first: bigint) => ({ values: [first] }) as never;
     expect(() => checkStampBounds(ask(1_020n), 1_037n)).toThrow("AnswerImpossibleAtBirth");
