@@ -172,6 +172,7 @@ export async function listPotEntries(
   rpc: SolanaRpc,
   pot: Address,
   commitment?: "confirmed" | "finalized",
+  minSlot?: bigint,
 ): Promise<PotEntryAt[]> {
   const bytes = pot as unknown as Base58EncodedBytes;
   const filters = [
@@ -179,7 +180,8 @@ export async function listPotEntries(
     { memcmp: { offset: ENTRY_POT_OFFSET, bytes, encoding: "base58" as const } },
   ];
   const base = { encoding: "base64" as const, filters }; // the commitment only when asked (the guess claim's, at confirmed)
-  const options = commitment === undefined ? base : { ...base, commitment };
+  const bound = minSlot === undefined ? {} : { minContextSlot: minSlot }; // Sprint 53 (L2): the claim's reads are never an older node's
+  const options = { ...base, ...(commitment === undefined ? {} : { commitment }), ...bound };
   const raw = (await rpc.getProgramAccounts(PROGRAM_ID, options).send()) as unknown as Raw[];
   const found: PotEntryAt[] = [];
   for (const r of raw) {

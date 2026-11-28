@@ -43,8 +43,11 @@ export type PotGuessView = {
   measured: string | null;
   /** The radius claimed in `cake_resolve` (by the keeper or by anyone); `null` before `CakeResolved` and on a void. */
   claimed_radius: string | null;
-  /** The radius each counting pass tried, in order (pass 1 is the claimed one when the program took it); only passes that ran. */
-  passes: { pass: number; radius: string }[];
+  /**
+   * The radius each counting pass tried, in order (pass 1 is the claimed one when the program took it); only passes that ran. The pass that confirmed
+   * the radius names it as `confirmed_radius` beside the claim it tried first (when the program's second radius confirms, the claim is the failed one).
+   */
+  passes: { pass: number; radius: string; confirmed_radius?: string }[];
   pass_count: number;
   state: GuessState;
   /** The radius `pot_finalize` took, once finalized as a decided pot with a guess; `null` otherwise. */

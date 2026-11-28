@@ -12,15 +12,20 @@
  *          changed, so a held payout costs no read between its rechecks. The state of a pot that is gone is cleared.
  *          A pot whose own read keeps failing is alerted (`pot_read_failed`) as one whose step does (`pot_step_spent`).
  *          The review's and the contest's acts (confirm, void, contest, the stage-1 re-read) are the team's and are not here.
- * Version: 0.2.0 (the fix round: held and waiting pots take no place, rotation, the wait, the budget between transactions;
- *          0.1.1: the bound counts the pots that had work)
- * Sprint:  50 (lane qs: the pot)
+ *          Sprint 53 (red team H1): a wait that ends keeps its tries while the pot's account is unchanged, so a pot that keeps
+ *          moving nothing waits 1 minute, 2, 4 ... up to 30, as the header always said (the tries were forgotten when a wait
+ *          ended, so every wait was one minute); and a guess pot that spent today's bound is not walked at all until the next day.
+ * Version: 0.3.0 (Sprint 53: the doubling wait, the bound; 0.2.0, the fix round: held and waiting pots take no place, rotation, the wait,
+ *          the budget between transactions; 0.1.1: the bound counts the pots that had work)
+ * Sprint:  50 (lane qs: the pot); 53
  */
 import type { Address } from "@solana/kit";
 
 import type { Alerter } from "./alert";
 import type { CakeMemory } from "./cake-memory";
 import type { ChainView } from "./chain";
+import { sayCallsSpent, sayDailyBound } from "./guess-alerts";
+import { atBound, heldByCalls, sendsSpent } from "./guess-budget";
 import type { LandingContext } from "./landing";
 import { potPass } from "./pot-round";
 import { clearGone, createPotState, fingerprint, waitKey, type PotState } from "./pot-state";
@@ -66,20 +71,29 @@ export async function potDuties(deps: PotDutyDeps, landing: LandingContext, view
     }
     const key = `pot:${at.address}`;
     if (!deps.memory.mayTry(key, started)) continue;
+    if (atBound(deps.memory, at, view.chain)) {
+      // Sprint 53 (red team H1): a guess pot that spent today's bound waits for the next UTC day, with no listing of its entries; so does one the
+      // day's call budget holds (call-budget.ts), unless it is on its last count.
+      if (sendsSpent(deps.memory, at, view.chain)) sayDailyBound(deps, at, view.chain, landing.batchMax);
+      if (heldByCalls(deps.memory, at, view.chain)) sayCallsSpent(deps, deps.memory, started);
+      continue;
+    }
     const print = fingerprint(at);
     const waiting = state.waits.get(at.address);
     if (waiting !== undefined) {
       if (waiting === print && !deps.memory.mayTry(waitKey(at.address), started)) continue; // still waiting: no read
-      deps.memory.done(waitKey(at.address));
+      // The wait that ended keeps its tries while the account is the same, so the next wait doubles (1 minute to 30); a changed account is news.
+      if (waiting !== print) deps.memory.done(waitKey(at.address));
       state.waits.delete(at.address);
     }
     try {
-      const run = { deps, landing, chain: view.chain, report, state, nowMs: started, inBudget };
+      const run = { deps, landing, chain: view.chain, report, state, nowMs: started, inBudget, minSlot: view.contextSlot ?? null };
       const pass = await potPass(run, at);
       deps.memory.done(key);
       if (pass.attempted > 0) [busy, report.pots] = [busy + 1, report.pots + 1];
-      if (!pass.progress && (pass.listed || pass.attempted > 0)) {
-        deps.memory.failed(waitKey(at.address), started); // it moved nothing: wait, unless its account changes
+      if (pass.progress) deps.memory.done(waitKey(at.address));
+      else if (pass.listed || pass.attempted > 0) {
+        deps.memory.failed(waitKey(at.address), started); // it moved nothing: wait (doubling), unless its account changes
         state.waits.set(at.address, print);
       }
     } catch (error) {

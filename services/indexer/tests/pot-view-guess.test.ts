@@ -18,7 +18,9 @@ import { guessView } from "../src/pot-view-guess";
 
 const ask = { values: [10_000n, 20_000n, 100n] } as never;
 const join = (baker: string, guess: bigint, amount: bigint, joinedAt = 100n) => ({ baker, guess, amount, joinedAt });
-const tally = (pass: number, radius: bigint) => ({ pass, radius });
+/** A counting tally of a pot with `entries` entries (3 in JOINS): `seq` rises with every one, the pass's last tally completes its entries (`entriesTallied` adds up to them). */
+let seq = 0n;
+const tally = (pass: number, radius: bigint, entriesTallied = 3) => ({ pass, radius, seq: seq++, entriesTallied });
 
 function facts(o: Partial<Pick<Facts, "resolved" | "finalized" | "voided">> & { joins?: unknown[]; tallies?: unknown[] } = {}): Facts {
   return {
@@ -103,7 +105,7 @@ describe("the typed guess's view", () => {
     );
     expect([never.passes, never.pass_count]).toEqual([[], 0]);
     const later = guessView(facts({ joins: JOINS, resolved: resolved(), tallies: [tally(1, 300n), tally(0, 0n)], finalized: refund }), ask);
-    expect(later.passes).toEqual([{ pass: 1, radius: "300" }]);
+    expect(later.passes).toEqual([{ pass: 1, radius: "300" }]); // refunded: no confirmed radius, so none beside the pass
   });
 
   test("a measure at or below zero voids StaleFeed (lane qp's fix round): refunded, no radius, no measured value, no winners", () => {
@@ -117,9 +119,17 @@ describe("the typed guess's view", () => {
 
   test("a recount page carries entries_tallied 1 (qp): the passes are counted by their number, never by summing the field", () => {
     // 100 entries confirmed on the third pass: every page of passes 2 and 3 reports one entry tallied (300 if the field were summed)
-    const pages = (pass: number) => Array.from({ length: 100 }, () => ({ pass, radius: [1_000n, 500n, 250n][pass - 1]!, entriesTallied: 1 }));
-    const v = guessView(facts({ joins: JOINS, resolved: resolved(), tallies: [...pages(1), ...pages(2), ...pages(3)], finalized: split }), ask);
+    const joins = Array.from({ length: 100 }, (_, i) => join(`w${i}`, 14_000n + BigInt(i) * 10n, 1n));
+    const pages = (pass: number) => Array.from({ length: 100 }, () => tally(pass, [1_000n, 500n, 250n][pass - 1]!, 1));
+    const v = guessView(facts({ joins, resolved: resolved(), tallies: [...pages(1), ...pages(2), ...pages(3)], finalized: split }), ask);
     expect([v.pass_count, v.passes.map((x) => x.pass), v.state, v.confirmed_radius]).toEqual([3, [1, 2, 3], "confirmed", "250"]);
+    expect(v.passes.map((x) => x.confirmed_radius)).toEqual([undefined, undefined, "250"]); // only the confirming pass names it, beside the claim it tried
+    // the last tally by `seq`, whatever order the store gives them in (red team L5): the same answer from the pages reversed
+    const reversed = guessView(facts({ joins, resolved: resolved(), tallies: [...pages(1), ...pages(2), ...pages(3)].reverse(), finalized: split }), ask);
+    expect([reversed.confirmed_radius, reversed.pass_count]).toEqual(["250", 3]);
+    // a pass that is not whole (an event skipped, parked or not yet seen) is never served as confirmed: no radius, no winners (differential I1)
+    const cut = guessView(facts({ joins, resolved: resolved(), tallies: [...pages(1), ...pages(2), ...pages(3).slice(0, 99)], finalized: split }), ask);
+    expect([cut.state, cut.confirmed_radius, cut.winners, cut.passes.map((x) => x.confirmed_radius)]).toEqual(["confirmed", null, null, [undefined, undefined, undefined]]);
   });
 
   test("a pot nobody guessed in, finalized: empty, never confirmed with a null radius", () => {

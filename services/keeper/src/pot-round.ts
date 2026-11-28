@@ -19,13 +19,15 @@ import type { Alerter } from "./alert";
 import { withRetry } from "./backoff";
 import { fetchMany } from "./chain";
 import { landItems, reservedOnly, type ItemResult, type LandingContext } from "./landing";
-import { sayExtraPass } from "./guess-alerts";
-import { afterLanded, isPassStage } from "./guess-plan";
-import { bounded, boundFigures, noteSends, sendsLeft } from "./guess-budget";
+import { chunks, chunksFromEnd } from "./pot-chunks";
+import { sayCallsSpent, sayDailyBound, sayExtraPass } from "./guess-alerts";
+import { afterLanded, isPassStage, rideFinalize, ROUND_STEPS } from "./guess-plan";
+import { bounded, heldByCalls, noteSends, sendsSpent } from "./guess-budget";
+import { noteCarried, withRecountClaims } from "./guess-recount-claim";
 import { listPotEntries, type PotAt, type PotEntryAt } from "./pot-chain";
 import type { PotDutyDeps, PotReport } from "./pot-duty";
 import { releaseHolds } from "./pot-held";
-import { finalMoment, needsPotEntries, planPot, potStepKey, type PotStep } from "./pot-plan";
+import { isRide, needsPotEntries, planPot, potStepKey, type PotStep } from "./pot-plan";
 import { dryKey, remember, type PotState } from "./pot-state";
 import { itemOf, landPotUsdc } from "./pot-usdc";
 import { alertInvariants } from "./settle-alert";
@@ -33,7 +35,7 @@ import { createUsdcState } from "./usdc-state";
 
 /** The bounds of one pot's pass [PROP]: re-plans of it, and steps in a round. */
 export const ROUNDS = 6;
-export const STEPS_PER_ROUND = 24;
+export const STEPS_PER_ROUND = ROUND_STEPS;
 
 export type PotPass = { attempted: number; progress: boolean; listed: boolean };
 export type PotRun = {
@@ -44,6 +46,8 @@ export type PotRun = {
   state: PotState;
   nowMs: number;
   inBudget: () => boolean;
+  /** The cycle's context slot: the claim's reads are never an older node's (guess-recount-claim.ts). */
+  minSlot?: bigint | null;
 };
 
 /** `at` as the chain holds it now; null once its account is closed. */
@@ -61,9 +65,6 @@ async function reread(landing: LandingContext, at: PotAt): Promise<PotAt | null>
   return { ...at, pot: decodePot(held), cake: decoded };
 }
 
-const chunks = <T>(list: readonly T[], size: number): T[][] =>
-  Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, (i + 1) * size));
-
 /** A chunk of the round's steps landed: a SOL pot through the plain landing, a USDC pot through its token tail. */
 async function land(run: PotRun, at: PotAt, steps: readonly PotStep[]) {
   const { deps, landing } = run;
@@ -75,6 +76,11 @@ async function land(run: PotRun, at: PotAt, steps: readonly PotStep[]) {
   }
   return { results: await landItems(landing, await Promise.all(steps.map((s) => itemOf(s, null)))), held: [] };
 }
+
+/** The transactions a chunk's results sent: each signature once; a dry run's simulated chunk counts as one (nothing is sent, nothing bounds it else). */
+export const transactionsOf = (results: readonly ItemResult[]): number =>
+  new Set(results.flatMap((r) => (r.signature === undefined ? [] : [r.signature]))).size +
+  (results.some((r) => r.outcome === "wouldSend") ? 1 : 0);
 
 /** `EscrowRentUnavailable` and `PotNotFinal`: the program's own waits, never a step the keeper keeps getting wrong. */
 export const ESCROW_RENT_UNAVAILABLE = 6271;
@@ -125,6 +131,7 @@ export async function potPass(run: PotRun, first: PotAt): Promise<PotPass> {
       if (passes) cached = entries;
     }
     let steps = planPot(current, entries, chain).filter(mayTry(run, held));
+    steps = await withRecountClaims(deps, landing, current, steps, run.nowMs, run.minSlot ?? null); // every recount carries the claim (Sprint 53)
     if (current.pot.currency === Currency.Usdc && steps.length > 0) {
       const split = await releaseHolds({ landing, usdc }, current.pot.mint, steps, checked);
       for (const key of split.still) {
@@ -138,20 +145,26 @@ export async function potPass(run: PotRun, first: PotAt): Promise<PotPass> {
     if (eligible.length === 0) break;
     const results: ItemResult[] = [];
     let newHeld = 0;
-    // The passes from the second on are bounded a day (guess-budget.ts): past it the pot waits for the next day, alerted once a day.
-    const limited = passes && bounded(current);
-    for (const part of chunks(eligible, Math.max(1, landing.batchMax))) {
+    // The passes from the second on are bounded a day (guess-budget.ts): past it the pot waits for the next day, alerted once a day. The bound
+    // holds a transaction that counts (a tally or a recount) and never `pot_finalize` (Sprint 53, red team M1); what it counts is what landed (L5).
+    const limited = passes && bounded(current, deps.memory);
+    const rider = rideFinalize(current, steps, eligible);
+    const size = Math.max(1, landing.batchMax);
+    for (const part of rider === null ? chunks(eligible, size) : chunksFromEnd([...eligible, rider], size)) {
       if (!run.inBudget()) break; // the run's time is checked between transactions, not only between pots
-      if (limited && sendsLeft(deps.memory, current.address, chain.unixTimestamp) === 0) {
-        const detail = boundFigures(current, chain.unixTimestamp, landing.batchMax, finalMoment(current, chain));
-        const day = chain.unixTimestamp / 86_400n;
-        if (deps.memory.firstAlert(`guess_pass:${current.address}:daily:${day}`))
-          deps.alerter?.alert("guess_pass", `${current.address}:daily:${day}`, { ...detail, stage: "daily_bound", runbook: "guess-pass" });
+      const counts = limited && part.some((s) => s.kind === "tally" || s.kind === "guessRecount");
+      // The day's call budget (call-budget.ts) holds a pass's work that can wait, never the last count that `pot_finalize` rides (D27).
+      if (passes && part.some((s) => s.kind === "tally" || s.kind === "guessRecount") && heldByCalls(deps.memory, current, chain)) {
+        sayCallsSpent(deps, deps.memory, run.nowMs);
         break;
       }
-      if (limited) noteSends(deps.memory, current.address, chain.unixTimestamp, 1);
+      if (counts && sendsSpent(deps.memory, current, chain)) {
+        sayDailyBound(deps, current, chain, landing.batchMax);
+        break;
+      }
       const out = await land(run, current, part);
-      results.push(...out.results);
+      if (counts) noteSends(deps.memory, current.address, chain.unixTimestamp, transactionsOf(out.results));
+      results.push(...out.results.filter((x) => !(isRide(x.key) && x.outcome !== "landed"))); // a ride that was refused is no step
       for (const key of out.held) {
         if (!held.has(key)) newHeld++;
         held.add(key);
@@ -166,8 +179,10 @@ export async function potPass(run: PotRun, first: PotAt): Promise<PotPass> {
     pass.attempted += sent.length;
     const done = new Set(results.filter((r) => r.outcome === "landed").map((r) => r.key));
     // A recount that lands starts the next pass: said now, because a pot that confirms and closes inside one run is never in a later view.
-    if (eligible.some((s) => s.kind === "guessRecount" && done.has(potStepKey(s))))
+    if (eligible.some((s) => s.kind === "guessRecount" && done.has(potStepKey(s)))) {
       sayExtraPass(deps, current, current.pot.guess.pass + 1, chain.unixTimestamp);
+      noteCarried(deps.memory, current, current.pot.guess.pass + 1); // our claim started that pass: if it fails, the claim is read again
+    }
     if (cached !== null) {
       cached = afterLanded(cached, eligible.filter((s) => done.has(potStepKey(s))), current.pot.guess.pass);
     }

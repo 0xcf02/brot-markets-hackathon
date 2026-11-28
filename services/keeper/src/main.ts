@@ -18,8 +18,9 @@
  *          (2026-11-20) it also holds back a price campaign's stable proof refusal (refusal-hold.ts). Since round 3
  *          (2026-11-23) it logs its RPC calls by method once a minute (`rpc-minute`, the SDK's rpc-calls.ts), and with
  *          KEEPER_PACE=on a quiet cycle waits for the pusher's signal (pace.ts); the Clock duties' slot time is
- *          measured by slot-pace.ts (this branch's `pace.ts` before the merge of `main`).
- * Version: 0.8.1 (merge of `main`: 0.7.2, round 3: the call count and the pace; 0.7.1, round 2: the refusal hold; 0.7.0,
+ *          measured by slot-pace.ts (this branch's `pace.ts` before the merge of `main`). Since Sprint 53's fix round (decision D27) the same counter
+ *          is the keeper's day in calls (call-budget.ts, KEEPER_DAILY_CALLS): the `rpc-minute` line also says `day`, the calls counted so far.
+ * Version: 0.8.2 (Sprint 53's fix round: the day's call budget; 0.8.1, merge of `main`: 0.7.2, round 3: the call count and the pace; 0.7.1, round 2: the refusal hold; 0.7.0,
  *          RPC audit: the directory, the voucher book, the hourly Pyth watch; on this branch 0.8.0, Sprint 47: the Cake
  *          duties; 0.7.0, Sprint 46: unknown events, the Clock's duties; 0.6.0, Sprint 37: USDC; 0.5.1, Sprint 33: the
  *          schedule in the watch; 0.5.0, Sprint 31: keeper v5; 0.4.1, Sprint 16: `settle_invariant`)
@@ -44,10 +45,12 @@ import { unknownDetail, unknownKey, type UnknownEvent } from "./unknown-events";
 import { scheduledFrom } from "./house-expected";
 import { loadConfig } from "./config";
 import { loadOpsConfig } from "./config-ops";
-import { runCycle, errorText, type CycleContext } from "./cycle";
+import type { CycleContext } from "./cycle";
 import { createDirectory } from "./directory";
 import { startHealth, type KeeperState } from "./health";
 import { log } from "./log";
+import { mainLoop } from "./main-loop";
+import { logStart } from "./main-start";
 import { createPythWatch, hourly } from "./pyth-watch";
 import { RefusalHold } from "./refusal-hold";
 import { handleRestart } from "./restart";
@@ -56,23 +59,30 @@ import { loadKeeperSigner } from "./signer";
 import { loadRestartSecret } from "./secret";
 import { startStandby } from "./standby-loop";
 import { checkCluster } from "./cluster-check";
-import { createPokeWait, waitMs } from "./pace";
+import { createPokeWait } from "./pace";
 import { wakeFor } from "./wake-slot";
 import { newPoolMemory } from "./pool-window";
 import { runHouse } from "./house-main";
-import { requireIndexer, seedFromIndexer } from "./usdc-escrows";
+import { requireIndexer } from "./usdc-escrows";
 import { createUsdcState } from "./usdc-state";
 import { SDK_V5_BUILDERS, stepsOff } from "./v5-builders";
 import { newVoucherBook } from "./voucher-book";
+import { createCallBudget, dailyCallsFromEnv, IDLE_CALLS_PACE_OFF, IDLE_CALLS_PACE_ON } from "./call-budget";
 
 const config = loadConfig();
 const ops = loadOpsConfig();
 const payer = await loadKeeperSigner(config.keypairPath);
 // Round 3: the calls by method, one line a minute (the house opener's included); RPC B's, another provider's, apart.
-const [calls, callsB] = [createRpcCalls(), createRpcCalls()];
+// Sprint 53's fix round (D27): the keeper's day in calls (call-budget.ts) is counted at the same transport, so nothing it sends is missed.
+const budget = createCallBudget({
+  inner: createRpcCalls(),
+  limit: dailyCallsFromEnv(),
+  idle: process.env.KEEPER_PACE === "on" ? IDLE_CALLS_PACE_ON : IDLE_CALLS_PACE_OFF,
+});
+const [calls, callsB] = [budget, createRpcCalls()];
 setInterval(() => {
   const [counts, countsB] = [calls.take(), callsB.take()];
-  if (counts || countsB) log("rpc-minute", { counts: counts ?? {}, ...(countsB ? { rpcB: countsB } : {}) });
+  if (counts || countsB) log("rpc-minute", { counts: counts ?? {}, day: budget.used(), ...(countsB ? { rpcB: countsB } : {}) });
 }, 60_000).unref();
 const alerter = createAlerter();
 // Sprint 46: every answer the keeper reads events from is watched for events its build does not know; the keeper goes on.
@@ -108,7 +118,7 @@ const cakeOff = process.env.KEEPER_CAKE === "off";
 // Sprint 50: the pots' duties share the settlement's USDC memory, so the escrows a pot's payouts move into are released.
 const usdc = createUsdcState();
 const cake = cakeSetup({
-  ...{ rpc, payer, alerter, log, landingFor: landingNow, off: cakeOff, cluster: config.cluster },
+  ...{ rpc, payer, alerter, log, landingFor: landingNow, off: cakeOff, cluster: config.cluster, calls: budget },
   ...{ settle: ops.settle, usdc, active: () => active() }, // `active` is defined with the standby below
 });
 const cycle: CycleContext = {
@@ -148,23 +158,7 @@ const pokes = createPokeWait();
 const wake = wakeFor(config.pace, (slot) => pokes.poke(slot), () => state.last?.pace.slot ?? null);
 // Sprint 46's fix round: /healthz also names the armed Clock duties (red team L4).
 startHealth(config.healthHost, config.healthPort, () => ({ ...state, duties: cycle.clock?.status() ?? null }), restart, wake);
-log("start", {
-  cluster: config.cluster,
-  mode: config.mode,
-  rpcOrigin: new URL(config.rpcUrl).origin,
-  keeper: payer.address,
-  cycleMs: config.cycleMs,
-  dryRun: config.dryRun,
-  settle: ops.settle,
-  batchMax: ops.batchMax,
-  priorityFee: { floor: ops.fees.floor.toString(), ceiling: ops.fees.ceiling.toString() },
-  health: `${config.healthHost}:${config.healthPort}`,
-  restartEndpoint: restart !== undefined,
-  secondRead: rpcB !== null,
-  secondReadOrigin: config.rpcUrlB ? new URL(config.rpcUrlB).origin : null,
-  hermesOrigin: cake.hermesOrigin,
-  cakePrices: cake.prices,
-});
+logStart({ config, ops, payer, restart: restart !== undefined, rpcB: rpcB !== null, cake });
 
 const standby =
   config.mode === "standby" && secret
@@ -200,28 +194,4 @@ const stop = () => {
 process.on("SIGTERM", stop);
 process.on("SIGINT", stop);
 
-for (;;) {
-  const started = Date.now();
-  const slot = pokes.takeSlot();
-  cycle.minContextSlot = slot === null ? null : BigInt(slot);
-  // Sprint 37: the indexer's owed USDC escrows, at start and every 10 cycles, hints the release reads again on chain.
-  if (config.indexerUrl && state.cycles % 10 === 0) await seedFromIndexer(cycle.settle.usdc!, config.indexerUrl);
-  try {
-    state.last = await runCycle(cycle, config.dryRun || !allowed());
-    state.lastError = null;
-    state.cycles++;
-    const { counts, settle, skipped, durationMs } = state.last;
-    const pace = config.pace ? (state.last.pace.hot ?? "quiet") : undefined;
-    log("cycle", { openCampaigns: state.last.openCampaigns, counts, skipped, settle, ms: durationMs, pace });
-    if (BigInt(state.last.keeperLamports) < config.solFloorLamports) {
-      alerter.alert("keeper_sol_low", "keeper", { lamports: Number(state.last.keeperLamports) });
-    }
-  } catch (error) {
-    state.lastError = errorText(error);
-    log("cycle-error", { detail: state.lastError });
-  }
-  const floor = Math.max(0, config.cycleMs - (Date.now() - started));
-  const paced = config.pace && state.last && state.lastError === null && allowed();
-  const target = paced ? waitMs(state.last!.pace, config.cycleMs, config.pace!.idleMs) : config.cycleMs;
-  await pokes.wait(floor, Math.max(floor, target - (Date.now() - started)));
-}
+await mainLoop({ config, state, cycle, pokes, alerter, allowed });
