@@ -75,6 +75,7 @@ export * from "./potEntrySettled";
 export * from "./potFeeCollected";
 export * from "./potFinalized";
 export * from "./potGuess";
+export * from "./potGuessB";
 export * from "./potJoined";
 export * from "./potOpened";
 export * from "./potPrizeAdded";

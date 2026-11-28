@@ -43,6 +43,12 @@ export type PotTallied = {
   turboWithin: bigint;
   weightedWithin: bigint;
   weightedTurboWithin: bigint;
+  countWithin: number;
+  countInside: number;
+  countTotal: number;
+  radiusB: bigint;
+  countWithinB: number;
+  countInsideB: number;
 };
 
 export type PotTalliedArgs = {
@@ -62,6 +68,12 @@ export type PotTalliedArgs = {
   turboWithin: number | bigint;
   weightedWithin: number | bigint;
   weightedTurboWithin: number | bigint;
+  countWithin: number;
+  countInside: number;
+  countTotal: number;
+  radiusB: number | bigint;
+  countWithinB: number;
+  countInsideB: number;
 };
 
 export function getPotTalliedEncoder(): FixedSizeEncoder<PotTalliedArgs> {
@@ -82,6 +94,12 @@ export function getPotTalliedEncoder(): FixedSizeEncoder<PotTalliedArgs> {
     ["turboWithin", getU64Encoder()],
     ["weightedWithin", getU64Encoder()],
     ["weightedTurboWithin", getU64Encoder()],
+    ["countWithin", getU32Encoder()],
+    ["countInside", getU32Encoder()],
+    ["countTotal", getU32Encoder()],
+    ["radiusB", getI128Encoder()],
+    ["countWithinB", getU32Encoder()],
+    ["countInsideB", getU32Encoder()],
   ]);
 }
 
@@ -103,6 +121,12 @@ export function getPotTalliedDecoder(): FixedSizeDecoder<PotTallied> {
     ["turboWithin", getU64Decoder()],
     ["weightedWithin", getU64Decoder()],
     ["weightedTurboWithin", getU64Decoder()],
+    ["countWithin", getU32Decoder()],
+    ["countInside", getU32Decoder()],
+    ["countTotal", getU32Decoder()],
+    ["radiusB", getI128Decoder()],
+    ["countWithinB", getU32Decoder()],
+    ["countInsideB", getU32Decoder()],
   ]);
 }
 

@@ -77,7 +77,7 @@ describe("the typed guess's trust", () => {
     const who = await generateKeyPairSigner();
     const other = await generateKeyPairSigner();
     const at = await potSlots(who.address, 0);
-    const ix = await T.buildPotGuessRecount({ pot: at.pot });
+    const ix = await T.buildPotGuessRecount({ pot: at.pot, radius: 0n });
     const read = (o: object) => ({ pots: new Map([[at.pot, o as never]]) }) as Ctx;
     const good = { answerCount: 0, guessState: R.QUESTION_CONSTANTS.GUESS_STATE_FAILED, status: R.Status.InReview };
     expect(one(ix).trusted).toBe(false);

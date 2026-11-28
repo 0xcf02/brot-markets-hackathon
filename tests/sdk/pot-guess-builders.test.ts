@@ -23,11 +23,11 @@ const one = (ix: Awaited<ReturnType<typeof T.buildPotFinalize>>, ctx: NonNullabl
   T.summarizeInstructions([ix], { context: { cluster: "devnet", ...ctx } }).items[0]!;
 
 describe("the typed guess's builders", () => {
-  test("pot_guess_recount: its accounts and data are the kit's; the builder takes the pot alone", async () => {
+  test("pot_guess_recount: its accounts and data are the kit's; the builder takes the pot and the claim (required)", async () => {
     const who = await generateKeyPairSigner();
     const at = await potSlots(who.address);
-    const sdk = await T.buildPotGuessRecount({ pot: at.pot });
-    expect(shape(sdk)).toEqual(shape(await stubIx(stub("PotGuessRecount"), who, {}, at)));
+    const sdk = await T.buildPotGuessRecount({ pot: at.pot, radius: 0n });
+    expect(shape(sdk)).toEqual(shape(await stubIx(stub("PotGuessRecount"), who, { radius: 0n }, at)));
     expect(R.NOT_BUILT).not.toContain("PotGuessRecount");
   });
 

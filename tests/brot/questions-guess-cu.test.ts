@@ -3,7 +3,8 @@
  *          of the instruction (the greatest moves with random addresses by 1,500 CU a bump try): a guess's `pot_join` against
  *          today's join + 15%, a `pot_tally` page that counts the last entry and takes the verdict against its OWN line,
  *          129% of today's tally (3,907 CU; the shared page uses 3,599 of the 120% line's 3,634 and counting plus the
- *          verdict is 207 CU more) [FD 2026-11-27], `pot_finalize` of a guess against today's + 20%, `cake_resolve` of a guess and `pot_guess_recount` against the
+ *          verdict is 207 CU more) [FD 2026-11-27]: measured on ALL FOUR ways such a page can end (`COUNTING_BRANCHES`, red team
+ *          M2 of Sprint 53, decision D13) and held to the WORST, since a hostile claim chooses the dearest, `pot_finalize` of a guess against today's + 20%, `cake_resolve` of a guess and `pot_guess_recount` against the
  *          ten-subject line (120,000; the recount has none of its own). Printed so the report can quote them. Needs the SBF
  *          build. The worlds are ./questions-guess-cu.ts's.
  * Version: 0.1.0
@@ -11,7 +12,8 @@
  */
 import { describe, expect, test } from "bun:test";
 
-import { GUESS_CU } from "./questions-guess-cu";
+import { COUNTING_BRANCHES, COUNTING_PAGE, countingPage, GUESS_CU } from "./questions-guess-cu";
+import { readPot, readPotEntry } from "./questions-pot-kit";
 import { send } from "./setup";
 import { BASELINES } from "./slot-matrix-fixtures";
 
@@ -32,12 +34,10 @@ async function least(make: Make) {
 // The counting page's own line [FD 2026-11-27, Ronaldo: "Vai de opcao 1: cria a linha propria de ~3.900 CU para o palpite
 // no teste de orcamento do pot_tally"]: the non-guess page already uses 3,599 of the 120% line (3,634) and counting an entry
 // plus taking the verdict is 207 CU more, so no saving in the guess's own logic reaches 120%.
-const COUNTING_PAGE = "guess pot_tally (a page that counts the last entry and takes the verdict)";
 const COUNTING_PAGE_OWN_PERCENT = 129;
 
 const AGAINST = [
   ["guess pot_join", "UserJoinCampaign", 115],
-  [COUNTING_PAGE, "TallyLateJoins", COUNTING_PAGE_OWN_PERCENT],
   ["guess pot_finalize", "FinalizeCampaign", 120],
 ] as const;
 
@@ -49,11 +49,40 @@ describe("guess budgets", () => {
         `${label}: ${mine} CU (least of ${RUNS}), today's ${theirs} CU, line ${Math.floor((theirs * percent) / 100)} CU`,
       );
       expect(mine * 100 <= theirs * percent).toBe(true);
-      // The own line exists only because the page is above the ordinary 120%: when a saving brings it to 120% or less,
-      // this fails so that the special line is removed (the row goes back to 120).
-      if (label === COUNTING_PAGE) expect(mine * 100 > theirs * 120).toBe(true);
     }, 300_000);
   }
+
+  // The counting page: each of the four ways its last page can end, the least and the greatest of RUNS runs, and the WORST
+  // against the page's own line. The line exists only because the page is above the ordinary 120%: when the worst branch comes
+  // to 120% or less, the last expectation fails so that the special line is removed (the row goes back to 120).
+  test(`${COUNTING_PAGE}: the worst of its four branches is at most ${COUNTING_PAGE_OWN_PERCENT}% of today's TallyLateJoins`, async () => {
+    const theirs = await least(BASELINES.TallyLateJoins!);
+    const worst: number[] = [];
+    for (const branch of COUNTING_BRANCHES) {
+      const units: number[] = [];
+      for (let i = 0; i < RUNS; i++) {
+        const { w, at, entry, ix } = await countingPage(branch);
+        const sent = await send(w, [ix]);
+        if (!sent.ok) throw new Error(`refused: ${sent.error}`);
+        units.push(Number(sent.computeUnits));
+        // The page measured is the branch it names: where the pass ended, which radii it carried, how the entry was marked.
+        const pot = readPot(w, at.pot);
+        expect([
+          Number(pot.guess_state),
+          Number(pot.guess_flags) & 6,
+          Number(readPotEntry(w, entry).flags) & 12,
+        ]).toEqual([branch.after.state, branch.after.flags, branch.after.entry]);
+      }
+      worst.push(Math.min(...units));
+      console.log(
+        `${COUNTING_PAGE} ${branch.name}: ${Math.min(...units)} CU least, ${Math.max(...units)} CU greatest of ${RUNS}`,
+      );
+    }
+    const line = Math.floor((theirs * COUNTING_PAGE_OWN_PERCENT) / 100);
+    console.log(`${COUNTING_PAGE}: worst branch ${Math.max(...worst)} CU, today's ${theirs} CU, line ${line} CU`);
+    expect(Math.max(...worst) * 100 <= theirs * COUNTING_PAGE_OWN_PERCENT).toBe(true);
+    expect(Math.max(...worst) * 100 > theirs * 120).toBe(true);
+  }, 600_000);
 
   for (const label of ["guess cake_resolve", "guess pot_guess_recount"]) {
     test(`${label} is under 120,000 CU`, async () => {
