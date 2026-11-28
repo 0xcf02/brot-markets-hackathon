@@ -11,7 +11,7 @@
 import { describe, expect, test } from "bun:test";
 import { emptyGuessSums, radiusVerdict } from "@brot/sdk/read";
 
-import { confirmedRadius } from "../src/guess-confirmed";
+import { confirmedOf, confirmedRadius } from "../src/guess-confirmed";
 
 const last = (o: Partial<Parameters<typeof confirmedRadius>[0]> = {}) => ({ radius: 40n, radiusB: 25n, countTotal: 4, countWithinB: 0, countInsideB: 0, ...o });
 
@@ -56,5 +56,33 @@ describe("the confirmed radius of a pass's pair", () => {
       }
     }
     expect([claimWon > 500, secondWon > 100, none > 500]).toEqual([true, true, true]); // the walk visited all three
+  });
+});
+
+describe("the confirmed radius of a pot, from its counting tallies (the fix round: the last by seq, its pass whole)", () => {
+  // a pot of 3 entries: pass 1 (claim 40, none confirms), pass 2 (claim 40; the second radius 25 confirms on the last page, whose A counts are B's)
+  const page = (seq: bigint, pass: number, o: Record<string, unknown> = {}) => ({ seq, pass, radius: 40n, entriesTallied: 1, radiusB: 25n, countTotal: 4, countWithinB: 0, countInsideB: 0, ...o });
+  const early = (p: number, base: bigint) => [page(base, p), page(base + 1n, p), page(base + 2n, p)];
+  const confirming = [page(13n, 2, { countWithinB: 2 }), page(14n, 2, { countWithinB: 2 }), page(15n, 2, { countWithinB: 2 })];
+
+  test("the last tally by `seq`, whatever order the store gives them in; a duplicate event changes nothing", () => {
+    const all = [...early(1, 10n), ...confirming];
+    expect(confirmedOf(all, 3)).toBe(25n);
+    expect(confirmedOf([...all].reverse(), 3)).toBe(25n);
+    expect(confirmedOf([...all, confirming[2]!], 3)).toBe(25n);
+  });
+
+  test("a mid-pass tally says nothing: read from an earlier page of the same pass a confirming second radius reads as the failed claim", () => {
+    const [first, , last] = confirming;
+    expect(confirmedRadius({ ...first!, countWithinB: 0 })).toBe(40n); // an earlier page's partial counts: the claim (red team L5: 40 for 25)
+    expect(confirmedOf([first!, ...early(1, 10n)], 3)).toBeNull(); // and the pass is not whole without its last page
+    expect(confirmedOf([...early(1, 10n), ...confirming], 3)).toBe(confirmedRadius(last!));
+  });
+
+  test("a pass that is not whole (an event skipped, parked or not yet seen) is no confirmed radius; no counting pass is none", () => {
+    expect(confirmedOf([...early(1, 10n), confirming[0]!, confirming[2]!], 3)).toBeNull(); // two of three pages
+    expect(confirmedOf([], 3)).toBeNull();
+    expect(confirmedOf([page(1n, 0)], 3)).toBeNull(); // pass 0 is a refund's rent tally
+    expect(confirmedOf(early(1, 10n), 3)).toBe(40n); // a whole pass whose second radius is not confirmed: the claim (the program's other branch)
   });
 });

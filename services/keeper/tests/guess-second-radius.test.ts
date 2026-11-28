@@ -73,9 +73,16 @@ describe("the pass's second radius confirms", () => {
     const { view } = await served(k, w, at.pot, "closed");
     // The event of the last count names the claim (40): the route does not serve it as the confirmed radius.
     expect(view).toMatchObject({ state: "confirmed", pass_count: 1, claimed_radius: String(40n * E8), confirmed_radius: String(25n * E8), winners: 3 });
-    expect(view.passes).toEqual([{ pass: 1, radius: String(40n * E8) }]);
-    // The ranking point (M4): the three inside the confirmed radius, the dust included; the far two score nothing.
+    // The confirming pass lists the claim it tried first AND the radius it confirmed (D24: the event's `radius` stays the claim).
+    expect(view.passes).toEqual([{ pass: 1, radius: String(40n * E8), confirmed_radius: String(25n * E8) }]);
+    // The page the old reader served as the result (the delta red team's L3: 50.5 and 13 winners where the program pays 3): on the confirming page the event's
+    // `radius` is the failed claim and the counts beside it are the CONFIRMED radius's (B's, copied): the route and the ranking point judge them as B's.
     const store = await indexedOn(k);
+    const last = chainEvents(store).flatMap((e) => (e.name === "PotTallied" && e.data.pot === at.pot ? [e.data] : [])).at(-1)!;
+    expect([last.pass, last.radius, last.radiusB]).toEqual([1, 40n * E8, 25n * E8]);
+    expect([last.countWithin, last.countInside]).toEqual([last.countWithinB, last.countInsideB]); // A's counts are B's: read as A's they would confirm the claim
+    expect([last.countWithin, last.countInside, last.countTotal]).toEqual([2, 0, 4]);
+    // The ranking point (M4): the three inside the confirmed radius, the dust included; the far two score nothing.
     const rows = potPointsRows(chainEvents(store), potContext(store));
     const points = l.people.map((p) => rows.find((r) => r.wallet === p.address)?.points ?? 0);
     expect(points).toEqual([1, 1, 0, 0, 1]);

@@ -132,7 +132,7 @@ describe("the keeper drives a typed guess", () => {
     expect(closed.view.pass_count).toBe(2);
     expect(closed.view).toMatchObject({ state: "confirmed", confirmed_radius: String(5n * E8), winners: 2 });
     expect(closed.view.passes[0]).toEqual({ pass: 1, radius: String(40n * E8) });
-    expect(closed.view.passes[1]).toEqual({ pass: 2, radius: String(5n * E8) }); // the claim of the recount: the right radius
+    expect(closed.view.passes[1]).toEqual({ pass: 2, radius: String(5n * E8), confirmed_radius: String(5n * E8) }); // the claim of the recount: the right radius, and the pass names what it confirmed
     expect(l.k.alerts.filter((a) => a.startsWith("pot_step_spent"))).toEqual([]);
     // A recount that finishes inside one run is still heard of (coordinator M1): one `extra_pass` a pot a day, whatever the passes.
     expect(l.k.alerts.filter((a) => a.startsWith("guess_pass"))).toHaveLength(1);
