@@ -50,16 +50,28 @@ export function stateKeyOf(v: Pick<PotPublicView, "state" | "settled" | "settleM
   return v.settleMode === PotSettleMode.Split ? "Paid" : "Settled";
 }
 
+/** Whether every early guess lay within the confirmed radius: the guess pass's stake within is the whole early pool (no money outside). */
+export const guessAllWithin = (pot: Partial<Pick<Pot, "books" | "guess">>): boolean =>
+  pot.books !== undefined &&
+  pot.guess !== undefined &&
+  pot.guess.stakeWithin === (pot.books.pool[0] ?? 0n) - (pot.books.late[0] ?? 0n);
+
 /** The state's line: a void by its reason, a one-sided or nobody-right pot by what it paid back. */
-export function stateLineOf(v: PotPublicView, pot: Pick<Pot, "oneSidedFeeBps">, guess = false): string {
+export function stateLineOf(
+  v: PotPublicView,
+  pot: Pick<Pot, "oneSidedFeeBps"> & Partial<Pick<Pot, "books" | "guess">>,
+  guess = false,
+): string {
   if (v.state === "Void") return POT_COPY.voided(v.voidReason);
   // A contested result is not final: it says so (a race decided early may still be voided by the contest).
   if (v.state === "InReview" && v.contested) return POT_COPY.contested;
   // A race decided early, its review running and nobody having contested it (the SDK's `earlyLineShown`, Sprint 51).
   if (v.decidedEarly) return POT_COPY.decidedEarly;
   const key = stateKeyOf(v);
-  // A guess has no answers: its one-sided pot says it in its own words, never "one answer" (Sprint 53, red team M1).
-  if (guess && v.settleMode === PotSettleMode.OneSided && key === "Settled") return GUESS.oneSided;
+  // A guess has no answers: its one-sided pot says it in its own words, never "one answer", and says "among the closest" only when nothing
+  // lay outside the radius (Sprint 53, red team M1, fix round D19); never before the payments are done.
+  if (guess && v.settleMode === PotSettleMode.OneSided && key === "Settled")
+    return guessAllWithin(pot) ? GUESS.oneSided : GUESS.nobodyPaid;
   if (key === "Settled" && v.settleMode === PotSettleMode.OneSided)
     return POT_COPY.oneSided(formatBps(pot.oneSidedFeeBps).replace(".00%", "%"));
   if (key === "Settled" && v.settleMode === PotSettleMode.NobodyRight) return POT_COPY.nobodyRight;

@@ -4,7 +4,7 @@
  *          never a floor), the standing, the wallet's own guess, the picture of where the guesses lie (when the read API serves them),
  *          the measured value, the radius and the winners in plain words, and the 30-day backstop. The words are ./guess-copy.ts's, every
  *          one [PROP]; drawn only for a pot whose format is on (./gate.ts). The model (./guess-model.ts) decides every line.
- * Version: 0.2.0 (Sprint 53: a one-sided pot's own line; 0.1.0)
+ * Version: 0.3.0 (Sprint 53 fix round: no pays line or count for an unpaid pot, the count only after a split; 0.2.0 a one-sided pot's own line; 0.1.0)
  * Sprint:  52 (lane qw); 53
  */
 import { GUESS } from "./guess-copy";
@@ -26,7 +26,7 @@ export function GuessSection({ page, read }: { page: GuessPage; read: GuessRead 
       <p className="text-sm" data-testid="guess-public">
         {said(page.publicNote)}
       </p>
-      {page.oneSided ? null : <p className="text-sm text-muted">{said(page.paysLine)}</p>}
+      {page.unpaid ? null : <p className="text-sm text-muted">{said(page.paysLine)}</p>}
       <p className="text-sm text-muted">{page.standing}</p>
       {page.mine ? (
         <p className="text-sm" data-testid="guess-mine">
@@ -50,7 +50,7 @@ export function GuessSection({ page, read }: { page: GuessPage; read: GuessRead 
           {page.oneSided}
         </p>
       ) : null}
-      {read?.winners !== null && read?.winners !== undefined && view?.confirmed && !page.oneSided ? (
+      {read?.winners !== null && read?.winners !== undefined && view?.confirmed && page.shared ? (
         <p className="text-sm">{GUESS.winners(read.winners)}</p>
       ) : null}
       {page.backstopLine ? <p className="text-sm text-muted">{page.backstopLine}</p> : null}

@@ -117,8 +117,9 @@ const guessLineOf = (state: PotStateWord, won: boolean, mode: string | null | un
     ? null
     : // A one-sided settlement paid no winner: its own line once settled, none while the payments run (Sprint 53, red team M1).
       mode === "OneSided"
-      ? state === "Settled"
-        ? GUESS.oneSided
+      ? // The list route names no snapshot, so it cannot know what lay outside: the line that is true either way (fix round, D19).
+        state === "Settled"
+        ? GUESS.nobodyPaid
         : null
       : won && (state === "Paid" || state === "Settled")
         ? GUESS.card.paid

@@ -1,12 +1,14 @@
 /**
- * Purpose: a typed guess pot that settled ONE-SIDED (every early entry lay within the confirmed radius, so no loser paid anyone) is not told
- *          as won, on the three surfaces that told it (Sprint 53, the Sprint 52 delta red team M1): the closed page, the list card and the
- *          live page. Each shows one line of its own ("Every guess was among the closest, so each entry came back, less the fee.") and no
- *          "The closest guesses won", no "share the pot" and no winners' count; the state line of a guess never says "one answer". A split
- *          settlement is told as before. The bodies are lane qs's route shapes (the guess view's final shape).
+ * Purpose: a typed guess pot that settled ONE-SIDED (no loser paid anyone) is not told as won, on the three surfaces that told it (Sprint 53, the
+ *          Sprint 52 delta red team M1; the fix round, decision D19): the closed page, the list card and the live page. The program settles
+ *          one-sided in two cases: nothing lay outside the radius ("Every guess was among the closest, so each entry came back, less any
+ *          fee.") and guesses lay outside but their money was too small to pay anyone ("Nobody was paid as a winner: each entry came back,
+ *          less any fee."). Each line shows only once the pot is paid; the list card and My entries' row cannot know what lay outside, so they
+ *          say the second, which is true either way. Before the snapshot a pot that would settle one-sided never says "share the pot", and
+ *          the picture shows no band over a pot that paid no winner. A split is told as before. The bodies are lane qs's route shapes.
  *          Filter: `bun test tests/ -t "a one-sided typed guess"`.
- * Version: 0.1.0
- * Sprint:  53 (lane qw)
+ * Version: 0.2.0
+ * Sprint:  53 (lane qw; the fix round)
  */
 import { describe, expect, test } from "bun:test";
 
@@ -22,7 +24,8 @@ import { at, cakeOf, OPENS, potOf, UNIT } from "./pot-fixtures";
 import { row, SOL, summary } from "./pot-list-fixtures";
 
 const NOW = 1_801_000_000n;
-const ONE_SIDED = "Every guess was among the closest, so each entry came back, less the fee.";
+const ALL_WITHIN = "Every guess was among the closest, so each entry came back, less any fee.";
+const NOBODY_PAID = "Nobody was paid as a winner: each entry came back, less any fee.";
 const names = {
   format: "Guess",
   answer_count: 0,
@@ -79,28 +82,39 @@ const SNAPSHOT = {
 const SHARES = /share the pot|won|winning/i;
 
 describe("a one-sided typed guess", () => {
-  test("the closed page says its own line and no winners; a split is told as before", () => {
+  test("the closed page says its own line by what lay outside, and no winners; a split is told as before", () => {
     const page = closedPotModel(PotAnswerSchema.parse(closed("OneSided")), NOW);
     expect(page.state).toBe("Settled");
-    expect(page.stateLine).toBe(ONE_SIDED);
+    // No snapshot in the body: what lay outside is unknown, so the line that is true either way.
+    expect(page.stateLine).toBe(NOBODY_PAID);
     expect(page.stateLine).not.toMatch(/one answer/);
     expect(page.guess?.measuredLine).toBe("The value: US$142.1");
     expect([page.guess?.radiusLine, page.guess?.winnersLine]).toEqual([null, null]);
     expect(JSON.stringify(page.guess)).not.toMatch(SHARES);
+    // Nothing outside the radius (early_wrong 0): every guess was among the closest.
+    const all = closedPotModel(PotAnswerSchema.parse({ ...closed("OneSided"), snapshot: SNAPSHOT }), NOW);
+    expect(all.stateLine).toBe(ALL_WITHIN);
+    // Guesses outside (the red team's: 0.04 SOL outside the radius, two of three guesses): nobody was paid, and "closest" is not claimed.
+    const some = closedPotModel(
+      PotAnswerSchema.parse({ ...closed("OneSided"), snapshot: { ...SNAPSHOT, early_wrong: "40000000" } }),
+      NOW,
+    );
+    expect(some.stateLine).toBe(NOBODY_PAID);
+    expect([some.guess?.radiusLine, some.guess?.winnersLine]).toEqual([null, null]);
     // The snapshot's own mode outranks the summary's, as for every pot.
     const snap = closedPotModel(PotAnswerSchema.parse({ ...closed("Split"), snapshot: SNAPSHOT }), NOW);
     expect([snap.guess?.radiusLine, snap.guess?.winnersLine]).toEqual([null, null]);
     const split = closedPotModel(PotAnswerSchema.parse(closed("Split")), NOW);
     expect(split.guess?.winnersLine).toBe("The closest guesses won: 3.");
     expect(split.guess?.radiusLine?.[0]).toBe("The closest guesses share the pot.");
-    expect(split.stateLine).not.toBe(ONE_SIDED);
+    expect([ALL_WITHIN, NOBODY_PAID]).not.toContain(split.stateLine);
   });
 
-  test("the list card and My entries' row say it too; while the payments run they say nothing of winners", () => {
+  test("the list card and My entries' row say the line that is true either way; while the payments run they say nothing of winners", () => {
     const settled = PotSummarySchema.parse(closed("OneSided"));
-    expect(cardOf(settled, NOW).guessLine).toBe(ONE_SIDED);
+    expect(cardOf(settled, NOW).guessLine).toBe(NOBODY_PAID);
     expect(cardOf(PotSummarySchema.parse(closed("Split")), NOW).guessLine).toBe("The closest guesses won.");
-    // Paying: a one-sided settlement that is not yet paid out names no winner either.
+    // Paying: a one-sided settlement that is not yet paid out names no winner either, and says nothing was paid.
     const paying = PotSummarySchema.parse(closed("OneSided", { phase: "settling", settled: null }));
     const payingCard = cardOf(paying, NOW);
     expect([payingCard.state, payingCard.guessLine]).toEqual(["Paying", null]);
@@ -114,8 +128,7 @@ describe("a one-sided typed guess", () => {
       }) as never,
       NOW,
     );
-    expect(mine.guessLine).toBe(ONE_SIDED);
-    expect(JSON.stringify(settled)).toBeTruthy();
+    expect(mine.guessLine).toBe(NOBODY_PAID);
   });
 
   const cake = (): R.Cake => {
@@ -138,39 +151,89 @@ describe("a one-sided typed guess", () => {
     };
   };
   const RESULT = OPENS + 700_000n;
-  const pot = (mode: R.PotSettleMode): R.Pot => {
+  /** A confirmed guess pot with 5 SOL of early money, `within` of it inside the radius, in the stage the options name. */
+  const pot = (o: { mode: R.PotSettleMode | null; within?: bigint; status?: R.Status }): R.Pot => {
     const p = potOf({ money: [], fields: { answerCount: 0, entryCount: 3 } });
     return {
       ...p,
       answerCount: 0,
       entryCount: 3,
       books: { ...p.books, pool: [5n * UNIT, 0n, 0n, 0n, 0n, 0n, 0n, 0n] },
-      status: R.Status.Settled,
+      status: o.status ?? R.Status.Settled,
       resolvedAt: RESULT,
       reviewEndsAt: RESULT + 43_200n,
       finalAt: RESULT + 43_200n,
       guessState: 3,
-      settleMode: mode,
-      guess: { ...p.guess, pass: 1, entriesPassed: 3, radiusConfirmed: 15n * 100_000_000n },
+      ...(o.mode === null ? {} : { settleMode: o.mode }),
+      guess: {
+        ...p.guess,
+        pass: 1,
+        entriesPassed: 3,
+        stakeWithin: o.within ?? 5n * UNIT,
+        radiusConfirmed: 15n * 100_000_000n,
+      },
     } as R.Pot;
   };
+  const chain = at(RESULT + 100_000n);
+  const page = (o: Parameters<typeof pot>[0]) => guessPageModel({ pot: pot(o), cake: cake(), chain })!;
+  const ONE = R.PotSettleMode.OneSided;
 
-  test("the live page: its own line, no 'share the pot', no 'one answer' in the state line; a split keeps its radius line", () => {
-    const chain = at(RESULT + 100_000n);
-    const one = guessPageModel({ pot: pot(R.PotSettleMode.OneSided), cake: cake(), chain })!;
-    expect(one.oneSided).toBe(ONE_SIDED);
-    expect(one.radiusLine).toBeNull();
-    const model = potPageModel({ pot: pot(R.PotSettleMode.OneSided), cake: cake(), chain });
-    expect(model.stateLine).toBe(ONE_SIDED);
+  test("the live page, paid: nothing outside is 'among the closest', guesses outside are 'nobody was paid'; no share line, count or band", () => {
+    const all = page({ mode: ONE });
+    expect([all.oneSided, all.unpaid, all.shared, all.radius, all.radiusLine]).toEqual([
+      ALL_WITHIN,
+      true,
+      false,
+      null,
+      null,
+    ]);
+    const model = potPageModel({ pot: pot({ mode: ONE }), cake: cake(), chain });
+    expect(model.stateLine).toBe(ALL_WITHIN);
     expect(model.stateLine).not.toMatch(/one answer/);
-    const split = guessPageModel({ pot: pot(R.PotSettleMode.Split), cake: cake(), chain })!;
-    expect(split.oneSided).toBeNull();
+    // 0.04 SOL outside the radius (the red team's whale with small wallets): the same settlement, told without "closest".
+    const some = page({ mode: ONE, within: 5n * UNIT - 40_000_000n });
+    expect([some.oneSided, some.unpaid, some.radius, some.radiusLine]).toEqual([NOBODY_PAID, true, null, null]);
+    expect(potPageModel({ pot: pot({ mode: ONE, within: 1n }), cake: cake(), chain }).stateLine).toBe(NOBODY_PAID);
+    // A split keeps its radius line, count and band.
+    const split = page({ mode: R.PotSettleMode.Split, within: 4n * UNIT });
+    expect([split.oneSided, split.unpaid, split.shared]).toEqual([null, false, true]);
+    expect(split.radius).toBe(15n * 100_000_000n);
     expect(split.radiusLine?.[0]).toBe("The closest guesses share the pot.");
-    expect(potPageModel({ pot: pot(R.PotSettleMode.Split), cake: cake(), chain }).stateLine).not.toBe(ONE_SIDED);
-    expect(GUESS.oneSided).toBe(ONE_SIDED);
+    expect([ALL_WITHIN, NOBODY_PAID]).not.toContain(
+      potPageModel({ pot: pot({ mode: R.PotSettleMode.Split }), cake: cake(), chain }).stateLine,
+    );
   });
 
-  test("the words stay clear of the brand's barred ones", () => {
-    expect(ONE_SIDED).not.toMatch(/market|bet|devnet|long|short|odds|over\/under|dead heat|race|Brot/i);
+  test("the live page, while the payments run: neither line yet, and still no 'share the pot' (differential L1)", () => {
+    const paying = pot({ mode: ONE, status: R.Status.Settling });
+    const model = guessPageModel({ pot: paying, cake: cake(), chain })!;
+    expect([model.oneSided, model.unpaid, model.radiusLine]).toEqual([null, true, null]);
+    const line = potPageModel({ pot: paying, cake: cake(), chain }).stateLine;
+    expect(line).toBe("Payments are being made.");
+    expect([ALL_WITHIN, NOBODY_PAID]).not.toContain(line);
+  });
+
+  test("before the snapshot: a pot whose money outside is zero never says 'share the pot'; with money outside it says only that the closest are known (red team L2)", () => {
+    const inReview = { mode: null, status: R.Status.InReview } as const;
+    const none = page({ ...inReview });
+    expect([none.unpaid, none.shared, none.oneSided, none.radiusLine, none.radius]).toEqual([
+      true,
+      false,
+      null,
+      null,
+      null,
+    ]);
+    expect(none.measuredLine).toBe("The value: US$120");
+    const left = page({ ...inReview, within: 4n * UNIT });
+    expect([left.unpaid, left.shared, left.oneSided]).toEqual([false, false, null]);
+    expect(left.radiusLine?.[0]).toBe("The closest guesses are known.");
+    expect(JSON.stringify(left.radiusLine)).not.toMatch(/share the pot|win/i);
+    expect(left.radius).toBe(15n * 100_000_000n);
+  });
+
+  test("the words stay clear of the brand's barred ones, and say 'any fee' (the first baker pays none)", () => {
+    for (const line of [ALL_WITHIN, NOBODY_PAID, ...GUESS.known("US$1", "US$2", "US$3")])
+      expect(line).not.toMatch(/market|bet|devnet|long|short|odds|over\/under|dead heat|race|Brot/i);
+    expect([GUESS.oneSided, GUESS.nobodyPaid]).toEqual([ALL_WITHIN, NOBODY_PAID]);
   });
 });

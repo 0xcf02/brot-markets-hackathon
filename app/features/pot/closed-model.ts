@@ -15,7 +15,7 @@ import type { PotAnswer } from "@brot/sdk/schemas";
 import { POT_COPY } from "./copy";
 import { answerNames, stateOf, type PotStateWord } from "./list-model";
 import { GUESS } from "./guess-copy";
-import { closedGuess, guessQuestion, type ClosedGuess } from "./guess-question";
+import { closedGuess, guessQuestion, nothingOutside, type ClosedGuess } from "./guess-question";
 import { moneyText } from "./model-parts";
 import { factsOfRoute, newQuestionLine } from "./question-new";
 
@@ -128,7 +128,10 @@ export function closedPotModel(p: PotAnswer, now: bigint): ClosedPotModel {
       : POT_COPY.voided(reason)
     : state === "Settled" && mode === "OneSided"
       ? p.names?.format === "Guess"
-        ? GUESS.oneSided
+        ? // Nothing outside the radius: every guess was among the closest; otherwise nobody was paid as a winner (fix round, D19).
+          nothingOutside(p)
+          ? GUESS.oneSided
+          : GUESS.nobodyPaid
         : POT_COPY.oneSidedClosed
       : state === "Settled" && mode === "NobodyRight"
         ? POT_COPY.nobodyRight

@@ -26,6 +26,12 @@ export function guessQuestion(names: Names | undefined): string {
   return FORMAT_TEMPLATES.F7.en.replace("{subject}", subject).replace("{date}", formatUtc(BigInt(names.deadline_at)));
 }
 
+/** Whether no early guess lay outside the confirmed radius (the snapshot's `early_wrong` is zero); `false` when the route names none. */
+export const nothingOutside = (p: Pick<PotAnswer, "snapshot">): boolean => {
+  const wrong = p.snapshot?.early_wrong;
+  return typeof wrong === "string" && /^\d+$/.test(wrong) && BigInt(wrong) === 0n;
+};
+
 export type ClosedGuess = {
   measuredLine: string | null;
   /** The confirmed radius and the range it spans, or the line that says nobody guessed. */
