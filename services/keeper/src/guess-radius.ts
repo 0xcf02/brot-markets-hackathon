@@ -8,7 +8,7 @@
  *          pot's account and one `getProgramAccounts` of its entries, once, both at `confirmed` like the pot's own read (red team M1: the node's default is
  *          `finalized`, a minute or more behind), and the answer is compared with what the pot says it holds (`entry_count`): a truncated, lagging or empty
  *          answer, or an entry that does not decode, is a FAILED READ, never a claim and never cached.
- The claim is kept in memory under the pot's address AND its
+ *          The claim is kept in memory under the pot's address AND its
  *          opening (`opens_at`), pruned once the Cake is no longer open (`forgetClaims`, called by the Cake duties) and dropped when the
  *          resolution lands; nothing is read for a pot that is not a guess, one that is resolved, or an idle cluster. Failed reads have a
  *          counter of their own (`noteUnread`), not the resolution's (cake-resolve.ts). The bounds of the passes: `passBound` (guess-plan.ts) is the
@@ -29,6 +29,8 @@ import {
 } from "@brot/sdk/read";
 
 import { withRetry } from "./backoff";
+import { isPriceSource } from "./cake-rules";
+import { clearUnread, pruneUnread } from "./claim-unread";
 import { fetchMany } from "./chain";
 import { GUESS_FAILED, GUESS_RUNNING } from "./guess-plan";
 import { listPotEntries } from "./pot-chain";
@@ -37,18 +39,19 @@ import { listPotEntries } from "./pot-chain";
 export type GuessFacts = { measured: bigint; countMin: bigint; entries: { guess: bigint; amount: bigint }[] };
 
 /**
- * The pot's entries (each wallet's guess and total stake), from the chain at `confirmed`. Throws (a failed read) when, given `expected`, the number of
- * entries read is not the number the pot holds (an entry that does not decode is not listed, so it is a failed read too). The joins are NOT read: the
- * program closes a join once it is tallied, so a pot in its passes has none, and rule CN needs only the entry's own stake and guess.
+ * The pot's entries (each wallet's guess and total stake), from the chain at `confirmed`. Throws (a failed read) when the number of entries read is not the
+ * number the pot holds, `expected` (required since the fix round, differential L3: an entry that does not decode is not listed, so without it a claim
+ * would be computed from the entries that did). The joins are NOT read: the program closes a join once it is tallied, so a pot in its passes has
+ * none, and rule CN needs only the entry's own stake and guess.
  */
 export async function readGuessEntries(
   rpc: SolanaRpc,
   pot: Address,
-  expected?: { entryCount: number },
+  expected: { entryCount: number },
   minSlot?: bigint | null,
 ): Promise<GuessFacts["entries"]> {
   const found = await withRetry(() => listPotEntries(rpc, pot, "confirmed", minSlot ?? undefined)); // Sprint 53 (L2): never an older node's answer
-  if (expected !== undefined && found.length !== expected.entryCount)
+  if (found.length !== expected.entryCount)
     throw new Error(`a partial read: ${found.length} of ${expected.entryCount} entries`);
   return found.map((e) => ({ guess: e.entry.guess, amount: e.entry.amount }));
 }
@@ -65,9 +68,10 @@ export const claimOf = (facts: GuessFacts): bigint =>
 export const claimKey = (pot: string, opensAt: bigint): string => `${pot}:${opensAt}`;
 
 const claims = new WeakMap<object, Map<string, bigint>>();
-const unread = new WeakMap<object, Map<string, { count: number; sinceMs: number }>>();
 const of = <T>(store: WeakMap<object, Map<string, T>>, holder: object): Map<string, T> =>
   store.get(holder) ?? store.set(holder, new Map()).get(holder)!;
+
+export { noteUnread } from "./claim-unread";
 
 /** What the claim needs of the chain for one pot: its counting minimum and every entry (read at `confirmed`, the count checked). */
 export type ClaimReader = (
@@ -99,39 +103,35 @@ export async function guessClaim(
   const [cache, key] = [of(claims, holder), claimKey(at.address, at.opensAt)];
   const known = cache.get(key);
   if (known !== undefined) return known;
-  // A measure at or below zero is no price: the program voids the pot StaleFeed (a technical failure, everything back) and takes no claim, so
-  // the keeper reads nothing and claims 0 (a negative radius is refused outright: BadInstructionData).
+  // A PRICE at or below zero is no price: the program voids the pot StaleFeed (a technical failure, everything back) and takes no claim, so the keeper
+  // reads nothing and claims 0 (a negative radius is refused outright: BadInstructionData). Zero is a true value of every other source (a counter, a
+  // stamp, a pool): its claim is read and computed like any other (the fix round, differential L4).
   const measured = at.cake.records[0]?.measure ?? 0n;
-  if (measured <= 0n) return 0n;
+  if (measured <= 0n && isPriceSource(at.cake.subjects?.[0]?.source ?? -1)) return 0n;
   const facts = await read(rpc, at.address, at.minSlot);
   const claimed = claimOf({ measured, ...facts });
   const radius = claimed < 0n ? 0n : claimed; // a distance is never negative; the program refuses a negative claim
   cache.set(key, radius);
-  of(unread, holder).delete(key); // the read worked: its failures in a row start again
+  clearUnread(holder, key); // the read worked: its failures in a row start again (the resolution's and the recount's)
   return radius;
 }
 
+/** The claim the keeper holds for the pot's opening (`opensAt`), or undefined (guess-budget.ts: the pass that carries it is not bounded). */
+export const claimHeld = (holder: object, pot: string, opensAt: bigint): bigint | undefined => claims.get(holder)?.get(claimKey(pot, opensAt));
+
+/** Forgets one pot's claim VALUE (read again when next needed); its unread counter is kept. */
+export const dropClaim = (holder: object, pot: string, opensAt: bigint) => void of(claims, holder).delete(claimKey(pot, opensAt));
+
 /** Forgets one pot's claim (its resolution landed). */
 export const forgetClaim = (holder: object, pot: string, opensAt: bigint) => {
-  of(claims, holder).delete(claimKey(pot, opensAt));
-  of(unread, holder).delete(claimKey(pot, opensAt));
+  dropClaim(holder, pot, opensAt);
+  clearUnread(holder, claimKey(pot, opensAt));
 };
 
-/** Forgets the claims (and unread counts) of every pot not in `open`, the keys of the guess pots whose Cake is still open. */
+/** Forgets the claims of every pot not in `open`, the keys of the guess pots still counting. (The unread counters have their own rule: claim-unread.ts.) */
 export function forgetClaims(holder: object, open: ReadonlySet<string>) {
-  for (const store of [claims, unread] as const) {
-    const cache = store.get(holder);
-    if (cache) for (const k of [...cache.keys()]) if (!open.has(k)) cache.delete(k);
-  }
-}
-
-/** A failed read of the pot's joins at `nowMs`: how many in a row, and since when. */
-export function noteUnread(holder: object, key: string, nowMs: number) {
-  const store = of(unread, holder);
-  const now = store.get(key) ?? { count: 0, sinceMs: nowMs };
-  const next = { count: now.count + 1, sinceMs: now.sinceMs };
-  store.set(key, next);
-  return { count: next.count, forMs: nowMs - next.sinceMs };
+  const cache = claims.get(holder);
+  if (cache) for (const k of [...cache.keys()]) if (!open.has(k)) cache.delete(k);
 }
 
 /** The claims held (a test's window). */
@@ -148,11 +148,15 @@ export function pruneClaims(
     cake: Pick<Cake, "format" | "state" | "content"> | null;
     pot?: Pick<Pot, "guessState">;
   }[] | null | undefined,
+  nowMs: number = Date.now(),
 ) {
   if (pots === null || pots === undefined) return; // Sprint 53 (L1): the cycle read no pots (a failed read): nothing is forgotten
   const counting = (p: (typeof pots)[number]) =>
     p.cake!.state === CakeState.Open ||
     (p.cake!.state === CakeState.Resolved && (p.pot?.guessState === GUESS_RUNNING || p.pot?.guessState === GUESS_FAILED));
-  const open = pots.filter((p) => p.cake !== null && p.cake.format === Format.Guess && counting(p));
-  forgetClaims(holder, new Set(open.map((p) => claimKey(p.address, p.cake!.content.opensAt))));
+  const guess = pots.filter((p) => p.cake !== null && p.cake.format === Format.Guess);
+  const [open, key] = [guess.filter(counting), (p: (typeof pots)[number]) => claimKey(p.address, p.cake!.content.opensAt)];
+  forgetClaims(holder, new Set(open.map(key)));
+  // The unread counters are forgotten for a pot that is listed and done, never for one a cycle did not list (its hour goes on): claim-unread.ts.
+  pruneUnread(holder, new Set(open.map(key)), new Set(guess.map(key)), nowMs);
 }

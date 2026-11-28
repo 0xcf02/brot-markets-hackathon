@@ -13,14 +13,27 @@
 import type { Alerter } from "./alert";
 import type { CakeMemory } from "./cake-memory";
 import { CLAIM_ALERT_TRIES, CLAIM_WAIT_MS } from "./cake-resolve";
-import { claimKey, guessClaim, noteUnread, type ClaimReader } from "./guess-radius";
+import { noteUnread, recountKey } from "./claim-unread";
+import { claimKey, dropClaim, guessClaim, type ClaimReader } from "./guess-radius";
 import type { LandingContext } from "./landing";
 import type { PotAt } from "./pot-chain";
 import type { PotStep } from "./pot-plan";
 
 type Deps = { memory: CakeMemory; alerter: Pick<Alerter, "alert"> | null; log: (event: string, fields: Record<string, unknown>) => void };
 
-/** The claim for `at`'s recount: the radius, or null while the read of the joins fails and the hour is not over (the recount waits). */
+/** The pass a recount of ours started carrying the claim, by the claim's key: the pass that failed in spite of it ends the claim (L1). */
+const carried = new WeakMap<object, Map<string, number>>();
+const carriedOf = (holder: object) => carried.get(holder) ?? carried.set(holder, new Map()).get(holder)!;
+
+/**
+ * A recount of ours landed carrying the claim, so `pass` (the one it started) is the claim's: if that pass fails, the claim was not the program's
+ * (a node answered the right number of entries with wrong contents, a rule that drifted), and the next recount READS it again instead of sending the
+ * same one for ever (the fix round, coordinator L1; one `getProgramAccounts` a failed pass at the worst, against the claim-less passes).
+ */
+export const noteCarried = (holder: object, at: PotAt, pass: number) =>
+  void carriedOf(holder).set(claimKey(at.address, at.cake!.content.opensAt), pass);
+
+/** The claim for `at`'s recount: the radius, or null while the read of the entries fails and the hour is not over (the recount waits). */
 export async function recountClaim(
   deps: Deps,
   landing: LandingContext,
@@ -32,12 +45,19 @@ export async function recountClaim(
   const [cake, own] = [at.cake!, `recount:${at.cakeAt}`];
   const opensAt = cake.content.opensAt;
   if (!deps.memory.mayTry(own, nowMs)) return null;
+  const key = claimKey(at.address, opensAt);
+  const carriedPass = carriedOf(deps.memory).get(key);
+  if (carriedPass !== undefined && carriedPass === at.pot.guess?.pass) {
+    // The pass our own recount started has failed: the claim it carried was not the program's. Read it again (it may be the same).
+    carriedOf(deps.memory).delete(key);
+    dropClaim(deps.memory, at.address, opensAt); // the value only: the unread counter keeps its hour
+  }
   try {
     const radius = await guessClaim(deps.memory, landing.rpc, { address: at.address, cake, opensAt, minSlot }, read);
     deps.memory.done(own);
     return radius;
   } catch (error) {
-    const unread = noteUnread(deps.memory, claimKey(at.address, opensAt), nowMs);
+    const unread = noteUnread(deps.memory, recountKey(key), nowMs); // the recount's own counter, not the resolution's (differential L2)
     deps.log("guess-claim", { pot: at.address, tries: unread.count, detail: error instanceof Error ? error.message : String(error) });
     const detail = { pot: at.address, tries: unread.count, minutes: Math.floor(unread.forMs / 60_000), runbook: "guess-pass" };
     const say = (stage: string) => {
