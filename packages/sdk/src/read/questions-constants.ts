@@ -75,6 +75,8 @@ export const QUESTION_CONSTANTS = {
   DBC_MIN_UNIX_START: 1_600_000_000,
   HOUSE_DEMO_FIRST_KIND: 9,
   HOUSE_DEMO_LAST_KIND: 18,
+  // Sprint 53's fix round: a house campaign of kinds 9 to 19 is no leg of a Fornada.
+  HOUSE_DEMO_CAKE_KIND: 19,
 } as const;
 
 const C = QUESTION_CONSTANTS;
