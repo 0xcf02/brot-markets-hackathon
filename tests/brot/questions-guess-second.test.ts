@@ -40,7 +40,11 @@ for (const usdc of [false, true]) {
       // wallets farther (130 to 138), dust at 100 (inside), at 74 (exactly at the boundary, 25.5) and at 150 (outside it, inside the claim).
       const plan: [bigint, bigint, bigint][] = [
         [125n, 3n * min, min],
-        ...Array.from({ length: 9 }, (_, i): [bigint, bigint, bigint] => [130n + BigInt(i), min, i === 0 ? min / 2n : 0n]),
+        ...Array.from({ length: 9 }, (_, i): [bigint, bigint, bigint] => [
+          130n + BigInt(i),
+          min,
+          i === 0 ? min / 2n : 0n,
+        ]),
         [100n, min / 2n, 0n],
         [74n, min / 2n, 0n],
         [150n, min / 2n, 0n],
@@ -83,8 +87,16 @@ for (const usdc of [false, true]) {
       // Paid: a winner more than its stake, a loser nothing (SOL: only the rents of its accounts back, the same for each).
       const people = bakers.map((b) => b.address);
       const wallets = [...new Set([fin.payer, w.creator.address, ...people])];
-      const held = [at.pot, at.vault, at.cake, at.question, ...(usdc ? [at.tokenVault] : []), ...entries.map((e) => e.entry)];
-      for (const e of entries) for (let j = 0; j < Number(readPotEntry(w, e.entry).join_count); j++) held.push(await P.potJoinPda(e.entry, j));
+      const held = [
+        at.pot,
+        at.vault,
+        at.cake,
+        at.question,
+        ...(usdc ? [at.tokenVault] : []),
+        ...entries.map((e) => e.entry),
+      ];
+      for (const e of entries)
+        for (let j = 0; j < Number(readPotEntry(w, e.entry).join_count); j++) held.push(await P.potJoinPda(e.entry, j));
       const mid = await total(w, wallets, held, usdc);
       const inVault = usdc ? tokenBalance(w, at.tokenVault) : 0n;
       const before = await Promise.all(people.map((a) => holds(w, usdc, a)));

@@ -122,7 +122,16 @@ async function walk(seed: number, usdc: boolean) {
   const half = r(4) !== 0;
   const measured = (90n + BigInt(r(20))) * E8 + (half ? E8 / 2n : BigInt(r(E8 > 1n ? 1_000_000 : 1)));
   const grid = (k: number) => E8 / 2n + BigInt(k) * E8;
-  const claims = [0n, 1n, grid(0), grid(r(100)), grid(r(100)), grid(r(100)), BigInt(r(10) * 100_000_000), sortedRadius(crowd, measured) ?? 0n];
+  const claims = [
+    0n,
+    1n,
+    grid(0),
+    grid(r(100)),
+    grid(r(100)),
+    grid(r(100)),
+    BigInt(r(10) * 100_000_000),
+    sortedRadius(crowd, measured) ?? 0n,
+  ];
   const claim = claims[r(claims.length)]!;
   const right = sortedRadius(crowd, measured);
   const wallets = [w.creator.address, ...bakers.map((b) => b.address)];

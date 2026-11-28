@@ -55,25 +55,41 @@ export const COUNTING_PAGE = "guess pot_tally (a page that counts the last entry
 export const COUNTING_BRANCHES = [
   {
     name: "(a) a right claim, the entry outside it and inside the median: one verdict, one radius's sums",
-    crowd: [[95n, 3n], [100n, 2n], [103n, 1n]] as [bigint, bigint][],
+    crowd: [
+      [95n, 3n],
+      [100n, 2n],
+      [103n, 1n],
+    ] as [bigint, bigint][],
     claim: HALF,
     after: { state: 3, flags: 2, entry: 8 },
   },
   {
     name: "(b) a right claim, the entry within both radii: one verdict, both radii's sums",
-    crowd: [[100n, 2n], [95n, 3n], [103n, 1n]] as [bigint, bigint][],
+    crowd: [
+      [100n, 2n],
+      [95n, 3n],
+      [103n, 1n],
+    ] as [bigint, bigint][],
     claim: HALF,
     after: { state: 3, flags: 2, entry: 12 },
   },
   {
     name: "(c) a wrong claim and a wrong median, the entry within both: two verdicts, the bracket moved twice",
-    crowd: [[100n, 2n], [95n, 3n], [103n, 1n]] as [bigint, bigint][],
+    crowd: [
+      [100n, 2n],
+      [95n, 3n],
+      [103n, 1n],
+    ] as [bigint, bigint][],
     claim: FAR,
     after: { state: 2, flags: 2, entry: 12 },
   },
   {
     name: "(d) a wrong claim, the median confirms and its sums are copied, the entry within both",
-    crowd: [[125n, 3n], [130n, 2n], [135n, 1n]] as [bigint, bigint][],
+    crowd: [
+      [125n, 3n],
+      [130n, 2n],
+      [135n, 1n],
+    ] as [bigint, bigint][],
     claim: FAR,
     after: { state: 3, flags: 6, entry: 12 },
   },

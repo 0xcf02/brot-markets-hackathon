@@ -67,14 +67,16 @@ describe("guess budgets", () => {
         units.push(Number(sent.computeUnits));
         // The page measured is the branch it names: where the pass ended, which radii it carried, how the entry was marked.
         const pot = readPot(w, at.pot);
-        expect([Number(pot.guess_state), Number(pot.guess_flags) & 6, Number(readPotEntry(w, entry).flags) & 12]).toEqual([
-          branch.after.state,
-          branch.after.flags,
-          branch.after.entry,
-        ]);
+        expect([
+          Number(pot.guess_state),
+          Number(pot.guess_flags) & 6,
+          Number(readPotEntry(w, entry).flags) & 12,
+        ]).toEqual([branch.after.state, branch.after.flags, branch.after.entry]);
       }
       worst.push(Math.min(...units));
-      console.log(`${COUNTING_PAGE} ${branch.name}: ${Math.min(...units)} CU least, ${Math.max(...units)} CU greatest of ${RUNS}`);
+      console.log(
+        `${COUNTING_PAGE} ${branch.name}: ${Math.min(...units)} CU least, ${Math.max(...units)} CU greatest of ${RUNS}`,
+      );
     }
     const line = Math.floor((theirs * COUNTING_PAGE_OWN_PERCENT) / 100);
     console.log(`${COUNTING_PAGE}: worst branch ${Math.max(...worst)} CU, today's ${theirs} CU, line ${line} CU`);
