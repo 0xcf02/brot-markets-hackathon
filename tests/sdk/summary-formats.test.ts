@@ -46,9 +46,9 @@ describe("the summary of admin_set_formats", () => {
     for (const words of [
       `As the admin ${admin.address}`,
       "of it, this build reads the Pyth-failure switch, which the three openings copy into each price campaign (kinds 0 and 8) opened after it",
-      "whether the section is set, which every opening of kinds 9, 10, 11, 12, 13 and 14 needs",
-      "the public bits of kinds 9, 10, 11, 12, 13 and 14 and of their sources (Clock, VoteStake, DammV2Fees, AmmLockedLp, ClmmFees, DbcGraduation), which a paid or credit opening of them needs",
-      "since Sprint 53, the subject floors of VoteStake, DammV2Fees, AmmLockedLp, ClmmFees and DbcGraduation, each above zero for an opening of its kind, the house's too",
+      "whether the section is set, which every opening of kinds 9, 10, 11, 13 and 14 needs",
+      "the public bits of kinds 9, 10, 11, 13 and 14 and of their sources (Clock, VoteStake, DammV2Fees, ClmmFees, DbcGraduation), which a paid or credit opening of them needs",
+      "since Sprint 53, the subject floors of VoteStake, DammV2Fees, ClmmFees and DbcGraduation, each above zero for an opening of its kind, the house's too",
       "a campaign opened before keeps what it holds;",
       "since Sprint 47, a two-answer Cake's creation reads the format bits, the subject limit, and the graces and minimums it copies",
       "since Sprint 49, a pot's two openings read the set flag, the format bits, the subject and answer limits, and the graces and minimums and the fee cap they copy, and a wallet's opening of a pot needs each subject's source bit; since Sprint 50, a pot's tally, snapshot, settlements and close read none of it, only what the pot copied at its opening; the typed guess and the formats after multiple choice and ranges come with later sprints",

@@ -35,9 +35,9 @@ export function storedFormats(config: Pick<GlobalConfig, "reserved">): FormatsSe
 export const EXPANSION_READERS: Readonly<Partial<Record<ReaderKind, SubjectSource>>> = {
   [ReaderKind.ClockAtLeast]: SubjectSource.Clock,
   [ReaderKind.StakeShareAtLeast]: SubjectSource.VoteStake,
-  // Sprint 53: the pool and curve counters, each on its own source.
+  // Sprint 53: the pool and curve counters, each on its own source. Kind 12 (AmmLockedLpAtLeast, SubjectSource.AmmLockedLp) is
+  // not here: the program does not list it in `has_reader` until a captured pool proves its offset (fix round, red team M3).
   [ReaderKind.DammV2FeesAtLeast]: SubjectSource.DammV2Fees,
-  [ReaderKind.AmmLockedLpAtLeast]: SubjectSource.AmmLockedLp,
   [ReaderKind.ClmmFeesAtLeast]: SubjectSource.ClmmFees,
   [ReaderKind.DbcGraduatedWithin]: SubjectSource.DbcGraduation,
 };
