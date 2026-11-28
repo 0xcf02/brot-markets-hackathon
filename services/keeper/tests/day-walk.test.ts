@@ -46,7 +46,9 @@ async function hostilePotAtItsBound(w: Parameters<typeof guessPot>[0], k: K, unr
   expectOk(await send(w, [cakeResolveIx(at.cake, at.pot, 40n * E8)])); // anyone may resolve first, with a wrong radius
   setTime(w.client, (readPot(w, at.pot).review_ends_at as bigint) + 1n);
   noteSends(k.deps.memory, at.pot, (readPot(w, at.pot).review_ends_at as bigint) + 1n, PASS_SENDS_PER_DAY);
+  const review = readPot(w, at.pot).review_ends_at as bigint;
   for (let i = 0; i < 12; i++) {
+    setTime(w.client, review + 1n + BigInt(Math.min(i, 3)) * 3_600n); // the unreadable claim goes as the claim 0 after an hour of failed reads (cake-resolve.ts)
     await k.cycle();
     w.client.svm.expireBlockhash();
   }
