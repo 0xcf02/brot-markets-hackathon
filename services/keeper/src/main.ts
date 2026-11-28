@@ -44,10 +44,12 @@ import { unknownDetail, unknownKey, type UnknownEvent } from "./unknown-events";
 import { scheduledFrom } from "./house-expected";
 import { loadConfig } from "./config";
 import { loadOpsConfig } from "./config-ops";
-import { runCycle, errorText, type CycleContext } from "./cycle";
+import type { CycleContext } from "./cycle";
 import { createDirectory } from "./directory";
 import { startHealth, type KeeperState } from "./health";
 import { log } from "./log";
+import { mainLoop } from "./main-loop";
+import { logStart } from "./main-start";
 import { createPythWatch, hourly } from "./pyth-watch";
 import { RefusalHold } from "./refusal-hold";
 import { handleRestart } from "./restart";
@@ -56,11 +58,11 @@ import { loadKeeperSigner } from "./signer";
 import { loadRestartSecret } from "./secret";
 import { startStandby } from "./standby-loop";
 import { checkCluster } from "./cluster-check";
-import { createPokeWait, waitMs } from "./pace";
+import { createPokeWait } from "./pace";
 import { wakeFor } from "./wake-slot";
 import { newPoolMemory } from "./pool-window";
 import { runHouse } from "./house-main";
-import { requireIndexer, seedFromIndexer } from "./usdc-escrows";
+import { requireIndexer } from "./usdc-escrows";
 import { createUsdcState } from "./usdc-state";
 import { SDK_V5_BUILDERS, stepsOff } from "./v5-builders";
 import { newVoucherBook } from "./voucher-book";
@@ -148,23 +150,7 @@ const pokes = createPokeWait();
 const wake = wakeFor(config.pace, (slot) => pokes.poke(slot), () => state.last?.pace.slot ?? null);
 // Sprint 46's fix round: /healthz also names the armed Clock duties (red team L4).
 startHealth(config.healthHost, config.healthPort, () => ({ ...state, duties: cycle.clock?.status() ?? null }), restart, wake);
-log("start", {
-  cluster: config.cluster,
-  mode: config.mode,
-  rpcOrigin: new URL(config.rpcUrl).origin,
-  keeper: payer.address,
-  cycleMs: config.cycleMs,
-  dryRun: config.dryRun,
-  settle: ops.settle,
-  batchMax: ops.batchMax,
-  priorityFee: { floor: ops.fees.floor.toString(), ceiling: ops.fees.ceiling.toString() },
-  health: `${config.healthHost}:${config.healthPort}`,
-  restartEndpoint: restart !== undefined,
-  secondRead: rpcB !== null,
-  secondReadOrigin: config.rpcUrlB ? new URL(config.rpcUrlB).origin : null,
-  hermesOrigin: cake.hermesOrigin,
-  cakePrices: cake.prices,
-});
+logStart({ config, ops, payer, restart: restart !== undefined, rpcB: rpcB !== null, cake });
 
 const standby =
   config.mode === "standby" && secret
@@ -200,28 +186,4 @@ const stop = () => {
 process.on("SIGTERM", stop);
 process.on("SIGINT", stop);
 
-for (;;) {
-  const started = Date.now();
-  const slot = pokes.takeSlot();
-  cycle.minContextSlot = slot === null ? null : BigInt(slot);
-  // Sprint 37: the indexer's owed USDC escrows, at start and every 10 cycles, hints the release reads again on chain.
-  if (config.indexerUrl && state.cycles % 10 === 0) await seedFromIndexer(cycle.settle.usdc!, config.indexerUrl);
-  try {
-    state.last = await runCycle(cycle, config.dryRun || !allowed());
-    state.lastError = null;
-    state.cycles++;
-    const { counts, settle, skipped, durationMs } = state.last;
-    const pace = config.pace ? (state.last.pace.hot ?? "quiet") : undefined;
-    log("cycle", { openCampaigns: state.last.openCampaigns, counts, skipped, settle, ms: durationMs, pace });
-    if (BigInt(state.last.keeperLamports) < config.solFloorLamports) {
-      alerter.alert("keeper_sol_low", "keeper", { lamports: Number(state.last.keeperLamports) });
-    }
-  } catch (error) {
-    state.lastError = errorText(error);
-    log("cycle-error", { detail: state.lastError });
-  }
-  const floor = Math.max(0, config.cycleMs - (Date.now() - started));
-  const paced = config.pace && state.last && state.lastError === null && allowed();
-  const target = paced ? waitMs(state.last!.pace, config.cycleMs, config.pace!.idleMs) : config.cycleMs;
-  await pokes.wait(floor, Math.max(floor, target - (Date.now() - started)));
-}
+await mainLoop({ config, state, cycle, pokes, alerter, allowed });
