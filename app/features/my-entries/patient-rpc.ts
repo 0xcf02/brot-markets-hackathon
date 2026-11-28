@@ -47,9 +47,9 @@ export const tooManyRequests = (error: unknown): boolean =>
 /** `transport`, sending a request again after each wait of WAITS_MS (±25%) while the answer is 429. */
 export function patient(
   transport: RpcTransport,
-  options: { signal?: AbortSignal; sleep?: Sleep; random?: () => number } = {},
+  options: { signal?: AbortSignal; sleep?: Sleep; random?: () => number; waits?: readonly number[] } = {},
 ): RpcTransport {
-  const { signal, sleep: wait = sleep, random = Math.random } = options;
+  const { signal, sleep: wait = sleep, random = Math.random, waits = WAITS_MS } = options;
   return async <TResponse>(config: Parameters<RpcTransport>[0]) => {
     const request = { ...config, signal: config.signal ?? signal };
     for (let attempt = 0; ; attempt++) {
@@ -58,20 +58,20 @@ export function patient(
       try {
         return await transport<TResponse>(request);
       } catch (error) {
-        if (attempt >= WAITS_MS.length || !tooManyRequests(error)) throw error;
-        await wait(WAITS_MS[attempt] * (0.75 + random() / 2), request.signal);
+        if (attempt >= waits.length || !tooManyRequests(error)) throw error;
+        await wait(waits[attempt]! * (0.75 + random() / 2), request.signal);
       }
     }
   };
 }
 
 /**
- * A client for `url` whose requests wait out the rate limit, and stop when `signal` aborts; its bigints go out as plain
+ * A client for `url` whose requests wait out the rate limit (`waits`, `WAITS_MS` unless given: `[]` sends each request once), and stop when `signal` aborts; its bigints go out as plain
  * numbers, as the site's main client's do (the SDK's withPlainIntegers: an extension's BigInt toJSON, bug #10).
  */
-export const patientRpc = (url: string, signal?: AbortSignal): SolanaRpc =>
+export const patientRpc = (url: string, signal?: AbortSignal, waits?: readonly number[]): SolanaRpc =>
   readsStopWith(
-    createSolanaRpcFromTransport(patient(withPlainIntegers(createDefaultRpcTransport({ url })), { signal })),
+    createSolanaRpcFromTransport(patient(withPlainIntegers(createDefaultRpcTransport({ url })), { signal, waits })),
     signal,
   );
 
