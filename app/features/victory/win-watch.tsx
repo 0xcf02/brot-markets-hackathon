@@ -30,7 +30,7 @@ import { closedLookup, findWins, type FoundWin } from "./find-wins";
 import { potWinLook } from "./pot-look";
 import { potSeenId, potToastOf, type PotWin } from "./pot-wins";
 import type { SignaturesOnce } from "./signatures";
-import { listedFor, readerFor } from "./wallet-look";
+import { holdLook, listedFor, readerFor } from "./wallet-look";
 import { multipleOf, netOf } from "./model";
 import { amountOf, closedWinCampaignOf } from "./present";
 import { markSeen, seeHere, shouldRaise } from "./seen";
@@ -70,6 +70,7 @@ export function WinWatch() {
       );
     };
     // Its reads wait out the relay's rate limit, as My entries' do, share the wallet's one reader and listing with the pot page's box (./wallet-look.ts), and stop when another wallet connects.
+    const letGo = holdLook(wallet);
     const reader = readerFor(wallet);
     let tries = 0;
     let soon: number | undefined;
@@ -126,6 +127,8 @@ export function WinWatch() {
       raisedToasts.forEach((id) => dismissToast(id));
       window.clearInterval(timer);
       window.clearTimeout(soon);
+      // The last surface to let go stops this wallet's reads under way and forgets its reader (Sprint 53, red team L8).
+      letGo();
     };
   }, [wallet, toast, dismissToast, router]);
   return null;

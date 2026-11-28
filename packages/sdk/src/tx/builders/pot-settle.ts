@@ -68,10 +68,11 @@ export async function buildPotTally(a: {
 /**
  * `pot_guess_recount` (69): any wallet, after a complete radius pass failed (`Pot.guessState` 2) while the pot is in review or contested:
  * starts the next pass at the radius the program chooses (the median of the distances still possible), after which every entry is
- * tallied again with `buildPotTally({ ..., recount: true })`. No argument.
+ * tallied again with `buildPotTally({ ..., recount: true })`. One argument since Sprint 53, the claim `radius`.
  */
-export async function buildPotGuessRecount(a: { pot: Address }): Promise<Instruction> {
-  return getPotGuessRecountInstruction({ pot: a.pot, cake: await potCakeAddress(a.pot) });
+export async function buildPotGuessRecount(a: { pot: Address; radius?: bigint }): Promise<Instruction> {
+  // Sprint 53 (the pair pass): the claim goes beside the program's median; zero is a claim the nearest distance may make or not.
+  return getPotGuessRecountInstruction({ pot: a.pot, cake: await potCakeAddress(a.pot), radius: a.radius ?? 0n });
 }
 
 /** `pot_finalize`: the snapshot, once the question is final and every entry is tallied (or the 30-day backstop). */

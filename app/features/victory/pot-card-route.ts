@@ -8,8 +8,10 @@
  *          A bad address or no such win is a 404; the API not answering is a 503; neither is kept by a cache. A drawn card never changes, so
  *          it is kept a day by browsers and a week at the edge. The address names the pot and the settlement, both public chain data, and no
  *          wallet; the US$ value is never drawn here; the address printed on it is the site's configured one (./pot-site.ts).
- * Version: 0.1.0
- * Sprint:  52 (lane qw, fix round)
+ *          Switching a pot format's bit OFF stops new cards at the origin only: the edge keeps a drawn card 604,800 s (browsers 86,400 s), so
+ *          that switch is followed by a purge of every `/p/<pot>/win/...` path (Sprint 53, red team L9b; app/.env.example says so).
+ * Version: 0.1.1 (Sprint 53: the purge noted; 0.1.0)
+ * Sprint:  52 (lane qw, fix round); 53
  */
 import { CLUSTER } from "@/lib/config";
 import type { Show, Theme } from "./card-layout";

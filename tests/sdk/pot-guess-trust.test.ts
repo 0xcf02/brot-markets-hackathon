@@ -92,6 +92,11 @@ describe("the typed guess's trust", () => {
     const more = { ...ix, accounts: [...ix.accounts!, { address: other.address, role: AccountRole.WRITABLE }] };
     expect(one(more as never, read(good)).trusted).toBe(false);
     expect(one(ix, read(good)).text).toContain("if its last pass of the typed guess failed");
+    // Sprint 53 (the pair pass): the call carries a claimed radius, and the summary says it from the bytes.
+    const claim = await T.buildPotGuessRecount({ pot: at.pot, radius: 777n });
+    expect(one(claim, read(good)).trusted).toBe(true);
+    expect(one(claim, read(good)).text).toContain("(777, a distance from the measured value");
+    expect(one(ix, read(good)).text).toContain("(0, a distance from the measured value");
   });
 
   test("a join-less pot_tally: only on a pot read as a guess's with a pass running, and the Cake and entry derived", async () => {
@@ -101,11 +106,29 @@ describe("the typed guess's trust", () => {
     const pot = await P.potPda(KEY);
     const ix = await T.buildPotTally({ pot, baker: who.address, answer: 0, from: 0, to: 0, recount: true });
     const read = (o: object) => ({ pots: new Map([[pot, o as never]]) }) as Ctx;
-    const running = { answerCount: 0, guessState: R.QUESTION_CONSTANTS.GUESS_STATE_RUNNING };
+    const running = {
+      answerCount: 0,
+      guessState: R.QUESTION_CONSTANTS.GUESS_STATE_RUNNING,
+      status: R.Status.InReview,
+      voidReason: R.VoidReason.None,
+    };
     expect(one(ix).trusted).toBe(false);
     expect(one(ix, read(running)).trusted).toBe(true);
+    expect(one(ix, read({ ...running, status: R.Status.Contested })).trusted).toBe(true);
     for (const guessState of [0, 2, 3]) expect(one(ix, read({ ...running, guessState })).trusted).toBe(false);
     expect(one(ix, read({ ...running, answerCount: 3 })).trusted).toBe(false);
+    // Sprint 53 (red team M2): a pot the program takes no join-less call on is refused: a void, a settling or settled pot, an open one.
+    const refused = (o: object) => one(ix, read({ ...running, ...o }));
+    for (const voidReason of [R.VoidReason.MissedWindow, R.VoidReason.TeamHouseFailure])
+      expect([voidReason, refused({ voidReason }).trusted]).toEqual([voidReason, false]);
+    for (const status of [R.Status.Open, R.Status.Settling, R.Status.Settled])
+      expect([status, refused({ status }).trusted]).toEqual([status, false]);
+    expect(refused({ status: R.Status.Settled }).text).toContain("in review or in contest");
+    // The Cake, when the screen read it, is a resolved one.
+    const cakeRead = (state: R.CakeState) =>
+      ({ ...read(running), cakes: new Map([[at.cake, { state } as never]]) }) as Ctx;
+    expect(one(ix, cakeRead(R.CakeState.Resolved)).trusted).toBe(true);
+    expect(one(ix, cakeRead(R.CakeState.Open)).trusted).toBe(false);
     // The Cake, the entry and the baker: a look-alike in any is refused (the Cake and the entry are derived).
     for (let i = 1; i <= 3; i++)
       expect([i, one(swap(ix, i, { address: other.address }), read(running)).trusted]).toEqual([i, false]);
@@ -127,30 +150,6 @@ describe("the typed guess's trust", () => {
     expect(one(zero, cakes(Format.Ranges)).text).not.toContain("claims the radius");
     expect(one(zero).trusted).toBe(true);
     expect(one(await T.buildCakeResolve({ owner: at.pot, radius: 5n })).trusted).toBe(false);
-  });
-
-  test("a join's guess: only on a pot read as a guess's with answer 0, never negative; none on a pot with answers", async () => {
-    const who = await generateKeyPairSigner();
-    const at = await potSlots(who.address, 0);
-    const join = (answer: number, guess: bigint) =>
-      T.buildPotJoin({
-        baker: who,
-        pot: at.pot,
-        answer,
-        amount: 1_000_000n,
-        minReturnBps: 9_000,
-        expectedEntryTotal: 0n,
-        joinIndex: 0,
-        guess,
-      });
-    const read = (o: object) => ({ pots: new Map([[at.pot, { currency: 0, ...o } as never]]) }) as Ctx;
-    expect(one(await join(0, 5n), read({ answerCount: 3 })).trusted).toBe(false);
-    expect(one(await join(0, 0n), read({ answerCount: 3 })).trusted).toBe(true);
-    expect(one(await join(0, 7n), read({ answerCount: 0 })).trusted).toBe(true);
-    expect(one(await join(0, 0n), read({ answerCount: 0 })).text).toContain("with the guess 0");
-    expect(one(await join(3, 7n), read({ answerCount: 0 })).trusted).toBe(false);
-    expect(one(await join(0, -7n), read({ answerCount: 0 })).trusted).toBe(false);
-    expect(one(await join(0, -7n)).trusted).toBe(false);
   });
 
   test("the SDK prepares question 79's opening: its summary and simulation pass, and it lands", async () => {

@@ -27,6 +27,12 @@ export const EVENTS_SETTLEMENT: Record<string, { discriminator: number; layout: 
       ["pass", "u32"],
       ["radius", "i128"],
       ...u64s(["stake_within", "stake_inside", "turbo_within", "weighted_within", "weighted_turbo_within"]),
+      ["count_within", "u32"],
+      ["count_inside", "u32"],
+      ["count_total", "u32"],
+      ["radius_b", "i128"],
+      ["count_within_b", "u32"],
+      ["count_inside_b", "u32"],
     ],
   },
   PotFinalized: {

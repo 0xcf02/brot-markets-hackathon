@@ -25,6 +25,7 @@ import { Format, Origin, SubjectSource } from "../idl/generated/types";
 import { Currency, PYTH_PUSH_ORACLE_ID, PYTH_SHARD, SEEDS, SPL_TOKEN_PROGRAM_ID } from "../read/constants";
 import { ATA_PROGRAM_ID } from "../read/constants-v1";
 import { leadingAccounts, raceJoinLead, raceOpeningAccounts } from "./summary-pot-race";
+import { joinGuessProblem } from "./summary-pot-guess";
 import { POT_SETTLE, settleExtras } from "./summary-pot-settle";
 import { findPdaSync } from "./summary-vault";
 import { askedSubjects, TAIL, tailLength, tailProblem } from "./summary-pot-tail";
@@ -153,22 +154,6 @@ function moveExtras(type: B, a: Slots, all: readonly Meta[], ctx: PotCtx): strin
     return extra.length > 0 ? `${TAKES}: a token tail is trusted only on a pot the screen read as USDC` : null;
   if (read.currency !== Currency.Usdc) return extra.length > 0 ? `${TAKES}: a SOL pot's move takes no account` : null;
   return tailProblem(type, a, extra, TAIL[type]!);
-}
-
-/**
- * Sprint 52 (fix round): a join's guess is trusted only where the program takes it: on a pot the screen read as a typed guess's
- * (no answers) it names answer 0; on a pot read with answers it names no guess; and a guess is never negative
- * (`join_core.rs`: `AnswerOutOfRange`, `BadInstructionData`, `GuessOffGrid`). A pot not read is judged on the sign only.
- */
-function joinGuessProblem(d: Record<string, any>, a: Slots, ctx: PotCtx): string | null {
-  const read = ctx.pots?.get(a.pot.address);
-  if ((d.guess as bigint) < 0n) return "a guess is zero or more: the program refuses a negative one (GuessOffGrid)";
-  if (read === undefined) return null;
-  if (read.answerCount === 0 && d.answer !== 0)
-    return "a typed guess's entry is answer 0 only: the program refuses any other (AnswerOutOfRange)";
-  if (read.answerCount !== 0 && d.guess !== 0n)
-    return "a join on a pot with answers carries no guess: the program refuses one (BadInstructionData)";
-  return null;
 }
 
 /** Why the accounts after a pot instruction's own are not what it takes; `undefined` for any other instruction. */

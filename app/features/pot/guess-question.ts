@@ -5,8 +5,8 @@
  *          radius and who won in plain words ("The closest guesses"), never a list of answers with a winner and a percentage. A void and a
  *          pot with no entry have their own lines (the state line says why a void is one); nothing is "being counted" on a closed
  *          pot. Reads the route's `names` and `view` only: no wallet, no entry. Pure.
- * Version: 0.1.0
- * Sprint:  52 (lane qw, fix round)
+ * Version: 0.2.0 (Sprint 53: a one-sided pot is not told as won; 0.1.0)
+ * Sprint:  52 (lane qw, fix round); 53
  */
 import { feedLabel, feedSymbol, FORMAT_TEMPLATES, formatUtc } from "@brot/sdk/read";
 import type { PotAnswer, PotSummary } from "@brot/sdk/schemas";
@@ -36,7 +36,10 @@ export type ClosedGuess = {
 };
 
 /** What a closed (or listed) guess pot says of its result; every part `null` for a void, which the state line explains. */
-export function closedGuess(p: Pick<PotAnswer, "names" | "view" | "wallets">, voided: boolean): ClosedGuess {
+export function closedGuess(
+  p: Pick<PotAnswer, "names" | "view" | "wallets" | "snapshot" | "settle_mode">,
+  voided: boolean,
+): ClosedGuess {
   const none = { measuredLine: null, radiusLine: null, winnersLine: null, nobody: false };
   if (voided) return none;
   const view = p.view?.kind === "guess" ? p.view : null;
@@ -45,15 +48,18 @@ export function closedGuess(p: Pick<PotAnswer, "names" | "view" | "wallets">, vo
   if (nobody) return { ...none, nobody: true, radiusLine: GUESS.nobody };
   if (!view || exponent === null || view.state !== "confirmed") return none;
   const t = (v: bigint) => guessText(v, exponent);
+  // Settled one-sided or nobody right: no winner was paid, so the page says neither "share the pot" nor "won" (Sprint 53, red team M1).
+  const mode = p.snapshot?.mode ?? p.settle_mode;
+  const unpaid = mode === "OneSided" || mode === "NobodyRight";
   const measured = view.measured ? BigInt(view.measured) : null;
   const radius = view.confirmed_radius ? BigInt(view.confirmed_radius) : null;
   return {
     measuredLine: measured === null ? null : GUESS.measured(t(measured)),
     radiusLine:
-      measured !== null && radius !== null
+      !unpaid && measured !== null && radius !== null
         ? GUESS.confirmed(t(radius), t(measured > radius ? measured - radius : 0n), t(measured + radius))
         : null,
-    winnersLine: view.winners === null || view.winners === undefined ? null : GUESS.closed(view.winners),
+    winnersLine: unpaid || view.winners === null || view.winners === undefined ? null : GUESS.closed(view.winners),
     nobody: false,
   };
 }

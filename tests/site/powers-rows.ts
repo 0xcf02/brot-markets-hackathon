@@ -110,7 +110,7 @@ export const ROW: Record<string, string | null> = {
     ...helpers("pots", ["shape_values", "shape_new", "opening_new", "join_race", "reread_race", "opening_clock"]),
     // Sprint 52: the guess's modules, helpers of `pot_join`, `pot_open`, `cake_resolve`, `pot_tally`, `pot_guess_recount`, `pot_finalize`.
     ...helpers("cakes", ["pot_guess"]),
-    ...helpers("pots", ["guess_pass", "guess_settle", "join_guess", "shape_guess", "tally_gate"]),
+    ...helpers("pots", ["guess_pass", "guess_count", "guess_settle", "join_guess", "shape_guess", "tally_gate"]),
   ]),
   // Sprint 44: the formats section's setter, the admin's alone, for questions opened after (filed as Sprint 23's
   // section setters are: the admin, future openings only, bounds in code; the page names its two money powers).

@@ -43,7 +43,12 @@ describe("the summary of a pot's moves", () => {
     );
     expect(join.text).toContain("at most 0.100000000 SOL");
     expect(join.text).toContain("the rents of the entry and of the join's record");
-    const guess = one(await T.buildPotJoin({ ...ask, answer: 0, amount: SOL, guess: 42n, expectedEntryTotal: SOL }));
+    // A nonzero guess is trusted only on a pot the screen read as a typed guess's (no answers; Sprint 53, red team L5).
+    const guessJoin = await T.buildPotJoin({ ...ask, answer: 0, amount: SOL, guess: 42n, expectedEntryTotal: SOL });
+    expect(one(guessJoin).trusted).toBe(false);
+    const guessPot = { ...potIn(R.Currency.Sol), answerCount: 0 };
+    const guess = one(guessJoin, { ...devnet, pots: new Map([[pot, guessPot]]) });
+    expect(guess.trusted).toBe(true);
     expect(guess.text).toContain("with the guess 42");
     // A negative guess is a value the program refuses (GuessOffGrid): the summary does not trust it.
     expect(

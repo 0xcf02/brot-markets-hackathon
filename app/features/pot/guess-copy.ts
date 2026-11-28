@@ -4,8 +4,8 @@
  *          can honestly be promised (where the value lands decides it: no figure, never a floor), the radius and the winners in plain words,
  *          the backstop. English only (FD 2026-11-24); **every sentence here is [PROP], for Ronaldo's approval, shown only while the guess
  *          format's bit is on** (./gate.ts). A notice is one short line and a tip. None of the words the brand bars.
- * Version: 0.1.0
- * Sprint:  52 (lane qw)
+ * Version: 0.2.0 (Sprint 53: the one-sided line; 0.1.0)
+ * Sprint:  52 (lane qw); 53
  */
 import type { Said } from "./copy-open";
 
@@ -37,12 +37,21 @@ export const GUESS = {
   range: (min: string, max: string): Said => ["That value is out of range.", `Pick one from ${min} to ${max}.`],
   format: ["Enter a number, like 120.5.", "Use a dot for decimals."] as Said,
   /** What the money does: where the value lands decides it. */
-  pays: [
+  /**
+   * [PROP, Sprint 53, rule CN] Who wins, counted in wallets: `min` is the stake that makes a wallet count (the pot's own minimum, said in its
+   * unit), `null` for a pot that names none. Fewer than two such wallets and every wallet counts.
+   */
+  pays: (min: string | null): Said => [
     "The closest guesses win and share the pot.",
-    "Winners are the nearest guesses until they hold a tenth of the pot's time-weighted money. Ties at the edge all win.",
-  ] as Said,
+    min === null
+      ? "Winners are the nearest guesses until they are a tenth of the wallets. Ties at the edge all win."
+      : `Winners are the nearest guesses until they are a tenth of the wallets that staked ${min} or more (every wallet counts if fewer than two did). Ties at the edge all win.`,
+  ],
   standing: (guesses: number, entered: string): string =>
     `${guesses} guess${guesses === 1 ? "" : "es"}, ${entered} entered so far`,
+  /** [PROP, Sprint 53, red team L11] A closed pot's standing is in the past: "was entered", never "so far". */
+  standingClosed: (guesses: number, entered: string): string =>
+    `${guesses} guess${guesses === 1 ? "" : "es"}, ${entered} was entered`,
   measured: (text: string): string => `The value: ${text}`,
   counting: (done: number, all: number): Said => [
     "The value is in. The guesses are being counted.",
@@ -68,10 +77,15 @@ export const GUESS = {
   winners: (n: number): string => `${n} winning guess${n === 1 ? "" : "es"}`,
   /** A closed pot's winners, as the closest guesses (never an answer marked "Winner"). */
   closed: (n: number): string => `The closest guesses won: ${n}.`,
+  /** [PROP, Sprint 53, red team M1] A guess pot that settled one-sided (every early entry lay within the radius): nobody is paid as a winner. */
+  oneSided: "Every guess was among the closest, so each entry came back, less the fee.",
   /** A listed card's line for a guess pot: what the closest guesses did, and what the money is. */
   card: { open: "The closest guesses win and share the pot.", paid: "The closest guesses won." },
   backstop: (date: string): string => `If the winners are not settled by ${date}, every entry comes back.`,
   pictureTitle: "Where the guesses lie",
+  /** [PROP, Sprint 53, red team L11] The picture's label (for a screen reader): the pot's guesses, and how many of them are drawn when not all. */
+  pictureLabel: (total: number, drawn: number, from: string, to: string): string =>
+    `Where the guesses lie: ${total} guess${total === 1 ? "" : "es"} from ${from} to ${to}${drawn < total ? `, ${drawn} of them drawn` : ""}`,
   yours: "Your guess",
   value: "The value",
 } as const;

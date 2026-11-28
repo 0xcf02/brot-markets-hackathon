@@ -6,8 +6,8 @@
  *          after its moment, a pool's epoch passed: `MissedWindow`). `null` when it gives no void it can tell yet.
  *          Sprint 52 (part B): a pot's race on prices (`cakes/pot_race.rs` `judge`, `cakes/record_live.rs` `verdict`) and a typed
  *          guess's measure at or below zero (`cakes/pot_outcome.rs`), each in its own function, `raceVoidNow` and `guessVoidNow`.
- * Version: 0.2.0 (Sprint 52: the race's liveness rows and the guess's non-positive measure; 0.1.0)
- * Sprint:  47 (lane qw, the fix round; tests/sdk/rust-bodies-pinned-47.ts pins `judge` and `lapsed`); 52
+ * Version: 0.3.0 (Sprint 53: the guess's measure after the marks and the records, a level format's baseline not waited for; 0.2.0, Sprint 52: the race's liveness rows and the guess's non-positive measure; 0.1.0)
+ * Sprint:  47 (lane qw, the fix round; tests/sdk/rust-bodies-pinned-47.ts pins `judge` and `lapsed`); 52; 53
  *
  * `judge`'s last arm (every record made, a ratio no value: `UnreadableAccount`) is not mirrored: it is an outside cause,
  * which keeps the fee either way, so the cancel line never depends on it.
@@ -50,6 +50,8 @@ const percentRace = (cake: Judged): boolean => {
 export function raceVoidNow(cake: Judged, now: bigint): VoidReason | null {
   if (cake.format !== Format.Race || cake.state !== CakeState.Open) return null;
   if (now > cake.content.deadlineAt + CAKE_RESOLVE_LIMIT_SECS) return VoidReason.MissedWindow;
+  // A Cake passed without its records or its book's close cannot be judged: no void is invented for it (Sprint 53, red team L10).
+  if (cake.records === undefined || cake.bookClosesAt === undefined) return null;
   const subjects = usedSubjects(cake);
   let waiting = false;
   if (percentRace(cake)) {
@@ -58,12 +60,12 @@ export function raceVoidNow(cake: Judged, now: bigint): VoidReason | null {
       const bit = recordBit(i, "baseline");
       if (hasBit(cakeMarks(cake).stale, bit)) return VoidReason.StaleFeed;
       if (hasBit(cake.recorded, bit)) {
-        if ((cake.records?.[i]?.baseline ?? 0n) <= 0n) return VoidReason.StaleFeed;
+        if (cake.records[i]!.baseline <= 0n) return VoidReason.StaleFeed;
       } else if (now > last) return VoidReason.MissedWindow;
       else waiting = true;
     }
   }
-  if (waiting || now < (cake.bookClosesAt ?? 0n)) return null;
+  if (waiting || now < cake.bookClosesAt) return null;
   const touched = subjects.some(
     (_, i) => hasBit(cake.recorded, recordBit(i, "measure")) && (cake.records?.[i]?.eventAt ?? 0n) !== 0n,
   );
@@ -79,6 +81,9 @@ export function raceVoidNow(cake: Judged, now: bigint): VoidReason | null {
   return null;
 }
 
+/** Whether the Cake's format reads a level, not a change (`judge_pot`'s `level`): F5 and F7 have no baseline on a price. */
+const levelFormat = (cake: Judged): boolean => cake.format === Format.Ranges || cake.format === Format.Guess;
+
 /** A typed guess whose measured price is at or below zero voids `StaleFeed` (`pot_outcome`, Sprint 52): everything back, the fee included. */
 export const guessVoidNow = (cake: Judged): VoidReason | null =>
   cake.format === Format.Guess &&
@@ -93,8 +98,6 @@ export function cakeVoidNow(cake: Judged, now: bigint, epoch: bigint): VoidReaso
   if (cake.state === CakeState.Void) return cake.voidReason;
   if (cake.state !== CakeState.Open) return null;
   if (now > cake.content.deadlineAt + CAKE_RESOLVE_LIMIT_SECS) return VoidReason.MissedWindow;
-  const guess = guessVoidNow(cake);
-  if (guess !== null) return guess;
   if (cake.format === Format.Race) return raceVoidNow(cake, now);
   const marks = cakeMarks(cake);
   if (marks.stale !== 0) return VoidReason.StaleFeed;
@@ -102,8 +105,12 @@ export function cakeVoidNow(cake: Judged, now: bigint, epoch: bigint): VoidReaso
   for (const [i, s] of usedSubjects(cake).entries()) {
     for (const what of ["baseline", "measure"] as const) {
       if (hasBit(cake.recorded, recordBit(i, what))) continue;
+      // A level format (F5, F7) on a price has no baseline: only its measure is waited for (`judge_pot`).
+      if (what === "baseline" && s.source === SubjectSource.PythPrice && levelFormat(cake)) continue;
       if (cakeLapsed(cake, s.source, what, now, epoch)) return VoidReason.MissedWindow;
     }
   }
-  return null;
+  // A typed guess's measure at or below zero comes last, once every record is made, as in `judge_pot` (Sprint 53, red team L1): a stale
+  // mark, a changed exponent or a lapsed record outranks it.
+  return guessVoidNow(cake);
 }

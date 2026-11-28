@@ -127,7 +127,9 @@ export function closedPotModel(p: PotAnswer, now: bigint): ClosedPotModel {
       ? POT_COPY.stateLine.Void
       : POT_COPY.voided(reason)
     : state === "Settled" && mode === "OneSided"
-      ? POT_COPY.oneSidedClosed
+      ? p.names?.format === "Guess"
+        ? GUESS.oneSided
+        : POT_COPY.oneSidedClosed
       : state === "Settled" && mode === "NobodyRight"
         ? POT_COPY.nobodyRight
         : POT_COPY.stateLine[state];
@@ -154,7 +156,7 @@ export function closedPotModel(p: PotAnswer, now: bigint): ClosedPotModel {
     tied: !guess && winners.length > 1,
     usdc,
     standing: guess
-      ? GUESS.standing(p.wallets, `${moneyText(total, usdc)} ${unitName}`)
+      ? GUESS.standingClosed(p.wallets, `${moneyText(total, usdc)} ${unitName}`)
       : POT_COPY.standingClosed(moneyText(total, usdc), money.length, money.filter((m) => m > 0n).length, usdc),
     endsLine: `${POT_COPY.endsLabelPast}: ${formatUtc(BigInt(p.deadline_at))}`,
     measuredLine: fromBaseline(p)
