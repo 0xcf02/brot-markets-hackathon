@@ -63,8 +63,8 @@ async function world() {
   const clock = () => Number(now(w.client)) * 1_000;
   (k.deps as { nowMs?: () => number }).nowMs = clock;
   (k.deps.pot as { nowMs?: () => number }).nowMs = clock;
-  k.chain.answer("getProgramAccounts", ([, config]: [unknown, { filters?: { dataSize?: number | bigint; memcmp?: unknown }[] }]) => {
-    const f = config?.filters ?? [];
+  k.chain.answer("getProgramAccounts", (params: unknown[]) => {
+    const f = (params[1] as { filters?: { dataSize?: number | bigint; memcmp?: unknown }[] } | undefined)?.filters ?? [];
     const named = f.map((x) => String((x.memcmp as { bytes?: string } | undefined)?.bytes ?? "")).find((b) => b.length >= 32); // an address
     gpa.push(`size ${f.find((x) => x.dataSize !== undefined)?.dataSize ?? "-"}${named ? ` of ${named}` : ""}`);
     return undefined;
