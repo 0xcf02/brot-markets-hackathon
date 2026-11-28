@@ -2,16 +2,18 @@
  * Purpose: what the LiteSVM tests of the typed guess share (QUESTION-FORMATS-SPEC 1.0.5 sections 6.7 and 7.2; Sprint 52,
  *          F7, question 79 "guess SOL's close on a date"): a guess pot opened on SOL's feed with a grid, its joins at a
  *          chosen time, its measure and resolution with a claimed radius, the tally of every entry in a pass (and the
- *          recount's passes), and the sort the radius is checked against (rule (a), the band on weighted stake, written
+ *          recount's passes), and the sort the radius is checked against (rule CN, the band on counting wallets, written
  *          here apart from the program's `math/pot_guess.rs`). Needs the SBF build.
- * Version: 0.1.0
- * Sprint:  52 (the typed guess)
+ * Version: 0.2.0 (Sprint 53: rule CN's sort, the recount's claim; 0.1.0)
+ * Sprint:  52 (the typed guess); 53
  */
 import type { Address, Instruction, KeyPairSigner } from "@solana/kit";
 
 import { data, eventSlots, ix, ro, rw } from "./instructions";
 import * as P from "./program";
 import { cakeRecordIx, cakeResolveIx, minuteOf, proofsAt } from "./questions-cake-flow";
+import { CAKE_RESOLVE_ARGS } from "./structs-questions-args";
+import { encode } from "./layouts";
 import { entryOf, joinPot, potConfirmIx } from "./questions-pot-flow";
 import { ask, E8, FIXTURE, openPot, PotFormat, potWorld, readPot, readPotEntry, type PotAt } from "./questions-pot-kit";
 import { potFinalizeIx, potTallyIx, settleEntryIx } from "./questions-pot-settle-kit";
@@ -48,8 +50,9 @@ export async function resolveGuess(w: World, at: PotAt, price: bigint, radius: b
   return send(w, [cakeResolveIx(at.cake, at.pot, radius)]);
 }
 
-/** `pot_guess_recount` (69). */
-export const recountIx = (at: PotAt): Instruction => ix([rw(at.pot), ro(at.cake), ...eventSlots()], data(69));
+/** `pot_guess_recount` (69) with a claim (Sprint 53, the pair pass): the claim is tried beside the program's median. */
+export const recountIx = (at: PotAt, radius = 0n): Instruction =>
+  ix([rw(at.pot), ro(at.cake), ...eventSlots()], data(69, encode(CAKE_RESOLVE_ARGS, { radius })));
 
 /** `pot_tally` (68) with NO join: a recount pass counts an entry already tallied. */
 export const countAgainIx = (at: PotAt, entry: Address, baker: Address) => potTallyIx(at, entry, baker, 0, 0);
@@ -69,10 +72,16 @@ export async function tallyAll(w: World, at: PotAt, entries: GuessEntry[], page 
 }
 
 /** The passes after the first, until the radius is confirmed; returns how many were needed. */
-export async function untilConfirmed(w: World, at: PotAt, entries: GuessEntry[], order = entries) {
+export async function untilConfirmed(
+  w: World,
+  at: PotAt,
+  entries: GuessEntry[],
+  order = entries,
+  claimOf: (pass: number) => bigint = () => 0n,
+) {
   let passes = 0;
   while (readPot(w, at.pot).guess_state === 2) {
-    expectOk(await send(w, [recountIx(at)]));
+    expectOk(await send(w, [recountIx(at, claimOf(passes))]));
     for (const e of order) expectOk(await send(w, [await countAgainIx(at, e.entry, e.baker)]));
     passes++;
     if (passes > 30) throw new Error("endless");
@@ -102,16 +111,20 @@ export function weightOf(opens: bigint, close: bigint, at: bigint): bigint {
 }
 export const weighted = (amount: bigint, w: bigint) => (amount === 0n ? 0n : (amount * w) / 10_000n || 1n);
 
-/** The sort of rule (a): the least distance whose weighted early stake within it reaches a tenth of the weighted total. */
-export function sortedRadius(rows: { guess: bigint; weighted: bigint }[], measured: bigint): bigint | null {
+/**
+ * The sort of rule CN (Sprint 53): the least distance whose counting wallets within it reach a tenth of the counting wallets. A
+ * wallet counts when `counts` is not false (its stake reached the pot's minimum); with fewer than two counting wallets every one counts.
+ */
+export function sortedRadius(rows: { guess: bigint; counts?: boolean }[], measured: bigint): bigint | null {
+  const reached = rows.filter((r) => r.counts !== false).length;
   const by = rows
-    .map((r) => ({ d: r.guess > measured ? r.guess - measured : measured - r.guess, w: r.weighted }))
+    .map((r) => ({ d: r.guess > measured ? r.guess - measured : measured - r.guess, c: reached < 2 || r.counts !== false ? 1n : 0n }))
     .sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
-  const total = by.reduce((s, r) => s + r.w, 0n);
+  const total = by.reduce((s, r) => s + r.c, 0n);
   if (total === 0n) return null;
   let within = 0n;
   for (const [i, r] of by.entries()) {
-    within += r.w;
+    within += r.c;
     if ((by[i + 1]?.d ?? -1n) !== r.d && within * 10_000n >= total * 1_000n) return r.d;
   }
   return null;
