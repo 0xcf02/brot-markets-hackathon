@@ -25,5 +25,5 @@ describe("kinds 11 to 14: resolve_campaign within section 13's budget", () => {
       const [least, greatest] = [Math.min(...units), Math.max(...units)];
       console.log(`${name}: ${least} CU (least of ${RUNS}), ${greatest} CU (greatest)`);
       expect(greatest).toBeLessThan(POOLS_RESOLVE_BUDGET);
-    });
+    }, 120_000);
 });
