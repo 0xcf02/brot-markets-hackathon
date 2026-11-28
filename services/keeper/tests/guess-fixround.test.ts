@@ -14,7 +14,7 @@
  * Sprint:  52 (lane qs: the fix round); 53
  */
 import { describe, expect, test } from "bun:test";
-import { CakeState, Format } from "@brot/sdk/read";
+import { CakeState, Format, SubjectSource } from "@brot/sdk/read";
 
 import { createCakeMemory } from "../src/cake-memory";
 import { CLAIM_ALERT_TRIES, CLAIM_WAIT_MS, resolve } from "../src/cake-resolve";
@@ -106,7 +106,7 @@ describe("a measure at or below zero (lane qp's fix round: the program voids Sta
       reads++;
       return { countMin: 10n, entries: [{ guess: 10n, amount: 10n }] };
     };
-    const cake = (measure: bigint) => ({ format: Format.Guess, state: CakeState.Open, records: [{ measure }], infoAt: 0n, content: { opensAt: 100n } }) as never;
+    const cake = (measure: bigint) => ({ format: Format.Guess, state: CakeState.Open, subjects: [{ source: SubjectSource.PythPrice }], records: [{ measure }], infoAt: 0n, content: { opensAt: 100n } }) as never;
     for (const measure of [0n, -1n, -(10n ** 30n)])
       expect(await guessClaim(memory, {} as never, { address: POT as never, cake: cake(measure), opensAt: 100n }, read)).toBe(0n);
     expect([reads, claimsHeld(memory)]).toEqual([0, []]); // nothing read, nothing remembered
