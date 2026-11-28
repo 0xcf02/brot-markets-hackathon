@@ -8,8 +8,12 @@
  *          radius `radiusVerdict` confirms, asked of `radiusVerdict` itself, so a change of the band's rule changes only that function. `0n` for a pot
  *          with no entry (every radius confirms it). Also an entry's early weighted stake from its joins (`guessEntryWeighted`, `weighted_amount`),
  *          which the winners' split still uses.
- * Version: 0.1.0 (split from ./pot-guess.ts; rule CN counts wallets, not weighted stake)
+ * Version: 0.1.1 (provisional marker; 0.1.0 split from ./pot-guess.ts; rule CN counts wallets, not weighted stake)
  * Sprint:  53 (lane qw)
+ *
+ * PROVISIONAL (decisions D11 and D20, 2026-11-28): rule CN, which this mirror equals (it must equal the program's binary in this train), failed its red
+ *          team and goes back to simulation; the band's rule is not chosen. The signature changes with it (a time-aware rule needs the joins' times,
+ *          which `GuessStake` no longer carries), so build nothing more on `countMin`, `guessCounting`, `guessCountMinOf`, `countWithin` or `GuessJoin.counts`.
  */
 import { refuse } from "../errors";
 import { QUESTION_CONSTANTS } from "../questions-constants";

@@ -10,6 +10,11 @@
  *          confirmed flag, in ./pot-settle.ts)
  * Sprint:  48 (lane qw: the pot's math in the SDK); 52; 53
  *
+ * PROVISIONAL (decisions D11 and D20, 2026-11-28): rule CN, which this mirror equals (it must equal the program's binary in this train), failed its red
+ *          team and goes back to simulation; the band's rule is not chosen. The signature changes with it (a time-aware rule needs the joins' times,
+ *          which `GuessStake` no longer carries), so build nothing more on `countMin`, `guessCounting`, `guessCountMinOf`, `countWithin` or `GuessJoin.counts`.
+ *          (Sound under any band: the pass, the bracket, the candidates, the place and the flags.)
+ *
  * "Reaches" is `wallets x 10,000 >= total x 1,000` (`GUESS_SHARE_BPS`), which on integers is `wallets >= ceil(total / 10)`; the distance is
  * `|guess - measured|` of two i128. Every wallet within the confirmed radius WINS, counting or not: the money sums below are the winners'.
  */

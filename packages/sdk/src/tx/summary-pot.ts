@@ -114,7 +114,7 @@ function openingExtras(
     const got = leadingAccounts(
       extra,
       race,
-      `a race on absolute targets takes each subject's own price account (${race.length}), read-only, in subject order, first after the listed accounts`,
+      `a question of which gets there first, on absolute targets, takes each subject's own price account (${race.length}), read-only, in subject order, first after the listed accounts`,
     );
     return "problem" in got ? got.problem : openingTail(type, d, a, got.rest, " after the price accounts");
   }
@@ -145,7 +145,7 @@ function moveExtras(type: B, a: Slots, all: readonly Meta[], ctx: PotCtx): strin
   const got = leadingAccounts(
     all,
     lead,
-    `a join of a race takes each subject's own price account (${lead.length}), read-only, in subject order, before its token tail`,
+    `a join on a question of which gets there first takes each subject's own price account (${lead.length}), read-only, in subject order, before its token tail`,
   );
   if ("problem" in got) return got.problem;
   const extra = got.rest;
