@@ -54,6 +54,7 @@ describe("the published counting script", () => {
     console.log("sent:", JSON.stringify(sent));
     const pot = readPot(w, at.pot);
     expect([pot.status, pot.guess_state]).toEqual([Status.Settling, 3]); // counted, confirmed and finalized by the script
+    expect((pot.guess as { pass: number }).pass).toBe(2); // the script's recount carries the claim: the first pass failed (40), the second confirmed it
     expect(sent.rounds.length).toBeGreaterThanOrEqual(2);
     // Not counting any more: a second run does nothing.
     expect((await runCount({ rpc: k.chain.rpc, payer: helper, pot: at.pot, send: true, timing })).rounds).toEqual([]);

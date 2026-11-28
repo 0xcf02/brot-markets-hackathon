@@ -4,8 +4,8 @@
  *          and after a hostile wrong claim made first by another wallet (the passes after it, recounted), each pot closed to the last unit; the
  *          hostile pot's extra passes are listed ONCE a run, not once a round (red team H1), and fit the bound of a day. The figures are written
  *          to the test's output and pinned loosely here; the log of the session carries them.
- * Version: 0.1.0
- * Sprint:  52 (lane qs: the fix round)
+ * Version: 0.2.0 (Sprint 53: the recount carries the claim, so a hostile first claim is two passes; the million-point day needs the claim unreadable; 0.1.0)
+ * Sprint:  52 (lane qs: the fix round); 53
  */
 import { describe, expect, test } from "bun:test";
 import { Status } from "@brot/sdk/read";
@@ -70,7 +70,7 @@ describe("a guess pot of 200 guesses, from its resolution to its close", () => {
     console.log("200 guesses, own claim:", JSON.stringify(calls), "runs", runs);
     for (const account of l.accounts) expect(gone(l.w, account)).toBe(true);
     expect(await total(l.w, l.wallets, l.accounts, false)).toEqual(l.before);
-    // The claim reads the pot's joins and entries once (two getProgramAccounts); the rest are the entries' listings of the pass and the payments.
+    // The claim lists the pot's entries once (one getProgramAccounts since Sprint 53: the joins are not read); the rest are the entries' listings of the pass and the payments.
     expect(calls.getProgramAccounts ?? 0).toBeLessThan(60);
     expect(l.k.alerts.filter((a) => a.startsWith("guess_pass") || a.startsWith("pot_step_spent"))).toEqual([]);
   }, 600_000);
@@ -82,14 +82,22 @@ describe("a guess pot of 200 guesses, from its resolution to its close", () => {
     for (const account of l.accounts) expect(gone(l.w, account)).toBe(true);
     expect(await total(l.w, l.wallets, l.accounts, false)).toEqual(l.before);
     expect(l.k.alerts.filter((a) => a.startsWith("guess_pass"))).toHaveLength(1); // one extra_pass, not one a pass
-    expect(l.k.alerts.filter((a) => a.includes("daily"))).toEqual([]); // 7 passes of 21 sends: 147 of the day's 200
+    expect(l.k.alerts.filter((a) => a.includes("daily"))).toEqual([]); // two passes (the recount carries the right claim): 94 sends in all, 21 of them the second pass's
     expect(PASS_SENDS_PER_DAY).toBe(200);
-    expect(calls.getProgramAccounts ?? 0).toBeLessThanOrEqual(50); // the entries of a pass are listed once a run, not once a round
+    expect(calls.getProgramAccounts ?? 0).toBeLessThanOrEqual(30); // the entries of a pass are listed once a run, not once a round (24 counted; 43 before the pair pass)
+    expect(calls.sendTransaction ?? 0).toBeLessThanOrEqual(100); // 94 counted; 199 before it: a right claim in the recount ends the search at pass 2
   }, 900_000);
 
-  test("a grid of a million points and a hostile claim: the passes from the second on stop at the day's bound, say so once, and finish the next day", async () => {
-    const l = await opened(10_000n); // (200 - 100) x 10^8 / 10^4 + 1 = 1,000,001 points: up to 20 passes after the claimed one
+  test("a grid of a million points, a hostile claim and the keeper's own claim unreadable: the passes from the second on stop at the day's bound, say so once, and finish the next day", async () => {
+    const l = await opened(10_000n); // (200 - 100) x 10^8 / 10^4 + 1 = 1,000,001 points: 500,001 distances, 19 passes in all, 18 after the first
     const { w, k, at } = l;
+    // The claim's own read is the only `getProgramAccounts` at `confirmed` naming the pot: a node that fails it leaves the recounts to go with the claim 0 after the hour
+    // (the machine's clock moves an hour a run), which is not the radius: the median alone bisects, up to the program's bound, the worst case the daily bound is for.
+    k.chain.answer("getProgramAccounts", (params: unknown[]) => {
+      const o = params[1] as { commitment?: string; minContextSlot?: unknown; filters?: { memcmp?: { bytes?: string } }[] } | undefined;
+      if (o?.commitment === "confirmed" && o.minContextSlot !== undefined && o.filters?.some((f) => f.memcmp?.bytes === at.pot)) throw new Error("the node cannot answer the claim's read");
+      return undefined;
+    });
     setTime(w.client, l.deadline + 30n);
     expect((await k.cycle()).report.recorded).toBe(1);
     expectOk(await send(w, [cakeResolveIx(at.cake, at.pot, 40n * E8)]));
@@ -105,7 +113,7 @@ describe("a guess pot of 200 guesses, from its resolution to its close", () => {
     for (let run = 0; run < 6; run++) await k.cycle(); // still the same day: nothing more is sent
     expect(k.chain.calls.filter((m) => m === "sendTransaction").length).toBe(sends);
     expect(k.alerts.filter((a) => a.includes(":daily:"))).toHaveLength(1); // said once a day
-    // 20 passes of 21 sends is 420 sends at the worst: two or three days at 200 a day, each said once.
+    // 19 passes of 21 sends is about 400 sends at the worst: two or three days at 200 a day, each said once.
     const start = readPot(w, at.pot).review_ends_at as bigint;
     let days = 0;
     while (!gone(w, at.pot) && days++ < 5) {

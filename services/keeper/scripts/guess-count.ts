@@ -5,10 +5,10 @@
  *          person before the 30-day backstop refunds it. The same code the keeper runs: the plan (src/pot-plan.ts, guess-plan.ts) over the pot's
  *          entries, each step built by the SDK's builders (src/pot-usdc.ts's `itemOf`) and landed by the keeper's own landing (simulation first,
  *          instructions the program refuses dropped). It sends ONLY what counts: the page of a tally, the zero-join tally of a later pass, a recount
- *          and, once the radius is confirmed, `pot_finalize`; never a payment (the keeper pays). It stops when the pot is no longer counting, when
+ *          (carrying the claim the keeper would send: the SDK's right radius from the pot's entries) and, once the radius is confirmed, `pot_finalize`; never a payment (the keeper pays). It stops when the pot is no longer counting, when
  *          a round lands nothing, or after `--rounds` rounds (default 30). SIMULATES and sends nothing unless `--yes`. Never run by the lane that
  *          wrote it (no key, no cluster): its test runs on LiteSVM.
- * Version: 0.1.0
+ * Version: 0.2.0 (the pair pass: the recount carries the claim; 0.1.0)
  * Sprint:  53 (lane qs)
  *
  * Usage: bun services/keeper/scripts/guess-count.ts --pot <guess pot address> [--keypair <wallet.json>] [--rounds <n>] [--yes]
@@ -21,7 +21,9 @@ import { join } from "node:path";
 import { address, type TransactionSigner } from "@solana/kit";
 import { readChainTime, rpcFor, type SolanaRpc } from "@brot/sdk/read";
 
+import { createCakeMemory } from "../src/cake-memory";
 import { guessActive, guessDone, isPassStage } from "../src/guess-plan";
+import { guessClaim } from "../src/guess-radius";
 import { landItems, type LandingContext } from "../src/landing";
 import { listPotEntries, readPots, createPotScan, type PotAt } from "../src/pot-chain";
 import { planPot } from "../src/pot-plan";
@@ -47,6 +49,7 @@ export async function runCount(o: CountRun) {
     fees: { floor: 0n, ceiling: 50_000n, maxLamports: 50_000n },
   };
   const rounds: { planned: number; kinds: Record<string, number>; outcomes: Record<string, number> }[] = [];
+  const memory = createCakeMemory();
   let state = "not a guess pot in its passes";
   for (let round = 0; round < (o.rounds ?? 30); round++) {
     const at = await potNow(o.rpc, o.pot);
@@ -56,9 +59,15 @@ export async function runCount(o: CountRun) {
     const chain = await readChainTime(o.rpc);
     const entries = await listPotEntries(o.rpc, address(o.pot));
     // Only what counts; `pot_finalize` once the radius is confirmed (the backstop's refund is the keeper's, or anyone's, past its day).
-    const steps = planPot(at, entries, chain).filter(
+    const planned = planPot(at, entries, chain).filter(
       (s) => s.kind === "tally" || s.kind === "guessRecount" || (s.kind === "finalize" && guessDone(at)),
     );
+    // Every recount carries the radius the SDK's rule gives from the public data (a right claim ends the search at the pass it lands); a read that
+    // fails stops the run with its reason, where the keeper would wait and try again.
+    const claim = planned.some((s) => s.kind === "guessRecount")
+      ? await guessClaim(memory, o.rpc, { address: at.address, cake: at.cake!, opensAt: at.cake!.content.opensAt })
+      : 0n;
+    const steps = planned.map((s) => (s.kind === "guessRecount" ? { ...s, radius: claim } : s));
     if (steps.length === 0) break;
     const results = await landItems(landing, await Promise.all(steps.map((s) => itemOf(s, null))));
     const count = (xs: string[]) => xs.reduce<Record<string, number>>((m, x) => ({ ...m, [x]: (m[x] ?? 0) + 1 }), {});
