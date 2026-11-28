@@ -71,8 +71,10 @@ describe("a guess pot of 200 guesses, from its resolution to its close", () => {
     for (const account of l.accounts) expect(gone(l.w, account)).toBe(true);
     expect(await total(l.w, l.wallets, l.accounts, false)).toEqual(l.before);
     // The claim lists the pot's entries once (one getProgramAccounts since Sprint 53: the joins are not read); the rest are the entries' listings of the pass and the payments.
-    expect(calls.getProgramAccounts ?? 0).toBeLessThan(60);
+    // The counted figures, asserted and not only printed (Sprint 53's fix round, coordinator L5): the zero-join tallies it planned for counted entries are gone.
+    expect([calls.sendTransaction, calls.getProgramAccounts, calls.getMultipleAccounts, calls.simulateTransaction, runs]).toEqual([69, 22, 31, 69, 4]);
     expect(l.k.alerts.filter((a) => a.startsWith("guess_pass") || a.startsWith("pot_step_spent"))).toEqual([]);
+    expect(l.k.logs.filter((x) => x.event === "pot-refused")).toEqual([]); // no step the program refuses (it was 16 `RecountNotAllowed` on this pot: Sprint 53's fix round)
   }, 600_000);
 
   test("a hostile wrong claim: the recounts list the entries once a run, fit the daily bound, and close to the last unit", async () => {
@@ -82,10 +84,12 @@ describe("a guess pot of 200 guesses, from its resolution to its close", () => {
     for (const account of l.accounts) expect(gone(l.w, account)).toBe(true);
     expect(await total(l.w, l.wallets, l.accounts, false)).toEqual(l.before);
     expect(l.k.alerts.filter((a) => a.startsWith("guess_pass"))).toHaveLength(1); // one extra_pass, not one a pass
+    expect(l.k.logs.filter((x) => x.event === "pot-refused")).toEqual([]); // 0 refusals on 200 guesses (it was 16: the next round planned a zero-join tally for each entry a page had counted)
     expect(l.k.alerts.filter((a) => a.includes("daily"))).toEqual([]); // two passes (the recount carries the right claim): 94 sends in all, 21 of them the second pass's
     expect(PASS_SENDS_PER_DAY).toBe(200);
-    expect(calls.getProgramAccounts ?? 0).toBeLessThanOrEqual(30); // the entries of a pass are listed once a run, not once a round (24 counted; 43 before the pair pass)
-    expect(calls.sendTransaction ?? 0).toBeLessThanOrEqual(100); // 94 counted; 199 before it: a right claim in the recount ends the search at pass 2
+    // 94 sends (199 before the pair pass: a right claim in the recount ends the search at pass 2), the entries listed once a run (24; 43 before), 95 simulations (110 before
+    // the fix round: the 16 refused zero-join tallies, one extra simulation each, are gone), 41 reads of the pots, 5 runs.
+    expect([calls.sendTransaction, calls.getProgramAccounts, calls.getMultipleAccounts, calls.simulateTransaction, runs]).toEqual([94, 24, 41, 95, 5]);
   }, 900_000);
 
   test("a grid of a million points, a hostile claim and the keeper's own claim unreadable: the passes from the second on stop at the day's bound, say so once, and finish the next day", async () => {

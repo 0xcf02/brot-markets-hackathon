@@ -22,7 +22,7 @@ describe("L5: a chunk landed as two transactions is two sends of the bound", () 
     const entries = 25; // more than a round's 24: no pot_finalize rides the last count
     const at = {
       ...base,
-      cake: { format: Format.Guess, state: CakeState.Resolved, records: [{ measure: 15_000n }], content: { opensAt: 1n, targets: [10_000n, 20_000n, 100n] } },
+      cake: { format: Format.Guess, state: CakeState.Resolved, records: [{ measure: 15_000n }], content: { opensAt: 1n, guessMin: 10_000n, guessMax: 20_000n, guessStep: 100n } },
       pot: {
         ...base.pot,
         ...{ entryCount: entries, joinCount: entries, joinsTallied: entries, guessState: GUESS_RUNNING, guess: { pass: 2, entriesPassed: 0 } },

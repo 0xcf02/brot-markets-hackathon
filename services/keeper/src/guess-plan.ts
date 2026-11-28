@@ -27,6 +27,9 @@ import {
 import type { PotAt, PotEntryAt } from "./pot-chain";
 import type { PotStep } from "./pot-plan";
 
+/** The steps one round of a pot's pass takes (pot-round.ts): a pass with this many entries left or fewer is on its LAST count. */
+export const ROUND_STEPS = 24;
+
 /** `Pot.guess_state` (interface section 7). */
 export const GUESS_RUNNING = 1;
 export const GUESS_FAILED = 2;
@@ -34,9 +37,19 @@ export const GUESS_CONFIRMED = 3;
 
 export const isGuessCake = (cake: Pick<Cake, "format">): boolean => cake.format === Format.Guess;
 
+/**
+ * The grid of a guess Cake: `guessMin`, `guessMax` and `guessStep` (the Cake's own fields for F7; `targets` is F8's and is ZERO on a guess Cake the
+ * program wrote, which is what made `passBound` 0 on every real pot: red team M3 of Sprint 53's delta).
+ */
+export const gridOf = (cake: Pick<Cake, "content">) => ({
+  min: cake.content.guessMin,
+  max: cake.content.guessMax,
+  step: cake.content.guessStep,
+});
+
 /** The grid's points: `(max - min) / step + 1`, 0 when the Cake's grid is not one (the program refuses such an opening). */
 export function gridPoints(cake: Pick<Cake, "content">): bigint {
-  const [min, max, step] = [cake.content.targets[0], cake.content.targets[1], cake.content.targets[2]];
+  const { min, max, step } = gridOf(cake);
   if (min === undefined || max === undefined || step === undefined || step <= 0n || max <= min) return 0n;
   return (max - min) / step + 1n;
 }
@@ -48,7 +61,7 @@ export function gridPoints(cake: Pick<Cake, "content">): bigint {
  * grid that is not one, falls back to the grid's points, an upper bound of the distances.
  */
 export function passBound(cake: Pick<Cake, "content" | "records">): number {
-  const [min, max, step] = [cake.content.targets[0], cake.content.targets[1], cake.content.targets[2]];
+  const { min, max, step } = gridOf(cake);
   const measured = cake.records?.[0]?.measure ?? 0n; // a Cake read has its records; a fake may not
   if (min !== undefined && max !== undefined && step !== undefined && step > 0n && max > min && measured > 0n)
     return guessPassBound(guessCandidates({ min, max, step }, measured)) - 1;
@@ -68,8 +81,12 @@ export const isPassStage = (at: PotAt): boolean =>
   guessActive(at) && (at.pot.status === Status.InReview || at.pot.status === Status.Contested);
 
 /**
- * The entries as they stand after the tallies that landed (pure; the keeper lists a pass's entries once a run, not once a round: red team H1):
- * a first-pass page moves the entry's `joinsTallied` to the page's end, a zero-join tally of a later pass sets the entry's pass.
+ * The entries as they stand after the tallies that landed (pure; the keeper lists a pass's entries once a run, not once a round: red team H1): a
+ * first-pass page moves the entry's `joinsTallied` to the page's end, and the page that reaches its `joinCount` COUNTS the entry into the running pass
+ * in the same call (`pot_tally.rs`: `guess_count::count`), so its `pass` is the pot's (the fix round, red team L1 and differential L1: it was left at 0,
+ * so the next round of the same pass planned a zero-join tally for it, which the program refuses as `RecountNotAllowed`: 16 refusals on 200 guesses,
+ * a simulation each, a back-off on the key the next pass's real count uses, and no `pot_finalize` on the last count). A zero-join tally of a later
+ * pass sets the entry's pass too.
  */
 export function afterLanded(entries: readonly PotEntryAt[], landed: readonly PotStep[], pass: number): PotEntryAt[] {
   const tallies = landed.filter((s): s is Extract<PotStep, { kind: "tally" }> => s.kind === "tally");
@@ -77,7 +94,7 @@ export function afterLanded(entries: readonly PotEntryAt[], landed: readonly Pot
     const mine = tallies.filter((s) => s.baker === own.entry.baker && s.answer === own.entry.answer);
     if (mine.length === 0) return own;
     const joinsTallied = Math.max(own.entry.joinsTallied, ...mine.filter((s) => !s.recount).map((s) => s.to));
-    const counted = mine.some((s) => s.recount === true);
+    const counted = mine.some((s) => s.recount === true) || (joinsTallied >= own.entry.joinCount && joinsTallied > own.entry.joinsTallied);
     return { ...own, entry: { ...own.entry, joinsTallied, pass: counted ? Math.max(own.entry.pass, pass) : own.entry.pass } };
   });
 }
@@ -133,4 +150,13 @@ export function rideFinalize(at: PotAt, steps: readonly PotStep[], eligible: rea
   if (!isPassStage(at) || at.pot.guessState !== GUESS_RUNNING || eligible.length === 0) return null;
   if (steps.length > eligible.length || !eligible.every((s) => s.kind === "tally")) return null;
   return { kind: "finalize", pot: at.address, ride: true };
+}
+
+/**
+ * Whether a guess pot in its passes is on its LAST count: at most one round of entries is left to count (a failed pass counts them all again), so
+ * the next round ends the pass and `pot_finalize` rides it (`rideFinalize`). The day's call budget (call-budget.ts) never holds that count.
+ */
+export function onLastCount(at: PotAt): boolean {
+  const left = at.pot.guessState === GUESS_FAILED ? at.pot.entryCount : at.pot.entryCount - at.pot.guess.entriesPassed;
+  return left <= ROUND_STEPS;
 }

@@ -34,7 +34,7 @@ function potOf(o: { state?: number; pass?: number; joinsTallied?: number; entrie
       format: o.format ?? Format.Guess,
       state: CakeState.Resolved,
       records: [{ measure: 15_000n }], // on a grid point: 51 distinct distances, 6 passes in all
-      content: { targets: [10_000n, 20_000n, 100n] },
+      content: { guessMin: 10_000n, guessMax: 20_000n, guessStep: 100n },
     },
     pot: {
       ...{ status: Status.InReview, voidReason: o.void ?? VoidReason.None, finalAt: FINAL, entriesCloseAt: 1n, reviewEndsAt: FINAL },
@@ -119,9 +119,9 @@ describe("the plan of a typed guess's pot", () => {
 describe("a typed guess's grid and alerts", () => {
   test("the points and the program's bound of passes: floor(log2(distinct distances)) after the first (the pair pass)", () => {
     expect(gridPoints(potOf().cake!)).toBe(101n);
-    expect(gridPoints({ content: { targets: [5n, 5n, 1n] } } as never)).toBe(0n);
+    expect(gridPoints({ content: { guessMin: 5n, guessMax: 5n, guessStep: 1n } } as never)).toBe(0n);
     const bound = (min: bigint, max: bigint, measured: bigint | null) =>
-      passBound({ content: { targets: [min, max, 1n] }, records: measured === null ? [] : [{ measure: measured }] } as never);
+      passBound({ content: { guessMin: min, guessMax: max, guessStep: 1n }, records: measured === null ? [] : [{ measure: measured }] } as never);
     // the grid 0..100 read at 50: 51 distances (0 to 50), floor(log2 51) = 5 after the first, 6 in all (it was ceil(log2 101) = 7 after the claimed one)
     expect(bound(0n, 100n, 50n)).toBe(5);
     expect(passBound(potOf().cake!)).toBe(5);
