@@ -7,8 +7,9 @@
  *          finished run. Since Sprint 50 a run ends with the pots' duties (pot-duty.ts): the tally, the snapshot, the
  *          payments and the close, each pot its own try.
  *          Since Sprint 51 a run also plans F9's Clock crossings (crossing-duty.ts) after the duties.
- * Version: 0.3.0 (Sprint 51: the crossings; 0.2.0, Sprint 50: the pots; 0.1.0)
- * Sprint:  47 (lane qs: the fix round); 50; 51
+ *          Since Sprint 53 the runner also tells the pace which pots are waiting (`waiting`, pot-waiting.ts).
+ * Version: 0.4.0 (Sprint 53: `waiting`; 0.3.0, Sprint 51: the crossings; 0.2.0, Sprint 50: the pots; 0.1.0)
+ * Sprint:  47 (lane qs: the fix round); 50; 51; 53
  */
 import { cakeDuties, openCakes, type CakeDutyDeps, type CakeReport, type CakeTask } from "./cake-duty";
 import { watchGuess } from "./guess-alerts";
@@ -18,6 +19,8 @@ import { cakeScan, type ScanReport } from "./cake-scan";
 import type { ChainView } from "./chain";
 import type { LandingContext } from "./landing";
 import { potDuties, type PotReport } from "./pot-duty";
+import type { Waiting } from "./pot-pace";
+import { potWaiting } from "./pot-waiting";
 
 export type CakeRunReport =
   { duties: CakeReport; scan: ScanReport; pots: PotReport | null; ms: number } | { error: string };
@@ -29,6 +32,8 @@ export type CakeRunner = {
   last(): CakeRunReport | null;
   /** Resolves when no run is in flight (tests, a clean stop). */
   idle(): Promise<void>;
+  /** Sprint 53: the chain second a pot's duties wait until (a spent daily bound, a back-off), for the pace; null: not waiting. */
+  waiting: Waiting;
 };
 
 export function createCakeRunner(deps: CakeDutyDeps): CakeRunner {
@@ -36,6 +41,7 @@ export function createCakeRunner(deps: CakeDutyDeps): CakeRunner {
   let running: Promise<void> | null = null;
   let last: CakeRunReport | null = null;
   return {
+    waiting: potWaiting(deps, clock),
     kick(view, landing) {
       if (running) return false;
       running = (async () => {

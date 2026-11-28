@@ -13,9 +13,12 @@
  * Version: 0.2.0 (the fix round: extra_pass for a confirmed pot too and once a day; bound_reached only when the last pass failed; 0.1.0)
  * Sprint:  52 (lane qs)
  */
+import type { ChainTime } from "@brot/sdk/read";
+
 import type { Alerter } from "./alert";
 import type { CakeMemory } from "./cake-memory";
 import type { ChainView } from "./chain";
+import { boundFigures, perDayOf } from "./guess-budget";
 import { GUESS_CONFIRMED, GUESS_FAILED, gridPoints, guessActive, guessDone, guessLimitAt, passBound } from "./guess-plan";
 import type { PotAt } from "./pot-chain";
 import { finalMoment } from "./pot-plan";
@@ -45,6 +48,18 @@ export function sayExtraPass(deps: Deps, at: PotAt, pass: number, now: bigint) {
   }
 }
 
+/** `daily_bound`, once a pot a UTC day, with the figures (guess-budget.ts): said where the bound is first met and where a spent bound is found. */
+export function sayDailyBound(deps: Deps, at: PotAt, chain: ChainTime, batch: number) {
+  try {
+    const day = chain.unixTimestamp / DAY_SECS;
+    if (!deps.memory.firstAlert(`guess_pass:${at.address}:daily:${day}`)) return;
+    const detail = boundFigures(at, chain.unixTimestamp, batch, finalMoment(at, chain), perDayOf(deps.memory));
+    deps.alerter?.alert("guess_pass", `${at.address}:daily:${day}`, { ...detail, stage: "daily_bound", runbook: "guess-pass" });
+  } catch {
+    // an alert never stops a cycle
+  }
+}
+
 /** Every guess pot of the cycle's view, its alerts. Never throws. */
 export function watchGuess(deps: Deps, view: Pick<ChainView, "pots" | "chain">) {
   const now = view.chain.unixTimestamp;
@@ -59,8 +74,8 @@ export function watchGuess(deps: Deps, view: Pick<ChainView, "pots" | "chain">) 
       const base = { pot: at.address, pass: p.guess.pass, state: p.guessState, bound, points: Number(points) };
       // One a pot a day, with the pass it had then: a pass that confirms inside one run is heard of too (confirmed or not).
       if (p.guess.pass >= 2) sayExtraPass(deps, at, p.guess.pass, now);
-      if (guessDone(at)) continue;
-      if (boundReached(p.guess.pass, p.guessState, bound) && p.guessState !== GUESS_CONFIRMED)
+      if (guessDone(at) && p.guessState !== GUESS_CONFIRMED) continue; // a pot nobody entered has nothing to count and nothing to lose
+      if (p.guessState !== GUESS_CONFIRMED && boundReached(p.guess.pass, p.guessState, bound))
         say("guess_pass", `${at.address}:bound`, { ...base, stage: "bound_reached", runbook: "guess-pass" });
       const final = finalMoment(at, view.chain);
       const limit = final === null ? null : guessLimitAt(final); // no backstop is near while the question is not final
@@ -69,6 +84,12 @@ export function watchGuess(deps: Deps, view: Pick<ChainView, "pots" | "chain">) 
       const after = since === null ? undefined : [...FINAL_MARKS_SECS].reverse().find((m) => since >= m);
       const before = left === null ? undefined : [...LEFT_MARKS_SECS].reverse().find((m) => left <= m);
       const more = { ...base, backstopAt: limit === null ? 0 : Number(limit), runbook: "guess-unconfirmed" };
+      // Sprint 53 (red team M1): a CONFIRMED pot whose `pot_finalize` has not landed keeps the backstop's marks: past the limit it is a refund.
+      if (p.guessState === GUESS_CONFIRMED) {
+        if (before !== undefined)
+          say("guess_unconfirmed", `${at.address}:left:${before}`, { ...more, stage: "backstop_near", confirmed: 1 });
+        continue;
+      }
       if (after !== undefined) say("guess_unconfirmed", `${at.address}:final:${after}`, { ...more, stage: "after_final" });
       if (before !== undefined) say("guess_unconfirmed", `${at.address}:left:${before}`, { ...more, stage: "backstop_near" });
     } catch {

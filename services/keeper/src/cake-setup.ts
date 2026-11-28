@@ -24,6 +24,7 @@ import { loadHermesSettings, type HermesSetup } from "./config-hermes";
 import type { LandingContext } from "./landing";
 import type { UsdcState } from "./usdc-state";
 import { hermesClient } from "./pyth-hermes";
+import { setPerDay, perDayFromEnv } from "./guess-budget";
 import { capFromEnv } from "./race-cap";
 import { loadRaceState, saveRaceState } from "./race-state";
 import { rereadProofs } from "./stage1-proofs";
@@ -68,6 +69,7 @@ export function cakeSetup(o: {
   const meta = { program: String(PROGRAM_ID), cluster: o.cluster }; // a file of another program or cluster is ignored
   // Sprint 52: the races' scans share a request cap and a 429 pause on the key the pusher shares (KEEPER_RACE_REQUESTS_PER_MIN).
   const memory = createCakeMemory(racePath ? loadRaceState(racePath, o.log, meta) : undefined, capFromEnv());
+  setPerDay(memory, perDayFromEnv()); // Sprint 53 (M2): KEEPER_GUESS_PASS_SENDS_PER_DAY, refused outside 20 to 1,000
   if (racePath) memory.persistRace = () => saveRaceState(racePath, memory.race, o.log, meta);
   const duty: CakeDutyDeps = {
     memory,

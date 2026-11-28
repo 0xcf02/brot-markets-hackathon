@@ -33,7 +33,7 @@ import type { PotAt, PotEntryAt } from "./pot-chain";
 
 export type PotStep =
   | { kind: "tally"; pot: Address; baker: Address; answer: number; from: number; to: number; recount?: boolean }
-  | { kind: "finalize"; pot: Address }
+  | { kind: "finalize"; pot: Address; ride?: boolean }
   | { kind: "guessRecount"; pot: Address }
   | { kind: "settleEntry"; pot: Address; baker: Address; answer: number }
   | { kind: "collectFee"; pot: Address }
@@ -145,6 +145,9 @@ export function planPot(at: PotAt, entries: readonly PotEntryAt[] | null, chain:
   return steps;
 }
 
+/** Whether a step key is a `pot_finalize` that rides the last count's transaction (guess-plan.ts `rideFinalize`). */
+export const isRide = (key: string): boolean => key.startsWith("potFinalizeRide:");
+
 /** A step's identity across cycles (its back-off key and its log name). */
 export function potStepKey(step: PotStep): string {
   switch (step.kind) {
@@ -152,6 +155,8 @@ export function potStepKey(step: PotStep): string {
       return `potTally:${step.pot}:${step.baker}:${step.answer}:${step.recount ? "recount" : step.from}`;
     case "settleEntry":
       return `potEntry:${step.pot}:${step.baker}:${step.answer}`;
+    case "finalize":
+      return step.ride === true ? `potFinalizeRide:${step.pot}` : `potFinalize:${step.pot}`;
     case "sponsorPrize":
       return `potPrize:${step.pot}:${step.sponsor}`;
     default:

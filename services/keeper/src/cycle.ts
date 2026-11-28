@@ -30,20 +30,20 @@ import { Status, type Cluster } from "@brot/sdk/read";
 import type { CakeRunReport, CakeRunner } from "./cake-runner";
 import type { ChainWatch } from "./chain-watch";
 import type { ClockDuties } from "./clock-duty";
-import { contestTask, type ContestDeps, type ContestReport } from "./contest";
+import type { ContestDeps, ContestReport } from "./contest";
 import { readChainView, type ChainView } from "./chain";
 import type { Directory } from "./directory";
 import type { LandingContext } from "./landing";
 import { log } from "./log";
-import { worthSimulating } from "./prefilter";
-import { poolTask, type PoolMemory } from "./pool-window";
+import type { PoolMemory } from "./pool-window";
 import type { PotScan } from "./pot-chain";
 import { readPotsCached } from "./pot-pace";
 import type { PythReport, PythWatch } from "./pyth-watch";
 import { paceOf, type Pace } from "./pace";
-import { holdable, holdState, type RefusalHold } from "./refusal-hold";
-import { tryResolve, type Attempt, type AttemptResult } from "./resolve";
+import type { RefusalHold } from "./refusal-hold";
+import type { Attempt } from "./resolve";
 import { settleTask, type SettleContext, type SettleReport } from "./settle";
+import { contestReport, errorText, poolReport, pythReport, resolveOpen } from "./cycle-tasks";
 import { exposureOf, openCampaignsUsage } from "./watch-rules";
 
 export type CycleContext = {
@@ -103,81 +103,6 @@ export type CycleReport = {
   pace: Pace;
 };
 
-const ACTIONS: readonly Attempt[] = ["resolved", "wouldResolve", "refused", "failed"];
-
-/** The resolve loop; `clockHeld` are the campaigns the Clock duties hold, left to them; `held` counts the refusal hold's. */
-async function resolveOpen(
-  ctx: CycleContext,
-  landing: LandingContext,
-  view: ChainView,
-  clockHeld: ReadonlySet<string>,
-  now: number,
-) {
-  const hold = ctx.refusals ?? null;
-  const counts: Record<Attempt, number> = { resolved: 0, wouldResolve: 0, notYet: 0, refused: 0, failed: 0 };
-  const attempts: AttemptResult[] = [];
-  let skipped = 0;
-  let held = 0;
-  const opens = view.campaigns.filter((item) => item.campaign.status === Status.Open);
-  hold?.keepOnly(new Set(opens.map((open) => String(open.address))));
-  for (const open of opens) {
-    const metric = view.metrics.get(open.campaign.metricAccount) ?? null;
-    const verdict = worthSimulating(open.campaign, metric, view.chain, ctx.build ?? "devnet");
-    if (verdict.feedWaitEnded) ctx.settle.alerter?.alert("feed_wait_ended", open.address, { why: verdict.why });
-    if (!verdict.simulate || clockHeld.has(open.address)) {
-      skipped++;
-      continue;
-    }
-    const state = hold ? holdState(open.campaign, metric, view.chain) : null;
-    if (hold && !hold.ready(open.address, state, now)) {
-      held++;
-      continue;
-    }
-    let result: AttemptResult;
-    try {
-      result = await tryResolve(landing, open);
-    } catch (error) {
-      result = { attempt: "failed", campaign: open.address, detail: errorText(error) };
-    }
-    counts[result.attempt]++;
-    attempts.push(result);
-    if (ACTIONS.includes(result.attempt)) log(result.attempt, { campaign: result.campaign, detail: result.detail });
-    const reason = result.attempt === "refused" ? result.detail : null;
-    hold?.record(open.address, state, reason, holdable(reason, open.campaign, metric, view.chain), now);
-  }
-  return { counts, attempts, skipped, held };
-}
-
-/** Sprint 43: the windows' lead is the gap cap's ceiling, 600 s, so the heartbeat and the first track precede it. */
-const POOL_LEAD = 600n;
-const POOL_TRACK_EVERY = 600n;
-
-async function poolReport(ctx: CycleContext, landing: LandingContext, view: ChainView): Promise<CycleReport["pool"]> {
-  if (!ctx.pool) return null;
-  try {
-    const results = await poolTask(landing, view.campaigns, view.chain.unixTimestamp, ctx.pool, {
-      lead: POOL_LEAD,
-      trackEverySecs: POOL_TRACK_EVERY,
-    });
-    for (const r of results.filter((x) => x.outcome === "failed" || x.outcome === "refused")) log("pool", r);
-    return {
-      landed: results.filter((r) => r.outcome === "landed" || r.outcome === "wouldSend").length,
-      failed: results.filter((r) => r.outcome === "failed" || r.outcome === "refused").length,
-    };
-  } catch (error) {
-    return { error: errorText(error) };
-  }
-}
-
-async function pythReport(ctx: CycleContext, landing: LandingContext): Promise<CycleReport["pyth"]> {
-  if (!ctx.pyth) return null;
-  try {
-    return await ctx.pyth.check(landing.rpc);
-  } catch (error) {
-    return { error: errorText(error) };
-  }
-}
-
 export async function runCycle(ctx: CycleContext, dryRun: boolean): Promise<CycleReport> {
   const started = Date.now();
   const landing: LandingContext = { ...ctx.landing, dryRun };
@@ -191,7 +116,8 @@ export async function runCycle(ctx: CycleContext, dryRun: boolean): Promise<Cycl
   }
   if (ctx.pots) {
     // Sprint 52's fix round (red team H2): a quiet list of pots is kept up to 10 minutes and read by no call (pot-pace.ts).
-    await readPotsCached(landing.rpc, ctx.pots, view.config, Date.now(), view.chain, { log, alerter: ctx.settle.alerter })
+    const observe = { log, alerter: ctx.settle.alerter };
+    await readPotsCached(landing.rpc, ctx.pots, view.config, Date.now(), view.chain, observe, ctx.cake?.waiting)
       .then((pots) => void (view.pots = pots))
       .catch((error: unknown) => log("pot-read", { detail: errorText(error) }));
   }
@@ -227,17 +153,8 @@ export async function runCycle(ctx: CycleContext, dryRun: boolean): Promise<Cycl
     readBatches: view.batches,
     listed: view.listed ?? true,
     alerts,
-    pace: paceOf(view, { counts, settle, contest, pool }),
+    pace: paceOf(view, { counts, settle, contest, pool, cake }, ctx.cake?.waiting),
   };
 }
 
-async function contestReport(ctx: CycleContext, landing: LandingContext, view: ChainView) {
-  if (!ctx.contest) return null;
-  try {
-    return await contestTask(ctx.contest, landing, view, ctx.settle.enabled);
-  } catch (error) {
-    return { error: errorText(error) };
-  }
-}
-
-export const errorText = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+export { errorText };

@@ -9,8 +9,8 @@
  *          before the question is final, so a limit counted from the resolution would refund a pot under a 30-day review window) with the radius
  *          still unconfirmed the pot is finalized as a Refund with no tally (`pot_finalize` takes the backstop itself).
  *          A pot with the Cake's state not resolved, a void, or a question not final yet has nothing here.
- * Version: 0.1.0
- * Sprint:  52 (lane qs)
+ * Version: 0.2.0 (Sprint 53: the ride of `pot_finalize` on the last count; 0.1.0)
+ * Sprint:  52 (lane qs); 53
  */
 import type { Address } from "@solana/kit";
 import { CakeState, Format, QUESTION_CONSTANTS, Status, VoidReason, type Cake } from "@brot/sdk/read";
@@ -104,4 +104,16 @@ export function guessSteps(
     }),
   );
   return [...pages, ...zero];
+}
+
+/**
+ * The `pot_finalize` that rides the LAST count's transaction (Sprint 53, red team I4): when every step the plan has left is a page of the
+ * tally (`steps`), all of them in this round (`eligible`), the last transaction's counts end the pass, and if they confirm the radius the
+ * `pot_finalize` after them passes its simulation in the same transaction; if they do not, the landing's own simulation drops it (a refused
+ * ride is no step, no try and no back-off: its key is its own) and the counts go alone. It saves the round that read the pot again.
+ */
+export function rideFinalize(at: PotAt, steps: readonly PotStep[], eligible: readonly PotStep[]): PotStep | null {
+  if (!isPassStage(at) || at.pot.guessState !== GUESS_RUNNING || eligible.length === 0) return null;
+  if (steps.length > eligible.length || !eligible.every((s) => s.kind === "tally")) return null;
+  return { kind: "finalize", pot: at.address, ride: true };
 }

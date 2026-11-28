@@ -19,13 +19,13 @@ import type { Alerter } from "./alert";
 import { withRetry } from "./backoff";
 import { fetchMany } from "./chain";
 import { landItems, reservedOnly, type ItemResult, type LandingContext } from "./landing";
-import { sayExtraPass } from "./guess-alerts";
-import { afterLanded, isPassStage } from "./guess-plan";
-import { bounded, boundFigures, noteSends, sendsLeft } from "./guess-budget";
+import { sayDailyBound, sayExtraPass } from "./guess-alerts";
+import { afterLanded, isPassStage, rideFinalize } from "./guess-plan";
+import { bounded, noteSends, sendsLeft } from "./guess-budget";
 import { listPotEntries, type PotAt, type PotEntryAt } from "./pot-chain";
 import type { PotDutyDeps, PotReport } from "./pot-duty";
 import { releaseHolds } from "./pot-held";
-import { finalMoment, needsPotEntries, planPot, potStepKey, type PotStep } from "./pot-plan";
+import { isRide, needsPotEntries, planPot, potStepKey, type PotStep } from "./pot-plan";
 import { dryKey, remember, type PotState } from "./pot-state";
 import { itemOf, landPotUsdc } from "./pot-usdc";
 import { alertInvariants } from "./settle-alert";
@@ -75,6 +75,11 @@ async function land(run: PotRun, at: PotAt, steps: readonly PotStep[]) {
   }
   return { results: await landItems(landing, await Promise.all(steps.map((s) => itemOf(s, null)))), held: [] };
 }
+
+/** The transactions a chunk's results sent: each signature once; a dry run's simulated chunk counts as one (nothing is sent, nothing bounds it else). */
+export const transactionsOf = (results: readonly ItemResult[]): number =>
+  new Set(results.flatMap((r) => (r.signature === undefined ? [] : [r.signature]))).size +
+  (results.some((r) => r.outcome === "wouldSend") ? 1 : 0);
 
 /** `EscrowRentUnavailable` and `PotNotFinal`: the program's own waits, never a step the keeper keeps getting wrong. */
 export const ESCROW_RENT_UNAVAILABLE = 6271;
@@ -138,20 +143,20 @@ export async function potPass(run: PotRun, first: PotAt): Promise<PotPass> {
     if (eligible.length === 0) break;
     const results: ItemResult[] = [];
     let newHeld = 0;
-    // The passes from the second on are bounded a day (guess-budget.ts): past it the pot waits for the next day, alerted once a day.
+    // The passes from the second on are bounded a day (guess-budget.ts): past it the pot waits for the next day, alerted once a day. The bound
+    // holds a transaction that counts (a tally or a recount) and never `pot_finalize` (Sprint 53, red team M1); what it counts is what landed (L5).
     const limited = passes && bounded(current);
-    for (const part of chunks(eligible, Math.max(1, landing.batchMax))) {
+    const rider = rideFinalize(current, steps, eligible);
+    for (const part of chunks(rider === null ? eligible : [...eligible, rider], Math.max(1, landing.batchMax))) {
       if (!run.inBudget()) break; // the run's time is checked between transactions, not only between pots
-      if (limited && sendsLeft(deps.memory, current.address, chain.unixTimestamp) === 0) {
-        const detail = boundFigures(current, chain.unixTimestamp, landing.batchMax, finalMoment(current, chain));
-        const day = chain.unixTimestamp / 86_400n;
-        if (deps.memory.firstAlert(`guess_pass:${current.address}:daily:${day}`))
-          deps.alerter?.alert("guess_pass", `${current.address}:daily:${day}`, { ...detail, stage: "daily_bound", runbook: "guess-pass" });
+      const counts = limited && part.some((s) => s.kind === "tally" || s.kind === "guessRecount");
+      if (counts && sendsLeft(deps.memory, current.address, chain.unixTimestamp) === 0) {
+        sayDailyBound(deps, current, chain, landing.batchMax);
         break;
       }
-      if (limited) noteSends(deps.memory, current.address, chain.unixTimestamp, 1);
       const out = await land(run, current, part);
-      results.push(...out.results);
+      if (counts) noteSends(deps.memory, current.address, chain.unixTimestamp, transactionsOf(out.results));
+      results.push(...out.results.filter((x) => !(isRide(x.key) && x.outcome !== "landed"))); // a ride that was refused is no step
       for (const key of out.held) {
         if (!held.has(key)) newHeld++;
         held.add(key);

@@ -1,0 +1,85 @@
+/**
+ * Purpose: the published counting script of a typed guess's pot (QUESTION-FORMATS-SPEC 1.0.5 section 6.7; Sprint 53, lane qs, red team M2; the runbook
+ *          `guess-pass` and `guess-unconfirmed`): any wallet sends the counts the keeper would send, WITHOUT the keeper's daily bound, so a pot
+ *          whose hostile first claim needs more transactions than the bound lets through in time (the table of the runbook) is finished by a
+ *          person before the 30-day backstop refunds it. The same code the keeper runs: the plan (src/pot-plan.ts, guess-plan.ts) over the pot's
+ *          entries, each step built by the SDK's builders (src/pot-usdc.ts's `itemOf`) and landed by the keeper's own landing (simulation first,
+ *          instructions the program refuses dropped). It sends ONLY what counts: the page of a tally, the zero-join tally of a later pass, a recount
+ *          and, once the radius is confirmed, `pot_finalize`; never a payment (the keeper pays). It stops when the pot is no longer counting, when
+ *          a round lands nothing, or after `--rounds` rounds (default 30). SIMULATES and sends nothing unless `--yes`. Never run by the lane that
+ *          wrote it (no key, no cluster): its test runs on LiteSVM.
+ * Version: 0.1.0
+ * Sprint:  53 (lane qs)
+ *
+ * Usage: bun services/keeper/scripts/guess-count.ts --pot <guess pot address> [--keypair <wallet.json>] [--rounds <n>] [--yes]
+ *        The RPC URL (it may carry a key): `RPC_URL_FILE=<a file holding it>`, or `RPC_URL=<url>` in the environment; `--rpc <url>` for a
+ *        public URL only. No RPC URL is printed, not even its host: only where it came from. Without any, the public devnet's. The wallet
+ *        pays the fee of each transaction (about 5,000 lamports and a priority fee of at most 50,000 micro-lamports a unit) and nothing else.
+ */
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { address, type TransactionSigner } from "@solana/kit";
+import { readChainTime, rpcFor, type SolanaRpc } from "@brot/sdk/read";
+
+import { guessActive, guessDone, isPassStage } from "../src/guess-plan";
+import { landItems, type LandingContext } from "../src/landing";
+import { listPotEntries, readPots, createPotScan, type PotAt } from "../src/pot-chain";
+import { planPot } from "../src/pot-plan";
+import { itemOf } from "../src/pot-usdc";
+import type { SendTiming } from "../src/send";
+import { loadKeeperSigner } from "../src/signer";
+import { rpcUrlOf } from "./race-record";
+
+export type CountRun = { rpc: SolanaRpc; payer: TransactionSigner; pot: string; send: boolean; rounds?: number; timing?: SendTiming };
+
+/** The pot as the chain holds it now (through the keeper's own reader), or null when its account is gone. */
+async function potNow(rpc: SolanaRpc, pot: string): Promise<PotAt | null> {
+  const scan = createPotScan();
+  scan.known.add(pot);
+  scan.nextAt = Number.MAX_SAFE_INTEGER; // no discovery: the one pot named
+  return (await readPots(rpc, scan, null, 0))[0] ?? null;
+}
+
+/** Counts the pot round by round; the summary names, per round, what was planned and what each step did. */
+export async function runCount(o: CountRun) {
+  const landing: LandingContext = {
+    ...{ rpc: o.rpc, payer: o.payer, dryRun: !o.send, batchMax: 10, ...(o.timing ? { timing: o.timing } : {}) },
+    fees: { floor: 0n, ceiling: 50_000n, maxLamports: 50_000n },
+  };
+  const rounds: { planned: number; kinds: Record<string, number>; outcomes: Record<string, number> }[] = [];
+  let state = "not a guess pot in its passes";
+  for (let round = 0; round < (o.rounds ?? 30); round++) {
+    const at = await potNow(o.rpc, o.pot);
+    if (at === null) throw new Error(`no pot at ${o.pot}`);
+    if (!guessActive(at) || !isPassStage(at)) break;
+    state = `pass ${at.pot.guess.pass}, guess_state ${at.pot.guessState}`;
+    const chain = await readChainTime(o.rpc);
+    const entries = await listPotEntries(o.rpc, address(o.pot));
+    // Only what counts; `pot_finalize` once the radius is confirmed (the backstop's refund is the keeper's, or anyone's, past its day).
+    const steps = planPot(at, entries, chain).filter(
+      (s) => s.kind === "tally" || s.kind === "guessRecount" || (s.kind === "finalize" && guessDone(at)),
+    );
+    if (steps.length === 0) break;
+    const results = await landItems(landing, await Promise.all(steps.map((s) => itemOf(s, null))));
+    const count = (xs: string[]) => xs.reduce<Record<string, number>>((m, x) => ({ ...m, [x]: (m[x] ?? 0) + 1 }), {});
+    rounds.push({ planned: steps.length, kinds: count(steps.map((s) => s.kind)), outcomes: count(results.map((r) => r.outcome)) });
+    if (!o.send || !results.some((r) => r.outcome === "landed")) break; // a simulation shows one round: what follows needs what lands
+  }
+  return { pot: o.pot, send: o.send, state, rounds };
+}
+
+if (import.meta.main) {
+  const arg = (name: string) => {
+    const i = process.argv.indexOf(`--${name}`);
+    return i > 0 ? process.argv[i + 1] : undefined;
+  };
+  const pot = arg("pot");
+  if (!pot) throw new Error("usage: --pot <guess pot address> [--keypair <wallet.json>] [--rounds <n>] [--yes]; see the header");
+  const rpc = rpcUrlOf(arg("rpc"), process.env);
+  const payer = await loadKeeperSigner(arg("keypair") ?? join(homedir(), ".config/solana/id.json"));
+  const send = process.argv.includes("--yes");
+  console.log(JSON.stringify({ rpc: rpc.from, wallet: payer.address, send }));
+  const rounds = arg("rounds") === undefined ? undefined : Number(arg("rounds"));
+  const result = await runCount({ rpc: rpcFor(rpc.url), payer, pot, send, ...(rounds === undefined ? {} : { rounds }) });
+  console.log(JSON.stringify(result, null, 2));
+}
