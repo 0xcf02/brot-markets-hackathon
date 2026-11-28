@@ -53,10 +53,32 @@ describe("race liveness in the SDK", () => {
     await expect(
       T.buildCakeRecord({ owner: at.pot, pot: true, what: "liveness", subjects: [0], accounts: [proof], at: 60n }),
     ).rejects.toThrow("only a touch names a minute");
-    const read = (format: R.Format) => ({ cakes: new Map([[at.cake, { format } as never]]) }) as Ctx;
+    const pyth = { source: R.SubjectSource.PythPrice };
+    const curve = { source: R.SubjectSource.DbcGraduation };
+    const read = (format: R.Format, subjects: object[] = [pyth, pyth]) =>
+      ({ cakes: new Map([[at.cake, { format, subjectCount: subjects.length, subjects } as never]]) }) as Ctx;
     expect(one(ix, read(R.Format.Race)).trusted).toBe(true);
     expect(one(ix, read(R.Format.Race)).text).toContain("was alive at the deadline");
     expect(one(ix, read(R.Format.Ranges)).trusted).toBe(false);
+    // Sprint 53 (red team L6): trusted only on a Cake the screen read as a race's, for a subject it has whose source is a Pyth price.
+    expect(one(ix).trusted).toBe(false);
+    expect(one(ix).text).toContain("trusted only on a pot's Cake the screen read");
+    expect(one(ix, read(R.Format.Race, [pyth])).trusted).toBe(false); // subject 1 of a Cake of one subject
+    expect(one(ix, read(R.Format.Race, [pyth, curve])).trusted).toBe(false); // a subject on a DBC curve
+    expect(one(ix, read(R.Format.Race, [curve, pyth])).trusted).toBe(true); // subject 1 is the price
+    const nine = await T.buildCakeRecord({
+      owner: at.pot,
+      pot: true,
+      what: "liveness",
+      subjects: [9],
+      accounts: [proof],
+    });
+    expect(one(nine, read(R.Format.Race)).trusted).toBe(false); // subject 9 of a Cake of two
+    // The sentence says when a late first update voids (no touch decides) and that a percent question's baseline comes first.
+    const said = one(ix, read(R.Format.Race)).text;
+    expect(said).toContain("when no touch decides the question");
+    expect(said).toContain("only after the subject's baseline is recorded");
+    expect(said).not.toMatch(/\brace\b/i);
     // A campaign's Cake takes none, and a second account, a writable one or a minute is no liveness record.
     const campaign = await T.buildCakeRecord({ owner: at.pot, what: "liveness", subjects: [0], accounts: [proof] });
     expect(one(campaign).trusted).toBe(false);

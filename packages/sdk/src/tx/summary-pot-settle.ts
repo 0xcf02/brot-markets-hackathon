@@ -15,9 +15,9 @@
  */
 import { AccountRole, getAddressEncoder, type Address } from "@solana/kit";
 
-import type { Pot } from "../idl/generated/accounts";
+import type { Cake, Pot } from "../idl/generated/accounts";
 import { BrotMarketsInstruction as B } from "../idl/generated/programs";
-import { Status } from "../idl/generated/types";
+import { CakeState, Status, VoidReason } from "../idl/generated/types";
 import { Currency, SEEDS, SPL_TOKEN_PROGRAM_ID, SYSTEM_PROGRAM_ID } from "../read/constants";
 import { ATA_PROGRAM_ID } from "../read/constants-v1";
 import { SEEDS_QUESTIONS } from "../read/constants-questions";
@@ -30,7 +30,7 @@ export { settleText } from "./summary-pot-settle-words";
 type Meta = { address: Address; role: AccountRole };
 type Slots = Record<string, { address: string }>;
 /** What the screen read (the same shape as ./summary-pot.ts's `PotCtx`, kept here so the two files do not import each other). */
-type PotCtx = { pots?: ReadonlyMap<string, Pot> };
+type PotCtx = { pots?: ReadonlyMap<string, Pot>; cakes?: ReadonlyMap<string, Cake> };
 
 export const POT_SETTLE: readonly B[] = [
   B.PotTally,
@@ -123,16 +123,23 @@ function recountProblem(a: Slots, extra: readonly Meta[], ctx: PotCtx): string |
 }
 
 /**
- * Sprint 52 (fix round): a tally with no join account counts an entry already tallied in the running radius pass of a typed guess
- * (`guess_settle::counts_once`: the state is RUNNING and the entry's pass is behind the pot's). Trusted only on a pot the screen
- * read as a guess pot in that state, with the pot's own Cake and the entry of that baker on answer 0, both derived.
+ * Sprint 52 (fix round), Sprint 53 (red team M2): a tally with no join account counts an entry already tallied in the running radius pass
+ * of a typed guess (`guess_settle::counts_once`, `pot_tally.rs`: the state is RUNNING and the entry's pass is behind the pot's, and the
+ * pass runs only for a pot in review or in contest, its Cake `Resolved`, with no void: otherwise the program refuses a call with no join as
+ * `EntryAlreadyTallied` or `TallyNotReady`). Trusted only on a pot the screen read in that state, and, when the screen read the Cake, a
+ * resolved one; with the pot's own Cake and the entry of that baker on answer 0, both derived.
  */
 function joinlessTallyProblem(a: Slots, ctx: PotCtx): string | null {
   const read = ctx.pots?.get(a.pot.address);
   if (read === undefined || read.answerCount !== 0 || read.guessState !== QUESTION_CONSTANTS.GUESS_STATE_RUNNING)
     return "a tally with no join account is a typed guess's recount pass: it is trusted only on a pot the screen read as one, with a radius pass running";
+  if ((read.status !== Status.InReview && read.status !== Status.Contested) || read.voidReason !== VoidReason.None)
+    return "a tally with no join account counts only in a pot still in review or in contest and not voided: the program refuses it on any other (EntryAlreadyTallied)";
   const cake = cakeSeat(a.pot.address);
   if (a.cake.address !== cake) return `the tally's Cake is not the pot's own (${cake ?? "none derivable"})`;
+  const seen = ctx.cakes?.get(a.cake.address);
+  if (seen !== undefined && seen.state !== CakeState.Resolved)
+    return "a tally with no join account counts only against a resolved Cake: the program refuses it on any other (EntryAlreadyTallied)";
   const entry = entrySeat(a.pot.address, a.baker.address);
   return a.potEntry.address === entry
     ? null
