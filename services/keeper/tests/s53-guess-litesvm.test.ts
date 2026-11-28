@@ -18,7 +18,7 @@ import { potContext } from "../../indexer/src/pot-context";
 import { potPointsRows } from "../../indexer/src/pot-points";
 import * as P from "../../../tests/brot/program";
 import { cakeResolveIx } from "../../../tests/brot/questions-cake-flow";
-import { entriesOfGuess, tallyAll, untilConfirmed } from "../../../tests/brot/questions-guess-kit";
+import { entriesOfGuess, recountIx, tallyAll, untilConfirmed } from "../../../tests/brot/questions-guess-kit";
 import { joinPot } from "../../../tests/brot/questions-pot-flow";
 import { ask, E8, openPot, PotFormat, potWorld, readPot } from "../../../tests/brot/questions-pot-kit";
 import { gone, total } from "../../../tests/brot/questions-pot-settle-kit";
@@ -99,6 +99,27 @@ describe("M1: the daily bound never holds a confirmed pot's pot_finalize", () =>
     const net = (await Promise.all(l.people.map((p) => own(w, p.address)))).map((a, i) => a - l.each[i]!);
     expect(net[1]! > 0n && net[2]! > 0n && net[0]! < 0n && net[3]! < 0n && net[4]! < 0n).toBe(true);
     expect(await total(w, l.wallets, l.accounts, false)).toEqual(l.before); // every unit accounted for, the fee vault's included
+  }, 600_000);
+
+  test("the backstop's day, the radius not confirmed, the day's bound spent: the refund's pot_finalize is not held and every baker is whole", async () => {
+    const l = await opened();
+    const { w, k, at, people } = l;
+    expect((await k.cycle()).report.recorded).toBe(1);
+    expectOk(await send(w, [cakeResolveIx(at.cake, at.pot, 40n * E8)]));
+    const final = BigInt(readPot(w, at.pot).review_ends_at);
+    setTime(w.client, final + 1n);
+    const entries = await entriesOfGuess(w, at, people.map((p) => p.address));
+    await tallyAll(w, at, entries); // pass 1 fails (the claim was wrong); one recount starts pass 2, which is running and not confirmed
+    expectOk(await send(w, [recountIx(at)]));
+    expect([readPot(w, at.pot).guess_state, (readPot(w, at.pot).guess as { pass: number }).pass]).toEqual([1, 2]);
+    const day = final + 2_592_000n + 10n; // past the limit
+    setTime(w.client, day);
+    noteSends(k.deps.memory, at.pot, day, PASS_SENDS_PER_DAY);
+    await toClose(l);
+    const body = await getFrom(await indexedOn(k), `/api/v1/pots/${at.pot}`);
+    expect(body).toMatchObject({ phase: "closed", settle_mode: "Refund" });
+    expect((await Promise.all(people.map((p) => own(w, p.address)))).map((a, i) => a - l.each[i]!).every((n) => n === 0n)).toBe(true);
+    expect(await total(w, l.wallets, l.accounts, false)).toEqual(l.before);
   }, 600_000);
 
   test("M4: the ranking point goes to the two wallets inside the confirmed radius, not to all five", async () => {

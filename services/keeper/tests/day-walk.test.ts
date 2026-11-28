@@ -19,7 +19,7 @@ import { FEEDS, onGrid } from "../../../tests/brot/questions-cake-kit";
 import { installLive, raceAsk } from "../../../tests/brot/questions-new-kit";
 import { joinPot } from "../../../tests/brot/questions-pot-flow";
 import { ask, E8, openPot, PotFormat, potWorld, readPot } from "../../../tests/brot/questions-pot-kit";
-import { expectOk, fundedWallet, send, setTime } from "../../../tests/brot/setup";
+import { expectOk, fundedWallet, now, send, setTime } from "../../../tests/brot/setup";
 import { Backoff, DailyClock } from "../src/backoff";
 import { createCakeRunner } from "../src/cake-runner";
 import { runCycle, type CycleContext } from "../src/cycle";
@@ -59,8 +59,10 @@ function contextOf(k: K): CycleContext {
 async function world() {
   const w = await potWorld({ formats: FORMATS });
   const k = await potKeeperOn(w, { priceAt: () => MEASURED });
-  (k.deps as { nowMs?: () => number }).nowMs = () => Date.now();
-  (k.deps.pot as { nowMs?: () => number }).nowMs = () => Date.now();
+  // The machine's clock IS the chain's (as on a cluster, to the second): the keeper's back-offs are stamped with it, in the setup and in the walk.
+  const clock = () => Number(now(w.client)) * 1_000;
+  (k.deps as { nowMs?: () => number }).nowMs = clock;
+  (k.deps.pot as { nowMs?: () => number }).nowMs = clock;
   k.chain.answer("getProgramAccounts", ([, config]: [unknown, { filters?: { dataSize?: number | bigint; memcmp?: unknown }[] }]) => {
     const f = config?.filters ?? [];
     const named = f.map((x) => String((x.memcmp as { bytes?: string } | undefined)?.bytes ?? "")).find((b) => b.length >= 32); // an address
