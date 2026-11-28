@@ -43,6 +43,9 @@ export const GUESS = {
   ] as Said,
   standing: (guesses: number, entered: string): string =>
     `${guesses} guess${guesses === 1 ? "" : "es"}, ${entered} entered so far`,
+  /** [PROP, Sprint 53, red team L11] A closed pot's standing is in the past: "was entered", never "so far". */
+  standingClosed: (guesses: number, entered: string): string =>
+    `${guesses} guess${guesses === 1 ? "" : "es"}, ${entered} was entered`,
   measured: (text: string): string => `The value: ${text}`,
   counting: (done: number, all: number): Said => [
     "The value is in. The guesses are being counted.",
@@ -74,6 +77,9 @@ export const GUESS = {
   card: { open: "The closest guesses win and share the pot.", paid: "The closest guesses won." },
   backstop: (date: string): string => `If the winners are not settled by ${date}, every entry comes back.`,
   pictureTitle: "Where the guesses lie",
+  /** [PROP, Sprint 53, red team L11] The picture's label (for a screen reader): the pot's guesses, and how many of them are drawn when not all. */
+  pictureLabel: (total: number, drawn: number, from: string, to: string): string =>
+    `Where the guesses lie: ${total} guess${total === 1 ? "" : "es"} from ${from} to ${to}${drawn < total ? `, ${drawn} of them drawn` : ""}`,
   yours: "Your guess",
   value: "The value",
 } as const;

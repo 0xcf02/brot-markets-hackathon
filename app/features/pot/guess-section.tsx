@@ -37,6 +37,7 @@ export function GuessSection({ page, read }: { page: GuessPage; read: GuessRead 
         <GuessStrip
           grid={page.grid}
           guesses={read.guesses}
+          total={read.guessCount}
           mine={page.mine?.guess ?? null}
           measured={page.measured}
           radius={page.radius}

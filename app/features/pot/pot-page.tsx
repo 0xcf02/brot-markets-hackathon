@@ -163,7 +163,8 @@ export function PotPage({ data, reload, failed }: { data: PotData; reload: () =>
         <p>{page.closeLine}</p>
         {page.measuredLine ? <p>{page.measuredLine}</p> : null}
         {page.reviewLine ? <p>{page.reviewLine}</p> : null}
-        {page.backstopLine ? <p>{page.backstopLine}</p> : null}
+        {/* A guess page says its own backstop once, in its section (./guess-section.tsx). */}
+        {guess ? null : page.backstopLine ? <p>{page.backstopLine}</p> : null}
         {page.notes.map((note) => (
           <p key={note}>{note}</p>
         ))}

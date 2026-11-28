@@ -23,6 +23,8 @@ const xOf = (grid: GuessGridView, v: bigint): number => {
 export function GuessStrip(props: {
   grid: GuessGridView;
   guesses: readonly bigint[];
+  /** How many guesses the pot holds (the route's `guess_count`), `null` when it does not say. */
+  total?: number | null;
   mine: bigint | null;
   measured: bigint | null;
   radius: bigint | null;
@@ -35,7 +37,16 @@ export function GuessStrip(props: {
     measured !== null && radius !== null
       ? { from: xOf(grid, measured > radius ? measured - radius : 0n), to: xOf(grid, measured + radius) }
       : null;
-  const label = `${GUESS.pictureTitle}: ${props.guesses.length} guess${props.guesses.length === 1 ? "" : "es"} from ${guessText(grid.min, grid.exponent)} to ${guessText(grid.max, grid.exponent)}`;
+  // The picture draws the values the read API served (at most 2,000), which can be fewer than the pot's guesses: its label counts the
+  // pot's guesses (`total`, the route's `guess_count`) and says how many of them are drawn when not all (Sprint 53, red team L11).
+  const drawn = props.guesses.length;
+  const total = Math.max(props.total ?? drawn, drawn);
+  const label = GUESS.pictureLabel(
+    total,
+    drawn,
+    guessText(grid.min, grid.exponent),
+    guessText(grid.max, grid.exponent),
+  );
   return (
     <figure className="grid gap-1" data-testid="guess-strip">
       <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label={label} className="w-full">
