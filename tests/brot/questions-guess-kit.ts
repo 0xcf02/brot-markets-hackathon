@@ -118,7 +118,10 @@ export const weighted = (amount: bigint, w: bigint) => (amount === 0n ? 0n : (am
 export function sortedRadius(rows: { guess: bigint; counts?: boolean }[], measured: bigint): bigint | null {
   const reached = rows.filter((r) => r.counts !== false).length;
   const by = rows
-    .map((r) => ({ d: r.guess > measured ? r.guess - measured : measured - r.guess, c: reached < 2 || r.counts !== false ? 1n : 0n }))
+    .map((r) => ({
+      d: r.guess > measured ? r.guess - measured : measured - r.guess,
+      c: reached < 2 || r.counts !== false ? 1n : 0n,
+    }))
     .sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
   const total = by.reduce((s, r) => s + r.c, 0n);
   if (total === 0n) return null;

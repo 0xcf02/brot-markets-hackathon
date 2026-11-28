@@ -171,7 +171,9 @@ export const POT: Layout = [
   ["guess_count_inside", "u32"],
   ["guess_flags", "u8"],
   ["guess_radius_b", "i128"],
-  ...["stake_within", "turbo_within", "weighted_within", "weighted_turbo_within"].map((n) => [`guess_b_${n}`, "u64"] as const),
+  ...["stake_within", "turbo_within", "weighted_within", "weighted_turbo_within"].map(
+    (n) => [`guess_b_${n}`, "u64"] as const,
+  ),
   ["guess_b_count_within", "u32"],
   ["guess_b_count_inside", "u32"],
   ["_reserved", { bytes: 33 }],

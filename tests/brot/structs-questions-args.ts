@@ -56,6 +56,8 @@ export const CAKE_RECORD_ARGS: Layout = [
   ["subjects", "u16"],
   ["at", "i64"],
 ];
+/** 69 `pot_guess_recount` (Sprint 53, the pair pass): the caller's claim for the next pass. */
+export const POT_GUESS_RECOUNT_ARGS: Layout = [["radius", "i128"]];
 export const CAKE_RESOLVE_ARGS: Layout = [["radius", "i128"]];
 export const LEDGER_POST_ARGS: Layout = [
   ["rule_hash", { bytes: 32 }],
